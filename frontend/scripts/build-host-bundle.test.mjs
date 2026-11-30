@@ -7,7 +7,7 @@ import { test } from "vitest";
 import { buildHostBundle } from "./build-host-bundle.mjs";
 
 test("headless archive contains the daemon, Claude ACP runtime, and tmux in the expected layout", () => {
-	const root = mkdtempSync(join(tmpdir(), "ao-host-bundle-test-"));
+	const root = mkdtempSync(join(tmpdir(), "delegient-host-bundle-test-"));
 	try {
 		const daemon = join(root, "daemon", "delegient");
 		const chatHost = join(root, "daemon", "delegient-chat-host");
@@ -24,7 +24,7 @@ test("headless archive contains the daemon, Claude ACP runtime, and tmux in the 
 		mkdirSync(dirname(adapterLink), { recursive: true });
 		symlinkSync("../@agentclientprotocol/claude-agent-acp/dist/index.js", adapterLink);
 		const archive = buildHostBundle({ source: root, platform: "linux", arch: "x64" });
-		assert.equal(archive, join(root, "dist-host", "ao-host-linux-x64.tar.gz"));
+		assert.equal(archive, join(root, "dist-host", "delegient-host-linux-x64.tar.gz"));
 		const extracted = join(root, "extracted");
 		mkdirSync(extracted);
 		execFileSync("tar", ["-xzf", archive, "-C", extracted]);

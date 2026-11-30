@@ -19,8 +19,8 @@ export function buildHostBundle({ source = frontendRoot, output = join(source, "
 	}
 
 	mkdirSync(output, { recursive: true });
-	const staging = mkdtempSync(join(output, ".ao-host-"));
-	const archive = join(output, `ao-host-${platform}-${arch}.tar.gz`);
+	const staging = mkdtempSync(join(output, ".delegient-host-"));
+	const archive = join(output, `delegient-host-${platform}-${arch}.tar.gz`);
 	try {
 		const resources = join(staging, "resources");
 		mkdirSync(join(resources, "daemon"), { recursive: true });

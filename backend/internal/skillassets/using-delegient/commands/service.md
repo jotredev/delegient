@@ -5,7 +5,7 @@ Keep `delegient serve` running across logins and reboots as a user service. It n
 | Platform | Service |
 |---|---|
 | macOS | launchd user agent `~/Library/LaunchAgents/dev.delegient.serve.plist` |
-| Linux | systemd user unit `~/.config/systemd/user/agent-orchestrator-serve.service` |
+| Linux | systemd user unit `~/.config/systemd/user/delegient-serve.service` |
 | Windows | Not supported yet |
 
 With a custom `DELEGIENT_DATA_DIR` or `DELEGIENT_RUN_FILE`, the name gets a short hash suffix (for example `dev.delegient.serve-1a2b3c4d`), so it never replaces the main service.
@@ -36,7 +36,7 @@ delegient service uninstall [--json]
 - If `scripts/setup-self-hosted.sh` already installed its host service (`dev.aoagents.self-hosted` / `ao-self-hosted.service`) for the same data directory, `install` refuses and prints how to remove that service; that service already keeps the daemon running. A different data directory is fine. `status` reports the self-hosted service when there is one.
 - `install` and `uninstall` only touch a file that `delegient service install` wrote. `uninstall` stops the service and removes that file.
 - On Linux a user service starts when you log in and stops when you log out, unless lingering is on. `install` and `status` report it (`"linger"` in `--json`) with the command to turn it on, `loginctl enable-linger <user>`. On a headless server, turn it on so the service runs from boot.
-- On Linux, `journalctl --user -u agent-orchestrator-serve` (or, for a custom data dir, the name `delegient service status` prints) shows early `delegient serve` failures; the daemon's own log is `daemon.log` in the data directory.
+- On Linux, `journalctl --user -u delegient-serve` (or, for a custom data dir, the name `delegient service status` prints) shows early `delegient serve` failures; the daemon's own log is `daemon.log` in the data directory.
 - Stopping or uninstalling the service stops the daemon only when the service runs it itself; it leaves running session processes alone, as `delegient stop` does, so the next daemon can adopt them. A daemon the service only watches (the desktop app's, or one started by `delegient serve`) keeps running after `delegient service uninstall`: stop it with `delegient stop`, using the same `DELEGIENT_DATA_DIR`, `DELEGIENT_RUN_FILE` and `DELEGIENT_PORT`.
 
 ## Examples

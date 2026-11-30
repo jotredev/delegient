@@ -92,7 +92,7 @@ jobs:
           set -euo pipefail
           check="$RUNNER_TEMP/host-check"
           mkdir -p "$check"
-          tar -xzf dist-host/ao-host-linux-arm64.tar.gz -C "$check"
+          tar -xzf dist-host/delegient-host-linux-arm64.tar.gz -C "$check"
           resources="$check/resources"
           info="$(file "$resources/daemon/delegient")"
           echo "$info"
@@ -125,7 +125,7 @@ jobs:
           tail -n 5 /tmp/bootstrap.out
           grep -q 'A systemd user session is required' /tmp/bootstrap.out || { cat /tmp/bootstrap.out >&2; exit 1; }
           sudo -iu ao bash -c 'gh --version && git --version && python3 --version'
-          sudo -iu ao bash /src/scripts/setup-self-hosted.sh --bundle /src/frontend/dist-host/ao-host-linux-arm64.tar.gz --install-only
+          sudo -iu ao bash /src/scripts/setup-self-hosted.sh --bundle /src/frontend/dist-host/delegient-host-linux-arm64.tar.gz --install-only
           cat > /tmp/check.sh <<'CHECK'
           set -euo pipefail
           resources="$HOME/.delegient/host/current/resources"
@@ -150,7 +150,7 @@ jobs:
       - name: Collect artifact and compute digest
         run: |
           set -euo pipefail
-          name="ao-host-linux-arm64.tar.gz"
+          name="delegient-host-linux-arm64.tar.gz"
           mkdir -p dist-artifact
           cp "dist-host/$name" "dist-artifact/$name"
           hash="$(openssl dgst -sha256 "dist-artifact/$name" | awk '{print $NF}')"
@@ -160,7 +160,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-arm64-host
-          path: frontend/dist-artifact/ao-host-linux-arm64.tar.gz
+          path: frontend/dist-artifact/delegient-host-linux-arm64.tar.gz
           # A week for PR builds, so someone can try one on an arm64 machine.
           retention-days: ${{ inputs.version != '' && 1 || 7 }}
           if-no-files-found: error

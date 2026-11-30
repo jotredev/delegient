@@ -64,11 +64,11 @@ non-root user with `sudo`. No inbound ports.
    a failed download exit non-zero:
 
    ```bash
-   ssh USER@HOST 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash'
+   ssh USER@HOST 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash'
    ```
 
    This installs stable. For nightly, end it with `bash -s -- --nightly`. On
-   arm64, if it stops with `No verified release asset: ao-host-linux-arm64.tar.gz`,
+   arm64, if it stops with `No verified release asset: delegient-host-linux-arm64.tar.gz`,
    that release predates arm64 support: end it with `bash -s -- --source-ref main`
    to build from the main branch (several minutes).
 
@@ -117,4 +117,4 @@ while its window is open.
 | Listed but does not connect, on a desktop that paired by hand earlier | The host's password changed since. The user removes the host in **Settings → Remote hosts**; it comes back with the account's credential within 30 seconds. |
 | Link expired | Run `delegient remote-host link` again. |
 
-Full guide: [docs/self-hosted-remote.md](https://github.com/OrchestratorInc/agent-orchestrator/blob/main/docs/self-hosted-remote.md).
+Full guide: [docs/self-hosted-remote.md](https://github.com/jotredev/delegient/blob/main/docs/self-hosted-remote.md).

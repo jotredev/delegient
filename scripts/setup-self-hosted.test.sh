@@ -67,7 +67,7 @@ case "${1:-}" in
 		python3 - "$tmp" "$digest" <<'PY'
 import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-asset = {"name": "agent-orchestrator-linux-x64.AppImage", "browser_download_url": "https://example.test/stable", "digest": "sha256:" + sys.argv[2]}
+asset = {"name": "delegient-linux-x64.AppImage", "browser_download_url": "https://example.test/stable", "digest": "sha256:" + sys.argv[2]}
 stable = {"tag_name": "v1.0.0", "prerelease": False, "draft": False, "published_at": "2026-10-10T00:00:00Z", "assets": [asset]}
 def nightly(tag, date, url):
     return dict(stable, tag_name=tag, prerelease=True, published_at=date, assets=[dict(asset, browser_download_url=url)])
@@ -161,8 +161,8 @@ PY
 		python3 - "$tmp" "$digest" <<'PY'
 import json, pathlib, sys
 root = pathlib.Path(sys.argv[1])
-appimage = {"name": "agent-orchestrator-linux-x64.AppImage", "browser_download_url": "https://example.test/x64", "digest": "sha256:" + "1" * 64}
-host = {"name": "ao-host-linux-arm64.tar.gz", "browser_download_url": "https://example.test/arm64", "digest": "sha256:" + sys.argv[2]}
+appimage = {"name": "delegient-linux-x64.AppImage", "browser_download_url": "https://example.test/x64", "digest": "sha256:" + "1" * 64}
+host = {"name": "delegient-host-linux-arm64.tar.gz", "browser_download_url": "https://example.test/arm64", "digest": "sha256:" + sys.argv[2]}
 release = {"tag_name": "v1.0.0", "prerelease": False, "draft": False, "published_at": "2026-10-10T00:00:00Z"}
 (root / "arm64.json").write_text(json.dumps(dict(release, assets=[appimage, host])))
 (root / "arm64-missing.json").write_text(json.dumps(dict(release, assets=[appimage])))
@@ -186,7 +186,7 @@ PY
 				grep -Fxq https://example.test/arm64 "$tmp/$fixture.urls"
 			else
 				[[ "$result" != 0 && ! -e "$tmp/host-$fixture/current" ]]
-				grep -q 'No verified release asset: ao-host-linux-arm64.tar.gz; this release predates Linux arm64 support' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
+				grep -q 'No verified release asset: delegient-host-linux-arm64.tar.gz; this release predates Linux arm64 support' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
 			fi
 		done
 		result=0

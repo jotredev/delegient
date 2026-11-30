@@ -17,18 +17,13 @@ import (
 )
 
 // releaseRepo is the GitHub "owner/repo" that `delegient start` fetches the desktop app
-// from. It defaults to the production target and is overridable at build time so
+// from. It defaults to the fork release target and is overridable at build time so
 // a test binary fetches from the fork without a source edit:
 //
-//	go build -ldflags "-X github.com/aoagents/agent-orchestrator/backend/internal/cli.releaseRepo=harshitsinghbhandari/agent-orchestrator" ./cmd/delegient
+//	go build -ldflags "-X github.com/aoagents/agent-orchestrator/backend/internal/cli.releaseRepo=jotredev/delegient" ./cmd/delegient
 //
 // Mirrors how version.go's Version var is stamped by release tooling.
-//
-// Untrivial-ai is the org the repo was transferred to in July 2026. The old
-// AgentWrapper URLs still resolve only through GitHub's rename redirect, which
-// is not a contract: the same staleness that stranded the baked update feed
-// (#3523) would strand every `delegient start` download the day that redirect stops.
-var releaseRepo = "Untrivial-ai/agent-orchestrator"
+var releaseRepo = "jotredev/delegient"
 
 // appBundleName is the macOS bundle directory name produced by electron-forge
 // (per frontend/forge.config.ts).
@@ -227,7 +222,7 @@ func knownAppLocations() []string {
 	case "linux":
 		paths := []string{linuxAppImagePath()}
 		if home, err := os.UserHomeDir(); err == nil {
-			paths = append(paths, filepath.Join(home, "Applications", "agent-orchestrator.AppImage"))
+			paths = append(paths, filepath.Join(home, "Applications", "delegient.AppImage"))
 		}
 		return paths
 	default:
@@ -249,12 +244,12 @@ func linuxAppImagePath() string {
 	if err != nil {
 		// Fall back to a bare filename so a misconfigured state dir surfaces as a
 		// clear "not found" rather than a panic; fetch will re-error on download.
-		return "agent-orchestrator.AppImage"
+		return "delegient.AppImage"
 	}
-	return filepath.Join(dir, "agent-orchestrator.AppImage")
+	return filepath.Join(dir, "delegient.AppImage")
 }
 
-const linuxDesktopEntryName = "agent-orchestrator-ao-app.desktop"
+const linuxDesktopEntryName = "delegient.desktop"
 
 func linuxApplicationsDir() (string, error) {
 	// A URL-scheme handler is OS integration metadata, not AO runtime state.
@@ -629,9 +624,9 @@ func humanBytes(n int64) string {
 
 // assetName maps the current GOOS/GOARCH to the stable release asset name the
 // release pipeline publishes (spec §6.3, §8). The pipeline uses "x64" for amd64.
-//   - darwin: agent-orchestrator-darwin-{arm64,x64}.zip (signed bundle zip)
-//   - windows: agent-orchestrator-win32-x64.exe (NSIS installer, amd64 only)
-//   - linux: agent-orchestrator-linux-x64.AppImage (self-contained, amd64 only)
+//   - darwin: delegient-darwin-{arm64,x64}.zip (signed bundle zip)
+//   - windows: delegient-win32-x64.exe (NSIS installer, amd64 only)
+//   - linux: delegient-linux-x64.AppImage (self-contained, amd64 only)
 func assetName() (string, error) {
 	switch runtime.GOOS {
 	case "darwin":
@@ -639,17 +634,17 @@ func assetName() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("agent-orchestrator-darwin-%s.zip", arch), nil
+		return fmt.Sprintf("delegient-darwin-%s.zip", arch), nil
 	case "windows":
 		if _, err := requireAMD64(); err != nil {
 			return "", err
 		}
-		return "agent-orchestrator-win32-x64.exe", nil
+		return "delegient-win32-x64.exe", nil
 	case "linux":
 		if _, err := requireAMD64(); err != nil {
 			return "", err
 		}
-		return "agent-orchestrator-linux-x64.AppImage", nil
+		return "delegient-linux-x64.AppImage", nil
 	default:
 		return "", fmt.Errorf("delegient start: no release asset for %s", runtime.GOOS)
 	}

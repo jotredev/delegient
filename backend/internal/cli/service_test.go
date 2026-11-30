@@ -19,7 +19,7 @@ import (
 
 func TestBuildServiceSpec(t *testing.T) {
 	env := map[string]string{"PATH": "/usr/bin", "HOME": "/h", "SECRET": "x", "DELEGIENT_TELEMETRY_REMOTE": "off"}
-	spec, err := buildServiceSpec("darwin", "/h", "/opt/ao", env, 4000, "")
+	spec, err := buildServiceSpec("darwin", "/h", "/opt/delegient", env, 4000, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -43,7 +43,7 @@ func TestBuildServiceSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec.Manager != "systemd" || !strings.HasPrefix(spec.Name, "agent-orchestrator-serve-") || filepath.Dir(spec.File) != filepath.Join("/h", ".config", "systemd", "user") {
+	if spec.Manager != "systemd" || !strings.HasPrefix(spec.Name, "delegient-serve-") || filepath.Dir(spec.File) != filepath.Join("/h", ".config", "systemd", "user") {
 		t.Fatalf("linux spec for a custom data dir = %#v", spec)
 	}
 
@@ -52,7 +52,7 @@ func TestBuildServiceSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec.File != filepath.Join(xdg, "systemd", "user", "agent-orchestrator-serve.service") {
+	if spec.File != filepath.Join(xdg, "systemd", "user", "delegient-serve.service") {
 		t.Fatalf("XDG_CONFIG_HOME ignored: %s", spec.File)
 	}
 
@@ -1540,7 +1540,7 @@ func TestServiceSystemdRefusesUnitElsewhere(t *testing.T) {
 	old := serviceGOOS
 	serviceGOOS = "linux"
 	t.Cleanup(func() { serviceGOOS = old })
-	deps := systemdDeps(t, map[string]string{"systemctl --user show": "/etc/systemd/user/agent-orchestrator-serve.service\n"}, nil)
+	deps := systemdDeps(t, map[string]string{"systemctl --user show": "/etc/systemd/user/delegient-serve.service\n"}, nil)
 	_, _, err := executeCLI(t, deps, "service", "install", "--no-wait")
 	if err == nil || !strings.Contains(err.Error(), "already exists at /etc/systemd/user/") {
 		t.Fatalf("err = %v, want a refusal for the unit elsewhere", err)

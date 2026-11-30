@@ -107,14 +107,14 @@ jobs:
           # frontend/docs/desktop-release.md), so this name is stable across tags.
           gh release download "$BASELINE_TAG" \
             --repo "$GITHUB_REPOSITORY" \
-            --pattern 'agent-orchestrator-darwin-arm64.zip' \
+            --pattern 'delegient-darwin-arm64.zip' \
             --dir "$RUNNER_TEMP/baseline"
 
       - name: Verify the baseline artifact is sealed, notarized and stapled
         # Same canonical script the release pipeline's post-staple gate uses.
         # An unsigned or unstapled baseline cannot auto-update, so a failure
         # here is a real signal, not harness noise.
-        run: frontend/scripts/verify-mac-artifact.sh "$RUNNER_TEMP/baseline/agent-orchestrator-darwin-arm64.zip"
+        run: frontend/scripts/verify-mac-artifact.sh "$RUNNER_TEMP/baseline/delegient-darwin-arm64.zip"
 
       - name: Install the baseline into /Applications
         run: |
@@ -122,7 +122,7 @@ jobs:
           rm -rf "/Applications/Delegient.app"
           # ditto, never unzip: plain unzip leaves stray AppleDouble files inside
           # the bundle and breaks the seal (see verify-mac-artifact.sh).
-          ditto -x -k "$RUNNER_TEMP/baseline/agent-orchestrator-darwin-arm64.zip" /Applications
+          ditto -x -k "$RUNNER_TEMP/baseline/delegient-darwin-arm64.zip" /Applications
           plutil -extract CFBundleShortVersionString raw -o - \
             "/Applications/Delegient.app/Contents/Info.plist"
 

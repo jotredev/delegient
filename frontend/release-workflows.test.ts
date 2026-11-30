@@ -192,7 +192,7 @@ run: |
     expect(host).toMatch(/permissions:\s*\n\s*contents:\s*read/);
     expect(host).not.toContain("${{ secrets.");
     // setup-self-hosted.sh downloads this exact asset name.
-    expect(host).toContain("name: linux-arm64-host\n          path: frontend/dist-artifact/ao-host-linux-arm64.tar.gz");
+    expect(host).toContain("name: linux-arm64-host\n          path: frontend/dist-artifact/delegient-host-linux-arm64.tar.gz");
     expect(host).toContain("name: digest-linux-arm64-host");
     expect(host).toContain("github.event.pull_request.number || github.run_id");
   });

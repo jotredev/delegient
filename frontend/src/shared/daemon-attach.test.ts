@@ -112,9 +112,9 @@ describe("parseDaemonProbe", () => {
 	it("carries appImagePath when the daemon reports it", () => {
 		const probe = parseDaemonProbe("readyz", {
 			...readyBody,
-			appImagePath: "/home/user/Apps/agent-orchestrator.AppImage",
+			appImagePath: "/home/user/Apps/delegient.AppImage",
 		});
-		expect(probe?.appImagePath).toBe("/home/user/Apps/agent-orchestrator.AppImage");
+		expect(probe?.appImagePath).toBe("/home/user/Apps/delegient.AppImage");
 	});
 
 	it("drops appImagePath when absent or not a string", () => {
