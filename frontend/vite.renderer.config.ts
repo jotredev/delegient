@@ -11,11 +11,14 @@ import tailwindcss from "@tailwindcss/vite";
 import { ARTIFACT_SNAPSHOT_SCHEME } from "./src/shared/artifact-snapshot";
 import { DEFAULT_POSTHOG_HOST } from "./src/shared/posthog-config";
 import { parseTeamsFlag } from "./src/shared/teams-flag";
+import { parseCloudFlag } from "../packages/shared/cloud/cloud-flag";
 import { sentrySourceMaps } from "./vite.sentry";
 
 // Read once, when the renderer is built or served: a value that is neither
 // "on" nor "off" stops here instead of shipping a build that guessed.
 const TEAMS_FLAG = parseTeamsFlag(process.env.VITE_DELEGIENT_TEAMS);
+// Delegient Cloud switch (packages/shared/cloud/cloud-flag.ts): "off" unless the build opts in.
+const CLOUD_FLAG = parseCloudFlag(process.env.VITE_DELEGIENT_CLOUD);
 
 const POSTHOG_ORIGINS = (() => {
 	const configured = process.env.VITE_DELEGIENT_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
@@ -230,6 +233,7 @@ export default defineConfig({
 		"import.meta.env.VITE_DELEGIENT_GIT_WORKTREE": JSON.stringify(DEV_BUILD_INFO.worktree),
 		"import.meta.env.VITE_DELEGIENT_GIT_DIRTY": JSON.stringify(String(DEV_BUILD_INFO.isDirty)),
 		"import.meta.env.VITE_DELEGIENT_TEAMS": JSON.stringify(TEAMS_FLAG),
+		"import.meta.env.VITE_DELEGIENT_CLOUD": JSON.stringify(CLOUD_FLAG),
 	},
 	// "@/" → the renderer root (src/renderer), the shadcn/ui import convention.
 	resolve: {
