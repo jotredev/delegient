@@ -53,9 +53,9 @@ jobs:
       - name: Compile dictation helper for both macOS architectures
         run: |
           node scripts/build-dictation-helper.mjs --arch x64
-          lipo dictation-helper/Orchestrator.app/Contents/MacOS/Orchestrator -verify_arch x86_64
+          lipo dictation-helper/Delegient.app/Contents/MacOS/Delegient -verify_arch x86_64
           node scripts/build-dictation-helper.mjs --arch arm64
-          lipo dictation-helper/Orchestrator.app/Contents/MacOS/Orchestrator -verify_arch arm64
+          lipo dictation-helper/Delegient.app/Contents/MacOS/Delegient -verify_arch arm64
       - name: Test repair installer packaging and guards
         run: node --test scripts/build-mac-repair-installer.node-test.mjs
       - name: Compile helper for both macOS architectures
@@ -96,7 +96,7 @@ jobs:
         run: |
           set -euo pipefail
           work="$RUNNER_TEMP/dmg-layout"
-          app="$work/Agent Orchestrator.app"
+          app="$work/Delegient.app"
           mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
           cp assets/icon.icns "$app/Contents/Resources/icon.icns"
           printf '#!/bin/sh\n' > "$app/Contents/MacOS/agent-orchestrator"
@@ -112,7 +112,7 @@ jobs:
 
           stage="$work/bare"
           mkdir -p "$stage"
-          ditto "$app" "$stage/Agent Orchestrator.app"
+          ditto "$app" "$stage/Delegient.app"
           ln -s /Applications "$stage/Applications"
           hdiutil create -volname "Agent Orchestrator" -srcfolder "$stage" -ov -format UDZO "$work/bare.dmg"
           if node scripts/build-mac-dmg.mjs --check "$work/bare.dmg"; then

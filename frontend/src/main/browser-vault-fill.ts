@@ -254,7 +254,7 @@ export function createCredentialFiller(options: { store: VaultStore; now?: () =>
       hits.push({ frame, probe });
     }
     if (hits.length !== 1 || !["INPUT", "TEXTAREA"].includes(hits[0].probe.tag)) {
-      throw new FillRefused("No focused text field that Orchestrator can verify", "no verifiable focused field");
+      throw new FillRefused("No focused text field that Delegient can verify", "no verifiable focused field");
     }
     return hits[0];
   };
@@ -281,7 +281,7 @@ export function createCredentialFiller(options: { store: VaultStore; now?: () =>
     }
     const origin = originOf(topURL);
     if (!target.approvedOrigin) {
-      throw new FillRefused("This fill was not approved in Orchestrator", "not approved");
+      throw new FillRefused("This fill was not approved in Delegient", "not approved");
     }
     if (origin !== target.approvedOrigin) {
       throw new FillRefused(`The page is on ${origin}, not the approved ${target.approvedOrigin}`, "origin changed");
@@ -513,10 +513,10 @@ export function createCredentialFiller(options: { store: VaultStore; now?: () =>
         } catch (error) {
           // A frame that is gone took its fields with it.
           if (/no frame/i.test(error instanceof Error ? error.message : "")) continue;
-          return "Orchestrator could not check whether a filled password is visible, so screenshots are paused.";
+          return "Delegient could not check whether a filled password is visible, so screenshots are paused.";
         }
         if (revealed) {
-          return "A password or 2FA code Orchestrator filled is visible on screen, so screenshots are paused. Mask or submit it and try again.";
+          return "A password or 2FA code Delegient filled is visible on screen, so screenshots are paused. Mask or submit it and try again.";
         }
       }
       return undefined;
@@ -536,10 +536,10 @@ export function createCredentialFiller(options: { store: VaultStore; now?: () =>
           focused = await evaluate<boolean>(cdp, frameId, filledFieldFocused);
         } catch (error) {
           if (/no frame/i.test(error instanceof Error ? error.message : "")) continue;
-          return "Orchestrator could not check whether focus is in a filled password field, so the key was not sent.";
+          return "Delegient could not check whether focus is in a filled password field, so the key was not sent.";
         }
         if (focused) {
-          return "Keys cannot be sent to a field Orchestrator filled with a saved secret. Focus another field, or submit the form.";
+          return "Keys cannot be sent to a field Delegient filled with a saved secret. Focus another field, or submit the form.";
         }
       }
       return undefined;
@@ -595,7 +595,7 @@ export function createCredentialFiller(options: { store: VaultStore; now?: () =>
         const text = args[key];
         if (typeof text !== "string" || /^@?e\d+$/.test(text.trim())) continue;
         if (/value/i.test(text)) {
-          return "Selectors that test a value are refused while this page holds a password Orchestrator filled. Use a snapshot ref instead.";
+          return "Selectors that test a value are refused while this page holds a password Delegient filled. Use a snapshot ref instead.";
         }
       }
       return undefined;

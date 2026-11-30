@@ -3,7 +3,7 @@ import { APP_RETURN_URL, authCallbackReturnUrl, renderAuthCallbackPage } from ".
 
 describe("renderAuthCallbackPage", () => {
 	it("names the service on success and failure", () => {
-		expect(renderAuthCallbackPage({ provider: "cloud", ok: true })).toContain("<title>Signed in to Orchestrator</title>");
+		expect(renderAuthCallbackPage({ provider: "cloud", ok: true })).toContain("<title>Signed in to Delegient</title>");
 		expect(renderAuthCallbackPage({ provider: "claude-code", ok: true })).toContain("<h1>Signed in to Claude Code</h1>");
 		expect(renderAuthCallbackPage({ provider: "github", ok: false })).toContain("<h1>Couldn’t sign in to GitHub</h1>");
 	});
@@ -36,7 +36,7 @@ describe("renderAuthCallbackPage", () => {
 		const failure = renderAuthCallbackPage({ provider: "claude-code", ok: false, returnUrl: APP_RETURN_URL });
 		expect(failure).not.toContain("<script");
 		expect(failure).toContain(`href="${APP_RETURN_URL}"`);
-		expect(failure).toContain("Try signing in again from Orchestrator.");
+		expect(failure).toContain("Try signing in again from Delegient.");
 	});
 
 	it("tells a dev build to close the tab instead of linking to the app", () => {

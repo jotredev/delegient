@@ -12,7 +12,7 @@ import {
 } from "./browser-identity";
 
 const ELECTRON_MAC_UA =
-	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Orchestrator.inc/0.14.3-nightly.202610161732 Chrome/130.0.6723.191 Electron/33.4.11 Safari/537.36";
+	"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Delegient/0.14.3-nightly.202610161732 Chrome/130.0.6723.191 Electron/33.4.11 Safari/537.36";
 
 type HeadersListener = (
 	details: { url: string; requestHeaders: Record<string, string> },
@@ -48,7 +48,7 @@ describe("browserUserAgent", () => {
 	it("keeps Chromium's own platform token", () => {
 		expect(
 			browserUserAgent(
-				"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Agent Orchestrator/1.0.0 Chrome/144.0.7559.173 Electron/40.5.0 Safari/537.36",
+				"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Delegient/1.0.0 Chrome/144.0.7559.173 Electron/40.5.0 Safari/537.36",
 			),
 		).toBe("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/144.0.0.0 Electron/40.5.0 Safari/537.36");
 	});

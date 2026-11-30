@@ -73,7 +73,7 @@ describe("moveSession", () => {
 		expect(inTerminal.result.warnings).toEqual([{ kind: "interface", reason: "claude-code" }]);
 	});
 
-	describe("when Orchestrator Cloud has no project for the repository", () => {
+	describe("when Delegient Cloud has no project for the repository", () => {
 		const newProject = { displayName: "app", repositoryUrl: "https://github.com/acme/app", defaultBranch: "main" };
 		const noProject = { ...target, projectId: "" };
 
@@ -249,7 +249,7 @@ describe("moveSession", () => {
 		// The first creates reached AO Cloud, but their answers were lost.
 		const cp = cloud(async () => { throw new Error("network error"); });
 		await expect(moveSession({ sessionId: "app-1", moveId: "m-3", target }, { source: fakeDaemon(replies, calls), cloud: cp, cloudRequest }))
-			.rejects.toMatchObject({ step: "import", rolledBack: false, message: expect.stringContaining("Orchestrator Cloud did not answer") });
+			.rejects.toMatchObject({ step: "import", rolledBack: false, message: expect.stringContaining("Delegient Cloud did not answer") });
 		// The session may run in Cloud, so the agent here stays stopped.
 		expect(calls).not.toContain("/api/v1/sessions/{sessionId}/resume-agent");
 		replies["/api/v1/sessions/{sessionId}/move/export"] = ok({ ...exported, handoffNote: "a later note", manifest: { ...exported.manifest, wip: false } });
@@ -262,7 +262,7 @@ describe("moveSession", () => {
 		expect(second[2]).toEqual({ idempotencyKey: "m-3" });
 	});
 
-	it("keeps the session's approval mode in Orchestrator Cloud", async () => {
+	it("keeps the session's approval mode in Delegient Cloud", async () => {
 		const source = fakeDaemon({
 			"/api/v1/sessions/{sessionId}/exit-agent": ok(),
 			"/api/v1/sessions/{sessionId}/move/export": ok({ ...exported, manifest: { ...exported.manifest, permissions: "bypass-permissions" } }),
@@ -391,7 +391,7 @@ describe("moveSession", () => {
 			const withoutSidecar = await moveSession({ sessionId: "app-1", moveId: "m-21", target }, {
 				source: fakeDaemon(omitted, []), cloud: cloud(), uploadTranscript: vi.fn(async () => {}), uploadTranscriptSidecar,
 			});
-			expect(withoutSidecar).toMatchObject({ conversation: "transcript", warnings: [{ kind: "sidecar", reason: "It is over Orchestrator Cloud's upload limit." }] });
+			expect(withoutSidecar).toMatchObject({ conversation: "transcript", warnings: [{ kind: "sidecar", reason: "It is over Delegient Cloud's upload limit." }] });
 			expect(uploadTranscriptSidecar).not.toHaveBeenCalled();
 
 			const withSidecar = { ...replies, "/api/v1/sessions/{sessionId}/move/transcript": ok({ agentSessionId: "aid-1", transcriptGzip: btoa("gz"), sidecarGzip: btoa("tar") }) };
@@ -417,7 +417,7 @@ describe("moveSession", () => {
 			const result = await moveSession({ sessionId: "app-1", moveId: "m-8", target }, { source, cloud: cp, uploadTranscript });
 			expect(result).toEqual({
 				projectId: "proj-1", sessionId: "cloud-9", conversation: "note",
-				warnings: [{ kind: "transcript", reason: "This computer's Orchestrator did not answer." }],
+				warnings: [{ kind: "transcript", reason: "This computer's Delegient did not answer." }],
 			});
 			expect(uploadTranscript).not.toHaveBeenCalled();
 			expect(cp.createSession.mock.calls[0][1]).not.toHaveProperty("transcriptImportId");
@@ -680,7 +680,7 @@ describe("moveSessionHere", () => {
 
 	it("keeps the Cloud session when part of the conversation did not move here", async () => {
 		const cp = cloudFake();
-		const warning = "Subagent transcripts and saved tool output stayed in Orchestrator Cloud: bad tar";
+		const warning = "Subagent transcripts and saved tool output stayed in Delegient Cloud: bad tar";
 		const steps: string[] = [];
 		const result = await moveSessionHere(input, {
 			daemon: daemon(ok({ session: { id: "local-9" }, warnings: [warning], conversationIncomplete: true })),
@@ -692,7 +692,7 @@ describe("moveSessionHere", () => {
 		expect(cp.deleteSession).not.toHaveBeenCalled();
 	});
 
-	describe("an export Orchestrator Cloud is still running (202)", () => {
+	describe("an export Delegient Cloud is still running (202)", () => {
 		const running = (retryAfterMs?: number) => ({ status: "running", moveId: "exp-1", branchMayBePushed: true, ...(retryAfterMs ? { retryAfterMs } : {}) });
 
 		it("is asked for again, honoring Retry-After within 3 to 5 s, until it answers with the move", async () => {
@@ -947,7 +947,7 @@ describe("moveSessionHere", () => {
 	});
 });
 
-describe("moveSession when this computer's Orchestrator does not answer", () => {
+describe("moveSession when this computer's Delegient does not answer", () => {
 	const unknown = /did not answer, so the outcome is unknown\. Check the session before trying again\./;
 
 	it.each([

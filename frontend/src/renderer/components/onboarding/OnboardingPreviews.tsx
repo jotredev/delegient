@@ -15,7 +15,7 @@ import { formatTimeCompact, formatTimeTerse } from "../../lib/format-time";
 import { getKanbanColumnView, getSessionStatusDotView } from "../../lib/session-presentation";
 import { cn } from "../../lib/utils";
 import { AgentAvatar } from "../AgentAvatar";
-import { AOMascot } from "../AOMascot";
+import { DelegientLogo } from "../DelegientLogo";
 import { PHONE_SCREEN_WIDTH } from "./OnboardingPhone";
 import { ProjectBoardEmpty } from "../BoardEmptyStates";
 import { humanBubbleClass } from "../chat/ChatTimelineItems";
@@ -31,7 +31,7 @@ import { Button } from "../ui/button";
 // the app's true size (1320x860 CSS px) and scaled down as one piece so every
 // proportion matches the app. Views that render without app state are the
 // real components (SessionsBoardGridView, SessionCardView, Button,
-// AgentAvatar, AOMascot, NavRowHighlight, OrchestratorIcon); the stateful
+// AgentAvatar, DelegientLogo, NavRowHighlight, OrchestratorIcon); the stateful
 // shell pieces are static copies of the markup the app renders, with the
 // class strings taken verbatim from the named source. Only the macOS
 // traffic lights and window frame are drawn here, since the OS paints them.
@@ -355,8 +355,8 @@ function TitlebarCluster() {
 					<span className="inline-flex select-none items-center gap-1.5 translate-y-0.5 whitespace-nowrap text-base font-semibold leading-tight tracking-tight-lg text-foreground">
 						<span className="inline-flex min-w-0">
 							<span className="inline-flex min-w-0 items-center gap-1.5">
-								<AOMascot className="h-5.5 w-5.5 shrink-0" />
-								<span className="min-w-0 truncate">Orchestrator</span>
+								<DelegientLogo className="h-5.5 w-5.5 shrink-0" />
+								<span className="min-w-0 truncate">Delegient</span>
 							</span>
 						</span>
 					</span>

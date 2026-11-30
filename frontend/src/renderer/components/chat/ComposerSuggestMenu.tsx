@@ -200,7 +200,7 @@ export function ComposerSuggestMenu({
 
 function displayBadge(badge?: string): string | undefined {
 	if (!badge || badge.toLowerCase() === "agent") return undefined;
-	return badge.toLowerCase() === "ao" ? "Orchestrator" : badge;
+	return badge.toLowerCase() === "ao" ? "Delegient" : badge;
 }
 
 /** Runs of items under one section title (none for an untitled run), each with where it starts. */

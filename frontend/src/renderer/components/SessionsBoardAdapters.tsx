@@ -218,7 +218,7 @@ export function ArchivedSessionCardAdapter({
 			hideTerminatedStatus={hideTerminatedStatus}
 			action={
 				<div className="flex items-center">
-					{/* A session that moved (to Orchestrator Cloud, or a Cloud one to another computer) continues there; the footer says where. */}
+					{/* A session that moved (to Delegient Cloud, or a Cloud one to another computer) continues there; the footer says where. */}
 					{contentExpired || session.movedTo || session.cloud?.movedAway ? null : (
 						<ArchiveRestoreButton
 							isDisabled={isRestoreDisabled}

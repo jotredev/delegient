@@ -641,7 +641,7 @@ describe("AppMemoryIndicator", () => {
 		await userEvent.click(copy);
 		const report = clipboardMock.mock.calls[0][0] as string;
 		// The machine first, then every session on screen — not just one.
-		expect(report).toContain("Memory   Orchestrator 2.0 GB · 20.0 GB free of 32.0 GB");
+		expect(report).toContain("Memory   Delegient 2.0 GB · 20.0 GB free of 32.0 GB");
 		expect(report).toContain("Sessions 2");
 		expect(report).toContain("big worker");
 		expect(report).toContain("small worker");

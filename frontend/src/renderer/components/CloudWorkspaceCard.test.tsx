@@ -276,7 +276,7 @@ describe("CloudWorkspaceCard", () => {
 		await user.click(await screen.findByRole("button", { name: "Create" }));
 
 		await waitFor(() => expect(onCreated).toHaveBeenCalledWith("ws-1"));
-		expect(mocks.createGitHubRepository).toHaveBeenCalledWith("org-1", { name: "My-Notes", owner: "acme", description: "Uploaded from Orchestrator" });
+		expect(mocks.createGitHubRepository).toHaveBeenCalledWith("org-1", { name: "My-Notes", owner: "acme", description: "Uploaded from Delegient" });
 		expect(mocks.pushFolderToRepository).toHaveBeenCalledWith({
 			folder: "/Users/me/My Notes",
 			pushPath: "/api/cloud/v1/orgs/org-1/github/git/acme/My-Notes.git",

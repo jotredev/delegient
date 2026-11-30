@@ -303,7 +303,7 @@ describe("share request time limits", () => {
 	it("fails a request that never answers instead of waiting for good", async () => {
 		await expect(listShareLinks(silentControlPlane(), "https://cp.test")).rejects.toMatchObject({
 			code: "timeout",
-			message: "Orchestrator Cloud didn't answer in time. Check your connection and try again.",
+			message: "Delegient Cloud didn't answer in time. Check your connection and try again.",
 		});
 		await expect(shareLinksAvailable(silentControlPlane(), "https://cp.test")).resolves.toBeNull();
 	});

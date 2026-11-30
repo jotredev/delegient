@@ -106,11 +106,11 @@ describe("processKind", () => {
 	});
 
 	it("reads through the space in a macOS app bundle path", () => {
-		expect(processKind("/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao chat-host s1")).toBe("ao chat-host");
+		expect(processKind("/Applications/Delegient.app/Contents/Resources/daemon/ao chat-host s1")).toBe("ao chat-host");
 		expect(
 			Object.fromEntries(
 				processCategories([
-					proc(1, 0, 25, "/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao chat-host s1"),
+					proc(1, 0, 25, "/Applications/Delegient.app/Contents/Resources/daemon/ao chat-host s1"),
 					proc(2, 1, 300, "/opt/homebrew/bin/codex app-server"),
 				]),
 			),
@@ -277,7 +277,7 @@ describe("ownProcessCategories", () => {
 					proc(4, 3, 62, "/home/u/.cache/go-build/x/ao daemon"),
 					proc(5, 4, 4, "ps -axww -o pid=,ppid=,rss=,time=,args="),
 					proc(6, 4, 4, "/bin/bash /home/u/.local/bin/gh auth token"),
-					proc(7, 0, 300, "/Applications/Agent Orchestrator.app/Contents/MacOS/Agent Orchestrator"),
+					proc(7, 0, 300, "/Applications/Delegient.app/Contents/MacOS/Agent Orchestrator"),
 				]),
 			),
 		).toEqual({ 1: "app", 2: "app", 3: "command", 4: "ao", 5: "command", 6: "command", 7: "app" });

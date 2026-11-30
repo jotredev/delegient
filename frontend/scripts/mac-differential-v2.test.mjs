@@ -73,7 +73,7 @@ describe("isolated macOS differential v2 release contract", () => {
     expect(() => verifyMacV2Assets({ allow: true, dir: f.dir, candidate: f.candidate, channel: "latest", trustedKeys: f.trustedKeys })).toThrow();
     const tampered = structuredClone(f.envelope); tampered.payload.candidate.commit = "c".repeat(40);
     expect(() => verifyMacV2Envelope(Buffer.from(JSON.stringify(tampered)), f.trustedKeys)).toThrow();
-    for (const name of ["alias.aoblockmap", "Agent.Orchestrator-darwin-arm64-2.0.0.zip.blockmap"]) {
+    for (const name of ["alias.aoblockmap", "Delegient-darwin-arm64-2.0.0.zip.blockmap"]) {
       writeFileSync(join(f.dir, name), "injected");
       expect(() => verifyMacV2Assets({ allow: true, dir: f.dir, candidate: f.candidate, channel: "nightly", trustedKeys: f.trustedKeys })).toThrow();
       rmSync(join(f.dir, name));

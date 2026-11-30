@@ -77,7 +77,7 @@ describe("artifact comment types", () => {
 	it("labels authors without ever needing an email", () => {
 		expect(artifactCommentAuthorLabel(sam)).toBe("Sam");
 		expect(artifactCommentAuthorLabel({ id: null, name: "Former user" })).toBe("Former user");
-		expect(artifactCommentAuthorLabel({ id: sam.id, name: "  " })).toBe("Orchestrator user");
+		expect(artifactCommentAuthorLabel({ id: sam.id, name: "  " })).toBe("Delegient user");
 		expect(artifactCommentAuthorLabel({ id: null, name: "" })).toBe("Former user");
 	});
 
@@ -270,13 +270,13 @@ describe("formatArtifactCommentMessage", () => {
 			{
 				...designThread,
 				anchor: { ...designThread.anchor, tag: "img", excerpt: "" },
-				comments: [comment("1", "", sam, { deleted: true }), comment("2", "Still wrong", { id: null, name: "Former user" }), comment("3", "x", { id: sam.id, name: "Orchestrator user" })],
+				comments: [comment("1", "", sam, { deleted: true }), comment("2", "Still wrong", { id: null, name: "Former user" }), comment("3", "x", { id: sam.id, name: "Delegient user" })],
 			},
 			{ path: "a.md", version: 1 },
 			"   ",
 		);
 		expect(message).toContain('Where: <img>  [selector: body>main:1>h1:1]');
-		expect(message).toContain("- Sam: (comment deleted)\n- Former user: Still wrong\n- Orchestrator user: x");
+		expect(message).toContain("- Sam: (comment deleted)\n- Former user: Still wrong\n- Delegient user: x");
 		expect(message).not.toContain("Owner's note");
 	});
 

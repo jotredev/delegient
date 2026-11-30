@@ -88,7 +88,7 @@ export function exportPollDelay(retryAfterMs: number | undefined): number {
 }
 
 /** The message of a move whose call to this computer's Orchestrator got no answer. */
-const NO_ANSWER = "This computer's Orchestrator did not answer, so the outcome is unknown. Check the session before trying again.";
+const NO_ANSWER = "This computer's Delegient did not answer, so the outcome is unknown. Check the session before trying again.";
 
 /**
  * Makes a daemon call that may throw (no answer, a dropped connection) into
@@ -211,10 +211,10 @@ export async function moveSession(
 
 	let projectId = target.projectId;
 	if (!projectId) {
-		if (!input.createProject) throw new MoveError("No Orchestrator Cloud project to move the session into", "project", undefined, true);
+		if (!input.createProject) throw new MoveError("No Delegient Cloud project to move the session into", "project", undefined, true);
 		const defaultBranch = input.createProject.defaultBranch?.trim();
 		if (!defaultBranch || defaultBranch === "auto") {
-			throw new MoveError("Orchestrator could not tell the repository's default branch, so it cannot create the Cloud project.", "project", undefined, true);
+			throw new MoveError("Delegient could not tell the repository's default branch, so it cannot create the Cloud project.", "project", undefined, true);
 		}
 		// The agent here has not stopped yet, so a failure leaves the session as it was.
 		deps.onStep?.("project");
@@ -222,8 +222,8 @@ export async function moveSession(
 			const { project } = await deps.cloud.createProject(target.orgId, input.createProject, { idempotencyKey: `${moveId}-project` });
 			projectId = project.id;
 		} catch (error) {
-			const reason = error instanceof CloudCpError && error.status !== 0 ? error : "Could not reach Orchestrator Cloud.";
-			throw new MoveError(apiErrorMessage(reason, "Could not create the Orchestrator Cloud project"), "project", errorCode(error), true);
+			const reason = error instanceof CloudCpError && error.status !== 0 ? error : "Could not reach Delegient Cloud.";
+			throw new MoveError(apiErrorMessage(reason, "Could not create the Delegient Cloud project"), "project", errorCode(error), true);
 		}
 		deps.onProjectCreated?.(projectId);
 	}
@@ -237,7 +237,7 @@ export async function moveSession(
 	const rollback = async (step: MoveStep, error: unknown, fallback: string, pushed?: MovePushed): Promise<never> => {
 		if (state.createUnsettled) {
 			throw new MoveError(
-				`${apiErrorMessage(error, fallback)} An earlier attempt may already have started the session in Orchestrator Cloud. ${settle}`,
+				`${apiErrorMessage(error, fallback)} An earlier attempt may already have started the session in Delegient Cloud. ${settle}`,
 				step,
 				apiErrorCode(error),
 				false,
@@ -296,12 +296,12 @@ export async function moveSession(
 				// then, under a fresh key.
 				state.current = undefined;
 				state.key = crypto.randomUUID();
-				return rollback("import", failure, "Could not start the session in Orchestrator Cloud", pushed);
+				return rollback("import", failure, "Could not start the session in Delegient Cloud", pushed);
 			}
 			throw new MoveError(
 				cloudRefused(failure)
-					? `${apiErrorMessage(failure)} An earlier attempt may already have started the session in Orchestrator Cloud. ${settle}`
-					: `Orchestrator Cloud did not answer, so the session may already be starting there. ${settle}`,
+					? `${apiErrorMessage(failure)} An earlier attempt may already have started the session in Delegient Cloud. ${settle}`
+					: `Delegient Cloud did not answer, so the session may already be starting there. ${settle}`,
 				"import",
 				errorCode(failure),
 				false,
@@ -422,7 +422,7 @@ async function carryTranscript(
 		if (!answer.data) return { warnings: [{ kind: "transcript", reason: apiErrorMessage(answer.error, "This computer could not read the conversation.") }] };
 		transcript = answer.data;
 	} catch {
-		return { warnings: [{ kind: "transcript", reason: "This computer's Orchestrator did not answer." }] };
+		return { warnings: [{ kind: "transcript", reason: "This computer's Delegient did not answer." }] };
 	}
 	try {
 		await deps.uploadTranscript(importId, harness, transcript.agentSessionId, decode(transcript.transcriptGzip));
@@ -431,7 +431,7 @@ async function carryTranscript(
 	}
 	const warnings: MoveWarning[] = [];
 	if (transcript.sidecarOmitted) {
-		warnings.push({ kind: "sidecar", reason: transcript.sidecarOmitted === "too_large" ? "It is over Orchestrator Cloud's upload limit." : "This computer could not read it." });
+		warnings.push({ kind: "sidecar", reason: transcript.sidecarOmitted === "too_large" ? "It is over Delegient Cloud's upload limit." : "This computer could not read it." });
 	} else if (transcript.sidecarGzip && deps.uploadTranscriptSidecar) {
 		try {
 			await deps.uploadTranscriptSidecar(importId, decode(transcript.sidecarGzip));
@@ -572,7 +572,7 @@ export async function moveSessionHere(
 			deps.onExportMove?.(exportMoveId);
 			if (now() - started >= MOVE_EXPORT_BUDGET_MS) {
 				throw new MoveError(
-					"Orchestrator Cloud is still moving the session. Its agent stays stopped; Try again waits on that move.",
+					"Delegient Cloud is still moving the session. Its agent stays stopped; Try again waits on that move.",
 					"export", undefined, false, undefined, "settle", input.branch,
 				);
 			}
@@ -593,7 +593,7 @@ export async function moveSessionHere(
 			// that one; nothing exports afresh, and nothing restarts.
 			if (error instanceof CloudCpError && error.code === MOVE_EXPORT_TIMED_OUT) deps.onExportMove?.(undefined);
 			throw new MoveError(
-				`${apiErrorMessage(error, "Orchestrator Cloud did not finish the export.")} ${IMPORT_UNSETTLED}`,
+				`${apiErrorMessage(error, "Delegient Cloud did not finish the export.")} ${IMPORT_UNSETTLED}`,
 				"export", errorCode(error), false, undefined, "settle", input.branch,
 			);
 		}
@@ -601,7 +601,7 @@ export async function moveSessionHere(
 		// session is kept and its agent starts again.
 		if (error instanceof CloudCpError && error.code === TRANSCRIPT_NOT_CAPTURED) {
 			deps.onExportMove?.(undefined);
-			throw new MoveError(apiErrorMessage(error, "Orchestrator Cloud could not save the latest conversation."), "export", TRANSCRIPT_NOT_CAPTURED,
+			throw new MoveError(apiErrorMessage(error, "Delegient Cloud could not save the latest conversation."), "export", TRANSCRIPT_NOT_CAPTURED,
 				await restart(), undefined, undefined, input.branch || "the session's branch");
 		}
 		if (error instanceof CloudCpError && error.code === MOVE_EXPORT_TIMED_OUT) {
@@ -610,7 +610,7 @@ export async function moveSessionHere(
 			deps.onExportMove?.(undefined);
 			const mayBePushed = error.details?.branchMayBePushed === true;
 			throw new MoveError(
-				mayBePushed ? "Orchestrator Cloud did not finish this move in time." : "The move did not start in time: nothing was stopped, committed or pushed.",
+				mayBePushed ? "Delegient Cloud did not finish this move in time." : "The move did not start in time: nothing was stopped, committed or pushed.",
 				"export", MOVE_EXPORT_TIMED_OUT, await restart(), undefined, undefined, mayBePushed ? input.branch || "the session's branch" : undefined,
 			);
 		}
@@ -618,12 +618,12 @@ export async function moveSessionHere(
 		// agent stays stopped, and Try again waits on it.
 		if (exportMoveId && !cloudRefused(error)) {
 			throw new MoveError(
-				"Orchestrator Cloud did not answer while it moved the session. Its agent stays stopped; Try again waits on that move.",
+				"Delegient Cloud did not answer while it moved the session. Its agent stays stopped; Try again waits on that move.",
 				"export", errorCode(error), false, undefined, "settle", input.branch,
 			);
 		}
 		deps.onExportMove?.(undefined);
-		const reason = error instanceof CloudCpError && error.status !== 0 ? error : "Could not reach Orchestrator Cloud.";
+		const reason = error instanceof CloudCpError && error.status !== 0 ? error : "Could not reach Delegient Cloud.";
 		const message = apiErrorMessage(reason, "Could not push the session");
 		// Refused before the worker was asked: nothing stopped, so nothing is
 		// started again, and a restart could cut into a switch in progress.
@@ -635,7 +635,7 @@ export async function moveSessionHere(
 		// came back): Try again asks Cloud again, which answers with that move.
 		if (exportHoldsSession) {
 			throw new MoveError(
-				"Orchestrator Cloud is still moving the session. Its agent stays stopped; Try again waits on that move.",
+				"Delegient Cloud is still moving the session. Its agent stays stopped; Try again waits on that move.",
 				"export", MOVE_IN_PROGRESS, false, undefined, "settle", input.branch,
 			);
 		}
@@ -667,7 +667,7 @@ export async function moveSessionHere(
 	const imported = await importing.catch(() => {
 		deps.onImportUnsettled?.();
 		throw new MoveError(
-			"This computer's Orchestrator did not answer, so the session may already be starting here. The Cloud agent stays stopped; Try again finishes the move.",
+			"This computer's Delegient did not answer, so the session may already be starting here. The Cloud agent stays stopped; Try again finishes the move.",
 			"import",
 			undefined,
 			false,

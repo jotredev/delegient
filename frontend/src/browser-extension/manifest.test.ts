@@ -20,7 +20,7 @@ describe("extension manifest", () => {
 		expect(HOST_NAME).toBe("dev.ao.browser_bridge");
 	});
 
-	it("shows Orchestrator's logo in Chrome", () => {
+	it("shows Delegient's logo in Chrome", () => {
 		const sizes = { "16": "icon-16.png", "32": "icon-32.png", "48": "icon-48.png", "128": "icon-128.png" };
 		expect(manifest.icons).toEqual(sizes);
 		expect(manifest.action.default_icon).toEqual(sizes);

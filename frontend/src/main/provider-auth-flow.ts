@@ -545,7 +545,7 @@ const githubAuthFlow: ProviderAuthFlow = {
 							headers: {
 								Accept: "application/json",
 								"Content-Type": "application/json",
-								"User-Agent": "Agent-Orchestrator",
+								"User-Agent": "Delegient",
 							},
 							body: JSON.stringify({
 								client_id: clientId,
@@ -570,7 +570,7 @@ const githubAuthFlow: ProviderAuthFlow = {
 							typeof tokenBody.refresh_token_expires_in === "number" ? tokenBody.refresh_token_expires_in : undefined;
 
 						const userRes = await fetch("https://api.github.com/user", {
-							headers: { Authorization: `Bearer ${accessToken}`, "User-Agent": "Agent-Orchestrator" },
+							headers: { Authorization: `Bearer ${accessToken}`, "User-Agent": "Delegient" },
 						});
 						if (!userRes.ok) throw new Error("GitHub token verification failed.");
 						const user = (await userRes.json()) as { login?: string };

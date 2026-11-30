@@ -72,7 +72,7 @@ export class CloudTaskFilesNeedChatError extends Error {
 	/** A refusal a retry cannot change: the composer keeps the task to change and send again. */
 	readonly code = "CLOUD_ATTACHMENTS_NEED_CHAT";
 	constructor() {
-		super("Orchestrator Cloud started this task in the terminal, where files can't go. Remove the files to start it.");
+		super("Delegient Cloud started this task in the terminal, where files can't go. Remove the files to start it.");
 		this.name = "CloudTaskFilesNeedChatError";
 	}
 }

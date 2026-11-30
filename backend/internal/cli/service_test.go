@@ -23,7 +23,7 @@ func TestBuildServiceSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec.Manager != "launchd" || spec.Name != "dev.agent-orchestrator.serve" || spec.File != filepath.Join("/h", "Library", "LaunchAgents", "dev.agent-orchestrator.serve.plist") {
+	if spec.Manager != "launchd" || spec.Name != "dev.delegient.serve" || spec.File != filepath.Join("/h", "Library", "LaunchAgents", "dev.delegient.serve.plist") {
 		t.Fatalf("darwin spec = %#v", spec)
 	}
 	if strings.Join(spec.Args, " ") != "/opt/ao serve --foreground --port 4000" {
@@ -62,7 +62,7 @@ func TestBuildServiceSpec(t *testing.T) {
 }
 
 func TestRenderServiceFilesEscapeValues(t *testing.T) {
-	spec := serviceSpec{Name: "dev.agent-orchestrator.serve", Args: []string{"/Apps/A & B/ao", "serve", "--foreground"}, Env: map[string]string{"PATH": `/a:/b"c%d$e`}}
+	spec := serviceSpec{Name: "dev.delegient.serve", Args: []string{"/Apps/A & B/ao", "serve", "--foreground"}, Env: map[string]string{"PATH": `/a:/b"c%d$e`}}
 	plist := renderLaunchdPlist(spec)
 	for _, want := range []string{serviceMarker, "<string>/Apps/A &amp; B/ao</string>", "<key>SuccessfulExit</key>\n\t\t<false/>", "<key>RunAtLoad</key>\n\t<true/>", "<key>AbandonProcessGroup</key>\n\t<true/>"} {
 		if !strings.Contains(plist, want) {
@@ -157,7 +157,7 @@ func TestServiceLaunchdInstallStatusUninstall(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &st); err != nil {
 		t.Fatalf("decode: %v\n%s", err, out)
 	}
-	if !st.Installed || !st.Loaded || st.Manager != "launchd" || !strings.HasPrefix(st.Name, "dev.agent-orchestrator.serve-") {
+	if !st.Installed || !st.Loaded || st.Manager != "launchd" || !strings.HasPrefix(st.Name, "dev.delegient.serve-") {
 		t.Fatalf("install status = %#v", st)
 	}
 	data, err := os.ReadFile(st.File)

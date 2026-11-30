@@ -15,7 +15,7 @@ import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Pressable } from "./ui/pressable";
 import { DeviceFrame, deviceFrameKind } from "./DeviceFrame";
-import { AOMascot } from "./AOMascot";
+import { DelegientLogo } from "./DelegientLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { PanelMessage, RetryButton } from "./WorkspaceDiffView";
 import { useDocumentVisible } from "../lib/document-visibility";
@@ -742,7 +742,7 @@ function DeviceLive({
 							className={cn("absolute inset-0 flex flex-col items-center justify-center gap-4", loading && hasFrame && device.booted ? "bg-black/60" : "bg-black")}
 							role="status"
 						>
-							<AOMascot className={cn("h-auto w-1/3 max-w-24", loading && "ao-startup-logo")} />
+							<DelegientLogo className={cn("h-auto w-1/3 max-w-24", loading && "ao-startup-logo")} />
 							{waiting || resting ? (
 								<div className="flex min-h-8 items-center gap-1">
 									{resting ? <Button onClick={onStart} size="sm" type="button" variant="secondary">{t("device.start")}</Button> : null}

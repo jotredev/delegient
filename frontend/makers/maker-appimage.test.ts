@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const buildForge = vi.fn<(forge: { dir: string }, options: any) => Promise<string[]>>(
-	async () => ["/out/make/Agent-Orchestrator.AppImage"],
+	async () => ["/out/make/Delegient.AppImage"],
 );
 vi.mock("app-builder-lib", () => ({ buildForge }));
 
 import MakerAppImage from "./maker-appimage";
 
 const makeOptions = {
-	dir: "/tmp/app/Agent Orchestrator-linux-x64",
+	dir: "/tmp/app/Delegient-linux-x64",
 	makeDir: "/tmp/app/make",
-	appName: "Agent Orchestrator",
+	appName: "Delegient",
 	targetPlatform: "linux" as const,
 	targetArch: "x64" as const,
 	forgeConfig: {} as never,
@@ -32,12 +32,12 @@ describe("MakerAppImage", () => {
 	it("writes callback protocols into the AppImage desktop entry", async () => {
 		const protocols = [
 			{
-				name: "Agent Orchestrator authentication callback",
+				name: "Delegient authentication callback",
 				schemes: ["ao-app"],
 			},
 		];
 		const maker = new MakerAppImage(
-			{ appId: "dev.agent-orchestrator.desktop", protocols },
+			{ appId: "dev.delegient.desktop", protocols },
 			["linux"],
 		);
 		await maker.prepareConfig(makeOptions.targetArch);
@@ -53,7 +53,7 @@ describe("MakerAppImage", () => {
 	// the same as "0.0.0", so a looser check would stay green on a regression. See
 	// the rationale in maker-appimage.ts.
 	it("pins the appimage toolset so the artifact does not need libfuse2 (#4006)", async () => {
-		const maker = new MakerAppImage({ appId: "dev.agent-orchestrator.desktop" }, ["linux"]);
+		const maker = new MakerAppImage({ appId: "dev.delegient.desktop" }, ["linux"]);
 		await maker.prepareConfig(makeOptions.targetArch);
 		await maker.make(makeOptions);
 
@@ -63,7 +63,7 @@ describe("MakerAppImage", () => {
 
 	it("writes the menu category into the AppImage desktop entry", async () => {
 		const maker = new MakerAppImage(
-			{ appId: "dev.agent-orchestrator.desktop", icon: "assets/icon.png", category: "Development" },
+			{ appId: "dev.delegient.desktop", icon: "assets/icon.png", category: "Development" },
 			["linux"],
 		);
 		await maker.prepareConfig(makeOptions.targetArch);

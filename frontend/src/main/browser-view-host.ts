@@ -2177,7 +2177,7 @@ export function createBrowserViewHost(
         if (tabCommand) return;
         throw browserError(
           "BROWSER_TARGET_MISMATCH",
-          `Browser automation could not target Orchestrator tab ${tabId}`,
+          `Browser automation could not target Delegient tab ${tabId}`,
         );
       }
       await entry.ready;
@@ -2227,7 +2227,7 @@ export function createBrowserViewHost(
           // stable AO error and the next command may make a fresh bounded attempt.
           throw browserError(
             "BROWSER_TARGET_MISMATCH",
-            `Browser automation could not target Orchestrator tab ${tabId}`,
+            `Browser automation could not target Delegient tab ${tabId}`,
           );
         }
       }
@@ -5018,7 +5018,7 @@ export function createBrowserViewHost(
                       : targetTabId;
                   throw browserError(
                     "BROWSER_TARGET_MISMATCH",
-                    `Browser automation could not target Orchestrator tab ${requestedTabId}`,
+                    `Browser automation could not target Delegient tab ${requestedTabId}`,
                   );
                 }
                 throw error;
@@ -5089,7 +5089,7 @@ export function createBrowserViewHost(
             if (!targetEntry) {
               throw browserError(
                 "BROWSER_TARGET_UNAVAILABLE",
-                `Browser target Orchestrator tab ${result.target.tabId} is unavailable`,
+                `Browser target Delegient tab ${result.target.tabId} is unavailable`,
               );
             }
             const navState =
@@ -5178,7 +5178,7 @@ export function createBrowserViewHost(
             if (approvalBinding && !approvalBinding.ref) {
               throw browserError(
                 "BROWSER_TARGET_CHANGED",
-                "The user approved this action before Orchestrator could find the element it acts on. Take a new snapshot and try again.",
+                "The user approved this action before Delegient could find the element it acts on. Take a new snapshot and try again.",
               );
             }
             const postcondition = actionPostcondition(args);
@@ -5602,7 +5602,7 @@ export function createBrowserViewHost(
                   }
                   const png = image.toPNG();
                   if (png.length > MAX_SCREENSHOT_BYTES) {
-                    throw browserError("SCREENSHOT_UNAVAILABLE", "Browser screenshot exceeded Orchestrator's size limit");
+                    throw browserError("SCREENSHOT_UNAVAILABLE", "Browser screenshot exceeded Delegient's size limit");
                   }
                   const { width, height } = image.getSize();
                   return {
@@ -5623,7 +5623,7 @@ export function createBrowserViewHost(
             if (entry.agentTab !== undefined)
               throw browserError(
                 "BROWSER_TARGET_MISMATCH",
-                `Browser automation could not target Orchestrator tab ${entry.tabId}`,
+                `Browser automation could not target Delegient tab ${entry.tabId}`,
               );
             return startNetworkCapture(
               session,
@@ -5772,7 +5772,7 @@ export function createBrowserViewHost(
             ) {
               throw browserError(
                 "BROWSER_TARGET_CHANGED",
-                "The page changed while Orchestrator was reading it. Take a new snapshot and try again.",
+                "The page changed while Delegient was reading it. Take a new snapshot and try again.",
               );
             }
             const boundRef =
