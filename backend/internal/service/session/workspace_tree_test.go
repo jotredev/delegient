@@ -91,7 +91,7 @@ func TestListWorkspaceTreeWorkspaceProjectChildRepo(t *testing.T) {
 	}
 	runGit(t, child, "init")
 	runGit(t, child, "config", "user.email", "ao@example.com")
-	runGit(t, child, "config", "user.name", "AO Tests")
+	runGit(t, child, "config", "user.name", "Delegient Tests")
 	writeWorkspaceFile(t, child, "service.go", "package api\n")
 	runGit(t, child, "add", ".")
 	runGit(t, child, "commit", "-m", "initial child")
@@ -189,7 +189,7 @@ func TestListWorkspaceTreeScratchUsesFilesystem(t *testing.T) {
 func TestListWorkspaceTreeHidesDirectoriesContainingOnlyAOManagedFiles(t *testing.T) {
 	root := t.TempDir()
 	writeWorkspaceFile(t, root, ".kimi/.gitignore", aoManagedGitignoreSentinel+"\n/.gitignore\n/AGENTS.md\n")
-	writeWorkspaceFile(t, root, ".kimi/AGENTS.md", "AO instructions\n")
+	writeWorkspaceFile(t, root, ".kimi/AGENTS.md", "Delegient instructions\n")
 
 	st := newFakeStore()
 	st.sessions["standalone-1"] = domain.SessionRecord{
@@ -203,7 +203,7 @@ func TestListWorkspaceTreeHidesDirectoriesContainingOnlyAOManagedFiles(t *testin
 		t.Fatal(err)
 	}
 	if len(tree.Entries) != 0 {
-		t.Fatalf("standalone root entries = %#v, want AO-managed files hidden", tree.Entries)
+		t.Fatalf("standalone root entries = %#v, want Delegient-managed files hidden", tree.Entries)
 	}
 }
 
@@ -247,14 +247,14 @@ func TestListWorkspaceTreeHidesAOManagedCopilotProfileDirectory(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(tree.Entries) != 0 {
-		t.Fatalf("standalone root entries = %#v, want AO-managed Copilot profile hidden", tree.Entries)
+		t.Fatalf("standalone root entries = %#v, want Delegient-managed Copilot profile hidden", tree.Entries)
 	}
 }
 
 func TestListWorkspaceTreeKeepsAgentDirectoryContainingUserWork(t *testing.T) {
 	root := t.TempDir()
 	writeWorkspaceFile(t, root, ".kimi/.gitignore", aoManagedGitignoreSentinel+"\n/.gitignore\n/AGENTS.md\n")
-	writeWorkspaceFile(t, root, ".kimi/AGENTS.md", "AO instructions\n")
+	writeWorkspaceFile(t, root, ".kimi/AGENTS.md", "Delegient instructions\n")
 	writeWorkspaceFile(t, root, ".kimi/draft.md", "agent-created work\n")
 
 	st := newFakeStore()

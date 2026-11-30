@@ -102,11 +102,11 @@ func validateRestoreHistory(ctx context.Context, id, workspace string, env map[s
 	}
 	expected, err := os.Stat(workspace)
 	if err != nil {
-		return fmt.Errorf("tau: AO history workspace unavailable: %w", err)
+		return fmt.Errorf("tau: Delegient history workspace unavailable: %w", err)
 	}
 	actual, err := os.Stat(header.Cwd)
 	if err != nil || !filepath.IsAbs(header.Cwd) || !actual.IsDir() || !os.SameFile(expected, actual) {
-		return fmt.Errorf("tau: native history workspace does not match AO")
+		return fmt.Errorf("tau: native history workspace does not match Delegient")
 	}
 	return nil
 }

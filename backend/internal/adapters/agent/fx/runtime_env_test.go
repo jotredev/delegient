@@ -15,7 +15,7 @@ func TestRuntimeLaunchEnvFencesHerdrIdentity(t *testing.T) {
 		AugmentRuntimeLaunchEnv(map[string]string, string, domain.SessionID, string)
 	})
 	if !ok {
-		t.Fatal("fx must augment the environment after AO assigns a runtime generation")
+		t.Fatal("fx must augment the environment after Delegient assigns a runtime generation")
 	}
 	env := map[string]string{"FX_MODEL": "custom-model"}
 	dataDir := t.TempDir()

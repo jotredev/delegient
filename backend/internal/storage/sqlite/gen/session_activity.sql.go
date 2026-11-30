@@ -56,7 +56,7 @@ UPDATE sessions SET
     native_transcript_path = ?17,
     claude_activity_facts = ?18,
     codex_activity_facts = ?19,
-    -- Only a prompt carrying an AO delivery id writes accepted deliveries, so a
+    -- Only a prompt carrying a Delegient delivery id writes accepted deliveries, so a
     -- human prompt never erases them. The launch's last 8 are kept, space
     -- separated, so an earlier delivery is still found after a later one.
     accepted_delivery_id = CASE

@@ -34,7 +34,7 @@ func newRenderCommand(ctx *commandContext) *cobra.Command {
 			"inline. It may load https:// resources such as a charting library from a CDN;\n" +
 			"relative URLs do not resolve. A picture from this computer, named by absolute\n" +
 			"path in an img src, a CSS url(), or a JavaScript string (/tmp/plot.png), is\n" +
-			"embedded in the page, up to 10 MiB each. Orchestrator keeps its own copy, so\n" +
+			"embedded in the page, up to 10 MiB each. Delegient keeps its own copy, so\n" +
 			"write the file outside the repository.\n\n" +
 			"Color the page with the theme variables on :root, which switch with light and\n" +
 			"dark mode: --background --foreground --muted --muted-foreground --card\n" +
@@ -44,7 +44,7 @@ func newRenderCommand(ctx *commandContext) *cobra.Command {
 			"Let the page fill the width without outer padding, a card, or a border; give\n" +
 			"charts a fixed pixel height; do not size html or body with 100vh. Chat sessions\n" +
 			"only: in a terminal session use `delegient preview` instead.\n\n" +
-			"Run `delegient render --check <file>` first: the Orchestrator desktop app returns a\n" +
+			"Run `delegient render --check <file>` first: the Delegient desktop app returns a\n" +
 			"screenshot, the page's content height, and its console messages.",
 		Example: `  delegient render --check "$TMPDIR/turns-by-day.html" --width 390
   delegient render "$TMPDIR/turns-by-day.html" --title "Turns by day" --height 420`,
@@ -61,7 +61,7 @@ func newRenderCommand(ctx *commandContext) *cobra.Command {
 	}
 	cmd.Flags().StringVar(&title, "title", "", "short name for the page (required unless --check)")
 	cmd.Flags().IntVar(&height, "height", mcpserver.DefaultRenderHeight, "first-paint frame height in CSS pixels, 80-2000; the frame then fits the page")
-	cmd.Flags().BoolVar(&check, "check", false, "screenshot the page in the Orchestrator desktop app instead of publishing it")
+	cmd.Flags().BoolVar(&check, "check", false, "screenshot the page in the Delegient desktop app instead of publishing it")
 	cmd.Flags().BoolVar(&artifact, "artifact", false, "also keep the page as a session artifact; only when the user asks to keep it")
 	cmd.Flags().IntVar(&width, "width", mcpserver.DefaultRenderWidth, "with --check: viewport width in CSS pixels, 240-1600; use 390 for phones")
 	cmd.Flags().StringVar(&out, "out", "", "with --check: PNG path to write (default: a new file in the temp directory)")
@@ -71,7 +71,7 @@ func newRenderCommand(ctx *commandContext) *cobra.Command {
 func renderSessionID() (string, error) {
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", usageError{errors.New("delegient render must run inside an Orchestrator chat session (DELEGIENT_SESSION_ID is not set)")}
+		return "", usageError{errors.New("delegient render must run inside a Delegient chat session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	return sessionID, nil
 }

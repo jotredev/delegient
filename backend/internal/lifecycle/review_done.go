@@ -376,7 +376,7 @@ func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (
 		msg += "\nReview ID: " + domain.SanitizeControlChars(run.GithubReviewID)
 	}
 	if !observed {
-		return msg + "\nInline comments: unknown. Orchestrator has not observed the posted review yet. Check the review before acting on this verdict.", true, nil
+		return msg + "\nInline comments: unknown. Delegient has not observed the posted review yet. Check the review before acting on this verdict.", true, nil
 	}
 	comments, err := m.store.ListPRComments(ctx, run.PRURL)
 	if err != nil {
@@ -397,7 +397,7 @@ func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (
 
 func formatReviewDoneNotice(run domain.ReviewRun) string {
 	var msg strings.Builder
-	fmt.Fprintf(&msg, "AO review done: %s\nPR: %s\nReviewed commit: %s\nRun: %s", reviewDoneVerdict(run), domain.SanitizeControlChars(run.PRURL), domain.SanitizeControlChars(run.TargetSHA), run.ID)
+	fmt.Fprintf(&msg, "Delegient review done: %s\nPR: %s\nReviewed commit: %s\nRun: %s", reviewDoneVerdict(run), domain.SanitizeControlChars(run.PRURL), domain.SanitizeControlChars(run.TargetSHA), run.ID)
 	if run.Harness != "" {
 		fmt.Fprintf(&msg, "\nReviewer: %s", run.Harness)
 		if run.ReviewerModel != "" {

@@ -135,7 +135,7 @@ func TestOMPDiagnosticsExplainDisabledCredentials(t *testing.T) {
 }
 
 func TestOMPImmutableURIKeepsWindowsPathsOutOfTheAuthority(t *testing.T) {
-	for _, path := range []string{`C:\Users\AO\.omp\agent.db`, `/home/ao/.omp/agent #1.db`} {
+	for _, path := range []string{`C:\Users\Delegient\.omp\agent.db`, `/home/ao/.omp/agent #1.db`} {
 		uri := ompImmutableURI(path)
 		if strings.HasPrefix(uri, "file://") {
 			t.Fatalf("path became a URI authority: %q", uri)

@@ -29,7 +29,7 @@ func TestRenderCheckViaDesktopMapsMissingDesktopToUnavailable(t *testing.T) {
 		want error
 	}{
 		{"no runtime connected", browserruntime.ErrUnavailable, chatsvc.ErrRenderCheckUnavailable},
-		{"no desktop window", browserruntime.CommandError{Code: "BROWSER_TARGET_UNAVAILABLE", Message: "AO window is unavailable"}, chatsvc.ErrRenderCheckUnavailable},
+		{"no desktop window", browserruntime.CommandError{Code: "BROWSER_TARGET_UNAVAILABLE", Message: "Delegient window is unavailable"}, chatsvc.ErrRenderCheckUnavailable},
 		{"page failed to load", failed, failed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

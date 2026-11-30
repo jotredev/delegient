@@ -125,7 +125,7 @@ func openCodeV2Credential(provider, key string) (payload []byte, id string) {
 		Label         string `json:"label"`
 		Active        bool   `json:"active"`
 		Value         value  `json:"value"`
-	}{{ID: id, IntegrationID: provider, Label: "AO", Active: true, Value: value{Type: "key", Key: key}}})
+	}{{ID: id, IntegrationID: provider, Label: "Delegient", Active: true, Value: value{Type: "key", Key: key}}})
 	return append(credential, '\n'), id
 }
 

@@ -292,7 +292,7 @@ func TestALongSessionDoesNotOutrankTheOneNamedForTheQuery(t *testing.T) {
 	renameForSearch(t, f, named, "Status endpoint review")
 	appendUserMessage(t, f.store, named, "conv-named", "named-msg", "named-turn", "please look at the status route draft")
 	hub := seedChatSession(t, f.store, "proj", "sess-hub", "conv-hub")
-	renameForSearch(t, f, hub, "Orchestrator")
+	renameForSearch(t, f, hub, "Delegient")
 	words := []string{"status", "review", "endpoint"}
 	for i := range 120 {
 		appendUserMessage(t, f.store, hub, "conv-hub", fmt.Sprintf("hub-%d", i), fmt.Sprintf("hub-turn-%d", i),
@@ -316,7 +316,7 @@ func TestALongSessionDoesNotOutrankTheOneNamedForTheQuery(t *testing.T) {
 func TestASessionNamedForTheQueryLeadsEvenWithNothingButItsName(t *testing.T) {
 	f := newFixture(t, sessionsearch.TranscriptRoots{})
 	named := seedChatSession(t, f.store, "proj", "sess-amp", "conv-amp")
-	renameForSearch(t, f, named, "Amp ChatGPT AO smoke test")
+	renameForSearch(t, f, named, "Amp ChatGPT Delegient smoke test")
 	busy := seedChatSession(t, f.store, "proj", "sess-busy", "conv-busy")
 	renameForSearch(t, f, busy, "Diagnose update blocker")
 	for i := range 60 {
@@ -332,7 +332,7 @@ func TestASessionNamedForTheQueryLeadsEvenWithNothingButItsName(t *testing.T) {
 		t.Fatalf("IndexAll: %v", err)
 	}
 
-	for _, query := range []string{"amp smoke test", "Amp ChatGPT AO smoke test"} {
+	for _, query := range []string{"amp smoke test", "Amp ChatGPT Delegient smoke test"} {
 		results := search(t, f.svc, query).Results
 		got := sessionIDs(results)
 		if len(got) == 0 || got[0] != string(named.ID) {

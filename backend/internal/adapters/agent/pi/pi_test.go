@@ -378,7 +378,7 @@ func TestGetAgentHooksInstallsManagedActivityExtension(t *testing.T) {
 		t.Fatalf("read extension .gitignore: %v", err)
 	}
 	if !strings.Contains(string(gitignore), "/ao-activity.ts") {
-		t.Fatalf("extension .gitignore does not ignore AO file:\n%s", gitignore)
+		t.Fatalf("extension .gitignore does not ignore Delegient file:\n%s", gitignore)
 	}
 }
 

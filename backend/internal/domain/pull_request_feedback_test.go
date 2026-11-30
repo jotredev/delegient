@@ -14,7 +14,7 @@ func TestIsCloudPullRequestFeedbackReadsOnlyAOCloudsPrompts(t *testing.T) {
 		"Review changes were requested on pull request #9 (https://github.com/acme/app/pull/9). Address the feedback, run the relevant tests, commit, and push the branch.",
 	} {
 		if !IsCloudPullRequestFeedback(text) {
-			t.Errorf("not read as AO Cloud's feedback: %q", text)
+			t.Errorf("not read as Delegient Cloud's feedback: %q", text)
 		}
 	}
 	// A person's own words that only start like it, or quote it among others, are theirs.
@@ -26,7 +26,7 @@ func TestIsCloudPullRequestFeedbackReadsOnlyAOCloudsPrompts(t *testing.T) {
 		"",
 	} {
 		if IsCloudPullRequestFeedback(text) {
-			t.Errorf("read as AO Cloud's feedback: %q", text)
+			t.Errorf("read as Delegient Cloud's feedback: %q", text)
 		}
 	}
 }

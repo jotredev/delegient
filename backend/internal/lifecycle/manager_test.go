@@ -1481,7 +1481,7 @@ func TestActivity_CoordinationPromptFollowedByPromptlessStopDoesNotAdvanceCheckp
 	if err := m.ApplyActivitySignal(ctx, rec.ID, ports.ActivitySignal{
 		Valid: true, State: domain.ActivityIdle, Event: "stop",
 		LaunchID: "terminal-generation", AgentSessionID: "native-1",
-		LatestAssistantUpdate: "AO continuation acknowledged",
+		LatestAssistantUpdate: "Delegient continuation acknowledged",
 		Timestamp:             coordinationPromptAt.Add(time.Second),
 	}); err != nil {
 		t.Fatalf("apply promptless coordination Stop: %v", err)

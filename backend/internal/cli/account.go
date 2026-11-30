@@ -276,7 +276,7 @@ func accountSessionID(args []string) (string, error) {
 	if id := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")); id != "" {
 		return id, nil
 	}
-	return "", usageError{fmt.Errorf("pass a session id, or run inside an Orchestrator session")}
+	return "", usageError{fmt.Errorf("pass a session id, or run inside a Delegient session")}
 }
 
 func newAccountSwitchCommand(ctx *commandContext) *cobra.Command {

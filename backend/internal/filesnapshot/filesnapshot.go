@@ -155,8 +155,8 @@ func (r Restore) Save(ctx context.Context, ref string) error {
 // points every ref at it.
 func record(ctx context.Context, top, head string, files state, refs ...string) error {
 	identity := []string{
-		"GIT_AUTHOR_NAME=Agent Orchestrator", "GIT_AUTHOR_EMAIL=agent-orchestrator@localhost",
-		"GIT_COMMITTER_NAME=Agent Orchestrator", "GIT_COMMITTER_EMAIL=agent-orchestrator@localhost",
+		"GIT_AUTHOR_NAME=Delegient", "GIT_AUTHOR_EMAIL=agent-orchestrator@localhost",
+		"GIT_COMMITTER_NAME=Delegient", "GIT_COMMITTER_EMAIL=agent-orchestrator@localhost",
 	}
 	index, err := git(ctx, top, identity, nil, "commit-tree", files.index, "-p", head, "-m", "ao file snapshot index")
 	if err != nil {

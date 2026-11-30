@@ -35,7 +35,7 @@ func TestCopyImportedWorkspaceFolderReplacedByFile(t *testing.T) {
 	}
 	git(source, "init", "-b", "main")
 	git(source, "add", ".")
-	git(source, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "-m", "base")
+	git(source, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "-m", "base")
 	git(source, "worktree", "add", "-b", "ao-test", destination, "HEAD")
 	if err := os.RemoveAll(filepath.Join(source, "dir")); err != nil {
 		t.Fatal(err)

@@ -271,7 +271,7 @@ func (s *Service) planRoomLocked(id domain.SessionID, device ports.DeviceInfo, r
 // (codeNoRoom), like a full budget: views and the agent's command start the
 // device once the pressure eases.
 func criticalMemoryError(platform ports.DevicePlatform) error {
-	return apierr.Conflict(codeNoRoom, "This machine is critically low on memory, so AO is not starting another device until it eases. Closing other apps, or releasing a device, helps.", map[string]any{"platform": string(platform), "memoryPressure": "critical"})
+	return apierr.Conflict(codeNoRoom, "This machine is critically low on memory, so Delegient is not starting another device until it eases. Closing other apps, or releasing a device, helps.", map[string]any{"platform": string(platform), "memoryPressure": "critical"})
 }
 
 // checkPressureBeforeBoot refuses to start a stopped device once the machine
@@ -319,7 +319,7 @@ func (s *Service) fullReason(budget int64, running []runningDevice) string {
 	for _, r := range running {
 		used += deviceMemory(platformOfKey(r.key))
 	}
-	msg := fmt.Sprintf("Devices on this machine already use about %s of the %s AO lets them use", gigabytes(used), gigabytes(budget))
+	msg := fmt.Sprintf("Devices on this machine already use about %s of the %s Delegient lets them use", gigabytes(used), gigabytes(budget))
 	if names := s.runningNames(running); names != "" {
 		msg += ": " + names
 	}
@@ -412,10 +412,10 @@ func (s *Service) makeRoom(ctx context.Context, plan roomPlan, device ports.Devi
 		switch {
 		case rebooted:
 			short++
-			s.log.Info("leave a device restarted outside AO running", "device", p.device.ID)
+			s.log.Info("leave a device restarted outside Delegient running", "device", p.device.ID)
 		case inUse:
 			short++
-			s.log.Info("keep a device a tool outside AO is using", "device", p.device.ID)
+			s.log.Info("keep a device a tool outside Delegient is using", "device", p.device.ID)
 		case err != nil:
 			short++
 			s.log.Warn("power off a parked device to make room", "device", p.device.ID, "err", err)
@@ -429,7 +429,7 @@ func (s *Service) makeRoom(ctx context.Context, plan roomPlan, device ports.Devi
 		}
 	}
 	if short > 0 {
-		return apierr.Conflict(codeNoRoom, "AO could not free enough memory for "+device.Name+" just now: a device it meant to shut down is still running. It starts once there is room.", map[string]any{"platform": string(device.Platform)})
+		return apierr.Conflict(codeNoRoom, "Delegient could not free enough memory for "+device.Name+" just now: a device it meant to shut down is still running. It starts once there is room.", map[string]any{"platform": string(device.Platform)})
 	}
 	return nil
 }
@@ -609,10 +609,10 @@ func (s *Service) finishSuspend(ctx context.Context, id domain.SessionID, l Leas
 	s.mu.Unlock()
 	switch {
 	case rebooted:
-		s.log.Info("leave a device restarted outside AO running", "session", id, "device", l.Device.ID)
+		s.log.Info("leave a device restarted outside Delegient running", "session", id, "device", l.Device.ID)
 		return false
 	case inUse:
-		s.log.Info("keep a device a tool outside AO is using awake", "session", id, "device", l.Device.ID)
+		s.log.Info("keep a device a tool outside Delegient is using awake", "session", id, "device", l.Device.ID)
 		return false
 	case err != nil:
 		s.log.Warn("put an unused device to sleep", "session", id, "device", l.Device.ID, "err", err)

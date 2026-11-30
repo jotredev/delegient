@@ -300,7 +300,7 @@ func TestClaudeSessionMetaAddsPlanGuidanceWhenTodoToolsAreEnabled(t *testing.T) 
 	if got := appended(acpdriver.LaunchConfig{}); got != claudePlanGuidance {
 		t.Fatalf("append = %q, want just the plan guidance", got)
 	}
-	if got := appended(acpdriver.LaunchConfig{SystemPrompt: "AO standing instructions"}); got != "AO standing instructions\n\n"+claudePlanGuidance {
+	if got := appended(acpdriver.LaunchConfig{SystemPrompt: "Delegient standing instructions"}); got != "Delegient standing instructions\n\n"+claudePlanGuidance {
 		t.Fatalf("append = %q, want the standing instructions then the plan guidance", got)
 	}
 }
@@ -313,8 +313,8 @@ func TestClaudeSessionMetaOmitsPlanGuidanceWhenTodoToolsAreOff(t *testing.T) {
 			if got := claudeSessionMeta(acpdriver.LaunchConfig{Env: env}); got["systemPrompt"] != nil {
 				t.Fatalf("meta = %#v, want no system prompt: the to-do tools are off", got)
 			}
-			prompt := claudeSessionMeta(acpdriver.LaunchConfig{Env: env, SystemPrompt: "AO standing instructions"})["systemPrompt"].(map[string]any)
-			if prompt["append"] != "AO standing instructions" {
+			prompt := claudeSessionMeta(acpdriver.LaunchConfig{Env: env, SystemPrompt: "Delegient standing instructions"})["systemPrompt"].(map[string]any)
+			if prompt["append"] != "Delegient standing instructions" {
 				t.Fatalf("append = %q, want only the standing instructions", prompt["append"])
 			}
 		})
@@ -332,12 +332,12 @@ func TestClaudeSessionMetaAppendsWithoutReplacingPreset(t *testing.T) {
 	if got := claudeSessionMeta(acpdriver.LaunchConfig{}); got["systemPrompt"] != nil {
 		t.Fatalf("empty prompt metadata = %#v", got)
 	}
-	meta := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "AO standing instructions"})
+	meta := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "Delegient standing instructions"})
 	prompt, ok := meta["systemPrompt"].(map[string]any)
 	if !ok {
 		t.Fatalf("systemPrompt = %#v", meta["systemPrompt"])
 	}
-	if prompt["type"] != "preset" || prompt["preset"] != "claude_code" || prompt["append"] != "AO standing instructions" {
+	if prompt["type"] != "preset" || prompt["preset"] != "claude_code" || prompt["append"] != "Delegient standing instructions" {
 		t.Fatalf("systemPrompt = %#v", prompt)
 	}
 	if options := claudeNestedMap(claudeNestedMap(meta, "claudeCode"), "options"); options["tools"] != nil {
@@ -472,7 +472,7 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 
 func TestClaudeSessionMetaNeverIncludesReplayContext(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_ENABLE_TODO_TOOLS", "0")
-	meta := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "AO standing instructions"})
+	meta := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "Delegient standing instructions"})
 	prompt := meta["systemPrompt"].(map[string]any)
 	if strings.Contains(prompt["append"].(string), "replayed-conversation") {
 		t.Fatal("replay context entered the system prompt")

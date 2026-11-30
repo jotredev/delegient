@@ -41,7 +41,7 @@ func startClaudeLoginDaemon(t *testing.T, failing ...string) *claudeLoginDaemon 
 		w.Header().Set("Content-Type", "application/json")
 		if slices.Contains(failing, r.URL.Path) {
 			w.WriteHeader(http.StatusServiceUnavailable)
-			_, _ = io.WriteString(w, `{"code":"AGENT_AUTH_STORE_UNAVAILABLE","message":"AO's store could not be written."}`)
+			_, _ = io.WriteString(w, `{"code":"AGENT_AUTH_STORE_UNAVAILABLE","message":"Delegient's store could not be written."}`)
 			return
 		}
 		switch {
@@ -199,7 +199,7 @@ func TestClaudeLoginSucceedsWhenRecordingTheSignInFails(t *testing.T) {
 	if !strings.Contains(stdout.String(), "sign-in complete") {
 		t.Fatalf("stdout = %q, want the sign-in reported as complete", stdout.String())
 	}
-	if !strings.Contains(stderr.String(), "Warning:") || !strings.Contains(stderr.String(), "AO's store could not be written") {
+	if !strings.Contains(stderr.String(), "Warning:") || !strings.Contains(stderr.String(), "Delegient's store could not be written") {
 		t.Fatalf("stderr = %q, want the daemon's reason as a warning", stderr.String())
 	}
 }
@@ -207,7 +207,7 @@ func TestClaudeLoginSucceedsWhenRecordingTheSignInFails(t *testing.T) {
 func TestClaudeLoginFailsWhenTheDaemonCannotSaveTheSetupToken(t *testing.T) {
 	startClaudeLoginDaemon(t, claudeOperationsPath)
 	err := executeClaudeLogin(t, setupTokenDeps(t, "sk-ant-oat01-unsaved-setup-token", io.Discard))
-	if err == nil || !strings.Contains(err.Error(), "AO's store could not be written") {
+	if err == nil || !strings.Contains(err.Error(), "Delegient's store could not be written") {
 		t.Fatalf("Execute error = %v, want the daemon's reason", err)
 	}
 }

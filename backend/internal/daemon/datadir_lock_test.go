@@ -36,7 +36,7 @@ func TestLockDataDirWaitsThenRefusesToStart(t *testing.T) {
 	if !strings.Contains(err.Error(), "refusing to start") {
 		t.Fatalf("error should say the daemon refuses to start: %v", err)
 	}
-	if !strings.Contains(logs.String(), "waiting for another AO process to release the data dir") {
+	if !strings.Contains(logs.String(), "waiting for another Delegient process to release the data dir") {
 		t.Fatalf("no waiting log line in:\n%s", logs.String())
 	}
 }

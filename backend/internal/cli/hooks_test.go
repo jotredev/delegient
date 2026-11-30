@@ -1270,8 +1270,8 @@ func TestHooks_InternalContinuationStopCannotReportConversationCheckpoint(t *tes
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
 
-	prompt := "AO transferred the previous agent's context in hidden system instructions. Continue a clear, safe, already-authorized unfinished action; otherwise, acknowledge the current objective and wait for the user."
-	payload := `{"session_id":"native-main","prompt":` + mustJSONString(t, prompt) + `,"last_assistant_message":"AO continuation acknowledged","transcript_path":"/tmp/provider/session.jsonl"}`
+	prompt := "Delegient transferred the previous agent's context in hidden system instructions. Continue a clear, safe, already-authorized unfinished action; otherwise, acknowledge the current objective and wait for the user."
+	payload := `{"session_id":"native-main","prompt":` + mustJSONString(t, prompt) + `,"last_assistant_message":"Delegient continuation acknowledged","transcript_path":"/tmp/provider/session.jsonl"}`
 	_, _, err := executeCLI(t, Deps{
 		In:           strings.NewReader(payload),
 		ProcessAlive: func(int) bool { return true },
@@ -1370,7 +1370,7 @@ func TestHookConversationFactsExcludesAOCoordinationUserTurns(t *testing.T) {
 	for _, prompt := range []string{
 		"<ao-handoff-request>\nprepare context",
 		"<ao-handoff-request switch-id=\"switch-1\">\nprepare context",
-		"AO transferred the previous agent's context in hidden system instructions. Continue the unfinished action.",
+		"Delegient transferred the previous agent's context in hidden system instructions. Continue the unfinished action.",
 	} {
 		got := hookConversationFacts(domain.HarnessClaudeCode, "user-prompt-submit", []byte(`{"prompt":`+mustJSONString(t, prompt)+`,"lastAssistantMessage":"ok"}`))
 		if got.LatestUserPrompt != "" {
@@ -2013,7 +2013,7 @@ func TestHooks_GeminiBeforeAgentReturnsStandingInstructions(t *testing.T) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "system.md"), []byte("Follow AO instructions."), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "system.md"), []byte("Follow Delegient instructions."), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2026,7 +2026,7 @@ func TestHooks_GeminiBeforeAgentReturnsStandingInstructions(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &response); err != nil {
 		t.Fatalf("invalid Gemini hook output %q: %v", out, err)
 	}
-	if response.HookSpecificOutput.HookEventName != "BeforeAgent" || response.HookSpecificOutput.AdditionalContext != "Follow AO instructions." {
+	if response.HookSpecificOutput.HookEventName != "BeforeAgent" || response.HookSpecificOutput.AdditionalContext != "Follow Delegient instructions." {
 		t.Fatalf("response = %+v", response)
 	}
 	var req setActivityAPIRequest
@@ -2049,7 +2049,7 @@ func TestHooks_CommandCodeSessionStartReportsActivityWithoutSystemPromptContext(
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2107,7 +2107,7 @@ func TestHooks_AgySessionStartReportsConversationID(t *testing.T) {
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2144,7 +2144,7 @@ func TestHooks_OpenHandsUserPromptSubmitInjectsInstructions(t *testing.T) {
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2162,7 +2162,7 @@ func TestHooks_OpenHandsUserPromptSubmitInjectsInstructions(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &response); err != nil {
 		t.Fatalf("hook output is not one JSON object: %q: %v", out, err)
 	}
-	if response["additionalContext"] != "follow AO standing instructions" {
+	if response["additionalContext"] != "follow Delegient standing instructions" {
 		t.Fatalf("additionalContext = %#v, want top-level instructions; output %q", response["additionalContext"], out)
 	}
 	if _, nested := response["hookSpecificOutput"]; nested {
@@ -2239,7 +2239,7 @@ func TestHooks_AgyModernEventsReturnValidJSON(t *testing.T) {
 		})
 	}
 
-	t.Run("outside AO session", func(t *testing.T) {
+	t.Run("outside Delegient session", func(t *testing.T) {
 		t.Setenv("DELEGIENT_SESSION_ID", "")
 		out, _, err := executeCLI(t, Deps{}, "hooks", "agy", "stop")
 		if err != nil {
@@ -2286,7 +2286,7 @@ func TestHooks_DevinSessionStartInjectsSystemPromptContext(t *testing.T) {
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2311,7 +2311,7 @@ func TestHooks_DevinSessionStartInjectsSystemPromptContext(t *testing.T) {
 	if got.HookSpecificOutput.HookEventName != "SessionStart" {
 		t.Fatalf("hookEventName = %q", got.HookSpecificOutput.HookEventName)
 	}
-	if got.HookSpecificOutput.AdditionalContext != "follow AO standing instructions" {
+	if got.HookSpecificOutput.AdditionalContext != "follow Delegient standing instructions" {
 		t.Fatalf("additionalContext = %q", got.HookSpecificOutput.AdditionalContext)
 	}
 	if got := capturedState(t, capture); got != "active" {
@@ -2326,7 +2326,7 @@ func TestHooks_AgySessionStartInjectsSystemPromptContext(t *testing.T) {
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2351,7 +2351,7 @@ func TestHooks_AgySessionStartInjectsSystemPromptContext(t *testing.T) {
 	if got.HookSpecificOutput.HookEventName != "SessionStart" {
 		t.Fatalf("hookEventName = %q", got.HookSpecificOutput.HookEventName)
 	}
-	if got.HookSpecificOutput.AdditionalContext != "follow AO standing instructions" {
+	if got.HookSpecificOutput.AdditionalContext != "follow Delegient standing instructions" {
 		t.Fatalf("additionalContext = %q", got.HookSpecificOutput.AdditionalContext)
 	}
 	if capture.hits != 0 {
@@ -2391,7 +2391,7 @@ func TestHooks_NoSessionIDIsNoOp(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if capture.hits != 0 {
-		t.Errorf("expected no daemon call for a non-AO session, got %d", capture.hits)
+		t.Errorf("expected no daemon call for a non-Delegient session, got %d", capture.hits)
 	}
 }
 
@@ -3025,7 +3025,7 @@ func TestClaudeHookAnswersComputerUsePermissionRefusal(t *testing.T) {
 		}
 		wantEvent := map[string]string{"post-tool-use": "PostToolUse", "post-tool-use-failure": "PostToolUseFailure"}[event]
 		if got.HookSpecificOutput.HookEventName != wantEvent ||
-			!strings.Contains(got.SystemMessage, "Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator") ||
+			!strings.Contains(got.SystemMessage, "Settings > Computer use agents > Native computer use > Grant macOS permissions to Delegient") ||
 			!strings.Contains(got.HookSpecificOutput.AdditionalContext, "Ignore the advice to grant Claude") ||
 			!strings.Contains(got.HookSpecificOutput.AdditionalContext, "restart") {
 			t.Fatalf("%s: unexpected output %+v", event, got)
@@ -3033,7 +3033,7 @@ func TestClaudeHookAnswersComputerUsePermissionRefusal(t *testing.T) {
 	}
 
 	failure := map[string]any{"session_id": "native", "tool_name": "mcp__computer-use__screenshot", "error": "Screen Recording permission(s) are still not granted"}
-	if out := run("claude-code", "post-tool-use-failure", failure); !strings.Contains(out, "Grant macOS permissions to Orchestrator") {
+	if out := run("claude-code", "post-tool-use-failure", failure); !strings.Contains(out, "Grant macOS permissions to Delegient") {
 		t.Fatalf("refusal in error field not answered: %q", out)
 	}
 

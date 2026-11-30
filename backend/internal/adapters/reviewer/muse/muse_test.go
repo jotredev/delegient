@@ -50,7 +50,7 @@ func TestReviewCommandUsesMuseNoWriteSandbox(t *testing.T) {
 	got, err := r.ReviewCommand(context.Background(), ports.ReviewInvocation{
 		ReviewerID:       "review-w1",
 		WorkspacePath:    "/ws/w1",
-		Prompt:           "Read the AO review task.",
+		Prompt:           "Read the Delegient review task.",
 		Config:           ports.AgentConfig{Mode: "plan"},
 		SystemPromptFile: "/ao/prompts/reviewer/system.md",
 		DataDir:          "/ao/data",
@@ -58,7 +58,7 @@ func TestReviewCommandUsesMuseNoWriteSandbox(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReviewCommand: %v", err)
 	}
-	want := []string{"muse", "--trust-workspace", "--approval-mode", "never", "--disable-write", "Read the AO review task."}
+	want := []string{"muse", "--trust-workspace", "--approval-mode", "never", "--disable-write", "Read the Delegient review task."}
 	if !slices.Equal(got.Argv, want) {
 		t.Fatalf("argv = %#v, want %#v", got.Argv, want)
 	}

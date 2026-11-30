@@ -77,8 +77,8 @@ func newPaneCommand(ctx *commandContext) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "pane",
-		Short: "Show or split the tabs of this session in the AO desktop window",
-		Long: "Show or change how this session's tabs are split in the AO desktop window.\n\n" +
+		Short: "Show or split the tabs of this session in the Delegient desktop window",
+		Long: "Show or change how this session's tabs are split in the Delegient desktop window.\n\n" +
 			"The window shows tabs side by side or stacked: the agent's own chat or\n" +
 			"terminal (key \"session\"), shell terminals, reviewers and open files.\n" +
 			"Run `delegient pane` to list the tabs, their keys and the current splits.\n" +
@@ -262,7 +262,7 @@ func newPaneCommand(ctx *commandContext) *cobra.Command {
 func (c *commandContext) paneRequest(ctx context.Context, method, suffix string, body, out any) error {
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("delegient pane must run inside an AO session (DELEGIENT_SESSION_ID is not set)")}
+		return usageError{errors.New("delegient pane must run inside a Delegient session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY"))
 	if capability == "" {

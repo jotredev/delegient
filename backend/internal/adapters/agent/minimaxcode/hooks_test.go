@@ -26,7 +26,7 @@ func TestRuntimeLaunchPinsHookCommandWithoutChangingTempPaths(t *testing.T) {
 	t.Cleanup(func() { hookNode = previousNode })
 	hookNode = func(context.Context) string { return "node" }
 	cfg := ports.WorkspaceHookConfig{
-		DataDir:   filepath.Join(t.TempDir(), "AO data & (private)"),
+		DataDir:   filepath.Join(t.TempDir(), "Delegient data & (private)"),
 		SessionID: "acme.dev-2", WorkspacePath: t.TempDir(),
 	}
 	plugin := New()

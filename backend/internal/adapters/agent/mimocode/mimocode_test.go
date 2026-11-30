@@ -57,7 +57,7 @@ func TestGetLaunchCommandMapsPromptModelAndPermissions(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			cmd, err := (&Plugin{resolvedBinary: "mimo"}).GetLaunchCommand(context.Background(), ports.LaunchConfig{
-				SessionID: "sess/1", Prompt: "-fix this", SystemPrompt: "follow AO", Permissions: tc.mode,
+				SessionID: "sess/1", Prompt: "-fix this", SystemPrompt: "follow Delegient", Permissions: tc.mode,
 				Config: ports.AgentConfig{Model: " mimo/mimo-v2-pro "},
 			})
 			if err != nil {
@@ -78,7 +78,7 @@ func TestGetRestoreCommandUsesExactNativeSessionAndReappliesSettings(t *testing.
 		Session: ports.SessionRef{
 			ID: "sess/1", Metadata: map[string]string{ports.MetadataKeyAgentSessionID: "ses_abc123"},
 		},
-		SystemPrompt: "follow AO",
+		SystemPrompt: "follow Delegient",
 	})
 	if err != nil {
 		t.Fatal(err)

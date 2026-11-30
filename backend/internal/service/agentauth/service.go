@@ -318,7 +318,7 @@ func (s *Service) reserveLogin(ctx context.Context, agentID string) (func(), err
 		}
 		if op.cleanupFailed {
 			s.mu.Unlock()
-			return nil, apierr.Conflict("AGENT_AUTH_CLEANUP_PENDING", "The previous native login terminal could not be stopped. Restart AO before retrying.", nil)
+			return nil, apierr.Conflict("AGENT_AUTH_CLEANUP_PENDING", "The previous native login terminal could not be stopped. Restart Delegient before retrying.", nil)
 		}
 		select {
 		case <-op.done:

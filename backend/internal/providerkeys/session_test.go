@@ -148,7 +148,7 @@ func TestHoldBackAddsWithheldKeysWithoutReplacingSetOnes(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := HoldBack(t.Context(), nil, dir, "claude-code"); !reflect.DeepEqual(got, map[string]string{"ANTHROPIC_API_KEY": ""}) {
-		t.Fatalf("HoldBack(nil) = %v, want AO's copy blanked", got)
+		t.Fatalf("HoldBack(nil) = %v, want Delegient's copy blanked", got)
 	}
 	env := map[string]string{"ANTHROPIC_API_KEY": "launch-own", "CLAUDE_CODE_OAUTH_TOKEN": "tok"}
 	if got := HoldBack(t.Context(), env, dir, "claude-code"); got["ANTHROPIC_API_KEY"] != "launch-own" || got["CLAUDE_CODE_OAUTH_TOKEN"] != "tok" {

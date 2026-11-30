@@ -156,11 +156,11 @@ func TestSessionPreambleCarriesStandingInstructionsAsText(t *testing.T) {
 	if got := sessionPreamble(acpdriver.LaunchConfig{SystemPrompt: "  "}); got != nil {
 		t.Fatalf("blank prompt preamble = %v", got)
 	}
-	blocks := sessionPreamble(acpdriver.LaunchConfig{SystemPrompt: "Follow AO worker rules."})
+	blocks := sessionPreamble(acpdriver.LaunchConfig{SystemPrompt: "Follow Delegient worker rules."})
 	if len(blocks) != 1 || blocks[0].Text == nil {
 		t.Fatalf("preamble = %#v, want one text block", blocks)
 	}
-	if !strings.Contains(blocks[0].Text.Text, "<ao_standing_instructions>\nFollow AO worker rules.\n</ao_standing_instructions>") {
+	if !strings.Contains(blocks[0].Text.Text, "<ao_standing_instructions>\nFollow Delegient worker rules.\n</ao_standing_instructions>") {
 		t.Fatalf("preamble text = %q", blocks[0].Text.Text)
 	}
 }

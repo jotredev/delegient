@@ -59,7 +59,7 @@ func writeObject(path string, value any) error {
 func writeManaged(path, content string) error {
 	data, err := os.ReadFile(path)
 	if err == nil && !strings.Contains(string(data), sentinel) {
-		return fmt.Errorf("refusing to overwrite non-AO file %s", path)
+		return fmt.Errorf("refusing to overwrite non-Delegient file %s", path)
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
@@ -120,7 +120,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 		for _, name := range strings.Split(string(tracked), "\x00") {
 			switch filepath.ToSlash(name) {
 			case ".mastracode", ".mastracode/plugins", ".mastracode/plugins/ao-runtime", ".mastracode/hooks.json", ".mastracode/plugins/plugins.json", ".mastracode/ao-hook.cjs", ".mastracode/ao-runtime.json", ".mastracode/.gitignore", ".mastracode/plugins/.gitignore", ".mastracode/plugins/ao-runtime/index.ts", ".mastracode/plugins/ao-runtime/.gitignore":
-				return fmt.Errorf("mastra-code cannot modify tracked configuration %s; untrack it before enabling AO hooks", name)
+				return fmt.Errorf("mastra-code cannot modify tracked configuration %s; untrack it before enabling Delegient hooks", name)
 			}
 		}
 	} else if ctx.Err() != nil {
@@ -164,7 +164,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 		}
 		for _, id := range disabled {
 			if id == managedID {
-				return errors.New("native disabledPlugins blocks the AO Mastra instruction plugin")
+				return errors.New("native disabledPlugins blocks the Delegient Mastra instruction plugin")
 			}
 		}
 	}
@@ -185,7 +185,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 			return err
 		}
 		if existing["specifier"] != "agent-orchestrator" || existing["path"] != managedID || existing["entry"] != "index.ts" || existing["enabled"] != true || existing["source"] != "local" {
-			return errors.New("native project plugin conflicts with AO's reserved plugin ID")
+			return errors.New("native project plugin conflicts with Delegient's reserved plugin ID")
 		}
 	}
 	var globalPlugins map[string]json.RawMessage
@@ -194,7 +194,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 			return err
 		}
 		if _, ok := globalPlugins[managedID]; ok {
-			return errors.New("native global plugin conflicts with AO's reserved plugin ID")
+			return errors.New("native global plugin conflicts with Delegient's reserved plugin ID")
 		}
 	}
 	prompt := cfg.SystemPrompt
@@ -205,7 +205,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 		}
 		prompt = string(data)
 	}
-	text, _ := json.Marshal(prompt + "\n\nThe actual AO workspace for this session is " + cfg.WorkspacePath + ".")
+	text, _ := json.Marshal(prompt + "\n\nThe actual Delegient workspace for this session is " + cfg.WorkspacePath + ".")
 	if err := writeManaged(filepath.Join(pluginDir, "index.ts"), "// "+sentinel+"\n"+pluginWitnessSource+"\nexport default {id: "+fmt.Sprintf("%q", managedID)+", instructions(context) { const instructions = "+string(text)+"; observeNativeIdentity(context, instructions); return instructions; }};\n"); err != nil {
 		return err
 	}
@@ -300,7 +300,7 @@ func readNativeState(path string) (nativeState, error) {
 	var state nativeState
 	err = json.Unmarshal(data, &state)
 	if err == nil && (state.Owner != sentinel || !filepath.IsAbs(state.Profile) || !filepath.IsAbs(state.Database)) {
-		err = errors.New("invalid or non-AO Mastra state descriptor; refusing overwrite")
+		err = errors.New("invalid or non-Delegient Mastra state descriptor; refusing overwrite")
 	}
 	return state, err
 }
@@ -326,10 +326,10 @@ function observeNativeIdentity(context, instructions) {
   if (!path || identityObserver) return;
   const canonical = value => { try { return fs.realpathSync(value); } catch { return value; } };
   const workspace = canonical(context.cwd);
-  const marker = "The actual AO workspace for this session is ";
+  const markers = ["The actual Delegient workspace for this session is ", "The actual AO workspace for this session is "];
   const isOwned = text => {
-    const index = text.lastIndexOf(marker);
-    return index >= 0 && text.endsWith(".") && canonical(text.slice(index + marker.length, -1)) === workspace;
+    const marker = markers.map(value => ({value, index:text.lastIndexOf(value)})).sort((a,b) => b.index-a.index).find(item => item.index >= 0);
+    return marker !== undefined && text.endsWith(".") && canonical(text.slice(marker.index + marker.value.length, -1)) === workspace;
   };
   const deadline = Date.now() + 60000;
   identityObserver = setInterval(async () => {

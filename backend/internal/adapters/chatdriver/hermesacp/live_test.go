@@ -169,7 +169,7 @@ func TestLiveHermesACPKeepsALateSteerInTheTurn(t *testing.T) {
 				resolveLiveApproval(ctx, t, conversation, event)
 			case ports.ChatEventTurnCompleted:
 				if event.ProviderTurnID != ref.ProviderTurnID {
-					t.Fatalf("round %s: a turn AO did not start completed: %+v", round, event)
+					t.Fatalf("round %s: a turn Delegient did not start completed: %+v", round, event)
 				}
 				if event.TurnState != domain.TurnStateCompleted {
 					t.Fatalf("round %s: turn state = %q; reply=%q; err=%v", round, event.TurnState, reply.String(), event.Err)

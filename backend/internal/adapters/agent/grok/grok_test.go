@@ -397,7 +397,7 @@ func TestGetAgentHooksInstallsGrokCommandsInClaudeSettings(t *testing.T) {
 		t.Fatalf("existing Stop hook not preserved: %#v", config.Hooks["Stop"])
 	}
 	if countGrokHookCommand(config.Hooks["Stop"], "delegient hooks claude-code stop") != 1 {
-		t.Fatalf("existing Claude AO Stop hook not preserved: %#v", config.Hooks["Stop"])
+		t.Fatalf("existing Claude Delegient Stop hook not preserved: %#v", config.Hooks["Stop"])
 	}
 	if len(config.Permissions) == 0 {
 		t.Fatalf("unrelated settings clobbered: %s", data)
@@ -439,7 +439,7 @@ func TestGetAgentHooksInstallsGrokCommandsInClaudeSettings(t *testing.T) {
 		t.Fatalf("user Stop hook not preserved after uninstall: %#v", config.Hooks["Stop"])
 	}
 	if countGrokHookCommand(config.Hooks["Stop"], "delegient hooks claude-code stop") != 1 {
-		t.Fatalf("Claude AO Stop hook not preserved after uninstall: %#v", config.Hooks["Stop"])
+		t.Fatalf("Claude Delegient Stop hook not preserved after uninstall: %#v", config.Hooks["Stop"])
 	}
 	if len(config.Permissions) == 0 {
 		t.Fatalf("unrelated settings clobbered after uninstall: %s", data)

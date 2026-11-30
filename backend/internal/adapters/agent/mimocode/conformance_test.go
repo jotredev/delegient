@@ -48,13 +48,13 @@ func TestReleasedMiMoCodeConformance(t *testing.T) {
 	if err := New().GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		WorkspacePath: workspace,
 		SessionID:     "sess-1",
-		SystemPrompt:  "Follow AO instructions.",
+		SystemPrompt:  "Follow Delegient instructions.",
 		Config:        ports.AgentConfig{Permissions: ports.PermissionModeAcceptEdits},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	agent := run(workspace, "debug", "agent", "ao-sess-1")
-	for _, marker := range []string{"Follow AO instructions.", "edit", "allow"} {
+	for _, marker := range []string{"Follow Delegient instructions.", "edit", "allow"} {
 		if !strings.Contains(agent, marker) {
 			t.Fatalf("resolved agent omitted %q:\n%s", marker, agent)
 		}

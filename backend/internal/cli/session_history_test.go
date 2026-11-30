@@ -116,7 +116,7 @@ func TestHookTurnHistoryFactsForwardsOpenCodeAndGrokText(t *testing.T) {
 		{"camel-case prompt", "user-prompt-submit", `{"userPrompt":"add a retry"}`, "add a retry", ""},
 		{"Gemini-style response", "stop", `{"prompt":"add a retry","prompt_response":"retry added"}`, "", "retry added"},
 		{"stop without one", "stop", `{"session_id":"s"}`, "", ""},
-		{"AO handoff note", "user-prompt-submit", `{"prompt":"<ao-handoff-request switch-id=\"x\">note</ao-handoff-request>"}`, "", ""},
+		{"Delegient handoff note", "user-prompt-submit", `{"prompt":"<ao-handoff-request switch-id=\"x\">note</ao-handoff-request>"}`, "", ""},
 		{"subagent", "user-prompt-submit", `{"prompt":"child task","agent_id":"child"}`, "", ""},
 		{"other event", "pre-tool-use", `{"prompt":"add a retry","last_assistant_message":"x"}`, "", ""},
 		{"mistyped payload", "stop", `{"agent_id":7,"last_assistant_message":"child done"}`, "", ""},

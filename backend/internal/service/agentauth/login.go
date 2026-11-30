@@ -297,7 +297,7 @@ func (s *Service) StartLoginWithOptions(ctx context.Context, agentID, method, se
 		return LoginSnapshot{}, apierr.Invalid("AGENT_AUTH_SECRET_INVALID", "A setup token starts with sk-ant-oat and contains no spaces.", nil)
 	}
 	if setupToken && strings.TrimSpace(s.dataDir) == "" {
-		return LoginSnapshot{}, apierr.Unavailable("AGENT_AUTH_UNAVAILABLE", "Orchestrator cannot save a setup token without a data directory.")
+		return LoginSnapshot{}, apierr.Unavailable("AGENT_AUTH_UNAVAILABLE", "Delegient cannot save a setup token without a data directory.")
 	}
 	release, err := s.reserveLogin(ctx, agentID)
 	if err != nil {
@@ -324,7 +324,7 @@ func (s *Service) StartLoginWithOptions(ctx context.Context, agentID, method, se
 		// Gemini's API key method saves that same key for Gemini's sessions.
 		if !strings.HasPrefix(method, "env_") && (agentID != "gemini" || method != "gemini_api_key") {
 			if _, err := s.releaseSubscriptionKey(ctx, agentID); err != nil {
-				return LoginSnapshot{}, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "The key was saved, but AO could not stop passing this harness its earlier API key. Try again.")
+				return LoginSnapshot{}, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "The key was saved, but Delegient could not stop passing this harness its earlier API key. Try again.")
 			}
 		}
 		return s.recordCompletedLogin(agentID, method, withdrawFailed)
@@ -1422,7 +1422,7 @@ func (s *Service) saveLoginKey(ctx context.Context, plan Plan, method, secret, m
 			}
 			stored, err := providerkeys.Load(s.dataDir)
 			if err != nil {
-				return true, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+				return true, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 			}
 			previous, hadPrevious := stored["LLM_MODEL"]
 			if err := providerkeys.Save(ctx, s.dataDir, "LLM_MODEL", model); err != nil {
@@ -1509,11 +1509,11 @@ func (s *Service) RecordSignIn(ctx context.Context, agentID string) (string, err
 	}
 	released, err := s.releaseSubscriptionKey(ctx, agentID)
 	if err != nil {
-		return "", apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO could not stop passing this harness its earlier API key.")
+		return "", apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient could not stop passing this harness its earlier API key.")
 	}
 	if agentID == "claude-code" && s.dataDir != "" {
 		if err := claudecode.RemoveLocalOAuthToken(s.dataDir); err != nil {
-			return "", apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO could not remove the earlier Claude Code setup token.")
+			return "", apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient could not remove the earlier Claude Code setup token.")
 		}
 	}
 	return released, nil
@@ -1563,7 +1563,7 @@ func (s *Service) CancelLogin(ctx context.Context, agentID, id string) (LoginSna
 	select {
 	case <-op.done:
 		if op.cleanupFailed {
-			return LoginSnapshot{}, apierr.Unavailable("AGENT_AUTH_CANCEL_PENDING", "The native login terminal could not be stopped. Restart AO before retrying.")
+			return LoginSnapshot{}, apierr.Unavailable("AGENT_AUTH_CANCEL_PENDING", "The native login terminal could not be stopped. Restart Delegient before retrying.")
 		}
 		return s.Login(ctx, agentID, id)
 	case <-ctx.Done():

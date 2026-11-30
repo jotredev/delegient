@@ -280,7 +280,7 @@ func TestRegisterLinuxProtocolHandler(t *testing.T) {
 		},
 	}.withDefaults()}
 
-	appPath := "/tmp/Agent Orchestrator 100%.AppImage"
+	appPath := "/tmp/Delegient 100%.AppImage"
 	if err := c.registerLinuxProtocolHandler(context.Background(), appPath); err != nil {
 		t.Fatal(err)
 	}
@@ -296,7 +296,7 @@ func TestRegisterLinuxProtocolHandler(t *testing.T) {
 	if !strings.Contains(content, "\nNoDisplay=true\n") {
 		t.Fatalf("protocol handler must stay hidden from app menus:\n%s", content)
 	}
-	if !strings.Contains(content, `Exec="/tmp/Agent Orchestrator 100%%.AppImage" %u`) {
+	if !strings.Contains(content, `Exec="/tmp/Delegient 100%%.AppImage" %u`) {
 		t.Fatalf("desktop entry does not safely target AppImage:\n%s", content)
 	}
 	if !strings.Contains(content, "MimeType=x-scheme-handler/ao-app;") {

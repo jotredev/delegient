@@ -307,7 +307,7 @@ func TestGetAgentHooksInstallsClineHooks(t *testing.T) {
 		}
 		content := string(data)
 		if !strings.Contains(content, clineHookMarker) {
-			t.Fatalf("%s missing AO marker:\n%s", spec.Event, content)
+			t.Fatalf("%s missing Delegient marker:\n%s", spec.Event, content)
 		}
 		if runtime.GOOS == "windows" {
 			if !strings.Contains(content, "hooks cline "+spec.Subcommand) {
@@ -331,7 +331,7 @@ func TestGetAgentHooksInstallsClineHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	if strings.Contains(string(data), clineHookMarker) {
-		t.Fatalf("user PostToolUse hook was overwritten by AO: %s", data)
+		t.Fatalf("user PostToolUse hook was overwritten by Delegient: %s", data)
 	}
 }
 
@@ -763,7 +763,7 @@ func TestGetAgentHooksWritesPlatformScriptNames(t *testing.T) {
 	for _, spec := range clineManagedHooks {
 		scriptPath := filepath.Join(hooksDir, clineHookScriptName(spec.Event))
 		if !hookutil.FileExists(scriptPath) {
-			t.Fatalf("expected AO hook script at %s", scriptPath)
+			t.Fatalf("expected Delegient hook script at %s", scriptPath)
 		}
 		// The other platform's naming must never be written alongside.
 		other := spec.Event + ".ps1"

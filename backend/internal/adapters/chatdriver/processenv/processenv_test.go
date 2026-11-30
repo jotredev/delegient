@@ -56,7 +56,7 @@ func TestMergeWindowsExactPATHWinsConflictingOverlaySpelling(t *testing.T) {
 			}
 		}
 		if !slices.Equal(paths, []string{"PATH=ao-pinned"}) {
-			t.Fatalf("PATH entries = %v, want protected AO PATH", paths)
+			t.Fatalf("PATH entries = %v, want protected Delegient PATH", paths)
 		}
 	}
 }

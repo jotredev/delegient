@@ -71,7 +71,7 @@ func TestResolveWithFindsPackagedTmuxOnMacOSAndLinuxLayouts(t *testing.T) {
 }
 
 func TestResolveWithFollowsExecutableSymlinkIntoBundle(t *testing.T) {
-	daemonDir := filepath.Join(t.TempDir(), "AO.app", "Contents", "Resources", "daemon")
+	daemonDir := filepath.Join(t.TempDir(), "Delegient.app", "Contents", "Resources", "daemon")
 	if err := os.MkdirAll(daemonDir, 0o755); err != nil {
 		t.Fatal(err)
 	}

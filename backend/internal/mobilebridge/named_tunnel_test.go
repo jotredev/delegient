@@ -169,7 +169,7 @@ func TestFixedTunnelNeedsALinkedMachine(t *testing.T) {
 		t.Fatalf("unlinked = %+v, %v", got, err)
 	}
 	if cloud.requests() != 0 {
-		t.Fatal("an unlinked machine asked AO Cloud")
+		t.Fatal("an unlinked machine asked Delegient Cloud")
 	}
 }
 

@@ -11,8 +11,8 @@ import (
 )
 
 func TestAdapterIsBuiltInAndChatOnly(t *testing.T) {
-	plugin := &Plugin{executable: func() (string, error) { return "/Applications/AO.app/ao", nil }}
-	if got, err := plugin.ResolveBinary(context.Background()); err != nil || got != "/Applications/AO.app/ao" {
+	plugin := &Plugin{executable: func() (string, error) { return "/Applications/Delegient.app/ao", nil }}
+	if got, err := plugin.ResolveBinary(context.Background()); err != nil || got != "/Applications/Delegient.app/ao" {
 		t.Fatalf("ResolveBinary() = (%q, %v)", got, err)
 	}
 	if _, err := plugin.GetLaunchCommand(context.Background(), ports.LaunchConfig{}); err == nil {

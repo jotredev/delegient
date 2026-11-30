@@ -1703,7 +1703,7 @@ func TestApplyProviderTitleReplacesTheTitleAOAppliedBefore(t *testing.T) {
 		t.Fatalf("second apply: %v", err)
 	}
 	if !applied {
-		t.Fatal("a second provider title did not replace the first one AO applied")
+		t.Fatal("a second provider title did not replace the first one Delegient applied")
 	}
 
 	rec, ok, err := s.GetSession(ctx, session)
@@ -1734,7 +1734,7 @@ func TestApplyProviderTitleLosesToARenameThatFollowedIt(t *testing.T) {
 		t.Fatalf("second apply: %v", err)
 	}
 	if applied {
-		t.Fatal("a provider title overwrote a rename that came after AO's own title")
+		t.Fatal("a provider title overwrote a rename that came after Delegient's own title")
 	}
 }
 

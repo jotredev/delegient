@@ -329,7 +329,7 @@ func Run(buildVersion string) (retErr error) {
 	// in any project can read the delegient CLI catalog from a stable absolute path.
 	// Non-fatal: the skill is an enhancement over `delegient --help`, not required.
 	if err := skillassets.Install(cfg.DataDir); err != nil {
-		log.Warn("install AO skills", "err", err)
+		log.Warn("install Delegient skills", "err", err)
 	}
 	// Before any session starts: an AppImage remounts under a new path on every
 	// launch, so sessions get a link under the data dir that follows it.
@@ -2125,7 +2125,7 @@ func lockDataDir(ctx context.Context, dataDir string, wait time.Duration, log *s
 	if !errors.Is(err, datadirlock.ErrLocked) {
 		return lock, err
 	}
-	log.Warn("waiting for another AO process to release the data dir", "err", err, "wait", wait)
+	log.Warn("waiting for another Delegient process to release the data dir", "err", err, "wait", wait)
 	start := time.Now()
 	lock, err = datadirlock.Acquire(ctx, dataDir, wait)
 	if errors.Is(err, datadirlock.ErrLocked) {

@@ -39,7 +39,7 @@ func TestQwenProviderLoginSelectsModelAndPreservesSettings(t *testing.T) {
 	}
 	keys, err := providerkeys.Load(dir)
 	if err != nil || keys["OPENAI_API_KEY"] != "test-secret" {
-		t.Fatalf("AO keys = %v, %v", keys, err)
+		t.Fatalf("Delegient keys = %v, %v", keys, err)
 	}
 	data, err := os.ReadFile(path)
 	if err != nil {

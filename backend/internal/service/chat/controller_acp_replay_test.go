@@ -151,7 +151,7 @@ func TestACPReplayProjectsExactlyOnceAcrossDaemonRestarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	hostBefore := readACPReplayHost(t, dataDir)
-	turn, err := first.Send(ctx, ports.ChatUserMessage{Text: "burst while AO is detached"})
+	turn, err := first.Send(ctx, ports.ChatUserMessage{Text: "burst while Delegient is detached"})
 	if err != nil {
 		t.Fatal(err)
 	}

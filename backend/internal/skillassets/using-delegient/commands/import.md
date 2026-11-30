@@ -2,13 +2,13 @@
 
 ## Import existing agent sessions
 
-Orchestrator can import existing Claude Code, Codex, and other supported agent conversations from this computer, then continue them. Use the desktop import flow:
+Delegient can import existing Claude Code, Codex, and other supported agent conversations from this computer, then continue them. Use the desktop import flow:
 
 1. Update the desktop app if the Import tab is missing.
 2. Open **Settings → Harness → Claude Code → Import**, or select another supported agent.
 3. Import the selected conversations with the **Import** button.
-4. Close the conversation in its original terminal before continuing it in Orchestrator.
-5. Open the imported session in Orchestrator to continue it.
+4. Close the conversation in its original terminal before continuing it in Delegient.
+5. Open the imported session in Delegient to continue it.
 
 For one project, open **Project settings → General → Earlier chats**. Choose **Import chats**.
 
@@ -20,7 +20,7 @@ The scan lists readable conversations active in the last 30 days, with up to 100
 
 ## Import legacy projects with `delegient import`
 
-Import reads the legacy Agent Orchestrator flat-file store (`~/.agent-orchestrator`) read-only and ports its projects and per-project settings into the rewrite database. Legacy files are never modified, and a re-run skips rows that already exist, so it is safe to run more than once. The daemon must be stopped before running: it is the sole writer of the database.
+Import reads the legacy Delegient flat-file store (`~/.agent-orchestrator`) read-only and ports its projects and per-project settings into the rewrite database. Legacy files are never modified, and a re-run skips rows that already exist, so it is safe to run more than once. The daemon must be stopped before running: it is the sole writer of the database.
 
 ## Syntax
 
@@ -33,7 +33,7 @@ delegient import [flags]
 | Flag | Meaning | Default / Required |
 |---|---|---|
 | `--dry-run` | Parse and report the planned import without writing | - |
-| `--from string` | Legacy Orchestrator root to read | `~/.agent-orchestrator` |
+| `--from string` | Legacy Delegient root to read | `~/.agent-orchestrator` |
 | `--json` | Output the import report as JSON | - |
 | `-y, --yes` | Skip the confirmation prompt (for non-interactive use) | - |
 

@@ -309,7 +309,7 @@ func BenchmarkRenameTaskBranch(b *testing.B) {
 		}
 	}
 	git("init", "-b", "main", repo)
-	git("-C", repo, "-c", "user.name=AO", "-c", "user.email=ao@example.com", "commit", "--allow-empty", "-m", "seed")
+	git("-C", repo, "-c", "user.name=Delegient", "-c", "user.email=ao@example.com", "commit", "--allow-empty", "-m", "seed")
 	ws, err := New(Options{ManagedRoot: filepath.Join(tmp, "managed"), RepoResolver: StaticRepoResolver{"proj": repo}})
 	if err != nil {
 		b.Fatal(err)

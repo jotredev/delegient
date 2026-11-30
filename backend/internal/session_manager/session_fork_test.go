@@ -209,7 +209,7 @@ func TestForkPromptStatesNewIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	prompt := launcher.started[0].SystemPrompt
-	for _, want := range []string{"fork of Orchestrator session mer-0", `"Fix login"`, "pull requests belong to the original", "own worktree"} {
+	for _, want := range []string{"fork of Delegient session mer-0", `"Fix login"`, "pull requests belong to the original", "own worktree"} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("system prompt lacks %q", want)
 		}
@@ -225,7 +225,7 @@ func TestForkPromptSurvivesRestore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(prompt, "fork of Orchestrator session mer-0") {
+	if !strings.Contains(prompt, "fork of Delegient session mer-0") {
 		t.Fatalf("restored fork lost its fork instructions:\n%s", prompt)
 	}
 	plain, err := m.buildSystemPrompt(context.Background(), domain.KindWorker, "mer", "mer-6", "", false)

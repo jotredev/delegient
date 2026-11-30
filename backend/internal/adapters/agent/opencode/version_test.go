@@ -322,8 +322,8 @@ func TestReplacedOpenCode1MessageOnlyForDefaultLocations(t *testing.T) {
 	}{
 		{"v2 at the installer default", IncompatibleVersionError{ExpectedMajor: 1, FoundMajor: 2, FoundVersion: "opencode v2.1.2", Path: "/Users/me/.opencode/bin/opencode"}, true},
 		{"v2 linked by Homebrew", IncompatibleVersionError{ExpectedMajor: 1, FoundMajor: 2, FoundVersion: "2.1.2", Path: "/opt/homebrew/bin/opencode"}, true},
-		{"v2 in AO's npm prefix", IncompatibleVersionError{ExpectedMajor: 1, FoundMajor: 2, FoundVersion: "2.1.2", Path: filepath.Join(v2Home, "npm", "bin", "opencode")}, false},
-		{"v2 in AO's installer home", IncompatibleVersionError{ExpectedMajor: 1, FoundMajor: 2, FoundVersion: "2.1.2", Path: filepath.Join(v2Home, "installer", ".opencode", "bin", "opencode")}, false},
+		{"v2 in Delegient's npm prefix", IncompatibleVersionError{ExpectedMajor: 1, FoundMajor: 2, FoundVersion: "2.1.2", Path: filepath.Join(v2Home, "npm", "bin", "opencode")}, false},
+		{"v2 in Delegient's installer home", IncompatibleVersionError{ExpectedMajor: 1, FoundMajor: 2, FoundVersion: "2.1.2", Path: filepath.Join(v2Home, "installer", ".opencode", "bin", "opencode")}, false},
 		{"v2 through the unlinked formula", IncompatibleVersionError{ExpectedMajor: 1, FoundMajor: 2, FoundVersion: "2.1.2", Path: "/opt/homebrew/opt/opencode-v2/bin/opencode"}, false},
 		{"v1 found for the OpenCode 2 harness", IncompatibleVersionError{ExpectedMajor: 2, FoundMajor: 1, FoundVersion: "1.19.3", Path: "/Users/me/.opencode/bin/opencode"}, false},
 	} {

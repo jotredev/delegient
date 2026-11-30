@@ -70,7 +70,7 @@ func TestProviderSwitchPublishesApproximateBranch(t *testing.T) {
 		t.Fatalf("target compaction window = %q, want the switch's 1m", got)
 	}
 	if !strings.Contains(targetConfig.SystemPrompt, "keep this context") {
-		t.Fatalf("target system prompt did not contain AO handoff context: %q", targetConfig.SystemPrompt)
+		t.Fatalf("target system prompt did not contain Delegient handoff context: %q", targetConfig.SystemPrompt)
 	}
 	for _, want := range []string{domain.HandoffNotePrefix, "terminal ask", "terminal answer", "## Latest turn"} {
 		if !strings.Contains(targetConfig.SystemPrompt, want) {

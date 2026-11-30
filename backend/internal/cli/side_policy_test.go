@@ -13,7 +13,7 @@ func TestDaemonRequestsCarrySideScopeWithoutChangingMainRequests(t *testing.T) {
 			cfg := setConfigEnv(t)
 			t.Setenv("DELEGIENT_SIDE_CONVERSATION_ID", sideID)
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				if got := r.Header.Get("X-AO-Side-Conversation"); got != sideID {
+				if got := r.Header.Get("X-Delegient-Side-Conversation"); got != sideID {
 					t.Errorf("scope=%q want=%q", got, sideID)
 				}
 				w.Header().Set("Content-Type", "application/json")
@@ -26,7 +26,7 @@ func TestDaemonRequestsCarrySideScopeWithoutChangingMainRequests(t *testing.T) {
 				t.Fatal(err)
 			}
 			if sideID != "" {
-				if err := c.doJSONPathWithHeaders(context.Background(), http.MethodPost, "/api/v1/orchestrators/delegate", nil, nil, map[string]string{"X-AO-Side-Conversation": "override"}); err != nil {
+				if err := c.doJSONPathWithHeaders(context.Background(), http.MethodPost, "/api/v1/orchestrators/delegate", nil, nil, map[string]string{"X-Delegient-Side-Conversation": "override"}); err != nil {
 					t.Fatal(err)
 				}
 			}

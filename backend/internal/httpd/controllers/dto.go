@@ -264,7 +264,7 @@ type AgentUILoginIDParam struct {
 
 // CodexAccountIDParam documents a Codex account route identifier.
 type CodexAccountIDParam struct {
-	AccountID string `path:"accountId" description:"AO Codex account identifier."`
+	AccountID string `path:"accountId" description:"Delegient Codex account identifier."`
 }
 
 // CodexAccountLoginIDParam documents a Codex login operation route identifier.
@@ -1263,18 +1263,18 @@ type PreviewServerStatusResponse struct {
 
 // BrowserStatusQuery selects the session whose logical browser is inspected.
 type BrowserStatusQuery struct {
-	SessionID domain.SessionID `query:"sessionId" description:"AO session identifier."`
+	SessionID domain.SessionID `query:"sessionId" description:"Delegient session identifier."`
 }
 
 // BrowserCapabilityHeader proves that the caller owns the target session.
 type BrowserCapabilityHeader struct {
-	Capability string `header:"X-AO-Browser-Capability" description:"Opaque browser capability injected into the owning AO worker."`
+	Capability string `header:"X-Delegient-Browser-Capability" description:"Opaque browser capability injected into the owning Delegient worker."`
 }
 
 // PreviewCapabilityHeader lets a session-scoped user shell manage only its
 // own preview server, without granting browser automation access.
 type PreviewCapabilityHeader struct {
-	Capability string `header:"X-AO-Preview-Capability" description:"Opaque preview-only capability injected into a session-scoped user shell."`
+	Capability string `header:"X-Delegient-Preview-Capability" description:"Opaque preview-only capability injected into a session-scoped user shell."`
 }
 
 // BrowserStatusResponse reports whether the desktop-owned browser transport is
@@ -2048,7 +2048,7 @@ type ClaimPRResponse struct {
 type SetActivityRequest struct {
 	ObservedAt                   time.Time                           `json:"observedAt,omitempty" description:"Time the local hook process observed the event, before delivery to the daemon."`
 	State                        string                              `json:"state,omitempty" enum:"active,idle,waiting_input,blocked,exited" description:"Agent activity state reported by an agent hook. Optional for metadata-only hooks."`
-	Event                        string                              `json:"event,omitempty" description:"AO hook sub-command that produced this state (e.g. post-tool-use)."`
+	Event                        string                              `json:"event,omitempty" description:"Delegient hook sub-command that produced this state (e.g. post-tool-use)."`
 	ToolName                     string                              `json:"toolName,omitempty" description:"Native tool name, for tool-use hook events."`
 	ToolUseID                    string                              `json:"toolUseId,omitempty" description:"Native tool-use id, for tool-use hook events."`
 	SubagentID                   string                              `json:"subagentId,omitempty" description:"Native child agent id for this hook event."`
@@ -2059,16 +2059,16 @@ type SetActivityRequest struct {
 	FinalAssistantMessage        string                              `json:"finalAssistantMessage,omitempty" maxLength:"16384" description:"The agent's final message of the turn, kept for terminal turn history only."`
 	TurnUserRequest              string                              `json:"turnUserRequest,omitempty" maxLength:"16384" description:"The user's request for the turn, kept for terminal turn history only."`
 	Harness                      string                              `json:"harness,omitempty" maxLength:"64" description:"The agent whose hook sent this signal. A signal from an agent the session no longer runs is ignored."`
-	ConversationCheckpointOrigin domain.ConversationCheckpointOrigin `json:"conversationCheckpointOrigin,omitempty" enum:"human,coordination" description:"Whether the main-turn boundary came from a human or AO coordination."`
-	CoordinationID               string                              `json:"coordinationId,omitempty" description:"Opaque identity of an AO-authored semantic prompt accepted by the native agent."`
+	ConversationCheckpointOrigin domain.ConversationCheckpointOrigin `json:"conversationCheckpointOrigin,omitempty" enum:"human,coordination" description:"Whether the main-turn boundary came from a human or Delegient coordination."`
+	CoordinationID               string                              `json:"coordinationId,omitempty" description:"Opaque identity of a Delegient-authored semantic prompt accepted by the native agent."`
 	ProviderTurnID               string                              `json:"providerTurnId,omitempty" description:"Native main-turn identity reported by the hook, when supported."`
-	SubmissionID                 string                              `json:"submissionId,omitempty" maxLength:"36" description:"AO prompt-hook context correlation UUID, when supported."`
+	SubmissionID                 string                              `json:"submissionId,omitempty" maxLength:"36" description:"Delegient prompt-hook context correlation UUID, when supported."`
 	TranscriptPath               string                              `json:"transcriptPath,omitempty" maxLength:"4096" description:"Read-only provider-native transcript path exposed by the hook."`
-	LaunchID                     string                              `json:"launchId,omitempty" description:"AO process generation that produced the signal."`
+	LaunchID                     string                              `json:"launchId,omitempty" description:"Delegient process generation that produced the signal."`
 	Entrypoint                   string                              `json:"entrypoint,omitempty" description:"Provider process-kind marker (Claude's CLAUDE_CODE_ENTRYPOINT) of the process that fired the hook."`
 	ProcessID                    int                                 `json:"processId,omitempty" minimum:"0" description:"Process id of the provider process that fired the hook (Claude's CLAUDE_PID)."`
 	Usage                        *UsageHookMetadata                  `json:"usage,omitempty" description:"Provider transcript metadata used by the local usage pipeline."`
-	PRMayHaveChanged             bool                                `json:"prMayHaveChanged,omitempty" description:"The finished tool call probably changed the session's pull request (gh pr merge, git push), so AO re-reads it early."`
+	PRMayHaveChanged             bool                                `json:"prMayHaveChanged,omitempty" description:"The finished tool call probably changed the session's pull request (gh pr merge, git push), so Delegient re-reads it early."`
 }
 
 // UsageHookMetadata is the transcript metadata carried by supported Claude
@@ -2119,9 +2119,9 @@ type CodewhaleLifecycleEvent struct {
 // does not mutate the worker session lifecycle row.
 type SetReviewActivityRequest struct {
 	State          string `json:"state,omitempty" enum:"active,idle,waiting_input,blocked,exited" description:"Reviewer activity state reported by a hook. Used for reviewer-pane live status, not worker session state."`
-	Event          string `json:"event,omitempty" description:"AO hook sub-command that produced this signal."`
+	Event          string `json:"event,omitempty" description:"Delegient hook sub-command that produced this signal."`
 	AgentSessionID string `json:"agentSessionId,omitempty" description:"Native reviewer session identifier used to resume its transcript."`
-	LaunchID       string `json:"launchId,omitempty" description:"AO process generation that produced the signal."`
+	LaunchID       string `json:"launchId,omitempty" description:"Delegient process generation that produced the signal."`
 }
 
 // SetReviewActivityResponse is the body of POST /api/v1/reviews/{reviewSessionID}/activity.
@@ -2132,7 +2132,7 @@ type SetReviewActivityResponse struct {
 
 // OrchestratorIDParam is the {id} path parameter for orchestrator routes.
 type OrchestratorIDParam struct {
-	ID string `path:"id" description:"Orchestrator session identifier, e.g. project-orchestrator."`
+	ID string `path:"id" description:"Delegient session identifier, e.g. project-orchestrator."`
 }
 
 // ReviewSessionIDParam is the {reviewSessionID} path parameter for reviewer-owned routes.
@@ -2885,7 +2885,7 @@ type AgentUpdateAdvisoryQuery struct {
 type StartAgentInstallRequest struct {
 	Method          string                       `json:"method,omitempty" description:"Server-issued installation method id. Omit to use the recommended viable method for an install or reinstall, and the method that owns the installed copy for an update."`
 	Operation       systeminstall.AgentOperation `json:"operation,omitempty" enum:"install,reinstall,update" description:"Requested operation. Defaults to install for older clients."`
-	ExpectedVersion string                       `json:"expectedVersion,omitempty" description:"For updates, the available version explicitly approved by the user. The update must reach it. It is installed only when it lies between the installed version and the latest release AO found; otherwise that latest release is installed. A version at or below the installed one, or one sent with another operation, is rejected with INVALID_UPDATE_VERSION."`
+	ExpectedVersion string                       `json:"expectedVersion,omitempty" description:"For updates, the available version explicitly approved by the user. The update must reach it. It is installed only when it lies between the installed version and the latest release Delegient found; otherwise that latest release is installed. A version at or below the installed one, or one sent with another operation, is rejected with INVALID_UPDATE_VERSION."`
 }
 
 // AgentInstallJobsResponse hydrates Settings with the latest durable job for
@@ -4436,7 +4436,7 @@ type ConversationConfigIDParam struct {
 
 // ConversationTurnIDParam names one turn in a session's conversation.
 type ConversationTurnIDParam struct {
-	TurnID string `path:"turnId" description:"AO conversation turn identifier, from the snapshot's turns array."`
+	TurnID string `path:"turnId" description:"Delegient conversation turn identifier, from the snapshot's turns array."`
 }
 
 // PublishRenderRequest is a self-contained HTML page an agent shows inline in
@@ -4595,9 +4595,9 @@ type SettingsResponse struct {
 	ComputerUse    bool `json:"computerUse" description:"New chat sessions get tools to drive desktop apps through Cua Driver (Settings, Computer use agents)."`
 	AccountHandoff bool `json:"accountHandoff" description:"A Chat turn refused for a usage limit moves its session to another signed-in account of the same agent with room, and the prompt is retried there once (Settings, Agent accounts)."`
 	// CommitAttribution is the Orchestrator attribution beta.
-	CommitAttribution bool `json:"commitAttribution" description:"Beta: new sessions add a Co-authored-by: orchestrator-inc[bot] trailer to commits and an Generated by Orchestrator line to PR bodies, unless the project turns them off."`
+	CommitAttribution bool `json:"commitAttribution" description:"Beta: new sessions add a Co-authored-by: orchestrator-inc[bot] trailer to commits and a Generated by Delegient line to PR bodies, unless the project turns them off."`
 	// SkillSharing gives every agent the user's skills it does not load itself.
-	SkillSharing bool `json:"skillSharing" description:"Sessions get the user's skills from ~/.agents, ~/.claude and ~/.codex that their agent does not load itself, inside Orchestrator only. A running session follows at its next resume."`
+	SkillSharing bool `json:"skillSharing" description:"Sessions get the user's skills from ~/.agents, ~/.claude and ~/.codex that their agent does not load itself, inside Delegient only. A running session follows at its next resume."`
 	// SessionRetentionDays is how long an archived session is kept.
 	SessionRetentionDays int `json:"sessionRetentionDays" description:"Days an archived session whose worktree is released is kept before the daemon deletes it permanently; 0 keeps it."`
 	// CloudEnabled reports whether the cloud offering is available: on for
@@ -4695,10 +4695,10 @@ type TriggerReviewRequest struct {
 	Harness            domain.ReviewerHarness       `json:"harness,omitempty" enum:"claude-code,codex,copilot,cursor,kilocode,opencode,opencode-v2,kiro,pi,agy,devin,droid,kimi,kimchi,muse,amp,aider,grok,crush,auggie,cline,autohand"`
 	AgentConfig        domain.AgentConfig           `json:"agentConfig,omitempty"`
 	InterfaceMode      domain.ReviewerInterfaceMode `json:"interfaceMode,omitempty" enum:"chat,tui"`
-	PRURL              string                       `json:"prUrl,omitempty" description:"Restrict the pass to this pull request, attaching it to the session first if AO does not track it yet (never from another active session). Omit to review every eligible PR on the session."`
+	PRURL              string                       `json:"prUrl,omitempty" description:"Restrict the pass to this pull request, attaching it to the session first if Delegient does not track it yet (never from another active session). Omit to review every eligible PR on the session."`
 	RequesterSessionID domain.SessionID             `json:"requesterSessionId,omitempty" description:"Agent session that requested the pass and should receive its final outcome."`
 	// Source labels who asked for the pass. Omitted means a person (manual).
-	Source string `json:"source,omitempty" enum:"manual,agent" description:"Who requested the pass: manual (a person, the default) or agent (an AO session through the CLI)."`
+	Source string `json:"source,omitempty" enum:"manual,agent" description:"Who requested the pass: manual (a person, the default) or agent (a Delegient session through the CLI)."`
 	// RejectReviewedHead is the CLI's same-commit policy. Omitting it keeps the
 	// reuse behavior the desktop app relies on.
 	RejectReviewedHead bool `json:"rejectReviewedHead,omitempty" description:"Return 409 instead of reusing when every open PR head is already being reviewed or already has a review."`
@@ -4846,7 +4846,7 @@ type AgentAccountLoginIDParam struct {
 
 // AgentAccountSessionIDParam documents the session whose account is read or moved.
 type AgentAccountSessionIDParam struct {
-	SessionID string `path:"sessionId" description:"AO session identifier."`
+	SessionID string `path:"sessionId" description:"Delegient session identifier."`
 }
 
 // AgentAccountListQuery documents GET /agents/accounts.
@@ -5212,7 +5212,7 @@ type MovePreviewResponse struct {
 	Branch        string             `json:"branch"`
 	DefaultBranch string             `json:"defaultBranch,omitempty" description:"The repository's default branch: the project's configured one, else origin's. Absent when neither is known."`
 	Changes       []MoveChange       `json:"changes"`
-	Withheld      []string           `json:"withheld,omitempty" description:"Secret environment files (.env, .env.<name>, not .env.example) with changes the move leaves out. They stay on this computer and never reach origin or Orchestrator Cloud."`
+	Withheld      []string           `json:"withheld,omitempty" description:"Secret environment files (.env, .env.<name>, not .env.example) with changes the move leaves out. They stay on this computer and never reach origin or Delegient Cloud."`
 	Transcript    MoveTranscriptInfo `json:"transcript"`
 }
 
@@ -5221,14 +5221,14 @@ type MovePreviewResponse struct {
 type MoveTranscriptInfo struct {
 	Bytes              int64  `json:"bytes" description:"The transcript and the subagent transcripts and saved tool output that move with it."`
 	Subagents          int    `json:"subagents,omitempty" description:"Subagent transcripts that move with the conversation."`
-	Unavailable        string `json:"unavailable,omitempty" enum:"unsupported,not_found,too_large" description:"Why the conversation would not move: an agent AO Cloud cannot resume, no saved conversation, or over 64 MiB (or AO Cloud's 32 MiB upload limit once gzipped)."`
-	SidecarUnavailable string `json:"sidecarUnavailable,omitempty" enum:"too_large" description:"The sidecar folder is over AO Cloud's limits, so the transcript moves without it."`
+	Unavailable        string `json:"unavailable,omitempty" enum:"unsupported,not_found,too_large" description:"Why the conversation would not move: an agent Delegient Cloud cannot resume, no saved conversation, or over 64 MiB (or Delegient Cloud's 32 MiB upload limit once gzipped)."`
+	SidecarUnavailable string `json:"sidecarUnavailable,omitempty" enum:"too_large" description:"The sidecar folder is over Delegient Cloud's limits, so the transcript moves without it."`
 }
 
 // MoveTranscriptResponse is a stopped session's agent conversation for AO Cloud.
 type MoveTranscriptResponse struct {
 	AgentSessionID string `json:"agentSessionId"`
-	TranscriptGzip []byte `json:"transcriptGzip" description:"The transcript, gzipped and base64-encoded, with this machine's working directory (and Claude Code's project folder) replaced by placeholders AO Cloud's worker fills in."`
+	TranscriptGzip []byte `json:"transcriptGzip" description:"The transcript, gzipped and base64-encoded, with this machine's working directory (and Claude Code's project folder) replaced by placeholders Delegient Cloud's worker fills in."`
 	SidecarGzip    []byte `json:"sidecarGzip,omitempty" description:"The transcript's sidecar folder (subagent transcripts, saved tool output) as a gzipped tar, base64-encoded, paths replaced the same way. Absent when there is none or it is over 64 MiB."`
 	SidecarOmitted string `json:"sidecarOmitted,omitempty" enum:"too_large,unreadable" description:"Why the conversation's sidecar folder stays on this computer, when it does."`
 }
@@ -5277,7 +5277,7 @@ type MoveImportRequest struct {
 // MoveImportTranscript is an agent conversation an Orchestrator Cloud sandbox kept.
 type MoveImportTranscript struct {
 	AgentSessionID string `json:"agentSessionId" minLength:"1" maxLength:"80" pattern:"^[A-Za-z0-9_-]+$"`
-	ProjectDir     string `json:"projectDir" minLength:"1" description:"The folder the transcript was in on Orchestrator Cloud. For Claude Code its paths, and the sandbox's working directory, become this machine's."`
+	ProjectDir     string `json:"projectDir" minLength:"1" description:"The folder the transcript was in on Delegient Cloud. For Claude Code its paths, and the sandbox's working directory, become this machine's."`
 	TranscriptGzip []byte `json:"transcriptGzip" description:"The transcript, gzipped and base64-encoded."`
 	SidecarGzip    []byte `json:"sidecarGzip,omitempty" description:"The transcript's sidecar folder as a gzipped tar, base64-encoded."`
 }
@@ -5373,7 +5373,7 @@ type DeviceLease struct {
 	AgentDevice DeviceAgentControl `json:"agentDevice"`
 	OpenedAt    time.Time          `json:"openedAt"`
 	Suspended   bool               `json:"suspended,omitempty" description:"The device was shut down after going unused, to free memory. The lease still holds it; opening it (or the agent's next command) starts it again."`
-	Starting    bool               `json:"starting,omitempty" description:"AO is booting the device now."`
+	Starting    bool               `json:"starting,omitempty" description:"Delegient is booting the device now."`
 }
 
 // DeviceStatusResponse is the body of GET /api/v1/devices.

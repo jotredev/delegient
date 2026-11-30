@@ -249,7 +249,7 @@ var runForkScript = func(ctx context.Context, env []string, sourceID, dir, upTo 
 		runtimeDir = runtimeDirectoryBesideExecutable()
 	}
 	if runtimeDir == "" {
-		return "", errors.New("AO ACP runtime is not installed")
+		return "", errors.New("Delegient ACP runtime is not installed")
 	}
 	node := filepath.Join(runtimeDir, "node", "bin", "node")
 	sdk := filepath.Join(runtimeDir, "node_modules", "@anthropic-ai", "claude-agent-sdk", "sdk.mjs")

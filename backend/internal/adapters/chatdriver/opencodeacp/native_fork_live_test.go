@@ -58,7 +58,7 @@ func TestLiveNativeACPForks(t *testing.T) {
 			if !parent.Capabilities().Has(ports.ChatCapabilityForkCurrent) {
 				t.Fatal("provider did not advertise current-context forks")
 			}
-			sourceMarker, childMarker, laterMarker := "AO-SOURCE-"+uuid.NewString(), "AO-CHILD-"+uuid.NewString(), "AO-LATER-"+uuid.NewString()
+			sourceMarker, childMarker, laterMarker := "Delegient-SOURCE-"+uuid.NewString(), "Delegient-CHILD-"+uuid.NewString(), "Delegient-LATER-"+uuid.NewString()
 			seedAnswer, _, _ := sendLiveOpenCodeTurn(ctx, t, parent, uuid.NewString(), "Protocol test: do not use tools, commands, or files. Remember the synthetic marker "+sourceMarker+". Reply only OK.")
 			if !strings.Contains(seedAnswer, "OK") {
 				t.Fatalf("parent could not complete the seed prompt before forking: %q", seedAnswer)

@@ -24,7 +24,7 @@ func (s *Service) authenticationOverride(ctx context.Context, agentID string, pu
 		}
 		if env != nil {
 			return successfulAuthentication(s.now(), domain.AgentAuthenticationConfigured, domain.AgentReadinessReasonAuthConfigured,
-				"Using a custom API endpoint. Orchestrator has not verified the key."), true
+				"Using a custom API endpoint. Delegient has not verified the key."), true
 		}
 	}
 	return s.authenticationWithAccount(ctx, agentID, purpose)

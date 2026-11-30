@@ -2964,7 +2964,7 @@ func TestSignInOutsideAOReloadsACatalogThatLoadedEarlierTheSameDay(t *testing.T)
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("catalog after signing in outside AO = %#v, want model-two without the sign-in warning", got)
+			t.Fatalf("catalog after signing in outside Delegient = %#v, want model-two without the sign-in warning", got)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

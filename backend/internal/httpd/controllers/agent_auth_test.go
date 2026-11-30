@@ -336,7 +336,7 @@ func TestAgentSignInRecordRunsInTheDaemon(t *testing.T) {
 	if status != http.StatusOK || svc.signedInID != "claude-code" || !strings.Contains(string(body), `"releasedKey":"ANTHROPIC_API_KEY"`) {
 		t.Fatalf("status=%d agent=%q body=%s", status, svc.signedInID, body)
 	}
-	svc.recordErr = apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO could not stop passing this harness its earlier API key.")
+	svc.recordErr = apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient could not stop passing this harness its earlier API key.")
 	body, status, _ = doRequest(t, server, http.MethodPost, "/api/v1/agents/claude-code/auth/signed-in", "")
 	if status != http.StatusServiceUnavailable || !strings.Contains(string(body), `"code":"AGENT_AUTH_STORE_UNAVAILABLE"`) {
 		t.Fatalf("status=%d body=%s", status, body)

@@ -918,7 +918,7 @@ func TestBrowserClickSaysWhenItMayBeWaitingForApproval(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "BROWSER_ACTION_DENIED") || !strings.Contains(err.Error(), "Place order") {
 		t.Fatalf("err = %v", err)
 	}
-	if !strings.Contains(stderr, "waiting for the user's approval in Orchestrator") {
+	if !strings.Contains(stderr, "waiting for the user's approval in Delegient") {
 		t.Fatalf("stderr = %q", stderr)
 	}
 	_, stderr, err = executeCLI(t, deps, "browser", "snapshot")

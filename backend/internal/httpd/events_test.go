@@ -199,8 +199,8 @@ func TestEventsStreamClampsCursorAheadOfCurrentDatabaseToHead(t *testing.T) {
 	defer resp.Body.Close()
 
 	// resetEventSource reports a head of 1, so a cursor of 100 lands on 1.
-	if got := resp.Header.Get("X-AO-Event-After"); got != "1" {
-		t.Fatalf("X-AO-Event-After = %q, want 1 (head, not a replay from zero)", got)
+	if got := resp.Header.Get("X-Delegient-Event-After"); got != "1" {
+		t.Fatalf("X-Delegient-Event-After = %q, want 1 (head, not a replay from zero)", got)
 	}
 
 	// The replayed event (seq 1) is at the cursor, so it is not re-sent. Only a
@@ -229,7 +229,7 @@ func TestEventsStreamStartsAtLatestAndRetainsCursor(t *testing.T) {
 		t.Fatalf("GET /api/v1/events: %v", err)
 	}
 	defer resp.Body.Close()
-	if got := resp.Header.Get("X-AO-Event-After"); got != "1" {
+	if got := resp.Header.Get("X-Delegient-Event-After"); got != "1" {
 		t.Fatalf("starting cursor = %q, want current head 1", got)
 	}
 	scanner := bufio.NewScanner(resp.Body)

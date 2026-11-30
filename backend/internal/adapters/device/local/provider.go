@@ -1143,7 +1143,7 @@ func (p *Provider) NoteBooted(device ports.DeviceInfo) {
 	}
 	p.replacingHub = true
 	p.mu.Unlock()
-	p.log.Info("simulator booted outside AO; restarting the device hub for fresh touch input", "device", device.ID)
+	p.log.Info("simulator booted outside Delegient; restarting the device hub for fresh touch input", "device", device.ID)
 	go p.runReplacements() //nolint:gosec // G118: outlives the request that noticed the boot
 }
 

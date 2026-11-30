@@ -578,7 +578,7 @@ func TestCleanupWorkspaceRemovesOnlyAOManagedTrustMarker(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(trustPath); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("AO trust marker stat = %v, want missing", err)
+		t.Fatalf("Delegient trust marker stat = %v, want missing", err)
 	}
 
 	if err := os.MkdirAll(filepath.Dir(trustPath), 0o750); err != nil {

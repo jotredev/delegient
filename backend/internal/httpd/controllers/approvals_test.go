@@ -109,8 +109,8 @@ func TestApprovalRefusesAgentCallers(t *testing.T) {
 	out := pendingRequest(gate, "s1")
 	id := onlyPending(t, srv)["id"].(string)
 	for _, headers := range []map[string]string{
-		{"X-AO-Caller-Session": "s1"},
-		{"X-AO-Browser-Capability": "token"},
+		{"X-Delegient-Caller-Session": "s1"},
+		{"X-Delegient-Browser-Capability": "token"},
 	} {
 		resp := post(t, srv.URL+"/api/v1/approvals/"+id+"/decision", `{"decision":"allow-once"}`, headers)
 		var body map[string]any
@@ -229,8 +229,8 @@ func TestApprovalListAndStreamRefuseAgentCallers(t *testing.T) {
 	out := pendingRequest(gate, "s1")
 	id := onlyPending(t, srv)["id"].(string)
 	for _, headers := range []map[string]string{
-		{"X-AO-Caller-Session": "s1"},
-		{"X-AO-Browser-Capability": "token"},
+		{"X-Delegient-Caller-Session": "s1"},
+		{"X-Delegient-Browser-Capability": "token"},
 	} {
 		for _, path := range []string{"/api/v1/approvals", "/api/v1/approvals/stream"} {
 			req, _ := http.NewRequest(http.MethodGet, srv.URL+path, nil)

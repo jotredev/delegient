@@ -455,7 +455,7 @@ func TestGetLaunchCommandBuildsArgv(t *testing.T) {
 		Prompt:           "-fix this",
 		SessionID:        "sess/1",
 		SystemPromptFile: promptFile,
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -481,7 +481,7 @@ func TestGetLaunchCommandBuildsArgv(t *testing.T) {
 		t.Fatal(err)
 	}
 	agent := config.Agent["ao-sess-1"]
-	if agent.Mode != "primary" || agent.Prompt != "follow AO rules" {
+	if agent.Mode != "primary" || agent.Prompt != "follow Delegient rules" {
 		t.Fatalf("agent config = %#v, want primary inline prompt", agent)
 	}
 }
@@ -667,7 +667,7 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	}
 	body := string(data)
 	if !strings.Contains(body, opencodePluginSentinel) {
-		t.Fatalf("installed plugin missing AO sentinel:\n%s", body)
+		t.Fatalf("installed plugin missing Delegient sentinel:\n%s", body)
 	}
 	// Every normalized activity event must be wired via `delegient hooks opencode <event>`.
 	for _, event := range opencodeManagedEvents {
@@ -792,7 +792,7 @@ func TestGetAgentHooksRefusesToClobberForeignFile(t *testing.T) {
 
 	err := plugin.GetAgentHooks(ctx, ports.WorkspaceHookConfig{WorkspacePath: workspace})
 	if err == nil {
-		t.Fatal("GetAgentHooks overwrote a non-AO file; want a loud error")
+		t.Fatal("GetAgentHooks overwrote a non-Delegient file; want a loud error")
 	}
 	got, readErr := os.ReadFile(pluginPath)
 	if readErr != nil {
@@ -871,16 +871,16 @@ func TestUninstallHooksRemovesPlugin(t *testing.T) {
 		t.Fatalf("AreHooksInstalled after uninstall = (%v, %v), want (false, nil)", installed, err)
 	}
 	if _, err := os.Stat(opencodePluginPath(workspace)); !os.IsNotExist(err) {
-		t.Fatalf("AO plugin still present after uninstall: err=%v", err)
+		t.Fatalf("Delegient plugin still present after uninstall: err=%v", err)
 	}
 	if _, err := os.Stat(opencodeSkillDir(workspace)); !os.IsNotExist(err) {
-		t.Fatalf("AO using-delegient skill still present after uninstall: err=%v", err)
+		t.Fatalf("Delegient using-delegient skill still present after uninstall: err=%v", err)
 	}
 	if _, err := os.Stat(bugTriage); !os.IsNotExist(err) {
-		t.Fatalf("AO bug-triage skill still present after uninstall: err=%v", err)
+		t.Fatalf("Delegient bug-triage skill still present after uninstall: err=%v", err)
 	}
 	if _, err := os.Stat(opencodeSkillMarkerPath(workspace)); !os.IsNotExist(err) {
-		t.Fatalf("AO skill marker still present after uninstall: err=%v", err)
+		t.Fatalf("Delegient skill marker still present after uninstall: err=%v", err)
 	}
 	if _, err := os.Stat(userPlugin); err != nil {
 		t.Fatalf("user plugin removed by uninstall: %v", err)
@@ -919,7 +919,7 @@ func TestGetAgentHooksSeedsPluginDependencyStub(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "opencode"}
 	ctx := context.Background()
 
-	t.Run("AO-only .opencode gets the stub", func(t *testing.T) {
+	t.Run("Delegient-only .opencode gets the stub", func(t *testing.T) {
 		workspace := t.TempDir()
 		if err := plugin.GetAgentHooks(ctx, ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "s", WorkspacePath: workspace}); err != nil {
 			t.Fatal(err)
@@ -977,7 +977,7 @@ func TestGetAgentHooksSeedsPluginDependencyStub(t *testing.T) {
 			}
 		}
 		if _, err := os.Stat(filepath.Join(workspace, opencodePluginDirName, "package-lock.json")); err != nil {
-			t.Fatalf("relaunch dropped AO's own stub: %v", err)
+			t.Fatalf("relaunch dropped Delegient's own stub: %v", err)
 		}
 		pluginDir := filepath.Dir(opencodePluginPath(workspace))
 		if err := os.WriteFile(filepath.Join(pluginDir, "repo.ts"), []byte("export default {}\n"), 0o644); err != nil {
@@ -1011,7 +1011,7 @@ func TestGetAgentHooksRefusesToClobberForeignSkill(t *testing.T) {
 
 	err := plugin.GetAgentHooks(ctx, ports.WorkspaceHookConfig{WorkspacePath: workspace})
 	if err == nil {
-		t.Fatal("GetAgentHooks overwrote a non-AO skill; want a loud error")
+		t.Fatal("GetAgentHooks overwrote a non-Delegient skill; want a loud error")
 	}
 	got, readErr := os.ReadFile(foreignPath)
 	if readErr != nil {
@@ -1114,7 +1114,7 @@ func TestGetRestoreCommandReappliesSystemPromptConfig(t *testing.T) {
 	promptFile := filepath.Join(t.TempDir(), "system.md")
 
 	cmd, ok, err := plugin.GetRestoreCommand(context.Background(), ports.RestoreConfig{
-		SystemPrompt:     "restore AO rules",
+		SystemPrompt:     "restore Delegient rules",
 		SystemPromptFile: promptFile,
 		Session: ports.SessionRef{
 			ID:       "sess-1",
@@ -1145,7 +1145,7 @@ func TestGetRestoreCommandReappliesSystemPromptConfig(t *testing.T) {
 	if err := json.Unmarshal(data, &config); err != nil {
 		t.Fatal(err)
 	}
-	if got := config.Agent["ao-sess-1"].Prompt; got != "restore AO rules" {
+	if got := config.Agent["ao-sess-1"].Prompt; got != "restore Delegient rules" {
 		t.Fatalf("agent prompt = %q, want restore rules", got)
 	}
 }

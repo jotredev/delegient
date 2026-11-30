@@ -58,7 +58,7 @@ func TestConfigureLaunchArguments(t *testing.T) {
 	} {
 		t.Run(string(tc.mode), func(t *testing.T) {
 			args, env, err := configure(context.Background(), acpdriver.LaunchConfig{
-				Permissions: tc.mode, Model: "grok-4.7", SystemPrompt: "AO instructions",
+				Permissions: tc.mode, Model: "grok-4.7", SystemPrompt: "Delegient instructions",
 			})
 			if err != nil {
 				t.Fatal(err)
@@ -147,10 +147,10 @@ func TestSessionMetaPreservesNativeReviewAndSystemRules(t *testing.T) {
 		{name: "default without rules"},
 		{name: "whitespace rules", prompt: " \n "},
 		{name: "auto", mode: ports.PermissionModeAuto, want: map[string]any{"autoMode": true}},
-		{name: "default rules", mode: ports.PermissionModeDefault, prompt: " AO rules \n", want: map[string]any{"rules": "AO rules"}},
-		{name: "auto rules", mode: ports.PermissionModeAuto, prompt: "AO rules", want: map[string]any{"autoMode": true, "rules": "AO rules"}},
+		{name: "default rules", mode: ports.PermissionModeDefault, prompt: " Delegient rules \n", want: map[string]any{"rules": "Delegient rules"}},
+		{name: "auto rules", mode: ports.PermissionModeAuto, prompt: "Delegient rules", want: map[string]any{"autoMode": true, "rules": "Delegient rules"}},
 		{name: "bypass", mode: ports.PermissionModeBypassPermissions},
-		{name: "bypass rules", mode: ports.PermissionModeBypassPermissions, prompt: "AO rules", want: map[string]any{"rules": "AO rules"}},
+		{name: "bypass rules", mode: ports.PermissionModeBypassPermissions, prompt: "Delegient rules", want: map[string]any{"rules": "Delegient rules"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got := sessionMeta(acpdriver.LaunchConfig{Permissions: tc.mode, SystemPrompt: tc.prompt})

@@ -337,7 +337,7 @@ func TestStopDoesNotShutdownUnverifiedReusedPID(t *testing.T) {
 	}
 	select {
 	case <-shutdownCalled:
-		t.Fatal("stop requested shutdown from a process whose health probe did not prove AO daemon ownership")
+		t.Fatal("stop requested shutdown from a process whose health probe did not prove Delegient daemon ownership")
 	default:
 	}
 	if !strings.Contains(out, `"state": "stopped"`) {

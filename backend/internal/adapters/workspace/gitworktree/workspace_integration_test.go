@@ -1049,10 +1049,10 @@ func TestWorkspaceIntegrationAutoUsesAOInitializedRemotelessDefault(t *testing.T
 	ctx := context.Background()
 	info, err := ws.Create(ctx, ports.WorkspaceConfig{ProjectID: "proj", SessionID: "sess", Branch: "ao/proj-1"})
 	if err != nil {
-		t.Fatalf("create in AO-initialized repo: %v", err)
+		t.Fatalf("create in Delegient-initialized repo: %v", err)
 	}
 	if got := gitOutput(t, git, info.Path, "merge-base", "HEAD", "refs/heads/main"); got != gitOutput(t, git, repo, "rev-parse", "refs/heads/main") {
-		t.Fatalf("worktree base = %s, want AO-recorded main", got)
+		t.Fatalf("worktree base = %s, want Delegient-recorded main", got)
 	}
 	if err := ws.Destroy(ctx, info); err != nil {
 		t.Fatalf("destroy: %v", err)
@@ -1422,7 +1422,7 @@ func TestWorkspaceIntegrationWorkspaceProjectRepairsRemotelessRootDefault(t *tes
 			rootRepo := filepath.Join(tmp, "root")
 			run(t, git, "init", "-b", "trunk", rootRepo)
 			runGit(t, git, rootRepo, "config", "user.email", "ao@example.com")
-			runGit(t, git, rootRepo, "config", "user.name", "AO Test")
+			runGit(t, git, rootRepo, "config", "user.name", "Delegient Test")
 			if err := os.WriteFile(filepath.Join(rootRepo, "README.md"), []byte("root\n"), 0o644); err != nil {
 				t.Fatal(err)
 			}

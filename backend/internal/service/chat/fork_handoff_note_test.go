@@ -110,7 +110,7 @@ func TestAnAgentThatCantForkIsForkedWithItsConversationAsText(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"remember the code word heron", "Noted: heron.", "forked from Orchestrator session " + string(testSession), "/forks/fork-1"} {
+	for _, want := range []string{"remember the code word heron", "Noted: heron.", "forked from Delegient session " + string(testSession), "/forks/fork-1"} {
 		if !strings.Contains(note, want) {
 			t.Errorf("note is missing %q:\n%s", want, note)
 		}

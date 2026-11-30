@@ -46,7 +46,7 @@ func preparedCrushCopy(ctx context.Context, r ports.ImportedSessionRelocation) (
 	var version int
 	var native, original, workspace string
 	if err := db.QueryRowContext(ctx, `SELECT version, native_id, source_path, launch_cwd FROM ao_import_provenance WHERE singleton = 1`).Scan(&version, &native, &original, &workspace); err != nil {
-		return false, errors.New("existing crush database has no valid AO import proof")
+		return false, errors.New("existing crush database has no valid Delegient import proof")
 	}
 	if version != 1 || native != id || original != filepath.Clean(source) || workspace != filepath.Clean(r.LaunchCWD) {
 		return false, errors.New("existing crush database belongs to a different import")

@@ -17,7 +17,7 @@ func TestDaemonRequestsNameTheCallingAgentButNotItsShellTabs(t *testing.T) {
 	}{
 		{name: "agent", session: "proj-1", want: "proj-1"},
 		{name: "shell tab", session: "proj-1", shell: "1", want: ""},
-		{name: "outside AO", want: ""},
+		{name: "outside Delegient", want: ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := setConfigEnv(t)

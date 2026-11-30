@@ -85,7 +85,7 @@ func (p *Plugin) PrepareImportedSession(ctx context.Context, r ports.ImportedSes
 		return ref, nil
 	}
 	if strings.TrimSpace(r.DataDir) == "" || !filepath.IsAbs(r.DataDir) {
-		return ports.NativeSessionRef{}, errors.New("opencode: AO's data directory is required to stage the session copy")
+		return ports.NativeSessionRef{}, errors.New("opencode: Delegient's data directory is required to stage the session copy")
 	}
 	if err := matchOpenCodeFingerprint(ctx, configDir, source, r.SourceFingerprint); err != nil {
 		return ports.NativeSessionRef{}, fmt.Errorf("opencode: the session changed since it was selected; scan again before importing: %w", err)
@@ -144,7 +144,7 @@ func (p *Plugin) PrepareImportedSession(ctx context.Context, r ports.ImportedSes
 		return ports.NativeSessionRef{}, errors.New("opencode: the session copy was not created")
 	}
 	if !sameOpenCodeDir(copied.directory, launch) {
-		return ports.NativeSessionRef{}, errors.New("opencode: the session copy is not bound to AO's workspace")
+		return ports.NativeSessionRef{}, errors.New("opencode: the session copy is not bound to Delegient's workspace")
 	}
 	if copied.messages != messages {
 		return ports.NativeSessionRef{}, fmt.Errorf("opencode: the session copy holds %d of %d messages", copied.messages, messages)

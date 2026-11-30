@@ -283,7 +283,7 @@ func TestDefaultLaunchUsesNativePermissionsWithoutLosingSettings(t *testing.T) {
 		t.Fatal("pinned launch left the native self-update prompt enabled")
 	}
 	if cfg.Env["MASTRA_TELEMETRY_DISABLED"] != "1" {
-		t.Fatal("launch left native analytics writing outside the AO profile")
+		t.Fatal("launch left native analytics writing outside the Delegient profile")
 	}
 }
 

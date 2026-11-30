@@ -79,7 +79,7 @@ func TestPermissionConfigOptionsMapsCommandCodeModes(t *testing.T) {
 		{"bypass", domain.PermissionModeBypassPermissions},
 	}
 	if len(got) != 1 || len(got[0].Choices) != len(want) {
-		t.Fatalf("choices = %+v, want only AO-compatible Command Code modes", got)
+		t.Fatalf("choices = %+v, want only Delegient-compatible Command Code modes", got)
 	}
 	for i, choice := range got[0].Choices {
 		if choice.Value != want[i].value || choice.PermissionMode != want[i].mode {
@@ -169,7 +169,7 @@ func TestPermissionConfigOptionsHidesCopilotApprovalBypasses(t *testing.T) {
 		ids[option.ID] = option
 	}
 	if _, ok := ids["allow_all"]; ok {
-		t.Error("allow_all is driven by AO's approval mode and must not be a composer control")
+		t.Error("allow_all is driven by Delegient's approval mode and must not be a composer control")
 	}
 	mode, ok := ids["mode"]
 	if !ok {

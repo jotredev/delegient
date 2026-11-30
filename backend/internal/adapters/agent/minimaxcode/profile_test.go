@@ -56,7 +56,7 @@ func TestProfileRefreshPreservesPrivateAuthWhenSourceAuthIsMissing(t *testing.T)
 		t.Fatalf("config-only provider settings were not refreshed: %q, %v", config, err)
 	}
 	if !strings.Contains(string(config), "permissionMode: auto") {
-		t.Fatalf("config refresh lost AO permission selection: %s", config)
+		t.Fatalf("config refresh lost Delegient permission selection: %s", config)
 	}
 	for name, want := range map[string]string{
 		"auth/token": "working-token", "v2/history-proof": "native-history",

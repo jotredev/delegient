@@ -36,7 +36,7 @@ func TestLiveOMPACP(t *testing.T) {
 	defer conversation.Close()
 
 	ref, err := conversation.SendTurn(ctx, ports.ChatUserMessage{
-		Text: "Reply with exactly: AO OMP ACP works", ClientMessageID: "live-1",
+		Text: "Reply with exactly: Delegient OMP ACP works", ClientMessageID: "live-1",
 		Origin: domain.MessageOriginHuman,
 	})
 	if err != nil {
@@ -60,7 +60,7 @@ func TestLiveOMPACP(t *testing.T) {
 				if event.TurnState != domain.TurnStateCompleted {
 					t.Fatalf("turn state = %q; answer=%q", event.TurnState, answer.String())
 				}
-				if !strings.Contains(answer.String(), "AO OMP ACP works") {
+				if !strings.Contains(answer.String(), "Delegient OMP ACP works") {
 					t.Fatalf("answer = %q", answer.String())
 				}
 				return

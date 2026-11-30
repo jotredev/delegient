@@ -31,7 +31,7 @@ func TestRepoResolverFollowsRename(t *testing.T) {
 	if got != (ports.GitHubRepository{ID: 42, FullName: "OrchestratorInc/agent-orchestrator", OwnerAvatarURL: "https://avatars.githubusercontent.com/u/310302959?v=4"}) {
 		t.Fatalf("resolved = %#v", got)
 	}
-	if _, err := r.ResolveGitHubRepository(ctx(), "untrivial-ai", "Agent-Orchestrator"); err != nil {
+	if _, err := r.ResolveGitHubRepository(ctx(), "untrivial-ai", "Agent-Delegient"); err != nil {
 		t.Fatal(err)
 	}
 	if n := f.callsTo(http.MethodGet, "/repos/Untrivial-ai/agent-orchestrator"); n != 1 {

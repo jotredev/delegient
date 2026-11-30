@@ -35,7 +35,7 @@ func TestLiveDroidACP(t *testing.T) {
 	defer conversation.Close()
 
 	ref, err := conversation.SendTurn(ctx, ports.ChatUserMessage{
-		Text: "Reply with exactly: AO Droid ACP works", ClientMessageID: "live-1",
+		Text: "Reply with exactly: Delegient Droid ACP works", ClientMessageID: "live-1",
 		Origin: domain.MessageOriginHuman,
 	})
 	if err != nil {
@@ -59,7 +59,7 @@ func TestLiveDroidACP(t *testing.T) {
 				if event.TurnState != domain.TurnStateCompleted {
 					t.Fatalf("turn state = %q; answer=%q", event.TurnState, answer.String())
 				}
-				if !strings.Contains(answer.String(), "AO Droid ACP works") {
+				if !strings.Contains(answer.String(), "Delegient Droid ACP works") {
 					t.Fatalf("answer = %q", answer.String())
 				}
 				return

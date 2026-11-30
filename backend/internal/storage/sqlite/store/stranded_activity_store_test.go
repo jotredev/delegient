@@ -193,10 +193,10 @@ func TestSettleStrandedActivitiesLeavesInFlightAOActions(t *testing.T) {
 		t.Fatalf("stranded notice = %q, want cancelled", got)
 	}
 	if got := read("action"); got != domain.ActivityStatusRunning {
-		t.Fatalf("in-flight AO action = %q, want it left running", got)
+		t.Fatalf("in-flight Delegient action = %q, want it left running", got)
 	}
 	upsert("action", domain.ActivityKindAOAction, domain.ActivityStatusCompleted)
 	if got := read("action"); got != domain.ActivityStatusCompleted {
-		t.Fatalf("AO action after its terminal update = %q, want completed", got)
+		t.Fatalf("Delegient action after its terminal update = %q, want completed", got)
 	}
 }

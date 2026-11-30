@@ -236,7 +236,7 @@ func (c *PanesController) layout(w http.ResponseWriter, r *http.Request) {
 	}
 	var layout PaneLayout
 	if err := json.Unmarshal(raw, &layout); err != nil {
-		envelope.WriteAPIError(w, r, http.StatusInternalServerError, "internal", "PANE_LAYOUT_INVALID", "The AO window reported a layout that could not be read", nil)
+		envelope.WriteAPIError(w, r, http.StatusInternalServerError, "internal", "PANE_LAYOUT_INVALID", "The Delegient window reported a layout that could not be read", nil)
 		return
 	}
 	envelope.WriteJSON(w, http.StatusOK, PaneLayoutResponse{SessionID: sessionID, Layout: normalizePaneLayout(layout)})
@@ -272,7 +272,7 @@ func (c *PanesController) command(w http.ResponseWriter, r *http.Request) {
 		writePaneUnavailable(w, r, false)
 		return
 	case errors.Is(err, panes.ErrTimeout):
-		envelope.WriteAPIError(w, r, http.StatusGatewayTimeout, "timeout", "PANE_COMMAND_TIMEOUT", "The AO window did not answer in time; check `delegient pane ls` before retrying", nil)
+		envelope.WriteAPIError(w, r, http.StatusGatewayTimeout, "timeout", "PANE_COMMAND_TIMEOUT", "The Delegient window did not answer in time; check `delegient pane ls` before retrying", nil)
 		return
 	case err != nil:
 		envelope.WriteAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "PANE_COMMAND_FAILED", err.Error(), nil)
@@ -285,7 +285,7 @@ func (c *PanesController) command(w http.ResponseWriter, r *http.Request) {
 		}
 		message := result.Message
 		if message == "" {
-			message = "The AO window refused the pane command"
+			message = "The Delegient window refused the pane command"
 		}
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", code, message, nil)
 		return
@@ -293,7 +293,7 @@ func (c *PanesController) command(w http.ResponseWriter, r *http.Request) {
 	var layout PaneLayout
 	if len(result.Layout) > 0 {
 		if err := json.Unmarshal(result.Layout, &layout); err != nil {
-			envelope.WriteAPIError(w, r, http.StatusInternalServerError, "internal", "PANE_LAYOUT_INVALID", "The AO window reported a layout that could not be read", nil)
+			envelope.WriteAPIError(w, r, http.StatusInternalServerError, "internal", "PANE_LAYOUT_INVALID", "The Delegient window reported a layout that could not be read", nil)
 			return
 		}
 	}
@@ -302,10 +302,10 @@ func (c *PanesController) command(w http.ResponseWriter, r *http.Request) {
 
 func writePaneUnavailable(w http.ResponseWriter, r *http.Request, connected bool) {
 	if !connected {
-		envelope.WriteAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "NO_DESKTOP_WINDOW", "No AO window is accepting pane requests: open AO with Developer Mode on (split panes are a Developer Mode preview)", nil)
+		envelope.WriteAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "NO_DESKTOP_WINDOW", "No Delegient window is accepting pane requests: open Delegient with Developer Mode on (split panes are a Developer Mode preview)", nil)
 		return
 	}
-	envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", panes.CodeNotShown, "This session is not open in the AO window; panes follow the session on screen", nil)
+	envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", panes.CodeNotShown, "This session is not open in the Delegient window; panes follow the session on screen", nil)
 }
 
 func validatePaneCommand(in PaneCommandRequest) string {

@@ -64,7 +64,7 @@ func TestAiderRelocationRefusesToReplaceExistingWorktreeHistory(t *testing.T) {
 		t.Fatal(err)
 	}
 	dst := filepath.Join(r.LaunchCWD, aiderHistoryFile)
-	later := []byte("#### AO's later turn\n\nA later answer\n")
+	later := []byte("#### Delegient's later turn\n\nA later answer\n")
 	if err := os.WriteFile(dst, later, 0o600); err != nil {
 		t.Fatal(err)
 	}

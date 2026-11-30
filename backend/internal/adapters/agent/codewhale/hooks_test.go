@@ -28,7 +28,7 @@ func lifecycleTestRunner(_ context.Context, _ string, _ string, _ map[string]str
 func TestGetAgentHooksWritesHiddenOwnedInstructions(t *testing.T) {
 	workspace := t.TempDir()
 	p := &Plugin{resolvedBinary: "/opt/codewhale", runCommand: lifecycleTestRunner}
-	cfg := ports.WorkspaceHookConfig{WorkspacePath: workspace, SystemPrompt: "Follow AO standing instructions."}
+	cfg := ports.WorkspaceHookConfig{WorkspacePath: workspace, SystemPrompt: "Follow Delegient standing instructions."}
 	if err := p.GetAgentHooks(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}

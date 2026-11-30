@@ -167,7 +167,7 @@ func TestNativeSessionTurnBoundaries(t *testing.T) {
 	}{
 		{name: "new prompt while working", working: true, prompt: prompt, state: domain.ActivityIdle, at: nativeSpawnedAt, want: "user-prompt-submit:active"},
 		{name: "reply stays open while tools run", working: true, prompt: prompt, reply: ports.NativeMessage{At: nativeNow}, state: domain.ActivityActive, at: prompt.At, want: ""},
-		{name: "working with no prompt AO saw", working: true, state: domain.ActivityIdle, at: nativeSpawnedAt, want: "terminal-active:active"},
+		{name: "working with no prompt Delegient saw", working: true, state: domain.ActivityIdle, at: nativeSpawnedAt, want: "terminal-active:active"},
 		{name: "interrupted turn has no reply", prompt: prompt, state: domain.ActivityActive, at: prompt.At, want: "stop:idle"},
 		{name: "idle report just after a prompt waits", prompt: prompt, state: domain.ActivityActive, at: nativeNow.Add(-nativeTurnEndGrace + time.Second), want: ""},
 		{name: "idle session stays quiet", prompt: prompt, state: domain.ActivityIdle, at: nativeNow, want: ""},

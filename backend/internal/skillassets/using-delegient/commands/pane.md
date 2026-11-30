@@ -1,6 +1,6 @@
 # delegient pane
 
-Show or change how this session's tabs are split in the AO desktop window,
+Show or change how this session's tabs are split in the Delegient desktop window,
 and run commands in this session's terminal tabs where the user can watch.
 The window can show tabs side by side or stacked: your own chat or terminal,
 shell terminals, reviewers and open files. Use it only when the user asks for
@@ -65,10 +65,10 @@ inside this session's workspace.
   the user and they see every keystroke, so run only what the user asked for or
   what the task needs.
 - `delegient pane` works only from inside your session: like `delegient browser`, it proves
-  the session with the `DELEGIENT_BROWSER_CAPABILITY` AO gives your agent. It can't
+  the session with the `DELEGIENT_BROWSER_CAPABILITY` Delegient gives your agent. It can't
   act on another session.
 - Only this session's own terminal tabs can be driven. The agent tab, reviewers,
-  other sessions' terminals and AO's login terminals are refused.
+  other sessions' terminals and Delegient's login terminals are refused.
 
 ## Rules
 

@@ -117,6 +117,32 @@ func TestEnsureWorkspaceGitignoreLeavesForeignFileUntouched(t *testing.T) {
 	}
 }
 
+func TestEnsureWorkspaceGitignoreRecognizesLegacySentinel(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), ".codex")
+	if err := os.MkdirAll(dir, 0o750); err != nil {
+		t.Fatalf("mkdir: %v", err)
+	}
+	path := filepath.Join(dir, ".gitignore")
+	legacy := legacyGitignoreSentinel + "\n/.gitignore\n/old-hook.json\n"
+	if err := os.WriteFile(path, []byte(legacy), 0o600); err != nil {
+		t.Fatalf("seed legacy marker: %v", err)
+	}
+	if err := EnsureWorkspaceGitignore(dir, "hooks.json"); err != nil {
+		t.Fatalf("ensure: %v", err)
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read: %v", err)
+	}
+	content := string(data)
+	if !strings.Contains(content, GitignoreSentinel) || strings.Contains(content, legacyGitignoreSentinel) {
+		t.Fatalf("legacy file was not rewritten with the Delegient marker: %q", content)
+	}
+	if !strings.Contains(content, "/hooks.json\n") {
+		t.Fatalf("rewritten file missing current managed entry: %q", content)
+	}
+}
+
 func TestBugTriageSkillInstallsCleanlyAndUninstalls(t *testing.T) {
 	workspace := t.TempDir()
 	if out, err := exec.Command("git", "-C", workspace, "init", "-q").CombinedOutput(); err != nil {
@@ -186,7 +212,7 @@ func TestBugTriageSkillRepairsAnInterruptedInstall(t *testing.T) {
 				t.Fatalf("interrupted install not repaired: err=%v", err)
 			}
 			if managed, err := bugTriageManaged(skillDir); err != nil || !managed {
-				t.Fatalf("repaired skill is not marked as AO's: managed=%v err=%v", managed, err)
+				t.Fatalf("repaired skill is not marked as Delegient's: managed=%v err=%v", managed, err)
 			}
 			// An interrupted write's temp file must not stay behind as dirt.
 			status, err := exec.Command("git", "-C", workspace, "status", "--porcelain", "--untracked-files=all").CombinedOutput()

@@ -1,7 +1,7 @@
 # delegient spawn
 
 Spawn a worker or orchestrator agent session in a registered project, or a standalone worker session that is not tied to a project.
-Standalone sessions run in an Orchestrator-managed directory. Register a project first with `delegient project add` for project-scoped sessions.
+Standalone sessions run in a Delegient-managed directory. Register a project first with `delegient project add` for project-scoped sessions.
 
 ## Syntax
 
@@ -28,7 +28,7 @@ delegient spawn [flags]
 | `--review` | Claim the PR to review it, not work on it: turn off automatic CI and review-comment fixing and native auto-review before the claim. Implies `--no-takeover` | Requires `--claim-pr` |
 | `--no-takeover` | Refuse if another active session owns the claimed PR (requires `--claim-pr`) | - |
 | `--project string` | Project id to spawn the session in | Optional when `--standalone` is used; defaults to `DELEGIENT_PROJECT_ID` or the current repo's registered project |
-| `--standalone` | Spawn a projectless worker session in an Orchestrator-managed directory | Disabled when `--project` is set |
+| `--standalone` | Spawn a projectless worker session in a Delegient-managed directory | Disabled when `--project` is set |
 | `--prompt string` | Initial prompt for the agent | - |
 | `--skip-agent-check` | Skip CLI readiness warnings; the daemon still validates launch readiness | - |
 | `--tracker-provider string` | Issue tracker provider: `github` or `gitlab` | `github` |

@@ -1,6 +1,6 @@
 # delegient serve
 
-Run the Orchestrator daemon without the desktop app. Use this on a server, in a script, or when you set up Orchestrator for a user and the app is not open.
+Run the Delegient daemon without the desktop app. Use this on a server, in a script, or when you set up Delegient for a user and the app is not open.
 
 `delegient serve` first looks for a daemon that already serves this data directory. If one is ready, it reports it and exits 0 without starting another. Otherwise it starts the daemon in the background, waits until it is ready, and prints its URL.
 
@@ -28,7 +28,7 @@ delegient serve [flags]
 {"status":"ready","port":3001,"pid":12345,"url":"http://127.0.0.1:3001","reused":false,"runFile":"/Users/you/.delegient/running.json","dataDir":"/Users/you/.delegient/data"}
 ```
 
-`reused` is `true` when an existing daemon was found. With `--foreground`, the object is printed only when serve reuses or follows a daemon. When it runs its own daemon in the process it prints nothing, so scripts should use the default background mode to read the result. Failures exit 1 with the reason on stderr. With `--foreground`, a daemon that cannot take the data-directory lock because another Orchestrator process holds it exits 75. Bad flags exit 2.
+`reused` is `true` when an existing daemon was found. With `--foreground`, the object is printed only when serve reuses or follows a daemon. When it runs its own daemon in the process it prints nothing, so scripts should use the default background mode to read the result. Failures exit 1 with the reason on stderr. With `--foreground`, a daemon that cannot take the data-directory lock because another Delegient process holds it exits 75. Bad flags exit 2.
 
 ## Notes
 

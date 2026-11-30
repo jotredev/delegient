@@ -95,7 +95,7 @@ func (s *installJobStoreFake) InterruptActiveAgentInstallJobs(_ context.Context,
 			continue
 		}
 		record.Status = string(StatusInterrupted)
-		record.Error = "Orchestrator restarted before this job completed."
+		record.Error = "Delegient restarted before this job completed."
 		record.FinishedAt = &interruptedAt
 		record.UpdatedAt = interruptedAt
 		s.records[target] = record
@@ -889,7 +889,7 @@ func TestAgentVendorScriptInstallPreservesPlanEnvironment(t *testing.T) {
 		t.Fatalf("installer env = %v, want CONFIGURE=false", command.Env)
 	}
 	if !slices.Contains(command.Env, "NONINTERACTIVE=1") {
-		t.Fatalf("installer env = %v, want AO noninteractive environment", command.Env)
+		t.Fatalf("installer env = %v, want Delegient noninteractive environment", command.Env)
 	}
 }
 

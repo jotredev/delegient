@@ -323,7 +323,7 @@ func TestE2E_SecondDaemonOnSameDataDir(t *testing.T) {
 	if !asExit(err, &ee) || ee.ExitCode() != 75 {
 		t.Fatalf("second daemon: %v, want exit 75", err)
 	}
-	mustContain(t, out, "waiting for another AO process to release the data dir")
+	mustContain(t, out, "waiting for another Delegient process to release the data dir")
 	mustContain(t, out, fmt.Sprintf("waited %s for it to exit, refusing to start", wait))
 	if _, err := os.Stat(second.runFile); !os.IsNotExist(err) {
 		t.Fatal("the refused daemon must not write a run-file")

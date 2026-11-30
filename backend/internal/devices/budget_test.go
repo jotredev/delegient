@@ -638,12 +638,12 @@ func TestADeviceRestartedOutsideAOIsNotPutToSleep(t *testing.T) {
 	clock.advance(time.Hour)
 	svc.suspendIdle(context.Background())
 	if held, _ := svc.Lease("s-1"); held.Suspended {
-		t.Fatal("put a device restarted outside AO to sleep")
+		t.Fatal("put a device restarted outside Delegient to sleep")
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if slices.Contains(p.shutdowns, "A") {
-		t.Fatal("shut down a device restarted outside AO")
+		t.Fatal("shut down a device restarted outside Delegient")
 	}
 }
 
@@ -664,7 +664,7 @@ func TestAWokenDeviceStaysAOsToPutToSleep(t *testing.T) {
 	clock.advance(time.Hour)
 	svc.suspendIdle(ctx)
 	if held, _ := svc.Lease("s-1"); !held.Suspended {
-		t.Fatal("a device AO woke did not sleep again")
+		t.Fatal("a device Delegient woke did not sleep again")
 	}
 }
 
@@ -684,7 +684,7 @@ func TestAParkedDeviceRestartedOutsideAOIsLeftRunning(t *testing.T) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if slices.Contains(p.shutdowns, "A") {
-		t.Fatal("powered off a parked device restarted outside AO")
+		t.Fatal("powered off a parked device restarted outside Delegient")
 	}
 }
 
@@ -703,7 +703,7 @@ func TestMakingRoomLeavesADeviceRestartedOutsideAO(t *testing.T) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if slices.Contains(p.shutdowns, "A") {
-		t.Fatal("shut down a device restarted outside AO to make room")
+		t.Fatal("shut down a device restarted outside Delegient to make room")
 	}
 }
 
@@ -1051,7 +1051,7 @@ func TestAnEvictionLeavesADeviceRestartedOutsideAO(t *testing.T) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if slices.Contains(p.shutdowns, "A") {
-		t.Fatal("shut down a device restarted outside AO")
+		t.Fatal("shut down a device restarted outside Delegient")
 	}
 	if held, _ := svc.Lease("s-1"); held.Suspended {
 		t.Fatal("the lease reads asleep on a device that runs")
@@ -1241,7 +1241,7 @@ func TestADeviceInUseOutsideAOIsNotShutDown(t *testing.T) {
 		p.mu.Unlock()
 		svc.suspendIdle(ctx)
 		if held, _ := svc.Lease("s-1"); held.Suspended {
-			t.Fatal("put a device in use outside AO to sleep")
+			t.Fatal("put a device in use outside Delegient to sleep")
 		}
 		p.mu.Lock()
 		defer p.mu.Unlock()

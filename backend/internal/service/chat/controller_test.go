@@ -741,13 +741,13 @@ func TestServicePassesRecomputedSystemPromptToResume(t *testing.T) {
 	_, err = svc.Start(context.Background(), chatsvc.StartConfig{
 		SessionID: testSession, ProjectID: testProject, Harness: domain.HarnessCodex,
 		DataDir: dataDir, WorkspacePath: workspace, ProviderConversationID: "thread-1",
-		SystemPrompt: "Recomputed AO orchestrator instructions",
+		SystemPrompt: "Recomputed Delegient orchestrator instructions",
 	})
 	if err != nil {
 		t.Fatalf("Start resume: %v", err)
 	}
 	if resumed.ProviderConversationID != "thread-1" || resumed.DataDir != dataDir || resumed.WorkspacePath != workspace ||
-		resumed.SystemPrompt != "Recomputed AO orchestrator instructions" || resumed.Model != "gpt-test" ||
+		resumed.SystemPrompt != "Recomputed Delegient orchestrator instructions" || resumed.Model != "gpt-test" ||
 		resumed.Effort != "high" {
 		t.Fatalf("resume config = %#v", resumed)
 	}
@@ -1709,7 +1709,7 @@ func TestInterfaceHandoffImportsInterruptedUserOnlyNativeHistory(t *testing.T) {
 			{
 				Kind: ports.ChatEventUserMessageCompleted, ProviderEventID: "history-user",
 				ProviderTurnID: "native-turn-1", ProviderItemID: "native-user-1",
-				Text: "AO transferred the previous agent's context in hidden system instructions.",
+				Text: "Delegient transferred the previous agent's context in hidden system instructions.",
 			},
 			{
 				Kind: ports.ChatEventTurnCompleted, ProviderEventID: "history-interrupted",
@@ -2416,10 +2416,10 @@ func TestInterfaceHandoffAOHighWaterFallbackMustStayInItsTurn(t *testing.T) {
 		WorkspacePath: t.TempDir(), ProviderConversationID: "thread-1", HistoryMode: ports.ChatHistoryRequired,
 	})
 	if !errors.Is(err, ports.ErrChatHistoryUnsettled) {
-		t.Fatalf("Start error = %v, want AO high-water mismatch from its completed turn", err)
+		t.Fatalf("Start error = %v, want Delegient high-water mismatch from its completed turn", err)
 	}
 	if dimensions := ports.ChatHistoryMismatchDimensions(err); !slices.Contains(dimensions, ports.ChatHistoryMismatchAOHighWater) {
-		t.Fatalf("mismatch dimensions = %v, want AO high water", dimensions)
+		t.Fatalf("mismatch dimensions = %v, want Delegient high water", dimensions)
 	}
 }
 
@@ -2844,7 +2844,7 @@ func TestInterfaceHandoffDoesNotAnchorReplayBeforeProviderCoordinationBoundary(t
 	created, err = st.AppendUserMessage(context.Background(), existing.ID, testSession, "old-generation",
 		domain.ConversationMessage{
 			ID:     "coordination-user",
-			Text:   "AO transferred the previous agent's context in hidden system instructions. Continue the task.",
+			Text:   "Delegient transferred the previous agent's context in hidden system instructions. Continue the task.",
 			Origin: domain.MessageOriginDaemon, ClientMessageID: "coordination-client",
 		}, "coordination-turn", boundaryAt)
 	if err != nil || !created {
@@ -2874,7 +2874,7 @@ func TestInterfaceHandoffDoesNotAnchorReplayBeforeProviderCoordinationBoundary(t
 			{
 				Kind: ports.ChatEventUserMessageCompleted, ProviderEventID: "boundary-user",
 				ProviderTurnID: "new-provider-boundary", ProviderItemID: "boundary-item",
-				Text: "AO transferred the previous agent's context in hidden system instructions. Continue the task.",
+				Text: "Delegient transferred the previous agent's context in hidden system instructions. Continue the task.",
 			},
 			{
 				Kind: ports.ChatEventTurnCompleted, ProviderEventID: "boundary-complete",

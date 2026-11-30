@@ -98,7 +98,7 @@ func TestLaunchCommandPassesSystemPromptFileAndModel(t *testing.T) {
 	data := t.TempDir()
 	argv, err := New().GetLaunchCommand(context.Background(), ports.LaunchConfig{
 		DataDir: data, SessionID: "ao-1", WorkspacePath: t.TempDir(),
-		SystemPrompt: "You are an AO worker.", Prompt: "do the task",
+		SystemPrompt: "You are a Delegient worker.", Prompt: "do the task",
 		Config: ports.AgentConfig{Model: "anthropic/claude-sonnet-4-5"},
 	})
 	if err != nil {
@@ -112,11 +112,11 @@ func TestLaunchCommandPassesSystemPromptFileAndModel(t *testing.T) {
 	if slices.Contains(argv, "do the task") {
 		t.Fatal("the TUI ignores a positional prompt; the task must be delivered after start")
 	}
-	if b, err := os.ReadFile(promptFile); err != nil || string(b) != "You are an AO worker." { //nolint:gosec // test path
+	if b, err := os.ReadFile(promptFile); err != nil || string(b) != "You are a Delegient worker." { //nolint:gosec // test path
 		t.Fatalf("system prompt file = %q, %v", b, err)
 	}
 	record, ok, err := readLaunchRecord(data, "ao-1")
-	if err != nil || !ok || record.PromptDigest != promptDigest("You are an AO worker.") {
+	if err != nil || !ok || record.PromptDigest != promptDigest("You are a Delegient worker.") {
 		t.Fatalf("launch record = %+v, %t, %v", record, ok, err)
 	}
 }
@@ -367,7 +367,7 @@ func TestPermissionPolicyFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("AO policy survived a manual launch: %v", err)
+		t.Fatalf("Delegient policy survived a manual launch: %v", err)
 	}
 }
 
@@ -445,7 +445,7 @@ func TestLaunchPassesTheSelectedInstructions(t *testing.T) {
 	}
 	i := slices.Index(argv, "--system-prompt-file")
 	if i < 0 || i+1 >= len(argv) || argv[i+1] == stale {
-		t.Fatalf("argv = %q; want AO's copy of the inline instructions, not %s", argv, stale)
+		t.Fatalf("argv = %q; want Delegient's copy of the inline instructions, not %s", argv, stale)
 	}
 	if b, err := os.ReadFile(argv[i+1]); err != nil || string(b) != "current rules" { //nolint:gosec // test path
 		t.Fatalf("passed instructions = %q, %v; want the inline text", b, err)

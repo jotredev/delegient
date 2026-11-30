@@ -83,9 +83,9 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 					return err
 				}
 				if status.AccountLinked {
-					message := "Linked to an Orchestrator account: its signed-in devices list this machine."
+					message := "Linked to a Delegient account: its signed-in devices list this machine."
 					if status.AccountLinkRefused {
-						message = "Orchestrator Cloud refuses this machine's account link, so your devices may not list it. Run `delegient remote-host link` again."
+						message = "Delegient Cloud refuses this machine's account link, so your devices may not list it. Run `delegient remote-host link` again."
 					}
 					if _, err := fmt.Fprintln(cmd.OutOrStdout(), message); err != nil {
 						return err
@@ -109,7 +109,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 					if !status.Tunnel.Fixed {
 						message = "Quick tunnel: the address changes on restart and has no uptime guarantee."
 						if !status.AccountLinked || status.AccountLinkRefused {
-							message += " Run `delegient remote-host link` to add this machine to your Orchestrator account, which gives it a fixed address when the account has one free."
+							message += " Run `delegient remote-host link` to add this machine to your Delegient account, which gives it a fixed address when the account has one free."
 						}
 					}
 					if _, err := fmt.Fprintln(cmd.OutOrStdout(), message); err != nil {
@@ -178,8 +178,8 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 			},
 		}
 		if action.name == "enable" {
-			cmd.Flags().BoolVar(&tunnel, "tunnel", false, "Start Orchestrator's managed Cloudflare tunnel for access beyond the LAN")
-			cmd.Flags().BoolVar(&tunnelOnly, "tunnel-only", false, "Bind only to loopback and start Orchestrator's managed Cloudflare tunnel")
+			cmd.Flags().BoolVar(&tunnel, "tunnel", false, "Start Delegient's managed Cloudflare tunnel for access beyond the LAN")
+			cmd.Flags().BoolVar(&tunnelOnly, "tunnel-only", false, "Bind only to loopback and start Delegient's managed Cloudflare tunnel")
 			cmd.MarkFlagsMutuallyExclusive("tunnel", "tunnel-only")
 		}
 		if action.name == "status" {
@@ -196,7 +196,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 
 func remoteHostDaemonError(err error) error {
 	if errors.Is(err, errDaemonNotRunning) {
-		return daemonUnavailableError{message: "Orchestrator daemon is not running — run `delegient daemon` on this machine", cause: errDaemonNotRunning}
+		return daemonUnavailableError{message: "Delegient daemon is not running — run `delegient daemon` on this machine", cause: errDaemonNotRunning}
 	}
 	return err
 }

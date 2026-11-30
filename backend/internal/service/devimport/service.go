@@ -26,7 +26,7 @@ type SourceStore interface {
 	Close() error
 }
 
-// SourceOpener opens an Delegient data directory as a source store.
+// SourceOpener opens a Delegient data directory as a source store.
 type SourceOpener func(ctx context.Context, dataDir string) (SourceStore, error)
 
 // RunInput configures one project-registry import.

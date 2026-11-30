@@ -57,7 +57,7 @@ func TestBindingLaunchesExactUserInstalledBinary(t *testing.T) {
 	launch, err := cfg.Launch(launchCtx, acpdriver.LaunchConfig{
 		SessionID: "session-1", DataDir: "/ao", WorkspacePath: "/worktree",
 		Env: map[string]string{"PATH": "/user/bin", "KEEP": "yes"}, Model: "provider/model",
-		Permissions: ports.PermissionModeAcceptEdits, SystemPrompt: "AO rules",
+		Permissions: ports.PermissionModeAcceptEdits, SystemPrompt: "Delegient rules",
 	})
 	if err != nil {
 		t.Fatalf("Launch: %v", err)
@@ -74,7 +74,7 @@ func TestBindingLaunchesExactUserInstalledBinary(t *testing.T) {
 	}
 	if configured.DataDir != "/ao" || configured.WorkspacePath != "/worktree" ||
 		configured.Model != "provider/model" || configured.Permissions != ports.PermissionModeAcceptEdits ||
-		configured.SystemPrompt != "AO rules" || configured.SessionID != "session-1" {
+		configured.SystemPrompt != "Delegient rules" || configured.SessionID != "session-1" {
 		t.Fatalf("configure input = %#v", configured)
 	}
 	for _, capability := range []ports.ChatCapability{
@@ -148,8 +148,8 @@ func TestBindingForwardsSessionMetadata(t *testing.T) {
 	if cfg.SessionMeta == nil {
 		t.Fatal("native binding dropped the session metadata hook")
 	}
-	launch := acpdriver.LaunchConfig{SessionID: "grok-1", SystemPrompt: "AO system rules", Permissions: ports.PermissionModeAuto}
-	want := map[string]any{"rules": "AO system rules", "autoMode": true}
+	launch := acpdriver.LaunchConfig{SessionID: "grok-1", SystemPrompt: "Delegient system rules", Permissions: ports.PermissionModeAuto}
+	want := map[string]any{"rules": "Delegient system rules", "autoMode": true}
 	if got := cfg.SessionMeta(launch); !reflect.DeepEqual(got, want) || !reflect.DeepEqual(received, launch) {
 		t.Fatalf("metadata = %#v, input = %#v; want %#v, %#v", got, received, want, launch)
 	}

@@ -116,7 +116,7 @@ func TestRemoveProviderKeyWithdrawsOnlyWhatAOPublished(t *testing.T) {
 		t.Fatalf("companion model stayed in the device environment: %v", withdrawn)
 	}
 	if _, ok := withdrawn["XAI_API_KEY"]; ok {
-		t.Fatal("withdrew a variable AO never published")
+		t.Fatal("withdrew a variable Delegient never published")
 	}
 	keys, err := providerkeys.Load(dir)
 	if err != nil || len(keys) != 0 || os.Getenv("LLM_API_KEY") != "" || os.Getenv("LLM_MODEL") != "" {
@@ -252,7 +252,7 @@ func TestDeviceWithdrawalNeverBlocksRemoval(t *testing.T) {
 		t.Fatal("turning sharing off did not report the failed withdrawal")
 	}
 	if withdrawnValue != "groq-secret" {
-		t.Fatalf("withdrew %q, want AO's copy", withdrawnValue)
+		t.Fatalf("withdrew %q, want Delegient's copy", withdrawnValue)
 	}
 	if _, err := svc.SaveProviderKey(t.Context(), "GROQ_API_KEY", "", true); err != nil {
 		t.Fatal(err)
@@ -306,10 +306,10 @@ func TestFailedPublishNeverUnsetsAValueAONeverPublished(t *testing.T) {
 	}
 	// The user may already hold this exact value; AO put nothing there.
 	if _, ok := withdrawn["GROQ_API_KEY"]; ok {
-		t.Fatal("withdrew a value AO never published")
+		t.Fatal("withdrew a value Delegient never published")
 	}
 	if device, _ := providerkeys.DeviceNames(dir); device["GROQ_API_KEY"] {
-		t.Fatal("left a device marker for a key AO never published")
+		t.Fatal("left a device marker for a key Delegient never published")
 	}
 }
 
@@ -417,13 +417,13 @@ func TestPublishingAReplacementTakesOverTheUsersName(t *testing.T) {
 		t.Fatal(err)
 	}
 	if users, _ := providerkeys.UserValueNames(dir); users["GROQ_API_KEY"] {
-		t.Fatal("AO's published replacement is still marked as the user's")
+		t.Fatal("Delegient's published replacement is still marked as the user's")
 	}
 	if _, err := svc.RemoveProviderKey(t.Context(), "GROQ_API_KEY"); err != nil {
 		t.Fatal(err)
 	}
 	if len(unpublished) != 1 || unpublished[0] != "groq-replacement" {
-		t.Fatalf("withdrew %q, want AO's replacement", unpublished)
+		t.Fatalf("withdrew %q, want Delegient's replacement", unpublished)
 	}
 }
 
@@ -460,7 +460,7 @@ func TestFailedReplacementSaveGivesTheNameBackToTheUser(t *testing.T) {
 		t.Fatal("the failed save did not give the name back to the user")
 	}
 	if len(unpublished) == 0 || unpublished[len(unpublished)-1] != "groq-replacement" {
-		t.Fatalf("withdrew %q, want AO's replacement taken back out", unpublished)
+		t.Fatalf("withdrew %q, want Delegient's replacement taken back out", unpublished)
 	}
 	if keys, _ := providerkeys.Load(dir); keys["GROQ_API_KEY"] != "groq-users-own" {
 		t.Fatalf("stored key = %q, want the earlier one", keys["GROQ_API_KEY"])
@@ -485,7 +485,7 @@ func TestKeyLoginReportsAWithdrawalThatFailed(t *testing.T) {
 		t.Fatalf("turning sharing off = %+v, %v; want it saved", off, err)
 	}
 	if !off.WithdrawFailed {
-		t.Fatal("the login did not report that AO's copy could not be withdrawn")
+		t.Fatal("the login did not report that Delegient's copy could not be withdrawn")
 	}
 	if found, err := svc.Login(t.Context(), "goose", off.ID); err != nil || !found.WithdrawFailed {
 		t.Fatalf("polled login = %+v, %v; want the warning kept", found, err)

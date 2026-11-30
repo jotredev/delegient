@@ -83,7 +83,7 @@ func TestTriageWritesDraft(t *testing.T) {
 		t.Fatal(string(draft))
 	}
 	snapshot, _ := os.ReadFile(filepath.Join(dir, "context.md"))
-	for _, want := range []string{"# Orchestrator diagnostics", "App: ", "gh=missing", "auth=failed", "filing=unavailable", "daemon.log", "desktop.log", "hooks.log"} {
+	for _, want := range []string{"# Delegient diagnostics", "App: ", "gh=missing", "auth=failed", "filing=unavailable", "daemon.log", "desktop.log", "hooks.log"} {
 		if !strings.Contains(string(snapshot), want) {
 			t.Error("missing", want)
 		}

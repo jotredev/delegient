@@ -283,7 +283,7 @@ func TestReviewsListIncludesReviewStates(t *testing.T) {
 		t.Fatalf("body missing review states/handle: %s", body)
 	}
 	if !strings.Contains(string(body), `"autoInjectReview":false`) {
-		t.Fatalf("body missing stored AO injection decision: %s", body)
+		t.Fatalf("body missing stored Delegient injection decision: %s", body)
 	}
 	if strings.Contains(string(body), `"items"`) || strings.Contains(string(body), `"reviewItems"`) || strings.Contains(string(body), `"reviewRuns"`) {
 		t.Fatalf("body contains deprecated review item aliases: %s", body)

@@ -100,10 +100,10 @@ func TestConfigureInjectsThePermissionTiersOpenCodeEnforces(t *testing.T) {
 		prompt string
 	}{
 		{want: "ao-default"}, // No standing instructions still needs every tier.
-		{mode: ports.PermissionModeDefault, want: "ao-default", prompt: "Follow AO worker rules."},
-		{mode: ports.PermissionModeAcceptEdits, want: "ao-accept-edits", prompt: "Follow AO worker rules."},
-		{mode: ports.PermissionModeAuto, want: "ao-auto", prompt: "Follow AO worker rules."},
-		{mode: ports.PermissionModeBypassPermissions, want: "ao-bypass", prompt: "Follow AO worker rules."},
+		{mode: ports.PermissionModeDefault, want: "ao-default", prompt: "Follow Delegient worker rules."},
+		{mode: ports.PermissionModeAcceptEdits, want: "ao-accept-edits", prompt: "Follow Delegient worker rules."},
+		{mode: ports.PermissionModeAuto, want: "ao-auto", prompt: "Follow Delegient worker rules."},
+		{mode: ports.PermissionModeBypassPermissions, want: "ao-bypass", prompt: "Follow Delegient worker rules."},
 	} {
 		t.Run(string(test.mode), func(t *testing.T) {
 			args, env, err := configure(context.Background(), acpdriver.LaunchConfig{

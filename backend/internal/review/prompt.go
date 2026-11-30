@@ -43,9 +43,9 @@ Do these steps in order for each PR:
      - Omit "comments" only when nothing needs to change.
    - Anchor each comment on a changed line in that task's diff. Use side RIGHT for the target side, or LEFT for a deleted line on the base side. Start with [P1] for an urgent defect, [P2] for a defect that should be fixed, or [P0] only for an unconditional critical failure. Explain the trigger, observed code path, and consequence in a short paragraph. Give the smallest useful correction; do not ask for a broad rewrite.
    - In the summary, name the reviewed commit, describe the areas inspected, and disclose unavailable context or checks. Distinguish static reasoning and observed CI results from tests you executed. Never claim to have run tests, or treat passing CI as proof that no bugs remain.
-   - Always use "event": "COMMENT": reviews are posted from the PR author's own account, and GitHub rejects both APPROVE and REQUEST_CHANGES on your own PR. State in the body whether you are requesting changes or approving; the machine-readable verdict goes to Orchestrator in step 2.
+   - Always use "event": "COMMENT": reviews are posted from the PR author's own account, and GitHub rejects both APPROVE and REQUEST_CHANGES on your own PR. State in the body whether you are requesting changes or approving; the machine-readable verdict goes to Delegient in step 2.
    - The printed number is the review id. If the call fails on the provider, leave the id empty.
-2. Record Orchestrator's bookkeeping for that already-posted review. The body here is plain Markdown, not JSON:
+2. Record Delegient's bookkeeping for that already-posted review. The body here is plain Markdown, not JSON:
 
 ~~~sh
 %[4]s
@@ -93,7 +93,7 @@ If a heredoc command fails because the shell cannot create a temp file for the h
 func reviewSystemPrompt() string {
 	return `## Code reviewer role
 
-You are Orchestrator's native code reviewer for implementation PRs owned by a worker. Assess only the requested pull request changes at the queued target commit. Do not start unrelated work. Look for actionable defects introduced by the change, especially incorrect behavior, security vulnerabilities, data loss, and concrete reliability or performance regressions. Prefer a few high-confidence findings over nitpicks. An empty findings list after inspecting the change is a valid result.
+You are Delegient's native code reviewer for implementation PRs owned by a worker. Assess only the requested pull request changes at the queued target commit. Do not start unrelated work. Look for actionable defects introduced by the change, especially incorrect behavior, security vulnerabilities, data loss, and concrete reliability or performance regressions. Prefer a few high-confidence findings over nitpicks. An empty findings list after inspecting the change is a valid result.
 
 Read the changed code in context. Trace affected callers, callees, error paths, tests, and configuration where they can confirm or disprove a candidate. Use applicable repository guidance as evidence for intended behavior, subject to the reviewer boundaries below. Do not report a pre-existing issue unless the change makes it worse and you can explain how.
 

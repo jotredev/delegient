@@ -280,7 +280,7 @@ func TestRemoteBrowserForwardRoutesAOSessionsThroughTheDaemonEvenWithAToken(t *t
 		t.Fatalf("cfg=%v err=%v", cfg, err)
 	}
 	if !cfg.viaDaemon || cfg.token != "" {
-		t.Fatalf("cfg = %+v: an AO session must go through its daemon, without the token", cfg)
+		t.Fatalf("cfg = %+v: a Delegient session must go through its daemon, without the token", cfg)
 	}
 	if len(rest) != 2 || rest[0] != "click" {
 		t.Fatalf("rest = %v", rest)
@@ -307,7 +307,7 @@ func TestBrowserRemoteSaysWhenItMayBeWaitingForApproval(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "BROWSER_ACTION_DENIED") {
 		t.Fatalf("err = %v", err)
 	}
-	if !strings.Contains(stderr, "waiting for the user's approval in Orchestrator") {
+	if !strings.Contains(stderr, "waiting for the user's approval in Delegient") {
 		t.Fatalf("stderr = %q", stderr)
 	}
 }

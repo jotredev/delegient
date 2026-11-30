@@ -69,7 +69,7 @@ func TestSessionsAPI_AgentBrowserProxy(t *testing.T) {
 	first := seen[0]
 	mu.Unlock()
 	if first != "/v/cdp?sq=70&token=rb-secret auth= origin= cookie=" {
-		t.Fatalf("browser saw %q, want the viewer path with its own token and no AO credential, origin or cookie", first)
+		t.Fatalf("browser saw %q, want the viewer path with its own token and no Delegient credential, origin or cookie", first)
 	}
 	for _, path := range []string{"agent", "debug/reset", "download/a/b", "devtools/page/x"} {
 		if code := get("/api/v1/sessions/ao-1/agent-browser/" + path); code != http.StatusNotFound {

@@ -16,11 +16,11 @@ trigger: "Using the `delegient` CLI, setting up Delegient for a user, importing 
 | `account` | List Claude Code and Codex subscription accounts, set the default, show or move a session's account | Starting work on a specific account, or moving a session off an account that hit its limit | [commands/account.md](commands/account.md) |
 | `agent` | Inspect installed harnesses and launch readiness | Choosing or diagnosing an agent harness | `delegient agent ls --refresh` |
 | `pr` | Merge a PR or resolve its review threads | Completing a reviewed change | `delegient pr merge` / `delegient pr resolve-comments` |
-| `project` | Register, inspect, configure, or remove projects | Setting up or managing repos Orchestrator knows about | [commands/project.md](commands/project.md) |
+| `project` | Register, inspect, configure, or remove projects | Setting up or managing repos Delegient knows about | [commands/project.md](commands/project.md) |
 | `automation` | Manage durable recurring session automations | Creating, editing, disabling, deleting, and inspecting scheduled runs | [commands/automation.md](commands/automation.md) |
 | `cue` | Create or list reusable project Cues | Saving a repetitive command or agent task at the user's request | [commands/cue.md](commands/cue.md) |
 | `orchestrator` | List orchestrator sessions | Viewing which sessions are orchestrators | [commands/orchestrator.md](commands/orchestrator.md) |
-| `review` | Start, list, cancel, or submit Orchestrator's native reviewer for a worker's PR (default: this session) | Reviewing implementation PRs owned by workers. For someone else's PR, use a worker that claims it with automatic fixing off | [commands/review.md](commands/review.md) |
+| `review` | Start, list, cancel, or submit Delegient's native reviewer for a worker's PR (default: this session) | Reviewing implementation PRs owned by workers. For someone else's PR, use a worker that claims it with automatic fixing off | [commands/review.md](commands/review.md) |
 | `send` | Send a message to a running agent session | Messaging a live agent; use `--steer` to correct it mid-turn | [commands/send.md](commands/send.md) |
 | `report` | Persist a meaningful worker report | Checkpoints, blockers, decisions, outputs, and completion | [commands/report.md](commands/report.md) |
 | `artifact` | Register files in the artifact directory as deliverables | Making a finished file appear as one of the session's artifacts | [commands/artifact.md](commands/artifact.md) |
@@ -29,33 +29,33 @@ trigger: "Using the `delegient` CLI, setting up Delegient for a user, importing 
 | `render` | Show a self-contained HTML page inline in a chat thread | Answering with a chart, table, diagram, or mockup | [commands/render.md](commands/render.md) |
 | `browser` | Inspect and control the session's shared live browser | Verifying a web app through snapshots, interactions, waits, screenshots, console, and errors; `batch` runs a known multi-step flow in one call | [commands/browser.md](commands/browser.md) |
 | `browser` (remote host) | Drive the host's shared remote Chromium, used when `DELEGIENT_AGENT_BROWSER_URL` is set | Same browser verification on a self-hosted remote host; one browser is shared across sessions | [commands/browser-remote.md](commands/browser-remote.md) |
-| `remote-host` | Link this machine to the user's Orchestrator account, or turn its remote access on or off | Setting up a VM or other headless machine so the user's desktops and phones can use it | [commands/remote-host.md](commands/remote-host.md) |
+| `remote-host` | Link this machine to the user's Delegient account, or turn its remote access on or off | Setting up a VM or other headless machine so the user's desktops and phones can use it | [commands/remote-host.md](commands/remote-host.md) |
 | `device` | Open, install onto and release an iOS Simulator or Android Emulator for this session | Verifying a mobile app on a device the user watches in the Device tab | [commands/device.md](commands/device.md) |
-| `start` | Fetch (if needed) and open the Orchestrator desktop app | Launching the app | [commands/start.md](commands/start.md) |
-| `stop` | Stop the Orchestrator daemon | Shutting down Orchestrator | [commands/stop.md](commands/stop.md) |
-| `serve` | Run the Orchestrator daemon without the desktop app, or reuse the running one | Starting Orchestrator headless (servers, scripts, setting up for a user) | [commands/serve.md](commands/serve.md) |
-| `service` | Install, check, or remove a user service that keeps `delegient serve` running across reboots | Keeping Orchestrator running without the app | [commands/service.md](commands/service.md) |
-| `setup` | Start the daemon, check the agent and GitHub, and register the project in one command; optionally start a first task | Setting up Orchestrator for a user | [commands/setup.md](commands/setup.md) |
+| `start` | Fetch (if needed) and open the Delegient desktop app | Launching the app | [commands/start.md](commands/start.md) |
+| `stop` | Stop the Delegient daemon | Shutting down Delegient | [commands/stop.md](commands/stop.md) |
+| `serve` | Run the Delegient daemon without the desktop app, or reuse the running one | Starting Delegient headless (servers, scripts, setting up for a user) | [commands/serve.md](commands/serve.md) |
+| `service` | Install, check, or remove a user service that keeps `delegient serve` running across reboots | Keeping Delegient running without the app | [commands/service.md](commands/service.md) |
+| `setup` | Start the daemon, check the agent and GitHub, and register the project in one command; optionally start a first task | Setting up Delegient for a user | [commands/setup.md](commands/setup.md) |
 | `status` | Show daemon status | Verifying the daemon is up and healthy | [commands/status.md](commands/status.md) |
 | `triage` | Collect diagnostics and draft a problem report, even offline | Reporting a bug | [commands/triage.md](commands/triage.md) |
-| `doctor` | Run local health checks | Diagnosing Orchestrator setup problems | [commands/doctor.md](commands/doctor.md) |
-| `import` | Import projects from a legacy Orchestrator install | Migrating from the old flat-file store | [commands/import.md](commands/import.md) |
+| `doctor` | Run local health checks | Diagnosing Delegient setup problems | [commands/doctor.md](commands/doctor.md) |
+| `import` | Import projects from a legacy Delegient install | Migrating from the old flat-file store | [commands/import.md](commands/import.md) |
 | `version` | Print version information | Checking installed version | - |
 | `completion` | Generate shell completion scripts | Setting up tab completion | - |
 
 ## Conventions
 
-- When the user asks you to set up Orchestrator, add their first project, or get them started, read [commands/setup.md](commands/setup.md) first and follow it: run `delegient setup` when it is available.
-- For importing existing agent conversations from outside Orchestrator, read [commands/import.md](commands/import.md). This includes Claude Code and Codex terminal sessions.
+- When the user asks you to set up Delegient, add their first project, or get them started, read [commands/setup.md](commands/setup.md) first and follow it: run `delegient setup` when it is available.
+- For importing existing agent conversations from outside Delegient, read [commands/import.md](commands/import.md). This includes Claude Code and Codex terminal sessions.
 - Most read commands accept `--json` for machine-readable output.
 - `-p / --project` scopes session subcommand lookups to one project.
 - Session and project ids are shown by `delegient session ls` and `delegient project ls`.
-- To refer to a session in Orchestrator Chat or the Orchestrator terminal, use the canonical in-app
+- To refer to a session in Delegient Chat or the Delegient terminal, use the canonical in-app
   link `ao://sessions/{project-id}/{session-id}`. Read
   [commands/session.md](commands/session.md) for identity, encoding, and safety
   rules before constructing one.
 - When the user asks to save a repeatable task as a Cue, use `delegient cue list --json` to check existing definitions, then `delegient cue create`. An agent Cue stores a reusable instruction; a command Cue stores an exact shell command. This agent-facing command can create and read Cues, but cannot edit or delete them. Direct the user to project settings for changes to existing Cues.
-- When the user asks to bring a repository's Conductor settings (scripts, run actions, environment variables, prompt) into Orchestrator, read [commands/conductor.md](commands/conductor.md) first.
+- When the user asks to bring a repository's Conductor settings (scripts, run actions, environment variables, prompt) into Delegient, read [commands/conductor.md](commands/conductor.md) first.
 - `--agent` is an alias for `--harness` on `delegient spawn`.
 - Every command accepts `-h / --help` for the full flag list.
 - For frontend launch or preview selection, read

@@ -764,7 +764,7 @@ func TestLiveLeaseReportsADeviceShutDownOutsideAO(t *testing.T) {
 	p.setBooted(lease.Device.ID, false)
 	now = now.Add(liveListTTL + time.Second)
 	if live, _ := svc.LiveLease(ctx, "s-1"); live.Device.Booted {
-		t.Fatal("a device shut down outside AO still reads as running")
+		t.Fatal("a device shut down outside Delegient still reads as running")
 	}
 	if _, ok := svc.LiveLease(ctx, "s-2"); ok {
 		t.Fatal("a session without a device has a live lease")

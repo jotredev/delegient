@@ -189,7 +189,7 @@ func TestPreparedPrivateFileReplacementRejectsIdentityOrHashChange(t *testing.T)
 				t.Fatal(err)
 			}
 			if string(got) == "ao-replacement" {
-				t.Fatal("AO overwrote an externally changed credential")
+				t.Fatal("Delegient overwrote an externally changed credential")
 			}
 		})
 	}

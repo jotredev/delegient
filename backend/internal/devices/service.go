@@ -172,7 +172,7 @@ type Service struct {
 }
 
 // errUnavailable refuses device work while the desktop app's Developer mode is off.
-var errUnavailable = apierr.Conflict("DEVICES_UNAVAILABLE", "Devices are a Developer mode preview. Turn on Developer mode in Orchestrator's Settings > General to use them.", nil)
+var errUnavailable = apierr.Conflict("DEVICES_UNAVAILABLE", "Devices are a Developer mode preview. Turn on Developer mode in Delegient's Settings > General to use them.", nil)
 
 // reapEvery is how often leases of ended sessions are freed when nothing else
 // asks about them. A variable for tests.
@@ -306,7 +306,7 @@ func (s *Service) forgetRebootedLocked(devices []ports.DeviceInfo, listGen uint6
 		if !recorded || !d.Booted || d.BootID == "" || d.BootID == own || s.busyLocked(key) {
 			continue
 		}
-		s.log.Info("leave a device restarted outside AO running", "device", d.ID)
+		s.log.Info("leave a device restarted outside Delegient running", "device", d.ID)
 		s.disownLocked(key)
 		delete(s.parked, key)
 		changed = true

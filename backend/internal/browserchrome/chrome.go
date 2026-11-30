@@ -82,7 +82,7 @@ type Paths struct {
 	Root string
 }
 
-// NewPaths returns the Chrome-mode paths for an Delegient data directory.
+// NewPaths returns the Chrome-mode paths for a Delegient data directory.
 func NewPaths(dataDir string) Paths {
 	return Paths{Root: filepath.Join(dataDir, "browser-chrome")}
 }

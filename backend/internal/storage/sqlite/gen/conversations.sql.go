@@ -2456,7 +2456,7 @@ SELECT conversation_activities.id, conversation_activities.conversation_id, conv
 JOIN active_path AS path ON path.branch_id = conversation_activities.branch_id
 WHERE conversation_activities.conversation_id = ?1
   AND (path.max_sequence IS NULL OR conversation_activities.sequence <= path.max_sequence)
-  -- An AO action outlives its turn: rolling back does not undo a spawn or a kill.
+  -- An Delegient action outlives its turn: rolling back does not undo a spawn or a kill.
   AND (conversation_activities.turn_id IS NULL OR conversation_activities.kind = 'ao_action' OR conversation_activities.turn_id NOT IN (
       SELECT discarded.id FROM conversation_turns AS discarded
       WHERE discarded.conversation_id = ?1
@@ -2535,7 +2535,7 @@ JOIN active_path AS path ON path.branch_id = conversation_activities.branch_id
 WHERE conversation_activities.conversation_id = ?2
   AND conversation_activities.sequence < ?3
   AND (path.max_sequence IS NULL OR conversation_activities.sequence <= path.max_sequence)
-  -- An AO action outlives its turn: rolling back does not undo a spawn or a kill.
+  -- An Delegient action outlives its turn: rolling back does not undo a spawn or a kill.
   AND (conversation_activities.turn_id IS NULL OR conversation_activities.kind = 'ao_action' OR conversation_activities.turn_id NOT IN (
       SELECT discarded.id FROM conversation_turns AS discarded
       WHERE discarded.conversation_id = ?2
@@ -3247,7 +3247,7 @@ SELECT selected_message.conversation_id,
            WHERE prior_activity.conversation_id = selected_message.conversation_id
              AND prior_activity.sequence > selected_message.replay_floor_sequence
              AND prior_activity.sequence < selected_message.sequence
-             -- This row tells AO's UI that a fresh provider context began; it is
+             -- This row tells Delegient's UI that a fresh provider context began; it is
              -- not provider-visible context to reconstruct before the first prompt.
              AND prior_activity.provider_item_id NOT LIKE 'ao-context-reset:%'
              AND prior_activity.status <> 'cancelled'
@@ -5441,7 +5441,7 @@ SET status = CASE (SELECT settled.state FROM conversation_turns AS settled WHERE
     updated_at = ?1
 WHERE conversation_activities.conversation_id = ?2
   AND status = 'running'
-  -- An AO action runs on the daemon's clock, not the turn's: one recorded after
+  -- An Delegient action runs on the daemon's clock, not the turn's: one recorded after
   -- its turn settled is still in flight, and its terminal update skips a row that
   -- is no longer running, so settling it here would lose the real outcome.
   AND kind <> 'ao_action'

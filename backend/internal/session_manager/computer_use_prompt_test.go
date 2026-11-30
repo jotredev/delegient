@@ -62,7 +62,7 @@ func TestBuildSystemPromptComputerUseFollowsSetting(t *testing.T) {
 				}
 				continue
 			}
-			for _, want := range []string{"## Computer use", "Delegient's tool server", "`get_window_state`", "screenshot as an image", "commands/cua.md", "not available in this session", "Settings > Computer use agents", "untrusted", "which account the app or browser is signed in to", "use `delegient browser`", "only when they explicitly ask", "`bring_to_front` takes keyboard focus", "Orchestrator refuses foreground input"} {
+			for _, want := range []string{"## Computer use", "Delegient's tool server", "`get_window_state`", "screenshot as an image", "commands/cua.md", "not available in this session", "Settings > Computer use agents", "untrusted", "which account the app or browser is signed in to", "use `delegient browser`", "only when they explicitly ask", "`bring_to_front` takes keyboard focus", "Delegient refuses foreground input"} {
 				if !strings.Contains(sp, want) {
 					t.Fatalf("%s: chat prompt missing %q", kind, want)
 				}
@@ -133,7 +133,7 @@ func TestBuildSystemPromptMacPrivacySection(t *testing.T) {
 						t.Fatalf("%s desktop=%v %s chat=%v: section present=%v, want %v", goos, desktop, kind, chat, has, want)
 					}
 					if has {
-						for _, want := range []string{"macOS checks Orchestrator's privacy permissions", "not the permissions of Claude", "Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator", "even if the tool names another app", "restart"} {
+						for _, want := range []string{"macOS checks Delegient's privacy permissions", "not the permissions of Claude", "Settings > Computer use agents > Native computer use > Grant macOS permissions to Delegient", "even if the tool names another app", "restart"} {
 							if !strings.Contains(sp, want) {
 								t.Fatalf("%s: section missing %q", kind, want)
 							}

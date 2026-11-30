@@ -1026,7 +1026,7 @@ func TestOpenShellTerminalDoesNotTrustProjectAOMarkers(t *testing.T) {
 	}
 	got := rt.created[0].Env
 	if got["DELEGIENT_SESSION_ID"] == "spoof" || got["DELEGIENT_WORKTREE_PATH"] == "spoof" {
-		t.Fatalf("shell received spoofed AO markers: %#v", got)
+		t.Fatalf("shell received spoofed Delegient markers: %#v", got)
 	}
 	if got["PROJECT_TOKEN"] != "safe" {
 		t.Fatalf("project variable = %q, want safe", got["PROJECT_TOKEN"])
@@ -1210,7 +1210,7 @@ func TestOpenCommandTerminalUsesTrustedProcessConfiguration(t *testing.T) {
 	svc := newTestService(rt, st, &fakeProjectRootLocator{})
 
 	term, err := svc.OpenCommandTerminal(context.Background(), OpenCommandTerminalInput{
-		Argv:       []string{"/Applications/AO.app/Contents/MacOS/delegient", "codex-login"},
+		Argv:       []string{"/Applications/Delegient.app/Contents/MacOS/delegient", "codex-login"},
 		Env:        map[string]string{"CODEX_HOME": "/data/codex-accounts/work/home"},
 		WorkingDir: "/data/codex-accounts/work/home",
 		Title:      "Codex login - Work",
@@ -1223,7 +1223,7 @@ func TestOpenCommandTerminalUsesTrustedProcessConfiguration(t *testing.T) {
 		t.Fatalf("runtime creates = %d, want 1", len(rt.created))
 	}
 	created := rt.created[0]
-	if got, want := created.Argv, []string{"/Applications/AO.app/Contents/MacOS/delegient", "codex-login"}; !slices.Equal(got, want) {
+	if got, want := created.Argv, []string{"/Applications/Delegient.app/Contents/MacOS/delegient", "codex-login"}; !slices.Equal(got, want) {
 		t.Errorf("argv = %q, want %q", got, want)
 	}
 	if got := created.Env["CODEX_HOME"]; got != "/data/codex-accounts/work/home" {

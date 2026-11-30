@@ -372,7 +372,7 @@ func TestListNamesEachAccountsOrganization(t *testing.T) {
 
 func TestSavedAccountKeepsItsOrganization(t *testing.T) {
 	ctx := context.Background()
-	t.Run("the folder switches organization outside AO", func(t *testing.T) {
+	t.Run("the folder switches organization outside Delegient", func(t *testing.T) {
 		svc, claude, _, root := newDuplicateFixture(t, "")
 		claude.orgOf, claude.orgNameOf = map[string]string{}, map[string]string{}
 		_, acme := startAdd(t, svc, claude, root, "a@example.com", "org-1")

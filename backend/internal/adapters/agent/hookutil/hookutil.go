@@ -19,7 +19,10 @@ import (
 // GitignoreSentinel marks a workspace .gitignore as AO-managed so
 // EnsureWorkspaceGitignore can rewrite its own file idempotently while never
 // touching a user- or repo-provided .gitignore at the same path.
-const GitignoreSentinel = "# managed by agent-orchestrator: AO hook files stay out of git status"
+const (
+	GitignoreSentinel       = "# managed by Delegient: hook files stay out of git status"
+	legacyGitignoreSentinel = "# managed by agent-orchestrator: AO hook files stay out of git status"
+)
 
 // bugTriageMarkerFile sits inside the skill folder because the skills folder's
 // .gitignore belongs to the using-delegient install, which rewrites it. The marker is
@@ -134,7 +137,7 @@ func EnsureWorkspaceGitignore(dir string, names ...string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	if err == nil && !strings.Contains(string(existing), GitignoreSentinel) {
+	if err == nil && !isManagedGitignore(string(existing)) {
 		return nil
 	}
 	var b strings.Builder
@@ -152,6 +155,10 @@ func EnsureWorkspaceGitignore(dir string, names ...string) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
+}
+
+func isManagedGitignore(content string) bool {
+	return strings.Contains(content, GitignoreSentinel) || strings.Contains(content, legacyGitignoreSentinel)
 }
 
 // statRegularFile returns the FileInfo for path if it names an existing regular

@@ -28,7 +28,7 @@ func paneServer(t *testing.T, status int, respBody string) (*httptest.Server, *p
 		}
 		body, _ := io.ReadAll(r.Body)
 		capture.method, capture.path, capture.body = r.Method, r.URL.Path, string(body)
-		capture.capability = r.Header.Get("X-AO-Browser-Capability")
+		capture.capability = r.Header.Get("X-Delegient-Browser-Capability")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, respBody)
@@ -107,7 +107,7 @@ func TestPaneShowsTheWindowsRefusal(t *testing.T) {
 	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	cfg := setConfigEnv(t)
-	srv, _ := paneServer(t, http.StatusConflict, `{"code":"SPLIT_PANES_OFF","message":"Split panes is off in the AO window."}`)
+	srv, _ := paneServer(t, http.StatusConflict, `{"code":"SPLIT_PANES_OFF","message":"Split panes is off in the Delegient window."}`)
 	writeRunFileFor(t, cfg, srv)
 
 	_, errOut, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane", "ungroup")
@@ -123,7 +123,7 @@ func TestPaneNeedsASession(t *testing.T) {
 	t.Setenv("DELEGIENT_SESSION_ID", "")
 	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "")
 	setConfigEnv(t)
-	if _, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane"); err == nil || !strings.Contains(err.Error(), "must run inside an AO session") {
+	if _, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane"); err == nil || !strings.Contains(err.Error(), "must run inside a Delegient session") {
 		t.Fatalf("err = %v", err)
 	}
 }

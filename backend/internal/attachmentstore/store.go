@@ -62,7 +62,7 @@ type Source struct {
 	Upload string
 }
 
-// Store persists canonical attachment bytes beneath an Delegient data directory.
+// Store persists canonical attachment bytes beneath a Delegient data directory.
 type Store struct {
 	dataDir string
 	// ponytail: fixed stripes bound memory; use keyed locks if unrelated uploads contend.

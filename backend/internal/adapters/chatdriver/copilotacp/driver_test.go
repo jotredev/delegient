@@ -74,7 +74,7 @@ func TestConfigureApprovalArgs(t *testing.T) {
 
 func TestConfigureNeverPassesModelOrAgentFlags(t *testing.T) {
 	args, _, err := configure(context.Background(), &fakePlugin{}, acpdriver.LaunchConfig{
-		SessionID: "s1", WorkspacePath: "/w", Model: "gpt-5.5", SystemPrompt: "be AO",
+		SessionID: "s1", WorkspacePath: "/w", Model: "gpt-5.5", SystemPrompt: "be Delegient",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -89,25 +89,25 @@ func TestConfigureNeverPassesModelOrAgentFlags(t *testing.T) {
 func TestConfigureInstallsAgentProfile(t *testing.T) {
 	plugin := &fakePlugin{}
 	if _, _, err := configure(context.Background(), plugin, acpdriver.LaunchConfig{
-		SessionID: "s1", WorkspacePath: "/w", SystemPrompt: "be AO",
+		SessionID: "s1", WorkspacePath: "/w", SystemPrompt: "be Delegient",
 	}); err != nil {
 		t.Fatal(err)
 	}
-	want := []ports.WorkspaceHookConfig{{SessionID: "s1", WorkspacePath: "/w", SystemPrompt: "be AO"}}
+	want := []ports.WorkspaceHookConfig{{SessionID: "s1", WorkspacePath: "/w", SystemPrompt: "be Delegient"}}
 	if !reflect.DeepEqual(plugin.installed, want) {
 		t.Errorf("installed = %+v, want %+v", plugin.installed, want)
 	}
 
 	failing := &fakePlugin{installErr: errors.New("disk full")}
 	if _, _, err := configure(context.Background(), failing, acpdriver.LaunchConfig{
-		SessionID: "s1", WorkspacePath: "/w", SystemPrompt: "be AO",
+		SessionID: "s1", WorkspacePath: "/w", SystemPrompt: "be Delegient",
 	}); err == nil {
 		t.Error("a failed profile install must fail the launch, not start without instructions")
 	}
 }
 
 func TestLaunchSessionOptionsSelectsProfile(t *testing.T) {
-	got := launchSessionOptions(acpdriver.LaunchConfig{SessionID: "proj_1.x", SystemPrompt: "be AO"})
+	got := launchSessionOptions(acpdriver.LaunchConfig{SessionID: "proj_1.x", SystemPrompt: "be Delegient"})
 	want := []acpdriver.SessionOption{{ID: "agent", Value: "ao-proj-1-x"}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("options = %v, want %v", got, want)

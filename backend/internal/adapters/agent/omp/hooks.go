@@ -43,7 +43,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 	path := ompExtensionPath(cfg.WorkspacePath)
 	if data, err := os.ReadFile(path); err == nil { //nolint:gosec // caller-owned workspace path
 		if !strings.Contains(string(data), ompExtensionSentinel) {
-			return fmt.Errorf("omp.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s", path)
+			return fmt.Errorf("omp.GetAgentHooks: refusing to overwrite non-Delegient file at %s", path)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("omp.GetAgentHooks: read managed extension: %w", err)
@@ -132,7 +132,7 @@ func ompActivityExtensionSource() string {
 import type { ExtensionAPI } from "@oh-my-pi/pi-coding-agent";
 import { spawnSync } from "node:child_process";
 
-// OMP caps session_shutdown handlers at 2s. Keep the synchronous AO delivery
+// OMP caps session_shutdown handlers at 2s. Keep the synchronous Delegient delivery
 // comfortably below that budget so a hung hook cannot hold TUI teardown open.
 const HOOK_TIMEOUT_MS = 1_250;
 
@@ -149,7 +149,7 @@ function callHookSync(hookName: string, payload: Record<string, unknown>) {
     // best-effort and must never interrupt the OMP session.
     void result;
   } catch {
-    // A missing AO executable or timeout must not interrupt OMP.
+    // A missing Delegient executable or timeout must not interrupt OMP.
   }
 }
 

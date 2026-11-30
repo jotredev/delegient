@@ -24,7 +24,7 @@ func readLog(t *testing.T, path string) string {
 func TestNewLoggerPersistsToDataDir(t *testing.T) {
 	dataDir := t.TempDir()
 	log, openFile := newDaemonLogger()
-	log.Info("waiting for another AO process to release the data dir")
+	log.Info("waiting for another Delegient process to release the data dir")
 	openFile(dataDir)
 	log.Error("reconcile: live pass failed, skipping", "sessionID", "mer-1")
 
@@ -33,7 +33,7 @@ func TestNewLoggerPersistsToDataDir(t *testing.T) {
 		t.Fatalf("daemon.log = %q, want the logged record", got)
 	}
 	// Before the data-dir lock, a predecessor may still rotate daemon.log.
-	if strings.Contains(got, "waiting for another AO process") {
+	if strings.Contains(got, "waiting for another Delegient process") {
 		t.Fatalf("daemon.log = %q, want nothing logged before the file was opened", got)
 	}
 }

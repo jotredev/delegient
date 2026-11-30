@@ -9,7 +9,7 @@ import (
 
 // projectNotARepoFix is the recovery guidance shown when a registered project
 // folder is no longer a Git repository (#8905).
-const projectNotARepoFix = "Restore the folder's .git directory (or run `git init` and create an initial commit there), or remove and re-add the project in Orchestrator, then try again."
+const projectNotARepoFix = "Restore the folder's .git directory (or run `git init` and create an initial commit there), or remove and re-add the project in Delegient, then try again."
 
 // ProjectNotARepoGuidance explains a failure caused by a registered project
 // repository folder that is no longer a Git repository, replacing git's raw

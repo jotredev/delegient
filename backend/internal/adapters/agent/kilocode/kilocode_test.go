@@ -48,7 +48,7 @@ func TestGetLaunchCommandBuildsArgv(t *testing.T) {
 		Permissions:      ports.PermissionModeBypassPermissions,
 		Prompt:           "-fix this",
 		SystemPromptFile: filepath.Join("tmp", "prompt with spaces.md"),
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SessionID:        "sess-1",
 	})
 	if err != nil {
@@ -59,7 +59,7 @@ func TestGetLaunchCommandBuildsArgv(t *testing.T) {
 	// KILO_CONFIG_CONTENT and selects it with --agent. bypass-permissions shares
 	// that env payload because the TUI has no permission flag.
 	want := []string{
-		"env", `KILO_CONFIG_CONTENT={"permission":{"*":"allow"},"agent":{"ao-sess-1":{"prompt":"follow AO rules"}}}`,
+		"env", `KILO_CONFIG_CONTENT={"permission":{"*":"allow"},"agent":{"ao-sess-1":{"prompt":"follow Delegient rules"}}}`,
 		"kilocode",
 		"--agent", "ao-sess-1",
 		"--prompt", "-fix this",
@@ -142,7 +142,7 @@ func TestGetLaunchCommandAppendsConfiguredModel(t *testing.T) {
 
 	cmd, err := plugin.GetLaunchCommand(context.Background(), ports.LaunchConfig{
 		Permissions:  ports.PermissionModeBypassPermissions,
-		SystemPrompt: "follow AO rules",
+		SystemPrompt: "follow Delegient rules",
 		SessionID:    "sess-1",
 		// Surrounding whitespace must be trimmed before it reaches the config.
 		Config: ports.AgentConfig{Model: "  anthropic/claude-haiku-4-20250514  "},
@@ -154,7 +154,7 @@ func TestGetLaunchCommandAppendsConfiguredModel(t *testing.T) {
 	// The role model rides on the AO-generated agent (agent.<name>.model),
 	// alongside the injected system prompt, selected with --agent.
 	want := []string{
-		"env", `KILO_CONFIG_CONTENT={"permission":{"*":"allow"},"agent":{"ao-sess-1":{"prompt":"follow AO rules","model":"anthropic/claude-haiku-4-20250514"}}}`,
+		"env", `KILO_CONFIG_CONTENT={"permission":{"*":"allow"},"agent":{"ao-sess-1":{"prompt":"follow Delegient rules","model":"anthropic/claude-haiku-4-20250514"}}}`,
 		"kilocode",
 		"--agent", "ao-sess-1",
 	}
@@ -231,7 +231,7 @@ func TestGetConfigSpecReportsModelField(t *testing.T) {
 		{
 			Key:         "model",
 			Type:        ports.ConfigFieldString,
-			Description: "Model override written to the Orchestrator-generated Kilo agent (agent.<name>.model); format provider/model-id (e.g. anthropic/claude-haiku-4-20250514).",
+			Description: "Model override written to the Delegient-generated Kilo agent (agent.<name>.model); format provider/model-id (e.g. anthropic/claude-haiku-4-20250514).",
 		},
 	}
 	if !reflect.DeepEqual(spec.Fields, want) {
@@ -274,7 +274,7 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	}
 	body := string(data)
 	if !strings.Contains(body, kilocodePluginSentinel) {
-		t.Fatalf("installed plugin missing AO sentinel:\n%s", body)
+		t.Fatalf("installed plugin missing Delegient sentinel:\n%s", body)
 	}
 	// Every normalized activity event must be wired via `delegient hooks kilocode <event>`.
 	for _, event := range kilocodeManagedEvents {
@@ -339,7 +339,7 @@ func TestGetAgentHooksRefusesToClobberForeignFile(t *testing.T) {
 
 	err := plugin.GetAgentHooks(ctx, ports.WorkspaceHookConfig{WorkspacePath: workspace})
 	if err == nil {
-		t.Fatal("GetAgentHooks overwrote a non-AO file; want a loud error")
+		t.Fatal("GetAgentHooks overwrote a non-Delegient file; want a loud error")
 	}
 	got, readErr := os.ReadFile(pluginPath)
 	if readErr != nil {
@@ -380,7 +380,7 @@ func TestUninstallHooksRemovesPlugin(t *testing.T) {
 		t.Fatalf("AreHooksInstalled after uninstall = (%v, %v), want (false, nil)", installed, err)
 	}
 	if _, err := os.Stat(kilocodePluginPath(workspace)); !os.IsNotExist(err) {
-		t.Fatalf("AO plugin still present after uninstall: err=%v", err)
+		t.Fatalf("Delegient plugin still present after uninstall: err=%v", err)
 	}
 	if _, err := os.Stat(userPlugin); err != nil {
 		t.Fatalf("user plugin removed by uninstall: %v", err)
@@ -446,7 +446,7 @@ func TestGetRestoreCommandReappliesSystemPromptAgent(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "kilocode"}
 
 	cmd, ok, err := plugin.GetRestoreCommand(context.Background(), ports.RestoreConfig{
-		SystemPrompt: "restore AO rules",
+		SystemPrompt: "restore Delegient rules",
 		Session: ports.SessionRef{
 			ID:       "sess-1",
 			Metadata: map[string]string{ports.MetadataKeyAgentSessionID: "ses_abc123"},
@@ -459,7 +459,7 @@ func TestGetRestoreCommandReappliesSystemPromptAgent(t *testing.T) {
 		t.Fatal("ok = false, want true")
 	}
 	want := []string{
-		"env", `KILO_CONFIG_CONTENT={"agent":{"ao-sess-1":{"prompt":"restore AO rules"}}}`,
+		"env", `KILO_CONFIG_CONTENT={"agent":{"ao-sess-1":{"prompt":"restore Delegient rules"}}}`,
 		"kilocode",
 		"--agent", "ao-sess-1",
 		"--session", "ses_abc123",

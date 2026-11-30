@@ -60,7 +60,7 @@ func TestCrushImportLaunchFailureReusesPreparedDatabase(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = copyDB.Close() }()
-	if _, err := copyDB.Exec(`UPDATE sessions SET title = 'later AO turn'`); err != nil {
+	if _, err := copyDB.Exec(`UPDATE sessions SET title = 'later Delegient turn'`); err != nil {
 		t.Fatal(err)
 	}
 	result, err := m.ResumeAgentWithMode(context.Background(), rec.ID)
@@ -68,7 +68,7 @@ func TestCrushImportLaunchFailureReusesPreparedDatabase(t *testing.T) {
 		t.Fatalf("retry = %#v, preparations=%d, %v", result, agent.preparations, err)
 	}
 	var title string
-	if err := copyDB.QueryRow(`SELECT title FROM sessions WHERE id = ?`, id).Scan(&title); err != nil || title != "later AO turn" {
+	if err := copyDB.QueryRow(`SELECT title FROM sessions WHERE id = ?`, id).Scan(&title); err != nil || title != "later Delegient turn" {
 		t.Fatalf("prepared turns overwritten: %q, %v", title, err)
 	}
 	if err := db.QueryRow(`SELECT title FROM sessions WHERE id = ?`, id).Scan(&title); err != nil || title != "source" {

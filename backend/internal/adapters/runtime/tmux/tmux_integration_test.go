@@ -270,7 +270,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketIgnoresInheritedTMUX(t *testing.T)
 		t.Fatalf("spoof-only session probe: %v", err)
 	}
 	if alive {
-		t.Fatal("spoof-only session was misclassified as AO's legacy session")
+		t.Fatal("spoof-only session was misclassified as Delegient's legacy session")
 	}
 }
 
@@ -304,10 +304,10 @@ func TestRuntimeIntegrationAdoptsLegacyDefaultWhenNamedSocketDoesNotExist(t *tes
 	}
 	missingOut, missingErr := exec.Command(systemTmux, "-L", "delegient", "has-session", "-t", legacyID).CombinedOutput()
 	if missingErr == nil {
-		t.Fatal("test setup unexpectedly found a named AO server")
+		t.Fatal("test setup unexpectedly found a named Delegient server")
 	}
 	if !serverSocketAbsentOutput(string(missingOut)) {
-		t.Fatalf("named AO probe = %q, want missing-socket diagnostic", missingOut)
+		t.Fatalf("named Delegient probe = %q, want missing-socket diagnostic", missingOut)
 	}
 
 	r := New(Options{
@@ -330,7 +330,7 @@ func TestRuntimeIntegrationAdoptsLegacyDefaultWhenNamedSocketDoesNotExist(t *tes
 		t.Fatalf("legacy output = %q, want legacy-send-ok", out)
 	}
 	if out, probeErr := exec.Command(systemTmux, "-L", "delegient", "list-sessions").CombinedOutput(); probeErr == nil {
-		t.Fatalf("legacy discovery unexpectedly created named AO server: %s", out)
+		t.Fatalf("legacy discovery unexpectedly created named Delegient server: %s", out)
 	}
 }
 

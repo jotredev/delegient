@@ -2,7 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const {spawnSync} = require('node:child_process');
-function refuse(message='AO refused a MiniMax conversation identity change. Restore the exact original conversation.') {
+function refuse(message='Delegient refused a MiniMax conversation identity change. Restore the exact original conversation.') {
   process.stdout.write(JSON.stringify({continue:false,systemMessage:message})+'\n');
 }
 try {
@@ -70,15 +70,15 @@ try {
     let context;
     try {
       const info=fs.statSync(file);
-      if(!info.isFile() || info.size>64*1024){refuse('AO MiniMax private instructions exceed the supported context limit.');process.exit(0);}
+      if(!info.isFile() || info.size>64*1024){refuse('Delegient MiniMax private instructions exceed the supported context limit.');process.exit(0);}
       context=fs.readFileSync(file,'utf8');
     } catch {
-      refuse('AO MiniMax private instructions are unavailable for this launch.');process.exit(0);
+      refuse('Delegient MiniMax private instructions are unavailable for this launch.');process.exit(0);
     }
     // MiniMax rejects hook stdout over 64 KiB and drops its context, so the
     // limit applies to the encoded line, envelope and escaping included.
     const contextLine=context ? JSON.stringify({hookSpecificOutput:{hookEventName:'UserPromptSubmit',additionalContext:context}})+'\n' : '';
-    if(Buffer.byteLength(contextLine,'utf8')>64*1024){refuse('AO MiniMax private instructions exceed the supported context limit.');process.exit(0);}
+    if(Buffer.byteLength(contextLine,'utf8')>64*1024){refuse('Delegient MiniMax private instructions exceed the supported context limit.');process.exit(0);}
     if(context) {
       // Native prompt context can become history. Emit it until an admitted
       // prompt carried it in this launch; restore prepares a fresh launch dir.
@@ -94,7 +94,7 @@ try {
         process.stdout.write(contextLine,(error)=>{
           if(error) {
             clearPending();
-            refuse('AO MiniMax private instructions could not be delivered.');
+            refuse('Delegient MiniMax private instructions could not be delivered.');
             return;
           }
           // Submit activity carries semantic acceptance. Publish it only after

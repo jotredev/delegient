@@ -398,7 +398,7 @@ func validateInitialize(init acpsdk.InitializeResponse) error {
 		return fmt.Errorf("unrecognized %s version %q", distributionName, init.AgentInfo.Version)
 	}
 	if installed.less(minimum) {
-		return fmt.Errorf("%s %s is older than Orchestrator's tested minimum %s", distributionName, init.AgentInfo.Version, minimumVersion)
+		return fmt.Errorf("%s %s is older tha Delegient's tested minimum %s", distributionName, init.AgentInfo.Version, minimumVersion)
 	}
 	return nil
 }

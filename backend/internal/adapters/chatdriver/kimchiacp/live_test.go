@@ -43,7 +43,7 @@ func TestLiveKimchiACP(t *testing.T) {
 
 	// Send a turn and verify streaming + completion.
 	ref, err := conversation.SendTurn(ctx, ports.ChatUserMessage{
-		Text:            "Reply with exactly: AO Kimchi ACP works",
+		Text:            "Reply with exactly: Delegient Kimchi ACP works",
 		ClientMessageID: "live-1",
 		Origin:          domain.MessageOriginHuman,
 	})
@@ -70,7 +70,7 @@ func TestLiveKimchiACP(t *testing.T) {
 				if event.TurnState != domain.TurnStateCompleted {
 					t.Fatalf("turn state = %q; answer=%q", event.TurnState, answer.String())
 				}
-				if !strings.Contains(answer.String(), "AO Kimchi ACP works") {
+				if !strings.Contains(answer.String(), "Delegient Kimchi ACP works") {
 					t.Fatalf("answer = %q", answer.String())
 				}
 				return

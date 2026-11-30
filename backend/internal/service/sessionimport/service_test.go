@@ -320,7 +320,7 @@ func TestImportOutOfTimeReportsEveryRow(t *testing.T) {
 func TestScanSkipsHistoriesAOStarted(t *testing.T) {
 	root := t.TempDir()
 	own, imported := "11111111-1111-4111-8111-111111111111", "22222222-2222-4222-8222-222222222222"
-	writeClaude(t, root, own, "", "started in AO", time.Now())
+	writeClaude(t, root, own, "", "started in Delegient", time.Now())
 	writeClaude(t, root, imported, "", "imported earlier", time.Now())
 	native := domain.SessionRecord{ID: "standalone-1", Harness: domain.HarnessClaudeCode}
 	native.Metadata.ProviderConversationID = own
@@ -420,6 +420,6 @@ func TestScanHidesAOChatsNamedOnlyByTheirHistory(t *testing.T) {
 	svc := New(st, "", nil)
 	svc.roots = map[domain.AgentHarness]string{domain.HarnessGemini: root}
 	if preview, err := svc.Scan(context.Background()); err != nil || len(preview.Candidates) != 0 {
-		t.Fatalf("AO's own chat was offered: %#v, %v", preview, err)
+		t.Fatalf("Delegient's own chat was offered: %#v, %v", preview, err)
 	}
 }

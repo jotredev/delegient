@@ -14,13 +14,13 @@ import (
 
 func TestConfigureUsesUserDroidACPDaemonAndStandingInstructions(t *testing.T) {
 	data := t.TempDir()
-	args, env, err := configure(context.Background(), acpdriver.LaunchConfig{DataDir: data, SessionID: "s1", SystemPrompt: "Follow AO orchestrator rules."})
+	args, env, err := configure(context.Background(), acpdriver.LaunchConfig{DataDir: data, SessionID: "s1", SystemPrompt: "Follow Delegient orchestrator rules."})
 	if err != nil {
 		t.Fatalf("configure: %v", err)
 	}
 	// The prompt goes in a file: with a handoff note it can pass Windows' command line limit.
 	file := filepath.Join(data, "prompts", "s1", "droid", "system-prompt.md")
-	if got, err := os.ReadFile(file); err != nil || string(got) != "Follow AO orchestrator rules." {
+	if got, err := os.ReadFile(file); err != nil || string(got) != "Follow Delegient orchestrator rules." {
 		t.Fatalf("system prompt file = %q, %v", got, err)
 	}
 	want := []string{

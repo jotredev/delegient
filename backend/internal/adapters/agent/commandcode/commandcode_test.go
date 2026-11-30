@@ -327,7 +327,7 @@ func TestUninstallHooksRemovesOnlyAOHooks(t *testing.T) {
 	}
 	body := string(data)
 	if strings.Contains(body, "delegient hooks command-code ") {
-		t.Fatalf("AO hooks remain after uninstall:\n%s", body)
+		t.Fatalf("Delegient hooks remain after uninstall:\n%s", body)
 	}
 	if !strings.Contains(body, "echo mine") {
 		t.Fatalf("user hook was removed:\n%s", body)
@@ -369,7 +369,7 @@ func TestResolveBinaryMissingReturnsErrAgentBinaryNotFound(t *testing.T) {
 func assertPromptNotInArgv(t *testing.T, cmd []string) {
 	t.Helper()
 	if strings.Contains(strings.Join(cmd, " "), "do the thing") {
-		t.Fatalf("cmd = %#v must not carry the prompt; AO delivers it after startup", cmd)
+		t.Fatalf("cmd = %#v must not carry the prompt; Delegient delivers it after startup", cmd)
 	}
 }
 

@@ -133,7 +133,7 @@ func writeAgentDeviceShim(path, nodePath, entryPath, stateDir string) error {
 		return fmt.Errorf("create agent-device shim dir: %w", err)
 	}
 	script := "#!/bin/sh\n" +
-		"# Written by AO: runs the pinned agent-device with AO's device state.\n" +
+		"# Written by Delegient: runs the pinned agent-device with Delegient's device state.\n" +
 		"AGENT_DEVICE_STATE_DIR='" + stateDir + "'\n" +
 		"AGENT_DEVICE_NO_UPDATE_NOTIFIER=1\n" +
 		"export AGENT_DEVICE_STATE_DIR AGENT_DEVICE_NO_UPDATE_NOTIFIER\n" +
@@ -153,7 +153,7 @@ func lastLines(s string, n int) string {
 // session holds no device any more.
 func writeRevokedWrapper(path string) error {
 	script := "#!/bin/sh\n" +
-		"# Written by AO: this session's device lease has ended.\n" +
+		"# Written by Delegient: this session's device lease has ended.\n" +
 		"echo 'This session has no device lease; run `delegient device open` for a new one.' >&2\n" +
 		"exit 1\n"
 	return writeExecutable(path, script)
@@ -192,7 +192,7 @@ func writeLeaseWrapper(path, shim string, flags []string, aoCommand, sessionID s
 	// help and version take no device flags (agent-device rejects them there),
 	// so they pass through unbound.
 	script := "#!/bin/sh\n" +
-		"# Written by AO: agent-device bound to one session's device.\n" +
+		"# Written by Delegient: agent-device bound to one session's device.\n" +
 		"case \"$1\" in help|--help|-h|version|--version) exec " + shellQuote(shim) + " \"$@\" ;; esac\n" +
 		": > " + shellQuote(used) + " 2>/dev/null\n" +
 		"if [ -e " + shellQuote(asleep) + " ]; then\n" +

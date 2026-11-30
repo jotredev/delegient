@@ -76,7 +76,7 @@ func TestDriverForegroundAdviceIsReplaced(t *testing.T) {
 		t.Fatal(err)
 	}
 	if note := result.Result.(map[string]any)["ao_note"]; note != foregroundAdvice {
-		t.Fatalf("ao_note = %v, want AO's advice", note)
+		t.Fatalf("ao_note = %v, want Delegient's advice", note)
 	}
 
 	read, err := s.Call(context.Background(), CallRequest{Tool: "get_window_state", Arguments: map[string]any{"pid": 7, "window_id": 9}})
@@ -91,7 +91,7 @@ func TestDriverForegroundAdviceIsReplaced(t *testing.T) {
 	_, err = s.Call(context.Background(), CallRequest{Tool: "press_key", Arguments: map[string]any{"pid": 7, "window_id": 9, "key": "end"}})
 	var apiErr *apierr.Error
 	if !errors.As(err, &apiErr) || !strings.HasSuffix(apiErr.Message, foregroundAdvice) {
-		t.Fatalf("err = %v, want the driver message followed by AO's advice", err)
+		t.Fatalf("err = %v, want the driver message followed by Delegient's advice", err)
 	}
 }
 
@@ -142,7 +142,7 @@ func TestAgentToolsHideForegroundAndCarryRules(t *testing.T) {
 			}
 		case "bring_to_front":
 			if !strings.Contains(tool.Description, "ask the user before using it") {
-				t.Fatalf("bring_to_front description = %q, want AO's rule", tool.Description)
+				t.Fatalf("bring_to_front description = %q, want Delegient's rule", tool.Description)
 			}
 		}
 	}

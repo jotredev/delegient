@@ -126,7 +126,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 		return err
 	}
 	if !sessionid.Valid(cfg.SessionID) {
-		return errors.New("invalid Orchestrator-managed session identity")
+		return errors.New("invalid Delegient-managed session identity")
 	}
 	if cfg.Config.Model != "" && cfg.Env["MEMCODE_ENDPOINT_URL"] != "" {
 		return errors.New("memcode custom endpoint models must be selected in the native TUI")

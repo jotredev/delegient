@@ -418,7 +418,7 @@ func TestSessionInterfaceTransitionNoticeAcknowledgementRoundTripAndCDC(t *testi
 	settledAt := now.Add(time.Minute)
 	moved, err := st.AdvanceSessionInterfaceTransition(ctx, transition.ID,
 		domain.SessionInterfaceTransitionRequested, domain.SessionInterfaceTransitionRecovery,
-		"", "DAEMON_RESTARTED", "AO recovered the session.", settledAt)
+		"", "DAEMON_RESTARTED", "Delegient recovered the session.", settledAt)
 	if err != nil || !moved {
 		t.Fatalf("settle transition: moved=%v err=%v", moved, err)
 	}

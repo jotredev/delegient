@@ -44,7 +44,7 @@ func TestMergeEnvReservesAONamespace(t *testing.T) {
 		map[string]string{"DELEGIENT_SESSION_ID": "session-1"},
 	)
 	if merged["DELEGIENT_SESSION_ID"] != "session-1" || merged["delegient_worktree_path"] != "" {
-		t.Fatalf("project AO markers survived merge: %#v", merged)
+		t.Fatalf("project Delegient markers survived merge: %#v", merged)
 	}
 	if merged["PROJECT_TOKEN"] != "safe" {
 		t.Fatalf("project variable = %q, want safe", merged["PROJECT_TOKEN"])

@@ -14,9 +14,9 @@ delegient project <subcommand> [args] [flags]
 
 ### delegient project add
 
-Register a local git repo as a project so sessions can be spawned in it. The path must be an existing git repository on disk. With `--as-workspace`, the path may be a parent folder containing direct child git repositories; Orchestrator initializes/adopts the parent as the root repo and gitignores children.
+Register a local git repo as a project so sessions can be spawned in it. The path must be an existing git repository on disk. With `--as-workspace`, the path may be a parent folder containing direct child git repositories; Delegient initializes/adopts the parent as the root repo and gitignores children.
 
-A repository with no remote needs `--default-branch`: Orchestrator does not take a default from the checked-out branch. Without it the command still registers the project and prints a warning, and sessions fail to start until `delegient project set-config <id> --default-branch <branch>` sets one.
+A repository with no remote needs `--default-branch`: Delegient does not take a default from the checked-out branch. Without it the command still registers the project and prints a warning, and sessions fail to start until `delegient project set-config <id> --default-branch <branch>` sets one.
 
 **Syntax:**
 ```
@@ -134,7 +134,7 @@ delegient project rm agent-orchestrator -y
 
 ### delegient project set-config
 
-Update a project's saved configuration. Orchestrator reads these settings when it spawns a session. Flags change only the fields they name and keep the rest of the saved config; a repeatable flag replaces that whole list or map. `--config-json` replaces the full object, and `--clear` removes all configuration.
+Update a project's saved configuration. Delegient reads these settings when it spawns a session. Flags change only the fields they name and keep the rest of the saved config; a repeatable flag replaces that whole list or map. `--config-json` replaces the full object, and `--clear` removes all configuration.
 
 **Warning:** `--config-json` replaces the whole config. The CLI silently ignores unknown keys in it, so a typo can leave the replacement empty. See the [full-config warning](https://docs.orchestrator.inc/configuration/projects/#update-from-the-cli) before updating project settings from the CLI.
 

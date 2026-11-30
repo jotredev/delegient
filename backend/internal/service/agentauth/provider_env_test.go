@@ -83,7 +83,7 @@ func TestEnvironmentLoginReportsDevicePublicationFailure(t *testing.T) {
 	}
 	keys, err := providerkeys.Load(dir)
 	if err != nil || len(keys) != 0 {
-		t.Fatalf("AO stored a key after device publication failed: %v, %v", keys, err)
+		t.Fatalf("Delegient stored a key after device publication failed: %v, %v", keys, err)
 	}
 }
 
@@ -134,7 +134,7 @@ func TestMastraCodeGoogleKeyIsTheNameMastraReadsFirst(t *testing.T) {
 			}
 		}
 		if len(got) != 1 || got[0] != "GOOGLE_API_KEY=ao-saved" {
-			t.Fatalf("session GOOGLE_API_KEY from %v = %v; want only the AO-saved key", inherited, got)
+			t.Fatalf("session GOOGLE_API_KEY from %v = %v; want only the Delegient-saved key", inherited, got)
 		}
 	}
 }

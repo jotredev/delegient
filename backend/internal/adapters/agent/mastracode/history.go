@@ -70,7 +70,7 @@ func validateHistory(ctx context.Context, workspace, id string, mode ports.Permi
 		return errors.New("saved Mastra thread has yolo enabled; explicit bypass is required")
 	}
 	if escape == 0 {
-		return errors.New("saved Mastra thread disables Escape cancellation; enable it natively before AO restore")
+		return errors.New("saved Mastra thread disables Escape cancellation; enable it natively before Delegient restore")
 	}
 
 	return nil

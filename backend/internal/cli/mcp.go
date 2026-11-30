@@ -11,7 +11,7 @@ import (
 func newMCPCommand(_ *commandContext) *cobra.Command {
 	return &cobra.Command{
 		Use:    "mcp",
-		Short:  "Serve Orchestrator's chat tools over stdio MCP (internal)",
+		Short:  "Serve Delegient's chat tools over stdio MCP (internal)",
 		Hidden: true,
 		Args:   noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {

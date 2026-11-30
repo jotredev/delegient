@@ -204,7 +204,7 @@ func TestRuntimeEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) 
 		t.Fatalf("PATH was not pinned: %v", env)
 	}
 	if env[EnvSessionID] != "mer-1" || env[EnvProjectID] != "mer" || env[EnvIssueID] != "issue-9" || env[EnvDataDir] != `C:\ao` {
-		t.Fatalf("protected AO env = %v", env)
+		t.Fatalf("protected Delegient env = %v", env)
 	}
 	if env[EnvRunFile] != daemonRunFile || env[EnvBrowserRuntimeToken] != "" || env[EnvBrowserRuntimeTokenStdin] != "" {
 		t.Fatalf("runtime protected env = %v", env)

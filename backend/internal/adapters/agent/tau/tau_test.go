@@ -217,7 +217,7 @@ func TestLaunchKeepsAllManagedFilesIgnored(t *testing.T) {
 		t.Fatalf("git status: %v: %s", err, out)
 	}
 	if string(out) != "?? .tau/user.txt\n" {
-		t.Fatalf("AO artifacts must stay ignored while user files remain visible: %s", out)
+		t.Fatalf("Delegient artifacts must stay ignored while user files remain visible: %s", out)
 	}
 }
 

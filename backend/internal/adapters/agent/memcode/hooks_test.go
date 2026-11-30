@@ -386,7 +386,7 @@ func TestHooksReconcileAndUninstallOnlyOwnedCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(config.Hooks["session_start"]) != maxInstructionChunks+1 || !config.Hooks["session_start"][0].Custom {
-		t.Fatal("user hook lost or old AO hooks duplicated")
+		t.Fatal("user hook lost or old Delegient hooks duplicated")
 	}
 	for _, entry := range config.Hooks["session_start"][1:] {
 		if entry.Timeout < 30 {
@@ -394,7 +394,7 @@ func TestHooksReconcileAndUninstallOnlyOwnedCommands(t *testing.T) {
 		}
 	}
 	if len(config.Hooks["post_tool_use"]) != 1 || config.Hooks["post_tool_use"][0].Matcher != "Read" {
-		t.Fatal("no-op AO post-tool hook retained or user hook lost")
+		t.Fatal("no-op Delegient post-tool hook retained or user hook lost")
 	}
 	if installed, err := p.AreHooksInstalled(context.Background(), workspace); err != nil || !installed {
 		t.Fatal(installed, err)

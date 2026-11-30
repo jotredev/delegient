@@ -49,7 +49,7 @@ func (paneAuth) Valid(id domain.SessionID, token, _ string) bool {
 
 func paneRequest(method, target, body string) *http.Request {
 	req := httptest.NewRequest(method, target, strings.NewReader(body))
-	req.Header.Set("X-AO-Browser-Capability", "cap-s-1")
+	req.Header.Set("X-Delegient-Browser-Capability", "cap-s-1")
 	return req
 }
 
@@ -225,7 +225,7 @@ func TestPaneRoutesRequireTheSessionCapability(t *testing.T) {
 	} {
 		req := httptest.NewRequest(tc.method, tc.target, strings.NewReader(tc.body))
 		if tc.capability != "" {
-			req.Header.Set("X-AO-Browser-Capability", tc.capability)
+			req.Header.Set("X-Delegient-Browser-Capability", tc.capability)
 		}
 		rec := httptest.NewRecorder()
 		r.ServeHTTP(rec, req)

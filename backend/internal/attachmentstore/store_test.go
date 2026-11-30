@@ -491,7 +491,7 @@ func TestStoreImportWorkspaceRetainsNameTypeAndSizeLimits(t *testing.T) {
 	}
 	files := map[string][]byte{
 		"attachment-legacy.png": []byte("legacy bytes"),
-		"notes.txt":             []byte("not an AO-generated attachment"),
+		"notes.txt":             []byte("not a Delegient-generated attachment"),
 		"attachment-vector.svg": []byte("<svg></svg>"),
 		"attachment-large.bin":  make([]byte, MaxFileBytes+1),
 	}
@@ -521,7 +521,7 @@ func TestStoreImportWorkspaceRetainsNameTypeAndSizeLimits(t *testing.T) {
 }
 
 func TestStoreImportWorkspaceRejectsSymlinkedParents(t *testing.T) {
-	t.Run("workspace AO directory", func(t *testing.T) {
+	t.Run("workspace Delegient directory", func(t *testing.T) {
 		workspace := t.TempDir()
 		outside := t.TempDir()
 		if err := os.MkdirAll(filepath.Join(outside, "attachments"), 0o750); err != nil {

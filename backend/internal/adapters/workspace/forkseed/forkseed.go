@@ -52,7 +52,7 @@ func record(ctx context.Context, workspace, head, ref string) error {
 	if err != nil {
 		return err
 	}
-	commit, err := run(ctx, workspace, identityEnv, "commit-tree", tree, "-p", head, "-m", "AO fork seed")
+	commit, err := run(ctx, workspace, identityEnv, "commit-tree", tree, "-p", head, "-m", "Delegient fork seed")
 	if err != nil {
 		return fmt.Errorf("forkseed: commit files: %w", err)
 	}
@@ -265,8 +265,8 @@ func tempIndex(ctx context.Context, workspace string) (string, error) {
 }
 
 var identityEnv = []string{
-	"GIT_AUTHOR_NAME=AO", "GIT_AUTHOR_EMAIL=ao@localhost",
-	"GIT_COMMITTER_NAME=AO", "GIT_COMMITTER_EMAIL=ao@localhost",
+	"GIT_AUTHOR_NAME=Delegient", "GIT_AUTHOR_EMAIL=ao@localhost",
+	"GIT_COMMITTER_NAME=Delegient", "GIT_COMMITTER_EMAIL=ao@localhost",
 }
 
 func run(ctx context.Context, dir string, env []string, args ...string) (string, error) {

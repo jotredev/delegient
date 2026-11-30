@@ -66,7 +66,7 @@ func TestSharedWindowsInstallSelectsOnlyCanonicalAO(t *testing.T) {
 	bashCmd.Dir = t.TempDir()
 	bashOutput, err := bashCmd.CombinedOutput()
 	if err != nil || !containsSameExecutable(t, string(bashOutput), canonical) {
-		t.Fatalf("Git Bash AO selection: %v\n%s", err, bashOutput)
+		t.Fatalf("Git Bash Delegient selection: %v\n%s", err, bashOutput)
 	}
 }
 
@@ -105,7 +105,7 @@ func TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems(t *testing.T) {
 	shim := filepath.Join(shimDir, "delegient.exe")
 	shimBinary, err := os.ReadFile(shim)
 	if err != nil || !bytes.Equal(shimBinary, binary) {
-		t.Fatalf("copied AO executable: %v, identical=%v", err, bytes.Equal(shimBinary, binary))
+		t.Fatalf("copied Delegient executable: %v, identical=%v", err, bytes.Equal(shimBinary, binary))
 	}
 	bash, err := exec.LookPath("bash")
 	if err != nil {
@@ -121,7 +121,7 @@ func TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems(t *testing.T) {
 	cmd.Env = append(cmd.Env, "PATH="+shimDir+";"+os.Getenv("PATH"), "DELEGIENT_TEST_PIN_CHILD=1")
 	output, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(strings.ToLower(string(output)), strings.ToLower("IDENTITY="+shim)) {
-		t.Fatalf("Git Bash copied AO selection: %v\n%s", err, output)
+		t.Fatalf("Git Bash copied Delegient selection: %v\n%s", err, output)
 	}
 }
 

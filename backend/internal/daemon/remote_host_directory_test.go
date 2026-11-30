@@ -25,8 +25,8 @@ func TestPublishRemoteHostAddressUsesScopedDigestWithoutRedirects(t *testing.T) 
 		if r.URL.Path != "/api/cloud/v1/remote-hosts/h_test/address" || r.Header.Get("Authorization") != "Bearer "+hash {
 			t.Errorf("unexpected request: %s %s", r.URL.Path, r.Header.Get("Authorization"))
 		}
-		if !strings.Contains(r.Header.Get("X-AO-Host-Signature"), ".") {
-			t.Errorf("unsigned publish: %q", r.Header.Get("X-AO-Host-Signature"))
+		if !strings.Contains(r.Header.Get("X-Delegient-Host-Signature"), ".") {
+			t.Errorf("unsigned publish: %q", r.Header.Get("X-Delegient-Host-Signature"))
 		}
 		var input struct {
 			URL string `json:"url"`

@@ -176,7 +176,7 @@ func validateManifest(manifest *Manifest) error {
 		}
 		prompt, err := filepath.Abs(task.TaskPromptFile)
 		if err != nil || !pathWithin(manifest.TaskPromptRoot, prompt) {
-			return errors.New("review gateway: task prompt is outside the Orchestrator prompt root")
+			return errors.New("review gateway: task prompt is outside the Delegient prompt root")
 		}
 		seen[task.RunID] = true
 	}

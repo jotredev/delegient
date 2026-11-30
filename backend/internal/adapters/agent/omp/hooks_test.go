@@ -174,7 +174,7 @@ for (const [name, event] of Object.entries(events)) {
 		t.Fatalf("child-context extension harness failed: %v\n%s", err, output)
 	}
 	if data, err := os.ReadFile(capturePath); err == nil {
-		t.Fatalf("inherited child extension published AO hooks:\n%s", data)
+		t.Fatalf("inherited child extension published Delegient hooks:\n%s", data)
 	} else if !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
@@ -213,7 +213,7 @@ console.log(Date.now() - started);
 		t.Fatalf("parse extension handler duration %q: %v", output, err)
 	}
 	if elapsedMS >= 2_000 {
-		t.Fatalf("hung AO hook blocked OMP shutdown for %dms, want less than OMP's 2s shutdown budget", elapsedMS)
+		t.Fatalf("hung Delegient hook blocked OMP shutdown for %dms, want less than OMP's 2s shutdown budget", elapsedMS)
 	}
 }
 

@@ -95,8 +95,8 @@ func (p *Plugin) BuildAfterStartPrompt(ctx context.Context, cfg ports.LaunchConf
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
-	return "## Orchestrator Standing Instructions\n\n" + strings.TrimSpace(cfg.SystemPrompt) +
-		"\n\n## Orchestrator Task\n\n" + strings.TrimSpace(cfg.Prompt), nil
+	return "## Delegient Standing Instructions\n\n" + strings.TrimSpace(cfg.SystemPrompt) +
+		"\n\n## Delegient Task\n\n" + strings.TrimSpace(cfg.Prompt), nil
 }
 
 // ContinuationCapabilities reports that fx assigns native session ids and

@@ -58,7 +58,7 @@ func TestConfigureLaunchesNativeACPSubcommand(t *testing.T) {
 	args, env, err := configure(context.Background(), acpdriver.LaunchConfig{
 		WorkspacePath: workspace,
 		Model:         "kimi-code/kimi-for-coding", Permissions: ports.PermissionModeDefault,
-		SystemPrompt: "AO worker instructions",
+		SystemPrompt: "Delegient worker instructions",
 	})
 	if err != nil {
 		t.Fatalf("configure: %v", err)
@@ -75,7 +75,7 @@ func TestConfigureLaunchesNativeACPSubcommand(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<!-- managed by agent-orchestrator: kimi system prompt -->",
-		"AO worker instructions",
+		"Delegient worker instructions",
 		"<!-- /managed by agent-orchestrator: kimi system prompt -->",
 	} {
 		if !strings.Contains(string(instructions), want) {

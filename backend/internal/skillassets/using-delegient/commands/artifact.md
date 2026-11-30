@@ -27,7 +27,7 @@ Register each deliverable once, when it first exists:
 delegient artifact add report.html
 ```
 
-- **Edits and overwrites** need no command. AO records new versions on its own.
+- **Edits and overwrites** need no command. Delegient records new versions on its own.
 - **A renamed or moved file** stays registered and keeps its version history and share link. Rename it with `mv` in the artifact directory.
 - **A copied file** is a new file, so run `delegient artifact add` on the copy if it is a deliverable.
 - **Supporting files**, such as a page's images, stay unregistered.
