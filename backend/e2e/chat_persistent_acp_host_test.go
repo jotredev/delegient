@@ -16,43 +16,43 @@ import (
 // They are separately gated because they use the developer's installed binaries,
 // provider configuration, credentials, and model quota.
 func TestOpenCodeACPTurnSurvivesDaemonSIGKILL(t *testing.T) {
-	if os.Getenv("AO_LIVE_OPENCODE_ACP") != "1" {
-		t.Skip("set AO_LIVE_OPENCODE_ACP=1 to run the real OpenCode restart E2E")
+	if os.Getenv("DELEGIENT_LIVE_OPENCODE_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_OPENCODE_ACP=1 to run the real OpenCode restart E2E")
 	}
 	runACPTurnSurvivesDaemonRestart(t, "opencode", "opencode", "OPENCODE-DAEMON-SURVIVED", false)
 }
 
 func TestClaudeACPTurnSurvivesDaemonSIGKILL(t *testing.T) {
-	if os.Getenv("AO_LIVE_CLAUDE_ACP") != "1" {
-		t.Skip("set AO_LIVE_CLAUDE_ACP=1 to run the real Claude restart E2E")
+	if os.Getenv("DELEGIENT_LIVE_CLAUDE_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CLAUDE_ACP=1 to run the real Claude restart E2E")
 	}
 	runACPTurnSurvivesDaemonRestart(t, "claude-code", "claude", "CLAUDE-DAEMON-SURVIVED", false)
 }
 
 func TestClaudeACPTurnSurvivesGracefulDaemonRestart(t *testing.T) {
-	if os.Getenv("AO_LIVE_CLAUDE_ACP") != "1" {
-		t.Skip("set AO_LIVE_CLAUDE_ACP=1 to run the real Claude restart E2E")
+	if os.Getenv("DELEGIENT_LIVE_CLAUDE_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CLAUDE_ACP=1 to run the real Claude restart E2E")
 	}
 	runACPTurnSurvivesDaemonRestart(t, "claude-code", "claude", "CLAUDE-GRACEFUL-DAEMON-SURVIVED", true)
 }
 
 func TestOpenCodeACPTurnSurvivesGracefulDaemonRestart(t *testing.T) {
-	if os.Getenv("AO_LIVE_OPENCODE_ACP") != "1" {
-		t.Skip("set AO_LIVE_OPENCODE_ACP=1 to run the real OpenCode restart E2E")
+	if os.Getenv("DELEGIENT_LIVE_OPENCODE_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_OPENCODE_ACP=1 to run the real OpenCode restart E2E")
 	}
 	runACPTurnSurvivesDaemonRestart(t, "opencode", "opencode", "OPENCODE-GRACEFUL-DAEMON-SURVIVED", true)
 }
 
 func TestCursorACPTurnSurvivesDaemonSIGKILL(t *testing.T) {
-	if os.Getenv("AO_LIVE_CURSOR_ACP") != "1" {
-		t.Skip("set AO_LIVE_CURSOR_ACP=1 to run the real Cursor restart E2E")
+	if os.Getenv("DELEGIENT_LIVE_CURSOR_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CURSOR_ACP=1 to run the real Cursor restart E2E")
 	}
 	runACPTurnSurvivesDaemonRestart(t, "cursor", "cursor-agent", "CURSOR-DAEMON-SURVIVED", false)
 }
 
 func TestCursorACPTurnSurvivesGracefulDaemonRestart(t *testing.T) {
-	if os.Getenv("AO_LIVE_CURSOR_ACP") != "1" {
-		t.Skip("set AO_LIVE_CURSOR_ACP=1 to run the real Cursor restart E2E")
+	if os.Getenv("DELEGIENT_LIVE_CURSOR_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CURSOR_ACP=1 to run the real Cursor restart E2E")
 	}
 	runACPTurnSurvivesDaemonRestart(t, "cursor", "cursor-agent", "CURSOR-GRACEFUL-DAEMON-SURVIVED", true)
 }

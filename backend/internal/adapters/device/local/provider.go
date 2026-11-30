@@ -45,7 +45,7 @@ const (
 	commandTimeout = 2 * time.Minute
 )
 
-// Config locates the provider's tools and state under the AO data dir.
+// Config locates the provider's tools and state under the Delegient data directory.
 type Config struct {
 	DataDir string
 	Log     *slog.Logger

@@ -29,7 +29,7 @@ func newLaunchCommand(ctx *commandContext) *cobra.Command {
 func (c *commandContext) launchAgent(ctx context.Context) error {
 	specPath := strings.TrimSpace(os.Getenv(agentlaunch.EnvSpecPath))
 	if specPath == "" {
-		return errors.New("launch: AO_LAUNCH_SPEC is required")
+		return errors.New("launch: DELEGIENT_LAUNCH_SPEC is required")
 	}
 	spec, err := agentlaunch.ReadAndRemove(specPath)
 	if err != nil {

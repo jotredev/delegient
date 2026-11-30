@@ -7,7 +7,7 @@ import (
 )
 
 const (
-	// daemonLogName is the file under AO_DATA_DIR that keeps the daemon's own
+	// daemonLogName is the file under DELEGIENT_DATA_DIR that keeps the daemon's own
 	// log. The desktop app reads the daemon's stderr into a small in-memory
 	// buffer, so without this file a failure in the field leaves nothing to
 	// diagnose once the app restarts.

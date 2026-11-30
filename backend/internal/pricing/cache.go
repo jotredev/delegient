@@ -20,7 +20,7 @@ const (
 // ErrNoCachedCatalog indicates that no last-known-good manifest is installed.
 var ErrNoCachedCatalog = errors.New("no cached pricing catalog")
 
-// Cache stores the runtime last-known-good catalog below AO_DATA_DIR.
+// Cache stores the runtime last-known-good catalog below DELEGIENT_DATA_DIR.
 type Cache struct {
 	root   string
 	rename func(string, string) error

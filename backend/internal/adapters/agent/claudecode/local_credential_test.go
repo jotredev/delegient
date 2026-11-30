@@ -16,7 +16,7 @@ import (
 const testSetupToken = "sk-ant-oat01-local-setup-token"
 
 // withSavedSetupToken isolates Claude's native credential sources and saves a
-// setup-token login under a fresh AO data directory.
+// setup-token login under a fresh Delegient data directory.
 func withSavedSetupToken(t *testing.T) string {
 	t.Helper()
 	clearClaudeCredentialEnv(t)

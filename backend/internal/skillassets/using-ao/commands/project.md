@@ -164,7 +164,7 @@ ao project set-config <id> [flags]
 | `--session-prefix string` | Displayed session-id prefix | - |
 | `--symlink stringArray` | Repo-relative path to symlink into workspaces (repeatable) | - |
 | `--tracker-assignee string` | Issue assignee required for tracker intake eligibility | - |
-| `--tracker-intake` | Opt this project into GitHub or GitLab issue intake; inert unless the daemon also has `AO_TRACKER_INTAKE=on` | Disabled |
+| `--tracker-intake` | Opt this project into GitHub or GitLab issue intake; inert unless the daemon also has `DELEGIENT_TRACKER_INTAKE=on` | Disabled |
 | `--tracker-repo string` | Provider-native issue repository (`owner/repo` or `group/subgroup/repo`); defaults to the Git origin | - |
 | `--reviewer stringArray` | Reviewer harness for worker PRs (repeatable) | - |
 | `--worker-agent string` | Harness override for worker sessions | - |
@@ -209,7 +209,7 @@ ao project set-config agent-orchestrator --agent-rules-file docs/ao-worker-rules
 ```
 
 ```bash
-# Enable assignee-scoped issue intake (requires AO_TRACKER_INTAKE=on)
+# Enable assignee-scoped issue intake (requires DELEGIENT_TRACKER_INTAKE=on)
 ao project set-config agent-orchestrator --tracker-intake \
   --tracker-repo owner/repo --tracker-assignee alice
 ```

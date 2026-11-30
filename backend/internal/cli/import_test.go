@@ -118,7 +118,7 @@ func TestImportCommand_RefusesWhenDataDirLocked(t *testing.T) {
 	if !errors.Is(err, datadirlock.ErrLocked) || ExitCode(err) != 2 {
 		t.Fatalf("err = %v (exit %d), want a data-dir-locked usage error", err, ExitCode(err))
 	}
-	// `ao stop` only reaches the daemon in this AO_RUN_FILE; point at the holder's PID instead.
+	// `ao stop` only reaches the daemon in this DELEGIENT_RUN_FILE; point at the holder's PID instead.
 	if msg := err.Error(); !strings.Contains(msg, "pid "+strconv.Itoa(os.Getpid())) || strings.Contains(msg, "ao stop") {
 		t.Fatalf("refusal should name the holder pid %d and not suggest ao stop: %v", os.Getpid(), err)
 	}

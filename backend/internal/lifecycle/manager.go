@@ -602,7 +602,7 @@ func (m *Manager) ApplyActivitySignal(ctx context.Context, id domain.SessionID, 
 	s.LaunchID = strings.TrimSpace(s.LaunchID)
 	s.ControllerGeneration = strings.TrimSpace(s.ControllerGeneration)
 	// A non-interactive provider process (e.g. a summarizer's `claude -p` run in
-	// the session worktree) inherits AO_SESSION_ID and AO_RUNTIME_LAUNCH_ID, so
+	// the session worktree) inherits DELEGIENT_SESSION_ID and DELEGIENT_RUNTIME_LAUNCH_ID, so
 	// the launch-generation fence below cannot reject it. AO never launches such
 	// a process as a hook-reporting session runtime, and Chat controllers report
 	// through ControllerGeneration rather than hooks. Its identity, transcript,

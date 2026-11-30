@@ -354,7 +354,7 @@ func Copy(ctx context.Context, root, path, launchCWD string) (Archive, string, e
 		return Archive{}, "", err
 	}
 	defer func() { _ = provider.Close() }()
-	temp := filepath.Join("sessions", ".ao-import-"+uuid.NewString()+".tmp")
+	temp := filepath.Join("sessions", ".delegient-import-"+uuid.NewString()+".tmp")
 	f, err := provider.OpenFile(temp, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0o600)
 	if err != nil {
 		return Archive{}, "", err

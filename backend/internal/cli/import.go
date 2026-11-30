@@ -107,7 +107,7 @@ func (c *commandContext) runImport(cmd *cobra.Command, opts importOptions) error
 // It is the one CLI path that opens the database directly: the import is a
 // one-time bootstrap that must run with the daemon stopped, so it cannot go
 // through the daemon's loopback API. The caller's run-file check misses a
-// daemon with another AO_RUN_FILE or one still starting, so the import also
+// daemon with another DELEGIENT_RUN_FILE or one still starting, so the import also
 // takes the daemon's data-dir lock before opening the store.
 func (c *commandContext) executeImport(ctx context.Context, cfg config.Config, opts legacyimport.Options) (legacyimport.Report, error) {
 	lock, err := datadirlock.Acquire(ctx, cfg.DataDir, 0)

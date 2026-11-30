@@ -22,10 +22,10 @@ import (
 )
 
 // Opt-in account-backed verification, like TestLiveOpenCodeACP. CI sends no
-// prompts; run AO_LIVE_NATIVE_FORKS=1 go test -run TestLiveNativeACPForks -v.
+// prompts; run DELEGIENT_LIVE_NATIVE_FORKS=1 go test -run TestLiveNativeACPForks -v.
 func TestLiveNativeACPForks(t *testing.T) {
-	if os.Getenv("AO_LIVE_NATIVE_FORKS") != "1" {
-		t.Skip("set AO_LIVE_NATIVE_FORKS=1 to verify installed authenticated ACP providers")
+	if os.Getenv("DELEGIENT_LIVE_NATIVE_FORKS") != "1" {
+		t.Skip("set DELEGIENT_LIVE_NATIVE_FORKS=1 to verify installed authenticated ACP providers")
 	}
 	drivers := []ports.ChatDriver{
 		claudeacp.New(claudecode.New(), nil, nil),
@@ -45,11 +45,11 @@ func TestLiveNativeACPForks(t *testing.T) {
 				SessionID: domain.SessionID("fork-parent-" + uuid.NewString()), DataDir: t.TempDir(), WorkspacePath: t.TempDir(),
 				Permissions: ports.PermissionModeDefault, Env: envMap(),
 			}
-			cfg.Env["AO_SESSION_ID"] = string(cfg.SessionID)
-			cfg.Env["AO_SESSION"] = string(cfg.SessionID)
-			cfg.Env["AO_DATA_DIR"] = cfg.DataDir
-			delete(cfg.Env, "AO_BROWSER_CAPABILITY")
-			delete(cfg.Env, "AO_PREVIEW_CAPABILITY")
+			cfg.Env["DELEGIENT_SESSION_ID"] = string(cfg.SessionID)
+			cfg.Env["DELEGIENT_SESSION"] = string(cfg.SessionID)
+			cfg.Env["DELEGIENT_DATA_DIR"] = cfg.DataDir
+			delete(cfg.Env, "DELEGIENT_BROWSER_CAPABILITY")
+			delete(cfg.Env, "DELEGIENT_PREVIEW_CAPABILITY")
 			parent, err := driver.Start(ctx, cfg)
 			if err != nil {
 				t.Fatal(err)
@@ -67,11 +67,11 @@ func TestLiveNativeACPForks(t *testing.T) {
 			childCfg.Env = envMap()
 			childCfg.SessionID = domain.SessionID("fork-child-" + uuid.NewString())
 			childCfg.ProviderScopeID = "side-" + uuid.NewString()
-			childCfg.Env["AO_SESSION_ID"] = string(childCfg.SessionID)
-			childCfg.Env["AO_SESSION"] = string(childCfg.SessionID)
-			childCfg.Env["AO_DATA_DIR"] = cfg.DataDir
-			delete(childCfg.Env, "AO_BROWSER_CAPABILITY")
-			delete(childCfg.Env, "AO_PREVIEW_CAPABILITY")
+			childCfg.Env["DELEGIENT_SESSION_ID"] = string(childCfg.SessionID)
+			childCfg.Env["DELEGIENT_SESSION"] = string(childCfg.SessionID)
+			childCfg.Env["DELEGIENT_DATA_DIR"] = cfg.DataDir
+			delete(childCfg.Env, "DELEGIENT_BROWSER_CAPABILITY")
+			delete(childCfg.Env, "DELEGIENT_PREVIEW_CAPABILITY")
 			t.Cleanup(func() { _ = persistenthost.Shutdown(context.Background(), cfg.DataDir, string(childCfg.SessionID)) })
 			child, err := driver.(ports.ChatIsolatedForker).ForkIntoHost(ctx, parent.ProviderConversationID(), "", childCfg)
 			if err != nil {

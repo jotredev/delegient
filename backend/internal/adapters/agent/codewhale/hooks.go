@@ -109,16 +109,16 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 }
 
 // PrepareRuntimeLaunch is an optional session-manager capability invoked after
-// AO assigns AO_RUNTIME_LAUNCH_ID. It creates a per-generation lifecycle
-// overlay under AO_DATA_DIR and points only this Codewhale process at it.
+// AO assigns DELEGIENT_RUNTIME_LAUNCH_ID. It creates a per-generation lifecycle
+// overlay under DELEGIENT_DATA_DIR and points only this Codewhale process at it.
 func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHookConfig) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
 	dataDir := strings.TrimSpace(cfg.DataDir)
 	sessionID := strings.TrimSpace(cfg.SessionID)
-	launchID := strings.TrimSpace(cfg.Env["AO_RUNTIME_LAUNCH_ID"])
-	runFilePath := strings.TrimSpace(cfg.Env["AO_RUN_FILE"])
+	launchID := strings.TrimSpace(cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"])
+	runFilePath := strings.TrimSpace(cfg.Env["DELEGIENT_RUN_FILE"])
 	if dataDir == "" || sessionID == "" || launchID == "" || runFilePath == "" {
 		return errors.New("codewhale.PrepareRuntimeLaunch: data dir, session id, launch id, and run file are required")
 	}
@@ -232,7 +232,7 @@ func (p *Plugin) ResolveNativeSessionID(ctx context.Context, cfg ports.NativeSes
 	}
 
 	locatorPath := nativeSessionLocatorPath(dataDir, sessionID, launchID)
-	data, err := os.ReadFile(locatorPath) //nolint:gosec // path is derived from AO-owned ids under AO_DATA_DIR
+	data, err := os.ReadFile(locatorPath) //nolint:gosec // path is derived from AO-owned ids under DELEGIENT_DATA_DIR
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {
 			return "", false, nil

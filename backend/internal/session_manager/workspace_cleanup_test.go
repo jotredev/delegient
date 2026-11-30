@@ -212,14 +212,14 @@ func TestCleanupReportsOnlyStepAndExitStatus(t *testing.T) {
 }
 
 func TestCleanupFiltersReservedProjectEnvironment(t *testing.T) {
-	t.Setenv("AO_TEST_RESERVED", "inherited")
-	command := "printf '%s\\n' \"$AO_TEST_RESERVED\" \"$AO_WORKTREE_PATH\" \"$PROJECT_VALUE\" > env-check"
+	t.Setenv("DELEGIENT_TEST_RESERVED", "inherited")
+	command := "printf '%s\\n' \"$DELEGIENT_TEST_RESERVED\" \"$DELEGIENT_WORKTREE_PATH\" \"$PROJECT_VALUE\" > env-check"
 	if runtime.GOOS == "windows" {
-		command = "(echo %AO_TEST_RESERVED%& echo %AO_WORKTREE_PATH%& echo %PROJECT_VALUE%) > env-check"
+		command = "(echo %DELEGIENT_TEST_RESERVED%& echo %DELEGIENT_WORKTREE_PATH%& echo %PROJECT_VALUE%) > env-check"
 	}
 	m, st, _, rec := newCleanupFixture(t, command)
 	project := st.projects["mer"]
-	project.Config.Env = map[string]string{"AO_TEST_RESERVED": "spoof", "AO_WORKTREE_PATH": "spoof", "PROJECT_VALUE": "project"}
+	project.Config.Env = map[string]string{"DELEGIENT_TEST_RESERVED": "spoof", "DELEGIENT_WORKTREE_PATH": "spoof", "PROJECT_VALUE": "project"}
 	st.projects["mer"] = project
 	if err := m.runPreRemove(rec.ProjectID, rec.Metadata.WorkspacePath); err != nil {
 		t.Fatal(err)

@@ -26,8 +26,8 @@ import (
 )
 
 // TestLiveOpenCodeV2ACPSteering proves AO's Steer against the real `opencode
-// acp` (2.2.7 or later). Run explicitly with AO_LIVE_OPENCODE_V2=1; set
-// AO_LIVE_OPENCODE_V2_BIN to pick a binary, otherwise AO's own resolver picks
+// acp` (2.2.7 or later). Run explicitly with DELEGIENT_LIVE_OPENCODE_V2=1; set
+// DELEGIENT_LIVE_OPENCODE_V2_BIN to pick a binary, otherwise AO's own resolver picks
 // the installed OpenCode 2. The model is a scripted OpenAI-compatible server and
 // HOME and the XDG directories are temporary, so it needs no account and never
 // touches the operator's OpenCode data. CI never depends on it. It runs on
@@ -39,8 +39,8 @@ import (
 // guidance reaches the model; and a steer after the turn ended is refused as
 // "send it as a new turn" without starting work.
 func TestLiveOpenCodeV2ACPSteering(t *testing.T) {
-	if os.Getenv("AO_LIVE_OPENCODE_V2") != "1" {
-		t.Skip("set AO_LIVE_OPENCODE_V2=1 to run against the local OpenCode 2 with a scripted model")
+	if os.Getenv("DELEGIENT_LIVE_OPENCODE_V2") != "1" {
+		t.Skip("set DELEGIENT_LIVE_OPENCODE_V2=1 to run against the local OpenCode 2 with a scripted model")
 	}
 	if runtime.GOOS == "windows" {
 		// The fixture symlinks the binary as `opencode`, sets a POSIX PATH and has
@@ -50,7 +50,7 @@ func TestLiveOpenCodeV2ACPSteering(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 
-	binary := os.Getenv("AO_LIVE_OPENCODE_V2_BIN")
+	binary := os.Getenv("DELEGIENT_LIVE_OPENCODE_V2_BIN")
 	if binary == "" {
 		resolved, err := opencodev2.New().ResolveBinary(ctx)
 		if err != nil {

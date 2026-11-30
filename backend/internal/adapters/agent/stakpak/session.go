@@ -258,7 +258,7 @@ func (p *Plugin) resolveNativeSessionID(ctx context.Context, dataDir, sessionID 
 	return id, true, nil
 }
 
-// rememberDataDir keeps the AO data dir for conversationEnv.
+// rememberDataDir keeps the Delegient data directory for conversationEnv.
 func (p *Plugin) rememberDataDir(dataDir string) {
 	if strings.TrimSpace(dataDir) == "" {
 		return

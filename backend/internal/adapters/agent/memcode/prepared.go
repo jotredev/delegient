@@ -12,7 +12,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-const memcodePreparationFile = ".ao-import.json"
+const memcodePreparationFile = ".delegient-import.json"
 
 type memcodePreparation struct {
 	Source      string `json:"source"`
@@ -59,7 +59,7 @@ func recoverMemcodePreparation(ctx context.Context, root *os.Root, r ports.Impor
 	if json.Unmarshal(raw, &got) != nil || got != want {
 		return false, errors.New("memcode private preparation belongs to a different selection")
 	}
-	marker, err := memcodeImportFile(ctx, root, filepath.Join(dir, ".ao-import"), 128)
+	marker, err := memcodeImportFile(ctx, root, filepath.Join(dir, ".delegient-import"), 128)
 	if err != nil {
 		return false, err
 	}

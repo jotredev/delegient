@@ -92,7 +92,7 @@ func (s *server) callCua(ctx context.Context, tool string, raw json.RawMessage) 
 			return mcpToolError(fmt.Errorf("invalid arguments: %w", err))
 		}
 	}
-	request := cuaCallRequest{Tool: tool, Arguments: arguments, SessionID: strings.TrimSpace(os.Getenv("AO_SESSION_ID"))}
+	request := cuaCallRequest{Tool: tool, Arguments: arguments, SessionID: strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))}
 	var response cuaCallResponse
 	if err := s.daemon.PostJSON(ctx, "computer-use/call", request, &response); err != nil {
 		return mcpToolError(err)

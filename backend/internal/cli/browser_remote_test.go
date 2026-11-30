@@ -273,7 +273,7 @@ func TestRemoteBrowserForwardRoutesAOSessionsThroughTheDaemonEvenWithAToken(t *t
 	env := map[string]string{
 		envAgentBrowserURL:      "http://127.0.0.1:9333",
 		envAgentBrowserToken:    "old-session-token",
-		"AO_BROWSER_CAPABILITY": "cap",
+		"DELEGIENT_BROWSER_CAPABILITY": "cap",
 	}
 	cfg, rest, err := remoteBrowserForward(func(k string) string { return env[k] }, []string{"browser", "click", "@e2"})
 	if err != nil || cfg == nil {

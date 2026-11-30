@@ -80,7 +80,7 @@ non-root user with `sudo`. No inbound ports.
 3. Start the sign-in in the background, then read the link:
 
    ```bash
-   ssh USER@HOST 'nohup ~/.local/bin/ao remote-host link --no-qr > ~/.ao/link.log 2>&1 < /dev/null & sleep 5; cat ~/.ao/link.log'
+   ssh USER@HOST 'nohup ~/.local/bin/ao remote-host link --no-qr > ~/.delegient/link.log 2>&1 < /dev/null & sleep 5; cat ~/.delegient/link.log'
    ```
 
 4. Give the user the `https://…/device?user_code=…` link and its code. Ask them
@@ -91,7 +91,7 @@ non-root user with `sudo`. No inbound ports.
    `Linked "<name>" to <email>.` or `already linked`, then
    `Address: https://h-….useao.dev`. If it says the link expired, repeat step 3.
 
-6. Remove the log: `ssh USER@HOST 'rm -f ~/.ao/link.log'`.
+6. Remove the log: `ssh USER@HOST 'rm -f ~/.delegient/link.log'`.
 
 7. Make the VM ready for work. Run each check over SSH and fix what it reports:
    - `~/.local/bin/ao agent ls --refresh` must show the user's coding agent

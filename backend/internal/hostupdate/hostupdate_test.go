@@ -12,10 +12,10 @@ import (
 
 func TestInstallRoot(t *testing.T) {
 	cases := map[string]string{
-		"/home/u/.ao/host/releases/20261115010203-42/resources/daemon/ao": "/home/u/.ao/host",
+		"/home/u/.delegient/host/releases/20261115010203-42/resources/daemon/ao": "/home/u/.delegient/host",
 		"/opt/ao/releases/r1/resources/daemon/ao":                         "/opt/ao",
 		"/tmp/.mount_ao/resources/daemon/ao":                              "",
-		"/home/u/.ao/host/current/resources/daemon/ao-dev":                "",
+		"/home/u/.delegient/host/current/resources/daemon/ao-dev":                "",
 	}
 	for exe, want := range cases {
 		if got := installRoot(exe); got != want {
@@ -51,7 +51,7 @@ func (f *fakeSystemd) run(_ context.Context, name string, args ...string) ([]byt
 }
 
 func updater(f *fakeSystemd, version string, env map[string]string) *Updater {
-	return &Updater{version: version, kind: kindSystemd, root: "/home/u/.ao/host", run: f.run, getenv: func(name string) string { return env[name] }}
+	return &Updater{version: version, kind: kindSystemd, root: "/home/u/.delegient/host", run: f.run, getenv: func(name string) string { return env[name] }}
 }
 
 func TestStatus(t *testing.T) {
@@ -81,7 +81,7 @@ func TestStart(t *testing.T) {
 	}
 
 	f := &fakeSystemd{state: "failed"}
-	env := map[string]string{"HOME": "/home/u", "PATH": "/usr/bin", "AO_PORT": "3011"}
+	env := map[string]string{"HOME": "/home/u", "PATH": "/usr/bin", "DELEGIENT_PORT": "3011"}
 	if err := updater(f, "0.15.1-nightly.202611140625", env).Start(ctx, ""); err != nil {
 		t.Fatal(err)
 	}
@@ -94,12 +94,12 @@ func TestStart(t *testing.T) {
 	if run[0] != "systemd-run" {
 		t.Fatalf("last call = %v", run)
 	}
-	for _, want := range []string{"--unit=" + updateUnit, "--property=RuntimeMaxSec=30min", "--setenv=PATH=/usr/bin", "--setenv=AO_PORT=3011", installerURL, "--upgrade", "--nightly"} {
+	for _, want := range []string{"--unit=" + updateUnit, "--property=RuntimeMaxSec=30min", "--setenv=PATH=/usr/bin", "--setenv=DELEGIENT_PORT=3011", installerURL, "--upgrade", "--nightly"} {
 		if !slices.Contains(run, want) {
 			t.Errorf("systemd-run args missing %q: %v", want, run)
 		}
 	}
-	if slices.ContainsFunc(run, func(arg string) bool { return strings.HasPrefix(arg, "--setenv=AO_HOST_INSTALL_DIR=") }) {
+	if slices.ContainsFunc(run, func(arg string) bool { return strings.HasPrefix(arg, "--setenv=DELEGIENT_HOST_INSTALL_DIR=") }) {
 		t.Errorf("default install root passed explicitly: %v", run)
 	}
 
@@ -108,26 +108,26 @@ func TestStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	run = stable.calls[len(stable.calls)-1]
-	if slices.Contains(run, "--nightly") || !slices.Contains(run, "--setenv=AO_HOST_INSTALL_DIR=/opt/ao") {
+	if slices.Contains(run, "--nightly") || !slices.Contains(run, "--setenv=DELEGIENT_HOST_INSTALL_DIR=/opt/ao") {
 		t.Errorf("stable custom-root args = %v", run)
 	}
 }
 
 func TestDefaultRootThroughSymlinkedHome(t *testing.T) {
 	realHome := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(realHome, ".ao", "host"), 0o755); err != nil {
+	if err := os.MkdirAll(filepath.Join(realHome, ".delegient", "host"), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	link := filepath.Join(t.TempDir(), "home")
 	if err := os.Symlink(realHome, link); err != nil {
 		t.Fatal(err)
 	}
-	root, err := filepath.EvalSymlinks(filepath.Join(realHome, ".ao", "host"))
+	root, err := filepath.EvalSymlinks(filepath.Join(realHome, ".delegient", "host"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	u := &Updater{root: root, getenv: func(name string) string { return map[string]string{"HOME": link}[name] }}
-	if slices.ContainsFunc(u.startArgs(), func(arg string) bool { return strings.HasPrefix(arg, "--setenv=AO_HOST_INSTALL_DIR=") }) {
+	if slices.ContainsFunc(u.startArgs(), func(arg string) bool { return strings.HasPrefix(arg, "--setenv=DELEGIENT_HOST_INSTALL_DIR=") }) {
 		t.Errorf("symlinked default root passed explicitly: %v", u.startArgs())
 	}
 }

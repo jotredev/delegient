@@ -72,7 +72,7 @@ func TestReleaseHandsLockToWaiter(t *testing.T) {
 // The OS drops the lock when the holder dies, SIGKILL included, so a crashed
 // daemon never wedges its data dir.
 func TestLockReleasedWhenHolderKilled(t *testing.T) {
-	if dir := os.Getenv("AO_DATADIRLOCK_HOLDER"); dir != "" {
+	if dir := os.Getenv("DELEGIENT_DATADIRLOCK_HOLDER"); dir != "" {
 		lock, err := Acquire(context.Background(), dir, 0)
 		if err != nil {
 			fmt.Println("error:", err)
@@ -87,7 +87,7 @@ func TestLockReleasedWhenHolderKilled(t *testing.T) {
 
 	dir := t.TempDir()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestLockReleasedWhenHolderKilled$")
-	cmd.Env = append(os.Environ(), "AO_DATADIRLOCK_HOLDER="+dir)
+	cmd.Env = append(os.Environ(), "DELEGIENT_DATADIRLOCK_HOLDER="+dir)
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

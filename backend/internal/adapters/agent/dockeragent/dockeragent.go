@@ -21,7 +21,7 @@ import (
 
 // ConfigEnv selects an existing native YAML configuration. AO never rewrites it.
 // Without it, AO generates a private default configuration per session.
-const ConfigEnv = "AO_DOCKER_AGENT_CONFIG"
+const ConfigEnv = "DELEGIENT_DOCKER_AGENT_CONFIG"
 
 // ErrNoProviderKey reports that AO's default config has no provider key it
 // can use and no native config is selected.
@@ -45,7 +45,7 @@ func (*Plugin) Manifest() adapters.Manifest {
 
 // GetConfigSpec exposes native configured model choices, not arbitrary model IDs.
 func (*Plugin) GetConfigSpec(ctx context.Context) (ports.ConfigSpec, error) {
-	return agentbase.ModelConfigSpec(ctx, "Native ACP model option (default or model:<configured-name>); configuration selected with AO_DOCKER_AGENT_CONFIG.")
+	return agentbase.ModelConfigSpec(ctx, "Native ACP model option (default or model:<configured-name>); configuration selected with DELEGIENT_DOCKER_AGENT_CONFIG.")
 }
 
 // GetLaunchCommand refuses terminal execution rather than fabricating a TUI.
@@ -251,7 +251,7 @@ func DefaultModels(env map[string]string) []DefaultModel {
 }
 
 // DefaultConfig renders AO's Docker Agent configuration for users who have
-// not selected their own with AO_DOCKER_AGENT_CONFIG.
+// not selected their own with DELEGIENT_DOCKER_AGENT_CONFIG.
 func DefaultConfig(env map[string]string) ([]byte, error) {
 	models := DefaultModels(env)
 	if len(models) == 0 {

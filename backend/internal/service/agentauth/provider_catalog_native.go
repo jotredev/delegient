@@ -135,7 +135,7 @@ func lockPiAuth(ctx context.Context, path string) (func(), error) {
 // replaceCredentialFile atomically replaces path with a 0600 file. Harnesses
 // that watch their credential file see the new inode.
 func replaceCredentialFile(ctx context.Context, dir, path string, data []byte, harness string) error {
-	tmp, err := os.CreateTemp(dir, ".ao-auth-*")
+	tmp, err := os.CreateTemp(dir, ".delegient-auth-*")
 	if err != nil {
 		return apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", harness+"'s credential file could not be prepared.")
 	}

@@ -56,13 +56,13 @@ var getenv = os.Getenv
 type Options struct {
 	Binary       string        // default configured/bundled/system tmux resolution
 	LegacyBinary string        // default system tmux from PATH when SocketName is set; used only for pre-private-socket sessions
-	SocketName   string        // default $AO_TMUX_SOCKET_NAME; empty uses tmux's machine-wide default socket
+	SocketName   string        // default $DELEGIENT_TMUX_SOCKET_NAME; empty uses tmux's machine-wide default socket
 	Shell        string        // interactive fallback if pane $SHELL is unset; defaults to daemon $SHELL or /bin/sh
 	Timeout      time.Duration // default 5s
 	ChunkSize    int           // default 16*1024
 	EnterDelay   time.Duration // pause after pasting a non-empty message before pressing Enter; default defaultEnterDelay. Conpty already does this (ptyInputEnterDelay); tmux lacked it, so a large multiline paste could absorb the trailing Enter and leave the prompt unsubmitted (issue #2342).
 	ReapGrace    time.Duration // grace between SIGTERM and SIGKILL when reaping a pane's leftover background processes on Destroy; default defaultReapGrace.
-	EnvDir       string        // where launch environment files are written; default <AO data dir>/runtime-env (see launchEnvDir)
+	EnvDir       string        // where launch environment files are written; default <Delegient data directory>/runtime-env (see launchEnvDir)
 }
 
 // Runtime runs agent sessions inside tmux sessions, driving them via the tmux
@@ -280,7 +280,7 @@ func New(opts Options) *Runtime {
 		resolution, err := tmuxbin.Resolve()
 		if err == nil {
 			binary = resolution.Path
-		} else if configured := strings.TrimSpace(getenv("AO_TMUX_BINARY")); configured != "" {
+		} else if configured := strings.TrimSpace(getenv("DELEGIENT_TMUX_BINARY")); configured != "" {
 			// Keep the configured path on failure so packaged builds fail closed
 			// when they eventually execute it instead of selecting machine tmux.
 			binary = configured
@@ -313,7 +313,7 @@ func New(opts Options) *Runtime {
 	}
 	socketName := strings.TrimSpace(opts.SocketName)
 	if socketName == "" {
-		socketName = strings.TrimSpace(getenv("AO_TMUX_SOCKET_NAME"))
+		socketName = strings.TrimSpace(getenv("DELEGIENT_TMUX_SOCKET_NAME"))
 	}
 	legacyBinary := opts.LegacyBinary
 	if socketName == "" {
@@ -1755,7 +1755,7 @@ func buildLaunchCommand(cfg ports.RuntimeConfig, envFile, userShell string) stri
 	}
 	file := shellQuote(envFile)
 	// A file that cannot be read must not start the agent without its
-	// environment (AO_SESSION_ID, PATH, keys).
+	// environment (DELEGIENT_SESSION_ID, PATH, keys).
 	b.WriteString(". " + file + " || { rm -f " + file + "; exit 1; }; rm -f " + file + "; ")
 	// Quote each argv word so spaces inside a word are preserved.
 	parts := make([]string, len(cfg.Argv))
@@ -1768,7 +1768,7 @@ func buildLaunchCommand(cfg ports.RuntimeConfig, envFile, userShell string) stri
 		// completes. The terminal mux then emits `exited`, which drives exact
 		// post-command work such as Codex account verification.
 		b.WriteString(`; exit $?`)
-	} else if cfg.Env["AO_SUPERVISED_PROCESS"] == "1" {
+	} else if cfg.Env["DELEGIENT_SUPERVISED_PROCESS"] == "1" {
 		// cat consumes and discards any input that arrived while the supervised
 		// child was exiting. Runtime Restart/Destroy replaces or kills the pane.
 		b.WriteString(`; exec cat >/dev/null`)
@@ -1819,7 +1819,7 @@ func launchEnvScript(cfg ports.RuntimeConfig) string {
 const launchEnvMaxAge = 10 * time.Minute
 
 // launchEnvDir is where launch environment files go: under the session's AO
-// data directory, so the secrets they hold stay under ~/.ao.
+// data directory, so the secrets they hold stay under ~/.delegient.
 func (r *Runtime) launchEnvDir(cfg ports.RuntimeConfig) (string, error) {
 	if r.envDir != "" {
 		// The pane changes to the workspace before it sources the file, so a
@@ -1830,20 +1830,20 @@ func (r *Runtime) launchEnvDir(cfg ports.RuntimeConfig) (string, error) {
 		}
 		return abs, nil
 	}
-	dataDir := cfg.Env["AO_DATA_DIR"]
+	dataDir := cfg.Env["DELEGIENT_DATA_DIR"]
 	if dataDir == "" {
-		dataDir = getenv("AO_DATA_DIR")
+		dataDir = getenv("DELEGIENT_DATA_DIR")
 	}
 	if dataDir == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
-			return "", fmt.Errorf("tmux runtime: resolve AO data directory: %w", err)
+			return "", fmt.Errorf("tmux runtime: resolve Delegient data directory: %w", err)
 		}
-		dataDir = filepath.Join(home, ".ao", "data")
+		dataDir = filepath.Join(home, ".delegient", "data")
 	}
 	abs, err := filepath.Abs(dataDir)
 	if err != nil {
-		return "", fmt.Errorf("tmux runtime: resolve AO data directory: %w", err)
+		return "", fmt.Errorf("tmux runtime: resolve Delegient data directory: %w", err)
 	}
 	return filepath.Join(abs, "runtime-env"), nil
 }

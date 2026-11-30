@@ -8,8 +8,8 @@ import (
 )
 
 func TestPostToolUseHookFlagsPRChangingCommands(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "qa-1")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-1")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)

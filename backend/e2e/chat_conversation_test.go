@@ -309,7 +309,7 @@ func TestChatApprovalRoundTrip(t *testing.T) {
 	send(t, d, session,
 		// /tmp is inside the workspace-write sandbox on macOS, so it does not
 		// escalate. A write to the home directory does.
-		`Run this exact shell command and tell me its exit code: touch "$HOME/.ao-e2e-approval-probe"`,
+		`Run this exact shell command and tell me its exit code: touch "$HOME/.delegient-e2e-approval-probe"`,
 		"approval-1")
 
 	snap := d.awaitConversation(session, 2*time.Minute, "an approval request", func(s snapshot) bool {

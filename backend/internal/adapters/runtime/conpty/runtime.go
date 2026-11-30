@@ -19,7 +19,7 @@ import (
 )
 
 const (
-	runtimeLaunchIDEnv    = "AO_RUNTIME_LAUNCH_ID"
+	runtimeLaunchIDEnv    = "DELEGIENT_RUNTIME_LAUNCH_ID"
 	unresolvedHostAddress = ptyregistry.UnresolvedPipePath
 )
 
@@ -72,9 +72,9 @@ type Options struct {
 
 	// RunFilePath is this daemon instance's running.json path (config.Config.
 	// RunFilePath). It scopes the B2 pty-host registry to the same directory,
-	// so two AO instances on one machine with different AO_RUN_FILE/
-	// AO_DATA_DIR overrides never share one registry -- see
-	// ptyregistry.SetRunFilePath. Empty uses the ~/.ao default.
+	// so two AO instances on one machine with different DELEGIENT_RUN_FILE/
+	// DELEGIENT_DATA_DIR overrides never share one registry -- see
+	// ptyregistry.SetRunFilePath. Empty uses the ~/.delegient default.
 	RunFilePath string
 
 	// UnregisterHost overrides durable reservation cleanup. It exists for

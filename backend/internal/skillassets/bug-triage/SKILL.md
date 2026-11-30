@@ -67,7 +67,7 @@ on the old TypeScript implementation or assume which runtime backs a session.
 
 Before trusting diagnostics, identify the AO executable and affected daemon. A PATH
 lookup may resolve to a legacy install. Check the executable's version and status,
-and the configured run file/data directory (`AO_RUN_FILE` / `AO_DATA_DIR` when set).
+and the configured run file/data directory (`DELEGIENT_RUN_FILE` / `DELEGIENT_DATA_DIR` when set).
 The primary daemon normally uses loopback port 3001; port alone does not establish
 which version or installation is affected. Consult the installed CLI help for commands.
 
@@ -96,8 +96,8 @@ Collect only what helps explain this symptom:
 | Persisted state mismatch | Relevant rows and schema from a read-only SQLite query |
 | Harness install, login/auth, or models | Harness Health diagnostics and that harness's cached readiness, install job, and advisory (below) |
 
-Locate logs for the affected process rather than assuming `~/.ao/daemon.log` is current.
-The daemon logs to `$AO_DATA_DIR/daemon.log`; that older file only covers keep-alive
+Locate logs for the affected process rather than assuming `~/.delegient/daemon.log` is current.
+The daemon logs to `$DELEGIENT_DATA_DIR/daemon.log`; that older file only covers keep-alive
 launches. Record missing evidence instead of enabling logging just to create it.
 
 ### Harness, login, auth, install, and model problems
@@ -120,8 +120,8 @@ local host.
 
 On the affected machine, read the same evidence from the daemon. It is a loopback,
 no-auth service; take the port from the affected binary's `status --json`. Use that
-binary rather than whichever `ao` is on PATH, and an environment whose `AO_DATA_DIR` and
-`AO_RUN_FILE` match the affected install; an Orchestrator worker may inherit others.
+binary rather than whichever `ao` is on PATH, and an environment whose `DELEGIENT_DATA_DIR` and
+`DELEGIENT_RUN_FILE` match the affected install; an Orchestrator worker may inherit others.
 
 ```bash
 ao_bin=/path/to/affected/ao  # the binary identified above
@@ -222,7 +222,7 @@ actual database location and schema, open it read-only, and select only relevant
 and columns. Never attach an entire database, broad log dump, or Electron profile
 folder, which also holds browser cookies and storage. Redact tokens,
 credentials, private prompts, and unrelated personal or repository data from every
-artifact, including screenshots. Keep diagnostic artifacts under `~/.ao` and out of
+artifact, including screenshots. Keep diagnostic artifacts under `~/.delegient` and out of
 Git commits. Preserve evidentiary content when redacting, and verify that unrelated
 content did not change. Share a useful excerpt rather than a wall of output.
 

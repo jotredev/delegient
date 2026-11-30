@@ -14,7 +14,7 @@ var unsafePipeChars = regexp.MustCompile(`[^a-zA-Z0-9\-]`)
 
 func Listen(runFilePath string) (net.Listener, string, error) {
 	suffix := unsafePipeChars.ReplaceAllString(filepath.Base(filepath.Dir(runFilePath)), "-")
-	if suffix == "" || suffix == ".ao" || suffix == "." {
+	if suffix == "" || suffix == ".delegient" || suffix == "." {
 		suffix = "default"
 	}
 	name := `\\.\pipe\ao-browser-stream-` + suffix

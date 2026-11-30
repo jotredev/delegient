@@ -100,6 +100,7 @@ import (
 	usagesvc "github.com/aoagents/agent-orchestrator/backend/internal/service/usage"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/skillassets"
+	"github.com/aoagents/agent-orchestrator/backend/internal/statemigrate"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 	"github.com/aoagents/agent-orchestrator/backend/internal/terminal"
 )
@@ -205,7 +206,7 @@ func Run(buildVersion string) (retErr error) {
 	// Persistent lifecycle record under <dataDir>/logs. stderr belongs to the
 	// desktop app and is lost with it, so without this a daemon exit or crash
 	// left no evidence of why.
-	// Beside the desktop's logs (normally ~/.ao/logs), next to running.json.
+	// Beside the desktop's logs (normally ~/.delegient/logs), next to running.json.
 	logRoot := cfg.DataDir
 	if cfg.RunFilePath != "" {
 		logRoot = filepath.Dir(cfg.RunFilePath)
@@ -213,7 +214,7 @@ func Run(buildVersion string) (retErr error) {
 	lifecycle := lifecyclelog.Open(logRoot, cfg.Telemetry.AppVersion)
 	startedAt := time.Now()
 	startFields := lifecyclelog.ProcessContext()
-	startFields["owner"] = os.Getenv("AO_OWNER")
+	startFields["owner"] = os.Getenv("DELEGIENT_OWNER")
 	startFields["port"] = cfg.Port
 	if err := lifecycle.InstallCrashOutput(); err != nil {
 		startFields["crashOutput"] = "unavailable"
@@ -272,8 +273,8 @@ func Run(buildVersion string) (retErr error) {
 
 	// Take the data-directory lock before touching SQLite. The run-file check
 	// above only proves nobody else owns this port/run file; it says nothing
-	// about the data dir, so a second daemon with a different AO_PORT/AO_RUN_FILE
-	// but the same AO_DATA_DIR would otherwise open and hot-migrate the database
+	// about the data dir, so a second daemon with a different DELEGIENT_PORT/DELEGIENT_RUN_FILE
+	// but the same DELEGIENT_DATA_DIR would otherwise open and hot-migrate the database
 	// underneath the first daemon, invalidating its prepared statements against
 	// the new schema (issue #3716). The lock is scoped to the data dir alone and
 	// is held until Run returns; a crashed holder's lock is dropped by the OS, so
@@ -310,6 +311,20 @@ func Run(buildVersion string) (retErr error) {
 		return fmt.Errorf("open store: %w", err)
 	}
 	defer func() { _ = store.Close() }()
+	homeDir, err := os.UserHomeDir()
+	if err != nil {
+		return fmt.Errorf("resolve home directory for state migration: %w", err)
+	}
+	legacyStateDir := filepath.Join(homeDir, ".ao")
+	delegientStateDir := filepath.Join(homeDir, ".delegient")
+	if err := store.RewriteLegacyPaths(context.Background(), legacyStateDir, delegientStateDir); err != nil {
+		return fmt.Errorf("migrate stored state paths: %w", err)
+	}
+	for _, stateRoot := range []string{cfg.StateDir, delegientStateDir, legacyStateDir} {
+		if err := statemigrate.RewriteStateFiles(stateRoot, legacyStateDir, delegientStateDir); err != nil {
+			return fmt.Errorf("migrate state files under %q: %w", stateRoot, err)
+		}
+	}
 	if _, err := store.RequeueClaimedReports(context.Background()); err != nil {
 		return fmt.Errorf("recover report delivery claims: %w", err)
 	}
@@ -328,7 +343,7 @@ func Run(buildVersion string) (retErr error) {
 
 	// The app owns the user's "Share error events" choice and writes it to the
 	// policy file. It gates Sentry capture only: product telemetry answers to
-	// AO_TELEMETRY_EVENTS alone, as documented.
+	// DELEGIENT_TELEMETRY_EVENTS alone, as documented.
 	telemetryPolicy := policyauthority.New(filepath.Join(cfg.DataDir, policyauthority.FileName))
 	sentryobs.SetPolicyCheck(func(ctx context.Context) bool {
 		return telemetryPolicy.EventsAllowed(ctx, cfg.Telemetry.Events, cfg.Telemetry.EventsExplicit)
@@ -450,7 +465,7 @@ func Run(buildVersion string) (retErr error) {
 
 	// Wire the controller-facing session service over the same store + LCM, the
 	// selected runtime, routed git/scratch workspaces, the per-session agent
-	// resolver (AO_AGENT validated here for compatibility), and the agent
+	// resolver (DELEGIENT_AGENT validated here for compatibility), and the agent
 	// messenger, then mount it on the API.
 	var agentSvc *agentsvc.Service
 	var agentAccountSvc *agentaccounts.Service
@@ -742,7 +757,7 @@ func Run(buildVersion string) (retErr error) {
 		// whole host, so PID 1 is never a root.
 		AppRootPIDs: func() []int {
 			roots := []int{os.Getpid()}
-			if p := os.Getppid(); p > 1 && os.Getenv("AO_OWNER") == "app" {
+			if p := os.Getppid(); p > 1 && os.Getenv("DELEGIENT_OWNER") == "app" {
 				roots = append(roots, p)
 			}
 			// The tmux server behind AO's sessions detaches and reparents to
@@ -1373,10 +1388,10 @@ func Run(buildVersion string) (retErr error) {
 	}
 	if mobilebridge.KeepAwakeSupported() {
 		ka := mobilebridge.NewKeepAwake(os.Getpid())
-		ka.SetLidController(mobilebridge.NewLidAwake(os.Getpid(), os.Getenv("AO_WAKE_HELPER"), cfg.DataDir))
+		ka.SetLidController(mobilebridge.NewLidAwake(os.Getpid(), os.Getenv("DELEGIENT_WAKE_HELPER"), cfg.DataDir))
 		bs.KeepAwake = ka
 	}
-	awakeHost := awakesvc.NewHost(os.Getpid(), os.Getenv("AO_WAKE_HELPER"), cfg.DataDir)
+	awakeHost := awakesvc.NewHost(os.Getpid(), os.Getenv("DELEGIENT_WAKE_HELPER"), cfg.DataDir)
 	awakeSvc, stopAwake := startAwake(ctx, store, awakeHost, awakesvc.BindingFuncs{
 		Session: func(ctx context.Context, id string) (bool, error) {
 			row, found, err := store.GetSession(ctx, domain.SessionID(id))
@@ -2077,7 +2092,7 @@ func usagePipelineWatchRoots(roots usagesvc.SourceRoots) []string {
 
 // newDaemonLogger returns the daemon's slog logger. It writes to stderr so
 // supervisors can capture it separately from any structured stdout protocol
-// added later, and, from when openFile is called, to $AO_DATA_DIR/daemon.log so
+// added later, and, from when openFile is called, to $DELEGIENT_DATA_DIR/daemon.log so
 // the log outlives the process that read it. Run opens the file only after it
 // holds the data-dir lock (see deferredLogFile).
 func newDaemonLogger() (*slog.Logger, func(dataDir string)) {

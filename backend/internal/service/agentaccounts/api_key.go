@@ -23,7 +23,7 @@ import (
 
 // apiKeyFile holds an API key account's key inside its own folder, readable by
 // the user only. The key is never stored in the database or sent to the app.
-const apiKeyFile = ".ao-api-key" //nolint:gosec // a file name, not a credential
+const apiKeyFile = ".delegient-api-key" //nolint:gosec // a file name, not a credential
 
 // apiKeyEnv is the variable each provider's CLI reads an API key from. A
 // provider without one has no API key accounts.

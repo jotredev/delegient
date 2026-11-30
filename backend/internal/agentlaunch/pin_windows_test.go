@@ -13,7 +13,7 @@ import (
 )
 
 func TestSharedWindowsInstallSelectsOnlyCanonicalAO(t *testing.T) {
-	if os.Getenv("AO_TEST_PIN_CHILD") == "1" {
+	if os.Getenv("DELEGIENT_TEST_PIN_CHILD") == "1" {
 		exe, err := os.Executable()
 		if err != nil {
 			t.Fatal(err)
@@ -51,7 +51,7 @@ func TestSharedWindowsInstallSelectsOnlyCanonicalAO(t *testing.T) {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
-	cmd.Env = append(cmd.Env, "PATH="+env["PATH"], "AO_TEST_PIN_CHILD=1")
+	cmd.Env = append(cmd.Env, "PATH="+env["PATH"], "DELEGIENT_TEST_PIN_CHILD=1")
 	cmd.Dir = t.TempDir()
 	output, err := cmd.CombinedOutput()
 	if err != nil || !containsSameExecutable(t, string(output), canonical) || !strings.Contains(string(output), "IDENTITY="+filepath.Join(agent, "node.exe")) {
@@ -71,7 +71,7 @@ func TestSharedWindowsInstallSelectsOnlyCanonicalAO(t *testing.T) {
 }
 
 func TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems(t *testing.T) {
-	if os.Getenv("AO_TEST_PIN_CHILD") == "1" {
+	if os.Getenv("DELEGIENT_TEST_PIN_CHILD") == "1" {
 		exe, err := os.Executable()
 		if err != nil {
 			t.Fatal(err)
@@ -118,7 +118,7 @@ func TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems(t *testing.T) {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
-	cmd.Env = append(cmd.Env, "PATH="+shimDir+";"+os.Getenv("PATH"), "AO_TEST_PIN_CHILD=1")
+	cmd.Env = append(cmd.Env, "PATH="+shimDir+";"+os.Getenv("PATH"), "DELEGIENT_TEST_PIN_CHILD=1")
 	output, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(strings.ToLower(string(output)), strings.ToLower("IDENTITY="+shim)) {
 		t.Fatalf("Git Bash copied AO selection: %v\n%s", err, output)

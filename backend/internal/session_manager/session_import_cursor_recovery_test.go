@@ -177,12 +177,12 @@ func TestCursorResumeRecoversPublishedCopyWithoutCheckpoint(t *testing.T) {
 				t.Fatal(err)
 			}
 			if scenario == "unproven target" {
-				if err := os.Remove(filepath.Join(filepath.Dir(target), ".ao-import.json")); err != nil {
+				if err := os.Remove(filepath.Join(filepath.Dir(target), ".delegient-import.json")); err != nil {
 					t.Fatal(err)
 				}
 			}
 			if scenario == "bad provenance" {
-				if err := os.WriteFile(filepath.Join(filepath.Dir(target), ".ao-import.json"), []byte(`{}`), 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(filepath.Dir(target), ".delegient-import.json"), []byte(`{}`), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -11,7 +11,7 @@ import (
 )
 
 func TestReportValidation(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "worker-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "worker-1")
 	long := strings.Repeat("x", 1001)
 	tests := []struct {
 		name string
@@ -44,7 +44,7 @@ func TestReportValidation(t *testing.T) {
 }
 
 func TestReportModesAndBoundaries(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "worker-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "worker-1")
 	pr1 := "https://github.com/o/r/pull/12"
 	pr2 := "http://github.com/o/r/pull/13"
 	tests := []struct {
@@ -86,7 +86,7 @@ func TestReportModesAndBoundaries(t *testing.T) {
 }
 
 func TestReportPreservesAPIEnvelopeAsRuntimeError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "worker-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "worker-1")
 	cfg := setConfigEnv(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)

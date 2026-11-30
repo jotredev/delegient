@@ -69,7 +69,7 @@ func newSuggestionForkHarness(t *testing.T, provider domain.AgentHarness, capabi
 		return newSuggestionChild(), nil
 	}
 	dir := t.TempDir()
-	if supplied := os.Getenv("AO_TEST_SUGGESTION_CRASH_DIR"); supplied != "" {
+	if supplied := os.Getenv("DELEGIENT_TEST_SUGGESTION_CRASH_DIR"); supplied != "" {
 		dir = supplied
 	}
 	svc := chatsvc.New(chatsvc.Options{Store: st, Reader: fullSnapshotReader(st), Sessions: st, Drivers: fakeRegistry{driver: driver}, DataDir: dir, SkillSharingEnabled: func(context.Context) bool { return true }, AppRunID: "suggestions", NewID: uuid.NewString})
@@ -351,7 +351,7 @@ func TestPromptSuggestionForkStopsGenerationWhenParentIsKilled(t *testing.T) {
 }
 
 func TestPromptSuggestionForkReturnedChildSurvivesDaemonCrash(t *testing.T) {
-	if dir := os.Getenv("AO_TEST_SUGGESTION_CRASH_DIR"); dir != "" {
+	if dir := os.Getenv("DELEGIENT_TEST_SUGGESTION_CRASH_DIR"); dir != "" {
 		h, _, driver, turnID := newSuggestionForkHarness(t, domain.HarnessCodex, ports.ChatCapabilityFork)
 		driver.fork = func(ctx context.Context, _, _ string, cfg ports.ChatStartConfig) (ports.ChatConversation, error) {
 			if err := cfg.RecordFork(context.WithoutCancel(ctx), "child-before-daemon-crash"); err != nil {
@@ -369,7 +369,7 @@ func TestPromptSuggestionForkReturnedChildSurvivesDaemonCrash(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), binary, "-test.run=^TestPromptSuggestionForkReturnedChildSurvivesDaemonCrash$")
-	cmd.Env = append(os.Environ(), "AO_TEST_SUGGESTION_CRASH_DIR="+dir)
+	cmd.Env = append(os.Environ(), "DELEGIENT_TEST_SUGGESTION_CRASH_DIR="+dir)
 	output, err := cmd.CombinedOutput()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 17 {
@@ -379,7 +379,7 @@ func TestPromptSuggestionForkReturnedChildSurvivesDaemonCrash(t *testing.T) {
 	if err != nil || len(files) != 1 {
 		t.Fatalf("crash lost child ownership: %v %v", files, err)
 	}
-	t.Setenv("AO_TEST_SUGGESTION_CRASH_DIR", dir)
+	t.Setenv("DELEGIENT_TEST_SUGGESTION_CRASH_DIR", dir)
 	_, parent, _, _ := newSuggestionForkHarness(t, domain.HarnessCodex, ports.ChatCapabilityFork)
 	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); {
 		parent.mu.Lock()

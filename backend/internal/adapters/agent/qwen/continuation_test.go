@@ -96,7 +96,7 @@ func TestSanitizeQwenCwd(t *testing.T) {
 		windows bool
 		want    string
 	}{
-		{"/Users/x/.ao/data", false, "-Users-x--ao-data"},
+		{"/Users/x/.delegient/data", false, "-Users-x--delegient-data"},
 		{"/a_b/has space", false, "-a-b-has-space"},
 		{"/é/中文/🙂", false, "--------"},
 		{`C:\Users\Dev_Name\My Repo`, true, "c--users-dev-name-my-repo"},

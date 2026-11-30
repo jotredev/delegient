@@ -73,20 +73,20 @@ func TestForkSetupRunsWithAOFork(t *testing.T) {
 	m, _, _, _ := newManager()
 	ws := t.TempDir()
 	project := domain.ProjectRecord{ID: "mer", Path: t.TempDir()}
-	project.Config.PostCreate = []string{`printf '%s' "$AO_FORK" > fork-flag`}
+	project.Config.PostCreate = []string{`printf '%s' "$DELEGIENT_FORK" > fork-flag`}
 	m.markForkWorkspace(ws)
 	if err := m.provisionWorkspace(context.Background(), project, "", ws); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(ws, "fork-flag"))
 	if strings.TrimSpace(string(b)) != "1" {
-		t.Fatalf("AO_FORK = %q", b)
+		t.Fatalf("DELEGIENT_FORK = %q", b)
 	}
 	plain := t.TempDir()
 	if err := m.provisionWorkspace(context.Background(), project, "", plain); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(filepath.Join(plain, "fork-flag")); strings.TrimSpace(string(b)) != "" {
-		t.Fatalf("a normal session got AO_FORK=%q", b)
+		t.Fatalf("a normal session got DELEGIENT_FORK=%q", b)
 	}
 }

@@ -1731,7 +1731,7 @@ func TestSend_WritesAttachmentAndAppendsReference(t *testing.T) {
 	// written to disk, not just well-formed text.
 	refLine := ""
 	for _, line := range strings.Split(got, "\n") {
-		if strings.HasPrefix(line, "- .ao/attachments/attachment-") {
+		if strings.HasPrefix(line, "- .delegient/attachments/attachment-") {
 			refLine = strings.TrimPrefix(line, "- ")
 		}
 	}
@@ -1772,7 +1772,7 @@ func TestSend_WithoutAttachmentSkipsWorkspaceWrite(t *testing.T) {
 
 // A session with no WorkspacePath has nowhere safe to write an attachment:
 // StageAttachments' filepath.Join would otherwise produce a relative
-// ".ao/attachments" path, writing beneath the daemon's own working directory
+// ".delegient/attachments" path, writing beneath the daemon's own working directory
 // instead of the session's worktree and handing the agent a reference it
 // cannot reach. Send must refuse rather than silently mis-deliver.
 func TestSend_RejectsAttachmentWithEmptyWorkspace(t *testing.T) {
@@ -1897,7 +1897,7 @@ func TestSpawn_ResolvesProjectConfig(t *testing.T) {
 		t.Fatalf("runtime env FOO = %q, want bar", rt.lastCfg.Env["FOO"])
 	}
 	if rt.lastCfg.Env[EnvSessionID] == "" {
-		t.Fatal("runtime env missing AO_SESSION_ID")
+		t.Fatal("runtime env missing DELEGIENT_SESSION_ID")
 	}
 
 	agent.lastConfig = ports.AgentConfig{}
@@ -6274,7 +6274,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	boolPtr := func(b bool) *bool { return &b }
 
 	t.Run("hardcoded false default", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "")
 		m, st, _, _ := newManager()
 		st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: "/repo/mer", Kind: domain.ProjectKindWorkspace, Config: testRoleAgents()}
 		s, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker})
@@ -6287,7 +6287,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("global default via env var", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "true")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "true")
 		m, st, _, _ := newManager()
 		st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: "/repo/mer", Kind: domain.ProjectKindWorkspace, Config: testRoleAgents()}
 		s, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker})
@@ -6300,7 +6300,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("global default via manager deps", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "")
 		st := newFakeStore()
 		st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: "/repo/mer", Kind: domain.ProjectKindWorkspace, Config: testRoleAgents()}
 		rt := &fakeRuntime{}
@@ -6326,7 +6326,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("project default overrides global default", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "true")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "true")
 		m, st, _, _ := newManager()
 		cfg := testRoleAgents()
 		cfg.TerminateOnPRMerge = boolPtr(false)
@@ -6340,7 +6340,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 		}
 
 		// Also test project default true overrides global false
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "false")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "false")
 		cfg.TerminateOnPRMerge = boolPtr(true)
 		st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: "/repo/mer", Kind: domain.ProjectKindWorkspace, Config: cfg}
 		s2, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker})
@@ -6353,7 +6353,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("project base agentConfig default", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "false")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "false")
 		m, st, _, _ := newManager()
 		cfg := testRoleAgents()
 		cfg.AgentConfig.TerminateOnPRMerge = boolPtr(true)
@@ -6368,7 +6368,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("project root default overrides project base agentConfig", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "false")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "false")
 		m, st, _, _ := newManager()
 		cfg := testRoleAgents()
 		cfg.TerminateOnPRMerge = boolPtr(false)
@@ -6384,7 +6384,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("role override agentConfig wins over project default", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "false")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "false")
 		m, st, _, _ := newManager()
 		cfg := testRoleAgents()
 		cfg.TerminateOnPRMerge = boolPtr(false)
@@ -6400,7 +6400,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("explicit spawn config wins over project and global defaults", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "true")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "true")
 		m, st, _, _ := newManager()
 		cfg := testRoleAgents()
 		cfg.TerminateOnPRMerge = boolPtr(true)
@@ -6436,7 +6436,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("explicit spawn agentConfig wins over project default", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "false")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "false")
 		m, st, _, _ := newManager()
 		cfg := testRoleAgents()
 		cfg.TerminateOnPRMerge = boolPtr(false)
@@ -6458,7 +6458,7 @@ func TestSpawn_TerminateOnPRMergeResolution(t *testing.T) {
 	})
 
 	t.Run("per-session toggle overrides resolved default", func(t *testing.T) {
-		t.Setenv("AO_TERMINATE_ON_PR_MERGE", "")
+		t.Setenv("DELEGIENT_TERMINATE_ON_PR_MERGE", "")
 		m, st, _, _ := newManager()
 		st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: "/repo/mer", Kind: domain.ProjectKindWorkspace, Config: testRoleAgents()}
 		s, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker})
@@ -6835,7 +6835,7 @@ func TestSpawn_DefaultsBranchUnderDevNamespaceForDevDataDir(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	m, st, _, _ := newManager()
-	m.dataDir = filepath.Join(home, ".ao", "dev", "data")
+	m.dataDir = filepath.Join(home, ".delegient", "dev", "data")
 
 	worker, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker})
 	if err != nil {
@@ -6858,7 +6858,7 @@ func TestSpawn_ExplicitBranchBypassesDevNamespace(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	m, st, _, _ := newManager()
-	m.dataDir = filepath.Join(home, ".ao", "dev", "data")
+	m.dataDir = filepath.Join(home, ".delegient", "dev", "data")
 
 	s, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Branch: "ao/custom"})
 	if err != nil {
@@ -7448,7 +7448,7 @@ func TestSystemPrompt_AppendsConfidentialityGuard(t *testing.T) {
 				!strings.Contains(sp, "relative to the session workspace root") ||
 				!strings.Contains(sp, "use `ao preview README.md`, not `../README.md`") ||
 				!strings.Contains(sp, "Never create or modify `package.json`") ||
-				!strings.Contains(sp, "Do not create `.ao/launch.json` unless the user asks") {
+				!strings.Contains(sp, "Do not create `.delegient/launch.json` unless the user asks") {
 				t.Fatalf("%s: system prompt missing static-first preview safeguards:\n%s", tc.name, sp)
 			}
 			if !strings.Contains(sp, "Never open an artifact with `ao preview`, whatever its file type") ||
@@ -8778,7 +8778,7 @@ func TestSpawn_RejectsMissingTmuxBeforeSessionRow(t *testing.T) {
 	if runtime.GOOS == "windows" || runtime.GOOS == "linux" {
 		t.Skip("Windows and Linux use native PTY host, not tmux")
 	}
-	t.Setenv("AO_TMUX_BINARY", "")
+	t.Setenv("DELEGIENT_TMUX_BINARY", "")
 	st := newFakeStore()
 	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Config: testRoleAgents()}
 	rt := &fakeRuntime{}
@@ -8811,7 +8811,7 @@ func TestValidateRuntimePrerequisites_AllowsConfiguredBundledTmux(t *testing.T) 
 		t.Skip("Windows and Linux use native PTY host, not tmux")
 	}
 	bundled := filepath.Join(t.TempDir(), "resources", "tmux", "bin", "tmux")
-	t.Setenv("AO_TMUX_BINARY", bundled)
+	t.Setenv("DELEGIENT_TMUX_BINARY", bundled)
 	m := &Manager{
 		executable: func() (string, error) { return "", errors.New("unexpected executable lookup") },
 		lookPath: func(name string) (string, error) {
@@ -8832,7 +8832,7 @@ func TestSpawn_FindsHomebrewTmuxMissingFromDaemonPATH(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("only macOS gates spawns on tmux")
 	}
-	t.Setenv("AO_TMUX_BINARY", "")
+	t.Setenv("DELEGIENT_TMUX_BINARY", "")
 	const homebrewTmux = "/opt/homebrew/bin/tmux"
 	st := newFakeStore()
 	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Config: testRoleAgents()}
@@ -9207,7 +9207,7 @@ func TestSpawnAndRestore_PinHookPATHToDaemonBinary(t *testing.T) {
 			}
 			// Login shells the agent starts (Codex's) re-pin after the user's
 			// startup files.
-			if env := rt.lastCfg.Env; runtime.GOOS != "windows" && (env["AO_PATH_PIN"] != filepath.Dir(daemonExe) ||
+			if env := rt.lastCfg.Env; runtime.GOOS != "windows" && (env["DELEGIENT_PATH_PIN"] != filepath.Dir(daemonExe) ||
 				env["ZDOTDIR"] != filepath.Join(m.dataDir, "runtime", "login-shell") || env["BASH_ENV"] != filepath.Join(m.dataDir, "runtime", "login-shell", "bash_env")) {
 				t.Fatalf("runtime env = %v, want the login-shell re-pin for %s", env, filepath.Dir(daemonExe))
 			}

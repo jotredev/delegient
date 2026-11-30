@@ -11,8 +11,8 @@ import (
 
 func TestCueCreateUsesProjectContextAndPostsOneDefinition(t *testing.T) {
 	cfg := setConfigEnv(t)
-	t.Setenv("AO_PROJECT_ID", "demo")
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_PROJECT_ID", "demo")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	var posts int
 	var body cueCreateDTO
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -47,8 +47,8 @@ func TestCueCreateUsesProjectContextAndPostsOneDefinition(t *testing.T) {
 }
 
 func TestCueCreateCommandKeepsDaemonErrorEnvelope(t *testing.T) {
-	t.Setenv("AO_PROJECT_ID", "")
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_PROJECT_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	cfg := setConfigEnv(t)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")

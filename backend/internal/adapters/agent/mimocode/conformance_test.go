@@ -14,9 +14,9 @@ import (
 // TestReleasedMiMoCodeConformance is opt-in because it executes a real released
 // provider binary. It always isolates MiMo's profile and workspace.
 func TestReleasedMiMoCodeConformance(t *testing.T) {
-	binary := strings.TrimSpace(os.Getenv("AO_MIMOCODE_BINARY"))
+	binary := strings.TrimSpace(os.Getenv("DELEGIENT_MIMOCODE_BINARY"))
 	if binary == "" {
-		t.Skip("set AO_MIMOCODE_BINARY to a released mimo executable")
+		t.Skip("set DELEGIENT_MIMOCODE_BINARY to a released mimo executable")
 	}
 	profile := t.TempDir()
 	run := func(dir string, args ...string) string {

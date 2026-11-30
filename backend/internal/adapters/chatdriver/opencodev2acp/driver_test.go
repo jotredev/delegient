@@ -54,13 +54,13 @@ func TestMain(m *testing.M) {
 }
 
 func TestOpenCodeV2ACPProviderHelper(t *testing.T) {
-	if os.Getenv("AO_TEST_OPENCODE_V2_ACP_PROVIDER") != "1" {
+	if os.Getenv("DELEGIENT_TEST_OPENCODE_V2_ACP_PROVIDER") != "1" {
 		return
 	}
 	// With steering on, the fake answers like OpenCode 2.2.7: it advertises
 	// `_meta.steering`, holds each prompt open until a steer is injected, and
 	// refuses guidance worded "too late" the way an idle session does.
-	steering := os.Getenv("AO_TEST_OPENCODE_V2_STEERING") == "1"
+	steering := os.Getenv("DELEGIENT_TEST_OPENCODE_V2_STEERING") == "1"
 	var heldPrompt json.RawMessage
 	for scanner := bufio.NewScanner(os.Stdin); scanner.Scan(); {
 		var request struct {
@@ -82,7 +82,7 @@ func TestOpenCodeV2ACPProviderHelper(t *testing.T) {
 		if json.Unmarshal(scanner.Bytes(), &request) != nil || len(request.ID) == 0 {
 			continue
 		}
-		record := os.Getenv("AO_TEST_OPENCODE_V2_ACP_CALLS")
+		record := os.Getenv("DELEGIENT_TEST_OPENCODE_V2_ACP_CALLS")
 		if record != "" {
 			f, err := os.OpenFile(record, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 			if err == nil {
@@ -101,10 +101,10 @@ func TestOpenCodeV2ACPProviderHelper(t *testing.T) {
 				meta = `"_meta":{"steering":{"supported":true}},`
 			}
 			sessionCaps := `{"resume":{}}`
-			if os.Getenv("AO_TEST_OPENCODE_V2_DELETE") == "1" {
+			if os.Getenv("DELEGIENT_TEST_OPENCODE_V2_DELETE") == "1" {
 				sessionCaps = `{"resume":{},"delete":{}}`
 			}
-			_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":%s},"authMethods":[],%s"agentInfo":{"name":"OpenCode","version":%q}}}`+"\n", request.ID, sessionCaps, meta, os.Getenv("AO_TEST_OPENCODE_VERSION"))
+			_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":%s},"authMethods":[],%s"agentInfo":{"name":"OpenCode","version":%q}}}`+"\n", request.ID, sessionCaps, meta, os.Getenv("DELEGIENT_TEST_OPENCODE_VERSION"))
 		case "session/prompt":
 			if !steering {
 				_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{}}`+"\n", request.ID)
@@ -156,25 +156,25 @@ func writeOpenCodeACPExecutable(t *testing.T, version string) (string, string) {
 	calls := filepath.Join(dir, "calls.log")
 	script := `#!/bin/sh
 if [ "$1" = "--version" ]; then
-  printf '%s\n' "$AO_TEST_OPENCODE_VERSION"
+  printf '%s\n' "$DELEGIENT_TEST_OPENCODE_VERSION"
   exit 0
 fi
-printf 'argv:%s\n' "$*" >> "$AO_TEST_OPENCODE_V2_ACP_CALLS"
-printf 'config:%s\n' "$OPENCODE_CONFIG_CONTENT" >> "$AO_TEST_OPENCODE_V2_ACP_CALLS"
-printf 'data-home:%s\n' "$XDG_DATA_HOME" >> "$AO_TEST_OPENCODE_V2_ACP_CALLS"
+printf 'argv:%s\n' "$*" >> "$DELEGIENT_TEST_OPENCODE_V2_ACP_CALLS"
+printf 'config:%s\n' "$OPENCODE_CONFIG_CONTENT" >> "$DELEGIENT_TEST_OPENCODE_V2_ACP_CALLS"
+printf 'data-home:%s\n' "$XDG_DATA_HOME" >> "$DELEGIENT_TEST_OPENCODE_V2_ACP_CALLS"
 if [ "$OPENCODE_API_KEY" = "project-test-key" ]; then
-  printf 'project-key-forwarded\n' >> "$AO_TEST_OPENCODE_V2_ACP_CALLS"
+  printf 'project-key-forwarded\n' >> "$DELEGIENT_TEST_OPENCODE_V2_ACP_CALLS"
 fi
-exec "$AO_TEST_OPENCODE_V2_ACP_BINARY" -test.run=TestOpenCodeV2ACPProviderHelper
+exec "$DELEGIENT_TEST_OPENCODE_V2_ACP_BINARY" -test.run=TestOpenCodeV2ACPProviderHelper
 `
 	if err := os.WriteFile(binary, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+"/usr/bin:/bin")
-	t.Setenv("AO_TEST_OPENCODE_VERSION", version)
-	t.Setenv("AO_TEST_OPENCODE_V2_ACP_BINARY", os.Args[0])
-	t.Setenv("AO_TEST_OPENCODE_V2_ACP_PROVIDER", "1")
-	t.Setenv("AO_TEST_OPENCODE_V2_ACP_CALLS", calls)
+	t.Setenv("DELEGIENT_TEST_OPENCODE_VERSION", version)
+	t.Setenv("DELEGIENT_TEST_OPENCODE_V2_ACP_BINARY", os.Args[0])
+	t.Setenv("DELEGIENT_TEST_OPENCODE_V2_ACP_PROVIDER", "1")
+	t.Setenv("DELEGIENT_TEST_OPENCODE_V2_ACP_CALLS", calls)
 	return binary, calls
 }
 
@@ -246,7 +246,7 @@ func TestOpenCodeDiscoveryDeletesProbeSessionOverACP(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			binary, calls := writeOpenCodeACPExecutable(t, "2.4.1")
-			t.Setenv("AO_TEST_OPENCODE_V2_DELETE", "1")
+			t.Setenv("DELEGIENT_TEST_OPENCODE_V2_DELETE", "1")
 			t.Setenv("XDG_DATA_HOME", t.TempDir())
 			t.Setenv("HOME", t.TempDir())
 			if _, err := test.list(context.Background(), ports.AgentModelDiscoveryRequest{
@@ -494,7 +494,7 @@ func TestOtherOpenCodeHarnessCannotResumeColdConversation(t *testing.T) {
 			if err := persistenthost.Shutdown(shutdownCtx, dataDir, "cold-ao-session"); err != nil {
 				t.Fatalf("stop same-harness resumed host: %v", err)
 			}
-			t.Setenv("AO_TEST_OPENCODE_VERSION", test.otherVersion)
+			t.Setenv("DELEGIENT_TEST_OPENCODE_VERSION", test.otherVersion)
 
 			resumed, err := test.other().Resume(context.Background(), ports.ChatResumeConfig{
 				SessionID: "cold-ao-session", DataDir: dataDir, WorkspacePath: workspace,
@@ -527,7 +527,7 @@ func TestOpenCodeV2SteeringFollowsTheHandshake(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			_, calls := writeOpenCodeACPExecutable(t, test.version)
 			if test.steering {
-				t.Setenv("AO_TEST_OPENCODE_V2_STEERING", "1")
+				t.Setenv("DELEGIENT_TEST_OPENCODE_V2_STEERING", "1")
 			}
 			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 			defer cancel()

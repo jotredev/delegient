@@ -19,7 +19,7 @@ func TestCommandTreeCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	cmd := aoprocess.CommandContext(ctx, os.Args[0], "-test.run=^TestCommandTreeCancellationHelper$")
-	cmd.Env = append(os.Environ(), "AO_TREE_TEST_ROLE=parent", "AO_TREE_TEST_DIR="+dir)
+	cmd.Env = append(os.Environ(), "DELEGIENT_TREE_TEST_ROLE=parent", "DELEGIENT_TREE_TEST_DIR="+dir)
 	aoprocess.ConfigureTreeCancellation(cmd)
 	cmd.WaitDelay = time.Second
 	var output bytes.Buffer
@@ -67,14 +67,14 @@ func TestCommandTreeCancellation(t *testing.T) {
 }
 
 func TestCommandTreeCancellationHelper(t *testing.T) {
-	role := os.Getenv("AO_TREE_TEST_ROLE")
+	role := os.Getenv("DELEGIENT_TREE_TEST_ROLE")
 	if role == "" {
 		return
 	}
-	dir := os.Getenv("AO_TREE_TEST_DIR")
+	dir := os.Getenv("DELEGIENT_TREE_TEST_DIR")
 	if role == "parent" {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestCommandTreeCancellationHelper$")
-		cmd.Env = append(os.Environ(), "AO_TREE_TEST_ROLE=child")
+		cmd.Env = append(os.Environ(), "DELEGIENT_TREE_TEST_ROLE=child")
 		cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 		if err := cmd.Run(); err != nil {
 			t.Fatal(err)

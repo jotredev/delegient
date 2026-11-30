@@ -56,7 +56,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestPersistentACPProviderHelper(t *testing.T) {
-	if os.Getenv("AO_TEST_PERSISTENT_ACP_PROVIDER") != "1" {
+	if os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER") != "1" {
 		return
 	}
 	scanner := bufio.NewScanner(os.Stdin)
@@ -80,32 +80,32 @@ func TestPersistentACPProviderHelper(t *testing.T) {
 		recordPersistentACPCall(request.Method)
 		switch request.Method {
 		case "initialize":
-			if os.Getenv("AO_TEST_PERSISTENT_ACP_NO_RESUME") == "1" {
+			if os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_NO_RESUME") == "1" {
 				_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{},"authMethods":[]}}`+"\n", request.ID)
 				continue
 			}
 			_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":{"resume":{}}},"authMethods":[]}}`+"\n", request.ID)
 		case "session/new":
-			if os.Getenv("AO_TEST_PERSISTENT_ACP_BAD_SETUP") == "1" {
+			if os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_BAD_SETUP") == "1" {
 				_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{}}`+"\n", request.ID)
 				continue
 			}
 			_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"persistent-provider-session"}}`+"\n", request.ID)
 		case "session/prompt":
 			promptCount++
-			if promptCount == 1 && os.Getenv("AO_TEST_PERSISTENT_ACP_ERROR") == "1" {
+			if promptCount == 1 && os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_ERROR") == "1" {
 				_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"expired auth","data":"original provider data"}}`+"\n", request.ID)
 				continue
 			}
 			_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"persistent-provider-session","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"provider-pid=%d survived"}}}}`+"\n", os.Getpid())
-			if os.Getenv("AO_TEST_PERSISTENT_ACP_PERMISSION") == "1" {
+			if os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_PERMISSION") == "1" {
 				parkedPromptID = append(json.RawMessage(nil), request.ID...)
 				recordPersistentACPCall("session/request_permission")
 				_, _ = fmt.Fprintln(os.Stdout, `{"jsonrpc":"2.0","id":"permission-1","method":"session/request_permission","params":{"sessionId":"persistent-provider-session","toolCall":{"toolCallId":"tool-1","title":"Approve restart","kind":"edit"},"options":[{"optionId":"allow","name":"Allow","kind":"allow_once"},{"optionId":"reject","name":"Reject","kind":"reject_once"}]}}`)
 				continue
 			}
 			time.Sleep(200 * time.Millisecond)
-			frames, _ := strconv.Atoi(os.Getenv("AO_TEST_PERSISTENT_ACP_REPLAY_FRAMES"))
+			frames, _ := strconv.Atoi(os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_REPLAY_FRAMES"))
 			for range frames {
 				_, _ = fmt.Fprintln(os.Stdout, `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"persistent-provider-session","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"x"}}}}`)
 			}
@@ -120,7 +120,7 @@ func TestPersistentACPProviderHelper(t *testing.T) {
 }
 
 func recordPersistentACPCall(method string) {
-	path := os.Getenv("AO_TEST_PERSISTENT_ACP_CALLS")
+	path := os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_CALLS")
 	if path == "" || method == "" {
 		return
 	}
@@ -155,7 +155,7 @@ func testACPProcessDetach(t *testing.T, harness domain.AgentHarness, replayFrame
 	prepareCalls := 0
 	prepareEnv := func(context.Context) (map[string]string, error) {
 		prepareCalls++
-		return map[string]string{"AO_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", prepareCalls)}, nil
+		return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", prepareCalls)}, nil
 	}
 	cfg := Config{
 		Harness: harness,
@@ -166,10 +166,10 @@ func testACPProcessDetach(t *testing.T, harness domain.AgentHarness, replayFrame
 			return Launch{
 				Command: os.Args[0], Args: []string{"-test.run=TestPersistentACPProviderHelper"},
 				Env: map[string]string{
-					"AO_TEST_PERSISTENT_ACP_PROVIDER":      "1",
-					"AO_TEST_PERSISTENT_ACP_NO_RESUME":     "1",
-					"AO_TEST_PERSISTENT_ACP_CALLS":         callsPath,
-					"AO_TEST_PERSISTENT_ACP_REPLAY_FRAMES": strconv.Itoa(replayFrames),
+					"DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER":      "1",
+					"DELEGIENT_TEST_PERSISTENT_ACP_NO_RESUME":     "1",
+					"DELEGIENT_TEST_PERSISTENT_ACP_CALLS":         callsPath,
+					"DELEGIENT_TEST_PERSISTENT_ACP_REPLAY_FRAMES": strconv.Itoa(replayFrames),
 				},
 			}, nil
 		},
@@ -306,14 +306,14 @@ func TestPersistentACPLateAckSurvivesHostLocalPromptRejection(t *testing.T) {
 		originalState domain.TurnState
 	}{
 		{name: "completed original", originalState: domain.TurnStateCompleted},
-		{name: "failed original", env: map[string]string{"AO_TEST_PERSISTENT_ACP_ERROR": "1"},
+		{name: "failed original", env: map[string]string{"DELEGIENT_TEST_PERSISTENT_ACP_ERROR": "1"},
 			originalState: domain.TurnStateFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			callsPath := filepath.Join(t.TempDir(), "calls.log")
 			env := map[string]string{
-				"AO_TEST_PERSISTENT_ACP_PROVIDER": "1",
-				"AO_TEST_PERSISTENT_ACP_CALLS":    callsPath,
+				"DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER": "1",
+				"DELEGIENT_TEST_PERSISTENT_ACP_CALLS":    callsPath,
 			}
 			for key, value := range tc.env {
 				env[key] = value
@@ -408,9 +408,9 @@ func TestPersistentACPDriverReplaysOnePermissionAndOriginalResponder(t *testing.
 			return Launch{
 				Command: os.Args[0], Args: []string{"-test.run=TestPersistentACPProviderHelper"},
 				Env: map[string]string{
-					"AO_TEST_PERSISTENT_ACP_PROVIDER":   "1",
-					"AO_TEST_PERSISTENT_ACP_PERMISSION": "1",
-					"AO_TEST_PERSISTENT_ACP_CALLS":      callsPath,
+					"DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER":   "1",
+					"DELEGIENT_TEST_PERSISTENT_ACP_PERMISSION": "1",
+					"DELEGIENT_TEST_PERSISTENT_ACP_CALLS":      callsPath,
 				},
 			}, nil
 		},

@@ -39,7 +39,7 @@ func TestUseStableExecutableFollowsTheAppImageMount(t *testing.T) {
 	if err := os.Symlink("/tmp/.mount_OldRun/resources/daemon/ao", link); err != nil {
 		t.Fatal(err)
 	}
-	appImage := func(key string) string { return map[string]string{"AO_APPIMAGE": "/home/me/AO.AppImage"}[key] }
+	appImage := func(key string) string { return map[string]string{"DELEGIENT_APPIMAGE": "/home/me/AO.AppImage"}[key] }
 	if err := UseStableExecutable(dataDir, appImage); err != nil {
 		t.Fatal(err)
 	}

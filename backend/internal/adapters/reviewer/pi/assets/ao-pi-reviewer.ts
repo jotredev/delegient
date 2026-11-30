@@ -3,10 +3,10 @@ import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
 import { mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 
-const workspace = mustEnv("AO_PI_REVIEW_WORKSPACE");
-const promptRoot = mustEnv("AO_PI_REVIEW_PROMPT_ROOT");
-const workerSession = mustValue("AO_PI_REVIEW_SESSION");
-const manifestPointer = mustEnv("AO_PI_REVIEW_MANIFEST_POINTER");
+const workspace = mustEnv("DELEGIENT_PI_REVIEW_WORKSPACE");
+const promptRoot = mustEnv("DELEGIENT_PI_REVIEW_PROMPT_ROOT");
+const workerSession = mustValue("DELEGIENT_PI_REVIEW_SESSION");
+const manifestPointer = mustEnv("DELEGIENT_PI_REVIEW_MANIFEST_POINTER");
 const maxOutput = 100_000;
 
 type ReviewTask = { runId: string; prUrl: string; targetSha: string };

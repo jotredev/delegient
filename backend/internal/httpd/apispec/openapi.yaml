@@ -14256,7 +14256,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Gateway Timeout
-      summary: Start a session-owned server from .ao/launch.json and open its application
+      summary: Start a session-owned server from .delegient/launch.json and open its application
         preview
       tags:
       - sessions

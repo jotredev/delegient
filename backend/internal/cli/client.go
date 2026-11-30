@@ -203,7 +203,7 @@ func (c *commandContext) doJSONPathWithHeadersAndTimeout(
 	if callerID := callerSession(); callerID != "" {
 		req.Header.Set(caller.Header, callerID)
 	}
-	if sideID := os.Getenv("AO_SIDE_CONVERSATION_ID"); sideID != "" {
+	if sideID := os.Getenv("DELEGIENT_SIDE_CONVERSATION_ID"); sideID != "" {
 		req.Header.Set("X-AO-Side-Conversation", sideID)
 	}
 
@@ -279,5 +279,5 @@ func callerSession() string {
 	if os.Getenv(caller.ShellTerminalEnv) != "" {
 		return ""
 	}
-	return strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	return strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 }

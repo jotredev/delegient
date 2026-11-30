@@ -172,9 +172,9 @@ func readMCPToolArgs(raw json.RawMessage) (mcpToolArgs, string, error) {
 	if utf8.RuneCountInString(args.HTML) > maxMCPHTMLChars || len(args.HTML) > MaxRenderFileBytes {
 		return args, "", fmt.Errorf("html is too long; the limit is %d characters and %d bytes", maxMCPHTMLChars, MaxRenderFileBytes)
 	}
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return args, "", errors.New("ao mcp must run inside an Orchestrator chat session (AO_SESSION_ID is not set)")
+		return args, "", errors.New("ao mcp must run inside an Orchestrator chat session (DELEGIENT_SESSION_ID is not set)")
 	}
 	return args, sessionID, nil
 }

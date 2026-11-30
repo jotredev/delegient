@@ -16,8 +16,8 @@ import (
 	"time"
 )
 
-// writeMarker writes a ~/.ao/app-state.json marker pointing at appPath into the
-// configured state dir (AO_RUN_FILE's directory).
+// writeMarker writes a ~/.delegient/app-state.json marker pointing at appPath into the
+// configured state dir (DELEGIENT_RUN_FILE's directory).
 func writeMarker(t *testing.T, cfg testConfig, appPath string) {
 	t.Helper()
 	st := appState{SchemaVersion: 1, AppPath: appPath, InstallSource: "npm-bootstrap"}

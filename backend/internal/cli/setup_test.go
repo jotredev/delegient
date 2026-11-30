@@ -100,7 +100,7 @@ func newSetupDaemon(t *testing.T) *taskDaemon {
 	setupAuthStatusCommands = map[string]setupAuthStatusCommand{}
 	t.Cleanup(func() { setupAuthStatusCommands = savedStatusCommands })
 	d := newTaskDaemon(t)
-	dataDir := os.Getenv("AO_DATA_DIR")
+	dataDir := os.Getenv("DELEGIENT_DATA_DIR")
 	health := func(status string) func() (int, string) {
 		return func() (int, string) {
 			return 200, fmt.Sprintf(`{"status":%q,"service":%q,"pid":%d,"workingDirectory":%q}`, status, daemonmeta.ServiceName, os.Getpid(), dataDir)
@@ -566,7 +566,7 @@ func TestSetupStartsDaemonWhenNoneRuns(t *testing.T) {
 	d := newSetupDaemon(t)
 	repo := gitRepo(t, true)
 	registerOnPost(d, repo, "example/calc")
-	cfgRunFile := os.Getenv("AO_RUN_FILE")
+	cfgRunFile := os.Getenv("DELEGIENT_RUN_FILE")
 	info, err := runfile.Read(cfgRunFile)
 	if err != nil || info == nil {
 		t.Fatalf("read run file: %v", err)
@@ -1436,14 +1436,14 @@ func TestSetupUsesAOProjectIDInsideASession(t *testing.T) {
 	repo := gitRepo(t, true)
 	d.set("GET /api/v1/projects", 200, fmt.Sprintf(`{"projects":[{"id":"calc","path":%q}]}`, repo))
 	d.set("GET /api/v1/projects/calc", 200, fmt.Sprintf(`{"status":"ok","project":{"id":"calc","path":%q,"repo":"example/calc","defaultBranch":"main","config":{"worker":{"agent":"codex"},"orchestrator":{"agent":"codex"}}}}`, repo))
-	t.Setenv("AO_PROJECT_ID", "calc")
+	t.Setenv("DELEGIENT_PROJECT_ID", "calc")
 	t.Chdir(t.TempDir()) // a session workspace, not the project's checkout
 	out, _, err := executeCLI(t, fakeClockDeps(), "setup", "--json")
 	if err != nil {
 		t.Fatalf("err = %v\n%s", err, out)
 	}
 	if d.saw("POST /api/v1/projects") {
-		t.Fatal("setup registered the session's directory instead of using AO_PROJECT_ID")
+		t.Fatal("setup registered the session's directory instead of using DELEGIENT_PROJECT_ID")
 	}
 	if res := decodeSetup(t, out); res.Project == nil || res.Project.ID != "calc" || !res.Project.Reused {
 		t.Fatalf("project = %+v", res.Project)
@@ -1737,14 +1737,14 @@ func TestSetupUnreadableAOProjectIDStops(t *testing.T) {
 	d := newSetupDaemon(t)
 	repo := gitRepo(t, true)
 	registerOnPost(d, repo, "example/calc")
-	t.Setenv("AO_PROJECT_ID", "missing")
+	t.Setenv("DELEGIENT_PROJECT_ID", "missing")
 	t.Chdir(repo)
 	out, _, err := executeCLI(t, fakeClockDeps(), "setup", "--json")
 	if got := ExitCode(err); got != setupExitFailed {
 		t.Fatalf("exit = %d (%v)", got, err)
 	}
 	if d.saw("POST /api/v1/projects") {
-		t.Fatal("fell back to the current checkout although AO_PROJECT_ID could not be read")
+		t.Fatal("fell back to the current checkout although DELEGIENT_PROJECT_ID could not be read")
 	}
 	if p := stepNamed(t, decodeSetup(t, out), "project"); !strings.Contains(p.Detail, "pass --path") {
 		t.Fatalf("project step = %+v", p)

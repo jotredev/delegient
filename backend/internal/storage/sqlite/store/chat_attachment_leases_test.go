@@ -39,7 +39,7 @@ func TestChatAttachmentLeaseCommittedByAcceptedMessage(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	msg := domain.ConversationMessage{ID: "m1", Text: "Look at .ao/attachments/" + leasedSent, Origin: domain.MessageOriginHuman}
+	msg := domain.ConversationMessage{ID: "m1", Text: "Look at .delegient/attachments/" + leasedSent, Origin: domain.MessageOriginHuman}
 	if _, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", msg, "turn-1", histClock.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestChatAttachmentLeaseCommittedByDeliveryContent(t *testing.T) {
 	if err := s.LeaseChatAttachment(ctx, session, leasedSent, histClock); err != nil {
 		t.Fatal(err)
 	}
-	content := `[{"type":"resource_link","uri":".ao/attachments/` + leasedSent + `"}]`
+	content := `[{"type":"resource_link","uri":".delegient/attachments/` + leasedSent + `"}]`
 	msg := domain.ConversationMessage{ID: "m1", Text: "What is this?", Origin: domain.MessageOriginHuman, DeliveryContentJSON: content}
 	if _, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", msg, "turn-1", histClock.Add(time.Second)); err != nil {
 		t.Fatal(err)
@@ -82,7 +82,7 @@ func TestChatAttachmentLeaseExplicitCommit(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	held, err := s.HoldChatAttachmentLeases(ctx, session, []string{"see .ao/attachments/" + leasedSent, "", leasedSent})
+	held, err := s.HoldChatAttachmentLeases(ctx, session, []string{"see .delegient/attachments/" + leasedSent, "", leasedSent})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -116,7 +116,7 @@ func TestChatAttachmentLeaseAcceptanceRescuesReleasedFile(t *testing.T) {
 	if err := s.ReleaseChatAttachmentLeases(ctx, session, []string{leasedDropped}, histClock.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}
-	msg := domain.ConversationMessage{ID: "m1", Text: ".ao/attachments/" + leasedDropped, Origin: domain.MessageOriginHuman}
+	msg := domain.ConversationMessage{ID: "m1", Text: ".delegient/attachments/" + leasedDropped, Origin: domain.MessageOriginHuman}
 	if _, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", msg, "turn-1", histClock.Add(2*time.Second)); err != nil {
 		t.Fatal(err)
 	}
@@ -153,11 +153,11 @@ func TestChatAttachmentLeaseClaimRefusesAcceptance(t *testing.T) {
 	if again, err := s.ClaimChatAttachmentLease(ctx, session, leasedDropped, histClock.Add(2*time.Second)); err != nil || !again {
 		t.Fatalf("re-claim = %v, %v", again, err)
 	}
-	msg := domain.ConversationMessage{ID: "m1", Text: ".ao/attachments/" + leasedDropped, Origin: domain.MessageOriginHuman}
+	msg := domain.ConversationMessage{ID: "m1", Text: ".delegient/attachments/" + leasedDropped, Origin: domain.MessageOriginHuman}
 	if _, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", msg, "turn-1", histClock.Add(3*time.Second)); err == nil {
 		t.Fatal("a message naming a claimed file was accepted")
 	}
-	if _, err := s.HoldChatAttachmentLeases(ctx, session, []string{".ao/attachments/" + leasedDropped}); !errors.Is(err, sqlite.ErrChatAttachmentDiscarded) {
+	if _, err := s.HoldChatAttachmentLeases(ctx, session, []string{".delegient/attachments/" + leasedDropped}); !errors.Is(err, sqlite.ErrChatAttachmentDiscarded) {
 		t.Fatalf("explicit commit = %v, want ErrChatAttachmentDiscarded", err)
 	}
 	if err := s.MarkChatAttachmentReclaimed(ctx, session, leasedDropped, histClock.Add(4*time.Second)); err != nil {
@@ -169,7 +169,7 @@ func TestChatAttachmentLeaseClaimRefusesAcceptance(t *testing.T) {
 	if claimed, err := s.ClaimChatAttachmentLease(ctx, session, leasedDropped, histClock.Add(5*time.Second)); err != nil || claimed {
 		t.Fatalf("claim after reclaim = %v, %v", claimed, err)
 	}
-	mention := domain.ConversationMessage{ID: "m2", Text: "why did git status list .ao/attachments/" + leasedDropped + "?", Origin: domain.MessageOriginHuman}
+	mention := domain.ConversationMessage{ID: "m2", Text: "why did git status list .delegient/attachments/" + leasedDropped + "?", Origin: domain.MessageOriginHuman}
 	if _, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", mention, "turn-2", histClock.Add(6*time.Second)); err != nil {
 		t.Fatalf("a mention of a reclaimed file was refused: %v", err)
 	}
@@ -235,7 +235,7 @@ func TestChatAttachmentFailedHoldKeepsFileAcceptedMeanwhile(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	msg := domain.ConversationMessage{ID: "m1", Text: ".ao/attachments/" + leasedSent, Origin: domain.MessageOriginHuman}
+	msg := domain.ConversationMessage{ID: "m1", Text: ".delegient/attachments/" + leasedSent, Origin: domain.MessageOriginHuman}
 	if _, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", msg, "turn-1", histClock.Add(time.Second)); err != nil {
 		t.Fatal(err)
 	}

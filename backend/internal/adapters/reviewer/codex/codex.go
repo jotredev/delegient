@@ -126,11 +126,11 @@ func codexReadOnlyArgs(inv ports.ReviewInvocation) ([]string, error) {
 	// Shell commands inherit only Codex's core environment by default. Preserve
 	// the AO location overrides the reviewer needs to submit to this daemon.
 	values := map[string]string{
-		"AO_PORT":     os.Getenv("AO_PORT"),
-		"AO_DATA_DIR": firstNonEmpty(inv.DataDir, os.Getenv("AO_DATA_DIR")),
-		"AO_RUN_FILE": firstNonEmpty(inv.RunFilePath, os.Getenv("AO_RUN_FILE")),
+		"DELEGIENT_PORT":     os.Getenv("DELEGIENT_PORT"),
+		"DELEGIENT_DATA_DIR": firstNonEmpty(inv.DataDir, os.Getenv("DELEGIENT_DATA_DIR")),
+		"DELEGIENT_RUN_FILE": firstNonEmpty(inv.RunFilePath, os.Getenv("DELEGIENT_RUN_FILE")),
 	}
-	for _, name := range []string{"AO_PORT", "AO_DATA_DIR", "AO_RUN_FILE"} {
+	for _, name := range []string{"DELEGIENT_PORT", "DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE"} {
 		value := values[name]
 		if value == "" {
 			continue

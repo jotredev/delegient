@@ -856,7 +856,7 @@ func (p *Plugin) sessionCommand(ctx context.Context, cfg ports.LaunchConfig, con
 }
 
 // newSessionTitle records a fresh native title for an AO launch. The random
-// suffix keeps titles unique when several AO data directories share one
+// suffix keeps titles unique when several Delegient data directoryectories share one
 // Hermes home and reuse session IDs.
 func newSessionTitle(data, id string) (string, error) {
 	suffix := make([]byte, 6)
@@ -1186,7 +1186,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 			cfg.Env[name] = ""
 		}
 	}
-	original, exists := cfg.Env["AO_HERMES_ORIGINAL_EPHEMERAL"]
+	original, exists := cfg.Env["DELEGIENT_HERMES_ORIGINAL_EPHEMERAL"]
 	if !exists {
 		original = cfg.Env["HERMES_EPHEMERAL_SYSTEM_PROMPT"]
 	}
@@ -1202,7 +1202,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 			return fmt.Errorf("hermes: native instruction configuration has a non-text value (YAML 1.1 reads yes, on, ~ or numbers as non-strings); quote it in config.yaml")
 		}
 	}
-	cfg.Env["AO_HERMES_ORIGINAL_EPHEMERAL"] = original
+	cfg.Env["DELEGIENT_HERMES_ORIGINAL_EPHEMERAL"] = original
 	instructions := cfg.SystemPrompt
 	if instructions == "" && cfg.SystemPromptFile != "" {
 		b, err := os.ReadFile(cfg.SystemPromptFile)
@@ -1215,7 +1215,7 @@ func (*Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig)
 		return err
 	}
 	// The AO original-prompt entry carries a second copy of the native text.
-	if len("AO_HERMES_ORIGINAL_EPHEMERAL=")+len(original)+1 > maxEnvString() {
+	if len("DELEGIENT_HERMES_ORIGINAL_EPHEMERAL=")+len(original)+1 > maxEnvString() {
 		return fmt.Errorf("hermes: standing instructions exceed process environment limit")
 	}
 	if instructions != "" {
@@ -1428,7 +1428,7 @@ func ComposeEphemeralPrompt(original, instructions string) (string, error) {
 
 // OriginalEphemeralPrompt resolves the persona text Hermes would apply before
 // AO's instructions: an explicit ephemeral prompt — preserved through
-// AO_HERMES_ORIGINAL_EPHEMERAL by the hook-config path, or set as an explicit
+// DELEGIENT_HERMES_ORIGINAL_EPHEMERAL by the hook-config path, or set as an explicit
 // session-env HERMES_EPHEMERAL_SYSTEM_PROMPT, both of which Hermes reads ahead
 // of its configuration — and only when neither exists the config.yaml overlay
 // that NativeEphemeralOverlay renders. A value merely inherited from the
@@ -1436,7 +1436,7 @@ func ComposeEphemeralPrompt(original, instructions string) (string, error) {
 // instructions must not leak from the shell/CI environment into every session
 // (the #6536 boundary, TestStandingInstructionsIgnoreDaemonEphemeralPrompt).
 func OriginalEphemeralPrompt(env map[string]string) (string, error) {
-	if original, ok := env["AO_HERMES_ORIGINAL_EPHEMERAL"]; ok && original != "" {
+	if original, ok := env["DELEGIENT_HERMES_ORIGINAL_EPHEMERAL"]; ok && original != "" {
 		return original, nil
 	}
 	if original := env["HERMES_EPHEMERAL_SYSTEM_PROMPT"]; original != "" {

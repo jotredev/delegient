@@ -13,11 +13,11 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-// Run with AO_LIVE_QWEN_ACP=1. Covers resume and interrupt against the local
+// Run with DELEGIENT_LIVE_QWEN_ACP=1. Covers resume and interrupt against the local
 // Qwen Code account. CI never depends on this.
 func TestLiveQwenACPResumeAndInterrupt(t *testing.T) {
-	if os.Getenv("AO_LIVE_QWEN_ACP") != "1" {
-		t.Skip("set AO_LIVE_QWEN_ACP=1 to run against the local Qwen Code account")
+	if os.Getenv("DELEGIENT_LIVE_QWEN_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_QWEN_ACP=1 to run against the local Qwen Code account")
 	}
 
 	driver := New(qwen.New(), nil)
@@ -34,7 +34,7 @@ func TestLiveQwenACPResumeAndInterrupt(t *testing.T) {
 	}
 	waitReady(ctx, t, conversation)
 
-	token := "AO_QWEN_RESUME_TOKEN"
+	token := "DELEGIENT_QWEN_RESUME_TOKEN"
 	answer := sendAndWait(ctx, t, conversation, "live-resume-1",
 		"Reply with exactly: "+token, false)
 	if !strings.Contains(answer, token) {

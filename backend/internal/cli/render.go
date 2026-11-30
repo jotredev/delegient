@@ -69,9 +69,9 @@ func newRenderCommand(ctx *commandContext) *cobra.Command {
 }
 
 func renderSessionID() (string, error) {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", usageError{errors.New("ao render must run inside an Orchestrator chat session (AO_SESSION_ID is not set)")}
+		return "", usageError{errors.New("ao render must run inside an Orchestrator chat session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	return sessionID, nil
 }
@@ -218,7 +218,7 @@ func writeRenderCheckScreenshot(encoded, target string) (string, error) {
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return "", err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(abs), ".ao-render-check-*.png")
+	tmp, err := os.CreateTemp(filepath.Dir(abs), ".delegient-render-check-*.png")
 	if err != nil {
 		return "", err
 	}

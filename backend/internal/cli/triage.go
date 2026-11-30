@@ -56,7 +56,7 @@ func newTriageCommand(c *commandContext) *cobra.Command {
 				return err
 			}
 			if c.deps.ResolveAgentBinary != nil {
-				if !slices.Contains([]string{"off", "false", "0", "no"}, strings.ToLower(strings.TrimSpace(os.Getenv("AO_MANAGED_HARNESS_INSTALLS")))) {
+				if !slices.Contains([]string{"off", "false", "0", "no"}, strings.ToLower(strings.TrimSpace(os.Getenv("DELEGIENT_MANAGED_HARNESS_INSTALLS")))) {
 					binaryutil.SetManagedBinDir(filepath.Join(data, "harnesses", "bin"))
 					defer binaryutil.SetManagedBinDir("")
 				}

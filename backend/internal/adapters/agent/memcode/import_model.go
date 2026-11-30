@@ -13,7 +13,7 @@ import (
 )
 
 const memcodeWorkspaceConfig = ".memcode/config.json"
-const importedSolPinEnv = "AO_MEMCODE_IMPORTED_SOL_PIN"
+const importedSolPinEnv = "DELEGIENT_MEMCODE_IMPORTED_SOL_PIN"
 
 // The caller is GetAgentHooks, whose WorkspacePath is the AO launch workspace,
 // only for an imported Sol session after its history has moved there. Never use the source/import root or
@@ -73,7 +73,7 @@ func pinMemcodeSol(ctx context.Context, workspace string) error {
 	if len(data) > 1<<20 {
 		return errors.New("memcode workspace model config exceeds read budget")
 	}
-	temp := ".memcode/.ao-model-" + rand.Text()
+	temp := ".memcode/.delegient-model-" + rand.Text()
 	f, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err

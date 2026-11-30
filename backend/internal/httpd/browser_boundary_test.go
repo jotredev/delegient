@@ -292,9 +292,9 @@ func TestBrowserBoundaryPreviewHostsCannotDispatchAPI(t *testing.T) {
 // The separate Electron process uses Chromium's real headers for app://renderer
 // and hostile documents. Optional locally; the frontend workflow enables it.
 func TestBrowserBoundaryElectron(t *testing.T) {
-	electronBinary := os.Getenv("AO_BOUNDARY_ELECTRON")
+	electronBinary := os.Getenv("DELEGIENT_BOUNDARY_ELECTRON")
 	if electronBinary == "" {
-		t.Skip("set AO_BOUNDARY_ELECTRON to the installed Electron executable")
+		t.Skip("set DELEGIENT_BOUNDARY_ELECTRON to the installed Electron executable")
 	}
 	shells := &boundaryShells{}
 	source := &boundarySource{}
@@ -356,10 +356,10 @@ func TestBrowserBoundaryElectron(t *testing.T) {
 		args = append([]string{"--no-sandbox", "--disable-gpu"}, args...)
 	}
 	cmd := exec.CommandContext(ctx, electronBinary, args...)
-	cmd.Env = append(os.Environ(), "AO_BOUNDARY_URL="+srv.URL, "AO_BOUNDARY_DATA="+t.TempDir(), "ELECTRON_RUN_AS_NODE=")
+	cmd.Env = append(os.Environ(), "DELEGIENT_BOUNDARY_URL="+srv.URL, "DELEGIENT_BOUNDARY_DATA="+t.TempDir(), "ELECTRON_RUN_AS_NODE=")
 	output, err := cmd.CombinedOutput()
 	t.Logf("Electron: %s", output)
-	if err != nil || !strings.Contains(string(output), "AO_BOUNDARY_RESULT:0") {
+	if err != nil || !strings.Contains(string(output), "DELEGIENT_BOUNDARY_RESULT:0") {
 		t.Fatalf("Electron compatibility failed: %v", err)
 	}
 	if shells.opened.Load() != 1 || source.attached.Load() != 1 {

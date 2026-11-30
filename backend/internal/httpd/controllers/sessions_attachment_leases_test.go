@@ -52,7 +52,7 @@ func leasingServer(t *testing.T, svc controllers.SessionService) *httptest.Serve
 // route keeps files until the session is deleted, exactly as before.
 func TestStageAttachmentsLeasesOnlyDraftFiles(t *testing.T) {
 	svc := &leasingSessionService{fakeSessionService: newFakeSessionService()}
-	svc.stagedPaths = []string{".ao/attachments/attachment-ab12cd34ef.png"}
+	svc.stagedPaths = []string{".delegient/attachments/attachment-ab12cd34ef.png"}
 	srv := leasingServer(t, svc)
 
 	if body, status, _ := doRequest(t, srv, http.MethodPost, "/api/v1/sessions/ao-1/attachments", pngBody(1)); status != http.StatusCreated {
@@ -72,19 +72,19 @@ func TestStageAttachmentsLeasesOnlyDraftFiles(t *testing.T) {
 
 func TestUpdateAttachmentLeases(t *testing.T) {
 	svc := &leasingSessionService{fakeSessionService: newFakeSessionService()}
-	svc.missing = []string{".ao/attachments/attachment-gone.png"}
+	svc.missing = []string{".delegient/attachments/attachment-gone.png"}
 	srv := leasingServer(t, svc)
 
 	body, status, _ := doRequest(t, srv, http.MethodPost, "/api/v1/sessions/ao-1/attachments/leases",
-		`{"release":[".ao/attachments/attachment-a.png"],"renew":[".ao/attachments/attachment-gone.png"]}`)
+		`{"release":[".delegient/attachments/attachment-a.png"],"renew":[".delegient/attachments/attachment-gone.png"]}`)
 	if status != http.StatusOK {
 		t.Fatalf("status = %d (%s)", status, body)
 	}
-	if !strings.Contains(string(body), `"missing":[".ao/attachments/attachment-gone.png"]`) {
+	if !strings.Contains(string(body), `"missing":[".delegient/attachments/attachment-gone.png"]`) {
 		t.Fatalf("body = %s", body)
 	}
-	if !reflect.DeepEqual(svc.release, []string{".ao/attachments/attachment-a.png"}) ||
-		!reflect.DeepEqual(svc.renew, []string{".ao/attachments/attachment-gone.png"}) {
+	if !reflect.DeepEqual(svc.release, []string{".delegient/attachments/attachment-a.png"}) ||
+		!reflect.DeepEqual(svc.renew, []string{".delegient/attachments/attachment-gone.png"}) {
 		t.Fatalf("service got release=%v renew=%v", svc.release, svc.renew)
 	}
 

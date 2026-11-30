@@ -31,7 +31,7 @@ func IsLidHelperUpgrade(err error) bool { return errors.Is(err, errLidHelperUpgr
 var errLidHelperUpgrade = errors.New("registered wake helper is incompatible; open the lid, turn closed-lid wake off in every Orchestrator instance and wait for recovery to finish, then run in Terminal: launchctl bootout gui/$(id -u)/com.aoagents.mobile-wake; turn closed-lid wake on again")
 
 // LidAwake is a lease client for the independent, launchd-owned coordinator.
-// Default-data AO instances for this login share ~/.ao/data/wake. Custom data
+// Default-data AO instances for this login share ~/.delegient/data/wake. Custom data
 // roots cannot enable host control, which would break isolation.
 type LidAwake struct {
 	mu                     sync.Mutex
@@ -95,7 +95,7 @@ func NewLidAwake(pid int, binary, dataDir string) *LidAwake {
 	}
 	// Host power is global. Scratch/custom data roots must not install or
 	// join the production coordinator; independent roots cannot own that bit.
-	if filepath.Clean(dataDir) != filepath.Join(home, ".ao", "data") {
+	if filepath.Clean(dataDir) != filepath.Join(home, ".delegient", "data") {
 		l.reason = "isolated_data_dir"
 		return l
 	}
@@ -455,7 +455,7 @@ func (l *LidAwake) checkRegisteredHelper(ctx context.Context) error {
 	if err != nil {
 		if os.IsNotExist(err) {
 			// The label may still belong to a coordinator using the legacy
-			// ~/.ao/wake layout. Never replace it while it could own leases.
+			// ~/.delegient/wake layout. Never replace it while it could own leases.
 			return fmt.Errorf("registered wake helper metadata is missing: %w", errLidHelperUpgrade)
 		}
 		return err

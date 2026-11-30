@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/statemigrate"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/gen"
 )
 
@@ -222,6 +223,13 @@ func NewStore(writeDB, readDB *sql.DB) *Store {
 		qr:      gen.New(utcTimes{readDB}),
 		writeMu: newContextMutex(),
 	}
+}
+
+// RewriteLegacyPaths migrates old home-directory prefixes inside this store's
+// SQLite database. It runs once during daemon startup before services read the
+// persisted paths.
+func (s *Store) RewriteLegacyPaths(ctx context.Context, oldRoot, newRoot string) error {
+	return statemigrate.RewriteDatabasePaths(ctx, s.writeDB, oldRoot, newRoot)
 }
 
 // StartTimestampRepair lets health and readers run while legacy timestamps are

@@ -376,7 +376,7 @@ func TestNativeConversationExistsRequiresPersistedSessionFile(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("PI_CODING_AGENT_DIR", dir)
 	id := "01a08c38-8b17-728d-acf2-60c5d9d84851"
-	sessionDir := filepath.Join(dir, "sessions", "-.ao-dev-data-worktrees-scratch-workers-scratch-3")
+	sessionDir := filepath.Join(dir, "sessions", "-.delegient-dev-data-worktrees-scratch-workers-scratch-3")
 	if err := os.MkdirAll(sessionDir, 0o750); err != nil {
 		t.Fatal(err)
 	}

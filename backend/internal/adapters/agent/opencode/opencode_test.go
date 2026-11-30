@@ -734,8 +734,8 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	if strings.Contains(body, `return ["sh", "-c"`) {
 		t.Fatalf("installed plugin still requires a POSIX shell:\n%s", body)
 	}
-	if !strings.Contains(body, "AO_RUNTIME_LAUNCH_ID") {
-		t.Fatalf("installed plugin missing AO_RUNTIME_LAUNCH_ID reference:\n%s", body)
+	if !strings.Contains(body, "DELEGIENT_RUNTIME_LAUNCH_ID") {
+		t.Fatalf("installed plugin missing DELEGIENT_RUNTIME_LAUNCH_ID reference:\n%s", body)
 	}
 	// Guard against regressing back to subscribing to the deprecated/unreliable
 	// session.idle event (the quoted event string is how a `case` would name it;

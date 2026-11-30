@@ -803,7 +803,7 @@ func (b *BridgeService) SetKeepAwakeLid(on, lidClosed bool) (MobileStatusRespons
 		supported, _, reason := b.KeepAwake.LidStatus()
 		if !supported {
 			if reason == "isolated_data_dir" {
-				return MobileStatusResponse{}, errors.New("closed-lid wakefulness is disabled for custom or isolated AO_DATA_DIR directories; use the default ~/.ao/data directory to enable it")
+				return MobileStatusResponse{}, errors.New("closed-lid wakefulness is disabled for custom or isolated DELEGIENT_DATA_DIR directories; use the default ~/.delegient/data directory to enable it")
 			}
 			return MobileStatusResponse{}, errors.New("closed-lid wakefulness requires a supported Apple Silicon MacBook (macOS 13–27) and the desktop helper")
 		}

@@ -1160,8 +1160,8 @@ func TestListWorkspaceFilesHidesAOManagedStandaloneFiles(t *testing.T) {
 
 func TestListWorkspaceFilesHidesAOManagedStandaloneDirectoryContents(t *testing.T) {
 	workspace := t.TempDir()
-	writeWorkspaceFile(t, workspace, ".ao/.gitignore", aoManagedGitignoreSentinel+"\n/.gitignore\n/hooks\n")
-	writeWorkspaceFile(t, workspace, ".ao/hooks/run.sh", "#!/bin/sh\n")
+	writeWorkspaceFile(t, workspace, ".delegient/.gitignore", aoManagedGitignoreSentinel+"\n/.gitignore\n/hooks\n")
+	writeWorkspaceFile(t, workspace, ".delegient/hooks/run.sh", "#!/bin/sh\n")
 	writeWorkspaceFile(t, workspace, "notes.txt", "user work\n")
 	st := newFakeStore()
 	st.sessions["standalone-1"] = domain.SessionRecord{

@@ -22,7 +22,7 @@ const (
 
 // githubStatusService is the GitHub token service plus the username AO is
 // signed in as. The username comes from the SCM provider, which already
-// resolves it from the same sources the observer uses (AO_GITHUB_TOKEN, then
+// resolves it from the same sources the observer uses (DELEGIENT_GITHUB_TOKEN, then
 // the gh CLI), so a user signed in through gh has one without storing a token.
 type githubStatusService struct {
 	*githubpat.Service

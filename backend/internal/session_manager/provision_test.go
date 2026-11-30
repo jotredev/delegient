@@ -59,10 +59,10 @@ func TestSpawnEnvProjectVarsCannotOverrideInternal(t *testing.T) {
 		t.Fatalf("FOO = %q, want bar", env["FOO"])
 	}
 	if env[EnvSessionID] != "mer-1" {
-		t.Fatalf("AO_SESSION_ID = %q, want mer-1 (internal wins)", env[EnvSessionID])
+		t.Fatalf("DELEGIENT_SESSION_ID = %q, want mer-1 (internal wins)", env[EnvSessionID])
 	}
 	if env[EnvProjectID] != "mer" {
-		t.Fatalf("AO_PROJECT_ID = %q, want mer (internal wins)", env[EnvProjectID])
+		t.Fatalf("DELEGIENT_PROJECT_ID = %q, want mer (internal wins)", env[EnvProjectID])
 	}
 }
 
@@ -72,7 +72,7 @@ func TestSpawnEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) {
 		"buildMode":     "production",
 	}, true)
 	if _, ok := env["ao_session_id"]; ok {
-		t.Fatal("case variant of protected AO_SESSION_ID survived")
+		t.Fatal("case variant of protected DELEGIENT_SESSION_ID survived")
 	}
 	if env[EnvSessionID] != "mer-1" || env["buildMode"] != "production" {
 		t.Fatalf("environment = %v, want protected ID and untouched project variable spelling", env)
@@ -216,7 +216,7 @@ func TestRuntimeEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) 
 
 func TestRuntimeEnvPinsHooksToDaemonRunFile(t *testing.T) {
 	daemonRunFile := filepath.Join(t.TempDir(), "daemon-running.json")
-	t.Setenv("AO_RUN_FILE", filepath.Join(t.TempDir(), "inherited-wrong-daemon.json"))
+	t.Setenv("DELEGIENT_RUN_FILE", filepath.Join(t.TempDir(), "inherited-wrong-daemon.json"))
 	manager := &Manager{
 		dataDir:     "/data",
 		runFilePath: daemonRunFile,
@@ -224,10 +224,10 @@ func TestRuntimeEnvPinsHooksToDaemonRunFile(t *testing.T) {
 		logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{
-		"AO_RUN_FILE": "/project/cannot-redirect-hooks.json",
+		"DELEGIENT_RUN_FILE": "/project/cannot-redirect-hooks.json",
 	})
-	if got, want := env["AO_RUN_FILE"], daemonRunFile; got != want {
-		t.Fatalf("AO_RUN_FILE = %q, want daemon run-file %q", got, want)
+	if got, want := env["DELEGIENT_RUN_FILE"], daemonRunFile; got != want {
+		t.Fatalf("DELEGIENT_RUN_FILE = %q, want daemon run-file %q", got, want)
 	}
 }
 
@@ -1133,9 +1133,9 @@ func TestApplySymlinksRejectsParentTraversal(t *testing.T) {
 func TestRunPostCreate(t *testing.T) {
 	workspace := t.TempDir()
 	source := t.TempDir()
-	command := `printf '%s|%s|%s' "$PROJECT_TOKEN" "$AO_SOURCE_TREE_PATH" "$AO_WORKTREE_PATH" > out.txt`
+	command := `printf '%s|%s|%s' "$PROJECT_TOKEN" "$DELEGIENT_SOURCE_TREE_PATH" "$DELEGIENT_WORKTREE_PATH" > out.txt`
 	if runtime.GOOS == "windows" {
-		command = `echo %PROJECT_TOKEN%^|%AO_SOURCE_TREE_PATH%^|%AO_WORKTREE_PATH%> out.txt`
+		command = `echo %PROJECT_TOKEN%^|%DELEGIENT_SOURCE_TREE_PATH%^|%DELEGIENT_WORKTREE_PATH%> out.txt`
 	}
 	if err := runPostCreate(context.Background(), workspace, source, []string{command}, map[string]string{"PROJECT_TOKEN": "setup-value"}, nil); err != nil {
 		t.Fatalf("runPostCreate: %v", err)

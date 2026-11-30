@@ -11,7 +11,7 @@ func TestDaemonRequestsCarrySideScopeWithoutChangingMainRequests(t *testing.T) {
 	for _, sideID := range []string{"", "side-1"} {
 		t.Run("scope-"+sideID, func(t *testing.T) {
 			cfg := setConfigEnv(t)
-			t.Setenv("AO_SIDE_CONVERSATION_ID", sideID)
+			t.Setenv("DELEGIENT_SIDE_CONVERSATION_ID", sideID)
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if got := r.Header.Get("X-AO-Side-Conversation"); got != sideID {
 					t.Errorf("scope=%q want=%q", got, sideID)

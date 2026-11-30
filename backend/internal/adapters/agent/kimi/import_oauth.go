@@ -119,7 +119,7 @@ func (p *Plugin) CleanupWorkspace(ctx context.Context, cfg ports.WorkspaceHookCo
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	data, err := readKimiFile(ctx, root, ".ao-import.json", 1<<20)
+	data, err := readKimiFile(ctx, root, ".delegient-import.json", 1<<20)
 	if err != nil {
 		return err
 	}

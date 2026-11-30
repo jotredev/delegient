@@ -15,11 +15,11 @@ import (
 
 // The live tests drive AO's real driver against the user's own Copilot CLI,
 // account, and premium-request quota. Run them explicitly with
-// AO_LIVE_COPILOT_ACP=1; CI never depends on them.
+// DELEGIENT_LIVE_COPILOT_ACP=1; CI never depends on them.
 func requireLive(t *testing.T) {
 	t.Helper()
-	if os.Getenv("AO_LIVE_COPILOT_ACP") != "1" {
-		t.Skip("set AO_LIVE_COPILOT_ACP=1 to run against the local Copilot CLI account")
+	if os.Getenv("DELEGIENT_LIVE_COPILOT_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_COPILOT_ACP=1 to run against the local Copilot CLI account")
 	}
 }
 
@@ -193,7 +193,7 @@ func runTurnWith(ctx context.Context, t *testing.T, conversation ports.ChatConve
 					t.Fatalf("AcknowledgeProviderEvent: %v", err)
 				}
 			}
-			if os.Getenv("AO_LIVE_COPILOT_TRACE") == "1" && event.Kind != ports.ChatEventMessageDelta {
+			if os.Getenv("DELEGIENT_LIVE_COPILOT_TRACE") == "1" && event.Kind != ports.ChatEventMessageDelta {
 				t.Logf("event %s state=%s turn=%s err=%v", event.Kind, event.TurnState, event.ProviderTurnID, event.Err)
 			}
 			switch event.Kind {

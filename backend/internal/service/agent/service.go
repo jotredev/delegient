@@ -80,7 +80,7 @@ type Service struct {
 	cache              ports.AgentModelCatalogCache
 	discoverer         ports.AgentModelDiscoverer
 	modelDiscoveryDir  string
-	dataDir            string // the AO data directory local sessions launch from
+	dataDir            string // the Delegient data directory local sessions launch from
 	sessions           SessionUsageLookup
 	resolverMu         map[string]*sync.Mutex
 	modelCallMu        sync.Mutex

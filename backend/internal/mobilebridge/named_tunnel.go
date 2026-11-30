@@ -22,11 +22,11 @@ import (
 // signed-in device has linked has no digest and stays on a quick tunnel.
 type FixedTunnelSource struct {
 	ControlPlaneURL string
-	// StatePath is the Connect Mobile state (~/.ao/mobile/config.json), read
+	// StatePath is the Connect Mobile state (~/.delegient/mobile/config.json), read
 	// for the account token digest on every request: linking and unlinking
 	// change it while the daemon runs.
 	StatePath string
-	// CachePath keeps the last tunnel (~/.ao/mobile/named-tunnel.json), so the
+	// CachePath keeps the last tunnel (~/.delegient/mobile/named-tunnel.json), so the
 	// address survives AO Cloud being unreachable.
 	CachePath string
 }

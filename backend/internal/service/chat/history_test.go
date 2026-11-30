@@ -764,7 +764,7 @@ func newEditHarnessWithOptions(
 	ctrl, err := svc.Start(context.Background(), chatsvc.StartConfig{
 		SessionID: testSession, ProjectID: testProject, Kind: domain.KindWorker,
 		Harness: domain.HarnessCodex, WorkspacePath: workspace,
-		Env:          map[string]string{"AO_EDIT_TEST": "yes", "AO_BROWSER_CAPABILITY": "stale"},
+		Env:          map[string]string{"DELEGIENT_EDIT_TEST": "yes", "DELEGIENT_BROWSER_CAPABILITY": "stale"},
 		SystemPrompt: "preserved prompt", PrepareControllerEnv: prepare,
 		MCPServers: []ports.ChatMCPServerConfig{{Name: "ao", Type: "stdio", Command: "/opt/ao/bin/ao", Args: []string{"mcp"}}},
 	})
@@ -799,8 +799,8 @@ func TestEditAndBranchActivationRotateControllerCredentialsAfterStoppingSource(t
 			t.Fatalf("credential rotation %d ran while source state was %q", prepareCalls, expectedStopped.State())
 		}
 		return map[string]string{
-			"AO_EDIT_TEST":          "yes",
-			"AO_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", prepareCalls),
+			"DELEGIENT_EDIT_TEST":          "yes",
+			"DELEGIENT_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", prepareCalls),
 		}, nil
 	}
 	h, _, driver := newEditHarnessWithControllerEnv(t, true, prepare)
@@ -818,7 +818,7 @@ func TestEditAndBranchActivationRotateControllerCredentialsAfterStoppingSource(t
 		t.Fatalf("EditMessage: %v", err)
 	}
 	driver.mu.Lock()
-	if got := driver.startConfigs[len(driver.startConfigs)-1].Env["AO_BROWSER_CAPABILITY"]; got != "token-2" {
+	if got := driver.startConfigs[len(driver.startConfigs)-1].Env["DELEGIENT_BROWSER_CAPABILITY"]; got != "token-2" {
 		driver.mu.Unlock()
 		t.Fatalf("edited controller capability = %q, want token-2", got)
 	}
@@ -848,7 +848,7 @@ func TestEditAndBranchActivationRotateControllerCredentialsAfterStoppingSource(t
 	driver.mu.Lock()
 	lastResume := driver.resumeCalls[len(driver.resumeCalls)-1]
 	driver.mu.Unlock()
-	if got := lastResume.Env["AO_BROWSER_CAPABILITY"]; got != "token-3" {
+	if got := lastResume.Env["DELEGIENT_BROWSER_CAPABILITY"]; got != "token-3" {
 		t.Fatalf("activated controller capability = %q, want token-3", got)
 	}
 	mu.Lock()
@@ -882,7 +882,7 @@ func TestRepeatedEditRotatesCredentialsAgainstDurableControllerOwner(t *testing.
 			rotations = append(rotations, rotation{expected: expected, durable: record.ControllerOwner()})
 			mu.Unlock()
 		}
-		return map[string]string{"AO_BROWSER_CAPABILITY": "rotated"}, nil
+		return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": "rotated"}, nil
 	}
 	h, _, driver := newEditHarnessWithControllerEnv(t, false, prepare)
 	mu.Lock()
@@ -1896,7 +1896,7 @@ func TestEditMessageForksBeforeMiddlePromptAndReusesStoredContent(t *testing.T) 
 	driver.mu.Lock()
 	starts := append([]ports.ChatStartConfig(nil), driver.startConfigs...)
 	driver.mu.Unlock()
-	if len(resumes) != 1 || resumes[0].WorkspacePath == "" || resumes[0].Env["AO_EDIT_TEST"] != "yes" ||
+	if len(resumes) != 1 || resumes[0].WorkspacePath == "" || resumes[0].Env["DELEGIENT_EDIT_TEST"] != "yes" ||
 		resumes[0].SystemPrompt != "preserved prompt" || resumes[0].ProviderScopeID == "" ||
 		len(starts) != 1 || resumes[0].ProviderScopeID != starts[0].ProviderScopeID {
 		t.Fatalf("resume config = %#v", resumes)
@@ -3023,7 +3023,7 @@ func TestEditLaterTurnReplaysEarlierFileCapture(t *testing.T) {
 	h, _, driver := newEditHarness(t, true)
 	ctx := context.Background()
 	n := 2
-	ref := ports.ChatFileReference{ID: "earlier-code", SessionID: string(testSession), Path: "deleted-demo.ts", Source: ports.ChatFileReferenceSource{Kind: "workspace"}, Side: "file", Line: 2, EndLine: 2, Lines: []ports.ChatFileReferenceLine{{Kind: "context", OldNo: &n, NewNo: &n, Text: "AO_CAPTURE_ORCHID_742"}}}
+	ref := ports.ChatFileReference{ID: "earlier-code", SessionID: string(testSession), Path: "deleted-demo.ts", Source: ports.ChatFileReferenceSource{Kind: "workspace"}, Side: "file", Line: 2, EndLine: 2, Lines: []ports.ChatFileReferenceLine{{Kind: "context", OldNo: &n, NewNo: &n, Text: "DELEGIENT_CAPTURE_ORCHID_742"}}}
 	first, err := h.svc.Send(ctx, testSession, ports.ChatUserMessage{Text: "Reply only ACK", Origin: domain.MessageOriginHuman, Content: []ports.ChatContent{{Type: "file_reference", FileReference: &ref}}})
 	if err != nil {
 		t.Fatal(err)
@@ -3062,7 +3062,7 @@ func TestEditLaterTurnReplaysEarlierFileCapture(t *testing.T) {
 			replay += block.Text
 		}
 	}
-	if strings.Count(replay, "AO_CAPTURE_ORCHID_742") != 1 || !strings.Contains(replay, `deleted-demo.ts\"#L2-L2`) {
+	if strings.Count(replay, "DELEGIENT_CAPTURE_ORCHID_742") != 1 || !strings.Contains(replay, `deleted-demo.ts\"#L2-L2`) {
 		t.Fatalf("lost earlier durable capture: %s", replay)
 	}
 }

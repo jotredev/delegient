@@ -22,7 +22,7 @@ import (
 // Running the real preparer through its command boundary also tests that its
 // read-only connection observes publication before the S2 checkpoint fails.
 func TestKiloImportCheckpointCommand(t *testing.T) {
-	if os.Getenv("AO_KILO_CHECKPOINT_HELPER") != "1" {
+	if os.Getenv("DELEGIENT_KILO_CHECKPOINT_HELPER") != "1" {
 		return
 	}
 	args := os.Args
@@ -33,7 +33,7 @@ func TestKiloImportCheckpointCommand(t *testing.T) {
 		t.Fatal("missing synthetic CLI command")
 	}
 	args = args[1:]
-	root := os.Getenv("AO_KILO_CHECKPOINT_ROOT")
+	root := os.Getenv("DELEGIENT_KILO_CHECKPOINT_ROOT")
 	log, err := os.OpenFile(filepath.Join(root, "commands"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
@@ -93,7 +93,7 @@ func TestKiloImportCheckpointCommand(t *testing.T) {
 				}
 			}
 		}
-		if source := os.Getenv("AO_KILO_CHECKPOINT_SOURCE"); source != "" {
+		if source := os.Getenv("DELEGIENT_KILO_CHECKPOINT_SOURCE"); source != "" {
 			if _, err := db.Exec(`INSERT INTO message (id,session_id,time_created,data) VALUES ('msg_source_only',?,1700000002000,'{"role":"user"}')`, source); err != nil {
 				t.Fatal(err)
 			}
@@ -160,8 +160,8 @@ func testKiloPreparedArchiveRecovery(t *testing.T, failure string) {
 	for _, key := range []string{"KILO_WORKSPACE_ID", "OPENCODE_WORKSPACE_ID", "KILO_DB"} {
 		t.Setenv(key, "")
 	}
-	t.Setenv("AO_KILO_CHECKPOINT_HELPER", "1")
-	t.Setenv("AO_KILO_CHECKPOINT_ROOT", root)
+	t.Setenv("DELEGIENT_KILO_CHECKPOINT_HELPER", "1")
+	t.Setenv("DELEGIENT_KILO_CHECKPOINT_ROOT", root)
 	binary, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
@@ -176,7 +176,7 @@ func testKiloPreparedArchiveRecovery(t *testing.T, failure string) {
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 	source, message, part := "ses_"+strings.Repeat("a", 26), "msg_"+strings.Repeat("b", 26), "prt_"+strings.Repeat("c", 26)
-	t.Setenv("AO_KILO_CHECKPOINT_SOURCE", source)
+	t.Setenv("DELEGIENT_KILO_CHECKPOINT_SOURCE", source)
 	export := fmt.Sprintf(`{"info":{"id":%q,"directory":"/source"},"messages":[{"info":{"id":%q,"sessionID":%q,"role":"user"},"parts":[{"id":%q,"sessionID":%q,"messageID":%q,"type":"text","text":"checkpoint recovery marker"}]}]}`, source, message, source, part, source, message)
 	if err := os.WriteFile(filepath.Join(root, "export.json"), []byte(export), 0o600); err != nil {
 		t.Fatal(err)

@@ -98,7 +98,7 @@ let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", chunk => { input += chunk; });
 process.stdin.on("end", () => {
-  fs.appendFileSync(process.env.AO_TEST_CAPTURE, JSON.stringify({args: process.argv.slice(2), source: process.env.PI_EVENT_SOURCE, input}) + "\n");
+  fs.appendFileSync(process.env.DELEGIENT_TEST_CAPTURE, JSON.stringify({args: process.argv.slice(2), source: process.env.PI_EVENT_SOURCE, input}) + "\n");
 });
 `), 0o755); err != nil {
 				t.Fatal(err)
@@ -131,7 +131,7 @@ await handlers.get("session_shutdown")({ reason: "quit" }, ctx);
 				t.Fatal(err)
 			}
 			cmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
-			cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "AO_TEST_CAPTURE="+capturePath)
+			cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "DELEGIENT_TEST_CAPTURE="+capturePath)
 			output, err := cmd.CombinedOutput()
 			if err != nil {
 				t.Fatalf("Pi extension harness failed: %v\n%s", err, output)

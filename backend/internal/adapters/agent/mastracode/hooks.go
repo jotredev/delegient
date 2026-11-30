@@ -276,7 +276,7 @@ func nativeStatePath(dataDir, sessionID string) string {
 
 func writeNativeState(dataDir, sessionID, workspace string, state nativeState) error {
 	if !filepath.IsAbs(dataDir) || sessionID == "" || sessionID == "." || sessionID == ".." || filepath.Base(sessionID) != sessionID {
-		return errors.New("mastra-code requires an absolute AO data directory and a session ID")
+		return errors.New("mastra-code requires an absolute Delegient data directory and a session ID")
 	}
 	durable := nativeStatePath(dataDir, sessionID)
 	if err := os.MkdirAll(filepath.Dir(durable), 0o700); err != nil {
@@ -322,7 +322,7 @@ if (names[event]) spawnSync("ao", ["hooks", "mastra-code", names[event]], {input
 const pluginWitnessSource = `import fs from "node:fs";
 let identityObserver;
 function observeNativeIdentity(context, instructions) {
-  const path = process.env.AO_MASTRA_RECEIPT_PATH;
+  const path = process.env.DELEGIENT_MASTRA_RECEIPT_PATH;
   if (!path || identityObserver) return;
   const canonical = value => { try { return fs.realpathSync(value); } catch { return value; } };
   const workspace = canonical(context.cwd);
@@ -348,7 +348,7 @@ function observeNativeIdentity(context, instructions) {
         await session.state.set({pluginInstructions:next});
       }
       if (nativeId !== session.thread.getId()) return;
-      const receipt = {nativeId, cwd:process.cwd(), generation:process.env.AO_RUNTIME_LAUNCH_ID};
+      const receipt = {nativeId, cwd:process.cwd(), generation:process.env.DELEGIENT_RUNTIME_LAUNCH_ID};
       fs.writeFileSync(path+".tmp", JSON.stringify(receipt), {mode:0o600});
       fs.renameSync(path+".tmp", path);
     };

@@ -5623,7 +5623,7 @@ func TestServiceLiveReconnectSkipsSettledHistoryBarrier(t *testing.T) {
 		WorkspacePath: t.TempDir(), ProviderConversationID: "thread-1",
 		PrepareControllerEnv: func(context.Context, domain.SessionControllerOwner) (map[string]string, error) {
 			prepareCalls.Add(1)
-			return map[string]string{"AO_BROWSER_CAPABILITY": "rotated"}, nil
+			return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": "rotated"}, nil
 		},
 	}); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -5854,7 +5854,7 @@ func TestConcurrentReconcileAndResumeShareOneCredentialedControllerLaunch(t *tes
 	var ids atomic.Int32
 	prepare := func(context.Context, domain.SessionControllerOwner) (map[string]string, error) {
 		call := prepared.Add(1)
-		return map[string]string{"AO_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", call)}, nil
+		return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", call)}, nil
 	}
 	svc := chatsvc.New(chatsvc.Options{
 		Store: st, Sessions: st, Drivers: fakeRegistry{driver: driver},
@@ -5863,7 +5863,7 @@ func TestConcurrentReconcileAndResumeShareOneCredentialedControllerLaunch(t *tes
 	t.Cleanup(func() { _ = svc.Stop(context.Background(), testSession) })
 	cfg := chatsvc.StartConfig{
 		SessionID: testSession, ProjectID: testProject, Harness: domain.HarnessCodex,
-		WorkspacePath: t.TempDir(), Env: map[string]string{"AO_BROWSER_CAPABILITY": "stale"},
+		WorkspacePath: t.TempDir(), Env: map[string]string{"DELEGIENT_BROWSER_CAPABILITY": "stale"},
 		PrepareControllerEnv: prepare,
 	}
 	type startResult struct {
@@ -5901,7 +5901,7 @@ func TestConcurrentReconcileAndResumeShareOneCredentialedControllerLaunch(t *tes
 	if got := providerStarts.Load(); got != 1 {
 		t.Fatalf("provider starts = %d, want 1", got)
 	}
-	if got := launchedEnv["AO_BROWSER_CAPABILITY"]; got != "token-1" {
+	if got := launchedEnv["DELEGIENT_BROWSER_CAPABILITY"]; got != "token-1" {
 		t.Fatalf("provider capability = %q, want token-1", got)
 	}
 }

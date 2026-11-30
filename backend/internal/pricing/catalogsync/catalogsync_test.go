@@ -178,7 +178,7 @@ func TestBuildDeduplicatesIdenticalOptionalRates(t *testing.T) {
 // Break caught: trusting an in-range int64 exponent could make normalization
 // panic or attempt an enormous allocation while expanding scientific notation.
 func TestNormalizeDecimalRejectsUnboundedScientificExponent(t *testing.T) {
-	const helperEnv = "AO_CATALOGSYNC_HUGE_EXPONENT_HELPER"
+	const helperEnv = "DELEGIENT_CATALOGSYNC_HUGE_EXPONENT_HELPER"
 	if os.Getenv(helperEnv) == "1" {
 		if _, err := normalizeDecimal("1e9223372036854775807"); err == nil {
 			os.Exit(2)

@@ -34,7 +34,7 @@ import (
 var aoBin string
 
 func TestMain(m *testing.M) {
-	if os.Getenv("AO_CLI_BATCH_HELPER") == "1" {
+	if os.Getenv("DELEGIENT_CLI_BATCH_HELPER") == "1" {
 		os.Exit(m.Run())
 	}
 	dir, err := os.MkdirTemp("", "ao-e2e-bin")
@@ -75,13 +75,13 @@ func newEnv(t *testing.T) env {
 }
 
 // environ builds the child env: the ambient environment with every inherited
-// AO_* var stripped (so a real daemon's AO_PORT can't leak in) plus our isolated
-// settings. portOverride, when non-empty, replaces the numeric AO_PORT — used to
+// DELEGIENT_* var stripped (so a real daemon's DELEGIENT_PORT can't leak in) plus our isolated
+// settings. portOverride, when non-empty, replaces the numeric DELEGIENT_PORT — used to
 // inject an invalid value.
 func (e env) environ(portOverride string) []string {
 	out := make([]string, 0, len(os.Environ())+3)
 	for _, kv := range os.Environ() {
-		if strings.HasPrefix(kv, "AO_") {
+		if strings.HasPrefix(kv, "DELEGIENT_") {
 			continue
 		}
 		if strings.HasPrefix(kv, "GITHUB_TOKEN=") || strings.HasPrefix(kv, "GH_TOKEN=") || strings.HasPrefix(kv, "GH_CONFIG_DIR=") {
@@ -93,7 +93,7 @@ func (e env) environ(portOverride string) []string {
 	if portOverride != "" {
 		port = portOverride
 	}
-	return append(out, "AO_RUN_FILE="+e.runFile, "AO_DATA_DIR="+e.dataDir, "AO_PORT="+port, "GH_CONFIG_DIR="+filepath.Join(e.dataDir, "gh-config"), "AO_TELEMETRY_REMOTE=off")
+	return append(out, "DELEGIENT_RUN_FILE="+e.runFile, "DELEGIENT_DATA_DIR="+e.dataDir, "DELEGIENT_PORT="+port, "GH_CONFIG_DIR="+filepath.Join(e.dataDir, "gh-config"), "DELEGIENT_TELEMETRY_REMOTE=off")
 }
 
 func freePort(t *testing.T) int {
@@ -294,7 +294,7 @@ func TestE2E_ShutdownGuard(t *testing.T) {
 	mustContain(t, out, `"state": "ready"`)
 }
 
-// Two daemons share AO_DATA_DIR but have their own ports and run-files (issue
+// Two daemons share DELEGIENT_DATA_DIR but have their own ports and run-files (issue
 // #3716). The second must not open ao.db: it waits through the installer drain
 // and remaining capped shutdown stages, then exits 75. Once the owner stops,
 // it starts normally.
@@ -311,7 +311,7 @@ func TestE2E_SecondDaemonOnSameDataDir(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), wait+15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, aoBin, "daemon")
-	cmd.Env = append(second.environ(""), "AO_SHUTDOWN_TIMEOUT="+shutdownTimeout.String(), "AO_INSTALLER_SHUTDOWN_TIMEOUT="+installerTimeout.String())
+	cmd.Env = append(second.environ(""), "DELEGIENT_SHUTDOWN_TIMEOUT="+shutdownTimeout.String(), "DELEGIENT_INSTALLER_SHUTDOWN_TIMEOUT="+installerTimeout.String())
 	cmd.WaitDelay = 5 * time.Second
 	b, err := cmd.CombinedOutput()
 	out := string(b)
@@ -373,7 +373,7 @@ func TestE2E_ExitCodes(t *testing.T) {
 	}
 	// invalid config is a runtime error (1), not a usage error (2).
 	if _, code := e.runEnv(t, e.environ("notaport"), "status"); code != 1 {
-		t.Fatalf("invalid AO_PORT exit %d, want 1", code)
+		t.Fatalf("invalid DELEGIENT_PORT exit %d, want 1", code)
 	}
 }
 

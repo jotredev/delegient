@@ -123,7 +123,7 @@ func TestKimiReimportChangedSelectionPreservesEarlierBinding(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			proof, err := os.ReadFile(filepath.Join(first.ConfigDir, ".ao-import.json"))
+			proof, err := os.ReadFile(filepath.Join(first.ConfigDir, ".delegient-import.json"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -189,7 +189,7 @@ func TestKimiReimportChangedSelectionPreservesEarlierBinding(t *testing.T) {
 					t.Fatalf("reimport recreated earlier home: %v", err)
 				}
 			} else {
-				gotProof, err := os.ReadFile(filepath.Join(first.ConfigDir, ".ao-import.json"))
+				gotProof, err := os.ReadFile(filepath.Join(first.ConfigDir, ".delegient-import.json"))
 				if err != nil || !bytes.Equal(gotProof, proof) {
 					t.Fatal("reimport rewrote earlier session proof")
 				}
@@ -425,7 +425,7 @@ func TestKimiImportedRuntimeDoesNotPersistKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	env, imported, err := ImportedRuntimeEnv(t.Context(), ref.ConfigDir, r.DataDir, r.NativeSessionID, r.LaunchCWD, "", nil)
-	if err != nil || !imported || env["AO_KIMI_IMPORT_API_KEY"] != "synthetic-private-key" || env["KIMI_CODE_HOME"] != ref.ConfigDir {
+	if err != nil || !imported || env["DELEGIENT_KIMI_IMPORT_API_KEY"] != "synthetic-private-key" || env["KIMI_CODE_HOME"] != ref.ConfigDir {
 		t.Fatalf("import runtime: imported=%v err=%v", imported, err)
 	}
 	if err := filepath.WalkDir(ref.ConfigDir, func(path string, d os.DirEntry, err error) error {
@@ -530,7 +530,7 @@ func TestKimiRuntimeRefusesMissingProofAndOtherWorkspace(t *testing.T) {
 	if _, _, err := ImportedRuntimeEnv(t.Context(), ref.ConfigDir, r.DataDir, r.NativeSessionID, "/other-worktree", "", nil); err == nil {
 		t.Fatal("wrong workspace accepted")
 	}
-	if err := os.Remove(filepath.Join(ref.ConfigDir, ".ao-import.json")); err != nil {
+	if err := os.Remove(filepath.Join(ref.ConfigDir, ".delegient-import.json")); err != nil {
 		t.Fatal(err)
 	}
 	if _, imported, err := ImportedRuntimeEnv(t.Context(), ref.ConfigDir, r.DataDir, r.NativeSessionID, r.LaunchCWD, "", nil); !imported || err == nil {

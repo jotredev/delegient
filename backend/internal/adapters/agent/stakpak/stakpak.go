@@ -53,7 +53,7 @@ type Plugin struct {
 	// session list while a relaunch replaced the record cannot overwrite it.
 	// It also guards dataDir and launchEnvs.
 	recordMu sync.Mutex
-	// dataDir is the AO data dir from the latest launch or restore, for
+	// dataDir is the Delegient data directory from the latest launch or restore, for
 	// callers that ask about a conversation with a SessionRef that has none.
 	dataDir string
 	// launchEnvs holds the environment of each session's running process, in
@@ -325,7 +325,7 @@ func promptDigest(prompt string) string {
 
 // systemPromptFile returns the file passed to --system-prompt-file: AO's own
 // file when it holds the selected instructions, else those instructions
-// written under the AO data dir. Empty means no standing instructions.
+// written under the Delegient data directory. Empty means no standing instructions.
 func systemPromptFile(dataDir, sessionID, inline, file string) (string, error) {
 	if strings.TrimSpace(inline) == "" {
 		return "", nil
@@ -338,7 +338,7 @@ func systemPromptFile(dataDir, sessionID, inline, file string) (string, error) {
 		}
 	}
 	if strings.TrimSpace(dataDir) == "" || strings.TrimSpace(sessionID) == "" {
-		return "", errors.New("stakpak: a system prompt needs the AO data dir and session id")
+		return "", errors.New("stakpak: a system prompt needs the Delegient data directory and session id")
 	}
 	dir := sessionDir(dataDir, sessionID)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -351,7 +351,7 @@ func systemPromptFile(dataDir, sessionID, inline, file string) (string, error) {
 	return path, nil
 }
 
-// sessionDir holds AO-owned per-session Stakpak state under the AO data dir.
+// sessionDir holds AO-owned per-session Stakpak state under the Delegient data directory.
 func sessionDir(dataDir, sessionID string) string {
 	return filepath.Join(dataDir, "agents", adapterID, sessionID)
 }

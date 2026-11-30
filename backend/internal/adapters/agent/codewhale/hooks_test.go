@@ -103,7 +103,7 @@ func TestPrepareRuntimeLaunchWritesFencedOverlayAndResetsOutbox(t *testing.T) {
 	if err := os.WriteFile(outbox, []byte("stale\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"AO_RUNTIME_LAUNCH_ID": "launch-new", "AO_RUN_FILE": runPath, codewhaleHomeEnv: codewhaleHome}
+	env := map[string]string{"DELEGIENT_RUNTIME_LAUNCH_ID": "launch-new", "DELEGIENT_RUN_FILE": runPath, codewhaleHomeEnv: codewhaleHome}
 	if err := (&Plugin{}).PrepareRuntimeLaunch(context.Background(), ports.WorkspaceHookConfig{
 		DataDir: dataDir, SessionID: "proj-1", Env: env,
 	}); err != nil {
@@ -156,8 +156,8 @@ func TestLifecycleSavedSessionIDFlowsToExactRestoreCommand(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := map[string]string{
-		"AO_RUNTIME_LAUNCH_ID": "launch-7",
-		"AO_RUN_FILE":          runPath,
+		"DELEGIENT_RUNTIME_LAUNCH_ID": "launch-7",
+		"DELEGIENT_RUN_FILE":          runPath,
 		codewhaleHomeEnv:       codewhaleHome,
 	}
 	p := &Plugin{resolvedBinary: "/opt/codewhale"}

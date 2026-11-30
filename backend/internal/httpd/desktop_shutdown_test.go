@@ -27,7 +27,7 @@ func TestDesktopExitShutdownPolicy(t *testing.T) {
 		{name: "keep alive daemon preserves agents", owner: "persistent"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_OWNER", tc.owner)
+			t.Setenv("DELEGIENT_OWNER", tc.owner)
 			srv := &Server{cfg: config.Config{AppRunID: "run-1"}, shutdownRequested: make(chan struct{})}
 			if tc.replacement {
 				srv.RequestShutdown()
@@ -50,7 +50,7 @@ func TestDesktopExitShutdownPolicy(t *testing.T) {
 // same time. If teardown outlasts the supervisor grace, its callback must not
 // mark the replacement as a desktop exit.
 func TestSignalReplacementWinsOverLateSupervisorDrop(t *testing.T) {
-	t.Setenv("AO_OWNER", "app")
+	t.Setenv("DELEGIENT_OWNER", "app")
 	srv, err := NewWithDeps(config.Config{
 		Host:            "127.0.0.1",
 		ShutdownTimeout: 5 * time.Second,
@@ -94,7 +94,7 @@ func TestDesktopQuitRequiresCurrentAppOwner(t *testing.T) {
 		{name: "headless daemon", runID: "run-1"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_OWNER", tc.owner)
+			t.Setenv("DELEGIENT_OWNER", tc.owner)
 			srv := &Server{cfg: config.Config{AppRunID: "run-1"}, shutdownRequested: make(chan struct{})}
 			if got := srv.requestAgentShutdown(tc.runID); got != tc.want {
 				t.Fatalf("accepted = %v, want %v", got, tc.want)

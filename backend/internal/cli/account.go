@@ -273,7 +273,7 @@ func accountSessionID(args []string) (string, error) {
 	if len(args) > 0 && strings.TrimSpace(args[0]) != "" {
 		return strings.TrimSpace(args[0]), nil
 	}
-	if id := strings.TrimSpace(os.Getenv("AO_SESSION_ID")); id != "" {
+	if id := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")); id != "" {
 		return id, nil
 	}
 	return "", usageError{fmt.Errorf("pass a session id, or run inside an Orchestrator session")}

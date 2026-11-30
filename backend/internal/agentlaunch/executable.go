@@ -24,12 +24,12 @@ func Executable() (string, error) {
 }
 
 // UseStableExecutable makes Executable return <dataDir>/runtime/ao-current/ao
-// when this daemon runs from an AppImage (the desktop sets AO_APPIMAGE), and
+// when this daemon runs from an AppImage (the desktop sets DELEGIENT_APPIMAGE), and
 // points that link at the current mount. Every start moves it, so sessions
 // started before a restart keep reaching the running app's ao. Anywhere else
 // Executable returns this process's own path.
 func UseStableExecutable(dataDir string, getenv func(string) string) error {
-	if getenv("AO_APPIMAGE") == "" {
+	if getenv("DELEGIENT_APPIMAGE") == "" {
 		stableExecutable.Store(nil)
 		return nil
 	}
@@ -56,7 +56,7 @@ func swapSymlink(link, target string) error {
 	if _, err := rand.Read(suffix); err != nil {
 		return err
 	}
-	temp := filepath.Join(filepath.Dir(link), ".ao-link-"+hex.EncodeToString(suffix))
+	temp := filepath.Join(filepath.Dir(link), ".delegient-link-"+hex.EncodeToString(suffix))
 	if err := os.Symlink(target, temp); err != nil {
 		return err
 	}

@@ -583,7 +583,7 @@ func TestRestoreKeepsTheLaunchProfileWhenTheRestoreEnvironmentDropsIt(t *testing
 	if _, err := launchLikeAO(ctx, p, ports.LaunchConfig{DataDir: data, SessionID: "ao-1", WorkspacePath: ws, Env: map[string]string{"STAKPAK_PROFILE": "other"}}); err != nil {
 		t.Fatal(err)
 	}
-	restoreEnvironment := map[string]string{"AO_SESSION_ID": "ao-1"}
+	restoreEnvironment := map[string]string{"DELEGIENT_SESSION_ID": "ao-1"}
 	ref := ports.SessionRef{ID: "ao-1", WorkspacePath: ws, Metadata: map[string]string{ports.MetadataKeyAgentSessionID: nativeA}}
 	argv, ok, err := p.GetRestoreCommand(ctx, ports.RestoreConfig{DataDir: data, Session: ref, Env: restoreEnvironment})
 	if err != nil || !ok || !slices.Equal(argv, []string{bin, "--profile", "other", "--session", nativeA}) {

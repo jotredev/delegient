@@ -172,7 +172,7 @@ func TestSocketRejectsSymlinkRunDirectory(t *testing.T) {
 		t.Fatal("followed a symlink run directory")
 	}
 	if entries, err := os.ReadDir(target); err != nil || len(entries) != 0 {
-		t.Fatalf("wrote outside AO data directory: %v %v", entries, err)
+		t.Fatalf("wrote outside Delegient data directory: %v %v", entries, err)
 	}
 }
 

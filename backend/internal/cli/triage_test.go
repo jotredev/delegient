@@ -24,8 +24,8 @@ import (
 func triageTestDeps(t *testing.T) (Deps, *bytes.Buffer, string) {
 	t.Helper()
 	dir := t.TempDir()
-	t.Setenv("AO_DATA_DIR", dir)
-	t.Setenv("AO_RUN_FILE", filepath.Join(dir, "running.json"))
+	t.Setenv("DELEGIENT_DATA_DIR", dir)
+	t.Setenv("DELEGIENT_RUN_FILE", filepath.Join(dir, "running.json"))
 	out := &bytes.Buffer{}
 	return Deps{In: strings.NewReader(""), Out: out, Err: out, Now: func() time.Time { return time.Date(2026, 10, 20, 12, 34, 56, 0, time.UTC) }, LookPath: func(string) (string, error) { return "", exec.ErrNotFound }}, out, dir
 }
@@ -196,14 +196,14 @@ func TestTriageRedaction(t *testing.T) {
 		"?api_key=private&ok=yes", `{"token":"private"}`, `{'password':'private'}`,
 		`{"secret":"private\"escaped"}`, "Authorization: Basic private", "Authorization: Bearer private",
 		"Bearer private", "API_KEY=private", "sk-private", "ghp_12345678901234567890", "github_pat_12345678901234567890",
-		"/home/private/.ao", "pairing_code=private", "pairing code: private",
+		"/home/private/.delegient", "pairing_code=private", "pairing code: private",
 	} {
 		got := redactTriage(input, "/home/private")
 		if strings.Contains(got, "private") || got == input {
 			t.Errorf("%q => %q", input, got)
 		}
 	}
-	if got := redactTriage("/home/person/.ao/data", "/home/person"); got != "~/.ao/data" {
+	if got := redactTriage("/home/person/.delegient/data", "/home/person"); got != "~/.delegient/data" {
 		t.Fatal(got)
 	}
 }
@@ -229,18 +229,18 @@ func TestTriageRedactionCompleteValuesAndHomes(t *testing.T) {
 		{`https://token:private@host/path`, "", `https://***@host/path`},
 		{`https://user:pass@word@host/path`, "", `https://***@host/path`},
 		{`ssh://user@host/path`, "", `ssh://***@host/path`},
-		{`$HOME/.ao`, "", `~/.ao`},
-		{`/Users/alice/.ao`, "", `~/.ao`},
-		{`/home/alice/.ao`, "", `~/.ao`},
-		{`C:\Users\alice\.ao`, "", `~\.ao`},
-		{`C:\\Users\\alice\\.ao`, "", `~\\.ao`},
-		{`C:/Users/alice/.ao`, `C:\Users\alice`, `~/.ao`},
-		{`c:\users\ALICE\.ao`, `C:\Users\alice`, `~\.ao`},
-		{`c:\\users\\ALICE\\.ao`, `C:\Users\alice`, `~\\.ao`},
-		{`file:///Users/alice/.ao`, "", `file://~/.ao`},
-		{`file:///home/alice/.ao`, "", `file://~/.ao`},
-		{`file:///C:/Users/alice/.ao`, "", `file:///~/.ao`},
-		{`/custom/ALICE/.ao`, `/custom/alice`, `~/.ao`},
+		{`$HOME/.delegient`, "", `~/.delegient`},
+		{`/Users/alice/.delegient`, "", `~/.delegient`},
+		{`/home/alice/.delegient`, "", `~/.delegient`},
+		{`C:\Users\alice\.delegient`, "", `~\.delegient`},
+		{`C:\\Users\\alice\\.delegient`, "", `~\\.delegient`},
+		{`C:/Users/alice/.delegient`, `C:\Users\alice`, `~/.delegient`},
+		{`c:\users\ALICE\.delegient`, `C:\Users\alice`, `~\.delegient`},
+		{`c:\\users\\ALICE\\.delegient`, `C:\Users\alice`, `~\\.delegient`},
+		{`file:///Users/alice/.delegient`, "", `file://~/.delegient`},
+		{`file:///home/alice/.delegient`, "", `file://~/.delegient`},
+		{`file:///C:/Users/alice/.delegient`, "", `file:///~/.delegient`},
+		{`/custom/ALICE/.delegient`, `/custom/alice`, `~/.delegient`},
 	} {
 		t.Run(tc.input, func(t *testing.T) {
 			if got := redactTriage(tc.input, tc.home); got != tc.want {
@@ -475,10 +475,10 @@ func (f triageRoundTrip) RoundTrip(r *http.Request) (*http.Response, error) { re
 
 func TestTriageMalformedDaemonConfigDoesNotAbortSnapshot(t *testing.T) {
 	deps, _, dir := triageTestDeps(t)
-	t.Setenv("AO_PORT", "invalid")
+	t.Setenv("DELEGIENT_PORT", "invalid")
 	c := &commandContext{deps: deps.withDefaults()}
 	got, _, _ := c.triageSnapshot(context.Background(), dir, dir, filepath.Join(dir, "running.json"))
-	if !strings.Contains(got, "Daemon: unavailable: invalid AO_PORT") {
+	if !strings.Contains(got, "Daemon: unavailable: invalid DELEGIENT_PORT") {
 		t.Fatal(got)
 	}
 }
@@ -620,7 +620,7 @@ func TestTriageManagedAgentMatchesProbeAndLaunch(t *testing.T) {
 	for _, enabled := range []bool{true, false} {
 		t.Run(fmt.Sprint(enabled), func(t *testing.T) {
 			deps, _, data := triageTestDeps(t)
-			t.Setenv("AO_MANAGED_HARNESS_INSTALLS", map[bool]string{true: "on", false: "off"}[enabled])
+			t.Setenv("DELEGIENT_MANAGED_HARNESS_INSTALLS", map[bool]string{true: "on", false: "off"}[enabled])
 			bin := filepath.Join(data, "harnesses", "bin")
 			if err := os.MkdirAll(bin, 0o700); err != nil {
 				t.Fatal(err)

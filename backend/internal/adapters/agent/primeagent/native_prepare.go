@@ -67,7 +67,7 @@ func (p *Plugin) PrepareImportedSession(ctx context.Context, r ports.ImportedSes
 		return empty, err
 	}
 	key := sha256.Sum256([]byte(source + "\x00" + r.NativeSessionID + "\x00" + workspace))
-	marker := ".ao-import-" + hex.EncodeToString(key[:]) + ".json"
+	marker := ".delegient-import-" + hex.EncodeToString(key[:]) + ".json"
 	proof := primeImportProof{Version: 1, SourceID: r.NativeSessionID, SourcePath: source, SourceDigest: hex.EncodeToString(expected.digest[:]), Workspace: workspace}
 	if ref, found, err := readPrimeImportProof(ctx, root, marker, proof, expected); err != nil || found {
 		return ref, err
@@ -92,7 +92,7 @@ func (p *Plugin) PrepareImportedSession(ctx context.Context, r ports.ImportedSes
 	// The provider writes only to this preparation's private output directory.
 	// A shared-root files-minus-before snapshot cannot establish ownership:
 	// another import or an ordinary session may create files concurrently.
-	attemptRoot, err := os.MkdirTemp(root, ".ao-import-attempt-")
+	attemptRoot, err := os.MkdirTemp(root, ".delegient-import-attempt-")
 	if err != nil {
 		return empty, err
 	}
@@ -176,7 +176,7 @@ func (p *Plugin) PrepareImportedSession(ctx context.Context, r ports.ImportedSes
 }
 
 func publishPrimeImportProof(root, marker string, data []byte) error {
-	file, err := os.CreateTemp(root, ".ao-import-staging-*")
+	file, err := os.CreateTemp(root, ".delegient-import-staging-*")
 	if err != nil {
 		return err
 	}

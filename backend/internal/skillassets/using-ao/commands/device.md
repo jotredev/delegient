@@ -96,7 +96,7 @@ serial: use the `Device id:` the latest `ao device open` printed.
 - `ao device status` lists platform availability, simulators, emulators and
   which session holds each device.
 - `ao device setup` turns device support on: it installs the pinned device
-  tools under the AO data directory and starts the device hub.
+  tools under the Delegient data directory and starts the device hub.
 - Every command accepts `--json`.
 
 If `ao device open` answers `NO_DEVICE_ROOM`, the devices running now fill

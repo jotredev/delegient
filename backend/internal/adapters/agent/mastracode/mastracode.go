@@ -190,7 +190,7 @@ func (*Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHook
 		// session into bypass. Saved yolo=true is rejected above, not rewritten.
 		cfg.Env["MASTRACODE_YOLO"] = "0"
 	}
-	launch := cfg.Env["AO_RUNTIME_LAUNCH_ID"]
+	launch := cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"]
 	if launch == "" {
 		return errors.New("mastra-code requires a supervised runtime generation")
 	}
@@ -201,7 +201,7 @@ func (*Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHook
 	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	cfg.Env["AO_MASTRA_RECEIPT_PATH"] = path
+	cfg.Env["DELEGIENT_MASTRA_RECEIPT_PATH"] = path
 	return nil
 }
 

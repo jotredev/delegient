@@ -699,8 +699,8 @@ func TestCursorWorkspaceProjectName(t *testing.T) {
 		want string
 	}{
 		{
-			path: "/Users/example/.ao/data/worktrees/project/session-1",
-			want: "Users-example-ao-data-worktrees-project-session-1",
+			path: "/Users/example/.delegient/data/worktrees/project/session-1",
+			want: "Users-example-delegient-data-worktrees-project-session-1",
 		},
 		{
 			path: "/Users/example/Library/Application Support/Cursor/workspace.json",

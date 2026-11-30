@@ -44,7 +44,7 @@ func TestClassifyFailure(t *testing.T) {
 		{name: "npm EACCES", message: "exit status 243", output: "npm error code EACCES\nnpm error path /usr/local/lib/node_modules", want: FailurePermissionDenied},
 		{name: "sudo prompt", message: "exit status 1", output: "sudo: a terminal is required to read the password; either use the -S option", want: FailurePermissionDenied},
 		{name: "windows access denied", message: "exit status 5", output: "Access is denied.", want: FailurePermissionDenied},
-		{name: "managed folder permission", message: "Could not create the install folder.", output: "\nCould not create the install folder.\ncreate managed install directory: mkdir /Users/x/.ao/bin: permission denied\n", want: FailurePermissionDenied},
+		{name: "managed folder permission", message: "Could not create the install folder.", output: "\nCould not create the install folder.\ncreate managed install directory: mkdir /Users/x/.delegient/bin: permission denied\n", want: FailurePermissionDenied},
 		{name: "brew lock", message: "exit status 1", output: "Error: Another active Homebrew process is already using /opt/homebrew.", want: FailureLocked},
 		{name: "apt not root", message: "exit status 100", output: "E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?", want: FailurePermissionDenied},
 		{name: "apt lock", message: "exit status 100", output: "E: Could not get lock /var/lib/dpkg/lock-frontend. It is held by process 1234 (apt)", want: FailureLocked},

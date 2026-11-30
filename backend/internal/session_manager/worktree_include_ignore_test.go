@@ -53,9 +53,9 @@ func TestWorktreeIncludeTemporaryCopiesStayIgnored(t *testing.T) {
 		t.Fatal(err)
 	}
 	// A stopped process cannot run deferred cleanup. Model the file it leaves.
-	writeTestFile(t, filepath.Join(workspace, ".ao-include-orphan"), "partial private configuration")
+	writeTestFile(t, filepath.Join(workspace, ".delegient-include-orphan"), "partial private configuration")
 	visible := runManagerGit(t, workspace, "ls-files", "--others", "--exclude-standard")
-	if strings.Contains(visible, ".ao-include-orphan") {
+	if strings.Contains(visible, ".delegient-include-orphan") {
 		t.Fatal("an abandoned temporary copy is eligible for Git staging")
 	}
 }
@@ -68,7 +68,7 @@ func TestWorktreeIncludeRejectsUnignoredTemporaryCopy(t *testing.T) {
 	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env\n")
 	writeTestFile(t, filepath.Join(project, ".env"), "private configuration")
 	workspace, adapter := newIncludedWorktree(t, project)
-	writeTestFile(t, filepath.Join(workspace, ".gitignore"), ".env\n!.ao-include-*\n")
+	writeTestFile(t, filepath.Join(workspace, ".gitignore"), ".env\n!.delegient-include-*\n")
 	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, "", workspace); err == nil {
 		t.Error("copy succeeded when its temporary file would be visible to Git")
 	}

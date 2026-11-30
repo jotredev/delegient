@@ -32,7 +32,7 @@ func startTrackerIntake(ctx context.Context, cfg config.Config, store *sqlite.St
 }
 
 func logGatedOffIntake(ctx context.Context, store *sqlite.Store, logger *slog.Logger) {
-	const hint = "tracker intake: gated off, set AO_TRACKER_INTAKE=on to enable"
+	const hint = "tracker intake: gated off, set DELEGIENT_TRACKER_INTAKE=on to enable"
 	projects, err := store.ListProjects(ctx)
 	if err != nil {
 		if ctx.Err() != nil {

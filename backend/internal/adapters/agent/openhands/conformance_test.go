@@ -11,8 +11,8 @@ import (
 var requiredHelpTokens = []string{"--task", "--resume", "--always-approve", "--llm-approve"}
 
 func TestLiveOpenHandsReleaseContract(t *testing.T) {
-	if os.Getenv("AO_LIVE_OPENHANDS") != "1" {
-		t.Skip("set AO_LIVE_OPENHANDS=1 to test the installed OpenHands CLI")
+	if os.Getenv("DELEGIENT_LIVE_OPENHANDS") != "1" {
+		t.Skip("set DELEGIENT_LIVE_OPENHANDS=1 to test the installed OpenHands CLI")
 	}
 
 	binary, err := exec.LookPath("openhands")

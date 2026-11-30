@@ -294,7 +294,7 @@ func checkStore(dataDir string) doctorCheck {
 }
 
 func checkDataDirWritable(dataDir string) doctorCheck {
-	f, err := os.CreateTemp(dataDir, ".ao-doctor-write-*")
+	f, err := os.CreateTemp(dataDir, ".delegient-doctor-write-*")
 	if err != nil {
 		return doctorCheck{Level: doctorFail, Section: doctorSectionCore, Name: "data-dir-write", Message: err.Error()}
 	}
@@ -520,7 +520,7 @@ func (c *commandContext) checkTerminalRuntime(ctx context.Context) doctorCheck {
 }
 
 func (c *commandContext) checkTmux(ctx context.Context) doctorCheck {
-	resolution, err := tmuxbin.ResolveWith(os.Getenv("AO_TMUX_BINARY"), c.deps.Executable, c.deps.LookPath)
+	resolution, err := tmuxbin.ResolveWith(os.Getenv("DELEGIENT_TMUX_BINARY"), c.deps.Executable, c.deps.LookPath)
 	if err != nil || resolution.Path == "" {
 		return doctorCheck{Level: doctorWarn, Section: doctorSectionTools, Name: "tmux", Message: "no configured, bundled, or system tmux found for this ao process; required on macOS/Linux to start sessions"}
 	}
@@ -539,7 +539,7 @@ func (c *commandContext) checkTmux(ctx context.Context) doctorCheck {
 
 // checkHooksLog surfaces recent agent hook delivery failures. `ao hooks`
 // callbacks deliberately swallow errors (a hook must never break the user's
-// agent), so $AO_DATA_DIR/hooks.log is the only place a dead activity feed
+// agent), so $DELEGIENT_DATA_DIR/hooks.log is the only place a dead activity feed
 // becomes visible. Lines start with an RFC3339 timestamp (see appendHooksLog).
 func checkHooksLog(dataDir string, now time.Time) doctorCheck {
 	const name = "hooks-log"
@@ -710,14 +710,14 @@ func (c *commandContext) checkGitHubToken(ctx context.Context) doctorCheck {
 }
 
 func (c *commandContext) githubToken(ctx context.Context) (token, source string, err error) {
-	for _, name := range []string{"AO_GITHUB_TOKEN", "GITHUB_TOKEN"} {
+	for _, name := range []string{"DELEGIENT_GITHUB_TOKEN", "GITHUB_TOKEN"} {
 		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
 			return v, name, nil
 		}
 	}
 	path, lookErr := c.deps.LookPath("gh")
 	if lookErr != nil || path == "" {
-		return "", "", errors.New("no GitHub token found (set AO_GITHUB_TOKEN/GITHUB_TOKEN or run `gh auth login`)")
+		return "", "", errors.New("no GitHub token found (set DELEGIENT_GITHUB_TOKEN/GITHUB_TOKEN or run `gh auth login`)")
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
@@ -777,14 +777,14 @@ func (c *commandContext) checkGitLabToken(ctx context.Context) doctorCheck {
 }
 
 func (c *commandContext) gitlabToken(ctx context.Context) (token, source string, err error) {
-	for _, name := range []string{"AO_GITLAB_TOKEN", "GITLAB_TOKEN"} {
+	for _, name := range []string{"DELEGIENT_GITLAB_TOKEN", "GITLAB_TOKEN"} {
 		if v := strings.TrimSpace(os.Getenv(name)); v != "" {
 			return v, name, nil
 		}
 	}
 	path, lookErr := c.deps.LookPath("glab")
 	if lookErr != nil || path == "" {
-		return "", "", errors.New("no GitLab token found (set AO_GITLAB_TOKEN/GITLAB_TOKEN or run `glab auth login`)")
+		return "", "", errors.New("no GitLab token found (set DELEGIENT_GITLAB_TOKEN/GITLAB_TOKEN or run `glab auth login`)")
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()

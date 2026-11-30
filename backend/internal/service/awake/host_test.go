@@ -30,11 +30,11 @@ func TestBoundSessionTicksKeepFallbackAssertion(t *testing.T) {
 	directory := t.TempDir()
 	ready := filepath.Join(directory, "ready")
 	binary := filepath.Join(directory, "caffeinate")
-	if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf ready > \"$AO_AWAKE_TEST_READY\"\nexec /bin/sleep 60\n"), 0700); err != nil {
+	if err := os.WriteFile(binary, []byte("#!/bin/sh\nprintf ready > \"$DELEGIENT_AWAKE_TEST_READY\"\nexec /bin/sleep 60\n"), 0700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", directory)
-	t.Setenv("AO_AWAKE_TEST_READY", ready)
+	t.Setenv("DELEGIENT_AWAKE_TEST_READY", ready)
 	adapter := NewHost(os.Getpid(), "", directory)
 	if adapter.nativeGuard {
 		t.Fatal("isolated fixture unexpectedly enabled native assertions")

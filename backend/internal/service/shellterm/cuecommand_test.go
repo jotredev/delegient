@@ -45,11 +45,11 @@ func TestCueCommandInput(t *testing.T) {
 func cueEvaluationSuffix(argv []string, command string) string {
 	switch strings.ToLower(filepath.Base(argv[0])) {
 	case "fish":
-		return "eval " + fishSingleQuote("set -e AO_CUE_COMMAND; "+command) + "\n"
+		return "eval " + fishSingleQuote("set -e DELEGIENT_CUE_COMMAND; "+command) + "\n"
 	case "pwsh.exe", "powershell.exe":
-		return "Invoke-Expression " + powershellSingleQuote("Remove-Item Env:AO_CUE_COMMAND -ErrorAction SilentlyContinue; "+command) + "\n"
+		return "Invoke-Expression " + powershellSingleQuote("Remove-Item Env:DELEGIENT_CUE_COMMAND -ErrorAction SilentlyContinue; "+command) + "\n"
 	default:
-		return "eval " + shellSingleQuote("unset AO_CUE_COMMAND; "+command) + "\n"
+		return "eval " + shellSingleQuote("unset DELEGIENT_CUE_COMMAND; "+command) + "\n"
 	}
 }
 
@@ -65,7 +65,7 @@ func TestCueCommandDoesNotExposePayloadDuringStartup(t *testing.T) {
 						t.Errorf("command payload exposed in startup environment key %s", key)
 					}
 				}
-				files, err := filepath.Glob(filepath.Join(filepath.Dir(filepath.Dir(cfg.Env["AO_CUE_READY_FILE"])), "cue-commands", "*", "command"))
+				files, err := filepath.Glob(filepath.Join(filepath.Dir(filepath.Dir(cfg.Env["DELEGIENT_CUE_READY_FILE"])), "cue-commands", "*", "command"))
 				if err != nil || len(files) != 0 {
 					t.Errorf("payload created before readiness: %v, %v", files, err)
 				}
@@ -146,7 +146,7 @@ func assertCueDelivery(t *testing.T, rt *fakeShellRuntime, handleID, command str
 	if sent.handleID != handleID || !strings.Contains(sent.input, filepath.Base(sent.payloadFile)) || !strings.HasSuffix(sent.payload, cueEvaluationSuffix(cfg.Argv, command)) {
 		t.Fatalf("sent = %+v, want handle %q and exact evaluated command %q", sent, handleID, command)
 	}
-	if cfg.Env["AO_CUE_COMMAND"] != "" {
+	if cfg.Env["DELEGIENT_CUE_COMMAND"] != "" {
 		t.Fatal("command payload was passed in the environment")
 	}
 	if _, err := os.Stat(sent.payloadFile); !os.IsNotExist(err) {
@@ -187,7 +187,7 @@ func TestCueCommandReceivesProjectEnvironment(t *testing.T) {
 	rt.cueReady = true
 	svc := newTestService(rt, &fakeShellTerminalStore{}, &fakeProjectRootLocator{
 		roots: map[domain.ProjectID]string{"portfolio": root},
-		envs:  map[domain.ProjectID]map[string]string{"portfolio": {"PROJECT_TOKEN": "cue-value", "AO_CUE_READY_FILE": "untrusted", "AO_CUE_COMMAND": "untrusted"}},
+		envs:  map[domain.ProjectID]map[string]string{"portfolio": {"PROJECT_TOKEN": "cue-value", "DELEGIENT_CUE_READY_FILE": "untrusted", "DELEGIENT_CUE_COMMAND": "untrusted"}},
 	})
 	svc.dataDir = t.TempDir()
 	_, err := svc.RunCueCommand(context.Background(), RunCueCommandInput{ProjectID: "portfolio", Shell: cueTestShell(t), Command: "pwd"})
@@ -197,15 +197,15 @@ func TestCueCommandReceivesProjectEnvironment(t *testing.T) {
 	if got := rt.created[0].Env["PROJECT_TOKEN"]; got != "cue-value" {
 		t.Fatalf("cue environment token = %q", got)
 	}
-	if got := rt.created[0].Env["AO_CUE_READY_FILE"]; got == "untrusted" || got == "" {
+	if got := rt.created[0].Env["DELEGIENT_CUE_READY_FILE"]; got == "untrusted" || got == "" {
 		t.Fatalf("cue readiness marker = %q", got)
 	}
-	if got := rt.created[0].Env["AO_CUE_COMMAND"]; got != "" {
+	if got := rt.created[0].Env["DELEGIENT_CUE_COMMAND"]; got != "" {
 		t.Fatalf("cue command = %q", got)
 	}
 }
 
-// TestCueCommandKeepsTheLoginShellPin checks a Cue terminal keeps the AO_ keys
+// TestCueCommandKeepsTheLoginShellPin checks a Cue terminal keeps the DELEGIENT_ keys
 // AO's login-shell wrappers read once the user's startup files have run. Its
 // readiness hooks must not drop them, and project values still cannot set them.
 func TestCueCommandKeepsTheLoginShellPin(t *testing.T) {
@@ -222,7 +222,7 @@ func TestCueCommandKeepsTheLoginShellPin(t *testing.T) {
 				roots: map[domain.ProjectID]string{"portfolio": t.TempDir()},
 				envs: map[domain.ProjectID]map[string]string{"portfolio": {
 					"ZDOTDIR": "/project/zsh", "BASH_ENV": "/project/bash_env",
-					"AO_PATH_PIN": "untrusted", "AO_USER_ZDOTDIR": "untrusted", "AO_USER_BASH_ENV": "untrusted",
+					"DELEGIENT_PATH_PIN": "untrusted", "DELEGIENT_USER_ZDOTDIR": "untrusted", "DELEGIENT_USER_BASH_ENV": "untrusted",
 				}},
 			})
 			svc.executable = func() (string, error) { return daemonExe, nil }
@@ -232,9 +232,9 @@ func TestCueCommandKeepsTheLoginShellPin(t *testing.T) {
 			}
 			env := rt.created[0].Env
 			for key, want := range map[string]string{
-				"AO_PATH_PIN":      filepath.Dir(daemonExe),
-				"AO_USER_ZDOTDIR":  "/project/zsh",
-				"AO_USER_BASH_ENV": "/project/bash_env",
+				"DELEGIENT_PATH_PIN":      filepath.Dir(daemonExe),
+				"DELEGIENT_USER_ZDOTDIR":  "/project/zsh",
+				"DELEGIENT_USER_BASH_ENV": "/project/bash_env",
 			} {
 				if env[key] != want {
 					t.Fatalf("%s = %q, want %q", key, env[key], want)

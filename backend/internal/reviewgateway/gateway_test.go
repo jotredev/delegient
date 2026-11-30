@@ -84,7 +84,7 @@ func TestPrepareHostTrustedEnvironmentUsesPrivateAOOwnedDirectories(t *testing.T
 		t.Fatalf("TUI environment = %#v", got)
 	}
 	if _, err := PrepareHostTrustedEnvironment("relative", "review-worker-1"); err == nil {
-		t.Fatal("relative AO data directory accepted")
+		t.Fatal("relative Delegient data directory accepted")
 	}
 	if _, err := PrepareHostTrustedEnvironment(dataDir, "../escape"); err == nil {
 		t.Fatal("unsafe reviewer id accepted")
@@ -115,6 +115,6 @@ func TestPrepareEnvironmentRejectsTraversalAndInvalidAuthorization(t *testing.T)
 
 func TestPrepareEnvironmentRequiresAbsoluteDataDir(t *testing.T) {
 	if _, err := PrepareEnvironment("relative", testManifest(t)); err == nil {
-		t.Fatal("relative AO data directory was accepted")
+		t.Fatal("relative Delegient data directory was accepted")
 	}
 }

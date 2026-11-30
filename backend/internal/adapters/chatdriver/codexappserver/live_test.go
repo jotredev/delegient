@@ -39,10 +39,10 @@ func TestMain(m *testing.M) {
 }
 
 func TestLiveCodexBackgroundTaskNaming(t *testing.T) {
-	if os.Getenv("AO_CODEX_LIVE") != "1" {
-		t.Skip("set AO_CODEX_LIVE=1 to run against the local Codex account")
+	if os.Getenv("DELEGIENT_CODEX_LIVE") != "1" {
+		t.Skip("set DELEGIENT_CODEX_LIVE=1 to run against the local Codex account")
 	}
-	bin := os.Getenv("AO_CODEX_BIN")
+	bin := os.Getenv("DELEGIENT_CODEX_BIN")
 	if bin == "" {
 		bin = "codex"
 	}
@@ -52,7 +52,7 @@ func TestLiveCodexBackgroundTaskNaming(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
 	answer, err := service.RunBackgroundTask(ctx, domain.HarnessCodex, ports.ChatStartConfig{
-		DataDir: t.TempDir(), WorkspacePath: t.TempDir(), Env: envMap(), Model: os.Getenv("AO_CODEX_LIVE_MODEL"), Permissions: ports.PermissionModeAcceptEdits,
+		DataDir: t.TempDir(), WorkspacePath: t.TempDir(), Env: envMap(), Model: os.Getenv("DELEGIENT_CODEX_LIVE_MODEL"), Permissions: ports.PermissionModeAcceptEdits,
 		SystemPrompt: `Name the task described by the user. Return only JSON with nonempty "title" and "slug" strings. Do not answer the task, use tools, or inspect files.`,
 	}, "what is in this repo")
 	if err != nil {
@@ -68,18 +68,18 @@ func TestLiveCodexBackgroundTaskNaming(t *testing.T) {
 }
 
 // TestLiveCodexAppServer drives a real `codex app-server`. It is skipped unless
-// AO_CODEX_LIVE=1, because it needs a local Codex install, working auth, and it
+// DELEGIENT_CODEX_LIVE=1, because it needs a local Codex install, working auth, and it
 // makes real model calls. Everything else in this package runs against pipes.
 //
 // Run it after changing the protocol layer:
 //
-//	AO_CODEX_LIVE=1 go test ./internal/adapters/chatdriver/codexappserver/ -run Live -v
+//	DELEGIENT_CODEX_LIVE=1 go test ./internal/adapters/chatdriver/codexappserver/ -run Live -v
 func TestLiveCodexAppServer(t *testing.T) {
-	if os.Getenv("AO_CODEX_LIVE") != "1" {
-		t.Skip("set AO_CODEX_LIVE=1 to run against a real codex app-server")
+	if os.Getenv("DELEGIENT_CODEX_LIVE") != "1" {
+		t.Skip("set DELEGIENT_CODEX_LIVE=1 to run against a real codex app-server")
 	}
 
-	bin := os.Getenv("AO_CODEX_BIN")
+	bin := os.Getenv("DELEGIENT_CODEX_BIN")
 	if bin == "" {
 		bin = "codex"
 	}

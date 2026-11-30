@@ -101,7 +101,7 @@ func TestDoctorPrefersAndReportsConfiguredTmux(t *testing.T) {
 			return nil, nil
 		}
 	})
-	t.Setenv("AO_TMUX_BINARY", bundled)
+	t.Setenv("DELEGIENT_TMUX_BINARY", bundled)
 
 	check := findDoctorCheck(t, c.runDoctor(context.Background()), "tmux")
 	if check.Level != doctorPass || !strings.Contains(check.Message, bundled) || !strings.Contains(check.Message, "configured for this ao process") || !strings.Contains(check.Message, "3.5a") {
@@ -355,12 +355,12 @@ func TestDoctorChecksGitHubTokenFromEnv(t *testing.T) {
 	c := doctorContext(t, map[string]string{"git": "/bin/git"}, func(context.Context, string, ...string) ([]byte, error) {
 		return []byte("git version 2.43.0\n"), nil
 	})
-	t.Setenv("AO_GITHUB_TOKEN", "env-token")
+	t.Setenv("DELEGIENT_GITHUB_TOKEN", "env-token")
 	c.deps.HTTPClient = srv.Client()
 	c.deps.DoctorGitHubRESTBase = srv.URL
 
 	check := findDoctorCheck(t, c.runDoctor(context.Background()), "github-token")
-	if check.Level != doctorPass || !strings.Contains(check.Message, "AO_GITHUB_TOKEN") || !strings.Contains(check.Message, "repo, read:org") {
+	if check.Level != doctorPass || !strings.Contains(check.Message, "DELEGIENT_GITHUB_TOKEN") || !strings.Contains(check.Message, "repo, read:org") {
 		t.Fatalf("github-token check = %+v, want PASS with source and scopes", check)
 	}
 }
@@ -420,12 +420,12 @@ func TestDoctorChecksGitLabTokenFromEnv(t *testing.T) {
 	c := doctorContext(t, map[string]string{"git": "/bin/git"}, func(context.Context, string, ...string) ([]byte, error) {
 		return []byte("git version 2.43.0\n"), nil
 	})
-	t.Setenv("AO_GITLAB_TOKEN", "env-token")
+	t.Setenv("DELEGIENT_GITLAB_TOKEN", "env-token")
 	c.deps.HTTPClient = srv.Client()
 	c.deps.DoctorGitLabRESTBase = srv.URL
 
 	check := findDoctorCheck(t, c.runDoctor(context.Background()), "gitlab-token")
-	if check.Level != doctorPass || !strings.Contains(check.Message, "AO_GITLAB_TOKEN") || !strings.Contains(check.Message, "gitlab-user") {
+	if check.Level != doctorPass || !strings.Contains(check.Message, "DELEGIENT_GITLAB_TOKEN") || !strings.Contains(check.Message, "gitlab-user") {
 		t.Fatalf("gitlab-token check = %+v, want PASS with source and username", check)
 	}
 }
@@ -713,14 +713,14 @@ func TestDoctorNewVersionedHarnessPassesWithVersion(t *testing.T) {
 
 func clearDoctorGitHubEnv(t *testing.T) {
 	t.Helper()
-	t.Setenv("AO_GITHUB_TOKEN", "")
+	t.Setenv("DELEGIENT_GITHUB_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 	t.Setenv("GH_TOKEN", "")
 }
 
 func clearDoctorGitLabEnv(t *testing.T) {
 	t.Helper()
-	t.Setenv("AO_GITLAB_TOKEN", "")
+	t.Setenv("DELEGIENT_GITLAB_TOKEN", "")
 	t.Setenv("GITLAB_TOKEN", "")
 }
 
@@ -802,7 +802,7 @@ func TestDoctorIncludesAOBinaryCheck(t *testing.T) {
 
 func doctorContext(t *testing.T, paths map[string]string, commandOutput func(context.Context, string, ...string) ([]byte, error)) *commandContext {
 	t.Helper()
-	t.Setenv("AO_TMUX_BINARY", "")
+	t.Setenv("DELEGIENT_TMUX_BINARY", "")
 	clearDoctorGitHubEnv(t)
 	clearDoctorGitLabEnv(t)
 	deps := Deps{

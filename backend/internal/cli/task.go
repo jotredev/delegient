@@ -187,7 +187,7 @@ func newTaskStartCommand(ctx *commandContext) *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&opts.project, "project", "", "Project id (default: AO_PROJECT_ID or the registered project that contains the current directory)")
+	f.StringVar(&opts.project, "project", "", "Project id (default: DELEGIENT_PROJECT_ID or the registered project that contains the current directory)")
 	f.BoolVar(&opts.worker, "worker", false, "Start one worker session on the task instead of sending it to the orchestrator")
 	f.StringVar(&opts.agent, "agent", "", "Agent for the worker (requires --worker; default: the project's worker agent)")
 	f.StringVar(&opts.base, "base", "", "Base branch for the worker (requires --worker; default: the project's default branch)")
@@ -576,7 +576,7 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 		// `ao send` does and follow the session's activity instead.
 		// Same attribution as `ao send`: an agent inside a session names itself;
 		// anything else is the user's own message.
-		sender := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+		sender := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 		// A terminal orchestrator that was just started may still be booting,
 		// and a brief typed before its prompt is ready is left unsubmitted.
 		// Nothing in the session reports readiness, so give a fresh one its
@@ -650,7 +650,7 @@ func (c *commandContext) resolveTaskProject(ctx context.Context, explicit string
 	if id := strings.TrimSpace(explicit); id != "" {
 		return c.fetchProjectDetails(ctx, id)
 	}
-	if id := strings.TrimSpace(os.Getenv("AO_PROJECT_ID")); id != "" {
+	if id := strings.TrimSpace(os.Getenv("DELEGIENT_PROJECT_ID")); id != "" {
 		return c.fetchProjectDetails(ctx, id)
 	}
 	project, ok, err := c.resolveProjectFromCWD(ctx)

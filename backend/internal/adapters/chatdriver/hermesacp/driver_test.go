@@ -71,7 +71,7 @@ func TestConfigureLaunchesNativeACPWithEnvSystemPrompt(t *testing.T) {
 				Env: map[string]string{
 					"HERMES_HOME":                    home,
 					"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Inherited env prompt",
-					"AO_HERMES_ORIGINAL_EPHEMERAL":   "Marker persona text",
+					"DELEGIENT_HERMES_ORIGINAL_EPHEMERAL":   "Marker persona text",
 				},
 			},
 			want: []string{"acp"},

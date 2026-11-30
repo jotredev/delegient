@@ -1,6 +1,6 @@
 // agent-orchestrator: managed pi steering extension (do not edit)
 // AO Chat steers Pi through this file; see steer.go. It does nothing unless
-// AO_PI_STEER_DIR is set, so any other pi started in this workspace is
+// DELEGIENT_PI_STEER_DIR is set, so any other pi started in this workspace is
 // unaffected.
 import { rmSync } from "node:fs";
 import { createConnection, createServer } from "node:net";
@@ -20,8 +20,8 @@ const MAX_REQUEST_CHARS = 8 * 1024 * 1024;
 // session's socket.
 function steerSessions() {
   if (globalThis[STEER_SESSIONS]) return globalThis[STEER_SESSIONS];
-  const dir = process.env.AO_PI_STEER_DIR ?? "";
-  delete process.env.AO_PI_STEER_DIR;
+  const dir = process.env.DELEGIENT_PI_STEER_DIR ?? "";
+  delete process.env.DELEGIENT_PI_STEER_DIR;
   if (!dir || process.platform === "win32") return undefined;
   const sessions = new Map();
   globalThis[STEER_SESSIONS] = sessions;

@@ -203,9 +203,9 @@ func TestMobileControlNoOriginIsNotBrowserTrust(t *testing.T) {
 }
 
 func TestMobileControlOriginElectron(t *testing.T) {
-	binary := os.Getenv("AO_MOBILE_CONTROL_ELECTRON")
+	binary := os.Getenv("DELEGIENT_MOBILE_CONTROL_ELECTRON")
 	if binary == "" {
-		t.Skip("set AO_MOBILE_CONTROL_ELECTRON for real browser regression")
+		t.Skip("set DELEGIENT_MOBILE_CONTROL_ELECTRON for real browser regression")
 	}
 	router, bridge, _, _ := mobileOriginRouter(t)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -228,10 +228,10 @@ func TestMobileControlOriginElectron(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, args...)
-	cmd.Env = append(os.Environ(), "AO_MOBILE_CONTROL_URL="+srv.URL, "AO_MOBILE_CONTROL_DATA="+t.TempDir(), "ELECTRON_RUN_AS_NODE=")
+	cmd.Env = append(os.Environ(), "DELEGIENT_MOBILE_CONTROL_URL="+srv.URL, "DELEGIENT_MOBILE_CONTROL_DATA="+t.TempDir(), "ELECTRON_RUN_AS_NODE=")
 	out, err := cmd.CombinedOutput()
 	t.Logf("Electron: %s", out)
-	if err != nil || !strings.Contains(string(out), "AO_MOBILE_CONTROL_RESULT:0") {
+	if err != nil || !strings.Contains(string(out), "DELEGIENT_MOBILE_CONTROL_RESULT:0") {
 		t.Fatalf("Electron regression failed: %v", err)
 	}
 	state, err := mobilebridge.Load(bridge.ConfigPath)

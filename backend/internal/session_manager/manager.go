@@ -200,49 +200,49 @@ func wrapSpawnStageEarly(stage, err error) error {
 
 // Env vars a spawned process reads to learn who it is. A worker that starts
 // its own Docker containers (a database, a queue, any ad-hoc service) should
-// label them `--label ao.session=$AO_SESSION_ID` so AO's container reaper
+// label them `--label ao.session=$DELEGIENT_SESSION_ID` so AO's container reaper
 // (dockerreap) removes them on session kill/terminal state — see #2652. Add
 // `--label ao.spare=true` to a deliberately shared container that must
 // survive past this session.
 const (
-	EnvSessionID = "AO_SESSION_ID"
-	EnvProjectID = "AO_PROJECT_ID"
-	EnvIssueID   = "AO_ISSUE_ID"
+	EnvSessionID = "DELEGIENT_SESSION_ID"
+	EnvProjectID = "DELEGIENT_PROJECT_ID"
+	EnvIssueID   = "DELEGIENT_ISSUE_ID"
 	// EnvRuntimeLaunchID identifies the current supervised agent generation.
-	EnvRuntimeLaunchID = "AO_RUNTIME_LAUNCH_ID"
+	EnvRuntimeLaunchID = "DELEGIENT_RUNTIME_LAUNCH_ID"
 	// EnvSupervisedProcess tells terminal runtimes that the AO supervisor owns
 	// this launch. When it exits, tmux must park on a non-interpreting input sink
 	// instead of exposing its historical interactive-shell fallback.
-	EnvSupervisedProcess = "AO_SUPERVISED_PROCESS"
+	EnvSupervisedProcess = "DELEGIENT_SUPERVISED_PROCESS"
 	// EnvDataDir tells a spawned agent's AO hook commands where the store lives.
-	EnvDataDir = "AO_DATA_DIR"
+	EnvDataDir = "DELEGIENT_DATA_DIR"
 	// EnvPermissionMode tells hook commands which AO approval policy applies.
-	EnvPermissionMode = "AO_PERMISSION_MODE"
+	EnvPermissionMode = "DELEGIENT_PERMISSION_MODE"
 	// EnvRunFile tells spawned AO hook commands which live daemon owns the
-	// session. AO_DATA_DIR is durable storage, not daemon discovery; custom and
+	// session. DELEGIENT_DATA_DIR is durable storage, not daemon discovery; custom and
 	// isolated daemons therefore need this coordinate explicitly.
-	EnvRunFile = "AO_RUN_FILE"
+	EnvRunFile = "DELEGIENT_RUN_FILE"
 	// EnvDesktopApp is "1" when the Orchestrator desktop app started the
 	// daemon, so macOS charges the session's privacy checks to Orchestrator.
 	// A daemon started from a terminal (`ao start`) leaves it unset: macOS
 	// then checks that terminal, and AO must not send the user to Orchestrator.
-	EnvDesktopApp = "AO_DESKTOP_APP"
+	EnvDesktopApp = "DELEGIENT_DESKTOP_APP"
 	// EnvBrowserCapability proves ownership of the session's browser target.
-	EnvBrowserCapability = "AO_BROWSER_CAPABILITY"
+	EnvBrowserCapability = "DELEGIENT_BROWSER_CAPABILITY"
 	// EnvAgentBrowserURL names the host's self-hosted agent-browser service
-	// (config AO_AGENT_BROWSER_URL). Set on session processes only when the
+	// (config DELEGIENT_AGENT_BROWSER_URL). Set on session processes only when the
 	// daemon itself was started with it, so `ao browser` forwards to the
 	// remote command interface instead of the desktop browser bridge.
-	EnvAgentBrowserURL = "AO_AGENT_BROWSER_URL"
+	EnvAgentBrowserURL = "DELEGIENT_AGENT_BROWSER_URL"
 	// EnvAgentBrowserToken is that browser service's credential, paired with
 	// EnvAgentBrowserURL.
-	EnvAgentBrowserToken = "AO_AGENT_BROWSER_TOKEN" //nolint:gosec // Environment variable name, not a credential.
+	EnvAgentBrowserToken = "DELEGIENT_AGENT_BROWSER_TOKEN" //nolint:gosec // Environment variable name, not a credential.
 	// EnvBrowserRuntimeToken must never be inherited by a worker. It authenticates
 	// the privileged Electron runtime, not session-scoped browser callers.
-	EnvBrowserRuntimeToken = "AO_BROWSER_RUNTIME_TOKEN" //nolint:gosec // Environment variable name, not a credential.
+	EnvBrowserRuntimeToken = "DELEGIENT_BROWSER_RUNTIME_TOKEN" //nolint:gosec // Environment variable name, not a credential.
 	// EnvBrowserRuntimeTokenStdin is the daemon-only token handoff marker and
 	// must be cleared before a worker process is spawned.
-	EnvBrowserRuntimeTokenStdin = "AO_BROWSER_RUNTIME_TOKEN_STDIN" //nolint:gosec // Environment variable name, not a credential.
+	EnvBrowserRuntimeTokenStdin = "DELEGIENT_BROWSER_RUNTIME_TOKEN_STDIN" //nolint:gosec // Environment variable name, not a credential.
 )
 
 type lifecycleRecorder interface {
@@ -985,15 +985,15 @@ type Deps struct {
 	Browser             BrowserLifecycle
 	BrowserCapabilities BrowserCapabilityIssuer
 	// AgentBrowserURL names the host's self-hosted agent-browser service
-	// (config AO_AGENT_BROWSER_URL). When set, session processes receive it
+	// (config DELEGIENT_AGENT_BROWSER_URL). When set, session processes receive it
 	// (never its token) and the system prompt points at the remote browser
 	// guide, so `ao browser` goes through this daemon's approval gate to it
 	// instead of the desktop browser bridge.
 	AgentBrowserURL string
 	// DataDir owns durable attachment storage and is exported to spawned agents
-	// as AO_DATA_DIR so their hook commands can open the same store.
+	// as DELEGIENT_DATA_DIR so their hook commands can open the same store.
 	DataDir string
-	// RunFilePath is exported to spawned agents as AO_RUN_FILE so their hook
+	// RunFilePath is exported to spawned agents as DELEGIENT_RUN_FILE so their hook
 	// callbacks reach this daemon even when another AO daemon is also running.
 	RunFilePath string
 	Clock       func() time.Time
@@ -2416,7 +2416,7 @@ func (m *Manager) inheritedSpawnPermissions(ctx context.Context, projectID domai
 		return "", false, false, nil
 	}
 	if parent.Kind != domain.KindOrchestrator {
-		// AO_SESSION_ID is available in every session, not only orchestrators.
+		// DELEGIENT_SESSION_ID is available in every session, not only orchestrators.
 		// Workers do not provide an inherited mode, but the project's ceiling
 		// still applies to a worker-initiated spawn.
 		return "", false, true, nil
@@ -7124,7 +7124,7 @@ func isDefaultDevDataDir(dataDir string) bool {
 	if err != nil {
 		return false
 	}
-	want, err := filepath.Abs(filepath.Join(home, ".ao", "dev", "data"))
+	want, err := filepath.Abs(filepath.Join(home, ".delegient", "dev", "data"))
 	if err != nil {
 		return false
 	}
@@ -7416,7 +7416,7 @@ func (m *Manager) aoSkillPointer(chat bool) string {
 	browserRemoteFile := filepath.ToSlash(filepath.Join(dir, "commands", "browser-remote.md"))
 	previewFile := filepath.ToSlash(filepath.Join(dir, "commands", "preview.md"))
 	renderFile := filepath.ToSlash(filepath.Join(dir, "commands", "render.md"))
-	previewSection := "For frontend work, read `" + previewFile + "` before previewing or starting an app. Static file targets passed to `ao preview` are relative to the session workspace root, regardless of the shell's current directory: use `ao preview README.md`, not `../README.md`. Orchestrator serves workspace files through its existing confined loopback preview; do not use `file://` or start a server just to display static files. Never create or modify `package.json` or install dependencies solely to display static files. Do not create `.ao/launch.json` unless the user asks. Never open an artifact with `ao preview`, whatever its file type, unless the user asks: `ao artifact add` shows it in the session's Artifacts tab. "
+	previewSection := "For frontend work, read `" + previewFile + "` before previewing or starting an app. Static file targets passed to `ao preview` are relative to the session workspace root, regardless of the shell's current directory: use `ao preview README.md`, not `../README.md`. Orchestrator serves workspace files through its existing confined loopback preview; do not use `file://` or start a server just to display static files. Never create or modify `package.json` or install dependencies solely to display static files. Do not create `.delegient/launch.json` unless the user asks. Never open an artifact with `ao preview`, whatever its file type, unless the user asks: `ao artifact add` shows it in the session's Artifacts tab. "
 	browserSection := "## Orchestrator desktop Browser panel\n\n" +
 		previewSection +
 		"For page inspection or interaction, read `" + browserFile + "` and use `ao browser` from this Orchestrator-managed session. Browser network capture is optional and off by default; follow that guide and never enable it for routine browser actions. " +
@@ -7651,7 +7651,7 @@ func workspaceRepoList(repos []domain.WorkspaceRepoRecord) string {
 
 // spawnEnv builds the runtime environment: the per-project env vars first, then
 // the AO-internal vars last so they always win (a project cannot override
-// AO_SESSION_ID and friends).
+// DELEGIENT_SESSION_ID and friends).
 var envKeysCaseInsensitive = runtime.GOOS == "windows"
 
 func spawnEnv(id domain.SessionID, project domain.ProjectID, issue domain.IssueID, dataDir string, projectEnv map[string]string) map[string]string {
@@ -8062,7 +8062,7 @@ func (m *Manager) provisionWorkspaceWith(ctx context.Context, project domain.Pro
 	if m.takeForkWorkspace(workspacePath) {
 		// Setup still runs for a fork: the original's lockfile may differ
 		// from what its cloned dependencies were installed from.
-		aoEnv = map[string]string{"AO_FORK": "1"}
+		aoEnv = map[string]string{"DELEGIENT_FORK": "1"}
 	}
 	if err := runPostCreate(ctx, workspacePath, project.Path, project.Config.PostCreate, project.Config.Env, aoEnv); err != nil {
 		return err
@@ -8155,8 +8155,8 @@ func runPostCreate(ctx context.Context, workspacePath, sourcePath string, comman
 		stepCtx, cancel := context.WithTimeout(ctx, timeout)
 		out := &setupOutput{}
 		child := map[string]string{
-			"AO_SOURCE_TREE_PATH": sourcePath,
-			"AO_WORKTREE_PATH":    workspacePath,
+			"DELEGIENT_SOURCE_TREE_PATH": sourcePath,
+			"DELEGIENT_WORKTREE_PATH":    workspacePath,
 		}
 		for key, value := range aoEnv {
 			child[key] = value
@@ -8249,7 +8249,7 @@ type preLauncher interface {
 
 // runtimeLaunchPreparer is an optional Agent capability for configuration that
 // must include AO's freshly assigned runtime generation. It runs after
-// superviseAgentProcess has pinned AO_RUNTIME_LAUNCH_ID and before the runtime
+// superviseAgentProcess has pinned DELEGIENT_RUNTIME_LAUNCH_ID and before the runtime
 // starts, so provider callbacks can carry the same stale-process fence used by
 // native AO hooks.
 type runtimeLaunchPreparer interface {
@@ -8886,7 +8886,7 @@ func (m *Manager) validateRuntimePrerequisites() error {
 	if runtime.GOOS == "windows" || runtime.GOOS == "linux" {
 		return nil
 	}
-	if resolution, err := tmuxbin.ResolveWith(os.Getenv("AO_TMUX_BINARY"), m.executable, m.lookPath); err != nil || resolution.Path == "" {
+	if resolution, err := tmuxbin.ResolveWith(os.Getenv("DELEGIENT_TMUX_BINARY"), m.executable, m.lookPath); err != nil || resolution.Path == "" {
 		return fmt.Errorf("%w: tmux required on macOS but Orchestrator's configured, bundled, or system tmux was not found", ports.ErrRuntimePrerequisite)
 	}
 	return nil

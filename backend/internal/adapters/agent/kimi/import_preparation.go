@@ -219,7 +219,7 @@ func prepareKimiImportChecked(ctx context.Context, r ports.ImportedSessionReloca
 		proof.Blobs[key] = int64(len(data))
 	}
 	proofBytes, _ := json.Marshal(proof)
-	if err := os.WriteFile(filepath.Join(home, ".ao-import.json"), proofBytes, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(home, ".delegient-import.json"), proofBytes, 0o600); err != nil {
 		return zero, err
 	}
 	if err := importcopy.WriteOnce(ctx, root, key, proofBytes); err != nil {

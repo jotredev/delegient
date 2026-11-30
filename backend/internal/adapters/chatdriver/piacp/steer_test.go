@@ -115,7 +115,7 @@ func TestSteerChannelWithoutTheExtensionIsARefusal(t *testing.T) {
 }
 
 func TestSteerSocketPathMatchesTheExtension(t *testing.T) {
-	// The steering extension listens on <AO_PI_STEER_DIR>/ao-steer.sock.
+	// The steering extension listens on <DELEGIENT_PI_STEER_DIR>/ao-steer.sock.
 	if got, want := steerSocketPath("/run"), "/run/ao-steer.sock"; got != want {
 		t.Fatalf("socket path = %q, want %q", got, want)
 	}

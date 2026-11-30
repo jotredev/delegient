@@ -117,7 +117,7 @@ func TestCueReadinessHandsZshBackTheUsersZDOTDIR(t *testing.T) {
 			if mode == "no ZDOTDIR" {
 				user = ""
 			}
-			end := "ZDOTDIR=\"$AO_USER_ZDOTDIR\"\n"
+			end := "ZDOTDIR=\"$DELEGIENT_USER_ZDOTDIR\"\n"
 			getenv := func(key string) string {
 				if key == "ZDOTDIR" {
 					return user

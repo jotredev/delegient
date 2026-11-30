@@ -22,9 +22,9 @@ import (
 // TestChromeE2E drives the real AO Browser Bridge extension in a real Chrome.
 // It is opt-in; run it by hand after `ao browser chrome setup`:
 //
-//	AO_CHROME_E2E_ENDPOINT=<data>/browser-chrome/endpoint.json \
-//	AO_CHROME_E2E_HOST=<path to the ao binary the host wrapper runs> \
-//	AO_CHROME_E2E_CDP=http://127.0.0.1:9333 \
+//	DELEGIENT_CHROME_E2E_ENDPOINT=<data>/browser-chrome/endpoint.json \
+//	DELEGIENT_CHROME_E2E_HOST=<path to the ao binary the host wrapper runs> \
+//	DELEGIENT_CHROME_E2E_CDP=http://127.0.0.1:9333 \
 //	go test ./internal/browserchrome -run TestChromeE2E -v
 //
 // Chrome must run with the extension loaded, --use-mock-keychain (or macOS asks
@@ -33,11 +33,11 @@ import (
 // way a person would, and to act as the user on tabs and windows. Stop the
 // daemon first: this test serves the Chrome runtime socket itself.
 func TestChromeE2E(t *testing.T) {
-	endpointPath := os.Getenv("AO_CHROME_E2E_ENDPOINT")
-	hostExe := os.Getenv("AO_CHROME_E2E_HOST")
-	cdp := os.Getenv("AO_CHROME_E2E_CDP")
+	endpointPath := os.Getenv("DELEGIENT_CHROME_E2E_ENDPOINT")
+	hostExe := os.Getenv("DELEGIENT_CHROME_E2E_HOST")
+	cdp := os.Getenv("DELEGIENT_CHROME_E2E_CDP")
 	if endpointPath == "" || hostExe == "" || cdp == "" {
-		t.Skip("set AO_CHROME_E2E_ENDPOINT, AO_CHROME_E2E_HOST and AO_CHROME_E2E_CDP to run against real Chrome")
+		t.Skip("set DELEGIENT_CHROME_E2E_ENDPOINT, DELEGIENT_CHROME_E2E_HOST and DELEGIENT_CHROME_E2E_CDP to run against real Chrome")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()

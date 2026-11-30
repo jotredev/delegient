@@ -107,7 +107,7 @@ func newBrowserChromeCommand(ctx *commandContext, jsonOutput *bool) *cobra.Comma
 		Use:   "setup",
 		Short: "Install the Orchestrator Browser Bridge extension files and register Orchestrator with Chrome",
 		Long: "Installs the unpacked Orchestrator Browser Bridge extension under the\n" +
-			"Orchestrator data directory and registers Orchestrator's native messaging host\n" +
+			"Delegient data directory and registers Orchestrator's native messaging host\n" +
 			"with each Chrome channel in use. This writes one small manifest file in Chrome's\n" +
 			"NativeMessagingHosts directory (on Windows, a registry value). Then load the\n" +
 			"extension in chrome://extensions.",

@@ -263,8 +263,8 @@ func TestReopenEndedShellStartsFreshShellInSameTab(t *testing.T) {
 		st.records[0].LastAgentHarness != "" || st.records[0].AppRunID != testAppRunID {
 		t.Fatalf("rows = %+v; want the ended row replaced in place, with no agent running", st.records)
 	}
-	if len(rt.created) != 1 || rt.created[0].WorkspacePath != workspace || rt.created[0].Env["AO_SESSION_ID"] != "session-1" ||
-		rt.created[0].Env["AO_CUE_READY_FILE"] != "" {
+	if len(rt.created) != 1 || rt.created[0].WorkspacePath != workspace || rt.created[0].Env["DELEGIENT_SESSION_ID"] != "session-1" ||
+		rt.created[0].Env["DELEGIENT_CUE_READY_FILE"] != "" {
 		t.Fatalf("created = %+v", rt.created)
 	}
 	select {
@@ -329,7 +329,7 @@ func TestReopenResumeTypesOnlyAgentPicker(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ReopenShellTerminal: %v", err)
 	}
-	if rt.created[0].StartOnAttach || rt.created[0].Env["AO_CUE_READY_FILE"] == "" {
+	if rt.created[0].StartOnAttach || rt.created[0].Env["DELEGIENT_CUE_READY_FILE"] == "" {
 		t.Fatalf("created = %+v; a resume needs a started shell with a readiness signal", rt.created[0])
 	}
 	select {
@@ -509,8 +509,8 @@ func TestReopenRestoresSavedOutputAndExactConversation(t *testing.T) {
 	if rt.created[0].ReplayFile != saved || rt.created[0].OutputLines != savedOutputLines {
 		t.Fatalf("replay file = %q, output lines = %d; want %q, %d", rt.created[0].ReplayFile, rt.created[0].OutputLines, saved, savedOutputLines)
 	}
-	if env := rt.created[0].Env; env["AO_SESSION_ID"] != string(ended.SessionID) || env["AO_CUE_READY_FILE"] == "" {
-		t.Fatalf("resumed shell env lost AO values: AO_SESSION_ID=%q AO_CUE_READY_FILE=%q", env["AO_SESSION_ID"], env["AO_CUE_READY_FILE"])
+	if env := rt.created[0].Env; env["DELEGIENT_SESSION_ID"] != string(ended.SessionID) || env["DELEGIENT_CUE_READY_FILE"] == "" {
+		t.Fatalf("resumed shell env lost AO values: DELEGIENT_SESSION_ID=%q DELEGIENT_CUE_READY_FILE=%q", env["DELEGIENT_SESSION_ID"], env["DELEGIENT_CUE_READY_FILE"])
 	}
 	if _, err := os.Stat(saved); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("saved output kept after restore: %v", err)

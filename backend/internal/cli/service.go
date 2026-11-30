@@ -33,7 +33,7 @@ const (
 	serviceManagerSystemd = "systemd"
 
 	// serviceLaunchdLabel and serviceSystemdUnit name the default service. A
-	// service for a non-default AO_DATA_DIR/AO_RUN_FILE gets a suffix, so a dev
+	// service for a non-default DELEGIENT_DATA_DIR/DELEGIENT_RUN_FILE gets a suffix, so a dev
 	// or sandbox install never replaces the real one.
 	serviceLaunchdLabel = "dev.agent-orchestrator.serve"
 	serviceSystemdUnit  = "agent-orchestrator-serve"
@@ -49,7 +49,7 @@ var serviceGOOS = runtime.GOOS
 // serviceEnvKeys are carried from the installing shell into the service, so
 // the daemon finds the same agents, state and analytics choice it would when
 // started by hand. launchd and systemd start services with a minimal PATH.
-var serviceEnvKeys = []string{"HOME", "PATH", "AO_DATA_DIR", "AO_RUN_FILE", "AO_PORT", "DO_NOT_TRACK"}
+var serviceEnvKeys = []string{"HOME", "PATH", "DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_PORT", "DO_NOT_TRACK"}
 
 var errServiceUnsupported = errors.New("`ao service` is not supported on this platform yet; run `ao serve` from a startup task instead")
 
@@ -122,7 +122,7 @@ func newServiceInstallCommand(ctx *commandContext) *cobra.Command {
 		Short: "Install and start a user service that runs `ao serve`",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// An explicit --port=0 is misuse, not "use AO_PORT".
+			// An explicit --port=0 is misuse, not "use DELEGIENT_PORT".
 			if opts.port < 0 || opts.port > 65535 || (opts.port == 0 && cmd.Flags().Changed("port")) {
 				return usageError{fmt.Errorf("invalid --port %d: out of range 1-65535", opts.port)}
 			}
@@ -139,7 +139,7 @@ func newServiceInstallCommand(ctx *commandContext) *cobra.Command {
 			return writeServiceStatus(cmd.OutOrStdout(), st, opts.json, "installed")
 		},
 	}
-	cmd.Flags().IntVar(&opts.port, "port", 0, "Loopback port the service's daemon uses (default: AO_PORT, else 3001)")
+	cmd.Flags().IntVar(&opts.port, "port", 0, "Loopback port the service's daemon uses (default: DELEGIENT_PORT, else 3001)")
 	cmd.Flags().BoolVar(&opts.json, "json", false, "Output the result as JSON")
 	cmd.Flags().BoolVar(&opts.noWait, "no-wait", false, "Return once the service is loaded, without waiting for the daemon")
 	cmd.Flags().DurationVar(&opts.timeout, "timeout", defaultServeReadyTimeout, "How long to wait for the daemon to become ready")
@@ -246,7 +246,7 @@ func buildServiceSpec(goos, home, exe string, env map[string]string, port int, i
 		}
 	}
 	for k, v := range env {
-		if strings.HasPrefix(k, "AO_TELEMETRY_") && v != "" {
+		if strings.HasPrefix(k, "DELEGIENT_TELEMETRY_") && v != "" {
 			carried[k] = v
 		}
 	}
@@ -291,12 +291,12 @@ func (c *commandContext) currentServiceSpec(port int) (serviceSpec, error) {
 	// Canonical paths (absolute, symlinks resolved), so /tmp and
 	// /private/tmp name one service; the defaults name the main one. An
 	// explicit override stays in the service env even when it names the
-	// default: AO_DATA_DIR also moves the state dir (config.ResolvePaths).
+	// default: DELEGIENT_DATA_DIR also moves the state dir (config.ResolvePaths).
 	env["HOME"] = home
 	var identity [2]string
 	for i, item := range []struct{ key, path, def string }{
-		{"AO_DATA_DIR", dataDir, filepath.Join(home, ".ao", "data")},
-		{"AO_RUN_FILE", runFile, filepath.Join(home, ".ao", "running.json")},
+		{"DELEGIENT_DATA_DIR", dataDir, filepath.Join(home, ".delegient", "data")},
+		{"DELEGIENT_RUN_FILE", runFile, filepath.Join(home, ".delegient", "running.json")},
 	} {
 		if env[item.key] == "" {
 			continue
@@ -512,7 +512,7 @@ func (c *commandContext) serviceInstall(ctx context.Context, opts serviceOptions
 	}
 	if before.State == stateReady || before.State == stateNotReady {
 		// The run file may name a daemon for another data dir, as when only
-		// AO_DATA_DIR changed: the service's serve would refuse it.
+		// DELEGIENT_DATA_DIR changed: the service's serve would refuse it.
 		_, dataDir, _, err := config.ResolvePaths()
 		if err != nil {
 			return serviceStatus{}, err
@@ -782,8 +782,8 @@ func selfHostedService(spec serviceSpec) (file, dataDir string, err error) {
 	if file == "" {
 		return "", "", nil
 	}
-	dataDir = filepath.Join(home, ".ao", "data")
-	// The script's runner exports AO_DATA_DIR only when it was set at setup;
+	dataDir = filepath.Join(home, ".delegient", "data")
+	// The script's runner exports DELEGIENT_DATA_DIR only when it was set at setup;
 	// the default applies only after reading a runner that sets none.
 	if runner := selfHostedRunnerRE.Find(data); runner != nil {
 		path := string(runner)
@@ -805,7 +805,7 @@ func selfHostedService(spec serviceSpec) (file, dataDir string, err error) {
 
 var (
 	selfHostedRunnerRE  = regexp.MustCompile(`/[^"<>\n]*run-daemon\.sh`)
-	selfHostedDataDirRE = regexp.MustCompile(`(?m)^export AO_DATA_DIR=(.+)$`)
+	selfHostedDataDirRE = regexp.MustCompile(`(?m)^export DELEGIENT_DATA_DIR=(.+)$`)
 )
 
 // shellUnquote decodes one word as bash wrote it with printf %q, without

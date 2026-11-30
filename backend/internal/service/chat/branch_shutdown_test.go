@@ -52,11 +52,11 @@ func TestFailedBranchShutdownPreservesSurvivingHostCredentials(t *testing.T) {
 			return nil, errors.New("credential owner changed")
 		}
 		rotations++
-		return map[string]string{"AO_BROWSER_CAPABILITY": token}, nil
+		return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": token}, nil
 	}
 	driver := fakeDriver{
 		start: func(cfg ports.ChatStartConfig) (ports.ChatConversation, error) {
-			source.browserToken = cfg.Env["AO_BROWSER_CAPABILITY"]
+			source.browserToken = cfg.Env["DELEGIENT_BROWSER_CAPABILITY"]
 			return source, nil
 		},
 		resume: func(cfg ports.ChatResumeConfig) (ports.ChatConversation, error) {

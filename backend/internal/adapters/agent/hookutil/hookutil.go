@@ -26,7 +26,7 @@ const GitignoreSentinel = "# managed by agent-orchestrator: AO hook files stay o
 // written before the skill, and the folder is never cleared, so an install that
 // fails partway still carries the marker and the next one repairs it.
 const (
-	bugTriageMarkerFile = ".ao-managed"
+	bugTriageMarkerFile = ".delegient-managed"
 	bugTriageSentinel   = "agent-orchestrator: managed bug-triage skill"
 )
 
@@ -51,7 +51,7 @@ func InstallBugTriageSkill(skillsDir string) error {
 			// A temp file left by a write killed before the marker landed does
 			// not make the folder the project's.
 			for _, entry := range entries {
-				if !strings.HasPrefix(entry.Name(), ".ao-tmp-") {
+				if !strings.HasPrefix(entry.Name(), ".delegient-tmp-") {
 					return nil
 				}
 			}
@@ -69,7 +69,7 @@ func InstallBugTriageSkill(skillsDir string) error {
 		return fmt.Errorf("read bug-triage skill: %w", err)
 	}
 	for _, entry := range entries {
-		if !strings.HasPrefix(entry.Name(), ".ao-tmp-") {
+		if !strings.HasPrefix(entry.Name(), ".delegient-tmp-") {
 			continue
 		}
 		if err := os.Remove(filepath.Join(skillDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -191,7 +191,7 @@ func IsExecutableFile(path string) bool {
 // followed by a rename, so a crash or signal mid-write can't leave a truncated
 // or empty file that the agent then fails to parse (silently disabling hooks).
 func AtomicWriteFile(path string, data []byte, perm os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".ao-tmp-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".delegient-tmp-*")
 	if err != nil {
 		return err
 	}

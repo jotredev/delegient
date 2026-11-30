@@ -124,7 +124,7 @@ func TestBugTriageSkillInstallsCleanlyAndUninstalls(t *testing.T) {
 	}
 	skillsDir := filepath.Join(workspace, ".harness", "skills")
 	// The using-ao install owns this .gitignore and rewrites it with only its marker.
-	if err := EnsureWorkspaceGitignore(skillsDir, ".using-ao.ao-managed"); err != nil {
+	if err := EnsureWorkspaceGitignore(skillsDir, ".using-ao.delegient-managed"); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {
@@ -174,7 +174,7 @@ func TestBugTriageSkillRepairsAnInterruptedInstall(t *testing.T) {
 				}
 			}
 			if name == "temp file only" {
-				if err := os.WriteFile(filepath.Join(skillDir, ".ao-tmp-123"), nil, 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(skillDir, ".delegient-tmp-123"), nil, 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

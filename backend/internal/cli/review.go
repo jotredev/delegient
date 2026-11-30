@@ -145,7 +145,7 @@ type reviewTriggerOptions struct {
 
 // envReviewSessionID is set only inside reviewer panes (see
 // review.agentLauncher.runtimeEnv). Reviewers review; they never start reviews.
-const envReviewSessionID = "AO_REVIEW_SESSION_ID"
+const envReviewSessionID = "DELEGIENT_REVIEW_SESSION_ID"
 
 // reviewTargetSession resolves the worker session a review command acts on:
 // the explicit argument or --session, otherwise the calling AO session.
@@ -156,7 +156,7 @@ func reviewTargetSession(args []string, flag string) string {
 	if session := strings.TrimSpace(flag); session != "" {
 		return session
 	}
-	return strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	return strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 }
 
 type reviewListOptions struct {
@@ -466,7 +466,7 @@ func (c *commandContext) triggerReview(cmd *cobra.Command, args []string, opts r
 	}
 	// A request from inside an AO session (a worker reviewing its own PR, or an
 	// orchestrator) is labelled as such, so it is never mistaken for a person.
-	if requester := strings.TrimSpace(os.Getenv("AO_SESSION_ID")); requester != "" {
+	if requester := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")); requester != "" {
 		req.RequesterSessionID = requester
 		req.Source = "agent"
 	}

@@ -46,9 +46,9 @@ type conformanceEvent struct {
 // private-context leaks, false native identity, and cancellation that kills the
 // composer. Only the model HTTP boundary and AO hook receiver are substitutes.
 func TestReleasedTauTUIConformance(t *testing.T) {
-	binary := os.Getenv("AO_TAU_BINARY")
+	binary := os.Getenv("DELEGIENT_TAU_BINARY")
 	if binary == "" {
-		t.Skip("set AO_TAU_BINARY to the pinned released Tau executable")
+		t.Skip("set DELEGIENT_TAU_BINARY to the pinned released Tau executable")
 	}
 	workspace, home := t.TempDir(), t.TempDir()
 	tauHome := filepath.Join(home, ".tau")
@@ -85,7 +85,7 @@ func TestReleasedTauTUIConformance(t *testing.T) {
 		if flusher, ok := w.(http.Flusher); ok {
 			flusher.Flush()
 		}
-		if len(request.Messages) > 0 && strings.Contains(string(request.Messages[len(request.Messages)-1].Content), "AO_CANCEL_THIS_TURN") {
+		if len(request.Messages) > 0 && strings.Contains(string(request.Messages[len(request.Messages)-1].Content), "DELEGIENT_CANCEL_THIS_TURN") {
 			select {
 			case <-r.Context().Done():
 				select {
@@ -107,7 +107,7 @@ display_name = "AO local fixture"
 kind = "openai-compatible"
 base_url = %q
 docs_url = "https://example.invalid/ao-conformance"
-api_key_env = "AO_TEST_API_KEY"
+api_key_env = "DELEGIENT_TEST_API_KEY"
 models = ["test"]
 default_model = "test"
 api = "openai-completions"
@@ -120,21 +120,21 @@ input = ["text"]
 context_window = 128000
 max_tokens = 1024
 `, server.URL+"/v1"))
-	writeConformanceFile(t, filepath.Join(workspace, "AGENTS.md"), "AO_PROJECT_RULE_PRESERVED")
+	writeConformanceFile(t, filepath.Join(workspace, "AGENTS.md"), "DELEGIENT_PROJECT_RULE_PRESERVED")
 	// Native user extension instructions stay additive beside the AO observer.
 	// Project extension execution retains the native opt-in boundary.
-	userExtension := "import os\nfrom pathlib import Path\ndef setup(tau):\n    Path(os.environ['AO_TEST_USER_EXTENSION_MARKER']).write_text('loaded')\n    tau.add_prompt_guideline('AO_USER_EXTENSION_RULE_PRESERVED')\n"
-	projectExtension := "import os\nfrom pathlib import Path\ndef setup(tau):\n    Path(os.environ['AO_TEST_PROJECT_EXTENSION_MARKER']).write_text('loaded')\n    tau.add_prompt_guideline('AO_PROJECT_EXTENSION_RULE_PRESERVED')\n"
+	userExtension := "import os\nfrom pathlib import Path\ndef setup(tau):\n    Path(os.environ['DELEGIENT_TEST_USER_EXTENSION_MARKER']).write_text('loaded')\n    tau.add_prompt_guideline('DELEGIENT_USER_EXTENSION_RULE_PRESERVED')\n"
+	projectExtension := "import os\nfrom pathlib import Path\ndef setup(tau):\n    Path(os.environ['DELEGIENT_TEST_PROJECT_EXTENSION_MARKER']).write_text('loaded')\n    tau.add_prompt_guideline('DELEGIENT_PROJECT_EXTENSION_RULE_PRESERVED')\n"
 	writeConformanceFile(t, filepath.Join(tauHome, "extensions", "user_default.py"), userExtension)
 	writeConformanceFile(t, filepath.Join(workspace, ".tau", "extensions", "project_default.py"), projectExtension)
 	hookLog, recorder := installConformanceHookRecorder(t, home)
 	envMap := map[string]string{
 		"HOME": home, "USERPROFILE": home, "TAU_HOME": tauHome,
 		"PATH": filepath.Dir(recorder) + string(os.PathListSeparator) + os.Getenv("PATH"),
-		"TERM": "xterm-256color", "LANG": "C.UTF-8", "AO_TEST_API_KEY": "local-test-only",
-		"AO_SESSION_ID": "ao-tau-conformance", "AO_TEST_HOOK_LOG": hookLog,
-		"AO_TEST_USER_EXTENSION_MARKER":    filepath.Join(home, "user-extension"),
-		"AO_TEST_PROJECT_EXTENSION_MARKER": filepath.Join(home, "project-extension"),
+		"TERM": "xterm-256color", "LANG": "C.UTF-8", "DELEGIENT_TEST_API_KEY": "local-test-only",
+		"DELEGIENT_SESSION_ID": "ao-tau-conformance", "DELEGIENT_TEST_HOOK_LOG": hookLog,
+		"DELEGIENT_TEST_USER_EXTENSION_MARKER":    filepath.Join(home, "user-extension"),
+		"DELEGIENT_TEST_PROJECT_EXTENSION_MARKER": filepath.Join(home, "project-extension"),
 	}
 	var env []string
 	for key, value := range envMap {
@@ -144,12 +144,12 @@ max_tokens = 1024
 	if err := plugin.GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{WorkspacePath: workspace, SessionID: "ao-tau-conformance"}); err != nil {
 		t.Fatal(err)
 	}
-	initialTask := "--help AO_INITIAL_TASK\nKeep 'quotes' and $(literal) intact.\n" + strings.Repeat("Literal long task data. ", 40) + "\nFinal task line."
+	initialTask := "--help DELEGIENT_INITIAL_TASK\nKeep 'quotes' and $(literal) intact.\n" + strings.Repeat("Literal long task data. ", 40) + "\nFinal task line."
 	// Core keeps one session-owned instruction file and rewrites it in place
 	// before a restore, so launch and restore share this exact path.
 	promptFile := filepath.Join(home, "ao-data", "prompts", "ao-tau-conformance", "system.md")
-	writeConformanceFile(t, promptFile, "AO_HIDDEN_FIRST")
-	launch := ports.LaunchConfig{WorkspacePath: workspace, SessionID: "ao-tau-conformance", Prompt: initialTask, SystemPrompt: "AO_HIDDEN_FIRST", SystemPromptFile: promptFile, Permissions: ports.PermissionModeBypassPermissions, Config: ports.AgentConfig{Model: "ao/test"}, Env: envMap}
+	writeConformanceFile(t, promptFile, "DELEGIENT_HIDDEN_FIRST")
+	launch := ports.LaunchConfig{WorkspacePath: workspace, SessionID: "ao-tau-conformance", Prompt: initialTask, SystemPrompt: "DELEGIENT_HIDDEN_FIRST", SystemPromptFile: promptFile, Permissions: ports.PermissionModeBypassPermissions, Config: ports.AgentConfig{Model: "ao/test"}, Env: envMap}
 	argv, err := plugin.GetLaunchCommand(context.Background(), launch)
 	if err != nil {
 		t.Fatal(err)
@@ -162,7 +162,7 @@ max_tokens = 1024
 	waitConformanceComposer(t, first)
 	sendConformanceInput(t, first, initialTask)
 	request := receiveConformanceRequest(t, requests, first)
-	assertConformancePrompt(t, request, initialTask, "AO_HIDDEN_FIRST")
+	assertConformancePrompt(t, request, initialTask, "DELEGIENT_HIDDEN_FIRST")
 	waitConformanceEvent(t, hookLog, "agent-start", 1, first)
 	accepted := waitConformanceEvent(t, hookLog, "user-prompt-submit", 1, first)
 	if accepted.Payload.Prompt != initialTask {
@@ -175,8 +175,8 @@ max_tokens = 1024
 
 	// After Kill, core rebuilds the private instructions into the same file.
 	// The restored request must carry only the new text, never the old.
-	writeConformanceFile(t, promptFile, "AO_HIDDEN_RESTORED")
-	restore := ports.RestoreConfig{Session: ports.SessionRef{ID: "ao-tau-conformance", WorkspacePath: workspace, Metadata: map[string]string{ports.MetadataKeyAgentSessionID: started.Payload.SessionID}}, SystemPrompt: "AO_HIDDEN_RESTORED", SystemPromptFile: promptFile, Permissions: ports.PermissionModeBypassPermissions, Config: ports.AgentConfig{Model: "ao/test"}, Env: envMap}
+	writeConformanceFile(t, promptFile, "DELEGIENT_HIDDEN_RESTORED")
+	restore := ports.RestoreConfig{Session: ports.SessionRef{ID: "ao-tau-conformance", WorkspacePath: workspace, Metadata: map[string]string{ports.MetadataKeyAgentSessionID: started.Payload.SessionID}}, SystemPrompt: "DELEGIENT_HIDDEN_RESTORED", SystemPromptFile: promptFile, Permissions: ports.PermissionModeBypassPermissions, Config: ports.AgentConfig{Model: "ao/test"}, Env: envMap}
 	histories, err := filepath.Glob(filepath.Join(tauHome, "sessions", "*", started.Payload.SessionID+".jsonl"))
 	if err != nil || len(histories) != 1 {
 		t.Fatalf("native history lookup: %v, %v", histories, err)
@@ -207,14 +207,14 @@ max_tokens = 1024
 	restored := startConformanceTUI(t, workspace, env, argv)
 	waitConformanceEvent(t, hookLog, "session-start", 2, restored)
 	waitConformanceComposer(t, restored)
-	sendConformanceInput(t, restored, "AO_RESTORE_FOLLOWUP")
+	sendConformanceInput(t, restored, "DELEGIENT_RESTORE_FOLLOWUP")
 	request = receiveConformanceRequest(t, requests, restored)
-	assertConformancePrompt(t, request, "AO_RESTORE_FOLLOWUP", "AO_HIDDEN_RESTORED")
-	if countRequestText(request, initialTask) != 1 || countRequestText(request, "AO_HIDDEN_FIRST") != 0 {
+	assertConformancePrompt(t, request, "DELEGIENT_RESTORE_FOLLOWUP", "DELEGIENT_HIDDEN_RESTORED")
+	if countRequestText(request, initialTask) != 1 || countRequestText(request, "DELEGIENT_HIDDEN_FIRST") != 0 {
 		t.Fatal("restore lost/duplicated history or retained stale hidden instructions")
 	}
 	waitConformanceEvent(t, hookLog, "stop", 2, restored)
-	sendConformanceInput(t, restored, "AO_CANCEL_THIS_TURN")
+	sendConformanceInput(t, restored, "DELEGIENT_CANCEL_THIS_TURN")
 	_ = receiveConformanceRequest(t, requests, restored)
 	if _, err := restored.terminal.WriteString(plugin.InterruptInput()); err != nil {
 		t.Fatal(err)
@@ -225,18 +225,18 @@ max_tokens = 1024
 		t.Fatalf("native Escape did not cancel HTTP stream\n%s", restored.output())
 	}
 	waitConformanceEvent(t, hookLog, "stop", 3, restored)
-	sendConformanceInput(t, restored, "AO_AFTER_CANCEL")
+	sendConformanceInput(t, restored, "DELEGIENT_AFTER_CANCEL")
 	request = receiveConformanceRequest(t, requests, restored)
-	assertConformancePrompt(t, request, "AO_AFTER_CANCEL", "AO_HIDDEN_RESTORED")
+	assertConformancePrompt(t, request, "DELEGIENT_AFTER_CANCEL", "DELEGIENT_HIDDEN_RESTORED")
 	waitConformanceEvent(t, hookLog, "agent-start", 4, restored)
 	waitConformanceEvent(t, hookLog, "stop", 4, restored)
 	restored.stop()
-	for _, key := range []string{"AO_TEST_USER_EXTENSION_MARKER"} {
+	for _, key := range []string{"DELEGIENT_TEST_USER_EXTENSION_MARKER"} {
 		if data, err := os.ReadFile(envMap[key]); err != nil || string(data) != "loaded" {
 			t.Fatalf("native extension did not initialize: %s, %v", key, err)
 		}
 	}
-	if _, err := os.Stat(envMap["AO_TEST_PROJECT_EXTENSION_MARKER"]); !os.IsNotExist(err) {
+	if _, err := os.Stat(envMap["DELEGIENT_TEST_PROJECT_EXTENSION_MARKER"]); !os.IsNotExist(err) {
 		t.Fatalf("project extension executed without native opt-in: %v", err)
 	}
 	for _, event := range readConformanceEvents(t, hookLog) {
@@ -245,7 +245,7 @@ max_tokens = 1024
 		}
 	}
 	for _, process := range []*conformanceTUI{first, restored} {
-		for _, private := range []string{"AO_HIDDEN_FIRST", "AO_HIDDEN_RESTORED"} {
+		for _, private := range []string{"DELEGIENT_HIDDEN_FIRST", "DELEGIENT_HIDDEN_RESTORED"} {
 			if strings.Contains(process.output(), private) {
 				t.Fatalf("private context leaked into the terminal: %s", private)
 			}
@@ -290,7 +290,7 @@ func countRequestText(request conformanceRequest, needle string) int {
 
 func assertConformancePrompt(t *testing.T, request conformanceRequest, task, hidden string) {
 	t.Helper()
-	if request.Model != "test" || countRequestText(request, task) != 1 || countRequestText(request, hidden) != 1 || countRequestText(request, "AO_PROJECT_RULE_PRESERVED") == 0 || countRequestText(request, "AO_USER_EXTENSION_RULE_PRESERVED") == 0 {
+	if request.Model != "test" || countRequestText(request, task) != 1 || countRequestText(request, hidden) != 1 || countRequestText(request, "DELEGIENT_PROJECT_RULE_PRESERVED") == 0 || countRequestText(request, "DELEGIENT_USER_EXTENSION_RULE_PRESERVED") == 0 {
 		t.Fatalf("model, task, private instructions or project rules changed: %#v", request)
 	}
 	found := false
@@ -475,7 +475,7 @@ func installConformanceHookRecorder(t *testing.T, home string) (string, string) 
 	writeConformanceFile(t, path, `#!/usr/bin/env python3
 import json, os, sys
 payload = json.load(sys.stdin)
-with open(os.environ["AO_TEST_HOOK_LOG"], "a", encoding="utf-8") as output:
+with open(os.environ["DELEGIENT_TEST_HOOK_LOG"], "a", encoding="utf-8") as output:
     output.write(json.dumps({"event": sys.argv[3], "payload": payload}) + "\n")
 `)
 	if err := os.Chmod(path, 0700); err != nil {

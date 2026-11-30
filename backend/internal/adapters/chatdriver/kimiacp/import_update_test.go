@@ -27,7 +27,7 @@ func TestImportedKimiRestoreAfterBinaryUpdate(t *testing.T) {
 	writeBinary := func(version string) {
 		t.Helper()
 		script := "#!/bin/sh\nif [ \"$1\" = --version ]; then printf '%s\\n' '" + version + "'; exit; fi\n" +
-			"[ \"$1\" = acp ] && [ -f \"$KIMI_CODE_HOME/.ao-import.json\" ] && [ \"$AO_KIMI_IMPORT_API_KEY\" = synthetic-key ]\n"
+			"[ \"$1\" = acp ] && [ -f \"$KIMI_CODE_HOME/.delegient-import.json\" ] && [ \"$DELEGIENT_KIMI_IMPORT_API_KEY\" = synthetic-key ]\n"
 		if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
 			t.Fatal(err)
 		}
@@ -87,7 +87,7 @@ func TestImportedKimiRestoreAfterBinaryUpdate(t *testing.T) {
 	}
 	command := exec.CommandContext(ctx, binary, args...)
 	command.Dir = r.LaunchCWD
-	command.Env = []string{"KIMI_CODE_HOME=" + env["KIMI_CODE_HOME"], "AO_KIMI_IMPORT_API_KEY=" + env["AO_KIMI_IMPORT_API_KEY"]}
+	command.Env = []string{"KIMI_CODE_HOME=" + env["KIMI_CODE_HOME"], "DELEGIENT_KIMI_IMPORT_API_KEY=" + env["DELEGIENT_KIMI_IMPORT_API_KEY"]}
 	if err := command.Run(); err != nil {
 		t.Fatalf("updated binary could not launch imported ACP command: %v", err)
 	}

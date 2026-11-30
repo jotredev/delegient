@@ -678,7 +678,7 @@ func unsafeImportPath(path string) bool {
 			return true
 		}
 	}
-	aoState := comparableImportPath(filepath.Join(home, ".ao"))
+	aoState := comparableImportPath(filepath.Join(home, ".delegient"))
 	return sameImportPath(clean, aoState) || isImportDescendant(clean, aoState)
 }
 

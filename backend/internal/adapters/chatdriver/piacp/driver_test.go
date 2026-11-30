@@ -275,12 +275,12 @@ func TestLaunchPreloadsTheCurrentModelsIntoPiACP(t *testing.T) {
 	if got := launch.Env["BUN_OPTIONS"]; got != "--smol --preload="+script {
 		t.Fatalf("BUN_OPTIONS = %q", got)
 	}
-	if got := launch.Env["AO_PI_MODELS_JSON"]; got != filepath.Join(dir, "models.json") {
-		t.Fatalf("AO_PI_MODELS_JSON = %q", got)
+	if got := launch.Env["DELEGIENT_PI_MODELS_JSON"]; got != filepath.Join(dir, "models.json") {
+		t.Fatalf("DELEGIENT_PI_MODELS_JSON = %q", got)
 	}
 	// The preload acts only in pi-acp itself and gives Pi's commands the user's options back.
-	if launch.Env["AO_PI_ACP_ENTRY"] != entry || launch.Env["AO_PI_BUN_OPTIONS"] != "--smol" {
-		t.Fatalf("AO_PI_ACP_ENTRY = %q, AO_PI_BUN_OPTIONS = %q", launch.Env["AO_PI_ACP_ENTRY"], launch.Env["AO_PI_BUN_OPTIONS"])
+	if launch.Env["DELEGIENT_PI_ACP_ENTRY"] != entry || launch.Env["DELEGIENT_PI_BUN_OPTIONS"] != "--smol" {
+		t.Fatalf("DELEGIENT_PI_ACP_ENTRY = %q, DELEGIENT_PI_BUN_OPTIONS = %q", launch.Env["DELEGIENT_PI_ACP_ENTRY"], launch.Env["DELEGIENT_PI_BUN_OPTIONS"])
 	}
 	if written, err := os.ReadFile(script); err != nil || string(written) != string(modelsPreload) {
 		t.Fatalf("preload script = %d bytes, %v; want the embedded one", len(written), err)

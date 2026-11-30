@@ -2863,7 +2863,7 @@ func TestSessionsAPI_PreviewFileServesCanonicalAttachmentWithoutWorkspace(t *tes
 	t.Cleanup(srv.Close)
 
 	body, status, _ := doRequest(t, srv, http.MethodGet,
-		"/api/v1/sessions/ao-1/preview/files/.ao/attachments/attachment-durable.png?cache-bust=1", "")
+		"/api/v1/sessions/ao-1/preview/files/.delegient/attachments/attachment-durable.png?cache-bust=1", "")
 	if status != http.StatusOK {
 		t.Fatalf("canonical attachment response = %d, body=%s", status, body)
 	}
@@ -2896,7 +2896,7 @@ func TestSessionsAPI_PreviewFileDoesNotCrossSessionThroughCanonicalSymlink(t *te
 	t.Cleanup(srv.Close)
 
 	body, status, _ := doRequest(t, srv, http.MethodGet,
-		"/api/v1/sessions/ao-2/preview/files/.ao/attachments/"+name, "")
+		"/api/v1/sessions/ao-2/preview/files/.delegient/attachments/"+name, "")
 	if status != http.StatusNotFound || !bytes.Contains(body, []byte(`"code":"PREVIEW_FILE_NOT_FOUND"`)) {
 		t.Fatalf("cross-session preview = %d, %s; want PREVIEW_FILE_NOT_FOUND", status, body)
 	}
@@ -2943,7 +2943,7 @@ func TestSessionsAPI_PreviewFileServesPreparedSessionAttachmentsOnly(t *testing.
 	t.Cleanup(srv.Close)
 
 	body, status, _ := doRequest(t, srv, http.MethodGet,
-		"/api/v1/sessions/ao-prep/preview/files/.ao/attachments/attachment-1.png", "")
+		"/api/v1/sessions/ao-prep/preview/files/.delegient/attachments/attachment-1.png", "")
 	if status != http.StatusOK {
 		t.Fatalf("prepared attachment preview = %d, body=%s", status, body)
 	}

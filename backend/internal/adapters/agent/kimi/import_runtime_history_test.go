@@ -160,7 +160,7 @@ func TestKimiRuntimeRecoversLegacyPrefixProof(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			proofPath := filepath.Join(ref.ConfigDir, ".ao-import.json")
+			proofPath := filepath.Join(ref.ConfigDir, ".delegient-import.json")
 			data, err := os.ReadFile(proofPath)
 			if err != nil {
 				t.Fatal(err)

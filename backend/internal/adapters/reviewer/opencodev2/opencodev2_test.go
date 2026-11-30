@@ -117,16 +117,16 @@ func TestReviewCommandAppliesFinalReadOnlyAgentPermissions(t *testing.T) {
 
 		"ao review submit --run run-1",
 		"ao review submit --session ao-1 --reviews -",
-		"gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' <<'AO_REVIEW_EOF'\n{ \"event\": \"COMMENT\", \"body\": \"it's a > b; c | d & $(e) `f` < g\" }\nAO_REVIEW_EOF",
-		"ao review submit --session ao-1 --run run-1 --verdict changes_requested --review-id 42 --body - <<'AO_REVIEW_EOF'\n## Review\nThe worker's check doesn't run; a > b.\nAO_REVIEW_EOF",
+		"gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' <<'DELEGIENT_REVIEW_EOF'\n{ \"event\": \"COMMENT\", \"body\": \"it's a > b; c | d & $(e) `f` < g\" }\nDELEGIENT_REVIEW_EOF",
+		"ao review submit --session ao-1 --run run-1 --verdict changes_requested --review-id 42 --body - <<'DELEGIENT_REVIEW_EOF'\n## Review\nThe worker's check doesn't run; a > b.\nDELEGIENT_REVIEW_EOF",
 
-		"ao review submit --session ao-1 --run run-1 --verdict approved --body - > f <<'AO_REVIEW_EOF'\nok\nAO_REVIEW_EOF",
-		"ao review submit --session ao-1 --run run-1 --verdict approved --body - < f <<'AO_REVIEW_EOF'\nok\nAO_REVIEW_EOF",
-		"gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' >f <<'AO_REVIEW_EOF'\n{}\nAO_REVIEW_EOF",
-		"gh api --method PUT repos/o/r/pulls/1/merge --input - <<'AO_REVIEW_EOF'\n{}\nAO_REVIEW_EOF",
-		"ao review submit --session ao-1 --run run-1 --verdict approved --body - <<'AO_REVIEW_EOF'\nok\nAO_REVIEW_EOF\nmore text\nAO_REVIEW_EOF",
+		"ao review submit --session ao-1 --run run-1 --verdict approved --body - > f <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF",
+		"ao review submit --session ao-1 --run run-1 --verdict approved --body - < f <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF",
+		"gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' >f <<'DELEGIENT_REVIEW_EOF'\n{}\nDELEGIENT_REVIEW_EOF",
+		"gh api --method PUT repos/o/r/pulls/1/merge --input - <<'DELEGIENT_REVIEW_EOF'\n{}\nDELEGIENT_REVIEW_EOF",
+		"ao review submit --session ao-1 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\nmore text\nDELEGIENT_REVIEW_EOF",
 		"ao review submit --session ao-1 --body - <<EOF\nok\nEOF",
-		"git log <<'AO_REVIEW_EOF'\nok\nAO_REVIEW_EOF",
+		"git log <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF",
 	} {
 		if permissionEffect(agent.Permissions, "shell", command) != "deny" {
 			t.Errorf("unlisted shell command %q was allowed", command)

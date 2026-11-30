@@ -100,6 +100,6 @@ func TestConfigureReusesDroidRuntimeModelAndAutonomySettings(t *testing.T) {
 func TestConfigureRequiresAODataDirForDroidRuntimeSettings(t *testing.T) {
 	_, _, err := configure(context.Background(), acpdriver.LaunchConfig{Model: "claude-sonnet-5"})
 	if err == nil {
-		t.Fatal("configure succeeded without AO data directory")
+		t.Fatal("configure succeeded without Delegient data directory")
 	}
 }

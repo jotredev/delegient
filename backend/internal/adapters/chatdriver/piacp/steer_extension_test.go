@@ -26,7 +26,7 @@ import { execFileSync } from "node:child_process";
 import { createConnection } from "node:net";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-const socket = join(process.env.AO_PI_STEER_DIR, "ao-steer.sock");
+const socket = join(process.env.DELEGIENT_PI_STEER_DIR, "ao-steer.sock");
 // raw keeps its side open after the answer, so every part reaches the server.
 const raw = (...parts) => new Promise((resolve, reject) => {
   const conn = createConnection({ path: socket, allowHalfOpen: true });
@@ -71,8 +71,8 @@ const steer = (sessionId, text) => new Promise((resolve, reject) => {
 const settle = (ms) => new Promise((r) => setTimeout(r, ms));
 const r = {};
 const a = await load("pi-1");
-r.envAfterLoad = process.env.AO_PI_STEER_DIR ?? null;
-r.childEnv = JSON.parse(execFileSync(process.execPath, ["-e", "console.log(JSON.stringify(process.env.AO_PI_STEER_DIR ?? null))"], { encoding: "utf8" }));
+r.envAfterLoad = process.env.DELEGIENT_PI_STEER_DIR ?? null;
+r.childEnv = JSON.parse(execFileSync(process.execPath, ["-e", "console.log(JSON.stringify(process.env.DELEGIENT_PI_STEER_DIR ?? null))"], { encoding: "utf8" }));
 // The socket answers from load, before any event.
 const answers = () => new Promise((resolve) => {
   const conn = createConnection(socket);
@@ -121,7 +121,7 @@ console.log(JSON.stringify(r));
 process.exit(0);
 `
 
-// runSteerHarness runs steerHarness in Node with AO_PI_STEER_DIR set to dir
+// runSteerHarness runs steerHarness in Node with DELEGIENT_PI_STEER_DIR set to dir
 // and decodes its result line.
 func runSteerHarness(t *testing.T, dir, mode string, result any) {
 	t.Helper()
@@ -143,7 +143,7 @@ func runSteerHarness(t *testing.T, dir, mode string, result any) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(context.Background(), node, harness, module, mode)
-	cmd.Env = append(os.Environ(), "AO_PI_STEER_DIR="+dir)
+	cmd.Env = append(os.Environ(), "DELEGIENT_PI_STEER_DIR="+dir)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("extension harness failed: %v\n%s", err, out)
@@ -181,7 +181,7 @@ func TestSteerExtensionSteersThroughItsSocket(t *testing.T) {
 		t.Fatal("the steering socket was not up once the extension loaded")
 	}
 	if got.EnvAfterLoad != nil || got.ChildEnv != nil {
-		t.Fatal("a process started from Pi inherits AO_PI_STEER_DIR, so a nested pi could take over the session's socket")
+		t.Fatal("a process started from Pi inherits DELEGIENT_PI_STEER_DIR, so a nested pi could take over the session's socket")
 	}
 	if got.BeforeTurn["outcome"] != "promptRequired" {
 		t.Fatalf("steer before the first turn = %v, want promptRequired", got.BeforeTurn)

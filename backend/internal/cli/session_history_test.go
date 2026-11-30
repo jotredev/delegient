@@ -11,7 +11,7 @@ import (
 
 func TestSessionHistory_PrintsTurnsForTheCurrentSession(t *testing.T) {
 	cfg := setConfigEnv(t)
-	t.Setenv("AO_SESSION_ID", "demo-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "demo-1")
 	var requested string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requested = r.Method + " " + r.URL.RequestURI()
@@ -61,7 +61,7 @@ func TestSessionHistory_NoCompletedTurnsPointsToSessionGet(t *testing.T) {
 
 func TestSessionHistory_RequiresASessionOutsideAO(t *testing.T) {
 	setConfigEnv(t)
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	_, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "session", "history")
 	if err == nil || !strings.Contains(err.Error(), "session id is required") {
 		t.Fatalf("err = %v, want a usage error naming the missing session", err)
@@ -81,7 +81,7 @@ func TestHooks_StopFinalMessageFeedsTurnHistoryForEveryAgent(t *testing.T) {
 		{"opencode", `{"session_id":"ses-1","model":"m","last_assistant_message":"all done"}`, true, false},
 	} {
 		t.Run(tt.agent, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -134,7 +134,7 @@ func TestHookTurnHistoryFactsForwardsOpenCodeAndGrokText(t *testing.T) {
 func TestHooks_OpenCodeAndGrokPromptsReachTurnHistoryOnly(t *testing.T) {
 	for _, agent := range []string{"opencode", "grok"} {
 		t.Run(agent, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)

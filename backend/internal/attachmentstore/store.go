@@ -25,7 +25,7 @@ import (
 
 const (
 	// WorkspaceDir is the worktree-relative directory named in chat messages.
-	WorkspaceDir = ".ao/attachments"
+	WorkspaceDir = ".delegient/attachments"
 	durableDir   = "attachments"
 	// uploadsDir holds files streamed in through Upload until an attachment
 	// names them. It sits beside durableDir so attaching one is a hard link.
@@ -62,7 +62,7 @@ type Source struct {
 	Upload string
 }
 
-// Store persists canonical attachment bytes beneath an AO data directory.
+// Store persists canonical attachment bytes beneath an Delegient data directory.
 type Store struct {
 	dataDir string
 	// ponytail: fixed stripes bound memory; use keyed locks if unrelated uploads contend.
@@ -330,12 +330,12 @@ func (s *Store) ImportWorkspace(ctx context.Context, id domain.SessionID, worksp
 		return fmt.Errorf("open workspace root: %w", err)
 	}
 	defer func() { _ = workspaceRoot.Close() }()
-	aoRoot, err := openChildDir(ctx, workspaceRoot, ".ao", false, 0)
+	aoRoot, err := openChildDir(ctx, workspaceRoot, ".delegient", false, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("open workspace .ao directory: %w", err)
+		return fmt.Errorf("open workspace .delegient directory: %w", err)
 	}
 	defer func() { _ = aoRoot.Close() }()
 	sourceRoot, err := openChildDir(ctx, aoRoot, "attachments", false, 0)
@@ -535,12 +535,12 @@ func (s *Store) Remove(ctx context.Context, id domain.SessionID, workspacePath, 
 		return fmt.Errorf("open workspace root: %w", err)
 	}
 	defer func() { _ = workspaceRoot.Close() }()
-	aoRoot, err := openChildDir(ctx, workspaceRoot, ".ao", false, 0)
+	aoRoot, err := openChildDir(ctx, workspaceRoot, ".delegient", false, 0)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
-		return fmt.Errorf("open workspace .ao directory: %w", err)
+		return fmt.Errorf("open workspace .delegient directory: %w", err)
 	}
 	defer func() { _ = aoRoot.Close() }()
 	projection, err := openChildDir(ctx, aoRoot, "attachments", false, 0)
@@ -629,7 +629,7 @@ func NameFromWorkspacePath(raw string) (string, bool) {
 	raw = strings.ReplaceAll(raw, `\`, "/")
 	raw = strings.TrimPrefix(raw, "/")
 	parts := strings.Split(raw, "/")
-	if len(parts) != 3 || parts[0] != ".ao" || parts[1] != "attachments" {
+	if len(parts) != 3 || parts[0] != ".delegient" || parts[1] != "attachments" {
 		return "", false
 	}
 	if validateName(parts[2]) != nil {

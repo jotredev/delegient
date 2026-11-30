@@ -96,7 +96,7 @@ func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, work
 		if !info.Mode().IsRegular() {
 			continue
 		}
-		tmp := ".ao-include-" + rand.Text()
+		tmp := ".delegient-include-" + rand.Text()
 		copies = append(copies, includedCopy{clean, tmp})
 		gitPaths = append(gitPaths, filepath.ToSlash(clean), filepath.ToSlash(filepath.Join(filepath.Dir(clean), tmp)))
 	}
@@ -108,7 +108,7 @@ func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, work
 	}
 	// A stopped daemon cannot remove its temporary copies. Keep them out of
 	// Git even when the worktree is resumed without provisioning again.
-	if err := workspace.AddExclude(ctx, ports.WorkspaceInfo{ProjectID: domain.ProjectID(project.ID), Path: workspacePath}, ".ao-include-*"); err != nil {
+	if err := workspace.AddExclude(ctx, ports.WorkspaceInfo{ProjectID: domain.ProjectID(project.ID), Path: workspacePath}, ".delegient-include-*"); err != nil {
 		return fmt.Errorf(".worktreeinclude: protect temporary copies: %w", err)
 	}
 	protected, err := worktreeIncludeGit(ctx, workspacePath, []byte(strings.Join(gitPaths, "\x00")+"\x00"), "check-ignore", "-z", "--stdin")

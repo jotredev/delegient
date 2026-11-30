@@ -56,7 +56,7 @@ const (
 	// opencodeSkillMarkerFile lives beside the skill directory (not inside it) so
 	// Materialize's RemoveAll of using-ao/ cannot erase ownership mid-install.
 	// Install overwrites and uninstall deletes only when this marker is present.
-	opencodeSkillMarkerFile = ".using-ao.ao-managed"
+	opencodeSkillMarkerFile = ".using-ao.delegient-managed"
 
 	// opencodeSkillSentinel is written into the marker file. Keep it distinct
 	// from the plugin sentinel so ownership checks stay file-specific.

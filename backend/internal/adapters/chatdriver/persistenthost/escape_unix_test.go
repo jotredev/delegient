@@ -23,7 +23,7 @@ func TestShutdownEndsTheHostWhenAProviderHelperEscapesItsGroup(t *testing.T) {
 	pidFile := t.TempDir() + "/escaped.pid"
 	cfg := Config{
 		SessionID: "escaping-helper", DataDir: t.TempDir(), Workdir: t.TempDir(),
-		Env:  append(os.Environ(), "AO_CHAT_HOST_ESCAPING_HELPER=1", "AO_CHAT_HOST_ESCAPED_PID_FILE="+pidFile),
+		Env:  append(os.Environ(), "DELEGIENT_CHAT_HOST_ESCAPING_HELPER=1", "DELEGIENT_CHAT_HOST_ESCAPED_PID_FILE="+pidFile),
 		Argv: []string{os.Args[0], "-test.run=TestEscapingProviderHelper"},
 	}
 	t.Cleanup(func() {
@@ -69,7 +69,7 @@ func TestShutdownEndsTheHostWhenAProviderHelperEscapesItsGroup(t *testing.T) {
 // stdin, starts a helper in a new session holding its stdout and stderr, and
 // waits to be killed.
 func TestEscapingProviderHelper(t *testing.T) {
-	if os.Getenv("AO_CHAT_HOST_ESCAPING_HELPER") != "1" {
+	if os.Getenv("DELEGIENT_CHAT_HOST_ESCAPING_HELPER") != "1" {
 		return
 	}
 	helper := exec.Command("sleep", "300")
@@ -78,7 +78,7 @@ func TestEscapingProviderHelper(t *testing.T) {
 	if err := helper.Start(); err != nil {
 		os.Exit(3)
 	}
-	_ = os.WriteFile(os.Getenv("AO_CHAT_HOST_ESCAPED_PID_FILE"), []byte(strconv.Itoa(helper.Process.Pid)), 0o600)
+	_ = os.WriteFile(os.Getenv("DELEGIENT_CHAT_HOST_ESCAPED_PID_FILE"), []byte(strconv.Itoa(helper.Process.Pid)), 0o600)
 	// A pending timer keeps the runtime from reporting a deadlock and exiting.
 	time.Sleep(300 * time.Second)
 }

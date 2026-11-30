@@ -118,7 +118,7 @@ func TestAppReadsSurviveASearchIndexThatBreaksAfterOpen(t *testing.T) {
 	}
 }
 
-// AO_SESSION_SEARCH=off is the support lever for a machine where the index
+// DELEGIENT_SESSION_SEARCH=off is the support lever for a machine where the index
 // misbehaves: search.db is never opened (or created), and the store works.
 func TestSearchSwitchedOffNeverOpensTheIndex(t *testing.T) {
 	t.Setenv(sessionSearchSwitch, "off")

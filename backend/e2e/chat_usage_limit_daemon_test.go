@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-const usageLimitTrigger = "AO_USAGE_LIMIT_TRIGGER"
+const usageLimitTrigger = "DELEGIENT_USAGE_LIMIT_TRIGGER"
 
 type usageLimitDelivery struct {
 	Harness  string    `json:"harness"`
@@ -30,7 +30,7 @@ type usageLimitDelivery struct {
 // executable shims. Only this provider boundary is fake: the parent tests run
 // the real daemon binary, detached hosts, SQLite, HTTP, CDC, and startup ticker.
 func TestFakeUsageLimitProvider(t *testing.T) {
-	harness := os.Getenv("AO_E2E_USAGE_PROVIDER")
+	harness := os.Getenv("DELEGIENT_E2E_USAGE_PROVIDER")
 	if harness == "" {
 		return
 	}
@@ -127,7 +127,7 @@ func serveUsageLimitProvider(harness string) error {
 					// so a two-second request never resumes earlier than two seconds.
 					resets[text] = time.Now().Add(time.Duration(delay)*time.Millisecond + time.Second - time.Nanosecond).Truncate(time.Second).UTC()
 				}
-				log, err := os.OpenFile(os.Getenv("AO_E2E_USAGE_CALLS"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
+				log, err := os.OpenFile(os.Getenv("DELEGIENT_E2E_USAGE_CALLS"), os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 				if err != nil {
 					return err
 				}
@@ -221,17 +221,17 @@ func newUsageLimitDaemonFixture(t *testing.T) *usageLimitDaemonFixture {
 		t.Fatal(err)
 	}
 	for name, script := range map[string]string{
-		"codex":      "#!/bin/sh\nwhile [ \"$1\" = '-c' ]; do shift 2; done\ncase \"$1\" in\n app-server)\n  if [ \"$2\" = 'generate-json-schema' ]; then\n   while [ \"$1\" != '--out' ]; do shift; done\n   printf '%s\\n' '{\"enum\":[\"account/read\",\"account/rateLimits/read\",\"account/updated\"]}' > \"$2/fixture.json\"\n   exit 0\n  fi\n  export AO_E2E_USAGE_PROVIDER=codex; exec \"$AO_E2E_TEST_BINARY\" -test.run='^TestFakeUsageLimitProvider$' ;;\n login) printf 'Logged in using an API key\\n' ;;\n --version) printf 'codex-cli 0.162.1\\n' ;;\n *) exit 2 ;;\nesac\n",
+		"codex":      "#!/bin/sh\nwhile [ \"$1\" = '-c' ]; do shift 2; done\ncase \"$1\" in\n app-server)\n  if [ \"$2\" = 'generate-json-schema' ]; then\n   while [ \"$1\" != '--out' ]; do shift; done\n   printf '%s\\n' '{\"enum\":[\"account/read\",\"account/rateLimits/read\",\"account/updated\"]}' > \"$2/fixture.json\"\n   exit 0\n  fi\n  export DELEGIENT_E2E_USAGE_PROVIDER=codex; exec \"$DELEGIENT_E2E_TEST_BINARY\" -test.run='^TestFakeUsageLimitProvider$' ;;\n login) printf 'Logged in using an API key\\n' ;;\n --version) printf 'codex-cli 0.162.1\\n' ;;\n *) exit 2 ;;\nesac\n",
 		"claude":     "#!/bin/sh\ncase \"$1\" in\n auth) printf '%s\\n' '{\"loggedIn\":true,\"authMethod\":\"claude.ai\",\"apiProvider\":\"firstParty\"}' ;;\n --version) printf '2.1.12 (Claude Code)\\n' ;;\n *) exit 2 ;;\nesac\n",
-		"claude-acp": "#!/bin/sh\nexport AO_E2E_USAGE_PROVIDER=claude-code\nexec \"$AO_E2E_TEST_BINARY\" -test.run='^TestFakeUsageLimitProvider$'\n",
+		"claude-acp": "#!/bin/sh\nexport DELEGIENT_E2E_USAGE_PROVIDER=claude-code\nexec \"$DELEGIENT_E2E_TEST_BINARY\" -test.run='^TestFakeUsageLimitProvider$'\n",
 	} {
 		if err := os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o700); err != nil {
 			t.Fatal(err)
 		}
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("AO_E2E_TEST_BINARY", testBinary)
-	t.Setenv("AO_CLAUDE_ACP_COMMAND", filepath.Join(binDir, "claude-acp"))
+	t.Setenv("DELEGIENT_E2E_TEST_BINARY", testBinary)
+	t.Setenv("DELEGIENT_CLAUDE_ACP_COMMAND", filepath.Join(binDir, "claude-acp"))
 	t.Setenv("CLAUDE_MODEL_CONFIG", `{"availableModels":["fixture-model"]}`)
 	t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 	codexHome := t.TempDir()
@@ -245,7 +245,7 @@ func newUsageLimitDaemonFixture(t *testing.T) *usageLimitDaemonFixture {
 		t.Setenv(name, "")
 	}
 	callsPath := filepath.Join(t.TempDir(), "provider-deliveries.jsonl")
-	t.Setenv("AO_E2E_USAGE_CALLS", callsPath)
+	t.Setenv("DELEGIENT_E2E_USAGE_CALLS", callsPath)
 	d := startDaemon(t, t.TempDir())
 	project := seedProject(t, d, "usage-limit-daemon")
 	fixture := &usageLimitDaemonFixture{daemon: d, callsPath: callsPath, sessions: make(map[string]string), markers: make(map[string]string)}
@@ -398,8 +398,8 @@ func TestUsageLimitDaemonAutomaticallyResumesBothProviders(t *testing.T) {
 // The coordinator only triggers provider refusals and reports delivery evidence;
 // it never schedules or retries a turn.
 func TestUsageLimitDaemonBrowserFixture(t *testing.T) {
-	if os.Getenv("AO_E2E_USAGE_LIMIT_BROWSER") != "1" {
-		t.Skip("set AO_E2E_USAGE_LIMIT_BROWSER=1 for the connected browser fixture")
+	if os.Getenv("DELEGIENT_E2E_USAGE_LIMIT_BROWSER") != "1" {
+		t.Skip("set DELEGIENT_E2E_USAGE_LIMIT_BROWSER=1 for the connected browser fixture")
 	}
 	f := newUsageLimitDaemonFixture(t)
 	done := make(chan struct{})
@@ -466,7 +466,7 @@ func TestUsageLimitDaemonBrowserFixture(t *testing.T) {
 	server.Start()
 	defer server.Close()
 	encoded, _ := json.Marshal(metadata())
-	fmt.Printf("AO_USAGE_LIMIT_FIXTURE=%s\n", encoded)
+	fmt.Printf("DELEGIENT_USAGE_LIMIT_FIXTURE=%s\n", encoded)
 	select {
 	case <-done:
 	case <-time.After(30 * time.Minute):

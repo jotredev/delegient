@@ -47,10 +47,10 @@ func TestLiveTableBuildsThroughTheFetcherAndSurvivesCache(t *testing.T) {
 "openai/gpt-5":{"litellm_provider":"openai","mode":"chat","input_cost_per_token":0.00000125,"output_cost_per_token":0.00001,"input_cost_per_token_priority":0.0000025,"output_cost_per_token_priority":0.00002},
 "zai/glm-4.6":{"litellm_provider":"zai","mode":"chat","input_cost_per_token":0.0000006,"output_cost_per_token":0.0000022}
 }`)
-	if path := os.Getenv("AO_PRICING_SOURCE"); path != "" {
+	if path := os.Getenv("DELEGIENT_PRICING_SOURCE"); path != "" {
 		var err error
 		if upstream, err = os.ReadFile(path); err != nil { //nolint:gosec // CI-supplied path
-			t.Fatalf("read AO_PRICING_SOURCE: %v", err)
+			t.Fatalf("read DELEGIENT_PRICING_SOURCE: %v", err)
 		}
 	}
 

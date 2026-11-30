@@ -17,7 +17,7 @@ import (
 // (everything the daemon exports) cannot be split by OS or acquisition source,
 // and a one-shot CI fleet is indistinguishable from real installs.
 
-// Files the desktop app writes beside running.json (dirname of AO_RUN_FILE).
+// Files the desktop app writes beside running.json (dirname of DELEGIENT_RUN_FILE).
 // The daemon only reads them; frontend/src/main/app-state.ts and
 // frontend/src/main/update-settings.ts own the formats.
 const (
@@ -179,7 +179,7 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// installContext reads the desktop app's markers under the state dir (~/.ao).
+// installContext reads the desktop app's markers under the state dir (~/.delegient).
 type installContext struct {
 	stateDir string
 	now      func() time.Time

@@ -50,7 +50,7 @@ func TestCloneRetriesTemporaryFailureWithoutChangingDestination(t *testing.T) {
 	if data, _ := os.ReadFile(count); strings.TrimSpace(string(data)) != "3" {
 		t.Fatalf("attempts = %s, want 3", data)
 	}
-	if temporary, _ := filepath.Glob(filepath.Join(parent, ".ao-clone-*")); len(temporary) != 0 {
+	if temporary, _ := filepath.Glob(filepath.Join(parent, ".delegient-clone-*")); len(temporary) != 0 {
 		t.Fatalf("left temporary checkouts: %v", temporary)
 	}
 }

@@ -1954,7 +1954,7 @@ func TestDiscoverCodexPathRequiresConfiguredRoots(t *testing.T) {
 
 func TestDefaultSourceRootsIncludesManagedKimiHome(t *testing.T) {
 	home := t.TempDir()
-	dataDir := filepath.Join(home, ".ao", "data")
+	dataDir := filepath.Join(home, ".delegient", "data")
 	t.Setenv("HOME", home)
 	t.Setenv("CODEX_HOME", "")
 

@@ -66,13 +66,13 @@ type memcodeTransferredAgent struct {
 func (a *memcodeTransferredAgent) PrepareImportedSession(ctx context.Context, r ports.ImportedSessionRelocation) (ports.NativeSessionRef, error) {
 	dir := filepath.Join(r.LaunchCWD, ".memcode", "sessions", r.NativeSessionID)
 	_, historyErr := os.Stat(filepath.Join(dir, "messages.json"))
-	_, markerErr := os.Stat(filepath.Join(dir, ".ao-import"))
+	_, markerErr := os.Stat(filepath.Join(dir, ".delegient-import"))
 	a.sawTransferredHistory = historyErr == nil && errors.Is(markerErr, os.ErrNotExist)
 	return a.Plugin.PrepareImportedSession(ctx, r)
 }
 
 func (r *memcodeImportRuntime) GetStyledOutput(context.Context, ports.RuntimeHandle, int) (string, error) {
-	generation := r.lastCfg.Env["AO_MEMCODE_GENERATION"]
+	generation := r.lastCfg.Env["DELEGIENT_MEMCODE_GENERATION"]
 	if generation == "" {
 		return "", errors.New("missing native generation in synthetic runtime")
 	}
@@ -320,7 +320,7 @@ func TestMemcodeRecoversPublishedHistoryAfterLostCheckpoint(t *testing.T) {
 					t.Fatal(err)
 				}
 				targetDir := filepath.Join(workspace, ".memcode", "sessions", id)
-				proof, target := filepath.Join(targetDir, ".ao-import.json"), filepath.Join(targetDir, "messages.json")
+				proof, target := filepath.Join(targetDir, ".delegient-import.json"), filepath.Join(targetDir, "messages.json")
 				want := original
 				switch damage {
 				case "missing proof":

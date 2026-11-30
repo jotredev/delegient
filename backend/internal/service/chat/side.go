@@ -535,19 +535,19 @@ func (s *Service) prepareSideStart(ctx context.Context, draft domain.SideConvers
 	if cfg.Env == nil {
 		cfg.Env = map[string]string{}
 	}
-	cfg.Env["AO_SIDE_CONVERSATION_ID"] = idNew
-	cfg.Env["AO_SESSION_ID"] = "btw-" + s.sides.launchID() + "-" + idNew
-	cfg.Env["AO_SESSION"] = cfg.Env["AO_SESSION_ID"]
-	delete(cfg.Env, "AO_BROWSER_CAPABILITY")
-	delete(cfg.Env, "AO_PREVIEW_CAPABILITY")
+	cfg.Env["DELEGIENT_SIDE_CONVERSATION_ID"] = idNew
+	cfg.Env["DELEGIENT_SESSION_ID"] = "btw-" + s.sides.launchID() + "-" + idNew
+	cfg.Env["DELEGIENT_SESSION"] = cfg.Env["DELEGIENT_SESSION_ID"]
+	delete(cfg.Env, "DELEGIENT_BROWSER_CAPABILITY")
+	delete(cfg.Env, "DELEGIENT_PREVIEW_CAPABILITY")
 	// Tool servers inherit the main session's identity too. Rewrite it on a copy
 	// (the main controller still owns the original maps) so a side's `ao` tools,
 	// such as html_render, never attach output to the main chat's turn.
 	cfg.MCPServers = cloned.MCPServers
 	for i := range cfg.MCPServers {
-		if _, ok := cfg.MCPServers[i].Env["AO_SESSION_ID"]; ok {
-			cfg.MCPServers[i].Env["AO_SESSION_ID"] = cfg.Env["AO_SESSION_ID"]
-			cfg.MCPServers[i].Env["AO_SIDE_CONVERSATION_ID"] = idNew
+		if _, ok := cfg.MCPServers[i].Env["DELEGIENT_SESSION_ID"]; ok {
+			cfg.MCPServers[i].Env["DELEGIENT_SESSION_ID"] = cfg.Env["DELEGIENT_SESSION_ID"]
+			cfg.MCPServers[i].Env["DELEGIENT_SIDE_CONVERSATION_ID"] = idNew
 		}
 	}
 	frozenConfig, err := json.Marshal(frozenSideConfig{DataDir: cfg.DataDir, WorkspacePath: cfg.WorkspacePath, Env: cfg.Env, Permissions: cfg.Permissions, ReadOnly: cfg.ReadOnly, SystemPrompt: sideIdentityPrompt(cfg.SystemPrompt), AdditionalDirectories: cfg.AdditionalDirectories, MCPServers: cfg.MCPServers})

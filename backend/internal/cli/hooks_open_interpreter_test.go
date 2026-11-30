@@ -10,7 +10,7 @@ import (
 )
 
 func TestOpenInterpreterSessionContextIsPrivateAndMetadataOnly(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "oi-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "oi-7")
 	cfg := setConfigEnv(t)
 	path := filepath.Join(cfg.dataDir, "prompts", "oi-7")
 	if err := os.MkdirAll(path, 0o700); err != nil {
@@ -43,7 +43,7 @@ func TestOpenInterpreterSessionContextIsPrivateAndMetadataOnly(t *testing.T) {
 }
 
 func TestOpenInterpreterNestedHooksCannotOverwriteRoot(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "oi-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "oi-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -54,7 +54,7 @@ func TestOpenInterpreterNestedHooksCannotOverwriteRoot(t *testing.T) {
 }
 
 func TestOpenInterpreterSubmitIsNotSemanticAcceptance(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "oi-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "oi-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)

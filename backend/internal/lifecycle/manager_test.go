@@ -1839,8 +1839,8 @@ func TestActivity_SideHeadlessClaudeRunCannotHijackTUIIdentity(t *testing.T) {
 	rec.Metadata.NativeTranscriptPath = "/claude/projects/wt/native-main.jsonl"
 	store.sessions[rec.ID] = rec
 
-	// A summarizer's `claude -p` in the same worktree inherits AO_SESSION_ID and
-	// the current AO_RUNTIME_LAUNCH_ID, so the generation fence accepts it. Its
+	// A summarizer's `claude -p` in the same worktree inherits DELEGIENT_SESSION_ID and
+	// the current DELEGIENT_RUNTIME_LAUNCH_ID, so the generation fence accepts it. Its
 	// sdk-cli entrypoint proves it is not the interactive runtime AO launched:
 	// its identity must not replace the main conversation and its SessionEnd
 	// must not mark the live session exited (#6454).

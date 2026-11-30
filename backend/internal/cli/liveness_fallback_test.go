@@ -227,7 +227,7 @@ func TestStopShutsDownDaemonWhosePIDIsHidden(t *testing.T) {
 	}
 }
 
-// In Codex's read-only reviewer sandbox the CLI cannot write ~/.ao. The daemon
+// In Codex's read-only reviewer sandbox the CLI cannot write ~/.delegient. The daemon
 // removes its own run-file, so stop must succeed without being able to.
 func TestStopSucceedsWhenHiddenPIDRunFileIsReadOnly(t *testing.T) {
 	if runtime.GOOS == "windows" {

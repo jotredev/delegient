@@ -24,7 +24,7 @@ var (
 
 // installedSentinel is written only after npm exits 0. npm extracts files
 // before it finishes, so an entry file alone does not prove a usable tree.
-const installedSentinel = ".ao-installed"
+const installedSentinel = ".delegient-installed"
 
 type tool struct {
 	pkg     string
@@ -196,13 +196,13 @@ func writeLeaseWrapper(path, shim string, flags []string, aoCommand, sessionID s
 		"case \"$1\" in help|--help|-h|version|--version) exec " + shellQuote(shim) + " \"$@\" ;; esac\n" +
 		": > " + shellQuote(used) + " 2>/dev/null\n" +
 		"if [ -e " + shellQuote(asleep) + " ]; then\n" +
-		"  if [ -n \"$AO_DEVICE_WOKEN\" ]; then\n" +
+		"  if [ -n \"$DELEGIENT_DEVICE_WOKEN\" ]; then\n" +
 		"    echo \"This session's device did not start again. Run \\`ao device open\\` to start it.\" >&2\n" +
 		"    exit 1\n" +
 		"  fi\n" +
 		"  echo \"Starting this session's device again: it was shut down while unused.\" >&2\n" +
-		"  AO_SESSION_ID=" + shellQuote(sessionID) + " " + shellQuote(aoCommand) + " device open >/dev/null || exit 1\n" +
-		"  AO_DEVICE_WOKEN=1 exec " + shellQuote(path) + " \"$@\"\n" +
+		"  DELEGIENT_SESSION_ID=" + shellQuote(sessionID) + " " + shellQuote(aoCommand) + " device open >/dev/null || exit 1\n" +
+		"  DELEGIENT_DEVICE_WOKEN=1 exec " + shellQuote(path) + " \"$@\"\n" +
 		"fi\n" +
 		"exec " + shellQuote(shim) + " \"$@\" " + strings.Join(quoted, " ") + "\n"
 	return writeExecutable(path, script)

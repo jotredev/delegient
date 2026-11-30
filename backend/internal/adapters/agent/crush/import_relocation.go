@@ -46,7 +46,7 @@ func (p *Plugin) RelocateImportedSession(ctx context.Context, r ports.ImportedSe
 		return err
 	}
 	// A temp file beside the destination permits exclusive whole-file publication.
-	file, err := os.CreateTemp(dir, ".ao-import-*.db")
+	file, err := os.CreateTemp(dir, ".delegient-import-*.db")
 	if err != nil {
 		return err
 	}

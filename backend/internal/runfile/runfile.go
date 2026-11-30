@@ -27,7 +27,7 @@ type Info struct {
 	// Owner records how this daemon was spawned, so the app can decide whether
 	// to hold a supervisor link on attach from the daemon's own durable record
 	// rather than the current process env. "app" = normal desktop-spawned daemon
-	// (re-link on attach); "persistent" = spawned under AO_KEEP_DAEMON, stays
+	// (re-link on attach); "persistent" = spawned under DELEGIENT_KEEP_DAEMON, stays
 	// alive across app quit and is never re-linked; empty = headless `ao start`
 	// daemon, stays persistent across app quit.
 	Owner string `json:"owner,omitempty"`

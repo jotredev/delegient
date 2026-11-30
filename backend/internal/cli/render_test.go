@@ -60,7 +60,7 @@ func writePage(t *testing.T, body []byte) string {
 // A check that ran without network says so, so the agent knows why remote
 // resources did not load.
 func TestRenderCheckSaysWhenTheCheckRanWithoutNetwork(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, _ := renderServer(t, http.StatusOK,
 		`{"screenshot":{"mimeType":"image/png","data":"iVBORw0KGgo=","width":720,"height":120},"contentHeight":120,"consoleMessages":[],"network":"none"}`)
@@ -73,7 +73,7 @@ func TestRenderCheckSaysWhenTheCheckRanWithoutNetwork(t *testing.T) {
 }
 
 func TestRenderPostsThePageToTheSession(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusCreated,
 		`{"renderId":"r1","activityId":"a1","path":"/api/v1/sessions/aa-47/renders/r1"}`)
@@ -116,7 +116,7 @@ func TestRenderArtifactKeepsThePageOrWarns(t *testing.T) {
 		{"not kept", `{"renderId":"r1","artifactError":"save render artifact: disk full"}`, "", "warning: not saved as artifact: save render artifact: disk full\n"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "aa-47")
+			t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 			cfg := setConfigEnv(t)
 			srv, capture := renderServer(t, http.StatusCreated, tc.resp)
 			writeRunFileFor(t, cfg, srv)
@@ -137,7 +137,7 @@ func TestRenderArtifactKeepsThePageOrWarns(t *testing.T) {
 }
 
 func TestRenderOutsideASessionDoesNotCallTheDaemon(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusCreated, `{}`)
 	writeRunFileFor(t, cfg, srv)
@@ -150,7 +150,7 @@ func TestRenderOutsideASessionDoesNotCallTheDaemon(t *testing.T) {
 }
 
 func TestRenderRefusesOversizedFilesBeforeSending(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusCreated, `{}`)
 	writeRunFileFor(t, cfg, srv)
@@ -163,7 +163,7 @@ func TestRenderRefusesOversizedFilesBeforeSending(t *testing.T) {
 }
 
 func TestRenderCheckWritesTheScreenshotAndPrintsConsole(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusOK,
 		`{"screenshot":{"mimeType":"image/png","data":"iVBORw0KGgo=","width":390,"height":412},"contentHeight":412,`+
@@ -192,7 +192,7 @@ func TestRenderCheckWritesTheScreenshotAndPrintsConsole(t *testing.T) {
 // The check, fix, check-again loop reuses one --out path; a symlink or a
 // directory at that path is never replaced.
 func TestRenderCheckReplacesItsEarlierScreenshot(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, _ := renderServer(t, http.StatusOK,
 		`{"screenshot":{"mimeType":"image/png","data":"iVBORw0KGgo=","width":390,"height":412},"contentHeight":412,"consoleMessages":[]}`)
@@ -235,7 +235,7 @@ func TestRenderCheckReplacesItsEarlierScreenshot(t *testing.T) {
 }
 
 func TestRenderWithoutTitleOrCheckDoesNotCallTheDaemon(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusCreated, `{}`)
 	writeRunFileFor(t, cfg, srv)
@@ -248,7 +248,7 @@ func TestRenderWithoutTitleOrCheckDoesNotCallTheDaemon(t *testing.T) {
 }
 
 func TestRenderWithAMissingLocalImagePublishesNothing(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusCreated, `{}`)
 	writeRunFileFor(t, cfg, srv)
@@ -263,7 +263,7 @@ func TestRenderWithAMissingLocalImagePublishesNothing(t *testing.T) {
 }
 
 func TestRenderCheckInlinesImagesAndListsTheMissingOnes(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusOK,
 		`{"screenshot":{"mimeType":"image/png","data":"iVBORw0KGgo=","width":720,"height":200},"contentHeight":200,"consoleMessages":[]}`)

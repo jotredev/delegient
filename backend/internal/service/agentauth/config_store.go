@@ -14,7 +14,7 @@ func atomicConfigWrite(ctx context.Context, dir, path string, data []byte) error
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "The credential store directory could not be prepared.")
 	}
-	tmp, err := os.CreateTemp(dir, ".ao-auth-*")
+	tmp, err := os.CreateTemp(dir, ".delegient-auth-*")
 	if err != nil {
 		return apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "The credential file could not be prepared.")
 	}

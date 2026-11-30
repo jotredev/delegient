@@ -139,7 +139,7 @@ func (i Installer) Setup() (Status, error) {
 		if !dirExists(browser.UserDataDir) {
 			continue
 		}
-		// The single file AO writes outside ~/.ao (see package doc).
+		// The single file AO writes outside ~/.delegient (see package doc).
 		if err := writeFileAtomic(browser.ManifestPath(), manifest, 0o600); err != nil {
 			return i.Status(), fmt.Errorf("register native host with %s: %w", browser.Name, err)
 		}

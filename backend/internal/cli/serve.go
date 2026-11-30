@@ -85,7 +85,7 @@ func newServeCommand(ctx *commandContext) *cobra.Command {
 			"Stop it with `ao stop`. Keep it running across reboots with `ao service install`.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// An explicit --port=0 is misuse, not "use AO_PORT".
+			// An explicit --port=0 is misuse, not "use DELEGIENT_PORT".
 			if opts.port < 0 || opts.port > 65535 || (opts.port == 0 && cmd.Flags().Changed("port")) {
 				return usageError{fmt.Errorf("invalid --port %d: out of range 1-65535", opts.port)}
 			}
@@ -109,7 +109,7 @@ func newServeCommand(ctx *commandContext) *cobra.Command {
 			return writeServeResult(cmd.OutOrStdout(), *res, opts.json)
 		},
 	}
-	cmd.Flags().IntVar(&opts.port, "port", 0, "Loopback port for a new daemon (default: AO_PORT, else 3001)")
+	cmd.Flags().IntVar(&opts.port, "port", 0, "Loopback port for a new daemon (default: DELEGIENT_PORT, else 3001)")
 	cmd.Flags().BoolVar(&opts.foreground, "foreground", false, "Run (or watch) the daemon in this process until no daemon is left")
 	cmd.Flags().BoolVar(&opts.background, "background", false, "Start the daemon in the background and return once it is ready (the default)")
 	cmd.Flags().BoolVar(&opts.json, "json", false, "Output the result as JSON")
@@ -129,14 +129,14 @@ func writeServeResult(w io.Writer, res serveResult, asJSON bool) error {
 	return err
 }
 
-// applyPortFlag makes an explicit --port the effective AO_PORT before the
-// configuration is loaded, so an invalid inherited AO_PORT does not fail a
-// command that overrides it. Without the flag, AO_PORT is validated as usual.
+// applyPortFlag makes an explicit --port the effective DELEGIENT_PORT before the
+// configuration is loaded, so an invalid inherited DELEGIENT_PORT does not fail a
+// command that overrides it. Without the flag, DELEGIENT_PORT is validated as usual.
 func applyPortFlag(port int) error {
 	if port == 0 {
 		return nil
 	}
-	return os.Setenv("AO_PORT", strconv.Itoa(port))
+	return os.Setenv("DELEGIENT_PORT", strconv.Itoa(port))
 }
 
 // serve reuses a daemon that already serves this data dir, or starts one. In
@@ -235,7 +235,7 @@ func (c *commandContext) existingDaemon(ctx context.Context, errOut io.Writer, c
 }
 
 // checkDaemonDataDir refuses a daemon that the run file names but that serves
-// another data dir, as when only AO_DATA_DIR was changed and the default run
+// another data dir, as when only DELEGIENT_DATA_DIR was changed and the default run
 // file still points at the main daemon.
 func checkDaemonDataDir(st daemonStatus, dataDir string) error {
 	if st.workingDirectory == "" {
@@ -246,7 +246,7 @@ func checkDaemonDataDir(st daemonStatus, dataDir string) error {
 	if sameDir(st.workingDirectory, dataDir) {
 		return nil
 	}
-	return fmt.Errorf("the daemon in %s (pid %d, port %d) serves data dir %s, not %s; set AO_RUN_FILE and AO_PORT too to run a separate daemon", st.RunFile, st.PID, st.Port, st.workingDirectory, dataDir)
+	return fmt.Errorf("the daemon in %s (pid %d, port %d) serves data dir %s, not %s; set DELEGIENT_RUN_FILE and DELEGIENT_PORT too to run a separate daemon", st.RunFile, st.PID, st.Port, st.workingDirectory, dataDir)
 }
 
 // sameDir compares filesystem identity, so symlinks and case-insensitive
@@ -687,15 +687,15 @@ func telemetryOptedOut(dataDir string) bool {
 // serveEnv builds the daemon's environment from the caller's. It leaves the
 // daemon unowned (headless), applies --port, and turns usage analytics on the way the
 // desktop app does (frontend/src/main.ts telemetryOverrides), unless the user
-// opted out in the app, set AO_TELEMETRY_REMOTE themselves, or set
-// DO_NOT_TRACK. Any other explicit AO_TELEMETRY_* value wins.
+// opted out in the app, set DELEGIENT_TELEMETRY_REMOTE themselves, or set
+// DO_NOT_TRACK. Any other explicit DELEGIENT_TELEMETRY_* value wins.
 func serveEnv(base []string, port int, optedOut bool, version string) []string {
 	// The daemon passes its environment to every session it spawns, so the
 	// calling shell's session and agent variables must not reach it: an
 	// agent's `ao serve` would otherwise make every session look nested in
 	// that agent, or claim to be the session the agent runs in.
 	//
-	// That includes AO_OWNER: an empty run-file owner is the headless
+	// That includes DELEGIENT_OWNER: an empty run-file owner is the headless
 	// convention. The desktop app keeps such a daemon's replacement alive
 	// after it quits, just as for "persistent"
 	// (frontend/src/shared/daemon-takeover.ts), and the daemon does not tell
@@ -709,7 +709,7 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 		env[sessionenv.NormalizeKey(k)] = v
 	}
 	if port != 0 {
-		env["AO_PORT"] = strconv.Itoa(port)
+		env["DELEGIENT_PORT"] = strconv.Itoa(port)
 	}
 	setDefault := func(key, value string) {
 		if _, ok := env[key]; !ok {
@@ -723,15 +723,15 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 		remote = "off"
 	}
 	if optedOut || doNotTrack(env["DO_NOT_TRACK"]) {
-		// An opt-out beats an inherited AO_TELEMETRY_REMOTE.
-		env["AO_TELEMETRY_REMOTE"] = "off"
+		// An opt-out beats an inherited DELEGIENT_TELEMETRY_REMOTE.
+		env["DELEGIENT_TELEMETRY_REMOTE"] = "off"
 	}
-	setDefault("AO_TELEMETRY_REMOTE", remote)
-	setDefault("AO_TELEMETRY_EVENTS", "on")
-	setDefault("AO_TELEMETRY_POSTHOG_KEY", servePostHogKey)
-	setDefault("AO_TELEMETRY_POSTHOG_HOST", config.DefaultTelemetryPostHogHost)
+	setDefault("DELEGIENT_TELEMETRY_REMOTE", remote)
+	setDefault("DELEGIENT_TELEMETRY_EVENTS", "on")
+	setDefault("DELEGIENT_TELEMETRY_POSTHOG_KEY", servePostHogKey)
+	setDefault("DELEGIENT_TELEMETRY_POSTHOG_HOST", config.DefaultTelemetryPostHogHost)
 	if version != "" && version != "dev" {
-		setDefault("AO_TELEMETRY_APP_VERSION", version)
+		setDefault("DELEGIENT_TELEMETRY_APP_VERSION", version)
 	}
 	return envList(env)
 }
@@ -744,7 +744,7 @@ const serveAnalyticsNotice = "Orchestrator shares anonymous usage analytics (nev
 // noteAnalyticsOnce prints serveAnalyticsNotice to errOut when env exports
 // analytics and the notice has not been shown for this state dir yet.
 func noteAnalyticsOnce(errOut io.Writer, cfg config.Config, env []string) {
-	if envMap(env)["AO_TELEMETRY_REMOTE"] != "posthog" {
+	if envMap(env)["DELEGIENT_TELEMETRY_REMOTE"] != "posthog" {
 		return
 	}
 	marker := filepath.Join(filepath.Dir(cfg.RunFilePath), "serve-analytics-notice-shown")
@@ -793,7 +793,7 @@ func runForegroundDaemon(env []string) error {
 	return daemon.Run(Version)
 }
 
-// absoluteStatePaths rewrites AO_DATA_DIR and AO_RUN_FILE in env to the
+// absoluteStatePaths rewrites DELEGIENT_DATA_DIR and DELEGIENT_RUN_FILE in env to the
 // absolute paths cfg resolved. The in-process daemon chdirs into its data
 // dir, after which a relative value would resolve somewhere else.
 func absoluteStatePaths(env []string, cfg config.Config) []string {
@@ -801,9 +801,9 @@ func absoluteStatePaths(env []string, cfg config.Config) []string {
 	for _, kv := range env {
 		k, _, _ := strings.Cut(kv, "=")
 		switch sessionenv.NormalizeKey(k) {
-		case "AO_DATA_DIR":
+		case "DELEGIENT_DATA_DIR":
 			kv = k + "=" + cfg.DataDir
-		case "AO_RUN_FILE":
+		case "DELEGIENT_RUN_FILE":
 			kv = k + "=" + cfg.RunFilePath
 		}
 		out = append(out, kv)
@@ -813,7 +813,7 @@ func absoluteStatePaths(env []string, cfg config.Config) []string {
 
 // applyProcessEnv makes this process's environment exactly env: it sets
 // every entry and unsets variables env leaves out, such as an inherited
-// AO_OWNER.
+// DELEGIENT_OWNER.
 func applyProcessEnv(env []string) error {
 	want := envMap(env)
 	for k := range envMap(os.Environ()) {

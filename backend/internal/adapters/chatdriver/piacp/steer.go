@@ -25,7 +25,7 @@ import (
 // already holds pi-acp's daemon socket. Only the process AO launches gets it:
 // the extension removes it from its own environment, so a pi started from
 // there stays inert.
-const steerDirEnv = "AO_PI_STEER_DIR"
+const steerDirEnv = "DELEGIENT_PI_STEER_DIR"
 
 // steerExtension is the Pi extension that takes AO's steers. It is separate
 // from AO's activity extension (agent/pi/hooks.go), which Chat does not run:
