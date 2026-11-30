@@ -1240,10 +1240,10 @@ func TestLeaseCommandRunsAnAOPathWithAnApostrophe(t *testing.T) {
 	if err := os.MkdirAll(odd, 0o755); err != nil { //nolint:gosec // test fixture
 		t.Fatal(err)
 	}
-	ao := filepath.Join(odd, "ao")
+	ao := filepath.Join(odd, "delegient")
 	p := New(Config{DataDir: t.TempDir(), AOCommand: ao})
 	asleep := filepath.Join(p.leaseDir("aa-49"), leaseAsleepFile)
-	if err := os.WriteFile(ao, []byte("#!/bin/sh\necho \"ao $*\" >> \""+logPath+"\"\nrm -f \""+asleep+"\"\n"), 0o755); err != nil { //nolint:gosec // test fixture must be executable
+	if err := os.WriteFile(ao, []byte("#!/bin/sh\necho \"delegient $*\" >> \""+logPath+"\"\nrm -f \""+asleep+"\"\n"), 0o755); err != nil { //nolint:gosec // test fixture must be executable
 		t.Fatal(err)
 	}
 	shim := filepath.Join(dir, "shim")
