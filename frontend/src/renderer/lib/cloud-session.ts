@@ -1,6 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { aoBridge } from "./bridge";
 import { noteCloudSession } from "./cloud-telemetry";
+import { cloudBuildEnabled } from "./cloud-flag";
 import type { CloudAccount } from "../../shared/cloud-account";
 
 export type { CloudAccount };
@@ -15,15 +16,13 @@ export interface UseCloudSessionResult {
   signOut: () => Promise<void>;
 }
 
-// The WorkOS AuthKit client id is public configuration (it appears in every
-// sign-in URL), so a baked default keeps sign-in working without build-time
-// setup; VITE_WORKOS_CLIENT_ID overrides it per build when needed.
-const DEFAULT_WORKOS_CLIENT_ID = "client_01KZ3VRKC374HS91XGRDPT3671";
+// The WorkOS AuthKit client id comes only from the build (VITE_WORKOS_CLIENT_ID):
+// Delegient ships no default, so without it Cloud sign-in stays off.
 
 export function isCloudSignInConfigured(
-  clientId = import.meta.env.VITE_WORKOS_CLIENT_ID ?? DEFAULT_WORKOS_CLIENT_ID,
+  clientId = import.meta.env.VITE_WORKOS_CLIENT_ID ?? "",
 ): boolean {
-  return Boolean(clientId?.trim());
+	return cloudBuildEnabled() && Boolean(clientId?.trim());
 }
 
 // One store for the whole renderer. Many components read the session at once
@@ -152,20 +151,27 @@ const getSnapshot = () => snapshot;
 
 export function useCloudSession(): UseCloudSessionResult {
   const configured = isCloudSignInConfigured();
-  const { session, status } = useSyncExternalStore(subscribe, getSnapshot);
+  const { session, status } = useSyncExternalStore(configured ? subscribe : noCloudSubscribe, getSnapshot);
 
   // A mount reads the session again (main refreshes a stale token on a read),
   // unless a read is in flight or finished within SESSION_REUSE_MS.
-  useEffect(readSession, []);
+  useEffect(() => {
+    if (configured) readSession();
+  }, [configured]);
 
   const signIn = () => {
-    void aoBridge.cloud.signIn();
+    if (configured) void aoBridge.cloud.signIn();
   };
 
   const signOut = async () => {
+    if (!configured) return;
     await aoBridge.cloud.signOut();
     publishChange(null);
   };
 
-  return { configured, session, status, signIn, signOut };
+  return { configured, session: configured ? session : null, status: configured ? status : "unauthenticated", signIn, signOut };
+}
+
+function noCloudSubscribe(): () => void {
+	return () => undefined;
 }

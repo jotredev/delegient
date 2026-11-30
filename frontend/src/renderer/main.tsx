@@ -14,6 +14,8 @@ import { TelemetryBoundary } from "./components/TelemetryBoundary";
 import { CloudOnboardingGate } from "./components/CloudOnboardingGate";
 import { CloudNotificationRuntime } from "./components/CloudNotificationRuntime";
 import { TelemetryIdentityRuntime } from "./components/TelemetryIdentityRuntime";
+import { cloudBuildEnabled } from "./lib/cloud-flag";
+import { useCloudGate } from "./hooks/useCloudGate";
 import { applyAnalyticsOptOut, applyRendererTelemetryPolicy, bindRendererErrorHandlers, clearRendererTelemetryQueues, initTelemetry, isDeniedEvent } from "./lib/telemetry";
 import { aoBridge } from "./lib/bridge";
 import { startDaemonFailureTelemetry } from "./lib/daemon-telemetry";
@@ -142,14 +144,18 @@ async function renderApp(): Promise<void> {
 		<I18nextProvider i18n={appI18n}>
 			<TelemetryBoundary>
 				<QueryClientProvider client={queryClient}>
-					<CloudNotificationRuntime />
-					<TelemetryIdentityRuntime />
+					{cloudBuildEnabled() ? <CloudOfferingRuntimes /> : null}
 					<RouterProvider router={router} />
-					<CloudOnboardingGate />
 				</QueryClientProvider>
 			</TelemetryBoundary>
 		</I18nextProvider>,
 	);
+}
+
+function CloudOfferingRuntimes() {
+	const { cloudEnabled } = useCloudGate();
+	if (!cloudEnabled) return null;
+	return <><CloudNotificationRuntime /><TelemetryIdentityRuntime /><CloudOnboardingGate /></>;
 }
 
 void renderApp();

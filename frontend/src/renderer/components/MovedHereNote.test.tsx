@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { useMovedHereStore } from "../lib/move-finish";
 import { MovedHereNote } from "./MovedHereNote";
+vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ cloudEnabled: true }) }));
 
 const { navigate, localWorkspaces } = vi.hoisted(() => ({ navigate: vi.fn(), localWorkspaces: { current: [] as unknown[] } }));
 vi.mock("../lib/navigate-to-session", () => ({ useNavigateToSession: () => navigate }));

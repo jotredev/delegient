@@ -31,7 +31,7 @@ vi.mock("../lib/bridge", () => ({ aoBridge: { remotes: mocks.remotes } }));
 vi.mock("../lib/api-client", () => ({ apiClient: { GET: mocks.localGet }, hasTrustedApiBaseUrl: () => true, reportingFetch: (input: Request) => fetch(input) }));
 vi.mock("openapi-fetch", () => ({ default: ({ baseUrl }: { baseUrl: string }) => ({ GET: (path: string) => mocks.remoteGet(baseUrl, path) }) }));
 vi.mock("../lib/cloud-session", () => ({ useCloudSession: () => ({ status: "authenticated", session: { user: { id: "fixture-account" } } }) }));
-vi.mock("./useSettings", () => ({ useSettings: () => ({ settings: { cloudControlPlaneUrl: mocks.cloudBaseUrl } }) }));
+vi.mock("./useSettings", () => ({ useSettings: () => ({ settings: { cloudEnabled: true, cloudControlPlaneUrl: mocks.cloudBaseUrl } }) }));
 vi.mock("./useCloudCp", () => ({ useCloudCp: () => ({ ready: false, client: {}, baseUrl: "" }) }));
 vi.mock("./useCloudOrg", () => ({ useCloudOrg: () => ({ ready: false, org: undefined }) }));
 vi.mock("../lib/telemetry", () => ({ captureRendererEvent: vi.fn() }));
@@ -42,6 +42,7 @@ import { connectedHosts, disconnectHost } from "../lib/host-clients";
 import { useUiStore } from "../stores/ui-store";
 
 beforeEach(() => {
+	vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 	vi.clearAllMocks();
 	mocks.remotes.list.mockReset().mockImplementation(async () => mocks.saved.filter((host) => host.hostId !== mocks.self.hostId));
 	mocks.saved.splice(0, mocks.saved.length, mocks.self, mocks.other);
@@ -54,6 +55,7 @@ afterEach(async () => {
 		useUiStore.setState({ developerMode: false, remoteHosts: false });
 		await Promise.all(connectedHosts().map(disconnectHost));
 	});
+	vi.unstubAllEnvs();
 });
 
 function renderWorkspaceSources() {
