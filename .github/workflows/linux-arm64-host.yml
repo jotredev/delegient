@@ -48,6 +48,8 @@ jobs:
       # build-daemon.mjs bakes it in, so `delegient remote-host link` signs in with the
       # desktop's WorkOS client.
       VITE_WORKOS_CLIENT_ID: ${{ vars.VITE_WORKOS_CLIENT_ID }}
+      # Delegient Cloud: off unless the repository variable VITE_DELEGIENT_CLOUD is "on".
+      VITE_DELEGIENT_CLOUD: ${{ vars.VITE_DELEGIENT_CLOUD }}
     defaults:
       run:
         working-directory: frontend
@@ -66,8 +68,9 @@ jobs:
       - name: Verify WorkOS build configuration
         if: inputs.version != ''
         run: |
-          if [ -z "$VITE_WORKOS_CLIENT_ID" ]; then
-            echo "::error::Repository variable VITE_WORKOS_CLIENT_ID is required for release artifacts." >&2
+          # Only a Cloud build signs in with WorkOS.
+          if [ "$VITE_DELEGIENT_CLOUD" = "on" ] && [ -z "$VITE_WORKOS_CLIENT_ID" ]; then
+            echo "::error::Repository variable VITE_WORKOS_CLIENT_ID is required for release artifacts when VITE_DELEGIENT_CLOUD is on." >&2
             exit 1
           fi
       - name: Stamp version

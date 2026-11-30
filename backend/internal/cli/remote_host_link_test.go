@@ -56,6 +56,7 @@ func (f *linkFixture) run(t *testing.T, deps Deps, args ...string) (string, erro
 	previous := workOSAPIBase
 	workOSAPIBase = workos.URL
 	t.Cleanup(func() { workOSAPIBase = previous })
+	t.Setenv("DELEGIENT_WORKOS_CLIENT_ID", "client_test")
 
 	if deps.Now == nil {
 		deps = (&fakeClock{}).deps()

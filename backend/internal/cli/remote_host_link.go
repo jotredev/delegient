@@ -23,7 +23,7 @@ import (
 // frontend/scripts/build-daemon.mjs) so the CLI signs in to the same WorkOS
 // environment, and so the same AO account, as the desktop it ships with.
 // DELEGIENT_WORKOS_CLIENT_ID overrides it at run time.
-var defaultWorkOSClientID = "client_01KZ3VRKC374HS91XGRDPT3671"
+var defaultWorkOSClientID = ""
 
 // workOSAPIBase is a variable so tests can point it at a fake.
 var workOSAPIBase = "https://api.workos.com"
@@ -275,6 +275,9 @@ func (c *commandContext) signInWithDeviceCode(ctx context.Context, out io.Writer
 	clientID := strings.TrimSpace(os.Getenv("DELEGIENT_WORKOS_CLIENT_ID"))
 	if clientID == "" {
 		clientID = defaultWorkOSClientID
+	}
+	if clientID == "" {
+		return workOSDeviceSession{}, errors.New("start sign-in: no WorkOS client is configured for this Delegient build (set DELEGIENT_WORKOS_CLIENT_ID)")
 	}
 	client := &http.Client{Timeout: 30 * time.Second}
 	var device workOSDeviceAuthorization
