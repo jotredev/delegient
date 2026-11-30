@@ -62,7 +62,7 @@ Negative checks, same session:
 
 ```bash
 <repo>/test/credential-vault/check-no-leak.sh /tmp/vault-e2e/secret.env \
-  "$AO_DATA_DIR" ~/.ao/dev ~/.claude/projects "<the worker's transcript dir>"
+  "$DELEGIENT_DATA_DIR" ~/.delegient/dev ~/.claude/projects "<the worker's transcript dir>"
 ```
 
 It searches every file (binary included) for the password, the seed and their

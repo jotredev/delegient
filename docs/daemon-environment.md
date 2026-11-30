@@ -113,7 +113,7 @@ Forwarding the environment is not the bug. The daemon and agents genuinely need:
 - shell-exported credentials (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GH_TOKEN`,
   ...);
 - locale/proxy (`LANG`, `LC_*`, `HTTPS_PROXY`);
-- AO's own vars (telemetry, `AO_DATA_DIR`, `AO_RUN_FILE`, session ids).
+- AO's own vars (telemetry, `DELEGIENT_DATA_DIR`, `DELEGIENT_RUN_FILE`, session ids).
 
 The bug is the _source_ of what we forward: under a GUI launch, `process.env` is
 launchd's minimal env, not the shell's. The fix is to forward a _good_ base env,
@@ -143,7 +143,7 @@ into key/value pairs and merge it under the existing forwarded env so explicit
 overrides still win:
 
 ```
-finalEnv = { ...shellEnv, ...process.env, AO_*: defaults }
+finalEnv = { ...shellEnv, ...process.env, DELEGIENT_*: defaults }
 ```
 
 ### Worked example
@@ -221,9 +221,9 @@ it. We shell out once to the user's own shell and adopt its result.
   build copied into the macOS/Linux package.
 - `frontend/src/shared/bundled-tmux.ts` and `frontend/src/main.ts` - packaged
   resource resolution, durable versioned staging under the AO data directory,
-  and `AO_TMUX_BINARY`/AO-owned socket injection.
+  and `DELEGIENT_TMUX_BINARY`/AO-owned socket injection.
 - `backend/internal/tmuxbin/resolve.go` - shared tmux lookup for the runtime,
-  spawn gate, `ao doctor`, and system check: `AO_TMUX_BINARY` (fail-closed),
+  spawn gate, `ao doctor`, and system check: `DELEGIENT_TMUX_BINARY` (fail-closed),
   then the packaged `resources/tmux/bin/tmux`, then `PATH`, then on macOS
   `/opt/homebrew/bin/tmux`, `/usr/local/bin/tmux`, and `/opt/local/bin/tmux`.
 - `backend/internal/observe/reaper/reaper.go`,

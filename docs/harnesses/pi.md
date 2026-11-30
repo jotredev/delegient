@@ -22,7 +22,7 @@ approval prompt or sandbox.
   environment through unchanged and uses the existing Pi adapter's auth probe.
 
 pi-acp 0.17 runs a background daemon. AO assigns each AO session a private
-socket directory under `AO_DATA_DIR`, preventing the daemon started for one
+socket directory under `DELEGIENT_DATA_DIR`, preventing the daemon started for one
 project from retaining another project's provider environment. Pi's durable
 conversation files remain in Pi's own session directory.
 

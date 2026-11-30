@@ -65,7 +65,7 @@ Race checks cannot run with CGO disabled and no C compiler. Local workflow
 validation fails because native Windows tar cannot open `/dev/null`; Docker's
 Linux engine is also unavailable. Native macOS checks require a macOS runner.
 
-The isolated Electron lab uses `~/.ao/dev/fix-6564/{data,electron}` and its own
+The isolated Electron lab uses `~/.delegient/dev/fix-6564/{data,electron}` and its own
 run file. Launch is blocked by rebuilding `better-sqlite3`: Electron 44.7.0 has
 no matching prebuilt binary and Visual Studio C++ build tools are absent. No
 native-window or real-provider crash-window verification is claimed. No lab
@@ -142,7 +142,7 @@ keeps newer edits in the original tab. Closing retains the existing Electron
 controller's authority and generation fences.
 
 Native verification used a separate checkout, a real npm installation and scratch
-data/profile under `~/.ao/dev/sidechat-deferred-20261115`. Real Codex acceptance
+data/profile under `~/.delegient/dev/sidechat-deferred-20261115`. Real Codex acceptance
 confirmed no new host on unused open/close, one host on first Send, a 16-dot square
 loader inside the conversation below the question, one reconciled question and a
 completed answer, reload retention, and no orphan host after immediate close of

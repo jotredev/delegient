@@ -27,7 +27,7 @@ jobs:
         run: python3 -m unittest discover -s tests -v
 
   owners:
-    if: github.event_name != 'pull_request' && github.repository == 'OrchestratorInc/agent-orchestrator' && vars.AO_CONTRIBUTOR_PROJECT_URL != ''
+    if: github.event_name != 'pull_request' && github.repository == 'OrchestratorInc/agent-orchestrator' && vars.DELEGIENT_CONTRIBUTOR_PROJECT_URL != ''
     permissions:
       contents: read
       pull-requests: read
@@ -130,7 +130,7 @@ jobs:
     concurrency:
       group: ao-contributor-project
       cancel-in-progress: false
-    if: github.event_name != 'pull_request' && github.repository == 'OrchestratorInc/agent-orchestrator' && vars.AO_CONTRIBUTOR_PROJECT_URL != ''
+    if: github.event_name != 'pull_request' && github.repository == 'OrchestratorInc/agent-orchestrator' && vars.DELEGIENT_CONTRIBUTOR_PROJECT_URL != ''
     runs-on: ubuntu-latest
     timeout-minutes: 45
     defaults:
@@ -138,16 +138,16 @@ jobs:
         working-directory: .github/scripts/contributor-project
     env:
       PYTHONDONTWRITEBYTECODE: '1'
-      PROJECT_URL: ${{ vars.AO_CONTRIBUTOR_PROJECT_URL }}
+      PROJECT_URL: ${{ vars.DELEGIENT_CONTRIBUTOR_PROJECT_URL }}
     steps:
       - name: Check configuration
         working-directory: .
         env:
-          APP_CLIENT_ID: ${{ vars.AO_CONTRIBUTOR_APP_CLIENT_ID }}
-          APP_KEY: ${{ secrets.AO_CONTRIBUTOR_APP_PRIVATE_KEY }}
+          APP_CLIENT_ID: ${{ vars.DELEGIENT_CONTRIBUTOR_APP_CLIENT_ID }}
+          APP_KEY: ${{ secrets.DELEGIENT_CONTRIBUTOR_APP_PRIVATE_KEY }}
         run: |
-          test -n "$APP_CLIENT_ID" || { echo "Set AO_CONTRIBUTOR_APP_CLIENT_ID."; exit 1; }
-          test -n "$APP_KEY" || { echo "Set AO_CONTRIBUTOR_APP_PRIVATE_KEY."; exit 1; }
+          test -n "$APP_CLIENT_ID" || { echo "Set DELEGIENT_CONTRIBUTOR_APP_CLIENT_ID."; exit 1; }
+          test -n "$APP_KEY" || { echo "Set DELEGIENT_CONTRIBUTOR_APP_PRIVATE_KEY."; exit 1; }
 
       - name: Check out trusted automation
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -183,8 +183,8 @@ jobs:
         id: project-token
         uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
         with:
-          client-id: ${{ vars.AO_CONTRIBUTOR_APP_CLIENT_ID }}
-          private-key: ${{ secrets.AO_CONTRIBUTOR_APP_PRIVATE_KEY }}
+          client-id: ${{ vars.DELEGIENT_CONTRIBUTOR_APP_CLIENT_ID }}
+          private-key: ${{ secrets.DELEGIENT_CONTRIBUTOR_APP_PRIVATE_KEY }}
           owner: OrchestratorInc
           repositories: agent-orchestrator
           permission-organization-projects: write

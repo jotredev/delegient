@@ -54,6 +54,6 @@ events into SQLite and acknowledges each event only after that projection is
 durable. Unacknowledged events replay after daemon replacement or provider
 restart, while a dead provider resumes from Unreal's stored session.
 
-All Unreal-owned state remains under `AO_DATA_DIR` (normally `~/.ao`). Windows
+All Unreal-owned state remains under `DELEGIENT_DATA_DIR` (normally `~/.delegient`). Windows
 builds keep working, but this harness reports unavailable there because Unreal
 v0.1.1's process primitives are Unix-only.

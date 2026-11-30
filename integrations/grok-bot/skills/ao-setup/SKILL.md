@@ -154,7 +154,7 @@ chmod +x ~/.ao-grok/add-<name>.command && open ~/.ao-grok/add-<name>.command; };
 
 ### Connection test
 ```sh
-f(){ <aoapi helper>; AO_REMOTE_BASE='<address>' AO_REMOTE_HEADER="$HOME/.ao-grok/<name>.header" aoapi GET 'sessions?active=true' | python3 -c 'import json,sys; print("live_sessions=%d" % len(json.load(sys.stdin)["sessions"]))'; }; f
+f(){ <aoapi helper>; DELEGIENT_REMOTE_BASE='<address>' DELEGIENT_REMOTE_HEADER="$HOME/.ao-grok/<name>.header" aoapi GET 'sessions?active=true' | python3 -c 'import json,sys; print("live_sessions=%d" % len(json.load(sys.stdin)["sessions"]))'; }; f
 ```
 
 Limits of a remote host, said once: keep-awake, browser screenshots and starting a review work only on local hosts. For those, ask the host's orchestrator (ao-orchestrator). Quick-tunnel addresses change when the tunnel restarts, so prefer the LAN address or a named tunnel. If the user removes this computer from the host's devices, or revokes all devices, run this section again.

@@ -165,8 +165,8 @@ npm ci                 # or: npm run dev:warm
 `npm run dev:warm` makes a fresh checkout launchable quickly. When another
 checkout already ran `npm ci` against the same `package-lock.json`, it clones
 that install (copy-on-write) instead of downloading again, then runs the
-`predev` build steps. Its caches live under `~/.ao/warm` and
-`~/.ao/build-cache`. See `AGENTS.md` for its flags.
+`predev` build steps. Its caches live under `~/.delegient/warm` and
+`~/.delegient/build-cache`. See `AGENTS.md` for its flags.
 
 ### Run in development mode
 
@@ -282,7 +282,7 @@ go run ./cmd/ao --help
 | `npm run typecheck` has type errors   | API types out of sync   | Run `npm run api` from repo root to regenerate               |
 | `npm run dev` fails on native modules | Missing build tools     | Install Python + C++ build tools for `node-gyp`              |
 | `npm install` or `npm ci` fails       | Node.js version too old | `node --version`; must be 24+ (see prerequisites above) |
-| Blank window or crash on Linux        | Broken GPU driver stack | Start with `AO_DISABLE_GPU=1` to skip hardware acceleration  |
+| Blank window or crash on Linux        | Broken GPU driver stack | Start with `DELEGIENT_DISABLE_GPU=1` to skip hardware acceleration  |
 
 ### Code generation drift
 

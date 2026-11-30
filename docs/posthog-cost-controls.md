@@ -200,7 +200,7 @@ Use layered controls:
    - `ao.usage.*` summaries skip the minute cap and use a 100,000 per-name
      daily emergency cap, rather than the standard 200 per-name cap
 5. Use the AO kill switch for a stream that turns out to be noisy. Setting
-   `AO_TELEMETRY_DISABLED_EVENTS` silences named streams (with `*` prefix
+   `DELEGIENT_TELEMETRY_DISABLED_EVENTS` silences named streams (with `*` prefix
    matching) on installs that already exist, without shipping a release. Local
    SQLite still records them, so the stream stays debuggable. See
    [AO event kill switch](#ao-event-kill-switch) below. This is the client-side
@@ -212,11 +212,11 @@ not fully protect a public project token from deliberate abuse.
 
 ### AO event kill switch
 
-`AO_TELEMETRY_DISABLED_EVENTS` is a comma-separated list of event streams that
+`DELEGIENT_TELEMETRY_DISABLED_EVENTS` is a comma-separated list of event streams that
 must not reach PostHog from the desktop or daemon:
 
 ```bash
-AO_TELEMETRY_DISABLED_EVENTS="ao.app.active, ao.renderer.*"
+DELEGIENT_TELEMETRY_DISABLED_EVENTS="ao.app.active, ao.renderer.*"
 ```
 
 Whitespace around entries is ignored. An entry ending in `*` after a non-empty
@@ -248,7 +248,7 @@ The stronger standard pattern is to send telemetry through an AO-owned
 collection proxy instead of sending directly to PostHog:
 
 1. Ship future apps with `VITE_AO_POSTHOG_HOST` and
-   `AO_TELEMETRY_POSTHOG_HOST` pointing at an AO telemetry collector, not
+   `DELEGIENT_TELEMETRY_POSTHOG_HOST` pointing at an AO telemetry collector, not
    directly at `https://us.i.posthog.com`.
 2. Put edge rate limits in front of the collector:
    - per source IP

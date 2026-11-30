@@ -89,12 +89,12 @@ describe("inlineArtifactPage", () => {
 
 describe("resolveArtifactReference", () => {
 	it("maps an absolute path into this session's artifact folder back into the folder", () => {
-		expect(resolveArtifactReference("index.html", "/Users/me/.ao/data/artifacts/ao-1/shots/a.jpg", "ao-1")).toBe("shots/a.jpg");
-		expect(resolveArtifactReference("index.html", "C:\\Users\\me\\.ao\\data\\artifacts\\ao-1\\a.png", "ao-1")).toBe("a.png");
+		expect(resolveArtifactReference("index.html", "/Users/me/.delegient/data/artifacts/ao-1/shots/a.jpg", "ao-1")).toBe("shots/a.jpg");
+		expect(resolveArtifactReference("index.html", "C:\\Users\\me\\.delegient\\data\\artifacts\\ao-1\\a.png", "ao-1")).toBe("a.png");
 	});
 
 	it("refuses another session's folder, other absolute paths, and escapes", () => {
-		expect(resolveArtifactReference("index.html", "/Users/me/.ao/data/artifacts/ao-2/a.jpg", "ao-1")).toBeUndefined();
+		expect(resolveArtifactReference("index.html", "/Users/me/.delegient/data/artifacts/ao-2/a.jpg", "ao-1")).toBeUndefined();
 		expect(resolveArtifactReference("index.html", "/etc/passwd", "ao-1")).toBeUndefined();
 		expect(resolveArtifactReference("index.html", "/x/artifacts/ao-1/../../etc/a.png", "ao-1")).toBeUndefined();
 		expect(resolveArtifactReference("index.html", "//cdn.example.com/a.png", "ao-1")).toBeUndefined();

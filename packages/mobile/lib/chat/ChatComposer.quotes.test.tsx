@@ -124,7 +124,7 @@ it("saves an immediately submitted reply and quote before an old host rejects it
 	storage.setItem.mockImplementation(async (key: string, value: string) => { stored.set(key, value); });
 	storage.removeItem.mockImplementation(async (key: string) => { stored.delete(key); });
 	request.mockImplementation(async (_cfg, _path, init) => ({ json: async () => init?.method === "POST"
-		? { paths: [".ao/attachments/image.png"] }
+		? { paths: [".delegient/attachments/image.png"] }
 		: { controller: "ready", capabilities: ["images"], messages: [] } }));
 	vi.mocked(launchImageLibraryAsync).mockResolvedValue({ canceled: false, assets: [{ uri: "qa-image", width: 1, height: 1, base64: "aGVsbG8=", mimeType: "image/png" }] });
 	const p = props();

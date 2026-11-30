@@ -60,7 +60,7 @@ with `sudo`. Other Linux works too with glibc 2.34 or newer and `apt-get` or
 The VM uses your sign-in once, to add itself to your account; it does not keep
 it. Re-run the install command to upgrade without deleting sessions; a
 linked VM stays linked and skips the sign-in. The
-installer uses `~/.ao/host`; it does not copy agent or GitHub credentials from
+installer uses `~/.delegient/host`; it does not copy agent or GitHub credentials from
 your laptop.
 
 Use the same channel on the VM and your desktop: stable with stable, nightly
@@ -76,7 +76,7 @@ read its output with
 `journalctl --user -u ao-self-hosted-update.service --no-pager`. On a Mac
 installed with the setup script it runs as the
 `dev.aoagents.self-hosted-update` launchd job and logs to
-`~/.ao/host/logs/update.log`. A remote Mac running the Orchestrator desktop
+`~/.delegient/host/logs/update.log`. A remote Mac running the Orchestrator desktop
 app updates after you confirm: your desktop first asks that Mac which version
 its own update channel installs and names it in the confirm, then the app there
 downloads the update, closes and relaunches. It refuses while a chat there has
@@ -141,7 +141,7 @@ session.
 2. Start the sign-in and read the link:
 
    ```bash
-   ssh USER@HOST 'nohup ~/.local/bin/ao remote-host link --no-qr > ~/.ao/link.log 2>&1 < /dev/null & sleep 5; cat ~/.ao/link.log'
+   ssh USER@HOST 'nohup ~/.local/bin/ao remote-host link --no-qr > ~/.delegient/link.log 2>&1 < /dev/null & sleep 5; cat ~/.delegient/link.log'
    ```
 
    Add `--label "Name"` to choose the name devices show; the default is the
@@ -150,12 +150,12 @@ session.
 3. Give the user the `https://…/device?user_code=…` link and its code. Ask them
    to open it, check the code, and sign in within 5 minutes.
 
-4. When they confirm, run `ssh USER@HOST 'cat ~/.ao/link.log'` again. Success
+4. When they confirm, run `ssh USER@HOST 'cat ~/.delegient/link.log'` again. Success
    reads `Linked "<name>" to <email>.` (or `already linked`) followed by
    `Address: https://h-….useao.dev`. If it says the link expired, repeat
    step 2.
 
-5. Remove the log: `ssh USER@HOST 'rm -f ~/.ao/link.log'`.
+5. Remove the log: `ssh USER@HOST 'rm -f ~/.delegient/link.log'`.
 
 Then make the VM ready for work, as in [Use the VM](#use-the-vm). Over SSH,
 `~/.local/bin/ao agent ls --refresh` must show the user's coding agent installed
@@ -263,7 +263,7 @@ sessions.
   them cannot be revoked alone; sign it out of the account.
 - Host-ID checks prevent connecting to the wrong host, but not an active
   network attacker or a copied AO data directory. Desktop credentials are stored
-  in `~/.ao/remotes.json` (or `AO_DATA_DIR/remotes.json`) with owner-only
+  in `~/.delegient/remotes.json` (or `DELEGIENT_DATA_DIR/remotes.json`) with owner-only
   access, encrypted with the OS keychain where one is available.
 - Cloudflare terminates tunnel TLS and can see traffic. Quick tunnels have no
   uptime guarantee and change hostname on restart.

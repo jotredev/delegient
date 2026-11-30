@@ -94,7 +94,7 @@ PY
 			args=()
 			[[ "$fixture" == stable ]] || args+=(--nightly)
 			result=0
-			env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host-$fixture" TEST_RELEASE_PACKAGE="$tmp/pkg" \
+			env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host-$fixture" TEST_RELEASE_PACKAGE="$tmp/pkg" \
 				TEST_RELEASE_FIXTURES="$tmp" TEST_RELEASE_CASE="$fixture" TEST_CURL_LOG="$tmp/$fixture.urls" \
 				/bin/bash "$script" "${args[@]}" --install-only > "$tmp/out" 2>&1 || result=$?
 			case "$fixture" in
@@ -177,7 +177,7 @@ PY
 		chmod +x "$tmp/bin/curl"
 		for fixture in arm64 arm64-missing; do
 			result=0
-			env PATH="$tmp/bin" TEST_UNAME_M=aarch64 AO_HOST_INSTALL_DIR="$tmp/host-$fixture" \
+			env PATH="$tmp/bin" TEST_UNAME_M=aarch64 DELEGIENT_HOST_INSTALL_DIR="$tmp/host-$fixture" \
 				TEST_RELEASE_FIXTURES="$tmp" TEST_RELEASE_CASE="$fixture" TEST_CURL_LOG="$tmp/$fixture.urls" \
 				/bin/bash "$script" --install-only > "$tmp/out" 2>&1 || result=$?
 			if [[ "$fixture" == arm64 ]]; then
@@ -190,7 +190,7 @@ PY
 			fi
 		done
 		result=0
-		env PATH="$tmp/bin" TEST_UNAME_M=riscv64 AO_HOST_INSTALL_DIR="$tmp/host-riscv64" \
+		env PATH="$tmp/bin" TEST_UNAME_M=riscv64 DELEGIENT_HOST_INSTALL_DIR="$tmp/host-riscv64" \
 			/bin/bash "$script" --install-only > "$tmp/out" 2>&1 || result=$?
 		[[ "$result" == 1 ]] && grep -q 'Unsupported host platform: Linux/riscv64' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
 		;;
@@ -284,14 +284,14 @@ PY
 	bad-tmux)
 		chmod -x "$tmp/pkg/resources/tmux/bin/tmux"
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
-		if env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1; then
+		if env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1; then
 			printf '%s\n' 'non-executable tmux was accepted' >&2; exit 1
 		fi
 		grep -q 'bundled tmux is not executable' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
 		;;
 	no-systemd)
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
-		if env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1; then
+		if env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1; then
 			printf '%s\n' 'default install without systemd succeeded' >&2; exit 1
 		fi
 		grep -q 'systemd user services are required' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
@@ -303,7 +303,7 @@ PY
 		printf '%s\n' '#!/bin/sh' 'exit 1' > "$tmp/bin/systemctl"
 		chmod +x "$tmp/bin/systemctl"
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
-		if env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1; then
+		if env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1; then
 			printf '%s\n' 'default install without an active user service manager succeeded' >&2; exit 1
 		fi
 		grep -q 'systemd user services are unavailable' "$tmp/out" || { cat "$tmp/out" >&2; exit 1; }
@@ -314,7 +314,7 @@ PY
 	prune)
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
 		install() {
-			env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" TEST_AO_STATE="$1" TEST_AO_EXE="${2:-}" \
+			env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" TEST_AO_STATE="$1" TEST_AO_EXE="${2:-}" \
 				/bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
 		}
 		install stopped
@@ -339,15 +339,15 @@ PY
 				/bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1 || { cat "$tmp/out" >&2; exit 1; }
 		}
 		install stopped
-		first="$(cd "$tmp/home/.ao/host/current" && pwd -P)"
+		first="$(cd "$tmp/home/.delegient/host/current" && pwd -P)"
 		[[ "$first" != "$tmp/home"/* ]]
 		install ready "$first/resources/daemon/ao"
-		[[ "$(cd "$tmp/home/.ao/host/current" && pwd -P)" != "$first" ]]
+		[[ "$(cd "$tmp/home/.delegient/host/current" && pwd -P)" != "$first" ]]
 		install ready "$first/resources/daemon/ao"
 		[[ -d "$first" ]]
 		install stopped
 		[[ ! -e "$first" ]]
-		releases=("$tmp/home/.ao/host/releases"/*)
+		releases=("$tmp/home/.delegient/host/releases"/*)
 		[[ ${#releases[@]} -eq 2 ]]
 		;;
 	failed-restarts)
@@ -359,11 +359,11 @@ PY
 			'esac' > "$tmp/bin/systemctl"
 		chmod +x "$tmp/bin/systemctl"
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
-		env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
+		env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
 		good="$(readlink "$tmp/host/current")"
 		for attempt in 1 2; do
 			log="$tmp/restarts-$attempt.log"
-			if env HOME="$tmp/home" PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" \
+			if env HOME="$tmp/home" PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" \
 				TEST_SYSTEMCTL_LOG="$log" TEST_SYSTEMCTL_FAIL_ONCE="$tmp/fail-$attempt" \
 				/bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1; then
 				printf '%s\n' 'simulated service restart unexpectedly succeeded' >&2; exit 1
@@ -385,7 +385,7 @@ PY
 		chmod +x "$tmp/bin/systemctl"
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
 		result=0
-		env HOME="$tmp/home" PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" \
+		env HOME="$tmp/home" PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" \
 			TEST_SYSTEMCTL_LOG="$tmp/systemctl.log" TEST_SYSTEMCTL_ENABLED="$tmp/unit-enabled" \
 			/bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1 || result=$?
 		[[ "$result" != 0 ]] || { printf '%s\n' 'failed first restart unexpectedly succeeded' >&2; exit 1; }
@@ -400,10 +400,10 @@ PY
 		printf '%s\n' '#!/bin/sh' 'exit 0' > "$tmp/bin/sleep"
 		chmod +x "$tmp/bin/sleep"
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
-		env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
+		env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
 		good="$(readlink "$tmp/host/current")"
 		result=0
-		env HOME="$tmp/home" PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" TEST_AO_HOST_ROOT="$tmp/host" \
+		env HOME="$tmp/home" PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" TEST_AO_HOST_ROOT="$tmp/host" \
 			TEST_AO_READY_FOR_TARGET="$good" TEST_SYSTEMCTL_LOG="$tmp/restarts.log" \
 			/bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1 || result=$?
 		[[ "$result" != 0 ]] || { printf '%s\n' 'unready release unexpectedly succeeded' >&2; exit 1; }
@@ -420,7 +420,7 @@ PY
 			'fi' > "$tmp/bin/launchctl"
 		chmod +x "$tmp/bin/uname" "$tmp/bin/launchctl"
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
-		env HOME="$tmp/home" PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" TEST_AO_HOST_ROOT="$tmp/host" \
+		env HOME="$tmp/home" PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" TEST_AO_HOST_ROOT="$tmp/host" \
 			TEST_AO_READY_AFTER_INSTALL=1 TEST_LAUNCHCTL_LOG="$tmp/initial-launch.log" \
 			/bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1 || { cat "$tmp/out" >&2; exit 1; }
 		good="$(readlink "$tmp/host/current")"
@@ -437,7 +437,7 @@ PY
 			python3 -c 'import plistlib, sys; d = plistlib.load(open(sys.argv[1], "rb")); d["EnvironmentVariables"] = {"CUSTOM": "1"}; plistlib.dump(d, open(sys.argv[1], "wb"))' "$plist"
 		fi
 		result=0
-		env HOME="$tmp/home" PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" TEST_AO_HOST_ROOT="$tmp/host" \
+		env HOME="$tmp/home" PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" TEST_AO_HOST_ROOT="$tmp/host" \
 			TEST_AO_READY_FOR_TARGET="$good" TEST_LAUNCHCTL_LOG="$tmp/upgrade-launch.log" "${failure[@]}" \
 			/bin/bash "$script" "${args[@]}" > "$tmp/out" 2>&1 || result=$?
 		if [[ "$1" == failed-mac-readiness ]]; then
@@ -455,7 +455,7 @@ PY
 		chmod +x "$tmp/bin/uname" "$tmp/bin/launchctl"
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
 		result=0
-		env HOME="$tmp/home" PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" TEST_LAUNCHCTL_LOG="$tmp/launch.log" \
+		env HOME="$tmp/home" PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" TEST_LAUNCHCTL_LOG="$tmp/launch.log" \
 			/bin/bash "$script" --bundle "$bundle" > "$tmp/out" 2>&1 || result=$?
 		[[ "$result" != 0 ]] || { printf '%s\n' 'failed first Mac install unexpectedly succeeded' >&2; exit 1; }
 		[[ ! -e "$tmp/host/current" && ! -L "$tmp/host/current" ]] || { printf '%s\n' 'failed first Mac install left current active' >&2; exit 1; }
@@ -465,7 +465,7 @@ PY
 	relative-current)
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
 		for attempt in 1 2; do
-			env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
+			env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
 			if [[ "$attempt" == 1 ]]; then
 				good="$(readlink "$tmp/host/current")"
 				ln -sfn "releases/${good##*/}" "$tmp/host/current"
@@ -474,13 +474,13 @@ PY
 		[[ -d "$good" ]] || { printf '%s\n' 'relative current target was deleted' >&2; exit 1; }
 		second="$(readlink "$tmp/host/current")"
 		ln -sfn "./releases/${second##*/}" "$tmp/host/current"
-		env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
+		env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/out" 2>&1
 		[[ -d "$second" ]] || { printf '%s\n' 'unknown current target was deleted' >&2; exit 1; }
 		;;
 	concurrent)
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
 		block="$tmp/block"
-		env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" TEST_AO_BLOCK_FILE="$block" \
+		env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" TEST_AO_BLOCK_FILE="$block" \
 			/bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/first.out" 2>&1 &
 		first_pid=$!
 		for attempt in {1..100}; do
@@ -494,7 +494,7 @@ PY
 			printf '%s\n' 'first installer did not reach status' >&2; exit 1
 		fi
 		second_status=0
-		env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" \
+		env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" \
 			/bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/second.out" 2>&1 || second_status=$?
 		lock_held=false
 		[[ -f "$tmp/host/.install.lock" ]] && lock_held=true
@@ -509,12 +509,12 @@ PY
 		;;
 	interrupted)
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
-		env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/first.out" 2>&1
+		env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/first.out" 2>&1
 		original="$(readlink "$tmp/host/current")"
 		mkdir -p "$tmp/user-data"
 		printf '%s\n' 'keep me' > "$tmp/user-data/keep.txt"
 		block="$tmp/block"
-		env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" TEST_AO_BLOCK_FILE="$block" \
+		env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" TEST_AO_BLOCK_FILE="$block" \
 			/bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/interrupted.out" 2>&1 &
 		installer_pid=$!
 		for attempt in {1..100}; do
@@ -530,13 +530,13 @@ PY
 		kill -KILL "$installer_pid"
 		wait "$installer_pid" 2>/dev/null || true
 		blocked_status=0
-		env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/blocked-retry.out" 2>&1 || blocked_status=$?
+		env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/blocked-retry.out" 2>&1 || blocked_status=$?
 		[[ "$blocked_status" -ne 0 ]] || { printf '%s\n' 'retry entered while the interrupted installer child was active' >&2; exit 1; }
 		grep -q 'Install lock is held' "$tmp/blocked-retry.out" || { cat "$tmp/blocked-retry.out" >&2; exit 1; }
 		: > "$block.go"
 		recovered=false
 		for attempt in {1..100}; do
-			if env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/retry.out" 2>&1; then
+			if env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" /bin/bash "$script" --bundle "$bundle" --install-only > "$tmp/retry.out" 2>&1; then
 				recovered=true
 				break
 			fi
@@ -548,7 +548,7 @@ PY
 		;;
 	piped)
 		COPYFILE_DISABLE=1 tar -czf "$bundle" -C "$tmp/pkg" resources
-		/bin/cat "$script" | env PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" \
+		/bin/cat "$script" | env PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" \
 			/bin/bash -s -- --bundle "$bundle" --install-only > "$tmp/out" 2>&1
 		[[ -d "$(readlink "$tmp/host/current")" ]]
 		;;
@@ -561,7 +561,7 @@ PY
 		[[ "$1" == tunnel-linked ]] && mode=linked
 		[[ "$1" == tunnel-pairing-code ]] && mode=code
 		result=0
-		env HOME="$tmp/home" PATH="$tmp/bin" AO_HOST_INSTALL_DIR="$tmp/host" \
+		env HOME="$tmp/home" PATH="$tmp/bin" DELEGIENT_HOST_INSTALL_DIR="$tmp/host" \
 			TEST_AO_HOST_ROOT="$tmp/host" TEST_AO_READY_AFTER_INSTALL=1 TEST_AO_TUNNEL_PAIRING="$mode" \
 			/bin/bash "$script" --bundle "$bundle" --tunnel > "$tmp/out" 2>&1 || result=$?
 		if [[ "$1" == tunnel-pairing ]]; then

@@ -20,7 +20,7 @@ vendor/
 agent-orchestrator.yaml
 
 # Backend runtime data artifacts (SQLite store + WAL, CDC event log).
-# Created at AO_DATA_DIR (outside the repo by default); ignored here so a
+# Created at DELEGIENT_DATA_DIR (outside the repo by default); ignored here so a
 # data dir pointed at the tree never gets committed.
 *.db
 *.db-shm
@@ -29,7 +29,7 @@ session-events.jsonl
 session-events.jsonl.*
 
 # Agent Orchestrator local session state
-.ao/
+.delegient/
 
 # Local scratch workspace (icon generation, throwaway scripts)
 .cache/

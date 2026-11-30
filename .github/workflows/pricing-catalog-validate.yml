@@ -36,7 +36,7 @@ jobs:
             "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json"
       - name: Verify the live table through the runtime fetcher and cache
         env:
-          AO_PRICING_SOURCE: ${{ runner.temp }}/model_prices_and_context_window.json
+          DELEGIENT_PRICING_SOURCE: ${{ runner.temp }}/model_prices_and_context_window.json
         run: |
           set -euo pipefail
           (cd backend && go test ./internal/pricing/catalogsync \

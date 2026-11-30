@@ -128,7 +128,7 @@ jobs:
           sudo -iu ao bash /src/scripts/setup-self-hosted.sh --bundle /src/frontend/dist-host/ao-host-linux-arm64.tar.gz --install-only
           cat > /tmp/check.sh <<'CHECK'
           set -euo pipefail
-          resources="$HOME/.ao/host/current/resources"
+          resources="$HOME/.delegient/host/current/resources"
           ~/.local/bin/ao version
           "$resources/acp-runtime/node/bin/node" --version
           tmux="$resources/tmux/bin/tmux"
