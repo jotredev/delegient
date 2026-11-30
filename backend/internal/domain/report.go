@@ -242,5 +242,5 @@ func IsCoordinationMessage(message string) bool {
 	}
 	_, delivery := CoordinationDeliveryID(message)
 	return delivery || strings.HasPrefix(message, "<ao-handoff-request") ||
-		strings.HasPrefix(message, "AO transferred the previous agent's context in hidden system instructions.")
+		strings.HasPrefix(message, "Delegient transferred the previous agent's context in hidden system instructions.")
 }

@@ -1,8 +1,8 @@
 # delegient review
 
-Manage Orchestrator's native code reviewer for a worker's PR.
+Manage Delegient's native code reviewer for a worker's PR.
 
-Orchestrator's reviewer is an isolated reviewer agent for implementation PRs owned by a
+Delegient's reviewer is an isolated reviewer agent for implementation PRs owned by a
 worker. To review that worker's PR, use `delegient review trigger`. Inside a worker,
 the review commands default to the calling session (`DELEGIENT_SESSION_ID`), so
 `delegient review trigger` reviews your own implementation PR. An orchestrator passes
@@ -11,7 +11,7 @@ the implementation worker's session id.
 For a requested review of someone else's PR, spawn a normal worker for that
 review alone with `delegient spawn --claim-pr <pr-ref> --no-takeover --review`.
 A review claim is a normal claim made with the session's automatic CI and
-review-comment fixing and native auto-review turned off first, so Orchestrator
+review-comment fixing and native auto-review turned off first, so Delegient
 never sends it the PR's CI failures, merge conflicts, or review comments, and
 never starts its native reviewer on it. The PR is not the user's: the worker
 submits the requested provider review and comments directly and changes nothing
@@ -20,7 +20,7 @@ else unless the user asks. To take the PR over later, the worker runs
 create an ownership-only placeholder, or require an implementation owner just
 to review the PR.
 
-Orchestrator's review is internal. An Orchestrator approval is not a GitHub approval: it does not
+Delegient's review is internal. An Delegient approval is not a GitHub approval: it does not
 satisfy required or independent-account reviews or branch protection, and it
 does not authorize merging.
 
@@ -32,7 +32,7 @@ delegient review <subcommand> [args] [flags]
 
 The review loop can be inspected, submitted, cancelled, or triggered again.
 
-Automatic review pauses while a PR is a draft. After Orchestrator observes that it is
+Automatic review pauses while a PR is a draft. After Delegient observes that it is
 ready, its head becomes eligible on a later sweep once the worker meets the idle
 gate. Explicit review triggers can still review drafts.
 
@@ -83,7 +83,7 @@ delegient review submit [worker-session-id] [flags]
 | `--session string` | Worker session id (or pass it as the positional argument) | - |
 | `--verdict string` | Review verdict: `approved` or `changes_requested` | Required |
 
-If the local daemon is restarting when a result is submitted, Orchestrator retains the
+If the local daemon is restarting when a result is submitted, Delegient retains the
 parsed result in memory and retries the same idempotent request for up to 30
 seconds. Validation errors return immediately. If the daemon remains unavailable,
 the command reports failure and can be repeated safely; daemon idempotency
@@ -128,7 +128,7 @@ delegient review cancel mer-3
 
 ### delegient review trigger
 
-Start Orchestrator's reviewer on a worker's open PR heads (default: the calling session).
+Start Delegient's reviewer on a worker's open PR heads (default: the calling session).
 Aliases: `execute`, `restart`. Reviewer panes cannot run it.
 
 **Syntax:**
@@ -140,15 +140,15 @@ delegient review trigger [worker-session-id] [flags]
 
 | Flag | Meaning | Default / Required |
 |---|---|---|
-| `--session string` | Worker session id (or pass it positionally) | The calling Orchestrator-managed session |
-| `--pr string` | Review only this session's implementation PR URL, attaching it to the session first if Orchestrator does not track it yet (never from another active session). Do not pass an external review target | Every eligible PR on the session |
+| `--session string` | Worker session id (or pass it positionally) | The calling Delegient-managed session |
+| `--pr string` | Review only this session's implementation PR URL, attaching it to the session first if Delegient does not track it yet (never from another active session). Do not pass an external review target | Every eligible PR on the session |
 | `--agent string` | Reviewer agent for this pass only (alias `--harness`); the temporary reviewer retires when its pass ends | Session reviewer, then project reviewer, then the project's default worker agent |
 | `--model string` | Reviewer model for this pass only | As above |
 | `--effort string` | Reviewer reasoning effort for this pass only | As above |
 | `--rerun` | Review a head that already has a review again, or add a reviewer with a different agent alongside one that is still running | - |
 | `--no-inject` | Leave the session's review auto-inject setting unchanged | Auto-inject is turned on |
 
-Orchestrator fetches the session's PRs fresh from the provider before deciding what is
+Delegient fetches the session's PRs fresh from the provider before deciding what is
 due, so the pass covers the commit really on the PR. Right after opening a PR,
 pass `--pr <url>`.
 
@@ -159,8 +159,8 @@ again: the command exits 1 with `REVIEW_ALREADY_RUNNING` or
 just pushed and it still says already reviewed, wait a few seconds and retry. The same reviewer agent never runs twice on one head at the same time.
 
 By default the command turns on the worker session's review auto-inject. The
-reviewer posts an inline GitHub comment for each change it requires, and AO
-forwards those comments to the worker like any other review comments. For reviews requested by a worker or orchestrator, Orchestrator sends the final verdict to the requesting session when review feedback delivery is enabled. Trigger failures appear in the command result. Human-triggered and scheduled reviews are available in the UI and through `delegient review ls`. For a posted GitHub review, the notice waits up to three minutes for Orchestrator to observe the review. It includes the review link and observed inline-comment count, or says the count is unknown if the wait expires. Inline findings go to the worker that owns the PR.
+reviewer posts an inline GitHub comment for each change it requires, and Delegient
+forwards those comments to the worker like any other review comments. For reviews requested by a worker or orchestrator, Delegient sends the final verdict to the requesting session when review feedback delivery is enabled. Trigger failures appear in the command result. Human-triggered and scheduled reviews are available in the UI and through `delegient review ls`. For a posted GitHub review, the notice waits up to three minutes for Delegient to observe the review. It includes the review link and observed inline-comment count, or says the count is unknown if the wait expires. Inline findings go to the worker that owns the PR.
 
 **Examples:**
 
@@ -170,7 +170,7 @@ delegient review trigger
 ```
 
 ```bash
-# Orchestrator: review a worker's PR with a specific reviewer
+# Delegient: review a worker's PR with a specific reviewer
 delegient review trigger mer-3 --agent codex --model gpt-5.5
 ```
 

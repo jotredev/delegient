@@ -73,10 +73,10 @@ func TestPrepareHostTrustedEnvironmentUsesPrivateAOOwnedDirectories(t *testing.T
 		rel, relErr := filepath.Rel(dataDir, path)
 		info, statErr := os.Stat(path)
 		if relErr != nil || strings.HasPrefix(rel, "..") || statErr != nil {
-			t.Fatalf("private AO-owned directory %q: rel=%q relErr=%v statErr=%v", path, rel, relErr, statErr)
+			t.Fatalf("private Delegient-owned directory %q: rel=%q relErr=%v statErr=%v", path, rel, relErr, statErr)
 		}
 		if info.Mode().Perm() != 0o700 {
-			t.Fatalf("private AO-owned directory %q mode = %v", path, info.Mode().Perm())
+			t.Fatalf("private Delegient-owned directory %q mode = %v", path, info.Mode().Perm())
 		}
 	}
 	got := env.TUIEnvironment()

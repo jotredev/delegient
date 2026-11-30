@@ -428,7 +428,7 @@ func TestAppMemoryIncludesDetachedReviewerRoot(t *testing.T) {
 	worker := uint64(3000+1600000) * 1024
 	reviewer := uint64(700+50000) * 1024
 	if want := ao + worker + reviewer; app.RSSBytes != want {
-		t.Fatalf("AppMemory = %d, want AO own + worker tree + reviewer tree = %d", app.RSSBytes, want)
+		t.Fatalf("AppMemory = %d, want Delegient own + worker tree + reviewer tree = %d", app.RSSBytes, want)
 	}
 	if app.ProcessCount != 5 {
 		t.Fatalf("ProcessCount = %d, want 5 (tmux, worker's shell + claude, reviewer's host + claude)", app.ProcessCount)

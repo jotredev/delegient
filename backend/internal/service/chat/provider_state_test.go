@@ -572,7 +572,7 @@ func TestAccountReportsMergeRatherThanReplace(t *testing.T) {
 	})
 	account := snapshot.Conversation.Account
 	if account.AuthMode != "chatgpt" || account.PlanLabel != "pro" {
-		t.Fatalf("a credential demand blanked what AO already knew: %+v", account)
+		t.Fatalf("a credential demand blanked what Delegient already knew: %+v", account)
 	}
 	if account.ReauthReason != "unauthorized" {
 		t.Errorf("reason = %q", account.ReauthReason)
@@ -859,7 +859,7 @@ func TestProviderStateLeavesAOTurnsToTurnEvents(t *testing.T) {
 	awaitActivityEvent(t, h.activity, "chat.turn.completed", domain.ActivityIdle)
 	for _, signal := range h.activity.snapshot() {
 		if signal.Event == "chat.provider.running" || signal.Event == "chat.provider.idle" {
-			t.Fatalf("provider state overrode a running AO turn: %+v", h.activity.snapshot())
+			t.Fatalf("provider state overrode a running Delegient turn: %+v", h.activity.snapshot())
 		}
 	}
 }

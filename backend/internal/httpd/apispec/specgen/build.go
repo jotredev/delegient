@@ -57,7 +57,7 @@ func Build() ([]byte, error) {
 		jsonschema.InterceptDefName(schemaName),
 	)
 
-	r.Spec.SetTitle("Agent Orchestrator HTTP daemon")
+	r.Spec.SetTitle("Delegient HTTP daemon")
 	r.Spec.SetVersion("0.1.0-route-shell")
 	r.Spec.SetDescription("Loopback-only HTTP surface served by the Go daemon. " +
 		"Generated from Go (code-first) — do not edit by hand; run `go generate ./...`.")
@@ -82,13 +82,13 @@ func Build() ([]byte, error) {
 		*(&openapi31.Tag{Name: "reports"}).WithDescription(
 			"Durable worker reports"),
 		*(&openapi31.Tag{Name: "usage"}).WithDescription(
-			"Token usage telemetry for AO sessions"),
+			"Token usage telemetry for Delegient sessions"),
 		*(&openapi31.Tag{Name: "push"}).WithDescription(
 			"Mobile push-device registration for OS push notifications"),
 		*(&openapi31.Tag{Name: "events"}).WithDescription(
 			"Server-sent CDC event stream with durable replay"),
 		*(&openapi31.Tag{Name: "import"}).WithDescription(
-			"Legacy AO project import (availability probe and run)"),
+			"Legacy Delegient project import (availability probe and run)"),
 		*(&openapi31.Tag{Name: "dev"}).WithDescription(
 			"Developer-only maintenance operations"),
 		*(&openapi31.Tag{Name: "mobile"}).WithDescription(
@@ -1257,7 +1257,7 @@ func computerUseOperations() []operation {
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/computer-use/agent-tools", id: "listComputerUseAgentTools", tag: "computer-use",
-			summary: "List the Cua Driver tools AO offers agents as MCP tools, with their input schemas",
+			summary: "List the Cua Driver tools Delegient offers agents as MCP tools, with their input schemas",
 			resps: []respUnit{
 				{http.StatusOK, controllers.ComputerUseAgentToolsResponse{}},
 				{http.StatusConflict, envelope.APIError{}},
@@ -1470,7 +1470,7 @@ func browserOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/browser/chrome", id: "setupBrowserChrome", tag: "browser",
-			summary: "Enable Chrome mode: install the AO extension bundle and register AO's native host with Chrome",
+			summary: "Enable Chrome mode: install the Delegient extension bundle and register Delegient's native host with Chrome",
 			resps: []respUnit{
 				{http.StatusOK, controllers.BrowserChromeStatusResponse{}},
 				{http.StatusConflict, envelope.APIError{}},
@@ -1479,7 +1479,7 @@ func browserOperations() []operation {
 		},
 		{
 			method: http.MethodDelete, path: "/api/v1/browser/chrome", id: "removeBrowserChrome", tag: "browser",
-			summary: "Disable Chrome mode: unregister AO's native host and remove the installed extension bundle",
+			summary: "Disable Chrome mode: unregister Delegient's native host and remove the installed extension bundle",
 			resps: []respUnit{
 				{http.StatusOK, controllers.BrowserChromeStatusResponse{}},
 				{http.StatusInternalServerError, envelope.APIError{}},
@@ -1669,7 +1669,7 @@ func usageOperations() []operation {
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/usage/limit-windows", id: "getUsageLimitWindows", tag: "usage",
-			summary:    "Read each login's five-hour and weekly windows from the limit readings AO took",
+			summary:    "Read each login's five-hour and weekly windows from the limit readings Delegient took",
 			pathParams: []any{controllers.UsageLimitWindowsQuery{}},
 			resps: []respUnit{
 				{http.StatusOK, controllers.UsageLimitWindowsResponse{}},
@@ -1806,7 +1806,7 @@ func shellTerminalOperations() []operation {
 		},
 		{
 			method: http.MethodPatch, path: "/api/v1/settings/commit-attribution", id: "updateCommitAttribution", tag: "settings",
-			summary: "Choose whether new sessions credit Orchestrator on their commits and PRs (beta)",
+			summary: "Choose whether new sessions credit Delegient on their commits and PRs (beta)",
 			reqBody: controllers.UpdateCommitAttributionRequest{},
 			resps: []respUnit{
 				{http.StatusOK, controllers.SettingsResponse{}},
@@ -2698,14 +2698,14 @@ func agentOperations() []operation {
 		},
 		{
 			method: http.MethodPut, path: "/api/v1/agents/provider-keys/{name}", id: "saveProviderKey", tag: "agents",
-			summary:    "Save a provider key for AO sessions and set whether it is published to the OS user environment",
+			summary:    "Save a provider key for Delegient sessions and set whether it is published to the OS user environment",
 			pathParams: []any{controllers.ProviderKeyNameParam{}},
 			reqBody:    controllers.SaveProviderKeyRequest{},
 			resps:      []respUnit{{http.StatusOK, agentauth.ProviderKey{}}, {http.StatusBadRequest, envelope.APIError{}}, {http.StatusServiceUnavailable, envelope.APIError{}}, {http.StatusNotImplemented, envelope.APIError{}}},
 		},
 		{
 			method: http.MethodDelete, path: "/api/v1/agents/provider-keys/{name}", id: "removeProviderKey", tag: "agents",
-			summary:    "Remove a provider key from AO and from the OS user environment when AO published it",
+			summary:    "Remove a provider key from Delegient and from the OS user environment when Delegient published it",
 			pathParams: []any{controllers.ProviderKeyNameParam{}},
 			resps:      []respUnit{{http.StatusOK, agentauth.ProviderKey{}}, {http.StatusBadRequest, envelope.APIError{}}, {http.StatusServiceUnavailable, envelope.APIError{}}, {http.StatusNotImplemented, envelope.APIError{}}},
 		},
@@ -2821,7 +2821,7 @@ func agentOperations() []operation {
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/agents/codex/accounts", id: "getCodexAccounts", tag: "agents",
-			summary: "Return cached AO Codex accounts and active-account state",
+			summary: "Return cached Delegient Codex accounts and active-account state",
 			resps:   []respUnit{{http.StatusOK, controllers.CodexAccountsResponse{}}, {http.StatusServiceUnavailable, envelope.APIError{}}, {http.StatusNotImplemented, envelope.APIError{}}},
 		},
 		{
@@ -2853,7 +2853,7 @@ func agentOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/agents/codex/accounts/login-terminal", id: "openCodexAccountLoginTerminal", tag: "agents",
-			summary: "Open an inline native login terminal for a new AO Codex account",
+			summary: "Open an inline native login terminal for a new Delegient Codex account",
 			resps:   []respUnit{{http.StatusAccepted, controllers.OpenCodexAccountLoginTerminalResponse{}}, {http.StatusConflict, envelope.APIError{}}, {http.StatusServiceUnavailable, envelope.APIError{}}, {http.StatusNotImplemented, envelope.APIError{}}},
 		},
 		{
@@ -2874,7 +2874,7 @@ func agentOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/agents/codex/account-switches", id: "startCodexAccountSwitch", tag: "agents",
-			summary: "Start a global AO Codex account switch", reqBody: controllers.StartCodexAccountSwitchRequest{},
+			summary: "Start a global Delegient Codex account switch", reqBody: controllers.StartCodexAccountSwitchRequest{},
 			resps: []respUnit{{http.StatusAccepted, controllers.CodexAccountSwitchResponse{}}, {http.StatusBadRequest, envelope.APIError{}}, {http.StatusConflict, envelope.APIError{}}, {http.StatusServiceUnavailable, envelope.APIError{}}},
 		},
 		{
@@ -2889,7 +2889,7 @@ func agentOperations() []operation {
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/agents/accounts/usage", id: "getAgentAccountUsage", tag: "agents",
-			summary: "Sum each account's model usage in AO sessions", pathParams: []any{controllers.AgentAccountUsageQuery{}},
+			summary: "Sum each account's model usage in Delegient sessions", pathParams: []any{controllers.AgentAccountUsageQuery{}},
 			resps: []respUnit{{http.StatusOK, controllers.AgentAccountUsageResponse{}}, {http.StatusNotImplemented, envelope.APIError{}}},
 		},
 		{
@@ -3274,11 +3274,11 @@ func mobileDeviceOperations() []operation {
 func importOperations() []operation {
 	return []operation{
 		{method: http.MethodGet, path: "/api/v1/session-import", id: "scanSessionImport", tag: "import", summary: "Preview readable local agent histories from Git folders and Standalone", resps: []respUnit{{http.StatusOK, sessionimport.Preview{}}, {http.StatusInternalServerError, envelope.APIError{}}, {http.StatusNotImplemented, envelope.APIError{}}}},
-		{method: http.MethodPost, path: "/api/v1/session-import", id: "importSelectedSessions", tag: "import", summary: "Import selected histories as idle AO sessions without starting providers", reqBody: controllers.SessionImportRequest{}, resps: []respUnit{{http.StatusOK, controllers.SessionImportResponse{}}, {http.StatusBadRequest, envelope.APIError{}}, {http.StatusInternalServerError, envelope.APIError{}}, {http.StatusNotImplemented, envelope.APIError{}}}},
+		{method: http.MethodPost, path: "/api/v1/session-import", id: "importSelectedSessions", tag: "import", summary: "Import selected histories as idle Delegient sessions without starting providers", reqBody: controllers.SessionImportRequest{}, resps: []respUnit{{http.StatusOK, controllers.SessionImportResponse{}}, {http.StatusBadRequest, envelope.APIError{}}, {http.StatusInternalServerError, envelope.APIError{}}, {http.StatusNotImplemented, envelope.APIError{}}}},
 
 		{
 			method: http.MethodGet, path: "/api/v1/import", id: "getImportStatus", tag: "import",
-			summary: "Check whether a legacy AO install is available to import",
+			summary: "Check whether a legacy Delegient install is available to import",
 			resps: []respUnit{
 				{http.StatusOK, controllers.ImportStatusResponse{}},
 				{http.StatusInternalServerError, envelope.APIError{}},
@@ -3287,7 +3287,7 @@ func importOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/import", id: "runImport", tag: "import",
-			summary: "Run the legacy AO project import through the daemon store",
+			summary: "Run the legacy Delegient project import through the daemon store",
 			resps: []respUnit{
 				{http.StatusOK, controllers.ImportRunResponse{}},
 				{http.StatusInternalServerError, envelope.APIError{}},
@@ -4565,7 +4565,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/exit-agent", id: "exitAgent", tag: "sessions",
-			summary:    "Exit the agent while preserving its AO session",
+			summary:    "Exit the agent while preserving its Delegient session",
 			pathParams: []any{controllers.SessionIDParam{}},
 			resps: []respUnit{
 				{http.StatusOK, controllers.ExitAgentResponse{}},
@@ -4589,7 +4589,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/move/preview", id: "previewSessionMove", tag: "sessions",
-			summary:    "List what a move to AO Cloud would push, or why it cannot move",
+			summary:    "List what a move to Delegient Cloud would push, or why it cannot move",
 			pathParams: []any{controllers.SessionIDParam{}},
 			resps: []respUnit{
 				{http.StatusOK, controllers.MovePreviewResponse{}},
@@ -4600,7 +4600,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/move/export", id: "exportSessionMove", tag: "sessions",
-			summary:    "Push a stopped session's branch and return its settings and handoff note to move it to AO Cloud",
+			summary:    "Push a stopped session's branch and return its settings and handoff note to move it to Delegient Cloud",
 			pathParams: []any{controllers.SessionIDParam{}},
 			reqBody:    controllers.MoveExportRequest{},
 			resps: []respUnit{
@@ -4613,7 +4613,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/move/transcript", id: "getSessionMoveTranscript", tag: "sessions",
-			summary:    "Read a stopped session's agent conversation, with its paths replaced for AO Cloud, so the move resumes it there",
+			summary:    "Read a stopped session's agent conversation, with its paths replaced for Delegient Cloud, so the move resumes it there",
 			pathParams: []any{controllers.SessionIDParam{}},
 			resps: []respUnit{
 				{http.StatusOK, controllers.MoveTranscriptResponse{}},
@@ -4625,7 +4625,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/sessions/move/targets", id: "listSessionMoveTargets", tag: "sessions",
-			summary:    "List the projects here a session from Orchestrator Cloud could move into, and why one cannot",
+			summary:    "List the projects here a session from Delegient Cloud could move into, and why one cannot",
 			pathParams: []any{controllers.MoveTargetsQuery{}},
 			resps: []respUnit{
 				{http.StatusOK, controllers.MoveTargetsResponse{}},
@@ -4636,7 +4636,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/sessions/move/import", id: "importSessionMove", tag: "sessions",
-			summary: "Start a session moved from AO Cloud",
+			summary: "Start a session moved from Delegient Cloud",
 			reqBody: controllers.MoveImportRequest{},
 			resps: []respUnit{
 				{http.StatusOK, controllers.MoveImportResponse{}},
@@ -4648,7 +4648,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/move/abandon", id: "abandonSessionMove", tag: "sessions",
-			summary:    "End a move to AO Cloud that will not finish, leaving the agent stopped",
+			summary:    "End a move to Delegient Cloud that will not finish, leaving the agent stopped",
 			pathParams: []any{controllers.SessionIDParam{}},
 			reqBody:    controllers.MoveAbandonRequest{},
 			resps: []respUnit{
@@ -4661,7 +4661,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/sessions/{sessionId}/move/complete", id: "completeSessionMove", tag: "sessions",
-			summary:    "Mark a session as moved to AO Cloud and archive it here",
+			summary:    "Mark a session as moved to Delegient Cloud and archive it here",
 			pathParams: []any{controllers.SessionIDParam{}},
 			reqBody:    controllers.MoveCompleteRequest{},
 			resps: []respUnit{
@@ -5033,7 +5033,7 @@ func prOperations() []operation {
 		},
 		{
 			method: http.MethodGet, path: "/api/v1/github/status", id: "getGitHubStatus", tag: "github",
-			summary: "Report whether a GitHub token is stored and the GitHub username AO is signed in as",
+			summary: "Report whether a GitHub token is stored and the GitHub username Delegient is signed in as",
 			resps:   []respUnit{{http.StatusOK, controllers.GitHubStatusResponse{}}, {http.StatusInternalServerError, envelope.APIError{}}},
 		},
 		{

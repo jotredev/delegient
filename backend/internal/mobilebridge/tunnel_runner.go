@@ -109,7 +109,7 @@ var (
 	// be served now.
 	errFixedTunnelReady = errors.New("fixed address ready")
 	// errFixedTunnelChanged stops a fixed tunnel AO Cloud no longer hands out.
-	errFixedTunnelChanged = errors.New("this fixed address is no longer handed out by Orchestrator Cloud")
+	errFixedTunnelChanged = errors.New("this fixed address is no longer handed out by Delegient Cloud")
 )
 
 func (t *TunnelRunner) runOnce(ctx context.Context) error {
@@ -144,10 +144,10 @@ func (t *TunnelRunner) runOnce(ctx context.Context) error {
 		case named.RunToken != "" && err != nil && t.repair:
 			// The cached tunnel just failed to serve and AO Cloud cannot replace
 			// it: a quick tunnel serves until AO Cloud can.
-			t.logger().Warn("the fixed tunnel failed and AO Cloud cannot replace it; starting a quick tunnel", "error", err)
+			t.logger().Warn("the fixed tunnel failed and Delegient Cloud cannot replace it; starting a quick tunnel", "error", err)
 			named = NamedTunnel{}
 		case named.RunToken != "" && err != nil:
-			t.logger().Warn("could not reach AO Cloud; starting the cached fixed tunnel", "error", err)
+			t.logger().Warn("could not reach Delegient Cloud; starting the cached fixed tunnel", "error", err)
 		case err != nil && !unlinked(err):
 			// No fixed tunnel yet and AO Cloud cannot make one: a quick tunnel
 			// serves, as before fixed addresses, and the machine keeps asking.

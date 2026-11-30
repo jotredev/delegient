@@ -400,7 +400,7 @@ func TestGetAgentHooksIdempotentAndPreservesUserHooks(t *testing.T) {
 	}
 	// The AO stop command must appear exactly once despite two installs.
 	if n := strings.Count(body, droidHookCommandPrefix+"stop"); n != 1 {
-		t.Fatalf("AO stop command count = %d, want 1 (idempotent):\n%s", n, body)
+		t.Fatalf("Delegient stop command count = %d, want 1 (idempotent):\n%s", n, body)
 	}
 }
 
@@ -428,7 +428,7 @@ func TestUninstallHooksRemovesAOHooksLeavesUserHooks(t *testing.T) {
 	}
 	body := string(data)
 	if strings.Contains(body, droidHookCommandPrefix) {
-		t.Fatalf("AO hooks not removed:\n%s", body)
+		t.Fatalf("Delegient hooks not removed:\n%s", body)
 	}
 	if !strings.Contains(body, "echo mine") {
 		t.Fatalf("user hook dropped on uninstall:\n%s", body)

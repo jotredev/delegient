@@ -46,7 +46,7 @@ func TestStandingInstructionsLeadTheFirstPromptAsText(t *testing.T) {
 	if got := sessionPreamble(acpdriver.LaunchConfig{}); got != nil {
 		t.Fatalf("preamble without instructions = %#v, want none", got)
 	}
-	cfg := acpdriver.LaunchConfig{SystemPrompt: "AO standing instructions\n<ao-handoff-request>note</ao-handoff-request>"}
+	cfg := acpdriver.LaunchConfig{SystemPrompt: "Delegient standing instructions\n<ao-handoff-request>note</ao-handoff-request>"}
 	args, _, err := configure(context.Background(), cfg)
 	if err != nil {
 		t.Fatalf("configure: %v", err)

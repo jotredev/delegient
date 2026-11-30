@@ -140,7 +140,7 @@ func TestMigration20261019142324385AddsHermesBeforeLegacySchemaRepair(t *testing
 		t.Fatalf("external migration did not add Hermes to legacy schema: %s", schema)
 	}
 	if err := reconcileHarnessConstraint(db); err != nil {
-		t.Fatalf("AO legacy repair with Hermes present: %v", err)
+		t.Fatalf("Delegient legacy repair with Hermes present: %v", err)
 	}
 	if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'sessions'`).Scan(&schema); err != nil {
 		t.Fatal(err)

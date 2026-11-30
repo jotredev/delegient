@@ -283,7 +283,7 @@ func TestListPRFactsForSessionKeepsHumanVerdictOverLaterAOReview(t *testing.T) {
 		t.Fatalf("facts = %d, want 1", len(facts))
 	}
 	if facts[0].ExternalApproved || !facts[0].ExternalChangesRequested {
-		t.Fatalf("AO's own approval dismissed a human changes request: %+v", facts[0])
+		t.Fatalf("Delegient's own approval dismissed a human changes request: %+v", facts[0])
 	}
 }
 
@@ -348,7 +348,7 @@ func TestListPRFactsForSessionSplitsExternalCommentsFromAOInjectedComments(t *te
 		t.Fatalf("external unresolved comment should stay external when auto inject is off: %+v", got)
 	}
 	if got := byURL["pr/ao"]; !got.ReviewComments || got.ExternalComments {
-		t.Fatalf("AO-authored comment should not surface as external input: %+v", got)
+		t.Fatalf("Delegient-authored comment should not surface as external input: %+v", got)
 	}
 }
 
@@ -626,6 +626,6 @@ func TestListPRFactsForSessionsSplitExternalCommentsFromAOInjectedComments(t *te
 		t.Fatalf("external batch comments lost when auto inject is off: %+v", facts)
 	}
 	if facts := got[third.ID]; len(facts) != 1 || facts[0].ExternalComments || !facts[0].ReviewComments {
-		t.Fatalf("AO batch comments should stay non-external while review comments remain true: %+v", facts)
+		t.Fatalf("Delegient batch comments should stay non-external while review comments remain true: %+v", facts)
 	}
 }

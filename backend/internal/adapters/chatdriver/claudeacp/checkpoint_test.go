@@ -160,7 +160,7 @@ func TestNativeCheckpointTurnCompanionIsNotAUserBoundary(t *testing.T) {
 			transcript := strings.Join([]string{
 				`{"type":"user","sessionId":"native","uuid":"user","promptId":"prompt","message":{"content":"A"}}`,
 				test.companion,
-				`{"type":"attachment","sessionId":"native","uuid":"attachment","parentUuid":"` + test.parent + `","attachment":{"type":"hook_additional_context","hookEvent":"UserPromptSubmit","content":["AO transcript correlation ID: submission."]}}`,
+				`{"type":"attachment","sessionId":"native","uuid":"attachment","parentUuid":"` + test.parent + `","attachment":{"type":"hook_additional_context","hookEvent":"UserPromptSubmit","content":["Delegient transcript correlation ID: submission."]}}`,
 				`{"type":"assistant","sessionId":"native","uuid":"assistant","parentUuid":"attachment","message":{"content":"answer","stop_reason":"end_turn"}}`,
 			}, "\n") + "\n"
 			got, err := verifyCheckpointTranscript(context.Background(), strings.NewReader(transcript), ports.NativeCheckpointRequest{
@@ -183,7 +183,7 @@ func TestNativeCheckpointNotificationCycleBelongsToPreviousTurn(t *testing.T) {
 	// own. Chat replay skips that note, so the boundary is the user turn before.
 	user := `{"type":"user","sessionId":"native","uuid":"user","promptId":"prompt","message":{"content":"A"}}`
 	answer := strings.Join([]string{
-		`{"type":"attachment","sessionId":"native","uuid":"attachment","parentUuid":"user","attachment":{"type":"hook_additional_context","hookEvent":"UserPromptSubmit","content":["AO transcript correlation ID: submission."]}}`,
+		`{"type":"attachment","sessionId":"native","uuid":"attachment","parentUuid":"user","attachment":{"type":"hook_additional_context","hookEvent":"UserPromptSubmit","content":["Delegient transcript correlation ID: submission."]}}`,
 		`{"type":"assistant","sessionId":"native","uuid":"answer","parentUuid":"attachment","message":{"content":"answer","stop_reason":"end_turn"}}`,
 	}, "\n")
 	reply := `{"type":"assistant","sessionId":"native","uuid":"reply","parentUuid":"note","message":{"content":"still running","stop_reason":"end_turn"}}`

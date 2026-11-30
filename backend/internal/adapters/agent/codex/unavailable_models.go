@@ -44,7 +44,7 @@ func ParseUnavailableModel(text string) (string, bool) {
 }
 
 // UnavailableModelHint is the next step shown with Codex's refusal.
-const UnavailableModelHint = "Choose another model. AO will refuse new sessions on this model for this account for now."
+const UnavailableModelHint = "Choose another model. Delegient will refuse new sessions on this model for this account for now."
 
 // UnavailableModelMessage explains a refused spawn and names the models the
 // account lists, when AO knows them.

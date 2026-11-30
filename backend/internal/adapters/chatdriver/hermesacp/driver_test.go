@@ -34,17 +34,17 @@ func TestConfigureLaunchesNativeACPWithEnvSystemPrompt(t *testing.T) {
 		{name: "defaults", want: []string{"acp"}},
 		{
 			name: "system prompt rides in the env overlay",
-			cfg:  acpdriver.LaunchConfig{SystemPrompt: "  Follow AO rules.  "},
+			cfg:  acpdriver.LaunchConfig{SystemPrompt: "  Follow Delegient rules.  "},
 			want: []string{"acp"},
-			env:  map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Native persona text\n\nFollow AO rules."},
+			env:  map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Native persona text\n\nFollow Delegient rules."},
 		},
 		{
-			name: "without a native persona the variable carries AO's instructions alone",
+			name: "without a native persona the variable carries Delegient's instructions alone",
 			cfg: acpdriver.LaunchConfig{
-				SystemPrompt: "Follow AO rules.", Env: map[string]string{"HERMES_HOME": t.TempDir()},
+				SystemPrompt: "Follow Delegient rules.", Env: map[string]string{"HERMES_HOME": t.TempDir()},
 			},
 			want: []string{"acp"},
-			env:  map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Follow AO rules."},
+			env:  map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Follow Delegient rules."},
 		},
 		{
 			// Hermes reads an explicit environment prompt ahead of its
@@ -52,14 +52,14 @@ func TestConfigureLaunchesNativeACPWithEnvSystemPrompt(t *testing.T) {
 			// it when the launch inherits one.
 			name: "a session-env explicit prompt wins over the config persona",
 			cfg: acpdriver.LaunchConfig{
-				SystemPrompt: "Follow AO rules.",
+				SystemPrompt: "Follow Delegient rules.",
 				Env: map[string]string{
 					"HERMES_HOME":                    home,
 					"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Use my team conventions",
 				},
 			},
 			want: []string{"acp"},
-			env:  map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Use my team conventions\n\nFollow AO rules."},
+			env:  map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Use my team conventions\n\nFollow Delegient rules."},
 		},
 		{
 			// The hook-config path preserves the pre-AO prompt through the
@@ -67,7 +67,7 @@ func TestConfigureLaunchesNativeACPWithEnvSystemPrompt(t *testing.T) {
 			// when both the environment entry and the config carry a persona.
 			name: "the preserved original marker wins over env and config",
 			cfg: acpdriver.LaunchConfig{
-				SystemPrompt: "Follow AO rules.",
+				SystemPrompt: "Follow Delegient rules.",
 				Env: map[string]string{
 					"HERMES_HOME":                         home,
 					"HERMES_EPHEMERAL_SYSTEM_PROMPT":      "Inherited env prompt",
@@ -75,7 +75,7 @@ func TestConfigureLaunchesNativeACPWithEnvSystemPrompt(t *testing.T) {
 				},
 			},
 			want: []string{"acp"},
-			env:  map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Marker persona text\n\nFollow AO rules."},
+			env:  map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Marker persona text\n\nFollow Delegient rules."},
 		},
 		{
 			name: "model is session-owned, never a launch flag",

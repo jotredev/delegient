@@ -136,11 +136,11 @@ func TestAfterStartPromptWrapsStandingInstructionsAndTaskInOneTurn(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `## Orchestrator Standing Instructions
+	want := `## Delegient Standing Instructions
 
 Keep changes surgical.
 
-## Orchestrator Task
+## Delegient Task
 
 Implement a task.`
 	if got != want {

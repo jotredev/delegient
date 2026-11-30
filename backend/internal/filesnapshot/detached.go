@@ -200,8 +200,8 @@ func ensureStore(ctx context.Context, store string) error {
 	}
 	identity := []string{
 		gitDir, index,
-		"GIT_AUTHOR_NAME=Agent Orchestrator", "GIT_AUTHOR_EMAIL=agent-orchestrator@localhost",
-		"GIT_COMMITTER_NAME=Agent Orchestrator", "GIT_COMMITTER_EMAIL=agent-orchestrator@localhost",
+		"GIT_AUTHOR_NAME=Delegient", "GIT_AUTHOR_EMAIL=agent-orchestrator@localhost",
+		"GIT_COMMITTER_NAME=Delegient", "GIT_COMMITTER_EMAIL=agent-orchestrator@localhost",
 	}
 	base, err := git(ctx, parent, identity, nil, "commit-tree", empty, "-m", "ao folder snapshots")
 	if err != nil {

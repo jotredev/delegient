@@ -51,7 +51,7 @@ func TestGetLaunchCommandUsesSessionCustomAgentForSystemPrompt(t *testing.T) {
 		Permissions:      ports.PermissionModeBypassPermissions,
 		Prompt:           "-fix this",
 		SessionID:        "mer-1",
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SystemPromptFile: promptFile,
 	})
 	if err != nil {
@@ -161,7 +161,7 @@ func TestGetLaunchCommandDoesNotUseUnsupportedSystemPromptFlags(t *testing.T) {
 	promptFile := filepath.Join(t.TempDir(), "system.md")
 
 	cmd, err := plugin.GetLaunchCommand(context.Background(), ports.LaunchConfig{
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SystemPromptFile: promptFile,
 	})
 	if err != nil {
@@ -643,7 +643,7 @@ func TestGetRestoreCommandReadsAgentSessionID(t *testing.T) {
 func TestGetRestoreCommandSelectsSessionCustomAgent(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "copilot"}
 	promptFile := filepath.Join(t.TempDir(), "system.md")
-	if err := os.WriteFile(promptFile, []byte("restore AO rules"), 0o600); err != nil {
+	if err := os.WriteFile(promptFile, []byte("restore Delegient rules"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -930,7 +930,7 @@ func TestInstallAgentProfilePreservesUserOwnedProfile(t *testing.T) {
 
 	err := plugin.InstallAgentProfile(context.Background(), ports.WorkspaceHookConfig{
 		SessionID:     "review-sess-1",
-		SystemPrompt:  "AO replacement",
+		SystemPrompt:  "Delegient replacement",
 		WorkspacePath: workspace,
 	})
 	if err != nil {
@@ -1132,7 +1132,7 @@ func TestCopilotManagedHooksUseDocumentedEventNames(t *testing.T) {
 	for _, spec := range copilotManagedHooks {
 		want, ok := wantEventByCommand[spec.Command]
 		if !ok {
-			t.Fatalf("unexpected AO sub-command %q in copilotManagedHooks", spec.Command)
+			t.Fatalf("unexpected Delegient sub-command %q in copilotManagedHooks", spec.Command)
 		}
 		if spec.Event != want {
 			t.Fatalf("command %q event = %q, want %q (Copilot CLI documented camelCase)", spec.Command, spec.Event, want)
@@ -1195,7 +1195,7 @@ func TestManagedCopilotLaunchAndResumeDisableVendorAutoUpdate(t *testing.T) {
 	}
 	for name, argv := range map[string][]string{"launch": launch, "resume": resume} {
 		if !contains(argv, "--no-auto-update") {
-			t.Errorf("%s can replace its release outside AO: %q", name, argv)
+			t.Errorf("%s can replace its release outside Delegient: %q", name, argv)
 		}
 	}
 }

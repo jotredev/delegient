@@ -1360,7 +1360,7 @@ func TestACPDriverDefersPromptUntilDurableTurnBinding(t *testing.T) {
 	driver.useTestProcess(fakeSpawn(agent))
 
 	conversation, err := driver.Start(context.Background(), ports.ChatStartConfig{
-		WorkspacePath: t.TempDir(), SystemPrompt: "AO instructions", DisableTools: true,
+		WorkspacePath: t.TempDir(), SystemPrompt: "Delegient instructions", DisableTools: true,
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -1878,7 +1878,7 @@ func TestACPDriverNegotiatesRichClientCapabilitiesAndNativePromptContent(t *test
 		t.Fatalf("internal replay ACP metadata = %#v", internalResource)
 	}
 	if promptMessageID == nil || *promptMessageID != "ao-client-message-1" {
-		t.Fatalf("ACP prompt message id = %v, want AO's durable client id", promptMessageID)
+		t.Fatalf("ACP prompt message id = %v, want Delegient's durable client id", promptMessageID)
 	}
 }
 
@@ -1912,14 +1912,14 @@ func TestACPDriverReappliesLaunchContextWhenResuming(t *testing.T) {
 		WorkspacePath:          workspace,
 		Env:                    map[string]string{"KEEP": "yes"},
 		Model:                  "selected-resume-model",
-		SystemPrompt:           "Recomputed AO instructions",
+		SystemPrompt:           "Recomputed Delegient instructions",
 	})
 	if err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
 	defer conv.Close()
 	if got.SessionID != "worker-1" || got.WorkspacePath != workspace || got.Model != "selected-resume-model" ||
-		got.Env["KEEP"] != "yes" || got.SystemPrompt != "Recomputed AO instructions" {
+		got.Env["KEEP"] != "yes" || got.SystemPrompt != "Recomputed Delegient instructions" {
 		t.Fatalf("launch config = %#v", got)
 	}
 	agent.mu.Lock()
@@ -1931,7 +1931,7 @@ func TestACPDriverReappliesLaunchContextWhenResuming(t *testing.T) {
 		t.Fatalf("resume calls = %d, load calls = %d; want resume fallback", resumeCalls, loadCalls)
 	}
 	prompt, ok := resumeMeta["systemPrompt"].(map[string]any)
-	if !ok || prompt["append"] != "Recomputed AO instructions" {
+	if !ok || prompt["append"] != "Recomputed Delegient instructions" {
 		t.Fatalf("session/resume metadata = %#v, want recomputed system prompt", resumeMeta)
 	}
 	if resumeModel != "selected-resume-model" {
@@ -1949,7 +1949,7 @@ func TestACPDriverReappliesLaunchContextWhenResuming(t *testing.T) {
 }
 
 // standingInstructions is the fixed preamble text used by the preamble tests.
-const standingInstructions = "AO standing instructions for this session"
+const standingInstructions = "Delegient standing instructions for this session"
 
 // runOneTurn sends a single text turn and returns the prompt the provider saw.
 // The caller must already have drained the controller.ready event emitted at
@@ -2306,7 +2306,7 @@ func TestACPDriverRefreshesHistoryWithAnotherSessionLoad(t *testing.T) {
 	conv, err := driver.Resume(context.Background(), ports.ChatResumeConfig{
 		ProviderConversationID: "provider-session-1",
 		WorkspacePath:          t.TempDir(),
-		SystemPrompt:           "AO load instructions",
+		SystemPrompt:           "Delegient load instructions",
 		ProviderScopeID:        "history-scope",
 	})
 	if err != nil {
@@ -2327,7 +2327,7 @@ func TestACPDriverRefreshesHistoryWithAnotherSessionLoad(t *testing.T) {
 		t.Fatalf("load calls = %d, resume calls = %d, session = %q", loadCalls, resumeCalls, loadedSession)
 	}
 	prompt, ok := loadMeta["systemPrompt"].(map[string]any)
-	if !ok || prompt["append"] != "AO load instructions" {
+	if !ok || prompt["append"] != "Delegient load instructions" {
 		t.Fatalf("session/load metadata = %#v, want recomputed system prompt", loadMeta)
 	}
 
@@ -2504,7 +2504,7 @@ func TestACPDriverHistoryRefreshMapsProviderInternalErrorToLoadFailed(t *testing
 		t.Fatalf("RefreshHistory error = %v, want ErrChatHistoryLoadFailed", err)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("RefreshHistory error = %v, provider's own deadline must not read as AO's", err)
+		t.Fatalf("RefreshHistory error = %v, provider's own deadline must not read as Delegient's", err)
 	}
 	var requestErr *acpsdk.RequestError
 	if !errors.As(err, &requestErr) || requestErr.Code != -32603 {
@@ -2548,10 +2548,10 @@ func TestACPDriverHistoryRefreshKeepsOwnDeadlineAsContextError(t *testing.T) {
 	defer cancel()
 	_, err = conv.(ports.ChatHistoryRefresher).RefreshHistory(ctx)
 	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("RefreshHistory error = %v, want AO's own deadline", err)
+		t.Fatalf("RefreshHistory error = %v, want Delegient's own deadline", err)
 	}
 	if errors.Is(err, ports.ErrChatHistoryLoadFailed) {
-		t.Fatalf("RefreshHistory error = %v, AO's own deadline must not read as a provider load failure", err)
+		t.Fatalf("RefreshHistory error = %v, Delegient's own deadline must not read as a provider load failure", err)
 	}
 }
 
@@ -2607,7 +2607,7 @@ func TestNormalizeACPLoadErrorKeepsOtherCodes(t *testing.T) {
 }
 
 func TestHistoricalUserContentDropsStandingInstructionsJoinedToTheFirstMessage(t *testing.T) {
-	standing := StandingInstructionsBlock("AO standing instructions")
+	standing := StandingInstructionsBlock("Delegient standing instructions")
 	// Cursor replays the first prompt's text blocks joined into one.
 	joined := acpsdk.TextBlock(standing.Text.Text + "\nFix the failing test")
 	if got := historicalUserContent(joined); got != "Fix the failing test" {
@@ -2619,7 +2619,7 @@ func TestHistoricalUserContentDropsStandingInstructionsJoinedToTheFirstMessage(t
 }
 
 func TestHistoricalUserContentDropsPlainStandingInstructionsJoinedToTheFirstMessage(t *testing.T) {
-	standing := PlainStandingInstructionsBlock("AO standing instructions")
+	standing := PlainStandingInstructionsBlock("Delegient standing instructions")
 	// Antigravity replays the preamble and the first prompt as one message.
 	joined := acpsdk.TextBlock(standing.Text.Text + "\n\nFix the failing test")
 	if got := historicalUserContent(joined); got != "Fix the failing test" {
@@ -2642,7 +2642,7 @@ func TestACPHistoryReplayDropsPlainStandingInstructionsChunkBeforeTheFirstPrompt
 	agent := &fakeAgent{
 		capabilities: &acpsdk.AgentCapabilities{LoadSession: true},
 		loadUpdates: []acpsdk.SessionUpdate{
-			acpsdk.UpdateUserMessage(PlainStandingInstructionsBlock("AO standing instructions")),
+			acpsdk.UpdateUserMessage(PlainStandingInstructionsBlock("Delegient standing instructions")),
 			acpsdk.UpdateUserMessageText("Fix the failing test"),
 			acpsdk.UpdateAgentMessageText("Fixed."),
 		},

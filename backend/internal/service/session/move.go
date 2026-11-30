@@ -270,7 +270,7 @@ func (s *Service) moveSource(ctx context.Context, id domain.SessionID, stopped b
 	}
 	switch {
 	case rec.MovedTo != nil:
-		return rec, domain.ProjectRecord{}, "", apierr.Conflict("SESSION_MOVED", "This session already moved to Orchestrator Cloud.", nil)
+		return rec, domain.ProjectRecord{}, "", apierr.Conflict("SESSION_MOVED", "This session already moved to Delegient Cloud.", nil)
 	case rec.IsTerminated:
 		return rec, domain.ProjectRecord{}, "", apierr.Conflict("SESSION_TERMINATED", "Restore the session before moving it.", nil)
 	case rec.Kind != domain.KindWorker:
@@ -289,7 +289,7 @@ func (s *Service) moveSource(ctx context.Context, id domain.SessionID, stopped b
 	}
 	repoKey := domain.RepositoryKey(project.RepoOriginURL)
 	if repoKey == "" {
-		return rec, project, "", apierr.Conflict("MOVE_NO_ORIGIN", "The project has no origin repository Orchestrator Cloud can fetch from.", nil)
+		return rec, project, "", apierr.Conflict("MOVE_NO_ORIGIN", "The project has no origin repository Delegient Cloud can fetch from.", nil)
 	}
 	return rec, project, repoKey, nil
 }
@@ -370,7 +370,7 @@ func (s *Service) ImportMove(ctx context.Context, in MoveImportInput) (MoveImpor
 	// AO Cloud writes paths under the user's home folder with a placeholder.
 	prompt := nativetransfer.FillCloudHomeText(in.HandoffNote)
 	if prompt == "" {
-		prompt = "This Orchestrator-managed session moved here from " + m.SourceLabel + ". Check the branch's files and git log, then wait for the user."
+		prompt = "This Delegient-managed session moved here from " + m.SourceLabel + ". Check the branch's files and git log, then wait for the user."
 	}
 	wipNotice := moveWIPNotice(m)
 	if wipNotice != "" && !strings.Contains(prompt, m.Tip) {
@@ -396,7 +396,7 @@ func (s *Service) ImportMove(ctx context.Context, in MoveImportInput) (MoveImpor
 		defer func() { _ = os.RemoveAll(dir) }()
 		archive, sidecarWarning, sidecarErr, err := writeImportArchive(ctx, dir, m.Harness, *t)
 		if sidecarWarning != "" {
-			s.moveLog().WarnContext(ctx, "move: sidecar folder stays in AO Cloud", "move", in.MoveID, "err", sidecarErr)
+			s.moveLog().WarnContext(ctx, "move: sidecar folder stays in Delegient Cloud", "move", in.MoveID, "err", sidecarErr)
 			warnings = append(warnings, sidecarWarning)
 			incomplete = true
 		}
@@ -496,7 +496,7 @@ func (s *Service) CompleteMove(ctx context.Context, id domain.SessionID, in Move
 		return domain.Session{}, apierr.NotFound("SESSION_NOT_FOUND", "Session not found")
 	}
 	if rec.MovedTo != nil && rec.MovedTo.MoveID != d.MoveID {
-		return domain.Session{}, apierr.Conflict("SESSION_MOVED", "This session already moved to Orchestrator Cloud.", nil)
+		return domain.Session{}, apierr.Conflict("SESSION_MOVED", "This session already moved to Delegient Cloud.", nil)
 	}
 	if rec.MovedTo == nil {
 		d.At = s.clock().UTC()
@@ -512,7 +512,7 @@ func (s *Service) CompleteMove(ctx context.Context, id domain.SessionID, in Move
 			}
 			if !found || now.MovedTo == nil || now.MovedTo.MoveID != d.MoveID {
 				return domain.Session{}, apierr.Conflict("MOVE_NOT_IN_PROGRESS",
-					"This session was resumed on this computer after the move started, so it stays here. Its Orchestrator Cloud copy is still there; archive the one you don't need.", nil)
+					"This session was resumed on this computer after the move started, so it stays here. Its Delegient Cloud copy is still there; archive the one you don't need.", nil)
 			}
 			rec = now
 		} else {
@@ -552,7 +552,7 @@ func (s *Service) AbandonMove(ctx context.Context, id domain.SessionID, moveID s
 		return false, apierr.NotFound("SESSION_NOT_FOUND", "Session not found")
 	}
 	if rec.MovedTo != nil {
-		return false, apierr.Conflict("SESSION_MOVED", "This session already moved to Orchestrator Cloud.", nil)
+		return false, apierr.Conflict("SESSION_MOVED", "This session already moved to Delegient Cloud.", nil)
 	}
 	if rec.MoveStarted != moveID {
 		return false, nil
@@ -576,7 +576,7 @@ func (s *Service) AbandonMove(ctx context.Context, id domain.SessionID, moveID s
 		return false, err
 	}
 	if found && now.MovedTo != nil {
-		return false, apierr.Conflict("SESSION_MOVED", "This session already moved to Orchestrator Cloud.", nil)
+		return false, apierr.Conflict("SESSION_MOVED", "This session already moved to Delegient Cloud.", nil)
 	}
 	return false, nil
 }
@@ -595,7 +595,7 @@ func (s *Service) tellOrchestrator(ctx context.Context, rec domain.SessionRecord
 	if err != nil {
 		return
 	}
-	msg := fmt.Sprintf("Worker %s moved to Orchestrator Cloud as session %s and continues there. Do not respawn it.", rec.ID, d.SessionID)
+	msg := fmt.Sprintf("Worker %s moved to Delegient Cloud as session %s and continues there. Do not respawn it.", rec.ID, d.SessionID)
 	for _, o := range orchestrators {
 		if err := s.manager.Send(ctx, o.ID, msg, nil); err != nil {
 			s.moveLog().WarnContext(ctx, "tell orchestrator about a session move", "orchestrator", o.ID, "err", err)
@@ -626,7 +626,7 @@ func (s *Service) moveAPIError(ctx context.Context, err error) error {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return err
 	}
-	return apierr.InternalCause("MOVE_GIT_FAILED", "Git failed while moving the session. The Orchestrator log has the details.", err)
+	return apierr.InternalCause("MOVE_GIT_FAILED", "Git failed while moving the session. The Delegient log has the details.", err)
 }
 
 // quietMoveErrors are refusals whose message says what to fix, so git's raw
@@ -662,8 +662,8 @@ func moveAPIError(err error) error {
 		{sessionmove.ErrSubmoduleUnpushed, "MOVE_SUBMODULE_UNPUSHED", "Submodule %s is at a commit its remote does not have. Push it first."},
 		{sessionmove.ErrDiverged, "MOVE_BRANCH_DIVERGED", "The branch here has commits the moved branch does not."},
 		{sessionmove.ErrBranchCheckedOut, "MOVE_BRANCH_CHECKED_OUT", "The branch is checked out in a worktree here."},
-		{sessionmove.ErrLocalAhead, "MOVE_LOCAL_AHEAD", "%s here has commits that Orchestrator Cloud's does not. Push them first."},
-		{sessionmove.ErrMissingCommit, "MOVE_MISSING_COMMIT", "Origin does not have the commit Orchestrator Cloud pushed."},
+		{sessionmove.ErrLocalAhead, "MOVE_LOCAL_AHEAD", "%s here has commits that Delegient Cloud's does not. Push them first."},
+		{sessionmove.ErrMissingCommit, "MOVE_MISSING_COMMIT", "Origin does not have the commit Delegient Cloud pushed."},
 		{sessionmove.ErrDefaultBranch, "MOVE_DEFAULT_BRANCH", "The session is on %s, the repository's default branch. A move pushes the session's uncommitted work to its branch, so only a session on its own branch can move."},
 		{sessionmove.ErrRemoteRejected, "MOVE_PUSH_REJECTED", "Origin refused the push, for example because the branch is protected. Only a session on a branch you can push to can move."},
 		{sessionmove.ErrRemoteAuth, "MOVE_ORIGIN_AUTH", "Origin refused this computer's Git credentials. Check that you can fetch and push the repository here, then try again."},
@@ -752,17 +752,17 @@ func (s *Service) MoveTranscript(ctx context.Context, id domain.SessionID) (Move
 	}
 	switch {
 	case errors.Is(err, sessionmanager.ErrCloudTranscriptUnsupported):
-		return MoveTranscript{}, apierr.Conflict("MOVE_TRANSCRIPT_UNSUPPORTED", "Orchestrator Cloud can resume only Claude Code, Codex, OpenCode 2 and Cursor conversations.", nil)
+		return MoveTranscript{}, apierr.Conflict("MOVE_TRANSCRIPT_UNSUPPORTED", "Delegient Cloud can resume only Claude Code, Codex, OpenCode 2 and Cursor conversations.", nil)
 	case errors.Is(err, nativetransfer.ErrSegmented):
 		return MoveTranscript{}, apierr.Conflict("MOVE_TRANSCRIPT_UNSUPPORTED", "The Codex conversation continues in segment files, which a move does not carry yet.", nil)
 	case errors.Is(err, nativetransfer.ErrTooLarge):
-		return MoveTranscript{}, apierr.Conflict("MOVE_TRANSCRIPT_TOO_LARGE", "The conversation is over Orchestrator Cloud's 64 MiB limit.", map[string]any{"detail": err.Error()})
+		return MoveTranscript{}, apierr.Conflict("MOVE_TRANSCRIPT_TOO_LARGE", "The conversation is over Delegient Cloud's 64 MiB limit.", map[string]any{"detail": err.Error()})
 	case err != nil:
 		return MoveTranscript{}, apierr.Conflict("MOVE_TRANSCRIPT_UNAVAILABLE", "The agent's conversation could not be read.", map[string]any{"detail": err.Error()})
 	}
 	if buf.Len() > cloudUploadMaxBytes {
 		return MoveTranscript{}, apierr.Conflict("MOVE_TRANSCRIPT_TOO_LARGE",
-			fmt.Sprintf("The conversation is over Orchestrator Cloud's %d MiB upload limit once compressed.", cloudUploadMaxBytes>>20), nil)
+			fmt.Sprintf("The conversation is over Delegient Cloud's %d MiB upload limit once compressed.", cloudUploadMaxBytes>>20), nil)
 	}
 	out := MoveTranscript{AgentSessionID: nativeID, Gzip: buf.Bytes()}
 	var sidecar bytes.Buffer
@@ -837,7 +837,7 @@ func (s *Service) moveTargetRefusal(ctx context.Context, project domain.ProjectR
 		return refusal
 	}
 	s.moveLog().WarnContext(ctx, "move: check a branch for a move here", "project", project.ID, "branch", branch, "err", err)
-	return apierr.Conflict("MOVE_CHECK_FAILED", "Could not check the branch here. The Orchestrator log has the details.", nil)
+	return apierr.Conflict("MOVE_CHECK_FAILED", "Could not check the branch here. The Delegient log has the details.", nil)
 }
 
 // publicMessage is an API error's own message, which is written for the user,
@@ -915,7 +915,7 @@ func writeImportArchive(ctx context.Context, dir string, harness domain.AgentHar
 		}
 		if sidecarErr != nil {
 			_ = os.RemoveAll(sidecar)
-			warning = "Subagent transcripts and saved tool output stayed in Orchestrator Cloud."
+			warning = "Subagent transcripts and saved tool output stayed in Delegient Cloud."
 		}
 	}
 	archive = filepath.Join(dir, "conversation.tgz")
@@ -954,9 +954,9 @@ func moveWIPNotice(m MoveManifest) string {
 	}
 	source := strings.TrimSpace(m.SourceLabel)
 	if source == "" {
-		source = "Orchestrator Cloud"
+		source = "Delegient Cloud"
 	}
-	return fmt.Sprintf("This session moved here from %s. The move committed the work that was not committed there as commit %s on branch %s. Orchestrator made that commit, not you or the user. Keep it, amend it, or squash it.",
+	return fmt.Sprintf("This session moved here from %s. The move committed the work that was not committed there as commit %s on branch %s. Delegient made that commit, not you or the user. Keep it, amend it, or squash it.",
 		source, m.Tip, m.Branch)
 }
 

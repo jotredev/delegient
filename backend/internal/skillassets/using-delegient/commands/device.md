@@ -1,11 +1,11 @@
 # delegient device
 
-Open an iOS Simulator or Android Emulator for this AO session, put the app you
+Open an iOS Simulator or Android Emulator for this Delegient session, put the app you
 built on it, and drive it. The user watches and taps the same device in the
-desktop Device tab and in the AO phone app.
+desktop Device tab and in the Delegient phone app.
 
 Devices are a Developer mode preview. If an `delegient device` command answers
-`DEVICES_UNAVAILABLE`, tell the user it needs Developer mode in Orchestrator's
+`DEVICES_UNAVAILABLE`, tell the user it needs Developer mode in Delegient's
 Settings > General; do not try to work around it.
 
 Device support is also opt-in. If `delegient device open` answers `DEVICES_DISABLED`,
@@ -14,7 +14,7 @@ not run setup yourself unless the user asked for device support.
 
 ## Loop
 
-1. Open a device. Without flags AO picks the platform from the project and
+1. Open a device. Without flags Delegient picks the platform from the project and
    this machine, and explains its pick:
 
    ```bash
@@ -74,10 +74,10 @@ not run setup yourself unless the user asked for device support.
 
    Without `--shutdown` the device stays on for another session to take.
    A session that ends releases its device automatically within half a
-   minute, and a simulator or emulator AO started is powered off then unless
+   minute, and a simulator or emulator Delegient started is powered off then unless
    another session has taken it. One that was already running stays on.
 
-A device AO started that nobody uses for 15 minutes (less when the machine
+A device Delegient started that nobody uses for 15 minutes (less when the machine
 is low on memory) is shut down to free memory, and so may one unused for 10
 minutes when another session needs the room. `delegient device open`, `install`,
 `launch` and `screenshot`, and every run of the agent-device command, count as

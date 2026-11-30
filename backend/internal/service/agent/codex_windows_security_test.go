@@ -200,6 +200,6 @@ func TestWindowsDeviceCredentialACLRepairPolicy(t *testing.T) {
 func TestWindowsVaultPolicyRejectsUnmappedPrincipals(t *testing.T) {
 	aces := []codexWindowsACE{{Allowed: true, Mask: codexWindowsReadData}}
 	if codexWindowsVaultACLIsSafe(true, aces) {
-		t.Fatal("AO-owned vault accepted an unavailable principal")
+		t.Fatal("Delegient-owned vault accepted an unavailable principal")
 	}
 }

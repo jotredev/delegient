@@ -1,6 +1,6 @@
 # delegient stop
 
-Stop the Orchestrator daemon.
+Stop the Delegient daemon.
 
 ## Syntax
 

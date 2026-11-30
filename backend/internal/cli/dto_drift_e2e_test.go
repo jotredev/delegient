@@ -315,7 +315,7 @@ func TestE2E_SpawnAndProjectAddDTORoundTrip(t *testing.T) {
 			t.Errorf("Config.Worker.Harness = %q, want codex", got.Config.Worker.Harness)
 		}
 		if got.Config.Orchestrator.Harness != domain.HarnessClaudeCode {
-			t.Errorf("Config.Orchestrator.Harness = %q, want claude-code", got.Config.Orchestrator.Harness)
+			t.Errorf("Config.Delegient.Harness = %q, want claude-code", got.Config.Orchestrator.Harness)
 		}
 		if !got.AsWorkspace {
 			t.Errorf("AsWorkspace = false, want true (CLI json:\"asWorkspace\" vs AddInput)")

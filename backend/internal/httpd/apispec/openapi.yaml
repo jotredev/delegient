@@ -2,7 +2,7 @@ openapi: 3.1.0
 info:
   description: Loopback-only HTTP surface served by the Go daemon. Generated from
     Go (code-first) — do not edit by hand; run `go generate ./...`.
-  title: Agent Orchestrator HTTP daemon
+  title: Delegient HTTP daemon
   version: 0.1.0-route-shell
 servers:
 - description: Local daemon (loopback only)
@@ -1525,12 +1525,12 @@ paths:
     get:
       operationId: getSessionAgentAccounts
       parameters:
-      - description: AO session identifier.
+      - description: Delegient session identifier.
         in: path
         name: sessionId
         required: true
         schema:
-          description: AO session identifier.
+          description: Delegient session identifier.
           type: string
       responses:
         "200":
@@ -1551,12 +1551,12 @@ paths:
     put:
       operationId: switchSessionAgentAccount
       parameters:
-      - description: AO session identifier.
+      - description: Delegient session identifier.
         in: path
         name: sessionId
         required: true
         schema:
-          description: AO session identifier.
+          description: Delegient session identifier.
           type: string
       requestBody:
         content:
@@ -1624,7 +1624,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Sum each account's model usage in AO sessions
+      summary: Sum each account's model usage in Delegient sessions
       tags:
       - agents
   /api/v1/agents/auth-plans:
@@ -1739,7 +1739,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Service Unavailable
-      summary: Start a global AO Codex account switch
+      summary: Start a global Delegient Codex account switch
       tags:
       - agents
   /api/v1/agents/codex/account-switches/{switchId}:
@@ -1803,19 +1803,19 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Service Unavailable
-      summary: Return cached AO Codex accounts and active-account state
+      summary: Return cached Delegient Codex accounts and active-account state
       tags:
       - agents
   /api/v1/agents/codex/accounts/{accountId}:
     delete:
       operationId: deleteCodexAccount
       parameters:
-      - description: AO Codex account identifier.
+      - description: Delegient Codex account identifier.
         in: path
         name: accountId
         required: true
         schema:
-          description: AO Codex account identifier.
+          description: Delegient Codex account identifier.
           type: string
       responses:
         "200":
@@ -1855,12 +1855,12 @@ paths:
     post:
       operationId: openCodexAccountReauthenticationTerminal
       parameters:
-      - description: AO Codex account identifier.
+      - description: Delegient Codex account identifier.
         in: path
         name: accountId
         required: true
         schema:
-          description: AO Codex account identifier.
+          description: Delegient Codex account identifier.
           type: string
       responses:
         "202":
@@ -1900,12 +1900,12 @@ paths:
     post:
       operationId: logoutCodexAccount
       parameters:
-      - description: AO Codex account identifier.
+      - description: Delegient Codex account identifier.
         in: path
         name: accountId
         required: true
         schema:
-          description: AO Codex account identifier.
+          description: Delegient Codex account identifier.
           type: string
       responses:
         "200":
@@ -1945,12 +1945,12 @@ paths:
     post:
       operationId: consumeCodexAccountResetCredit
       parameters:
-      - description: AO Codex account identifier.
+      - description: Delegient Codex account identifier.
         in: path
         name: accountId
         required: true
         schema:
-          description: AO Codex account identifier.
+          description: Delegient Codex account identifier.
           type: string
       requestBody:
         content:
@@ -2149,7 +2149,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Service Unavailable
-      summary: Open an inline native login terminal for a new AO Codex account
+      summary: Open an inline native login terminal for a new Delegient Codex account
       tags:
       - agents
   /api/v1/agents/install-jobs:
@@ -2264,8 +2264,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Service Unavailable
-      summary: Remove a provider key from AO and from the OS user environment when
-        AO published it
+      summary: Remove a provider key from Delegient and from the OS user environment
+        when Delegient published it
       tags:
       - agents
     put:
@@ -2309,7 +2309,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Service Unavailable
-      summary: Save a provider key for AO sessions and set whether it is published
+      summary: Save a provider key for Delegient sessions and set whether it is published
         to the OS user environment
       tags:
       - agents
@@ -3528,8 +3528,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: 'Disable Chrome mode: unregister AO''s native host and remove the installed
-        extension bundle'
+      summary: 'Disable Chrome mode: unregister Delegient''s native host and remove
+        the installed extension bundle'
       tags:
       - browser
     get:
@@ -3572,19 +3572,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: 'Enable Chrome mode: install the AO extension bundle and register AO''s
-        native host with Chrome'
+      summary: 'Enable Chrome mode: install the Delegient extension bundle and register
+        Delegient''s native host with Chrome'
       tags:
       - browser
   /api/v1/browser/commands:
     post:
       operationId: executeBrowserCommand
       parameters:
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -3654,11 +3656,13 @@ paths:
     post:
       operationId: executeRemoteBrowserCommand
       parameters:
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -3717,17 +3721,19 @@ paths:
     get:
       operationId: getBrowserStatus
       parameters:
-      - description: AO session identifier.
+      - description: Delegient session identifier.
         in: query
         name: sessionId
         schema:
-          description: AO session identifier.
+          description: Delegient session identifier.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       responses:
         "200":
@@ -3797,8 +3803,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: List the Cua Driver tools AO offers agents as MCP tools, with their
-        input schemas
+      summary: List the Cua Driver tools Delegient offers agents as MCP tools, with
+        their input schemas
       tags:
       - computer-use
   /api/v1/computer-use/call:
@@ -4799,7 +4805,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
-      summary: Report whether a GitHub token is stored and the GitHub username AO
+      summary: Report whether a GitHub token is stored and the GitHub username Delegient
         is signed in as
       tags:
       - github
@@ -4844,7 +4850,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Check whether a legacy AO install is available to import
+      summary: Check whether a legacy Delegient install is available to import
       tags:
       - import
     post:
@@ -4868,7 +4874,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Run the legacy AO project import through the daemon store
+      summary: Run the legacy Delegient project import through the daemon store
       tags:
       - import
   /api/v1/imports/github-availability:
@@ -5773,12 +5779,12 @@ paths:
     get:
       operationId: getOrchestrator
       parameters:
-      - description: Orchestrator session identifier, e.g. project-orchestrator.
+      - description: Delegient session identifier, e.g. project-orchestrator.
         in: path
         name: id
         required: true
         schema:
-          description: Orchestrator session identifier, e.g. project-orchestrator.
+          description: Delegient session identifier, e.g. project-orchestrator.
           type: string
       responses:
         "200":
@@ -8092,7 +8098,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Import selected histories as idle AO sessions without starting providers
+      summary: Import selected histories as idle Delegient sessions without starting
+        providers
       tags:
       - import
   /api/v1/sessions:
@@ -10870,13 +10877,14 @@ paths:
         schema:
           description: Independent side chat identifier.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       requestBody:
         content:
@@ -10914,13 +10922,14 @@ paths:
         schema:
           description: Independent side chat identifier.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       responses:
         "204":
@@ -10952,13 +10961,14 @@ paths:
         schema:
           description: Independent side chat identifier.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       responses:
         "202":
@@ -11199,13 +11209,14 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       requestBody:
         content:
@@ -11260,13 +11271,14 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       responses:
         "204":
@@ -11309,13 +11321,14 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       requestBody:
         content:
@@ -11374,13 +11387,14 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       requestBody:
         content:
@@ -11435,13 +11449,14 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       responses:
         "202":
@@ -11494,13 +11509,14 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       responses:
         "200":
@@ -11546,13 +11562,14 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       requestBody:
         content:
@@ -11611,13 +11628,14 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: AO conversation turn identifier, from the snapshot's turns array.
+      - description: Delegient conversation turn identifier, from the snapshot's turns
+          array.
         in: path
         name: turnId
         required: true
         schema:
-          description: AO conversation turn identifier, from the snapshot's turns
-            array.
+          description: Delegient conversation turn identifier, from the snapshot's
+            turns array.
           type: string
       responses:
         "202":
@@ -11727,11 +11745,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -11797,11 +11817,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -11905,11 +11927,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -11974,11 +11998,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -12043,11 +12069,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -12111,11 +12139,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -12269,7 +12299,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Exit the agent while preserving its AO session
+      summary: Exit the agent while preserving its Delegient session
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/fork:
@@ -12756,7 +12786,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
-      summary: End a move to AO Cloud that will not finish, leaving the agent stopped
+      summary: End a move to Delegient Cloud that will not finish, leaving the agent
+        stopped
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/move/complete:
@@ -12807,7 +12838,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
-      summary: Mark a session as moved to AO Cloud and archive it here
+      summary: Mark a session as moved to Delegient Cloud and archive it here
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/move/export:
@@ -12859,7 +12890,7 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
       summary: Push a stopped session's branch and return its settings and handoff
-        note to move it to AO Cloud
+        note to move it to Delegient Cloud
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/move/preview:
@@ -12898,7 +12929,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
-      summary: List what a move to AO Cloud would push, or why it cannot move
+      summary: List what a move to Delegient Cloud would push, or why it cannot move
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/move/transcript:
@@ -12944,7 +12975,7 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
       summary: Read a stopped session's agent conversation, with its paths replaced
-        for AO Cloud, so the move resumes it there
+        for Delegient Cloud, so the move resumes it there
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/panes:
@@ -12958,11 +12989,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       responses:
         "200":
@@ -13014,11 +13047,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -13089,11 +13124,13 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       requestBody:
         content:
@@ -13177,11 +13214,13 @@ paths:
           type:
           - "null"
           - integer
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       responses:
         "200":
@@ -14048,16 +14087,18 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       - description: Opaque preview-only capability injected into a session-scoped
           user shell.
         in: header
-        name: X-AO-Preview-Capability
+        name: X-Delegient-Preview-Capability
         schema:
           description: Opaque preview-only capability injected into a session-scoped
             user shell.
@@ -14112,16 +14153,18 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       - description: Opaque preview-only capability injected into a session-scoped
           user shell.
         in: header
-        name: X-AO-Preview-Capability
+        name: X-Delegient-Preview-Capability
         schema:
           description: Opaque preview-only capability injected into a session-scoped
             user shell.
@@ -14176,16 +14219,18 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Opaque browser capability injected into the owning AO worker.
+      - description: Opaque browser capability injected into the owning Delegient
+          worker.
         in: header
-        name: X-AO-Browser-Capability
+        name: X-Delegient-Browser-Capability
         schema:
-          description: Opaque browser capability injected into the owning AO worker.
+          description: Opaque browser capability injected into the owning Delegient
+            worker.
           type: string
       - description: Opaque preview-only capability injected into a session-scoped
           user shell.
         in: header
-        name: X-AO-Preview-Capability
+        name: X-Delegient-Preview-Capability
         schema:
           description: Opaque preview-only capability injected into a session-scoped
             user shell.
@@ -16465,7 +16510,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Internal Server Error
-      summary: Start a session moved from AO Cloud
+      summary: Start a session moved from Delegient Cloud
       tags:
       - sessions
   /api/v1/sessions/move/targets:
@@ -16511,8 +16556,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: List the projects here a session from Orchestrator Cloud could move
-        into, and why one cannot
+      summary: List the projects here a session from Delegient Cloud could move into,
+        and why one cannot
       tags:
       - sessions
   /api/v1/settings:
@@ -16649,8 +16694,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Choose whether new sessions credit Orchestrator on their commits and
-        PRs (beta)
+      summary: Choose whether new sessions credit Delegient on their commits and PRs
+        (beta)
       tags:
       - settings
   /api/v1/settings/computer-use:
@@ -17534,7 +17579,7 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
       summary: Read each login's five-hour and weekly windows from the limit readings
-        AO took
+        Delegient took
       tags:
       - usage
   /api/v1/usage/memory/pressure:
@@ -20854,8 +20899,8 @@ components:
           type: string
         inputSchema:
           additionalProperties: {}
-          description: The tool's JSON Schema input, without the arguments AO sets
-            itself.
+          description: The tool's JSON Schema input, without the arguments Delegient
+            sets itself.
           type:
           - object
           - "null"
@@ -20882,9 +20927,9 @@ components:
           description: Tool arguments as a JSON object.
           type: object
         sessionId:
-          description: AO session the call is made for. Screenshots are saved under
-            it, and calls for the same AO session share one Cua Driver session unless
-            arguments.session names another.
+          description: Delegient session the call is made for. Screenshots are saved
+            under it, and calls for the same Delegient session share one Cua Driver
+            session unless arguments.session names another.
           type: string
         tool:
           description: Driver tool name, e.g. list_windows or get_window_state.
@@ -20901,8 +20946,8 @@ components:
           type: array
         result:
           description: 'The tool''s JSON output. Inline images are replaced by *_file_path
-            fields. After an action, observation holds AO''s read of the window: the
-            tree diff and a screenshot file.'
+            fields. After an action, observation holds Delegient''s read of the window:
+            the tree diff and a screenshot file.'
         tool:
           type: string
       required:
@@ -20958,7 +21003,7 @@ components:
     ComputerUseStatus:
       properties:
         binaryPath:
-          description: The cua-driver executable AO runs.
+          description: The cua-driver executable Delegient runs.
           type: string
         daemon:
           description: Whether Cua Driver's background service answers.
@@ -21222,9 +21267,8 @@ components:
           pattern: ^[A-Za-z0-9_-]+$
           type: string
         projectDir:
-          description: The folder the transcript was in on Orchestrator Cloud. For
-            Claude Code its paths, and the sandbox's working directory, become this
-            machine's.
+          description: The folder the transcript was in on Delegient Cloud. For Claude
+            Code its paths, and the sandbox's working directory, become this machine's.
           minLength: 1
           type: string
         sidecarGzip:
@@ -21282,8 +21326,8 @@ components:
           format: int64
           type: integer
         sidecarUnavailable:
-          description: The sidecar folder is over AO Cloud's limits, so the transcript
-            moves without it.
+          description: The sidecar folder is over Delegient Cloud's limits, so the
+            transcript moves without it.
           enum:
           - too_large
           type: string
@@ -21291,9 +21335,9 @@ components:
           description: Subagent transcripts that move with the conversation.
           type: integer
         unavailable:
-          description: 'Why the conversation would not move: an agent AO Cloud cannot
-            resume, no saved conversation, or over 64 MiB (or AO Cloud''s 32 MiB upload
-            limit once gzipped).'
+          description: 'Why the conversation would not move: an agent Delegient Cloud
+            cannot resume, no saved conversation, or over 64 MiB (or Delegient Cloud''s
+            32 MiB upload limit once gzipped).'
           enum:
           - unsupported
           - not_found
@@ -21322,7 +21366,7 @@ components:
         transcriptGzip:
           description: The transcript, gzipped and base64-encoded, with this machine's
             working directory (and Claude Code's project folder) replaced by placeholders
-            AO Cloud's worker fills in.
+            Delegient Cloud's worker fills in.
           format: base64
           type: string
       required:
@@ -23477,7 +23521,7 @@ components:
         sessionId:
           type: string
         starting:
-          description: AO is booting the device now.
+          description: Delegient is booting the device now.
           type: boolean
         suspended:
           description: The device was shut down after going unused, to free memory.
@@ -23862,8 +23906,8 @@ components:
         connected:
           type: boolean
         login:
-          description: GitHub username AO is signed in as, from a stored token or
-            the gh CLI; absent when it could not be resolved.
+          description: GitHub username Delegient is signed in as, from a stored token
+            or the gh CLI; absent when it could not be resolved.
           type: string
       required:
       - connected
@@ -25298,7 +25342,7 @@ components:
         withheld:
           description: Secret environment files (.env, .env.<name>, not .env.example)
             with changes the move leaves out. They stay on this computer and never
-            reach origin or Orchestrator Cloud.
+            reach origin or Delegient Cloud.
           items:
             type: string
           type: array
@@ -28081,13 +28125,14 @@ components:
           description: Native agent session identifier used to resume its transcript.
           type: string
         conversationCheckpointOrigin:
-          description: Whether the main-turn boundary came from a human or AO coordination.
+          description: Whether the main-turn boundary came from a human or Delegient
+            coordination.
           enum:
           - human
           - coordination
           type: string
         coordinationId:
-          description: Opaque identity of an AO-authored semantic prompt accepted
+          description: Opaque identity of a Delegient-authored semantic prompt accepted
             by the native agent.
           type: string
         entrypoint:
@@ -28095,7 +28140,7 @@ components:
             of the process that fired the hook.
           type: string
         event:
-          description: AO hook sub-command that produced this state (e.g. post-tool-use).
+          description: Delegient hook sub-command that produced this state (e.g. post-tool-use).
           type: string
         finalAssistantMessage:
           description: The agent's final message of the turn, kept for terminal turn
@@ -28116,7 +28161,7 @@ components:
           maxLength: 16384
           type: string
         launchId:
-          description: AO process generation that produced the signal.
+          description: Delegient process generation that produced the signal.
           type: string
         observedAt:
           description: Time the local hook process observed the event, before delivery
@@ -28125,7 +28170,7 @@ components:
           type: string
         prMayHaveChanged:
           description: The finished tool call probably changed the session's pull
-            request (gh pr merge, git push), so AO re-reads it early.
+            request (gh pr merge, git push), so Delegient re-reads it early.
           type: boolean
         processId:
           description: Process id of the provider process that fired the hook (Claude's
@@ -28157,7 +28202,7 @@ components:
           description: Native child agent id for this hook event.
           type: string
         submissionId:
-          description: AO prompt-hook context correlation UUID, when supported.
+          description: Delegient prompt-hook context correlation UUID, when supported.
           maxLength: 36
           type: string
         toolName:
@@ -28280,10 +28325,10 @@ components:
           description: Native reviewer session identifier used to resume its transcript.
           type: string
         event:
-          description: AO hook sub-command that produced this signal.
+          description: Delegient hook sub-command that produced this signal.
           type: string
         launchId:
-          description: AO process generation that produced the signal.
+          description: Delegient process generation that produced the signal.
           type: string
         state:
           description: Reviewer activity state reported by a hook. Used for reviewer-pane
@@ -28454,8 +28499,8 @@ components:
           type: boolean
         commitAttribution:
           description: 'Beta: new sessions add a Co-authored-by: orchestrator-inc[bot]
-            trailer to commits and an Generated by Orchestrator line to PR bodies,
-            unless the project turns them off.'
+            trailer to commits and a Generated by Delegient line to PR bodies, unless
+            the project turns them off.'
           type: boolean
         computerUse:
           description: New chat sessions get tools to drive desktop apps through Cua
@@ -28478,7 +28523,7 @@ components:
           type: integer
         skillSharing:
           description: Sessions get the user's skills from ~/.agents, ~/.claude and
-            ~/.codex that their agent does not load itself, inside Orchestrator only.
+            ~/.codex that their agent does not load itself, inside Delegient only.
             A running session follows at its next resume.
           type: boolean
         trackerIntakeEnabled:
@@ -29235,9 +29280,9 @@ components:
         expectedVersion:
           description: For updates, the available version explicitly approved by the
             user. The update must reach it. It is installed only when it lies between
-            the installed version and the latest release AO found; otherwise that
-            latest release is installed. A version at or below the installed one,
-            or one sent with another operation, is rejected with INVALID_UPDATE_VERSION.
+            the installed version and the latest release Delegient found; otherwise
+            that latest release is installed. A version at or below the installed
+            one, or one sent with another operation, is rejected with INVALID_UPDATE_VERSION.
           type: string
         method:
           description: Server-issued installation method id. Omit to use the recommended
@@ -29430,7 +29475,7 @@ components:
     SubmitReviewInput:
       properties:
         body:
-          description: Review body recorded by AO. Required for changes_requested.
+          description: Review body recorded by Delegient. Required for changes_requested.
           type: string
         githubReviewId:
           description: Id of the GitHub PR review the reviewer posted, if any.
@@ -29450,7 +29495,7 @@ components:
     SubmitReviewItem:
       properties:
         body:
-          description: Review body recorded by AO. Required for changes_requested.
+          description: Review body recorded by Delegient. Required for changes_requested.
           type: string
         githubReviewId:
           description: Id of the GitHub PR review the reviewer posted, if any.
@@ -29711,8 +29756,8 @@ components:
           type: string
         prUrl:
           description: Restrict the pass to this pull request, attaching it to the
-            session first if AO does not track it yet (never from another active session).
-            Omit to review every eligible PR on the session.
+            session first if Delegient does not track it yet (never from another active
+            session). Omit to review every eligible PR on the session.
           type: string
         rejectReviewedHead:
           description: Return 409 instead of reusing when every open PR head is already
@@ -29730,7 +29775,7 @@ components:
           type: boolean
         source:
           description: 'Who requested the pass: manual (a person, the default) or
-            agent (an AO session through the CLI).'
+            agent (a Delegient session through the CLI).'
           enum:
           - manual
           - agent
@@ -31160,13 +31205,13 @@ tags:
   name: notifications
 - description: Durable worker reports
   name: reports
-- description: Token usage telemetry for AO sessions
+- description: Token usage telemetry for Delegient sessions
   name: usage
 - description: Mobile push-device registration for OS push notifications
   name: push
 - description: Server-sent CDC event stream with durable replay
   name: events
-- description: Legacy AO project import (availability probe and run)
+- description: Legacy Delegient project import (availability probe and run)
   name: import
 - description: Developer-only maintenance operations
   name: dev

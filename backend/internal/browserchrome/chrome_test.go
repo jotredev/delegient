@@ -191,7 +191,7 @@ func TestRemoveKeepsForeignManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(foreign); err != nil {
-		t.Fatal("remove deleted a manifest AO did not write for this data directory")
+		t.Fatal("remove deleted a manifest Delegient did not write for this data directory")
 	}
 }
 
@@ -252,8 +252,8 @@ func TestRemoveKeepsAnotherInstallsRegistryEntry(t *testing.T) {
 }
 
 func TestDefaultExtensionSourceSitsBesideDaemonDir(t *testing.T) {
-	got := DefaultExtensionSource(filepath.Join("/Applications", "AO.app", "Contents", "Resources", "daemon", "ao"))
-	want := filepath.Join("/Applications", "AO.app", "Contents", "Resources", "browser-extension")
+	got := DefaultExtensionSource(filepath.Join("/Applications", "Delegient.app", "Contents", "Resources", "daemon", "ao"))
+	want := filepath.Join("/Applications", "Delegient.app", "Contents", "Resources", "browser-extension")
 	if got != want {
 		t.Fatalf("DefaultExtensionSource = %q, want %q", got, want)
 	}

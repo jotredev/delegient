@@ -51,7 +51,7 @@ func TestMobileLANRejectsReassignedAddressWithSamePassword(t *testing.T) {
 		req := httptest.NewRequest(http.MethodPost, "/api/v1/orchestrators/delegate", nil)
 		req.Header.Set("Authorization", "Bearer "+password)
 		if expectedHostID != "" {
-			req.Header.Set("X-AO-Expected-Host-ID", expectedHostID)
+			req.Header.Set("X-Delegient-Expected-Host-ID", expectedHostID)
 		}
 		recorder := httptest.NewRecorder()
 		m.handler.ServeHTTP(recorder, req)
@@ -211,7 +211,7 @@ func TestAccountTokenIssuanceReturnsThroughRealLANListener(t *testing.T) {
 	for _, account := range []string{"account-a", "account-b"} {
 		req, _ := http.NewRequest(http.MethodPost, fmt.Sprintf("http://127.0.0.1:%d/api/v1/remote-host/account-token", port), nil)
 		req.Header.Set("Authorization", "Bearer secret12")
-		req.Header.Set("X-AO-Account-ID", account)
+		req.Header.Set("X-Delegient-Account-ID", account)
 		resp, err := client.Do(req)
 		if err != nil {
 			t.Fatalf("account linking lost its response: %v", err)
@@ -328,7 +328,7 @@ func TestLANManagerBlocksLoopbackOnlyControlRoutes(t *testing.T) {
 		req, _ := http.NewRequest(method, fmt.Sprintf("http://127.0.0.1:%d/api/v1/sessions/ao-1/preview/server", port), nil)
 		req.Host = "127.0.0.1"
 		req.Header.Set("Authorization", "Bearer secret12")
-		req.Header.Set("X-AO-Preview-Capability", "shell-preview-token")
+		req.Header.Set("X-Delegient-Preview-Capability", "shell-preview-token")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)

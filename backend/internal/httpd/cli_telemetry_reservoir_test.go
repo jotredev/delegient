@@ -56,7 +56,7 @@ func TestCLITelemetryReservoirNormalizesCommandPathReservations(t *testing.T) {
 	now := time.Date(2026, 7, 20, 10, 0, 0, 0, time.UTC)
 
 	r := newCLITelemetryReservoir(dir)
-	if !r.reserveInvoked(now, "user", "AO   SEND") {
+	if !r.reserveInvoked(now, "user", "Delegient   SEND") {
 		t.Fatal("first normalized command reservation = false, want true")
 	}
 	if r.reserveInvoked(now, "user", "delegient send") {

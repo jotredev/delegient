@@ -51,7 +51,7 @@ func TestImportCopiesDirtyGitStateWithoutChangingSource(t *testing.T) {
 			write("deleted", []byte("remove\n"))
 			write(".gitignore", []byte(".env\n.setup/\n"))
 			git(source, "add", ".")
-			git(source, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "-m", "base")
+			git(source, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "-m", "base")
 			if linked {
 				other := filepath.Join(root, "linked")
 				git(source, "worktree", "add", "-b", "external", other)
@@ -128,12 +128,12 @@ func TestImportCopiesDirtyGitStateWithoutChangingSource(t *testing.T) {
 			if _, err := os.Stat(filepath.Join(destination, "deleted")); !errors.Is(err, os.ErrNotExist) {
 				t.Fatal("tracked deletion lost")
 			}
-			if err := os.WriteFile(filepath.Join(destination, "absolute-link"), []byte("AO edit"), 0600); err != nil {
+			if err := os.WriteFile(filepath.Join(destination, "absolute-link"), []byte("Delegient edit"), 0600); err != nil {
 				t.Fatal(err)
 			}
 			original, _ := os.ReadFile(filepath.Join(source, "file"))
 			copied, _ := os.ReadFile(filepath.Join(destination, "file"))
-			if string(original) != "staged plus local\n" || string(copied) != "AO edit" {
+			if string(original) != "staged plus local\n" || string(copied) != "Delegient edit" {
 				t.Fatal("absolute link wrote into the original checkout")
 			}
 		})
@@ -201,7 +201,7 @@ func TestImportPreservesNestedWorktreePointers(t *testing.T) {
 			}
 		}
 		git(repo, "add", ".")
-		git(repo, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "-m", "base")
+		git(repo, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "-m", "base")
 		git(repo, "worktree", "add", "-b", "ao-import", filepath.Join(destination, rel), "HEAD")
 		if err := os.WriteFile(filepath.Join(repo, "file"), []byte("staged\n"), 0600); err != nil {
 			t.Fatal(err)
@@ -243,7 +243,7 @@ func TestImportPreservesNestedWorktreePointers(t *testing.T) {
 	}
 	// A source that committed since the AO worktree was created is followed to
 	// its new commit; the files are never copied onto the old base.
-	git(source, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "-m", "advance")
+	git(source, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "-m", "advance")
 	if err := copyImportedWorkspace(context.Background(), source, destination, nil, filepath.Join(t.TempDir(), "marker")); err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestImportedWorkspaceSetupRetriesWithoutRecopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if text, err := os.ReadFile(file); err != nil || string(text) != "keep this edit" {
-		t.Fatal("retry lost AO edits")
+		t.Fatal("retry lost Delegient edits")
 	}
 }
 
@@ -400,7 +400,7 @@ func TestImportedWorkspaceTransferRetriesAfterMetadataFailure(t *testing.T) {
 				if pending.Metadata.WorkspacePath == "" {
 					t.Fatal("copied workspace was not recorded")
 				}
-				if err := os.WriteFile(filepath.Join(pending.Metadata.WorkspacePath, "subdir", "local"), []byte("AO edit"), 0600); err != nil {
+				if err := os.WriteFile(filepath.Join(pending.Metadata.WorkspacePath, "subdir", "local"), []byte("Delegient edit"), 0600); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -417,7 +417,7 @@ func TestImportedWorkspaceTransferRetriesAfterMetadataFailure(t *testing.T) {
 			}
 			want := "source edit"
 			if test.failAt == 2 {
-				want = "AO edit"
+				want = "Delegient edit"
 				if ready.Metadata.WorkspacePath != pending.Metadata.WorkspacePath {
 					t.Fatal("retry replaced the workspace")
 				}
@@ -448,7 +448,7 @@ func TestImportedWorkspaceAdoptsSeparateCloneWithUnpublishedCommit(t *testing.T)
 		t.Fatal(err)
 	}
 	runManagerGit(t, clone, "add", "new-commit")
-	runManagerGit(t, clone, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "-m", "unpublished")
+	runManagerGit(t, clone, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "-m", "unpublished")
 	if err := os.WriteFile(filepath.Join(clone, "local-edit"), []byte("dirty clone"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -559,7 +559,7 @@ func TestImportedClaudeChatKeepsAOModel(t *testing.T) {
 		return env["ANTHROPIC_MODEL"]
 	}
 	if got := pinned("claude-haiku-5-5", map[string]string{}); got != "claude-haiku-5-5" {
-		t.Fatalf("AO model not pinned: %q", got)
+		t.Fatalf("Delegient model not pinned: %q", got)
 	}
 	for _, unset := range []string{"", "default"} {
 		if got := pinned(unset, map[string]string{}); got != "" {
@@ -630,7 +630,7 @@ func TestImportedWorkspaceComparesWithTheCommitTheChatContinued(t *testing.T) {
 		t.Fatalf("default-branch import base = %s %s, want %s main", onMain.Metadata.DiffBaseSHA, onMain.Metadata.DiffBaseRef, head)
 	}
 	runManagerGit(t, root, "checkout", "-q", "-b", "feature")
-	runManagerGit(t, root, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-m", "earlier feature work")
+	runManagerGit(t, root, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-m", "earlier feature work")
 	onFeature := importOn("mer-2")
 	if head := strings.TrimSpace(runManagerGit(t, root, "rev-parse", "HEAD")); onFeature.Metadata.DiffBaseSHA != head || onFeature.Metadata.DiffBaseRef != "HEAD" {
 		t.Fatalf("feature import base = %s %s, want %s HEAD", onFeature.Metadata.DiffBaseSHA, onFeature.Metadata.DiffBaseRef, head)
@@ -700,7 +700,7 @@ func TestImportedCloneLeavesSourceRepositoryUntouched(t *testing.T) {
 		t.Fatal(err)
 	}
 	runManagerGit(t, clone, "add", "new-commit")
-	runManagerGit(t, clone, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "-m", "unpublished")
+	runManagerGit(t, clone, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "-m", "unpublished")
 	if err := os.WriteFile(filepath.Join(clone, "local-edit"), []byte("dirty clone"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -771,7 +771,7 @@ func TestImportedChatInUnrelatedNestedRepositoryIsRefused(t *testing.T) {
 	}
 	runManagerGit(t, nested, "init")
 	runManagerGit(t, nested, "remote", "add", "origin", "https://github.com/acme/foo.git")
-	runManagerGit(t, nested, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-m", "foo")
+	runManagerGit(t, nested, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "--allow-empty", "-m", "foo")
 	rec := domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, Harness: domain.HarnessClaudeCode, Mode: domain.SessionModeChat, Activity: domain.Activity{State: domain.ActivityIdle}}
 	rec.Metadata = domain.SessionMetadata{ProviderConversationID: "thread-1", ImportSource: &domain.SessionImportSource{NativeID: "thread-1", ConfigDir: "/provider", CWD: nested}}
 	st.sessions[rec.ID] = rec
@@ -842,7 +842,7 @@ func TestImportRetryDropsFilesTheSourceNoLongerHas(t *testing.T) {
 		t.Fatal(err)
 	}
 	git(source, "add", ".")
-	git(source, "-c", "user.name=AO test", "-c", "user.email=test@example.invalid", "commit", "-m", "base")
+	git(source, "-c", "user.name=Delegient test", "-c", "user.email=test@example.invalid", "commit", "-m", "base")
 	git(source, "worktree", "add", "-b", "ao-import", destination, "HEAD")
 	if err := os.WriteFile(filepath.Join(source, "notes"), []byte("draft\n"), 0o600); err != nil {
 		t.Fatal(err)

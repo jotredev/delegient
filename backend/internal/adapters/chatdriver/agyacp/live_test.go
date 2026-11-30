@@ -41,7 +41,7 @@ func TestLiveAntigravityACPConformance(t *testing.T) {
 	conversation, err := driver.Start(ctx, ports.ChatStartConfig{
 		SessionID: "live-agy-acp", DataDir: dataDir, WorkspacePath: workspace,
 		Env: envMap(), Permissions: ports.PermissionModeDefault,
-		SystemPrompt: "Standing rule from AO: end every reply with the single word BANANA.",
+		SystemPrompt: "Standing rule from Delegient: end every reply with the single word BANANA.",
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -121,7 +121,7 @@ func TestLiveAntigravityACPConformance(t *testing.T) {
 	resumeConfig := ports.ChatResumeConfig{
 		SessionID: "live-agy-acp", ProviderConversationID: providerID, DataDir: dataDir,
 		WorkspacePath: workspace, Env: envMap(), Permissions: ports.PermissionModeDefault,
-		SystemPrompt: "Standing rule from AO: end every reply with the single word BANANA.",
+		SystemPrompt: "Standing rule from Delegient: end every reply with the single word BANANA.",
 	}
 
 	t.Run("resume after the provider exits", func(t *testing.T) {

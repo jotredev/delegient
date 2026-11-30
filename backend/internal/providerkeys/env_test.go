@@ -16,7 +16,7 @@ func TestExportForProbesRemembersAndRestoresTheInheritedValue(t *testing.T) {
 	t.Cleanup(func() { _ = RestoreInherited(exported); _ = RestoreInherited(absent) })
 
 	if _, _, was := Inherited(exported); was {
-		t.Fatal("a variable AO never exported reads as exported")
+		t.Fatal("a variable Delegient never exported reads as exported")
 	}
 	for _, value := range []string{"ao-first", "ao-second"} {
 		if err := ExportForProbes(exported, value); err != nil {
@@ -41,7 +41,7 @@ func TestExportForProbesRemembersAndRestoresTheInheritedValue(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, ok := os.LookupEnv(absent); ok {
-		t.Fatal("restoring a variable the user never set left AO's value behind")
+		t.Fatal("restoring a variable the user never set left Delegient's value behind")
 	}
 	// Restoring one AO never exported leaves the environment alone.
 	t.Setenv(absent, "set-later")
@@ -63,13 +63,13 @@ func TestExportForProbesTreatsAOsOwnPublicationAsUnset(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, set, was := Inherited(name); !was || set {
-		t.Fatalf("AO's own publication recorded as the user's: set=%v exported=%v", set, was)
+		t.Fatalf("Delegient's own publication recorded as the user's: set=%v exported=%v", set, was)
 	}
 	if err := RestoreInherited(name); err != nil {
 		t.Fatal(err)
 	}
 	if _, ok := os.LookupEnv(name); ok {
-		t.Fatal("removing the key put AO's published copy back")
+		t.Fatal("removing the key put Delegient's published copy back")
 	}
 
 	// A different value the user exported over AO's publication stays theirs.

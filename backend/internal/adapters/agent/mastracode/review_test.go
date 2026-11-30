@@ -193,6 +193,9 @@ func TestPluginRefreshesInstructionsAfterHistoryHydration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.Contains(string(plugin), "The actual Delegient workspace for this session is ") {
+		t.Fatal("generated plugin does not use the Delegient workspace marker")
+	}
 	source := strings.Replace(string(plugin), "export default", "const plugin =", 1)
 	script := `
 import assert from "node:assert/strict";
@@ -209,7 +212,7 @@ state={pluginInstructions:["OTHER-PLUGIN","OLD-INSTRUCTIONS\n\nThe actual AO wor
 subscriber?.({type:"thread_changed",threadId:session.thread.getId()});
 for(let i=0;i<10;i++) await new Promise(resolve=>setImmediate(resolve));
 assert.deepEqual(state.pluginInstructions,["OTHER-PLUGIN",instructions]);
-// A second hydrate must replace AO instructions without accumulating copies.
+// A second hydrate must replace Delegient instructions without accumulating copies.
 subscriber?.({type:"thread_changed",threadId:session.thread.getId()});
 for(let i=0;i<10;i++) await new Promise(resolve=>setImmediate(resolve));
 assert.deepEqual(state.pluginInstructions,["OTHER-PLUGIN",instructions]);

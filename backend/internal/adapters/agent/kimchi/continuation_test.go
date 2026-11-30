@@ -117,7 +117,7 @@ func TestRelocateKimchiNeverOverwritesExistingCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Simulate AO appending a turn to the copy after the first resume.
-	appended := "\n" + `{"type":"message","id":"a2","parentId":"a1","timestamp":"2026-08-09T05:00:00.000Z","message":{"role":"assistant","content":[{"type":"text","text":"a turn added in AO"}]}}` + "\n"
+	appended := "\n" + `{"type":"message","id":"a2","parentId":"a1","timestamp":"2026-08-09T05:00:00.000Z","message":{"role":"assistant","content":[{"type":"text","text":"a turn added in Delegient"}]}}` + "\n"
 	f, err := os.OpenFile(first, os.O_APPEND|os.O_WRONLY, 0o600)
 	if err != nil {
 		t.Fatal(err)
@@ -143,9 +143,9 @@ func TestRelocateKimchiNeverOverwritesExistingCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(after) != string(before) {
-		t.Fatal("existing copy was overwritten; AO's appended turn would be lost")
+		t.Fatal("existing copy was overwritten; Delegient's appended turn would be lost")
 	}
-	if !strings.Contains(string(after), "a turn added in AO") {
+	if !strings.Contains(string(after), "a turn added in Delegient") {
 		t.Fatal("appended turn missing from copy")
 	}
 }

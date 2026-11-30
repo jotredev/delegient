@@ -55,7 +55,7 @@ func TestLiveOpenCodeACP(t *testing.T) {
 	workspace := t.TempDir()
 	dataDir := t.TempDir()
 	const sessionID = "live-opencode-acp"
-	const marker = "AO-OPENCODE-HIBERNATE-7319"
+	const marker = "Delegient-OPENCODE-HIBERNATE-7319"
 	const systemPrompt = "Answer in one short sentence."
 	model := os.Getenv("DELEGIENT_LIVE_OPENCODE_ACP_MODEL")
 	t.Cleanup(func() { _ = persistenthost.Shutdown(context.Background(), dataDir, sessionID) })
@@ -81,8 +81,8 @@ func TestLiveOpenCodeACP(t *testing.T) {
 	}
 
 	answer, contextUsed, contextWindow := sendLiveOpenCodeTurn(ctx, t, conversation, "live-1",
-		"Remember this marker for my next message: "+marker+". Reply with exactly: AO OpenCode ACP works")
-	if !strings.Contains(answer, "AO OpenCode ACP works") {
+		"Remember this marker for my next message: "+marker+". Reply with exactly: Delegient OpenCode ACP works")
+	if !strings.Contains(answer, "Delegient OpenCode ACP works") {
 		t.Fatalf("first answer = %q", answer)
 	}
 	if contextUsed <= 0 || contextWindow <= 0 {

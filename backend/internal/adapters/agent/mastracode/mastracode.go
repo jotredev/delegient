@@ -39,7 +39,7 @@ func (*Plugin) Manifest() adapters.Manifest {
 
 // GetConfigSpec accepts native provider-qualified model IDs.
 func (*Plugin) GetConfigSpec(ctx context.Context) (ports.ConfigSpec, error) {
-	return agentbase.ModelConfigSpec(ctx, "Native provider/model ID. Configure custom providers in Mastra Code's AO profile first.")
+	return agentbase.ModelConfigSpec(ctx, "Native provider/model ID. Configure custom providers in Mastra Code's Delegient profile first.")
 }
 
 var binarySpec = binaryutil.BinarySpec{
@@ -73,7 +73,7 @@ func (*Plugin) AugmentRuntimeEnv(env map[string]string, dataDir string) {
 
 func validatePolicy(mode ports.PermissionMode, allowed, denied []string) error {
 	if len(allowed) != 0 || len(denied) != 0 {
-		return errors.New("mastra-code does not expose AO tool allow/deny mappings")
+		return errors.New("mastra-code does not expose Delegient tool allow/deny mappings")
 	}
 	switch ports.NormalizePermissionMode(mode) {
 	case ports.PermissionModeDefault, ports.PermissionModeBypassPermissions:
@@ -148,7 +148,7 @@ func (*Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHook
 	}
 	if ports.NormalizePermissionMode(cfg.Config.Permissions) != ports.PermissionModeBypassPermissions {
 		if state.Profile != filepath.Join(cfg.DataDir, adapterID, "profile") {
-			return errors.New("mastra-code native permission setup requires the AO-owned profile")
+			return errors.New("mastra-code native permission setup requires the Delegient-owned profile")
 		}
 		// The released CLI only recognizes truthy YOLO environment values;
 		// "0" cannot override the SDK's yolo=true default. Use its supported
@@ -281,10 +281,10 @@ func ValidateNativeSettings(profile string, mode ports.PermissionMode) error {
 		return fmt.Errorf("invalid native settings: %w", err)
 	}
 	if settings.Preferences.Yolo && ports.NormalizePermissionMode(mode) != ports.PermissionModeBypassPermissions {
-		return errors.New("native Mastra yolo is enabled; disable it natively or explicitly select AO bypass")
+		return errors.New("native Mastra yolo is enabled; disable it natively or explicitly select Delegient bypass")
 	}
 	if settings.BackgroundTools.Enabled || settings.Signals.Schedule {
-		return errors.New("mastra-code background tools/schedulers are outside AO's qualified foreground ownership; disable them natively")
+		return errors.New("mastra-code background tools/schedulers are outside Delegient's qualified foreground ownership; disable them natively")
 	}
 	if settings.Storage.Backend == "pg" || settings.Storage.Libsql.URL != "" {
 		return errors.New("mastra-code currently requires its local default LibSQL history")

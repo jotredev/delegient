@@ -374,7 +374,7 @@ func TestCaptureBoundaryKeepsDiagnosticsWithoutUserNames(t *testing.T) {
 		t.Fatalf("panic lost Sentry identity or build context: %+v", event)
 	}
 	if len(event.Fingerprint) != 1 || event.Fingerprint[0] != "fedcba9876543210" || event.Exception[0].Stacktrace.Frames[0].Function != panicSite.String() {
-		t.Fatalf("panic did not group at AO failure site: %+v", event)
+		t.Fatalf("panic did not group at Delegient failure site: %+v", event)
 	}
 	encoded, err := event.MarshalJSON()
 	if err != nil || strings.Contains(string(encoded), secret) {

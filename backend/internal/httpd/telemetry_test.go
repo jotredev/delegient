@@ -93,7 +93,7 @@ func TestCLIInvokedRouteDropsRoutineInternalSuccessTelemetry(t *testing.T) {
 		`{"command":"ls","commandPath":"delegient orchestrator ls","actorType":"user"}`,
 		`{"command":"hooks","commandPath":"delegient hooks","actorType":"agent"}`,
 		`{"command":"hooks","commandPath":"delegient  hooks","actorType":"user"}`,
-		`{"command":"hooks","commandPath":"AO HOOKS","actorType":"user"}`,
+		`{"command":"hooks","commandPath":"Delegient HOOKS","actorType":"user"}`,
 		`{"command":"hooks","commandPath":"delegient hooks claude-code post-tool-use","actorType":"user"}`,
 		`{"command":"pty-host","commandPath":"delegient pty-host","actorType":"system"}`,
 	} {

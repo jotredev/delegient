@@ -113,7 +113,7 @@ func TestMatchSession_WorkspaceOwnership(t *testing.T) {
 		{"custom stack", "feature/a/stack", []sessionRepo{workspace("p-1", "feature/a")}, "p-1"},
 		{"custom sibling excluded", "feature/b", []sessionRepo{workspace("p-1", "feature/a")}, ""},
 		{"custom hyphen excluded", "feature/a-fix", []sessionRepo{workspace("p-1", "feature/a")}, ""},
-		{"unvalidated AO branch excluded", "ao/other-fix", []sessionRepo{workspace("p-1", "ao/other")}, ""},
+		{"unvalidated Delegient branch excluded", "ao/other-fix", []sessionRepo{workspace("p-1", "ao/other")}, ""},
 		{"topic hyphen excluded", "ao/p-1-topic-fix", []sessionRepo{workspace("p-1", "ao/p-1-topic")}, ""},
 		{"padded collision excluded", "ao/p-1-02-fix", []sessionRepo{workspace("p-1", "ao/p-1-02")}, ""},
 		{"next session excluded", "ao/p-10-fix", []sessionRepo{bare}, ""},

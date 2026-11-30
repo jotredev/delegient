@@ -56,14 +56,14 @@ func TestImportRelocationKeepsSourceAndExistingCopy(t *testing.T) {
 		t.Fatal("source changed")
 	}
 	path := filepath.Join(dest, "updates.jsonl")
-	if err := os.WriteFile(path, []byte("AO turn"), 0o600); err != nil {
+	if err := os.WriteFile(path, []byte("Delegient turn"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if err := New().RelocateImportedSession(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
 	body, err = os.ReadFile(path)
-	if err != nil || string(body) != "AO turn" {
+	if err != nil || string(body) != "Delegient turn" {
 		t.Fatal("existing copy overwritten")
 	}
 	info, err := os.Stat(path)

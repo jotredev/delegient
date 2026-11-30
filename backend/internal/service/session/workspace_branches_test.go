@@ -19,7 +19,7 @@ func importBranches(t *testing.T, repo, parent string, start int64, names ...str
 	var stream strings.Builder
 	for i, name := range names {
 		message := "update " + name
-		fmt.Fprintf(&stream, "commit refs/heads/%s\ncommitter AO Tests <ao@example.com> %d +0000\ndata %d\n%s\nfrom %s\n", name, start+int64(i), len(message), message, parent)
+		fmt.Fprintf(&stream, "commit refs/heads/%s\ncommitter Delegient Tests <ao@example.com> %d +0000\ndata %d\n%s\nfrom %s\n", name, start+int64(i), len(message), message, parent)
 	}
 	cmd := exec.Command("git", "-C", repo, "fast-import", "--quiet")
 	cmd.Stdin = strings.NewReader(stream.String())

@@ -43,7 +43,7 @@ func TestProfilePathAcceptsAOIDsWithoutAllowingTraversal(t *testing.T) {
 	}
 	for _, id := range []string{"", ".", "..", "../escape", "a/b", `a\b`, ".hidden", "a..b", "a."} {
 		if _, err := profilePath(data, id); err == nil {
-			t.Fatalf("accepted unsafe AO session ID %q", id)
+			t.Fatalf("accepted unsafe Delegient session ID %q", id)
 		}
 	}
 }
@@ -194,7 +194,7 @@ func TestPrivateProfileSnapshot(t *testing.T) {
 	}
 	cfg.SessionID = "../escape"
 	if err := p.GetAgentHooks(context.Background(), cfg); err == nil {
-		t.Fatal("unsafe AO id accepted")
+		t.Fatal("unsafe Delegient id accepted")
 	}
 }
 

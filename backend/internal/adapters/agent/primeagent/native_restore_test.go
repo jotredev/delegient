@@ -118,7 +118,7 @@ func TestPrimeNativePreparationAdoptsBeforeLaunchAndLaterResumesExactID(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writeErr := file.WriteString("\n" + `{"type":"message","id":"ao-turn","parentId":"assistant-1","message":{"role":"user","content":"later AO turn"}}` + "\n")
+	_, writeErr := file.WriteString("\n" + `{"type":"message","id":"ao-turn","parentId":"assistant-1","message":{"role":"user","content":"later Delegient turn"}}` + "\n")
 	closeErr := file.Close()
 	if writeErr != nil || closeErr != nil {
 		t.Fatalf("append managed turn: %v, %v", writeErr, closeErr)

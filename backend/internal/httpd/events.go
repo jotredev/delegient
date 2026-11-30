@@ -20,7 +20,7 @@ import (
 const (
 	eventsReplayBatch = 512
 	eventsLiveBuffer  = 1024
-	eventAfterHeader  = "X-AO-Event-After"
+	eventAfterHeader  = "X-Delegient-Event-After"
 )
 
 type cdcSubscriber interface {

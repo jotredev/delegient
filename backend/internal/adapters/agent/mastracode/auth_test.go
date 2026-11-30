@@ -277,7 +277,7 @@ func TestNativeAuthUsesEffectiveModelPack(t *testing.T) {
 
 func TestNativeAuthUsesCanonicalDataDirAfterDaemonChdir(t *testing.T) {
 	for _, explicitProfile := range []bool{false, true} {
-		t.Run(map[bool]string{false: "AO profile", true: "explicit native profile"}[explicitProfile], func(t *testing.T) {
+		t.Run(map[bool]string{false: "Delegient profile", true: "explicit native profile"}[explicitProfile], func(t *testing.T) {
 			fixtureNativeAuth(t, "stored", "zai/glm-test", "success")
 			dataDir := filepath.Join(t.TempDir(), "relative-data")
 			if err := os.MkdirAll(dataDir, 0700); err != nil {

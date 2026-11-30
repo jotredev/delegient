@@ -193,7 +193,7 @@ func TestReconcileNativeHistoryAbsorbsHermesReplayShape(t *testing.T) {
 	}
 	for _, event := range byTurn["live-turn-1"] {
 		if event.Kind == ports.ChatEventTurnCompleted && event.TurnState != domain.TurnStateCompleted {
-			t.Fatalf("recovered completion not upgraded to AO's known state: %#v", event)
+			t.Fatalf("recovered completion not upgraded to Delegient's known state: %#v", event)
 		}
 	}
 	// The interrupted turn keeps its user prompt, its recovered completion is

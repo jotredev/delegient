@@ -21,10 +21,10 @@ func TestConfigureUsesNativeACP(t *testing.T) {
 		{
 			name: "model prompt and write approvals",
 			cfg: acpdriver.LaunchConfig{
-				Model: "anthropic/claude-sonnet", SystemPrompt: "Follow AO rules.",
+				Model: "anthropic/claude-sonnet", SystemPrompt: "Follow Delegient rules.",
 				Permissions: ports.PermissionModeAcceptEdits,
 			},
-			want: []string{"acp", "--model", "anthropic/claude-sonnet", "--append-system-prompt", "Follow AO rules.", "--approval-mode", "write"},
+			want: []string{"acp", "--model", "anthropic/claude-sonnet", "--append-system-prompt", "Follow Delegient rules.", "--approval-mode", "write"},
 		},
 		{
 			name: "auto uses write approvals",

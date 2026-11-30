@@ -589,7 +589,7 @@ func providerTitle(title string) (string, bool) {
 }
 
 const (
-	plainStandingOpen  = "Standing instructions from Agent Orchestrator. Follow them for this whole session:\n<ao_standing_instructions>"
+	plainStandingOpen  = "Standing instructions from Delegient. Follow them for this whole session:\n<ao_standing_instructions>"
 	plainStandingClose = "</ao_standing_instructions>"
 )
 

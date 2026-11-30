@@ -1051,7 +1051,7 @@ func TestSetupGitHubIsAdvisoryWithoutAGitHubRemote(t *testing.T) {
 		ProcessAlive: func(int) bool { return true },
 		LookPath:     func(string) (string, error) { return "/usr/bin/gh", nil },
 	}, "setup", "--path", repo)
-	if !strings.Contains(human, "Orchestrator is ready.") || !strings.Contains(human, "Optional:\n  1. gh auth login") {
+	if !strings.Contains(human, "Delegient is ready.") || !strings.Contains(human, "Optional:\n  1. gh auth login") {
 		t.Fatalf("human output:\n%s", human)
 	}
 }

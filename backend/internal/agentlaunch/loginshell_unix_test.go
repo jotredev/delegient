@@ -165,11 +165,11 @@ func TestLoginShellEnvHandsInteractiveShellsBackTheirZDOTDIR(t *testing.T) {
 		got := runLoginShell(t, env, probe+"\nexit\n", argv...)
 		zdotdir, histfile, _ := strings.Cut(got, "|")
 		if zdotdir != home || strings.HasPrefix(histfile, dataDir) {
-			t.Fatalf("%q ends with ZDOTDIR|HISTFILE = %q, want ZDOTDIR %s and no history inside AO's wrappers", argv, got, home)
+			t.Fatalf("%q ends with ZDOTDIR|HISTFILE = %q, want ZDOTDIR %s and no history inside Delegient's wrappers", argv, got, home)
 		}
 	}
 	if got := runLoginShell(t, env, "", "/bin/zsh", "-l", "-c", `print -r -- "$ZDOTDIR"`); got != env["ZDOTDIR"] {
-		t.Fatalf("zsh -lc ends with ZDOTDIR = %q, want AO's wrappers %s", got, env["ZDOTDIR"])
+		t.Fatalf("zsh -lc ends with ZDOTDIR = %q, want Delegient's wrappers %s", got, env["ZDOTDIR"])
 	}
 }
 

@@ -23,7 +23,7 @@ func requireLive(t *testing.T) {
 	}
 }
 
-const liveCodeword = "AO-COPILOT-7Q"
+const liveCodeword = "Delegient-COPILOT-7Q"
 
 // Standing instructions reach Copilot through the per-session agent profile,
 // and survive session/load.

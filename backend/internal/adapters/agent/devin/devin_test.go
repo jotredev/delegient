@@ -432,7 +432,7 @@ func TestGetAgentHooksInstallsLocalDevinConfig(t *testing.T) {
 	}
 	sessionStart := config.Hooks["SessionStart"]
 	if len(sessionStart) != 1 || len(sessionStart[0].Hooks) != 1 {
-		t.Fatalf("SessionStart hooks = %#v, want one AO command", sessionStart)
+		t.Fatalf("SessionStart hooks = %#v, want one Delegient command", sessionStart)
 	}
 	hook := sessionStart[0].Hooks[0]
 	if hook.Type != "command" || hook.Command != "delegient hooks devin session-start" || hook.Timeout != 30 {

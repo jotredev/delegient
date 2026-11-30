@@ -899,16 +899,16 @@ func TestServiceInstallFailsWhenAttachedServeExits(t *testing.T) {
 
 func TestShellUnquoteDecodesPrintfQ(t *testing.T) {
 	for in, want := range map[string]string{
-		`/srv/ao/data`:        "/srv/ao/data",
-		`/srv/ao\$state`:      "/srv/ao$state",
-		`/opt/AO\ Host/data`:  "/opt/AO Host/data",
-		`'/opt/AO Host/data'`: "/opt/AO Host/data",
-		`"/srv/ao\$x \"q\""`:  `/srv/ao$x "q"`,
-		`$'/srv/a\nb'`:        "/srv/a\nb",
-		`/srv/it\'s`:          "/srv/it's",
-		`$'/srv/caf\303\251'`: "/srv/café",
-		`/srv/ao\ `:           "/srv/ao ",
-		`$'/srv/\x41é\t'`:     "/srv/Aé\t",
+		`/srv/ao/data`:               "/srv/ao/data",
+		`/srv/ao\$state`:             "/srv/ao$state",
+		`/opt/Delegient\ Host/data`:  "/opt/Delegient Host/data",
+		`'/opt/Delegient Host/data'`: "/opt/Delegient Host/data",
+		`"/srv/ao\$x \"q\""`:         `/srv/ao$x "q"`,
+		`$'/srv/a\nb'`:               "/srv/a\nb",
+		`/srv/it\'s`:                 "/srv/it's",
+		`$'/srv/caf\303\251'`:        "/srv/café",
+		`/srv/ao\ `:                  "/srv/ao ",
+		`$'/srv/\x41é\t'`:            "/srv/Aé\t",
 	} {
 		if got := shellUnquote(in); got != want {
 			t.Errorf("shellUnquote(%q) = %q, want %q", in, got, want)
@@ -1043,7 +1043,7 @@ func TestServiceSystemdRefusesDollarInBinaryPath(t *testing.T) {
 	t.Cleanup(func() { serviceGOOS = old })
 	var calls []serviceCall
 	deps := serviceTestDeps(&calls, nil)
-	deps.Executable = func() (string, error) { return "/opt/AO$dev/ao", nil }
+	deps.Executable = func() (string, error) { return "/opt/Delegient$dev/ao", nil }
 	_, _, err := executeCLI(t, deps, "service", "install", "--no-wait")
 	if err == nil || !strings.Contains(err.Error(), "contains a $") {
 		t.Fatalf("err = %v, want a refusal for $ in the binary path", err)
@@ -1358,7 +1358,7 @@ func TestServiceSelfHostedRunnerWithXMLEscapesAndTrailingSpace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(t.TempDir(), "AO & Host")
+	dir := filepath.Join(t.TempDir(), "Delegient & Host")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}

@@ -290,7 +290,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 	}
 }
 
-const attachmentUploadHeader = "X-AO-Attachment-Upload"
+const attachmentUploadHeader = "X-Delegient-Attachment-Upload"
 
 // browserCommandBudget covers a command's own run plus the time it may wait
 // for the user to approve it.

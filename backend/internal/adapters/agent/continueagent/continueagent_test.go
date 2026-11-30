@@ -149,13 +149,13 @@ func TestGetLaunchCommandAppendsInlineRule(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "cn"}
 	cmd, err := plugin.GetLaunchCommand(context.Background(), ports.LaunchConfig{
 		Prompt:           "fix it",
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SystemPromptFile: "/tmp/system.md",
 	})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	want := []string{"cn", "--rule", "follow AO rules", "--", "fix it"}
+	want := []string{"cn", "--rule", "follow Delegient rules", "--", "fix it"}
 	if !reflect.DeepEqual(cmd, want) {
 		t.Fatalf("cmd = %#v, want %#v", cmd, want)
 	}

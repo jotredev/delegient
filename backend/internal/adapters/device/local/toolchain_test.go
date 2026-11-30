@@ -907,7 +907,7 @@ func TestNoteBootedAcceptsItsOwnBoot(t *testing.T) {
 	p.NoteBooted(sim("boot-2"))
 	p.NoteBooted(sim("boot-2"))
 	if n := replacementsSeen(replaced); n != 0 {
-		t.Fatalf("AO's own boot replaced the hub %d times", n)
+		t.Fatalf("Delegient's own boot replaced the hub %d times", n)
 	}
 	p.mu.Lock()
 	delete(p.ownBoots, "UDID-1") // Boot ended
@@ -1198,7 +1198,7 @@ func TestDeviceInUseSeesToolsOutsideAO(t *testing.T) {
 	p := New(Config{DataDir: t.TempDir()})
 	p.run = table(background...)
 	if p.DeviceInUse(context.Background(), iphone) || p.DeviceInUse(context.Background(), pixel) {
-		t.Fatal("AO's own processes or the device's insides counted as use")
+		t.Fatal("Delegient's own processes or the device's insides counted as use")
 	}
 	for _, c := range []struct {
 		name   string
@@ -1223,7 +1223,7 @@ func TestDeviceInUseSeesToolsOutsideAO(t *testing.T) {
 	// An argument that merely mentions agent-device is not AO's helper.
 	p.run = table(append(slices.Clone(background), "705 1 xcodebuild test -project /work/agent-device-tests/App.xcodeproj -destination id=UDID-1")...)
 	if !p.DeviceInUse(context.Background(), iphone) {
-		t.Error("a build in a project named agent-device-tests was taken for AO's")
+		t.Error("a build in a project named agent-device-tests was taken for Delegient's")
 	}
 	p.run = func(context.Context, string, ...string) ([]byte, error) { return nil, errors.New("ps failed") }
 	if !p.DeviceInUse(context.Background(), iphone) {
@@ -1258,7 +1258,7 @@ func TestLeaseCommandRunsAnAOPathWithAnApostrophe(t *testing.T) {
 	}
 	ctl, err := p.AgentControl(ports.DeviceInfo{ID: "UDID-1", Platform: ports.DevicePlatformIOS}, "aa-49")
 	if err != nil {
-		t.Fatalf("bind with an apostrophe in the AO path: %v", err)
+		t.Fatalf("bind with an apostrophe in the Delegient path: %v", err)
 	}
 	if err := p.SetAgentAsleep("aa-49", true); err != nil {
 		t.Fatal(err)

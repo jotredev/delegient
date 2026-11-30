@@ -273,7 +273,7 @@ func TestTunnelRunnerAsksForItsTunnelOnceEveryConnectionStaysDown(t *testing.T) 
 		t.Fatalf("runOnce = %v, repair %v; want a restart on the new tunnel", err, r.repair)
 	}
 	if n := cloud.requests(); n != 2 {
-		t.Fatalf("asked AO Cloud %d times, want once at start and once after the drop", n)
+		t.Fatalf("asked Delegient Cloud %d times, want once at start and once after the drop", n)
 	}
 	// The next start serves the tunnel that answer handed out, and the
 	// restart never reads as a failure.
@@ -331,7 +331,7 @@ func TestTunnelRunnerServesAQuickTunnelWhileARepairGoesUnheard(t *testing.T) {
 		t.Fatalf("advertised %q", got)
 	}
 	if n := cloud.requests(); n != asked {
-		t.Fatalf("asked AO Cloud %d more times for a tunnel it had just made", n-asked)
+		t.Fatalf("asked Delegient Cloud %d more times for a tunnel it had just made", n-asked)
 	}
 }
 
@@ -360,12 +360,12 @@ func TestTunnelRunnerKeepsTheQuickTunnelUntilAReplacementIsMade(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("quick tunnel did not start after %d AO Cloud requests", cloud.requests())
+			t.Fatalf("quick tunnel did not start after %d Delegient Cloud requests", cloud.requests())
 		}
 	}
 	cancel()
 	if err := <-done; errors.Is(err, errFixedTunnelReady) {
-		t.Fatal("switched back to the tunnel AO Cloud could not replace")
+		t.Fatal("switched back to the tunnel Delegient Cloud could not replace")
 	}
 	if argv, token := readArgs(t, argsFile); strings.HasSuffix(argv, " run") || token != "" {
 		t.Fatalf("not a quick tunnel: argv %q, token %q", argv, token)
@@ -439,7 +439,7 @@ func TestTunnelRunnerDoesNotRetryAnAnswerAOCloudGave(t *testing.T) {
 	nudge <- struct{}{}
 	time.Sleep(500 * time.Millisecond) // a retry would come every relinkWait/24
 	if n := cloud.requests(); n != 2 {
-		t.Fatalf("asked AO Cloud %d times; want the start and one check", n)
+		t.Fatalf("asked Delegient Cloud %d times; want the start and one check", n)
 	}
 }
 
@@ -462,7 +462,7 @@ func TestTunnelRunnerDoesNotAskWhenAConnectionComesBack(t *testing.T) {
 	}
 	time.Sleep(300 * time.Millisecond)
 	if n := cloud.requests(); n != 1 {
-		t.Fatalf("asked AO Cloud %d times after a connection came back", n)
+		t.Fatalf("asked Delegient Cloud %d times after a connection came back", n)
 	}
 }
 
@@ -513,7 +513,7 @@ func TestTunnelRunnerMovesAQuickTunnelToTheFixedAddressOnceLinked(t *testing.T) 
 	}
 	time.Sleep(100 * time.Millisecond)
 	if n := cloud.requests(); n != 0 {
-		t.Fatalf("an unlinked machine asked AO Cloud %d times", n)
+		t.Fatalf("an unlinked machine asked Delegient Cloud %d times", n)
 	}
 	if argv, token := readArgs(t, argsFile); strings.HasSuffix(argv, " run") || token != "" {
 		t.Fatalf("not a quick tunnel: argv %q, token %q", argv, token)
@@ -543,7 +543,7 @@ func TestTunnelRunnerMovesAQuickTunnelToTheFixedAddressOnceLinked(t *testing.T) 
 	}
 	// It started on the answer that found the address, without asking again.
 	if n := cloud.requests(); n != 1 {
-		t.Fatalf("asked AO Cloud %d times for one switch", n)
+		t.Fatalf("asked Delegient Cloud %d times for one switch", n)
 	}
 }
 
@@ -561,7 +561,7 @@ func TestTunnelRunnerDropsAFixedAddressAOCloudWithdrew(t *testing.T) {
 	time.Sleep(150 * time.Millisecond)
 	select {
 	case err := <-done:
-		t.Fatalf("stopped while AO Cloud still hands out the tunnel: %v", err)
+		t.Fatalf("stopped while Delegient Cloud still hands out the tunnel: %v", err)
 	default:
 	}
 	// Every account removed the machine.
@@ -677,7 +677,7 @@ func TestTunnelRunnerTriesANewLinkAtOnce(t *testing.T) {
 	// Refused, the quick tunnel backs off instead of asking every tick.
 	time.Sleep(400 * time.Millisecond)
 	if n := cloud.requests(); n < 2 || n > 8 {
-		t.Fatalf("asked AO Cloud %d times while refused", n)
+		t.Fatalf("asked Delegient Cloud %d times while refused", n)
 	}
 	// Linked again with a new account token: tried at the next tick.
 	cloud.set(0)

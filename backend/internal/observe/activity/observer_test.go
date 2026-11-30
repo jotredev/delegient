@@ -266,7 +266,7 @@ func TestPollContinuouslyReconcilesMuse(t *testing.T) {
 		want    domain.ActivityState
 		event   string
 	}{
-		{"fresh active to waiting", domain.ActivityActive, "◆ Request user input AO Muse Fix  1m 02s)\n", domain.ActivityWaitingInput, "terminal-waiting-input"},
+		{"fresh active to waiting", domain.ActivityActive, "◆ Request user input Delegient Muse Fix  1m 02s)\n", domain.ActivityWaitingInput, "terminal-waiting-input"},
 		{"waiting to active", domain.ActivityWaitingInput, "◇ Finishing up (25s · esc to interrupt)\n", domain.ActivityActive, "terminal-active"},
 		{"idle to waiting", domain.ActivityIdle, "Enter to select · ↑/↓ to move · Tab for an optional note · Esc to interrupt\n", domain.ActivityWaitingInput, "terminal-waiting-input"},
 	}

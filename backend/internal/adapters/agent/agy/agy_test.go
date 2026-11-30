@@ -389,7 +389,7 @@ func TestAreHooksInstalledRejectsDifferentEntryWithManagedName(t *testing.T) {
 		t.Fatal(err)
 	}
 	if installed {
-		t.Fatal("different named entry reported as AO-managed hooks")
+		t.Fatal("different named entry reported as Delegient-managed hooks")
 	}
 }
 

@@ -878,7 +878,7 @@ func TestResumeReappliesWorkspaceAndStandingInstructions(t *testing.T) {
 		WorkspacePath:          "/tmp/ws",
 		Model:                  "selected-resume-model",
 		Effort:                 "high",
-		SystemPrompt:           "current AO standing instructions",
+		SystemPrompt:           "current Delegient standing instructions",
 	})
 	if err != nil {
 		t.Fatalf("Resume: %v", err)
@@ -912,7 +912,7 @@ func TestResumeReappliesWorkspaceAndStandingInstructions(t *testing.T) {
 	if _, ok := rawParams["reasoningEffort"]; ok {
 		t.Fatal("thread/resume sent unsupported top-level reasoningEffort")
 	}
-	if params.DeveloperInstructions != "current AO standing instructions" {
+	if params.DeveloperInstructions != "current Delegient standing instructions" {
 		t.Fatalf("developerInstructions = %q", params.DeveloperInstructions)
 	}
 }

@@ -232,7 +232,7 @@ func TestWorkspaceDestroyRemovesDirectoryHoldingOnlyAOFiles(t *testing.T) {
 		t.Fatalf("Destroy: %v", err)
 	}
 	if _, err := os.Stat(info.Path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("scratch dir holding only AO files still exists or stat failed differently: %v", err)
+		t.Fatalf("scratch dir holding only Delegient files still exists or stat failed differently: %v", err)
 	}
 }
 
@@ -292,7 +292,7 @@ func TestWorkspaceDestroyRemovesGlobAndDirectoryEntriesAOListed(t *testing.T) {
 		t.Fatalf("Destroy: %v", err)
 	}
 	if _, err := os.Stat(info.Path); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("scratch dir holding only AO-listed entries still exists or stat failed differently: %v", err)
+		t.Fatalf("scratch dir holding only Delegient-listed entries still exists or stat failed differently: %v", err)
 	}
 }
 

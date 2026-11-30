@@ -30,7 +30,7 @@ type GitHubPATService interface {
 // in to GitHub as.
 type GitHubStatusResponse struct {
 	Connected bool   `json:"connected"`
-	Login     string `json:"login,omitempty" description:"GitHub username AO is signed in as, from a stored token or the gh CLI; absent when it could not be resolved."`
+	Login     string `json:"login,omitempty" description:"GitHub username Delegient is signed in as, from a stored token or the gh CLI; absent when it could not be resolved."`
 }
 
 // GitHubController owns the local GitHub PAT + repos routes.

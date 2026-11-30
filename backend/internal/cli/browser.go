@@ -61,7 +61,7 @@ type browserScreenshotFileResult struct {
 	AnnotationsUnavailable bool `json:"annotationsUnavailable,omitempty"`
 }
 
-const browserCapabilityHeader = "X-AO-Browser-Capability"
+const browserCapabilityHeader = "X-Delegient-Browser-Capability"
 const maxBrowserWaitMillis = 55_000
 const (
 	browserUntrustedBegin = "<<<BEGIN UNTRUSTED EXTERNAL CONTENT>>>"
@@ -72,9 +72,9 @@ func newBrowserCommand(ctx *commandContext) *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "browser",
-		Short: "Inspect and control this Orchestrator-managed session's shared desktop browser",
+		Short: "Inspect and control this Delegient-managed session's shared desktop browser",
 		Long: "Inspect and control the target-isolated browser owned by the current\n" +
-			"Orchestrator-managed session.\n\n" +
+			"Delegient-managed session.\n\n" +
 			"The desktop app must be open. Commands operate the same live page the user sees,\n" +
 			"including while the Browser panel is hidden.",
 		Args: noArgs,
@@ -285,7 +285,7 @@ func newBrowserCommand(ctx *commandContext) *cobra.Command {
 		Use:   "fill-secret <ref>",
 		Short: "Type a saved credential into a field without revealing it",
 		Long: "Type a saved credential's username, password, or current TOTP code into\n" +
-			"the field at <ref>. Orchestrator types it into the page itself after checking\n" +
+			"the field at <ref>. Delegient types it into the page itself after checking\n" +
 			"the page origin; you only ever see ••••. The user approves the first use per site.",
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -749,7 +749,7 @@ func rangeArgs(minimum, maximum int) cobra.PositionalArgs {
 func currentBrowserIdentity() (string, string, error) {
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", "", usageError{errors.New("delegient browser must run inside an Orchestrator-managed session (DELEGIENT_SESSION_ID is not set)")}
+		return "", "", usageError{errors.New("delegient browser must run inside a Delegient-managed session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY"))
 	if capability == "" {
@@ -843,7 +843,7 @@ func withApprovalHint(stderr io.Writer, run func() error) error {
 		defer close(finished)
 		select {
 		case <-time.After(approvalHintDelay):
-			_, _ = fmt.Fprintln(stderr, "delegient browser: still waiting. If this action pays, sends, posts, or deletes, it is waiting for the user's approval in Orchestrator (up to "+approval.BrowserWaitTimeout.String()+"; no answer means deny).")
+			_, _ = fmt.Fprintln(stderr, "delegient browser: still waiting. If this action pays, sends, posts, or deletes, it is waiting for the user's approval in Delegient (up to "+approval.BrowserWaitTimeout.String()+"; no answer means deny).")
 		case <-done:
 		}
 	}()

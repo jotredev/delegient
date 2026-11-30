@@ -137,7 +137,7 @@ func TestSteerWithoutAnyTurnIsTypedAndNeverReachesTheProvider(t *testing.T) {
 		t.Fatalf("err = %v, want ErrChatNoSteerableTurn", err)
 	}
 	if srv.sentMethod(codexproto.MethodTurnSteer) {
-		t.Error("asked the provider to steer a turn AO does not have")
+		t.Error("asked the provider to steer a turn Delegient does not have")
 	}
 }
 

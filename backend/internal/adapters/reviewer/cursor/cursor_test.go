@@ -57,7 +57,7 @@ func TestReviewCommandBuildsPersistentInteractiveInvocation(t *testing.T) {
 		ReviewerID:       "review-w1",
 		WorkspacePath:    "/ws/w1",
 		DataDir:          dataDir,
-		Prompt:           "complete the AO review task in `/ao/prompts/reviewer/requests/batch-1/run-1/task.md`.",
+		Prompt:           "complete the Delegient review task in `/ao/prompts/reviewer/requests/batch-1/run-1/task.md`.",
 		SystemPrompt:     "secret system content must not enter argv",
 		Config:           ports.AgentConfig{Model: "gpt-5"},
 		SystemPromptFile: "/ao/prompts/reviewer/system.md",
@@ -68,7 +68,7 @@ func TestReviewCommandBuildsPersistentInteractiveInvocation(t *testing.T) {
 		t.Fatalf("ReviewCommand: %v", err)
 	}
 
-	wantPrompt := "Read and follow the Orchestrator reviewer role in `/ao/prompts/reviewer/system.md`, then complete the AO review task in `/ao/prompts/reviewer/requests/batch-1/run-1/task.md`."
+	wantPrompt := "Read and follow the Delegient reviewer role in `/ao/prompts/reviewer/system.md`, then complete the Delegient review task in `/ao/prompts/reviewer/requests/batch-1/run-1/task.md`."
 	want := []string{
 		"cursor-agent", "--trust",
 		"--add-dir", "/ao/prompts/reviewer",
@@ -101,7 +101,7 @@ func TestReviewCommandBuildsPersistentInteractiveInvocation(t *testing.T) {
 	}
 	profileDir := filepath.Join(dataDir, "cursor-reviewers", "c442045692db6092")
 	if !reflect.DeepEqual(got.Env, map[string]string{cursorDataDirEnv: profileDir}) {
-		t.Fatalf("env = %#v, want AO-owned profile %q", got.Env, profileDir)
+		t.Fatalf("env = %#v, want Delegient-owned profile %q", got.Env, profileDir)
 	}
 }
 
@@ -161,7 +161,7 @@ func TestReviewRestoreCommandRelaunchDoesNotReportNativeResume(t *testing.T) {
 		ReviewerID:       "review-w1",
 		WorkspacePath:    "/ws/w1",
 		DataDir:          t.TempDir(),
-		Prompt:           "complete the AO review task in `/ao/task.md`.",
+		Prompt:           "complete the Delegient review task in `/ao/task.md`.",
 		SystemPromptFile: "/ao/prompts/reviewer/system.md",
 		TaskPromptRoot:   "/ao/prompts/reviewer",
 	})

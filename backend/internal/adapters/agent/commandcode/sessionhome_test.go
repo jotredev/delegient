@@ -56,13 +56,13 @@ func isolatedHome(t *testing.T) string {
 func TestPrepareSessionHomeWritesStandingInstructionsToTheUserTier(t *testing.T) {
 	isolatedHome(t)
 	dataDir := t.TempDir()
-	home := prepareHome(t, dataDir, domain.SessionID("mer-1"), "You are an AO worker.")
+	home := prepareHome(t, dataDir, domain.SessionID("mer-1"), "You are a Delegient worker.")
 	if want := filepath.Join(dataDir, "harnesses", "command-code", "mer-1"); home != want {
 		t.Fatalf("home = %q, want %q", home, want)
 	}
 	memory := filepath.Join(home, ".commandcode", "AGENTS.md")
 	contents := readHomeFile(t, memory)
-	if string(contents) != "You are an AO worker.\n" {
+	if string(contents) != "You are a Delegient worker.\n" {
 		t.Fatalf("memory = %q", contents)
 	}
 }
@@ -102,11 +102,11 @@ func TestPrepareSessionHomeKeepsTheUsersOwnMemory(t *testing.T) {
 	writeHomeFile(t, filepath.Join(realProfile, "AGENTS.md"), []byte(userMemory))
 
 	dataDir := t.TempDir()
-	home := prepareHome(t, dataDir, domain.SessionID("mer-1"), "You are an AO worker.")
+	home := prepareHome(t, dataDir, domain.SessionID("mer-1"), "You are a Delegient worker.")
 	contents := readHomeFile(t, filepath.Join(home, ".commandcode", "AGENTS.md"))
-	want := userMemory + "\nYou are an AO worker.\n"
+	want := userMemory + "\nYou are a Delegient worker.\n"
 	if string(contents) != want {
-		t.Fatalf("memory = %q, want the user's memory followed by AO's role", contents)
+		t.Fatalf("memory = %q, want the user's memory followed by Delegient's role", contents)
 	}
 	original, err := os.ReadFile(filepath.Join(realProfile, "AGENTS.md"))
 	if err != nil || string(original) != userMemory {
@@ -115,7 +115,7 @@ func TestPrepareSessionHomeKeepsTheUsersOwnMemory(t *testing.T) {
 
 	// Restoring re-prepares from the real file, so the user's text is composed
 	// once rather than folded into the session copy again.
-	prepareHome(t, dataDir, domain.SessionID("mer-1"), "You are an AO worker.")
+	prepareHome(t, dataDir, domain.SessionID("mer-1"), "You are a Delegient worker.")
 	restored := readHomeFile(t, filepath.Join(home, ".commandcode", "AGENTS.md"))
 	if string(restored) != want {
 		t.Fatalf("restored memory = %q, want it composed once", restored)
@@ -135,7 +135,7 @@ func TestPrepareSessionHomePreparesEmptyInstructions(t *testing.T) {
 			}
 			for _, prompt := range []string{"", "   ", "\n\t"} {
 				dataDir := t.TempDir()
-				for _, previousPrompt := range []string{"", "old AO instructions"} {
+				for _, previousPrompt := range []string{"", "old Delegient instructions"} {
 					if previousPrompt != "" {
 						prepareHome(t, dataDir, "mer-empty", previousPrompt)
 					}
@@ -800,7 +800,7 @@ func TestPrepareSessionHomeDropsGitGlobalScopeWhenNoLongerNeeded(t *testing.T) {
 			}
 			if !test.sessionSetting {
 				if _, err := os.Stat(sessionConfig); !os.IsNotExist(err) {
-					t.Fatalf("session .gitconfig = %v, want it removed when it held only AO's block", err)
+					t.Fatalf("session .gitconfig = %v, want it removed when it held only Delegient's block", err)
 				}
 				return
 			}
@@ -812,6 +812,18 @@ func TestPrepareSessionHomeDropsGitGlobalScopeWhenNoLongerNeeded(t *testing.T) {
 				t.Fatalf("session .gitconfig = %q, want the session's own setting preserved", contents)
 			}
 		})
+	}
+}
+
+func TestReplaceGitConfigIncludeBlockRecognizesLegacyMarkers(t *testing.T) {
+	existing := "[user]\n\tname = Keep Me\n" + legacySessionGitConfigIncludeBegin + "\n[include]\n\tpath = old-config\n" + legacySessionGitConfigIncludeEnd + "\n[core]\n\teditor = vim\n"
+	block := sessionGitConfigIncludeBegin + "\n[include]\n\tpath = new-config\n" + sessionGitConfigIncludeEnd + "\n"
+	updated := replaceGitConfigIncludeBlock(existing, block)
+	if !strings.Contains(updated, "name = Keep Me") || !strings.Contains(updated, "editor = vim") {
+		t.Fatalf("replacement lost surrounding settings: %q", updated)
+	}
+	if !strings.Contains(updated, "path = new-config") || strings.Contains(updated, legacySessionGitConfigIncludeBegin) {
+		t.Fatalf("legacy block was not replaced: %q", updated)
 	}
 }
 

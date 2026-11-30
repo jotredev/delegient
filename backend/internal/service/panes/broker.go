@@ -41,9 +41,9 @@ const CodeNotShown = "SESSION_NOT_ON_SCREEN"
 
 var (
 	// ErrNoWindow means no desktop window is connected to the daemon.
-	ErrNoWindow = errors.New("no AO desktop window is connected")
+	ErrNoWindow = errors.New("no Delegient desktop window is connected")
 	// ErrTimeout means no window answered in time.
-	ErrTimeout = errors.New("the AO desktop window did not answer in time")
+	ErrTimeout = errors.New("the Delegient desktop window did not answer in time")
 )
 
 // DefaultTimeout bounds how long Execute waits for the windows.
@@ -159,7 +159,7 @@ func (h *Window) Close() {
 		}
 	}
 	for id := range h.b.pending {
-		h.b.answerLocked(h.w, Result{ID: id, Code: CodeNotShown, Message: "The AO window closed."})
+		h.b.answerLocked(h.w, Result{ID: id, Code: CodeNotShown, Message: "The Delegient window closed."})
 	}
 }
 

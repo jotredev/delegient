@@ -18,7 +18,7 @@ func TestProjectConfigValidate(t *testing.T) {
 		{"session prefix with backslash", ProjectConfig{SessionPrefix: `ao\project`}, true},
 		{"session prefix traversal component", ProjectConfig{SessionPrefix: ".."}, true},
 		{"valid env", ProjectConfig{Env: map[string]string{"API_KEY": "a=b\nsecond line"}}, false},
-		{"AO-owned env name", ProjectConfig{Env: map[string]string{"DELEGIENT_SESSION_ID": "spoof"}}, true},
+		{"Delegient-owned env name", ProjectConfig{Env: map[string]string{"DELEGIENT_SESSION_ID": "spoof"}}, true},
 		{"case-folded Delegient-owned env name", ProjectConfig{Env: map[string]string{"delegient_worktree_path": "spoof"}}, true},
 		{"invalid env name", ProjectConfig{Env: map[string]string{"BAD KEY": "secret"}}, true},
 		{"invalid env value", ProjectConfig{Env: map[string]string{"KEY": "bad\x00value"}}, true},

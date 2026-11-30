@@ -184,9 +184,9 @@ func TestProviderSwitchRouteSendsTheMessageAfterTheSwitch(t *testing.T) {
 	// A send that fails after the switch is flagged, so the client keeps the
 	// message as an unsent send rather than an unswitched one.
 	svc = &fakeConversationService{sendErr: ports.ErrSessionNotFound}
-	if rec = route(svc, withMessage); rec.Code != http.StatusNotFound || rec.Header().Get("X-AO-Provider-Switched") != "1" ||
-		rec.Header().Get("Access-Control-Expose-Headers") != "X-AO-Provider-Switched" {
-		t.Fatalf("failed send = %d header %q, want 404 marked switched", rec.Code, rec.Header().Get("X-AO-Provider-Switched"))
+	if rec = route(svc, withMessage); rec.Code != http.StatusNotFound || rec.Header().Get("X-Delegient-Provider-Switched") != "1" ||
+		rec.Header().Get("Access-Control-Expose-Headers") != "X-Delegient-Provider-Switched" {
+		t.Fatalf("failed send = %d header %q, want 404 marked switched", rec.Code, rec.Header().Get("X-Delegient-Provider-Switched"))
 	}
 
 	// A client that went away during the switch still gets its message sent.
@@ -200,7 +200,7 @@ func TestProviderSwitchRouteSendsTheMessageAfterTheSwitch(t *testing.T) {
 
 	// A refused switch sends nothing and is not marked.
 	svc = &fakeConversationService{switchErr: &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalBusy, Detail: "busy"}}
-	if rec = route(svc, withMessage); rec.Code != http.StatusConflict || rec.Header().Get("X-AO-Provider-Switched") != "" || svc.sent.Text != "" {
+	if rec = route(svc, withMessage); rec.Code != http.StatusConflict || rec.Header().Get("X-Delegient-Provider-Switched") != "" || svc.sent.Text != "" {
 		t.Fatalf("refused switch = %d, sent %+v", rec.Code, svc.sent)
 	}
 

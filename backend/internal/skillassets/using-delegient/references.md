@@ -1,6 +1,6 @@
 # Quick Reference
 
-Natural-language-to-command mappings for common Orchestrator tasks.
+Natural-language-to-command mappings for common Delegient tasks.
 
 | You want to... | Command |
 |---|---|
@@ -22,7 +22,7 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Message a running agent | `delegient send --session <id> --message "..."` |
 | Kill a session | `delegient session kill <id>` |
 | List sessions | `delegient session ls` |
-| Set up Orchestrator for a new user | Choose the repository, then run `delegient setup --path <repo> --json`; see [commands/setup.md](commands/setup.md) |
+| Set up Delegient for a new user | Choose the repository, then run `delegient setup --path <repo> --json`; see [commands/setup.md](commands/setup.md) |
 | Register a repo as a project | `delegient project add --path <abs-path> --name <name>` |
 | List projects | `delegient project ls` |
 | Check installed agent harnesses and readiness | `delegient agent ls --refresh` |
@@ -31,7 +31,7 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Rename a worker session (not the orchestrator) | `delegient session rename <id> "<name>"` |
 | Restore a killed session | `delegient session restore <id>` |
 | Clean up terminated sessions | `delegient session cleanup` |
-| Make a Docker container this session starts survive Orchestrator cleanup | `docker run --label ao.session=$DELEGIENT_SESSION_ID --label ao.spare=true ...` |
+| Make a Docker container this session starts survive Delegient cleanup | `docker run --label ao.session=$DELEGIENT_SESSION_ID --label ao.spare=true ...` |
 | See a session's details | `delegient session get <id>` |
 | Set up a VM or headless machine so it shows up on the user's devices | Read [commands/remote-host.md](commands/remote-host.md); install over SSH, then `delegient remote-host link` |
 | Open the desktop app | `delegient start` |
@@ -51,4 +51,4 @@ Natural-language-to-command mappings for common Orchestrator tasks.
 | Configure a project's default branch or model | `delegient project set-config <id> --default-branch <branch> --model <model>` |
 | Bring a repository's Conductor scripts, run actions, env, or prompt over | Read [commands/conductor.md](commands/conductor.md); then `delegient project set-config` and `delegient cue create` |
 | Import or continue an existing Claude Code, Codex, or other supported agent session from a terminal | Read [commands/import.md](commands/import.md). Use **Settings → Harness → agent → Import** |
-| Import projects from a legacy Orchestrator install | `delegient import --dry-run` (preview), then `delegient import -y` |
+| Import projects from a legacy Delegient install | `delegient import --dry-run` (preview), then `delegient import -y` |

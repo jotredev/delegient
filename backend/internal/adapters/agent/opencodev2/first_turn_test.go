@@ -28,7 +28,7 @@ func TestPromptDeliveryWaitsForAOAgentOnlyWhenOneIsSelected(t *testing.T) {
 		cfg  ports.LaunchConfig
 		want ports.PromptDeliveryStrategy
 	}{
-		{"no AO agent", ports.LaunchConfig{Prompt: "task"}, ports.PromptDeliveryInCommand},
+		{"no Delegient agent", ports.LaunchConfig{Prompt: "task"}, ports.PromptDeliveryInCommand},
 		{"auto mode only", ports.LaunchConfig{Prompt: "task", Permissions: ports.PermissionModeAuto}, ports.PromptDeliveryInCommand},
 		{"empty prompt file", ports.LaunchConfig{Prompt: "task", SystemPromptFile: empty}, ports.PromptDeliveryInCommand},
 		{"blank model", ports.LaunchConfig{Prompt: "task", Config: ports.AgentConfig{Model: "  "}}, ports.PromptDeliveryInCommand},

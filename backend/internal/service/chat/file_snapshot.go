@@ -130,9 +130,9 @@ func planFileRestore(ctx context.Context, workspace string, session domain.Sessi
 	case errors.Is(err, filesnapshot.ErrNotRepository):
 		return restore, "the workspace is not a git repository", nil
 	case errors.Is(err, filesnapshot.ErrNotFound):
-		return restore, "AO has no snapshot of the files from before this turn", nil
+		return restore, "Delegient has no snapshot of the files from before this turn", nil
 	case errors.Is(err, filesnapshot.ErrNestedRepository):
-		return restore, "the workspace contains another git repository, whose files AO cannot restore", nil
+		return restore, "the workspace contains another git repository, whose files Delegient cannot restore", nil
 	case errors.Is(err, filesnapshot.ErrTooLarge):
 		return restore, "the worktree has too many or too large untracked files to restore safely", nil
 	case err != nil:

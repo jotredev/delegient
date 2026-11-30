@@ -137,7 +137,7 @@ func TestGetLaunchCommandSelectsPreparedCustomAgentForSystemPrompt(t *testing.T)
 	cmd, err := plugin.GetLaunchCommand(context.Background(), ports.LaunchConfig{
 		Permissions:      ports.PermissionModeBypassPermissions,
 		Prompt:           "-fix this",
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SystemPromptFile: filepath.Join(t.TempDir(), "system.md"),
 		WorkspacePath:    workspace,
 	})
@@ -161,13 +161,13 @@ func TestGetLaunchCommandSelectsPreparedCustomAgentForSystemPrompt(t *testing.T)
 func TestGetLaunchCommandDoesNotRewritePreparedAgentConfig(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "kiro-cli"}
 	workspace := t.TempDir()
-	promptFile := kiroPromptFile(t, "standing AO instructions")
+	promptFile := kiroPromptFile(t, "standing Delegient instructions")
 
 	if err := plugin.GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		Config:           ports.AgentConfig{Model: "project-model"},
 		DataDir:          t.TempDir(),
 		SessionID:        "sess-1",
-		SystemPrompt:     "standing AO instructions",
+		SystemPrompt:     "standing Delegient instructions",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	}); err != nil {
@@ -462,7 +462,7 @@ func TestAuthStatusUnauthorizedFromKiroWhoami(t *testing.T) {
 func TestGetAgentHooksInstallsKiroHooks(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "kiro-cli"}
 	workspace := t.TempDir()
-	promptFile := kiroPromptFile(t, "standing AO instructions")
+	promptFile := kiroPromptFile(t, "standing Delegient instructions")
 	hooksDir := filepath.Join(workspace, kiroHooksDirName, kiroAgentsDirName)
 	if err := os.MkdirAll(hooksDir, 0o755); err != nil {
 		t.Fatal(err)
@@ -476,7 +476,7 @@ func TestGetAgentHooksInstallsKiroHooks(t *testing.T) {
 	cfg := ports.WorkspaceHookConfig{
 		DataDir:          t.TempDir(),
 		SessionID:        "sess-1",
-		SystemPrompt:     "standing AO instructions",
+		SystemPrompt:     "standing Delegient instructions",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	}
@@ -510,7 +510,7 @@ func TestGetAgentHooksInstallsKiroHooks(t *testing.T) {
 	if prompt != kiroPromptURI(promptFile) {
 		t.Fatalf("prompt = %q, want system prompt file URI", prompt)
 	}
-	if strings.Contains(string(data), "standing AO instructions") {
+	if strings.Contains(string(data), "standing Delegient instructions") {
 		t.Fatalf("agent file leaked prompt body:\n%s", data)
 	}
 
@@ -578,7 +578,7 @@ func TestGetAgentHooksRequiresSystemPromptFile(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "kiro-cli"}
 	err := plugin.GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		SessionID:     "sess-1",
-		SystemPrompt:  "standing AO instructions",
+		SystemPrompt:  "standing Delegient instructions",
 		WorkspacePath: t.TempDir(),
 	})
 	if err == nil {
@@ -593,13 +593,13 @@ func TestGetAgentHooksWritesConfiguredModel(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "kiro-cli"}
 	workspace := t.TempDir()
 	hooksPath := kiroAgentPath(workspace)
-	promptFile := kiroPromptFile(t, "standing AO instructions")
+	promptFile := kiroPromptFile(t, "standing Delegient instructions")
 
 	cfg := ports.WorkspaceHookConfig{
 		Config:           ports.AgentConfig{Model: "claude-sonnet-4-5"},
 		DataDir:          t.TempDir(),
 		SessionID:        "sess-1",
-		SystemPrompt:     "standing AO instructions",
+		SystemPrompt:     "standing Delegient instructions",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	}
@@ -628,7 +628,7 @@ func TestGetAgentHooksOverwritesStaleConfiguredModel(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "kiro-cli"}
 	workspace := t.TempDir()
 	hooksPath := kiroAgentPath(workspace)
-	promptFile := kiroPromptFile(t, "standing AO instructions")
+	promptFile := kiroPromptFile(t, "standing Delegient instructions")
 	if err := os.MkdirAll(filepath.Dir(hooksPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -641,7 +641,7 @@ func TestGetAgentHooksOverwritesStaleConfiguredModel(t *testing.T) {
 		Config:           ports.AgentConfig{Model: "project-model"},
 		DataDir:          t.TempDir(),
 		SessionID:        "sess-1",
-		SystemPrompt:     "standing AO instructions",
+		SystemPrompt:     "standing Delegient instructions",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	}
@@ -677,7 +677,7 @@ func TestGetAgentHooksClearsStaleModelWhenConfigRemoved(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "kiro-cli"}
 	workspace := t.TempDir()
 	hooksPath := kiroAgentPath(workspace)
-	promptFile := kiroPromptFile(t, "standing AO instructions")
+	promptFile := kiroPromptFile(t, "standing Delegient instructions")
 	if err := os.MkdirAll(filepath.Dir(hooksPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -689,7 +689,7 @@ func TestGetAgentHooksClearsStaleModelWhenConfigRemoved(t *testing.T) {
 	cfg := ports.WorkspaceHookConfig{
 		DataDir:          t.TempDir(),
 		SessionID:        "sess-1",
-		SystemPrompt:     "standing AO instructions",
+		SystemPrompt:     "standing Delegient instructions",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	}
@@ -807,12 +807,12 @@ func TestGetRestoreCommandReadsAgentSessionID(t *testing.T) {
 func TestGetRestoreCommandReappliesSystemPromptAgent(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "kiro-cli"}
 	workspace := t.TempDir()
-	promptFile := kiroPromptFile(t, "restore AO rules")
+	promptFile := kiroPromptFile(t, "restore Delegient rules")
 	if err := plugin.GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		Config:           ports.AgentConfig{Model: "project-model"},
 		DataDir:          t.TempDir(),
 		SessionID:        "sess-1",
-		SystemPrompt:     "restore AO rules",
+		SystemPrompt:     "restore Delegient rules",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	}); err != nil {

@@ -101,8 +101,8 @@ func TestAppUpdateInstallsAndWaitsForRestart(t *testing.T) {
 
 func TestAppUpdateReportsTheAppsRefusal(t *testing.T) {
 	cases := map[string]error{
-		"Orchestrator on that computer has a draft that isn't saved yet. Update it there.": browserruntime.CommandError{Code: "BROWSER_COMMAND_FAILED", Message: "Orchestrator on that computer has a draft that isn't saved yet. Update it there."},
-		"Orchestrator's window is closed on that computer. Open it there, then try again.": browserruntime.ErrUnavailable,
+		"Delegient on that computer has a draft that isn't saved yet. Update it there.": browserruntime.CommandError{Code: "BROWSER_COMMAND_FAILED", Message: "Delegient on that computer has a draft that isn't saved yet. Update it there."},
+		"Delegient's window is closed on that computer. Open it there, then try again.": browserruntime.ErrUnavailable,
 	}
 	for want, refusal := range cases {
 		app := &fakeApp{prepare: func() (browserruntime.Result, error) { return browserruntime.Result{}, refusal }}
@@ -118,8 +118,8 @@ func TestAppUpdateReportsTheAppsRefusal(t *testing.T) {
 
 func TestAppUpdateInstallNotSentClearsResult(t *testing.T) {
 	cases := map[string]error{
-		"Orchestrator on that computer has a draft that isn't saved yet. Update it there.": browserruntime.CommandError{Code: "BROWSER_COMMAND_FAILED", Message: "Orchestrator on that computer has a draft that isn't saved yet. Update it there."},
-		"Orchestrator's window is closed on that computer. Open it there, then try again.": fmt.Errorf("%w: %w", browserruntime.ErrReconnecting, browserruntime.ErrUnavailable),
+		"Delegient on that computer has a draft that isn't saved yet. Update it there.": browserruntime.CommandError{Code: "BROWSER_COMMAND_FAILED", Message: "Delegient on that computer has a draft that isn't saved yet. Update it there."},
+		"Delegient's window is closed on that computer. Open it there, then try again.": fmt.Errorf("%w: %w", browserruntime.ErrReconnecting, browserruntime.ErrUnavailable),
 	}
 	for want, refusal := range cases {
 		app := &fakeApp{prepare: ready("0.16.0"), install: func() (browserruntime.Result, error) { return browserruntime.Result{}, refusal }}
@@ -169,10 +169,10 @@ func TestAppCheckNamesTheVersionTheAppInstalls(t *testing.T) {
 		"No newer version is available for that computer.": func() (browserruntime.Result, error) {
 			return browserruntime.Result{}, browserruntime.CommandError{Message: "No newer version is available for that computer."}
 		},
-		"Orchestrator's window is closed on that computer. Open it there, then try again.": func() (browserruntime.Result, error) {
+		"Delegient's window is closed on that computer. Open it there, then try again.": func() (browserruntime.Result, error) {
 			return browserruntime.Result{}, browserruntime.ErrUnavailable
 		},
-		"Orchestrator on that computer didn't say which version it installs. Try again.": func() (browserruntime.Result, error) {
+		"Delegient on that computer didn't say which version it installs. Try again.": func() (browserruntime.Result, error) {
 			return browserruntime.Result{}, context.DeadlineExceeded
 		},
 	}
@@ -207,7 +207,7 @@ func TestAppUpdateInstallsOnlyTheConfirmedVersion(t *testing.T) {
 	if err := u.Start(context.Background(), "0.16.0"); err != nil {
 		t.Fatal(err)
 	}
-	if got := eventually(t, u, StateFailed); got.Error != "Orchestrator on that computer now installs 0.16.1, not 0.16.0. Try again." {
+	if got := eventually(t, u, StateFailed); got.Error != "Delegient on that computer now installs 0.16.1, not 0.16.0. Try again." {
 		t.Fatalf("error = %q", got.Error)
 	}
 	if steps := other.steps(); len(steps) != 1 {
@@ -224,7 +224,7 @@ func TestAppUpdateFailsWhenTheAppDoesNotRestart(t *testing.T) {
 	if err := u.Start(context.Background(), ""); err != nil {
 		t.Fatal(err)
 	}
-	if got := eventually(t, u, StateFailed); got.Error != "Orchestrator on that computer didn't restart to install 0.16.0." {
+	if got := eventually(t, u, StateFailed); got.Error != "Delegient on that computer didn't restart to install 0.16.0." {
 		t.Fatalf("error = %q", got.Error)
 	}
 }
@@ -235,11 +235,11 @@ func TestAppUpdateResultAfterRestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	stuck.loadAppResult()
-	if got := stuck.Status(context.Background()); got.State != StateFailed || got.Error != "The update to 0.16.0 didn't apply on that computer. Update Orchestrator there." {
+	if got := stuck.Status(context.Background()); got.State != StateFailed || got.Error != "The update to 0.16.0 didn't apply on that computer. Update Delegient there." {
 		t.Fatalf("status = %+v", got)
 	}
 	app := &fakeApp{prepare: func() (browserruntime.Result, error) {
-		return browserruntime.Result{}, browserruntime.CommandError{Message: "The update to 0.16.0 didn't apply on that computer. Update Orchestrator there."}
+		return browserruntime.Result{}, browserruntime.CommandError{Message: "The update to 0.16.0 didn't apply on that computer. Update Delegient there."}
 	}}
 	stuck.app = app
 	if err := stuck.Start(context.Background(), ""); err != nil {

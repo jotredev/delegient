@@ -1125,7 +1125,7 @@ func (d *Driver) initialize(
 		ProtocolVersion: acpsdk.ProtocolVersionNumber,
 		ClientInfo: &acpsdk.Implementation{
 			Name:    "agent-orchestrator",
-			Title:   pointer("Agent Orchestrator"),
+			Title:   pointer("Delegient"),
 			Version: "0.1.0",
 		},
 		ClientCapabilities: acpsdk.ClientCapabilities{

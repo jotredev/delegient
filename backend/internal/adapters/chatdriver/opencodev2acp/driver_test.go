@@ -276,7 +276,7 @@ func TestLaunchesOpenCodeACPWithTheBuiltInModeAdvertisedAtStartup(t *testing.T) 
 	}
 	conversation, err := driver.Start(context.Background(), ports.ChatStartConfig{
 		SessionID: "v2-acp", DataDir: t.TempDir(), WorkspacePath: t.TempDir(),
-		SystemPrompt: "Follow AO rules.", Permissions: ports.PermissionModeAuto,
+		SystemPrompt: "Follow Delegient rules.", Permissions: ports.PermissionModeAuto,
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)

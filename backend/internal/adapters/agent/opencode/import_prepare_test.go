@@ -286,7 +286,7 @@ func TestPrepareImportedOpenCodeSessionCopiesIntoLaunchDirectory(t *testing.T) {
 func TestPrepareImportedOpenCodeSessionRejectsCopyBoundElsewhere(t *testing.T) {
 	p, env := newFakeOpenCode(t)
 	t.Setenv("DELEGIENT_FAKE_OPENCODE_BIND", env.source) // OpenCode bound the copy to the wrong folder.
-	if _, err := p.PrepareImportedSession(context.Background(), env.relocation()); err == nil || !strings.Contains(err.Error(), "not bound to AO's workspace") {
+	if _, err := p.PrepareImportedSession(context.Background(), env.relocation()); err == nil || !strings.Contains(err.Error(), "not bound to Delegient's workspace") {
 		t.Fatalf("copy bound elsewhere accepted: %v", err)
 	}
 	// The mis-bound copy is never reused either.

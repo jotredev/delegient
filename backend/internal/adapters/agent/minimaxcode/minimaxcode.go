@@ -109,7 +109,7 @@ func validateLaunch(ctx context.Context, mode ports.PermissionMode, prompt, file
 		return errors.New("MiniMax TUI supports only default, auto, and bypassPermissions")
 	}
 	if prompt != "" && file == "" {
-		return errors.New("MiniMax standing instructions require an AO-owned prompt file")
+		return errors.New("MiniMax standing instructions require a Delegient-owned prompt file")
 	}
 	return nil
 }

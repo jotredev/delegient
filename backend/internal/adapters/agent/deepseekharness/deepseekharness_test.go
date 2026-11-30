@@ -64,7 +64,7 @@ func TestGetLaunchCommandRunsOneHeadlessTask(t *testing.T) {
 func TestGetLaunchCommandPrependsSystemPrompt(t *testing.T) {
 	p := &Plugin{resolvedBinary: "dsh"}
 	cmd, err := p.GetLaunchCommand(context.Background(), ports.LaunchConfig{
-		SystemPrompt: "follow AO rules",
+		SystemPrompt: "follow Delegient rules",
 		Prompt:       "task",
 	})
 	if err != nil {
@@ -73,7 +73,7 @@ func TestGetLaunchCommandPrependsSystemPrompt(t *testing.T) {
 	if len(cmd) != 4 || cmd[0] != "dsh" || cmd[1] != "--profile" || cmd[2] != "headless" {
 		t.Fatalf("unexpected command prefix: %#v", cmd)
 	}
-	if !strings.Contains(cmd[3], "<ao_standing_instructions>\nfollow AO rules\n</ao_standing_instructions>") ||
+	if !strings.Contains(cmd[3], "<ao_standing_instructions>\nfollow Delegient rules\n</ao_standing_instructions>") ||
 		!strings.HasSuffix(cmd[3], "Task:\ntask") {
 		t.Fatalf("task missing standing instructions delimiter: %q", cmd[3])
 	}

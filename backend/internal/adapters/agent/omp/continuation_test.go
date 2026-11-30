@@ -219,7 +219,7 @@ func TestOMPRelocationCopiesOnceAndKeepsRawCWD(t *testing.T) {
 	if err != nil || string(original) != body {
 		t.Fatalf("source changed: %s, %v", original, err)
 	}
-	continued := string(out) + `{"type":"message","message":{"role":"assistant","content":"AO continuation"}}` + "\n"
+	continued := string(out) + `{"type":"message","message":{"role":"assistant","content":"Delegient continuation"}}` + "\n"
 	if err := os.WriteFile(dst, []byte(continued), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestOMPRelocationCopiesOnceAndKeepsRawCWD(t *testing.T) {
 	}
 	kept, err := os.ReadFile(dst)
 	if err != nil || string(kept) != continued {
-		t.Fatalf("retry overwrote AO turns: %s, %v", kept, err)
+		t.Fatalf("retry overwrote Delegient turns: %s, %v", kept, err)
 	}
 }
 

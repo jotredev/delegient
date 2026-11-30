@@ -26,7 +26,7 @@ type previewServerStartRequest struct {
 	Configuration string `json:"configuration,omitempty"`
 }
 
-const previewCapabilityHeader = "X-AO-Preview-Capability"
+const previewCapabilityHeader = "X-Delegient-Preview-Capability"
 
 type previewServerStatusDTO struct {
 	SessionID     string    `json:"sessionId"`
@@ -47,7 +47,7 @@ func newPreviewCommand(ctx *commandContext) *cobra.Command {
 		Long: "Open a URL in the desktop browser panel for the current session.\n\n" +
 			"With no argument it opens the workspace's static entry point, falling\n" +
 			"back to this session's existing preview target when no entry point exists.\n" +
-			"A workspace-root-relative Markdown or HTML path opens through Orchestrator's\n" +
+			"A workspace-root-relative Markdown or HTML path opens through Delegient's\n" +
 			"isolated file preview. An absolute path in this session's artifact directory\n" +
 			"opens the same way. Use `delegient preview start` for a configured dev server and\n" +
 			"`delegient preview clear` to empty the panel.",
@@ -151,7 +151,7 @@ func (c *commandContext) clearPreview(ctx context.Context) error {
 func sessionPreviewPath() (string, error) {
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", usageError{errors.New("delegient preview must run inside an Orchestrator-managed session (DELEGIENT_SESSION_ID is not set)")}
+		return "", usageError{errors.New("delegient preview must run inside a Delegient-managed session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	// PathEscape: session ids are already "-"/digit safe, but keep the URL
 	// well-formed regardless.

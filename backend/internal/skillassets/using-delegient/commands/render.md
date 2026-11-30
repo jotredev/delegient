@@ -26,17 +26,17 @@ delegient render "$TMPDIR/turns-by-day.html" --title "Turns by day" --height 420
   `delegient render` embeds it in the page. PNG, JPEG, GIF, WebP, AVIF, SVG, BMP, and ICO
   files work, each up to 10 MiB. Remote http(s) images load from the network.
 - Write the file outside the repository (for example under `$TMPDIR`) so it does
-  not appear in the diff. Orchestrator stores its own copy.
-- Orchestrator measures the page when you publish it, so the frame opens at the right
+  not appear in the diff. Delegient stores its own copy.
+- Delegient measures the page when you publish it, so the frame opens at the right
   height. `--height` (80-2000) is used only when the desktop app is not running.
   The frame then fits the page's real height.
 - Chat sessions only. In a terminal session, open the file with `delegient preview`.
 - Do not use a built-in visualize skill, for example the Codex visualize skill, or a
-  `visualize{...}` line. Orchestrator does not show them. Only `delegient render` or the `html_render` tool shows a page in the thread.
+  `visualize{...}` line. Delegient does not show them. Only `delegient render` or the `html_render` tool shows a page in the thread.
 
 ## Check before you publish
 
-Run `delegient render --check <file>` first. It opens the page in the Orchestrator desktop
+Run `delegient render --check <file>` first. It opens the page in the Delegient desktop
 app exactly as readers will get it and writes a PNG. It prints the page's content
 height and its console messages. Read the PNG. Fix every `console.error` line. Use
 `--width 390` to check a phone layout. The check loads only public addresses. A
@@ -80,17 +80,17 @@ new file (see [artifact.md](artifact.md)).
 - Treat it as part of your answer: let it fill the width, and leave out outer
   padding, a wrapping card or border, and a heading banner.
 - A reader can expand the page into a dialog of up to 1024 px wide, sized to its
-  height. A page that fills the width uses that room. Orchestrator centers a
+  height. A page that fills the width uses that room. Delegient centers a
   top-level block that sets a `max-width`.
 - Charts need a fixed height in pixels. The frame takes the page's height, so
   `html` and `body` must not be sized from the viewport (`100vh`,
   `height: 100%`), which would make the frame keep growing.
-- Scripts are sandboxed away from Orchestrator, cookies, and storage. Links open
+- Scripts are sandboxed away from Delegient, cookies, and storage. Links open
   in the user's browser.
 
 ## Theme
 
-These CSS variables on `:root` hold Orchestrator's current theme and change when
+These CSS variables on `:root` hold Delegient's current theme and change when
 the user switches between light and dark:
 
 `--background` (the thread's own color), `--foreground`, `--muted`,

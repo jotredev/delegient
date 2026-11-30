@@ -23,17 +23,17 @@ func TestStandingInstructionsPreserveNativeOverlay(t *testing.T) {
 		t.Fatal(err)
 	}
 	env := map[string]string{"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Native invocation instructions"}
-	cfg := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "AO standing instructions"}
+	cfg := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "Delegient standing instructions"}
 	if err := New().GetAgentHooks(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	if got := env["HERMES_EPHEMERAL_SYSTEM_PROMPT"]; got != "Native invocation instructions\n\nAO standing instructions" {
+	if got := env["HERMES_EPHEMERAL_SYSTEM_PROMPT"]; got != "Native invocation instructions\n\nDelegient standing instructions" {
 		t.Fatalf("got %q", got)
 	}
 	if err := New().GetAgentHooks(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	if strings.Count(env["HERMES_EPHEMERAL_SYSTEM_PROMPT"], "AO standing instructions") != 1 {
+	if strings.Count(env["HERMES_EPHEMERAL_SYSTEM_PROMPT"], "Delegient standing instructions") != 1 {
 		t.Fatal("overlay duplicated")
 	}
 	env = map[string]string{}
@@ -346,7 +346,7 @@ func TestProbeAcceptsHomebrewBottleWithUnknownBanner(t *testing.T) {
 
 	unverified := writeHomebrewKeg(t, "hermes-agent", "0.22.4", "", banner)
 	ok, reason, _ := probeNativeVersion(t.Context(), unverified)
-	if ok || !strings.Contains(reason, "is not a Hermes release line Orchestrator has qualified") {
+	if ok || !strings.Contains(reason, "is not a Hermes release line Delegient has qualified") {
 		t.Fatalf("keg without Homebrew's receipt: ok=%v reason=%q", ok, reason)
 	}
 }
@@ -556,7 +556,7 @@ func TestStickyProfileFailsClosed(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, "active_profile"), []byte("work"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	err := New().GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "test", Env: map[string]string{"HERMES_HOME": home}, SystemPrompt: "AO"})
+	err := New().GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "test", Env: map[string]string{"HERMES_HOME": home}, SystemPrompt: "Delegient"})
 	if err == nil {
 		t.Fatal("sticky profile silently overridden")
 	}
@@ -789,14 +789,14 @@ func TestUnattendedReleaseRefreshRemainsGated(t *testing.T) {
 func TestHooksForceEnglishChromeAndRefuseDotenvOverrides(t *testing.T) {
 	home := t.TempDir()
 	env := map[string]string{"HERMES_HOME": home}
-	if err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "AO"}); err != nil {
+	if err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "Delegient"}); err != nil {
 		t.Fatal(err)
 	}
 	if env["HERMES_LANGUAGE"] != "en" {
 		t.Fatalf("HERMES_LANGUAGE = %q, want en", env["HERMES_LANGUAGE"])
 	}
 	hooks := func() error {
-		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: map[string]string{"HERMES_HOME": home}, SystemPrompt: "AO"})
+		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: map[string]string{"HERMES_HOME": home}, SystemPrompt: "Delegient"})
 	}
 	for _, key := range []string{"HERMES_EPHEMERAL_SYSTEM_PROMPT", "HERMES_LANGUAGE"} {
 		// Every assignment form python-dotenv accepts must be caught.
@@ -863,7 +863,7 @@ func TestHooksForceEnglishChromeAndRefuseDotenvOverrides(t *testing.T) {
 	if err := os.Mkdir(filepath.Join(workspace, ".delegient-review-managed"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	managed := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: workspace, Env: map[string]string{"HERMES_HOME": home, "HERMES_MANAGED_DIR": ".delegient-review-managed"}, SystemPrompt: "AO"}
+	managed := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: workspace, Env: map[string]string{"HERMES_HOME": home, "HERMES_MANAGED_DIR": ".delegient-review-managed"}, SystemPrompt: "Delegient"}
 	if err := New().GetAgentHooks(t.Context(), managed); err == nil || !strings.Contains(err.Error(), "managed") {
 		t.Fatalf("workspace-relative managed scope accepted: %v", err)
 	}
@@ -908,7 +908,7 @@ func TestHooksForceEnglishChromeAndRefuseDotenvOverrides(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(userHome, ".hermes", "hermes-agent", ".env"), []byte("HERMES_LANGUAGE=de\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	separate := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: map[string]string{"HOME": userHome, "USERPROFILE": userHome, "LOCALAPPDATA": filepath.Join(userHome, ".hermes"), "HERMES_HOME": t.TempDir()}, SystemPrompt: "AO"}
+	separate := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: map[string]string{"HOME": userHome, "USERPROFILE": userHome, "LOCALAPPDATA": filepath.Join(userHome, ".hermes"), "HERMES_HOME": t.TempDir()}, SystemPrompt: "Delegient"}
 	if runtime.GOOS == "windows" {
 		separate.Env["LOCALAPPDATA"] = userHome
 		if err := os.Rename(filepath.Join(userHome, ".hermes"), filepath.Join(userHome, "hermes")); err != nil {
@@ -989,7 +989,7 @@ func TestResolveHomeExpandsLikeHermes(t *testing.T) {
 	if got, err = ResolveHome(map[string]string{"HERMES_HOME": "", "HOME": ".delegient-review-relative-user"}); err == nil {
 		t.Fatalf("ResolveHome(relative HOME) = %q, want error", got)
 	}
-	cfg := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: t.TempDir(), Env: map[string]string{"HERMES_HOME": ".delegient-review-relative-hermes"}, SystemPrompt: "AO"}
+	cfg := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: t.TempDir(), Env: map[string]string{"HERMES_HOME": ".delegient-review-relative-hermes"}, SystemPrompt: "Delegient"}
 	if err := New().GetAgentHooks(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "absolute") {
 		t.Fatalf("relative HERMES_HOME accepted: %v", err)
 	}
@@ -1319,7 +1319,7 @@ func TestHooksIgnoreEnvExamplesInConfigComments(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte(config), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: map[string]string{"HERMES_HOME": home}, SystemPrompt: "AO"})
+		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: map[string]string{"HERMES_HOME": home}, SystemPrompt: "Delegient"})
 	}
 	// The installer's generated config documents ${VAR} in comments.
 	if err := hooks("# api_key: ${OPENROUTER_API_KEY}\nmodel:\n  default: gpt\n  base_url: ${CUSTOM_BASE_URL}\n"); err != nil {
@@ -1480,7 +1480,7 @@ func TestDotenvValuesFollowPythonDotenv(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(home, ".env"), []byte("HERMES_LANGUAGE\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: map[string]string{"HERMES_HOME": home}, SystemPrompt: "AO"}); err != nil {
+	if err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: map[string]string{"HERMES_HOME": home}, SystemPrompt: "Delegient"}); err != nil {
 		t.Fatalf("bare name refused: %v", err)
 	}
 }
@@ -1492,7 +1492,7 @@ func TestHooksRefuseLayersThatReplaceAOValues(t *testing.T) {
 			env = map[string]string{}
 		}
 		env["HERMES_HOME"] = home
-		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: workspace, Env: env, SystemPrompt: "AO"})
+		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: workspace, Env: env, SystemPrompt: "Delegient"})
 	}
 	write := func(path, content string) {
 		t.Helper()
@@ -1630,7 +1630,7 @@ func TestPluginLanguagePackRoutesMatchNativeDiscovery(t *testing.T) {
 			env = map[string]string{}
 		}
 		env["HERMES_HOME"] = home
-		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: workspace, Env: env, SystemPrompt: "AO"})
+		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: workspace, Env: env, SystemPrompt: "Delegient"})
 	}
 	pack := func(lang string) string {
 		t.Helper()
@@ -1737,7 +1737,7 @@ func TestStandingInstructionResidualsFollowNativeConfig(t *testing.T) {
 			t.Fatal(err)
 		}
 		env := map[string]string{"HERMES_HOME": home}
-		err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "AO"})
+		err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "Delegient"})
 		if (err != nil) != refused {
 			t.Errorf("%q: err = %v, want refused=%v", config, err, refused)
 		}
@@ -1757,7 +1757,7 @@ func TestDefaultHomeThatMovesWhenPinnedIsRefused(t *testing.T) {
 	}
 	for suffix, refused := range map[string]bool{"-dev": false, "-dev ": true, "-$USER": true, "$HERMES_LANGUAGE": true, "${HERMES_LANGUAGE}": true} {
 		env := map[string]string{"HERMES_HOME": "", "HOME": t.TempDir(), "HERMES_DATA_DIR_SUFFIX": suffix}
-		err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "AO"})
+		err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "Delegient"})
 		if (err != nil) != refused {
 			t.Errorf("suffix %q: err = %v, want refused=%v", suffix, err, refused)
 		}
@@ -1959,18 +1959,18 @@ func TestStructuredPersonalityRendersLikeNative(t *testing.T) {
 		"    system_prompt: [First, Second]\n":                     "",
 		"    system_prompt: []\n":                                  "",
 		"    system_prompt: Text\n    tone: [Precise, Short]\n":    "",
-		"    system_prompt: null\n":                                "None\n\nAO",
-		"    system_prompt: Text\n":                                "Text\n\nAO",
-		"    system_prompt: Text\n    tone: ''\n    style: null\n": "Text\n\nAO",
-		"    system_prompt: Text\n    tone: '  Precise  '\n":       "Text\nTone:   Precise\n\nAO",
-		"    tone: Precise\n":                                      "Tone: Precise\n\nAO",
+		"    system_prompt: null\n":                                "None\n\nDelegient",
+		"    system_prompt: Text\n":                                "Text\n\nDelegient",
+		"    system_prompt: Text\n    tone: ''\n    style: null\n": "Text\n\nDelegient",
+		"    system_prompt: Text\n    tone: '  Precise  '\n":       "Text\nTone:   Precise\n\nDelegient",
+		"    tone: Precise\n":                                      "Tone: Precise\n\nDelegient",
 	} {
 		home := t.TempDir()
 		if err := os.WriteFile(filepath.Join(home, "config.yaml"), []byte(prefix+fields), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		env := map[string]string{"HERMES_HOME": home}
-		err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "AO"})
+		err := New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "Delegient"})
 		if want == "" {
 			if err == nil {
 				t.Errorf("%q accepted with overlay %q", fields, env["HERMES_EPHEMERAL_SYSTEM_PROMPT"])
@@ -2000,7 +2000,7 @@ func TestNativeHomeWithParentComponentIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 	hooks := func(env map[string]string) error {
-		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "AO"})
+		return New().GetAgentHooks(t.Context(), ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", Env: env, SystemPrompt: "Delegient"})
 	}
 	// Natively link/.. is target, not base.
 	if err := hooks(map[string]string{"HERMES_HOME": base + "/link/../native"}); err == nil {

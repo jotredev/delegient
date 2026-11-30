@@ -75,7 +75,7 @@ func TestChatE2EProviderStateFromOneTurn(t *testing.T) {
 			switch step.Status {
 			case "pending", "in_progress", "completed":
 			default:
-				t.Errorf("plan step %d status = %q, want AO's own spelling", i, step.Status)
+				t.Errorf("plan step %d status = %q, want Delegient's own spelling", i, step.Status)
 			}
 		}
 		t.Logf("plan: %d steps, explanation=%q", len(plan.Steps), plan.Explanation)
@@ -133,7 +133,7 @@ func TestChatE2EProviderStateFromOneTurn(t *testing.T) {
 			switch file.Status {
 			case "added", "modified", "deleted", "renamed":
 			default:
-				t.Errorf("changed file status = %q, want AO's neutral spelling", file.Status)
+				t.Errorf("changed file status = %q, want Delegient's neutral spelling", file.Status)
 			}
 			if file.Patch != "" {
 				sawPatch = true

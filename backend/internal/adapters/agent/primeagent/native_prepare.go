@@ -57,7 +57,7 @@ func (p *Plugin) PrepareImportedSession(ctx context.Context, r ports.ImportedSes
 		return empty, err
 	}
 	if info, err := os.Stat(workspace); err != nil || !info.IsDir() {
-		return empty, errors.New("prime native AO workspace is unavailable")
+		return empty, errors.New("prime native Delegient workspace is unavailable")
 	}
 	root, err := sessionDir(r.DataDir)
 	if err != nil {

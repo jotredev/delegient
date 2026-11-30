@@ -146,7 +146,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 		entries = append(entries, autohandHookEntry{
 			Event:       spec.Event,
 			Command:     command,
-			Description: "Orchestrator activity hook",
+			Description: "Delegient activity hook",
 			Enabled:     true,
 			Timeout:     autohandHookTimeout,
 		})

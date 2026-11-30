@@ -92,14 +92,14 @@ func (s *Service) credentialPreflight(
 	// origin: "always allow" for alice never covers another port, nor another
 	// login saved later for the same site (an admin account, say).
 	site := savedLoginSite(description.Origin, description.Item)
-	reason := "An agent wants to sign in with a saved password. Orchestrator types it; the agent never sees it."
+	reason := "An agent wants to sign in with a saved password. Delegient types it; the agent never sees it."
 	// A site on this computer (localhost, 127.0.0.0/8, [::1]) can be served by
 	// any local program, including one an agent starts, over HTTP or with a
 	// dev certificate. Never offer or honour "always allow" there: an empty
 	// site hides the option and the gate never stores or matches a rule.
 	if loopbackOrigin(description.Origin) {
 		site = ""
-		reason = "This site is on this computer, where any local program (including one an agent starts) can answer, so Orchestrator asks every time. The agent never sees the password."
+		reason = "This site is on this computer, where any local program (including one an agent starts) can answer, so Delegient asks every time. The agent never sees the password."
 	}
 	outcome, err := s.approvals.Request(ctx, approval.Request{
 		Kind:      approval.KindSavedLogin,

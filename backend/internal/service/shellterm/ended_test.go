@@ -510,7 +510,7 @@ func TestReopenRestoresSavedOutputAndExactConversation(t *testing.T) {
 		t.Fatalf("replay file = %q, output lines = %d; want %q, %d", rt.created[0].ReplayFile, rt.created[0].OutputLines, saved, savedOutputLines)
 	}
 	if env := rt.created[0].Env; env["DELEGIENT_SESSION_ID"] != string(ended.SessionID) || env["DELEGIENT_CUE_READY_FILE"] == "" {
-		t.Fatalf("resumed shell env lost AO values: DELEGIENT_SESSION_ID=%q DELEGIENT_CUE_READY_FILE=%q", env["DELEGIENT_SESSION_ID"], env["DELEGIENT_CUE_READY_FILE"])
+		t.Fatalf("resumed shell env lost Delegient values: DELEGIENT_SESSION_ID=%q DELEGIENT_CUE_READY_FILE=%q", env["DELEGIENT_SESSION_ID"], env["DELEGIENT_CUE_READY_FILE"])
 	}
 	if _, err := os.Stat(saved); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("saved output kept after restore: %v", err)

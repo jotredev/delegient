@@ -52,7 +52,7 @@ func TestLaunchdStatus(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(u.logPath()), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(u.logPath(), []byte("Downloading Orchestrator release: v0.15.1\nRelease SHA-256 mismatch.\n\n"), 0o600); err != nil {
+		if err := os.WriteFile(u.logPath(), []byte("Downloading Delegient release: v0.15.1\nRelease SHA-256 mismatch.\n\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		got := u.Status(ctx)

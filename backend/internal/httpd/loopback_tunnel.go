@@ -16,7 +16,7 @@ import (
 const loopbackTunnelPath = "/api/v1/loopback-tunnel"
 
 const (
-	loopbackRefusedHeader = "X-AO-Loopback-Refused"
+	loopbackRefusedHeader = "X-Delegient-Loopback-Refused"
 	loopbackDialTimeout   = 5 * time.Second
 )
 
@@ -27,7 +27,7 @@ func (m *LANManager) serveLoopbackTunnel(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if m.isOwnPort(port) {
-		refuseLoopback(w, fmt.Sprintf("Port %d is this Orchestrator daemon's own port.", port))
+		refuseLoopback(w, fmt.Sprintf("Port %d is this Delegient daemon's own port.", port))
 		return
 	}
 	upstream, err := dialLoopback(r.Context(), port)

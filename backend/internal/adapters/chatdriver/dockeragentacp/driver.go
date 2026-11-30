@@ -390,7 +390,7 @@ func validateTurnSettings(_ ports.PermissionMode, settings ports.ChatTurnSetting
 	// requests accurately enough to promise AO's accept-edits policy. The typed
 	// error keeps accept-edits out of the advertised permission modes.
 	if ports.NormalizePermissionMode(settings.Approval) == ports.PermissionModeAcceptEdits {
-		return fmt.Errorf("%w: Docker Agent does not support AO accept-edits", ports.ErrChatPermissionModeUnsupported)
+		return fmt.Errorf("%w: Docker Agent does not support Delegient accept-edits", ports.ErrChatPermissionModeUnsupported)
 	}
 	model := strings.TrimSpace(settings.Model)
 	if model != "" && model != "default" && !strings.HasPrefix(model, "model:") {

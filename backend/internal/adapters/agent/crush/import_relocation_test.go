@@ -75,7 +75,7 @@ func TestCrushImportRelocationKeepsSourceAndRefusesExistingCopy(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := p.PrepareImportedSession(context.Background(), r); err == nil {
-		t.Fatal("accepted an existing database without AO ownership proof")
+		t.Fatal("accepted an existing database without Delegient ownership proof")
 	}
 	if err := copyDB.QueryRow(`SELECT COUNT(*) FROM messages`).Scan(&count); err != nil || count != 2 {
 		t.Fatalf("later turns = %d, %v", count, err)

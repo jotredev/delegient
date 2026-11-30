@@ -40,12 +40,12 @@ type browserChromeStatusDTO struct {
 func newBrowserTargetCommand(ctx *commandContext, jsonOutput *bool) *cobra.Command {
 	return &cobra.Command{
 		Use:   "target [panel|chrome]",
-		Short: "Show or choose which browser this session drives: Orchestrator's Browser panel or your Chrome",
+		Short: "Show or choose which browser this session drives: Delegient's Browser panel or your Chrome",
 		Long: "Without an argument, print this session's browser target.\n\n" +
-			"panel   Orchestrator's Browser panel (the default).\n" +
-			"chrome  Your own Google Chrome through the Orchestrator Browser Bridge extension.\n" +
+			"panel   Delegient's Browser panel (the default).\n" +
+			"chrome  Your own Google Chrome through the Delegient Browser Bridge extension.\n" +
 			"        The first command asks you in Chrome to allow this session; the session\n" +
-			"        then works only in its own Orchestrator tab group.",
+			"        then works only in its own Delegient tab group.",
 		Args: atMostOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			actionArgs := map[string]any{}
@@ -65,9 +65,9 @@ func newBrowserTargetCommand(ctx *commandContext, jsonOutput *bool) *cobra.Comma
 			if connected {
 				state = "connected"
 			}
-			label := "Orchestrator Browser panel"
+			label := "Delegient Browser panel"
 			if target == "chrome" {
-				label = "your Chrome (Orchestrator Browser Bridge)"
+				label = "your Chrome (Delegient Browser Bridge)"
 			}
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Browser target: %s, %s\n", label, state)
 			if err == nil && target == "chrome" && !connected {
@@ -105,9 +105,9 @@ func newBrowserChromeCommand(ctx *commandContext, jsonOutput *bool) *cobra.Comma
 	})
 	cmd.AddCommand(&cobra.Command{
 		Use:   "setup",
-		Short: "Install the Orchestrator Browser Bridge extension files and register Orchestrator with Chrome",
-		Long: "Installs the unpacked Orchestrator Browser Bridge extension under the\n" +
-			"Delegient data directory and registers Orchestrator's native messaging host\n" +
+		Short: "Install the Delegient Browser Bridge extension files and register Delegient with Chrome",
+		Long: "Installs the unpacked Delegient Browser Bridge extension under the\n" +
+			"Delegient data directory and registers Delegient's native messaging host\n" +
 			"with each Chrome channel in use. This writes one small manifest file in Chrome's\n" +
 			"NativeMessagingHosts directory (on Windows, a registry value). Then load the\n" +
 			"extension in chrome://extensions.",
@@ -116,7 +116,7 @@ func newBrowserChromeCommand(ctx *commandContext, jsonOutput *bool) *cobra.Comma
 	})
 	cmd.AddCommand(&cobra.Command{
 		Use:   "remove",
-		Short: "Unregister Orchestrator from Chrome and delete the installed extension files",
+		Short: "Unregister Delegient from Chrome and delete the installed extension files",
 		Args:  noArgs,
 		RunE:  run(http.MethodDelete),
 	})
@@ -127,7 +127,7 @@ func writeBrowserChromeStatus(out io.Writer, status browserChromeStatusDTO, meth
 	var b strings.Builder
 	switch {
 	case method == http.MethodDelete:
-		b.WriteString("Chrome mode removed. Also remove \"Orchestrator Browser Bridge\" in chrome://extensions.\n")
+		b.WriteString("Chrome mode removed. Also remove \"Delegient Browser Bridge\" in chrome://extensions.\n")
 	case status.Enabled:
 		b.WriteString("Chrome mode: set up\n")
 	default:
@@ -150,7 +150,7 @@ func writeBrowserChromeStatus(out io.Writer, status browserChromeStatusDTO, meth
 	}
 	if method != http.MethodDelete && status.Enabled {
 		if !status.ExtensionBundled {
-			b.WriteString("The extension bundle is missing from this Orchestrator build.\n")
+			b.WriteString("The extension bundle is missing from this Delegient build.\n")
 		} else if !status.Connected {
 			fmt.Fprintf(&b, "\nTo finish in Chrome:\n"+
 				"  1. Open chrome://extensions and turn on Developer mode.\n"+
@@ -169,7 +169,7 @@ func newBrowserHostCommand() *cobra.Command {
 	var endpoint string
 	cmd := &cobra.Command{
 		Use:    "browser-host",
-		Short:  "Chrome native messaging host for the Orchestrator Browser Bridge (internal)",
+		Short:  "Chrome native messaging host for the Delegient Browser Bridge (internal)",
 		Hidden: true,
 		// Chrome appends the caller origin (and --parent-window on Windows).
 		Args:               cobra.ArbitraryArgs,

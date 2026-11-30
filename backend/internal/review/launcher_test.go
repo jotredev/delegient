@@ -179,7 +179,7 @@ func TestLauncherSpawnPinsPATHToAOExecutable(t *testing.T) {
 
 	parts := strings.Split(rt.createCfg.Env["PATH"], string(os.PathListSeparator))
 	if len(parts) < 2 || parts[0] != aoDir || parts[1] != "/reviewer/bin" {
-		t.Fatalf("reviewer PATH = %q, want AO dir before adapter PATH", rt.createCfg.Env["PATH"])
+		t.Fatalf("reviewer PATH = %q, want Delegient dir before adapter PATH", rt.createCfg.Env["PATH"])
 	}
 	if env := rt.createCfg.Env; runtime.GOOS != "windows" && (env["DELEGIENT_PATH_PIN"] != aoDir || env["ZDOTDIR"] == "" || env["BASH_ENV"] == "") {
 		t.Fatalf("reviewer env = %v, want the login-shell re-pin for %s", env, aoDir)
@@ -213,10 +213,10 @@ func TestLauncherSpawnCreatesAOShimWhenExecutableIsNotNamedAO(t *testing.T) {
 	}
 	shim, err := os.ReadFile(shimPath)
 	if err != nil {
-		t.Fatalf("read AO shim: %v", err)
+		t.Fatalf("read Delegient shim: %v", err)
 	}
 	if !strings.Contains(string(shim), exe) {
-		t.Fatalf("AO shim = %q, want executable %q", shim, exe)
+		t.Fatalf("Delegient shim = %q, want executable %q", shim, exe)
 	}
 }
 
@@ -247,7 +247,7 @@ func TestLauncherSpawnWarnsWhenPATHPinAndShimFail(t *testing.T) {
 		t.Fatalf("PATH = %q, want original reviewer PATH", rt.createCfg.Env["PATH"])
 	}
 	warning := rt.createCfg.Env[EnvAOCommandWarning]
-	if !strings.Contains(warning, "PATH pin failed") || !strings.Contains(warning, "Orchestrator shim fallback failed") || !strings.Contains(warning, "executable unavailable") {
+	if !strings.Contains(warning, "PATH pin failed") || !strings.Contains(warning, "Delegient shim fallback failed") || !strings.Contains(warning, "executable unavailable") {
 		t.Fatalf("%s = %q, want combined PATH/shim warning", EnvAOCommandWarning, warning)
 	}
 }
@@ -729,7 +729,7 @@ func TestLauncherRestoreTerminalStartsIdlePane(t *testing.T) {
 		"verdict: changes_requested",
 		"GitHub review: 484",
 		"Fix the restore path.",
-		"Wait for Orchestrator to send the next review task",
+		"Wait for Delegient to send the next review task",
 	} {
 		if !strings.Contains(reviewer.gotInv.Prompt, want) {
 			t.Fatalf("restore prompt missing %q: %q", want, reviewer.gotInv.Prompt)
@@ -792,7 +792,7 @@ func TestLauncherRestoreTerminalUsesReviewerRestoreCommandWhenAvailable(t *testi
 	}
 	parts := strings.Split(rt.createCfg.Env["PATH"], string(os.PathListSeparator))
 	if len(parts) < 2 || parts[0] != aoDir || parts[1] != "/restore/bin" {
-		t.Fatalf("restore PATH = %q, want AO dir before restore command PATH", rt.createCfg.Env["PATH"])
+		t.Fatalf("restore PATH = %q, want Delegient dir before restore command PATH", rt.createCfg.Env["PATH"])
 	}
 	if rt.createCfg.Env[EnvRunFile] != runFile {
 		t.Fatalf("restore %s = %q, want %q", EnvRunFile, rt.createCfg.Env[EnvRunFile], runFile)
@@ -1966,7 +1966,7 @@ func TestDeferredCodexTerminalDispatchesTaskOnlyOnNotify(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, arg := range rt.createCfg.Argv {
-		if strings.Contains(arg, "Read and follow the AO review task") {
+		if strings.Contains(arg, "Read and follow the Delegient review task") {
 			t.Fatal("deferred replacement received task in argv")
 		}
 	}
@@ -1976,7 +1976,7 @@ func TestDeferredCodexTerminalDispatchesTaskOnlyOnNotify(t *testing.T) {
 	if err := l.Notify(context.Background(), result.HandleID, spec); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(rt.sentMsg, "Read and follow the AO review task") {
+	if !strings.Contains(rt.sentMsg, "Read and follow the Delegient review task") {
 		t.Fatal("notification omitted review task")
 	}
 }

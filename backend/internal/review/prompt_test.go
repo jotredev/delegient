@@ -21,7 +21,7 @@ func TestReviewTextsIncludesMultiPRQueue(t *testing.T) {
 
 	prompt, _ := reviewTexts(spec)
 	for _, want := range []string{
-		"AO created 2 review tasks",
+		"Delegient created 2 review tasks",
 		"Review every queued PR and record a result for each one",
 		"Complete every review task in the queue autonomously",
 		"Do not ask the user whether to continue to the next PR",

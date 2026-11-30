@@ -79,7 +79,7 @@ func TestTerminateNativeSessionSafety(t *testing.T) {
 		{name: "malformed list", nativeID: "native-7", listOutput: `{`, wantList: true, wantErr: "decode session list"},
 		{name: "list failure", nativeID: "native-7", listErr: errors.New("daemon unavailable"), wantList: true, wantErr: "list live sessions"},
 		{name: "stop failure", nativeID: "native-7", listOutput: `{"sessions":[{"sessionId":"native-7","activeSessionId":"active-7"}]}`, stopErr: errors.New("refused"), wantList: true, wantStop: true, wantErr: "stop active session"},
-		{name: "blank AO id", nativeID: "   ", listOutput: `not consulted`},
+		{name: "blank Delegient id", nativeID: "   ", listOutput: `not consulted`},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {

@@ -81,7 +81,7 @@ func TestReleasedTauTUIConformance(t *testing.T) {
 			}
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, "data: {\"id\":\"ao-response\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"test\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"AO fake response\"},\"finish_reason\":null}]}\n\n")
+		_, _ = io.WriteString(w, "data: {\"id\":\"ao-response\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"test\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":\"Delegient fake response\"},\"finish_reason\":null}]}\n\n")
 		if flusher, ok := w.(http.Flusher); ok {
 			flusher.Flush()
 		}
@@ -103,7 +103,7 @@ func TestReleasedTauTUIConformance(t *testing.T) {
 	writeConformanceFile(t, filepath.Join(tauHome, "catalog.toml"), fmt.Sprintf(`schema_version = 1
 [[providers]]
 name = "ao"
-display_name = "AO local fixture"
+display_name = "Delegient local fixture"
 kind = "openai-compatible"
 base_url = %q
 docs_url = "https://example.invalid/ao-conformance"
@@ -168,7 +168,7 @@ max_tokens = 1024
 	if accepted.Payload.Prompt != initialTask {
 		t.Fatalf("native accepted task changed: %q", accepted.Payload.Prompt)
 	}
-	if stopped := waitConformanceEvent(t, hookLog, "stop", 1, first); stopped.Payload.LastAssistantMessage != "AO fake response" {
+	if stopped := waitConformanceEvent(t, hookLog, "stop", 1, first); stopped.Payload.LastAssistantMessage != "Delegient fake response" {
 		t.Fatalf("native stop final answer = %q", stopped.Payload.LastAssistantMessage)
 	}
 	first.stop() // SIGKILL: prove restore does not rely on a graceful quit hook.

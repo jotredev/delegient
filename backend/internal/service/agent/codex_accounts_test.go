@@ -359,7 +359,7 @@ func TestCheckingReconciliationKeepsLastMatchedAccountVisibleWithoutUsingGlobalH
 func TestNativeLoginTerminalUsesOnePrivatePendingHomeAndNoName(t *testing.T) {
 	manager := newTestCodexAccountManager(t, nil, nil)
 	manager.newID = func() string { return "b60a377d-da68-4a61-86f2-f31f04c571f2" }
-	manager.executable = func() (string, error) { return "/Applications/AO.app/Contents/MacOS/ao", nil }
+	manager.executable = func() (string, error) { return "/Applications/Delegient.app/Contents/MacOS/ao", nil }
 	terminal := &fakeCodexLoginTerminal{result: shellterm.ShellTerminal{HandleID: "shellterm-login-1", Title: "Add Codex account"}}
 	manager.terminal = terminal
 	started, err := manager.openLoginTerminal(context.Background(), "")
@@ -373,7 +373,7 @@ func TestNativeLoginTerminalUsesOnePrivatePendingHomeAndNoName(t *testing.T) {
 		t.Fatalf("terminal opens = %d", len(terminal.opened))
 	}
 	opened := terminal.opened[0]
-	if !slices.Equal(opened.Argv, []string{"/Applications/AO.app/Contents/MacOS/ao", "codex-login", "--executable", "/test/bin/codex"}) {
+	if !slices.Equal(opened.Argv, []string{"/Applications/Delegient.app/Contents/MacOS/ao", "codex-login", "--executable", "/test/bin/codex"}) {
 		t.Fatalf("argv = %#v", opened.Argv)
 	}
 	home := opened.Env["CODEX_HOME"]
@@ -385,7 +385,7 @@ func TestNativeLoginTerminalUsesOnePrivatePendingHomeAndNoName(t *testing.T) {
 func TestCachedCodexAccountsProjectsOnlySafeActiveLoginMetadata(t *testing.T) {
 	manager := newTestCodexAccountManager(t, nil, nil)
 	manager.newID = func() string { return "b60a377d-da68-4a61-86f2-f31f04c571f2" }
-	manager.executable = func() (string, error) { return "/Applications/AO.app/Contents/MacOS/ao-private", nil }
+	manager.executable = func() (string, error) { return "/Applications/Delegient.app/Contents/MacOS/ao-private", nil }
 	createdAt := time.Date(2026, time.September, 2, 10, 30, 0, 0, time.UTC)
 	terminal := &fakeCodexLoginTerminal{result: shellterm.ShellTerminal{
 		HandleID: "shellterm-login-safe", WorkingDir: "/private/login-home", Title: "Add Codex account", CreatedAt: createdAt,

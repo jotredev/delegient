@@ -302,7 +302,7 @@ func TestValidateProjectImportRootWithOriginAndChildReposWarnsProjectImport(t *t
 	if result.Warning == "" {
 		t.Fatal("warning = empty, want project import warning")
 	}
-	if got, want := result.Warning, "Selected folder has direct child repositories, but because the root repository already has an origin remote Orchestrator will import it as a project, not a workspace."; got != want {
+	if got, want := result.Warning, "Selected folder has direct child repositories, but because the root repository already has an origin remote Delegient will import it as a project, not a workspace."; got != want {
 		t.Fatalf("warning = %q, want %q", got, want)
 	}
 }
@@ -441,7 +441,7 @@ func TestPrepareGitProjectImportCreatesPublicGitHubRepository(t *testing.T) {
 	if out, err := exec.Command("git", "init", "-b", "main", root).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v (%s)", err, out)
 	}
-	if out, err := exec.Command("git", "-C", root, "-c", "user.email=ao@example.com", "-c", "user.name=AO Test", "commit", "--allow-empty", "-m", "initial").CombinedOutput(); err != nil {
+	if out, err := exec.Command("git", "-C", root, "-c", "user.email=ao@example.com", "-c", "user.name=Delegient Test", "commit", "--allow-empty", "-m", "initial").CombinedOutput(); err != nil {
 		t.Fatalf("git commit: %v (%s)", err, out)
 	}
 	var gotDir string
@@ -1082,7 +1082,7 @@ func gitRepoWithCommitWithOrigin(t *testing.T, dir, origin string) string {
 	if out, err := exec.Command("git", "init", "-b", "main", dir).CombinedOutput(); err != nil {
 		t.Fatalf("git init: %v (%s)", err, out)
 	}
-	if out, err := exec.Command("git", "-C", dir, "-c", "user.email=ao@example.com", "-c", "user.name=AO Test", "commit", "--allow-empty", "-m", "initial").CombinedOutput(); err != nil {
+	if out, err := exec.Command("git", "-C", dir, "-c", "user.email=ao@example.com", "-c", "user.name=Delegient Test", "commit", "--allow-empty", "-m", "initial").CombinedOutput(); err != nil {
 		t.Fatalf("git commit: %v (%s)", err, out)
 	}
 	if origin != "" {

@@ -256,7 +256,7 @@ func TestPrivateImportRemapsOnlyHeaderAndReusesLaterTurns(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.Write(importTestEvent(4, "user/message", importTestUser("later AO turn", "user"), "append")); err != nil {
+	if _, err := f.Write(importTestEvent(4, "user/message", importTestUser("later Delegient turn", "user"), "append")); err != nil {
 		t.Fatal(err)
 	}
 	if err := f.Close(); err != nil {
@@ -274,7 +274,7 @@ func TestPrivateImportRemapsOnlyHeaderAndReusesLaterTurns(t *testing.T) {
 		t.Fatalf("retry=%+v,%v", retry, err)
 	}
 	preparedArchive, err = ReadImportArchive(ctx, ref.ConfigDir, ref.TranscriptPath)
-	if err != nil || len(preparedArchive.Messages) != 3 || preparedArchive.Messages[2].Text != "later AO turn" {
+	if err != nil || len(preparedArchive.Messages) != 3 || preparedArchive.Messages[2].Text != "later Delegient turn" {
 		t.Fatalf("lost later turn: %+v,%v", preparedArchive, err)
 	}
 	if err := p.PrepareRuntimeLaunch(ctx, ports.WorkspaceHookConfig{ImportConfigDir: ref.ConfigDir, NativeSessionID: ref.NativeSessionID, WorkspacePath: r.LaunchCWD, Env: map[string]string{"DSH_HOME": ref.ConfigDir}}); err != nil {

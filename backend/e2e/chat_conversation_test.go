@@ -354,7 +354,7 @@ func TestChatApprovalRoundTrip(t *testing.T) {
 		"/sessions/"+session+"/conversation/approvals/"+approval.RequestID+"/resolve",
 		map[string]any{"decisionId": "definitely-not-a-real-decision"})
 	if status < 400 {
-		t.Errorf("AO accepted a decision the provider never offered (status %d)", status)
+		t.Errorf("Delegient accepted a decision the provider never offered (status %d)", status)
 	} else if body.Code == "" {
 		t.Errorf("refusal carried no error code: %+v", body)
 	}

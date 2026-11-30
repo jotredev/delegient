@@ -107,7 +107,7 @@ func TestScanOffersOpenCodeWithReadableHistory(t *testing.T) {
 	root, db := newOpenCodeStore(t)
 	project := t.TempDir()
 	addSession(t, db, "ses_deferred", "", project, "Deferred import", 9000, nil)
-	addMessage(t, db, "ses_deferred", "msg_deferred", "user", 1000, "text:keep tools in AO")
+	addMessage(t, db, "ses_deferred", "msg_deferred", "user", 1000, "text:keep tools in Delegient")
 	svc := New(&importStore{projects: []domain.ProjectRecord{{ID: "repo", Path: project}}}, "", chatSupported)
 	svc.roots = map[domain.AgentHarness]string{domain.HarnessOpenCode: root}
 	svc.now = func() time.Time { return time.UnixMilli(9000).Add(time.Hour) }

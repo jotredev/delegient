@@ -491,7 +491,7 @@ func probeNativeVersion(ctx context.Context, path string) (ok bool, reason strin
 		// checkout with edited tracked files (locales, chrome) still prints
 		// it. Refuse when git reports such edits.
 		if root := launcherSourceRoot(path); root != "" && !sourceUnmodified(ctx, root) {
-			return false, fmt.Sprintf("source checkout %s is modified or its state could not be verified with git; Orchestrator qualifies only unmodified releases", root), false
+			return false, fmt.Sprintf("source checkout %s is modified or its state could not be verified with git; Delegient qualifies only unmodified releases", root), false
 		}
 		return true, "", false
 	}
@@ -507,7 +507,7 @@ func probeNativeVersion(ctx context.Context, path string) (ok bool, reason strin
 	if err != nil {
 		return false, fmt.Sprintf("version probe failed (%v): %q", err, firstLine), false
 	}
-	return false, fmt.Sprintf("version banner %q is not a Hermes release line Orchestrator has qualified", firstLine), false
+	return false, fmt.Sprintf("version banner %q is not a Hermes release line Delegient has qualified", firstLine), false
 }
 
 // qualifiedReleaseLines are the major.minor release lines whose composer,
@@ -782,7 +782,7 @@ func (*Plugin) GetConfigSpec(ctx context.Context) (ports.ConfigSpec, error) {
 }
 func validate(cfg ports.LaunchConfig) error {
 	if len(cfg.AllowedTools)+len(cfg.DisallowedTools) > 0 {
-		return fmt.Errorf("hermes: Orchestrator tool allow/deny restrictions are unsupported")
+		return fmt.Errorf("hermes: Delegient tool allow/deny restrictions are unsupported")
 	}
 	return nil
 }
@@ -1254,7 +1254,7 @@ func refuseEnglishLocaleOverrides(home string, cfg ports.WorkspaceHookConfig) er
 		if bundled = pyStrip(bundled); bundled != "" {
 			path, ok := childPath(bundled)
 			if st, err := os.Stat(path); !ok || err == nil && st.IsDir() {
-				return fmt.Errorf("hermes: HERMES_BUNDLED_LOCALES replaces the English terminal chrome Orchestrator reads; unset it for Orchestrator-managed sessions")
+				return fmt.Errorf("hermes: HERMES_BUNDLED_LOCALES replaces the English terminal chrome Delegient reads; unset it for Delegient-managed sessions")
 			}
 		}
 	}
@@ -1286,7 +1286,7 @@ func refuseEnglishLocaleOverrides(home string, cfg ports.WorkspaceHookConfig) er
 		entries, _ := os.ReadDir(dir)
 		for _, entry := range entries {
 			if englishLocaleFile.MatchString(entry.Name()) && !entry.IsDir() {
-				return fmt.Errorf("hermes: %s rewords the English terminal chrome Orchestrator reads; remove or rename it for Orchestrator-managed sessions", filepath.Join(dir, entry.Name()))
+				return fmt.Errorf("hermes: %s rewords the English terminal chrome Delegient reads; remove or rename it for Delegient-managed sessions", filepath.Join(dir, entry.Name()))
 			}
 		}
 	}
@@ -1351,7 +1351,7 @@ func refuseSecretSources(config map[string]any) error {
 			continue
 		}
 		if override, isBool := yaml11Bool(source["override_existing"]); !isBool || override {
-			return fmt.Errorf("hermes: secret source %q may override the language and instructions Orchestrator sets; set override_existing: false for it", name)
+			return fmt.Errorf("hermes: secret source %q may override the language and instructions Delegient sets; set override_existing: false for it", name)
 		}
 	}
 	return nil
@@ -1368,13 +1368,13 @@ func refuseDotenvOverrides(envFile string) error {
 		}
 		switch key := guardedEnvName(binding.key); key {
 		case "HERMES_EPHEMERAL_SYSTEM_PROMPT":
-			return fmt.Errorf("hermes: %s in %s would replace Orchestrator's standing instructions; move it to agent.system_prompt in config.yaml", key, envFile)
+			return fmt.Errorf("hermes: %s in %s would replace Delegient's standing instructions; move it to agent.system_prompt in config.yaml", key, envFile)
 		case "HERMES_LANGUAGE":
-			return fmt.Errorf("hermes: %s in %s would change the terminal chrome Orchestrator reads; set display.language in config.yaml instead", key, envFile)
+			return fmt.Errorf("hermes: %s in %s would change the terminal chrome Delegient reads; set display.language in config.yaml instead", key, envFile)
 		case "HERMES_BUNDLED_LOCALES":
-			return fmt.Errorf("hermes: %s in %s would replace the English terminal chrome Orchestrator reads", key, envFile)
+			return fmt.Errorf("hermes: %s in %s would replace the English terminal chrome Delegient reads", key, envFile)
 		case "HERMES_HOME", "HERMES_MANAGED_DIR":
-			return fmt.Errorf("hermes: %s in %s would move Hermes away from the configuration Orchestrator checked; set it in Orchestrator's environment instead", key, envFile)
+			return fmt.Errorf("hermes: %s in %s would move Hermes away from the configuration Delegient checked; set it in Delegient's environment instead", key, envFile)
 		}
 	}
 	return nil
@@ -1602,7 +1602,7 @@ func (p *Plugin) GetRestoreCommand(ctx context.Context, cfg ports.RestoreConfig)
 	}
 	title, err := sessionTitle(cfg.DataDir, cfg.Session.ID)
 	if err != nil {
-		return nil, false, fmt.Errorf("hermes: Orchestrator native session title unavailable: %w", err)
+		return nil, false, fmt.Errorf("hermes: Delegient native session title unavailable: %w", err)
 	}
 	nativeID, err := p.titledSessionID(ctx, cfg.DataDir, cfg.Session.ID, title)
 	if err != nil {
@@ -1847,7 +1847,7 @@ func (*Plugin) ExitDetectionMode() ports.AgentExitDetectionMode {
 func (p *Plugin) ValidateTerminalMessage(screen, _ string) error {
 	state, ok := p.DetectTerminalActivity(screen)
 	if !ok || state != domain.ActivityIdle {
-		return fmt.Errorf("hermes: ordinary Orchestrator sends require the current empty native composer; enter approval decisions directly in the terminal")
+		return fmt.Errorf("hermes: ordinary Delegient sends require the current empty native composer; enter approval decisions directly in the terminal")
 	}
 	return nil
 }

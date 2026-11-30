@@ -16,7 +16,7 @@ import (
 	browsersvc "github.com/aoagents/agent-orchestrator/backend/internal/service/browser"
 )
 
-const browserCapabilityHeader = "X-AO-Browser-Capability"
+const browserCapabilityHeader = "X-Delegient-Browser-Capability"
 
 var browserTelemetryActions = map[string]struct{}{
 	"open": {}, "snapshot": {}, "act": {}, "click": {}, "dblclick": {}, "focus": {}, "fill": {}, "type": {}, "press": {},

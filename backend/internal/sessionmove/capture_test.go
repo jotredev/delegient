@@ -182,7 +182,7 @@ func TestCaptureWithoutIdentityAndWithSigningOn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := g(t, f.src, "log", "-1", "--format=%an <%ae> %G?", c.Commit); got != "AO <ao@localhost> N" {
+	if got := g(t, f.src, "log", "-1", "--format=%an <%ae> %G?", c.Commit); got != "Delegient <ao@localhost> N" {
 		t.Fatalf("author and signature = %q", got)
 	}
 }

@@ -140,7 +140,7 @@ func TestImportOwnedElsewhereUsesProviderOwnership(t *testing.T) {
 	claude.Metadata.WorkspacePath = "/ao/worktrees/mer-1"
 	register(owner.Process.Pid, "/ao/worktrees/mer-1/sub")
 	if importOwnedElsewhere(ctx, claude) {
-		t.Fatal("AO's own earlier launch was treated as another owner")
+		t.Fatal("Delegient's own earlier launch was treated as another owner")
 	}
 	register(owner.Process.Pid, "/source")
 	_ = owner.Process.Kill()

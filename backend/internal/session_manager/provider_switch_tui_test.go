@@ -199,7 +199,7 @@ func (a runtimeAuthSwitchTarget) AuthStatusForRuntime(_ context.Context, dataDir
 func TestPreflightTUISwitchTargetAcceptsAOSavedLogin(t *testing.T) {
 	target := runtimeAuthSwitchTarget{dataDir: "/daemon/data"}
 	if err := preflightTUISwitchTarget(context.Background(), domain.HarnessClaudeCode, target, "/daemon/data"); err != nil {
-		t.Fatalf("preflight refused a target signed in through an AO-saved login: %v", err)
+		t.Fatalf("preflight refused a target signed in through a Delegient-saved login: %v", err)
 	}
 	if err := preflightTUISwitchTarget(context.Background(), domain.HarnessClaudeCode, target, ""); !errors.Is(err, ports.ErrAgentAuthRequired) {
 		t.Fatalf("preflight without a data directory = %v, want the native sign-in refusal", err)

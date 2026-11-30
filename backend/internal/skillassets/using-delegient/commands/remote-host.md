@@ -1,7 +1,7 @@
 # delegient remote-host
 
 Turn this machine into a remote host that the user's other devices can use, and
-link it to their Orchestrator account so it shows up on every desktop and phone signed in
+link it to their Delegient account so it shows up on every desktop and phone signed in
 to that account.
 
 ## Syntax
@@ -24,7 +24,7 @@ delegient remote-host require-device-credentials on|off
 | `status` | Show the host ID, addresses, and whether the address is fixed. `--show-password` also prints the pairing password. |
 | `enable` | Turn on the authenticated remote listener. `--tunnel-only` serves it only through a Cloudflare tunnel. Prints a one-time pairing code. |
 | `disable` | Turn off remote access. Sessions keep running. |
-| `link` | Print a sign-in link and a QR code, wait up to 5 minutes for the user to sign in from any device, then add this machine to their Orchestrator account with a fixed `https://h-….useao.dev` address. Turns on tunnel-only remote access if it is off, and adds a Cloudflare tunnel to a LAN-only listener. Safe to run again: the same account keeps its credential and the name it set, unless `--label` gives a new one. |
+| `link` | Print a sign-in link and a QR code, wait up to 5 minutes for the user to sign in from any device, then add this machine to their Delegient account with a fixed `https://h-….useao.dev` address. Turns on tunnel-only remote access if it is off, and adds a Cloudflare tunnel to a LAN-only listener. Safe to run again: the same account keeps its credential and the name it set, unless `--label` gives a new one. |
 
 | `pair` | Print the address and a one-time pairing code. One device can use the code, within 10 minutes; it gets its own token. |
 | `devices` | List what can reach this machine: devices with their own token, phones still on the pairing password, and the linked account's devices as one shared row. |
@@ -59,7 +59,7 @@ non-root user with `sudo`. No inbound ports.
    step 2 command without `ssh USER@HOST` to run in their own SSH session, then
    continue at step 3.
 
-2. Install Orchestrator and its service. With no terminal the installer skips sign-in and
+2. Install Delegient and its service. With no terminal the installer skips sign-in and
    prints pairing details; do not repeat its `Pairing code:` line. `pipefail` makes
    a failed download exit non-zero:
 
@@ -113,7 +113,7 @@ while its window is open.
 
 | Symptom | Fix |
 |---|---|
-| Not listed on the user's desktop | The Orchestrator window must be open and signed in to the same account. On the host, `status` shows `Fixed address`. |
+| Not listed on the user's desktop | The Delegient window must be open and signed in to the same account. On the host, `status` shows `Fixed address`. |
 | Listed but does not connect, on a desktop that paired by hand earlier | The host's password changed since. The user removes the host in **Settings → Remote hosts**; it comes back with the account's credential within 30 seconds. |
 | Link expired | Run `delegient remote-host link` again. |
 

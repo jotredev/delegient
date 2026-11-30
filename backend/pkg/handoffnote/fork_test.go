@@ -14,7 +14,7 @@ func TestBuildForAForkNamesTheOriginal(t *testing.T) {
 		FullHistory: "Run `delegient session history app-7` to read the original session's conversation in full.",
 	})
 	for _, want := range []string{
-		`forked from Orchestrator session app-7 ("Importer")`,
+		`forked from Delegient session app-7 ("Importer")`,
 		"copied as text",
 		"Forked at:",
 		"## Earlier history\nRun `delegient session history app-7`",

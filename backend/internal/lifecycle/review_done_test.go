@@ -127,7 +127,7 @@ func TestReviewDoneNotice_ApprovedWithoutInlineComments(t *testing.T) {
 		t.Fatalf("want one done message, got %d: %v", len(msg.msgs), msg.msgs)
 	}
 	assertContains(t, msg.msgs[0],
-		"AO review done: approved",
+		"Delegient review done: approved",
 		"PR: "+donePR,
 		"Reviewed commit: abc123",
 		"Reviewer: codex (model gpt-5.5)",
@@ -168,8 +168,8 @@ func TestReviewDoneNotice_FailedAndCancelledSendImmediately(t *testing.T) {
 	if len(msg.msgs) != 2 {
 		t.Fatalf("want two done messages, got %v", msg.msgs)
 	}
-	assertContains(t, msg.msgs[0], "AO review done: failed", "Run: run-f", "Reason: reviewer exited before submitting a result")
-	assertContains(t, msg.msgs[1], "AO review done: cancelled", "Run: run-c", "Reason: cancelled by user")
+	assertContains(t, msg.msgs[0], "Delegient review done: failed", "Run: run-f", "Reason: reviewer exited before submitting a result")
+	assertContains(t, msg.msgs[1], "Delegient review done: cancelled", "Run: run-c", "Reason: cancelled by user")
 	for _, m := range msg.msgs {
 		if strings.Contains(m, "Inline comments") {
 			t.Fatalf("failed/cancelled notice reported inline comments:\n%s", m)
@@ -680,7 +680,7 @@ func TestReviewCompletionGoesToRequesterEvenAfterFeedback(t *testing.T) {
 	}
 	m.SweepReviewDoneNotices(ctx)
 	m.SweepReviewDoneNotices(ctx)
-	if len(msg.msgs) != 1 || msg.ids[0] != "orchestrator" || !strings.Contains(msg.msgs[0], "AO review done: changes requested") || strings.Contains(msg.msgs[0], run.Body) {
+	if len(msg.msgs) != 1 || msg.ids[0] != "orchestrator" || !strings.Contains(msg.msgs[0], "Delegient review done: changes requested") || strings.Contains(msg.msgs[0], run.Body) {
 		t.Fatalf("unexpected requester notices: %v", msg.msgs)
 	}
 }
@@ -723,7 +723,7 @@ func TestReviewDoneChangesRequestedBeforeSCMObservation(t *testing.T) {
 			m.SweepReviewDoneNotices(ctx)
 			var done []string
 			for _, message := range msg.msgs {
-				if strings.HasPrefix(message, "AO review done:") {
+				if strings.HasPrefix(message, "Delegient review done:") {
 					done = append(done, message)
 				}
 			}

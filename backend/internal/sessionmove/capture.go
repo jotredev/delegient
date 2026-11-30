@@ -379,8 +379,8 @@ func identityEnv(ctx context.Context, wt string) []string {
 		}
 	}
 	return []string{
-		"GIT_AUTHOR_NAME=AO", "GIT_AUTHOR_EMAIL=ao@localhost",
-		"GIT_COMMITTER_NAME=AO", "GIT_COMMITTER_EMAIL=ao@localhost",
+		"GIT_AUTHOR_NAME=Delegient", "GIT_AUTHOR_EMAIL=ao@localhost",
+		"GIT_COMMITTER_NAME=Delegient", "GIT_COMMITTER_EMAIL=ao@localhost",
 	}
 }
 

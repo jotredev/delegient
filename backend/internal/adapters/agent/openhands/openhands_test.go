@@ -247,7 +247,7 @@ func TestHooksInstallIdempotentAndUninstall(t *testing.T) {
 	groups := hookGroups(t, readHooks(t, hooksPath(ws)))
 	for _, spec := range managedHooks {
 		if len(groups[spec.Event]) != 1 || len(groups[spec.Event][0].Hooks) != 1 {
-			t.Fatalf("%s = %+v, want one AO hook", spec.Event, groups[spec.Event])
+			t.Fatalf("%s = %+v, want one Delegient hook", spec.Event, groups[spec.Event])
 		}
 		hook := groups[spec.Event][0].Hooks[0]
 		if hook.Command != spec.Command || hook.Timeout != hookTimeout {
@@ -282,10 +282,10 @@ func TestHooksMigrateDirectFormat(t *testing.T) {
 	}
 	stop := hookGroups(t, top)["Stop"]
 	if len(stop) != 2 || stop[0].Hooks[0].Command != "user-stop.sh" || stop[0].Hooks[0].Timeout != 300 {
-		t.Fatalf("Stop = %+v, want user group first then AO", stop)
+		t.Fatalf("Stop = %+v, want user group first then Delegient", stop)
 	}
 	if stop[1].Hooks[0].Command != hookCommandPrefix+"stop" {
-		t.Fatalf("AO stop hook = %+v", stop[1])
+		t.Fatalf("Delegient stop hook = %+v", stop[1])
 	}
 
 	// Uninstall leaves the user's hook in the migrated form.

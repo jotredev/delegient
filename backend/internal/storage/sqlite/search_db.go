@@ -220,7 +220,7 @@ var createSearchSchema = []string{
 	// activity, a transcript record, a session title, a path list.
 	`CREATE TABLE session_search_docs (
     id          INTEGER PRIMARY KEY,
-    -- source_key identifies the unit's origin: 'chat:<sessionId>' for AO Chat,
+    -- source_key identifies the unit's origin: 'chat:<sessionId>' for Delegient Chat,
     -- 'native:<harness>:<sessionId>' for a provider transcript.
     source_key  TEXT NOT NULL,
     -- doc_key is stable within its source: a message id, an activity id, a

@@ -43,7 +43,7 @@ func (f *fakeSystemd) run(_ context.Context, name string, args ...string) ([]byt
 		return nil, nil
 	case "journalctl":
 		if args[1] != "_SYSTEMD_INVOCATION_ID=4b1d" {
-			return []byte("Updated Orchestrator host to 0.14.0\n"), nil
+			return []byte("Updated Delegient host to 0.14.0\n"), nil
 		}
 		return []byte(f.log), nil
 	}
@@ -60,7 +60,7 @@ func TestStatus(t *testing.T) {
 		t.Fatalf("unsupported status = %+v", got)
 	}
 	for state, want := range map[string]State{"active": StateUpdating, "activating": StateUpdating, "inactive": StateIdle, "": StateIdle, "failed": StateFailed} {
-		f := &fakeSystemd{state: state, log: "Downloading Orchestrator release: v0.15.1\nRelease SHA-256 mismatch.\n"}
+		f := &fakeSystemd{state: state, log: "Downloading Delegient release: v0.15.1\nRelease SHA-256 mismatch.\n"}
 		got := updater(f, "0.15.0", nil).Status(ctx)
 		if !got.Supported || got.Method != MethodService || got.State != want {
 			t.Errorf("state %q: got %+v, want %s", state, got, want)

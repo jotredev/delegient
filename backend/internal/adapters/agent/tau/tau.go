@@ -143,14 +143,14 @@ func (p *Plugin) validateRestoreWorkspace(ctx context.Context, binary, id, works
 	}
 	expected, err := os.Stat(workspace)
 	if err != nil {
-		return fmt.Errorf("tau: AO workspace is unavailable: %w", err)
+		return fmt.Errorf("tau: Delegient workspace is unavailable: %w", err)
 	}
 	actual, err := os.Stat(nativeWorkspace)
 	if err != nil {
 		return fmt.Errorf("tau: native session workspace is unavailable: %w", err)
 	}
 	if !expected.IsDir() || !actual.IsDir() || !os.SameFile(expected, actual) {
-		return fmt.Errorf("tau: native session workspace does not match the AO workspace")
+		return fmt.Errorf("tau: native session workspace does not match the Delegient workspace")
 	}
 	return nil
 }
@@ -277,7 +277,7 @@ func (p *Plugin) probe(ctx context.Context, binary string, env map[string]string
 func writeManaged(path, content string) error {
 	if old, err := os.ReadFile(path); err == nil { //nolint:gosec // caller-owned workspace path
 		if !strings.Contains(string(old), managedSentinel) {
-			return fmt.Errorf("tau: refusing to overwrite non-AO file %s", path)
+			return fmt.Errorf("tau: refusing to overwrite non-Delegient file %s", path)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return err

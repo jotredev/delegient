@@ -334,7 +334,7 @@ func TestGetLaunchCommandUsesRequestedNativeSessionID(t *testing.T) {
 		t.Fatalf("command %#v missing requested native session id", cmd)
 	}
 	if contains(cmd, claudeSessionUUID("stable-ao-session")) {
-		t.Fatalf("command %#v used AO-derived id despite explicit native id", cmd)
+		t.Fatalf("command %#v used Delegient-derived id despite explicit native id", cmd)
 	}
 }
 
@@ -724,7 +724,7 @@ func matcherForCommand(groups []hooksjson.MatcherGroup, command string) *string 
 func TestGetRestoreCommandReadsAgentSessionID(t *testing.T) {
 	cmd, ok, err := (&Plugin{resolvedBinary: "claude"}).GetRestoreCommand(context.Background(), ports.RestoreConfig{
 		Permissions: ports.PermissionModeBypassPermissions,
-		Prompt:      "continue from AO",
+		Prompt:      "continue from Delegient",
 		Session: ports.SessionRef{
 			ID:       "sess-r",
 			Metadata: map[string]string{ports.MetadataKeyAgentSessionID: "claude-native-1"},
@@ -734,7 +734,7 @@ func TestGetRestoreCommandReadsAgentSessionID(t *testing.T) {
 		t.Fatalf("restore = (ok=%v, err=%v), want ok", ok, err)
 	}
 	// The hook-captured native id wins over the derived fallback.
-	want := []string{"claude", "--permission-mode", "bypassPermissions", "--settings", bypassNudgeGuard, "--resume", "claude-native-1", "--", "continue from AO"}
+	want := []string{"claude", "--permission-mode", "bypassPermissions", "--settings", bypassNudgeGuard, "--resume", "claude-native-1", "--", "continue from Delegient"}
 	if !reflect.DeepEqual(cmd, want) {
 		t.Fatalf("restore cmd\nwant: %#v\n got: %#v", want, cmd)
 	}
@@ -805,7 +805,7 @@ func TestGetRestoreCommandReappendsSystemPromptFromFile(t *testing.T) {
 
 	cmd, ok, err := (&Plugin{resolvedBinary: "claude"}).GetRestoreCommand(context.Background(), ports.RestoreConfig{
 		Permissions:      ports.PermissionModeBypassPermissions,
-		Prompt:           "continue from AO",
+		Prompt:           "continue from Delegient",
 		SystemPrompt:     "inline fallback",
 		SystemPromptFile: promptFile,
 		Session: ports.SessionRef{
@@ -820,7 +820,7 @@ func TestGetRestoreCommandReappendsSystemPromptFromFile(t *testing.T) {
 		"claude", "--permission-mode", "bypassPermissions", "--settings", bypassNudgeGuard,
 		"--append-system-prompt-file", promptFile,
 		"--resume", "claude-native-1",
-		"--", "continue from AO",
+		"--", "continue from Delegient",
 	}
 	if !reflect.DeepEqual(cmd, want) {
 		t.Fatalf("restore cmd\nwant: %#v\n got: %#v", want, cmd)

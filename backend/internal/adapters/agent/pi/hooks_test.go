@@ -14,11 +14,11 @@ func TestPiExtensionOnlyEndsSessionOnQuit(t *testing.T) {
 	source := piActivityExtensionSource(true)
 	for _, reason := range []string{"reload", "new", "resume", "fork"} {
 		if strings.Contains(source, `event.reason === "`+reason+`"`) {
-			t.Fatalf("session shutdown reason %q must not end the AO session", reason)
+			t.Fatalf("session shutdown reason %q must not end the Delegient session", reason)
 		}
 	}
 	if !strings.Contains(source, `event.reason === "quit"`) {
-		t.Fatal("extension must end the AO session only for quit")
+		t.Fatal("extension must end the Delegient session only for quit")
 	}
 }
 

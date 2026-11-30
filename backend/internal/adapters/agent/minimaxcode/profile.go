@@ -102,7 +102,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 	}
 	if first {
 		if _, err := os.Lstat(target); err == nil {
-			return errors.New("refusing to adopt a non-AO MiniMax profile")
+			return errors.New("refusing to adopt a non-Delegient MiniMax profile")
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -190,7 +190,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 		}
 	}
 	plugin := filepath.Join(target, "plugins", "ao-activity")
-	manifest := []byte(`{"name":"ao-activity","version":"0.0.1","description":"AO session activity and exact-identity guard"}`)
+	manifest := []byte(`{"name":"ao-activity","version":"0.0.1","description":"Delegient session activity and exact-identity guard"}`)
 	if err := hookutil.AtomicWriteFile(filepath.Join(plugin, ".claude-plugin", "plugin.json"), manifest, 0o600); err != nil {
 		return err
 	}
@@ -506,7 +506,7 @@ func (p *Plugin) CleanupWorkspace(ctx context.Context, cfg ports.WorkspaceHookCo
 		return err
 	}
 	if string(b) != profileMarker {
-		return errors.New("refusing to clean a non-AO MiniMax profile")
+		return errors.New("refusing to clean a non-Delegient MiniMax profile")
 	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
@@ -536,7 +536,7 @@ func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHo
 		}
 	}
 	if env["DELEGIENT_SESSION_ID"] != cfg.SessionID || env["DELEGIENT_DATA_DIR"] != cfg.DataDir || !launchIDPattern.MatchString(env["DELEGIENT_RUNTIME_LAUNCH_ID"]) {
-		return errors.New("MiniMax hook routing requires the current AO runtime generation")
+		return errors.New("MiniMax hook routing requires the current Delegient runtime generation")
 	}
 	// Pin the conversation this launch runs: the restored native ID, or empty so
 	// a fresh conversation's SessionStart claims it. Only a real launch reaches
@@ -616,7 +616,7 @@ func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHo
 func requireStandingTransport(profile string) error {
 	marker, err := os.ReadFile(filepath.Join(profile, "ao-standing-transport"))
 	if err != nil || string(marker) != standingTransportMarker {
-		return errors.New("MiniMax legacy identity-append history cannot refresh AO standing instructions; preserve that history and start a new AO conversation")
+		return errors.New("MiniMax legacy identity-append history cannot refresh Delegient standing instructions; preserve that history and start a new Delegient conversation")
 	}
 	return nil
 }

@@ -268,8 +268,8 @@ func vibeManagerOwnedAgentRoot(dataDir, sessionID string) string {
 func vibeAgentTOML(mode ports.PermissionMode, model, promptText string, hasPrompt bool) (string, error) {
 	var b strings.Builder
 	b.WriteString(`agent_type = "agent"` + "\n")
-	b.WriteString(`display_name = "Orchestrator Session"` + "\n")
-	b.WriteString(`description = "Orchestrator-managed session standing instructions."` + "\n")
+	b.WriteString(`display_name = "Delegient Session"` + "\n")
+	b.WriteString(`description = "Delegient-managed session standing instructions."` + "\n")
 	b.WriteString(`safety = "neutral"` + "\n")
 	if hasPrompt {
 		instructions, err := vibeTOMLBasicString(promptText)

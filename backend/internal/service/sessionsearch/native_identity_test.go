@@ -42,7 +42,7 @@ func seedNativeTUI(t *testing.T, store interface {
 		t.Fatalf("CreateSession: %v", err)
 	}
 	if string(session.ID) == nativeID {
-		t.Fatalf("fixture must give the AO session an id other than its native id")
+		t.Fatalf("fixture must give the Delegient session an id other than its native id")
 	}
 	return session
 }

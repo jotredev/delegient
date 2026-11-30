@@ -150,7 +150,7 @@ func createLegacyDatabase(t *testing.T, dir string) {
 }
 
 func TestDatabaseURIPreservesWindowsPaths(t *testing.T) {
-	for _, dir := range []string{`C:\Users\AO\state#one`, `\\server\share\state%23one`} {
+	for _, dir := range []string{`C:\Users\Delegient\state#one`, `\\server\share\state%23one`} {
 		uri := databaseURI(dir)
 		decoded, err := url.PathUnescape(strings.TrimPrefix(uri, "file:"))
 		if err != nil || decoded != filepath.Join(dir, "delegient.db") {

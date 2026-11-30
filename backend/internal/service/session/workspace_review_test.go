@@ -345,7 +345,7 @@ func workspaceChildRepo(t *testing.T, root, name, content string) string {
 	}
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "ao@example.com")
-	runGit(t, dir, "config", "user.name", "AO Tests")
+	runGit(t, dir, "config", "user.name", "Delegient Tests")
 	writeWorkspaceFile(t, dir, "service.go", content)
 	runGit(t, dir, "add", ".")
 	runGit(t, dir, "commit", "-m", "initial "+name)

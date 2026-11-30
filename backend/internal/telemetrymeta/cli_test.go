@@ -12,7 +12,7 @@ func TestIsRoutineInternalCLICommandNormalizesLegacyShapes(t *testing.T) {
 	for _, commandPath := range []string{
 		"delegient hooks",
 		"delegient  hooks",
-		"AO HOOKS",
+		"Delegient HOOKS",
 		"delegient hooks claude-code post-tool-use",
 		"delegient session get sess-123",
 		"delegient project ls",
@@ -61,7 +61,7 @@ func TestCLIActorTypeSystemCommandsOverrideExplicitActor(t *testing.T) {
 	}{
 		{actorType: "user", commandPath: "delegient daemon"},
 		{actorType: "agent", commandPath: "delegient start"},
-		{actorType: "user", commandPath: "AO  AGENT-PROCESS  SUPERVISE"},
+		{actorType: "user", commandPath: "Delegient  AGENT-PROCESS  SUPERVISE"},
 	} {
 		if got := CLIActorType(tc.actorType, tc.commandPath); got != "system" {
 			t.Errorf("CLIActorType(%q, %q) = %q, want system", tc.actorType, tc.commandPath, got)

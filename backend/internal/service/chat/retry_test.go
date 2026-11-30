@@ -735,7 +735,7 @@ func TestRetryTurnRefusesUnconfirmedDispatch(t *testing.T) {
 		t.Fatalf("Send with a failing provider = nil error, want the dispatch failure")
 	}
 	if turn.ID == "" || turn.State != domain.TurnStateFailed {
-		t.Fatalf("undispatched turn = %+v, want a failed turn with an AO id", turn)
+		t.Fatalf("undispatched turn = %+v, want a failed turn with a Delegient id", turn)
 	}
 	snapshot := failedTurnSnapshot(t, h, turn.ID)
 	if settled, ok := turnByID(snapshot, turn.ID); !ok || settled.ProviderTurnID != "" {

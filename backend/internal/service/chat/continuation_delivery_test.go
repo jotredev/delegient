@@ -47,7 +47,7 @@ func settleContinuationTestTurn(t *testing.T, h *harness, turn domain.Conversati
 func seedContinuationTask(t *testing.T, h *harness) domain.ConversationTurn {
 	t.Helper()
 	turn, err := h.svc.Send(context.Background(), testSession, ports.ChatUserMessage{
-		Text: "Write 30 AO tips without tools and end with TASK_DONE", ClientMessageID: "original-task",
+		Text: "Write 30 Delegient tips without tools and end with TASK_DONE", ClientMessageID: "original-task",
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestContinuationDeliveryQueuedPromptRetainsFrozenContext(t *testing.T) {
 	h := newHarness(t)
 	ctx := context.Background()
 	first, err := h.svc.Send(ctx, testSession, ports.ChatUserMessage{
-		Text: "Write 30 AO tips and end with QUEUED_TASK_DONE", ClientMessageID: "original-task",
+		Text: "Write 30 Delegient tips and end with QUEUED_TASK_DONE", ClientMessageID: "original-task",
 	})
 	if err != nil {
 		t.Fatal(err)

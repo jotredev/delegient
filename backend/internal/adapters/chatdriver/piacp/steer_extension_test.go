@@ -242,7 +242,7 @@ func TestSteerExtensionIsInertWithoutTheLaunchEnvironment(t *testing.T) {
 		t.Fatalf("load: %v\n%s", err, out)
 	}
 	if got := strings.TrimSpace(string(out)); got != "[]" {
-		t.Fatalf("a pi AO didn't launch registered handlers %s, want none", got)
+		t.Fatalf("a pi Delegient didn't launch registered handlers %s, want none", got)
 	}
 }
 

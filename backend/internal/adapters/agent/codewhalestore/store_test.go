@@ -123,11 +123,11 @@ func TestCopyPreservesNativeGraphAndSource(t *testing.T) {
 		t.Fatalf("permissions = %v, %v", info, err)
 	}
 	change(t, target, func(raw map[string]any) {
-		raw["metadata"].(map[string]any)["title"] = "later AO title"
+		raw["metadata"].(map[string]any)["title"] = "later Delegient title"
 		raw["work_state"] = map[string]any{"todos": []any{}}
 	})
 	retry, retryPath, err := Copy(context.Background(), root, source, launch)
-	if err != nil || retryPath != target || retry.ID != prepared.ID || retry.Title != "later AO title" || retry.UnopenedCopy {
+	if err != nil || retryPath != target || retry.ID != prepared.ID || retry.Title != "later Delegient title" || retry.UnopenedCopy {
 		t.Fatalf("retry = %#v, %q, %v", retry, retryPath, err)
 	}
 }

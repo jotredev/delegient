@@ -80,7 +80,7 @@ func (f *linkFixture) daemon(w http.ResponseWriter, r *http.Request, cloudURL st
 	case "POST /api/v1/mobile/remote-access":
 		f.tunnel = f.tunnel || f.enabled
 	case "POST /api/v1/remote-host/account-token":
-		if r.Header.Get("Authorization") != "Bearer pairing-secret" || r.Header.Get("X-AO-Account-ID") != "user_1" {
+		if r.Header.Get("Authorization") != "Bearer pairing-secret" || r.Header.Get("X-Delegient-Account-ID") != "user_1" {
 			http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
 			return
 		}
@@ -190,7 +190,7 @@ func TestRemoteHostLinkSignsInAndListsTheMachineInTheAccount(t *testing.T) {
 	want := map[string]string{"label": "build-vm", "token": linkTestToken, "hostKey": linkTestHostKey}
 	got := f.registrations[0]
 	if len(got) != len(want) || got["label"] != want["label"] || got["token"] != want["token"] || got["hostKey"] != want["hostKey"] {
-		t.Fatalf("registration = %v, want %v (no url: AO Cloud gives the fixed address)", got, want)
+		t.Fatalf("registration = %v, want %v (no url: Delegient Cloud gives the fixed address)", got, want)
 	}
 	wantOutput(t, out, "user_code=ABCD-EFGH", `Linked "build-vm" to me@example.com`,
 		"Address: https://"+linkFixedHost, "Cloudflare terminates TLS")

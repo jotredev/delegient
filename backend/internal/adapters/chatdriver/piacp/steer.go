@@ -61,7 +61,7 @@ func installSteerExtension(workspacePath string) error {
 			return err
 		}
 		if err == nil && !strings.Contains(string(data), sentinel) {
-			return fmt.Errorf("%s is not Orchestrator's", filepath.Join(dir, name))
+			return fmt.Errorf("%s is not Delegient's", filepath.Join(dir, name))
 		}
 	}
 	// The ignore file comes first, so git never sees the extension.

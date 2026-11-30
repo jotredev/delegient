@@ -31,7 +31,7 @@ func TestMergeWindowsPATHExecutesBundledAO(t *testing.T) {
 		})
 		output, err := cmd.CombinedOutput()
 		if err != nil || !strings.Contains(strings.ToLower(string(output)), strings.ToLower("DELEGIENT_IDENTITY="+filepath.Join(bundle, "ao.exe"))) {
-			t.Fatalf("bundled AO identity: %v\n%s", err, output)
+			t.Fatalf("bundled Delegient identity: %v\n%s", err, output)
 		}
 		return
 	}

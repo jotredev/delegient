@@ -132,7 +132,7 @@ func TestDetectPlatforms(t *testing.T) {
 
 // A full machine passes on what the memory budget says fills it.
 func TestResolveFullMachineSaysWhatFillsIt(t *testing.T) {
-	full := "Devices on this machine already use about 12 GB of the 12 GB AO lets them use: iPhone (session ao-1). Release one of them, or end its session, to open another."
+	full := "Devices on this machine already use about 12 GB of the 12 GB Delegient lets them use: iPhone (session ao-1). Release one of them, or end its session, to open another."
 	got := Resolve(ResolveInput{
 		Requested: ports.DevicePlatformIOS, Local: []ports.DevicePlatformAvailability{{Platform: ports.DevicePlatformIOS, Available: true}},
 		LocalSlotFree: false, LocalFull: full,

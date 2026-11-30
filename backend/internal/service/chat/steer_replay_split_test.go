@@ -159,9 +159,9 @@ func TestReplayOfAReplyDividedByASteerAddsNothing(t *testing.T) {
 	}{
 		{name: "kept whole", activities: steer, replay: []ports.ChatEvent{assistant("r1", "Part 1. Part 2. Part 3. Adding retries.")}},
 		{name: "divided elsewhere", activities: steer, replay: []ports.ChatEvent{assistant("r1", "Part 1. Part 2. Part 3."), assistant("r2", "Adding retries.")}},
-		{name: "divided where AO divided it", activities: steer, replay: []ports.ChatEvent{assistant("r1", "Part 1. Part 2. "), assistant("r2", "Part 3. Adding retries.")}},
+		{name: "divided where Delegient divided it", activities: steer, replay: []ports.ChatEvent{assistant("r1", "Part 1. Part 2. "), assistant("r2", "Part 3. Adding retries.")}},
 		{
-			name: "more than AO recorded", activities: steer,
+			name: "more tha Delegient recorded", activities: steer,
 			replay: []ports.ChatEvent{assistant("r1", "Part 1. Part 2. Part 3. Adding retries. And timeouts.")},
 			want:   []string{"Part 1. Part 2. Part 3. Adding retries. And timeouts."},
 		},

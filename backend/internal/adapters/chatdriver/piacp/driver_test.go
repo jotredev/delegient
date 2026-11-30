@@ -44,7 +44,7 @@ func TestLaunchUsesPreinstalledAdapterAndPreservesPiEnvironment(t *testing.T) {
 			"ANTHROPIC_API_KEY":   "from-project",
 			"PATH":                "/user/bin",
 		},
-		SystemPrompt: "AO standing instructions",
+		SystemPrompt: "Delegient standing instructions",
 	}
 	launch, err := cfg.Launch(context.Background(), launchCfg)
 	if err != nil {
@@ -66,7 +66,7 @@ func TestLaunchUsesPreinstalledAdapterAndPreservesPiEnvironment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read generated Pi instructions: %v", err)
 	}
-	if string(content) != "AO standing instructions\n" {
+	if string(content) != "Delegient standing instructions\n" {
 		t.Fatalf("generated instructions = %q", content)
 	}
 
@@ -80,7 +80,7 @@ func TestLaunchUsesPreinstalledAdapterAndPreservesPiEnvironment(t *testing.T) {
 	}
 	aoPaths := roots[1].(map[string]any)["paths"].(map[string]any)
 	if aoPaths["agentDir"] != filepath.Join(instructionDir(launchCfg), "agent") {
-		t.Fatalf("AO instruction root = %#v", aoPaths)
+		t.Fatalf("Delegient instruction root = %#v", aoPaths)
 	}
 }
 
@@ -94,7 +94,7 @@ func TestLaunchHonorsCanceledContextBeforeWritingStandingInstructions(t *testing
 	launchCfg := acpdriver.LaunchConfig{
 		SessionID:    "session-1",
 		DataDir:      dataDir,
-		SystemPrompt: "AO standing instructions",
+		SystemPrompt: "Delegient standing instructions",
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -177,7 +177,7 @@ func TestPiACPFeatureMapping(t *testing.T) {
 		}
 	}
 	if cfg.Capabilities.Has(ports.ChatCapabilityApprovals) {
-		t.Fatal("Pi ACP advertises approvals even though it cannot enforce AO permission modes")
+		t.Fatal("Pi ACP advertises approvals even though it cannot enforce Delegient permission modes")
 	}
 	if missing := ports.MissingProductionCapabilities(cfg.Capabilities); !reflect.DeepEqual(missing, []ports.ChatCapability{ports.ChatCapabilityApprovals}) {
 		t.Fatalf("missing production capabilities = %v, want approvals so mutating Chat admission is refused", missing)

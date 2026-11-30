@@ -189,7 +189,7 @@ func TestLiveCredentialStoreLayoutIsAccepted(t *testing.T) {
 	}
 	for _, rejection := range []string{"pre-release flat layout", "credentials-local:", "MISSING_CREDENTIAL"} {
 		if strings.Contains(out, rejection) {
-			t.Fatalf("Harness rejected a store AO reports as authorized (%q): %s", rejection, out)
+			t.Fatalf("Harness rejected a store Delegient reports as authorized (%q): %s", rejection, out)
 		}
 	}
 }

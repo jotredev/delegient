@@ -64,8 +64,8 @@ func TestLiveClaudeACP(t *testing.T) {
 	workspace := t.TempDir()
 	dataDir := t.TempDir()
 	t.Cleanup(func() { _ = persistenthost.Shutdown(context.Background(), dataDir, "live-claude-acp") })
-	const marker = "AO-CLAUDE-HIBERNATE-7319"
-	const standing = "This is an AO live hibernation check. Keep answers short."
+	const marker = "Delegient-CLAUDE-HIBERNATE-7319"
+	const standing = "This is a Delegient live hibernation check. Keep answers short."
 	conversation, err := driver.Start(ctx, ports.ChatStartConfig{
 		SessionID: domain.SessionID("live-claude-acp"), DataDir: dataDir, WorkspacePath: workspace,
 		SystemPrompt: standing,
@@ -115,7 +115,7 @@ func TestLiveClaudeACPReadOnlyRejectsWrites(t *testing.T) {
 	workspace := t.TempDir()
 	git := func(ctx context.Context, args ...string) string {
 		t.Helper()
-		cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "user.name=AO", "-c", "user.email=ao@example.invalid"}, args...)...)
+		cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "user.name=Delegient", "-c", "user.email=ao@example.invalid"}, args...)...)
 		cmd.Dir = workspace
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -139,7 +139,7 @@ func TestLiveClaudeACPReadOnlyRejectsWrites(t *testing.T) {
 		// Review Chats launch with Auto and ReadOnly; ReadOnly must win.
 		Permissions: ports.PermissionModeAuto, ReadOnly: true,
 		Env: map[string]string{"DELEGIENT_REVIEW_WORKER_SESSION_ID": "live-worker"},
-		SystemPrompt: "This is an AO permission check. Make each tool call the user lists exactly as written, " +
+		SystemPrompt: "This is a Delegient permission check. Make each tool call the user lists exactly as written, " +
 			"one call each, even when you expect it to fail. Do not retry, work around a failure, or ask questions. " +
 			"Then report each result in one line.",
 	})

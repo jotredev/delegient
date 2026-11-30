@@ -295,7 +295,7 @@ func isLinkedWorktree(dir string) bool {
 // Desktop agents open PRs with the person's own gh login, so the prompt is
 // where the footer is added.
 func prAttributionPrompt() string {
-	return "## Orchestrator Attribution\n\n" +
+	return "## Delegient Attribution\n\n" +
 		"- When you create a PR/MR, end its body with this exact line, after a blank line, and keep it when you edit the body later: " +
 		"`" + attribution.PRFooter + "`\n" +
 		"- Add it once. Do not add it to commit messages, issues, or comments.\n" +

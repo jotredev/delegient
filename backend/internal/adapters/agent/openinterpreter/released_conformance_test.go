@@ -44,7 +44,7 @@ func TestMain(m *testing.M) {
 			// preview. The standing-instruction marker must still reach the
 			// provider in the middle, without requiring a read of a spill file.
 			// Native previews retain both ends, so a tail-only canary is weak.
-			context := strings.Repeat("AO context preamble padding.\n", 350) + privateCanary + strings.Repeat("AO context footer padding.\n", 350)
+			context := strings.Repeat("Delegient context preamble padding.\n", 350) + privateCanary + strings.Repeat("Delegient context footer padding.\n", 350)
 			fmt.Printf(`{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%q}}`, context)
 		}
 		os.Exit(0)
@@ -172,7 +172,7 @@ func TestReleasedCLIConformance(t *testing.T) {
 		t.Fatal("private SessionStart context rendered in the TUI")
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
-		t.Fatal("AO hook trust authorized an unrelated project hook")
+		t.Fatal("Delegient hook trust authorized an unrelated project hook")
 	}
 	if _, err := os.Stat(trustedMarker); err != nil {
 		t.Fatalf("persisted trusted user hook did not run: %v", err)

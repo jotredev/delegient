@@ -250,7 +250,7 @@ func TestGetRestoreCommandNoID(t *testing.T) {
 func TestGetAgentHooksInstallsSystemPromptPlugin(t *testing.T) {
 	workspace := t.TempDir()
 	promptFile := filepath.Join(t.TempDir(), "system.md")
-	if err := os.WriteFile(promptFile, []byte("AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(promptFile, []byte("Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -300,7 +300,7 @@ func TestAmpPluginReportsCurrentActiveThreadAndInjectsPrompt(t *testing.T) {
 
 	fixtureDir := t.TempDir()
 	modulePath := filepath.Join(fixtureDir, "ao-system-prompt.mjs")
-	source := ampSystemPromptPluginSource("AO standing instructions", "")
+	source := ampSystemPromptPluginSource("Delegient standing instructions", "")
 	source = strings.NewReplacer(
 		`import type { PluginAPI } from "@ampcode/plugin";`+"\n", "",
 		`const threadSubscriptions = new Map<string, { unsubscribe(): void }>();`, `const threadSubscriptions = new Map();`,
@@ -362,7 +362,7 @@ currentState = "idle";
 await handlers.get("agent.end")({ thread, status: "success" }, { thread });
 amp.activeThread.current = { id: "T-other" };
 await handlers.get("agent.start")({ thread, message: "ignored" }, { thread });
-if (injected?.message?.content !== "AO standing instructions" || injected?.message?.display !== false) {
+if (injected?.message?.content !== "Delegient standing instructions" || injected?.message?.display !== false) {
   throw new Error("system prompt was not injected");
 }
 `), 0o600); err != nil {
@@ -394,7 +394,7 @@ func TestGetAgentHooksGitignoresSystemPromptPlugin(t *testing.T) {
 	workspace := t.TempDir()
 	if err := (&Plugin{}).GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		WorkspacePath: workspace,
-		SystemPrompt:  "AO standing instructions",
+		SystemPrompt:  "Delegient standing instructions",
 	}); err != nil {
 		t.Fatalf("GetAgentHooks err = %v", err)
 	}

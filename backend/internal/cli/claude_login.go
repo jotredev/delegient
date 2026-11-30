@@ -71,7 +71,7 @@ func (c *commandContext) runClaudeLogin(ctx context.Context, executable string, 
 		ReleasedKey string `json:"releasedKey"`
 	}
 	if err := c.postJSON(ctx, "agents/claude-code/auth/signed-in", nil, &recorded); err != nil {
-		if _, writeErr := fmt.Fprintf(stderr, "Warning: %v; AO sessions may keep using the earlier setup token or saved Anthropic API key.\n", err); writeErr != nil {
+		if _, writeErr := fmt.Fprintf(stderr, "Warning: %v; Delegient sessions may keep using the earlier setup token or saved Anthropic API key.\n", err); writeErr != nil {
 			return writeErr
 		}
 	}

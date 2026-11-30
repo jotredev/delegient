@@ -96,7 +96,7 @@ func newBrowserBatchCommand(ctx *commandContext, jsonOutput *bool) *cobra.Comman
 			"output, so an is/eval answer needs no extra get. With --snapshot auto (default) a failed\n" +
 			"batch ends with an interactive snapshot so you can recover without another call.\n\n" +
 			"A step that pays, sends, posts, or deletes waits for the user's approval in\n" +
-			"Orchestrator, one step at a time; while it waits, a hint prints on stderr.",
+			"Delegient, one step at a time; while it waits, a hint prints on stderr.",
 		Example: "  # after a snapshot of the login page showed button \"Sign in\" [ref=e2]\n" +
 			"  delegient browser batch <<'EOF'\n" +
 			"  act \"Email\" --action fill --value ada@example.test\n" +

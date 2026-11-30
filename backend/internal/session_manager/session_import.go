@@ -164,7 +164,7 @@ func (m *Manager) relocateImportedSession(ctx context.Context, rec domain.Sessio
 		Env:               maps.Clone(env),
 	})
 	if err != nil {
-		return rec, fmt.Errorf("%w: %w", importNotice("Orchestrator could not prepare this conversation for its workspace. See the Orchestrator daemon log for details."), agentlaunch.RedactError(err, env))
+		return rec, fmt.Errorf("%w: %w", importNotice("Delegient could not prepare this conversation for its workspace. See the Delegient daemon log for details."), agentlaunch.RedactError(err, env))
 	}
 	if source.ResumeCwd == launchPath {
 		return rec, nil
@@ -216,7 +216,7 @@ func (m *Manager) importLaunch(ctx context.Context, operation string, rec domain
 // session in another folder.
 func pinnedImportLaunchPath(workspace, resumeCwd string) (string, error) {
 	if !pathWithin(workspace, resumeCwd) {
-		return "", importNotice("this chat's folder is no longer inside its AO workspace")
+		return "", importNotice("this chat's folder is no longer inside its Delegient workspace")
 	}
 	if err := os.MkdirAll(resumeCwd, 0o700); err != nil {
 		return "", err
@@ -612,7 +612,7 @@ func (m *Manager) prepareImportedWorkspace(ctx context.Context, rec domain.Sessi
 					return rec, importNotice("the original repository matches multiple workspace children")
 				}
 				if len(overrides) == 0 && !pathWithin(copyFrom, source.CWD) {
-					return rec, importNotice("the original workspace no longer matches this AO project")
+					return rec, importNotice("the original workspace no longer matches this Delegient project")
 				}
 			}
 			baseRefs := map[string]string{}

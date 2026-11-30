@@ -168,7 +168,7 @@ func TestPrepareImportedSessionRemapsOnlyPrivateCopyAndReusesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = db.Exec("INSERT INTO steps(idx,step_type,status,has_subtrajectory,step_payload,step_format) VALUES(2,14,3,0,?,0)", importField(19, importField(2, []byte("AO later turn"))))
+	_, err = db.Exec("INSERT INTO steps(idx,step_type,status,has_subtrajectory,step_payload,step_format) VALUES(2,14,3,0,?,0)", importField(19, importField(2, []byte("Delegient later turn"))))
 	_ = db.Close()
 	if err != nil {
 		t.Fatal(err)
@@ -184,7 +184,7 @@ func TestPrepareImportedSessionRemapsOnlyPrivateCopyAndReusesIt(t *testing.T) {
 		t.Fatalf("retry = %+v, %v", again, err)
 	}
 	later, err := ReadImportArchive(ctx, again.ConfigDir, again.TranscriptPath)
-	if err != nil || len(later.Messages) != 3 || later.Messages[2].Text != "AO later turn" {
+	if err != nil || len(later.Messages) != 3 || later.Messages[2].Text != "Delegient later turn" {
 		t.Fatalf("lost later turns: %+v,%v", later, err)
 	}
 	if err := os.Remove(ref.TranscriptPath); err != nil {

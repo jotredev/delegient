@@ -388,7 +388,7 @@ func repositoryRoot(common string) string {
 	return root
 }
 
-var errManagedByAO = errors.New("this conversation already belongs to an AO session")
+var errManagedByAO = errors.New("this conversation already belongs to a Delegient session")
 
 var errInactive = errors.New("this conversation has no activity within the import window")
 
