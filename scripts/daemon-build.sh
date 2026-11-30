@@ -14,12 +14,12 @@ can_write_dir() {
   [[ -d "${dir}" && -w "${dir}" ]]
 }
 
-resolve_ao() {
+resolve_delegient() {
   local resolved
 
-  resolved="$(command -v ao || true)"
+  resolved="$(command -v delegient || true)"
   if [[ -z "${resolved}" && -n "${goexe:-}" ]]; then
-    resolved="$(command -v "ao${goexe}" || true)"
+    resolved="$(command -v "delegient${goexe}" || true)"
   fi
 
   printf '%s\n' "${resolved}"
@@ -52,7 +52,7 @@ select_install_dir() {
   local candidate
   local -a path_entries
   gopath="$(go env GOPATH)"
-  existing_path="$(resolve_ao)"
+  existing_path="$(resolve_delegient)"
 
   if [[ -n "${existing_path}" && "${existing_path}" = /* ]] && can_write_dir "$(dirname "${existing_path}")"; then
     dirname "${existing_path}"
@@ -88,14 +88,14 @@ select_install_dir() {
 
 command -v go >/dev/null
 goexe="$(go env GOEXE)"
-binary_name="ao${goexe}"
+binary_name="delegient${goexe}"
 binary_path="${build_dir}/${binary_name}"
 
 mkdir -p "${build_dir}"
-(cd "${backend_dir}" && go build -o "${binary_path}" ./cmd/ao)
+(cd "${backend_dir}" && go build -o "${binary_path}" ./cmd/delegient)
 
 if ! install_dir="$(select_install_dir)"; then
-  printf 'Could not find a writable directory on PATH for ao\n' >&2
+  printf 'Could not find a writable directory on PATH for delegient\n' >&2
   exit 1
 fi
 install_path="${install_dir}/${binary_name}"
@@ -104,17 +104,17 @@ shim_path=""
 install_file "${binary_path}" "${install_path}"
 
 if [[ -n "${goexe}" ]]; then
-  shim_path="${install_dir}/ao"
+  shim_path="${install_dir}/delegient"
   printf '%s\n' \
     '#!/usr/bin/env bash' \
     'script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"' \
-    'exec "${script_dir}/ao.exe" "$@"' > "${shim_path}"
+    'exec "${script_dir}/delegient.exe" "$@"' > "${shim_path}"
   chmod +x "${shim_path}"
 fi
 
-resolved="$(resolve_ao)"
+resolved="$(resolve_delegient)"
 if [[ -z "${resolved}" ]]; then
-  printf 'ao did not resolve on PATH after installing %s\n' "${install_path}" >&2
+  printf 'delegient did not resolve on PATH after installing %s\n' "${install_path}" >&2
   exit 1
 fi
 resolved_path="$(absolute_path "${resolved}")"
@@ -124,7 +124,7 @@ if [[ -n "${shim_path}" ]]; then
   shim_abs_path="$(absolute_path "${shim_path}")"
 fi
 if [[ "${resolved_path}" != "${install_abs_path}" && "${resolved_path}" != "${shim_abs_path}" ]]; then
-  printf 'ao resolves to %s, expected %s\n' "${resolved}" "${install_path}" >&2
+  printf 'delegient resolves to %s, expected %s\n' "${resolved}" "${install_path}" >&2
   exit 1
 fi
 

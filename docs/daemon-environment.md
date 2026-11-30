@@ -40,7 +40,7 @@ running the user's own `BASH_ENV`, and a one-shot `PROMPT_COMMAND` does it
 before an interactive bash's first prompt. A stale `ao` that a startup file
 prepends (a legacy npm or Homebrew install, or the `scripts/daemon-build.sh`
 link in `~/.local/bin`) therefore no longer wins in zsh or bash. sh, dash, ksh
-and fish offer no such hook: `ao doctor`'s `ao-login-shell` check starts the
+and fish offer no such hook: `delegient doctor`'s `ao-login-shell` check starts the
 user's login shell exactly as a session does and names whichever `ao` wins.
 An AppImage mounts under a new `/tmp/.mount_*` path on every launch, so a
 daemon running from one pins, and gives Codex and Auggie hooks,
@@ -223,7 +223,7 @@ it. We shell out once to the user's own shell and adopt its result.
   resource resolution, durable versioned staging under the AO data directory,
   and `DELEGIENT_TMUX_BINARY`/AO-owned socket injection.
 - `backend/internal/tmuxbin/resolve.go` - shared tmux lookup for the runtime,
-  spawn gate, `ao doctor`, and system check: `DELEGIENT_TMUX_BINARY` (fail-closed),
+  spawn gate, `delegient doctor`, and system check: `DELEGIENT_TMUX_BINARY` (fail-closed),
   then the packaged `resources/tmux/bin/tmux`, then `PATH`, then on macOS
   `/opt/homebrew/bin/tmux`, `/usr/local/bin/tmux`, and `/opt/local/bin/tmux`.
 - `backend/internal/observe/reaper/reaper.go`,

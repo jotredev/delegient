@@ -22,7 +22,7 @@ Memory keeps one note named **AO hosts**, with one line per host:
 | `header` | `~/.ao-grok/studio.header` | Remote only. File on `via` that holds the host's password |
 
 - **local**: the Grok Bot desktop app runs on the AO host. `via` is the host itself.
-- **remote**: the Grok Bot desktop app runs on another computer. You call the host's Orchestrator API over the network from `via`. The `ao` CLI on `via` talks only to `via`'s own Orchestrator, so never use it for a remote host.
+- **remote**: the Grok Bot desktop app runs on another computer. You call the host's Orchestrator API over the network from `via`. The `delegient` CLI on `via` talks only to `via`'s own Orchestrator, so never use it for a remote host.
 
 One computer can be `via` for itself (local) and for other hosts (remote) at the same time.
 
@@ -46,7 +46,7 @@ aoapi(){ # aoapi METHOD PATH [JSON]
 - Remote host: on the `via` computer, first set `DELEGIENT_REMOTE_BASE='<base>' DELEGIENT_REMOTE_HEADER="$HOME/.ao-grok/<name>.header"`.
 - Build JSON bodies with `python3 -c 'import json,sys; print(json.dumps(...))' "$ARG"`, never by pasting text into quotes.
 - Anything longer than one line goes in a file first: `~/.ao-grok/out/<date>-<short name>.md` on `via`. The user can see what was sent.
-- Use the `ao` CLI only where a skill says "local only".
+- Use the `delegient` CLI only where a skill says "local only".
 
 ### Errors
 | You see | Meaning and next step |

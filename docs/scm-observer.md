@@ -46,7 +46,7 @@ graph TB
         API["/api/v1/sessions/:id/pr"]
         UI[frontend pr-display.ts<br/>merge-readiness card]
     end
-    ClaimPath[service/session/claim_pr.go<br/>ao session claim-pr] --> PRStore
+    ClaimPath[service/session/claim_pr.go<br/>delegient session claim-pr] --> PRStore
     GH --> Multi
     GL --> Multi
     Multi --> Poll
@@ -76,7 +76,7 @@ identity resolution and alias collapse:
    persists a baseline row before the first detail fetch.
 2. **Observer refresh** (the rest of `Poll`): batch GraphQL detail fetches,
    review-thread refreshes, and terminal reconciliation update existing rows.
-3. **Explicit claim** (`ao session claim-pr`, `spawn --claim-pr`, gh-wrapper
+3. **Explicit claim** (`delegient session claim-pr`, `spawn --claim-pr`, gh-wrapper
    capture): resolves a PR ref against the project origin and claims the row
    for a session, including takeover rules for terminated owners.
 
@@ -87,7 +87,7 @@ readiness" state is purely `ci.state ∈ {unknown, pending}` or
 `mergeability.state == unknown` in the served summary
 (`frontend/src/renderer/lib/pr-display.ts`).
 
-PRs a worker reports with `ao report --pr-created` show as "Reported by worker"
+PRs a worker reports with `delegient report --pr-created` show as "Reported by worker"
 links unless the session already tracks them (`ListPRListing`). That check
 compares normalized URLs after mapping a repository's old name to its current
 one through `repository_renames`. Discovery fills that table when a listing

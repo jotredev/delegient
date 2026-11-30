@@ -244,7 +244,7 @@ Orchestrator.inc sends structured events in a few broad categories:
   (`$os_version`), `platform`, CPU architecture (`arch`), and the update
   channel you chose (`release_channel`)
 - How Orchestrator.inc was installed, on every desktop and daemon event:
-  `install_source` is one of `npm-bootstrap` (`ao start`), `dmg`, `brew-cask`,
+  `install_source` is one of `npm-bootstrap` (`delegient start`), `dmg`, `brew-cask`,
   `exe`, `appimage`, `deb`, `rpm`, `dev`, `unknown`, or `other`, and
   `installed_at` is the UTC day the app first ran. Both come from
   `~/.delegient/app-state.json`; no download path or file name is sent
@@ -495,7 +495,7 @@ product telemetry opt-out discards pending associations before export.
 `ao.usage.messages_sent` keeps `count` as defined above and adds:
 
 - `steer_count`: guidance you steered into a running turn.
-- `send_count`: messages you sent with `/send`, meaning `ao send` outside an
+- `send_count`: messages you sent with `/send`, meaning `delegient send` outside an
   AO session or a TUI session's composer. Messages an AO session sends another
   session are not counted.
 - `desktop_count`, `mobile_count`, `cli_count`: all of the above split by the
@@ -597,7 +597,7 @@ New (`historical: false`) PR outcomes add:
   they also carry `$os`, `platform` and `arch`, whichever client launched the
   daemon.
 - `surface` is `desktop`, `mobile`, or `cli`, as above.
-- `created_by` is `user`, `orchestrator` (an orchestrator ran `ao spawn`),
+- `created_by` is `user`, `orchestrator` (an orchestrator ran `delegient spawn`),
   `scheduled` (an automation's schedule), or `automation` (issue intake, or a
   worker session starting another session). It is stored in the local
   database next to the session. Sessions created before this was recorded
@@ -683,8 +683,8 @@ project name, raw error message, or the people a link is shared with.
 | --- | --- | --- |
 | `ao.artifacts.session_started` | New artifact on the Artifacts page starts its session (formerly `ao.renderer.artifact_create_succeeded`) | `scope` |
 | `ao.artifacts.session_start_failed` | Starting that session fails (formerly `ao.renderer.artifact_create_failed`) | `scope`, `error_code`, `http_status` |
-| `ao.artifacts.registered` | The daemon registers new artifacts for a session (`ao artifact add`). One event per content category and size band among them; registering a path again sends nothing | `source`, `content_category`, `size_bucket`, `count` |
-| `ao.artifacts.register_failed` | The daemon refuses an `ao artifact add` | `source`, `reason` |
+| `ao.artifacts.registered` | The daemon registers new artifacts for a session (`delegient artifact add`). One event per content category and size band among them; registering a path again sends nothing | `source`, `content_category`, `size_bucket`, `count` |
+| `ao.artifacts.register_failed` | The daemon refuses an `delegient artifact add` | `source`, `reason` |
 | `ao.artifacts.publish_clicked` | The Publish popover opens: you click the toolbar's Publish, Published or Republish button, or Publish in the ⋯ menu, before any sign-in check or upload. Opening it on a published file to copy the link counts too, with `already_published` true | `already_published`, `signed_in` |
 | `ao.artifacts.sign_in_prompt_shown` | The Publish popover asks you to sign in, once per popover | `reason` |
 | `ao.artifacts.sign_in_clicked` | You click its Sign in button | none |
@@ -700,7 +700,7 @@ project name, raw error message, or the people a link is shared with.
 - `error_code` is the API's error code (such as `AGENT_NOT_READY`), never its
   message; `http_status` is the 4xx or 5xx status when the daemon refused.
 - `source` is `artifacts_tab` for a worker started by New artifact, otherwise
-  `worker` or `orchestrator`: the kind of session that ran `ao artifact add`.
+  `worker` or `orchestrator`: the kind of session that ran `delegient artifact add`.
 - `content_category` comes from the file's extension: `markdown`, `html`,
   `image`, `video`, `audio`, `pdf`, `text`, or `other` (a bundle directory is
   `other`).

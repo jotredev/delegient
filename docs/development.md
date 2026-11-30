@@ -19,14 +19,14 @@ Additional runtime dependencies for the daemon:
 
 For source terminal runs on macOS, install/configure tmux; packaged builds
 bundle it. New macOS/Linux sessions use detached native PTY hosts, while old
-handles and host-start fallback use tmux. `ao doctor` still checks tmux on both.
+handles and host-start fallback use tmux. `delegient doctor` still checks tmux on both.
 
 ## Project layout
 
 ```text
 agent-orchestrator/
   backend/              # Go daemon (Cobra CLI, HTTP API, services, storage)
-    cmd/ao/             # CLI entry point
+    cmd/delegient/             # CLI entry point
     internal/           # All library code
       cli/              # CLI command implementations
       httpd/            # HTTP controllers, apispec, middleware
@@ -111,10 +111,10 @@ go build ./...
 ```bash
 cd backend
 # Start the daemon (loopback HTTP server on 127.0.0.1)
-go run ./cmd/ao daemon
+go run ./cmd/delegient daemon
 ```
 
-The CLI is built with Cobra. From `backend/`, run `go run ./cmd/ao --help` for
+The CLI is built with Cobra. From `backend/`, run `go run ./cmd/delegient --help` for
 available commands.
 
 ### Run tests
@@ -235,15 +235,15 @@ For CLI-only usage, open two terminals:
 
 ```bash
 cd backend
-go run ./cmd/ao daemon
+go run ./cmd/delegient daemon
 ```
 
 **Terminal 2: interact while the daemon is running.**
 
 ```bash
 cd backend
-go run ./cmd/ao status
-go run ./cmd/ao --help
+go run ./cmd/delegient status
+go run ./cmd/delegient --help
 ```
 
 ## Testing tips

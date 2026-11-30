@@ -128,7 +128,7 @@ surface (`npm run sqlc`, `npm run api`).
   skips that check, while `doctor` continues to probe tmux on both platforms.
 - Lifecycle reducer plus reaper (`internal/observe/reaper`).
 - Agent adapter platform under `internal/adapters/agent/` (see the public capability catalog for the current harness set) with a
-  registry and `ao hooks` activity dispatch.
+  registry and `delegient hooks` activity dispatch.
 - Experimental fx adapter: Terminal UI only (no Chat), with restore, agent
   switching, and Settings installation.
 - Daemon-owned in-memory agent readiness coordination with normalized
@@ -161,7 +161,7 @@ surface (`npm run sqlc`, `npm run api`).
 - Electron + React 19 + TanStack Router/Query + Tailwind + shadcn primitives.
 - Target-isolated per-session browser-control spike: a dedicated local
   daemon↔Electron bridge drives only the selected session's `WebContentsView`
-  through Electron's bound debugger transport. `ao browser` supports open,
+  through Electron's bound debugger transport. `delegient browser` supports open,
   compact accessibility snapshots and refs, click/fill/type, keyboard input,
   hover and non-mutating element highlighting, scrolling, selection and checked
   state, property reads, stable logical tabs and captured popups, a compact
@@ -178,14 +178,14 @@ surface (`npm run sqlc`, `npm run api`).
   successful-delivery confirmation clears automatically.
 - Chromium's official DevTools frontend is available from the direct Browser
   toolbar button, `Ctrl+Shift+I` (Cmd+Option+I on macOS), the titlebar View menu,
-  and `ao browser devtools`. It opens in a detached desktop window with normal
+  and `delegient browser devtools`. It opens in a detached desktop window with normal
   OS close controls and is attached through the same worker-scoped CDP
   multiplexer as the agent, so Elements, Console, Network, Sources, and other
   DevTools panels can remain open while agent automation continues. The
   user-facing DevTools connection is unrestricted; agent CDP commands remain
   policy-limited.
-- Preview targets are explicit: `ao preview`, `ao preview <target>`, or
-  `ao preview start` selects what the panel shows. The desktop poller no longer
+- Preview targets are explicit: `delegient preview`, `delegient preview <target>`, or
+  `delegient preview start` selects what the panel shows. The desktop poller no longer
   auto-discovers a static entry point merely because a fresh worker exists.
 - Real daemon wiring via the generated `openapi-fetch` typed client
   (`src/api/schema.ts`); mock data only in `VITE_NO_ELECTRON` web-preview mode.
@@ -267,7 +267,7 @@ surface (`npm run sqlc`, `npm run api`).
   limited semantic command set through an authenticated, worker-scoped CDP
   bridge to the existing AO Preview. The binary is prepared automatically for
   desktop development and releases and is the single engine behind ordinary
-  `ao browser` inspection and interaction commands. AO retains only its
+  `delegient browser` inspection and interaction commands. AO retains only its
   sanitized network observer and temporary highlight cleanup as safety/UI
   plumbing. Focused checks and a fresh Windows x64 package pass; macOS/Linux
   packaging and manual lifecycle acceptance remain release verification work.
@@ -290,7 +290,7 @@ surface (`npm run sqlc`, `npm run api`).
   desktop consumes concise PR summaries, but exposing the full raw `pr_*` /
   `tracker_*` CDC events to live consumers
   ([#110](https://github.com/Untrivial-ai/agent-orchestrator/issues/110)) and in
-  `ao session get` ([#111](https://github.com/Untrivial-ai/agent-orchestrator/issues/111))
+  `delegient session get` ([#111](https://github.com/Untrivial-ai/agent-orchestrator/issues/111))
   is still open.
 
 Tracking milestone:

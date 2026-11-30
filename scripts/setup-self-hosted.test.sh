@@ -25,10 +25,10 @@ printf '%s\n' '#!/bin/sh' 'case "$1" in' \
 	'      while [ ! -e "${TEST_AO_BLOCK_FILE}.go" ]; do /bin/sleep 0.02; done' \
 	'    fi' \
 	'    if [ "${TEST_AO_READY_AFTER_INSTALL:-}" = 1 ] && [ -L "$TEST_AO_HOST_ROOT/current" ]; then' \
-	'      TEST_AO_STATE=ready TEST_AO_EXE="$TEST_AO_HOST_ROOT/current/resources/daemon/ao"' \
+	'      TEST_AO_STATE=ready TEST_AO_EXE="$TEST_AO_HOST_ROOT/current/resources/daemon/delegient"' \
 	'    fi' \
 	'    if [ -n "${TEST_AO_READY_FOR_TARGET:-}" ] && [ "$(readlink "$TEST_AO_HOST_ROOT/current")" = "$TEST_AO_READY_FOR_TARGET" ]; then' \
-	'      TEST_AO_STATE=ready TEST_AO_EXE="$TEST_AO_HOST_ROOT/current/resources/daemon/ao"' \
+	'      TEST_AO_STATE=ready TEST_AO_EXE="$TEST_AO_HOST_ROOT/current/resources/daemon/delegient"' \
 	'    fi' \
 	'    printf '\''{"state":"%s","executablePath":"%s"}\n'\'' "${TEST_AO_STATE:-stopped}" "${TEST_AO_EXE:-}" ;;' \
 	'  remote-host)' \
@@ -49,11 +49,11 @@ printf '%s\n' '#!/bin/sh' 'case "$1" in' \
 	'      esac' \
 	'    fi ;;' \
 	'  daemon) printf "%s\n" "$PATH" > "$TEST_SERVICE_PATH_CAPTURE" ;;' \
-	'  version) exit 0 ;;' 'esac' > "$tmp/pkg/resources/daemon/ao"
+	'  version) exit 0 ;;' 'esac' > "$tmp/pkg/resources/daemon/delegient"
 printf '%s\n' '#!/bin/sh' 'echo v22.0.0' > "$tmp/pkg/resources/acp-runtime/node/bin/node"
 printf '%s\n' '#!/bin/sh' 'echo tmux' > "$tmp/pkg/resources/tmux/bin/tmux"
 : > "$tmp/pkg/resources/acp-runtime/node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js"
-chmod +x "$tmp/bin/id" "$tmp/bin/uname" "$tmp/pkg/resources/daemon/ao" \
+chmod +x "$tmp/bin/id" "$tmp/bin/uname" "$tmp/pkg/resources/daemon/delegient" \
 	"$tmp/pkg/resources/acp-runtime/node/bin/node" "$tmp/pkg/resources/tmux/bin/tmux"
 
 bundle="$tmp/host.tar.gz"
@@ -182,7 +182,7 @@ PY
 				/bin/bash "$script" --install-only > "$tmp/out" 2>&1 || result=$?
 			if [[ "$fixture" == arm64 ]]; then
 				[[ "$result" == 0 ]] || { cat "$tmp/out" >&2; exit 1; }
-				[[ -x "$(readlink "$tmp/host-$fixture/current")/resources/daemon/ao" ]]
+				[[ -x "$(readlink "$tmp/host-$fixture/current")/resources/daemon/delegient" ]]
 				grep -Fxq https://example.test/arm64 "$tmp/$fixture.urls"
 			else
 				[[ "$result" != 0 && ! -e "$tmp/host-$fixture/current" ]]
@@ -321,7 +321,7 @@ PY
 		first="$(readlink "$tmp/host/current")"
 		install stopped
 		second="$(readlink "$tmp/host/current")"
-		install ready "$first/resources/daemon/ao"
+		install ready "$first/resources/daemon/delegient"
 		third="$(readlink "$tmp/host/current")"
 		[[ -d "$first" && -d "$second" && -d "$third" ]]
 		install stopped
@@ -341,9 +341,9 @@ PY
 		install stopped
 		first="$(cd "$tmp/home/.delegient/host/current" && pwd -P)"
 		[[ "$first" != "$tmp/home"/* ]]
-		install ready "$first/resources/daemon/ao"
+		install ready "$first/resources/daemon/delegient"
 		[[ "$(cd "$tmp/home/.delegient/host/current" && pwd -P)" != "$first" ]]
-		install ready "$first/resources/daemon/ao"
+		install ready "$first/resources/daemon/delegient"
 		[[ -d "$first" ]]
 		install stopped
 		[[ ! -e "$first" ]]

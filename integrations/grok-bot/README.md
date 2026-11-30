@@ -1,6 +1,6 @@
 # Orchestrator Bot for Grok Bot
 
-Seven skills that let a Grok Bot run Orchestrator from chat: see what every session is doing, answer agents' questions, talk to each project's orchestrator, act on sessions and PRs, and update itself. There is nothing to install on the user's computers. The skills use the `ao` CLI and Orchestrator's local API, which every Orchestrator install already has. macOS and Linux only; Windows isn't supported yet.
+Seven skills that let a Grok Bot run Orchestrator from chat: see what every session is doing, answer agents' questions, talk to each project's orchestrator, act on sessions and PRs, and update itself. There is nothing to install on the user's computers. The skills use the `delegient` CLI and Orchestrator's local API, which every Orchestrator install already has. macOS and Linux only; Windows isn't supported yet.
 
 | Skill | What it does |
 |---|---|
@@ -22,7 +22,7 @@ Seven skills that let a Grok Bot run Orchestrator from chat: see what every sess
 
 Each host's Orchestrator keeps its own projects; a repo cloned on two Macs is two separate projects. Orchestrator names a project after its folder, so both can get the same id, and session ids such as `agent-orchestrator-1-12` can then exist on both. The bot names every session `<host>/<session id>`.
 
-A remote host needs Orchestrator's network access turned on (Orchestrator remote access settings, or `ao remote-host enable` on the host). Its password is typed once into a Terminal window on the laptop and kept in `~/.ao-grok/<host>.header` (mode 600). It never passes through chat.
+A remote host needs Orchestrator's network access turned on (Orchestrator remote access settings, or `delegient remote-host enable` on the host). Its password is typed once into a Terminal window on the laptop and kept in `~/.ao-grok/<host>.header` (mode 600). It never passes through chat.
 
 ## Install
 
@@ -64,16 +64,16 @@ Not tested here: Grok Bot's own side (cards, routines, UpdateSkill) beyond what 
 |---|---|
 | An orchestrator can't be created when an old folder is left at its worktree path that git no longer tracks (`todo-app` here) | `provisionState: failed`; every message to it fails. The skill reports it |
 | `POST /sessions/<id>/send` returns a bare 500 when the agent controller is stopped | `steer-or-send` returns a clear `CHAT_CONTROLLER_NOT_READY` for the same case |
-| `ao pr merge <n>` posted an empty body, but the route requires `prUrl` and `expectedHeadSha` | The CLI merge failed with `INVALID_PR`. Fixed since: `ao pr merge` now requires `--url` and `--expected-head-sha`. The skill sends the full body |
+| `delegient pr merge <n>` posted an empty body, but the route requires `prUrl` and `expectedHeadSha` | The CLI merge failed with `INVALID_PR`. Fixed since: `delegient pr merge` now requires `--url` and `--expected-head-sha`. The skill sends the full body |
 
 ## What AO could add to make this better
 
 | Gap today | Effect | Fix in Orchestrator |
 |---|---|---|
-| No CLI command to list or answer pending requests | Skills read the conversation API with Python | `ao session pending`, `ao session answer` |
+| No CLI command to list or answer pending requests | Skills read the conversation API with Python | `delegient session pending`, `delegient session answer` |
 | The orchestrator isn't told when a worker waits on an approval | The bot, not the orchestrator, triages approvals | Send worker waits to the orchestrator as reports |
 | Orchestrator can't push events to the bot | Questions reach chat on the 30-minute check, not instantly (Orchestrator's mobile app is instant) | A webhook sender in the daemon, with finished and failed events |
-| `ao send` doesn't wait for a reply | The orchestrator skill polls history | `ao send --wait` |
-| The `ao` CLI talks only to its own computer | Remote hosts need the REST helper | `ao --host <url>` with a stored credential |
+| `delegient send` doesn't wait for a reply | The orchestrator skill polls history | `delegient send --wait` |
+| The `delegient` CLI talks only to its own computer | Remote hosts need the REST helper | `ao --host <url>` with a stored credential |
 | No risk level on approvals | The bot judges risk from the command text | A risk hint per approval |
 | Review trigger, screenshots, file listing and keep-awake are local only | A remote host needs its orchestrator for these | REST routes reachable over remote access |
