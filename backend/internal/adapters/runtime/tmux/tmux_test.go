@@ -109,15 +109,15 @@ func TestNewPicksUpShellFromEnv(t *testing.T) {
 }
 
 func TestNewPrefersBundledTmuxFromEnv(t *testing.T) {
-	t.Setenv("DELEGIENT_TMUX_BINARY", "/opt/ao/resources/tmux/bin/tmux")
+	t.Setenv("DELEGIENT_TMUX_BINARY", "/opt/delegient/resources/tmux/bin/tmux")
 	r := New(Options{})
-	if got := r.binary; got != "/opt/ao/resources/tmux/bin/tmux" {
+	if got := r.binary; got != "/opt/delegient/resources/tmux/bin/tmux" {
 		t.Fatalf("binary = %q, want bundled tmux", got)
 	}
 }
 
 func TestNewExplicitBinaryOverridesBundledTmuxEnv(t *testing.T) {
-	t.Setenv("DELEGIENT_TMUX_BINARY", "/opt/ao/resources/tmux/bin/tmux")
+	t.Setenv("DELEGIENT_TMUX_BINARY", "/opt/delegient/resources/tmux/bin/tmux")
 	r := New(Options{Binary: "tmux-test"})
 	if got := r.binary; got != "tmux-test" {
 		t.Fatalf("binary = %q, want explicit option", got)
@@ -125,7 +125,7 @@ func TestNewExplicitBinaryOverridesBundledTmuxEnv(t *testing.T) {
 }
 
 func TestNewUsesAppOwnedTmuxSocketFromEnv(t *testing.T) {
-	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "ao")
+	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "delegient")
 	r := New(Options{Binary: "tmux-test"})
 	fr := &fakeRunner{}
 	r.runner = fr
@@ -133,7 +133,7 @@ func TestNewUsesAppOwnedTmuxSocketFromEnv(t *testing.T) {
 	if _, err := r.run(context.Background(), "list-sessions"); err != nil {
 		t.Fatalf("run: %v", err)
 	}
-	if got, want := fr.calls[0].args, []string{"-L", "ao", "list-sessions"}; !reflect.DeepEqual(got, want) {
+	if got, want := fr.calls[0].args, []string{"-L", "delegient", "list-sessions"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("args = %#v, want %#v", got, want)
 	}
 }
@@ -150,7 +150,7 @@ func TestNewUsesSystemTmuxForLegacyDefaultSocket(t *testing.T) {
 	}
 	t.Setenv("PATH", binDir)
 	t.Setenv("DELEGIENT_TMUX_BINARY", bundledTmux)
-	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "ao")
+	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "delegient")
 
 	r := New(Options{})
 	if got := r.binary; got != bundledTmux {
@@ -168,7 +168,7 @@ func TestNewLeavesLegacyTmuxUnavailableWithoutSystemTmux(t *testing.T) {
 	}
 	t.Setenv("PATH", t.TempDir())
 	t.Setenv("DELEGIENT_TMUX_BINARY", bundledTmux)
-	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "ao")
+	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "delegient")
 
 	r := New(Options{})
 	if got := r.legacyBinary; got != "" {
@@ -396,7 +396,7 @@ func TestLongReviewerHandleResolvesToCreateName(t *testing.T) {
 
 func TestLongLegacyReviewerHandleDestroysOriginalSession(t *testing.T) {
 	raw := "review-" + strings.Repeat("a", 60)
-	r := New(Options{Binary: "bundled-tmux-test", LegacyBinary: "system-tmux-test", SocketName: "ao", Timeout: time.Second})
+	r := New(Options{Binary: "bundled-tmux-test", LegacyBinary: "system-tmux-test", SocketName: "delegient", Timeout: time.Second})
 	fr := &fakeRunnerSequence{results: []fakeRunnerResult{
 		{out: []byte("can't find session: " + raw), err: &exec.ExitError{}}, // private socket
 		{},                  // legacy default socket has the raw session
@@ -597,7 +597,7 @@ func TestCreateCommandTerminalExitsWhenCommandCompletes(t *testing.T) {
 	_, err := r.Create(context.Background(), ports.RuntimeConfig{
 		SessionID:               "command-1",
 		WorkspacePath:           "/tmp/ws",
-		Argv:                    []string{"ao", "codex-login"},
+		Argv:                    []string{"delegient", "codex-login"},
 		ExitOnCommandCompletion: true,
 	})
 	if err != nil {
@@ -1022,7 +1022,7 @@ func TestIsAliveAdoptsSessionFromLegacyDefaultSocket(t *testing.T) {
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	fr := &fakeRunnerSequence{results: []fakeRunnerResult{
@@ -1043,7 +1043,7 @@ func TestIsAliveAdoptsSessionFromLegacyDefaultSocket(t *testing.T) {
 		}
 	}
 	want := [][]string{
-		append([]string{"-L", "ao"}, hasSessionArgs("sess-1")...),
+		append([]string{"-L", "delegient"}, hasSessionArgs("sess-1")...),
 		append([]string{"-L", "default"}, hasSessionArgs("sess-1")...),
 		append([]string{"-L", "default"}, setDetachOnDestroyOnArgs("sess-1")...),
 		append([]string{"-L", "default"}, showDetachOnDestroyArgs("sess-1")...),
@@ -1075,7 +1075,7 @@ func TestIsAliveAdoptsLegacyDefaultSessionWhenNamedSocketDoesNotExist(t *testing
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	fr := &fakeRunnerSequence{results: []fakeRunnerResult{
@@ -1095,7 +1095,7 @@ func TestIsAliveAdoptsLegacyDefaultSessionWhenNamedSocketDoesNotExist(t *testing
 		t.Fatalf("IsAlive = (%v, %v), want (true, nil)", alive, err)
 	}
 	want := [][]string{
-		append([]string{"-L", "ao"}, hasSessionArgs("sess-1")...),
+		append([]string{"-L", "delegient"}, hasSessionArgs("sess-1")...),
 		append([]string{"-L", "default"}, hasSessionArgs("sess-1")...),
 		append([]string{"-L", "default"}, setDetachOnDestroyOnArgs("sess-1")...),
 		append([]string{"-L", "default"}, showDetachOnDestroyArgs("sess-1")...),
@@ -1119,7 +1119,7 @@ func TestIsAliveKeepsAmbiguousNamedSocketFailureInNamedNamespace(t *testing.T) {
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	connectionRefused := fakeRunnerResult{
@@ -1143,14 +1143,14 @@ func TestIsAliveKeepsAmbiguousNamedSocketFailureInNamedNamespace(t *testing.T) {
 		if call.name != "bundled-tmux-test" {
 			t.Fatalf("call %d binary = %q, want bundled-tmux-test", i, call.name)
 		}
-		if len(call.args) < 2 || call.args[0] != "-L" || call.args[1] != "ao" {
+		if len(call.args) < 2 || call.args[0] != "-L" || call.args[1] != "delegient" {
 			t.Fatalf("call %d args = %#v, want named ao socket", i, call.args)
 		}
 	}
 }
 
 func TestIsAliveReportsMissingLegacyClientAsProbeInconclusive(t *testing.T) {
-	r := New(Options{Binary: "bundled-tmux-test", SocketName: "ao", Timeout: time.Second})
+	r := New(Options{Binary: "bundled-tmux-test", SocketName: "delegient", Timeout: time.Second})
 	r.legacyBinary = ""
 	fr := &fakeRunnerSequence{results: []fakeRunnerResult{
 		{out: []byte("can't find session: sess-1"), err: &exec.ExitError{}},
@@ -1173,7 +1173,7 @@ func TestIsAliveReportsIncompatibleLegacyClientAsProbeInconclusive(t *testing.T)
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	fr := &fakeRunnerSequence{results: []fakeRunnerResult{
@@ -1201,7 +1201,7 @@ func TestIsAliveReportsTransientLegacyConnectionAsProbeInconclusive(t *testing.T
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	fr := &fakeRunnerSequence{results: []fakeRunnerResult{
@@ -1273,7 +1273,7 @@ func TestDestroyIsIdempotentWhenBothMigrationSocketsAbsent(t *testing.T) {
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	absent := fakeRunnerResult{
@@ -1348,7 +1348,7 @@ func TestDestroyPreservesErrorAndRetryPathOnTransientKillSessionFailure(t *testi
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	fr := &fakeRunnerSequence{results: []fakeRunnerResult{
@@ -1575,7 +1575,7 @@ func TestIsAliveAdoptsLegacySessionWhenPrivateSocketReportsTmux35NoSuchSession(t
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	fr := &fakeRunnerSequence{results: []fakeRunnerResult{
@@ -2052,7 +2052,7 @@ func TestIsAliveReportsUnavailableWhenBothSocketsAbsent(t *testing.T) {
 	r := New(Options{
 		Binary:       "bundled-tmux-test",
 		LegacyBinary: "system-tmux-test",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	absent := fakeRunnerResult{
@@ -2449,12 +2449,12 @@ func TestAttachCommandReturnsExpectedArgv(t *testing.T) {
 }
 
 func TestAttachCommandUsesAppOwnedSocket(t *testing.T) {
-	r := New(Options{Binary: "/opt/ao/resources/tmux/bin/tmux", SocketName: "ao", Timeout: time.Second})
+	r := New(Options{Binary: "/opt/delegient/resources/tmux/bin/tmux", SocketName: "delegient", Timeout: time.Second})
 	argv, err := r.attachCommand(ports.RuntimeHandle{ID: "sess-1"})
 	if err != nil {
 		t.Fatalf("AttachCommand: %v", err)
 	}
-	want := []string{"/opt/ao/resources/tmux/bin/tmux", "-L", "ao", "-u", "-T", "RGB", "attach-session", "-t", "=sess-1"}
+	want := []string{"/opt/delegient/resources/tmux/bin/tmux", "-L", "delegient", "-u", "-T", "RGB", "attach-session", "-t", "=sess-1"}
 	if !reflect.DeepEqual(argv, want) {
 		t.Fatalf("argv = %#v, want %#v", argv, want)
 	}
@@ -2462,9 +2462,9 @@ func TestAttachCommandUsesAppOwnedSocket(t *testing.T) {
 
 func TestAttachCommandUsesSystemTmuxForLegacyDefaultSocket(t *testing.T) {
 	r := New(Options{
-		Binary:       "/opt/ao/resources/tmux/bin/tmux",
+		Binary:       "/opt/delegient/resources/tmux/bin/tmux",
 		LegacyBinary: "/opt/homebrew/bin/tmux",
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      time.Second,
 	})
 	argv := r.attachCommandForSocket("sess-1", "")
@@ -2663,7 +2663,7 @@ func exitCodeErr(t *testing.T, code int) error {
 func TestRuntime_ServerPID(t *testing.T) {
 	t.Run("parses the server pid tmux reports", func(t *testing.T) {
 		r, fr := newTestRuntime(0)
-		r.socketName = "ao"
+		r.socketName = "delegient"
 		fr.outputs = [][]byte{[]byte("54321\n")}
 		pid, ok := r.ServerPID(context.Background())
 		if !ok || pid != 54321 {
@@ -2682,7 +2682,7 @@ func TestRuntime_ServerPID(t *testing.T) {
 
 	t.Run("false on unparseable output", func(t *testing.T) {
 		r, fr := newTestRuntime(0)
-		r.socketName = "ao"
+		r.socketName = "delegient"
 		fr.outputs = [][]byte{[]byte("not-a-pid\n")}
 		pid, ok := r.ServerPID(context.Background())
 		if ok || pid != 0 {

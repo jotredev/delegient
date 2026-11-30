@@ -222,7 +222,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketIgnoresInheritedTMUX(t *testing.T)
 	legacyID := strings.ReplaceAll(t.Name(), "/", "_") + "_legacy"
 	spoofID := strings.ReplaceAll(t.Name(), "/", "_") + "_spoof"
 	privateID := strings.ReplaceAll(t.Name(), "/", "_") + "_private"
-	for _, socketName := range []string{"default", "spoof", "ao"} {
+	for _, socketName := range []string{"default", "spoof", "delegient"} {
 		t.Cleanup(func() {
 			_ = exec.Command(systemTmux, "-L", socketName, "kill-server").Run()
 		})
@@ -240,7 +240,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketIgnoresInheritedTMUX(t *testing.T)
 	}
 	start("default", legacyID)
 	start("spoof", spoofID)
-	start("ao", privateID)
+	start("delegient", privateID)
 
 	spoofIdentity, err := exec.Command(
 		systemTmux,
@@ -258,7 +258,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketIgnoresInheritedTMUX(t *testing.T)
 	r := New(Options{
 		Binary:       systemTmux,
 		LegacyBinary: systemTmux,
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      5 * time.Second,
 	})
 	alive, err := r.IsAlive(context.Background(), ports.RuntimeHandle{ID: legacyID})
@@ -289,7 +289,7 @@ func TestRuntimeIntegrationAdoptsLegacyDefaultWhenNamedSocketDoesNotExist(t *tes
 	t.Cleanup(func() { _ = os.RemoveAll(tmuxTmpDir) })
 	t.Setenv("TMUX_TMPDIR", tmuxTmpDir)
 	legacyID := strings.ReplaceAll(t.Name(), "/", "_") + "_legacy"
-	for _, socketName := range []string{"default", "ao"} {
+	for _, socketName := range []string{"default", "delegient"} {
 		t.Cleanup(func() {
 			_ = exec.Command(systemTmux, "-L", socketName, "kill-server").Run()
 		})
@@ -302,7 +302,7 @@ func TestRuntimeIntegrationAdoptsLegacyDefaultWhenNamedSocketDoesNotExist(t *tes
 	).CombinedOutput(); startErr != nil {
 		t.Fatalf("start legacy tmux session: %v: %s", startErr, out)
 	}
-	missingOut, missingErr := exec.Command(systemTmux, "-L", "ao", "has-session", "-t", legacyID).CombinedOutput()
+	missingOut, missingErr := exec.Command(systemTmux, "-L", "delegient", "has-session", "-t", legacyID).CombinedOutput()
 	if missingErr == nil {
 		t.Fatal("test setup unexpectedly found a named AO server")
 	}
@@ -313,7 +313,7 @@ func TestRuntimeIntegrationAdoptsLegacyDefaultWhenNamedSocketDoesNotExist(t *tes
 	r := New(Options{
 		Binary:       systemTmux,
 		LegacyBinary: systemTmux,
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      5 * time.Second,
 	})
 	r.enterDelay = 0
@@ -329,7 +329,7 @@ func TestRuntimeIntegrationAdoptsLegacyDefaultWhenNamedSocketDoesNotExist(t *tes
 	if !strings.Contains(out, "legacy-send-ok") {
 		t.Fatalf("legacy output = %q, want legacy-send-ok", out)
 	}
-	if out, probeErr := exec.Command(systemTmux, "-L", "ao", "list-sessions").CombinedOutput(); probeErr == nil {
+	if out, probeErr := exec.Command(systemTmux, "-L", "delegient", "list-sessions").CombinedOutput(); probeErr == nil {
 		t.Fatalf("legacy discovery unexpectedly created named AO server: %s", out)
 	}
 }
@@ -361,7 +361,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketDestroyEnforcesDetachOnDestroy(t *
 
 	legacyID := strings.ReplaceAll(t.Name(), "/", "_") + "_legacy"
 	decoyID := strings.ReplaceAll(t.Name(), "/", "_") + "_decoy"
-	for _, socketName := range []string{"default", "ao"} {
+	for _, socketName := range []string{"default", "delegient"} {
 		t.Cleanup(func() {
 			_ = exec.Command(systemTmux, "-L", socketName, "kill-server").Run()
 		})
@@ -390,7 +390,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketDestroyEnforcesDetachOnDestroy(t *
 	r := New(Options{
 		Binary:       systemTmux,
 		LegacyBinary: systemTmux,
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      5 * time.Second,
 	})
 	r.enterDelay = 0
@@ -479,7 +479,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketExternalKillEnforcesDetachOnDestro
 
 	legacyID := strings.ReplaceAll(t.Name(), "/", "_") + "_legacy"
 	decoyID := strings.ReplaceAll(t.Name(), "/", "_") + "_decoy"
-	for _, socketName := range []string{"default", "ao"} {
+	for _, socketName := range []string{"default", "delegient"} {
 		t.Cleanup(func() {
 			_ = exec.Command(systemTmux, "-L", socketName, "kill-server").Run()
 		})
@@ -505,7 +505,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketExternalKillEnforcesDetachOnDestro
 	r := New(Options{
 		Binary:       systemTmux,
 		LegacyBinary: systemTmux,
-		SocketName:   "ao",
+		SocketName:   "delegient",
 		Timeout:      5 * time.Second,
 	})
 	r.enterDelay = 0

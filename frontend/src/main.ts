@@ -2014,7 +2014,7 @@ function daemonEnv(forceKeep = keepDaemonAlive(process.env)): NodeJS.ProcessEnv 
 			(app.isPackaged
 				? path.join(process.resourcesPath, "acp-runtime")
 				: path.join(app.getAppPath(), "resources", "acp-runtime")),
-		...(bundledTmuxBinary ? { DELEGIENT_TMUX_BINARY: bundledTmuxBinary, DELEGIENT_TMUX_SOCKET_NAME: "ao" } : {}),
+		...(bundledTmuxBinary ? { DELEGIENT_TMUX_BINARY: bundledTmuxBinary, DELEGIENT_TMUX_SOCKET_NAME: "delegient" } : {}),
 		// The packaged macOS app ships cloudflared, so turning on remote access
 		// never waits for an install. An explicit DELEGIENT_CLOUDFLARED_PATH still wins.
 		...(app.isPackaged && process.platform === "darwin"

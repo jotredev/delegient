@@ -100,17 +100,17 @@ const proc = (pid: number, ppid: number, mb: number, command: string, cpuPercent
 
 describe("processKind", () => {
 	it("names the program and keeps AO's own subcommand", () => {
-		expect(processKind("/tmp/.mount_x/resources/daemon/ao chat-host s1 /home/u")).toBe("ao chat-host");
+		expect(processKind("/tmp/.mount_x/resources/daemon/delegient chat-host s1 /home/u")).toBe("delegient chat-host");
 		expect(processKind("/usr/bin/git status --short")).toBe("git");
 		expect(processKind("")).toBe("?");
 	});
 
 	it("reads through the space in a macOS app bundle path", () => {
-		expect(processKind("/Applications/Delegient.app/Contents/Resources/daemon/ao chat-host s1")).toBe("ao chat-host");
+		expect(processKind("/Applications/Delegient.app/Contents/Resources/daemon/delegient chat-host s1")).toBe("delegient chat-host");
 		expect(
 			Object.fromEntries(
 				processCategories([
-					proc(1, 0, 25, "/Applications/Delegient.app/Contents/Resources/daemon/ao chat-host s1"),
+					proc(1, 0, 25, "/Applications/Delegient.app/Contents/Resources/daemon/delegient chat-host s1"),
 					proc(2, 1, 300, "/opt/homebrew/bin/codex app-server"),
 				]),
 			),
@@ -122,7 +122,7 @@ describe("processList", () => {
 	// One Codex session as a Windows tester reported it: 16 processes, most of
 	// them console hosts and the cmd/npx chain that starts an MCP server.
 	const windowsCodex = [
-		proc(1, 0, 30, "ao.exe"),
+		proc(1, 0, 30, "delegient.exe"),
 		proc(2, 1, 152, "codex.exe"),
 		proc(3, 2, 59, "node.exe"),
 		proc(4, 3, 8, "conhost.exe"),
@@ -150,7 +150,7 @@ describe("processList", () => {
 			"node.exe 3",
 			"node.exe 13",
 			"node.exe 5",
-			"ao.exe 1",
+			"delegient.exe 1",
 			"node_repl.exe 8",
 			"node_repl.exe 6",
 		]);
@@ -175,13 +175,13 @@ describe("processList", () => {
 
 	it("lists a small session in full, and names a single leftover past ten", () => {
 		const list = processList([
-			proc(1, 0, 29, "/path/ao chat-host s1"),
+			proc(1, 0, 29, "/path/delegient chat-host s1"),
 			proc(2, 1, 322, "/path/codex app-server"),
 			proc(3, 2, 59, "/usr/lib/cua_node/bin/node cua-repl.mjs"),
 			proc(4, 3, 9, "/usr/lib/cua_node/bin/node_repl"),
 			proc(5, 2, 12, "/usr/lib/cua_node/bin/node_repl"),
 		]);
-		expect(list.rows.map((row) => `${row.kind} ${row.pid}`)).toEqual(["codex 2", "node 3", "ao chat-host 1", "node_repl 5", "node_repl 4"]);
+		expect(list.rows.map((row) => `${row.kind} ${row.pid}`)).toEqual(["codex 2", "node 3", "delegient chat-host 1", "node_repl 5", "node_repl 4"]);
 		expect(list.other).toBeUndefined();
 		expect(sum(list)).toBe(431 * MB);
 		// Eleven: the last one stays named rather than becoming "1 other process".
@@ -209,7 +209,7 @@ describe("processCategories", () => {
 	it("labels a Codex chat session: AO host, the agent, and its MCP servers", () => {
 		expect(
 			of([
-				proc(1, 0, 29, "/path/ao chat-host s1"),
+				proc(1, 0, 29, "/path/delegient chat-host s1"),
 				proc(2, 1, 322, "/path/codex app-server"),
 				proc(3, 2, 59, "/usr/lib/cua_node/bin/node cua-repl.mjs"),
 				proc(4, 3, 9, "/usr/lib/cua_node/bin/node_repl"),
@@ -221,8 +221,8 @@ describe("processCategories", () => {
 	it("labels what a Claude terminal session runs: shells and CLI tools are commands", () => {
 		expect(
 			of([
-				proc(1, 0, 20, "/opt/ao pty-host s1"),
-				proc(2, 1, 10, "/opt/ao agent-process supervise --session s1"),
+				proc(1, 0, 20, "/opt/delegient pty-host s1"),
+				proc(2, 1, 10, "/opt/delegient agent-process supervise --session s1"),
 				proc(3, 2, 300, "/usr/bin/claude --permission-mode auto"),
 				proc(4, 3, 3, "/usr/bin/zsh -c source snapshot && go test ./..."),
 				proc(5, 4, 80, "/usr/local/go/bin/go test ./..."),
@@ -235,7 +235,7 @@ describe("processCategories", () => {
 	it("treats AO's bundled ACP adapter as AO, so the agent under it is still the agent", () => {
 		expect(
 			of([
-				proc(1, 0, 25, "/tmp/m/resources/daemon/ao chat-host s1"),
+				proc(1, 0, 25, "/tmp/m/resources/daemon/delegient chat-host s1"),
 				proc(2, 1, 12, "/tmp/m/resources/acp-runtime/node/bin/node /tmp/m/resources/acp-runtime/node_modules/x"),
 				proc(3, 2, 140, "/usr/bin/claude --output-format stream-json"),
 			]),
@@ -244,7 +244,7 @@ describe("processCategories", () => {
 
 	it("labels the Windows Codex tree, where cmd.exe hides an MCP server (known gap)", () => {
 		const categories = processCategories([
-			proc(1, 0, 30, "ao.exe"),
+			proc(1, 0, 30, "delegient.exe"),
 			proc(2, 1, 152, "codex.exe"),
 			proc(3, 2, 59, "node.exe"),
 			proc(8, 2, 10, "node_repl.exe"),
@@ -258,11 +258,11 @@ describe("processCategories", () => {
 
 	it("carries the category onto each flat row", () => {
 		const list = processList([
-			proc(1, 0, 29, "/path/ao chat-host s1"),
+			proc(1, 0, 29, "/path/delegient chat-host s1"),
 			proc(2, 1, 322, "/path/codex app-server"),
 			proc(3, 2, 59, "/usr/lib/cua_node/bin/node cua-repl.mjs"),
 		]);
-		expect(list.rows.map((row) => `${row.kind} ${row.category}`)).toEqual(["codex agent", "node mcp", "ao chat-host ao"]);
+		expect(list.rows.map((row) => `${row.kind} ${row.category}`)).toEqual(["codex agent", "node mcp", "delegient chat-host ao"]);
 	});
 });
 
@@ -273,8 +273,8 @@ describe("ownProcessCategories", () => {
 				ownProcessCategories([
 					proc(1, 0, 194, "/home/u/agent-orchestrator/frontend/node_modules/electron/dist/electron ."),
 					proc(2, 1, 163, "/home/u/agent-orchestrator/frontend/node_modules/electron/dist/electron --type=renderer"),
-					proc(3, 1, 35, "go run ./cmd/ao daemon"),
-					proc(4, 3, 62, "/home/u/.cache/go-build/x/ao daemon"),
+					proc(3, 1, 35, "go run ./cmd/delegient daemon"),
+					proc(4, 3, 62, "/home/u/.cache/go-build/x/delegient daemon"),
 					proc(5, 4, 4, "ps -axww -o pid=,ppid=,rss=,time=,args="),
 					proc(6, 4, 4, "/bin/bash /home/u/.local/bin/gh auth token"),
 					proc(7, 0, 300, "/Applications/Delegient.app/Contents/MacOS/Agent Orchestrator"),

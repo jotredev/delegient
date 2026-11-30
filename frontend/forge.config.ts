@@ -114,7 +114,7 @@ export function extraResourcesForPlatform(platform: NodeJS.Platform): string[] {
 		"resources/acp-runtime",
 		...(platform === "darwin" ? ["update-helper", "wake-helper", "dictation-helper", "cloudflared", "assets/mac/en.lproj"] : []),
 		// macOS 26+ Liquid Glass app icon (CFBundleIconName below), precompiled
-		// from assets/brand/AO.icon by scripts/generate-brand-assets.swift.
+		// from assets/brand/delegient-icon/AppIcon.icon (see assets/brand/delegient-icon/README.md).
 		...(platform === "darwin" ? ["assets/Assets.car"] : []),
 		...(platform === "darwin" || platform === "linux" ? ["tmux"] : []),
 		"assets/icon.png",
