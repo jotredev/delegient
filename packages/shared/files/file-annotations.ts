@@ -30,7 +30,7 @@ export type FileAnnotationComment = { target: FileAnnotationTarget; feedback: st
 
 export function formatFileAnnotationMessage(target: FileAnnotationTarget, feedback: string): string {
 	const lines = [
-		"The user left inline feedback while reviewing a file in AO and asked for a change.",
+		"The user left inline feedback while reviewing a file in Delegient and asked for a change.",
 		"",
 		...commentLines(target, feedback),
 		"",
@@ -70,7 +70,7 @@ export function formatFileAnnotationMessages(comments: FileAnnotationComment[]):
 	}
 	return groups.map((bodies, groupIndex) => {
 		const lines = [
-			`The user left ${bodies.length} inline feedback ${bodies.length === 1 ? "comment" : "comments"} while reviewing files in AO and asked for changes.`,
+			`The user left ${bodies.length} inline feedback ${bodies.length === 1 ? "comment" : "comments"} while reviewing files in Delegient and asked for changes.`,
 			groups.length > 1 ? `This is message ${groupIndex + 1} of ${groups.length} from the same review.` : null,
 			...bodies.flatMap((body, index) => ["", `Comment ${index + 1}:`, body]),
 			"",

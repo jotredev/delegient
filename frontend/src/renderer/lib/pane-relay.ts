@@ -98,7 +98,7 @@ function parseCommand(data: unknown): CommandFrame | null {
 async function answer(command: CommandFrame) {
 	const handler = handlers.get(command.sessionId);
 	if (!handler) {
-		send({ type: "result", result: { id: command.id, ok: false, code: NOT_SHOWN, message: "This session is not open in the AO window." } });
+		send({ type: "result", result: { id: command.id, ok: false, code: NOT_SHOWN, message: "This session is not open in the Delegient window." } });
 		return;
 	}
 	try {

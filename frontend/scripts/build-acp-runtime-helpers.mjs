@@ -65,7 +65,7 @@ export function patchClaudeRetryDetails(adapterPath) {
 	const publishAt = block.indexOf(publishMarker);
 	const severityMarker = '                                    severity: "warning",';
 	if (publishAt < 0 || !block.includes(severityMarker)) {
-		throw new Error("claude-agent-acp api_retry block no longer matches AO's retry patch");
+		throw new Error("claude-agent-acp api_retry block no longer matches Delegient's retry patch");
 	}
 
 	const retryDetailLines = [
@@ -103,7 +103,7 @@ export function patchClaudeContextUsage(adapterPath) {
 		source.indexOf("// Send usage_update notification", start + 1) >= 0 ||
 		collapseWhitespace(source.slice(start, end)) !== collapseWhitespace(CLAUDE_RESULT_USAGE_BLOCK)
 	) {
-		throw new Error("claude-agent-acp result usage block no longer matches AO's context patch");
+		throw new Error("claude-agent-acp result usage block no longer matches Delegient's context patch");
 	}
 	writeFileSync(adapterPath, source.slice(0, start) + CLAUDE_CONTEXT_USAGE_BLOCK + source.slice(end));
 	return true;
@@ -219,7 +219,7 @@ export function patchClaudeContextWindowProbe(adapterPath) {
 	if (anchorAt < 0 || start < 0 || end < 0 || at < 0 || source.indexOf(anchor, anchorAt + 1) >= 0 ||
 		!startsLiveStreamCode(source, start) ||
 		codeOnly(source.slice(start, end)) !== codeOnly(CLAUDE_STREAM_USAGE_BRANCH)) {
-		throw new Error("claude-agent-acp streamed window inference no longer matches AO's context window patch");
+		throw new Error("claude-agent-acp streamed window inference no longer matches Delegient's context window patch");
 	}
 	writeFileSync(adapterPath, source.slice(0, at) + CLAUDE_WINDOW_PROBE + source.slice(at));
 	return true;
@@ -548,7 +548,7 @@ export function patchClaudeBackgroundTasks(adapterPath) {
 	const cases = ["task_started", "task_updated", "task_notification", "background_tasks_changed"];
 	const messages = /case "user":\s*case "assistant": \{/g;
 	if (!source.includes(marker) || cases.some(name => source.split(`case "${name}":`).length !== 2) || source.match(messages)?.length !== 1) {
-		throw new Error("claude-agent-acp no longer matches AO's background-task projection");
+		throw new Error("claude-agent-acp no longer matches Delegient's background-task projection");
 	}
 	source = source.replace(messages, match => `${match}\n                        aoObserveBackgroundLaunch(session, message);`);
 	for (const name of cases) {
@@ -627,7 +627,7 @@ export function patchClaudeHibernationCheck(adapterPath) {
 	const ended = "session.liveBackgroundTasks.delete(message.task_id);";
 	if (!source.includes(marker) || !source.includes("session.liveBackgroundTasks.set(message.task_id") ||
 		!source.includes("session.lastSessionState = message.state;") || source.split(ended).length !== 3) {
-		throw new Error("claude-agent-acp no longer matches AO's native-task hibernation check");
+		throw new Error("claude-agent-acp no longer matches Delegient's native-task hibernation check");
 	}
 	source = source.replaceAll(ended, `${ended} session.aoTaskEndedAt = Date.now();`);
 	const registration = `.onRequest(${method}, { parse: params => params }, (ctx) => {
@@ -666,7 +666,7 @@ export function patchClaudeFoldedPromptSettlement(adapterPath) {
 	const original = "const isAutonomousResult = message.origin != null && AUTONOMOUS_RESULT_ORIGINS.has(message.origin.kind);";
 	const at = source.indexOf(original);
 	if (at < 0 || source.indexOf(original, at + 1) >= 0 || !source.includes("const findUnsettledTurn = (uuid) =>")) {
-		throw new Error("claude-agent-acp autonomous result classification no longer matches AO's folded-prompt patch");
+		throw new Error("claude-agent-acp autonomous result classification no longer matches Delegient's folded-prompt patch");
 	}
 	const replacement = [
 		"// AO: a result naming a pending prompt answers it.",
@@ -704,7 +704,7 @@ export function patchClaudeStaleIdleDebt(adapterPath) {
 	].join("\n");
 	const at = source.indexOf(original);
 	if (at < 0 || source.indexOf(original, at + 1) >= 0 || !source.includes("session.owedTrailingIdles--;")) {
-		throw new Error("claude-agent-acp session state handling no longer matches AO's idle-debt patch");
+		throw new Error("claude-agent-acp session state handling no longer matches Delegient's idle-debt patch");
 	}
 	const replacement = [
 		'case "session_state_changed": {',
@@ -931,7 +931,7 @@ export function patchClaudeSteerSettlement(adapterPath) {
 	for (const [original, replacement] of patches) {
 		const at = source.indexOf(original);
 		if (at < 0 || source.indexOf(original, at + 1) >= 0) {
-			throw new Error("claude-agent-acp no longer matches AO's steer settlement patch");
+			throw new Error("claude-agent-acp no longer matches Delegient's steer settlement patch");
 		}
 		source = source.slice(0, at) + replacement + source.slice(at + original.length);
 	}

@@ -233,7 +233,7 @@ export function removeRunFile(runFile) {
 	try {
 		info = JSON.parse(readFileSync(runFile, "utf8"));
 	} catch {
-		throw new UsageError(`refusing to remove ${runFile}: existing file is not an AO running.json handshake`);
+		throw new UsageError(`refusing to remove ${runFile}: existing file is not a Delegient running.json handshake`);
 	}
 	if (
 		typeof info !== "object" ||
@@ -246,7 +246,7 @@ export function removeRunFile(runFile) {
 		typeof info.startedAt !== "string" ||
 		Number.isNaN(Date.parse(info.startedAt))
 	) {
-		throw new UsageError(`refusing to remove ${runFile}: existing file is not an AO running.json handshake`);
+		throw new UsageError(`refusing to remove ${runFile}: existing file is not a Delegient running.json handshake`);
 	}
 	rmSync(runFile);
 }

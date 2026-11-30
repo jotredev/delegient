@@ -49,7 +49,7 @@ const SENDER_PREFIX = /^\[from (?:worker\s+)?([\w.-]+)(?:\s+"([^"]*)")?\]/;
 // as integrations/grok-bot does. The tag only lets the tool find its reply.
 const VIA_PREFIX = /^\[via ([^\]#\n]{1,60}?)(?: #[^\]\n]*)?\]\s*/;
 // The prompt AO used to send the orchestrator to name a new task, and the command it answered with.
-const TITLE_UPDATE = "AO TASK TITLE UPDATE";
+const TITLE_UPDATE = /^(?:AO|DELEGIENT) TASK TITLE UPDATE/;
 const RENAME_COMMAND = /\bdelegient'?\s+session\s+rename\s+\S+\s+(["'])(.+?)\1/;
 
 const STATES: Record<string, { label: string; attention?: boolean }> = {
@@ -139,7 +139,7 @@ export const relayedVia = cachedBy((item): { name: string; body: string } | null
 });
 
 export function isTaskTitleUpdate(item: ConversationItem): boolean {
-	return item.kind === "message" && item.role === "user" && item.origin !== "human" && item.text.startsWith(TITLE_UPDATE);
+	return item.kind === "message" && item.role === "user" && item.origin !== "human" && TITLE_UPDATE.test(item.text);
 }
 
 /** The title the orchestrator gave a new task, read from its `delegient session rename`. */

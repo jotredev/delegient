@@ -218,7 +218,7 @@ export class Bridge {
 
 	private async updateBadge(): Promise<void> {
 		const busy = this.inFlight.size > 0;
-		const text = busy ? "AO" : this.ready ? "" : "!";
+		const text = busy ? "DG" : this.ready ? "" : "!";
 		await this.chrome.action.setBadgeText({ text }).catch(() => undefined);
 		await this.chrome.action.setBadgeBackgroundColor({ color: busy ? "#f97316" : "#6b7280" }).catch(() => undefined);
 		const sessions = [...new Set([...this.inFlight.values()].map((entry) => entry.sessionId))];

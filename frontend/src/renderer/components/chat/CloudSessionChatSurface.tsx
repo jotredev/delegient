@@ -434,7 +434,7 @@ export function nextQueuedSteerDeadline(events: readonly CloudCpClientEvent[], a
 function queuedSteerRefusal(error: unknown): Error {
 	if (!(error instanceof CloudCpError)) {
 		return new Error(couldNotSteer(error instanceof TypeError || !(error instanceof Error)
-			? "AO Cloud could not be reached" : error.message));
+			? "Delegient Cloud could not be reached" : error.message));
 	}
 	switch (error.code) {
 		case "TURN_NOT_STEERABLE":

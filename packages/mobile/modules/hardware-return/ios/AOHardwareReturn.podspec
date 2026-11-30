@@ -1,7 +1,7 @@
 Pod::Spec.new do |s|
   s.name           = 'AOHardwareReturn'
   s.version        = '1.0.0'
-  s.summary        = 'Return-to-send from a hardware keyboard for the AO chat composer'
+  s.summary        = 'Return-to-send from a hardware keyboard for the Delegient chat composer'
   s.description    = s.summary
   s.license        = 'UNLICENSED'
   s.authors        = 'AO'

@@ -5248,7 +5248,7 @@ app.whenReady().then(async () => {
 					},
 				});
 			})
-			.catch((err) => console.warn("stale AO copy cleanup failed:", err));
+			.catch((err) => console.warn("stale Delegient copy cleanup failed:", err));
 	}
 	if (!daemonStartsWithWindow) void startDaemon();
 	initAutoUpdates();

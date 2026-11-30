@@ -1,6 +1,6 @@
 # Isolated macOS differential v2
 
-PR #4906 implements the production client protocol but does not activate it. Current AO explicitly
+PR #4906 implements the production client protocol but does not activate it. Current Delegient explicitly
 sets macOS `disableDifferentialDownload = true` before checks and uses the stock
 full-ZIP updater. `scripts/mac-differential-rollout.json` stays false and
 `scripts/mac-differential-v2-trust.json` is an empty keyring. Windows/Linux flags
