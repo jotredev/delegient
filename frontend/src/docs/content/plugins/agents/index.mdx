@@ -1,16 +1,16 @@
 ---
 title: Agent adapters
-description: The agent harnesses built into AO, with terminal and structured Chat capabilities.
+description: The agent harnesses built into Delegient, with terminal and structured Chat capabilities.
 ---
 
-Most agents require a local installation and sign-in. Check that Orchestrator can find your agent, then start a session:
+Most agents require a local installation and sign-in. Check that Delegient can find your agent, then start a session:
 
 ```bash
-ao agent ls --refresh
-ao spawn --project my-app --name task --agent codex
+delegient agent ls --refresh
+delegient spawn --project my-app --name task --agent codex
 ```
 
-Orchestrator uses the agent CLI and authentication you already installed for external harnesses. It does not bundle external provider credentials or install external adapters from npm.
+Delegient uses the agent CLI and authentication you already installed for external harnesses. It does not bundle external provider credentials or install external adapters from npm.
 
 <span id="shipped-terminal-harnesses" />
 
@@ -64,8 +64,8 @@ The current daemon registers the following capabilities. Availability still depe
 The table shows shipped capabilities, not whether an agent is ready on your machine. Run the catalog for current readiness or when scripting:
 
 ```bash
-ao agent ls --refresh
-ao agent ls --refresh --json
+delegient agent ls --refresh
+delegient agent ls --refresh --json
 ```
 
 The readiness probe reports whether a harness is supported, installed, and authenticated. Spawn still performs authoritative validation.
@@ -77,7 +77,7 @@ Install fx from Settings → Agents on macOS or Linux (expected at
 fx Chat is not supported.
 
 ```bash
-ao spawn --name fx-task --agent fx --mode tui
+delegient spawn --name fx-task --agent fx --mode tui
 ```
 
 ## Chat versus Terminal UI
@@ -99,14 +99,14 @@ Unreal Agent is Chat-only; the other worker adapters provide a terminal interfac
 | `omp` | Native ACP |
 | `qwen` | Native ACP |
 | `hermes` | Native ACP (`hermes acp`) |
-| `unreal-agent` | Built into Orchestrator |
+| `unreal-agent` | Built into Delegient |
 | `docker-agent` | [Docker Agent standalone binary](https://github.com/docker/docker-agent/releases), v1.150.0 or newer; optional native config |
 | `deepseek-harness` | Native ACP (`dsh --profile acp`) |
 | `command-code` | Native ACP (`cmd acp`) |
 
-Every other harness is Terminal UI-only. Choose the initial interface with `ao spawn --mode chat|tui`. Compatible Claude Code and Codex sessions can hand off between Chat and Terminal UI while retaining the Orchestrator session and worktree.
+Every other harness is Terminal UI-only. Choose the initial interface with `delegient spawn --mode chat|tui`. Compatible Claude Code and Codex sessions can hand off between Chat and Terminal UI while retaining the Delegient session and worktree.
 
-Qwen Chat needs version 0.16 or newer; OMP Chat needs version 15 or newer. MiMo Code needs version 0.1.14 or newer and is Terminal UI-only, as is Gemini. Unreal Agent is built into Orchestrator for macOS/Linux, is Chat-only, and requires bypass permissions because it has no interactive approval flow. DeepSeek Chat uses `dsh --profile acp`. Stakpak is Terminal UI-only: its ACP server does not reload a conversation's history on `session/load`. Check readiness and the provider options offered by your installed Orchestrator version before launching.
+Qwen Chat needs version 0.16 or newer; OMP Chat needs version 15 or newer. MiMo Code needs version 0.1.14 or newer and is Terminal UI-only, as is Gemini. Unreal Agent is built into Delegient for macOS/Linux, is Chat-only, and requires bypass permissions because it has no interactive approval flow. DeepSeek Chat uses `dsh --profile acp`. Stakpak is Terminal UI-only: its ACP server does not reload a conversation's history on `session/load`. Check readiness and the provider options offered by your installed Delegient version before launching.
 
 Chat registration does not imply interface handoff support. Use the switch action and its disabled reason in the session UI. Experimental reviewer modes and prompts do not sandbox tools or network access.
 
@@ -127,12 +127,12 @@ uses the prompt-derived fallback because the driver refuses launches that cannot
 enforce disabled native tools.
 
 ```bash
-ao spawn --project my-app --name auth-fix --agent claude-code --mode chat
+delegient spawn --project my-app --name auth-fix --agent claude-code --mode chat
 ```
 
-To make Codex the default worker, use `ao project set-config my-app --worker-agent codex`. It changes only the worker agent and keeps the rest of the project config.
+To make Codex the default worker, use `delegient project set-config my-app --worker-agent codex`. It changes only the worker agent and keeps the rest of the project config.
 
-`--agent` and `--harness` are aliases. Use `ao project set-config --help` for supported fields.
+`--agent` and `--harness` are aliases. Use `delegient project set-config --help` for supported fields.
 
 <Cards>
 	<Card title="Claude Code" description="Terminal UI and structured Chat." href="/plugins/agents/claude-code" />
@@ -143,4 +143,4 @@ To make Codex the default worker, use `ao project set-config my-app --worker-age
 	<Card title="Aider" description="Built-in terminal harness." href="/plugins/agents/aider" />
 </Cards>
 
-Docker Agent supports native ACP Chat on Unix. Without a config of your own, Orchestrator generates a private default config per session from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GOOGLE_API_KEY`/`GEMINI_API_KEY`. To use your own instead, set `AO_DOCKER_AGENT_CONFIG` to an absolute existing YAML config path before launching Orchestrator; its native provider credentials and hooks are preserved. Terminal mode, accept-edits, and reasoning-effort overrides are unavailable. Use the configured model choices. Local authentication is reported as configured or unknown; provider authorization is checked when a task runs.
+Docker Agent supports native ACP Chat on Unix. Without a config of your own, Delegient generates a private default config per session from `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `GOOGLE_API_KEY`/`GEMINI_API_KEY`. To use your own instead, set `DELEGIENT_DOCKER_AGENT_CONFIG` to an absolute existing YAML config path before launching Delegient; its native provider credentials and hooks are preserved. Terminal mode, accept-edits, and reasoning-effort overrides are unavailable. Use the configured model choices. Local authentication is reported as configured or unknown; provider authorization is checked when a task runs.

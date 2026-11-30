@@ -22,7 +22,7 @@ export const CLOUD_WORKSPACE_LAYOUT = "workspace";
 export const MAX_WORKSPACE_REPOSITORIES = MAX_PROJECT_ADDITIONAL_REPOS + 1;
 
 /** Folders beside the main checkout that AO itself uses. */
-const RESERVED_REPO_DIR_NAMES = ["repository", ".ao"];
+const RESERVED_REPO_DIR_NAMES = ["repository", ".delegient"];
 
 type ConfigLike = Record<string, unknown> | null | undefined;
 
@@ -335,8 +335,8 @@ export function workingDirectoryProblem(value: string, options: { standalone?: b
 	const rest = prefix === undefined ? undefined : directory.slice(prefix.length);
 	if (rest === undefined || rest.replace(/^\/+|\/+$/g, "") === "") return "form";
 	if (rest.split("/").some((segment) => segment === "." || segment === "..")) return "segments";
-	// AO's own state (~/.ao, or the durable root's .ao) holds the worker's token.
-	if (rest.split("/").includes(".ao")) return "aoState";
+	// AO's own state (~/.delegient, or the durable root's .delegient) holds the worker's token.
+	if (rest.split("/").includes(".delegient")) return "aoState";
 	if (/[{}$`\\]/.test(rest.split("{repo}").join(""))) return "placeholder";
 	// A standalone project has no repository to name the folder after.
 	if (options.standalone && rest.includes("{repo}")) return "standaloneRepo";

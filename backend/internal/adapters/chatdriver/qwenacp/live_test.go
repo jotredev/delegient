@@ -13,11 +13,11 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-// Run explicitly with AO_LIVE_QWEN_ACP=1. It uses the user's existing Qwen Code
+// Run explicitly with DELEGIENT_LIVE_QWEN_ACP=1. It uses the user's existing Qwen Code
 // executable, settings, models, and credentials; CI never depends on them.
 func TestLiveQwenACP(t *testing.T) {
-	if os.Getenv("AO_LIVE_QWEN_ACP") != "1" {
-		t.Skip("set AO_LIVE_QWEN_ACP=1 to run against the local Qwen Code account")
+	if os.Getenv("DELEGIENT_LIVE_QWEN_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_QWEN_ACP=1 to run against the local Qwen Code account")
 	}
 
 	driver := New(qwen.New(), nil)
@@ -37,7 +37,7 @@ func TestLiveQwenACP(t *testing.T) {
 	defer conversation.Close()
 
 	ref, err := conversation.SendTurn(ctx, ports.ChatUserMessage{
-		Text: "Reply with exactly: AO Qwen ACP works", ClientMessageID: "live-1",
+		Text: "Reply with exactly: Delegient Qwen ACP works", ClientMessageID: "live-1",
 		Origin: domain.MessageOriginHuman,
 	})
 	if err != nil {
@@ -61,7 +61,7 @@ func TestLiveQwenACP(t *testing.T) {
 				if event.TurnState != domain.TurnStateCompleted {
 					t.Fatalf("turn state = %q; answer=%q", event.TurnState, answer.String())
 				}
-				if !strings.Contains(answer.String(), "AO Qwen ACP works") {
+				if !strings.Contains(answer.String(), "Delegient Qwen ACP works") {
 					t.Fatalf("answer = %q", answer.String())
 				}
 				return
@@ -73,8 +73,8 @@ func TestLiveQwenACP(t *testing.T) {
 }
 
 func TestLiveQwenACPHandshake(t *testing.T) {
-	if os.Getenv("AO_PROBE_QWEN_ACP") != "1" {
-		t.Skip("set AO_PROBE_QWEN_ACP=1 to probe the local Qwen Code install")
+	if os.Getenv("DELEGIENT_PROBE_QWEN_ACP") != "1" {
+		t.Skip("set DELEGIENT_PROBE_QWEN_ACP=1 to probe the local Qwen Code install")
 	}
 
 	driver := New(qwen.New(), nil)
@@ -134,11 +134,11 @@ func envMap() map[string]string {
 	return out
 }
 
-// Run explicitly with AO_LIVE_QWEN_ACP=1. Pins the approval channel: a
+// Run explicitly with DELEGIENT_LIVE_QWEN_ACP=1. Pins the approval channel: a
 // non-read-only shell under auto-edit must raise an approval request.
 func TestLiveQwenACPApprovalChannel(t *testing.T) {
-	if os.Getenv("AO_LIVE_QWEN_ACP") != "1" {
-		t.Skip("set AO_LIVE_QWEN_ACP=1 to run against the local Qwen Code account")
+	if os.Getenv("DELEGIENT_LIVE_QWEN_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_QWEN_ACP=1 to run against the local Qwen Code account")
 	}
 
 	driver := New(qwen.New(), nil)

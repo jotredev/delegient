@@ -14,7 +14,7 @@ import (
 // The test executable stands in for a console-subsystem agent binary. A
 // background probe must have no console, even when its parent has one.
 func TestMain(m *testing.M) {
-	if os.Getenv("AO_TEST_BACKGROUND_AGENT_CONSOLE") == "pi" {
+	if os.Getenv("DELEGIENT_TEST_BACKGROUND_AGENT_CONSOLE") == "pi" {
 		console, _, _ := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetConsoleWindow").Call()
 		if console != 0 {
 			fmt.Fprintln(os.Stderr, "background agent command has a console")
@@ -31,7 +31,7 @@ func TestBackgroundCommandHasNoConsole(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_TEST_BACKGROUND_AGENT_CONSOLE", "pi")
+	t.Setenv("DELEGIENT_TEST_BACKGROUND_AGENT_CONSOLE", "pi")
 	p := &Plugin{resolvedBinary: binary}
 	if _, err := p.piAgentSettledSupported(context.Background()); err != nil {
 		t.Fatal(err)

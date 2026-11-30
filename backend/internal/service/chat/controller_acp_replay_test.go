@@ -45,7 +45,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestACPReplayProviderHelper(t *testing.T) {
-	if os.Getenv("AO_TEST_CHAT_ACP_REPLAY") != "1" {
+	if os.Getenv("DELEGIENT_TEST_CHAT_ACP_REPLAY") != "1" {
 		return
 	}
 	scanner := bufio.NewScanner(os.Stdin)
@@ -66,7 +66,7 @@ func TestACPReplayProviderHelper(t *testing.T) {
 			_, _ = fmt.Fprintln(os.Stdout, `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"replay-provider","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"~"}}}}`)
 			deadline := time.Now().Add(time.Minute)
 			for {
-				if _, err := os.Stat(os.Getenv("AO_TEST_CHAT_ACP_RELEASE")); err == nil {
+				if _, err := os.Stat(os.Getenv("DELEGIENT_TEST_CHAT_ACP_RELEASE")); err == nil {
 					break
 				}
 				if time.Now().After(deadline) {
@@ -116,7 +116,7 @@ func TestACPReplayProjectsExactlyOnceAcrossDaemonRestarts(t *testing.T) {
 		Launch: func(context.Context, acp.LaunchConfig) (acp.Launch, error) {
 			return acp.Launch{
 				Command: os.Args[0], Args: []string{"-test.run=^TestACPReplayProviderHelper$"},
-				Env: map[string]string{"AO_TEST_CHAT_ACP_REPLAY": "1", "AO_TEST_CHAT_ACP_RELEASE": releasePath},
+				Env: map[string]string{"DELEGIENT_TEST_CHAT_ACP_REPLAY": "1", "DELEGIENT_TEST_CHAT_ACP_RELEASE": releasePath},
 			}, nil
 		},
 	}
@@ -151,7 +151,7 @@ func TestACPReplayProjectsExactlyOnceAcrossDaemonRestarts(t *testing.T) {
 		t.Fatal(err)
 	}
 	hostBefore := readACPReplayHost(t, dataDir)
-	turn, err := first.Send(ctx, ports.ChatUserMessage{Text: "burst while AO is detached"})
+	turn, err := first.Send(ctx, ports.ChatUserMessage{Text: "burst while Delegient is detached"})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -81,7 +81,7 @@ func newCueCreateCommand(ctx *commandContext) *cobra.Command {
 			return err
 		},
 	}
-	cmd.Flags().StringVar(&project, "project", "", "Project id (default: AO_PROJECT_ID, current session, or current registered repo)")
+	cmd.Flags().StringVar(&project, "project", "", "Project id (default: DELEGIENT_PROJECT_ID, current session, or current registered repo)")
 	cmd.Flags().StringVar(&name, "name", "", "Cue name")
 	cmd.Flags().StringVar(&command, "command", "", "Exact shell command for a command Cue")
 	cmd.Flags().StringVar(&prompt, "prompt", "", "Reusable agent instruction for an agent Cue")
@@ -117,7 +117,7 @@ func newCueListCommand(ctx *commandContext) *cobra.Command {
 			return writer.Flush()
 		},
 	}
-	cmd.Flags().StringVar(&project, "project", "", "Project id (default: AO_PROJECT_ID, current session, or current registered repo)")
+	cmd.Flags().StringVar(&project, "project", "", "Project id (default: DELEGIENT_PROJECT_ID, current session, or current registered repo)")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Print JSON, including Cue definitions")
 	return cmd
 }

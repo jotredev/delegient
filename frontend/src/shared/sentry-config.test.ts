@@ -1,14 +1,20 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { DEFAULT_DAEMON_SENTRY_DSN, daemonSentryDsn, isPublishedSentryBuild, safeSentryExceptionType, sentryEnvironment } from "./sentry-config";
+import { DEFAULT_DAEMON_SENTRY_DSN, DEFAULT_ELECTRON_SENTRY_DSN, daemonSentryDsn, isPublishedSentryBuild, safeSentryExceptionType, sentryEnvironment } from "./sentry-config";
 
 import { sentryExceptionValue } from "../../../packages/shared/telemetry/sentry-message";
 
-beforeEach(() => { vi.stubEnv("AO_PUBLISHED_BUILD", "1"); });
+beforeEach(() => { vi.stubEnv("DELEGIENT_PUBLISHED_BUILD", "1"); });
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("daemon Sentry handoff", () => {
-	it("uses the daemon project for a packaged build", () => {
-		expect(daemonSentryDsn(undefined, "0.14.10", false)).toBe(DEFAULT_DAEMON_SENTRY_DSN);
+	it("ships no default DSN, so nothing is sent without configuration", () => {
+		expect(DEFAULT_DAEMON_SENTRY_DSN).toBe("");
+		expect(DEFAULT_ELECTRON_SENTRY_DSN).toBe("");
+		expect(daemonSentryDsn(undefined, "0.14.10", false)).toBe("");
+	});
+
+	it("passes through a configured DSN for a packaged build", () => {
+		expect(daemonSentryDsn("https://own.example/1", "0.14.10", false)).toBe("https://own.example/1");
 	});
 
 	it("leaves the DSN empty in a development build", () => {
@@ -17,7 +23,7 @@ describe("daemon Sentry handoff", () => {
 
 	it("leaves the DSN empty in a copy that is not a published build", () => {
 		expect(daemonSentryDsn(undefined, "0.13.0-ragcorp.7", false)).toBe("");
-		vi.stubEnv("AO_PUBLISHED_BUILD", "");
+		vi.stubEnv("DELEGIENT_PUBLISHED_BUILD", "");
 		expect(daemonSentryDsn(undefined, "0.14.10", false)).toBe("");
 	});
 
@@ -39,7 +45,7 @@ describe("published Sentry builds", () => {
 	});
 
 	it("requires the release build marker even for a stable-looking version", () => {
-		vi.stubEnv("AO_PUBLISHED_BUILD", "");
+		vi.stubEnv("DELEGIENT_PUBLISHED_BUILD", "");
 		expect(isPublishedSentryBuild("0.13.0", false)).toBe(false);
 	});
 
@@ -47,7 +53,7 @@ describe("published Sentry builds", () => {
 		for (const version of ["0.15.8", "0.15.8-nightly.202611281200", "0.15.8-rc.1", "0.15.8-rc.12"]) {
 			expect(isPublishedSentryBuild(version, false)).toBe(true);
 		}
-		expect(daemonSentryDsn(undefined, "0.15.8-rc.1", false)).toBe(DEFAULT_DAEMON_SENTRY_DSN);
+		expect(daemonSentryDsn("https://own.example/1", "0.15.8-rc.1", false)).toBe("https://own.example/1");
 	});
 
 	it("rejects malformed release candidates and other suffixes", () => {
@@ -59,7 +65,7 @@ describe("published Sentry builds", () => {
 	it("gives a release candidate no DSN without the release marker or in dev", () => {
 		expect(isPublishedSentryBuild("0.15.8-rc.1", true)).toBe(false);
 		expect(daemonSentryDsn(undefined, "0.15.8-rc.1", true)).toBe("");
-		vi.stubEnv("AO_PUBLISHED_BUILD", "");
+		vi.stubEnv("DELEGIENT_PUBLISHED_BUILD", "");
 		expect(isPublishedSentryBuild("0.15.8-rc.1", false)).toBe(false);
 		expect(daemonSentryDsn(undefined, "0.15.8-rc.1", false)).toBe("");
 	});

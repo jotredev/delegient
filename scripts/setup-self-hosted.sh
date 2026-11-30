@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
 	printf '%s\n' 'Usage: setup-self-hosted.sh [--nightly | --bundle PATH] [--tunnel] [--install-only | --upgrade]'
-	printf '%s\n' 'Installs Orchestrator under ~/.ao/host, starts a user service, and links it to your Orchestrator account (or prints pairing details).'
+	printf '%s\n' 'Installs Orchestrator under ~/.delegient/host, starts a user service, and links it to your Orchestrator account (or prints pairing details).'
 	printf '%s\n' 'Downloads stable by default; --nightly downloads the newest published nightly.'
 	printf '%s\n' '--upgrade replaces the release of an installed systemd or launchd host and restarts it, keeping its service, access and pairing.'
 }
@@ -38,7 +38,7 @@ if [[ "$(id -u)" == 0 ]]; then
 	exit 1
 fi
 
-host_root="${AO_HOST_INSTALL_DIR:-$HOME/.ao/host}"
+host_root="${DELEGIENT_HOST_INSTALL_DIR:-$HOME/.delegient/host}"
 umask 077
 mkdir -p "$host_root/releases"
 command -v python3 >/dev/null || { printf '%s\n' 'python3 is required for host setup.' >&2; exit 1; }
@@ -83,11 +83,11 @@ trap cleanup EXIT
 platform="$(uname -s)"
 arch="$(uname -m)"
 case "$platform:$arch" in
-	Darwin:arm64) asset='agent-orchestrator-darwin-arm64.zip' ;;
-	Darwin:x86_64) asset='agent-orchestrator-darwin-x64.zip' ;;
-	Linux:x86_64) asset='agent-orchestrator-linux-x64.AppImage' ;;
+	Darwin:arm64) asset='delegient-darwin-arm64.zip' ;;
+	Darwin:x86_64) asset='delegient-darwin-x64.zip' ;;
+	Linux:x86_64) asset='delegient-linux-x64.AppImage' ;;
 	# No arm64 Linux desktop app: releases carry the headless host package instead.
-	Linux:aarch64|Linux:arm64) asset='ao-host-linux-arm64.tar.gz' ;;
+	Linux:aarch64|Linux:arm64) asset='delegient-host-linux-arm64.tar.gz' ;;
 	*) printf 'Unsupported host platform: %s/%s\n' "$platform" "$arch" >&2; exit 1 ;;
 esac
 command -v git >/dev/null || { printf '%s\n' 'git is required for Orchestrator projects and worktrees.' >&2; exit 1; }
@@ -122,8 +122,8 @@ if [[ -n "$bundle" ]]; then
 else
 	command -v curl >/dev/null || { printf '%s\n' 'curl is required.' >&2; exit 1; }
 	metadata="$stage/release.json"
-	release_api='https://api.github.com/repos/OrchestratorInc/agent-orchestrator/releases/latest'
-	"$nightly" && release_api='https://api.github.com/repos/OrchestratorInc/agent-orchestrator/releases?per_page=100'
+	release_api='https://api.github.com/repos/jotredev/delegient/releases/latest'
+	"$nightly" && release_api='https://api.github.com/repos/jotredev/delegient/releases?per_page=100'
 	curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$release_api" -o "$metadata"
 	asset_info="$(python3 - "$metadata" "$asset" "$nightly" <<'PY'
 import json, re, sys
@@ -137,7 +137,7 @@ if sys.argv[3] == 'true':
 item = next((a for a in release.get('assets', []) if a['name'] == sys.argv[2]), None)
 if not item or not re.fullmatch(r'sha256:[0-9a-f]{64}', item.get('digest') or ''):
     hint = ('; this release predates Linux arm64 support: build from source with'
-            ' bootstrap-self-hosted.sh --source-ref main, or pass --bundle') if sys.argv[2].startswith('ao-host-') else ''
+            ' bootstrap-self-hosted.sh --source-ref main, or pass --bundle') if sys.argv[2].startswith('delegient-host-') else ''
     raise SystemExit(f'No verified release asset: {sys.argv[2]}{hint}')
 print(f"Downloading Orchestrator release: {release['tag_name']}", file=sys.stderr)
 print(item['browser_download_url'])
@@ -163,17 +163,17 @@ PY
 			mkdir "$stage/extracted"
 			(cd "$stage/extracted" && chmod +x "$archive" && "$archive" --appimage-extract >/dev/null)
 		fi
-		mapfile_path="$(find "$stage/extracted" \( -path '*/resources/daemon/ao' -o -path '*/Resources/daemon/ao' \) -type f -print -quit)"
+		mapfile_path="$(find "$stage/extracted" \( -path '*/resources/daemon/delegient' -o -path '*/Resources/daemon/delegient' \) -type f -print -quit)"
 		[[ -n "$mapfile_path" ]] || { printf '%s\n' 'Orchestrator daemon missing from release artifact.' >&2; exit 1; }
 		resources="$(dirname "$(dirname "$mapfile_path")")"
 	fi
 fi
 
-ao="$resources/daemon/ao"
+delegient_bin="$resources/daemon/delegient"
 node="$resources/acp-runtime/node/bin/node"
 adapter="$resources/acp-runtime/node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js"
 tmux="$resources/tmux/bin/tmux"
-for required in "$ao" "$node" "$adapter"; do
+for required in "$delegient_bin" "$node" "$adapter"; do
 	[[ -f "$required" ]] || { printf 'Incomplete Orchestrator host package: %s\n' "$required" >&2; exit 1; }
 done
 [[ -f "$tmux" ]] || {
@@ -182,22 +182,22 @@ done
 [[ -x "$tmux" ]] || {
 	printf '%s\n' 'Orchestrator host package bundled tmux is not executable.' >&2; exit 1;
 }
-"$ao" version >/dev/null
-"$ao" remote-host --help >/dev/null || {
+"$delegient_bin" version >/dev/null
+"$delegient_bin" remote-host --help >/dev/null || {
 	printf '%s\n' 'This Orchestrator build predates self-hosted remote support; use --bundle from this PR.' >&2
 	exit 1
 }
 "$node" --version >/dev/null
 
 # Do not attach a second service to a daemon owned by another AO installation.
-status="$("$ao" status --json)"
+status="$("$delegient_bin" status --json)"
 state="$(printf '%s' "$status" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("state", ""))')"
 if [[ "$state" == ready ]]; then
 	current_exe="$(printf '%s' "$status" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("executablePath", ""))')"
 	real_root="$(cd "$host_root" 2>/dev/null && pwd -P || printf '%s' "$host_root")"
 	[[ "$current_exe" == "$real_root"/* ]] && current_exe="$host_root/${current_exe#"$real_root"/}"
 	case "$current_exe" in
-		"$host_root"/releases/*/resources/daemon/ao|"$host_root"/current/resources/daemon/ao) ;;
+		"$host_root"/releases/*/resources/daemon/delegient|"$host_root"/current/resources/daemon/delegient) ;;
 		*) printf 'Another Orchestrator daemon is already running: %s. Stop it before setting up this host.\n' "$current_exe" >&2; exit 1 ;;
 	esac
 elif [[ "$state" != stopped && "$state" != stale ]]; then
@@ -225,8 +225,8 @@ fi
 running_release=""
 if [[ "$state" == ready ]]; then
 	case "$current_exe" in
-		"$host_root"/releases/*/resources/daemon/ao) running_release="${current_exe%/resources/daemon/ao}" ;;
-		"$host_root"/current/resources/daemon/ao) running_release="$previous_release" ;;
+		"$host_root"/releases/*/resources/daemon/delegient) running_release="${current_exe%/resources/daemon/delegient}" ;;
+		"$host_root"/current/resources/daemon/delegient) running_release="$previous_release" ;;
 	esac
 fi
 
@@ -244,8 +244,8 @@ prune_old_releases() {
 printf 'Installed Orchestrator host at %s\n' "$release"
 
 install_cli_link() {
-	[[ -z "${AO_HOST_INSTALL_DIR:-}" ]] || return 0
-	local link="$HOME/.local/bin/ao" target="$host_root/current/resources/daemon/ao"
+	[[ -z "${DELEGIENT_HOST_INSTALL_DIR:-}" ]] || return 0
+	local link="$HOME/.local/bin/delegient" target="$host_root/current/resources/daemon/delegient"
 	mkdir -p "$(dirname "$link")"
 	if [[ ! -e "$link" && ! -L "$link" ]] || [[ -L "$link" && "$(readlink "$link")" == "$target" ]]; then
 		ln -sfn "$target" "$link"
@@ -258,21 +258,21 @@ if "$install_only"; then
 	ln -sfn "$release" "$host_root/current"
 	install_cli_link
 	prune_old_releases
-	printf 'Start with: %s/resources/daemon/ao daemon\n' "$host_root/current"
+	printf 'Start with: %s/resources/daemon/delegient daemon\n' "$host_root/current"
 	exit 0
 fi
 
 runner="$host_root/run-daemon.sh"
 if ! "$upgrade"; then
 # A daemon launched by a service must see the same harness tools as this shell.
-service_path="$HOME/.local/bin:$HOME/.ao/bin:$host_root/current/resources/acp-runtime/node/bin:$PATH"
+service_path="$HOME/.local/bin:$HOME/.delegient/bin:$host_root/current/resources/acp-runtime/node/bin:$PATH"
 printf '#!/usr/bin/env bash\nexport PATH=%q\n' "$service_path" > "$runner"
-for name in AO_DATA_DIR AO_RUN_FILE AO_PORT; do
+for name in DELEGIENT_DATA_DIR DELEGIENT_RUN_FILE DELEGIENT_PORT; do
 	if [[ -n "${!name-}" ]]; then
 		printf 'export %s=%q\n' "$name" "${!name}" >> "$runner"
 	fi
 done
-printf 'exec %q daemon\n' "$host_root/current/resources/daemon/ao" >> "$runner"
+printf 'exec %q daemon\n' "$host_root/current/resources/daemon/delegient" >> "$runner"
 chmod 700 "$runner"
 fi
 
@@ -315,17 +315,17 @@ else
 	plist="$HOME/Library/LaunchAgents/dev.aoagents.self-hosted.plist"
 	mkdir -p "$(dirname "$plist")" "$host_root/logs"
 	if ! "$upgrade"; then
-	AO_HOST_PLIST="$plist" AO_HOST_RUNNER="$runner" AO_HOST_LOG_DIR="$host_root/logs" python3 - <<'PY'
+	DELEGIENT_HOST_PLIST="$plist" DELEGIENT_HOST_RUNNER="$runner" DELEGIENT_HOST_LOG_DIR="$host_root/logs" python3 - <<'PY'
 import os, plistlib
 data = {
     'Label': 'dev.aoagents.self-hosted',
-    'ProgramArguments': [os.environ['AO_HOST_RUNNER']],
+    'ProgramArguments': [os.environ['DELEGIENT_HOST_RUNNER']],
     'RunAtLoad': True,
     'KeepAlive': True,
-    'StandardOutPath': os.path.join(os.environ['AO_HOST_LOG_DIR'], 'daemon.log'),
-    'StandardErrorPath': os.path.join(os.environ['AO_HOST_LOG_DIR'], 'daemon.err'),
+    'StandardOutPath': os.path.join(os.environ['DELEGIENT_HOST_LOG_DIR'], 'daemon.log'),
+    'StandardErrorPath': os.path.join(os.environ['DELEGIENT_HOST_LOG_DIR'], 'daemon.err'),
 }
-with open(os.environ['AO_HOST_PLIST'], 'wb') as f:
+with open(os.environ['DELEGIENT_HOST_PLIST'], 'wb') as f:
     plistlib.dump(data, f)
 PY
 	fi
@@ -352,7 +352,7 @@ fi
 ready_attempts=20
 "$upgrade" && ready_attempts=180
 for ((attempt = 1; attempt <= ready_attempts; attempt++)); do
-	status="$("$host_root/current/resources/daemon/ao" status --json)"
+	status="$("$host_root/current/resources/daemon/delegient" status --json)"
 	state="$(printf '%s' "$status" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("state", ""))')"
 	[[ "$state" == ready ]] && break
 	sleep 1
@@ -369,13 +369,13 @@ done
 if "$upgrade"; then
 	install_cli_link
 	prune_old_releases
-	printf 'Updated Orchestrator host to %s\n' "$("$host_root/current/resources/daemon/ao" version)"
+	printf 'Updated Orchestrator host to %s\n' "$("$host_root/current/resources/daemon/delegient" version)"
 	exit 0
 fi
 
 args=(remote-host enable)
 "$tunnel" && args+=(--tunnel-only)
-enable_output="$("$host_root/current/resources/daemon/ao" "${args[@]}")"
+enable_output="$("$host_root/current/resources/daemon/delegient" "${args[@]}")"
 addresses=()
 password=""
 while IFS= read -r line; do
@@ -393,7 +393,7 @@ if "$tunnel" && [[ "$enable_output" != *"Address: https://"* ]]; then
 	address=""
 	for attempt in {1..60}; do
 		[[ "$enable_output" == *"Tunnel unavailable:"* ]] && break
-		if status_output="$("$host_root/current/resources/daemon/ao" remote-host status 2>/dev/null)"; then
+		if status_output="$("$host_root/current/resources/daemon/delegient" remote-host status 2>/dev/null)"; then
 			while IFS= read -r line; do
 				if [[ "$line" == "Address: https://"* ]]; then
 					address="$line"
@@ -408,7 +408,7 @@ if "$tunnel" && [[ "$enable_output" != *"Address: https://"* ]]; then
 	if [[ -n "$address" ]]; then
 		addresses+=("$address")
 	else
-		printf '\nTunnel address is not ready. On this host, run: %s remote-host status\n' "$host_root/current/resources/daemon/ao"
+		printf '\nTunnel address is not ready. On this host, run: %s remote-host status\n' "$host_root/current/resources/daemon/delegient"
 		printf '%s\n' 'Add the host on your laptop once status shows its HTTPS address.'
 		exit 1
 	fi
@@ -420,7 +420,7 @@ fi
 # Without a terminal (an agent over SSH), say how to link instead.
 # A release without `link` exits 0 for it too, printing its parent's help, so
 # look for a flag only `link` has.
-link_help="$("$host_root/current/resources/daemon/ao" remote-host link --help 2>/dev/null || true)"
+link_help="$("$host_root/current/resources/daemon/delegient" remote-host link --help 2>/dev/null || true)"
 # An upgrade of a linked host keeps its account; its devices already list it.
 if "$tunnel" && [[ "$enable_output" == *"Linked to an Orchestrator account"* || "$enable_output" == *"Linked to an AO account"* ]]; then
 	printf '\n%s\n' "${addresses[@]}"
@@ -432,17 +432,17 @@ if "$tunnel" && [[ "$link_help" == *--no-qr* ]]; then
 		# Ctrl-C ends only the sign-in; this script goes on to the details.
 		trap ':' INT
 		linked=true
-		"$host_root/current/resources/daemon/ao" remote-host link || linked=false
+		"$host_root/current/resources/daemon/delegient" remote-host link || linked=false
 		trap - INT
 		"$linked" && exit 0
 	fi
-	printf '\nThe host is not linked to an Orchestrator account. To link it, run: %s remote-host link\n' "$host_root/current/resources/daemon/ao"
+	printf '\nThe host is not linked to an Orchestrator account. To link it, run: %s remote-host link\n' "$host_root/current/resources/daemon/delegient"
 	printf '%s\n' 'Or pair it by hand with these details.'
 fi
 # A one-time pairing code, made now so its 10 minutes start here. A release
 # without `pair` prints its parent's help, and the password is shown instead.
 code=""
-if pair_output="$("$host_root/current/resources/daemon/ao" remote-host pair 2>/dev/null)"; then
+if pair_output="$("$host_root/current/resources/daemon/delegient" remote-host pair 2>/dev/null)"; then
 	while IFS= read -r line; do
 		[[ "$line" == "Pairing code: "* ]] && code="${line#Pairing code: }"
 	done <<< "$pair_output"
@@ -451,7 +451,7 @@ printf '\nPair this host\n\n'
 printf '%s\n' "${addresses[@]}"
 if [[ -n "$code" ]]; then
 	printf '\nPairing code: %s\n' "$code"
-	printf 'One device can use it, within 10 minutes. For another, run: %s remote-host pair\n\n' "$host_root/current/resources/daemon/ao"
+	printf 'One device can use it, within 10 minutes. For another, run: %s remote-host pair\n\n' "$host_root/current/resources/daemon/delegient"
 else
 	printf '\nPassword: %s\n\n' "$password"
 fi

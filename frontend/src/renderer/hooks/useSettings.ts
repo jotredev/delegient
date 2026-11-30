@@ -2,7 +2,7 @@
  * Daemon-owned user preferences.
  *
  * Read from and written to the daemon rather than held in the renderer, because
- * `ao spawn`, mobile, and headless spawns resolve the same value. A preference
+ * `delegient spawn`, mobile, and headless spawns resolve the same value. A preference
  * kept in one client would look correct in Settings and disagree with the others.
  */
 
@@ -23,7 +23,7 @@ export interface Settings {
 	defaultSessionMode: SessionMode;
 	/** Agents that can run in chat mode today. Empty means chat is unavailable. */
 	chatHarnesses: string[];
-	/** Deployment client identity (AO_CLIENT); empty when unset. */
+	/** Deployment client identity (DELEGIENT_CLIENT); empty when unset. */
 	client: string;
 	/** Whether the local offering is available on this daemon. */
 	localEnabled: boolean;
@@ -31,7 +31,7 @@ export interface Settings {
 	cloudEnabled: boolean;
 	/** Cloud control plane base URL; empty when cloud is not configured. */
 	cloudControlPlaneUrl: string;
-	/** Whether the daemon's AO_TRACKER_INTAKE gate is on. Off hides intake controls. */
+	/** Whether the daemon's DELEGIENT_TRACKER_INTAKE gate is on. Off hides intake controls. */
 	trackerIntakeEnabled: boolean;
 	/** Idle open sessions move to a harness release installed while they ran. */
 	versionRefresh?: boolean;

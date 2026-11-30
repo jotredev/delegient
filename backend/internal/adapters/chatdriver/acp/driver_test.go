@@ -56,7 +56,7 @@ func TestMain(m *testing.M) {
 }
 
 func TestPersistentACPProviderHelper(t *testing.T) {
-	if os.Getenv("AO_TEST_PERSISTENT_ACP_PROVIDER") != "1" {
+	if os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER") != "1" {
 		return
 	}
 	scanner := bufio.NewScanner(os.Stdin)
@@ -80,32 +80,32 @@ func TestPersistentACPProviderHelper(t *testing.T) {
 		recordPersistentACPCall(request.Method)
 		switch request.Method {
 		case "initialize":
-			if os.Getenv("AO_TEST_PERSISTENT_ACP_NO_RESUME") == "1" {
+			if os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_NO_RESUME") == "1" {
 				_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{},"authMethods":[]}}`+"\n", request.ID)
 				continue
 			}
 			_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":1,"agentCapabilities":{"sessionCapabilities":{"resume":{}}},"authMethods":[]}}`+"\n", request.ID)
 		case "session/new":
-			if os.Getenv("AO_TEST_PERSISTENT_ACP_BAD_SETUP") == "1" {
+			if os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_BAD_SETUP") == "1" {
 				_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{}}`+"\n", request.ID)
 				continue
 			}
 			_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"result":{"sessionId":"persistent-provider-session"}}`+"\n", request.ID)
 		case "session/prompt":
 			promptCount++
-			if promptCount == 1 && os.Getenv("AO_TEST_PERSISTENT_ACP_ERROR") == "1" {
+			if promptCount == 1 && os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_ERROR") == "1" {
 				_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","id":%s,"error":{"code":-32000,"message":"expired auth","data":"original provider data"}}`+"\n", request.ID)
 				continue
 			}
 			_, _ = fmt.Fprintf(os.Stdout, `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"persistent-provider-session","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"provider-pid=%d survived"}}}}`+"\n", os.Getpid())
-			if os.Getenv("AO_TEST_PERSISTENT_ACP_PERMISSION") == "1" {
+			if os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_PERMISSION") == "1" {
 				parkedPromptID = append(json.RawMessage(nil), request.ID...)
 				recordPersistentACPCall("session/request_permission")
 				_, _ = fmt.Fprintln(os.Stdout, `{"jsonrpc":"2.0","id":"permission-1","method":"session/request_permission","params":{"sessionId":"persistent-provider-session","toolCall":{"toolCallId":"tool-1","title":"Approve restart","kind":"edit"},"options":[{"optionId":"allow","name":"Allow","kind":"allow_once"},{"optionId":"reject","name":"Reject","kind":"reject_once"}]}}`)
 				continue
 			}
 			time.Sleep(200 * time.Millisecond)
-			frames, _ := strconv.Atoi(os.Getenv("AO_TEST_PERSISTENT_ACP_REPLAY_FRAMES"))
+			frames, _ := strconv.Atoi(os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_REPLAY_FRAMES"))
 			for range frames {
 				_, _ = fmt.Fprintln(os.Stdout, `{"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"persistent-provider-session","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"x"}}}}`)
 			}
@@ -120,7 +120,7 @@ func TestPersistentACPProviderHelper(t *testing.T) {
 }
 
 func recordPersistentACPCall(method string) {
-	path := os.Getenv("AO_TEST_PERSISTENT_ACP_CALLS")
+	path := os.Getenv("DELEGIENT_TEST_PERSISTENT_ACP_CALLS")
 	if path == "" || method == "" {
 		return
 	}
@@ -155,7 +155,7 @@ func testACPProcessDetach(t *testing.T, harness domain.AgentHarness, replayFrame
 	prepareCalls := 0
 	prepareEnv := func(context.Context) (map[string]string, error) {
 		prepareCalls++
-		return map[string]string{"AO_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", prepareCalls)}, nil
+		return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", prepareCalls)}, nil
 	}
 	cfg := Config{
 		Harness: harness,
@@ -166,10 +166,10 @@ func testACPProcessDetach(t *testing.T, harness domain.AgentHarness, replayFrame
 			return Launch{
 				Command: os.Args[0], Args: []string{"-test.run=TestPersistentACPProviderHelper"},
 				Env: map[string]string{
-					"AO_TEST_PERSISTENT_ACP_PROVIDER":      "1",
-					"AO_TEST_PERSISTENT_ACP_NO_RESUME":     "1",
-					"AO_TEST_PERSISTENT_ACP_CALLS":         callsPath,
-					"AO_TEST_PERSISTENT_ACP_REPLAY_FRAMES": strconv.Itoa(replayFrames),
+					"DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER":      "1",
+					"DELEGIENT_TEST_PERSISTENT_ACP_NO_RESUME":     "1",
+					"DELEGIENT_TEST_PERSISTENT_ACP_CALLS":         callsPath,
+					"DELEGIENT_TEST_PERSISTENT_ACP_REPLAY_FRAMES": strconv.Itoa(replayFrames),
 				},
 			}, nil
 		},
@@ -306,14 +306,14 @@ func TestPersistentACPLateAckSurvivesHostLocalPromptRejection(t *testing.T) {
 		originalState domain.TurnState
 	}{
 		{name: "completed original", originalState: domain.TurnStateCompleted},
-		{name: "failed original", env: map[string]string{"AO_TEST_PERSISTENT_ACP_ERROR": "1"},
+		{name: "failed original", env: map[string]string{"DELEGIENT_TEST_PERSISTENT_ACP_ERROR": "1"},
 			originalState: domain.TurnStateFailed},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			callsPath := filepath.Join(t.TempDir(), "calls.log")
 			env := map[string]string{
-				"AO_TEST_PERSISTENT_ACP_PROVIDER": "1",
-				"AO_TEST_PERSISTENT_ACP_CALLS":    callsPath,
+				"DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER": "1",
+				"DELEGIENT_TEST_PERSISTENT_ACP_CALLS":    callsPath,
 			}
 			for key, value := range tc.env {
 				env[key] = value
@@ -408,9 +408,9 @@ func TestPersistentACPDriverReplaysOnePermissionAndOriginalResponder(t *testing.
 			return Launch{
 				Command: os.Args[0], Args: []string{"-test.run=TestPersistentACPProviderHelper"},
 				Env: map[string]string{
-					"AO_TEST_PERSISTENT_ACP_PROVIDER":   "1",
-					"AO_TEST_PERSISTENT_ACP_PERMISSION": "1",
-					"AO_TEST_PERSISTENT_ACP_CALLS":      callsPath,
+					"DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER":   "1",
+					"DELEGIENT_TEST_PERSISTENT_ACP_PERMISSION": "1",
+					"DELEGIENT_TEST_PERSISTENT_ACP_CALLS":      callsPath,
 				},
 			}, nil
 		},
@@ -1360,7 +1360,7 @@ func TestACPDriverDefersPromptUntilDurableTurnBinding(t *testing.T) {
 	driver.useTestProcess(fakeSpawn(agent))
 
 	conversation, err := driver.Start(context.Background(), ports.ChatStartConfig{
-		WorkspacePath: t.TempDir(), SystemPrompt: "AO instructions", DisableTools: true,
+		WorkspacePath: t.TempDir(), SystemPrompt: "Delegient instructions", DisableTools: true,
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -1878,7 +1878,7 @@ func TestACPDriverNegotiatesRichClientCapabilitiesAndNativePromptContent(t *test
 		t.Fatalf("internal replay ACP metadata = %#v", internalResource)
 	}
 	if promptMessageID == nil || *promptMessageID != "ao-client-message-1" {
-		t.Fatalf("ACP prompt message id = %v, want AO's durable client id", promptMessageID)
+		t.Fatalf("ACP prompt message id = %v, want Delegient's durable client id", promptMessageID)
 	}
 }
 
@@ -1912,14 +1912,14 @@ func TestACPDriverReappliesLaunchContextWhenResuming(t *testing.T) {
 		WorkspacePath:          workspace,
 		Env:                    map[string]string{"KEEP": "yes"},
 		Model:                  "selected-resume-model",
-		SystemPrompt:           "Recomputed AO instructions",
+		SystemPrompt:           "Recomputed Delegient instructions",
 	})
 	if err != nil {
 		t.Fatalf("Resume: %v", err)
 	}
 	defer conv.Close()
 	if got.SessionID != "worker-1" || got.WorkspacePath != workspace || got.Model != "selected-resume-model" ||
-		got.Env["KEEP"] != "yes" || got.SystemPrompt != "Recomputed AO instructions" {
+		got.Env["KEEP"] != "yes" || got.SystemPrompt != "Recomputed Delegient instructions" {
 		t.Fatalf("launch config = %#v", got)
 	}
 	agent.mu.Lock()
@@ -1931,7 +1931,7 @@ func TestACPDriverReappliesLaunchContextWhenResuming(t *testing.T) {
 		t.Fatalf("resume calls = %d, load calls = %d; want resume fallback", resumeCalls, loadCalls)
 	}
 	prompt, ok := resumeMeta["systemPrompt"].(map[string]any)
-	if !ok || prompt["append"] != "Recomputed AO instructions" {
+	if !ok || prompt["append"] != "Recomputed Delegient instructions" {
 		t.Fatalf("session/resume metadata = %#v, want recomputed system prompt", resumeMeta)
 	}
 	if resumeModel != "selected-resume-model" {
@@ -1949,7 +1949,7 @@ func TestACPDriverReappliesLaunchContextWhenResuming(t *testing.T) {
 }
 
 // standingInstructions is the fixed preamble text used by the preamble tests.
-const standingInstructions = "AO standing instructions for this session"
+const standingInstructions = "Delegient standing instructions for this session"
 
 // runOneTurn sends a single text turn and returns the prompt the provider saw.
 // The caller must already have drained the controller.ready event emitted at
@@ -2306,7 +2306,7 @@ func TestACPDriverRefreshesHistoryWithAnotherSessionLoad(t *testing.T) {
 	conv, err := driver.Resume(context.Background(), ports.ChatResumeConfig{
 		ProviderConversationID: "provider-session-1",
 		WorkspacePath:          t.TempDir(),
-		SystemPrompt:           "AO load instructions",
+		SystemPrompt:           "Delegient load instructions",
 		ProviderScopeID:        "history-scope",
 	})
 	if err != nil {
@@ -2327,7 +2327,7 @@ func TestACPDriverRefreshesHistoryWithAnotherSessionLoad(t *testing.T) {
 		t.Fatalf("load calls = %d, resume calls = %d, session = %q", loadCalls, resumeCalls, loadedSession)
 	}
 	prompt, ok := loadMeta["systemPrompt"].(map[string]any)
-	if !ok || prompt["append"] != "AO load instructions" {
+	if !ok || prompt["append"] != "Delegient load instructions" {
 		t.Fatalf("session/load metadata = %#v, want recomputed system prompt", loadMeta)
 	}
 
@@ -2504,7 +2504,7 @@ func TestACPDriverHistoryRefreshMapsProviderInternalErrorToLoadFailed(t *testing
 		t.Fatalf("RefreshHistory error = %v, want ErrChatHistoryLoadFailed", err)
 	}
 	if errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("RefreshHistory error = %v, provider's own deadline must not read as AO's", err)
+		t.Fatalf("RefreshHistory error = %v, provider's own deadline must not read as Delegient's", err)
 	}
 	var requestErr *acpsdk.RequestError
 	if !errors.As(err, &requestErr) || requestErr.Code != -32603 {
@@ -2548,10 +2548,10 @@ func TestACPDriverHistoryRefreshKeepsOwnDeadlineAsContextError(t *testing.T) {
 	defer cancel()
 	_, err = conv.(ports.ChatHistoryRefresher).RefreshHistory(ctx)
 	if !errors.Is(err, context.DeadlineExceeded) {
-		t.Fatalf("RefreshHistory error = %v, want AO's own deadline", err)
+		t.Fatalf("RefreshHistory error = %v, want Delegient's own deadline", err)
 	}
 	if errors.Is(err, ports.ErrChatHistoryLoadFailed) {
-		t.Fatalf("RefreshHistory error = %v, AO's own deadline must not read as a provider load failure", err)
+		t.Fatalf("RefreshHistory error = %v, Delegient's own deadline must not read as a provider load failure", err)
 	}
 }
 
@@ -2607,7 +2607,7 @@ func TestNormalizeACPLoadErrorKeepsOtherCodes(t *testing.T) {
 }
 
 func TestHistoricalUserContentDropsStandingInstructionsJoinedToTheFirstMessage(t *testing.T) {
-	standing := StandingInstructionsBlock("AO standing instructions")
+	standing := StandingInstructionsBlock("Delegient standing instructions")
 	// Cursor replays the first prompt's text blocks joined into one.
 	joined := acpsdk.TextBlock(standing.Text.Text + "\nFix the failing test")
 	if got := historicalUserContent(joined); got != "Fix the failing test" {
@@ -2619,7 +2619,7 @@ func TestHistoricalUserContentDropsStandingInstructionsJoinedToTheFirstMessage(t
 }
 
 func TestHistoricalUserContentDropsPlainStandingInstructionsJoinedToTheFirstMessage(t *testing.T) {
-	standing := PlainStandingInstructionsBlock("AO standing instructions")
+	standing := PlainStandingInstructionsBlock("Delegient standing instructions")
 	// Antigravity replays the preamble and the first prompt as one message.
 	joined := acpsdk.TextBlock(standing.Text.Text + "\n\nFix the failing test")
 	if got := historicalUserContent(joined); got != "Fix the failing test" {
@@ -2642,7 +2642,7 @@ func TestACPHistoryReplayDropsPlainStandingInstructionsChunkBeforeTheFirstPrompt
 	agent := &fakeAgent{
 		capabilities: &acpsdk.AgentCapabilities{LoadSession: true},
 		loadUpdates: []acpsdk.SessionUpdate{
-			acpsdk.UpdateUserMessage(PlainStandingInstructionsBlock("AO standing instructions")),
+			acpsdk.UpdateUserMessage(PlainStandingInstructionsBlock("Delegient standing instructions")),
 			acpsdk.UpdateUserMessageText("Fix the failing test"),
 			acpsdk.UpdateAgentMessageText("Fixed."),
 		},
@@ -3737,7 +3737,7 @@ func TestACPDriverExtractsCommandFromExecuteToolInput(t *testing.T) {
 
 	// claude-code's Bash tool reports rawInput as {"command": "..."} — exactly
 	// the shape the neutral `detail.command` contract must be filled from.
-	rawInput := map[string]any{"command": "/bin/zsh -lc 'ao session ls'"}
+	rawInput := map[string]any{"command": "/bin/zsh -lc 'delegient session ls'"}
 	if err := agent.conn.SessionUpdate(context.Background(), acpsdk.SessionNotification{
 		SessionId: acpsdk.SessionId(opened.ProviderConversationID()),
 		Update: acpsdk.SessionUpdate{ToolCall: &acpsdk.SessionUpdateToolCall{
@@ -3756,10 +3756,10 @@ func TestACPDriverExtractsCommandFromExecuteToolInput(t *testing.T) {
 	if err := json.Unmarshal(started.Detail, &detail); err != nil {
 		t.Fatalf("detail: %v", err)
 	}
-	if detail["command"] != "ao session ls" {
-		t.Fatalf("detail.command = %#v, want unwrapped %q", detail["command"], "ao session ls")
+	if detail["command"] != "delegient session ls" {
+		t.Fatalf("detail.command = %#v, want unwrapped %q", detail["command"], "delegient session ls")
 	}
-	if detail["rawCommand"] != "/bin/zsh -lc 'ao session ls'" {
+	if detail["rawCommand"] != "/bin/zsh -lc 'delegient session ls'" {
 		t.Fatalf("detail.rawCommand = %#v, want the verbatim provider command", detail["rawCommand"])
 	}
 	if detail["input"] == nil {

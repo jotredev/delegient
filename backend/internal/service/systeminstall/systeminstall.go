@@ -399,11 +399,11 @@ type Deps struct {
 	// Reviewers, when set, keeps maintenance away from live reviewers too.
 	Reviewers ReviewerLister
 	// DisableUpdateChecks stops update advisories from reaching the network
-	// (AO_HARNESS_UPDATE_CHECKS=off).
+	// (DELEGIENT_HARNESS_UPDATE_CHECKS=off).
 	DisableUpdateChecks bool
 	// DisableUpdateWhileRunning makes every update wait for the harness's
 	// sessions to end, as before update-while-running existed
-	// (AO_UPDATE_WHILE_RUNNING=off).
+	// (DELEGIENT_UPDATE_WHILE_RUNNING=off).
 	DisableUpdateWhileRunning bool
 	// ManagedRoot is where AO keeps versioned harness installs (under the AO
 	// data dir). Empty keeps every update in place.
@@ -413,7 +413,7 @@ type Deps struct {
 	Releases ManagedReleaseStore
 	// UpdateWhenIdle lets an update that cannot run beside sessions wait for
 	// them to be idle, stop them, update and resume them, instead of refusing
-	// while they run (AO_UPDATE_WHEN_IDLE).
+	// while they run (DELEGIENT_UPDATE_WHEN_IDLE).
 	UpdateWhenIdle     bool
 	PrivateNPMPrefixes map[Target]string
 	// PrivateInstallerHomes is the HOME a target's official installer runs
@@ -1910,7 +1910,7 @@ func (s *Service) planTmux() Plan {
 	case "windows":
 		return Plan{
 			Target: TargetTmux, Unsupported: true,
-			Reason: "tmux is not required on Windows; Orchestrator uses the built-in ConPTY terminal runtime instead.",
+			Reason: "tmux is not required on Windows; Delegient uses the built-in ConPTY terminal runtime instead.",
 		}
 	case "darwin":
 		return s.planBrew(TargetTmux, "tmux")
@@ -2091,7 +2091,7 @@ func (p requestPlanner) planNPM(target Target, pkg string) Plan {
 			if privatePrefix != "" {
 				plan.Reason = fmt.Sprintf("OpenCode 2's private npm prefix %s is not writable by the current user.", prefix)
 			} else {
-				plan.Reason = fmt.Sprintf("npm's global prefix %s is not writable by the current user. Configure a user-owned prefix; Orchestrator will not use sudo.", prefix)
+				plan.Reason = fmt.Sprintf("npm's global prefix %s is not writable by the current user. Configure a user-owned prefix; Delegient will not use sudo.", prefix)
 			}
 			return plan
 		}
@@ -2159,7 +2159,7 @@ func (s *Service) planOpencode() Plan {
 	}
 	return Plan{
 		Target: TargetOpencode, Unsupported: true, Method: "manual",
-		Reason: "Orchestrator does not automatically execute opencode's mutable remote installer script.",
+		Reason: "Delegient does not automatically execute opencode's mutable remote installer script.",
 	}
 }
 
@@ -2212,7 +2212,7 @@ func (p requestPlanner) planHomebrew(target Target, pkg string, cask bool) Plan 
 			return Plan{Target: target, Unsupported: true, Method: "homebrew", Reason: "Homebrew's installation prefix could not be resolved."}
 		}
 		if !homebrew.PrefixWritable {
-			return Plan{Target: target, Unsupported: true, Method: "homebrew", Reason: fmt.Sprintf("Homebrew's prefix %s is not writable by the current user. Repair Homebrew ownership; Orchestrator will not use sudo.", prefix)}
+			return Plan{Target: target, Unsupported: true, Method: "homebrew", Reason: fmt.Sprintf("Homebrew's prefix %s is not writable by the current user. Repair Homebrew ownership; Delegient will not use sudo.", prefix)}
 		}
 		if cask {
 			installed = homebrewPackageInstalled(homebrew.Casks, pkg)
@@ -2286,7 +2286,7 @@ func (s *Service) planLinuxPackage(target Target, pkgFor func(mgr string) string
 		argv := linuxInstallArgv(mgr, pkgFor(mgr))
 		return Plan{
 			Target: target, Command: argv, Manager: mgr, NeedsRoot: true, Unsupported: true,
-			Reason: "Orchestrator cannot ask for your administrator password. Run the command below in a terminal.",
+			Reason: "Delegient cannot ask for your administrator password. Run the command below in a terminal.",
 		}
 	}
 	return Plan{

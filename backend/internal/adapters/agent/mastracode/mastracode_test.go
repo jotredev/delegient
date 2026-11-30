@@ -252,7 +252,7 @@ func TestDefaultLaunchUsesNativePermissionsWithoutLosingSettings(t *testing.T) {
 	if err := writeObject(path, map[string]any{"preferences": map[string]any{"theme": "dark", "yolo": nil}, "customProviders": []string{"preserve"}}); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Env["AO_RUNTIME_LAUNCH_ID"] = "g1"
+	cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"] = "g1"
 	if err := p.PrepareRuntimeLaunch(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestDefaultLaunchUsesNativePermissionsWithoutLosingSettings(t *testing.T) {
 		t.Fatal("pinned launch left the native self-update prompt enabled")
 	}
 	if cfg.Env["MASTRA_TELEMETRY_DISABLED"] != "1" {
-		t.Fatal("launch left native analytics writing outside the AO profile")
+		t.Fatal("launch left native analytics writing outside the Delegient profile")
 	}
 }
 

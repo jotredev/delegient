@@ -1074,7 +1074,7 @@ func TestReviewNoticeChatDeliveryReadsTheTurn(t *testing.T) {
 	}
 	// A relayed message starts as a queued turn until a controller runs it.
 	created, err := s.AppendUserMessage(ctx, conversation.ID, rec.ID, "generation-root", domain.ConversationMessage{
-		ID: "msg-1", Origin: domain.MessageOriginAutomation, Text: "AO review done: approved", ClientMessageID: "review-done:run-1:0",
+		ID: "msg-1", Origin: domain.MessageOriginAutomation, Text: "Delegient review done: approved", ClientMessageID: "review-done:run-1:0",
 	}, "turn-1", now)
 	if err != nil || !created {
 		t.Fatalf("append: created=%v err=%v", created, err)
@@ -1091,7 +1091,7 @@ func TestReviewNoticeChatDeliveryReadsTheTurn(t *testing.T) {
 		t.Fatalf("failed relay: state=%q failure=%q started=%v found=%v err=%v", state, failure, started, found, err)
 	}
 	// A provider ID must prevent replay even when the start timestamp is absent.
-	db, err := sql.Open("sqlite", filepath.Join(dataDir, "ao.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dataDir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1122,7 +1122,7 @@ func TestReviewNoticeChatDeliveryDistinguishesOrphanedTurns(t *testing.T) {
 			ctx := context.Background()
 			clientID := "review-done:run-1:0"
 			created, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", domain.ConversationMessage{
-				ID: "msg-notice", Origin: domain.MessageOriginAutomation, Text: "AO review done: approved", ClientMessageID: clientID,
+				ID: "msg-notice", Origin: domain.MessageOriginAutomation, Text: "Delegient review done: approved", ClientMessageID: clientID,
 			}, "turn-notice", histClock)
 			if err != nil || !created {
 				t.Fatalf("append: created=%v err=%v", created, err)
@@ -1151,7 +1151,7 @@ func TestReviewNoticeChatDeliveryReadsABatchedTurn(t *testing.T) {
 	ctx := context.Background()
 	for i, msg := range []domain.ConversationMessage{
 		{ID: "msg-user", Origin: domain.MessageOriginAutomation, Text: "earlier message", ClientMessageID: "client-user"},
-		{ID: "msg-notice", Origin: domain.MessageOriginAutomation, Text: "AO review done: approved", ClientMessageID: "review-done:run-1:0"},
+		{ID: "msg-notice", Origin: domain.MessageOriginAutomation, Text: "Delegient review done: approved", ClientMessageID: "review-done:run-1:0"},
 	} {
 		if created, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", msg, "turn-"+msg.ID, histClock.Add(time.Duration(i)*time.Second)); err != nil || !created {
 			t.Fatalf("append %s: created=%v err=%v", msg.ID, created, err)

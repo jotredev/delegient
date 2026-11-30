@@ -1,6 +1,6 @@
-// Builds the AO Browser Bridge Chrome extension (unpacked) into
+// Builds the Delegient Browser Bridge Chrome extension (unpacked) into
 // frontend/browser-extension/. The daemon ships it beside its binary and
-// `ao browser chrome setup` installs it under the AO data directory.
+// `delegient browser chrome setup` installs it under the AO data directory.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -51,5 +51,5 @@ export async function buildBrowserExtension() {
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
 	const dir = await buildBrowserExtension();
-	console.log(`AO Browser Bridge built in ${path.relative(process.cwd(), dir) || dir}`);
+	console.log(`Delegient Browser Bridge built in ${path.relative(process.cwd(), dir) || dir}`);
 }

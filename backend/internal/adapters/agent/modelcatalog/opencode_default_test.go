@@ -43,7 +43,7 @@ func TestOpenCodeV1DefaultUsesUserConfigOnly(t *testing.T) {
 }
 
 // v2 also reads the launch worktree's ancestors above its git root (e.g.
-// <AO_DATA_DIR>/opencode.json), which discovery cannot see, so only layers
+// <DELEGIENT_DATA_DIR>/opencode.json), which discovery cannot see, so only layers
 // that outrank project config are trusted.
 func TestOpenCodeV2DefaultTrustsOnlyLayersAboveProjectConfig(t *testing.T) {
 	_, pkg := newOpenCodeFixture(t)

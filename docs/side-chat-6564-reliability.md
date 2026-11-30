@@ -65,7 +65,7 @@ Race checks cannot run with CGO disabled and no C compiler. Local workflow
 validation fails because native Windows tar cannot open `/dev/null`; Docker's
 Linux engine is also unavailable. Native macOS checks require a macOS runner.
 
-The isolated Electron lab uses `~/.ao/dev/fix-6564/{data,electron}` and its own
+The isolated Electron lab uses `~/.delegient/dev/fix-6564/{data,electron}` and its own
 run file. Launch is blocked by rebuilding `better-sqlite3`: Electron 44.7.0 has
 no matching prebuilt binary and Visual Studio C++ build tools are absent. No
 native-window or real-provider crash-window verification is claimed. No lab
@@ -116,10 +116,10 @@ seven suites. Targeted Go tests confirm idempotent restore, one provider resume,
 closed-side tombstones and stale-running-turn recovery. Frontend/E2E typechecks,
 renderer build, Electron main/preload bundle compilation, Go build/vet and API/SQL
 contract drift checks pass. The native Electron lab was attempted with its own
-npm installation and isolated AO data/profile, but better-sqlite3 rebuilding is
+npm installation and isolated Delegient data/profile, but better-sqlite3 rebuilding is
 blocked by missing Visual Studio C++ build tools. No full-app or real-provider
 crash-window pass is claimed. Full Windows suites have platform limitations; see
-[the PR validation notes](https://github.com/OrchestratorInc/agent-orchestrator/pull/7088)
+[the PR validation notes](https://github.com/jotredev/delegient/pull/7088)
 for complete-suite counts and final-head CI results.
 
 ## Deferred opening follow-up (2026-11-15)
@@ -142,7 +142,7 @@ keeps newer edits in the original tab. Closing retains the existing Electron
 controller's authority and generation fences.
 
 Native verification used a separate checkout, a real npm installation and scratch
-data/profile under `~/.ao/dev/sidechat-deferred-20261115`. Real Codex acceptance
+data/profile under `~/.delegient/dev/sidechat-deferred-20261115`. Real Codex acceptance
 confirmed no new host on unused open/close, one host on first Send, a 16-dot square
 loader inside the conversation below the question, one reconciled question and a
 completed answer, reload retention, and no orphan host after immediate close of

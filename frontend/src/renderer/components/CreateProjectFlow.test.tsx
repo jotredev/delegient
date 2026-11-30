@@ -710,7 +710,7 @@ describe("CreateProjectFlow droppedPath", () => {
 
 	it("retains the selected folder and agent sheet after an unrelated create failure", async () => {
 		const user = userEvent.setup();
-		const onCreateProject = vi.fn().mockRejectedValueOnce(new Error("Orchestrator daemon is not ready.")).mockResolvedValueOnce(undefined);
+		const onCreateProject = vi.fn().mockRejectedValueOnce(new Error("Delegient daemon is not ready.")).mockResolvedValueOnce(undefined);
 		apiMocks.POST.mockResolvedValueOnce({ data: projectValidation("/dropped/project") });
 		const { rerender } = render(
 			<CreateProjectFlow mode="choose" {...noop} onCreateProject={onCreateProject} droppedPath={null} />,
@@ -1074,7 +1074,7 @@ describe("CreateProjectFlow project import validation", () => {
 					// Root repository classification is authoritative even if an older
 					// daemon omits the explicit choose-import-kind transition.
 					nextStep: "continue",
-					warning: "This folder is already a Git project. Orchestrator will import it as a project instead of a workspace.",
+					warning: "This folder is already a Git project. Delegient will import it as a project instead of a workspace.",
 				}),
 			})
 			.mockImplementationOnce(() => new Promise((resolve) => { resolveValidation = resolve; }));
@@ -1228,7 +1228,7 @@ describe("CreateProjectFlow project import validation", () => {
 		renderChooseFlow();
 		await openSource(user, "Open a workspace");
 		expect(screen.queryByText("Set an origin remote for the child repositories marked below before importing this workspace.")).not.toBeInTheDocument();
-		expect(screen.getByText("The repository marked below has no commit or origin remote yet. Orchestrator will import this workspace without it, and agents will not work in it.")).toBeInTheDocument();
+		expect(screen.getByText("The repository marked below has no commit or origin remote yet. Delegient will import this workspace without it, and agents will not work in it.")).toBeInTheDocument();
 		expect(screen.getByText("No remote · Not included")).toBeInTheDocument();
 		expect(screen.queryByText("Setup required")).not.toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Continue" }));
@@ -1349,7 +1349,7 @@ describe("CreateProjectFlow project import validation", () => {
 
 		await openSource(user, "Open a local folder");
 
-		await waitFor(() => expect(useUiStore.getState().globalToast?.body).toBe("Choose a folder Orchestrator can read."));
+		await waitFor(() => expect(useUiStore.getState().globalToast?.body).toBe("Choose a folder Delegient can read."));
 		expect(screen.queryByTestId("agent-sheet")).not.toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Back to import source" }));
 		expect(screen.getByRole("button", { name: "Open a local folder" })).toBeInTheDocument();
@@ -1430,7 +1430,7 @@ describe("CreateProjectFlow project import validation", () => {
 		expect(await screen.findByText("Prepare project")).toBeInTheDocument();
 		expect(screen.queryByText("Project setup")).not.toBeInTheDocument();
 		expect(screen.getByText("project")).toBeInTheDocument();
-		expect(screen.getByText("does not have a GitHub remote. Orchestrator will create a repository, add it as origin, and push the current branch.")).toBeInTheDocument();
+		expect(screen.getByText("does not have a GitHub remote. Delegient will create a repository, add it as origin, and push the current branch.")).toBeInTheDocument();
 		expect(screen.queryByRole("checkbox", { name: "Set up Git for this project" })).not.toBeInTheDocument();
 		expect(screen.queryByText("Git initialization")).not.toBeInTheDocument();
 		expect(screen.queryByText("Initial commit")).not.toBeInTheDocument();
@@ -1814,9 +1814,9 @@ describe("CreateProjectFlow project import validation", () => {
 		await openSource(user, "Open a local folder");
 		await user.click(await screen.findByRole("button", { name: "Submit setup" }));
 
-		await waitFor(() => expect(useUiStore.getState().globalToast?.body).toBe("Orchestrator could not create this project. Try again."));
+		await waitFor(() => expect(useUiStore.getState().globalToast?.body).toBe("Delegient could not create this project. Try again."));
 		const sheet = screen.getByTestId("agent-sheet");
-		expect(sheet).toHaveTextContent("Orchestrator could not create this project. Try again.");
+		expect(sheet).toHaveTextContent("Delegient could not create this project. Try again.");
 		expect(sheet).not.toHaveTextContent("request_id");
 		await waitFor(() => expect(sheet).toHaveClass("modal-shake"));
 	});
@@ -1980,7 +1980,7 @@ describe("CreateProjectFlow project import validation", () => {
 			await waitFor(() => expect(screen.getByRole("button", { name: "Create repository and continue" })).toBeEnabled());
 			await user.click(screen.getByRole("button", { name: "Create repository and continue" }));
 
-		expect(await screen.findByText("Running project setup. Orchestrator is preparing this repository now.")).toBeInTheDocument();
+		expect(await screen.findByText("Running project setup. Delegient is preparing this repository now.")).toBeInTheDocument();
 		expect(screen.getAllByText("In progress")).toHaveLength(1);
 		expect(screen.getAllByText("Queued")).toHaveLength(2);
 		expect(apiMocks.POST).toHaveBeenCalledTimes(2);
@@ -3133,7 +3133,7 @@ describe("CreateProjectFlow project import validation", () => {
 		cloudMocks.coderAvailable = true;
 		cloudMocks.coderDefault = true;
 		cloudMocks.coderTemplates = [
-			{ id: "tpl-ao", name: "dev-kit", displayName: "AO dev-kit", description: "", parameters: [] },
+			{ id: "tpl-ao", name: "dev-kit", displayName: "Delegient dev-kit", description: "", parameters: [] },
 		];
 		cloudMocks.listGitHubInstallations.mockResolvedValue({
 			installations: [{
@@ -3156,7 +3156,7 @@ describe("CreateProjectFlow project import validation", () => {
 		await user.click(await screen.findByRole("combobox", { name: "Select a repository" }));
 		await user.click(await screen.findByRole("option", { name: /acme\/app/ }));
 		await user.click(await screen.findByRole("combobox", { name: "Template" }));
-		await user.click(await screen.findByRole("option", { name: "AO dev-kit" }));
+		await user.click(await screen.findByRole("option", { name: "Delegient dev-kit" }));
 		await screen.findByLabelText("Worker agent");
 
 		expect(screen.queryByRole("textbox", { name: "Workspace name prefix" })).not.toBeInTheDocument();

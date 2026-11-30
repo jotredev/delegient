@@ -320,7 +320,7 @@ func TestWriteImportArchiveReadsTheCloudTranscript(t *testing.T) {
 
 	// A sidecar that cannot be read stays behind; the transcript still moves.
 	transcript.SidecarGzip = []byte("plain")
-	if _, warning, _, err := writeImportArchive(context.Background(), t.TempDir(), domain.HarnessClaudeCode, transcript); err != nil || !strings.Contains(warning, "stayed in Orchestrator Cloud") {
+	if _, warning, _, err := writeImportArchive(context.Background(), t.TempDir(), domain.HarnessClaudeCode, transcript); err != nil || !strings.Contains(warning, "stayed in Delegient Cloud") {
 		t.Fatalf("unreadable sidecar: warning %q, err %v", warning, err)
 	}
 
@@ -362,7 +362,7 @@ func mustOpen(t *testing.T, name string) *os.File {
 }
 
 func importManifest(tip string) MoveManifest {
-	return MoveManifest{RepoKey: "github.com/acme/app", Branch: "feat/move", Tip: tip, Harness: domain.HarnessClaudeCode, SourceLabel: "Orchestrator Cloud"}
+	return MoveManifest{RepoKey: "github.com/acme/app", Branch: "feat/move", Tip: tip, Harness: domain.HarnessClaudeCode, SourceLabel: "Delegient Cloud"}
 }
 
 // A conversation from AO Cloud names the user's home folder with a
@@ -486,7 +486,7 @@ func TestImportMoveRunsCloudOpenCodeAsOpenCodeV2(t *testing.T) {
 	manifest.Harness = domain.HarnessOpenCode
 	if _, err := NewWithDeps(Deps{Manager: fc, Store: moveStore{fakeStore: st}}).ImportMove(context.Background(), MoveImportInput{
 		ProjectID: "mer", MoveID: "m-opencode", Manifest: manifest, HandoffNote: "NOTE",
-		Transcript: &MoveImportTranscript{AgentSessionID: id, ProjectDir: "/workspace/.ao/home", Gzip: gz.Bytes()},
+		Transcript: &MoveImportTranscript{AgentSessionID: id, ProjectDir: "/workspace/.delegient/home", Gzip: gz.Bytes()},
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -512,7 +512,7 @@ func TestImportMoveStartsFromTheNoteWhenTheConversationCannotBeRead(t *testing.T
 	}{
 		{name: "placed", gzip: gz.Bytes(), placed: true, wantResume: true},
 		{name: "not placed", gzip: gz.Bytes(), wantResume: true, wantWarning: "could not be placed", wantIncomplete: true},
-		{name: "sidecar unreadable", gzip: gz.Bytes(), sidecar: []byte("plain"), placed: true, wantResume: true, wantWarning: "stayed in Orchestrator Cloud", wantIncomplete: true},
+		{name: "sidecar unreadable", gzip: gz.Bytes(), sidecar: []byte("plain"), placed: true, wantResume: true, wantWarning: "stayed in Delegient Cloud", wantIncomplete: true},
 		{name: "not gzip", gzip: []byte("plain"), wantWarning: "conversation could not be read", wantIncomplete: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -877,7 +877,7 @@ func TestImportMoveTellsTheAgentAboutTheWIPCommit(t *testing.T) {
 		if _, err := NewWithDeps(Deps{Manager: fc, Store: moveStore{fakeStore: st}}).ImportMove(context.Background(), in); err != nil {
 			t.Fatal(err)
 		}
-		want := "as commit " + tip + " on branch feat/move. Orchestrator made that commit, not you or the user."
+		want := "as commit " + tip + " on branch feat/move. Delegient made that commit, not you or the user."
 		if withTranscript {
 			if spawned.Transfer == nil || !strings.Contains(spawned.Transfer.SystemNote, want) || !strings.Contains(spawned.Transfer.FallbackPrompt, want) {
 				t.Fatalf("transfer = %+v, want the WIP commit in its system note and fallback", spawned.Transfer)

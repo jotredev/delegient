@@ -24,7 +24,7 @@ var (
 
 // installedSentinel is written only after npm exits 0. npm extracts files
 // before it finishes, so an entry file alone does not prove a usable tree.
-const installedSentinel = ".ao-installed"
+const installedSentinel = ".delegient-installed"
 
 type tool struct {
 	pkg     string
@@ -133,7 +133,7 @@ func writeAgentDeviceShim(path, nodePath, entryPath, stateDir string) error {
 		return fmt.Errorf("create agent-device shim dir: %w", err)
 	}
 	script := "#!/bin/sh\n" +
-		"# Written by AO: runs the pinned agent-device with AO's device state.\n" +
+		"# Written by Delegient: runs the pinned agent-device with Delegient's device state.\n" +
 		"AGENT_DEVICE_STATE_DIR='" + stateDir + "'\n" +
 		"AGENT_DEVICE_NO_UPDATE_NOTIFIER=1\n" +
 		"export AGENT_DEVICE_STATE_DIR AGENT_DEVICE_NO_UPDATE_NOTIFIER\n" +
@@ -153,8 +153,8 @@ func lastLines(s string, n int) string {
 // session holds no device any more.
 func writeRevokedWrapper(path string) error {
 	script := "#!/bin/sh\n" +
-		"# Written by AO: this session's device lease has ended.\n" +
-		"echo 'This session has no device lease; run `ao device open` for a new one.' >&2\n" +
+		"# Written by Delegient: this session's device lease has ended.\n" +
+		"echo 'This session has no device lease; run `delegient device open` for a new one.' >&2\n" +
 		"exit 1\n"
 	return writeExecutable(path, script)
 }
@@ -171,7 +171,7 @@ const (
 // after the agent's own arguments (agent-device takes flags in any position).
 // Each run records itself in leaseUsedFile, so a device the agent drives is
 // never taken for unused. While leaseAsleepFile is there, the device was shut
-// down for going unused: the command starts it again with `ao device open`
+// down for going unused: the command starts it again with `delegient device open`
 // and then runs itself afresh, since a restarted emulator comes back under a
 // new serial and the open rewrites this command for it.
 func writeLeaseWrapper(path, shim string, flags []string, aoCommand, sessionID string) error {
@@ -192,17 +192,17 @@ func writeLeaseWrapper(path, shim string, flags []string, aoCommand, sessionID s
 	// help and version take no device flags (agent-device rejects them there),
 	// so they pass through unbound.
 	script := "#!/bin/sh\n" +
-		"# Written by AO: agent-device bound to one session's device.\n" +
+		"# Written by Delegient: agent-device bound to one session's device.\n" +
 		"case \"$1\" in help|--help|-h|version|--version) exec " + shellQuote(shim) + " \"$@\" ;; esac\n" +
 		": > " + shellQuote(used) + " 2>/dev/null\n" +
 		"if [ -e " + shellQuote(asleep) + " ]; then\n" +
-		"  if [ -n \"$AO_DEVICE_WOKEN\" ]; then\n" +
-		"    echo \"This session's device did not start again. Run \\`ao device open\\` to start it.\" >&2\n" +
+		"  if [ -n \"$DELEGIENT_DEVICE_WOKEN\" ]; then\n" +
+		"    echo \"This session's device did not start again. Run \\`delegient device open\\` to start it.\" >&2\n" +
 		"    exit 1\n" +
 		"  fi\n" +
 		"  echo \"Starting this session's device again: it was shut down while unused.\" >&2\n" +
-		"  AO_SESSION_ID=" + shellQuote(sessionID) + " " + shellQuote(aoCommand) + " device open >/dev/null || exit 1\n" +
-		"  AO_DEVICE_WOKEN=1 exec " + shellQuote(path) + " \"$@\"\n" +
+		"  DELEGIENT_SESSION_ID=" + shellQuote(sessionID) + " " + shellQuote(aoCommand) + " device open >/dev/null || exit 1\n" +
+		"  DELEGIENT_DEVICE_WOKEN=1 exec " + shellQuote(path) + " \"$@\"\n" +
 		"fi\n" +
 		"exec " + shellQuote(shim) + " \"$@\" " + strings.Join(quoted, " ") + "\n"
 	return writeExecutable(path, script)

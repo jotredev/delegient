@@ -27,7 +27,7 @@ func validateImportedOpenHandsWorkspace(ctx context.Context, cfg ports.Workspace
 		return nil
 	}
 	if !filepath.IsAbs(value) || !filepath.IsAbs(cfg.WorkspacePath) {
-		return errors.New("openhands imported workdir must be the absolute AO worktree")
+		return errors.New("openhands imported workdir must be the absolute Delegient worktree")
 	}
 	actual, err := filepath.EvalSymlinks(value)
 	if err != nil {
@@ -35,10 +35,10 @@ func validateImportedOpenHandsWorkspace(ctx context.Context, cfg ports.Workspace
 	}
 	expected, err := filepath.EvalSymlinks(cfg.WorkspacePath)
 	if err != nil {
-		return errors.New("openhands AO worktree is unavailable")
+		return errors.New("openhands Delegient worktree is unavailable")
 	}
 	if actual != expected {
-		return errors.New("openhands imported workdir differs from the AO worktree")
+		return errors.New("openhands imported workdir differs from the Delegient worktree")
 	}
 	return nil
 }

@@ -87,7 +87,7 @@ func TestAgentInstallRoutes(t *testing.T) {
 	installer := &fakeInstaller{
 		plans:     []systeminstall.AgentPlan{{AgentID: "codex", Available: true, Automatic: true, Method: "npm"}},
 		startJob:  systeminstall.Job{Target: systeminstall.TargetCodex, Status: systeminstall.StatusInstalling, Method: "npm"},
-		agentJobs: []systeminstall.Job{{Target: systeminstall.TargetCodex, Status: systeminstall.StatusInterrupted, Method: "npm", Error: "AO restarted"}},
+		agentJobs: []systeminstall.Job{{Target: systeminstall.TargetCodex, Status: systeminstall.StatusInterrupted, Method: "npm", Error: "Delegient restarted"}},
 		verifyJob: systeminstall.Job{Target: systeminstall.TargetCodex, Status: systeminstall.StatusVerifying},
 	}
 	srv := httptest.NewServer(httpd.NewRouterWithControl(config.Config{}, log, nil, httpd.APIDeps{

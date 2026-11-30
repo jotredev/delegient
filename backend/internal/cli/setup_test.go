@@ -100,7 +100,7 @@ func newSetupDaemon(t *testing.T) *taskDaemon {
 	setupAuthStatusCommands = map[string]setupAuthStatusCommand{}
 	t.Cleanup(func() { setupAuthStatusCommands = savedStatusCommands })
 	d := newTaskDaemon(t)
-	dataDir := os.Getenv("AO_DATA_DIR")
+	dataDir := os.Getenv("DELEGIENT_DATA_DIR")
 	health := func(status string) func() (int, string) {
 		return func() (int, string) {
 			return 200, fmt.Sprintf(`{"status":%q,"service":%q,"pid":%d,"workingDirectory":%q}`, status, daemonmeta.ServiceName, os.Getpid(), dataDir)
@@ -293,7 +293,7 @@ func TestSetupSignedOutAgentNeedsHumanWithLoginCommand(t *testing.T) {
 	if agent.Fix != want || !reflect.DeepEqual(res.NextActions, []string{want}) {
 		t.Fatalf("fix = %q, next_actions = %q; want %q", agent.Fix, res.NextActions, want)
 	}
-	if !strings.Contains(agent.Detail, " --yes --agent codex`)") || !strings.Contains(agent.Detail, "ao setup --path ") {
+	if !strings.Contains(agent.Detail, " --yes --agent codex`)") || !strings.Contains(agent.Detail, "delegient setup --path ") {
 		t.Fatalf("detail = %q, want the ready alternative", agent.Detail)
 	}
 	if stepNamed(t, res, "verify").Status != setupNeedsHuman {
@@ -521,7 +521,7 @@ func TestSetupCheckWithoutDaemonStartsNothing(t *testing.T) {
 		t.Fatal("--check started a daemon")
 	}
 	res := decodeSetup(t, out)
-	if res.Ready || !reflect.DeepEqual(res.NextActions, []string{"ao setup"}) {
+	if res.Ready || !reflect.DeepEqual(res.NextActions, []string{"delegient setup"}) {
 		t.Fatalf("ready=%v next_actions=%v", res.Ready, res.NextActions)
 	}
 	if res.Agent == nil || res.Agent.ID != "codex" {
@@ -566,7 +566,7 @@ func TestSetupStartsDaemonWhenNoneRuns(t *testing.T) {
 	d := newSetupDaemon(t)
 	repo := gitRepo(t, true)
 	registerOnPost(d, repo, "example/calc")
-	cfgRunFile := os.Getenv("AO_RUN_FILE")
+	cfgRunFile := os.Getenv("DELEGIENT_RUN_FILE")
 	info, err := runfile.Read(cfgRunFile)
 	if err != nil || info == nil {
 		t.Fatalf("read run file: %v", err)
@@ -576,7 +576,7 @@ func TestSetupStartsDaemonWhenNoneRuns(t *testing.T) {
 	}
 	var got processStartConfig
 	deps := fakeClockDeps()
-	deps.Executable = func() (string, error) { return "/opt/ao/bin/ao", nil }
+	deps.Executable = func() (string, error) { return "/opt/ao/bin/delegient", nil }
 	deps.StartDetached = func(c processStartConfig) (startedProcess, error) {
 		got = c
 		if err := runfile.Write(cfgRunFile, *info); err != nil {
@@ -589,7 +589,7 @@ func TestSetupStartsDaemonWhenNoneRuns(t *testing.T) {
 		t.Fatalf("err = %v\n%s", err, out)
 	}
 	if strings.Join(got.Args, " ") != "daemon" {
-		t.Fatalf("started %v, want the `ao serve` daemon path", got.Args)
+		t.Fatalf("started %v, want the `delegient serve` daemon path", got.Args)
 	}
 	if daemon := stepNamed(t, decodeSetup(t, out), "daemon"); daemon.Status != setupFixed || !strings.Contains(daemon.Detail, "started the daemon") {
 		t.Fatalf("daemon step = %+v", daemon)
@@ -639,8 +639,8 @@ func TestSetupStartWaitingOnUserExits3(t *testing.T) {
 	if res.Task == nil || res.Task.Status != taskStatusNeedsInput {
 		t.Fatalf("task = %+v", res.Task)
 	}
-	// ao task's fix names the session to answer; setup passes it on.
-	if !reflect.DeepEqual(res.NextActions, []string{"ao session get calc-1"}) {
+	// delegient task's fix names the session to answer; setup passes it on.
+	if !reflect.DeepEqual(res.NextActions, []string{"delegient session get calc-1"}) {
 		t.Fatalf("next_actions = %q", res.NextActions)
 	}
 }
@@ -699,7 +699,7 @@ func TestSetupRegistered(t *testing.T) {
 	for _, cmd := range root.Commands() {
 		if cmd.Name() == "setup" {
 			if !shouldEmitCLIInvocation(cmd) {
-				t.Fatal("ao setup should count as a user command")
+				t.Fatal("delegient setup should count as a user command")
 			}
 			return
 		}
@@ -1051,7 +1051,7 @@ func TestSetupGitHubIsAdvisoryWithoutAGitHubRemote(t *testing.T) {
 		ProcessAlive: func(int) bool { return true },
 		LookPath:     func(string) (string, error) { return "/usr/bin/gh", nil },
 	}, "setup", "--path", repo)
-	if !strings.Contains(human, "Orchestrator is ready.") || !strings.Contains(human, "Optional:\n  1. gh auth login") {
+	if !strings.Contains(human, "Delegient is ready.") || !strings.Contains(human, "Optional:\n  1. gh auth login") {
 		t.Fatalf("human output:\n%s", human)
 	}
 }
@@ -1126,7 +1126,7 @@ func TestSetupRemoteWithUnresolvableHeadNeedsHuman(t *testing.T) {
 	res := decodeSetup(t, out)
 	project := stepNamed(t, res, "project")
 	wantFix := fmt.Sprintf("git -C %s fetch origin && git -C %s remote set-head origin --auto", setupShellQuote(repo), setupShellQuote(repo))
-	if project.Status != setupNeedsHuman || project.Fix != wantFix || !strings.Contains(project.Detail, "origin's default branch could not be resolved") || !strings.Contains(project.Detail, "ao project set-config calc --default-branch <branch>") {
+	if project.Status != setupNeedsHuman || project.Fix != wantFix || !strings.Contains(project.Detail, "origin's default branch could not be resolved") || !strings.Contains(project.Detail, "delegient project set-config calc --default-branch <branch>") {
 		t.Fatalf("project step = %+v", project)
 	}
 	if !reflect.DeepEqual(res.NextActions, []string{wantFix}) {
@@ -1226,7 +1226,7 @@ func TestSetupStartNeedsInputDoesNotSayRerunSetup(t *testing.T) {
 	d.set("GET /api/v1/sessions/calc-1/conversation", 200, `{"turns":[{"id":"t1","state":"running"}],"activities":[{"turnId":"t1","activityKind":"approval","status":"pending"}]}`)
 	out, _, _ := executeCLI(t, fakeClockDeps(), "setup", "--path", repo, "--start", "fix it", "--worker", "--json")
 	verify := stepNamed(t, decodeSetup(t, out), "verify")
-	if strings.Contains(verify.Detail, "then run `ao setup` again") || !strings.Contains(verify.Detail, "do not run `ao setup --start` again") {
+	if strings.Contains(verify.Detail, "then run `delegient setup` again") || !strings.Contains(verify.Detail, "do not run `delegient setup --start` again") {
 		t.Fatalf("verify = %+v", verify)
 	}
 }
@@ -1288,7 +1288,7 @@ func TestSetupReadyHintNamesTheProject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("err = %v\n%s", err, out)
 	}
-	if !strings.Contains(out, `ao task start --project calc "<task>"`) {
+	if !strings.Contains(out, `delegient task start --project calc "<task>"`) {
 		t.Fatalf("output:\n%s", out)
 	}
 }
@@ -1303,7 +1303,7 @@ func TestSetupFailedStartWarnsBeforeResending(t *testing.T) {
 		t.Fatalf("exit = %d (%v)", got, err)
 	}
 	verify := stepNamed(t, decodeSetup(t, out), "verify")
-	if strings.Contains(verify.Detail, "then run `ao setup` again") || !strings.Contains(verify.Detail, "check `ao session ls` before running `ao setup --start` again") {
+	if strings.Contains(verify.Detail, "then run `delegient setup` again") || !strings.Contains(verify.Detail, "check `delegient session ls` before running `delegient setup --start` again") {
 		t.Fatalf("verify = %+v", verify)
 	}
 }
@@ -1318,9 +1318,9 @@ func TestSetupNeedsInputUsesTheTaskFix(t *testing.T) {
 	out, _, _ := executeCLI(t, fakeClockDeps(), "setup", "--path", repo, "--start", "fix it", "--worker", "--json")
 	res := decodeSetup(t, out)
 	start := stepNamed(t, res, "start")
-	// ao task's fix names the session to answer: setup's action opens that
+	// delegient task's fix names the session to answer: setup's action opens that
 	// session, and the fix itself stays in the detail.
-	if res.Task == nil || res.Task.Fix == "" || start.Fix != "ao session get calc-1" || !strings.Contains(start.Detail, res.Task.Fix) {
+	if res.Task == nil || res.Task.Fix == "" || start.Fix != "delegient session get calc-1" || !strings.Contains(start.Detail, res.Task.Fix) {
 		t.Fatalf("start = %+v, task fix = %q", start, res.Task.Fix)
 	}
 }
@@ -1360,7 +1360,7 @@ func TestSetupCheckApplyCommandKeepsPathAndFlags(t *testing.T) {
 	repo := gitRepo(t, false)
 	out, _, _ := executeCLI(t, fakeClockDeps(), "setup", "--path", repo, "--agent", "codex", "--check", "--json")
 	res := decodeSetup(t, out)
-	want := "ao setup --path " + setupShellQuote(repo) + " --agent codex"
+	want := "delegient setup --path " + setupShellQuote(repo) + " --agent codex"
 	if len(res.NextActions) == 0 || res.NextActions[len(res.NextActions)-1] != want {
 		t.Fatalf("next_actions = %q, want the last one %q", res.NextActions, want)
 	}
@@ -1436,14 +1436,14 @@ func TestSetupUsesAOProjectIDInsideASession(t *testing.T) {
 	repo := gitRepo(t, true)
 	d.set("GET /api/v1/projects", 200, fmt.Sprintf(`{"projects":[{"id":"calc","path":%q}]}`, repo))
 	d.set("GET /api/v1/projects/calc", 200, fmt.Sprintf(`{"status":"ok","project":{"id":"calc","path":%q,"repo":"example/calc","defaultBranch":"main","config":{"worker":{"agent":"codex"},"orchestrator":{"agent":"codex"}}}}`, repo))
-	t.Setenv("AO_PROJECT_ID", "calc")
+	t.Setenv("DELEGIENT_PROJECT_ID", "calc")
 	t.Chdir(t.TempDir()) // a session workspace, not the project's checkout
 	out, _, err := executeCLI(t, fakeClockDeps(), "setup", "--json")
 	if err != nil {
 		t.Fatalf("err = %v\n%s", err, out)
 	}
 	if d.saw("POST /api/v1/projects") {
-		t.Fatal("setup registered the session's directory instead of using AO_PROJECT_ID")
+		t.Fatal("setup registered the session's directory instead of using DELEGIENT_PROJECT_ID")
 	}
 	if res := decodeSetup(t, out); res.Project == nil || res.Project.ID != "calc" || !res.Project.Reused {
 		t.Fatalf("project = %+v", res.Project)
@@ -1537,7 +1537,7 @@ func TestSetupQueuedTaskListsTheWaitCommand(t *testing.T) {
 	d.set("GET /api/v1/sessions/calc-1", 200, `{"session":{"id":"calc-1","harness":"claude-code","mode":"chat","provisionState":"ready","activity":{"state":"active"}}}`)
 	d.set("GET /api/v1/sessions/calc-1/conversation", 200, `{"turns":[{"id":"t1","state":"queued"}]}`)
 	out, _, _ := executeCLI(t, fakeClockDeps(), "setup", "--path", repo, "--start", "fix it", "--worker", "--json")
-	if res := decodeSetup(t, out); !reflect.DeepEqual(res.NextActions, []string{"ao task wait calc-1"}) {
+	if res := decodeSetup(t, out); !reflect.DeepEqual(res.NextActions, []string{"delegient task wait calc-1"}) {
 		t.Fatalf("next_actions = %q", res.NextActions)
 	}
 }
@@ -1550,7 +1550,7 @@ func TestSetupDryRunWithoutDaemonListsTheApplyCommand(t *testing.T) {
 	if got := ExitCode(err); got != 0 {
 		t.Fatalf("exit = %d (%v)", got, err)
 	}
-	if res := decodeSetup(t, out); !reflect.DeepEqual(res.NextActions, []string{"ao setup --path " + setupShellQuote(repo)}) {
+	if res := decodeSetup(t, out); !reflect.DeepEqual(res.NextActions, []string{"delegient setup --path " + setupShellQuote(repo)}) {
 		t.Fatalf("next_actions = %q", res.NextActions)
 	}
 }
@@ -1642,20 +1642,20 @@ func TestSetupUninstalledCallerFallsBackOnAFreshDaemon(t *testing.T) {
 
 func TestSetupInterruptedStartExits4(t *testing.T) {
 	task := taskResult{Status: taskStatusRunning, TaskID: "calc-1", SessionIDs: []string{"calc-1"}, waitInterrupted: true}
-	res := setupResult{Task: &task, Steps: []setupStep{{Step: setupStepStart, Status: setupFixed, Fix: "ao task wait calc-1"}}, NextActions: []string{}}
+	res := setupResult{Task: &task, Steps: []setupStep{{Step: setupStepStart, Status: setupFixed, Fix: "delegient task wait calc-1"}}, NextActions: []string{}}
 	finishSetup(&res, setupOptions{start: "fix it"})
 	if got := ExitCode(setupExit(res, setupOptions{start: "fix it"})); got != taskExitStillQueued {
 		t.Fatalf("exit = %d, want 4 for a submitted task whose wait was interrupted", got)
 	}
-	if !reflect.DeepEqual(res.NextActions, []string{"ao task wait calc-1"}) {
+	if !reflect.DeepEqual(res.NextActions, []string{"delegient task wait calc-1"}) {
 		t.Fatalf("next_actions = %q", res.NextActions)
 	}
 }
 
 func TestSetupUnconfirmedStartExits4(t *testing.T) {
 	for _, status := range []string{taskStatusStarting, taskStatusRunning} {
-		task := taskResult{Status: status, TaskID: "calc-1", SessionIDs: []string{"calc-1"}, waitTimedOut: true, Reason: "timed out after 2m0s", Fix: "wait longer with `ao task wait calc-1`"}
-		res := setupResult{Task: &task, Steps: []setupStep{{Step: setupStepStart, Status: setupFixed, Fix: "ao task wait calc-1"}}, NextActions: []string{}}
+		task := taskResult{Status: status, TaskID: "calc-1", SessionIDs: []string{"calc-1"}, waitTimedOut: true, Reason: "timed out after 2m0s", Fix: "wait longer with `delegient task wait calc-1`"}
+		res := setupResult{Task: &task, Steps: []setupStep{{Step: setupStepStart, Status: setupFixed, Fix: "delegient task wait calc-1"}}, NextActions: []string{}}
 		finishSetup(&res, setupOptions{start: "fix it"})
 		err := setupExit(res, setupOptions{start: "fix it"})
 		if got := ExitCode(err); got != taskExitStillQueued {
@@ -1664,7 +1664,7 @@ func TestSetupUnconfirmedStartExits4(t *testing.T) {
 		if !strings.Contains(err.Error(), "do not start it again") {
 			t.Fatalf("%s: message = %q", status, err)
 		}
-		if !reflect.DeepEqual(res.NextActions, []string{"ao task wait calc-1"}) {
+		if !reflect.DeepEqual(res.NextActions, []string{"delegient task wait calc-1"}) {
 			t.Fatalf("%s: next_actions = %q", status, res.NextActions)
 		}
 	}
@@ -1689,7 +1689,7 @@ func TestSetupRerunInstructionNamesTheTarget(t *testing.T) {
 	registerOnPost(d, repo, "example/calc")
 	d.set("POST /api/v1/agents/claude-code/probe", 200, `{"agent":{"id":"claude-code","authStatus":"unauthorized"},"supported":true,"installed":true}`)
 	out, _, _ := executeCLI(t, fakeClockDeps(), "setup", "--path", repo, "--json")
-	if v := stepNamed(t, decodeSetup(t, out), "verify"); !strings.Contains(v.Detail, "then run `ao setup --path "+setupShellQuote(repo)+"`") {
+	if v := stepNamed(t, decodeSetup(t, out), "verify"); !strings.Contains(v.Detail, "then run `delegient setup --path "+setupShellQuote(repo)+"`") {
 		t.Fatalf("verify = %+v", v)
 	}
 }
@@ -1737,14 +1737,14 @@ func TestSetupUnreadableAOProjectIDStops(t *testing.T) {
 	d := newSetupDaemon(t)
 	repo := gitRepo(t, true)
 	registerOnPost(d, repo, "example/calc")
-	t.Setenv("AO_PROJECT_ID", "missing")
+	t.Setenv("DELEGIENT_PROJECT_ID", "missing")
 	t.Chdir(repo)
 	out, _, err := executeCLI(t, fakeClockDeps(), "setup", "--json")
 	if got := ExitCode(err); got != setupExitFailed {
 		t.Fatalf("exit = %d (%v)", got, err)
 	}
 	if d.saw("POST /api/v1/projects") {
-		t.Fatal("fell back to the current checkout although AO_PROJECT_ID could not be read")
+		t.Fatal("fell back to the current checkout although DELEGIENT_PROJECT_ID could not be read")
 	}
 	if p := stepNamed(t, decodeSetup(t, out), "project"); !strings.Contains(p.Detail, "pass --path") {
 		t.Fatalf("project step = %+v", p)
@@ -1813,7 +1813,7 @@ func TestSetupStartInterruptedBySignalExits4(t *testing.T) {
 	if res.Task == nil || res.Task.TaskID != "calc-1" {
 		t.Fatalf("task = %+v", res.Task)
 	}
-	if !reflect.DeepEqual(res.NextActions, []string{"ao task wait calc-1"}) {
+	if !reflect.DeepEqual(res.NextActions, []string{"delegient task wait calc-1"}) {
 		t.Fatalf("next_actions = %q", res.NextActions)
 	}
 }
@@ -1842,7 +1842,7 @@ func TestSetupCheckDoesNotCallAnUncheckedAgentMissing(t *testing.T) {
 	if res.Ready {
 		t.Fatal("ready before the agent was checked")
 	}
-	if len(res.NextActions) != 1 || !strings.HasPrefix(res.NextActions[0], "ao setup --path ") {
+	if len(res.NextActions) != 1 || !strings.HasPrefix(res.NextActions[0], "delegient setup --path ") {
 		t.Fatalf("next_actions = %q, want only the apply command", res.NextActions)
 	}
 }
@@ -2099,7 +2099,7 @@ func TestSetupPinsTheWorkerAgentOnTheTask(t *testing.T) {
 }
 
 // A brief typed into a terminal orchestrator but left unsubmitted comes back
-// from ao task already settled (exit 4) with instructions to submit it. Setup
+// from delegient task already settled (exit 4) with instructions to submit it. Setup
 // keeps those instructions: a wait would replace them, and waiting does not
 // submit the brief.
 func TestSetupStartUnsubmittedTerminalBriefKeepsTheSubmitInstruction(t *testing.T) {
@@ -2121,11 +2121,11 @@ func TestSetupStartUnsubmittedTerminalBriefKeepsTheSubmitInstruction(t *testing.
 		t.Fatalf("task = %+v", res.Task)
 	}
 	if !strings.Contains(res.Task.Fix, "submit the brief waiting in its terminal") {
-		t.Fatalf("task fix = %q, want the submit instruction ao task gave", res.Task.Fix)
+		t.Fatalf("task fix = %q, want the submit instruction delegient task gave", res.Task.Fix)
 	}
 	start := stepNamed(t, res, "start")
 	if start.Status != setupFixed || !strings.Contains(start.Detail, "do not start it again") ||
-		!strings.Contains(start.Detail, "submit the brief waiting in its terminal") || start.Fix != "ao task wait "+res.Task.TaskID {
+		!strings.Contains(start.Detail, "submit the brief waiting in its terminal") || start.Fix != "delegient task wait "+res.Task.TaskID {
 		t.Fatalf("start step = %+v", start)
 	}
 }

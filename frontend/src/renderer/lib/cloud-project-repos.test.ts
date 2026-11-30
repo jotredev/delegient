@@ -119,8 +119,8 @@ describe("cloud project repositories", () => {
 		expect(workingDirectoryProblem("/")).toBe("form");
 		expect(workingDirectoryProblem("work")).toBe("form");
 		expect(workingDirectoryProblem("~/work/../x")).toBe("segments");
-		expect(workingDirectoryProblem("~/.ao/{repo}")).toBe("aoState");
-		expect(workingDirectoryProblem("/home/coder/.ao/work")).toBe("aoState");
+		expect(workingDirectoryProblem("~/.delegient/{repo}")).toBe("aoState");
+		expect(workingDirectoryProblem("/home/coder/.delegient/work")).toBe("aoState");
 		expect(workingDirectoryProblem("~/work/{name}")).toBe("placeholder");
 		expect(workingDirectoryProblem("~/work/$USER")).toBe("placeholder");
 		expect(workingDirectoryProblem("~/a\tb")).toBe("characters");

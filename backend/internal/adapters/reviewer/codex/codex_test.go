@@ -39,9 +39,9 @@ func (a *captureAgent) SessionInfo(context.Context, ports.SessionRef) (ports.Ses
 }
 
 func TestReviewCommandUsesReadOnlySandbox(t *testing.T) {
-	t.Setenv("AO_PORT", "3103")
-	t.Setenv("AO_DATA_DIR", "/wrong/data")
-	t.Setenv("AO_RUN_FILE", "/wrong/running.json")
+	t.Setenv("DELEGIENT_PORT", "3103")
+	t.Setenv("DELEGIENT_DATA_DIR", "/wrong/data")
+	t.Setenv("DELEGIENT_RUN_FILE", "/wrong/running.json")
 	agent := &captureAgent{}
 	r := &Reviewer{agent: agent}
 
@@ -60,9 +60,9 @@ func TestReviewCommandUsesReadOnlySandbox(t *testing.T) {
 	want := []string{
 		"agent",
 		"--sandbox", "read-only",
-		"-c", `shell_environment_policy.set.AO_PORT="3103"`,
-		"-c", `shell_environment_policy.set.AO_DATA_DIR="/tmp/ao data"`,
-		"-c", `shell_environment_policy.set.AO_RUN_FILE="/tmp/ao data/running.json"`,
+		"-c", `shell_environment_policy.set.DELEGIENT_PORT="3103"`,
+		"-c", `shell_environment_policy.set.DELEGIENT_DATA_DIR="/tmp/ao data"`,
+		"-c", `shell_environment_policy.set.DELEGIENT_RUN_FILE="/tmp/ao data/running.json"`,
 		"--", "review it",
 	}
 	if !slices.Equal(got.Argv, want) {
@@ -123,20 +123,20 @@ func TestReviewCommandUsesHiddenSystemPromptFile(t *testing.T) {
 	r := &Reviewer{agent: agent}
 
 	if _, err := r.ReviewCommand(context.Background(), ports.ReviewInvocation{
-		Prompt:           "Start the AO review task.",
+		Prompt:           "Start the Delegient review task.",
 		SystemPromptFile: "/ao/prompts/reviewer/system.md",
 	}); err != nil {
 		t.Fatalf("ReviewCommand: %v", err)
 	}
-	if agent.got.Prompt != "Start the AO review task." || agent.got.SystemPrompt != "" || agent.got.SystemPromptFile != "/ao/prompts/reviewer/system.md" {
+	if agent.got.Prompt != "Start the Delegient review task." || agent.got.SystemPrompt != "" || agent.got.SystemPromptFile != "/ao/prompts/reviewer/system.md" {
 		t.Fatalf("launch config = %+v", agent.got)
 	}
 }
 
 func TestReviewRestoreCommandUsesNativeSessionIDAndReadOnlySandbox(t *testing.T) {
-	t.Setenv("AO_PORT", "3103")
-	t.Setenv("AO_DATA_DIR", "/wrong/data")
-	t.Setenv("AO_RUN_FILE", "/wrong/running.json")
+	t.Setenv("DELEGIENT_PORT", "3103")
+	t.Setenv("DELEGIENT_DATA_DIR", "/wrong/data")
+	t.Setenv("DELEGIENT_RUN_FILE", "/wrong/running.json")
 	agent := &captureAgent{}
 	r := &Reviewer{agent: agent}
 
@@ -160,9 +160,9 @@ func TestReviewRestoreCommandUsesNativeSessionIDAndReadOnlySandbox(t *testing.T)
 	want := []string{
 		"agent", "resume",
 		"--sandbox", "read-only",
-		"-c", `shell_environment_policy.set.AO_PORT="3103"`,
-		"-c", `shell_environment_policy.set.AO_DATA_DIR="/tmp/ao data"`,
-		"-c", `shell_environment_policy.set.AO_RUN_FILE="/tmp/ao data/running.json"`,
+		"-c", `shell_environment_policy.set.DELEGIENT_PORT="3103"`,
+		"-c", `shell_environment_policy.set.DELEGIENT_DATA_DIR="/tmp/ao data"`,
+		"-c", `shell_environment_policy.set.DELEGIENT_RUN_FILE="/tmp/ao data/running.json"`,
 		"codex-native-1",
 	}
 	if !slices.Equal(got.Argv, want) {

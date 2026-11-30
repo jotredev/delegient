@@ -21,10 +21,10 @@ func TestConfigureUsesNativeACP(t *testing.T) {
 		{
 			name: "model prompt and auto-edit approvals",
 			cfg: acpdriver.LaunchConfig{
-				Model: "qwen3-coder-plus", SystemPrompt: "Follow AO rules.",
+				Model: "qwen3-coder-plus", SystemPrompt: "Follow Delegient rules.",
 				Permissions: ports.PermissionModeAcceptEdits,
 			},
-			want: []string{"--acp", "--approval-mode", "auto-edit", "--model", "qwen3-coder-plus", "--append-system-prompt", "Follow AO rules."},
+			want: []string{"--acp", "--approval-mode", "auto-edit", "--model", "qwen3-coder-plus", "--append-system-prompt", "Follow Delegient rules."},
 		},
 		{
 			name: "auto uses auto approvals",

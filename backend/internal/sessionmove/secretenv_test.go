@@ -26,7 +26,7 @@ func TestIsSecretEnvFileName(t *testing.T) {
 // moves like any other file.
 func TestCaptureWithholdsSecretEnvFiles(t *testing.T) {
 	f := newFixture(t)
-	const secret = "AO_FAKE_SECRET=round-trip-not-a-secret"
+	const secret = "DELEGIENT_FAKE_SECRET=round-trip-not-a-secret"
 	writeFile(t, filepath.Join(f.src, "deploy/.env.staging"), "A=1\n", 0o644)
 	g(t, f.src, "add", "-f", "deploy/.env.staging")
 	g(t, f.src, "commit", "-q", "-m", "staging env")
@@ -40,7 +40,7 @@ func TestCaptureWithholdsSecretEnvFiles(t *testing.T) {
 	writeFile(t, filepath.Join(f.src, "svc/.env.test"), secret+"\n", 0o644)
 	g(t, f.src, "add", "svc/.env.test")
 	writeFile(t, filepath.Join(f.src, "deploy/.env.staging"), "A=2\n"+secret+"\n", 0o644)
-	writeFile(t, filepath.Join(f.src, ".env.example"), "AO_FAKE_SECRET=\n", 0o644)
+	writeFile(t, filepath.Join(f.src, ".env.example"), "DELEGIENT_FAKE_SECRET=\n", 0o644)
 
 	c, err := CaptureWorktree(t.Context(), CaptureOptions{Worktree: f.src})
 	if err != nil {

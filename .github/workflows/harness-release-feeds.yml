@@ -43,5 +43,5 @@ jobs:
 
       - name: Query live release feeds
         env:
-          AO_LIVE_HARNESS_FEEDS: "1"
+          DELEGIENT_LIVE_HARNESS_FEEDS: "1"
         run: go test -count=1 -run '^TestLiveHarnessReleaseFeeds$' -v ./internal/service/systeminstall

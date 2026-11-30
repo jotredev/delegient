@@ -1,5 +1,5 @@
 // Network capture for Chrome mode: request metadata from chrome.webRequest
-// (observational, no bodies), in the shapes `ao browser network` prints for
+// (observational, no bodies), in the shapes `delegient browser network` prints for
 // AO's Browser panel.
 
 import { sanitizeBrowserURL } from "../shared/browser-sanitize";

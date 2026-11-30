@@ -55,14 +55,14 @@ func (p *Plugin) prepareKiloImport(ctx context.Context, r ports.ImportedSessionR
 	}
 	root := r.DataDir
 	if root == "" {
-		root = os.Getenv("AO_DATA_DIR")
+		root = os.Getenv("DELEGIENT_DATA_DIR")
 	}
 	if root == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return ports.NativeSessionRef{}, err
 		}
-		root = filepath.Join(home, ".ao", "data")
+		root = filepath.Join(home, ".delegient", "data")
 	}
 	root, err = filepath.Abs(root)
 	if err != nil {

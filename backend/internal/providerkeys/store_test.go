@@ -38,7 +38,7 @@ func TestSavePersistsKeysWithoutReplacingOtherProviders(t *testing.T) {
 func TestSaveRejectsUnsafeValuesAndDoesNotExposeThemInError(t *testing.T) {
 	dir := t.TempDir()
 	for _, tc := range []struct{ name, value string }{
-		{"AO_SESSION_ID", "secret"}, {"BAD=NAME", "secret"}, {"OPENAI_API_KEY", "line\nbreak"}, {"OPENAI_API_KEY", strings.Repeat("x", 16*1024+1)},
+		{"DELEGIENT_SESSION_ID", "secret"}, {"BAD=NAME", "secret"}, {"OPENAI_API_KEY", "line\nbreak"}, {"OPENAI_API_KEY", strings.Repeat("x", 16*1024+1)},
 	} {
 		if err := Save(context.Background(), dir, tc.name, tc.value); err == nil || strings.Contains(err.Error(), tc.value) {
 			t.Fatalf("Save(%s) error = %v", tc.name, err)

@@ -48,7 +48,7 @@ func TestRemoveAllWithRetryOwnerReadonlySymlink(t *testing.T) {
 	t.Cleanup(func() { _ = os.Chmod(restricted, 0o700) })
 
 	if err := removeAllWithRetry(context.Background(), worktree); err != nil {
-		t.Fatalf("remove AO-managed worktree: %v", err)
+		t.Fatalf("remove Delegient-managed worktree: %v", err)
 	}
 	if _, err := os.Stat(worktree); !os.IsNotExist(err) {
 		t.Fatalf("worktree still exists: %v", err)

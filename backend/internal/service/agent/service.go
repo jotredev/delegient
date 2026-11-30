@@ -80,7 +80,7 @@ type Service struct {
 	cache              ports.AgentModelCatalogCache
 	discoverer         ports.AgentModelDiscoverer
 	modelDiscoveryDir  string
-	dataDir            string // the AO data directory local sessions launch from
+	dataDir            string // the Delegient data directory local sessions launch from
 	sessions           SessionUsageLookup
 	resolverMu         map[string]*sync.Mutex
 	modelCallMu        sync.Mutex
@@ -1151,7 +1151,7 @@ func applyCustomModelEntryPolicy(catalog, policy ports.AgentModelCatalog) ports.
 }
 
 func appendCacheWarning(current string) string {
-	const next = "Models loaded, but Orchestrator could not update the model cache."
+	const next = "Models loaded, but Delegient could not update the model cache."
 	if strings.Contains(current, next) {
 		return current
 	}

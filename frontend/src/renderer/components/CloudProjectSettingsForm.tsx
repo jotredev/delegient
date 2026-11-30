@@ -69,7 +69,7 @@ function CloudSettingsAdapter({ project, section, onSaveState }: { project: Clou
 	// A workspace lists its repositories as equals, the way a local workspace lists its own.
 	const workspace = isCloudWorkspaceProject(project);
 	// The control plane runs issue intake for every Cloud project with a
-	// repository (the local daemon's AO_TRACKER_INTAKE gate is about its own
+	// repository (the local daemon's DELEGIENT_TRACKER_INTAKE gate is about its own
 	// poller); a project without a repository has no issues.
 	const intakeVisible = !standalone;
 	const showGlobalToast = useUiStore((state) => state.showGlobalToast);

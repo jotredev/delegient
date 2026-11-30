@@ -10,7 +10,7 @@ import (
 )
 
 func TestEmbeddedSkillFrontmatterIsValidYAML(t *testing.T) {
-	body, err := files.ReadFile("using-ao/SKILL.md")
+	body, err := files.ReadFile("using-delegient/SKILL.md")
 	if err != nil {
 		t.Fatalf("read embedded SKILL.md: %v", err)
 	}
@@ -40,7 +40,7 @@ func TestEmbeddedSkillFrontmatterIsValidYAML(t *testing.T) {
 }
 
 func TestEmbeddedPreviewGuidanceDoesNotScaffoldStaticSites(t *testing.T) {
-	previewBody, err := files.ReadFile("using-ao/commands/preview.md")
+	previewBody, err := files.ReadFile("using-delegient/commands/preview.md")
 	if err != nil {
 		t.Fatalf("read embedded preview guidance: %v", err)
 	}
@@ -49,9 +49,9 @@ func TestEmbeddedPreviewGuidanceDoesNotScaffoldStaticSites(t *testing.T) {
 	for _, required := range []string{
 		"Static HTML and Markdown do not need a development server",
 		"Never create or modify `package.json`",
-		"Do not create `.ao/launch.json` unless the user asks",
+		"Do not create `.delegient/launch.json` unless the user asks",
 		"reuse the repository's existing dev command",
-		"Do not run `ao preview` on a deliverable in this session's artifact directory, whatever its file type",
+		"Do not run `delegient preview` on a deliverable in this session's artifact directory, whatever its file type",
 		"renders it in the session's Artifacts tab",
 		"Do not steal the browser from an active application",
 		"relative to the session workspace root, not the shell's current directory",
@@ -65,14 +65,14 @@ func TestEmbeddedPreviewGuidanceDoesNotScaffoldStaticSites(t *testing.T) {
 		}
 	}
 
-	skillBody, err := files.ReadFile("using-ao/SKILL.md")
+	skillBody, err := files.ReadFile("using-delegient/SKILL.md")
 	if err != nil {
 		t.Fatalf("read embedded SKILL.md: %v", err)
 	}
 	skillText := string(skillBody)
 	normalizedSkillText := strings.Join(strings.Fields(skillText), " ")
 	if !strings.Contains(normalizedSkillText, "[commands/preview.md](commands/preview.md) before acting") ||
-		!strings.Contains(normalizedSkillText, "artifacts render in the Artifacts tab after `ao artifact add`, never through `ao preview`") ||
+		!strings.Contains(normalizedSkillText, "artifacts render in the Artifacts tab after `delegient artifact add`, never through `delegient preview`") ||
 		!strings.Contains(normalizedSkillText, "[commands/browser.md](commands/browser.md)") ||
 		!strings.Contains(normalizedSkillText, "opt-in network policy") {
 		t.Fatalf("skill catalog is missing focused preview/browser routing:\n%s", skillText)
@@ -80,7 +80,7 @@ func TestEmbeddedPreviewGuidanceDoesNotScaffoldStaticSites(t *testing.T) {
 }
 
 func TestEmbeddedBrowserGuidanceKeepsNetworkCaptureOptional(t *testing.T) {
-	body, err := files.ReadFile("using-ao/commands/browser.md")
+	body, err := files.ReadFile("using-delegient/commands/browser.md")
 	if err != nil {
 		t.Fatalf("read embedded browser guidance: %v", err)
 	}
@@ -99,7 +99,7 @@ func TestEmbeddedBrowserGuidanceKeepsNetworkCaptureOptional(t *testing.T) {
 }
 
 func TestEmbeddedSessionGuidanceDocumentsCanonicalInAppLinks(t *testing.T) {
-	body, err := files.ReadFile("using-ao/commands/session.md")
+	body, err := files.ReadFile("using-delegient/commands/session.md")
 	if err != nil {
 		t.Fatalf("read embedded session guidance: %v", err)
 	}
@@ -109,7 +109,7 @@ func TestEmbeddedSessionGuidanceDocumentsCanonicalInAppLinks(t *testing.T) {
 		"Never use display names as identity",
 		"Encode either ID with URL percent encoding",
 		"Do not append query strings, fragments, action names, credentials, authorities, or extra path segments",
-		"only inside a currently running Orchestrator desktop app",
+		"only inside a currently running Delegient desktop app",
 		"never sends a message, executes a command, or performs another action",
 	} {
 		if !strings.Contains(text, required) {
@@ -119,26 +119,26 @@ func TestEmbeddedSessionGuidanceDocumentsCanonicalInAppLinks(t *testing.T) {
 }
 
 func TestEmbeddedSetupGuidanceStartsOrchestratorAndHandsOffInApp(t *testing.T) {
-	catalog, err := files.ReadFile("using-ao/SKILL.md")
+	catalog, err := files.ReadFile("using-delegient/SKILL.md")
 	if err != nil {
 		t.Fatalf("read embedded skill catalog: %v", err)
 	}
 	if !strings.Contains(string(catalog), "commands/setup.md") {
 		t.Fatal("skill catalog does not point to the setup guidance")
 	}
-	body, err := files.ReadFile("using-ao/commands/setup.md")
+	body, err := files.ReadFile("using-delegient/commands/setup.md")
 	if err != nil {
 		t.Fatalf("read embedded setup guidance: %v", err)
 	}
 	text := strings.Join(strings.Fields(string(body)), " ")
 	for _, required := range []string{
 		"PATH_ALREADY_REGISTERED",
-		"ao project set-config <id> --worker-agent <agent> --orchestrator-agent <agent>",
-		"ao spawn --project <project-id> --kind orchestrator",
+		"delegient project set-config <id> --worker-agent <agent> --orchestrator-agent <agent>",
+		"delegient spawn --project <project-id> --kind orchestrator",
 		"Resume one marked `[exited]`",
-		"ao project set-config <project-id> --default-branch <branch>",
-		"ao session resume-agent <id>",
-		"do not give them `ao` commands to run",
+		"delegient project set-config <project-id> --default-branch <branch>",
+		"delegient session resume-agent <id>",
+		"do not give them `delegient` commands to run",
 		"ao://sessions/{project-id}/{session-id}",
 	} {
 		if !strings.Contains(text, required) {
@@ -148,7 +148,7 @@ func TestEmbeddedSetupGuidanceStartsOrchestratorAndHandsOffInApp(t *testing.T) {
 }
 
 func TestEmbeddedSpawnGuidanceListsOpenCodeV2(t *testing.T) {
-	body, err := files.ReadFile("using-ao/commands/spawn.md")
+	body, err := files.ReadFile("using-delegient/commands/spawn.md")
 	if err != nil {
 		t.Fatalf("read embedded spawn guidance: %v", err)
 	}
@@ -161,13 +161,13 @@ func TestEmbeddedSpawnGuidanceListsOpenCodeV2(t *testing.T) {
 // Workers claim each PR they open instead of waiting for branch attribution,
 // which runs on a poll and can miss a PR for a minute or more.
 func TestEmbeddedGuidanceClaimsPRsRightAfterCreation(t *testing.T) {
-	for _, path := range []string{"using-ao/commands/session.md", "using-ao/references.md"} {
+	for _, path := range []string{"using-delegient/commands/session.md", "using-delegient/references.md"} {
 		body, err := files.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
 		}
 		text := strings.Join(strings.Fields(string(body)), " ")
-		for _, want := range []string{"gh pr create", `ao session claim-pr "$AO_SESSION_ID" <pr-url> --no-takeover`, "already shows on"} {
+		for _, want := range []string{"gh pr create", `delegient session claim-pr "$DELEGIENT_SESSION_ID" <pr-url> --no-takeover`, "already shows on"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("%s missing %q", path, want)
 			}
@@ -180,12 +180,12 @@ func TestEmbeddedReviewGuidanceUsesReviewClaims(t *testing.T) {
 		path string
 		want string
 	}{
-		{"using-ao/commands/review.md", "ao spawn --claim-pr <pr-ref> --no-takeover --review"},
-		{"using-ao/commands/review.md", "ao session claim-pr <pr-ref> --review=false"},
-		{"using-ao/commands/spawn.md", `--name "review-pr-88" --claim-pr 88 --no-takeover --review`},
-		{"using-ao/commands/session.md", "ao session claim-pr 88 --no-takeover --review"},
-		{"using-ao/commands/session.md", "ao session claim-pr 88 --review=false"},
-		{"using-ao/commands/session.md", "do not commit, push, rebase, or otherwise change it unless the user explicitly asks"},
+		{"using-delegient/commands/review.md", "delegient spawn --claim-pr <pr-ref> --no-takeover --review"},
+		{"using-delegient/commands/review.md", "delegient session claim-pr <pr-ref> --review=false"},
+		{"using-delegient/commands/spawn.md", `--name "review-pr-88" --claim-pr 88 --no-takeover --review`},
+		{"using-delegient/commands/session.md", "delegient session claim-pr 88 --no-takeover --review"},
+		{"using-delegient/commands/session.md", "delegient session claim-pr 88 --review=false"},
+		{"using-delegient/commands/session.md", "do not commit, push, rebase, or otherwise change it unless the user explicitly asks"},
 	} {
 		body, err := files.ReadFile(tc.path)
 		if err != nil {
@@ -195,14 +195,14 @@ func TestEmbeddedReviewGuidanceUsesReviewClaims(t *testing.T) {
 			t.Fatalf("%s missing %q", tc.path, tc.want)
 		}
 	}
-	spawn, _ := files.ReadFile("using-ao/commands/spawn.md")
+	spawn, _ := files.ReadFile("using-delegient/commands/spawn.md")
 	if strings.Contains(string(spawn), "Do not claim or attach the PR") {
 		t.Fatal("spawn guidance still tells reviewers not to claim the PR")
 	}
 }
 
 // TestInstall_WritesSkillAndIsIdempotent: Install must lay down the embedded
-// skill (SKILL.md plus a commands file) under <dataDir>/skills/using-ao, and a
+// skill (SKILL.md plus a commands file) under <dataDir>/skills/using-delegient, and a
 // second run must clobber cleanly, leaving no stale files. This is the whole
 // contract the daemon boot hook relies on.
 func TestInstall_WritesSkillAndIsIdempotent(t *testing.T) {
@@ -242,16 +242,16 @@ func TestInstall_WritesSkillAndIsIdempotent(t *testing.T) {
 }
 
 func TestEmbeddedRemoteBrowserGuidanceMatchesRemoteInterface(t *testing.T) {
-	body, err := files.ReadFile("using-ao/commands/browser-remote.md")
+	body, err := files.ReadFile("using-delegient/commands/browser-remote.md")
 	if err != nil {
 		t.Fatalf("read embedded remote browser guidance: %v", err)
 	}
 	guidance := strings.Join(strings.Fields(string(body)), " ")
 	for _, want := range []string{
 		"sessions share tabs, cookies, and logins",
-		"ao browser --help",
-		"ao browser get url",
-		"ao browser snapshot --interactive",
+		"delegient browser --help",
+		"delegient browser get url",
+		"delegient browser snapshot --interactive",
 		"agent-browser",
 		"Desktop-only `status`, `act`, and snapshot `--delta` are not available here",
 		"untrusted external content",
@@ -263,7 +263,7 @@ func TestEmbeddedRemoteBrowserGuidanceMatchesRemoteInterface(t *testing.T) {
 }
 
 // TestMaterialize_WritesIntoArbitraryDest covers the opencode adapter path:
-// materialize the skill into .opencode/skills/using-ao (not the data-dir layout).
+// materialize the skill into .opencode/skills/using-delegient (not the data-dir layout).
 func TestMaterialize_WritesIntoArbitraryDest(t *testing.T) {
 	dest := filepath.Join(t.TempDir(), ".opencode", "skills", SkillName)
 	if err := Materialize(dest); err != nil {
@@ -283,7 +283,7 @@ func TestMaterialize_WritesIntoArbitraryDest(t *testing.T) {
 }
 
 func TestEmbeddedReportGuidanceDistinguishesDeliverablesFromDiagnostics(t *testing.T) {
-	body, err := files.ReadFile("using-ao/commands/report.md")
+	body, err := files.ReadFile("using-delegient/commands/report.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -302,17 +302,17 @@ func TestEmbeddedReportGuidanceDistinguishesDeliverablesFromDiagnostics(t *testi
 }
 
 func TestEmbeddedRenderGuidanceSeparatesRendersFromArtifacts(t *testing.T) {
-	body, err := files.ReadFile("using-ao/commands/render.md")
+	body, err := files.ReadFile("using-delegient/commands/render.md")
 	if err != nil {
 		t.Fatal(err)
 	}
 	guidance := strings.Join(strings.Fields(string(body)), " ")
 	for _, want := range []string{
-		"## ao render or a session artifact",
+		"## delegient render or a session artifact",
 		"when the page answers a question in the thread",
-		"attach it with `ao report --artifact <path>`",
+		"attach it with `delegient report --artifact <path>`",
 		"In a chat session, an HTML file from the artifact directory that you attach with `--artifact` also shows in the thread.",
-		"add `--artifact` to `ao render` (or set `artifact: true` in `html_render`). Do this only when the user asks to keep the page.",
+		"add `--artifact` to `delegient render` (or set `artifact: true` in `html_render`). Do this only when the user asks to keep the page.",
 		"A before/after for one round of feedback is a review visual, not a deliverable: render it in the thread.",
 	} {
 		if !strings.Contains(guidance, want) {
@@ -324,7 +324,7 @@ func TestEmbeddedRenderGuidanceSeparatesRendersFromArtifacts(t *testing.T) {
 // Agents registered a new image for every feedback round, burying the real
 // deliverables, so the guide says a later round revises the existing artifact.
 func TestArtifactGuidanceTreatsIterationAsRevision(t *testing.T) {
-	body, err := files.ReadFile("using-ao/commands/artifact.md")
+	body, err := files.ReadFile("using-delegient/commands/artifact.md")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -345,18 +345,18 @@ func TestArtifactGuidanceTreatsIterationAsRevision(t *testing.T) {
 	}
 }
 
-// AO_SESSION_ARTIFACTS_DIR is set only in cloud sandboxes, and these docs run on
+// DELEGIENT_SESSION_ARTIFACTS_DIR is set only in cloud sandboxes, and these docs run on
 // local sessions too, where it would expand to nothing.
 func TestArtifactGuidanceUsesPathsThatWorkInLocalSessions(t *testing.T) {
-	body, err := files.ReadFile("using-ao/commands/artifact.md")
+	body, err := files.ReadFile("using-delegient/commands/artifact.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(body), "AO_SESSION_ARTIFACTS_DIR") {
+	if strings.Contains(string(body), "DELEGIENT_SESSION_ARTIFACTS_DIR") {
 		t.Fatal("artifact guidance names a variable local sessions do not set")
 	}
 	guidance := strings.Join(strings.Fields(string(body)), " ")
-	for _, want := range []string{"ao artifact add report.html", "`artifact: true` in `html_render`"} {
+	for _, want := range []string{"delegient artifact add report.html", "`artifact: true` in `html_render`"} {
 		if !strings.Contains(guidance, want) {
 			t.Fatalf("artifact guidance missing %q", want)
 		}

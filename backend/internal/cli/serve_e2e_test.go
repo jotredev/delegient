@@ -19,7 +19,7 @@ type serveJSON struct {
 
 // TestE2E_ServeStartsReusesAndStops drives the real binary: serve starts a
 // detached daemon and waits for it, a second serve reuses it instead of
-// blocking on the data-dir lock, and `ao stop` stops it.
+// blocking on the data-dir lock, and `delegient stop` stops it.
 func TestE2E_ServeStartsReusesAndStops(t *testing.T) {
 	e := newEnv(t)
 	t.Cleanup(func() { e.run(t, "stop") })

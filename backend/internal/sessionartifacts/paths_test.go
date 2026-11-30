@@ -9,7 +9,7 @@ import (
 )
 
 // linkedDir is an artifact directory and a symlink to it, the way macOS
-// reaches /var through /private/var or a person links ~/.ao elsewhere.
+// reaches /var through /private/var or a person links ~/.delegient elsewhere.
 func linkedDir(t *testing.T) (target, link string) {
 	t.Helper()
 	base := t.TempDir()
@@ -62,7 +62,7 @@ func TestRelPathStillRefusesASymlinkThatLeavesTheDirectory(t *testing.T) {
 }
 
 func TestRelUnderIgnoresLetterCaseOnlyWhereTheFileSystemDoes(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "Users", "Jane", ".ao", "data", "artifacts", "ao-1")
+	dir := filepath.Join(t.TempDir(), "Users", "Jane", ".delegient", "data", "artifacts", "ao-1")
 	reference := strings.Replace(dir, "Users", "users", 1) + string(filepath.Separator) + "report.html"
 	if got := relUnder(dir, reference, true); got != "report.html" {
 		t.Fatalf("folded = %q, want report.html", got)
@@ -82,18 +82,18 @@ func TestRelUnderIgnoresLetterCaseOnlyWhereTheFileSystemDoes(t *testing.T) {
 
 func TestWindowsDrivePath(t *testing.T) {
 	for in, want := range map[string]string{
-		"/c/Users/Jane/.ao/data/artifacts/ao-1/report.html": "C:/Users/Jane/.ao/data/artifacts/ao-1/report.html",
-		"/mnt/d/work/report.html":                           "D:/work/report.html",
-		"/cygdrive/c/Users/Jane/report.html":                "C:/Users/Jane/report.html",
-		`\c\Users\Jane\report.html`:                         "C:/Users/Jane/report.html",
-		"/c":                                                "C:/",
-		"C:/Users/Jane/report.html":                         "C:/Users/Jane/report.html",
-		"report.html":                                       "report.html",
-		"/mnt":                                              "/mnt",
-		"/mnt/data/report.html":                             "/mnt/data/report.html",
-		"/usr/report.html":                                  "/usr/report.html",
-		`\\server\share\report.html`:                        `\\server\share\report.html`,
-		"/Users/jane/.ao/data/artifacts/ao-1/subdir/report.html": "/Users/jane/.ao/data/artifacts/ao-1/subdir/report.html",
+		"/c/Users/Jane/.delegient/data/artifacts/ao-1/report.html": "C:/Users/Jane/.delegient/data/artifacts/ao-1/report.html",
+		"/mnt/d/work/report.html":                                  "D:/work/report.html",
+		"/cygdrive/c/Users/Jane/report.html":                       "C:/Users/Jane/report.html",
+		`\c\Users\Jane\report.html`:                                "C:/Users/Jane/report.html",
+		"/c":                                                       "C:/",
+		"C:/Users/Jane/report.html":                                "C:/Users/Jane/report.html",
+		"report.html":                                              "report.html",
+		"/mnt":                                                     "/mnt",
+		"/mnt/data/report.html":                                    "/mnt/data/report.html",
+		"/usr/report.html":                                         "/usr/report.html",
+		`\\server\share\report.html`:                               `\\server\share\report.html`,
+		"/Users/jane/.delegient/data/artifacts/ao-1/subdir/report.html": "/Users/jane/.delegient/data/artifacts/ao-1/subdir/report.html",
 	} {
 		if got := WindowsDrivePath(in); got != want {
 			t.Errorf("WindowsDrivePath(%q) = %q, want %q", in, got, want)
@@ -176,7 +176,7 @@ func TestFromWorkingDirKeepsAFileItCannotInspect(t *testing.T) {
 }
 
 func TestSplitAtSpace(t *testing.T) {
-	dir := filepath.Join(t.TempDir(), "Jane Doe", ".ao", "data", "artifacts", "ao-1")
+	dir := filepath.Join(t.TempDir(), "Jane Doe", ".delegient", "data", "artifacts", "ao-1")
 	cut := dir[:strings.Index(dir, " Doe")]
 	if !SplitAtSpace(dir, cut) {
 		t.Fatalf("SplitAtSpace(%q, %q) = false", dir, cut)

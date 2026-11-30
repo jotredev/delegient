@@ -396,7 +396,7 @@ func newSessionExitAgentCommand(ctx *commandContext) *cobra.Command {
 	var opts sessionOptions
 	cmd := &cobra.Command{
 		Use:   "exit-agent <id>",
-		Short: "Exit an agent without terminating its Orchestrator-managed session",
+		Short: "Exit an agent without terminating its Delegient-managed session",
 		Args:  oneSessionIDArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := normalizeSessionID(args[0])
@@ -415,7 +415,7 @@ func newSessionResumeAgentCommand(ctx *commandContext) *cobra.Command {
 	var opts sessionOptions
 	cmd := &cobra.Command{
 		Use:   "resume-agent <id>",
-		Short: "Resume an exited agent in its existing Orchestrator-managed session",
+		Short: "Resume an exited agent in its existing Delegient-managed session",
 		Args:  oneSessionIDArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := normalizeSessionID(args[0])
@@ -470,9 +470,9 @@ func newSessionDeleteCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "delete <id>",
 		Short: "Permanently delete a terminated session",
-		Long: "Permanently delete a terminated session's record and its Orchestrator history (conversation, PR facts and attachments). " +
+		Long: "Permanently delete a terminated session's record and its Delegient history (conversation, PR facts and attachments). " +
 			"Its artifact files are kept, view only, on the Artifacts page, the way the desktop app keeps them; pass --delete-artifacts to delete them too. " +
-			"The session must be terminated and its worktree cleaned up first (ao session cleanup, or --cleanup). Git branches, pull requests and agent account usage totals are kept.",
+			"The session must be terminated and its worktree cleaned up first (delegient session cleanup, or --cleanup). Git branches, pull requests and agent account usage totals are kept.",
 		Args: oneSessionIDArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := normalizeSessionID(args[0])
@@ -498,24 +498,24 @@ func newSessionClaimPRCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "claim-pr [<session-id>] <pr-ref>",
 		Short: "Attach an existing PR to a session",
-		Long: "Attach an existing PR to a session. When session-id is omitted, the current session is read from AO_SESSION_ID.\n\n" +
+		Long: "Attach an existing PR to a session. When session-id is omitted, the current session is read from DELEGIENT_SESSION_ID.\n\n" +
 			"Claiming updates PR ownership metadata only; it does not check out the PR branch. Verify the workspace branch and HEAD before editing.\n\n" +
-			"With --review, the session claims someone else's PR to review it, not to work on it. It implies --no-takeover, so it never takes the PR from a session working on it. Before the claim, Orchestrator turns off the session's " +
+			"With --review, the session claims someone else's PR to review it, not to work on it. It implies --no-takeover, so it never takes the PR from a session working on it. Before the claim, Delegient turns off the session's " +
 			"automatic fixing of CI failures, merge conflicts and review comments, and its native auto-review, so none of the PR's feedback reaches the agent. " +
 			"These are the session's \"Automatically fix\" switches, so they cover every PR it owns; use one session per review. " +
 			"To take the PR over later, claim it again with --review=false, which turns CI and review-comment fixing back on. " +
 			"Review comments posted while fixing was off are not sent, so read them on the PR.",
 		Example: `  # From inside a worker session
-  ao session claim-pr 88
+  delegient session claim-pr 88
 
   # Target a session explicitly
-  ao session claim-pr mer-3 88
+  delegient session claim-pr mer-3 88
 
   # Review someone else's PR without the agent acting on its feedback
-  ao session claim-pr 88 --no-takeover --review
+  delegient session claim-pr 88 --no-takeover --review
 
   # Take that PR over
-  ao session claim-pr 88 --review=false`,
+  delegient session claim-pr 88 --review=false`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.RangeArgs(1, 2)(cmd, args); err != nil {
 				return usageError{err}
@@ -601,9 +601,9 @@ func resolveSessionClaimPRArgs(args []string) (sessionID, ref string, err error)
 		sessionID, err = normalizeSessionID(args[0])
 		return sessionID, args[1], err
 	}
-	sessionID = strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID = strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", "", usageError{errors.New("session id is required (pass <session-id> or set AO_SESSION_ID)")}
+		return "", "", usageError{errors.New("session id is required (pass <session-id> or set DELEGIENT_SESSION_ID)")}
 	}
 	sessionID, err = normalizeSessionID(sessionID)
 	return sessionID, args[0], err
@@ -903,7 +903,7 @@ func (c *commandContext) killSession(ctx context.Context, cmd *cobra.Command, id
 		}
 	}
 	var res killSessionResponse
-	req := killSessionRequest{CallerSessionID: strings.TrimSpace(os.Getenv("AO_SESSION_ID"))}
+	req := killSessionRequest{CallerSessionID: strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))}
 	if err := c.postJSON(ctx, "sessions/"+url.PathEscape(id)+"/kill", req, &res); err != nil {
 		return err
 	}
@@ -1327,7 +1327,7 @@ func writeSessionList(cmd *cobra.Command, sessions []sessionDTO, summaries map[s
 		}
 	}
 	if hiddenOrchestratorCount > 0 {
-		_, err := fmt.Fprintf(out, "%d orchestrator session%s hidden. Use --all or `ao orchestrator ls` to show.\n", hiddenOrchestratorCount, pluralS(hiddenOrchestratorCount))
+		_, err := fmt.Fprintf(out, "%d orchestrator session%s hidden. Use --all or `delegient orchestrator ls` to show.\n", hiddenOrchestratorCount, pluralS(hiddenOrchestratorCount))
 		return err
 	}
 	return nil

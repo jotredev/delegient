@@ -10,7 +10,7 @@ import (
 
 // EnvPermissionMode carries the AO permission mode for hook-time evaluation.
 // session_manager pins it into the runtime env at spawn/restore.
-const EnvPermissionMode = "AO_PERMISSION_MODE"
+const EnvPermissionMode = "DELEGIENT_PERMISSION_MODE"
 
 // PermissionDecision is the outcome of evaluating a Cursor before-execution hook
 // against AO's permission policy.

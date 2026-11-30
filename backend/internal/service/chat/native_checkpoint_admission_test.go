@@ -36,7 +36,7 @@ func TestStartNativeCheckpointAdmission(t *testing.T) {
 		{name: "verifier error before driver launch", verifyErr: sentinel},
 		{name: "unsettled before driver launch", verifyErr: ports.ErrChatHistoryUnsettled},
 		{name: "replayed wrong UUID", wrongUUID: true},
-		{name: "AO high-water still enforced", highWater: true},
+		{name: "Delegient high-water still enforced", highWater: true},
 		{name: "legacy gate still enforced", legacy: true},
 		{name: "legacy gate waived only by consent", legacy: true, consent: true, wantPass: true},
 	} {

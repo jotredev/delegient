@@ -6,7 +6,7 @@
 // the desktop app and disappears with it, so an exit left no evidence.
 //
 // Files live in <root>/logs, where root is the run-file directory (normally
-// ~/.ao, so ~/.ao/logs beside the desktop's logs): daemon-lifecycle.jsonl (rotated by size) and
+// ~/.delegient, so ~/.delegient/logs beside the desktop's logs): daemon-lifecycle.jsonl (rotated by size) and
 // daemon-crash.log (Go crash output, rotated at startup). Nothing here is
 // uploaded. Records hold fixed event names and scalar facts; free text such as
 // an error message passes through Scrub, which removes URLs, credentials,

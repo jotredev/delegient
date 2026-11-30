@@ -521,7 +521,7 @@ func applyTurnSettings(params map[string]any, settings ports.ChatTurnSettings, r
 		params["sandboxPolicy"] = turnSandboxPolicy(sandbox)
 	}
 	if readOnly {
-		// Reviewers need gh and ao review submit; text-only background calls
+		// Reviewers need gh and delegient review submit; text-only background calls
 		// explicitly disable that tool network access.
 		params["approvalPolicy"] = "never"
 		params["approvalsReviewer"] = "user"
@@ -1038,7 +1038,7 @@ func (c *conversation) reportAuthRefreshRequest(params json.RawMessage) error {
 	if reason == "" {
 		reason = "unauthorized"
 	}
-	c.log.Warn("app-server asked for ChatGPT auth tokens AO does not hold", "reason", reason)
+	c.log.Warn("app-server asked for ChatGPT auth tokens Delegient does not hold", "reason", reason)
 	c.emit(ports.ChatEvent{
 		Kind: ports.ChatEventAccountChanged,
 		Account: &ports.ChatAccount{
@@ -1059,7 +1059,7 @@ func (c *conversation) reportAuthRefreshRequest(params json.RawMessage) error {
 func (c *conversation) refuseDynamicToolCall(params json.RawMessage) error {
 	var p codexproto.DynamicToolCallParams
 	_ = json.Unmarshal(params, &p)
-	c.log.Warn("refusing dynamic tool call: AO declares no client-side tools",
+	c.log.Warn("refusing dynamic tool call: Delegient declares no client-side tools",
 		"tool", p.Tool, "callId", p.CallID)
 	return fmt.Errorf("client declares no tools; %q is not available", p.Tool)
 }

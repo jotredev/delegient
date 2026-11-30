@@ -141,7 +141,7 @@ func transcriptRequestFrom(cmd *cobra.Command) (transcriptRequest, error) {
 }
 
 func transcriptUnavailable(id string) error {
-	return fmt.Errorf("session %s runs in Terminal UI mode; Orchestrator keeps no durable transcript for it. Use \"ao session get %s\" for status, or open its terminal", id, id)
+	return fmt.Errorf("session %s runs in Terminal UI mode; Delegient keeps no durable transcript for it. Use \"delegient session get %s\" for status, or open its terminal", id, id)
 }
 
 func (c *commandContext) fetchConversationSnapshot(ctx context.Context, id string, req transcriptRequest) (conversationSnapshotWire, error) {
@@ -527,7 +527,7 @@ func truncationMarker(omitted int, fullCmd string) string {
 
 func transcriptCommand(id string, n int, before int64, fieldCap *int, project string) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "ao session get %s --transcript %d", id, n)
+	fmt.Fprintf(&b, "delegient session get %s --transcript %d", id, n)
 	if before > 0 {
 		fmt.Fprintf(&b, " --before %d", before)
 	}

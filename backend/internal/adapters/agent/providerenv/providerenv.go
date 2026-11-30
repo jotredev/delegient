@@ -12,7 +12,7 @@ import (
 // commandGOOS selects the platform for Command; tests override it.
 var commandGOOS = runtime.GOOS
 
-const bridgePrefix = "AO_EXPLICIT_PROVIDER_"
+const bridgePrefix = "DELEGIENT_EXPLICIT_PROVIDER_"
 
 // Supported environment names from CodeWhale v0.10.2's
 // crates/config/assets/provider_descriptors.json and docs/PROVIDERS.md,

@@ -131,7 +131,7 @@ struct UpdateProgressState {
             return parentAlive ? .closing : .installing
         }
         return .recovery(parentAlive
-            ? "Orchestrator is taking longer than expected to close. The update will continue when Orchestrator has closed."
-            : "Orchestrator has not reopened yet. The installer may still be working. You can keep waiting or download the latest app.")
+            ? "Delegient is taking longer than expected to close. The update will continue when Delegient has closed."
+            : "Delegient has not reopened yet. The installer may still be working. You can keep waiting or download the latest app.")
     }
 }

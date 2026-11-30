@@ -46,7 +46,7 @@ behavior that changed:
 | Before | After |
 | --- | --- |
 | ![Before: empty model list](before.png) | ![After: list filtered to six models](after.png) |
-| `ao session ls` exits 1 when a project has no sessions | Prints `No sessions` and exits 0 |
+| `delegient session ls` exits 1 when a project has no sessions | Prints `No sessions` and exits 0 |
 ```
 
 - **UI changes** need a screenshot of each changed state, before and after. Use a
@@ -58,7 +58,7 @@ behavior that changed:
 
 Capture both sides from the real app with the same screen, window size, and data,
 so they compare directly. Take the before capture from the PR's base branch. The
-`ao-desktop-dev` skill launches the desktop app from a checkout.
+`delegient-desktop-dev` skill launches the desktop app from a checkout.
 
 Screenshots and GIFs go in the table. GitHub renders a video player only for a
 bare attachment URL on its own line, so put MP4 or MOV recordings on their own

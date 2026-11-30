@@ -506,7 +506,7 @@ INSERT INTO projects (
 		Activity:  domain.Activity{State: domain.ActivityActive},
 		Metadata: domain.SessionMetadata{
 			Branch:        "ao/mer-1/root",
-			WorkspacePath: `C:\Users\mer\.ao\data\worktrees\mer\mer-1`,
+			WorkspacePath: `C:\Users\mer\.delegient\data\worktrees\mer\mer-1`,
 			DiffBaseSHA:   "0f0e0d0c0b0a09080706050403020100ffeeddcc",
 			DiffBaseRef:   "refs/remotes/origin/main",
 		},

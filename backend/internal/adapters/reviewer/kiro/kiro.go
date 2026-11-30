@@ -72,7 +72,7 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 }
 
 // effortArg returns the reviewer's level for `chat --effort`, or "" to use the
-// model default. A per-pass `ao review trigger --effort` is checked before the
+// model default. A per-pass `delegient review trigger --effort` is checked before the
 // review starts, so an unknown level here comes from saved or inherited config,
 // which may be meant for another agent, and is dropped like a worker's. A CLI
 // older than 2.6 has no --effort.
@@ -123,9 +123,9 @@ func writeReviewerAgent(reviewerDir string, inv ports.ReviewInvocation) error {
 
 Kiro security and reporting rules:
 - Your process runs outside the checkout. Use the read, glob, and grep tools on the absolute worker checkout path from the task.
-- Shell is deny-by-default. Only the narrow git inspection and review-reporting command shapes configured by Orchestrator can run.
+- Shell is deny-by-default. Only the narrow git inspection and review-reporting command shapes configured by Delegient can run.
 - The supported git shell shapes are exactly: status with optional --short; diff with --no-ext-diff --no-textconv; log; and show. Additional arguments must be single whitespace-free refs, options, or paths. Filenames with spaces, extra shell quoting, compound commands, redirections, and complex ref expressions are intentionally unsupported; use read, glob, or grep instead.
-- Use the single-line base64 pipelines in the task for the GitHub JSON and AO Markdown bodies. Use base64 -D on systems that require it.
+- Use the single-line base64 pipelines in the task for the GitHub JSON and Delegient Markdown bodies. Use base64 -D on systems that require it.
 - Never request or attempt any write, unrestricted shell, commit, push, extension, MCP server, skill, steering, or project agent resource.
 `
 	if err := hookutil.AtomicWriteFile(kiroSystemPath, append(system, extra...), 0o600); err != nil {
@@ -134,7 +134,7 @@ Kiro security and reporting rules:
 
 	config := map[string]any{
 		"name":           reviewerAgentName,
-		"description":    "Orchestrator read-only code reviewer",
+		"description":    "Delegient read-only code reviewer",
 		"prompt":         "file://" + filepath.ToSlash(kiroSystemPath),
 		"mcpServers":     map[string]any{},
 		"includeMcpJson": false,
@@ -176,6 +176,6 @@ func shellAllowedCommands(inv ports.ReviewInvocation) []string {
 		`^` + gitPrefix + `log(?: ` + safeArg + `)*$`,
 		`^` + gitPrefix + `show(?: ` + safeArg + `)*(?: --(?: ` + safeArg + `)*)?$`,
 		`^` + base64Pipe + ports.ReviewPostCommandPattern + `$`,
-		`^` + base64Pipe + `ao review submit --session ` + session + ` ` + ports.ReviewRunArgsPattern + `$`,
+		`^` + base64Pipe + `delegient review submit --session ` + session + ` ` + ports.ReviewRunArgsPattern + `$`,
 	}
 }

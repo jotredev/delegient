@@ -81,18 +81,18 @@ func TestConfigureProviderProcessPreservesHiddenAttributes(t *testing.T) {
 }
 
 func TestWindowsProviderBridge(t *testing.T) {
-	if os.Getenv("AO_WINDOWS_JOB_BRIDGE") != "1" {
+	if os.Getenv("DELEGIENT_WINDOWS_JOB_BRIDGE") != "1" {
 		return
 	}
 	child := exec.Command(os.Args[0], "-test.run=^TestWindowsProviderGrandchild$")
-	child.Env = append(os.Environ(), "AO_WINDOWS_JOB_GRANDCHILD=1")
+	child.Env = append(os.Environ(), "DELEGIENT_WINDOWS_JOB_GRANDCHILD=1")
 	// Keep the host's stderr-copy pipe open after the bridge exits. The job
 	// must reap descendants before exec.Cmd.Wait can finish draining stderr.
 	child.Stderr = os.Stderr
 	if err := child.Start(); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(os.Getenv("AO_WINDOWS_JOB_PID_FILE"), []byte(strconv.Itoa(child.Process.Pid)), 0o600); err != nil {
+	if err := os.WriteFile(os.Getenv("DELEGIENT_WINDOWS_JOB_PID_FILE"), []byte(strconv.Itoa(child.Process.Pid)), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	scanner := bufio.NewScanner(os.Stdin)
@@ -104,7 +104,7 @@ func TestWindowsProviderBridge(t *testing.T) {
 }
 
 func TestWindowsProviderGrandchild(t *testing.T) {
-	if os.Getenv("AO_WINDOWS_JOB_GRANDCHILD") != "1" {
+	if os.Getenv("DELEGIENT_WINDOWS_JOB_GRANDCHILD") != "1" {
 		return
 	}
 	time.Sleep(30 * time.Second)
@@ -124,7 +124,7 @@ func TestWindowsProviderJobReapsGrandchild(t *testing.T) {
 			cfg := Config{
 				SessionID: "windows-job-" + strings.ReplaceAll(tc.name, " ", "-"),
 				DataDir:   dataDir, Workdir: t.TempDir(), Protocol: ProtocolRaw,
-				Env:  append(os.Environ(), "AO_WINDOWS_JOB_BRIDGE=1", "AO_WINDOWS_JOB_PID_FILE="+pidFile),
+				Env:  append(os.Environ(), "DELEGIENT_WINDOWS_JOB_BRIDGE=1", "DELEGIENT_WINDOWS_JOB_PID_FILE="+pidFile),
 				Argv: []string{os.Args[0], "-test.run=^TestWindowsProviderBridge$"},
 			}
 			done := make(chan error, 1)

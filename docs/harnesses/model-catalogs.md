@@ -21,14 +21,14 @@ substituted. Without a matching cache, manual model entry remains available.
 A successfully discovered catalog also preserves an explicitly configured model.
 
 Native model caches may include providers without configured credentials.
-A **Configured** marker means AO observed credential configuration; it does
+A **Configured** marker means Delegient observed credential configuration; it does
 not prove that the provider accepts it. Providers with no models are omitted
 from Settings. Settings shows the full catalog, including disabled models;
 its enable/disable choices feed the shared `useOfferedModels` filter used by
 pickers. Already selected models remain visible. Live chat controls retain
 the session protocol's supported choices and apply the same filter.
 
-FX selections carry a connection-qualified AO ID, such as
+FX selections carry a connection-qualified Delegient ID, such as
 `fx:codex:openai/shared`, because two connections may expose the same native
 model ID. Launch and restore decode it into process-local `FX_PROVIDER` and
 `FX_MODEL` overrides. Existing raw model overrides keep their previous

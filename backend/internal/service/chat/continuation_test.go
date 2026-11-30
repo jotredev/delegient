@@ -34,7 +34,7 @@ func continuationRows() ConversationRows {
 		Messages: []domain.ConversationMessage{
 			{ID: "old-user", TurnID: "old", Sequence: 1, Role: domain.MessageRoleUser, Text: "An unrelated old task"},
 			{ID: "old-answer", TurnID: "old", Sequence: 2, Role: domain.MessageRoleAssistant, Text: "Unrelated old answer"},
-			{ID: "task-user", TurnID: "task", Sequence: 3, Role: domain.MessageRoleUser, Text: "Write 30 AO tips without tools; end with TASK_DONE"},
+			{ID: "task-user", TurnID: "task", Sequence: 3, Role: domain.MessageRoleUser, Text: "Write 30 Delegient tips without tools; end with TASK_DONE"},
 			{ID: "task-answer", TurnID: "task", Sequence: 4, Role: domain.MessageRoleAssistant, Text: "1. Use separate worktrees.\n2. Keep the"},
 		},
 	}

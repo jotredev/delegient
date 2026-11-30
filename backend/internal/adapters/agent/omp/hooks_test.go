@@ -30,14 +30,14 @@ func TestManagedExtensionEmitsOMPLifecycleHooksAndIgnoresHookFailures(t *testing
 	source := strings.Replace(ompActivityExtensionSource(), "const HOOK_TIMEOUT_MS = 1_250;", "const HOOK_TIMEOUT_MS = 10_000;", 1)
 	modulePath := writeExecutableOMPExtension(t, fixtureDir, source)
 	capturePath := filepath.Join(fixtureDir, "calls.jsonl")
-	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "ao"), `#!/bin/sh
+	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "delegient"), `#!/bin/sh
 {
   printf '%s\n' "$1"
   printf '%s\n' "$2"
   printf '%s\n' "$3"
   IFS= read -r input
   printf '%s\n' "$input"
-} >> "$AO_TEST_CAPTURE"
+} >> "$DELEGIENT_TEST_CAPTURE"
 exit 9
 `, 0o755)
 	harnessPath := filepath.Join(fixtureDir, "harness.mjs")
@@ -65,7 +65,7 @@ for (const [name, event] of [
 	cmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
 	cmd.Env = append(os.Environ(),
 		"PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"AO_TEST_CAPTURE="+capturePath,
+		"DELEGIENT_TEST_CAPTURE="+capturePath,
 	)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("extension harness failed despite hook exit 9: %v\n%s", err, output)
@@ -126,7 +126,7 @@ for (const [name, event] of [
 	// extension must still resolve every handler without rejecting the session.
 	missingDir := t.TempDir()
 	missingCmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
-	missingCmd.Env = append(envWithoutOMPPath(os.Environ()), "PATH="+missingDir, "AO_TEST_CAPTURE="+capturePath)
+	missingCmd.Env = append(envWithoutOMPPath(os.Environ()), "PATH="+missingDir, "DELEGIENT_TEST_CAPTURE="+capturePath)
 	if output, err := missingCmd.CombinedOutput(); err != nil {
 		t.Fatalf("extension harness failed with ao missing: %v\n%s", err, output)
 	}
@@ -144,7 +144,7 @@ func TestManagedExtensionIgnoresInheritedChildContexts(t *testing.T) {
 	fixtureDir := t.TempDir()
 	modulePath := writeExecutableOMPExtension(t, fixtureDir, ompActivityExtensionSource())
 	capturePath := filepath.Join(fixtureDir, "child-calls")
-	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "ao"), "#!/bin/sh\nprintf 'called\\n' >> \"$AO_TEST_CAPTURE\"\n", 0o755)
+	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "delegient"), "#!/bin/sh\nprintf 'called\\n' >> \"$DELEGIENT_TEST_CAPTURE\"\n", 0o755)
 	harnessPath := filepath.Join(fixtureDir, "child-harness.mjs")
 	writeOMPFixtureFile(t, harnessPath, `import { pathToFileURL } from "node:url";
 const handlers = new Map();
@@ -168,13 +168,13 @@ for (const [name, event] of Object.entries(events)) {
 	cmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
 	cmd.Env = append(os.Environ(),
 		"PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"AO_TEST_CAPTURE="+capturePath,
+		"DELEGIENT_TEST_CAPTURE="+capturePath,
 	)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("child-context extension harness failed: %v\n%s", err, output)
 	}
 	if data, err := os.ReadFile(capturePath); err == nil {
-		t.Fatalf("inherited child extension published AO hooks:\n%s", data)
+		t.Fatalf("inherited child extension published Delegient hooks:\n%s", data)
 	} else if !os.IsNotExist(err) {
 		t.Fatal(err)
 	}
@@ -191,7 +191,7 @@ func TestManagedExtensionIgnoresHookTimeout(t *testing.T) {
 
 	fixtureDir := t.TempDir()
 	modulePath := writeExecutableOMPExtension(t, fixtureDir, ompActivityExtensionSource())
-	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "ao"), "#!/bin/sh\nexec sleep 5\n", 0o755)
+	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "delegient"), "#!/bin/sh\nexec sleep 5\n", 0o755)
 	harnessPath := filepath.Join(fixtureDir, "timeout-harness.mjs")
 	writeOMPFixtureFile(t, harnessPath, `import { pathToFileURL } from "node:url";
 const handlers = new Map();
@@ -213,7 +213,7 @@ console.log(Date.now() - started);
 		t.Fatalf("parse extension handler duration %q: %v", output, err)
 	}
 	if elapsedMS >= 2_000 {
-		t.Fatalf("hung AO hook blocked OMP shutdown for %dms, want less than OMP's 2s shutdown budget", elapsedMS)
+		t.Fatalf("hung Delegient hook blocked OMP shutdown for %dms, want less than OMP's 2s shutdown budget", elapsedMS)
 	}
 }
 

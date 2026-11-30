@@ -265,10 +265,12 @@ func absoluteXDGConfigHome() string {
 
 // Markers bound AO's block; copies retain includes whose HOME bases move.
 const (
-	sessionGitConfigIncludeBegin = "# AO: the real user git configuration, included so it applies inside this session"
-	sessionGitConfigIncludeEnd   = "# AO: end of the real user git configuration"
-	sessionGitConfigCopiesDir    = ".ao-gitconfig"
-	gitConfigIncludeMaxDepth     = 8
+	sessionGitConfigIncludeBegin       = "# Delegient: the real user git configuration, included so it applies inside this session"
+	sessionGitConfigIncludeEnd         = "# Delegient: end of the real user git configuration"
+	legacySessionGitConfigIncludeBegin = "# AO: the real user git configuration, included so it applies inside this session"
+	legacySessionGitConfigIncludeEnd   = "# AO: end of the real user git configuration"
+	sessionGitConfigCopiesDir          = ".delegient-gitconfig"
+	gitConfigIncludeMaxDepth           = 8
 
 	// gitConfigGlobalScopeMarker records that git must read the session
 	// .gitconfig as its global file, because the anchored XDG copy is the only
@@ -355,10 +357,16 @@ func preserveGitConfiguration(realHome, sessionHome string) {
 // replaceGitConfigIncludeBlock swaps AO's include block in an existing
 // .gitconfig, or inserts it ahead of content that AO did not write.
 func replaceGitConfigIncludeBlock(existing, block string) string {
-	begin := strings.Index(existing, sessionGitConfigIncludeBegin)
-	if begin >= 0 {
-		if offset := strings.Index(existing[begin:], sessionGitConfigIncludeEnd); offset >= 0 {
-			end := begin + offset + len(sessionGitConfigIncludeEnd)
+	for _, markers := range [][2]string{
+		{sessionGitConfigIncludeBegin, sessionGitConfigIncludeEnd},
+		{legacySessionGitConfigIncludeBegin, legacySessionGitConfigIncludeEnd},
+	} {
+		begin := strings.Index(existing, markers[0])
+		if begin < 0 {
+			continue
+		}
+		if offset := strings.Index(existing[begin:], markers[1]); offset >= 0 {
+			end := begin + offset + len(markers[1])
 			if end < len(existing) && existing[end] == '\n' {
 				end++
 			}
@@ -1081,7 +1089,7 @@ func writeExpandedHome(out *strings.Builder, realHome string, needsQuote bool) {
 // writePrivateFile writes contents atomically with owner-only permissions, so a
 // mirrored credential is never briefly world-readable.
 func writePrivateFile(path string, contents []byte) error {
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".ao-command-code-*")
+	temporary, err := os.CreateTemp(filepath.Dir(path), ".delegient-command-code-*")
 	if err != nil {
 		return err
 	}

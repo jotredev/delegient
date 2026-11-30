@@ -37,7 +37,7 @@ test("inspector details can be drag-selected and copied @T0", async ({ page }) =
 
 test("Markdown file content and error copy can be drag-selected and copied @T0", async ({ page }) => {
 	await page.goto("/e2e/text-selection/harness.html");
-	await expectDragCopies(page, page.getByText("Run ao session ls to list sessions."), "Run ao session ls to list sessions.");
+	await expectDragCopies(page, page.getByText("Run delegient session ls to list sessions."), "Run delegient session ls to list sessions.");
 	await expectDragCopies(page, page.getByRole("alert"), "Push rejected: branch demo/new-task-flake is protected.");
 });
 

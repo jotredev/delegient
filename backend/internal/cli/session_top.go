@@ -54,7 +54,7 @@ func newSessionTopCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "top",
 		Short: "Show memory used by each live session, largest first",
-		Long:  "Show resident memory of each live session's process tree, largest first. Free memory with `ao session kill <id>` or `ao session cleanup`.",
+		Long:  "Show resident memory of each live session's process tree, largest first. Free memory with `delegient session kill <id>` or `delegient session cleanup`.",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return ctx.topSessions(cmd.Context(), cmd, opts)

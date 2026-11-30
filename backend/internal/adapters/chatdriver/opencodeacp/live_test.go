@@ -37,13 +37,13 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// Run explicitly with AO_LIVE_OPENCODE_ACP=1. It uses the user's existing
+// Run explicitly with DELEGIENT_LIVE_OPENCODE_ACP=1. It uses the user's existing
 // OpenCode executable, configuration, providers, and credentials; CI never
-// depends on any of them. AO_LIVE_OPENCODE_ACP_MODEL can select an available
+// depends on any of them. DELEGIENT_LIVE_OPENCODE_ACP_MODEL can select an available
 // provider/model when the configured default cannot serve requests.
 func TestLiveOpenCodeACP(t *testing.T) {
-	if os.Getenv("AO_LIVE_OPENCODE_ACP") != "1" {
-		t.Skip("set AO_LIVE_OPENCODE_ACP=1 to run against the local OpenCode account")
+	if os.Getenv("DELEGIENT_LIVE_OPENCODE_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_OPENCODE_ACP=1 to run against the local OpenCode account")
 	}
 
 	driver := New(opencode.New(), nil)
@@ -55,9 +55,9 @@ func TestLiveOpenCodeACP(t *testing.T) {
 	workspace := t.TempDir()
 	dataDir := t.TempDir()
 	const sessionID = "live-opencode-acp"
-	const marker = "AO-OPENCODE-HIBERNATE-7319"
+	const marker = "Delegient-OPENCODE-HIBERNATE-7319"
 	const systemPrompt = "Answer in one short sentence."
-	model := os.Getenv("AO_LIVE_OPENCODE_ACP_MODEL")
+	model := os.Getenv("DELEGIENT_LIVE_OPENCODE_ACP_MODEL")
 	t.Cleanup(func() { _ = persistenthost.Shutdown(context.Background(), dataDir, sessionID) })
 	conversation, err := driver.Start(ctx, ports.ChatStartConfig{
 		SessionID: sessionID, DataDir: dataDir, WorkspacePath: workspace,
@@ -81,8 +81,8 @@ func TestLiveOpenCodeACP(t *testing.T) {
 	}
 
 	answer, contextUsed, contextWindow := sendLiveOpenCodeTurn(ctx, t, conversation, "live-1",
-		"Remember this marker for my next message: "+marker+". Reply with exactly: AO OpenCode ACP works")
-	if !strings.Contains(answer, "AO OpenCode ACP works") {
+		"Remember this marker for my next message: "+marker+". Reply with exactly: Delegient OpenCode ACP works")
+	if !strings.Contains(answer, "Delegient OpenCode ACP works") {
 		t.Fatalf("first answer = %q", answer)
 	}
 	if contextUsed <= 0 || contextWindow <= 0 {

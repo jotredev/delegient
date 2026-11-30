@@ -26,24 +26,24 @@ const DEAD = () => false;
 const NO_IDENTITY_ERROR = () => null;
 
 describe("expectedDaemonPort", () => {
-	it("defaults to 3001 when AO_PORT is unset or empty", () => {
+	it("defaults to 3001 when DELEGIENT_PORT is unset or empty", () => {
 		expect(expectedDaemonPort({})).toBe(3001);
-		expect(expectedDaemonPort({ AO_PORT: "" })).toBe(3001);
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "" })).toBe(3001);
 		expect(DEFAULT_DAEMON_PORT).toBe(3001);
 	});
 
-	it("honors a valid AO_PORT override", () => {
-		expect(expectedDaemonPort({ AO_PORT: "3037" })).toBe(3037);
-		expect(expectedDaemonPort({ AO_PORT: "1" })).toBe(1);
-		expect(expectedDaemonPort({ AO_PORT: "65535" })).toBe(65535);
+	it("honors a valid DELEGIENT_PORT override", () => {
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "3037" })).toBe(3037);
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "1" })).toBe(1);
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "65535" })).toBe(65535);
 	});
 
-	it("falls back to the default for an out-of-range or non-integer AO_PORT", () => {
-		expect(expectedDaemonPort({ AO_PORT: "0" })).toBe(3001);
-		expect(expectedDaemonPort({ AO_PORT: "70000" })).toBe(3001);
-		expect(expectedDaemonPort({ AO_PORT: "3001.5" })).toBe(3001);
-		expect(expectedDaemonPort({ AO_PORT: "not-a-number" })).toBe(3001);
-		expect(expectedDaemonPort({ AO_PORT: "-1" })).toBe(3001);
+	it("falls back to the default for an out-of-range or non-integer DELEGIENT_PORT", () => {
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "0" })).toBe(3001);
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "70000" })).toBe(3001);
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "3001.5" })).toBe(3001);
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "not-a-number" })).toBe(3001);
+		expect(expectedDaemonPort({ DELEGIENT_PORT: "-1" })).toBe(3001);
 	});
 });
 
@@ -112,9 +112,9 @@ describe("parseDaemonProbe", () => {
 	it("carries appImagePath when the daemon reports it", () => {
 		const probe = parseDaemonProbe("readyz", {
 			...readyBody,
-			appImagePath: "/home/user/Apps/agent-orchestrator.AppImage",
+			appImagePath: "/home/user/Apps/delegient.AppImage",
 		});
-		expect(probe?.appImagePath).toBe("/home/user/Apps/agent-orchestrator.AppImage");
+		expect(probe?.appImagePath).toBe("/home/user/Apps/delegient.AppImage");
 	});
 
 	it("drops appImagePath when absent or not a string", () => {
@@ -196,7 +196,7 @@ describe("resolveDaemonFromRunFile", () => {
 			pid: 4242,
 			executablePath: undefined,
 			workingDirectory: undefined,
-			message: "An Orchestrator daemon is already running, but it is not ready yet.",
+			message: "A Delegient daemon is already running, but it is not ready yet.",
 			code: "not_ready",
 		});
 	});
@@ -209,13 +209,13 @@ describe("resolveDaemonFromRunFile", () => {
 				"3001:healthz": { status: "ok", service: DAEMON_SERVICE_NAME, pid: 4242 },
 				"3001:readyz": { status: "ready", service: DAEMON_SERVICE_NAME, pid: 4242, workingDirectory: "/other" },
 			}),
-			identityError: () => "Another Orchestrator daemon is already running from /other.",
+			identityError: () => "Another Delegient daemon is already running from /other.",
 		});
 		expect(result).toMatchObject({
 			state: "error",
 			pid: 4242,
 			port: 3001,
-			message: "Another Orchestrator daemon is already running from /other.",
+			message: "Another Delegient daemon is already running from /other.",
 		});
 	});
 
@@ -310,7 +310,7 @@ describe("resolveDaemonFromPort", () => {
 			pid: 777,
 			executablePath: undefined,
 			workingDirectory: undefined,
-			message: "An Orchestrator daemon is already running, but it is not ready yet.",
+			message: "A Delegient daemon is already running, but it is not ready yet.",
 			code: "not_ready",
 		});
 	});
@@ -325,13 +325,13 @@ describe("resolveDaemonFromPort", () => {
 			identityError: (probe) =>
 				probe.executablePath === "/new/ao"
 					? null
-					: `Another Orchestrator daemon is already running from ${probe.executablePath}.`,
+					: `Another Delegient daemon is already running from ${probe.executablePath}.`,
 		});
 		expect(result).toMatchObject({
 			state: "error",
 			port: 3001,
 			pid: 777,
-			message: "Another Orchestrator daemon is already running from /old/ao.",
+			message: "Another Delegient daemon is already running from /old/ao.",
 		});
 	});
 
@@ -476,17 +476,17 @@ describe("end-to-end against a real daemon server", () => {
 			identityError: (probe) =>
 				probe.executablePath === "/expected/ao"
 					? null
-					: `Another Orchestrator daemon is already running from ${probe.executablePath}.`,
+					: `Another Delegient daemon is already running from ${probe.executablePath}.`,
 		});
 		expect(result).toMatchObject({
 			state: "error",
 			port,
 			pid: 909,
-			message: "Another Orchestrator daemon is already running from /old/build/ao.",
+			message: "Another Delegient daemon is already running from /old/build/ao.",
 		});
 	});
 
-	// THE #367 SCENARIO: a standalone `ao daemon` is serving the port, but the
+	// THE #367 SCENARIO: a standalone `delegient daemon` is serving the port, but the
 	// run-file diverges — here it names a DEAD pid (e.g. a stale handshake from a
 	// crashed launch). Pre-fix this fell through to spawn() and the Go child
 	// refused with exit 1. Post-fix the port probe attaches instead.

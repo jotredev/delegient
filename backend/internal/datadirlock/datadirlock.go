@@ -1,8 +1,8 @@
 // Package datadirlock guards a daemon's SQLite data directory with an exclusive,
 // OS-level advisory file lock.
 //
-// The lock is scoped to the data directory itself, independent of AO_PORT and
-// AO_RUN_FILE, so two daemons pointed at the same AO_DATA_DIR with different
+// The lock is scoped to the data directory itself, independent of DELEGIENT_PORT and
+// DELEGIENT_RUN_FILE, so two daemons pointed at the same DELEGIENT_DATA_DIR with different
 // ports/run files can never both own the database. Without it a second daemon
 // can open and hot-migrate SQLite underneath a still-running first daemon,
 // invalidating the first daemon's prepared statements against the new schema
@@ -38,7 +38,7 @@ const retryInterval = 100 * time.Millisecond
 
 // ErrLocked is returned by Acquire when another live process still holds the
 // data-directory lock after the wait.
-var ErrLocked = errors.New("data dir is in use by another Orchestrator process")
+var ErrLocked = errors.New("data dir is in use by another Delegient process")
 
 // ErrUnsupported is returned by Acquire when the data dir's filesystem cannot
 // lock files at all (some NFS, SMB and FUSE mounts). Callers start without the

@@ -58,10 +58,10 @@ func TestCleanupStaleRuntimeAliasesRemovesOnlyDeadOwnedLinks(t *testing.T) {
 		t.Fatal(err)
 	}
 	links := map[string]string{
-		"ao-brd-101-aaaaaaaaaaaaaaaa": runtimeDir,
-		"ao-brd-202-bbbbbbbbbbbbbbbb": runtimeDir,
-		"ao-brd-303-cccccccccccccccc": foreignDir,
-		"ao-br-not-owned":             runtimeDir,
+		"delegient-brd-101-aaaaaaaaaaaaaaaa": runtimeDir,
+		"delegient-brd-202-bbbbbbbbbbbbbbbb": runtimeDir,
+		"delegient-brd-303-cccccccccccccccc": foreignDir,
+		"ao-br-not-owned":                    runtimeDir,
 	}
 	for name, target := range links {
 		if err := os.Symlink(target, filepath.Join(root, name)); err != nil {
@@ -81,8 +81,8 @@ func TestCleanupStaleRuntimeAliasesRemovesOnlyDeadOwnedLinks(t *testing.T) {
 	}
 	want := []string{
 		"ao-br-not-owned",
-		"ao-brd-202-bbbbbbbbbbbbbbbb",
-		"ao-brd-303-cccccccccccccccc",
+		"delegient-brd-202-bbbbbbbbbbbbbbbb",
+		"delegient-brd-303-cccccccccccccccc",
 	}
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Fatalf("remaining aliases = %v, want %v", got, want)

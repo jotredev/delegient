@@ -658,7 +658,7 @@ it("locks the last saved chat when the upstream daemon fails but its proxy remai
 
 it.each([
 	[401, { error: "unauthorized", code: "BAD_PASSWORD" }, "The host rejected this device"],
-	[426, { error: "incompatible", code: "HOST_API_INCOMPATIBLE" }, "Orchestrator versions are incompatible"],
+	[426, { error: "incompatible", code: "HOST_API_INCOMPATIBLE" }, "Delegient versions are incompatible"],
 	[502, { error: "unavailable", code: "HOST_IDENTITY_UNVERIFIED", message: "Host identity changed" }, "Host is offline"],
 ])("explains remote session HTTP %i failures while its proxy is still connected", async (status, body, message) => {
 	remoteConnect.mockResolvedValue({ hostId: "box-a", label: "Box A", url: "http://box-a:3001", base: "http://127.0.0.1:4000" });
@@ -788,7 +788,7 @@ it("opens the frontend file from an absolute remote turn diff without a cwd", as
 		if (url.pathname.endsWith("/projects")) return Response.json({ projects: [{ id: "project-1", name: "Remote", path: "/remote" }] });
 		if (url.pathname.endsWith("/sessions")) return Response.json({ sessions: [{ id: "session-1", projectId: "project-1", displayName: "Edit index", harness: "codex", status: "working", mode: "chat", prs: [] }] });
 		if (url.pathname.endsWith("/conversation")) return Response.json(conversationBody({
-			turns: [{ id: "turn-1", state: "completed", requestedAt: "2026-09-28T00:00:00Z", diff: { files: [{ path: `/home/ao/.ao/data/worktrees/demo/session-1/${expectedPath}`, status: "added", additions: 1, deletions: 0 }] } }],
+			turns: [{ id: "turn-1", state: "completed", requestedAt: "2026-09-28T00:00:00Z", diff: { files: [{ path: `/home/ao/.delegient/data/worktrees/demo/session-1/${expectedPath}`, status: "added", additions: 1, deletions: 0 }] } }],
 			messages: [{ id: "message-1", turnId: "turn-1", role: "assistant", origin: "provider", text: "Changed index.", sequence: 1, revision: 0, streaming: false, createdAt: "2026-09-28T00:00:01Z" }],
 		}));
 		if (url.pathname.endsWith("/workspace/manifest")) return Response.json({ sessionId: "session-1", workspaceVersion: "version-1", files, sections: { committed: [], staged: [], unstaged: [], untracked: files }, commits: [], summary: { additions: 2, deletions: 0, files: 2 }, truncated: false });
@@ -796,7 +796,7 @@ it("opens the frontend file from an absolute remote turn diff without a cwd", as
 		// The daemon, which knows the worktree root, maps the absolute path; the
 		// file list alone cannot tell backend/src/index.ts from frontend/src/index.ts.
 		if (url.pathname.endsWith("/workspace/resolve")) {
-			return url.searchParams.get("path") === `/home/ao/.ao/data/worktrees/demo/session-1/${expectedPath}`
+			return url.searchParams.get("path") === `/home/ao/.delegient/data/worktrees/demo/session-1/${expectedPath}`
 				? Response.json({ sessionId: "session-1", kind: "workspace", path: expectedPath })
 				: Response.json({ sessionId: "session-1", kind: "outside", path: "" });
 		}
@@ -902,7 +902,7 @@ it("automatically reveals a remote preview after session data finishes loading",
 	});
 	const navigate = vi.spyOn(window.ao!.browser, "navigate").mockImplementation(async ({ viewId, url }) => {
 		emitTabs?.({ viewId, activeTabId: "t1", tabs: [{ id: "t1", url, title: "QA preview", active: true }] });
-		return { viewId, url, title: "Orchestrator preview", canGoBack: false, canGoForward: false, isLoading: false };
+		return { viewId, url, title: "Delegient preview", canGoBack: false, canGoForward: false, isLoading: false };
 	});
 	vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
 		const path = new URL(input instanceof Request ? input.url : String(input)).pathname;

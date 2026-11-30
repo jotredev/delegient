@@ -16,7 +16,7 @@ const (
 	// ProtocolVersion identifies the private daemon-to-Electron wire format.
 	ProtocolVersion = 1
 	// RuntimeAddressEnv carries the private listener address to Electron.
-	RuntimeAddressEnv = "AO_BROWSER_STREAM_ADDRESS"
+	RuntimeAddressEnv = "DELEGIENT_BROWSER_STREAM_ADDRESS"
 	// KindControl identifies a JSON control packet.
 	KindControl byte = 1
 	// KindJPEG identifies a binary JPEG frame packet.

@@ -161,7 +161,7 @@ func TestTelemetryWiringDailyUsageSummaryPreservesCountOnTheWire(t *testing.T) {
 				"component":    "cli",
 				"operation":    "command_parse",
 				"error_kind":   "usage",
-				"command_path": "ao session",
+				"command_path": "delegient session",
 				"error":        "do not send raw text",
 			},
 		})
@@ -184,7 +184,7 @@ func TestTelemetryWiringDailyUsageSummaryPreservesCountOnTheWire(t *testing.T) {
 		if props["component"] != "cli" || props["operation"] != "command_parse" {
 			t.Fatalf("summary lost sample dims: %#v", props)
 		}
-		if props["command_path"] != "ao session" || props["error_kind"] != "usage" {
+		if props["command_path"] != "delegient session" || props["error_kind"] != "usage" {
 			t.Fatalf("command properties = %#v", props)
 		}
 		if props["error"] != nil {
@@ -207,7 +207,7 @@ func TestEmitInstallLifecycleEventsFreshInstallOnce(t *testing.T) {
 	cfg := config.Config{DataDir: dataDir, Telemetry: config.TelemetryConfig{
 		Events: true, Remote: config.TelemetryRemotePostHog, PostHogKey: "phc_test", PostHogHost: "https://us.i.posthog.com",
 	}}
-	t.Setenv("AO_OWNER", "app")
+	t.Setenv("DELEGIENT_OWNER", "app")
 	empty := func(context.Context) bool { return false }
 	ident, err := telemetryadapter.NewIdentity(dataDir)
 	if err != nil {
@@ -236,7 +236,7 @@ func TestEmitInstallLifecycleEventsFreshInstallOnce(t *testing.T) {
 func TestEmitInstallLifecycleEventsSkipsUpgradeWithPriorState(t *testing.T) {
 	dataDir := t.TempDir()
 	cfg := config.Config{DataDir: dataDir, Telemetry: config.TelemetryConfig{Events: true}}
-	t.Setenv("AO_OWNER", "")
+	t.Setenv("DELEGIENT_OWNER", "")
 	ident, err := telemetryadapter.NewIdentity(dataDir)
 	if err != nil {
 		t.Fatal(err)
@@ -276,7 +276,7 @@ func TestStoreHasPriorState(t *testing.T) {
 func TestDaemonLauncher(t *testing.T) {
 	for owner, want := range map[string]string{"app": "desktop", "persistent": "desktop", "": "cli"} {
 		if got := daemonLauncher(func(string) string { return owner }); got != want {
-			t.Errorf("AO_OWNER=%q launcher = %q, want %q", owner, got, want)
+			t.Errorf("DELEGIENT_OWNER=%q launcher = %q, want %q", owner, got, want)
 		}
 	}
 }

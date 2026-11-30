@@ -22,9 +22,9 @@ func setConfigEnv(t *testing.T) testConfig {
 	t.Helper()
 	dir := t.TempDir()
 	cfg := testConfig{runFile: filepath.Join(dir, "running.json")}
-	t.Setenv("AO_RUN_FILE", cfg.runFile)
-	t.Setenv("AO_DATA_DIR", filepath.Join(dir, "data"))
-	t.Setenv("AO_PORT", "3001")
+	t.Setenv("DELEGIENT_RUN_FILE", cfg.runFile)
+	t.Setenv("DELEGIENT_DATA_DIR", filepath.Join(dir, "data"))
+	t.Setenv("DELEGIENT_PORT", "3001")
 	return cfg
 }
 

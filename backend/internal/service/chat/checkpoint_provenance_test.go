@@ -99,7 +99,7 @@ func TestCheckpointExcludesRolledBackHistory(t *testing.T) {
 			rolledBack := turns[1].RequestedAt.Add(time.Second)
 			turns[1].RolledBackAt = &rolledBack
 			if coordination {
-				messages[2].Text = "AO transferred the previous agent's context in hidden system instructions."
+				messages[2].Text = "Delegient transferred the previous agent's context in hidden system instructions."
 			}
 			checkpoint := nativeHistoryCheckpoint{}
 			checkpoint.captureAOHighWater(testCheckpointSession, turns, messages, nil)
@@ -114,7 +114,7 @@ func TestCheckpointProviderBoundaryIgnoresOldThreadClock(t *testing.T) {
 	turns, messages := poisonedRows(domain.TurnStateCompleted)
 	turns[0].RequestedAt = turns[1].RequestedAt.Add(time.Hour)
 	turns[1].ProviderTurnID = "coordination"
-	messages[2].Text = "AO transferred the previous agent's context in hidden system instructions."
+	messages[2].Text = "Delegient transferred the previous agent's context in hidden system instructions."
 	checkpoint := nativeHistoryCheckpoint{}
 	checkpoint.captureAOHighWater(testCheckpointSession, turns, messages, nil)
 	if checkpoint.aoHighWater.providerTurnID != "coordination" {
@@ -148,7 +148,7 @@ func TestCheckpointProviderBoundaryExcludesOldTurnsWithoutUserMessages(t *testin
 			turns[0].RequestedAt = turns[1].RequestedAt
 			turns[1].ProviderTurnID = "coordination"
 			messages = messages[2:]
-			messages[0].Text = "AO transferred the previous agent's context in hidden system instructions."
+			messages[0].Text = "Delegient transferred the previous agent's context in hidden system instructions."
 			var activities []domain.ConversationActivity
 			if !itemless {
 				activities = []domain.ConversationActivity{{TurnID: turns[0].ID, Sequence: 2,
@@ -193,7 +193,7 @@ func TestCheckpointTiedTurnsRequireEachAnswer(t *testing.T) {
 	// must not accidentally compare equal and admit the truncated history.
 	events = append(events[:1], events[2:]...)
 	if got := checkpoint.mismatches(events, turns, messages, activities); len(got) == 0 {
-		t.Fatal("AO-only activity displaced the missing native answer")
+		t.Fatal("Delegient-only activity displaced the missing native answer")
 	}
 }
 
@@ -247,7 +247,7 @@ func TestCheckpointCompletedCoordinationStillAnchorsNewProvider(t *testing.T) {
 	turns, messages := poisonedRows(domain.TurnStateCompleted)
 	turns[0].RequestedAt = turns[1].RequestedAt // Wall-clock timestamps need not be unique.
 	turns[1].ProviderTurnID = "coordination"
-	messages[2].Text = "AO transferred the previous agent's context in hidden system instructions. Continue the task."
+	messages[2].Text = "Delegient transferred the previous agent's context in hidden system instructions. Continue the task."
 	checkpoint := nativeHistoryCheckpoint{}
 	checkpoint.captureAOHighWater(testCheckpointSession, turns, messages, nil)
 	if checkpoint.aoHighWater.providerTurnID != "coordination" {

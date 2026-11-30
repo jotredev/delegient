@@ -764,7 +764,7 @@ func TestLiveLeaseReportsADeviceShutDownOutsideAO(t *testing.T) {
 	p.setBooted(lease.Device.ID, false)
 	now = now.Add(liveListTTL + time.Second)
 	if live, _ := svc.LiveLease(ctx, "s-1"); live.Device.Booted {
-		t.Fatal("a device shut down outside AO still reads as running")
+		t.Fatal("a device shut down outside Delegient still reads as running")
 	}
 	if _, ok := svc.LiveLease(ctx, "s-2"); ok {
 		t.Fatal("a session without a device has a live lease")
@@ -1643,7 +1643,7 @@ func TestAnEndedSessionLeavesADeviceItFoundRunning(t *testing.T) {
 	}
 }
 
-// `ao device close` keeps the device on for another session to take. If none
+// `delegient device close` keeps the device on for another session to take. If none
 // does, it is powered off when the session that released it ends.
 func TestAClosedDevicePowersOffWhenItsSessionEnds(t *testing.T) {
 	ctx := context.Background()
@@ -1759,7 +1759,7 @@ func TestAStoppedDeviceIsNoLongerAOs(t *testing.T) {
 	}
 }
 
-// A shutdown through `ao device close --shutdown` ends AO's claim on the
+// A shutdown through `delegient device close --shutdown` ends AO's claim on the
 // device too.
 func TestCloseWithShutdownForgetsTheDevice(t *testing.T) {
 	ctx := context.Background()

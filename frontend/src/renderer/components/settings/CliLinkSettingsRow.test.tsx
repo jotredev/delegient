@@ -32,19 +32,19 @@ beforeEach(async () => {
 		ok: true,
 		status: {
 			linkPath: "/tmp/bin/ao",
-			proposedTarget: "/Apps/Agent Orchestrator.app/Contents/Resources/daemon/ao",
+			proposedTarget: "/Apps/Delegient.app/Contents/Resources/daemon/ao",
 			proposedVersion: "9.1.0",
 			current: { kind: "stale", target: "/Apps/Old.app/Contents/Resources/daemon/ao" },
 		},
 	});
-	link.mockResolvedValue({ ok: true, changed: true, linkPath: "/tmp/bin/ao", targetPath: "/Apps/Agent Orchestrator.app/Contents/Resources/daemon/ao", version: "9.1.0" });
+	link.mockResolvedValue({ ok: true, changed: true, linkPath: "/tmp/bin/ao", targetPath: "/Apps/Delegient.app/Contents/Resources/daemon/ao", version: "9.1.0" });
 	unlink.mockResolvedValue({ ok: true, changed: true, linkPath: "/tmp/bin/ao", targetPath: "", version: "" });
 });
 
 describe("CliLinkSettings", () => {
 	it("hides the action when developer mode is off", () => {
 		render(<CliLinkSettings enabled={false} />);
-		expect(screen.queryByText("Global ao command")).not.toBeInTheDocument();
+		expect(screen.queryByText("Global delegient command")).not.toBeInTheDocument();
 		expect(inspect).not.toHaveBeenCalled();
 	});
 
@@ -52,7 +52,7 @@ describe("CliLinkSettings", () => {
 		const user = userEvent.setup();
 		render(<CliLinkSettings enabled={true} />);
 		expect(await screen.findByText(/Current target: \/Apps\/Old.app/)).toBeInTheDocument();
-		expect(screen.getByText(/Proposed target: \/Apps\/Agent Orchestrator.app/)).toBeInTheDocument();
+		expect(screen.getByText(/Proposed target: \/Apps\/Delegient.app/)).toBeInTheDocument();
 		expect(screen.getByText(/9.1.0/)).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Relink" }));
 		expect(link).not.toHaveBeenCalled();
@@ -75,7 +75,7 @@ describe("CliLinkSettings", () => {
 		inspect.mockRejectedValue(new Error("marker access denied"));
 		render(<CliLinkSettings enabled />);
 		expect(await screen.findByRole("alert")).toHaveTextContent("marker access denied");
-		expect(screen.queryByText("Checking the global ao command.")).not.toBeInTheDocument();
+		expect(screen.queryByText("Checking the global delegient command.")).not.toBeInTheDocument();
 	});
 
 	it("requires confirmation before unlinking the target shown", async () => {
@@ -92,7 +92,7 @@ describe("CliLinkSettings", () => {
 			ok: true,
 			status: {
 				linkPath: "/tmp/bin/ao",
-				proposedTarget: "/Apps/Agent Orchestrator.app/Contents/Resources/daemon/ao",
+				proposedTarget: "/Apps/Delegient.app/Contents/Resources/daemon/ao",
 				proposedVersion: "9.1.0",
 				current: { kind: "foreign", target: null },
 			},

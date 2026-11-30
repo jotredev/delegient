@@ -42,8 +42,8 @@ const paneLayoutBody = `{"sessionId":"aa-47","layout":{"enabled":true,"selected"
 "groups":[{"id":"g1","focus":"sh-1","panes":[{"key":"session","x":0,"y":0,"width":0.5,"height":1},{"key":"sh-1","x":0.5,"y":0,"width":0.5,"height":1}]}]}}`
 
 func TestPaneListsTabsAndSplits(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := paneServer(t, http.StatusOK, paneLayoutBody)
 	writeRunFileFor(t, cfg, srv)
@@ -58,7 +58,7 @@ func TestPaneListsTabsAndSplits(t *testing.T) {
 	if capture.capability != "cap-aa-47" {
 		t.Fatalf("capability header = %q, want the session's capability", capture.capability)
 	}
-	for _, want := range []string{"Split panes: on", "On screen: sh-1", "Terminal 1 (claude-code)", "g1 (on screen)", "50% wide", "focused", "ao pane run sh-1 <command>"} {
+	for _, want := range []string{"Split panes: on", "On screen: sh-1", "Terminal 1 (claude-code)", "g1 (on screen)", "50% wide", "focused", "delegient pane run sh-1 <command>"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q:\n%s", want, out)
 		}
@@ -66,8 +66,8 @@ func TestPaneListsTabsAndSplits(t *testing.T) {
 }
 
 func TestPaneSplitSendsTheRequest(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := paneServer(t, http.StatusOK, paneLayoutBody)
 	writeRunFileFor(t, cfg, srv)
@@ -89,8 +89,8 @@ func TestPaneSplitSendsTheRequest(t *testing.T) {
 }
 
 func TestPaneRejectsABadSideWithoutCallingTheDaemon(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := paneServer(t, http.StatusOK, paneLayoutBody)
 	writeRunFileFor(t, cfg, srv)
@@ -104,10 +104,10 @@ func TestPaneRejectsABadSideWithoutCallingTheDaemon(t *testing.T) {
 }
 
 func TestPaneShowsTheWindowsRefusal(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	cfg := setConfigEnv(t)
-	srv, _ := paneServer(t, http.StatusConflict, `{"code":"SPLIT_PANES_OFF","message":"Split panes is off in the AO window."}`)
+	srv, _ := paneServer(t, http.StatusConflict, `{"code":"SPLIT_PANES_OFF","message":"Split panes is off in the Delegient window."}`)
 	writeRunFileFor(t, cfg, srv)
 
 	_, errOut, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane", "ungroup")
@@ -120,10 +120,10 @@ func TestPaneShowsTheWindowsRefusal(t *testing.T) {
 }
 
 func TestPaneNeedsASession(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
-	t.Setenv("AO_BROWSER_CAPABILITY", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "")
 	setConfigEnv(t)
-	if _, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane"); err == nil || !strings.Contains(err.Error(), "must run inside an AO session") {
+	if _, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane"); err == nil || !strings.Contains(err.Error(), "must run inside a Delegient session") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -161,8 +161,8 @@ func paneTerminalServer(t *testing.T) (*httptest.Server, *[]string) {
 }
 
 func TestPaneRunTypesTheCommandAndPrintsTheSettledScreen(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	cfg := setConfigEnv(t)
 	srv, calls := paneTerminalServer(t)
 	writeRunFileFor(t, cfg, srv)
@@ -183,8 +183,8 @@ func TestPaneRunTypesTheCommandAndPrintsTheSettledScreen(t *testing.T) {
 }
 
 func TestPaneReadAndInterrupt(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	cfg := setConfigEnv(t)
 	srv, calls := paneTerminalServer(t)
 	writeRunFileFor(t, cfg, srv)
@@ -205,8 +205,8 @@ func TestPaneReadAndInterrupt(t *testing.T) {
 }
 
 func TestPaneSplitRunRefusesANonTerminalTab(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	setConfigEnv(t)
 	if _, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane", "split", "file:README.md", "--run", "ls"); err == nil || !strings.Contains(err.Error(), "needs a terminal") {
 		t.Fatalf("err = %v", err)
@@ -224,9 +224,9 @@ func TestPaneCloseGoesThroughTheWindowAndFallsBackToTheDaemon(t *testing.T) {
 		{"no window shows it", http.StatusConflict, `{"code":"SESSION_NOT_ON_SCREEN","message":"not on screen"}`, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "aa-47")
-			t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
-			t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+			t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+			t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
+			t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 			cfg := setConfigEnv(t)
 			var calls []string
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -262,17 +262,17 @@ func TestPaneCloseGoesThroughTheWindowAndFallsBackToTheDaemon(t *testing.T) {
 }
 
 func TestPaneNeedsTheSessionCapability(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "")
 	setConfigEnv(t)
-	if _, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane", "read", "sh-1"); err == nil || !strings.Contains(err.Error(), "AO_BROWSER_CAPABILITY") {
+	if _, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "pane", "read", "sh-1"); err == nil || !strings.Contains(err.Error(), "DELEGIENT_BROWSER_CAPABILITY") {
 		t.Fatalf("err = %v", err)
 	}
 }
 
 func TestPaneRunReturnsAReadErrorThatIsNotATimeout(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-aa-47")
 	cfg := setConfigEnv(t)
 	reads := 0
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

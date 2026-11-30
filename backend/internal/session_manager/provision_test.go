@@ -59,20 +59,20 @@ func TestSpawnEnvProjectVarsCannotOverrideInternal(t *testing.T) {
 		t.Fatalf("FOO = %q, want bar", env["FOO"])
 	}
 	if env[EnvSessionID] != "mer-1" {
-		t.Fatalf("AO_SESSION_ID = %q, want mer-1 (internal wins)", env[EnvSessionID])
+		t.Fatalf("DELEGIENT_SESSION_ID = %q, want mer-1 (internal wins)", env[EnvSessionID])
 	}
 	if env[EnvProjectID] != "mer" {
-		t.Fatalf("AO_PROJECT_ID = %q, want mer (internal wins)", env[EnvProjectID])
+		t.Fatalf("DELEGIENT_PROJECT_ID = %q, want mer (internal wins)", env[EnvProjectID])
 	}
 }
 
 func TestSpawnEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) {
 	env := spawnEnvForOS("mer-1", "mer", "issue-9", `C:\ao`, map[string]string{
-		"ao_session_id": "hacked",
-		"buildMode":     "production",
+		"delegient_session_id": "hacked",
+		"buildMode":            "production",
 	}, true)
-	if _, ok := env["ao_session_id"]; ok {
-		t.Fatal("case variant of protected AO_SESSION_ID survived")
+	if _, ok := env["delegient_session_id"]; ok {
+		t.Fatal("case variant of protected DELEGIENT_SESSION_ID survived")
 	}
 	if env[EnvSessionID] != "mer-1" || env["buildMode"] != "production" {
 		t.Fatalf("environment = %v, want protected ID and untouched project variable spelling", env)
@@ -86,7 +86,7 @@ func TestRuntimeEnvIncludesSavedProviderKeysAndProjectOverride(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:    dir,
-		executable: func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	base := manager.runtimeEnv("session", "project", "", nil)
@@ -113,7 +113,7 @@ func TestRuntimeEnvKeepsAUserExportedKeyForAHarnessThatMustNotGetAOs(t *testing.
 	}
 	manager := &Manager{
 		dataDir:    dir,
-		executable: func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	// Codex never claimed AO's key, so it gets the user's own value back.
@@ -132,7 +132,7 @@ func TestRuntimeEnvInjectsBrowserCapability(t *testing.T) {
 	manager := &Manager{
 		dataDir:             "/data",
 		browserCapabilities: fixedBrowserCapability("capability-1"),
-		executable:          func() (string, error) { return filepath.Join("/opt", "aod", "ao"), nil },
+		executable:          func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:              slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env, verifier, err := manager.launchRuntimeEnv("mer-1", "mer", "", nil)
@@ -150,7 +150,7 @@ func TestRuntimeEnvInjectsBrowserCapability(t *testing.T) {
 func TestRuntimeEnvClearsDaemonBrowserRuntimeSecrets(t *testing.T) {
 	manager := &Manager{
 		dataDir:    "/data",
-		executable: func() (string, error) { return filepath.Join("/opt", "aod", "ao"), nil },
+		executable: func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{
@@ -171,30 +171,30 @@ func TestRuntimeEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) 
 	manager := &Manager{
 		dataDir:     `C:\ao`,
 		runFilePath: daemonRunFile,
-		executable:  func() (string, error) { return filepath.Join(t.TempDir(), "ao"), nil },
+		executable:  func() (string, error) { return filepath.Join(t.TempDir(), "delegient"), nil },
 		logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env := manager.runtimeEnv("mer-1", "mer", "issue-9", map[string]string{
-		"Path":                           `C:\project\bin`,
-		"ao_session_id":                  "hacked",
-		"Ao_Project_Id":                  "hacked",
-		"aO_Issue_ID":                    "hacked",
-		"Ao_Data_Dir":                    "hacked",
-		"ao_run_file":                    "hacked",
-		"ao_browser_runtime_token":       "runtime-secret",
-		"ao_browser_runtime_token_stdin": "1",
-		"buildMode":                      "production",
+		"Path":                                  `C:\project\bin`,
+		"delegient_session_id":                  "hacked",
+		"Delegient_Project_Id":                  "hacked",
+		"dELEGIENT_Issue_ID":                    "hacked",
+		"Delegient_Data_Dir":                    "hacked",
+		"delegient_run_file":                    "hacked",
+		"delegient_browser_runtime_token":       "runtime-secret",
+		"delegient_browser_runtime_token_stdin": "1",
+		"buildMode":                             "production",
 	})
 
 	for _, key := range []string{
 		"Path",
-		"ao_session_id",
-		"Ao_Project_Id",
-		"aO_Issue_ID",
-		"Ao_Data_Dir",
-		"ao_run_file",
-		"ao_browser_runtime_token",
-		"ao_browser_runtime_token_stdin",
+		"delegient_session_id",
+		"Delegient_Project_Id",
+		"dELEGIENT_Issue_ID",
+		"Delegient_Data_Dir",
+		"delegient_run_file",
+		"delegient_browser_runtime_token",
+		"delegient_browser_runtime_token_stdin",
 	} {
 		if _, ok := env[key]; ok {
 			t.Fatalf("case variant %s survived in runtime env: %v", key, env)
@@ -204,7 +204,7 @@ func TestRuntimeEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) 
 		t.Fatalf("PATH was not pinned: %v", env)
 	}
 	if env[EnvSessionID] != "mer-1" || env[EnvProjectID] != "mer" || env[EnvIssueID] != "issue-9" || env[EnvDataDir] != `C:\ao` {
-		t.Fatalf("protected AO env = %v", env)
+		t.Fatalf("protected Delegient env = %v", env)
 	}
 	if env[EnvRunFile] != daemonRunFile || env[EnvBrowserRuntimeToken] != "" || env[EnvBrowserRuntimeTokenStdin] != "" {
 		t.Fatalf("runtime protected env = %v", env)
@@ -216,24 +216,24 @@ func TestRuntimeEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) 
 
 func TestRuntimeEnvPinsHooksToDaemonRunFile(t *testing.T) {
 	daemonRunFile := filepath.Join(t.TempDir(), "daemon-running.json")
-	t.Setenv("AO_RUN_FILE", filepath.Join(t.TempDir(), "inherited-wrong-daemon.json"))
+	t.Setenv("DELEGIENT_RUN_FILE", filepath.Join(t.TempDir(), "inherited-wrong-daemon.json"))
 	manager := &Manager{
 		dataDir:     "/data",
 		runFilePath: daemonRunFile,
-		executable:  func() (string, error) { return filepath.Join("/opt", "aod", "ao"), nil },
+		executable:  func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:      slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{
-		"AO_RUN_FILE": "/project/cannot-redirect-hooks.json",
+		"DELEGIENT_RUN_FILE": "/project/cannot-redirect-hooks.json",
 	})
-	if got, want := env["AO_RUN_FILE"], daemonRunFile; got != want {
-		t.Fatalf("AO_RUN_FILE = %q, want daemon run-file %q", got, want)
+	if got, want := env["DELEGIENT_RUN_FILE"], daemonRunFile; got != want {
+		t.Fatalf("DELEGIENT_RUN_FILE = %q, want daemon run-file %q", got, want)
 	}
 }
 
 func TestHookPATH(t *testing.T) {
 	sep := string(os.PathListSeparator)
-	daemonExe := filepath.Join("/opt", "aod", "ao")
+	daemonExe := filepath.Join("/opt", "aod", "delegient")
 	daemonDir := filepath.Dir(daemonExe)
 	exeOK := func() (string, error) { return daemonExe, nil }
 
@@ -270,7 +270,7 @@ func TestHookPATH(t *testing.T) {
 			wantErr:    true,
 		},
 		{
-			// A daemon binary not named "ao" cannot anchor `ao` resolution by
+			// A daemon binary not named "delegient" cannot anchor `ao` resolution by
 			// having its directory prepended, so the pin must be refused.
 			name:       "executable not named ao fails",
 			executable: func() (string, error) { return filepath.Join("/opt", "aod", "ao-daemon"), nil },
@@ -1133,9 +1133,9 @@ func TestApplySymlinksRejectsParentTraversal(t *testing.T) {
 func TestRunPostCreate(t *testing.T) {
 	workspace := t.TempDir()
 	source := t.TempDir()
-	command := `printf '%s|%s|%s' "$PROJECT_TOKEN" "$AO_SOURCE_TREE_PATH" "$AO_WORKTREE_PATH" > out.txt`
+	command := `printf '%s|%s|%s' "$PROJECT_TOKEN" "$DELEGIENT_SOURCE_TREE_PATH" "$DELEGIENT_WORKTREE_PATH" > out.txt`
 	if runtime.GOOS == "windows" {
-		command = `echo %PROJECT_TOKEN%^|%AO_SOURCE_TREE_PATH%^|%AO_WORKTREE_PATH%> out.txt`
+		command = `echo %PROJECT_TOKEN%^|%DELEGIENT_SOURCE_TREE_PATH%^|%DELEGIENT_WORKTREE_PATH%> out.txt`
 	}
 	if err := runPostCreate(context.Background(), workspace, source, []string{command}, map[string]string{"PROJECT_TOKEN": "setup-value"}, nil); err != nil {
 		t.Fatalf("runPostCreate: %v", err)
@@ -1446,7 +1446,7 @@ func TestRuntimeEnvInjectsAgentBrowserConfigOnRemoteHosts(t *testing.T) {
 	manager := &Manager{
 		dataDir:         "/data",
 		agentBrowserURL: "http://127.0.0.1:8080",
-		executable:      func() (string, error) { return filepath.Join("/opt", "aod", "ao"), nil },
+		executable:      func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:          slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{
@@ -1466,7 +1466,7 @@ func TestRuntimeEnvInjectsAgentBrowserConfigOnRemoteHosts(t *testing.T) {
 func TestRuntimeEnvOmitsAgentBrowserConfigOnDesktopHosts(t *testing.T) {
 	manager := &Manager{
 		dataDir:    "/data",
-		executable: func() (string, error) { return filepath.Join("/opt", "aod", "ao"), nil },
+		executable: func() (string, error) { return filepath.Join("/opt", "aod", "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env := manager.runtimeEnv("mer-1", "mer", "", map[string]string{

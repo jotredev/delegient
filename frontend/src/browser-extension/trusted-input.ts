@@ -179,7 +179,7 @@ export class TrustedInput {
 	private assertNoDialog(tabId: number): void {
 		const dialog = this.pendingDialogs.get(tabId);
 		if (dialog) {
-			throw new BridgeError("BROWSER_DIALOG_OPEN", `A ${dialog.type} dialog is open; answer it with \`ao browser dialog accept|dismiss\``);
+			throw new BridgeError("BROWSER_DIALOG_OPEN", `A ${dialog.type} dialog is open; answer it with \`delegient browser dialog accept|dismiss\``);
 		}
 	}
 
@@ -300,7 +300,7 @@ export class TrustedInput {
 	async dialog(tabId: number, operation: "status" | "accept" | "dismiss", promptText?: string, signal?: AbortSignal): Promise<Record<string, unknown>> {
 		const pending = this.pendingDialogs.get(tabId);
 		if (operation === "status") return pending ? { open: true, ...pending } : { open: false };
-		if (!pending) throw new BridgeError("DIALOG_NOT_OPEN", "No dialog opened by an Orchestrator action is waiting on this page");
+		if (!pending) throw new BridgeError("DIALOG_NOT_OPEN", "No dialog opened by a Delegient action is waiting on this page");
 		return this.withDebugger(tabId, async (send) => {
 			await send("Page.handleJavaScriptDialog", { accept: operation === "accept", ...(promptText !== undefined ? { promptText } : {}) });
 			this.pendingDialogs.delete(tabId);

@@ -83,7 +83,7 @@ func TestOpenCodeV2HTTPRefreshOutlivesRequestWithoutReturningTimeout(t *testing.
 			// The production resolver sees a test-owned version probe, never a
 			// developer's installed CLI, credentials, or managed harness directory.
 			root := t.TempDir()
-			for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "AO_DATA_DIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME"} {
+			for _, key := range []string{"HOME", "USERPROFILE", "APPDATA", "LOCALAPPDATA", "DELEGIENT_DATA_DIR", "XDG_DATA_HOME", "XDG_CONFIG_HOME"} {
 				t.Setenv(key, root)
 			}
 			binaryName, script := "opencode", "#!/bin/sh\necho 2.0.29\n"

@@ -16,7 +16,7 @@ import (
 const testSetupToken = "sk-ant-oat01-local-setup-token"
 
 // withSavedSetupToken isolates Claude's native credential sources and saves a
-// setup-token login under a fresh AO data directory.
+// setup-token login under a fresh Delegient data directory.
 func withSavedSetupToken(t *testing.T) string {
 	t.Helper()
 	clearClaudeCredentialEnv(t)
@@ -299,7 +299,7 @@ func TestAuthStatusForRuntimeOffersTheCloudTokenWhenTheExportedKeyIsHeldBack(t *
 	ctx := ports.WithAuthEnvironment(context.Background(), map[string]string{"ANTHROPIC_API_KEY": ""})
 	_, _, _, _ = (&Plugin{resolvedBinary: "/fixture/claude"}).AuthStatusForRuntime(ctx, dataDir)
 	if probed["CLAUDE_CODE_OAUTH_TOKEN"] != testCloudToken {
-		t.Fatalf("probe env = %v, want the AO Cloud token", probed)
+		t.Fatalf("probe env = %v, want the Delegient Cloud token", probed)
 	}
 	if value, ok := probed["ANTHROPIC_API_KEY"]; !ok || value != "" {
 		t.Fatalf("probe env = %v, want ANTHROPIC_API_KEY blanked", probed)
@@ -314,7 +314,7 @@ func TestRuntimeCredentialEnvChoosesTheCloudTokenAgainstHeldBackKeys(t *testing.
 	base := map[string]string{"ANTHROPIC_API_KEY": ""}
 	got := New().RuntimeCredentialEnv(dataDir, base)
 	if got["CLAUDE_CODE_OAUTH_TOKEN"] != testCloudToken {
-		t.Fatalf("RuntimeCredentialEnv = %v, want the AO Cloud token", got)
+		t.Fatalf("RuntimeCredentialEnv = %v, want the Delegient Cloud token", got)
 	}
 	if value, ok := got["ANTHROPIC_API_KEY"]; !ok || value != "" {
 		t.Fatalf("RuntimeCredentialEnv = %v, want ANTHROPIC_API_KEY kept blank", got)

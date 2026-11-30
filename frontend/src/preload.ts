@@ -628,7 +628,7 @@ const api = {
 	cloudArtifact: {
 		fetch: (url: string) => ipcRenderer.invoke("cloudArtifact:fetch", url) as Promise<Uint8Array>,
 		/**
-		 * Copies the given artifacts of a cloud session to its folder under ~/.ao, replacing an earlier copy, and opens it,
+		 * Copies the given artifacts of a cloud session to its folder under ~/.delegient, replacing an earlier copy, and opens it,
 		 * or shows `reveal` in it; with `open: "browser"`, opens the copied `reveal` file in the default browser instead.
 		 */
 		openFolder: (input: { sessionId: string; files: Array<{ path: string; url: string }>; reveal?: string; open?: "browser" }) =>
@@ -1090,7 +1090,7 @@ const api = {
 		list: () => ipcRenderer.invoke("featureBuilds:list") as Promise<FeatureBuild[]>,
 		getActive: () => ipcRenderer.invoke("featureBuilds:getActive") as Promise<{ pr: number } | null>,
 	},
-	// Saved AO daemons in ~/.ao/remotes.json. Everything the renderer receives
+	// Saved AO daemons in ~/.delegient/remotes.json. Everything the renderer receives
 	// back is password-free (see main/remotes-ipc.ts); a password only travels
 	// renderer -> main on add or credential edit. Account host tokens stay in main.
 	remotes: {

@@ -12,7 +12,7 @@ type LocaleState = {
 };
 
 async function applyLocale(locale: AppLocale): Promise<void> {
-	// Non-English catalogs are lazy chunks; load before switching so the first
+	// Locales outside the startup bundle are lazy chunks; load before switching so the first
 	// render in the new language is complete.
 	await loadLocaleCatalog(locale);
 	const changingLanguage = appI18n.changeLanguage(locale);
@@ -23,14 +23,20 @@ async function applyLocale(locale: AppLocale): Promise<void> {
 	await changingLanguage;
 }
 
-// Apply default lang early so the document attribute is correct before hydrate.
-void applyLocale(DEFAULT_LOCALE);
+// The default catalog ships in the startup bundle and appI18n starts in it, so
+// only the document attributes need syncing before hydrate (no async switch,
+// no flash in another language).
+const initialLocale = coerceLocale(appI18n.language);
+if (typeof document !== "undefined") {
+	document.documentElement.lang = documentLang(initialLocale);
+	document.documentElement.dir = appI18n.dir(initialLocale);
+}
 
 let localeRevision = 0;
 let pendingLoad: Promise<void> | undefined;
 
 export const useLocaleStore = create<LocaleState>((set, get) => ({
-	locale: DEFAULT_LOCALE,
+	locale: initialLocale,
 	loaded: false,
 	saving: false,
 	saveError: false,

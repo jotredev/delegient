@@ -10,7 +10,7 @@ import (
 
 func TestSharedImportWriterNamesDoNotClaimUnrelatedProcesses(t *testing.T) {
 	bin := t.TempDir()
-	if err := os.WriteFile(filepath.Join(bin, "lsof"), []byte("#!/bin/sh\nprintf '%s' \"$AO_TEST_WRITER_OUTPUT\"\n"), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "lsof"), []byte("#!/bin/sh\nprintf '%s' \"$DELEGIENT_TEST_WRITER_OUTPUT\"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin)
@@ -27,7 +27,7 @@ func TestSharedImportWriterNamesDoNotClaimUnrelatedProcesses(t *testing.T) {
 		{"existing Claude writer", "claude", "w", true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_TEST_WRITER_OUTPUT", "p123\nc"+tc.command+"\nf7\na"+tc.access+"\n")
+			t.Setenv("DELEGIENT_TEST_WRITER_OUTPUT", "p123\nc"+tc.command+"\nf7\na"+tc.access+"\n")
 			if got := writableTranscriptOwner(t.Context(), filepath.Join(t.TempDir(), "transcript")); got != tc.owned {
 				t.Fatalf("writer=%v, want %v", got, tc.owned)
 			}

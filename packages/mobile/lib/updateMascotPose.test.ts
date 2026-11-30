@@ -45,7 +45,7 @@ describe("idle", () => {
 		expect(new Set(gaps.map((gap) => Math.round(gap / 100))).size).toBeGreaterThan(1);
 	});
 
-	it("sweeps the sheen across Ruto once per period and hides it in between", () => {
+	it("sweeps the sheen across the mascot once per period and hides it in between", () => {
 		let visible = 0;
 		let last = -1;
 		for (let ms = 0; ms < SHEEN_MS; ms += 10) {

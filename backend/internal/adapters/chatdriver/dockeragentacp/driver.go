@@ -44,8 +44,8 @@ func New(plugin nativeacp.Plugin, log *slog.Logger) ports.ChatDriver {
 // bring its own provider key in the project environment (or receive an
 // AO-stored one), which ValidateEnvironment checks per task. Settings and
 // readiness keep the real AuthStatus through the unwrapped plugin.
-// AO_DOCKER_AGENT_CONFIG is daemon-level: project environments cannot set
-// reserved AO_* keys.
+// DELEGIENT_DOCKER_AGENT_CONFIG is daemon-level: project environments cannot set
+// reserved DELEGIENT_* keys.
 type chatProbePlugin struct{ nativeacp.Plugin }
 
 func (chatProbePlugin) AuthStatus(context.Context) (ports.AgentAuthStatus, error) {
@@ -157,7 +157,7 @@ func configure(ctx context.Context, cfg acpdriver.LaunchConfig) ([]string, map[s
 		return nil, nil, configError(err)
 	}
 	if !filepath.IsAbs(cfg.DataDir) || cfg.SessionID == "" {
-		return nil, nil, fmt.Errorf("docker agent requires an absolute AO data directory and session ID")
+		return nil, nil, fmt.Errorf("docker agent requires an absolute Delegient data directory and session ID")
 	}
 	// Stable across runtime generations; scope separates independent conversations
 	// attached to the same AO session. Workspace matching is enforced by native load.
@@ -204,7 +204,7 @@ func DiscoverConfigOptions(ctx context.Context, binary, dataDir string, env map[
 		return nil, err
 	}
 	if strings.TrimSpace(binary) == "" || !filepath.IsAbs(dataDir) {
-		return nil, fmt.Errorf("docker agent discovery requires an installed binary and an absolute AO data directory")
+		return nil, fmt.Errorf("docker agent discovery requires an installed binary and an absolute Delegient data directory")
 	}
 	root := filepath.Join(dataDir, "agent-runtime", "docker-agent")
 	if err := os.MkdirAll(root, 0o700); err != nil {
@@ -390,7 +390,7 @@ func validateTurnSettings(_ ports.PermissionMode, settings ports.ChatTurnSetting
 	// requests accurately enough to promise AO's accept-edits policy. The typed
 	// error keeps accept-edits out of the advertised permission modes.
 	if ports.NormalizePermissionMode(settings.Approval) == ports.PermissionModeAcceptEdits {
-		return fmt.Errorf("%w: Docker Agent does not support AO accept-edits", ports.ErrChatPermissionModeUnsupported)
+		return fmt.Errorf("%w: Docker Agent does not support Delegient accept-edits", ports.ErrChatPermissionModeUnsupported)
 	}
 	model := strings.TrimSpace(settings.Model)
 	if model != "" && model != "default" && !strings.HasPrefix(model, "model:") {

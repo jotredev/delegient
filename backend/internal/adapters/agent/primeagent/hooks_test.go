@@ -114,14 +114,14 @@ func TestManagedExtensionMapsPrimeLifecycleEventsAndIgnoresHookFailures(t *testi
 		t.Fatal(err)
 	}
 	capturePath := filepath.Join(fixtureDir, "calls.jsonl")
-	writeExecutable(t, filepath.Join(fixtureDir, "ao"), `#!/usr/bin/env node
+	writeExecutable(t, filepath.Join(fixtureDir, "delegient"), `#!/usr/bin/env node
 const fs = require("node:fs");
 let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", chunk => { input += chunk; });
 process.stdin.on("end", () => {
-  fs.appendFileSync(process.env.AO_TEST_CAPTURE, JSON.stringify({args: process.argv.slice(2), cwd: process.cwd(), input}) + "\n");
-  process.exit(Number(process.env.AO_TEST_EXIT || "0"));
+  fs.appendFileSync(process.env.DELEGIENT_TEST_CAPTURE, JSON.stringify({args: process.argv.slice(2), cwd: process.cwd(), input}) + "\n");
+  process.exit(Number(process.env.DELEGIENT_TEST_EXIT || "0"));
 });
 `)
 	harnessPath := filepath.Join(fixtureDir, "harness.mjs")
@@ -166,7 +166,7 @@ for (const name of ["session_start", "before_agent_start", "agent_start", "agent
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(context.Background(), node, harnessPath, extensionModulePath, workspace)
-	cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "AO_TEST_CAPTURE="+capturePath, "AO_TEST_EXIT=9")
+	cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "DELEGIENT_TEST_CAPTURE="+capturePath, "DELEGIENT_TEST_EXIT=9")
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("extension harness failed despite hook exit 9: %v\n%s", err, output)

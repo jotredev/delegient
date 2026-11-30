@@ -37,7 +37,7 @@ func TestBrowserTargetCommand(t *testing.T) {
 	if !strings.Contains(capture.path, `"action":"target"`) || !strings.Contains(capture.path, `"target":"chrome"`) {
 		t.Fatalf("request = %s", capture.path)
 	}
-	if !strings.Contains(out, "your Chrome (Orchestrator Browser Bridge), not connected") || !strings.Contains(out, "ao browser chrome setup") {
+	if !strings.Contains(out, "your Chrome (Delegient Browser Bridge), not connected") || !strings.Contains(out, "delegient browser chrome setup") {
 		t.Fatalf("output = %q", out)
 	}
 
@@ -48,7 +48,7 @@ func TestBrowserTargetCommand(t *testing.T) {
 	if strings.Contains(capture.path, `"target":`) && strings.Contains(capture.path, `"args"`) {
 		t.Fatalf("read request sent a target: %s", capture.path)
 	}
-	if !strings.Contains(out, "Orchestrator Browser panel") {
+	if !strings.Contains(out, "Delegient Browser panel") {
 		t.Fatalf("output = %q", out)
 	}
 }
@@ -68,7 +68,7 @@ func TestBrowserChromeSetupAndStatus(t *testing.T) {
 		if enabled {
 			state = `"enabled":true`
 		}
-		_, _ = io.WriteString(w, `{`+state+`,"connected":false,"extensionId":"eefgahhblbmjpccfcnpkhkadgcccnibg","extensionPath":"/home/u/.ao/data/browser-chrome/extension","extensionBundled":true,"hostPath":"/h","channels":[{"name":"Google Chrome","available":true,"registered":`+map[bool]string{true: "true", false: "false"}[enabled]+`,"manifestPath":"/m"},{"name":"Google Chrome Beta","available":false,"registered":false,"manifestPath":"/b"}]}`)
+		_, _ = io.WriteString(w, `{`+state+`,"connected":false,"extensionId":"eefgahhblbmjpccfcnpkhkadgcccnibg","extensionPath":"/home/u/.delegient/data/browser-chrome/extension","extensionBundled":true,"hostPath":"/h","channels":[{"name":"Google Chrome","available":true,"registered":`+map[bool]string{true: "true", false: "false"}[enabled]+`,"manifestPath":"/m"},{"name":"Google Chrome Beta","available":false,"registered":false,"manifestPath":"/b"}]}`)
 	}))
 	t.Cleanup(srv.Close)
 	writeRunFileFor(t, cfg, srv)
@@ -78,7 +78,7 @@ func TestBrowserChromeSetupAndStatus(t *testing.T) {
 	if err != nil {
 		t.Fatalf("setup: %v stderr=%s", err, errOut)
 	}
-	for _, want := range []string{"Chrome mode: set up", "Google Chrome: registered", "Google Chrome Beta: not installed", "Load unpacked", "/home/u/.ao/data/browser-chrome/extension", "eefgahhblbmjpccfcnpkhkadgcccnibg"} {
+	for _, want := range []string{"Chrome mode: set up", "Google Chrome: registered", "Google Chrome Beta: not installed", "Load unpacked", "/home/u/.delegient/data/browser-chrome/extension", "eefgahhblbmjpccfcnpkhkadgcccnibg"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("setup output missing %q:\n%s", want, out)
 		}

@@ -59,7 +59,7 @@ type Permissions struct {
 type Status struct {
 	Platform        string       `json:"platform" description:"Operating system the daemon runs on: darwin, linux, or windows."`
 	Installed       bool         `json:"installed"`
-	BinaryPath      string       `json:"binaryPath,omitempty" description:"The cua-driver executable AO runs."`
+	BinaryPath      string       `json:"binaryPath,omitempty" description:"The cua-driver executable Delegient runs."`
 	Version         string       `json:"version,omitempty"`
 	LatestVersion   string       `json:"latestVersion,omitempty" description:"Newest release on the driver's update channel, when it could be checked."`
 	UpdateAvailable bool         `json:"updateAvailable"`
@@ -76,7 +76,7 @@ type CallRequest struct {
 	Arguments map[string]any `json:"arguments,omitempty" description:"Tool arguments as a JSON object."`
 	// SessionID groups saved screenshots by AO session and names the driver
 	// session the call runs in; empty uses a shared folder and session.
-	SessionID string `json:"sessionId,omitempty" description:"AO session the call is made for. Screenshots are saved under it, and calls for the same AO session share one Cua Driver session unless arguments.session names another."`
+	SessionID string `json:"sessionId,omitempty" description:"Delegient session the call is made for. Screenshots are saved under it, and calls for the same Delegient session share one Cua Driver session unless arguments.session names another."`
 }
 
 // Image is a screenshot a call saved to disk.
@@ -88,7 +88,7 @@ type Image struct {
 // CallResult is a tool's output with every image replaced by a file path.
 type CallResult struct {
 	Tool   string  `json:"tool"`
-	Result any     `json:"result" description:"The tool's JSON output. Inline images are replaced by *_file_path fields. After an action, observation holds AO's read of the window: the tree diff and a screenshot file."`
+	Result any     `json:"result" description:"The tool's JSON output. Inline images are replaced by *_file_path fields. After an action, observation holds Delegient's read of the window: the tree diff and a screenshot file."`
 	Images []Image `json:"images" description:"Screenshots this call saved. Open them with an image viewer."`
 }
 
@@ -127,7 +127,7 @@ var errDisabled = apierr.Forbidden("COMPUTER_USE_DISABLED", "Computer use is tur
 // agent with curl, so it runs no more than chat agents get: no browser tools,
 // scripts, whole-screen capture, or driver configuration.
 func toolNotOffered(tool string) error {
-	return apierr.Forbidden("COMPUTER_USE_TOOL_NOT_OFFERED", fmt.Sprintf("%q is not one of the computer-use tools Orchestrator offers: %s.", tool, strings.Join(agentToolNames, ", ")))
+	return apierr.Forbidden("COMPUTER_USE_TOOL_NOT_OFFERED", fmt.Sprintf("%q is not one of the computer-use tools Delegient offers: %s.", tool, strings.Join(agentToolNames, ", ")))
 }
 
 // Driver locates and runs the locally installed Cua Driver CLI. Callers build

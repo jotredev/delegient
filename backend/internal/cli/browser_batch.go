@@ -77,14 +77,14 @@ func newBrowserBatchCommand(ctx *commandContext, jsonOutput *bool) *cobra.Comman
 	cmd := &cobra.Command{
 		Use:   "batch [file|-]",
 		Short: "Run several browser commands in one call, stopping at the first failure",
-		Long: "Run several `ao browser` commands in one call. Each step is an ordinary\n" +
-			"`ao browser` command line without the `ao browser` prefix, one per line\n" +
+		Long: "Run several `delegient browser` commands in one call. Each step is an ordinary\n" +
+			"`delegient browser` command line without the `delegient browser` prefix, one per line\n" +
 			"(blank lines and # comments are ignored), or a JSON array whose items are\n" +
 			"argument arrays or command-line strings. Steps come from --steps, a file,\n" +
 			"or standard input (the default, or `-`; a terminal is refused).\n\n" +
 			"For the desktop browser and Chrome mode, every step is checked for a known\n" +
 			"command, valid flags, and argument count before any step runs. On a remote\n" +
-			"host (AO_AGENT_BROWSER_URL) the service checks each step's syntax when it\n" +
+			"host (DELEGIENT_AGENT_BROWSER_URL) the service checks each step's syntax when it\n" +
 			"runs, so a typo fails after earlier steps ran. Steps then run in order through the same path as the\n" +
 			"single command, and the batch stops at the first failure: a command error,\n" +
 			"an `act` that is ambiguous or matches nothing, or an `act` postcondition that\n" +
@@ -96,9 +96,9 @@ func newBrowserBatchCommand(ctx *commandContext, jsonOutput *bool) *cobra.Comman
 			"output, so an is/eval answer needs no extra get. With --snapshot auto (default) a failed\n" +
 			"batch ends with an interactive snapshot so you can recover without another call.\n\n" +
 			"A step that pays, sends, posts, or deletes waits for the user's approval in\n" +
-			"Orchestrator, one step at a time; while it waits, a hint prints on stderr.",
+			"Delegient, one step at a time; while it waits, a hint prints on stderr.",
 		Example: "  # after a snapshot of the login page showed button \"Sign in\" [ref=e2]\n" +
-			"  ao browser batch <<'EOF'\n" +
+			"  delegient browser batch <<'EOF'\n" +
 			"  act \"Email\" --action fill --value ada@example.test\n" +
 			"  act \"Password\" --action fill --value hunter2\n" +
 			"  click e2\n" +
@@ -186,7 +186,7 @@ func readBrowserBatchInput(cmd *cobra.Command, stepsSet bool, inline string, arg
 	}
 	// Reading a terminal would wait for EOF that an agent never sends.
 	if browserBatchStdinIsTerminal(cmd.InOrStdin()) {
-		return "", usageError{errors.New("no batch steps: pass --steps, a file, or pipe them in (ao browser batch <<'EOF' ... EOF)")}
+		return "", usageError{errors.New("no batch steps: pass --steps, a file, or pipe them in (delegient browser batch <<'EOF' ... EOF)")}
 	}
 	data, err := io.ReadAll(cmd.InOrStdin())
 	if err != nil {
@@ -257,7 +257,7 @@ func parseBrowserBatch(input string) ([][]string, error) {
 			return nil, fmt.Errorf("step %d is empty", i+1)
 		}
 		// Agents often paste the full command; accept it.
-		if len(step) > 2 && step[0] == "ao" && step[1] == "browser" {
+		if len(step) > 2 && step[0] == "delegient" && step[1] == "browser" {
 			steps[i] = step[2:]
 		}
 	}
@@ -505,14 +505,14 @@ func (c *commandContext) runBrowserBatch(ctx context.Context, steps [][]string, 
 	return result, nil
 }
 
-// browserBatchHintWriter passes a step's "ao browser: still waiting ..."
+// browserBatchHintWriter passes a step's "delegient browser: still waiting ..."
 // approval hint straight to the batch's stderr as it is written, so a gated
 // step is visible while it waits rather than after it ends. Anything else a
 // step writes to stderr is an error that the step also returns.
 type browserBatchHintWriter struct{ w io.Writer }
 
 func (h browserBatchHintWriter) Write(p []byte) (int, error) {
-	if bytes.HasPrefix(p, []byte("ao browser: ")) {
+	if bytes.HasPrefix(p, []byte("delegient browser: ")) {
 		if _, err := h.w.Write(p); err != nil {
 			return 0, err
 		}
@@ -534,7 +534,7 @@ func (c *commandContext) batchNow() time.Time {
 	return time.Now()
 }
 
-// runBrowserBatchStep runs one step exactly as `ao browser <step...>` would,
+// runBrowserBatchStep runs one step exactly as `delegient browser <step...>` would,
 // capturing its output. A configured remote agent browser receives the step
 // through the same forwarder as a single command; otherwise the step runs
 // through a fresh browser command tree (fresh flag state per step) that sends

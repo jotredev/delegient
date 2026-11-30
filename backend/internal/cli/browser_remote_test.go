@@ -271,16 +271,16 @@ func TestRemoteBrowserForwardRoutesAOSessionsThroughTheDaemonEvenWithAToken(t *t
 	// A session started before the host upgraded still has the service token
 	// in its environment; it must still go through the daemon's gate.
 	env := map[string]string{
-		envAgentBrowserURL:      "http://127.0.0.1:9333",
-		envAgentBrowserToken:    "old-session-token",
-		"AO_BROWSER_CAPABILITY": "cap",
+		envAgentBrowserURL:             "http://127.0.0.1:9333",
+		envAgentBrowserToken:           "old-session-token",
+		"DELEGIENT_BROWSER_CAPABILITY": "cap",
 	}
 	cfg, rest, err := remoteBrowserForward(func(k string) string { return env[k] }, []string{"browser", "click", "@e2"})
 	if err != nil || cfg == nil {
 		t.Fatalf("cfg=%v err=%v", cfg, err)
 	}
 	if !cfg.viaDaemon || cfg.token != "" {
-		t.Fatalf("cfg = %+v: an AO session must go through its daemon, without the token", cfg)
+		t.Fatalf("cfg = %+v: a Delegient session must go through its daemon, without the token", cfg)
 	}
 	if len(rest) != 2 || rest[0] != "click" {
 		t.Fatalf("rest = %v", rest)
@@ -307,7 +307,7 @@ func TestBrowserRemoteSaysWhenItMayBeWaitingForApproval(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "BROWSER_ACTION_DENIED") {
 		t.Fatalf("err = %v", err)
 	}
-	if !strings.Contains(stderr, "waiting for the user's approval in Orchestrator") {
+	if !strings.Contains(stderr, "waiting for the user's approval in Delegient") {
 		t.Fatalf("stderr = %q", stderr)
 	}
 }

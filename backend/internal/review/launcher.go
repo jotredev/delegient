@@ -43,15 +43,15 @@ var reviewerInlineReadinessBudget = 10 * time.Second
 // ST-terminated sequences survives.
 var readinessOutputEscape = regexp.MustCompile(`\x1b(?:\[[\x30-\x3f]*[\x20-\x2f]*[\x40-\x7e]|\][^\x07\x1b]*(?:\x07|\x1b\\))`)
 
-const reviewerTaskMessagePrefix = "Read and follow the AO review task in `"
+const reviewerTaskMessagePrefix = "Read and follow the Delegient review task in `"
 
 // EnvRunFile points reviewer-local AO CLI calls at the live daemon run-file.
-const EnvRunFile = "AO_RUN_FILE"
+const EnvRunFile = "DELEGIENT_RUN_FILE"
 
-// EnvAOCommandWarning records why AO could not guarantee a reviewer-local `ao`
+// EnvAOCommandWarning records why AO could not guarantee a reviewer-local `delegient`
 // command. Review launch remains best-effort so provider reviews can still be
 // posted and later reconciled, but this makes the degraded path diagnosable.
-const EnvAOCommandWarning = "AO_REVIEW_AO_COMMAND_WARNING"
+const EnvAOCommandWarning = "DELEGIENT_REVIEW_DELEGIENT_COMMAND_WARNING"
 
 // Launcher spawns, re-notifies, and probes a reviewer over a worker's worktree.
 // It is the side of the engine that talks to the reviewer registry and runtime;
@@ -237,7 +237,7 @@ func WithAgentAuth(auth agentAuthResolver) LauncherOption {
 
 // WithExecutable overrides os.Executable for reviewer PATH pinning. Production
 // leaves this unset; tests use it to model the daemon binary that should make a
-// bare `ao review submit` available inside reviewer panes.
+// bare `delegient review submit` available inside reviewer panes.
 func WithExecutable(executable func() (string, error)) LauncherOption {
 	return func(l *agentLauncher) {
 		l.executable = executable
@@ -245,8 +245,8 @@ func WithExecutable(executable func() (string, error)) LauncherOption {
 }
 
 // WithRunFilePath pins reviewer-local AO CLI calls to this daemon's run-file.
-// This is intentionally separate from AO_DATA_DIR: the CLI discovers the live
-// daemon from AO_RUN_FILE, not from the durable data directory.
+// This is intentionally separate from DELEGIENT_DATA_DIR: the CLI discovers the live
+// daemon from DELEGIENT_RUN_FILE, not from the durable data directory.
 func WithRunFilePath(path string) LauncherOption {
 	return func(l *agentLauncher) {
 		l.runFile = path
@@ -433,7 +433,7 @@ func (l *agentLauncher) prepareInvocation(ctx context.Context, spec LaunchSpec) 
 	}
 	systemPath := filepath.Join(promptRoot, "system.md")
 	systemPrompt := strings.TrimRight(inv.SystemPrompt, "\n") + "\n\n" +
-		"Orchestrator stores each review task in an immutable file. Whenever Orchestrator asks you to start a review task, " +
+		"Delegient stores each review task in an immutable file. Whenever Delegient asks you to start a review task, " +
 		"read the exact file path in that request first and follow it completely.\n"
 	if err := os.WriteFile(systemPath, []byte(systemPrompt), 0o600); err != nil {
 		return ports.ReviewInvocation{}, fmt.Errorf("write reviewer system prompt: %w", err)
@@ -453,14 +453,14 @@ func (l *agentLauncher) prepareIdleInvocation(spec LaunchSpec) (ports.ReviewInvo
 	promptRoot := filepath.Join(l.dataDir, "prompts", string(spec.WorkerID), "reviewer")
 	systemPath := filepath.Join(promptRoot, "system.md")
 	systemPrompt := reviewSystemPrompt() + "\n\n" +
-		"Orchestrator may restore your terminal before a new review task exists. In that state, wait for Orchestrator to send a review task file path before reviewing or submitting results.\n"
+		"Delegient may restore your terminal before a new review task exists. In that state, wait for Delegient to send a review task file path before reviewing or submitting results.\n"
 	if err := os.MkdirAll(promptRoot, 0o700); err != nil {
 		return ports.ReviewInvocation{}, fmt.Errorf("create reviewer prompt directory: %w", err)
 	}
 	if err := os.WriteFile(systemPath, []byte(systemPrompt), 0o600); err != nil {
 		return ports.ReviewInvocation{}, fmt.Errorf("write reviewer system prompt: %w", err)
 	}
-	prompt := fmt.Sprintf("Reviewer terminal restored for worker session %s.\n\n%s\n\nWait for Orchestrator to send the next review task file path before submitting a new review.", spec.WorkerID, previousReviewHistoryText(spec.PreviousRuns))
+	prompt := fmt.Sprintf("Reviewer terminal restored for worker session %s.\n\n%s\n\nWait for Delegient to send the next review task file path before submitting a new review.", spec.WorkerID, previousReviewHistoryText(spec.PreviousRuns))
 	return ports.ReviewInvocation{
 		ReviewerID:       reviewerHandleID(spec.WorkerID),
 		WorkerSessionID:  spec.WorkerID,
@@ -643,7 +643,7 @@ func (l *agentLauncher) launchReviewerTerminalWithMode(ctx context.Context, spec
 	if strings.TrimSpace(spec.LaunchID) != "" {
 		executable, resolveErr := l.executable()
 		if resolveErr != nil {
-			return LaunchResult{}, fmt.Errorf("resolve Orchestrator executable: %w", resolveErr)
+			return LaunchResult{}, fmt.Errorf("resolve Delegient executable: %w", resolveErr)
 		}
 		env[sessionmanager.EnvSupervisedProcess] = "1"
 		supervisorArgv := []string{executable, "agent-process", "supervise", "--session", handleID}
@@ -1150,9 +1150,9 @@ func outputContainsAny(output string, patterns []string) bool {
 func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []string, base, endpointEnv map[string]string) map[string]string {
 	env := agentlaunch.MergeEnv(spec.ProjectEnv, base)
 	delete(env, sessionmanager.EnvSessionID)
-	env["AO_REVIEW_SESSION_ID"] = spec.ReviewSessionID
-	env["AO_REVIEW_WORKER_SESSION_ID"] = string(spec.WorkerID)
-	env["AO_REVIEW_HARNESS"] = string(spec.Harness)
+	env["DELEGIENT_REVIEW_SESSION_ID"] = spec.ReviewSessionID
+	env["DELEGIENT_REVIEW_WORKER_SESSION_ID"] = string(spec.WorkerID)
+	env["DELEGIENT_REVIEW_HARNESS"] = string(spec.Harness)
 	if strings.TrimSpace(spec.LaunchID) != "" {
 		env[sessionmanager.EnvRuntimeLaunchID] = spec.LaunchID
 	}
@@ -1186,7 +1186,7 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 	}
 	// pinnedDir is whichever directory ends up at the head of PATH here, so the
 	// launch-binary prepend below can put it back rather than letting a foreign
-	// `ao` beside the agent binary win a bare `ao` inside the reviewer pane.
+	// `delegient` beside the agent binary win a bare `delegient` inside the reviewer pane.
 	pinnedDir := ""
 	path, err := sessionmanager.HookPATH(l.executable, os.Getenv, env, l.dataDir)
 	if err == nil {
@@ -1196,7 +1196,7 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 		env["PATH"] = prependPathDir(shimDir, env["PATH"])
 		pinnedDir = shimDir
 	} else {
-		env[EnvAOCommandWarning] = fmt.Sprintf("PATH pin failed: %v; Orchestrator shim fallback failed: %v", err, shimErr)
+		env[EnvAOCommandWarning] = fmt.Sprintf("PATH pin failed: %v; Delegient shim fallback failed: %v", err, shimErr)
 	}
 	sessionmanager.AugmentRuntimePATHForLaunchBinary(ctx, env, argv, exec.LookPath, pinnedDir)
 	if pinnedDir != "" {
@@ -1213,31 +1213,31 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 
 func (l *agentLauncher) ensureAOShimDir() (string, error) {
 	if strings.TrimSpace(l.dataDir) == "" {
-		return "", fmt.Errorf("reviewer Orchestrator shim data directory is required")
+		return "", fmt.Errorf("reviewer Delegient shim data directory is required")
 	}
 	exe, err := l.executable()
 	if err != nil {
-		return "", fmt.Errorf("resolve Orchestrator executable: %w", err)
+		return "", fmt.Errorf("resolve Delegient executable: %w", err)
 	}
 	if !filepath.IsAbs(exe) {
 		exe, err = filepath.Abs(exe)
 		if err != nil {
-			return "", fmt.Errorf("make Orchestrator executable absolute: %w", err)
+			return "", fmt.Errorf("make Delegient executable absolute: %w", err)
 		}
 	}
 	shimDir := filepath.Join(l.dataDir, "reviewer-runtime", "bin")
 	if err := os.MkdirAll(shimDir, 0o700); err != nil {
-		return "", fmt.Errorf("create reviewer Orchestrator shim directory: %w", err)
+		return "", fmt.Errorf("create reviewer Delegient shim directory: %w", err)
 	}
-	shimPath := filepath.Join(shimDir, "ao")
+	shimPath := filepath.Join(shimDir, "delegient")
 	if runtime.GOOS == "windows" {
 		shimPath += ".cmd"
 	}
 	if err := os.WriteFile(shimPath, []byte(aoShimScript(exe)), 0o600); err != nil {
-		return "", fmt.Errorf("write reviewer Orchestrator shim: %w", err)
+		return "", fmt.Errorf("write reviewer Delegient shim: %w", err)
 	}
 	if err := os.Chmod(shimPath, 0o700); err != nil { // #nosec G302 -- the reviewer shim must be executable by the AO user.
-		return "", fmt.Errorf("mark reviewer Orchestrator shim executable: %w", err)
+		return "", fmt.Errorf("mark reviewer Delegient shim executable: %w", err)
 	}
 	return shimDir, nil
 }

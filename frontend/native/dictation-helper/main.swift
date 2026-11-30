@@ -142,8 +142,8 @@ func responsibility_spawnattrs_setdisclaim(_ attrs: UnsafeMutablePointer<posix_s
 
 var disclaimedChild: pid_t = 0
 
-if getenv("AO_DICTATION_DISCLAIMED") == nil, let executable = Bundle.main.executablePath {
-	setenv("AO_DICTATION_DISCLAIMED", "1", 1)
+if getenv("DELEGIENT_DICTATION_DISCLAIMED") == nil, let executable = Bundle.main.executablePath {
+	setenv("DELEGIENT_DICTATION_DISCLAIMED", "1", 1)
 	var attrs: posix_spawnattr_t?
 	posix_spawnattr_init(&attrs)
 	_ = responsibility_spawnattrs_setdisclaim(&attrs, 1)
@@ -171,11 +171,11 @@ Thread.detachNewThread {
 
 SFSpeechRecognizer.requestAuthorization { status in
 	guard status == .authorized else {
-		fail("Allow Speech Recognition for Orchestrator in System Settings > Privacy & Security.")
+		fail("Allow Speech Recognition for Delegient in System Settings > Privacy & Security.")
 	}
 	AVCaptureDevice.requestAccess(for: .audio) { granted in
 		guard granted else {
-			fail("Allow Microphone access for Orchestrator in System Settings > Privacy & Security.")
+			fail("Allow Microphone access for Delegient in System Settings > Privacy & Security.")
 		}
 		DispatchQueue.main.async { dictation.start() }
 	}

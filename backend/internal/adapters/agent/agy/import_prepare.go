@@ -22,7 +22,7 @@ import (
 // with actual run_command output. Reopens validate prepared native state so a
 // later CLI update does not lock users out of their already imported sessions.
 const supportedImportVersion = "1.5.13"
-const importProofName = ".ao-import.json"
+const importProofName = ".delegient-import.json"
 
 var errImportSelectionChanged = errors.New("agy: selected source changed after import; terminate this import, then import the conversation again")
 

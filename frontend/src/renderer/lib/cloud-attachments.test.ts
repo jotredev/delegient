@@ -20,7 +20,7 @@ describe("cloud attachment references", () => {
 	});
 
 	it("leaves a message alone that lists other files or none", () => {
-		const local = "See\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-1.png";
+		const local = "See\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-1.png";
 		expect(splitCloudAttachmentReferences(local)).toEqual({ text: local, attachmentIds: [] });
 		expect(splitCloudAttachmentReferences("plain")).toEqual({ text: "plain", attachmentIds: [] });
 	});
@@ -74,8 +74,8 @@ describe("cloud attachment transport", () => {
 	});
 
 	it("returns the sandbox path the worker placed a dropped file at", async () => {
-		requestBinary.mockResolvedValue({ status: 200, headers: {}, body: encode({ path: "/workspace/.ao/attachments/a1-a.txt" }) });
-		await expect(placeCloudAttachment("https://cp", "org", "session", "a1")).resolves.toBe("/workspace/.ao/attachments/a1-a.txt");
+		requestBinary.mockResolvedValue({ status: 200, headers: {}, body: encode({ path: "/workspace/.delegient/attachments/a1-a.txt" }) });
+		await expect(placeCloudAttachment("https://cp", "org", "session", "a1")).resolves.toBe("/workspace/.delegient/attachments/a1-a.txt");
 		expect(requestBinary.mock.calls[0][0].path).toBe("/api/cloud/v1/orgs/org/sessions/session/attachments/a1/place");
 	});
 });
@@ -120,7 +120,7 @@ describe("cloud attachment errors and cancellation", () => {
 
 	it("reads an IPC failure as a person would", async () => {
 		requestBinary.mockRejectedValueOnce(new Error("Error invoking remote method 'cloudCp:requestBinary': TypeError: fetch failed"));
-		await expect(fetchCloudAttachment("https://cp", "org", "session", { id: "a1", contentType: "text/plain" })).rejects.toThrow("Couldn’t reach Orchestrator Cloud. Check the connection and try again.");
+		await expect(fetchCloudAttachment("https://cp", "org", "session", { id: "a1", contentType: "text/plain" })).rejects.toThrow("Couldn’t reach Delegient Cloud. Check the connection and try again.");
 		requestBinary.mockRejectedValueOnce(new Error("Error invoking remote method 'cloudCp:requestBinary': Error: Invalid cloud control-plane request: baseUrl is not the configured AO Cloud control plane."));
 		await expect(fetchCloudAttachment("https://cp", "org", "session", { id: "a1", contentType: "text/plain" })).rejects.toThrow(/^Invalid cloud control-plane request: baseUrl is not the configured/);
 	});

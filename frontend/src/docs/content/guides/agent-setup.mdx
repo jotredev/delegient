@@ -5,28 +5,28 @@ description: Ask Claude Code, Codex, or another coding agent to register your pr
 
 After you [install the desktop app](/installation), a coding agent can do the rest of the setup. Two steps stay with you: signing in to the agent, and signing in to GitHub with `gh auth login`.
 
-## Ask an agent inside Orchestrator
+## Ask an agent inside Delegient
 
 1. Click **+** next to **Projects**, choose **On this computer**, then **Start a standalone agent**.
 2. Send a request like this one:
 
 ```text
-Set up Orchestrator for my repository at /path/to/repo: register it as a project, start its orchestrator, and tell me where to click next.
+Set up Delegient for my repository at /path/to/repo: register it as a project, start its orchestrator, and tell me where to click next.
 ```
 
-Agents that Orchestrator starts already have the `ao` command on their PATH and a guide to it.
+Agents that Delegient starts already have the `delegient` command on their PATH and a guide to it.
 
 If the page says **No agent is ready**, install and sign in to one under **Settings → Agents** first.
 
-## Ask an agent outside Orchestrator
+## Ask an agent outside Delegient
 
 An agent in your own terminal needs the bundled CLI, which a new install does not add to your PATH. See [Run the CLI](/cli#run-the-cli). Give the agent this page, or these steps:
 
-1. `ao status` reports the daemon ready, and `ao doctor` prints no `FAIL` lines.
-2. `ao agent ls --refresh` shows the agent you want as `installed` and `authorized`.
-3. `ao project add --path <absolute-path> --worker-agent <agent> --orchestrator-agent <agent>` registers the repository. A repository with no remote also needs `ao project set-config <project-id> --default-branch <branch>` before sessions can start.
-4. `ao spawn --project <project-id> --kind orchestrator --name "<name>"` starts the project's orchestrator, as the app does when you add a project there.
-5. Open the project in the app. **New task** starts a worker, and **Orchestrator** opens the project's main agent.
+1. `delegient status` reports the daemon ready, and `delegient doctor` prints no `FAIL` lines.
+2. `delegient agent ls --refresh` shows the agent you want as `installed` and `authorized`.
+3. `delegient project add --path <absolute-path> --worker-agent <agent> --orchestrator-agent <agent>` registers the repository. A repository with no remote also needs `delegient project set-config <project-id> --default-branch <branch>` before sessions can start.
+4. `delegient spawn --project <project-id> --kind orchestrator --name "<name>"` starts the project's orchestrator, as the app does when you add a project there.
+5. Open the project in the app. **New task** starts a worker, and **Delegient** opens the project's main agent.
 
 ## What stays with you
 

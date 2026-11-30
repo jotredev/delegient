@@ -198,7 +198,7 @@ func pathWritable(ctx context.Context, path string) (bool, error) {
 			return false, err
 		}
 		if _, err := os.Stat(path); err == nil {
-			file, createErr := os.CreateTemp(path, ".ao-write-check-*")
+			file, createErr := os.CreateTemp(path, ".delegient-write-check-*")
 			if createErr != nil {
 				return false, nil //nolint:nilerr // inability to create the probe file means not writable.
 			}

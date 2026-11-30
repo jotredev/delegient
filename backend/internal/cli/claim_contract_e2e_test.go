@@ -67,7 +67,7 @@ func TestE2E_ClaimPRMetadataOnlyContract(t *testing.T) {
 			repo := t.TempDir()
 			runClaimContractGit(t, repo, "init")
 			runClaimContractGit(t, repo, "config", "user.email", "ao@example.com")
-			runClaimContractGit(t, repo, "config", "user.name", "AO Tests")
+			runClaimContractGit(t, repo, "config", "user.name", "Delegient Tests")
 			runClaimContractGit(t, repo, "commit", "--allow-empty", "-m", "worker base")
 			runClaimContractGit(t, repo, "branch", "ao/demo-1/root")
 			runClaimContractGit(t, repo, "checkout", "-b", "pr-topic")

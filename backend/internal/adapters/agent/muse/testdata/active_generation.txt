@@ -1,6 +1,6 @@
   Structured user input answered — Verify: Confirm
 
-◆ AO activity verification resumed.
+◆ Delegient activity verification resumed.
 
 ◇ Finishing up (25s · esc to interrupt)
 

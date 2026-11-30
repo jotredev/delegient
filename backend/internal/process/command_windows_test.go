@@ -33,14 +33,14 @@ func TestCommandContextRunsBatchFileWithoutConsole(t *testing.T) {
 	}
 
 	cmd := CommandContext(t.Context(), script, os.Args[0])
-	cmd.Env = append(os.Environ(), "AO_HIDDEN_CONSOLE_HELPER=1")
+	cmd.Env = append(os.Environ(), "DELEGIENT_HIDDEN_CONSOLE_HELPER=1")
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("run batch probe: %v\n%s", err, output)
 	}
 }
 
 func TestHiddenConsoleHelper(t *testing.T) {
-	if os.Getenv("AO_HIDDEN_CONSOLE_HELPER") != "1" {
+	if os.Getenv("DELEGIENT_HIDDEN_CONSOLE_HELPER") != "1" {
 		return
 	}
 	getConsoleWindow := windows.NewLazySystemDLL("kernel32.dll").NewProc("GetConsoleWindow")

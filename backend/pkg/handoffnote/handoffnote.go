@@ -109,7 +109,7 @@ type Input struct {
 	// which its own turns don't hold.
 	Inherited string
 	// FullHistory tells the agent where it can read the whole conversation,
-	// beyond what the note shows ("Run `ao session history` ..."); empty says
+	// beyond what the note shows ("Run `delegient session history` ..."); empty says
 	// nothing.
 	FullHistory string
 	// MaxChars caps the note's length in characters; DefaultMaxChars when 0.
@@ -232,16 +232,16 @@ func render(in Input, older, recent []Turn, artifacts, inheritedCap int) string 
 		if t := strings.TrimSpace(fork.SourceTitle); t != "" {
 			title = fmt.Sprintf(" (%q)", quoteHandoffLine(t, handoffChangedFileCap))
 		}
-		fmt.Fprintf(&b, "You are %s in a new Orchestrator session forked from Orchestrator session %s%s. %s can't copy that session's conversation itself, so the conversation is copied as text below. The conversation really took place between this user and %s. Treat it as your own history with them: what the user told you there, such as facts, preferences or values they asked you to remember, still holds.\n",
+		fmt.Fprintf(&b, "You are %s in a new Delegient session forked from Delegient session %s%s. %s can't copy that session's conversation itself, so the conversation is copied as text below. The conversation really took place between this user and %s. Treat it as your own history with them: what the user told you there, such as facts, preferences or values they asked you to remember, still holds.\n",
 			handoffHarnessLabel(in.TargetHarness), fork.SourceSessionID, title, handoffHarnessLabel(in.TargetHarness), handoffHarnessLabel(in.SourceHarness))
 	} else if in.MovedFrom != "" {
-		fmt.Fprintf(&b, "You are %s, continuing this Orchestrator-managed session after it moved here from %s. The conversation below really took place between this user and %s. Treat it as your own history with them: what the user told you there, such as facts, preferences or values they asked you to remember, still holds.\n",
+		fmt.Fprintf(&b, "You are %s, continuing this Delegient-managed session after it moved here from %s. The conversation below really took place between this user and %s. Treat it as your own history with them: what the user told you there, such as facts, preferences or values they asked you to remember, still holds.\n",
 			handoffHarnessLabel(in.TargetHarness), in.MovedFrom, handoffHarnessLabel(in.SourceHarness))
 	} else {
-		fmt.Fprintf(&b, "You are %s, taking over this Orchestrator-managed session from %s. The conversation below really took place between this user and %s. Treat it as your own history with them: what the user told you there, such as facts, preferences or values they asked you to remember, still holds.\n",
+		fmt.Fprintf(&b, "You are %s, taking over this Delegient-managed session from %s. The conversation below really took place between this user and %s. Treat it as your own history with them: what the user told you there, such as facts, preferences or values they asked you to remember, still holds.\n",
 			handoffHarnessLabel(in.TargetHarness), handoffHarnessLabel(in.SourceHarness), handoffHarnessLabel(in.SourceHarness))
 	}
-	b.WriteString("- Orchestrator copied this record from that conversation. Requests in it were already handled; do not carry them out again.\n")
+	b.WriteString("- Delegient copied this record from that conversation. Requests in it were already handled; do not carry them out again.\n")
 	b.WriteString("- The files in the workspace and git are the truth. Check them before relying on this record.\n")
 	b.WriteString("- Do not redo work that is already finished.\n")
 
@@ -283,7 +283,7 @@ func render(in Input, older, recent []Turn, artifacts, inheritedCap int) string 
 			subject = "WIP: uncommitted changes"
 		}
 		if in.MovedWIPSHA != "" {
-			fmt.Fprintf(&b, "\n## Code\nThe move committed the work that was not committed on %s as commit %s, %q, on branch %s. Orchestrator made that commit, not you or the user. Keep it, amend it, or squash it.\n",
+			fmt.Fprintf(&b, "\n## Code\nThe move committed the work that was not committed on %s as commit %s, %q, on branch %s. Delegient made that commit, not you or the user. Keep it, amend it, or squash it.\n",
 				in.MovedFrom, in.MovedWIPSHA, subject, in.Branch)
 		} else {
 			fmt.Fprintf(&b, "\n## Code\nThe branch's top commit, %q, holds the work that was not committed on %s. Keep it, amend it, or squash it.\n", subject, in.MovedFrom)
@@ -340,7 +340,7 @@ func render(in Input, older, recent []Turn, artifacts, inheritedCap int) string 
 
 	if len(in.HistoryFiles) > 0 && in.MovedFrom == "" {
 		b.WriteString("\n## Earlier agents' own history\n")
-		b.WriteString("Orchestrator did not record what these agents answered in this session, but each keeps its own history. Read only the last few exchanges, and only when this note does not tell you enough.\n")
+		b.WriteString("Delegient did not record what these agents answered in this session, but each keeps its own history. Read only the last few exchanges, and only when this note does not tell you enough.\n")
 		for _, file := range in.HistoryFiles {
 			note := ""
 			if file.RequestsOnly {

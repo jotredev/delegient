@@ -38,7 +38,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 			return fmt.Errorf("amp.GetAgentHooks: %w", err)
 		}
 		if !managed {
-			return fmt.Errorf("amp.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s", pluginPath)
+			return fmt.Errorf("amp.GetAgentHooks: refusing to overwrite non-Delegient file at %s", pluginPath)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("amp.GetAgentHooks: stat plugin: %w", err)
@@ -96,7 +96,7 @@ func ampSystemPromptPluginSource(inline, file string) string {
 	b.WriteString("const threadSubscriptions = new Map<string, { unsubscribe(): void }>();\n\n")
 	b.WriteString("let activeThreadID = \"\";\n\n")
 	b.WriteString("function reportHookFailure(amp: any, hookName: string, detail: string) {\n")
-	b.WriteString("  try { amp.logger.log(`AO activity hook ${hookName} failed`, { detail }); } catch {}\n")
+	b.WriteString("  try { amp.logger.log(`Delegient activity hook ${hookName} failed`, { detail }); } catch {}\n")
 	b.WriteString("}\n\n")
 	b.WriteString("function callHookSync(amp: any, hookName: string, payload: Record<string, unknown>) {\n")
 	b.WriteString("  try {\n")
@@ -140,9 +140,9 @@ func ampSystemPromptPluginSource(inline, file string) string {
 	b.WriteString("      const content = await readFile(systemPromptFile, \"utf8\");\n")
 	b.WriteString("      const trimmed = content.trim();\n")
 	b.WriteString("      if (trimmed) return trimmed;\n")
-	b.WriteString("      amp.logger.log(\"AO system prompt file is empty\", { systemPromptFile });\n")
+	b.WriteString("      amp.logger.log(\"Delegient system prompt file is empty\", { systemPromptFile });\n")
 	b.WriteString("    } catch (error) {\n")
-	b.WriteString("      amp.logger.log(\"AO system prompt file is unavailable\", { systemPromptFile, error });\n")
+	b.WriteString("      amp.logger.log(\"Delegient system prompt file is unavailable\", { systemPromptFile, error });\n")
 	b.WriteString("    }\n")
 	b.WriteString("  }\n")
 	b.WriteString("  return inlineSystemPrompt.trim();\n")

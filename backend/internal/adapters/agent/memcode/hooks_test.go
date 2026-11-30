@@ -50,9 +50,9 @@ func TestPrivateInstructionsAndWitnessPreserveUserHooks(t *testing.T) {
 	if err != nil || !strings.Contains(string(ignored), "/sessions/\n") {
 		t.Fatalf("Memcode history is not ignored: %q, %v", ignored, err)
 	}
-	t.Setenv("AO_MEMCODE_DATA_DIR", data)
-	t.Setenv("AO_MEMCODE_SESSION", "ao-1")
-	t.Setenv("AO_MEMCODE_GENERATION", "launch-1")
+	t.Setenv("DELEGIENT_MEMCODE_DATA_DIR", data)
+	t.Setenv("DELEGIENT_MEMCODE_SESSION", "ao-1")
+	t.Setenv("DELEGIENT_MEMCODE_GENERATION", "launch-1")
 	t.Setenv("MEMCODE_SESSION_ID", "sess_b1b1b1b1")
 	var out bytes.Buffer
 	if _, err := EmitStartWitness(&out); err != nil {
@@ -90,9 +90,9 @@ func TestEmitStartWitnessCommitsOnlyAfterContextEmission(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			data := t.TempDir()
-			t.Setenv("AO_MEMCODE_DATA_DIR", data)
-			t.Setenv("AO_MEMCODE_SESSION", "ao-1")
-			t.Setenv("AO_MEMCODE_GENERATION", "launch-1")
+			t.Setenv("DELEGIENT_MEMCODE_DATA_DIR", data)
+			t.Setenv("DELEGIENT_MEMCODE_SESSION", "ao-1")
+			t.Setenv("DELEGIENT_MEMCODE_GENERATION", "launch-1")
 			t.Setenv("MEMCODE_SESSION_ID", "sess_b1b1b1b1")
 			var out io.Writer = &bytes.Buffer{}
 			if test.writeChunk {
@@ -186,9 +186,9 @@ func TestDottedSessionPrivateHooksAndCleanup(t *testing.T) {
 	if err := p.GetAgentHooks(context.Background(), cfg); err != nil {
 		t.Fatalf("GetAgentHooks dotted session: %v", err)
 	}
-	t.Setenv("AO_MEMCODE_DATA_DIR", data)
-	t.Setenv("AO_MEMCODE_SESSION", id)
-	t.Setenv("AO_MEMCODE_GENERATION", "launch-1")
+	t.Setenv("DELEGIENT_MEMCODE_DATA_DIR", data)
+	t.Setenv("DELEGIENT_MEMCODE_SESSION", id)
+	t.Setenv("DELEGIENT_MEMCODE_GENERATION", "launch-1")
 	t.Setenv("MEMCODE_SESSION_ID", "sess_b1b1b1b1")
 	var out bytes.Buffer
 	if err := EmitInstructionChunk(&out, "context-chunk-0"); err != nil || out.String() != cfg.SystemPrompt {
@@ -225,7 +225,7 @@ func TestDottedSessionPrivateHooksAndCleanup(t *testing.T) {
 		if err := p.CleanupWorkspace(context.Background(), cfg); err == nil {
 			t.Errorf("CleanupWorkspace accepted %q", invalid)
 		}
-		t.Setenv("AO_MEMCODE_SESSION", invalid)
+		t.Setenv("DELEGIENT_MEMCODE_SESSION", invalid)
 		if err := EmitInstructionChunk(io.Discard, "context-chunk-0"); err == nil {
 			t.Errorf("EmitInstructionChunk accepted %q", invalid)
 		}
@@ -289,8 +289,8 @@ func TestSharedWorkspaceKeepsEachSessionsContext(t *testing.T) {
 			}
 		}
 		for i, prompt := range order {
-			t.Setenv("AO_MEMCODE_DATA_DIR", data)
-			t.Setenv("AO_MEMCODE_SESSION", fmt.Sprintf("ao-%d", i))
+			t.Setenv("DELEGIENT_MEMCODE_DATA_DIR", data)
+			t.Setenv("DELEGIENT_MEMCODE_SESSION", fmt.Sprintf("ao-%d", i))
 			t.Setenv(instructionChunkCountEnv, envs[i][instructionChunkCountEnv])
 			var parts []string
 			for slot := 0; slot < maxInstructionChunks; slot++ {
@@ -313,8 +313,8 @@ func TestSharedWorkspaceKeepsEachSessionsContext(t *testing.T) {
 }
 
 func TestUnusedContextSlotSkipsInstructionSnapshot(t *testing.T) {
-	t.Setenv("AO_MEMCODE_DATA_DIR", t.TempDir())
-	t.Setenv("AO_MEMCODE_SESSION", "ao-1")
+	t.Setenv("DELEGIENT_MEMCODE_DATA_DIR", t.TempDir())
+	t.Setenv("DELEGIENT_MEMCODE_SESSION", "ao-1")
 	t.Setenv(instructionChunkCountEnv, "1")
 	var out bytes.Buffer
 	// There is no snapshot to open: only the active slot may require it.
@@ -341,8 +341,8 @@ func TestLaunchChunkCountMustMatchPreparedContext(t *testing.T) {
 	if cfg.Env[instructionChunkCountEnv] != "1" {
 		t.Fatalf("launch count = %q, want prepared count 1", cfg.Env[instructionChunkCountEnv])
 	}
-	t.Setenv("AO_MEMCODE_DATA_DIR", cfg.DataDir)
-	t.Setenv("AO_MEMCODE_SESSION", cfg.SessionID)
+	t.Setenv("DELEGIENT_MEMCODE_DATA_DIR", cfg.DataDir)
+	t.Setenv("DELEGIENT_MEMCODE_SESSION", cfg.SessionID)
 	t.Setenv(instructionChunkCountEnv, "2")
 	if err := EmitInstructionChunk(io.Discard, "context-chunk-0"); err == nil {
 		t.Fatal("accepted stale launch chunk count")
@@ -362,7 +362,7 @@ func TestHooksReconcileAndUninstallOnlyOwnedCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "hooks.json")
-	initial := `{"extra":true,"hooks":{"session_start":[{"command":"echo ao hooks memcode user-command","custom":true},{"command":"ao hooks memcode context-chunk-1","timeout":2}],"post_tool_use":[{"command":"ao hooks memcode post-tool-use"},{"command":"user-post","matcher":"Read"}]}}`
+	initial := `{"extra":true,"hooks":{"session_start":[{"command":"echo delegient hooks memcode user-command","custom":true},{"command":"delegient hooks memcode context-chunk-1","timeout":2}],"post_tool_use":[{"command":"delegient hooks memcode post-tool-use"},{"command":"user-post","matcher":"Read"}]}}`
 	if err := os.WriteFile(path, []byte(initial), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -386,7 +386,7 @@ func TestHooksReconcileAndUninstallOnlyOwnedCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	if len(config.Hooks["session_start"]) != maxInstructionChunks+1 || !config.Hooks["session_start"][0].Custom {
-		t.Fatal("user hook lost or old AO hooks duplicated")
+		t.Fatal("user hook lost or old Delegient hooks duplicated")
 	}
 	for _, entry := range config.Hooks["session_start"][1:] {
 		if entry.Timeout < 30 {
@@ -394,7 +394,7 @@ func TestHooksReconcileAndUninstallOnlyOwnedCommands(t *testing.T) {
 		}
 	}
 	if len(config.Hooks["post_tool_use"]) != 1 || config.Hooks["post_tool_use"][0].Matcher != "Read" {
-		t.Fatal("no-op AO post-tool hook retained or user hook lost")
+		t.Fatal("no-op Delegient post-tool hook retained or user hook lost")
 	}
 	if installed, err := p.AreHooksInstalled(context.Background(), workspace); err != nil || !installed {
 		t.Fatal(installed, err)
@@ -406,7 +406,7 @@ func TestHooksReconcileAndUninstallOnlyOwnedCommands(t *testing.T) {
 		t.Fatal(installed, err)
 	}
 	b, _ = os.ReadFile(path)
-	if !bytes.Contains(b, []byte("echo ao hooks memcode user-command")) || !bytes.Contains(b, []byte(`"extra": true`)) {
+	if !bytes.Contains(b, []byte("echo delegient hooks memcode user-command")) || !bytes.Contains(b, []byte(`"extra": true`)) {
 		t.Fatal("uninstall removed user configuration")
 	}
 }
@@ -442,8 +442,8 @@ func BenchmarkInstructionHookSlots(b *testing.B) {
 			if err := New().GetAgentHooks(context.Background(), cfg); err != nil {
 				b.Fatal(err)
 			}
-			b.Setenv("AO_MEMCODE_DATA_DIR", cfg.DataDir)
-			b.Setenv("AO_MEMCODE_SESSION", cfg.SessionID)
+			b.Setenv("DELEGIENT_MEMCODE_DATA_DIR", cfg.DataDir)
+			b.Setenv("DELEGIENT_MEMCODE_SESSION", cfg.SessionID)
 			for key, value := range cfg.Env {
 				b.Setenv(key, value)
 			}

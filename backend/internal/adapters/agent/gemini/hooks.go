@@ -11,19 +11,19 @@ import (
 )
 
 var hooks = hooksjson.Manager{
-	Label: "gemini", CommandPrefix: "ao hooks gemini ", Timeout: 30000,
+	Label: "gemini", CommandPrefix: "delegient hooks gemini ", Timeout: 30000,
 	Path: func(ws string) string { return filepath.Join(ws, ".gemini", "settings.json") },
 	Managed: []hooksjson.HookSpec{
-		{Event: "SessionStart", Command: "ao hooks gemini session-start"},
-		{Event: "BeforeAgent", Command: "ao hooks gemini user-prompt-submit"},
-		{Event: "AfterAgent", Command: "ao hooks gemini stop"},
-		{Event: "Notification", Command: "ao hooks gemini notification"},
-		{Event: "AfterTool", Command: "ao hooks gemini after-tool"},
+		{Event: "SessionStart", Command: "delegient hooks gemini session-start"},
+		{Event: "BeforeAgent", Command: "delegient hooks gemini user-prompt-submit"},
+		{Event: "AfterAgent", Command: "delegient hooks gemini stop"},
+		{Event: "Notification", Command: "delegient hooks gemini notification"},
+		{Event: "AfterTool", Command: "delegient hooks gemini after-tool"},
 	},
 }
 
 // GetAgentHooks installs Gemini hooks. BeforeAgent receives AO's instructions through the native
-// additionalContext response from ao hooks, preserving Gemini's system prompt.
+// additionalContext response from delegient hooks, preserving Gemini's system prompt.
 func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig) error {
 	return hooks.Install(ctx, cfg.WorkspacePath)
 }

@@ -508,7 +508,7 @@ func TestPublishRenderWithArtifactKeepsThePage(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PublishRender: %v", err)
 	}
-	// An absolute path, so the agent can pass it to ao report --artifact.
+	// An absolute path, so the agent can pass it to delegient report --artifact.
 	want := filepath.Join(sessionartifacts.Dir(h.rendersDir, testSession), "Chart.html")
 	if result.ArtifactPath != want || result.ArtifactError != "" {
 		t.Fatalf("result = %+v, want artifact %s", result, want)

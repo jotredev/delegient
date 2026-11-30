@@ -300,7 +300,7 @@ func TestClaudeSessionMetaAddsPlanGuidanceWhenTodoToolsAreEnabled(t *testing.T) 
 	if got := appended(acpdriver.LaunchConfig{}); got != claudePlanGuidance {
 		t.Fatalf("append = %q, want just the plan guidance", got)
 	}
-	if got := appended(acpdriver.LaunchConfig{SystemPrompt: "AO standing instructions"}); got != "AO standing instructions\n\n"+claudePlanGuidance {
+	if got := appended(acpdriver.LaunchConfig{SystemPrompt: "Delegient standing instructions"}); got != "Delegient standing instructions\n\n"+claudePlanGuidance {
 		t.Fatalf("append = %q, want the standing instructions then the plan guidance", got)
 	}
 }
@@ -313,8 +313,8 @@ func TestClaudeSessionMetaOmitsPlanGuidanceWhenTodoToolsAreOff(t *testing.T) {
 			if got := claudeSessionMeta(acpdriver.LaunchConfig{Env: env}); got["systemPrompt"] != nil {
 				t.Fatalf("meta = %#v, want no system prompt: the to-do tools are off", got)
 			}
-			prompt := claudeSessionMeta(acpdriver.LaunchConfig{Env: env, SystemPrompt: "AO standing instructions"})["systemPrompt"].(map[string]any)
-			if prompt["append"] != "AO standing instructions" {
+			prompt := claudeSessionMeta(acpdriver.LaunchConfig{Env: env, SystemPrompt: "Delegient standing instructions"})["systemPrompt"].(map[string]any)
+			if prompt["append"] != "Delegient standing instructions" {
 				t.Fatalf("append = %q, want only the standing instructions", prompt["append"])
 			}
 		})
@@ -332,12 +332,12 @@ func TestClaudeSessionMetaAppendsWithoutReplacingPreset(t *testing.T) {
 	if got := claudeSessionMeta(acpdriver.LaunchConfig{}); got["systemPrompt"] != nil {
 		t.Fatalf("empty prompt metadata = %#v", got)
 	}
-	meta := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "AO standing instructions"})
+	meta := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "Delegient standing instructions"})
 	prompt, ok := meta["systemPrompt"].(map[string]any)
 	if !ok {
 		t.Fatalf("systemPrompt = %#v", meta["systemPrompt"])
 	}
-	if prompt["type"] != "preset" || prompt["preset"] != "claude_code" || prompt["append"] != "AO standing instructions" {
+	if prompt["type"] != "preset" || prompt["preset"] != "claude_code" || prompt["append"] != "Delegient standing instructions" {
 		t.Fatalf("systemPrompt = %#v", prompt)
 	}
 	if options := claudeNestedMap(claudeNestedMap(meta, "claudeCode"), "options"); options["tools"] != nil {
@@ -429,7 +429,7 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 		}}
 	}
 	post := `printf '%s' '{"event":"COMMENT"}' | gh api --method POST repos/acme/app/pulls/12/reviews --input - --jq '.id'`
-	submit := `printf '%s' 'ok' | ao review submit --session ` + worker + ` --run run-1 --verdict approved --body -`
+	submit := `printf '%s' 'ok' | delegient review submit --session ` + worker + ` --run run-1 --verdict approved --body -`
 	tests := []struct {
 		name   string
 		worker string
@@ -437,8 +437,8 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 		want   acpsdk.PermissionOptionId
 	}{
 		{"review POST", worker, request(acpsdk.ToolKindExecute, post), "allow"},
-		{"ao review submit for the worker", worker, request(acpsdk.ToolKindExecute, submit), "allow"},
-		{"ao review submit for another worker", "proj-8", request(acpsdk.ToolKindExecute, submit), "reject"},
+		{"delegient review submit for the worker", worker, request(acpsdk.ToolKindExecute, submit), "allow"},
+		{"delegient review submit for another worker", "proj-8", request(acpsdk.ToolKindExecute, submit), "reject"},
 		{"launch without a worker", "", request(acpsdk.ToolKindExecute, post), "reject"},
 		{"shell write", worker, request(acpsdk.ToolKindExecute, "touch pwned"), "reject"},
 		{"submit with a chained command", worker, request(acpsdk.ToolKindExecute, post+"; rm -rf ."), "reject"},
@@ -472,7 +472,7 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 
 func TestClaudeSessionMetaNeverIncludesReplayContext(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_ENABLE_TODO_TOOLS", "0")
-	meta := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "AO standing instructions"})
+	meta := claudeSessionMeta(acpdriver.LaunchConfig{SystemPrompt: "Delegient standing instructions"})
 	prompt := meta["systemPrompt"].(map[string]any)
 	if strings.Contains(prompt["append"].(string), "replayed-conversation") {
 		t.Fatal("replay context entered the system prompt")
@@ -547,7 +547,7 @@ func TestRuntimeCommandOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_CLAUDE_ACP_COMMAND", executable)
+	t.Setenv("DELEGIENT_CLAUDE_ACP_COMMAND", executable)
 	launch, err := resolveRuntime(context.Background())
 	if err != nil {
 		t.Fatalf("resolveRuntime: %v", err)
@@ -575,7 +575,7 @@ func TestCapabilityProbeDoesNotUseDaemonGlobalClaudeAuth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_CLAUDE_ACP_COMMAND", executable)
+	t.Setenv("DELEGIENT_CLAUDE_ACP_COMMAND", executable)
 	_, err = New(&rejectedClaudePlugin{binary: executable}, nil, nil).Probe(context.Background())
 	if err != nil {
 		t.Fatalf("Probe error = %v, want capability probe independent of global auth", err)

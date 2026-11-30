@@ -140,7 +140,7 @@ func TestDevicesAPI_LeaseAndStreamProxy(t *testing.T) {
 	first := seen[0]
 	mu.Unlock()
 	if first != "/vendor/serve-sim/helper/UDID-1/stream.mjpeg auth=Bearer hub-secret cookie=" {
-		t.Fatalf("hub saw %q, want the stream path with the hub token and no AO cookie", first)
+		t.Fatalf("hub saw %q, want the stream path with the hub token and no Delegient cookie", first)
 	}
 	// The phone takes a simulator as H.264 from the same helper.
 	if res, body := do(http.MethodGet, "/api/v1/sessions/ao-1/device/hub/vendor/serve-sim/helper/UDID-1/stream.avcc", "", ""); res.StatusCode != http.StatusOK || string(body) != "frame" {

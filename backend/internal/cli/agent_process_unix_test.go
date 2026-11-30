@@ -59,7 +59,7 @@ func TestAgentProcessSuperviseAcceptsDottedProjectSessionID(t *testing.T) {
 }
 
 func TestAgentProcessSuperviseRejectsDotPathSessionIDs(t *testing.T) {
-	for _, id := range []string{".", "..", "../ao-7", ".ao-7", "ao..7", "ao-7."} {
+	for _, id := range []string{".", "..", "../ao-7", ".delegient-7", "ao..7", "ao-7."} {
 		_, _, err := executeCLI(t, Deps{}, "agent-process", "supervise", "--session", id, "--launch", "launch-3", "--", "true")
 		if err == nil {
 			t.Fatalf("session id %q should be rejected before starting the child", id)

@@ -13,7 +13,7 @@
 //
 // Used by Claude Code and GitHub sign-in in every build, and by Orchestrator Cloud
 // sign-in only when it uses a loopback redirect (development builds, or an
-// AO_CLOUD_AUTH_REDIRECT override). Packaged Cloud sign-in returns through a
+// DELEGIENT_CLOUD_AUTH_REDIRECT override). Packaged Cloud sign-in returns through a
 // hosted HTTPS page instead (resolveCloudAuthRedirect).
 //
 // Everything is inline: the page is served by a one-shot local server that
@@ -58,7 +58,7 @@ const LOGO_SRC = `data:image/svg+xml;base64,${Buffer.from(logoSvg).toString("bas
 const RETURN_DELAY_MS = 1500;
 
 const PROVIDER_NAME: Record<AuthCallbackProvider, string> = {
-	cloud: "Orchestrator",
+	cloud: "Delegient",
 	"claude-code": "Claude Code",
 	github: "GitHub",
 };
@@ -135,11 +135,11 @@ export function renderAuthCallbackPage({ provider, ok, login, returnUrl }: AuthC
 	// on a failure, and, with no return link, what to do with the tab.
 	const lines: string[] = [];
 	if (ok && login) lines.push(`Authenticated as <strong>${escapeHtml(login)}</strong>.`);
-	if (!ok) lines.push("Try signing in again from Orchestrator.");
+	if (!ok) lines.push("Try signing in again from Delegient.");
 	if (!returnUrl) lines.push("You can close this tab.");
 	const supporting = lines.length ? `<p>${lines.join(" ")}</p>` : "";
 	const action = returnUrl
-		? `<a class="return" href="${escapeHtml(returnUrl)}">Return to Orchestrator</a>`
+		? `<a class="return" href="${escapeHtml(returnUrl)}">Return to Delegient</a>`
 		: "";
 	// Success returns on its own; a failure waits, so the person reads it.
 	// Opened from script rather than a meta refresh, which some browsers won't

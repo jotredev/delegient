@@ -1283,7 +1283,7 @@ describe("SessionChatSurface link routing", () => {
 		});
 	});
 
-	it("opens a plain Chat link in the active worker AO Browser", async () => {
+	it("opens a plain Chat link in the active worker Delegient Browser", async () => {
 		const user = userEvent.setup();
 		const queryClient = new QueryClient({
 			defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
@@ -1358,7 +1358,7 @@ describe("SessionChatSurface link routing", () => {
 
 	it("never opens or reveals Browser from a finished agent reply's links, but a click still opens them", async () => {
 		// The app must not guess from reply text: agents open Browser explicitly
-		// with `ao preview` or `ao browser open`.
+		// with `delegient preview` or `delegient browser open`.
 		workspacePathsState.paths = ["test-ui.html"];
 		const user = userEvent.setup();
 		const localSession = { ...session, id: "session-reply-links" };
@@ -1396,7 +1396,7 @@ describe("SessionChatSurface link routing", () => {
 		expect(useUiStore.getState().inspectorSessions[localSession.id]).toMatchObject({ isOpen: true, view: "browser" });
 	});
 
-	it("opens each plain Chat link in a new AO Browser tab", async () => {
+	it("opens each plain Chat link in a new Delegient Browser tab", async () => {
 		const user = userEvent.setup();
 		const openInNewTab = vi.fn().mockResolvedValue(undefined);
 		const queryClient = new QueryClient({

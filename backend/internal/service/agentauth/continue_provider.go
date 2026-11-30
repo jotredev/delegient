@@ -68,7 +68,7 @@ func saveContinueProviderUndoable(ctx context.Context, envName, modelID, secret 
 		return nil, apierr.Invalid("AGENT_AUTH_STORE_INVALID", "Continue's configuration file must be a YAML mapping.", nil)
 	}
 	if len(configData) == 0 {
-		for _, field := range [][2]string{{"name", "AO Providers"}, {"version", "0.0.1"}, {"schema", "v1"}} {
+		for _, field := range [][2]string{{"name", "Delegient Providers"}, {"version", "0.0.1"}, {"schema", "v1"}} {
 			if err := upsertYAMLMappingString(root, field[0], field[1]); err != nil {
 				return nil, err
 			}

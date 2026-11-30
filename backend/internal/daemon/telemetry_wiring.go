@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	telemetryadapter "github.com/aoagents/agent-orchestrator/backend/internal/adapters/telemetry"
@@ -26,8 +27,8 @@ import (
 // Deliberately does NOT include ao.cli.invoked or ao.app.active: those are
 // already deduped to at most once per command-path/day (ao.cli.invoked) or
 // once per day (ao.app.active) at the httpd layer before they ever reach a
-// sink, including for ao hooks/ao pty-host and high-frequency polling
-// commands like ao status/ao session ls - adding them here would double up
+// sink, including for delegient hooks/ao pty-host and high-frequency polling
+// commands like delegient status/delegient session ls - adding them here would double up
 // on dedup logic that already owns that job and gains nothing.
 var aggregatedEventNames = []string{
 	"ao.http.5xx",
@@ -43,6 +44,11 @@ func newTelemetrySink(cfg config.Config, store *sqlite.Store, log *slog.Logger) 
 	}
 	local := telemetryadapter.NewLocalSQLiteSink(store, log, cfg.Telemetry.LocalRetention)
 	if cfg.Telemetry.Remote != config.TelemetryRemotePostHog {
+		return local, standaloneIdentity(cfg, log), false
+	}
+	// No key means no remote export: stay local without warning, since an
+	// unconfigured build is the expected default.
+	if strings.TrimSpace(cfg.Telemetry.PostHogKey) == "" {
 		return local, standaloneIdentity(cfg, log), false
 	}
 	remote, err := telemetryadapter.NewPostHogSink(cfg.DataDir, cfg.Telemetry.PostHogKey, cfg.Telemetry.PostHogHost,
@@ -203,11 +209,11 @@ func storeHasPriorState(store *sqlite.Store) func(context.Context) bool {
 }
 
 // daemonLauncher reports who started this daemon. The desktop supervisor
-// always sets AO_OWNER (app or persistent); a CLI-started daemon has none.
+// always sets DELEGIENT_OWNER (app or persistent); a CLI-started daemon has none.
 // The common client property stays "cli" for every daemon event, so this is
 // how install events split desktop from CLI-only installs.
 func daemonLauncher(getenv func(string) string) string {
-	if getenv("AO_OWNER") != "" {
+	if getenv("DELEGIENT_OWNER") != "" {
 		return "desktop"
 	}
 	return "cli"

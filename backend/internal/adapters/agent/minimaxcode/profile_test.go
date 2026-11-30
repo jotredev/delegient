@@ -56,7 +56,7 @@ func TestProfileRefreshPreservesPrivateAuthWhenSourceAuthIsMissing(t *testing.T)
 		t.Fatalf("config-only provider settings were not refreshed: %q, %v", config, err)
 	}
 	if !strings.Contains(string(config), "permissionMode: auto") {
-		t.Fatalf("config refresh lost AO permission selection: %s", config)
+		t.Fatalf("config refresh lost Delegient permission selection: %s", config)
 	}
 	for name, want := range map[string]string{
 		"auth/token": "working-token", "v2/history-proof": "native-history",
@@ -109,7 +109,7 @@ func TestProfileRefreshRollsBackAuthWhenConfigWriteFails(t *testing.T) {
 				t.Fatal(err)
 			}
 			for _, entry := range entries {
-				if strings.HasPrefix(entry.Name(), ".ao-auth-refresh-") {
+				if strings.HasPrefix(entry.Name(), ".delegient-auth-refresh-") {
 					t.Fatal("successful rollback left a credential backup behind")
 				}
 			}
@@ -155,8 +155,8 @@ func TestRuntimeLaunchPrunesOldSnapshotsAfterPublication(t *testing.T) {
 	cfg := ports.WorkspaceHookConfig{
 		DataDir: data, SessionID: "prune-1",
 		Env: map[string]string{
-			"MINIMAX_DATA_DIR": source, "AO_DATA_DIR": data,
-			"AO_SESSION_ID": "prune-1", "AO_RUNTIME_LAUNCH_ID": "first",
+			"MINIMAX_DATA_DIR": source, "DELEGIENT_DATA_DIR": data,
+			"DELEGIENT_SESSION_ID": "prune-1", "DELEGIENT_RUNTIME_LAUNCH_ID": "first",
 		},
 	}
 	plugin := New()
@@ -181,7 +181,7 @@ func TestRuntimeLaunchPrunesOldSnapshotsAfterPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeRefreshFixture(t, filepath.Join(hookConfig, "block-rename"), "blocked")
-	cfg.Env["AO_RUNTIME_LAUNCH_ID"] = "failed"
+	cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"] = "failed"
 	if err := plugin.PrepareRuntimeLaunch(context.Background(), cfg); err == nil {
 		t.Fatal("hook config publication unexpectedly succeeded")
 	}
@@ -196,7 +196,7 @@ func TestRuntimeLaunchPrunesOldSnapshotsAfterPublication(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	cfg.Env["AO_RUNTIME_LAUNCH_ID"] = "current"
+	cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"] = "current"
 	writeRefreshFixture(t, filepath.Join(profile, "standing.txt"), "current-context")
 	if err := plugin.PrepareRuntimeLaunch(context.Background(), cfg); err != nil {
 		t.Fatal(err)

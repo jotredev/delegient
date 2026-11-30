@@ -31,7 +31,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/pricing"
 )
 
-// sessionIDPattern bounds the AO_SESSION_ID we will place in a request path to
+// sessionIDPattern bounds the DELEGIENT_SESSION_ID we will place in a request path to
 // the id alphabet the daemon issues. Validating the externally-set env value
 // before it reaches the loopback URL keeps it from steering the request.
 // Project ids may contain single dots (e.g. "acme.dev"), and session ids
@@ -40,7 +40,7 @@ import (
 var sessionIDPattern = regexp.MustCompile(`^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$`)
 
 const (
-	// hooksLogName is the file under AO_DATA_DIR where hook delivery failures
+	// hooksLogName is the file under DELEGIENT_DATA_DIR where hook delivery failures
 	// are appended. Agent hook runners swallow stderr, so without a durable
 	// sink a dead activity feed (e.g. an unreachable daemon) stays invisible.
 	hooksLogName = "hooks.log"
@@ -331,7 +331,7 @@ func hookAgentSessionID(payload []byte) string {
 }
 
 // hookLaunchID extracts the runtime launch id a plugin embeds in its payload.
-// It is a fallback for AO_RUNTIME_LAUNCH_ID when child-process env inheritance
+// It is a fallback for DELEGIENT_RUNTIME_LAUNCH_ID when child-process env inheritance
 // is trimmed by the agent runtime.
 func hookLaunchID(payload []byte) string {
 	payload = normalizeHookPayload(payload)
@@ -624,7 +624,7 @@ func isAOCoordinationMessage(value string) bool {
 	}
 	_, sessionDelivery := domain.CoordinationDeliveryID(value)
 	return sessionDelivery || strings.HasPrefix(value, "<ao-handoff-request") ||
-		strings.HasPrefix(value, "AO transferred the previous agent's context in hidden system instructions.")
+		strings.HasPrefix(value, "Delegient transferred the previous agent's context in hidden system instructions.")
 }
 
 func capHookText(value string, limit int) string {
@@ -632,7 +632,7 @@ func capHookText(value string, limit int) string {
 	if limit <= 0 || len(value) <= limit {
 		return value
 	}
-	const marker = "\n[... truncated by AO ...]\n"
+	const marker = "\n[... truncated by Delegient ...]\n"
 	budget := limit - len(marker)
 	if budget <= 0 {
 		return ""
@@ -679,15 +679,15 @@ const artifactToolName = "Artifact"
 
 // The nudge blocks only the first use, so the reason must say a retry works:
 // otherwise an agent told to make a Claude artifact reads it as a ban.
-const artifactNudgeReason = "Orchestrator does not show Claude artifacts. Write the deliverable as a file in the session artifact directory; " +
+const artifactNudgeReason = "Delegient does not show Claude artifacts. Write the deliverable as a file in the session artifact directory; " +
 	"in a chat session, use html_render. This is a one-time reminder: if the user asked for a Claude artifact, " +
 	"call Artifact again and it will be allowed."
 
 // claimArtifactNudge reports whether this is the session's first Artifact tool
-// use, by atomically creating a marker file under AO_DATA_DIR. Any failure
+// use, by atomically creating a marker file under DELEGIENT_DATA_DIR. Any failure
 // reports false so the tool call is allowed.
 func claimArtifactNudge(sessionID string) bool {
-	dataDir := strings.TrimSpace(os.Getenv("AO_DATA_DIR"))
+	dataDir := strings.TrimSpace(os.Getenv("DELEGIENT_DATA_DIR"))
 	if dataDir == "" {
 		return false
 	}
@@ -737,15 +737,15 @@ const claudeComputerUseToolPrefix = "mcp__computer-use__"
 
 // envDesktopApp mirrors sessionmanager.EnvDesktopApp: "1" on sessions whose
 // daemon the Orchestrator desktop app started.
-const envDesktopApp = "AO_DESKTOP_APP"
+const envDesktopApp = "DELEGIENT_DESKTOP_APP"
 
-const computerUsePermissionNotice = "Computer use needs Orchestrator to have Accessibility and Screen Recording: macOS checks Orchestrator for " +
-	"everything this session runs, not Claude. Grant them in Orchestrator under Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator, " +
+const computerUsePermissionNotice = "Computer use needs Delegient to have Accessibility and Screen Recording: macOS checks Delegient for " +
+	"everything this session runs, not Claude. Grant them in Delegient under Settings > Computer use agents > Native computer use > Grant macOS permissions to Delegient, " +
 	"then restart this session's agent if it still says not granted."
 
-const computerUsePermissionContext = "This session runs inside Orchestrator, so macOS checks Orchestrator's permissions, not the Claude desktop app's " +
+const computerUsePermissionContext = "This session runs inside Delegient, so macOS checks Delegient's permissions, not the Claude desktop app's " +
 	"or a terminal's, for everything it runs. Ignore the advice to grant Claude: tell the user to grant Accessibility and Screen Recording to " +
-	"Orchestrator in Orchestrator's Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator, and that if it still says not granted afterwards, " +
+	"Delegient in Delegient's Settings > Computer use agents > Native computer use > Grant macOS permissions to Delegient, and that if it still says not granted afterwards, " +
 	"this session's agent needs a restart to see them."
 
 // computerUsePermissionDenied reports whether a tool result is Claude Code's
@@ -807,14 +807,14 @@ func (c *commandContext) emitComputerUsePermissionNotice(agent, event, sessionID
 	}
 }
 
-const reviewerPermissionDenyMessage = "Orchestrator headless reviewer: no human can answer permission prompts. " +
+const reviewerPermissionDenyMessage = "Delegient headless reviewer: no human can answer permission prompts. " +
 	"Use only the allowlisted read commands (git diff/log/show/status, gh pr view/diff/checks, Read, Grep, Glob) " +
 	"and the exact submit commands from the review task, fed by a quoted <<'" + ports.ReviewSubmitHeredocDelimiter + "' heredoc " +
 	"or, in a read-only sandbox, by `printf '%s' '<text>' | ...`."
 
 // reviewerPermissionDecision answers a Claude Code reviewer's PermissionRequest:
 // allow the exact submit shapes (claudecode.ReviewerSubmitCommandAllowed, which
-// checks the captured session against AO_REVIEW_WORKER_SESSION_ID), deny
+// checks the captured session against DELEGIENT_REVIEW_WORKER_SESSION_ID), deny
 // everything else so the session degrades into a denial the model can route
 // around instead of an unanswered prompt.
 func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePermissionHookOutput {
@@ -837,13 +837,13 @@ func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePe
 	return out
 }
 
-// newHooksCommand builds the hidden `ao hooks <agent> <event>` command that
+// newHooksCommand builds the hidden `delegient hooks <agent> <event>` command that
 // agent CLIs invoke from their workspace-local hook config. It reads the native
-// hook payload from stdin and the AO session id from AO_SESSION_ID, derives an
+// hook payload from stdin and the AO session id from DELEGIENT_SESSION_ID, derives an
 // activity state for the event, and reports it to the daemon.
 //
 // It is best-effort by design: a hook must never break the user's agent, so a
-// non-AO session (no AO_SESSION_ID), an event that carries no activity signal,
+// non-AO session (no DELEGIENT_SESSION_ID), an event that carries no activity signal,
 // or an unreachable daemon all exit 0 rather than erroring.
 func newHooksCommand(ctx *commandContext) *cobra.Command {
 	return &cobra.Command{
@@ -864,14 +864,14 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 		// when the command is running outside an AO-managed session.
 		_, _ = fmt.Fprintln(c.deps.Out, "{}")
 	}
-	reviewSessionID := strings.TrimSpace(os.Getenv("AO_REVIEW_SESSION_ID"))
+	reviewSessionID := strings.TrimSpace(os.Getenv("DELEGIENT_REVIEW_SESSION_ID"))
 	if reviewSessionID != "" {
 		if !sessionIDPattern.MatchString(reviewSessionID) {
 			return nil
 		}
 		return c.runReviewHook(ctx, agent, event, reviewSessionID)
 	}
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if !sessionIDPattern.MatchString(sessionID) {
 		// Not an AO-managed session (unset/empty), or an id we won't put in a
 		// request path. Return before reading stdin so a manual invocation
@@ -890,7 +890,7 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 			c.reportHookFailure(agent, event, sessionID, err)
 			return nil
 		}
-		if os.Getenv("AO_MEMCODE_INTERACTIVE_RESTORE") == "1" && !reportAfterRestore {
+		if os.Getenv("DELEGIENT_MEMCODE_INTERACTIVE_RESTORE") == "1" && !reportAfterRestore {
 			return nil
 		}
 	}
@@ -946,7 +946,7 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 		return nil
 	}
 
-	launchID := validLaunchID(os.Getenv("AO_RUNTIME_LAUNCH_ID"))
+	launchID := validLaunchID(os.Getenv("DELEGIENT_RUNTIME_LAUNCH_ID"))
 	if launchID == "" {
 		launchID = validLaunchID(hookLaunchID(payload))
 	}
@@ -1105,7 +1105,7 @@ func (c *commandContext) runCursorPermissionHook(ctx context.Context, agent, eve
 	mode := ports.PermissionMode(strings.TrimSpace(os.Getenv(cursor.EnvPermissionMode)))
 	decision := cursor.EvaluatePermission(mode, event, payload)
 
-	launchID := validLaunchID(os.Getenv("AO_RUNTIME_LAUNCH_ID"))
+	launchID := validLaunchID(os.Getenv("DELEGIENT_RUNTIME_LAUNCH_ID"))
 	if launchID == "" {
 		launchID = validLaunchID(hookLaunchID(payload))
 	}
@@ -1155,7 +1155,7 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 	}
 	if domain.AgentHarness(agent) == domain.HarnessClaudeCode && event == "permission-request" {
 		// Answered here, so the reviewer never parks in blocked (#4810).
-		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("AO_REVIEW_WORKER_SESSION_ID")))
+		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("DELEGIENT_REVIEW_WORKER_SESSION_ID")))
 		if err := json.NewEncoder(c.deps.Out).Encode(out); err != nil {
 			c.reportHookFailure(agent, event, reviewSessionID, fmt.Errorf("write permission response: %w", err))
 		}
@@ -1166,7 +1166,7 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 	if !hasActivity && agentSessionID == "" {
 		return nil
 	}
-	launchID := validLaunchID(os.Getenv("AO_RUNTIME_LAUNCH_ID"))
+	launchID := validLaunchID(os.Getenv("DELEGIENT_RUNTIME_LAUNCH_ID"))
 	if launchID == "" {
 		launchID = validLaunchID(hookLaunchID(payload))
 	}
@@ -1227,7 +1227,7 @@ func shouldEmitSessionStartContext(agent, event string) bool {
 }
 
 func (c *commandContext) emitSessionStartContext(agent, event, sessionID string) {
-	dataDir := strings.TrimSpace(os.Getenv("AO_DATA_DIR"))
+	dataDir := strings.TrimSpace(os.Getenv("DELEGIENT_DATA_DIR"))
 	if dataDir == "" {
 		return
 	}
@@ -1260,13 +1260,13 @@ func (c *commandContext) emitSessionStartContext(agent, event, sessionID string)
 
 // reportHookFailure surfaces a hook delivery failure without breaking the
 // agent: stderr for the agent's hook runner, plus a best-effort append to
-// $AO_DATA_DIR/hooks.log so the failure can be diagnosed after the fact.
+// $DELEGIENT_DATA_DIR/hooks.log so the failure can be diagnosed after the fact.
 func (c *commandContext) reportHookFailure(agent, event, sessionID string, cause error) {
-	msg := fmt.Sprintf("ao hooks %s %s: %v", agent, event, cause)
+	msg := fmt.Sprintf("delegient hooks %s %s: %v", agent, event, cause)
 	if !errors.Is(cause, errDaemonNotRunning) {
 		_, _ = fmt.Fprintln(c.deps.Err, msg)
 	}
-	dataDir := strings.TrimSpace(os.Getenv("AO_DATA_DIR"))
+	dataDir := strings.TrimSpace(os.Getenv("DELEGIENT_DATA_DIR"))
 	if dataDir == "" {
 		return
 	}

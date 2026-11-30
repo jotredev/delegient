@@ -35,7 +35,7 @@ func (m ManagedNames) Match(name string) bool {
 // foreign, symlinked, oversized or unreadable marker claims nothing.
 func ManagedNamesIn(dir string) ManagedNames {
 	content, ok := ReadMarkerFile(filepath.Join(dir, ".gitignore"))
-	if !ok || !strings.Contains(content, GitignoreSentinel) {
+	if !ok || !isManagedGitignore(content) {
 		return nil
 	}
 	var managed ManagedNames

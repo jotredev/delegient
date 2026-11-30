@@ -864,7 +864,7 @@ describe("ArtifactsView", () => {
 		expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
 	});
 
-	it("keeps gallery cloud actions on the cloud session, showing its files in a folder under ~/.ao", async () => {
+	it("keeps gallery cloud actions on the cloud session, showing its files in a folder under ~/.delegient", async () => {
 		const cloud = session("cloud-1", "Cloud notes", [{ name: "notes.md", updatedAt: "2026-10-11T10:00:00Z" }]);
 		cloud.cloud = { orgId: "org-1" };
 		mocks.workspaces = [{ id: "cloud-project", name: "Cloud project", path: "", kind: CLOUD_PROJECT_KIND, cloudOrgId: "org-1", sessions: [cloud] }];

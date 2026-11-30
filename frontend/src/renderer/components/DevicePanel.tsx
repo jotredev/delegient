@@ -15,7 +15,7 @@ import { cn } from "../lib/utils";
 import { Button } from "./ui/button";
 import { Pressable } from "./ui/pressable";
 import { DeviceFrame, deviceFrameKind } from "./DeviceFrame";
-import { AOMascot } from "./AOMascot";
+import { DelegientLogo } from "./DelegientLogo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { PanelMessage, RetryButton } from "./WorkspaceDiffView";
 import { useDocumentVisible } from "../lib/document-visibility";
@@ -53,7 +53,7 @@ function useDeviceSupportOn(enabled: boolean) {
 }
 
 /**
- * The session's lease, so an agent's `ao device open` shows up. Polled only
+ * The session's lease, so an agent's `delegient device open` shows up. Polled only
  * while device support is on: every 2 s while the Device tab is open or a
  * device is held, every 10 s otherwise, and every 30 s after a failure (each
  * failure is reported, so a dead daemon must not be hammered).
@@ -72,7 +72,7 @@ export function useSessionDevice(sessionId: string, enabled: boolean, watching =
  * The Device tab: set up the device tools, choose iOS or Android (or how to
  * install what one needs), pick a simulator or emulator, and watch and tap
  * the device the session holds. Agents open the same device
- * with `ao device open`; the lease poll picks it up.
+ * with `delegient device open`; the lease poll picks it up.
  */
 export function DevicePanel({ isActive, sessionId }: { isActive: boolean; sessionId: string }) {
 	const { t } = useTranslation();
@@ -545,8 +545,8 @@ function DeviceLive({
 	// One try per showing: a refused start (no room on the machine) says why and
 	// waits for Start, or for the tab to be shown again.
 	const asleep = lease.suspended === true;
-	// What the frame shows over the screen. Ruto moves only while AO boots the
-	// device or its stream connects. He waits, still, while a start is asked for
+	// What the frame shows over the screen. The mascot moves only while Delegient boots the
+	// device or its stream connects. It waits, still, while a start is asked for
 	// and while there is no room for the device (it starts on its own once there
 	// is). Start appears only for a failure that will not clear by itself.
 	const loading = lease.starting === true || (device.booted && (!hasFrame || state !== "live"));
@@ -709,7 +709,7 @@ function DeviceLive({
 			{/* A size container, so the device frame can be as large as fits both ways. */}
 			<div className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4 [container-type:size]">
 				{/* The frame stays whatever the device is doing: AO starting it, asleep,
-				    or live. Starting and connecting show Ruto at work on the dark screen,
+				    or live. Starting and connecting show the mascot at work on the dark screen,
 				    never a line of text. */}
 				<DeviceFrame kind={deviceFrameKind(platform, device.name, screenAspect)} screenAspect={screenAspect}>
 					<canvas
@@ -742,7 +742,7 @@ function DeviceLive({
 							className={cn("absolute inset-0 flex flex-col items-center justify-center gap-4", loading && hasFrame && device.booted ? "bg-black/60" : "bg-black")}
 							role="status"
 						>
-							<AOMascot className={cn("h-auto w-1/3 max-w-24", loading && "ao-startup-logo")} />
+							<DelegientLogo className={cn("h-auto w-1/3 max-w-24", loading && "ao-startup-logo")} />
 							{waiting || resting ? (
 								<div className="flex min-h-8 items-center gap-1">
 									{resting ? <Button onClick={onStart} size="sm" type="button" variant="secondary">{t("device.start")}</Button> : null}

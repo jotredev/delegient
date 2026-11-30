@@ -172,7 +172,7 @@ type Service struct {
 }
 
 // errUnavailable refuses device work while the desktop app's Developer mode is off.
-var errUnavailable = apierr.Conflict("DEVICES_UNAVAILABLE", "Devices are a Developer mode preview. Turn on Developer mode in Orchestrator's Settings > General to use them.", nil)
+var errUnavailable = apierr.Conflict("DEVICES_UNAVAILABLE", "Devices are a Developer mode preview. Turn on Developer mode in Delegient's Settings > General to use them.", nil)
 
 // reapEvery is how often leases of ended sessions are freed when nothing else
 // asks about them. A variable for tests.
@@ -306,7 +306,7 @@ func (s *Service) forgetRebootedLocked(devices []ports.DeviceInfo, listGen uint6
 		if !recorded || !d.Booted || d.BootID == "" || d.BootID == own || s.busyLocked(key) {
 			continue
 		}
-		s.log.Info("leave a device restarted outside AO running", "device", d.ID)
+		s.log.Info("leave a device restarted outside Delegient running", "device", d.ID)
 		s.disownLocked(key)
 		delete(s.parked, key)
 		changed = true
@@ -851,7 +851,7 @@ func (s *Service) awaitReady(ctx context.Context) error {
 		return errUnavailable
 	}
 	if !Enabled(s.cfg.DataDir) {
-		return apierr.Conflict("DEVICES_DISABLED", "Device support is off. Turn it on in the Device tab or run `ao device setup`.", nil)
+		return apierr.Conflict("DEVICES_DISABLED", "Device support is off. Turn it on in the Device tab or run `delegient device setup`.", nil)
 	}
 	s.mu.Lock()
 	if s.state == SetupOff || (s.state == SetupError && s.ready == nil) {
@@ -893,7 +893,7 @@ func (s *Service) open(ctx context.Context, id domain.SessionID, req OpenRequest
 	existing, has := s.leases[id]
 	if expect != nil && (!has || !existing.OpenedAt.Equal(expect.OpenedAt) || deviceKey(existing.Device) != deviceKey(expect.Device)) {
 		s.mu.Unlock()
-		return Lease{}, apierr.NotFound("NO_DEVICE_LEASE", "This session's device was released. Run `ao device open` for a new one.")
+		return Lease{}, apierr.NotFound("NO_DEVICE_LEASE", "This session's device was released. Run `delegient device open` for a new one.")
 	}
 	// Touched under the same lock as the check below: no sleep begins after it.
 	s.touchLocked(id)
@@ -1564,7 +1564,7 @@ func (s *Service) requireLease(id domain.SessionID) (Lease, error) {
 	}
 	l, ok := s.Lease(id)
 	if !ok {
-		return Lease{}, apierr.NotFound("NO_DEVICE_LEASE", "This session has no device. Run `ao device open` first.")
+		return Lease{}, apierr.NotFound("NO_DEVICE_LEASE", "This session has no device. Run `delegient device open` first.")
 	}
 	return l, nil
 }
@@ -1599,7 +1599,7 @@ func (s *Service) awake(ctx context.Context, id domain.SessionID) (Lease, error)
 	sleeping := ok && (l.Suspended || s.suspending[deviceKey(l.Device)] != nil)
 	s.mu.Unlock()
 	if !ok {
-		return Lease{}, apierr.NotFound("NO_DEVICE_LEASE", "This session has no device. Run `ao device open` first.")
+		return Lease{}, apierr.NotFound("NO_DEVICE_LEASE", "This session has no device. Run `delegient device open` first.")
 	}
 	if !sleeping {
 		return l, nil
@@ -1796,7 +1796,7 @@ func (s *Service) HubTarget(ctx context.Context, id domain.SessionID) (ports.Dev
 	defer s.mu.Unlock()
 	current, ok := s.leases[id]
 	if !ok || current.Device.ID != l.Device.ID {
-		return ports.DeviceHubEndpoint{}, Lease{}, nil, apierr.NotFound("NO_DEVICE_LEASE", "This session has no device. Run `ao device open` first.")
+		return ports.DeviceHubEndpoint{}, Lease{}, nil, apierr.NotFound("NO_DEVICE_LEASE", "This session has no device. Run `delegient device open` first.")
 	}
 	w, ok := s.watches[id]
 	if !ok || w.deviceID != current.Device.ID {

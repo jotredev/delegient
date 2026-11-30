@@ -47,7 +47,7 @@ const (
 	offlineRenderContentSecurityPolicy = renderContentSecurityPolicy + "; default-src data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'"
 	// A terminal session has no thread to show a page in; point the agent at
 	// the command that does work there.
-	renderNeedsChatMessage = "ao render works only in chat sessions; in a terminal session, open the file with ao preview <file>"
+	renderNeedsChatMessage = "delegient render works only in chat sessions; in a terminal session, open the file with delegient preview <file>"
 )
 
 var (
@@ -161,7 +161,7 @@ func (c *ConversationsController) checkRender(w http.ResponseWriter, r *http.Req
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "RENDER_INVALID", err.Error(), nil)
 	case errors.Is(err, chatsvc.ErrRenderCheckUnavailable):
 		envelope.WriteAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "RENDER_CHECK_UNAVAILABLE",
-			"render check needs the Orchestrator desktop app; open it, or publish without a check", nil)
+			"render check needs the Delegient desktop app; open it, or publish without a check", nil)
 	case errors.As(err, &desktopErr):
 		// The desktop app reached the page but could not check it (it did not
 		// load in time, say). The agent needs the reason, not an opaque 500.

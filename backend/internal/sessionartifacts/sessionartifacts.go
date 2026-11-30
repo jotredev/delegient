@@ -268,7 +268,7 @@ func RelPath(dir, reference string) (string, bool) {
 // relUnder is target relative to dir, both clean and absolute, or ".." when
 // target is not under dir. When the plain comparison fails it compares again
 // with symlinks resolved in dir and in target's parent (macOS /var is
-// /private/var, and ~/.ao can be a link), and with letter case ignored where
+// /private/var, and ~/.delegient can be a link), and with letter case ignored where
 // the file system ignores it. Target's own last element is never resolved, so
 // a symlink artifact is still refused as one.
 func relUnder(dir, target string, foldCase bool) string {
@@ -352,9 +352,9 @@ func isASCIILetter(c byte) bool {
 }
 
 // FromWorkingDir is reference as the agent's shell meant it from workingDir,
-// the absolute folder it ran ao artifact add in. A relative reference is read
+// the absolute folder it ran delegient artifact add in. A relative reference is read
 // from workingDir when that folder is inside dir and the file is there, so
-// `ao artifact add index.html` works from a subfolder of the artifact
+// `delegient artifact add index.html` works from a subfolder of the artifact
 // directory. Anywhere else, or when no file is there, it stays relative to
 // dir as before. A file there that cannot be inspected keeps the joined path,
 // so Registrable refuses it instead of a same-named file at dir's top.

@@ -19,19 +19,22 @@ import (
 // GitignoreSentinel marks a workspace .gitignore as AO-managed so
 // EnsureWorkspaceGitignore can rewrite its own file idempotently while never
 // touching a user- or repo-provided .gitignore at the same path.
-const GitignoreSentinel = "# managed by agent-orchestrator: AO hook files stay out of git status"
+const (
+	GitignoreSentinel       = "# managed by Delegient: hook files stay out of git status"
+	legacyGitignoreSentinel = "# managed by agent-orchestrator: AO hook files stay out of git status"
+)
 
 // bugTriageMarkerFile sits inside the skill folder because the skills folder's
-// .gitignore belongs to the using-ao install, which rewrites it. The marker is
+// .gitignore belongs to the using-delegient install, which rewrites it. The marker is
 // written before the skill, and the folder is never cleared, so an install that
 // fails partway still carries the marker and the next one repairs it.
 const (
-	bugTriageMarkerFile = ".ao-managed"
+	bugTriageMarkerFile = ".delegient-managed"
 	bugTriageSentinel   = "agent-orchestrator: managed bug-triage skill"
 )
 
 // InstallBugTriageSkill writes AO's bug-triage skill into a harness's skills
-// folder. Unlike using-ao, the name is generic: a project may have its own
+// folder. Unlike using-delegient, the name is generic: a project may have its own
 // bug-triage, so a folder AO does not own stays and the session still starts.
 // An empty folder (an install that stopped before its marker) is nobody's,
 // even if that install left one of AtomicWriteFile's temp files, which the
@@ -51,7 +54,7 @@ func InstallBugTriageSkill(skillsDir string) error {
 			// A temp file left by a write killed before the marker landed does
 			// not make the folder the project's.
 			for _, entry := range entries {
-				if !strings.HasPrefix(entry.Name(), ".ao-tmp-") {
+				if !strings.HasPrefix(entry.Name(), ".delegient-tmp-") {
 					return nil
 				}
 			}
@@ -69,7 +72,7 @@ func InstallBugTriageSkill(skillsDir string) error {
 		return fmt.Errorf("read bug-triage skill: %w", err)
 	}
 	for _, entry := range entries {
-		if !strings.HasPrefix(entry.Name(), ".ao-tmp-") {
+		if !strings.HasPrefix(entry.Name(), ".delegient-tmp-") {
 			continue
 		}
 		if err := os.Remove(filepath.Join(skillDir, entry.Name())); err != nil && !errors.Is(err, os.ErrNotExist) {
@@ -134,7 +137,7 @@ func EnsureWorkspaceGitignore(dir string, names ...string) error {
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
-	if err == nil && !strings.Contains(string(existing), GitignoreSentinel) {
+	if err == nil && !isManagedGitignore(string(existing)) {
 		return nil
 	}
 	var b strings.Builder
@@ -152,6 +155,10 @@ func EnsureWorkspaceGitignore(dir string, names ...string) error {
 		return fmt.Errorf("write %s: %w", path, err)
 	}
 	return nil
+}
+
+func isManagedGitignore(content string) bool {
+	return strings.Contains(content, GitignoreSentinel) || strings.Contains(content, legacyGitignoreSentinel)
 }
 
 // statRegularFile returns the FileInfo for path if it names an existing regular
@@ -191,7 +198,7 @@ func IsExecutableFile(path string) bool {
 // followed by a rename, so a crash or signal mid-write can't leave a truncated
 // or empty file that the agent then fails to parse (silently disabling hooks).
 func AtomicWriteFile(path string, data []byte, perm os.FileMode) error {
-	tmp, err := os.CreateTemp(filepath.Dir(path), ".ao-tmp-*")
+	tmp, err := os.CreateTemp(filepath.Dir(path), ".delegient-tmp-*")
 	if err != nil {
 		return err
 	}

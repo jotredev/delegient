@@ -7,7 +7,7 @@ import {
 	useSentAttachmentPreview,
 } from "./sent-attachment-previews";
 
-const PATH = ".ao/attachments/attachment-shot.png";
+const PATH = ".delegient/attachments/attachment-shot.png";
 
 describe("sent attachment previews", () => {
 	const originalCreate = URL.createObjectURL;
@@ -35,7 +35,7 @@ describe("sent attachment previews", () => {
 	it("hands out the picked file's URL by staged path", () => {
 		rememberSentAttachments([{ path: PATH, mimeType: "image/png", bytes: 3, file: new Blob(["png"], { type: "image/png" }) }]);
 		expect(sentAttachmentPreview(PATH)).toBe("blob:test/1");
-		expect(sentAttachmentPreview(".ao/attachments/attachment-other.png")).toBeUndefined();
+		expect(sentAttachmentPreview(".delegient/attachments/attachment-other.png")).toBeUndefined();
 	});
 
 	it("decodes the bytes when the file itself is gone", () => {

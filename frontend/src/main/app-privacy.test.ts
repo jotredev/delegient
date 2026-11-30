@@ -31,7 +31,7 @@ describe("requestAppPrivacy", () => {
 
 describe("appBundlePath", () => {
 	it("finds the .app an executable runs from", () => {
-		expect(appBundlePath("/Applications/Agent Orchestrator.app/Contents/MacOS/agent-orchestrator")).toBe("/Applications/Agent Orchestrator.app");
+		expect(appBundlePath("/Applications/Delegient.app/Contents/MacOS/delegient")).toBe("/Applications/Delegient.app");
 		expect(appBundlePath("/repo/node_modules/electron/dist/Electron.app/Contents/MacOS/Electron")).toBe("/repo/node_modules/electron/dist/Electron.app");
 		expect(appBundlePath("/usr/bin/node")).toBeUndefined();
 	});

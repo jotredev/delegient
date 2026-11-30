@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs check-public-boundary.sh against throwaway repositories. The private
-# names are synthetic and swapped in by hash (AO_BOUNDARY_NAME_HASHES), so no
+# names are synthetic and swapped in by hash (DELEGIENT_BOUNDARY_NAME_HASHES), so no
 # real one appears here: a clean repository passes, and one naming a private
 # name (whole, inside a longer token, as a family prefix, or as a path inside
 # another path) fails by file and line, without printing the name.
@@ -13,7 +13,7 @@ trap 'rm -rf "$tmp"' EXIT
 # Synthetic stand-ins: a role, a settings family (a prefix) and a script path.
 printf '%s\n' zz_synthetic_role ZZ_SYNTHETIC_FAMILY_ lib/zz-synthetic-helper.sh > "$tmp/names"
 python3 -c 'import hashlib,sys; [print(hashlib.sha256(l.strip().encode()).hexdigest()) for l in open(sys.argv[1]) if l.strip()]' "$tmp/names" > "$tmp/hashes"
-export AO_BOUNDARY_NAME_HASHES="$tmp/hashes"
+export DELEGIENT_BOUNDARY_NAME_HASHES="$tmp/hashes"
 
 repo() {
 	local dir="$tmp/$1"

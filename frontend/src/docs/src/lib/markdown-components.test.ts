@@ -10,7 +10,7 @@ describe("expandComponents", () => {
       for (const [, asset] of assets) expect(out).toContain(`(${downloadUrl(asset)})`);
     }
     expect(out).toContain(
-      "- macOS Apple silicon: [Disk image](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/Orchestrator-darwin-arm64.dmg)",
+      "- macOS Apple silicon: [Disk image](https://github.com/jotredev/delegient/releases/latest/download/Delegient-darwin-arm64.dmg)",
     );
     expect(out.startsWith("Start here.\n\nDownload the latest")).toBe(true);
     expect(out.endsWith("\n\nThen open the app.")).toBe(true);
@@ -33,9 +33,9 @@ describe("expandComponents", () => {
     ].join("\n");
     expect(expandComponents(input)).toBe(
       [
-        "- [Quickstart](https://docs.orchestrator.inc/quickstart.md): Run one worker.",
-        "- [Remote](https://docs.orchestrator.inc/configuration/remote-access.md#pairing): Pair a phone.",
-        "- [Home](https://docs.orchestrator.inc/index.md)",
+        "- [Quickstart](https://docs.delegient.io/quickstart.md): Run one worker.",
+        "- [Remote](https://docs.delegient.io/configuration/remote-access.md#pairing): Pair a phone.",
+        "- [Home](https://docs.delegient.io/index.md)",
       ].join("\n"),
     );
   });
@@ -54,7 +54,7 @@ describe("expandComponents", () => {
     const input = ["* ```mdx", "  <InstallDownloads />", "  ```", "", "<InstallDownloads />"].join("\n");
     const out = expandComponents(input);
     expect(out.startsWith(["* ```mdx", "  <InstallDownloads />", "  ```", ""].join("\n"))).toBe(true);
-    expect(out).toContain("Download the latest Orchestrator desktop release:");
+    expect(out).toContain("Download the latest Delegient desktop release:");
     expect(out.match(/<InstallDownloads/g)).toHaveLength(1);
   });
 
@@ -85,7 +85,7 @@ describe("expandComponents", () => {
       ["Platform support:", "", "- macOS: Supported", "- Linux: Supported", "- Windows: Limited", "", "First line\nSecond line", "", "Next."].join("\n"),
     );
     const card = ["<Cards>", '  <Card', '    title="Quickstart"', '    href="/quickstart"', "  />", "</Cards>"].join("\n");
-    expect(expandComponents(card)).toBe("- [Quickstart](https://docs.orchestrator.inc/quickstart.md)");
+    expect(expandComponents(card)).toBe("- [Quickstart](https://docs.delegient.io/quickstart.md)");
   });
 
   it("keeps other Markdown and components unchanged", () => {

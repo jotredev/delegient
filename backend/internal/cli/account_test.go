@@ -178,7 +178,7 @@ func TestAccountDefault(t *testing.T) {
 }
 
 func TestAccountShowDefaultsToThisSession(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "demo-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "demo-1")
 	out, _, err := runAccountCLI(t, "completed", "account", "show")
 	if err != nil {
 		t.Fatalf("account show: %v", err)

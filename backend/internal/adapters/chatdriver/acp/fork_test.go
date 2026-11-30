@@ -50,7 +50,7 @@ func TestACPIsolatedForkActivatesChildAndPreservesSettings(t *testing.T) {
 				Model: "", Permissions: ports.PermissionModeDefault, SystemPrompt: "side boundary",
 				ProviderScopeID: "side", AdditionalDirectories: []string{t.TempDir()},
 				MCPServers: []ports.ChatMCPServerConfig{
-					{Name: "stdio", Type: "stdio", Command: "tool", Env: map[string]string{"AO_SESSION_ID": "side-host"}},
+					{Name: "stdio", Type: "stdio", Command: "tool", Env: map[string]string{"DELEGIENT_SESSION_ID": "side-host"}},
 					{Name: "http", Type: "http", URL: "https://example.invalid/mcp", Headers: map[string]string{"Authorization": "test"}},
 					{Name: "sse", Type: "sse", URL: "https://example.invalid/sse"},
 				},

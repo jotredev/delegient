@@ -28,7 +28,7 @@ describe("ui-settings", () => {
 		await writeUiSettings(dir, { locale: "zh-CN" });
 		expect(await readUiSettings(dir)).toEqual({ ...DEFAULT_UI_SETTINGS, locale: "zh-CN" });
 		await writeUiSettings(dir, { locale: "en" });
-		expect(await readUiSettings(dir)).toEqual(DEFAULT_UI_SETTINGS);
+		expect(await readUiSettings(dir)).toEqual({ ...DEFAULT_UI_SETTINGS, locale: "en" });
 	});
 
 	it("round-trips Turkish through the persisted UI settings", async () => {

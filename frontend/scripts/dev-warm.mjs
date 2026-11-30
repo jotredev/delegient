@@ -4,7 +4,7 @@
 //    byte-identical package-lock.json (same Node, npm, platform), clone that
 //    install (APFS clonefile on macOS, reflink on Linux, plain copy elsewhere).
 //    Otherwise run a real `npm ci` here and store a clone of the result in
-//    ~/.ao/warm (AO_WARM_DIR overrides) for the next checkout. A stored install
+//    ~/.delegient/warm (DELEGIENT_WARM_DIR overrides) for the next checkout. A stored install
 //    is never modified afterwards, and is never written from a launched app:
 //    it is captured straight after `npm ci`, before Vite or Electron touch it.
 // 2. Runs scripts/dev-prepare.mjs (the predev steps, content-keyed and cached).
@@ -14,7 +14,7 @@
 // back to the normal slow path (`npm ci`, real builds).
 //
 // Usage: node scripts/dev-warm.mjs [--worktree <path>] [--dry-run]
-//          [--skip-prepare] [--replace] [--reuse-daemon <path to ao>]
+//          [--skip-prepare] [--replace] [--reuse-daemon <path to delegient>]
 // --worktree defaults to the checkout containing the current directory.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -247,7 +247,7 @@ function prepare({ root, frontend }, options) {
 	}
 	if (options.dryRun) args.push("--dry-run");
 	const env = { ...process.env };
-	if (options.reuseDaemon) env.AO_DEV_DAEMON_REUSE = path.resolve(options.reuseDaemon);
+	if (options.reuseDaemon) env.DELEGIENT_DEV_DAEMON_REUSE = path.resolve(options.reuseDaemon);
 	const result = spawnSync(process.execPath, args, { cwd: frontend, env, stdio: "inherit", windowsHide: true });
 	if (result.error || result.status !== 0) throw new Error(`predev steps failed (${result.error?.message ?? `exit ${result.status}`})`);
 	return !existsSync(own);

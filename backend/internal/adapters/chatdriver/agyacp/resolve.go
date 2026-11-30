@@ -13,7 +13,7 @@ import (
 )
 
 // serverPathEnvVar points AO at an exact agy_acp_server executable, like
-// AO_CLAUDE_ACP_COMMAND does for Claude's adapter.
+// DELEGIENT_CLAUDE_ACP_COMMAND does for Claude's adapter.
 const serverPathEnvVar = agy.ACPServerPathEnvVar
 
 // harnessPathEnvVar is how the server finds its localharness_external helper
@@ -69,7 +69,7 @@ type launchTarget struct {
 	cli  bool
 }
 
-// target picks the server to launch. An explicit AO_AGY_ACP_SERVER_PATH keeps
+// target picks the server to launch. An explicit DELEGIENT_AGY_ACP_SERVER_PATH keeps
 // the separate server. Otherwise an agy CLI new enough to steer runs as
 // `agy acp`, which needs no second install; older CLIs fall back to the
 // separate server.

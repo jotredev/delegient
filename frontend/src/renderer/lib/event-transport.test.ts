@@ -720,7 +720,7 @@ describe("createEventTransport", () => {
 		}
 	});
 
-	// An agent can start a review with `ao review trigger`, and a reviewer can
+	// An agent can start a review with `delegient review trigger`, and a reviewer can
 	// finish one, without this window asking. The session's reviews must refresh
 	// or the inspector keeps showing the previous verdict.
 	it("refreshes the session's reviews when a review run starts or changes", () => {

@@ -5,11 +5,11 @@ const promptReports = new Map<string, boolean>()
 const messageStore = new Map<string, any>()
 let currentSessionID: string | null = null
 let currentModel: string | null = null
-const launchID = (process.env.AO_RUNTIME_LAUNCH_ID ?? "").trim()
+const launchID = (process.env.DELEGIENT_RUNTIME_LAUNCH_ID ?? "").trim()
 
 function hookCommand(name: string): string[] | null {
-  const ao = Bun.which("ao")
-  return ao ? [ao, "hooks", "mimo-code", name] : null
+  const delegient = Bun.which("delegient")
+  return delegient ? [delegient, "hooks", "mimo-code", name] : null
 }
 
 function callHook(name: string, payload: Record<string, unknown>) {
@@ -18,7 +18,7 @@ function callHook(name: string, payload: Record<string, unknown>) {
     if (!command) return
     Bun.spawnSync(command, {
       cwd: process.cwd(),
-      env: { ...process.env, AO_RUNTIME_LAUNCH_ID: launchID },
+      env: { ...process.env, DELEGIENT_RUNTIME_LAUNCH_ID: launchID },
       stdin: new TextEncoder().encode(JSON.stringify({ ...payload, launch_id: launchID }) + "\n"),
       stdout: "ignore",
       stderr: "ignore",

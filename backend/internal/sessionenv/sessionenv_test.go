@@ -8,12 +8,12 @@ import (
 func TestScrubForDaemon(t *testing.T) {
 	in := []string{
 		"PATH=/bin", "CLAUDECODE=1", "CLAUDE_CODE_HOST_SESSION_ID=x", "CLAUDE_AGENT_SDK_VERSION=1",
-		"CLAUDE_CODE_USE_BEDROCK=1", "AI_AGENT=codex", "AO_SESSION_ID=a", "AO_TMUX_SOCKET_NAME=s",
-		"AO_DATA_DIR=/d", "AO_RUN_FILE=/r", "AO_PORT=1", "AO_AGENT_BROWSER_URL=http://127.0.0.1:9", "AO_AGENT_BROWSER_TOKEN=t",
-		"AO_TELEMETRY_REMOTE=off", "NOEQUALS",
+		"CLAUDE_CODE_USE_BEDROCK=1", "AI_AGENT=codex", "DELEGIENT_SESSION_ID=a", "DELEGIENT_TMUX_SOCKET_NAME=s",
+		"DELEGIENT_DATA_DIR=/d", "DELEGIENT_RUN_FILE=/r", "DELEGIENT_PORT=1", "DELEGIENT_AGENT_BROWSER_URL=http://127.0.0.1:9", "DELEGIENT_AGENT_BROWSER_TOKEN=t",
+		"DELEGIENT_TELEMETRY_REMOTE=off", "NOEQUALS",
 	}
 	got := ScrubForDaemon(in)
-	want := []string{"PATH=/bin", "CLAUDE_CODE_USE_BEDROCK=1", "AO_DATA_DIR=/d", "AO_RUN_FILE=/r", "AO_PORT=1", "AO_AGENT_BROWSER_URL=http://127.0.0.1:9", "AO_AGENT_BROWSER_TOKEN=t", "AO_TELEMETRY_REMOTE=off", "NOEQUALS"}
+	want := []string{"PATH=/bin", "CLAUDE_CODE_USE_BEDROCK=1", "DELEGIENT_DATA_DIR=/d", "DELEGIENT_RUN_FILE=/r", "DELEGIENT_PORT=1", "DELEGIENT_AGENT_BROWSER_URL=http://127.0.0.1:9", "DELEGIENT_AGENT_BROWSER_TOKEN=t", "DELEGIENT_TELEMETRY_REMOTE=off", "NOEQUALS"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("ScrubForDaemon =\n%v\nwant\n%v", got, want)
 	}
@@ -45,10 +45,10 @@ func TestEverySessionVarIsHandled(t *testing.T) {
 func TestScrubForDaemonCaseInsensitiveOnWindows(t *testing.T) {
 	old := CaseInsensitiveEnv
 	t.Cleanup(func() { CaseInsensitiveEnv = old })
-	in := []string{"Ao_Owner=app", "ClaudeCode=1", "Claude_Code_Session_Id=s", "Ao_Data_Dir=/d", "Path=C:\\bin"}
+	in := []string{"Delegient_Owner=app", "ClaudeCode=1", "Claude_Code_Session_Id=s", "Delegient_Data_Dir=/d", "Path=C:\\bin"}
 
 	CaseInsensitiveEnv = true
-	if got, want := ScrubForDaemon(in), []string{"Ao_Data_Dir=/d", "Path=C:\\bin"}; !slices.Equal(got, want) {
+	if got, want := ScrubForDaemon(in), []string{"Delegient_Data_Dir=/d", "Path=C:\\bin"}; !slices.Equal(got, want) {
 		t.Fatalf("case-insensitive: %v, want %v", got, want)
 	}
 	CaseInsensitiveEnv = false

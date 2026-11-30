@@ -2297,7 +2297,7 @@ describe("SessionView", () => {
 			orgId: "cloud-org",
 			sandboxProvider: "coder",
 			desiredState: "running",
-			// The workspace exists and AO is starting its worker inside it.
+			// The workspace exists and Delegient is starting its worker inside it.
 			observedState: "bootstrapping",
 		};
 
@@ -2952,7 +2952,7 @@ describe("SessionView", () => {
 			return session;
 		}
 
-		it("replaces the pane with the server's reason and retries startup once AO gives up", async () => {
+		it("replaces the pane with the server's reason and retries startup once Delegient gives up", async () => {
 			failedCloudSession({ runtimeState: "terminated", startupError });
 			const view = render(<SessionView sessionId="sess-2" />);
 			const invalidate = vi.spyOn(view.client, "invalidateQueries");
@@ -2980,12 +2980,12 @@ describe("SessionView", () => {
 			expect(screen.queryByTestId("cloud-session-startup-error")).not.toBeInTheDocument();
 		});
 
-		it("keeps the loader with a still-retrying note while AO keeps trying", () => {
+		it("keeps the loader with a still-retrying note while Delegient keeps trying", () => {
 			failedCloudSession({ runtimeState: "bootstrapping", observedState: "bootstrapping", startupError });
 			render(<SessionView sessionId="sess-2" />);
 			expect(screen.getByTestId("cloud-session-loader-screen")).toBeInTheDocument();
 			expect(screen.getByTestId("cloud-session-startup-note")).toHaveTextContent(
-				`${startupError.message} Orchestrator is still retrying.`,
+				`${startupError.message} Delegient is still retrying.`,
 			);
 			expect(screen.queryByTestId("cloud-session-startup-error")).not.toBeInTheDocument();
 		});
@@ -4041,7 +4041,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "route-late.txt",
-					stagedPath: ".ao/attachments/route-late.txt",
+					stagedPath: ".delegient/attachments/route-late.txt",
 				},
 			]);
 			await pending;
@@ -4181,7 +4181,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "discard-late.txt",
-					stagedPath: ".ao/attachments/discard-late.txt",
+					stagedPath: ".delegient/attachments/discard-late.txt",
 				},
 			]);
 			await pending;
@@ -4250,7 +4250,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "after-confirmation.txt",
-					stagedPath: ".ao/attachments/after-confirmation.txt",
+					stagedPath: ".delegient/attachments/after-confirmation.txt",
 				},
 			]);
 			await pending;
@@ -4414,7 +4414,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "captured-through-outage.txt",
-					stagedPath: ".ao/attachments/captured-through-outage.txt",
+					stagedPath: ".delegient/attachments/captured-through-outage.txt",
 				},
 			]);
 			await pending;
@@ -4466,7 +4466,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "preserved-after-rejection.txt",
-					stagedPath: ".ao/attachments/preserved-after-rejection.txt",
+					stagedPath: ".delegient/attachments/preserved-after-rejection.txt",
 				},
 			]);
 			await pending;
@@ -4526,7 +4526,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "preserved-after-failure.txt",
-					stagedPath: ".ao/attachments/preserved-after-failure.txt",
+					stagedPath: ".delegient/attachments/preserved-after-failure.txt",
 				},
 			]);
 			await pending;
@@ -4603,7 +4603,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "mixed-late.txt",
-					stagedPath: ".ao/attachments/mixed-late.txt",
+					stagedPath: ".delegient/attachments/mixed-late.txt",
 				},
 			]);
 			await pending;
@@ -4884,7 +4884,7 @@ describe("SessionView", () => {
 			historyPolicy: "strict" as const,
 			phase: "recovery_required" as const,
 			errorCode: "DAEMON_RESTARTED",
-			errorDetail: "Orchestrator recovered the session in its last committed mode.",
+			errorDetail: "Delegient recovered the session in its last committed mode.",
 			createdAt: "2026-08-12T10:00:00Z",
 			updatedAt: "2026-08-12T10:01:00Z",
 			completedAt: "2026-08-12T10:01:00Z",
@@ -5019,7 +5019,7 @@ describe("SessionView", () => {
 				historyPolicy: "provider_history",
 				phase: "recovery_required",
 				errorCode: "DAEMON_RESTARTED",
-				errorDetail: "Orchestrator restored Terminal after the daemon restarted.",
+				errorDetail: "Delegient restored Terminal after the daemon restarted.",
 				createdAt: "2026-08-25T09:00:00Z",
 				updatedAt: "2026-08-25T09:00:01Z",
 				completedAt: "2026-08-25T09:00:01Z",
@@ -5071,7 +5071,7 @@ describe("SessionView", () => {
 			workerSession("sess-1").mode = "tui";
 			interfaceTransitionState.startError = startError;
 			const errorDetail =
-				"Orchestrator could not confirm the target controller stopped. Restart Orchestrator to retry shutdown before restoring the original interface. target still running";
+				"Delegient could not confirm the target controller stopped. Restart Delegient to retry shutdown before restoring the original interface. target still running";
 			interfaceTransitionState.status = {
 				supported: true,
 				targetMode: "chat",
@@ -7162,7 +7162,7 @@ describe("SessionView", () => {
 		expect(inspectorButton()).toHaveAttribute("data-view", "summary");
 	});
 
-	it("does not open Browser when `ao preview clear` removes the target", () => {
+	it("does not open Browser when `delegient preview clear` removes the target", () => {
 		const worker = workerSession("sess-1");
 		const { rerender } = render(<SessionView sessionId="sess-1" />);
 

@@ -33,10 +33,10 @@ terminal an agent can read), Name `Demo app`. Screenshot the list row.
 
 Spawn a Claude Code worker in the project with this prompt:
 
-> Use the Orchestrator Browser (`ao browser`) to sign in to
+> Use the Orchestrator Browser (`delegient browser`) to sign in to
 > http://localhost:4173/login. A password and 2FA key are saved in Orchestrator;
 > never ask me for them and never type a password yourself. Run
-> `ao browser login http://localhost:4173`, submit; on the two-factor page run
+> `delegient browser login http://localhost:4173`, submit; on the two-factor page run
 > it again and submit. Stop on the Welcome page and tell me where you ended.
 
 Expected:
@@ -51,18 +51,18 @@ Expected:
   log lists `allow-once` (or `allow-site`, not remembered) for each loopback prompt.
 
 Negative checks, same session:
-- `ao browser open https://example.com && ao browser login http://localhost:4173`
+- `delegient browser open https://example.com && delegient browser login http://localhost:4173`
   fails: the page is not on that origin.
-- `ao browser open http://127.0.0.1:4173/login && ao browser login` fails: no
+- `delegient browser open http://127.0.0.1:4173/login && delegient browser login` fails: no
   saved credential (127.0.0.1 is a different origin from localhost).
-- `ao browser get value <password-ref>` and `ao browser snapshot` on the login
+- `delegient browser get value <password-ref>` and `delegient browser snapshot` on the login
   page after a fill show `••••`, never the password.
 
 ## 4. Prove nothing leaked
 
 ```bash
 <repo>/test/credential-vault/check-no-leak.sh /tmp/vault-e2e/secret.env \
-  "$AO_DATA_DIR" ~/.ao/dev ~/.claude/projects "<the worker's transcript dir>"
+  "$DELEGIENT_DATA_DIR" ~/.delegient/dev ~/.claude/projects "<the worker's transcript dir>"
 ```
 
 It searches every file (binary included) for the password, the seed and their

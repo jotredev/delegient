@@ -100,8 +100,8 @@ func browserCLIServer(t *testing.T, capture *browserRequestCapture) *httptest.Se
 
 func setBrowserIdentity(t *testing.T) {
 	t.Helper()
-	t.Setenv("AO_SESSION_ID", "ao-1")
-	t.Setenv("AO_BROWSER_CAPABILITY", "capability-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-1")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "capability-1")
 }
 
 func TestBrowserStatusAndSnapshot(t *testing.T) {
@@ -849,15 +849,15 @@ func TestBrowserScreenshotHelpExplainsJSONAndBase64Modes(t *testing.T) {
 }
 
 func TestBrowserRequiresSessionAndValidWait(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	if _, _, err := executeCLI(t, Deps{}, "browser", "status"); ExitCode(err) != 2 {
 		t.Fatalf("status error = %v code=%d", err, ExitCode(err))
 	}
-	t.Setenv("AO_SESSION_ID", "ao-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-1")
 	if _, _, err := executeCLI(t, Deps{}, "browser", "status"); ExitCode(err) != 2 {
 		t.Fatalf("missing capability error = %v code=%d", err, ExitCode(err))
 	}
-	t.Setenv("AO_BROWSER_CAPABILITY", "capability-1")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "capability-1")
 	if _, _, err := executeCLI(t, Deps{}, "browser", "wait", "--text", "x", "--url", "y"); ExitCode(err) != 2 {
 		t.Fatalf("wait error = %v code=%d", err, ExitCode(err))
 	}
@@ -918,7 +918,7 @@ func TestBrowserClickSaysWhenItMayBeWaitingForApproval(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "BROWSER_ACTION_DENIED") || !strings.Contains(err.Error(), "Place order") {
 		t.Fatalf("err = %v", err)
 	}
-	if !strings.Contains(stderr, "waiting for the user's approval in Orchestrator") {
+	if !strings.Contains(stderr, "waiting for the user's approval in Delegient") {
 		t.Fatalf("stderr = %q", stderr)
 	}
 	_, stderr, err = executeCLI(t, deps, "browser", "snapshot")
@@ -1054,7 +1054,7 @@ func TestBrowserLoginOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Several saved credentials match http://localhost:4173", "i1\tDemo\talice", "i2\tDemo 2\tbob", "ao browser login --item <id>"} {
+	for _, want := range []string{"Several saved credentials match http://localhost:4173", "i1\tDemo\talice", "i2\tDemo 2\tbob", "delegient browser login --item <id>"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("output %q missing %q", out, want)
 		}

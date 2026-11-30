@@ -101,7 +101,7 @@ func TestContextualConfigValidation(t *testing.T) {
 		wantAuth     bool
 	}{
 		{name: "missing config and provider key", wantError: true, wantAuth: true},
-		{name: "provider key uses AO default config", env: map[string]string{"GEMINI_API_KEY": "key"}},
+		{name: "provider key uses Delegient default config", env: map[string]string{"GEMINI_API_KEY": "key"}},
 		{name: "relative", env: map[string]string{dockeragent.ConfigEnv: "native.yaml"}, wantError: true},
 		{name: "nonexistent", env: map[string]string{dockeragent.ConfigEnv: filepath.Join(dir, "missing.yaml")}, wantError: true},
 		{name: "directory", env: map[string]string{dockeragent.ConfigEnv: dir}, wantError: true},
@@ -340,7 +340,7 @@ func clearProviderKeys(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 }
 
-// Without AO_DOCKER_AGENT_CONFIG, AO writes a private default config for the
+// Without DELEGIENT_DOCKER_AGENT_CONFIG, AO writes a private default config for the
 // available provider and launches Docker Agent with it.
 func TestConfigureWritesDefaultConfigFromProviderKey(t *testing.T) {
 	if runtime.GOOS == "windows" {

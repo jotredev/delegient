@@ -104,7 +104,7 @@ export function createWindowComposition(options: {
 
 	// `addChildView` without an index appends on top, so a browser tab created
 	// while an overlay is open (a long-lived update notice, a dialog during an
-	// agent-driven `ao browser` action) would cover the raised shell until the
+	// agent-driven `delegient browser` action) would cover the raised shell until the
 	// overlay toggled again. Put the shell back on top whenever that happens.
 	const restackShell = (): void => {
 		if (!overlayOpen || options.mainWindow.isDestroyed?.()) return;

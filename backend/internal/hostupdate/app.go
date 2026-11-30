@@ -23,7 +23,7 @@ const (
 )
 
 // AppControl is the desktop app's command link. The action used here is
-// internal: it is not in the browser allowlist, so `ao browser` cannot send it.
+// internal: it is not in the browser allowlist, so `delegient browser` cannot send it.
 type AppControl interface {
 	Execute(ctx context.Context, sessionID domain.SessionID, action string, args map[string]interface{}) (browserruntime.Result, error)
 }
@@ -44,7 +44,7 @@ func (u *Updater) loadAppResult() {
 		return
 	}
 	u.notApplied = result.To
-	u.appErr = fmt.Sprintf("The update to %s didn't apply on that computer. Update Orchestrator there.", result.To)
+	u.appErr = fmt.Sprintf("The update to %s didn't apply on that computer. Update Delegient there.", result.To)
 }
 
 // Check asks the desktop app which version it installs next.
@@ -66,7 +66,7 @@ func (u *Updater) Check(ctx context.Context) (string, error) {
 	if err != nil || version == "" {
 		message := appError(err)
 		if errors.Is(err, context.DeadlineExceeded) {
-			message = "Orchestrator on that computer didn't say which version it installs. Try again."
+			message = "Delegient on that computer didn't say which version it installs. Try again."
 		}
 		return "", errors.New(message)
 	}
@@ -95,7 +95,7 @@ func (u *Updater) runApp(notApplied, want string) {
 		return
 	}
 	if want != "" && strings.TrimPrefix(version, "v") != strings.TrimPrefix(want, "v") {
-		u.finishApp(fmt.Sprintf("Orchestrator on that computer now installs %s, not %s. Try again.", version, want))
+		u.finishApp(fmt.Sprintf("Delegient on that computer now installs %s, not %s. Try again.", version, want))
 		return
 	}
 	data, _ := json.Marshal(appResult{From: u.version, To: version})
@@ -111,7 +111,7 @@ func (u *Updater) runApp(notApplied, want string) {
 		return
 	}
 	time.Sleep(u.restartWait)
-	u.finishApp(fmt.Sprintf("Orchestrator on that computer didn't restart to install %s.", version))
+	u.finishApp(fmt.Sprintf("Delegient on that computer didn't restart to install %s.", version))
 }
 
 func (u *Updater) finishApp(message string) {
@@ -126,11 +126,11 @@ func appError(err error) string {
 	case errors.As(err, &refused):
 		return refused.Message
 	case errors.Is(err, browserruntime.ErrUnavailable):
-		return "Orchestrator's window is closed on that computer. Open it there, then try again."
+		return "Delegient's window is closed on that computer. Open it there, then try again."
 	case errors.Is(err, context.DeadlineExceeded):
 		return "The update took longer than 25 minutes."
 	case err != nil:
 		return err.Error()
 	}
-	return "Orchestrator on that computer found no update to install."
+	return "Delegient on that computer found no update to install."
 }

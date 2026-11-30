@@ -35,11 +35,11 @@ bash "$installer" "$@"`
 ` + installerRun
 )
 
-var installerURL = "https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/setup-self-hosted.sh"
+var installerURL = "https://raw.githubusercontent.com/jotredev/delegient/main/scripts/setup-self-hosted.sh"
 
 // Start refuses with these.
 var (
-	ErrUnsupported = errors.New("this host was not installed as a self-hosted service; update Orchestrator on that computer")
+	ErrUnsupported = errors.New("this host was not installed as a self-hosted service; update Delegient on that computer")
 	ErrInProgress  = errors.New("an update is already running on this host")
 	ErrNoCheck     = errors.New("this host installs the newest release of its channel and names no version first")
 )
@@ -100,7 +100,7 @@ type Updater struct {
 // daemon on macOS, or through the service setup-self-hosted.sh installed.
 func New(version, dataDir string, app AppControl) *Updater {
 	u := &Updater{version: version, run: runCommand, getenv: os.Getenv}
-	if runtime.GOOS == "darwin" && os.Getenv("AO_OWNER") == "app" && app != nil {
+	if runtime.GOOS == "darwin" && os.Getenv("DELEGIENT_OWNER") == "app" && app != nil {
 		u.kind, u.app, u.resultPath, u.restartWait = kindApp, app, filepath.Join(dataDir, resultFile), 2*time.Minute
 		u.loadAppResult()
 		return u
@@ -134,7 +134,7 @@ func installRoot(exe string) string {
 	resources := filepath.Dir(daemonDir)
 	release := filepath.Dir(resources)
 	releases := filepath.Dir(release)
-	if filepath.Base(exe) != "ao" || filepath.Base(daemonDir) != "daemon" || filepath.Base(resources) != "resources" || filepath.Base(releases) != "releases" {
+	if filepath.Base(exe) != "delegient" || filepath.Base(daemonDir) != "daemon" || filepath.Base(resources) != "resources" || filepath.Base(releases) != "releases" {
 		return ""
 	}
 	return filepath.Dir(releases)
@@ -314,7 +314,7 @@ func (u *Updater) defaultRoot() bool {
 	if home == "" {
 		return false
 	}
-	want := filepath.Join(home, ".ao", "host")
+	want := filepath.Join(home, ".delegient", "host")
 	if resolved, err := filepath.EvalSymlinks(want); err == nil {
 		want = resolved
 	}
@@ -323,19 +323,19 @@ func (u *Updater) defaultRoot() bool {
 
 func (u *Updater) installerEnv() []string {
 	var env []string
-	for _, name := range []string{"PATH", "HOME", "AO_DATA_DIR", "AO_RUN_FILE", "AO_PORT"} {
+	for _, name := range []string{"PATH", "HOME", "DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_PORT"} {
 		if value := u.getenv(name); value != "" {
 			env = append(env, name+"="+value)
 		}
 	}
 	if !u.defaultRoot() {
-		env = append(env, "AO_HOST_INSTALL_DIR="+u.root)
+		env = append(env, "DELEGIENT_HOST_INSTALL_DIR="+u.root)
 	}
 	return env
 }
 
 func (u *Updater) installerArgs() []string {
-	args := []string{"ao-host-update", installerURL, "--upgrade"}
+	args := []string{"delegient-host-update", installerURL, "--upgrade"}
 	if strings.Contains(u.version, "-nightly.") {
 		args = append(args, "--nightly")
 	}
@@ -345,7 +345,7 @@ func (u *Updater) installerArgs() []string {
 func (u *Updater) startArgs() []string {
 	env := u.installerEnv()
 	args := make([]string, 0, 4+len(env))
-	args = append(args, "--user", "--unit="+updateUnit, "--description=Orchestrator self-hosted update", "--property=RuntimeMaxSec=30min")
+	args = append(args, "--user", "--unit="+updateUnit, "--description=Delegient self-hosted update", "--property=RuntimeMaxSec=30min")
 	for _, pair := range env {
 		args = append(args, "--setenv="+pair)
 	}

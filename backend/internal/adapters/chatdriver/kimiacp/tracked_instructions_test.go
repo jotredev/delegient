@@ -72,7 +72,7 @@ func TestKimiHandoffReachesKimiCodeWhenTheProjectCommitsItsInstructions(t *testi
 import sys,json,os
 for line in sys.stdin:
     request=json.loads(line)
-    with open(os.environ["AO_KIMI_REPRO_CAPTURE"],"a") as out:
+    with open(os.environ["DELEGIENT_KIMI_REPRO_CAPTURE"],"a") as out:
         out.write(json.dumps(request)+"\n")
     if "id" not in request: continue
     method=request.get("method")
@@ -89,7 +89,7 @@ for line in sys.stdin:
 			defer cancel()
 			driver := New(fakePlugin{binary: fake, status: ports.AgentAuthStatusAuthorized}, nil)
 			const note = "<ao-handoff-request>Earlier user: remember PINEAPPLE-42</ao-handoff-request>"
-			conv, err := driver.Start(ctx, ports.ChatStartConfig{SessionID: "kimi-repro", DataDir: t.TempDir(), WorkspacePath: workspace, Permissions: ports.PermissionModeDefault, SystemPrompt: note, Env: map[string]string{"AO_KIMI_REPRO_CAPTURE": capture}})
+			conv, err := driver.Start(ctx, ports.ChatStartConfig{SessionID: "kimi-repro", DataDir: t.TempDir(), WorkspacePath: workspace, Permissions: ports.PermissionModeDefault, SystemPrompt: note, Env: map[string]string{"DELEGIENT_KIMI_REPRO_CAPTURE": capture}})
 			if err != nil {
 				t.Fatal(err)
 			}

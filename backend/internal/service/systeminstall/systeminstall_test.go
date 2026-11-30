@@ -95,7 +95,7 @@ func (s *installJobStoreFake) InterruptActiveAgentInstallJobs(_ context.Context,
 			continue
 		}
 		record.Status = string(StatusInterrupted)
-		record.Error = "Orchestrator restarted before this job completed."
+		record.Error = "Delegient restarted before this job completed."
 		record.FinishedAt = &interruptedAt
 		record.UpdatedAt = interruptedAt
 		s.records[target] = record
@@ -889,7 +889,7 @@ func TestAgentVendorScriptInstallPreservesPlanEnvironment(t *testing.T) {
 		t.Fatalf("installer env = %v, want CONFIGURE=false", command.Env)
 	}
 	if !slices.Contains(command.Env, "NONINTERACTIVE=1") {
-		t.Fatalf("installer env = %v, want AO noninteractive environment", command.Env)
+		t.Fatalf("installer env = %v, want Delegient noninteractive environment", command.Env)
 	}
 }
 
@@ -1446,7 +1446,7 @@ func TestHarnessMaintenanceGateBlocksCodexLaunchThroughWorkerLifetime(t *testing
 
 func TestHarnessMaintenanceSeesSessionCreatedBeforeLaunchGateRelease(t *testing.T) {
 	s := newTestService("darwin", "npm")
-	// With AO_UPDATE_WHILE_RUNNING off, the update must see the new session.
+	// With DELEGIENT_UPDATE_WHILE_RUNNING off, the update must see the new session.
 	s.updateWhileRunningDisabled = true
 	// Sessions are checked once the update proves which method owns the copy.
 	s.ownsInstallation = func(context.Context, string, string, string, bool) (bool, error) { return true, nil }
@@ -2122,7 +2122,7 @@ func TestHarnessUpdateIsBlockedWhileItsReviewerRuns(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newTestService("darwin", "npm")
-			// Updates run alongside live work unless AO_UPDATE_WHILE_RUNNING is off;
+			// Updates run alongside live work unless DELEGIENT_UPDATE_WHILE_RUNNING is off;
 			// with it off a reviewer still counts as live work.
 			s.updateWhileRunningDisabled = true
 			// The worker runs Claude Code; only its reviewer uses Codex.

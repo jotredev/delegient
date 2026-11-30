@@ -35,14 +35,14 @@ func browserManaged(_ app: NSRunningApplication) -> Bool {
     if command.isRunning { command.terminate() }
     command.waitUntilExit()
     guard data.count < 65536, let text = String(data: data, encoding: .utf8), !text.isEmpty else { return true }
-    return text.contains("--remote-debugging") || text.contains("/.ao/") || text.contains("--headless")
+    return text.contains("--remote-debugging") || text.contains("/.delegient/") || text.contains("--headless")
 }
 func relaunchWakeBrowser(_ id: String) throws {
     guard let target = wakeBrowserTargets.first(where: { $0.id == id }), let url = trustedBrowser(target, strict: true) else {
         throw NSError(domain: "Select an installed, signed supported browser", code: 1)
     }
     let apps = NSWorkspace.shared.runningApplications.filter { $0.bundleIdentifier == id }
-    guard !apps.contains(where: browserManaged) else { throw NSError(domain: "AO-managed or agent browsers cannot be relaunched", code: 2) }
+    guard !apps.contains(where: browserManaged) else { throw NSError(domain: "Delegient-managed or agent browsers cannot be relaunched", code: 2) }
     for app in apps where !app.isTerminated {
         guard app.terminate() else { throw NSError(domain: "The browser declined to quit; no force quit was attempted", code: 3) }
     }

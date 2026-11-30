@@ -15,7 +15,7 @@ export interface RemoteAppUpdateDeps {
 
 function refuseUnsafe(deps: RemoteAppUpdateDeps): void {
 	if (!deps.packaged) throw new AoError("REMOTE_APP_UPDATE_NOT_PACKAGED", "Updates are only available in the installed app.");
-	if (deps.hasUnsavedDrafts()) throw new AoError("REMOTE_APP_UPDATE_UNSAVED_DRAFT", "Orchestrator on that computer has a draft that isn't saved yet. Update it there.");
+	if (deps.hasUnsavedDrafts()) throw new AoError("REMOTE_APP_UPDATE_UNSAVED_DRAFT", "Delegient on that computer has a draft that isn't saved yet. Update it there.");
 	const blocker = deps.installBlocker();
 	if (blocker) throw new AoError("REMOTE_APP_UPDATE_BLOCKED", blocker);
 }
@@ -47,7 +47,7 @@ export async function runRemoteAppUpdate(deps: RemoteAppUpdateDeps, args: Record
 	if (args.step === "install") {
 		if (typeof args.version !== "string" || !args.version) throw new AoError("REMOTE_APP_UPDATE_NO_VERSION", "No update version to install.");
 		const result = await deps.install(args.version);
-		if (result) throw new AoError("REMOTE_APP_UPDATE_VERSION_CHANGED", `Orchestrator ${result.version} is ready to install instead. Try again.`);
+		if (result) throw new AoError("REMOTE_APP_UPDATE_VERSION_CHANGED", `Delegient ${result.version} is ready to install instead. Try again.`);
 		return { version: args.version };
 	}
 	if (args.step === "check") {
@@ -70,7 +70,7 @@ export async function runRemoteAppUpdate(deps: RemoteAppUpdateDeps, args: Record
 	}
 	const version = stagedVersion(status);
 	if (!version) throw new AoError("REMOTE_APP_UPDATE_NONE_AVAILABLE", "No newer version is available for that computer.");
-	if (version === args.notApplied) throw new AoError("REMOTE_APP_UPDATE_NOT_APPLIED", `The update to ${version} didn't apply on that computer. Update Orchestrator there.`);
+	if (version === args.notApplied) throw new AoError("REMOTE_APP_UPDATE_NOT_APPLIED", `The update to ${version} didn't apply on that computer. Update Delegient there.`);
 	refuseUnsafe(deps);
 	return { version };
 }

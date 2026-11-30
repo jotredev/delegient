@@ -14,7 +14,7 @@ const HOOK_TIMEOUT_MS = 1_250
 export default {
   id: "agent-orchestrator.activity.v2",
   async setup(context) {
-    const launchID = (process.env.AO_RUNTIME_LAUNCH_ID ?? "").trim()
+    const launchID = (process.env.DELEGIENT_RUNTIME_LAUNCH_ID ?? "").trim()
     const seenSessions = new Set()
     const childSessions = new Set()
     let rootSessionID = null
@@ -25,9 +25,9 @@ export default {
     function send(event, sessionID, payload) {
       return new Promise((resolve) => {
         try {
-          const child = spawn("ao", ["hooks", "opencode-v2", event], {
+          const child = spawn("delegient", ["hooks", "opencode-v2", event], {
             cwd: context.location.directory,
-            env: { ...process.env, AO_RUNTIME_LAUNCH_ID: launchID },
+            env: { ...process.env, DELEGIENT_RUNTIME_LAUNCH_ID: launchID },
             stdio: ["pipe", "ignore", "ignore"],
           })
           const timer = setTimeout(() => child.kill(), HOOK_TIMEOUT_MS)

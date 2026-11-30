@@ -32,7 +32,7 @@ import { ComputerUseSection } from "./ComputerUseSection";
 
 type Status = Record<string, unknown>;
 
-const notInstalled: Status = { platform: "darwin", installed: false, updateAvailable: false, daemon: "unknown", imageDirectory: "/Users/me/.ao/data/computer-use" };
+const notInstalled: Status = { platform: "darwin", installed: false, updateAvailable: false, daemon: "unknown", imageDirectory: "/Users/me/.delegient/data/computer-use" };
 const installed: Status = {
 	platform: "darwin",
 	installed: true,
@@ -42,7 +42,7 @@ const installed: Status = {
 	updateAvailable: false,
 	daemon: "running",
 	permissions: { accessibility: "granted", screenRecording: "granted", granting: false },
-	imageDirectory: "/Users/me/.ao/data/computer-use",
+	imageDirectory: "/Users/me/.delegient/data/computer-use",
 };
 
 function daemon({ status, job = { target: "cua-driver", status: "idle", command: "/bin/bash <downloaded from https://cua.ai/driver/install.sh>" } }: { status: () => Status; job?: Record<string, unknown> | (() => Record<string, unknown>) }) {
@@ -77,15 +77,15 @@ beforeEach(() => {
 	delete document.documentElement.dataset.aoPlatform;
 });
 
-describe("Orchestrator's own permissions", () => {
-	const appGear = () => screen.findByRole("button", { name: "Open Orchestrator's permissions in System Settings" });
+describe("Delegient's own permissions", () => {
+	const appGear = () => screen.findByRole("button", { name: "Open Delegient's permissions in System Settings" });
 
 	it("are not shown off macOS", async () => {
 		daemon({ status: () => installed });
 		renderSection();
 		expect(await screen.findByText("Installed")).toBeInTheDocument();
 		expect(screen.queryByText("Native computer use")).not.toBeInTheDocument();
-		expect(screen.queryByText("Grant macOS permissions to Orchestrator")).not.toBeInTheDocument();
+		expect(screen.queryByText("Grant macOS permissions to Delegient")).not.toBeInTheDocument();
 		expect(bridgeMocks.getAppPrivacy).not.toHaveBeenCalled();
 	});
 
@@ -96,7 +96,7 @@ describe("Orchestrator's own permissions", () => {
 		renderSection();
 
 		expect(await screen.findByText("Native computer use")).toBeInTheDocument();
-		expect(await screen.findByText("Grant macOS permissions to Orchestrator")).toBeInTheDocument();
+		expect(await screen.findByText("Grant macOS permissions to Delegient")).toBeInTheDocument();
 		await userEvent.click(await appGear());
 		expect(bridgeMocks.requestAppPrivacy).not.toHaveBeenCalled();
 		expect(bridgeMocks.showPrivacyGuide).toHaveBeenCalledWith(expect.objectContaining({
@@ -106,7 +106,7 @@ describe("Orchestrator's own permissions", () => {
 		}));
 	});
 
-	it("asks macOS for missing grants, docks the guide on Orchestrator's missing pane, and follows the grants", async () => {
+	it("asks macOS for missing grants, docks the guide on Delegient's missing pane, and follows the grants", async () => {
 		document.documentElement.dataset.aoPlatform = "darwin";
 		daemon({ status: () => notInstalled });
 		let grants = { accessibility: false, screenRecording: false };
@@ -121,7 +121,7 @@ describe("Orchestrator's own permissions", () => {
 			target: "orchestrator",
 			pane: "screenRecording",
 			granted: { accessibility: true, screenRecording: false },
-			text: expect.objectContaining({ drag: "Drag Orchestrator into the list above", allowed: "Orchestrator is allowed here" }),
+			text: expect.objectContaining({ drag: "Drag Delegient into the list above", allowed: "Delegient is allowed here" }),
 		}));
 
 		grants = { accessibility: true, screenRecording: true };
@@ -193,7 +193,7 @@ describe("Orchestrator's own permissions", () => {
 		const alert = await screen.findByRole("alert");
 		expect(alert).toHaveTextContent("System Settings did not open");
 		// Below the native section's row, so it reads as that section's error.
-		expect(screen.getByText("Grant macOS permissions to Orchestrator").compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(screen.getByText("Grant macOS permissions to Delegient").compareDocumentPosition(alert) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it("keep Cua Driver's failures under Cua Driver, above their section", async () => {
@@ -213,7 +213,7 @@ describe("Orchestrator's own permissions", () => {
 		document.documentElement.dataset.aoPlatform = "darwin";
 		daemon({ status: () => notInstalled });
 		renderSection();
-		expect(await screen.findByText("Could not check Orchestrator's permissions.")).toBeInTheDocument();
+		expect(await screen.findByText("Could not check Delegient's permissions.")).toBeInTheDocument();
 		expect(await appGear()).toBeDisabled();
 	});
 });
@@ -225,7 +225,7 @@ describe("ComputerUseSection", () => {
 		renderSection();
 
 		const install = await screen.findByRole("button", { name: "Install · Official installer" });
-		expect(screen.getByText("Powers Orchestrator's computer use tools, so agents in chat sessions can see the screen and operate desktop apps.")).toBeInTheDocument();
+		expect(screen.getByText("Powers Delegient's computer use tools, so agents in chat sessions can see the screen and operate desktop apps.")).toBeInTheDocument();
 		expect(screen.queryByText("Background service")).not.toBeInTheDocument();
 
 		await userEvent.click(install);
@@ -346,7 +346,7 @@ describe("ComputerUseSection", () => {
 		await waitFor(() => expect(bridgeMocks.updatePrivacyGuide).toHaveBeenCalledWith("cuaDriver", { accessibility: true, screenRecording: true }));
 	});
 
-	it("sends AO's resolved theme, not the OS appearance", async () => {
+	it("sends Delegient's resolved theme, not the OS appearance", async () => {
 		daemon({ status: () => installed });
 		renderSection();
 
@@ -393,7 +393,7 @@ describe("ComputerUseSection", () => {
 		delete document.documentElement.dataset.aoPlatform;
 	});
 
-	it("hands over the command when AO cannot run the installer here", async () => {
+	it("hands over the command when Delegient cannot run the installer here", async () => {
 		const writeText = vi.fn().mockResolvedValue(undefined);
 		Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 		daemon({ status: () => ({ ...notInstalled, platform: "linux" }), job: { target: "cua-driver", status: "unsupported", command: "curl -fsSL https://cua.ai/driver/install.sh | bash", error: "bash was not found on PATH. Copy the install command and run it in a terminal, or follow https://cua.ai/docs/how-to-guides/driver/install." } });
@@ -404,7 +404,7 @@ describe("ComputerUseSection", () => {
 		expect(writeText).toHaveBeenCalledWith("curl -fsSL https://cua.ai/driver/install.sh | bash");
 	});
 
-	it("hands over the command for an update AO cannot run here", async () => {
+	it("hands over the command for an update Delegient cannot run here", async () => {
 		const writeText = vi.fn().mockResolvedValue(undefined);
 		Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 		const unsupported = { target: "cua-driver", status: "unsupported", command: "curl -fsSL https://cua.ai/driver/install.sh | bash", error: "bash was not found on PATH." };

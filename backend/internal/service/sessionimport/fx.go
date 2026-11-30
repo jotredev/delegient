@@ -150,8 +150,8 @@ func readFXTranscript(ctx context.Context, root string, paths ...string) (transc
 	add := func(role, text string, at time.Time) {
 		if role == "user" {
 			text = codexPrompt(text)
-			if i := strings.Index(text, "## AO Task\n"); strings.HasPrefix(text, "## AO Standing Instructions") && i >= 0 {
-				text = strings.TrimSpace(text[i+len("## AO Task\n"):])
+			if i := strings.Index(text, "## Delegient Task\n"); strings.HasPrefix(text, "## Delegient Standing Instructions") && i >= 0 {
+				text = strings.TrimSpace(text[i+len("## Delegient Task\n"):])
 			}
 		}
 		if strings.Contains(text, omittedText) {

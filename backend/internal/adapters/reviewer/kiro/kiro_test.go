@@ -16,7 +16,7 @@ import (
 func TestReviewCommandBuildsReadOnlyInteractiveTUI(t *testing.T) {
 	promptRoot := t.TempDir()
 	systemPath := filepath.Join(promptRoot, "system.md")
-	if err := os.WriteFile(systemPath, []byte("AO reviewer role\n"), 0o600); err != nil {
+	if err := os.WriteFile(systemPath, []byte("Delegient reviewer role\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	r := &Reviewer{resolveBinary: func(context.Context) (string, error) { return "kiro-cli", nil }}
@@ -44,7 +44,7 @@ func TestReviewCommandBuildsReadOnlyInteractiveTUI(t *testing.T) {
 		t.Fatalf("initial message = %q", spec.InitialMessage)
 	}
 	if spec.WorkingDirectory == "" || spec.WorkingDirectory == "/worktrees/worker-1" || !strings.HasPrefix(spec.WorkingDirectory, promptRoot) {
-		t.Fatalf("working directory = %q, want AO-owned directory", spec.WorkingDirectory)
+		t.Fatalf("working directory = %q, want Delegient-owned directory", spec.WorkingDirectory)
 	}
 
 	data, err := os.ReadFile(filepath.Join(spec.WorkingDirectory, ".kiro", "agents", reviewerAgentName+".json"))
@@ -110,7 +110,7 @@ func TestReviewCommandPreflightDoesNotCreateConfig(t *testing.T) {
 func TestReviewCommandPassesCheckedEffort(t *testing.T) {
 	promptRoot := t.TempDir()
 	systemPath := filepath.Join(promptRoot, "system.md")
-	if err := os.WriteFile(systemPath, []byte("AO reviewer role\n"), 0o600); err != nil {
+	if err := os.WriteFile(systemPath, []byte("Delegient reviewer role\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	argv := func(t *testing.T, effort string, probe func(context.Context, string) (bool, bool, string)) []string {
@@ -173,8 +173,8 @@ func TestSubmitPolicy(t *testing.T) {
 	patterns := shellAllowedCommands(ports.ReviewInvocation{WorkerSessionID: "w1"})
 	for command, want := range map[string]bool{
 		"printf '%s' 'e30=' | base64 --decode | gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id'": true,
-		"printf '%s' 'b2s=' | base64 -D | ao review submit --session w1 --run r --verdict approved --body -":         true,
-		"printf '%s' 'e30=' | base64 --decode | ao review submit --session w1 --reviews -":                           false,
+		"printf '%s' 'b2s=' | base64 -D | delegient review submit --session w1 --run r --verdict approved --body -":  true,
+		"printf '%s' 'e30=' | base64 --decode | delegient review submit --session w1 --reviews -":                    false,
 	} {
 		allowed := false
 		for _, pattern := range patterns {

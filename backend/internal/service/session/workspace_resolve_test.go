@@ -43,7 +43,7 @@ func TestResolveWorkspacePathClassifiesPaths(t *testing.T) {
 	}{
 		{"absolute file in worktree", filepath.Join(workspace, "src", "app.ts"), WorkspacePathKindWorkspace, "src/app.ts"},
 		{"symlink-resolved spelling of the worktree", filepath.Join(resolvedWorkspace, "src", "app.ts"), WorkspacePathKindWorkspace, "src/app.ts"},
-		{"file that does not exist yet", filepath.Join(workspace, ".ao", "attachments", "new.png"), WorkspacePathKindWorkspace, ".ao/attachments/new.png"},
+		{"file that does not exist yet", filepath.Join(workspace, ".delegient", "attachments", "new.png"), WorkspacePathKindWorkspace, ".delegient/attachments/new.png"},
 		{"relative path passes through cleaned", "./src/app.ts", WorkspacePathKindWorkspace, "src/app.ts"},
 		{"artifact file", filepath.Join(artifacts, "report.md"), WorkspacePathKindArtifact, "report.md"},
 		{"sibling sharing the root as a string prefix", workspace + "-2/app.ts", WorkspacePathKindOutside, ""},

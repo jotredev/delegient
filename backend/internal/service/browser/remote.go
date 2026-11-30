@@ -22,7 +22,7 @@ type RemoteResponse struct {
 }
 
 // RemoteBrowser forwards raw agent-browser commands to the host's own
-// browser service (AO_AGENT_BROWSER_URL), holding its token.
+// browser service (DELEGIENT_AGENT_BROWSER_URL), holding its token.
 type RemoteBrowser interface {
 	Forward(ctx context.Context, args []string, files map[string]string) (RemoteResponse, error)
 }
@@ -413,11 +413,11 @@ func (s *Service) remotePreflight(ctx context.Context, sessionID domain.SessionI
 		if identified && partial && !verdict.NeedsApproval {
 			verdict = approval.Verdict{NeedsApproval: true, Category: approval.CategoryScript,
 				Summary: summary,
-				Reason:  "Orchestrator could not read the form this element belongs to, so it asks first."}
+				Reason:  "Delegient could not read the form this element belongs to, so it asks first."}
 		} else if !identified {
 			verdict = approval.Verdict{NeedsApproval: true, Category: approval.CategoryScript,
 				Summary: summary,
-				Reason:  "Orchestrator could not identify the element this acts on, so it asks first."}
+				Reason:  "Delegient could not identify the element this acts on, so it asks first."}
 		}
 	} else {
 		reason := "This runs JavaScript in the page, which can do anything the page can, including pay or send."
@@ -425,7 +425,7 @@ func (s *Service) remotePreflight(ctx context.Context, sessionID domain.SessionI
 		case gate.action == "dialog":
 			reason = "Accepting the page's dialog lets the page carry on with what it asked to confirm."
 		case !runsScript(gate.action):
-			reason = "Orchestrator cannot tell in advance what this command does on the page, so it asks first."
+			reason = "Delegient cannot tell in advance what this command does on the page, so it asks first."
 		}
 		verdict = approval.Verdict{NeedsApproval: true, Category: approval.CategoryScript,
 			Summary: summary, Reason: reason}

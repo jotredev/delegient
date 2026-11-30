@@ -4,12 +4,12 @@ This repository is edited by humans and by coding agents. Both need to know two
 things quickly: which document describes a given concern, and which artifact is
 the **source of truth** for it when documents disagree.
 
-AO's documentation has two layers. They grew organically; this page names them
+Delegient's documentation has two layers. They grew organically; this page names them
 so the split is intentional rather than incidental.
 
 | Layer                     | Audience                      | Examples                                                        | How it stays correct                                    |
 | ------------------------- | ----------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
-| Human-facing docs         | Contributors, users           | `README.md`, `CONTRIBUTING.md`, `docs/`, https://docs.orchestrator.inc | Review. Prose describes code; it can lag behind it.     |
+| Human-facing docs         | Contributors, users           | `README.md`, `CONTRIBUTING.md`, `docs/`, `frontend/src/docs`   | Review. Prose describes code; it can lag behind it.     |
 | Machine-readable contract | Coding agents, CI, generators | `openapi.yaml`, `AGENTS.md`, `skills/`, sqlc `gen/`             | Generated from source and/or checked by CI drift gates. |
 
 The rule of thumb: **if an artifact in the contract layer disagrees with prose,
@@ -30,7 +30,7 @@ being listed in the contract layer does not make their prose drift-proof.
 | [docs/STATUS.md](STATUS.md)                                 | What ships on `main` today and what is in flight.                            |
 | [docs/documentation-coverage.md](documentation-coverage.md) | Public-manual coverage, release baseline, and unverified hands-on paths.     |
 | [docs/adr/](adr/)                                           | Architecture decision records: why a boundary exists, not just what it is.   |
-| https://docs.orchestrator.inc                                          | Published product documentation for end users.                               |
+| `frontend/src/docs`                                                | Published product documentation for end users.                               |
 | [frontend/src/docs/content/](../frontend/src/docs/content/)  | MDX sources for the public manual; `meta.json` files preserve navigation and order. |
 
 These documents explain intent and rationale. They are reviewed by people and
@@ -55,7 +55,7 @@ records those limits and any post-release differences.
 | `frontend/src/api/schema.ts`                                           | Typed client the frontend uses to talk to the daemon                    | `openapi.yaml` via `npm run api:ts`                                                                                    | `codegen-drift` job in `.github/workflows/go.yml` regenerates and fails on `git diff`                                                                                    |
 | `backend/internal/storage/sqlite/gen/`                                 | Query/DTO code for SQLite storage                                       | `backend/internal/storage/sqlite/queries/*` + migrations via `npm run sqlc`                                            | `codegen-drift` job in `.github/workflows/go.yml`                                                                                                                        |
 | [AGENTS.md](../AGENTS.md)                                              | Agent operating contract: repo layout, commands, hard rules, PR hygiene | Hand-written; `CLAUDE.md` is a pointer to it                                                                           | Not machine-checked. The hard rules it names are enforced by tests (for example loopback-only routing, status derivation) rather than by a doc gate.                     |
-| `backend/internal/skillassets/using-ao/`                               | The `ao` CLI catalog installed into agent workspaces                    | Hand-written Markdown with YAML frontmatter, embedded in the binary                                                    | `TestEmbeddedSkillFrontmatterIsValidYAML` and sibling tests in `backend/internal/skillassets`                                                                            |
+| `backend/internal/skillassets/using-ao/`                               | The `delegient` CLI catalog installed into agent workspaces                    | Hand-written Markdown with YAML frontmatter, embedded in the binary                                                    | `TestEmbeddedSkillFrontmatterIsValidYAML` and sibling tests in `backend/internal/skillassets`                                                                            |
 | `MobileAPIVersion` in `backend/internal/httpd/controllers/identity.go` | Contract version negotiated by the mobile client                        | Go constant                                                                                                            | Bump rule documented in the constant's comment and `docs/adr/0003-unauthenticated-identity-probe.md`                                                                     |
 | `ao <command> --help`                                                  | Authoritative flag list for every CLI command                           | Cobra command definitions in `backend/internal/cli/`                                                                   | Table tests in `backend/internal/cli/*_test.go`                                                                                                                          |
 
@@ -72,17 +72,17 @@ covered by tests rather than a generator. See "API contract changes" in
   commit `gen/`. Never hand-edit `gen/` or already-merged migrations.
 - **Changing a hard rule or boundary**: update `AGENTS.md` in the same PR, and
   add an ADR under `docs/adr/` when the rule is a decision that needs rationale.
-- **Changing `ao` CLI behavior**: update the command, its table test, and the
+- **Changing `delegient` CLI behavior**: update the command, its table test, and the
   matching page under `backend/internal/skillassets/using-ao/commands/`.
 - **Changing prose only**: fine, but if the prose describes a contract artifact,
   re-read that artifact first. Prose follows the contract, not the reverse.
 
 ## Where to add new documentation
 
-- A user needs it to use the product: https://docs.orchestrator.inc (source under
+- A user needs it to use the product: the docs site (source under
   `frontend/src/docs/content/`).
 - A contributor needs it to change the code: `docs/`, and add a row to
   [docs/README.md](README.md).
 - An agent needs it to operate safely in the repo: `AGENTS.md`.
-- An agent needs it to use the `ao` CLI at runtime: `backend/internal/skillassets/using-ao/`.
+- An agent needs it to use the `delegient` CLI at runtime: `backend/internal/skillassets/using-ao/`.
 - It is a decision with trade-offs: `docs/adr/`.

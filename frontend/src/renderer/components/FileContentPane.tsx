@@ -44,7 +44,7 @@ import { ReadOnlyFileView } from "./ReadOnlyFileView";
 import { FileMediaPreview } from "./FileMediaPreview";
 import { WorkspaceEntryIcon } from "./WorkspaceEntryIcon";
 import { AoDiffFile } from "./diffs/AoDiffFile";
-import { AO_PIERRE_FILES_REVIEW_CSS } from "./diffs/pierreTheme";
+import { DELEGIENT_PIERRE_FILES_REVIEW_CSS } from "./diffs/pierreTheme";
 import { AppBrowserLinkContext } from "./AppLink";
 import { BrowserIcon } from "./icons";
 import { Button } from "./ui/button";
@@ -643,7 +643,7 @@ export function FileContentPane({
 						source={source}
 						// Files panel preview: the compact toolbar already shows the name
 						// and counts, and its filler gutters sit on the canvas.
-						extraCSS={AO_PIERRE_FILES_REVIEW_CSS}
+						extraCSS={DELEGIENT_PIERRE_FILES_REVIEW_CSS}
 						hideFileHeader
 					/>
 				) : effectiveMode === "rendered" && renderedAvailable ? (

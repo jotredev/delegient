@@ -28,8 +28,8 @@ type activityCapture struct {
 }
 
 func TestClaudeSubmissionContextMatchesDurableNonce(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "qa-1")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-1")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -62,8 +62,8 @@ func TestClaudeSubmissionContextMatchesDurableNonce(t *testing.T) {
 }
 
 func TestClaudeHookReportsNativeEntrypoint(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "qa-1")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-1")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -96,8 +96,8 @@ func TestClaudeHookReportsNativeEntrypoint(t *testing.T) {
 }
 
 func TestClaudeHookReportsItsProcess(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "qa-1")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-1")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -130,8 +130,8 @@ func TestClaudeHookReportsItsProcess(t *testing.T) {
 }
 
 func TestClaudeSubmissionRetryReusesContextNonce(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "qa-1")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-1")
 	cfg := setConfigEnv(t)
 	var requests []setActivityAPIRequest
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -251,7 +251,7 @@ func capturedState(t *testing.T, capture *activityCapture) string {
 }
 
 func TestHooks_ReportsUsageTranscriptMetadata(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	t.Setenv("ANTHROPIC_BASE_URL", "")
 	t.Setenv("CLAUDE_CODE_USE_BEDROCK", "")
 	t.Setenv("CLAUDE_CODE_USE_VERTEX", "")
@@ -354,9 +354,9 @@ func capturedAgentSessionID(t *testing.T, capture *activityCapture) string {
 }
 
 func TestHooks_ReviewerRoutesToReviewActivity(t *testing.T) {
-	t.Setenv("AO_REVIEW_SESSION_ID", "review-7")
-	t.Setenv("AO_REVIEW_WORKER_SESSION_ID", "worker-7")
-	t.Setenv("AO_REVIEW_HARNESS", "codex")
+	t.Setenv("DELEGIENT_REVIEW_SESSION_ID", "review-7")
+	t.Setenv("DELEGIENT_REVIEW_WORKER_SESSION_ID", "worker-7")
+	t.Setenv("DELEGIENT_REVIEW_HARNESS", "codex")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true,"reviewSessionId":"review-7"}`)
 	writeRunFileFor(t, cfg, srv)
@@ -386,8 +386,8 @@ func TestHooks_ClineReviewerUsesResumableIDs(t *testing.T) {
 		{"legacy ID", `{"taskResume":{"taskMetadata":{"ulid":"native-legacy"}}}`, "native-legacy"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_REVIEW_SESSION_ID", "review-7")
-			t.Setenv("AO_REVIEW_HARNESS", "cline")
+			t.Setenv("DELEGIENT_REVIEW_SESSION_ID", "review-7")
+			t.Setenv("DELEGIENT_REVIEW_HARNESS", "cline")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -410,9 +410,9 @@ func TestHooks_ClineReviewerUsesResumableIDs(t *testing.T) {
 }
 
 func TestHooks_ReviewerActivityOmitsToolCorrelationFields(t *testing.T) {
-	t.Setenv("AO_REVIEW_SESSION_ID", "review-7")
-	t.Setenv("AO_REVIEW_WORKER_SESSION_ID", "worker-7")
-	t.Setenv("AO_REVIEW_HARNESS", "claude-code")
+	t.Setenv("DELEGIENT_REVIEW_SESSION_ID", "review-7")
+	t.Setenv("DELEGIENT_REVIEW_WORKER_SESSION_ID", "worker-7")
+	t.Setenv("DELEGIENT_REVIEW_HARNESS", "claude-code")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true,"reviewSessionId":"review-7"}`)
 	writeRunFileFor(t, cfg, srv)
@@ -440,13 +440,13 @@ func TestHooks_ReviewerActivityOmitsToolCorrelationFields(t *testing.T) {
 }
 
 func TestHooks_MemcodeReportsSessionChangesAfterRestore(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_MEMCODE_INTERACTIVE_RESTORE", "1")
-	t.Setenv("AO_MEMCODE_RESTORE_TARGET", "sess_a0a0a0a0")
-	t.Setenv("AO_MEMCODE_SESSION", "ao-7")
-	t.Setenv("AO_MEMCODE_GENERATION", "launch-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_MEMCODE_INTERACTIVE_RESTORE", "1")
+	t.Setenv("DELEGIENT_MEMCODE_RESTORE_TARGET", "sess_a0a0a0a0")
+	t.Setenv("DELEGIENT_MEMCODE_SESSION", "ao-7")
+	t.Setenv("DELEGIENT_MEMCODE_GENERATION", "launch-1")
 	data := t.TempDir()
-	t.Setenv("AO_MEMCODE_DATA_DIR", data)
+	t.Setenv("DELEGIENT_MEMCODE_DATA_DIR", data)
 	instructions := filepath.Join(data, "agent-launches", "memcode", "ao-7")
 	if err := os.MkdirAll(instructions, 0o700); err != nil {
 		t.Fatal(err)
@@ -478,9 +478,9 @@ func TestHooks_MemcodeReportsSessionChangesAfterRestore(t *testing.T) {
 }
 
 func TestHooks_ReviewerRoutingTakesPrecedenceOverWorkerSession(t *testing.T) {
-	t.Setenv("AO_REVIEW_SESSION_ID", "review-7")
-	t.Setenv("AO_REVIEW_WORKER_SESSION_ID", "worker-context-only")
-	t.Setenv("AO_SESSION_ID", "worker-7")
+	t.Setenv("DELEGIENT_REVIEW_SESSION_ID", "review-7")
+	t.Setenv("DELEGIENT_REVIEW_WORKER_SESSION_ID", "worker-context-only")
+	t.Setenv("DELEGIENT_SESSION_ID", "worker-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -498,8 +498,8 @@ func TestHooks_ReviewerRoutingTakesPrecedenceOverWorkerSession(t *testing.T) {
 }
 
 func TestHooks_ReviewWorkerSessionIDDoesNotRouteWithoutReviewSessionID(t *testing.T) {
-	t.Setenv("AO_REVIEW_WORKER_SESSION_ID", "worker-context-only")
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_REVIEW_WORKER_SESSION_ID", "worker-context-only")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -517,7 +517,7 @@ func TestHooks_ReviewWorkerSessionIDDoesNotRouteWithoutReviewSessionID(t *testin
 }
 
 func TestHooks_NotificationReportsBlocked(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true,"sessionId":"ao-7","state":"blocked"}`)
 	writeRunFileFor(t, cfg, srv)
@@ -538,7 +538,7 @@ func TestHooks_NotificationReportsBlocked(t *testing.T) {
 }
 
 func TestHooks_AiderNotificationDoesNotReadInheritedStdin(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -568,7 +568,7 @@ func TestHooks_AiderNotificationDoesNotReadInheritedStdin(t *testing.T) {
 }
 
 func TestHooks_IdlePromptReportsIdle(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true,"sessionId":"ao-7","state":"idle"}`)
 	writeRunFileFor(t, cfg, srv)
@@ -586,7 +586,7 @@ func TestHooks_IdlePromptReportsIdle(t *testing.T) {
 }
 
 func TestHooks_DottedProjectSessionIDReportsActivity(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "acme.dev-2")
+	t.Setenv("DELEGIENT_SESSION_ID", "acme.dev-2")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -604,7 +604,7 @@ func TestHooks_DottedProjectSessionIDReportsActivity(t *testing.T) {
 }
 
 func TestHooks_SessionEndReportsExited(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -622,8 +622,8 @@ func TestHooks_SessionEndReportsExited(t *testing.T) {
 }
 
 func TestHooks_ThreadsRuntimeLaunchID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -645,7 +645,7 @@ func TestHooks_ThreadsRuntimeLaunchID(t *testing.T) {
 }
 
 func TestHooks_PayloadLaunchIDFallbackWhenEnvUnset(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -670,7 +670,7 @@ func TestHooks_PayloadLaunchIDFallbackWhenEnvUnset(t *testing.T) {
 }
 
 func TestHooks_StopReportsIdle(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -692,7 +692,7 @@ func TestHooks_StopReportsIdle(t *testing.T) {
 // lifecycle treats it as a turn boundary, and must not certify the error text
 // as the turn's assistant answer.
 func TestHooks_ClaudeStopFailureReportsIdle(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -721,7 +721,7 @@ func TestHooks_ClaudeStopFailureReportsIdle(t *testing.T) {
 // API key ends the turn and Kimi returns to its prompt (#3387). It must report
 // idle as a turn boundary without recording the error as the turn's answer.
 func TestHooks_KimiStopFailureReportsIdle(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -757,7 +757,7 @@ func TestHooks_KimiSubagentHooksReachLifecycle(t *testing.T) {
 		"subagent-stop":  `{"hook_event_name":"SubagentStop","session_id":"kimi-native-1","session_title":"Map the importer","client_type":"kimi_code_cli","cwd":"/work","agent_name":"explore","response":"Found it"}`,
 	} {
 		t.Run(event, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -783,8 +783,8 @@ func TestHooks_KimiSubagentHooksReachLifecycle(t *testing.T) {
 }
 
 func TestHooks_ClaudeStopCarriesRunningSubagents(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -847,8 +847,8 @@ func TestHooks_ClaudeStopCarriesRunningSubagents(t *testing.T) {
 }
 
 func TestHooks_ClaudeSubagentIdentityDoesNotBecomeMainConversation(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -871,8 +871,8 @@ func TestHooks_ClaudeSubagentIdentityDoesNotBecomeMainConversation(t *testing.T)
 }
 
 func TestHooks_CodexSubagentEventsCarryChildIdentity(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -896,8 +896,8 @@ func TestHooks_CodexSubagentEventsCarryChildIdentity(t *testing.T) {
 }
 
 func TestHooks_CodexSpawnToolResultCarriesProvisionalChild(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -930,8 +930,8 @@ func TestHooks_CodexSpawnToolResultCarriesProvisionalChild(t *testing.T) {
 }
 
 func TestHooks_StopReportsOnlyMainAssistantCheckpoint(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -965,7 +965,7 @@ func TestHooks_StopReportsOnlyMainAssistantCheckpoint(t *testing.T) {
 }
 
 func TestHooks_ContinueStopReportsClaudeCompatibleConversationFacts(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -988,8 +988,8 @@ func TestHooks_ContinueStopReportsClaudeCompatibleConversationFacts(t *testing.T
 }
 
 func TestHooks_CodexStopDoesNotReportClaudeAssistantCheckpoint(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1012,8 +1012,8 @@ func TestHooks_CodexStopDoesNotReportClaudeAssistantCheckpoint(t *testing.T) {
 }
 
 func TestHooks_UserPromptSubmitReportsOnlyMainUserCheckpoint(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1216,8 +1216,8 @@ func TestHookConversationFactsRejectsInvalidReportPastes(t *testing.T) {
 }
 
 func TestHooks_SubagentStopCannotReportMainConversationCheckpoint(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1240,8 +1240,8 @@ func TestHooks_SubagentStopCannotReportMainConversationCheckpoint(t *testing.T) 
 }
 
 func TestHooks_InternalHandoffStopCannotReportAssistantCheckpoint(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1264,14 +1264,14 @@ func TestHooks_InternalHandoffStopCannotReportAssistantCheckpoint(t *testing.T) 
 }
 
 func TestHooks_InternalContinuationStopCannotReportConversationCheckpoint(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-3")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
 
-	prompt := "AO transferred the previous agent's context in hidden system instructions. Continue a clear, safe, already-authorized unfinished action; otherwise, acknowledge the current objective and wait for the user."
-	payload := `{"session_id":"native-main","prompt":` + mustJSONString(t, prompt) + `,"last_assistant_message":"AO continuation acknowledged","transcript_path":"/tmp/provider/session.jsonl"}`
+	prompt := "Delegient transferred the previous agent's context in hidden system instructions. Continue a clear, safe, already-authorized unfinished action; otherwise, acknowledge the current objective and wait for the user."
+	payload := `{"session_id":"native-main","prompt":` + mustJSONString(t, prompt) + `,"last_assistant_message":"Delegient continuation acknowledged","transcript_path":"/tmp/provider/session.jsonl"}`
 	_, _, err := executeCLI(t, Deps{
 		In:           strings.NewReader(payload),
 		ProcessAlive: func(int) bool { return true },
@@ -1311,7 +1311,7 @@ func TestHookConversationFactsTrustsOnlyDocumentedClaudeStopAssistantField(t *te
 }
 
 func TestHooks_NonSwitchingHarnessDoesNotReportConversationFacts(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1370,7 +1370,7 @@ func TestHookConversationFactsExcludesAOCoordinationUserTurns(t *testing.T) {
 	for _, prompt := range []string{
 		"<ao-handoff-request>\nprepare context",
 		"<ao-handoff-request switch-id=\"switch-1\">\nprepare context",
-		"AO transferred the previous agent's context in hidden system instructions. Continue the unfinished action.",
+		"Delegient transferred the previous agent's context in hidden system instructions. Continue the unfinished action.",
 	} {
 		got := hookConversationFacts(domain.HarnessClaudeCode, "user-prompt-submit", []byte(`{"prompt":`+mustJSONString(t, prompt)+`,"lastAssistantMessage":"ok"}`))
 		if got.LatestUserPrompt != "" {
@@ -1437,7 +1437,7 @@ func TestHookAgentSessionIDPrefersClineDurableRootSession(t *testing.T) {
 }
 
 func TestHooksClineReportsDurableRootSession(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1471,7 +1471,7 @@ func TestHookAgentSessionIDReadsClineTaskID(t *testing.T) {
 }
 
 func TestHooks_ClineSessionStartIgnoresTaskID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1492,7 +1492,7 @@ func TestHooks_ClineSessionStartIgnoresTaskID(t *testing.T) {
 }
 
 func TestHooks_SessionStartReportsNativeSessionIDWithoutActivity(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1513,7 +1513,7 @@ func TestHooks_SessionStartReportsNativeSessionIDWithoutActivity(t *testing.T) {
 }
 
 func TestHooks_ActivityAlsoReportsNativeSessionID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1534,7 +1534,7 @@ func TestHooks_ActivityAlsoReportsNativeSessionID(t *testing.T) {
 }
 
 func TestHooks_UnknownAgentCannotReportNativeSessionID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1555,7 +1555,7 @@ func TestHooks_ClaudeCodePermissionRequestReportsBlocked(t *testing.T) {
 	// claude-code installs the pre/post-tool-use trio, so a permission-request
 	// blocked state can be correlated and cleared — it is the one harness that
 	// reports blocked.
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1575,7 +1575,7 @@ func TestHooks_ClaudeCodePermissionRequestReportsBlocked(t *testing.T) {
 func TestHooks_PostToolUseCarriesCorrelationFields(t *testing.T) {
 	// Tool-use signals must carry the event and the native tool identity so
 	// lifecycle can clear a stale blocked only on the approved tool's post.
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1598,7 +1598,7 @@ func TestHooks_PostToolUseCarriesCorrelationFields(t *testing.T) {
 func TestHooks_ClineTaskIDDoesNotBecomeAgentSessionID(t *testing.T) {
 	for _, payload := range []string{`{"taskId":"conv_123"}`, `{"task_id":"conv_123"}`, `{"session_id":"conv_123"}`} {
 		t.Run(payload, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -1621,7 +1621,7 @@ func TestHooks_ClineTaskIDDoesNotBecomeAgentSessionID(t *testing.T) {
 }
 
 func TestHooks_ClineTaskStartCarriesAgentSessionID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1651,7 +1651,7 @@ func TestHooks_EventWithoutToolIdentityOmitsIt(t *testing.T) {
 	// Adapters whose payloads carry no tool fields (codex permission-request
 	// payload here has tool_name only) still tag the event; missing identity
 	// fields stay empty rather than inventing values.
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1672,7 +1672,7 @@ func TestHooks_EventWithoutToolIdentityOmitsIt(t *testing.T) {
 }
 
 func TestHooks_OpenCodeUserPromptReportsActive(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1690,7 +1690,7 @@ func TestHooks_OpenCodeUserPromptReportsActive(t *testing.T) {
 }
 
 func TestHooks_CodexSessionStartReportsAgentSessionID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1714,7 +1714,7 @@ func TestHooks_CodexSessionStartReportsAgentSessionID(t *testing.T) {
 }
 
 func TestHooks_PiSessionStartReportsUsageTranscriptPath(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1740,7 +1740,7 @@ func TestHooks_PiSessionStartReportsUsageTranscriptPath(t *testing.T) {
 }
 
 func TestHooks_CodexBlankSessionIDIsIgnored(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1758,7 +1758,7 @@ func TestHooks_CodexBlankSessionIDIsIgnored(t *testing.T) {
 }
 
 func TestHooks_ClaudeCodeSessionStartReportsAgentSessionID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1782,7 +1782,7 @@ func TestHooks_ClaudeCodeSessionStartReportsAgentSessionID(t *testing.T) {
 }
 
 func TestHooks_ClaudeCodeBlankSessionIDIsIgnored(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1802,7 +1802,7 @@ func TestHooks_ClaudeCodeBlankSessionIDIsIgnored(t *testing.T) {
 func TestHooks_ClaudeCompatibleSessionStartReportsAgentSessionID(t *testing.T) {
 	for _, agent := range []string{"grok", "muse"} {
 		t.Run(agent, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -1828,7 +1828,7 @@ func TestHooks_ClaudeCompatibleSessionStartReportsAgentSessionID(t *testing.T) {
 }
 
 func TestHooks_MuseUserPromptReportsActive(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1854,7 +1854,7 @@ func TestHooks_MuseUserPromptReportsActive(t *testing.T) {
 func TestHooks_KimiMidTurnEventsReportActive(t *testing.T) {
 	for _, event := range []string{"pre-tool-use", "post-tool-use", "post-tool-use-failure", "permission-resolved"} {
 		t.Run(event, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -1879,7 +1879,7 @@ func TestHooks_KimiMidTurnEventsReportActive(t *testing.T) {
 // A tool call alone cannot identify an approval. Old payloads without native
 // approval identity must retain the ID-less compatibility path.
 func TestHooks_KimiToolCallAloneDoesNotIdentifyApproval(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -1915,7 +1915,7 @@ func TestHooks_KimiApprovalIdentityIsScopedAndStable(t *testing.T) {
 		{"another native session", "permission-request", `{"session_id":"other","agent_id":"main","turn_id":1,"id":"approval_a","tool_call_id":"call"}`, false},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -1981,7 +1981,7 @@ func TestHooks_RegisteredHarnessSessionStartReportsAgentSessionID(t *testing.T) 
 	}
 	for agent, wantState := range sessionStartState {
 		t.Run(agent, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -2007,13 +2007,13 @@ func TestHooks_RegisteredHarnessSessionStartReportsAgentSessionID(t *testing.T) 
 }
 
 func TestHooks_GeminiBeforeAgentReturnsStandingInstructions(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	dir := filepath.Join(cfg.dataDir, "prompts", "ao-7")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "system.md"), []byte("Follow AO instructions."), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "system.md"), []byte("Follow Delegient instructions."), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2026,7 +2026,7 @@ func TestHooks_GeminiBeforeAgentReturnsStandingInstructions(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &response); err != nil {
 		t.Fatalf("invalid Gemini hook output %q: %v", out, err)
 	}
-	if response.HookSpecificOutput.HookEventName != "BeforeAgent" || response.HookSpecificOutput.AdditionalContext != "Follow AO instructions." {
+	if response.HookSpecificOutput.HookEventName != "BeforeAgent" || response.HookSpecificOutput.AdditionalContext != "Follow Delegient instructions." {
 		t.Fatalf("response = %+v", response)
 	}
 	var req setActivityAPIRequest
@@ -2043,13 +2043,13 @@ func TestHooks_GeminiBeforeAgentReturnsStandingInstructions(t *testing.T) {
 // channel now, so emitting context here would duplicate the role prompt in the
 // Terminal surface while Chat never received it at all.
 func TestHooks_CommandCodeSessionStartReportsActivityWithoutSystemPromptContext(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	promptDir := filepath.Join(cfg.dataDir, "prompts", "ao-7")
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2077,7 +2077,7 @@ func TestHooks_CommandCodeSessionStartReportsActivityWithoutSystemPromptContext(
 }
 
 func TestHooks_VibePostAgentReportsSessionIDAndIdle(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2101,13 +2101,13 @@ func TestHooks_VibePostAgentReportsSessionIDAndIdle(t *testing.T) {
 }
 
 func TestHooks_AgySessionStartReportsConversationID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	promptDir := filepath.Join(cfg.dataDir, "prompts", "ao-7")
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2138,13 +2138,13 @@ func TestHooks_AgySessionStartReportsConversationID(t *testing.T) {
 // conversation id as session_id, and its executor reads additionalContext from
 // the top level of stdout; hookSpecificOutput is ignored.
 func TestHooks_OpenHandsUserPromptSubmitInjectsInstructions(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	promptDir := filepath.Join(cfg.dataDir, "prompts", "ao-7")
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2162,7 +2162,7 @@ func TestHooks_OpenHandsUserPromptSubmitInjectsInstructions(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &response); err != nil {
 		t.Fatalf("hook output is not one JSON object: %q: %v", out, err)
 	}
-	if response["additionalContext"] != "follow AO standing instructions" {
+	if response["additionalContext"] != "follow Delegient standing instructions" {
 		t.Fatalf("additionalContext = %#v, want top-level instructions; output %q", response["additionalContext"], out)
 	}
 	if _, nested := response["hookSpecificOutput"]; nested {
@@ -2187,7 +2187,7 @@ func TestHooks_OpenHandsSessionStartAndStopEmitNoOutput(t *testing.T) {
 		{"stop", "idle"},
 	} {
 		t.Run(tc.event, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -2214,7 +2214,7 @@ func TestHooks_OpenHandsSessionStartAndStopEmitNoOutput(t *testing.T) {
 func TestHooks_AgyModernEventsReturnValidJSON(t *testing.T) {
 	for _, event := range []string{"pre-invocation", "post-tool-use", "stop"} {
 		t.Run(event, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -2239,8 +2239,8 @@ func TestHooks_AgyModernEventsReturnValidJSON(t *testing.T) {
 		})
 	}
 
-	t.Run("outside AO session", func(t *testing.T) {
-		t.Setenv("AO_SESSION_ID", "")
+	t.Run("outside Delegient session", func(t *testing.T) {
+		t.Setenv("DELEGIENT_SESSION_ID", "")
 		out, _, err := executeCLI(t, Deps{}, "hooks", "agy", "stop")
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
@@ -2256,7 +2256,7 @@ func TestHooks_AgyModernEventsReturnValidJSON(t *testing.T) {
 }
 
 func TestHooks_CopilotSessionStartReportsSessionID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2280,13 +2280,13 @@ func TestHooks_CopilotSessionStartReportsSessionID(t *testing.T) {
 }
 
 func TestHooks_DevinSessionStartInjectsSystemPromptContext(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	promptDir := filepath.Join(cfg.dataDir, "prompts", "ao-7")
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2311,7 +2311,7 @@ func TestHooks_DevinSessionStartInjectsSystemPromptContext(t *testing.T) {
 	if got.HookSpecificOutput.HookEventName != "SessionStart" {
 		t.Fatalf("hookEventName = %q", got.HookSpecificOutput.HookEventName)
 	}
-	if got.HookSpecificOutput.AdditionalContext != "follow AO standing instructions" {
+	if got.HookSpecificOutput.AdditionalContext != "follow Delegient standing instructions" {
 		t.Fatalf("additionalContext = %q", got.HookSpecificOutput.AdditionalContext)
 	}
 	if got := capturedState(t, capture); got != "active" {
@@ -2320,13 +2320,13 @@ func TestHooks_DevinSessionStartInjectsSystemPromptContext(t *testing.T) {
 }
 
 func TestHooks_AgySessionStartInjectsSystemPromptContext(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	promptDir := filepath.Join(cfg.dataDir, "prompts", "ao-7")
 	if err := os.MkdirAll(promptDir, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(promptDir, "system.md"), []byte("follow Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -2351,7 +2351,7 @@ func TestHooks_AgySessionStartInjectsSystemPromptContext(t *testing.T) {
 	if got.HookSpecificOutput.HookEventName != "SessionStart" {
 		t.Fatalf("hookEventName = %q", got.HookSpecificOutput.HookEventName)
 	}
-	if got.HookSpecificOutput.AdditionalContext != "follow AO standing instructions" {
+	if got.HookSpecificOutput.AdditionalContext != "follow Delegient standing instructions" {
 		t.Fatalf("additionalContext = %q", got.HookSpecificOutput.AdditionalContext)
 	}
 	if capture.hits != 0 {
@@ -2360,7 +2360,7 @@ func TestHooks_AgySessionStartInjectsSystemPromptContext(t *testing.T) {
 }
 
 func TestHooks_RejectsMalformedSessionID(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "../etc/passwd")
+	t.Setenv("DELEGIENT_SESSION_ID", "../etc/passwd")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2378,7 +2378,7 @@ func TestHooks_RejectsMalformedSessionID(t *testing.T) {
 }
 
 func TestHooks_NoSessionIDIsNoOp(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2391,12 +2391,12 @@ func TestHooks_NoSessionIDIsNoOp(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if capture.hits != 0 {
-		t.Errorf("expected no daemon call for a non-AO session, got %d", capture.hits)
+		t.Errorf("expected no daemon call for a non-Delegient session, got %d", capture.hits)
 	}
 }
 
 func TestHooks_UntrackedEventIsNoOp(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2414,7 +2414,7 @@ func TestHooks_UntrackedEventIsNoOp(t *testing.T) {
 }
 
 func TestHooks_DaemonDownIsBestEffort(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	setConfigEnv(t) // no run-file written: daemon is "not running"
 
 	_, _, err := executeCLI(t, Deps{
@@ -2437,7 +2437,7 @@ func TestHooks_RetryOnlyUncommittedActivityProjection(t *testing.T) {
 		{"other unavailable error is not safe to repeat", "SERVICE_UNAVAILABLE", 2, 1},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			var calls atomic.Int32
 			payloads := make(chan string, 10)
@@ -2481,7 +2481,7 @@ func TestHooks_RetryOnlyUncommittedActivityProjection(t *testing.T) {
 
 // TestHooks_DeliveryFailureGoesToHooksLog covers the durable failure sink:
 // agents swallow hook stderr, so a delivery failure must also land in
-// $AO_DATA_DIR/hooks.log — and a delivered hook must not write the file at all.
+// $DELEGIENT_DATA_DIR/hooks.log — and a delivered hook must not write the file at all.
 func TestHooks_DeliveryFailureGoesToHooksLog(t *testing.T) {
 	cases := []struct {
 		name    string
@@ -2495,7 +2495,7 @@ func TestHooks_DeliveryFailureGoesToHooksLog(t *testing.T) {
 			status:  http.StatusInternalServerError,
 			body:    `{"error":"internal","code":"BOOM","message":"boom"}`,
 			wantLog: true,
-			wantIn:  []string{"ao hooks claude-code session-end", "session=ao-7"},
+			wantIn:  []string{"delegient hooks claude-code session-end", "session=ao-7"},
 		},
 		{
 			name:   "successful delivery writes nothing",
@@ -2505,7 +2505,7 @@ func TestHooks_DeliveryFailureGoesToHooksLog(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, _ := activityServer(t, tc.status, tc.body)
 			writeRunFileFor(t, cfg, srv)
@@ -2542,7 +2542,7 @@ func TestHooks_DeliveryFailureGoesToHooksLog(t *testing.T) {
 // a hooks.log already past the cap truncates it first, so a persistently
 // failing hook cannot grow the file without bound.
 func TestHooks_HooksLogTruncatesPastCap(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t) // no run file written: every delivery fails
 	logPath := filepath.Join(cfg.dataDir, "hooks.log")
 	if err := os.MkdirAll(cfg.dataDir, 0o750); err != nil {
@@ -2567,13 +2567,13 @@ func TestHooks_HooksLogTruncatesPastCap(t *testing.T) {
 	if len(data) > maxHooksLogBytes {
 		t.Fatalf("hooks.log = %d bytes, want truncated below the %d cap", len(data), maxHooksLogBytes)
 	}
-	if !strings.Contains(string(data), "ao hooks claude-code session-end") {
+	if !strings.Contains(string(data), "delegient hooks claude-code session-end") {
 		t.Errorf("truncated hooks.log missing the new failure line:\n%s", data)
 	}
 }
 
 func TestHooks_DaemonErrorIsSwallowed(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, _ := activityServer(t, http.StatusInternalServerError,
 		`{"error":"internal","code":"BOOM","message":"boom"}`)
@@ -2586,14 +2586,14 @@ func TestHooks_DaemonErrorIsSwallowed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hooks must exit 0 even on a daemon error, got: %v", err)
 	}
-	if !strings.Contains(errOut, "ao hooks") {
+	if !strings.Contains(errOut, "delegient hooks") {
 		t.Errorf("expected the failure surfaced to stderr, got %q", errOut)
 	}
 }
 
 func TestHooks_CursorBeforeShellDefaultModeReportsBlocked(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_PERMISSION_MODE", "default")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_PERMISSION_MODE", "default")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2618,8 +2618,8 @@ func TestHooks_CursorBeforeShellDefaultModeReportsBlocked(t *testing.T) {
 }
 
 func TestHooks_CursorBeforeShellAutoModeReportsActive(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
-	t.Setenv("AO_PERMISSION_MODE", "auto")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_PERMISSION_MODE", "auto")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2654,8 +2654,8 @@ func TestHooks_CursorAskFailsClosedWhenBlockedActivityWriteFails(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
-			t.Setenv("AO_PERMISSION_MODE", "default")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_PERMISSION_MODE", "default")
 			cfg := setConfigEnv(t)
 			srv, _ := activityServer(t, tt.status, `{"ok":false,"code":"WRITE_FAILED","message":"write failed"}`)
 			writeRunFileFor(t, cfg, srv)
@@ -2678,7 +2678,7 @@ func TestHooks_CursorAskFailsClosedWhenBlockedActivityWriteFails(t *testing.T) {
 }
 
 func TestHooks_CursorAfterShellExecutionReportsActive(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "ao-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2753,7 +2753,7 @@ func TestHooks_CursorTerminalFailureReportsCorrelatedCompletion(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -2806,7 +2806,7 @@ func TestHooks_DaemonNotRunningStaysOutOfStderr(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			tc.setup(t, cfg)
 
@@ -2847,34 +2847,34 @@ func TestHooks_ReviewerPermissionRequestAnswersInsteadOfBlocking(t *testing.T) {
 		payload string
 		want    string
 	}{
-		{"ao review submit pipe", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' ` + submitJSON + ` | ao review submit --session worker-7 --reviews -"}}`, "deny"},
+		{"delegient review submit pipe", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' ` + submitJSON + ` | delegient review submit --session worker-7 --reviews -"}}`, "deny"},
 		{"gh api review post", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{ \"event\": \"COMMENT\", \"body\": \"ok\" }' | gh api --method POST repos/acme/app/pulls/12/reviews --input - --jq '.id'"}}`, "allow"},
-		{"other worker session", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}' | ao review submit --session worker-9 --run run-1 --verdict approved --body -"}}`, "deny"},
-		{"unset worker session id", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}' | ao review submit --session worker-7 --run run-1 --verdict approved --body -"}}`, "deny"},
-		{"command substitution in operand", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}'$(id) | ao review submit --session worker-7 --run run-1 --verdict approved --body -"}}`, "deny"},
-		{"single-run body pipe", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' 'it'\\''s fine' | ao review submit --session worker-7 --run run-1 --verdict approved --review-id 42 --body -"}}`, "allow"},
-		{"gh api review heredoc", `{"tool_name":"Bash","tool_input":{"command":"gh api --method POST repos/acme/app/pulls/12/reviews --input - --jq '.id' <<'AO_REVIEW_EOF'\n{\n  \"event\": \"COMMENT\",\n  \"body\": \"it's $(fine) ` + "`ok`" + `\"\n}\nAO_REVIEW_EOF"}}`, "allow"},
-		{"single-run body heredoc", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict changes_requested --review-id 42 --body - <<'AO_REVIEW_EOF'\n## Review\nThe worker's nil check doesn't run.\nAO_REVIEW_EOF\n"}}`, "allow"},
-		{"single-run heredoc without review id", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'AO_REVIEW_EOF'\nLooks good.\nAO_REVIEW_EOF"}}`, "allow"},
-		{"batch heredoc", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --reviews - <<'AO_REVIEW_EOF'\n{ \"reviews\": [] }\nAO_REVIEW_EOF"}}`, "deny"},
-		{"heredoc for other worker session", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-9 --run run-1 --verdict approved --body - <<'AO_REVIEW_EOF'\nok\nAO_REVIEW_EOF"}}`, "deny"},
-		{"heredoc body ends early then runs a command", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'AO_REVIEW_EOF'\nok\nAO_REVIEW_EOF\ntouch /tmp/pwned\nAO_REVIEW_EOF"}}`, "deny"},
-		{"heredoc with command after terminator", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'AO_REVIEW_EOF'\nok\nAO_REVIEW_EOF\ntouch /tmp/pwned"}}`, "deny"},
-		{"unquoted heredoc delimiter", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<AO_REVIEW_EOF\n$(id)\nAO_REVIEW_EOF"}}`, "deny"},
-		{"other heredoc delimiter", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'EOF'\nok\nEOF"}}`, "deny"},
-		{"indented heredoc terminator", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'AO_REVIEW_EOF'\nok\n    AO_REVIEW_EOF"}}`, "deny"},
-		{"heredoc into a file", `{"tool_name":"Bash","tool_input":{"command":"cat > /tmp/r.json <<'AO_REVIEW_EOF'\n{}\nAO_REVIEW_EOF\nao review submit --session worker-7 --reviews - < /tmp/r.json"}}`, "deny"},
+		{"other worker session", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}' | delegient review submit --session worker-9 --run run-1 --verdict approved --body -"}}`, "deny"},
+		{"unset worker session id", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}' | delegient review submit --session worker-7 --run run-1 --verdict approved --body -"}}`, "deny"},
+		{"command substitution in operand", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}'$(id) | delegient review submit --session worker-7 --run run-1 --verdict approved --body -"}}`, "deny"},
+		{"single-run body pipe", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' 'it'\\''s fine' | delegient review submit --session worker-7 --run run-1 --verdict approved --review-id 42 --body -"}}`, "allow"},
+		{"gh api review heredoc", `{"tool_name":"Bash","tool_input":{"command":"gh api --method POST repos/acme/app/pulls/12/reviews --input - --jq '.id' <<'DELEGIENT_REVIEW_EOF'\n{\n  \"event\": \"COMMENT\",\n  \"body\": \"it's $(fine) ` + "`ok`" + `\"\n}\nDELEGIENT_REVIEW_EOF"}}`, "allow"},
+		{"single-run body heredoc", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict changes_requested --review-id 42 --body - <<'DELEGIENT_REVIEW_EOF'\n## Review\nThe worker's nil check doesn't run.\nDELEGIENT_REVIEW_EOF\n"}}`, "allow"},
+		{"single-run heredoc without review id", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nLooks good.\nDELEGIENT_REVIEW_EOF"}}`, "allow"},
+		{"batch heredoc", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --reviews - <<'DELEGIENT_REVIEW_EOF'\n{ \"reviews\": [] }\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"heredoc for other worker session", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-9 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"heredoc body ends early then runs a command", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\ntouch /tmp/pwned\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"heredoc with command after terminator", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\ntouch /tmp/pwned"}}`, "deny"},
+		{"unquoted heredoc delimiter", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<DELEGIENT_REVIEW_EOF\n$(id)\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"other heredoc delimiter", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'EOF'\nok\nEOF"}}`, "deny"},
+		{"indented heredoc terminator", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\n    DELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"heredoc into a file", `{"tool_name":"Bash","tool_input":{"command":"cat > /tmp/r.json <<'DELEGIENT_REVIEW_EOF'\n{}\nDELEGIENT_REVIEW_EOF\nao review submit --session worker-7 --reviews - < /tmp/r.json"}}`, "deny"},
 		{"env inspection", `{"tool_name":"Bash","tool_input":{"command":"pip3 show pkg | sed -n 1p; cat \"$(pip3 show pkg)\" || python3 -c \"print(1)\""}}`, "deny"},
 		{"non-bash tool", `{"tool_name":"Read","tool_input":{"file_path":"/etc/passwd"}}`, "deny"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_REVIEW_SESSION_ID", "review-7")
-			t.Setenv("AO_REVIEW_WORKER_SESSION_ID", "worker-7")
+			t.Setenv("DELEGIENT_REVIEW_SESSION_ID", "review-7")
+			t.Setenv("DELEGIENT_REVIEW_WORKER_SESSION_ID", "worker-7")
 			if tc.name == "unset worker session id" {
-				t.Setenv("AO_REVIEW_WORKER_SESSION_ID", "")
+				t.Setenv("DELEGIENT_REVIEW_WORKER_SESSION_ID", "")
 			}
-			t.Setenv("AO_REVIEW_HARNESS", "claude-code")
+			t.Setenv("DELEGIENT_REVIEW_HARNESS", "claude-code")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -2909,8 +2909,8 @@ func TestHooks_ReviewerPermissionRequestAnswersInsteadOfBlocking(t *testing.T) {
 func TestHooksSessionDeliveryPreservesCoordinationOrigin(t *testing.T) {
 	for _, harness := range []domain.AgentHarness{domain.HarnessClaudeCode, domain.HarnessMiniMaxCode} {
 		t.Run(string(harness), func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-worker")
-			t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-1")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-worker")
+			t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-1")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -2931,8 +2931,8 @@ func TestHooksSessionDeliveryPreservesCoordinationOrigin(t *testing.T) {
 }
 
 func TestClaudeHookDeniesFirstArtifactUseOnly(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "qa-1")
-	t.Setenv("AO_DATA_DIR", t.TempDir())
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_DATA_DIR", t.TempDir())
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -2967,7 +2967,7 @@ func TestClaudeHookDeniesFirstArtifactUseOnly(t *testing.T) {
 		got.HookSpecificOutput.PermissionDecision != "deny" ||
 		!strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, "html_render") ||
 		!strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, "call Artifact again") ||
-		strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, "ao report") {
+		strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, "delegient report") {
 		t.Fatalf("unexpected decision: %+v", got)
 	}
 	if capture.hits != hits+1 {
@@ -2979,9 +2979,9 @@ func TestClaudeHookDeniesFirstArtifactUseOnly(t *testing.T) {
 }
 
 func TestClaudeHookArtifactNudgeFailsOpen(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
 	setConfigEnv(t)
-	t.Setenv("AO_DATA_DIR", "")
+	t.Setenv("DELEGIENT_DATA_DIR", "")
 	// No daemon run file and no data dir: the hook must still exit cleanly with no decision.
 	stdout, _, err := executeCLI(t, Deps{
 		In:           strings.NewReader(`{"tool_name":"Artifact"}`),
@@ -2997,7 +2997,7 @@ func TestClaudeHookArtifactNudgeFailsOpen(t *testing.T) {
 // refusal with a notice for the user and corrected guidance for the model,
 // and stays silent for every other tool result.
 func TestClaudeHookAnswersComputerUsePermissionRefusal(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
 	t.Setenv(envDesktopApp, "1")
 	cfg := setConfigEnv(t)
 	srv, _ := activityServer(t, http.StatusOK, `{"ok":true}`)
@@ -3025,7 +3025,7 @@ func TestClaudeHookAnswersComputerUsePermissionRefusal(t *testing.T) {
 		}
 		wantEvent := map[string]string{"post-tool-use": "PostToolUse", "post-tool-use-failure": "PostToolUseFailure"}[event]
 		if got.HookSpecificOutput.HookEventName != wantEvent ||
-			!strings.Contains(got.SystemMessage, "Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator") ||
+			!strings.Contains(got.SystemMessage, "Settings > Computer use agents > Native computer use > Grant macOS permissions to Delegient") ||
 			!strings.Contains(got.HookSpecificOutput.AdditionalContext, "Ignore the advice to grant Claude") ||
 			!strings.Contains(got.HookSpecificOutput.AdditionalContext, "restart") {
 			t.Fatalf("%s: unexpected output %+v", event, got)
@@ -3033,7 +3033,7 @@ func TestClaudeHookAnswersComputerUsePermissionRefusal(t *testing.T) {
 	}
 
 	failure := map[string]any{"session_id": "native", "tool_name": "mcp__computer-use__screenshot", "error": "Screen Recording permission(s) are still not granted"}
-	if out := run("claude-code", "post-tool-use-failure", failure); !strings.Contains(out, "Grant macOS permissions to Orchestrator") {
+	if out := run("claude-code", "post-tool-use-failure", failure); !strings.Contains(out, "Grant macOS permissions to Delegient") {
 		t.Fatalf("refusal in error field not answered: %q", out)
 	}
 

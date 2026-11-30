@@ -126,7 +126,7 @@ func TestAgentAccountKindsRoundTrip(t *testing.T) {
 func TestAgentAccountIdentityRoundTrip(t *testing.T) {
 	dir := t.TempDir()
 	s := sqlitetest.MustOpenAt(t, dir)
-	raw, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dir, "ao.db")))
+	raw, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dir, "delegient.db")))
 	mustNoError(t, err)
 	t.Cleanup(func() { _ = raw.Close() })
 	ctx := context.Background()

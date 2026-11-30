@@ -104,7 +104,7 @@ func TestImportCommand_RefusesWhenDaemonRunning(t *testing.T) {
 
 // A daemon with its own run-file (or one still starting, before it writes the
 // run-file) passes the PID check above, but it holds the data-dir lock, so
-// import must refuse before opening or migrating ao.db.
+// import must refuse before opening or migrating delegient.db.
 func TestImportCommand_RefusesWhenDataDirLocked(t *testing.T) {
 	cfg := setConfigEnv(t)
 	root := writeLegacyProject(t)
@@ -118,11 +118,11 @@ func TestImportCommand_RefusesWhenDataDirLocked(t *testing.T) {
 	if !errors.Is(err, datadirlock.ErrLocked) || ExitCode(err) != 2 {
 		t.Fatalf("err = %v (exit %d), want a data-dir-locked usage error", err, ExitCode(err))
 	}
-	// `ao stop` only reaches the daemon in this AO_RUN_FILE; point at the holder's PID instead.
-	if msg := err.Error(); !strings.Contains(msg, "pid "+strconv.Itoa(os.Getpid())) || strings.Contains(msg, "ao stop") {
-		t.Fatalf("refusal should name the holder pid %d and not suggest ao stop: %v", os.Getpid(), err)
+	// `delegient stop` only reaches the daemon in this DELEGIENT_RUN_FILE; point at the holder's PID instead.
+	if msg := err.Error(); !strings.Contains(msg, "pid "+strconv.Itoa(os.Getpid())) || strings.Contains(msg, "delegient stop") {
+		t.Fatalf("refusal should name the holder pid %d and not suggest delegient stop: %v", os.Getpid(), err)
 	}
-	if _, statErr := os.Stat(filepath.Join(cfg.dataDir, "ao.db")); !os.IsNotExist(statErr) {
-		t.Fatalf("import touched ao.db under a locked data dir: %v", statErr)
+	if _, statErr := os.Stat(filepath.Join(cfg.dataDir, "delegient.db")); !os.IsNotExist(statErr) {
+		t.Fatalf("import touched delegient.db under a locked data dir: %v", statErr)
 	}
 }

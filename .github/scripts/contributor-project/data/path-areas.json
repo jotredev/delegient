@@ -175,7 +175,7 @@
   {"glob": "backend/internal/tmuxbin/*", "area": "terminal-cli"},
   {"glob": "backend/internal/service/shellterm/*", "area": "terminal-cli"},
   {"glob": "backend/internal/cli/*", "area": "terminal-cli"},
-  {"glob": "backend/cmd/ao/*", "area": "terminal-cli"},
+  {"glob": "backend/cmd/delegient/*", "area": "terminal-cli"},
   {"glob": "backend/main.go", "area": "terminal-cli"},
   {"glob": "backend/internal/daemon/shellterm_wiring*", "area": "terminal-cli"},
   {"glob": "backend/internal/service/session/*", "area": "session-lifecycle"},

@@ -45,12 +45,12 @@ const (
 	commandTimeout = 2 * time.Minute
 )
 
-// Config locates the provider's tools and state under the AO data dir.
+// Config locates the provider's tools and state under the Delegient data directory.
 type Config struct {
 	DataDir string
 	Log     *slog.Logger
-	// AOCommand is the ao executable a lease's command runs to start its
-	// device again after it was shut down for going unused; empty is "ao".
+	// AOCommand is the delegient executable a lease's command runs to start its
+	// device again after it was shut down for going unused; empty is "delegient".
 	AOCommand string
 }
 
@@ -1143,7 +1143,7 @@ func (p *Provider) NoteBooted(device ports.DeviceInfo) {
 	}
 	p.replacingHub = true
 	p.mu.Unlock()
-	p.log.Info("simulator booted outside AO; restarting the device hub for fresh touch input", "device", device.ID)
+	p.log.Info("simulator booted outside Delegient; restarting the device hub for fresh touch input", "device", device.ID)
 	go p.runReplacements() //nolint:gosec // G118: outlives the request that noticed the boot
 }
 
@@ -1376,7 +1376,7 @@ func (p *Provider) AgentControl(device ports.DeviceInfo, sessionID string) (port
 	path := filepath.Join(p.leaseDir(sessionID), "agent-device")
 	aoCommand := p.cfg.AOCommand
 	if aoCommand == "" {
-		aoCommand = "ao"
+		aoCommand = "delegient"
 	}
 	if err := writeLeaseWrapper(path, p.ShimPath(), []string{"--platform", string(device.Platform), selector, device.ID, "--session", "ao-" + sessionID}, aoCommand, sessionID); err != nil {
 		return ports.DeviceAgentControl{}, err

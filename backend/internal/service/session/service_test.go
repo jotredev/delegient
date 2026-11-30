@@ -290,7 +290,7 @@ func newWorkspaceRepo(t testing.TB) string {
 	dir := t.TempDir()
 	runGit(t, dir, "init")
 	runGit(t, dir, "config", "user.email", "ao@example.com")
-	runGit(t, dir, "config", "user.name", "AO Tests")
+	runGit(t, dir, "config", "user.name", "Delegient Tests")
 	writeWorkspaceFile(t, dir, ".gitignore", "node_modules/\n")
 	writeWorkspaceFile(t, dir, "README.md", "hello\n")
 	writeWorkspaceFile(t, dir, "src/app.go", "package main\n")
@@ -334,7 +334,7 @@ func importCommits(t *testing.T, repo, branch, parent string, commits []fixtureC
 	t.Helper()
 	var stream strings.Builder
 	for i, commit := range commits {
-		fmt.Fprintf(&stream, "commit refs/heads/%s\ncommitter AO Tests <ao@example.com> %d +0000\ndata %d\n%s\n", branch, 1700000000+i, len(commit.message), commit.message)
+		fmt.Fprintf(&stream, "commit refs/heads/%s\ncommitter Delegient Tests <ao@example.com> %d +0000\ndata %d\n%s\n", branch, 1700000000+i, len(commit.message), commit.message)
 		if i == 0 {
 			fmt.Fprintf(&stream, "from %s\n", parent)
 		}
@@ -1133,7 +1133,7 @@ func TestListWorkspaceFilesTreatsStandaloneWorkerAsNonGitWorkspace(t *testing.T)
 func TestListWorkspaceFilesHidesAOManagedStandaloneFiles(t *testing.T) {
 	workspace := t.TempDir()
 	writeWorkspaceFile(t, workspace, ".kimi/.gitignore", aoManagedGitignoreSentinel+"\n/.gitignore\n/AGENTS.md\n")
-	writeWorkspaceFile(t, workspace, ".kimi/AGENTS.md", "AO instructions\n")
+	writeWorkspaceFile(t, workspace, ".kimi/AGENTS.md", "Delegient instructions\n")
 	writeWorkspaceFile(t, workspace, ".kimi/draft.md", "agent-created work\n")
 	writeWorkspaceFile(t, workspace, "notes.txt", "user work\n")
 	st := newFakeStore()
@@ -1160,8 +1160,8 @@ func TestListWorkspaceFilesHidesAOManagedStandaloneFiles(t *testing.T) {
 
 func TestListWorkspaceFilesHidesAOManagedStandaloneDirectoryContents(t *testing.T) {
 	workspace := t.TempDir()
-	writeWorkspaceFile(t, workspace, ".ao/.gitignore", aoManagedGitignoreSentinel+"\n/.gitignore\n/hooks\n")
-	writeWorkspaceFile(t, workspace, ".ao/hooks/run.sh", "#!/bin/sh\n")
+	writeWorkspaceFile(t, workspace, ".delegient/.gitignore", aoManagedGitignoreSentinel+"\n/.gitignore\n/hooks\n")
+	writeWorkspaceFile(t, workspace, ".delegient/hooks/run.sh", "#!/bin/sh\n")
 	writeWorkspaceFile(t, workspace, "notes.txt", "user work\n")
 	st := newFakeStore()
 	st.sessions["standalone-1"] = domain.SessionRecord{
@@ -2334,7 +2334,7 @@ func TestWorkspaceFilesIncludeWorkspaceProjectChildRepoDiffs(t *testing.T) {
 	}
 	runGit(t, child, "init")
 	runGit(t, child, "config", "user.email", "ao@example.com")
-	runGit(t, child, "config", "user.name", "AO Tests")
+	runGit(t, child, "config", "user.name", "Delegient Tests")
 	writeWorkspaceFile(t, child, "service.go", "package api\n")
 	runGit(t, child, "add", ".")
 	runGit(t, child, "commit", "-m", "initial child")
@@ -2405,7 +2405,7 @@ func TestWorkspaceProjectChildRepoRecomputesBaseAfterRebase(t *testing.T) {
 	}
 	runGit(t, child, "init")
 	runGit(t, child, "config", "user.email", "ao@example.com")
-	runGit(t, child, "config", "user.name", "AO Tests")
+	runGit(t, child, "config", "user.name", "Delegient Tests")
 	writeWorkspaceFile(t, child, "service.go", "package api\n")
 	runGit(t, child, "add", ".")
 	runGit(t, child, "commit", "-m", "initial child")
@@ -2472,7 +2472,7 @@ func TestWorkspaceProjectCompareModeStaysBaseWithPartialFallback(t *testing.T) {
 	}
 	runGit(t, child, "init")
 	runGit(t, child, "config", "user.email", "ao@example.com")
-	runGit(t, child, "config", "user.name", "AO Tests")
+	runGit(t, child, "config", "user.name", "Delegient Tests")
 	writeWorkspaceFile(t, child, "scratch.go", "package api\n")
 	runGit(t, child, "add", ".")
 	runGit(t, child, "commit", "-m", "initial child")

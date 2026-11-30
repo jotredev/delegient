@@ -1,4 +1,4 @@
-// Package cli implements the user-facing ao command. It stays thin: commands
+// Package cli implements the user-facing delegient command. It stays thin: commands
 // discover the local daemon, call its loopback HTTP API, and format output.
 package cli
 
@@ -24,7 +24,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/telemetrymeta"
 )
 
-// Execute runs the ao CLI with process stdio.
+// Execute runs the delegient CLI with process stdio.
 func Execute() error {
 	return executeWithDeps(DefaultDeps(), os.Args[1:])
 }
@@ -32,7 +32,7 @@ func Execute() error {
 func executeWithDeps(deps Deps, args []string) error {
 	deps = deps.withDefaults()
 	// A configured self-hosted agent browser has its own command interface, so
-	// `ao browser` must reach it before Cobra parses desktop-only commands
+	// `delegient browser` must reach it before Cobra parses desktop-only commands
 	// (AO also pins its own executable first on session PATHs, so a shell
 	// alias or wrapper cannot intercept it there).
 	if remote, rest, err := remoteBrowserForward(os.Getenv, args); remote != nil || err != nil {
@@ -65,7 +65,7 @@ func (e usageError) Unwrap() error { return e.err }
 const exitDataDirLocked = 75
 
 // ExitCode maps a CLI error to a process exit code: 2 for usage errors, 75 when
-// another AO process owns the data dir, the task outcome's code for `ao task`,
+// another AO process owns the data dir, the task outcome's code for `delegient task`,
 // 1 for any other failure, 0 for success.
 func ExitCode(err error) int {
 	if err == nil {
@@ -240,9 +240,9 @@ func NewRootCommand(deps Deps) *cobra.Command {
 	ctx := &commandContext{deps: deps}
 
 	root := &cobra.Command{
-		Use:           "ao",
-		Short:         "Agent Orchestrator",
-		Long:          "Agent Orchestrator manages the local daemon that supervises parallel coding-agent sessions.",
+		Use:           "delegient",
+		Short:         "Delegient",
+		Long:          "Delegient manages the local daemon that supervises parallel coding-agent sessions.",
 		Version:       VersionString(),
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -314,7 +314,7 @@ func NewRootCommand(deps Deps) *cobra.Command {
 type commandContext struct {
 	deps Deps
 	// browserResultObserver, when set, receives each successful browser
-	// command's structured result; `ao browser batch` uses it to judge steps.
+	// command's structured result; `delegient browser batch` uses it to judge steps.
 	browserResultObserver func(action string, result map[string]any)
 }
 
@@ -324,11 +324,11 @@ func shouldEmitCLIInvocation(cmd *cobra.Command) bool {
 		return false
 	}
 	switch commandPath {
-	// "ao daemon"/"ao start"/"ao serve" are supervisor-driven bootstrapping, and
-	// "ao completion"/"ao help" are shell setup and self-documentation.
-	// "ao pty-host", "ao browser-host", "ao agent-process", and "ao mcp" are internal runtime
+	// "delegient daemon"/"delegient start"/"delegient serve" are supervisor-driven bootstrapping, and
+	// "delegient completion"/"delegient help" are shell setup and self-documentation.
+	// "delegient pty-host", "delegient browser-host", "delegient agent-process", and "delegient mcp" are internal runtime
 	// processes. None reflect user activity.
-	case "ao triage", "ao daemon", "ao start", "ao serve", "ao completion", "ao help", "ao pty-host", "ao chat-host", "ao browser-host", "ao unreal-provider", "ao codex-login", "ao claude-login", "ao agent-process", "ao agent-process supervise", "ao mcp":
+	case "delegient triage", "delegient daemon", "delegient start", "delegient serve", "delegient completion", "delegient help", "delegient pty-host", "delegient chat-host", "delegient browser-host", "delegient unreal-provider", "delegient codex-login", "delegient claude-login", "delegient agent-process", "delegient agent-process supervise", "delegient mcp":
 		return false
 	default:
 		return true
@@ -346,10 +346,10 @@ func (c *commandContext) emitCLIInvoked(ctx context.Context, cmd *cobra.Command)
 }
 
 func cliInvocationActorType(cmd *cobra.Command) string {
-	if strings.TrimSpace(cmd.CommandPath()) == "ao hooks" {
+	if strings.TrimSpace(cmd.CommandPath()) == "delegient hooks" {
 		return "agent"
 	}
-	if sessionIDPattern.MatchString(strings.TrimSpace(os.Getenv("AO_SESSION_ID"))) {
+	if sessionIDPattern.MatchString(strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))) {
 		return "agent"
 	}
 	return "user"
@@ -371,7 +371,7 @@ func usageErrorCommand(args []string) (string, string) {
 	// path: anything past the deepest match is user data (session names,
 	// prompts, orchestrator names) and must never ride into telemetry.
 	current := NewRootCommand(Deps{})
-	tokens := []string{"ao"}
+	tokens := []string{"delegient"}
 	for _, arg := range args {
 		if strings.HasPrefix(arg, "-") {
 			break
@@ -390,7 +390,7 @@ func usageErrorCommand(args []string) (string, string) {
 		current = next
 	}
 	commandPath := strings.Join(tokens, " ")
-	command := "ao"
+	command := "delegient"
 	if len(tokens) > 1 {
 		command = tokens[len(tokens)-1]
 	}
@@ -423,7 +423,7 @@ func atMostOneArg(cmd *cobra.Command, args []string) error {
 func newDaemonCommand() *cobra.Command {
 	return &cobra.Command{
 		Use:    "daemon",
-		Short:  "Run the Orchestrator backend daemon",
+		Short:  "Run the Delegient backend daemon",
 		Hidden: true,
 		Args:   noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {

@@ -13,10 +13,10 @@ func TestBuildHandoffNoteForAForkNamesTheOriginalAndItsHistory(t *testing.T) {
 		Turns: handoffTestTurns(3), Terminal: true,
 	})
 	for _, want := range []string{
-		`forked from Orchestrator session app-7 ("Importer")`,
+		`forked from Delegient session app-7 ("Importer")`,
 		"copied as text",
 		"Forked at:",
-		"Run `ao session history app-7`",
+		"Run `delegient session history app-7`",
 		"request-03", "response-03",
 		"then wait for the user",
 	} {

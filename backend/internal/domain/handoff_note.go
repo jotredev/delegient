@@ -114,8 +114,8 @@ func handoffNoteCharLimit(goos string) int {
 // handoffFullHistory points the agent at the whole conversation, and
 // handoffForkFullHistory a fork's agent at the original session's.
 const (
-	handoffFullHistory     = "Run `ao session history` to read the conversation in full when you need something this note does not show."
-	handoffForkFullHistory = "Run `ao session history %s` to read the original session's conversation in full when you need something this note does not show."
+	handoffFullHistory     = "Run `delegient session history` to read the conversation in full when you need something this note does not show."
+	handoffForkFullHistory = "Run `delegient session history %s` to read the original session's conversation in full when you need something this note does not show."
 )
 
 // BuildHandoffNote renders the note a provider receives when it takes over a

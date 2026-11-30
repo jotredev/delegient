@@ -272,10 +272,10 @@ func TestCallKeepsOneDriverSessionPerAOSession(t *testing.T) {
 		t.Fatalf("snapshot: %v", err)
 	}
 	if _, err := s.Call(ctx, CallRequest{Tool: "click", Arguments: pixelClick, SessionID: "worker-1"}); err != nil {
-		t.Fatalf("pixel click after a read in the same AO session: %v", err)
+		t.Fatalf("pixel click after a read in the same Delegient session: %v", err)
 	}
 	if _, err := s.Call(ctx, CallRequest{Tool: "click", Arguments: pixelClick, SessionID: "worker-2"}); err == nil || !strings.Contains(err.Error(), "screenshot_context_missing") {
-		t.Fatalf("pixel click from another AO session err = %v, want screenshot_context_missing", err)
+		t.Fatalf("pixel click from another Delegient session err = %v, want screenshot_context_missing", err)
 	}
 	// The read, the click, AO's read after the click, then worker-2's refused click.
 	want := []any{"ao-worker-1", "ao-worker-1", "ao-worker-1", "ao-worker-2"}
@@ -477,7 +477,7 @@ func TestCallRefusesToolsAONotOffers(t *testing.T) {
 		})
 	}
 	if len(driver.calls) != 0 {
-		t.Fatalf("driver ran %v for a tool AO does not offer", driver.calls)
+		t.Fatalf("driver ran %v for a tool Delegient does not offer", driver.calls)
 	}
 }
 
@@ -774,7 +774,7 @@ func TestRunStepsObservesWithAScreenshot(t *testing.T) {
 		"caller file is dropped for an unknown window": {map[string]any{"steps": tokenStep, "observe": map[string]any{"screenshot_out_file": "/etc/elsewhere.png"}}, "worker-2", func(o map[string]any, ok bool) bool {
 			return ok && o["screenshot_out_file"] == nil
 		}},
-		"caller file is replaced by AO's": {map[string]any{"pid": 7, "window_id": 9, "steps": tokenStep, "observe": map[string]any{"screenshot_out_file": "/etc/elsewhere.png"}}, "worker-1", func(o map[string]any, ok bool) bool {
+		"caller file is replaced by Delegient's": {map[string]any{"pid": 7, "window_id": 9, "steps": tokenStep, "observe": map[string]any{"screenshot_out_file": "/etc/elsewhere.png"}}, "worker-1", func(o map[string]any, ok bool) bool {
 			path, _ := o["screenshot_out_file"].(string)
 			return ok && o["include_screenshot"] == true && path != "" && !strings.HasPrefix(path, "/etc/")
 		}},

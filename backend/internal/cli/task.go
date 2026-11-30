@@ -23,10 +23,10 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-// `ao task` is the scripted way for another tool or coding agent to hand
+// `delegient task` is the scripted way for another tool or coding agent to hand
 // Orchestrator a task and learn, from the exit code alone, whether it really
-// started. It is built only on existing daemon routes and leaves `ao spawn`,
-// `ao send` and the session states unchanged.
+// started. It is built only on existing daemon routes and leaves `delegient spawn`,
+// `delegient send` and the session states unchanged.
 //
 // Exit codes: 0 the task started (running or done), 1 it failed,
 // 2 usage error only (the CLI-wide meaning), 3 it is waiting on the user, 4 a
@@ -132,15 +132,15 @@ func newTaskCommand(ctx *commandContext) *cobra.Command {
 			"without --wait) also exits 0 while starting or queued, so check status. 1 failed,\n" +
 			"2 usage error, 3 waiting on the user,\n" +
 			"4 the task was submitted but the wait ended before confirming it (timed out or interrupted); do not start it again.\n" +
-			"--wait and `ao task wait` confirm the task started; poll `ao task status` for completion.\n" +
+			"--wait and `delegient task wait` confirm the task started; poll `delegient task status` for completion.\n" +
 			"With --json, stdout is {status, taskId, sessionIds, reason, fix}; status is one of\n" +
 			"starting, queued, running, done, failed, needs_input.",
-		// Runnable so a mistyped subcommand (`ao task statuz`) is a usage
-		// error, exit 2, instead of help with exit 0. Bare `ao task` shows help.
+		// Runnable so a mistyped subcommand (`delegient task statuz`) is a usage
+		// error, exit 2, instead of help with exit 0. Bare `delegient task` shows help.
 		Args: cobra.ArbitraryArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if len(args) > 0 {
-				return usageError{fmt.Errorf("unknown command %q for %q; run `ao task --help`", args[0], cmd.CommandPath())}
+				return usageError{fmt.Errorf("unknown command %q for %q; run `delegient task --help`", args[0], cmd.CommandPath())}
 			}
 			return cmd.Help()
 		},
@@ -168,7 +168,7 @@ func newTaskStartCommand(ctx *commandContext) *cobra.Command {
 			// The orchestrator picks agents and branches for the workers it
 			// starts, so nothing could enforce these flags on that path.
 			if !opts.worker && (strings.TrimSpace(opts.agent) != "" || strings.TrimSpace(opts.base) != "") {
-				return usageError{fmt.Errorf("--agent and --base apply only with --worker; the orchestrator chooses agents and branches for its workers (set project defaults with `ao project set-config <id> --worker-agent <agent> --default-branch <branch>`)")}
+				return usageError{fmt.Errorf("--agent and --base apply only with --worker; the orchestrator chooses agents and branches for its workers (set project defaults with `delegient project set-config <id> --worker-agent <agent> --default-branch <branch>`)")}
 			}
 			// A signal (Ctrl-C, or a calling agent's tool timeout) cancels the
 			// work cleanly, so the task id is still printed once a brief was sent.
@@ -187,7 +187,7 @@ func newTaskStartCommand(ctx *commandContext) *cobra.Command {
 		},
 	}
 	f := cmd.Flags()
-	f.StringVar(&opts.project, "project", "", "Project id (default: AO_PROJECT_ID or the registered project that contains the current directory)")
+	f.StringVar(&opts.project, "project", "", "Project id (default: DELEGIENT_PROJECT_ID or the registered project that contains the current directory)")
 	f.BoolVar(&opts.worker, "worker", false, "Start one worker session on the task instead of sending it to the orchestrator")
 	f.StringVar(&opts.agent, "agent", "", "Agent for the worker (requires --worker; default: the project's worker agent)")
 	f.StringVar(&opts.base, "base", "", "Base branch for the worker (requires --worker; default: the project's default branch)")
@@ -299,7 +299,7 @@ const briefFingerprintEdge = 1024
 
 // recorderTruncationMarker is what turn recorders put where they cut a long
 // request (hooks.go capHookText).
-const recorderTruncationMarker = "\n[... truncated by AO ...]\n"
+const recorderTruncationMarker = "\n[... truncated by Delegient ...]\n"
 
 // canonicalBrief is a brief as turn recorders store it, with control
 // characters other than tab and newlines removed (as the daemon delivers it)
@@ -335,7 +335,7 @@ func recordedBrief(request string, length int, hash string) (string, bool) {
 		return request, true
 	}
 	// The one header Orchestrator puts in front of a message from another
-	// session (`[from <session>] `, as `ao send` writes it) is not the brief.
+	// session (`[from <session>] `, as `delegient send` writes it) is not the brief.
 	if m := senderHeader.FindStringIndex(request); m != nil {
 		if rest := request[m[1]:]; matchesBriefFingerprint(rest, length, hash) {
 			return rest, true
@@ -344,7 +344,7 @@ func recordedBrief(request string, length int, hash string) (string, bool) {
 	return "", false
 }
 
-// senderHeader is the `[from <session-id>]` prefix `ao send` writes.
+// senderHeader is the `[from <session-id>]` prefix `delegient send` writes.
 var senderHeader = regexp.MustCompile(`^\[from [A-Za-z0-9_.-]+\][ \t]*\n?`)
 
 func matchesBriefFingerprint(request string, length int, hash string) bool {
@@ -377,7 +377,7 @@ func parseTaskID(raw string) (taskID, error) {
 	session, turn, hasTurn := strings.Cut(raw, ":")
 	session, turn = strings.TrimSpace(session), strings.TrimSpace(turn)
 	if !sessionIDPattern.MatchString(session) || hasTurn && turn == "" {
-		return taskID{}, usageError{fmt.Errorf("invalid task id %q: expected <session-id> or <session-id>:<turn-id> as printed by `ao task start`", raw)}
+		return taskID{}, usageError{fmt.Errorf("invalid task id %q: expected <session-id> or <session-id>:<turn-id> as printed by `delegient task start`", raw)}
 	}
 	return taskID{session: session, turn: turn}, nil
 }
@@ -464,11 +464,11 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 	// The fix for an unsupported agent names where that agent came from: the
 	// --agent flag (worker path only) or the project setting that supplied it.
 	settingFix := func(flag string) string {
-		return fmt.Sprintf("pick a supported agent from `ao agent ls` and set it with `ao project set-config %s %s <agent>`", project.ID, flag)
+		return fmt.Sprintf("pick a supported agent from `delegient agent ls` and set it with `delegient project set-config %s %s <agent>`", project.ID, flag)
 	}
 	workerFix := settingFix("--worker-agent")
 	if opts.worker && strings.TrimSpace(opts.agent) != "" {
-		workerFix = "pick a supported agent from `ao agent ls` and pass it with `--worker --agent <agent>`"
+		workerFix = "pick a supported agent from `delegient agent ls` and pass it with `--worker --agent <agent>`"
 	}
 	probe := func(agent, unsupportedFix string) *taskResult {
 		if agent == "" || probed[agent] {
@@ -509,12 +509,12 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 			// request record not yet committed) leaves it unknown whether the
 			// worker started, so keep the recovery handle.
 			return failedTask("", nil, fmt.Sprintf("could not confirm that the worker started (client request id %s): %s", req.ClientRequestID, err.Error()),
-				"check `ao session ls` before starting the task again, so it does not run twice")
+				"check `delegient session ls` before starting the task again, so it does not run twice")
 		case errors.As(err, &apiErr):
 			return c.taskAPIFailure(ctx, nil, workerAgent, "start worker", err)
 		case err != nil:
 			return failedTask("", nil, fmt.Sprintf("could not confirm that the worker started (client request id %s): %s", req.ClientRequestID, err.Error()),
-				"check `ao session ls` before starting the task again, so it does not run twice")
+				"check `delegient session ls` before starting the task again, so it does not run twice")
 		}
 		if strings.TrimSpace(out.WorkerID) == "" {
 			return failedTask("", nil, "daemon returned no worker id", "")
@@ -549,7 +549,7 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 	if err != nil {
 		return failedTask("", sessions, err.Error(), "")
 	}
-	orchestratorFix := settingFix("--orchestrator-agent") + fmt.Sprintf("; the setting applies to new orchestrators only, so archive the running one (`ao session kill %s`) before starting the task again", orchestratorID)
+	orchestratorFix := settingFix("--orchestrator-agent") + fmt.Sprintf("; the setting applies to new orchestrators only, so archive the running one (`delegient session kill %s`) before starting the task again", orchestratorID)
 	if res := probe(sess.Harness, orchestratorFix); res != nil {
 		res.SessionIDs = sessions
 		return *res
@@ -573,10 +573,10 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 	}
 	if errors.As(sendErr, &apiErr) && apiErr.ErrorBody.Code == "SESSION_MODE_MISMATCH" {
 		// A terminal (TUI) orchestrator has no chat turns: deliver the task as
-		// `ao send` does and follow the session's activity instead.
-		// Same attribution as `ao send`: an agent inside a session names itself;
+		// `delegient send` does and follow the session's activity instead.
+		// Same attribution as `delegient send`: an agent inside a session names itself;
 		// anything else is the user's own message.
-		sender := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+		sender := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 		// A terminal orchestrator that was just started may still be booting,
 		// and a brief typed before its prompt is ready is left unsubmitted.
 		// Nothing in the session reports readiness, so give a fresh one its
@@ -598,7 +598,7 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 		if errors.As(err, &apiErr) && apiErr.ErrorBody.Code == "SESSION_DELIVERY_UNCONFIRMED" {
 			// The brief is in the terminal's composer but not submitted.
 			// Sending it again would be refused (composer busy) or doubled.
-			fix := fmt.Sprintf("open session %s in the Orchestrator app and submit the brief waiting in its terminal (`ao session get %s` shows it), then follow it with `ao task wait %s`", orchestratorID, orchestratorID, id)
+			fix := fmt.Sprintf("open session %s in the Delegient app and submit the brief waiting in its terminal (`delegient session get %s` shows it), then follow it with `delegient task wait %s`", orchestratorID, orchestratorID, id)
 			if sess.Harness != "" {
 				fix += "; if " + sess.Harness + " is not signed in, " + strings.TrimSuffix(c.signInFix(ctx, sess.Harness), ", then retry") + " first"
 			}
@@ -611,7 +611,7 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 			// this send has no client id to retry it with safely.
 			return taskResult{Status: taskStatusStarting, TaskID: id.String(), SessionIDs: sessions, waitTimedOut: true,
 				Reason: fmt.Sprintf("could not confirm that orchestrator %s received the task: %s; it may have, so do not start it again", orchestratorID, err.Error()),
-				Fix:    fmt.Sprintf("check `ao session history %s` (or follow it with `ao task wait %s`) before starting the task again", orchestratorID, id)}
+				Fix:    fmt.Sprintf("check `delegient session history %s` (or follow it with `delegient task wait %s`) before starting the task again", orchestratorID, id)}
 		}
 		if err != nil {
 			return c.taskAPIFailure(ctx, sessions, sess.Harness, "send task to orchestrator", err)
@@ -625,12 +625,12 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 	case sendErr != nil:
 		// No task id: a bare session id would name the orchestrator's other turns.
 		return failedTask("", sessions, fmt.Sprintf("could not confirm that orchestrator %s received the task (client message id %s): %s", orchestratorID, clientMessageID, sendErr.Error()),
-			fmt.Sprintf("check `ao session history %s` before starting the task again, so it is not sent twice", orchestratorID))
+			fmt.Sprintf("check `delegient session history %s` before starting the task again, so it is not sent twice", orchestratorID))
 	case strings.TrimSpace(sent.TurnID) == "":
 		// Accepted but unnamed: the task may still run, so this must not read as
 		// "nothing was created".
 		return failedTask("", sessions, fmt.Sprintf("orchestrator %s accepted the task but the daemon returned no turn id, so no task id can be reported; the task may still run (client message id %s)", orchestratorID, clientMessageID),
-			fmt.Sprintf("check `ao session history %s` before starting the task again, so it does not run twice", orchestratorID))
+			fmt.Sprintf("check `delegient session history %s` before starting the task again, so it does not run twice", orchestratorID))
 	}
 	return c.createdTaskStatus(ctx, taskID{session: orchestratorID, turn: strings.TrimSpace(sent.TurnID)})
 }
@@ -650,7 +650,7 @@ func (c *commandContext) resolveTaskProject(ctx context.Context, explicit string
 	if id := strings.TrimSpace(explicit); id != "" {
 		return c.fetchProjectDetails(ctx, id)
 	}
-	if id := strings.TrimSpace(os.Getenv("AO_PROJECT_ID")); id != "" {
+	if id := strings.TrimSpace(os.Getenv("DELEGIENT_PROJECT_ID")); id != "" {
 		return c.fetchProjectDetails(ctx, id)
 	}
 	project, ok, err := c.resolveProjectFromCWD(ctx)
@@ -659,7 +659,7 @@ func (c *commandContext) resolveTaskProject(ctx context.Context, explicit string
 	}
 	if !ok {
 		cwd, _ := os.Getwd()
-		return projectDetails{}, usageError{fmt.Errorf("no registered project contains %s; pass --project or register it with `ao project add --path <repo>`", cwd)}
+		return projectDetails{}, usageError{fmt.Errorf("no registered project contains %s; pass --project or register it with `delegient project add --path <repo>`", cwd)}
 	}
 	return project, nil
 }
@@ -696,7 +696,7 @@ func (c *commandContext) preflightTaskAgent(ctx context.Context, agent, unsuppor
 	}
 	switch {
 	case !probe.Supported:
-		res := failedTask("", nil, fmt.Sprintf("agent %q is not supported by this Orchestrator", agent), unsupportedFix)
+		res := failedTask("", nil, fmt.Sprintf("agent %q is not supported by this Delegient", agent), unsupportedFix)
 		return &res
 	case !probe.Installed:
 		res := failedTask("", nil, fmt.Sprintf("agent %q is not installed", agent), fmt.Sprintf("install the %s CLI, then retry", agent))
@@ -976,7 +976,7 @@ func (c *commandContext) observeTask(ctx context.Context, id taskID) taskObserva
 	_, terminalTask := id.terminalSince()
 	if id.turn != "" && !terminalTask && conv == nil && sess.ProvisionState != "provisioning" && !sess.IsTerminated {
 		return taskObservation{
-			result:  failedTask(id.String(), sessions, fmt.Sprintf("session %s is a terminal session and has no chat turn %s; use the session id alone (`ao task status %s`)", id.session, id.turn, id.session), ""),
+			result:  failedTask(id.String(), sessions, fmt.Sprintf("session %s is a terminal session and has no chat turn %s; use the session id alone (`delegient task status %s`)", id.session, id.turn, id.session), ""),
 			harness: sess.Harness,
 		}
 	}
@@ -1015,7 +1015,7 @@ func (c *commandContext) observeTask(ctx context.Context, id taskID) taskObserva
 	case "auth_required":
 		res.Fix = c.signInFix(ctx, sess.Harness)
 	case "provider_key_missing":
-		res.Fix = fmt.Sprintf("set up the API key that %s needs in the Orchestrator app's Agent Harnesses settings, then retry", sess.Harness)
+		res.Fix = fmt.Sprintf("set up the API key that %s needs in the Delegient app's Agent Harnesses settings, then retry", sess.Harness)
 	}
 	if res.Status == taskStatusNeedsInput && res.Fix == "" {
 		res.Fix = answerInSessionFix(id.session, id.String())
@@ -1049,7 +1049,7 @@ func waitingWorkersResult(pass taskWorkerPass, task string) (reason, fix string)
 		// Every one of them must be answered before the task can go on.
 		fixes = append(fixes, answerInSessionsFix(pass.asks, task))
 	default:
-		fixes = append(fixes, fmt.Sprintf("then keep following the task with `ao task status %s`", task))
+		fixes = append(fixes, fmt.Sprintf("then keep following the task with `delegient task status %s`", task))
 	}
 	return strings.Join(reasons, "; "), strings.Join(fixes, "; ")
 }
@@ -1057,13 +1057,13 @@ func waitingWorkersResult(pass taskWorkerPass, task string) (reason, fix string)
 // answerInSessionFix names the session whose pending request the user must
 // answer, so a caller opens the right one rather than the orchestrator.
 func answerInSessionFix(session, task string) string {
-	return fmt.Sprintf("answer the pending request in session %s (open it in the Orchestrator app; `ao session get %s` shows it), then keep waiting with `ao task wait %s`", session, session, task)
+	return fmt.Sprintf("answer the pending request in session %s (open it in the Delegient app; `delegient session get %s` shows it), then keep waiting with `delegient task wait %s`", session, session, task)
 }
 
 // answerInSessionsFix is answerInSessionFix for several sessions that each
 // have a pending request.
 func answerInSessionsFix(sessions []string, task string) string {
-	return fmt.Sprintf("answer the pending request in each of sessions %s (open them in the Orchestrator app; `ao session get <id>` shows each), then keep waiting with `ao task wait %s`", strings.Join(sessions, ", "), task)
+	return fmt.Sprintf("answer the pending request in each of sessions %s (open them in the Delegient app; `delegient session get <id>` shows each), then keep waiting with `delegient task wait %s`", strings.Join(sessions, ", "), task)
 }
 
 // taskWorkerPass is one read of every worker a task started.
@@ -1571,7 +1571,7 @@ func evaluateTerminalHistory(sess taskSession, hist *taskTerminalHistory, id tas
 		if terminalTask {
 			// Terminal history has no records of the workers the turn started,
 			// so this confirms the orchestrator's own turn only.
-			done.reason = "the orchestrator finished its turn (terminal session history); a terminal orchestrator does not report the workers it started, so check them with `ao session ls --include-terminated`"
+			done.reason = "the orchestrator finished its turn (terminal session history); a terminal orchestrator does not report the workers it started, so check them with `delegient session ls --include-terminated`"
 		}
 		return done
 	}
@@ -1607,7 +1607,7 @@ func terminalTurnEndedWithoutReply(sess taskSession, reason string) taskEvaluati
 	return taskEvaluation{
 		status: taskStatusNeedsInput,
 		reason: reason,
-		fix:    fmt.Sprintf("check the session with `ao session get %s` or open it in the Orchestrator app, then resolve the error there", sess.ID),
+		fix:    fmt.Sprintf("check the session with `delegient session get %s` or open it in the Delegient app, then resolve the error there", sess.ID),
 	}
 }
 
@@ -1664,7 +1664,7 @@ func interruptedTask(id taskID, last taskResult) taskResult {
 	if last.Reason != "" {
 		res.Reason += " (last reading: " + last.Reason + ")"
 	}
-	res.Fix = fmt.Sprintf("follow it with `ao task wait %s` or `ao task status %s`", id, id)
+	res.Fix = fmt.Sprintf("follow it with `delegient task wait %s` or `delegient task status %s`", id, id)
 	return res
 }
 
@@ -1737,7 +1737,7 @@ func (c *commandContext) waitTask(ctx context.Context, res taskResult, timeout t
 			// that a terminal session cannot confirm completion.
 			last.Status = taskStatusRunning
 			last.Reason = "the terminal agent worked and is back at its prompt; a terminal session does not report whether this task is done"
-			last.Fix = fmt.Sprintf("check the session with `ao session get %s` or open it in the Orchestrator app", id.session)
+			last.Fix = fmt.Sprintf("check the session with `delegient session get %s` or open it in the Delegient app", id.session)
 			return last
 		}
 		switch last.Status {
@@ -1811,15 +1811,15 @@ func (c *commandContext) waitTask(ctx context.Context, res taskResult, timeout t
 	}
 	out.waitTimedOut = true
 	const notAgain = "it was submitted, so do not start it again"
-	follow := fmt.Sprintf("follow it with `ao task wait %s`", id)
-	check := fmt.Sprintf("`ao session get %s`", id.session)
+	follow := fmt.Sprintf("follow it with `delegient task wait %s`", id)
+	check := fmt.Sprintf("`delegient session get %s`", id.session)
 	switch {
 	case last.Status == taskStatusQueued && finalReadFailed:
 		out.Reason = fmt.Sprintf("timed out after %s; the task was queued at the last check, but the final status read failed (%s), so its state is unknown; %s", timeout, finalReadReason, notAgain)
-		out.Fix = fmt.Sprintf("check `ao task status %s` before doing anything else", id)
+		out.Fix = fmt.Sprintf("check `delegient task status %s` before doing anything else", id)
 	case last.Status == taskStatusQueued:
 		out.Reason = fmt.Sprintf("timed out after %s while still queued behind the agent's current turn; the task is accepted and will run, so do not start it again", timeout)
-		out.Fix = fmt.Sprintf("wait longer with `ao task wait %s`, or check %s", id, check)
+		out.Fix = fmt.Sprintf("wait longer with `delegient task wait %s`, or check %s", id, check)
 	case last.Status == taskStatusRunning:
 		out.Reason = fmt.Sprintf("timed out after %s: the agent had only just started the task; %s", timeout, notAgain)
 		out.Fix = follow + ", or check " + check
@@ -1828,10 +1828,10 @@ func (c *commandContext) waitTask(ctx context.Context, res taskResult, timeout t
 		out.Fix = follow + "; if setup is stuck, check the project's setup steps and " + check
 	case phase == taskPhaseTerminalStopped:
 		out.Reason = fmt.Sprintf("timed out after %s: the agent went back to its prompt without a recorded reply to the task, so it may have stopped on an error; %s", timeout, notAgain)
-		out.Fix = follow + ", or check " + check + " (or open the session in the Orchestrator app)"
+		out.Fix = follow + ", or check " + check + " (or open the session in the Delegient app)"
 	case phase == taskPhaseTerminalPrompt || phase == taskPhaseTerminalIdle:
 		out.Reason = fmt.Sprintf("timed out after %s: the terminal session has not shown the task yet; %s", timeout, notAgain)
-		out.Fix = follow + ", or check " + check + " (or open the session in the Orchestrator app)"
+		out.Fix = follow + ", or check " + check + " (or open the session in the Delegient app)"
 	default:
 		out.Reason = fmt.Sprintf("timed out after %s: the task has not started yet; %s", timeout, notAgain)
 		if !anyRead {

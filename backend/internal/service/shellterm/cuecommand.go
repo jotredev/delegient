@@ -44,9 +44,9 @@ func prepareCueCommand(dataDir string, argv []string, command string) (cueComman
 	result.cleanup = func() { _ = os.RemoveAll(dir) }
 	file := shellSingleQuote(filepath.ToSlash(result.file))
 	quoted := shellSingleQuote(command)
-	evaluation := "eval " + shellSingleQuote("unset AO_CUE_COMMAND; "+command) + "\n"
+	evaluation := "eval " + shellSingleQuote("unset DELEGIENT_CUE_COMMAND; "+command) + "\n"
 	result.input = ". " + file
-	script := "unset AO_CUE_COMMAND\ncommand rm -- " + file + " || return\n"
+	script := "unset DELEGIENT_CUE_COMMAND\ncommand rm -- " + file + " || return\n"
 	switch name {
 	case "bash", "bash.exe":
 		script += "if [[ -o history ]]; then\n_aoCueHistory=$(HISTTIMEFORMAT= builtin history 1)\n" +
@@ -58,15 +58,15 @@ func prepareCueCommand(dataDir string, argv []string, command string) (cueComman
 	case "fish":
 		file = fishSingleQuote(filepath.ToSlash(result.file))
 		quoted = fishSingleQuote(command)
-		evaluation = "eval " + fishSingleQuote("set -e AO_CUE_COMMAND; "+command) + "\n"
+		evaluation = "eval " + fishSingleQuote("set -e DELEGIENT_CUE_COMMAND; "+command) + "\n"
 		result.input = "source " + file
-		script = "set -e AO_CUE_COMMAND\ncommand rm -- " + file + "; or return\n"
+		script = "set -e DELEGIENT_CUE_COMMAND\ncommand rm -- " + file + "; or return\n"
 	case "pwsh.exe", "powershell.exe":
 		file = powershellSingleQuote(result.file)
 		quoted = powershellSingleQuote(command)
-		evaluation = "Invoke-Expression " + powershellSingleQuote("Remove-Item Env:AO_CUE_COMMAND -ErrorAction SilentlyContinue; "+command) + "\n"
+		evaluation = "Invoke-Expression " + powershellSingleQuote("Remove-Item Env:DELEGIENT_CUE_COMMAND -ErrorAction SilentlyContinue; "+command) + "\n"
 		result.input = "$aoCueInput = [IO.File]::ReadAllText(" + file + ", [Text.Encoding]::UTF8); Remove-Item -LiteralPath " + file + " -ErrorAction Stop; Invoke-Expression ('Remove-Variable aoCueInput; ' + $aoCueInput)"
-		script = "Remove-Item Env:AO_CUE_COMMAND -ErrorAction SilentlyContinue\n" +
+		script = "Remove-Item Env:DELEGIENT_CUE_COMMAND -ErrorAction SilentlyContinue\n" +
 			"[Console]::WriteLine(" + quoted + ")\n" +
 			"Add-History -InputObject ([pscustomobject]@{CommandLine=" + quoted + ";ExecutionStatus='Completed';StartExecutionTime=[datetime]::Now;EndExecutionTime=[datetime]::Now})\n" +
 			"if (Get-Module PSReadLine) { [Microsoft.PowerShell.PSConsoleReadLine]::AddToHistory(" + quoted + ") }\n"

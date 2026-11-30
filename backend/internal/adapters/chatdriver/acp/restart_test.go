@@ -18,7 +18,7 @@ import (
 
 func restartFixture(t *testing.T, env map[string]string) (Config, ports.ChatStartConfig) {
 	t.Helper()
-	env["AO_TEST_PERSISTENT_ACP_PROVIDER"] = "1"
+	env["DELEGIENT_TEST_PERSISTENT_ACP_PROVIDER"] = "1"
 	cfg := Config{
 		Harness: domain.HarnessOMP,
 		Launch: func(context.Context, LaunchConfig) (Launch, error) {
@@ -34,7 +34,7 @@ func restartFixture(t *testing.T, env map[string]string) (Config, ports.ChatStar
 
 func TestPersistentClaudeACPHibernateAndNativeResume(t *testing.T) {
 	callsPath := filepath.Join(t.TempDir(), "calls.log")
-	cfg, start := restartFixture(t, map[string]string{"AO_TEST_PERSISTENT_ACP_CALLS": callsPath})
+	cfg, start := restartFixture(t, map[string]string{"DELEGIENT_TEST_PERSISTENT_ACP_CALLS": callsPath})
 	cfg.Harness = domain.HarnessClaudeCode
 	cfg.Capabilities = ports.ChatCapabilities{ports.ChatCapabilityResume: true}
 	t.Cleanup(func() { _ = persistenthost.Shutdown(context.Background(), start.DataDir, string(start.SessionID)) })
@@ -120,7 +120,7 @@ func completedProviderPID(t *testing.T, conv ports.ChatConversation) int {
 }
 
 func TestPersistentACPFailedPromptAcknowledgementAllowsNextTurn(t *testing.T) {
-	cfg, start := restartFixture(t, map[string]string{"AO_TEST_PERSISTENT_ACP_ERROR": "1"})
+	cfg, start := restartFixture(t, map[string]string{"DELEGIENT_TEST_PERSISTENT_ACP_ERROR": "1"})
 	conv, err := New(cfg, nil).Start(context.Background(), start)
 	if err != nil {
 		t.Fatal(err)
@@ -157,7 +157,7 @@ func TestPersistentACPFailedPromptAcknowledgementAllowsNextTurn(t *testing.T) {
 }
 
 func TestPersistentACPSetupFailureReleasesNewHost(t *testing.T) {
-	env := map[string]string{"AO_TEST_PERSISTENT_ACP_BAD_SETUP": "1"}
+	env := map[string]string{"DELEGIENT_TEST_PERSISTENT_ACP_BAD_SETUP": "1"}
 	cfg, start := restartFixture(t, env)
 	if _, err := New(cfg, nil).Start(context.Background(), start); err == nil {
 		t.Fatal("invalid session/new response accepted")
@@ -174,7 +174,7 @@ func TestPersistentACPSetupFailureReleasesNewHost(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	delete(env, "AO_TEST_PERSISTENT_ACP_BAD_SETUP")
+	delete(env, "DELEGIENT_TEST_PERSISTENT_ACP_BAD_SETUP")
 	conv, err := New(cfg, nil).Start(context.Background(), start)
 	if err != nil {
 		t.Fatalf("fresh retry: %v", err)

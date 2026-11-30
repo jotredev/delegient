@@ -18,7 +18,7 @@ describe("GitHub report fallback", () => {
 			...diagnostics,
 			daemonMessage: "Failed /Users/alice/private/repo at http://127.0.0.1:5173/?token=private with API_KEY=secret",
 		}));
-		expect(`${url.origin}${url.pathname}`).toBe("https://github.com/OrchestratorInc/agent-orchestrator/issues/new");
+		expect(`${url.origin}${url.pathname}`).toBe("https://github.com/jotredev/delegient/issues/new");
 		expect(url.searchParams.get("title")).toBe("Report a problem");
 		const body = url.searchParams.get("body")!;
 		for (const expected of ["What happened?", "App version: 1.2.3-test", "Daemon: ready", "Route surface: session_detail", "[redacted-local-path]", "[redacted-local-url]", "[redacted-secret]"]) expect(body).toContain(expected);
@@ -136,9 +136,9 @@ describe("startProblemReport", () => {
 	});
 
 	it("leaves the draft alone when the daemon is down", async () => {
-		vi.spyOn(aoBridge.triage, "launch").mockResolvedValue({ ok: false, error: "report.desktopRequired", command: "ao triage" });
+		vi.spyOn(aoBridge.triage, "launch").mockResolvedValue({ ok: false, error: "report.desktopRequired", command: "delegient triage" });
 		const failure = await startProblemReport("stopped");
-		expect(failure).toContain("ao triage");
+		expect(failure).toContain("delegient triage");
 		expect(draft()).toBe("");
 		expect(useUiStore.getState().newTaskRequest).toBeNull();
 	});

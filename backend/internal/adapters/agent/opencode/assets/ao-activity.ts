@@ -2,13 +2,13 @@
 //
 // It maps opencode's native lifecycle events onto AO's normalized
 // activity events:
-//   session.created                       -> `ao hooks opencode session-start`
-//   message.updated / message.part.updated -> `ao hooks opencode user-prompt-submit`
-//   tool.execute.before / tool.execute.after -> `ao hooks opencode active`
-//   session.status (status.type == idle)   -> `ao hooks opencode stop`
+//   session.created                       -> `delegient hooks opencode session-start`
+//   message.updated / message.part.updated -> `delegient hooks opencode user-prompt-submit`
+//   tool.execute.before / tool.execute.after -> `delegient hooks opencode active`
+//   session.status (status.type == idle)   -> `delegient hooks opencode stop`
 //                                             (carries the turn's final assistant text)
-//   permission.asked / question.asked      -> `ao hooks opencode permission-blocked`
-//   last permission/question dialog closed -> `ao hooks opencode permission-resolved`
+//   permission.asked / question.asked      -> `delegient hooks opencode permission-blocked`
+//   last permission/question dialog closed -> `delegient hooks opencode permission-resolved`
 //                                             (several dialogs can be open at once;
 //                                              the report waits for the last one)
 //
@@ -23,7 +23,7 @@
 // The opencode-native session id (and prompt/model where known) is piped to the
 // hook command as JSON on stdin, run with cwd set to the worktree so AO can
 // correlate the opencode session to its AO session. Every invocation is
-// best-effort and must never crash the user's opencode session: a missing `ao`
+// best-effort and must never crash the user's opencode session: a missing `delegient`
 // binary is a guarded no-op (`Bun.which`), and spawn exceptions, non-zero
 // exit codes, and malformed event payloads are caught and surfaced through
 // opencode's structured logger (client.app.log) for diagnosis — never rethrown.
@@ -33,7 +33,7 @@
 import type { Plugin } from "@opencode-ai/plugin"
 
 export const aoActivity: Plugin = async ({ directory, client }) => {
-  // ao hooks must never be able to hang opencode: cap each invocation, matching
+  // delegient hooks must never be able to hang opencode: cap each invocation, matching
   // the 30s timeout the claude-code and codex hook entries use.
   const HOOK_TIMEOUT_MS = 30_000
   // A user message is reported at most twice (see reportUserPrompt): an optional
@@ -46,7 +46,7 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
   // calls in one step, for example). Track them by request id: a reply closes
   // only its own dialog, so the turn-boundary report must wait until the last
   // one is answered. Reporting the first reply would send AO back to active
-  // while a dialog is still on screen, and `ao send` keystrokes would type
+  // while a dialog is still on screen, and `delegient send` keystrokes would type
   // into that dialog instead of reaching the agent.
   const openAsks = new Set<string>()
   let askCounter = 0
@@ -56,10 +56,10 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
   const childSessions = new Set<string>()
   // The model of the most recent assistant message, forwarded for context.
   let currentModel: string | null = null
-  // AO fences each provider generation with AO_RUNTIME_LAUNCH_ID; carry it in
+  // AO fences each provider generation with DELEGIENT_RUNTIME_LAUNCH_ID; carry it in
   // the payload so hooks work even when child-process env inheritance is
   // trimmed by the host runtime.
-  const launchID: string = (process.env.AO_RUNTIME_LAUNCH_ID ?? "").trim()
+  const launchID: string = (process.env.DELEGIENT_RUNTIME_LAUNCH_ID ?? "").trim()
   const messageStore = new Map<string, any>()
   // This turn's assistant message ids and the assistant text part updated last: the turn's final message.
   const assistantMessages = new Set<string>()
@@ -68,8 +68,8 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
   // Resolve AO through Bun so the same command works on Unix and Windows. A
   // missing binary remains a silent no-op rather than a per-event error.
   function hookCmd(hookName: string): string[] | null {
-    const ao = Bun.which("ao")
-    return ao ? [ao, "hooks", "opencode", hookName] : null
+    const delegient = Bun.which("delegient")
+    return delegient ? [delegient, "hooks", "opencode", hookName] : null
   }
 
   // Report a hook failure through opencode's structured logger. Best-effort: the
@@ -95,8 +95,8 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
   //   2. `opencode run` exits on the idle event, so an async stop hook would be
   //      killed before completing.
   //
-  // A non-zero exit (the guard makes a missing `ao` exit 0, so this is a real
-  // `ao hooks` failure) or a spawn exception is logged with its stderr and never
+  // A non-zero exit (the guard makes a missing `delegient` exit 0, so this is a real
+  // `delegient hooks` failure) or a spawn exception is logged with its stderr and never
   // rethrown, so reporting failures are diagnosable without crashing opencode.
   function callHookSync(hookName: string, payload: Record<string, unknown>) {
     try {
@@ -104,7 +104,7 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
       if (!command) return
       const result = Bun.spawnSync(command, {
         cwd: directory,
-        env: { ...process.env, AO_RUNTIME_LAUNCH_ID: launchID },
+        env: { ...process.env, DELEGIENT_RUNTIME_LAUNCH_ID: launchID },
         stdin: new TextEncoder().encode(JSON.stringify({ ...payload, launch_id: launchID }) + "\n"),
         stdout: "ignore",
         stderr: "pipe",

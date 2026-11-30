@@ -156,7 +156,7 @@ describe("agent-browser runtime lifecycle", () => {
 		try {
 			await expect(runtime.runAction("session-1", "tab-select", { tabId: "t3" }, provider)).rejects.toMatchObject({
 				code: "AGENT_BROWSER_COMMAND_FAILED",
-				message: "Browser automation did not target Orchestrator tab t3",
+				message: "Browser automation did not target Delegient tab t3",
 			});
 			expect(processRunner.mock.calls.some(([, args]) => JSON.stringify(args) === JSON.stringify(["tab", "t2", "--json"]))).toBe(true);
 		} finally {
@@ -267,7 +267,7 @@ describe("agent-browser runtime lifecycle", () => {
 				expect(socketDir).toContain(path.join(dataDir, "r-"));
 				expect(socketDir).toMatch(/[\\/]s$/);
 			} else {
-				expect(socketDir).toMatch(/^\/tmp\/ao-br-/);
+				expect(socketDir).toMatch(/^\/tmp\/delegient-br-/);
 			}
 			expect(namespace).toMatch(/^ao-[0-9a-f]{4}-[0-9a-f]{12}$/);
 			const socketPath = agentBrowserSocketPath(socketDir, namespace);
@@ -556,17 +556,17 @@ describe("agent-browser runtime lifecycle", () => {
 			const shortDeadOwnerPath = path.join(shortDead, "owner.json");
 			await writeFile(
 				deadOwnerPath,
-				JSON.stringify({ marker: "AO_BROWSER_RUNTIME_V1", pid: 101, startedAt: new Date().toISOString(), token: "a".repeat(32) }),
+				JSON.stringify({ marker: "DELEGIENT_BROWSER_RUNTIME_V1", pid: 101, startedAt: new Date().toISOString(), token: "a".repeat(32) }),
 			);
 			await writeFile(
 				shortDeadOwnerPath,
-				JSON.stringify({ marker: "AO_BROWSER_RUNTIME_V1", pid: 101, startedAt: new Date().toISOString(), token: "e".repeat(32) }),
+				JSON.stringify({ marker: "DELEGIENT_BROWSER_RUNTIME_V1", pid: 101, startedAt: new Date().toISOString(), token: "e".repeat(32) }),
 			);
 			const staleAt = new Date(Date.now() - BROWSER_RUNTIME_RECLAIM_GRACE_MS - 1_000);
 			await Promise.all([utimes(deadOwnerPath, staleAt, staleAt), utimes(shortDeadOwnerPath, staleAt, staleAt)]);
 			await writeFile(
 				path.join(alive, "owner.json"),
-				JSON.stringify({ marker: "AO_BROWSER_RUNTIME_V1", pid: 202, startedAt: new Date().toISOString(), token: "b".repeat(32) }),
+				JSON.stringify({ marker: "DELEGIENT_BROWSER_RUNTIME_V1", pid: 202, startedAt: new Date().toISOString(), token: "b".repeat(32) }),
 			);
 			await writeFile(path.join(malformed, "owner.json"), "not-json");
 			await writeFile(path.join(legacy, "config.json"), "{}\n");
@@ -599,18 +599,18 @@ describe("agent-browser runtime lifecycle", () => {
 				mkdir(foreignTarget, { recursive: true }),
 			]);
 			await Promise.all([
-				symlink(deadTarget, path.join(aliasRoot, "ao-br-101-aaaaaaaaaaaa"), "dir"),
-				symlink(liveTarget, path.join(aliasRoot, "ao-br-202-bbbbbbbbbbbb"), "dir"),
-				symlink(foreignTarget, path.join(aliasRoot, "ao-br-303-cccccccccccc"), "dir"),
-				symlink(deadTarget, path.join(aliasRoot, "ao-br-not-owned"), "dir"),
+				symlink(deadTarget, path.join(aliasRoot, "delegient-br-101-aaaaaaaaaaaa"), "dir"),
+				symlink(liveTarget, path.join(aliasRoot, "delegient-br-202-bbbbbbbbbbbb"), "dir"),
+				symlink(foreignTarget, path.join(aliasRoot, "delegient-br-303-cccccccccccc"), "dir"),
+				symlink(deadTarget, path.join(aliasRoot, "delegient-br-not-owned"), "dir"),
 			]);
 
 			await scavengeBrowserSocketAliases(dataDir, (pid) => pid === 202, undefined, aliasRoot);
 
 			expect((await readdir(aliasRoot)).sort()).toEqual([
-				"ao-br-202-bbbbbbbbbbbb",
-				"ao-br-303-cccccccccccc",
-				"ao-br-not-owned",
+				"delegient-br-202-bbbbbbbbbbbb",
+				"delegient-br-303-cccccccccccc",
+				"delegient-br-not-owned",
 			]);
 		} finally {
 			await Promise.all([
@@ -702,7 +702,7 @@ describe("agent-browser structured output", () => {
 	});
 });
 
-const nativeBinary = process.env.AO_AGENT_BROWSER_TEST_BINARY;
+const nativeBinary = process.env.DELEGIENT_AGENT_BROWSER_TEST_BINARY;
 describe.skipIf(!nativeBinary)("agent-browser native compatibility", () => {
 	function setupNativeFixture() {
 		class DebuggerFixture extends EventEmitter {

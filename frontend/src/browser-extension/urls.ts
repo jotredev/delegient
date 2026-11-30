@@ -24,14 +24,14 @@ export function normalizeAgentURL(input: string): string {
 		throw new BridgeError("BROWSER_URL_FORBIDDEN", "Agent browser commands support only http(s) URLs");
 	}
 	if (!/^https?:\/\//i.test(raw) && !LOCALHOST.test(raw) && !looksLikeHost(raw)) {
-		throw new BridgeError("INVALID_URL", "ao browser open requires an explicit http(s) URL or hostname");
+		throw new BridgeError("INVALID_URL", "delegient browser open requires an explicit http(s) URL or hostname");
 	}
 	const candidate = /^https?:\/\//i.test(raw) ? raw : `${LOCALHOST.test(raw) ? "http" : "https"}://${raw}`;
 	let url: URL;
 	try {
 		url = new URL(candidate);
 	} catch {
-		throw new BridgeError("INVALID_URL", "ao browser open requires an explicit http(s) URL or hostname");
+		throw new BridgeError("INVALID_URL", "delegient browser open requires an explicit http(s) URL or hostname");
 	}
 	if (url.protocol !== "http:" && url.protocol !== "https:") {
 		throw new BridgeError("BROWSER_URL_FORBIDDEN", "Agent browser commands support only http(s) URLs");

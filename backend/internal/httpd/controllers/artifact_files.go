@@ -39,7 +39,7 @@ const (
 	// Not under artifact-files/, where it would shadow a file named "events".
 	artifactEventsPath = "/api/v1/sessions/{sessionId}/artifact-events"
 	// artifactRegistrationsPath is the only way a path gets registered as a
-	// deliverable: it is what ao artifact add calls.
+	// deliverable: it is what delegient artifact add calls.
 	artifactRegistrationsPath = "/api/v1/sessions/{sessionId}/artifact-registrations"
 )
 
@@ -430,7 +430,7 @@ func writeArtifactTemp(root *os.Root, name string, perm fs.FileMode, content []b
 	if _, err := rand.Read(suffix); err != nil {
 		return "", err
 	}
-	temp := filepath.Join(filepath.Dir(name), "."+filepath.Base(name)+".ao-save-"+hex.EncodeToString(suffix))
+	temp := filepath.Join(filepath.Dir(name), "."+filepath.Base(name)+".delegient-save-"+hex.EncodeToString(suffix))
 	file, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return "", err

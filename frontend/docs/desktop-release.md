@@ -1,18 +1,20 @@
 # Desktop release architecture
 
-Canonical desktop releases are conducted from the private
-`Untrivial-ai/ao-releases` repository. That conductor is the only system allowed
-to publish stable, nightly, or preview releases. The public
-`Untrivial-ai/agent-orchestrator` repository supplies source and unsigned build
-artifacts; it does not hold signing credentials or publish canonical releases.
+The upstream project publishes canonical releases through its private
+`Untrivial-ai/ao-releases` conductor. That infrastructure does not publish this
+fork. The fork has no release conductor configured yet; its GitHub Releases at
+`jotredev/delegient` are the target for future releases. Signing, notarization,
+channel feed generation, and Homebrew metadata remain pending external
+infrastructure.
 
-Do not create release tags or try to publish from this repository. Operators
-start and monitor releases in the private conductor, whose runbook contains the
-authorized commands and recovery procedures.
+This repository can build unsigned artifacts for the fork, but its workflows do
+not publish them. Keep one designated publisher when release automation is
+configured; do not add parallel publishing workflows.
 
 ## Release flow
 
-At a high level, the conductor:
+The upstream conductor's flow is documented here for reference; it does not
+publish releases for this fork. Its current flow:
 
 1. selects a public source commit and records its full SHA and release version;
 2. dispatches `.github/workflows/build-artifacts.yml` in this repository with
@@ -36,12 +38,12 @@ is never bypassed by publishing directly from this repository.
 `.github/workflows/build-artifacts.yml` remains intentionally dispatchable. It
 accepts an explicit public ref/SHA and version, builds the four supported
 desktop targets plus the headless Linux arm64 host package
-(`ao-host-linux-arm64.tar.gz`, from `linux-arm64-host.yml`), and uploads
+(`delegient-host-linux-arm64.tar.gz`, from `linux-arm64-host.yml`), and uploads
 unsigned workflow artifacts plus their SHA-256 digests. It has read-only repository permissions, does not use release signing
 secrets, and does not create, edit, or publish GitHub Releases.
 
-The private conductor pins the immutable source SHA before dispatch and treats
-the returned digests as the handoff boundary. Signing credentials and release
+The upstream conductor pins the immutable source SHA before dispatch and treats
+the returned digests as the handoff boundary. Its signing credentials and
 publication permissions stay in `Untrivial-ai/ao-releases`.
 
 Windows installers follow the same boundary (#4502): the NSIS maker
@@ -83,16 +85,16 @@ a ZIP for electron-updater. The ZIP and `latest-mac.yml` must remain available:
 electron-updater cannot install an update from a DMG. Nightly and preview
 channels omit the first-install DMG.
 
-The conductor chooses asset names. Since OrchestratorInc/ao-releases#50 the
-stable DMG is `Orchestrator-darwin-<arch>.dmg`, and the conductor rejects the old
-`agent-orchestrator-darwin-<arch>.dmg`. After each stable is published,
+The fork's artifact contract uses `Delegient-darwin-<arch>.dmg` for stable DMGs
+and `delegient-darwin-<arch>.zip` for updater archives. `build-artifacts.yml`
+normalizes desktop and host artifacts to those names. After each stable is published,
 `release-latest-guard.yml` fails if an asset linked from `README.md`,
 `translations/` or the docs `InstallDownloads` table is missing. It does not
 check the Grok setup skill, orchestrator.inc or other docs pages.
 
 ## Local lifecycle logs
 
-Two more local records sit in the same `logs/` directory (normally `~/.ao/logs`):
+Two more local records sit in the same `logs/` directory (normally `~/.delegient/logs`):
 
 - `desktop-lifecycle.jsonl`: Electron main's start (with the Linux cgroup and
   OOM score), quit sequence and process exit code, uncaught exceptions and
@@ -111,20 +113,20 @@ scalar facts; error text is scrubbed of URLs, credentials, long opaque tokens an
 long quoted strings, and the home directory is shown as `~`. Prompts and terminal
 output are never written. Nothing is uploaded.
 
-On Linux, `AO_DAEMON_SCOPE=systemd` (experimental) starts the daemon in its own
+On Linux, `DELEGIENT_DAEMON_SCOPE=systemd` (experimental) starts the daemon in its own
 transient user scope in `app-ao.slice`, so the daemon, tmux and agents leave the
-desktop app's scope. `AO_DAEMON_MEMORY_HIGH` / `AO_DAEMON_MEMORY_MAX` (systemd
+desktop app's scope. `DELEGIENT_DAEMON_MEMORY_HIGH` / `DELEGIENT_DAEMON_MEMORY_MAX` (systemd
 values such as `12G` or `80%`) limit that scope. Without a reachable systemd user
 manager (Flatpak, containers, non-systemd distros) it raises the daemon's
 `oom_score_adj` to 300 instead, which agents inherit. The probe uses the same
 slice and memory properties as the launch; if a scoped daemon still exits before
-it is ready, AO stops using the scope for that run and retries once with the
+it is ready, Delegient stops using the scope for that run and retries once with the
 `oom_score_adj` fallback.
 
 ## Local updater diagnostics
 
-AO writes updater decisions to `logs/updater.jsonl` beside `staged-update.json`
-(normally `~/.ao/logs/updater.jsonl`, using the configured run-file directory).
+Delegient writes updater decisions to `logs/updater.jsonl` beside `staged-update.json`
+(normally `~/.delegient/logs/updater.jsonl`, using the configured run-file directory).
 These local records survive relaunches even when a packaged GUI
 launch discards stdout/stderr. They are not sent through renderer telemetry.
 The log retains one rotated file, `updater.jsonl.1`, with each file capped at
@@ -134,13 +136,13 @@ diagnosis. Treat the files as local diagnostics and inspect them before sharing.
 
 For a preparation failure, preserve both files before retrying. Correlate their
 timestamps, process IDs, running/target versions, and operation/request context
-with `~/Library/Caches/dev.agent-orchestrator.desktop.ShipIt/ShipIt_stderr.log`
+with `~/Library/Caches/dev.delegient.desktop.ShipIt/ShipIt_stderr.log`
 and `ShipItState.plist`. `native-preparation-watchdog` identifies the exact
 timeout branch and last progress sample; `native-error` preserves an original
 native error before its message is rewritten for the UI. Preparation samples
 include elapsed/inactive time, bytes, free space, and update-directory creation
 time. Probe records include read errors and traversal-budget exhaustion. Late
-native completion records whether AO accepted it.
+native completion records whether Delegient accepted it.
 `power-suspend` / `power-resume` and process uptime help correlate a timeout
 with laptop sleep or a wall-clock change. The macOS preparation watchdog pauses
 on suspend, excludes sleep from its elapsed-time caps, and grants a fresh
@@ -150,12 +152,12 @@ A watchdog timeout does not cancel Squirrel's native staging. A later native
 success for the same owned target and channel clears that timeout and restores
 the install confirmation. It never resumes an install request that already
 failed. A native error or discarded target invalidates this recovery. If native
-staging remains blocked, the dialog offers **Relaunch AO**, which starts a fresh
+staging remains blocked, the dialog offers **Relaunch Delegient**, which starts a fresh
 process rather than trying to reset Squirrel in place.
 
 ## Isolated macOS differential v2
 
-Current AO uses full-ZIP macOS updates. It explicitly sets
+Current Delegient uses full-ZIP macOS updates. It explicitly sets
 `disableDifferentialDownload = true` before checks. The local rollout stop is
 false and the v2 signing keyring is empty. Windows/Linux updater and feed
 behavior is unchanged. No bridge release is part of this design.
@@ -174,7 +176,7 @@ metadata and asset inventories without relaxing the legacy prohibition.
 The v2 MacUpdater subclass uses the dependency's declared protected extension
 and exclusively owned handles. Range failures, including 416, settle before
 MacUpdater starts one full fallback. Stock 6.8.9's unsafe differential worker
-is never invoked. Current AO remains on the stock full-only path.
+is never invoked. Current Delegient remains on the stock full-only path.
 
 See [the v2 protocol and acceptance contract](mac-differential-v2.md) for exact
 schema, naming, signing, generation/verification, rollback and runtime limits.
@@ -197,15 +199,15 @@ identity.
 
 The repair `.pkg` is a separate, user-initiated installation path for Macs whose
 installed updater cannot complete an update. It replaces
-`/Applications/Agent Orchestrator.app` using macOS Installer; it does not invoke
-Electron's updater, download a payload at install time, or touch AO user data.
+`/Applications/Delegient.app` using macOS Installer; it does not invoke
+Electron's updater, download a payload at install time, or touch Delegient user data.
 It is an additional release artifact: the existing ZIP and update feeds remain
 required. It does not add a remote repair button to old installed versions.
 
-Users must quit AO before running the package. If AO's ShipIt installer is
+Users must quit Delegient before running the package. If Delegient's ShipIt installer is
 still running, the repair must wait; restart the Mac and run the repair before
-opening AO. The installer must not terminate processes or install concurrently
-with ShipIt. After installation, users open AO normally. Installs in custom
+opening Delegient. The installer must not terminate processes or install concurrently
+with ShipIt. After installation, users open Delegient normally. Installs in custom
 locations and unreadable or unrelated destination bundle metadata require
 separate support; the repair must not guess which app to replace.
 
@@ -222,10 +224,10 @@ Example invocation from the private conductor after configuring its keychain:
 
 ```bash
 node public/frontend/scripts/build-mac-repair-installer.mjs \
-  --app '/path/to/Agent Orchestrator.app' \
+  --app '/path/to/Delegient.app' \
   --output '/path/to/dist/Agent.Orchestrator-repair-arm64.pkg' \
   --identity "$APPLE_INSTALLER_SIGNING_IDENTITY" \
-  --keychain-profile AO_REPAIR_NOTARY
+  --keychain-profile DELEGIENT_REPAIR_NOTARY
 ```
 
 The builder refuses an existing output file. It verifies the input, copied app
@@ -242,7 +244,7 @@ The private conductor must:
 3. Include the resulting signed/notarized package in the artifact inventory,
    local and remote verification, checksums and atomic publication. Account for
    the additional notarization submissions in the job timeout.
-4. Provide a direct, architecture-appropriate download link from the AO website
+4. Provide a direct, architecture-appropriate download link from the Delegient website
    and recovery announcement. This avoids GitHub navigation but still requires
    users to download and run the package. Do not expose the link before its
    artifact is published and verified.
@@ -258,10 +260,10 @@ structure, not a working signed recovery. Before distribution, test a signed
 candidate on isolated Macs or VMs, on Apple Silicon and Intel:
 
 - Upgrade from stable 0.12.10 and 0.12.11 and the reported nightly builds; confirm
-  the chosen target version launches and existing AO data is preserved.
+  the chosen target version launches and existing Delegient data is preserved.
 - Repair the same version with damaged app contents; reject a newer installed
   version, wrong architecture, unrelated destination and symlink destination.
-- Reject active AO and active AO ShipIt, including AO quit triggering a staged
+- Reject active Delegient and active Delegient ShipIt, including Delegient quit triggering a staged
   update. The repair must not race that update.
 - Verify the package's signature, Gatekeeper acceptance and staple with
   `verify-mac-artifact.sh`; verify the expanded and installed app with the same

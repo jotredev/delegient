@@ -95,7 +95,7 @@ function host(availableGiB: number, pressureRaw = 0, cpuPercent = 0, load1 = 0.5
 	};
 }
 
-/** AO holding `aoGiB` on a host with `availableGiB` free at the given pressure. */
+/** Delegient holding `aoGiB` on a host with `availableGiB` free at the given pressure. */
 function appReading(availableGiB: number, pressureRaw = 0, aoGiB = 2, hostCPUPercent = 0, aoCPUPercent = 12, load1 = 0.5) {
 	return {
 		isError: false,
@@ -105,7 +105,7 @@ function appReading(availableGiB: number, pressureRaw = 0, aoGiB = 2, hostCPUPer
 				processCount: 20,
 				cpuPercent: aoCPUPercent,
 				cpuMeasured: true,
-				own: reading("ao", 300 * 1024 ** 2, 3, [{ pid: 7, ppid: 1, rssBytes: 300 * 1024 ** 2, cpuPercent: 1, command: "ao daemon" }]),
+				own: reading("ao", 300 * 1024 ** 2, 3, [{ pid: 7, ppid: 1, rssBytes: 300 * 1024 ** 2, cpuPercent: 1, command: "delegient daemon" }]),
 			},
 			system: host(availableGiB, pressureRaw, hostCPUPercent, load1),
 			liveCount: 2,
@@ -159,31 +159,31 @@ describe("AppMemoryIndicator", () => {
 		expect(screen.queryByTestId("app-memory-indicator")).not.toBeInTheDocument();
 	});
 
-	it("reads a dot and AO's size, plus the fix; grey means nothing to do", () => {
+	it("reads a dot and Delegient's size, plus the fix; grey means nothing to do", () => {
 		const { rerender } = renderButton();
 		const button = screen.getByTestId("app-memory-indicator");
 		expect(button).toHaveTextContent("2.0 GB");
 		expect(button).not.toHaveTextContent("Fine");
 		expect(button).toHaveAttribute("data-memory-state", "fine");
-		expect(button).toHaveAttribute("aria-label", "Fine · 20.0 GB free of 32.0 GB · Orchestrator holds 2.0 GB · pressure 0.0");
+		expect(button).toHaveAttribute("aria-label", "Fine · 20.0 GB free of 32.0 GB · Delegient holds 2.0 GB · pressure 0.0");
 
-		// Stalling on memory: the light colours, the phrase stays AO's own size.
+		// Stalling on memory: the light colours, the phrase stays Delegient's own size.
 		appMemoryMock.mockReturnValue(appReading(3, 12, 20));
 		rerender();
 		expect(screen.getByTestId("app-memory-indicator")).toHaveAttribute("data-memory-state", "tight_soon");
 		expect(screen.getByTestId("app-memory-indicator")).toHaveTextContent("20.0 GB");
 		expect(screen.getByTestId("app-memory-indicator")).not.toHaveTextContent("·");
 
-		// Tight while AO is a sliver of what is in use: still only AO's own size, never a verdict on other apps.
+		// Tight while Delegient is a sliver of what is in use: still only Delegient's own size, never a verdict on other apps.
 		appMemoryMock.mockReturnValue(appReading(1, 40, 2));
 		rerender();
 		const tight = screen.getByTestId("app-memory-indicator");
 		expect(tight).toHaveAttribute("data-memory-state", "tight");
 		expect(tight).toHaveTextContent("2.0 GB");
-		expect(tight.textContent).not.toMatch(/apps|Orchestrator is only|not Orchestrator/i);
+		expect(tight.textContent).not.toMatch(/apps|Delegient is only|not Delegient/i);
 	});
 
-	it("goes grey and falls back to AO's own size where the host cannot be read", () => {
+	it("goes grey and falls back to Delegient's own size where the host cannot be read", () => {
 		appMemoryMock.mockReturnValue({ isError: false, data: { app: { rssBytes: 4 * GIB, processCount: 20, cpuPercent: 0 }, liveCount: 1 } });
 		renderButton();
 		const button = screen.getByTestId("app-memory-indicator");
@@ -191,7 +191,7 @@ describe("AppMemoryIndicator", () => {
 		expect(button).toHaveAttribute("data-memory-state", "unknown");
 	});
 
-	it("opens a window: stacked bar, rows largest first with no actions, AO pinned last", async () => {
+	it("opens a window: stacked bar, rows largest first with no actions, Delegient pinned last", async () => {
 		appMemoryMock.mockReturnValue(appReading(20, 0, 2, 40, 160));
 		renderButton();
 		await userEvent.click(screen.getByTestId("app-memory-indicator"));
@@ -201,22 +201,22 @@ describe("AppMemoryIndicator", () => {
 		expect(within(within(table).getAllByTestId("session-memory-row")[0]).getByTestId("session-memory-process-count")).toHaveTextContent("2 processes");
 		// The memory card is the bar and its key, nothing else.
 		const machine = screen.getByTestId("session-memory-stacked");
-		expect(machine).toHaveTextContent("Orchestrator 2.0 GB");
+		expect(machine).toHaveTextContent("Delegient 2.0 GB");
 		expect(machine).toHaveTextContent("Available 20.0 GB");
 		expect(machine).not.toHaveTextContent("In use");
 		expect(machine).not.toHaveTextContent("Other");
 		expect(machine).not.toHaveTextContent(/cores|load/i);
-		// CPU graphs: host 40% busy on 8 cores, AO's 160% of one core is 20% of the machine.
+		// CPU graphs: host 40% busy on 8 cores, Delegient's 160% of one core is 20% of the machine.
 		// The core count and load sit on the CPU heading line, above the two graphs.
 		const cpu = screen.getByTestId("session-cpu-graph");
 		expect(cpu).toHaveTextContent("CPU · 8 cores");
 		expect(cpu).toHaveTextContent("load 0.50");
 		expect(within(cpu).getByTestId("session-cpu-machine")).toHaveTextContent(/Machine CPU\s*40%/);
-		expect(within(cpu).getByTestId("session-cpu-ao")).toHaveTextContent(/Orchestrator CPU\s*20%/);
+		expect(within(cpu).getByTestId("session-cpu-ao")).toHaveTextContent(/Delegient CPU\s*20%/);
 		// Each graph tops out at the first of 10/25/50/100% that clears its peak.
 		expect(within(within(cpu).getByTestId("session-cpu-machine")).getByTestId("session-cpu-ceiling")).toHaveTextContent("50%");
 		expect(within(within(cpu).getByTestId("session-cpu-ao")).getByTestId("session-cpu-ceiling")).toHaveTextContent("25%");
-		// One line per graph, no bars: the machine and AO's share of it.
+		// One line per graph, no bars: the machine and Delegient's share of it.
 		expect(cpu.querySelectorAll("path")).toHaveLength(2);
 		expect(within(cpu).queryByTestId("session-cpu-cores")).not.toBeInTheDocument();
 		// Fine: no suggestion, every row grey.
@@ -259,7 +259,7 @@ describe("AppMemoryIndicator", () => {
 		expect(within(table).getAllByTestId("session-memory-row")).toHaveLength(2);
 	});
 
-	it("lists reviewer panes between the sessions and AO, in the window and the copied report", async () => {
+	it("lists reviewer panes between the sessions and Delegient, in the window and the copied report", async () => {
 		const withReviewers = appReading(20);
 		withReviewers.data.app = {
 			...withReviewers.data.app,
@@ -283,7 +283,7 @@ describe("AppMemoryIndicator", () => {
 		expect(reviewerRows[0]).toHaveTextContent("claude-code");
 		expect(reviewerRows[0]).toHaveTextContent("400 MB");
 		expect(within(reviewerRows[1]).getByTestId("session-memory-type")).toHaveTextContent("Reviewer");
-		// Grouped under their own heading, and AO's own row stays last.
+		// Grouped under their own heading, and Delegient's own row stays last.
 		expect(within(table).getByText("Reviewers")).toBeInTheDocument();
 		const allRows = within(table).getAllByRole("row");
 		expect(allRows.indexOf(reviewerRows[1])).toBeLessThan(allRows.indexOf(within(table).getByTestId("session-memory-own-row")));
@@ -342,12 +342,12 @@ describe("AppMemoryIndicator", () => {
 		// Where each line comes from: the agent itself, and a command it ran.
 		expect(within(children[0]).getByTestId("session-memory-process-type")).toHaveTextContent("Agent");
 		expect(within(children[1]).getByTestId("session-memory-process-type")).toHaveTextContent("Command");
-		// Collapsed rows say which agent runs the session, and that the last row is AO.
+		// Collapsed rows say which agent runs the session, and that the last row is Delegient.
 		// The agent is named under the session's title, not in the Type column.
 		expect(within(bigRow).getByTestId("session-memory-agent")).toHaveTextContent("claude-code");
 		// A session's type is its role.
 		expect(within(bigRow).getByTestId("session-memory-type")).toHaveTextContent("Worker");
-		expect(within(own).getByTestId("session-memory-type")).toHaveTextContent("Orchestrator");
+		expect(within(own).getByTestId("session-memory-type")).toHaveTextContent("Delegient");
 		expect(children[1]).not.toHaveTextContent("go test");
 		// Clicking a process line copies nothing and opens nothing.
 		await userEvent.click(children[0]);
@@ -423,7 +423,7 @@ describe("AppMemoryIndicator", () => {
 		expect(order()).toEqual(["small", "big"]);
 		await userEvent.click(cpu);
 		expect(order()).toEqual(["big", "small"]);
-		// AO's own row is not a session: it stays last whatever the order.
+		// Delegient's own row is not a session: it stays last whatever the order.
 		expect(within(table).getAllByRole("row").at(-1)).toHaveAttribute("data-testid", "session-memory-own-row");
 	});
 
@@ -641,7 +641,7 @@ describe("AppMemoryIndicator", () => {
 		await userEvent.click(copy);
 		const report = clipboardMock.mock.calls[0][0] as string;
 		// The machine first, then every session on screen — not just one.
-		expect(report).toContain("Memory   Orchestrator 2.0 GB · 20.0 GB free of 32.0 GB");
+		expect(report).toContain("Memory   Delegient 2.0 GB · 20.0 GB free of 32.0 GB");
 		expect(report).toContain("Sessions 2");
 		expect(report).toContain("big worker");
 		expect(report).toContain("small worker");

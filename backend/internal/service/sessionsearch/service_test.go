@@ -579,7 +579,7 @@ func TestHibernatedSessionsAreSearchableAndLabelled(t *testing.T) {
 }
 
 // The total must be how many results matched, not how many fit on the page.
-// A caller pages with it (ao search --offset), which is not possible if the
+// A caller pages with it (delegient search --offset), which is not possible if the
 // daemon reports a page length as the count. Per message, that is every
 // matching document.
 func TestSearchTotalCountsMatchesNotPageSize(t *testing.T) {

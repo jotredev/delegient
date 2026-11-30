@@ -41,17 +41,17 @@ func fixtureNativeAuth(t *testing.T, credential, model, outcome string) string {
 	write("node_modules/@mastra/core/package.json", `{"name":"@mastra/core","version":"1.75.0","type":"module","exports":{"./package.json":"./package.json","./llm":"./llm.js"}}`)
 	write("node_modules/@mastra/core/llm.js", `export const PROVIDER_REGISTRY={zai:{apiKeyEnvVar:'ZHIPU_API_KEY'},minimax:{apiKeyEnvVar:'MINIMAX_API_KEY'}};`)
 	write("node_modules/@mastra/code-sdk/dist/auth/storage.js", `export class AuthStorage {
- constructor(){if(process.env.AO_TEST_EXPECTED_PROFILE&&process.env.MASTRA_APP_DATA_DIR!==process.env.AO_TEST_EXPECTED_PROFILE)throw Error("wrong native profile")}
- list(){return process.env.AO_TEST_MASTRA_CREDENTIAL==='stored'?['apikey:zai']:process.env.AO_TEST_MASTRA_CREDENTIAL==='oauth'?['zai']:[]}
- get(provider){return process.env.AO_TEST_MASTRA_CREDENTIAL==='oauth'&&provider==='zai'?{type:'oauth'}:undefined}
- getStoredApiKey(provider){return process.env.AO_TEST_MASTRA_CREDENTIAL==='stored'&&provider==='zai'?'fixture-secret':undefined}
+ constructor(){if(process.env.DELEGIENT_TEST_EXPECTED_PROFILE&&process.env.MASTRA_APP_DATA_DIR!==process.env.DELEGIENT_TEST_EXPECTED_PROFILE)throw Error("wrong native profile")}
+ list(){return process.env.DELEGIENT_TEST_MASTRA_CREDENTIAL==='stored'?['apikey:zai']:process.env.DELEGIENT_TEST_MASTRA_CREDENTIAL==='oauth'?['zai']:[]}
+ get(provider){return process.env.DELEGIENT_TEST_MASTRA_CREDENTIAL==='oauth'&&provider==='zai'?{type:'oauth'}:undefined}
+ getStoredApiKey(provider){return process.env.DELEGIENT_TEST_MASTRA_CREDENTIAL==='stored'&&provider==='zai'?'fixture-secret':undefined}
  loadStoredApiKeysIntoEnv(vars){for(const [provider,env] of Object.entries(vars)){const key=this.getStoredApiKey(provider);if(key&&!process.env[env])process.env[env]=key}}
  }`)
 	write("node_modules/@mastra/code-sdk/dist/onboarding/settings.js", `export function stripMastraCodeCustomProviderPrefix(id){return id};
  export function loadSettings(){return {
-  models:{modeDefaults:{build:process.env.AO_TEST_MASTRA_ACTIVE_PACK?process.env.AO_TEST_MASTRA_RAW_MODEL:process.env.AO_TEST_MASTRA_MODEL},activeModelPackId:process.env.AO_TEST_MASTRA_ACTIVE_PACK||null,modePackOverrides:JSON.parse(process.env.AO_TEST_MASTRA_PACK_OVERRIDES||'{}')},
+  models:{modeDefaults:{build:process.env.DELEGIENT_TEST_MASTRA_ACTIVE_PACK?process.env.DELEGIENT_TEST_MASTRA_RAW_MODEL:process.env.DELEGIENT_TEST_MASTRA_MODEL},activeModelPackId:process.env.DELEGIENT_TEST_MASTRA_ACTIVE_PACK||null,modePackOverrides:JSON.parse(process.env.DELEGIENT_TEST_MASTRA_PACK_OVERRIDES||'{}')},
   customModelPacks:[{name:'fixture-custom',models:{build:'minimax/model-test'}}],
-  customProviders:process.env.AO_TEST_MASTRA_CREDENTIAL==='custom'?[{name:'local',url:'https://example.invalid',apiKey:'fixture-secret',models:['test']}]:[]
+  customProviders:process.env.DELEGIENT_TEST_MASTRA_CREDENTIAL==='custom'?[{name:'local',url:'https://example.invalid',apiKey:'fixture-secret',models:['test']}]:[]
  }};
  // Public native resolver behavior: selected packs override raw mode defaults.
  export function resolveModelDefaults(settings,builtinPacks){
@@ -68,13 +68,13 @@ func fixtureNativeAuth(t *testing.T, credential, model, outcome string) string {
 	write("node_modules/@mastra/code-sdk/dist/agents/model.js", `export function resolveModel(id){if(!['zai/glm-test','minimax/model-test','local/test'].includes(id))throw Error('unexpected selected provider');return {modelId:id}}`)
 	write("node_modules/ai/package.json", `{"name":"ai","type":"module","exports":"./index.js"}`)
 	write("node_modules/ai/index.js", `export async function generateText(options){
- if(options.model.modelId!==process.env.AO_TEST_MASTRA_MODEL||options.tools||options.maxRetries!==0||!options.abortSignal||options.maxOutputTokens>32||!options.prompt)throw Error('invalid provider verification options');
- if(!process.env.ZHIPU_API_KEY&&!process.env.MINIMAX_API_KEY&&!['oauth','custom'].includes(process.env.AO_TEST_MASTRA_CREDENTIAL))throw Error('credential resolution missing');
- if(process.env.AO_TEST_MASTRA_OUTCOME==='transport')throw Error('fixture-secret raw transport');
- if(process.env.AO_TEST_MASTRA_OUTCOME==='malformed')return {};
+ if(options.model.modelId!==process.env.DELEGIENT_TEST_MASTRA_MODEL||options.tools||options.maxRetries!==0||!options.abortSignal||options.maxOutputTokens>32||!options.prompt)throw Error('invalid provider verification options');
+ if(!process.env.ZHIPU_API_KEY&&!process.env.MINIMAX_API_KEY&&!['oauth','custom'].includes(process.env.DELEGIENT_TEST_MASTRA_CREDENTIAL))throw Error('credential resolution missing');
+ if(process.env.DELEGIENT_TEST_MASTRA_OUTCOME==='transport')throw Error('fixture-secret raw transport');
+ if(process.env.DELEGIENT_TEST_MASTRA_OUTCOME==='malformed')return {};
  // Native Mastra's installed provider interface can retain structured finish/usage fields.
- if(process.env.AO_TEST_MASTRA_OUTCOME.startsWith('structured-')){
-  const outcome=process.env.AO_TEST_MASTRA_OUTCOME;
+ if(process.env.DELEGIENT_TEST_MASTRA_OUTCOME.startsWith('structured-')){
+  const outcome=process.env.DELEGIENT_TEST_MASTRA_OUTCOME;
   const reasoning=outcome==='structured-reasoning';
   const noText=reasoning||['structured-no-inference','structured-invalid-tokens'].includes(outcome);
   const finishReason={unified:outcome==='structured-error'?'error':reasoning?'length':'stop',raw:'native-result'};
@@ -85,10 +85,10 @@ func fixtureNativeAuth(t *testing.T, credential, model, outcome string) string {
     outputTokens:{total:outcome==='structured-invalid-tokens'?'1':outcome==='structured-no-inference'?0:1,text:reasoning?0:1,reasoning:reasoning?1:0}},
    response:{modelId:outcome==='structured-empty-model'?'':options.model.modelId},finishReason};
  }
- if(['error-result','empty-model','no-inference'].includes(process.env.AO_TEST_MASTRA_OUTCOME))return {text:'',usage:{inputTokens:1,outputTokens:0},response:{modelId:process.env.AO_TEST_MASTRA_OUTCOME==='empty-model'?'':options.model.modelId},finishReason:process.env.AO_TEST_MASTRA_OUTCOME==='error-result'?'error':'stop'};
+ if(['error-result','empty-model','no-inference'].includes(process.env.DELEGIENT_TEST_MASTRA_OUTCOME))return {text:'',usage:{inputTokens:1,outputTokens:0},response:{modelId:process.env.DELEGIENT_TEST_MASTRA_OUTCOME==='empty-model'?'':options.model.modelId},finishReason:process.env.DELEGIENT_TEST_MASTRA_OUTCOME==='error-result'?'error':'stop'};
 
- if(!['success','reasoning'].includes(process.env.AO_TEST_MASTRA_OUTCOME)){const err=Error('fixture-secret raw provider');err.statusCode=process.env.AO_TEST_MASTRA_OUTCOME==='quota403'?403:Number(process.env.AO_TEST_MASTRA_OUTCOME);if(process.env.AO_TEST_MASTRA_OUTCOME==='quota403')err.data={error:{code:'insufficient_quota'}};throw err}
- return {text:process.env.AO_TEST_MASTRA_OUTCOME==='reasoning'?'':'fixture-secret provider output',usage:{inputTokens:1,outputTokens:1,totalTokens:2},response:{modelId:options.model.modelId},finishReason:process.env.AO_TEST_MASTRA_OUTCOME==='reasoning'?'length':'stop'};
+ if(!['success','reasoning'].includes(process.env.DELEGIENT_TEST_MASTRA_OUTCOME)){const err=Error('fixture-secret raw provider');err.statusCode=process.env.DELEGIENT_TEST_MASTRA_OUTCOME==='quota403'?403:Number(process.env.DELEGIENT_TEST_MASTRA_OUTCOME);if(process.env.DELEGIENT_TEST_MASTRA_OUTCOME==='quota403')err.data={error:{code:'insufficient_quota'}};throw err}
+ return {text:process.env.DELEGIENT_TEST_MASTRA_OUTCOME==='reasoning'?'':'fixture-secret provider output',usage:{inputTokens:1,outputTokens:1,totalTokens:2},response:{modelId:options.model.modelId},finishReason:process.env.DELEGIENT_TEST_MASTRA_OUTCOME==='reasoning'?'length':'stop'};
  }`)
 	bin := filepath.Join(root, "bin")
 	if err := os.MkdirAll(bin, 0700); err != nil {
@@ -98,18 +98,18 @@ func fixtureNativeAuth(t *testing.T, credential, model, outcome string) string {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv("AO_DATA_DIR", t.TempDir())
+	t.Setenv("DELEGIENT_DATA_DIR", t.TempDir())
 	t.Setenv("MASTRA_APP_DATA_DIR", "")
 	t.Setenv("MASTRACODE_MODEL_ID", "")
 	t.Setenv("ZHIPU_API_KEY", "")
 	t.Setenv("MINIMAX_API_KEY", "")
-	t.Setenv("AO_TEST_MASTRA_CREDENTIAL", credential)
-	t.Setenv("AO_TEST_MASTRA_MODEL", model)
-	t.Setenv("AO_TEST_MASTRA_OUTCOME", outcome)
-	t.Setenv("AO_TEST_EXPECTED_PROFILE", "")
-	t.Setenv("AO_TEST_MASTRA_ACTIVE_PACK", "")
-	t.Setenv("AO_TEST_MASTRA_RAW_MODEL", "")
-	t.Setenv("AO_TEST_MASTRA_PACK_OVERRIDES", "")
+	t.Setenv("DELEGIENT_TEST_MASTRA_CREDENTIAL", credential)
+	t.Setenv("DELEGIENT_TEST_MASTRA_MODEL", model)
+	t.Setenv("DELEGIENT_TEST_MASTRA_OUTCOME", outcome)
+	t.Setenv("DELEGIENT_TEST_EXPECTED_PROFILE", "")
+	t.Setenv("DELEGIENT_TEST_MASTRA_ACTIVE_PACK", "")
+	t.Setenv("DELEGIENT_TEST_MASTRA_RAW_MODEL", "")
+	t.Setenv("DELEGIENT_TEST_MASTRA_PACK_OVERRIDES", "")
 	if credential == "env" {
 		t.Setenv("MINIMAX_API_KEY", "fixture-secret")
 	}
@@ -171,7 +171,7 @@ func TestNativeAuthDiagnosticsNeverExposeProviderOutput(t *testing.T) {
 				Identity    any
 				Diagnostics any
 			}{status, identity, steps})
-			for _, forbidden := range []string{"fixture-secret", "raw provider", "raw transport", os.Getenv("AO_DATA_DIR")} {
+			for _, forbidden := range []string{"fixture-secret", "raw provider", "raw transport", os.Getenv("DELEGIENT_DATA_DIR")} {
 				if strings.Contains(string(safe), forbidden) {
 					t.Fatalf("unsafe auth result: %s", safe)
 				}
@@ -207,7 +207,7 @@ func TestNativeAuthCreatesNoSessionFiles(t *testing.T) {
 	if status, err := New().AuthStatus(t.Context()); err != nil || status != ports.AgentAuthStatusAuthorized {
 		t.Fatalf("probe = %s, %v", status, err)
 	}
-	files, err := os.ReadDir(os.Getenv("AO_DATA_DIR"))
+	files, err := os.ReadDir(os.Getenv("DELEGIENT_DATA_DIR"))
 	if err != nil || len(files) != 0 {
 		t.Fatalf("probe created persistent state: %v, %v", files, err)
 	}
@@ -264,9 +264,9 @@ func TestNativeAuthUsesEffectiveModelPack(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fixtureNativeAuth(t, tc.credential, tc.model, "success")
-			t.Setenv("AO_TEST_MASTRA_ACTIVE_PACK", tc.activePack)
-			t.Setenv("AO_TEST_MASTRA_RAW_MODEL", tc.rawModel)
-			t.Setenv("AO_TEST_MASTRA_PACK_OVERRIDES", tc.overrides)
+			t.Setenv("DELEGIENT_TEST_MASTRA_ACTIVE_PACK", tc.activePack)
+			t.Setenv("DELEGIENT_TEST_MASTRA_RAW_MODEL", tc.rawModel)
+			t.Setenv("DELEGIENT_TEST_MASTRA_PACK_OVERRIDES", tc.overrides)
 			status, identity, _, err := New().AuthStatusWithDiagnostics(t.Context())
 			if err != nil || status != ports.AgentAuthStatusAuthorized || identity.Provider != tc.provider {
 				t.Fatalf("native pack selection = %s, provider %q, %v; want authorized %s", status, identity.Provider, err, tc.provider)
@@ -277,20 +277,20 @@ func TestNativeAuthUsesEffectiveModelPack(t *testing.T) {
 
 func TestNativeAuthUsesCanonicalDataDirAfterDaemonChdir(t *testing.T) {
 	for _, explicitProfile := range []bool{false, true} {
-		t.Run(map[bool]string{false: "AO profile", true: "explicit native profile"}[explicitProfile], func(t *testing.T) {
+		t.Run(map[bool]string{false: "Delegient profile", true: "explicit native profile"}[explicitProfile], func(t *testing.T) {
 			fixtureNativeAuth(t, "stored", "zai/glm-test", "success")
 			dataDir := filepath.Join(t.TempDir(), "relative-data")
 			if err := os.MkdirAll(dataDir, 0700); err != nil {
 				t.Fatal(err)
 			}
 			t.Chdir(dataDir)
-			t.Setenv("AO_DATA_DIR", "relative-data")
+			t.Setenv("DELEGIENT_DATA_DIR", "relative-data")
 			profile := filepath.Join(dataDir, "mastra-code", "profile")
 			if explicitProfile {
 				profile = filepath.Join(t.TempDir(), "explicit-native-profile")
 				t.Setenv("MASTRA_APP_DATA_DIR", profile)
 			}
-			t.Setenv("AO_TEST_EXPECTED_PROFILE", profile)
+			t.Setenv("DELEGIENT_TEST_EXPECTED_PROFILE", profile)
 			ctx := ports.WithAgentAuthDataDir(t.Context(), dataDir)
 			status, _, _, err := New().AuthStatusWithDiagnostics(ctx)
 			if err != nil || status != ports.AgentAuthStatusAuthorized {

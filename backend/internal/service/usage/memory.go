@@ -155,7 +155,7 @@ func (r *MemoryReader) Pressure(context.Context) (procmem.Pressure, error) {
 // SystemMemory reports the host's headroom: RAM, swap, swapping rate since
 // the last call, and load. ErrUnsupported on platforms procmem can't read.
 // Readings are shared for CacheTTL, like the process table: on macOS each one
-// runs vm_stat, and every open window and `ao session top` polls this.
+// runs vm_stat, and every open window and `delegient session top` polls this.
 func (r *MemoryReader) SystemMemory(ctx context.Context) (domain.SystemMemory, error) {
 	now := r.deps.Now()
 	r.mu.Lock()

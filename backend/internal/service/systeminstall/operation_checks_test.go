@@ -120,7 +120,7 @@ func TestConfirmInstalledOwnerTrustsAOInstallWhenBinaryCannotRun(t *testing.T) {
 	s.updateAdvisories = map[Target]UpdateAdvisory{TargetCodex: {Status: UpdateStatusBehindLatest, LatestVersion: "1.3.0"}}
 	baseline, err := s.confirmInstalledOwner(context.Background(), TargetCodex, Plan{Method: "npm", Package: "@openai/codex"})
 	if err != nil {
-		t.Fatalf("recorded AO npm install should allow repair, got %v", err)
+		t.Fatalf("recorded Delegient npm install should allow repair, got %v", err)
 	}
 	if baseline == nil || baseline.latest != "1.3.0" || baseline.path != "/Users/test/.npm/bin/codex" {
 		t.Fatalf("recovery baseline = %+v", baseline)
@@ -154,7 +154,7 @@ func TestUpdateOutcomeRequiresKnownNewerReleaseToReachRunningBinary(t *testing.T
 	}
 
 	_, note = updateOutcome(baseline, VerifyResult{ResolvedPath: "/opt/homebrew/bin/codex", Output: "codex-cli 0.160.1"})
-	if !strings.Contains(note, "Orchestrator now runs /opt/homebrew/bin/codex (was /usr/local/bin/codex)") {
+	if !strings.Contains(note, "Delegient now runs /opt/homebrew/bin/codex (was /usr/local/bin/codex)") {
 		t.Fatalf("path change note = %q", note)
 	}
 

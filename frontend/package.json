@@ -1,16 +1,16 @@
 {
-	"name": "agent-orchestrator",
-	"productName": "Orchestrator",
+	"name": "delegient",
+	"productName": "Delegient",
 	"version": "0.15.3",
 	"private": true,
 	"description": "Run and manage a fleet of AI coding agents",
-	"author": "Orchestrator.inc",
+	"author": "Delegient",
 	"license": "MIT",
-	"homepage": "https://github.com/aoagents/agent-orchestrator",
+	"homepage": "https://github.com/jotredev/delegient",
 	"main": ".vite/build/main.js",
 	"repository": {
 		"type": "git",
-		"url": "https://github.com/aoagents/agent-orchestrator"
+		"url": "https://github.com/jotredev/delegient"
 	},
 	"scripts": {
 		"build:acp-runtime": "node ./scripts/build-acp-runtime.mjs",

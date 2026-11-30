@@ -397,7 +397,7 @@ describe("startRemoteProxy", () => {
 		});
 		expect(await request()).toBe("app conflict");
 		managed = true;
-		expect(await request()).toContain("ao preview start");
+		expect(await request()).toContain("delegient preview start");
 	});
 
 	it("serves its own preview origin locally and sends that hostname's other ports to the host", async () => {
@@ -656,7 +656,7 @@ describe("startRemoteProxy", () => {
 		proxy = await startRemoteProxy({ hostId: "h_workbox", label: "workbox", url: `http://127.0.0.1:${port}`, password: "secret" });
 		const response = await fetch(`${proxy.base}/api/v1/projects`);
 		expect(response.status).toBe(426);
-		expect(await response.json()).toMatchObject({ code: "HOST_API_INCOMPATIBLE", message: expect.stringContaining("Update Orchestrator") });
+		expect(await response.json()).toMatchObject({ code: "HOST_API_INCOMPATIBLE", message: expect.stringContaining("Update Delegient") });
 		expect(seen.map((request) => request.url)).toEqual(["/api/v1/identity"]);
 		expect(seen[0].auth).toBeUndefined();
 	});

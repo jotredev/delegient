@@ -1,4 +1,4 @@
-/* AO Browser Bridge pages. Values mirror frontend/src/styles/tokens.css. */
+/* Delegient Browser Bridge pages. Values mirror frontend/src/styles/tokens.css. */
 :root {
 	--background: oklch(0.21 0.002 250);
 	--foreground: oklch(0.97 0.002 250);

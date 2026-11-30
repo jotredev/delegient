@@ -67,7 +67,7 @@ func newSideWorkflow(t *testing.T, mode string, harnesses ...domain.AgentHarness
 	var ids atomic.Int64
 	dataDir := t.TempDir()
 	svc := chatsvc.New(chatsvc.Options{Store: changed, Reader: fullSnapshotReader(st), Sessions: st, Drivers: fakeRegistry{driver: driver}, AppRunID: "workflow", DataDir: dataDir, SkillSharingEnabled: func(context.Context) bool { return true }, NewID: func() string { return fmt.Sprintf("workflow-%d", ids.Add(1)) }})
-	ctrl, err := svc.Start(ctx, chatsvc.StartConfig{SessionID: testSession, ProjectID: testProject, Harness: harnessType, WorkspacePath: t.TempDir(), Model: "initial", Effort: "low", Permissions: "default", SystemPrompt: "Frozen instructions", MCPServers: []ports.ChatMCPServerConfig{{Name: "exploration", Type: "stdio", Command: "test-mcp", Env: map[string]string{"AO_SESSION_ID": string(testSession)}}}})
+	ctrl, err := svc.Start(ctx, chatsvc.StartConfig{SessionID: testSession, ProjectID: testProject, Harness: harnessType, WorkspacePath: t.TempDir(), Model: "initial", Effort: "low", Permissions: "default", SystemPrompt: "Frozen instructions", MCPServers: []ports.ChatMCPServerConfig{{Name: "exploration", Type: "stdio", Command: "test-mcp", Env: map[string]string{"DELEGIENT_SESSION_ID": string(testSession)}}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -751,18 +751,18 @@ func TestSideCreationFromOlderExcerptUsesLatestCompletedAnchor(t *testing.T) {
 	h.driver.mu.Lock()
 	cfg := h.driver.configs[0]
 	h.driver.mu.Unlock()
-	if cfg.ReadOnly || cfg.Permissions != "default" || cfg.WorkspacePath == "" || len(cfg.MCPServers) != 1 || cfg.MCPServers[0].Name != "exploration" || cfg.Env["AO_SIDE_CONVERSATION_ID"] != side.ID {
+	if cfg.ReadOnly || cfg.Permissions != "default" || cfg.WorkspacePath == "" || len(cfg.MCPServers) != 1 || cfg.MCPServers[0].Name != "exploration" || cfg.Env["DELEGIENT_SIDE_CONVERSATION_ID"] != side.ID {
 		t.Fatalf("side launch policy: %+v", cfg)
 	}
 	// The side's tool server acts as the side, never as the main session.
-	if env := cfg.MCPServers[0].Env; env["AO_SESSION_ID"] != cfg.Env["AO_SESSION_ID"] || env["AO_SIDE_CONVERSATION_ID"] != side.ID {
-		t.Fatalf("side tool server env = %v, side env session = %q", env, cfg.Env["AO_SESSION_ID"])
+	if env := cfg.MCPServers[0].Env; env["DELEGIENT_SESSION_ID"] != cfg.Env["DELEGIENT_SESSION_ID"] || env["DELEGIENT_SIDE_CONVERSATION_ID"] != side.ID {
+		t.Fatalf("side tool server env = %v, side env session = %q", env, cfg.Env["DELEGIENT_SESSION_ID"])
 	}
 	// Rewriting the side's copy must not touch the main session's servers.
 	h.driver.mu.Lock()
 	mainServers := h.driver.mainConfig.MCPServers
 	h.driver.mu.Unlock()
-	if mainServers[0].Env["AO_SESSION_ID"] != string(testSession) {
+	if mainServers[0].Env["DELEGIENT_SESSION_ID"] != string(testSession) {
 		t.Fatalf("main tool server env changed: %v", mainServers[0].Env)
 	}
 }
@@ -826,7 +826,7 @@ func TestSideProvidersInheritMCPAndPermissionsOnFirstSend(t *testing.T) {
 			if cfg.ReadOnly || cfg.Permissions != "default" || len(cfg.MCPServers) != 1 || cfg.MCPServers[0].Command != "test-mcp" {
 				t.Fatalf("permissions or MCP configuration changed: %+v", cfg)
 			}
-			if cfg.ProviderScopeID != side.ID || !cfg.ProviderIDsScoped || cfg.Env["AO_SIDE_CONVERSATION_ID"] != side.ID || cfg.Env["AO_SESSION_ID"] == string(testSession) {
+			if cfg.ProviderScopeID != side.ID || !cfg.ProviderIDsScoped || cfg.Env["DELEGIENT_SIDE_CONVERSATION_ID"] != side.ID || cfg.Env["DELEGIENT_SESSION_ID"] == string(testSession) {
 				t.Fatalf("provider ownership not isolated: %+v", cfg)
 			}
 			if side.ContextMode != "fresh" || h.provider(0).sendCallCount() != 1 {

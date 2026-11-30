@@ -385,7 +385,7 @@ describe("native WorkOS authentication", () => {
         baseUrl: "https://cloud.example",
         provider: "codex",
       }),
-    ).rejects.toThrow("Sign in to Orchestrator Cloud before connecting a provider.");
+    ).rejects.toThrow("Sign in to Delegient Cloud before connecting a provider.");
   });
 
   describe("Claude browser login local fallback token", () => {
@@ -415,7 +415,7 @@ describe("native WorkOS authentication", () => {
 
     it("does not leave a local token behind when the cloud save fails", async () => {
       vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}", { status: 500 }));
-      await expect(connect()).rejects.toThrow("Orchestrator Cloud could not save the provider credential.");
+      await expect(connect()).rejects.toThrow("Delegient Cloud could not save the provider credential.");
       await expect(readFile(tokenFile(), "utf8")).rejects.toMatchObject({ code: "ENOENT" });
     });
 
@@ -786,8 +786,8 @@ describe("native WorkOS authentication", () => {
 
     expect(mocks.showMessageBox).toHaveBeenCalledWith({
       type: "error",
-      title: "Orchestrator Cloud sign-in failed",
-      message: "Unable to sign in to Orchestrator Cloud",
+      title: "Delegient Cloud sign-in failed",
+      message: "Unable to sign in to Delegient Cloud",
       detail:
         "The WorkOS sign-in request expired. Start sign-in again to continue.",
     });
@@ -1252,7 +1252,7 @@ describe("registerCloudProtocol", () => {
   });
 
   // Loads cloud-auth fresh, since it picks its sign-in redirect once at import
-  // from app.isPackaged and AO_CLOUD_AUTH_REDIRECT. The electron mock itself
+  // from app.isPackaged and DELEGIENT_CLOUD_AUTH_REDIRECT. The electron mock itself
   // survives resetModules, so its calls are cleared here. A dev build is
   // launched as `electron <app dir>`, which sets process.defaultApp; a
   // packaged build leaves it unset.
@@ -1264,7 +1264,7 @@ describe("registerCloudProtocol", () => {
     argv?: string[];
   }) {
     vi.resetModules();
-    vi.stubEnv("AO_CLOUD_AUTH_REDIRECT", options.redirect ?? "");
+    vi.stubEnv("DELEGIENT_CLOUD_AUTH_REDIRECT", options.redirect ?? "");
     if (options.isPackaged) delete (process as { defaultApp?: boolean }).defaultApp;
     else (process as { defaultApp?: boolean }).defaultApp = true;
     process.argv = options.argv ?? (options.isPackaged ? [process.execPath] : [process.execPath, devScript]);
@@ -1370,16 +1370,16 @@ describe("registerCloudProtocol", () => {
 describe("resolveCloudAuthDir", () => {
   it("keeps the sign-in in the configured data dir, so instances with their own data dir never share an account", () => {
     const home = "/Users/someone";
-    const first = resolveCloudAuthDir({ AO_DATA_DIR: "/tmp/ao/alice" }, home, "/work", false);
-    const second = resolveCloudAuthDir({ AO_DATA_DIR: "/tmp/ao/bob" }, home, "/work", false);
+    const first = resolveCloudAuthDir({ DELEGIENT_DATA_DIR: "/tmp/ao/alice" }, home, "/work", false);
+    const second = resolveCloudAuthDir({ DELEGIENT_DATA_DIR: "/tmp/ao/bob" }, home, "/work", false);
     expect(first).toBe("/tmp/ao/alice");
     expect(second).toBe("/tmp/ao/bob");
-    expect(resolveCloudAuthDir({ AO_DATA_DIR: " relative/data " }, home, "/work", true)).toBe("/work/relative/data");
+    expect(resolveCloudAuthDir({ DELEGIENT_DATA_DIR: " relative/data " }, home, "/work", true)).toBe("/work/relative/data");
   });
 
-  it("uses ~/.ao for a packaged build and ~/.ao/dev for a development build", () => {
-    expect(resolveCloudAuthDir({}, "/Users/someone", "/work", true)).toBe("/Users/someone/.ao");
-    expect(resolveCloudAuthDir({ AO_DATA_DIR: "  " }, "/Users/someone", "/work", false)).toBe("/Users/someone/.ao/dev");
+  it("uses ~/.delegient for a packaged build and ~/.delegient/dev for a development build", () => {
+    expect(resolveCloudAuthDir({}, "/Users/someone", "/work", true)).toBe("/Users/someone/.delegient");
+    expect(resolveCloudAuthDir({ DELEGIENT_DATA_DIR: "  " }, "/Users/someone", "/work", false)).toBe("/Users/someone/.delegient/dev");
   });
 });
 
@@ -1400,18 +1400,18 @@ describe("the sign-in redirect each build sends", () => {
   ])("%s", (_name, isPackaged, clientId, redirect) => {
     expect(resolveCloudAuthRedirect({}, isPackaged, clientId)).toBe(redirect);
     // The control plane a build talks to plays no part in it.
-    expect(resolveCloudAuthRedirect({ AO_CLOUD_CONTROL_PLANE_URL: "https://staging-api.aoagents.dev" }, isPackaged, clientId)).toBe(redirect);
+    expect(resolveCloudAuthRedirect({ DELEGIENT_CLOUD_CONTROL_PLANE_URL: "https://staging-api.aoagents.dev" }, isPackaged, clientId)).toBe(redirect);
   });
 
-  it.each([true, false])("lets AO_CLOUD_AUTH_REDIRECT override every default (packaged: %s)", (isPackaged) => {
+  it.each([true, false])("lets DELEGIENT_CLOUD_AUTH_REDIRECT override every default (packaged: %s)", (isPackaged) => {
     for (const clientId of [PRODUCTION_CLIENT, STAGING_CLIENT]) {
       expect(resolveCloudAuthRedirect(
-        { AO_CLOUD_AUTH_REDIRECT: " https://staging-api.aoagents.dev/app/auth/return " },
+        { DELEGIENT_CLOUD_AUTH_REDIRECT: " https://staging-api.aoagents.dev/app/auth/return " },
         isPackaged,
         clientId,
       )).toBe("https://staging-api.aoagents.dev/app/auth/return");
     }
-    expect(resolveCloudAuthRedirect({ AO_CLOUD_AUTH_REDIRECT: "   " }, isPackaged, PRODUCTION_CLIENT)).toBe(isPackaged ? WEBSITE_PAGE : LOOPBACK);
+    expect(resolveCloudAuthRedirect({ DELEGIENT_CLOUD_AUTH_REDIRECT: "   " }, isPackaged, PRODUCTION_CLIENT)).toBe(isPackaged ? WEBSITE_PAGE : LOOPBACK);
   });
 
   describe("at sign-in", () => {
@@ -1431,7 +1431,7 @@ describe("the sign-in redirect each build sends", () => {
     async function startSignIn(clientId: string) {
       vi.resetModules();
       vi.stubEnv("VITE_WORKOS_CLIENT_ID", clientId);
-      vi.stubEnv("AO_CLOUD_AUTH_REDIRECT", "");
+      vi.stubEnv("DELEGIENT_CLOUD_AUTH_REDIRECT", "");
       mocks.getAuthorizationUrlWithPKCE.mockReset().mockResolvedValue({
         url: "https://workos.example/authorize",
         state: "state_123",

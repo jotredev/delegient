@@ -359,7 +359,7 @@ func fakeSpawnerFor(t *testing.T, hosts map[string]*inProcHost, fakePID int) hos
 }
 
 // ---------------------------------------------------------------------------
-// Redirect ptyregistry to a temp HOME so tests don't pollute ~/.ao
+// Redirect ptyregistry to a temp HOME so tests don't pollute ~/.delegient
 // ---------------------------------------------------------------------------
 
 func isolateRegistry(t *testing.T) {
@@ -422,7 +422,7 @@ func TestCreate_RegistersSession(t *testing.T) {
 
 // TestCreate_RunFilePathScopesRegistryToInstanceDir verifies Create honors
 // Options.RunFilePath, registering into that instance's own registry file
-// instead of the ~/.ao default. This is the fix for two AO daemon instances
+// instead of the ~/.delegient default. This is the fix for two AO daemon instances
 // on one machine (e.g. a headless dev daemon and the desktop app) silently
 // sharing one pty-host registry and cross-wiring same-named sessions.
 func TestCreate_RunFilePathScopesRegistryToInstanceDir(t *testing.T) {

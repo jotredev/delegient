@@ -137,7 +137,7 @@ func gitRepoWithOriginHead(t *testing.T, defaultBranch, featureBranch string) st
 
 func commitEmpty(t *testing.T, dir string) {
 	t.Helper()
-	if out, err := exec.Command("git", "-C", dir, "-c", "user.email=ao@example.com", "-c", "user.name=AO Test", "commit", "--allow-empty", "-m", "initial").CombinedOutput(); err != nil {
+	if out, err := exec.Command("git", "-C", dir, "-c", "user.email=ao@example.com", "-c", "user.name=Delegient Test", "commit", "--allow-empty", "-m", "initial").CombinedOutput(); err != nil {
 		t.Fatalf("git commit: %v (%s)", err, out)
 	}
 }
@@ -184,11 +184,11 @@ func TestManager_AddListGetRemove(t *testing.T) {
 		t.Fatalf("List() = %v, %v; want empty", got, err)
 	}
 
-	proj, err := m.Add(ctx, project.AddInput{Path: repo, ProjectID: ptr("ao"), Name: ptr("Agent Orchestrator")})
+	proj, err := m.Add(ctx, project.AddInput{Path: repo, ProjectID: ptr("ao"), Name: ptr("Delegient")})
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	if proj.ID != "ao" || proj.Name != "Agent Orchestrator" || proj.Path != repo || proj.DefaultBranch != domain.DefaultBranchAuto {
+	if proj.ID != "ao" || proj.Name != "Delegient" || proj.Path != repo || proj.DefaultBranch != domain.DefaultBranchAuto {
 		t.Fatalf("Add returned %#v", proj)
 	}
 
@@ -398,7 +398,7 @@ func TestManager_CleanupPreparedClonePreservesRegisteredProject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	marker := filepath.Join(cloned.Path, ".git", ".ao-clone-prepared")
+	marker := filepath.Join(cloned.Path, ".git", ".delegient-clone-prepared")
 	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("successful registration retained preparation marker: %v", err)
 	}
@@ -432,7 +432,7 @@ func TestManager_PrepareCloneCancellationLeavesNoCheckout(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(destinationParent, filepath.Base(source))); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("cancelled clone destination exists: %v", err)
 	}
-	if temporary, err := filepath.Glob(filepath.Join(destinationParent, ".ao-clone-*")); err != nil || len(temporary) != 0 {
+	if temporary, err := filepath.Glob(filepath.Join(destinationParent, ".delegient-clone-*")); err != nil || len(temporary) != 0 {
 		t.Fatalf("temporary clone directories = %#v, %v", temporary, err)
 	}
 }
@@ -512,7 +512,7 @@ func TestManager_PrepareCloneDoesNotReclaimExistingCheckoutAfterRestart(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	marker := filepath.Join(prepared.Path, ".git", ".ao-clone-prepared")
+	marker := filepath.Join(prepared.Path, ".git", ".delegient-clone-prepared")
 	if out, err := exec.Command("git", "-C", prepared.Path, "remote", "set-url", "origin", "file:///different/repo").CombinedOutput(); err != nil {
 		t.Fatalf("set mismatched origin: %v (%s)", err, out)
 	}
@@ -597,7 +597,7 @@ func TestManager_CloneCleansUpFailedAndEmptyCheckouts(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(destinationParent, "empty-repository")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("empty clone destination still exists: %v", err)
 	}
-	if temporary, err := filepath.Glob(filepath.Join(destinationParent, ".ao-clone-*")); err != nil || len(temporary) != 0 {
+	if temporary, err := filepath.Glob(filepath.Join(destinationParent, ".delegient-clone-*")); err != nil || len(temporary) != 0 {
 		t.Fatalf("temporary clone directories = %#v, %v", temporary, err)
 	}
 }
@@ -821,7 +821,7 @@ func TestManager_AddFillsMissingRoleAgentsFromPreferredAgent(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	m := project.NewWithDeps(project.Deps{Store: store, PreferredAgent: func(context.Context) domain.AgentHarness { return domain.HarnessCodex }})
 
-	// `ao project add --worker-agent claude-code` names only the worker.
+	// `delegient project add --worker-agent claude-code` names only the worker.
 	cfg := domain.ProjectConfig{Worker: domain.RoleOverride{Harness: domain.HarnessClaudeCode}}
 	proj, err := m.Add(ctx, project.AddInput{Path: gitRepo(t), ProjectID: ptr("partial"), Config: &cfg})
 	if err != nil {
@@ -985,13 +985,13 @@ func TestManager_UpdateSettings(t *testing.T) {
 		AgentConfig:       domain.AgentConfig{Model: "claude-opus-4-5"},
 	}
 	proj, err := m.UpdateSettings(ctx, "ao", project.UpdateSettingsInput{
-		DisplayName: "  AO Project  ",
+		DisplayName: "  Delegient Project  ",
 		Config:      cfg,
 	})
 	if err != nil {
 		t.Fatalf("UpdateSettings: %v", err)
 	}
-	if proj.Name != "AO Project" || proj.Config == nil || proj.Config.AgentConfig.Model != "claude-opus-4-5" {
+	if proj.Name != "Delegient Project" || proj.Config == nil || proj.Config.AgentConfig.Model != "claude-opus-4-5" {
 		t.Fatalf("returned project = %#v", proj)
 	}
 	if proj.DefaultBranch != "develop" {
@@ -1003,7 +1003,7 @@ func TestManager_UpdateSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get: %v", err)
 	}
-	if got.Project == nil || got.Project.Name != "AO Project" || got.Project.Config == nil || got.Project.Config.Env["FOO"] != "bar" {
+	if got.Project == nil || got.Project.Name != "Delegient Project" || got.Project.Config == nil || got.Project.Config.Env["FOO"] != "bar" {
 		t.Fatalf("Get project = %#v", got.Project)
 	}
 	if got.Project.Config.AgentRules != "Run focused tests." || got.Project.Config.OrchestratorRules != "Delegate implementation." {
@@ -1020,7 +1020,7 @@ func TestManager_UpdateSettings(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Get after rejected update: %v", err)
 	}
-	if got.Project == nil || got.Project.Name != "AO Project" || got.Project.Config == nil || got.Project.Config.AgentConfig.Model != "claude-opus-4-5" {
+	if got.Project == nil || got.Project.Name != "Delegient Project" || got.Project.Config == nil || got.Project.Config.AgentConfig.Model != "claude-opus-4-5" {
 		t.Fatalf("project changed after rejected update = %#v", got.Project)
 	}
 	_, err = m.UpdateSettings(ctx, "ao", project.UpdateSettingsInput{DisplayName: "  ", Config: cfg})
@@ -1205,7 +1205,7 @@ func TestManager_InitializeRepositoryRecovery(t *testing.T) {
 			t.Fatalf("Add after init: %v", err)
 		}
 		if proj.DefaultBranch != domain.DefaultBranchName {
-			t.Fatalf("AO-initialized default branch = %q, want %q", proj.DefaultBranch, domain.DefaultBranchName)
+			t.Fatalf("Delegient-initialized default branch = %q, want %q", proj.DefaultBranch, domain.DefaultBranchName)
 		}
 	})
 
@@ -1321,8 +1321,8 @@ func TestManager_InitializeRepositoryRecovery(t *testing.T) {
 			filepath.Join(home, "Desktop"),
 			filepath.Join(home, "Documents"),
 			filepath.Join(home, "Downloads"),
-			filepath.Join(home, ".ao"),
-			filepath.Join(home, ".ao", "data"),
+			filepath.Join(home, ".delegient"),
+			filepath.Join(home, ".delegient", "data"),
 		}
 		for _, path := range paths {
 			if err := os.MkdirAll(path, 0o755); err != nil {
@@ -1336,11 +1336,11 @@ func TestManager_InitializeRepositoryRecovery(t *testing.T) {
 		}
 	})
 
-	t.Run("folder inside AO-managed worktrees is rejected before init", func(t *testing.T) {
+	t.Run("folder inside Delegient-managed worktrees is rejected before init", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("USERPROFILE", home)
-		dir := filepath.Join(home, ".ao", "data", "worktrees", "project", "session")
+		dir := filepath.Join(home, ".delegient", "data", "worktrees", "project", "session")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -1348,7 +1348,7 @@ func TestManager_InitializeRepositoryRecovery(t *testing.T) {
 		_, err := m.InitializeRepository(ctx, project.InitializeRepositoryInput{Path: dir})
 		wantCode(t, err, "PROJECT_SETUP_PATH_UNSAFE")
 		if _, statErr := os.Lstat(filepath.Join(dir, ".git")); !errors.Is(statErr, os.ErrNotExist) {
-			t.Fatalf("unexpected .git after rejected AO worktree setup: %v", statErr)
+			t.Fatalf("unexpected .git after rejected Delegient worktree setup: %v", statErr)
 		}
 	})
 
@@ -1659,9 +1659,9 @@ func TestManager_GetUpdateRemoveErrors(t *testing.T) {
 
 func configureCommitter(t *testing.T) {
 	t.Helper()
-	t.Setenv("GIT_AUTHOR_NAME", "AO Test")
+	t.Setenv("GIT_AUTHOR_NAME", "Delegient Test")
 	t.Setenv("GIT_AUTHOR_EMAIL", "ao@example.com")
-	t.Setenv("GIT_COMMITTER_NAME", "AO Test")
+	t.Setenv("GIT_COMMITTER_NAME", "Delegient Test")
 	t.Setenv("GIT_COMMITTER_EMAIL", "ao@example.com")
 }
 
@@ -1723,7 +1723,7 @@ func TestManager_AddWorkspaceInsideAncestorRepo(t *testing.T) {
 		t.Fatalf("Kind = %q, want workspace", proj.Kind)
 	}
 	if proj.DefaultBranch != domain.DefaultBranchName {
-		t.Fatalf("AO-initialized workspace root default = %q, want %q", proj.DefaultBranch, domain.DefaultBranchName)
+		t.Fatalf("Delegient-initialized workspace root default = %q, want %q", proj.DefaultBranch, domain.DefaultBranchName)
 	}
 	if len(proj.WorkspaceRepos) != 2 {
 		t.Fatalf("expected 2 child repos, got %d", len(proj.WorkspaceRepos))
@@ -1852,7 +1852,7 @@ func TestManager_AddWorkspacePreservesAOInitializedChildDefaultBranchWithoutRemo
 	if out, err := exec.Command("git", "-C", child, "add", "-A").CombinedOutput(); err != nil {
 		t.Fatalf("git add child: %v (%s)", err, out)
 	}
-	if out, err := exec.Command("git", "-C", child, "-c", "user.name=Agent Orchestrator", "-c", "user.email=ao@example.com", "commit", "--allow-empty", "-m", "initial commit").CombinedOutput(); err != nil {
+	if out, err := exec.Command("git", "-C", child, "-c", "user.name=Delegient", "-c", "user.email=ao@example.com", "commit", "--allow-empty", "-m", "initial commit").CombinedOutput(); err != nil {
 		t.Fatalf("git commit child: %v (%s)", err, out)
 	}
 	if out, err := exec.Command("git", "-C", child, "config", "--local", gitdefault.ManagedDefaultConfigKey, domain.DefaultBranchName).CombinedOutput(); err != nil {
@@ -2679,14 +2679,14 @@ func TestManager_InitializeRepositoryCreatesNewProjectFolder(t *testing.T) {
 		}
 	})
 
-	t.Run("refuses a path in Orchestrator's state and makes no folders", func(t *testing.T) {
+	t.Run("refuses a path in Delegient's state and makes no folders", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("GIT_CEILING_DIRECTORIES", home)
-		_, err := m.InitializeRepository(ctx, project.InitializeRepositoryInput{Path: filepath.Join(home, ".ao", "x", "y"), Create: true})
+		_, err := m.InitializeRepository(ctx, project.InitializeRepositoryInput{Path: filepath.Join(home, ".delegient", "x", "y"), Create: true})
 		wantCode(t, err, "PROJECT_SETUP_PATH_UNSAFE")
-		if _, statErr := os.Stat(filepath.Join(home, ".ao", "x")); !os.IsNotExist(statErr) {
-			t.Fatalf("parent folder made inside Orchestrator's state: %v", statErr)
+		if _, statErr := os.Stat(filepath.Join(home, ".delegient", "x")); !os.IsNotExist(statErr) {
+			t.Fatalf("parent folder made inside Delegient's state: %v", statErr)
 		}
 	})
 

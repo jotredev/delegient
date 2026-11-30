@@ -30,7 +30,7 @@ describe("scrubText", () => {
 		["single-quoted value", "api_key: 'two secret words' then ok", "secret words", "api_key: [redacted] then ok"],
 		["opaque", "id 0123456789abcdef0123456789abcdef01", "0123456789abcdef0123456789abcdef01", "[opaque]"],
 		["quoted prompt", 'Unexpected token in "please refactor the billing module and add tests"', "billing module", '"[text]"'],
-		["home", "ENOENT /home/alice/.ao/data/x", "/home/alice", "~/.ao/data/x"],
+		["home", "ENOENT /home/alice/.delegient/data/x", "/home/alice", "~/.delegient/data/x"],
 	])("removes %s", (_name, input, gone, kept) => {
 		const out = scrubText(input, home);
 		expect(out).not.toContain(gone);

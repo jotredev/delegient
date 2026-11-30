@@ -546,7 +546,7 @@ func TestLoginOutputExposesOnlyRecognizedPrompts(t *testing.T) {
 
 // The subprocess verifies stdin without touching any real harness credentials.
 func TestUILoginHelper(t *testing.T) {
-	mode := os.Getenv("AO_TEST_UI_LOGIN")
+	mode := os.Getenv("DELEGIENT_TEST_UI_LOGIN")
 	if mode == "" {
 		return
 	}
@@ -581,7 +581,7 @@ func loginTestService(t *testing.T, mode string) *Service {
 	svc.commandContext = func(ctx context.Context, _ string, _ ...string) *exec.Cmd {
 		return process.CommandContext(ctx, os.Args[0], "-test.run=^TestUILoginHelper$")
 	}
-	t.Setenv("AO_TEST_UI_LOGIN", mode)
+	t.Setenv("DELEGIENT_TEST_UI_LOGIN", mode)
 	t.Cleanup(svc.Close)
 	return svc
 }
@@ -620,7 +620,7 @@ func TestUILoginSecretUsesStdinAndDiscardsOutput(t *testing.T) {
 }
 
 func TestCodewhaleProviderKeyUsesNativeStdinWithoutExposingOutput(t *testing.T) {
-	t.Setenv("AO_TEST_UI_LOGIN", "secret")
+	t.Setenv("DELEGIENT_TEST_UI_LOGIN", "secret")
 	svc := New(foundExecutable("codewhale"), nil)
 	svc.commandContext = func(ctx context.Context, _ string, args ...string) *exec.Cmd {
 		if !reflect.DeepEqual(args, []string{"auth", "set", "--provider", "deepseek", "--api-key-stdin"}) {
@@ -1317,7 +1317,7 @@ func TestSignInFailsWhenTheKeyClaimCannotBeReleased(t *testing.T) {
 	})
 }
 
-// `ao claude-login` runs Claude Code's own login in a terminal and then asks
+// `delegient claude-login` runs Claude Code's own login in a terminal and then asks
 // the daemon to record it, so the daemon alone changes AO's key claims.
 func TestRecordSignInReleasesTheKeyClaimAndEarlierSetupToken(t *testing.T) {
 	dataDir := t.TempDir()

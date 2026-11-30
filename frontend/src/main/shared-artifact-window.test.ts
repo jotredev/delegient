@@ -84,13 +84,13 @@ describe("isolated shared artifact window", () => {
 	it("keeps its own title, and names any host that is not the viewer", () => {
 		openSharedArtifact(viewer);
 		const preventDefault = vi.fn();
-		state.windowEvents.get("page-title-updated")!({ preventDefault }, "Sign in to Orchestrator");
+		state.windowEvents.get("page-title-updated")!({ preventDefault }, "Sign in to Delegient");
 		expect(preventDefault).toHaveBeenCalledOnce();
 		state.current = "https://auth.orchestrator.inc/authorize";
 		state.events.get("did-navigate")!();
 		state.current = `${viewer}?inApp=1`;
 		state.events.get("did-navigate")!();
-		expect(state.titles).toEqual(["auth.orchestrator.inc · Shared artifact · Orchestrator", "Shared artifact · Orchestrator"]);
+		expect(state.titles).toEqual(["auth.orchestrator.inc · Shared artifact · Delegient", "Shared artifact · Delegient"]);
 	});
 	it("opens only HTTPS popups, externally", () => {
 		openSharedArtifact(viewer);

@@ -109,7 +109,7 @@ function TestProjectSettings({
 			<ProjectSettingsForm projectId={projectId} section={section} onSaveState={setSaveState} />
 			{saveState.error && <span>{saveState.error}</span>}
 			{saveState.phase === "saved" && <span>{"Saved"}</span>}
-			{saveState.replacementError && <span>{`Orchestrator restart failed: ${saveState.replacementError}`}</span>}
+			{saveState.replacementError && <span>{`Delegient restart failed: ${saveState.replacementError}`}</span>}
 		</>
 	);
 }
@@ -563,7 +563,7 @@ describe("ProjectSettingsForm", () => {
 			if (path === "/api/v1/agents") return agentCatalogResponse;
 			if (path === "/api/v1/agents/{agent}/models") return { data: {
 				agent: "codex", selectionMode: "catalog", allowCustom: false,
-				// No defaultEffort: AO would otherwise fill in its own middle level.
+				// No defaultEffort: Delegient would otherwise fill in its own middle level.
 				models: [{ id: "gpt-6.1-sol", label: "GPT-6.1-Sol", isDefault: true, efforts: ["low", "medium", "high"] }],
 			} };
 			return { data: { status: "ok", project: {
@@ -589,7 +589,7 @@ describe("ProjectSettingsForm", () => {
 	it.each([
 		["GPT-6.1-Sol", "gpt-6.1-sol"],
 		["GPT-6.1-Mini", "gpt-6.1-mini"],
-	])("reapplies AO's fallback effort when %s is picked again after Use agent model", async (label, model) => {
+	])("reapplies Delegient's fallback effort when %s is picked again after Use agent model", async (label, model) => {
 		getMock.mockImplementation(async (path: string) => {
 			if (path === "/api/v1/agents") return agentCatalogResponse;
 			if (path === "/api/v1/agents/{agent}/models") return { data: {
@@ -1168,7 +1168,7 @@ describe("ProjectSettingsForm", () => {
 		expect(request?.body.config.autoReview).toBe(false);
 	});
 
-	it("loads and saves whether workers request an AO review", async () => {
+	it("loads and saves whether workers request an Delegient review", async () => {
 		mockProject({
 			id: "proj-1",
 			name: "Project One",
@@ -1210,7 +1210,7 @@ describe("ProjectSettingsForm", () => {
 		});
 		renderSettings("proj-1", undefined, "general");
 		await screen.findByRole("switch", { name: "Workers request a built-in review" });
-		expect(screen.queryByRole("switch", { name: "Credit Orchestrator on commits" })).toBeNull();
+		expect(screen.queryByRole("switch", { name: "Credit Delegient on commits" })).toBeNull();
 		expect(screen.queryByRole("switch", { name: "Sign PRs" })).toBeNull();
 	});
 
@@ -1226,7 +1226,7 @@ describe("ProjectSettingsForm", () => {
 			config: { worker: { agent: "agent-a" }, orchestrator: { agent: "agent-b" } },
 		});
 		renderSettings("proj-1", undefined, "general");
-		const trailer = await screen.findByRole("switch", { name: "Credit Orchestrator on commits" });
+		const trailer = await screen.findByRole("switch", { name: "Credit Delegient on commits" });
 		const footer = screen.getByRole("switch", { name: "Sign PRs" });
 		expect(trailer).toBeChecked();
 		expect(footer).toBeChecked();
@@ -1251,7 +1251,7 @@ describe("ProjectSettingsForm", () => {
 		renderSettings("proj-1", undefined, "general");
 		const footer = await screen.findByRole("switch", { name: "Sign PRs" });
 		expect(footer).not.toBeChecked();
-		expect(screen.getByRole("switch", { name: "Credit Orchestrator on commits" })).toBeChecked();
+		expect(screen.getByRole("switch", { name: "Credit Delegient on commits" })).toBeChecked();
 
 		await userEvent.click(footer);
 		submitSettings();
@@ -2266,7 +2266,7 @@ describe("ProjectSettingsForm", () => {
 			id: "scratch",
 			name: "Scratch",
 			kind: "scratch",
-			path: "/home/me/.ao/scratch/default",
+			path: "/home/me/.delegient/scratch/default",
 			repo: "",
 			defaultBranch: "",
 			config: {

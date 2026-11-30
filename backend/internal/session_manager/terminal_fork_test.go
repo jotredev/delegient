@@ -203,13 +203,13 @@ func TestTerminalForkRestoresWithTheForksLaunchEnv(t *testing.T) {
 		t.Fatalf("source = %+v, %v", src, err)
 	}
 	env := map[string]string{
-		"AO_CODEX_ENDPOINT_BASE_URL": "https://project.example.com/v1",
-		"AO_CODEX_ENDPOINT_API_KEY":  "sk-project",
+		"DELEGIENT_CODEX_ENDPOINT_BASE_URL": "https://project.example.com/v1",
+		"DELEGIENT_CODEX_ENDPOINT_API_KEY":  "sk-project",
 	}
 	if _, err := src.PrepareTerminal(context.Background(), ports.ForkTarget{SessionID: "mer-1", WorkspacePath: t.TempDir(), Env: env}); err != nil {
 		t.Fatalf("prepare: %v", err)
 	}
-	if restored.Env["AO_CODEX_ENDPOINT_BASE_URL"] != "https://project.example.com/v1" || restored.Env["AO_CODEX_ENDPOINT_API_KEY"] != "sk-project" {
+	if restored.Env["DELEGIENT_CODEX_ENDPOINT_BASE_URL"] != "https://project.example.com/v1" || restored.Env["DELEGIENT_CODEX_ENDPOINT_API_KEY"] != "sk-project" {
 		t.Fatalf("restore env = %v, want the fork's launch env", restored.Env)
 	}
 }

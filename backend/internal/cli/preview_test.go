@@ -52,7 +52,7 @@ func previewServer(t *testing.T, status int, respBody string) (*httptest.Server,
 
 func previewLifecycleServer(t *testing.T, status int, respBody string) (*httptest.Server, *previewCapture) {
 	t.Helper()
-	t.Setenv("AO_BROWSER_CAPABILITY", "preview-capability")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "preview-capability")
 	capture := &previewCapture{}
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/v1/sessions/aa-47/preview/server" {
@@ -78,7 +78,7 @@ func previewLifecycleServer(t *testing.T, status int, respBody string) (*httptes
 }
 
 func TestPreview_WithURLArg(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := previewServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -104,7 +104,7 @@ func TestPreview_WithURLArg(t *testing.T) {
 }
 
 func TestPreview_NoArgPostsEmptyURL(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := previewServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -121,7 +121,7 @@ func TestPreview_NoArgPostsEmptyURL(t *testing.T) {
 }
 
 func TestPreviewClear_DeletesSessionPreview(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := previewServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -141,7 +141,7 @@ func TestPreviewClear_DeletesSessionPreview(t *testing.T) {
 }
 
 func TestPreviewStartUsesNamedConfigurationAndPrintsReadyURL(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := previewLifecycleServer(
 		t,
@@ -178,7 +178,7 @@ func TestPreviewStatusAndStopUseManagedServerRoute(t *testing.T) {
 		{name: "stop", args: []string{"preview", "stop", "--json"}, method: http.MethodDelete},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "aa-47")
+			t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 			cfg := setConfigEnv(t)
 			srv, capture := previewLifecycleServer(
 				t,
@@ -212,14 +212,14 @@ func TestPreviewServerCommandsUseSessionShellCapability(t *testing.T) {
 		{"stop", []string{"preview", "stop"}, http.MethodDelete},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "aa-47")
-			t.Setenv("AO_BROWSER_CAPABILITY", "")
-			t.Setenv("AO_PREVIEW_CAPABILITY", "shell-preview-token")
+			t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+			t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "")
+			t.Setenv("DELEGIENT_PREVIEW_CAPABILITY", "shell-preview-token")
 			cfg := setConfigEnv(t)
 			srv, capture := previewLifecycleServer(t, http.StatusOK, `{"sessionId":"aa-47","state":"stopped","logs":[]}`)
 			// previewLifecycleServer seeds the worker credential for its other
 			// callers; this shell case intentionally has only preview authority.
-			t.Setenv("AO_BROWSER_CAPABILITY", "")
+			t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "")
 			writeRunFileFor(t, cfg, srv)
 			_, stderr, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, tc.args...)
 			if err != nil {
@@ -233,12 +233,12 @@ func TestPreviewServerCommandsUseSessionShellCapability(t *testing.T) {
 }
 
 func TestPreviewStartWithoutEitherCapabilityIsUsageError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "")
-	t.Setenv("AO_PREVIEW_CAPABILITY", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "")
+	t.Setenv("DELEGIENT_PREVIEW_CAPABILITY", "")
 	cfg := setConfigEnv(t)
 	srv, capture := previewLifecycleServer(t, http.StatusOK, `{"sessionId":"aa-47","state":"stopped","logs":[]}`)
-	t.Setenv("AO_BROWSER_CAPABILITY", "")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "")
 	writeRunFileFor(t, cfg, srv)
 	_, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "preview", "start")
 	if ExitCode(err) != 2 || capture.called {
@@ -247,7 +247,7 @@ func TestPreviewStartWithoutEitherCapabilityIsUsageError(t *testing.T) {
 }
 
 func TestPreviewStartMissingSessionIDIsUsageError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	setConfigEnv(t)
 	_, _, err := executeCLI(t, Deps{}, "preview", "start")
 	if got := ExitCode(err); got != 2 {
@@ -256,7 +256,7 @@ func TestPreviewStartMissingSessionIDIsUsageError(t *testing.T) {
 }
 
 func TestPreviewClear_MissingSessionIDIsUsageError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	cfg := setConfigEnv(t)
 	srv, capture := previewServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -265,18 +265,18 @@ func TestPreviewClear_MissingSessionIDIsUsageError(t *testing.T) {
 		ProcessAlive: func(int) bool { return true },
 	}, "preview", "clear")
 	if err == nil {
-		t.Fatal("expected usage error when AO_SESSION_ID is unset")
+		t.Fatal("expected usage error when DELEGIENT_SESSION_ID is unset")
 	}
 	if got := ExitCode(err); got != 2 {
 		t.Fatalf("exit code = %d, want 2", got)
 	}
 	if capture.called {
-		t.Fatal("daemon should not be contacted when AO_SESSION_ID is unset")
+		t.Fatal("daemon should not be contacted when DELEGIENT_SESSION_ID is unset")
 	}
 }
 
 func TestPreview_MissingSessionIDIsUsageError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	cfg := setConfigEnv(t)
 	srv, capture := previewServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -285,21 +285,21 @@ func TestPreview_MissingSessionIDIsUsageError(t *testing.T) {
 		ProcessAlive: func(int) bool { return true },
 	}, "preview", "http://localhost:5173")
 	if err == nil {
-		t.Fatal("expected usage error when AO_SESSION_ID is unset")
+		t.Fatal("expected usage error when DELEGIENT_SESSION_ID is unset")
 	}
 	if got := ExitCode(err); got != 2 {
 		t.Fatalf("exit code = %d, want 2", got)
 	}
-	if !strings.Contains(err.Error(), "AO_SESSION_ID is not set") {
+	if !strings.Contains(err.Error(), "DELEGIENT_SESSION_ID is not set") {
 		t.Fatalf("error missing usage message: %v", err)
 	}
 	if capture.called {
-		t.Fatal("daemon should not be contacted when AO_SESSION_ID is unset")
+		t.Fatal("daemon should not be contacted when DELEGIENT_SESSION_ID is unset")
 	}
 }
 
 func TestPreview_TooManyArgsIsUsageError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	setConfigEnv(t)
 	_, _, err := executeCLI(t, Deps{}, "preview", "url1", "url2")
 	if got := ExitCode(err); got != 2 {
@@ -308,7 +308,7 @@ func TestPreview_TooManyArgsIsUsageError(t *testing.T) {
 }
 
 func TestPreviewClear_TooManyArgsIsUsageError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	setConfigEnv(t)
 	_, _, err := executeCLI(t, Deps{}, "preview", "clear", "extra")
 	if got := ExitCode(err); got != 2 {
@@ -331,13 +331,13 @@ func TestPreview_HelpIncludesExamples(t *testing.T) {
 	if !strings.Contains(out, "workspace-root-relative") {
 		t.Errorf("help output missing workspace-root path guidance:\n%s", out)
 	}
-	if !strings.Contains(out, "ao preview start") {
+	if !strings.Contains(out, "delegient preview start") {
 		t.Errorf("help output missing managed server example:\n%s", out)
 	}
 }
 
 func TestPreview_BlankSessionIDIsUsageError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", " \t ")
+	t.Setenv("DELEGIENT_SESSION_ID", " \t ")
 	cfg := setConfigEnv(t)
 	srv, capture := previewServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
@@ -346,12 +346,12 @@ func TestPreview_BlankSessionIDIsUsageError(t *testing.T) {
 		ProcessAlive: func(int) bool { return true },
 	}, "preview")
 	if err == nil {
-		t.Fatal("expected usage error when AO_SESSION_ID is blank")
+		t.Fatal("expected usage error when DELEGIENT_SESSION_ID is blank")
 	}
 	if got := ExitCode(err); got != 2 {
 		t.Fatalf("exit code = %d, want 2", got)
 	}
 	if capture.called {
-		t.Fatal("daemon should not be contacted when AO_SESSION_ID is blank")
+		t.Fatal("daemon should not be contacted when DELEGIENT_SESSION_ID is blank")
 	}
 }

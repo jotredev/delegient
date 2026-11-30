@@ -14,7 +14,7 @@ import (
 
 // stdioChildEnv names the report file when this test binary runs as the child
 // of TestStartProcessGivesChildNulStdioWhenNoStreams.
-const stdioChildEnv = "AO_TEST_STDIO_CHILD"
+const stdioChildEnv = "DELEGIENT_TEST_STDIO_CHILD"
 
 // TestStartProcessGivesChildNulStdioWhenNoStreams covers the Windows half of
 // #6261. A nil *os.File reaches os/exec as InvalidHandle, which is also the

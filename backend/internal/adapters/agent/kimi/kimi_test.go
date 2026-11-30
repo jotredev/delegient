@@ -281,7 +281,7 @@ func TestGetAgentHooksInstallsSystemPromptInstructions(t *testing.T) {
 
 	if err := (&Plugin{}).GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		WorkspacePath: workspace,
-		SystemPrompt:  "follow AO rules\n",
+		SystemPrompt:  "follow Delegient rules\n",
 		Env:           map[string]string{"KIMI_CODE_HOME": kimiHome},
 	}); err != nil {
 		t.Fatalf("GetAgentHooks err = %v", err)
@@ -295,8 +295,8 @@ func TestGetAgentHooksInstallsSystemPromptInstructions(t *testing.T) {
 	text := string(data)
 	for _, want := range []string{
 		kimiInstructionsSentinel,
-		"# Agent Orchestrator Session Instructions",
-		"follow AO rules",
+		"# Delegient Session Instructions",
+		"follow Delegient rules",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("instructions missing %q:\n%s", want, text)
@@ -317,7 +317,7 @@ func TestPrepareACPInstructionsHonorsCanceledContextBeforeFilesystemWrites(t *te
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 
-	err := PrepareACPInstructions(ctx, workspace, "AO worker instructions")
+	err := PrepareACPInstructions(ctx, workspace, "Delegient worker instructions")
 	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("PrepareACPInstructions error = %v, want context.Canceled", err)
 	}
@@ -369,27 +369,27 @@ timeout = 7
 		kimiHooksSentinelStart,
 		`event = "SessionStart"`,
 		`matcher = "startup"`,
-		`command = "ao hooks kimi session-start"`,
+		`command = "delegient hooks kimi session-start"`,
 		`event = "UserPromptSubmit"`,
-		`command = "ao hooks kimi user-prompt-submit"`,
+		`command = "delegient hooks kimi user-prompt-submit"`,
 		`event = "PreToolUse"`,
-		`command = "ao hooks kimi pre-tool-use"`,
+		`command = "delegient hooks kimi pre-tool-use"`,
 		`event = "PostToolUse"`,
-		`command = "ao hooks kimi post-tool-use"`,
+		`command = "delegient hooks kimi post-tool-use"`,
 		`event = "PostToolUseFailure"`,
-		`command = "ao hooks kimi post-tool-use-failure"`,
+		`command = "delegient hooks kimi post-tool-use-failure"`,
 		`event = "PermissionRequest"`,
-		`command = "ao hooks kimi permission-request"`,
+		`command = "delegient hooks kimi permission-request"`,
 		`event = "PermissionResult"`,
-		`command = "ao hooks kimi permission-resolved"`,
+		`command = "delegient hooks kimi permission-resolved"`,
 		`event = "Stop"`,
-		`command = "ao hooks kimi stop"`,
+		`command = "delegient hooks kimi stop"`,
 		`event = "StopFailure"`,
-		`command = "ao hooks kimi stop-failure"`,
+		`command = "delegient hooks kimi stop-failure"`,
 		`event = "SubagentStart"`,
-		`command = "ao hooks kimi subagent-start"`,
+		`command = "delegient hooks kimi subagent-start"`,
 		`event = "SubagentStop"`,
-		`command = "ao hooks kimi subagent-stop"`,
+		`command = "delegient hooks kimi subagent-stop"`,
 		kimiHooksSentinelEnd,
 	} {
 		if !strings.Contains(text, want) {
@@ -416,22 +416,22 @@ func TestGetAgentHooksAddsStopFailureToLegacyManagedBlock(t *testing.T) {
 [[hooks]]
 event = "SessionStart"
 matcher = "startup"
-command = "ao hooks kimi session-start"
+command = "delegient hooks kimi session-start"
 timeout = 5
 
 [[hooks]]
 event = "UserPromptSubmit"
-command = "ao hooks kimi user-prompt-submit"
+command = "delegient hooks kimi user-prompt-submit"
 timeout = 5
 
 [[hooks]]
 event = "PermissionRequest"
-command = "ao hooks kimi permission-request"
+command = "delegient hooks kimi permission-request"
 timeout = 5
 
 [[hooks]]
 event = "Stop"
-command = "ao hooks kimi stop"
+command = "delegient hooks kimi stop"
 timeout = 5
 
 ` + kimiHooksSentinelEnd + `
@@ -457,13 +457,13 @@ command = "notify-send done"
 	}
 	text := string(data)
 	for want, count := range map[string]int{
-		kimiHooksSentinelStart:                        1,
-		`event = "Stop"`:                              1,
-		`command = "ao hooks kimi stop"`:              1,
-		`event = "StopFailure"`:                       1,
-		`command = "ao hooks kimi stop-failure"`:      1,
-		`default_model = "kimi-code/kimi-for-coding"`: 1,
-		`command = "notify-send done"`:                1,
+		kimiHooksSentinelStart:                          1,
+		`event = "Stop"`:                                1,
+		`command = "delegient hooks kimi stop"`:         1,
+		`event = "StopFailure"`:                         1,
+		`command = "delegient hooks kimi stop-failure"`: 1,
+		`default_model = "kimi-code/kimi-for-coding"`:   1,
+		`command = "notify-send done"`:                  1,
 	} {
 		if got := strings.Count(text, want); got != count {
 			t.Fatalf("count of %q = %d, want %d:\n%s", want, got, count, text)
@@ -492,16 +492,16 @@ default_model = "kimi-code/kimi-for-coding"
 
 	data, err := os.ReadFile(filepath.Join(aoHome, "config.toml"))
 	if err != nil {
-		t.Fatalf("read AO config: %v", err)
+		t.Fatalf("read Delegient config: %v", err)
 	}
 	text := string(data)
 	for _, want := range []string{
 		`api_key = "user-key"`,
 		`default_model = "kimi-code/kimi-for-coding"`,
-		`command = "ao hooks kimi session-start"`,
+		`command = "delegient hooks kimi session-start"`,
 	} {
 		if !strings.Contains(text, want) {
-			t.Fatalf("AO config missing %q:\n%s", want, text)
+			t.Fatalf("Delegient config missing %q:\n%s", want, text)
 		}
 	}
 	source, err := os.ReadFile(filepath.Join(userHome, "config.toml"))
@@ -595,24 +595,24 @@ func TestGetAgentHooksSeedsCredentialReferencedByOAuthConfig(t *testing.T) {
 
 			config, err := os.ReadFile(filepath.Join(aoHome, "config.toml"))
 			if err != nil {
-				t.Fatalf("read AO config: %v", err)
+				t.Fatalf("read Delegient config: %v", err)
 			}
 			if !strings.Contains(string(config), `default_model = "kimi-code/kimi-for-coding"`) {
-				t.Fatalf("AO config did not seed the scoped OAuth profile:\n%s", config)
+				t.Fatalf("Delegient config did not seed the scoped OAuth profile:\n%s", config)
 			}
 			targetScopedPath := filepath.Join(aoHome, "credentials", scopedName+".json")
 			gotCredentials, err := os.ReadFile(targetScopedPath)
 			if err != nil {
-				t.Fatalf("read AO scoped credentials: %v", err)
+				t.Fatalf("read Delegient scoped credentials: %v", err)
 			}
 			if string(gotCredentials) != string(scopedCredentials) {
-				t.Fatalf("AO scoped credentials = %s, want %s", gotCredentials, scopedCredentials)
+				t.Fatalf("Delegient scoped credentials = %s, want %s", gotCredentials, scopedCredentials)
 			}
 			if tc.writeDefaultSource {
 				// A user signed in to Kimi shares their whole store with AO's Kimi.
 				assertKimiCredentialsShared(t, userHome, aoHome)
 			} else if _, err := os.Stat(filepath.Join(aoHome, "credentials", "kimi-code.json")); !errors.Is(err, os.ErrNotExist) {
-				t.Fatalf("unreferenced default AO credential stat err = %v, want not exist", err)
+				t.Fatalf("unreferenced default Delegient credential stat err = %v, want not exist", err)
 			}
 		})
 	}
@@ -671,17 +671,17 @@ func assertKimiOAuthProfileSeeded(
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(aoHome, "config.toml"))
 	if err != nil {
-		t.Fatalf("read AO config: %v", err)
+		t.Fatalf("read Delegient config: %v", err)
 	}
 	text := string(data)
 	for _, want := range []string{
 		`default_model = "kimi-code/kimi-for-coding"`,
 		`[providers."managed:kimi-code".oauth]`,
 		`[models."kimi-code/kimi-for-coding"]`,
-		`command = "ao hooks kimi session-start"`,
+		`command = "delegient hooks kimi session-start"`,
 	} {
 		if !strings.Contains(text, want) {
-			t.Fatalf("AO config missing %q:\n%s", want, text)
+			t.Fatalf("Delegient config missing %q:\n%s", want, text)
 		}
 	}
 	if got := strings.Count(text, kimiHooksSentinelStart); got != 1 {
@@ -690,10 +690,10 @@ func assertKimiOAuthProfileSeeded(
 
 	credentials, err := os.ReadFile(filepath.Join(aoHome, "credentials", "kimi-code.json"))
 	if err != nil {
-		t.Fatalf("read AO credentials: %v", err)
+		t.Fatalf("read Delegient credentials: %v", err)
 	}
 	if string(credentials) != string(wantAOCredentials) {
-		t.Fatalf("AO credentials = %s, want %s", credentials, wantAOCredentials)
+		t.Fatalf("Delegient credentials = %s, want %s", credentials, wantAOCredentials)
 	}
 
 	sourceConfig, err := os.ReadFile(filepath.Join(userHome, "config.toml"))
@@ -736,17 +736,17 @@ func TestGetAgentHooksSeedsAOManagedCredentialsFromUserKimiHome(t *testing.T) {
 	targetPath := filepath.Join(aoHome, "credentials", "kimi-code.json")
 	got, err := os.ReadFile(targetPath)
 	if err != nil {
-		t.Fatalf("read AO credentials: %v", err)
+		t.Fatalf("read Delegient credentials: %v", err)
 	}
 	if string(got) != string(userCredentials) {
-		t.Fatalf("AO credentials = %s, want %s", got, userCredentials)
+		t.Fatalf("Delegient credentials = %s, want %s", got, userCredentials)
 	}
 	info, err := os.Stat(targetPath)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got, want := info.Mode().Perm(), os.FileMode(0o600); got != want {
-		t.Fatalf("AO credentials permissions = %o, want %o", got, want)
+		t.Fatalf("Delegient credentials permissions = %o, want %o", got, want)
 	}
 }
 
@@ -779,10 +779,10 @@ func TestGetAgentHooksSharesTheUsersKimiLoginInPlaceOfAStaleCopy(t *testing.T) {
 	targetPath := filepath.Join(aoHome, "credentials", "kimi-code.json")
 	got, err := os.ReadFile(targetPath)
 	if err != nil {
-		t.Fatalf("read AO credentials: %v", err)
+		t.Fatalf("read Delegient credentials: %v", err)
 	}
 	if want := `{"access_token":"user-token"}`; string(got) != want {
-		t.Fatalf("AO credentials = %s, want %s", got, want)
+		t.Fatalf("Delegient credentials = %s, want %s", got, want)
 	}
 	assertKimiCredentialsShared(t, userHome, aoHome)
 	// A token Kimi renews in AO's home is the user's too.
@@ -835,7 +835,7 @@ func assertKimiCredentialsShared(t *testing.T, userHome, aoHome string) {
 	t.Helper()
 	link, err := os.Readlink(filepath.Join(aoHome, "credentials"))
 	if err != nil || !sameKimiConfigPath(link, filepath.Join(userHome, "credentials")) {
-		t.Fatalf("AO credentials link = %q, %v; want the user's credentials", link, err)
+		t.Fatalf("Delegient credentials link = %q, %v; want the user's credentials", link, err)
 	}
 }
 
@@ -860,12 +860,12 @@ func TestGetAgentHooksReseedsAOManagedConfigWithoutAuth(t *testing.T) {
 
 	data, err := os.ReadFile(filepath.Join(aoHome, "config.toml"))
 	if err != nil {
-		t.Fatalf("read AO config: %v", err)
+		t.Fatalf("read Delegient config: %v", err)
 	}
 	text := string(data)
-	for _, want := range []string{`api_key = "user-key"`, `command = "ao hooks kimi session-start"`} {
+	for _, want := range []string{`api_key = "user-key"`, `command = "delegient hooks kimi session-start"`} {
 		if !strings.Contains(text, want) {
-			t.Fatalf("AO config missing %q:\n%s", want, text)
+			t.Fatalf("Delegient config missing %q:\n%s", want, text)
 		}
 	}
 	if strings.Count(text, kimiHooksSentinelStart) != 1 {
@@ -901,7 +901,7 @@ func TestGetAgentHooksRewritesManagedKimiConfigBlock(t *testing.T) {
 		t.Fatalf("read config: %v", err)
 	}
 	text := string(data)
-	for _, want := range []string{"before = true", "after = true", `command = "ao hooks kimi session-start"`} {
+	for _, want := range []string{"before = true", "after = true", `command = "delegient hooks kimi session-start"`} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("config missing %q:\n%s", want, text)
 		}
@@ -922,10 +922,10 @@ func TestGetAgentHooksRewritesLegacyFourHookManagedBlock(t *testing.T) {
 	kimiHome := t.TempDir()
 	configPath := filepath.Join(kimiHome, "config.toml")
 	legacy := kimiHooksSentinelStart + "\n\n" +
-		kimiHookEntry("SessionStart", "startup", "ao hooks kimi session-start") +
-		kimiHookEntry("UserPromptSubmit", "", "ao hooks kimi user-prompt-submit") +
-		kimiHookEntry("PermissionRequest", "", "ao hooks kimi permission-request") +
-		kimiHookEntry("Stop", "", "ao hooks kimi stop") +
+		kimiHookEntry("SessionStart", "startup", "delegient hooks kimi session-start") +
+		kimiHookEntry("UserPromptSubmit", "", "delegient hooks kimi user-prompt-submit") +
+		kimiHookEntry("PermissionRequest", "", "delegient hooks kimi permission-request") +
+		kimiHookEntry("Stop", "", "delegient hooks kimi stop") +
 		kimiHooksSentinelEnd + "\n"
 	existing := "before = true\n\n" + legacy + "\nafter = true\n"
 	if err := os.WriteFile(configPath, []byte(existing), 0o600); err != nil {
@@ -953,14 +953,14 @@ func TestGetAgentHooksRewritesLegacyFourHookManagedBlock(t *testing.T) {
 		"before = true",
 		"after = true",
 		`event = "PreToolUse"`,
-		`command = "ao hooks kimi pre-tool-use"`,
+		`command = "delegient hooks kimi pre-tool-use"`,
 		`event = "PostToolUse"`,
-		`command = "ao hooks kimi post-tool-use"`,
+		`command = "delegient hooks kimi post-tool-use"`,
 		`event = "PostToolUseFailure"`,
-		`command = "ao hooks kimi post-tool-use-failure"`,
+		`command = "delegient hooks kimi post-tool-use-failure"`,
 		`event = "PermissionResult"`,
-		`command = "ao hooks kimi permission-resolved"`,
-		`command = "ao hooks kimi stop"`,
+		`command = "delegient hooks kimi permission-resolved"`,
+		`command = "delegient hooks kimi stop"`,
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("config missing %q:\n%s", want, text)
@@ -969,7 +969,7 @@ func TestGetAgentHooksRewritesLegacyFourHookManagedBlock(t *testing.T) {
 	if strings.Count(text, kimiHooksSentinelStart) != 1 {
 		t.Fatalf("managed block duplicated:\n%s", text)
 	}
-	if got := strings.Count(text, `command = "ao hooks kimi session-start"`); got != 1 {
+	if got := strings.Count(text, `command = "delegient hooks kimi session-start"`); got != 1 {
 		t.Fatalf("legacy entry count = %d, want 1:\n%s", got, text)
 	}
 }
@@ -992,8 +992,8 @@ func TestGetAgentHooksRequiresAOManagedKimiHome(t *testing.T) {
 		WorkspacePath: t.TempDir(),
 	})
 
-	if err == nil || !strings.Contains(err.Error(), "Orchestrator-managed Kimi Code home is unavailable") {
-		t.Fatalf("GetAgentHooks err = %v, want AO-managed Kimi home requirement", err)
+	if err == nil || !strings.Contains(err.Error(), "Delegient-managed Kimi Code home is unavailable") {
+		t.Fatalf("GetAgentHooks err = %v, want Delegient-managed Kimi home requirement", err)
 	}
 }
 
@@ -1035,7 +1035,7 @@ func TestGetAgentHooksPreservesUserInstructions(t *testing.T) {
 
 	if err := (&Plugin{}).GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		WorkspacePath: workspace,
-		SystemPrompt:  "AO rules",
+		SystemPrompt:  "Delegient rules",
 		Env:           map[string]string{"KIMI_CODE_HOME": kimiHome},
 	}); err != nil {
 		t.Fatalf("GetAgentHooks err = %v", err)
@@ -1049,14 +1049,14 @@ func TestGetAgentHooksPreservesUserInstructions(t *testing.T) {
 	for _, want := range []string{
 		"user instructions",
 		kimiInstructionsSentinel,
-		"AO rules",
+		"Delegient rules",
 	} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("instructions missing %q:\n%s", want, text)
 		}
 	}
 	if strings.Index(text, "user instructions") > strings.Index(text, kimiInstructionsSentinel) {
-		t.Fatalf("user instructions should stay before AO-managed block:\n%s", text)
+		t.Fatalf("user instructions should stay before Delegient-managed block:\n%s", text)
 	}
 }
 
@@ -1170,13 +1170,13 @@ func TestContextCancellation(t *testing.T) {
 // AO's instructions and a switch's handoff note go to both.
 func TestPrepareACPInstructionsWritesWhereKimiCodeReads(t *testing.T) {
 	workspace := t.TempDir()
-	if err := PrepareACPInstructions(context.Background(), workspace, "AO standing instructions"); err != nil {
+	if err := PrepareACPInstructions(context.Background(), workspace, "Delegient standing instructions"); err != nil {
 		t.Fatal(err)
 	}
 	for _, dir := range []string{".kimi-code", ".kimi"} {
 		data, err := os.ReadFile(filepath.Join(workspace, dir, "AGENTS.md"))
-		if err != nil || !strings.Contains(string(data), "AO standing instructions") {
-			t.Fatalf("%s/AGENTS.md = %q, %v; want AO's instructions", dir, data, err)
+		if err != nil || !strings.Contains(string(data), "Delegient standing instructions") {
+			t.Fatalf("%s/AGENTS.md = %q, %v; want Delegient's instructions", dir, data, err)
 		}
 		if _, err := os.Stat(filepath.Join(workspace, dir, ".gitignore")); err != nil {
 			t.Fatalf("%s is not gitignored: %v", dir, err)
@@ -1189,13 +1189,13 @@ func TestPrepareACPInstructionsDoesNotWriteThroughALinkedFolder(t *testing.T) {
 	if err := os.Symlink(elsewhere, filepath.Join(workspace, ".kimi-code")); err != nil {
 		t.Fatal(err)
 	}
-	if err := PrepareACPInstructions(context.Background(), workspace, "AO standing instructions"); err != nil {
+	if err := PrepareACPInstructions(context.Background(), workspace, "Delegient standing instructions"); err != nil {
 		t.Fatal(err)
 	}
 	if entries, _ := os.ReadDir(elsewhere); len(entries) != 0 {
 		t.Fatalf("wrote %d files outside the workspace through the link", len(entries))
 	}
 	if !CodeInstructionsOwnedByProject(context.Background(), workspace) {
-		t.Fatal("a linked .kimi-code was not left to the project, so the chat would drop AO's instructions")
+		t.Fatal("a linked .kimi-code was not left to the project, so the chat would drop Delegient's instructions")
 	}
 }

@@ -783,7 +783,7 @@ describe("Sidebar", () => {
 		expect(within(menu).getByText("ada@example.com")).toBeVisible();
 		await user.click(within(menu).getByRole("menuitem", { name: "Sign out" }));
 		// Signing out asks first, like logging out of an agent.
-		expect(await screen.findByRole("dialog", { name: "Sign out of Orchestrator Cloud?" })).toBeVisible();
+		expect(await screen.findByRole("dialog", { name: "Sign out of Delegient Cloud?" })).toBeVisible();
 		expect(cloudSessionState.signOut).not.toHaveBeenCalled();
 	});
 
@@ -796,7 +796,7 @@ describe("Sidebar", () => {
 
 		await user.click(screen.getAllByLabelText("Signed in as ada@example.com").find((el) => el.tabIndex === 0)!);
 		await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Sign out" }));
-		const dialog = await screen.findByRole("dialog", { name: "Sign out of Orchestrator Cloud?" });
+		const dialog = await screen.findByRole("dialog", { name: "Sign out of Delegient Cloud?" });
 		await user.click(within(dialog).getByRole("button", { name: "Cancel" }));
 
 		await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -812,7 +812,7 @@ describe("Sidebar", () => {
 
 		await user.click(screen.getAllByLabelText("Signed in as ada@example.com").find((el) => el.tabIndex === 0)!);
 		await user.click(within(await screen.findByRole("menu")).getByRole("menuitem", { name: "Sign out" }));
-		const dialog = await screen.findByRole("dialog", { name: "Sign out of Orchestrator Cloud?" });
+		const dialog = await screen.findByRole("dialog", { name: "Sign out of Delegient Cloud?" });
 		expect(dialog).toHaveTextContent("Cached Cloud previews on this computer will be cleared");
 		await user.click(within(dialog).getByRole("button", { name: "Sign out" }));
 
@@ -830,7 +830,7 @@ describe("Sidebar", () => {
 		await user.click(screen.getAllByLabelText("Signed in as user@example.com").find((el) => el.tabIndex === 0)!);
 		await user.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 
-		expect(await screen.findByRole("dialog", { name: "Sign out of Orchestrator Cloud?" })).toBeVisible();
+		expect(await screen.findByRole("dialog", { name: "Sign out of Delegient Cloud?" })).toBeVisible();
 		expect(cloudSessionState.signOut).not.toHaveBeenCalled();
 	});
 
@@ -848,7 +848,7 @@ describe("Sidebar", () => {
 		expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeVisible();
 	});
 
-	it("keeps AO account controls visible for remote hosts when Cloud execution is off", () => {
+	it("keeps Delegient account controls visible for remote hosts when Cloud execution is off", () => {
 		cloudGateState.cloudEnabled = false;
 		cloudSessionState.configured = true;
 		cloudSessionState.status = "authenticated";
@@ -858,7 +858,7 @@ describe("Sidebar", () => {
 		expect(screen.getAllByLabelText("Signed in as user@example.com")).toHaveLength(2);
 	});
 
-	it("shows AO sign-in for remote hosts when Cloud execution is off", () => {
+	it("shows Delegient sign-in for remote hosts when Cloud execution is off", () => {
 		cloudGateState.cloudEnabled = false;
 		cloudSessionState.configured = true;
 		renderSidebar();
@@ -1037,7 +1037,7 @@ describe("Sidebar", () => {
 	});
 
 	// The sidebar owns its own openOrchestrator, separate from
-	// useProjectOrchestratorAction. Clicking Orchestrator on an orchestrator whose
+	// useProjectOrchestratorAction. Clicking Delegient on an orchestrator whose
 	// agent exited must resume it, not navigate to the dead terminal.
 	it("resumes an exited orchestrator instead of opening its dead terminal", async () => {
 		const user = userEvent.setup();
@@ -1939,7 +1939,7 @@ describe("Sidebar", () => {
 		renderSidebar({ workspaces: [own], expandedProjectIds: ["proj-1"] });
 		fireEvent.contextMenu(screen.getByRole("button", { name: "Open fix login" }));
 		expect(await screen.findByRole("menuitem", { name: "Move to this computer…" })).toBeTruthy();
-		expect(screen.queryByRole("menuitem", { name: "Move to Orchestrator Cloud…" })).toBeNull();
+		expect(screen.queryByRole("menuitem", { name: "Move to Delegient Cloud…" })).toBeNull();
 		cleanup();
 		// A teammate's session in the same organization is theirs to move.
 		const teammates: WorkspaceSummary = { ...own, sessions: [{ ...session, cloud: { orgId: "org-mine", createdByUserId: "user-other" } }] };
@@ -1976,7 +1976,7 @@ describe("Sidebar", () => {
 		const orchestrator: WorkspaceSession = {
 			...session,
 			id: "proj-1-orc",
-			title: "Orchestrator",
+			title: "Delegient",
 			kind: "orchestrator",
 		};
 		mockParams.projectId = "proj-1";
@@ -2016,7 +2016,7 @@ describe("Sidebar", () => {
 		const orchestrator: WorkspaceSession = {
 			...session,
 			id: "proj-1-orc",
-			title: "Orchestrator",
+			title: "Delegient",
 			kind: "orchestrator",
 		};
 		renderSidebar({
@@ -2200,7 +2200,7 @@ describe("Sidebar", () => {
 		expect(screen.queryByRole("combobox", { name: "Worker agent" })).not.toBeInTheDocument();
 
 		await user.click(screen.getByRole("button", { name: "Create and start" }));
-		// Cursor leads AO's priority among these but is not an unattended-safe
+		// Cursor leads Delegient's priority among these but is not an unattended-safe
 		// reviewer; OpenCode is the best one installed, so it reviews.
 		await waitFor(() =>
 			expect(onCreateProject).toHaveBeenCalledWith(
@@ -2234,7 +2234,7 @@ describe("Sidebar", () => {
 			path: "/repo/parent/universe",
 			repos: [],
 			setupWarning:
-				"Selected folder is inside an existing Git repository at /repo/parent. Orchestrator will initialize this folder as a separate repository.",
+				"Selected folder is inside an existing Git repository at /repo/parent. Delegient will initialize this folder as a separate repository.",
 		});
 		renderSidebar({ onCreateProject, onInitializeProject });
 
@@ -2379,7 +2379,7 @@ describe("Sidebar", () => {
 					remote: "",
 					hasRemote: false,
 					status: "error",
-					reason: "Repository name is reserved by Orchestrator.",
+					reason: "Repository name is reserved by Delegient.",
 				},
 				{
 					name: "api",
@@ -2476,7 +2476,7 @@ describe("Sidebar", () => {
 
 		expect(screen.getByText("unborn")).toBeInTheDocument();
 		expect(screen.queryByText("Set an origin remote for the child repositories marked below before importing this workspace.")).not.toBeInTheDocument();
-		expect(screen.getByText("The 2 repositories marked below have no commit or origin remote yet. Orchestrator will import this workspace without them, and agents will not work in them.")).toBeInTheDocument();
+		expect(screen.getByText("The 2 repositories marked below have no commit or origin remote yet. Delegient will import this workspace without them, and agents will not work in them.")).toBeInTheDocument();
 		expect(screen.getByText("Git setup needed · Not included")).toBeInTheDocument();
 		expect(screen.getByText("No remote · Not included")).toBeInTheDocument();
 		expect(screen.queryByRole("dialog", { name: "Prepare project" })).not.toBeInTheDocument();
@@ -2549,7 +2549,7 @@ describe("Sidebar", () => {
 
 	it("does not rescan folders for non-validation create failures", async () => {
 		const user = userEvent.setup();
-		const onCreateProject = vi.fn().mockRejectedValue(new Error("Orchestrator daemon is not ready.")) as CreateProjectHandler;
+		const onCreateProject = vi.fn().mockRejectedValue(new Error("Delegient daemon is not ready.")) as CreateProjectHandler;
 		window.ao!.app.chooseDirectory = vi.fn().mockResolvedValue("/repo/workspace");
 		window.ao!.app.checkAncestorRepo = vi.fn().mockResolvedValue(undefined);
 		renderSidebar({ onCreateProject });
@@ -2562,7 +2562,7 @@ describe("Sidebar", () => {
 
 		await waitFor(() => expect(useUiStore.getState().globalToast).toMatchObject({
 			title: "Project setup failed",
-			body: "Orchestrator daemon is not ready.",
+			body: "Delegient daemon is not ready.",
 		}));
 		expect(screen.getByRole("dialog", { name: "New project" })).toBeInTheDocument();
 		// The initial folder validation is required by the import step. The
@@ -2582,7 +2582,7 @@ describe("Sidebar", () => {
 		window.ao!.app.checkAncestorRepo = vi
 			.fn()
 			.mockResolvedValue(
-				"Selected folder is inside an existing Git repository at /repo. Orchestrator will initialize this folder as a separate repository.",
+				"Selected folder is inside an existing Git repository at /repo. Delegient will initialize this folder as a separate repository.",
 			);
 		renderSidebar({ onCreateProject, onInitializeProject });
 
@@ -2592,12 +2592,12 @@ describe("Sidebar", () => {
 		await user.click(screen.getByRole("button", { name: "Continue" }));
 		expect(
 			screen.getByText(
-				"Selected folder is inside an existing Git repository at /repo. Orchestrator will initialize this folder as a separate repository.",
+				"Selected folder is inside an existing Git repository at /repo. Delegient will initialize this folder as a separate repository.",
 			),
 		).toBeInTheDocument();
 		expect(
 			screen.getByText(
-				"If this folder needs Git setup, Orchestrator will initialize it and create the first commit before starting.",
+				"If this folder needs Git setup, Delegient will initialize it and create the first commit before starting.",
 			),
 		).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Create workspace and start" }));
@@ -2843,7 +2843,7 @@ describe("Sidebar", () => {
 		await user.click(await screen.findByRole("menuitem", { name: "Remove project" }));
 
 		expect(await screen.findByRole("dialog", { name: "Remove project" })).toHaveTextContent(
-			"2 open pull requests belong to this project. Removing it will hide those pull requests from Orchestrator, but will not close them.",
+			"2 open pull requests belong to this project. Removing it will hide those pull requests from Delegient, but will not close them.",
 		);
 	});
 
@@ -2891,7 +2891,7 @@ describe("Sidebar", () => {
 			["Rename", "R"],
 			["Pin session", "P"],
 			["Fork session", "F"],
-			["Move to Orchestrator Cloud…", null],
+			["Move to Delegient Cloud…", null],
 			["Archive session", "A"],
 		]);
 		expect(label(renameItem)).toBe("Rename");
@@ -3498,7 +3498,7 @@ describe("Sidebar", () => {
 		expect(document.querySelector("[data-scratchpad-section] img")).toBeNull();
 	});
 
-	it("keeps AO's pending review quiet on the session and its project folder", async () => {
+	it("keeps Delegient's pending review quiet on the session and its project folder", async () => {
 		useUiStore.setState({ projectAvatars: false });
 		const user = userEvent.setup();
 		renderSidebar({
@@ -4139,7 +4139,7 @@ describe("Sidebar", () => {
 						{
 							...session,
 							id: "orch-1",
-							title: "Orchestrator",
+							title: "Delegient",
 							kind: "orchestrator",
 							isTerminated: false,
 						},
@@ -4587,7 +4587,7 @@ describe("Sidebar", () => {
 		expect(screen.getAllByLabelText("Restart to install update v0.12.11")).not.toHaveLength(0);
 	});
 
-	it("shows nothing while AO is up to date", async () => {
+	it("shows nothing while Delegient is up to date", async () => {
 		updateStatusMock.mockResolvedValue({ state: "idle" });
 		renderSidebar();
 

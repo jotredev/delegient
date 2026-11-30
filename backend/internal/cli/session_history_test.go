@@ -11,7 +11,7 @@ import (
 
 func TestSessionHistory_PrintsTurnsForTheCurrentSession(t *testing.T) {
 	cfg := setConfigEnv(t)
-	t.Setenv("AO_SESSION_ID", "demo-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "demo-1")
 	var requested string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		requested = r.Method + " " + r.URL.RequestURI()
@@ -34,7 +34,7 @@ func TestSessionHistory_PrintsTurnsForTheCurrentSession(t *testing.T) {
 	for _, want := range []string{
 		"## Turn 3 of 5", "codex", "second ask", "second answer",
 		"## Turn 2 of 5", "first ask", "(no final response recorded)",
-		"1 older turns remain. Run `ao session history demo-1 --offset 4 --limit 2`",
+		"1 older turns remain. Run `delegient session history demo-1 --offset 4 --limit 2`",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("output is missing %q:\n%s", want, out)
@@ -54,14 +54,14 @@ func TestSessionHistory_NoCompletedTurnsPointsToSessionGet(t *testing.T) {
 	writeRunFileFor(t, cfg, srv)
 
 	out, errOut, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "session", "history", "demo-1")
-	if err != nil || !strings.Contains(out, "no completed turns yet; `ao session get demo-1`") {
+	if err != nil || !strings.Contains(out, "no completed turns yet; `delegient session get demo-1`") {
 		t.Fatalf("session history: err=%v stderr=%s out=%q", err, errOut, out)
 	}
 }
 
 func TestSessionHistory_RequiresASessionOutsideAO(t *testing.T) {
 	setConfigEnv(t)
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	_, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "session", "history")
 	if err == nil || !strings.Contains(err.Error(), "session id is required") {
 		t.Fatalf("err = %v, want a usage error naming the missing session", err)
@@ -81,7 +81,7 @@ func TestHooks_StopFinalMessageFeedsTurnHistoryForEveryAgent(t *testing.T) {
 		{"opencode", `{"session_id":"ses-1","model":"m","last_assistant_message":"all done"}`, true, false},
 	} {
 		t.Run(tt.agent, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)
@@ -116,7 +116,7 @@ func TestHookTurnHistoryFactsForwardsOpenCodeAndGrokText(t *testing.T) {
 		{"camel-case prompt", "user-prompt-submit", `{"userPrompt":"add a retry"}`, "add a retry", ""},
 		{"Gemini-style response", "stop", `{"prompt":"add a retry","prompt_response":"retry added"}`, "", "retry added"},
 		{"stop without one", "stop", `{"session_id":"s"}`, "", ""},
-		{"AO handoff note", "user-prompt-submit", `{"prompt":"<ao-handoff-request switch-id=\"x\">note</ao-handoff-request>"}`, "", ""},
+		{"Delegient handoff note", "user-prompt-submit", `{"prompt":"<ao-handoff-request switch-id=\"x\">note</ao-handoff-request>"}`, "", ""},
 		{"subagent", "user-prompt-submit", `{"prompt":"child task","agent_id":"child"}`, "", ""},
 		{"other event", "pre-tool-use", `{"prompt":"add a retry","last_assistant_message":"x"}`, "", ""},
 		{"mistyped payload", "stop", `{"agent_id":7,"last_assistant_message":"child done"}`, "", ""},
@@ -134,7 +134,7 @@ func TestHookTurnHistoryFactsForwardsOpenCodeAndGrokText(t *testing.T) {
 func TestHooks_OpenCodeAndGrokPromptsReachTurnHistoryOnly(t *testing.T) {
 	for _, agent := range []string{"opencode", "grok"} {
 		t.Run(agent, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "ao-7")
+			t.Setenv("DELEGIENT_SESSION_ID", "ao-7")
 			cfg := setConfigEnv(t)
 			srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 			writeRunFileFor(t, cfg, srv)

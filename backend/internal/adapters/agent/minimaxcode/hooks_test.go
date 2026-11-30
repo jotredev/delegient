@@ -26,7 +26,7 @@ func TestRuntimeLaunchPinsHookCommandWithoutChangingTempPaths(t *testing.T) {
 	t.Cleanup(func() { hookNode = previousNode })
 	hookNode = func(context.Context) string { return "node" }
 	cfg := ports.WorkspaceHookConfig{
-		DataDir:   filepath.Join(t.TempDir(), "AO data & (private)"),
+		DataDir:   filepath.Join(t.TempDir(), "Delegient data & (private)"),
 		SessionID: "acme.dev-2", WorkspacePath: t.TempDir(),
 	}
 	plugin := New()
@@ -34,9 +34,9 @@ func TestRuntimeLaunchPinsHookCommandWithoutChangingTempPaths(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Env = map[string]string{
-		"AO_SESSION_ID": cfg.SessionID, "AO_DATA_DIR": cfg.DataDir,
-		"AO_RUNTIME_LAUNCH_ID": "current-generation",
-		"TMPDIR":               "original-unix-temp", "TEMP": "original-temp", "TMP": "original-tmp",
+		"DELEGIENT_SESSION_ID": cfg.SessionID, "DELEGIENT_DATA_DIR": cfg.DataDir,
+		"DELEGIENT_RUNTIME_LAUNCH_ID": "current-generation",
+		"TMPDIR":                      "original-unix-temp", "TEMP": "original-temp", "TMP": "original-tmp",
 	}
 	plugin.AugmentRuntimeLaunchEnv(cfg.Env, cfg.DataDir, domain.SessionID(cfg.SessionID), "current-generation")
 	for key, want := range map[string]string{"TMPDIR": "original-unix-temp", "TEMP": "original-temp", "TMP": "original-tmp"} {
@@ -87,7 +87,7 @@ func TestHookPinsIdentityAndRejectsReplacement(t *testing.T) {
 	if err := p.GetAgentHooks(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Env = map[string]string{"AO_SESSION_ID": cfg.SessionID, "AO_DATA_DIR": cfg.DataDir, "AO_RUNTIME_LAUNCH_ID": "test-generation", "UNRELATED_SECRET": "must-not-copy"}
+	cfg.Env = map[string]string{"DELEGIENT_SESSION_ID": cfg.SessionID, "DELEGIENT_DATA_DIR": cfg.DataDir, "DELEGIENT_RUNTIME_LAUNCH_ID": "test-generation", "UNRELATED_SECRET": "must-not-copy"}
 	if err := p.PrepareRuntimeLaunch(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -130,14 +130,14 @@ func TestHookPinsIdentityAndRejectsReplacement(t *testing.T) {
 	}
 	preload := filepath.Join(t.TempDir(), "capture.cjs")
 	capture := filepath.Join(t.TempDir(), "payload.json")
-	preloadSource := `require('node:child_process').spawnSync=(_command,_args,options)=>{require('node:fs').writeFileSync(process.env.AO_HOOK_CAPTURE,options.input);return {status:0}};`
+	preloadSource := `require('node:child_process').spawnSync=(_command,_args,options)=>{require('node:fs').writeFileSync(process.env.DELEGIENT_HOOK_CAPTURE,options.input);return {status:0}};`
 	if err := os.WriteFile(preload, []byte(preloadSource), 0600); err != nil {
 		t.Fatal(err)
 	}
 	for _, event := range []string{"PreToolUse", "PermissionRequest", "PostToolUse", "PostToolUseFailure"} {
 		childPayload := fmt.Sprintf(`{"hook_event_name":%q,"session_id":"child-session","agent_id":"child-1","agent_type":"Explore"}`, event)
 		cmd := exec.Command(node, "--require", preload, hook, hookLaunchArgument(profile, "test-generation"))
-		cmd.Env = append(os.Environ(), "PATH="+t.TempDir(), "AO_HOOK_CAPTURE="+capture)
+		cmd.Env = append(os.Environ(), "PATH="+t.TempDir(), "DELEGIENT_HOOK_CAPTURE="+capture)
 		cmd.Stdin = strings.NewReader(childPayload)
 		if out, err := cmd.CombinedOutput(); err != nil || len(out) != 0 {
 			t.Fatalf("%s child hook refused: %s %v", event, out, err)
@@ -200,7 +200,7 @@ func TestPrunedHookCannotReportAsCurrentGeneration(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile, _ := profilePath(cfg.DataDir, cfg.SessionID)
-	cfg.Env = map[string]string{"AO_SESSION_ID": cfg.SessionID, "AO_DATA_DIR": cfg.DataDir, "AO_RUNTIME_LAUNCH_ID": "generation-one", "SECRET": "not-routing"}
+	cfg.Env = map[string]string{"DELEGIENT_SESSION_ID": cfg.SessionID, "DELEGIENT_DATA_DIR": cfg.DataDir, "DELEGIENT_RUNTIME_LAUNCH_ID": "generation-one", "SECRET": "not-routing"}
 	if err := p.PrepareRuntimeLaunch(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -208,7 +208,7 @@ func TestPrunedHookCannotReportAsCurrentGeneration(t *testing.T) {
 	if strings.Contains(string(first), "SECRET") {
 		t.Fatal("unrelated credential copied into hook routing")
 	}
-	cfg.Env["AO_RUNTIME_LAUNCH_ID"] = "generation-two"
+	cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"] = "generation-two"
 	if err := p.PrepareRuntimeLaunch(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -218,8 +218,8 @@ func TestPrunedHookCannotReportAsCurrentGeneration(t *testing.T) {
 	}
 	bin := t.TempDir()
 	log := filepath.Join(t.TempDir(), "generations")
-	script := fmt.Sprintf("#!%s\nrequire('node:fs').appendFileSync(%q, process.env.AO_RUNTIME_LAUNCH_ID+'\\n');\n", node, log)
-	if err := os.WriteFile(filepath.Join(bin, "ao"), []byte(script), 0700); err != nil {
+	script := fmt.Sprintf("#!%s\nrequire('node:fs').appendFileSync(%q, process.env.DELEGIENT_RUNTIME_LAUNCH_ID+'\\n');\n", node, log)
+	if err := os.WriteFile(filepath.Join(bin, "delegient"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	for _, generation := range []string{"generation-one", "generation-two"} {
@@ -267,7 +267,7 @@ func TestStandingHookUsesImmutableGenerationContext(t *testing.T) {
 		if err := plugin.GetAgentHooks(context.Background(), cfg); err != nil {
 			t.Fatal(err)
 		}
-		cfg.Env = map[string]string{"AO_SESSION_ID": cfg.SessionID, "AO_DATA_DIR": cfg.DataDir, "AO_RUNTIME_LAUNCH_ID": turn.generation}
+		cfg.Env = map[string]string{"DELEGIENT_SESSION_ID": cfg.SessionID, "DELEGIENT_DATA_DIR": cfg.DataDir, "DELEGIENT_RUNTIME_LAUNCH_ID": turn.generation}
 		if err := plugin.PrepareRuntimeLaunch(context.Background(), cfg); err != nil {
 			t.Fatal(err)
 		}
@@ -285,7 +285,7 @@ func TestStandingHookUsesImmutableGenerationContext(t *testing.T) {
 	}
 	bin := t.TempDir()
 	callback := fmt.Sprintf("#!%s\nprocess.exit(Number(process.env.FIXTURE_CALLBACK_STATUS || '0'));\n", node)
-	if err := os.WriteFile(filepath.Join(bin, "ao"), []byte(callback), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "delegient"), []byte(callback), 0700); err != nil {
 		t.Fatal(err)
 	}
 	preload := filepath.Join(t.TempDir(), "callback-failure.cjs")
@@ -406,7 +406,7 @@ child.spawnSync=(...args)=>{
 	if err := plugin.GetAgentHooks(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	cfg.Env["AO_RUNTIME_LAUNCH_ID"] = "latest-restore"
+	cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"] = "latest-restore"
 	// A restore launch carries the exact conversation it resumes.
 	cfg.NativeSessionID = id
 	if err := plugin.PrepareRuntimeLaunch(context.Background(), cfg); err != nil {
@@ -500,7 +500,7 @@ func TestRestoreProbeLeavesIdentityPinToLaunchPreparation(t *testing.T) {
 
 	prepare := func(generation, nativeID string) error {
 		t.Helper()
-		cfg.Env = map[string]string{"AO_SESSION_ID": cfg.SessionID, "AO_DATA_DIR": cfg.DataDir, "AO_RUNTIME_LAUNCH_ID": generation}
+		cfg.Env = map[string]string{"DELEGIENT_SESSION_ID": cfg.SessionID, "DELEGIENT_DATA_DIR": cfg.DataDir, "DELEGIENT_RUNTIME_LAUNCH_ID": generation}
 		cfg.NativeSessionID = nativeID
 		return plugin.PrepareRuntimeLaunch(context.Background(), cfg)
 	}

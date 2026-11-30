@@ -75,7 +75,7 @@ describe("cli link", () => {
 		};
 		const result = await inspectCliLink(io, request({
 			developerMode: false,
-			appCliPath: "/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao",
+			appCliPath: "/Applications/Delegient.app/Contents/Resources/daemon/delegient",
 			linkDirectory: CLI_LINK_DIRECTORY,
 			dataDir: "/tmp/does-not-matter",
 		}));
@@ -84,7 +84,7 @@ describe("cli link", () => {
 
 	it("refuses to inspect a real global bin directory from tests", async () => {
 		await expect(inspectCliLink(nodeCliLinkIo(), request({
-			appCliPath: "/tmp/ao",
+			appCliPath: "/tmp/delegient",
 			linkDirectory: CLI_LINK_DIRECTORY,
 			dataDir: "/tmp/ao-cli-link-data",
 		}))).rejects.toThrow(/real global CLI directory/);
@@ -92,7 +92,7 @@ describe("cli link", () => {
 
 	it("explains unsupported Windows, AppImage, and unpackaged checkouts", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(path.join(apps, "current"), "ao", "1.0.0");
+		const appCliPath = await executable(path.join(apps, "current"), "delegient", "1.0.0");
 		const base = request({ appCliPath, linkDirectory, dataDir });
 		expect(await inspectCliLink(nodeCliLinkIo(), { ...base, platform: "win32" })).toMatchObject({
 			ok: false,
@@ -100,12 +100,12 @@ describe("cli link", () => {
 		});
 		expect((await inspectCliLink(nodeCliLinkIo(), { ...base, appImage: "/opt/AO.AppImage" })).ok).toBe(false);
 		expect(await inspectCliLink(nodeCliLinkIo(), { ...base, isPackaged: false })).toMatchObject({ code: "unsupported" });
-		expect(await lstat(path.join(linkDirectory, "ao")).catch(() => null)).toBeNull();
+		expect(await lstat(path.join(linkDirectory, "delegient")).catch(() => null)).toBeNull();
 	});
 
 	it("links a missing command, reports version from a clean environment, and is idempotent", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(path.join(apps, "current"), "ao", "2.4.0");
+		const appCliPath = await executable(path.join(apps, "current"), "delegient", "2.4.0");
 		const io = counting(nodeCliLinkIo());
 		countedHolder.symlinks = 0;
 		const req = request({ appCliPath, linkDirectory, dataDir });
@@ -113,7 +113,7 @@ describe("cli link", () => {
 		expect(missing).toMatchObject({ ok: true, status: { current: { kind: "missing" }, proposedVersion: "2.4.0" } });
 		const linked = await linkCli(io, req);
 		expect(linked).toMatchObject({ ok: true, changed: true, version: "2.4.0", targetPath: appCliPath });
-		expect(await readlink(path.join(linkDirectory, "ao"))).toBe(appCliPath);
+		expect(await readlink(path.join(linkDirectory, "delegient"))).toBe(appCliPath);
 		const again = await linkCli(io, { ...req, confirmReplacement: true });
 		expect(again).toMatchObject({ ok: true, changed: false, version: "2.4.0" });
 		expect(countedHolder.symlinks).toBe(2);
@@ -122,8 +122,8 @@ describe("cli link", () => {
 
 	it("does not replace an unrelated executable and will not unlink it", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(path.join(apps, "current"), "ao", "3.0.0");
-		const foreign = path.join(linkDirectory, "ao");
+		const appCliPath = await executable(path.join(apps, "current"), "delegient", "3.0.0");
+		const foreign = path.join(linkDirectory, "delegient");
 		await writeFile(foreign, "#!/bin/sh\nprintf 'other\\n'\n");
 		await chmod(foreign, 0o755);
 		const before = await readFile(foreign, "utf8");
@@ -135,9 +135,9 @@ describe("cli link", () => {
 
 	it("requires confirmation before repairing a stale AO link and keeps the old binary", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const oldCli = await executable(path.join(apps, "old"), "ao", "1.0.0");
-		const appCliPath = await executable(path.join(apps, "current"), "ao", "4.0.0");
-		const linkPath = path.join(linkDirectory, "ao");
+		const oldCli = await executable(path.join(apps, "old"), "delegient", "1.0.0");
+		const appCliPath = await executable(path.join(apps, "current"), "delegient", "4.0.0");
+		const linkPath = path.join(linkDirectory, "delegient");
 		const io = nodeCliLinkIo();
 		await io.symlink(oldCli, linkPath);
 		await io.writeText(path.join(dataDir, CLI_LINK_MARKER_FILE), `${JSON.stringify({ version: 1, linkPath, targetPath: oldCli })}\n`);
@@ -153,9 +153,9 @@ describe("cli link", () => {
 
 	it("repairs a dangling AO link and unlinks only that symlink", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(path.join(apps, "current"), "ao", "5.0.0");
-		const linkPath = path.join(linkDirectory, "ao");
-		const gone = path.join(apps, "gone", "ao");
+		const appCliPath = await executable(path.join(apps, "current"), "delegient", "5.0.0");
+		const linkPath = path.join(linkDirectory, "delegient");
+		const gone = path.join(apps, "gone", "delegient");
 		const io = nodeCliLinkIo();
 		await io.symlink(gone, linkPath);
 		await io.writeText(path.join(dataDir, CLI_LINK_MARKER_FILE), `${JSON.stringify({ version: 1, linkPath, targetPath: gone })}\n`);
@@ -170,12 +170,12 @@ describe("cli link", () => {
 	it("reports a permission failure and leaves the directory untouched", async () => {
 		if (typeof process.getuid === "function" && process.getuid() === 0) return;
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(path.join(apps, "current"), "ao", "6.0.0");
+		const appCliPath = await executable(path.join(apps, "current"), "delegient", "6.0.0");
 		await chmod(linkDirectory, 0o555);
 		try {
 			const result = await linkCli(nodeCliLinkIo(), request({ appCliPath, linkDirectory, dataDir, confirmReplacement: true }));
 			expect(result).toMatchObject({ ok: false, code: "permission" });
-			expect(await lstat(path.join(linkDirectory, "ao")).catch(() => null)).toBeNull();
+			expect(await lstat(path.join(linkDirectory, "delegient")).catch(() => null)).toBeNull();
 		} finally {
 			await chmod(linkDirectory, 0o755);
 		}
@@ -184,7 +184,7 @@ describe("cli link", () => {
 	it("fails when the app CLI is missing", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
 		const result = await linkCli(nodeCliLinkIo(), request({
-			appCliPath: path.join(apps, "missing", "ao"),
+			appCliPath: path.join(apps, "missing", "delegient"),
 			linkDirectory,
 			dataDir,
 			confirmReplacement: true,
@@ -194,8 +194,8 @@ describe("cli link", () => {
 
 	it("never claims a user made symlink to the app CLI", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(apps, "ao", "1.0.0");
-		const linkPath = path.join(linkDirectory, "ao");
+		const appCliPath = await executable(apps, "delegient", "1.0.0");
+		const linkPath = path.join(linkDirectory, "delegient");
 		await symlink(appCliPath, linkPath);
 		const req = request({ appCliPath, linkDirectory, dataDir, confirmReplacement: true, expectedTarget: appCliPath });
 		expect(await linkCli(nodeCliLinkIo(), req)).toMatchObject({ ok: false, code: "foreign" });
@@ -206,9 +206,9 @@ describe("cli link", () => {
 
 	it("refuses a link replaced by the user after AO wrote its marker", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(path.join(apps, "current"), "ao", "1.0.0");
-		const userCli = await executable(path.join(apps, "user"), "ao", "2.0.0");
-		const linkPath = path.join(linkDirectory, "ao");
+		const appCliPath = await executable(path.join(apps, "current"), "delegient", "1.0.0");
+		const userCli = await executable(path.join(apps, "user"), "delegient", "2.0.0");
+		const linkPath = path.join(linkDirectory, "delegient");
 		const io = nodeCliLinkIo();
 		const req = request({ appCliPath, linkDirectory, dataDir });
 		expect((await linkCli(io, req)).ok).toBe(true);
@@ -222,10 +222,10 @@ describe("cli link", () => {
 
 	it("keeps the old link and marker when replacement fails", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const oldCli = await executable(path.join(apps, "old"), "ao", "1.0.0");
-		const appCliPath = await executable(path.join(apps, "new"), "ao", "2.0.0");
+		const oldCli = await executable(path.join(apps, "old"), "delegient", "1.0.0");
+		const appCliPath = await executable(path.join(apps, "new"), "delegient", "2.0.0");
 		const io = nodeCliLinkIo();
-		const linkPath = path.join(linkDirectory, "ao");
+		const linkPath = path.join(linkDirectory, "delegient");
 		await io.symlink(oldCli, linkPath);
 		await io.writeText(path.join(dataDir, CLI_LINK_MARKER_FILE), JSON.stringify({ version: 1, linkPath, targetPath: oldCli }));
 		const failing: CliLinkIo = { ...io, rename: async () => { throw Object.assign(new Error("disk failed"), { code: "EIO" }); } };
@@ -237,7 +237,7 @@ describe("cli link", () => {
 
 	it("does not mutate the link when staged version verification fails", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(apps, "ao", "1.0.0");
+		const appCliPath = await executable(apps, "delegient", "1.0.0");
 		const io = nodeCliLinkIo();
 		let calls = 0;
 		const failing: CliLinkIo = { ...io, version: async (file) => {
@@ -245,38 +245,38 @@ describe("cli link", () => {
 			return io.version(file);
 		} };
 		expect(await linkCli(failing, request({ appCliPath, linkDirectory, dataDir }))).toMatchObject({ ok: false, code: "version" });
-		expect(await lstat(path.join(linkDirectory, "ao")).catch(() => null)).toBeNull();
+		expect(await lstat(path.join(linkDirectory, "delegient")).catch(() => null)).toBeNull();
 	});
 
 	it("does not create a link when writing its marker fails", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(apps, "ao", "1.0.0");
+		const appCliPath = await executable(apps, "delegient", "1.0.0");
 		const io = nodeCliLinkIo();
 		const failing: CliLinkIo = { ...io, writeText: async () => { throw Object.assign(new Error("marker denied"), { code: "EACCES" }); } };
 		expect(await linkCli(failing, request({ appCliPath, linkDirectory, dataDir }))).toMatchObject({ ok: false, code: "permission" });
-		expect(await lstat(path.join(linkDirectory, "ao")).catch(() => null)).toBeNull();
+		expect(await lstat(path.join(linkDirectory, "delegient")).catch(() => null)).toBeNull();
 	});
 
 	it("refuses translocated and mounted macOS app bundles", async () => {
 		const { linkDirectory, dataDir } = await layout();
-		for (const appCliPath of ["/private/var/folders/tmp/AppTranslocation/id/AO.app/Contents/Resources/daemon/ao", "/Volumes/AO/AO.app/Contents/Resources/daemon/ao"]) {
+		for (const appCliPath of ["/private/var/folders/tmp/AppTranslocation/id/AO.app/Contents/Resources/daemon/delegient", "/Volumes/AO/AO.app/Contents/Resources/daemon/delegient"]) {
 			expect(await inspectCliLink(nodeCliLinkIo(), request({ appCliPath, linkDirectory, dataDir }))).toMatchObject({ ok: false, code: "unsupported" });
 		}
 	});
 
 	it("reports the executable a fresh login shell finds first", async () => {
 		const { root, linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(apps, "ao", "1.0.0");
+		const appCliPath = await executable(apps, "delegient", "1.0.0");
 		const earlier = path.join(root, "earlier");
-		await executable(earlier, "ao", "other");
+		await executable(earlier, "delegient", "other");
 		const result = await inspectCliLink(nodeCliLinkIo(), request({
 			appCliPath, linkDirectory, dataDir, shellPath: `${earlier}:${linkDirectory}`,
 		}));
-		expect(result.ok && result.status.message).toContain(path.join(earlier, "ao"));
+		expect(result.ok && result.status.message).toContain(path.join(earlier, "delegient"));
 		expect(await linkCli(nodeCliLinkIo(), request({
 			appCliPath, linkDirectory, dataDir, shellPath: `${earlier}:${linkDirectory}`,
 		}))).toMatchObject({ ok: false, code: "unsupported" });
-		expect(await lstat(path.join(linkDirectory, "ao")).catch(() => null)).toBeNull();
+		expect(await lstat(path.join(linkDirectory, "delegient")).catch(() => null)).toBeNull();
 	});
 
 	it("selects a writable supported directory on the login PATH without changing the protected directory", async () => {
@@ -287,37 +287,37 @@ describe("cli link", () => {
 		const restricted: CliLinkIo = { ...io, canWrite: async (directory) => directory === protectedDirectory ? false : io.canWrite(directory) };
 		const shellPath = `${protectedDirectory}:${linkDirectory}`;
 		expect(await selectCliLinkDirectory(restricted, dataDir, shellPath, [protectedDirectory, linkDirectory])).toBe(linkDirectory);
-		const appCliPath = await executable(apps, "ao", "1.0.0");
-		expect(await linkCli(restricted, request({ appCliPath, linkDirectory, dataDir, shellPath }))).toMatchObject({ ok: true, linkPath: path.join(linkDirectory, "ao") });
-		expect(await lstat(path.join(protectedDirectory, "ao")).catch(() => null)).toBeNull();
+		const appCliPath = await executable(apps, "delegient", "1.0.0");
+		expect(await linkCli(restricted, request({ appCliPath, linkDirectory, dataDir, shellPath }))).toMatchObject({ ok: true, linkPath: path.join(linkDirectory, "delegient") });
+		expect(await lstat(path.join(protectedDirectory, "delegient")).catch(() => null)).toBeNull();
 	});
 
 	it("keeps an existing AO managed link in its original directory for repair and unlink", async () => {
 		const { root, linkDirectory, dataDir, apps } = await layout();
 		const alternative = path.join(root, "alternative");
 		await mkdir(alternative);
-		const appCliPath = await executable(apps, "ao", "1.0.0");
+		const appCliPath = await executable(apps, "delegient", "1.0.0");
 		const io = nodeCliLinkIo();
 		const req = request({ appCliPath, linkDirectory, dataDir, shellPath: `${linkDirectory}:${alternative}` });
 		expect((await linkCli(io, req)).ok).toBe(true);
 		expect(await selectCliLinkDirectory(io, dataDir, `${alternative}:${linkDirectory}`, [alternative, linkDirectory])).toBe(linkDirectory);
 		expect(await unlinkCli(io, { ...req, confirmReplacement: true, expectedTarget: appCliPath })).toMatchObject({ ok: true, changed: true });
-		expect(await lstat(path.join(alternative, "ao")).catch(() => null)).toBeNull();
+		expect(await lstat(path.join(alternative, "delegient")).catch(() => null)).toBeNull();
 	});
 
 	it("refuses to link when the selected directory is absent from the login PATH", async () => {
 		const { root, linkDirectory, dataDir, apps } = await layout();
-		const appCliPath = await executable(apps, "ao", "1.0.0");
+		const appCliPath = await executable(apps, "delegient", "1.0.0");
 		const req = request({ appCliPath, linkDirectory, dataDir, shellPath: path.join(root, "other") });
 		expect(await linkCli(nodeCliLinkIo(), req)).toMatchObject({ ok: false, code: "unsupported" });
-		expect(await lstat(path.join(linkDirectory, "ao")).catch(() => null)).toBeNull();
+		expect(await lstat(path.join(linkDirectory, "delegient")).catch(() => null)).toBeNull();
 	});
 
 	it("rejects a stale target changed since the confirmation dialog opened", async () => {
 		const { linkDirectory, dataDir, apps } = await layout();
-		const oldCli = await executable(path.join(apps, "old"), "ao", "1.0.0");
-		const appCliPath = await executable(path.join(apps, "new"), "ao", "2.0.0");
-		const linkPath = path.join(linkDirectory, "ao");
+		const oldCli = await executable(path.join(apps, "old"), "delegient", "1.0.0");
+		const appCliPath = await executable(path.join(apps, "new"), "delegient", "2.0.0");
+		const linkPath = path.join(linkDirectory, "delegient");
 		const io = nodeCliLinkIo();
 		await io.symlink(oldCli, linkPath);
 		await io.writeText(path.join(dataDir, CLI_LINK_MARKER_FILE), JSON.stringify({ version: 1, linkPath, targetPath: oldCli }));
@@ -329,7 +329,7 @@ describe("cli link", () => {
 
 	it("reports a missing link directory as IO instead of permission denial", async () => {
 		const { root, dataDir, apps } = await layout();
-		const appCliPath = await executable(apps, "ao", "1.0.0");
+		const appCliPath = await executable(apps, "delegient", "1.0.0");
 		const result = await linkCli(nodeCliLinkIo(), request({ appCliPath, dataDir, linkDirectory: path.join(root, "absent") }));
 		expect(result).toMatchObject({ ok: false, code: "io" });
 		expect(result.ok || result.message).toMatch(/does not exist/);

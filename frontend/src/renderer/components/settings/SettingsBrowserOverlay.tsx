@@ -43,7 +43,7 @@ export function SettingsBrowserOverlay({ request, onClose }: {
 			<div ref={overlayRoot}>
 				<SessionBrowserPopOut onClose={onClose} onTopbarHost={setTopbarHost} phase={topbarHost ? "open" : "mounting"}>
 					{topbarHost && !hasNativeBrowser ? <div className="m-auto flex flex-col items-center gap-3 p-6 text-center text-sm text-muted-foreground">
-						<p role="alert">{t("browser.nativeUnavailable", { defaultValue: "Orchestrator Browser is unavailable in this window." })}</p>
+						<p role="alert">{t("browser.nativeUnavailable", { defaultValue: "Delegient Browser is unavailable in this window." })}</p>
 						<Button onClick={onClose} size="sm" type="button" variant="quiet">{t("common.close")}</Button>
 					</div> : null}
 					{topbarHost && hasNativeBrowser ? <BrowserPanelView

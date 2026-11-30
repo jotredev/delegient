@@ -236,7 +236,7 @@ describe("deferred side opening", () => {
 		expect(put.mock.calls.filter(([, options]) => options.params.path.sideId === "replacement").every(([, options]) => JSON.parse(options.body.contentJson).text === "Newer destination draft")).toBe(true);
 	});
 	it("hydrates saved context before Send, blocks early autosaves, and preserves edits after Send", async () => {
-		const file = { id: "notes", path: ".ao/attachments/notes.txt", name: "notes.txt", mimeType: "text/plain", bytes: 12 };
+		const file = { id: "notes", path: ".delegient/attachments/notes.txt", name: "notes.txt", mimeType: "text/plain", bytes: 12 };
 		const ref = { id: "excerpt", conversationId: "main", messageId: "message", revision: 1, text: "Saved excerpt", role: "assistant" as const };
 		const saved = { ...emptySideChatDraft(), text: "Saved question", attachments: [file], references: [ref] };
 		let finish!: (value: unknown) => void;
@@ -625,7 +625,7 @@ describe("deferred side opening", () => {
 	});
 
 	it.each(["Image question", "/btw Image question"])("restores native image bytes from staged files after a remount: %s", async question => {
-		draft = { ...emptySideChatDraft(), text: "Image question", attachments: [{ id: "img", path: ".ao/attachments/a.png", name: "a.png", mimeType: "image/png", bytes: 3 }] };
+		draft = { ...emptySideChatDraft(), text: "Image question", attachments: [{ id: "img", path: ".delegient/attachments/a.png", name: "a.png", mimeType: "image/png", bytes: 3 }] };
 		const fetchImage = vi.fn().mockResolvedValue({ ok: true, blob: async () => new Blob(["png"], { type: "image/png" }) });
 		vi.stubGlobal("fetch", fetchImage);
 		render(<Harness />);
@@ -635,12 +635,12 @@ describe("deferred side opening", () => {
 		expect(fetchImage).toHaveBeenCalledWith(expect.stringContaining("a.png"));
 		const message = post.mock.calls.find(([path]) => path.endsWith("/messages"))![1].body;
 		expect(message.attachments).toEqual([{ mimeType: "image/png", data: "cG5n" }]);
-		expect(message.resources).toEqual([{ uri: ".ao/attachments/a.png", name: "a.png" }]);
+		expect(message.resources).toEqual([{ uri: ".delegient/attachments/a.png", name: "a.png" }]);
 		if (!question.startsWith("/btw")) expect(draft.openingDelivery?.request.attachments).toBeUndefined();
 	});
 
 	it.each(["Image question", "/btw Image question"])("keeps oversized saved images as file resources without fetching them: %s", async question => {
-		draft = { ...emptySideChatDraft(), text: question, attachments: [{ id: "img", path: ".ao/attachments/large.png", name: "large.png", mimeType: "image/png", bytes: INLINE_ATTACHMENT_BYTES + 1 }] };
+		draft = { ...emptySideChatDraft(), text: question, attachments: [{ id: "img", path: ".delegient/attachments/large.png", name: "large.png", mimeType: "image/png", bytes: INLINE_ATTACHMENT_BYTES + 1 }] };
 		const fetchImage = vi.fn();
 		vi.stubGlobal("fetch", fetchImage);
 		if (question.startsWith("/btw")) mockHandoffDestination();
@@ -649,14 +649,14 @@ describe("deferred side opening", () => {
 		await act(async () => { await chat.send("side", question); });
 		const message = post.mock.calls.find(([path]) => path.endsWith("/messages"))![1].body;
 		expect(message.attachments).toEqual([]);
-		expect(message.resources).toEqual([{ uri: ".ao/attachments/large.png", name: "large.png" }]);
+		expect(message.resources).toEqual([{ uri: ".delegient/attachments/large.png", name: "large.png" }]);
 		expect(fetchImage).not.toHaveBeenCalled();
 	});
 
 	it("recreates a failed opening as an unused draft with its files, preserving newer edits in the original tab", async () => {
 		acceptOpening("first", "failed");
 		snapshot.side = { ...snapshot.side, state: "failed", recreateRequired: true, errorMessage: "Startup ownership is uncertain" };
-		const file = { id: "img", path: ".ao/attachments/a.png", name: "a.png", mimeType: "image/png", bytes: 3 };
+		const file = { id: "img", path: ".delegient/attachments/a.png", name: "a.png", mimeType: "image/png", bytes: 3 };
 		draft = { ...emptySideChatDraft(), text: "Keep my newer draft", openingDelivery: {
 			clientMessageId: "first", createdAt: at, request: { clientMessageId: "first", text: "My first question", resources: [{ uri: file.path, name: file.name }] },
 			submitted: { text: "My first question", attachments: [file], references: [] },

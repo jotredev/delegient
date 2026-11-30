@@ -160,7 +160,7 @@ function OpenArtifactsFolderButtons({ sessionId }: { sessionId: string }) {
 	);
 }
 
-/** A cloud session's artifacts copied to its folder under ~/.ao and opened there. */
+/** A cloud session's artifacts copied to its folder under ~/.delegient and opened there. */
 function OpenCloudArtifactsFolderButton({ orgId, sessionId }: { orgId: string; sessionId: string }) {
 	const { t } = useTranslation();
 	const { client, baseUrl } = useCloudCp();
@@ -289,7 +289,7 @@ function ArtifactZoomControls({ controller }: { controller: ArtifactZoomControll
 /**
  * The open file's view actions, in its name menu ahead of the file actions:
  * an HTML artifact's page or source, the file view's display modes and
- * actions (Edit, Add feedback), Open in AO Browser, and History. The menu
+ * actions (Edit, Add feedback), Open in Delegient Browser, and History. The menu
  * mounts this each time it opens, so it reads the file view's current actions.
  * The file actions always follow, so every group ends with a separator.
  */
@@ -1083,7 +1083,7 @@ export function SessionArtifactsView({
 		const fullscreenLabel = t(fullscreen ? "common.returnToPanel" : "common.maximize");
 		const FullscreenIcon = fullscreen ? Minimize2 : Maximize2;
 		// The page also opens in the session's Browser, the same target as
-		// `ao preview` on its path; full screen is left first since it covers it.
+		// `delegient preview` on its path; full screen is left first since it covers it.
 		const browserUrl = openInBrowser && !cloud && previewVersion === null ? selected.previewUrl : undefined;
 		// Comments: a published Markdown or HTML file, for whoever sees its Publish button (its owner).
 		const shareOwner = !editingFile && !session.cloud?.shared && (!session.cloud || cloudOwner);

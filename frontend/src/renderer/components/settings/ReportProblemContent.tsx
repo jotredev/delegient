@@ -11,7 +11,7 @@ export function ReportProblemContent({ active }: { active: boolean }) {
 	const { daemonStatus } = useShell();
 	const [opening, setOpening] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [githubUrl, setGithubUrl] = useState("https://github.com/OrchestratorInc/agent-orchestrator/issues/new");
+	const [githubUrl, setGithubUrl] = useState("https://github.com/jotredev/delegient/issues/new");
 	useEffect(() => {
 		if (!active) return;
 		void captureRendererEvent("ao.support.opened");
@@ -38,8 +38,6 @@ export function ReportProblemContent({ active }: { active: boolean }) {
 			<div className="flex flex-wrap gap-4 text-sm">
 				{([
 					["report.github", githubUrl, "github"],
-					["report.discord", "https://discord.gg/WjKNa7EbB8", "discord"],
-					["report.email", "mailto:prasad@untrivial.ai?cc=prateek@orchestrator.inc", "email"],
 				] as const).map(([label, href, destination]) => (
 					<a key={label} href={href} className="text-muted-foreground underline-offset-2 hover:underline"
 						onClick={(event) => {

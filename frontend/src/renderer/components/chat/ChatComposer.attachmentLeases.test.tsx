@@ -24,7 +24,7 @@ beforeEach(() => useUiStore.setState({ chatSendKeyMode: "enter" }));
 
 describe("draft attachment leases", () => {
 	it("releases the staged file of a chip the person removes", async () => {
-		const path = ".ao/attachments/attachment-0a1b2c3d.txt";
+		const path = ".delegient/attachments/attachment-0a1b2c3d.txt";
 		const stage = vi.fn().mockResolvedValue([path]);
 		const leases = vi.fn().mockResolvedValue([]);
 		render(<ChatComposer onSend={vi.fn()} draftSessionId="leases-remove" onStageAttachments={stage} onUpdateAttachmentLeases={leases} />);
@@ -35,7 +35,7 @@ describe("draft attachment leases", () => {
 	});
 
 	it("never releases a file because its message was sent", async () => {
-		const path = ".ao/attachments/attachment-4e5f6a7b.txt";
+		const path = ".delegient/attachments/attachment-4e5f6a7b.txt";
 		const stage = vi.fn().mockResolvedValue([path]);
 		const leases = vi.fn().mockResolvedValue([]);
 		const onSend = vi.fn().mockResolvedValue(undefined);
@@ -50,7 +50,7 @@ describe("draft attachment leases", () => {
 	});
 
 	it("renews before sending and drops a chip whose file was reclaimed, sending nothing", async () => {
-		const path = ".ao/attachments/attachment-expired01.txt";
+		const path = ".delegient/attachments/attachment-expired01.txt";
 		const stage = vi.fn().mockResolvedValue([path]);
 		const leases = vi.fn().mockResolvedValue([]);
 		const onSend = vi.fn().mockResolvedValue(undefined);
@@ -68,8 +68,8 @@ describe("draft attachment leases", () => {
 
 	it("renews a restored draft's files and drops the ones already reclaimed", async () => {
 		const sessionId = "leases-restore";
-		const kept = ".ao/attachments/attachment-kept01.txt";
-		const gone = ".ao/attachments/attachment-gone01.txt";
+		const kept = ".delegient/attachments/attachment-kept01.txt";
+		const gone = ".delegient/attachments/attachment-gone01.txt";
 		writeChatAttachments(sessionId, [
 			{ id: "kept", name: "kept.txt", mimeType: "text/plain", bytes: 5, path: kept },
 			{ id: "gone", name: "gone.txt", mimeType: "text/plain", bytes: 5, path: gone },
@@ -85,7 +85,7 @@ describe("draft attachment leases", () => {
 
 	it("renews the staged files of a restored queued edit", async () => {
 		const sessionId = "leases-queued-edit";
-		const path = ".ao/attachments/attachment-queued01.txt";
+		const path = ".delegient/attachments/attachment-queued01.txt";
 		const staged = { id: "queued", name: "queued.txt", mimeType: "text/plain", bytes: 5, path };
 		writeChatQueuedEdit(sessionId, { turnId: "turn-1", text: "edited", stagedAttachments: [staged] });
 		const leases = vi.fn().mockResolvedValue([]);
@@ -117,7 +117,7 @@ describe("draft attachment leases", () => {
 describe("draftStagedPaths", () => {
 	it("names the composer's files only when asked", () => {
 		const sessionId = "leases-held";
-		const path = ".ao/attachments/attachment-held01.txt";
+		const path = ".delegient/attachments/attachment-held01.txt";
 		writeChatAttachments(sessionId, [{ id: "held", name: "held.txt", mimeType: "text/plain", bytes: 5, path }]);
 		const draft = readChatSessionDraft(sessionId);
 		expect([...draftStagedPaths(draft, { composer: true })]).toEqual([path]);

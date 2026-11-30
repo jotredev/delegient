@@ -149,13 +149,13 @@ func TestGetLaunchCommandAppendsInlineRule(t *testing.T) {
 	plugin := &Plugin{resolvedBinary: "cn"}
 	cmd, err := plugin.GetLaunchCommand(context.Background(), ports.LaunchConfig{
 		Prompt:           "fix it",
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SystemPromptFile: "/tmp/system.md",
 	})
 	if err != nil {
 		t.Fatalf("err: %v", err)
 	}
-	want := []string{"cn", "--rule", "follow AO rules", "--", "fix it"}
+	want := []string{"cn", "--rule", "follow Delegient rules", "--", "fix it"}
 	if !reflect.DeepEqual(cmd, want) {
 		t.Fatalf("cmd = %#v, want %#v", cmd, want)
 	}
@@ -377,17 +377,17 @@ func TestGetAgentHooksDelegates(t *testing.T) {
 	}
 	body := string(data)
 	for _, want := range []string{
-		"ao hooks continue session-start",
-		"ao hooks continue user-prompt-submit",
-		"ao hooks continue notification",
-		"ao hooks continue stop",
-		"ao hooks continue session-end",
+		"delegient hooks continue session-start",
+		"delegient hooks continue user-prompt-submit",
+		"delegient hooks continue notification",
+		"delegient hooks continue stop",
+		"delegient hooks continue session-end",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("settings missing %q: %s", want, body)
 		}
 	}
-	if strings.Contains(body, "ao hooks claude-code") {
+	if strings.Contains(body, "delegient hooks claude-code") {
 		t.Fatalf("Continue hooks must use the Continue token, got: %s", body)
 	}
 }
@@ -409,7 +409,7 @@ func TestGetAgentHooksIncludesSupportedSessionStartSources(t *testing.T) {
 	}
 	for _, group := range settings.Hooks["SessionStart"] {
 		for _, hook := range group.Hooks {
-			if hook.Command == "ao hooks continue session-start" {
+			if hook.Command == "delegient hooks continue session-start" {
 				if group.Matcher == nil || *group.Matcher != "startup|resume|clear|compact" {
 					t.Fatalf("SessionStart matcher = %v, want startup|resume|clear|compact", group.Matcher)
 				}
@@ -427,7 +427,7 @@ func TestGetAgentHooksMigratesLegacyClaudeHooks(t *testing.T) {
 	if err := os.MkdirAll(settingsDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	legacy := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"user stop hook"},{"type":"command","command":"ao hooks claude-code stop"}]}],"Notification":[{"hooks":[{"type":"command","command":"ao hooks claude-code notification"}]}]}}`
+	legacy := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"user stop hook"},{"type":"command","command":"delegient hooks claude-code stop"}]}],"Notification":[{"hooks":[{"type":"command","command":"delegient hooks claude-code notification"}]}]}}`
 	if err := os.WriteFile(filepath.Join(settingsDir, "settings.local.json"), []byte(legacy), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -440,13 +440,13 @@ func TestGetAgentHooksMigratesLegacyClaudeHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(data)
-	if strings.Contains(body, "ao hooks claude-code") {
+	if strings.Contains(body, "delegient hooks claude-code") {
 		t.Fatalf("legacy Continue hooks were retained: %s", body)
 	}
 	if !strings.Contains(body, "user stop hook") {
 		t.Fatalf("user hook was not preserved: %s", body)
 	}
-	if !strings.Contains(body, "ao hooks continue stop") || !strings.Contains(body, "ao hooks continue notification") {
+	if !strings.Contains(body, "delegient hooks continue stop") || !strings.Contains(body, "delegient hooks continue notification") {
 		t.Fatalf("new Continue hooks missing: %s", body)
 	}
 }
@@ -475,10 +475,10 @@ func TestClaudeInstallReplacesContinueHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(data)
-	if strings.Contains(body, "ao hooks continue ") {
+	if strings.Contains(body, "delegient hooks continue ") {
 		t.Fatalf("Continue hooks were retained after Claude install: %s", body)
 	}
-	if !strings.Contains(body, "ao hooks claude-code stop") {
+	if !strings.Contains(body, "delegient hooks claude-code stop") {
 		t.Fatalf("Claude hooks missing after switch: %s", body)
 	}
 	if !strings.Contains(body, "user stop hook") {

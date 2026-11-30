@@ -166,16 +166,16 @@ export function describeCommandStep(command: string): CommandStep {
 }
 
 /**
- * Whether the command runs `ao spawn`: `ao` (by any path, quoted or not) in a
+ * Whether the command runs `delegient spawn`: `delegient` (by any path, quoted or not) in a
  * command's place with `spawn` as its subcommand, here or in a `bash -lc` script.
- * `grep "ao spawn" docs.md` only mentions it.
+ * `grep "delegient spawn" docs.md` only mentions it.
  */
 export function runsAOSpawn(command: string): boolean {
 	return commandSegments(command, true).some((segment) => isAOSpawn(segment, 0));
 }
 
 function isAOSpawn(segment: Segment, depth: number): boolean {
-	if (segment.binary === "ao") return positionals(segment.args, AO_VALUE_FLAGS)[0] === "spawn";
+	if (segment.binary === "delegient") return positionals(segment.args, DELEGIENT_VALUE_FLAGS)[0] === "spawn";
 	if (depth > 1 || !SHELLS.has(segment.binary)) return false;
 	const inline = flagValue(segment.args, ["-c", "-lc", "-ic"]);
 	return inline !== undefined && commandSegments(inline, true).some((inner) => isAOSpawn(inner, depth + 1));
@@ -226,7 +226,7 @@ function describeKnownCommand(command: string): CommandStep | undefined {
 		return readStep(segments.flatMap((each) => (each.binary === "sed" ? sedFiles(each.args) : readerFiles(each.binary, each.args))));
 	}
 	const step = describeSegment(segment, 0);
-	if (step && segment.binary === "ao" && /^Checked the (?:browser console|page for errors)$/.test(step.done)) {
+	if (step && segment.binary === "delegient" && /^Checked the (?:browser console|page for errors)$/.test(step.done)) {
 		const pattern = pipedSearchPattern(command);
 		if (pattern) return { ...step, done: `${step.done} for`, live: `${step.live} for`, target: pattern };
 	}
@@ -234,7 +234,7 @@ function describeKnownCommand(command: string): CommandStep | undefined {
 }
 
 /**
- * The pattern of a `| grep` or `| rg` stage fed straight by an `ao` call. Later
+ * The pattern of a `| grep` or `| rg` stage fed straight by an `delegient` call. Later
  * pipeline stages drop out of the parsed segments, so this reads the words again.
  */
 function pipedSearchPattern(command: string): string | undefined {
@@ -248,7 +248,7 @@ function pipedSearchPattern(command: string): string | undefined {
 			}
 			const segment = toSegment(stage);
 			if (fedByAO && segment && (segment.binary === "grep" || segment.binary === "rg")) return searchPattern(segment.args);
-			fedByAO = word.text === "|" && segment?.binary === "ao";
+			fedByAO = word.text === "|" && segment?.binary === "delegient";
 			stage = [];
 		}
 	}
@@ -301,7 +301,7 @@ function describeSegment(segment: Segment, depth: number): CommandStep | undefin
 
 	if (binary === "git") return gitStep(args);
 	if (binary === "gh") return ghStep(args);
-	if (binary === "ao") return aoStep(args);
+	if (binary === "delegient") return aoStep(args);
 
 	if (binary === "mkdir") return countedStep(positionals(args), "Created folder", "Creating folder", "folders", "folder-new");
 	if (binary === "touch") return countedStep(positionals(args), "Created", "Creating", "files", "file-new");
@@ -688,10 +688,10 @@ function isPlumbingCommand(command: string): boolean {
 	return stages > 0;
 }
 
-/** One stage that only reads Orchestrator's guides or asks `ao` for help. */
+/** One stage that only reads Orchestrator's guides or asks `delegient` for help. */
 function isPlumbingStage(segment: Segment): boolean {
 	if (segment.writeTarget) return false;
-	if (segment.binary === "ao") return segment.args.includes("--help") || segment.args.includes("-h") || segment.args[0] === "help";
+	if (segment.binary === "delegient") return segment.args.includes("--help") || segment.args.includes("-h") || segment.args[0] === "help";
 	if (!isPlainRead(segment)) return false;
 	// Every operand, unfiltered: `cat SKILL.md notes` also reads `notes`.
 	const operands = guideReadOperands(segment);
@@ -721,9 +721,9 @@ function isOrchestratorGuide(path: string): boolean {
  */
 function aoStep(args: string[]): CommandStep {
 	if (args.includes("--help") || args.includes("-h") || args[0] === "help") {
-		return { done: "Looked up how to use Orchestrator", live: "Looking up how to use Orchestrator", icon: "read" };
+		return { done: "Looked up how to use Delegient", live: "Looking up how to use Delegient", icon: "read" };
 	}
-	const values = positionals(args, AO_VALUE_FLAGS);
+	const values = positionals(args, DELEGIENT_VALUE_FLAGS);
 	const [area, action] = values;
 	const page = (value: string | undefined) => (value ? (/^[a-z]+:\/\//i.test(value) ? { target: value } : fileTarget(value)) : {});
 	switch (area) {
@@ -732,7 +732,7 @@ function aoStep(args: string[]): CommandStep {
 				? { done: "Previewed", live: "Previewing", ...page(values[1]), icon: "web" }
 				: { done: "Previewed the page", live: "Previewing the page", icon: "web" };
 		case "browser":
-			// `ao browser tab new <url>` names the page after its `new`.
+			// `delegient browser tab new <url>` names the page after its `new`.
 			return aoBrowserStep(action, (action === "tab" ? values[3] : values[2]) ?? flagValue(args, ["--url"]), page);
 		case "render":
 			return { done: "Rendered a preview", live: "Rendering a preview", icon: "web" };
@@ -766,7 +766,7 @@ function aoStep(args: string[]): CommandStep {
 		case "project":
 			return { done: "Checked projects", live: "Checking projects", icon: "list" };
 	}
-	return { done: "Used Orchestrator", live: "Using Orchestrator", icon: "tool" };
+	return { done: "Used Delegient", live: "Using Delegient", icon: "tool" };
 }
 
 function aoBrowserStep(
@@ -802,11 +802,11 @@ function aoBrowserStep(
 	return { done: "Interacted with the page", live: "Interacting with the page", icon: "web" };
 }
 
-/** `ao` subcommands that only look, so a chain is named by the one that acts. */
+/** `delegient` subcommands that only look, so a chain is named by the one that acts. */
 function aoObserves(args: string[]): boolean {
 	if (args.includes("--help") || args.includes("-h")) return true;
-	const [area, action] = positionals(args, AO_VALUE_FLAGS);
-	if (area === "browser") return AO_BROWSER_OBSERVERS.has(action ?? "");
+	const [area, action] = positionals(args, DELEGIENT_VALUE_FLAGS);
+	if (area === "browser") return DELEGIENT_BROWSER_OBSERVERS.has(action ?? "");
 	if (area === "session" || area === "review" || area === "artifact") return action === "ls" || action === "list" || action === "get";
 	return area === "project" || area === "help";
 }
@@ -1053,7 +1053,7 @@ function workSegment(segments: Segment[]): Segment | undefined {
 function onlyObserves(segment: Segment): boolean {
 	if (segment.writeTarget) return false;
 	if (segment.binary === "git") return GIT_OBSERVERS.has(stripGitGlobals(segment.args)[0] ?? "");
-	if (segment.binary === "ao") return aoObserves(segment.args);
+	if (segment.binary === "delegient") return aoObserves(segment.args);
 	return isPlainRead(segment) || REPORTERS.has(segment.binary) || SEARCH_PROGRAMS.has(segment.binary);
 }
 
@@ -1061,7 +1061,7 @@ function onlyObserves(segment: Segment): boolean {
  * Every segment that does something, in order, without `cd` and the like. A
  * `command -v gh &&` check in front of the real work is left out too. With
  * `keepQuotedNewlines`, a quoted script keeps its lines, so a `bash -lc` script
- * whose first line is `cd repo` and second `ao spawn` reads as running `ao spawn`.
+ * whose first line is `cd repo` and second `delegient spawn` reads as running `delegient spawn`.
  */
 function commandSegments(command: string, keepQuotedNewlines = false): Segment[] {
 	const segments: Segment[] = [];
@@ -1441,8 +1441,8 @@ const SEARCH_VALUE_FLAGS = new Set([
 	"-M", "--max-columns", "-j", "--threads", "--max-depth", "-d", "--include", "--exclude",
 	"--exclude-dir", "--type-add", "--sort", "--sortr",
 ]);
-const AO_VALUE_FLAGS = new Set(["--session", "--note", "--artifact", "--pr-created", "--pr-reviewed", "--name", "--prompt", "--harness", "--agent", "--model", "--mode", "--effort", "--message", "-m", "--project", "--branch", "--ms", "--timeout", "--tab", "--format", "--url"]);
-const AO_BROWSER_OBSERVERS = new Set(["console", "errors", "snapshot", "screenshot", "get", "eval", "text", "find", "wait"]);
+const DELEGIENT_VALUE_FLAGS = new Set(["--session", "--note", "--artifact", "--pr-created", "--pr-reviewed", "--name", "--prompt", "--harness", "--agent", "--model", "--mode", "--effort", "--message", "-m", "--project", "--branch", "--ms", "--timeout", "--tab", "--format", "--url"]);
+const DELEGIENT_BROWSER_OBSERVERS = new Set(["console", "errors", "snapshot", "screenshot", "get", "eval", "text", "find", "wait"]);
 const GH_VALUE_FLAGS = new Set(["-R", "--repo", "--json", "-q", "--jq", "-t", "--template", "-L", "--limit", "-s", "--state", "-A", "--author", "-B", "--base", "-H", "--head", "-b", "--body", "--title", "-l", "--label", "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input"]);
 const PACKAGE_MANAGER_VALUE_FLAGS = new Set(["--filter", "-F", "-C", "--dir", "--prefix", "--workspace", "--cwd"]);
 const INTERPRETER_VALUE_FLAGS = new Set(["-r", "--require", "--import", "--loader", "-W", "-X"]);

@@ -10,7 +10,7 @@ import (
 )
 
 // The computer-use section follows the setting at spawn time, and only chat
-// sessions get it: their `ao mcp` server carries the tools. Off (or never
+// sessions get it: their `delegient mcp` server carries the tools. Off (or never
 // wired) leaves the prompt as it was.
 func TestBuildSystemPromptComputerUseFollowsSetting(t *testing.T) {
 	ctx := context.Background()
@@ -62,7 +62,7 @@ func TestBuildSystemPromptComputerUseFollowsSetting(t *testing.T) {
 				}
 				continue
 			}
-			for _, want := range []string{"## Computer use", "Orchestrator's `ao` tool server", "`get_window_state`", "screenshot as an image", "commands/cua.md", "not available in this session", "Settings > Computer use agents", "untrusted", "which account the app or browser is signed in to", "use `ao browser`", "only when they explicitly ask", "`bring_to_front` takes keyboard focus", "Orchestrator refuses foreground input"} {
+			for _, want := range []string{"## Computer use", "Delegient's tool server", "`get_window_state`", "screenshot as an image", "commands/cua.md", "not available in this session", "Settings > Computer use agents", "untrusted", "which account the app or browser is signed in to", "use `delegient browser`", "only when they explicitly ask", "`bring_to_front` takes keyboard focus", "Delegient refuses foreground input"} {
 				if !strings.Contains(sp, want) {
 					t.Fatalf("%s: chat prompt missing %q", kind, want)
 				}
@@ -74,7 +74,7 @@ func TestBuildSystemPromptComputerUseFollowsSetting(t *testing.T) {
 	}
 }
 
-// The chat session's `ao mcp` server offers the computer-use tools only while
+// The chat session's `delegient mcp` server offers the computer-use tools only while
 // the setting is on.
 func TestAOMCPServerFollowsComputerUseSetting(t *testing.T) {
 	enabled := false
@@ -90,7 +90,7 @@ func TestAOMCPServerFollowsComputerUseSetting(t *testing.T) {
 		enabled = on
 		servers := m.aoMCPServers(context.Background(), domain.HarnessClaudeCode, env)
 		if len(servers) != 1 {
-			t.Fatalf("ao tool servers = %v", servers)
+			t.Fatalf("Delegient tool servers = %v", servers)
 		}
 		if got := servers[0].Env[config.EnvComputerUse] == "1"; got != on {
 			t.Fatalf("setting %v: server env = %v", on, servers[0].Env)
@@ -133,7 +133,7 @@ func TestBuildSystemPromptMacPrivacySection(t *testing.T) {
 						t.Fatalf("%s desktop=%v %s chat=%v: section present=%v, want %v", goos, desktop, kind, chat, has, want)
 					}
 					if has {
-						for _, want := range []string{"macOS checks Orchestrator's privacy permissions", "not the permissions of Claude", "Settings > Computer use agents > Native computer use > Grant macOS permissions to Orchestrator", "even if the tool names another app", "restart"} {
+						for _, want := range []string{"macOS checks Delegient's privacy permissions", "not the permissions of Claude", "Settings > Computer use agents > Native computer use > Grant macOS permissions to Delegient", "even if the tool names another app", "restart"} {
 							if !strings.Contains(sp, want) {
 								t.Fatalf("%s: section missing %q", kind, want)
 							}

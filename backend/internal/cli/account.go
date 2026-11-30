@@ -273,10 +273,10 @@ func accountSessionID(args []string) (string, error) {
 	if len(args) > 0 && strings.TrimSpace(args[0]) != "" {
 		return strings.TrimSpace(args[0]), nil
 	}
-	if id := strings.TrimSpace(os.Getenv("AO_SESSION_ID")); id != "" {
+	if id := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")); id != "" {
 		return id, nil
 	}
-	return "", usageError{fmt.Errorf("pass a session id, or run inside an Orchestrator session")}
+	return "", usageError{fmt.Errorf("pass a session id, or run inside a Delegient session")}
 }
 
 func newAccountSwitchCommand(ctx *commandContext) *cobra.Command {
@@ -332,7 +332,7 @@ func (c *commandContext) awaitAccountSwitch(ctx context.Context, sessionID strin
 		}
 		select {
 		case <-ctx.Done():
-			return current, fmt.Errorf("move of %s still %s after %s; check it with `ao account show %s`", sessionID, current.Phase, timeout, sessionID)
+			return current, fmt.Errorf("move of %s still %s after %s; check it with `delegient account show %s`", sessionID, current.Phase, timeout, sessionID)
 		case <-time.After(accountSwitchPoll):
 		}
 		var status sessionTransitionStatus
@@ -340,7 +340,7 @@ func (c *commandContext) awaitAccountSwitch(ctx context.Context, sessionID strin
 			return current, err
 		}
 		if status.Transition != nil && status.Transition.ID != started.ID {
-			return current, fmt.Errorf("move of %s ended, but a later change (transition %s) replaced it before its outcome was read; check it with `ao account show %s`", sessionID, status.Transition.ID, sessionID)
+			return current, fmt.Errorf("move of %s ended, but a later change (transition %s) replaced it before its outcome was read; check it with `delegient account show %s`", sessionID, status.Transition.ID, sessionID)
 		}
 		if status.Transition != nil {
 			current = *status.Transition

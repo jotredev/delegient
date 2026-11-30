@@ -25,11 +25,11 @@ import (
 	aoprocess "github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
-// `ao setup` takes a machine from "Orchestrator is installed" to "ready to
+// `delegient setup` takes a machine from "Orchestrator is installed" to "ready to
 // take a task" in one command, so a coding agent asked to set Orchestrator up
-// needs nothing else. It only calls existing building blocks: the `ao serve`
+// needs nothing else. It only calls existing building blocks: the `delegient serve`
 // start path, the agent readiness and probe routes, the GitHub auth check,
-// project registration and the set-config route, and `ao task start`.
+// project registration and the set-config route, and `delegient task start`.
 //
 // Exit codes: 0 ready (and the task started, with --start), 10 a person must
 // act first (next_actions says what), 1 failed, 2 usage error, 3 the task
@@ -120,7 +120,7 @@ type setupProject struct {
 	Reused        bool   `json:"reused"`
 }
 
-// setupResult is the stable `ao setup --json` shape. Only add fields.
+// setupResult is the stable `delegient setup --json` shape. Only add fields.
 type setupResult struct {
 	Ready       bool          `json:"ready"`
 	Agent       *setupAgent   `json:"agent"`
@@ -156,8 +156,8 @@ func newSetupCommand(ctx *commandContext) *cobra.Command {
 	var opts setupOptions
 	cmd := &cobra.Command{
 		Use:   "setup",
-		Short: "Set up Orchestrator on this machine and project in one command",
-		Long: "Set up Orchestrator so it is ready to take a task: start (or reuse) the daemon, pick and check\n" +
+		Short: "Set up Delegient on this machine and project in one command",
+		Long: "Set up Delegient so it is ready to take a task: start (or reuse) the daemon, pick and check\n" +
 			"a coding agent, check GitHub access, and register the project.\n\n" +
 			"--worker-agent and --orchestrator-agent set one role each and take priority over --agent,\n" +
 			"which sets the roles they leave. Without them, the agents an already registered project runs,\n" +
@@ -177,7 +177,7 @@ func newSetupCommand(ctx *commandContext) *cobra.Command {
 				return err
 			}
 			// Ctrl-C during the --start wait must still print the task and
-			// exit 4 (submitted; do not start it again), as `ao task` does.
+			// exit 4 (submitted; do not start it again), as `delegient task` does.
 			runCtx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM)
 			defer stop()
 			res := ctx.runSetup(runCtx, cmd.ErrOrStderr(), opts)
@@ -251,16 +251,16 @@ func setupExit(res setupResult, opts setupOptions) error {
 	case res.Task != nil && res.Task.Status == taskStatusQueued && res.Task.waitTimedOut:
 		return taskExitError{code: taskExitStillQueued, msg: "the task is still queued and will run; do not start it again: " + res.Task.Reason}
 	case res.Task != nil && res.Task.waitTimedOut:
-		// Submitted, but not confirmed before the wait ended (as ao task,
+		// Submitted, but not confirmed before the wait ended (as delegient task,
 		// exit 4): it may still run, so it must not be started again.
 		return taskExitError{code: taskExitStillQueued, msg: "the task was submitted but not confirmed before the wait ended; do not start it again: " + res.Task.Reason}
 	case res.Task != nil && res.Task.waitInterrupted:
-		// Submitted, but the wait was stopped first (as ao task, exit 4).
+		// Submitted, but the wait was stopped first (as delegient task, exit 4).
 		return taskExitError{code: taskExitStillQueued, msg: "the task was submitted but the wait was interrupted; do not start it again: " + res.Task.Reason}
 	case len(human) > 0:
 		return taskExitError{code: setupExitNeedsHuman, msg: "setup needs you: " + strings.Join(human, "; ")}
 	case opts.check && !res.Ready:
-		return taskExitError{code: setupExitNeedsHuman, msg: "setup is not complete; run `ao setup`"}
+		return taskExitError{code: setupExitNeedsHuman, msg: "setup is not complete; run `delegient setup`"}
 	}
 	return nil
 }
@@ -370,13 +370,13 @@ func setupRecheckAgentStep(res *setupResult, opts setupOptions) {
 	}
 }
 
-// setupSessionInFix finds the session ao task names in a needs-input fix.
+// setupSessionInFix finds the session delegient task names in a needs-input fix.
 var setupSessionInFix = regexp.MustCompile("in session ([A-Za-z0-9._-]+)")
 
-// setupApplyCommand is the `ao setup` command that applies what a --check
+// setupApplyCommand is the `delegient setup` command that applies what a --check
 // found, for the same repository and agent choices.
 func setupApplyCommand(res *setupResult, opts setupOptions) string {
-	cmd := "ao setup"
+	cmd := "delegient setup"
 	path := opts.path
 	if res.Project != nil && res.Project.Path != "" {
 		path = res.Project.Path
@@ -433,13 +433,13 @@ func finishSetup(res *setupResult, opts setupOptions) {
 		}
 	}
 	res.Ready = !blocked && !res.pending
-	verify := setupStep{Step: setupStepVerify, Status: setupOK, Detail: "Orchestrator is ready to take a task"}
+	verify := setupStep{Step: setupStepVerify, Status: setupOK, Detail: "Delegient is ready to take a task"}
 	switch {
 	case blocked && res.Task != nil && res.Task.TaskID != "" && res.Task.Status == taskStatusNeedsInput:
-		// The task was submitted: rerunning `ao setup --start` would send it
+		// The task was submitted: rerunning `delegient setup --start` would send it
 		// again.
 		verify.Status = setupNeedsHuman
-		verify.Detail = fmt.Sprintf("setup is done and task %s is waiting on you: answer it in Orchestrator and follow it with `ao task wait %s`; do not run `ao setup --start` again", res.Task.TaskID, res.Task.TaskID)
+		verify.Detail = fmt.Sprintf("setup is done and task %s is waiting on you: answer it in Delegient and follow it with `delegient task wait %s`; do not run `delegient setup --start` again", res.Task.TaskID, res.Task.TaskID)
 	case blocked:
 		verify.Status = setupNeedsHuman
 		verify.Detail = fmt.Sprintf("not ready: finish next_actions, then run `%s`", setupApplyCommand(res, opts))
@@ -453,7 +453,7 @@ func finishSetup(res *setupResult, opts setupOptions) {
 				// The task may exist even when start failed (delivery not
 				// confirmed, no turn id yet): rerunning --start could send it
 				// twice.
-				verify.Detail = "setup is done but the task did not start cleanly: fix what the start step names, and check `ao session ls` before running `ao setup --start` again, since the task may already exist"
+				verify.Detail = "setup is done but the task did not start cleanly: fix what the start step names, and check `delegient session ls` before running `delegient setup --start` again, since the task may already exist"
 			}
 			break
 		}
@@ -475,7 +475,7 @@ func finishSetup(res *setupResult, opts setupOptions) {
 }
 
 // setupDaemon reuses the daemon serving this data dir or starts one through
-// the `ao serve` path. It reports whether a daemon is up.
+// the `delegient serve` path. It reports whether a daemon is up.
 func (c *commandContext) setupDaemon(ctx context.Context, errOut io.Writer, opts setupOptions, res *setupResult) (setupStep, bool) {
 	step := setupStep{Step: setupStepDaemon}
 	if opts.readOnly() {
@@ -492,7 +492,7 @@ func (c *commandContext) setupDaemon(ctx context.Context, errOut io.Writer, opts
 		switch st.State {
 		case stateReady:
 			if err := checkDaemonDataDir(st, cfg.DataDir); err != nil {
-				step.Status, step.Detail, step.Fix = setupFailed, err.Error(), "ao status"
+				step.Status, step.Detail, step.Fix = setupFailed, err.Error(), "delegient status"
 				return step, false
 			}
 			step.Status = setupOK
@@ -501,17 +501,17 @@ func (c *commandContext) setupDaemon(ctx context.Context, errOut io.Writer, opts
 		case stateUnhealthy:
 			step.Status = setupFailed
 			step.Detail = fmt.Sprintf("a daemon (pid %d) is running but is not healthy: %s", st.PID, st.Error)
-			step.Fix = "ao stop"
+			step.Fix = "delegient stop"
 			return step, false
 		case stateNotReady:
 			res.pending = true
 			step.Status = setupSkipped
-			step.Detail = fmt.Sprintf("the daemon (pid %d) is still starting; `ao setup` would wait for it", st.PID)
+			step.Detail = fmt.Sprintf("the daemon (pid %d) is still starting; `delegient setup` would wait for it", st.PID)
 			return step, false
 		}
 		res.pending = true
 		step.Status = setupSkipped
-		step.Detail = "no daemon is running; `ao setup` would start one in the background (as `ao serve` does)"
+		step.Detail = "no daemon is running; `delegient setup` would start one in the background (as `delegient serve` does)"
 		return step, false
 	}
 
@@ -519,7 +519,7 @@ func (c *commandContext) setupDaemon(ctx context.Context, errOut io.Writer, opts
 	if err != nil {
 		step.Status = setupFailed
 		step.Detail = "could not start the daemon: " + err.Error()
-		step.Fix = "ao serve"
+		step.Fix = "delegient serve"
 		return step, false
 	}
 	step.Status = setupFixed
@@ -644,7 +644,7 @@ func (c *commandContext) setupAgentStep(ctx context.Context, opts setupOptions, 
 					agent.ID, agent.Source, agent.DetectedFrom = id, "caller", match.Env
 				}
 			default:
-				callerNote = fmt.Sprintf("the calling agent (%s from %s) is not supported by this Orchestrator; ", id, match.Env)
+				callerNote = fmt.Sprintf("the calling agent (%s from %s) is not supported by this Delegient; ", id, match.Env)
 			}
 			if agent.ID != "" {
 				break
@@ -656,8 +656,8 @@ func (c *commandContext) setupAgentStep(ctx context.Context, opts setupOptions, 
 	}
 	if agent.ID == "" {
 		step.Status = setupNeedsHuman
-		step.Detail = callerNote + "no installed coding agent was found; install a supported coding agent CLI and sign it in, then run `ao setup` again"
-		step.Fix = "ao agent ls"
+		step.Detail = callerNote + "no installed coding agent was found; install a supported coding agent CLI and sign it in, then run `delegient setup` again"
+		step.Fix = "delegient agent ls"
 		return step
 	}
 	agent.Worker = firstNonEmpty(worker, agent.ID)
@@ -780,19 +780,19 @@ func (c *commandContext) setupCheckAgent(ctx context.Context, id string, res *se
 	case !probe.Supported:
 		check.unusable = true
 		check.status = setupFailed
-		check.problem = fmt.Sprintf("agent %q is not supported by this Orchestrator", id)
-		check.fix = "ao agent ls"
-		check.problem += "; pick a supported agent from `ao agent ls` and pass --agent <id>"
+		check.problem = fmt.Sprintf("agent %q is not supported by this Delegient", id)
+		check.fix = "delegient agent ls"
+		check.problem += "; pick a supported agent from `delegient agent ls` and pass --agent <id>"
 	case !probe.Installed && probe.installUnknown:
 		// A preview on a cold readiness cache: not checked is not "not
 		// installed". The real run checks it.
 		res.pending = true
 		check.status = setupSkipped
-		check.note = fmt.Sprintf("%s's installation has not been checked yet; `ao setup` checks it", id)
+		check.note = fmt.Sprintf("%s's installation has not been checked yet; `delegient setup` checks it", id)
 	case !probe.Installed:
 		check.unusable = true
 		check.status = setupNeedsHuman
-		check.problem = fmt.Sprintf("agent %s is not installed; install its CLI, then run `ao setup` again", id)
+		check.problem = fmt.Sprintf("agent %s is not installed; install its CLI, then run `delegient setup` again", id)
 		check.alt = setupAlternative(res, id)
 		check.fix = c.setupInstallFix(ctx, id, res)
 	case check.auth == "unauthorized":
@@ -859,7 +859,7 @@ func setupAlternative(res *setupResult, skip string) string {
 	if alt := firstReadyAgentExcept(res.readiness, skip); alt != "" {
 		// --yes: the project already saves (or will save) the agent
 		// that is not ready. --path: so it changes this repository.
-		cmd := "ao setup"
+		cmd := "delegient setup"
 		if res.repoPath != "" {
 			cmd += " --path " + setupShellQuote(res.repoPath)
 		}
@@ -1098,7 +1098,7 @@ func (c *commandContext) setupInstallFix(ctx context.Context, id string, res *se
 	if doc := strings.TrimSpace(c.setupAuthPlan(ctx, id, res).DocumentationURL); doc != "" {
 		return setupOpenURL(doc)
 	}
-	return "ao agent ls"
+	return "delegient agent ls"
 }
 
 // setupOpenURL is the command that opens url in the person's browser.
@@ -1289,12 +1289,12 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 			res.pending = true
 			if deferRegistration {
 				step.Status = setupSkipped
-				step.Detail = fmt.Sprintf("%s is not registered; `ao setup` registers it with the agents you chose once they are installed", path)
+				step.Detail = fmt.Sprintf("%s is not registered; `delegient setup` registers it with the agents you chose once they are installed", path)
 				res.Project = &setupProject{Path: path}
 				return step
 			}
 			step.Status = setupSkipped
-			step.Detail = fmt.Sprintf("%s is not registered; `ao setup` would register it", path)
+			step.Detail = fmt.Sprintf("%s is not registered; `delegient setup` would register it", path)
 			if res.Agent != nil && res.agentSaveable {
 				step.Detail += fmt.Sprintf(" with worker %s and orchestrator %s", res.Agent.Worker, res.Agent.Orchestrator)
 			}
@@ -1308,7 +1308,7 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 			if plan := c.setupBaseBranch(ctx, preview); plan.why != "" {
 				if plan.branch == "" {
 					step.Status = setupNeedsHuman
-					step.Detail = fmt.Sprintf("%s is not registered; %s, so Orchestrator could not pick a base branch", path, plan.why)
+					step.Detail = fmt.Sprintf("%s is not registered; %s, so Delegient could not pick a base branch", path, plan.why)
 					step.Fix = c.branchFix(ctx, plan, path, "")
 					return step
 				}
@@ -1341,7 +1341,7 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 				if err != nil {
 					step.Detail += "; listing projects failed: " + err.Error()
 				}
-				step.Fix = "ao project ls"
+				step.Fix = "delegient project ls"
 				return step
 			}
 			project, reused = existing, true
@@ -1352,7 +1352,7 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 			return step
 		case errors.As(err, &apiErr) && apiErr.ErrorBody.Code == "PROJECT_UNBORN":
 			step.Status = setupNeedsHuman
-			step.Detail = fmt.Sprintf("%s has no commits yet; Orchestrator needs one to create agent workspaces", path)
+			step.Detail = fmt.Sprintf("%s has no commits yet; Delegient needs one to create agent workspaces", path)
 			step.Fix = fmt.Sprintf("git -C %s commit --allow-empty -m \"initial commit\"", setupShellQuote(path))
 			return step
 		case err != nil:
@@ -1381,28 +1381,28 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 
 	// An "auto" default branch is resolved from origin's HEAD when a session
 	// starts. When that cannot work, setupBaseBranch picks one the way
-	// `ao project set-config --default-branch` would set it, or asks.
+	// `delegient project set-config --default-branch` would set it, or asks.
 	if project.DefaultBranch == "" || project.DefaultBranch == "auto" {
 		if plan := c.setupBaseBranch(ctx, project); plan.why != "" {
 			branch, why := plan.branch, plan.why
 			switch {
 			case branch == "":
 				step.Status = setupNeedsHuman
-				step.Detail = fmt.Sprintf("project %s: %s, so Orchestrator cannot pick a base branch", project.ID, plan.why) + plan.manual(project.ID)
+				step.Detail = fmt.Sprintf("project %s: %s, so Delegient cannot pick a base branch", project.ID, plan.why) + plan.manual(project.ID)
 				step.Fix = c.branchFix(ctx, plan, project.Path, project.ID)
 				res.Project = setupProjectFrom(project, reused)
 				return step
 			case opts.readOnly():
 				res.pending = true
 				step.Status = setupSkipped
-				step.Detail = fmt.Sprintf("project %s: %s; `ao setup` would set its default branch to %s", project.ID, why, branch)
+				step.Detail = fmt.Sprintf("project %s: %s; `delegient setup` would set its default branch to %s", project.ID, why, branch)
 				res.Project = setupProjectFrom(project, reused)
 				return step
 			}
 			cfg, err := c.currentProjectConfig(ctx, project.ID)
 			if err != nil {
 				step.Status, step.Detail = setupFailed, "could not read the project config: "+err.Error()
-				step.Fix = fmt.Sprintf("ao project set-config %s --default-branch %s", setupShellQuote(project.ID), setupShellQuote(branch))
+				step.Fix = fmt.Sprintf("delegient project set-config %s --default-branch %s", setupShellQuote(project.ID), setupShellQuote(branch))
 				return step
 			}
 			if current := strings.TrimSpace(cfg.DefaultBranch); current != "" && current != "auto" {
@@ -1414,7 +1414,7 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 				var updated projectResult
 				if err := c.putJSON(ctx, "projects/"+url.PathEscape(project.ID)+"/config", setConfigRequest{Config: cfg}, &updated); err != nil {
 					step.Status, step.Detail = setupFailed, "could not set the default branch: "+err.Error()
-					step.Fix = fmt.Sprintf("ao project set-config %s --default-branch %s", setupShellQuote(project.ID), setupShellQuote(branch))
+					step.Fix = fmt.Sprintf("delegient project set-config %s --default-branch %s", setupShellQuote(project.ID), setupShellQuote(branch))
 					return step
 				}
 				project.DefaultBranch = branch
@@ -1430,7 +1430,7 @@ func (c *commandContext) setupProjectStep(ctx context.Context, opts setupOptions
 	switch {
 	case len(actions) > 0 && opts.readOnly():
 		step.Status = setupSkipped
-		step.Detail = fmt.Sprintf("project %s is already registered; `ao setup` would ", project.ID) + strings.TrimPrefix(strings.Join(actions, "; "), "would ")
+		step.Detail = fmt.Sprintf("project %s is already registered; `delegient setup` would ", project.ID) + strings.TrimPrefix(strings.Join(actions, "; "), "would ")
 		return step
 	case len(actions) > 0:
 		step.Status = setupFixed
@@ -1573,18 +1573,18 @@ func (c *commandContext) setupRepoPath(ctx context.Context, opts setupOptions) (
 	}
 	start := opts.path
 	if start == "" {
-		// Inside an Orchestrator session, AO_PROJECT_ID names the project the
+		// Inside an Orchestrator session, DELEGIENT_PROJECT_ID names the project the
 		// session belongs to: set that one up, not the session's workspace.
-		if id := strings.TrimSpace(os.Getenv("AO_PROJECT_ID")); id != "" {
+		if id := strings.TrimSpace(os.Getenv("DELEGIENT_PROJECT_ID")); id != "" {
 			project, err := c.fetchProjectDetails(ctx, id)
 			if err != nil || project.Path == "" {
 				// Never fall back to the current checkout: it may be another
 				// project's.
-				detail := fmt.Sprintf("AO_PROJECT_ID names project %s, which could not be read", id)
+				detail := fmt.Sprintf("DELEGIENT_PROJECT_ID names project %s, which could not be read", id)
 				if err != nil {
 					detail += ": " + err.Error()
 				}
-				return "", &setupStep{Step: setupStepProject, Status: setupFailed, Detail: detail + "; pass --path to choose the repository", Fix: "ao project ls"}
+				return "", &setupStep{Step: setupStepProject, Status: setupFailed, Detail: detail + "; pass --path to choose the repository", Fix: "delegient project ls"}
 			}
 			return filepath.Clean(project.Path), nil
 		}
@@ -1614,7 +1614,7 @@ func (c *commandContext) setupRepoPath(ctx context.Context, opts setupOptions) (
 		return "", &setupStep{
 			Step:   setupStepProject,
 			Status: setupNeedsHuman,
-			Detail: fmt.Sprintf("%s is not inside a git repository; make it one, or run `ao setup --path <repo>` with the repository to set up", abs),
+			Detail: fmt.Sprintf("%s is not inside a git repository; make it one, or run `delegient setup --path <repo>` with the repository to set up", abs),
 			Fix:    fmt.Sprintf("git -C %s init && git -C %s commit --allow-empty -m \"initial commit\"", setupShellQuote(abs), setupShellQuote(abs)),
 		}
 	}
@@ -1631,7 +1631,7 @@ func (c *commandContext) setupRepoPath(ctx context.Context, opts setupOptions) (
 			Step:   setupStepProject,
 			Status: setupNeedsHuman,
 			Detail: fmt.Sprintf("%s is inside the git repository at %s, which looks like a home-folder or system repository, not a project", abs, top),
-			Fix:    "run `ao setup --path <repo>` with the repository to set up",
+			Fix:    "run `delegient setup --path <repo>` with the repository to set up",
 		}
 	}
 	return top, nil
@@ -1665,7 +1665,7 @@ func (c *commandContext) setupCheckRepo(ctx context.Context, path string) *setup
 	}
 	if _, err := c.deps.CommandOutputInDir(ctx, path, "git", "rev-parse", "--verify", "-q", "HEAD"); err != nil {
 		return &setupStep{Step: setupStepProject, Status: setupNeedsHuman,
-			Detail: fmt.Sprintf("%s has no commits yet; Orchestrator needs one to create agent workspaces", path),
+			Detail: fmt.Sprintf("%s has no commits yet; Delegient needs one to create agent workspaces", path),
 			Fix:    fmt.Sprintf("git -C %s commit --allow-empty -m \"initial commit\"", setupShellQuote(path))}
 	}
 	return nil
@@ -1709,7 +1709,7 @@ func (c *commandContext) branchFix(ctx context.Context, p setupBranchPlan, path,
 	for _, branch := range []string{"main", "master"} {
 		if _, err := c.deps.CommandOutputInDir(ctx, path, "git", "rev-parse", "-q", "--verify", "refs/heads/"+branch); err == nil {
 			if projectID != "" {
-				return fmt.Sprintf("ao project set-config %s --default-branch %s", setupShellQuote(projectID), branch)
+				return fmt.Sprintf("delegient project set-config %s --default-branch %s", setupShellQuote(projectID), branch)
 			}
 			return fmt.Sprintf("git -C %s switch %s", setupShellQuote(path), branch)
 		}
@@ -1723,7 +1723,7 @@ func (p setupBranchPlan) manual(projectID string) string {
 	if p.remote == "" || projectID == "" {
 		return ""
 	}
-	return fmt.Sprintf("; if %s is unreachable, set the base yourself with `ao project set-config %s --default-branch <branch>`", p.remote, projectID)
+	return fmt.Sprintf("; if %s is unreachable, set the base yourself with `delegient project set-config %s --default-branch <branch>`", p.remote, projectID)
 }
 
 // setupBaseBranch decides the base branch for an "auto" default branch, which
@@ -1857,7 +1857,7 @@ func setupFirstRunStep(project setupStep, registered *setupProject) setupStep {
 	switch {
 	case project.Status == setupOK || project.Status == setupFixed || (registered != nil && registered.ID != ""):
 		step.Status = setupOK
-		step.Detail = "a project is registered, so the Orchestrator app skips its first-run screens"
+		step.Detail = "a project is registered, so the Delegient app skips its first-run screens"
 		if app := darwinApplicationsBundle(); app != "" {
 			if _, err := os.Stat(app); err == nil {
 				step.Detail += fmt.Sprintf("; open it with: open %q", app)
@@ -1870,7 +1870,7 @@ func setupFirstRunStep(project setupStep, registered *setupProject) setupStep {
 	return step
 }
 
-// setupStartStep starts the task through the `ao task start` code and waits
+// setupStartStep starts the task through the `delegient task start` code and waits
 // until it has started, failed or needs the user.
 func (c *commandContext) setupStartStep(ctx context.Context, opts setupOptions, res *setupResult) setupStep {
 	step := setupStep{Step: setupStepStart}
@@ -1903,7 +1903,7 @@ func (c *commandContext) setupStartStep(ctx context.Context, opts setupOptions, 
 	task := c.createTask(ctx, project, opts.start, topts)
 	// A result already settled as "submitted, not confirmed" (such as a
 	// brief left unsubmitted in a terminal) carries its own instructions; a
-	// wait would replace them, as in `ao task start --wait`.
+	// wait would replace them, as in `delegient task start --wait`.
 	if !task.waitTimedOut && (task.Status == taskStatusStarting || task.Status == taskStatusQueued || task.Status == taskStatusRunning) {
 		task = c.waitTask(ctx, task, topts.timeout)
 	}
@@ -1916,23 +1916,23 @@ func (c *commandContext) setupStartStep(ctx context.Context, opts setupOptions, 
 		// exists, so it must not be started again.
 		step.Status = setupFixed
 		step.Detail = fmt.Sprintf("task %s was submitted to %s, but the wait was interrupted before it was confirmed; do not start it again", task.TaskID, target)
-		step.Fix = "ao task wait " + task.TaskID
+		step.Fix = "delegient task wait " + task.TaskID
 		return step
 	}
 	if task.waitTimedOut && task.Status != taskStatusQueued {
 		// The wait ended before the task was confirmed: it was submitted and
-		// may still run, so it must not be started again (exit 4, as ao task).
+		// may still run, so it must not be started again (exit 4, as delegient task).
 		step.Status = setupFixed
 		step.Detail = fmt.Sprintf("task %s was submitted to %s, but the wait ended before it was confirmed; do not start it again", task.TaskID, target)
 		if task.Reason != "" {
 			step.Detail += ": " + task.Reason
 		}
-		// Keep ao task's own recovery (for an unsubmitted brief: submit it in
+		// Keep delegient task's own recovery (for an unsubmitted brief: submit it in
 		// the terminal), which a wait alone cannot do.
 		if task.Fix != "" {
 			step.Detail += "; " + task.Fix
 		}
-		step.Fix = "ao task wait " + task.TaskID
+		step.Fix = "delegient task wait " + task.TaskID
 		return step
 	}
 	switch task.Status {
@@ -1940,7 +1940,7 @@ func (c *commandContext) setupStartStep(ctx context.Context, opts setupOptions, 
 		// The exit code comes from the task (1); the step stays out of
 		// next_actions unless the task names a fix.
 		step.Status, step.Detail, step.Fix = setupFailed, "the task failed: "+task.Reason, task.Fix
-		// `ao task` builds the fix from the harness that really failed (a
+		// `delegient task` builds the fix from the harness that really failed (a
 		// reused orchestrator may run another agent than the project saves).
 		// Keep that, and show its login command verbatim, as the agent step
 		// does.
@@ -1948,34 +1948,34 @@ func (c *commandContext) setupStartStep(ctx context.Context, opts setupOptions, 
 		case ok && strings.HasSuffix(cmd, "`, then retry") && !strings.Contains(strings.TrimSuffix(cmd, "`, then retry"), "`"):
 			step.Fix = strings.TrimSuffix(cmd, "`, then retry")
 		default:
-			// Keep ao task's guidance in the detail; the action checks the
+			// Keep delegient task's guidance in the detail; the action checks the
 			// task (or the sessions) before anything is sent again.
 			if task.Fix != "" {
 				step.Detail += "; " + task.Fix
 			}
-			step.Fix = "ao session ls"
+			step.Fix = "delegient session ls"
 			if task.TaskID != "" {
-				step.Fix = "ao task status " + task.TaskID
+				step.Fix = "delegient task status " + task.TaskID
 			}
 		}
 	case taskStatusNeedsInput:
 		// The task already exists: starting it again would run it twice.
-		// ao task's fix names the session to answer (a worker, for an
+		// delegient task's fix names the session to answer (a worker, for an
 		// orchestrator task); the action opens it.
 		step.Status, step.Detail = setupNeedsHuman, "the task is waiting on you: "+task.Reason
 		if task.Fix != "" {
 			step.Detail += "; " + task.Fix
 		}
-		step.Fix = "ao task status " + task.TaskID
+		step.Fix = "delegient task status " + task.TaskID
 		if m := setupSessionInFix.FindStringSubmatch(task.Fix); m != nil {
-			step.Fix = "ao session get " + m[1]
+			step.Fix = "delegient session get " + m[1]
 		}
 	case taskStatusQueued:
 		// Accepted behind the agent's current turn: it will run, so it is
-		// not a failure and must not be started again (exit 4, as ao task).
+		// not a failure and must not be started again (exit 4, as delegient task).
 		step.Status = setupFixed
 		step.Detail = fmt.Sprintf("task %s is queued on %s behind the agent's current turn and will run; do not start it again", task.TaskID, target)
-		step.Fix = "ao task wait " + task.TaskID
+		step.Fix = "delegient task wait " + task.TaskID
 	default:
 		step.Status = setupFixed
 		step.Detail = fmt.Sprintf("started task %s on %s (%s)", task.TaskID, target, task.Status)
@@ -1996,16 +1996,16 @@ func writeSetupResult(w io.Writer, res setupResult, opts setupOptions) error {
 	}
 	if res.Task != nil && res.Task.TaskID != "" {
 		fmt.Fprintf(&b, "\ntask %s: %s\n", res.Task.TaskID, res.Task.Status)
-		fmt.Fprintf(&b, "  follow it with: ao task status %s\n", res.Task.TaskID)
+		fmt.Fprintf(&b, "  follow it with: delegient task status %s\n", res.Task.TaskID)
 	}
 	switch {
 	case res.Ready:
-		b.WriteString("\nOrchestrator is ready.")
+		b.WriteString("\nDelegient is ready.")
 		if opts.start == "" {
 			if res.Project != nil && res.Project.ID != "" {
-				fmt.Fprintf(&b, " Start a task with: ao task start --project %s \"<task>\"", setupShellQuote(res.Project.ID))
+				fmt.Fprintf(&b, " Start a task with: delegient task start --project %s \"<task>\"", setupShellQuote(res.Project.ID))
 			} else {
-				b.WriteString(" Start a task with: ao task start \"<task>\"")
+				b.WriteString(" Start a task with: delegient task start \"<task>\"")
 			}
 		}
 		b.WriteString("\n")
@@ -2021,7 +2021,7 @@ func writeSetupResult(w io.Writer, res setupResult, opts setupOptions) error {
 			fmt.Fprintf(&b, "  %d. %s\n", i+1, a)
 		}
 	case opts.readOnly():
-		b.WriteString("\nNothing was changed. Run `ao setup` to apply.\n")
+		b.WriteString("\nNothing was changed. Run `delegient setup` to apply.\n")
 	default:
 		b.WriteString("\nNot ready yet: see the failed step above.\n")
 	}

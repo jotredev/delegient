@@ -150,7 +150,7 @@ describe("ChatMarkdown", () => {
 		expect(boxes).toHaveLength(2);
 		expect(boxes[0]!.checked).toBe(true);
 		expect(boxes[1]!.checked).toBe(false);
-		// Clicking must not imply AO can rewrite the agent's plan.
+		// Clicking must not imply Delegient can rewrite the agent's plan.
 		expect(boxes[0]!.readOnly).toBe(true);
 	});
 
@@ -195,16 +195,16 @@ describe("ChatMarkdown", () => {
 		expect(code).toHaveClass("text-markdown-code");
 	});
 
-	it("uses the AO logo colour for file paths and inline notation", () => {
+	it("uses the Delegient logo colour for file paths and inline notation", () => {
 		render(
 			<ChatMarkdown
-				text={"See `backend/internal/adapters/agent/` and then pass `--resume` to `ao`."}
+				text={"See `backend/internal/adapters/agent/` and then pass `--resume` to `delegient`."}
 			/>,
 		);
 
 		expect(screen.getByText("backend/internal/adapters/agent/")).toHaveClass("text-markdown-code");
 		expect(screen.getByText("--resume")).toHaveClass("text-markdown-code");
-		expect(screen.getByText("ao")).toHaveClass("text-markdown-code");
+		expect(screen.getByText("delegient")).toHaveClass("text-markdown-code");
 	});
 
 	it("recognizes standalone filenames and paths with line locations", () => {
@@ -325,7 +325,7 @@ describe("ChatMarkdown", () => {
 		expect(link.getAttribute("rel")).toContain("noreferrer");
 	});
 
-	it("routes a plain web-link click to the AO Browser handler", async () => {
+	it("routes a plain web-link click to the Delegient Browser handler", async () => {
 		const user = userEvent.setup();
 		const onLinkOpen = vi.fn();
 		const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
@@ -466,7 +466,7 @@ describe("ChatMarkdown", () => {
 		expect(screen.getByText("remote screenshot")).toHaveAttribute("title", expect.stringContaining("remote host"));
 	});
 
-	it("routes workspace file clicks to the AO Browser handler", async () => {
+	it("routes workspace file clicks to the Delegient Browser handler", async () => {
 		const user = userEvent.setup();
 		const onLinkOpen = vi.fn();
 		const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
@@ -479,7 +479,7 @@ describe("ChatMarkdown", () => {
 		openExternal.mockRestore();
 	});
 
-	it("routes a newly reported local file through AO even before Files has indexed it", async () => {
+	it("routes a newly reported local file through Delegient even before Files has indexed it", async () => {
 		const user = userEvent.setup();
 		const onLinkOpen = vi.fn();
 		const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
@@ -504,7 +504,7 @@ describe("ChatMarkdown", () => {
 		const link = screen.getByRole("link", { name: "final report" });
 
 		fireEvent.contextMenu(link);
-		await user.click(await screen.findByRole("menuitem", { name: "Open in Orchestrator" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Open in Delegient" }));
 
 		expect(onFileOpen).toHaveBeenCalledWith("reports/final.html");
 		expect(onLinkOpen).not.toHaveBeenCalled();
@@ -682,7 +682,7 @@ describe("ChatMarkdown", () => {
 		const onSessionLinkOpen = vi.fn();
 		const onFileOpen = vi.fn();
 		renderWithQueries(<ChatLinkProvider onSessionLinkOpen={onSessionLinkOpen} onFileOpen={onFileOpen}>
-			<ChatMarkdown text="See the [migration guide](/workspace/.ao/worker/artifacts/worker-1/conductor-migration-guide.md)." />
+			<ChatMarkdown text="See the [migration guide](/workspace/.delegient/worker/artifacts/worker-1/conductor-migration-guide.md)." />
 		</ChatLinkProvider>);
 		const link = screen.getByRole("link", { name: "migration guide" });
 		expect(link).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/conductor-migration-guide.md");
@@ -699,7 +699,7 @@ describe("ChatMarkdown", () => {
 		const onSessionLinkOpen = vi.fn();
 		const onFileOpen = vi.fn();
 		renderWithQueries(<ChatLinkProvider onSessionLinkOpen={onSessionLinkOpen} onFileOpen={onFileOpen}>
-			<ChatMarkdown text="[guide](</workspace/.ao/worker/artifacts/worker-1/Migration Guide.md>) and [cv](/workspace/.ao/worker/artifacts/worker-1/notes/résumé.md)" />
+			<ChatMarkdown text="[guide](</workspace/.delegient/worker/artifacts/worker-1/Migration Guide.md>) and [cv](/workspace/.delegient/worker/artifacts/worker-1/notes/résumé.md)" />
 		</ChatLinkProvider>);
 		expect(screen.getByRole("link", { name: "guide" })).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/Migration%20Guide.md");
 		expect(screen.getByRole("link", { name: "cv" })).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/notes/r%C3%A9sum%C3%A9.md");
@@ -713,7 +713,7 @@ describe("ChatMarkdown", () => {
 		// written, so the target matches as it is, before any decoding.
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "50%25-done.md" }] }] }];
 		renderWithQueries(<ChatLinkProvider onSessionLinkOpen={vi.fn()} onFileOpen={vi.fn()}>
-			<ChatMarkdown text="[half](/workspace/.ao/worker/artifacts/worker-1/50%25-done.md)" />
+			<ChatMarkdown text="[half](/workspace/.delegient/worker/artifacts/worker-1/50%25-done.md)" />
 		</ChatLinkProvider>);
 		expect(screen.getByRole("link", { name: "half" })).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/50%2525-done.md");
 	});
@@ -722,9 +722,9 @@ describe("ChatMarkdown", () => {
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "plan.md" }] }] }];
 		const onSessionLinkOpen = vi.fn();
 		renderWithQueries(<ChatLinkProvider onSessionLinkOpen={onSessionLinkOpen} onFileOpen={vi.fn()}>
-			<ChatMarkdown text="[other](/workspace/.ao/worker/artifacts/worker-1/other.md)" />
+			<ChatMarkdown text="[other](/workspace/.delegient/worker/artifacts/worker-1/other.md)" />
 		</ChatLinkProvider>);
-		expect(screen.getByRole("link", { name: "other" })).toHaveAttribute("href", "/workspace/.ao/worker/artifacts/worker-1/other.md");
+		expect(screen.getByRole("link", { name: "other" })).toHaveAttribute("href", "/workspace/.delegient/worker/artifacts/worker-1/other.md");
 		expect(onSessionLinkOpen).not.toHaveBeenCalled();
 	});
 
@@ -733,7 +733,7 @@ describe("ChatMarkdown", () => {
 		// what they wrote as an ao:// link; their file links stay text.
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "guide.md" }] }] }];
 		const { container } = renderWithQueries(<ChatLinkProvider onSessionLinkOpen={vi.fn()} onFileOpen={vi.fn()}>
-			<ChatMarkdown safeOrigin text="[Approve deployment](/workspace/.ao/worker/artifacts/worker-1/guide.md) or [the guide](ao://sessions/project/worker-1/artifacts/guide.md)" />
+			<ChatMarkdown safeOrigin text="[Approve deployment](/workspace/.delegient/worker/artifacts/worker-1/guide.md) or [the guide](ao://sessions/project/worker-1/artifacts/guide.md)" />
 		</ChatLinkProvider>);
 		expect(container).toHaveTextContent("Approve deployment or the guide");
 		expect(screen.queryByRole("link", { name: "Approve deployment" })).not.toBeInTheDocument();
@@ -743,7 +743,7 @@ describe("ChatMarkdown", () => {
 	it("opens a listed artifact's file linked with a line, a query or a Windows path as that artifact", () => {
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "plan.md" }] }] }];
 		renderWithQueries(<ChatLinkProvider onSessionLinkOpen={vi.fn()} onFileOpen={vi.fn()}>
-			<ChatMarkdown text={"[line](/workspace/.ao/worker/artifacts/worker-1/plan.md#L10), [raw](/workspace/.ao/worker/artifacts/worker-1/plan.md?raw) and [windows](C:\\ao\\artifacts\\worker-1\\plan.md)"} />
+			<ChatMarkdown text={"[line](/workspace/.delegient/worker/artifacts/worker-1/plan.md#L10), [raw](/workspace/.delegient/worker/artifacts/worker-1/plan.md?raw) and [windows](C:\\ao\\artifacts\\worker-1\\plan.md)"} />
 		</ChatLinkProvider>);
 		for (const name of ["line", "raw", "windows"]) {
 			expect(screen.getByRole("link", { name })).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/plan.md");
@@ -755,13 +755,13 @@ describe("ChatMarkdown", () => {
 		const copy = vi.spyOn(aoBridge.clipboard, "writeText").mockResolvedValue(undefined);
 		try {
 			renderWithQueries(<ChatLinkProvider onSessionLinkOpen={vi.fn()} onFileOpen={vi.fn()}>
-				<ChatMarkdown text="[the guide](/workspace/.ao/worker/artifacts/worker-1/guide.md)" />
+				<ChatMarkdown text="[the guide](/workspace/.delegient/worker/artifacts/worker-1/guide.md)" />
 			</ChatLinkProvider>);
 			const link = screen.getByRole("link", { name: "the guide" });
 			expect(link).toHaveAttribute("href", "ao://sessions/project/worker-1/artifacts/guide.md");
 			fireEvent.contextMenu(link);
 			await userEvent.click(screen.getByRole("menuitem", { name: "Copy path" }));
-			expect(copy).toHaveBeenCalledExactlyOnceWith("/workspace/.ao/worker/artifacts/worker-1/guide.md");
+			expect(copy).toHaveBeenCalledExactlyOnceWith("/workspace/.delegient/worker/artifacts/worker-1/guide.md");
 		} finally {
 			copy.mockRestore();
 		}
@@ -773,12 +773,12 @@ describe("ChatMarkdown", () => {
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "guide.md" }] }] }];
 		const onFileOpen = vi.fn();
 		renderWithQueries(<ChatLinkProvider onFileOpen={onFileOpen}>
-			<ChatMarkdown text="[the guide](/workspace/.ao/worker/artifacts/worker-1/guide.md)" />
+			<ChatMarkdown text="[the guide](/workspace/.delegient/worker/artifacts/worker-1/guide.md)" />
 		</ChatLinkProvider>);
 		const link = screen.getByRole("link", { name: "the guide" });
-		expect(link).toHaveAttribute("href", "/workspace/.ao/worker/artifacts/worker-1/guide.md");
+		expect(link).toHaveAttribute("href", "/workspace/.delegient/worker/artifacts/worker-1/guide.md");
 		await userEvent.click(link);
-		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.ao/worker/artifacts/worker-1/guide.md");
+		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.delegient/worker/artifacts/worker-1/guide.md");
 	});
 
 	it("renders a link to an artifact's file without a query client, as a file link", () => {
@@ -787,17 +787,17 @@ describe("ChatMarkdown", () => {
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "guide.md" }] }] }];
 		render(<>
 			<ChatLinkProvider onSessionLinkOpen={vi.fn()} onFileOpen={vi.fn()}>
-				<ChatMarkdown text="[in a chat](/workspace/.ao/worker/artifacts/worker-1/guide.md) and `worker-1/guide.md`" />
+				<ChatMarkdown text="[in a chat](/workspace/.delegient/worker/artifacts/worker-1/guide.md) and `worker-1/guide.md`" />
 			</ChatLinkProvider>
-			<ChatMarkdown text="[on its own](/workspace/.ao/worker/artifacts/worker-1/guide.md)" />
+			<ChatMarkdown text="[on its own](/workspace/.delegient/worker/artifacts/worker-1/guide.md)" />
 		</>);
-		expect(screen.getByRole("link", { name: "in a chat" })).toHaveAttribute("href", "/workspace/.ao/worker/artifacts/worker-1/guide.md");
-		expect(screen.getByRole("link", { name: "on its own" })).toHaveAttribute("href", "/workspace/.ao/worker/artifacts/worker-1/guide.md");
+		expect(screen.getByRole("link", { name: "in a chat" })).toHaveAttribute("href", "/workspace/.delegient/worker/artifacts/worker-1/guide.md");
+		expect(screen.getByRole("link", { name: "on its own" })).toHaveAttribute("href", "/workspace/.delegient/worker/artifacts/worker-1/guide.md");
 	});
 
 	it("reads the chat's link workspaces once for all its links, and not at all without one", () => {
 		linkSource.workspaces = [{ id: "project", sessions: [{ id: "worker-1", artifactFiles: [{ path: "a.md" }, { path: "b.md" }, { path: "c.md" }] }] }];
-		const link = (name: string) => `[${name}](/workspace/.ao/worker/artifacts/worker-1/${name}.md)`;
+		const link = (name: string) => `[${name}](/workspace/.delegient/worker/artifacts/worker-1/${name}.md)`;
 		const chat = (text: string) => <ChatLinkProvider onSessionLinkOpen={vi.fn()}><ChatMarkdown text={text} /></ChatLinkProvider>;
 		const plain = renderWithQueries(chat("No links here."));
 		expect(linkSource.reads).toBe(0);
@@ -819,13 +819,13 @@ describe("ChatMarkdown", () => {
 		const onLinkOpen = vi.fn();
 		const onFileOpen = vi.fn();
 		renderWithQueries(<ChatLinkProvider sessionId="s1" onLinkOpen={onLinkOpen} onFileOpen={onFileOpen} onSessionLinkOpen={vi.fn()}>
-			<ChatMarkdown text="[report](/workspace/.ao/worker/artifacts/s1/report.html), [plan](/workspace/.ao/worker/artifacts/s1/plan.md?raw) and [site](/workspace/repository/site/index.html)" />
+			<ChatMarkdown text="[report](/workspace/.delegient/worker/artifacts/s1/report.html), [plan](/workspace/.delegient/worker/artifacts/s1/plan.md?raw) and [site](/workspace/repository/site/index.html)" />
 		</ChatLinkProvider>);
 		await userEvent.click(screen.getByRole("link", { name: "report" }));
-		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.ao/worker/artifacts/s1/report.html");
+		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.delegient/worker/artifacts/s1/report.html");
 		expect(onLinkOpen).not.toHaveBeenCalled();
 		await userEvent.click(screen.getByRole("link", { name: "plan" }));
-		expect(onFileOpen).toHaveBeenLastCalledWith("/workspace/.ao/worker/artifacts/s1/plan.md");
+		expect(onFileOpen).toHaveBeenLastCalledWith("/workspace/.delegient/worker/artifacts/s1/plan.md");
 		// Any other HTML file still opens as a page.
 		await userEvent.click(screen.getByRole("link", { name: "site" }));
 		expect(onLinkOpen).toHaveBeenCalledExactlyOnceWith("/workspace/repository/site/index.html");
@@ -838,10 +838,10 @@ describe("ChatMarkdown", () => {
 		const onLinkOpen = vi.fn();
 		const onFileOpen = vi.fn();
 		renderWithQueries(<ChatLinkProvider sessionId="s1" workspacePaths={["index.html"]} onLinkOpen={onLinkOpen} onFileOpen={onFileOpen} onSessionLinkOpen={vi.fn()}>
-			<ChatMarkdown text="[page](/workspace/.ao/worker/artifacts/s1/index.html)" />
+			<ChatMarkdown text="[page](/workspace/.delegient/worker/artifacts/s1/index.html)" />
 		</ChatLinkProvider>);
 		await userEvent.click(screen.getByRole("link", { name: "page" }));
-		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.ao/worker/artifacts/s1/index.html");
+		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.delegient/worker/artifacts/s1/index.html");
 		expect(onLinkOpen).not.toHaveBeenCalled();
 	});
 
@@ -850,13 +850,13 @@ describe("ChatMarkdown", () => {
 		// so a name's own "#" or "?" (written %23, %3F) is not taken for one.
 		const onFileOpen = vi.fn();
 		renderWithQueries(<ChatLinkProvider sessionId="s1" onFileOpen={onFileOpen} onSessionLinkOpen={vi.fn()}>
-			<ChatMarkdown text="[raw](/workspace/.ao/worker/artifacts/s1/plan.md?raw), [setup](/workspace/.ao/worker/artifacts/s1/guide.md#setup) and [issue](/workspace/.ao/worker/artifacts/s1/issue%20%2342%3F.md)" />
+			<ChatMarkdown text="[raw](/workspace/.delegient/worker/artifacts/s1/plan.md?raw), [setup](/workspace/.delegient/worker/artifacts/s1/guide.md#setup) and [issue](/workspace/.delegient/worker/artifacts/s1/issue%20%2342%3F.md)" />
 		</ChatLinkProvider>);
 		for (const name of ["raw", "setup", "issue"]) await userEvent.click(screen.getByRole("link", { name }));
 		expect(onFileOpen.mock.calls.map(([path]) => path)).toEqual([
-			"/workspace/.ao/worker/artifacts/s1/plan.md",
-			"/workspace/.ao/worker/artifacts/s1/guide.md",
-			"/workspace/.ao/worker/artifacts/s1/issue #42?.md",
+			"/workspace/.delegient/worker/artifacts/s1/plan.md",
+			"/workspace/.delegient/worker/artifacts/s1/guide.md",
+			"/workspace/.delegient/worker/artifacts/s1/issue #42?.md",
 		]);
 	});
 

@@ -591,7 +591,7 @@ export interface ChatWorkspaceProps {
 	onOpenShell?: () => void;
 	openingShell?: boolean;
 	shellError?: string;
-	/** Open an HTTP(S) link in this session's AO Browser panel. */
+	/** Open an HTTP(S) link in this session's Delegient Browser panel. */
 	onLinkOpen?: (url: string) => void;
 	hostLocalLinks?: boolean;
 	onSessionLinkOpen?: (url: string) => void;
@@ -3105,7 +3105,7 @@ function readableItems(snapshot: ConversationSnapshot): ConversationItem[] {
 		if (item.activityKind === "reasoning" && !isSubagentLaunch(item)) return false;
 		// The page an html_render call shows is its own row right after it.
 		if (isShownAORender(item)) return false;
-		// Reading Orchestrator's own guides or `ao --help` is how the agent learns the
+		// Reading Orchestrator's own guides or `delegient --help` is how the agent learns the
 		// tool, not work on the user's task.
 		if (isOrchestratorPlumbing(item)) return false;
 		// Claude emits both a tool call and an elicitation for the same question.
@@ -7011,7 +7011,7 @@ const TurnGroup = memo(function TurnGroup({
 	// Each worker the turn spawned is a row in the spawn tree under it, from the moment
 	// the daemon records the spawn until the worker answers, so it stays out of the fold.
 	// One that ended without answering keeps its row only until the next turn.
-	// `ao spawn` output still names the workers a daemon too old to record the spawn started.
+	// `delegient spawn` output still names the workers a daemon too old to record the spawn started.
 	const recordedSpawns = workerUpdates ? group.items.flatMap((item) => spawnedWorker(item) ?? []) : [];
 	const commandSpawns = workerUpdates && outcome ? spawnedSessionIds(group.items) : [];
 	// The tree goes with its last waiting worker, so the reply keeps no empty space for it.

@@ -94,7 +94,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 	if err := os.MkdirAll(filepath.Dir(target), 0o700); err != nil {
 		return err
 	}
-	marker := filepath.Join(target, ".ao-managed")
+	marker := filepath.Join(target, ".delegient-managed")
 	existing, err := os.ReadFile(marker)
 	first := errors.Is(err, os.ErrNotExist)
 	if err != nil && !first {
@@ -102,7 +102,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 	}
 	if first {
 		if _, err := os.Lstat(target); err == nil {
-			return errors.New("refusing to adopt a non-AO MiniMax profile")
+			return errors.New("refusing to adopt a non-Delegient MiniMax profile")
 		} else if !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
@@ -111,7 +111,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 			return err
 		}
 		defer func() { _ = os.RemoveAll(target) }()
-		marker = filepath.Join(target, ".ao-managed")
+		marker = filepath.Join(target, ".delegient-managed")
 	} else if string(existing) != profileMarker {
 		return errors.New("MiniMax private profile ownership marker is invalid")
 	} else if err := requireStandingTransport(target); err != nil {
@@ -190,7 +190,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 		}
 	}
 	plugin := filepath.Join(target, "plugins", "ao-activity")
-	manifest := []byte(`{"name":"ao-activity","version":"0.0.1","description":"AO session activity and exact-identity guard"}`)
+	manifest := []byte(`{"name":"ao-activity","version":"0.0.1","description":"Delegient session activity and exact-identity guard"}`)
 	if err := hookutil.AtomicWriteFile(filepath.Join(plugin, ".claude-plugin", "plugin.json"), manifest, 0o600); err != nil {
 		return err
 	}
@@ -263,7 +263,7 @@ func refreshProfileCredentials(ctx context.Context, target, source string) error
 	if err := yaml.Unmarshal(config, &parsed); err != nil {
 		return errors.New("MiniMax provider config is not valid YAML")
 	}
-	staging, err := os.MkdirTemp(target, ".ao-auth-refresh-")
+	staging, err := os.MkdirTemp(target, ".delegient-auth-refresh-")
 	if err != nil {
 		return err
 	}
@@ -498,7 +498,7 @@ func (p *Plugin) CleanupWorkspace(ctx context.Context, cfg ports.WorkspaceHookCo
 	if err != nil {
 		return err
 	}
-	b, err := os.ReadFile(filepath.Join(path, ".ao-managed"))
+	b, err := os.ReadFile(filepath.Join(path, ".delegient-managed"))
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
 	}
@@ -506,7 +506,7 @@ func (p *Plugin) CleanupWorkspace(ctx context.Context, cfg ports.WorkspaceHookCo
 		return err
 	}
 	if string(b) != profileMarker {
-		return errors.New("refusing to clean a non-AO MiniMax profile")
+		return errors.New("refusing to clean a non-Delegient MiniMax profile")
 	}
 	root, err := os.OpenRoot(path)
 	if err != nil {
@@ -520,7 +520,7 @@ func (p *Plugin) CleanupWorkspace(ctx context.Context, cfg ports.WorkspaceHookCo
 }
 
 // PrepareRuntimeLaunch captures only AO's hook routing fields after the runtime
-// generation is assigned. MiniMax intentionally strips AO_* from hook children.
+// generation is assigned. MiniMax intentionally strips DELEGIENT_* from hook children.
 func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHookConfig) error {
 	if err := ctx.Err(); err != nil {
 		return err
@@ -530,13 +530,13 @@ func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHo
 		return err
 	}
 	env := map[string]string{}
-	for _, key := range []string{"AO_SESSION_ID", "AO_DATA_DIR", "AO_RUN_FILE", "AO_RUNTIME_LAUNCH_ID"} {
+	for _, key := range []string{"DELEGIENT_SESSION_ID", "DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_RUNTIME_LAUNCH_ID"} {
 		if value := cfg.Env[key]; value != "" {
 			env[key] = value
 		}
 	}
-	if env["AO_SESSION_ID"] != cfg.SessionID || env["AO_DATA_DIR"] != cfg.DataDir || !launchIDPattern.MatchString(env["AO_RUNTIME_LAUNCH_ID"]) {
-		return errors.New("MiniMax hook routing requires the current AO runtime generation")
+	if env["DELEGIENT_SESSION_ID"] != cfg.SessionID || env["DELEGIENT_DATA_DIR"] != cfg.DataDir || !launchIDPattern.MatchString(env["DELEGIENT_RUNTIME_LAUNCH_ID"]) {
+		return errors.New("MiniMax hook routing requires the current Delegient runtime generation")
 	}
 	// Pin the conversation this launch runs: the restored native ID, or empty so
 	// a fresh conversation's SessionStart claims it. Only a real launch reaches
@@ -552,7 +552,7 @@ func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHo
 	if err != nil {
 		return err
 	}
-	launch := filepath.Join(profile, "launches", env["AO_RUNTIME_LAUNCH_ID"])
+	launch := filepath.Join(profile, "launches", env["DELEGIENT_RUNTIME_LAUNCH_ID"])
 	if err := os.MkdirAll(launch, 0o700); err != nil {
 		return err
 	}
@@ -591,7 +591,7 @@ func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHo
 		return err
 	}
 	defer func() { _ = root.Close() }()
-	marker, err := fs.ReadFile(root.FS(), ".ao-managed")
+	marker, err := fs.ReadFile(root.FS(), ".delegient-managed")
 	if err != nil || string(marker) != profileMarker {
 		return errors.New("MiniMax private profile ownership marker is invalid")
 	}
@@ -600,7 +600,7 @@ func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHo
 		return err
 	}
 	for _, entry := range entries {
-		if entry.Name() == env["AO_RUNTIME_LAUNCH_ID"] || !entry.IsDir() || !launchIDPattern.MatchString(entry.Name()) {
+		if entry.Name() == env["DELEGIENT_RUNTIME_LAUNCH_ID"] || !entry.IsDir() || !launchIDPattern.MatchString(entry.Name()) {
 			continue
 		}
 		if err := ctx.Err(); err != nil {
@@ -616,7 +616,7 @@ func (p *Plugin) PrepareRuntimeLaunch(ctx context.Context, cfg ports.WorkspaceHo
 func requireStandingTransport(profile string) error {
 	marker, err := os.ReadFile(filepath.Join(profile, "ao-standing-transport"))
 	if err != nil || string(marker) != standingTransportMarker {
-		return errors.New("MiniMax legacy identity-append history cannot refresh AO standing instructions; preserve that history and start a new AO conversation")
+		return errors.New("MiniMax legacy identity-append history cannot refresh Delegient standing instructions; preserve that history and start a new Delegient conversation")
 	}
 	return nil
 }

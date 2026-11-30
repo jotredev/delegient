@@ -19,12 +19,12 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/browserruntime"
 )
 
-// TestChromeE2E drives the real AO Browser Bridge extension in a real Chrome.
-// It is opt-in; run it by hand after `ao browser chrome setup`:
+// TestChromeE2E drives the real Delegient Browser Bridge extension in a real Chrome.
+// It is opt-in; run it by hand after `delegient browser chrome setup`:
 //
-//	AO_CHROME_E2E_ENDPOINT=<data>/browser-chrome/endpoint.json \
-//	AO_CHROME_E2E_HOST=<path to the ao binary the host wrapper runs> \
-//	AO_CHROME_E2E_CDP=http://127.0.0.1:9333 \
+//	DELEGIENT_CHROME_E2E_ENDPOINT=<data>/browser-chrome/endpoint.json \
+//	DELEGIENT_CHROME_E2E_HOST=<path to the ao binary the host wrapper runs> \
+//	DELEGIENT_CHROME_E2E_CDP=http://127.0.0.1:9333 \
 //	go test ./internal/browserchrome -run TestChromeE2E -v
 //
 // Chrome must run with the extension loaded, --use-mock-keychain (or macOS asks
@@ -33,11 +33,11 @@ import (
 // way a person would, and to act as the user on tabs and windows. Stop the
 // daemon first: this test serves the Chrome runtime socket itself.
 func TestChromeE2E(t *testing.T) {
-	endpointPath := os.Getenv("AO_CHROME_E2E_ENDPOINT")
-	hostExe := os.Getenv("AO_CHROME_E2E_HOST")
-	cdp := os.Getenv("AO_CHROME_E2E_CDP")
+	endpointPath := os.Getenv("DELEGIENT_CHROME_E2E_ENDPOINT")
+	hostExe := os.Getenv("DELEGIENT_CHROME_E2E_HOST")
+	cdp := os.Getenv("DELEGIENT_CHROME_E2E_CDP")
 	if endpointPath == "" || hostExe == "" || cdp == "" {
-		t.Skip("set AO_CHROME_E2E_ENDPOINT, AO_CHROME_E2E_HOST and AO_CHROME_E2E_CDP to run against real Chrome")
+		t.Skip("set DELEGIENT_CHROME_E2E_ENDPOINT, DELEGIENT_CHROME_E2E_HOST and DELEGIENT_CHROME_E2E_CDP to run against real Chrome")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
@@ -69,8 +69,8 @@ func TestChromeE2E(t *testing.T) {
 		w.Header().Set("Content-Type", "text/html")
 		switch r.URL.Path {
 		case "/":
-			_, _ = fmt.Fprint(w, `<!doctype html><title>AO test shop</title>
-<h1>AO test shop</h1>
+			_, _ = fmt.Fprint(w, `<!doctype html><title>Delegient test shop</title>
+<h1>Delegient test shop</h1>
 <label for="email">Email</label><input id="email">
 <button id="save" onclick="document.getElementById('status').textContent='Saved '+document.getElementById('email').value">Save</button>
 <button id="ask" onclick="window.confirmed = confirm('Really?')">Ask</button>
@@ -123,7 +123,7 @@ func TestChromeE2E(t *testing.T) {
 	if err := <-consentDone; err != nil {
 		t.Fatalf("consent: %v", err)
 	}
-	if opened["title"] != "AO test shop" {
+	if opened["title"] != "Delegient test shop" {
 		t.Fatalf("open = %#v", opened)
 	}
 
@@ -248,7 +248,7 @@ func TestChromeE2E(t *testing.T) {
 
 	// The agent works in a tab group in the user's window, behind the tab the
 	// user has in front, without opening a window of its own.
-	agentWindow := windowOf("Orchestrator · " + session)
+	agentWindow := windowOf("Delegient · " + session)
 	if windows := extension(fmt.Sprintf(`chrome.windows.getAll({ windowTypes: ["normal"] }).then((all) => ({ count: all.length, ours: all.some((w) => w.id === %d) }))`, agentWindow)); windows["count"].(float64) != 1 || windows["ours"] != true {
 		t.Fatalf("normal windows = %v, want only the user's window", windows)
 	}
@@ -297,7 +297,7 @@ func TestChromeE2E(t *testing.T) {
 			if (visibility !== "hidden") await new Promise((r) => setTimeout(r, 50));
 		}
 		return { visibility };
-	})()`, "Orchestrator · "+session))
+	})()`, "Delegient · "+session))
 	if hidden["visibility"] != "hidden" {
 		t.Fatalf("minimized agent page visibility = %v, want hidden", hidden["visibility"])
 	}
@@ -331,14 +331,14 @@ func TestChromeE2E(t *testing.T) {
 	if err := <-secondConsent; err != nil {
 		t.Fatalf("second consent: %v", err)
 	}
-	if windowOf("Orchestrator · "+second) != agentWindow {
+	if windowOf("Delegient · "+second) != agentWindow {
 		t.Fatal("the second session opened a window instead of joining the user's")
 	}
 	if err := broker.DestroySession(ctx, second); err != nil {
 		t.Fatalf("destroy second: %v", err)
 	}
 	time.Sleep(300 * time.Millisecond)
-	if left := extension(fmt.Sprintf(`Promise.all([chrome.windows.getAll(), chrome.tabGroups.query({ title: %q })]).then(([all, groups]) => ({ open: all.some((w) => w.id === %d), groups: groups.length }))`, "Orchestrator · "+second, agentWindow)); left["open"] != true || left["groups"].(float64) != 0 {
+	if left := extension(fmt.Sprintf(`Promise.all([chrome.windows.getAll(), chrome.tabGroups.query({ title: %q })]).then(([all, groups]) => ({ open: all.some((w) => w.id === %d), groups: groups.length }))`, "Delegient · "+second, agentWindow)); left["open"] != true || left["groups"].(float64) != 0 {
 		t.Fatalf("after the second session ended: %v, want the user's window open and its group gone", left)
 	}
 
@@ -375,7 +375,7 @@ func TestChromeE2E(t *testing.T) {
 	if reopened["isLoading"] == nil {
 		t.Fatalf("open after closing the window = %#v", reopened)
 	}
-	if got := windowOf("Orchestrator · " + session); got != other {
+	if got := windowOf("Delegient · " + session); got != other {
 		t.Fatalf("session window after the user closed theirs = %d, want the user's other window %d", got, other)
 	}
 

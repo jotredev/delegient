@@ -18,14 +18,14 @@ import (
 // `export` prints a fixture, and `import` records the session into a test
 // opencode.db bound to the directory it ran in, as the real CLI does.
 func TestMain(m *testing.M) {
-	if db := os.Getenv("AO_FAKE_OPENCODE_DB"); db != "" {
+	if db := os.Getenv("DELEGIENT_FAKE_OPENCODE_DB"); db != "" {
 		os.Exit(fakeOpenCode(db, os.Args[1:]))
 	}
 	os.Exit(m.Run())
 }
 
 func fakeOpenCode(dbPath string, args []string) int {
-	if log := os.Getenv("AO_FAKE_OPENCODE_LOG"); log != "" {
+	if log := os.Getenv("DELEGIENT_FAKE_OPENCODE_LOG"); log != "" {
 		f, _ := os.OpenFile(log, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		_, _ = fmt.Fprintln(f, strings.Join(args, " "))
 		_ = f.Close()
@@ -36,7 +36,7 @@ func fakeOpenCode(dbPath string, args []string) int {
 	}
 	switch args[0] {
 	case "export":
-		data, err := os.ReadFile(os.Getenv("AO_FAKE_OPENCODE_EXPORT"))
+		data, err := os.ReadFile(os.Getenv("DELEGIENT_FAKE_OPENCODE_EXPORT"))
 		if err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			return 1
@@ -51,7 +51,7 @@ func fakeOpenCode(dbPath string, args []string) int {
 			return 1
 		}
 		cwd, _ := os.Getwd()
-		if dir := os.Getenv("AO_FAKE_OPENCODE_BIND"); dir != "" {
+		if dir := os.Getenv("DELEGIENT_FAKE_OPENCODE_BIND"); dir != "" {
 			cwd = dir
 		}
 		id, err := storeOpenCodeExport(dbPath, data, cwd, time.Now().UnixMilli())
@@ -183,10 +183,10 @@ func newFakeOpenCode(t *testing.T) (*Plugin, fakeOpenCodeEnv) {
 	if _, err := storeOpenCodeExport(dbPath, []byte(openCodeExportFixture(env.source)), env.source, 1762324000500); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_FAKE_OPENCODE_DB", dbPath)
-	t.Setenv("AO_FAKE_OPENCODE_EXPORT", env.export)
-	t.Setenv("AO_FAKE_OPENCODE_LOG", env.log)
-	t.Setenv("AO_FAKE_OPENCODE_BIND", "")
+	t.Setenv("DELEGIENT_FAKE_OPENCODE_DB", dbPath)
+	t.Setenv("DELEGIENT_FAKE_OPENCODE_EXPORT", env.export)
+	t.Setenv("DELEGIENT_FAKE_OPENCODE_LOG", env.log)
+	t.Setenv("DELEGIENT_FAKE_OPENCODE_BIND", "")
 	return &Plugin{resolvedBinary: exe, importBinary: exe}, env
 }
 
@@ -285,12 +285,12 @@ func TestPrepareImportedOpenCodeSessionCopiesIntoLaunchDirectory(t *testing.T) {
 
 func TestPrepareImportedOpenCodeSessionRejectsCopyBoundElsewhere(t *testing.T) {
 	p, env := newFakeOpenCode(t)
-	t.Setenv("AO_FAKE_OPENCODE_BIND", env.source) // OpenCode bound the copy to the wrong folder.
-	if _, err := p.PrepareImportedSession(context.Background(), env.relocation()); err == nil || !strings.Contains(err.Error(), "not bound to AO's workspace") {
+	t.Setenv("DELEGIENT_FAKE_OPENCODE_BIND", env.source) // OpenCode bound the copy to the wrong folder.
+	if _, err := p.PrepareImportedSession(context.Background(), env.relocation()); err == nil || !strings.Contains(err.Error(), "not bound to Delegient's workspace") {
 		t.Fatalf("copy bound elsewhere accepted: %v", err)
 	}
 	// The mis-bound copy is never reused either.
-	t.Setenv("AO_FAKE_OPENCODE_BIND", "")
+	t.Setenv("DELEGIENT_FAKE_OPENCODE_BIND", "")
 	if _, err := p.PrepareImportedSession(context.Background(), env.relocation()); err == nil || !strings.Contains(err.Error(), "another directory") {
 		t.Fatalf("mis-bound copy reused: %v", err)
 	}

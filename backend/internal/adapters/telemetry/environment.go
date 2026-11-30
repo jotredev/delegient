@@ -17,7 +17,7 @@ import (
 // (everything the daemon exports) cannot be split by OS or acquisition source,
 // and a one-shot CI fleet is indistinguishable from real installs.
 
-// Files the desktop app writes beside running.json (dirname of AO_RUN_FILE).
+// Files the desktop app writes beside running.json (dirname of DELEGIENT_RUN_FILE).
 // The daemon only reads them; frontend/src/main/app-state.ts and
 // frontend/src/main/update-settings.ts own the formats.
 const (
@@ -32,7 +32,7 @@ const installContextTTL = 5 * time.Minute
 
 // InstallSources is the closed vocabulary for install_source. The desktop app
 // records it once in app-state.json (frontend/src/shared/install-environment.ts keeps
-// the same list): npm-bootstrap is `ao start` fetching the app, the installer
+// the same list): npm-bootstrap is `delegient start` fetching the app, the installer
 // formats are detected from the running bundle, dev is an unpackaged build,
 // and unknown means the app has not recorded one (a CLI-only install has no
 // app-state.json at all).
@@ -179,7 +179,7 @@ func fileExists(path string) bool {
 	return err == nil
 }
 
-// installContext reads the desktop app's markers under the state dir (~/.ao).
+// installContext reads the desktop app's markers under the state dir (~/.delegient).
 type installContext struct {
 	stateDir string
 	now      func() time.Time

@@ -309,7 +309,7 @@ func TestReconnectAdoptsInitializedHostWithoutNativeResume(t *testing.T) {
 		DataDir: t.TempDir(), WorkspacePath: "/tmp/ws",
 		PrepareEnv: func(context.Context) (map[string]string, error) {
 			prepareCalls++
-			return map[string]string{"AO_BROWSER_CAPABILITY": "rotated"}, nil
+			return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": "rotated"}, nil
 		},
 	})
 	if err != nil {
@@ -878,7 +878,7 @@ func TestResumeReappliesWorkspaceAndStandingInstructions(t *testing.T) {
 		WorkspacePath:          "/tmp/ws",
 		Model:                  "selected-resume-model",
 		Effort:                 "high",
-		SystemPrompt:           "current AO standing instructions",
+		SystemPrompt:           "current Delegient standing instructions",
 	})
 	if err != nil {
 		t.Fatalf("Resume: %v", err)
@@ -912,7 +912,7 @@ func TestResumeReappliesWorkspaceAndStandingInstructions(t *testing.T) {
 	if _, ok := rawParams["reasoningEffort"]; ok {
 		t.Fatal("thread/resume sent unsupported top-level reasoningEffort")
 	}
-	if params.DeveloperInstructions != "current AO standing instructions" {
+	if params.DeveloperInstructions != "current Delegient standing instructions" {
 		t.Fatalf("developerInstructions = %q", params.DeveloperInstructions)
 	}
 }
@@ -1010,9 +1010,9 @@ func TestInstalledCodexVersionAugmentsNodePATHForNPMLauncher(t *testing.T) {
 	}
 }
 
-// Run under the production executable name so os.Executable identifies the AO pin.
+// Run under the production executable name so os.Executable identifies the Delegient pin.
 func TestCodexProcessEnvPreservesDaemonPATH(t *testing.T) {
-	if os.Getenv("AO_TEST_CODEX_PATH_PIN") == "1" {
+	if os.Getenv("DELEGIENT_TEST_CODEX_PATH_PIN") == "1" {
 		exe, err := os.Executable()
 		if err != nil {
 			t.Fatal(err)
@@ -1035,7 +1035,7 @@ func TestCodexProcessEnvPreservesDaemonPATH(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := "ao"
+	name := "delegient"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
@@ -1044,9 +1044,9 @@ func TestCodexProcessEnvPreservesDaemonPATH(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(context.Background(), copyPath, "-test.run=^TestCodexProcessEnvPreservesDaemonPATH$")
-	cmd.Env = append(os.Environ(), "AO_TEST_CODEX_PATH_PIN=1")
+	cmd.Env = append(os.Environ(), "DELEGIENT_TEST_CODEX_PATH_PIN=1")
 	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("AO-named test process: %v\n%s", err, output)
+		t.Fatalf("Delegient-named test process: %v\n%s", err, output)
 	}
 }
 
@@ -1832,12 +1832,12 @@ func TestCompactionIsAdvertised(t *testing.T) {
 func TestEnvSliceMergesOverTheDaemonEnvironment(t *testing.T) {
 	t.Setenv("HOME", "/Users/someone")
 	t.Setenv("SSH_AUTH_SOCK", "/tmp/agent.sock")
-	t.Setenv("AO_SESSION", "stale-from-the-shell-that-started-the-daemon")
+	t.Setenv("DELEGIENT_SESSION", "stale-from-the-shell-that-started-the-daemon")
 
 	got := map[string]string{}
 	for _, entry := range envSlice(map[string]string{
-		"AO_SESSION": "p1-1",
-		"PATH":       "/pinned/bin:/usr/bin",
+		"DELEGIENT_SESSION": "p1-1",
+		"PATH":              "/pinned/bin:/usr/bin",
 	}) {
 		key, value, _ := strings.Cut(entry, "=")
 		got[key] = value
@@ -1851,8 +1851,8 @@ func TestEnvSliceMergesOverTheDaemonEnvironment(t *testing.T) {
 		t.Errorf("SSH_AUTH_SOCK = %q; without it the agent cannot push over SSH", got["SSH_AUTH_SOCK"])
 	}
 	// AO's overlay wins: a session must not inherit a stale id.
-	if got["AO_SESSION"] != "p1-1" {
-		t.Errorf("AO_SESSION = %q, want the session's own id to win", got["AO_SESSION"])
+	if got["DELEGIENT_SESSION"] != "p1-1" {
+		t.Errorf("DELEGIENT_SESSION = %q, want the session's own id to win", got["DELEGIENT_SESSION"])
 	}
 	if got["PATH"] != "/pinned/bin:/usr/bin" {
 		t.Errorf("PATH = %q, want the HookPATH-pinned value to win", got["PATH"])
@@ -1888,17 +1888,17 @@ func TestReconnectMissingHostNeverLaunchesProvider(t *testing.T) {
 	}
 }
 
-func TestStartAndResumePassAOToolServersInThreadConfig(t *testing.T) {
+func TestStartAndResumePassDelegientToolServersInThreadConfig(t *testing.T) {
 	servers := []ports.ChatMCPServerConfig{{
-		Name: "ao", Type: "stdio", Command: "/opt/ao/bin/ao", Args: []string{"mcp"},
-		Env: map[string]string{"AO_SESSION_ID": "ao-1"},
+		Name: "delegient", Type: "stdio", Command: "/opt/delegient/bin/delegient", Args: []string{"mcp"},
+		Env: map[string]string{"DELEGIENT_SESSION_ID": "ao-1"},
 	}, {
 		Name: "docs", Type: "http", URL: "http://127.0.0.1:9/mcp",
 	}}
 	// Only AO's own server is pre-approved, and given time for a
 	// computer-use batch.
-	want := `{"mcp_servers":{"ao":{"args":["mcp"],"command":"/opt/ao/bin/ao",` +
-		`"default_tools_approval_mode":"approve","env":{"AO_SESSION_ID":"ao-1"},"tool_timeout_sec":150},` +
+	want := `{"mcp_servers":{"delegient":{"args":["mcp"],"command":"/opt/delegient/bin/delegient",` +
+		`"default_tools_approval_mode":"approve","env":{"DELEGIENT_SESSION_ID":"ao-1"},"tool_timeout_sec":150},` +
 		`"docs":{"url":"http://127.0.0.1:9/mcp"}},"model_reasoning_effort":"high"}`
 	for _, method := range []string{"thread/start", "thread/resume"} {
 		t.Run(method, func(t *testing.T) {

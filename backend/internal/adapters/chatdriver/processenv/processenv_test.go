@@ -8,22 +8,22 @@ import (
 
 func TestMergeInheritsDaemonEnvironmentAndAppliesOverlay(t *testing.T) {
 	// Windows has prefix-related names such as PROGRAMFILES and PROGRAMFILES(X86).
-	t.Setenv("AO_PROCESSENV", "prefix")
-	t.Setenv("AO_PROCESSENV(X86)", "related")
-	t.Setenv("AO_PROCESSENV_INHERITED", "parent")
-	t.Setenv("AO_PROCESSENV_REPLACED", "old")
+	t.Setenv("DELEGIENT_PROCESSENV", "prefix")
+	t.Setenv("DELEGIENT_PROCESSENV(X86)", "related")
+	t.Setenv("DELEGIENT_PROCESSENV_INHERITED", "parent")
+	t.Setenv("DELEGIENT_PROCESSENV_REPLACED", "old")
 
 	got := Merge(map[string]string{
-		"AO_PROCESSENV_REPLACED": "new",
-		"AO_PROCESSENV_SESSION":  "session",
+		"DELEGIENT_PROCESSENV_REPLACED": "new",
+		"DELEGIENT_PROCESSENV_SESSION":  "session",
 	})
 	if !slices.IsSorted(got) {
 		t.Fatalf("environment is not sorted: %v", got)
 	}
 	want := map[string]string{
-		"AO_PROCESSENV_INHERITED": "parent",
-		"AO_PROCESSENV_REPLACED":  "new",
-		"AO_PROCESSENV_SESSION":   "session",
+		"DELEGIENT_PROCESSENV_INHERITED": "parent",
+		"DELEGIENT_PROCESSENV_REPLACED":  "new",
+		"DELEGIENT_PROCESSENV_SESSION":   "session",
 	}
 	for _, entry := range got {
 		key, value, ok := strings.Cut(entry, "=")
@@ -56,7 +56,7 @@ func TestMergeWindowsExactPATHWinsConflictingOverlaySpelling(t *testing.T) {
 			}
 		}
 		if !slices.Equal(paths, []string{"PATH=ao-pinned"}) {
-			t.Fatalf("PATH entries = %v, want protected AO PATH", paths)
+			t.Fatalf("PATH entries = %v, want protected Delegient PATH", paths)
 		}
 	}
 }

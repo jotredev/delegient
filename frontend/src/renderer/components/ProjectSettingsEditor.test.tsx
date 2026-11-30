@@ -111,7 +111,7 @@ describe.each([false, true])("shared settings page, Cloud=%s", (cloud) => {
 	it("marks a refused attribution toggle unsaved", async () => {
 		const save = vi.fn().mockRejectedValue(new Error("Save rejected"));
 		const { onSaveState } = setup(cloud, save);
-		await userEvent.click(screen.getByRole("switch", { name: "Credit Orchestrator on commits" }));
+		await userEvent.click(screen.getByRole("switch", { name: "Credit Delegient on commits" }));
 		fireEvent.submit(document.getElementById("project-settings-form")!);
 		await waitFor(() => expect(onSaveState).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "failed", error: "Save rejected" })));
 		expect(save).toHaveBeenCalledWith(expect.objectContaining({ attributionCommitTrailer: false }), expect.any(Object));

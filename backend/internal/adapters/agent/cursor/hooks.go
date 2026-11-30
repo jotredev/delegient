@@ -31,7 +31,7 @@ const (
 	// cursorHookCommandPrefix identifies the hook commands AO owns, so
 	// install skips duplicates and uninstall recognizes AO entries by
 	// prefix without an embedded template to diff against.
-	cursorHookCommandPrefix           = "ao hooks cursor "
+	cursorHookCommandPrefix           = "delegient hooks cursor "
 	cursorLegacyPermissionHookCommand = cursorHookCommandPrefix + "permission-request"
 )
 
@@ -449,7 +449,7 @@ func cursorWorkspaceTrustBase(cfg ports.WorkspaceHookConfig) (string, error) {
 	if strings.TrimSpace(cfg.DataDir) != "" {
 		return cursorDataDir(cfg.DataDir), nil
 	}
-	return "", errors.New("the Orchestrator data dir is required for Cursor workspace trust")
+	return "", errors.New("the Delegient data directory is required for Cursor workspace trust")
 }
 
 func cursorWorkspaceTrustPath(base, workspacePath string) string {

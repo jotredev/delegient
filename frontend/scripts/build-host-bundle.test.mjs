@@ -7,11 +7,11 @@ import { test } from "vitest";
 import { buildHostBundle } from "./build-host-bundle.mjs";
 
 test("headless archive contains the daemon, Claude ACP runtime, and tmux in the expected layout", () => {
-	const root = mkdtempSync(join(tmpdir(), "ao-host-bundle-test-"));
+	const root = mkdtempSync(join(tmpdir(), "delegient-host-bundle-test-"));
 	try {
-		const daemon = join(root, "daemon", "ao");
-		const chatHost = join(root, "daemon", "ao-chat-host");
-		const mcp = join(root, "daemon", "ao-mcp");
+		const daemon = join(root, "daemon", "delegient");
+		const chatHost = join(root, "daemon", "delegient-chat-host");
+		const mcp = join(root, "daemon", "delegient-mcp");
 		const node = join(root, "resources", "acp-runtime", "node", "bin", "node");
 		const adapter = join(root, "resources", "acp-runtime", "node_modules", "@agentclientprotocol", "claude-agent-acp", "dist", "index.js");
 		const tmux = join(root, "tmux", "bin", "tmux");
@@ -24,14 +24,14 @@ test("headless archive contains the daemon, Claude ACP runtime, and tmux in the 
 		mkdirSync(dirname(adapterLink), { recursive: true });
 		symlinkSync("../@agentclientprotocol/claude-agent-acp/dist/index.js", adapterLink);
 		const archive = buildHostBundle({ source: root, platform: "linux", arch: "x64" });
-		assert.equal(archive, join(root, "dist-host", "ao-host-linux-x64.tar.gz"));
+		assert.equal(archive, join(root, "dist-host", "delegient-host-linux-x64.tar.gz"));
 		const extracted = join(root, "extracted");
 		mkdirSync(extracted);
 		execFileSync("tar", ["-xzf", archive, "-C", extracted]);
 		for (const [original, bundled] of [
-			[daemon, "resources/daemon/ao"],
-			[chatHost, "resources/daemon/ao-chat-host"],
-			[mcp, "resources/daemon/ao-mcp"],
+			[daemon, "resources/daemon/delegient"],
+			[chatHost, "resources/daemon/delegient-chat-host"],
+			[mcp, "resources/daemon/delegient-mcp"],
 			[node, "resources/acp-runtime/node/bin/node"],
 			[adapter, "resources/acp-runtime/node_modules/@agentclientprotocol/claude-agent-acp/dist/index.js"],
 			[tmux, "resources/tmux/bin/tmux"],
@@ -39,7 +39,7 @@ test("headless archive contains the daemon, Claude ACP runtime, and tmux in the 
 			assert.equal(readFileSync(join(extracted, bundled), "utf8"), original);
 		}
 		if (process.platform !== "win32") {
-			for (const file of ["daemon/ao", "daemon/ao-chat-host", "daemon/ao-mcp", "acp-runtime/node/bin/node", "tmux/bin/tmux"]) {
+			for (const file of ["daemon/delegient", "daemon/delegient-chat-host", "daemon/delegient-mcp", "acp-runtime/node/bin/node", "tmux/bin/tmux"]) {
 				assert.equal(statSync(join(extracted, "resources", file)).mode & 0o777, 0o755);
 			}
 		}

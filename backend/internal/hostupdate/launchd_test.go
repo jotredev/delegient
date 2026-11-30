@@ -28,7 +28,7 @@ func (f *fakeLaunchctl) run(_ context.Context, name string, args ...string) ([]b
 func launchdUpdater(t *testing.T, f *fakeLaunchctl, version string) *Updater {
 	t.Helper()
 	root := t.TempDir()
-	env := map[string]string{"HOME": "/Users/u", "PATH": "/usr/bin:/bin", "AO_PORT": "3927"}
+	env := map[string]string{"HOME": "/Users/u", "PATH": "/usr/bin:/bin", "DELEGIENT_PORT": "3927"}
 	return &Updater{version: version, kind: kindLaunchd, root: root, run: f.run, getenv: func(name string) string { return env[name] }}
 }
 
@@ -52,7 +52,7 @@ func TestLaunchdStatus(t *testing.T) {
 		if err := os.MkdirAll(filepath.Dir(u.logPath()), 0o700); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(u.logPath(), []byte("Downloading Orchestrator release: v0.15.1\nRelease SHA-256 mismatch.\n\n"), 0o600); err != nil {
+		if err := os.WriteFile(u.logPath(), []byte("Downloading Delegient release: v0.15.1\nRelease SHA-256 mismatch.\n\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
 		got := u.Status(ctx)
@@ -114,7 +114,7 @@ func TestLaunchdStart(t *testing.T) {
 	if err := xml.Unmarshal(data, &doc); err != nil {
 		t.Fatal(err)
 	}
-	wantArgs := []string{"/bin/bash", "-c", launchdRun, "ao-host-update", installerURL, "--upgrade", "--nightly"}
+	wantArgs := []string{"/bin/bash", "-c", launchdRun, "delegient-host-update", installerURL, "--upgrade", "--nightly"}
 	if !slices.Equal(doc.Dict.Array.Strings, wantArgs) {
 		t.Errorf("ProgramArguments = %q", doc.Dict.Array.Strings)
 	}
@@ -125,7 +125,7 @@ func TestLaunchdStart(t *testing.T) {
 	for i, key := range doc.Dict.Env.Keys {
 		env[key] = doc.Dict.Env.Values[i]
 	}
-	if env["HOME"] != "/Users/u" || env["PATH"] != "/usr/bin:/bin" || env["AO_PORT"] != "3927" || env["AO_HOST_INSTALL_DIR"] != u.root {
+	if env["HOME"] != "/Users/u" || env["PATH"] != "/usr/bin:/bin" || env["DELEGIENT_PORT"] != "3927" || env["DELEGIENT_HOST_INSTALL_DIR"] != u.root {
 		t.Errorf("EnvironmentVariables = %v", env)
 	}
 	if plutil, err := exec.LookPath("plutil"); err == nil {

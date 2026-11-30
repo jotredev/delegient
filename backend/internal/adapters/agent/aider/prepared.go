@@ -12,7 +12,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-const aiderPreparationFile = ".aider.chat.history.md.ao-import.json"
+const aiderPreparationFile = ".aider.chat.history.md.delegient-import.json"
 
 type aiderPreparation struct {
 	Source      string `json:"source"`

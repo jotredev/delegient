@@ -85,7 +85,7 @@ func saveModelsDevAuth(ctx context.Context, root, harness, provider, key string)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(root, ".ao-auth-*")
+	tmp, err := os.CreateTemp(root, ".delegient-auth-*")
 	if err != nil {
 		return apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", harness+"'s credential file could not be prepared.")
 	}
@@ -125,7 +125,7 @@ func openCodeV2Credential(provider, key string) (payload []byte, id string) {
 		Label         string `json:"label"`
 		Active        bool   `json:"active"`
 		Value         value  `json:"value"`
-	}{{ID: id, IntegrationID: provider, Label: "AO", Active: true, Value: value{Type: "key", Key: key}}})
+	}{{ID: id, IntegrationID: provider, Label: "Delegient", Active: true, Value: value{Type: "key", Key: key}}})
 	return append(credential, '\n'), id
 }
 

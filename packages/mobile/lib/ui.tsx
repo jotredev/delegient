@@ -132,14 +132,16 @@ export const Dot = memo(function Dot({
 	);
 });
 
-// `mascot.png` is the flat Ruto from assets/brand/ruto.svg, the same artwork as
-// the desktop app's mascot, cropped by scripts/generate-brand-assets.swift. Its
-// dark pupils and edged baton keep it readable on light themes.
+// `mascot.png` is the Delegient robot conductor (helmet, visor, raised baton),
+// the same artwork as the app icon (assets/brand/delegient-icon/, drawn by
+// scripts/generate-brand-assets.py), 256x200. The baton is the amber (#ffb02e)
+// stroke on the left; WAND_TIP_* is its farthest amber pixel from the hand,
+// measured on the PNG (tip pixel 96,29 of 256x200). Remeasure if the PNG changes.
 // Its aspect ratio, as height / width.
 export const MASCOT_ASPECT = 200 / 256;
 // Where the wand tip sits in the artwork, as fractions of its width and height.
-const WAND_TIP_X = 0.942;
-const WAND_TIP_Y = 0.023;
+const WAND_TIP_X = 0.377;
+const WAND_TIP_Y = 0.148;
 const LAMP_DOT = 7;
 const LAMP_HALO = 16;
 
@@ -164,7 +166,7 @@ export function MascotLamp({ status, size = 40 }: { status?: ConnStatus; size?: 
 			style={[s.mascotWrap, { width: size, height }]}
 			accessible
 			accessibilityRole="image"
-			accessibilityLabel={status ? `Orchestrator mascot, ${label}` : "Orchestrator mascot"}
+			accessibilityLabel={status ? `Delegient mascot, ${label}` : "Delegient mascot"}
 		>
 			<Image source={MASCOT} style={{ width: size, height }} resizeMode="contain" />
 			{status ? (

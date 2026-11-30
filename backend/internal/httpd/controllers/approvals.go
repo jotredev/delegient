@@ -65,7 +65,7 @@ func fromAgent(r *http.Request) bool {
 
 func writeFromAgent(w http.ResponseWriter, r *http.Request) {
 	envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "APPROVAL_REQUIRES_USER",
-		"Only the user can answer approval prompts or change approval settings, from the Orchestrator app", nil)
+		"Only the user can answer approval prompts or change approval settings, from the Delegient app", nil)
 }
 
 func (c *ApprovalsController) list(w http.ResponseWriter, r *http.Request) {

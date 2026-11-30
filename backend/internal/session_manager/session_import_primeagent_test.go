@@ -92,7 +92,7 @@ func TestPrimeImportPrelaunchAdoptionAndReopenMakeNoMessengerWrites(t *testing.T
 		"while [ \"$#\" -gt 0 ]; do case \"$1\" in --daemon-socket) socket=$2;; --session-dir) root=$2;; --cwd) workspace=$2;; --fork) source=$2;; *) exit 21;; esac; shift 2; done\n" +
 		"[ \"$socket\" = \"$PRIME_AGENT_DAEMON_SOCKET\" ] && [ \"$socket\" = " + quote(filepath.Join(filepath.Dir(targetRoot), "daemon.sock")) + " ] || exit 21\n" +
 		"[ \"$root\" = \"$PRIME_AGENT_SESSION_DIR\" ] && [ \"$workspace\" = " + quote(workspace) + " ] && [ \"$source\" = " + quote(source) + " ] || exit 22\n" +
-		"case \"$root\" in " + quote(filepath.Join(targetRoot, ".ao-import-attempt-")) + "*) ;; *) exit 22;; esac\n" +
+		"case \"$root\" in " + quote(filepath.Join(targetRoot, ".delegient-import-attempt-")) + "*) ;; *) exit 22;; esac\n" +
 		"cat > \"$root/" + forkID + ".jsonl\" <<'PRIME_SYNTHETIC_NATIVE'\n" +
 		header(forkID, workspace, source) + rows + "PRIME_SYNTHETIC_NATIVE\n" +
 		"printf 'fork\\n' >> " + quote(trace) + "\n"
@@ -115,7 +115,7 @@ func TestPrimeImportPrelaunchAdoptionAndReopenMakeNoMessengerWrites(t *testing.T
 		t.Fatalf("manager did not adopt the prepared native id: %#v", result.Session.Metadata)
 	}
 	target := result.Session.Metadata.ImportSource.ResumeTranscriptPath
-	if result.Session.Metadata.ImportSource.ResumeConfigDir != targetRoot || filepath.Dir(filepath.Dir(target)) != targetRoot || !strings.HasPrefix(filepath.Base(filepath.Dir(target)), ".ao-import-attempt-") || filepath.Base(target) != forkID+".jsonl" {
+	if result.Session.Metadata.ImportSource.ResumeConfigDir != targetRoot || filepath.Dir(filepath.Dir(target)) != targetRoot || !strings.HasPrefix(filepath.Base(filepath.Dir(target)), ".delegient-import-attempt-") || filepath.Base(target) != forkID+".jsonl" {
 		t.Fatalf("prepared fork escaped its owned output directory: %q", target)
 	}
 	if len(agent.restores) != 1 || agent.restores[0].Session.Metadata[ports.MetadataKeyAgentSessionID] != forkID || agent.restores[0].Session.WorkspacePath != workspace {

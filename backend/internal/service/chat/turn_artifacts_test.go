@@ -15,7 +15,7 @@ import (
 
 // The artifacts a turn changed are read from the artifact directory, not from the
 // provider's diff: an agent that writes a file through a shell command and
-// registers it with `ao artifact add` reports no diff at all.
+// registers it with `delegient artifact add` reports no diff at all.
 
 func artifactDirFor(t *testing.T, h *harness) string {
 	t.Helper()

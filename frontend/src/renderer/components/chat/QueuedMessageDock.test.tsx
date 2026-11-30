@@ -404,15 +404,15 @@ describe("QueuedMessageDock excerpt rows", () => {
 });
 
 describe("QueuedMessageDock attachment rows", () => {
-	const shot = ".ao/attachments/attachment-6803746e3bc.png";
-	const notes = ".ao/attachments/attachment-notes.md";
+	const shot = ".delegient/attachments/attachment-6803746e3bc.png";
+	const notes = ".delegient/attachments/attachment-notes.md";
 	const withFiles = (text: string, paths: string[]) =>
 		`${text ? `${text}\n\n` : ""}Attached files (read these files in the workspace):\n${paths.map((path) => `- ${path}`).join("\n")}`;
 	const source = { sessionId: "sess-1", apiBaseUrl: "http://127.0.0.1:3001" };
 	const row = () => screen.getByTestId("queued-message-queued-1");
 	const rowText = () => row().querySelector(".queue-dock-row-text");
 	const fileNames = () => within(row()).getByTestId("queued-message-files");
-	const shotURL = "http://127.0.0.1:3001/api/v1/sessions/sess-1/preview/files/.ao/attachments/attachment-6803746e3bc.png";
+	const shotURL = "http://127.0.0.1:3001/api/v1/sessions/sess-1/preview/files/.delegient/attachments/attachment-6803746e3bc.png";
 
 	it("shows an image-only message as its image, not the reference block", () => {
 		render(<QueuedMessageDock messages={queuedMessages([withFiles("", [shot])])} attachmentSource={source} />);
@@ -449,7 +449,7 @@ describe("QueuedMessageDock attachment rows", () => {
 	});
 
 	it("draws a few images and counts the rest, so the text keeps its room", () => {
-		const shots = Array.from({ length: 6 }, (_, index) => `.ao/attachments/attachment-shot${index}.png`);
+		const shots = Array.from({ length: 6 }, (_, index) => `.delegient/attachments/attachment-shot${index}.png`);
 		render(<QueuedMessageDock messages={queuedMessages([withFiles("all of them", shots)])} attachmentSource={source} />);
 
 		expect(within(row()).getAllByRole("button", { name: /^Open image:/ })).toHaveLength(4);

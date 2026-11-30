@@ -247,7 +247,7 @@ func (s *Service) handoffArtifacts(ctx context.Context, record domain.SessionRec
 }
 
 // SessionHistory returns one page of a session's turns, newest first, with the
-// total number AO holds. It backs `ao session history`, which lets the agent
+// total number AO holds. It backs `delegient session history`, which lets the agent
 // that took over read what the handoff note left out.
 func (s *Service) SessionHistory(ctx context.Context, id domain.SessionID, offset, limit int) ([]domain.HandoffTurn, int, error) {
 	if _, found, err := s.sessions.GetSession(ctx, id); err != nil {

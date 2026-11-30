@@ -648,7 +648,7 @@ func (a fixedBinaryAgent) ResolveBinary(context.Context) (string, error) { retur
 
 // The migration test launches this test binary as the OpenCode ACP provider.
 func TestMain(m *testing.M) {
-	if wantHome := os.Getenv("AO_TEST_OPENCODE_CATALOG_HOME"); wantHome != "" {
+	if wantHome := os.Getenv("DELEGIENT_TEST_OPENCODE_CATALOG_HOME"); wantHome != "" {
 		if len(os.Args) != 2 || os.Args[1] != "acp" || os.Getenv("XDG_DATA_HOME") != wantHome {
 			fmt.Fprintln(os.Stderr, "expected an ACP probe in the migrated data home")
 			os.Exit(1)
@@ -697,7 +697,7 @@ func serveCatalogProbe() error {
 func TestOpenCodeV2CatalogMigratesLegacyStoreEndToEnd(t *testing.T) {
 	parent := t.TempDir()
 	t.Setenv("XDG_DATA_HOME", parent)
-	t.Setenv("AO_TEST_OPENCODE_CATALOG_HOME", filepath.Join(parent, "opencode-v2-home"))
+	t.Setenv("DELEGIENT_TEST_OPENCODE_CATALOG_HOME", filepath.Join(parent, "opencode-v2-home"))
 	legacy := filepath.Join(parent, "opencode")
 	if err := os.MkdirAll(legacy, 0o700); err != nil {
 		t.Fatal(err)
@@ -2964,7 +2964,7 @@ func TestSignInOutsideAOReloadsACatalogThatLoadedEarlierTheSameDay(t *testing.T)
 			return
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("catalog after signing in outside AO = %#v, want model-two without the sign-in warning", got)
+			t.Fatalf("catalog after signing in outside Delegient = %#v, want model-two without the sign-in warning", got)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}

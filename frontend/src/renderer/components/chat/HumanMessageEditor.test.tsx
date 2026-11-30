@@ -86,8 +86,8 @@ describe("HumanMessageEditor", () => {
 		const user = userEvent.setup();
 		const onSend = vi.fn();
 		const onDraftChange = vi.fn();
-		const image = ".ao/attachments/attachment-ab12.png";
-		const file = ".ao/attachments/attachment-cd34.pdf";
+		const image = ".delegient/attachments/attachment-ab12.png";
+		const file = ".delegient/attachments/attachment-cd34.pdf";
 		const block = (paths: string[]) =>
 			`Attached files (read these files in the workspace):\n${paths.map((path) => `- ${path}`).join("\n")}`;
 		render(
@@ -117,7 +117,7 @@ describe("HumanMessageEditor", () => {
 		expect(chips).toHaveTextContent("attachment-cd34.pdf");
 		expect(chips.querySelector("img")).toHaveAttribute(
 			"src",
-			"http://127.0.0.1:3002/api/v1/sessions/session-1/preview/files/.ao/attachments/attachment-ab12.png",
+			"http://127.0.0.1:3002/api/v1/sessions/session-1/preview/files/.delegient/attachments/attachment-ab12.png",
 		);
 		// An edit resends the original image data, so only a path-only file can go.
 		expect(screen.queryByRole("button", { name: "Remove Image 1" })).not.toBeInTheDocument();
@@ -137,7 +137,7 @@ describe("HumanMessageEditor", () => {
 		const onSend = vi.fn();
 		function Harness() {
 			const [text, setText] = useState(
-				"look\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-ab12.png",
+				"look\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-ab12.png",
 			);
 			return (
 				<TooltipProvider>
@@ -165,14 +165,14 @@ describe("HumanMessageEditor", () => {
 		expect(editor).toHaveValue(" a");
 		await user.click(screen.getByRole("button", { name: "Send edited message" }));
 		expect(onSend).toHaveBeenCalledWith(
-			" a\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-ab12.png",
+			" a\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-ab12.png",
 		);
 	});
 
 	it("keeps Send off until the message changes", async () => {
 		const user = userEvent.setup();
 		const onSend = vi.fn();
-		const block = "Attached files (read these files in the workspace):\n- .ao/attachments/attachment-cd34.pdf";
+		const block = "Attached files (read these files in the workspace):\n- .delegient/attachments/attachment-cd34.pdf";
 		render(
 			<TooltipProvider>
 				<HumanMessageEditor
@@ -238,7 +238,7 @@ describe("HumanMessageEditor", () => {
 		render(
 			<TooltipProvider>
 				<HumanMessageEditor
-					text={"look\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-ab12.png\n- .ao/attachments/attachment-cd34.pdf"}
+					text={"look\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-ab12.png\n- .delegient/attachments/attachment-cd34.pdf"}
 					content={[]}
 					sessionId="session-1"
 					apiBaseUrl={null}
@@ -326,7 +326,7 @@ describe("HumanMessageEditor", () => {
 
 	it("keeps attachments outside the fold, where the bubble draws them", () => {
 		vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockReturnValue(900);
-		const text = "a long edited message\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-ab12.png";
+		const text = "a long edited message\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-ab12.png";
 		render(
 			<TooltipProvider>
 				<HumanMessageEditor

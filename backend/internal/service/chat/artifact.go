@@ -20,7 +20,7 @@ import (
 var _ reportsvc.ArtifactRecorder = (*Service)(nil)
 
 // RecordReportedArtifact shows an HTML page a chat agent reported with
-// ao report --artifact in the turn it is running. It is best effort and never
+// delegient report --artifact in the turn it is running. It is best effort and never
 // fails the report: a terminal session, no turn in flight, a reference that is
 // not an HTML file in the session's artifact directory, or any error is only
 // logged.

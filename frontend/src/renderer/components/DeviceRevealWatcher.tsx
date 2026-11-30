@@ -3,8 +3,8 @@ import { deviceRevealStep, type DeviceBaseline } from "../lib/device-reveal";
 import { useSessionDevice } from "./DevicePanel";
 
 /**
- * Opens the Device tab when an agent's `ao device open` gives the session a
- * device while it is on screen, as `ao preview` reveals Browser; entering a
+ * Opens the Device tab when an agent's `delegient device open` gives the session a
+ * device while it is on screen, as `delegient preview` reveals Browser; entering a
  * session that already holds one does not. A component of its own so the lease
  * poll re-renders this, not the whole session view.
  */

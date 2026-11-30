@@ -51,7 +51,7 @@ var openCodeManagedConfigDirs = func() []string {
 //     repository may hold one, or there is no git root to bound the search,
 //     the project layers are unknown;
 //   - v2 also reads the launch worktree's ancestors above its git root (for
-//     example <AO_DATA_DIR>/opencode.json), which discovery cannot see, so for
+//     example <DELEGIENT_DATA_DIR>/opencode.json), which discovery cannot see, so for
 //     v2 the project layers are always unknown;
 //   - the user's OPENCODE_CONFIG is replaced by AO's own file at TUI launch
 //     but kept for ACP sessions, and OPENCODE_CONFIG_DIR's contents are not

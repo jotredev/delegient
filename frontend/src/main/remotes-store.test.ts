@@ -49,7 +49,7 @@ describe("readRemotes", () => {
 });
 
 describe("addRemote", () => {
-	it("creates an isolated AO_DATA_DIR before saving the first host", async () => {
+	it("creates an isolated DELEGIENT_DATA_DIR before saving the first host", async () => {
 		const dir = await mkdtemp(join(tmpdir(), "ao-remotes-isolated-"));
 		const path = join(dir, "data", "remotes.json");
 		await addRemote(path, { hostId: "h_workbox", label: "workbox", url: "http://192.0.2.1:3011", password: "pw" });

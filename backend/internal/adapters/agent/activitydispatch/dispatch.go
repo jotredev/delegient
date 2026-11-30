@@ -1,9 +1,9 @@
 // Package activitydispatch is the single source of truth mapping the agent
-// token in `ao hooks <agent> <event>` onto the function that interprets that
+// token in `delegient hooks <agent> <event>` onto the function that interprets that
 // agent's hook callbacks as an AO activity state.
 //
-// The hidden `ao hooks` CLI command dispatches a live callback through it. Every
-// adapter that installs `ao hooks <tok>` callbacks must have a deriver
+// The hidden `delegient hooks` CLI command dispatches a live callback through it. Every
+// adapter that installs `delegient hooks <tok>` callbacks must have a deriver
 // registered here — otherwise the adapter writes callbacks that nothing on the
 // receiving side understands, so its activity is silently never reported.
 package activitydispatch
@@ -45,7 +45,7 @@ import (
 // activity state. ok=false means the event carries no activity signal.
 type DeriveFunc func(event string, payload []byte) (domain.ActivityState, bool)
 
-// Derivers maps the agent token in `ao hooks <agent> <event>` to its deriver.
+// Derivers maps the agent token in `delegient hooks <agent> <event>` to its deriver.
 // Per-adapter PRs add their tokens here as they land.
 var Derivers = map[string]DeriveFunc{
 	// Adapters that parse hook payloads for finer-grained state keep their own

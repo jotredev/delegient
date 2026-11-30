@@ -50,7 +50,7 @@ var _ ports.StartupInputReadinessSignaler = (*Plugin)(nil)
 func (p *Plugin) FirstSignalProvesInputReady() bool { return true }
 
 // cursorDataDir returns the isolated Cursor profile AO uses for managed Cursor
-// sessions. This keeps Cursor's trust/cache state under AO_DATA_DIR instead of
+// sessions. This keeps Cursor's trust/cache state under DELEGIENT_DATA_DIR instead of
 // the user's normal ~/.cursor profile.
 func cursorDataDir(dataDir string) string {
 	return filepath.Join(dataDir, "cursor")

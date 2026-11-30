@@ -80,7 +80,7 @@ func TestResumeNamespacesRepeatedNativeHistoryByOwnershipScope(t *testing.T) {
 			t.Fatal(err)
 		}
 		if params["lastTurnId"] != "turn-a" {
-			t.Fatalf("AO-scoped ID escaped onto the native wire: %v", params)
+			t.Fatalf("Delegient-scoped ID escaped onto the native wire: %v", params)
 		}
 		again, err := provider.(ports.ChatHistoryReader).ReadHistory(ctx)
 		if err != nil || again[0].ProviderTurnID != turn {

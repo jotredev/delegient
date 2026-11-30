@@ -88,9 +88,9 @@ func (s Spec) AuthStyles() []AuthStyle {
 // launch overrides whose env_key names CodexAPIKeyEnv, so the key itself
 // never appears on a command line.
 const (
-	CodexBaseURLEnv = "AO_CODEX_ENDPOINT_BASE_URL"
-	CodexAPIKeyEnv  = "AO_CODEX_ENDPOINT_API_KEY" //nolint:gosec // G101: an environment variable name, not a credential.
-	CodexModelEnv   = "AO_CODEX_ENDPOINT_MODEL"
+	CodexBaseURLEnv = "DELEGIENT_CODEX_ENDPOINT_BASE_URL"
+	CodexAPIKeyEnv  = "DELEGIENT_CODEX_ENDPOINT_API_KEY" //nolint:gosec // G101: an environment variable name, not a credential.
+	CodexModelEnv   = "DELEGIENT_CODEX_ENDPOINT_MODEL"
 )
 
 // specs is the reviewed registry. Variable names come from each harness's own

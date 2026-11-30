@@ -198,7 +198,7 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.Cha
 func claudeReadOnlySession(cfg acpdriver.LaunchConfig) acpdriver.ReadOnlySession {
 	return acpdriver.ReadOnlySession{
 		Mode:             "default",
-		PermissionPolicy: reviewerPermissionPolicy(strings.TrimSpace(cfg.Env["AO_REVIEW_WORKER_SESSION_ID"])),
+		PermissionPolicy: reviewerPermissionPolicy(strings.TrimSpace(cfg.Env["DELEGIENT_REVIEW_WORKER_SESSION_ID"])),
 	}
 }
 
@@ -610,20 +610,20 @@ func resolveRuntime(ctx context.Context) (runtimeLaunch, error) {
 	if err := ctx.Err(); err != nil {
 		return runtimeLaunch{}, err
 	}
-	if command := strings.TrimSpace(os.Getenv("AO_CLAUDE_ACP_COMMAND")); command != "" {
+	if command := strings.TrimSpace(os.Getenv("DELEGIENT_CLAUDE_ACP_COMMAND")); command != "" {
 		resolved, err := exec.LookPath(command)
 		if err != nil {
-			return runtimeLaunch{}, fmt.Errorf("resolve AO_CLAUDE_ACP_COMMAND %q: %w", command, err)
+			return runtimeLaunch{}, fmt.Errorf("resolve DELEGIENT_CLAUDE_ACP_COMMAND %q: %w", command, err)
 		}
 		return runtimeLaunch{command: resolved}, nil
 	}
 
-	runtimeDir := strings.TrimSpace(os.Getenv("AO_ACP_RUNTIME_DIR"))
+	runtimeDir := strings.TrimSpace(os.Getenv("DELEGIENT_ACP_RUNTIME_DIR"))
 	if runtimeDir == "" {
 		runtimeDir = runtimeDirectoryBesideExecutable()
 	}
 	if runtimeDir == "" {
-		return runtimeLaunch{}, errors.New("the Orchestrator ACP runtime is not installed")
+		return runtimeLaunch{}, errors.New("the Delegient ACP runtime is not installed")
 	}
 	node := filepath.Join(runtimeDir, "node", "bin", "node")
 	if runtime.GOOS == "windows" {

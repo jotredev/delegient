@@ -14,7 +14,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 )
 
-// cuaDaemon serves the computer-use routes `ao mcp` uses. A nil tools body
+// cuaDaemon serves the computer-use routes `delegient mcp` uses. A nil tools body
 // answers agent-tools the way a daemon without Cua Driver does.
 func cuaDaemon(t *testing.T, tools *string, call func(request cuaCallRequest) string) {
 	t.Helper()
@@ -88,7 +88,7 @@ func TestMCPHasNoComputerUseToolsWithoutIt(t *testing.T) {
 // the screenshot itself.
 func TestMCPComputerUseCallReturnsTextAndTheScreenshot(t *testing.T) {
 	t.Setenv(config.EnvComputerUse, "1")
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	shot := filepath.Join(t.TempDir(), "shot.png")
 	if err := os.WriteFile(shot, []byte(pngSignature), 0o600); err != nil {
 		t.Fatal(err)

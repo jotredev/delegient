@@ -11,27 +11,27 @@ import (
 )
 
 func TestMergeWindowsPATHExecutesBundledAO(t *testing.T) {
-	const modeKey = "AO_TEST_WINDOWS_PATH_MODE"
+	const modeKey = "DELEGIENT_TEST_WINDOWS_PATH_MODE"
 	switch os.Getenv(modeKey) {
 	case "identity":
 		exe, err := os.Executable()
 		if err != nil {
 			t.Fatal(err)
 		}
-		fmt.Println("AO_IDENTITY=" + exe)
+		fmt.Println("DELEGIENT_IDENTITY=" + exe)
 		return
 	case "merge":
-		bundle := os.Getenv("AO_TEST_BUNDLE_DIR")
+		bundle := os.Getenv("DELEGIENT_TEST_BUNDLE_DIR")
 		cmd := exec.CommandContext(context.Background(), os.Getenv("ComSpec"), "/d", "/c", "ao.exe", "-test.run=^TestMergeWindowsPATHExecutesBundledAO$")
 		cmd.Dir = t.TempDir()
 		cmd.Env = Merge(map[string]string{
 			"PATH":  bundle + ";" + os.Getenv("Path"),
-			"Path":  os.Getenv("AO_TEST_FOREIGN_DIR") + ";" + os.Getenv("Path"),
+			"Path":  os.Getenv("DELEGIENT_TEST_FOREIGN_DIR") + ";" + os.Getenv("Path"),
 			modeKey: "identity",
 		})
 		output, err := cmd.CombinedOutput()
-		if err != nil || !strings.Contains(strings.ToLower(string(output)), strings.ToLower("AO_IDENTITY="+filepath.Join(bundle, "ao.exe"))) {
-			t.Fatalf("bundled AO identity: %v\n%s", err, output)
+		if err != nil || !strings.Contains(strings.ToLower(string(output)), strings.ToLower("DELEGIENT_IDENTITY="+filepath.Join(bundle, "ao.exe"))) {
+			t.Fatalf("bundled Delegient identity: %v\n%s", err, output)
 		}
 		return
 	}
@@ -57,7 +57,7 @@ func TestMergeWindowsPATHExecutesBundledAO(t *testing.T) {
 			cmd.Env = append(cmd.Env, entry)
 		}
 	}
-	cmd.Env = append(cmd.Env, "Path="+foreign+";"+os.Getenv("PATH"), modeKey+"=merge", "AO_TEST_BUNDLE_DIR="+bundle, "AO_TEST_FOREIGN_DIR="+foreign)
+	cmd.Env = append(cmd.Env, "Path="+foreign+";"+os.Getenv("PATH"), modeKey+"=merge", "DELEGIENT_TEST_BUNDLE_DIR="+bundle, "DELEGIENT_TEST_FOREIGN_DIR="+foreign)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("mixed-case environment process: %v\n%s", err, output)
 	}

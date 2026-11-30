@@ -274,8 +274,8 @@ func newProjectAddCommand(ctx *commandContext) *cobra.Command {
 		Long: "Register a local git repo as a project so sessions can be spawned in it.\n\n" +
 			"The path must be an existing git repository on disk. With --as-workspace, " +
 			"the path may be a parent folder containing direct child git repositories; " +
-			"Orchestrator initializes/adopts the parent as the root repo and gitignores children.\n\n" +
-			"A repository with no remote needs --default-branch: Orchestrator does not " +
+			"Delegient initializes/adopts the parent as the root repo and gitignores children.\n\n" +
+			"A repository with no remote needs --default-branch: Delegient does not " +
 			"take a default from the checked-out branch.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -307,7 +307,7 @@ func newProjectAddCommand(ctx *commandContext) *cobra.Command {
 			// branch. With an origin remote the daemon still resolves one from
 			// the live remote at spawn; without one, nothing can.
 			if res.Project.DefaultBranch == "auto" && res.Project.Repo == "" {
-				_, err := fmt.Fprintf(cmd.ErrOrStderr(), "warning: this repository has no origin remote and no default branch could be resolved, so sessions may fail to start; set one with `ao project set-config %s --default-branch <branch>`\n", res.Project.ID)
+				_, err := fmt.Fprintf(cmd.ErrOrStderr(), "warning: this repository has no origin remote and no default branch could be resolved, so sessions may fail to start; set one with `delegient project set-config %s --default-branch <branch>`\n", res.Project.ID)
 				return err
 			}
 			return nil
@@ -382,7 +382,7 @@ func newProjectSetConfigCommand(ctx *commandContext) *cobra.Command {
 	f.StringArrayVar(&opts.symlink, "symlink", nil, "Repo-relative path to symlink into workspaces (repeatable)")
 	f.StringArrayVar(&opts.postCreate, "post-create", nil, "Command to run after workspace creation (repeatable)")
 	f.StringArrayVar(&opts.preRemove, "pre-remove", nil, "Command to run before workspace removal (repeatable)")
-	f.BoolVar(&opts.trackerIntake, "tracker-intake", false, "Opt this project into issue intake (GitHub or GitLab; provider inferred from git origin). Inert unless the daemon also has AO_TRACKER_INTAKE=on")
+	f.BoolVar(&opts.trackerIntake, "tracker-intake", false, "Opt this project into issue intake (GitHub or GitLab; provider inferred from git origin). Inert unless the daemon also has DELEGIENT_TRACKER_INTAKE=on")
 	f.StringVar(&opts.trackerRepo, "tracker-repo", "", "Provider-native repo for issue intake (owner/repo or group/subgroup/repo; default: derive from git origin)")
 	f.StringVar(&opts.trackerAssignee, "tracker-assignee", "", "Issue assignee required for intake eligibility")
 	f.StringArrayVar(&opts.reviewers, "reviewer", nil, "Reviewer harness that reviews worker PRs (repeatable; e.g. claude-code)")
@@ -577,7 +577,7 @@ func writeProjectList(cmd *cobra.Command, projects []projectSummary) error {
 		if _, err := fmt.Fprintln(out, "No projects registered."); err != nil {
 			return err
 		}
-		_, err := fmt.Fprintln(out, "Run `ao project add --path <path>` to register one.")
+		_, err := fmt.Fprintln(out, "Run `delegient project add --path <path>` to register one.")
 		return err
 	}
 

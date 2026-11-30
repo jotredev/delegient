@@ -18,32 +18,32 @@ import (
 )
 
 func TestBuildServiceSpec(t *testing.T) {
-	env := map[string]string{"PATH": "/usr/bin", "HOME": "/h", "SECRET": "x", "AO_TELEMETRY_REMOTE": "off"}
-	spec, err := buildServiceSpec("darwin", "/h", "/opt/ao", env, 4000, "")
+	env := map[string]string{"PATH": "/usr/bin", "HOME": "/h", "SECRET": "x", "DELEGIENT_TELEMETRY_REMOTE": "off"}
+	spec, err := buildServiceSpec("darwin", "/h", "/opt/delegient", env, 4000, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec.Manager != "launchd" || spec.Name != "dev.agent-orchestrator.serve" || spec.File != filepath.Join("/h", "Library", "LaunchAgents", "dev.agent-orchestrator.serve.plist") {
+	if spec.Manager != "launchd" || spec.Name != "dev.delegient.serve" || spec.File != filepath.Join("/h", "Library", "LaunchAgents", "dev.delegient.serve.plist") {
 		t.Fatalf("darwin spec = %#v", spec)
 	}
-	if strings.Join(spec.Args, " ") != "/opt/ao serve --foreground --port 4000" {
+	if strings.Join(spec.Args, " ") != "/opt/delegient serve --foreground --port 4000" {
 		t.Fatalf("args = %v", spec.Args)
 	}
 	if spec.Env["HOME"] != "/h" {
 		t.Fatalf("service env lacks HOME, so launchd would run with another home: %v", spec.Env)
 	}
-	if spec.Env["PATH"] != "/usr/bin" || spec.Env["AO_TELEMETRY_REMOTE"] != "off" {
+	if spec.Env["PATH"] != "/usr/bin" || spec.Env["DELEGIENT_TELEMETRY_REMOTE"] != "off" {
 		t.Fatalf("service env lost PATH or the analytics choice: %v", spec.Env)
 	}
 	if _, ok := spec.Env["SECRET"]; ok {
 		t.Fatalf("service env carried an unrelated variable: %v", spec.Env)
 	}
 
-	spec, err = buildServiceSpec("linux", "/h", "/opt/ao", map[string]string{"AO_DATA_DIR": "/sandbox/data"}, 0, "/sandbox/data\x00")
+	spec, err = buildServiceSpec("linux", "/h", "/opt/ao", map[string]string{"DELEGIENT_DATA_DIR": "/sandbox/data"}, 0, "/sandbox/data\x00")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec.Manager != "systemd" || !strings.HasPrefix(spec.Name, "agent-orchestrator-serve-") || filepath.Dir(spec.File) != filepath.Join("/h", ".config", "systemd", "user") {
+	if spec.Manager != "systemd" || !strings.HasPrefix(spec.Name, "delegient-serve-") || filepath.Dir(spec.File) != filepath.Join("/h", ".config", "systemd", "user") {
 		t.Fatalf("linux spec for a custom data dir = %#v", spec)
 	}
 
@@ -52,7 +52,7 @@ func TestBuildServiceSpec(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if spec.File != filepath.Join(xdg, "systemd", "user", "agent-orchestrator-serve.service") {
+	if spec.File != filepath.Join(xdg, "systemd", "user", "delegient-serve.service") {
 		t.Fatalf("XDG_CONFIG_HOME ignored: %s", spec.File)
 	}
 
@@ -62,7 +62,7 @@ func TestBuildServiceSpec(t *testing.T) {
 }
 
 func TestRenderServiceFilesEscapeValues(t *testing.T) {
-	spec := serviceSpec{Name: "dev.agent-orchestrator.serve", Args: []string{"/Apps/A & B/ao", "serve", "--foreground"}, Env: map[string]string{"PATH": `/a:/b"c%d$e`}}
+	spec := serviceSpec{Name: "dev.delegient.serve", Args: []string{"/Apps/A & B/ao", "serve", "--foreground"}, Env: map[string]string{"PATH": `/a:/b"c%d$e`}}
 	plist := renderLaunchdPlist(spec)
 	for _, want := range []string{serviceMarker, "<string>/Apps/A &amp; B/ao</string>", "<key>SuccessfulExit</key>\n\t\t<false/>", "<key>RunAtLoad</key>\n\t<true/>", "<key>AbandonProcessGroup</key>\n\t<true/>"} {
 		if !strings.Contains(plist, want) {
@@ -93,7 +93,7 @@ func serviceTestDeps(calls *[]serviceCall, fail map[string]bool) Deps {
 	now := time.Unix(1000, 0)
 	bootedOut := map[string]bool{}
 	return Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(int) bool { return false },
 		// A dead PID is dead: the Linux hidden-PID fallback would otherwise
 		// find a fake daemon whose run file a test removed.
@@ -157,14 +157,14 @@ func TestServiceLaunchdInstallStatusUninstall(t *testing.T) {
 	if err := json.Unmarshal([]byte(out), &st); err != nil {
 		t.Fatalf("decode: %v\n%s", err, out)
 	}
-	if !st.Installed || !st.Loaded || st.Manager != "launchd" || !strings.HasPrefix(st.Name, "dev.agent-orchestrator.serve-") {
+	if !st.Installed || !st.Loaded || st.Manager != "launchd" || !strings.HasPrefix(st.Name, "dev.delegient.serve-") {
 		t.Fatalf("install status = %#v", st)
 	}
 	data, err := os.ReadFile(st.File)
 	if err != nil {
 		t.Fatal(err)
 	}
-	exe, _ := filepath.Abs("/opt/ao/bin/ao") // a native path on every OS
+	exe, _ := filepath.Abs("/opt/ao/bin/delegient") // a native path on every OS
 	if !strings.Contains(string(data), "<string>"+xmlEscape(exe)+"</string>") {
 		t.Fatalf("plist does not run this ao:\n%s", data)
 	}
@@ -260,7 +260,7 @@ func TestServiceLeavesForeignFileAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sub := range []string{"install", "uninstall"} {
-		if _, _, err := executeCLI(t, deps, "service", sub, "--json"); err == nil || !strings.Contains(err.Error(), "not written by `ao service install`") {
+		if _, _, err := executeCLI(t, deps, "service", sub, "--json"); err == nil || !strings.Contains(err.Error(), "not written by `delegient service install`") {
 			t.Fatalf("%s err = %v, want refusal", sub, err)
 		}
 	}
@@ -371,7 +371,7 @@ func TestServiceSystemdRollbackKeepsUnitWhenDisableFails(t *testing.T) {
 	var calls []serviceCall
 	deps := serviceTestDeps(&calls, map[string]bool{"systemctl --user restart": true, "systemctl --user disable": true})
 	_, _, err := executeCLI(t, deps, "service", "install", "--no-wait")
-	if err == nil || !strings.Contains(err.Error(), "kept for `ao service uninstall`") {
+	if err == nil || !strings.Contains(err.Error(), "kept for `delegient service uninstall`") {
 		t.Fatalf("err = %v, want the kept-unit rollback error", err)
 	}
 	spec, err := (&commandContext{deps: deps.withDefaults()}).currentServiceSpec(0)
@@ -396,7 +396,7 @@ func TestServiceLaunchdReinstallWaitsForBootout(t *testing.T) {
 	var log []string
 	now := time.Unix(1000, 0)
 	deps := Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(int) bool { return false },
 		Now:          func() time.Time { return now },
 		Sleep:        func(d time.Duration) { now = now.Add(d) },
@@ -537,7 +537,7 @@ func systemdDeps(t *testing.T, outputs map[string]string, fails map[string]bool)
 	now := time.Unix(1000, 0)
 	return Deps{
 		PIDMayBeHidden: func() bool { return false },
-		Executable:     func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:     func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive:   func(int) bool { return false },
 		Now:            func() time.Time { return now },
 		Sleep:          func(d time.Duration) { now = now.Add(d) },
@@ -659,7 +659,7 @@ func writeSelfHostedService(t *testing.T, agents, dataDir string) string {
 	return writeSelfHostedServiceWord(t, agents, word)
 }
 
-// writeSelfHostedServiceWord writes the runner's AO_DATA_DIR word exactly as
+// writeSelfHostedServiceWord writes the runner's DELEGIENT_DATA_DIR word exactly as
 // given, for a caller that already has printf %q output.
 func writeSelfHostedServiceWord(t *testing.T, agents, dataDirWord string) string {
 	t.Helper()
@@ -674,9 +674,9 @@ func writeSelfHostedServiceWord(t *testing.T, agents, dataDirWord string) string
 	runner := filepath.Join(dir, "run-daemon.sh")
 	body := "#!/usr/bin/env bash\nexport PATH=/usr/bin\n"
 	if dataDirWord != "" {
-		body += "export AO_DATA_DIR=" + dataDirWord + "\n"
+		body += "export DELEGIENT_DATA_DIR=" + dataDirWord + "\n"
 	}
-	if err := os.WriteFile(runner, []byte(body+"exec /x/ao daemon\n"), 0o700); err != nil {
+	if err := os.WriteFile(runner, []byte(body+"exec /x/delegient daemon\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(agents, 0o700); err != nil {
@@ -899,16 +899,16 @@ func TestServiceInstallFailsWhenAttachedServeExits(t *testing.T) {
 
 func TestShellUnquoteDecodesPrintfQ(t *testing.T) {
 	for in, want := range map[string]string{
-		`/srv/ao/data`:        "/srv/ao/data",
-		`/srv/ao\$state`:      "/srv/ao$state",
-		`/opt/AO\ Host/data`:  "/opt/AO Host/data",
-		`'/opt/AO Host/data'`: "/opt/AO Host/data",
-		`"/srv/ao\$x \"q\""`:  `/srv/ao$x "q"`,
-		`$'/srv/a\nb'`:        "/srv/a\nb",
-		`/srv/it\'s`:          "/srv/it's",
-		`$'/srv/caf\303\251'`: "/srv/café",
-		`/srv/ao\ `:           "/srv/ao ",
-		`$'/srv/\x41é\t'`:     "/srv/Aé\t",
+		`/srv/ao/data`:               "/srv/ao/data",
+		`/srv/ao\$state`:             "/srv/ao$state",
+		`/opt/Delegient\ Host/data`:  "/opt/Delegient Host/data",
+		`'/opt/Delegient Host/data'`: "/opt/Delegient Host/data",
+		`"/srv/ao\$x \"q\""`:         `/srv/ao$x "q"`,
+		`$'/srv/a\nb'`:               "/srv/a\nb",
+		`/srv/it\'s`:                 "/srv/it's",
+		`$'/srv/caf\303\251'`:        "/srv/café",
+		`/srv/ao\ `:                  "/srv/ao ",
+		`$'/srv/\x41é\t'`:            "/srv/Aé\t",
 	} {
 		if got := shellUnquote(in); got != want {
 			t.Errorf("shellUnquote(%q) = %q, want %q", in, got, want)
@@ -928,7 +928,7 @@ func TestServiceInstallRefusesSelfHostedWithShellQuotedDataDir(t *testing.T) {
 	}
 	setConfigEnv(t)
 	dataDir := filepath.Join(t.TempDir(), "ao $state x", "data")
-	t.Setenv("AO_DATA_DIR", dataDir)
+	t.Setenv("DELEGIENT_DATA_DIR", dataDir)
 	setServiceHome(t)
 	old := serviceGOOS
 	serviceGOOS = "darwin"
@@ -983,9 +983,9 @@ func TestServiceInstallRefusesBootingDaemonOfAnotherDataDir(t *testing.T) {
 	old := serviceGOOS
 	serviceGOOS = "darwin"
 	t.Cleanup(func() { serviceGOOS = old })
-	t.Setenv("AO_DATA_DIR", t.TempDir()) // the daemon below reports this one
+	t.Setenv("DELEGIENT_DATA_DIR", t.TempDir()) // the daemon below reports this one
 	srv := fakeBootingDaemon(t, 4242)
-	t.Setenv("AO_DATA_DIR", cfg.dataDir)
+	t.Setenv("DELEGIENT_DATA_DIR", cfg.dataDir)
 	if err := runfile.Write(cfg.runFile, runfile.Info{PID: 4242, Port: serverPort(t, srv.URL), StartedAt: time.Unix(100, 0).UTC()}); err != nil {
 		t.Fatal(err)
 	}
@@ -1043,7 +1043,7 @@ func TestServiceSystemdRefusesDollarInBinaryPath(t *testing.T) {
 	t.Cleanup(func() { serviceGOOS = old })
 	var calls []serviceCall
 	deps := serviceTestDeps(&calls, nil)
-	deps.Executable = func() (string, error) { return "/opt/AO$dev/ao", nil }
+	deps.Executable = func() (string, error) { return "/opt/Delegient$dev/ao", nil }
 	_, _, err := executeCLI(t, deps, "service", "install", "--no-wait")
 	if err == nil || !strings.Contains(err.Error(), "contains a $") {
 		t.Fatalf("err = %v, want a refusal for $ in the binary path", err)
@@ -1149,7 +1149,7 @@ func TestServiceSystemdFindsSelfHostedUnitOutsideXDG(t *testing.T) {
 	t.Cleanup(func() { serviceGOOS = old })
 	home, _ := os.UserHomeDir()
 	runner := filepath.Join(t.TempDir(), "run-daemon.sh")
-	if err := os.WriteFile(runner, []byte("#!/usr/bin/env bash\nexport AO_DATA_DIR="+shellQuote(cfg.dataDir)+"\nexec /x/ao daemon\n"), 0o700); err != nil {
+	if err := os.WriteFile(runner, []byte("#!/usr/bin/env bash\nexport DELEGIENT_DATA_DIR="+shellQuote(cfg.dataDir)+"\nexec /x/delegient daemon\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	unitDir := filepath.Join(home, ".config", "systemd", "user")
@@ -1261,8 +1261,8 @@ func TestServiceNameForDefaultAndSymlinkedPaths(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	var calls []serviceCall
 	c := &commandContext{deps: serviceTestDeps(&calls, nil).withDefaults()}
-	t.Setenv("AO_DATA_DIR", filepath.Join(home, ".ao", "data"))
-	t.Setenv("AO_RUN_FILE", filepath.Join(home, ".ao", "running.json"))
+	t.Setenv("DELEGIENT_DATA_DIR", filepath.Join(home, ".delegient", "data"))
+	t.Setenv("DELEGIENT_RUN_FILE", filepath.Join(home, ".delegient", "running.json"))
 	spec, err := c.currentServiceSpec(0)
 	if err != nil {
 		t.Fatal(err)
@@ -1270,9 +1270,9 @@ func TestServiceNameForDefaultAndSymlinkedPaths(t *testing.T) {
 	if spec.Name != serviceLaunchdLabel {
 		t.Fatalf("default paths gave %q, want the main %q", spec.Name, serviceLaunchdLabel)
 	}
-	// The explicit override stays: AO_DATA_DIR also moves the state dir.
-	if spec.Env["AO_DATA_DIR"] != canonicalPath(filepath.Join(home, ".ao", "data")) {
-		t.Fatalf("explicit default AO_DATA_DIR dropped from the unit: %v", spec.Env)
+	// The explicit override stays: DELEGIENT_DATA_DIR also moves the state dir.
+	if spec.Env["DELEGIENT_DATA_DIR"] != canonicalPath(filepath.Join(home, ".delegient", "data")) {
+		t.Fatalf("explicit default DELEGIENT_DATA_DIR dropped from the unit: %v", spec.Env)
 	}
 	if runtime.GOOS == "windows" {
 		return
@@ -1285,10 +1285,10 @@ func TestServiceNameForDefaultAndSymlinkedPaths(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_RUN_FILE", "")
-	t.Setenv("AO_DATA_DIR", target)
+	t.Setenv("DELEGIENT_RUN_FILE", "")
+	t.Setenv("DELEGIENT_DATA_DIR", target)
 	a, _ := c.currentServiceSpec(0)
-	t.Setenv("AO_DATA_DIR", link)
+	t.Setenv("DELEGIENT_DATA_DIR", link)
 	b, _ := c.currentServiceSpec(0)
 	if a.Name != b.Name || a.Name == serviceLaunchdLabel {
 		t.Fatalf("one data dir via a symlink gave %q and %q", a.Name, b.Name)
@@ -1311,7 +1311,7 @@ func TestServiceInstallRefusesDaemonWithUnknownDataDir(t *testing.T) {
 	deps.ProcessAlive = func(pid int) bool { return pid == 4242 }
 	_, _, err := executeCLI(t, deps, "service", "install", "--no-wait")
 	if err == nil || !strings.Contains(err.Error(), "does not report its data dir") {
-		t.Fatalf("err = %v, want the same refusal as ao serve", err)
+		t.Fatalf("err = %v, want the same refusal as delegient serve", err)
 	}
 }
 
@@ -1347,7 +1347,7 @@ func TestServiceSelfHostedRunnerWithXMLEscapesAndTrailingSpace(t *testing.T) {
 	}
 	setConfigEnv(t)
 	dataDir := filepath.Join(t.TempDir(), "ao ")
-	t.Setenv("AO_DATA_DIR", dataDir)
+	t.Setenv("DELEGIENT_DATA_DIR", dataDir)
 	setServiceHome(t)
 	old := serviceGOOS
 	serviceGOOS = "darwin"
@@ -1358,13 +1358,13 @@ func TestServiceSelfHostedRunnerWithXMLEscapesAndTrailingSpace(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(t.TempDir(), "AO & Host")
+	dir := filepath.Join(t.TempDir(), "Delegient & Host")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	runner := filepath.Join(dir, "run-daemon.sh")
 	escapedDir := strings.ReplaceAll(dataDir, " ", `\ `)
-	if err := os.WriteFile(runner, []byte("#!/usr/bin/env bash\nexport AO_DATA_DIR="+escapedDir+"\nexec /x/ao daemon\n"), 0o700); err != nil {
+	if err := os.WriteFile(runner, []byte("#!/usr/bin/env bash\nexport DELEGIENT_DATA_DIR="+escapedDir+"\nexec /x/delegient daemon\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	agents := filepath.Dir(spec.File)
@@ -1524,7 +1524,7 @@ func TestServiceInstallRefusesDanglingSymlink(t *testing.T) {
 	if err := os.Symlink(filepath.Join(t.TempDir(), "unmounted", "x.plist"), spec.File); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := executeCLI(t, deps, "service", "install", "--no-wait"); err == nil || !strings.Contains(err.Error(), "not written by `ao service install`") {
+	if _, _, err := executeCLI(t, deps, "service", "install", "--no-wait"); err == nil || !strings.Contains(err.Error(), "not written by `delegient service install`") {
 		t.Fatalf("err = %v, want the dangling symlink left alone", err)
 	}
 	if fi, err := os.Lstat(spec.File); err != nil || fi.Mode()&os.ModeSymlink == 0 {
@@ -1540,7 +1540,7 @@ func TestServiceSystemdRefusesUnitElsewhere(t *testing.T) {
 	old := serviceGOOS
 	serviceGOOS = "linux"
 	t.Cleanup(func() { serviceGOOS = old })
-	deps := systemdDeps(t, map[string]string{"systemctl --user show": "/etc/systemd/user/agent-orchestrator-serve.service\n"}, nil)
+	deps := systemdDeps(t, map[string]string{"systemctl --user show": "/etc/systemd/user/delegient-serve.service\n"}, nil)
 	_, _, err := executeCLI(t, deps, "service", "install", "--no-wait")
 	if err == nil || !strings.Contains(err.Error(), "already exists at /etc/systemd/user/") {
 		t.Fatalf("err = %v, want a refusal for the unit elsewhere", err)
@@ -1648,7 +1648,7 @@ func TestServiceLaunchdUninstallHonoursCancellation(t *testing.T) {
 	}
 }
 
-// With AO_RUN_FILE behind a symlink, install looks for the serve's marker
+// With DELEGIENT_RUN_FILE behind a symlink, install looks for the serve's marker
 // beside the canonical run file, where the service's serve writes it.
 func TestServiceInstallFindsMarkerBesideCanonicalRunFile(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -1665,7 +1665,7 @@ func TestServiceInstallFindsMarkerBesideCanonicalRunFile(t *testing.T) {
 	if err := os.Symlink(filepath.Join(realDir, "running.json"), link); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_RUN_FILE", link)
+	t.Setenv("DELEGIENT_RUN_FILE", link)
 	srv := fakeServeDaemon(t, 4242)
 	if err := runfile.Write(filepath.Join(realDir, "running.json"), runfile.Info{PID: 4242, Port: serverPort(t, srv.URL), StartedAt: time.Unix(100, 0).UTC()}); err != nil {
 		t.Fatal(err)

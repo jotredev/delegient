@@ -22,7 +22,7 @@ import (
 // Release builds stamp the desktop's VITE_WORKOS_CLIENT_ID here (see
 // frontend/scripts/build-daemon.mjs) so the CLI signs in to the same WorkOS
 // environment, and so the same AO account, as the desktop it ships with.
-// AO_WORKOS_CLIENT_ID overrides it at run time.
+// DELEGIENT_WORKOS_CLIENT_ID overrides it at run time.
 var defaultWorkOSClientID = "client_01KZ3VRKC374HS91XGRDPT3671"
 
 // workOSAPIBase is a variable so tests can point it at a fake.
@@ -49,7 +49,7 @@ type accountHostDirectory struct {
 
 // errTunnelNotReady means the wait ran out before the daemon reported an
 // address; the tunnel may still come up.
-var errTunnelNotReady = errors.New("the tunnel address is not ready; run `ao remote-host status`")
+var errTunnelNotReady = errors.New("the tunnel address is not ready; run `delegient remote-host status`")
 
 type workOSDeviceAuthorization struct {
 	DeviceCode              string `json:"device_code"`
@@ -80,8 +80,8 @@ func newRemoteHostLinkCommand(ctx *commandContext) *cobra.Command {
 	var noQR bool
 	cmd := &cobra.Command{
 		Use:   "link",
-		Short: "Link this machine to your Orchestrator account by signing in from another device",
-		Long: "Link this machine to your Orchestrator account by signing in from another device.\n\n" +
+		Short: "Link this machine to your Delegient account by signing in from another device",
+		Long: "Link this machine to your Delegient account by signing in from another device.\n\n" +
 			"Open the printed link on any device, or scan its QR code with your phone, and sign in.\n" +
 			"This machine then appears on every desktop and phone signed in to that account,\n" +
 			"with no address or password to copy. Remote access is turned on if it is off.",
@@ -106,7 +106,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 	}
 	cloudBase := strings.TrimRight(settings.CloudControlPlaneURL, "/")
 	if cloudBase == "" {
-		return errors.New("no Orchestrator Cloud connection is configured on this machine")
+		return errors.New("no Delegient Cloud connection is configured on this machine")
 	}
 
 	// Nothing on this machine changes until the sign-in succeeds, so a
@@ -127,7 +127,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 		}
 	}
 	if status.Password == "" || status.HostID == "" {
-		return errors.New("remote access did not start; run `ao remote-host status`")
+		return errors.New("remote access did not start; run `delegient remote-host status`")
 	}
 	// The account's devices reach the machine through its tunnel; this starts
 	// one on a listener that was LAN-only, as `enable --tunnel` does.
@@ -137,7 +137,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 	client := &http.Client{Timeout: 30 * time.Second}
 	var directory accountHostDirectory
 	if err := cloudJSON(ctx, client, http.MethodGet, cloudBase+"/api/cloud/v1/me/hosts", session.AccessToken, nil, &directory); err != nil {
-		return fmt.Errorf("read your Orchestrator account's machines: %w", err)
+		return fmt.Errorf("read your Delegient account's machines: %w", err)
 	}
 	listedLabel, listedToken := "", ""
 	for _, host := range directory.Hosts {
@@ -192,7 +192,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 		err = cloudJSON(ctx, putClient, http.MethodPut, put, session.AccessToken, registration, nil)
 	}
 	if err != nil {
-		return fmt.Errorf("add this machine to your Orchestrator account: %w; run `ao remote-host link` again", err)
+		return fmt.Errorf("add this machine to your Delegient account: %w; run `delegient remote-host link` again", err)
 	}
 	message := fmt.Sprintf("Linked %q to %s.\n", label, session.User.Email)
 	if listedToken == issued.Token && listedLabel == label {
@@ -209,7 +209,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 	}
 	address, err := c.waitForTunnelAddress(ctx, directory.FixedAddresses && registration["url"] == "")
 	if errors.Is(err, errTunnelNotReady) {
-		_, err = fmt.Fprintln(out, "The address is not ready yet; run `ao remote-host status` in a minute.")
+		_, err = fmt.Fprintln(out, "The address is not ready yet; run `delegient remote-host status` in a minute.")
 		return err
 	}
 	if err != nil {
@@ -252,7 +252,7 @@ func (c *commandContext) waitForTunnelAddress(ctx context.Context, fixed bool) (
 			}
 		}
 		if !status.Tunnel.Supported && !status.Tunnel.Installing {
-			return "", errors.New("tunnel unavailable: install cloudflared, then rerun `ao remote-host link`")
+			return "", errors.New("tunnel unavailable: install cloudflared, then rerun `delegient remote-host link`")
 		}
 		if !c.deps.Now().Before(deadline) {
 			return "", errTunnelNotReady
@@ -264,7 +264,7 @@ func (c *commandContext) waitForTunnelAddress(ctx context.Context, fixed bool) (
 // signInWithDeviceCode runs WorkOS's device authorization flow: the user
 // approves the printed code on any signed-in browser or phone.
 func (c *commandContext) signInWithDeviceCode(ctx context.Context, out io.Writer, showQR bool) (workOSDeviceSession, error) {
-	clientID := strings.TrimSpace(os.Getenv("AO_WORKOS_CLIENT_ID"))
+	clientID := strings.TrimSpace(os.Getenv("DELEGIENT_WORKOS_CLIENT_ID"))
 	if clientID == "" {
 		clientID = defaultWorkOSClientID
 	}
@@ -278,7 +278,7 @@ func (c *commandContext) signInWithDeviceCode(ctx context.Context, out io.Writer
 	if link == "" {
 		link = device.VerificationURI
 	}
-	if _, err := fmt.Fprintf(out, "\nTo link this machine to your Orchestrator account, open this link on any device and sign in:\n\n  %s\n\n", link); err != nil {
+	if _, err := fmt.Fprintf(out, "\nTo link this machine to your Delegient account, open this link on any device and sign in:\n\n  %s\n\n", link); err != nil {
 		return workOSDeviceSession{}, err
 	}
 	if showQR {
@@ -322,14 +322,14 @@ func (c *commandContext) signInWithDeviceCode(ctx context.Context, out io.Writer
 		case session.Error == "access_denied":
 			return workOSDeviceSession{}, errors.New("sign-in was declined")
 		case session.Error == "expired_token":
-			return workOSDeviceSession{}, errors.New("the sign-in link expired; run `ao remote-host link` again")
+			return workOSDeviceSession{}, errors.New("the sign-in link expired; run `delegient remote-host link` again")
 		case err != nil && session.Error == "":
 			// A dropped connection is retried until the code expires.
 		default:
 			return workOSDeviceSession{}, fmt.Errorf("sign-in failed: %s", session.Error)
 		}
 		if !c.deps.Now().Before(expires) {
-			return workOSDeviceSession{}, errors.New("the sign-in link expired; run `ao remote-host link` again")
+			return workOSDeviceSession{}, errors.New("the sign-in link expired; run `delegient remote-host link` again")
 		}
 	}
 }
@@ -368,9 +368,9 @@ type cloudError struct {
 
 func (e *cloudError) Error() string {
 	if e.code != "" {
-		return fmt.Sprintf("Orchestrator Cloud answered %d (%s)", e.status, e.code)
+		return fmt.Sprintf("Delegient Cloud answered %d (%s)", e.status, e.code)
 	}
-	return fmt.Sprintf("Orchestrator Cloud answered %d", e.status)
+	return fmt.Sprintf("Delegient Cloud answered %d", e.status)
 }
 
 func cloudJSON(ctx context.Context, client *http.Client, method, target, bearer string, body, out any) error {

@@ -1,19 +1,23 @@
 import { createInstance, type BackendModule, type i18n } from "i18next";
 import { initReactI18next } from "react-i18next";
-import { APP_LOCALES, DEFAULT_LOCALE, type AppLocale } from "./locales";
-import { enMessages } from "./messages";
+import { APP_LOCALES, DEFAULT_LOCALE, FALLBACK_LOCALE, type AppLocale } from "./locales";
+import { enMessages, esStartupMessages } from "./messages";
 
 export type TranslationCatalogs = Record<AppLocale, Record<string, string | string[]>>;
 
 type Catalog = Record<string, string | string[]>;
 
-// One lazy chunk per locale. English ships in the startup bundle as the
-// fallback; the rest load only when the user's saved locale asks for them.
-const localeLoaders: Record<Exclude<AppLocale, "en">, () => Promise<{ default: Catalog }>> = {
+// English (fallback) and Spanish (default UI language) ship in the startup
+// bundle; every other locale is a lazy chunk loaded when the user's saved
+// locale asks for it.
+const startupCatalogs: Partial<TranslationCatalogs> = { en: enMessages, es: esStartupMessages };
+
+type LazyLocale = Exclude<AppLocale, "en" | "es">;
+
+const localeLoaders: Record<LazyLocale, () => Promise<{ default: Catalog }>> = {
 	"zh-CN": () => import("./zh-CN.json"),
 	ja: () => import("./ja.json"),
 	ko: () => import("./ko.json"),
-	es: () => import("./es.json"),
 	fr: () => import("./fr.json"),
 	de: () => import("./de.json"),
 	"pt-BR": () => import("./pt-BR.json"),
@@ -31,7 +35,7 @@ const lazyLocaleBackend: BackendModule = {
 	type: "backend",
 	init() {},
 	read(language, _namespace, callback) {
-		const load = localeLoaders[language as Exclude<AppLocale, "en">];
+		const load = localeLoaders[language as LazyLocale];
 		if (!load) {
 			callback(null, {});
 			return;
@@ -46,7 +50,7 @@ const lazyLocaleBackend: BackendModule = {
 /** Create an isolated, synchronously initialized instance for unit tests. */
 export function createAppI18n(
 	locale: AppLocale = DEFAULT_LOCALE,
-	catalogs: Partial<TranslationCatalogs> = { en: enMessages },
+	catalogs: Partial<TranslationCatalogs> = startupCatalogs,
 ): i18n {
 	return initializeI18n(createInstance(), locale, catalogs);
 }
@@ -59,7 +63,7 @@ function initializeI18n(instance: i18n, locale: AppLocale, catalogs: Partial<Tra
 	);
 	void instance.init({
 		lng: locale,
-		fallbackLng: DEFAULT_LOCALE,
+		fallbackLng: FALLBACK_LOCALE,
 		supportedLngs: [...APP_LOCALES],
 		load: "currentOnly",
 		resources,
@@ -74,15 +78,15 @@ function initializeI18n(instance: i18n, locale: AppLocale, catalogs: Partial<Tra
 	return instance;
 }
 
-/** An English-only instance that loads other locales on changeLanguage(), as the app uses. */
+/** An instance with only the startup catalogs that loads other locales on changeLanguage(), as the app uses. */
 export function createLazyAppI18n(): i18n {
-	return initializeI18n(createInstance().use(lazyLocaleBackend), DEFAULT_LOCALE, { en: enMessages }, true);
+	return initializeI18n(createInstance().use(lazyLocaleBackend), DEFAULT_LOCALE, startupCatalogs, true);
 }
 
 export const appI18n = initializeI18n(
 	createInstance().use(lazyLocaleBackend).use(initReactI18next),
 	DEFAULT_LOCALE,
-	{ en: enMessages },
+	startupCatalogs,
 	true,
 );
 
@@ -96,9 +100,10 @@ function hasCatalog(instance: i18n, locale: AppLocale): boolean {
  * changeLanguage() on an instance with the lazy backend loads it by itself.
  */
 export function loadLocaleCatalog(locale: AppLocale, instance: i18n = appI18n): Promise<void> {
-	if (locale === "en" || hasCatalog(instance, locale)) return Promise.resolve();
+	if (hasCatalog(instance, locale)) return Promise.resolve();
+	if (!(locale in localeLoaders)) return Promise.resolve();
 	if (instance.services.backendConnector?.backend) return instance.loadLanguages(locale).then(() => undefined);
-	const load = localeLoaders[locale];
+	const load = localeLoaders[locale as LazyLocale];
 	return load()
 		.then((module) => {
 			instance.addResourceBundle(locale, "translation", module.default, true, true);

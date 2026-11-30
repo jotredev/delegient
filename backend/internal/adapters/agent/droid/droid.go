@@ -217,7 +217,7 @@ func runtimeSettingsArgs(dataDir, sessionID string, mode ports.PermissionMode, m
 		return nil, nil
 	}
 	if strings.TrimSpace(dataDir) == "" {
-		return nil, fmt.Errorf("droid: Orchestrator data directory required for runtime settings")
+		return nil, fmt.Errorf("droid: Delegient data directory required for runtime settings")
 	}
 
 	settings := map[string]any{}
@@ -255,9 +255,9 @@ func PrepareRuntimeSettingsArgs(
 }
 
 // runtimeSettingsPath is the deterministic path for a session's process-scoped
-// runtime settings file, rooted under the AO data directory rather than the OS
+// runtime settings file, rooted under the Delegient data directory rather than the OS
 // temp dir (AGENTS.md / docs/architecture.md require app state under
-// ~/.ao / AO_DATA_DIR). A stable name keyed by session id means relaunches
+// ~/.delegient / DELEGIENT_DATA_DIR). A stable name keyed by session id means relaunches
 // overwrite rather than accumulate files.
 func runtimeSettingsPath(dataDir, sessionID string) string {
 	name := sanitizeSessionID(sessionID)

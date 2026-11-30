@@ -180,15 +180,15 @@ func (s *Service) checkTmux() Requirement {
 		// terminal runtime on Windows instead, so this always passes there.
 		return Requirement{
 			ID: "tmux", Label: "tmux", Satisfied: true, Required: true,
-			Detail: "Not required on Windows — Orchestrator uses the built-in ConPTY terminal runtime instead of tmux.",
+			Detail: "Not required on Windows — Delegient uses the built-in ConPTY terminal runtime instead of tmux.",
 		}
 	}
-	configured := strings.TrimSpace(os.Getenv("AO_TMUX_BINARY"))
+	configured := strings.TrimSpace(os.Getenv("DELEGIENT_TMUX_BINARY"))
 	resolution, err := tmuxbin.ResolveWith(configured, os.Executable, s.executables.LookPath)
 	if err != nil || resolution.Path == "" {
 		detail := "tmux was not found on PATH; it is required on macOS/Linux to start sessions."
 		if configured != "" {
-			detail = "Orchestrator's bundled tmux is missing or not executable: " + configured
+			detail = "Delegient's bundled tmux is missing or not executable: " + configured
 		}
 		return Requirement{
 			ID: "tmux", Label: "tmux", Required: true,
@@ -229,7 +229,7 @@ func (s *Service) checkStartupHarness(ctx context.Context) Requirement {
 		// a session still verifies its agent before it launches.
 		return Requirement{
 			ID: "harness", Label: label,
-			Detail: "Orchestrator could not finish checking for an agent CLI in time. It keeps checking in the background.",
+			Detail: "Delegient could not finish checking for an agent CLI in time. It keeps checking in the background.",
 		}
 	}
 	if search != agentsvc.PresenceFound {
@@ -249,7 +249,7 @@ func (s *Service) checkGH() Requirement {
 	if err != nil || path == "" {
 		return Requirement{
 			ID: "gh", Label: "gh",
-			Detail: "gh was not found on PATH. It lets agent sessions open pull requests and read issues, but Orchestrator runs fine without it.",
+			Detail: "gh was not found on PATH. It lets agent sessions open pull requests and read issues, but Delegient runs fine without it.",
 		}
 	}
 	return Requirement{ID: "gh", Label: "gh", Satisfied: true, Detail: path}

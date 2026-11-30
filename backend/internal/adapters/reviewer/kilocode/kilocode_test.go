@@ -95,7 +95,7 @@ func TestReviewCommandPreservesAgentAndAppliesReadOnlyPolicy(t *testing.T) {
 	}
 	if config.Permission.Bash["*"] != "deny" ||
 		config.Permission.Bash["gh api *"] != "allow" ||
-		config.Permission.Bash["ao review submit *"] != "allow" ||
+		config.Permission.Bash["delegient review submit *"] != "allow" ||
 		config.Permission.Bash["printf *"] != "allow" {
 		t.Fatalf("bash policy = %#v", config.Permission.Bash)
 	}
@@ -127,7 +127,7 @@ func TestReviewCommandBuildsKiloCodeArgvWithHiddenPrompts(t *testing.T) {
 	spec, err := New().ReviewCommand(context.Background(), ports.ReviewInvocation{
 		ReviewerID:       "review-w1",
 		WorkspacePath:    t.TempDir(),
-		Prompt:           "Read the AO review task.",
+		Prompt:           "Read the Delegient review task.",
 		SystemPromptFile: systemPath,
 		TaskPromptRoot:   promptRoot,
 	})
@@ -138,7 +138,7 @@ func TestReviewCommandBuildsKiloCodeArgvWithHiddenPrompts(t *testing.T) {
 	for _, want := range []string{
 		"KILO_CONFIG_CONTENT=",
 		"--agent\nao-review-w1",
-		"--prompt\nRead the AO review task.",
+		"--prompt\nRead the Delegient review task.",
 	} {
 		if !strings.Contains(joinedArgv, want) {
 			t.Fatalf("argv missing %q: %#v", want, spec.Argv)
@@ -163,10 +163,10 @@ func TestBashPolicyAllowsEveryParsedReportingPipelineStage(t *testing.T) {
 			},
 		},
 		{
-			name: "AO bookkeeping",
+			name: "Delegient bookkeeping",
 			stages: []string{
 				`printf '%s' '{ "reviews": [] }'`,
-				`ao review submit --session sess-1 --reviews -`,
+				`delegient review submit --session sess-1 --reviews -`,
 			},
 		},
 	}

@@ -1002,7 +1002,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			return cloudCpClient.getSessionReviewState(session.cloud.orgId, sessionId);
 		},
 		retry: 1,
-		// The agent (`ao review trigger`) and automatic review start reviews too, so
+		// The agent (`delegient review trigger`) and automatic review start reviews too, so
 		// keep watching while the session has a PR; a running review polls faster.
 		refetchInterval: (query) =>
 			query.state.data?.reviews.some((review) => review.status === "running")
@@ -1793,7 +1793,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		if (hostId && remoteBase && browserSlotVisible) void remoteSessionQuery.refetch();
 	}, [hostId, remoteBase, browserSlotVisible, remoteSessionQuery.refetch]);
 	const terminated = session ? !sessionIsActive(session) : false;
-	// An agent's `ao device open` reveals the Device tab, as `ao preview` reveals
+	// An agent's `delegient device open` reveals the Device tab, as `delegient preview` reveals
 	// Browser: a lease opened while this session is on screen opens the tab once;
 	// entering a session that already holds one does not.
 	const deviceAvailable = devicesEnabled && Boolean(session) && !session?.cloud && !hostId && !isOrchestrator;
@@ -1889,7 +1889,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		[activateAuxiliaryTab, selectSessionTerminal],
 	);
 	// ⌘D's action, set further down; tab menus reuse it.
-	// An agent's `ao pane split terminal` uses it too, with its own anchor.
+	// An agent's `delegient pane split terminal` uses it too, with its own anchor.
 	const splitNewTerminalRef = useRef<(side: SplitSide, anchorKey?: string) => string | undefined>(() => undefined);
 	// Tab menus split their tab beside the one on screen, as dropping it on
 	// that pane's edge does; the tab on screen splits off a new terminal, as
@@ -2196,7 +2196,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	useSessionShortcut("split-shell-terminal", () => splitNewTerminalRef.current("right"), splitPanes && Boolean(session) && !isOrchestrator);
 	useSessionShortcut("split-shell-terminal-down", () => splitNewTerminalRef.current("bottom"), splitPanes && Boolean(session) && !isOrchestrator);
 
-	// Agents split this session's panes with `ao pane` (where split panes are
+	// Agents split this session's panes with `delegient pane` (where split panes are
 	// on, local sessions only). While this view is on screen the relay hands it their
 	// requests, and it reports what it shows whenever that changes.
 	const paneRelayEnabled = splitPanes && Boolean(session) && !hostId && !session?.cloud;
@@ -2244,11 +2244,11 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const paneCommandRef = useRef<PaneCommandHandler>(async () => describeSessionPanesRef.current());
 	paneCommandRef.current = async (request) => {
 		if (!splitPanes) {
-			throw new PaneCommandError("SPLIT_PANES_OFF", "Split panes is off in the AO window. Turn it on in Settings → General (Developer Mode).");
+			throw new PaneCommandError("SPLIT_PANES_OFF", "Split panes is off in the Delegient window. Turn it on in Settings → General (Developer Mode).");
 		}
 		const tab = request.tab?.trim() ?? "";
 		const requireTab = (key: string) => {
-			if (!splittableKeys.has(key)) throw new PaneCommandError("TAB_NOT_FOUND", `This session has no tab "${key}". Run \`ao pane\` to list its tab keys.`);
+			if (!splittableKeys.has(key)) throw new PaneCommandError("TAB_NOT_FOUND", `This session has no tab "${key}". Run \`delegient pane\` to list its tab keys.`);
 		};
 		if (request.action === "split") {
 			const anchor = request.beside?.trim() || (splittableKeys.has(selectedTabKey) ? selectedTabKey : SESSION_TAB_KEY);
@@ -2257,7 +2257,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			if (tab === "terminal") {
 				if (isOrchestrator) throw new PaneCommandError("UNSUPPORTED", "The orchestrator's view does not open split terminals.");
 				const opened = splitNewTerminalRef.current(side, anchor);
-				if (!opened) throw new PaneCommandError("TERMINAL_NOT_OPENED", "The AO window could not open a terminal.");
+				if (!opened) throw new PaneCommandError("TERMINAL_NOT_OPENED", "The Delegient window could not open a terminal.");
 				// A new shell is a placeholder until the daemon creates it. Wait for
 				// the real terminal to be listed: its key is the one later commands
 				// must use, and a failed creation must not read as success.
@@ -2272,7 +2272,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					} else if (keys.has(opened)) {
 						seen = true;
 					} else if (!real && (seen || waited >= 1_000)) {
-						throw new PaneCommandError("TERMINAL_NOT_OPENED", "The AO window could not open a terminal.");
+						throw new PaneCommandError("TERMINAL_NOT_OPENED", "The Delegient window could not open a terminal.");
 					}
 				}
 				if (!confirmed) throw new PaneCommandError("TERMINAL_TIMEOUT", "The terminal did not open in time.");
@@ -2286,7 +2286,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				// Opening a file resets this view's selection, so it must still be
 				// the view the command was sent to.
 				if (paneRegistrationRef.current !== registration) {
-					throw new PaneCommandError("VIEW_CHANGED", "The AO window moved to another session before the file could be split.");
+					throw new PaneCommandError("VIEW_CHANGED", "The Delegient window moved to another session before the file could be split.");
 				}
 				openCenterFile(path);
 				updateGroups((current) => splitBeside(current, anchor, `file:${path}`, side));
@@ -2517,7 +2517,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		[sessionId, setInspectorOpenForSession, transitionInspectorView, uiSessionId],
 	);
 
-	// A deliverable the agent registers with `ao artifact add` while the user
+	// A deliverable the agent registers with `delegient artifact add` while the user
 	// watches opens in the Artifacts tab, whatever its file type; agents no
 	// longer hand artifacts to the Browser panel. Artifacts already registered
 	// when the session is entered are the baseline and never reveal anything.

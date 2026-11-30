@@ -502,7 +502,7 @@ exports[`ScriptRunPanel > opens a failed step with its hint, who ran it and wher
           <p
             class="break-words"
           >
-            Showing the end of the output. Full output: /home/coder/.ao/setup-logs/step-2.log
+            Showing the end of the output. Full output: /home/coder/.delegient/setup-logs/step-2.log
           </p>
         </div>
       </div>

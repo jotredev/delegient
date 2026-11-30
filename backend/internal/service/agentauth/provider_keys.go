@@ -78,11 +78,11 @@ func keyHint(value string) string {
 func (s *Service) ProviderKeys(context.Context) ([]ProviderKey, error) {
 	keys, err := providerkeys.Load(s.dataDir)
 	if err != nil {
-		return nil, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+		return nil, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 	}
 	device, err := providerkeys.DeviceNames(s.dataDir)
 	if err != nil {
-		return nil, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+		return nil, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 	}
 	out := make([]ProviderKey, 0, len(providerKeyCatalog))
 	for name, info := range providerKeyCatalog {
@@ -158,13 +158,13 @@ func (s *Service) storeProviderKeyReporting(ctx context.Context, name, secret st
 	}
 	keys, err := providerkeys.Load(s.dataDir)
 	if err != nil {
-		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 	}
 	device := share != nil && *share
 	if share == nil {
 		current, err := providerkeys.DeviceNames(s.dataDir)
 		if err != nil {
-			return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+			return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 		}
 		device = current[name] && keys[name] != "" && deviceSupported
 	}
@@ -204,7 +204,7 @@ func (s *Service) storeProviderKeyReporting(ctx context.Context, name, secret st
 	}
 	if err := providerkeys.Save(ctx, s.dataDir, name, secret); err != nil {
 		undoPublish()
-		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "The provider key could not be saved in AO's device credential store.")
+		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "The provider key could not be saved in Delegient's device credential store.")
 	}
 	if !device {
 		for _, n := range present {
@@ -258,11 +258,11 @@ func (s *Service) restoreSubscriptionKey(ctx context.Context, agentID, released 
 func (s *Service) publishProviderKeys(ctx context.Context, names []string, values, stored map[string]string) (undo func(), err error) {
 	before, err := providerkeys.DeviceNames(s.dataDir)
 	if err != nil {
-		return nil, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+		return nil, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 	}
 	users, err := providerkeys.UserValueNames(s.dataDir)
 	if err != nil {
-		return nil, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+		return nil, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 	}
 	// fresh holds only names AO actually published here for the first time,
 	// so undo never unsets a value AO did not put in the environment;
@@ -325,7 +325,7 @@ func (s *Service) publishProviderKeys(ctx context.Context, names []string, value
 			}
 			undo()
 			if errors.Is(err, providerkeys.ErrUserValue) {
-				return nil, apierr.Invalid("AGENT_AUTH_DEVICE_ENV_TAKEN", "Your user environment already sets "+n+" to a different value. AO left it unchanged; remove it there first, or save the key without sharing it.", map[string]any{"name": n})
+				return nil, apierr.Invalid("AGENT_AUTH_DEVICE_ENV_TAKEN", "Your user environment already sets "+n+" to a different value. Delegient left it unchanged; remove it there first, or save the key without sharing it.", map[string]any{"name": n})
 			}
 			return nil, apierr.Unavailable("AGENT_AUTH_DEVICE_ENV_UNAVAILABLE", "The key could not be added to this device's user environment.")
 		}
@@ -367,11 +367,11 @@ func (s *Service) rollbackPublished(ctx context.Context, names []string, values 
 func (s *Service) withdrawProviderKey(ctx context.Context, name, value string) (failed bool, err error) {
 	device, err := providerkeys.DeviceNames(s.dataDir)
 	if err != nil {
-		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 	}
 	users, err := providerkeys.UserValueNames(s.dataDir)
 	if err != nil {
-		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 	}
 	// A value the user had set before AO shared it stays theirs.
 	if device[name] && !users[name] {
@@ -409,7 +409,7 @@ func (s *Service) removeProviderKey(ctx context.Context, name string) (bool, err
 	defer s.keysMu.Unlock()
 	keys, err := providerkeys.Load(s.dataDir)
 	if err != nil {
-		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+		return false, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 	}
 	withdrawFailed := false
 	for _, n := range append([]string{name}, companionVariables[name]...) {
@@ -437,7 +437,7 @@ func (s *Service) CheckProviderKey(ctx context.Context, name, secret string) (Pr
 	if secret == "" {
 		keys, err := providerkeys.Load(s.dataDir)
 		if err != nil {
-			return ProviderKeyCheck{}, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "AO's provider key store could not be read.")
+			return ProviderKeyCheck{}, apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", "Delegient's provider key store could not be read.")
 		}
 		secret = keys[name]
 		if secret == "" {

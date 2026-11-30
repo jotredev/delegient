@@ -31,8 +31,8 @@ const SEGMENT_W = 48;
 
 /**
  * Full-screen "update ready" moment: once an over-the-air update has downloaded,
- * Ruto stands over a Restart button, breathing, blinking, a sheen passing over
- * it (tap Ruto and it squishes). The app restarts only on that tap, after Ruto
+ * The mascot stands over a Restart button, breathing, blinking, a sheen passing over
+ * it (tap it and it squishes). The app restarts only on that tap, after the mascot
  * nods; Not now (or Android back) returns to the app. Mounted once in the root
  * layout; raised through updateScreenState.ts.
  *
@@ -61,7 +61,7 @@ function UpdateScreenBody({ phase }: { phase: UpdateScreenPhase }) {
 	const { width } = useWindowDimensions();
 	const insets = useSafeAreaInsets();
 	const restarting = phase === "restarting";
-	// The words fade out with Ruto (the last 40% of the finale), so nothing is
+	// The words fade out with the mascot (the last 40% of the finale), so nothing is
 	// left on screen alone before the reload.
 	const copy = useSharedValue(1);
 	useEffect(() => {

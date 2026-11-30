@@ -34,7 +34,7 @@ func TestCompleteSessionInterfaceTransitionKeepsNoticeAtomicAndRecoverable(t *te
 	if err != nil || !created {
 		t.Fatalf("create transition: created=%v err=%v", created, err)
 	}
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+failureStorePragmas)
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+failureStorePragmas)
 	if err != nil {
 		t.Fatal(err)
 	}

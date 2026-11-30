@@ -156,7 +156,7 @@ func neutralize(env map[string]string, keys ...string) {
 // ledgerName records, for each JSON file AO shares into an account, every
 // shared key's value as AO last wrote it. A key still holding that value
 // follows the computer; any other value was changed on the account, and stays.
-const ledgerName = ".ao-shared.json"
+const ledgerName = ".delegient-shared.json"
 
 type ledger struct {
 	path  string

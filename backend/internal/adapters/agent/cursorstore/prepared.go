@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 )
 
-const preparationFile = ".ao-import.json"
+const preparationFile = ".delegient-import.json"
 
 type preparation struct {
 	Source      string `json:"source"`

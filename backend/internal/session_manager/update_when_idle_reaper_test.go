@@ -64,7 +64,7 @@ func TestTerminalStoppedForUpdateSurvivesTheReaperAndResumes(t *testing.T) {
 		Lifecycle:   lcm,
 		DataDir:     t.TempDir(),
 		LookPath:    func(string) (string, error) { return "/bin/true", nil },
-		Executable:  func() (string, error) { return "/opt/ao", nil },
+		Executable:  func() (string, error) { return "/opt/delegient", nil },
 		NewLaunchID: func() string { return "launch-new" },
 	})
 

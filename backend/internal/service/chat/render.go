@@ -33,7 +33,7 @@ const (
 	minRenderHeight     = 80
 	maxRenderHeight     = 2000
 	// defaultRenderHeight is the frame height for a page published without
-	// one, as ao render and html_render default to.
+	// one, as delegient render and html_render default to.
 	defaultRenderHeight = 400
 
 	defaultRenderCheckWidth = 720
@@ -133,7 +133,7 @@ func (s *Service) PublishRender(ctx context.Context, id domain.SessionID, in Ren
 		if artifact, err := s.SaveRenderAsArtifact(ctx, id, renderID, title); err != nil {
 			result.ArtifactError = err.Error()
 		} else {
-			// Absolute, so the agent can pass it to ao report --artifact.
+			// Absolute, so the agent can pass it to delegient report --artifact.
 			result.ArtifactPath = filepath.Join(artifact.Dir, artifact.Path)
 			// A report of the file in this turn would show the page twice.
 			controller.markArtifactShown(turn, artifact.Path)
@@ -389,7 +389,7 @@ func (c *Controller) upsertRender(ctx context.Context, providerTurnID, activityI
 }
 
 // ErrRenderCheckUnavailable reports that no desktop app is connected to load the page.
-var ErrRenderCheckUnavailable = errors.New("render check needs the Orchestrator desktop app")
+var ErrRenderCheckUnavailable = errors.New("render check needs the Delegient desktop app")
 
 // RenderCheck asks the desktop app to load a render URL in a hidden view. The
 // daemon wires it to the browser-runtime broker.

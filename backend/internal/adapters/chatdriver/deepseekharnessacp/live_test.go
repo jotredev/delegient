@@ -19,10 +19,10 @@ import (
 //
 // It is opt-in because it needs a real `dsh` install with a working model route:
 //
-//	AO_LIVE_DEEPSEEK=1 go test ./internal/adapters/chatdriver/deepseekacp/ -run Live -v
+//	DELEGIENT_LIVE_DEEPSEEK=1 go test ./internal/adapters/chatdriver/deepseekacp/ -run Live -v
 func TestLiveDeepSeekACPModelCatalog(t *testing.T) {
-	if os.Getenv("AO_LIVE_DEEPSEEK") != "1" {
-		t.Skip("set AO_LIVE_DEEPSEEK=1 to test the installed DeepSeek Harness")
+	if os.Getenv("DELEGIENT_LIVE_DEEPSEEK") != "1" {
+		t.Skip("set DELEGIENT_LIVE_DEEPSEEK=1 to test the installed DeepSeek Harness")
 	}
 	binary, err := exec.LookPath("dsh")
 	if err != nil {

@@ -493,7 +493,7 @@ func (m *Manager) forkBoundaryPrompt(ctx context.Context, id domain.SessionID) s
 	}
 	return fmt.Sprintf(`## Session Fork
 
-This session is a fork of Orchestrator session %s%s. It started with that session's conversation and files, but it is a separate session (%s) with its own worktree, branch, and artifact folder. Work only in this session's own worktree; never edit the original's worktree.%s
+This session is a fork of Delegient session %s%s. It started with that session's conversation and files, but it is a separate session (%s) with its own worktree, branch, and artifact folder. Work only in this session's own worktree; never edit the original's worktree.%s
 
 The original's pull requests belong to the original session. Don't push to their branches, comment on them, request reviews of them, or claim them. If this work needs a PR, open a new one from this session's branch; target the original's branch when this work builds on it.
 
@@ -511,7 +511,7 @@ func plainForkBoundaryPrompt(origin forkOrigin, title string, id domain.SessionI
 	}
 	return fmt.Sprintf(`## Session Fork
 
-This session is a fork of Orchestrator session %s%s. It started with that session's conversation and a copy of its folder, but it is a separate session (%s) with its own folder and artifact folder. Work only in this session's own folder; never edit the original's.%s
+This session is a fork of Delegient session %s%s. It started with that session's conversation and a copy of its folder, but it is a separate session (%s) with its own folder and artifact folder. Work only in this session's own folder; never edit the original's.%s
 
 Any git repository in this folder is a copy of the original's: it is still checked out on the original's branch, with the same remotes. The branches the original pushed and the pull requests it opened belong to the original session. Before you commit, create a new branch, and never push to the original's branches, comment on its pull requests, or request reviews of them. If this work needs a pull request, open a new one from your own branch.
 

@@ -255,7 +255,7 @@ func TestDeleteTerminatedSessionRemovesLinkedConversationHistory(t *testing.T) {
 
 func openRawDB(t *testing.T, dir string) *sql.DB {
 	t.Helper()
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db")+"?_pragma=busy_timeout(5000)")
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db")+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -367,7 +367,7 @@ func TestReleasedArchivedSessionsCarryWhenTheyWereArchived(t *testing.T) {
 	s := sqlitetest.MustOpenAt(t, dir)
 	ctx := context.Background()
 	seedProject(t, s, "ret")
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

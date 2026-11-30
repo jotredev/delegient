@@ -48,7 +48,7 @@ describe("revealed secret check", () => {
     expect(check()).toBe(false);
   });
 
-  it("ignores fields Orchestrator did not fill", () => {
+  it("ignores fields Delegient did not fill", () => {
     document.body.innerHTML = `<input type="text" value="hello">`;
     expect(check()).toBe(false);
   });

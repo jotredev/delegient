@@ -11,7 +11,7 @@ import (
 var devLauncherBuild = filepath.Join("aoagents", "agent-orchestrator", "bin", aoBinaryName)
 
 // DevLauncherBuildPaths returns where scripts/daemon-build.sh builds ao:
-// ${XDG_CACHE_HOME:-$HOME/.cache}/aoagents/agent-orchestrator/bin/ao. Both
+// ${XDG_CACHE_HOME:-$HOME/.cache}/aoagents/agent-orchestrator/bin/delegient. Both
 // spellings are returned because the build may have run under a different
 // XDG_CACHE_HOME than the caller sees.
 func DevLauncherBuildPaths(getenv func(string) string) []string {

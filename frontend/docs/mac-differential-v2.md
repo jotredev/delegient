@@ -1,6 +1,6 @@
 # Isolated macOS differential v2
 
-PR #4906 implements the production client protocol but does not activate it. Current AO explicitly
+PR #4906 implements the production client protocol but does not activate it. Current Delegient explicitly
 sets macOS `disableDifferentialDownload = true` before checks and uses the stock
 full-ZIP updater. `scripts/mac-differential-rollout.json` stays false and
 `scripts/mac-differential-v2-trust.json` is an empty keyring. Windows/Linux flags
@@ -35,7 +35,7 @@ The signed payload has:
 | `schemaVersion` | Exactly numeric `2`; missing, string or unknown versions deny |
 | `minimumClientVersion` | Canonical exact SemVer; running version must be greater than or equal, with SemVer prerelease ordering |
 | `protocol` | Exactly `ao-mac-differential-v2` |
-| `repository` | Exactly `Untrivial-ai/agent-orchestrator` |
+| `repository` | Exactly `jotredev/delegient` |
 | `channel` | Exactly `nightly` in PR1 |
 | `enabled` | Exactly boolean `true`; false/malformed denies |
 | `issuedAt` | Canonical UTC ISO timestamp, no more than 72 hours old and never in the future |
@@ -55,9 +55,9 @@ maps use `<versioned ZIP filename>.aoblockmap`, for example:
 
 ```text
 releases/download/v2.0.0/ao-diff-v2-mac.json
-releases/download/v2.0.0/Agent.Orchestrator-darwin-arm64-2.0.0.zip
-releases/download/v2.0.0/Agent.Orchestrator-darwin-arm64-2.0.0.zip.aoblockmap
-releases/download/v2.0.0/Agent.Orchestrator-darwin-arm64-1.0.0.zip.aoblockmap
+releases/download/v2.0.0/Delegient-darwin-arm64-2.0.0.zip
+releases/download/v2.0.0/Delegient-darwin-arm64-2.0.0.zip.aoblockmap
+releases/download/v2.0.0/Delegient-darwin-arm64-1.0.0.zip.aoblockmap
 ```
 
 Both maps live on the candidate release; the signed baseline ZIP URL points to

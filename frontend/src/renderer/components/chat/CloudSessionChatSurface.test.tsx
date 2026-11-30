@@ -942,7 +942,7 @@ describe("CloudSessionChatSurface", () => {
 		expect(partial.turns.find((turn) => turn.id === "turn-ended")?.state).toBe("cancelled");
 	});
 
-	// A turn its session's end cut off (an orchestrator's ao kill, a person's
+	// A turn its session's end cut off (an orchestrator's delegient kill, a person's
 	// delete, a cleanup) says so, with who ended it, rather than reading as the
 	// viewer's Stop. A Stop, and an older control plane that sends no reason,
 	// keep reading as an interruption.
@@ -961,7 +961,7 @@ describe("CloudSessionChatSurface", () => {
 		// A person's Stop: no reason.
 		expect(endedTurn({})).toMatchObject({ state: "interrupted" });
 		expect(endedTurn({})?.sessionEnded).toBeUndefined();
-		// An orchestrator's ao kill.
+		// An orchestrator's delegient kill.
 		expect(endedTurn({ reason: "session_ended", endedBy: { kind: "orchestrator", sessionId: "orch-1" } }))
 			.toMatchObject({ state: "interrupted", sessionEnded: { kind: "orchestrator" } });
 		// The viewer's own delete.
@@ -1246,7 +1246,7 @@ describe("CloudSessionChatSurface", () => {
 			return (thrown as Error).message;
 		};
 		expect(await outcome(new TypeError("Failed to fetch")))
-			.toBe("Couldn't steer: AO Cloud could not be reached. It's back in the queue; select Steer to try again.");
+			.toBe("Couldn't steer: Delegient Cloud could not be reached. It's back in the queue; select Steer to try again.");
 		expect(await outcome(new CloudCpError("The agent is not running a turn it can take guidance in.", { status: 409, code: "TURN_NOT_STEERABLE" })))
 			.toBe("Couldn't steer: the agent's running turn can't take guidance. It's back in the queue; select Steer to try again.");
 		expect(await outcome(new CloudCpError("The request could not be completed.", { status: 500, code: "internal_error" })))
@@ -3213,7 +3213,7 @@ describe("CloudSessionChatSurface", () => {
 		const event = (sequence: number, id = "spawn"): CloudCpClientEvent => ({
 			sessionId: session.id, sequence, type: "chat.activity", createdAt: session.updatedAt,
 			payload: { turnId: "turn-1", activity: { id, kind: "command", status, detail: {
-				command: "ao spawn --name worker --prompt task", output, exitCode: status === "completed" ? 0 : 1,
+				command: "delegient spawn --name worker --prompt task", output, exitCode: status === "completed" ? 0 : 1,
 				protocol: "acp", toolKind: "execute", toolName: "Bash", outputSource: "aggregate",
 			} } },
 		});
@@ -3432,7 +3432,7 @@ AssertionError: expected refusal telemetry to match
 		await waitFor(() => expect(cloudMocks.chatProps).toHaveBeenCalled());
 		const openFile = (path: string) => act(() => cloudMocks.chatProps.mock.lastCall?.[0].onOpenFile(path));
 
-		openFile("/workspace/.ao/worker/artifacts/session-1/Migration Guide.md");
+		openFile("/workspace/.delegient/worker/artifacts/session-1/Migration Guide.md");
 		expect(useUiStore.getState().workspaceFileOpenRequest).toMatchObject({ sessionId: "session-1", path: "Migration Guide.md", source: "artifact" });
 		// Not listed yet: the session list is read again now, not at its next poll.
 		expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: cloudSessionsQueryKey });
@@ -3440,18 +3440,18 @@ AssertionError: expected refusal telemetry to match
 
 		// A listed one opens without a read. (A link's query is cut where the link
 		// is read, in ChatMarkdown; this opener gets file paths.)
-		openFile("/workspace/.ao/worker/artifacts/session-1/plan.md");
+		openFile("/workspace/.delegient/worker/artifacts/session-1/plan.md");
 		expect(useUiStore.getState().workspaceFileOpenRequest).toMatchObject({ sessionId: "session-1", path: "plan.md", source: "artifact" });
 		expect(invalidate).toHaveBeenCalledTimes(1);
 
 		// "#" and "?" in a file name are part of it.
-		openFile("/workspace/.ao/worker/artifacts/session-1/issue #42?.md");
+		openFile("/workspace/.delegient/worker/artifacts/session-1/issue #42?.md");
 		expect(useUiStore.getState().workspaceFileOpenRequest).toMatchObject({ sessionId: "session-1", path: "issue #42?.md", source: "artifact" });
 		expect(invalidate).toHaveBeenCalledTimes(2);
 
 		// A session shared with this person is listed with the shared projects.
 		view.rerender(surface({ orgId: "org-1", shared: true }));
-		openFile("/workspace/.ao/worker/artifacts/session-1/fresh.md");
+		openFile("/workspace/.delegient/worker/artifacts/session-1/fresh.md");
 		expect(invalidate).toHaveBeenLastCalledWith({ queryKey: sharedCloudWorkspacesQueryKey });
 
 		// A checkout file still opens in the workspace.

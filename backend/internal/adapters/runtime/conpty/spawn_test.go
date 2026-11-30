@@ -280,13 +280,13 @@ func TestPendingPIDZeroReservationRemainsUnknownAcrossScanAndRestart(t *testing.
 func TestInteractiveTerminalEnvDropsAmbientNoColorAndAdvertisesTrueColor(t *testing.T) {
 	env := interactiveTerminalEnv(
 		[]string{"PATH=/usr/bin", "TERM=dumb", "COLORTERM=ansi", "NO_COLOR=1"},
-		map[string]string{"AO_SESSION_ID": "sess-1"},
+		map[string]string{"DELEGIENT_SESSION_ID": "sess-1"},
 		nil,
 	)
 
 	for _, want := range []string{
 		"PATH=/usr/bin",
-		"AO_SESSION_ID=sess-1",
+		"DELEGIENT_SESSION_ID=sess-1",
 		"TERM=xterm-256color",
 		"COLORTERM=truecolor",
 	} {

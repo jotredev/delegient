@@ -100,7 +100,7 @@ func TestASignatureCarriesAOCloudsTime(t *testing.T) {
 	at, _, _ := strings.Cut(req.Header.Get("X-AO-Host-Signature"), ".")
 	seconds, _ := strconv.ParseInt(at, 10, 64)
 	if ahead := time.Until(time.Unix(seconds, 0)); ahead < 59*time.Minute || ahead > 61*time.Minute {
-		t.Fatalf("signed %v ahead of this clock, want AO Cloud's hour", ahead)
+		t.Fatalf("signed %v ahead of this clock, want Delegient Cloud's hour", ahead)
 	}
 }
 
@@ -171,7 +171,7 @@ func TestAHostRequestIsSignedAgainOnceAOCloudsClockIsKnown(t *testing.T) {
 		t.Fatalf("status %d after %d requests, want 204 after 2", code, len(stamps))
 	}
 	if d := time.Unix(stamps[1], 0).Sub(served); d > time.Minute || d < -time.Minute {
-		t.Fatalf("signed again %v off AO Cloud's clock", d)
+		t.Fatalf("signed again %v off Delegient Cloud's clock", d)
 	}
 	refuse = 3
 	if code := send(); code != http.StatusUnauthorized || len(stamps) != 3 {

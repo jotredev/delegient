@@ -112,9 +112,9 @@ func (c *commandContext) report(ctx context.Context, args []string, o reportOpti
 		}
 	}
 
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("usage: AO_SESSION_ID is required")}
+		return usageError{errors.New("usage: DELEGIENT_SESSION_ID is required")}
 	}
 	apiOutputs := make([]reportAPIOutput, len(outputs))
 	for i, output := range outputs {

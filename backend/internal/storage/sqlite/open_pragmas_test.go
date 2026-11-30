@@ -12,7 +12,7 @@ import (
 
 const walSizeLimit = 32 << 20
 
-// plainDSN opens ao.db without AO's pragmas, so no limit is set on the
+// plainDSN opens delegient.db without AO's pragmas, so no limit is set on the
 // connection and its commits leave the -wal file at whatever size it reached.
 func plainDSN(dataDir string) string {
 	return databaseURI(dataDir) + "?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)"
@@ -59,7 +59,7 @@ func TestOpenWriterTrimsAnInflatedWALAtTheNextReset(t *testing.T) {
 	if _, err := burst.Exec(`INSERT INTO wal_burst VALUES (zeroblob(?))`, walSizeLimit+(2<<20)); err != nil {
 		t.Fatalf("write burst: %v", err)
 	}
-	wal := filepath.Join(dir, "ao.db-wal")
+	wal := filepath.Join(dir, "delegient.db-wal")
 	grown, err := os.Stat(wal)
 	if err != nil {
 		t.Fatalf("stat wal: %v", err)

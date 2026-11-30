@@ -101,7 +101,7 @@ func TestDoctorAuthStatus(t *testing.T) {
 		ok                   bool
 	}{
 		{"default config provider found", openaiFound, "", 0, ports.AgentAuthStatusConfigured, true},
-		{"only providers AO cannot render", onlyCopilot, "", 0, ports.AgentAuthStatusUnauthorized, true},
+		{"only providers Delegient cannot render", onlyCopilot, "", 0, ports.AgentAuthStatusUnauthorized, true},
 		{"selected config passes", onlyCopilot, "/agent.yaml", 0, ports.AgentAuthStatusConfigured, true},
 		{"selected config has issues", openaiFound, "/agent.yaml", 1, ports.AgentAuthStatusUnauthorized, true},
 		{"doctor unsupported", "unknown command \"doctor\"", "", 1, ports.AgentAuthStatusUnknown, false},

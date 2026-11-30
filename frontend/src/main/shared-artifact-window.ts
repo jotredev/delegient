@@ -3,12 +3,12 @@ import { artifactViewerOrigins, sharedArtifactAppURL } from "../../../packages/s
 
 /**
  * The artifact pages the app opens: production's, plus a staging or local
- * viewer's (AO_ARTIFACT_VIEWER_ORIGIN). A link to any other site opens nothing,
+ * viewer's (DELEGIENT_ARTIFACT_VIEWER_ORIGIN). A link to any other site opens nothing,
  * so no web page can put its own content in a window titled as Orchestrator's.
  */
-export const SHARED_ARTIFACT_VIEWER_ORIGINS = artifactViewerOrigins(process.env.AO_ARTIFACT_VIEWER_ORIGIN);
+export const SHARED_ARTIFACT_VIEWER_ORIGINS = artifactViewerOrigins(process.env.DELEGIENT_ARTIFACT_VIEWER_ORIGIN);
 
-const TITLE = "Shared artifact · Orchestrator";
+const TITLE = "Shared artifact · Delegient";
 
 /**
  * Where the window's page may go next. On the viewer, it may follow its own
@@ -98,6 +98,6 @@ export function openSharedArtifact(raw: string): void {
 		return { action: "deny" };
 	});
 	void window.loadURL(url).catch(() => {
-		if (!window.isDestroyed()) window.setTitle("Could not load shared artifact · Orchestrator");
+		if (!window.isDestroyed()) window.setTitle("Could not load shared artifact · Delegient");
 	});
 }

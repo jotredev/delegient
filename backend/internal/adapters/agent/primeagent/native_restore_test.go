@@ -80,7 +80,7 @@ func TestPrimeNativePreparationAdoptsBeforeLaunchAndLaterResumesExactID(t *testi
 	plugin.runCommand = func(_ context.Context, binary, cwd string, env map[string]string, args ...string) ([]byte, error) {
 		calls++
 		attemptRoot := env["PRIME_AGENT_SESSION_DIR"]
-		if filepath.Dir(attemptRoot) != targetRoot || !strings.HasPrefix(filepath.Base(attemptRoot), ".ao-import-attempt-") {
+		if filepath.Dir(attemptRoot) != targetRoot || !strings.HasPrefix(filepath.Base(attemptRoot), ".delegient-import-attempt-") {
 			t.Fatalf("fork output is not preparation-owned: %q", attemptRoot)
 		}
 		want := []string{"--mode", "rpc", "--offline", "--daemon-socket", filepath.Join(dataDir, "agent-runtime", "prime-agent", "daemon.sock"), "--session-dir", attemptRoot, "--cwd", workspace, "--fork", source}
@@ -118,7 +118,7 @@ func TestPrimeNativePreparationAdoptsBeforeLaunchAndLaterResumesExactID(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, writeErr := file.WriteString("\n" + `{"type":"message","id":"ao-turn","parentId":"assistant-1","message":{"role":"user","content":"later AO turn"}}` + "\n")
+	_, writeErr := file.WriteString("\n" + `{"type":"message","id":"ao-turn","parentId":"assistant-1","message":{"role":"user","content":"later Delegient turn"}}` + "\n")
 	closeErr := file.Close()
 	if writeErr != nil || closeErr != nil {
 		t.Fatalf("append managed turn: %v, %v", writeErr, closeErr)
@@ -236,7 +236,7 @@ func TestPrimeImportedRestoreRefusesMissingIdentityRootOrWorkspace(t *testing.T)
 
 func TestPrimeImportProofPublishesCompleteWithoutReplacing(t *testing.T) {
 	root := t.TempDir()
-	const marker = ".ao-import-synthetic.json"
+	const marker = ".delegient-import-synthetic.json"
 	want := []byte(`{"Version":1,"TargetID":"synthetic"}`)
 	if err := publishPrimeImportProof(root, marker, want); err != nil {
 		t.Fatal(err)

@@ -32,7 +32,7 @@ func TestRemovePreservesEntryReplacedAfterScan(t *testing.T) {
 		t.Fatalf("scan: %v", err)
 	}
 	if contents.userWork {
-		t.Fatal("scan saw user work in an AO-only folder")
+		t.Fatal("scan saw user work in a Delegient-only folder")
 	}
 	if err := os.Remove(filepath.Join(root, "hooks.json")); err != nil {
 		t.Fatal(err)
@@ -61,7 +61,7 @@ func TestRemovePreservesFileWrittenIntoListedDirectoryAfterScan(t *testing.T) {
 		t.Fatalf("scan: %v", err)
 	}
 	if contents.userWork {
-		t.Fatal("scan saw user work in an AO-only folder")
+		t.Fatal("scan saw user work in a Delegient-only folder")
 	}
 	late := filepath.Join(root, "__pycache__", "late.txt")
 	writeFile(t, late, "mine\n")
@@ -73,6 +73,6 @@ func TestRemovePreservesFileWrittenIntoListedDirectoryAfterScan(t *testing.T) {
 		t.Fatalf("file written after the scan was not preserved: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "__pycache__", "ao_activity.pyc")); !errors.Is(err, os.ErrNotExist) {
-		t.Fatalf("AO file seen by the scan was not removed: %v", err)
+		t.Fatalf("Delegient file seen by the scan was not removed: %v", err)
 	}
 }

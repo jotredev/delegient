@@ -100,7 +100,7 @@ func TestGetAgentHooksFootprintIsGitignored(t *testing.T) {
 				}
 				content := string(data)
 				if !strings.Contains(content, hookutil.GitignoreSentinel) {
-					t.Errorf(".gitignore next to %q is not AO-managed (missing sentinel)", rel)
+					t.Errorf(".gitignore next to %q is not Delegient-managed (missing sentinel)", rel)
 					continue
 				}
 				if entry := "/" + filepath.Base(rel); !hasLine(content, entry) {

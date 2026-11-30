@@ -214,6 +214,9 @@ describe("reading AO's automation messages", () => {
 	it("reads AO's notices, and leaves anything else to the card", () => {
 		expect(readAutomation("AO is replacing this project orchestrator. Stop coordinating new work now; a fresh orchestrator will take over in a new workspace.")).toEqual({ kind: "notice", notice: "orchestratorReplaced" });
 		expect(readAutomation("Read and follow the AO review task in `/x/reviewer/task.md`.")).toEqual({ kind: "notice", notice: "reviewTask" });
+		// The Delegient wording, and the AO wording old history still carries, read alike.
+		expect(readAutomation("Delegient is replacing this project orchestrator. Stop coordinating new work now; a fresh orchestrator will take over.")).toEqual({ kind: "notice", notice: "orchestratorReplaced" });
+		expect(readAutomation("Read and follow the Delegient review task in `/x/reviewer/task.md`.")).toEqual({ kind: "notice", notice: "reviewTask" });
 		expect(readAutomation("Checks failed:\nlint exited 1")).toBeNull();
 		expect(readAutomation("CI is failing on your PR.\n\nFailed: lint (failed)")).toBeNull();
 	});

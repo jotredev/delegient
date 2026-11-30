@@ -2199,7 +2199,7 @@ func TestSessionsAPI_SpawnPassesParentSessionToService(t *testing.T) {
 	}
 }
 
-// `ao spawn` asks for the async start so the session reads as provisioning
+// `delegient spawn` asks for the async start so the session reads as provisioning
 // with its prompt queued while it starts; a standalone worker has no project
 // to start in the background and stays synchronous.
 func TestSessionsAPI_SpawnAsyncOnlyForProjectSessions(t *testing.T) {
@@ -2547,7 +2547,7 @@ func TestSessionsAPI_SetPreviewEmptyURLDoesNotFallbackToMarkdown(t *testing.T) {
 	workspace := t.TempDir()
 	// A Markdown-rich repo with no index.html: the old behavior fell back to
 	// mostRecentPreviewable and picked README.md. The fix restricts bare
-	// ao preview to real static entrypoints, so this should 404.
+	// delegient preview to real static entrypoints, so this should 404.
 	if err := os.WriteFile(filepath.Join(workspace, "README.md"), []byte("# project"), 0o644); err != nil {
 		t.Fatalf("write readme: %v", err)
 	}
@@ -2565,7 +2565,7 @@ func TestSessionsAPI_SetPreviewEmptyURLDoesNotFallbackToMarkdown(t *testing.T) {
 func TestSessionsAPI_SetPreviewEmptyURLPrefersWorkspaceEntryOverExistingTarget(t *testing.T) {
 	svc := newFakeSessionService()
 	workspace := t.TempDir()
-	// An index.html exists, so bare `ao preview` returns to the workspace entry
+	// An index.html exists, so bare `delegient preview` returns to the workspace entry
 	// instead of sticking to the last explicit target.
 	if err := os.WriteFile(filepath.Join(workspace, "index.html"), []byte(`<html></html>`), 0o644); err != nil {
 		t.Fatalf("write index: %v", err)
@@ -2863,7 +2863,7 @@ func TestSessionsAPI_PreviewFileServesCanonicalAttachmentWithoutWorkspace(t *tes
 	t.Cleanup(srv.Close)
 
 	body, status, _ := doRequest(t, srv, http.MethodGet,
-		"/api/v1/sessions/ao-1/preview/files/.ao/attachments/attachment-durable.png?cache-bust=1", "")
+		"/api/v1/sessions/ao-1/preview/files/.delegient/attachments/attachment-durable.png?cache-bust=1", "")
 	if status != http.StatusOK {
 		t.Fatalf("canonical attachment response = %d, body=%s", status, body)
 	}
@@ -2896,7 +2896,7 @@ func TestSessionsAPI_PreviewFileDoesNotCrossSessionThroughCanonicalSymlink(t *te
 	t.Cleanup(srv.Close)
 
 	body, status, _ := doRequest(t, srv, http.MethodGet,
-		"/api/v1/sessions/ao-2/preview/files/.ao/attachments/"+name, "")
+		"/api/v1/sessions/ao-2/preview/files/.delegient/attachments/"+name, "")
 	if status != http.StatusNotFound || !bytes.Contains(body, []byte(`"code":"PREVIEW_FILE_NOT_FOUND"`)) {
 		t.Fatalf("cross-session preview = %d, %s; want PREVIEW_FILE_NOT_FOUND", status, body)
 	}
@@ -2943,7 +2943,7 @@ func TestSessionsAPI_PreviewFileServesPreparedSessionAttachmentsOnly(t *testing.
 	t.Cleanup(srv.Close)
 
 	body, status, _ := doRequest(t, srv, http.MethodGet,
-		"/api/v1/sessions/ao-prep/preview/files/.ao/attachments/attachment-1.png", "")
+		"/api/v1/sessions/ao-prep/preview/files/.delegient/attachments/attachment-1.png", "")
 	if status != http.StatusOK {
 		t.Fatalf("prepared attachment preview = %d, body=%s", status, body)
 	}
@@ -5027,7 +5027,7 @@ func TestSessionsAPI_SpawnBranchNotFetchedReturnsTypedError(t *testing.T) {
 
 // TestSessionsAPI_SpawnRejectsOverlongDisplayName asserts the spawn endpoint
 // caps displayName at 100 characters even though the field itself is optional
-// (the desktop new-task dialog omits it). `ao spawn` enforces the same limit
+// (the desktop new-task dialog omits it). `delegient spawn` enforces the same limit
 // CLI-side before the request is sent.
 func TestSessionsAPI_SpawnRejectsOverlongDisplayName(t *testing.T) {
 	srv := newSessionTestServer(t, newFakeSessionService())
@@ -5127,7 +5127,7 @@ func TestSessionsAPI_SendValidation(t *testing.T) {
 	assertErrorCode(t, body, status, http.StatusBadRequest, "MESSAGE_REQUIRED")
 }
 
-// `ao send` into a chat whose next turn cannot apply its settings, such as a
+// `delegient send` into a chat whose next turn cannot apply its settings, such as a
 // model its agent does not offer, must say why rather than answer 500.
 func TestSessionsAPI_SendReportsAnInvalidChatSetting(t *testing.T) {
 	svc := newFakeSessionService()
@@ -5683,7 +5683,7 @@ func TestSessionsAPI_ClaimPRErrors(t *testing.T) {
 			body, status, _ := doRequest(t, srv, "POST", "/api/v1/sessions/ao-1/pr/claim", tc.body)
 			assertErrorCode(t, body, status, tc.code, tc.want)
 			if tc.want == "PR_PROJECT_MISMATCH" {
-				for _, hint := range []string{"registered workspace child origin", "ao project get", "full PR/MR URL", "valid root origin", "For single-repo forks", "canonicalRepoURL", "--canonical-repo-url", "--config-json", "Git remotes"} {
+				for _, hint := range []string{"registered workspace child origin", "delegient project get", "full PR/MR URL", "valid root origin", "For single-repo forks", "canonicalRepoURL", "--canonical-repo-url", "--config-json", "Git remotes"} {
 					if !strings.Contains(string(body), hint) {
 						t.Fatalf("mismatch missing %q guidance: %s", hint, body)
 					}

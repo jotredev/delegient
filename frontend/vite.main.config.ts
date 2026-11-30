@@ -10,7 +10,7 @@ export default defineConfig({
 	// Set only by the release build (build-artifacts.yml). Without it a packaged
 	// copy never initializes Sentry (src/shared/sentry-config.ts).
 	define: {
-		"process.env.AO_PUBLISHED_BUILD": JSON.stringify(process.env.AO_PUBLISHED_BUILD === "1" ? "1" : ""),
+		"process.env.DELEGIENT_PUBLISHED_BUILD": JSON.stringify(process.env.DELEGIENT_PUBLISHED_BUILD === "1" ? "1" : ""),
 	},
 	plugins: sentry.plugins,
 	build: {

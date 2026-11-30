@@ -19,7 +19,7 @@ const MAX_EVENT_BYTES = 32 * 1024;
 export type ExitFeedbackOverride = { force: boolean; version?: ExitFeedbackVersion };
 
 /**
- * Testing aid, not a user setting. AO_EXIT_FEEDBACK_FORCE=1 shows the prompt on
+ * Testing aid, not a user setting. DELEGIENT_EXIT_FEEDBACK_FORCE=1 shows the prompt on
  * the next quit regardless of the once-only marker, the first-day rule and the
  * 10 second rule; =a or =b also forces version A (no_project) or B
  * (project_no_work). Analytics, the kill switch, "no work started" and every

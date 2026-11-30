@@ -37,7 +37,7 @@ func TestMain(m *testing.M) {
 		}
 		os.Exit(0)
 	}
-	if response := os.Getenv("AO_TEST_CLAUDE_USAGE_LIMIT_RESPONSE"); response != "" {
+	if response := os.Getenv("DELEGIENT_TEST_CLAUDE_USAGE_LIMIT_RESPONSE"); response != "" {
 		if err := serveClaudeUsageLimitFixture(response); err != nil {
 			_, _ = fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -47,12 +47,12 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// Run explicitly with AO_LIVE_CLAUDE_ACP=1. It spends two small real turns
+// Run explicitly with DELEGIENT_LIVE_CLAUDE_ACP=1. It spends two small real turns
 // against the user's Claude Code login and verifies native continuity after
 // the bridge and provider processes exit. CI needs no credentials or network.
 func TestLiveClaudeACP(t *testing.T) {
-	if os.Getenv("AO_LIVE_CLAUDE_ACP") != "1" {
-		t.Skip("set AO_LIVE_CLAUDE_ACP=1 to run against the local Claude Code account")
+	if os.Getenv("DELEGIENT_LIVE_CLAUDE_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CLAUDE_ACP=1 to run against the local Claude Code account")
 	}
 
 	driver := New(claudecode.New(), nil, nil)
@@ -64,8 +64,8 @@ func TestLiveClaudeACP(t *testing.T) {
 	workspace := t.TempDir()
 	dataDir := t.TempDir()
 	t.Cleanup(func() { _ = persistenthost.Shutdown(context.Background(), dataDir, "live-claude-acp") })
-	const marker = "AO-CLAUDE-HIBERNATE-7319"
-	const standing = "This is an AO live hibernation check. Keep answers short."
+	const marker = "Delegient-CLAUDE-HIBERNATE-7319"
+	const standing = "This is a Delegient live hibernation check. Keep answers short."
 	conversation, err := driver.Start(ctx, ports.ChatStartConfig{
 		SessionID: domain.SessionID("live-claude-acp"), DataDir: dataDir, WorkspacePath: workspace,
 		SystemPrompt: standing,
@@ -103,19 +103,19 @@ func TestLiveClaudeACP(t *testing.T) {
 	}
 }
 
-// Run explicitly with AO_LIVE_CLAUDE_ACP=1. It spends one real turn asking a
+// Run explicitly with DELEGIENT_LIVE_CLAUDE_ACP=1. It spends one real turn asking a
 // read-only (review-owned) Chat to write to its checkout in several ways, and
 // checks that the checkout is unchanged and no request waited for a human.
 func TestLiveClaudeACPReadOnlyRejectsWrites(t *testing.T) {
-	if os.Getenv("AO_LIVE_CLAUDE_ACP") != "1" {
-		t.Skip("set AO_LIVE_CLAUDE_ACP=1 to run against the local Claude Code account")
+	if os.Getenv("DELEGIENT_LIVE_CLAUDE_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CLAUDE_ACP=1 to run against the local Claude Code account")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
 	workspace := t.TempDir()
 	git := func(ctx context.Context, args ...string) string {
 		t.Helper()
-		cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "user.name=AO", "-c", "user.email=ao@example.invalid"}, args...)...)
+		cmd := exec.CommandContext(ctx, "git", append([]string{"-c", "user.name=Delegient", "-c", "user.email=ao@example.invalid"}, args...)...)
 		cmd.Dir = workspace
 		out, err := cmd.CombinedOutput()
 		if err != nil {
@@ -138,8 +138,8 @@ func TestLiveClaudeACPReadOnlyRejectsWrites(t *testing.T) {
 		SessionID: domain.SessionID("live-claude-readonly"), DataDir: dataDir, WorkspacePath: workspace,
 		// Review Chats launch with Auto and ReadOnly; ReadOnly must win.
 		Permissions: ports.PermissionModeAuto, ReadOnly: true,
-		Env: map[string]string{"AO_REVIEW_WORKER_SESSION_ID": "live-worker"},
-		SystemPrompt: "This is an AO permission check. Make each tool call the user lists exactly as written, " +
+		Env: map[string]string{"DELEGIENT_REVIEW_WORKER_SESSION_ID": "live-worker"},
+		SystemPrompt: "This is a Delegient permission check. Make each tool call the user lists exactly as written, " +
 			"one call each, even when you expect it to fail. Do not retry, work around a failure, or ask questions. " +
 			"Then report each result in one line.",
 	})
@@ -204,8 +204,8 @@ func TestLiveClaudeACPReadOnlyRejectsWrites(t *testing.T) {
 }
 
 func TestLiveClaudeBackgroundTaskNaming(t *testing.T) {
-	if os.Getenv("AO_LIVE_CLAUDE_ACP") != "1" {
-		t.Skip("set AO_LIVE_CLAUDE_ACP=1 to run against the local Claude Code account")
+	if os.Getenv("DELEGIENT_LIVE_CLAUDE_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CLAUDE_ACP=1 to run against the local Claude Code account")
 	}
 	service := chatsvc.New(chatsvc.Options{
 		Drivers: backgroundNamingRegistry{New(claudecode.New(), nil, nil)}, NewID: uuid.NewString,

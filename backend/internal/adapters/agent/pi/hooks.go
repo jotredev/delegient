@@ -43,7 +43,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 	path := piExtensionPath(cfg.WorkspacePath)
 	if data, err := os.ReadFile(path); err == nil { //nolint:gosec // caller-owned workspace path
 		if !strings.Contains(string(data), piExtensionSentinel) {
-			return fmt.Errorf("pi.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s", path)
+			return fmt.Errorf("pi.GetAgentHooks: refusing to overwrite non-Delegient file at %s", path)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("pi.GetAgentHooks: read managed extension: %w", err)
@@ -149,14 +149,14 @@ const AGENT_SETTLED_SUPPORTED = ` + strconv.FormatBool(settledSupported) + `;
 
 function callHookSync(hookName: string, payload: Record<string, unknown>) {
   try {
-    const result = spawnSync("ao", ["hooks", "pi", hookName], {
+    const result = spawnSync("delegient", ["hooks", "pi", hookName], {
       input: JSON.stringify(payload) + "\n",
       encoding: "utf8",
       stdio: ["pipe", "ignore", "pipe"],
       timeout: HOOK_TIMEOUT_MS,
       windowsHide: true,
     });
-    // AO's hook command records daemon delivery failures itself. A missing AO
+    // Delegient's hook command records daemon delivery failures itself. A missing Delegient
     // executable or timeout is deliberately ignored so Pi remains usable.
     void result;
   } catch {
@@ -191,7 +191,7 @@ export default function (pi: ExtensionAPI) {
   });
   // agent_end is the completion event in Pi 0.80.x. Newer releases may retry,
   // compact, or queue follow-up work after it; a subsequent start immediately
-  // reactivates AO, while agent_settled below confirms the final idle state.
+  // reactivates Delegient, while agent_settled below confirms the final idle state.
   pi.on("agent_end", async (event, ctx) => {
 	    lastAssistantText = finalAssistantText(event) || lastAssistantText;
 	    if (!AGENT_SETTLED_SUPPORTED) callHookSync("stop", usagePayload(ctx, { last_assistant_message: lastAssistantText }));

@@ -250,7 +250,7 @@ func TestGetRestoreCommandNoID(t *testing.T) {
 func TestGetAgentHooksInstallsSystemPromptPlugin(t *testing.T) {
 	workspace := t.TempDir()
 	promptFile := filepath.Join(t.TempDir(), "system.md")
-	if err := os.WriteFile(promptFile, []byte("AO standing instructions\n"), 0o600); err != nil {
+	if err := os.WriteFile(promptFile, []byte("Delegient standing instructions\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -300,7 +300,7 @@ func TestAmpPluginReportsCurrentActiveThreadAndInjectsPrompt(t *testing.T) {
 
 	fixtureDir := t.TempDir()
 	modulePath := filepath.Join(fixtureDir, "ao-system-prompt.mjs")
-	source := ampSystemPromptPluginSource("AO standing instructions", "")
+	source := ampSystemPromptPluginSource("Delegient standing instructions", "")
 	source = strings.NewReplacer(
 		`import type { PluginAPI } from "@ampcode/plugin";`+"\n", "",
 		`const threadSubscriptions = new Map<string, { unsubscribe(): void }>();`, `const threadSubscriptions = new Map();`,
@@ -319,13 +319,13 @@ func TestAmpPluginReportsCurrentActiveThreadAndInjectsPrompt(t *testing.T) {
 	}
 
 	capturePath := filepath.Join(fixtureDir, "calls.jsonl")
-	if err := os.WriteFile(filepath.Join(fixtureDir, "ao"), []byte(`#!/usr/bin/env node
+	if err := os.WriteFile(filepath.Join(fixtureDir, "delegient"), []byte(`#!/usr/bin/env node
 const fs = require("node:fs");
 let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", chunk => { input += chunk; });
 process.stdin.on("end", () => {
-  fs.appendFileSync(process.env.AO_TEST_CAPTURE, JSON.stringify({args: process.argv.slice(2), input}) + "\n");
+  fs.appendFileSync(process.env.DELEGIENT_TEST_CAPTURE, JSON.stringify({args: process.argv.slice(2), input}) + "\n");
 });
 `), 0o755); err != nil {
 		t.Fatal(err)
@@ -334,7 +334,7 @@ process.stdin.on("end", () => {
 	if err := os.WriteFile(harnessPath, []byte(`import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 globalThis.Bun = {
-  which(name) { return name === "ao" ? process.env.AO_BIN : undefined; },
+  which(name) { return name === "ao" ? process.env.DELEGIENT_BIN : undefined; },
   spawnSync(argv, options) {
     const result = spawnSync(argv[0], argv.slice(1), { input: options.stdin, encoding: "buffer" });
     return { success: result.status === 0, stderr: result.stderr, exitCode: result.status };
@@ -362,7 +362,7 @@ currentState = "idle";
 await handlers.get("agent.end")({ thread, status: "success" }, { thread });
 amp.activeThread.current = { id: "T-other" };
 await handlers.get("agent.start")({ thread, message: "ignored" }, { thread });
-if (injected?.message?.content !== "AO standing instructions" || injected?.message?.display !== false) {
+if (injected?.message?.content !== "Delegient standing instructions" || injected?.message?.display !== false) {
   throw new Error("system prompt was not injected");
 }
 `), 0o600); err != nil {
@@ -370,7 +370,7 @@ if (injected?.message?.content !== "AO standing instructions" || injected?.messa
 	}
 
 	cmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
-	cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "AO_BIN="+filepath.Join(fixtureDir, "ao"), "AO_TEST_CAPTURE="+capturePath)
+	cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "DELEGIENT_BIN="+filepath.Join(fixtureDir, "delegient"), "DELEGIENT_TEST_CAPTURE="+capturePath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("Amp plugin harness failed: %v\n%s", err, output)
@@ -394,7 +394,7 @@ func TestGetAgentHooksGitignoresSystemPromptPlugin(t *testing.T) {
 	workspace := t.TempDir()
 	if err := (&Plugin{}).GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		WorkspacePath: workspace,
-		SystemPrompt:  "AO standing instructions",
+		SystemPrompt:  "Delegient standing instructions",
 	}); err != nil {
 		t.Fatalf("GetAgentHooks err = %v", err)
 	}

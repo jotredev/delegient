@@ -9,7 +9,7 @@ import (
 )
 
 // Windows Chrome reads native hosts from the registry, so the manifest stays
-// under ~/.ao and only a registry value points at it.
+// under ~/.delegient and only a registry value points at it.
 func defaultBrowsers(string) []Browser { return []Browser{} }
 
 const hostKeyPrefix = `Software\Google\Chrome\NativeMessagingHosts\`

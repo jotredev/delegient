@@ -178,7 +178,9 @@ func TestSessionHookFlagsRunTheAppImageLink(t *testing.T) {
 	}
 	dataDir := t.TempDir()
 	t.Cleanup(func() { _ = agentlaunch.UseStableExecutable(dataDir, func(string) string { return "" }) })
-	appImage := func(key string) string { return map[string]string{"AO_APPIMAGE": "/home/me/AO.AppImage"}[key] }
+	appImage := func(key string) string {
+		return map[string]string{"DELEGIENT_APPIMAGE": "/home/me/Delegient.AppImage"}[key]
+	}
 	if err := agentlaunch.UseStableExecutable(dataDir, appImage); err != nil {
 		t.Fatal(err)
 	}
@@ -186,7 +188,7 @@ func TestSessionHookFlagsRunTheAppImageLink(t *testing.T) {
 	if err := appendSessionHookFlags(&cmd); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dataDir, "runtime", "ao-current", "ao")
+	link := filepath.Join(dataDir, "runtime", "delegient-current", "delegient")
 	if len(cmd) < 2 || !strings.Contains(cmd[1], "'"+link+"' hooks codex session-start") {
 		t.Fatalf("hook flags = %q, want hooks to run %s", cmd, link)
 	}
@@ -766,12 +768,12 @@ func legacyHooksJSON() string {
     "Stop": [
       {"matcher": null, "hooks": [
         {"type": "command", "command": "custom stop hook", "timeout": 3},
-        {"type": "command", "command": "ao hooks codex stop", "timeout": 30}
+        {"type": "command", "command": "delegient hooks codex stop", "timeout": 30}
       ]}
     ],
     "UserPromptSubmit": [
       {"matcher": null, "hooks": [
-        {"type": "command", "command": "ao hooks codex user-prompt-submit", "timeout": 30}
+        {"type": "command", "command": "delegient hooks codex user-prompt-submit", "timeout": 30}
       ]}
     ]
   },
@@ -842,10 +844,10 @@ func TestGetAgentHooksStripsLegacyAOEntries(t *testing.T) {
 		t.Fatalf("user Stop hook not preserved: %#v", config.Hooks["Stop"])
 	}
 	if _, ok := config.Hooks["UserPromptSubmit"]; ok {
-		t.Fatalf("UserPromptSubmit left behind after its only entry was AO's: %#v", config.Hooks)
+		t.Fatalf("UserPromptSubmit left behind after its only entry was Delegient's: %#v", config.Hooks)
 	}
 	if !strings.Contains(string(data), "unmanagedKey") {
-		t.Fatalf("top-level keys AO doesn't manage were dropped: %s", data)
+		t.Fatalf("top-level keys Delegient doesn't manage were dropped: %s", data)
 	}
 }
 
@@ -934,7 +936,7 @@ func TestGetRestoreCommandReadsAgentSessionID(t *testing.T) {
 
 	cmd, ok, err := plugin.GetRestoreCommand(context.Background(), ports.RestoreConfig{
 		Permissions:      ports.PermissionModeAuto,
-		Prompt:           "continue from AO",
+		Prompt:           "continue from Delegient",
 		SystemPrompt:     "restore inline fallback",
 		SystemPromptFile: systemFile,
 		Session: ports.SessionRef{
@@ -966,7 +968,7 @@ func TestGetRestoreCommandReadsAgentSessionID(t *testing.T) {
 		"-c", `projects={`+codexTOMLConfigString(workspace)+`={trust_level="trusted"}}`,
 		"-c", "model_instructions_file="+systemFile,
 		"thread-123",
-		"--", "continue from AO",
+		"--", "continue from Delegient",
 	)
 	if !reflect.DeepEqual(cmd, want) {
 		t.Fatalf("restore cmd\nwant: %#v\n got: %#v", want, cmd)

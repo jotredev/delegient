@@ -122,9 +122,9 @@ func (v CloudflaredVersion) AtLeast(floor CloudflaredVersion) bool {
 type CloudflaredSource string
 
 const (
-	// CloudflaredFromEnv is an explicit AO_CLOUDFLARED_PATH override.
+	// CloudflaredFromEnv is an explicit DELEGIENT_CLOUDFLARED_PATH override.
 	CloudflaredFromEnv CloudflaredSource = "env"
-	// CloudflaredManaged is AO's own pinned copy under ~/.ao/bin.
+	// CloudflaredManaged is AO's own pinned copy under ~/.delegient/bin.
 	CloudflaredManaged CloudflaredSource = "managed"
 	// CloudflaredFromSystem is a copy the user already installed.
 	CloudflaredFromSystem CloudflaredSource = "system"
@@ -136,9 +136,9 @@ const (
 // Every filesystem and PATH touch goes through these, so resolution is
 // testable without depending on what the machine happens to have installed.
 type CloudflaredLookup struct {
-	// EnvPath is $AO_CLOUDFLARED_PATH.
+	// EnvPath is $DELEGIENT_CLOUDFLARED_PATH.
 	EnvPath string
-	// ManagedPath is where AO keeps its own pinned copy (~/.ao/bin/cloudflared).
+	// ManagedPath is where AO keeps its own pinned copy (~/.delegient/bin/cloudflared).
 	ManagedPath string
 	// ManagedVersion is the release AO pins. A managed copy that says it is
 	// another release is not used: the download replaces it, so a new pin
@@ -215,7 +215,7 @@ func ManagedCloudflaredPath(dataDir string) string {
 // release AO's own copy must be.
 func LocalCloudflaredLookup(dataDir string, pinned CloudflaredVersion) CloudflaredLookup {
 	return CloudflaredLookup{
-		EnvPath:        os.Getenv("AO_CLOUDFLARED_PATH"),
+		EnvPath:        os.Getenv("DELEGIENT_CLOUDFLARED_PATH"),
 		ManagedPath:    ManagedCloudflaredPath(dataDir),
 		ManagedVersion: pinned,
 		LookPath:       exec.LookPath,
@@ -240,7 +240,7 @@ func LocalCloudflaredLookup(dataDir string, pinned CloudflaredVersion) Cloudflar
 const cloudflaredVersionTimeout = 5 * time.Second
 
 // TunnelPIDPath is where the managed connector's pid is recorded
-// (~/.ao/mobile/tunnel.pid).
+// (~/.delegient/mobile/tunnel.pid).
 func TunnelPIDPath(dataDir string) string {
 	return filepath.Join(dataDir, "mobile", "tunnel.pid")
 }

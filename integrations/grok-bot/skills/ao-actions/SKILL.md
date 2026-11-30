@@ -16,7 +16,7 @@ Follow the ao-rules skill. Find the session first (ao-rules "AO hosts": `<host>/
 | Resume an exited agent | `aoapi POST "sessions/<id>/resume-agent" '{}'` | No | All |
 | Restore an ended session | `aoapi POST "sessions/<id>/restore" '{}'` (an ended orchestrator can't come back while its project has another live one) | Yes | All |
 | Merge a PR | see "Merge" | Yes, per PR | All |
-| Start Orchestrator's reviewer on a session's PR | `ao review trigger <id>` | Yes | Local |
+| Start Orchestrator's reviewer on a session's PR | `delegient review trigger <id>` | Yes | Local |
 | Screenshot a session's browser | see "Screenshot" | No | Local |
 | A session's files | see "Files" | No | Local |
 | Keep the host awake | see "Keep awake" | Yes | Local |
@@ -45,14 +45,14 @@ If the PR got new commits since you showed it, Orchestrator refuses the merge. S
 ## Screenshot
 The session must have a browser page open. `BROWSER_CAPABILITY_INVALID` means it has none: say so.
 ```sh
-f(){ mkdir -p ~/.ao-grok/out && AO_SESSION_ID='<id>' ao browser screenshot ~/.ao-grok/out/<id>-$(date +%H%M%S).png; }; f
+f(){ mkdir -p ~/.ao-grok/out && DELEGIENT_SESSION_ID='<id>' delegient browser screenshot ~/.ao-grok/out/<id>-$(date +%H%M%S).png; }; f
 ```
 Then CopyToBox and SendToUser.
 
 ## Files
 A session's deliverables are in its artifact folder:
 ```sh
-f(){ ls -la "${AO_DATA_DIR:-$HOME/.ao/data}/artifacts/<id>/"; }; f
+f(){ ls -la "${DELEGIENT_DATA_DIR:-$HOME/.delegient/data}/artifacts/<id>/"; }; f
 ```
 Send the file the user asks for with CopyToBox and SendToUser. HTML reports render best opened on the phone as a file.
 
@@ -66,6 +66,6 @@ Say when it ends. The user can stop it in Orchestrator. An `AWAKE` error that me
 ## Automations
 For recurring agent work that should run on the host even when the bot is off (for example "every night, update dependencies in <project>"), create an Orchestrator automation after a yes:
 ```sh
-ao automation create --project '<project>' --name '<name>' --cron '<m h dom mon dow>' --timezone '<IANA zone>' --prompt '<task>'
+delegient automation create --project '<project>' --name '<name>' --cron '<m h dom mon dow>' --timezone '<IANA zone>' --prompt '<task>'
 ```
-`ao automation list` shows them. To remove one after a yes: `ao automation delete --yes <id>`. Use a Grok routine instead when the job is to tell the user something (ao-status "Digest", ao-answer waiting check).
+`delegient automation list` shows them. To remove one after a yes: `delegient automation delete --yes <id>`. Use a Grok routine instead when the job is to tell the user something (ao-status "Digest", ao-answer waiting check).

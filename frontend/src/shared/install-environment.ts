@@ -1,12 +1,12 @@
 import path from "node:path";
 
 /**
- * How this install arrived, recorded once in ~/.ao/app-state.json and sent as
+ * How this install arrived, recorded once in ~/.delegient/app-state.json and sent as
  * install_source on product telemetry. The daemon reads the same file and
  * normalizes against the same list (backend/internal/adapters/telemetry/
  * environment.go InstallSources); keep the two in step.
  *
- * - npm-bootstrap: `ao start` fetched and opened the app (--installed-via).
+ * - npm-bootstrap: `delegient start` fetched and opened the app (--installed-via).
  * - dmg / brew-cask / exe / appimage / deb / rpm: the desktop installer,
  *   detected from the running bundle.
  * - dev: an unpackaged build.
@@ -31,9 +31,9 @@ export interface InstallProbe {
 	exists: (file: string) => boolean;
 }
 
-// The Homebrew cask (AgentWrapper/homebrew-tap) and the deb/rpm package are
-// both named after the package.json name.
-const PACKAGE_NAME = "agent-orchestrator";
+// The deb/rpm package is named after package.json. The upstream Homebrew cask
+// is not managed by this fork.
+const PACKAGE_NAME = "delegient";
 
 /**
  * Detects the installer format from the running bundle. Returns null when the

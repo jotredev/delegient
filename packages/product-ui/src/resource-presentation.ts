@@ -138,16 +138,16 @@ export type ResourceProcess = { pid: number; ppid: number; rssBytes: number; cpu
 
 /**
  * What kind of process, nothing more: "git", "go", "claude". AO's own hosts
- * keep their subcommand ("ao pty-host") since that is the whole story. The
+ * keep their subcommand ("delegient pty-host") since that is the whole story. The
  * full command line stays in the tooltip.
  */
 export function processKind(command: string): string {
-	// A macOS bundle path has a space in it ("Agent Orchestrator.app"); start
+	// A macOS bundle path has a space in it ("Delegient.app"); start
 	// inside the bundle so the space is not read as the end of the program.
 	const bundle = command.indexOf(".app/Contents/");
 	const [head, sub] = (bundle >= 0 ? command.slice(bundle) : command).split(" ");
 	const name = head?.split("/").pop() || "?";
-	return name === "ao" && sub && !sub.startsWith("-") ? `ao ${sub}` : name;
+	return name === "delegient" && sub && !sub.startsWith("-") ? `delegient ${sub}` : name;
 }
 
 /**
@@ -193,9 +193,9 @@ const shells = new Set(["sh", "bash", "zsh", "dash", "fish", "cmd", "powershell"
 const commandTools = new Set(["rg", "git", "fd", "grep", "find", "codex-linux-sandbox", "sandbox-exec"]);
 const runtimes = new Set(["npx", "uvx", "uv", "deno", "bun", "docker"]);
 
-function isAOProcess(command: string): boolean {
+function isDelegientProcess(command: string): boolean {
 	const kind = processKind(command);
-	return kind === "ao" || kind === "ao.exe" || kind.startsWith("ao ") || command.includes("/acp-runtime/");
+	return kind === "delegient" || kind === "delegient.exe" || kind.startsWith("delegient ") || command.includes("/acp-runtime/");
 }
 
 /** What a process the agent started directly says about its whole branch. */
@@ -219,7 +219,7 @@ function isAppProcess(command: string): boolean {
  */
 export function ownProcessCategories(processes: ResourceProcess[]): Map<number, ProcessCategory> {
 	return new Map(
-		processes.map((p) => [p.pid, isAOProcess(p.command) ? "ao" : isAppProcess(p.command) ? "app" : "command"] as const),
+		processes.map((p) => [p.pid, isDelegientProcess(p.command) ? "ao" : isAppProcess(p.command) ? "app" : "command"] as const),
 	);
 }
 
@@ -238,7 +238,7 @@ export function processCategories(processes: ResourceProcess[]): Map<number, Pro
 		if (known) return known;
 		const parent = p.ppid !== p.pid ? byPid.get(p.ppid) : undefined;
 		let category: ProcessCategory;
-		if (isAOProcess(p.command)) category = "ao";
+		if (isDelegientProcess(p.command)) category = "ao";
 		else if (!parent || hops > processes.length) category = "agent";
 		else {
 			const above = categoryOf(parent, hops + 1);

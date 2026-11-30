@@ -30,10 +30,10 @@ func ProfileDir(dataDir string) string {
 		return profile
 	}
 	if dataDir == "" {
-		dataDir = os.Getenv("AO_DATA_DIR")
+		dataDir = os.Getenv("DELEGIENT_DATA_DIR")
 	}
 	if dataDir == "" {
-		dataDir = filepath.Join(userHome(), ".ao", "data")
+		dataDir = filepath.Join(userHome(), ".delegient", "data")
 	}
 	return filepath.Join(dataDir, adapterID, "profile")
 }
@@ -61,7 +61,7 @@ func (p *Plugin) AuthStatusWithDiagnostics(ctx context.Context) (ports.AgentAuth
 		switch code {
 		case "mastra_model_unselected":
 			step.Reason = "Mastra credentials are configured, but no explicit native build model is selected for verification."
-			step.NextStep = "Open Mastra Code in build mode and use /model or /setup in the same AO profile to select a build model, then check again."
+			step.NextStep = "Open Mastra Code in build mode and use /model or /setup in the same Delegient profile to select a build model, then check again."
 		case "mastra_sdk_unsupported":
 			step.Reason = "The installed Mastra version does not expose the reviewed authentication interface."
 			step.NextStep = "Install mastracode 0.45.0 with @mastra/code-sdk pinned to 1.11.0 (see Install); a plain npm install resolves an unsupported SDK."

@@ -66,12 +66,12 @@ func newDeviceCommand(ctx *commandContext) *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "device",
-		Short: "Open and drive an iOS Simulator or Android Emulator for this AO session",
-		Long: "Open an iOS Simulator or Android Emulator for the current AO session. The user\n" +
-			"watches and taps it in the desktop Device tab and on the AO phone app.\n\n" +
-			"Build the app with the project's own tools, then install it with `ao device install`\n" +
+		Short: "Open and drive an iOS Simulator or Android Emulator for this Delegient session",
+		Long: "Open an iOS Simulator or Android Emulator for the current Delegient session. The user\n" +
+			"watches and taps it in the desktop Device tab and on the Delegient phone app.\n\n" +
+			"Build the app with the project's own tools, then install it with `delegient device install`\n" +
 			"(or let `expo run:ios` / `react-native run-android` install it), and drive it with the\n" +
-			"agent-device command that `ao device open` prints.",
+			"agent-device command that `delegient device open` prints.",
 		Args: noArgs,
 	}
 	cmd.PersistentFlags().BoolVar(&jsonOutput, "json", false, "print the structured response as JSON")
@@ -113,7 +113,7 @@ func newDeviceCommand(ctx *commandContext) *cobra.Command {
 	open := &cobra.Command{
 		Use:   "open",
 		Short: "Pick, boot and lease a device to this session, and print how to drive it",
-		Long: "Pick, boot and lease a simulator or emulator to this session. Without flags AO\n" +
+		Long: "Pick, boot and lease a simulator or emulator to this session. Without flags Delegient\n" +
 			"picks the platform from the project and this machine. Reopening returns the\n" +
 			"session's existing device.",
 		Args: noArgs,
@@ -206,12 +206,12 @@ func newDeviceCommand(ctx *commandContext) *cobra.Command {
 
 // sessionDeviceCall posts to this session's device route with its capability.
 func (c *commandContext) sessionDeviceCall(ctx context.Context, action string, body, out any) error {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("ao device must run inside an AO session (AO_SESSION_ID is not set)")}
+		return usageError{errors.New("delegient device must run inside a Delegient session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	headers := map[string]string{}
-	if capability := strings.TrimSpace(os.Getenv("AO_BROWSER_CAPABILITY")); capability != "" {
+	if capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY")); capability != "" {
 		headers[browserCapabilityHeader] = capability
 	}
 	path := "/api/v1/sessions/" + url.PathEscape(sessionID) + "/device/" + action
@@ -220,12 +220,12 @@ func (c *commandContext) sessionDeviceCall(ctx context.Context, action string, b
 
 // sessionDeviceGet reads this session's lease (null when it holds no device).
 func (c *commandContext) sessionDeviceGet(ctx context.Context, out *sessionDeviceDTO) error {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("ao device must run inside an AO session (AO_SESSION_ID is not set)")}
+		return usageError{errors.New("delegient device must run inside a Delegient session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	headers := map[string]string{}
-	if capability := strings.TrimSpace(os.Getenv("AO_BROWSER_CAPABILITY")); capability != "" {
+	if capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY")); capability != "" {
 		headers[browserCapabilityHeader] = capability
 	}
 	path := "/api/v1/sessions/" + url.PathEscape(sessionID) + "/device"
@@ -286,9 +286,9 @@ func writeDeviceStatus(w io.Writer, s deviceStatusDTO, jsonOutput bool) error {
 	state := s.State
 	switch {
 	case !s.Available:
-		state = "unavailable (devices are a Developer mode preview: turn on Developer mode in Orchestrator's Settings > General)"
+		state = "unavailable (devices are a Developer mode preview: turn on Developer mode in Delegient's Settings > General)"
 	case !s.Enabled:
-		state = "off (run `ao device setup` to turn it on)"
+		state = "off (run `delegient device setup` to turn it on)"
 	}
 	if _, err := fmt.Fprintf(w, "Device support: %s\n", state); err != nil {
 		return err

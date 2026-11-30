@@ -81,12 +81,12 @@ func TestOfferingFromConfigCarriesTrackerIntake(t *testing.T) {
 }
 
 // Cloud is on for everyone with a configured control plane. Only the
-// AO_CLOUD_OFFERING escape hatch or a missing control-plane URL turns it off.
+// DELEGIENT_CLOUD_OFFERING escape hatch or a missing control-plane URL turns it off.
 func TestOfferingCloudEnabled(t *testing.T) {
 	const url = "https://cp.example.com"
 	cases := []struct {
 		name     string
-		offering bool // AO_CLOUD_OFFERING, on unless switched off
+		offering bool // DELEGIENT_CLOUD_OFFERING, on unless switched off
 		cpURL    string
 		want     bool
 	}{

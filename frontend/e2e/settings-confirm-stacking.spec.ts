@@ -19,7 +19,7 @@ import { installFakeBridge } from "./support/fake-bridge";
 // pointer events forced back on everywhere, the topmost element at the
 // confirm's title and buttons must belong to the confirm.
 
-const port = Number(process.env.AO_E2E_PORT ?? 5173);
+const port = Number(process.env.DELEGIENT_E2E_PORT ?? 5173);
 
 test("settings: confirm opened from Settings stacks above it and runs its action", async ({ page }) => {
 	await installFakeBridge(page, { daemonPort: port });

@@ -3,7 +3,11 @@ export const APP_LOCALES = ["en", "zh-CN", "ja", "ko", "es", "fr", "de", "pt-BR"
 
 export type AppLocale = (typeof APP_LOCALES)[number];
 
-export const DEFAULT_LOCALE: AppLocale = "en";
+/** Language a user with no saved settings starts in. */
+export const DEFAULT_LOCALE: AppLocale = "es";
+
+/** i18next fallback for missing keys; English is the source-of-truth catalog. */
+export const FALLBACK_LOCALE: AppLocale = "en";
 
 export const TERMINAL_SHELL_KINDS = ["auto", "git-bash", "pwsh", "powershell", "cmd", "wsl", "custom"] as const;
 

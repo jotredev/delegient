@@ -334,7 +334,7 @@ func TestGetLaunchCommandUsesRequestedNativeSessionID(t *testing.T) {
 		t.Fatalf("command %#v missing requested native session id", cmd)
 	}
 	if contains(cmd, claudeSessionUUID("stable-ao-session")) {
-		t.Fatalf("command %#v used AO-derived id despite explicit native id", cmd)
+		t.Fatalf("command %#v used Delegient-derived id despite explicit native id", cmd)
 	}
 }
 
@@ -511,27 +511,27 @@ func TestGetAgentHooksInstallsClaudeHooks(t *testing.T) {
 	// SessionStart must fire on resume (and clear/compact/fork) as well as a
 	// fresh startup: a --resume relaunch otherwise never confirms the native
 	// session id under the new RuntimeLaunchID until the user types again (#4122).
-	if m := matcherForCommand(config.Hooks["SessionStart"], "ao hooks claude-code session-start"); m == nil || *m != "startup|resume|clear|compact|fork" {
+	if m := matcherForCommand(config.Hooks["SessionStart"], "delegient hooks claude-code session-start"); m == nil || *m != "startup|resume|clear|compact|fork" {
 		t.Fatalf("SessionStart matcher = %v, want startup|resume|clear|compact|fork", m)
 	}
-	if m := matcherForCommand(config.Hooks["UserPromptSubmit"], "ao hooks claude-code user-prompt-submit"); m != nil {
+	if m := matcherForCommand(config.Hooks["UserPromptSubmit"], "delegient hooks claude-code user-prompt-submit"); m != nil {
 		t.Fatalf("UserPromptSubmit matcher = %v, want none", m)
 	}
 	// Notification and SessionEnd install with no matcher (they fire for all
 	// sub-types; the handler filters on the payload).
-	if m := matcherForCommand(config.Hooks["Notification"], "ao hooks claude-code notification"); m != nil {
+	if m := matcherForCommand(config.Hooks["Notification"], "delegient hooks claude-code notification"); m != nil {
 		t.Fatalf("Notification matcher = %v, want none", m)
 	}
-	if m := matcherForCommand(config.Hooks["SessionEnd"], "ao hooks claude-code session-end"); m != nil {
+	if m := matcherForCommand(config.Hooks["SessionEnd"], "delegient hooks claude-code session-end"); m != nil {
 		t.Fatalf("SessionEnd matcher = %v, want none", m)
 	}
 	// A turn ended by an API error fires StopFailure instead of Stop. It must
 	// be installed for every error type (no matcher), or such a turn leaves
 	// the session active.
-	if got := countClaudeHookCommand(config.Hooks["StopFailure"], "ao hooks claude-code stop-failure"); got != 1 {
+	if got := countClaudeHookCommand(config.Hooks["StopFailure"], "delegient hooks claude-code stop-failure"); got != 1 {
 		t.Fatalf("StopFailure command count = %d, want 1: %#v", got, config.Hooks["StopFailure"])
 	}
-	if m := matcherForCommand(config.Hooks["StopFailure"], "ao hooks claude-code stop-failure"); m != nil {
+	if m := matcherForCommand(config.Hooks["StopFailure"], "delegient hooks claude-code stop-failure"); m != nil {
 		t.Fatalf("StopFailure matcher = %v, want none", m)
 	}
 }
@@ -546,7 +546,7 @@ func TestGetAgentHooksMigratesSessionStartMatcher(t *testing.T) {
 	// Workspaces installed before #4122 registered SessionStart only under
 	// "startup". Reconcile must move the AO command onto the broader matcher
 	// without duplicating it or dropping a user's own startup hook.
-	existing := `{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"ao hooks claude-code session-start","timeout":30},{"type":"command","command":"custom startup hook","timeout":5}]}]}}`
+	existing := `{"hooks":{"SessionStart":[{"matcher":"startup","hooks":[{"type":"command","command":"delegient hooks claude-code session-start","timeout":30},{"type":"command","command":"custom startup hook","timeout":5}]}]}}`
 	if err := os.WriteFile(settingsPath, []byte(existing), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -566,10 +566,10 @@ func TestGetAgentHooksMigratesSessionStartMatcher(t *testing.T) {
 		t.Fatal(err)
 	}
 	groups := config.Hooks["SessionStart"]
-	if m := matcherForCommand(groups, "ao hooks claude-code session-start"); m == nil || *m != "startup|resume|clear|compact|fork" {
+	if m := matcherForCommand(groups, "delegient hooks claude-code session-start"); m == nil || *m != "startup|resume|clear|compact|fork" {
 		t.Fatalf("SessionStart matcher = %v, want startup|resume|clear|compact|fork", m)
 	}
-	if got := countClaudeHookCommand(groups, "ao hooks claude-code session-start"); got != 1 {
+	if got := countClaudeHookCommand(groups, "delegient hooks claude-code session-start"); got != 1 {
 		t.Fatalf("session-start command count = %d, want 1 in %#v", got, groups)
 	}
 	if got := countClaudeHookCommand(groups, "custom startup hook"); got != 1 {
@@ -724,7 +724,7 @@ func matcherForCommand(groups []hooksjson.MatcherGroup, command string) *string 
 func TestGetRestoreCommandReadsAgentSessionID(t *testing.T) {
 	cmd, ok, err := (&Plugin{resolvedBinary: "claude"}).GetRestoreCommand(context.Background(), ports.RestoreConfig{
 		Permissions: ports.PermissionModeBypassPermissions,
-		Prompt:      "continue from AO",
+		Prompt:      "continue from Delegient",
 		Session: ports.SessionRef{
 			ID:       "sess-r",
 			Metadata: map[string]string{ports.MetadataKeyAgentSessionID: "claude-native-1"},
@@ -734,7 +734,7 @@ func TestGetRestoreCommandReadsAgentSessionID(t *testing.T) {
 		t.Fatalf("restore = (ok=%v, err=%v), want ok", ok, err)
 	}
 	// The hook-captured native id wins over the derived fallback.
-	want := []string{"claude", "--permission-mode", "bypassPermissions", "--settings", bypassNudgeGuard, "--resume", "claude-native-1", "--", "continue from AO"}
+	want := []string{"claude", "--permission-mode", "bypassPermissions", "--settings", bypassNudgeGuard, "--resume", "claude-native-1", "--", "continue from Delegient"}
 	if !reflect.DeepEqual(cmd, want) {
 		t.Fatalf("restore cmd\nwant: %#v\n got: %#v", want, cmd)
 	}
@@ -805,7 +805,7 @@ func TestGetRestoreCommandReappendsSystemPromptFromFile(t *testing.T) {
 
 	cmd, ok, err := (&Plugin{resolvedBinary: "claude"}).GetRestoreCommand(context.Background(), ports.RestoreConfig{
 		Permissions:      ports.PermissionModeBypassPermissions,
-		Prompt:           "continue from AO",
+		Prompt:           "continue from Delegient",
 		SystemPrompt:     "inline fallback",
 		SystemPromptFile: promptFile,
 		Session: ports.SessionRef{
@@ -820,7 +820,7 @@ func TestGetRestoreCommandReappendsSystemPromptFromFile(t *testing.T) {
 		"claude", "--permission-mode", "bypassPermissions", "--settings", bypassNudgeGuard,
 		"--append-system-prompt-file", promptFile,
 		"--resume", "claude-native-1",
-		"--", "continue from AO",
+		"--", "continue from Delegient",
 	}
 	if !reflect.DeepEqual(cmd, want) {
 		t.Fatalf("restore cmd\nwant: %#v\n got: %#v", want, cmd)
@@ -933,7 +933,7 @@ func TestEnsureWorkspaceTrustedCreatesEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	work := "/Users/me/.ao/worktrees/01ABC"
+	work := "/Users/me/.delegient/worktrees/01ABC"
 	if err := ensureWorkspaceTrusted(cfgPath, work); err != nil {
 		t.Fatalf("ensureWorkspaceTrusted: %v", err)
 	}
@@ -964,8 +964,8 @@ func TestEnsureWorkspaceTrustedNormalizesWindowsProjectKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	const workspacePath = `D:\dev\agent-orchestrator\.ao\worktrees\demo\worker-1`
-	const wantKey = `D:/dev/agent-orchestrator/.ao/worktrees/demo/worker-1`
+	const workspacePath = `D:\dev\agent-orchestrator\.delegient\worktrees\demo\worker-1`
+	const wantKey = `D:/dev/agent-orchestrator/.delegient/worktrees/demo/worker-1`
 	if err := ensureWorkspaceTrustedForOS(cfgPath, workspacePath, "windows"); err != nil {
 		t.Fatalf("ensureWorkspaceTrustedForOS: %v", err)
 	}

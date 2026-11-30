@@ -48,7 +48,7 @@ const button = (label: string) => renderer!.root.findByProps({ accessibilityLabe
 async function send() { await act(async () => { button("Send edited message").props.onPress(); }); }
 
 it("waits for a changed body, then sends it with the original attachments", async () => {
-	const value = draft([".ao/attachments/image-a.png"]);
+	const value = draft([".delegient/attachments/image-a.png"]);
 	const onEdit = vi.fn(async () => {});
 	open(value, onEdit);
 	expect(button("Send edited message").props.disabled).toBe(true);
@@ -57,12 +57,12 @@ it("waits for a changed body, then sends it with the original attachments", asyn
 	expect(value.text).toBe("Fix the other bug");
 	expect(button("Send edited message").props.disabled).toBe(false);
 	await send();
-	expect(onEdit).toHaveBeenCalledExactlyOnceWith(withAttachmentReferences("Fix the other bug", [".ao/attachments/image-a.png"]), "Fix the other bug");
+	expect(onEdit).toHaveBeenCalledExactlyOnceWith(withAttachmentReferences("Fix the other bug", [".delegient/attachments/image-a.png"]), "Fix the other bug");
 });
 
 it("locks an unresolved delivery to its exact payload and offers Retry and Abandon, even while blocked", async () => {
-	const value = draft([".ao/attachments/image-a.png"]);
-	const payload = withAttachmentReferences("Sent once", [".ao/attachments/image-a.png"]);
+	const value = draft([".delegient/attachments/image-a.png"]);
+	const payload = withAttachmentReferences("Sent once", [".delegient/attachments/image-a.png"]);
 	value.pending = { body: "Sent once", payload };
 	const onEdit = vi.fn(async () => {});
 	const onCancel = open(value, onEdit, { blocked: true });

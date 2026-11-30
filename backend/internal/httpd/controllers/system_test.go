@@ -98,7 +98,7 @@ func TestGetSystemRequirements(t *testing.T) {
 		Requirements: []systemcheck.Requirement{
 			{ID: "git", Label: "git", Satisfied: true, Required: true, Detail: "/usr/bin/git"},
 			{ID: "tmux", Label: "tmux", Satisfied: true, Required: true, Detail: "/usr/bin/tmux"},
-			{ID: "gh", Label: "gh", Satisfied: false, Required: false, Detail: "gh was not found on PATH. It lets agent sessions open pull requests and read issues, but AO runs fine without it."},
+			{ID: "gh", Label: "gh", Satisfied: false, Required: false, Detail: "gh was not found on PATH. It lets agent sessions open pull requests and read issues, but Delegient runs fine without it."},
 		},
 	}}
 	srv := httptest.NewServer(httpd.NewRouterWithControl(config.Config{}, log, nil, httpd.APIDeps{

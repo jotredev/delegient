@@ -1,4 +1,4 @@
-// The slice of Chrome's extension API the AO Browser Bridge uses, typed
+// The slice of Chrome's extension API the Delegient Browser Bridge uses, typed
 // locally so the frontend does not need @types/chrome. MV3 methods return
 // promises when called without a callback.
 

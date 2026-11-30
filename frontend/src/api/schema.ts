@@ -543,7 +543,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Sum each account's model usage in AO sessions */
+        /** Sum each account's model usage in Delegient sessions */
         get: operations["getAgentAccountUsage"];
         put?: never;
         post?: never;
@@ -613,7 +613,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a global AO Codex account switch */
+        /** Start a global Delegient Codex account switch */
         post: operations["startCodexAccountSwitch"];
         delete?: never;
         options?: never;
@@ -645,7 +645,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Return cached AO Codex accounts and active-account state */
+        /** Return cached Delegient Codex accounts and active-account state */
         get: operations["getCodexAccounts"];
         put?: never;
         post?: never;
@@ -800,7 +800,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Open an inline native login terminal for a new AO Codex account */
+        /** Open an inline native login terminal for a new Delegient Codex account */
         post: operations["openCodexAccountLoginTerminal"];
         delete?: never;
         options?: never;
@@ -867,10 +867,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
-        /** Save a provider key for AO sessions and set whether it is published to the OS user environment */
+        /** Save a provider key for Delegient sessions and set whether it is published to the OS user environment */
         put: operations["saveProviderKey"];
         post?: never;
-        /** Remove a provider key from AO and from the OS user environment when AO published it */
+        /** Remove a provider key from Delegient and from the OS user environment when Delegient published it */
         delete: operations["removeProviderKey"];
         options?: never;
         head?: never;
@@ -1367,9 +1367,9 @@ export interface paths {
         /** Report Chrome mode: native host registration, extension bundle, and connection */
         get: operations["getBrowserChrome"];
         put?: never;
-        /** Enable Chrome mode: install the AO extension bundle and register AO's native host with Chrome */
+        /** Enable Chrome mode: install the Delegient extension bundle and register Delegient's native host with Chrome */
         post: operations["setupBrowserChrome"];
-        /** Disable Chrome mode: unregister AO's native host and remove the installed extension bundle */
+        /** Disable Chrome mode: unregister Delegient's native host and remove the installed extension bundle */
         delete: operations["removeBrowserChrome"];
         options?: never;
         head?: never;
@@ -1434,7 +1434,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the Cua Driver tools AO offers agents as MCP tools, with their input schemas */
+        /** List the Cua Driver tools Delegient offers agents as MCP tools, with their input schemas */
         get: operations["listComputerUseAgentTools"];
         put?: never;
         post?: never;
@@ -1811,7 +1811,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Report whether a GitHub token is stored and the GitHub username AO is signed in as */
+        /** Report whether a GitHub token is stored and the GitHub username Delegient is signed in as */
         get: operations["getGitHubStatus"];
         put?: never;
         post?: never;
@@ -1845,10 +1845,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Check whether a legacy AO install is available to import */
+        /** Check whether a legacy Delegient install is available to import */
         get: operations["getImportStatus"];
         put?: never;
-        /** Run the legacy AO project import through the daemon store */
+        /** Run the legacy Delegient project import through the daemon store */
         post: operations["runImport"];
         delete?: never;
         options?: never;
@@ -3033,7 +3033,7 @@ export interface paths {
         /** Preview readable local agent histories from Git folders and Standalone */
         get: operations["scanSessionImport"];
         put?: never;
-        /** Import selected histories as idle AO sessions without starting providers */
+        /** Import selected histories as idle Delegient sessions without starting providers */
         post: operations["importSelectedSessions"];
         delete?: never;
         options?: never;
@@ -4267,7 +4267,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Exit the agent while preserving its AO session */
+        /** Exit the agent while preserving its Delegient session */
         post: operations["exitAgent"];
         delete?: never;
         options?: never;
@@ -4405,7 +4405,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** End a move to AO Cloud that will not finish, leaving the agent stopped */
+        /** End a move to Delegient Cloud that will not finish, leaving the agent stopped */
         post: operations["abandonSessionMove"];
         delete?: never;
         options?: never;
@@ -4422,7 +4422,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mark a session as moved to AO Cloud and archive it here */
+        /** Mark a session as moved to Delegient Cloud and archive it here */
         post: operations["completeSessionMove"];
         delete?: never;
         options?: never;
@@ -4439,7 +4439,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Push a stopped session's branch and return its settings and handoff note to move it to AO Cloud */
+        /** Push a stopped session's branch and return its settings and handoff note to move it to Delegient Cloud */
         post: operations["exportSessionMove"];
         delete?: never;
         options?: never;
@@ -4454,7 +4454,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List what a move to AO Cloud would push, or why it cannot move */
+        /** List what a move to Delegient Cloud would push, or why it cannot move */
         get: operations["previewSessionMove"];
         put?: never;
         post?: never;
@@ -4471,7 +4471,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read a stopped session's agent conversation, with its paths replaced for AO Cloud, so the move resumes it there */
+        /** Read a stopped session's agent conversation, with its paths replaced for Delegient Cloud, so the move resumes it there */
         get: operations["getSessionMoveTranscript"];
         put?: never;
         post?: never;
@@ -4721,7 +4721,7 @@ export interface paths {
         /** Get the managed preview server status for a session */
         get: operations["getSessionPreviewServer"];
         put?: never;
-        /** Start a session-owned server from .ao/launch.json and open its application preview */
+        /** Start a session-owned server from .delegient/launch.json and open its application preview */
         post: operations["startSessionPreviewServer"];
         /** Stop the managed preview server for a session */
         delete: operations["stopSessionPreviewServer"];
@@ -5369,7 +5369,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Start a session moved from AO Cloud */
+        /** Start a session moved from Delegient Cloud */
         post: operations["importSessionMove"];
         delete?: never;
         options?: never;
@@ -5384,7 +5384,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** List the projects here a session from Orchestrator Cloud could move into, and why one cannot */
+        /** List the projects here a session from Delegient Cloud could move into, and why one cannot */
         get: operations["listSessionMoveTargets"];
         put?: never;
         post?: never;
@@ -5458,7 +5458,7 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        /** Choose whether new sessions credit Orchestrator on their commits and PRs (beta) */
+        /** Choose whether new sessions credit Delegient on their commits and PRs (beta) */
         patch: operations["updateCommitAttribution"];
         trace?: never;
     };
@@ -5826,7 +5826,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read each login's five-hour and weekly windows from the limit readings AO took */
+        /** Read each login's five-hour and weekly windows from the limit readings Delegient took */
         get: operations["getUsageLimitWindows"];
         put?: never;
         post?: never;
@@ -7111,7 +7111,7 @@ export interface components {
         };
         ComputerUseAgentTool: {
             description: string;
-            /** @description The tool's JSON Schema input, without the arguments AO sets itself. */
+            /** @description The tool's JSON Schema input, without the arguments Delegient sets itself. */
             inputSchema: {
                 [key: string]: unknown;
             } | null;
@@ -7125,7 +7125,7 @@ export interface components {
             arguments?: {
                 [key: string]: unknown;
             };
-            /** @description AO session the call is made for. Screenshots are saved under it, and calls for the same AO session share one Cua Driver session unless arguments.session names another. */
+            /** @description Delegient session the call is made for. Screenshots are saved under it, and calls for the same Delegient session share one Cua Driver session unless arguments.session names another. */
             sessionId?: string;
             /** @description Driver tool name, e.g. list_windows or get_window_state. */
             tool: string;
@@ -7133,7 +7133,7 @@ export interface components {
         ComputerUseCallResult: {
             /** @description Screenshots this call saved. Open them with an image viewer. */
             images: components["schemas"]["ComputerUseImage"][];
-            /** @description The tool's JSON output. Inline images are replaced by *_file_path fields. After an action, observation holds AO's read of the window: the tree diff and a screenshot file. */
+            /** @description The tool's JSON output. Inline images are replaced by *_file_path fields. After an action, observation holds Delegient's read of the window: the tree diff and a screenshot file. */
             result: unknown;
             tool: string;
         };
@@ -7162,7 +7162,7 @@ export interface components {
             screenRecording: "granted" | "missing" | "unknown";
         };
         ComputerUseStatus: {
-            /** @description The cua-driver executable AO runs. */
+            /** @description The cua-driver executable Delegient runs. */
             binaryPath?: string;
             /**
              * @description Whether Cua Driver's background service answers.
@@ -7270,7 +7270,7 @@ export interface components {
         };
         ControllersMoveImportTranscript: {
             agentSessionId: string;
-            /** @description The folder the transcript was in on Orchestrator Cloud. For Claude Code its paths, and the sandbox's working directory, become this machine's. */
+            /** @description The folder the transcript was in on Delegient Cloud. For Claude Code its paths, and the sandbox's working directory, become this machine's. */
             projectDir: string;
             /**
              * Format: base64
@@ -7303,14 +7303,14 @@ export interface components {
              */
             bytes: number;
             /**
-             * @description The sidecar folder is over AO Cloud's limits, so the transcript moves without it.
+             * @description The sidecar folder is over Delegient Cloud's limits, so the transcript moves without it.
              * @enum {string}
              */
             sidecarUnavailable?: "too_large";
             /** @description Subagent transcripts that move with the conversation. */
             subagents?: number;
             /**
-             * @description Why the conversation would not move: an agent AO Cloud cannot resume, no saved conversation, or over 64 MiB (or AO Cloud's 32 MiB upload limit once gzipped).
+             * @description Why the conversation would not move: an agent Delegient Cloud cannot resume, no saved conversation, or over 64 MiB (or Delegient Cloud's 32 MiB upload limit once gzipped).
              * @enum {string}
              */
             unavailable?: "unsupported" | "not_found" | "too_large";
@@ -7329,7 +7329,7 @@ export interface components {
             sidecarOmitted?: "too_large" | "unreadable";
             /**
              * Format: base64
-             * @description The transcript, gzipped and base64-encoded, with this machine's working directory (and Claude Code's project folder) replaced by placeholders AO Cloud's worker fills in.
+             * @description The transcript, gzipped and base64-encoded, with this machine's working directory (and Claude Code's project folder) replaced by placeholders Delegient Cloud's worker fills in.
              */
             transcriptGzip: string;
         };
@@ -7408,7 +7408,7 @@ export interface components {
             enter?: null | boolean;
             /** @description Send Ctrl-C instead of text. */
             interrupt?: boolean;
-            /** @description Key of one of this session's terminal tabs, from ao pane. */
+            /** @description Key of one of this session's terminal tabs, from delegient pane. */
             tab: string;
             /** @description Text to type. Sent as a command (followed by Enter) unless enter is false. */
             text?: null | string;
@@ -8147,7 +8147,7 @@ export interface components {
             /** @description Why the resolver picked this provider. */
             reason: string;
             sessionId: string;
-            /** @description AO is booting the device now. */
+            /** @description Delegient is booting the device now. */
             starting?: boolean;
             /** @description The device was shut down after going unused, to free memory. The lease still holds it; opening it (or the agent's next command) starts it again. */
             suspended?: boolean;
@@ -8300,7 +8300,7 @@ export interface components {
         };
         GitHubStatusResponse: {
             connected: boolean;
-            /** @description GitHub username AO is signed in as, from a stored token or the gh CLI; absent when it could not be resolved. */
+            /** @description GitHub username Delegient is signed in as, from a stored token or the gh CLI; absent when it could not be resolved. */
             login?: string;
         };
         GitPreparationEvent: {
@@ -8828,7 +8828,7 @@ export interface components {
             /** @description The repository's default branch: the project's configured one, else origin's. Absent when neither is known. */
             defaultBranch?: string;
             transcript: components["schemas"]["ControllersMoveTranscriptInfo"];
-            /** @description Secret environment files (.env, .env.<name>, not .env.example) with changes the move leaves out. They stay on this computer and never reach origin or Orchestrator Cloud. */
+            /** @description Secret environment files (.env, .env.<name>, not .env.example) with changes the move leaves out. They stay on this computer and never reach origin or Delegient Cloud. */
             withheld?: string[];
         };
         NotificationEnvelope: {
@@ -9917,15 +9917,15 @@ export interface components {
             /** @description Native agent session identifier used to resume its transcript. */
             agentSessionId?: string;
             /**
-             * @description Whether the main-turn boundary came from a human or AO coordination.
+             * @description Whether the main-turn boundary came from a human or Delegient coordination.
              * @enum {string}
              */
             conversationCheckpointOrigin?: "human" | "coordination";
-            /** @description Opaque identity of an AO-authored semantic prompt accepted by the native agent. */
+            /** @description Opaque identity of a Delegient-authored semantic prompt accepted by the native agent. */
             coordinationId?: string;
             /** @description Provider process-kind marker (Claude's CLAUDE_CODE_ENTRYPOINT) of the process that fired the hook. */
             entrypoint?: string;
-            /** @description AO hook sub-command that produced this state (e.g. post-tool-use). */
+            /** @description Delegient hook sub-command that produced this state (e.g. post-tool-use). */
             event?: string;
             /** @description The agent's final message of the turn, kept for terminal turn history only. */
             finalAssistantMessage?: string;
@@ -9935,14 +9935,14 @@ export interface components {
             latestAssistantUpdate?: string;
             /** @description Latest real user prompt exposed by the provider hook. */
             latestUserPrompt?: string;
-            /** @description AO process generation that produced the signal. */
+            /** @description Delegient process generation that produced the signal. */
             launchId?: string;
             /**
              * Format: date-time
              * @description Time the local hook process observed the event, before delivery to the daemon.
              */
             observedAt?: string;
-            /** @description The finished tool call probably changed the session's pull request (gh pr merge, git push), so AO re-reads it early. */
+            /** @description The finished tool call probably changed the session's pull request (gh pr merge, git push), so Delegient re-reads it early. */
             prMayHaveChanged?: boolean;
             /** @description Process id of the provider process that fired the hook (Claude's CLAUDE_PID). */
             processId?: number;
@@ -9957,7 +9957,7 @@ export interface components {
             state?: "active" | "idle" | "waiting_input" | "blocked" | "exited";
             /** @description Native child agent id for this hook event. */
             subagentId?: string;
-            /** @description AO prompt-hook context correlation UUID, when supported. */
+            /** @description Delegient prompt-hook context correlation UUID, when supported. */
             submissionId?: string;
             /** @description Native tool name, for tool-use hook events. */
             toolName?: string;
@@ -10016,9 +10016,9 @@ export interface components {
         SetReviewActivityRequest: {
             /** @description Native reviewer session identifier used to resume its transcript. */
             agentSessionId?: string;
-            /** @description AO hook sub-command that produced this signal. */
+            /** @description Delegient hook sub-command that produced this signal. */
             event?: string;
-            /** @description AO process generation that produced the signal. */
+            /** @description Delegient process generation that produced the signal. */
             launchId?: string;
             /**
              * @description Reviewer activity state reported by a hook. Used for reviewer-pane live status, not worker session state.
@@ -10083,7 +10083,7 @@ export interface components {
             client: string;
             cloudControlPlaneUrl: string;
             cloudEnabled: boolean;
-            /** @description Beta: new sessions add a Co-authored-by: orchestrator-inc[bot] trailer to commits and an Generated by Orchestrator line to PR bodies, unless the project turns them off. */
+            /** @description Beta: new sessions add a Co-authored-by: orchestrator-inc[bot] trailer to commits and a Generated by Delegient line to PR bodies, unless the project turns them off. */
             commitAttribution: boolean;
             /** @description New chat sessions get tools to drive desktop apps through Cua Driver (Settings, Computer use agents). */
             computerUse: boolean;
@@ -10095,7 +10095,7 @@ export interface components {
             localEnabled: boolean;
             /** @description Days an archived session whose worktree is released is kept before the daemon deletes it permanently; 0 keeps it. */
             sessionRetentionDays: number;
-            /** @description Sessions get the user's skills from ~/.agents, ~/.claude and ~/.codex that their agent does not load itself, inside Orchestrator only. A running session follows at its next resume. */
+            /** @description Sessions get the user's skills from ~/.agents, ~/.claude and ~/.codex that their agent does not load itself, inside Delegient only. A running session follows at its next resume. */
             skillSharing: boolean;
             trackerIntakeEnabled: boolean;
             /** @description After a harness update, idle open sessions restart on the new release instead of running the old one until they happen to restart. */
@@ -10379,7 +10379,7 @@ export interface components {
             terminalInput?: string;
         };
         StartAgentInstallRequest: {
-            /** @description For updates, the available version explicitly approved by the user. The update must reach it. It is installed only when it lies between the installed version and the latest release AO found; otherwise that latest release is installed. A version at or below the installed one, or one sent with another operation, is rejected with INVALID_UPDATE_VERSION. */
+            /** @description For updates, the available version explicitly approved by the user. The update must reach it. It is installed only when it lies between the installed version and the latest release Delegient found; otherwise that latest release is installed. A version at or below the installed one, or one sent with another operation, is rejected with INVALID_UPDATE_VERSION. */
             expectedVersion?: string;
             /** @description Server-issued installation method id. Omit to use the recommended viable method for an install or reinstall, and the method that owns the installed copy for an update. */
             method?: string;
@@ -10457,7 +10457,7 @@ export interface components {
             code: string;
         };
         SubmitReviewInput: {
-            /** @description Review body recorded by AO. Required for changes_requested. */
+            /** @description Review body recorded by Delegient. Required for changes_requested. */
             body?: string;
             /** @description Id of the GitHub PR review the reviewer posted, if any. */
             githubReviewId?: string;
@@ -10469,7 +10469,7 @@ export interface components {
             verdict?: string;
         };
         SubmitReviewItem: {
-            /** @description Review body recorded by AO. Required for changes_requested. */
+            /** @description Review body recorded by Delegient. Required for changes_requested. */
             body?: string;
             /** @description Id of the GitHub PR review the reviewer posted, if any. */
             githubReviewId?: string;
@@ -10573,7 +10573,7 @@ export interface components {
             harness?: "claude-code" | "codex" | "copilot" | "cursor" | "kilocode" | "opencode" | "opencode-v2" | "kiro" | "pi" | "agy" | "devin" | "droid" | "kimi" | "kimchi" | "muse" | "amp" | "aider" | "grok" | "crush" | "auggie" | "cline" | "autohand";
             /** @enum {string} */
             interfaceMode?: "chat" | "tui";
-            /** @description Restrict the pass to this pull request, attaching it to the session first if AO does not track it yet (never from another active session). Omit to review every eligible PR on the session. */
+            /** @description Restrict the pass to this pull request, attaching it to the session first if Delegient does not track it yet (never from another active session). Omit to review every eligible PR on the session. */
             prUrl?: string;
             /** @description Return 409 instead of reusing when every open PR head is already being reviewed or already has a review. */
             rejectReviewedHead?: boolean;
@@ -10582,7 +10582,7 @@ export interface components {
             /** @description Start a fresh pass for already-reviewed current heads; a different reviewer may run alongside one that is still running. A person's rerun reuses an active pass from the same reviewer; an agent's rerun returns 409 REVIEW_ALREADY_RUNNING instead. */
             rerun?: boolean;
             /**
-             * @description Who requested the pass: manual (a person, the default) or agent (an AO session through the CLI).
+             * @description Who requested the pass: manual (a person, the default) or agent (a Delegient session through the CLI).
              * @enum {string}
              */
             source?: "manual" | "agent";
@@ -12970,7 +12970,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description AO session identifier. */
+                /** @description Delegient session identifier. */
                 sessionId: string;
             };
             cookie?: never;
@@ -13002,7 +13002,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description AO session identifier. */
+                /** @description Delegient session identifier. */
                 sessionId: string;
             };
             cookie?: never;
@@ -13338,7 +13338,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description AO Codex account identifier. */
+                /** @description Delegient Codex account identifier. */
                 accountId: string;
             };
             cookie?: never;
@@ -13397,7 +13397,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description AO Codex account identifier. */
+                /** @description Delegient Codex account identifier. */
                 accountId: string;
             };
             cookie?: never;
@@ -13456,7 +13456,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description AO Codex account identifier. */
+                /** @description Delegient Codex account identifier. */
                 accountId: string;
             };
             cookie?: never;
@@ -13515,7 +13515,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description AO Codex account identifier. */
+                /** @description Delegient Codex account identifier. */
                 accountId: string;
             };
             cookie?: never;
@@ -15727,7 +15727,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path?: never;
@@ -15826,7 +15826,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path?: never;
@@ -15906,11 +15906,11 @@ export interface operations {
     getBrowserStatus: {
         parameters: {
             query?: {
-                /** @description AO session identifier. */
+                /** @description Delegient session identifier. */
                 sessionId?: string;
             };
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path?: never;
@@ -18667,7 +18667,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                /** @description Orchestrator session identifier, e.g. project-orchestrator. */
+                /** @description Delegient session identifier, e.g. project-orchestrator. */
                 id: string;
             };
             cookie?: never;
@@ -24741,7 +24741,7 @@ export interface operations {
                 sessionId: string;
                 /** @description Independent side chat identifier. */
                 sideId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -24779,7 +24779,7 @@ export interface operations {
                 sessionId: string;
                 /** @description Independent side chat identifier. */
                 sideId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -24813,7 +24813,7 @@ export interface operations {
                 sessionId: string;
                 /** @description Independent side chat identifier. */
                 sideId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25120,7 +25120,7 @@ export interface operations {
             path: {
                 /** @description Session identifier, e.g. project-1. */
                 sessionId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25192,7 +25192,7 @@ export interface operations {
             path: {
                 /** @description Session identifier, e.g. project-1. */
                 sessionId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25251,7 +25251,7 @@ export interface operations {
             path: {
                 /** @description Session identifier, e.g. project-1. */
                 sessionId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25325,7 +25325,7 @@ export interface operations {
             path: {
                 /** @description Session identifier, e.g. project-1. */
                 sessionId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25397,7 +25397,7 @@ export interface operations {
             path: {
                 /** @description Session identifier, e.g. project-1. */
                 sessionId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25467,7 +25467,7 @@ export interface operations {
             path: {
                 /** @description Session identifier, e.g. project-1. */
                 sessionId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25528,7 +25528,7 @@ export interface operations {
             path: {
                 /** @description Session identifier, e.g. project-1. */
                 sessionId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25602,7 +25602,7 @@ export interface operations {
             path: {
                 /** @description Session identifier, e.g. project-1. */
                 sessionId: string;
-                /** @description AO conversation turn identifier, from the snapshot's turns array. */
+                /** @description Delegient conversation turn identifier, from the snapshot's turns array. */
                 turnId: string;
             };
             cookie?: never;
@@ -25746,7 +25746,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -25830,7 +25830,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -25964,7 +25964,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -26048,7 +26048,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -26132,7 +26132,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -26216,7 +26216,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -27270,7 +27270,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -27341,7 +27341,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -27434,7 +27434,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -27524,13 +27524,13 @@ export interface operations {
     readSessionPaneOutput: {
         parameters: {
             query?: {
-                /** @description Key of one of this session's terminal tabs, from ao pane. */
+                /** @description Key of one of this session's terminal tabs, from delegient pane. */
                 tab?: string;
                 /** @description How many of the last lines to return. Defaults to 200. */
                 lines?: null | number;
             };
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
             };
             path: {
@@ -28537,7 +28537,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
                 /** @description Opaque preview-only capability injected into a session-scoped user shell. */
                 "X-AO-Preview-Capability"?: string;
@@ -28610,7 +28610,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
                 /** @description Opaque preview-only capability injected into a session-scoped user shell. */
                 "X-AO-Preview-Capability"?: string;
@@ -28723,7 +28723,7 @@ export interface operations {
         parameters: {
             query?: never;
             header?: {
-                /** @description Opaque browser capability injected into the owning AO worker. */
+                /** @description Opaque browser capability injected into the owning Delegient worker. */
                 "X-AO-Browser-Capability"?: string;
                 /** @description Opaque preview-only capability injected into a session-scoped user shell. */
                 "X-AO-Preview-Capability"?: string;

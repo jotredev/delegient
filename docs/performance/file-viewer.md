@@ -55,7 +55,7 @@ npm test -- --run src/renderer/lib/file-viewer-performance.test.ts \
 npm run typecheck
 ```
 
-For real-app checks, use an isolated AO desktop lab and compare first useful
+For real-app checks, use an isolated Delegient desktop lab and compare first useful
 paint for docked/maximized Files, tab reopen, rapid file navigation, active
 agent writes, large lockfiles, and SSE reconnect. Report p50/p95 with repository
 size; do not describe the result as literal zero milliseconds.

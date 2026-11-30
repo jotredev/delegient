@@ -146,10 +146,10 @@ func TestStorePutRejectsSymlinkedWorkspaceAttachmentDir(t *testing.T) {
 	dataDir := t.TempDir()
 	workspace := t.TempDir()
 	outside := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(workspace, ".ao"), 0o750); err != nil {
+	if err := os.MkdirAll(filepath.Join(workspace, ".delegient"), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink(outside, filepath.Join(workspace, ".ao", "attachments")); err != nil {
+	if err := os.Symlink(outside, filepath.Join(workspace, ".delegient", "attachments")); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
 	}
 
@@ -297,10 +297,10 @@ func TestStoreMaterializeRejectsUnsafeWorkspaceDestination(t *testing.T) {
 	t.Run("symlinked attachment directory", func(t *testing.T) {
 		workspace := t.TempDir()
 		outside := t.TempDir()
-		if err := os.MkdirAll(filepath.Join(workspace, ".ao"), 0o750); err != nil {
+		if err := os.MkdirAll(filepath.Join(workspace, ".delegient"), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(outside, filepath.Join(workspace, ".ao", "attachments")); err != nil {
+		if err := os.Symlink(outside, filepath.Join(workspace, ".delegient", "attachments")); err != nil {
 			t.Skipf("symlinks unavailable: %v", err)
 		}
 
@@ -491,7 +491,7 @@ func TestStoreImportWorkspaceRetainsNameTypeAndSizeLimits(t *testing.T) {
 	}
 	files := map[string][]byte{
 		"attachment-legacy.png": []byte("legacy bytes"),
-		"notes.txt":             []byte("not an AO-generated attachment"),
+		"notes.txt":             []byte("not a Delegient-generated attachment"),
 		"attachment-vector.svg": []byte("<svg></svg>"),
 		"attachment-large.bin":  make([]byte, MaxFileBytes+1),
 	}
@@ -521,7 +521,7 @@ func TestStoreImportWorkspaceRetainsNameTypeAndSizeLimits(t *testing.T) {
 }
 
 func TestStoreImportWorkspaceRejectsSymlinkedParents(t *testing.T) {
-	t.Run("workspace AO directory", func(t *testing.T) {
+	t.Run("workspace Delegient directory", func(t *testing.T) {
 		workspace := t.TempDir()
 		outside := t.TempDir()
 		if err := os.MkdirAll(filepath.Join(outside, "attachments"), 0o750); err != nil {
@@ -530,7 +530,7 @@ func TestStoreImportWorkspaceRejectsSymlinkedParents(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(outside, "attachments", "attachment-import.png"), []byte("outside"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Symlink(outside, filepath.Join(workspace, ".ao")); err != nil {
+		if err := os.Symlink(outside, filepath.Join(workspace, ".delegient")); err != nil {
 			t.Skipf("symlinks unavailable: %v", err)
 		}
 		store := New(t.TempDir())
@@ -628,15 +628,15 @@ func TestNameFromWorkspacePathRejectsTraversal(t *testing.T) {
 		want string
 		ok   bool
 	}{
-		{path: ".ao/attachments/attachment-1.png", want: "attachment-1.png", ok: true},
-		{path: "/.ao/attachments/attachment-1.png", want: "attachment-1.png", ok: true},
-		{path: ".ao/attachments/image-a1b2c3d4.webp", want: "image-a1b2c3d4.webp", ok: true},
-		{path: ".ao/attachments/../secret", ok: false},
-		{path: ".ao/attachments/nested/file.png", ok: false},
-		{path: ".ao/attachments/secret.txt", ok: false},
-		{path: ".ao/attachments/.hidden.png", ok: false},
-		{path: ".ao/attachments/attachment-no-extension", ok: false},
-		{path: ".ao/attachments/attachment-1.svg", ok: false},
+		{path: ".delegient/attachments/attachment-1.png", want: "attachment-1.png", ok: true},
+		{path: "/.delegient/attachments/attachment-1.png", want: "attachment-1.png", ok: true},
+		{path: ".delegient/attachments/image-a1b2c3d4.webp", want: "image-a1b2c3d4.webp", ok: true},
+		{path: ".delegient/attachments/../secret", ok: false},
+		{path: ".delegient/attachments/nested/file.png", ok: false},
+		{path: ".delegient/attachments/secret.txt", ok: false},
+		{path: ".delegient/attachments/.hidden.png", ok: false},
+		{path: ".delegient/attachments/attachment-no-extension", ok: false},
+		{path: ".delegient/attachments/attachment-1.svg", ok: false},
 		{path: "dist/attachment-1.png", ok: false},
 	}
 	for _, tt := range tests {

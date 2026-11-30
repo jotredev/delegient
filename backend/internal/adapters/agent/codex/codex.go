@@ -615,7 +615,7 @@ func (p *Plugin) InvalidateBinaryResolution() {
 	p.binaryMu.Unlock()
 }
 
-// DoctorLaunchProbes returns argv tails `ao doctor` runs against the installed
+// DoctorLaunchProbes returns argv tails `delegient doctor` runs against the installed
 // codex binary to smoke-test the launch surface AO's hook delivery depends on.
 // Probe 1 confirms --dangerously-bypass-hook-trust still exists (clap rejects
 // unknown flags with a non-zero exit even alongside --version). Probe 2 loads
@@ -635,7 +635,7 @@ func DoctorLaunchProbes() [][]string {
 		// The probe only asks Codex to parse the hook config; a bare fallback
 		// keeps that diagnostic available if the current executable cannot be
 		// resolved, while real session launches fail closed above.
-		appendSessionHookFlagsForExecutable(&overrideProbe, "ao")
+		appendSessionHookFlagsForExecutable(&overrideProbe, "delegient")
 	}
 	appendWorkspaceTrustFlag(&overrideProbe, os.TempDir())
 	return [][]string{flagProbe, overrideProbe}

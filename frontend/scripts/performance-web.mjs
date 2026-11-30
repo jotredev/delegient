@@ -1,5 +1,5 @@
 // Production renderer fixtures for opt-in benchmarks, without packaging Electron.
-// AO_PERF_BUILD_DIR can retain each revision's bundle for alternating A/B runs.
+// DELEGIENT_PERF_BUILD_DIR can retain each revision's bundle for alternating A/B runs.
 import { mkdtemp } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -14,20 +14,20 @@ const loaded = await loadConfigFromFile(
 	join(root, "vite.renderer.config.ts"),
 );
 if (!loaded) throw new Error("Renderer configuration did not load");
-const outDir = process.env.AO_PERF_BUILD_DIR
-	? resolve(process.env.AO_PERF_BUILD_DIR)
+const outDir = process.env.DELEGIENT_PERF_BUILD_DIR
+	? resolve(process.env.DELEGIENT_PERF_BUILD_DIR)
 	: await mkdtemp(join(tmpdir(), "ao-renderer-performance-"));
 const config = mergeConfig(loaded.config, {
 	configFile: false,
 	root,
 	build: {
 		outDir,
-		rollupOptions: { input: join(root, process.env.AO_PERF_APP === "1" ? "index.html" : "e2e/performance/harness.html") },
+		rollupOptions: { input: join(root, process.env.DELEGIENT_PERF_APP === "1" ? "index.html" : "e2e/performance/harness.html") },
 	},
 });
 await build(config);
 const server = await preview({
 	...config,
-	preview: { host: "127.0.0.1", port: Number(process.env.AO_E2E_PORT ?? 5173), strictPort: true },
+	preview: { host: "127.0.0.1", port: Number(process.env.DELEGIENT_E2E_PORT ?? 5173), strictPort: true },
 });
 server.printUrls();

@@ -156,7 +156,7 @@ func TestSessionList_ProjectFilterAndDefaultFiltering(t *testing.T) {
 	if !strings.Contains(out, "1 terminated session hidden") {
 		t.Fatalf("hidden terminated hint missing:\n%s", out)
 	}
-	if !strings.Contains(out, "2 orchestrator sessions hidden. Use --all or `ao orchestrator ls` to show.") {
+	if !strings.Contains(out, "2 orchestrator sessions hidden. Use --all or `delegient orchestrator ls` to show.") {
 		t.Fatalf("hidden orchestrator hint missing:\n%s", out)
 	}
 	want := []string{
@@ -191,7 +191,7 @@ func TestSessionList_HintsWhenOnlyTerminatedOrchestratorIsHidden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("session ls failed: %v\nstderr=%s", err, errOut)
 	}
-	if !strings.Contains(out, "1 orchestrator session hidden. Use --all or `ao orchestrator ls` to show.") {
+	if !strings.Contains(out, "1 orchestrator session hidden. Use --all or `delegient orchestrator ls` to show.") {
 		t.Fatalf("terminated orchestrator hint missing:\n%s", out)
 	}
 	if strings.Contains(out, "terminated session hidden") {
@@ -1086,14 +1086,14 @@ func TestSessionClaimPR_ProjectScopeMismatchIsUsage(t *testing.T) {
 }
 
 func TestSessionClaimPR_UsesCurrentSessionFromEnv(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "demo-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "demo-1")
 	cfg := setConfigEnv(t)
 	srv, log := sessionCommandServer(t)
 	writeRunFileFor(t, cfg, srv)
 
 	out, errOut, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "session", "claim-pr", "142")
 	if err != nil {
-		t.Fatalf("claim-pr with AO_SESSION_ID failed: %v stderr=%s", err, errOut)
+		t.Fatalf("claim-pr with DELEGIENT_SESSION_ID failed: %v stderr=%s", err, errOut)
 	}
 	if !strings.Contains(out, "claimed PR #142") {
 		t.Fatalf("unexpected output: %s", out)
@@ -1113,14 +1113,14 @@ func TestSessionClaimPR_UsesCurrentSessionFromEnv(t *testing.T) {
 }
 
 func TestSessionClaimPR_OneArgRequiresCurrentSessionEnv(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	setConfigEnv(t)
 
 	_, _, err := executeCLI(t, Deps{}, "session", "claim-pr", "142")
 	if err == nil || ExitCode(err) != 2 {
 		t.Fatalf("err=%v exit=%d, want usage error", err, ExitCode(err))
 	}
-	if !strings.Contains(err.Error(), "pass <session-id> or set AO_SESSION_ID") {
+	if !strings.Contains(err.Error(), "pass <session-id> or set DELEGIENT_SESSION_ID") {
 		t.Fatalf("unexpected error: %v", err)
 	}
 }
@@ -1132,9 +1132,9 @@ func TestSessionClaimPR_HelpDocumentsCurrentSessionShorthand(t *testing.T) {
 	}
 	for _, want := range []string{
 		"claim-pr [<session-id>] <pr-ref>",
-		"current session is read from AO_SESSION_ID",
-		"ao session claim-pr 88",
-		"ao session claim-pr mer-3 88",
+		"current session is read from DELEGIENT_SESSION_ID",
+		"delegient session claim-pr 88",
+		"delegient session claim-pr mer-3 88",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("help missing %q:\n%s", want, out)
@@ -1367,7 +1367,7 @@ func TestSetupCallsHaveNoClientTimeout(t *testing.T) {
 // ran the kill, so the CLI names the AO session it runs in.
 func TestSessionKill_SendsCallerSession(t *testing.T) {
 	cfg := setConfigEnv(t)
-	t.Setenv("AO_SESSION_ID", "orchestrator-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "orchestrator-1")
 	var body map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -1435,7 +1435,7 @@ func reviewClaimServer(t *testing.T, refuseClaim bool) (*httptest.Server, func()
 }
 
 func TestSessionClaimPRReview_TurnsEverySwitchOffBeforeTheClaim(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "demo-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "demo-1")
 	cfg := setConfigEnv(t)
 	srv, requests := reviewClaimServer(t, false)
 	writeRunFileFor(t, cfg, srv)

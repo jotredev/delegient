@@ -209,12 +209,12 @@ func TestTimestampCloseProducesStandaloneDatabase(t *testing.T) {
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
-	data, err := os.ReadFile(filepath.Join(dir, "ao.db"))
+	data, err := os.ReadFile(filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	clone := t.TempDir()
-	if err := os.WriteFile(filepath.Join(clone, "ao.db"), data, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(clone, "delegient.db"), data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	copied, err := OpenPreMigrated(clone)
@@ -292,7 +292,7 @@ func TestTimestampOldCompletionLedgerCannotHideLegacyRows(t *testing.T) {
 	if _, err := db.Exec(`INSERT INTO sessions(id,num,harness,activity_state,activity_last_at,is_terminated,created_at,updated_at) VALUES('old-writer',1,'aider','idle',CURRENT_TIMESTAMP,0,CURRENT_TIMESTAMP,'2026-10-21 09:00:00 +0530 +0530')`); err != nil {
 		t.Fatal(err)
 	}
-	// This sidecar can survive a downgrade or replacing ao.db with a backup.
+	// This sidecar can survive a downgrade or replacing delegient.db with a backup.
 	if err := os.WriteFile(filepath.Join(dir, "timestamp-repair-skips.json"), []byte(`{"_repaired":"3","_complete3/sessions":"created_at\u0000updated_at\u0000"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -133,10 +133,10 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 		argv = append(argv, inv.Prompt)
 	}
 	envVars := reviewEnv.TUIEnvironment()
-	envVars["AO_PI_REVIEW_WORKSPACE"] = inv.WorkspacePath
-	envVars["AO_PI_REVIEW_PROMPT_ROOT"] = inv.TaskPromptRoot
-	envVars["AO_PI_REVIEW_SESSION"] = string(inv.WorkerSessionID)
-	envVars["AO_PI_REVIEW_MANIFEST_POINTER"] = manifestPointer
+	envVars["DELEGIENT_PI_REVIEW_WORKSPACE"] = inv.WorkspacePath
+	envVars["DELEGIENT_PI_REVIEW_PROMPT_ROOT"] = inv.TaskPromptRoot
+	envVars["DELEGIENT_PI_REVIEW_SESSION"] = string(inv.WorkerSessionID)
+	envVars["DELEGIENT_PI_REVIEW_MANIFEST_POINTER"] = manifestPointer
 	return ports.ReviewCommandSpec{Argv: argv, Env: envVars}, nil
 }
 
@@ -192,4 +192,4 @@ func (*Reviewer) ReviewCancel(context.Context) (ports.ReviewCancelSpec, error) {
 
 const piPolicy = `Pi reviewer security policy
 
-You are running in Pi's interactive TUI with no built-in tools and no project or user resources. Use only the Orchestrator review tools supplied by the loaded Orchestrator extension. Use github_post_review instead of the task file's gh command, and use ao_review_submit instead of its ao CLI command. Those structured tools enforce the current review queue and do not provide arbitrary shell execution. Never ask for or attempt to enable other tools or resources.`
+You are running in Pi's interactive TUI with no built-in tools and no project or user resources. Use only the Delegient review tools supplied by the loaded Delegient extension. Use github_post_review instead of the task file's gh command, and use ao_review_submit instead of its delegient CLI command. Those structured tools enforce the current review queue and do not provide arbitrary shell execution. Never ask for or attempt to enable other tools or resources.`

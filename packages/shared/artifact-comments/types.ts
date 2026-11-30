@@ -58,7 +58,7 @@ export type ArtifactCommentAnchor = {
 
 /**
  * A commenter by display name only, never email. The server fills `name`:
- * their display name, "Orchestrator user" without one, "Former user" once
+ * their display name, "Delegient user" without one, "Former user" once
  * their account is deleted (then `id` is null).
  */
 export type ArtifactCommentAuthor = { id: string | null; name: string };
@@ -127,12 +127,12 @@ export const ARTIFACT_COMMENT_ERROR_CODES = {
 /**
  * What a commenter is called. The server already fills the name; this only
  * covers a blank one: "Former user" for a deleted account (id null),
- * otherwise "Orchestrator user".
+ * otherwise "Delegient user".
  */
 export function artifactCommentAuthorLabel(author: ArtifactCommentAuthor): string {
 	const name = author.name.trim();
 	if (name !== "") return name;
-	return author.id === null ? "Former user" : "Orchestrator user";
+	return author.id === null ? "Former user" : "Delegient user";
 }
 
 /** Length in Unicode code points, which is what the 5000 cap counts (Postgres char_length). */

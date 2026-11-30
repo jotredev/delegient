@@ -1,6 +1,6 @@
 export const COMPANY = {
-  NAME: "Orchestrator.inc",
-  MARKETING_URL: "https://orchestrator.inc",
-  DOCS_URL: "https://docs.orchestrator.inc",
-  GITHUB_URL: "https://github.com/OrchestratorInc/agent-orchestrator",
+  NAME: "Delegient",
+  MARKETING_URL: "https://delegient.io",
+  DOCS_URL: "https://docs.delegient.io",
+  GITHUB_URL: "https://github.com/jotredev/delegient",
 } as const;

@@ -258,13 +258,13 @@ const (
  Pi can explain its own features and look up its docs. Ask it how to use or extend Pi.
 
 ────────────────────────────────────────────────────────────────────────────────
-~\.ao\data\auth-workspace\shellterm-a15141f25c4872b3
+~\.delegient\data\auth-workspace\shellterm-a15141f25c4872b3
 0.0%/262k (auto)                                         (moonshotai) kimi-k2.6 • medium`
 	piQuietStartupWithModelScreen = `────────────────────────────────────────────────────────────────────────────────
-~\.ao\data\auth-workspace\shellterm-a86fe63f7a8f957d
+~\.delegient\data\auth-workspace\shellterm-a86fe63f7a8f957d
 0.0%/1.0M (auto)                                       (zai-coding-cn) glm-5.3 • high`
 	piQuietStartupWithoutModelScreen = `────────────────────────────────────────────────────────────────────────────────
-~\.ao\data\auth-workspace\shellterm-0c1d2e3f4a5b6c7d
+~\.delegient\data\auth-workspace\shellterm-0c1d2e3f4a5b6c7d
 0.0%/0 (auto)                                                                   no-model`
 	piStillLoadingScreen = ` pi v0.85.1
  escape interrupt · ctrl+c/ctrl+d clear/exit · / commands · ! bash · ctrl+o more`
@@ -328,13 +328,13 @@ func TestStartFallsBackToAgentResolvedBinaryOutsidePATH(t *testing.T) {
 	opener := &recordingTerminalOpener{}
 	resolver := managedExecutableResolver{agentID: "claude-code", path: "/Users/test/.claude/local/claude"}
 	svc := NewWithAgentResolver(resolver, resolver, opener, "")
-	svc.selfExecutable = func() (string, error) { return "/Applications/AO.app/Contents/MacOS/ao", nil }
+	svc.selfExecutable = func() (string, error) { return "/Applications/Delegient.app/Contents/MacOS/ao", nil }
 
 	_, err := svc.Start(context.Background(), "claude-code")
 	if err != nil {
 		t.Fatalf("Start(claude-code): %v", err)
 	}
-	if got := opener.input.Argv; !reflect.DeepEqual(got, []string{"/Applications/AO.app/Contents/MacOS/ao", "claude-login", "--executable", "/Users/test/.claude/local/claude"}) {
+	if got := opener.input.Argv; !reflect.DeepEqual(got, []string{"/Applications/Delegient.app/Contents/MacOS/ao", "claude-login", "--executable", "/Users/test/.claude/local/claude"}) {
 		t.Fatalf("terminal argv = %#v, want trusted Claude login menu with adapter-resolved binary", got)
 	}
 }
@@ -345,13 +345,13 @@ func TestStartOpensCodexLoginMethodMenu(t *testing.T) {
 	opener := &recordingTerminalOpener{}
 	resolver := managedExecutableResolver{agentID: "codex", path: "/managed/bin/codex"}
 	svc := NewWithAgentResolver(resolver, resolver, opener, "")
-	svc.selfExecutable = func() (string, error) { return "/Applications/AO.app/Contents/MacOS/ao", nil }
+	svc.selfExecutable = func() (string, error) { return "/Applications/Delegient.app/Contents/MacOS/ao", nil }
 
 	_, err := svc.Start(context.Background(), "codex")
 	if err != nil {
 		t.Fatalf("Start(codex): %v", err)
 	}
-	want := []string{"/Applications/AO.app/Contents/MacOS/ao", "codex-login", "--executable", "/managed/bin/codex", "--use-default-credential-store"}
+	want := []string{"/Applications/Delegient.app/Contents/MacOS/ao", "codex-login", "--executable", "/managed/bin/codex", "--use-default-credential-store"}
 	if got := opener.input.Argv; !reflect.DeepEqual(got, want) {
 		t.Fatalf("terminal argv = %#v, want trusted Codex login menu", got)
 	}
@@ -359,7 +359,7 @@ func TestStartOpensCodexLoginMethodMenu(t *testing.T) {
 
 func TestStartPinsClaudeDataDirectoryAcrossAuthWorkspaceChange(t *testing.T) {
 	t.Chdir(t.TempDir())
-	t.Setenv("AO_DATA_DIR", "data")
+	t.Setenv("DELEGIENT_DATA_DIR", "data")
 	cfg, err := config.Load()
 	if err != nil {
 		t.Fatal(err)
@@ -370,7 +370,7 @@ func TestStartPinsClaudeDataDirectoryAcrossAuthWorkspaceChange(t *testing.T) {
 	if _, err := svc.Start(context.Background(), "claude-code"); err != nil {
 		t.Fatal(err)
 	}
-	if got := opener.input.Env["AO_DATA_DIR"]; got != cfg.DataDir || !filepath.IsAbs(got) {
+	if got := opener.input.Env["DELEGIENT_DATA_DIR"]; got != cfg.DataDir || !filepath.IsAbs(got) {
 		t.Fatalf("launcher data directory = %q, want absolute %q", got, cfg.DataDir)
 	}
 	// Reproduce the launcher's cwd and inherited environment without starting
@@ -380,7 +380,7 @@ func TestStartPinsClaudeDataDirectoryAcrossAuthWorkspaceChange(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Chdir(authWorkspace)
-	t.Setenv("AO_DATA_DIR", opener.input.Env["AO_DATA_DIR"])
+	t.Setenv("DELEGIENT_DATA_DIR", opener.input.Env["DELEGIENT_DATA_DIR"])
 	launcherConfig, err := config.Load()
 	if err != nil {
 		t.Fatal(err)

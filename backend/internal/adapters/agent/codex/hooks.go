@@ -36,7 +36,7 @@ const (
 	// codexHookCommandPrefix identifies the hook commands AO owns, so the
 	// legacy-file cleanup and uninstall recognize AO entries by prefix
 	// without an embedded template to diff against.
-	codexHookCommandPrefix = "ao hooks codex "
+	codexHookCommandPrefix = "delegient hooks codex "
 	// codexHookTimeout caps how long Codex waits on one AO hook callback. The
 	// callback is a loopback POST that normally returns in milliseconds; a
 	// tight cap keeps a hung daemon from stalling the agent's turn.
@@ -86,16 +86,16 @@ var codexManagedHooks = []codexHookSpec{
 // appendSessionHookFlags adds AO's activity hooks to the argv as `-c`
 // session-flag config, one flag per managed event. Codex executes command
 // hooks through a login shell, which may replace PATH, so every hook invokes
-// this exact AO executable instead of relying on a bare `ao` lookup.
+// this exact AO executable instead of relying on a bare `delegient` lookup.
 func appendSessionHookFlags(cmd *[]string) error {
 	executable, err := agentlaunch.Executable()
 	if err != nil {
-		return fmt.Errorf("resolve Orchestrator hook executable: %w", err)
+		return fmt.Errorf("resolve Delegient hook executable: %w", err)
 	}
 	if !filepath.IsAbs(executable) {
 		executable, err = filepath.Abs(executable)
 		if err != nil {
-			return fmt.Errorf("make Orchestrator hook executable absolute: %w", err)
+			return fmt.Errorf("make Delegient hook executable absolute: %w", err)
 		}
 	}
 	appendSessionHookFlagsForExecutable(cmd, executable)

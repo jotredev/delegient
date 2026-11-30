@@ -14,7 +14,7 @@ import { fileReferenceSource } from "../../lib/file-reference-source";
 import { workspaceSelectionKey } from "../../lib/files-review-selection";
 import { useUiStore } from "../../stores/ui-store";
 import { FileAnnotationComposer, LineFeedbackButtonControl, RetryButton, type FileAnnotationModel } from "../WorkspaceDiffView";
-import { AO_PIERRE_SURFACE_CSS, PIERRE_HIGHLIGHTER } from "../diffs/pierreTheme";
+import { DELEGIENT_PIERRE_SURFACE_CSS, PIERRE_HIGHLIGHTER } from "../diffs/pierreTheme";
 import { SelectionAskButton } from "../diffs/SelectionAskButton";
 import { hydratedCopy, patchIdentity } from "../diffs/trailingContext";
 import { codeReference, useCodeSelection } from "../diffs/useCodeSelection";
@@ -142,7 +142,7 @@ export function CloudDiffFile({
 				lineHoverHighlight: "line", loadDiffFiles, maxLineDiffLength: 400, onPostRender, overflow: "wrap",
 				preferredHighlighter: PIERRE_HIGHLIGHTER,
 				theme: { dark: "github-dark", light: "github-light" }, themeType: resolvedTheme,
-				tokenizeMaxLength: 200_000, tokenizeMaxLineLength: 2_000, unsafeCSS: AO_PIERRE_SURFACE_CSS,
+				tokenizeMaxLength: 200_000, tokenizeMaxLineLength: 2_000, unsafeCSS: DELEGIENT_PIERRE_SURFACE_CSS,
 			}}
 			renderAnnotation={(line) => {
 				const target = activeTargets.find((open) => open.line === line.lineNumber && (open.side === "old" ? "deletions" : "additions") === line.side);

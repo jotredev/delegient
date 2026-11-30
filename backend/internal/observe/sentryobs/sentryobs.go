@@ -4,7 +4,7 @@
 // keep their interrupted frame. Ordinary Go errors have no captured stack;
 // their wrapped causes expose bounded types instead of an opaque count.
 //
-// It is a no-op until a DSN is configured (AO_SENTRY_DSN), and deny-by-default
+// It is a no-op until a DSN is configured (DELEGIENT_SENTRY_DSN), and deny-by-default
 // on privacy: no PII, no server name, no request data, no breadcrumbs, and
 // dynamic error text and stack paths are removed before send. Plain transient
 // conditions (503 SERVICE_UNAVAILABLE from lock contention) are deliberately

@@ -66,11 +66,11 @@ describe("buildDaemonEnv", () => {
 
 	it("lets overrides win over both shell and process env", () => {
 		const env = buildDaemonEnv(
-			{ ...minimalProcessEnv, AO_TELEMETRY_EVENTS: "off" },
-			{ PATH: "/opt/homebrew/bin", AO_TELEMETRY_EVENTS: "shell" },
-			{ AO_TELEMETRY_EVENTS: "on" },
+			{ ...minimalProcessEnv, DELEGIENT_TELEMETRY_EVENTS: "off" },
+			{ PATH: "/opt/homebrew/bin", DELEGIENT_TELEMETRY_EVENTS: "shell" },
+			{ DELEGIENT_TELEMETRY_EVENTS: "on" },
 		);
-		expect(env.AO_TELEMETRY_EVENTS).toBe("on");
+		expect(env.DELEGIENT_TELEMETRY_EVENTS).toBe("on");
 	});
 
 	it("keeps a credential present only in the shell env", () => {

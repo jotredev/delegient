@@ -25,7 +25,7 @@ func (crashDuringForkLoadDriver) ForkIntoHost(ctx context.Context, _, _ string, 
 }
 
 func TestReturnedForkSurvivesDaemonCrashForCleanup(t *testing.T) {
-	if dir := os.Getenv("AO_TEST_FORK_CRASH_DIR"); dir != "" {
+	if dir := os.Getenv("DELEGIENT_TEST_FORK_CRASH_DIR"); dir != "" {
 		svc := New(Options{DataDir: dir, AppRunID: "launch"})
 		_, _ = svc.sides.store.ClaimSideLaunch(t.Context(), "launch", time.Now())
 		side := domain.SideConversation{PolicyVersion: sidePolicyVersion, ID: "side", SessionID: "parent", MainConversationID: "main", AppRunID: "launch", ProviderHostID: "btw-launch-side", Harness: domain.HarnessClaudeCode, SourceProviderID: "parent-provider", Generation: "generation", ContextMode: "native", NativeAnchorID: "turn"}
@@ -41,7 +41,7 @@ func TestReturnedForkSurvivesDaemonCrashForCleanup(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), binary, "-test.run=^TestReturnedForkSurvivesDaemonCrashForCleanup$")
-	cmd.Env = append(os.Environ(), "AO_TEST_FORK_CRASH_DIR="+dir)
+	cmd.Env = append(os.Environ(), "DELEGIENT_TEST_FORK_CRASH_DIR="+dir)
 	output, err := cmd.CombinedOutput()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 17 {

@@ -139,8 +139,8 @@ const plans = {
 		},
 		{
 			agentId: "codewhale", available: false, automatic: false, method: "manual",
-			reason: "AO does not automatically install Codewhale.", documentationUrl: "https://github.com/Hmbown/Codewhale",
-			methods: [{ id: "manual", label: "Manual", available: false, recommended: true, reason: "AO does not automatically install Codewhale.", reinstallAvailable: false }],
+			reason: "Delegient does not automatically install Codewhale.", documentationUrl: "https://github.com/Hmbown/Codewhale",
+			methods: [{ id: "manual", label: "Manual", available: false, recommended: true, reason: "Delegient does not automatically install Codewhale.", reinstallAvailable: false }],
 		},
 	],
 };
@@ -378,7 +378,7 @@ describe("HarnessSettingsSection", () => {
 	});
 
 	// Gemini's Account has no env_ method, but its own key method saves
-	// GEMINI_API_KEY in AO's store, so a fresh visit still loads saved keys.
+	// GEMINI_API_KEY in Delegient's store, so a fresh visit still loads saved keys.
 	it("loads saved keys for Gemini's key method and reloads them after a save", async () => {
 		const readiness = { agents: [agentReadiness("gemini", "Gemini CLI", { authentication: "unauthorized" })] };
 		let keyLoads = 0;
@@ -406,7 +406,7 @@ describe("HarnessSettingsSection", () => {
 		renderSection();
 		const page = await findAgentRow("gemini");
 		await user.click(await within(page).findByRole("button", { name: "Login" }));
-		expect(await within(page).findByText("AO also gives this key to OpenCode, Pi, which read GEMINI_API_KEY.")).toBeVisible();
+		expect(await within(page).findByText("Delegient also gives this key to OpenCode, Pi, which read GEMINI_API_KEY.")).toBeVisible();
 		expect(keyLoads).toBe(1);
 
 		await user.type(within(page).getByLabelText("API key"), "sk-gemini");
@@ -437,7 +437,7 @@ describe("HarnessSettingsSection", () => {
 		const user = userEvent.setup();
 		renderSection();
 		const page = await findAgentRow("codex");
-		expect(await within(page).findByText("Saved, ending abcd · Also set outside AO")).toBeVisible();
+		expect(await within(page).findByText("Saved, ending abcd · Also set outside Delegient")).toBeVisible();
 		await user.click(within(page).getByRole("button", { name: "Remove" }));
 		await user.click(within(page).getByRole("button", { name: "Confirm remove" }));
 		expect(remove).toHaveBeenCalledWith("/api/v1/agents/provider-keys/{name}", { params: { path: { name: "OPENAI_API_KEY" } } });
@@ -905,7 +905,7 @@ describe("HarnessSettingsSection", () => {
 		await waitFor(() => expect(window.ao!.clipboard.writeText).toHaveBeenCalled());
 		const report = vi.mocked(window.ao!.clipboard.writeText).mock.calls.at(-1)![0];
 		expect(report).toContain("Source: keychain");
-		expect(report).toContain("Checks use Orchestrator's process environment on the selected host.");
+		expect(report).toContain("Checks use Delegient's process environment on the selected host.");
 		expect(within(page).queryByText(/An inconclusive check does not mean you are signed out/)).toBeNull();
 		expect(report).toContain("Auth check: provider_validation (token_renewal_pending)");
 		expect(report).not.toContain("Next step:");
@@ -1477,7 +1477,7 @@ describe("HarnessSettingsSection", () => {
 	});
 
 	it("explains a harness with no installable method instead of questioning its ownership", async () => {
-		const reason = "Built into AO; update AO to update the harness.";
+		const reason = "Built into Delegient; update Delegient to update the harness.";
 		const readiness = catalogWithInstalled("goose");
 		vi.mocked(apiClient.GET).mockImplementation(async (path, options) => {
 			if (path === "/api/v1/agents/readiness") return { data: readiness } as never;
@@ -1779,12 +1779,12 @@ describe("HarnessSettingsSection", () => {
 		expect(screen.queryByText("Goose")).toBeNull();
 	});
 
-	it("asks to sign in to AO Cloud in the cloud view when signed out", async () => {
+	it("asks to sign in to Delegient Cloud in the cloud view when signed out", async () => {
 		cloudMocks.cloudEnabled = true;
 		cloudMocks.org = undefined;
 		renderSection(undefined, undefined, "cloud");
 
-		expect(await screen.findByText(/Sign in to Orchestrator Cloud/)).toBeInTheDocument();
+		expect(await screen.findByText(/Sign in to Delegient Cloud/)).toBeInTheDocument();
 		expect(screen.queryByText("Claude Code")).toBeNull();
 	});
 
@@ -2009,7 +2009,7 @@ describe("HarnessSettingsSection", () => {
 
 	it("classifies an unauthorized Unreal Agent as not configured and offers documentation", async () => {
 		const unrealCatalog = { agents: [agentReadiness("unreal-agent", "Unreal Agent", { authentication: "unauthorized" })] };
-		const documentationUrl = "https://github.com/Untrivial-ai/agent-orchestrator/blob/main/docs/harnesses/unreal-agent.md";
+		const documentationUrl = "https://github.com/jotredev/delegient/blob/main/docs/harnesses/unreal-agent.md";
 		vi.mocked(apiClient.GET).mockImplementation(async (path) => {
 			if (path === "/api/v1/agents/readiness") return { data: unrealCatalog } as never;
 			if (path === "/api/v1/agents/auth-plans") {
@@ -2337,7 +2337,7 @@ describe("HarnessSettingsSection", () => {
 		await waitFor(() => expect(within(row).queryByTestId("inline-terminal-body")).not.toBeInTheDocument(), { timeout: 5_000 });
 	}, 15_000);
 
-	// `claude auth status` confirms the login, but AO's own provider check can be
+	// `claude auth status` confirms the login, but Delegient's own provider check can be
 	// inconclusive (offline, a proxy): nothing is left for the terminal to do.
 	it("closes the Claude Code login terminal when the login reads as configured", async () => {
 		const initial = { agents: [agentReadiness("claude-code", "Claude Code", { authentication: "unauthorized" })] };
@@ -3095,7 +3095,7 @@ describe("HarnessSettingsSection", () => {
 		vi.mocked(apiClient.GET).mockImplementation(async (path) => {
 			if (path === "/api/v1/agents/readiness") return { data: catalog } as never;
 			if (path === "/api/v1/agents/installers") return { data: plans } as never;
-			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "AO restarted", output: "partial output", expectedDestination: "/Users/test/.npm/bin/codex" }] } } as never;
+			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "Delegient restarted", output: "partial output", expectedDestination: "/Users/test/.npm/bin/codex" }] } } as never;
 			return { data: undefined } as never;
 		});
 		vi.mocked(apiClient.POST).mockImplementation(async (path) => {
@@ -3116,7 +3116,7 @@ describe("HarnessSettingsSection", () => {
 		vi.mocked(apiClient.GET).mockImplementation(async (path) => {
 			if (path === "/api/v1/agents/readiness") return { data: { agents: [agentReadiness("codex", "Codex", { authentication: "unauthorized" })] } } as never;
 			if (path === "/api/v1/agents/installers") return { data: plans } as never;
-			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "AO restarted", startedAt: "2026-09-19T00:00:00Z" }] } } as never;
+			if (path === "/api/v1/agents/install-jobs") return { data: { jobs: [{ target: "codex", status: "interrupted", method: "npm", error: "Delegient restarted", startedAt: "2026-09-19T00:00:00Z" }] } } as never;
 			return { data: undefined } as never;
 		});
 		vi.mocked(apiClient.POST).mockImplementation(async (path) => {
@@ -3177,7 +3177,7 @@ describe("HarnessSettingsSection", () => {
 		const copied = vi.mocked(window.ao!.clipboard.writeText).mock.calls.at(-1)![0] as string;
 		// The machine the install died on is part of the report.
 		expect(copied).toContain("permission denied");
-		expect(copied).toContain("Memory: Orchestrator 2.0 GB · available 4.0 GB of 32.0 GB");
+		expect(copied).toContain("Memory: Delegient 2.0 GB · available 4.0 GB of 32.0 GB");
 		expect(copied).toContain("CPU: 30% of 8 cores · load 1.25");
 		expect(copied).toContain("Live sessions: 1 · 612 MB");
 		// The button confirms the copy, then goes back to its own label.

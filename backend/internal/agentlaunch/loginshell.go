@@ -17,19 +17,19 @@ import (
 // bash reads BASH_ENV after its profile, so AO points both at wrappers that
 // run the user's own files first and then put the pin back in front.
 const (
-	envPathPin     = "AO_PATH_PIN"
-	envUserZDOTDIR = "AO_USER_ZDOTDIR"
-	envUserBashEnv = "AO_USER_BASH_ENV"
+	envPathPin     = "DELEGIENT_PATH_PIN"
+	envUserZDOTDIR = "DELEGIENT_USER_ZDOTDIR"
+	envUserBashEnv = "DELEGIENT_USER_BASH_ENV"
 )
 
 var zshStartupFiles = []string{".zshenv", ".zprofile", ".zshrc", ".zlogin", ".zlogout"}
 
-const repinPOSIX = `if [ -n "$AO_PATH_PIN" ]; then case ":$PATH:" in ":$AO_PATH_PIN:"*) ;; *) PATH="$AO_PATH_PIN:$PATH" ;; esac; fi`
+const repinPOSIX = `if [ -n "$DELEGIENT_PATH_PIN" ]; then case ":$PATH:" in ":$DELEGIENT_PATH_PIN:"*) ;; *) PATH="$DELEGIENT_PATH_PIN:$PATH" ;; esac; fi`
 
-const repinPromptHook = `if [ -z "$_AO_PATH_REPINNED" ]; then _AO_PATH_REPINNED=1; ` + repinPOSIX + `; fi`
+const repinPromptHook = `if [ -z "$_DELEGIENT_PATH_REPINNED" ]; then _DELEGIENT_PATH_REPINNED=1; ` + repinPOSIX + `; fi`
 
-const bashEnvWrapper = "# Written by Orchestrator: runs your BASH_ENV, then keeps Orchestrator's ao first on PATH.\n" +
-	`if [ -n "$AO_USER_BASH_ENV" ] && [ -r "$AO_USER_BASH_ENV" ]; then . "$AO_USER_BASH_ENV"; fi` + "\n" +
+const bashEnvWrapper = "# Written by Delegient: runs your BASH_ENV, then keeps Delegient's ao first on PATH.\n" +
+	`if [ -n "$DELEGIENT_USER_BASH_ENV" ] && [ -r "$DELEGIENT_USER_BASH_ENV" ]; then . "$DELEGIENT_USER_BASH_ENV"; fi` + "\n" +
 	repinPOSIX + "\n"
 
 // LoginShellEnv returns the variables that keep the first directory of the
@@ -45,11 +45,11 @@ func LoginShellEnv(path string, getenv func(string) string, configured map[strin
 		return nil, fmt.Errorf("pinned PATH must start with an absolute directory, got %q", pin)
 	}
 	if !filepath.IsAbs(dataDir) {
-		return nil, fmt.Errorf("the Orchestrator login-shell data directory must be absolute, got %q", dataDir)
+		return nil, fmt.Errorf("the Delegient login-shell data directory must be absolute, got %q", dataDir)
 	}
 	dir := filepath.Join(dataDir, "runtime", "login-shell")
 	if err := writeLoginShellFiles(dir); err != nil {
-		return nil, fmt.Errorf("write Orchestrator login-shell wrappers: %w", err)
+		return nil, fmt.Errorf("write Delegient login-shell wrappers: %w", err)
 	}
 	bashEnv := filepath.Join(dir, "bash_env")
 	lookup := func(key string) string {
@@ -87,16 +87,16 @@ func LoginShellEnv(path string, getenv func(string) string, configured map[strin
 }
 
 func zshWrapper(name string) string {
-	return "# Written by Orchestrator: runs your " + name + ", then keeps Orchestrator's ao first on PATH.\n" +
+	return "# Written by Delegient: runs your " + name + ", then keeps Delegient's ao first on PATH.\n" +
 		"_ao_zdotdir=\"$ZDOTDIR\"\n" +
-		"ZDOTDIR=\"${AO_USER_ZDOTDIR:-$HOME}\"\n" +
+		"ZDOTDIR=\"${DELEGIENT_USER_ZDOTDIR:-$HOME}\"\n" +
 		// /etc/zshrc names the history file after ZDOTDIR before .zshrc runs.
 		"[[ \"$HISTFILE\" == \"$_ao_zdotdir/.zsh_history\" ]] && HISTFILE=\"$ZDOTDIR/.zsh_history\"\n" +
 		"[[ -r \"$ZDOTDIR/" + name + "\" ]] && source \"$ZDOTDIR/" + name + "\"\n" +
-		"AO_USER_ZDOTDIR=\"$ZDOTDIR\"\n" +
+		"DELEGIENT_USER_ZDOTDIR=\"$ZDOTDIR\"\n" +
 		"ZDOTDIR=\"$_ao_zdotdir\"\n" +
 		"unset _ao_zdotdir\n" +
-		"[[ -n \"$AO_PATH_PIN\" ]] && path=(\"$AO_PATH_PIN\" \"${(@)path:#$AO_PATH_PIN}\")\n" +
+		"[[ -n \"$DELEGIENT_PATH_PIN\" ]] && path=(\"$DELEGIENT_PATH_PIN\" \"${(@)path:#$DELEGIENT_PATH_PIN}\")\n" +
 		lastInteractiveFile[name]
 }
 
@@ -104,8 +104,8 @@ func zshWrapper(name string) string {
 // its last startup file, so tools that write to ${ZDOTDIR:-~} (p10k configure,
 // compinit) keep using the user's directory. Agent shells keep the wrappers.
 var lastInteractiveFile = map[string]string{
-	".zshrc":  "[[ -o interactive && ! -o login ]] && ZDOTDIR=\"$AO_USER_ZDOTDIR\"\n",
-	".zlogin": "[[ -o interactive ]] && ZDOTDIR=\"$AO_USER_ZDOTDIR\"\n",
+	".zshrc":  "[[ -o interactive && ! -o login ]] && ZDOTDIR=\"$DELEGIENT_USER_ZDOTDIR\"\n",
+	".zlogin": "[[ -o interactive ]] && ZDOTDIR=\"$DELEGIENT_USER_ZDOTDIR\"\n",
 }
 
 func writeLoginShellFiles(dir string) error {
@@ -131,7 +131,7 @@ func writeLoginShellFiles(dir string) error {
 }
 
 func writeFileAtomic(dir, target, content string) error {
-	temp, err := os.CreateTemp(dir, ".ao-*")
+	temp, err := os.CreateTemp(dir, ".delegient-*")
 	if err != nil {
 		return err
 	}

@@ -58,7 +58,7 @@ func TestConfigureLaunchesNativeACPSubcommand(t *testing.T) {
 	args, env, err := configure(context.Background(), acpdriver.LaunchConfig{
 		WorkspacePath: workspace,
 		Model:         "kimi-code/kimi-for-coding", Permissions: ports.PermissionModeDefault,
-		SystemPrompt: "AO worker instructions",
+		SystemPrompt: "Delegient worker instructions",
 	})
 	if err != nil {
 		t.Fatalf("configure: %v", err)
@@ -75,7 +75,7 @@ func TestConfigureLaunchesNativeACPSubcommand(t *testing.T) {
 	}
 	for _, want := range []string{
 		"<!-- managed by agent-orchestrator: kimi system prompt -->",
-		"AO worker instructions",
+		"Delegient worker instructions",
 		"<!-- /managed by agent-orchestrator: kimi system prompt -->",
 	} {
 		if !strings.Contains(string(instructions), want) {
@@ -153,8 +153,8 @@ func TestSessionOptionsMapModelsButDoNotInventPermissionModes(t *testing.T) {
 }
 
 func TestLiveKimiACPReceivesLaunchSystemPrompt(t *testing.T) {
-	if os.Getenv("AO_KIMI_ACP_INTEGRATION") != "1" {
-		t.Skip("set AO_KIMI_ACP_INTEGRATION=1 to run the live Kimi ACP prompt-delivery contract")
+	if os.Getenv("DELEGIENT_KIMI_ACP_INTEGRATION") != "1" {
+		t.Skip("set DELEGIENT_KIMI_ACP_INTEGRATION=1 to run the live Kimi ACP prompt-delivery contract")
 	}
 	bin, err := exec.LookPath("kimi")
 	if err != nil {
@@ -167,8 +167,8 @@ func TestLiveKimiACPReceivesLaunchSystemPrompt(t *testing.T) {
 		slog.New(slog.NewTextHandler(io.Discard, nil)))
 	conv, err := driver.Start(ctx, ports.ChatStartConfig{
 		WorkspacePath: t.TempDir(),
-		SystemPrompt: "When the user sends AO_KIMI_PROMPT_HANDSHAKE, reply with exactly " +
-			"AO_KIMI_PROMPT_RECEIVED and no other text.",
+		SystemPrompt: "When the user sends DELEGIENT_KIMI_PROMPT_HANDSHAKE, reply with exactly " +
+			"DELEGIENT_KIMI_PROMPT_RECEIVED and no other text.",
 	})
 	if err != nil {
 		t.Fatalf("start live Kimi ACP: %v", err)
@@ -187,7 +187,7 @@ func TestLiveKimiACPReceivesLaunchSystemPrompt(t *testing.T) {
 	}
 
 ready:
-	ref, err := conv.SendTurn(ctx, ports.ChatUserMessage{Text: "AO_KIMI_PROMPT_HANDSHAKE"})
+	ref, err := conv.SendTurn(ctx, ports.ChatUserMessage{Text: "DELEGIENT_KIMI_PROMPT_HANDSHAKE"})
 	if err != nil {
 		t.Fatalf("send Kimi handshake: %v", err)
 	}
@@ -203,7 +203,7 @@ ready:
 				answer = event.Text
 			}
 			if event.Kind == ports.ChatEventTurnCompleted {
-				if strings.TrimSpace(answer) != "AO_KIMI_PROMPT_RECEIVED" {
+				if strings.TrimSpace(answer) != "DELEGIENT_KIMI_PROMPT_RECEIVED" {
 					t.Fatalf("Kimi response = %q, want system-prompt handshake", answer)
 				}
 				return

@@ -18,7 +18,7 @@ import (
 // Use a subprocess because restoring SIGTERM's default behavior would kill
 // the test runner. Exercise both signal and HTTP-style worker cancellation.
 func TestShutdownRetainsSignalHandlingThroughRestoration(t *testing.T) {
-	if mode := os.Getenv("AO_DAEMON_SHUTDOWN_SIGNAL_HELPER"); mode != "" {
+	if mode := os.Getenv("DELEGIENT_DAEMON_SHUTDOWN_SIGNAL_HELPER"); mode != "" {
 		ctx, stop, stopSignals := daemonShutdownContext()
 		defer stopSignals()
 		defer stop()
@@ -46,7 +46,7 @@ func TestShutdownRetainsSignalHandlingThroughRestoration(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 			defer cancel()
 			cmd := aoprocess.CommandContext(ctx, os.Args[0], "-test.run=^TestShutdownRetainsSignalHandlingThroughRestoration$")
-			cmd.Env = append(os.Environ(), "AO_DAEMON_SHUTDOWN_SIGNAL_HELPER="+mode)
+			cmd.Env = append(os.Environ(), "DELEGIENT_DAEMON_SHUTDOWN_SIGNAL_HELPER="+mode)
 			var stderr bytes.Buffer
 			cmd.Stderr = &stderr
 			stdout, err := cmd.StdoutPipe()

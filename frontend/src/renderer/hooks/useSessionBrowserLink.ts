@@ -12,7 +12,7 @@ import { resolveSessionWorkspacePath } from "./useSessionWorkspaceFiles";
 import { workspaceQueryKeyForHost } from "./useWorkspaceQuery";
 
 /**
- * Open a supported link in the active session's AO Browser panel.
+ * Open a supported link in the active session's Delegient Browser panel.
  *
  * `onUnownedFile` receives an absolute file reference the daemon places outside
  * the session workspace, so the caller can say so instead of showing nothing.

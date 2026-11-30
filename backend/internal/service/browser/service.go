@@ -132,7 +132,7 @@ func (s *Service) Execute(
 	if _, ok := credentialActions[action]; ok && target == TargetChrome {
 		return browserruntime.Result{}, action, apierr.Invalid(
 			"BROWSER_VAULT_CHROME_UNSUPPORTED",
-			"Saved credentials fill only in the Orchestrator Browser panel for now",
+			"Saved credentials fill only in the Delegient Browser panel for now",
 			nil,
 		)
 	}

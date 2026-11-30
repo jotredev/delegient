@@ -174,7 +174,7 @@ func legacyCodexTranscript(finalNewline bool) string {
 
 func openUsageRawDB(t *testing.T, dataDir string) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	mustNoError(t, err)
 	t.Cleanup(func() { _ = db.Close() })
 	return db

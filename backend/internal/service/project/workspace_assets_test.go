@@ -128,6 +128,6 @@ func TestManager_AddWorkspaceAdoptedParentIgnoresOnlyChildRepos(t *testing.T) {
 		t.Fatalf(".gitignore = %q, want %q", got, want)
 	}
 	if files := strings.TrimSpace(gitIn(t, parent, "show", "--name-only", "--format=", "HEAD")); files != ".gitignore" {
-		t.Fatalf("Orchestrator commit touched %q, want only .gitignore", files)
+		t.Fatalf("Delegient commit touched %q, want only .gitignore", files)
 	}
 }

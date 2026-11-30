@@ -33,7 +33,7 @@ it("says it continues on another computer when this one has no session of it", (
 	useMovedHereStore.getState().record("org-1", "cloud-1", { projectId: "app", sessionId: "app-9" });
 	render(<MovedHereNote session={movedAway} />);
 	expect(screen.getByText(
-		"This session moved to another computer and continues there. To use Orchestrator Cloud again, move it from that computer.",
+		"This session moved to another computer and continues there. To use Delegient Cloud again, move it from that computer.",
 	)).toBeTruthy();
 	expect(screen.queryByRole("button")).toBeNull();
 });

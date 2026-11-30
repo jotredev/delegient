@@ -149,10 +149,10 @@ export function validateGateArgs({ apiKey, repo, tag } = {}) {
 }
 
 // GitHub release Linux .deb URL for a tag. Forge publishes to v<version>; the
-// asset is agent-orchestrator_<version>_amd64.deb (version = tag without "v").
+// asset is delegient_<version>_amd64.deb (version = tag without "v").
 export function releaseDebUrl(repo, tag) {
 	const version = String(tag).replace(/^v/, "");
-	return `https://github.com/${repo}/releases/download/${tag}/agent-orchestrator_${version}_amd64.deb`;
+	return `https://github.com/${repo}/releases/download/${tag}/delegient_${version}_amd64.deb`;
 }
 
 // runPodSuite spins one ephemeral Daytona pod, installs the release build, and
@@ -181,14 +181,14 @@ async function runPodSuite({ repo, tag, apiKey, suite, artifactsDir, timeoutMs =
 
 		const { Daytona } = await import("@daytona/sdk");
 		const daytona = new Daytona({ apiKey });
-		sandbox = await daytona.create({ snapshot: process.env.AO_DAYTONA_SNAPSHOT || "daytona-small" });
+		sandbox = await daytona.create({ snapshot: process.env.DELEGIENT_DAYTONA_SNAPSHOT || "daytona-small" });
 		await sandbox.fs.uploadFile(deb, "/home/daytona/app.deb");
 		for (const f of ["playwright.electron.config.ts", "real-app.spec.ts", "boot-real.sh"]) {
 			await sandbox.fs.uploadFile(await readFile(join(podDir, f)), `/home/daytona/${f}`);
 		}
-		const suiteEnv = suite ? `AO_SUITE=${suite} ` : "";
+		const suiteEnv = suite ? `DELEGIENT_SUITE=${suite} ` : "";
 		const r = await sandbox.process.executeCommand(
-			`AO_DEB_PATH=/home/daytona/app.deb ${suiteEnv}bash /home/daytona/boot-real.sh`,
+			`DELEGIENT_DEB_PATH=/home/daytona/app.deb ${suiteEnv}bash /home/daytona/boot-real.sh`,
 			"/home/daytona",
 			undefined,
 			Math.floor(timeoutMs / 1000),
@@ -240,7 +240,7 @@ async function main(argv) {
 	// Where downloaded pod artifacts land (the workflow uploads this dir); the
 	// check links to the workflow run, where that upload is attached.
 	const artifactsDir =
-		process.env.AO_ARTIFACTS_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "e2e-artifacts");
+		process.env.DELEGIENT_ARTIFACTS_DIR || join(dirname(fileURLToPath(import.meta.url)), "..", "e2e-artifacts");
 	const runUrl =
 		process.env.GITHUB_SERVER_URL && process.env.GITHUB_REPOSITORY && process.env.GITHUB_RUN_ID
 			? `${process.env.GITHUB_SERVER_URL}/${process.env.GITHUB_REPOSITORY}/actions/runs/${process.env.GITHUB_RUN_ID}`

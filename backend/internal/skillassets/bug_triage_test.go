@@ -30,7 +30,7 @@ func TestInstallWritesBugTriageBesideUsingAO(t *testing.T) {
 		t.Fatalf("stale file survived install: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(Dir(dataDir), "SKILL.md")); err != nil {
-		t.Fatalf("using-ao missing: %v", err)
+		t.Fatalf("using-delegient missing: %v", err)
 	}
 }
 

@@ -746,7 +746,7 @@ describe("ActivityRow", () => {
 	});
 
 	it("renders inline code in provider activity titles without literal backticks", () => {
-		const path = "/Users/sachin/.ao/worktrees/murdock/docs/system-design.html";
+		const path = "/Users/sachin/.delegient/worktrees/murdock/docs/system-design.html";
 		const { container } = render(
 			<ActivityRow activity={{
 				kind: "activity", id: "edit-title", sequence: 1, revision: 0,
@@ -879,7 +879,7 @@ describe("HumanMessage", () => {
 		// A normal screenshot is taller than the fold, so inside it every image was cut off.
 		it("keeps them above the bubble and outside a long message's fold", () => {
 			const { container } = render(
-				<HumanMessage message={human({ text: attached([".ao/attachments/attachment-ab12.png"], "a long folded message") })} sessionId="s1" apiBaseUrl={apiBaseUrl} />,
+				<HumanMessage message={human({ text: attached([".delegient/attachments/attachment-ab12.png"], "a long folded message") })} sessionId="s1" apiBaseUrl={apiBaseUrl} />,
 			);
 			const toggle = screen.getByRole("button", { name: "Show more" });
 			const fold = document.getElementById(toggle.getAttribute("aria-controls")!)!;
@@ -893,7 +893,7 @@ describe("HumanMessage", () => {
 
 		it("draws no bubble or fold for a message that is only attachments, and keeps its actions", () => {
 			const { container } = render(
-				<HumanMessage message={human({ text: attached([".ao/attachments/attachment-only.png"]) })} sessionId="s1" apiBaseUrl={apiBaseUrl} />,
+				<HumanMessage message={human({ text: attached([".delegient/attachments/attachment-only.png"]) })} sessionId="s1" apiBaseUrl={apiBaseUrl} />,
 			);
 			expect(screen.getByRole("img", { name: "Image 1" })).toBeInTheDocument();
 			expect(container.querySelector(".cursor-chat-human-message")).toBeNull();
@@ -904,7 +904,7 @@ describe("HumanMessage", () => {
 
 		it("shows every image and file at the one tile height", () => {
 			render(
-				<HumanMessage message={human({ text: attached([".ao/attachments/attachment-a.png", ".ao/attachments/attachment-b.pdf"]) })} sessionId="s1" apiBaseUrl={apiBaseUrl} />,
+				<HumanMessage message={human({ text: attached([".delegient/attachments/attachment-a.png", ".delegient/attachments/attachment-b.pdf"]) })} sessionId="s1" apiBaseUrl={apiBaseUrl} />,
 			);
 			expect(screen.getByRole("img", { name: "Image 1" })).toHaveClass("h-16");
 			expect(screen.getByText("attachment-b.pdf").closest("li")).toHaveClass("h-16");

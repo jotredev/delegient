@@ -16,8 +16,8 @@ function requiredEnvironmentVariable(name: string): string {
 	return value;
 }
 
-const fixturePath = requiredEnvironmentVariable("AO_BROWSER_POSTCONDITION_FIXTURE");
-const userDataPath = requiredEnvironmentVariable("AO_BROWSER_POSTCONDITION_USER_DATA");
+const fixturePath = requiredEnvironmentVariable("DELEGIENT_BROWSER_POSTCONDITION_FIXTURE");
+const userDataPath = requiredEnvironmentVariable("DELEGIENT_BROWSER_POSTCONDITION_USER_DATA");
 app.setPath("userData", userDataPath);
 
 // Exercise the extension's actual input loop against Chromium, rather than a
@@ -842,7 +842,7 @@ function reportIntegrationResult(code: number): void {
 	// The outer runner owns process-tree termination. Keeping the Electron main
 	// process alive until it consumes this marker lets it terminate Chromium's
 	// renderer children too, even after the fixture exercised beforeunload.
-	process.stdout.write(`AO_BROWSER_POSTCONDITION_RESULT:${code}\n`);
+	process.stdout.write(`DELEGIENT_BROWSER_POSTCONDITION_RESULT:${code}\n`);
 }
 
 void run().then(

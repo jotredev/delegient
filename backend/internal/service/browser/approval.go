@@ -105,7 +105,7 @@ func (s *Service) preflight(ctx context.Context, sessionID domain.SessionID, rt 
 		// The element (or its form) could not be read: ask rather than guess.
 		verdict = approval.Verdict{NeedsApproval: true, Category: approval.CategoryScript,
 			Summary: unidentifiedSummary(action, args, target.PageURL),
-			Reason:  "Orchestrator could not read what this acts on, so it asks first."}
+			Reason:  "Delegient could not read what this acts on, so it asks first."}
 	}
 	if !verdict.NeedsApproval {
 		return args, nil
@@ -115,7 +115,7 @@ func (s *Service) preflight(ctx context.Context, sessionID domain.SessionID, rt 
 		// action still lands on what the user would approve, so an approval
 		// could never run: refuse before showing a prompt nobody can use.
 		return nil, apierr.Conflict("BROWSER_APPROVAL_UNBOUND",
-			"This action needs the user's approval, but this browser could not identify the page it targets, so it was not run and the user was not asked. Update the Orchestrator browser extension, or take a new snapshot and try again.", nil)
+			"This action needs the user's approval, but this browser could not identify the page it targets, so it was not run and the user was not asked. Update the Delegient browser extension, or take a new snapshot and try again.", nil)
 	}
 	// The element's picture is read only now that the user will be asked:
 	// capturing can bring a tab forward and wait for a frame. It is shown
@@ -368,7 +368,7 @@ func approvalRefusal(decision approval.Decision, summary string, timeout time.Du
 	if decision == approval.DecisionTimeout {
 		return &ApprovalError{Decision: decision, Summary: summary, api: apierr.Forbidden(
 			"BROWSER_APPROVAL_TIMEOUT",
-			fmt.Sprintf("%s needs the user's approval in Orchestrator, and nobody answered within %s, so it was not performed. Tell the user what you were about to do and wait for them before trying again.", summary, timeout.Round(time.Second)),
+			fmt.Sprintf("%s needs the user's approval in Delegient, and nobody answered within %s, so it was not performed. Tell the user what you were about to do and wait for them before trying again.", summary, timeout.Round(time.Second)),
 		)}
 	}
 	return &ApprovalError{Decision: decision, Summary: summary, api: apierr.Forbidden(

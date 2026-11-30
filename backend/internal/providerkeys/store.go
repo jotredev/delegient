@@ -34,7 +34,7 @@ func path(dataDir string) string { return filepath.Join(dataDir, filename) }
 // Load returns a fresh copy of the credentials stored for this AO device.
 func Load(dataDir string) (map[string]string, error) {
 	if dataDir == "" {
-		return nil, errors.New("AO data directory is empty")
+		return nil, errors.New("Delegient data directory is empty")
 	}
 	file := path(dataDir)
 	info, err := os.Lstat(file)
@@ -182,7 +182,7 @@ func loadDevice(dataDir string) (map[string]bool, error) {
 
 func loadNames(dataDir, listFile string) (map[string]bool, error) {
 	if dataDir == "" {
-		return nil, errors.New("AO data directory is empty")
+		return nil, errors.New("Delegient data directory is empty")
 	}
 	file := filepath.Join(dataDir, listFile)
 	info, err := os.Lstat(file)
@@ -221,7 +221,7 @@ func writeJSON(ctx context.Context, dataDir, name string, value any) error {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dataDir, ".ao-provider-keys-*")
+	tmp, err := os.CreateTemp(dataDir, ".delegient-provider-keys-*")
 	if err != nil {
 		return err
 	}
@@ -250,7 +250,7 @@ func writeJSON(ctx context.Context, dataDir, name string, value any) error {
 }
 
 func validName(name string) bool {
-	if name == "" || strings.HasPrefix(name, "AO_") {
+	if name == "" || strings.HasPrefix(name, "DELEGIENT_") {
 		return false
 	}
 	for _, r := range name {

@@ -92,7 +92,7 @@ export function importedCookieKeys(databaseFile: string, log?: (message: string)
 			database.close();
 		}
 	} catch (error) {
-		log?.(`AO: could not read a browser profile's cookie store, so its duplicates stay: ${String(error)}`);
+		log?.(`Delegient: could not read a browser profile's cookie store, so its duplicates stay: ${String(error)}`);
 	}
 	return keys;
 }
@@ -199,7 +199,7 @@ export function repairBrowserProfileCookies(options: RepairOptions): Promise<voi
 async function runRepair(file: string, options: RepairOptions): Promise<void> {
 	const state = await readState(file);
 	if (state.kind === "unreadable") {
-		options.log?.("AO: browser profile cookie repair skipped: its state file is unreadable");
+		options.log?.("Delegient: browser profile cookie repair skipped: its state file is unreadable");
 		return;
 	}
 	const pending = state.kind === "first-run" ? [...options.profileIds] : state.pending;
@@ -211,9 +211,9 @@ async function runRepair(file: string, options: RepairOptions): Promise<void> {
 					// Read before opening the session, which takes over the cookie store.
 					const importedKeys = importedCookieKeys(options.cookieDatabase(profileId), options.log);
 					const result = await repairCookies(options.fromProfile(profileId), importedKeys);
-					options.log?.(`AO: repaired browser profile cookies: ${result.antiBot} anti-bot, ${result.duplicates} duplicates, ${result.failed} failed`);
+					options.log?.(`Delegient: repaired browser profile cookies: ${result.antiBot} anti-bot, ${result.duplicates} duplicates, ${result.failed} failed`);
 				} catch (error) {
-					options.log?.(`AO: browser profile cookie repair failed: ${String(error)}`);
+					options.log?.(`Delegient: browser profile cookie repair failed: ${String(error)}`);
 				}
 			}
 			pending.splice(pending.indexOf(profileId), 1);
@@ -221,6 +221,6 @@ async function runRepair(file: string, options: RepairOptions): Promise<void> {
 		}
 	} catch (error) {
 		// Without a record the next launch could repeat this, so stop here.
-		options.log?.(`AO: could not record browser profile cookie repair: ${String(error)}`);
+		options.log?.(`Delegient: could not record browser profile cookie repair: ${String(error)}`);
 	}
 }

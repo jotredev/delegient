@@ -30,7 +30,7 @@ import (
 // reported user agent, which makes a stray process attributable.
 const (
 	clientName    = "agent-orchestrator"
-	clientTitle   = "Agent Orchestrator"
+	clientTitle   = "Delegient"
 	clientVersion = "0.1.0"
 	// This is the oldest Codex build whose complete Chat surface AO exercised:
 	// thread start/resume, turn start/interrupt, approvals, and every advertised
@@ -204,12 +204,12 @@ func (d *Driver) Probe(ctx context.Context) (ports.ChatCapabilities, error) {
 	}
 	installed, ok := parseCodexVersion(versionOutput)
 	if !ok {
-		return nil, fmt.Errorf("%w: unrecognized Codex version %q (Orchestrator requires %s or newer)",
+		return nil, fmt.Errorf("%w: unrecognized Codex version %q (Delegient requires %s or newer)",
 			ports.ErrChatDriverIncompatible, strings.TrimSpace(versionOutput), minimumCodexVersion)
 	}
 	minimum, _ := parseCodexVersion(minimumCodexVersion)
 	if installed.less(minimum) {
-		return nil, fmt.Errorf("%w: Codex %s is older than Orchestrator's tested minimum %s",
+		return nil, fmt.Errorf("%w: Codex %s is older tha Delegient's tested minimum %s",
 			ports.ErrChatDriverIncompatible, installed, minimumCodexVersion)
 	}
 
@@ -612,7 +612,7 @@ const aoToolTimeoutSec = 150
 // threadConfig is the config override sent with thread/start and
 // thread/resume. Codex layers it above config.toml for this thread only.
 //
-// AO's own "ao" server (html_preview, html_render) is pre-approved. AO answers
+// Delegient's own "delegient" server (html_preview, html_render) is pre-approved. Delegient answers
 // no mcpServer/elicitation/request, so a prompt could only fail the call.
 // Verified live on codex-cli 0.160.1: a tool not marked read-only raised that
 // request under on-request and was refused under never/read-only, and
@@ -632,7 +632,7 @@ func threadConfig(effort string, servers []ports.ChatMCPServerConfig) map[string
 	mcpServers := make(map[string]any, len(servers))
 	for _, server := range servers {
 		entry := map[string]any{}
-		if server.Name == "ao" {
+		if server.Name == "delegient" {
 			entry["default_tools_approval_mode"] = "approve"
 			entry["tool_timeout_sec"] = aoToolTimeoutSec
 		}
@@ -964,7 +964,7 @@ func codexProcessEnv(ctx context.Context, bin string, env map[string]string) []s
 	if _, ok := overlay["PATH"]; !ok {
 		overlay["PATH"] = os.Getenv("PATH")
 	}
-	agentlaunch.AugmentRuntimePATHForLaunchBinary(ctx, overlay, []string{bin}, exec.LookPath, agentlaunch.PinnedDir(agentlaunch.Executable, overlay["AO_DATA_DIR"]))
+	agentlaunch.AugmentRuntimePATHForLaunchBinary(ctx, overlay, []string{bin}, exec.LookPath, agentlaunch.PinnedDir(agentlaunch.Executable, overlay["DELEGIENT_DATA_DIR"]))
 	return envSlice(overlay)
 }
 

@@ -19,7 +19,7 @@ const (
 	linkQuickHost   = "quick.trycloudflare.com"
 )
 
-// linkFixture fakes the three parties of `ao remote-host link`: the local
+// linkFixture fakes the three parties of `delegient remote-host link`: the local
 // daemon, WorkOS's device sign-in, and AO Cloud's account machine list.
 type linkFixture struct {
 	mu sync.Mutex
@@ -190,7 +190,7 @@ func TestRemoteHostLinkSignsInAndListsTheMachineInTheAccount(t *testing.T) {
 	want := map[string]string{"label": "build-vm", "token": linkTestToken, "hostKey": linkTestHostKey}
 	got := f.registrations[0]
 	if len(got) != len(want) || got["label"] != want["label"] || got["token"] != want["token"] || got["hostKey"] != want["hostKey"] {
-		t.Fatalf("registration = %v, want %v (no url: AO Cloud gives the fixed address)", got, want)
+		t.Fatalf("registration = %v, want %v (no url: Delegient Cloud gives the fixed address)", got, want)
 	}
 	wantOutput(t, out, "user_code=ABCD-EFGH", `Linked "build-vm" to me@example.com`,
 		"Address: https://"+linkFixedHost, "Cloudflare terminates TLS")

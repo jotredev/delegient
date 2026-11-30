@@ -7,9 +7,9 @@ const frontendRoot = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 export function buildHostBundle({ source = frontendRoot, output = join(source, "dist-host"), platform = process.platform, arch = process.arch } = {}) {
 	if (platform !== "darwin" && platform !== "linux") throw new Error(`Unsupported headless host platform: ${platform}`);
-	const daemon = join(source, "daemon", "ao");
-	const chatHost = join(source, "daemon", "ao-chat-host");
-	const mcp = join(source, "daemon", "ao-mcp");
+	const daemon = join(source, "daemon", "delegient");
+	const chatHost = join(source, "daemon", "delegient-chat-host");
+	const mcp = join(source, "daemon", "delegient-mcp");
 	const acpRuntime = join(source, "resources", "acp-runtime");
 	const node = join(acpRuntime, "node", "bin/node");
 	const adapter = join(acpRuntime, "node_modules", "@agentclientprotocol", "claude-agent-acp", "dist", "index.js");
@@ -19,17 +19,17 @@ export function buildHostBundle({ source = frontendRoot, output = join(source, "
 	}
 
 	mkdirSync(output, { recursive: true });
-	const staging = mkdtempSync(join(output, ".ao-host-"));
-	const archive = join(output, `ao-host-${platform}-${arch}.tar.gz`);
+	const staging = mkdtempSync(join(output, ".delegient-host-"));
+	const archive = join(output, `delegient-host-${platform}-${arch}.tar.gz`);
 	try {
 		const resources = join(staging, "resources");
 		mkdirSync(join(resources, "daemon"), { recursive: true });
-		cpSync(daemon, join(resources, "daemon", "ao"));
-		cpSync(chatHost, join(resources, "daemon", "ao-chat-host"));
-		cpSync(mcp, join(resources, "daemon", "ao-mcp"));
+		cpSync(daemon, join(resources, "daemon", "delegient"));
+		cpSync(chatHost, join(resources, "daemon", "delegient-chat-host"));
+		cpSync(mcp, join(resources, "daemon", "delegient-mcp"));
 		cpSync(acpRuntime, join(resources, "acp-runtime"), { recursive: true, verbatimSymlinks: true });
 		cpSync(tmux, join(resources, "tmux"), { recursive: true });
-		for (const file of ["daemon/ao", "daemon/ao-chat-host", "daemon/ao-mcp", "acp-runtime/node/bin/node", "tmux/bin/tmux"]) chmodSync(join(resources, file), 0o755);
+		for (const file of ["daemon/delegient", "daemon/delegient-chat-host", "daemon/delegient-mcp", "acp-runtime/node/bin/node", "tmux/bin/tmux"]) chmodSync(join(resources, file), 0o755);
 		const temporary = join(staging, "host.tar.gz");
 		execFileSync("tar", ["-czf", temporary, "-C", staging, "resources"], { stdio: "inherit", env: { ...process.env, COPYFILE_DISABLE: "1" } });
 		renameSync(temporary, archive);

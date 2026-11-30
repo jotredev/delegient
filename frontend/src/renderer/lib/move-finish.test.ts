@@ -134,7 +134,7 @@ describe("useFinishUnfinishedMoves", () => {
 		const { unmount } = renderHook(() => useFinishUnfinishedMoves());
 		await waitFor(() => expect(useUnfinishedMoveStore.getState().moves).toEqual([]));
 		expect(useUiStore.getState().globalToast).toMatchObject({
-			title: "Orchestrator stopped trying to archive a session that moved to Orchestrator Cloud. Archive it on this computer.",
+			title: "Delegient stopped trying to archive a session that moved to Delegient Cloud. Archive it on this computer.",
 			body: "moveId, orgId and sessionId are required",
 		});
 		unmount();
@@ -160,7 +160,7 @@ describe("useFinishUnfinishedMoves", () => {
 		const { unmount } = renderHook(() => useFinishUnfinishedMoves());
 		await waitFor(() => expect(useUnfinishedMoveStore.getState().moves).toEqual([]));
 		expect(useUiStore.getState().globalToast?.title).toBe(
-			"Orchestrator kept the Cloud copy of a session that moved to this computer, because it was used again after the move. Archive it in Orchestrator Cloud if you don't need it.",
+			"Delegient kept the Cloud copy of a session that moved to this computer, because it was used again after the move. Archive it in Delegient Cloud if you don't need it.",
 		);
 		expect(deleteSession).toHaveBeenCalledTimes(1);
 		unmount();
@@ -175,7 +175,7 @@ describe("useFinishUnfinishedMoves", () => {
 		useUnfinishedMoveStore.getState().add({ ...deleteCloud, accountId: "user-a" });
 		const { unmount } = renderHook(() => useFinishUnfinishedMoves());
 		await waitFor(() => expect(useUiStore.getState().globalToast?.title).toBe(
-			"A move to this computer is unfinished for another Orchestrator Cloud account. Sign in to that account to delete its Cloud copy.",
+			"A move to this computer is unfinished for another Delegient Cloud account. Sign in to that account to delete its Cloud copy.",
 		));
 		expect(deleteSession).not.toHaveBeenCalled();
 		expect(useUnfinishedMoveStore.getState().moves).toMatchObject([{ accountId: "user-a", attempts: 0 }]);

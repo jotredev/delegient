@@ -81,9 +81,9 @@ func TestOMPSessionDir(t *testing.T) {
 	const home = "/synthetic-home/user"
 	cases := []struct{ cwd, want string }{
 		// Under $HOME: strip the home prefix, "/"->"-", no wrapping dashes.
-		{home + "/.ao/data/worktrees/proj/sess-1", "-.ao-data-worktrees-proj-sess-1"},
+		{home + "/.delegient/data/worktrees/proj/sess-1", "-.delegient-data-worktrees-proj-sess-1"},
 		// Dots, caps, underscores and dashes are preserved.
-		{home + "/.ao/dot.ted/Caps_And-Dash", "-.ao-dot.ted-Caps_And-Dash"},
+		{home + "/.delegient/dot.ted/Caps_And-Dash", "-.delegient-dot.ted-Caps_And-Dash"},
 		// Not under $HOME: wrap "--" + path without leading "/" + "--".
 		{"/private/tmp/ao/wt/proj/sess-2", "--private-tmp-ao-wt-proj-sess-2--"},
 	}
@@ -219,7 +219,7 @@ func TestOMPRelocationCopiesOnceAndKeepsRawCWD(t *testing.T) {
 	if err != nil || string(original) != body {
 		t.Fatalf("source changed: %s, %v", original, err)
 	}
-	continued := string(out) + `{"type":"message","message":{"role":"assistant","content":"AO continuation"}}` + "\n"
+	continued := string(out) + `{"type":"message","message":{"role":"assistant","content":"Delegient continuation"}}` + "\n"
 	if err := os.WriteFile(dst, []byte(continued), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -231,7 +231,7 @@ func TestOMPRelocationCopiesOnceAndKeepsRawCWD(t *testing.T) {
 	}
 	kept, err := os.ReadFile(dst)
 	if err != nil || string(kept) != continued {
-		t.Fatalf("retry overwrote AO turns: %s, %v", kept, err)
+		t.Fatalf("retry overwrote Delegient turns: %s, %v", kept, err)
 	}
 }
 

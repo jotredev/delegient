@@ -12,7 +12,7 @@ import { turnResults, turnsTouchArtifacts } from "./turnArtifactsModel";
 import type { ConversationTurn, DiffFile } from "./types";
 
 const SESSION = "ao-12";
-const ROOT = `/Users/me/.ao/data/artifacts/${SESSION}`;
+const ROOT = `/Users/me/.delegient/data/artifacts/${SESSION}`;
 const turn = (overrides: Partial<ConversationTurn> = {}): ConversationTurn => ({ id: "t1", state: "completed", requestedAt: "2026-11-12T10:00:00Z", ...overrides });
 const file = (path: string, status: DiffFile["status"] = "added"): DiffFile => ({ path, status, additions: 3, deletions: 0 });
 const artifact = (path: string): SessionArtifact => ({ path, name: path.split("/").pop() ?? path, kind: "file", size: 10, updatedAt: "2026-11-12T10:00:00Z", registered: true });
@@ -41,7 +41,7 @@ describe("turnsTouchArtifacts", () => {
 		expect(turnsTouchArtifacts([turn({ diff: { files: [file("src/app.ts")] } })], SESSION)).toBe(false);
 		expect(turnsTouchArtifacts([turn({ artifacts: [{ path: "report.md", status: "added" }] })], SESSION)).toBe(true);
 		expect(turnsTouchArtifacts([turn({ diff: { files: [file(`${ROOT}/report.md`)] } })], SESSION)).toBe(true);
-		expect(turnsTouchArtifacts([turn({ diff: { files: [file("/Users/me/.ao/data/artifacts/other/report.md")] } })], SESSION)).toBe(false);
+		expect(turnsTouchArtifacts([turn({ diff: { files: [file("/Users/me/.delegient/data/artifacts/other/report.md")] } })], SESSION)).toBe(false);
 		expect(turnsTouchArtifacts([turn({ artifacts: [{ path: "report.md", status: "added" }] })], "")).toBe(false);
 	});
 });

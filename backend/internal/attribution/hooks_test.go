@@ -11,14 +11,14 @@ import (
 	"testing"
 )
 
-const testCoAuthor = "Orchestrator <1+orchestrator-test[bot]@users.noreply.github.com>"
+const testCoAuthor = "Delegient <1+orchestrator-test[bot]@users.noreply.github.com>"
 
 func TestIdentityTrailer(t *testing.T) {
-	id := Identity{Name: "Orchestrator", Slug: "orchestrator", UserID: 42}
+	id := Identity{Name: "Delegient", Slug: "orchestrator", UserID: 42}
 	if got, want := id.Login(), "orchestrator[bot]"; got != want {
 		t.Fatalf("Login() = %q, want %q", got, want)
 	}
-	if got, want := id.Trailer(), "Co-authored-by: Orchestrator <42+orchestrator[bot]@users.noreply.github.com>"; got != want {
+	if got, want := id.Trailer(), "Co-authored-by: Delegient <42+orchestrator[bot]@users.noreply.github.com>"; got != want {
 		t.Fatalf("Trailer() = %q, want %q", got, want)
 	}
 	// Local sessions credit the same App bot as Cloud sessions, with the exact
@@ -123,8 +123,8 @@ func TestHookKeepsOtherCoAuthors(t *testing.T) {
 		t.Fatalf("want both co-authors, got:\n%s", msg)
 	}
 	lines := strings.Split(msg, "\n")
-	if !strings.HasPrefix(lines[len(lines)-1], "Co-authored-by: Orchestrator") || !strings.HasPrefix(lines[len(lines)-2], "Co-Authored-By: Agent") {
-		t.Fatalf("want one trailer block with Orchestrator last, got:\n%s", msg)
+	if !strings.HasPrefix(lines[len(lines)-1], "Co-authored-by: Delegient") || !strings.HasPrefix(lines[len(lines)-2], "Co-Authored-By: Agent") {
+		t.Fatalf("want one trailer block with Delegient last, got:\n%s", msg)
 	}
 }
 

@@ -66,7 +66,7 @@ func (*Claude) Provider() domain.AgentAccountProvider { return domain.AgentAccou
 // claudeTokenFile holds a setup token account's `claude setup-token` token in
 // its own folder, readable by the user only. It never leaves the folder except
 // as the launch environment of that account's CLI.
-const claudeTokenFile = ".ao-oauth-token" //nolint:gosec // a file name, not a credential
+const claudeTokenFile = ".delegient-oauth-token" //nolint:gosec // a file name, not a credential
 
 // claudeSetupToken matches a token from `claude setup-token`.
 var claudeSetupToken = regexp.MustCompile(`^sk-ant-oat[0-9A-Za-z_-]{10,}$`)

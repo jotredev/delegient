@@ -22,6 +22,7 @@ describe("shared UI locale schema", () => {
 		expect(coerceLocale("ru")).toBe("ru");
 		expect(coerceLocale("tr")).toBe("tr");
 		expect(coerceLocale("zh")).toBe(DEFAULT_LOCALE);
+		expect(DEFAULT_LOCALE).toBe("es");
 		expect(coerceLocale("pt")).toBe(DEFAULT_LOCALE);
 		expect(coerceLocale({ locale: "zh-CN" })).toBe(DEFAULT_LOCALE);
 	});
@@ -35,28 +36,35 @@ describe("shared UI locale schema", () => {
 		expect(coerceUiSettings(null)).toEqual(DEFAULT_UI_SETTINGS);
 	});
 
+	it("starts a user with no saved settings in Spanish and keeps a saved English choice", () => {
+		expect(coerceUiSettings(undefined).locale).toBe("es");
+		expect(coerceUiSettings({}).locale).toBe("es");
+		expect(coerceUiSettings({ locale: "en" }).locale).toBe("en");
+		expect(coerceUiSettings({ locale: "fr" }).locale).toBe("fr");
+	});
+
 	it("defaults soundNotificationsEnabled to true and accepts a persisted boolean", () => {
 		expect(DEFAULT_UI_SETTINGS).toEqual({
-			locale: "en",
+			locale: "es",
 			soundNotificationsEnabled: true,
 			terminalShell: { kind: "auto" },
 		});
-		expect(coerceUiSettings({ locale: "en", soundNotificationsEnabled: false })).toEqual({
+		expect(coerceUiSettings({ locale: "es", soundNotificationsEnabled: false })).toEqual({
 			...DEFAULT_UI_SETTINGS,
 			soundNotificationsEnabled: false,
 		});
-		expect(coerceUiSettings({ locale: "en", soundNotificationsEnabled: true })).toEqual({
+		expect(coerceUiSettings({ locale: "es", soundNotificationsEnabled: true })).toEqual({
 			...DEFAULT_UI_SETTINGS,
 			soundNotificationsEnabled: true,
 		});
 	});
 
 	it("coerces a non-boolean or missing soundNotificationsEnabled to the default (true)", () => {
-		expect(coerceUiSettings({ locale: "en" })).toEqual(DEFAULT_UI_SETTINGS);
-		expect(coerceUiSettings({ locale: "en", soundNotificationsEnabled: "false" })).toEqual({
+		expect(coerceUiSettings({ locale: "es" })).toEqual(DEFAULT_UI_SETTINGS);
+		expect(coerceUiSettings({ locale: "es", soundNotificationsEnabled: "false" })).toEqual({
 			...DEFAULT_UI_SETTINGS,
 		});
-		expect(coerceUiSettings({ locale: "en", soundNotificationsEnabled: null })).toEqual({
+		expect(coerceUiSettings({ locale: "es", soundNotificationsEnabled: null })).toEqual({
 			...DEFAULT_UI_SETTINGS,
 		});
 	});

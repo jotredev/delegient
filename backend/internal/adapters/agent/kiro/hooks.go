@@ -26,10 +26,10 @@ const (
 	// kiroHookCommandPrefix identifies the hook commands AO owns, so install
 	// skips duplicates and uninstall recognizes AO entries by prefix without an
 	// embedded template to diff against.
-	kiroHookCommandPrefix = "ao hooks kiro "
+	kiroHookCommandPrefix = "delegient hooks kiro "
 
 	kiroAgentName        = "ao"
-	kiroAgentDescription = "Agent Orchestrator session instructions"
+	kiroAgentDescription = "Delegient session instructions"
 )
 
 // kiroHookFile is the on-disk shape of .kiro/agents/ao.json. It is used by

@@ -125,7 +125,7 @@ type ActivitySignal struct {
 	LaunchID string
 	// NativeEntrypoint is the provider's own process-kind marker reported by
 	// the hook (Claude's CLAUDE_CODE_ENTRYPOINT). A side `claude -p` run in the
-	// session worktree inherits AO_SESSION_ID and the current LaunchID, so the
+	// session worktree inherits DELEGIENT_SESSION_ID and the current LaunchID, so the
 	// generation fence cannot tell it apart from the interactive TUI process AO
 	// launched; this field can. Empty means an older hook client or a provider
 	// that exposes no such marker.

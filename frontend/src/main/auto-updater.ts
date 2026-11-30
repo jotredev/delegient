@@ -13,7 +13,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import semver from "semver";
-import { AO_BUNDLE_ID } from "./stale-app-copies";
+import { DELEGIENT_BUNDLE_ID } from "./stale-app-copies";
 import type { RequestOptions } from "node:http";
 import {
   readUpdateSettings,
@@ -262,7 +262,7 @@ function requiredFreeBytesToStage(archiveBytes: number | undefined): number {
   return Math.min(STAGE_FREE_BYTES_CAP, Math.max(STAGE_FREE_BYTES_FLOOR, derived));
 }
 // Short user-facing lines; the raw ditto/pkzip/codesign detail is logged, not shown.
-const STAGE_STALL_MESSAGE = "Couldn't finish preparing the update. Orchestrator stayed open. Relaunch Orchestrator to try again.";
+const STAGE_STALL_MESSAGE = "Couldn't finish preparing the update. Delegient stayed open. Relaunch Delegient to try again.";
 const STAGE_DISK_MESSAGE = "Not enough disk space to install the update. Free up space, then try again.";
 let nativePreparationBlocked: Error | undefined;
 // A stage refused by the disk preflight. Unlike a stall nothing reached
@@ -283,14 +283,14 @@ function preparationNow(): number {
 
 // Squirrel.Mac stages into ~/Library/Caches/<bundleId>.ShipIt. This is the OS
 // updater's own working area: AO only READS it (never writes, keeps no AO state
-// there; AO state stays under ~/.ao) and every read fails open to undefined.
+// there; AO state stays under ~/.delegient) and every read fails open to undefined.
 // The path is our own bundle id, not the first ".ShipIt" that happens to be in
 // the cache: another Electron app's staging dir would give a bogus byte signal
 // that keeps the watchdog alive (or falsely full) while our own stage stalls.
 function macShipItDir(): string | undefined {
   if (process.platform !== "darwin") return undefined;
   try {
-    const dir = path.join(os.homedir(), "Library", "Caches", `${AO_BUNDLE_ID}.ShipIt`);
+    const dir = path.join(os.homedir(), "Library", "Caches", `${DELEGIENT_BUNDLE_ID}.ShipIt`);
     return existsSync(dir) ? dir : undefined;
   } catch { return undefined; }
 }
@@ -549,7 +549,7 @@ function nativeStagingWasLost(): boolean {
 function discardLostNativeStaging(): boolean {
   if (!nativeStagingWasLost()) return false;
   recordUpdateDiagnostic("native-staging-lost", { version: stagedVersion });
-  const failure = new Error("The staged update files are missing. Orchestrator is checking for a fresh update. Confirm installation again when it is ready.");
+  const failure = new Error("The staged update files are missing. Delegient is checking for a fresh update. Confirm installation again when it is ready.");
   const restartWasRequested = updateRestartRequested;
   discardStagedBuild();
   updateRestartRequested = false;
@@ -1262,7 +1262,7 @@ function unavailableChannelStatus(version?: string): UpdateStatus {
       semver.lt(version, app.getVersion())) {
     return {
       state: "unsupported",
-      message: "This channel's latest release is older than the installed build. Orchestrator will switch when a newer release is available.",
+      message: "This channel's latest release is older than the installed build. Delegient will switch when a newer release is available.",
     };
   }
   return { state: "not-available" };
@@ -1976,7 +1976,7 @@ async function clearPendingUpdateCache(): Promise<void> {
   }
 }
 
-// AO_E2E_UPDATE_SENTINEL is the absolute path the end-to-end mac update test
+// DELEGIENT_E2E_UPDATE_SENTINEL is the absolute path the end-to-end mac update test
 // (scripts/e2e-mac-update.mjs) asks the app to write once an update is actually
 // STAGED on disk and ready for the ShipIt swap. Unset in every real build, so
 // this is a complete no-op for users.
@@ -1986,7 +1986,7 @@ async function clearPendingUpdateCache(): Promise<void> {
 // dropping it silently disables the whole macOS update-hop e2e job rather than
 // failing it. That is what happened between #3012 and #4254, and
 // e2e-mac-update.test.mjs now asserts the coupling to keep it from recurring.
-export const E2E_UPDATE_SENTINEL_ENV = "AO_E2E_UPDATE_SENTINEL";
+export const E2E_UPDATE_SENTINEL_ENV = "DELEGIENT_E2E_UPDATE_SENTINEL";
 
 // installE2EUpdateSentinel hangs the sentinel off the NATIVE macOS updater
 // (require("electron").autoUpdater, i.e. Squirrel.Mac), NOT electron-updater's
@@ -2368,11 +2368,11 @@ function wireUpdaterEvents(): void {
           message:
             exhausted
               ? "Couldn't install the update — the copy failed verification twice. " +
-                "Orchestrator has discarded the download and stopped retrying on its own. Check " +
+                "Delegient has discarded the download and stopped retrying on its own. Check " +
                 "for updates again to start a fresh one, or download the latest build " +
                 "manually and install it over this one."
               : "Couldn't install the update — the downloaded copy failed verification. " +
-                "Orchestrator will prepare it again on the next check.",
+                "Delegient will prepare it again on the next check.",
         }),
       );
       return;
@@ -2650,7 +2650,7 @@ async function requestAutomaticUpdateCheck(
   }
 }
 
-// startAutoUpdates configures electron-updater from the user's ~/.ao settings.
+// startAutoUpdates configures electron-updater from the user's ~/.delegient settings.
 // Channel controls discovery; enabled controls whether a discovered build is
 // downloaded automatically. Both preferences come from update-settings.
 // Caller guards on app.isPackaged.
@@ -2982,7 +2982,7 @@ export async function setMacDifferentialUpdates(
 // with nothing yet installed in /Applications.
 export function getMacInstallBlocker(): string | undefined {
   if (process.platform !== "darwin") return undefined;
-  // .../Agent Orchestrator.app/Contents/MacOS/<binary> -> the .app bundle root
+  // .../Delegient.app/Contents/MacOS/<binary> -> the .app bundle root
   const bundle = path.resolve(process.execPath, "..", "..", "..");
   // Everything below assumes that shape. Under `npm start`, and in tests,
   // execPath is a bare node/electron binary and this resolves to some unrelated
@@ -2991,9 +2991,9 @@ export function getMacInstallBlocker(): string | undefined {
   if (!bundle.endsWith(".app")) return undefined;
   if (bundle.includes("/AppTranslocation/")) {
     return (
-      "macOS is running Orchestrator from a temporary read-only location " +
+      "macOS is running Delegient from a temporary read-only location " +
       "because it was opened straight from where it was downloaded. Quit the app, " +
-      "move Orchestrator into /Applications, reopen it from there, and " +
+      "move Delegient into /Applications, reopen it from there, and " +
       "then restart to update."
     );
   }
@@ -3006,9 +3006,9 @@ export function getMacInstallBlocker(): string | undefined {
     // Deliberately does NOT say "move it to /Applications": the app may already
     // be there, and telling someone to do what they have done reads as a bug.
     return (
-      "The update can't be installed because Orchestrator's location isn't " +
+      "The update can't be installed because Delegient's location isn't " +
       `writable: ${path.dirname(bundle)}. Fix that folder's permissions, or move ` +
-      "Orchestrator somewhere you can write to, reopen it, and then " +
+      "Delegient somewhere you can write to, reopen it, and then " +
       "restart to update."
     );
   }
@@ -3106,7 +3106,7 @@ export async function quitAndInstallUpdate(confirmedVersion?: string): Promise<U
   }
   if (discardLostNativeStaging()) {
     if (escalationStateDir) void runAutomaticUpdateCheck(escalationStateDir);
-    throw new Error("The staged update files are missing. Orchestrator is checking for a fresh update. Confirm installation again when it is ready.");
+    throw new Error("The staged update files are missing. Delegient is checking for a fresh update. Confirm installation again when it is ready.");
   }
   if (macRestartPreparation) return macRestartPreparation;
   let confirmation: UpdateInstallResult;
@@ -3166,7 +3166,7 @@ export async function quitAndInstallUpdate(confirmedVersion?: string): Promise<U
       assertInstallActive();
       recordUpdateDiagnostic("quit-and-install", { version });
       autoUpdater.quitAndInstall(false, true);
-      if (!updateRestartRequested) throw nativePreparationError ?? new Error("The installer could not restart Orchestrator.");
+      if (!updateRestartRequested) throw nativePreparationError ?? new Error("The installer could not restart Delegient.");
     } catch (err) {
       if (installAbandoned) {
         await progress?.fail(userFacingUpdateError(err, "install")).catch(() => undefined);

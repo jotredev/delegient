@@ -487,7 +487,7 @@ func (s *Store) searchSessionSearchDocs(ctx context.Context, params domain.Sessi
 // CountSessionSearchDocsMatching returns how many results a query has, ignoring
 // limit and offset: matching sessions when grouped, matching documents when not.
 //
-// A page length is not a total: paging (ao search --offset) needs the real
+// A page length is not a total: paging (delegient search --offset) needs the real
 // count. It runs the same WHERE clause as the search with the LIMIT removed,
 // so the two can never disagree about what matched.
 func (s *Store) CountSessionSearchDocsMatching(ctx context.Context, params domain.SessionSearchParams) (int64, error) {
@@ -965,7 +965,7 @@ const sessionSearchMissingBatch = 256
 //
 // A session delete records itself (the sessions_search_ad trigger). This is
 // for an index that outlived its database's history: a restored backup of
-// ao.db keeps the owner token, so it passes the owner check (search_db.go)
+// delegient.db keeps the owner token, so it passes the owner check (search_db.go)
 // while the index still holds sessions created after the backup. Recorded
 // here, search ignores them at once and the sweep removes their documents.
 func (s *Store) MarkSessionSearchSessionsMissing(ctx context.Context) (int, error) {

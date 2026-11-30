@@ -84,13 +84,13 @@ func (f *fakeShellRuntime) Create(ctx context.Context, cfg ports.RuntimeConfig) 
 		return ports.RuntimeHandle{}, f.createErr
 	}
 	f.created = append(f.created, cfg)
-	if f.cueReady && cfg.Env["AO_CUE_READY_FILE"] != "" {
-		_ = os.WriteFile(cfg.Env["AO_CUE_READY_FILE"], []byte("ready"), 0o600)
+	if f.cueReady && cfg.Env["DELEGIENT_CUE_READY_FILE"] != "" {
+		_ = os.WriteFile(cfg.Env["DELEGIENT_CUE_READY_FILE"], []byte("ready"), 0o600)
 	}
-	if f.cueReadyGate != nil && cfg.Env["AO_CUE_READY_FILE"] != "" {
+	if f.cueReadyGate != nil && cfg.Env["DELEGIENT_CUE_READY_FILE"] != "" {
 		go func() {
 			<-f.cueReadyGate
-			_ = os.WriteFile(cfg.Env["AO_CUE_READY_FILE"], []byte("ready"), 0o600)
+			_ = os.WriteFile(cfg.Env["DELEGIENT_CUE_READY_FILE"], []byte("ready"), 0o600)
 		}()
 	}
 	handleID := f.handlePrefix + string(cfg.SessionID)
@@ -128,7 +128,7 @@ func (f *fakeShellRuntime) SendMessage(ctx context.Context, handle ports.Runtime
 	}
 	if strings.Contains(input, "/command") || strings.Contains(input, `\command`) {
 		cfg := f.created[len(f.created)-1]
-		root := filepath.Dir(filepath.Dir(cfg.Env["AO_CUE_READY_FILE"]))
+		root := filepath.Dir(filepath.Dir(cfg.Env["DELEGIENT_CUE_READY_FILE"]))
 		files, _ := filepath.Glob(filepath.Join(root, "cue-commands", "*", "command"))
 		if len(files) == 1 {
 			data, err := os.ReadFile(files[0])
@@ -1017,7 +1017,7 @@ func TestOpenShellTerminalRedactsProjectEnvFromRuntimeError(t *testing.T) {
 func TestOpenShellTerminalDoesNotTrustProjectAOMarkers(t *testing.T) {
 	rt := newFakeShellRuntime()
 	projects := &fakeProjectRootLocator{roots: map[domain.ProjectID]string{"portfolio": "/repos/portfolio"}, envs: map[domain.ProjectID]map[string]string{
-		"portfolio": {"AO_SESSION_ID": "spoof", "AO_WORKTREE_PATH": "spoof", "PROJECT_TOKEN": "safe"},
+		"portfolio": {"DELEGIENT_SESSION_ID": "spoof", "DELEGIENT_WORKTREE_PATH": "spoof", "PROJECT_TOKEN": "safe"},
 	}}
 	svc := newTestService(rt, &fakeShellTerminalStore{}, projects)
 
@@ -1025,8 +1025,8 @@ func TestOpenShellTerminalDoesNotTrustProjectAOMarkers(t *testing.T) {
 		t.Fatalf("OpenShellTerminal: %v", err)
 	}
 	got := rt.created[0].Env
-	if got["AO_SESSION_ID"] == "spoof" || got["AO_WORKTREE_PATH"] == "spoof" {
-		t.Fatalf("shell received spoofed AO markers: %#v", got)
+	if got["DELEGIENT_SESSION_ID"] == "spoof" || got["DELEGIENT_WORKTREE_PATH"] == "spoof" {
+		t.Fatalf("shell received spoofed Delegient markers: %#v", got)
 	}
 	if got["PROJECT_TOKEN"] != "safe" {
 		t.Fatalf("project variable = %q, want safe", got["PROJECT_TOKEN"])
@@ -1149,7 +1149,7 @@ func TestOpenShellTerminalRejectsUnavailableWindowsShell(t *testing.T) {
 
 func TestOpenShellTerminalPinsPATHToDaemonBinary(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin")
-	daemonExe := filepath.Join(t.TempDir(), "ao")
+	daemonExe := filepath.Join(t.TempDir(), "delegient")
 
 	cases := []struct {
 		name       string
@@ -1157,7 +1157,7 @@ func TestOpenShellTerminalPinsPATHToDaemonBinary(t *testing.T) {
 		want       string
 	}{
 		{"pins daemon directory", func() (string, error) { return daemonExe, nil }, filepath.Dir(daemonExe) + string(os.PathListSeparator) + "/usr/bin"},
-		{"keeps inherited environment when binary is not ao", func() (string, error) { return "/opt/aod/ao-daemon", nil }, ""},
+		{"keeps inherited environment when binary is not delegient", func() (string, error) { return "/opt/aod/ao-daemon", nil }, ""},
 		{"keeps inherited environment when executable is unavailable", func() (string, error) { return "", errors.New("no executable") }, ""},
 	}
 	for _, tc := range cases {
@@ -1176,9 +1176,9 @@ func TestOpenShellTerminalPinsPATHToDaemonBinary(t *testing.T) {
 			// A terminal is a login shell: its startup files run after the pin,
 			// so it re-pins afterwards, and only when there is a pin.
 			pinned := tc.want != "" && runtime.GOOS != "windows"
-			if env := rt.created[0].Env; (env["AO_PATH_PIN"] == filepath.Dir(daemonExe) &&
+			if env := rt.created[0].Env; (env["DELEGIENT_PATH_PIN"] == filepath.Dir(daemonExe) &&
 				env["ZDOTDIR"] == filepath.Join(svc.dataDir, "runtime", "login-shell") &&
-				strings.Contains(env["PROMPT_COMMAND"], "_AO_PATH_REPINNED")) != pinned {
+				strings.Contains(env["PROMPT_COMMAND"], "_DELEGIENT_PATH_REPINNED")) != pinned {
 				t.Fatalf("terminal env = %v, want the login-shell re-pin %v", env, pinned)
 			}
 		})
@@ -1199,7 +1199,7 @@ func TestOpenShellTerminalFallsBackToDataDirWhenNoProjectGiven(t *testing.T) {
 	if term.ProjectID != "" {
 		t.Errorf("project id = %q, want empty", term.ProjectID)
 	}
-	if rt.created[0].Env["AO_PREVIEW_CAPABILITY"] != "" {
+	if rt.created[0].Env["DELEGIENT_PREVIEW_CAPABILITY"] != "" {
 		t.Fatal("standalone shell received a session preview capability")
 	}
 }
@@ -1210,7 +1210,7 @@ func TestOpenCommandTerminalUsesTrustedProcessConfiguration(t *testing.T) {
 	svc := newTestService(rt, st, &fakeProjectRootLocator{})
 
 	term, err := svc.OpenCommandTerminal(context.Background(), OpenCommandTerminalInput{
-		Argv:       []string{"/Applications/AO.app/Contents/MacOS/ao", "codex-login"},
+		Argv:       []string{"/Applications/Delegient.app/Contents/MacOS/delegient", "codex-login"},
 		Env:        map[string]string{"CODEX_HOME": "/data/codex-accounts/work/home"},
 		WorkingDir: "/data/codex-accounts/work/home",
 		Title:      "Codex login - Work",
@@ -1223,7 +1223,7 @@ func TestOpenCommandTerminalUsesTrustedProcessConfiguration(t *testing.T) {
 		t.Fatalf("runtime creates = %d, want 1", len(rt.created))
 	}
 	created := rt.created[0]
-	if got, want := created.Argv, []string{"/Applications/AO.app/Contents/MacOS/ao", "codex-login"}; !slices.Equal(got, want) {
+	if got, want := created.Argv, []string{"/Applications/Delegient.app/Contents/MacOS/delegient", "codex-login"}; !slices.Equal(got, want) {
 		t.Errorf("argv = %q, want %q", got, want)
 	}
 	if got := created.Env["CODEX_HOME"]; got != "/data/codex-accounts/work/home" {
@@ -1249,7 +1249,7 @@ func TestOpenCommandTerminalDestroysRuntimeWhenPersistenceFails(t *testing.T) {
 	svc := newTestService(rt, st, &fakeProjectRootLocator{})
 
 	_, err := svc.OpenCommandTerminal(context.Background(), OpenCommandTerminalInput{
-		Argv:       []string{"/ao", "codex-login"},
+		Argv:       []string{"/delegient", "codex-login"},
 		WorkingDir: "/data/codex-accounts/work/home",
 		Title:      "Codex login - Work",
 	})
@@ -1277,7 +1277,7 @@ func TestOpenShellTerminalReturnsNotFoundForUnknownProject(t *testing.T) {
 }
 
 func TestOpenShellTerminalScopesToSession(t *testing.T) {
-	t.Setenv("AO_BROWSER_CAPABILITY", "ambient-worker-token")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "ambient-worker-token")
 	rt := newFakeShellRuntime()
 	st := &fakeShellTerminalStore{}
 	projects := &fakeProjectRootLocator{roots: map[domain.ProjectID]string{"portfolio": "/repos/portfolio"}}
@@ -1296,14 +1296,14 @@ func TestOpenShellTerminalScopesToSession(t *testing.T) {
 	if len(st.records) != 1 || st.records[0].SessionID != "portfolio-3" {
 		t.Fatalf("session id not persisted on the record: %+v", st.records)
 	}
-	if got := rt.created[0].Env["AO_SESSION_ID"]; got != "portfolio-3" {
-		t.Errorf("shell AO_SESSION_ID = %q, want portfolio-3", got)
+	if got := rt.created[0].Env["DELEGIENT_SESSION_ID"]; got != "portfolio-3" {
+		t.Errorf("shell DELEGIENT_SESSION_ID = %q, want portfolio-3", got)
 	}
-	token := rt.created[0].Env["AO_PREVIEW_CAPABILITY"]
+	token := rt.created[0].Env["DELEGIENT_PREVIEW_CAPABILITY"]
 	if !browser.NewAuthority().Valid("portfolio-3", token, st.records[0].PreviewCapabilityVerifier) {
 		t.Fatal("shell preview bearer does not match its durable verifier")
 	}
-	if got := rt.created[0].Env["AO_BROWSER_CAPABILITY"]; got != "" {
+	if got := rt.created[0].Env["DELEGIENT_BROWSER_CAPABILITY"]; got != "" {
 		t.Fatalf("shell inherited worker browser capability %q", got)
 	}
 }
@@ -1320,7 +1320,7 @@ func TestShellPreviewCapabilityIsScopedDurableAndRevoked(t *testing.T) {
 	svc := newTestServiceWithSessions(rt, st, projects, sessions)
 	var token string
 	rt.onCreate = func(cfg ports.RuntimeConfig) {
-		token = cfg.Env["AO_PREVIEW_CAPABILITY"]
+		token = cfg.Env["DELEGIENT_PREVIEW_CAPABILITY"]
 		valid, err := svc.ValidPreviewCapability(ctx, "portfolio-3", token)
 		if err != nil || !valid {
 			t.Errorf("capability before shell row insert = %v, %v", valid, err)
@@ -1372,7 +1372,7 @@ func TestShellPreviewCapabilityIsScopedDurableAndRevoked(t *testing.T) {
 	if _, err := svc.OpenShellTerminal(ctx, OpenShellTerminalInput{SessionID: "portfolio-3"}); err != nil {
 		t.Fatal(err)
 	}
-	token = rt.created[len(rt.created)-1].Env["AO_PREVIEW_CAPABILITY"]
+	token = rt.created[len(rt.created)-1].Env["DELEGIENT_PREVIEW_CAPABILITY"]
 	release, err := svc.BeginSessionTeardown(ctx, "portfolio-3")
 	if err != nil {
 		t.Fatal(err)
@@ -1395,7 +1395,7 @@ func TestFailedShellLaunchRevokesPendingPreviewCapability(t *testing.T) {
 	}}
 	svc := newTestServiceWithSessions(rt, st, projects, sessions)
 	var token string
-	rt.onCreate = func(cfg ports.RuntimeConfig) { token = cfg.Env["AO_PREVIEW_CAPABILITY"] }
+	rt.onCreate = func(cfg ports.RuntimeConfig) { token = cfg.Env["DELEGIENT_PREVIEW_CAPABILITY"] }
 	if _, err := svc.OpenShellTerminal(ctx, OpenShellTerminalInput{SessionID: "portfolio-3"}); err == nil {
 		t.Fatal("shell launch unexpectedly succeeded")
 	}

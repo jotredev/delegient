@@ -255,7 +255,7 @@ func openCountingStore(t *testing.T, statements *atomic.Int64) (store *sqlitesto
 	if err := seed.Close(); err != nil {
 		t.Fatal(err)
 	}
-	file := url.URL{Path: filepath.Join(dataDir, "ao.db")}
+	file := url.URL{Path: filepath.Join(dataDir, "delegient.db")}
 	dsn := "file:" + file.EscapedPath() +
 		"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)&_pragma=synchronous(NORMAL)"
 	open := func(conns int) *sql.DB {

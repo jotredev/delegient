@@ -39,8 +39,8 @@ const (
 	// copilotHookCommandPrefix identifies the hook commands AO owns, so install
 	// skips duplicates and uninstall recognizes AO entries by prefix without an
 	// embedded template to diff against. The CLI dispatcher routes
-	// `ao hooks copilot <event>` to DeriveActivityState.
-	copilotHookCommandPrefix = "ao hooks copilot "
+	// `delegient hooks copilot <event>` to DeriveActivityState.
+	copilotHookCommandPrefix = "delegient hooks copilot "
 	copilotHookTimeoutSec    = 30
 )
 
@@ -204,7 +204,7 @@ func installCopilotAgent(workspacePath, sessionID, inlinePrompt, promptFile stri
 func copilotAgentProfile(agentName, sessionID, systemPrompt string) string {
 	return "---\n" +
 		"name: " + agentName + "\n" +
-		"description: Orchestrator role profile for session " + strings.TrimSpace(sessionID) + ". Use for all work in this session.\n" +
+		"description: Delegient role profile for session " + strings.TrimSpace(sessionID) + ". Use for all work in this session.\n" +
 		"target: github-copilot\n" +
 		"---\n\n" +
 		hookutil.CopilotAgentProfileSentinel + "\n\n" +

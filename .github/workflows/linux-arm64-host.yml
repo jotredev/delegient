@@ -45,7 +45,7 @@ jobs:
     runs-on: ubuntu-22.04-arm
     timeout-minutes: 30
     env:
-      # build-daemon.mjs bakes it in, so `ao remote-host link` signs in with the
+      # build-daemon.mjs bakes it in, so `delegient remote-host link` signs in with the
       # desktop's WorkOS client.
       VITE_WORKOS_CLIENT_ID: ${{ vars.VITE_WORKOS_CLIENT_ID }}
     defaults:
@@ -92,18 +92,18 @@ jobs:
           set -euo pipefail
           check="$RUNNER_TEMP/host-check"
           mkdir -p "$check"
-          tar -xzf dist-host/ao-host-linux-arm64.tar.gz -C "$check"
+          tar -xzf dist-host/delegient-host-linux-arm64.tar.gz -C "$check"
           resources="$check/resources"
-          info="$(file "$resources/daemon/ao")"
+          info="$(file "$resources/daemon/delegient")"
           echo "$info"
           [[ "$info" == *"ARM aarch64"* ]] || { echo "::error::daemon is not an arm64 binary" >&2; exit 1; }
           expected="$(node -p "require('./package.json').version")"
-          actual="$("$resources/daemon/ao" version | awk '{print $1}')"
+          actual="$("$resources/daemon/delegient" version | awk '{print $1}')"
           if [ "$actual" != "$expected" ]; then
-            echo "::error::ao version reports $actual, expected $expected" >&2
+            echo "::error::delegient version reports $actual, expected $expected" >&2
             exit 1
           fi
-          "$resources/daemon/ao" remote-host --help >/dev/null
+          "$resources/daemon/delegient" remote-host --help >/dev/null
           "$resources/acp-runtime/node/bin/node" --version
           "$resources/tmux/bin/tmux" -V
       # glibc 2.34, the package's floor. PR runs only: a slow mirror must not hold up a release.
@@ -125,21 +125,21 @@ jobs:
           tail -n 5 /tmp/bootstrap.out
           grep -q 'A systemd user session is required' /tmp/bootstrap.out || { cat /tmp/bootstrap.out >&2; exit 1; }
           sudo -iu ao bash -c 'gh --version && git --version && python3 --version'
-          sudo -iu ao bash /src/scripts/setup-self-hosted.sh --bundle /src/frontend/dist-host/ao-host-linux-arm64.tar.gz --install-only
+          sudo -iu ao bash /src/scripts/setup-self-hosted.sh --bundle /src/frontend/dist-host/delegient-host-linux-arm64.tar.gz --install-only
           cat > /tmp/check.sh <<'CHECK'
           set -euo pipefail
-          resources="$HOME/.ao/host/current/resources"
-          ~/.local/bin/ao version
+          resources="$HOME/.delegient/host/current/resources"
+          ~/.local/bin/delegient version
           "$resources/acp-runtime/node/bin/node" --version
           tmux="$resources/tmux/bin/tmux"
           "$tmux" -S /tmp/smoke.sock -f /dev/null new-session -d -s smoke 'sleep 30'
           "$tmux" -S /tmp/smoke.sock has-session -t smoke
           "$tmux" -S /tmp/smoke.sock kill-server
-          ~/.local/bin/ao daemon > /tmp/daemon.log 2>&1 &
-          ready() { ~/.local/bin/ao status --json | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("state") != "ready")'; }
+          ~/.local/bin/delegient daemon > /tmp/daemon.log 2>&1 &
+          ready() { ~/.local/bin/delegient status --json | python3 -c 'import json, sys; sys.exit(json.load(sys.stdin).get("state") != "ready")'; }
           for _ in $(seq 60); do ready && break; sleep 1; done
           ready || { cat /tmp/daemon.log; exit 1; }
-          ~/.local/bin/ao stop
+          ~/.local/bin/delegient stop
           CHECK
           chmod 755 /tmp/check.sh
           sudo -iu ao bash /tmp/check.sh
@@ -150,7 +150,7 @@ jobs:
       - name: Collect artifact and compute digest
         run: |
           set -euo pipefail
-          name="ao-host-linux-arm64.tar.gz"
+          name="delegient-host-linux-arm64.tar.gz"
           mkdir -p dist-artifact
           cp "dist-host/$name" "dist-artifact/$name"
           hash="$(openssl dgst -sha256 "dist-artifact/$name" | awk '{print $NF}')"
@@ -160,7 +160,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: linux-arm64-host
-          path: frontend/dist-artifact/ao-host-linux-arm64.tar.gz
+          path: frontend/dist-artifact/delegient-host-linux-arm64.tar.gz
           # A week for PR builds, so someone can try one on an arm64 machine.
           retention-days: ${{ inputs.version != '' && 1 || 7 }}
           if-no-files-found: error

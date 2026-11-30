@@ -919,7 +919,7 @@ func nativeHistoryCoordinationMessage(text string) bool {
 	text = strings.TrimSpace(text)
 	_, coordination := domain.CoordinationDeliveryID(text)
 	return coordination || strings.HasPrefix(text, "<ao-handoff-request") ||
-		strings.HasPrefix(text, "AO transferred the previous agent's context in hidden system instructions.")
+		strings.HasPrefix(text, "Delegient transferred the previous agent's context in hidden system instructions.")
 }
 
 func nativeHistoryTextMatches(checkpoint, replayed string) bool {
@@ -1974,7 +1974,7 @@ func retryPromptContent(raw string, capabilities ports.ChatCapabilities) ([]port
 		switch item.Type {
 		case "text":
 			if !item.Internal || strings.TrimSpace(item.Text) == "" {
-				return nil, fmt.Errorf("%w: text context must be Orchestrator-owned and nonempty", ErrRetryContentInvalid)
+				return nil, fmt.Errorf("%w: text context must be Delegient-owned and nonempty", ErrRetryContentInvalid)
 			}
 		case "image":
 			if item.Data == "" || !strings.HasPrefix(strings.ToLower(item.MIMEType), "image/") {
@@ -2121,7 +2121,7 @@ func (c *Controller) dispatch(
 	followers []string,
 ) (domain.ConversationTurn, error) {
 	// Every dispatch carries the conversation's choices, including one AO makes on
-	// the user's behalf: a queued message draining, or a relay from `ao send`. A
+	// the user's behalf: a queued message draining, or a relay from `delegient send`. A
 	// setting that only applied when the user pressed send would silently stop
 	// applying exactly when they were not watching.
 	msg.Settings = c.turnSettings()
@@ -3287,7 +3287,7 @@ func (c *Controller) Rollback(ctx context.Context, turnID, filePlanID string) (i
 
 	discarded, err := c.store.RollbackTurns(ctx, c.conversation.ID, turnID, c.now())
 	if err != nil {
-		c.log.Error("chat rollback: provider discarded history but AO rows did not follow",
+		c.log.Error("chat rollback: provider discarded history but Delegient rows did not follow",
 			"session", c.sessionID, "turn", turnID, "error", err)
 		return 0, fmt.Errorf("record rollback of %s: %w", turnID, err)
 	}

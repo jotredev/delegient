@@ -133,7 +133,7 @@ func TestPreLaunchReportsSettingsItCannotKeep(t *testing.T) {
 			path := onboardingSettingsPath(dataDir)
 			writeOnboardingSettings(t, path, content)
 			if err := New().PreLaunch(context.Background(), ports.LaunchConfig{DataDir: dataDir}); err == nil {
-				t.Fatal("expected an error for settings AO cannot round-trip")
+				t.Fatal("expected an error for settings Delegient cannot round-trip")
 			}
 			data, err := os.ReadFile(path)
 			if err != nil {

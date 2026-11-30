@@ -44,7 +44,7 @@ func New() *Plugin {
 func (p *Plugin) EmitsSemanticMessageAcceptance() bool { return true }
 
 // AugmentRuntimeEnv points Prime Agent at AO's isolated profile so persistent
-// daemon/config state stays under AO_DATA_DIR instead of the user's normal
+// daemon/config state stays under DELEGIENT_DATA_DIR instead of the user's normal
 // ~/.prime/agent profile.
 func (p *Plugin) AugmentRuntimeEnv(env map[string]string, dataDir string) {
 	providerenv.Capture(env)

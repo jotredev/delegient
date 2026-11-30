@@ -1,6 +1,6 @@
 // Package settings owns AO's daemon-side user preferences.
 //
-// It exists so every spawn surface — desktop, mobile, `ao spawn`, headless —
+// It exists so every spawn surface — desktop, mobile, `delegient spawn`, headless —
 // resolves one value. A renderer-held preference would look correct in Settings
 // while disagreeing with the CLI, which is worse than having no control.
 package settings
@@ -65,17 +65,17 @@ type Snapshot struct {
 // decision, not a user preference, so they ride alongside the preferences the
 // settings endpoint serves rather than living in the durable store.
 type Offering struct {
-	// Client is the deployment's client identity (AO_CLIENT); empty when unset.
+	// Client is the deployment's client identity (DELEGIENT_CLIENT); empty when unset.
 	Client string
 	// LocalEnabled reports whether the local offering is available.
 	LocalEnabled bool
 	// CloudOffering reports whether the cloud offering is available
-	// (AO_CLOUD_OFFERING, on unless switched off).
+	// (DELEGIENT_CLOUD_OFFERING, on unless switched off).
 	CloudOffering bool
 	// CloudControlPlaneURL is the cloud control plane base URL; empty when
 	// no control plane is configured.
 	CloudControlPlaneURL string
-	// TrackerIntakeEnabled reports the AO_TRACKER_INTAKE gate. Clients need it
+	// TrackerIntakeEnabled reports the DELEGIENT_TRACKER_INTAKE gate. Clients need it
 	// to avoid offering a per-project intake control the daemon will ignore.
 	TrackerIntakeEnabled bool
 }

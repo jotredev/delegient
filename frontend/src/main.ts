@@ -308,6 +308,11 @@ import { RemoteRegistry } from "./main/remote-registry";
 import { startRemoteProxy } from "./main/remote-proxy";
 import { createLoopbackTunnels } from "./main/loopback-tunnel";
 import { captureMainError, reportDaemonFailure, ExpectedIpcError, installIpcErrorCapture, setMainErrorSink } from "./main/main-error-capture";
+import { migrateLegacyStateDir } from "./main/state-dir-migration";
+
+// Move the legacy ~/.delegient state dir to ~/.delegient before anything (notably the
+// userData pin below, which creates ~/.delegient) touches the new location.
+migrateLegacyStateDir({ env: process.env });
 
 // Every ipcMain.handle registered from here on reports unexpected throws.
 installIpcErrorCapture(ipcMain);
@@ -332,7 +337,7 @@ process.stderr.on("error", ignoreStdStreamError);
 
 // The name shown in window titles, the menu bar, the dock, and the About panel.
 // Packaged bundle and installer filenames are unchanged.
-const APP_DISPLAY_NAME = "Orchestrator.inc";
+const APP_DISPLAY_NAME = "Delegient";
 
 // Must run before app ready so the About panel and default-menu role labels use it.
 // Unpackaged runs get a distinct name so the dev window, dock menu, and About
@@ -350,7 +355,7 @@ if (!app.isPackaged && process.platform === "darwin") {
 // Notification.isSupported() still returns true but show() silently drops the
 // toast, so notifications never appear. No-op on macOS/Linux.
 if (process.platform === "win32") {
-	app.setAppUserModelId("dev.agent-orchestrator.desktop");
+	app.setAppUserModelId("dev.delegient.desktop");
 }
 
 // Escape hatch for hosts whose GPU driver stack crashes Chromium on startup
@@ -360,22 +365,22 @@ if (process.platform === "win32") {
 // in-app setting is unreachable and an env var is the only knob that works.
 // Truthy allowlist mirrors keepDaemonAlive() so "off"/"no" cannot accidentally
 // turn the GPU off. Must run before app ready — the call throws after that.
-const disableGpu = process.env.AO_DISABLE_GPU?.trim().toLowerCase();
+const disableGpu = process.env.DELEGIENT_DISABLE_GPU?.trim().toLowerCase();
 if (disableGpu === "1" || disableGpu === "true" || disableGpu === "yes" || disableGpu === "on") {
 	app.disableHardwareAcceleration();
 }
 
 // Pin ALL Electron-owned state (Chromium cache, cookies, local/session storage,
-// crash dumps) under the canonical AO home at ~/.ao instead of Electron's macOS
+// crash dumps) under the canonical AO home at ~/.delegient instead of Electron's macOS
 // default ~/Library/Application Support/<name>. Keeps the app's entire footprint
-// inside ~/.ao alongside the daemon's data dir and running.json. sessionData and
+// inside ~/.delegient alongside the daemon's data dir and running.json. sessionData and
 // crashDumps derive from userData, so this one override reparents them all.
 // Must run before app ready.
-// Dev runs get their own profile under the same ~/.ao root: the packaged app
+// Dev runs get their own profile under the same ~/.delegient root: the packaged app
 // keeps this directory open, and two Chromium instances sharing one profile
 // corrupt its LevelDB stores. Mirrors how dev already isolates running.json and
-// the daemon data dir into ~/.ao/dev.
-// AO_DEV_ELECTRON_DIR overrides the dev profile location. The default dev path
+// the daemon data dir into ~/.delegient/dev.
+// DELEGIENT_DEV_ELECTRON_DIR overrides the dev profile location. The default dev path
 // is shared by every checkout, and Chromium puts a singleton lock in a profile,
 // so a second worktree's `npm run dev` loses requestSingleInstanceLock() and
 // exits immediately. That is a real constraint for a tool built around parallel
@@ -384,8 +389,8 @@ if (disableGpu === "1" || disableGpu === "true" || disableGpu === "yes" || disab
 app.setPath(
 	"userData",
 	app.isPackaged
-		? path.join(os.homedir(), ".ao", "electron")
-		: (process.env.AO_DEV_ELECTRON_DIR ?? path.join(os.homedir(), ".ao", "dev", "electron")),
+		? path.join(os.homedir(), ".delegient", "electron")
+		: (process.env.DELEGIENT_DEV_ELECTRON_DIR ?? path.join(os.homedir(), ".delegient", "dev", "electron")),
 );
 
 // Resolve once against the launch cwd, before the daemon can chdir. The exact
@@ -581,7 +586,7 @@ const quitConfirm = createQuitConfirmController({
 // First-day exit feedback (docs/telemetry.md, "Exit feedback prompt"). The
 // facts are kept ready while the app runs; a quit only reads memory.
 const exitFeedbackLaunchedAtMs = Date.now();
-const exitFeedbackOverride = parseExitFeedbackOverride(process.env.AO_EXIT_FEEDBACK_FORCE);
+const exitFeedbackOverride = parseExitFeedbackOverride(process.env.DELEGIENT_EXIT_FEEDBACK_FORCE);
 // Set when the OS is shutting down or logging out; such a quit is never held.
 let systemSessionEnding = false;
 const exitFeedbackFacts = createExitFeedbackFacts({
@@ -597,10 +602,10 @@ const exitFeedbackFacts = createExitFeedbackFacts({
 	clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
 });
 const exitFeedbackSender = createExitFeedbackSender({
-	host: import.meta.env.VITE_AO_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST,
-	projectKey: import.meta.env.VITE_AO_POSTHOG_KEY?.trim() || DEFAULT_POSTHOG_PROJECT_KEY,
+	host: import.meta.env.VITE_DELEGIENT_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST,
+	projectKey: import.meta.env.VITE_DELEGIENT_POSTHOG_KEY?.trim() || DEFAULT_POSTHOG_PROJECT_KEY,
 	fetch: (url, init) => fetch(url, init),
-	log: (message, error) => console.warn(`AO: ${message}`, error ?? ""),
+	log: (message, error) => console.warn(`Delegient: ${message}`, error ?? ""),
 });
 /** Usage analytics on for the renderer: the same conditions that hand out its PostHog bootstrap. */
 function exitFeedbackAnalyticsOn(): boolean {
@@ -642,7 +647,7 @@ const exitFeedbackGate = createExitFeedbackGate({
 	flush: (capMs) => exitFeedbackSender.flush(capMs),
 	setTimeout: (fn, ms) => setTimeout(fn, ms),
 	clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-	log: (message, error) => console.warn(`AO: ${message}`, error ?? ""),
+	log: (message, error) => console.warn(`Delegient: ${message}`, error ?? ""),
 });
 let browserRuntimeLink: BrowserRuntimeLinkHandle | null = null;
 let browserRuntimeLinkIdentity: BrowserRuntimeIdentity | null = null;
@@ -701,7 +706,7 @@ const isDev = !app.isPackaged;
 // on Unix (backend derives it as dir(RunFilePath)/supervise.sock) and the named pipe
 // on Windows (supervisorPipeFromRunFile derives it from the same dir basename).
 const DEV_DAEMON_PORT = 3002;
-const DEV_STATE_SUBDIR = "dev"; // ~/.ao/dev/
+const DEV_STATE_SUBDIR = "dev"; // ~/.delegient/dev/
 
 const RENDERER_SCHEME = "app";
 const RENDERER_HOST = "renderer";
@@ -749,10 +754,10 @@ function syncNativeWindowBackground(force = false): void {
 }
 
 function resolvedDaemonDataDir(): string {
-	const override = process.env.AO_DATA_DIR?.trim();
+	const override = process.env.DELEGIENT_DATA_DIR?.trim();
 	if (override) return override;
-	if (isDev) return path.join(os.homedir(), ".ao", DEV_STATE_SUBDIR, "data");
-	return path.join(os.homedir(), ".ao", "data");
+	if (isDev) return path.join(os.homedir(), ".delegient", DEV_STATE_SUBDIR, "data");
+	return path.join(os.homedir(), ".delegient", "data");
 }
 
 // Cursor Agent reads TERM_THEME at process start. The daemon applies it from
@@ -767,7 +772,7 @@ function persistTerminalThemeHint(scheme: "light" | "dark"): void {
 		writeFileSync(temporary, `${scheme}\n`, { mode: 0o600 });
 		renameSync(temporary, target);
 	} catch (error) {
-		console.warn("AO: unable to persist terminal theme hint", error);
+		console.warn("Delegient: unable to persist terminal theme hint", error);
 	}
 }
 
@@ -809,7 +814,7 @@ if (!app.requestSingleInstanceLock()) {
 // Installed only by the instance that holds the single-instance lock, so a
 // second launch that is about to exit never claims the run marker.
 function installLifecycleLog(): void {
-	// Beside updater.jsonl (normally ~/.ao/logs), where users already look.
+	// Beside updater.jsonl (normally ~/.delegient/logs), where users already look.
 	const runFile = runFilePath();
 	const directory = path.join(runFile ? path.dirname(runFile) : desktopDataDir, "logs");
 	const record = createLifecycleLog({ directory, version: app.getVersion(), homeDir: os.homedir() });
@@ -995,7 +1000,7 @@ const sideLaunchRecovery = new SideLaunchRecovery({
 	onRestore: (snapshot) => sideCloseRecovery.markRestoreAttempt(snapshot),
 	onRestoreAccepted: (snapshot) => { sideCloseRecovery.markRestoreAccepted(snapshot); sideLaunchState = sideCloseRecovery.state; sideCloseController.reconcile(); },
 	onSnapshot: rememberSideLaunchState,
-	onError: error => console.warn("AO: side chat recovery or capture failed", error),
+	onError: error => console.warn("Delegient: side chat recovery or capture failed", error),
 	onClaimed: () => { sideCloseController.setRecovery("restoring"); armSideStateBackstop(); },
 	onReady: () => {
 		sideCloseController.setRecovery("ready"); // gated until a post-ready capture is applied
@@ -1149,7 +1154,7 @@ async function disposeBrowserViewHost(): Promise<void> {
 
 function browserProfileStateDir(): string {
 	const runFile = runFilePath();
-	return path.dirname(runFile ?? path.join(os.homedir(), ".ao", "running.json"));
+	return path.dirname(runFile ?? path.join(os.homedir(), ".delegient", "running.json"));
 }
 
 // The person's own browser, for pages that refuse AO's Browser panel.
@@ -1189,9 +1194,9 @@ async function createWindowInternal(): Promise<void> {
 		binaryPath: resolveAgentBrowserBinaryPath(),
 		// Agent Browser creates Unix sockets below each run root. Keep this base
 		// deliberately short so the namespace/session suffix stays below macOS's
-		// 103-byte sockaddr_un limit; all AO state remains under ~/.ao.
-		dataDir: path.join(os.homedir(), ".ao", ...(app.isPackaged ? ["br"] : ["dev", "br"])),
-		log: (message) => console.log(`AO: ${message}`),
+		// 103-byte sockaddr_un limit; all AO state remains under ~/.delegient.
+		dataDir: path.join(os.homedir(), ".delegient", ...(app.isPackaged ? ["br"] : ["dev", "br"])),
+		log: (message) => console.log(`Delegient: ${message}`),
 	});
 	await agentBrowserRuntime.prepare();
 	if (browserQuitRequested) {
@@ -1206,7 +1211,7 @@ async function createWindowInternal(): Promise<void> {
 		? (await readUiSettings(path.dirname(settingsRunFile)).catch(() => DEFAULT_UI_SETTINGS)).locale
 		: DEFAULT_UI_SETTINGS.locale;
 	await browserProfileStore.ensureDefaultProfile(defaultBrowserProfileName(profileLocale)).catch((error: unknown) => {
-		console.warn(`AO: could not create the default browser profile: ${(error as Error).message}`);
+		console.warn(`Delegient: could not create the default browser profile: ${(error as Error).message}`);
 	});
 	// In the background: this must never hold up the window.
 	void repairBrowserProfileCookies({
@@ -1277,7 +1282,7 @@ async function createWindowInternal(): Promise<void> {
 	windowComposition = composition;
 	syncNativeWindowBackground(true);
 	const shellWebContents = getShellWebContents();
-	if (!shellWebContents) throw new Error("Orchestrator shell WebContents was not created");
+	if (!shellWebContents) throw new Error("Delegient shell WebContents was not created");
 	trustedShellWebContents.set(shellWebContents.id, shellWebContents);
 	shellLaunchStarts.set(
 		shellWebContents.id,
@@ -1384,7 +1389,7 @@ async function createWindowInternal(): Promise<void> {
 					const host = URL.canParse(details.url) ? new URL(details.url).host : details.url.slice(0, 80);
 					if (blockedPageHosts.size < 100 && !blockedPageHosts.has(host)) {
 						blockedPageHosts.add(host);
-						console.warn(`AO: blocked an agent page request to ${host}`);
+						console.warn(`Delegient: blocked an agent page request to ${host}`);
 					}
 				}
 				callback({ cancel: !allowed });
@@ -1535,7 +1540,7 @@ async function createWindowInternal(): Promise<void> {
 	showWhenRendererLoaded(mainWindow, shellWebContents);
 	void shellWebContents.loadURL(rendererUrl());
 
-	if (isDev && process.env.AO_OPEN_DEVTOOLS === "1") {
+	if (isDev && process.env.DELEGIENT_OPEN_DEVTOOLS === "1") {
 		shellWebContents.once("did-frame-finish-load", () => {
 			shellWebContents.openDevTools({ mode: "detach" });
 		});
@@ -1621,7 +1626,7 @@ async function createWindowInternal(): Promise<void> {
 				composition.dispose();
 			})
 			.catch((error) => {
-				console.error("AO: window teardown failed:", error);
+				console.error("Delegient: window teardown failed:", error);
 			});
 		mainWindow = null;
 		// Drop any pending dock bounce with the window it was attached to: its
@@ -1652,7 +1657,7 @@ function createWindow(): Promise<void> {
 }
 
 function resolveAgentBrowserBinaryPath(): string {
-	const override = process.env.AO_AGENT_BROWSER_PATH?.trim();
+	const override = process.env.DELEGIENT_AGENT_BROWSER_PATH?.trim();
 	if (override) return path.resolve(override);
 	const binary = process.platform === "win32" ? "agent-browser.exe" : "agent-browser";
 	return app.isPackaged
@@ -1673,14 +1678,14 @@ const RUN_FILE_FRESHNESS_SKEW_MS = 2_000;
 const DAEMON_PROBE_TIMEOUT_MS = 2_000;
 
 function runFilePath(): string | null {
-	if (process.env.AO_RUN_FILE) return process.env.AO_RUN_FILE;
-	if (isDev) return path.join(os.homedir(), ".ao", DEV_STATE_SUBDIR, "running.json");
+	if (process.env.DELEGIENT_RUN_FILE) return process.env.DELEGIENT_RUN_FILE;
+	if (isDev) return path.join(os.homedir(), ".delegient", DEV_STATE_SUBDIR, "running.json");
 	return defaultRunFilePath(process.platform, process.env, os.homedir());
 }
 
 function editorStateDir(): string {
 	const runFile = runFilePath();
-	if (!runFile) throw new Error("Orchestrator state directory is not available.");
+	if (!runFile) throw new Error("Delegient state directory is not available.");
 	return path.dirname(runFile);
 }
 
@@ -1737,7 +1742,7 @@ function resolveSessionWorkspaceForDesktop(sessionId: string): Promise<string> {
 }
 
 // The daemon owns each session's artifact directory, which can live outside
-// this app's data dir when the daemon runs with its own AO_DATA_DIR.
+// this app's data dir when the daemon runs with its own DELEGIENT_DATA_DIR.
 function resolveSessionArtifactDirForDesktop(sessionId: string): Promise<string> {
 	return fetchDesktopSessionPath(sessionId, "artifacts", "artifactDir", "This session has no artifacts folder yet.");
 }
@@ -1758,7 +1763,7 @@ async function openFileInDefaultBrowser(filePath: string): Promise<void> {
 				}
 				return;
 			} catch (error) {
-				console.warn("AO: unable to launch the default browser; opening with the file's handler", error);
+				console.warn("Delegient: unable to launch the default browser; opening with the file's handler", error);
 			}
 		}
 	}
@@ -1814,26 +1819,27 @@ const configuredLoginShell = process.platform === "darwin" ? (os.userInfo().shel
 //
 // Unpackaged builds keep local event recording but never export to PostHog: a
 // dev loop or a CI job driving the real app would otherwise bill production
-// events and inflate install/DAU counts. Set AO_TELEMETRY_REMOTE explicitly to
+// events and inflate install/DAU counts. Set DELEGIENT_TELEMETRY_REMOTE explicitly to
 // exercise the export path from a dev build.
 function telemetryOverrides(): Record<string, string> {
 	return {
-		AO_TELEMETRY_EVENTS: process.env.AO_TELEMETRY_EVENTS ?? "on",
-		AO_TELEMETRY_REMOTE: process.env.AO_TELEMETRY_REMOTE ?? (isDev ? "off" : "posthog"),
-		AO_TELEMETRY_POSTHOG_KEY: process.env.AO_TELEMETRY_POSTHOG_KEY ?? DEFAULT_POSTHOG_PROJECT_KEY,
-		AO_TELEMETRY_POSTHOG_HOST: process.env.AO_TELEMETRY_POSTHOG_HOST ?? DEFAULT_POSTHOG_HOST,
+		DELEGIENT_TELEMETRY_EVENTS: process.env.DELEGIENT_TELEMETRY_EVENTS ?? "on",
+		// No PostHog key configured (the default) means no remote export.
+		DELEGIENT_TELEMETRY_REMOTE: process.env.DELEGIENT_TELEMETRY_REMOTE ?? (isDev || !(process.env.DELEGIENT_TELEMETRY_POSTHOG_KEY ?? DEFAULT_POSTHOG_PROJECT_KEY).trim() ? "off" : "posthog"),
+		DELEGIENT_TELEMETRY_POSTHOG_KEY: process.env.DELEGIENT_TELEMETRY_POSTHOG_KEY ?? DEFAULT_POSTHOG_PROJECT_KEY,
+		DELEGIENT_TELEMETRY_POSTHOG_HOST: process.env.DELEGIENT_TELEMETRY_POSTHOG_HOST ?? DEFAULT_POSTHOG_HOST,
 		// Daemon-side Sentry (5xx + panics with Go stacks). Stamped on the daemon
 		// env so the spawned daemon inherits the DSN; off in dev and in any copy
 		// that is not a published stable or nightly build, and an explicit env
 		// always wins. A blank value leaves the daemon's Sentry a no-op.
-		AO_SENTRY_DSN: daemonSentryDsn(process.env.AO_SENTRY_DSN, process.env.AO_TELEMETRY_APP_VERSION ?? app.getVersion(), isDev),
+		DELEGIENT_SENTRY_DSN: daemonSentryDsn(process.env.DELEGIENT_SENTRY_DSN, process.env.DELEGIENT_TELEMETRY_APP_VERSION ?? app.getVersion(), isDev),
 		// The daemon binary has no version of its own that release tooling sets,
 		// so without this every daemon event lands unattributable to a release.
-		AO_TELEMETRY_APP_VERSION: process.env.AO_TELEMETRY_APP_VERSION ?? app.getVersion(),
+		DELEGIENT_TELEMETRY_APP_VERSION: process.env.DELEGIENT_TELEMETRY_APP_VERSION ?? app.getVersion(),
 		// Kill switch: forwarded so a noisy stream can be silenced by env on an
 		// install that already exists, without shipping a new build.
-		...(process.env.AO_TELEMETRY_DISABLED_EVENTS
-			? { AO_TELEMETRY_DISABLED_EVENTS: process.env.AO_TELEMETRY_DISABLED_EVENTS }
+		...(process.env.DELEGIENT_TELEMETRY_DISABLED_EVENTS
+			? { DELEGIENT_TELEMETRY_DISABLED_EVENTS: process.env.DELEGIENT_TELEMETRY_DISABLED_EVENTS }
 			: {}),
 	};
 }
@@ -1877,7 +1883,7 @@ function ensureShellEnv(): Promise<void> {
 			shellEnvPromise = resolveShellEnvWithSpec(probe, runLoginShell).then((resolved) => {
 				cachedShellEnv = resolved;
 				if (!resolved) {
-					console.error("AO: could not read the login-shell environment; falling back to the process environment.");
+					console.error("Delegient: could not read the login-shell environment; falling back to the process environment.");
 				}
 			});
 			return shellEnvPromise;
@@ -1885,7 +1891,7 @@ function ensureShellEnv(): Promise<void> {
 		shellEnvPromise = resolveShellEnv(process.env, runLoginShell, configuredLoginShell).then((resolved) => {
 			cachedShellEnv = resolved;
 			if (!resolved) {
-				console.error("AO: could not read the login-shell environment; falling back to a static PATH floor.");
+				console.error("Delegient: could not read the login-shell environment; falling back to a static PATH floor.");
 			}
 		});
 	}
@@ -1914,12 +1920,12 @@ if (process.platform !== "win32") {
 
 // One id per app launch, minted eagerly so every daemon spawn in this process
 // (including supervisor restarts) reports the same run. An explicit
-// AO_APP_RUN_ID in the environment wins, which lets a test or a wrapper pin it.
-const appRunId = process.env.AO_APP_RUN_ID ?? `apprun-${randomUUID()}`;
+// DELEGIENT_APP_RUN_ID in the environment wins, which lets a test or a wrapper pin it.
+const appRunId = process.env.DELEGIENT_APP_RUN_ID ?? `apprun-${randomUUID()}`;
 // The browser runtime token identifies this app to the daemon's runtime broker.
 // It is derived from an owner-only key in the data dir so it survives an app
-// restart: a daemon kept alive by AO_KEEP_DAEMON (or adopted under a pinned
-// AO_APP_RUN_ID) outlives the launch that spawned it, and a per-launch token left
+// restart: a daemon kept alive by DELEGIENT_KEEP_DAEMON (or adopted under a pinned
+// DELEGIENT_APP_RUN_ID) outlives the launch that spawned it, and a per-launch token left
 // that daemon permanently unable to authenticate this app. Falls back to a
 // per-launch token when the key cannot be persisted, which restores the old
 // behavior — the daemon is replaced instead of adopted — rather than failing to
@@ -1928,7 +1934,7 @@ const browserRuntimeToken = (() => {
 	try {
 		return resolveBrowserRuntimeToken(desktopDataDir);
 	} catch (error) {
-		console.warn(`AO: browser runtime key unavailable (${String(error)}); using a per-launch token`);
+		console.warn(`Delegient: browser runtime key unavailable (${String(error)}); using a per-launch token`);
 		return randomBytes(32).toString("base64url");
 	}
 })();
@@ -1945,7 +1951,7 @@ async function ensureBundledTmuxStaged(): Promise<void> {
 	const source = bundledTmuxBinaryPath(app.isPackaged, process.resourcesPath, process.platform);
 	const destination = stableBundledTmuxBinaryPath(
 		app.isPackaged,
-		process.env.AO_DATA_DIR?.trim() || path.join(os.homedir(), ".ao"),
+		process.env.DELEGIENT_DATA_DIR?.trim() || path.join(os.homedir(), ".delegient"),
 		app.getVersion(),
 		process.platform,
 		process.arch,
@@ -1971,22 +1977,22 @@ async function ensureBundledTmuxStaged(): Promise<void> {
 }
 
 function daemonEnv(forceKeep = keepDaemonAlive(process.env)): NodeJS.ProcessEnv {
-	// AO_OWNER is the daemon's durable spawn-mode record: the daemon writes it
+	// DELEGIENT_OWNER is the daemon's durable spawn-mode record: the daemon writes it
 	// into running.json and the attach path reads it to decide the supervisor
 	// link from the daemon's own state (not this Electron process's env, which
 	// differs across launches). A keep-alive daemon is "persistent" (never
 	// re-linked, survives app quit); a normal app-owned daemon is "app";
-	// headless `ao start` sets none (stays unlinked, persistent by default).
+	// headless `delegient start` sets none (stays unlinked, persistent by default).
 	//
-	// AO_APP_RUN_ID scopes temporary command/auth terminals to this app launch.
+	// DELEGIENT_APP_RUN_ID scopes temporary command/auth terminals to this app launch.
 	// User-opened shells remain attachable across launches while their PTYs live.
-	const AO_OWNER = forceKeep ? "persistent" : "app";
+	const DELEGIENT_OWNER = forceKeep ? "persistent" : "app";
 	const bundledTmuxBinary = stagedBundledTmuxBinary;
 	const ownerTag = {
-		AO_OWNER,
-		AO_DATA_DIR: desktopDataDir,
-		AO_APP_RUN_ID: appRunId,
-        ...(process.platform === "darwin" ? { AO_WAKE_HELPER: app.isPackaged
+		DELEGIENT_OWNER,
+		DELEGIENT_DATA_DIR: desktopDataDir,
+		DELEGIENT_APP_RUN_ID: appRunId,
+        ...(process.platform === "darwin" ? { DELEGIENT_WAKE_HELPER: app.isPackaged
             ? path.join(process.resourcesPath, "wake-helper", "ao-wake")
             : path.join(app.getAppPath(), "wake-helper", "ao-wake") } : {}),
 		// The browser runtime token is handed over through the child's private
@@ -1994,37 +2000,37 @@ function daemonEnv(forceKeep = keepDaemonAlive(process.env)): NodeJS.ProcessEnv 
 		// same-UID worker could inspect the parent process, and never in argv.
 		// It is derived from an owner-only key in the data dir so an app restart
 		// can still authenticate a kept-alive daemon it adopts.
-		AO_BROWSER_RUNTIME_TOKEN: "",
-		AO_BROWSER_RUNTIME_TOKEN_STDIN: "1",
+		DELEGIENT_BROWSER_RUNTIME_TOKEN: "",
+		DELEGIENT_BROWSER_RUNTIME_TOKEN_STDIN: "1",
 		// Under AppImage, APPIMAGE is the stable outer .AppImage file path (the
 		// FUSE mount in executablePath is random per launch). The daemon echoes
 		// it as appImagePath in /healthz|/readyz so the identity check can
 		// recognise its own daemon across a relaunch-to-update.
-		...(process.env.APPIMAGE ? { AO_APPIMAGE: process.env.APPIMAGE } : {}),
+		...(process.env.APPIMAGE ? { DELEGIENT_APPIMAGE: process.env.APPIMAGE } : {}),
 		// Claude Code Chat uses AO's packaged ACP adapter + Node runtime. The
 		// provider executable itself is resolved by the daemon from the user's PATH
 		// and passed through CLAUDE_CODE_EXECUTABLE; it is not part of this resource.
-		AO_ACP_RUNTIME_DIR:
-			process.env.AO_ACP_RUNTIME_DIR ??
+		DELEGIENT_ACP_RUNTIME_DIR:
+			process.env.DELEGIENT_ACP_RUNTIME_DIR ??
 			(app.isPackaged
 				? path.join(process.resourcesPath, "acp-runtime")
 				: path.join(app.getAppPath(), "resources", "acp-runtime")),
-		...(bundledTmuxBinary ? { AO_TMUX_BINARY: bundledTmuxBinary, AO_TMUX_SOCKET_NAME: "ao" } : {}),
+		...(bundledTmuxBinary ? { DELEGIENT_TMUX_BINARY: bundledTmuxBinary, DELEGIENT_TMUX_SOCKET_NAME: "delegient" } : {}),
 		// The packaged macOS app ships cloudflared, so turning on remote access
-		// never waits for an install. An explicit AO_CLOUDFLARED_PATH still wins.
+		// never waits for an install. An explicit DELEGIENT_CLOUDFLARED_PATH still wins.
 		...(app.isPackaged && process.platform === "darwin"
-			? { AO_CLOUDFLARED_PATH: process.env.AO_CLOUDFLARED_PATH ?? path.join(process.resourcesPath, "cloudflared", "cloudflared") }
+			? { DELEGIENT_CLOUDFLARED_PATH: process.env.DELEGIENT_CLOUDFLARED_PATH ?? path.join(process.resourcesPath, "cloudflared", "cloudflared") }
 			: {}),
 	};
 	// In dev mode, inject isolation defaults so the dev daemon never collides with
 	// the installed app. User-set env vars take priority (checked first).
 	const devExtras: Record<string, string> = {};
 	if (isDev) {
-		if (!process.env.AO_PORT) devExtras.AO_PORT = String(DEV_DAEMON_PORT);
-		if (!process.env.AO_RUN_FILE) devExtras.AO_RUN_FILE = runFilePath() ?? "";
-		if (!process.env.AO_DATA_DIR) devExtras.AO_DATA_DIR = path.join(os.homedir(), ".ao", DEV_STATE_SUBDIR, "data");
-		devExtras.AO_ALLOWED_ORIGINS = devDaemonAllowedOrigins(
-			process.env.AO_ALLOWED_ORIGINS,
+		if (!process.env.DELEGIENT_PORT) devExtras.DELEGIENT_PORT = String(DEV_DAEMON_PORT);
+		if (!process.env.DELEGIENT_RUN_FILE) devExtras.DELEGIENT_RUN_FILE = runFilePath() ?? "";
+		if (!process.env.DELEGIENT_DATA_DIR) devExtras.DELEGIENT_DATA_DIR = path.join(os.homedir(), ".delegient", DEV_STATE_SUBDIR, "data");
+		devExtras.DELEGIENT_ALLOWED_ORIGINS = devDaemonAllowedOrigins(
+			process.env.DELEGIENT_ALLOWED_ORIGINS,
 			rendererUrl(),
 		);
 	}
@@ -2077,12 +2083,12 @@ function daemonIdentityError(launch: DaemonLaunchSpec, probe: DaemonProbe): stri
 			: false;
 		const executableMatches = probe.executablePath ? canonicalPathInside(probe.executablePath, launch.cwd) : false;
 		if (!probe.workingDirectory && !probe.startupWorkingDirectory && !probe.executablePath) {
-			return "An older Orchestrator daemon is already running, but it does not report its checkout identity. Stop it and restart this app.";
+			return "An older Delegient daemon is already running, but it does not report its checkout identity. Stop it and restart this app.";
 		}
 		if (!cwdMatches && !startupCwdMatches && !executableMatches) {
 			const actual =
 				probe.startupWorkingDirectory ?? probe.workingDirectory ?? probe.executablePath ?? "an unknown location";
-			return `Another Orchestrator daemon is already running from ${actual}; expected this checkout at ${launch.cwd}. Stop the other daemon before using this checkout.`;
+			return `Another Delegient daemon is already running from ${actual}; expected this checkout at ${launch.cwd}. Stop the other daemon before using this checkout.`;
 		}
 		return null;
 	}
@@ -2101,14 +2107,14 @@ function daemonIdentityError(launch: DaemonLaunchSpec, probe: DaemonProbe): stri
  *
  * Called unconditionally on the spawn path (we always own that daemon).
  * Called on the attach path only when the daemon is app-owned (owner === "app");
- * headless `ao start` daemons stay unlinked so they remain persistent after
+ * headless `delegient start` daemons stay unlinked so they remain persistent after
  * app quit.
  */
 function supervisorPipeFromRunFile(rfp: string | null): string {
-	if (!rfp) return "\\\\.\\pipe\\ao-supervise";
+	if (!rfp) return "\\\\.\\pipe\\delegient-supervise";
 	const dir = path.basename(path.dirname(rfp));
-	if (dir === ".ao" || dir === "." || dir === "") return "\\\\.\\pipe\\ao-supervise";
-	return "\\\\.\\pipe\\ao-supervise-" + dir.replace(/[^a-zA-Z0-9-]/g, "-");
+	if (dir === ".delegient" || dir === "." || dir === "") return "\\\\.\\pipe\\delegient-supervise";
+	return "\\\\.\\pipe\\delegient-supervise-" + dir.replace(/[^a-zA-Z0-9-]/g, "-");
 }
 
 function dropBrowserRuntimeLink(): void {
@@ -2138,7 +2144,7 @@ function reconnectBrowserRuntimeLink(): void {
 function establishBrowserRuntimeLink(): void {
 	const rfp = runFilePath();
 	if (!rfp) {
-		console.warn("AO: browser runtime link skipped; run-file path unavailable");
+		console.warn("Delegient: browser runtime link skipped; run-file path unavailable");
 		return;
 	}
 	let runInfo: ReturnType<typeof parseRunFile> = null;
@@ -2149,7 +2155,7 @@ function establishBrowserRuntimeLink(): void {
 	}
 	const address = runInfo?.browserRuntimeAddress;
 	if (!address) {
-		console.warn("AO: browser runtime link skipped; daemon did not publish an address");
+		console.warn("Delegient: browser runtime link skipped; daemon did not publish an address");
 		return;
 	}
 	const token = browserRuntimeToken;
@@ -2193,7 +2199,7 @@ function establishBrowserRuntimeLink(): void {
 			}
 			return host.execute(command.sessionId, command.action, command.args, signal);
 		},
-		log: (message) => console.log(`AO: ${message}`),
+		log: (message) => console.log(`Delegient: ${message}`),
 		onStateChange: publishBrowserRuntimeState,
 		onHandshakeRejected: handleBrowserRuntimeRejection,
 	});
@@ -2216,11 +2222,11 @@ function handleBrowserRuntimeRejection(reason: string): void {
 	});
 	if (decision.action === "wait") return;
 	browserRuntimeRecoveryAttempted = true;
-	console.warn(`AO: replacing an adopted daemon that refused this app's browser runtime (${decision.reason})`);
+	console.warn(`Delegient: replacing an adopted daemon that refused this app's browser runtime (${decision.reason})`);
 	disposeBrowserRuntimeLink();
 	setDaemonStatus({
 		state: "starting",
-		message: "Restarting the Orchestrator daemon to restore the browser runtime.",
+		message: "Restarting the Delegient daemon to restore the browser runtime.",
 	});
 	void startDaemon({ forceReplaceAdopted: true, trigger: "browser_runtime_recovery" });
 }
@@ -2287,7 +2293,7 @@ function establishBrowserStreamLink(): void {
 		token: browserRuntimeToken,
 		onControl: handleBrowserStreamControl,
 		onDisconnect: () => browserViewHost?.stopAllLiveStreams(),
-		log: (message) => console.log(`AO: ${message}`),
+		log: (message) => console.log(`Delegient: ${message}`),
 	});
 	browserStreamLinkIdentity = identity;
 }
@@ -2303,10 +2309,10 @@ function establishSupervisorLink(): void {
 	if (addr) {
 		supervisorLink?.dispose();
 		supervisorLink = connectSupervisor(addr, {
-			log: (msg) => console.log(`AO: ${msg}`),
+			log: (msg) => console.log(`Delegient: ${msg}`),
 		});
 	} else {
-		console.warn("AO: supervisor link skipped; run-file path unavailable");
+		console.warn("Delegient: supervisor link skipped; run-file path unavailable");
 	}
 }
 
@@ -2373,7 +2379,7 @@ async function refreshDaemonStatus(): Promise<DaemonStatus> {
 		lifecycleLog("daemon_unreachable", { previousState: daemonStatus.state, previousPid: daemonStatus.pid ?? null, decision: "mark_stopped_no_respawn" });
 		setDaemonStatus({
 			state: "stopped",
-			message: "Orchestrator daemon is no longer reachable.",
+			message: "Delegient daemon is no longer reachable.",
 			code: "daemon_unreachable",
 		});
 	}
@@ -2412,9 +2418,9 @@ async function startDaemon(options: { forceReplaceAdopted?: boolean; autoRestart
 
 // The port this Electron instance expects the daemon to bind. In dev mode a
 // separate port isolates the dev daemon from the installed-app daemon.
-// AO_PORT always wins if set explicitly.
+// DELEGIENT_PORT always wins if set explicitly.
 function resolvedDaemonPort(): number {
-	return isDev && !process.env.AO_PORT ? DEV_DAEMON_PORT : expectedDaemonPort(process.env);
+	return isDev && !process.env.DELEGIENT_PORT ? DEV_DAEMON_PORT : expectedDaemonPort(process.env);
 }
 
 function daemonLaunchEnv(): NodeJS.ProcessEnv {
@@ -2429,7 +2435,7 @@ function daemonLaunchEnv(): NodeJS.ProcessEnv {
 			const daemonPath = path.resolve(parsed.path.trim());
 			const relativePath = path.relative(daemonDir, daemonPath);
 			if (relativePath && !relativePath.startsWith("..") && !path.isAbsolute(relativePath)) {
-				return { ...process.env, AO_DEV_DAEMON_BINARY: daemonPath };
+				return { ...process.env, DELEGIENT_DEV_DAEMON_BINARY: daemonPath };
 			}
 		}
 	} catch {
@@ -2443,7 +2449,7 @@ function daemonLaunchEnv(): NodeJS.ProcessEnv {
 // with "entrypoint ... no such file". Rebuild it here. The script is idempotent
 // and a no-op when the runtime is intact. Dev only: a packaged runtime is signed.
 async function repairDevAcpRuntime(): Promise<void> {
-	if (app.isPackaged || process.env.AO_ACP_RUNTIME_DIR) return;
+	if (app.isPackaged || process.env.DELEGIENT_ACP_RUNTIME_DIR) return;
 	const runtimeDir = path.join(app.getAppPath(), "resources", "acp-runtime");
 	const adapter = path.join(
 		runtimeDir,
@@ -2456,7 +2462,7 @@ async function repairDevAcpRuntime(): Promise<void> {
 	if (existsSync(adapter)) return;
 	const script = path.join(app.getAppPath(), "scripts", "build-acp-runtime.mjs");
 	if (!existsSync(script)) return;
-	console.warn(`[ao] ACP runtime missing at ${runtimeDir}; rebuilding`);
+	console.warn(`[delegient] ACP runtime missing at ${runtimeDir}; rebuilding`);
 	await new Promise<void>((resolve) => {
 		const child = spawn(process.execPath, [script], {
 			cwd: app.getAppPath(),
@@ -2464,13 +2470,13 @@ async function repairDevAcpRuntime(): Promise<void> {
 			stdio: "inherit",
 		});
 		child.once("error", (err) => {
-			console.error("[ao] ACP runtime rebuild failed to start:", err);
+			console.error("[delegient] ACP runtime rebuild failed to start:", err);
 			captureMainError({ category: "acp_runtime", reason: "rebuild", error: err });
 			resolve();
 		});
 		child.once("exit", (code) => {
 			if (code !== 0) {
-				console.error(`[ao] ACP runtime rebuild exited with ${code}`);
+				console.error(`[delegient] ACP runtime rebuild exited with ${code}`);
 				captureMainError({ category: "acp_runtime", reason: "rebuild", ...(typeof code === "number" ? { detail: `code:${code}` } : {}) });
 			}
 			resolve();
@@ -2512,7 +2518,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	if (!launch) {
 		setDaemonStatus({
 			state: "stopped",
-			message: "AO_DAEMON_COMMAND is not configured; renderer uses loopback REST when available.",
+			message: "DELEGIENT_DAEMON_COMMAND is not configured; renderer uses loopback REST when available.",
 			code: "not_configured",
 		});
 		return daemonStatus;
@@ -2541,7 +2547,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		setDaemonStatus({
 			state: "error",
 			code: "not_ready",
-			message: `A process on port ${timedOutProbe.port} did not answer /${timedOutProbe.endpoint} within ${DAEMON_PROBE_TIMEOUT_MS / 1_000} seconds. Orchestrator cannot safely start another daemon until that port responds or is freed.`,
+			message: `A process on port ${timedOutProbe.port} did not answer /${timedOutProbe.endpoint} within ${DAEMON_PROBE_TIMEOUT_MS / 1_000} seconds. Delegient cannot safely start another daemon until that port responds or is freed.`,
 		});
 		return true;
 	};
@@ -2582,7 +2588,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		} else {
 			setDaemonStatus(existing.status);
 			// Re-link the supervisor only when attaching to an app-owned daemon (one we
-			// previously spawned). Headless `ao start` daemons (owner unset) stay unlinked
+			// previously spawned). Headless `delegient start` daemons (owner unset) stay unlinked
 			// so they remain persistent after app quit.
 			if (shouldLinkOnAttach(existing.owner)) {
 				establishSupervisorLink();
@@ -2596,9 +2602,9 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	// health.pid mismatch) makes it return null — yet a daemon may still be serving
 	// the port. Spawning then would just make the Go child refuse and exit 1. Probe
 	// the expected port directly, independent of the run-file, and attach if a
-	// daemon answers. The expected port (AO_PORT or the default) is exactly the
+	// daemon answers. The expected port (DELEGIENT_PORT or the default) is exactly the
 	// port the Go child would bind and collide on — probing a hardcoded 3001 would
-	// miss an AO_PORT override.
+	// miss an DELEGIENT_PORT override.
 	const directDaemon = await resolveDaemonFromPort({
 		expectedPort: resolvedDaemonPort(),
 		probe: startupProbe,
@@ -2719,7 +2725,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	// Declining to signal is otherwise silent, so say why a live process named by
 	// running.json is left alone (a hung daemon that is not replaced shows up here).
 	if (holder.pid === null && runFile && processAlive(runFile.pid)) {
-		console.warn(`AO: not stopping process ${runFile.pid} named by running.json: ${holder.reason}`);
+		console.warn(`Delegient: not stopping process ${runFile.pid} named by running.json: ${holder.reason}`);
 		lifecycleLog("daemon_port_holder_left_alone", { trigger, pid: runFile.pid, healthz: orphanProbe ? "answering" : "silent", reason: holder.reason });
 	}
 	const holderPid = holder.pid;
@@ -2774,7 +2780,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		if (autoRestartIntent && startCancelled()) return daemonStatus;
 		setDaemonStatus({
 			state: "error",
-			message: `Could not stage Orchestrator's bundled tmux under the Orchestrator data directory: ${(err as Error).message}`,
+			message: `Could not stage Delegient's bundled tmux under the Delegient data directory: ${(err as Error).message}`,
 			code: "binary_missing",
 		});
 		return daemonStatus;
@@ -2794,7 +2800,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 			// and leave the UI stuck on "starting". Report it as a failure instead.
 			setDaemonStatus({
 				state: "error",
-				message: `Could not create the Orchestrator data directory at ${launch.cwd}: ${(err as Error).message}`,
+				message: `Could not create the Delegient data directory at ${launch.cwd}: ${(err as Error).message}`,
 				code: "datadir_unwritable",
 			});
 			return daemonStatus;
@@ -2822,10 +2828,10 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	// wrapper and orphan the real daemon (which keeps holding the port). Killing
 	// the whole group via killDaemon() reaches the daemon and any PTY children.
 	//
-	// AO_KEEP_DAEMON: the daemon must survive this app, so it cannot inherit
+	// DELEGIENT_KEEP_DAEMON: the daemon must survive this app, so it cannot inherit
 	// Electron-owned stdout/stderr pipes — when Electron exits, the pipe read
 	// ends close and the daemon's next stderr log write (SIGPIPE/EPIPE) kills it,
-	// defeating the keep-alive. Redirect stdio to ~/.ao/daemon.log and unref the
+	// defeating the keep-alive. Redirect stdio to ~/.delegient/daemon.log and unref the
 	// child so the parent does not wait on it. Port discovery then relies on the
 	// running.json handshake (the log pipe scan is skipped).
 	const keep = autoRestartIntent?.keepAlive ?? keepAliveOverride ?? replacementKeepAlive ?? keepDaemonAlive(process.env);
@@ -2836,15 +2842,15 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	let keepDaemonLogFd: number | undefined;
 	let stdio: "pipe" | "ignore" | ["pipe", number | "ignore", number | "ignore"] = "pipe";
 	if (keep) {
-		const logPath = path.join(os.homedir(), ".ao", "daemon.log");
+		const logPath = path.join(os.homedir(), ".delegient", "daemon.log");
 		try {
 			keepDaemonLogFd = openSync(logPath, "a");
 			stdio = ["pipe", keepDaemonLogFd, keepDaemonLogFd];
 		} catch {
-			// Log redirect failed (e.g. ~/.ao not creatable, permission denied):
+			// Log redirect failed (e.g. ~/.delegient not creatable, permission denied):
 			// fall back to "ignore" so the daemon still runs, but warn — otherwise
 			// a long-lived keep-alive daemon would run with zero log output.
-			console.warn(`AO: keep-daemon log redirect failed; daemon will run with stdio disabled: ${logPath}`);
+			console.warn(`Delegient: keep-daemon log redirect failed; daemon will run with stdio disabled: ${logPath}`);
 			keepDaemonLogFd = undefined;
 			stdio = ["pipe", "ignore", "ignore"];
 		}
@@ -2903,13 +2909,13 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		child.stdin.on("error", () => undefined);
 		child.stdin.end(`${browserRuntimeToken}\n`);
 	} else {
-		console.warn("AO: browser runtime token handoff pipe was unavailable");
+		console.warn("Delegient: browser runtime token handoff pipe was unavailable");
 	}
 	if (keep) child.unref();
 	daemonProcess = child;
 	daemonAutoRestartStandDown = false;
 
-	// Discover the port the daemon ACTUALLY bound rather than trusting AO_PORT:
+	// Discover the port the daemon ACTUALLY bound rather than trusting DELEGIENT_PORT:
 	// the daemon may fall back to a different port than the one requested. Two
 	// confirmed sources race — the "daemon listening" slog line (stderr, but both
 	// streams are scanned) and the running.json handshake — first one wins.
@@ -2949,16 +2955,16 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		// exits for any reason, the OS closes the fd and the daemon detects EOF,
 		// then self-stops after its ~5s grace period. The attach paths link only
 		// when the daemon is app-owned (see establishSupervisorLink +
-		// shouldLinkOnAttach); headless `ao start` daemons stay unlinked so they
+		// shouldLinkOnAttach); headless `delegient start` daemons stay unlinked so they
 		// remain persistent across app quit.
 		//
-		// AO_KEEP_DAEMON opts out of the link entirely: the daemon is spawned but
-		// survives the window closing, stopping only on an explicit `ao stop`.
+		// DELEGIENT_KEEP_DAEMON opts out of the link entirely: the daemon is spawned but
+		// survives the window closing, stopping only on an explicit `delegient stop`.
 		// Reuse the `keep` captured at spawn rather than re-reading process.env
 		// here: the flag is a property of this spawn, not a value that should be
 		// able to flip between spawn and port-confirmation. (The process.on("exit")
 		// orphan-cleanup below re-reads process.env because this `keep` is scoped
-		// to the spawn function — AO_KEEP_DAEMON is set once at startup and never
+		// to the spawn function — DELEGIENT_KEEP_DAEMON is set once at startup and never
 		// mutated, so both reads agree.)
 		if (!keep) {
 			establishSupervisorLink();
@@ -2966,7 +2972,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	};
 
 	// One scanner per stream: each keeps its own partial-line buffer.
-	// Skipped under AO_KEEP_DAEMON: stdio is redirected to a log file (no pipes
+	// Skipped under DELEGIENT_KEEP_DAEMON: stdio is redirected to a log file (no pipes
 	// to scan), so port discovery falls back to the running.json handshake below.
 	if (!keep) {
 		const scanStdout = createListenPortScanner(reportBoundPort);
@@ -3146,7 +3152,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	return daemonStatus;
 }
 
-// Opt-in Linux isolation (AO_DAEMON_SCOPE=systemd): see linux-daemon-scope.ts.
+// Opt-in Linux isolation (DELEGIENT_DAEMON_SCOPE=systemd): see linux-daemon-scope.ts.
 // The systemd-run probe runs at most once per app run.
 let daemonScopeProbe: Promise<boolean> | null = null;
 // Set when a scoped daemon exits before it is ready; later starts in this run
@@ -3316,7 +3322,7 @@ function stopDaemon(): DaemonStatus {
 function reportDaemonRestartFailure(error: unknown): DaemonStatus {
 	setDaemonStatus({
 		state: "error",
-		message: `Could not restart the Orchestrator daemon: ${error instanceof Error ? error.message : String(error)}`,
+		message: `Could not restart the Delegient daemon: ${error instanceof Error ? error.message : String(error)}`,
 		details: daemonOutput.trim() || undefined,
 		code: "spawn_failed",
 	});
@@ -3339,7 +3345,7 @@ async function restartDaemon(): Promise<DaemonStatus> {
 	const child = daemonProcess;
 	lifecycleLog("daemon_restart_decision", { daemonPid: child?.pid ?? null, decision: "restart", cause: "user_requested" });
 	if (!child) return startDaemonForRestart();
-	await captureSideChatState().catch((error) => console.warn("AO: pre-restart side snapshot failed", error));
+	await captureSideChatState().catch((error) => console.warn("Delegient: pre-restart side snapshot failed", error));
 
 	const exited = new Promise<boolean>((resolve) => {
 		let settled = false;
@@ -3366,7 +3372,7 @@ async function restartDaemon(): Promise<DaemonStatus> {
 		// a replacement instead of collapsing back to a code-less stopped state.
 		setDaemonStatus({
 			state: "error",
-			message: "Orchestrator daemon is still stopping. It will restart automatically when shutdown completes.",
+			message: "Delegient daemon is still stopping. It will restart automatically when shutdown completes.",
 			details: daemonOutput.trim() || undefined,
 			code: "not_ready",
 		});
@@ -3497,9 +3503,9 @@ async function triageEnv(): Promise<NodeJS.ProcessEnv> {
 		: buildDaemonEnv(process.env, cachedShellEnv, {}, configuredLoginShell);
 	return {
 		...env,
-		AO_DEV_DAEMON_BINARY: daemonLaunchEnv().AO_DEV_DAEMON_BINARY,
-		AO_DATA_DIR: path.resolve(desktopDataDir),
-		AO_RUN_FILE: path.resolve(runFilePath() ?? path.join(desktopDataDir, "running.json")),
+		DELEGIENT_DEV_DAEMON_BINARY: daemonLaunchEnv().DELEGIENT_DEV_DAEMON_BINARY,
+		DELEGIENT_DATA_DIR: path.resolve(desktopDataDir),
+		DELEGIENT_RUN_FILE: path.resolve(runFilePath() ?? path.join(desktopDataDir, "running.json")),
 	};
 }
 ipcMain.handle("triage.launch", async () => launchTriageInTerminal(await triageEnv()));
@@ -3507,7 +3513,7 @@ ipcMain.handle("triage.launch", async () => launchTriageInTerminal(await triageE
 const dictation = registerDictationIpc(
 	path.join(
 		app.isPackaged ? process.resourcesPath : app.getAppPath(),
-		"dictation-helper", "Orchestrator.app", "Contents", "MacOS", "Orchestrator",
+		"dictation-helper", "Delegient.app", "Contents", "MacOS", "Delegient",
 	),
 	getShellWebContents,
 );
@@ -3887,7 +3893,7 @@ ipcMain.handle("telemetry:getBootstrap", async () => {
 		env: process.env,
 		exists: existsSync,
 	});
-	const bootstrap = await buildTelemetryBootstrap({ ...process.env, AO_DATA_DIR: desktopDataDir }, app.getVersion(), process.platform, os.homedir(), app.isPackaged, telemetryPolicyController.snapshot(), install);
+	const bootstrap = await buildTelemetryBootstrap({ ...process.env, DELEGIENT_DATA_DIR: desktopDataDir }, app.getVersion(), process.platform, os.homedir(), app.isPackaged, telemetryPolicyController.snapshot(), install);
 	if (!bootstrap) return bootstrap;
 	const lifetimeSessions = await daemonLifetimeSessions();
 	if (lifetimeSessions !== null) bootstrap.lifetimeSessions = lifetimeSessions;
@@ -3911,7 +3917,7 @@ async function flushDaemonUsage(): Promise<void> {
 		await fetch(`http://127.0.0.1:${daemonStatus.port}/internal/telemetry/usage-flush`, {
 			method: "POST", signal: AbortSignal.timeout(3000),
 		});
-	} catch (error) { console.warn("AO: usage telemetry flush failed", error); }
+	} catch (error) { console.warn("Delegient: usage telemetry flush failed", error); }
 }
 
 ipcMain.handle("telemetry:setAnalyticsOptOut", async (event, optedOut: unknown) => {
@@ -4047,12 +4053,12 @@ registerRemotesIpc(ipcMain, {
 	file: remotesFilePath(),
 	registry: remoteRegistry,
 	requireAccount: async () => {
-		if (!await getCloudSession(cloudDataDir())) throw new ExpectedIpcError("Sign in to Orchestrator Cloud to use remote hosts.");
+		if (!await getCloudSession(cloudDataDir())) throw new ExpectedIpcError("Sign in to Delegient Cloud to use remote hosts.");
 	},
 	getAccountId: async () => (await getCloudSession(cloudDataDir()))?.user.id ?? "",
 	cloudRequest: async (method, path, { body, signal } = {}) => {
 		const baseUrl = await cloudControlPlaneUrl();
-		if (!baseUrl) throw new ExpectedIpcError("No Orchestrator Cloud control plane is configured.");
+		if (!baseUrl) throw new ExpectedIpcError("No Delegient Cloud control plane is configured.");
 		return cloudCpProxy.request({
 			baseUrl, path, method,
 			...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
@@ -4109,7 +4115,7 @@ ipcMain.handle("app:getGitHubLogin", async (_event, repoPath?: string) => {
 	const candidates = [
 		typeof repoPath === "string" && repoPath.trim() ? await gitConfig(["-C", repoPath.trim(), "config", "--get", "github.user"]) : "",
 		await gitConfig(["config", "--global", "--get", "github.user"]),
-		process.env.AO_GITHUB_LOGIN?.trim() ?? "",
+		process.env.DELEGIENT_GITHUB_LOGIN?.trim() ?? "",
 	];
 	try {
 		const { stdout } = await execFileAsync("gh", ["api", "user", "--jq", ".login"], {
@@ -4269,8 +4275,8 @@ registerCloudArtifactIpc({
 		}
 	},
 });
-// Copies made for "Show in" pile up under ~/.ao/cloud-artifacts; drop stale ones.
-void pruneCloudArtifactFolders().catch((error) => console.warn("AO: unable to prune old cloud artifact copies", error));
+// Copies made for "Show in" pile up under ~/.delegient/cloud-artifacts; drop stale ones.
+void pruneCloudArtifactFolders().catch((error) => console.warn("Delegient: unable to prune old cloud artifact copies", error));
 
 // Share links: publishing reads the file and holds the token here, in the main
 // process; the renderer asks for it when the person presses Publish.
@@ -4633,7 +4639,7 @@ ipcMain.on(TRAY_RENDERER_READY_CHANNEL, (event) => {
 });
 
 // Cloud auth IPC — cloud:getSession, cloud:signIn, cloud:signOut.
-// Data dir resolves to AO_DATA_DIR when set, else ~/.ao (prod) or ~/.ao/dev
+// Data dir resolves to DELEGIENT_DATA_DIR when set, else ~/.delegient (prod) or ~/.delegient/dev
 // (dev), so instances with their own data dir keep their own sign-in.
 function cloudDataDir(): string {
 	return resolveCloudAuthDir(process.env, os.homedir(), desktopLaunchWorkingDirectory, !isDev);
@@ -4669,7 +4675,7 @@ function bindArtifactSnapshotsToCloudAccount(userId: string | null): void {
 	artifactSnapshotsBound = true;
 	artifactSnapshotStore.bindCloudAccount(userId).catch((error) => {
 		// The old files stay on record as another account's, so the next sign-in, or the next launch, tries again.
-		console.warn("AO: could not delete the cached Cloud artifact previews", error);
+		console.warn("Delegient: could not delete the cached Cloud artifact previews", error);
 	});
 }
 
@@ -4704,13 +4710,13 @@ function notifyRenderersOfCloudSession(
 installCloudIPC(cloudDataDir, notifyRenderersOfCloudSession, async () => {
 	// Cloud artifact previews cached on disk go with the account, before the app can quit.
 	await artifactSnapshotStore.clearCloud().catch((error) => {
-		console.warn("AO: could not delete the cached Cloud artifact previews", error);
+		console.warn("Delegient: could not delete the cached Cloud artifact previews", error);
 	});
 	await telemetryIdentity.signOut();
 });
 
 // Dev-only local (email/password) sign-in against a loopback Docker control
-// plane running AO_CLOUD_LOCAL_AUTH. Gated to unpackaged/dev builds + loopback
+// plane running DELEGIENT_CLOUD_LOCAL_AUTH. Gated to unpackaged/dev builds + loopback
 // CP inside the handlers; a no-op surface for production/WorkOS users.
 installCloudLocalAuthIPC(cloudDataDir, notifyRenderersOfCloudSession);
 
@@ -4728,7 +4734,7 @@ registerCloudFolderPushIpc(ipcMain, {
 	tmpRoot: () => folderImportDir,
 	env: () => daemonEnv(),
 	homeDir: os.homedir(),
-	// The data directory this app resolved (AO_DATA_DIR) and its Electron
+	// The data directory this app resolved (DELEGIENT_DATA_DIR) and its Electron
 	// profile: no folder inside or holding either is uploaded.
 	appStateDirs: () => [desktopDataDir, app.getPath("userData")],
 	ready: ensureShellEnv,
@@ -4803,7 +4809,7 @@ async function handleCloudDeepLinkAndFocus(url: string): Promise<void> {
 				await createWindow();
 			} catch (error) {
 				// With no shell to take it, the link opens in its own window.
-				console.error("AO: could not reopen the window for a shared artifact", error);
+				console.error("Delegient: could not reopen the window for a shared artifact", error);
 				openSharedArtifact(artifact);
 				return;
 			}
@@ -4952,9 +4958,9 @@ function initAutoUpdates(): void {
 	void ensureUpdatePrefs(stateDir).then(() => startAutoUpdates(stateDir));
 }
 
-// Resolve the bundle path `ao start` will later `open` and stat as a usable app.
-// On macOS process.execPath is .../Agent Orchestrator.app/Contents/MacOS/<exe>;
-// the thing `ao start` opens is the enclosing `.app` directory, so walk up three
+// Resolve the bundle path `delegient start` will later `open` and stat as a usable app.
+// On macOS process.execPath is .../Delegient.app/Contents/MacOS/<exe>;
+// the thing `delegient start` opens is the enclosing `.app` directory, so walk up three
 // levels (MacOS -> Contents -> .app). app.getAppPath() is WRONG here: it returns
 // the app.asar archive path inside the bundle, not the bundle itself.
 // On win32/linux there is no .app wrapper, so record execPath; a richer
@@ -4966,7 +4972,7 @@ function resolveBundlePath(): string {
 	return process.execPath;
 }
 
-// `ao start` opens the app with `--installed-via=<value>` so the app can record
+// `delegient start` opens the app with `--installed-via=<value>` so the app can record
 // how it arrived on first marker creation. Parse it out of argv; absent => the
 // marker defaults installSource to "unknown".
 function parseInstalledVia(argv: string[]): string | undefined {
@@ -4974,18 +4980,18 @@ function parseInstalledVia(argv: string[]): string | undefined {
 	return flag ? flag.slice("--installed-via=".length) : undefined;
 }
 
-// Write ~/.ao/app-state.json so `ao start`'s resolveApp() can find this bundle
+// Write ~/.delegient/app-state.json so `delegient start`'s resolveApp() can find this bundle
 // (spec §7.1). The app is the sole writer (invariant 3) and writes every launch.
 // A failure here must NOT block startup, so the caller wraps this in try/catch;
 // we still surface it via the log.
 async function writeAppStateOnLaunch(): Promise<void> {
-	// Reuse the same ~/.ao resolution as running.json; the marker lives beside it
+	// Reuse the same ~/.delegient resolution as running.json; the marker lives beside it
 	// (the Go side computes its dir as dirname(RunFilePath)). runFilePath() returns
 	// null only when the home dir is unresolvable, in which case we cannot place
 	// the marker; the caller's try/catch logs it.
 	const runFile = runFilePath();
 	if (!runFile) {
-		throw new Error("cannot resolve ~/.ao run-file path; skipping app-state marker");
+		throw new Error("cannot resolve ~/.delegient run-file path; skipping app-state marker");
 	}
 	const stateDir = path.dirname(runFile);
 	await writeAppStateMarker({
@@ -5222,9 +5228,9 @@ app.whenReady().then(async () => {
 							buttons: ["Move old copies to Trash", "Not now"],
 							defaultId: 0,
 							cancelId: 1,
-							title: "Remove old Orchestrator copies",
+							title: "Remove old Delegient copies",
 							message: `Old copies of ${APP_DISPLAY_NAME} can replace your updated app.`,
-							detail: `${formatStaleAppCopies(copies)}\n\nMove these copies to Trash to prevent another downgrade. Your Orchestrator projects and sessions will not be removed.`,
+							detail: `${formatStaleAppCopies(copies)}\n\nMove these copies to Trash to prevent another downgrade. Your Delegient projects and sessions will not be removed.`,
 							noLink: true,
 						});
 						return result.response === 0;
@@ -5236,14 +5242,14 @@ app.whenReady().then(async () => {
 							buttons: ["OK"],
 							defaultId: 0,
 							title: "Some old copies could not be removed",
-							message: "Move these copies to Trash manually before launching Orchestrator again.",
+							message: "Move these copies to Trash manually before launching Delegient again.",
 							detail: paths.join("\n"),
 							noLink: true,
 						});
 					},
 				});
 			})
-			.catch((err) => console.warn("stale AO copy cleanup failed:", err));
+			.catch((err) => console.warn("stale Delegient copy cleanup failed:", err));
 	}
 	if (!daemonStartsWithWindow) void startDaemon();
 	initAutoUpdates();
@@ -5323,7 +5329,7 @@ app.on("before-quit", (event) => {
 			// handler still clean up an app-owned daemon.
 			agentQuitCleanupPromise = shutdownDaemonForDesktopQuit()
 				.catch((error) => {
-					console.error("AO: daemon shutdown on desktop quit failed; quitting anyway", error);
+					console.error("Delegient: daemon shutdown on desktop quit failed; quitting anyway", error);
 				})
 				.then(() => {
 					agentQuitCleanupComplete = true;
@@ -5351,8 +5357,8 @@ app.on("before-quit", (event) => {
 						method: "POST", headers: { "content-type": "application/json" },
 						body: JSON.stringify({ appRunId }), signal: AbortSignal.timeout(3000),
 					});
-					if (!response.ok) console.warn("AO: side chat cleanup on quit failed", response.status);
-				} catch (error) { console.warn("AO: side chat cleanup on quit failed", error); }
+					if (!response.ok) console.warn("Delegient: side chat cleanup on quit failed", response.status);
+				} catch (error) { console.warn("Delegient: side chat cleanup on quit failed", error); }
 				sideLaunchState = undefined;
 			};
 			const cleanup = Promise.all([
@@ -5391,7 +5397,7 @@ app.on("before-quit", (event) => {
 // When the link IS connected we do nothing here and rely on the OS closing the
 // fd on exit, which covers crash and SIGKILL uniformly.
 //
-// AO_KEEP_DAEMON opts out entirely: the daemon is deliberately spawned without a
+// DELEGIENT_KEEP_DAEMON opts out entirely: the daemon is deliberately spawned without a
 // supervisor link so it persists across app quit, so this orphan-cleanup kill
 // must be skipped — otherwise it would defeat the whole point on quit.
 process.on("exit", () => {

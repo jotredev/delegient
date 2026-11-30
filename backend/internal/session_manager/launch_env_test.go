@@ -10,7 +10,7 @@ import (
 )
 
 func TestRestoreAndFreshFallbackForwardRuntimeEnvironment(t *testing.T) {
-	env := map[string]string{"NATIVE_CONFIG_HOME": "/project/native-state", "AO_SESSION_ID": "mer-1"}
+	env := map[string]string{"NATIVE_CONFIG_HOME": "/project/native-state", "DELEGIENT_SESSION_ID": "mer-1"}
 	for _, nativeID := range []string{"native-1", ""} {
 		t.Run(nativeID, func(t *testing.T) {
 			agent := &recordingAgent{}

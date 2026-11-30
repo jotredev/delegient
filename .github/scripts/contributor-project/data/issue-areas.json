@@ -474,7 +474,7 @@
     "3626": {"area": "chat"},
     "3606": {"area": "desktop-ui"},
     "3581": {"area": "agent-harnesses", "area_reviewed_at": "2026-10-21", "routing_reason": "The Goose restore adapter omits arguments required by its native CLI."},
-    "3562": {"area": "daemon-process", "area_reviewed_at": "2026-10-21", "routing_reason": "Desktop and daemon subprocesses must resolve the bundled ao executable."},
+    "3562": {"area": "daemon-process", "area_reviewed_at": "2026-10-21", "routing_reason": "Desktop and daemon subprocesses must resolve the bundled delegient executable."},
     "3537": {"area": "daemon-process", "area_reviewed_at": "2026-10-21", "routing_reason": "Daemon death leaves worker processes running without their control plane."},
     "3528": {"area": "release-distribution"},
     "3516": {"area": "code-review"},

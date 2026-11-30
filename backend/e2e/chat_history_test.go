@@ -97,7 +97,7 @@ func TestChatRollbackMakesTheAgentForget(t *testing.T) {
 		func(s snapshot) bool { return terminal(s.Turns[len(s.Turns)-1].State) })
 	answer := strings.ToUpper(asked.assistantText())
 	if strings.Contains(answer, "ZEPHYRINE") {
-		t.Errorf("the agent still remembers a turn AO says was rolled back:\n%s", describe(asked))
+		t.Errorf("the agent still remembers a turn Delegient says was rolled back:\n%s", describe(asked))
 	}
 	if !strings.Contains(answer, "NO-SECRET") {
 		t.Errorf("the agent gave no clear answer after the rollback:\n%s", describe(asked))

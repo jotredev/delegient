@@ -1,7 +1,7 @@
 # Self-hosted remote hosts (experimental)
 
 Sessions stay on the machine that started them. Desktop and mobile are clients.
-AO account sign-in is required for desktop remote hosts; Cloud sandbox execution is separate.
+Delegient account sign-in is required for desktop remote hosts; Cloud sandbox execution is separate.
 
 ## Set up a VM
 
@@ -16,13 +16,13 @@ with `sudo`. Other Linux works too with glibc 2.34 or newer and `apt-get` or
    ssh -i /path/to/private-key USER@HOST_ADDRESS
    ```
 
-2. Install AO:
+2. Install Delegient:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash
    ```
 
-   This installs the prerequisites, the latest stable AO, a user service that
+   This installs the prerequisites, the latest stable Delegient, a user service that
    keeps running after you log out, and the tunnel. For the newest nightly
    instead, end the command with `bash -s -- --nightly`. On an image without
    curl, install it first (`sudo apt-get install -y curl` or
@@ -33,34 +33,34 @@ with `sudo`. Other Linux works too with glibc 2.34 or newer and `apt-get` or
    from the main branch instead (this takes several minutes):
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash -s -- --source-ref main
+   curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash -s -- --source-ref main
    ```
 
 3. Sign in. The installer ends with a sign-in link and a QR code. Open the link
    on any device, or scan the QR code with your phone, check that the page
-   shows the same code as the terminal, and sign in to your AO account. The
-   link expires after 5 minutes; run `~/.local/bin/ao remote-host link` for a
+   shows the same code as the terminal, and sign in to your Delegient account. The
+   link expires after 5 minutes; run `~/.local/bin/delegient remote-host link` for a
    new one. Press Ctrl-C to skip signing in; the installer then prints the
    address and a one-time pairing code for pairing by hand.
 
 4. Check on the VM:
 
    ```bash
-   ~/.local/bin/ao remote-host status
+   ~/.local/bin/delegient remote-host status
    ```
 
    It shows `Fixed address: it stays the same after restarts.` and an
    `https://h-….useao.dev` address. To pair a device by hand, run
-   `~/.local/bin/ao remote-host pair` for a one-time code.
+   `~/.local/bin/delegient remote-host pair` for a one-time code.
 
-5. On your laptop or phone, sign in to the same AO account. The VM appears
+5. On your laptop or phone, sign in to the same Delegient account. The VM appears
    within about 30 seconds, under the VM's hostname. The desktop app looks for
    new machines only while its window is open.
 
 The VM uses your sign-in once, to add itself to your account; it does not keep
 it. Re-run the install command to upgrade without deleting sessions; a
 linked VM stays linked and skips the sign-in. The
-installer uses `~/.ao/host`; it does not copy agent or GitHub credentials from
+installer uses `~/.delegient/host`; it does not copy agent or GitHub credentials from
 your laptop.
 
 Use the same channel on the VM and your desktop: stable with stable, nightly
@@ -76,17 +76,17 @@ read its output with
 `journalctl --user -u ao-self-hosted-update.service --no-pager`. On a Mac
 installed with the setup script it runs as the
 `dev.aoagents.self-hosted-update` launchd job and logs to
-`~/.ao/host/logs/update.log`. A remote Mac running the Orchestrator desktop
+`~/.delegient/host/logs/update.log`. A remote Mac running the Delegient desktop
 app updates after you confirm: your desktop first asks that Mac which version
 its own update channel installs and names it in the confirm, then the app there
 downloads the update, closes and relaunches. It refuses while a chat there has
-an unsent message that Orchestrator couldn't save, or files still attaching to
+an unsent message that Delegient couldn't save, or files still attaching to
 one, so the relaunch doesn't lose them. Auto update updates these computers
 too, without the confirm.
 A host on a release from before desktop updates has to be updated by hand
-once. A release without `ao remote-host link` prints an address and password
+once. A release without `delegient remote-host link` prints an address and password
 instead of the sign-in link; pair it by hand, or install nightly. A release without
-`ao remote-host pair` prints the pairing password where a newer one prints a
+`delegient remote-host pair` prints the pairing password where a newer one prints a
 pairing code.
 
 ### Other install options
@@ -94,14 +94,14 @@ pairing code.
 **Nightly** (the newest published nightly; experimental):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash -s -- --nightly
+curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash -s -- --nightly
 ```
 
 **An unreleased branch** (builds from that branch): replace both
 `codex/your-pr-branch` with the branch name published on GitHub.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/codex/your-pr-branch/scripts/bootstrap-self-hosted.sh | bash -s -- --source-ref codex/your-pr-branch
+curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/codex/your-pr-branch/scripts/bootstrap-self-hosted.sh | bash -s -- --source-ref codex/your-pr-branch
 ```
 
 **A trusted LAN/VPN** instead of the tunnel: append `--lan` to the script
@@ -112,7 +112,7 @@ by hand; never expose the port publicly. The VM must stay powered on.
 
 An agent that runs commands over SSH has no terminal, so the installer skips
 the sign-in step and prints pairing details instead. The sign-in link needs
-the user, and `ao remote-host link` waits up to 5 minutes for them, so run it
+the user, and `delegient remote-host link` waits up to 5 minutes for them, so run it
 in the background and read its output.
 
 Check the machine first:
@@ -129,7 +129,7 @@ session.
 1. Install:
 
    ```bash
-   ssh USER@HOST 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash'
+   ssh USER@HOST 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash'
    ```
 
    For nightly, end it with `bash -s -- --nightly`.
@@ -141,7 +141,7 @@ session.
 2. Start the sign-in and read the link:
 
    ```bash
-   ssh USER@HOST 'nohup ~/.local/bin/ao remote-host link --no-qr > ~/.ao/link.log 2>&1 < /dev/null & sleep 5; cat ~/.ao/link.log'
+   ssh USER@HOST 'nohup ~/.local/bin/delegient remote-host link --no-qr > ~/.delegient/link.log 2>&1 < /dev/null & sleep 5; cat ~/.delegient/link.log'
    ```
 
    Add `--label "Name"` to choose the name devices show; the default is the
@@ -150,21 +150,21 @@ session.
 3. Give the user the `https://…/device?user_code=…` link and its code. Ask them
    to open it, check the code, and sign in within 5 minutes.
 
-4. When they confirm, run `ssh USER@HOST 'cat ~/.ao/link.log'` again. Success
+4. When they confirm, run `ssh USER@HOST 'cat ~/.delegient/link.log'` again. Success
    reads `Linked "<name>" to <email>.` (or `already linked`) followed by
    `Address: https://h-….useao.dev`. If it says the link expired, repeat
    step 2.
 
-5. Remove the log: `ssh USER@HOST 'rm -f ~/.ao/link.log'`.
+5. Remove the log: `ssh USER@HOST 'rm -f ~/.delegient/link.log'`.
 
 Then make the VM ready for work, as in [Use the VM](#use-the-vm). Over SSH,
-`~/.local/bin/ao agent ls --refresh` must show the user's coding agent installed
+`~/.local/bin/delegient agent ls --refresh` must show the user's coding agent installed
 and signed in (they do that in **Settings → Agents** with the VM selected), and
 `gh auth status` must show GitHub signed in (they run `gh auth login` and
 `gh auth setup-git` themselves). Then clone the project on the VM and add it
-with `~/.local/bin/ao project add`.
+with `~/.local/bin/delegient project add`.
 
-To check the host later, run `~/.local/bin/ao remote-host status`. It does
+To check the host later, run `~/.local/bin/delegient remote-host status`. It does
 not print the password unless you add `--show-password`.
 
 ## Pair and revoke devices
@@ -174,11 +174,11 @@ without touching the others.
 
 | Command | What it does |
 | --- | --- |
-| `ao remote-host pair` | Prints the address and a pairing code. One device can use the code, within 10 minutes. |
-| `ao remote-host devices` | Lists the devices that can reach the host. Devices signed in to the linked account share one token and show as one row. |
-| `ao remote-host devices revoke <ID>` | Revokes one device and closes its connections. |
-| `ao remote-host devices revoke --all` | Revokes every device, rotates the pairing password, and unlinks the account. |
-| `ao remote-host require-device-credentials on` | Stops accepting the pairing password. Turn it on once `devices` shows no row with `pairing password`. |
+| `delegient remote-host pair` | Prints the address and a pairing code. One device can use the code, within 10 minutes. |
+| `delegient remote-host devices` | Lists the devices that can reach the host. Devices signed in to the linked account share one token and show as one row. |
+| `delegient remote-host devices revoke <ID>` | Revokes one device and closes its connections. |
+| `delegient remote-host devices revoke --all` | Revokes every device, rotates the pairing password, and unlinks the account. |
+| `delegient remote-host require-device-credentials on` | Stops accepting the pairing password. Turn it on once `devices` shows no row with `pairing password`. |
 
 A device paired before pairing codes holds the pairing password. A current
 desktop or phone swaps it for its own token the next time it connects, and
@@ -189,9 +189,9 @@ revoked device that still holds it can pair again until then.
 ## Use the VM
 
 To link a VM that is already installed, or to move it to another account, run
-`~/.local/bin/ao remote-host link` on the VM and sign in as above.
+`~/.local/bin/delegient remote-host link` on the VM and sign in as above.
 
-For private Git clones, pushes, or PRs, authenticate on the VM as the AO user:
+For private Git clones, pushes, or PRs, authenticate on the VM as the Delegient user:
 
 ```bash
 gh auth login
@@ -201,18 +201,18 @@ gh auth status
 
 Pairing does not copy GitHub credentials from your laptop.
 
-1. Link the VM with `ao remote-host link` as above. To pair by hand instead,
-   sign in to AO on one laptop and in **Settings → Remote hosts → Add host**
+1. Link the VM with `delegient remote-host link` as above. To pair by hand instead,
+   sign in to Delegient on one laptop and in **Settings → Remote hosts → Add host**
    enter the VM's name, exact `Address:` and the code from
-   `ao remote-host pair`; or sign in on mobile
+   `delegient remote-host pair`; or sign in on mobile
    under **Settings → Account** and pair it once under **Settings → Machines**.
-2. Sign in to the same AO account on your other laptops and phones. Hosts,
+2. Sign in to the same Delegient account on your other laptops and phones. Hosts,
    projects, and sessions load automatically. A running client may take up to
    30 seconds to find a newly linked host.
 3. Use **Projects +** to clone or import a project on the VM. In desktop
    **Settings → Agents**, select the VM to install/sign in to an agent there.
 
-The host publishes a changed quick-tunnel address to AO Cloud automatically.
+The host publishes a changed quick-tunnel address to Delegient Cloud automatically.
 Desktop connections saved before account linking keep their own credential
 and are not attributed to whichever account signs in next. Re-pair
 only if you want to replace that local credential with an account-scoped one.
@@ -221,23 +221,23 @@ only if you want to replace that local credential with an account-scoped one.
 
 | Symptom | Check |
 | --- | --- |
-| Not listed on the laptop | Open the AO window: the desktop looks for new machines only while it is visible. Sign in to the same AO account as the VM. On the VM, `remote-host status` shows `Fixed address`. |
+| Not listed on the laptop | Open the Delegient window: the desktop looks for new machines only while it is visible. Sign in to the same Delegient account as the VM. On the VM, `remote-host status` shows `Fixed address`. |
 | Listed but does not connect, after you paired it by hand | That desktop keeps the credential it paired with. If the VM revoked it or its password changed since, remove the host in **Settings → Remote hosts**; it comes back with the account's credential within 30 seconds. |
-| The sign-in link expired | Run `~/.local/bin/ao remote-host link` again. |
-| No sign-in link at the end of the install | You ran it without a terminal, pressed Ctrl-C, or used `--lan`. Run `~/.local/bin/ao remote-host link`; on a `--lan` machine this adds a Cloudflare tunnel next to the LAN listener. A release without `link` needs an update, or nightly. |
+| The sign-in link expired | Run `~/.local/bin/delegient remote-host link` again. |
+| No sign-in link at the end of the install | You ran it without a terminal, pressed Ctrl-C, or used `--lan`. Run `~/.local/bin/delegient remote-host link`; on a `--lan` machine this adds a Cloudflare tunnel next to the LAN listener. A release without `link` needs an update, or nightly. |
 
 ## Status and other hosts
 
-On the host, use `~/.local/bin/ao status` for daemon status,
+On the host, use `~/.local/bin/delegient status` for daemon status,
 `systemctl --user status ao-self-hosted.service --no-pager` for the service,
 or `journalctl --user -u ao-self-hosted.service -n 100 --no-pager` for logs.
-Run `~/.local/bin/ao remote-host disable` to stop remote access.
+Run `~/.local/bin/delegient remote-host disable` to stop remote access.
 
 For macOS or another service manager, use the
 [lower-level installer](../scripts/setup-self-hosted.sh); pass `--nightly` to
 select the nightly channel. On macOS it installs
 a LaunchAgent that runs only while the user is logged in; for a container,
-use `--install-only` and supervise `ao daemon` yourself. Windows is not a
+use `--install-only` and supervise `delegient daemon` yourself. Windows is not a
 native host. Projects still need their own build dependencies on the host.
 
 Removing a saved connection on desktop/mobile does not stop the host or its
@@ -245,15 +245,15 @@ sessions.
 
 ## Security and limits
 
-- AO's unauthenticated listener stays on `127.0.0.1`. The opt-in remote
+- Delegient's unauthenticated listener stays on `127.0.0.1`. The opt-in remote
   endpoint requires a credential: a device's own token, the linked account's
   token, or the pairing password until `require-device-credentials` is on.
   `--lan` is plain HTTP, so use only a trusted LAN/VPN and never expose its
   port publicly.
-- AO sign-in gates desktop discovery, not the VM's direct pairing endpoint.
-  Pairing on one device issues a separate 256-bit host credential that AO Cloud
+- Delegient sign-in gates desktop discovery, not the VM's direct pairing endpoint.
+  Pairing on one device issues a separate 256-bit host credential that Delegient Cloud
   stores encrypted and shares only with the signed-in account's devices. The
-  original VM password is not uploaded. AO Cloud and signed-in devices can use
+  original VM password is not uploaded. Delegient Cloud and signed-in devices can use
   the scoped credential to reach the VM; removing a saved host from an account
   does not invalidate a credential already imported on another device until it
   syncs. Pairing the VM to another account rotates the scoped credential.
@@ -262,10 +262,10 @@ sessions.
   device signed in to the account holds the same scoped credential, so one of
   them cannot be revoked alone; sign it out of the account.
 - Host-ID checks prevent connecting to the wrong host, but not an active
-  network attacker or a copied AO data directory. Desktop credentials are stored
-  in `~/.ao/remotes.json` (or `AO_DATA_DIR/remotes.json`) with owner-only
+  network attacker or a copied Delegient data directory. Desktop credentials are stored
+  in `~/.delegient/remotes.json` (or `DELEGIENT_DATA_DIR/remotes.json`) with owner-only
   access, encrypted with the OS keychain where one is available.
 - Cloudflare terminates tunnel TLS and can see traffic. Quick tunnels have no
   uptime guarantee and change hostname on restart.
-- AO can edit host files; opening them in a client-side external editor needs
+- Delegient can edit host files; opening them in a client-side external editor needs
   a separate remote workspace connection.

@@ -11,8 +11,8 @@ import (
 
 const (
 	codexMaxCredentialBytes = 8 << 20
-	codexFileStagingPrefix  = ".ao-vault-stage-"
-	codexFileRemovalPrefix  = ".ao-vault-remove-"
+	codexFileStagingPrefix  = ".delegient-vault-stage-"
+	codexFileRemovalPrefix  = ".delegient-vault-remove-"
 	codexMaxRemovalCleanup  = 32
 )
 

@@ -42,25 +42,25 @@ const (
 	opencodePluginSentinel = "agent-orchestrator: managed opencode activity plugin"
 
 	// opencodeHookCommandPrefix identifies the hook commands AO owns. The
-	// embedded plugin shells `ao hooks opencode <event>`; this prefix is the
-	// shared contract with the (forthcoming) `ao hooks` CLI and is asserted by
+	// embedded plugin shells `delegient hooks opencode <event>`; this prefix is the
+	// shared contract with the (forthcoming) `delegient hooks` CLI and is asserted by
 	// tests so the plugin can't silently drift away from it.
-	opencodeHookCommandPrefix = "ao hooks opencode "
+	opencodeHookCommandPrefix = "delegient hooks opencode "
 
 	// opencodeSkillSubDir is where opencode discovers project skills
-	// (`.opencode/skills/<name>/SKILL.md`). AO materializes the using-ao skill
+	// (`.opencode/skills/<name>/SKILL.md`). AO materializes the using-delegient skill
 	// here so opencode's native `skill` tool can see it — the data-dir install
 	// alone is invisible to that discovery path.
 	opencodeSkillSubDir = "skills"
 
 	// opencodeSkillMarkerFile lives beside the skill directory (not inside it) so
-	// Materialize's RemoveAll of using-ao/ cannot erase ownership mid-install.
+	// Materialize's RemoveAll of using-delegient/ cannot erase ownership mid-install.
 	// Install overwrites and uninstall deletes only when this marker is present.
-	opencodeSkillMarkerFile = ".using-ao.ao-managed"
+	opencodeSkillMarkerFile = ".using-delegient.delegient-managed"
 
 	// opencodeSkillSentinel is written into the marker file. Keep it distinct
 	// from the plugin sentinel so ownership checks stay file-specific.
-	opencodeSkillSentinel = "agent-orchestrator: managed opencode using-ao skill"
+	opencodeSkillSentinel = "agent-orchestrator: managed opencode using-delegient skill"
 )
 
 // opencodePluginSource is the AO-managed opencode plugin, embedded so it ships
@@ -74,12 +74,12 @@ var opencodePluginSource string
 
 // opencodeManagedEvents are the normalized activity events the embedded plugin
 // reports. They are defined here (not parsed from the file) so tests can
-// assert the plugin wires every one via the `ao hooks opencode <event>` command.
+// assert the plugin wires every one via the `delegient hooks opencode <event>` command.
 var opencodeManagedEvents = []string{"session-start", "user-prompt-submit", "active", "stop", "permission-blocked", "permission-resolved"}
 
 // GetAgentHooks installs AO's opencode activity plugin into the worktree-local
-// .opencode/plugins/ directory, and materializes the using-ao skill into
-// .opencode/skills/using-ao/ so opencode's native `skill` tool can discover it.
+// .opencode/plugins/ directory, and materializes the using-delegient skill into
+// .opencode/skills/using-delegient/ so opencode's native `skill` tool can discover it.
 // Unlike Claude Code and Codex, opencode has no native command-hook config to
 // merge into; its only lifecycle-extensibility surface is a JS/TS plugin. AO
 // therefore writes a dedicated, AO-owned plugin file. The write is atomic and
@@ -106,7 +106,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 			return fmt.Errorf("opencode.GetAgentHooks: %w", err)
 		}
 		if !managed {
-			return fmt.Errorf("opencode.GetAgentHooks: refusing to overwrite non-Orchestrator file at %s — move it so Orchestrator can install its plugin", pluginPath)
+			return fmt.Errorf("opencode.GetAgentHooks: refusing to overwrite non-Delegient file at %s — move it so Delegient can install its plugin", pluginPath)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("opencode.GetAgentHooks: stat plugin: %w", err)
@@ -209,7 +209,7 @@ func hasDependencyStub(dir string) bool {
 	return err == nil && len(modules) == 0
 }
 
-// UninstallHooks removes AO's opencode plugin and the AO-managed using-ao skill
+// UninstallHooks removes AO's opencode plugin and the AO-managed using-delegient skill
 // from the workspace-local .opencode/ tree. It deletes the plugin only when it
 // carries the AO sentinel, and the skill directory only when the AO marker is
 // present, so user files that happen to share those paths are left in place. A
@@ -275,21 +275,21 @@ func opencodeSkillMarkerPath(workspacePath string) string {
 	return filepath.Join(SkillsDir(workspacePath), opencodeSkillMarkerFile)
 }
 
-// InstallUsingAOSkill materializes the embedded shared using-ao skill into
-// .opencode/skills/using-ao/. It refuses to overwrite a same-named directory
+// InstallUsingAOSkill materializes the embedded shared using-delegient skill into
+// .opencode/skills/using-delegient/. It refuses to overwrite a same-named directory
 // that is not AO-managed.
 func InstallUsingAOSkill(workspacePath string) error {
 	skillDir := opencodeSkillDir(workspacePath)
 	if info, err := os.Stat(skillDir); err == nil {
 		if !info.IsDir() {
-			return fmt.Errorf("refusing to overwrite non-directory at %s — move it so Orchestrator can install using-ao", skillDir)
+			return fmt.Errorf("refusing to overwrite non-directory at %s — move it so Delegient can install using-delegient", skillDir)
 		}
 		managed, err := isAOManagedSkill(workspacePath)
 		if err != nil {
 			return err
 		}
 		if !managed {
-			return fmt.Errorf("refusing to overwrite non-Orchestrator skill at %s — move it so Orchestrator can install using-ao", skillDir)
+			return fmt.Errorf("refusing to overwrite non-Delegient skill at %s — move it so Delegient can install using-delegient", skillDir)
 		}
 	} else if !errors.Is(err, os.ErrNotExist) {
 		return fmt.Errorf("stat skill dir: %w", err)
@@ -299,13 +299,13 @@ func InstallUsingAOSkill(workspacePath string) error {
 	if err := os.MkdirAll(skillsParent, 0o750); err != nil {
 		return fmt.Errorf("create skills dir: %w", err)
 	}
-	// Write ownership before Materialize clobbers using-ao/, so a crash mid-tree
+	// Write ownership before Materialize clobbers using-delegient/, so a crash mid-tree
 	// write leaves a marker that allows the next install attempt to recover.
 	if err := hookutil.AtomicWriteFile(opencodeSkillMarkerPath(workspacePath), []byte(opencodeSkillSentinel+"\n"), 0o600); err != nil {
 		return fmt.Errorf("write skill marker: %w", err)
 	}
 	if err := skillassets.Materialize(skillDir); err != nil {
-		return fmt.Errorf("materialize using-ao skill: %w", err)
+		return fmt.Errorf("materialize using-delegient skill: %w", err)
 	}
 	if err := ensureSkillTreeGitignored(skillDir); err != nil {
 		return fmt.Errorf("skill gitignore: %w", err)

@@ -41,7 +41,7 @@ func TestScrubRemovesSecretsAndPromptLikeText(t *testing.T) {
 		"single-quoted value":     {"api_key: 'two secret words' then ok", "secret words", "api_key: [redacted] then ok"},
 		"opaque":                  {"id 0123456789abcdef0123456789abcdef01 unknown", "0123456789abcdef0123456789abcdef01", "[opaque]"},
 		"quoted text":             {`parse "please refactor the billing module and add tests" failed`, "billing module", `"[text]"`},
-		"home":                    {"open /home/alice/.ao/data/state.db: denied", "/home/alice", "~/.ao/data/state.db"},
+		"home":                    {"open /home/alice/.delegient/data/state.db: denied", "/home/alice", "~/.delegient/data/state.db"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -148,7 +148,7 @@ func TestRecordRefusesSymlinkedLog(t *testing.T) {
 
 // A fatal panic in a child process must leave its traceback in the crash file.
 func TestCrashOutputCapturesFatalPanic(t *testing.T) {
-	if dir := os.Getenv("AO_LIFECYCLELOG_CRASH_CHILD"); dir != "" {
+	if dir := os.Getenv("DELEGIENT_LIFECYCLELOG_CRASH_CHILD"); dir != "" {
 		if err := Open(dir, "v").InstallCrashOutput(); err != nil {
 			t.Fatalf("install: %v", err)
 		}
@@ -158,7 +158,7 @@ func TestCrashOutputCapturesFatalPanic(t *testing.T) {
 	}
 	dir := t.TempDir()
 	cmd := exec.Command(os.Args[0], "-test.run=^TestCrashOutputCapturesFatalPanic$")
-	cmd.Env = append(os.Environ(), "AO_LIFECYCLELOG_CRASH_CHILD="+dir)
+	cmd.Env = append(os.Environ(), "DELEGIENT_LIFECYCLELOG_CRASH_CHILD="+dir)
 	if err := cmd.Run(); err == nil {
 		t.Fatal("child did not crash")
 	}

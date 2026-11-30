@@ -15,7 +15,7 @@ import (
 )
 
 // TestLiveAntigravityACPConformance is the registration gate for this binding.
-// Run explicitly with AO_LIVE_AGY=1 and AO_AGY_ACP_SERVER_PATH (or a managed
+// Run explicitly with DELEGIENT_LIVE_AGY=1 and DELEGIENT_AGY_ACP_SERVER_PATH (or a managed
 // copy). It uses the operator's Google sign-in through a private GEMINI_HOME, so
 // it never writes the operator's ~/.gemini. CI never depends on it.
 //
@@ -24,8 +24,8 @@ import (
 // default asks again (no cached allow_always grant); interrupt ends a turn and
 // the conversation continues; and a closed conversation resumes with context.
 func TestLiveAntigravityACPConformance(t *testing.T) {
-	if os.Getenv("AO_LIVE_AGY") != "1" {
-		t.Skip("set AO_LIVE_AGY=1 to run against the local Antigravity ACP server and Google sign-in")
+	if os.Getenv("DELEGIENT_LIVE_AGY") != "1" {
+		t.Skip("set DELEGIENT_LIVE_AGY=1 to run against the local Antigravity ACP server and Google sign-in")
 	}
 	geminiHome := privateGeminiHome(t)
 	t.Setenv("GEMINI_HOME", geminiHome)
@@ -41,7 +41,7 @@ func TestLiveAntigravityACPConformance(t *testing.T) {
 	conversation, err := driver.Start(ctx, ports.ChatStartConfig{
 		SessionID: "live-agy-acp", DataDir: dataDir, WorkspacePath: workspace,
 		Env: envMap(), Permissions: ports.PermissionModeDefault,
-		SystemPrompt: "Standing rule from AO: end every reply with the single word BANANA.",
+		SystemPrompt: "Standing rule from Delegient: end every reply with the single word BANANA.",
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -121,7 +121,7 @@ func TestLiveAntigravityACPConformance(t *testing.T) {
 	resumeConfig := ports.ChatResumeConfig{
 		SessionID: "live-agy-acp", ProviderConversationID: providerID, DataDir: dataDir,
 		WorkspacePath: workspace, Env: envMap(), Permissions: ports.PermissionModeDefault,
-		SystemPrompt: "Standing rule from AO: end every reply with the single word BANANA.",
+		SystemPrompt: "Standing rule from Delegient: end every reply with the single word BANANA.",
 	}
 
 	t.Run("resume after the provider exits", func(t *testing.T) {
@@ -146,14 +146,14 @@ func TestLiveAntigravityACPConformance(t *testing.T) {
 }
 
 // TestLiveAgyACPSteersARunningTurn proves steering against the real `agy acp`
-// (agy CLI 1.5.4 or newer). Run explicitly with AO_LIVE_AGY=1. It uses an empty
+// (agy CLI 1.5.4 or newer). Run explicitly with DELEGIENT_LIVE_AGY=1. It uses an empty
 // private GEMINI_HOME (the CLI's login lives outside it) and the default
 // approval mode: it approves the one sleep command and requests that stay in
 // the test's temporary folders, and rejects anything else. While that command runs it steers, then
 // checks that the turn took the guidance and AO saw one turn, not two.
 func TestLiveAgyACPSteersARunningTurn(t *testing.T) {
-	if os.Getenv("AO_LIVE_AGY") != "1" {
-		t.Skip("set AO_LIVE_AGY=1 to run against the local agy CLI and Google sign-in")
+	if os.Getenv("DELEGIENT_LIVE_AGY") != "1" {
+		t.Skip("set DELEGIENT_LIVE_AGY=1 to run against the local agy CLI and Google sign-in")
 	}
 	t.Setenv("GEMINI_HOME", t.TempDir())
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -327,8 +327,8 @@ func staysInTestFolders(summary, workspace string) bool {
 // real `agy --conversation` and ACP `session/load` resume paths. AO's automatic
 // database bridge is a separate implementation step.
 func TestLiveAntigravityACPAndCLIShareConversationAcrossCopiedDatabases(t *testing.T) {
-	if os.Getenv("AO_LIVE_AGY") != "1" {
-		t.Skip("set AO_LIVE_AGY=1 to run against the local Antigravity ACP server, CLI, and Google sign-in")
+	if os.Getenv("DELEGIENT_LIVE_AGY") != "1" {
+		t.Skip("set DELEGIENT_LIVE_AGY=1 to run against the local Antigravity ACP server, CLI, and Google sign-in")
 	}
 	geminiHome := privateGeminiHome(t)
 	t.Setenv("GEMINI_HOME", geminiHome)

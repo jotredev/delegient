@@ -72,9 +72,9 @@ func newBrowserCommand(ctx *commandContext) *cobra.Command {
 	var jsonOutput bool
 	cmd := &cobra.Command{
 		Use:   "browser",
-		Short: "Inspect and control this Orchestrator-managed session's shared desktop browser",
+		Short: "Inspect and control this Delegient-managed session's shared desktop browser",
 		Long: "Inspect and control the target-isolated browser owned by the current\n" +
-			"Orchestrator-managed session.\n\n" +
+			"Delegient-managed session.\n\n" +
 			"The desktop app must be open. Commands operate the same live page the user sees,\n" +
 			"including while the Browser panel is hidden.",
 		Args: noArgs,
@@ -285,12 +285,12 @@ func newBrowserCommand(ctx *commandContext) *cobra.Command {
 		Use:   "fill-secret <ref>",
 		Short: "Type a saved credential into a field without revealing it",
 		Long: "Type a saved credential's username, password, or current TOTP code into\n" +
-			"the field at <ref>. Orchestrator types it into the page itself after checking\n" +
+			"the field at <ref>. Delegient types it into the page itself after checking\n" +
 			"the page origin; you only ever see ••••. The user approves the first use per site.",
 		Args: exactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if strings.TrimSpace(secretItem) == "" {
-				return usageError{errors.New("--item is required; run `ao browser login` to list matching credentials")}
+				return usageError{errors.New("--item is required; run `delegient browser login` to list matching credentials")}
 			}
 			field := strings.ToLower(strings.TrimSpace(secretField))
 			if secretTOTP {
@@ -747,13 +747,13 @@ func rangeArgs(minimum, maximum int) cobra.PositionalArgs {
 }
 
 func currentBrowserIdentity() (string, string, error) {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", "", usageError{errors.New("ao browser must run inside an Orchestrator-managed session (AO_SESSION_ID is not set)")}
+		return "", "", usageError{errors.New("delegient browser must run inside a Delegient-managed session (DELEGIENT_SESSION_ID is not set)")}
 	}
-	capability := strings.TrimSpace(os.Getenv("AO_BROWSER_CAPABILITY"))
+	capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY"))
 	if capability == "" {
-		return "", "", usageError{errors.New("ao browser requires the owning session capability (AO_BROWSER_CAPABILITY is not set)")}
+		return "", "", usageError{errors.New("delegient browser requires the owning session capability (DELEGIENT_BROWSER_CAPABILITY is not set)")}
 	}
 	return sessionID, capability, nil
 }
@@ -843,7 +843,7 @@ func withApprovalHint(stderr io.Writer, run func() error) error {
 		defer close(finished)
 		select {
 		case <-time.After(approvalHintDelay):
-			_, _ = fmt.Fprintln(stderr, "ao browser: still waiting. If this action pays, sends, posts, or deletes, it is waiting for the user's approval in Orchestrator (up to "+approval.BrowserWaitTimeout.String()+"; no answer means deny).")
+			_, _ = fmt.Fprintln(stderr, "delegient browser: still waiting. If this action pays, sends, posts, or deletes, it is waiting for the user's approval in Delegient (up to "+approval.BrowserWaitTimeout.String()+"; no answer means deny).")
 		case <-done:
 		}
 	}()
@@ -1281,7 +1281,7 @@ func writeBrowserCredentialResult(cmd *cobra.Command, action string, result map[
 			username, _ := candidate["username"].(string)
 			fmt.Fprintf(&output, "  %s\t%s\t%s\n", id, label, username)
 		}
-		output.WriteString("Run `ao browser login --item <id>`.")
+		output.WriteString("Run `delegient browser login --item <id>`.")
 		_, err := fmt.Fprintln(cmd.OutOrStdout(), browserUntrustedText(output.String()))
 		return err
 	}

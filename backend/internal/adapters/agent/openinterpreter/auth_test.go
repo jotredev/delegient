@@ -18,7 +18,7 @@ func TestAuthStatusSelectedCustomProvider(t *testing.T) {
 	}
 	const configured = `model_provider = "custom"
 [model_providers.custom]
-env_key = "AO_INTERPRETER_TEST_KEY"
+env_key = "DELEGIENT_INTERPRETER_TEST_KEY"
 `
 	for _, tc := range []struct {
 		name   string
@@ -37,23 +37,23 @@ env_key = "AO_INTERPRETER_TEST_KEY"
 		{"reserved Bedrock runtime override", strings.ReplaceAll(configured, "custom", "amazon-bedrock-runtime"), "fixture-key", "", ports.AgentAuthStatusUnknown},
 		{"unrelated credential", `model_provider = "other"
 [model_providers.custom]
-env_key = "AO_INTERPRETER_TEST_KEY"
+env_key = "DELEGIENT_INTERPRETER_TEST_KEY"
 [model_providers.other]
-env_key = "AO_INTERPRETER_MISSING_TEST_KEY"
+env_key = "DELEGIENT_INTERPRETER_MISSING_TEST_KEY"
 `, "fixture-key", "", ports.AgentAuthStatusUnknown},
 		{"no explicit selection", `[model_providers.custom]
-env_key = "AO_INTERPRETER_TEST_KEY"
+env_key = "DELEGIENT_INTERPRETER_TEST_KEY"
 `, "fixture-key", "", ports.AgentAuthStatusUnknown},
 		{"selected provider absent", `model_provider = "missing"
 [model_providers.custom]
-env_key = "AO_INTERPRETER_TEST_KEY"
+env_key = "DELEGIENT_INTERPRETER_TEST_KEY"
 `, "fixture-key", "", ports.AgentAuthStatusUnknown},
 		{"no env key", `model_provider = "custom"
 [model_providers.custom]
 base_url = "https://example.invalid/v1"
 `, "fixture-key", "", ports.AgentAuthStatusUnknown},
 		{"provider name is exact", strings.Replace(configured, `model_provider = "custom"`, `model_provider = " custom "`, 1), "fixture-key", "", ports.AgentAuthStatusUnknown},
-		{"env name is exact", strings.Replace(configured, `"AO_INTERPRETER_TEST_KEY"`, `" AO_INTERPRETER_TEST_KEY "`, 1), "fixture-key", "", ports.AgentAuthStatusUnknown},
+		{"env name is exact", strings.Replace(configured, `"DELEGIENT_INTERPRETER_TEST_KEY"`, `" DELEGIENT_INTERPRETER_TEST_KEY "`, 1), "fixture-key", "", ports.AgentAuthStatusUnknown},
 		{"named profile ambiguous", "profile = \"other\"\n" + configured + "\n[profiles.other]\nmodel_provider = \"other\"\n", "fixture-key", "", ports.AgentAuthStatusUnknown},
 		{"malformed config", configured + "malformed = [", "fixture-key", "", ports.AgentAuthStatusUnknown},
 		{"oversized config", configured + "#" + strings.Repeat("x", 1<<20), "fixture-key", "", ports.AgentAuthStatusUnknown},
@@ -64,9 +64,9 @@ base_url = "https://example.invalid/v1"
 			home := t.TempDir()
 			t.Setenv("HOME", t.TempDir())
 			t.Setenv("INTERPRETER_HOME", home)
-			t.Setenv("AO_INTERPRETER_TEST_KEY", tc.key)
-			t.Setenv("AO_INTERPRETER_MISSING_TEST_KEY", "")
-			t.Setenv("AO_INTERPRETER_TEST_LOGIN", tc.login)
+			t.Setenv("DELEGIENT_INTERPRETER_TEST_KEY", tc.key)
+			t.Setenv("DELEGIENT_INTERPRETER_MISSING_TEST_KEY", "")
+			t.Setenv("DELEGIENT_INTERPRETER_TEST_LOGIN", tc.login)
 			for _, provider := range GeneratedProviders {
 				t.Setenv(provider.EnvKey, "")
 			}
@@ -76,7 +76,7 @@ base_url = "https://example.invalid/v1"
 				}
 			}
 			binary := filepath.Join(t.TempDir(), "interpreter")
-			script := "#!/bin/sh\n[ \"$1\" = login ] && [ \"$2\" = status ] || exit 2\nif [ -n \"$AO_INTERPRETER_TEST_LOGIN\" ]; then\n  printf '%s\\n' \"$AO_INTERPRETER_TEST_LOGIN\"\n  exit 0\nfi\nprintf 'Not logged in\\n'\nexit 1\n"
+			script := "#!/bin/sh\n[ \"$1\" = login ] && [ \"$2\" = status ] || exit 2\nif [ -n \"$DELEGIENT_INTERPRETER_TEST_LOGIN\" ]; then\n  printf '%s\\n' \"$DELEGIENT_INTERPRETER_TEST_LOGIN\"\n  exit 0\nfi\nprintf 'Not logged in\\n'\nexit 1\n"
 			if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {
 				t.Fatal(err)
 			}
@@ -101,7 +101,7 @@ func TestAuthStatusCustomProviderHonorsAuthEnvironmentOverride(t *testing.T) {
 	for _, provider := range GeneratedProviders {
 		t.Setenv(provider.EnvKey, "")
 	}
-	config := "model_provider = \"custom\"\n[model_providers.custom]\nenv_key = \"AO_INTERPRETER_TEST_KEY\"\n"
+	config := "model_provider = \"custom\"\n[model_providers.custom]\nenv_key = \"DELEGIENT_INTERPRETER_TEST_KEY\"\n"
 	if err := os.WriteFile(filepath.Join(home, "config.toml"), []byte(config), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -120,8 +120,8 @@ func TestAuthStatusCustomProviderHonorsAuthEnvironmentOverride(t *testing.T) {
 		{"override supplies the session key", "", "session-key", ports.AgentAuthStatusConfigured},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_INTERPRETER_TEST_KEY", tc.process)
-			ctx := ports.WithAuthEnvironment(context.Background(), map[string]string{"AO_INTERPRETER_TEST_KEY": tc.override})
+			t.Setenv("DELEGIENT_INTERPRETER_TEST_KEY", tc.process)
+			ctx := ports.WithAuthEnvironment(context.Background(), map[string]string{"DELEGIENT_INTERPRETER_TEST_KEY": tc.override})
 			if got, err := p.AuthStatus(ctx); err != nil || got != tc.want {
 				t.Fatalf("AuthStatus = %q, %v; want %q", got, err, tc.want)
 			}

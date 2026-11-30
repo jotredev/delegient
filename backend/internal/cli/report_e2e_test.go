@@ -38,7 +38,7 @@ func TestReportRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_SESSION_ID", string(session.ID))
+	t.Setenv("DELEGIENT_SESSION_ID", string(session.ID))
 
 	service := reportsvc.New(reportsvc.Deps{
 		Store: store,

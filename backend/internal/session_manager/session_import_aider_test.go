@@ -56,7 +56,7 @@ type aiderTransferredAgent struct {
 
 func (a *aiderTransferredAgent) PrepareImportedSession(ctx context.Context, r ports.ImportedSessionRelocation) (ports.NativeSessionRef, error) {
 	_, historyErr := os.Stat(filepath.Join(r.LaunchCWD, ".aider.chat.history.md"))
-	_, markerErr := os.Stat(filepath.Join(r.LaunchCWD, ".aider.chat.history.md.ao-import"))
+	_, markerErr := os.Stat(filepath.Join(r.LaunchCWD, ".aider.chat.history.md.delegient-import"))
 	a.sawTransferredHistory = historyErr == nil && errors.Is(markerErr, os.ErrNotExist)
 	return a.Plugin.PrepareImportedSession(ctx, r)
 }
@@ -288,7 +288,7 @@ func TestAiderRecoversPublishedHistoryAfterLostCheckpoint(t *testing.T) {
 				} else if err := os.WriteFile(path, []byte(original+"#### later source turn\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
-				proof := filepath.Join(workspace, ".aider.chat.history.md.ao-import.json")
+				proof := filepath.Join(workspace, ".aider.chat.history.md.delegient-import.json")
 				target := filepath.Join(workspace, ".aider.chat.history.md")
 				want := original
 				switch damage {

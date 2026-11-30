@@ -1,4 +1,4 @@
-// Executes `ao browser` actions in the user's Chrome. Every action is scoped
+// Executes `delegient browser` actions in the user's Chrome. Every action is scoped
 // to the session's AO tab group, gated by per-session consent and the site
 // policy, and returns the same result shapes as AO's Browser panel.
 
@@ -244,7 +244,7 @@ export class Executor {
 		const urls: string[] = [];
 		for (let id = frameId; id > 0; ) {
 			const frame = byId.get(id);
-			if (!frame) throw new BridgeError("FRAME_NOT_FOUND", "The selected frame is gone; select it again or use `ao browser frame main`");
+			if (!frame) throw new BridgeError("FRAME_NOT_FOUND", "The selected frame is gone; select it again or use `delegient browser frame main`");
 			urls.push(frame.url);
 			id = frame.parentFrameId;
 		}
@@ -269,7 +269,7 @@ export class Executor {
 	private async content(page: ActiveTab, ctx: Context, request: Record<string, unknown>, frameId = this.frameFor(ctx, page)): Promise<unknown> {
 		const dialog = this.deps.trusted.pendingDialog(page.tabId);
 		if (dialog) {
-			throw new BridgeError("BROWSER_DIALOG_OPEN", `A ${dialog.type} dialog is open; answer it with \`ao browser dialog accept|dismiss\``);
+			throw new BridgeError("BROWSER_DIALOG_OPEN", `A ${dialog.type} dialog is open; answer it with \`delegient browser dialog accept|dismiss\``);
 		}
 		// An approved Enter that opened a dialog could not be checked then:
 		// check it now, and report a held-back key instead of running on.
@@ -307,7 +307,7 @@ export class Executor {
 			try {
 				await this.deps.chrome.scripting.executeScript({ target: { tabId: page.tabId, frameIds: [frameId] }, files: ["content.js"] });
 			} catch (error) {
-				throw new BridgeError("BROWSER_PAGE_RESTRICTED", `Orchestrator cannot work on this page: ${error instanceof Error ? error.message : String(error)}`);
+				throw new BridgeError("BROWSER_PAGE_RESTRICTED", `Delegient cannot work on this page: ${error instanceof Error ? error.message : String(error)}`);
 			}
 			response = await send();
 		}
@@ -360,7 +360,7 @@ export class Executor {
 		const hidden = () =>
 			new BridgeError(
 				"BROWSER_TAB_HIDDEN",
-				`Screenshots on this site need the "${groupTitle(ctx.sessionId)}" window on screen, and Chrome is hiding it. Use \`ao browser snapshot\` instead of a screenshot`,
+				`Screenshots on this site need the "${groupTitle(ctx.sessionId)}" window on screen, and Chrome is hiding it. Use \`delegient browser snapshot\` instead of a screenshot`,
 			);
 		const window = await chrome.windows.get(page.tab.windowId).catch(() => undefined);
 		if (window?.state === "minimized") throw hidden();
@@ -489,7 +489,7 @@ export class Executor {
 			if (matches.length !== 1) {
 				throw new BridgeError(
 					"FRAME_NOT_FOUND",
-					matches.length === 0 ? "That frame has not loaded" : "Several frames load the same address; Orchestrator cannot tell them apart",
+					matches.length === 0 ? "That frame has not loaded" : "Several frames load the same address; Delegient cannot tell them apart",
 				);
 			}
 			const current = ctx.extras.frame && ctx.extras.frame.logicalTabId === page.logicalId ? ctx.extras.frame.chain : [];
@@ -547,7 +547,7 @@ export class Executor {
 			if (args.approvalBinding !== undefined && !(isRecord(args.approvalBinding) && typeof args.approvalBinding.ref === "string" && args.approvalBinding.ref !== "")) {
 				throw new BridgeError(
 					"BROWSER_TARGET_CHANGED",
-					"The user approved this action before Orchestrator could find the element it acts on. Take a new snapshot and try again.",
+					"The user approved this action before Delegient could find the element it acts on. Take a new snapshot and try again.",
 				);
 			}
 			const perform = async (candidate: ActCandidate, retried: boolean, beforeSnapshot: string) => {
@@ -886,7 +886,7 @@ export class Executor {
 				if (error instanceof BridgeError && error.code === "SCREENSHOT_TIMEOUT") {
 					throw new BridgeError(
 						"SCREENSHOT_UNAVAILABLE",
-						"Chrome has not painted the session's tab (its window is minimized); use `ao browser snapshot` instead of a screenshot",
+						"Chrome has not painted the session's tab (its window is minimized); use `delegient browser snapshot` instead of a screenshot",
 					);
 				}
 				throw error;
@@ -1052,7 +1052,7 @@ export class Executor {
 			}
 			let png = base64ToBytes(await this.captureTab(ctx, page));
 			if (annotate && items.length > 0) png = await annotatePng(png, items, dpr);
-			if (png.length > MAX_SCREENSHOT_BYTES) throw new BridgeError("SCREENSHOT_UNAVAILABLE", "Browser screenshot exceeded Orchestrator's size limit");
+			if (png.length > MAX_SCREENSHOT_BYTES) throw new BridgeError("SCREENSHOT_UNAVAILABLE", "Browser screenshot exceeded Delegient's size limit");
 			const { width, height } = pngSize(png);
 			return {
 				data: bytesToBase64(png),

@@ -1,6 +1,6 @@
 # Development guide
 
-How to set up, build, run, and test Agent Orchestrator locally.
+How to set up, build, run, and test Delegient locally.
 
 ## Prerequisites
 
@@ -14,19 +14,19 @@ How to set up, build, run, and test Agent Orchestrator locally.
 Additional runtime dependencies for the daemon:
 
 - **git** (for worktree creation and agent integration)
-- **A running agent CLI** (Claude Code, Codex, Aider, etc.). See [the installation
-  guide](https://docs.orchestrator.inc/installation).
+- **A running agent CLI** (Claude Code, Codex, Aider, etc.). See the installation
+  guide (`frontend/src/docs/content/installation.mdx`).
 
 For source terminal runs on macOS, install/configure tmux; packaged builds
 bundle it. New macOS/Linux sessions use detached native PTY hosts, while old
-handles and host-start fallback use tmux. `ao doctor` still checks tmux on both.
+handles and host-start fallback use tmux. `delegient doctor` still checks tmux on both.
 
 ## Project layout
 
 ```text
 agent-orchestrator/
   backend/              # Go daemon (Cobra CLI, HTTP API, services, storage)
-    cmd/ao/             # CLI entry point
+    cmd/delegient/             # CLI entry point
     internal/           # All library code
       cli/              # CLI command implementations
       httpd/            # HTTP controllers, apispec, middleware
@@ -47,7 +47,7 @@ agent-orchestrator/
 ## Getting the code
 
 ```bash
-git clone https://github.com/OrchestratorInc/agent-orchestrator.git
+git clone https://github.com/jotredev/delegient.git
 cd agent-orchestrator
 npm ci
 ```
@@ -111,10 +111,10 @@ go build ./...
 ```bash
 cd backend
 # Start the daemon (loopback HTTP server on 127.0.0.1)
-go run ./cmd/ao daemon
+go run ./cmd/delegient daemon
 ```
 
-The CLI is built with Cobra. From `backend/`, run `go run ./cmd/ao --help` for
+The CLI is built with Cobra. From `backend/`, run `go run ./cmd/delegient --help` for
 available commands.
 
 ### Run tests
@@ -165,8 +165,8 @@ npm ci                 # or: npm run dev:warm
 `npm run dev:warm` makes a fresh checkout launchable quickly. When another
 checkout already ran `npm ci` against the same `package-lock.json`, it clones
 that install (copy-on-write) instead of downloading again, then runs the
-`predev` build steps. Its caches live under `~/.ao/warm` and
-`~/.ao/build-cache`. See `AGENTS.md` for its flags.
+`predev` build steps. Its caches live under `~/.delegient/warm` and
+`~/.delegient/build-cache`. See `AGENTS.md` for its flags.
 
 ### Run in development mode
 
@@ -235,15 +235,15 @@ For CLI-only usage, open two terminals:
 
 ```bash
 cd backend
-go run ./cmd/ao daemon
+go run ./cmd/delegient daemon
 ```
 
 **Terminal 2: interact while the daemon is running.**
 
 ```bash
 cd backend
-go run ./cmd/ao status
-go run ./cmd/ao --help
+go run ./cmd/delegient status
+go run ./cmd/delegient --help
 ```
 
 ## Testing tips
@@ -282,7 +282,7 @@ go run ./cmd/ao --help
 | `npm run typecheck` has type errors   | API types out of sync   | Run `npm run api` from repo root to regenerate               |
 | `npm run dev` fails on native modules | Missing build tools     | Install Python + C++ build tools for `node-gyp`              |
 | `npm install` or `npm ci` fails       | Node.js version too old | `node --version`; must be 24+ (see prerequisites above) |
-| Blank window or crash on Linux        | Broken GPU driver stack | Start with `AO_DISABLE_GPU=1` to skip hardware acceleration  |
+| Blank window or crash on Linux        | Broken GPU driver stack | Start with `DELEGIENT_DISABLE_GPU=1` to skip hardware acceleration  |
 
 ### Code generation drift
 

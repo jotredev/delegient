@@ -74,7 +74,7 @@ func (s *Service) ReopenShellTerminal(ctx context.Context, in ReopenShellTermina
 		resumedHarness = resumeHarness(rec)
 		if resumedHarness == "" {
 			return ShellTerminal{}, apierr.Invalid("SHELL_TERMINAL_AGENT_NOT_RESUMABLE",
-				"No agent that Orchestrator can resume was seen in this terminal", nil)
+				"No agent that Delegient can resume was seen in this terminal", nil)
 		}
 	}
 

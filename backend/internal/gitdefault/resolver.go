@@ -17,7 +17,7 @@ const (
 	defaultGitBinary             = "git"
 	legacyDefaultBranch          = "main"
 	legacyInitialCommitSubject   = "initial commit"
-	legacyWorkspaceCommitSubject = "chore: initialize AO workspace root"
+	legacyWorkspaceCommitSubject = "chore: initialize Delegient workspace root"
 	// ManagedDefaultConfigKey records the branch AO selected when it initialized
 	// a repository itself. It is intentionally repo-local and is only consulted
 	// when the repository has no remote branches yet.
@@ -310,7 +310,7 @@ func (r *Resolver) resolveAOInitialized(ctx context.Context, repo string) (Resol
 		branch, ok = r.legacyAOInitializedBranch(ctx, repo)
 		if !ok {
 			return Resolution{}, unresolvedf(
-				"repository %q has no remote or Orchestrator-recorded default", repo,
+				"repository %q has no remote or Delegient-recorded default", repo,
 			)
 		}
 		if _, err := r.run(ctx, r.binary, "-C", repo, "config", "--local", ManagedDefaultConfigKey, branch); err != nil {
@@ -356,7 +356,7 @@ func (r *Resolver) legacyAOInitializedBranch(ctx context.Context, repo string) (
 		email := strings.TrimSpace(fields[1])
 		subject := strings.TrimSpace(fields[2])
 		if subject == legacyWorkspaceCommitSubject ||
-			(subject == legacyInitialCommitSubject && name == "Agent Orchestrator" && email == "ao@example.com") {
+			(subject == legacyInitialCommitSubject && name == "Delegient" && email == "ao@example.com") {
 			return legacyDefaultBranch, true
 		}
 	}

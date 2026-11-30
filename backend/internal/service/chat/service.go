@@ -3290,7 +3290,7 @@ func (s *Service) persistPickedSelection(id domain.SessionID, previous, next dom
 
 // RelayChatTurn delivers a message AO is carrying for someone else.
 //
-// Origin is automation, not human: `ao send` and an orchestrator writing to a
+// Origin is automation, not human: `delegient send` and an orchestrator writing to a
 // worker are AO acting on the user's instructions, and the timeline attributes
 // them so rather than passing them off as something the user typed here. The
 // distinction is durable and structural — a reader must not have to infer it
@@ -3559,7 +3559,7 @@ func copilotConfigOptionAllowed(configID string, value ports.ChatConfigOptionVal
 		return fmt.Errorf("%w: Copilot's allow_all follows the session's approval mode", ports.ErrChatConfigOptionInvalid)
 	}
 	if configID == "mode" && isCopilotAutopilot(value.Select) {
-		return fmt.Errorf("%w: Copilot Autopilot bypasses Orchestrator approvals; choose bypass permissions instead", ports.ErrChatConfigOptionInvalid)
+		return fmt.Errorf("%w: Copilot Autopilot bypasses Delegient approvals; choose bypass permissions instead", ports.ErrChatConfigOptionInvalid)
 	}
 	return nil
 }

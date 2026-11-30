@@ -555,7 +555,7 @@ func discoverCommandCatalog(ctx context.Context, agentID, binary, workingDir str
 	}
 	if spec.interruptOnCancel && !commandInterruptSupported {
 		// An error, not an empty success, so the service keeps cached models.
-		return base, errors.New("model discovery is unavailable on this platform because AO cannot stop the agent without leaving its profile locked")
+		return base, errors.New("model discovery is unavailable on this platform because Delegient cannot stop the agent without leaving its profile locked")
 	}
 	runCtx, cancel := context.WithTimeout(ctx, commandTimeout)
 	defer cancel()

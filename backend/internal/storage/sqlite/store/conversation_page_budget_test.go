@@ -40,7 +40,7 @@ func TestConversationPageSQLByteBudget(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dir, "ao.db"))+"?_pragma=busy_timeout(5000)")
+			db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dir, "delegient.db"))+"?_pragma=busy_timeout(5000)")
 			if err != nil {
 				t.Fatal(err)
 			}

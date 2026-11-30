@@ -803,7 +803,7 @@ func (b *BridgeService) SetKeepAwakeLid(on, lidClosed bool) (MobileStatusRespons
 		supported, _, reason := b.KeepAwake.LidStatus()
 		if !supported {
 			if reason == "isolated_data_dir" {
-				return MobileStatusResponse{}, errors.New("closed-lid wakefulness is disabled for custom or isolated AO_DATA_DIR directories; use the default ~/.ao/data directory to enable it")
+				return MobileStatusResponse{}, errors.New("closed-lid wakefulness is disabled for custom or isolated DELEGIENT_DATA_DIR directories; use the default ~/.delegient/data directory to enable it")
 			}
 			return MobileStatusResponse{}, errors.New("closed-lid wakefulness requires a supported Apple Silicon MacBook (macOS 13–27) and the desktop helper")
 		}
@@ -1332,7 +1332,7 @@ func (b *BridgeService) EnableTunnelOnly() (MobileStatusResponse, error) {
 	}
 	if b.LAN.Running() {
 		if !st.LoopbackOnly {
-			return MobileStatusResponse{}, errors.New("listener already exposed on LAN; run `ao remote-host disable` before tunnel-only setup")
+			return MobileStatusResponse{}, errors.New("listener already exposed on LAN; run `delegient remote-host disable` before tunnel-only setup")
 		}
 		if _, err := b.LAN.StartLoopback(b.LAN.BoundPort()); err != nil {
 			return MobileStatusResponse{}, err
@@ -1349,7 +1349,7 @@ func (b *BridgeService) EnableTunnelOnly() (MobileStatusResponse, error) {
 		return b.Status(), nil
 	}
 	if st.ServeCleanupPending || (st.Enabled && st.SecurePairing) {
-		return MobileStatusResponse{}, errors.New("tailscale Serve may still be active; inspect it and run `ao remote-host disable` before tunnel-only setup")
+		return MobileStatusResponse{}, errors.New("tailscale Serve may still be active; inspect it and run `delegient remote-host disable` before tunnel-only setup")
 	}
 	if st.SecurePairing {
 		// Disable already cleared AO's route. Forget only the saved preference;

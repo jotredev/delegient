@@ -113,17 +113,17 @@ func TestClaudeForkFailureLeavesSourceUntouched(t *testing.T) {
 }
 
 func TestClaudeProjectKey(t *testing.T) {
-	if got := claudeProjectKey("/Users/a/.ao/w_1"); got != "-Users-a--ao-w-1" {
+	if got := claudeProjectKey("/Users/a/.delegient/w_1"); got != "-Users-a--delegient-w-1" {
 		t.Fatalf("key = %q", got)
 	}
 }
 
-// TestClaudeForkRealSDK runs the bundled SDK. Set AO_TEST_CLAUDE_FORK_SESSION
-// to a Claude session file and AO_ACP_RUNTIME_DIR to an installed runtime.
+// TestClaudeForkRealSDK runs the bundled SDK. Set DELEGIENT_TEST_CLAUDE_FORK_SESSION
+// to a Claude session file and DELEGIENT_ACP_RUNTIME_DIR to an installed runtime.
 func TestClaudeForkRealSDK(t *testing.T) {
-	sessionFile := os.Getenv("AO_TEST_CLAUDE_FORK_SESSION")
-	if sessionFile == "" || os.Getenv("AO_ACP_RUNTIME_DIR") == "" {
-		t.Skip("set AO_TEST_CLAUDE_FORK_SESSION and AO_ACP_RUNTIME_DIR")
+	sessionFile := os.Getenv("DELEGIENT_TEST_CLAUDE_FORK_SESSION")
+	if sessionFile == "" || os.Getenv("DELEGIENT_ACP_RUNTIME_DIR") == "" {
+		t.Skip("set DELEGIENT_TEST_CLAUDE_FORK_SESSION and DELEGIENT_ACP_RUNTIME_DIR")
 	}
 	config, src, dst := realDir(t), realDir(t), realDir(t)
 	sourceID := strings.TrimSuffix(filepath.Base(sessionFile), ".jsonl")
@@ -206,9 +206,9 @@ func TestClaudeForkPassesTheCutPoint(t *testing.T) {
 // TestClaudeForkRealSDKAtOlderMessage cuts a real session after its first
 // assistant message. Opt-in, like TestClaudeForkRealSDK.
 func TestClaudeForkRealSDKAtOlderMessage(t *testing.T) {
-	sessionFile := os.Getenv("AO_TEST_CLAUDE_FORK_SESSION")
-	if sessionFile == "" || os.Getenv("AO_ACP_RUNTIME_DIR") == "" {
-		t.Skip("set AO_TEST_CLAUDE_FORK_SESSION and AO_ACP_RUNTIME_DIR")
+	sessionFile := os.Getenv("DELEGIENT_TEST_CLAUDE_FORK_SESSION")
+	if sessionFile == "" || os.Getenv("DELEGIENT_ACP_RUNTIME_DIR") == "" {
+		t.Skip("set DELEGIENT_TEST_CLAUDE_FORK_SESSION and DELEGIENT_ACP_RUNTIME_DIR")
 	}
 	body, err := os.ReadFile(sessionFile)
 	if err != nil {

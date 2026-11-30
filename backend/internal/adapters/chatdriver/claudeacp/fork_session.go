@@ -152,7 +152,7 @@ func moveSessionFile(ctx context.Context, from, to string, sources []string, dst
 	if err := os.MkdirAll(filepath.Dir(to), 0o700); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(filepath.Dir(to), ".ao-fork-*.jsonl")
+	tmp, err := os.CreateTemp(filepath.Dir(to), ".delegient-fork-*.jsonl")
 	if err != nil {
 		return err
 	}
@@ -244,12 +244,12 @@ func jsonStringBody(s string) []byte {
 
 // runForkScript runs fork_session.mjs with the bundled Node and Agent SDK.
 var runForkScript = func(ctx context.Context, env []string, sourceID, dir, upTo string) (string, error) {
-	runtimeDir := strings.TrimSpace(os.Getenv("AO_ACP_RUNTIME_DIR"))
+	runtimeDir := strings.TrimSpace(os.Getenv("DELEGIENT_ACP_RUNTIME_DIR"))
 	if runtimeDir == "" {
 		runtimeDir = runtimeDirectoryBesideExecutable()
 	}
 	if runtimeDir == "" {
-		return "", errors.New("AO ACP runtime is not installed")
+		return "", errors.New("Delegient ACP runtime is not installed")
 	}
 	node := filepath.Join(runtimeDir, "node", "bin", "node")
 	sdk := filepath.Join(runtimeDir, "node_modules", "@anthropic-ai", "claude-agent-sdk", "sdk.mjs")

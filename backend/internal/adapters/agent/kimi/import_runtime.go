@@ -62,7 +62,7 @@ func ImportedRuntimeEnv(ctx context.Context, home, dataDir, id, workspace, model
 		return nil, true, err
 	}
 	defer func() { _ = root.Close() }()
-	b, err := readKimiFile(ctx, root, ".ao-import.json", 1<<20)
+	b, err := readKimiFile(ctx, root, ".delegient-import.json", 1<<20)
 	if err != nil {
 		return nil, true, err
 	}
@@ -93,7 +93,7 @@ func ImportedRuntimeEnv(ctx context.Context, home, dataDir, id, workspace, model
 		if err != nil {
 			return nil, true, err
 		}
-		if err := hookutil.AtomicWriteFile(filepath.Join(home, ".ao-import.json"), data, 0o600); err != nil {
+		if err := hookutil.AtomicWriteFile(filepath.Join(home, ".delegient-import.json"), data, 0o600); err != nil {
 			return nil, true, err
 		}
 	}
@@ -193,8 +193,8 @@ func ImportedRuntimeEnv(ctx context.Context, home, dataDir, id, workspace, model
 	if oauth {
 		nativeProvider["oauth"] = provider.OAuth
 	} else {
-		nativeProvider["api_key_env"] = "AO_KIMI_IMPORT_API_KEY"
-		overrides["AO_KIMI_IMPORT_API_KEY"] = key
+		nativeProvider["api_key_env"] = "DELEGIENT_KIMI_IMPORT_API_KEY"
+		overrides["DELEGIENT_KIMI_IMPORT_API_KEY"] = key
 	}
 	sanitized := map[string]any{"default_model": model, "telemetry": false, "providers": map[string]any{providerID: nativeProvider}, "models": map[string]any{model: nativeModel}}
 	encoded, err := toml.Marshal(sanitized)

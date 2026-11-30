@@ -16,7 +16,7 @@ vi.mock("../BrowserPanel", () => ({
 	useBrowserAnnotationQueue: () => ({}),
 }));
 
-it("opens device links in a Settings-owned AO Browser without a session", () => {
+it("opens device links in a Settings-owned Delegient Browser without a session", () => {
 	const renderOverlay = (id: number, url: string) => <>
 		<button>Login terminal</button>
 		{createPortal(<SettingsBrowserOverlay request={{ id, url }} onClose={vi.fn()} />, document.body)}
@@ -36,7 +36,7 @@ it("explains when the native Browser is unavailable without opening an external 
 	try {
 		const onClose = vi.fn();
 		render(createPortal(<SettingsBrowserOverlay request={{ id: 4, url: "https://app.cline.bot/auth/device" }} onClose={onClose} />, document.body));
-		expect(screen.getByRole("alert")).toHaveTextContent("Orchestrator Browser is unavailable in this window.");
+		expect(screen.getByRole("alert")).toHaveTextContent("Delegient Browser is unavailable in this window.");
 		expect(openLink).not.toHaveBeenCalled();
 		fireEvent.click(screen.getByRole("button", { name: "Close" }));
 		expect(onClose).toHaveBeenCalledOnce();

@@ -9,8 +9,8 @@ import (
 )
 
 func TestWindowsCommandLineUTF16LenEscapesQuotesAndBackslashes(t *testing.T) {
-	args := []string{`C:\Program Files\AO\ao.exe`, "-i", `say "hello"`, `trailing slash \`}
-	const escaped = `"C:\Program Files\AO\ao.exe" -i "say \"hello\"" "trailing slash \\"`
+	args := []string{`C:\Program Files\Delegient\ao.exe`, "-i", `say "hello"`, `trailing slash \`}
+	const escaped = `"C:\Program Files\Delegient\ao.exe" -i "say \"hello\"" "trailing slash \\"`
 
 	if got := windowsCommandLine(args); got != escaped {
 		t.Fatalf("windowsCommandLine() = %q, want %q", got, escaped)

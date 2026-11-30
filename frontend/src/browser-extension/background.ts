@@ -1,5 +1,5 @@
-// AO Browser Bridge service worker. Connects to AO through Chrome native
-// messaging (`ao browser-host`), runs commands for consenting AO sessions in
+// Delegient Browser Bridge service worker. Connects to AO through Chrome native
+// messaging (`delegient browser-host`), runs commands for consenting AO sessions in
 // their own tab groups, and serves the popup and options pages.
 
 import { chromeApi, type ChromeApi, type Port } from "./chrome-api";
@@ -98,7 +98,7 @@ export class Bridge {
 			const reason = this.chrome.runtime.lastError?.message;
 			if (reason && !this.lastError) {
 				this.lastError = /not found|specified native messaging host/i.test(reason)
-					? { code: "HOST_NOT_INSTALLED", message: "Orchestrator is not set up for Chrome. Run `ao browser chrome setup`." }
+					? { code: "HOST_NOT_INSTALLED", message: "Delegient is not set up for Chrome. Run `delegient browser chrome setup`." }
 					: { code: "HOST_DISCONNECTED", message: reason };
 			}
 			this.port = undefined;
@@ -218,15 +218,15 @@ export class Bridge {
 
 	private async updateBadge(): Promise<void> {
 		const busy = this.inFlight.size > 0;
-		const text = busy ? "AO" : this.ready ? "" : "!";
+		const text = busy ? "DG" : this.ready ? "" : "!";
 		await this.chrome.action.setBadgeText({ text }).catch(() => undefined);
 		await this.chrome.action.setBadgeBackgroundColor({ color: busy ? "#f97316" : "#6b7280" }).catch(() => undefined);
 		const sessions = [...new Set([...this.inFlight.values()].map((entry) => entry.sessionId))];
 		const title = busy
-			? `Orchestrator agent working: ${sessions.join(", ")}`
+			? `Delegient agent working: ${sessions.join(", ")}`
 			: this.ready
-				? "Orchestrator Browser Bridge: connected"
-				: "Orchestrator Browser Bridge: not connected to Orchestrator";
+				? "Delegient Browser Bridge: connected"
+				: "Delegient Browser Bridge: not connected to Delegient";
 		await this.chrome.action.setTitle({ title }).catch(() => undefined);
 	}
 }

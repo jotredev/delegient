@@ -445,7 +445,7 @@ func TestKeepAwakeLidIsolatedDataDirExplainsRestriction(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err := b.SetKeepAwakeLid(true, true)
-	if err == nil || !strings.Contains(err.Error(), "AO_DATA_DIR") || !strings.Contains(err.Error(), "~/.ao/data") || strings.Contains(err.Error(), "Apple Silicon") {
+	if err == nil || !strings.Contains(err.Error(), "DELEGIENT_DATA_DIR") || !strings.Contains(err.Error(), "~/.delegient/data") || strings.Contains(err.Error(), "Apple Silicon") {
 		t.Fatalf("incorrect custom-data-dir guidance: %v", err)
 	}
 	st, err := mobilebridge.Load(b.ConfigPath)

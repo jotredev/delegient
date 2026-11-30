@@ -29,7 +29,7 @@ import (
 
 const (
 	// ConfigPath is the workspace-relative managed preview configuration file.
-	ConfigPath              = ".ao/launch.json"
+	ConfigPath              = ".delegient/launch.json"
 	defaultReadyTimeout     = 30 * time.Second
 	maxReadyTimeout         = 55 * time.Second
 	probeInterval           = 150 * time.Millisecond
@@ -95,7 +95,7 @@ type launchFile struct {
 	Configurations []Configuration `json:"configurations"`
 }
 
-// Configuration is one named server entry in .ao/launch.json. ${PORT} is
+// Configuration is one named server entry in .delegient/launch.json. ${PORT} is
 // expanded in runtimeArgs, url, and env values after AO chooses the port.
 type Configuration struct {
 	Name               string            `json:"name"`
@@ -857,8 +857,8 @@ func previewEnvironment(
 	}
 	env = append(env,
 		"PORT="+strconv.Itoa(port),
-		"AO_PREVIEW_PORT="+strconv.Itoa(port),
-		"AO_SESSION_ID="+string(sessionID),
+		"DELEGIENT_PREVIEW_PORT="+strconv.Itoa(port),
+		"DELEGIENT_SESSION_ID="+string(sessionID),
 	)
 	return env
 }

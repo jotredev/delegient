@@ -1,8 +1,8 @@
-# Agent Orchestrator architecture
+# Delegient architecture
 
-Agent Orchestrator is a long-running Go daemon that supervises multiple
+Delegient is a long-running Go daemon that supervises multiple
 parallel AI coding-agent sessions. Project sessions own isolated Git
-worktrees. Projectless standalone workers own AO-managed plain-directory
+worktrees. Projectless standalone workers own Delegient-managed plain-directory
 workspaces. Every session uses one interface mode at a time.
 
 A TUI session runs its agent inside a native PTY/ConPTY runtime, with tmux as a
@@ -74,7 +74,7 @@ Display status like `working`, `needs_input`, `ci_failed`, `mergeable` are **com
 | Idle after an unconfirmed turn | No | The latest prompt has no durable terminal outcome. |
 | Ready and idle after the latest primary turn settled, with the primary Chat tab open | No | A short view lease keeps the provider ready for interaction. |
 | Ready and idle after the latest primary turn settled, with no Chat view | Yes, while Developer Mode enables hibernation, if the native conversation supports resume and no transition or pending work exists | Leaving the Chat tab checks immediately; a 30-second sweep catches turns that finish later. |
-| Hibernated | Already cold | Opening the primary Chat tab, sending, or an AO relay wakes the native conversation in the background. |
+| Hibernated | Already cold | Opening the primary Chat tab, sending, or a Delegient relay wakes the native conversation in the background. |
 | Exited or terminated | No | Existing resume or restore behavior applies. |
 
 The daemon starts with Chat hibernation disabled; the desktop synchronizes its Developer Mode toggle when the daemon becomes ready. TUI sessions keep their runtime lifecycle. The Chat view renews its lease every 10 seconds; an abandoned lease expires after 30 seconds. A renewal only extends the lease: after a failed wake, reopening the view, sending work, or using the visible retry action can attempt native resume again. Hibernation records a process boundary, not a display status: the session's derived board status continues to use activity and PR facts.
@@ -393,7 +393,7 @@ sequenceDiagram
         Mgr->>WS: Create(project, branch)
         WS->>WS: git worktree add
     else standalone worker
-        Mgr->>WS: Create AO-managed directory
+        Mgr->>WS: Create Delegient-managed directory
     end
 
     alt persisted mode = tui
@@ -490,7 +490,7 @@ while it is displayed.
 
 ### Session interface handoff
 
-An interface switch is a controller replacement inside the existing AO session,
+An interface switch is a controller replacement inside the existing Delegient session,
 not a new session. The session id, optional project, workspace, lifecycle facts,
 and provider-native conversation id stay the same. For project sessions, branch
 and PR ownership also stay the same. Only the mode-owned controller changes.
@@ -518,7 +518,7 @@ than claiming continuity. A Terminal→Chat handoff still requires native replay
 never silently substitutes a fresh Chat provider.
 
 The native-history barrier combines trusted native checkpoints with the
-latest completed AO turn in the active provider scope. A newer completed turn can
+latest completed Delegient turn in the active provider scope. A newer completed turn can
 supersede a legacy hook fact tied to an older settled turn; otherwise a Chat answer followed by an
 immediate round trip would keep waiting for the older Terminal answer to be last.
 Hook timestamps must prove the fact predates the superseding turn; repeated text
@@ -574,7 +574,7 @@ Current-context side forks fence source dispatch only during copying. The
 start/stop gate is released before provider I/O; Stop cancels the copy and Kill
 can terminate it. A canceled ACP copy terminates its destination host before
 releasing source dispatch. Native drivers record returned child ownership before
-loading it in private `side-forks/` files under the AO data directory. These files
+loading it in private `side-forks/` files under the Delegient data directory. These files
 contain IDs and harness identity, never transcripts or launch credentials. A
 replacement daemon retires interrupted loads, stops their hosts before deletion,
 and retains failed deletions for retry. Adopted sides from the current desktop
@@ -650,15 +650,15 @@ the target is unavailable; its dispatch fence prevents a completion callback
 from promoting that work during preflight or provider cancellation. Files and
 completed provider context survive.
 There is no provider-neutral way to migrate a currently executing tool call or a
-detached background process, and AO does not synthesize terminal screen output
+detached background process, and Delegient does not synthesize terminal screen output
 into structured Chat history.
 
-For TUI drains, AO gates new terminal input before checking quiescence. Agent
+For TUI drains, Delegient gates new terminal input before checking quiescence. Agent
 adapters that can interpret their rendered TUI report work state and composer
 occupancy as separate ephemeral facts. The runtime side of that contract must
 provide the current rendered viewport with ANSI cell styles: tmux uses styled
 `capture-pane`, while macOS and Windows detached PTY hosts maintain a VT cell
-model beside their historical replay ring. AO accepts only repeated observations
+model beside their historical replay ring. Delegient accepts only repeated observations
 of an idle surface with an empty composer, held across the settle window; a
 visible draft fails with the source untouched and requires the user to submit,
 clear, or explicitly discard it. Adapter/runtime pairs without rendered-surface
@@ -766,7 +766,7 @@ review comments, conflict notices) go together as one provider input, stopping
 before the next typed message. A steer claims the whole waiting queue and
 appends its guidance to one active turn input. Each source message keeps its
 own transcript row, origin, sender, and delivery handle. Messages arriving after the claim wait for the next
-turn. AO does not truncate a batch or impose a provider input size limit;
+turn. Delegient does not truncate a batch or impose a provider input size limit;
 provider limits and refusals are surfaced as delivery failures. An uncertain
 provider result closes the claimed receipts without automatically replaying
 input that the provider may already have accepted. Terminal sessions retain
@@ -1222,8 +1222,8 @@ The daemon runs two independent HTTP listeners sharing the same chi router:
    networks. A managed cloudflared HTTPS endpoint wraps the authenticated mobile
    path. The current v2 offer advertises Tailscale addresses as plaintext;
    Tailscale TLS setup and QR advertisement remain incomplete. The rotating password is persisted in a mode-`0600`
-   file at `AO_DATA_DIR/mobile/config.json` (normally
-   `~/.ao/data/mobile/config.json`); its comparison hash is in memory. See the
+   file at `DELEGIENT_DATA_DIR/mobile/config.json` (normally
+   `~/.delegient/data/mobile/config.json`); its comparison hash is in memory. See the
    [current access guide](../frontend/src/docs/content/configuration/remote-access.mdx)
    and [historical LAN ADR](adr/0001-lan-listener-for-mobile.md).
 
@@ -1404,15 +1404,15 @@ unauthenticated remote-debugging port.
 
 Electron attaches its debugger directly to the selected session's
 `WebContentsView`, so the protocol transport cannot enumerate or attach to the
-AO renderer or a different session. The loopback `/api/v1/browser` surface is
+Delegient renderer or a different session. The loopback `/api/v1/browser` surface is
 blocked entirely on the opt-in LAN listener.
 
-Temporary browser profiles isolate sessions by default. Named persistent profiles can be reused across sessions, sharing their cookies/storage deliberately. Browser import reads supported source profiles without modifying them and stores results under AO data.
+Temporary browser profiles isolate sessions by default. Named persistent profiles can be reused across sessions, sharing their cookies/storage deliberately. Browser import reads supported source profiles without modifying them and stores results under Delegient data.
 
 Request observation is an explicit, temporary browser command rather than a
 standing debugger feature. Capture is off by default, bound to the active tab
 that starts it, limited to 200 in-memory metadata entries, and automatically
-expires within at most five minutes. AO never requests or stores request or
+expires within at most five minutes. Delegient never requests or stores request or
 response bodies; it allowlists safe headers and redacts URL credentials,
 fragments, and query values. Closing the tab, ending the session, or shutting
 down Electron disables and discards the capture.
@@ -1427,7 +1427,7 @@ architectural assumptions:
 1. **Never store display status:** Status is derived from durable facts at read time.
 2. **Never treat failed probes as death:** A failed probe is a fact, not a termination signal.
 3. **Never force-delete dirty worktrees:** User data safety comes before cleanup convenience.
-4. **Keep all app state under `~/.ao`:** Do not use OS-default app-data locations.
+4. **Keep all app state under `~/.delegient`:** Do not use OS-default app-data locations.
 5. **Keep the primary daemon on loopback:** Only the opt-in authenticated mobile path provides off-device access. Control routes remain loopback-gated.
 6. **Keep the CLI thin:** All logic lives in the daemon. The CLI is an HTTP client.
 7. **Use CDC as the source of truth for events:** DB triggers write to `change_log`, and the poller fans out changes.
@@ -1439,13 +1439,13 @@ architectural assumptions:
 
 ## Summary
 
-Agent Orchestrator's architecture is designed around:
+Delegient's architecture is designed around:
 
 - **Separation of concerns:** Observation, persistence, and display are distinct layers.
 - **Port-based design:** Core code depends on interfaces, not implementations.
 - **Durable minimalism:** Store only facts, and compute everything else.
 - **Event-driven updates:** CDC broadcasts changes to all subscribers.
-- **Isolation:** Each project session owns a Git worktree, each standalone worker owns an AO-managed directory, and every session has exactly one live mode-specific controller, including across handoffs.
+- **Isolation:** Each project session owns a Git worktree, each standalone worker owns a Delegient-managed directory, and every session has exactly one live mode-specific controller, including across handoffs.
 - **Safety:** Termination is conservative, paths are validated, and hooks are gitignored.
 
 This architecture enables parallel AI agents to work safely while maintaining complete visibility and control.

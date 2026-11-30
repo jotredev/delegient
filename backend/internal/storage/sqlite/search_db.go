@@ -16,10 +16,10 @@ import (
 )
 
 // The session search index lives in its own database file, search.db, beside
-// ao.db.
+// delegient.db.
 //
 // SQLite allows one writer per database file. Indexing writes a lot, and FTS5
-// merges its segments inside whichever commit crosses a threshold, so in ao.db
+// merges its segments inside whichever commit crosses a threshold, so in delegient.db
 // those transactions would make the daemon's other writes (chat streaming,
 // session state) wait. In its own file the index holds only its own write
 // lock, which nothing else takes.
@@ -31,9 +31,9 @@ import (
 // why) without touching anything else.
 //
 // The index is derived data. A schema change bumps searchSchemaVersion, which
-// clears the file and lets the indexer rebuild it; ao.db migrations never
-// touch it. search.db also records which ao.db it indexes
-// (session_search_owner's token): beside a restored or swapped ao.db it is
+// clears the file and lets the indexer rebuild it; delegient.db migrations never
+// touch it. search.db also records which delegient.db it indexes
+// (session_search_owner's token): beside a restored or swapped delegient.db it is
 // cleared the same way.
 const (
 	searchDatabaseFile = "search.db"
@@ -42,7 +42,7 @@ const (
 	searchSchemaVersion = 1
 )
 
-// searchPragmas mirror ao.db's: WAL so readers never wait for the indexer,
+// searchPragmas mirror delegient.db's: WAL so readers never wait for the indexer,
 // NORMAL sync, and a cap on the size the -wal file is cut back to.
 const searchPragmas = "?_pragma=journal_mode(WAL)" +
 	"&_pragma=busy_timeout(5000)" +
@@ -50,10 +50,10 @@ const searchPragmas = "?_pragma=journal_mode(WAL)" +
 	"&_pragma=journal_size_limit(33554432)"
 
 // sessionSearchSwitch is the environment variable that turns session search
-// off. With AO_SESSION_SEARCH=off the daemon never opens search.db and search
+// off. With DELEGIENT_SESSION_SEARCH=off the daemon never opens search.db and search
 // answers "unavailable"; it is a support lever for a machine where the index
 // misbehaves, not a user preference.
-const sessionSearchSwitch = "AO_SESSION_SEARCH"
+const sessionSearchSwitch = "DELEGIENT_SESSION_SEARCH"
 
 var errSessionSearchOff = errors.New("session search is turned off (" + sessionSearchSwitch + "=off)")
 
@@ -71,7 +71,7 @@ func searchDatabaseURI(dataDir string) string {
 }
 
 // openSearchWriter opens search.db's single writer connection and brings its
-// schema to searchSchemaVersion for the ao.db that appWriter writes.
+// schema to searchSchemaVersion for the delegient.db that appWriter writes.
 //
 // The index is derived data: a search.db SQLite reports as corrupt or not a
 // database is removed and rebuilt by the indexer. Any other failure (a locked
@@ -79,7 +79,7 @@ func searchDatabaseURI(dataDir string) string {
 // rather than fail.
 //
 // It also returns reset, which empties the index in place (resetSearchSchema)
-// for `ao search --reindex`.
+// for `delegient search --reindex`.
 func openSearchWriter(dataDir string, appWriter *sql.DB) (db *sql.DB, reset func(context.Context) error, err error) {
 	owner, err := searchIndexOwner(appWriter)
 	if err != nil {
@@ -136,7 +136,7 @@ func removeSearchFiles(dataDir string) error {
 	return nil
 }
 
-// searchIndexOwner returns ao.db's search index token, creating it once.
+// searchIndexOwner returns delegient.db's search index token, creating it once.
 func searchIndexOwner(appWriter *sql.DB) (string, error) {
 	ctx := context.Background()
 	if _, err := appWriter.ExecContext(ctx,
@@ -152,7 +152,7 @@ func searchIndexOwner(appWriter *sql.DB) (string, error) {
 }
 
 // ensureSearchSchema creates the index's tables, or clears and recreates them
-// when the file holds another version's or indexes another ao.db.
+// when the file holds another version's or indexes another delegient.db.
 func ensureSearchSchema(db *sql.DB, owner string) error {
 	ctx := context.Background()
 	var version int
@@ -173,8 +173,8 @@ func ensureSearchSchema(db *sql.DB, owner string) error {
 }
 
 // resetSearchSchema drops every index table and creates them empty, for the
-// ao.db that owner names. The indexer then rebuilds the index from scratch:
-// it is how a schema change, a swapped ao.db and `ao search --reindex` start
+// delegient.db that owner names. The indexer then rebuilds the index from scratch:
+// it is how a schema change, a swapped delegient.db and `delegient search --reindex` start
 // over.
 func resetSearchSchema(ctx context.Context, db *sql.DB, owner string) error {
 	tx, err := db.BeginTx(ctx, nil)
@@ -211,7 +211,7 @@ var dropSearchSchema = []string{
 }
 
 var createSearchSchema = []string{
-	// owner: the session_search_owner token of the ao.db this file indexes.
+	// owner: the session_search_owner token of the delegient.db this file indexes.
 	`CREATE TABLE session_search_meta (
     key   TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -220,7 +220,7 @@ var createSearchSchema = []string{
 	// activity, a transcript record, a session title, a path list.
 	`CREATE TABLE session_search_docs (
     id          INTEGER PRIMARY KEY,
-    -- source_key identifies the unit's origin: 'chat:<sessionId>' for AO Chat,
+    -- source_key identifies the unit's origin: 'chat:<sessionId>' for Delegient Chat,
     -- 'native:<harness>:<sessionId>' for a provider transcript.
     source_key  TEXT NOT NULL,
     -- doc_key is stable within its source: a message id, an activity id, a
@@ -298,7 +298,7 @@ END`,
 	`CREATE INDEX idx_session_search_sources_state ON session_search_sources (state, updated_at)`,
 }
 
-// searchAttachingConnector opens reader connections to ao.db with search.db
+// searchAttachingConnector opens reader connections to delegient.db with search.db
 // attached, so queries can join the index to sessions.
 type searchAttachingConnector struct {
 	dsn        string
@@ -339,11 +339,11 @@ func (c *searchAttachingConnector) Connect(ctx context.Context) (driver.Conn, er
 func (c *searchAttachingConnector) Driver() driver.Driver { return c.driver }
 
 // maxSearchReaders bounds the search reader pool. Searches are short and
-// interactive (the palette, ao search); the pool opens connections lazily, so
+// interactive (the palette, delegient search); the pool opens connections lazily, so
 // an idle daemon holds none beyond the first search.
 const maxSearchReaders = 4
 
-// openSearchReaders opens the search-only reader pool: connections to ao.db
+// openSearchReaders opens the search-only reader pool: connections to delegient.db
 // with search.db attached, so index queries can join documents to sessions.
 // It is separate from the app's reader pool on purpose: if search.db cannot be
 // attached, only these connections fail.

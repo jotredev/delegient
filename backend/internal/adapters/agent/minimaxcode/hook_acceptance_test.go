@@ -58,7 +58,7 @@ child.spawnSync=(binary,args,options)=>{
 				t.Fatal(err)
 			}
 			cfg := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "acceptance", WorkspacePath: t.TempDir(), SystemPromptFile: file}
-			cfg.Env = map[string]string{"AO_DATA_DIR": cfg.DataDir, "AO_SESSION_ID": cfg.SessionID, "AO_RUNTIME_LAUNCH_ID": "current"}
+			cfg.Env = map[string]string{"DELEGIENT_DATA_DIR": cfg.DataDir, "DELEGIENT_SESSION_ID": cfg.SessionID, "DELEGIENT_RUNTIME_LAUNCH_ID": "current"}
 			plugin := New()
 			if err := plugin.GetAgentHooks(context.Background(), cfg); err != nil {
 				t.Fatal(err)

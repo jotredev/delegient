@@ -90,7 +90,7 @@ func TestVerifiedAuthenticationTurnLookupSearchesOnlyTurnCompletedArchiveRows(t 
 		t.Fatal(err)
 	}
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	if err != nil {
 		t.Fatalf("open raw sqlite: %v", err)
 	}

@@ -1,4 +1,4 @@
-// AO Browser Bridge content script. Injected on demand into the session's
+// Delegient Browser Bridge content script. Injected on demand into the session's
 // tabs (isolated world) and answers the service worker's DOM requests. Page
 // JavaScript cannot see this world, its listeners, or its element refs.
 

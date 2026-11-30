@@ -262,7 +262,7 @@ func TestGetAgentHooksInstallsExecutableAuggieHooks(t *testing.T) {
 	for nativeEvent, aoEvent := range wantEvents {
 		groups := settings.Hooks[nativeEvent]
 		if len(groups) != 1 || len(groups[0].Hooks) != 1 {
-			t.Fatalf("%s hooks = %#v, want one AO hook", nativeEvent, groups)
+			t.Fatalf("%s hooks = %#v, want one Delegient hook", nativeEvent, groups)
 		}
 		hook := groups[0].Hooks[0]
 		if hook.Type != "command" || hook.Timeout != 5000 {

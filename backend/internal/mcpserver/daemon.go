@@ -18,7 +18,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/runfile"
 )
 
-// NewDaemonClient calls the daemon the run file names, as the ao CLI does.
+// NewDaemonClient calls the daemon the run file names, as the delegient CLI does.
 func NewDaemonClient() Daemon {
 	return daemonClient{http: &http.Client{Timeout: 2 * time.Minute}}
 }
@@ -43,7 +43,7 @@ func (d daemonClient) do(ctx context.Context, method, path string, body, out any
 		return err
 	}
 	if info == nil || !processalive.Alive(info.PID) {
-		return errors.New("the Orchestrator daemon is not running")
+		return errors.New("the Delegient daemon is not running")
 	}
 	var reader io.Reader = http.NoBody
 	if body != nil {
@@ -61,10 +61,10 @@ func (d daemonClient) do(ctx context.Context, method, path string, body, out any
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if id := strings.TrimSpace(os.Getenv("AO_SESSION_ID")); id != "" && os.Getenv(caller.ShellTerminalEnv) == "" {
+	if id := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")); id != "" && os.Getenv(caller.ShellTerminalEnv) == "" {
 		req.Header.Set(caller.Header, id)
 	}
-	if side := os.Getenv("AO_SIDE_CONVERSATION_ID"); side != "" {
+	if side := os.Getenv("DELEGIENT_SIDE_CONVERSATION_ID"); side != "" {
 		req.Header.Set("X-AO-Side-Conversation", side)
 	}
 	resp, err := d.http.Do(req) // #nosec G704 -- request target is the fixed loopback daemon URL above.

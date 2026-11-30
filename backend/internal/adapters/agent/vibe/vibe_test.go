@@ -177,7 +177,7 @@ func TestGetLaunchCommandBuildsCustomAgentForSystemPrompt(t *testing.T) {
 	cmd, err := p.GetLaunchCommand(context.Background(), ports.LaunchConfig{
 		Permissions:      ports.PermissionModeAuto,
 		Prompt:           "add a health check",
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	})
@@ -194,14 +194,14 @@ func TestGetLaunchCommandBuildsCustomAgentForSystemPrompt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(promptData) != "follow AO rules\n" {
+	if string(promptData) != "follow Delegient rules\n" {
 		t.Fatalf("prompt file = %q, want inline rules", promptData)
 	}
 	agentData, err := os.ReadFile(filepath.Join(addDir, ".vibe", "agents", "ao-system-prompt.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(agentData), `instructions = "follow AO rules"`) {
+	if !strings.Contains(string(agentData), `instructions = "follow Delegient rules"`) {
 		t.Fatalf("agent config missing standing instructions:\n%s", agentData)
 	}
 }
@@ -288,8 +288,8 @@ func TestGetLaunchCommandWritesExactModelTOML(t *testing.T) {
 	got := readVibeAgentConfig(t, filepath.Join(dataDir, "prompts", "mer-1", "vibe"))
 	want := strings.Join([]string{
 		`agent_type = "agent"`,
-		`display_name = "Orchestrator Session"`,
-		`description = "Orchestrator-managed session standing instructions."`,
+		`display_name = "Delegient Session"`,
+		`description = "Delegient-managed session standing instructions."`,
 		`safety = "neutral"`,
 		`active_model = "mistral\n\u0007\u007F"`,
 		"",
@@ -307,7 +307,7 @@ func TestGetLaunchCommandBuildsCustomAgentForSystemPromptAndModel(t *testing.T) 
 		Config:           ports.AgentConfig{Model: `mistral "medium" \ latest`},
 		Permissions:      ports.PermissionModeAuto,
 		Prompt:           "add a health check",
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	})
@@ -326,10 +326,10 @@ func TestGetLaunchCommandBuildsCustomAgentForSystemPromptAndModel(t *testing.T) 
 	}
 	wantConfig := strings.Join([]string{
 		`agent_type = "agent"`,
-		`display_name = "Orchestrator Session"`,
-		`description = "Orchestrator-managed session standing instructions."`,
+		`display_name = "Delegient Session"`,
+		`description = "Delegient-managed session standing instructions."`,
 		`safety = "neutral"`,
-		`instructions = "follow AO rules"`,
+		`instructions = "follow Delegient rules"`,
 		`active_model = "mistral \"medium\" \\ latest"`,
 		"",
 	}, "\n")
@@ -420,7 +420,7 @@ func TestGetLaunchCommandCustomAgentAcceptEdits(t *testing.T) {
 	workspace := t.TempDir()
 	cmd, err := p.GetLaunchCommand(context.Background(), ports.LaunchConfig{
 		Permissions:      ports.PermissionModeAcceptEdits,
-		SystemPrompt:     "follow AO rules",
+		SystemPrompt:     "follow Delegient rules",
 		SystemPromptFile: promptFile,
 		WorkspacePath:    workspace,
 	})
@@ -538,7 +538,7 @@ func TestGetRestoreCommandReappliesSystemPromptAgent(t *testing.T) {
 	workspace := t.TempDir()
 	cmd, ok, err := p.GetRestoreCommand(context.Background(), ports.RestoreConfig{
 		Permissions:      ports.PermissionModeAuto,
-		SystemPrompt:     "restore AO rules",
+		SystemPrompt:     "restore Delegient rules",
 		SystemPromptFile: promptFile,
 		Session: ports.SessionRef{
 			WorkspacePath: workspace,
@@ -647,16 +647,16 @@ func TestGetAgentHooksInstallsManagedHooksWithoutChangingConfig(t *testing.T) {
 		`name = "ao-post-tool"`,
 		`type = "post_tool"`,
 		`match = "*"`,
-		`command = "ao hooks vibe post-agent"`,
-		`command = "ao hooks vibe pre-tool"`,
-		`command = "ao hooks vibe post-tool"`,
+		`command = "delegient hooks vibe post-agent"`,
+		`command = "delegient hooks vibe pre-tool"`,
+		`command = "delegient hooks vibe post-tool"`,
 		"timeout = 30.0",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("hooks.toml missing %q:\n%s", want, body)
 		}
 	}
-	if strings.Count(body, vibeHooksSentinelStart) != 1 || strings.Count(body, "ao hooks vibe post-agent") != 1 {
+	if strings.Count(body, vibeHooksSentinelStart) != 1 || strings.Count(body, "delegient hooks vibe post-agent") != 1 {
 		t.Fatalf("managed hooks duplicated:\n%s", body)
 	}
 	if strings.Count(body, "timeout = 30.0") != 3 || strings.Count(body, `match = "*"`) != 2 {
@@ -721,7 +721,7 @@ func TestUninstallHooksPreservesUserHooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(got), "user-command") || strings.Contains(string(got), "ao hooks vibe") {
+	if !strings.Contains(string(got), "user-command") || strings.Contains(string(got), "delegient hooks vibe") {
 		t.Fatalf("hooks after uninstall:\n%s", got)
 	}
 }

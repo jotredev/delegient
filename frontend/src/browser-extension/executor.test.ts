@@ -408,7 +408,7 @@ describe("Executor", () => {
 		const opened = await run("open", { url: "https://shop.test/" });
 		expect(opened).toMatchObject({ url: "https://shop.test/", title: "Shop", isLoading: false, target: { tabId: "t1", origin: "https://shop.test" } });
 		const [group] = [...fake.groups.values()];
-		expect(group).toMatchObject({ title: "Orchestrator · s1" });
+		expect(group).toMatchObject({ title: "Delegient · s1" });
 		const [tab] = [...fake.tabs.values()];
 		expect(tab!.groupId).toBe(group!.id);
 		expect(tab!.active).toBe(false);
@@ -1104,7 +1104,7 @@ describe("Executor", () => {
 			fake.windowStates.set(sessionWindow, "minimized");
 			fake.hangingScreenshots = 1;
 			const pending = run("screenshot");
-			const outcome = expect(pending).rejects.toMatchObject({ code: "SCREENSHOT_UNAVAILABLE", message: expect.stringContaining("ao browser snapshot") });
+			const outcome = expect(pending).rejects.toMatchObject({ code: "SCREENSHOT_UNAVAILABLE", message: expect.stringContaining("delegient browser snapshot") });
 			await vi.advanceTimersByTimeAsync(4_500);
 			await outcome;
 			expect(fake.windowUpdates).toEqual([]);
@@ -1147,7 +1147,7 @@ describe("Executor", () => {
 		await fake.local.set({ [POLICY_KEY]: { ...DEFAULT_SITE_POLICY, syntheticInput: ["shop.test"] } });
 		const sessionWindow = [...fake.tabs.values()].find((tab) => tab.url === "https://shop.test/")!.windowId;
 		fake.windowStates.set(sessionWindow, "minimized");
-		await expect(run("screenshot")).rejects.toMatchObject({ code: "BROWSER_TAB_HIDDEN", message: expect.stringContaining("ao browser snapshot") });
+		await expect(run("screenshot")).rejects.toMatchObject({ code: "BROWSER_TAB_HIDDEN", message: expect.stringContaining("delegient browser snapshot") });
 		expect(fake.windowUpdates).toEqual([]);
 		expect(fake.captures).toEqual([]);
 	});
@@ -1161,7 +1161,7 @@ describe("Executor", () => {
 			await fake.local.set({ [POLICY_KEY]: { ...DEFAULT_SITE_POLICY, syntheticInput: ["shop.test"] } });
 			fake.frameResponder = (frameId, message) => (message.op === "ping" && frameId === 0 ? { visibility: "hidden" } : undefined);
 			const pending = run("screenshot");
-			const outcome = expect(pending).rejects.toMatchObject({ code: "BROWSER_TAB_HIDDEN", message: expect.stringContaining("ao browser snapshot") });
+			const outcome = expect(pending).rejects.toMatchObject({ code: "BROWSER_TAB_HIDDEN", message: expect.stringContaining("delegient browser snapshot") });
 			await vi.advanceTimersByTimeAsync(2_500);
 			await outcome;
 		} finally {

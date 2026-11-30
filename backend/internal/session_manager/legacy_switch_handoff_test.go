@@ -30,7 +30,7 @@ func TestNativeRestoreCarriesAHandoffFromMainsAgentSwitching(t *testing.T) {
 	}
 	rec := domain.SessionRecord{ID: "mer-1", Kind: domain.KindWorker, Harness: domain.HarnessClaudeCode, Metadata: domain.SessionMetadata{AgentSessionID: "native-1"}}
 	m := &Manager{dataDir: data, store: &legacyHandoffFakeStore{fakeStore: newFakeStore(), path: path}}
-	if got := m.withLegacySwitchHandoff(context.Background(), rec, "AO RULES"); got != "AO RULES\n\nEARLIER CONTEXT" {
+	if got := m.withLegacySwitchHandoff(context.Background(), rec, "Delegient RULES"); got != "Delegient RULES\n\nEARLIER CONTEXT" {
 		t.Fatalf("system prompt = %q, want the old handoff added", got)
 	}
 	// A file outside AO's handoffs folder is not read.
@@ -39,7 +39,7 @@ func TestNativeRestoreCarriesAHandoffFromMainsAgentSwitching(t *testing.T) {
 		t.Fatal(err)
 	}
 	m.store = &legacyHandoffFakeStore{fakeStore: newFakeStore(), path: outside}
-	if got := m.withLegacySwitchHandoff(context.Background(), rec, "AO RULES"); got != "AO RULES" {
+	if got := m.withLegacySwitchHandoff(context.Background(), rec, "Delegient RULES"); got != "Delegient RULES" {
 		t.Fatalf("system prompt = %q, want it unchanged", got)
 	}
 }

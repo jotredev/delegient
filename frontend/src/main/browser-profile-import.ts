@@ -303,8 +303,8 @@ function isAccessDenied(error: unknown): boolean {
 
 function safariAccessError(): Error {
 	return Object.assign(new Error(
-		"Orchestrator couldn't access Safari's data. In System Settings, open Privacy & Security > Full Disk Access, "
-		+ "allow Orchestrator, then restart Orchestrator and try the import again.",
+		"Delegient couldn't access Safari's data. In System Settings, open Privacy & Security > Full Disk Access, "
+		+ "allow Delegient, then restart Delegient and try the import again.",
 	), { code: "EACCES" });
 }
 
@@ -1073,7 +1073,7 @@ async function snapshotSQLite(
 		}
 		if (browserName) throw temporarySnapshotError(browserName);
 		if (backupError !== undefined) throw backupError;
-		throw new Error("Orchestrator's temporary browser data snapshot disappeared before it could be read. Restart Orchestrator and retry the import.");
+		throw new Error("Delegient's temporary browser data snapshot disappeared before it could be read. Restart Delegient and retry the import.");
 	} catch (error) {
 		await rm(destination, { force: true }).catch(() => undefined);
 		throw error;
@@ -1157,9 +1157,9 @@ async function copyRegularFile(source: string, destination: string, maxBytes: nu
 
 function temporarySnapshotError(browserName: string): Error {
 	return new Error(
-		`Orchestrator couldn't create a temporary copy of ${browserName}'s profile database. `
+		`Delegient couldn't create a temporary copy of ${browserName}'s profile database. `
 		+ `Fully close ${browserName}, including background processes, then retry the import. `
-		+ "If this keeps happening, restart Orchestrator and try again.",
+		+ "If this keeps happening, restart Delegient and try again.",
 	);
 }
 

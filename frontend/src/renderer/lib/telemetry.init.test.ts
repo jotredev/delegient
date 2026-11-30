@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// The shipped default PostHog key is empty (nothing is sent without
+// configuration); stand in a test key so the enabled path is exercised.
+vi.mock("../../shared/posthog-config", () => ({
+	DEFAULT_POSTHOG_PROJECT_KEY: "phc_test",
+	DEFAULT_POSTHOG_HOST: "https://us.i.posthog.com",
+}));
+
 // initTelemetry memoizes its result in a module-scoped promise, so each test
 // resets the module registry and re-mocks the heavy boundaries (posthog, the
 // Electron bridge) before importing. This exercises the real init control flow.

@@ -347,7 +347,7 @@ func (c *AgentAccountsController) switchSession(w http.ResponseWriter, r *http.R
 // this computer's history. When Windows refused the link for want of its own
 // Developer Mode (not Orchestrator's), the message says where to turn it on.
 const (
-	agentAccountUnsharedMessage      = "Orchestrator cannot link this account's folder to this computer's history."
+	agentAccountUnsharedMessage      = "Delegient cannot link this account's folder to this computer's history."
 	agentAccountDeveloperModeMessage = "Turn on Windows Developer Mode to use this account: search Windows Settings for Developer Mode (System > Advanced on Windows 11 25H2 and later)."
 )
 
@@ -366,7 +366,7 @@ func writeAgentAccountError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ports.ErrAgentAccountKeyRejected):
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "AGENT_ACCOUNT_KEY_REJECTED", "The provider did not accept this key or token. Check it and try again.", nil)
 	case errors.Is(err, ports.ErrAgentAccountKeyUnchecked):
-		envelope.WriteAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "AGENT_ACCOUNT_KEY_UNCHECKED", "Orchestrator could not reach the provider to check this API key. Try again in a moment.", nil)
+		envelope.WriteAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "AGENT_ACCOUNT_KEY_UNCHECKED", "Delegient could not reach the provider to check this API key. Try again in a moment.", nil)
 	case errors.Is(err, ports.ErrAgentAccountKindMismatch):
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "AGENT_ACCOUNT_KIND_MISMATCH", "This account does not support that action", nil)
 	case errors.Is(err, ports.ErrAgentAccountMethodInvalid):
@@ -378,11 +378,11 @@ func writeAgentAccountError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, ports.ErrAgentAccountUnshared):
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "AGENT_ACCOUNT_UNSHARED", agentAccountUnsharedMessage, nil)
 	case errors.Is(err, ports.ErrAgentAccountInUse):
-		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "AGENT_ACCOUNT_IN_USE", "Orchestrator could not stop an agent that uses this account, so it kept the account. Stop that agent, then remove the account again.", nil)
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "AGENT_ACCOUNT_IN_USE", "Delegient could not stop an agent that uses this account, so it kept the account. Stop that agent, then remove the account again.", nil)
 	case errors.Is(err, ports.ErrSessionNotFound):
 		envelope.WriteAPIError(w, r, http.StatusNotFound, "not_found", "SESSION_NOT_FOUND", "session not found", nil)
 	case errors.Is(err, ports.ErrAgentAccountDeviceFixed):
-		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "AGENT_ACCOUNT_DEVICE_FIXED", "This computer's own login is managed by its CLI, not Orchestrator", nil)
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "AGENT_ACCOUNT_DEVICE_FIXED", "This computer's own login is managed by its CLI, not Delegient", nil)
 	default:
 		envelope.WriteError(w, r, err)
 	}

@@ -73,7 +73,7 @@ func TestCopyOnceKeepsAnExistingCopy(t *testing.T) {
 	if err := os.WriteFile(src, []byte("{\"type\":\"session\",\"cwd\":\"/work\"}\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	later := "{\"type\":\"session\",\"cwd\":\"/ao\"}\n{\"type\":\"message\",\"text\":\"AO turn\"}\n"
+	later := "{\"type\":\"session\",\"cwd\":\"/ao\"}\n{\"type\":\"message\",\"text\":\"Delegient turn\"}\n"
 	if err := os.WriteFile(dst, []byte(later), 0o600); err != nil {
 		t.Fatal(err)
 	}

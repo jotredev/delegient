@@ -1,4 +1,4 @@
-// `predev`: builds what `electron-forge start` needs (dev daemon, AO Browser
+// `predev`: builds what `electron-forge start` needs (dev daemon, Delegient Browser
 // Bridge extension, macOS wake and dictation helpers, browser automation
 // runtime, ACP runtime) by running the same build scripts as before, but skips
 // the work a step already did for the same inputs.
@@ -8,10 +8,10 @@
 //   skip    - this checkout's output was built from the same key and is intact;
 //   restore - another checkout built the same key: clone it from the cache;
 //   build   - run the original build script, then store its output in the cache.
-// The cache lives in ~/.ao/build-cache/outputs (AO_BUILD_CACHE_DIR overrides).
+// The cache lives in ~/.delegient/build-cache/outputs (DELEGIENT_BUILD_CACHE_DIR overrides).
 //
-// AO_DEV_BUILD_CACHE=0 runs every build script in order, exactly as the old
-// predev chain did. AO_DEV_DAEMON_REUSE=<path to an ao binary> copies that
+// DELEGIENT_DEV_BUILD_CACHE=0 runs every build script in order, exactly as the old
+// predev chain did. DELEGIENT_DEV_DAEMON_REUSE=<path to a delegient binary> copies that
 // binary in instead of building the daemon (opt-in: only when you know the
 // backend is unchanged). --dry-run prints the plan without changing anything.
 import { spawn, spawnSync } from "node:child_process";
@@ -120,10 +120,10 @@ function viteEnv() {
 
 const frontendFile = (rel) => `frontend/${rel}`;
 
-// The helper executables build-daemon.mjs writes next to ao (the chat host
-// and ao-mcp), when this checkout's build script makes them. The daemon falls
-// back to running ao itself without them, so a missing one is easy to miss.
-const DAEMON_HELPERS = ["ao-chat-host", "ao-mcp"];
+// The helper executables build-daemon.mjs writes next to delegient (the chat host
+// and delegient-mcp), when this checkout's build script makes them. The daemon falls
+// back to running delegient itself without them, so a missing one is easy to miss.
+const DAEMON_HELPERS = ["delegient-chat-host", "delegient-mcp"];
 function daemonHelpers(win) {
 	let script = "";
 	try {
@@ -143,7 +143,7 @@ export function steps({ platform = process.platform, arch = process.arch } = {})
 		{
 			name: "daemon",
 			outDir: "daemon",
-			sentinels: [win ? "ao.exe" : "ao", ...daemonHelpers(win)],
+			sentinels: [win ? "delegient.exe" : "delegient", ...daemonHelpers(win)],
 			command: ["scripts/build-daemon.mjs", "--dev"],
 			inputs() {
 				// Windows dev builds write a fresh dev-<time> folder plus a manifest
@@ -213,7 +213,7 @@ export function steps({ platform = process.platform, arch = process.arch } = {})
 		darwin && {
 			name: "dictation-helper",
 			outDir: "dictation-helper",
-			sentinels: ["Orchestrator.app/Contents/MacOS/Orchestrator", "Orchestrator.app/Contents/Info.plist"],
+			sentinels: ["Delegient.app/Contents/MacOS/Delegient", "Delegient.app/Contents/Info.plist"],
 			command: ["scripts/build-dictation-helper.mjs", "--if-supported"],
 			inputs() {
 				const files = gitSourceFiles(repoRoot, ["frontend/native/dictation-helper"]);
@@ -301,19 +301,19 @@ function runBuildInherited(step) {
 }
 
 function reuseDaemon(binary, platform) {
-	if (platform === "win32") throw new Error("AO_DEV_DAEMON_REUSE is not supported on Windows");
+	if (platform === "win32") throw new Error("DELEGIENT_DEV_DAEMON_REUSE is not supported on Windows");
 	const source = path.resolve(binary);
-	if (!existsSync(source)) throw new Error(`AO_DEV_DAEMON_REUSE: ${source} does not exist`);
+	if (!existsSync(source)) throw new Error(`DELEGIENT_DEV_DAEMON_REUSE: ${source} does not exist`);
 	const outDir = path.join(frontend, "daemon");
 	if (source === outDir || source.startsWith(outDir + path.sep)) {
-		throw new Error(`AO_DEV_DAEMON_REUSE: ${source} is inside ${outDir}; use a binary from another checkout`);
+		throw new Error(`DELEGIENT_DEV_DAEMON_REUSE: ${source} is inside ${outDir}; use a binary from another checkout`);
 	}
 	assertIgnoredOutputs(repoRoot, ["frontend/daemon"]);
 	rmSync(outDir, { recursive: true, force: true });
 	mkdirSync(outDir, { recursive: true });
-	copyFileSync(source, path.join(outDir, "ao"));
-	chmodSync(path.join(outDir, "ao"), 0o755);
-	// Bring the helpers built beside that ao, so the reused daemon serves chat
+	copyFileSync(source, path.join(outDir, "delegient"));
+	chmodSync(path.join(outDir, "delegient"), 0o755);
+	// Bring the helpers built beside that delegient, so the reused daemon serves chat
 	// tools and hosts the way a fresh build does.
 	const missing = [];
 	for (const name of daemonHelpers(false)) {
@@ -325,7 +325,7 @@ function reuseDaemon(binary, platform) {
 		copyFileSync(helper, path.join(outDir, name));
 		chmodSync(path.join(outDir, name), 0o755);
 	}
-	if (missing.length > 0) log(`AO_DEV_DAEMON_REUSE: no ${missing.join(" or ")} beside ${source}; the daemon falls back to running ao for those`);
+	if (missing.length > 0) log(`DELEGIENT_DEV_DAEMON_REUSE: no ${missing.join(" or ")} beside ${source}; the daemon falls back to running delegient for those`);
 }
 
 // `npm run dev` after a merge that added or bumped a package would otherwise
@@ -340,9 +340,9 @@ function ensureDependencies({ dryRun, env }) {
 		log(`${what}; a real run refreshes it first`);
 		return true;
 	}
-	if (env.AO_DEV_BUILD_CACHE === "0") {
+	if (env.DELEGIENT_DEV_BUILD_CACHE === "0") {
 		// The escape hatch keeps the old behavior: warn, never block the launch.
-		log(`${what}; AO_DEV_BUILD_CACHE=0, so continuing (run \`npm ci\` in frontend/ if the app fails to start)`);
+		log(`${what}; DELEGIENT_DEV_BUILD_CACHE=0, so continuing (run \`npm ci\` in frontend/ if the app fails to start)`);
 		return true;
 	}
 	log(`${what}; refreshing it with dev:warm before building`);
@@ -354,7 +354,7 @@ function ensureDependencies({ dryRun, env }) {
 	}
 	const left = nodeModulesDrift(frontend);
 	if (left.length > 0) {
-		log(`node_modules still differs from package-lock.json after refreshing (${summarizeDrift(left)}); run \`npm ci\` in frontend/ and relaunch, or set AO_DEV_BUILD_CACHE=0 to skip this check`);
+		log(`node_modules still differs from package-lock.json after refreshing (${summarizeDrift(left)}); run \`npm ci\` in frontend/ and relaunch, or set DELEGIENT_DEV_BUILD_CACHE=0 to skip this check`);
 		return false;
 	}
 	return true;
@@ -365,8 +365,8 @@ export async function prepare({ dryRun = false, env = process.env, platform = pr
 	if (!ensureDependencies({ dryRun, env })) return 1;
 	const all = steps({ platform, arch });
 
-	if (env.AO_DEV_BUILD_CACHE === "0") {
-		log("AO_DEV_BUILD_CACHE=0: running every build step without the cache");
+	if (env.DELEGIENT_DEV_BUILD_CACHE === "0") {
+		log("DELEGIENT_DEV_BUILD_CACHE=0: running every build step without the cache");
 		if (dryRun) return 0;
 		for (const step of all) if (!runBuildInherited(step)) return 1;
 		return 0;
@@ -382,11 +382,11 @@ export async function prepare({ dryRun = false, env = process.env, platform = pr
 		const result = { step: step.name, action: "", reason: "", seconds: 0 };
 		results.push(result);
 
-		if (step.name === "daemon" && env.AO_DEV_DAEMON_REUSE) {
+		if (step.name === "daemon" && env.DELEGIENT_DEV_DAEMON_REUSE) {
 			result.action = "reuse";
-			result.reason = `copied ${env.AO_DEV_DAEMON_REUSE} (AO_DEV_DAEMON_REUSE); backend sources were NOT rebuilt`;
+			result.reason = `copied ${env.DELEGIENT_DEV_DAEMON_REUSE} (DELEGIENT_DEV_DAEMON_REUSE); backend sources were NOT rebuilt`;
 			if (!dryRun) {
-				reuseDaemon(env.AO_DEV_DAEMON_REUSE, platform);
+				reuseDaemon(env.DELEGIENT_DEV_DAEMON_REUSE, platform);
 				delete stamps[step.name];
 			}
 			result.seconds = (Date.now() - t0) / 1000;
@@ -518,7 +518,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
 	if (worktree) {
 		const root = path.resolve(worktree);
 		if (!existsSync(path.join(root, "frontend", "package.json"))) {
-			console.error(`dev-prepare: ${root} is not an Agent Orchestrator checkout`);
+			console.error(`dev-prepare: ${root} is not a Delegient checkout`);
 			process.exit(2);
 		}
 		useCheckout(root);

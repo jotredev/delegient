@@ -479,10 +479,10 @@ const GITHUB_OAUTH_SCOPES = "repo read:org repo_hook";
 const githubAuthFlow: ProviderAuthFlow = {
 	provider: "github",
 	async authenticate(_dataDir: string, signal?: AbortSignal): Promise<ProviderAuthCredential> {
-		const clientId = process.env.AO_GITHUB_OAUTH_CLIENT_ID?.trim();
+		const clientId = process.env.DELEGIENT_GITHUB_OAUTH_CLIENT_ID?.trim();
 		if (!clientId) {
 			throw new Error(
-				"GitHub OAuth is not configured. Set AO_GITHUB_OAUTH_CLIENT_ID in your environment, or use a Personal Access Token instead.",
+				"GitHub OAuth is not configured. Set DELEGIENT_GITHUB_OAUTH_CLIENT_ID in your environment, or use a Personal Access Token instead.",
 			);
 		}
 		const state = crypto.randomBytes(16).toString("hex");
@@ -537,7 +537,7 @@ const githubAuthFlow: ProviderAuthFlow = {
 
 				void (async () => {
 					try {
-						const clientSecret = process.env.AO_GITHUB_OAUTH_CLIENT_SECRET?.trim();
+						const clientSecret = process.env.DELEGIENT_GITHUB_OAUTH_CLIENT_SECRET?.trim();
 						if (!clientSecret) throw new Error("GitHub OAuth client secret is not configured.");
 
 						const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
@@ -545,7 +545,7 @@ const githubAuthFlow: ProviderAuthFlow = {
 							headers: {
 								Accept: "application/json",
 								"Content-Type": "application/json",
-								"User-Agent": "Agent-Orchestrator",
+								"User-Agent": "Delegient",
 							},
 							body: JSON.stringify({
 								client_id: clientId,
@@ -570,7 +570,7 @@ const githubAuthFlow: ProviderAuthFlow = {
 							typeof tokenBody.refresh_token_expires_in === "number" ? tokenBody.refresh_token_expires_in : undefined;
 
 						const userRes = await fetch("https://api.github.com/user", {
-							headers: { Authorization: `Bearer ${accessToken}`, "User-Agent": "Agent-Orchestrator" },
+							headers: { Authorization: `Bearer ${accessToken}`, "User-Agent": "Delegient" },
 						});
 						if (!userRes.ok) throw new Error("GitHub token verification failed.");
 						const user = (await userRes.json()) as { login?: string };

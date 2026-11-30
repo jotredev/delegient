@@ -83,7 +83,7 @@ export function registerChatImageIpc(deps: ChatImageIpcDeps): void {
 		await write(result.filePath, input.bytes);
 		// Saved either way: a browser keeps a download it could not mark, too.
 		await mark(result.filePath, deps.appName).catch((error: unknown) => {
-			console.warn("AO: could not mark a saved file as downloaded", error);
+			console.warn("Delegient: could not mark a saved file as downloaded", error);
 		});
 		return true;
 	});

@@ -1,4 +1,4 @@
-// Disk cleanup for AO's Chromium storage under ~/.ao/electron.
+// Disk cleanup for AO's Chromium storage under ~/.delegient/electron.
 //
 // Every worker's Browser panel gets a temporary profile partition named
 // `persist:ao-browser-temporary-<uuid>`, a fresh uuid each time. Clearing it

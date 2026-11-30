@@ -96,7 +96,7 @@ func TestSanitizeQwenCwd(t *testing.T) {
 		windows bool
 		want    string
 	}{
-		{"/Users/x/.ao/data", false, "-Users-x--ao-data"},
+		{"/Users/x/.delegient/data", false, "-Users-x--delegient-data"},
 		{"/a_b/has space", false, "-a-b-has-space"},
 		{"/é/中文/🙂", false, "--------"},
 		{`C:\Users\Dev_Name\My Repo`, true, "c--users-dev-name-my-repo"},
@@ -182,7 +182,7 @@ func TestRelocateImportedSessionRawSymlinkCWD(t *testing.T) {
 		t.Fatal("original transcript changed")
 	}
 	// Later opens must keep AO's appended turns, even if the source disappears.
-	withTurn := append(body, []byte("{\"type\":\"user\",\"text\":\"AO-ONLY-TURN\"}\n")...)
+	withTurn := append(body, []byte("{\"type\":\"user\",\"text\":\"Delegient-ONLY-TURN\"}\n")...)
 	if err := os.WriteFile(target, withTurn, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +193,7 @@ func TestRelocateImportedSessionRawSymlinkCWD(t *testing.T) {
 		t.Fatal(err)
 	}
 	if after, err := os.ReadFile(target); err != nil || string(after) != string(withTurn) {
-		t.Fatal("existing copy lost AO's turn")
+		t.Fatal("existing copy lost Delegient's turn")
 	}
 }
 

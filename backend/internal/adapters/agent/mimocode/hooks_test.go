@@ -13,7 +13,7 @@ import (
 func TestGetAgentHooksInstallsOwnedHookAgentAndSkill(t *testing.T) {
 	workspace := t.TempDir()
 	cfg := ports.WorkspaceHookConfig{
-		WorkspacePath: workspace, SessionID: "sess/1", SystemPrompt: "Follow AO instructions.",
+		WorkspacePath: workspace, SessionID: "sess/1", SystemPrompt: "Follow Delegient instructions.",
 		Config: ports.AgentConfig{Permissions: ports.PermissionModeAcceptEdits},
 	}
 	p := New()
@@ -26,9 +26,9 @@ func TestGetAgentHooksInstallsOwnedHookAgentAndSkill(t *testing.T) {
 
 	for path, markers := range map[string][]string{
 		mimoHookPath(workspace):            {mimoHookSentinel, `"mimo-code"`, `"permission.ask"`, `case "question.asked":`, `case "session.created":`},
-		mimoAgentPath(workspace, "sess/1"): {mimoAgentSentinel, "mode: primary", "edit: allow", "Follow AO instructions."},
-		filepath.Join(workspace, ".mimocode", "skills", "using-ao", "SKILL.md"):   {"using-ao"},
-		filepath.Join(workspace, ".mimocode", "skills", "bug-triage", "SKILL.md"): {"bug-triage"},
+		mimoAgentPath(workspace, "sess/1"): {mimoAgentSentinel, "mode: primary", "edit: allow", "Follow Delegient instructions."},
+		filepath.Join(workspace, ".mimocode", "skills", "using-delegient", "SKILL.md"): {"using-delegient"},
+		filepath.Join(workspace, ".mimocode", "skills", "bug-triage", "SKILL.md"):      {"bug-triage"},
 	} {
 		data, err := os.ReadFile(path)
 		if err != nil {
@@ -67,7 +67,7 @@ func TestGetAgentHooksPreservesForeignOwnedPath(t *testing.T) {
 func TestUninstallHooksRemovesOnlyOwnedArtifacts(t *testing.T) {
 	workspace := t.TempDir()
 	p := New()
-	cfg := ports.WorkspaceHookConfig{WorkspacePath: workspace, SessionID: "sess-1", SystemPrompt: "AO rules"}
+	cfg := ports.WorkspaceHookConfig{WorkspacePath: workspace, SessionID: "sess-1", SystemPrompt: "Delegient rules"}
 	if err := p.GetAgentHooks(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -82,13 +82,13 @@ func TestUninstallHooksRemovesOnlyOwnedArtifacts(t *testing.T) {
 		t.Fatalf("foreign hook removed: %v", err)
 	}
 	if _, err := os.Stat(mimoHookPath(workspace)); !os.IsNotExist(err) {
-		t.Fatalf("AO hook remains: %v", err)
+		t.Fatalf("Delegient hook remains: %v", err)
 	}
 	if _, err := os.Stat(mimoAgentPath(workspace, "sess-1")); !os.IsNotExist(err) {
-		t.Fatalf("AO agent remains: %v", err)
+		t.Fatalf("Delegient agent remains: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(workspace, ".mimocode", "skills", "bug-triage")); !os.IsNotExist(err) {
-		t.Fatalf("AO bug-triage skill remains: %v", err)
+		t.Fatalf("Delegient bug-triage skill remains: %v", err)
 	}
 }
 
@@ -100,7 +100,7 @@ func TestMimoAgentAllowsEveryPermissionForBypass(t *testing.T) {
 			t.Fatalf("%s permission = %q, want every permission allowed", mode, got)
 		}
 		if !usesAOAgent(mode, "", "") {
-			t.Fatalf("%s does not select AO's agent file", mode)
+			t.Fatalf("%s does not select Delegient's agent file", mode)
 		}
 	}
 	if got := mimoAgentPermission(ports.PermissionModeDefault); got != "" || usesAOAgent(ports.PermissionModeDefault, "", "") {

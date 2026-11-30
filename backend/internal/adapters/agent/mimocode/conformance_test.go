@@ -14,9 +14,9 @@ import (
 // TestReleasedMiMoCodeConformance is opt-in because it executes a real released
 // provider binary. It always isolates MiMo's profile and workspace.
 func TestReleasedMiMoCodeConformance(t *testing.T) {
-	binary := strings.TrimSpace(os.Getenv("AO_MIMOCODE_BINARY"))
+	binary := strings.TrimSpace(os.Getenv("DELEGIENT_MIMOCODE_BINARY"))
 	if binary == "" {
-		t.Skip("set AO_MIMOCODE_BINARY to a released mimo executable")
+		t.Skip("set DELEGIENT_MIMOCODE_BINARY to a released mimo executable")
 	}
 	profile := t.TempDir()
 	run := func(dir string, args ...string) string {
@@ -48,13 +48,13 @@ func TestReleasedMiMoCodeConformance(t *testing.T) {
 	if err := New().GetAgentHooks(context.Background(), ports.WorkspaceHookConfig{
 		WorkspacePath: workspace,
 		SessionID:     "sess-1",
-		SystemPrompt:  "Follow AO instructions.",
+		SystemPrompt:  "Follow Delegient instructions.",
 		Config:        ports.AgentConfig{Permissions: ports.PermissionModeAcceptEdits},
 	}); err != nil {
 		t.Fatal(err)
 	}
 	agent := run(workspace, "debug", "agent", "ao-sess-1")
-	for _, marker := range []string{"Follow AO instructions.", "edit", "allow"} {
+	for _, marker := range []string{"Follow Delegient instructions.", "edit", "allow"} {
 		if !strings.Contains(agent, marker) {
 			t.Fatalf("resolved agent omitted %q:\n%s", marker, agent)
 		}

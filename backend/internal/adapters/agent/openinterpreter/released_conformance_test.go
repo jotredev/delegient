@@ -26,7 +26,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-const privateCanary = "AO_PRIVATE_CONTEXT_8fd23b"
+const privateCanary = "DELEGIENT_PRIVATE_CONTEXT_8fd23b"
 
 // The released CLI executes the exact production hook command and trust hash.
 // Only the hook receiver is substituted; CLI callback handling has its own tests.
@@ -37,14 +37,14 @@ func TestMain(m *testing.M) {
 			os.Exit(2)
 		}
 		if os.Args[3] == "session-start" {
-			if err := os.WriteFile(os.Getenv("AO_CONFORMANCE_HOOK"), payload, 0o600); err != nil {
+			if err := os.WriteFile(os.Getenv("DELEGIENT_CONFORMANCE_HOOK"), payload, 0o600); err != nil {
 				os.Exit(3)
 			}
 			// AO's role/skill preamble can exceed the native 2,500-token hook
 			// preview. The standing-instruction marker must still reach the
 			// provider in the middle, without requiring a read of a spill file.
 			// Native previews retain both ends, so a tail-only canary is weak.
-			context := strings.Repeat("AO context preamble padding.\n", 350) + privateCanary + strings.Repeat("AO context footer padding.\n", 350)
+			context := strings.Repeat("Delegient context preamble padding.\n", 350) + privateCanary + strings.Repeat("Delegient context footer padding.\n", 350)
 			fmt.Printf(`{"hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":%q}}`, context)
 		}
 		os.Exit(0)
@@ -64,10 +64,10 @@ func TestReleasedCLIConformance(t *testing.T) {
 	home, workspace := t.TempDir(), t.TempDir()
 	hookPath := filepath.Join(home, "root-hook.json")
 	const projectCanary = "PROJECT_AGENTS_34ea51"
-	const prompt = "--AO_DASH_TASK_428ea1"
-	const reply = "AO_FAKE_REPLY_9c3421"
-	const lateReply = "AO_CANCELLED_LATE_OUTPUT_f193c2"
-	const followupReply = "AO_FOLLOWUP_COMPLETED_b2a534"
+	const prompt = "--DELEGIENT_DASH_TASK_428ea1"
+	const reply = "DELEGIENT_FAKE_REPLY_9c3421"
+	const lateReply = "DELEGIENT_CANCELLED_LATE_OUTPUT_f193c2"
+	const followupReply = "DELEGIENT_FOLLOWUP_COMPLETED_b2a534"
 	requests := make(chan []byte, 8)
 	releaseOld := make(chan struct{})
 	oldFinished := make(chan struct{}, 1)
@@ -87,7 +87,7 @@ func TestReleasedCLIConformance(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		responseText := reply
-		if !isTitle && bytes.Contains(body, []byte("AO_CANCEL_TASK_67ac12")) && !bytes.Contains(body, []byte("AO_AFTER_CANCEL_02d871")) {
+		if !isTitle && bytes.Contains(body, []byte("DELEGIENT_CANCEL_TASK_67ac12")) && !bytes.Contains(body, []byte("DELEGIENT_AFTER_CANCEL_02d871")) {
 			w.WriteHeader(http.StatusOK)
 			w.(http.Flusher).Flush()
 			defer func() {
@@ -105,7 +105,7 @@ func TestReleasedCLIConformance(t *testing.T) {
 				return
 			}
 		}
-		if !isTitle && bytes.Contains(body, []byte("AO_AFTER_CANCEL_02d871")) {
+		if !isTitle && bytes.Contains(body, []byte("DELEGIENT_AFTER_CANCEL_02d871")) {
 			responseText = followupReply
 		}
 		fmt.Fprintf(w, "data: {\"id\":\"chatcmpl-test\",\"object\":\"chat.completion.chunk\",\"created\":1,\"model\":\"gpt-5.1-codex\",\"choices\":[{\"index\":0,\"delta\":{\"role\":\"assistant\",\"content\":%q},\"finish_reason\":null}]}\n\n", responseText)
@@ -139,7 +139,7 @@ func TestReleasedCLIConformance(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(workspace, ".openinterpreter", "config.toml"), []byte(untrusted), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := append(os.Environ(), "INTERPRETER_HOME="+home, "AO_CONFORMANCE_HOOK="+hookPath, "TERM=xterm-256color", "NO_COLOR=1")
+	env := append(os.Environ(), "INTERPRETER_HOME="+home, "DELEGIENT_CONFORMANCE_HOOK="+hookPath, "TERM=xterm-256color", "NO_COLOR=1")
 	p := &Plugin{resolvedBinary: binary}
 	cmd, err := p.GetLaunchCommand(context.Background(), ports.LaunchConfig{WorkspacePath: workspace, Prompt: prompt})
 	if err != nil {
@@ -172,7 +172,7 @@ func TestReleasedCLIConformance(t *testing.T) {
 		t.Fatal("private SessionStart context rendered in the TUI")
 	}
 	if _, err := os.Stat(marker); !os.IsNotExist(err) {
-		t.Fatal("AO hook trust authorized an unrelated project hook")
+		t.Fatal("Delegient hook trust authorized an unrelated project hook")
 	}
 	if _, err := os.Stat(trustedMarker); err != nil {
 		t.Fatalf("persisted trusted user hook did not run: %v", err)
@@ -192,7 +192,7 @@ func TestReleasedCLIConformance(t *testing.T) {
 	if err := os.Remove(hookPath); err != nil {
 		t.Fatal(err)
 	}
-	resume, ok, err := p.GetRestoreCommand(context.Background(), ports.RestoreConfig{Env: map[string]string{"INTERPRETER_HOME": home}, Session: ports.SessionRef{WorkspacePath: workspace, Metadata: map[string]string{ports.MetadataKeyAgentSessionID: hook.SessionID}}, Prompt: "AO_RESUME_TASK_325bd1"})
+	resume, ok, err := p.GetRestoreCommand(context.Background(), ports.RestoreConfig{Env: map[string]string{"INTERPRETER_HOME": home}, Session: ports.SessionRef{WorkspacePath: workspace, Metadata: map[string]string{ports.MetadataKeyAgentSessionID: hook.SessionID}}, Prompt: "DELEGIENT_RESUME_TASK_325bd1"})
 	if err != nil || !ok {
 		t.Fatalf("exact native restore: %v, %v", ok, err)
 	}
@@ -202,7 +202,7 @@ func TestReleasedCLIConformance(t *testing.T) {
 		t.Fatal(err)
 	}
 	second := awaitModelRequest(t, requests, restored)
-	if !bytes.Contains(second, []byte(prompt)) || !bytes.Contains(second, []byte("AO_RESUME_TASK_325bd1")) || !bytes.Contains(second, []byte(privateCanary)) {
+	if !bytes.Contains(second, []byte(prompt)) || !bytes.Contains(second, []byte("DELEGIENT_RESUME_TASK_325bd1")) || !bytes.Contains(second, []byte(privateCanary)) {
 		t.Fatalf("resume lost native history or private context: %s", second)
 	}
 	assertPrivateModelContext(t, second)
@@ -227,9 +227,9 @@ func TestReleasedCLIConformance(t *testing.T) {
 	}
 	// Interrupt a native active request, then deliver one follow-up through the
 	// same composer. This covers the terminal cancellation path used by AO.
-	restored.submit("AO_CANCEL_TASK_67ac12")
+	restored.submit("DELEGIENT_CANCEL_TASK_67ac12")
 	active := awaitModelRequest(t, requests, restored)
-	if !bytes.Contains(active, []byte("AO_CANCEL_TASK_67ac12")) {
+	if !bytes.Contains(active, []byte("DELEGIENT_CANCEL_TASK_67ac12")) {
 		t.Fatalf("cancel test did not start its intended turn: %s", active)
 	}
 	restored.waitForActivity(t, domain.ActivityActive)
@@ -245,9 +245,9 @@ func TestReleasedCLIConformance(t *testing.T) {
 	case <-time.After(5 * time.Second):
 		t.Fatal("fake provider did not release the old stream")
 	}
-	restored.submit("AO_AFTER_CANCEL_02d871")
+	restored.submit("DELEGIENT_AFTER_CANCEL_02d871")
 	followup := awaitModelRequest(t, requests, restored)
-	if bytes.Count(followup, []byte("AO_AFTER_CANCEL_02d871")) != 1 {
+	if bytes.Count(followup, []byte("DELEGIENT_AFTER_CANCEL_02d871")) != 1 {
 		t.Fatalf("follow-up after cancellation was lost or duplicated: %s", followup)
 	}
 	followupTurn := waitNativeEvent(t, transcript, "task_started", "")

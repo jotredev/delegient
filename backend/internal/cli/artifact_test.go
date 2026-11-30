@@ -11,7 +11,7 @@ import (
 )
 
 func TestArtifactAddPostsPathsAndSummarises(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "worker-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "worker-1")
 	cfg := setConfigEnv(t)
 	var gotPath string
 	var got artifactRegisterRequest
@@ -60,13 +60,13 @@ func TestArtifactAddPostsPathsAndSummarises(t *testing.T) {
 
 func TestArtifactAddValidation(t *testing.T) {
 	t.Run("no session", func(t *testing.T) {
-		t.Setenv("AO_SESSION_ID", "")
+		t.Setenv("DELEGIENT_SESSION_ID", "")
 		if _, _, err := executeCLI(t, Deps{}, "artifact", "add", "a.md"); err == nil || ExitCode(err) != 2 {
 			t.Fatalf("err=%v exit=%d", err, ExitCode(err))
 		}
 	})
 	t.Run("no paths", func(t *testing.T) {
-		t.Setenv("AO_SESSION_ID", "worker-1")
+		t.Setenv("DELEGIENT_SESSION_ID", "worker-1")
 		if _, _, err := executeCLI(t, Deps{}, "artifact", "add"); err == nil {
 			t.Fatal("want an error")
 		}

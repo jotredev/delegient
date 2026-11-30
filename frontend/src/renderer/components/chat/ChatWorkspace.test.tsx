@@ -388,20 +388,20 @@ describe("HumanMessage attachments", () => {
 	it("loads a remote session's staged image from its proxy, not the local daemon", () => {
 		const snapshot: ConversationSnapshot = {
 			...chatFixtureEmpty,
-			items: [humanMessage("See image\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-remote.png")],
+			items: [humanMessage("See image\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-remote.png")],
 			latestSequence: 1,
 		};
 		render(<ChatWorkspace snapshot={snapshot} assetBaseUrl="http://127.0.0.1:4000/token-a" />);
 		expect(screen.getByRole("img", { name: "Image 1" })).toHaveAttribute(
 			"src",
-			`http://127.0.0.1:4000/token-a/api/v1/sessions/${encodeURIComponent(snapshot.sessionId)}/preview/files/.ao/attachments/attachment-remote.png`,
+			`http://127.0.0.1:4000/token-a/api/v1/sessions/${encodeURIComponent(snapshot.sessionId)}/preview/files/.delegient/attachments/attachment-remote.png`,
 		);
 	});
 
 	it("does not read an offline remote session's image from the laptop daemon", () => {
 		const snapshot: ConversationSnapshot = {
 			...chatFixtureEmpty,
-			items: [humanMessage("See image\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-remote.png")],
+			items: [humanMessage("See image\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-remote.png")],
 			latestSequence: 1,
 		};
 		render(<ChatWorkspace snapshot={snapshot} remoteHostId="box-a" />);
@@ -445,7 +445,7 @@ describe("HumanMessage attachments", () => {
 	function renderImageAttachment(header: string, name: string) {
 		render(
 			<HumanMessage
-				message={humanMessage(`check again\n\n${header}\n- .ao/attachments/${name}`)}
+				message={humanMessage(`check again\n\n${header}\n- .delegient/attachments/${name}`)}
 				sessionId="ao session/1"
 			/>,
 		);
@@ -453,7 +453,7 @@ describe("HumanMessage attachments", () => {
 		const image = screen.getByRole("img", { name: "Image 1" });
 		expect(image).toHaveAttribute(
 			"src",
-			`http://127.0.0.1:3001/api/v1/sessions/ao%20session%2F1/preview/files/.ao/attachments/${name}`,
+			`http://127.0.0.1:3001/api/v1/sessions/ao%20session%2F1/preview/files/.delegient/attachments/${name}`,
 		);
 		expect(screen.getByText("check again")).toBeInTheDocument();
 		expect(
@@ -494,7 +494,7 @@ describe("HumanMessage attachments", () => {
 		const { container } = render(
 			<HumanMessage
 				message={humanMessage(
-					`${authoredBody}\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-ab12.png`,
+					`${authoredBody}\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-ab12.png`,
 				)}
 				sessionId="ao-1"
 			/>,
@@ -510,7 +510,7 @@ describe("HumanMessage attachments", () => {
 		render(
 			<HumanMessage
 				message={humanMessage(
-					"inspect these\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-ab12.png\n- .ao/attachments/attachment-cd34.pdf",
+					"inspect these\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-ab12.png\n- .delegient/attachments/attachment-cd34.pdf",
 				)}
 				sessionId="ao-1"
 			/>,
@@ -527,7 +527,7 @@ describe("HumanMessage attachments", () => {
 		render(
 			<HumanMessage
 				message={humanMessage(
-					"look\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-ab12.png",
+					"look\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-ab12.png",
 				)}
 				sessionId="ao-1"
 			/>,
@@ -537,12 +537,12 @@ describe("HumanMessage attachments", () => {
 		const dialog = await screen.findByRole("dialog");
 		expect(within(dialog).getByRole("img", { name: "Image 1" })).toHaveAttribute(
 			"src",
-			expect.stringContaining("/api/v1/sessions/ao-1/preview/files/.ao/attachments/attachment-ab12.png"),
+			expect.stringContaining("/api/v1/sessions/ao-1/preview/files/.delegient/attachments/attachment-ab12.png"),
 		);
 	});
 
 	it("shows an image named in the prose as an inline chip that opens it", async () => {
-		const path = ".ao/attachments/attachment-ab12.png";
+		const path = ".delegient/attachments/attachment-ab12.png";
 		const { container } = render(
 			<HumanMessage
 				message={humanMessage(
@@ -554,7 +554,7 @@ describe("HumanMessage attachments", () => {
 
 		const paragraph = container.querySelector(".cursor-chat-human-message [data-chat-message-body]");
 		expect(paragraph).toHaveTextContent("before Image 1 after");
-		expect(paragraph).not.toHaveTextContent(".ao/attachments");
+		expect(paragraph).not.toHaveTextContent(".delegient/attachments");
 		await userEvent.click(within(paragraph as HTMLElement).getByRole("button", { name: "Open image: Image 1" }));
 		expect(within(await screen.findByRole("dialog")).getByRole("img", { name: "Image 1" })).toHaveAttribute(
 			"src",
@@ -1724,7 +1724,7 @@ describe("ChatWorkspace timeline", () => {
 		expect(document.querySelector("[data-turn-worked]")?.textContent).toMatch(/Worked for\s*20s/);
 	});
 
-	// A Cloud turn its session's end cut off (an orchestrator's ao kill, a
+	// A Cloud turn its session's end cut off (an orchestrator's delegient kill, a
 	// delete) was nobody's Stop: it says who ended the session, not "interrupted
 	// by you". A turn without that fact (a Stop, an older control plane) keeps
 	// the Stop's line.
@@ -3997,7 +3997,7 @@ describe("ChatWorkspace timeline", () => {
 		expect(screen.getByText("Queue a follow-up while Codex gets ready")).toBeInTheDocument();
 	});
 
-	// A worker started by `ao spawn` has no local echo or opening time in this
+	// A worker started by `delegient spawn` has no local echo or opening time in this
 	// renderer: the daemon's provisioning state and queued brief alone must read
 	// as starting, never as an empty chat whose controller stopped.
 	it("shows a CLI-spawned worker as starting from the daemon's state alone", () => {
@@ -5732,7 +5732,7 @@ Requested visual changes:
 - Background: "transparent" → "#32c873"
 
 Reference screenshots:
-- .ao/attachments/browser.png
+- .delegient/attachments/browser.png
 
 Task: Address the feedback below according to its wording. Visual adjustments are already previewed in Orchestrator's shared browser and describe the intended result.
 </browser_annotations>`,
@@ -6886,14 +6886,14 @@ describe("ChatWorkspace message actions", () => {
 
 		render(<ChatWorkspace {...common} />);
 		expect(screen.getByRole("status", { name: "Attaching pending.txt" })).toBeInTheDocument();
-		await act(async () => finishStaging([".ao/attachments/attachment-pending.txt"]));
+		await act(async () => finishStaging([".delegient/attachments/attachment-pending.txt"]));
 
 		expect(await screen.findByLabelText("Remove pending.txt")).toBeInTheDocument();
 		await waitFor(() => expect(screen.queryByRole("status", { name: "Attaching pending.txt" })).toBeNull());
 		expect(readChatSessionDraft(snapshot.sessionId).composer.attachments).toEqual([
 			expect.objectContaining({
 				name: "pending.txt",
-				path: ".ao/attachments/attachment-pending.txt",
+				path: ".delegient/attachments/attachment-pending.txt",
 			}),
 		]);
 	});
@@ -6930,7 +6930,7 @@ describe("ChatWorkspace message actions", () => {
 		await waitFor(() => expect(onStageAttachments).toHaveBeenCalledTimes(1));
 		firstView.unmount();
 		await act(async () => {
-			finishStaging([".ao/attachments/attachment-unsafe.txt"]);
+			finishStaging([".delegient/attachments/attachment-unsafe.txt"]);
 			await Promise.resolve();
 			await Promise.resolve();
 		});
@@ -6951,7 +6951,7 @@ describe("ChatWorkspace message actions", () => {
 	it("restores only durably staged attachments and does not resurrect them after an accepted send", async () => {
 		const snapshot = idleSnapshot();
 		const onStageAttachments = vi.fn(async () => [
-			".ao/attachments/attachment-durable.png",
+			".delegient/attachments/attachment-durable.png",
 		]);
 		const onSend = vi.fn(async (_text: string) => undefined);
 		const common = { snapshot, onSend, onStageAttachments };
@@ -6978,7 +6978,7 @@ describe("ChatWorkspace message actions", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Send message" }));
 		await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
 		expect(onSend.mock.calls[0]?.[0]).toContain(
-			".ao/attachments/attachment-durable.png",
+			".delegient/attachments/attachment-durable.png",
 		);
 		expect(onStageAttachments).toHaveBeenCalledTimes(1);
 		restoredView.unmount();
@@ -7445,7 +7445,7 @@ describe("ChatWorkspace reviewer tabs", () => {
 			onSelectChat: vi.fn(),
 			onEditMessage: vi.fn(async () => undefined),
 			onStageAttachments: vi.fn(async () => [
-				".ao/attachments/attachment-review.png",
+				".delegient/attachments/attachment-review.png",
 			]),
 		};
 		const view = render(<ChatWorkspace {...common} />);
@@ -8124,7 +8124,7 @@ describe("durable queued edits", () => {
 		await waitFor(() => expect(stage).toHaveBeenCalledOnce());
 		fireEvent.keyDown(composer, { key: "Enter" });
 		expect(screen.getByRole("button", { name: "Edit queued message" })).toBeDisabled();
-		await act(async () => settle([".ao/attachments/note.txt"]));
+		await act(async () => settle([".delegient/attachments/note.txt"]));
 		await waitFor(() => expect(send).toHaveBeenCalledOnce());
 		expect(send.mock.calls[0]?.[0]).toContain("ordinary prompt");
 		await waitFor(() => expect(screen.getByRole("button", { name: "Edit queued message" })).toBeEnabled());
@@ -8212,7 +8212,7 @@ describe("sent message recall", () => {
 			human("first", "t1", 1, "First ask", { clientMessageId: "echo-durable" }),
 			{ ...human("reply", "t1", 2, "An answer"), role: "assistant" },
 			{ ...human("relay", "t2", 3, "A worker report"), origin: "automation" },
-			human("attached", "t3", 4, "Look at this\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-notes.txt"),
+			human("attached", "t3", 4, "Look at this\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-notes.txt"),
 			human("undone", "t4", 5, "Undone ask"),
 			human("second", "t5", 6, "Second ask"),
 			human("repeat", "t6", 7, "Second ask"),
@@ -8241,7 +8241,7 @@ describe("sent message recall", () => {
 			human("undone", "t3", 8, "Undone ask"),
 			// Activities come after the messages here; recall follows their sequence.
 			steer("legacy", "t1", 2, "Legacy guidance", {}),
-			steer("guidance", "t2", 5, "Latest human guidance\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-steer.txt"),
+			steer("guidance", "t2", 5, "Latest human guidance\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-steer.txt"),
 			steer("automation", "t2", 6, "Automation guidance", { origin: "automation" }),
 			steer("relayed", "t2", 7, "Relayed guidance", { senderSessionId: "worker-1", senderProjectId: "project-1" }),
 			steer("undone-steer", "t3", 9, "Undone guidance"),

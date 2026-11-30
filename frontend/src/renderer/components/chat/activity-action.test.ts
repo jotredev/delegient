@@ -53,11 +53,11 @@ describe("describeConversationActivity", () => {
 		expect(describeConversationActivity(activity({
 			summary: "Created a pull request",
 			detail: { action: "custom.unlisted" },
-		}))?.label).toBe("ao action");
+		}))?.label).toBe("delegient action");
 		expect(describeConversationActivity(activity({
 			activityKind: "command",
-			summary: "ao spawn reviewer",
-			detail: { command: "ao spawn reviewer --harness codex" },
+			summary: "delegient spawn reviewer",
+			detail: { command: "delegient spawn reviewer --harness codex" },
 		}))).toBeUndefined();
 		expect(describeConversationActivity(activity({
 			activityKind: "mcp_tool",
@@ -126,8 +126,8 @@ describe("describeConversationActivity", () => {
 describe("mergeFailedSpawns", () => {
 	const reason = "The default account is signed out or now holds another login, and no other account is signed in.";
 	const spawnCall = (id: string, sequence: number, status: ConversationActivity["status"] = "failed"): ConversationActivity => activity({
-		id, sequence, activityKind: "command", status, summary: "ao spawn --name 'snapshot'",
-		detail: { command: "ao spawn --project market-place --name 'snapshot'", exitCode: status === "failed" ? 1 : 0 },
+		id, sequence, activityKind: "command", status, summary: "delegient spawn --name 'snapshot'",
+		detail: { command: "delegient spawn --project market-place --name 'snapshot'", exitCode: status === "failed" ? 1 : 0 },
 	});
 	const record = (id: string, sequence: number, status: ConversationActivity["status"] = "failed"): ConversationActivity => activity({
 		id, sequence, status, summary: "Spawned an agent",
@@ -154,7 +154,7 @@ describe("mergeFailedSpawns", () => {
 	});
 
 	it("keeps the call's own error when the record gives no reason", () => {
-		const call = { ...spawnCall("c1", 1), detail: { command: "ao spawn --name 'snapshot'", exitCode: 1, error: "spawn: no account" } };
+		const call = { ...spawnCall("c1", 1), detail: { command: "delegient spawn --name 'snapshot'", exitCode: 1, error: "spawn: no account" } };
 		const bare = { ...record("r1", 2), detail: { action: "session.spawned", operationId: "failed:r1" } };
 		const merged = mergeFailedSpawns([call, bare]);
 		expect(merged.map((each) => each.id)).toEqual(["c1"]);
@@ -162,8 +162,8 @@ describe("mergeFailedSpawns", () => {
 		expect(isSpawnFailure(merged[0]!)).toBe(true);
 	});
 
-	it("takes a failed command for a spawn only when it runs `ao spawn`", () => {
-		const search = { ...spawnCall("c1", 1), summary: "grep -rn 'ao spawn' docs/", detail: { command: "grep -rn 'ao spawn' docs/", exitCode: 1 } };
+	it("takes a failed command for a spawn only when it runs `delegient spawn`", () => {
+		const search = { ...spawnCall("c1", 1), summary: "grep -rn 'delegient spawn' docs/", detail: { command: "grep -rn 'delegient spawn' docs/", exitCode: 1 } };
 		expect(isFailedSpawn(search)).toBe(false);
 		const activities = [search, record("r1", 2)];
 		expect(mergeFailedSpawns(activities)).toBe(activities);

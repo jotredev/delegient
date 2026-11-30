@@ -26,7 +26,7 @@ async function layout() {
 }
 
 async function executable(directory: string, version: string, status = 0): Promise<string> {
-	const file = path.join(directory, "ao");
+	const file = path.join(directory, "delegient");
 	await writeFile(file, `#!/bin/sh\necho '${version}'\nexit ${status}\n`);
 	await chmod(file, 0o755);
 	return file;
@@ -37,7 +37,7 @@ const request = (shellPath: string | undefined, bundledPath: string | undefined,
 
 const inspect = async (shellPath: string | undefined, bundledPath: string | undefined, platform: NodeJS.Platform = "darwin", isPackaged = true) => {
 	const io = nodeCliShadowIo();
-	const probeIdentity = shellPath ? await io.identity(path.join(shellPath.split(":")[0] ?? "", "ao")) : null;
+	const probeIdentity = shellPath ? await io.identity(path.join(shellPath.split(":")[0] ?? "", "delegient")) : null;
 	return inspectCliShadow(io, { ...request(shellPath, bundledPath, platform, isPackaged), probeIdentity: probeIdentity ?? undefined });
 };
 
@@ -48,14 +48,14 @@ describe("cliShadowEnabled", () => {
 
 	it.each([
 		["a dev build", {}, false],
-		["an isolated data dir", { AO_DATA_DIR: "/tmp/scratch" }, true],
-		["an isolated run file", { AO_RUN_FILE: "/tmp/running.json" }, true],
+		["an isolated data dir", { DELEGIENT_DATA_DIR: "/tmp/scratch" }, true],
+		["an isolated run file", { DELEGIENT_RUN_FILE: "/tmp/running.json" }, true],
 	] as const)("stays off in %s", (_name, env, isPackaged) => {
 		expect(cliShadowEnabled(env, isPackaged)).toBe(false);
 	});
 
 	it("treats a blank override as unset", () => {
-		expect(cliShadowEnabled({ AO_DATA_DIR: "  ", AO_RUN_FILE: "" }, true)).toBe(true);
+		expect(cliShadowEnabled({ DELEGIENT_DATA_DIR: "  ", DELEGIENT_RUN_FILE: "" }, true)).toBe(true);
 	});
 });
 
@@ -85,16 +85,16 @@ describe("inspectCliShadow", () => {
 		const { root, shadowDir, bundledPath } = await layout();
 		const pkgDir = path.join(root, "project/node_modules/ao-cli/bin");
 		await mkdir(pkgDir, { recursive: true });
-		await symlink(await executable(pkgDir, "old"), path.join(shadowDir, "ao"));
-		await expect(inspect(shadowDir, bundledPath)).resolves.toMatchObject({ fix: { kind: "manual", command: `rm ${path.join(shadowDir, "ao")}` } });
+		await symlink(await executable(pkgDir, "old"), path.join(shadowDir, "delegient"));
+		await expect(inspect(shadowDir, bundledPath)).resolves.toMatchObject({ fix: { kind: "manual", command: `rm ${path.join(shadowDir, "delegient")}` } });
 	});
 	it("names the other ao, its version, and the bundled path when another ao wins", async () => {
 		const { shadowDir, appDir, bundledPath } = await layout();
-		const shadowPath = await executable(shadowDir, "ao version dev");
+		const shadowPath = await executable(shadowDir, "delegient version dev");
 		await expect(inspect(`${shadowDir}:${appDir}`, bundledPath)).resolves.toMatchObject({
 			kind: "shadowed",
 			shadowPath,
-			shadowVersion: "ao version dev",
+			shadowVersion: "delegient version dev",
 			bundledPath,
 			bundledVersion: "app-version",
 		});
@@ -120,7 +120,7 @@ describe("inspectCliShadow", () => {
 
 	it("matches a symlink to the bundled ao, such as the Developer Mode CLI link", async () => {
 		const { shadowDir, bundledPath } = await layout();
-		await symlink(bundledPath, path.join(shadowDir, "ao"));
+		await symlink(bundledPath, path.join(shadowDir, "delegient"));
 		await expect(inspect(shadowDir, bundledPath)).resolves.toEqual({ kind: "match" });
 	});
 
@@ -129,8 +129,8 @@ describe("inspectCliShadow", () => {
 		const oldDir = path.join(root, "old");
 		await mkdir(oldDir);
 		const target = await executable(oldDir, "old");
-		await symlink(target, path.join(shadowDir, "ao"));
-		await expect(inspect(shadowDir, bundledPath)).resolves.toMatchObject({ kind: "shadowed", shadowPath: path.join(shadowDir, "ao") });
+		await symlink(target, path.join(shadowDir, "delegient"));
+		await expect(inspect(shadowDir, bundledPath)).resolves.toMatchObject({ kind: "shadowed", shadowPath: path.join(shadowDir, "delegient") });
 	});
 
 	it("reports absent when no ao is on PATH", async () => {
@@ -140,9 +140,9 @@ describe("inspectCliShadow", () => {
 
 	it("skips what a shell would skip: non-executable files, directories, and relative or empty entries", async () => {
 		const { root, shadowDir, appDir, bundledPath } = await layout();
-		await writeFile(path.join(shadowDir, "ao"), "not executable");
+		await writeFile(path.join(shadowDir, "delegient"), "not executable");
 		const withDirectory = path.join(root, "dir-entry");
-		await mkdir(path.join(withDirectory, "ao"), { recursive: true });
+		await mkdir(path.join(withDirectory, "delegient"), { recursive: true });
 		await expect(inspect(`:relative:${shadowDir}:${withDirectory}:${appDir}`, bundledPath)).resolves.toEqual({ kind: "match" });
 	});
 
@@ -155,7 +155,7 @@ describe("inspectCliShadow", () => {
 		const { root, shadowDir } = await layout();
 		await executable(shadowDir, "old");
 		await expect(inspect(shadowDir, undefined)).resolves.toEqual({ kind: "unknown" });
-		await expect(inspect(shadowDir, path.join(root, "missing", "ao"))).resolves.toEqual({ kind: "unknown" });
+		await expect(inspect(shadowDir, path.join(root, "missing", "delegient"))).resolves.toEqual({ kind: "unknown" });
 	});
 
 	it("answers unknown on Windows", async () => {
@@ -170,7 +170,7 @@ describe("inspectCliShadow version relation", () => {
 		["0.13.0 commit abc built 2026-01-01", "0.14.8", "older", "0.13.0"],
 		["0.14.8", "0.14.8 commit abc", "same", "0.14.8"],
 		["0.15.0", "0.14.8", "newer", "0.15.0"],
-		["ao version 0.13.0", "0.14.8", "older", "0.13.0"],
+		["delegient version 0.13.0", "0.14.8", "older", "0.13.0"],
 		["v0.13.0", "0.14.8", "older", "0.13.0"],
 		["0.14.9-nightly.202611030413 commit 2895333c5d7e", "0.14.9", "older", "0.14.9-nightly.202611030413"],
 		["dev", "0.14.8", "different", "dev"],
@@ -198,7 +198,7 @@ describe("inspectCliShadow fix", () => {
 		await mkdir(path.dirname(target), { recursive: true });
 		await writeFile(target, "#!/bin/sh\necho 0.1.0\n");
 		await chmod(target, 0o755);
-		await symlink(target, path.join(fixture.shadowDir, "ao"));
+		await symlink(target, path.join(fixture.shadowDir, "delegient"));
 		return fixture;
 	}
 
@@ -206,7 +206,7 @@ describe("inspectCliShadow fix", () => {
 		const { root, shadowDir, bundledPath } = await layout();
 		const oldDir = path.join(root, "old");
 		await mkdir(oldDir);
-		await symlink(await executable(oldDir, "old"), path.join(shadowDir, "ao"));
+		await symlink(await executable(oldDir, "old"), path.join(shadowDir, "delegient"));
 		await expect(inspect(shadowDir, bundledPath)).resolves.toMatchObject({ fix: { kind: "replace", replaces: "link" } });
 	});
 
@@ -268,7 +268,7 @@ describe("replaceCliShadow", () => {
 		} };
 		await expect(replaceCliShadow(io, request(shadowDir, bundledPath), { path: shadowPath, target: await real.realpath(shadowPath) as string, identity })).resolves.toMatchObject({ ok: false, code: "changed" });
 		await expect(readFile(shadowPath, "utf8")).resolves.toContain("updated");
-		await expect(readdir(shadowDir)).resolves.toEqual(["ao"]);
+		await expect(readdir(shadowDir)).resolves.toEqual(["delegient"]);
 	});
 
 	it("replaces a symlink and leaves the file it pointed to", async () => {
@@ -276,14 +276,14 @@ describe("replaceCliShadow", () => {
 		const oldDir = path.join(root, "old");
 		await mkdir(oldDir);
 		const oldTarget = await executable(oldDir, "old");
-		const shadowPath = path.join(shadowDir, "ao");
+		const shadowPath = path.join(shadowDir, "delegient");
 		await symlink(oldTarget, shadowPath);
 		const io = nodeCliShadowIo();
 		await expect(replaceCliShadow(io, request(shadowDir, bundledPath), { path: shadowPath, target: await io.realpath(oldTarget) as string })).resolves.toEqual({ ok: true });
 		await expect(readlink(shadowPath)).resolves.toBe(bundledPath);
 		await expect(readFile(oldTarget, "utf8")).resolves.toContain("old");
 		await expect(inspect(shadowDir, bundledPath)).resolves.toEqual({ kind: "match" });
-		await expect(readdir(shadowDir)).resolves.toEqual(["ao"]);
+		await expect(readdir(shadowDir)).resolves.toEqual(["delegient"]);
 	});
 
 	it("replaces a regular file", async () => {
@@ -307,7 +307,7 @@ describe("replaceCliShadow", () => {
 	it("refuses when the file changed after the user confirmed", async () => {
 		const { shadowDir, bundledPath } = await layout();
 		const shadowPath = await executable(shadowDir, "old");
-		await expect(replaceCliShadow(nodeCliShadowIo(), request(shadowDir, bundledPath), { path: shadowPath, target: "/somewhere/else/ao" })).resolves.toMatchObject({ ok: false, code: "changed" });
+		await expect(replaceCliShadow(nodeCliShadowIo(), request(shadowDir, bundledPath), { path: shadowPath, target: "/somewhere/else/delegient" })).resolves.toMatchObject({ ok: false, code: "changed" });
 		expect((await lstat(shadowPath)).isSymbolicLink()).toBe(false);
 	});
 
@@ -317,7 +317,7 @@ describe("replaceCliShadow", () => {
 		await mkdir(path.dirname(target), { recursive: true });
 		await writeFile(target, "#!/bin/sh\necho 0.1.0\n");
 		await chmod(target, 0o755);
-		const shadowPath = path.join(shadowDir, "ao");
+		const shadowPath = path.join(shadowDir, "delegient");
 		await symlink(target, shadowPath);
 		const io = nodeCliShadowIo();
 		await expect(replaceCliShadow(io, request(shadowDir, bundledPath), { path: shadowPath, target: await io.realpath(target) as string })).resolves.toMatchObject({ ok: false, code: "changed" });
@@ -330,7 +330,7 @@ describe("replaceCliShadow", () => {
 		const real = nodeCliShadowIo();
 		const io: CliShadowIo = { ...real, version: async (file) => { if (file.endsWith(".tmp")) throw new Error("bad link"); return real.version(file); } };
 		await expect(replaceCliShadow(io, request(shadowDir, bundledPath), { path: shadowPath, target: await real.realpath(shadowPath) as string })).resolves.toMatchObject({ ok: false, code: "version" });
-		await expect(readdir(shadowDir)).resolves.toEqual(["ao"]);
+		await expect(readdir(shadowDir)).resolves.toEqual(["delegient"]);
 		expect((await lstat(shadowPath)).isSymbolicLink()).toBe(false);
 	});
 
@@ -340,6 +340,6 @@ describe("replaceCliShadow", () => {
 		const real = nodeCliShadowIo();
 		const io: CliShadowIo = { ...real, rename: async () => { throw Object.assign(new Error("denied"), { code: "EACCES" }); } };
 		await expect(replaceCliShadow(io, request(shadowDir, bundledPath), { path: shadowPath, target: await real.realpath(shadowPath) as string })).resolves.toMatchObject({ ok: false, code: "permission" });
-		await expect(readdir(shadowDir)).resolves.toEqual(["ao"]);
+		await expect(readdir(shadowDir)).resolves.toEqual(["delegient"]);
 	});
 });

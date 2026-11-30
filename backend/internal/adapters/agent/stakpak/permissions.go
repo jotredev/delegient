@@ -112,10 +112,10 @@ func applyPermissionMode(workspace string, mode ports.PermissionMode) error {
 			return nil
 		}
 		if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("stakpak: remove AO tool policy: %w", err)
+			return fmt.Errorf("stakpak: remove Delegient tool policy: %w", err)
 		}
 		if err := os.Remove(marker); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("stakpak: remove AO tool policy marker: %w", err)
+			return fmt.Errorf("stakpak: remove Delegient tool policy marker: %w", err)
 		}
 		return nil
 	}

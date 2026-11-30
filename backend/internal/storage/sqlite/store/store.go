@@ -13,6 +13,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/statemigrate"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/gen"
 )
 
@@ -34,7 +35,7 @@ type Store struct {
 	// The session search index lives in its own file, search.db
 	// (storage/sqlite/search_db.go), and is optional: nothing outside search
 	// touches it. searchDB is its single writer; searchReadDB is a separate
-	// reader pool over ao.db with search.db attached, so a search.db that
+	// reader pool over delegient.db with search.db attached, so a search.db that
 	// cannot be opened fails search queries and never the app's other reads.
 	searchDB     *sql.DB
 	searchReadDB *sql.DB
@@ -222,6 +223,12 @@ func NewStore(writeDB, readDB *sql.DB) *Store {
 		qr:      gen.New(utcTimes{readDB}),
 		writeMu: newContextMutex(),
 	}
+}
+
+// RewriteLegacyPaths migrates old paths in SQLite and app-owned state files.
+// A marker in dataDir makes later daemon starts return without scanning state.
+func (s *Store) RewriteLegacyPaths(ctx context.Context, dataDir string, stateRoots []string, oldRoot, newRoot string) error {
+	return statemigrate.MigrateLegacyPathsOnce(ctx, s.writeDB, dataDir, stateRoots, oldRoot, newRoot)
 }
 
 // StartTimestampRepair lets health and readers run while legacy timestamps are

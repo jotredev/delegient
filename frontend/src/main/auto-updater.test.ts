@@ -508,7 +508,7 @@ async function flushMicrotasks(turns = 16): Promise<void> {
 // provider wraps the HttpError's stack, header block and HTML body inside
 // "Cannot parse releases feed" (#5755).
 function releasesFeedTimeout(): Error {
-  const feed = "https://github.com/AgentWrapper/agent-orchestrator/releases/latest";
+  const feed = "https://github.com/jotredev/delegient/releases/latest";
   const err = new Error(
     `Cannot parse releases feed: Error: Unable to find latest version on GitHub (${feed}), please ensure a production release exists: HttpError: 504 Gateway Time-out\n` +
       `"method: GET url: ${feed}\\n\\n<html><body>Gateway timeout</body></html>\\n"\n` +
@@ -537,7 +537,7 @@ describe("startAutoUpdates", () => {
       updaterEvents.get("update-downloaded")?.({ version: "2.1.0" });
       await flushMicrotasks();
       const failure = new Error(
-        "ditto: Could not lstat /Users/test/Library/Caches/dev.agent-orchestrator.desktop.ShipIt/update.abc/Agent Orchestrator.app/Contents/Resources/acp-runtime/node_modules/.bin/node-which: No such file or directory",
+        "ditto: Could not lstat /Users/test/Library/Caches/dev.delegient.desktop.ShipIt/update.abc/Delegient.app/Contents/Resources/acp-runtime/node_modules/.bin/node-which: No such file or directory",
       );
       updaterEvents.get("error")?.(failure);
       nativeAutoUpdater.emit("error", failure);
@@ -729,7 +729,7 @@ describe("startAutoUpdates", () => {
     const original = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     const resourcesPath = mkdtempSync(nodePath.join(os.tmpdir(), "ao-stable-feed-"));
     writeFileSync(nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: OrchestratorInc\nrepo: agent-orchestrator\n");
+      "provider: github\nowner: jotredev\nrepo: delegient\n");
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: resourcesPath });
     try {
       const { module, autoUpdater } = await importAutoUpdater();
@@ -737,7 +737,7 @@ describe("startAutoUpdates", () => {
       else await module.startAutoUpdates(stateDir);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(1, {
         provider: "custom", updateProvider: expect.any(Function),
-        owner: "OrchestratorInc", repo: "agent-orchestrator",
+        owner: "jotredev", repo: "delegient",
       });
       expect(autoUpdater.setFeedURL).toHaveBeenCalledTimes(1);
       expect(autoUpdater.allowPrerelease).toBe(false);
@@ -748,7 +748,7 @@ describe("startAutoUpdates", () => {
       ] satisfies Pick<UpdateSettings, "channel" | "feature">[]) {
         module.configureFeed(settings);
         expect(autoUpdater.setFeedURL).toHaveBeenLastCalledWith({
-          provider: "github", owner: "OrchestratorInc", repo: "agent-orchestrator",
+          provider: "github", owner: "jotredev", repo: "delegient",
         });
         expect(autoUpdater.allowPrerelease).toBe(true);
       }
@@ -771,7 +771,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -819,20 +819,20 @@ describe("startAutoUpdates", () => {
       await module.checkForUpdatesNow(stateDir);
 
       expect(fetchMock).toHaveBeenCalledWith(
-        "https://api.github.com/repos/Untrivial-ai/agent-orchestrator/releases?per_page=100",
+        "https://api.github.com/repos/jotredev/delegient/releases?per_page=100",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(2, {
         provider: "generic",
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.1-nightly.202608231517",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.1-nightly.202608231517",
         channel: "nightly",
         useMultipleRangeRequest: false,
       });
       expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(3, {
         provider: "github",
-        owner: "Untrivial-ai",
-        repo: "agent-orchestrator",
+        owner: "jotredev",
+        repo: "delegient",
       });
     } finally {
       if (originalResourcesPath) {
@@ -856,7 +856,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -923,7 +923,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -971,12 +971,12 @@ describe("startAutoUpdates", () => {
       await module.checkForUpdatesNow(stateDir);
 
       expect(fetchMock).toHaveBeenCalledWith(
-        "https://api.github.com/repos/Untrivial-ai/agent-orchestrator/releases?per_page=100",
+        "https://api.github.com/repos/jotredev/delegient/releases?per_page=100",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(2, {
         provider: "generic",
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.1-nightly.202608231517",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.1-nightly.202608231517",
         channel: "nightly",
         useMultipleRangeRequest: false,
       });
@@ -987,7 +987,7 @@ describe("startAutoUpdates", () => {
         expect.objectContaining({ headers: expect.objectContaining({ "If-None-Match": '"release-v1"' }) }),
       );
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(5, expect.objectContaining({
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.1-nightly.202608231517",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.1-nightly.202608231517",
       }));
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
         tag_name: "v1.0.2-nightly.202608241000", draft: false, prerelease: true,
@@ -995,13 +995,13 @@ describe("startAutoUpdates", () => {
       }]), { status: 200, headers: { etag: '"release-v2"' } }));
       await module.checkForUpdatesNow(stateDir);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(8, expect.objectContaining({
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.2-nightly.202608241000",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.2-nightly.202608241000",
       }));
       expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(3);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(3, {
         provider: "github",
-        owner: "Untrivial-ai",
-        repo: "agent-orchestrator",
+        owner: "jotredev",
+        repo: "delegient",
       });
     } finally {
       if (originalResourcesPath) {
@@ -1027,7 +1027,7 @@ describe("startAutoUpdates", () => {
     const resourcesPath = mkdtempSync(nodePath.join(os.tmpdir(), "ao-nightly-notes-"));
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: resourcesPath });
@@ -1107,7 +1107,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -1153,7 +1153,7 @@ describe("startAutoUpdates", () => {
 
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(2, {
         provider: "generic",
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.1-nightly.202608231517",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.1-nightly.202608231517",
         channel: "nightly",
         useMultipleRangeRequest: false,
       });
@@ -1161,8 +1161,8 @@ describe("startAutoUpdates", () => {
       // Later background checks start from the normal provider again.
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(3, {
         provider: "github",
-        owner: "Untrivial-ai",
-        repo: "agent-orchestrator",
+        owner: "jotredev",
+        repo: "delegient",
       });
     } finally {
       if (originalResourcesPath) {
@@ -1186,7 +1186,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -1235,15 +1235,15 @@ describe("startAutoUpdates", () => {
 
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(2, {
         provider: "generic",
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.0-pr4473.202608271542",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.0-pr4473.202608271542",
         channel: "pr4473",
         useMultipleRangeRequest: false,
       });
       expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(3, {
         provider: "github",
-        owner: "Untrivial-ai",
-        repo: "agent-orchestrator",
+        owner: "jotredev",
+        repo: "delegient",
       });
     } finally {
       if (originalResourcesPath) {
@@ -1885,7 +1885,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { module, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
 
     await module.checkForUpdatesNow(stateDir);
@@ -1904,7 +1904,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { module, autoUpdater, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
     autoUpdater.downloadUpdate.mockImplementationOnce(() => {
       updaterEvents.get("error")?.(err);
@@ -1924,7 +1924,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { module, autoUpdater } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
     autoUpdater.checkForUpdates.mockRejectedValueOnce(err);
 
@@ -1942,7 +1942,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { module, autoUpdater } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
     autoUpdater.downloadUpdate.mockRejectedValueOnce(err);
 
@@ -1959,7 +1959,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { module, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
 
     await module.checkForUpdatesNow(stateDir);
@@ -1983,7 +1983,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { module, autoUpdater, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
 
     await module.checkForUpdatesNow(stateDir);
@@ -2004,7 +2004,7 @@ describe("startAutoUpdates", () => {
     const { module, autoUpdater, updaterEvents, statusMessages } =
       await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
     autoUpdater.checkForUpdates.mockImplementationOnce(() => {
       updaterEvents.get("update-downloaded")?.({ version: "2.1.0" });
@@ -2036,7 +2036,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { module, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'HttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/some-file.png"',
+      'HttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/some-file.png"',
     );
 
     await module.checkForUpdatesNow(stateDir);
@@ -3118,14 +3118,14 @@ describe("startAutoUpdates", () => {
     await first.module.checkForUpdatesNow(stateDir);
     first.updaterEvents.get("update-downloaded")?.({
       version: "2.1.0-nightly.1",
-      releaseNotes: "Run &lt;ao update&gt; safely\nImproved update reliability",
+      releaseNotes: "Run &lt;delegient update&gt; safely\nImproved update reliability",
     });
     // The persist is fire-and-forget real I/O; flushing microtasks cannot land it.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(JSON.parse(readFileSync(nodePath.join(stateDir, "staged-update.json"), "utf8")))
       .toMatchObject({
         version: "2.1.0-nightly.1",
-        releaseNotes: "Run <ao update> safely\nImproved update reliability",
+        releaseNotes: "Run <delegient update> safely\nImproved update reliability",
       });
 
     // A fresh process: module state is gone, only the file survives.
@@ -3137,7 +3137,7 @@ describe("startAutoUpdates", () => {
     });
     await second.module.startAutoUpdates(stateDir);
     expect(second.module.getUpdateStatus()).toMatchObject({
-      releaseNotes: "Run <ao update> safely\nImproved update reliability",
+      releaseNotes: "Run <delegient update> safely\nImproved update reliability",
       staged: { version: "2.1.0-nightly.1" },
     });
 
@@ -3164,7 +3164,7 @@ describe("startAutoUpdates", () => {
     const resourcesPath = mkdtempSync(nodePath.join(os.tmpdir(), "ao-staged-nightly-notes-"));
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: resourcesPath });
@@ -3631,19 +3631,19 @@ function stubProcess(platform: NodeJS.Platform, execPath: string): () => void {
 
 // Builds a real bundle-shaped tree so the writability checks run against the
 // filesystem rather than a stub. Returns the exec path inside it.
-function makeBundle(name = "Agent Orchestrator.app"): { root: string; bundle: string; execPath: string } {
+function makeBundle(name = "Delegient.app"): { root: string; bundle: string; execPath: string } {
   const root = mkdtempSync(nodePath.join(os.tmpdir(), "ao-updater-perm-"));
   const bundle = nodePath.join(root, name);
   mkdirSync(nodePath.join(bundle, "Contents", "MacOS"), { recursive: true });
   return {
     root,
     bundle,
-    execPath: nodePath.join(bundle, "Contents", "MacOS", "agent-orchestrator"),
+    execPath: nodePath.join(bundle, "Contents", "MacOS", "delegient"),
   };
 }
 
 const TRANSLOCATED_EXEC_PATH =
-  "/private/var/folders/hg/vkmz93d1T/T/AppTranslocation/0AC4-11EE/d/Agent Orchestrator.app/Contents/MacOS/agent-orchestrator";
+  "/private/var/folders/hg/vkmz93d1T/T/AppTranslocation/0AC4-11EE/d/Delegient.app/Contents/MacOS/delegient";
 
 describe("quitAndInstallUpdate", () => {
   afterEach(() => {
@@ -3714,12 +3714,12 @@ describe("quitAndInstallUpdate", () => {
   });
 
   it("keeps native staging ready when Finder renamed the running app", async () => {
-    const bundle = makeBundle("Agent Orchestrator 2.app");
+    const bundle = makeBundle("Delegient 2.app");
     const restore = stubProcess("darwin", bundle.execPath);
     vi.spyOn(os, "homedir").mockReturnValue(bundle.root);
     const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
-    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.agent-orchestrator.desktop.ShipIt");
-    const extracted = nodePath.join(shipIt, "update.fixture", "Agent Orchestrator.app", "Contents");
+    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.delegient.desktop.ShipIt");
+    const extracted = nodePath.join(shipIt, "update.fixture", "Delegient.app", "Contents");
     mkdirSync(extracted, { recursive: true });
     writeFileSync(nodePath.join(shipIt, "ShipItState.plist"), "fixture");
     writeFileSync(nodePath.join(extracted, "Info.plist"), "fixture");
@@ -3749,8 +3749,8 @@ describe("quitAndInstallUpdate", () => {
     const bundle = makeBundle();
     const restore = stubProcess("darwin", bundle.execPath);
     vi.spyOn(os, "homedir").mockReturnValue(bundle.root);
-    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.agent-orchestrator.desktop.ShipIt");
-    const extracted = nodePath.join(shipIt, "update.fixture", "Agent Orchestrator.app", "Contents");
+    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.delegient.desktop.ShipIt");
+    const extracted = nodePath.join(shipIt, "update.fixture", "Delegient.app", "Contents");
     try {
       const { module, autoUpdater, updaterEvents } = await importAutoUpdater();
       await module.startAutoUpdates(stateDir);
@@ -3785,8 +3785,8 @@ describe("quitAndInstallUpdate", () => {
     const bundle = makeBundle();
     const restore = stubProcess("darwin", bundle.execPath);
     vi.spyOn(os, "homedir").mockReturnValue(bundle.root);
-    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.agent-orchestrator.desktop.ShipIt");
-    const extracted = nodePath.join(shipIt, "update.fixture", "Agent Orchestrator.app", "Contents");
+    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.delegient.desktop.ShipIt");
+    const extracted = nodePath.join(shipIt, "update.fixture", "Delegient.app", "Contents");
     mkdirSync(extracted, { recursive: true });
     writeFileSync(nodePath.join(shipIt, "ShipItState.plist"), "fixture");
     writeFileSync(nodePath.join(extracted, "Info.plist"), "fixture");
@@ -3825,8 +3825,8 @@ describe("quitAndInstallUpdate", () => {
     const restore = stubProcess("darwin", bundle.execPath);
     vi.spyOn(os, "homedir").mockReturnValue(bundle.root);
     const setIntervalSpy = vi.spyOn(globalThis, "setInterval");
-    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.agent-orchestrator.desktop.ShipIt");
-    const extracted = nodePath.join(shipIt, "update.fixture", "Agent Orchestrator.app", "Contents");
+    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.delegient.desktop.ShipIt");
+    const extracted = nodePath.join(shipIt, "update.fixture", "Delegient.app", "Contents");
     mkdirSync(extracted, { recursive: true });
     writeFileSync(nodePath.join(shipIt, "ShipItState.plist"), "fixture");
     writeFileSync(nodePath.join(extracted, "Info.plist"), "fixture");
@@ -3865,8 +3865,8 @@ describe("quitAndInstallUpdate", () => {
     const bundle = makeBundle();
     const restore = stubProcess("darwin", bundle.execPath);
     vi.spyOn(os, "homedir").mockReturnValue(bundle.root);
-    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.agent-orchestrator.desktop.ShipIt");
-    const extracted = nodePath.join(shipIt, "update.fixture", "Agent Orchestrator.app", "Contents");
+    const shipIt = nodePath.join(bundle.root, "Library", "Caches", "dev.delegient.desktop.ShipIt");
+    const extracted = nodePath.join(shipIt, "update.fixture", "Delegient.app", "Contents");
     mkdirSync(extracted, { recursive: true });
     writeFileSync(nodePath.join(shipIt, "ShipItState.plist"), "fixture");
     writeFileSync(nodePath.join(extracted, "Info.plist"), "fixture");
@@ -4080,7 +4080,7 @@ describe("quitAndInstallUpdate", () => {
         updaterEvents.get("update-downloaded")?.({ version: "2.1.0" });
         return transfer.promise;
       });
-      const assertion = expect(module.quitAndInstallUpdate()).rejects.toThrow(/Relaunch Orchestrator/);
+      const assertion = expect(module.quitAndInstallUpdate()).rejects.toThrow(/Relaunch Delegient/);
       await flushMicrotasks();
       await vi.advanceTimersByTimeAsync(180_000);
       await assertion;
@@ -4651,8 +4651,8 @@ describe("channel downgrade safety", () => {
 // so the retry never re-downloads and never re-verifies.
 describe("staged install rejection", () => {
   const rejection = new Error(
-    "Code signature at URL file:///Users/x/Library/Caches/dev.agent-orchestrator.desktop.ShipIt/" +
-      "update.M9ZvE0X/Agent%20Orchestrator.app/ did not pass validation: " +
+    "Code signature at URL file:///Users/x/Library/Caches/dev.delegient.desktop.ShipIt/" +
+      "update.M9ZvE0X/Delegient.app/ did not pass validation: " +
       "code failed to satisfy specified code requirement(s)",
   );
 
@@ -4920,7 +4920,7 @@ describe("staged install rejection", () => {
     updaterEvents.get("error")?.(
       new Error(
         "Code signature at URL file:///Users/graycup/Library/Caches/" +
-          "dev.agent-orchestrator.desktop.ShipIt/update.lmaIGgc/Agent%20Orchestrator.app/ " +
+          "dev.delegient.desktop.ShipIt/update.lmaIGgc/Delegient.app/ " +
           "did not pass validation: code object is not signed at all",
       ),
     );
@@ -4944,7 +4944,7 @@ describe("staged install rejection", () => {
     updaterEvents.get("error")?.(
       new Error(
         "Failed to get static code for bundle file:///Users/x/Library/Caches/" +
-          "dev.agent-orchestrator.desktop.ShipIt/update.M9ZvE0X/Agent%20Orchestrator.app/",
+          "dev.delegient.desktop.ShipIt/update.M9ZvE0X/Delegient.app/",
       ),
     );
 
@@ -4967,7 +4967,7 @@ describe("staged install rejection", () => {
     updaterEvents.get("error")?.(
       new Error(
         "EACCES: permission denied, open '/Users/x/Library/Caches/" +
-          "dev.agent-orchestrator.desktop.ShipIt/ShipItState.plist'",
+          "dev.delegient.desktop.ShipIt/ShipItState.plist'",
       ),
     );
 
@@ -4997,15 +4997,15 @@ describe("staged install rejection", () => {
 // and the macOS update-hop e2e job silently stopped being runnable, which is
 // how #4254 reached users with no update-hop coverage at all.
 describe("e2e staging sentinel", () => {
-  const originalSentinel = process.env.AO_E2E_UPDATE_SENTINEL;
+  const originalSentinel = process.env.DELEGIENT_E2E_UPDATE_SENTINEL;
   afterEach(() => {
-    if (originalSentinel === undefined) delete process.env.AO_E2E_UPDATE_SENTINEL;
-    else process.env.AO_E2E_UPDATE_SENTINEL = originalSentinel;
+    if (originalSentinel === undefined) delete process.env.DELEGIENT_E2E_UPDATE_SENTINEL;
+    else process.env.DELEGIENT_E2E_UPDATE_SENTINEL = originalSentinel;
   });
 
   it("writes the sentinel from the NATIVE updater's update-downloaded", async () => {
     const sentinel = nodePath.join(stateDir, "sentinel.json");
-    process.env.AO_E2E_UPDATE_SENTINEL = sentinel;
+    process.env.DELEGIENT_E2E_UPDATE_SENTINEL = sentinel;
     const { module, nativeUpdaterEvents, updaterEvents } =
       await importAutoUpdater(undefined, { nativeReadyManually: true });
 
@@ -5024,16 +5024,16 @@ describe("e2e staging sentinel", () => {
   });
 
   it("registers no sentinel writer when the env var is unset", async () => {
-    delete process.env.AO_E2E_UPDATE_SENTINEL;
+    delete process.env.DELEGIENT_E2E_UPDATE_SENTINEL;
     const sentinel = nodePath.join(stateDir, "sentinel.json");
     const { module, nativeUpdaterEvents } = await importAutoUpdater();
     await module.checkForUpdatesNow(stateDir);
     // The sentinel was never wired at import (env unset), so a native
     // update-downloaded writes nothing even if the env var is set afterwards.
     // (Other native handlers, e.g. the macOS restart handler, may exist.)
-    process.env.AO_E2E_UPDATE_SENTINEL = sentinel;
+    process.env.DELEGIENT_E2E_UPDATE_SENTINEL = sentinel;
     nativeUpdaterEvents.get("update-downloaded")?.({}, "notes", "2.1.0");
-    delete process.env.AO_E2E_UPDATE_SENTINEL;
+    delete process.env.DELEGIENT_E2E_UPDATE_SENTINEL;
     expect(existsSync(sentinel)).toBe(false);
   });
 });
@@ -5143,8 +5143,8 @@ it("recovers a timed-out native preparation when its native success arrives late
     updaterEvents.get("update-downloaded")?.({ version: "2.0.0" });
     await vi.advanceTimersByTimeAsync(3 * 60_000);
     expect(module.getUpdateStatus()).toMatchObject({ state: "error", staged: { ready: false } });
-    expect(module.getUpdateStatus().message).toContain("Relaunch Orchestrator");
-    await expect(module.quitAndInstallUpdate()).rejects.toThrow(/Relaunch Orchestrator/);
+    expect(module.getUpdateStatus().message).toContain("Relaunch Delegient");
+    await expect(module.quitAndInstallUpdate()).rejects.toThrow(/Relaunch Delegient/);
     expect(autoUpdater.quitAndInstall).not.toHaveBeenCalled();
     nativeUpdaterEvents.get("update-downloaded")?.({}, "notes", "2.0.0");
     expect(module.getUpdateStatus().state).toBe("downloaded");
@@ -5472,7 +5472,7 @@ describe("disk preflight refusal (#6607)", () => {
     const resourcesPath = mkdtempSync(nodePath.join(os.tmpdir(), "ao-nightly-disk-"));
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: resourcesPath });

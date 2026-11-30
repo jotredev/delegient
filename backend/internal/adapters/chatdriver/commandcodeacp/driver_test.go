@@ -100,8 +100,8 @@ func TestConfigureNeverPassesModFlag(t *testing.T) {
 // sessionPreamble.
 func TestConfigureNeverPassesSystemPromptFlag(t *testing.T) {
 	for _, prompt := range []string{
-		"AO standing instructions for start",
-		"  AO standing instructions recomputed for resume  ",
+		"Delegient standing instructions for start",
+		"  Delegient standing instructions recomputed for resume  ",
 		" \n\t ",
 		"",
 	} {
@@ -197,7 +197,7 @@ func TestConfigurePointsTheSessionAtItsOwnHome(t *testing.T) {
 	args, env, err := configure(context.Background(), acpdriver.LaunchConfig{
 		SessionID:    "mer-home-1",
 		DataDir:      dataDir,
-		SystemPrompt: "You are an AO worker. Coordinate through the board.",
+		SystemPrompt: "You are a Delegient worker. Coordinate through the board.",
 	})
 	if err != nil {
 		t.Fatalf("configure: %v", err)
@@ -233,7 +233,7 @@ func TestConfigureFailsWhenTheSessionHomeCannotBeWritten(t *testing.T) {
 	if _, _, err := configure(context.Background(), acpdriver.LaunchConfig{
 		SessionID:    "mer-home-2",
 		DataDir:      dataDir,
-		SystemPrompt: "You are an AO worker.",
+		SystemPrompt: "You are a Delegient worker.",
 	}); err == nil {
 		t.Fatal("configure succeeded without a writable session home")
 	}

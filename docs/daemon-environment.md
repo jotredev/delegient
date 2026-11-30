@@ -1,7 +1,7 @@
 # Daemon environment: the GUI-launch PATH/credentials problem
 
 Status: proposed
-Scope: desktop (Electron) launch of the AO daemon on macOS (and any GUI-launched
+Scope: desktop (Electron) launch of the Delegient daemon on macOS (and any GUI-launched
 desktop platform)
 
 ## Summary
@@ -21,13 +21,13 @@ startup and use it as the base for the daemon's environment.
 
 The Electron supervisor spawns the Go daemon with the environment it forwards in
 `daemonEnv()` (`frontend/src/main.ts`), which is essentially `...process.env`
-plus AO's telemetry defaults. The daemon, in turn, is the parent of every agent
+plus Delegient's telemetry defaults. The daemon, in turn, is the parent of every agent
 session (it execs `tmux`, which runs `claude`/`codex`, etc.), and the agent's
 `PATH` is derived from the daemon's own `PATH`
 (`runtimeEnv` -> `HookPATH(m.executable, os.Getenv, ...)` in
 `backend/internal/session_manager/manager.go`).
 
-AO keeps an AO-only directory first after adding agent and Node runtime
+Delegient keeps a Delegient-only directory first after adding agent and Node runtime
 directories, including Codex Chat provider launches, and applies the same pin
 to reviewer and shell-terminal launches.
 Login shells run the user's startup files after that pin, and Codex runs every
@@ -40,13 +40,13 @@ running the user's own `BASH_ENV`, and a one-shot `PROMPT_COMMAND` does it
 before an interactive bash's first prompt. A stale `ao` that a startup file
 prepends (a legacy npm or Homebrew install, or the `scripts/daemon-build.sh`
 link in `~/.local/bin`) therefore no longer wins in zsh or bash. sh, dash, ksh
-and fish offer no such hook: `ao doctor`'s `ao-login-shell` check starts the
+and fish offer no such hook: `delegient doctor`'s `ao-login-shell` check starts the
 user's login shell exactly as a session does and names whichever `ao` wins.
 An AppImage mounts under a new `/tmp/.mount_*` path on every launch, so a
 daemon running from one pins, and gives Codex and Auggie hooks,
 `<data dir>/runtime/ao-current/ao` instead: a link it moves to its own mount at
 every start, so sessions that outlive an app restart still reach the app.
-When the install directory contains other executable tools, AO creates an
+When the install directory contains other executable tools, Delegient creates an
 `ao` shim under its resolved absolute data directory instead of promoting those
 sibling tools. Windows provides both command-shell and Git Bash compatible
 entries in that isolated directory.
@@ -113,7 +113,7 @@ Forwarding the environment is not the bug. The daemon and agents genuinely need:
 - shell-exported credentials (`ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GH_TOKEN`,
   ...);
 - locale/proxy (`LANG`, `LC_*`, `HTTPS_PROXY`);
-- AO's own vars (telemetry, `AO_DATA_DIR`, `AO_RUN_FILE`, session ids).
+- Delegient's own vars (telemetry, `DELEGIENT_DATA_DIR`, `DELEGIENT_RUN_FILE`, session ids).
 
 The bug is the _source_ of what we forward: under a GUI launch, `process.env` is
 launchd's minimal env, not the shell's. The fix is to forward a _good_ base env,
@@ -143,7 +143,7 @@ into key/value pairs and merge it under the existing forwarded env so explicit
 overrides still win:
 
 ```
-finalEnv = { ...shellEnv, ...process.env, AO_*: defaults }
+finalEnv = { ...shellEnv, ...process.env, DELEGIENT_*: defaults }
 ```
 
 ### Worked example
@@ -220,10 +220,10 @@ it. We shell out once to the user's own shell and adopt its result.
 - `frontend/scripts/build-tmux.mjs` - pinned, checksum-verified static dependency
   build copied into the macOS/Linux package.
 - `frontend/src/shared/bundled-tmux.ts` and `frontend/src/main.ts` - packaged
-  resource resolution, durable versioned staging under the AO data directory,
-  and `AO_TMUX_BINARY`/AO-owned socket injection.
+  resource resolution, durable versioned staging under the Delegient data directory,
+  and `DELEGIENT_TMUX_BINARY`/Delegient-owned socket injection.
 - `backend/internal/tmuxbin/resolve.go` - shared tmux lookup for the runtime,
-  spawn gate, `ao doctor`, and system check: `AO_TMUX_BINARY` (fail-closed),
+  spawn gate, `delegient doctor`, and system check: `DELEGIENT_TMUX_BINARY` (fail-closed),
   then the packaged `resources/tmux/bin/tmux`, then `PATH`, then on macOS
   `/opt/homebrew/bin/tmux`, `/usr/local/bin/tmux`, and `/opt/local/bin/tmux`.
 - `backend/internal/observe/reaper/reaper.go`,

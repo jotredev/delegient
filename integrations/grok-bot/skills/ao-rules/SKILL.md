@@ -22,7 +22,7 @@ Memory keeps one note named **AO hosts**, with one line per host:
 | `header` | `~/.ao-grok/studio.header` | Remote only. File on `via` that holds the host's password |
 
 - **local**: the Grok Bot desktop app runs on the AO host. `via` is the host itself.
-- **remote**: the Grok Bot desktop app runs on another computer. You call the host's Orchestrator API over the network from `via`. The `ao` CLI on `via` talks only to `via`'s own Orchestrator, so never use it for a remote host.
+- **remote**: the Grok Bot desktop app runs on another computer. You call the host's Orchestrator API over the network from `via`. The `delegient` CLI on `via` talks only to `via`'s own Orchestrator, so never use it for a remote host.
 
 One computer can be `via` for itself (local) and for other hosts (remote) at the same time.
 
@@ -33,9 +33,9 @@ Start every shell command that calls Orchestrator with this helper. It works in 
 
 ```sh
 aoapi(){ # aoapi METHOD PATH [JSON]
-  local base hdr=() data=() f="${AO_RUN_FILE:-$HOME/.ao/running.json}"
-  if [ -n "$AO_REMOTE_BASE" ]; then base="$AO_REMOTE_BASE"; hdr=(-H @"$AO_REMOTE_HEADER")
-  else [ -f "$f" ] || { echo "AO_NOT_RUNNING" >&2; return 3; }
+  local base hdr=() data=() f="${DELEGIENT_RUN_FILE:-$HOME/.delegient/running.json}"
+  if [ -n "$DELEGIENT_REMOTE_BASE" ]; then base="$DELEGIENT_REMOTE_BASE"; hdr=(-H @"$DELEGIENT_REMOTE_HEADER")
+  else [ -f "$f" ] || { echo "DELEGIENT_NOT_RUNNING" >&2; return 3; }
     base="http://127.0.0.1:$(grep -o '"port": *[0-9]*' "$f" | grep -o '[0-9]*$')"; fi
   [ -n "$3" ] && data=(--data "$3")
   curl -sS --fail-with-body --max-time 30 -X "$1" "${hdr[@]}" -H 'Content-Type: application/json' "${data[@]}" "$base/api/v1/$2"
@@ -43,15 +43,15 @@ aoapi(){ # aoapi METHOD PATH [JSON]
 ```
 
 - Local host: use `aoapi` as is.
-- Remote host: on the `via` computer, first set `AO_REMOTE_BASE='<base>' AO_REMOTE_HEADER="$HOME/.ao-grok/<name>.header"`.
+- Remote host: on the `via` computer, first set `DELEGIENT_REMOTE_BASE='<base>' DELEGIENT_REMOTE_HEADER="$HOME/.ao-grok/<name>.header"`.
 - Build JSON bodies with `python3 -c 'import json,sys; print(json.dumps(...))' "$ARG"`, never by pasting text into quotes.
 - Anything longer than one line goes in a file first: `~/.ao-grok/out/<date>-<short name>.md` on `via`. The user can see what was sent.
-- Use the `ao` CLI only where a skill says "local only".
+- Use the `delegient` CLI only where a skill says "local only".
 
 ### Errors
 | You see | Meaning and next step |
 |---|---|
-| `AO_NOT_RUNNING`, or connection refused on a local host | Orchestrator is not running there. Ask the user to open Orchestrator |
+| `DELEGIENT_NOT_RUNNING`, or connection refused on a local host | Orchestrator is not running there. Ask the user to open Orchestrator |
 | Connection refused or timeout on a remote host | The host is asleep, off this network, or remote access is off. Ask the user to check Orchestrator's remote access settings on the host |
 | HTTP 401 or 403 on a remote host | The host's password changed. Run ao-setup "Remote host" again |
 | HTTP 404 on a session path | No such session on that host. Check the host name |
@@ -91,7 +91,7 @@ Change nothing on the user's computers unless the user approved that exact chang
 
 ## Secrets
 - The `header` file holds a host's password. Pass it only to curl as `-H @<file>`. Never open, print, copy or paste it.
-- Never read Orchestrator's own credential files: `~/.ao/mobile/`, `~/.ao/data/agent-accounts/`, `~/.ao/electron/`, or any `*token*`, `*auth*`, `.env` or keychain item.
+- Never read Orchestrator's own credential files: `~/.delegient/mobile/`, `~/.delegient/data/agent-accounts/`, `~/.delegient/electron/`, or any `*token*`, `*auth*`, `.env` or keychain item.
 - If session text contains a key, never repeat it.
 
 ## Messages to agents

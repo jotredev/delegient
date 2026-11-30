@@ -8,10 +8,10 @@ require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileMo
  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } },
 ).outputText, filename);
 const { startRemoteProxy } = require("../src/main/remote-proxy.ts");
-const base = process.env.AO_MUX_URL;
+const base = process.env.DELEGIENT_MUX_URL;
 assert.equal(new URL(base).hostname, "127.0.0.1");
-app.setPath("userData", path.join(process.env.AO_MUX_DATA, "electron"));
-app.setPath("sessionData", path.join(process.env.AO_MUX_DATA, "session"));
+app.setPath("userData", path.join(process.env.DELEGIENT_MUX_DATA, "electron"));
+app.setPath("sessionData", path.join(process.env.DELEGIENT_MUX_DATA, "session"));
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 app.whenReady().then(async () => {
  protocol.handle("app", () => new Response("<p>trusted renderer</p>"));
@@ -37,5 +37,5 @@ app.whenReady().then(async () => {
   assert.equal(opened, false, "untrusted local content cannot attach, including through a known proxy token");
  }
  win.destroy(); await proxy.close();
- console.log("AO_MUX_RESULT:0"); app.exit(0);
+ console.log("DELEGIENT_MUX_RESULT:0"); app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

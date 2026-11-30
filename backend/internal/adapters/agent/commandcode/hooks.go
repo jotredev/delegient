@@ -11,7 +11,7 @@ import (
 const (
 	commandCodeSettingsDirName   = ".commandcode"
 	commandCodeSettingsFileName  = "settings.json"
-	commandCodeHookCommandPrefix = "ao hooks command-code "
+	commandCodeHookCommandPrefix = "delegient hooks command-code "
 	commandCodeHookTimeout       = 30
 )
 

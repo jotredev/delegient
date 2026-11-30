@@ -18,11 +18,11 @@ import (
 // TestFakeApprovalACP is launched by the disposable opencode shim below. It
 // deliberately leaves the prompt blocked until AO answers the approval.
 func TestFakeApprovalACP(t *testing.T) {
-	if os.Getenv("AO_E2E_FAKE_APPROVAL_ACP") != "1" {
+	if os.Getenv("DELEGIENT_E2E_FAKE_APPROVAL_ACP") != "1" {
 		return
 	}
-	logPath := os.Getenv("AO_E2E_ACP_CALLS")
-	discoveryDir := filepath.Join(os.Getenv("AO_DATA_DIR"), "model-discovery")
+	logPath := os.Getenv("DELEGIENT_E2E_ACP_CALLS")
+	discoveryDir := filepath.Join(os.Getenv("DELEGIENT_DATA_DIR"), "model-discovery")
 	var pending []string
 	classified, background := false, false
 	record := func(method string) {
@@ -101,17 +101,17 @@ func TestPendingACPApprovalSurvivesDaemonSIGKILL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shim := "#!/bin/sh\ncase \"$1\" in\n  acp) exec \"$AO_E2E_TEST_BINARY\" -test.run='^TestFakeApprovalACP$' ;;\n  auth) printf '0 credentials\\n' ;;\n  --version) printf '1.0.0\\n' ;;\n  *) exit 2 ;;\nesac\n"
+	shim := "#!/bin/sh\ncase \"$1\" in\n  acp) exec \"$DELEGIENT_E2E_TEST_BINARY\" -test.run='^TestFakeApprovalACP$' ;;\n  auth) printf '0 credentials\\n' ;;\n  --version) printf '1.0.0\\n' ;;\n  *) exit 2 ;;\nesac\n"
 	if err := os.WriteFile(filepath.Join(binDir, "opencode"), []byte(shim), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("OPENCODE_DATA_DIR", t.TempDir())
 	t.Setenv("OPENCODE_CONFIG_CONTENT", "")
-	t.Setenv("AO_E2E_TEST_BINARY", testBinary)
-	t.Setenv("AO_E2E_FAKE_APPROVAL_ACP", "1")
+	t.Setenv("DELEGIENT_E2E_TEST_BINARY", testBinary)
+	t.Setenv("DELEGIENT_E2E_FAKE_APPROVAL_ACP", "1")
 	callsPath := filepath.Join(t.TempDir(), "provider-calls.log")
-	t.Setenv("AO_E2E_ACP_CALLS", callsPath)
+	t.Setenv("DELEGIENT_E2E_ACP_CALLS", callsPath)
 
 	dataDir := t.TempDir()
 	d := startDaemon(t, dataDir)
@@ -200,17 +200,17 @@ func TestFirstTaskStartupRetryAfterDaemonSIGKILL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	shim := "#!/bin/sh\ncase \"$1\" in\n  acp) exec \"$AO_E2E_TEST_BINARY\" -test.run='^TestFakeApprovalACP$' ;;\n  auth) printf '0 credentials\\n' ;;\n  --version) printf '1.0.0\\n' ;;\n  *) exit 2 ;;\nesac\n"
+	shim := "#!/bin/sh\ncase \"$1\" in\n  acp) exec \"$DELEGIENT_E2E_TEST_BINARY\" -test.run='^TestFakeApprovalACP$' ;;\n  auth) printf '0 credentials\\n' ;;\n  --version) printf '1.0.0\\n' ;;\n  *) exit 2 ;;\nesac\n"
 	if err := os.WriteFile(filepath.Join(binDir, "opencode"), []byte(shim), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 	t.Setenv("OPENCODE_DATA_DIR", t.TempDir())
 	t.Setenv("OPENCODE_CONFIG_CONTENT", "")
-	t.Setenv("AO_E2E_TEST_BINARY", testBinary)
-	t.Setenv("AO_E2E_FAKE_APPROVAL_ACP", "1")
+	t.Setenv("DELEGIENT_E2E_TEST_BINARY", testBinary)
+	t.Setenv("DELEGIENT_E2E_FAKE_APPROVAL_ACP", "1")
 	callsPath := filepath.Join(t.TempDir(), "provider-calls.log")
-	t.Setenv("AO_E2E_ACP_CALLS", callsPath)
+	t.Setenv("DELEGIENT_E2E_ACP_CALLS", callsPath)
 
 	dataDir := t.TempDir()
 	d := startDaemon(t, dataDir)

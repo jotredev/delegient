@@ -90,6 +90,8 @@ export function initMobileTelemetry(): MobileTelemetry | null {
 	// Dev gate: a dev client (npm start / Expo Go) must never send to the
 	// production project. Desktop constructs no client unless packaged.
 	if (__DEV__ || MOBILE_TELEMETRY_DISABLED) return null;
+	// No PostHog key configured: build no client, send nothing.
+	if (!MOBILE_POSTHOG_KEY) return null;
 
 	const client = new PostHog(MOBILE_POSTHOG_KEY, {
 		host: MOBILE_POSTHOG_HOST,

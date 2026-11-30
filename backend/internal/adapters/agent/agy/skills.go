@@ -24,7 +24,7 @@ func SkillDirectories(dataDir, sessionID string) []string {
 // ACPServerPathEnvVar makes chat run Google's separate agy_acp_server (see
 // package agyacp). It is not the agy CLI, so it is not taken to read
 // ~/.agents/skills.
-const ACPServerPathEnvVar = "AO_AGY_ACP_SERVER_PATH"
+const ACPServerPathEnvVar = "DELEGIENT_AGY_ACP_SERVER_PATH"
 
 // SkillSupport reports where agy finds skills: the user's global folders and
 // plugins, agy's built-ins, the folders a skills.json declares, and

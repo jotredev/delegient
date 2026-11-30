@@ -16,7 +16,7 @@ func TestSessionCommitAttributionRoundTrip(t *testing.T) {
 	if got, err := s.SessionCommitAttribution(ctx, rec.ID); err != nil || got != "" {
 		t.Fatalf("no row: got %q, %v; want \"\"", got, err)
 	}
-	const coAuthor = "Orchestrator <1+orchestrator[bot]@users.noreply.github.com>"
+	const coAuthor = "Delegient <1+orchestrator[bot]@users.noreply.github.com>"
 	if err := s.SetSessionCommitAttribution(ctx, rec.ID, coAuthor); err != nil {
 		t.Fatal(err)
 	}
@@ -44,7 +44,7 @@ func TestSessionPRFooterRoundTrip(t *testing.T) {
 	}
 	// A row written for the trailer alone, as before the footer was kept,
 	// has no footer choice.
-	const coAuthor = "Orchestrator <1+orchestrator[bot]@users.noreply.github.com>"
+	const coAuthor = "Delegient <1+orchestrator[bot]@users.noreply.github.com>"
 	if err := s.SetSessionCommitAttribution(ctx, rec.ID, coAuthor); err != nil {
 		t.Fatal(err)
 	}

@@ -38,7 +38,7 @@ export function frameworkTranslations(i18n: I18n): Record<string, string> {
 // titles come from each article and stay in the article's language.
 const NAV_LABELS: Record<string, MessageDescriptor> = {
   "Getting Started": msg({ message: "Getting Started", context: "sidebar section" }),
-  "Using Orchestrator": msg({ message: "Using Orchestrator", context: "sidebar section" }),
+  "Using Delegient": msg({ message: "Using Delegient", context: "sidebar section" }),
   "Built-in capabilities": msg({ message: "Built-in capabilities", context: "sidebar section" }),
   Reference: msg({ message: "Reference", context: "sidebar section" }),
   Help: msg({ message: "Help", context: "sidebar section" }),

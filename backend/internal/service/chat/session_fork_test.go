@@ -259,10 +259,10 @@ func TestAttachmentsUpToTurnLeavesOutLaterOnes(t *testing.T) {
 	rows := ConversationRows{
 		Turns: []domain.ConversationTurn{{ID: "t1"}, {ID: "t2"}, {ID: "t3"}},
 		Messages: []domain.ConversationMessage{
-			{TurnID: "t1", Text: "look at .ao/attachments/image-aaa.png please"},
-			{TurnID: "t2", Text: "and this", DeliveryContentJSON: `[{"type":"image","path":".ao/attachments/attachment-bbb.pdf"}]`},
+			{TurnID: "t1", Text: "look at .delegient/attachments/image-aaa.png please"},
+			{TurnID: "t2", Text: "and this", DeliveryContentJSON: `[{"type":"image","path":".delegient/attachments/attachment-bbb.pdf"}]`},
 			{TurnID: "t2", Text: "no attachment here"},
-			{TurnID: "t3", Text: "later: .ao/attachments/image-ccc.png"},
+			{TurnID: "t3", Text: "later: .delegient/attachments/image-ccc.png"},
 		},
 	}
 	got := attachmentsUpToTurn(rows, "t2")

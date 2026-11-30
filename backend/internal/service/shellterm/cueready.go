@@ -64,7 +64,7 @@ func prepareCueShellReadiness(dataDir string, argv []string, env map[string]stri
 		return result, fmt.Errorf("prepare cue shell readiness: %w", err)
 	}
 	result.file = f.Name()
-	result.env["AO_CUE_READY_FILE"] = result.file
+	result.env["DELEGIENT_CUE_READY_FILE"] = result.file
 	_ = f.Close()
 	result.cleanup = func() { _ = os.Remove(result.file) }
 	switch name {
@@ -72,12 +72,12 @@ func prepareCueShellReadiness(dataDir string, argv []string, env map[string]stri
 		// Fish evaluates init commands after the user's configuration. Register
 		// a one-shot prompt event without replacing their prompt or startup files.
 		script := "function _ao_cue_ready --on-event fish_prompt; " +
-			"printf ready > \"$AO_CUE_READY_FILE\"; functions --erase _ao_cue_ready; end"
+			"printf ready > \"$DELEGIENT_CUE_READY_FILE\"; functions --erase _ao_cue_ready; end"
 		result.argv = append(result.argv, "--init-command", script)
 	case "bash", "bash.exe":
 		// Bash runs PROMPT_COMMAND immediately before rendering the first prompt.
 		// A profile that replaces it will cause a safe timeout.
-		hook := "if [ -z \"$AO_CUE_READY_SENT\" ]; then printf ready > " + shellSingleQuote(result.file) + "; AO_CUE_READY_SENT=1; fi"
+		hook := "if [ -z \"$DELEGIENT_CUE_READY_SENT\" ]; then printf ready > " + shellSingleQuote(result.file) + "; DELEGIENT_CUE_READY_SENT=1; fi"
 		if previous := getenv("PROMPT_COMMAND"); previous != "" {
 			hook = previous + "; " + hook
 		}
@@ -111,8 +111,8 @@ func prepareCueShellReadiness(dataDir string, argv []string, env map[string]stri
 		// ZDOTDIR may hold AO's login-shell wrappers, which run the user's own
 		// files and keep AO's ao first. The shell still ends on the user's own:
 		// the one the wrappers saw last, since a ~/.zshenv may set it.
-		handBack := "ZDOTDIR=\"$AO_USER_ZDOTDIR\"\n"
-		if _, wrapped := env["AO_USER_ZDOTDIR"]; !wrapped {
+		handBack := "ZDOTDIR=\"$DELEGIENT_USER_ZDOTDIR\"\n"
+		if _, wrapped := env["DELEGIENT_USER_ZDOTDIR"]; !wrapped {
 			if user := getenv("ZDOTDIR"); user == "" {
 				handBack = "unset ZDOTDIR\n"
 			} else {
@@ -163,7 +163,7 @@ var cueShellReadyTimeout = 10 * time.Second
 
 func (s *Service) waitForCueShellReady(ctx context.Context, handle ports.RuntimeHandle, file string) error {
 	if file == "" {
-		return apierr.Conflict("CUE_SHELL_NOT_READY", "Orchestrator cannot verify that this shell is ready; the terminal remains open for manual use", nil)
+		return apierr.Conflict("CUE_SHELL_NOT_READY", "Delegient cannot verify that this shell is ready; the terminal remains open for manual use", nil)
 	}
 	waitCtx, cancel := context.WithTimeout(ctx, cueShellReadyTimeout)
 	defer cancel()

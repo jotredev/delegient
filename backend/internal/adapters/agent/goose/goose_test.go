@@ -634,10 +634,10 @@ func TestOfficialGooseBinaryProbeIsBounded(t *testing.T) {
 
 func TestGooseIdentityCommandBoundsDescendantHoldingOutputPipes(t *testing.T) {
 	const (
-		modeEnv   = "AO_TEST_GOOSE_WAIT_DELAY_MODE"
-		readyEnv  = "AO_TEST_GOOSE_WAIT_DELAY_READY"
-		signalEnv = "AO_TEST_GOOSE_WAIT_DELAY_SIGNAL"
-		doneEnv   = "AO_TEST_GOOSE_WAIT_DELAY_DONE"
+		modeEnv   = "DELEGIENT_TEST_GOOSE_WAIT_DELAY_MODE"
+		readyEnv  = "DELEGIENT_TEST_GOOSE_WAIT_DELAY_READY"
+		signalEnv = "DELEGIENT_TEST_GOOSE_WAIT_DELAY_SIGNAL"
+		doneEnv   = "DELEGIENT_TEST_GOOSE_WAIT_DELAY_DONE"
 	)
 	dir := t.TempDir()
 	ready := filepath.Join(dir, "ready")
@@ -692,10 +692,10 @@ func TestGooseIdentityCommandBoundsDescendantHoldingOutputPipes(t *testing.T) {
 // command's pipes instead of waiting for that descendant indefinitely.
 func TestGooseIdentityPipeHolder(t *testing.T) {
 	const (
-		modeEnv   = "AO_TEST_GOOSE_WAIT_DELAY_MODE"
-		readyEnv  = "AO_TEST_GOOSE_WAIT_DELAY_READY"
-		signalEnv = "AO_TEST_GOOSE_WAIT_DELAY_SIGNAL"
-		doneEnv   = "AO_TEST_GOOSE_WAIT_DELAY_DONE"
+		modeEnv   = "DELEGIENT_TEST_GOOSE_WAIT_DELAY_MODE"
+		readyEnv  = "DELEGIENT_TEST_GOOSE_WAIT_DELAY_READY"
+		signalEnv = "DELEGIENT_TEST_GOOSE_WAIT_DELAY_SIGNAL"
+		doneEnv   = "DELEGIENT_TEST_GOOSE_WAIT_DELAY_DONE"
 	)
 	switch os.Getenv(modeEnv) {
 	case "child":

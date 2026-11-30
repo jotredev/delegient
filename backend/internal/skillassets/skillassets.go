@@ -1,5 +1,5 @@
-// Package skillassets embeds the using-ao skill (the ao CLI catalog) and the
-// bug-triage skill, and installs both into the AO data dir at daemon boot. Worker sessions run in a
+// Package skillassets embeds the using-delegient skill (the Delegient CLI catalog) and the
+// bug-triage skill, and installs both into the Delegient data directory at daemon boot. Worker sessions run in a
 // worktree of whatever project they were spawned in, so a repo-relative
 // skills/ path only resolves when that project happens to be the AO repo
 // itself. Installing under the data dir gives every session, in any project, a
@@ -25,11 +25,11 @@ import (
 	"embed"
 )
 
-//go:embed using-ao bug-triage
+//go:embed using-delegient bug-triage
 var files embed.FS
 
 // SkillName is the installed skill's directory name under <dataDir>/skills.
-const SkillName = "using-ao"
+const SkillName = "using-delegient"
 
 // Dir returns the absolute directory the skill installs into for a given data
 // dir. Callers building prompts use this so the path they cite always matches
@@ -42,7 +42,7 @@ func Dir(dataDir string) string {
 // existing copies. It runs once at daemon boot, before any session
 // spawns, so a plain clobber-and-write needs no locking: there are no
 // concurrent readers yet. A failure is returned but is non-fatal to boot (the
-// skill enhances `ao --help`, it is not load-bearing).
+// skill enhances `delegient --help`, it is not load-bearing).
 func Install(dataDir string) error {
 	if err := Materialize(Dir(dataDir)); err != nil {
 		return err
@@ -50,8 +50,8 @@ func Install(dataDir string) error {
 	return MaterializeBugTriage(BugTriageDir(dataDir))
 }
 
-// Materialize writes the embedded using-ao skill into destDir (the skill root
-// itself, e.g. <dataDir>/skills/using-ao or <workspace>/.opencode/skills/using-ao),
+// Materialize writes the embedded using-delegient skill into destDir (the skill root
+// itself, e.g. <dataDir>/skills/using-delegient or <workspace>/.opencode/skills/using-delegient),
 // replacing any existing copy. Callers that need AO-ownership guards must apply
 // them before calling Materialize.
 func Materialize(destDir string) error {

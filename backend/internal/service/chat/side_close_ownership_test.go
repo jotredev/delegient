@@ -165,7 +165,7 @@ func TestSideCloseJournalRequiresExactOwnership(t *testing.T) {
 }
 
 func TestSideCloseRetirementSurvivesCrash(t *testing.T) {
-	if dir := os.Getenv("AO_TEST_CLOSE_CRASH_DIR"); dir != "" {
+	if dir := os.Getenv("DELEGIENT_TEST_CLOSE_CRASH_DIR"); dir != "" {
 		svc, side, _ := closeOwnershipFixture(t, dir, true)
 		svc.stopProviderHost = func(context.Context, domain.SessionID) error { os.Exit(19); return nil }
 		_ = svc.CloseIndependentSideChat(t.Context(), "parent", side.ID)
@@ -177,7 +177,7 @@ func TestSideCloseRetirementSurvivesCrash(t *testing.T) {
 		t.Fatal(err)
 	}
 	cmd := exec.CommandContext(t.Context(), binary, "-test.run=^TestSideCloseRetirementSurvivesCrash$")
-	cmd.Env = append(os.Environ(), "AO_TEST_CLOSE_CRASH_DIR="+dir)
+	cmd.Env = append(os.Environ(), "DELEGIENT_TEST_CLOSE_CRASH_DIR="+dir)
 	output, err := cmd.CombinedOutput()
 	var exit *exec.ExitError
 	if !errors.As(err, &exit) || exit.ExitCode() != 19 {

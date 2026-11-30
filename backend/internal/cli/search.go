@@ -80,7 +80,7 @@ func newSearchCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "search [query]",
 		Short: "Search past sessions by title, message, tool output, and touched files",
-		Long: "Search every past AO session — live, hibernated, and terminated — for a word, a phrase, or a PR URL.\n\n" +
+		Long: "Search every past Delegient session — live, hibernated, and terminated — for a word, a phrase, or a PR URL.\n\n" +
 			"Each session is listed once, at its best-matching message, with how many of its messages matched (--per-message lists\n" +
 			"every matching message). Ranking is BM25: words may be asked as a question (\"how did we fix the flaky\n" +
 			"login test\"); word forms match (\"failing\" finds \"failed\"). One score per session blends its name and\n" +
@@ -103,7 +103,7 @@ func newSearchCommand(ctx *commandContext) *cobra.Command {
 				}
 				_, _ = fmt.Fprintln(cmd.OutOrStdout(),
 					"Rebuilding the search index from scratch. Results are incomplete until it finishes; "+
-						"check progress with `ao search --index-status`.")
+						"check progress with `delegient search --index-status`.")
 				return nil
 			}
 			if indexStatus {
@@ -258,7 +258,7 @@ func writeSessionSearchTable(cmd *cobra.Command, response sessionSearchResponseD
 		case result.SessionMatches > 1:
 			match += fmt.Sprintf(" (%d matches)", result.SessionMatches)
 		}
-		// The id first: it is what `ao session resume-agent` and an in-app
+		// The id first: it is what `delegient session resume-agent` and an in-app
 		// session link take, and a name is not unique.
 		_, _ = fmt.Fprintf(writer, "%s\t%s\t%s\t%s\t%s\t%s\n",
 			result.SessionID, name, when, result.Harness, result.Kind, match)

@@ -15,10 +15,10 @@ import { sentrySourceMaps } from "./vite.sentry";
 
 // Read once, when the renderer is built or served: a value that is neither
 // "on" nor "off" stops here instead of shipping a build that guessed.
-const TEAMS_FLAG = parseTeamsFlag(process.env.VITE_AO_TEAMS);
+const TEAMS_FLAG = parseTeamsFlag(process.env.VITE_DELEGIENT_TEAMS);
 
 const POSTHOG_ORIGINS = (() => {
-	const configured = process.env.VITE_AO_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
+	const configured = process.env.VITE_DELEGIENT_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
 	if (!configured) return [];
 	let url: URL;
 	try {
@@ -88,12 +88,12 @@ const DEV_BUILD_INFO = {
 // packaged CSP must allow the control-plane origin or every cloud terminal
 // stays on "Connecting…" forever in built apps. The runtime URL is a daemon
 // setting the build cannot read; list the baked defaults and fold in a
-// developer's AO_CLOUD_CONTROL_PLANE_URL override so a custom control plane
+// developer's DELEGIENT_CLOUD_CONTROL_PLANE_URL override so a custom control plane
 // keeps a working terminal in packaged builds too.
-// The hosted cloud control planes, plus AO_CLOUD_CONTROL_PLANE_URL when set.
+// The hosted cloud control planes, plus DELEGIENT_CLOUD_CONTROL_PLANE_URL when set.
 const CLOUD_CP_ORIGINS = (() => {
 	const origins = ["https://staging-api.aoagents.dev", "https://api.aoagents.dev"];
-	const override = process.env.AO_CLOUD_CONTROL_PLANE_URL?.trim();
+	const override = process.env.DELEGIENT_CLOUD_CONTROL_PLANE_URL?.trim();
 	if (!override) return origins;
 	let url: URL;
 	try {
@@ -225,11 +225,11 @@ const sentry = sentrySourceMaps();
 
 export default defineConfig({
 	define: {
-		"import.meta.env.VITE_AO_GIT_BRANCH": JSON.stringify(DEV_BUILD_INFO.branch),
-		"import.meta.env.VITE_AO_GIT_COMMIT": JSON.stringify(DEV_BUILD_INFO.commit),
-		"import.meta.env.VITE_AO_GIT_WORKTREE": JSON.stringify(DEV_BUILD_INFO.worktree),
-		"import.meta.env.VITE_AO_GIT_DIRTY": JSON.stringify(String(DEV_BUILD_INFO.isDirty)),
-		"import.meta.env.VITE_AO_TEAMS": JSON.stringify(TEAMS_FLAG),
+		"import.meta.env.VITE_DELEGIENT_GIT_BRANCH": JSON.stringify(DEV_BUILD_INFO.branch),
+		"import.meta.env.VITE_DELEGIENT_GIT_COMMIT": JSON.stringify(DEV_BUILD_INFO.commit),
+		"import.meta.env.VITE_DELEGIENT_GIT_WORKTREE": JSON.stringify(DEV_BUILD_INFO.worktree),
+		"import.meta.env.VITE_DELEGIENT_GIT_DIRTY": JSON.stringify(String(DEV_BUILD_INFO.isDirty)),
+		"import.meta.env.VITE_DELEGIENT_TEAMS": JSON.stringify(TEAMS_FLAG),
 	},
 	// "@/" → the renderer root (src/renderer), the shadcn/ui import convention.
 	resolve: {
@@ -268,11 +268,11 @@ export default defineConfig({
 	server: {
 		proxy: {
 			"/api": {
-				target: process.env.AO_DEV_API_TARGET ?? "http://127.0.0.1:3001",
+				target: process.env.DELEGIENT_DEV_API_TARGET ?? "http://127.0.0.1:3001",
 				changeOrigin: false,
 			},
 			"/mux": {
-				target: process.env.AO_DEV_API_TARGET ?? "http://127.0.0.1:3001",
+				target: process.env.DELEGIENT_DEV_API_TARGET ?? "http://127.0.0.1:3001",
 				changeOrigin: false,
 				ws: true,
 			},

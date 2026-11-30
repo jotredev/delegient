@@ -131,7 +131,7 @@ func kimiInstructionsPath(workspacePath string) string {
 func installKimiConfigHooks(cfg ports.WorkspaceHookConfig) error {
 	home, ok := kimiCodeHomeFromEnv(cfg.Env)
 	if !ok {
-		return errors.New("kimi: Orchestrator-managed Kimi Code home is unavailable")
+		return errors.New("kimi: Delegient-managed Kimi Code home is unavailable")
 	}
 	if err := seedKimiCredentials(home); err != nil {
 		return err
@@ -215,13 +215,13 @@ func shareKimiNativeDirectory(sourceHome, targetHome, name string) (bool, error)
 		return true, nil
 	}
 	if err := os.MkdirAll(targetHome, 0o700); err != nil {
-		return false, fmt.Errorf("create Orchestrator Kimi home: %w", err)
+		return false, fmt.Errorf("create Delegient Kimi home: %w", err)
 	}
 	// AO's folder only held seeded copies; it is restored if the link fails.
 	aside := target + ".seeded"
 	_ = os.RemoveAll(aside)
 	if err := os.Rename(target, aside); err != nil && !errors.Is(err, os.ErrNotExist) {
-		return false, fmt.Errorf("set aside Orchestrator's Kimi credentials: %w", err)
+		return false, fmt.Errorf("set aside Delegient's Kimi credentials: %w", err)
 	}
 	if err := os.Symlink(source, target); err != nil {
 		_ = os.Rename(aside, target)
@@ -399,23 +399,23 @@ func mergeKimiHooksConfig(existing string) string {
 // Interrupt (an Esc'd turn) stays out because releases before 0.14 refuse it.
 func kimiHooksConfigBlock() string {
 	return kimiHooksSentinelStart + "\n\n" +
-		kimiHookEntry("SessionStart", "startup", "ao hooks kimi session-start") +
-		kimiHookEntry("UserPromptSubmit", "", "ao hooks kimi user-prompt-submit") +
-		kimiHookEntry("PreToolUse", "", "ao hooks kimi pre-tool-use") +
-		kimiHookEntry("PostToolUse", "", "ao hooks kimi post-tool-use") +
-		kimiHookEntry("PostToolUseFailure", "", "ao hooks kimi post-tool-use-failure") +
-		kimiHookEntry("PermissionRequest", "", "ao hooks kimi permission-request") +
-		kimiHookEntry("PermissionResult", "", "ao hooks kimi permission-resolved") +
-		kimiHookEntry("Stop", "", "ao hooks kimi stop") +
+		kimiHookEntry("SessionStart", "startup", "delegient hooks kimi session-start") +
+		kimiHookEntry("UserPromptSubmit", "", "delegient hooks kimi user-prompt-submit") +
+		kimiHookEntry("PreToolUse", "", "delegient hooks kimi pre-tool-use") +
+		kimiHookEntry("PostToolUse", "", "delegient hooks kimi post-tool-use") +
+		kimiHookEntry("PostToolUseFailure", "", "delegient hooks kimi post-tool-use-failure") +
+		kimiHookEntry("PermissionRequest", "", "delegient hooks kimi permission-request") +
+		kimiHookEntry("PermissionResult", "", "delegient hooks kimi permission-resolved") +
+		kimiHookEntry("Stop", "", "delegient hooks kimi stop") +
 		// Kimi fires StopFailure instead of Stop when a provider error (an
 		// invalid API key, a rate limit) ends the turn. Without it that turn
 		// leaves the session active, reading "working" forever.
-		kimiHookEntry("StopFailure", "", "ao hooks kimi stop-failure") +
+		kimiHookEntry("StopFailure", "", "delegient hooks kimi stop-failure") +
 		// Kimi runs hooks per agent with no agent id, so a child's
 		// StopFailure reads like the parent's. These bracket each child so
 		// lifecycle can tell them apart. Both predate PermissionRequest.
-		kimiHookEntry("SubagentStart", "", "ao hooks kimi subagent-start") +
-		kimiHookEntry("SubagentStop", "", "ao hooks kimi subagent-stop") +
+		kimiHookEntry("SubagentStart", "", "delegient hooks kimi subagent-start") +
+		kimiHookEntry("SubagentStop", "", "delegient hooks kimi subagent-stop") +
 		kimiHooksSentinelEnd + "\n"
 }
 
@@ -473,7 +473,7 @@ func kimiSystemPromptText(inline, file string) (string, error) {
 
 func kimiInstructionFile(systemPrompt string) string {
 	return kimiInstructionsSentinel + "\n\n" +
-		"# Agent Orchestrator Session Instructions\n\n" +
+		"# Delegient Session Instructions\n\n" +
 		strings.TrimRight(systemPrompt, "\n") + "\n\n" +
 		kimiInstructionsEnd + "\n"
 }

@@ -80,9 +80,9 @@ function isDescendantPath(child: string, parent: string): boolean {
 function projectSetupSafetyReason(repoPath: string, options: ScanOptions = {}): string | undefined {
 	const home = options.homeDir?.trim();
 	if (!home) return undefined;
-	const aoState = path.join(home, ".ao");
+	const aoState = path.join(home, ".delegient");
 	if (isDescendantPath(repoPath, aoState)) {
-		return "Selected folder is inside Orchestrator's internal data directory. Select a project folder outside ~/.ao.";
+		return "Selected folder is inside Delegient's internal data directory. Select a project folder outside ~/.delegient.";
 	}
 	return undefined;
 }
@@ -91,7 +91,7 @@ export async function ancestorRepositorySetupWarning(repoPath: string, options: 
 	try {
 		const top = normalizeGitReportedPath(repoPath, await gitOutput(repoPath, ["rev-parse", "--show-toplevel"], options));
 		if (top && !samePath(top, repoPath)) {
-			return `Selected folder is inside an existing Git repository at ${top}. Orchestrator will initialize this folder as a separate repository.`;
+			return `Selected folder is inside an existing Git repository at ${top}. Delegient will initialize this folder as a separate repository.`;
 		}
 	} catch {
 		// No ancestor repository.
@@ -212,7 +212,7 @@ async function scanGitRepo(
 }
 
 function scanRepoValidationReason(name: string): string | undefined {
-	if (name === "__root__") return "Repository name is reserved by Orchestrator.";
+	if (name === "__root__") return "Repository name is reserved by Delegient.";
 	return undefined;
 }
 

@@ -43,8 +43,8 @@ type daemonStatus struct {
 	PID   int         `json:"pid,omitempty"`
 	Port  int         `json:"port,omitempty"`
 	// ExecutablePath is the binary the running daemon reports for itself, read
-	// from its own /healthz. It is the authority on which `ao` the app uses,
-	// which the CLI's own os.Executable is not: `ao doctor` may itself be a
+	// from its own /healthz. It is the authority on which `delegient` the app uses,
+	// which the CLI's own os.Executable is not: `delegient doctor` may itself be a
 	// different install than the daemon the app started.
 	ExecutablePath string     `json:"executablePath,omitempty"`
 	StartedAt      *time.Time `json:"startedAt,omitempty"`
@@ -79,7 +79,7 @@ func newStatusCommand(ctx *commandContext) *cobra.Command {
 	var opts statusOptions
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Show Orchestrator daemon status",
+		Short: "Show Delegient daemon status",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			st, err := ctx.inspectDaemon(cmd.Context())
@@ -138,7 +138,7 @@ func (c *commandContext) inspectDaemon(ctx context.Context) (daemonStatus, error
 		if err != nil {
 			if c.pidMayBeHidden() && probeTimedOut(err) {
 				// A probe that times out proves neither a dead daemon nor a
-				// live one. Calling it stale would let `ao stop` delete the
+				// live one. Calling it stale would let `delegient stop` delete the
 				// run-file of a daemon that is still running.
 				st.State = stateUnhealthy
 				st.Error = fmt.Sprintf("daemon pid %d is not visible from here and %v", info.PID, err)
@@ -265,7 +265,7 @@ func (c *commandContext) daemonAlive(ctx context.Context, info *runfile.Info) bo
 
 func verifyProbeOwner(probe probeResult, wantPID int, path string) error {
 	if probe.Service != daemonmeta.ServiceName {
-		return fmt.Errorf("%s: response is not from the Orchestrator daemon", path)
+		return fmt.Errorf("%s: response is not from the Delegient daemon", path)
 	}
 	if probe.PID != wantPID {
 		return fmt.Errorf("%s: daemon pid %d does not match run-file pid %d", path, probe.PID, wantPID)
@@ -275,7 +275,7 @@ func verifyProbeOwner(probe probeResult, wantPID int, path string) error {
 
 func writeStatus(cmd *cobra.Command, st daemonStatus) error {
 	out := cmd.OutOrStdout()
-	if _, err := fmt.Fprintf(out, "Orchestrator daemon: %s\n", st.State); err != nil {
+	if _, err := fmt.Fprintf(out, "Delegient daemon: %s\n", st.State); err != nil {
 		return err
 	}
 	if st.PID != 0 {

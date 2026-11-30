@@ -355,14 +355,14 @@ describe("GlobalSettingsForm", () => {
 		expect(screen.getByTestId("default-cloud-sandbox-section")).toBeInTheDocument();
 	});
 
-	it("reveals the Orchestrator attribution beta switch only in Developer mode", async () => {
+	it("reveals the Delegient attribution beta switch only in Developer mode", async () => {
 		const user = userEvent.setup();
 		renderForm("general");
 		await screen.findByRole("switch", { name: "Developer mode" });
-		expect(screen.queryByRole("switch", { name: "Orchestrator attribution (beta)" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("switch", { name: "Delegient attribution (beta)" })).not.toBeInTheDocument();
 
 		await user.click(screen.getByRole("switch", { name: "Developer mode" }));
-		const toggle = await screen.findByRole("switch", { name: "Orchestrator attribution (beta)" });
+		const toggle = await screen.findByRole("switch", { name: "Delegient attribution (beta)" });
 		// Off until the daemon reports the setting.
 		expect(toggle).toHaveAttribute("aria-checked", "false");
 	});
@@ -953,14 +953,12 @@ describe("GlobalSettingsForm", () => {
 	it("opens secondary support links without requiring a draft", async () => {
 		renderForm();
 		await waitFor(() => expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toContain("body="));
-		for (const name of ["GitHub", "Discord", "Email"]) {
+		for (const name of ["GitHub"]) {
 			await userEvent.click(await screen.findByRole("link", { name }));
 		}
 		const github = new URL(openExternal.mock.calls[0][0]);
-		expect(`${github.origin}${github.pathname}`).toBe("https://github.com/OrchestratorInc/agent-orchestrator/issues/new");
+		expect(`${github.origin}${github.pathname}`).toBe("https://github.com/jotredev/delegient/issues/new");
 		expect(github.searchParams.get("body")).toContain("Safe diagnostics");
-		expect(openExternal).toHaveBeenCalledWith("https://discord.gg/WjKNa7EbB8");
-		expect(openExternal).toHaveBeenCalledWith("mailto:prasad@untrivial.ai?cc=prateek@orchestrator.inc");
 		expect(writeText).not.toHaveBeenCalled();
 	});
 

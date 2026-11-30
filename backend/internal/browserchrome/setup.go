@@ -29,7 +29,7 @@ func (b Browser) ManifestPath() string {
 // Installer writes and removes Chrome-mode registration.
 type Installer struct {
 	Paths Paths
-	// Executable is the ao binary the host wrapper runs. The daemon pins
+	// Executable is the delegient binary the host wrapper runs. The daemon pins
 	// connecting hosts to this same file.
 	Executable string
 	// ExtensionSource is the bundled unpacked extension shipped with AO.
@@ -139,7 +139,7 @@ func (i Installer) Setup() (Status, error) {
 		if !dirExists(browser.UserDataDir) {
 			continue
 		}
-		// The single file AO writes outside ~/.ao (see package doc).
+		// The single file AO writes outside ~/.delegient (see package doc).
 		if err := writeFileAtomic(browser.ManifestPath(), manifest, 0o600); err != nil {
 			return i.Status(), fmt.Errorf("register native host with %s: %w", browser.Name, err)
 		}
@@ -249,7 +249,7 @@ func (i Installer) ownsManifest(path string) bool {
 func (i Installer) manifestJSON() ([]byte, error) {
 	data, err := json.MarshalIndent(hostManifest{
 		Name:           HostName,
-		Description:    "Agent Orchestrator browser bridge",
+		Description:    "Delegient browser bridge",
 		Path:           i.HostPath(),
 		Type:           "stdio",
 		AllowedOrigins: []string{AllowedOrigin()},
@@ -286,7 +286,7 @@ func (i Installer) wrapperScript() string {
 	if runtime.GOOS == "windows" {
 		return "@echo off\r\n\"" + i.Executable + "\" browser-host --endpoint \"" + i.Paths.Endpoint() + "\" %*\r\n"
 	}
-	return "#!/bin/sh\n# Agent Orchestrator: Chrome native messaging host for the Orchestrator Browser Bridge.\nexec " +
+	return "#!/bin/sh\n# Delegient: Chrome native messaging host for the Delegient Browser Bridge.\nexec " +
 		quoteShell(i.Executable) + " browser-host --endpoint " + quoteShell(i.Paths.Endpoint()) + " \"$@\"\n"
 }
 

@@ -16,7 +16,7 @@ func TestStandaloneProjectColumnsAreNullable(t *testing.T) {
 	if err := store.Close(); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+"?mode=ro")
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+"?mode=ro")
 	if err != nil {
 		t.Fatal(err)
 	}

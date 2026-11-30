@@ -8,8 +8,8 @@ import (
 )
 
 // ClearSession unsets the session variables for the test process. Call it from
-// TestMain before m.Run. It names each variable instead of clearing every AO_
-// name because some tests re-run the test binary with an AO_ marker set.
+// TestMain before m.Run. It names each variable instead of clearing every DELEGIENT_
+// name because some tests re-run the test binary with a DELEGIENT_ marker set.
 func ClearSession() {
 	for _, name := range sessionenv.SessionVars {
 		_ = os.Unsetenv(name)

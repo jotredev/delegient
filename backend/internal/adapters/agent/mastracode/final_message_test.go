@@ -63,7 +63,7 @@ func TestTerminalTurnReplyReadsNativeHistory(t *testing.T) {
 	}
 	for _, session := range []domain.SessionID{"mc-2", "../mc-1", ""} {
 		if got := reply(session, thread); got != "" {
-			t.Fatalf("session %q without AO native state read %q", session, got)
+			t.Fatalf("session %q without Delegient native state read %q", session, got)
 		}
 	}
 }

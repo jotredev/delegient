@@ -1741,7 +1741,7 @@ describe("controller recovery", () => {
 			const restored = deferred<{ data: object; error: undefined }>();
 			postMock.mockImplementation((path: string) => path === RESTORE
 				? restored.promise
-				: Promise.resolve({ data: path === ATTACHMENTS ? { paths: [".ao/attachments/a.png"] } : { turnId: "turn-1", state: "running" }, error: undefined }));
+				: Promise.resolve({ data: path === ATTACHMENTS ? { paths: [".delegient/attachments/a.png"] } : { turnId: "turn-1", state: "running" }, error: undefined }));
 			const queryClient = archivedClient();
 			const { result } = renderHook(() => ({ commands: useConversationCommands("ao-1", undefined, true), stage: useStageAttachments("ao-1", undefined, true) }), {
 				wrapper: ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
@@ -1763,7 +1763,7 @@ describe("controller recovery", () => {
 				restored.resolve({ data: {}, error: undefined });
 				await sending;
 			});
-			await expect(staging).resolves.toEqual([".ao/attachments/a.png"]);
+			await expect(staging).resolves.toEqual([".delegient/attachments/a.png"]);
 			expect(await cancelled).toMatchObject({ name: "AbortError" });
 			expect(paths().filter((path) => path === ATTACHMENTS)).toHaveLength(1);
 		});

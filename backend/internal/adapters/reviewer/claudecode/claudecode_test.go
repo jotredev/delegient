@@ -88,27 +88,27 @@ func TestReviewCommandLaunchesReadOnlyOffBypass(t *testing.T) {
 	// is: bypassPermissions ignores the rules, and auto approves shell writes
 	// without prompting the hook.
 	if agent.got.Permissions != ports.PermissionModeDefault {
-		t.Fatalf("reviewer must request AO's default mode; got %q", agent.got.Permissions)
+		t.Fatalf("reviewer must request Delegient's default mode; got %q", agent.got.Permissions)
 	}
 	if !containsPair(spec.Argv, "--permission-mode", "default") ||
 		!containsPair(spec.Argv, "--settings", `{"permissions":{"defaultMode":"default"}}`) {
 		t.Fatalf("reviewer argv does not pin Claude's default mode: %#v", spec.Argv)
 	}
 	if agent.got.SessionID == "" {
-		t.Fatal("reviewer must pass its stable AO session id")
+		t.Fatal("reviewer must pass its stable Delegient session id")
 	}
 	if spec.AgentSessionID != agent.got.NativeSessionID {
 		t.Fatalf("persisted agent session id = %q, requested native session id = %q", spec.AgentSessionID, agent.got.NativeSessionID)
 	}
 	if agent.got.SessionID != "review-w1" {
-		t.Fatalf("AO session id = %q, want review-w1", agent.got.SessionID)
+		t.Fatalf("Delegient session id = %q, want review-w1", agent.got.SessionID)
 	}
 	if !contains(agent.got.AllowedTools, "Read") {
 		t.Fatalf("allowlist missing read-only review tools: %#v", agent.got.AllowedTools)
 	}
 	// A prefix rule would skip the matcher: git diff/log/show write files with
-	// --output=<file>, and `ao review submit` would accept any --session.
-	for _, denied := range []string{"Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(ao review submit:*)"} {
+	// --output=<file>, and `delegient review submit` would accept any --session.
+	for _, denied := range []string{"Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(delegient review submit:*)"} {
 		if contains(agent.got.AllowedTools, denied) {
 			t.Fatalf("allowlist admits %q without the matcher: %#v", denied, agent.got.AllowedTools)
 		}
@@ -238,11 +238,11 @@ func TestAllowlistLeavesSubmitCommandsToTheMatcher(t *testing.T) {
 
 	// Neither submit command is allowlisted, so both reach the PermissionRequest
 	// hook, which admits only the exact shapes (claudecode.ReviewerSubmitCommandAllowed).
-	// `gh api` can mutate anything (#4810), and an `ao review submit` prefix rule
+	// `gh api` can mutate anything (#4810), and an `delegient review submit` prefix rule
 	// would accept any --session or --reviews file, skipping the worker pin.
 	for _, cmd := range []string{
-		"printf '%s' '{ \"reviews\": [] }' | ao review submit --session sess-1 --reviews -",
-		"ao review submit --session other-worker --reviews /tmp/reviews.json",
+		"printf '%s' '{ \"reviews\": [] }' | delegient review submit --session sess-1 --reviews -",
+		"delegient review submit --session other-worker --reviews /tmp/reviews.json",
 		"printf '%s' '{ \"event\": \"COMMENT\", \"body\": \"x\" }' | gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id'",
 		"gh api --method PUT repos/o/r/pulls/1/merge",
 		"gh api -XDELETE repos/o/r",
@@ -260,12 +260,12 @@ func TestReviewCommandUsesHiddenSystemPromptFile(t *testing.T) {
 	r := &Reviewer{agent: agent}
 
 	if _, err := r.ReviewCommand(context.Background(), ports.ReviewInvocation{
-		Prompt:           "Start the AO review task.",
+		Prompt:           "Start the Delegient review task.",
 		SystemPromptFile: "/ao/prompts/reviewer/system.md",
 	}); err != nil {
 		t.Fatalf("ReviewCommand: %v", err)
 	}
-	if agent.got.Prompt != "Start the AO review task." || agent.got.SystemPrompt != "" || agent.got.SystemPromptFile != "/ao/prompts/reviewer/system.md" {
+	if agent.got.Prompt != "Start the Delegient review task." || agent.got.SystemPrompt != "" || agent.got.SystemPromptFile != "/ao/prompts/reviewer/system.md" {
 		t.Fatalf("launch config = %+v", agent.got)
 	}
 }

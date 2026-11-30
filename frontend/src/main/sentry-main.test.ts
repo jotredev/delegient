@@ -31,6 +31,12 @@ vi.mock("@sentry/electron/main", () => ({
 	getCurrentScope: () => ({ clear: sdk.clearCurrent }),
 	getIsolationScope: () => ({ clear: sdk.clearIsolation }),
 }));
+// The shipped default DSN is empty (nothing is sent without configuration), so
+// these tests stand in a placeholder to exercise the configured path.
+vi.mock("../shared/sentry-config", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../shared/sentry-config")>()),
+	DEFAULT_ELECTRON_SENTRY_DSN: "https://test-key@sentry.invalid/1",
+}));
 // sha256("ins_sampled_5") % 10 == 0: this install is in the 1-in-10 error sample.
 const installId = vi.hoisted(() => ({ value: "ins_sampled_5" }));
 vi.mock("../shared/telemetry", () => ({ loadOrCreateTelemetryInstallId: vi.fn(async () => installId.value) }));
@@ -38,7 +44,7 @@ vi.mock("../shared/telemetry", () => ({ loadOrCreateTelemetryInstallId: vi.fn(as
 let dataDir = "";
 beforeEach(() => {
 	vi.spyOn(Math, "random").mockReturnValue(0);
-	vi.stubEnv("AO_PUBLISHED_BUILD", "1");
+	vi.stubEnv("DELEGIENT_PUBLISHED_BUILD", "1");
 	dataDir = mkdtempSync(path.join(os.tmpdir(), "ao-sentry-main-"));
 });
 afterEach(() => {
@@ -50,19 +56,25 @@ afterEach(() => {
 
 describe("Electron main Sentry configuration", () => {
 	it("keeps Electron and daemon overrides separate and leaves development empty", () => {
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", undefined);
-		vi.stubEnv("AO_SENTRY_DSN", "https://daemon.example/1");
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", undefined);
+		vi.stubEnv("DELEGIENT_SENTRY_DSN", "https://daemon.example/1");
 		expect(electronMainSentryDsn("1.0.0", false)).toBe(DEFAULT_ELECTRON_SENTRY_DSN);
 		expect(electronMainSentryDsn("1.0.0", true)).toBe("");
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", "https://electron.example/2");
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", "https://electron.example/2");
 		expect(electronMainSentryDsn("1.0.0", false)).toBe("https://electron.example/2");
 		expect(electronMainSentryDsn("1.0.0", true)).toBe("https://electron.example/2");
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", "");
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", "");
 		expect(electronMainSentryDsn("1.0.0", false)).toBe("");
 	});
 
+	it("creates no client and sends nothing when no DSN is configured", async () => {
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", "");
+		await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test");
+		expect(sdk.init).not.toHaveBeenCalled();
+	});
+
 	it("creates an offline client with consent-owned crash integrations and an install user", async () => {
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", undefined);
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", undefined);
 		const transport = await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test");
 		expect(transport).toBeTruthy();
 		expect(sdk.init).toHaveBeenCalledOnce();
@@ -136,18 +148,18 @@ describe("Electron main Sentry configuration", () => {
 	});
 
 	it("matches daemon Sentry environments for stable, nightly, and development versions", async () => {
-		vi.stubEnv("AO_TELEMETRY_APP_VERSION", undefined);
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", undefined);
+		vi.stubEnv("DELEGIENT_TELEMETRY_APP_VERSION", undefined);
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", undefined);
 		for (const [version, environment] of [["1.0.0", "stable"], ["1.0.1-nightly.202610291200", "nightly"]]) {
 			await initMainSentry(version, dataDir, "/tmp/ao-electron-test");
 			expect(sdk.init.mock.calls.at(-1)?.[0].environment).toBe(environment);
 		}
-		vi.stubEnv("AO_TELEMETRY_APP_VERSION", "1.0.1-nightly.202610291200");
+		vi.stubEnv("DELEGIENT_TELEMETRY_APP_VERSION", "1.0.1-nightly.202610291200");
 		await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test");
 		expect(sdk.init.mock.calls.at(-1)?.[0]).toMatchObject({ release: "1.0.0", environment: "nightly" });
 		// Only an explicit DSN override initializes Sentry for any other version.
-		vi.stubEnv("AO_TELEMETRY_APP_VERSION", undefined);
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", "https://electron.example/2");
+		vi.stubEnv("DELEGIENT_TELEMETRY_APP_VERSION", undefined);
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", "https://electron.example/2");
 		for (const [version, environment] of [["1.0.1-edge.1", "development"], ["1.0.1-pr7386.1", "development"], ["", "unknown"]]) {
 			await initMainSentry(version, dataDir, "/tmp/ao-electron-test");
 			expect(sdk.init.mock.calls.at(-1)?.[0].environment).toBe(environment);
@@ -155,10 +167,10 @@ describe("Electron main Sentry configuration", () => {
 	});
 
 	it("does not initialize Sentry for a self-built or development copy", async () => {
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", undefined);
-		vi.stubEnv("AO_TELEMETRY_APP_VERSION", undefined);
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", undefined);
+		vi.stubEnv("DELEGIENT_TELEMETRY_APP_VERSION", undefined);
 		for (const version of ["0.13.0-ragcorp.7", "0.14.10+ptbr.1", "development"]) await initMainSentry(version, dataDir, "/tmp/ao-electron-test");
-		vi.stubEnv("AO_PUBLISHED_BUILD", "");
+		vi.stubEnv("DELEGIENT_PUBLISHED_BUILD", "");
 		await initMainSentry("0.13.0", dataDir, "/tmp/ao-electron-test");
 		expect(sdk.init).not.toHaveBeenCalled();
 	});
@@ -546,7 +558,7 @@ describe("Electron main Sentry configuration", () => {
 	});
 
 	it("does not start a client when the environment explicitly sets a blank DSN", async () => {
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", "");
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", "");
 		const transport = await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test");
 		transport.capture({ consentGeneration: "generation-1", kind: "message", message: "error" });
 		expect(sdk.init).not.toHaveBeenCalled();
@@ -554,10 +566,10 @@ describe("Electron main Sentry configuration", () => {
 	});
 
 	it("does not send from development builds without an explicit Electron override", async () => {
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", undefined);
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", undefined);
 		await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test", true);
 		expect(sdk.init).not.toHaveBeenCalled();
-		vi.stubEnv("AO_ELECTRON_SENTRY_DSN", "https://electron.example/2");
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", "https://electron.example/2");
 		await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test", true);
 		expect(sdk.init.mock.calls[0]?.[0].dsn).toBe("https://electron.example/2");
 	});
@@ -738,7 +750,7 @@ describe("Electron main error sampling and budget", () => {
 
 	it("maps main bundle frames and debug images to app URLs without install paths", async () => {
 		const debugId = "0a1f4c2e-1b3d-4e5f-9a6b-7c8d9e0f1a2b";
-		const bundle = "/Users/alice/Applications/Orchestrator.app/Contents/Resources/app.asar/.vite/build/main.js";
+		const bundle = "/Users/alice/Applications/Delegient.app/Contents/Resources/app.asar/.vite/build/main.js";
 		await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test");
 		const event = beforeSendOf()({
 			type: undefined,

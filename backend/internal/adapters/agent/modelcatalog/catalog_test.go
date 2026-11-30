@@ -1030,7 +1030,7 @@ func TestBaseDynamicCatalogsContainNoAOOwnedModelIDs(t *testing.T) {
 				t.Fatalf("Base(%q) = %#v", agentID, got)
 			}
 			if len(got.Models) != 0 {
-				t.Fatalf("Base(%q) models = %#v, want no AO-owned model IDs", agentID, got.Models)
+				t.Fatalf("Base(%q) models = %#v, want no Delegient-owned model IDs", agentID, got.Models)
 			}
 		})
 	}

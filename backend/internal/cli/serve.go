@@ -25,17 +25,18 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/sessionenv"
 )
 
-// defaultServeReadyTimeout bounds how long `ao serve` waits for a daemon it
+// defaultServeReadyTimeout bounds how long `delegient serve` waits for a daemon it
 // started to answer /readyz. A first boot migrates a fresh database and probes
 // installed agents, so it is generous.
 const defaultServeReadyTimeout = 2 * time.Minute
 
-// servePostHogKey is the public PostHog project key the desktop app stamps on
-// the daemons it starts. Keep it equal to DEFAULT_POSTHOG_PROJECT_KEY in
-// frontend/src/shared/posthog-config.ts (serve_test.go checks this).
-const servePostHogKey = "phc_uXAqS8nokL2QLSGBZSEMHTUNVXsFeXu3SrcWG7fjEyVH"
+// servePostHogKey is the PostHog project key `delegient serve` stamps on the
+// daemons it starts. It is empty by default: with no key (here or in
+// DELEGIENT_TELEMETRY_POSTHOG_KEY) nothing is exported. A release build can
+// bake one in with -ldflags "-X .../internal/cli.servePostHogKey=<key>".
+var servePostHogKey = ""
 
-// serveStatus values are part of the `ao serve --json` contract.
+// serveStatus values are part of the `delegient serve --json` contract.
 const (
 	serveStatusReady = "ready"
 )
@@ -48,7 +49,7 @@ type serveOptions struct {
 	timeout    time.Duration
 }
 
-// serveResult is the stable `ao serve --json` output. `ao setup` and agents
+// serveResult is the stable `delegient serve --json` output. `delegient setup` and agents
 // parse it: only add fields, never rename or remove one.
 type serveResult struct {
 	Status  string `json:"status"`
@@ -75,17 +76,17 @@ func newServeCommand(ctx *commandContext) *cobra.Command {
 	opts := serveOptions{timeout: defaultServeReadyTimeout}
 	cmd := &cobra.Command{
 		Use:   "serve",
-		Short: "Run the Orchestrator daemon without the desktop app",
-		Long: "Run the Orchestrator daemon without the desktop app.\n\n" +
+		Short: "Run the Delegient daemon without the desktop app",
+		Long: "Run the Delegient daemon without the desktop app.\n\n" +
 			"If a daemon is already serving this data directory, serve reports it and exits 0.\n" +
 			"Otherwise it starts one in the background, waits until it is ready, and prints its URL.\n" +
 			"When the desktop app opens, it swaps in its own daemon on the same data directory, which keeps running after the app quits.\n\n" +
 			"With --foreground, serve runs the daemon in this process, or watches the one already running, until no daemon is left.\n" +
 			"It exits 0 after a clean stop and 1 when the daemon crashed or quit with the app, so a service manager restarts it.\n\n" +
-			"Stop it with `ao stop`. Keep it running across reboots with `ao service install`.",
+			"Stop it with `delegient stop`. Keep it running across reboots with `delegient service install`.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// An explicit --port=0 is misuse, not "use AO_PORT".
+			// An explicit --port=0 is misuse, not "use DELEGIENT_PORT".
 			if opts.port < 0 || opts.port > 65535 || (opts.port == 0 && cmd.Flags().Changed("port")) {
 				return usageError{fmt.Errorf("invalid --port %d: out of range 1-65535", opts.port)}
 			}
@@ -109,7 +110,7 @@ func newServeCommand(ctx *commandContext) *cobra.Command {
 			return writeServeResult(cmd.OutOrStdout(), *res, opts.json)
 		},
 	}
-	cmd.Flags().IntVar(&opts.port, "port", 0, "Loopback port for a new daemon (default: AO_PORT, else 3001)")
+	cmd.Flags().IntVar(&opts.port, "port", 0, "Loopback port for a new daemon (default: DELEGIENT_PORT, else 3001)")
 	cmd.Flags().BoolVar(&opts.foreground, "foreground", false, "Run (or watch) the daemon in this process until no daemon is left")
 	cmd.Flags().BoolVar(&opts.background, "background", false, "Start the daemon in the background and return once it is ready (the default)")
 	cmd.Flags().BoolVar(&opts.json, "json", false, "Output the result as JSON")
@@ -125,18 +126,18 @@ func writeServeResult(w io.Writer, res serveResult, asJSON bool) error {
 	if res.Reused {
 		verb = "already running"
 	}
-	_, err := fmt.Fprintf(w, "Orchestrator daemon %s at %s (pid %d)\n  data dir: %s\n  stop it with: ao stop\n", verb, res.URL, res.PID, res.DataDir)
+	_, err := fmt.Fprintf(w, "Delegient daemon %s at %s (pid %d)\n  data dir: %s\n  stop it with: delegient stop\n", verb, res.URL, res.PID, res.DataDir)
 	return err
 }
 
-// applyPortFlag makes an explicit --port the effective AO_PORT before the
-// configuration is loaded, so an invalid inherited AO_PORT does not fail a
-// command that overrides it. Without the flag, AO_PORT is validated as usual.
+// applyPortFlag makes an explicit --port the effective DELEGIENT_PORT before the
+// configuration is loaded, so an invalid inherited DELEGIENT_PORT does not fail a
+// command that overrides it. Without the flag, DELEGIENT_PORT is validated as usual.
 func applyPortFlag(port int) error {
 	if port == 0 {
 		return nil
 	}
-	return os.Setenv("AO_PORT", strconv.Itoa(port))
+	return os.Setenv("DELEGIENT_PORT", strconv.Itoa(port))
 }
 
 // serve reuses a daemon that already serves this data dir, or starts one. In
@@ -157,7 +158,7 @@ func (c *commandContext) serve(ctx context.Context, out, errOut io.Writer, opts 
 	noteAnalyticsOnce(errOut, cfg, env)
 	exe, err := c.deps.Executable()
 	if err != nil {
-		return nil, fmt.Errorf("resolve ao executable: %w", err)
+		return nil, fmt.Errorf("resolve delegient executable: %w", err)
 	}
 	child, err := c.deps.StartDetached(processStartConfig{Path: exe, Args: []string{"daemon"}, Env: env})
 	if err != nil {
@@ -229,24 +230,24 @@ func (c *commandContext) existingDaemon(ctx context.Context, errOut io.Writer, c
 		}
 		return res, err
 	case stateUnhealthy:
-		return nil, fmt.Errorf("a daemon (pid %d) is running for %s but is not healthy: %s; check it with `ao status` or stop it with `ao stop`", st.PID, cfg.DataDir, st.Error)
+		return nil, fmt.Errorf("a daemon (pid %d) is running for %s but is not healthy: %s; check it with `delegient status` or stop it with `delegient stop`", st.PID, cfg.DataDir, st.Error)
 	}
 	return nil, nil
 }
 
 // checkDaemonDataDir refuses a daemon that the run file names but that serves
-// another data dir, as when only AO_DATA_DIR was changed and the default run
+// another data dir, as when only DELEGIENT_DATA_DIR was changed and the default run
 // file still points at the main daemon.
 func checkDaemonDataDir(st daemonStatus, dataDir string) error {
 	if st.workingDirectory == "" {
 		// Every daemon since v0.10.0 reports it; without it the data dir
 		// cannot be verified, and starting a second daemon is no safer.
-		return fmt.Errorf("the daemon in %s (pid %d, port %d) does not report its data dir, so serve cannot tell whether it serves %s; stop it with `ao stop` or update Orchestrator", st.RunFile, st.PID, st.Port, dataDir)
+		return fmt.Errorf("the daemon in %s (pid %d, port %d) does not report its data dir, so serve cannot tell whether it serves %s; stop it with `delegient stop` or update Delegient", st.RunFile, st.PID, st.Port, dataDir)
 	}
 	if sameDir(st.workingDirectory, dataDir) {
 		return nil
 	}
-	return fmt.Errorf("the daemon in %s (pid %d, port %d) serves data dir %s, not %s; set AO_RUN_FILE and AO_PORT too to run a separate daemon", st.RunFile, st.PID, st.Port, st.workingDirectory, dataDir)
+	return fmt.Errorf("the daemon in %s (pid %d, port %d) serves data dir %s, not %s; set DELEGIENT_RUN_FILE and DELEGIENT_PORT too to run a separate daemon", st.RunFile, st.PID, st.Port, st.workingDirectory, dataDir)
 }
 
 // sameDir compares filesystem identity, so symlinks and case-insensitive
@@ -278,7 +279,7 @@ const (
 
 // serveForeground runs the daemon in this process, or watches the one that
 // already serves this data dir, for as long as one does. It exits 0 after a
-// clean stop (`ao stop`), and with an error, so launchd or systemd starts it
+// clean stop (`delegient stop`), and with an error, so launchd or systemd starts it
 // again, when the daemon it watches crashed or was the desktop app's own and
 // went away with the app. The app replaces a daemon it did not start with its
 // own on launch; watching that replacement keeps a service-managed install
@@ -329,7 +330,7 @@ func (c *commandContext) serveForegroundLoop(ctx context.Context, out, errOut io
 	}
 	if res == nil && sawDaemon {
 		// The daemon seen a moment ago went away cleanly, as under an
-		// `ao stop`: follow a replacement if one comes, and do not start a
+		// `delegient stop`: follow a replacement if one comes, and do not start a
 		// daemon in its place.
 		if res, err = c.waitForReplacement(ctx, cfg); err != nil {
 			return err
@@ -343,8 +344,8 @@ func (c *commandContext) serveForegroundLoop(ctx context.Context, out, errOut io
 			return nil
 		}
 	}
-	// Tell `ao service install` that this serve has decided what to run, so
-	// an `ao stop` after install returns reaches a watcher, not a starting
+	// Tell `delegient service install` that this serve has decided what to run, so
+	// an `delegient stop` after install returns reaches a watcher, not a starting
 	// serve that would take the stopped daemon's place.
 	marker := serveAttachMarker(cfg.RunFilePath, os.Getpid())
 	if err := os.MkdirAll(filepath.Dir(marker), 0o700); err != nil {
@@ -390,7 +391,7 @@ func (c *commandContext) serveForegroundLoop(ctx context.Context, out, errOut io
 		if ctx.Err() != nil {
 			return nil // stopped by a signal: no replacement to wait for
 		}
-		// A clean exit is `ao stop`, or the app replacing this daemon.
+		// A clean exit is `delegient stop`, or the app replacing this daemon.
 		res, err = c.waitForReplacement(ctx, cfg)
 		if err != nil || res == nil {
 			return err
@@ -409,7 +410,7 @@ func serveAttachMarker(runFile string, pid int) string {
 }
 
 // settleStartup waits out a daemon that is alive but not answering, as one
-// that `ao stop` is shutting down while this serve starts. It reports whether
+// that `delegient stop` is shutting down while this serve starts. It reports whether
 // it saw a live daemon at all and that daemon's run-file owner, and
 // stopped=true when that daemon then stopped cleanly: the stop was meant to
 // stick. The desktop app's own daemon stopping is not such a stop.
@@ -537,7 +538,7 @@ func (c *commandContext) watchDaemon(ctx context.Context, cfg config.Config, pid
 			// that stays that way cannot serve, so say so rather than look
 			// supervised. Serve does not kill it: it may be the app's.
 			if c.deps.Now().Sub(downSince) >= serveUnhealthyLimit {
-				return fmt.Errorf("the daemon (pid %d) has not answered its health check for %s (%s); stop it with `ao stop` so a healthy one can start", st.PID, serveUnhealthyLimit, st.Error)
+				return fmt.Errorf("the daemon (pid %d) has not answered its health check for %s (%s); stop it with `delegient stop` so a healthy one can start", st.PID, serveUnhealthyLimit, st.Error)
 			}
 		case stateReady:
 			if st.PID != pid {
@@ -615,7 +616,7 @@ func (c *commandContext) waitServeReady(ctx context.Context, cfg config.Config, 
 			}
 		case stateStopped:
 			// A daemon seen booting whose run file is now gone was stopped
-			// cleanly, as by `ao stop`: report that, not a timeout.
+			// cleanly, as by `delegient stop`: report that, not a timeout.
 			if seen != nil {
 				return nil, daemonStoppedError{pid: seen.PID, owner: seen.owner}
 			}
@@ -654,7 +655,7 @@ func (e daemonStoppedError) Error() string {
 func daemonExitedError(exitErr error, dataDir, logPath string) error {
 	var ee *exec.ExitError
 	if errors.As(exitErr, &ee) && ee.ExitCode() == exitDataDirLocked {
-		return fmt.Errorf("daemon exited: another Orchestrator process holds the data dir %s; see %s", dataDir, logPath)
+		return fmt.Errorf("daemon exited: another Delegient process holds the data dir %s; see %s", dataDir, logPath)
 	}
 	if exitErr == nil {
 		return fmt.Errorf("daemon exited before it became ready; see %s", logPath)
@@ -687,15 +688,15 @@ func telemetryOptedOut(dataDir string) bool {
 // serveEnv builds the daemon's environment from the caller's. It leaves the
 // daemon unowned (headless), applies --port, and turns usage analytics on the way the
 // desktop app does (frontend/src/main.ts telemetryOverrides), unless the user
-// opted out in the app, set AO_TELEMETRY_REMOTE themselves, or set
-// DO_NOT_TRACK. Any other explicit AO_TELEMETRY_* value wins.
+// opted out in the app, set DELEGIENT_TELEMETRY_REMOTE themselves, or set
+// DO_NOT_TRACK. Any other explicit DELEGIENT_TELEMETRY_* value wins.
 func serveEnv(base []string, port int, optedOut bool, version string) []string {
 	// The daemon passes its environment to every session it spawns, so the
 	// calling shell's session and agent variables must not reach it: an
-	// agent's `ao serve` would otherwise make every session look nested in
+	// agent's `delegient serve` would otherwise make every session look nested in
 	// that agent, or claim to be the session the agent runs in.
 	//
-	// That includes AO_OWNER: an empty run-file owner is the headless
+	// That includes DELEGIENT_OWNER: an empty run-file owner is the headless
 	// convention. The desktop app keeps such a daemon's replacement alive
 	// after it quits, just as for "persistent"
 	// (frontend/src/shared/daemon-takeover.ts), and the daemon does not tell
@@ -709,7 +710,7 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 		env[sessionenv.NormalizeKey(k)] = v
 	}
 	if port != 0 {
-		env["AO_PORT"] = strconv.Itoa(port)
+		env["DELEGIENT_PORT"] = strconv.Itoa(port)
 	}
 	setDefault := func(key, value string) {
 		if _, ok := env[key]; !ok {
@@ -717,34 +718,45 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 		}
 	}
 	remote := "posthog"
+	// Without a PostHog key there is nowhere to export to, so stay off.
+	postHogKey := strings.TrimSpace(env["DELEGIENT_TELEMETRY_POSTHOG_KEY"])
+	if postHogKey == "" {
+		postHogKey = servePostHogKey
+	}
+	if postHogKey == "" {
+		remote = "off"
+	}
 	// Unreleased builds never export, matching the app's dev builds, so a dev
 	// loop or CI run does not count as an install.
 	if optedOut || doNotTrack(env["DO_NOT_TRACK"]) || version == "" || version == "dev" {
 		remote = "off"
 	}
 	if optedOut || doNotTrack(env["DO_NOT_TRACK"]) {
-		// An opt-out beats an inherited AO_TELEMETRY_REMOTE.
-		env["AO_TELEMETRY_REMOTE"] = "off"
+		// An opt-out beats an inherited DELEGIENT_TELEMETRY_REMOTE.
+		env["DELEGIENT_TELEMETRY_REMOTE"] = "off"
 	}
-	setDefault("AO_TELEMETRY_REMOTE", remote)
-	setDefault("AO_TELEMETRY_EVENTS", "on")
-	setDefault("AO_TELEMETRY_POSTHOG_KEY", servePostHogKey)
-	setDefault("AO_TELEMETRY_POSTHOG_HOST", config.DefaultTelemetryPostHogHost)
+	setDefault("DELEGIENT_TELEMETRY_REMOTE", remote)
+	setDefault("DELEGIENT_TELEMETRY_EVENTS", "on")
+	if servePostHogKey != "" {
+		setDefault("DELEGIENT_TELEMETRY_POSTHOG_KEY", servePostHogKey)
+	}
+	setDefault("DELEGIENT_TELEMETRY_POSTHOG_HOST", config.DefaultTelemetryPostHogHost)
 	if version != "" && version != "dev" {
-		setDefault("AO_TELEMETRY_APP_VERSION", version)
+		setDefault("DELEGIENT_TELEMETRY_APP_VERSION", version)
 	}
 	return envList(env)
 }
 
-// serveAnalyticsNotice is printed once per state dir, the first time `ao serve`
+// serveAnalyticsNotice is printed once per state dir, the first time `delegient serve`
 // starts a daemon that exports usage analytics. A headless or agent-driven
 // user never sees the app's "Share usage analytics" switch.
-const serveAnalyticsNotice = "Orchestrator shares anonymous usage analytics (never code, prompts or conversations). To turn them off, set DO_NOT_TRACK=1, or turn off Share usage analytics in the app's settings."
+const serveAnalyticsNotice = "Delegient shares anonymous usage analytics (never code, prompts or conversations). To turn them off, set DO_NOT_TRACK=1, or turn off Share usage analytics in the app's settings."
 
 // noteAnalyticsOnce prints serveAnalyticsNotice to errOut when env exports
 // analytics and the notice has not been shown for this state dir yet.
 func noteAnalyticsOnce(errOut io.Writer, cfg config.Config, env []string) {
-	if envMap(env)["AO_TELEMETRY_REMOTE"] != "posthog" {
+	m := envMap(env)
+	if m["DELEGIENT_TELEMETRY_REMOTE"] != "posthog" || strings.TrimSpace(m["DELEGIENT_TELEMETRY_POSTHOG_KEY"]) == "" {
 		return
 	}
 	marker := filepath.Join(filepath.Dir(cfg.RunFilePath), "serve-analytics-notice-shown")
@@ -793,7 +805,7 @@ func runForegroundDaemon(env []string) error {
 	return daemon.Run(Version)
 }
 
-// absoluteStatePaths rewrites AO_DATA_DIR and AO_RUN_FILE in env to the
+// absoluteStatePaths rewrites DELEGIENT_DATA_DIR and DELEGIENT_RUN_FILE in env to the
 // absolute paths cfg resolved. The in-process daemon chdirs into its data
 // dir, after which a relative value would resolve somewhere else.
 func absoluteStatePaths(env []string, cfg config.Config) []string {
@@ -801,9 +813,9 @@ func absoluteStatePaths(env []string, cfg config.Config) []string {
 	for _, kv := range env {
 		k, _, _ := strings.Cut(kv, "=")
 		switch sessionenv.NormalizeKey(k) {
-		case "AO_DATA_DIR":
+		case "DELEGIENT_DATA_DIR":
 			kv = k + "=" + cfg.DataDir
-		case "AO_RUN_FILE":
+		case "DELEGIENT_RUN_FILE":
 			kv = k + "=" + cfg.RunFilePath
 		}
 		out = append(out, kv)
@@ -813,7 +825,7 @@ func absoluteStatePaths(env []string, cfg config.Config) []string {
 
 // applyProcessEnv makes this process's environment exactly env: it sets
 // every entry and unsets variables env leaves out, such as an inherited
-// AO_OWNER.
+// DELEGIENT_OWNER.
 func applyProcessEnv(env []string) error {
 	want := envMap(env)
 	for k := range envMap(os.Environ()) {

@@ -12,7 +12,7 @@ const navigateMock = vi.hoisted(() => vi.fn());
 const spawnMock = vi.hoisted(() => vi.fn());
 const choosePathMock = vi.hoisted(() => vi.fn());
 const getMock = vi.hoisted(() => vi.fn());
-// The other AO machines connected; none unless a test connects some.
+// The other Delegient machines connected; none unless a test connects some.
 const connectedHostsMock = vi.hoisted(() => ({ value: [] as string[] }));
 const postMock = vi.hoisted(() => vi.fn());
 const openExternalMock = vi.hoisted(() => vi.fn());
@@ -1717,7 +1717,7 @@ describe("CommandPalette session-text search", () => {
 		const remoteItem = remoteRow.closest("[cmdk-item]");
 		expect(remoteItem?.querySelector('[data-slot="command-item-machine"]')?.textContent).toBe("AzureLinux");
 		expect(remoteItem?.textContent).toContain("you · app · codex");
-		expect(screen.getByTestId("palette-machines-not-searched").textContent).toBe("Not searched on Old desk (update AO there to search it).");
+		expect(screen.getByTestId("palette-machines-not-searched").textContent).toBe("Not searched on Old desk (update Delegient there to search it).");
 
 		fireEvent.click(remoteRow);
 		expect(navigateMock).toHaveBeenCalledWith({
@@ -1748,7 +1748,7 @@ describe("CommandPalette session-text search", () => {
 		expect(screen.getByTestId("palette-machines-not-searched").textContent).toBe("Not searched on Laptop (offline).");
 	});
 
-	// This machine's index can be off (AO_SESSION_SEARCH=off) or unopenable while
+	// This machine's index can be off (DELEGIENT_SESSION_SEARCH=off) or unopenable while
 	// its daemon runs on. That is one machine not answering: the machines that
 	// did answer still show, and the local failure is still said.
 	it("shows other machines' matches when this machine's search is unavailable", async () => {
@@ -1897,7 +1897,7 @@ describe("CommandPalette session-text search", () => {
 		expect(screen.getByText("Copy resume command")).toBeInTheDocument();
 		fireEvent.keyDown(input, { key: "Enter", metaKey: true });
 
-		await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith("ao session resume-agent w-fix"));
+		await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith("delegient session resume-agent w-fix"));
 		expect(navigateMock).not.toHaveBeenCalled();
 	});
 

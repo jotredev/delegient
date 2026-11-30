@@ -237,7 +237,7 @@ func TestPlainForkPromptTellsTheAgentToBranch(t *testing.T) {
 	ctx := withForkOrigin(context.Background(), source.ID, "Standalone demo", source.Metadata.WorkspacePath, true)
 	prompt := m.forkBoundaryPrompt(ctx, "standalone-2")
 	for _, want := range []string{
-		"fork of Orchestrator session standalone-1", "copy of its folder", "own folder",
+		"fork of Delegient session standalone-1", "copy of its folder", "own folder",
 		"still checked out on the original's branch", "create a new branch", "never push to the original's branches",
 		source.Metadata.WorkspacePath,
 	} {

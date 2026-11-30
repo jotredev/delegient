@@ -9,7 +9,7 @@ import subprocess
 def _deliver(name, payload):
     try:
         subprocess.run(
-            ["ao", "hooks", "tau", name],
+            ["delegient", "hooks", "tau", name],
             input=json.dumps(payload) + "\n",
             text=True,
             stdout=subprocess.DEVNULL,
@@ -36,7 +36,7 @@ def _text(content):
 
 
 async def _report(name, context, **fields):
-    if not os.environ.get("AO_SESSION_ID"):
+    if not os.environ.get("DELEGIENT_SESSION_ID"):
         return
     await asyncio.to_thread(_deliver, name, {"session_id": context.session_id, **fields})
 

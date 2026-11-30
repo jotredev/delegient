@@ -92,7 +92,7 @@ func TestImportedGeminiCopyKeepsIDAndSurvivesRetry(t *testing.T) {
 		t.Fatal(err)
 	}
 	if data, _ := os.ReadFile(copied); !strings.Contains(string(data), "ao-turn") {
-		t.Fatal("retry overwrote AO turns")
+		t.Fatal("retry overwrote Delegient turns")
 	}
 	if data, _ := os.ReadFile(path); string(data) != body {
 		t.Fatal("original provider history changed")

@@ -110,13 +110,13 @@ func interactiveManager(t *testing.T, terminated bool, a *interactiveTestAgent) 
 func TestSupervisedLaunchKeepsEnvPrefixInFront(t *testing.T) {
 	m := New(Deps{
 		DataDir:    "/ao-data",
-		Executable: func() (string, error) { return "/opt/ao", nil },
+		Executable: func() (string, error) { return "/opt/delegient", nil },
 	})
 	argv, err := m.wrapAgentProcessWithLaunchID(nil, "mer-1", map[string]string{}, []string{"env", "XDG_DATA_HOME=/data", `OPENCODE_CONFIG_CONTENT={"a":"b c"}`, "opencode", "--standalone"}, "launch-1", true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"env", "XDG_DATA_HOME=/data", `OPENCODE_CONFIG_CONTENT={"a":"b c"}`, "/opt/ao", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-1", "--", "opencode", "--standalone"}
+	want := []string{"env", "XDG_DATA_HOME=/data", `OPENCODE_CONFIG_CONTENT={"a":"b c"}`, "/opt/delegient", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-1", "--", "opencode", "--standalone"}
 	if !reflect.DeepEqual(argv, want) {
 		t.Fatalf("supervised argv = %#v, want %#v", argv, want)
 	}
@@ -125,18 +125,18 @@ func TestSupervisedLaunchKeepsEnvPrefixInFront(t *testing.T) {
 func TestMemcodeNativeLaunchUsesProcessSupervisor(t *testing.T) {
 	m := New(Deps{
 		DataDir:    "/ao-data",
-		Executable: func() (string, error) { return "/opt/ao", nil },
+		Executable: func() (string, error) { return "/opt/delegient", nil },
 	})
 	env := map[string]string{}
 	argv, err := m.wrapAgentProcessWithLaunchID(memcode.New(), "mer-1", env, []string{"memcode", "run"}, "launch-1", false)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := []string{"/opt/ao", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-1", "--", "memcode", "run"}
+	want := []string{"/opt/delegient", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-1", "--", "memcode", "run"}
 	if !reflect.DeepEqual(argv, want) {
 		t.Fatalf("Memcode runtime argv = %#v, want %#v", argv, want)
 	}
-	if env[EnvSupervisedProcess] != "1" || env[EnvRuntimeLaunchID] != "launch-1" || env["AO_MEMCODE_GENERATION"] != "launch-1" {
+	if env[EnvSupervisedProcess] != "1" || env[EnvRuntimeLaunchID] != "launch-1" || env["DELEGIENT_MEMCODE_GENERATION"] != "launch-1" {
 		t.Fatalf("Memcode supervised launch env = %#v", env)
 	}
 }

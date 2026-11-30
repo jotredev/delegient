@@ -111,9 +111,9 @@ describe("DevicePanel", () => {
 	});
 
 	it("says why setup failed, with home paths written as ~, and offers to retry", async () => {
-		mockApi({ deviceStatus: status({ state: "error", error: "device hub exited; see /Users/me/.ao/data/devices/hub.log", devices: [], leases: [] }) });
+		mockApi({ deviceStatus: status({ state: "error", error: "device hub exited; see /Users/me/.delegient/data/devices/hub.log", devices: [], leases: [] }) });
 		renderPanel(<DevicePanel isActive sessionId="ao-1" />);
-		expect(await screen.findByRole("alert")).toHaveTextContent("device hub exited; see ~/.ao/data/devices/hub.log");
+		expect(await screen.findByRole("alert")).toHaveTextContent("device hub exited; see ~/.delegient/data/devices/hub.log");
 		await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 		expect(postMock).toHaveBeenCalledWith("/api/v1/devices/setup");
 	});
@@ -278,7 +278,7 @@ describe("DevicePanel", () => {
 		mockApi({ lease: { ...iosLease, device: { ...iosLease.device, booted: false } } });
 		renderPanel(<DevicePanel isActive sessionId="ao-1" />);
 		expect(await screen.findByRole("status", { name: "iPhone 17 Pro is off" })).toBeInTheDocument();
-		// The frame stays, with Ruto at rest over a screen that shows nothing.
+		// The frame stays, with the mascot at rest over a screen that shows nothing.
 		const screenCanvas = screen.getByRole("img", { name: "iPhone 17 Pro screen", hidden: true });
 		expect(screenCanvas.closest("[data-device-frame]")).not.toHaveClass("hidden");
 		expect(screenCanvas).toHaveClass("invisible");

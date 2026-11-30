@@ -104,7 +104,7 @@ func TestImportedConversationFollowsArchive(t *testing.T) {
 	ctx := context.Background()
 	dataDir := t.TempDir()
 	s := sqlitetest.MustOpenAt(t, dataDir)
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+failureStorePragmas)
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+failureStorePragmas)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +166,7 @@ func TestImportFactsSurviveOlderSessionWrites(t *testing.T) {
 	ctx := context.Background()
 	dataDir := t.TempDir()
 	s := sqlitetest.MustOpenAt(t, dataDir)
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+failureStorePragmas)
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+failureStorePragmas)
 	if err != nil {
 		t.Fatal(err)
 	}

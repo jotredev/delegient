@@ -23,7 +23,7 @@ import { providerAuthFlow } from "./provider-auth-flow";
 // persistLocalClaudeOAuthToken writes a captured Claude setup-token under the AO
 // data dir so local claude sessions can authenticate with the SAME credential
 // pushed to the cloud (read back by the daemon's claudecode adapter). Scoped to
-// ~/.ao, never the user's ~/.claude; 0600 file in a 0700 dir. This is not the
+// ~/.delegient, never the user's ~/.claude; 0600 file in a 0700 dir. This is not the
 // token chosen in AO's Claude login menu (harnesses/claude-code/setup-token):
 // that one outranks a native login, this one never does.
 async function persistLocalClaudeOAuthToken(dataDir: string, token: string): Promise<void> {
@@ -74,7 +74,7 @@ function isLoopbackRedirect(redirectUri: string): boolean {
 // A development build doesn't claim ao-app:// by default (see
 // registerCloudProtocol): owning it would take the scheme away from the
 // installed app. It signs in through a loopback callback server instead, the
-// standard desktop-OAuth pattern, with zero setup. AO_CLOUD_AUTH_REDIRECT
+// standard desktop-OAuth pattern, with zero setup. DELEGIENT_CLOUD_AUTH_REDIRECT
 // overrides every default (e.g. to point a packaged build at a staging bounce
 // page).
 //
@@ -92,7 +92,7 @@ export function resolveCloudAuthRedirect(
   isPackaged: boolean,
   clientId: string,
 ): string {
-  const override = env.AO_CLOUD_AUTH_REDIRECT?.trim();
+  const override = env.DELEGIENT_CLOUD_AUTH_REDIRECT?.trim();
   if (override) return override;
   if (!isPackaged) return LOOPBACK_REDIRECT_URI;
   return clientId === PRODUCTION_WORKOS_CLIENT_ID
@@ -215,10 +215,10 @@ export function withAuthMutation<T>(
 }
 
 /**
- * Where the Cloud sign-in is kept. An AO_DATA_DIR override gives that data
+ * Where the Cloud sign-in is kept. An DELEGIENT_DATA_DIR override gives that data
  * dir its own sign-in, as it gives it its own daemon data, so two instances
- * with different data dirs never share an account. Otherwise ~/.ao, or
- * ~/.ao/dev for a development build.
+ * with different data dirs never share an account. Otherwise ~/.delegient, or
+ * ~/.delegient/dev for a development build.
  */
 export function resolveCloudAuthDir(
   env: Record<string, string | undefined>,
@@ -226,9 +226,9 @@ export function resolveCloudAuthDir(
   launchWorkingDirectory: string,
   isPackaged: boolean,
 ): string {
-  const configured = env.AO_DATA_DIR?.trim();
+  const configured = env.DELEGIENT_DATA_DIR?.trim();
   if (configured) return path.resolve(launchWorkingDirectory, configured);
-  return isPackaged ? path.join(homeDir, ".ao") : path.join(homeDir, ".ao", "dev");
+  return isPackaged ? path.join(homeDir, ".delegient") : path.join(homeDir, ".delegient", "dev");
 }
 
 function storePath(dataDir: string): string {
@@ -257,7 +257,7 @@ export class AuthStoreUnreadableError extends Error {
   readonly code: string;
 
   constructor(code: string) {
-    super(`The saved Orchestrator Cloud login could not be read (${code}).`);
+    super(`The saved Delegient Cloud login could not be read (${code}).`);
     this.name = "AuthStoreUnreadableError";
     this.code = code;
   }
@@ -320,7 +320,7 @@ async function readStoreFile(dataDir: string): Promise<AuthStore | null> {
 function noteUndecryptable(dataDir: string): void {
   if (!undecryptable.has(dataDir)) {
     console.warn(
-      "Orchestrator Cloud sign-in could not be decrypted. It is kept, and the next launch tries again.",
+      "Delegient Cloud sign-in could not be decrypted. It is kept, and the next launch tries again.",
     );
   }
   undecryptable.add(dataDir);
@@ -452,7 +452,7 @@ export function writeAuthStore(
         await rm(storePath(dataDir), { force: true });
         if (!wasReplacing) {
           console.warn(
-            "Orchestrator Cloud sign-in is kept in memory only: secure storage is unavailable, so it will not survive a restart until storage is available again.",
+            "Delegient Cloud sign-in is kept in memory only: secure storage is unavailable, so it will not survive a restart until storage is available again.",
           );
         }
       }
@@ -923,7 +923,7 @@ export async function signOutCloud(dataDir: string): Promise<void> {
 
 function signInFailureDetail(error: unknown): string {
   if (error instanceof AuthStoreUnreadableError) {
-    return "Orchestrator could not read its saved sign-in just now. Nothing was changed. Try again in a moment.";
+    return "Delegient could not read its saved sign-in just now. Nothing was changed. Try again in a moment.";
   }
   const message = error instanceof Error ? error.message.toLowerCase() : "";
   if (message.includes("cancel") || message.includes("access_denied")) {
@@ -940,16 +940,16 @@ function signInFailureDetail(error: unknown): string {
     return "The WorkOS response could not be verified. Start sign-in again to continue.";
   }
   if (message.includes("network") || message.includes("fetch")) {
-    return "Orchestrator could not reach WorkOS. Check your connection and try again.";
+    return "Delegient could not reach WorkOS. Check your connection and try again.";
   }
-  return "Orchestrator could not complete WorkOS sign-in. Please try again.";
+  return "Delegient could not complete WorkOS sign-in. Please try again.";
 }
 
 export async function showCloudSignInFailure(error: unknown): Promise<void> {
   await dialog.showMessageBox({
     type: "error",
-    title: "Orchestrator Cloud sign-in failed",
-    message: "Unable to sign in to Orchestrator Cloud",
+    title: "Delegient Cloud sign-in failed",
+    message: "Unable to sign in to Delegient Cloud",
     detail: signInFailureDetail(error),
   });
 }
@@ -969,7 +969,7 @@ export async function showCloudSignInFailure(error: unknown): Promise<void> {
 // next time it starts. Linux has no release (Electron's is a no-op there), and
 // a Linux dev build registers the installed app's own .desktop entry anyway.
 //
-// A development build pointed at a deep-link redirect (AO_CLOUD_AUTH_REDIRECT
+// A development build pointed at a deep-link redirect (DELEGIENT_CLOUD_AUTH_REDIRECT
 // set to a bounce page or ao-app://callback) does need the scheme. It claims it
 // for as long as it runs and gives it back when it quits.
 export function registerCloudProtocol(): void {
@@ -1036,7 +1036,7 @@ export function installCloudIPC(
         title: "WorkOS not configured",
         message: "WorkOS sign-in is not configured.",
         detail:
-          "Set VITE_WORKOS_CLIENT_ID and restart Orchestrator to enable sign-in.",
+          "Set VITE_WORKOS_CLIENT_ID and restart Delegient to enable sign-in.",
       });
       return;
     }
@@ -1087,7 +1087,7 @@ export function installCloudIPC(
     if (base.username !== "" || base.password !== "" || base.search !== "" || base.hash !== "") throw new Error("Cloud control plane URL must not include credentials, a query string, or a fragment.");
     const dataDir = getDataDir();
     const token = await getCloudAccessToken(dataDir);
-    if (!token) throw new Error("Sign in to Orchestrator Cloud before connecting a provider.");
+    if (!token) throw new Error("Sign in to Delegient Cloud before connecting a provider.");
     
     if (activeProviderAuthAbort) activeProviderAuthAbort.abort();
     activeProviderAuthAbort = new AbortController();
@@ -1127,7 +1127,7 @@ export function installCloudIPC(
       headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
       body: JSON.stringify(save.body),
     });
-    if (!response.ok) throw new Error(await controlPlaneRefusal(response) ?? "Orchestrator Cloud could not save the provider credential.");
+    if (!response.ok) throw new Error(await controlPlaneRefusal(response) ?? "Delegient Cloud could not save the provider credential.");
 
     // Persist the captured Claude setup-token locally as a fallback for local
     // sessions, only once the cloud copy is saved: a failed cloud save must not

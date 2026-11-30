@@ -92,10 +92,10 @@ func (p *Plugin) validateRestoreWorkspace(ctx context.Context, cfg ports.Restore
 	}
 	workspace, err := os.Stat(cfg.Session.WorkspacePath)
 	if err != nil {
-		return false, fmt.Errorf("open-interpreter: AO workspace is unavailable: %w", err)
+		return false, fmt.Errorf("open-interpreter: Delegient workspace is unavailable: %w", err)
 	}
 	if !native.IsDir() || !workspace.IsDir() || !os.SameFile(native, workspace) {
-		return false, fmt.Errorf("open-interpreter: native session workspace does not match the AO workspace")
+		return false, fmt.Errorf("open-interpreter: native session workspace does not match the Delegient workspace")
 	}
 	return true, nil
 }

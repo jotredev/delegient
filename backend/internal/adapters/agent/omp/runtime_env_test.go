@@ -8,12 +8,12 @@ var _ interface {
 } = (*Plugin)(nil)
 
 func TestAugmentRuntimeEnvForcesAgyFileTokenStorage(t *testing.T) {
-	env := map[string]string{"AO_SESSION_ID": "s-1"}
+	env := map[string]string{"DELEGIENT_SESSION_ID": "s-1"}
 	(&Plugin{}).AugmentRuntimeEnv(env, t.TempDir())
 	if got := env[agyFileTokenStorageEnv]; got != "1" {
 		t.Fatalf("%s = %q, want 1 so agy keeps OMP's grant out of the keychain", agyFileTokenStorageEnv, got)
 	}
-	if env["AO_SESSION_ID"] != "s-1" {
+	if env["DELEGIENT_SESSION_ID"] != "s-1" {
 		t.Fatalf("other env changed: %v", env)
 	}
 }

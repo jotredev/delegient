@@ -87,7 +87,7 @@ func testInstaller(t *testing.T) (Installer, string, string) {
 	if err := os.WriteFile(filepath.Join(source, "pages", "consent.html"), []byte("<p>ok</p>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	executable := filepath.Join(root, "bin", "ao")
+	executable := filepath.Join(root, "bin", "delegient")
 	if err := os.MkdirAll(filepath.Dir(executable), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -145,7 +145,7 @@ func TestSetupRegistersInstalledChannelsOnly(t *testing.T) {
 		t.Fatalf("wrapper = %s", wrapper)
 	}
 	if !strings.HasPrefix(installer.HostPath(), installer.Paths.Root) {
-		t.Fatal("host wrapper is outside the AO data directory")
+		t.Fatal("host wrapper is outside the Delegient data directory")
 	}
 	if _, err := os.Stat(filepath.Join(installer.Paths.Extension(), "pages", "consent.html")); err != nil {
 		t.Fatalf("extension not installed: %v", err)
@@ -181,7 +181,7 @@ func TestRemoveKeepsForeignManifest(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(foreign), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(foreign, []byte(`{"name":"dev.ao.browser_bridge","path":"/elsewhere/host"}`), 0o644); err != nil {
+	if err := os.WriteFile(foreign, []byte(`{"name":"dev.delegient.browser_bridge","path":"/elsewhere/host"}`), 0o644); err != nil {
 		t.Fatal(err)
 	}
 	if installer.Status().Enabled {
@@ -191,7 +191,7 @@ func TestRemoveKeepsForeignManifest(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(foreign); err != nil {
-		t.Fatal("remove deleted a manifest AO did not write for this data directory")
+		t.Fatal("remove deleted a manifest Delegient did not write for this data directory")
 	}
 }
 
@@ -226,7 +226,7 @@ func TestRemoveKeepsAnotherInstallsRegistryEntry(t *testing.T) {
 	reg := &fakeRegistry{values: map[string]string{}}
 	first, _, _ := testInstaller(t)
 	first.registry = reg
-	second, _, _ := testInstaller(t) // another AO data directory
+	second, _, _ := testInstaller(t) // another Delegient data directory
 	second.registry = reg
 	if _, err := first.Setup(); err != nil {
 		t.Fatal(err)
@@ -252,8 +252,8 @@ func TestRemoveKeepsAnotherInstallsRegistryEntry(t *testing.T) {
 }
 
 func TestDefaultExtensionSourceSitsBesideDaemonDir(t *testing.T) {
-	got := DefaultExtensionSource(filepath.Join("/Applications", "AO.app", "Contents", "Resources", "daemon", "ao"))
-	want := filepath.Join("/Applications", "AO.app", "Contents", "Resources", "browser-extension")
+	got := DefaultExtensionSource(filepath.Join("/Applications", "Delegient.app", "Contents", "Resources", "daemon", "ao"))
+	want := filepath.Join("/Applications", "Delegient.app", "Contents", "Resources", "browser-extension")
 	if got != want {
 		t.Fatalf("DefaultExtensionSource = %q, want %q", got, want)
 	}

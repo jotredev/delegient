@@ -80,7 +80,7 @@ func TestRestoreRetainsNativeModelSwitch(t *testing.T) {
 	if err != nil || !ok {
 		t.Fatalf("restore after native model switch = %v, %v", ok, err)
 	}
-	cfg.Env["AO_RUNTIME_LAUNCH_ID"] = "g2"
+	cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"] = "g2"
 	cfg.Env["MASTRACODE_MODEL_ID"] = "inherited/model"
 	cfg.Config.Model = "deepseek/deepseek-chat"
 	if err := p.PrepareRuntimeLaunch(context.Background(), cfg); err != nil {
@@ -164,7 +164,7 @@ func TestHistoryLockUsesPlatformLiveness(t *testing.T) {
 
 func TestUnrelatedToolEnvironmentDoesNotConfigureMastra(t *testing.T) {
 	fixtureNativeAuth(t, "", "", "success")
-	t.Setenv("AO_UNRELATED_TOOL_API_KEY", "unrelated-tool-key")
+	t.Setenv("DELEGIENT_UNRELATED_TOOL_API_KEY", "unrelated-tool-key")
 	status, err := New().AuthStatus(t.Context())
 	if err != nil || status != ports.AgentAuthStatusUnknown {
 		t.Fatalf("unconfigured native provider = %s, %v", status, err)
@@ -177,7 +177,7 @@ func TestUnrelatedToolEnvironmentDoesNotConfigureMastra(t *testing.T) {
 		t.Fatalf("native provider environment = %s, %v", status, err)
 	}
 	t.Setenv("MINIMAX_API_KEY", "")
-	t.Setenv("AO_TEST_MASTRA_CREDENTIAL", "custom")
+	t.Setenv("DELEGIENT_TEST_MASTRA_CREDENTIAL", "custom")
 	status, err = New().AuthStatus(t.Context())
 	if err != nil || status != ports.AgentAuthStatusConfigured {
 		t.Fatalf("native custom provider = %s, %v", status, err)
@@ -192,6 +192,9 @@ func TestPluginRefreshesInstructionsAfterHistoryHydration(t *testing.T) {
 	plugin, err := os.ReadFile(configPath(cfg.WorkspacePath, "plugins", managedID, "index.ts"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(string(plugin), "The actual Delegient workspace for this session is ") {
+		t.Fatal("generated plugin does not use the Delegient workspace marker")
 	}
 	source := strings.Replace(string(plugin), "export default", "const plugin =", 1)
 	script := `
@@ -209,11 +212,11 @@ state={pluginInstructions:["OTHER-PLUGIN","OLD-INSTRUCTIONS\n\nThe actual AO wor
 subscriber?.({type:"thread_changed",threadId:session.thread.getId()});
 for(let i=0;i<10;i++) await new Promise(resolve=>setImmediate(resolve));
 assert.deepEqual(state.pluginInstructions,["OTHER-PLUGIN",instructions]);
-// A second hydrate must replace AO instructions without accumulating copies.
+// A second hydrate must replace Delegient instructions without accumulating copies.
 subscriber?.({type:"thread_changed",threadId:session.thread.getId()});
 for(let i=0;i<10;i++) await new Promise(resolve=>setImmediate(resolve));
 assert.deepEqual(state.pluginInstructions,["OTHER-PLUGIN",instructions]);
-const receipt=JSON.parse(fs.readFileSync(process.env.AO_MASTRA_RECEIPT_PATH,"utf8"));
+const receipt=JSON.parse(fs.readFileSync(process.env.DELEGIENT_MASTRA_RECEIPT_PATH,"utf8"));
 assert.equal(receipt.nativeId,session.thread.getId());
 assert.equal(receipt.generation,"g1");
 `
@@ -223,7 +226,7 @@ assert.equal(receipt.generation,"g1");
 	}
 	cmd := exec.Command("node", path)
 	cmd.Dir = cfg.WorkspacePath
-	cmd.Env = append(os.Environ(), "AO_MASTRA_RECEIPT_PATH="+filepath.Join(cfg.DataDir, "receipt.json"), "AO_RUNTIME_LAUNCH_ID=g1")
+	cmd.Env = append(os.Environ(), "DELEGIENT_MASTRA_RECEIPT_PATH="+filepath.Join(cfg.DataDir, "receipt.json"), "DELEGIENT_RUNTIME_LAUNCH_ID=g1")
 	if out, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("generated plugin hydration: %v\n%s", err, out)
 	}

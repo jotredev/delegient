@@ -1,6 +1,6 @@
 //go:build e2e
 
-// Package cli_test holds the end-to-end suite for the `ao` CLI. It builds the
+// Package cli_test holds the end-to-end suite for the `delegient` CLI. It builds the
 // real binary and drives it (start/status/doctor/stop + the daemon-control HTTP
 // surface) against fully isolated state — a per-test temp run-file, data dir,
 // and an OS-assigned free loopback port — so it never touches a developer's real
@@ -34,7 +34,7 @@ import (
 var aoBin string
 
 func TestMain(m *testing.M) {
-	if os.Getenv("AO_CLI_BATCH_HELPER") == "1" {
+	if os.Getenv("DELEGIENT_CLI_BATCH_HELPER") == "1" {
 		os.Exit(m.Run())
 	}
 	dir, err := os.MkdirTemp("", "ao-e2e-bin")
@@ -42,11 +42,11 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "e2e: mktemp:", err)
 		os.Exit(1)
 	}
-	aoBin = filepath.Join(dir, "ao")
+	aoBin = filepath.Join(dir, "delegient")
 	if runtime.GOOS == "windows" {
 		aoBin += ".exe"
 	}
-	build := exec.Command("go", "build", "-o", aoBin, "github.com/aoagents/agent-orchestrator/backend/cmd/ao")
+	build := exec.Command("go", "build", "-o", aoBin, "github.com/aoagents/agent-orchestrator/backend/cmd/delegient")
 	build.Stdout, build.Stderr = os.Stderr, os.Stderr
 	if err := build.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, "e2e: build ao:", err)
@@ -75,13 +75,13 @@ func newEnv(t *testing.T) env {
 }
 
 // environ builds the child env: the ambient environment with every inherited
-// AO_* var stripped (so a real daemon's AO_PORT can't leak in) plus our isolated
-// settings. portOverride, when non-empty, replaces the numeric AO_PORT — used to
+// DELEGIENT_* var stripped (so a real daemon's DELEGIENT_PORT can't leak in) plus our isolated
+// settings. portOverride, when non-empty, replaces the numeric DELEGIENT_PORT — used to
 // inject an invalid value.
 func (e env) environ(portOverride string) []string {
 	out := make([]string, 0, len(os.Environ())+3)
 	for _, kv := range os.Environ() {
-		if strings.HasPrefix(kv, "AO_") {
+		if strings.HasPrefix(kv, "DELEGIENT_") {
 			continue
 		}
 		if strings.HasPrefix(kv, "GITHUB_TOKEN=") || strings.HasPrefix(kv, "GH_TOKEN=") || strings.HasPrefix(kv, "GH_CONFIG_DIR=") {
@@ -93,7 +93,7 @@ func (e env) environ(portOverride string) []string {
 	if portOverride != "" {
 		port = portOverride
 	}
-	return append(out, "AO_RUN_FILE="+e.runFile, "AO_DATA_DIR="+e.dataDir, "AO_PORT="+port, "GH_CONFIG_DIR="+filepath.Join(e.dataDir, "gh-config"), "AO_TELEMETRY_REMOTE=off")
+	return append(out, "DELEGIENT_RUN_FILE="+e.runFile, "DELEGIENT_DATA_DIR="+e.dataDir, "DELEGIENT_PORT="+port, "GH_CONFIG_DIR="+filepath.Join(e.dataDir, "gh-config"), "DELEGIENT_TELEMETRY_REMOTE=off")
 }
 
 func freePort(t *testing.T) int {
@@ -106,7 +106,7 @@ func freePort(t *testing.T) int {
 	return l.Addr().(*net.TCPAddr).Port
 }
 
-// run executes `ao args...` in env e and returns combined output + exit code.
+// run executes `delegient args...` in env e and returns combined output + exit code.
 func (e env) run(t *testing.T, args ...string) (string, int) {
 	t.Helper()
 	return e.runEnv(t, e.environ(""), args...)
@@ -139,15 +139,15 @@ func asExit(err error, target **exec.ExitError) bool {
 	return false
 }
 
-// startDaemon brings the daemon up and registers a stop on cleanup. `ao start`
+// startDaemon brings the daemon up and registers a stop on cleanup. `delegient start`
 // no longer spawns the daemon (the desktop app owns it now), so the e2e suite
-// drives the hidden `ao daemon` command directly and polls for readiness.
+// drives the hidden `delegient daemon` command directly and polls for readiness.
 func (e env) startDaemon(t *testing.T) {
 	t.Helper()
 	cmd := exec.Command(aoBin, "daemon")
 	cmd.Env = e.environ("")
 	if err := cmd.Start(); err != nil {
-		t.Fatalf("spawn ao daemon: %v", err)
+		t.Fatalf("spawn delegient daemon: %v", err)
 	}
 	waitDone := make(chan error, 1)
 	go func() { waitDone <- cmd.Wait() }()
@@ -158,10 +158,10 @@ func (e env) startDaemon(t *testing.T) {
 			return
 		case <-time.After(5 * time.Second):
 		}
-		// The daemon did not exit on `ao stop` within the timeout: a shutdown
+		// The daemon did not exit on `delegient stop` within the timeout: a shutdown
 		// regression is hiding behind a green test. Fail, force-kill, and wait
 		// for the child to be reaped so it cannot survive the test.
-		t.Errorf("daemon process did not exit within 5s of `ao stop`; forcing kill")
+		t.Errorf("daemon process did not exit within 5s of `delegient stop`; forcing kill")
 		_ = cmd.Process.Kill()
 		<-waitDone
 	})
@@ -227,8 +227,8 @@ func TestE2E_DoctorDoesNotTouchTheStore(t *testing.T) {
 	mustContain(t, out, "database not created yet") // sqlite WARN, never migrated
 
 	// doctor must NOT create/migrate the DB — the daemon is the sole writer.
-	if _, err := os.Stat(filepath.Join(e.dataDir, "ao.db")); err == nil {
-		t.Fatal("doctor created ao.db; the CLI must not open/migrate the store")
+	if _, err := os.Stat(filepath.Join(e.dataDir, "delegient.db")); err == nil {
+		t.Fatal("doctor created delegient.db; the CLI must not open/migrate the store")
 	}
 
 	if out, code := e.run(t, "doctor", "--json"); code != 0 || !strings.Contains(out, `"ok": true`) {
@@ -259,8 +259,8 @@ func TestE2E_Lifecycle(t *testing.T) {
 	mustContain(t, out, fmt.Sprintf(`"port": %d`, e.port))
 
 	// the daemon (not the CLI) has created + migrated the store
-	if _, err := os.Stat(filepath.Join(e.dataDir, "ao.db")); err != nil {
-		t.Fatalf("daemon should have created ao.db: %v", err)
+	if _, err := os.Stat(filepath.Join(e.dataDir, "delegient.db")); err != nil {
+		t.Fatalf("daemon should have created delegient.db: %v", err)
 	}
 	out, _ = e.run(t, "doctor")
 	mustContain(t, out, "migrations are applied by the daemon")
@@ -294,8 +294,8 @@ func TestE2E_ShutdownGuard(t *testing.T) {
 	mustContain(t, out, `"state": "ready"`)
 }
 
-// Two daemons share AO_DATA_DIR but have their own ports and run-files (issue
-// #3716). The second must not open ao.db: it waits through the installer drain
+// Two daemons share DELEGIENT_DATA_DIR but have their own ports and run-files (issue
+// #3716). The second must not open delegient.db: it waits through the installer drain
 // and remaining capped shutdown stages, then exits 75. Once the owner stops,
 // it starts normally.
 func TestE2E_SecondDaemonOnSameDataDir(t *testing.T) {
@@ -311,11 +311,11 @@ func TestE2E_SecondDaemonOnSameDataDir(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), wait+15*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, aoBin, "daemon")
-	cmd.Env = append(second.environ(""), "AO_SHUTDOWN_TIMEOUT="+shutdownTimeout.String(), "AO_INSTALLER_SHUTDOWN_TIMEOUT="+installerTimeout.String())
+	cmd.Env = append(second.environ(""), "DELEGIENT_SHUTDOWN_TIMEOUT="+shutdownTimeout.String(), "DELEGIENT_INSTALLER_SHUTDOWN_TIMEOUT="+installerTimeout.String())
 	cmd.WaitDelay = 5 * time.Second
 	b, err := cmd.CombinedOutput()
 	out := string(b)
-	t.Logf("$ ao daemon (second daemon, same data dir)\n%s", out)
+	t.Logf("$ delegient daemon (second daemon, same data dir)\n%s", out)
 	if ctx.Err() != nil {
 		t.Fatalf("second daemon exceeded its %s lock wait plus 15s margin; killed it", wait)
 	}
@@ -323,7 +323,7 @@ func TestE2E_SecondDaemonOnSameDataDir(t *testing.T) {
 	if !asExit(err, &ee) || ee.ExitCode() != 75 {
 		t.Fatalf("second daemon: %v, want exit 75", err)
 	}
-	mustContain(t, out, "waiting for another AO process to release the data dir")
+	mustContain(t, out, "waiting for another Delegient process to release the data dir")
 	mustContain(t, out, fmt.Sprintf("waited %s for it to exit, refusing to start", wait))
 	if _, err := os.Stat(second.runFile); !os.IsNotExist(err) {
 		t.Fatal("the refused daemon must not write a run-file")
@@ -373,7 +373,7 @@ func TestE2E_ExitCodes(t *testing.T) {
 	}
 	// invalid config is a runtime error (1), not a usage error (2).
 	if _, code := e.runEnv(t, e.environ("notaport"), "status"); code != 1 {
-		t.Fatalf("invalid AO_PORT exit %d, want 1", code)
+		t.Fatalf("invalid DELEGIENT_PORT exit %d, want 1", code)
 	}
 }
 

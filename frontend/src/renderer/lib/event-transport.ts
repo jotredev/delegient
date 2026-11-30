@@ -477,7 +477,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 							conversationOnly = true;
 						}
 						// A review run can start or finish without this window asking for
-						// it: an agent ran `ao review trigger`, auto-review fired, or a
+						// it: an agent ran `delegient review trigger`, auto-review fired, or a
 						// reviewer submitted. Refresh that session's reviews so the
 						// inspector shows it instead of a stale verdict.
 						if (

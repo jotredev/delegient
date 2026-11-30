@@ -37,7 +37,7 @@ func TestDeleteImportedKimiRetainsUnverifiedAuthButDeletesReleasedSession(t *tes
 				proof["id"] = "another"
 			}
 			if kind == "unreadable proof" {
-				if err := os.Mkdir(filepath.Join(home, ".ao-import.json"), 0o700); err != nil {
+				if err := os.Mkdir(filepath.Join(home, ".delegient-import.json"), 0o700); err != nil {
 					t.Fatal(err)
 				}
 			} else if kind != "missing proof" {
@@ -45,7 +45,7 @@ func TestDeleteImportedKimiRetainsUnverifiedAuthButDeletesReleasedSession(t *tes
 				if err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(filepath.Join(home, ".ao-import.json"), data, 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(home, ".delegient-import.json"), data, 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -254,7 +254,7 @@ func TestCopilotDefaultRootAndManagedHistories(t *testing.T) {
 	svc.roots = map[domain.AgentHarness]string{domain.HarnessCopilot: root}
 	preview, err := svc.Scan(context.Background())
 	if err != nil || len(preview.Candidates) != 0 {
-		t.Fatalf("AO-managed conversation offered again: %+v, %v", preview, err)
+		t.Fatalf("Delegient-managed conversation offered again: %+v, %v", preview, err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()

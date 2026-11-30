@@ -27,7 +27,7 @@ func pinDirectory(exe, dataDir string) (string, error) {
 		return dir, nil
 	}
 	if err != nil {
-		return "", fmt.Errorf("inspect Orchestrator install directory: %w", err)
+		return "", fmt.Errorf("inspect Delegient install directory: %w", err)
 	}
 	shared := false
 	for _, entry := range entries {
@@ -54,18 +54,18 @@ func pinDirectory(exe, dataDir string) (string, error) {
 		return dir, nil
 	}
 	if !filepath.IsAbs(dataDir) {
-		return "", fmt.Errorf("the Orchestrator shim data directory must be absolute, got %q", dataDir)
+		return "", fmt.Errorf("the Delegient shim data directory must be absolute, got %q", dataDir)
 	}
 	absolute, err := filepath.Abs(exe)
 	if err != nil {
 		return "", err
 	}
 	sum := sha256.Sum256([]byte(absolute))
-	shimDir := filepath.Join(dataDir, "runtime", "ao-path", fmt.Sprintf("%x", sum[:16]))
-	name := "ao"
+	shimDir := filepath.Join(dataDir, "runtime", "delegient-path", fmt.Sprintf("%x", sum[:16]))
+	name := "delegient"
 	script := "#!/bin/sh\nexec '" + strings.ReplaceAll(absolute, "'", `'"'"'`) + "' \"$@\"\n"
 	if runtime.GOOS == "windows" {
-		name = "ao.cmd"
+		name = "delegient.cmd"
 		script = "@echo off\r\n\"" + strings.ReplaceAll(absolute, "%", "%%") + "\" %*\r\n"
 	}
 	pinMu.Lock()
@@ -82,7 +82,7 @@ func pinDirectory(exe, dataDir string) (string, error) {
 		}
 		return shimDir, nil
 	}
-	temp, err := os.CreateTemp(shimDir, ".ao-*")
+	temp, err := os.CreateTemp(shimDir, ".delegient-*")
 	if err != nil {
 		return "", err
 	}
@@ -114,19 +114,19 @@ func ensureWindowsAOExecutable(shimDir, executable string) error {
 }
 
 func ensureWindowsAOExecutableWithLink(shimDir, executable string, link func(string, string) error) error {
-	target := filepath.Join(shimDir, "ao.exe")
+	target := filepath.Join(shimDir, "delegient.exe")
 	sourceInfo, err := os.Stat(executable)
 	if err != nil {
-		return fmt.Errorf("stat Orchestrator executable: %w", err)
+		return fmt.Errorf("stat Delegient executable: %w", err)
 	}
 	if targetInfo, targetErr := os.Stat(target); targetErr == nil && os.SameFile(sourceInfo, targetInfo) {
 		return nil
 	} else if targetErr == nil && targetInfo.Size() == sourceInfo.Size() && targetInfo.ModTime().Equal(sourceInfo.ModTime()) {
 		return nil
 	}
-	temp, err := os.CreateTemp(shimDir, ".ao-exe-*")
+	temp, err := os.CreateTemp(shimDir, ".delegient-exe-*")
 	if err != nil {
-		return fmt.Errorf("create Orchestrator executable shim: %w", err)
+		return fmt.Errorf("create Delegient executable shim: %w", err)
 	}
 	tempPath := temp.Name()
 	if err := temp.Close(); err != nil {
@@ -138,14 +138,14 @@ func ensureWindowsAOExecutableWithLink(shimDir, executable string, link func(str
 	}
 	if err := link(executable, tempPath); err != nil {
 		if err := copyExecutable(executable, tempPath, sourceInfo.ModTime()); err != nil {
-			return fmt.Errorf("copy Orchestrator executable after link failed: %w", err)
+			return fmt.Errorf("copy Delegient executable after link failed: %w", err)
 		}
 	}
 	if err := os.Remove(target); err != nil && !os.IsNotExist(err) {
-		return fmt.Errorf("replace Orchestrator executable shim: %w", err)
+		return fmt.Errorf("replace Delegient executable shim: %w", err)
 	}
 	if err := os.Rename(tempPath, target); err != nil {
-		return fmt.Errorf("install Orchestrator executable shim: %w", err)
+		return fmt.Errorf("install Delegient executable shim: %w", err)
 	}
 	return nil
 }

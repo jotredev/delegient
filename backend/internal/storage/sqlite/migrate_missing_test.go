@@ -246,7 +246,7 @@ func TestMigrateRepairsRetrySourceBeforeCancelledTurnRebuild(t *testing.T) {
 }
 
 func TestMigrateRepairsConversationOpenCodeModeWhenVersionAlreadyClaimed(t *testing.T) {
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "ao.db")+pragmas)
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "delegient.db")+pragmas)
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}

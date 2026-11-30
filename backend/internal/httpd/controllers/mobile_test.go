@@ -487,7 +487,7 @@ func TestDisableLeavesServeAloneWhenSecurePairingNeverEnabled(t *testing.T) {
 		t.Fatalf("disable: %v", err)
 	}
 	if cleared != 0 {
-		t.Errorf("clearServe called %d times, want 0 — AO must not touch a proxy it never installed", cleared)
+		t.Errorf("clearServe called %d times, want 0 — Delegient must not touch a proxy it never installed", cleared)
 	}
 }
 

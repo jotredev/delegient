@@ -77,25 +77,25 @@ func newPaneCommand(ctx *commandContext) *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "pane",
-		Short: "Show or split the tabs of this session in the AO desktop window",
-		Long: "Show or change how this session's tabs are split in the AO desktop window.\n\n" +
+		Short: "Show or split the tabs of this session in the Delegient desktop window",
+		Long: "Show or change how this session's tabs are split in the Delegient desktop window.\n\n" +
 			"The window shows tabs side by side or stacked: the agent's own chat or\n" +
 			"terminal (key \"session\"), shell terminals, reviewers and open files.\n" +
-			"Run `ao pane` to list the tabs, their keys and the current splits.\n" +
+			"Run `delegient pane` to list the tabs, their keys and the current splits.\n" +
 			"Split panes are a Developer Mode preview; the window refuses changes\n" +
 			"while they are off, and only the session on screen can be changed.",
-		Example: `  ao pane
-  ao pane split terminal
-  ao pane split terminal --side bottom
-  ao pane split file:src/app.ts --beside session --side right
-  ao pane split terminal --run "npm test"
-  ao pane run <terminal-key> "ls -la"
-  ao pane read <terminal-key>
-  ao pane interrupt <terminal-key>
-  ao pane close <terminal-key>
-  ao pane focus session
-  ao pane remove <tab-key>
-  ao pane ungroup`,
+		Example: `  delegient pane
+  delegient pane split terminal
+  delegient pane split terminal --side bottom
+  delegient pane split file:src/app.ts --beside session --side right
+  delegient pane split terminal --run "npm test"
+  delegient pane run <terminal-key> "ls -la"
+  delegient pane read <terminal-key>
+  delegient pane interrupt <terminal-key>
+  delegient pane close <terminal-key>
+  delegient pane focus session
+  delegient pane remove <tab-key>
+  delegient pane ungroup`,
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return ctx.showPanes(cmd.Context(), cmd.OutOrStdout(), asJSON)
@@ -158,16 +158,16 @@ func newPaneCommand(ctx *commandContext) *cobra.Command {
 		Short: "Run a command in one of this session's terminal tabs and print what it shows",
 		Long: "Types the command into the terminal tab and presses Enter, then waits until\n" +
 			"the screen stops changing (or --timeout passes) and prints its last lines.\n" +
-			"A long-running command keeps running; read it later with `ao pane read`.\n\n" +
+			"A long-running command keeps running; read it later with `delegient pane read`.\n\n" +
 			"Everything after the tab is the command, dashes included, so put flags\n" +
-			"before the tab: ao pane run --timeout 60s <tab> npm test -- --watch=false",
+			"before the tab: delegient pane run --timeout 60s <tab> npm test -- --watch=false",
 		Args: usageArgs(cobra.MinimumNArgs(2)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return ctx.runInPane(cmd.Context(), cmd.OutOrStdout(), args[0], strings.Join(args[1:], " "), runFlags)
 		},
 	}
 	runFlags.register(run)
-	// Everything after the tab is the command: `ao pane run <tab> ls -la`.
+	// Everything after the tab is the command: `delegient pane run <tab> ls -la`.
 	run.Flags().SetInterspersed(false)
 	cmd.AddCommand(run)
 
@@ -257,16 +257,16 @@ func newPaneCommand(ctx *commandContext) *cobra.Command {
 	return cmd
 }
 
-// paneRequest calls this session's pane API. Like `ao browser`, it proves the
+// paneRequest calls this session's pane API. Like `delegient browser`, it proves the
 // session with the capability AO injects into that session's agent only.
 func (c *commandContext) paneRequest(ctx context.Context, method, suffix string, body, out any) error {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("ao pane must run inside an AO session (AO_SESSION_ID is not set)")}
+		return usageError{errors.New("delegient pane must run inside a Delegient session (DELEGIENT_SESSION_ID is not set)")}
 	}
-	capability := strings.TrimSpace(os.Getenv("AO_BROWSER_CAPABILITY"))
+	capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY"))
 	if capability == "" {
-		return usageError{errors.New("ao pane requires the owning session capability (AO_BROWSER_CAPABILITY is not set)")}
+		return usageError{errors.New("delegient pane requires the owning session capability (DELEGIENT_BROWSER_CAPABILITY is not set)")}
 	}
 	return c.doJSONPathWithHeaders(ctx, method, "/api/v1/sessions/"+url.PathEscape(sessionID)+"/panes"+suffix, body, out,
 		map[string]string{browserCapabilityHeader: capability})
@@ -377,7 +377,7 @@ func (c *commandContext) runInPane(ctx context.Context, w io.Writer, tab, comman
 		if err != nil {
 			if ctx.Err() == nil && readExpired && haveOutput {
 				// The deadline passed mid-read: show the last screen we did get.
-				_, _ = fmt.Fprintf(w, "(timed out after %s; it may still be running. Check again with `ao pane read %s`.)\n", wait.timeout, tab)
+				_, _ = fmt.Fprintf(w, "(timed out after %s; it may still be running. Check again with `delegient pane read %s`.)\n", wait.timeout, tab)
 				break
 			}
 			return err
@@ -390,7 +390,7 @@ func (c *commandContext) runInPane(ctx context.Context, w io.Writer, tab, comman
 			break
 		}
 		if now.After(deadline) {
-			_, _ = fmt.Fprintf(w, "(still changing after %s; it may still be running. Check again with `ao pane read %s`.)\n", wait.timeout, tab)
+			_, _ = fmt.Fprintf(w, "(still changing after %s; it may still be running. Check again with `delegient pane read %s`.)\n", wait.timeout, tab)
 			break
 		}
 	}
@@ -457,11 +457,11 @@ func writePaneLayout(w io.Writer, out paneLayoutResponseDTO, asJSON bool) error 
 func writePaneTerminalHint(w io.Writer, layout paneLayoutDTO) {
 	for _, tab := range layout.Tabs {
 		if tab.Kind == "terminal" {
-			_, _ = fmt.Fprintf(w, "\nRun a command in a terminal tab: ao pane run %s <command>  (read it: ao pane read %s)\n", tab.Key, tab.Key)
+			_, _ = fmt.Fprintf(w, "\nRun a command in a terminal tab: delegient pane run %s <command>  (read it: delegient pane read %s)\n", tab.Key, tab.Key)
 			return
 		}
 	}
-	_, _ = fmt.Fprintln(w, "\nOpen a terminal and run a command in it: ao pane split terminal --run <command>")
+	_, _ = fmt.Fprintln(w, "\nOpen a terminal and run a command in it: delegient pane split terminal --run <command>")
 }
 
 // paneRegion describes where a pane sits, e.g. "x 50%, y 0%, 50% wide, 100% tall".

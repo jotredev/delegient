@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_LOCALES, coerceLocale, DEFAULT_LOCALE } from "./locales";
+import { APP_LOCALES, coerceLocale, DEFAULT_LOCALE, FALLBACK_LOCALE } from "./locales";
 import { createAppI18n as createBaseAppI18n, createLazyAppI18n, loadLocaleCatalog, type TranslationCatalogs } from "./instance";
 import { createFullAppI18n as createAppI18n } from "./all-messages";
 import {
@@ -46,11 +46,25 @@ describe("coerceLocale", () => {
 		expect(coerceLocale("tr")).toBe("tr");
 	});
 
-	it("defaults unknown values to en", () => {
-		expect(coerceLocale(undefined)).toBe(DEFAULT_LOCALE);
-		expect(coerceLocale(null)).toBe("en");
-		expect(coerceLocale("pt")).toBe("en");
-		expect(coerceLocale({ locale: "zh-CN" })).toBe("en");
+	it("defaults unknown values to es", () => {
+		expect(DEFAULT_LOCALE).toBe("es");
+		expect(coerceLocale(undefined)).toBe("es");
+		expect(coerceLocale(null)).toBe("es");
+		expect(coerceLocale("pt")).toBe("es");
+		expect(coerceLocale({ locale: "zh-CN" })).toBe("es");
+	});
+
+	it("keeps English as the i18next fallback language", () => {
+		expect(FALLBACK_LOCALE).toBe("en");
+		expect(createLazyAppI18n().options.fallbackLng).toEqual(["en"]);
+		expect(createBaseAppI18n("es").options.fallbackLng).toEqual(["en"]);
+	});
+
+	it("starts the lazy instance in Spanish with the Spanish catalog already loaded", () => {
+		const instance = createLazyAppI18n();
+		expect(instance.language).toBe("es");
+		expect(instance.t("settings.general")).toBe(esMessages["settings.general"]);
+		expect(instance.getResource("fr", "translation", "settings.general")).toBeUndefined();
 	});
 });
 
@@ -168,8 +182,8 @@ describe("app i18next instance", () => {
 		};
 		const english = createAppI18n("en", catalogs);
 		const chinese = createAppI18n("zh-CN", catalogs);
-		expect(english.t("proof.hello", { name: "AO", defaultValue: "proof.hello" })).toBe("Hello, AO!");
-		expect(chinese.t("proof.hello", { name: "AO", defaultValue: "proof.hello" })).toBe("你好，AO！");
+		expect(english.t("proof.hello", { name: "Delegient", defaultValue: "proof.hello" })).toBe("Hello, Delegient!");
+		expect(chinese.t("proof.hello", { name: "Delegient", defaultValue: "proof.hello" })).toBe("你好，Delegient！");
 		expect(english.t("proof.item", { count: 1, defaultValue: "proof.item" })).toBe("1 item");
 		expect(english.t("proof.item", { count: 2, defaultValue: "proof.item" })).toBe("2 items");
 		expect(chinese.t("proof.item", { count: 2, defaultValue: "proof.item" })).toBe("2 项");
@@ -218,7 +232,7 @@ describe("app i18next instance", () => {
 		expect(chinese.t("inspector.open")).toBe("打开");
 		expect(chinese.t("inspector.openTerminal")).toBe("打开终端");
 		expect(chinese.t("createProject.gitSetupNotice")).toBe(
-			"如果此文件夹需要设置 Git，Orchestrator 会先初始化仓库并创建首次提交，然后再启动。",
+			"如果此文件夹需要设置 Git，Delegient 会先初始化仓库并创建首次提交，然后再启动。",
 		);
 		expect(chinese.t("settings.updates.currentVersion", { version: "v1.2.3" })).toBe("当前版本 - v1.2.3");
 		expect(chinese.t("settings.updates.updateTo", { version: "v1.2.3" })).toBe("更新至 v1.2.3");
@@ -235,7 +249,7 @@ describe("app i18next instance", () => {
 		expect(chinese.t("notify.loadingEarlier")).toBe("正在加载更早的通知…");
 		expect(chinese.t("notify.retry")).toBe("重试");
 		expect(chinese.t("report.github")).toBe("GitHub");
-		expect(chinese.t("shell.openProjectDashboard", { name: "AO" })).toBe("打开 AO 看板");
+		expect(chinese.t("shell.openProjectDashboard", { name: "Delegient" })).toBe("打开 Delegient 看板");
 		expect(chinese.t("shell.renameSession", { title: "任务" })).toBe("重命名任务");
 		expect(chinese.t("shell.versionReady", { version: "9.9.9" })).toBe("v9.9.9 已就绪");
 		expect(chinese.t("pr.unresolvedComments", { count: 2, name: "小明" })).toBe("小明有 2 条未解决的评论");
@@ -299,7 +313,7 @@ describe("app i18next instance", () => {
 		}
 	});
 
-	it("resolves AO action counts with the Spanish, French, and Brazilian Portuguese many forms", () => {
+	it("resolves Delegient action counts with the Spanish, French, and Brazilian Portuguese many forms", () => {
 		const count = 1_000_000;
 		const bases = Object.keys(enMessages)
 			.filter((key) => key.startsWith("chat.action.") && key.endsWith("_one"))

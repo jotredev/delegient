@@ -17,22 +17,21 @@ import path from "node:path";
 import { BUNDLED_TMUX_VERSION } from "./scripts/tmux-version.mjs";
 import { checkMacDmgLayout } from "./scripts/build-mac-dmg.mjs";
 
-// Default GitHub release target (production). Releases land on Untrivial-ai
-// (the org the repo was transferred to in July 2026; AgentWrapper and aoagents
-// are prior homes). Builds cut by CI must NOT rely on this fallback: the
-// workflows set AO_RELEASE_REPO to the repo they run in, and build-artifacts.yml
+// Default GitHub release target for this fork. Builds cut by CI must NOT rely
+// on this fallback: the
+// workflows set DELEGIENT_RELEASE_REPO to the repo they run in, and build-artifacts.yml
 // asserts the baked app-update.yml matches it, so a future org/repo rename
 // fails the build instead of stranding the fleet on a redirect (#3523).
-const DEFAULT_RELEASE_REPO = "Untrivial-ai/agent-orchestrator";
+const DEFAULT_RELEASE_REPO = "jotredev/delegient";
 
 // The packaged binary name (no extension). Single source of truth: the packager
 // names the exe/ELF from this, and the NSIS + deb makers must point their
 // shortcut/launcher at the SAME name. Drift here means a broken Start menu
 // shortcut on Windows (#2414) or "could not find the Electron app binary" on deb.
-const EXECUTABLE_NAME = "agent-orchestrator";
-export const WINDOWS_DISPLAY_NAME = "Orchestrator.inc";
+const EXECUTABLE_NAME = "delegient";
+export const WINDOWS_DISPLAY_NAME = "Delegient";
 const AUTH_PROTOCOL = {
-	name: "Orchestrator authentication callback",
+	name: "Delegient authentication callback",
 	schemes: ["ao-app"],
 };
 const AUTH_PROTOCOL_MIME_TYPE = "x-scheme-handler/ao-app";
@@ -75,9 +74,9 @@ async function prepareNativeDependencies(platform: NodeJS.Platform, arch: string
 }
 
 // Packager app name. It sets the bundle filename ("<name>.app"), which the
-// installed path, updater, and `ao start` keep using, so it is not the label
+// installed path, updater, and `delegient start` keep using, so it is not the label
 // people see in Finder.
-const PACKAGER_NAME = "Agent Orchestrator";
+const PACKAGER_NAME = "Delegient";
 
 // Finder uses the localized label only when the base display name matches the
 // bundle filename, but the packager defaults it to the executable name. Set it,
@@ -108,13 +107,13 @@ function setPlistDisplayName(plistPath: string, name: string): void {
 export function extraResourcesForPlatform(platform: NodeJS.Platform): string[] {
 	return [
 		"daemon",
-		// AO Browser Bridge (Chrome extension); the daemon finds it beside daemon/.
+		// Delegient Browser Bridge (Chrome extension); the daemon finds it beside daemon/.
 		"browser-extension",
 		"agent-browser",
 		"resources/acp-runtime",
 		...(platform === "darwin" ? ["update-helper", "wake-helper", "dictation-helper", "cloudflared", "assets/mac/en.lproj"] : []),
 		// macOS 26+ Liquid Glass app icon (CFBundleIconName below), precompiled
-		// from assets/brand/AO.icon by scripts/generate-brand-assets.swift.
+		// from assets/brand/delegient-icon/AppIcon.icon (see assets/brand/delegient-icon/README.md).
 		...(platform === "darwin" ? ["assets/Assets.car"] : []),
 		...(platform === "darwin" || platform === "linux" ? ["tmux"] : []),
 		"assets/icon.png",
@@ -150,8 +149,8 @@ const ACP_RUNTIME_NODE_ENTITLEMENTS = [
 // terminal launches: signed and nested here, macOS checks the app's usage
 // strings instead (see extendInfo). osx-sign signs its executable, then its bundle.
 const DICTATION_HELPER_PATHS = [
-	"/Contents/Resources/dictation-helper/Orchestrator.app",
-	"/Contents/Resources/dictation-helper/Orchestrator.app/Contents/MacOS/Orchestrator",
+	"/Contents/Resources/dictation-helper/Delegient.app",
+	"/Contents/Resources/dictation-helper/Delegient.app/Contents/MacOS/Delegient",
 ];
 const DICTATION_HELPER_ENTITLEMENTS = ["com.apple.security.device.audio-input"];
 
@@ -167,7 +166,7 @@ export function macSignOptionsForFile(filePath: string): { entitlements?: string
 	return machoHasX86_64Slice(filePath) ? { entitlements: ACP_RUNTIME_NODE_ENTITLEMENTS } : {};
 }
 
-// parseReleaseRepo turns an "owner/repo" string (from AO_RELEASE_REPO) into the
+// parseReleaseRepo turns an "owner/repo" string (from DELEGIENT_RELEASE_REPO) into the
 // publisher-github { owner, name } shape, falling back to the production default
 // when unset or malformed.
 function parseReleaseRepo(value: string | undefined): { owner: string; name: string } {
@@ -187,7 +186,7 @@ const config: ForgeConfig = {
 		// runtime dependency tree explicitly; AutoUnpackNativesPlugin then places
 		// the .node binary outside app.asar.
 		ignore: ignoreFromVitePackage,
-		appBundleId: "dev.agent-orchestrator.desktop",
+		appBundleId: "dev.delegient.desktop",
 		name: PACKAGER_NAME,
 		executableName: EXECUTABLE_NAME,
 		// Match the Windows installer without changing the executable name.
@@ -207,8 +206,8 @@ const config: ForgeConfig = {
 			// helper's own usage strings and its disclaim. Without the speech key
 			// it kills the helper. The microphone string also covers terminals and
 			// agents, which macOS attributes to this app.
-			NSSpeechRecognitionUsageDescription: "Orchestrator turns your speech into message text.",
-			NSMicrophoneUsageDescription: "Orchestrator uses the microphone for dictation and for tools you run in it.",
+			NSSpeechRecognitionUsageDescription: "Delegient turns your speech into message text.",
+			NSMicrophoneUsageDescription: "Delegient uses the microphone for dictation and for tools you run in it.",
 		},
 		protocols: [AUTH_PROTOCOL],
 		appCategoryType: "public.app-category.developer-tools",
@@ -233,7 +232,7 @@ const config: ForgeConfig = {
 		//  - CI: an App Store Connect API key. APPLE_API_KEY is a PATH to the .p8
 		//    (the workflow decodes APPLE_API_KEY_BASE64 to a temp file), plus the
 		//    key id + issuer uuid. Matches the proven local runbook creds.
-		//  - Local: AO_NOTARY_PROFILE, a notarytool keychain profile created with
+		//  - Local: DELEGIENT_NOTARY_PROFILE, a notarytool keychain profile created with
 		//    `notarytool store-credentials`. See ao-macos-signed-release runbook.
 		// Both are valid NotaryToolCredentials, so no cast is needed.
 		osxSign: process.env.APPLE_SIGNING_IDENTITY
@@ -244,8 +243,8 @@ const config: ForgeConfig = {
 			: process.env.CSC_LINK
 				? { optionsForFile: macSignOptionsForFile }
 				: undefined,
-		osxNotarize: process.env.AO_NOTARY_PROFILE
-			? { keychainProfile: process.env.AO_NOTARY_PROFILE }
+		osxNotarize: process.env.DELEGIENT_NOTARY_PROFILE
+			? { keychainProfile: process.env.DELEGIENT_NOTARY_PROFILE }
 			: process.env.APPLE_API_KEY
 				? {
 						appleApiKey: process.env.APPLE_API_KEY,
@@ -262,7 +261,7 @@ const config: ForgeConfig = {
 		// above, so it is copied into the bundle and SIGNED as part of the seal.
 		// Writing it after signing (a postPackage hook) adds an unsealed resource
 		// and macOS reports the app as "damaged". owner/repo are baked from
-		// AO_RELEASE_REPO at build time.
+		// DELEGIENT_RELEASE_REPO at build time.
 		prePackage: async (_forgeConfig, platform, arch) => {
 			await prepareNativeDependencies(platform as NodeJS.Platform, arch);
 			if (platform === "darwin") {
@@ -276,12 +275,12 @@ const config: ForgeConfig = {
 				if (dictationBuild.error) throw dictationBuild.error;
 				if (dictationBuild.status !== 0) throw new Error("macOS dictation helper build failed");
 			}
-			const { owner, name } = parseReleaseRepo(process.env.AO_RELEASE_REPO);
+			const { owner, name } = parseReleaseRepo(process.env.DELEGIENT_RELEASE_REPO);
 			const yml = [
 				"provider: github",
 				`owner: ${owner}`,
 				`repo: ${name}`,
-				"updaterCacheDirName: agent-orchestrator-updater",
+				"updaterCacheDirName: delegient-updater",
 				"",
 			].join("\n");
 			writeFileSync("app-update.yml", yml);
@@ -314,7 +313,7 @@ const config: ForgeConfig = {
 					if (!existsSync(helper)) throw new Error(`packaged macOS update helper missing from ${helper}`);
 					if (!existsSync(path.join(resourcesPath, "wake-helper", "ao-wake"))) throw new Error(`packaged macOS wake helper missing from ${resourcesPath}`);
 					if (!existsSync(path.join(resourcesPath, "Assets.car"))) throw new Error(`packaged macOS app icon catalog missing from ${resourcesPath}`);
-					if (!existsSync(path.join(resourcesPath, "dictation-helper", "Orchestrator.app", "Contents", "MacOS", "Orchestrator"))) throw new Error(`packaged macOS dictation helper missing from ${resourcesPath}`);
+					if (!existsSync(path.join(resourcesPath, "dictation-helper", "Delegient.app", "Contents", "MacOS", "Delegient"))) throw new Error(`packaged macOS dictation helper missing from ${resourcesPath}`);
 					// Run it: remote access depends on this signed copy starting, not just existing.
 					const cloudflared = path.join(resourcesPath, "cloudflared", "cloudflared");
 					if (!existsSync(cloudflared)) throw new Error(`packaged cloudflared missing from ${cloudflared}`);
@@ -397,17 +396,17 @@ const config: ForgeConfig = {
 		// custom install dir or proper uninstaller (issue #401).
 		new MakerNSIS(
 			{
-				appId: "dev.agent-orchestrator.desktop",
+				appId: "dev.delegient.desktop",
 				// The name shown in the installer, the updater, the shortcuts, and
 				// Windows Apps. It matches the app's display name in main.ts.
 				productName: WINDOWS_DISPLAY_NAME,
 				// Match the packaged binary name so the Start menu shortcut targets
-				// the real "agent-orchestrator.exe" (not "Agent Orchestrator.exe").
+				// the real "delegient.exe" (not "Delegient.exe").
 				executableName: EXECUTABLE_NAME,
 				icon: "assets/icon.ico",
 				// Keep the installer filename unchanged. electron-builder names it
 				// after productName by default.
-				nsis: { artifactName: "Agent Orchestrator Setup ${version}.${ext}" },
+				nsis: { artifactName: "Delegient Setup ${version}.${ext}" },
 			},
 			["win32"],
 		),
@@ -421,20 +420,20 @@ const config: ForgeConfig = {
 		// break the signature seal on the way in (see makers/maker-dmg.ts, #3267).
 		new MakerDMG(
 			{
-				appId: "dev.agent-orchestrator.desktop",
-				productName: "Agent Orchestrator",
+				appId: "dev.delegient.desktop",
+				productName: "Delegient",
 			},
 			["darwin"],
 		),
-		// Linux fetch-and-run artifact for `ao start`: a single self-contained
+		// Linux fetch-and-run artifact for `delegient start`: a single self-contained
 		// AppImage the Go bootstrapper downloads and runs directly (see
 		// makers/maker-appimage.ts). The deb/rpm makers below stay for users who
 		// prefer a system package.
 		new MakerAppImage(
 			{
-				appId: "dev.agent-orchestrator.desktop",
-				productName: "Orchestrator",
-				appImage: { artifactName: "Agent Orchestrator-${version}.${ext}" },
+				appId: "dev.delegient.desktop",
+				productName: "Delegient",
+				appImage: { artifactName: "Delegient-${version}.${ext}" },
 				icon: "assets/icon.png",
 				category: LINUX_DESKTOP_MAIN_CATEGORY,
 				protocols: [AUTH_PROTOCOL],
@@ -447,12 +446,12 @@ const config: ForgeConfig = {
 				options: {
 					// Must match packagerConfig.executableName, or the deb maker
 					// looks for the package name and fails with "could not find
-					// the Electron app binary". (Both are "agent-orchestrator".)
+					// the Electron app binary". (The package name is "delegient".)
 					bin: EXECUTABLE_NAME,
 					icon: "assets/icon.png",
 					categories: LINUX_DESKTOP_CATEGORIES,
 					maintainer: appPackage.author,
-					homepage: "https://github.com/aoagents/agent-orchestrator",
+					homepage: "https://github.com/jotredev/delegient",
 					mimeType: [AUTH_PROTOCOL_MIME_TYPE],
 				},
 			},
@@ -461,11 +460,12 @@ const config: ForgeConfig = {
 			name: "@electron-forge/maker-rpm",
 			config: {
 				options: {
+					bin: EXECUTABLE_NAME,
 					icon: "assets/icon.png",
 					categories: LINUX_DESKTOP_CATEGORIES,
 					// rpmbuild rejects a spec with an empty License field.
 					license: "MIT",
-					homepage: "https://github.com/aoagents/agent-orchestrator",
+					homepage: "https://github.com/jotredev/delegient",
 					mimeType: [AUTH_PROTOCOL_MIME_TYPE],
 				},
 			},
@@ -475,15 +475,11 @@ const config: ForgeConfig = {
 		{
 			name: "@electron-forge/publisher-github",
 			// Release target is build-time overridable so a fork run publishes to the
-			// fork without a source edit. AO_RELEASE_REPO is "owner/repo"; it defaults
-			// to the production target. The dev/test loop sets
-			// AO_RELEASE_REPO=harshitsinghbhandari/agent-orchestrator (spec §1.1, §8).
-			// Note: aoagents/agent-orchestrator and AgentWrapper/agent-orchestrator
-			// are prior homes and intentionally NOT the default; releases land on
-			// Untrivial-ai.
+			// fork without a source edit. DELEGIENT_RELEASE_REPO is "owner/repo"; it defaults
+			// to jotredev/delegient.
 			config: {
-				repository: parseReleaseRepo(process.env.AO_RELEASE_REPO),
-				prerelease: process.env.AO_RELEASE_PRERELEASE === "true",
+				repository: parseReleaseRepo(process.env.DELEGIENT_RELEASE_REPO),
+				prerelease: process.env.DELEGIENT_RELEASE_PRERELEASE === "true",
 				draft: false,
 				// Ask GitHub to compose the body from the PRs merged since the last
 				// release. Without it the publisher creates the release with an empty

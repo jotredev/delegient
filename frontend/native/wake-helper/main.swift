@@ -8,7 +8,7 @@ import Darwin
 
 let protocolVersion = 5
 let home = FileManager.default.homeDirectoryForCurrentUser
-let directory = home.appendingPathComponent(".ao/data/wake")
+let directory = home.appendingPathComponent(".delegient/data/wake")
 let leasesDirectory = directory.appendingPathComponent("leases")
 let journalURL = directory.appendingPathComponent("journal.json")
 let statusURL = directory.appendingPathComponent("status.json")
@@ -27,7 +27,7 @@ func secureDirectory(_ url: URL) throws {
     var st = stat()
     guard lstat(url.path, &st) == 0, st.st_uid == getuid(),
           (st.st_mode & S_IFMT) == S_IFDIR, (st.st_mode & 0o077) == 0 else {
-        throw NSError(domain: "AO awake directory permissions", code: 1)
+        throw NSError(domain: "Delegient awake directory permissions", code: 1)
     }
 }
 
@@ -131,11 +131,11 @@ struct WakeAssertions {
         if !requestedIdle && idle != 0 { IOPMAssertionRelease(idle); idle = 0 }
         if requestedIdle && idle == 0 {
             guard IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn), "Orchestrator Stay Awake" as CFString, &idle) == kIOReturnSuccess else { return false }
+                IOPMAssertionLevel(kIOPMAssertionLevelOn), "Delegient Stay Awake" as CFString, &idle) == kIOReturnSuccess else { return false }
         }
         if requestedDisplay && display == 0 {
             guard IOPMAssertionCreateWithName(kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-                IOPMAssertionLevel(kIOPMAssertionLevelOn), "Orchestrator Stay Awake display" as CFString, &display) == kIOReturnSuccess else { return false }
+                IOPMAssertionLevel(kIOPMAssertionLevelOn), "Delegient Stay Awake display" as CFString, &display) == kIOReturnSuccess else { return false }
         }
         return true
     }
@@ -441,7 +441,7 @@ if CommandLine.arguments == [CommandLine.arguments[0], "probe"] {
                         }
                         break
                     } catch {
-                        detail = "Disable Low Power Mode in other Orchestrator instances and resolve pending power recovery before revoking authorization. An older helper must be upgraded first."
+                        detail = "Disable Low Power Mode in other Delegient instances and resolve pending power recovery before revoking authorization. An older helper must be upgraded first."
                         usleep(100_000)
                     }
                 } while ProcessInfo.processInfo.systemUptime < until
@@ -483,5 +483,5 @@ if CommandLine.arguments == [CommandLine.arguments[0], "probe"] {
         exit(1)
     }
 } else if CommandLine.arguments == [CommandLine.arguments[0], "serve"] {
-    do { try serve() } catch { fputs("AO wake helper stopped; recovery will retry.\n", stderr); exit(1) }
+    do { try serve() } catch { fputs("Delegient wake helper stopped; recovery will retry.\n", stderr); exit(1) }
 } else { exit(2) }

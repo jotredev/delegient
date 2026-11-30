@@ -95,7 +95,7 @@ func buildConfig(plugin piPlugin, resolve binaryResolver, log *slog.Logger) acpd
 				return acpdriver.Launch{}, fmt.Errorf("%w: pi-acp is not installed: %w", ports.ErrChatDriverUnavailable, err)
 			}
 			if !filepath.IsAbs(cfg.DataDir) {
-				return acpdriver.Launch{}, fmt.Errorf("pi-acp requires an absolute Orchestrator data directory, got %q", cfg.DataDir)
+				return acpdriver.Launch{}, fmt.Errorf("pi-acp requires an absolute Delegient data directory, got %q", cfg.DataDir)
 			}
 			env := cloneEnv(cfg.Env)
 			agentDirs.add(env)
@@ -318,9 +318,9 @@ func preloadCurrentModels(cfg acpdriver.LaunchConfig, binary string, env map[str
 	// The preload hands the user's own options back to the commands Pi runs.
 	own := cmp.Or(env["BUN_OPTIONS"], os.Getenv("BUN_OPTIONS"))
 	env["BUN_OPTIONS"] = strings.TrimSpace(own + " --preload=" + script)
-	env["AO_PI_BUN_OPTIONS"] = own
-	env["AO_PI_ACP_ENTRY"] = entry
-	env["AO_PI_MODELS_JSON"] = filepath.Join(dir, "models.json")
+	env["DELEGIENT_PI_BUN_OPTIONS"] = own
+	env["DELEGIENT_PI_ACP_ENTRY"] = entry
+	env["DELEGIENT_PI_MODELS_JSON"] = filepath.Join(dir, "models.json")
 	return nil
 }
 
@@ -398,7 +398,7 @@ func validateInitialize(init acpsdk.InitializeResponse) error {
 		return fmt.Errorf("unrecognized %s version %q", distributionName, init.AgentInfo.Version)
 	}
 	if installed.less(minimum) {
-		return fmt.Errorf("%s %s is older than Orchestrator's tested minimum %s", distributionName, init.AgentInfo.Version, minimumVersion)
+		return fmt.Errorf("%s %s is older tha Delegient's tested minimum %s", distributionName, init.AgentInfo.Version, minimumVersion)
 	}
 	return nil
 }

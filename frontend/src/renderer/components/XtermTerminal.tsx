@@ -363,7 +363,7 @@ type TerminalContextMenuState = {
 	x: number;
 	y: number;
 	// The web link under the cursor when the menu opened, if any — enables the
-	// "Open in system browser" item (left-click opens it in the AO Browser).
+	// "Open in system browser" item (left-click opens it in the Delegient Browser).
 	link: string | null;
 };
 
@@ -846,7 +846,7 @@ export function XtermTerminal(props: XtermTerminalProps) {
 				callbacksRef.current.onSessionLinkOpen?.(uri);
 				return;
 			}
-			// Left-click on a web link opens it inside the AO Browser panel (the
+			// Left-click on a web link opens it inside the Delegient Browser panel (the
 			// parent decides how). Non-web schemes (mailto:, etc.) still go to the OS
 			// via the main process's window-open handler. Right-click to open a web
 			// link in the system browser instead — see the context menu below. Cmd-click

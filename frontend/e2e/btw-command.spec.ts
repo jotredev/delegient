@@ -3,12 +3,12 @@ import path from "node:path";
 import { installFakeAgent, installFakeBridge } from "./support/fake-bridge";
 import { agentReadiness } from "../src/renderer/test/agent-readiness-fixtures";
 
-const test = process.env.AO_E2E_ELECTRON
+const test = process.env.DELEGIENT_E2E_ELECTRON
 	? base.extend({
 			page: async ({}, use) => {
 				const app = await electron.launch({
 					executablePath:
-						process.env.AO_E2E_ELECTRON_PATH ?? (require("electron") as string),
+						process.env.DELEGIENT_E2E_ELECTRON_PATH ?? (require("electron") as string),
 					args: [path.join(__dirname, "support/electron-shell.cjs")],
 				});
 				try {
@@ -145,7 +145,7 @@ for (const completion of ["Enter", "Tab"])
 			return route.fulfill({ json: { status: "ok" } });
 		});
 		await page.goto(
-			`http://127.0.0.1:${process.env.AO_E2E_PORT ?? 5173}/#/projects/btw/sessions/btw-worker`,
+			`http://127.0.0.1:${process.env.DELEGIENT_E2E_PORT ?? 5173}/#/projects/btw/sessions/btw-worker`,
 			{ waitUntil: "domcontentloaded" },
 		);
 		const main = page.getByRole("combobox", { name: "Message the agent" });

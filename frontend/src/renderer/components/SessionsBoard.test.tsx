@@ -355,7 +355,7 @@ describe("SessionsBoard", () => {
 			expect(navigateMock).not.toHaveBeenCalled();
 		});
 
-		it("shares an AO Cloud automation run's session from its card only to watch", async () => {
+		it("shares an Delegient Cloud automation run's session from its card only to watch", async () => {
 			cloudBoard([
 				boardSession({ id: "s1", title: "Nightly debt", status: "working", cloud: { orgId: "org-mine", automationRunId: "run-1" } }),
 				boardSession({ id: "s2", title: "Fix login", status: "working", cloud: { orgId: "org-mine" } }),
@@ -442,7 +442,7 @@ describe("SessionsBoard", () => {
 		expect(screen.queryByTestId("app-memory-indicator")).not.toBeInTheDocument();
 	});
 
-	it("shows AO memory pressure before the Task button, and no archive bar with nothing archived", async () => {
+	it("shows Delegient memory pressure before the Task button, and no archive bar with nothing archived", async () => {
 		const GIB = 1024 ** 3;
 		appMemoryMock.mockReturnValue({
 			isError: false,
@@ -465,7 +465,7 @@ describe("SessionsBoard", () => {
 		expect(indicator.compareDocumentPosition(task) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 		expect(indicator).toHaveTextContent("12.0 GB");
 		expect(indicator).toHaveAttribute("data-memory-state", "tight");
-		expect(indicator).toHaveAttribute("aria-label", "Tight · 2.0 GB free of 32.0 GB · Orchestrator holds 12.0 GB · pressure 35.0");
+		expect(indicator).toHaveAttribute("aria-label", "Tight · 2.0 GB free of 32.0 GB · Delegient holds 12.0 GB · pressure 35.0");
 		await userEvent.click(indicator);
 		expect(await screen.findByTestId("session-memory-stacked")).toBeInTheDocument();
 	});
@@ -1804,7 +1804,7 @@ describe("SessionsBoard", () => {
 						status: "working",
 						kanbanColumn: "building",
 					}),
-					// Mergeable on the card, but no AO loop is turning it, so the
+					// Mergeable on the card, but no Delegient loop is turning it, so the
 					// review-feedback loop is on a person's turn.
 					boardSession({
 						id: "s-needs-review",

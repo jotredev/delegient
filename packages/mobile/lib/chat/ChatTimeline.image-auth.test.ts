@@ -66,7 +66,7 @@ imageViewer = compile(viewerFile, ts.transpileModule(fs.readFileSync(viewerFile,
 const timeline = compile(timelineFile, ts.transpileModule(fs.readFileSync(timelineFile, "utf8"), {
  compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX },
 }).outputText + "\nexports.TestAttachment = StagedAttachment;");
-const source = { uri: "http://qa:58928/api/v1/sessions/standalone-2/preview/files/.ao/attachments/attachment-test.png", headers: { Authorization: "Bearer qa-test", "X-AO-Expected-Host-ID": "qa-host-a" } };
+const source = { uri: "http://qa:58928/api/v1/sessions/standalone-2/preview/files/.delegient/attachments/attachment-test.png", headers: { Authorization: "Bearer qa-test", "X-AO-Expected-Host-ID": "qa-host-a" } };
 let renderer;
 React.act(() => { renderer = Renderer.create(React.createElement(timeline.TestAttachment, { name: "attachment-test.png", source, tileSize: 160 })); });
 const thumbnail = renderer.root.findByType("NativeImage").props;
@@ -77,7 +77,7 @@ React.act(() => renderer.unmount());
 `], { cwd: process.cwd(), encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 	const expected = {
 		headers: { Authorization: "Bearer qa-test", "X-AO-Expected-Host-ID": "qa-host-a" },
-		uri: "http://qa:58928/api/v1/sessions/standalone-2/preview/files/.ao/attachments/attachment-test.png",
+		uri: "http://qa:58928/api/v1/sessions/standalone-2/preview/files/.delegient/attachments/attachment-test.png",
 	};
 	expect(JSON.parse(output)).toEqual([expected, expected]);
 });

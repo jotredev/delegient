@@ -34,7 +34,7 @@ func TestClaudeSessionStartHookIncludesResumeSources(t *testing.T) {
 		t.Fatalf("decode Claude settings: %v", err)
 	}
 
-	const command = "ao hooks claude-code session-start"
+	const command = "delegient hooks claude-code session-start"
 	var matcher string
 	for _, group := range settings.Hooks["SessionStart"] {
 		for _, hook := range group.Hooks {

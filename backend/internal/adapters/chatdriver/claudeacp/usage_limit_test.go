@@ -81,9 +81,9 @@ func TestClaudeDriverNativeQuotaWireAndRecovery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("AO_CLAUDE_ACP_COMMAND", executable)
-			t.Setenv("AO_TEST_CLAUDE_USAGE_LIMIT_RESPONSE", tc.response)
-			t.Setenv("AO_TEST_CLAUDE_USAGE_LIMIT_RATE_LIMIT", tc.rateLimit)
+			t.Setenv("DELEGIENT_CLAUDE_ACP_COMMAND", executable)
+			t.Setenv("DELEGIENT_TEST_CLAUDE_USAGE_LIMIT_RESPONSE", tc.response)
+			t.Setenv("DELEGIENT_TEST_CLAUDE_USAGE_LIMIT_RATE_LIMIT", tc.rateLimit)
 			// Avoid model discovery or any call to the installed Claude executable.
 			t.Setenv("CLAUDE_MODEL_CONFIG", `{"availableModels":["fixture-model"]}`)
 			var authRejected atomic.Int32
@@ -203,7 +203,7 @@ func serveClaudeUsageLimitFixture(firstResponse string) error {
 			result = `{"stopReason":"end_turn"}`
 			if prompts == 1 {
 				result = firstResponse
-				if rateLimit := os.Getenv("AO_TEST_CLAUDE_USAGE_LIMIT_RATE_LIMIT"); rateLimit != "" {
+				if rateLimit := os.Getenv("DELEGIENT_TEST_CLAUDE_USAGE_LIMIT_RATE_LIMIT"); rateLimit != "" {
 					update := fmt.Sprintf(`{"sessionId":"native-claude-session","update":{"sessionUpdate":"usage_update","used":1,"size":200000,"_meta":{"_claude/rateLimit":%s}}}`, rateLimit)
 					if err := encoder.Encode(map[string]any{"jsonrpc": "2.0", "method": "session/update", "params": json.RawMessage(update)}); err != nil {
 						return err

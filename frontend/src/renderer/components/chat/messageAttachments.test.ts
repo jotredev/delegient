@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { attachmentTypeLabel, formatAttachmentSize, labelInlineImages, proseBesideImages, removeInlineImagePath, splitInlineImagePaths } from "./messageAttachments";
 
-const a = ".ao/attachments/attachment-a.png";
-const b = ".ao/attachments/attachment-b.png";
+const a = ".delegient/attachments/attachment-a.png";
+const b = ".delegient/attachments/attachment-b.png";
 
 describe("file chip details", () => {
 	it("reads a type from the file's extension, and none when it has none", () => {

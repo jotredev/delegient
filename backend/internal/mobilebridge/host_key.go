@@ -45,7 +45,7 @@ func HostKey(statePath string) (ed25519.PrivateKey, error) {
 		slog.Warn("the host key file is damaged; making a new host key", "path", path, "bytes", len(seed))
 		_ = os.Rename(path, path+".bad")
 	case !errors.Is(err, fs.ErrNotExist):
-		slog.Warn("could not read the host key; AO Cloud requests go unsigned", "path", path, "error", err)
+		slog.Warn("could not read the host key; Delegient Cloud requests go unsigned", "path", path, "error", err)
 		return nil, err
 	}
 	_, key, err := ed25519.GenerateKey(nil)
@@ -56,7 +56,7 @@ func HostKey(statePath string) (ed25519.PrivateKey, error) {
 		return nil, err
 	}
 	if err := writeFileAtomic(path, key.Seed()); err != nil {
-		slog.Warn("could not save a new host key; AO Cloud requests go unsigned", "path", path, "error", err)
+		slog.Warn("could not save a new host key; Delegient Cloud requests go unsigned", "path", path, "error", err)
 		return nil, err
 	}
 	return key, nil

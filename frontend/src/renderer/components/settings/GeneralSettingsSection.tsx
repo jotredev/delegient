@@ -38,7 +38,7 @@ import { isMacPlatform, isWindowsPlatform } from "../../lib/platform";
 import type { TerminalClickMode } from "../../lib/terminal-mouse";
 
 /**
- * Default interface for new sessions. Daemon-owned so `ao spawn` and mobile
+ * Default interface for new sessions. Daemon-owned so `delegient spawn` and mobile
  * resolve the same value. Only affects sessions created afterwards — a
  * session's interface is fixed when it is born.
  */

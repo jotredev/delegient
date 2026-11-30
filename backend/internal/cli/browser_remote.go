@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	envAgentBrowserURL   = "AO_AGENT_BROWSER_URL"
-	envAgentBrowserToken = "AO_AGENT_BROWSER_TOKEN"
+	envAgentBrowserURL   = "DELEGIENT_AGENT_BROWSER_URL"
+	envAgentBrowserToken = "DELEGIENT_AGENT_BROWSER_TOKEN"
 	remoteBrowserTimeout = 2 * time.Minute
 	// remoteBrowserMaxResponseBytes bounds one command response. The service
 	// itself allows 64 MiB per file; base64 inflates that by 4/3 (~85.4 MiB),
@@ -35,7 +35,7 @@ type remoteBrowserConfig struct {
 	viaDaemon bool
 }
 
-// remoteBrowserForward reports whether args select `ao browser` while a
+// remoteBrowserForward reports whether args select `delegient browser` while a
 // self-hosted agent browser is configured in this process's environment. The
 // returned rest holds the arguments after "browser". A non-nil error means the
 // environment names a remote browser incompletely and the command must fail
@@ -58,7 +58,7 @@ func remoteBrowserForward(getenv func(string) string, args []string) (*remoteBro
 	if baseURL == "" {
 		return nil, nil, nil
 	}
-	if strings.TrimSpace(getenv("AO_BROWSER_CAPABILITY")) != "" {
+	if strings.TrimSpace(getenv("DELEGIENT_BROWSER_CAPABILITY")) != "" {
 		// An AO session: its daemon gates and forwards the command. This wins
 		// over a service token, which a session started before the host
 		// upgraded may still carry: that token must not bypass the gate.
@@ -86,7 +86,7 @@ type remoteBrowserResponse struct {
 	Files  map[string]string `json:"files,omitempty"`
 }
 
-// runRemoteBrowserCommand forwards one `ao browser <args...>` invocation to
+// runRemoteBrowserCommand forwards one `delegient browser <args...>` invocation to
 // the configured agent-browser service and relays its output. It exists so a
 // self-hosted remote host gets the remote command interface everywhere,
 // including inside AO agent sessions whose PATH resolves to this binary first.

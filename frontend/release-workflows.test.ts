@@ -176,7 +176,7 @@ run: |
   it("marks artifacts as published builds and hands Sentry source maps to the conductor", async () => {
     const contents = await readFile(artifactBuilder, "utf8");
 
-    expect(contents).toContain('AO_PUBLISHED_BUILD: "1"');
+    expect(contents).toContain('DELEGIENT_PUBLISHED_BUILD: "1"');
     expect(contents).toContain("name: sentry-sourcemaps-${{ matrix.platform }}");
     expect(contents).toContain("frontend/.vite/renderer/main_window/assets/*.js.map");
   });
@@ -192,17 +192,17 @@ run: |
     expect(host).toMatch(/permissions:\s*\n\s*contents:\s*read/);
     expect(host).not.toContain("${{ secrets.");
     // setup-self-hosted.sh downloads this exact asset name.
-    expect(host).toContain("name: linux-arm64-host\n          path: frontend/dist-artifact/ao-host-linux-arm64.tar.gz");
+    expect(host).toContain("name: linux-arm64-host\n          path: frontend/dist-artifact/delegient-host-linux-arm64.tar.gz");
     expect(host).toContain("name: digest-linux-arm64-host");
     expect(host).toContain("github.event.pull_request.number || github.run_id");
   });
 
-  it("takes Teams for stable builds only from the VITE_AO_TEAMS repository variable", async () => {
+  it("takes Teams for stable builds only from the VITE_DELEGIENT_TEAMS repository variable", async () => {
     const contents = await readFile(artifactBuilder, "utf8");
 
-    expect(contents).toContain("VITE_AO_TEAMS: ${{ vars.VITE_AO_TEAMS }}");
+    expect(contents).toContain("VITE_DELEGIENT_TEAMS: ${{ vars.VITE_DELEGIENT_TEAMS }}");
     // Never forced on in the workflow itself: stable gets Teams only when
     // someone sets the variable.
-    expect(contents).not.toMatch(/VITE_AO_TEAMS:\s*["']?on\b/);
+    expect(contents).not.toMatch(/VITE_DELEGIENT_TEAMS:\s*["']?on\b/);
   });
 });

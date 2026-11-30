@@ -73,7 +73,7 @@ func TestMCPInitializeNegotiatesTheProtocolVersion(t *testing.T) {
 			t.Fatalf("client %s: replies = %+v", client, replies)
 		}
 		got := replies[0].Result
-		if got.ProtocolVersion != want || got.ServerInfo.Name != "ao" || got.Capabilities["tools"] == nil {
+		if got.ProtocolVersion != want || got.ServerInfo.Name != "delegient" || got.Capabilities["tools"] == nil {
 			t.Fatalf("client %s: initialize = %+v", client, got)
 		}
 	}
@@ -108,7 +108,7 @@ func TestMCPListsBothTools(t *testing.T) {
 }
 
 func TestMCPHTMLRenderPublishesThePageWithItsImages(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusCreated,
 		`{"renderId":"r1","activityId":"a1","path":"/api/v1/sessions/aa-47/renders/r1"}`)
@@ -134,9 +134,9 @@ func TestMCPHTMLRenderPublishesThePageWithItsImages(t *testing.T) {
 // A harness may start the server with exactly the env AO hands it (session,
 // run file, data dir) and no $HOME; a tool call must still reach the daemon.
 func TestMCPToolCallNeedsNoHome(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
-	t.Setenv("AO_PORT", "")
+	t.Setenv("DELEGIENT_PORT", "")
 	t.Setenv("HOME", "")
 	srv, capture := renderServer(t, http.StatusCreated,
 		`{"renderId":"r1","activityId":"a1","path":"/api/v1/sessions/aa-47/renders/r1"}`)
@@ -150,14 +150,14 @@ func TestMCPToolCallNeedsNoHome(t *testing.T) {
 
 func TestMCPHTMLRenderWithArtifactNamesTheFileOrTheError(t *testing.T) {
 	for _, tc := range []struct{ name, resp, want string }{
-		{"kept", `{"renderId":"r1","artifactPath":"/ao/artifacts/aa-47/Turns.html"}`, ShownText("r1") + "\nsaved as artifact: /ao/artifacts/aa-47/Turns.html\nto list it as an artifact, run: ao artifact add '/ao/artifacts/aa-47/Turns.html'"},
+		{"kept", `{"renderId":"r1","artifactPath":"/ao/artifacts/aa-47/Turns.html"}`, ShownText("r1") + "\nsaved as artifact: /ao/artifacts/aa-47/Turns.html\nto list it as an artifact, run: delegient artifact add '/ao/artifacts/aa-47/Turns.html'"},
 		{"kept with shell characters", `{"renderId":"r1","artifactPath":"/ao/artifacts/aa-47/Ada's $1M.html"}`,
-			ShownText("r1") + "\nsaved as artifact: /ao/artifacts/aa-47/Ada's $1M.html\nto list it as an artifact, run: ao artifact add '/ao/artifacts/aa-47/Ada'\\''s $1M.html'"},
+			ShownText("r1") + "\nsaved as artifact: /ao/artifacts/aa-47/Ada's $1M.html\nto list it as an artifact, run: delegient artifact add '/ao/artifacts/aa-47/Ada'\\''s $1M.html'"},
 		{"not kept", `{"renderId":"r1","artifactError":"save render artifact: disk full"}`,
 			ShownText("r1") + "\nwarning: not saved as artifact: save render artifact: disk full"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("AO_SESSION_ID", "aa-47")
+			t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 			cfg := setConfigEnv(t)
 			srv, capture := renderServer(t, http.StatusCreated, tc.resp)
 			writeRunFileFor(t, cfg, srv)
@@ -175,7 +175,7 @@ func TestMCPHTMLRenderWithArtifactNamesTheFileOrTheError(t *testing.T) {
 }
 
 func TestMCPHTMLPreviewReturnsTheScreenshotAndReport(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusOK,
 		`{"screenshot":{"mimeType":"image/png","data":"iVBORw0KGgo=","width":390,"height":412},"contentHeight":412,`+
@@ -202,7 +202,7 @@ func TestMCPHTMLPreviewReturnsTheScreenshotAndReport(t *testing.T) {
 // A check that ran without network says so, so the agent knows why remote
 // resources did not load.
 func TestMCPHTMLPreviewSaysWhenTheCheckRanWithoutNetwork(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, _ := renderServer(t, http.StatusOK,
 		`{"screenshot":{"mimeType":"image/png","data":"iVBORw0KGgo=","width":720,"height":120},"contentHeight":120,"consoleMessages":[],"network":"none"}`)
@@ -215,7 +215,7 @@ func TestMCPHTMLPreviewSaysWhenTheCheckRanWithoutNetwork(t *testing.T) {
 }
 
 func TestMCPToolFailuresAreToolResults(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := renderServer(t, http.StatusBadRequest,
 		`{"message":"invalid render: a title is required","code":"RENDER_INVALID","requestId":"q1"}`)

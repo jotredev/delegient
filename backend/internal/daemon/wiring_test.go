@@ -465,11 +465,11 @@ func TestWiring_StartSessionSpawnsScratchWithoutGitRepo(t *testing.T) {
 // must tolerate a true-nil ports.Tracker so Spawn's issue-context guard fires
 // instead of dereferencing a typed-nil *github.Tracker. The pre-fix wiring
 // assigned the typed-nil return of newGitHubTracker directly, and
-// `ao spawn --issue` panicked on the first lookup. The multi-tracker is now
+// `delegient spawn --issue` panicked on the first lookup. The multi-tracker is now
 // built once in Run and passed in (see newMultiTracker); this test exercises
 // the service-side nil-guard directly.
 func TestStartSession_SpawnDoesNotPanicWhenNoTrackerToken(t *testing.T) {
-	t.Setenv("AO_GITHUB_TOKEN", "")
+	t.Setenv("DELEGIENT_GITHUB_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 
 	ctx := context.Background()
@@ -508,7 +508,7 @@ func TestStartSession_SpawnDoesNotPanicWhenNoTrackerToken(t *testing.T) {
 // the observer loop entirely when none had intake enabled yet. Poll() itself
 // already re-reads project config on every tick, so a project enabling
 // intake after daemon boot was silently never picked up until a restart. With
-// the AO_TRACKER_INTAKE gate on, the loop must still always start; Poll is what
+// the DELEGIENT_TRACKER_INTAKE gate on, the loop must still always start; Poll is what
 // decides whether there's work to do.
 func TestStartTrackerIntake_RunsEvenWithoutEnabledProjects(t *testing.T) {
 	store, err := sqlitetest.Open(t.TempDir())
@@ -605,19 +605,19 @@ func TestStartTrackerIntake_GatedOff(t *testing.T) {
 }
 
 func TestGhTokenSourcePrefersAOGitHubToken(t *testing.T) {
-	t.Setenv("AO_GITHUB_TOKEN", "ao-token")
+	t.Setenv("DELEGIENT_GITHUB_TOKEN", "ao-token")
 	t.Setenv("GITHUB_TOKEN", "github-token")
 	token, err := (&ghTokenSource{}).Token(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
 	if token != "ao-token" {
-		t.Fatalf("token = %q, want AO_GITHUB_TOKEN", token)
+		t.Fatalf("token = %q, want DELEGIENT_GITHUB_TOKEN", token)
 	}
 }
 
 func TestGhTokenSourceFallsBackToGITHUBToken(t *testing.T) {
-	t.Setenv("AO_GITHUB_TOKEN", "")
+	t.Setenv("DELEGIENT_GITHUB_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "github-token")
 	token, err := (&ghTokenSource{}).Token(context.Background())
 	if err != nil {
@@ -1182,7 +1182,7 @@ func (r *selectableRuntime) SendMessage(context.Context, ports.RuntimeHandle, st
 // interface wrapping a nil pointer), which would bypass the session service's
 // `tracker == nil` guard and panic on first call.
 func TestWiring_NewMultiTracker_NeverTypedNilWhenNoGitHubToken(t *testing.T) {
-	t.Setenv("AO_GITHUB_TOKEN", "")
+	t.Setenv("DELEGIENT_GITHUB_TOKEN", "")
 	t.Setenv("GITHUB_TOKEN", "")
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -1200,8 +1200,8 @@ func TestWiring_NewMultiTracker_NeverTypedNilWhenNoGitHubToken(t *testing.T) {
 // (GitLab token missing), the multi-tracker still returns a non-nil
 // ports.Tracker that serves GitHub issue lookups.
 func TestWiring_NewMultiTracker_ReturnsNonNilWhenGitHubHasToken(t *testing.T) {
-	t.Setenv("AO_GITHUB_TOKEN", "gh-test-token")
-	t.Setenv("AO_GITLAB_TOKEN", "")
+	t.Setenv("DELEGIENT_GITHUB_TOKEN", "gh-test-token")
+	t.Setenv("DELEGIENT_GITLAB_TOKEN", "")
 	t.Setenv("GITLAB_TOKEN", "")
 
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))

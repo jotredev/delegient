@@ -1,8 +1,8 @@
-// The window's side of agent-driven split panes. An agent runs `ao pane`; the
+// The window's side of agent-driven split panes. An agent runs `delegient pane`; the
 // daemon relays the request over the terminal mux (ch "panes") to every window
 // that subscribed, and the window showing that session applies it and answers
 // with the new layout. Each session view on screen also reports its layout as
-// it changes, so `ao pane ls` can answer without asking the window.
+// it changes, so `delegient pane ls` can answer without asking the window.
 //
 // One socket per window, opened while a session view is registered (local
 // sessions in Developer Mode only; see SessionView). Nothing is persisted.
@@ -98,7 +98,7 @@ function parseCommand(data: unknown): CommandFrame | null {
 async function answer(command: CommandFrame) {
 	const handler = handlers.get(command.sessionId);
 	if (!handler) {
-		send({ type: "result", result: { id: command.id, ok: false, code: NOT_SHOWN, message: "This session is not open in the AO window." } });
+		send({ type: "result", result: { id: command.id, ok: false, code: NOT_SHOWN, message: "This session is not open in the Delegient window." } });
 		return;
 	}
 	try {
@@ -150,7 +150,7 @@ export function latestPaneLayout(sessionId: string): PaneLayout | undefined {
 
 export type PaneTabDescription = PaneLayout["tabs"][number];
 
-/** What a session shows, in the shape agents read from `ao pane`. */
+/** What a session shows, in the shape agents read from `delegient pane`. */
 export function describePaneLayout(input: {
 	enabled: boolean;
 	selected: string;

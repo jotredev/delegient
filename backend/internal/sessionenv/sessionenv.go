@@ -14,39 +14,39 @@ import (
 // SessionVars are exported by Orchestrator, or by the calling coding agent, into the shell
 // of an agent session, a reviewer, a side chat, or a session terminal tab.
 var SessionVars = []string{
-	"AO_SESSION_ID",
-	"AO_PROJECT_ID",
-	"AO_ISSUE_ID",
-	"AO_RUNTIME_LAUNCH_ID",
-	"AO_SUPERVISED_PROCESS",
-	"AO_DATA_DIR",
-	"AO_PERMISSION_MODE",
-	"AO_RUN_FILE",
-	"AO_PORT",
-	"AO_BROWSER_CAPABILITY",
-	"AO_AGENT_BROWSER_URL",
-	"AO_AGENT_BROWSER_TOKEN",
-	"AO_BROWSER_RUNTIME_TOKEN",
-	"AO_BROWSER_RUNTIME_TOKEN_STDIN",
-	"AO_BROWSER_RUNTIME_ADDRESS",
-	"AO_BROWSER_STREAM_ADDRESS",
-	"AO_TMUX_BINARY",
-	"AO_TMUX_SOCKET_NAME",
-	"AO_PATH_PIN",
-	"AO_OWNER",
-	"AO_APP_RUN_ID",
-	"AO_DESKTOP_APP",
-	"AO_ACP_RUNTIME_DIR",
-	"AO_CLOUDFLARED_PATH",
-	"AO_WAKE_HELPER",
-	"AO_USER_ZDOTDIR",
-	"AO_USER_BASH_ENV",
-	"AO_REVIEW_SESSION_ID",
-	"AO_REVIEW_WORKER_SESSION_ID",
-	"AO_SIDE_CONVERSATION_ID",
-	"AO_SESSION",
-	"AO_PREVIEW_CAPABILITY",
-	"AO_SHELL_TERMINAL",
+	"DELEGIENT_SESSION_ID",
+	"DELEGIENT_PROJECT_ID",
+	"DELEGIENT_ISSUE_ID",
+	"DELEGIENT_RUNTIME_LAUNCH_ID",
+	"DELEGIENT_SUPERVISED_PROCESS",
+	"DELEGIENT_DATA_DIR",
+	"DELEGIENT_PERMISSION_MODE",
+	"DELEGIENT_RUN_FILE",
+	"DELEGIENT_PORT",
+	"DELEGIENT_BROWSER_CAPABILITY",
+	"DELEGIENT_AGENT_BROWSER_URL",
+	"DELEGIENT_AGENT_BROWSER_TOKEN",
+	"DELEGIENT_BROWSER_RUNTIME_TOKEN",
+	"DELEGIENT_BROWSER_RUNTIME_TOKEN_STDIN",
+	"DELEGIENT_BROWSER_RUNTIME_ADDRESS",
+	"DELEGIENT_BROWSER_STREAM_ADDRESS",
+	"DELEGIENT_TMUX_BINARY",
+	"DELEGIENT_TMUX_SOCKET_NAME",
+	"DELEGIENT_PATH_PIN",
+	"DELEGIENT_OWNER",
+	"DELEGIENT_APP_RUN_ID",
+	"DELEGIENT_DESKTOP_APP",
+	"DELEGIENT_ACP_RUNTIME_DIR",
+	"DELEGIENT_CLOUDFLARED_PATH",
+	"DELEGIENT_WAKE_HELPER",
+	"DELEGIENT_USER_ZDOTDIR",
+	"DELEGIENT_USER_BASH_ENV",
+	"DELEGIENT_REVIEW_SESSION_ID",
+	"DELEGIENT_REVIEW_WORKER_SESSION_ID",
+	"DELEGIENT_SIDE_CONVERSATION_ID",
+	"DELEGIENT_SESSION",
+	"DELEGIENT_PREVIEW_CAPABILITY",
+	"DELEGIENT_SHELL_TERMINAL",
 	"CLAUDE_CODE_ENTRYPOINT",
 	"CLAUDE_PID",
 }
@@ -120,18 +120,18 @@ var callerUserSettings = map[string]bool{
 // configuration: they pick the data dir, run file and port the daemon serves,
 // a self-hosted host's agent browser and wake helper, or the machine paths of
 // the bundled tmux, ACP runtime and cloudflared. ScrubForDaemon keeps them, so
-// `ao serve` still targets the daemon the caller configured and finds the same
+// `delegient serve` still targets the daemon the caller configured and finds the same
 // tools; none of them identifies a session.
 var daemonConfigVars = map[string]bool{
-	"AO_DATA_DIR":            true,
-	"AO_RUN_FILE":            true,
-	"AO_PORT":                true,
-	"AO_AGENT_BROWSER_URL":   true,
-	"AO_AGENT_BROWSER_TOKEN": true,
-	"AO_WAKE_HELPER":         true,
-	"AO_TMUX_BINARY":         true,
-	"AO_ACP_RUNTIME_DIR":     true,
-	"AO_CLOUDFLARED_PATH":    true,
+	"DELEGIENT_DATA_DIR":            true,
+	"DELEGIENT_RUN_FILE":            true,
+	"DELEGIENT_PORT":                true,
+	"DELEGIENT_AGENT_BROWSER_URL":   true,
+	"DELEGIENT_AGENT_BROWSER_TOKEN": true,
+	"DELEGIENT_WAKE_HELPER":         true,
+	"DELEGIENT_TMUX_BINARY":         true,
+	"DELEGIENT_ACP_RUNTIME_DIR":     true,
+	"DELEGIENT_CLOUDFLARED_PATH":    true,
 }
 
 // ScrubForDaemon returns env ("KEY=value" entries) without the variables of
@@ -188,7 +188,7 @@ func MarkerSet(value string) bool {
 }
 
 // CaseInsensitiveEnv is true where environment names are case-insensitive, so
-// Ao_Owner is AO_OWNER. A variable so tests (here and in callers) can pick one.
+// Ao_Owner is DELEGIENT_OWNER. A variable so tests (here and in callers) can pick one.
 var CaseInsensitiveEnv = runtime.GOOS == "windows"
 
 // NormalizeKey makes a variable name comparable with the upper-case lists.

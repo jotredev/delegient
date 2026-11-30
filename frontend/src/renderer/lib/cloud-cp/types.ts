@@ -85,7 +85,7 @@ export interface CloudCpOffering {
 	artifacts?: boolean;
 	/**
 	 * A Coder session run as the dedicated ao-worker user checks out in the
-	 * project's working folder (AO_CLOUD_CODER_WORKER_WORKING_FOLDER). Absent
+	 * project's working folder (DELEGIENT_CLOUD_CODER_WORKER_WORKING_FOLDER). Absent
 	 * from older control planes, which is read as off: a working folder then
 	 * applies only with the workspace user.
 	 */
@@ -1096,7 +1096,7 @@ export interface CloudCpSessionArtifact {
 	size: number;
 	sha256: string;
 	updatedAt: string;
-	/** Set on a file the agent registered with `ao artifact add`. */
+	/** Set on a file the agent registered with `delegient artifact add`. */
 	registered?: boolean;
 	/** The artifact's identity, kept when its file is renamed. */
 	id?: string;

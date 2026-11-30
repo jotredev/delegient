@@ -110,7 +110,7 @@ func TestValidateTurnSettings(t *testing.T) {
 	}{
 		{name: "empty effort defers to Harness", effort: ""},
 		{name: "harness level", effort: "high"},
-		{name: "mapped AO level", effort: "medium"},
+		{name: "mapped Delegient level", effort: "medium"},
 		{name: "unmappable level", effort: "turbo", wantErr: true},
 	}
 	for _, tc := range cases {
@@ -166,7 +166,7 @@ func TestPermissionPolicyAnswersOnceForAutoAndEdits(t *testing.T) {
 }
 
 func TestSessionPreambleCarriesStandingInstructions(t *testing.T) {
-	blocks := SessionPreamble(acpdriver.LaunchConfig{SystemPrompt: "follow AO rules"})
+	blocks := SessionPreamble(acpdriver.LaunchConfig{SystemPrompt: "follow Delegient rules"})
 	if len(blocks) != 1 {
 		t.Fatalf("blocks = %#v, want one text block", blocks)
 	}

@@ -7,7 +7,7 @@ import { markDownloaded, quarantineValue } from "./quarantine";
 
 describe("quarantineValue", () => {
 	it("reads as a browser download: flags, hex seconds, the app", () => {
-		expect(quarantineValue("Orchestrator", Date.UTC(2026, 10, 3) )).toBe(`0083;${Math.floor(Date.UTC(2026, 10, 3) / 1000).toString(16)};Orchestrator;`);
+		expect(quarantineValue("Delegient", Date.UTC(2026, 10, 3) )).toBe(`0083;${Math.floor(Date.UTC(2026, 10, 3) / 1000).toString(16)};Delegient;`);
 		expect(quarantineValue("A;B", 0)).toBe("0083;0;AB;");
 	});
 });
@@ -15,11 +15,11 @@ describe("quarantineValue", () => {
 describe("markDownloaded", () => {
 	it("sets com.apple.quarantine with xattr, without a shell, on macOS only", async () => {
 		const run = vi.fn(async () => undefined);
-		await markDownloaded("/Users/me/Downloads/it's $(id).txt", "Orchestrator", { platform: "darwin", run, now: 16_000 });
-		expect(run).toHaveBeenCalledExactlyOnceWith("/usr/bin/xattr", ["-w", "com.apple.quarantine", "0083;10;Orchestrator;", "/Users/me/Downloads/it's $(id).txt"]);
+		await markDownloaded("/Users/me/Downloads/it's $(id).txt", "Delegient", { platform: "darwin", run, now: 16_000 });
+		expect(run).toHaveBeenCalledExactlyOnceWith("/usr/bin/xattr", ["-w", "com.apple.quarantine", "0083;10;Delegient;", "/Users/me/Downloads/it's $(id).txt"]);
 		run.mockClear();
-		await markDownloaded("/home/me/a.txt", "Orchestrator", { platform: "linux", run });
-		await markDownloaded("C:\\\\a.txt", "Orchestrator", { platform: "win32", run });
+		await markDownloaded("/home/me/a.txt", "Delegient", { platform: "linux", run });
+		await markDownloaded("C:\\\\a.txt", "Delegient", { platform: "win32", run });
 		expect(run).not.toHaveBeenCalled();
 	});
 
@@ -28,8 +28,8 @@ describe("markDownloaded", () => {
 		try {
 			const file = path.join(dir, "it's a $(id) file.txt");
 			await writeFile(file, "x");
-			await markDownloaded(file, "Orchestrator");
-			expect(execFileSync("/usr/bin/xattr", ["-p", "com.apple.quarantine", file], { encoding: "utf8" }).trim()).toMatch(/^0083;[0-9a-f]+;Orchestrator;$/);
+			await markDownloaded(file, "Delegient");
+			expect(execFileSync("/usr/bin/xattr", ["-p", "com.apple.quarantine", file], { encoding: "utf8" }).trim()).toMatch(/^0083;[0-9a-f]+;Delegient;$/);
 		} finally {
 			await rm(dir, { recursive: true, force: true });
 		}

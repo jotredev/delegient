@@ -235,13 +235,13 @@ func (c scratchContents) remove(root string) error {
 			continue
 		}
 		if err != nil {
-			return fmt.Errorf("scratch workspace: inspect AO file %q: %w", file.path, err)
+			return fmt.Errorf("scratch workspace: inspect Delegient file %q: %w", file.path, err)
 		}
 		if !os.SameFile(current, file.info) || current.Mode().Type() != file.info.Mode().Type() {
 			return fmt.Errorf("scratch workspace: preserve replaced %q: %w", file.path, ports.ErrWorkspaceDirty)
 		}
 		if err := os.Remove(file.path); err != nil && !errors.Is(err, os.ErrNotExist) {
-			return fmt.Errorf("scratch workspace: remove AO file %q: %w", file.path, err)
+			return fmt.Errorf("scratch workspace: remove Delegient file %q: %w", file.path, err)
 		}
 	}
 	// Children before parents, the root last.

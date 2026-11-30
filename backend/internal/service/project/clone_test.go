@@ -94,7 +94,7 @@ func TestCloneStderrReportsPhasesAndKeepsErrorsClassifiable(t *testing.T) {
 	// A long redraw run would fill the 32 KiB buffer if progress were kept.
 	redraws := strings.Repeat("Receiving objects:  50% (1/2), 1.00 MiB | 1.00 MiB/s\r", 2000)
 	for _, chunk := range []string{
-		"Cloning into '/tmp/.ao-clone-1'...\nremote: Enumerating objects: 3, done.\nremote: Coun",
+		"Cloning into '/tmp/.delegient-clone-1'...\nremote: Enumerating objects: 3, done.\nremote: Coun",
 		"ting objects: 100% (3/3), done.\n",
 		redraws,
 		"Receiving objects: 100% (2/2), done.\nResolving deltas: 100% (1/1), done.\n",

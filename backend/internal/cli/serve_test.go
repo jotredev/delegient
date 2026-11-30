@@ -24,10 +24,10 @@ import (
 )
 
 // fakeServeDaemon answers /healthz and /readyz as the Orchestrator daemon
-// with the given PID, serving the configured AO_DATA_DIR.
+// with the given PID, serving the configured DELEGIENT_DATA_DIR.
 func fakeServeDaemon(t *testing.T, pid int) *httptest.Server {
 	t.Helper()
-	return fakeServeDaemonIn(t, pid, os.Getenv("AO_DATA_DIR"))
+	return fakeServeDaemonIn(t, pid, os.Getenv("DELEGIENT_DATA_DIR"))
 }
 
 func decodeServeResult(t *testing.T, out string) serveResult {
@@ -72,12 +72,12 @@ func TestServeReusesRunningDaemon(t *testing.T) {
 
 func TestServeStartsDetachedDaemonAndWaitsForReady(t *testing.T) {
 	cfg := setConfigEnv(t)
-	t.Setenv("AO_TELEMETRY_REMOTE", "off")
+	t.Setenv("DELEGIENT_TELEMETRY_REMOTE", "off")
 	srv := fakeServeDaemon(t, 5151)
 	port := serverPort(t, srv.URL)
 	var got processStartConfig
 	out, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		StartDetached: func(c processStartConfig) (startedProcess, error) {
 			got = c
@@ -91,18 +91,18 @@ func TestServeStartsDetachedDaemonAndWaitsForReady(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Path != "/opt/ao/bin/ao" || strings.Join(got.Args, " ") != "daemon" {
-		t.Fatalf("started %q %v, want the hidden `ao daemon`", got.Path, got.Args)
+	if got.Path != "/opt/ao/bin/delegient" || strings.Join(got.Args, " ") != "daemon" {
+		t.Fatalf("started %q %v, want the hidden `delegient daemon`", got.Path, got.Args)
 	}
 	env := envMap(got.Env)
-	if _, ok := env["AO_OWNER"]; ok {
-		t.Fatalf("AO_OWNER = %q, want unset (headless daemon)", env["AO_OWNER"])
+	if _, ok := env["DELEGIENT_OWNER"]; ok {
+		t.Fatalf("DELEGIENT_OWNER = %q, want unset (headless daemon)", env["DELEGIENT_OWNER"])
 	}
-	if env["AO_PORT"] != "4123" {
-		t.Fatalf("AO_PORT = %q, want the --port value", env["AO_PORT"])
+	if env["DELEGIENT_PORT"] != "4123" {
+		t.Fatalf("DELEGIENT_PORT = %q, want the --port value", env["DELEGIENT_PORT"])
 	}
-	if env["AO_TELEMETRY_REMOTE"] != "off" {
-		t.Fatalf("explicit AO_TELEMETRY_REMOTE=off was overridden: %q", env["AO_TELEMETRY_REMOTE"])
+	if env["DELEGIENT_TELEMETRY_REMOTE"] != "off" {
+		t.Fatalf("explicit DELEGIENT_TELEMETRY_REMOTE=off was overridden: %q", env["DELEGIENT_TELEMETRY_REMOTE"])
 	}
 	res := decodeServeResult(t, out)
 	if res.Status != "ready" || res.PID != 5151 || res.Port != port || res.Reused {
@@ -115,7 +115,7 @@ func TestServeReportsDaemonThatExitsEarly(t *testing.T) {
 	exited := make(chan error, 1)
 	exited <- errors.New("exit status 1")
 	_, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(int) bool { return false },
 		StartDetached: func(processStartConfig) (startedProcess, error) {
 			return startedProcess{PID: 9, Exited: exited}, nil
@@ -133,7 +133,7 @@ func TestServeTimesOutWaitingForReady(t *testing.T) {
 	setConfigEnv(t)
 	now := time.Unix(0, 0)
 	_, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(int) bool { return false },
 		Now:          func() time.Time { return now },
 		Sleep:        func(d time.Duration) { now = now.Add(d) },
@@ -162,7 +162,7 @@ func TestDaemonExitedErrorNamesDataDirLock(t *testing.T) {
 	}
 	exitErr := exec.Command("sh", "-c", "exit 75").Run()
 	err := daemonExitedError(exitErr, "/d", "/d/daemon.log")
-	if !strings.Contains(err.Error(), "another Orchestrator process holds the data dir /d") {
+	if !strings.Contains(err.Error(), "another Delegient process holds the data dir /d") {
 		t.Fatalf("err = %v", err)
 	}
 }
@@ -178,26 +178,26 @@ func TestServeEnvTelemetry(t *testing.T) {
 		{name: "release build exports like the app", version: "1.2.3", wantRemote: "posthog"},
 		{name: "dev build never exports", version: "dev", wantRemote: "off"},
 		{name: "app opt-out", version: "1.2.3", optedOut: true, wantRemote: "off"},
-		{name: "app opt-out beats inherited env", base: []string{"AO_TELEMETRY_REMOTE=posthog"}, version: "1.2.3", optedOut: true, wantRemote: "off"},
+		{name: "app opt-out beats inherited env", base: []string{"DELEGIENT_TELEMETRY_REMOTE=posthog"}, version: "1.2.3", optedOut: true, wantRemote: "off"},
 		{name: "DO_NOT_TRACK", base: []string{"DO_NOT_TRACK=1"}, version: "1.2.3", wantRemote: "off"},
-		{name: "DO_NOT_TRACK beats inherited env", base: []string{"DO_NOT_TRACK=1", "AO_TELEMETRY_REMOTE=posthog"}, version: "1.2.3", wantRemote: "off"},
+		{name: "DO_NOT_TRACK beats inherited env", base: []string{"DO_NOT_TRACK=1", "DELEGIENT_TELEMETRY_REMOTE=posthog"}, version: "1.2.3", wantRemote: "off"},
 		{name: "DO_NOT_TRACK=0 is not an opt-out", base: []string{"DO_NOT_TRACK=0"}, version: "1.2.3", wantRemote: "posthog"},
-		{name: "explicit env wins", base: []string{"AO_TELEMETRY_REMOTE=off"}, version: "1.2.3", wantRemote: "off"},
+		{name: "explicit env wins", base: []string{"DELEGIENT_TELEMETRY_REMOTE=off"}, version: "1.2.3", wantRemote: "off"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			env := serveEnv(append([]string{"PATH=/bin", "AO_OWNER=app"}, tc.base...), 0, tc.optedOut, tc.version)
+			env := serveEnv(append([]string{"PATH=/bin", "DELEGIENT_OWNER=app", "DELEGIENT_TELEMETRY_POSTHOG_KEY=phc_test"}, tc.base...), 0, tc.optedOut, tc.version)
 			m := envMap(env)
-			if m["AO_TELEMETRY_REMOTE"] != tc.wantRemote {
-				t.Fatalf("AO_TELEMETRY_REMOTE = %q, want %q", m["AO_TELEMETRY_REMOTE"], tc.wantRemote)
+			if m["DELEGIENT_TELEMETRY_REMOTE"] != tc.wantRemote {
+				t.Fatalf("DELEGIENT_TELEMETRY_REMOTE = %q, want %q", m["DELEGIENT_TELEMETRY_REMOTE"], tc.wantRemote)
 			}
-			if _, ok := m["AO_OWNER"]; ok || m["PATH"] != "/bin" {
-				t.Fatalf("env kept an inherited AO_OWNER or lost caller values: %v", m)
+			if _, ok := m["DELEGIENT_OWNER"]; ok || m["PATH"] != "/bin" {
+				t.Fatalf("env kept an inherited DELEGIENT_OWNER or lost caller values: %v", m)
 			}
-			if _, ok := m["AO_PORT"]; ok {
-				t.Fatalf("AO_PORT set without --port: %v", m)
+			if _, ok := m["DELEGIENT_PORT"]; ok {
+				t.Fatalf("DELEGIENT_PORT set without --port: %v", m)
 			}
-			if m["AO_TELEMETRY_POSTHOG_KEY"] != servePostHogKey || m["AO_TELEMETRY_EVENTS"] != "on" {
+			if m["DELEGIENT_TELEMETRY_POSTHOG_KEY"] != "phc_test" || m["DELEGIENT_TELEMETRY_EVENTS"] != "on" {
 				t.Fatalf("telemetry defaults missing: %v", m)
 			}
 		})
@@ -217,23 +217,27 @@ func TestTelemetryOptedOutReadsAppMarker(t *testing.T) {
 	}
 }
 
-// The desktop app and `ao serve` must export to the same PostHog project.
-func TestServePostHogKeyMatchesDesktopApp(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "src", "shared", "posthog-config.ts"))
-	if err != nil {
-		t.Skipf("frontend source not available: %v", err)
+// Without a configured PostHog key nothing is exported: no baked-in key, and
+// the remote stays off even for a release build.
+func TestServeEnvWithoutPostHogKeyNeverExports(t *testing.T) {
+	if servePostHogKey != "" {
+		t.Fatalf("servePostHogKey = %q, want empty by default", servePostHogKey)
 	}
-	if !strings.Contains(string(src), fmt.Sprintf("DEFAULT_POSTHOG_PROJECT_KEY = %q", servePostHogKey)) {
-		t.Fatalf("servePostHogKey differs from DEFAULT_POSTHOG_PROJECT_KEY in posthog-config.ts")
+	m := envMap(serveEnv([]string{"PATH=/bin"}, 0, false, "1.2.3"))
+	if m["DELEGIENT_TELEMETRY_REMOTE"] != "off" {
+		t.Fatalf("DELEGIENT_TELEMETRY_REMOTE = %q, want off", m["DELEGIENT_TELEMETRY_REMOTE"])
+	}
+	if key, ok := m["DELEGIENT_TELEMETRY_POSTHOG_KEY"]; ok && key != "" {
+		t.Fatalf("a PostHog key was stamped without configuration: %q", key)
 	}
 }
 
-// A login-time service start is bootstrapping, not usage, like `ao start`.
+// A login-time service start is bootstrapping, not usage, like `delegient start`.
 func TestServeDoesNotEmitCLIInvocation(t *testing.T) {
 	for _, cmd := range NewRootCommand(Deps{}).Commands() {
 		if cmd.Name() == "serve" {
 			if shouldEmitCLIInvocation(cmd) {
-				t.Fatal("ao serve emits cli-invoked")
+				t.Fatal("delegient serve emits cli-invoked")
 			}
 			return
 		}
@@ -265,7 +269,7 @@ func TestServeRefusesDaemonOfAnotherDataDir(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, err := executeCLI(t, Deps{ProcessAlive: func(pid int) bool { return pid == 4242 }}, "serve", "--json")
-	if err == nil || !strings.Contains(err.Error(), "serves data dir") || !strings.Contains(err.Error(), "AO_RUN_FILE") {
+	if err == nil || !strings.Contains(err.Error(), "serves data dir") || !strings.Contains(err.Error(), "DELEGIENT_RUN_FILE") {
 		t.Fatalf("err = %v, want a data-dir conflict", err)
 	}
 }
@@ -288,7 +292,7 @@ func TestServeReusesDaemonOfSameDataDir(t *testing.T) {
 	}
 }
 
-// foregroundHarness drives `ao serve --foreground` against a fake daemon whose
+// foregroundHarness drives `delegient serve --foreground` against a fake daemon whose
 // fate is decided after a few watch ticks.
 type foregroundHarness struct {
 	t       *testing.T
@@ -526,7 +530,7 @@ func TestServeForegroundRestartsWhenReplacementCrashes(t *testing.T) {
 	}
 }
 
-// `ao setup` and the installer call `ao serve --background`; it is the default.
+// `delegient setup` and the installer call `delegient serve --background`; it is the default.
 func TestServeAcceptsBackgroundFlag(t *testing.T) {
 	cfg := setConfigEnv(t)
 	srv := fakeServeDaemon(t, 4242)
@@ -543,10 +547,10 @@ func TestServeAcceptsBackgroundFlag(t *testing.T) {
 }
 
 // The foreground daemon reads this process's environment, so an inherited
-// AO_OWNER must be removed there too, not only from the detached child's env.
+// DELEGIENT_OWNER must be removed there too, not only from the detached child's env.
 func TestApplyProcessEnvRemovesInheritedOwner(t *testing.T) {
-	t.Setenv("AO_OWNER", "app")
-	t.Setenv("AO_SERVE_TEST_KEEP", "1")
+	t.Setenv("DELEGIENT_OWNER", "app")
+	t.Setenv("DELEGIENT_SERVE_TEST_KEEP", "1")
 	before := os.Environ()
 	t.Cleanup(func() {
 		if err := applyProcessEnv(before); err != nil {
@@ -556,15 +560,15 @@ func TestApplyProcessEnvRemovesInheritedOwner(t *testing.T) {
 	if err := applyProcessEnv(serveEnv(os.Environ(), 4100, false, "dev")); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := os.LookupEnv("AO_OWNER"); ok {
-		t.Fatalf("AO_OWNER = %q still set for the foreground daemon", v)
+	if v, ok := os.LookupEnv("DELEGIENT_OWNER"); ok {
+		t.Fatalf("DELEGIENT_OWNER = %q still set for the foreground daemon", v)
 	}
-	if os.Getenv("AO_PORT") != "4100" || os.Getenv("AO_SERVE_TEST_KEEP") != "1" {
-		t.Fatalf("env not applied: AO_PORT=%q keep=%q", os.Getenv("AO_PORT"), os.Getenv("AO_SERVE_TEST_KEEP"))
+	if os.Getenv("DELEGIENT_PORT") != "4100" || os.Getenv("DELEGIENT_SERVE_TEST_KEEP") != "1" {
+		t.Fatalf("env not applied: DELEGIENT_PORT=%q keep=%q", os.Getenv("DELEGIENT_PORT"), os.Getenv("DELEGIENT_SERVE_TEST_KEEP"))
 	}
 }
 
-// An `ao stop` that is still shutting the daemon down while the service's
+// An `delegient stop` that is still shutting the daemon down while the service's
 // serve starts must stick: serve exits 0 instead of starting its own daemon.
 func TestServeForegroundHonoursStopDuringStartup(t *testing.T) {
 	h := newForegroundHarness(t)
@@ -611,9 +615,9 @@ func TestServeForegroundWritesAttachMarkerWhileWatching(t *testing.T) {
 // On a fresh home the run file's directory does not exist yet.
 func TestServeForegroundCreatesMarkerDirOnFreshHome(t *testing.T) {
 	h := newForegroundHarness(t)
-	fresh := filepath.Join(t.TempDir(), "fresh", ".ao")
+	fresh := filepath.Join(t.TempDir(), "fresh", ".delegient")
 	h.cfg.runFile = filepath.Join(fresh, "running.json")
-	t.Setenv("AO_RUN_FILE", h.cfg.runFile)
+	t.Setenv("DELEGIENT_RUN_FILE", h.cfg.runFile)
 	marker := serveAttachMarker(h.cfg.runFile, os.Getpid())
 	seen := false
 	h.atTick = 1
@@ -631,7 +635,7 @@ func TestServeForegroundCreatesMarkerDirOnFreshHome(t *testing.T) {
 	}
 }
 
-// An agent's `ao serve` must not hand its own session and agent variables to
+// An agent's `delegient serve` must not hand its own session and agent variables to
 // the daemon, which passes its environment to every session it spawns.
 func TestServeEnvScrubsCallerSession(t *testing.T) {
 	base := []string{
@@ -639,16 +643,16 @@ func TestServeEnvScrubsCallerSession(t *testing.T) {
 		"CLAUDECODE=1", "CLAUDE_CODE_ENTRYPOINT=cli", "CLAUDE_CODE_SESSION_ID=s1",
 		"CLAUDE_CODE_MESSAGING_TOKEN=secret", "CLAUDE_CODE_USE_BEDROCK=1",
 		"CODEX_THREAD_ID=t", "GEMINI_CLI=1", "CURSOR_AGENT=1", "OPENCODE=1", "AI_AGENT=claude",
-		"AO_SESSION_ID=ao-1", "AO_SESSION=ao-1", "AO_PROJECT_ID=p", "AO_OWNER=app", "AO_APP_RUN_ID=r",
-		"AO_DATA_DIR=/d", "AO_RUN_FILE=/r.json", "AO_PORT=3101",
+		"DELEGIENT_SESSION_ID=ao-1", "DELEGIENT_SESSION=ao-1", "DELEGIENT_PROJECT_ID=p", "DELEGIENT_OWNER=app", "DELEGIENT_APP_RUN_ID=r",
+		"DELEGIENT_DATA_DIR=/d", "DELEGIENT_RUN_FILE=/r.json", "DELEGIENT_PORT=3101",
 	}
 	env := envMap(serveEnv(base, 0, false, "dev"))
-	for _, k := range []string{"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_MESSAGING_TOKEN", "CODEX_THREAD_ID", "GEMINI_CLI", "CURSOR_AGENT", "OPENCODE", "AI_AGENT", "AO_SESSION_ID", "AO_SESSION", "AO_PROJECT_ID", "AO_OWNER", "AO_APP_RUN_ID"} {
+	for _, k := range []string{"CLAUDECODE", "CLAUDE_CODE_ENTRYPOINT", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_MESSAGING_TOKEN", "CODEX_THREAD_ID", "GEMINI_CLI", "CURSOR_AGENT", "OPENCODE", "AI_AGENT", "DELEGIENT_SESSION_ID", "DELEGIENT_SESSION", "DELEGIENT_PROJECT_ID", "DELEGIENT_OWNER", "DELEGIENT_APP_RUN_ID"} {
 		if v, ok := env[k]; ok {
 			t.Errorf("%s=%q reached the daemon", k, v)
 		}
 	}
-	for k, want := range map[string]string{"PATH": "/bin", "HOME": "/h", "CLAUDE_CODE_USE_BEDROCK": "1", "AO_DATA_DIR": "/d", "AO_RUN_FILE": "/r.json", "AO_PORT": "3101"} {
+	for k, want := range map[string]string{"PATH": "/bin", "HOME": "/h", "CLAUDE_CODE_USE_BEDROCK": "1", "DELEGIENT_DATA_DIR": "/d", "DELEGIENT_RUN_FILE": "/r.json", "DELEGIENT_PORT": "3101"} {
 		if env[k] != want {
 			t.Errorf("%s = %q, want %q kept", k, env[k], want)
 		}
@@ -659,9 +663,9 @@ func TestServeAnalyticsNoticeShownOnce(t *testing.T) {
 	cfg := setConfigEnv(t)
 	c := config.Config{RunFilePath: cfg.runFile}
 	var first, second, off bytes.Buffer
-	noteAnalyticsOnce(&off, c, []string{"AO_TELEMETRY_REMOTE=off"})
-	noteAnalyticsOnce(&first, c, []string{"AO_TELEMETRY_REMOTE=posthog"})
-	noteAnalyticsOnce(&second, c, []string{"AO_TELEMETRY_REMOTE=posthog"})
+	noteAnalyticsOnce(&off, c, []string{"DELEGIENT_TELEMETRY_REMOTE=off"})
+	noteAnalyticsOnce(&first, c, []string{"DELEGIENT_TELEMETRY_REMOTE=posthog", "DELEGIENT_TELEMETRY_POSTHOG_KEY=phc_test"})
+	noteAnalyticsOnce(&second, c, []string{"DELEGIENT_TELEMETRY_REMOTE=posthog", "DELEGIENT_TELEMETRY_POSTHOG_KEY=phc_test"})
 	if off.Len() != 0 {
 		t.Fatalf("notice printed with analytics off: %q", off.String())
 	}
@@ -673,7 +677,7 @@ func TestServeAnalyticsNoticeShownOnce(t *testing.T) {
 	}
 }
 
-// An explicit --port wins over an invalid inherited AO_PORT.
+// An explicit --port wins over an invalid inherited DELEGIENT_PORT.
 func TestServePortFlagOverridesInvalidEnvPort(t *testing.T) {
 	cfg := setConfigEnv(t)
 	srv := fakeServeDaemon(t, 4242)
@@ -681,21 +685,21 @@ func TestServePortFlagOverridesInvalidEnvPort(t *testing.T) {
 	if err := runfile.Write(cfg.runFile, runfile.Info{PID: 4242, Port: port, StartedAt: time.Unix(100, 0).UTC()}); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_PORT", "not-a-port")
+	t.Setenv("DELEGIENT_PORT", "not-a-port")
 	out, _, err := executeCLI(t, Deps{ProcessAlive: func(pid int) bool { return pid == 4242 }}, "serve", "--json", "--port", fmt.Sprint(port))
 	if err != nil {
-		t.Fatalf("--port did not override the invalid AO_PORT: %v", err)
+		t.Fatalf("--port did not override the invalid DELEGIENT_PORT: %v", err)
 	}
 	if res := decodeServeResult(t, out); res.PID != 4242 {
 		t.Fatalf("result = %#v", res)
 	}
-	t.Setenv("AO_PORT", "not-a-port")
-	if _, _, err := executeCLI(t, Deps{}, "serve"); err == nil || !strings.Contains(err.Error(), "invalid AO_PORT") {
-		t.Fatalf("err = %v, want the invalid AO_PORT rejected without --port", err)
+	t.Setenv("DELEGIENT_PORT", "not-a-port")
+	if _, _, err := executeCLI(t, Deps{}, "serve"); err == nil || !strings.Contains(err.Error(), "invalid DELEGIENT_PORT") {
+		t.Fatalf("err = %v, want the invalid DELEGIENT_PORT rejected without --port", err)
 	}
 }
 
-// A daemon seen ready at startup that then stops cleanly is an `ao stop`:
+// A daemon seen ready at startup that then stops cleanly is an `delegient stop`:
 // serve must not start one in its place.
 func TestServeForegroundReadyThenStoppedDuringStartup(t *testing.T) {
 	h := newForegroundHarness(t)
@@ -710,7 +714,7 @@ func TestServeForegroundReadyThenStoppedDuringStartup(t *testing.T) {
 			if checks == 1 {
 				return true // settleStartup: ready
 			}
-			_ = runfile.Remove(h.cfg.runFile) // `ao stop` lands before the next look
+			_ = runfile.Remove(h.cfg.runFile) // `delegient stop` lands before the next look
 			return false
 		},
 		PIDMayBeHidden: func() bool { return false },
@@ -735,7 +739,7 @@ func TestServeAcceptsConcurrentWinnerAfterChildExit(t *testing.T) {
 	killCalled := false
 	start := time.Now()
 	out, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		StartDetached: func(processStartConfig) (startedProcess, error) {
 			// The winner is ready by the time the child's exit is seen.
@@ -794,7 +798,7 @@ func TestServeForegroundAppDaemonQuitsDuringStartup(t *testing.T) {
 // is still starting.
 func fakeBootingDaemon(t *testing.T, pid int) *httptest.Server {
 	t.Helper()
-	dataDir := os.Getenv("AO_DATA_DIR")
+	dataDir := os.Getenv("DELEGIENT_DATA_DIR")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		status := map[string]string{"/healthz": "ok", "/readyz": "starting"}[r.URL.Path]
 		if status == "" {
@@ -807,7 +811,7 @@ func fakeBootingDaemon(t *testing.T, pid int) *httptest.Server {
 	return srv
 }
 
-// `ao stop` while the daemon a foreground serve waits on is still booting
+// `delegient stop` while the daemon a foreground serve waits on is still booting
 // sticks: serve exits 0 (or non-zero for the app's own daemon) instead of
 // timing out into a restart.
 func TestServeForegroundStopWhileDaemonBoots(t *testing.T) {
@@ -848,12 +852,12 @@ func TestServeEnvHonoursMixedCaseOptOutOnWindows(t *testing.T) {
 	t.Cleanup(func() { sessionenv.CaseInsensitiveEnv = old })
 	sessionenv.CaseInsensitiveEnv = true
 	env := envMap(serveEnv([]string{"Do_Not_Track=1", "Ao_Telemetry_Remote=posthog", "Path=C:\\bin"}, 0, false, "1.2.3"))
-	if env["AO_TELEMETRY_REMOTE"] != "off" {
-		t.Fatalf("AO_TELEMETRY_REMOTE = %q, want off for Do_Not_Track=1 (env %v)", env["AO_TELEMETRY_REMOTE"], env)
+	if env["DELEGIENT_TELEMETRY_REMOTE"] != "off" {
+		t.Fatalf("DELEGIENT_TELEMETRY_REMOTE = %q, want off for Do_Not_Track=1 (env %v)", env["DELEGIENT_TELEMETRY_REMOTE"], env)
 	}
 	for k := range env {
-		if strings.EqualFold(k, "AO_TELEMETRY_REMOTE") && k != "AO_TELEMETRY_REMOTE" {
-			t.Fatalf("mixed-case %s survives next to AO_TELEMETRY_REMOTE", k)
+		if strings.EqualFold(k, "DELEGIENT_TELEMETRY_REMOTE") && k != "DELEGIENT_TELEMETRY_REMOTE" {
+			t.Fatalf("mixed-case %s survives next to DELEGIENT_TELEMETRY_REMOTE", k)
 		}
 	}
 }
@@ -876,7 +880,7 @@ func TestServeForegroundStopRightAfterBootingObservation(t *testing.T) {
 			if checks <= 2 { // settleStartup and existingDaemon: booting
 				return true
 			}
-			_ = runfile.Remove(h.cfg.runFile) // `ao stop` before the first poll
+			_ = runfile.Remove(h.cfg.runFile) // `delegient stop` before the first poll
 			return false
 		},
 		PIDMayBeHidden: func() bool { return false },
@@ -895,8 +899,8 @@ func TestServeForegroundStopRightAfterBootingObservation(t *testing.T) {
 // are made absolute first.
 func TestAbsoluteStatePaths(t *testing.T) {
 	cfg := config.Config{DataDir: "/work/data", RunFilePath: "/work/running.json"}
-	got := absoluteStatePaths([]string{"AO_DATA_DIR=data", "AO_RUN_FILE=running.json", "PATH=/bin"}, cfg)
-	want := []string{"AO_DATA_DIR=/work/data", "AO_RUN_FILE=/work/running.json", "PATH=/bin"}
+	got := absoluteStatePaths([]string{"DELEGIENT_DATA_DIR=data", "DELEGIENT_RUN_FILE=running.json", "PATH=/bin"}, cfg)
+	want := []string{"DELEGIENT_DATA_DIR=/work/data", "DELEGIENT_RUN_FILE=/work/running.json", "PATH=/bin"}
 	if strings.Join(got, "|") != strings.Join(want, "|") {
 		t.Fatalf("absoluteStatePaths = %v, want %v", got, want)
 	}
@@ -911,7 +915,7 @@ func TestServeKillsLosingChildAfterConcurrentWin(t *testing.T) {
 	exited := make(chan error, 1)
 	killed := false
 	out, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		StartDetached: func(processStartConfig) (startedProcess, error) {
 			if err := runfile.Write(cfg.runFile, runfile.Info{PID: 5151, Port: serverPort(t, srv.URL), StartedAt: time.Unix(100, 0).UTC()}); err != nil {
@@ -941,7 +945,7 @@ func TestServeWarnsWhenRequestedPortIsTaken(t *testing.T) {
 	srv := fakeServeDaemon(t, 5151)
 	got := serverPort(t, srv.URL)
 	_, errOut, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		StartDetached: func(processStartConfig) (startedProcess, error) {
 			// The daemon fell back to another port and recorded it.
@@ -1012,7 +1016,7 @@ func TestServeTimeoutAppliesBeforeAcceptingReady(t *testing.T) {
 	srv := fakeServeDaemon(t, 5151)
 	now := time.Unix(1000, 0)
 	_, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		Now:          func() time.Time { return now },
 		Sleep: func(d time.Duration) {
@@ -1173,11 +1177,11 @@ func TestTelemetryOptedOutFailsClosed(t *testing.T) {
 func TestApplyProcessEnvKeepsEmptyValues(t *testing.T) {
 	before := os.Environ()
 	t.Cleanup(func() { _ = applyProcessEnv(before) })
-	_ = os.Unsetenv("AO_SERVE_TEST_EMPTY")
-	if err := applyProcessEnv(append(os.Environ(), "AO_SERVE_TEST_EMPTY=")); err != nil {
+	_ = os.Unsetenv("DELEGIENT_SERVE_TEST_EMPTY")
+	if err := applyProcessEnv(append(os.Environ(), "DELEGIENT_SERVE_TEST_EMPTY=")); err != nil {
 		t.Fatal(err)
 	}
-	if v, ok := os.LookupEnv("AO_SERVE_TEST_EMPTY"); !ok || v != "" {
+	if v, ok := os.LookupEnv("DELEGIENT_SERVE_TEST_EMPTY"); !ok || v != "" {
 		t.Fatalf("explicitly empty variable lost: %q, %t", v, ok)
 	}
 }

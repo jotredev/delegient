@@ -254,7 +254,7 @@ func TestCueCommandPreservesDataInInteractiveShell(t *testing.T) {
 				{"large data", "printf '%s' '" + strings.Repeat("\t", 3900) + "' > output", strings.Repeat("\t", 3900), false},
 				{"larger than Linux environment string limit", "printf '%s' '" + strings.Repeat("large-data-", 16000) + "' > output", strings.Repeat("large-data-", 16000), false},
 				{"startup and project environment", "cue_alias > output; printf '%s\\n' \"$PROJECT_VALUE\" >> output", "startup\nproject\n", false},
-				{"payload removed", "printenv AO_CUE_COMMAND > output; printf done >> output", "done", false},
+				{"payload removed", "printenv DELEGIENT_CUE_COMMAND > output; printf done >> output", "done", false},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					if shell == "fish" && tc.posix {
@@ -287,7 +287,7 @@ func TestCueCommandPreservesDataInInteractiveShell(t *testing.T) {
 					rt := &cuePTYRuntime{fakeShellRuntime: newFakeShellRuntime(), t: t}
 					svc := NewService(rt, &fakeShellTerminalStore{}, &fakeProjectRootLocator{
 						roots: map[domain.ProjectID]string{"project": home},
-						envs:  map[domain.ProjectID]map[string]string{"project": {"PROJECT_VALUE": "project", "PROJECT_LARGE": strings.Repeat("p", 12*1024), "AO_CUE_COMMAND": "untrusted"}},
+						envs:  map[domain.ProjectID]map[string]string{"project": {"PROJECT_VALUE": "project", "PROJECT_LARGE": strings.Repeat("p", 12*1024), "DELEGIENT_CUE_COMMAND": "untrusted"}},
 					}, nil, filepath.Join(t.TempDir(), "Cue's 雪 data"), "test", nil)
 					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 					defer cancel()
@@ -364,11 +364,11 @@ func TestCueCommandCanBeRecalledFromInteractiveHistory(t *testing.T) {
 	}
 }
 
-// TestCueCommandKeepsAOFirstInZsh runs a Cue in a real zsh whose startup files
-// put another ao first on PATH. AO's login-shell wrappers run them from the
-// user's ZDOTDIR and put the daemon's ao back in front, and the shell ends on
+// TestCueCommandKeepsDelegientFirstInZsh runs a Cue in a real zsh whose startup files
+// put another delegient first on PATH. Delegient's login-shell wrappers run them from the
+// user's ZDOTDIR and put the daemon's delegient back in front, and the shell ends on
 // the user's ZDOTDIR rather than on AO's wrappers, even one ~/.zshenv sets.
-func TestCueCommandKeepsAOFirstInZsh(t *testing.T) {
+func TestCueCommandKeepsDelegientFirstInZsh(t *testing.T) {
 	zsh, err := exec.LookPath("zsh")
 	if err != nil {
 		t.Skip("zsh unavailable")
@@ -381,7 +381,7 @@ func TestCueCommandKeepsAOFirstInZsh(t *testing.T) {
 				if err := os.Mkdir(dir, 0o700); err != nil {
 					t.Fatal(err)
 				}
-				if err := os.WriteFile(filepath.Join(dir, "ao"), []byte("#!/bin/sh\n"), 0o700); err != nil {
+				if err := os.WriteFile(filepath.Join(dir, "delegient"), []byte("#!/bin/sh\n"), 0o700); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -413,17 +413,17 @@ func TestCueCommandKeepsAOFirstInZsh(t *testing.T) {
 			}
 			rt := &cuePTYRuntime{fakeShellRuntime: newFakeShellRuntime(), t: t}
 			svc := NewService(rt, &fakeShellTerminalStore{}, &fakeProjectRootLocator{roots: map[domain.ProjectID]string{"project": home}}, nil, t.TempDir(), "test", testLogger())
-			svc.executable = func() (string, error) { return filepath.Join(pin, "ao"), nil }
+			svc.executable = func() (string, error) { return filepath.Join(pin, "delegient"), nil }
 			ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 			defer cancel()
-			command := `print -r -- "$(command -v ao)|${ZDOTDIR-unset}|$startup_order" > output`
+			command := `print -r -- "$(command -v delegient)|${ZDOTDIR-unset}|$startup_order" > output`
 			if _, err := svc.RunCueCommand(ctx, RunCueCommandInput{ProjectID: "project", Command: command}); err != nil {
 				transcript, _ := rt.GetOutput(ctx, ports.RuntimeHandle{}, 0)
 				t.Fatalf("%v; terminal: %q", err, transcript)
 			}
 			// Without a ZDOTDIR the wrappers resolve the user's to HOME, as in
 			// every other AO terminal.
-			want := filepath.Join(pin, "ao") + "|" + startupDir + "|env,rc\n"
+			want := filepath.Join(pin, "delegient") + "|" + startupDir + "|env,rc\n"
 			var got []byte
 			for ctx.Err() == nil {
 				got, _ = os.ReadFile(filepath.Join(home, "output"))
@@ -432,7 +432,7 @@ func TestCueCommandKeepsAOFirstInZsh(t *testing.T) {
 				}
 				time.Sleep(10 * time.Millisecond)
 			}
-			t.Fatalf("ao|ZDOTDIR|startup files = %q, want %q", got, want)
+			t.Fatalf("delegient|ZDOTDIR|startup files = %q, want %q", got, want)
 		})
 	}
 }

@@ -741,13 +741,13 @@ func TestServicePassesRecomputedSystemPromptToResume(t *testing.T) {
 	_, err = svc.Start(context.Background(), chatsvc.StartConfig{
 		SessionID: testSession, ProjectID: testProject, Harness: domain.HarnessCodex,
 		DataDir: dataDir, WorkspacePath: workspace, ProviderConversationID: "thread-1",
-		SystemPrompt: "Recomputed AO orchestrator instructions",
+		SystemPrompt: "Recomputed Delegient orchestrator instructions",
 	})
 	if err != nil {
 		t.Fatalf("Start resume: %v", err)
 	}
 	if resumed.ProviderConversationID != "thread-1" || resumed.DataDir != dataDir || resumed.WorkspacePath != workspace ||
-		resumed.SystemPrompt != "Recomputed AO orchestrator instructions" || resumed.Model != "gpt-test" ||
+		resumed.SystemPrompt != "Recomputed Delegient orchestrator instructions" || resumed.Model != "gpt-test" ||
 		resumed.Effort != "high" {
 		t.Fatalf("resume config = %#v", resumed)
 	}
@@ -1709,7 +1709,7 @@ func TestInterfaceHandoffImportsInterruptedUserOnlyNativeHistory(t *testing.T) {
 			{
 				Kind: ports.ChatEventUserMessageCompleted, ProviderEventID: "history-user",
 				ProviderTurnID: "native-turn-1", ProviderItemID: "native-user-1",
-				Text: "AO transferred the previous agent's context in hidden system instructions.",
+				Text: "Delegient transferred the previous agent's context in hidden system instructions.",
 			},
 			{
 				Kind: ports.ChatEventTurnCompleted, ProviderEventID: "history-interrupted",
@@ -2416,10 +2416,10 @@ func TestInterfaceHandoffAOHighWaterFallbackMustStayInItsTurn(t *testing.T) {
 		WorkspacePath: t.TempDir(), ProviderConversationID: "thread-1", HistoryMode: ports.ChatHistoryRequired,
 	})
 	if !errors.Is(err, ports.ErrChatHistoryUnsettled) {
-		t.Fatalf("Start error = %v, want AO high-water mismatch from its completed turn", err)
+		t.Fatalf("Start error = %v, want Delegient high-water mismatch from its completed turn", err)
 	}
 	if dimensions := ports.ChatHistoryMismatchDimensions(err); !slices.Contains(dimensions, ports.ChatHistoryMismatchAOHighWater) {
-		t.Fatalf("mismatch dimensions = %v, want AO high water", dimensions)
+		t.Fatalf("mismatch dimensions = %v, want Delegient high water", dimensions)
 	}
 }
 
@@ -2844,7 +2844,7 @@ func TestInterfaceHandoffDoesNotAnchorReplayBeforeProviderCoordinationBoundary(t
 	created, err = st.AppendUserMessage(context.Background(), existing.ID, testSession, "old-generation",
 		domain.ConversationMessage{
 			ID:     "coordination-user",
-			Text:   "AO transferred the previous agent's context in hidden system instructions. Continue the task.",
+			Text:   "Delegient transferred the previous agent's context in hidden system instructions. Continue the task.",
 			Origin: domain.MessageOriginDaemon, ClientMessageID: "coordination-client",
 		}, "coordination-turn", boundaryAt)
 	if err != nil || !created {
@@ -2874,7 +2874,7 @@ func TestInterfaceHandoffDoesNotAnchorReplayBeforeProviderCoordinationBoundary(t
 			{
 				Kind: ports.ChatEventUserMessageCompleted, ProviderEventID: "boundary-user",
 				ProviderTurnID: "new-provider-boundary", ProviderItemID: "boundary-item",
-				Text: "AO transferred the previous agent's context in hidden system instructions. Continue the task.",
+				Text: "Delegient transferred the previous agent's context in hidden system instructions. Continue the task.",
 			},
 			{
 				Kind: ports.ChatEventTurnCompleted, ProviderEventID: "boundary-complete",
@@ -3901,7 +3901,7 @@ func TestApprovalIsStoredPendingWithProviderDecisions(t *testing.T) {
 		RequestID:      "0",
 		ActivityKind:   domain.ActivityKindCommand,
 		ActivityStatus: domain.ActivityStatusPending,
-		Summary:        "Run ao spawn",
+		Summary:        "Run delegient spawn",
 		Decisions: []ports.ChatDecisionOption{
 			{ID: "accept", Label: "Approve", Kind: ports.ChatDecisionAllowOnce},
 			{ID: "acceptWithExecpolicyAmendment", Label: "Approve and remember this command", Kind: ports.ChatDecisionAllowAlways},
@@ -5623,7 +5623,7 @@ func TestServiceLiveReconnectSkipsSettledHistoryBarrier(t *testing.T) {
 		WorkspacePath: t.TempDir(), ProviderConversationID: "thread-1",
 		PrepareControllerEnv: func(context.Context, domain.SessionControllerOwner) (map[string]string, error) {
 			prepareCalls.Add(1)
-			return map[string]string{"AO_BROWSER_CAPABILITY": "rotated"}, nil
+			return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": "rotated"}, nil
 		},
 	}); err != nil {
 		t.Fatalf("Start: %v", err)
@@ -5854,7 +5854,7 @@ func TestConcurrentReconcileAndResumeShareOneCredentialedControllerLaunch(t *tes
 	var ids atomic.Int32
 	prepare := func(context.Context, domain.SessionControllerOwner) (map[string]string, error) {
 		call := prepared.Add(1)
-		return map[string]string{"AO_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", call)}, nil
+		return map[string]string{"DELEGIENT_BROWSER_CAPABILITY": fmt.Sprintf("token-%d", call)}, nil
 	}
 	svc := chatsvc.New(chatsvc.Options{
 		Store: st, Sessions: st, Drivers: fakeRegistry{driver: driver},
@@ -5863,7 +5863,7 @@ func TestConcurrentReconcileAndResumeShareOneCredentialedControllerLaunch(t *tes
 	t.Cleanup(func() { _ = svc.Stop(context.Background(), testSession) })
 	cfg := chatsvc.StartConfig{
 		SessionID: testSession, ProjectID: testProject, Harness: domain.HarnessCodex,
-		WorkspacePath: t.TempDir(), Env: map[string]string{"AO_BROWSER_CAPABILITY": "stale"},
+		WorkspacePath: t.TempDir(), Env: map[string]string{"DELEGIENT_BROWSER_CAPABILITY": "stale"},
 		PrepareControllerEnv: prepare,
 	}
 	type startResult struct {
@@ -5901,7 +5901,7 @@ func TestConcurrentReconcileAndResumeShareOneCredentialedControllerLaunch(t *tes
 	if got := providerStarts.Load(); got != 1 {
 		t.Fatalf("provider starts = %d, want 1", got)
 	}
-	if got := launchedEnv["AO_BROWSER_CAPABILITY"]; got != "token-1" {
+	if got := launchedEnv["DELEGIENT_BROWSER_CAPABILITY"]; got != "token-1" {
 		t.Fatalf("provider capability = %q, want token-1", got)
 	}
 }
@@ -5993,7 +5993,7 @@ func TestInitialPromptIsAttributedToTheUser(t *testing.T) {
 	}
 }
 
-// A relayed message is AO carrying someone else's words: `ao send`, or an
+// A relayed message is AO carrying someone else's words: `delegient send`, or an
 // orchestrator writing to a worker. It must be attributed to automation, not
 // passed off as something the user typed here — the timeline distinguishes the
 // two structurally, and a reader should never have to infer it from a prefix.

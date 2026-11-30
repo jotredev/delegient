@@ -12,11 +12,11 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-// Run explicitly with AO_LIVE_KIMCHI_ACP=1. It uses the user's existing Kimchi
+// Run explicitly with DELEGIENT_LIVE_KIMCHI_ACP=1. It uses the user's existing Kimchi
 // executable, settings, and account; CI never depends on any of them.
 func TestLiveKimchiACP(t *testing.T) {
-	if os.Getenv("AO_LIVE_KIMCHI_ACP") != "1" {
-		t.Skip("set AO_LIVE_KIMCHI_ACP=1 to run against the local Kimchi account")
+	if os.Getenv("DELEGIENT_LIVE_KIMCHI_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_KIMCHI_ACP=1 to run against the local Kimchi account")
 	}
 
 	driver := New(kimchi.New(), nil)
@@ -43,7 +43,7 @@ func TestLiveKimchiACP(t *testing.T) {
 
 	// Send a turn and verify streaming + completion.
 	ref, err := conversation.SendTurn(ctx, ports.ChatUserMessage{
-		Text:            "Reply with exactly: AO Kimchi ACP works",
+		Text:            "Reply with exactly: Delegient Kimchi ACP works",
 		ClientMessageID: "live-1",
 		Origin:          domain.MessageOriginHuman,
 	})
@@ -70,7 +70,7 @@ func TestLiveKimchiACP(t *testing.T) {
 				if event.TurnState != domain.TurnStateCompleted {
 					t.Fatalf("turn state = %q; answer=%q", event.TurnState, answer.String())
 				}
-				if !strings.Contains(answer.String(), "AO Kimchi ACP works") {
+				if !strings.Contains(answer.String(), "Delegient Kimchi ACP works") {
 					t.Fatalf("answer = %q", answer.String())
 				}
 				return
