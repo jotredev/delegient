@@ -10,8 +10,10 @@ Regenerar (macOS 26+ con Xcode 26+, Python con Pillow y numpy):
 
 ```sh
 cd assets/brand/delegient-icon
+python3 make-source.py
 python3 generate-icons.py /tmp/delegient-icons
 cp /tmp/delegient-icons/{icon.png,icon-dev.png,icon.icns,icon.ico} ../../../frontend/assets/
+mkdir -p /tmp/delegient-icons/c
 xcrun actool /tmp/delegient-icons/AppIcon.icon --compile /tmp/delegient-icons/c \
   --output-format human-readable-text --notices --warnings \
   --output-partial-info-plist /tmp/delegient-icons/p.plist --app-icon AppIcon \
