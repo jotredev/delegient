@@ -20,7 +20,7 @@ import { checkMacDmgLayout } from "./scripts/build-mac-dmg.mjs";
 // Default GitHub release target (production). Releases land on Untrivial-ai
 // (the org the repo was transferred to in July 2026; AgentWrapper and aoagents
 // are prior homes). Builds cut by CI must NOT rely on this fallback: the
-// workflows set AO_RELEASE_REPO to the repo they run in, and build-artifacts.yml
+// workflows set DELEGIENT_RELEASE_REPO to the repo they run in, and build-artifacts.yml
 // asserts the baked app-update.yml matches it, so a future org/repo rename
 // fails the build instead of stranding the fleet on a redirect (#3523).
 const DEFAULT_RELEASE_REPO = "Untrivial-ai/agent-orchestrator";
@@ -167,7 +167,7 @@ export function macSignOptionsForFile(filePath: string): { entitlements?: string
 	return machoHasX86_64Slice(filePath) ? { entitlements: ACP_RUNTIME_NODE_ENTITLEMENTS } : {};
 }
 
-// parseReleaseRepo turns an "owner/repo" string (from AO_RELEASE_REPO) into the
+// parseReleaseRepo turns an "owner/repo" string (from DELEGIENT_RELEASE_REPO) into the
 // publisher-github { owner, name } shape, falling back to the production default
 // when unset or malformed.
 function parseReleaseRepo(value: string | undefined): { owner: string; name: string } {
@@ -233,7 +233,7 @@ const config: ForgeConfig = {
 		//  - CI: an App Store Connect API key. APPLE_API_KEY is a PATH to the .p8
 		//    (the workflow decodes APPLE_API_KEY_BASE64 to a temp file), plus the
 		//    key id + issuer uuid. Matches the proven local runbook creds.
-		//  - Local: AO_NOTARY_PROFILE, a notarytool keychain profile created with
+		//  - Local: DELEGIENT_NOTARY_PROFILE, a notarytool keychain profile created with
 		//    `notarytool store-credentials`. See ao-macos-signed-release runbook.
 		// Both are valid NotaryToolCredentials, so no cast is needed.
 		osxSign: process.env.APPLE_SIGNING_IDENTITY
@@ -244,8 +244,8 @@ const config: ForgeConfig = {
 			: process.env.CSC_LINK
 				? { optionsForFile: macSignOptionsForFile }
 				: undefined,
-		osxNotarize: process.env.AO_NOTARY_PROFILE
-			? { keychainProfile: process.env.AO_NOTARY_PROFILE }
+		osxNotarize: process.env.DELEGIENT_NOTARY_PROFILE
+			? { keychainProfile: process.env.DELEGIENT_NOTARY_PROFILE }
 			: process.env.APPLE_API_KEY
 				? {
 						appleApiKey: process.env.APPLE_API_KEY,
@@ -262,7 +262,7 @@ const config: ForgeConfig = {
 		// above, so it is copied into the bundle and SIGNED as part of the seal.
 		// Writing it after signing (a postPackage hook) adds an unsealed resource
 		// and macOS reports the app as "damaged". owner/repo are baked from
-		// AO_RELEASE_REPO at build time.
+		// DELEGIENT_RELEASE_REPO at build time.
 		prePackage: async (_forgeConfig, platform, arch) => {
 			await prepareNativeDependencies(platform as NodeJS.Platform, arch);
 			if (platform === "darwin") {
@@ -276,7 +276,7 @@ const config: ForgeConfig = {
 				if (dictationBuild.error) throw dictationBuild.error;
 				if (dictationBuild.status !== 0) throw new Error("macOS dictation helper build failed");
 			}
-			const { owner, name } = parseReleaseRepo(process.env.AO_RELEASE_REPO);
+			const { owner, name } = parseReleaseRepo(process.env.DELEGIENT_RELEASE_REPO);
 			const yml = [
 				"provider: github",
 				`owner: ${owner}`,
@@ -475,15 +475,15 @@ const config: ForgeConfig = {
 		{
 			name: "@electron-forge/publisher-github",
 			// Release target is build-time overridable so a fork run publishes to the
-			// fork without a source edit. AO_RELEASE_REPO is "owner/repo"; it defaults
+			// fork without a source edit. DELEGIENT_RELEASE_REPO is "owner/repo"; it defaults
 			// to the production target. The dev/test loop sets
-			// AO_RELEASE_REPO=harshitsinghbhandari/agent-orchestrator (spec §1.1, §8).
+			// DELEGIENT_RELEASE_REPO=harshitsinghbhandari/agent-orchestrator (spec §1.1, §8).
 			// Note: aoagents/agent-orchestrator and AgentWrapper/agent-orchestrator
 			// are prior homes and intentionally NOT the default; releases land on
 			// Untrivial-ai.
 			config: {
-				repository: parseReleaseRepo(process.env.AO_RELEASE_REPO),
-				prerelease: process.env.AO_RELEASE_PRERELEASE === "true",
+				repository: parseReleaseRepo(process.env.DELEGIENT_RELEASE_REPO),
+				prerelease: process.env.DELEGIENT_RELEASE_PRERELEASE === "true",
 				draft: false,
 				// Ask GitHub to compose the body from the PRs merged since the last
 				// release. Without it the publisher creates the release with an empty
