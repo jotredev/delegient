@@ -14,7 +14,7 @@ Read-only HogQL on 2026-07-29 against PostHog project `475752` found
 | 30 days | 2,667,927 | 2,553,297 | 150,586 |
 | 7 days | 1,167,224 | 1,151,190 | 45,710 |
 
-In the trailing 7-day window, legacy `ao hooks` alone produced 962,837
+In the trailing 7-day window, legacy `delegient hooks` alone produced 962,837
 `ao.cli.invoked` events and 947,731 CLI-channel `ao.app.active` events. Those
 events had `actor_type = null` and no `$process_person_profile = false`, which
 identifies them as old uncapped clients. Current builds emit bounded, anonymous
@@ -51,14 +51,14 @@ repeated whitespace collapsed. A routine command is one where
 `normalized_command_path` equals one of these paths, or starts with one of them
 followed by a space:
 
-- `ao hooks`
-- `ao session ls`
-- `ao session get`
-- `ao orchestrator ls`
-- `ao status`
-- `ao project ls`
-- `ao project get`
-- `ao pty-host`
+- `delegient hooks`
+- `delegient session ls`
+- `delegient session get`
+- `delegient orchestrator ls`
+- `delegient status`
+- `delegient project ls`
+- `delegient project get`
+- `delegient pty-host`
 
 1. Keep events with `telemetry_schema_version` 2 or 3 unless a rule below drops
    them (`ao.v2.*` from the previous release, the renamed events from the
@@ -97,11 +97,11 @@ Examples the ingestion rule should cover:
 
 | Event | Command path | Actor | Result |
 | --- | --- | --- | --- |
-| `ao.cli.invoked` | `ao hooks` | `agent` | Drop |
+| `ao.cli.invoked` | `delegient hooks` | `agent` | Drop |
 | `ao.cli.invoked` | `AO  HOOKS` | `user` | Drop |
-| `ao.cli.invoked` | `ao hooks claude-code post-tool-use` | `user` | Drop |
-| `ao.app.active` (`channel = cli`) | `ao session get sess-123` | `user` | Drop |
-| `ao.cli.invoked` | `ao spawn` | `user` | Keep |
+| `ao.cli.invoked` | `delegient hooks claude-code post-tool-use` | `user` | Drop |
+| `ao.app.active` (`channel = cli`) | `delegient session get sess-123` | `user` | Drop |
+| `ao.cli.invoked` | `delegient spawn` | `user` | Keep |
 | `ao.app.active` (`channel = renderer`) | n/a | `renderer` | Keep |
 
 When these project-side ingestion controls are enabled, the 7-day estimate is a
@@ -128,14 +128,14 @@ Successful background polling commands are not useful enough to justify
 billable PostHog volume. Do not track routine successful executions for
 internal/read-only commands such as:
 
-- `ao status`
-- `ao session ls`
-- `ao session get`
-- `ao project ls`
-- `ao project get`
-- `ao orchestrator ls`
-- `ao hooks`
-- `ao pty-host`
+- `delegient status`
+- `delegient session ls`
+- `delegient session get`
+- `delegient project ls`
+- `delegient project get`
+- `delegient orchestrator ls`
+- `delegient hooks`
+- `delegient pty-host`
 
 Keep meaningful failures, because they are reliability signal. A future
 failure-only event should use a separate name such as `ao.cli.failed`
@@ -143,7 +143,7 @@ instead of reusing `ao.cli.invoked`.
 
 Safe properties:
 
-- `command_path`, for example `ao session ls`
+- `command_path`, for example `delegient session ls`
 - `actor_type`, for example `renderer`, `user`, `agent`, or `system`
 - `error_category`, for example `daemon_unavailable`, `timeout`, or
   `backend_5xx`
@@ -247,7 +247,7 @@ inert rather than preventing AO from starting.
 The stronger standard pattern is to send telemetry through an AO-owned
 collection proxy instead of sending directly to PostHog:
 
-1. Ship future apps with `VITE_AO_POSTHOG_HOST` and
+1. Ship future apps with `VITE_DELEGIENT_POSTHOG_HOST` and
    `DELEGIENT_TELEMETRY_POSTHOG_HOST` pointing at an AO telemetry collector, not
    directly at `https://us.i.posthog.com`.
 2. Put edge rate limits in front of the collector:
@@ -320,23 +320,23 @@ WHERE NOT (
     channel = 'cli'
     AND (
         normalized_command_path IN (
-            'ao hooks',
-            'ao session ls',
-            'ao session get',
-            'ao orchestrator ls',
-            'ao status',
-            'ao project ls',
-            'ao project get',
-            'ao pty-host'
+            'delegient hooks',
+            'delegient session ls',
+            'delegient session get',
+            'delegient orchestrator ls',
+            'delegient status',
+            'delegient project ls',
+            'delegient project get',
+            'delegient pty-host'
         )
-        OR startsWith(normalized_command_path, 'ao hooks ')
-        OR startsWith(normalized_command_path, 'ao session ls ')
-        OR startsWith(normalized_command_path, 'ao session get ')
-        OR startsWith(normalized_command_path, 'ao orchestrator ls ')
-        OR startsWith(normalized_command_path, 'ao status ')
-        OR startsWith(normalized_command_path, 'ao project ls ')
-        OR startsWith(normalized_command_path, 'ao project get ')
-        OR startsWith(normalized_command_path, 'ao pty-host ')
+        OR startsWith(normalized_command_path, 'delegient hooks ')
+        OR startsWith(normalized_command_path, 'delegient session ls ')
+        OR startsWith(normalized_command_path, 'delegient session get ')
+        OR startsWith(normalized_command_path, 'delegient orchestrator ls ')
+        OR startsWith(normalized_command_path, 'delegient status ')
+        OR startsWith(normalized_command_path, 'delegient project ls ')
+        OR startsWith(normalized_command_path, 'delegient project get ')
+        OR startsWith(normalized_command_path, 'delegient pty-host ')
     )
 )
 GROUP BY day
@@ -399,5 +399,5 @@ If routine CLI commands still appear in `ao.cli.invoked`, `ao.cli.active`,
 CLI-channel `ao.app.active`, `ao.v2.cli.invoked`, or CLI-channel
 `ao.v2.app.active` after the rules are enabled, the drop rule is not broad
 enough. Check both exact and prefixed shapes
-such as `ao hooks`, `AO  HOOKS`, `ao hooks claude-code post-tool-use`, and
-`ao session get sess-123`.
+such as `delegient hooks`, `AO  HOOKS`, `delegient hooks claude-code post-tool-use`, and
+`delegient session get sess-123`.

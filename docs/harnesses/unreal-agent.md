@@ -37,7 +37,7 @@ to the selected provider.
 ## Run
 
 Choosing `unreal-agent` without explicit mode or approval overrides defaults the
-session to Chat with `bypass-permissions`, including for `ao spawn` and delegated
+session to Chat with `bypass-permissions`, including for `delegient spawn` and delegated
 tasks. AO refuses explicitly selected safer permission modes because Unreal
 v0.1.1 does not expose an interactive approval channel or a provider-enforced
 read-only sandbox.

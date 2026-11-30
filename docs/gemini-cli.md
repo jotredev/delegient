@@ -9,7 +9,7 @@ read or copy Gemini credentials.
 AO currently omits Homebrew as an install method because its formula trails the
 minimum supported Gemini CLI version.
 
-Choose `gemini` as a project's agent or pass `ao spawn --harness gemini`.
+Choose `gemini` as a project's agent or pass `delegient spawn --harness gemini`.
 The model field forwards a native Gemini model ID through `--model`.
 
 AO starts an interactive session with `--prompt-interactive`, records native

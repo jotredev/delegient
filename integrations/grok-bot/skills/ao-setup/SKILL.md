@@ -20,7 +20,7 @@ Open with one line: "Give me a few seconds to look for Orchestrator on your comp
 
 ### Probe
 ```sh
-f(){ <aoapi helper>; echo "ao=$(command -v ao >/dev/null && ao version 2>/dev/null | head -1 || echo missing)"
+f(){ <aoapi helper>; echo "delegient=$(command -v delegient >/dev/null && delegient version 2>/dev/null | head -1 || echo missing)"
   if [ "$(uname -s)" = Darwin ] && [ "$(command -v python3)" = /usr/bin/python3 ] && ! xcode-select -p >/dev/null 2>&1; then echo "python=missing"
   else echo "python=$(command -v python3 >/dev/null && python3 -c 'import sys;print("%d.%d"%sys.version_info[:2])' || echo missing)"; fi
   [ "$(uname -s)" = Darwin ] && A=$(find /Applications "$HOME/Applications" -maxdepth 1 -name '*Orchestrator*.app' 2>/dev/null | head -1) && echo "app=${A:-missing}"
@@ -40,7 +40,7 @@ Use the probe result for each computer. Install or open anything only after the 
 | `daemon=not running` and `app=<path>` | On yes, open it with `open "<path>"`, then "Wait for the app" |
 | `daemon=not running` on Linux | If Orchestrator.inc is installed, ask the user to open it and say **check again**. Otherwise give the download for the user's distribution: [AppImage](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.AppImage), [.deb](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.deb) or [.rpm](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.rpm). The user installs and opens it, then says **check again** |
 | `projects=` with nothing after it | Run "First run" |
-| `ao=missing` with projects listed | Everything works except starting a review, screenshots and automations, which use the `ao` CLI. Say so once |
+| `delegient=missing` with projects listed | Everything works except starting a review, screenshots and automations, which use the `delegient` CLI. Say so once |
 
 **check again** runs the probe on that computer again and goes on from its result.
 
@@ -130,7 +130,7 @@ Use this when Orchestrator runs on a computer that has no Grok Bot desktop app, 
 1. Ask for a short host name (letters, digits, `-`) and which connected computer to use as `via`. Default: the one the user's message came from.
 2. Tell the user, in one message:
    "On the host, open Orchestrator, go to remote access (Connect Mobile) and turn on network access. It shows an address and a pairing code. Send me the **address** here. You'll type the pairing code on <via> in a window I open, so it never passes through this chat."
-   On the host's own terminal, `ao remote-host enable` turns on the same network access, and `ao remote-host pair` shows the address and a pairing code. A code works once, within 10 minutes.
+   On the host's own terminal, `delegient remote-host enable` turns on the same network access, and `delegient remote-host pair` shows the address and a pairing code. A code works once, within 10 minutes.
 3. When the address arrives, check it looks like `http://<ip or name>:<port>`. Then, on `via`, write a one-time pairing window and open it. Replace `<name>` with the host name you checked and `<address>` with the address: run "Pairing window" below.
    Tell the user: "A Terminal window opened on <via>. Type the pairing code there and press Return."
    On Linux, `open` doesn't run `.command` files: write the same lines to `~/.ao-grok/add-<name>.sh` and ask the user to run `zsh ~/.ao-grok/add-<name>.sh` in a terminal on `via`.
