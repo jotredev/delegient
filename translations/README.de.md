@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../docs/assets/readme/logo.png" alt="Orchestrator.inc logo" width="96" height="96" />
+<img src="../frontend/assets/icon.png" alt="Delegient logo" width="96" height="96" />
 
-### Orchestrator.inc
+### Delegient
 
 <h4>Schluss mit dem Babysitten von Agenten. Echte Arbeit mergen.</h4>
 
@@ -10,30 +10,28 @@
   Betreibe eine ganze Flotte von Coding-Agenten und behalte Branches, Reviews und CI-Fehler trotzdem im Griff.
 </p>
 
-[![GitHub stars](https://img.shields.io/github/stars/OrchestratorInc/agent-orchestrator?style=flat&logo=github&color=1A9BF0)](https://github.com/OrchestratorInc/agent-orchestrator/stargazers)
-[![GitHub release](https://img.shields.io/github/v/release/OrchestratorInc/agent-orchestrator?style=flat&logo=github&color=1A9BF0)](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest)
-[![GitHub downloads](https://img.shields.io/github/downloads/OrchestratorInc/agent-orchestrator/total?style=flat&logo=github&color=1A9BF0)](https://github.com/OrchestratorInc/agent-orchestrator/releases)
+[![GitHub stars](https://img.shields.io/github/stars/jotredev/delegient?style=flat&logo=github&color=1A9BF0)](https://github.com/jotredev/delegient/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/jotredev/delegient?style=flat&logo=github&color=1A9BF0)](https://github.com/jotredev/delegient/releases/latest)
+[![GitHub downloads](https://img.shields.io/github/downloads/jotredev/delegient/total?style=flat&logo=github&color=1A9BF0)](https://github.com/jotredev/delegient/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-0B1A33?style=flat)](../LICENSE)
-[![X](https://img.shields.io/badge/@useOrchestrator-0B1A33?style=flat&logo=x&logoColor=white)](https://x.com/useOrchestrator)
-[![Discord](https://img.shields.io/badge/Discord-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.com/invite/UZv7JjxbwG)
 
 <br />
 
-[**Orchestrator.inc holen**](https://orchestrator.inc) &nbsp;&bull;&nbsp; [Dokumentation](https://docs.orchestrator.inc) &nbsp;&bull;&nbsp; [Releases](https://github.com/OrchestratorInc/agent-orchestrator/releases) &nbsp;&bull;&nbsp; [Mitwirken](../CONTRIBUTING.md) &nbsp;&bull;&nbsp; [Discord](https://discord.com/invite/UZv7JjxbwG)
+[Releases](https://github.com/jotredev/delegient/releases) &nbsp;&bull;&nbsp; [Mitwirken](../CONTRIBUTING.md)
 
 [English](../README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · [한국어](README.ko.md) · [Español](README.es.md) · [Français](README.fr.md) · **Deutsch** · [Português (Brasil)](README.pt-BR.md)
 
 <br />
 
-<img src="../docs/assets/readme/hero.png" alt="Orchestrator.inc-Kanban mit Worker-Sessions, gruppiert nach ihrem Live-Status" width="100%" />
+<img src="../docs/assets/readme/hero.png" alt="Delegient-Kanban mit Worker-Sessions, gruppiert nach ihrem Live-Status" width="100%" />
 
 </div>
 
 <br />
 
-## Warum Orchestrator.inc
+## Warum Delegient
 
-Ein Coding-Agent kann eine Aufgabe erledigen. Mehrere parallel zu betreiben heißt: die Arbeit aufteilen, Branch-Konflikte vermeiden und jede Änderung durch CI, Review und Merge begleiten. Orchestrator.inc ist ein lokaler Desktop-Workspace genau dafür: Jede Aufgabe erhält einen eigenen Agenten, Branch und Worktree, und dein Code bleibt auf deinem Rechner.
+Ein Coding-Agent kann eine Aufgabe erledigen. Mehrere parallel zu betreiben heißt: die Arbeit aufteilen, Branch-Konflikte vermeiden und jede Änderung durch CI, Review und Merge begleiten. Delegient ist ein lokaler Desktop-Workspace genau dafür: Jede Aufgabe erhält einen eigenen Agenten, Branch und Worktree, und dein Code bleibt auf deinem Rechner.
 
 ## Funktionen
 
@@ -61,7 +59,7 @@ Wähle Agent und Modell pro Aufgabe und arbeite dann im strukturierten Chat oder
 
 #### Unterstützte Agenten
 
-Die Unterstützung für Worker, Chat und Reviewer unterscheidet sich je nach Agent; die aktuelle Übersicht steht in den [Einrichtungsanleitungen für Agenten](https://docs.orchestrator.inc/plugins/agents).
+Die Unterstützung für Worker, Chat und Reviewer unterscheidet sich je nach Agent; die aktuelle Übersicht steht in den Einrichtungsanleitungen für Agenten.
 
 <table>
   <tr valign="middle">
@@ -142,9 +140,9 @@ Die Unterstützung für Worker, Chat und Reviewer unterscheidet sich je nach Age
 
 <br />
 
-### Orchestrator for Mobile
+### Delegient for Mobile
 
-Steuere die Agenten auf deinem Desktop vom Smartphone aus. Installiere die App für [iPhone](https://apps.apple.com/app/ao-mobile/id6792552173) oder [Android](https://play.google.com/store/apps/details?id=aoagents.dev). Scanne den QR-Code unter **Settings → Mobile**, um sie mit deinem Desktop zu koppeln. Das funktioniert im heimischen WLAN und unterwegs.
+Steuere die Agenten auf deinem Desktop vom Smartphone aus. Installiere die App für iPhone oder Android. Scanne den QR-Code unter **Settings → Mobile**, um sie mit deinem Desktop zu koppeln. Das funktioniert im heimischen WLAN und unterwegs.
 
 - **Benachrichtigungen.** Eine Push-Nachricht meldet sich, wenn ein Agent eine Frage hat oder eine Freigabe braucht.
 - **Antworten.** Antworte im Chat, gib die Anfrage frei oder öffne das Terminal des Agenten.
@@ -161,28 +159,27 @@ Lass Worker in gehosteten Workspaces statt auf deinem Rechner laufen. Wähle **C
 - **Mitverfolgen.** Öffne Chat, Dateien und Terminal in der Desktop-App.
 - **Nichts auf deinem Rechner.** Code, Worktrees und Agenten liegen komplett in der Cloud.
 
-Die Einrichtung beschreibt der [Cloud-Leitfaden](https://docs.orchestrator.inc/guides/cloud).
+Die Einrichtung beschreibt der Cloud-Leitfaden.
 
 ## Installation
 
-Lade die App von [orchestrator.inc/download](https://orchestrator.inc/download/) oder aus den [GitHub Releases](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest) herunter. Die App aktualisiert sich selbst.
+Lade die App aus den [GitHub Releases](https://github.com/jotredev/delegient/releases/latest) herunter. Die App aktualisiert sich selbst.
 
 | Plattform | Download |
 | :-- | :-- |
-| **macOS** (Apple silicon) | [`Orchestrator-darwin-arm64.dmg`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/Orchestrator-darwin-arm64.dmg) |
-| **macOS** (Intel) | [`Orchestrator-darwin-x64.dmg`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/Orchestrator-darwin-x64.dmg) |
-| **Windows** | [`agent-orchestrator-win32-x64.exe`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-win32-x64.exe) |
-| **Linux** (AppImage) | [`agent-orchestrator-linux-x64.AppImage`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.AppImage) |
-| **Linux** (Debian/Ubuntu) | [`agent-orchestrator-linux-x64.deb`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.deb) |
-| **Linux** (Fedora/RHEL) | [`agent-orchestrator-linux-x64.rpm`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.rpm) |
+| **macOS** (Apple silicon) | [`Delegient-darwin-arm64.dmg`](https://github.com/jotredev/delegient/releases/latest/download/Delegient-darwin-arm64.dmg) |
+| **macOS** (Intel) | [`Delegient-darwin-x64.dmg`](https://github.com/jotredev/delegient/releases/latest/download/Delegient-darwin-x64.dmg) |
+| **Windows** | [`delegient-win32-x64.exe`](https://github.com/jotredev/delegient/releases/latest/download/delegient-win32-x64.exe) |
+| **Linux** (AppImage) | [`delegient-linux-x64.AppImage`](https://github.com/jotredev/delegient/releases/latest/download/delegient-linux-x64.AppImage) |
+| **Linux** (Debian/Ubuntu) | [`delegient-linux-x64.deb`](https://github.com/jotredev/delegient/releases/latest/download/delegient-linux-x64.deb) |
+| **Linux** (Fedora/RHEL) | [`delegient-linux-x64.rpm`](https://github.com/jotredev/delegient/releases/latest/download/delegient-linux-x64.rpm) |
 
-Öffne Orchestrator.inc und wähle das Repository aus, das es verwalten soll. Die Desktop-App führt den Daemon für dich aus, eine CLI ist daher nicht erforderlich. Im [Installationsleitfaden](https://docs.orchestrator.inc/installation) findest du Hinweise zur Einrichtung der Agenten-CLI und zur Fehlerbehebung.
+Öffne Delegient und wähle das Repository aus, das es verwalten soll. Die Desktop-App führt den Daemon für dich aus, eine CLI ist daher nicht erforderlich. Im Installationsleitfaden findest du Hinweise zur Einrichtung der Agenten-CLI und zur Fehlerbehebung.
 
 ## Dokumentation
 
 | Dokument | Hier beginnen, wenn du Folgendes brauchst |
 | :-- | :-- |
-| [Produktdokumentation](https://docs.orchestrator.inc) | Installation, Einrichtung von Agenten und tägliche Produktnutzung. |
 | [docs/documentation-map.md](../docs/documentation-map.md) | Welche Dokumente sich an Menschen richten, welche maschinenlesbare Verträge sind und welche bei Abweichungen Vorrang haben. |
 | [docs/architecture.md](../docs/architecture.md) | Backend-Mentalmodell, Lifecycle, Persistenz, CDC, Statusableitung und Daemon-Grenzen. |
 | [docs/backend-code-structure.md](../docs/backend-code-structure.md) | Paketverantwortung und Zuordnung der einzelnen Backend-Bereiche. |
@@ -192,33 +189,29 @@ Lade die App von [orchestrator.inc/download](https://orchestrator.inc/download/)
 
 ## Mitwirken
 
-Der [Entwicklungsleitfaden](../docs/development.md) erklärt Voraussetzungen, lokale Einrichtung und Testbefehle. Lies [CONTRIBUTING.md](../CONTRIBUTING.md), bevor du einen Pull Request öffnest, und nutze [GitHub Issues](https://github.com/OrchestratorInc/agent-orchestrator/issues) für Bugs und Funktionswünsche.
+Der [Entwicklungsleitfaden](../docs/development.md) erklärt Voraussetzungen, lokale Einrichtung und Testbefehle. Lies [CONTRIBUTING.md](../CONTRIBUTING.md), bevor du einen Pull Request öffnest, und nutze [GitHub Issues](https://github.com/jotredev/delegient/issues) für Bugs und Funktionswünsche.
 
 ### Einen Bug melden
 
-[Melde einen Bug](https://github.com/OrchestratorInc/agent-orchestrator/issues/new?template=bug_report.yml) über dein eigenes GitHub-Konto. Ein paar Sätze dazu, was du getan hast und was schiefgelaufen ist, reichen aus; Version, Betriebssystem und Schritte zur Reproduktion helfen, falls du sie hast.
+[Melde einen Bug](https://github.com/jotredev/delegient/issues/new?template=bug_report.yml) über dein eigenes GitHub-Konto. Ein paar Sätze dazu, was du getan hast und was schiefgelaufen ist, reichen aus; Version, Betriebssystem und Schritte zur Reproduktion helfen, falls du sie hast.
 
 Ein lokaler Coding-Agent kann mit dem [Bug-Triage-Skill](../.agents/skills/bug-triage/SKILL.md) beim Sammeln von Belegen helfen; lege seine Logs und Notizen in Anhängen ab und prüfe den Entwurf, bevor du ihn selbst einreichst. Bitte lass keinen Bot Issues für dich einreichen.
 
-Wenn du Hilfe beim Beschreiben eines Problems brauchst, komm in den [Bug-Triage-Kanal auf Discord](https://discord.com/channels/1476302178913357958/1491735678156013588). Weitere Hinweise findest du in den [Beitragsrichtlinien](../CONTRIBUTING.md#bugs-and-features).
-
-## Community
-
-Komm auf unseren [Discord](https://discord.com/invite/UZv7JjxbwG), wenn du Hilfe suchst oder dich mit anderen Mitwirkenden austauschen möchtest, folge [@useOrchestrator](https://x.com/useOrchestrator) für Neuigkeiten oder starte eine Diskussion in den [GitHub Issues](https://github.com/OrchestratorInc/agent-orchestrator/issues).
-
 ## Sternverlauf
 
-<a href="https://www.star-history.com/#OrchestratorInc/agent-orchestrator&Date">
+<a href="https://www.star-history.com/#jotredev/delegient&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=OrchestratorInc/agent-orchestrator&type=Date&theme=dark" />
-    <img src="https://api.star-history.com/svg?repos=OrchestratorInc/agent-orchestrator&type=Date" alt="Diagramm des Sternverlaufs für OrchestratorInc/agent-orchestrator" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=jotredev/delegient&type=Date&theme=dark" />
+    <img src="https://api.star-history.com/svg?repos=jotredev/delegient&type=Date" alt="Diagramm des Sternverlaufs für jotredev/delegient" width="100%" />
   </picture>
 </a>
 
 ## Produkttelemetrie
 
-Orchestrator.inc erfasst begrenzte Nutzungs- und Zuverlässigkeitstelemetrie, niemals deinen Code, deine Prompts, Agenten-Konversationen oder Zugangsdaten. Sie umfasst eine Installations-ID und deinen GitHub-Benutzernamen; wenn du dich bei AO Cloud anmeldest, zusätzlich deine AO-Cloud-Benutzer-ID und die E-Mail-Adresse dieses Kontos, einmalig als PostHog-Personeneigenschaft gesetzt (niemals aus der Git-Konfiguration gelesen). Unter Settings > General > Privacy > Share usage analytics schaltest du alles ab, für Desktop, Daemon und ein gekoppeltes Smartphone. [Genau nachlesen, was wir erfassen und wie du widersprichst](../docs/telemetry.md).
+Delegient erfasst begrenzte Nutzungs- und Zuverlässigkeitstelemetrie, niemals deinen Code, deine Prompts, Agenten-Konversationen oder Zugangsdaten. Sie umfasst eine Installations-ID und deinen GitHub-Benutzernamen; wenn du dich bei AO Cloud anmeldest, zusätzlich deine AO-Cloud-Benutzer-ID und die E-Mail-Adresse dieses Kontos, einmalig als PostHog-Personeneigenschaft gesetzt (niemals aus der Git-Konfiguration gelesen). Unter Settings > General > Privacy > Share usage analytics schaltest du alles ab, für Desktop, Daemon und ein gekoppeltes Smartphone. [Genau nachlesen, was wir erfassen und wie du widersprichst](../docs/telemetry.md).
 
 ## Lizenz
 
-Orchestrator.inc steht unter der [Apache License 2.0](../LICENSE) zur Verfügung.
+Delegient steht unter der [Apache License 2.0](../LICENSE) zur Verfügung.
+
+Fork von [Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator) (OrchestratorInc), lizenziert unter Apache-2.0.

@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="../docs/assets/readme/logo.png" alt="Orchestrator.inc logo" width="96" height="96" />
+<img src="../frontend/assets/icon.png" alt="Delegient logo" width="96" height="96" />
 
-### Orchestrator.inc
+### Delegient
 
 <h4>에이전트를 일일이 돌보지 마세요. 실제 작업을 머지하세요.</h4>
 
@@ -10,30 +10,28 @@
   브랜치, 리뷰, CI 실패를 관리 가능한 상태로 유지하면서 여러 코딩 에이전트를 함께 실행하세요.
 </p>
 
-[![GitHub stars](https://img.shields.io/github/stars/OrchestratorInc/agent-orchestrator?style=flat&logo=github&color=1A9BF0)](https://github.com/OrchestratorInc/agent-orchestrator/stargazers)
-[![GitHub release](https://img.shields.io/github/v/release/OrchestratorInc/agent-orchestrator?style=flat&logo=github&color=1A9BF0)](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest)
-[![GitHub downloads](https://img.shields.io/github/downloads/OrchestratorInc/agent-orchestrator/total?style=flat&logo=github&color=1A9BF0)](https://github.com/OrchestratorInc/agent-orchestrator/releases)
+[![GitHub stars](https://img.shields.io/github/stars/jotredev/delegient?style=flat&logo=github&color=1A9BF0)](https://github.com/jotredev/delegient/stargazers)
+[![GitHub release](https://img.shields.io/github/v/release/jotredev/delegient?style=flat&logo=github&color=1A9BF0)](https://github.com/jotredev/delegient/releases/latest)
+[![GitHub downloads](https://img.shields.io/github/downloads/jotredev/delegient/total?style=flat&logo=github&color=1A9BF0)](https://github.com/jotredev/delegient/releases)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-0B1A33?style=flat)](../LICENSE)
-[![X](https://img.shields.io/badge/@useOrchestrator-0B1A33?style=flat&logo=x&logoColor=white)](https://x.com/useOrchestrator)
-[![Discord](https://img.shields.io/badge/Discord-5865F2?style=flat&logo=discord&logoColor=white)](https://discord.com/invite/UZv7JjxbwG)
 
 <br />
 
-[**Orchestrator.inc 받기**](https://orchestrator.inc) &nbsp;&bull;&nbsp; [문서](https://docs.orchestrator.inc) &nbsp;&bull;&nbsp; [릴리스](https://github.com/OrchestratorInc/agent-orchestrator/releases) &nbsp;&bull;&nbsp; [기여하기](../CONTRIBUTING.md) &nbsp;&bull;&nbsp; [Discord](https://discord.com/invite/UZv7JjxbwG)
+[릴리스](https://github.com/jotredev/delegient/releases) &nbsp;&bull;&nbsp; [기여하기](../CONTRIBUTING.md)
 
 [English](../README.md) · [简体中文](README.zh-CN.md) · [日本語](README.ja.md) · **한국어** · [Español](README.es.md) · [Français](README.fr.md) · [Deutsch](README.de.md) · [Português (Brasil)](README.pt-BR.md)
 
 <br />
 
-<img src="../docs/assets/readme/hero.png" alt="워커 세션을 실시간 상태별로 보여주는 Orchestrator.inc Kanban" width="100%" />
+<img src="../docs/assets/readme/hero.png" alt="워커 세션을 실시간 상태별로 보여주는 Delegient Kanban" width="100%" />
 
 </div>
 
 <br />
 
-## 왜 Orchestrator.inc인가
+## 왜 Delegient인가
 
-코딩 에이전트 하나는 작업 하나를 처리할 수 있습니다. 여러 에이전트를 실행하려면 작업을 나누고, 브랜치 충돌을 막고, 모든 변경 사항을 CI, 리뷰, 머지까지 추적해야 합니다. Orchestrator.inc는 이를 위한 로컬 데스크톱 워크스페이스입니다. 모든 작업은 전용 에이전트, 브랜치, worktree를 가지며, 코드는 내 컴퓨터를 벗어나지 않습니다.
+코딩 에이전트 하나는 작업 하나를 처리할 수 있습니다. 여러 에이전트를 실행하려면 작업을 나누고, 브랜치 충돌을 막고, 모든 변경 사항을 CI, 리뷰, 머지까지 추적해야 합니다. Delegient는 이를 위한 로컬 데스크톱 워크스페이스입니다. 모든 작업은 전용 에이전트, 브랜치, worktree를 가지며, 코드는 내 컴퓨터를 벗어나지 않습니다.
 
 ## 기능
 
@@ -61,7 +59,7 @@
 
 #### 지원 에이전트
 
-워커, Chat, 리뷰어 지원 여부는 에이전트마다 다릅니다. 최신 지원 현황은 [에이전트 설정 가이드](https://docs.orchestrator.inc/plugins/agents)를 확인하세요.
+워커, Chat, 리뷰어 지원 여부는 에이전트마다 다릅니다. 최신 지원 현황은 에이전트 설정 가이드를 확인하세요.
 
 <table>
   <tr valign="middle">
@@ -142,9 +140,9 @@
 
 <br />
 
-### Orchestrator for Mobile
+### Delegient for Mobile
 
-데스크톱에서 실행 중인 에이전트를 휴대폰으로 제어하세요. [iPhone](https://apps.apple.com/app/ao-mobile/id6792552173) 또는 [Android](https://play.google.com/store/apps/details?id=aoagents.dev)용 앱을 설치하세요. **Settings → Mobile**의 QR 코드를 스캔해 데스크톱과 페어링하세요. 집 Wi-Fi에서도, 외부에서도 작동합니다.
+데스크톱에서 실행 중인 에이전트를 휴대폰으로 제어하세요. iPhone 또는 Android용 앱을 설치하세요. **Settings → Mobile**의 QR 코드를 스캔해 데스크톱과 페어링하세요. 집 Wi-Fi에서도, 외부에서도 작동합니다.
 
 - **알림 받기.** 에이전트에게 질문이 있거나 승인이 필요하면 푸시 알림이 옵니다.
 - **답하기.** 채팅으로 답하거나, 요청을 승인하거나, 에이전트의 터미널을 여세요.
@@ -161,28 +159,27 @@
 - **진행 상황 확인.** 데스크톱 앱에서 채팅, 파일, 터미널을 여세요.
 - **내 컴퓨터에는 아무것도 없음.** 코드, 워크트리, 에이전트가 모두 클라우드에 있습니다.
 
-설정 방법은 [Cloud 가이드](https://docs.orchestrator.inc/guides/cloud)를 참고하세요.
+설정 방법은 Cloud 가이드를 참고하세요.
 
 ## 설치
 
-[orchestrator.inc/download](https://orchestrator.inc/download/) 또는 [GitHub Releases](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest)에서 다운로드하세요. 앱은 자동으로 업데이트됩니다.
+[GitHub Releases](https://github.com/jotredev/delegient/releases/latest)에서 다운로드하세요. 앱은 자동으로 업데이트됩니다.
 
 | 플랫폼 | 다운로드 |
 | :-- | :-- |
-| **macOS** (Apple silicon) | [`Orchestrator-darwin-arm64.dmg`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/Orchestrator-darwin-arm64.dmg) |
-| **macOS** (Intel) | [`Orchestrator-darwin-x64.dmg`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/Orchestrator-darwin-x64.dmg) |
-| **Windows** | [`agent-orchestrator-win32-x64.exe`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-win32-x64.exe) |
-| **Linux** (AppImage) | [`agent-orchestrator-linux-x64.AppImage`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.AppImage) |
-| **Linux** (Debian/Ubuntu) | [`agent-orchestrator-linux-x64.deb`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.deb) |
-| **Linux** (Fedora/RHEL) | [`agent-orchestrator-linux-x64.rpm`](https://github.com/OrchestratorInc/agent-orchestrator/releases/latest/download/agent-orchestrator-linux-x64.rpm) |
+| **macOS** (Apple silicon) | [`Delegient-darwin-arm64.dmg`](https://github.com/jotredev/delegient/releases/latest/download/Delegient-darwin-arm64.dmg) |
+| **macOS** (Intel) | [`Delegient-darwin-x64.dmg`](https://github.com/jotredev/delegient/releases/latest/download/Delegient-darwin-x64.dmg) |
+| **Windows** | [`delegient-win32-x64.exe`](https://github.com/jotredev/delegient/releases/latest/download/delegient-win32-x64.exe) |
+| **Linux** (AppImage) | [`delegient-linux-x64.AppImage`](https://github.com/jotredev/delegient/releases/latest/download/delegient-linux-x64.AppImage) |
+| **Linux** (Debian/Ubuntu) | [`delegient-linux-x64.deb`](https://github.com/jotredev/delegient/releases/latest/download/delegient-linux-x64.deb) |
+| **Linux** (Fedora/RHEL) | [`delegient-linux-x64.rpm`](https://github.com/jotredev/delegient/releases/latest/download/delegient-linux-x64.rpm) |
 
-Orchestrator.inc를 열고 관리할 저장소를 지정하세요. 데스크톱 앱이 데몬을 실행하므로 CLI는 필요하지 않습니다. 에이전트 CLI 설정 및 문제 해결은 [설치 가이드](https://docs.orchestrator.inc/installation)를 참고하세요.
+Delegient를 열고 관리할 저장소를 지정하세요. 데스크톱 앱이 데몬을 실행하므로 CLI는 필요하지 않습니다. 에이전트 CLI 설정 및 문제 해결은 설치 가이드를 참고하세요.
 
 ## 문서
 
 | 문서 | 다음 정보가 필요할 때 |
 | :-- | :-- |
-| [제품 문서](https://docs.orchestrator.inc) | 설치, 에이전트 설정, 일상적인 제품 사용법. |
 | [docs/documentation-map.md](../docs/documentation-map.md) | 어떤 문서가 사람을 위한 것이고 어떤 문서가 기계 판독용 계약인지, 내용이 어긋날 때 어느 쪽이 우선하는지. |
 | [docs/architecture.md](../docs/architecture.md) | 백엔드 멘탈 모델, 라이프사이클, 영속성, CDC, 상태 도출, 데몬 경계. |
 | [docs/backend-code-structure.md](../docs/backend-code-structure.md) | 패키지 소유권과 각 백엔드 관심사가 속하는 위치. |
@@ -192,33 +189,29 @@ Orchestrator.inc를 열고 관리할 저장소를 지정하세요. 데스크톱 
 
 ## 기여하기
 
-사전 요구 사항, 로컬 설정, 테스트 명령은 [개발 가이드](../docs/development.md)부터 확인하세요. 풀 리퀘스트를 열기 전에 [CONTRIBUTING.md](../CONTRIBUTING.md)를 읽고, 버그와 기능 요청에는 [GitHub Issues](https://github.com/OrchestratorInc/agent-orchestrator/issues)를 사용하세요.
+사전 요구 사항, 로컬 설정, 테스트 명령은 [개발 가이드](../docs/development.md)부터 확인하세요. 풀 리퀘스트를 열기 전에 [CONTRIBUTING.md](../CONTRIBUTING.md)를 읽고, 버그와 기능 요청에는 [GitHub Issues](https://github.com/jotredev/delegient/issues)를 사용하세요.
 
 ### 버그 신고
 
-본인의 GitHub 계정으로 [버그 신고를 여세요](https://github.com/OrchestratorInc/agent-orchestrator/issues/new?template=bug_report.yml). 무엇을 했고 어떤 문제가 발생했는지 몇 문장이면 충분합니다. 버전, 운영체제, 재현 단계가 있다면 도움이 됩니다.
+본인의 GitHub 계정으로 [버그 신고를 여세요](https://github.com/jotredev/delegient/issues/new?template=bug_report.yml). 무엇을 했고 어떤 문제가 발생했는지 몇 문장이면 충분합니다. 버전, 운영체제, 재현 단계가 있다면 도움이 됩니다.
 
 로컬 코딩 에이전트는 [bug-triage skill](../.agents/skills/bug-triage/SKILL.md)로 증거 수집을 도울 수 있습니다. 에이전트의 로그와 메모는 첨부 파일로 제공하고, 직접 제출하기 전에 초안을 검토하세요. 봇에게 대신 이슈를 등록하게 하지 마세요.
 
-문제 설명에 도움이 필요하면 [Discord bug-triaging 채널](https://discord.com/channels/1476302178913357958/1491735678156013588)에 참여하세요. 자세한 내용은 [기여 가이드](../CONTRIBUTING.md#bugs-and-features)를 참고하세요.
-
-## 커뮤니티
-
-도움 및 기여자 논의를 위해 [Discord](https://discord.com/invite/UZv7JjxbwG)에 참여하고, 업데이트를 보려면 [@useOrchestrator](https://x.com/useOrchestrator)를 팔로우하세요. [GitHub Issues](https://github.com/OrchestratorInc/agent-orchestrator/issues)에서 대화를 시작할 수도 있습니다.
-
 ## Star 기록
 
-<a href="https://www.star-history.com/#OrchestratorInc/agent-orchestrator&Date">
+<a href="https://www.star-history.com/#jotredev/delegient&Date">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=OrchestratorInc/agent-orchestrator&type=Date&theme=dark" />
-    <img src="https://api.star-history.com/svg?repos=OrchestratorInc/agent-orchestrator&type=Date" alt="OrchestratorInc/agent-orchestrator의 Star 기록 차트" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=jotredev/delegient&type=Date&theme=dark" />
+    <img src="https://api.star-history.com/svg?repos=jotredev/delegient&type=Date" alt="jotredev/delegient의 Star 기록 차트" width="100%" />
   </picture>
 </a>
 
 ## 제품 텔레메트리
 
-Orchestrator.inc는 제한된 사용 및 안정성 텔레메트리를 수집하며, 코드, 프롬프트, 에이전트 대화, 자격 증명은 절대 수집하지 않습니다. 여기에는 설치 ID와 GitHub 사용자 이름이 포함됩니다. AO Cloud에 로그인하면 AO Cloud 사용자 ID와 해당 계정의 이메일 주소도 포함되며, 이는 PostHog person 속성으로 한 번 설정됩니다(git config에서 읽지 않음). Settings > General > Privacy > Share usage analytics에서 모두 끌 수 있으며, 이 설정은 데스크톱, 데몬, 페어링된 휴대폰에 모두 적용됩니다. [수집 항목과 옵트아웃 방법 자세히 보기](../docs/telemetry.md).
+Delegient는 제한된 사용 및 안정성 텔레메트리를 수집하며, 코드, 프롬프트, 에이전트 대화, 자격 증명은 절대 수집하지 않습니다. 여기에는 설치 ID와 GitHub 사용자 이름이 포함됩니다. AO Cloud에 로그인하면 AO Cloud 사용자 ID와 해당 계정의 이메일 주소도 포함되며, 이는 PostHog person 속성으로 한 번 설정됩니다(git config에서 읽지 않음). Settings > General > Privacy > Share usage analytics에서 모두 끌 수 있으며, 이 설정은 데스크톱, 데몬, 페어링된 휴대폰에 모두 적용됩니다. [수집 항목과 옵트아웃 방법 자세히 보기](../docs/telemetry.md).
 
 ## 라이선스
 
-Orchestrator.inc는 [Apache License 2.0](../LICENSE)에 따라 제공됩니다.
+Delegient는 [Apache License 2.0](../LICENSE)에 따라 제공됩니다.
+
+[Agent Orchestrator](https://github.com/OrchestratorInc/agent-orchestrator)(OrchestratorInc)의 포크이며, 라이선스는 Apache-2.0입니다.

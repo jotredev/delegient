@@ -23,5 +23,3 @@ cp /tmp/delegient-icons/c/Assets.car ../../../frontend/assets/Assets.car
 cp -R /tmp/delegient-icons/AppIcon.icon/. AppIcon.icon/
 (cd AppIcon.icon && shasum -a 256 icon.json Assets/delegient.png) > ../../../frontend/assets/Assets.car.sha256
 ```
-
-Nota: `scripts/generate-brand-assets.swift` sigue generando los iconos antiguos (Ruto); no lo ejecutes sobre estos ficheros.
