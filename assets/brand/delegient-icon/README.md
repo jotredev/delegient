@@ -1,6 +1,6 @@
 # Icono de Delegient
 
-Robot director de orquesta con tres robots agentes sobre un cuadrado gris grafito.
+Logo de Delegient (robot director con los colores de sus tres agentes) sobre un cuadrado grafito. `make-source.py` dibuja `source.png`; `robot-3d.png` es el icono 3D anterior.
 
 - `source.png`: imagen retocada 1024x1024 (incluye su propio cuadrado oscuro y un fondo claro exterior que se elimina al generar).
 - `AppIcon.icon/`: bundle de Icon Composer con el arte a sangre (cuadrado sin redondear, sin alfa) para `Assets.car`; macOS 26 aplica su propia máscara.
