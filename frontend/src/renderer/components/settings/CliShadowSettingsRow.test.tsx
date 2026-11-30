@@ -8,19 +8,19 @@ type Shadowed = Extract<CliShadowStatus, { kind: "shadowed" }>;
 
 const shadowed: Shadowed = {
 	kind: "shadowed",
-	shadowPath: "/Users/me/.local/bin/ao",
-	shadowTarget: "/Users/me/old/ao",
+	shadowPath: "/Users/me/.local/bin/delegient",
+	shadowTarget: "/Users/me/old/delegient",
 	shadowIdentity: "identity-1",
 	versionChecked: true,
 	shadowVersion: "0.13.0",
-	bundledPath: "/Applications/Delegient.app/Contents/Resources/daemon/ao",
+	bundledPath: "/Applications/Delegient.app/Contents/Resources/daemon/delegient",
 	bundledVersion: "0.14.8",
 	relation: "older",
 	fix: { kind: "replace", replaces: "link" },
 };
 
-const OLDER_TITLE = "Your terminal runs an older ao (v0.13.0)";
-const DIFFERENT_TITLE = "Your terminal runs a different ao";
+const OLDER_TITLE = "Your terminal runs an older delegient (v0.13.0)";
+const DIFFERENT_TITLE = "Your terminal runs a different delegient";
 
 function mockStatus(status: CliShadowStatus) {
 	return vi.spyOn(aoBridge.cliShadow, "inspect").mockResolvedValue(status);
@@ -28,14 +28,14 @@ function mockStatus(status: CliShadowStatus) {
 
 // The row's own button and the confirm dialog's share a label; the dialog's is last.
 function confirmReplace() {
-	const buttons = screen.getAllByRole("button", { name: "Use this app's ao" });
+	const buttons = screen.getAllByRole("button", { name: "Use this app's delegient" });
 	fireEvent.click(buttons[buttons.length - 1] as HTMLElement);
 }
 
 describe("CliShadowSettingsRow", () => {
 	afterEach(() => vi.restoreAllMocks());
 
-	it.each([["newer", "newer ao"], ["older", "older ao"], ["different", "different ao"]] as const)("shows a %s version", async (relation, text) => {
+	it.each([["newer", "newer delegient"], ["older", "older delegient"], ["different", "different delegient"]] as const)("shows a %s version", async (relation, text) => {
 		mockStatus({ ...shadowed, relation });
 		render(<CliShadowSettingsRow />);
 		expect(await screen.findByText(new RegExp(text))).toBeInTheDocument();
@@ -72,7 +72,7 @@ describe("CliShadowSettingsRow", () => {
 		render(<CliShadowSettingsRow />);
 		await screen.findByText(DIFFERENT_TITLE);
 		expect(inspect).toHaveBeenCalledWith(undefined);
-		fireEvent.click(screen.getByRole("button", { name: "Run ao version" }));
+		fireEvent.click(screen.getByRole("button", { name: "Run delegient version" }));
 		await waitFor(() => expect(inspect).toHaveBeenCalledWith("identity-1"));
 	});
 
@@ -82,8 +82,8 @@ describe("CliShadowSettingsRow", () => {
 		await screen.findByText(OLDER_TITLE);
 		const details = container.querySelector("details");
 		expect(details).not.toHaveAttribute("open");
-		expect(details).toHaveTextContent("/Users/me/.local/bin/ao");
-		expect(details).toHaveTextContent("/Applications/Delegient.app/Contents/Resources/daemon/ao");
+		expect(details).toHaveTextContent("/Users/me/.local/bin/delegient");
+		expect(details).toHaveTextContent("/Applications/Delegient.app/Contents/Resources/daemon/delegient");
 	});
 
 	it("only lets a path wrap after a slash", async () => {
@@ -91,8 +91,8 @@ describe("CliShadowSettingsRow", () => {
 		const { container } = render(<CliShadowSettingsRow />);
 		await screen.findByText(OLDER_TITLE);
 		const path = container.querySelector("dd span.font-mono");
-		expect([...(path?.children ?? [])].map((segment) => segment.textContent)).toEqual(["/", "Users/", "me/", ".local/", "bin/", "ao"]);
-		expect(path?.textContent).toBe("/Users/me/.local/bin/ao");
+		expect([...(path?.children ?? [])].map((segment) => segment.textContent)).toEqual(["/", "Users/", "me/", ".local/", "bin/", "delegient"]);
+		expect(path?.textContent).toBe("/Users/me/.local/bin/delegient");
 	});
 
 	it("reports a version it cannot order without calling it older", async () => {
@@ -113,14 +113,14 @@ describe("CliShadowSettingsRow", () => {
 		const inspect = mockStatus(shadowed);
 		const replace = vi.spyOn(aoBridge.cliShadow, "replace").mockResolvedValue({ ok: true });
 		render(<CliShadowSettingsRow />);
-		fireEvent.click(await screen.findByRole("button", { name: "Use this app's ao" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Use this app's delegient" }));
 		expect(replace).not.toHaveBeenCalled();
 		const dialog = await screen.findByRole("dialog");
-		expect(dialog).toHaveTextContent("/Users/me/.local/bin/ao");
+		expect(dialog).toHaveTextContent("/Users/me/.local/bin/delegient");
 
 		inspect.mockResolvedValue({ kind: "match" });
 		confirmReplace();
-		await waitFor(() => expect(replace).toHaveBeenCalledWith("/Users/me/.local/bin/ao", "/Users/me/old/ao", "identity-1"));
+		await waitFor(() => expect(replace).toHaveBeenCalledWith("/Users/me/.local/bin/delegient", "/Users/me/old/delegient", "identity-1"));
 		await waitFor(() => expect(screen.queryByText(/fish/)).not.toBeInTheDocument());
 	});
 
@@ -135,9 +135,9 @@ describe("CliShadowSettingsRow", () => {
 		vi.spyOn(aoBridge.cliShadow, "replace").mockResolvedValue({ ok: true });
 		render(<CliShadowSettingsRow />);
 		await screen.findByText(DIFFERENT_TITLE);
-		fireEvent.click(screen.getByRole("button", { name: "Run ao version" }));
+		fireEvent.click(screen.getByRole("button", { name: "Run delegient version" }));
 		await waitFor(() => expect(inspect).toHaveBeenCalledTimes(2));
-		fireEvent.click(screen.getByRole("button", { name: "Use this app's ao" }));
+		fireEvent.click(screen.getByRole("button", { name: "Use this app's delegient" }));
 		await screen.findByRole("dialog");
 		confirmReplace();
 		await waitFor(() => expect(screen.queryByText(/fish/)).not.toBeInTheDocument());
@@ -148,7 +148,7 @@ describe("CliShadowSettingsRow", () => {
 	it("warns that replacing a regular file cannot be undone", async () => {
 		mockStatus({ ...shadowed, fix: { kind: "replace", replaces: "file" } });
 		render(<CliShadowSettingsRow />);
-		fireEvent.click(await screen.findByRole("button", { name: "Use this app's ao" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Use this app's delegient" }));
 		expect(await screen.findByRole("dialog")).toHaveTextContent("can't be undone");
 	});
 
@@ -156,7 +156,7 @@ describe("CliShadowSettingsRow", () => {
 		mockStatus(shadowed);
 		vi.spyOn(aoBridge.cliShadow, "replace").mockResolvedValue({ ok: false, code: "changed", message: "It changed." });
 		render(<CliShadowSettingsRow />);
-		fireEvent.click(await screen.findByRole("button", { name: "Use this app's ao" }));
+		fireEvent.click(await screen.findByRole("button", { name: "Use this app's delegient" }));
 		await screen.findByRole("dialog");
 		confirmReplace();
 		expect(await screen.findByText("It changed.")).toBeInTheDocument();
@@ -168,7 +168,7 @@ describe("CliShadowSettingsRow", () => {
 		const writeText = vi.spyOn(aoBridge.clipboard, "writeText").mockResolvedValue(undefined);
 		const { container } = render(<CliShadowSettingsRow />);
 		await screen.findByText(OLDER_TITLE);
-		expect(screen.queryByRole("button", { name: "Use this app's ao" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("button", { name: "Use this app's delegient" })).not.toBeInTheDocument();
 		expect(container.querySelector("details")).toHaveTextContent("brew uninstall ao");
 		fireEvent.click(screen.getByRole("button", { name: /Show in (Finder|folder)/ }));
 		expect(reveal).toHaveBeenCalled();

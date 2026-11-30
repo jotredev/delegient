@@ -17,8 +17,8 @@ export type ReportProblemDiagnostics = {
 };
 
 // Sent as an agent instruction, so it stays in English in every locale. A session's
-// PATH is pinned to its daemon's own ao, so this reaches the right install.
-export const REPORT_PROBLEM_PROMPT = "Use the bug-triage skill to help me report a problem with Delegient. Run `ao triage --no-launch`, then read the prompt file it prints and follow it.";
+// PATH is pinned to its daemon's own delegient, so this reaches the right install.
+export const REPORT_PROBLEM_PROMPT = "Use the bug-triage skill to help me report a problem with Delegient. Run `delegient triage --no-launch`, then read the prompt file it prints and follow it.";
 
 const REDACTED_LOCAL_PATH = "[redacted-local-path]";
 const REDACTED_LOCAL_URL = "[redacted-local-url]";
@@ -87,7 +87,7 @@ function openReportAgent() {
 
 /**
  * Every Report a problem entry point runs this: an agent when the daemon is
- * ready, otherwise `ao triage` in the OS terminal. Returns the text to show if
+ * ready, otherwise `delegient triage` in the OS terminal. Returns the text to show if
  * it failed.
  */
 export async function startProblemReport(daemonState: DaemonStatus["state"]): Promise<string | undefined> {

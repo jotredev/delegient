@@ -11,7 +11,7 @@ the machine tmux server.
 
 ## Standalone daemon and development
 
-Source runs resolve configured or system tmux when needed. macOS still validates tmux before terminal spawn; Linux native-host spawn bypasses that check, although `ao doctor` still probes it:
+Source runs resolve configured or system tmux when needed. macOS still validates tmux before terminal spawn; Linux native-host spawn bypasses that check, although `delegient doctor` still probes it:
 
 ```bash
 # macOS
@@ -21,7 +21,7 @@ brew install tmux
 sudo apt install tmux
 ```
 
-Then run `ao doctor`. It reports whether that Orchestrator process selected an explicitly
+Then run `delegient doctor`. It reports whether that Orchestrator process selected an explicitly
 configured, packaged, or system tmux. There is no `runtime: tmux` YAML setting.
 
 ## Desktop terminal

@@ -33,7 +33,7 @@ import { promisify } from "node:util";
 const run = promisify(execFile);
 const frontendDir = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
-// The bundle keeps its current name: `ao start`, the updater, stale-copy cleanup
+// The bundle keeps its current name: `delegient start`, the updater, stale-copy cleanup
 // and the repair installer look it up by this exact name.
 export const APP_NAME = "Delegient";
 export const APP_BUNDLE_NAME = `${APP_NAME}.app`;

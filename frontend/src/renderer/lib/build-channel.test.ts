@@ -36,7 +36,7 @@ describe("isTeamsEnabled", () => {
 	const NIGHTLY = "0.14.2-nightly.202611050300";
 	const STABLE = "0.14.1";
 
-	it("with VITE_AO_TEAMS unset: on in dev and nightly builds, off in stable ones", () => {
+	it("with VITE_DELEGIENT_TEAMS unset: on in dev and nightly builds, off in stable ones", () => {
 		expect(isTeamsEnabled(NIGHTLY, false, "")).toBe(true);
 		expect(isTeamsEnabled(STABLE, false, "")).toBe(false);
 		expect(isTeamsEnabled(STABLE, true, "")).toBe(true);
@@ -45,13 +45,13 @@ describe("isTeamsEnabled", () => {
 		expect(isTeamsEnabled(undefined, false, "")).toBe(false);
 	});
 
-	it("VITE_AO_TEAMS=on gives stable builds Teams", () => {
+	it("VITE_DELEGIENT_TEAMS=on gives stable builds Teams", () => {
 		expect(isTeamsEnabled(STABLE, false, "on")).toBe(true);
 		expect(isTeamsEnabled(undefined, false, "on")).toBe(true);
 		expect(isTeamsEnabled(NIGHTLY, false, "on")).toBe(true);
 	});
 
-	it("VITE_AO_TEAMS=off takes Teams from every build, dev and nightly too", () => {
+	it("VITE_DELEGIENT_TEAMS=off takes Teams from every build, dev and nightly too", () => {
 		expect(isTeamsEnabled(NIGHTLY, false, "off")).toBe(false);
 		expect(isTeamsEnabled(STABLE, true, "off")).toBe(false);
 		expect(isTeamsEnabled(STABLE, false, "off")).toBe(false);

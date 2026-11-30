@@ -32,11 +32,11 @@ describe("buildSessionSearchCommands", () => {
 	// resume-agent refuses a terminated session; ⌘↵ copies the command that works.
 	it("copies restore for a terminated session and resume-agent otherwise", () => {
 		const [terminated] = buildSessionSearchCommands([{ ...hit, sessionState: "terminated" }], "flaky");
-		expect(terminated?.secondaryAction).toEqual({ kind: "copy-resume-command", command: "ao session restore proj-1" });
+		expect(terminated?.secondaryAction).toEqual({ kind: "copy-resume-command", command: "delegient session restore proj-1" });
 		const [live] = buildSessionSearchCommands([{ ...hit, sessionState: "hibernated" }], "flaky");
-		expect(live?.secondaryAction).toEqual({ kind: "copy-resume-command", command: "ao session resume-agent proj-1" });
-		const [named] = buildSessionSearchCommands([{ ...hit, resumeCommand: "ao session restore proj-1" }], "flaky");
-		expect(named?.secondaryAction).toEqual({ kind: "copy-resume-command", command: "ao session restore proj-1" });
+		expect(live?.secondaryAction).toEqual({ kind: "copy-resume-command", command: "delegient session resume-agent proj-1" });
+		const [named] = buildSessionSearchCommands([{ ...hit, resumeCommand: "delegient session restore proj-1" }], "flaky");
+		expect(named?.secondaryAction).toEqual({ kind: "copy-resume-command", command: "delegient session restore proj-1" });
 	});
 
 	it("says how many of the session's messages matched", () => {

@@ -77,14 +77,14 @@ describe("a failed spawn", () => {
 	const activities: ConversationActivity[] = [
 		{
 			kind: "activity", id: "1", sequence: 1, revision: 1, activityKind: "auto_review", status: "completed",
-			summary: "ao spawn --project market-place --name 'background config snapshot'",
-			detail: { status: "approved", riskLevel: "medium", command: "ao spawn --project market-place --name 'background config snapshot'" },
+			summary: "delegient spawn --project market-place --name 'background config snapshot'",
+			detail: { status: "approved", riskLevel: "medium", command: "delegient spawn --project market-place --name 'background config snapshot'" },
 			createdAt: "",
 		},
 		{
 			kind: "activity", id: "2", sequence: 2, revision: 1, activityKind: "command", status: "failed",
-			summary: "ao spawn --project market-place --name 'background config snapshot'",
-			detail: { command: "ao spawn --project market-place --name 'background config snapshot'", exitCode: 1, output: reason },
+			summary: "delegient spawn --project market-place --name 'background config snapshot'",
+			detail: { command: "delegient spawn --project market-place --name 'background config snapshot'", exitCode: 1, output: reason },
 			createdAt: "",
 		},
 		action("3", "session.spawned", { operationId: "failed:req-1", error: reason }),
@@ -117,7 +117,7 @@ describe("a failed spawn", () => {
 	it("opens onto the daemon's reason when the call printed nothing", async () => {
 		const bare: ConversationActivity = {
 			kind: "activity", id: "2", sequence: 2, revision: 1, activityKind: "command", status: "failed",
-			summary: "ao spawn --project market-place --name 'background config snapshot'",
+			summary: "delegient spawn --project market-place --name 'background config snapshot'",
 			detail: { exitCode: 1 },
 			createdAt: "",
 		};
@@ -135,10 +135,10 @@ describe("a failed spawn", () => {
 		expect(row).toHaveAttribute("aria-expanded", "false");
 		expect(row.querySelector("svg.icon-chevron-right")).not.toHaveClass("rotate-90");
 		// Closed, only the row's one-line summary names it.
-		expect(screen.getAllByText("ao spawn --project market-place --name 'background config snapshot'")).toHaveLength(1);
+		expect(screen.getAllByText("delegient spawn --project market-place --name 'background config snapshot'")).toHaveLength(1);
 		await user.click(row);
 		expect(row).toHaveAttribute("aria-expanded", "true");
 		expect(row.querySelector("svg.icon-chevron-right")).toHaveClass("rotate-90");
-		expect(screen.getAllByText("ao spawn --project market-place --name 'background config snapshot'")).toHaveLength(2);
+		expect(screen.getAllByText("delegient spawn --project market-place --name 'background config snapshot'")).toHaveLength(2);
 	});
 });

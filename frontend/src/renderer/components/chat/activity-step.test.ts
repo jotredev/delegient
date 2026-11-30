@@ -291,54 +291,54 @@ describe("describeCommandStep", () => {
 
 describe("Orchestrator CLI", () => {
 	it("names ao commands for what they do, never as ao", () => {
-		expect(done("ao preview /data/artifacts/s-1/hello.html")).toBe("Previewed hello.html");
-		expect(done("ao browser console | grep -c 'Button clicked'")).toBe("Checked the browser console for Button clicked");
-		expect(done("ao browser console --json | python3 -c 'print(1)'")).toBe("Checked the browser console");
-		expect(done("ao browser console; rg TODO src | head")).toBe("Checked the browser console");
-		expect(done("ao browser tab new http://localhost:3000")).toBe("Opened http://localhost:3000");
-		expect(done("ao browser errors | head -20")).toBe("Checked the page for errors");
-		expect(done('ao browser act "Click me button" --expect-dom-change')).toBe("Interacted with the page");
-		expect(done("ao artifact add /data/artifacts/s-1/hello.html")).toBe("Saved deliverable hello.html");
-		expect(done('ao report --checkpoint --note "tests pass"')).toBe("Shared progress");
-		expect(done('ao report --done --note "shipped"')).toBe("Marked the task done");
-		expect(done("ao session claim-pr https://github.com/o/r/pull/12")).toBe("Took over PR #12");
-		expect(done("/Users/me/app/daemon/ao frobnicate")).toBe("Used Delegient");
-		expect(live("ao preview README.md")).toBe("Previewing README.md");
+		expect(done("delegient preview /data/artifacts/s-1/hello.html")).toBe("Previewed hello.html");
+		expect(done("delegient browser console | grep -c 'Button clicked'")).toBe("Checked the browser console for Button clicked");
+		expect(done("delegient browser console --json | python3 -c 'print(1)'")).toBe("Checked the browser console");
+		expect(done("delegient browser console; rg TODO src | head")).toBe("Checked the browser console");
+		expect(done("delegient browser tab new http://localhost:3000")).toBe("Opened http://localhost:3000");
+		expect(done("delegient browser errors | head -20")).toBe("Checked the page for errors");
+		expect(done('delegient browser act "Click me button" --expect-dom-change')).toBe("Interacted with the page");
+		expect(done("delegient artifact add /data/artifacts/s-1/hello.html")).toBe("Saved deliverable hello.html");
+		expect(done('delegient report --checkpoint --note "tests pass"')).toBe("Shared progress");
+		expect(done('delegient report --done --note "shipped"')).toBe("Marked the task done");
+		expect(done("delegient session claim-pr https://github.com/o/r/pull/12")).toBe("Took over PR #12");
+		expect(done("/Users/me/app/daemon/delegient frobnicate")).toBe("Used Delegient");
+		expect(live("delegient preview README.md")).toBe("Previewing README.md");
 	});
 
 	it("names a spawn for the agent it starts", () => {
-		const spawn = "ao spawn --project market-place --name 'background config snapshot' --prompt 'Read the config'";
+		const spawn = "delegient spawn --project market-place --name 'background config snapshot' --prompt 'Read the config'";
 		expect(done(spawn)).toBe("Started background config snapshot");
 		expect(live(spawn)).toBe("Starting background config snapshot");
-		expect(done("ao spawn --project market-place")).toBe("Started a session");
+		expect(done("delegient spawn --project market-place")).toBe("Started a session");
 	});
 
-	it("knows a spawn by `ao spawn` in a command's place, not by the words anywhere", () => {
-		expect(runsAOSpawn("ao spawn --project market-place --name 'snapshot'")).toBe(true);
-		expect(runsAOSpawn("cd /repo && DELEGIENT_DEBUG=1 ao spawn --name 'snapshot'")).toBe(true);
-		expect(runsAOSpawn("'/Users/me/.delegient/bin/ao' spawn --name 'snapshot'")).toBe(true);
-		expect(runsAOSpawn("\"/opt/ao tools/ao\" spawn")).toBe(true);
-		expect(runsAOSpawn("bash -lc 'ao spawn --name snapshot'")).toBe(true);
-		expect(runsAOSpawn("bash -lc 'cd /repo\nao spawn --name snapshot'")).toBe(true);
-		expect(runsAOSpawn("zsh -lc \"cd /repo\nexport DELEGIENT_DEBUG=1\nao spawn --name 'snapshot'\"")).toBe(true);
-		expect(runsAOSpawn("bash -lc 'cd /repo\ngrep -rn \"ao spawn\" docs/'")).toBe(false);
-		expect(runsAOSpawn("grep -rn 'ao spawn' docs/")).toBe(false);
-		expect(runsAOSpawn("echo \"run ao spawn later\"")).toBe(false);
-		expect(runsAOSpawn("ao send --session s-1 --message 'ao spawn failed'")).toBe(false);
-		expect(runsAOSpawn("ao spawned")).toBe(false);
+	it("knows a spawn by `delegient spawn` in a command's place, not by the words anywhere", () => {
+		expect(runsAOSpawn("delegient spawn --project market-place --name 'snapshot'")).toBe(true);
+		expect(runsAOSpawn("cd /repo && DELEGIENT_DEBUG=1 delegient spawn --name 'snapshot'")).toBe(true);
+		expect(runsAOSpawn("'/Users/me/.delegient/bin/delegient' spawn --name 'snapshot'")).toBe(true);
+		expect(runsAOSpawn("\"/opt/delegient tools/delegient\" spawn")).toBe(true);
+		expect(runsAOSpawn("bash -lc 'delegient spawn --name snapshot'")).toBe(true);
+		expect(runsAOSpawn("bash -lc 'cd /repo\ndelegient spawn --name snapshot'")).toBe(true);
+		expect(runsAOSpawn("zsh -lc \"cd /repo\nexport DELEGIENT_DEBUG=1\ndelegient spawn --name 'snapshot'\"")).toBe(true);
+		expect(runsAOSpawn("bash -lc 'cd /repo\ngrep -rn \"delegient spawn\" docs/'")).toBe(false);
+		expect(runsAOSpawn("grep -rn 'delegient spawn' docs/")).toBe(false);
+		expect(runsAOSpawn("echo \"run delegient spawn later\"")).toBe(false);
+		expect(runsAOSpawn("delegient send --session s-1 --message 'delegient spawn failed'")).toBe(false);
+		expect(runsAOSpawn("delegient spawned")).toBe(false);
 	});
 
 	it("names a chain of browser steps by the step that acts", () => {
-		expect(done('ao preview a.html && ao browser wait --load && ao browser act "Click me" ; ao browser console')).toBe(
+		expect(done('delegient preview a.html && delegient browser wait --load && delegient browser act "Click me" ; delegient browser console')).toBe(
 			"Interacted with the page",
 		);
 	});
 
-	it("treats reading Delegient's guides and ao --help as plumbing", () => {
+	it("treats reading Delegient's guides and delegient --help as plumbing", () => {
 		const guide = "/Users/me/.delegient/data/skills/using-ao/commands/preview.md";
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide}` } }))).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `sed -n 1,80p ${guide}` } }))).toBe(true);
-		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: "ao browser --help" } }))).toBe(true);
+		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: "delegient browser --help" } }))).toBe(true);
 		expect(isOrchestratorPlumbing(toolActivity("Read", "read", { file_path: "/Users/me/.delegient/data/skills/using-ao/SKILL.md" }))).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide} README.md` } }))).toBe(false);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide} notes` } }))).toBe(false);
@@ -349,14 +349,14 @@ describe("Orchestrator CLI", () => {
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cd /tmp && cat ${guide}` } }))).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `sed -e 'w copy.md' ${guide}` } }))).toBe(false);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `sed 'w copy.md' ${guide}` } }))).toBe(false);
-		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: "ao browser --help" }, status: "failed" }))).toBe(false);
+		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: "delegient browser --help" }, status: "failed" }))).toBe(false);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide}` }, status: "running" }))).toBe(true);
-		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: "ao preview README.md" } }))).toBe(false);
+		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: "delegient preview README.md" } }))).toBe(false);
 		expect(isOrchestratorPlumbing(toolActivity("Read", "read", { file_path: "/w/app/README.md" }))).toBe(false);
 	});
 
 	it("updates guide visibility when a command or its status changes", () => {
-		const activity = commandActivity({ detail: { command: "ao browser --help" } });
+		const activity = commandActivity({ detail: { command: "delegient browser --help" } });
 		expect(isOrchestratorPlumbing(activity)).toBe(true);
 		expect(isOrchestratorPlumbing(activity)).toBe(true);
 		for (const status of ["failed", "cancelled"] as const) {
@@ -365,10 +365,10 @@ describe("Orchestrator CLI", () => {
 		}
 		activity.status = "running";
 		expect(isOrchestratorPlumbing(activity)).toBe(true);
-		activity.detail = { command: "ao preview README.md" };
+		activity.detail = { command: "delegient preview README.md" };
 		expect(isOrchestratorPlumbing(activity)).toBe(false);
 		expect(isOrchestratorPlumbing(activity)).toBe(false);
-		activity.detail.command = "ao session --help";
+		activity.detail.command = "delegient session --help";
 		expect(isOrchestratorPlumbing(activity)).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ id: activity.id, detail: { command: "npm test" } }))).toBe(false);
 	});

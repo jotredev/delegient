@@ -6,8 +6,8 @@ description: Run Claude Code in Chat or Terminal UI, or import and continue an e
 Orchestrator resolves the `claude` executable from your machine and reuses its existing authentication. Install and sign in with Claude Code before refreshing the Orchestrator catalog.
 
 ```bash
-ao agent ls --refresh
-ao spawn --project my-app --name claude-task --agent claude-code --mode chat
+delegient agent ls --refresh
+delegient spawn --project my-app --name claude-task --agent claude-code --mode chat
 ```
 
 ## Import an existing session
@@ -23,4 +23,4 @@ See [Import existing sessions](/guides/import-sessions) for the import steps, hi
 
 Claude Code is one of the harnesses that can move between Chat and Terminal UI without changing the Orchestrator session or worktree. Idle sessions can switch directly; the desktop shows the supported finish/stop policy for a busy controller. Follow the switch dialog, including any draft or queued-message warning.
 
-Orchestrator installs its supported activity hook during workspace setup. Use `ao agent ls --refresh --json` for install/auth diagnostics rather than editing a plugin block.
+Orchestrator installs its supported activity hook during workspace setup. Use `delegient agent ls --refresh --json` for install/auth diagnostics rather than editing a plugin block.

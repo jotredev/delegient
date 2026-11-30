@@ -911,7 +911,7 @@ function prReviewCommand(
 		group: "prs",
 		title: t("command.reviewPr", { action: runLabel, number: pr.number }),
 		subtitle,
-		keywords: [...keywords, "review", "run review", "re-run review", "ao review"],
+		keywords: [...keywords, "review", "run review", "re-run review", "delegient review"],
 		searchOnly: true,
 		disabled,
 		disabledReason,
@@ -1273,7 +1273,7 @@ export function buildSessionSearchCommands(
 						secondaryAction: {
 							kind: "copy-resume-command" as const,
 							command: hit.resumeCommand
-								|| `ao session ${hit.sessionState === "terminated" ? "restore" : "resume-agent"} ${hit.sessionId}`,
+								|| `delegient session ${hit.sessionState === "terminated" ? "restore" : "resume-agent"} ${hit.sessionId}`,
 						},
 					}),
 			action: {

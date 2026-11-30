@@ -1,6 +1,6 @@
-// Answers one question for the desktop app: which ao does a shell outside AO
-// run? AO pins its own ao inside the sessions and terminals it starts, but it
-// cannot reach Terminal.app or an IDE terminal, and a stale ao cannot warn
+// Answers one question for the desktop app: which delegient does a shell outside AO
+// run? AO pins its own delegient inside the sessions and terminals it starts, but it
+// cannot reach Terminal.app or an IDE terminal, and a stale delegient cannot warn
 // about itself. Pure and dependency-injected so it stays testable under vitest.
 
 import { randomUUID } from "node:crypto";
@@ -8,7 +8,7 @@ import semver from "semver";
 import { cliLinkSupport, type CliLinkIo } from "./cli-link";
 
 // "different" means the versions cannot be ordered, such as a "dev" build or an
-// ao that did not answer.
+// delegient that did not answer.
 export type CliShadowRelation = "older" | "same" | "newer" | "different";
 
 export type CliShadowFix =
@@ -53,7 +53,7 @@ export type CliShadowRequest = {
 	bundledPath: string | undefined;
 	isPackaged: boolean;
 	appImage?: string;
-	// Explicit permission to run ao version, scoped to the file the user saw.
+	// Explicit permission to run delegient version, scoped to the file the user saw.
 	probeIdentity?: string;
 };
 
@@ -61,16 +61,16 @@ export type CliShadowReplaceResult =
 	| { ok: true }
 	| { ok: false; code: "changed" | "permission" | "version" | "io"; message: string };
 
-const CLI_NAME = "ao";
+const CLI_NAME = "delegient";
 
 // A dev build runs a daemon from its checkout and an isolated profile (its own
-// DELEGIENT_DATA_DIR or DELEGIENT_RUN_FILE) is a side-by-side instance, so the ao on PATH
+// DELEGIENT_DATA_DIR or DELEGIENT_RUN_FILE) is a side-by-side instance, so the delegient on PATH
 // differs from theirs by design. Only the user's real install can be shadowed.
 export function cliShadowEnabled(env: Record<string, string | undefined>, isPackaged: boolean): boolean {
 	return isPackaged && !env.DELEGIENT_DATA_DIR?.trim() && !env.DELEGIENT_RUN_FILE?.trim();
 }
 
-// `ao version` prints "0.14.9-nightly.1 commit abc built ...", and older or
+// `delegient version` prints "0.14.9-nightly.1 commit abc built ...", and older or
 // third-party builds may word it differently, so take the first valid token.
 function parseVersion(line: string): string | null {
 	for (const token of line.split(/\s+/)) {
@@ -153,7 +153,7 @@ export async function inspectCliShadow(io: CliShadowIo, request: CliShadowReques
 	return { kind: "absent" };
 }
 
-// Swaps the other ao for a symlink to the app's. The caller names what the user
+// Swaps the other delegient for a symlink to the app's. The caller names what the user
 // confirmed, and this re-checks it, so the renderer cannot aim the swap at any
 // other path and a file that changed behind the dialog is left alone. Renaming
 // over the path replaces a symlink itself, never the file it points to. Unlike

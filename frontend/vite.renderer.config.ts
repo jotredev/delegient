@@ -15,10 +15,10 @@ import { sentrySourceMaps } from "./vite.sentry";
 
 // Read once, when the renderer is built or served: a value that is neither
 // "on" nor "off" stops here instead of shipping a build that guessed.
-const TEAMS_FLAG = parseTeamsFlag(process.env.VITE_AO_TEAMS);
+const TEAMS_FLAG = parseTeamsFlag(process.env.VITE_DELEGIENT_TEAMS);
 
 const POSTHOG_ORIGINS = (() => {
-	const configured = process.env.VITE_AO_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
+	const configured = process.env.VITE_DELEGIENT_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
 	if (!configured) return [];
 	let url: URL;
 	try {
@@ -225,11 +225,11 @@ const sentry = sentrySourceMaps();
 
 export default defineConfig({
 	define: {
-		"import.meta.env.VITE_AO_GIT_BRANCH": JSON.stringify(DEV_BUILD_INFO.branch),
-		"import.meta.env.VITE_AO_GIT_COMMIT": JSON.stringify(DEV_BUILD_INFO.commit),
-		"import.meta.env.VITE_AO_GIT_WORKTREE": JSON.stringify(DEV_BUILD_INFO.worktree),
-		"import.meta.env.VITE_AO_GIT_DIRTY": JSON.stringify(String(DEV_BUILD_INFO.isDirty)),
-		"import.meta.env.VITE_AO_TEAMS": JSON.stringify(TEAMS_FLAG),
+		"import.meta.env.VITE_DELEGIENT_GIT_BRANCH": JSON.stringify(DEV_BUILD_INFO.branch),
+		"import.meta.env.VITE_DELEGIENT_GIT_COMMIT": JSON.stringify(DEV_BUILD_INFO.commit),
+		"import.meta.env.VITE_DELEGIENT_GIT_WORKTREE": JSON.stringify(DEV_BUILD_INFO.worktree),
+		"import.meta.env.VITE_DELEGIENT_GIT_DIRTY": JSON.stringify(String(DEV_BUILD_INFO.isDirty)),
+		"import.meta.env.VITE_DELEGIENT_TEAMS": JSON.stringify(TEAMS_FLAG),
 	},
 	// "@/" → the renderer root (src/renderer), the shadcn/ui import convention.
 	resolve: {

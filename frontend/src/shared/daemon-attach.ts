@@ -4,7 +4,7 @@
 //   1. the running.json handshake file (whatever the last daemon wrote), and
 //   2. a direct probe of the expected port, independent of the run-file.
 //
-// (2) is the defensive backstop for issue #367: a standalone `ao daemon` may be
+// (2) is the defensive backstop for issue #367: a standalone `delegient daemon` may be
 // serving the port while running.json is missing, stale, unparseable, names a
 // dead PID, or reports a PID that disagrees with /healthz. In every one of those
 // cases the run-file check yields null; without the port probe the supervisor

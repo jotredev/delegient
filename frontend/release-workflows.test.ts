@@ -197,12 +197,12 @@ run: |
     expect(host).toContain("github.event.pull_request.number || github.run_id");
   });
 
-  it("takes Teams for stable builds only from the VITE_AO_TEAMS repository variable", async () => {
+  it("takes Teams for stable builds only from the VITE_DELEGIENT_TEAMS repository variable", async () => {
     const contents = await readFile(artifactBuilder, "utf8");
 
-    expect(contents).toContain("VITE_AO_TEAMS: ${{ vars.VITE_AO_TEAMS }}");
+    expect(contents).toContain("VITE_DELEGIENT_TEAMS: ${{ vars.VITE_DELEGIENT_TEAMS }}");
     // Never forced on in the workflow itself: stable gets Teams only when
     // someone sets the variable.
-    expect(contents).not.toMatch(/VITE_AO_TEAMS:\s*["']?on\b/);
+    expect(contents).not.toMatch(/VITE_DELEGIENT_TEAMS:\s*["']?on\b/);
   });
 });

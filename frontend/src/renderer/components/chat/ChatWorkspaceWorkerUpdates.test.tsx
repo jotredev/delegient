@@ -79,9 +79,9 @@ describe("orchestrator worker updates", () => {
 		sessions: [{ id: "proj-288", workspaceId: "proj", title: "Audit usage", provider: "codex", kind: "worker", status: "idle", prs: [], ...overrides }],
 	}] as unknown as WorkspaceSummary[];
 	const spawnCommand = (id = "proj-288", status: ConversationActivity["status"] = "completed"): ConversationActivity => ({
-		...command("t1", 1, "ao spawn --project proj --name 'Audit usage'"),
+		...command("t1", 1, "delegient spawn --project proj --name 'Audit usage'"),
 		status,
-		detail: { command: "ao spawn --project proj --name 'Audit usage'", ...(status === "completed" ? { output: `spawned session ${id} "Audit usage" (idle)` } : {}) },
+		detail: { command: "delegient spawn --project proj --name 'Audit usage'", ...(status === "completed" ? { output: `spawned session ${id} "Audit usage" (idle)` } : {}) },
 	});
 	// The daemon files the spawn under the turn whose command ran it, as soon as the session exists.
 	const spawnRecord = (id = "proj-288", turnId: string | undefined = "t1", sequence = 12, status: ConversationActivity["status"] = "completed"): ConversationActivity => ({
@@ -186,7 +186,7 @@ describe("orchestrator worker updates", () => {
 
 	it("folds a turn's failed spawn into Worked for, as one failed step", async () => {
 		const reason = "The default account is signed out or now holds another login, and no other account is signed in.";
-		const cmd = "ao spawn --project proj --name 'background config snapshot'";
+		const cmd = "delegient spawn --project proj --name 'background config snapshot'";
 		const approval: ConversationActivity = {
 			kind: "activity", id: "t1-approval", turnId: "t1", sequence: 11, revision: 0, activityKind: "auto_review", status: "completed",
 			summary: cmd, detail: { status: "approved", riskLevel: "medium", command: cmd }, createdAt: at(1),
@@ -215,7 +215,7 @@ describe("orchestrator worker updates", () => {
 	});
 
 	it("keeps a failed spawn the daemon recorded nothing for under the fold, like any failed call", () => {
-		const cmd = "ao spawn --project proj --name 'background config snapshot'";
+		const cmd = "delegient spawn --project proj --name 'background config snapshot'";
 		const failedCall: ConversationActivity = {
 			kind: "activity", id: "t1-spawn", turnId: "t1", sequence: 12, revision: 0, activityKind: "command", status: "failed",
 			summary: cmd, detail: { command: cmd }, createdAt: at(1),
@@ -251,7 +251,7 @@ describe("orchestrator worker updates", () => {
 			report("t2", 3, "[done] [Audit usage](ao://sessions/proj/proj-288)\nFound 9 issues across 6 files."),
 			reply("t2", 4, "Noted."),
 		], vi.fn(), worker());
-		// The `ao spawn` output still names the worker, but nothing is left to wait on.
+		// The `delegient spawn` output still names the worker, but nothing is left to wait on.
 		expect(screen.queryByTestId("spawned-agents")).not.toBeInTheDocument();
 		expect(document.querySelector("div.mt-2\\.5:empty")).toBeNull();
 	});
@@ -269,7 +269,7 @@ describe("orchestrator worker updates", () => {
 			automation("t1", 1, "Check usage."), spawnRecord(), startedReply,
 			report("t2", 3, "[done] [Audit usage](ao://sessions/proj/proj-288)\nFound 9 issues across 6 files."),
 			reply("t2", 4, "Noted."),
-			automation("t3", 5, "Stop the audit."), command("t3", 5, "ao session kill proj-288"), terminated, { ...reply("t3", 5, "Stopped it."), sequence: 53 },
+			automation("t3", 5, "Stop the audit."), command("t3", 5, "delegient session kill proj-288"), terminated, { ...reply("t3", 5, "Stopped it."), sequence: 53 },
 		], vi.fn(), worker({ status: "terminated", isTerminated: true }));
 		expect(screen.queryByTestId("spawned-agent")).not.toBeInTheDocument();
 		await userEvent.click(screen.getAllByRole("button", { name: /^Worked for/ }).at(-1)!);
@@ -364,7 +364,7 @@ describe("orchestrator worker updates", () => {
 	it("keeps an answer that asks the user something as the full reply", () => {
 		renderOrchestrator([
 			report("t1", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
-			command("t1", 1, "ao session logs proj-286"),
+			command("t1", 1, "delegient session logs proj-286"),
 			reply("t1", 2, "Checked its logs.\n\nShould it load over the tunnel?"),
 		]);
 
@@ -394,7 +394,7 @@ describe("orchestrator worker updates", () => {
 	it("folds AO's task-naming prompt into a row that names the task it produced", async () => {
 		renderOrchestrator([
 			automation("t1", 1, "AO TASK TITLE UPDATE\nChoose a concise task title from the brief and run:\nao session rename proj-150 \"<title>\""),
-			command("t1", 1, 'ao session rename proj-150 "Chat Link Browser"'),
+			command("t1", 1, 'delegient session rename proj-150 "Chat Link Browser"'),
 			reply("t1", 2, "Renamed the worker task to **Chat Link Browser**."),
 		]);
 
@@ -435,7 +435,7 @@ describe("orchestrator worker updates", () => {
 		};
 		const carried = report("t-report", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?");
 		// Work before the steer, so the steer arrives mid-turn rather than with the prompt.
-		const items: ConversationItem[] = [prompt, { ...command("run", 1, "ao status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Both moved.")];
+		const items: ConversationItem[] = [prompt, { ...command("run", 1, "delegient status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Both moved.")];
 		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		queryClient.setQueryData(workspaceQueryKey, []);
 		render(
@@ -468,7 +468,7 @@ describe("orchestrator worker updates", () => {
 			summary: "Also check the docs.", createdAt: at(1), detail: { event: "steer", text: "Also check the docs." },
 		};
 		const carried = report("t-report", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?");
-		const items: ConversationItem[] = [prompt, { ...command("run", 1, "ao status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Both moved.")];
+		const items: ConversationItem[] = [prompt, { ...command("run", 1, "delegient status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Both moved.")];
 		renderSnapshot({
 			...chatFixtureEmpty, latestSequence: 22, items,
 			turns: [{ id: "run", state: "completed", providerTurnId: "provider-run", requestedAt: at(1), completedAt: at(2) }],
@@ -997,7 +997,7 @@ describe("background turns in the orchestrator chat", () => {
 		const carried = report("t-report", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?");
 		const items: ConversationItem[] = [
 			report("run", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			{ ...command("run", 1, "ao status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Noted."),
+			{ ...command("run", 1, "delegient status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Noted."),
 		];
 		renderSnapshot({
 			...chatFixtureEmpty, latestSequence: 22, items,
@@ -1015,7 +1015,7 @@ describe("background turns in the orchestrator chat", () => {
 		const carried = report("t-report", 1, "[done] [iOS pages](ao://sessions/proj/proj-286)\nPages ship.");
 		const items: ConversationItem[] = [
 			report("run", 1, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
-			{ ...command("run", 1, "ao status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Noted."),
+			{ ...command("run", 1, "delegient status"), sequence: 11 }, steer, { ...carried, sequence: 13 }, reply("run", 2, "Noted."),
 		];
 		renderSnapshot({
 			...chatFixtureEmpty, latestSequence: 22, items,
@@ -1150,7 +1150,7 @@ describe("agent messages around the user's turns", () => {
 	const lines = () => screen.queryAllByTestId("background-updates").map((line) => line.textContent?.replace(/ · Oct.*$/, ""));
 	const turnItems = (): ConversationItem[] => [
 		human("h", 1, "Ship the shop changes."),
-		{ ...command("h", 1, "ao status"), sequence: 11 },
+		{ ...command("h", 1, "delegient status"), sequence: 11 },
 		steer("s1", 20, "Design checkpoint verified.", "proj-7"),
 		steer("s2", 21, "Draft PR created.", "proj-8"),
 		steer("u1", 22, "Also check the logo link."),
@@ -1261,7 +1261,7 @@ describe("agent messages around the user's turns", () => {
 	it("shows the user's steer without the reports it carried", () => {
 		renderSnapshot(withStates([
 			human("h", 1, "Ship the shop changes."),
-			{ ...command("h", 1, "ao status"), sequence: 11 },
+			{ ...command("h", 1, "delegient status"), sequence: 11 },
 			steer("s1", 20, "Please continue\n\n<ao-worker-reports>\nReports since your previous turn:\n\n[checkpoint] [Menus](ao://sessions/proj/proj-285)\nMenus render.\n</ao-worker-reports>\n"),
 			steer("v1", 30, "[via Slack #c1] Is the shop live?\n\n<ao-worker-reports>\nReports since your previous turn:\n\n[checkpoint] [Menus](ao://sessions/proj/proj-285)\nMenus render.\n</ao-worker-reports>\n"),
 		], { h: "running" }));

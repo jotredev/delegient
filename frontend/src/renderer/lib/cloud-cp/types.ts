@@ -1096,7 +1096,7 @@ export interface CloudCpSessionArtifact {
 	size: number;
 	sha256: string;
 	updatedAt: string;
-	/** Set on a file the agent registered with `ao artifact add`. */
+	/** Set on a file the agent registered with `delegient artifact add`. */
 	registered?: boolean;
 	/** The artifact's identity, kept when its file is renamed. */
 	id?: string;

@@ -942,7 +942,7 @@ describe("CloudSessionChatSurface", () => {
 		expect(partial.turns.find((turn) => turn.id === "turn-ended")?.state).toBe("cancelled");
 	});
 
-	// A turn its session's end cut off (an orchestrator's ao kill, a person's
+	// A turn its session's end cut off (an orchestrator's delegient kill, a person's
 	// delete, a cleanup) says so, with who ended it, rather than reading as the
 	// viewer's Stop. A Stop, and an older control plane that sends no reason,
 	// keep reading as an interruption.
@@ -961,7 +961,7 @@ describe("CloudSessionChatSurface", () => {
 		// A person's Stop: no reason.
 		expect(endedTurn({})).toMatchObject({ state: "interrupted" });
 		expect(endedTurn({})?.sessionEnded).toBeUndefined();
-		// An orchestrator's ao kill.
+		// An orchestrator's delegient kill.
 		expect(endedTurn({ reason: "session_ended", endedBy: { kind: "orchestrator", sessionId: "orch-1" } }))
 			.toMatchObject({ state: "interrupted", sessionEnded: { kind: "orchestrator" } });
 		// The viewer's own delete.
@@ -3213,7 +3213,7 @@ describe("CloudSessionChatSurface", () => {
 		const event = (sequence: number, id = "spawn"): CloudCpClientEvent => ({
 			sessionId: session.id, sequence, type: "chat.activity", createdAt: session.updatedAt,
 			payload: { turnId: "turn-1", activity: { id, kind: "command", status, detail: {
-				command: "ao spawn --name worker --prompt task", output, exitCode: status === "completed" ? 0 : 1,
+				command: "delegient spawn --name worker --prompt task", output, exitCode: status === "completed" ? 0 : 1,
 				protocol: "acp", toolKind: "execute", toolName: "Bash", outputSource: "aggregate",
 			} } },
 		});

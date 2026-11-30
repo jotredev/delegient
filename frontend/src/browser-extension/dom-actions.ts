@@ -57,7 +57,7 @@ function isContentEditable(element: Element): boolean {
 	return value === "" || value === "true" || (element as HTMLElement).isContentEditable === true;
 }
 
-/** Replace a field's value, as `ao browser fill` does. */
+/** Replace a field's value, as `delegient browser fill` does. */
 export function fill(element: Element, text: string): void {
 	assertEnabled(element);
 	htmlElement(element).focus?.();

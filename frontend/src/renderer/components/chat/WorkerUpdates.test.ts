@@ -81,7 +81,7 @@ describe("worker updates", () => {
 		const prompt = message({ text: "AO TASK TITLE UPDATE\nChoose a concise task title and run:\nao session rename proj-150 \"<title>\"" });
 		expect(isWorkerLead(prompt)).toBe(true);
 		expect(isWorkerLead(message({ origin: "human", text: "AO TASK TITLE UPDATE" }))).toBe(false);
-		expect(renamedTitle([prompt, command('ao session rename proj-150 "Chat Link Browser"')])).toBe("Chat Link Browser");
+		expect(renamedTitle([prompt, command('delegient session rename proj-150 "Chat Link Browser"')])).toBe("Chat Link Browser");
 		expect(renamedTitle([prompt])).toBeUndefined();
 	});
 
@@ -97,11 +97,11 @@ describe("worker updates", () => {
 		expect(splitHeadline("Rebased **#5051**; disk full during validation. Retrying.").headline).toBe("Rebased #5051");
 	});
 
-	it("reads spawned workers from what `ao spawn` prints", () => {
+	it("reads spawned workers from what `delegient spawn` prints", () => {
 		const items: ConversationItem[] = [
-			command("ao spawn --prompt 'check regressions'", 'spawned session proj-288 "Check regressions" (working)\n'),
-			command("ao spawn --prompt 'fix menus'", 'spawned session proj-285 "Fix menus" (working) [prompt 812 B, system 4096 B]'),
-			command("ao status", "spawned session proj-1 (listing, not a spawn)"),
+			command("delegient spawn --prompt 'check regressions'", 'spawned session proj-288 "Check regressions" (working)\n'),
+			command("delegient spawn --prompt 'fix menus'", 'spawned session proj-285 "Fix menus" (working) [prompt 812 B, system 4096 B]'),
+			command("delegient status", "spawned session proj-1 (listing, not a spawn)"),
 		];
 		expect(spawnedSessionIds(items)).toEqual(["proj-288", "proj-285"]);
 	});
@@ -115,12 +115,12 @@ describe("worker updates", () => {
 		expect(spawnedBy(action)).toBe("proj-288");
 		expect(spawnedBy({ ...action, status: "failed" })).toBeUndefined();
 		expect(spawnedBy({ ...action, detail: { action: "session.spawned", operationId: "x" } })).toBeUndefined();
-		expect(spawnedBy(command("ao spawn --prompt audit"))).toBeUndefined();
+		expect(spawnedBy(command("delegient spawn --prompt audit"))).toBeUndefined();
 		const ended = { ...action, detail: { ...action.detail, action: "session.terminated" } };
 		expect(spawnedBy(ended)).toBeUndefined();
 		expect(terminatedBy(ended)).toBe("proj-288");
 		expect(terminatedBy(action)).toBeUndefined();
-		expect(spawnedSessionIds([{ ...command("ao spawn --prompt audit", 'spawned session proj-288 "Audit" (idle)'), status: "failed" }])).toEqual([]);
+		expect(spawnedSessionIds([{ ...command("delegient spawn --prompt audit", 'spawned session proj-288 "Audit" (idle)'), status: "failed" }])).toEqual([]);
 	});
 });
 

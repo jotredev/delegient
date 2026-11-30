@@ -12,6 +12,6 @@ Workspace behavior follows the registered project kind:
 | Scratch | An Orchestrator-managed directory with no branch or PR operations. |
 | Standalone worker | A projectless Orchestrator-managed directory; no project, issue, branch, or PR options. |
 
-Orchestrator does not currently offer a full-clone workspace selector. Register a project with `ao project add`, then let the daemon route workspace operations from its project record.
+Orchestrator does not currently offer a full-clone workspace selector. Register a project with `delegient project add`, then let the daemon route workspace operations from its project record.
 
-Workspace cleanup is conservative: killing a session does not force-delete a dirty registered worktree. Use `ao session cleanup --dry-run` to inspect eligible terminated sessions.
+Workspace cleanup is conservative: killing a session does not force-delete a dirty registered worktree. Use `delegient session cleanup --dry-run` to inspect eligible terminated sessions.

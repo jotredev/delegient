@@ -1,6 +1,6 @@
 // Builds the AO Browser Bridge Chrome extension (unpacked) into
 // frontend/browser-extension/. The daemon ships it beside its binary and
-// `ao browser chrome setup` installs it under the AO data directory.
+// `delegient browser chrome setup` installs it under the AO data directory.
 import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";

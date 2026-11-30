@@ -35,9 +35,9 @@ export type DaemonExitFacts = {
  * respawned. The liveness run-file is the commit marker: a graceful shutdown
  * removes it, a crash leaves it behind. But the surviving file must belong to
  * *our* dead child — a file naming a different PID is a successor daemon (e.g. a
- * manual `ao start` during the backoff), not our crash, and must be left alone.
+ * manual `delegient start` during the backoff), not our crash, and must be left alone.
  * When the file is known to be absent, only a terminating signal proves a crash; a
- * non-zero exit code alone is not enough, because a requested `ao stop` that
+ * non-zero exit code alone is not enough, because a requested `delegient stop` that
  * outlives its drain deadline exits non-zero while still stopping cleanly.
  */
 export function daemonExitWasUngraceful(facts: DaemonExitFacts): boolean {

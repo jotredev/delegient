@@ -7162,7 +7162,7 @@ describe("SessionView", () => {
 		expect(inspectorButton()).toHaveAttribute("data-view", "summary");
 	});
 
-	it("does not open Browser when `ao preview clear` removes the target", () => {
+	it("does not open Browser when `delegient preview clear` removes the target", () => {
 		const worker = workerSession("sess-1");
 		const { rerender } = render(<SessionView sessionId="sess-1" />);
 

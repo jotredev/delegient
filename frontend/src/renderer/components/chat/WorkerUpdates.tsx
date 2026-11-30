@@ -42,7 +42,7 @@ const REPORTS_HEADER = "Reports since your previous turn:";
 const REPORT_ENTRY = /\n\n\[([a-z_]+)\] (?:\[((?:\\.|[^\]\\])*)\]\(ao:\/\/sessions\/([^/)\s]+)\/([^)\s]+)\)|ao:\/\/sessions\/([^/\s]+)\/(\S+))(?: \(repeated \d+ times\))?/g;
 // The `artifact: <path>` line a report gets per attached artifact, as report.PreparedBatch.Render writes it.
 const ARTIFACT_LINE = /^artifact: (\S+)$/;
-// The `[from <session> "<name>"]` prefix `ao send` puts on a worker's message. Messages from before AO
+// The `[from <session> "<name>"]` prefix `delegient send` puts on a worker's message. Messages from before AO
 // stored the sender alongside carry only this.
 const SENDER_PREFIX = /^\[from (?:worker\s+)?([\w.-]+)(?:\s+"([^"]*)")?\]/;
 // The `[via <tool>]` or `[via <tool> #<tag>]` prefix an outside tool puts on what it sends through AO's API,
@@ -50,7 +50,7 @@ const SENDER_PREFIX = /^\[from (?:worker\s+)?([\w.-]+)(?:\s+"([^"]*)")?\]/;
 const VIA_PREFIX = /^\[via ([^\]#\n]{1,60}?)(?: #[^\]\n]*)?\]\s*/;
 // The prompt AO used to send the orchestrator to name a new task, and the command it answered with.
 const TITLE_UPDATE = "AO TASK TITLE UPDATE";
-const RENAME_COMMAND = /\bao'?\s+session\s+rename\s+\S+\s+(["'])(.+?)\1/;
+const RENAME_COMMAND = /\bdelegient'?\s+session\s+rename\s+\S+\s+(["'])(.+?)\1/;
 
 const STATES: Record<string, { label: string; attention?: boolean }> = {
 	needs_input: { label: "needs you", attention: true },
@@ -93,7 +93,7 @@ export function cachedBy<T>(read: (item: ConversationItem) => T): (item: Convers
 }
 
 /**
- * What a worker sent, when this item is one: a direct `ao send` (a message, or a
+ * What a worker sent, when this item is one: a direct `delegient send` (a message, or a
  * steer when it arrived mid-turn) or a batch of reports.
  */
 export const workerUpdatesOf = cachedBy((item): WorkerUpdate[] => {
@@ -142,7 +142,7 @@ export function isTaskTitleUpdate(item: ConversationItem): boolean {
 	return item.kind === "message" && item.role === "user" && item.origin !== "human" && item.text.startsWith(TITLE_UPDATE);
 }
 
-/** The title the orchestrator gave a new task, read from its `ao session rename`. */
+/** The title the orchestrator gave a new task, read from its `delegient session rename`. */
 export function renamedTitle(items: readonly ConversationItem[]): string | undefined {
 	for (const item of items) {
 		if (item.kind !== "activity" || item.activityKind !== "command") continue;
@@ -757,7 +757,7 @@ export function TaskNamedLine({ title }: { title: string }) {
 	);
 }
 
-// What `ao spawn` prints: `spawned session <id> "<name>" (<status>)`.
+// What `delegient spawn` prints: `spawned session <id> "<name>" (<status>)`.
 // ponytail: reads command output; #6507's session.spawned rows replace this once merged.
 const SPAWNED = /\bspawned\s+session\s+([\w.-]+)/i;
 
@@ -765,7 +765,7 @@ export function spawnedSessionIds(items: readonly ConversationItem[]): string[] 
 	const ids: string[] = [];
 	for (const item of items) {
 		if (item.kind !== "activity" || item.activityKind !== "command" || item.status !== "completed") continue;
-		if (!/\bao'?\s+spawn\b/.test(item.detail?.command ?? item.summary)) continue;
+		if (!/\bdelegient'?\s+spawn\b/.test(item.detail?.command ?? item.summary)) continue;
 		const match = SPAWNED.exec(item.detail?.output ?? "");
 		if (match) ids.push(match[1]!);
 	}
@@ -781,7 +781,7 @@ function completedActionTarget(item: ConversationItem, action: string): string |
 
 /**
  * The worker a spawn the daemon recorded started. The daemon writes it the moment
- * the session exists, well before the provider reports `ao spawn` finished.
+ * the session exists, well before the provider reports `delegient spawn` finished.
  */
 export function spawnedBy(item: ConversationItem): string | undefined {
 	return completedActionTarget(item, "session.spawned");
@@ -805,7 +805,7 @@ export function terminatedBy(item: ConversationItem): string | undefined {
 
 /**
  * The workers a turn started that have not answered yet: those the daemon recorded
- * it spawning, then any only `ao spawn` output names (a daemon too old to record the spawn).
+ * it spawning, then any only `delegient spawn` output names (a daemon too old to record the spawn).
  */
 export function waitingSpawns(recorded: readonly SpawnedWorker[], commandSessionIds: readonly string[], index: WorkerUpdateIndex | null, ended: ReadonlySet<string> = NO_ENDED_SPAWNS): SpawnedWorker[] {
 	const unrecorded = commandSessionIds.filter((id) => !index?.spawnRecorded.has(id) && !recorded.some((spawn) => spawn.sessionId === id));
@@ -827,7 +827,7 @@ function cannotAnswer(session: WorkspaceSession | undefined): boolean {
 const SPAWNS_OF = new WeakMap<ConversationItem, readonly string[]>();
 
 /**
- * The workers one row started, recorded or named by `ao spawn` output. Cached per row
+ * The workers one row started, recorded or named by `delegient spawn` output. Cached per row
  * so a streamed delta, which keeps earlier rows' identity, skips the output regex.
  */
 function spawnsOf(item: ConversationItem): readonly string[] {

@@ -9,10 +9,10 @@ const frontendRoot = resolve(scriptsDir, "..");
 const repoRoot = resolve(frontendRoot, "..");
 const backendRoot = join(repoRoot, "backend");
 const outDir = join(frontendRoot, "daemon");
-const outPath = join(outDir, process.platform === "win32" ? "ao.exe" : "ao");
+const outPath = join(outDir, process.platform === "win32" ? "delegient.exe" : "delegient");
 const isWindowsDev = process.platform === "win32" && process.argv.includes("--dev");
 const windowsDevOutDir = join(outDir, `dev-${Date.now()}-${process.pid}`);
-const buildOutPath = isWindowsDev ? join(windowsDevOutDir, "ao.exe") : outPath;
+const buildOutPath = isWindowsDev ? join(windowsDevOutDir, "delegient.exe") : outPath;
 const windowsDevManifestPath = join(outDir, "dev-daemon.json");
 const minimumGoVersion = parseMinimumGoVersion(readFileSync(join(backendRoot, "go.mod"), "utf8"));
 
@@ -51,7 +51,7 @@ if (isWindowsDev) {
 	mkdirSync(outDir, { recursive: true });
 }
 
-// Stamp `ao version` so a packaged CLI names its build instead of "dev".
+// Stamp `delegient version` so a packaged CLI names its build instead of "dev".
 const cliPackage = "github.com/aoagents/agent-orchestrator/backend/internal/cli";
 const appVersion = JSON.parse(readFileSync(join(frontendRoot, "package.json"), "utf8")).version;
 const ldflags = [
@@ -66,14 +66,14 @@ const commit = spawnSync("git", ["rev-parse", "--short=12", "HEAD"], {
 if (commit.status === 0 && commit.stdout.trim()) {
 	ldflags.push(`-X ${cliPackage}.Commit=${commit.stdout.trim()}`);
 }
-// `ao remote-host link` must sign in with the same WorkOS client as this
+// `delegient remote-host link` must sign in with the same WorkOS client as this
 // desktop build, or the machine lands in a different AO account.
 const workOSClientID = process.env.VITE_WORKOS_CLIENT_ID?.trim();
 if (workOSClientID) {
 	ldflags.push(`-X ${cliPackage}.defaultWorkOSClientID=${workOSClientID}`);
 }
 
-const result = spawnSync("go", ["build", "-ldflags", ldflags.join(" "), "-o", buildOutPath, "./cmd/ao"], {
+const result = spawnSync("go", ["build", "-ldflags", ldflags.join(" "), "-o", buildOutPath, "./cmd/delegient"], {
 	cwd: backendRoot,
 	stdio: "inherit",
 	windowsHide: true,
@@ -88,7 +88,7 @@ if (result.status !== 0) {
 	process.exit(result.status ?? 1);
 }
 
-const host = spawnSync("go", ["build", "-o", join(dirname(buildOutPath), process.platform === "win32" ? "ao-chat-host.exe" : "ao-chat-host"), "./cmd/ao-chat-host"], {
+const host = spawnSync("go", ["build", "-o", join(dirname(buildOutPath), process.platform === "win32" ? "delegient-chat-host.exe" : "delegient-chat-host"), "./cmd/delegient-chat-host"], {
 	cwd: backendRoot,
 	stdio: "inherit",
 	windowsHide: true,
@@ -100,13 +100,13 @@ if (host.error) {
 if (host.status !== 0) process.exit(host.status ?? 1);
 
 const mcpVersion = `-X github.com/aoagents/agent-orchestrator/backend/internal/mcpserver.Version=${process.argv.includes("--dev") ? `${appVersion}-dev` : appVersion}`;
-const mcp = spawnSync("go", ["build", "-ldflags", mcpVersion, "-o", join(dirname(buildOutPath), process.platform === "win32" ? "ao-mcp.exe" : "ao-mcp"), "./cmd/ao-mcp"], {
+const mcp = spawnSync("go", ["build", "-ldflags", mcpVersion, "-o", join(dirname(buildOutPath), process.platform === "win32" ? "delegient-mcp.exe" : "delegient-mcp"), "./cmd/delegient-mcp"], {
 	cwd: backendRoot,
 	stdio: "inherit",
 	windowsHide: true,
 });
 if (mcp.error) {
-	console.error(`failed to build ao-mcp: ${mcp.error.message}`);
+	console.error(`failed to build delegient-mcp: ${mcp.error.message}`);
 	process.exit(1);
 }
 if (mcp.status !== 0) process.exit(mcp.status ?? 1);

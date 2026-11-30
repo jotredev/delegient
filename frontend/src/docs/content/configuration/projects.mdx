@@ -22,11 +22,11 @@ Use Project Settings for interactive edits. The CLI's `set-config` command has t
 Add and manage projects in the desktop sidebar. The CLI equivalents are:
 
 ```bash
-ao project add --path /absolute/path/to/repo
-ao project add --path /absolute/path/to/workspace --as-workspace
-ao project ls
-ao project get <project-id>
-ao project rm <project-id>
+delegient project add --path /absolute/path/to/repo
+delegient project add --path /absolute/path/to/workspace --as-workspace
+delegient project ls
+delegient project get <project-id>
+delegient project rm <project-id>
 ```
 
 ## Project settings
@@ -98,7 +98,7 @@ Use the model names provided by the installed agent. Orchestrator uses the provi
 
 Chat support depends on the harness and its installed version. See the [agent capability catalog](/plugins/agents#chat-versus-terminal-ui).
 
-Choose the default in **Settings → General**. A choice made for a new task or with `ao spawn --mode chat|tui` takes precedence. Otherwise, Orchestrator uses its compatibility default, Terminal UI. `agentConfig.mode` selects a provider execution mode; it does not select Chat or Terminal UI.
+Choose the default in **Settings → General**. A choice made for a new task or with `delegient spawn --mode chat|tui` takes precedence. Otherwise, Orchestrator uses its compatibility default, Terminal UI. `agentConfig.mode` selects a provider execution mode; it does not select Chat or Terminal UI.
 
 If you explicitly request Chat from an unsupported harness, spawning fails. An inherited Chat default can fall back to Terminal UI. Compatible Claude Code and Codex sessions can switch interfaces without changing the Orchestrator session or worktree. For switch choices and history behavior, see [Switch interfaces](/dashboard#switch-interfaces).
 
@@ -159,16 +159,16 @@ These configuration fields choose a reviewer and enable automatic review for new
 `autoReview` sets the default for new workers. Existing sessions have their own toggle. Automatic review waits for an eligible PR head and an idle worker. It does not merge the pull request.
 
 ```bash
-ao review trigger <worker-session-id>
-ao review ls <worker-session-id>
+delegient review trigger <worker-session-id>
+delegient review ls <worker-session-id>
 ```
 
 ## Update from the CLI
 
-Focused `ao project set-config` flags change only the fields they name; the rest of the saved configuration, including settings without a flag such as `effort` and `preRemove`, is kept. A repeatable flag such as `--env` or `--reviewer` replaces that whole map or list. Field flags refuse a degraded project, whose configuration can't be read; use `--config-json` to replace it. `--config-json` replaces the entire project configuration. Before using it, inspect the current settings and preserve every field you need:
+Focused `delegient project set-config` flags change only the fields they name; the rest of the saved configuration, including settings without a flag such as `effort` and `preRemove`, is kept. A repeatable flag such as `--env` or `--reviewer` replaces that whole map or list. Field flags refuse a degraded project, whose configuration can't be read; use `--config-json` to replace it. `--config-json` replaces the entire project configuration. Before using it, inspect the current settings and preserve every field you need:
 
 ```bash
-ao project get <project-id> --json
+delegient project get <project-id> --json
 ```
 
 The `--config-json` flag takes a JSON string, not a filename. The CLI silently ignores unknown keys, so a typo can replace the configuration with an empty object. The daemon API rejects unknown fields.
@@ -178,10 +178,10 @@ For full-config CLI updates, include every field you want to keep and inspect th
 For example, this command replaces the entire configuration with one worker choice; it does not keep setup, rules, reviewers, or effort:
 
 ```bash
-ao project set-config <project-id> --config-json '{"worker":{"agent":"codex"}}'
+delegient project set-config <project-id> --config-json '{"worker":{"agent":"codex"}}'
 ```
 
-For interactive edits, use Project Settings. For a complete CLI reference, use `ao project set-config --help`. The current fields are listed in [Configuration fields](#configuration-fields).
+For interactive edits, use Project Settings. For a complete CLI reference, use `delegient project set-config --help`. The current fields are listed in [Configuration fields](#configuration-fields).
 
 ## Choose a workspace or standalone directory
 
@@ -190,7 +190,7 @@ Orchestrator chooses isolation from the project kind. Git projects use worktrees
 For work without a project, start a standalone worker:
 
 ```bash
-ao spawn --standalone --agent codex --name notes --prompt "Draft release notes"
+delegient spawn --standalone --agent codex --name notes --prompt "Draft release notes"
 ```
 
 Standalone workers require an explicit agent. Do not combine `--standalone` with project, branch, issue, PR, or orchestrator options.
@@ -217,13 +217,13 @@ Create recurring work in **Automations**. Create reusable prompts or shell comma
 
 <span id="session-recovery" />
 
-Use **Resume agent** or `ao session resume-agent <id>` to restart a stopped controller in a session that is still active. Use **Restore** or `ao session restore <id>` to relaunch a terminated session when its harness supports recovery. `ao session kill <id>` terminates the session; `ao session exit-agent <id>` stops only its controller.
+Use **Resume agent** or `delegient session resume-agent <id>` to restart a stopped controller in a session that is still active. Use **Restore** or `delegient session restore <id>` to relaunch a terminated session when its harness supports recovery. `delegient session kill <id>` terminates the session; `delegient session exit-agent <id>` stops only its controller.
 
 Keep the harness installed and signed in. Recovery may restore the session, worktree, and supported provider conversation, but it cannot recreate arbitrary terminal screen history. Orchestrator does not force-delete a dirty registered worktree. `orchestratorSessionStrategy` and `opencodeIssueSessionStrategy` are not current configuration fields.
 
 ## Common problems
 
-**The project does not appear in the dashboard.** Add it in the desktop app or run `ao project add --path /absolute/path/to/repo`. `ao start` opens the app; it does not register a repository. If the repository moved, remove and re-add it or relink it instead of editing `storageKey` manually.
+**The project does not appear in the dashboard.** Add it in the desktop app or run `delegient project add --path /absolute/path/to/repo`. `delegient start` opens the app; it does not register a repository. If the repository moved, remove and re-add it or relink it instead of editing `storageKey` manually.
 
 **The agent starts without environment variables.** List `.env` in the repository's `.worktreeinclude` to copy it into each session, or add it to `symlinks` to share one live file across sessions. Orchestrator copies nothing into worktrees unless one of these names the file.
 

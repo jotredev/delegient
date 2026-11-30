@@ -17,7 +17,7 @@ import { SettingsSection } from "./SettingsSection";
  * capability (WorkOS metadata capabilities=coder) starts on Coder, every other
  * org on Freestyle. On a deployment with a single provider the org sees it,
  * fixed. The control plane stores the choice per org and applies it to every
- * session it places, from the desktop, mobile or `ao spawn`.
+ * session it places, from the desktop, mobile or `delegient spawn`.
  */
 export function DefaultCloudSandboxRow() {
 	const { cloudEnabled } = useCloudGate();

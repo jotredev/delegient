@@ -80,10 +80,10 @@ Orchestrator never force-deletes a dirty worktree. Cleanup preserves user work w
 For a web task, start the app inside the session and select its URL with the optional CLI:
 
 ```bash
-ao preview http://127.0.0.1:5173
+delegient preview http://127.0.0.1:5173
 ```
 
-If the repository includes `.delegient/launch.json`, `ao preview start` can start a configured development server. The Browser tab then displays the selected target. Orchestrator does not guess a preview target merely because a worker exists.
+If the repository includes `.delegient/launch.json`, `delegient preview start` can start a configured development server. The Browser tab then displays the selected target. Orchestrator does not guess a preview target merely because a worker exists.
 
 ## Try switching interfaces
 
@@ -93,12 +93,12 @@ If offered, **Finish work, then switch** waits for accepted work. **Stop now and
 
 ## Optional CLI
 
-The CLI is a thin client for the app-owned daemon. It is useful for scripting and terminal-first workflows, but is not required for normal desktop use. The app bundles `ao`; the Homebrew cask puts it on your `PATH`, and [Installation](/installation#where-ao-is) shows where it is otherwise. To let a coding agent set up and drive Orchestrator, see [Use Orchestrator from your coding agent](/agent-setup).
+The CLI is a thin client for the app-owned daemon. It is useful for scripting and terminal-first workflows, but is not required for normal desktop use. The app bundles `delegient`; the Homebrew cask puts it on your `PATH`, and [Installation](/installation#where-ao-is) shows where it is otherwise. To let a coding agent set up and drive Orchestrator, see [Use Orchestrator from your coding agent](/agent-setup).
 
 ```bash
-ao status
-ao session ls
-ao send --session <session-id> --message "Run the focused tests before you finish."
+delegient status
+delegient session ls
+delegient send --session <session-id> --message "Run the focused tests before you finish."
 ```
 
 Choose the default interface in **Settings → General**. Project agent settings choose the coding agent, model, reasoning effort, and provider execution mode. They do not set the global Chat or Terminal UI default.

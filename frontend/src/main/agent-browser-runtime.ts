@@ -16,7 +16,7 @@ export const BROWSER_RUNTIME_RECLAIM_GRACE_MS = 15 * 60_000;
 const RUNTIME_OWNER_MARKER = "DELEGIENT_BROWSER_RUNTIME_V1";
 const RUNTIME_OWNER_FILE = "owner.json";
 const RUNTIME_ROOT_PATTERN = /^(?:run-(\d+)-[0-9a-f]{12}|r-[0-9a-f]{10})$/;
-const SOCKET_ALIAS_PATTERN = /^ao-br-(\d+)-[0-9a-f]{12}$/;
+const SOCKET_ALIAS_PATTERN = /^delegient-br-(\d+)-[0-9a-f]{12}$/;
 const STREAM_ALREADY_DISABLED_MESSAGE = "Streaming is not enabled for this session";
 /** Agent Browser's Unix preflight uses the macOS-sized 103-byte limit on all Unix builds. */
 export const AGENT_BROWSER_UNIX_SOCKET_PATH_MAX_BYTES = 103;
@@ -496,7 +496,7 @@ export class AgentBrowserRuntime {
 					// every Unix build. Keep the real runtime state under ~/.delegient, but
 					// hand the native process a short symlink path whose length does
 					// not depend on the user's home directory or username.
-					socketDirAlias = path.join("/tmp", `ao-br-${process.pid}-${randomBytes(6).toString("hex")}`);
+					socketDirAlias = path.join("/tmp", `delegient-br-${process.pid}-${randomBytes(6).toString("hex")}`);
 					await symlink(actualSocketDir, socketDirAlias, "dir");
 					socketDir = socketDirAlias;
 				}

@@ -29,8 +29,8 @@ import { EXIT_FEEDBACK_EVENTS, sanitizeExitFeedbackProperties } from "../../shar
 
 export { sanitizeExitFeedbackProperties };
 
-const POSTHOG_KEY = import.meta.env.VITE_AO_POSTHOG_KEY?.trim() || DEFAULT_POSTHOG_PROJECT_KEY;
-const POSTHOG_HOST = import.meta.env.VITE_AO_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
+const POSTHOG_KEY = import.meta.env.VITE_DELEGIENT_POSTHOG_KEY?.trim() || DEFAULT_POSTHOG_PROJECT_KEY;
+const POSTHOG_HOST = import.meta.env.VITE_DELEGIENT_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
 const RELEASE_TAG = "2026-01-30";
 // 3 marks the renamed events; 2 used the ao.v2.* names. Matches the daemon.
 const TELEMETRY_SCHEMA_VERSION = 3;

@@ -14,7 +14,7 @@
 // back to the normal slow path (`npm ci`, real builds).
 //
 // Usage: node scripts/dev-warm.mjs [--worktree <path>] [--dry-run]
-//          [--skip-prepare] [--replace] [--reuse-daemon <path to ao>]
+//          [--skip-prepare] [--replace] [--reuse-daemon <path to delegient>]
 // --worktree defaults to the checkout containing the current directory.
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";

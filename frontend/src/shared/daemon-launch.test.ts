@@ -4,9 +4,9 @@ import { bundledDaemonIdentityError, bundledDaemonMissingMessage, resolveDaemonL
 describe("resolveDaemonLaunch", () => {
 	it("uses DELEGIENT_DAEMON_COMMAND when configured", () => {
 		expect(
-			resolveDaemonLaunch({ DELEGIENT_DAEMON_COMMAND: "/tmp/ao daemon" }, false, "/resources", "/app", "/home/user", "darwin"),
+			resolveDaemonLaunch({ DELEGIENT_DAEMON_COMMAND: "/tmp/delegient daemon" }, false, "/resources", "/app", "/home/user", "darwin"),
 		).toEqual({
-			command: "/tmp/ao daemon",
+			command: "/tmp/delegient daemon",
 			args: [],
 			cwd: "/app",
 			shell: true,
@@ -16,7 +16,7 @@ describe("resolveDaemonLaunch", () => {
 
 	it("uses the prebuilt daemon binary in non-Windows dev", () => {
 		expect(resolveDaemonLaunch({}, false, "/resources", "/repo/frontend", "/home/user", "darwin")).toEqual({
-			command: "/repo/frontend/daemon/ao",
+			command: "/repo/frontend/daemon/delegient",
 			args: ["daemon"],
 			cwd: "/repo/frontend",
 			shell: false,
@@ -26,7 +26,7 @@ describe("resolveDaemonLaunch", () => {
 
 	it("uses the prebuilt daemon exe in Windows dev", () => {
 		expect(resolveDaemonLaunch({}, false, "/resources", "C:\\repo\\frontend", "C:\\Users\\alice", "win32")).toEqual({
-			command: "C:\\repo\\frontend/daemon/ao.exe",
+			command: "C:\\repo\\frontend/daemon/delegient.exe",
 			args: ["daemon"],
 			cwd: "C:\\repo\\frontend",
 			shell: false,
@@ -64,7 +64,7 @@ describe("resolveDaemonLaunch", () => {
 				"darwin",
 			),
 		).toEqual({
-			command: "/Applications/Delegient.app/Contents/Resources/daemon/ao",
+			command: "/Applications/Delegient.app/Contents/Resources/daemon/delegient",
 			args: ["daemon"],
 			cwd: "/Users/alice/.delegient",
 			shell: false,
@@ -83,7 +83,7 @@ describe("resolveDaemonLaunch", () => {
 				"win32",
 			),
 		).toEqual({
-			command: "C:\\Program Files\\AO\\resources/daemon/ao.exe",
+			command: "C:\\Program Files\\AO\\resources/daemon/delegient.exe",
 			args: ["daemon"],
 			cwd: "C:\\Users\\alice/.delegient",
 			shell: false,
@@ -96,11 +96,11 @@ describe("bundledDaemonIdentityError", () => {
 	const samePath = (a: string, b: string): boolean => a === b;
 	const appImage = "/home/user/Apps/agent-orchestrator.AppImage";
 	// The bundled command under AppImage: a random FUSE mount, different per launch.
-	const launchCommand = "/tmp/.mount_agent-mDQfUL/resources/daemon/ao";
+	const launchCommand = "/tmp/.mount_agent-mDQfUL/resources/daemon/delegient";
 
 	it("accepts the same install across two AppImage mounts (relaunch-to-update)", () => {
 		const probe = {
-			executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/ao",
+			executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/delegient",
 			appImagePath: appImage,
 		};
 		expect(bundledDaemonIdentityError(probe, launchCommand, appImage, samePath)).toBeNull();
@@ -108,29 +108,29 @@ describe("bundledDaemonIdentityError", () => {
 
 	it("rejects a daemon from a different AppImage install", () => {
 		const other = "/home/user/Apps/agent-orchestrator-nightly.AppImage";
-		const probe = { executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/ao", appImagePath: other };
+		const probe = { executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/delegient", appImagePath: other };
 		expect(bundledDaemonIdentityError(probe, launchCommand, appImage, samePath)).toBe(
 			`Another Delegient daemon is already running from ${other}; expected ${appImage}. Stop the other daemon before using this app.`,
 		);
 	});
 
 	it("fails closed under AppImage when the daemon does not report its install identity", () => {
-		const probe = { executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/ao" };
+		const probe = { executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/delegient" };
 		expect(bundledDaemonIdentityError(probe, launchCommand, appImage, samePath)).toBe(
 			"An older Delegient daemon is already running, but it does not report its install identity. Stop it and restart this app.",
 		);
 	});
 
 	it("compares executable paths outside AppImage", () => {
-		const command = "/opt/Delegient/resources/daemon/ao";
+		const command = "/opt/Delegient/resources/daemon/delegient";
 		expect(bundledDaemonIdentityError({ executablePath: command }, command, undefined, samePath)).toBeNull();
-		expect(bundledDaemonIdentityError({ executablePath: "/other/ao" }, command, undefined, samePath)).toBe(
-			`Another Delegient daemon is already running from /other/ao; expected ${command}. Stop the other daemon before using this app.`,
+		expect(bundledDaemonIdentityError({ executablePath: "/other/delegient" }, command, undefined, samePath)).toBe(
+			`Another Delegient daemon is already running from /other/delegient; expected ${command}. Stop the other daemon before using this app.`,
 		);
 	});
 
 	it("fails closed outside AppImage when the daemon does not report its binary path", () => {
-		expect(bundledDaemonIdentityError({}, "/opt/ao/resources/daemon/ao", undefined, samePath)).toBe(
+		expect(bundledDaemonIdentityError({}, "/opt/ao/resources/daemon/delegient", undefined, samePath)).toBe(
 			"An older Delegient daemon is already running, but it does not report its binary path. Stop it and restart this app.",
 		);
 	});
@@ -138,13 +138,13 @@ describe("bundledDaemonIdentityError", () => {
 
 describe("bundledDaemonMissingMessage", () => {
 	it("tells an installed app to reinstall, not to rebuild", () => {
-		const message = bundledDaemonMissingMessage("/Applications/Delegient.app/Contents/Resources/daemon/ao", "darwin");
+		const message = bundledDaemonMissingMessage("/Applications/Delegient.app/Contents/Resources/daemon/delegient", "darwin");
 		expect(message).toContain("Reinstall Delegient");
 		expect(message).not.toMatch(/rebuild|npm/i);
 		expect(message).not.toContain("antivirus");
 	});
 
 	it("names the quarantined executable on Windows", () => {
-		expect(bundledDaemonMissingMessage("C:\\Program Files\\Delegient\\resources\\daemon\\ao.exe", "win32")).toContain("antivirus software quarantined ao.exe");
+		expect(bundledDaemonMissingMessage("C:\\Program Files\\Delegient\\resources\\daemon\\ao.exe", "win32")).toContain("antivirus software quarantined delegient.exe");
 	});
 });

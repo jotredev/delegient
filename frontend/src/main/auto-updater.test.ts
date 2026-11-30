@@ -3118,14 +3118,14 @@ describe("startAutoUpdates", () => {
     await first.module.checkForUpdatesNow(stateDir);
     first.updaterEvents.get("update-downloaded")?.({
       version: "2.1.0-nightly.1",
-      releaseNotes: "Run &lt;ao update&gt; safely\nImproved update reliability",
+      releaseNotes: "Run &lt;delegient update&gt; safely\nImproved update reliability",
     });
     // The persist is fire-and-forget real I/O; flushing microtasks cannot land it.
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(JSON.parse(readFileSync(nodePath.join(stateDir, "staged-update.json"), "utf8")))
       .toMatchObject({
         version: "2.1.0-nightly.1",
-        releaseNotes: "Run <ao update> safely\nImproved update reliability",
+        releaseNotes: "Run <delegient update> safely\nImproved update reliability",
       });
 
     // A fresh process: module state is gone, only the file survives.
@@ -3137,7 +3137,7 @@ describe("startAutoUpdates", () => {
     });
     await second.module.startAutoUpdates(stateDir);
     expect(second.module.getUpdateStatus()).toMatchObject({
-      releaseNotes: "Run <ao update> safely\nImproved update reliability",
+      releaseNotes: "Run <delegient update> safely\nImproved update reliability",
       staged: { version: "2.1.0-nightly.1" },
     });
 
