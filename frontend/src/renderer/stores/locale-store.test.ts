@@ -33,6 +33,13 @@ describe("locale-store", () => {
 		expect(document.documentElement.lang).toBe("en");
 	});
 
+	it("keeps a saved English locale instead of the Spanish default", async () => {
+		getUiSettings.mockResolvedValue({ locale: "en" });
+		await useLocaleStore.getState().load();
+		expect(useLocaleStore.getState().locale).toBe("en");
+		expect(appI18n.language).toBe("en");
+	});
+
 	it("loads persisted locale from the main process", async () => {
 		getUiSettings.mockResolvedValue({ locale: "zh-CN" });
 		await useLocaleStore.getState().load();
@@ -105,12 +112,13 @@ describe("locale-store", () => {
 		expect(appI18n.language).toBe("zh-CN");
 	});
 
-	it("keeps the English fallback usable when persisted settings cannot be read", async () => {
+	it("falls back to the Spanish default when persisted settings cannot be read", async () => {
 		getUiSettings.mockRejectedValue(new Error("IPC unavailable"));
 		await expect(useLocaleStore.getState().load()).resolves.toBeUndefined();
-		expect(useLocaleStore.getState().locale).toBe("en");
+		expect(useLocaleStore.getState().locale).toBe("es");
 		expect(useLocaleStore.getState().loaded).toBe(true);
-		expect(appI18n.t("settings.general")).toBe("General");
+		expect(appI18n.language).toBe("es");
+		expect(appI18n.t("firstRun.welcomeTitle")).toBe("Te damos la bienvenida a Orchestrator");
 	});
 
 	it("keeps the current locale and exposes an error when persistence fails", async () => {

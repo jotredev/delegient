@@ -1,4 +1,5 @@
 import en from "./en.json";
+import es from "./es.json";
 
 // Only English is bundled into the startup graph; it is the fallback and the
 // source of the key types. Other locales load on demand (instance.ts
@@ -7,6 +8,9 @@ import en from "./en.json";
 
 /** English is the source-of-truth catalog; keys are typed from it. */
 export const enMessages = en;
+
+/** Spanish is the default UI language, so it also ships in the startup bundle to avoid a first-paint flash in English. */
+export const esStartupMessages = es;
 
 export type MessageKey = {
 	[K in keyof typeof enMessages]: typeof enMessages[K] extends string ? K : never;

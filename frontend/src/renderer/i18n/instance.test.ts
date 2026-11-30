@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { APP_LOCALES, coerceLocale, DEFAULT_LOCALE } from "./locales";
+import { APP_LOCALES, coerceLocale, DEFAULT_LOCALE, FALLBACK_LOCALE } from "./locales";
 import { createAppI18n as createBaseAppI18n, createLazyAppI18n, loadLocaleCatalog, type TranslationCatalogs } from "./instance";
 import { createFullAppI18n as createAppI18n } from "./all-messages";
 import {
@@ -46,11 +46,25 @@ describe("coerceLocale", () => {
 		expect(coerceLocale("tr")).toBe("tr");
 	});
 
-	it("defaults unknown values to en", () => {
-		expect(coerceLocale(undefined)).toBe(DEFAULT_LOCALE);
-		expect(coerceLocale(null)).toBe("en");
-		expect(coerceLocale("pt")).toBe("en");
-		expect(coerceLocale({ locale: "zh-CN" })).toBe("en");
+	it("defaults unknown values to es", () => {
+		expect(DEFAULT_LOCALE).toBe("es");
+		expect(coerceLocale(undefined)).toBe("es");
+		expect(coerceLocale(null)).toBe("es");
+		expect(coerceLocale("pt")).toBe("es");
+		expect(coerceLocale({ locale: "zh-CN" })).toBe("es");
+	});
+
+	it("keeps English as the i18next fallback language", () => {
+		expect(FALLBACK_LOCALE).toBe("en");
+		expect(createLazyAppI18n().options.fallbackLng).toEqual(["en"]);
+		expect(createBaseAppI18n("es").options.fallbackLng).toEqual(["en"]);
+	});
+
+	it("starts the lazy instance in Spanish with the Spanish catalog already loaded", () => {
+		const instance = createLazyAppI18n();
+		expect(instance.language).toBe("es");
+		expect(instance.t("settings.general")).toBe(esMessages["settings.general"]);
+		expect(instance.getResource("fr", "translation", "settings.general")).toBeUndefined();
 	});
 });
 

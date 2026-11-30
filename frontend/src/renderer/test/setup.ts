@@ -1,7 +1,7 @@
 import "@testing-library/jest-dom/vitest";
 import * as jestDomMatchers from "@testing-library/jest-dom/matchers";
 import { beforeEach, expect } from "vitest";
-import { appI18n } from "../i18n";
+import { appI18n, FALLBACK_LOCALE } from "../i18n";
 import { appCatalogs } from "../i18n/all-messages";
 import { coerceUiSettings, DEFAULT_UI_SETTINGS } from "../../shared/ui-locale";
 
@@ -11,6 +11,10 @@ import { coerceUiSettings, DEFAULT_UI_SETTINGS } from "../../shared/ui-locale";
 for (const [locale, catalog] of Object.entries(appCatalogs)) {
 	appI18n.addResourceBundle(locale, "translation", catalog, true, true);
 }
+// Production starts in DEFAULT_LOCALE (es). Component tests assert English
+// strings, so pin the shared instance to the fallback locale. Must run before
+// locale-store is imported, which reads appI18n.language.
+void appI18n.changeLanguage(FALLBACK_LOCALE);
 import { appShortcutBus } from "./app-shortcut-bus";
 import { resetAgentLoginLifecycle } from "../lib/agent-login-lifecycle";
 
