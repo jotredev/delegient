@@ -7,7 +7,7 @@ import {
 	userFacingUpdateError,
 } from "./update-error-message";
 
-const FEED = "https://github.com/AgentWrapper/agent-orchestrator/releases/latest";
+const FEED = "https://github.com/jotredev/delegient/releases/latest";
 
 // The shape from #5755: GitHub answers /releases/latest with a 504, and the
 // provider wraps that HttpError's stack inside "Cannot parse releases feed",
@@ -62,7 +62,7 @@ describe("userFacingUpdateError", () => {
 
 	it("keeps the manifest-404 wording AO already uses", () => {
 		const err = new Error(
-			'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+			'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
 		);
 
 		expect(isManifest404Error(err)).toBe(true);

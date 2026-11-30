@@ -94,7 +94,7 @@ describe("resolveDaemonLaunch", () => {
 
 describe("bundledDaemonIdentityError", () => {
 	const samePath = (a: string, b: string): boolean => a === b;
-	const appImage = "/home/user/Apps/agent-orchestrator.AppImage";
+	const appImage = "/home/user/Apps/delegient.AppImage";
 	// The bundled command under AppImage: a random FUSE mount, different per launch.
 	const launchCommand = "/tmp/.mount_agent-mDQfUL/resources/daemon/delegient";
 
@@ -107,7 +107,7 @@ describe("bundledDaemonIdentityError", () => {
 	});
 
 	it("rejects a daemon from a different AppImage install", () => {
-		const other = "/home/user/Apps/agent-orchestrator-nightly.AppImage";
+		const other = "/home/user/Apps/delegient-nightly.AppImage";
 		const probe = { executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/delegient", appImagePath: other };
 		expect(bundledDaemonIdentityError(probe, launchCommand, appImage, samePath)).toBe(
 			`Another Delegient daemon is already running from ${other}; expected ${appImage}. Stop the other daemon before using this app.`,

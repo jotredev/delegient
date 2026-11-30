@@ -31,9 +31,9 @@ export interface InstallProbe {
 	exists: (file: string) => boolean;
 }
 
-// The Homebrew cask (AgentWrapper/homebrew-tap) and the deb/rpm package are
-// both named after the package.json name.
-const PACKAGE_NAME = "agent-orchestrator";
+// The deb/rpm package is named after package.json. The upstream Homebrew cask
+// is not managed by this fork.
+const PACKAGE_NAME = "delegient";
 
 /**
  * Detects the installer format from the running bundle. Returns null when the

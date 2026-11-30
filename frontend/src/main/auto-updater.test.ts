@@ -508,7 +508,7 @@ async function flushMicrotasks(turns = 16): Promise<void> {
 // provider wraps the HttpError's stack, header block and HTML body inside
 // "Cannot parse releases feed" (#5755).
 function releasesFeedTimeout(): Error {
-  const feed = "https://github.com/AgentWrapper/agent-orchestrator/releases/latest";
+  const feed = "https://github.com/jotredev/delegient/releases/latest";
   const err = new Error(
     `Cannot parse releases feed: Error: Unable to find latest version on GitHub (${feed}), please ensure a production release exists: HttpError: 504 Gateway Time-out\n` +
       `"method: GET url: ${feed}\\n\\n<html><body>Gateway timeout</body></html>\\n"\n` +
@@ -729,7 +729,7 @@ describe("startAutoUpdates", () => {
     const original = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     const resourcesPath = mkdtempSync(nodePath.join(os.tmpdir(), "ao-stable-feed-"));
     writeFileSync(nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: OrchestratorInc\nrepo: agent-orchestrator\n");
+      "provider: github\nowner: jotredev\nrepo: delegient\n");
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: resourcesPath });
     try {
       const { module, autoUpdater } = await importAutoUpdater();
@@ -737,7 +737,7 @@ describe("startAutoUpdates", () => {
       else await module.startAutoUpdates(stateDir);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(1, {
         provider: "custom", updateProvider: expect.any(Function),
-        owner: "OrchestratorInc", repo: "agent-orchestrator",
+        owner: "jotredev", repo: "delegient",
       });
       expect(autoUpdater.setFeedURL).toHaveBeenCalledTimes(1);
       expect(autoUpdater.allowPrerelease).toBe(false);
@@ -748,7 +748,7 @@ describe("startAutoUpdates", () => {
       ] satisfies Pick<UpdateSettings, "channel" | "feature">[]) {
         module.configureFeed(settings);
         expect(autoUpdater.setFeedURL).toHaveBeenLastCalledWith({
-          provider: "github", owner: "OrchestratorInc", repo: "agent-orchestrator",
+          provider: "github", owner: "jotredev", repo: "delegient",
         });
         expect(autoUpdater.allowPrerelease).toBe(true);
       }
@@ -771,7 +771,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -819,20 +819,20 @@ describe("startAutoUpdates", () => {
       await module.checkForUpdatesNow(stateDir);
 
       expect(fetchMock).toHaveBeenCalledWith(
-        "https://api.github.com/repos/Untrivial-ai/agent-orchestrator/releases?per_page=100",
+        "https://api.github.com/repos/jotredev/delegient/releases?per_page=100",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(2, {
         provider: "generic",
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.1-nightly.202608231517",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.1-nightly.202608231517",
         channel: "nightly",
         useMultipleRangeRequest: false,
       });
       expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(3, {
         provider: "github",
-        owner: "Untrivial-ai",
-        repo: "agent-orchestrator",
+        owner: "jotredev",
+        repo: "delegient",
       });
     } finally {
       if (originalResourcesPath) {
@@ -856,7 +856,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -923,7 +923,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -971,12 +971,12 @@ describe("startAutoUpdates", () => {
       await module.checkForUpdatesNow(stateDir);
 
       expect(fetchMock).toHaveBeenCalledWith(
-        "https://api.github.com/repos/Untrivial-ai/agent-orchestrator/releases?per_page=100",
+        "https://api.github.com/repos/jotredev/delegient/releases?per_page=100",
         expect.objectContaining({ signal: expect.any(AbortSignal) }),
       );
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(2, {
         provider: "generic",
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.1-nightly.202608231517",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.1-nightly.202608231517",
         channel: "nightly",
         useMultipleRangeRequest: false,
       });
@@ -987,7 +987,7 @@ describe("startAutoUpdates", () => {
         expect.objectContaining({ headers: expect.objectContaining({ "If-None-Match": '"release-v1"' }) }),
       );
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(5, expect.objectContaining({
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.1-nightly.202608231517",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.1-nightly.202608231517",
       }));
       fetchMock.mockResolvedValueOnce(new Response(JSON.stringify([{
         tag_name: "v1.0.2-nightly.202608241000", draft: false, prerelease: true,
@@ -995,13 +995,13 @@ describe("startAutoUpdates", () => {
       }]), { status: 200, headers: { etag: '"release-v2"' } }));
       await module.checkForUpdatesNow(stateDir);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(8, expect.objectContaining({
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.2-nightly.202608241000",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.2-nightly.202608241000",
       }));
       expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(3);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(3, {
         provider: "github",
-        owner: "Untrivial-ai",
-        repo: "agent-orchestrator",
+        owner: "jotredev",
+        repo: "delegient",
       });
     } finally {
       if (originalResourcesPath) {
@@ -1027,7 +1027,7 @@ describe("startAutoUpdates", () => {
     const resourcesPath = mkdtempSync(nodePath.join(os.tmpdir(), "ao-nightly-notes-"));
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: resourcesPath });
@@ -1107,7 +1107,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -1153,7 +1153,7 @@ describe("startAutoUpdates", () => {
 
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(2, {
         provider: "generic",
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.1-nightly.202608231517",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.1-nightly.202608231517",
         channel: "nightly",
         useMultipleRangeRequest: false,
       });
@@ -1161,8 +1161,8 @@ describe("startAutoUpdates", () => {
       // Later background checks start from the normal provider again.
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(3, {
         provider: "github",
-        owner: "Untrivial-ai",
-        repo: "agent-orchestrator",
+        owner: "jotredev",
+        repo: "delegient",
       });
     } finally {
       if (originalResourcesPath) {
@@ -1186,7 +1186,7 @@ describe("startAutoUpdates", () => {
     );
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(
       process,
@@ -1235,15 +1235,15 @@ describe("startAutoUpdates", () => {
 
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(2, {
         provider: "generic",
-        url: "https://github.com/Untrivial-ai/agent-orchestrator/releases/download/v1.0.0-pr4473.202608271542",
+        url: "https://github.com/jotredev/delegient/releases/download/v1.0.0-pr4473.202608271542",
         channel: "pr4473",
         useMultipleRangeRequest: false,
       });
       expect(autoUpdater.checkForUpdates).toHaveBeenCalledTimes(1);
       expect(autoUpdater.setFeedURL).toHaveBeenNthCalledWith(3, {
         provider: "github",
-        owner: "Untrivial-ai",
-        repo: "agent-orchestrator",
+        owner: "jotredev",
+        repo: "delegient",
       });
     } finally {
       if (originalResourcesPath) {
@@ -1885,7 +1885,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { module, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
 
     await module.checkForUpdatesNow(stateDir);
@@ -1904,7 +1904,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { module, autoUpdater, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
     autoUpdater.downloadUpdate.mockImplementationOnce(() => {
       updaterEvents.get("error")?.(err);
@@ -1924,7 +1924,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { module, autoUpdater } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
     autoUpdater.checkForUpdates.mockRejectedValueOnce(err);
 
@@ -1942,7 +1942,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { module, autoUpdater } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
     autoUpdater.downloadUpdate.mockRejectedValueOnce(err);
 
@@ -1959,7 +1959,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { module, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
 
     await module.checkForUpdatesNow(stateDir);
@@ -1983,7 +1983,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "info").mockImplementation(() => undefined);
     const { module, autoUpdater, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
 
     await module.checkForUpdatesNow(stateDir);
@@ -2004,7 +2004,7 @@ describe("startAutoUpdates", () => {
     const { module, autoUpdater, updaterEvents, statusMessages } =
       await importAutoUpdater();
     const err = new Error(
-      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/latest-mac.yml"',
+      'Cannot find latest-mac.yml in the latest release artifacts (https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml):\nHttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/latest-mac.yml"',
     );
     autoUpdater.checkForUpdates.mockImplementationOnce(() => {
       updaterEvents.get("update-downloaded")?.({ version: "2.1.0" });
@@ -2036,7 +2036,7 @@ describe("startAutoUpdates", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const { module, updaterEvents } = await importAutoUpdater();
     const err = new Error(
-      'HttpError: 404 "method: GET url: https://github.com/AgentWrapper/agent-orchestrator/releases/download/v0.10.1/some-file.png"',
+      'HttpError: 404 "method: GET url: https://github.com/jotredev/delegient/releases/download/v0.10.1/some-file.png"',
     );
 
     await module.checkForUpdatesNow(stateDir);
@@ -3164,7 +3164,7 @@ describe("startAutoUpdates", () => {
     const resourcesPath = mkdtempSync(nodePath.join(os.tmpdir(), "ao-staged-nightly-notes-"));
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: resourcesPath });
@@ -3638,7 +3638,7 @@ function makeBundle(name = "Delegient.app"): { root: string; bundle: string; exe
   return {
     root,
     bundle,
-    execPath: nodePath.join(bundle, "Contents", "MacOS", "agent-orchestrator"),
+    execPath: nodePath.join(bundle, "Contents", "MacOS", "delegient"),
   };
 }
 
@@ -5472,7 +5472,7 @@ describe("disk preflight refusal (#6607)", () => {
     const resourcesPath = mkdtempSync(nodePath.join(os.tmpdir(), "ao-nightly-disk-"));
     writeFileSync(
       nodePath.join(resourcesPath, "app-update.yml"),
-      "provider: github\nowner: Untrivial-ai\nrepo: agent-orchestrator\n",
+      "provider: github\nowner: jotredev\nrepo: delegient\n",
     );
     const originalResourcesPath = Object.getOwnPropertyDescriptor(process, "resourcesPath");
     Object.defineProperty(process, "resourcesPath", { configurable: true, value: resourcesPath });

@@ -20,10 +20,10 @@ const NAMES = [
 	"Delegient-0.10.4.AppImage", // linux versioned
 	"Delegient-darwin-arm64-0.10.4.zip", // mac arm64 versioned
 	"Delegient-darwin-x64-0.10.4.zip", // mac x64 versioned
-	"agent-orchestrator-darwin-arm64.zip", // ao-start alias (no version) -> excluded
-	"agent-orchestrator-win32-x64.exe", // alias (no version) -> excluded
-	"agent-orchestrator_0.10.4_amd64.deb", // deb -> excluded by extension
-	"agent-orchestrator-0.10.4.x86_64.rpm", // rpm -> excluded by extension
+	"delegient-darwin-arm64.zip", // ao-start alias (no version) -> excluded
+	"delegient-win32-x64.exe", // alias (no version) -> excluded
+	"delegient_0.10.4_amd64.deb", // deb -> excluded by extension
+	"delegient-0.10.4.x86_64.rpm", // rpm -> excluded by extension
 ];
 
 describe("selectInstallers", () => {

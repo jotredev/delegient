@@ -9,7 +9,7 @@ import { StableGitHubProvider } from "./stable-github-provider";
 const tag = "v0.14.10";
 const nightlyNotes = "Changes in this nightly";
 const feed = `<feed>${Array.from({ length: 10 }, (_, i) => `<entry>
-  <title>Nightly</title><link href="https://github.com/OrchestratorInc/agent-orchestrator/releases/tag/v0.14.11-nightly.${202611101246 - i}"/>
+  <title>Nightly</title><link href="https://github.com/jotredev/delegient/releases/tag/v0.14.11-nightly.${202611101246 - i}"/>
   <content>${nightlyNotes}</content></entry>`).join("")}</feed>`;
 const manifest = "version: 0.14.10\nfiles:\n  - url: stable.zip\n    sha512: checksum\npath: stable.zip\nsha512: checksum\nreleaseDate: 2026-11-06T00:00:00.000Z\n";
 
@@ -30,7 +30,7 @@ function providers(platform: ProviderRuntimeOptions["platform"] = "darwin") {
     throw new Error(`Unexpected metadata request: ${options.path}`);
   });
   const runtime = { platform, executor, isUseMultipleRangeRequest: false } satisfies ConstructorParameters<typeof GitHubProvider>[2];
-  const repo = { owner: "OrchestratorInc", repo: "agent-orchestrator" };
+  const repo = { owner: "jotredev", repo: "delegient" };
   return {
     stock: new GitHubProvider({ provider: "github", ...repo }, updater, runtime),
     fixed: new StableGitHubProvider({ provider: "custom", ...repo }, updater, runtime),
@@ -57,7 +57,7 @@ describe("stable notes when ten nightlies have displaced stable from the Atom fe
     expect(after).toEqual({ ...before, releaseNotes: "Stable fixes" });
     expect(fixed.resolveFiles(after)).toEqual(stock.resolveFiles(before));
     expect(fetchNotes).toHaveBeenCalledWith(
-      `https://api.github.com/repos/OrchestratorInc/agent-orchestrator/releases/tags/${tag}`,
+      `https://api.github.com/repos/jotredev/delegient/releases/tags/${tag}`,
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     );
   });

@@ -6,17 +6,17 @@ it("removes contributor handles and the comparison footer while retaining linked
 	const notes = [
 		"### Added",
 		"",
-		"- Add useful workflows by @person in [#123](https://github.com/Untrivial-ai/agent-orchestrator/pull/123)",
-		"- Update dependencies by @dependabot[bot] in [#124](https://github.com/Untrivial-ai/agent-orchestrator/pull/124)",
+		"- Add useful workflows by @person in [#123](https://github.com/jotredev/delegient/pull/123)",
+		"- Update dependencies by @dependabot[bot] in [#124](https://github.com/jotredev/delegient/pull/124)",
 		"",
-		"**Full Changelog**: https://github.com/Untrivial-ai/agent-orchestrator/compare/v0.13.0...v0.13.1",
+		"**Full Changelog**: https://github.com/jotredev/delegient/compare/v0.13.0...v0.13.1",
 	].join("\n");
 
 	expect(prepareDesktopReleaseNotes(notes)).toBe([
 		"### Added",
 		"",
-		"- Add useful workflows [#123](https://github.com/Untrivial-ai/agent-orchestrator/pull/123)",
-		"- Update dependencies [#124](https://github.com/Untrivial-ai/agent-orchestrator/pull/124)",
+		"- Add useful workflows [#123](https://github.com/jotredev/delegient/pull/123)",
+		"- Update dependencies [#124](https://github.com/jotredev/delegient/pull/124)",
 	].join("\n"));
 });
 
@@ -29,7 +29,7 @@ it("removes contributor handles from generated nightly changes", () => {
 	const notes = [
 		"**Changes in this nightly**",
 		"",
-		"- Add durable scheduled automations by @person in [#4459](https://github.com/Untrivial-ai/agent-orchestrator/pull/4459)",
+		"- Add durable scheduled automations by @person in [#4459](https://github.com/jotredev/delegient/pull/4459)",
 		"",
 		"**Build details**",
 	].join("\n");
@@ -37,7 +37,7 @@ it("removes contributor handles from generated nightly changes", () => {
 	expect(prepareDesktopReleaseNotes(notes)).toBe([
 		"**Changes in this nightly**",
 		"",
-		"- Add durable scheduled automations [#4459](https://github.com/Untrivial-ai/agent-orchestrator/pull/4459)",
+		"- Add durable scheduled automations [#4459](https://github.com/jotredev/delegient/pull/4459)",
 		"",
 		"**Build details**",
 	].join("\n"));
@@ -47,23 +47,23 @@ it("cleans release notes published after the repository moved to OrchestratorInc
 	const notes = [
 		"**Changes in this nightly**",
 		"",
-		"- Fix update links by @person in [#6228](https://github.com/OrchestratorInc/agent-orchestrator/pull/6228)",
+		"- Fix update links by @person in [#6228](https://github.com/jotredev/delegient/pull/6228)",
 		"",
-		"**Full Changelog**: https://github.com/OrchestratorInc/agent-orchestrator/compare/v0.13.3...v0.13.4",
+		"**Full Changelog**: https://github.com/jotredev/delegient/compare/v0.13.3...v0.13.4",
 	].join("\n");
 
 	expect(prepareDesktopReleaseNotes(notes)).toBe([
 		"**Changes in this nightly**",
 		"",
-		"- Fix update links [#6228](https://github.com/OrchestratorInc/agent-orchestrator/pull/6228)",
+		"- Fix update links [#6228](https://github.com/jotredev/delegient/pull/6228)",
 	].join("\n"));
 });
 
 // releases.atom delivers the same body as HTML; after normalization the
 // renderer cleanup must give the same result as for the Markdown body.
 it("cleans HTML feed notes the same way as the Markdown release body", () => {
-	const pull = "https://github.com/OrchestratorInc/agent-orchestrator/pull/124";
-	const compare = "https://github.com/OrchestratorInc/agent-orchestrator/compare/v0.14.2...v0.14.3";
+	const pull = "https://github.com/jotredev/delegient/pull/124";
+	const compare = "https://github.com/jotredev/delegient/compare/v0.14.2...v0.14.3";
 	const html = [
 		"<h3>Fixed</h3>",
 		"<ul>",

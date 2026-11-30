@@ -61,8 +61,8 @@ test("keeps links, bullets and headings from GitHub's HTML release notes", () =>
 	const html = [
 		"<p><strong>Changes in this nightly</strong></p>",
 		"<ul>",
-		'<li>Avoid inactive warning by <a class="user-mention notranslate" data-hovercard-type="user" href="https://github.com/person">@person</a> in <a href="https://github.com/Untrivial-ai/agent-orchestrator/pull/6972" data-hovercard-type="pull_request">#6972</a></li>',
-		'<li>1 more linked change is included in the <a href="https://github.com/Untrivial-ai/agent-orchestrator/compare/v0.14.4-nightly.202610200854...v0.14.4-nightly.202610201803">full comparison</a>.</li>',
+		'<li>Avoid inactive warning by <a class="user-mention notranslate" data-hovercard-type="user" href="https://github.com/person">@person</a> in <a href="https://github.com/jotredev/delegient/pull/6972" data-hovercard-type="pull_request">#6972</a></li>',
+		'<li>1 more linked change is included in the <a href="https://github.com/jotredev/delegient/compare/v0.14.4-nightly.202610200854...v0.14.4-nightly.202610201803">full comparison</a>.</li>',
 		"</ul>",
 		"<p><strong>Build details</strong></p>",
 		"<ul>",
@@ -73,8 +73,8 @@ test("keeps links, bullets and headings from GitHub's HTML release notes", () =>
 	expect(normalizeReleaseNotes(html)).toBe([
 		"**Changes in this nightly**",
 		"",
-		"- Avoid inactive warning by @person in [#6972](https://github.com/Untrivial-ai/agent-orchestrator/pull/6972)",
-		"- 1 more linked change is included in the [full comparison](https://github.com/Untrivial-ai/agent-orchestrator/compare/v0.14.4-nightly.202610200854...v0.14.4-nightly.202610201803).",
+		"- Avoid inactive warning by @person in [#6972](https://github.com/jotredev/delegient/pull/6972)",
+		"- 1 more linked change is included in the [full comparison](https://github.com/jotredev/delegient/compare/v0.14.4-nightly.202610200854...v0.14.4-nightly.202610201803).",
 		"",
 		"**Build details**",
 		"",
@@ -88,7 +88,7 @@ test("drops links it cannot carry safely as Markdown", () => {
 });
 
 test("leaves Markdown release notes unchanged", () => {
-	const markdown = "**Changes**\n\n- Fix it by @person in [#1](https://github.com/Untrivial-ai/agent-orchestrator/pull/1)";
+	const markdown = "**Changes**\n\n- Fix it by @person in [#1](https://github.com/jotredev/delegient/pull/1)";
 	expect(normalizeReleaseNotes(markdown)).toBe(markdown);
 });
 
@@ -104,6 +104,6 @@ test("keeps nested HTML list items on their own lines", () => {
 
 test("reads quoted href values even when another attribute contains >", () => {
 	expect(normalizeReleaseNotes(
-		"<p><a title=\"a > b\" href='https://github.com/Untrivial-ai/agent-orchestrator/pull/1'>#1</a></p>",
-	)).toBe("[#1](https://github.com/Untrivial-ai/agent-orchestrator/pull/1)");
+		"<p><a title=\"a > b\" href='https://github.com/jotredev/delegient/pull/1'>#1</a></p>",
+	)).toBe("[#1](https://github.com/jotredev/delegient/pull/1)");
 });

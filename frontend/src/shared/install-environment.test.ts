@@ -24,18 +24,18 @@ describe("detectInstallSource", () => {
 	});
 	it("tells a Homebrew cask from a dmg install", () => {
 		expect(detectInstallSource(probe({}))).toBe("dmg");
-		expect(detectInstallSource(probe({ exists: (f) => f === "/opt/homebrew/Caskroom/agent-orchestrator" }))).toBe("brew-cask");
-		expect(detectInstallSource(probe({ exists: (f) => f === "/usr/local/Caskroom/agent-orchestrator" }))).toBe("brew-cask");
+		expect(detectInstallSource(probe({ exists: (f) => f === "/opt/homebrew/Caskroom/delegient" }))).toBe("brew-cask");
+		expect(detectInstallSource(probe({ exists: (f) => f === "/usr/local/Caskroom/delegient" }))).toBe("brew-cask");
 	});
 	it("reports exe on Windows", () => {
-		expect(detectInstallSource(probe({ platform: "win32", execPath: "C:\\Users\\x\\AppData\\Local\\Programs\\ao\\agent-orchestrator.exe" }))).toBe("exe");
+		expect(detectInstallSource(probe({ platform: "win32", execPath: "C:\\Users\\x\\AppData\\Local\\Programs\\delegient\\delegient.exe" }))).toBe("exe");
 	});
 	it("tells AppImage, deb and rpm apart on Linux", () => {
-		const linux = { platform: "linux" as const, execPath: "/usr/lib/agent-orchestrator/agent-orchestrator" };
+		const linux = { platform: "linux" as const, execPath: "/usr/lib/delegient/delegient" };
 		expect(detectInstallSource(probe({ ...linux, env: { APPIMAGE: "/home/x/AO.AppImage" } }))).toBe("appimage");
-		expect(detectInstallSource(probe({ ...linux, exists: (f) => f === "/var/lib/dpkg/info/agent-orchestrator.list" }))).toBe("deb");
+		expect(detectInstallSource(probe({ ...linux, exists: (f) => f === "/var/lib/dpkg/info/delegient.list" }))).toBe("deb");
 		expect(detectInstallSource(probe(linux))).toBe("rpm");
-		expect(detectInstallSource(probe({ platform: "linux", execPath: "/home/x/ao/agent-orchestrator" }))).toBeNull();
+		expect(detectInstallSource(probe({ platform: "linux", execPath: "/home/x/delegient/delegient" }))).toBeNull();
 	});
 });
 

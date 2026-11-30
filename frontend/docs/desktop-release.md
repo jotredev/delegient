@@ -1,18 +1,20 @@
 # Desktop release architecture
 
-Canonical desktop releases are conducted from the private
-`Untrivial-ai/ao-releases` repository. That conductor is the only system allowed
-to publish stable, nightly, or preview releases. The public
-`Untrivial-ai/agent-orchestrator` repository supplies source and unsigned build
-artifacts; it does not hold signing credentials or publish canonical releases.
+The upstream project publishes canonical releases through its private
+`Untrivial-ai/ao-releases` conductor. That infrastructure does not publish this
+fork. The fork has no release conductor configured yet; its GitHub Releases at
+`jotredev/delegient` are the target for future releases. Signing, notarization,
+channel feed generation, and Homebrew metadata remain pending external
+infrastructure.
 
-Do not create release tags or try to publish from this repository. Operators
-start and monitor releases in the private conductor, whose runbook contains the
-authorized commands and recovery procedures.
+This repository can build unsigned artifacts for the fork, but its workflows do
+not publish them. Keep one designated publisher when release automation is
+configured; do not add parallel publishing workflows.
 
 ## Release flow
 
-At a high level, the conductor:
+The upstream conductor's flow is documented here for reference; it does not
+publish releases for this fork. Its current flow:
 
 1. selects a public source commit and records its full SHA and release version;
 2. dispatches `.github/workflows/build-artifacts.yml` in this repository with
@@ -36,12 +38,12 @@ is never bypassed by publishing directly from this repository.
 `.github/workflows/build-artifacts.yml` remains intentionally dispatchable. It
 accepts an explicit public ref/SHA and version, builds the four supported
 desktop targets plus the headless Linux arm64 host package
-(`ao-host-linux-arm64.tar.gz`, from `linux-arm64-host.yml`), and uploads
+(`delegient-host-linux-arm64.tar.gz`, from `linux-arm64-host.yml`), and uploads
 unsigned workflow artifacts plus their SHA-256 digests. It has read-only repository permissions, does not use release signing
 secrets, and does not create, edit, or publish GitHub Releases.
 
-The private conductor pins the immutable source SHA before dispatch and treats
-the returned digests as the handoff boundary. Signing credentials and release
+The upstream conductor pins the immutable source SHA before dispatch and treats
+the returned digests as the handoff boundary. Its signing credentials and
 publication permissions stay in `Untrivial-ai/ao-releases`.
 
 Windows installers follow the same boundary (#4502): the NSIS maker
@@ -83,9 +85,9 @@ a ZIP for electron-updater. The ZIP and `latest-mac.yml` must remain available:
 electron-updater cannot install an update from a DMG. Nightly and preview
 channels omit the first-install DMG.
 
-The conductor chooses asset names. Since OrchestratorInc/ao-releases#50 the
-stable DMG is `Orchestrator-darwin-<arch>.dmg`, and the conductor rejects the old
-`agent-orchestrator-darwin-<arch>.dmg`. After each stable is published,
+The fork's artifact contract uses `Delegient-darwin-<arch>.dmg` for stable DMGs
+and `delegient-darwin-<arch>.zip` for updater archives. `build-artifacts.yml`
+normalizes desktop and host artifacts to those names. After each stable is published,
 `release-latest-guard.yml` fails if an asset linked from `README.md`,
 `translations/` or the docs `InstallDownloads` table is missing. It does not
 check the Grok setup skill, orchestrator.inc or other docs pages.

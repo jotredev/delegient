@@ -36,7 +36,7 @@ const (
 	// service for a non-default DELEGIENT_DATA_DIR/DELEGIENT_RUN_FILE gets a suffix, so a dev
 	// or sandbox install never replaces the real one.
 	serviceLaunchdLabel = "dev.delegient.serve"
-	serviceSystemdUnit  = "agent-orchestrator-serve"
+	serviceSystemdUnit  = "delegient-serve"
 
 	// serviceMarker is written into every file `delegient service install` creates.
 	// `uninstall` and a repeat `install` only touch a file that carries it.

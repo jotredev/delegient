@@ -83,11 +83,11 @@ trap cleanup EXIT
 platform="$(uname -s)"
 arch="$(uname -m)"
 case "$platform:$arch" in
-	Darwin:arm64) asset='agent-orchestrator-darwin-arm64.zip' ;;
-	Darwin:x86_64) asset='agent-orchestrator-darwin-x64.zip' ;;
-	Linux:x86_64) asset='agent-orchestrator-linux-x64.AppImage' ;;
+	Darwin:arm64) asset='delegient-darwin-arm64.zip' ;;
+	Darwin:x86_64) asset='delegient-darwin-x64.zip' ;;
+	Linux:x86_64) asset='delegient-linux-x64.AppImage' ;;
 	# No arm64 Linux desktop app: releases carry the headless host package instead.
-	Linux:aarch64|Linux:arm64) asset='ao-host-linux-arm64.tar.gz' ;;
+	Linux:aarch64|Linux:arm64) asset='delegient-host-linux-arm64.tar.gz' ;;
 	*) printf 'Unsupported host platform: %s/%s\n' "$platform" "$arch" >&2; exit 1 ;;
 esac
 command -v git >/dev/null || { printf '%s\n' 'git is required for Orchestrator projects and worktrees.' >&2; exit 1; }
@@ -122,8 +122,8 @@ if [[ -n "$bundle" ]]; then
 else
 	command -v curl >/dev/null || { printf '%s\n' 'curl is required.' >&2; exit 1; }
 	metadata="$stage/release.json"
-	release_api='https://api.github.com/repos/OrchestratorInc/agent-orchestrator/releases/latest'
-	"$nightly" && release_api='https://api.github.com/repos/OrchestratorInc/agent-orchestrator/releases?per_page=100'
+	release_api='https://api.github.com/repos/jotredev/delegient/releases/latest'
+	"$nightly" && release_api='https://api.github.com/repos/jotredev/delegient/releases?per_page=100'
 	curl -fsSL --retry 3 --connect-timeout 20 --speed-limit 1024 --speed-time 60 "$release_api" -o "$metadata"
 	asset_info="$(python3 - "$metadata" "$asset" "$nightly" <<'PY'
 import json, re, sys
@@ -137,7 +137,7 @@ if sys.argv[3] == 'true':
 item = next((a for a in release.get('assets', []) if a['name'] == sys.argv[2]), None)
 if not item or not re.fullmatch(r'sha256:[0-9a-f]{64}', item.get('digest') or ''):
     hint = ('; this release predates Linux arm64 support: build from source with'
-            ' bootstrap-self-hosted.sh --source-ref main, or pass --bundle') if sys.argv[2].startswith('ao-host-') else ''
+            ' bootstrap-self-hosted.sh --source-ref main, or pass --bundle') if sys.argv[2].startswith('delegient-host-') else ''
     raise SystemExit(f'No verified release asset: {sys.argv[2]}{hint}')
 print(f"Downloading Orchestrator release: {release['tag_name']}", file=sys.stderr)
 print(item['browser_download_url'])

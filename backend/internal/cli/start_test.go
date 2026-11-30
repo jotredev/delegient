@@ -173,16 +173,16 @@ func TestAssetName_PerOS(t *testing.T) {
 	}
 	switch runtime.GOOS {
 	case "darwin":
-		if got != "agent-orchestrator-darwin-arm64.zip" && got != "agent-orchestrator-darwin-x64.zip" {
+		if got != "delegient-darwin-arm64.zip" && got != "delegient-darwin-x64.zip" {
 			t.Fatalf("darwin assetName = %q", got)
 		}
 	case "windows":
-		if got != "agent-orchestrator-win32-x64.exe" {
-			t.Fatalf("windows assetName = %q, want agent-orchestrator-win32-x64.exe", got)
+		if got != "delegient-win32-x64.exe" {
+			t.Fatalf("windows assetName = %q, want delegient-win32-x64.exe", got)
 		}
 	case "linux":
-		if got != "agent-orchestrator-linux-x64.AppImage" {
-			t.Fatalf("linux assetName = %q, want agent-orchestrator-linux-x64.AppImage", got)
+		if got != "delegient-linux-x64.AppImage" {
+			t.Fatalf("linux assetName = %q, want delegient-linux-x64.AppImage", got)
 		}
 	}
 }
@@ -225,7 +225,7 @@ func TestKnownAppLocations_HostOS(t *testing.T) {
 
 func TestIsUsableBundle_RegularFileVsDir(t *testing.T) {
 	dir := t.TempDir()
-	file := filepath.Join(dir, "agent-orchestrator.AppImage")
+	file := filepath.Join(dir, "delegient.AppImage")
 	if err := os.WriteFile(file, []byte("x"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -259,8 +259,8 @@ func TestDownloadURLUsesReleaseRepo(t *testing.T) {
 	releaseRepo = "owner/repo"
 	t.Cleanup(func() { releaseRepo = orig })
 
-	got := downloadURL("agent-orchestrator-darwin-arm64.zip")
-	want := "https://github.com/owner/repo/releases/latest/download/agent-orchestrator-darwin-arm64.zip"
+	got := downloadURL("delegient-darwin-arm64.zip")
+	want := "https://github.com/owner/repo/releases/latest/download/delegient-darwin-arm64.zip"
 	if got != want {
 		t.Fatalf("downloadURL = %q, want %q", got, want)
 	}
@@ -353,7 +353,7 @@ func TestOpenApp_DetachedSpawnOnWinLinux(t *testing.T) {
 		},
 	}.withDefaults()}
 
-	appPath := "/some/agent-orchestrator.AppImage"
+	appPath := "/some/delegient.AppImage"
 	opened, err := c.openApp(context.Background(), appPath)
 	if err != nil {
 		t.Fatal(err)
@@ -435,7 +435,7 @@ func TestDownload_NonTTYProgress(t *testing.T) {
 	dst := filepath.Join(t.TempDir(), "out.zip")
 
 	var buf bytes.Buffer
-	if err := c.download(context.Background(), &buf, srv.URL, "agent-orchestrator.zip", dst); err != nil {
+	if err := c.download(context.Background(), &buf, srv.URL, "delegient.zip", dst); err != nil {
 		t.Fatalf("download failed: %v", err)
 	}
 
@@ -453,7 +453,7 @@ func TestDownload_NonTTYProgress(t *testing.T) {
 		t.Fatalf("non-TTY progress must not emit carriage returns, got %q", out)
 	}
 	// Start line: asset name, size, and repo are all present.
-	if !strings.Contains(out, "Downloading Delegient (agent-orchestrator.zip, ") {
+	if !strings.Contains(out, "Downloading Delegient (delegient.zip, ") {
 		t.Fatalf("missing start line in %q", out)
 	}
 	if !strings.Contains(out, "from owner/repo...") {

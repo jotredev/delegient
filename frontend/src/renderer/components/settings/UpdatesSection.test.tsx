@@ -93,7 +93,7 @@ it("renders the installed nightly build time as the device-local instant", async
 });
 
 it("links PRs and commits in downloaded notes from the renamed repository", async () => {
-	const repo = "https://github.com/OrchestratorInc/agent-orchestrator";
+	const repo = "https://github.com/jotredev/delegient";
 	const commit = "7b7db96413e6a396a10afbcada0e2fd04a994ad8";
 	updGetStatus.mockResolvedValue({
 		state: "downloaded",

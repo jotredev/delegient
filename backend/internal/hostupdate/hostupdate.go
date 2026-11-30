@@ -35,7 +35,7 @@ bash "$installer" "$@"`
 ` + installerRun
 )
 
-var installerURL = "https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/setup-self-hosted.sh"
+var installerURL = "https://raw.githubusercontent.com/jotredev/delegient/main/scripts/setup-self-hosted.sh"
 
 // Start refuses with these.
 var (
@@ -335,7 +335,7 @@ func (u *Updater) installerEnv() []string {
 }
 
 func (u *Updater) installerArgs() []string {
-	args := []string{"ao-host-update", installerURL, "--upgrade"}
+	args := []string{"delegient-host-update", installerURL, "--upgrade"}
 	if strings.Contains(u.version, "-nightly.") {
 		args = append(args, "--nightly")
 	}
