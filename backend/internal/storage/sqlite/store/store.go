@@ -225,11 +225,10 @@ func NewStore(writeDB, readDB *sql.DB) *Store {
 	}
 }
 
-// RewriteLegacyPaths migrates old home-directory prefixes inside this store's
-// SQLite database. It runs once during daemon startup before services read the
-// persisted paths.
-func (s *Store) RewriteLegacyPaths(ctx context.Context, oldRoot, newRoot string) error {
-	return statemigrate.RewriteDatabasePaths(ctx, s.writeDB, oldRoot, newRoot)
+// RewriteLegacyPaths migrates old paths in SQLite and app-owned state files.
+// A marker in dataDir makes later daemon starts return without scanning state.
+func (s *Store) RewriteLegacyPaths(ctx context.Context, dataDir string, stateRoots []string, oldRoot, newRoot string) error {
+	return statemigrate.MigrateLegacyPathsOnce(ctx, s.writeDB, dataDir, stateRoots, oldRoot, newRoot)
 }
 
 // StartTimestampRepair lets health and readers run while legacy timestamps are

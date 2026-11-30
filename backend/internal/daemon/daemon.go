@@ -100,7 +100,6 @@ import (
 	usagesvc "github.com/aoagents/agent-orchestrator/backend/internal/service/usage"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
 	"github.com/aoagents/agent-orchestrator/backend/internal/skillassets"
-	"github.com/aoagents/agent-orchestrator/backend/internal/statemigrate"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 	"github.com/aoagents/agent-orchestrator/backend/internal/terminal"
 )
@@ -317,13 +316,8 @@ func Run(buildVersion string) (retErr error) {
 	}
 	legacyStateDir := filepath.Join(homeDir, ".ao")
 	delegientStateDir := filepath.Join(homeDir, ".delegient")
-	if err := store.RewriteLegacyPaths(context.Background(), legacyStateDir, delegientStateDir); err != nil {
+	if err := store.RewriteLegacyPaths(context.Background(), cfg.DataDir, []string{cfg.StateDir, delegientStateDir}, legacyStateDir, delegientStateDir); err != nil {
 		return fmt.Errorf("migrate stored state paths: %w", err)
-	}
-	for _, stateRoot := range []string{cfg.StateDir, delegientStateDir, legacyStateDir} {
-		if err := statemigrate.RewriteStateFiles(stateRoot, legacyStateDir, delegientStateDir); err != nil {
-			return fmt.Errorf("migrate state files under %q: %w", stateRoot, err)
-		}
 	}
 	if _, err := store.RequeueClaimedReports(context.Background()); err != nil {
 		return fmt.Errorf("recover report delivery claims: %w", err)

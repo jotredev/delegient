@@ -8,11 +8,268 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 )
+
+const LegacyPathsMigrationMarker = ".legacy-paths-migrated-v1"
+
+// stateJSONFiles is the complete allowlist of app-owned JSON state files
+// whose values can contain absolute paths. app-state.json records the bundle's
+// absolute appPath; update-settings.json contains only update preferences.
+var stateJSONFiles = []string{"app-state.json"}
+
+// MigrateLegacyPathsOnce rewrites old state paths and writes a persistent
+// marker only after SQLite and every selected state file have been processed.
+func MigrateLegacyPathsOnce(ctx context.Context, db *sql.DB, dataDir string, stateRoots []string, oldRoot, newRoot string) error {
+	marker := filepath.Join(dataDir, LegacyPathsMigrationMarker)
+	if _, err := os.Stat(marker); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect legacy path migration marker: %w", err)
+	}
+
+	dbHasPaths, err := databaseHasLegacyPaths(ctx, db, oldRoot)
+	if err != nil {
+		return err
+	}
+	stateHasPaths, err := stateFilesHaveLegacyPaths(stateRoots, oldRoot)
+	if err != nil {
+		return err
+	}
+	if dbHasPaths {
+		if err := RewriteDatabasePaths(ctx, db, oldRoot, newRoot); err != nil {
+			return err
+		}
+	}
+	worktreePaths, err := persistedWorktreePaths(ctx, db)
+	if err != nil {
+		return err
+	}
+	gitHasPaths, err := worktreeGitMetadataHasLegacyPaths(worktreePaths, oldRoot)
+	if err != nil {
+		return err
+	}
+	if stateHasPaths {
+		for _, root := range stateRoots {
+			if err := RewriteStateFiles(root, oldRoot, newRoot); err != nil {
+				return err
+			}
+		}
+	}
+	if gitHasPaths {
+		if err := rewriteWorktreeGitMetadata(worktreePaths, oldRoot, newRoot); err != nil {
+			return err
+		}
+	}
+	if err := os.MkdirAll(dataDir, 0o700); err != nil {
+		return fmt.Errorf("create state path migration marker directory: %w", err)
+	}
+	tmp, err := os.CreateTemp(dataDir, ".legacy-paths-migrated-*")
+	if err != nil {
+		return fmt.Errorf("create state path migration marker: %w", err)
+	}
+	tmpName := tmp.Name()
+	defer os.Remove(tmpName)
+	if _, err := tmp.WriteString("v1\n"); err != nil {
+		_ = tmp.Close()
+		return fmt.Errorf("write state path migration marker: %w", err)
+	}
+	if err := tmp.Close(); err != nil {
+		return fmt.Errorf("close state path migration marker: %w", err)
+	}
+	if err := os.Rename(tmpName, marker); err != nil {
+		return fmt.Errorf("install state path migration marker: %w", err)
+	}
+	return nil
+}
+
+func databaseHasLegacyPaths(ctx context.Context, db *sql.DB, oldRoot string) (bool, error) {
+	oldPrefix := filepath.Clean(oldRoot) + string(os.PathSeparator)
+	tables, err := db.QueryContext(ctx, `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL`)
+	if err != nil {
+		return false, fmt.Errorf("list SQLite tables for path detection: %w", err)
+	}
+	type tableInfo struct{ name, ddl string }
+	var found []tableInfo
+	for tables.Next() {
+		var table tableInfo
+		if err := tables.Scan(&table.name, &table.ddl); err != nil {
+			_ = tables.Close()
+			return false, err
+		}
+		if !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(table.ddl)), "CREATE VIRTUAL TABLE") {
+			found = append(found, table)
+		}
+	}
+	if err := tables.Close(); err != nil {
+		return false, err
+	}
+	for _, table := range found {
+		columns, err := db.QueryContext(ctx, `PRAGMA table_info(`+quoteIdentifier(table.name)+`)`)
+		if err != nil {
+			return false, err
+		}
+		type columnInfo struct{ name, dataType string }
+		var infos []columnInfo
+		for columns.Next() {
+			var cid, notNull, primaryKey int
+			var name, dataType string
+			var defaultValue any
+			if err := columns.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
+				_ = columns.Close()
+				return false, err
+			}
+			infos = append(infos, columnInfo{name, dataType})
+		}
+		if err := columns.Close(); err != nil {
+			return false, err
+		}
+		for _, column := range infos {
+			if !isTextAffinity(column.dataType) {
+				continue
+			}
+			var exists int
+			query := `SELECT EXISTS(SELECT 1 FROM ` + quoteIdentifier(table.name) + ` WHERE instr(` + quoteIdentifier(column.name) + `, ?) > 0)`
+			if err := db.QueryRowContext(ctx, query, oldPrefix).Scan(&exists); err != nil {
+				return false, err
+			}
+			if exists != 0 {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+func persistedWorktreePaths(ctx context.Context, db *sql.DB) ([]string, error) {
+	var paths []string
+	for _, query := range []string{
+		`SELECT workspace_path FROM sessions WHERE workspace_path <> ''`,
+		`SELECT worktree_path FROM session_worktrees WHERE worktree_path <> ''`,
+	} {
+		rows, err := db.QueryContext(ctx, query)
+		if err != nil {
+			if strings.Contains(strings.ToLower(err.Error()), "no such table") || strings.Contains(strings.ToLower(err.Error()), "no such column") {
+				continue
+			}
+			return nil, fmt.Errorf("list persisted worktree paths: %w", err)
+		}
+		for rows.Next() {
+			var path string
+			if err := rows.Scan(&path); err != nil {
+				_ = rows.Close()
+				return nil, err
+			}
+			paths = append(paths, path)
+		}
+		if err := rows.Close(); err != nil {
+			return nil, err
+		}
+	}
+	return paths, nil
+}
+
+func stateFilesHaveLegacyPaths(roots []string, oldRoot string) (bool, error) {
+	needle := filepath.Clean(oldRoot) + string(os.PathSeparator)
+	for _, root := range roots {
+		for _, name := range stateJSONFiles {
+			contents, err := os.ReadFile(filepath.Join(root, name))
+			if errors.Is(err, os.ErrNotExist) {
+				continue
+			}
+			if err != nil {
+				return false, err
+			}
+			if strings.Contains(string(contents), needle) {
+				return true, nil
+			}
+		}
+	}
+	return false, nil
+}
+
+func worktreeGitMetadataHasLegacyPaths(worktreePaths []string, oldRoot string) (bool, error) {
+	needle := filepath.Clean(oldRoot) + string(os.PathSeparator)
+	for _, path := range worktreePaths {
+		gitdirFile, err := projectGitdirFile(path)
+		if err == nil && gitdirFile == "" {
+			continue
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		contents, err := os.ReadFile(gitdirFile)
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return false, err
+		}
+		if strings.Contains(string(contents), needle) {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func rewriteWorktreeGitMetadata(worktreePaths []string, oldRoot, newRoot string) error {
+	for _, path := range worktreePaths {
+		gitdirFile, err := projectGitdirFile(path)
+		if err == nil && gitdirFile == "" {
+			continue
+		}
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if err := rewriteGitMetadataFile(gitdirFile, oldRoot, newRoot); err != nil && !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+	}
+	return nil
+}
+
+func projectGitdirFile(worktreePath string) (string, error) {
+	gitFile := filepath.Join(worktreePath, ".git")
+	info, err := os.Stat(gitFile)
+	if errors.Is(err, os.ErrNotExist) || (err == nil && info.IsDir()) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	contents, err := os.ReadFile(gitFile)
+	if err != nil {
+		return "", err
+	}
+	line := strings.TrimSpace(string(contents))
+	gitDir, ok := strings.CutPrefix(line, "gitdir: ")
+	if !ok {
+		return "", nil
+	}
+	if !filepath.IsAbs(gitDir) {
+		gitDir = filepath.Join(worktreePath, gitDir)
+	}
+	gitDir = filepath.Clean(gitDir)
+	parts := strings.Split(gitDir, string(os.PathSeparator))
+	valid := false
+	for i := 0; i+2 < len(parts); i++ {
+		if parts[i] == ".git" && parts[i+1] == "worktrees" && parts[i+2] != "" {
+			valid = true
+		}
+	}
+	if !valid {
+		return "", nil
+	}
+	return filepath.Join(gitDir, "gitdir"), nil
+}
 
 // RewriteDatabasePaths updates absolute paths stored in SQLite text columns.
 // It inspects the current schema, so the rewrite remains compatible with older
@@ -78,93 +335,16 @@ func RewriteDatabasePaths(ctx context.Context, db *sql.DB, oldRoot, newRoot stri
 	return nil
 }
 
-// RewriteStateFiles updates JSON path values and git's linked-worktree pointers
-// under root. Git stores a worktree's absolute location in the common repo's
-// .git/worktrees/<name>/gitdir file, outside the moved worktree itself.
+// RewriteStateFiles updates only the known app-owned JSON files under root.
 func RewriteStateFiles(root, oldRoot, newRoot string) error {
 	root, oldRoot, newRoot = filepath.Clean(root), filepath.Clean(oldRoot), filepath.Clean(newRoot)
-	if _, err := os.Stat(root); err != nil {
-		if os.IsNotExist(err) {
-			return nil
-		}
-		return fmt.Errorf("inspect state directory for path rewrite: %w", err)
-	}
-	return filepath.WalkDir(root, func(path string, entry fs.DirEntry, walkErr error) error {
-		if walkErr != nil {
-			return fmt.Errorf("walk state paths at %q: %w", path, walkErr)
-		}
-		if entry.IsDir() {
-			if entry.Name() == "node_modules" {
-				return filepath.SkipDir
-			}
-			return nil
-		}
-		if entry.Name() == ".git" {
-			return rewriteWorktreePointer(path, oldRoot, newRoot)
-		}
-		if (entry.Name() == "gitdir" || entry.Name() == "commondir") && isGitWorktreeMetadata(root, path) {
-			return rewriteGitMetadataFile(path, oldRoot, newRoot)
-		}
-		if !entry.Type().IsRegular() || filepath.Ext(path) != ".json" {
-			return nil
-		}
-		rel, err := filepath.Rel(root, path)
-		if err != nil {
-			return fmt.Errorf("locate state JSON %q: %w", path, err)
-		}
-		if first := strings.Split(rel, string(os.PathSeparator))[0]; first == "worktrees" {
-			return nil
-		}
-		return rewriteJSONFile(path, oldRoot, newRoot)
-	})
-}
-
-func rewriteWorktreePointer(path, oldRoot, newRoot string) error {
-	contents, err := os.ReadFile(path)
-	if err != nil {
-		return fmt.Errorf("read git worktree pointer %q: %w", path, err)
-	}
-	line := strings.TrimSuffix(string(contents), "\n")
-	gitDir, ok := strings.CutPrefix(strings.TrimSuffix(line, "\r"), "gitdir: ")
-	if !ok {
-		return nil
-	}
-	updatedGitDir := rewritePrefix(gitDir, oldRoot, newRoot)
-	updated := string(contents)
-	if updatedGitDir != gitDir {
-		updated = "gitdir: " + updatedGitDir + strings.TrimPrefix(string(contents), line)
-	}
-	if updated != string(contents) {
-		if err := atomicWrite(path, []byte(updated)); err != nil {
-			return fmt.Errorf("rewrite git worktree pointer %q: %w", path, err)
-		}
-		contents = []byte(updated)
-	}
-	gitDir = updatedGitDir
-	if !filepath.IsAbs(gitDir) {
-		gitDir = filepath.Join(filepath.Dir(path), gitDir)
-	}
-	for _, name := range []string{"gitdir", "commondir"} {
-		metadataPath := filepath.Join(gitDir, name)
-		if err := rewriteGitMetadataFile(metadataPath, oldRoot, newRoot); err != nil && !errors.Is(err, os.ErrNotExist) {
+	for _, name := range stateJSONFiles {
+		path := filepath.Join(root, name)
+		if err := rewriteJSONFile(path, oldRoot, newRoot); err != nil && !errors.Is(err, os.ErrNotExist) {
 			return err
 		}
 	}
 	return nil
-}
-
-func isGitWorktreeMetadata(root, path string) bool {
-	rel, err := filepath.Rel(root, path)
-	if err != nil {
-		return false
-	}
-	parts := strings.Split(rel, string(os.PathSeparator))
-	for i := 0; i+1 < len(parts); i++ {
-		if parts[i] == ".git" && parts[i+1] == "worktrees" {
-			return true
-		}
-	}
-	return false
 }
 
 func rewriteGitMetadataFile(path, oldRoot, newRoot string) error {

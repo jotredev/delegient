@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	_ "modernc.org/sqlite"
@@ -49,7 +50,7 @@ func TestRewriteDatabasePathsIsIdempotent(t *testing.T) {
 	}
 }
 
-func TestRewriteStateFilesUpdatesJSONAndGitMetadataIdempotently(t *testing.T) {
+func TestRewriteStateFilesUpdatesKnownJSONIdempotently(t *testing.T) {
 	root := t.TempDir()
 	oldRoot := filepath.Join(root, ".ao")
 	newRoot := filepath.Join(root, ".delegient")
@@ -64,20 +65,6 @@ func TestRewriteStateFilesUpdatesJSONAndGitMetadataIdempotently(t *testing.T) {
 	if err := os.WriteFile(jsonFile, contents, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	gitMeta := filepath.Join(newRoot, "repos", "repo", ".git", "worktrees", "s-1")
-	if err := os.MkdirAll(gitMeta, 0o750); err != nil {
-		t.Fatal(err)
-	}
-	gitFile := filepath.Join(newRoot, "worktrees", "s-1", ".git")
-	oldGitMeta := filepath.Join(oldRoot, "repos", "repo", ".git", "worktrees", "s-1")
-	if err := os.WriteFile(gitFile, []byte("gitdir: "+oldGitMeta+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	gitdirFile := filepath.Join(gitMeta, "gitdir")
-	if err := os.WriteFile(gitdirFile, []byte(filepath.Join(oldRoot, "worktrees", "s-1", ".git")+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
-
 	for i := 0; i < 2; i++ {
 		if err := RewriteStateFiles(newRoot, oldRoot, newRoot); err != nil {
 			t.Fatalf("RewriteStateFiles: %v", err)
@@ -91,11 +78,106 @@ func TestRewriteStateFilesUpdatesJSONAndGitMetadataIdempotently(t *testing.T) {
 	if got != filepath.Join(newRoot, "worktrees", "s-1") {
 		t.Fatalf("JSON workspace = %v", got)
 	}
-	if got := string(readFile(t, gitdirFile)); got != filepath.Join(newRoot, "worktrees", "s-1", ".git")+"\n" {
-		t.Fatalf("gitdir = %q", got)
+}
+
+func TestMigrateLegacyPathsOnceSkipsAfterSuccessAndOnlyTouchesKnownState(t *testing.T) {
+	ctx := context.Background()
+	root := t.TempDir()
+	dataDir := filepath.Join(root, "delegient", "data")
+	legacyRoot := filepath.Join(root, "ao")
+	newRoot := filepath.Join(root, "delegient")
+	stateRoot := newRoot
+	if err := os.MkdirAll(filepath.Join(dataDir, "worktrees", "project", "session", "src"), 0o750); err != nil {
+		t.Fatal(err)
 	}
-	if got := string(readFile(t, gitFile)); got != "gitdir: "+gitMeta+"\n" {
-		t.Fatalf(".git pointer = %q", got)
+	worktree := filepath.Join(dataDir, "worktrees", "project", "session")
+	projectGitDir := filepath.Join(root, "projects", "repo", ".git", "worktrees", "session")
+	if err := os.MkdirAll(projectGitDir, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(worktree, ".git"), []byte("gitdir: "+projectGitDir+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	gitdir := filepath.Join(projectGitDir, "gitdir")
+	if err := os.WriteFile(gitdir, []byte(filepath.Join(legacyRoot, "data", "worktrees", "project", "session", ".git")+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	worktreeFile := filepath.Join(worktree, "src", "user.json")
+	if err := os.WriteFile(worktreeFile, []byte(`{"path":"`+filepath.Join(legacyRoot, "private")+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	knownJSON := filepath.Join(stateRoot, "app-state.json")
+	if err := os.WriteFile(knownJSON, []byte(`{"path":"`+filepath.Join(legacyRoot, "artifacts")+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	unknownJSON := filepath.Join(stateRoot, "update-settings.json")
+	if err := os.WriteFile(unknownJSON, []byte(`{"path":"`+filepath.Join(legacyRoot, "private")+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	if _, err := db.Exec(`CREATE TABLE sessions (workspace_path TEXT); INSERT INTO sessions VALUES (?)`, filepath.Join(legacyRoot, "data", "worktrees", "project", "session")); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := MigrateLegacyPathsOnce(ctx, db, dataDir, []string{stateRoot}, legacyRoot, newRoot); err != nil {
+		t.Fatalf("first MigrateLegacyPathsOnce: %v", err)
+	}
+	if got := string(readFile(t, gitdir)); got != filepath.Join(newRoot, "data", "worktrees", "project", "session", ".git")+"\n" {
+		t.Fatalf("repo gitdir = %q", got)
+	}
+	if got := string(readFile(t, worktreeFile)); !strings.Contains(got, legacyRoot) {
+		t.Fatalf("worktree project content changed: %q", got)
+	}
+	if got := string(readFile(t, unknownJSON)); !strings.Contains(got, legacyRoot) {
+		t.Fatalf("unknown JSON changed: %q", got)
+	}
+	if got := string(readFile(t, knownJSON)); !strings.Contains(got, newRoot) || strings.Contains(got, legacyRoot) {
+		t.Fatalf("known state JSON = %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, LegacyPathsMigrationMarker)); err != nil {
+		t.Fatalf("migration marker: %v", err)
+	}
+
+	// Add legacy data after success. The second invocation must return at the
+	// marker check without scanning or rewriting it.
+	late := knownJSON
+	if err := os.WriteFile(late, []byte(`{"path":"`+filepath.Join(legacyRoot, "late")+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := MigrateLegacyPathsOnce(ctx, db, dataDir, []string{stateRoot}, legacyRoot, newRoot); err != nil {
+		t.Fatalf("second MigrateLegacyPathsOnce: %v", err)
+	}
+	if got := string(readFile(t, late)); !strings.Contains(got, legacyRoot) {
+		t.Fatalf("second run did work after marker: %q", got)
+	}
+}
+
+func TestMigrateLegacyPathsOnceDoesNotTouchLegacyStateRoot(t *testing.T) {
+	root := t.TempDir()
+	legacyRoot := filepath.Join(root, ".ao")
+	newRoot := filepath.Join(root, ".delegient")
+	if err := os.MkdirAll(legacyRoot, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	legacyJSON := filepath.Join(legacyRoot, "app-state.json")
+	if err := os.WriteFile(legacyJSON, []byte(`{"path":"`+filepath.Join(legacyRoot, "saved")+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	db, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	dataDir := filepath.Join(newRoot, "data")
+	if err := MigrateLegacyPathsOnce(context.Background(), db, dataDir, []string{newRoot}, legacyRoot, newRoot); err != nil {
+		t.Fatal(err)
+	}
+	if got := string(readFile(t, legacyJSON)); !strings.Contains(got, legacyRoot) {
+		t.Fatalf("legacy state root was modified: %q", got)
 	}
 }
 
