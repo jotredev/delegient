@@ -66,7 +66,7 @@ describe("keying", () => {
 	});
 
 	test("cache directory overrides expand ~ and become absolute", () => {
-		assert.equal(overrideDir("~/.ao/x", "/home/me"), path.resolve("/home/me/.ao/x"));
+		assert.equal(overrideDir("~/.delegient/x", "/home/me"), path.resolve("/home/me/.delegient/x"));
 		assert.equal(overrideDir("/abs/cache", "/home/me"), path.resolve("/abs/cache"));
 		assert.equal(path.isAbsolute(overrideDir("relative/cache", "/home/me")), true);
 		assert.equal(overrideDir("", "/home/me"), null);

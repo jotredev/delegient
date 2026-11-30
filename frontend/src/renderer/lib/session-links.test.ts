@@ -108,7 +108,7 @@ describe("session links", () => {
 	});
 
 	it("tells which file references have an artifact directory segment", () => {
-		expect(hasArtifactDirectorySegment("/workspace/.ao/worker/artifacts/s/plan.md")).toBe(true);
+		expect(hasArtifactDirectorySegment("/workspace/.delegient/worker/artifacts/s/plan.md")).toBe(true);
 		expect(hasArtifactDirectorySegment("C:\\ao\\artifacts\\s\\plan.md")).toBe(true);
 		expect(hasArtifactDirectorySegment("C:%5Cao%5Cartifacts%5Cs%5Cplan.md")).toBe(true);
 		expect(hasArtifactDirectorySegment("/workspace/src/plan.md")).toBe(false);
@@ -133,25 +133,25 @@ describe("session links", () => {
 	it("names an artifact whose file name holds a # or ? by its whole name", () => {
 		// A file opener gets file paths (a link's own query and fragment are cut
 		// before its escapes are decoded), and "#" and "?" are file name characters.
-		expect(sessionArtifactPath("/workspace/.ao/worker/artifacts/session-1/issue #42?.md", "session-1")).toBe("issue #42?.md");
+		expect(sessionArtifactPath("/workspace/.delegient/worker/artifacts/session-1/issue #42?.md", "session-1")).toBe("issue #42?.md");
 	});
 
 	it("names a file in one session's artifact directory by its place there", () => {
-		expect(sessionArtifactPath("/workspace/.ao/worker/artifacts/session-1/notes/Migration Guide.md", "session-1")).toBe("notes/Migration Guide.md");
-		expect(sessionArtifactPath("/home/coder/.ao/worker/artifacts/session-1/plan.md", "session-1")).toBe("plan.md");
+		expect(sessionArtifactPath("/workspace/.delegient/worker/artifacts/session-1/notes/Migration Guide.md", "session-1")).toBe("notes/Migration Guide.md");
+		expect(sessionArtifactPath("/home/coder/.delegient/worker/artifacts/session-1/plan.md", "session-1")).toBe("plan.md");
 		expect(sessionArtifactPath("C:\\ao\\artifacts\\session-1\\report.html", "session-1")).toBe("report.html");
-		expect(sessionArtifactPath("/workspace/.ao/worker/artifacts/session-2/plan.md", "session-1")).toBeUndefined();
+		expect(sessionArtifactPath("/workspace/.delegient/worker/artifacts/session-2/plan.md", "session-1")).toBeUndefined();
 		expect(sessionArtifactPath("/workspace/repository/artifacts/plan.md", "session-1")).toBeUndefined();
-		expect(sessionArtifactPath("/workspace/.ao/worker/artifacts/session-1/../../repository/.env", "session-1")).toBeUndefined();
-		expect(sessionArtifactPath("/workspace/.ao/worker/artifacts/session-1/", "session-1")).toBeUndefined();
-		expect(sessionArtifactPath("/workspace/.ao/worker/artifacts//plan.md", "")).toBeUndefined();
+		expect(sessionArtifactPath("/workspace/.delegient/worker/artifacts/session-1/../../repository/.env", "session-1")).toBeUndefined();
+		expect(sessionArtifactPath("/workspace/.delegient/worker/artifacts/session-1/", "session-1")).toBeUndefined();
+		expect(sessionArtifactPath("/workspace/.delegient/worker/artifacts//plan.md", "")).toBeUndefined();
 	});
 
 	it("finds plain paths and named sessions, without prose or wrapping punctuation", () => {
 		const sessions = new Map([["proj-297", "proj"]]);
 		const found = (text: string) => findPlainReferences(text, sessions).map((match) => [text.slice(match.start, match.end), match.node.type]);
-		expect(found("See (/Users/me/.ao/shot.png), ~/.ao and src/a.tsx:42.")).toEqual([
-			["/Users/me/.ao/shot.png", "inlineCode"], ["~/.ao", "inlineCode"], ["src/a.tsx:42", "inlineCode"],
+		expect(found("See (/Users/me/.delegient/shot.png), ~/.delegient and src/a.tsx:42.")).toEqual([
+			["/Users/me/.delegient/shot.png", "inlineCode"], ["~/.delegient", "inlineCode"], ["src/a.tsx:42", "inlineCode"],
 		]);
 		expect(found("frontend/src/renderer in session proj-297, not proj-2970.")).toEqual([
 			["frontend/src/renderer", "inlineCode"], ["proj-297", "link"],

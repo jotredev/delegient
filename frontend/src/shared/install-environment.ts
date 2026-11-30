@@ -1,7 +1,7 @@
 import path from "node:path";
 
 /**
- * How this install arrived, recorded once in ~/.ao/app-state.json and sent as
+ * How this install arrived, recorded once in ~/.delegient/app-state.json and sent as
  * install_source on product telemetry. The daemon reads the same file and
  * normalizes against the same list (backend/internal/adapters/telemetry/
  * environment.go InstallSources); keep the two in step.

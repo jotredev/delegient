@@ -13,7 +13,7 @@
 //
 // Used by Claude Code and GitHub sign-in in every build, and by Orchestrator Cloud
 // sign-in only when it uses a loopback redirect (development builds, or an
-// AO_CLOUD_AUTH_REDIRECT override). Packaged Cloud sign-in returns through a
+// DELEGIENT_CLOUD_AUTH_REDIRECT override). Packaged Cloud sign-in returns through a
 // hosted HTTPS page instead (resolveCloudAuthRedirect).
 //
 // Everything is inline: the page is served by a one-shot local server that

@@ -38,7 +38,7 @@ ao spawn --project api --name api-issue --issue 42 --mode chat
 ao spawn --project web --name web-fix --prompt "Fix the header" --mode tui
 ```
 
-When `--project` is omitted, Orchestrator resolves `AO_PROJECT_ID`, the project of `AO_SESSION_ID`, then the closest registered project containing the current directory. It does not fall back to a sole Scratch project. Supplying the project explicitly is clearest in scripts.
+When `--project` is omitted, Orchestrator resolves `DELEGIENT_PROJECT_ID`, the project of `DELEGIENT_SESSION_ID`, then the closest registered project containing the current directory. It does not fall back to a sole Scratch project. Supplying the project explicitly is clearest in scripts.
 
 ## Inspect across projects
 

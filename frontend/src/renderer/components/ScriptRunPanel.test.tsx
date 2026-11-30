@@ -104,7 +104,7 @@ describe("ScriptRunPanel", () => {
 			{
 				step: 2, status: "failed", command: "docker compose up -d", exitCode: 1, startedAt: "2026-10-18T10:00:01Z", durationMs: 2000,
 				output: "permission denied while trying to connect to the Docker daemon socket", outputTruncated: true,
-				logPath: "/home/coder/.ao/setup-logs/step-2.log", user: "ao-worker", groups: ["ao-worker"], dir: "/home/coder/app",
+				logPath: "/home/coder/.delegient/setup-logs/step-2.log", user: "ao-worker", groups: ["ao-worker"], dir: "/home/coder/app",
 				hint: "This step ran as ao-worker, which cannot use Docker.",
 			},
 			{ step: 3, status: "skipped", command: "npm test" },
@@ -117,7 +117,7 @@ describe("ScriptRunPanel", () => {
 		expect(within(failed).getByText("Exited with code 1")).toBeInTheDocument();
 		expect(within(failed).getByText("Ran as ao-worker (groups: ao-worker)")).toBeInTheDocument();
 		expect(within(failed).getByText("Ran in /home/coder/app")).toBeInTheDocument();
-		expect(within(failed).getByText("Showing the end of the output. Full output: /home/coder/.ao/setup-logs/step-2.log")).toBeInTheDocument();
+		expect(within(failed).getByText("Showing the end of the output. Full output: /home/coder/.delegient/setup-logs/step-2.log")).toBeInTheDocument();
 		expect(within(failed).getByRole("button", { name: "Copy output" })).toBeInTheDocument();
 		expect(skipped).toHaveAttribute("data-status", "skipped");
 		expect(toggleOf(skipped)).toBeNull();

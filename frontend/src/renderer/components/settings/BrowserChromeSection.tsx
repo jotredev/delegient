@@ -41,9 +41,9 @@ const previewStatus: ChromeStatus = {
 	enabled: false,
 	connected: false,
 	extensionId: "eefgahhblbmjpccfcnpkhkadgcccnibg",
-	extensionPath: "~/.ao/data/browser-chrome/extension",
+	extensionPath: "~/.delegient/data/browser-chrome/extension",
 	extensionBundled: true,
-	hostPath: "~/.ao/data/browser-chrome/ao-browser-host",
+	hostPath: "~/.delegient/data/browser-chrome/ao-browser-host",
 	channels: [{ name: "Google Chrome", available: true, registered: false, manifestPath: "" }],
 };
 

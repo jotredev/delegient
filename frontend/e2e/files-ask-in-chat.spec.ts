@@ -6,15 +6,15 @@ import { agentReadiness } from "../src/renderer/test/agent-readiness-fixtures";
 import { installFakeAgent, installFakeBridge } from "./support/fake-bridge";
 import { openInspector } from "./support/open-inspector";
 
-// AO_E2E_ELECTRON=1 runs these specs inside AO's own Electron (its Chromium can
+// DELEGIENT_E2E_ELECTRON=1 runs these specs inside AO's own Electron (its Chromium can
 // differ from Playwright's: Electron 33 reports a shadow-root selection as
 // collapsed while it holds text, which only showed up there).
 let activeElectron: ElectronApplication | undefined;
-const test = process.env.AO_E2E_ELECTRON
+const test = process.env.DELEGIENT_E2E_ELECTRON
 	? base.extend({
 		page: async ({}, use) => {
 			const app = await electron.launch({
-				executablePath: process.env.AO_E2E_ELECTRON_PATH ?? require("electron") as string,
+				executablePath: process.env.DELEGIENT_E2E_ELECTRON_PATH ?? require("electron") as string,
 				args: [path.join(__dirname, "support/electron-shell.cjs")],
 			});
 			activeElectron = app;
@@ -23,7 +23,7 @@ const test = process.env.AO_E2E_ELECTRON
 		},
 	})
 	: base;
-const origin = `http://127.0.0.1:${process.env.AO_E2E_PORT ?? 5173}`;
+const origin = `http://127.0.0.1:${process.env.DELEGIENT_E2E_PORT ?? 5173}`;
 
 const projectId = "ask-in-chat";
 const chatSession = "ask-in-chat-worker";

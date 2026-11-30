@@ -4,7 +4,7 @@ import type { ConversationSnapshot } from "../types/conversation";
 // What a remote host showed last: its project and session lists and the live page
 // of each chat. It shows at once after a restart, also while the host connects or
 // is offline, and fresh reads replace it. Renderer IndexedDB is in Electron
-// userData, which main.ts pins under ~/.ao/electron.
+// userData, which main.ts pins under ~/.delegient/electron.
 // ponytail: whole live page per chat, newest MAX_CHATS kept; trim items if pages grow large.
 
 const DB_NAME = "ao-remote-chats";

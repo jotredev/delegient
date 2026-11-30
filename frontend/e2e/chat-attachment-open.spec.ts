@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { installFakeAgent } from "./support/fake-bridge";
 
 const sessionId = "attachment-open";
-const path = ".ao/attachments/attachment-open.png";
+const path = ".delegient/attachments/attachment-open.png";
 const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII=";
 
 test("a sent image attachment opens at full size when clicked @T0", async ({ page }) => {
@@ -64,7 +64,7 @@ test("a sent image attachment opens at full size when clicked @T0", async ({ pag
 
 test("a pasted image sits inline in the prose, in the composer and in history @T0", async ({ page }) => {
 	const id = "inline-image";
-	const staged = ".ao/attachments/attachment-inline.png";
+	const staged = ".delegient/attachments/attachment-inline.png";
 	await installFakeAgent(page, { workers: [{ id, title: "Inline image", mode: "chat" }] });
 	const now = "2026-09-06T10:00:00Z";
 	const sent: string[] = [];

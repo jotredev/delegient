@@ -25,7 +25,7 @@ const stored = {
 	coder: { templateId: "t-1", workspaceNamePrefix: "alice" },
 	worker: { agent: "claude-code" },
 	postCreate: ["npm ci"],
-	preRemove: ["docker compose -p \"ao-$AO_SESSION_ID\" down"],
+	preRemove: ["docker compose -p \"ao-$DELEGIENT_SESSION_ID\" down"],
 };
 
 beforeEach(() => {
@@ -46,9 +46,9 @@ it("edits a Cloud project's Setup and Cleanup and saves only the two lists", asy
 	expect(await screen.findByLabelText("Step 1")).toHaveValue("npm ci");
 	expect(screen.getByText(/before the agent begins working/)).toBeInTheDocument();
 	await userEvent.click(screen.getByRole("button", { name: "Add step" }));
-	fireEvent.change(screen.getByLabelText("Step 2"), { target: { value: "docker compose -p \"ao-$AO_SESSION_ID\" up -d" } });
+	fireEvent.change(screen.getByLabelText("Step 2"), { target: { value: "docker compose -p \"ao-$DELEGIENT_SESSION_ID\" up -d" } });
 	await userEvent.click(screen.getByRole("tab", { name: "Cleanup" }));
-	expect(screen.getByLabelText("Step 1")).toHaveValue("docker compose -p \"ao-$AO_SESSION_ID\" down");
+	expect(screen.getByLabelText("Step 1")).toHaveValue("docker compose -p \"ao-$DELEGIENT_SESSION_ID\" down");
 	// The local daemon's retry has no Cloud equivalent, and Coder runs Cleanup.
 	expect(screen.queryByRole("button", { name: "Retry cleanup" })).toBeNull();
 	expect(screen.queryByText(/deleted without it/)).toBeNull();
@@ -57,8 +57,8 @@ it("edits a Cloud project's Setup and Cleanup and saves only the two lists", asy
 	// Settings merge objects but replace arrays: coder, worker and the rest stay as stored.
 	expect(mocks.patch).toHaveBeenCalledWith("org-1", "p", {
 		config: {
-			postCreate: ["npm ci", "docker compose -p \"ao-$AO_SESSION_ID\" up -d"],
-			preRemove: ["docker compose -p \"ao-$AO_SESSION_ID\" down"],
+			postCreate: ["npm ci", "docker compose -p \"ao-$DELEGIENT_SESSION_ID\" up -d"],
+			preRemove: ["docker compose -p \"ao-$DELEGIENT_SESSION_ID\" down"],
 		},
 	});
 	await waitFor(() => expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled());
@@ -104,14 +104,14 @@ it("reports unsaved edits as dirty without the autosave Saving state, and lists 
 	expect(states.some((state) => state.phase === "pending")).toBe(false);
 	expect(screen.queryByText("Unsaved changes")).toBeNull();
 	await userEvent.click(screen.getByText("Variables you can use"));
-	expect(screen.getByText("$AO_SESSION_ID")).toBeInTheDocument();
+	expect(screen.getByText("$DELEGIENT_SESSION_ID")).toBeInTheDocument();
 	expect(screen.getByText(/a unique ID for the session/)).toBeInTheDocument();
-	expect(screen.queryByText(/AO_SOURCE_TREE_PATH/)).toBeNull();
+	expect(screen.queryByText(/DELEGIENT_SOURCE_TREE_PATH/)).toBeNull();
 	// The app is unselectable by default; the names are meant to be copied.
-	expect(screen.getByText("$AO_SESSION_ID").closest("dl")).toHaveClass("select-text");
-	expect(screen.getByRole("button", { name: "Copy $AO_SESSION_ID" })).toBeInTheDocument();
+	expect(screen.getByText("$DELEGIENT_SESSION_ID").closest("dl")).toHaveClass("select-text");
+	expect(screen.getByRole("button", { name: "Copy $DELEGIENT_SESSION_ID" })).toBeInTheDocument();
 	// A single-repository project has no folder of repositories to name.
-	expect(screen.queryByText("$AO_REPOS_ROOT")).toBeNull();
+	expect(screen.queryByText("$DELEGIENT_REPOS_ROOT")).toBeNull();
 	// Save stays pinned in view however many steps the page lists.
 	expect(screen.getByRole("button", { name: "Save changes" }).closest("[data-settings-save-footer]")).toHaveClass("sticky");
 });
@@ -122,10 +122,10 @@ it("copies a variable and names the folder of every repository for a multi-repos
 	renderScripts();
 	await screen.findByLabelText("Step 1");
 	await userEvent.click(screen.getByText("Variables you can use"));
-	expect(screen.getByText("$AO_REPOS_ROOT")).toBeInTheDocument();
+	expect(screen.getByText("$DELEGIENT_REPOS_ROOT")).toBeInTheDocument();
 	expect(screen.getByText(/the folder that holds every repository's folder/)).toBeInTheDocument();
-	await userEvent.click(screen.getByRole("button", { name: "Copy $AO_REPOS_ROOT" }));
-	expect(writeText).toHaveBeenCalledWith("$AO_REPOS_ROOT");
+	await userEvent.click(screen.getByRole("button", { name: "Copy $DELEGIENT_REPOS_ROOT" }));
+	expect(writeText).toHaveBeenCalledWith("$DELEGIENT_REPOS_ROOT");
 	writeText.mockRestore();
 });
 
@@ -271,7 +271,7 @@ it("marks an out-of-range time limit at once and keeps the form from saving", as
 	await waitFor(() => expect(mocks.patch).toHaveBeenCalledOnce());
 	expect(mocks.patch.mock.calls[0][2]).toEqual({ config: {
 		postCreate: ["# ao-timeout: 30m\nnpm ci"],
-		preRemove: ["# ao-timeout: 120m\ndocker compose -p \"ao-$AO_SESSION_ID\" down"],
+		preRemove: ["# ao-timeout: 120m\ndocker compose -p \"ao-$DELEGIENT_SESSION_ID\" down"],
 	} });
 });
 

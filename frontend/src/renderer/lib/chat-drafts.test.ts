@@ -106,12 +106,12 @@ it("refuses file reference writes during reserved preparation and accepts them a
 });
 
 describe("optimistic composer drafts", () => {
-	const sent = { id: "sent", path: ".ao/attachments/sent.png", name: "sent.png", mimeType: "image/png", bytes: 4 };
-	const next = { ...sent, id: "next", path: ".ao/attachments/next.png" };
+	const sent = { id: "sent", path: ".delegient/attachments/sent.png", name: "sent.png", mimeType: "image/png", bytes: 4 };
+	const next = { ...sent, id: "next", path: ".delegient/attachments/next.png" };
 	const input = {
 		kind: "send" as const, optimistic: true, nativeImages: true,
 		composerText: "same request", attachments: [sent],
-		requestText: "same request\n\nAttached files:\n- .ao/attachments/sent.png",
+		requestText: "same request\n\nAttached files:\n- .delegient/attachments/sent.png",
 		clientMessageId: "optimistic-send-1",
 	};
 
@@ -289,7 +289,7 @@ describe("Chat draft storage", () => {
 			[
 				{
 					id: "old-attachment",
-					path: ".ao/attachments/old.png",
+					path: ".delegient/attachments/old.png",
 					name: "old.png",
 					mimeType: "image/png",
 					bytes: 10,
@@ -334,7 +334,7 @@ describe("Chat draft storage", () => {
 				[
 					{
 						id: "new-attachment",
-						path: ".ao/attachments/new.png",
+						path: ".delegient/attachments/new.png",
 						name: "new.png",
 						mimeType: "image/png",
 						bytes: 20,
@@ -360,7 +360,7 @@ describe("Chat draft storage", () => {
 				[
 					{
 						id: "late-old-attachment",
-						path: ".ao/attachments/late-old.png",
+						path: ".delegient/attachments/late-old.png",
 						name: "late-old.png",
 						mimeType: "image/png",
 						bytes: 30,
@@ -396,7 +396,7 @@ describe("Chat draft storage", () => {
 			incarnation: replacement.incarnation,
 			composer: {
 				text: "replacement draft",
-				attachments: [{ id: "new-attachment", path: ".ao/attachments/new.png" }],
+				attachments: [{ id: "new-attachment", path: ".delegient/attachments/new.png" }],
 			},
 			inlineEdit: { turnId: "new-turn", text: "replacement edit" },
 		});
@@ -494,7 +494,7 @@ describe("Chat draft storage", () => {
 		const scope: ChatDraftScope = { sessionId: "session-abandon", incarnation: "one" };
 		const attachment = {
 			id: "staged",
-			path: ".ao/attachments/staged.png",
+			path: ".delegient/attachments/staged.png",
 			name: "staged.png",
 			mimeType: "image/png",
 			bytes: 10,
@@ -534,7 +534,7 @@ describe("Chat draft storage", () => {
 			[
 				{
 					id: "attachment-a",
-					path: ".ao/attachments/attachment-a.png",
+					path: ".delegient/attachments/attachment-a.png",
 					name: "a.png",
 					mimeType: "image/png",
 					bytes: 4,
@@ -558,7 +558,7 @@ describe("Chat draft storage", () => {
 		expect(sessionA.composer.attachments).toEqual([
 			expect.objectContaining({
 				id: "attachment-a",
-				path: ".ao/attachments/attachment-a.png",
+				path: ".delegient/attachments/attachment-a.png",
 			}),
 		]);
 		expect(sessionA.inlineEdit).toEqual(expect.objectContaining({ turnId: "turn-a", text: "edit A" }));
@@ -679,7 +679,7 @@ describe("Chat draft storage", () => {
 		const attachments = [
 			{
 				id: "attachment-a",
-				path: ".ao/attachments/attachment-a.png",
+				path: ".delegient/attachments/attachment-a.png",
 				name: "a.png",
 				mimeType: "image/png",
 				bytes: 4,
@@ -691,7 +691,7 @@ describe("Chat draft storage", () => {
 				kind: "send",
 				composerText: "  durable prompt  ",
 				attachments,
-				requestText: "durable prompt\n\nAttached files:\n- .ao/attachments/attachment-a.png",
+				requestText: "durable prompt\n\nAttached files:\n- .delegient/attachments/attachment-a.png",
 				clientMessageId: "delivery-proof-1",
 			},
 			storage,
@@ -703,7 +703,7 @@ describe("Chat draft storage", () => {
 				kind: "send",
 				state: "dispatching",
 				clientMessageId: "delivery-proof-1",
-				requestText: "durable prompt\n\nAttached files:\n- .ao/attachments/attachment-a.png",
+				requestText: "durable prompt\n\nAttached files:\n- .delegient/attachments/attachment-a.png",
 			},
 		});
 		const restored = readChatSessionDraft("session-proof", storage);
@@ -833,8 +833,8 @@ describe("Chat draft storage", () => {
 
 	it("removes sent attachments while preserving the next draft and its new attachments", () => {
 		const storage = new MemoryStorage();
-		const sent = { id: "sent", path: ".ao/attachments/sent.png", name: "sent.png", mimeType: "image/png", bytes: 4 };
-		const next = { ...sent, id: "next", path: ".ao/attachments/next.png" };
+		const sent = { id: "sent", path: ".delegient/attachments/sent.png", name: "sent.png", mimeType: "image/png", bytes: 4 };
+		const next = { ...sent, id: "next", path: ".delegient/attachments/next.png" };
 		const prepared = prepareChatComposerDelivery("session-next-attachments", {
 			kind: "send", composerText: "submitted", attachments: [sent],
 			requestText: "submitted", clientMessageId: "sent-1",
@@ -1326,7 +1326,7 @@ describe("Chat draft storage", () => {
 		const storage = new MemoryStorage();
 		const attachment = {
 			id: "attachment-equivalent",
-			path: ".ao/attachments/equivalent.png",
+			path: ".delegient/attachments/equivalent.png",
 			name: "equivalent.png",
 			mimeType: "image/png",
 			bytes: 42,
@@ -1392,11 +1392,11 @@ it("restores a question and mixed-side file selection whose new line precedes it
 });
 
 describe("unsent composer sends", () => {
-	const sent = { id: "sent", path: ".ao/attachments/sent.png", name: "sent.png", mimeType: "image/png", bytes: 4 };
+	const sent = { id: "sent", path: ".delegient/attachments/sent.png", name: "sent.png", mimeType: "image/png", bytes: 4 };
 	const input = {
 		kind: "send" as const, optimistic: true,
 		composerText: "old long paste", attachments: [sent],
-		requestText: "old long paste\n\nAttached files:\n- .ao/attachments/sent.png",
+		requestText: "old long paste\n\nAttached files:\n- .delegient/attachments/sent.png",
 		clientMessageId: "unsent-1",
 	};
 

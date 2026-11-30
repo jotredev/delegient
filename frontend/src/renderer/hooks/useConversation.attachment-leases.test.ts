@@ -24,7 +24,7 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 it("leases files only when staged for a draft", async () => {
-	post.mockResolvedValue({ data: { sessionId: "s-1", paths: [".ao/attachments/attachment-a.txt"] } });
+	post.mockResolvedValue({ data: { sessionId: "s-1", paths: [".delegient/attachments/attachment-a.txt"] } });
 	const plain = renderHook(() => useStageAttachments("s-1"), { wrapper }).result.current;
 	const draft = renderHook(() => useStageAttachments("s-1", undefined, false, true), { wrapper }).result.current;
 	await plain([file]);
@@ -35,13 +35,13 @@ it("leases files only when staged for a draft", async () => {
 });
 
 it("releases and renews draft files and reports the gone ones", async () => {
-	post.mockResolvedValue({ data: { missing: [".ao/attachments/attachment-b.txt"] } });
+	post.mockResolvedValue({ data: { missing: [".delegient/attachments/attachment-b.txt"] } });
 	const update = renderHook(() => useAttachmentLeases("s-1")).result.current;
-	const missing = await update([".ao/attachments/attachment-a.txt"], [".ao/attachments/attachment-b.txt"]);
-	expect(missing).toEqual([".ao/attachments/attachment-b.txt"]);
+	const missing = await update([".delegient/attachments/attachment-a.txt"], [".delegient/attachments/attachment-b.txt"]);
+	expect(missing).toEqual([".delegient/attachments/attachment-b.txt"]);
 	expect(post).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/attachments/leases", {
 		params: { path: { sessionId: "s-1" } },
-		body: { release: [".ao/attachments/attachment-a.txt"], renew: [".ao/attachments/attachment-b.txt"] },
+		body: { release: [".delegient/attachments/attachment-a.txt"], renew: [".delegient/attachments/attachment-b.txt"] },
 	});
 	// Nothing to say means no request.
 	expect(await update([], [])).toEqual([]);

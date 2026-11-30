@@ -8,7 +8,7 @@ import { detectCiEnvironment, installDay, normalizeInstallSource, safeOsVersion 
 /**
  * Segmentation the renderer cannot see for itself: CPU architecture, the real
  * OS version (Chromium freezes the macOS version in its user agent), how the
- * app was installed (~/.ao/app-state.json), and whether this is a CI or
+ * app was installed (~/.delegient/app-state.json), and whether this is a CI or
  * container run. The daemon stamps the same values on its own events.
  */
 export type TelemetryInstallContext = {
@@ -37,7 +37,7 @@ export type TelemetryBootstrap = {
 	platform: NodeJS.Platform;
 	/**
 	 * Event streams the renderer must not send, from
-	 * `AO_TELEMETRY_DISABLED_EVENTS`.
+	 * `DELEGIENT_TELEMETRY_DISABLED_EVENTS`.
 	 *
 	 * The daemon enforces the same list on its own billed sink, but renderer
 	 * events go straight to PostHog and never pass through it. Without carrying
@@ -98,13 +98,13 @@ export function parseDisabledEvents(raw: string | undefined): string[] {
  *
  * Unpackaged builds are off by default so a developer's ordinary session does
  * not land in the production project as a real install. Setting
- * `AO_TELEMETRY_RENDERER=on` opts a dev build back in for deliberate testing.
+ * `DELEGIENT_TELEMETRY_RENDERER=on` opts a dev build back in for deliberate testing.
  */
 export function rendererTelemetryEnabled(
 	env: Record<string, string | undefined>,
 	isPackaged: boolean,
 ): boolean {
-	const explicit = env.AO_TELEMETRY_RENDERER?.trim().toLowerCase();
+	const explicit = env.DELEGIENT_TELEMETRY_RENDERER?.trim().toLowerCase();
 	if (explicit === "on") return true;
 	if (explicit === "off") return false;
 	return isPackaged;
@@ -116,9 +116,9 @@ export function defaultDataDir(
 	homeDir: string,
 ): string | null {
 	void platform;
-	if (env.AO_DATA_DIR) return env.AO_DATA_DIR;
+	if (env.DELEGIENT_DATA_DIR) return env.DELEGIENT_DATA_DIR;
 	if (!homeDir) return null;
-	return path.join(homeDir, ".ao", "data");
+	return path.join(homeDir, ".delegient", "data");
 }
 
 export const EXPERIMENT_COHORT_BUCKETS = 100;
@@ -345,7 +345,7 @@ export async function buildTelemetryBootstrap(
 		...(installTimestampMs === undefined ? {} : { installTimestampMs }),
 		appVersion,
 		platform,
-		disabledEvents: parseDisabledEvents(env.AO_TELEMETRY_DISABLED_EVENTS),
+		disabledEvents: parseDisabledEvents(env.DELEGIENT_TELEMETRY_DISABLED_EVENTS),
 		eventsEnabled,
 		consentGeneration: policy.consentGeneration,
 		...(install ? { install } : {}),

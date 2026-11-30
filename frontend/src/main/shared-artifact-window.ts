@@ -3,10 +3,10 @@ import { artifactViewerOrigins, sharedArtifactAppURL } from "../../../packages/s
 
 /**
  * The artifact pages the app opens: production's, plus a staging or local
- * viewer's (AO_ARTIFACT_VIEWER_ORIGIN). A link to any other site opens nothing,
+ * viewer's (DELEGIENT_ARTIFACT_VIEWER_ORIGIN). A link to any other site opens nothing,
  * so no web page can put its own content in a window titled as Orchestrator's.
  */
-export const SHARED_ARTIFACT_VIEWER_ORIGINS = artifactViewerOrigins(process.env.AO_ARTIFACT_VIEWER_ORIGIN);
+export const SHARED_ARTIFACT_VIEWER_ORIGINS = artifactViewerOrigins(process.env.DELEGIENT_ARTIFACT_VIEWER_ORIGIN);
 
 const TITLE = "Shared artifact · Orchestrator";
 

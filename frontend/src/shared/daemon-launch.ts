@@ -32,7 +32,7 @@ export function resolveDaemonLaunch(
 	homeDir: string,
 	platform: NodeJS.Platform,
 ): DaemonLaunchSpec | null {
-	const configuredCommand = env.AO_DAEMON_COMMAND?.trim();
+	const configuredCommand = env.DELEGIENT_DAEMON_COMMAND?.trim();
 	if (configuredCommand) {
 		return {
 			command: configuredCommand,
@@ -48,7 +48,7 @@ export function resolveDaemonLaunch(
 		// parent is Electron itself, as in the packaged app; the diagnostics view
 		// counts the daemon's parent tree as the rest of AO.
 		return {
-			command: env.AO_DEV_DAEMON_BINARY?.trim() || joinPath(appPath, "daemon", bundledDaemonBinaryName(platform)),
+			command: env.DELEGIENT_DEV_DAEMON_BINARY?.trim() || joinPath(appPath, "daemon", bundledDaemonBinaryName(platform)),
 			args: ["daemon"],
 			cwd: appPath,
 			shell: false,
@@ -59,7 +59,7 @@ export function resolveDaemonLaunch(
 	return {
 		command: joinPath(resourcesPath, "daemon", bundledDaemonBinaryName(platform)),
 		args: ["daemon"],
-		cwd: joinPath(homeDir, ".ao"),
+		cwd: joinPath(homeDir, ".delegient"),
 		shell: false,
 		source: "bundled",
 	};
@@ -73,7 +73,7 @@ export type BundledDaemonProbe = {
 /**
  * Identity check for a bundled daemon. Under AppImage the executable path is a
  * random /tmp/.mount_* path regenerated on every launch, so identity is the
- * stable outer .AppImage file path the daemon reports (AO_APPIMAGE, echoed as
+ * stable outer .AppImage file path the daemon reports (DELEGIENT_APPIMAGE, echoed as
  * appImagePath) — compared against this process's own APPIMAGE. Outside
  * AppImage the packaged executable path is stable and compared directly.
  *

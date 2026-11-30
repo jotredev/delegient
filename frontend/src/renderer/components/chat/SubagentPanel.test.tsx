@@ -205,7 +205,7 @@ describe("SubagentPanel", () => {
 	it("keeps a long path inside the prompt bubble and paints no scroll track", () => {
 		const longPath: SubagentRef = {
 			...finished,
-			launch: launch("path", "Audit: paths", "completed", "Read-only. Repo: /Users/someone/.ao/dev/data/worktrees/market-place/orchestrator/market-place-orchestrator."),
+			launch: launch("path", "Audit: paths", "completed", "Read-only. Repo: /Users/someone/.delegient/dev/data/worktrees/market-place/orchestrator/market-place-orchestrator."),
 		};
 		panel({ subagents: [longPath], openId: "path" });
 

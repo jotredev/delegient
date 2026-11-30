@@ -86,11 +86,11 @@ Use `ao session ls` for sessions.
 
 ### `ao serve`
 
-Runs the Orchestrator daemon without the desktop app, for servers, scripts, and coding agents. It first checks the run file and `/readyz`: if a daemon already serves this data directory, `ao serve` reports it and exits 0 without starting another. If the run file points at a daemon for a different data directory (for example, you changed only `AO_DATA_DIR`), it exits 1 and asks you to set `AO_RUN_FILE` and `AO_PORT` too. Otherwise it starts the daemon in the background, waits until it is ready, and prints its URL.
+Runs the Orchestrator daemon without the desktop app, for servers, scripts, and coding agents. It first checks the run file and `/readyz`: if a daemon already serves this data directory, `ao serve` reports it and exits 0 without starting another. If the run file points at a daemon for a different data directory (for example, you changed only `DELEGIENT_DATA_DIR`), it exits 1 and asks you to set `DELEGIENT_RUN_FILE` and `DELEGIENT_PORT` too. Otherwise it starts the daemon in the background, waits until it is ready, and prints its URL.
 
 | Flag | Purpose |
 | --- | --- |
-| `--port <n>` | Loopback port for a new daemon. Defaults to `AO_PORT`, else `3001`. Ignored, with a warning, when a daemon is already running. |
+| `--port <n>` | Loopback port for a new daemon. Defaults to `DELEGIENT_PORT`, else `3001`. Ignored, with a warning, when a daemon is already running. |
 | `--background` | Start the daemon in the background and return once it is ready. This is the default; the flag exists for scripts that name it. |
 | `--foreground` | Run the daemon in this process, or watch the one already running, until no daemon is left (for launchd, systemd, or a terminal). |
 | `--timeout <duration>` | How long to wait for a background or still-booting daemon to become ready. A `--foreground` daemon run in this process starts without this limit. Default `2m`. |
@@ -105,8 +105,8 @@ With `--json`, `ao serve` prints one object. Scripts can rely on these fields; n
   "pid": 12345,
   "url": "http://127.0.0.1:3001",
   "reused": false,
-  "runFile": "/Users/you/.ao/running.json",
-  "dataDir": "/Users/you/.ao/data"
+  "runFile": "/Users/you/.delegient/running.json",
+  "dataDir": "/Users/you/.delegient/data"
 }
 ```
 
@@ -116,7 +116,7 @@ When you open the desktop app while this daemon runs, the app swaps in its own d
 
 With `--foreground`, `ao serve` stays running for as long as a daemon serves the data directory, following the app's swap. It exits 0 after a clean stop such as `ao stop`, and 1 when the daemon crashed or was the desktop app's own and quit with the app, so a service manager starts a new one.
 
-Usage analytics follow the desktop app: on by default, never code, prompts, or conversations. They stay off when you turned off **Share usage analytics** in the app, when `DO_NOT_TRACK=1` or `AO_TELEMETRY_REMOTE=off` is set, and in development builds.
+Usage analytics follow the desktop app: on by default, never code, prompts, or conversations. They stay off when you turned off **Share usage analytics** in the app, when `DO_NOT_TRACK=1` or `DELEGIENT_TELEMETRY_REMOTE=off` is set, and in development builds.
 
 ### `ao service`
 
@@ -134,9 +134,9 @@ Keeps `ao serve` running across logins and reboots, as a user service that never
 | Linux | systemd user unit `~/.config/systemd/user/agent-orchestrator-serve.service` |
 | Windows | Not supported yet. Run `ao serve` from a logon task instead. |
 
-The service runs `ao serve --foreground` with the `PATH`, `AO_DATA_DIR`, `AO_RUN_FILE`, `AO_PORT`, `DO_NOT_TRACK`, and `AO_TELEMETRY_*` values of the shell you install from, so the daemon finds the same agents and tools. Run `ao service install` again after changing them. A custom `AO_DATA_DIR` or `AO_RUN_FILE` gets its own service name, so it never replaces your main one. The service restarts the daemon if it crashes; `ao stop` stops it until the next login. When a daemon is already running for the same data directory (for example, the desktop app's), the service watches it instead of starting a second one, and starts its own if that daemon crashes or quits with the app. Because the service cannot tell `ao stop` from the app quitting, stopping the desktop app's own daemon also makes the service start one; run `ao service uninstall` first to keep Orchestrator stopped. `install` and `uninstall` only touch a file that `ao service install` wrote. If the self-hosted host setup script already installed its own service (`dev.aoagents.self-hosted` / `ao-self-hosted.service`) for the same data directory, `install` refuses and prints how to remove it, since that service already keeps the daemon running.
+The service runs `ao serve --foreground` with the `PATH`, `DELEGIENT_DATA_DIR`, `DELEGIENT_RUN_FILE`, `DELEGIENT_PORT`, `DO_NOT_TRACK`, and `DELEGIENT_TELEMETRY_*` values of the shell you install from, so the daemon finds the same agents and tools. Run `ao service install` again after changing them. A custom `DELEGIENT_DATA_DIR` or `DELEGIENT_RUN_FILE` gets its own service name, so it never replaces your main one. The service restarts the daemon if it crashes; `ao stop` stops it until the next login. When a daemon is already running for the same data directory (for example, the desktop app's), the service watches it instead of starting a second one, and starts its own if that daemon crashes or quits with the app. Because the service cannot tell `ao stop` from the app quitting, stopping the desktop app's own daemon also makes the service start one; run `ao service uninstall` first to keep Orchestrator stopped. `install` and `uninstall` only touch a file that `ao service install` wrote. If the self-hosted host setup script already installed its own service (`dev.aoagents.self-hosted` / `ao-self-hosted.service`) for the same data directory, `install` refuses and prints how to remove it, since that service already keeps the daemon running.
 
-`install` accepts `--port`, `--no-wait`, `--timeout`, and `--json`; `status` and `uninstall` accept `--json`. On Linux, a user service starts when you log in and stops when you log out unless lingering is on; `install` and `status` report it (`"linger"` in `--json`) with the command to turn it on, `loginctl enable-linger <user>`. On a headless server, turn it on so the service runs from boot. `journalctl --user -u agent-orchestrator-serve` shows early `ao serve` failures for the default service; for a custom `AO_DATA_DIR` or `AO_RUN_FILE`, use the name `ao service status` prints.
+`install` accepts `--port`, `--no-wait`, `--timeout`, and `--json`; `status` and `uninstall` accept `--json`. On Linux, a user service starts when you log in and stops when you log out unless lingering is on; `install` and `status` report it (`"linger"` in `--json`) with the command to turn it on, `loginctl enable-linger <user>`. On a headless server, turn it on so the service runs from boot. `journalctl --user -u agent-orchestrator-serve` shows early `ao serve` failures for the default service; for a custom `DELEGIENT_DATA_DIR` or `DELEGIENT_RUN_FILE`, use the name `ao service status` prints.
 
 ### `ao setup`
 
@@ -153,7 +153,7 @@ It runs these steps in order and reports each as `{step, status, detail, fix}`, 
 | `daemon` | Reuses the daemon serving this data directory, or starts one in the background the same way `ao serve` does. |
 | `agent` | Picks an agent for each role. `--worker-agent`/`--orchestrator-agent` set one role each, and `--agent` sets every other role. Without them, a registered project keeps its saved agents. On a registered project, a flag that differs from a saved agent takes effect only with `--yes`; without it, setup reports `needs_human` and does not replace the saved agents. A role that still has none gets the coding agent running the command (detected from its environment, `AI_AGENT` first), otherwise the first ready agent. Checks that it is installed and signed in, asking the agent's own sign-in status command when the daemon cannot tell. It never installs an agent or signs one in. |
 | `github` | Checks that the GitHub CLI is signed in. It never runs `gh auth login`. For a repository with a `github.com` remote, a missing or signed-out `gh` needs you (`needs_human`). Otherwise the step is advisory: `skipped`, with its fix in `next_actions`, and setup can still be ready. |
-| `project` | Registers `--path` (default: `AO_PROJECT_ID`'s project inside an Orchestrator session, otherwise the Git repository containing the current directory; a linked worktree resolves to its main repository) with the chosen agent for workers and the orchestrator, or reuses its registration. A repository with no remote gets its checked-out branch as the default branch, as `ao project set-config --default-branch` would. Setup uses `origin`, else the first remote, and saves another remote's branch remote-qualified (`upstream/main`). If that remote's default branch cannot be resolved (never fetched, unreachable), setup uses its `main` or `master` tracking branch if present. Otherwise it reports `needs_human` with `git -C <repo> fetch <remote> && git -C <repo> remote set-head <remote> --auto` (or `ao project set-config <id> --default-branch <branch>` if the remote stays unreachable). It never picks the checked-out branch there. |
+| `project` | Registers `--path` (default: `DELEGIENT_PROJECT_ID`'s project inside an Orchestrator session, otherwise the Git repository containing the current directory; a linked worktree resolves to its main repository) with the chosen agent for workers and the orchestrator, or reuses its registration. A repository with no remote gets its checked-out branch as the default branch, as `ao project set-config --default-branch` would. Setup uses `origin`, else the first remote, and saves another remote's branch remote-qualified (`upstream/main`). If that remote's default branch cannot be resolved (never fetched, unreachable), setup uses its `main` or `master` tracking branch if present. Otherwise it reports `needs_human` with `git -C <repo> fetch <remote> && git -C <repo> remote set-head <remote> --auto` (or `ao project set-config <id> --default-branch <branch>` if the remote stays unreachable). It never picks the checked-out branch there. |
 | `first-run` | Reports that a registered project makes the desktop app skip its first-run screens. |
 | `start` | Only with `--start "<task>"`: starts the task as `ao task start --wait` does, on the project's orchestrator or, with `--worker`, on one worker. |
 | `verify` | Sums up: `ready` is true when nothing is left to do. |
@@ -261,7 +261,7 @@ Important flags include:
 | `--review` | Claim the PR to review it, not work on it: automatic CI and review-comment fixing and native auto-review are turned off first. Implies `--no-takeover`. Requires `--claim-pr`. |
 | `--skip-agent-check` | Skip only the CLI-side install/auth preflight. |
 
-Orchestrator chooses a project in this order: `--project`, `AO_PROJECT_ID`, the project for `AO_SESSION_ID`, then the closest registered project containing the current directory. Before spawning, Orchestrator refreshes the selected agent's readiness unless you use `--skip-agent-check`. Readiness is advisory.
+Orchestrator chooses a project in this order: `--project`, `DELEGIENT_PROJECT_ID`, the project for `DELEGIENT_SESSION_ID`, then the closest registered project containing the current directory. Before spawning, Orchestrator refreshes the selected agent's readiness unless you use `--skip-agent-check`. Readiness is advisory.
 
 ### `ao task`
 
@@ -271,7 +271,7 @@ Hands a task to Orchestrator and reports, through its exit code, whether the age
 ao task start "Fix the failing login test" --wait --json
 ```
 
-By default the project's orchestrator receives the task, plans it, and starts workers. With `--worker`, a single worker session takes the task directly. Without `--project`, Orchestrator uses `AO_PROJECT_ID`, then the closest (most specific) registered project that contains the current directory. It exits `2` as a usage error when no project contains it, or when several tie for the closest match.
+By default the project's orchestrator receives the task, plans it, and starts workers. With `--worker`, a single worker session takes the task directly. Without `--project`, Orchestrator uses `DELEGIENT_PROJECT_ID`, then the closest (most specific) registered project that contains the current directory. It exits `2` as a usage error when no project contains it, or when several tie for the closest match.
 
 | Command | Purpose |
 | --- | --- |
@@ -327,7 +327,7 @@ A terminal (TUI) session is judged by the turns its agent records, as `ao sessio
 | `ao session rename <id> <name>` | Change its display name. The project orchestrator cannot be renamed. |
 | `ao session cleanup` | Reclaim eligible terminated workspaces; supports `--dry-run`. Workspaces already released are not listed again. |
 | `ao session delete <id>` | Permanently delete a terminated session and its AO history once its worktree is cleaned up; `--cleanup` cleans it up first, never forced; `--keep-artifacts` keeps its artifact files, view only, on the Artifacts page. Branches, PRs and agent account usage totals are kept. |
-| `ao session claim-pr [<session-id>] <pr-ref>` | Attach an existing PR; omitting the session uses `AO_SESSION_ID`. `--review` claims it to review: automatic CI and review-comment fixing and native auto-review are turned off first, and it never takes the PR from another active session. `--review=false` turns fixing back on to take it over. |
+| `ao session claim-pr [<session-id>] <pr-ref>` | Attach an existing PR; omitting the session uses `DELEGIENT_SESSION_ID`. `--review` claims it to review: automatic CI and review-comment fixing and native auto-review are turned off first, and it never takes the PR from another active session. `--review=false` turns fixing back on to take it over. |
 
 Most lookup commands accept `--project` to disambiguate a session ID.
 
@@ -341,7 +341,7 @@ Sends a message through the daemon to a running session.
 ao send --session ao-123 --message "Please address the failing test"
 ```
 
-`--session` and `--message` are required for ordinary sends. When called from a session with `AO_SESSION_ID`, Orchestrator prefixes the sender identity.
+`--session` and `--message` are required for ordinary sends. When called from a session with `DELEGIENT_SESSION_ID`, Orchestrator prefixes the sender identity.
 
 Use `--steer` to steer an active supported Chat turn or submit a normal turn when idle. `--client-message-id` supplies a stable delivery handle. If delivery is uncertain, recover the recorded result without resending:
 
@@ -355,7 +355,7 @@ ao send --session <session-id> --steer --recover-only --client-message-id <handl
 
 Lists orchestrator sessions. Add `--json` for structured output.
 
-Inside a worker, `ao report "Progress summary"` sends a report to its existing orchestrator. Reporting requires `AO_SESSION_ID`; it does not create an orchestrator or claim a PR.
+Inside a worker, `ao report "Progress summary"` sends a report to its existing orchestrator. Reporting requires `DELEGIENT_SESSION_ID`; it does not create an orchestrator or claim a PR.
 
 Needs-input reports are sent immediately. Stuck reports may interrupt or combine with other reports. Done reports wait five minutes before delivery; ordinary checkpoints can wait up to one hour.
 
@@ -365,7 +365,7 @@ For a structured report, choose one state flag: `--checkpoint`, `--needs-input`,
 ao report --done --note "Focused tests passed"
 ```
 
-`ao report` must run in a worker environment that provides `AO_SESSION_ID`.
+`ao report` must run in a worker environment that provides `DELEGIENT_SESSION_ID`.
 
 ## Pull requests and reviews
 
@@ -384,20 +384,20 @@ Use each subcommand's help for required review-run IDs, verdict values, and file
 
 ### `ao preview [url]`
 
-Selects what the desktop Browser panel displays for the session identified by `AO_SESSION_ID`. With no argument Orchestrator looks for a supported static entry point in the session workspace; with a file or `file:`, `http:`, or `https:` target it opens that target.
+Selects what the desktop Browser panel displays for the session identified by `DELEGIENT_SESSION_ID`. With no argument Orchestrator looks for a supported static entry point in the session workspace; with a file or `file:`, `http:`, or `https:` target it opens that target.
 
 | Command | Purpose |
 | --- | --- |
 | `ao preview clear` | Clear the selected preview. |
-| `ao preview start [configuration]` | Start exactly one command from `.ao/launch.json`, wait for readiness, and select it. |
+| `ao preview start [configuration]` | Start exactly one command from `.delegient/launch.json`, wait for readiness, and select it. |
 | `ao preview status` | Show the managed preview process and recent bounded logs. |
 | `ao preview stop` | Stop the managed process tree. |
 
-`.ao/launch.json` is optional project configuration. Orchestrator does not infer or scaffold development servers, and static files do not require one.
+`.delegient/launch.json` is optional project configuration. Orchestrator does not infer or scaffold development servers, and static files do not require one.
 
 ### `ao browser`
 
-Controls the live, session-isolated Electron browser owned by the desktop app. It also resolves its target from `AO_SESSION_ID`; the desktop app must be open.
+Controls the live, session-isolated Electron browser owned by the desktop app. It also resolves its target from `DELEGIENT_SESSION_ID`; the desktop app must be open.
 
 Browser commands include status and open, page snapshots, click/drag/fill/type, scrolling, tabs and popups, DevTools, screenshots, console and page errors, and optional network metadata capture. Run `ao browser --help` for the full command list.
 
@@ -439,20 +439,20 @@ Lets your other devices use this machine through its authenticated remote listen
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
-| `AO_PORT` | `3001` | Loopback daemon port. |
-| `AO_RUN_FILE` | `~/.ao/running.json` | Daemon identity and port handshake. |
-| `AO_DATA_DIR` | `~/.ao/data` | Daemon data directory. |
-| `AO_REQUEST_TIMEOUT` | `60s` | REST request timeout. |
-| `AO_SHUTDOWN_TIMEOUT` | `10s` | Graceful shutdown limit. It also scales how long a starting daemon waits for a previous daemon to release the data directory (9 × this + 18 s). |
-| `AO_SESSION_ID` | unset | Current session context for preview, browser, and in-session calls. |
-| `AO_PROJECT_ID` | unset | Current project context for spawn resolution. |
+| `DELEGIENT_PORT` | `3001` | Loopback daemon port. |
+| `DELEGIENT_RUN_FILE` | `~/.delegient/running.json` | Daemon identity and port handshake. |
+| `DELEGIENT_DATA_DIR` | `~/.delegient/data` | Daemon data directory. |
+| `DELEGIENT_REQUEST_TIMEOUT` | `60s` | REST request timeout. |
+| `DELEGIENT_SHUTDOWN_TIMEOUT` | `10s` | Graceful shutdown limit. It also scales how long a starting daemon waits for a previous daemon to release the data directory (9 × this + 18 s). |
+| `DELEGIENT_SESSION_ID` | unset | Current session context for preview, browser, and in-session calls. |
+| `DELEGIENT_PROJECT_ID` | unset | Current project context for spawn resolution. |
 
-All current Orchestrator application state stays under `~/.ao` unless `AO_DATA_DIR` or `AO_RUN_FILE` overrides it. The one file outside it is the service definition that `ao service install` writes, which holds no state.
+All current Orchestrator application state stays under `~/.delegient` unless `DELEGIENT_DATA_DIR` or `DELEGIENT_RUN_FILE` overrides it. The one file outside it is the service definition that `ao service install` writes, which holds no state.
 
 ## Report a problem
 
 Unreleased: `ao triage` collects bounded, redacted diagnostics and opens Claude Code
 or Codex to help draft a report, even with the daemon down. Files go under
-`$AO_DATA_DIR/triage` when set, otherwise `~/.ao/triage`. After the agent exits,
+`$DELEGIENT_DATA_DIR/triage` when set, otherwise `~/.delegient/triage`. After the agent exits,
 review the text and answer `[y/N]` before posting. Use `--no-launch` to prepare
 files only, or `--agent claude|codex` to choose an installed agent.

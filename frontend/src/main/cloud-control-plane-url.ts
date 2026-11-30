@@ -1,5 +1,5 @@
 // The AO Cloud control plane this app talks to. The daemon owns it (a baked
-// default, overridden only by AO_CLOUD_CONTROL_PLANE_URL in its environment)
+// default, overridden only by DELEGIENT_CLOUD_CONTROL_PLANE_URL in its environment)
 // and reports it in GET /api/v1/settings as cloudControlPlaneUrl, which is
 // where the renderer reads it too. The main process sends the AO Cloud token
 // only to this URL, never to a base URL the renderer names.

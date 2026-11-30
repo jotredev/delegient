@@ -142,8 +142,8 @@ func responsibility_spawnattrs_setdisclaim(_ attrs: UnsafeMutablePointer<posix_s
 
 var disclaimedChild: pid_t = 0
 
-if getenv("AO_DICTATION_DISCLAIMED") == nil, let executable = Bundle.main.executablePath {
-	setenv("AO_DICTATION_DISCLAIMED", "1", 1)
+if getenv("DELEGIENT_DICTATION_DISCLAIMED") == nil, let executable = Bundle.main.executablePath {
+	setenv("DELEGIENT_DICTATION_DISCLAIMED", "1", 1)
 	var attrs: posix_spawnattr_t?
 	posix_spawnattr_init(&attrs)
 	_ = responsibility_spawnattrs_setdisclaim(&attrs, 1)

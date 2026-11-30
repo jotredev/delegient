@@ -1293,12 +1293,12 @@ describe("agent messages in a worker chat", () => {
 	});
 
 	it("marks the paths in its plain prose as code and links the sessions it names", () => {
-		renderOrchestrator([sent("Compare /tmp/proj/.ao/shot.png with proj-7, then report.", "proj-1"), reply("t1", 2, "On it.")], vi.fn(), workspaces, "worker");
+		renderOrchestrator([sent("Compare /tmp/proj/.delegient/shot.png with proj-7, then report.", "proj-1"), reply("t1", 2, "On it.")], vi.fn(), workspaces, "worker");
 
 		const message = screen.getByTestId("agent-message");
-		expect(within(message).getByText("/tmp/proj/.ao/shot.png").tagName).toBe("CODE");
+		expect(within(message).getByText("/tmp/proj/.delegient/shot.png").tagName).toBe("CODE");
 		expect(within(message).getByRole("link", { name: "proj-7" })).toHaveAttribute("href", "ao://sessions/proj/proj-7");
-		expect(message).toHaveTextContent("Compare /tmp/proj/.ao/shot.png with proj-7, then report.");
+		expect(message).toHaveTextContent("Compare /tmp/proj/.delegient/shot.png with proj-7, then report.");
 	});
 
 	it("keeps an authored reference link to its own target", () => {

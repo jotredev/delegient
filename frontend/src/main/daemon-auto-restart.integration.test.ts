@@ -81,7 +81,7 @@ function setup(platform: "linux" | "win32" = "linux") {
 	const stage = vi.fn(async (): Promise<void> => undefined);
 	const supervisorDisposed = vi.fn();
 	const establishSupervisorLink = vi.fn();
-	const daemonEnv = vi.fn((keep: boolean) => ({ AO_OWNER: keep ? "persistent" : "app" }));
+	const daemonEnv = vi.fn((keep: boolean) => ({ DELEGIENT_OWNER: keep ? "persistent" : "app" }));
 	const env: Record<string, string | undefined> = {};
 	const lifecycleLog = vi.fn();
 	const planDaemonSpawnIsolation = vi.fn(async (): Promise<unknown> => ({ kind: "unchanged", reason: "disabled" }));
@@ -424,7 +424,7 @@ describe("main.ts daemon lifecycle wiring with controlled I/O", () => {
 
 	it("opens no keep-alive log descriptor when a stop lands during isolation planning", async () => {
 		const h = setup();
-		h.env.AO_KEEP_DAEMON = "1";
+		h.env.DELEGIENT_KEEP_DAEMON = "1";
 		const held = deferred<unknown>();
 		h.planDaemonSpawnIsolation.mockImplementationOnce(() => held.promise);
 		const starting = h.start();
@@ -507,14 +507,14 @@ describe("main.ts daemon lifecycle wiring with controlled I/O", () => {
 
 	it("keeps the failed launch's keep-alive choice in the scope fallback", async () => {
 		const h = setup();
-		h.env.AO_KEEP_DAEMON = "1";
+		h.env.DELEGIENT_KEEP_DAEMON = "1";
 		h.planDaemonSpawnIsolation.mockResolvedValueOnce({
 			kind: "scope", unit: "u", slice: "app-ao.slice",
 			launch: { command: "/usr/bin/systemd-run", args: ["--", "/owned/ao"], cwd: "/owned/data", source: "override", shell: false },
 		});
 		await h.start();
 		expect(h.daemonEnv).toHaveBeenLastCalledWith(true);
-		delete h.env.AO_KEEP_DAEMON;
+		delete h.env.DELEGIENT_KEEP_DAEMON;
 		h.setMarker(Object.assign(new Error("missing"), { code: "ENOENT" }));
 		h.crash(1, null);
 		await vi.advanceTimersByTimeAsync(0);
@@ -785,12 +785,12 @@ describe("main.ts daemon lifecycle wiring with controlled I/O", () => {
 		{ name: "app-owned after its environment flag is enabled", inherit: false, owner: undefined, initialEnv: undefined, nextEnv: "1", keep: false },
 	])("preserves captured $name launch mode through automatic recovery", async ({ inherit, owner, initialEnv, nextEnv, keep }) => {
 		const h = setup();
-		h.env.AO_KEEP_DAEMON = initialEnv;
+		h.env.DELEGIENT_KEEP_DAEMON = initialEnv;
 		if (inherit) h.inspect.mockResolvedValueOnce({ status: { state: "ready", port: 3001, pid: 99 }, owner, appRunId: "previous-launch" });
 		await h.start();
 		h.setMarker(JSON.stringify({ pid: 42, port: 3001, startedAt: new Date().toISOString() }));
 		await vi.advanceTimersByTimeAsync(100);
-		h.env.AO_KEEP_DAEMON = nextEnv;
+		h.env.DELEGIENT_KEEP_DAEMON = nextEnv;
 		h.crash();
 		await vi.advanceTimersByTimeAsync(1000);
 		h.setMarker(JSON.stringify({ pid: 43, port: 3001, startedAt: new Date().toISOString() }));
@@ -798,7 +798,7 @@ describe("main.ts daemon lifecycle wiring with controlled I/O", () => {
 		expect(h.spawn).toHaveBeenCalledTimes(2);
 		expect(h.daemonEnv.mock.calls.map(([value]) => value)).toEqual([keep, keep]);
 		for (const [, , options] of h.spawn.mock.calls) {
-			expect(options.env.AO_OWNER).toBe(keep ? "persistent" : "app");
+			expect(options.env.DELEGIENT_OWNER).toBe(keep ? "persistent" : "app");
 			expect(options.stdio).toEqual(keep ? ["pipe", 73, 73] : "pipe");
 		}
 		for (const child of h.children) expect(child.unref).toHaveBeenCalledTimes(keep ? 1 : 0);

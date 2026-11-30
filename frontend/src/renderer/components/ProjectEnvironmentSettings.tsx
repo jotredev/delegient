@@ -27,7 +27,7 @@ function parsePastedEnv(text: string): { rows: Row[]; invalidLine?: number } {
 		if (!match) return { rows: [], invalidLine: index + 1 };
 		const name = match[1];
 		const folded = name.toUpperCase();
-		if (folded.startsWith("AO_") || names.has(folded)) return { rows: [], invalidLine: index + 1 };
+		if (folded.startsWith("DELEGIENT_") || names.has(folded)) return { rows: [], invalidLine: index + 1 };
 		names.add(folded);
 		let value = match[2].trim();
 		if (value.startsWith('"') || value.startsWith("'")) {

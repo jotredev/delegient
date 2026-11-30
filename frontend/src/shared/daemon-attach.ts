@@ -20,7 +20,7 @@
 import type { DaemonStatus } from "./daemon-status";
 import { parseRunFile } from "./daemon-discovery";
 
-// The daemon's default bind port (backend/internal/config). AO_PORT overrides it.
+// The daemon's default bind port (backend/internal/config). DELEGIENT_PORT overrides it.
 export const DEFAULT_DAEMON_PORT = 3001;
 // The `service` field every genuine AO daemon stamps on its health payloads.
 export const DAEMON_SERVICE_NAME = "agent-orchestrator-daemon";
@@ -32,7 +32,7 @@ export type DaemonProbe = {
 	executablePath?: string;
 	workingDirectory?: string;
 	startupWorkingDirectory?: string;
-	/** Stable outer .AppImage path (AO_APPIMAGE), present only when the daemon's launcher runs under AppImage. */
+	/** Stable outer .AppImage path (DELEGIENT_APPIMAGE), present only when the daemon's launcher runs under AppImage. */
 	appImagePath?: string;
 	/** The daemon also serves [::1] at its port; absent from an older daemon. */
 	ipv6Loopback?: boolean;
@@ -42,12 +42,12 @@ export type DaemonProbe = {
 export type DaemonProber = (port: number, endpoint: "healthz" | "readyz") => Promise<DaemonProbe | null>;
 
 /**
- * The port a freshly spawned daemon is expected to bind: AO_PORT when set and
+ * The port a freshly spawned daemon is expected to bind: DELEGIENT_PORT when set and
  * valid, otherwise the daemon's default. Used to probe for an already-serving
  * daemon before spawning a child that would only refuse and exit.
  */
 export function expectedDaemonPort(env: Record<string, string | undefined>): number {
-	const configured = env.AO_PORT ? Number(env.AO_PORT) : NaN;
+	const configured = env.DELEGIENT_PORT ? Number(env.DELEGIENT_PORT) : NaN;
 	return Number.isInteger(configured) && configured >= 1 && configured <= 65535 ? configured : DEFAULT_DAEMON_PORT;
 }
 

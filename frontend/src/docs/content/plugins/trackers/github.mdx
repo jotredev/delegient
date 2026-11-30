@@ -9,7 +9,7 @@ This guide uses the GitHub tracker and your existing GitHub authentication. GitL
 
 Intake needs two opt-ins, and both default to off: enable it on the daemon and configure a project with an assignee filter. Each matching issue can start a worker session, so use the filter to limit which issues Orchestrator handles.
 
-For the desktop app, add `AO_TRACKER_INTAKE=on` to the environment your login shell exports, such as `~/.zshrc`, then relaunch Orchestrator. The app passes that environment to its daemon. For a standalone daemon, set the variable in its launch environment and restart it.
+For the desktop app, add `DELEGIENT_TRACKER_INTAKE=on` to the environment your login shell exports, such as `~/.zshrc`, then relaunch Orchestrator. The app passes that environment to its daemon. For a standalone daemon, set the variable in its launch environment and restart it.
 
 Then configure the project. These flags change only the intake settings and keep the rest of the project config.
 
@@ -37,7 +37,7 @@ For an explicit GitLab intake configuration, set `trackerIntake.provider` to `gi
 
 This is a fragment to merge into the full configuration, not a replacement for it. Use `ao project get my-app --json` to inspect the stored configuration, keeping in mind that its output omits effort.
 
-If `AO_TRACKER_INTAKE` is unset, the project config is still stored and validated, but no sessions are spawned. The daemon logs a warning at startup naming how many projects have intake configured while the flag is off.
+If `DELEGIENT_TRACKER_INTAKE` is unset, the project config is still stored and validated, but no sessions are spawned. The daemon logs a warning at startup naming how many projects have intake configured while the flag is off.
 
 For one GitLab issue without enabling intake, use `ao spawn --project my-app --name issue-42 --tracker-provider gitlab --issue 42`.
 

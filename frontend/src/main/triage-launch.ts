@@ -10,7 +10,7 @@ export type TriageErrorKey = "report.terminalFailed" | "report.desktopRequired";
 export type TriageResult = { ok: true } | { ok: false; error: TriageErrorKey; command?: string };
 
 function resolveTriageBinary(stateEnv: NodeJS.ProcessEnv): string {
-	const configured = stateEnv.AO_DAEMON_COMMAND?.trim();
+	const configured = stateEnv.DELEGIENT_DAEMON_COMMAND?.trim();
 	if (configured && path.isAbsolute(configured)) {
 		try {
 			if (statSync(configured).isFile()) {
@@ -20,7 +20,7 @@ function resolveTriageBinary(stateEnv: NodeJS.ProcessEnv): string {
 		} catch { /* Fall back to the bundled or dev binary. */ }
 	}
 	// Ignore shell expressions and PATH commands, which may resolve to a stale ao.
-	const launch = resolveDaemonLaunch({ ...stateEnv, AO_DAEMON_COMMAND: undefined }, app.isPackaged,
+	const launch = resolveDaemonLaunch({ ...stateEnv, DELEGIENT_DAEMON_COMMAND: undefined }, app.isPackaged,
 		process.resourcesPath, app.getAppPath(), os.homedir(), process.platform);
 	if (!launch) throw new Error("The bundled binary is unavailable.");
 	return launch.command;
@@ -43,8 +43,8 @@ export async function launchTriageInTerminal(
 		// Pass them even at their defaults so the shell's own exports cannot
 		// point triage at another instance.
 		const env: Record<string, string> = {};
-		if (stateEnv.AO_DATA_DIR) env.AO_DATA_DIR = stateEnv.AO_DATA_DIR;
-		if (stateEnv.AO_RUN_FILE) env.AO_RUN_FILE = stateEnv.AO_RUN_FILE;
+		if (stateEnv.DELEGIENT_DATA_DIR) env.DELEGIENT_DATA_DIR = stateEnv.DELEGIENT_DATA_DIR;
+		if (stateEnv.DELEGIENT_RUN_FILE) env.DELEGIENT_RUN_FILE = stateEnv.DELEGIENT_RUN_FILE;
 		const overrides = Object.entries(env);
 		let argv: string[];
 		if (process.platform === "win32") {

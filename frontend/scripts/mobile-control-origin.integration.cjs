@@ -8,10 +8,10 @@ require.extensions[".ts"] = (module, filename) => module._compile(ts.transpileMo
  { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true } },
 ).outputText, filename);
 const { startRemoteProxy } = require("../src/main/remote-proxy.ts");
-const base = process.env.AO_MOBILE_CONTROL_URL;
+const base = process.env.DELEGIENT_MOBILE_CONTROL_URL;
 assert.equal(new URL(base).hostname, "127.0.0.1");
-app.setPath("userData", path.join(process.env.AO_MOBILE_CONTROL_DATA, "electron"));
-app.setPath("sessionData", path.join(process.env.AO_MOBILE_CONTROL_DATA, "session"));
+app.setPath("userData", path.join(process.env.DELEGIENT_MOBILE_CONTROL_DATA, "electron"));
+app.setPath("sessionData", path.join(process.env.DELEGIENT_MOBILE_CONTROL_DATA, "session"));
 protocol.registerSchemesAsPrivileged([{ scheme: "app", privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: true } }]);
 app.whenReady().then(async () => {
  protocol.handle("app", () => new Response("<p>trusted renderer</p>"));
@@ -34,5 +34,5 @@ app.whenReady().then(async () => {
   assert.equal(status.password, first.password, "rejected requests neither enabled anew nor rotated the password");
  }
  win.destroy(); await proxy.close();
- console.log("AO_MOBILE_CONTROL_RESULT:0"); app.exit(0);
+ console.log("DELEGIENT_MOBILE_CONTROL_RESULT:0"); app.exit(0);
 }).catch(error => { console.error(error); app.exit(1); });

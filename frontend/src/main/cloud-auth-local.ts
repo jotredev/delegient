@@ -1,12 +1,12 @@
 // Dev-only email/password sign-in against a LOCAL Docker control plane running
-// AO_CLOUD_LOCAL_AUTH. This lets an unpackaged desktop build exercise the whole
+// DELEGIENT_CLOUD_LOCAL_AUTH. This lets an unpackaged desktop build exercise the whole
 // AO cloud flow with zero NodeOps/WorkOS: the CP mints an OPAQUE token (prefix
 // "ao_local_", not a JWT) which is stored in the same safeStorage-encrypted
 // store as a WorkOS session, so cloud-cp-proxy.ts and the terminal WS authorize
 // with no further changes.
 //
 // Hard gate: local auth is permitted ONLY when the build is unpackaged (or the
-// explicit AO_CLOUD_LOCAL_AUTH_DEV=1 override is set) AND the control-plane URL
+// explicit DELEGIENT_CLOUD_LOCAL_AUTH_DEV=1 override is set) AND the control-plane URL
 // resolves to loopback (127.0.0.1/localhost). An email/password must never be
 // sent to a remote host. The gate is enforced here in the main process on every
 // register/login attempt; the renderer only mirrors it for UI visibility.
@@ -36,7 +36,7 @@ export const LOCAL_TOKEN_PREFIX = "ao_local_";
 export interface LocalAuthGateOptions {
 	/** Electron's app.isPackaged for this build. */
 	isPackaged: boolean;
-	/** The AO_CLOUD_LOCAL_AUTH_DEV=1 escape hatch for packaged dev testing. */
+	/** The DELEGIENT_CLOUD_LOCAL_AUTH_DEV=1 escape hatch for packaged dev testing. */
 	devEnvEnabled: boolean;
 	/** The resolved cloud control-plane base URL (settings.cloudControlPlaneUrl). */
 	cpUrl: string;
@@ -67,7 +67,7 @@ export function localAuthAllowed(options: LocalAuthGateOptions): boolean {
 export function localAuthAvailable(cpUrl: string): boolean {
 	return localAuthAllowed({
 		isPackaged: app.isPackaged,
-		devEnvEnabled: process.env.AO_CLOUD_LOCAL_AUTH_DEV === "1",
+		devEnvEnabled: process.env.DELEGIENT_CLOUD_LOCAL_AUTH_DEV === "1",
 		cpUrl,
 	});
 }

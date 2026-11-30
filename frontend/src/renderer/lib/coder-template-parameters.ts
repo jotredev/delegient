@@ -3,12 +3,12 @@ import type { CloudCpCoderTemplateParameter, CloudCpOrgCoderConfig } from "./clo
 // Template parameters AO sets itself from the project's own controls (the
 // machine size select and the startup script), after any project override. They
 // stay out of "Template options" so one value never has two editors.
-const AO_MANAGED_PARAMETERS: ReadonlySet<string> = new Set(["size", "startup_script"]);
+const DELEGIENT_MANAGED_PARAMETERS: ReadonlySet<string> = new Set(["size", "startup_script"]);
 
 /** The parameters "Template options" lists, in the template's display order. */
 export function editableTemplateParameters(parameters: readonly CloudCpCoderTemplateParameter[]): CloudCpCoderTemplateParameter[] {
 	return parameters
-		.filter((parameter) => !AO_MANAGED_PARAMETERS.has(parameter.name))
+		.filter((parameter) => !DELEGIENT_MANAGED_PARAMETERS.has(parameter.name))
 		.map((parameter, index) => ({ parameter, index }))
 		.sort((a, b) => (a.parameter.order ?? 0) - (b.parameter.order ?? 0) || a.index - b.index)
 		.map(({ parameter }) => parameter);

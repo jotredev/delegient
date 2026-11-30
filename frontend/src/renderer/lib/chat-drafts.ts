@@ -747,7 +747,7 @@ function isAttachment(value: unknown): value is ChatDraftAttachment {
 		typeof attachment.id === "string" &&
 		attachment.id.length > 0 &&
 		typeof attachment.path === "string" &&
-		(attachment.path === "" || attachment.path.startsWith(".ao/attachments/") ||
+		(attachment.path === "" || attachment.path.startsWith(".delegient/attachments/") ||
 			isCloudAttachmentReference(attachment.path)) &&
 		typeof attachment.name === "string" &&
 		typeof attachment.mimeType === "string" &&

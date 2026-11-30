@@ -489,7 +489,7 @@ export const aoBridge: AoBridge =
 			getActive: async () => null,
 		},
 		// The daemon-served web build has no Electron bridge and so no access to
-		// ~/.ao/remotes.json. Reporting no hosts leaves the UI showing local only,
+		// ~/.delegient/remotes.json. Reporting no hosts leaves the UI showing local only,
 		// which is the truth there.
 		remotes: {
 			list: async () => [],

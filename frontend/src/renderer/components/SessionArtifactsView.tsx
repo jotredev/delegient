@@ -160,7 +160,7 @@ function OpenArtifactsFolderButtons({ sessionId }: { sessionId: string }) {
 	);
 }
 
-/** A cloud session's artifacts copied to its folder under ~/.ao and opened there. */
+/** A cloud session's artifacts copied to its folder under ~/.delegient and opened there. */
 function OpenCloudArtifactsFolderButton({ orgId, sessionId }: { orgId: string; sessionId: string }) {
 	const { t } = useTranslation();
 	const { client, baseUrl } = useCloudCp();

@@ -80,7 +80,7 @@ async function installStoppableConversation(page: Page) {
 }
 
 async function capture(page: Page, name: string) {
-	const directory = process.env.AO_CONTINUE_EVIDENCE_DIR;
+	const directory = process.env.DELEGIENT_CONTINUE_EVIDENCE_DIR;
 	if (directory) await page.screenshot({ path: `${directory}/${name}.png`, fullPage: true });
 }
 

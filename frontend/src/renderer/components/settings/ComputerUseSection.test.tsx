@@ -32,7 +32,7 @@ import { ComputerUseSection } from "./ComputerUseSection";
 
 type Status = Record<string, unknown>;
 
-const notInstalled: Status = { platform: "darwin", installed: false, updateAvailable: false, daemon: "unknown", imageDirectory: "/Users/me/.ao/data/computer-use" };
+const notInstalled: Status = { platform: "darwin", installed: false, updateAvailable: false, daemon: "unknown", imageDirectory: "/Users/me/.delegient/data/computer-use" };
 const installed: Status = {
 	platform: "darwin",
 	installed: true,
@@ -42,7 +42,7 @@ const installed: Status = {
 	updateAvailable: false,
 	daemon: "running",
 	permissions: { accessibility: "granted", screenRecording: "granted", granting: false },
-	imageDirectory: "/Users/me/.ao/data/computer-use",
+	imageDirectory: "/Users/me/.delegient/data/computer-use",
 };
 
 function daemon({ status, job = { target: "cua-driver", status: "idle", command: "/bin/bash <downloaded from https://cua.ai/driver/install.sh>" } }: { status: () => Status; job?: Record<string, unknown> | (() => Record<string, unknown>) }) {

@@ -25,7 +25,7 @@ function renderComposer(sessionId: string, onSend: Parameters<typeof ChatCompose
 				draftSessionId={sessionId}
 				onSend={onSend}
 				nativeImages={attachments}
-				onStageAttachments={attachments ? vi.fn().mockResolvedValue([".ao/attachments/original.png"]) : undefined}
+				onStageAttachments={attachments ? vi.fn().mockResolvedValue([".delegient/attachments/original.png"]) : undefined}
 			/>
 		</TooltipProvider>,
 	);
@@ -158,19 +158,19 @@ describe("optimistic message delivery", () => {
 		await screen.findByLabelText("Attaching two.png");
 
 		await waitFor(() => expect(stage).toHaveBeenCalledOnce());
-		await act(async () => finish[0]([".ao/attachments/one.png"]));
+		await act(async () => finish[0]([".delegient/attachments/one.png"]));
 		await screen.findByLabelText("Remove one.png");
 		await waitFor(() => expect(stage).toHaveBeenCalledTimes(2));
 		await act(async () => pending.resolve());
 		await waitFor(() => expect(readChatSessionDraft(sessionId).composer.delivery).toBeUndefined());
-		await act(async () => finish[1]([".ao/attachments/two.png"]));
+		await act(async () => finish[1]([".delegient/attachments/two.png"]));
 		await screen.findByLabelText("Remove two.png");
 
 		fireEvent.keyDown(field, { key: "Enter" });
 		await waitFor(() => expect(pending.onSend).toHaveBeenCalledTimes(2));
 		expect(pending.onSend.mock.calls[0][0]).toBe("first message");
-		expect(pending.onSend.mock.calls[1][0]).toContain(".ao/attachments/one.png");
-		expect(pending.onSend.mock.calls[1][0]).toContain(".ao/attachments/two.png");
+		expect(pending.onSend.mock.calls[1][0]).toContain(".delegient/attachments/one.png");
+		expect(pending.onSend.mock.calls[1][0]).toContain(".delegient/attachments/two.png");
 	});
 
 	it.each([["still uploading", true], ["uploaded", false]])("sends a file entered on its own while %s right after the message being restored", async (state, uploading) => {
@@ -178,7 +178,7 @@ describe("optimistic message delivery", () => {
 		const pending = pendingSend();
 		let finishStaging!: (paths: string[]) => void;
 		const stage = vi.fn(() => new Promise<string[]>((resolve) => { finishStaging = resolve; }));
-		const finish = () => act(async () => finishStaging([".ao/attachments/next.png"]));
+		const finish = () => act(async () => finishStaging([".delegient/attachments/next.png"]));
 		render(
 			<TooltipProvider>
 				<ChatComposer draftSessionId={sessionId} onSend={pending.onSend} onStageAttachments={stage} restoring />
@@ -201,7 +201,7 @@ describe("optimistic message delivery", () => {
 		}
 
 		await waitFor(() => expect(pending.onSend).toHaveBeenCalledTimes(2));
-		expect(pending.onSend.mock.calls[1][0]).toContain(".ao/attachments/next.png");
+		expect(pending.onSend.mock.calls[1][0]).toContain(".delegient/attachments/next.png");
 	});
 
 	it("says why a restore failed rather than that its file was not attached", async () => {
@@ -227,7 +227,7 @@ describe("optimistic message delivery", () => {
 		["the restore of a message with files of its own", true, ["sent.png"]],
 	])("takes no file during %s", async (_case, restoring, sent) => {
 		const pending = pendingSend();
-		const stage = vi.fn(async (files: unknown[]) => files.map(() => ".ao/attachments/sent.png"));
+		const stage = vi.fn(async (files: unknown[]) => files.map(() => ".delegient/attachments/sent.png"));
 		render(
 			<TooltipProvider>
 				<ChatComposer draftSessionId={`optimistic-no-files-${restoring}`} onSend={pending.onSend} onStageAttachments={stage} restoring={restoring} />

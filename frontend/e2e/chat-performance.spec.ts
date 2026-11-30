@@ -13,10 +13,10 @@ declare global {
 }
 
 test.describe("live renderer performance workloads", () => {
-	// AO_PERF_PRODUCTION=1 AO_PERF_BENCH=1 AO_E2E_PORT=5497 \
+	// DELEGIENT_PERF_PRODUCTION=1 DELEGIENT_PERF_BENCH=1 DELEGIENT_E2E_PORT=5497 \
 	//   npm run test:e2e -- chat-performance --grep chatRenderCost --repeat-each=5 --workers=1
 	test.skip(
-		process.env.AO_PERF_BENCH !== "1",
+		process.env.DELEGIENT_PERF_BENCH !== "1",
 		"Opt-in benchmark; timings are evidence, not hardware-dependent CI assertions",
 	);
 	test.use({ viewport: { width: 1440, height: 1000 } });
@@ -48,7 +48,7 @@ test.describe("live renderer performance workloads", () => {
 			}
 			if (workload === "chatRenderCost") expect(result.mountedTurns).toBe(18);
 			if ("latestCallback" in result) expect(result.latestCallback).toBe(true);
-			const label = process.env.AO_PERF_LABEL ?? "sample";
+			const label = process.env.DELEGIENT_PERF_LABEL ?? "sample";
 			const record = {
 				label,
 				commit: execFileSync("git", ["rev-parse", "HEAD"], {
@@ -71,7 +71,7 @@ test.describe("live renderer performance workloads", () => {
 				body: JSON.stringify(record, null, 2),
 				contentType: "application/json",
 			});
-			const output = process.env.AO_PERF_DIR;
+			const output = process.env.DELEGIENT_PERF_DIR;
 			if (output) {
 				await mkdir(output, { recursive: true });
 				await writeFile(

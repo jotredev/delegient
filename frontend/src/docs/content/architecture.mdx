@@ -52,11 +52,11 @@ Failed or unknown runtime probes are observations, not proof of death. Cleanup a
 
 ## Storage and live updates
 
-Orchestrator stores local data in SQLite under `~/.ao/data` by default. Database triggers append changes to `change_log`. A background poller reads that log and tells in-process subscribers and `GET /api/v1/events` which data to refresh.
+Orchestrator stores local data in SQLite under `~/.delegient/data` by default. Database triggers append changes to `change_log`. A background poller reads that log and tells in-process subscribers and `GET /api/v1/events` which data to refresh.
 
 The event stream supports replay with `Last-Event-ID`. Clients use it to invalidate targeted queries rather than transferring every full session or Chat payload on each update.
 
-All application state stays under `~/.ao`, including the run file, managed worktrees, Electron data, and mobile configuration. `AO_DATA_DIR` and `AO_RUN_FILE` override the daemon's data and discovery paths.
+All application state stays under `~/.delegient`, including the run file, managed worktrees, Electron data, and mobile configuration. `DELEGIENT_DATA_DIR` and `DELEGIENT_RUN_FILE` override the daemon's data and discovery paths.
 
 ## Services and adapters
 
@@ -95,7 +95,7 @@ The architecture above describes local sessions. Cloud execution is a separate g
 1. Never store display status; derive it from durable facts.
 2. Never treat failed probes as proof that a session died.
 3. Never force-delete dirty worktrees.
-4. Keep all app state under `~/.ao` unless an explicit supported override applies.
+4. Keep all app state under `~/.delegient` unless an explicit supported override applies.
 5. Keep the primary listener on loopback; only Connect Mobile may create the authenticated opt-in LAN listener.
 6. Keep the CLI and UI thin; domain logic belongs in the daemon.
 7. Emit change events through SQLite triggers and the background poller.

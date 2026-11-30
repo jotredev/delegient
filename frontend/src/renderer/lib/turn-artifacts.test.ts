@@ -4,7 +4,7 @@ import type { SessionArtifact } from "../types/workspace";
 import { artifactRelativePath, splitTurnArtifacts } from "./turn-artifacts";
 
 const SESSION = "agent-orchestrator-93";
-const ROOT = `/Users/me/.ao/data/artifacts/${SESSION}`;
+const ROOT = `/Users/me/.delegient/data/artifacts/${SESSION}`;
 
 function artifact(path: string, overrides: Partial<SessionArtifact> = {}): SessionArtifact {
 	return {
@@ -20,13 +20,13 @@ function artifact(path: string, overrides: Partial<SessionArtifact> = {}): Sessi
 describe("artifactRelativePath", () => {
 	it("finds the path inside this session's artifact directory", () => {
 		expect(artifactRelativePath(`${ROOT}/report.md`, SESSION)).toBe("report.md");
-		expect(artifactRelativePath(`~/.ao/data/artifacts/${SESSION}/a/b.png`, SESSION)).toBe("a/b.png");
-		expect(artifactRelativePath(`C:\\Users\\me\\.ao\\data\\artifacts\\${SESSION}\\x.html`, SESSION)).toBe("x.html");
+		expect(artifactRelativePath(`~/.delegient/data/artifacts/${SESSION}/a/b.png`, SESSION)).toBe("a/b.png");
+		expect(artifactRelativePath(`C:\\Users\\me\\.delegient\\data\\artifacts\\${SESSION}\\x.html`, SESSION)).toBe("x.html");
 	});
 
 	it("rejects worktree files, other sessions, and relative paths", () => {
-		expect(artifactRelativePath("/Users/me/.ao/data/worktrees/ao/x/report.md", SESSION)).toBeUndefined();
-		expect(artifactRelativePath("/Users/me/.ao/data/artifacts/other-session/report.md", SESSION)).toBeUndefined();
+		expect(artifactRelativePath("/Users/me/.delegient/data/worktrees/ao/x/report.md", SESSION)).toBeUndefined();
+		expect(artifactRelativePath("/Users/me/.delegient/data/artifacts/other-session/report.md", SESSION)).toBeUndefined();
 		expect(artifactRelativePath(`artifacts/${SESSION}/report.md`, SESSION)).toBeUndefined();
 		expect(artifactRelativePath(`${ROOT}/`, SESSION)).toBeUndefined();
 	});

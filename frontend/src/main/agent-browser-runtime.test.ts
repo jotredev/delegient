@@ -556,17 +556,17 @@ describe("agent-browser runtime lifecycle", () => {
 			const shortDeadOwnerPath = path.join(shortDead, "owner.json");
 			await writeFile(
 				deadOwnerPath,
-				JSON.stringify({ marker: "AO_BROWSER_RUNTIME_V1", pid: 101, startedAt: new Date().toISOString(), token: "a".repeat(32) }),
+				JSON.stringify({ marker: "DELEGIENT_BROWSER_RUNTIME_V1", pid: 101, startedAt: new Date().toISOString(), token: "a".repeat(32) }),
 			);
 			await writeFile(
 				shortDeadOwnerPath,
-				JSON.stringify({ marker: "AO_BROWSER_RUNTIME_V1", pid: 101, startedAt: new Date().toISOString(), token: "e".repeat(32) }),
+				JSON.stringify({ marker: "DELEGIENT_BROWSER_RUNTIME_V1", pid: 101, startedAt: new Date().toISOString(), token: "e".repeat(32) }),
 			);
 			const staleAt = new Date(Date.now() - BROWSER_RUNTIME_RECLAIM_GRACE_MS - 1_000);
 			await Promise.all([utimes(deadOwnerPath, staleAt, staleAt), utimes(shortDeadOwnerPath, staleAt, staleAt)]);
 			await writeFile(
 				path.join(alive, "owner.json"),
-				JSON.stringify({ marker: "AO_BROWSER_RUNTIME_V1", pid: 202, startedAt: new Date().toISOString(), token: "b".repeat(32) }),
+				JSON.stringify({ marker: "DELEGIENT_BROWSER_RUNTIME_V1", pid: 202, startedAt: new Date().toISOString(), token: "b".repeat(32) }),
 			);
 			await writeFile(path.join(malformed, "owner.json"), "not-json");
 			await writeFile(path.join(legacy, "config.json"), "{}\n");
@@ -702,7 +702,7 @@ describe("agent-browser structured output", () => {
 	});
 });
 
-const nativeBinary = process.env.AO_AGENT_BROWSER_TEST_BINARY;
+const nativeBinary = process.env.DELEGIENT_AGENT_BROWSER_TEST_BINARY;
 describe.skipIf(!nativeBinary)("agent-browser native compatibility", () => {
 	function setupNativeFixture() {
 		class DebuggerFixture extends EventEmitter {

@@ -108,14 +108,14 @@ const SESSION_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 /** A session's folder, or its separate copy for pages opened in a browser. */
 const SESSION_FOLDER = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(\.browser)?$/i;
 
-/** The folder every cloud session's copied artifacts live under: under ~/.ao, never an OS app-data location. */
+/** The folder every cloud session's copied artifacts live under: under ~/.delegient, never an OS app-data location. */
 function cloudArtifactsRoot(env: NodeJS.ProcessEnv): string {
-	return path.join(env.AO_DATA_DIR?.trim() || path.join(os.homedir(), ".ao"), "cloud-artifacts");
+	return path.join(env.DELEGIENT_DATA_DIR?.trim() || path.join(os.homedir(), ".delegient"), "cloud-artifacts");
 }
 
 /**
  * Where a cloud session's artifacts are copied to open them in a folder: under
- * ~/.ao, never an OS app-data location. A page opened in a browser gets its
+ * ~/.delegient, never an OS app-data location. A page opened in a browser gets its
  * own copy, so a later "Show in" of one file does not take its files away.
  */
 export function cloudArtifactsFolder(sessionId: string, env: NodeJS.ProcessEnv = process.env, browser = false): string {
@@ -138,7 +138,7 @@ function oneCopyAtATime<T>(sessionId: string, copy: () => Promise<T>): Promise<T
 
 /**
  * Copies the given artifact files of a cloud session into its folder under
- * ~/.ao, replacing what an earlier copy left, and returns the folder (or, with
+ * ~/.delegient, replacing what an earlier copy left, and returns the folder (or, with
  * `reveal`, the copied file named by it). A cloud session's artifacts live in
  * the control plane, so this is the folder a local session's "Show in"
  * actions open. Each file is streamed to disk, a few at a time, into a
@@ -191,7 +191,7 @@ export async function copyCloudArtifactsToFolder(
 
 /**
  * Removes copied session folders not refreshed for `maxAgeMs`, and copies a
- * crash left half written, so ~/.ao/cloud-artifacts does not grow without
+ * crash left half written, so ~/.delegient/cloud-artifacts does not grow without
  * bound. Run once when the app starts. Only folders this module writes (a
  * session id, or a staging folder) are touched.
  */

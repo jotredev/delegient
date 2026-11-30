@@ -1,6 +1,6 @@
 import type { DaemonLaunchSpec } from "../shared/daemon-launch";
 
-// Linux prototype (opt-in, AO_DAEMON_SCOPE=systemd): run the daemon, and so
+// Linux prototype (opt-in, DELEGIENT_DAEMON_SCOPE=systemd): run the daemon, and so
 // tmux and every agent it starts, in its own transient systemd user scope
 // instead of the desktop app's scope.
 //
@@ -50,7 +50,7 @@ export const FALLBACK_OOM_SCORE_ADJ = 300;
 const MEMORY_VALUE = /^(?:\d{1,15}[KMGT]?|\d{1,3}%|infinity)$/;
 
 export function daemonScopeMode(env: DaemonScopeEnv): DaemonScopeMode {
-	return env.AO_DAEMON_SCOPE?.trim().toLowerCase() === "systemd" ? "systemd" : "off";
+	return env.DELEGIENT_DAEMON_SCOPE?.trim().toLowerCase() === "systemd" ? "systemd" : "off";
 }
 
 function memoryProperty(name: "MemoryHigh" | "MemoryMax", value: string | undefined): string[] {
@@ -74,8 +74,8 @@ export function wrapLaunchInScope(launch: DaemonLaunchSpec, systemdRun: string, 
 			"--collect",
 			...(unit ? [`--unit=${unit}`] : []),
 			`--slice=${DAEMON_SCOPE_SLICE}`,
-			...memoryProperty("MemoryHigh", env.AO_DAEMON_MEMORY_HIGH),
-			...memoryProperty("MemoryMax", env.AO_DAEMON_MEMORY_MAX),
+			...memoryProperty("MemoryHigh", env.DELEGIENT_DAEMON_MEMORY_HIGH),
+			...memoryProperty("MemoryMax", env.DELEGIENT_DAEMON_MEMORY_MAX),
 			"--",
 			launch.command,
 			...launch.args,

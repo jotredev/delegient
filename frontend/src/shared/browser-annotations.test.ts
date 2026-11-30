@@ -101,12 +101,12 @@ describe("formatBrowserAnnotationMessage", () => {
 			updatedAt: "2026-09-10T12:00:00.000Z",
 		});
 
-		const message = formatBrowserAnnotationMessage(submitPayload(session), { screenshotPaths: [".ao/attachments/example.png"] });
+		const message = formatBrowserAnnotationMessage(submitPayload(session), { screenshotPaths: [".delegient/attachments/example.png"] });
 
 		expect(message).toContain("Comment: Why is this disabled?");
 		expect(message).toContain("Address the feedback below according to its wording");
 		expect(message).toContain("Reference screenshots:");
-		expect(message).toContain(".ao/attachments/example.png");
+		expect(message).toContain(".delegient/attachments/example.png");
 	});
 
 	it("does not invent an empty note for an adjustment", () => {
@@ -145,7 +145,7 @@ describe("formatBrowserAnnotationMessage", () => {
 		});
 
 		const parsed = parseBrowserAnnotationMessage(
-			formatBrowserAnnotationMessage(submitPayload(session), { screenshotPaths: [".ao/attachments/example.png"] }),
+			formatBrowserAnnotationMessage(submitPayload(session), { screenshotPaths: [".delegient/attachments/example.png"] }),
 		);
 
 		expect(parsed).toEqual({

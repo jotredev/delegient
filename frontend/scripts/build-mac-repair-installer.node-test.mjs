@@ -9,7 +9,7 @@ import { buildRepairInstaller, distribution, renderGuard, validateMetadata } fro
 const version = '0.12.12-nightly.202609061223';
 const metadata = { id: 'dev.agent-orchestrator.desktop', version, build: version, executable: 'agent-orchestrator', archs: 'arm64' };
 async function fixture(t) {
-  const base = path.join(process.env.AO_DATA_DIR || path.join(homedir(), '.ao'), 'repair-installer-tests');
+  const base = path.join(process.env.DELEGIENT_DATA_DIR || path.join(homedir(), '.delegient'), 'repair-installer-tests');
   await mkdir(base, { recursive: true });
   const dir = await mkdtemp(path.join(base, 'case-'));
   t.after(() => rm(dir, { recursive: true, force: true }));

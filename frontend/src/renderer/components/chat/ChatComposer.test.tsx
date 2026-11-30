@@ -246,7 +246,7 @@ describe("send keys", () => {
 		const ref = captureFileReference({ path: "src/a.ts", side: "file", line: 1, endLine: 1, lines: [{ kind: "context", oldNo: 1, newNo: 1, text: "next context();" }] }, sessionId);
 		act(() => { expect(sendReferenceToChat(sessionId, ref)).toBe(false); });
 		expect(readChatSessionDraft(sessionId).composer.fileReferences ?? []).toEqual([]);
-		staging.resolve([".ao/attachments/a.png"]);
+		staging.resolve([".delegient/attachments/a.png"]);
 		await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
 		await waitFor(() => expect(screen.getByRole("button", { name: "Send message" })).toBeDisabled());
 		act(() => { expect(sendReferenceToChat(sessionId, ref)).toBe(true); });
@@ -260,7 +260,7 @@ describe("send keys", () => {
 		// The placeholder is already the size its tile will be, so nothing shifts when the file lands.
 		expect(await screen.findByRole("status", { name: "Attaching shot.png" })).toHaveClass("size-14");
 		expect(screen.getByRole("status", { name: "Attaching notes.txt" })).toHaveClass("w-50");
-		staging.resolve([".ao/attachments/shot.png", ".ao/attachments/notes.txt"]);
+		staging.resolve([".delegient/attachments/shot.png", ".delegient/attachments/notes.txt"]);
 		expect((await screen.findByRole("button", { name: "Remove shot.png" })).closest("li")).toHaveClass("size-14");
 		expect(screen.getByRole("button", { name: "Remove notes.txt" }).closest("li")).toHaveClass("w-50");
 	});
@@ -314,7 +314,7 @@ describe("send keys", () => {
 		expect(stage).not.toHaveBeenCalled();
 	});
 	it("stages a file far over the old 50 MB cap without reading it", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-x.mov"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-x.mov"]);
 		const { field } = renderComposer({ draftSessionId: "composer-large-file", onStageAttachments: stage });
 		const huge = new File([new Uint8Array(1)], "clip.mov", { type: "video/quicktime" });
 		Object.defineProperty(huge, "size", { value: 3 * 1024 * 1024 * 1024 });
@@ -325,8 +325,8 @@ describe("send keys", () => {
 	});
 	it("attaches a long text paste as a text file instead of putting it in the box", async () => {
 		const stage = vi.fn()
-			.mockResolvedValueOnce([".ao/attachments/attachment-a.txt"])
-			.mockResolvedValueOnce([".ao/attachments/attachment-b.txt"]);
+			.mockResolvedValueOnce([".delegient/attachments/attachment-a.txt"])
+			.mockResolvedValueOnce([".delegient/attachments/attachment-b.txt"]);
 		const { field } = renderComposer({ draftSessionId: "composer-long-paste", onStageAttachments: stage });
 		const log = `\n   \n[12:01]  build\tstarted/ok\n${"line\n".repeat(1000)}`;
 		fireEvent.paste(field, { clipboardData: textClipboard(log) });
@@ -339,8 +339,8 @@ describe("send keys", () => {
 	});
 	it("names a long paste with no words in it pasted-text.txt, and caps a long first line", async () => {
 		const stage = vi.fn()
-			.mockResolvedValueOnce([".ao/attachments/attachment-a.txt"])
-			.mockResolvedValueOnce([".ao/attachments/attachment-b.txt"]);
+			.mockResolvedValueOnce([".delegient/attachments/attachment-a.txt"])
+			.mockResolvedValueOnce([".delegient/attachments/attachment-b.txt"]);
 		const { field } = renderComposer({ draftSessionId: "composer-paste-names", onStageAttachments: stage });
 		fireEvent.paste(field, { clipboardData: textClipboard(" \n".repeat(3000)) });
 		expect(await screen.findByRole("button", { name: "Remove pasted-text.txt" })).toBeInTheDocument();
@@ -372,7 +372,7 @@ describe("send keys", () => {
 		fireEvent.paste(field, { clipboardData: textClipboard("line\n".repeat(1000)) });
 		await userEvent.click(await screen.findByRole("button", { name: "Cancel attaching line.txt" }));
 		fireEvent.keyDown(field, { key: "Enter" });
-		finish([".ao/attachments/attachment-late.txt"]);
+		finish([".delegient/attachments/attachment-late.txt"]);
 		await waitFor(() => expect(onSend).toHaveBeenCalledWith("go", undefined, expect.any(String)));
 		expect(composerWireText(field)).not.toContain("line");
 	});
@@ -384,9 +384,9 @@ describe("send keys", () => {
 		await userEvent.click(await screen.findByRole("button", { name: "Cancel attaching log.txt" }));
 		fireEvent.paste(field, { clipboardData: textClipboard(`log\n${"b".repeat(5000)}`) });
 		expect(await screen.findByRole("status", { name: "Attaching log.txt" })).toBeInTheDocument();
-		stages[0]!([".ao/attachments/attachment-a.txt"]);
+		stages[0]!([".delegient/attachments/attachment-a.txt"]);
 		await waitFor(() => expect(stage).toHaveBeenCalledTimes(2));
-		stages[1]!([".ao/attachments/attachment-b.txt"]);
+		stages[1]!([".delegient/attachments/attachment-b.txt"]);
 		expect(await screen.findByRole("button", { name: "Remove log.txt" })).toBeInTheDocument();
 		expect(composerWireText(field)).toBe("");
 	});
@@ -409,7 +409,7 @@ describe("send keys", () => {
 		expect(stage).not.toHaveBeenCalled();
 	});
 	it("attaches a long text that comes with an image as a file beside the image", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-a.png", ".ao/attachments/attachment-b.txt"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-a.png", ".delegient/attachments/attachment-b.txt"]);
 		const { field } = renderComposer({ draftSessionId: "composer-sheet-paste", onStageAttachments: stage });
 		const rows = "a\tb\tc\n".repeat(1000);
 		fireEvent.paste(field, { clipboardData: { ...textClipboard(rows), files: [png()] } });
@@ -441,7 +441,7 @@ describe("send keys", () => {
 	});
 	it("puts a long text paste in the box while a send waits, so that send doesn't take it", async () => {
 		const onSend = vi.fn().mockResolvedValue(undefined);
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-x.txt"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-x.txt"]);
 		const view = render(<ChatComposer busy onSend={onSend} onStageAttachments={stage} willQueue />);
 		const field = screen.getByLabelText("Message the agent");
 		await typeInComposer(field, "follow up");
@@ -458,7 +458,7 @@ describe("send keys", () => {
 	});
 	it("puts a long text paste in the box when no attachment slot is left", async () => {
 		const names = Array.from({ length: 8 }, (_, index) => `f${index}.txt`);
-		const stage = vi.fn().mockResolvedValue(names.map((name) => `.ao/attachments/${name}`));
+		const stage = vi.fn().mockResolvedValue(names.map((name) => `.delegient/attachments/${name}`));
 		const { field } = renderComposer({ draftSessionId: "composer-full-paste", onStageAttachments: stage });
 		fireEvent.paste(field, { clipboardData: clipboardData(names.map((name) => textFile(name))) });
 		expect(await screen.findByRole("button", { name: "Remove f7.txt" })).toBeInTheDocument();
@@ -477,7 +477,7 @@ describe("send keys", () => {
 		const sessionId = "composer-shared-attachment-row";
 		writeChatExcerptReferences(sessionId, EXCERPTS);
 		writeChatComposerText(sessionId, "keep this draft");
-		const { field } = renderComposer({ draftSessionId: sessionId, onStageAttachments: vi.fn().mockResolvedValue([".ao/attachments/shot.png"]) });
+		const { field } = renderComposer({ draftSessionId: sessionId, onStageAttachments: vi.fn().mockResolvedValue([".delegient/attachments/shot.png"]) });
 		fireEvent.paste(field, { clipboardData: clipboardData([png()]) });
 		const removeImage = await screen.findByRole("button", { name: "Remove shot.png" });
 		const row = screen.getByTestId("composer-attachments-and-annotations");
@@ -1459,7 +1459,7 @@ describe("send keys", () => {
 			nativeImages: true,
 			onStageAttachments: vi
 				.fn()
-				.mockResolvedValue([".ao/attachments/accepted-once.png"]),
+				.mockResolvedValue([".delegient/attachments/accepted-once.png"]),
 		};
 		const surfaces = (
 			showOriginal: boolean,
@@ -1491,7 +1491,7 @@ describe("send keys", () => {
 		await typeInComposer(original, "inspect this once");
 		fireEvent.keyDown(original, { key: "Enter" });
 		await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-		expect(onSend.mock.calls[0]?.[0]).toContain(".ao/attachments/accepted-once.png");
+		expect(onSend.mock.calls[0]?.[0]).toContain(".delegient/attachments/accepted-once.png");
 		expect(onSend.mock.calls[0]?.[1]).toEqual([
 			{ mimeType: "image/png", data: expect.any(String) },
 		]);
@@ -1504,7 +1504,7 @@ describe("send keys", () => {
 			within(renderedReplacementSurface).queryByLabelText("Remove accepted-once.png"),
 		).not.toBeInTheDocument();
 		expect(readChatSessionDraft(sessionId).composer.delivery?.draft?.attachments).toMatchObject([
-			{ path: ".ao/attachments/accepted-once.png" },
+			{ path: ".delegient/attachments/accepted-once.png" },
 		]);
 
 		await act(async () => acceptSend());
@@ -1537,7 +1537,7 @@ describe("send keys", () => {
 		fireEvent.keyDown(committedReplacement, { key: "Enter" });
 		await waitFor(() => expect(onSend).toHaveBeenCalledTimes(2));
 		expect(onSend.mock.calls[1]?.[0]).toBe("fresh follow-up");
-		expect(onSend.mock.calls[1]?.[0]).not.toContain(".ao/attachments/accepted-once.png");
+		expect(onSend.mock.calls[1]?.[0]).not.toContain(".delegient/attachments/accepted-once.png");
 		expect(onSend.mock.calls[1]?.[1]).toBeUndefined();
 	});
 
@@ -1834,7 +1834,7 @@ describe("sent message recall", () => {
 
 	it("takes an image removed while browsing out of the saved draft as well", async () => {
 		const sessionId = "composer-history-removed-image";
-		const path = ".ao/attachments/attachment-history-removed.png";
+		const path = ".delegient/attachments/attachment-history-removed.png";
 		const { field, onSend } = renderComposer({
 			draftSessionId: sessionId,
 			sentMessages: ["earlier ask"],
@@ -1863,7 +1863,7 @@ describe("sent message recall", () => {
 	});
 
 	it("waits for a pasted image to finish staging before recalling, so its chip survives", async () => {
-		const path = ".ao/attachments/attachment-history-staging.png";
+		const path = ".delegient/attachments/attachment-history-staging.png";
 		const staging = deferred<string[]>();
 		const { field } = renderComposer({ sentMessages: ["earlier ask"], onStageAttachments: vi.fn(() => staging.promise) });
 		await typeInComposer(field, "compare");
@@ -1899,7 +1899,7 @@ describe("sent message recall", () => {
 
 	it("makes a recalled message the draft when an image is pasted into it", async () => {
 		const sessionId = "composer-history-pasted-into-recall";
-		const path = ".ao/attachments/attachment-history-pasted.png";
+		const path = ".delegient/attachments/attachment-history-pasted.png";
 		writeChatComposerText(sessionId, "my draft");
 		const { field } = renderComposer({
 			draftSessionId: sessionId,
@@ -2837,8 +2837,8 @@ describe("attachments", () => {
 	it("shows a removable chip per pasted image", async () => {
 		const { field } = renderComposer({
 			onStageAttachments: vi.fn().mockResolvedValue([
-				".ao/attachments/attachment-a.png",
-				".ao/attachments/attachment-b.png",
+				".delegient/attachments/attachment-a.png",
+				".delegient/attachments/attachment-b.png",
 			]),
 		});
 		fireEvent.paste(field, { clipboardData: clipboardData([png("a.png"), png("b.png")]) });
@@ -2851,7 +2851,7 @@ describe("attachments", () => {
 	});
 
 	it("shows image-only pastes once in the attachment strip", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-a.png", ".ao/attachments/attachment-b.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-a.png", ".delegient/attachments/attachment-b.png"]);
 		const { field } = renderComposer({ onStageAttachments: stage });
 		fireEvent.paste(field, { clipboardData: clipboardData([png("a.png"), png("b.png")]) });
 		await waitFor(() => expect(screen.getAllByRole("listitem")).toHaveLength(2));
@@ -2860,7 +2860,7 @@ describe("attachments", () => {
 	});
 
 	it("places a pasted image inline at the caret and drops it with its attachment", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-a.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-a.png"]);
 		const { onSend, field } = renderComposer({ onStageAttachments: stage });
 		await typeInComposer(field, "compare");
 		fireEvent.paste(field, { clipboardData: clipboardData([png("a.png")]) });
@@ -2893,22 +2893,22 @@ describe("attachments", () => {
 		await waitFor(() => expect(stage).toHaveBeenCalledTimes(1));
 
 		await userEvent.keyboard("{Enter}");
-		finishStaging([".ao/attachments/attachment-a.png"]);
+		finishStaging([".delegient/attachments/attachment-a.png"]);
 
 		await waitFor(() => expect(onSend).toHaveBeenCalledWith(
-			"make .ao/attachments/attachment-a.png shorter\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-a.png",
+			"make .delegient/attachments/attachment-a.png shorter\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-a.png",
 		));
 	});
 
 	it("sends a staged path the user typed exactly as written", async () => {
 		const { onSend, field } = renderComposer({ onStageAttachments: vi.fn() });
-		await typeInComposer(field, "No, look at .ao/attachments/attachment-old.png again");
+		await typeInComposer(field, "No, look at .delegient/attachments/attachment-old.png again");
 		await userEvent.keyboard("{Enter}");
-		await waitFor(() => expect(onSend).toHaveBeenCalledWith("No, look at .ao/attachments/attachment-old.png again"));
+		await waitFor(() => expect(onSend).toHaveBeenCalledWith("No, look at .delegient/attachments/attachment-old.png again"));
 	});
 
 	it("does not send a chip that undo restored after its image was removed", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-a.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-a.png"]);
 		const { onSend, field } = renderComposer({ onStageAttachments: stage });
 		await typeInComposer(field, "look");
 		fireEvent.paste(field, { clipboardData: clipboardData([png("a.png")]) });
@@ -2934,7 +2934,7 @@ describe("attachments", () => {
 	// The chip has to mean something: the bytes get written and the message names
 	// the path the agent can open.
 	it("stages the image and names the returned path in the message", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-ab12cd34ef.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-ab12cd34ef.png"]);
 		const { onSend, field } = renderComposer({ onStageAttachments: stage });
 
 		fireEvent.paste(field, { clipboardData: clipboardData([png()]) });
@@ -2950,7 +2950,7 @@ describe("attachments", () => {
 		await waitFor(() =>
 			expect(onSend).toHaveBeenCalledWith(
 				// Pasting into an empty draft names the image only in the attachment block.
-				"what is wrong here\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-ab12cd34ef.png",
+				"what is wrong here\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-ab12cd34ef.png",
 			),
 		);
 		// Consumed, so the next message does not silently resend them.
@@ -2958,7 +2958,7 @@ describe("attachments", () => {
 	});
 
 	it("sends an image with no words, since the reference block carries the request", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-1.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-1.png"]);
 		const { onSend, field } = renderComposer({ onStageAttachments: stage });
 
 		fireEvent.paste(field, { clipboardData: clipboardData([png()]) });
@@ -2968,13 +2968,13 @@ describe("attachments", () => {
 
 		await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
 		expect(onSend.mock.calls[0]?.[0]).toBe(
-			"Attached files (read these files in the workspace):\n- .ao/attachments/attachment-1.png",
+			"Attached files (read these files in the workspace):\n- .delegient/attachments/attachment-1.png",
 		);
 	});
 
 	it.each([false, true])("retries an ordinary send with the same ID and native bytes after a lost response (restart: %s)", async (restart) => {
 		const sessionId = `composer-native-retry-${restart}`;
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/native-retry.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/native-retry.png"]);
 		const onSend = vi.fn().mockRejectedValueOnce(new Error("network request never arrived")).mockResolvedValue(undefined);
 		let view = render(<ChatComposer parkUnsentSends={false} onSend={onSend} draftSessionId={sessionId} nativeImages onStageAttachments={stage} />);
 		let field = screen.getByLabelText("Message the agent");
@@ -3012,7 +3012,7 @@ describe("attachments", () => {
 	});
 
 	it("also sends native image bytes when the provider negotiated image prompts", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-native.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-native.png"]);
 		const { onSend, field } = renderComposer({ onStageAttachments: stage, nativeImages: true });
 
 		fireEvent.paste(field, { clipboardData: clipboardData([png()]) });
@@ -3021,14 +3021,14 @@ describe("attachments", () => {
 		await userEvent.keyboard("{Enter}");
 
 		await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-		expect(onSend.mock.calls[0]?.[0]).toContain(".ao/attachments/attachment-native.png");
+		expect(onSend.mock.calls[0]?.[0]).toContain(".delegient/attachments/attachment-native.png");
 		expect(onSend.mock.calls[0]?.[1]).toEqual([
 			{ mimeType: "image/png", data: expect.any(String) },
 		]);
 	});
 
 	it("sends an image above the native limit by workspace path", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/large.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/large.png"]);
 		const { onSend, field } = renderComposer({ onStageAttachments: stage, nativeImages: true });
 		const largeImage = png("large.png");
 		Object.defineProperty(largeImage, "size", { value: 11 * 1024 * 1024 });
@@ -3039,14 +3039,14 @@ describe("attachments", () => {
 		await userEvent.keyboard("{Enter}");
 
 		await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-		expect(onSend.mock.calls[0]?.[0]).toContain(".ao/attachments/large.png");
+		expect(onSend.mock.calls[0]?.[0]).toContain(".delegient/attachments/large.png");
 		expect(onSend.mock.calls[0]?.[1]).toBeUndefined();
 	});
 
 	it("stages non-images by path without sending them as native image blocks", async () => {
 		const stage = vi.fn().mockResolvedValue([
-			".ao/attachments/attachment-native.png",
-			".ao/attachments/notes.txt",
+			".delegient/attachments/attachment-native.png",
+			".delegient/attachments/notes.txt",
 		]);
 		const { onSend, field } = renderComposer({ onStageAttachments: stage, nativeImages: true });
 
@@ -3062,7 +3062,7 @@ describe("attachments", () => {
 		await userEvent.keyboard("{Enter}");
 
 		await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1));
-		expect(onSend.mock.calls[0]?.[0]).toContain(".ao/attachments/notes.txt");
+		expect(onSend.mock.calls[0]?.[0]).toContain(".delegient/attachments/notes.txt");
 		expect(onSend.mock.calls[0]?.[1]).toEqual([
 			{ mimeType: "image/png", data: expect.any(String) },
 		]);
@@ -3084,7 +3084,7 @@ describe("attachments", () => {
 	});
 
 	it("keeps attachments after a failed send and reuses their staged paths on retry", async () => {
-		const stage = vi.fn().mockResolvedValue([".ao/attachments/attachment-retry.png"]);
+		const stage = vi.fn().mockResolvedValue([".delegient/attachments/attachment-retry.png"]);
 		const onSend = vi.fn().mockRejectedValueOnce(new Error("offline")).mockResolvedValueOnce(undefined);
 		render(<ChatComposer onSend={onSend} onStageAttachments={stage} />);
 		const field = screen.getByLabelText("Message the agent") as HTMLElement;
@@ -3108,7 +3108,7 @@ describe("attachments", () => {
 	it("opens an attached image at full size from the strip", async () => {
 		const { field } = renderComposer({
 			draftSessionId: "composer-strip-image",
-			onStageAttachments: vi.fn().mockResolvedValue([".ao/attachments/shot.png"]),
+			onStageAttachments: vi.fn().mockResolvedValue([".delegient/attachments/shot.png"]),
 		});
 		fireEvent.paste(field, { clipboardData: clipboardData([png()]) });
 		await userEvent.click(await screen.findByRole("button", { name: "Open image: shot.png" }));
@@ -3118,7 +3118,7 @@ describe("attachments", () => {
 	it("labels an attached file in the strip with its type and size", async () => {
 		const { field } = renderComposer({
 			draftSessionId: "composer-strip-file",
-			onStageAttachments: vi.fn().mockResolvedValue([".ao/attachments/notes.txt"]),
+			onStageAttachments: vi.fn().mockResolvedValue([".delegient/attachments/notes.txt"]),
 		});
 		fireEvent.paste(field, { clipboardData: clipboardData([textFile()]) });
 		expect(await screen.findByText("TXT · 5 B")).toBeInTheDocument();
@@ -3138,7 +3138,7 @@ describe("attachments", () => {
 			onSend,
 			draftSessionId: sessionId,
 			onStageAttachments: vi.fn().mockResolvedValue([
-				".ao/attachments/attachment-locked.png",
+				".delegient/attachments/attachment-locked.png",
 			]),
 		};
 		const firstView = render(<ChatComposer {...common} />);
@@ -3230,7 +3230,7 @@ describe("attachments", () => {
 				onSend={vi.fn()}
 				draftSessionId={sessionId}
 				onStageAttachments={vi.fn().mockResolvedValue([
-					".ao/attachments/attachment-after-text-failure.png",
+					".delegient/attachments/attachment-after-text-failure.png",
 				])}
 			/>,
 		);
@@ -3270,7 +3270,7 @@ describe("attachments", () => {
 			<ChatComposer
 				onSend={vi.fn()}
 				draftSessionId={sessionId}
-				onStageAttachments={vi.fn().mockResolvedValue([".ao/attachments/attachment-after-failure.png"])}
+				onStageAttachments={vi.fn().mockResolvedValue([".delegient/attachments/attachment-after-failure.png"])}
 			/>,
 		);
 		try {
@@ -3282,7 +3282,7 @@ describe("attachments", () => {
 			await screen.findByLabelText("Remove after.png");
 			await waitFor(() => expect(getChatDraftBoundary(sessionId)).not.toBe("persistence-failed"));
 			expect(readChatSessionDraft(sessionId).composer.text).toBe(
-				"unsafe text .ao/attachments/attachment-after-failure.png ",
+				"unsafe text .delegient/attachments/attachment-after-failure.png ",
 			);
 		} finally {
 			view.unmount();
@@ -3330,7 +3330,7 @@ describe("attachments", () => {
 				"pending-attachments",
 			]);
 
-			await act(async () => finishStaging([".ao/attachments/pending.png"]));
+			await act(async () => finishStaging([".delegient/attachments/pending.png"]));
 		} finally {
 			view.unmount();
 			localStorage.mockRestore();
@@ -3358,7 +3358,7 @@ describe("attachments", () => {
 				onSend={vi.fn()}
 				draftSessionId={sessionId}
 				onStageAttachments={vi.fn().mockResolvedValue([
-					".ao/attachments/attachment-storage-failure.png",
+					".delegient/attachments/attachment-storage-failure.png",
 				])}
 			/>,
 		);
@@ -3653,7 +3653,7 @@ it("shows restored composer recovery notices and actions in the selected languag
 it("reserves a restored image send across remount and preserves typing during native-byte reads", async () => {
 	const sessionId = "composer-reserve-before-native-read";
 	writeChatComposerText(sessionId, "inspect restored image");
-	writeChatAttachments(sessionId, [{ id: "restored-image", name: "restored.png", mimeType: "image/png", bytes: 4, path: ".ao/attachments/restored.png" }]);
+	writeChatAttachments(sessionId, [{ id: "restored-image", name: "restored.png", mimeType: "image/png", bytes: 4, path: ".delegient/attachments/restored.png" }]);
 	const pending = deferred<Response>();
 	const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
 	const onSend = vi.fn().mockResolvedValue(undefined);
@@ -3676,7 +3676,7 @@ it("reserves a restored image send across remount and preserves typing during na
 		await act(async () => { pending.resolve(response); });
 		await waitFor(() => expect(onSend).toHaveBeenCalledOnce());
 		expect(onSend).toHaveBeenCalledWith(
-			"inspect restored image\n\nAttached files (read these files in the workspace):\n- .ao/attachments/restored.png",
+			"inspect restored image\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/restored.png",
 			[{ mimeType: "image/png", data: "iVBORw==" }],
 			delivery?.clientMessageId,
 		);
@@ -3705,7 +3705,7 @@ it("reserves the composer before pending staging yields to a replacement surface
 	field = screen.getByLabelText("Message the agent");
 	expect(field).toHaveAttribute("contenteditable", "false");
 	expect(send).not.toHaveBeenCalled();
-	await act(async () => { pending.resolve([".ao/attachments/pending.png"]); });
+	await act(async () => { pending.resolve([".delegient/attachments/pending.png"]); });
 	await waitFor(() => expect(send).toHaveBeenCalledOnce());
 	await waitFor(() => expect(field).toHaveTextContent(/^$/));
 	expect(readChatSessionDraft(sessionId).composer.text).toBe("");
@@ -3726,10 +3726,10 @@ it("does not let Enter omit an image still staging on the previous surface", asy
 	fireEvent.keyDown(screen.getByLabelText("Message the agent"), { key: "Enter" });
 	await act(async () => { await Promise.resolve(); });
 	expect(send).not.toHaveBeenCalled();
-	await act(async () => { pending.resolve([".ao/attachments/pending.png"]); });
+	await act(async () => { pending.resolve([".delegient/attachments/pending.png"]); });
 	await screen.findByLabelText("Remove pending.png");
 	await userEvent.click(screen.getByRole("button", { name: "Send message" }));
-	await waitFor(() => expect(send).toHaveBeenCalledWith(expect.stringContaining(".ao/attachments/pending.png"), undefined, expect.any(String)));
+	await waitFor(() => expect(send).toHaveBeenCalledWith(expect.stringContaining(".delegient/attachments/pending.png"), undefined, expect.any(String)));
 	view.unmount();
 });
 
@@ -3737,7 +3737,7 @@ it("keeps staged paths authoritative across a remount until acceptance clears th
 	const sessionId = "composer-staged-path-remount";
 	const response = deferred<void>();
 	const send = vi.fn(() => response.promise);
-	const stage = vi.fn().mockResolvedValue([".ao/attachments/once.png"]);
+	const stage = vi.fn().mockResolvedValue([".delegient/attachments/once.png"]);
 	let view = render(<ChatComposer onSend={send} onStageAttachments={stage} draftSessionId={sessionId} />);
 	await typeInComposer(screen.getByLabelText("Message the agent"), "inspect once");
 	fireEvent.paste(screen.getByLabelText("Message the agent"), { clipboardData: clipboardData([png("once.png")]) });
@@ -3750,7 +3750,7 @@ it("keeps staged paths authoritative across a remount until acceptance clears th
 	expect(readChatSessionDraft(sessionId).composer).toMatchObject({
 		revision,
 		attachments: [],
-		delivery: { draft: { attachments: [{ path: ".ao/attachments/once.png" }] } },
+		delivery: { draft: { attachments: [{ path: ".delegient/attachments/once.png" }] } },
 	});
 	await act(async () => { response.resolve(); });
 	await waitFor(() => expect(screen.getByLabelText("Message the agent")).toHaveTextContent(/^$/));
@@ -3773,7 +3773,7 @@ it("does not dispatch a restored image after its session incarnation was replace
 	const replacement = { ...scope, incarnation: "2026-09-08T10:00:00Z" };
 	expect(activateChatDraftScope(scope).ok).toBe(true);
 	writeChatComposerText(scope, "old session prompt");
-	writeChatAttachments(scope, [{ id: "old-image", name: "old.png", mimeType: "image/png", bytes: 4, path: ".ao/attachments/old.png" }]);
+	writeChatAttachments(scope, [{ id: "old-image", name: "old.png", mimeType: "image/png", bytes: 4, path: ".delegient/attachments/old.png" }]);
 	const pending = deferred<Response>();
 	const fetch = vi.spyOn(globalThis, "fetch").mockReturnValue(pending.promise);
 	const readComplete = deferred<void>();
@@ -3810,7 +3810,7 @@ it.each([
 	{ name: "local", draftSessionId: "composer-restored-thumbnail" },
 	{ name: "remote", draftSessionId: "host-a:composer-restored-thumbnail", assetSessionId: "composer-restored-thumbnail", assetBaseUrl: "http://127.0.0.1:4000/token-a" },
 ])("restores a $name image thumbnail from its durable path after the composer remounts", async ({ draftSessionId, assetSessionId, assetBaseUrl }) => {
-	const path = ".ao/attachments/restored-thumbnail.png";
+	const path = ".delegient/attachments/restored-thumbnail.png";
 	const props = { onSend: vi.fn(), draftSessionId, assetSessionId, assetBaseUrl,
 		onStageAttachments: vi.fn().mockResolvedValue([path]) };
 	const view = render(<ChatComposer {...props} />);
@@ -4268,7 +4268,7 @@ describe("queue hint while a send waits for its turn", () => {
 		const draftId = "new-chat:local";
 		writeChatAttachments(draftId, [{
 			id: "att-1",
-			path: ".ao/attachments/attachment-1.png",
+			path: ".delegient/attachments/attachment-1.png",
 			name: "attachment-1.png",
 			mimeType: "image/png",
 			bytes: 123,
@@ -4295,7 +4295,7 @@ describe("queue hint while a send waits for its turn", () => {
 		const img = view.container.querySelector("img");
 		expect(img).not.toBeNull();
 		expect(img?.getAttribute("src")).toBe(
-			"http://127.0.0.1:4000/api/v1/sessions/proj-1-42/preview/files/.ao/attachments/attachment-1.png",
+			"http://127.0.0.1:4000/api/v1/sessions/proj-1-42/preview/files/.delegient/attachments/attachment-1.png",
 		);
 	});
 });

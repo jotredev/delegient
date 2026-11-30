@@ -122,15 +122,15 @@ export interface PushFolderDeps {
 	/** The configured control plane, the only server the token is sent to. */
 	controlPlaneUrl: ControlPlaneUrlResolver;
 	getToken: () => Promise<string | null>;
-	/** Where import git directories are made; under ~/.ao. */
+	/** Where import git directories are made; under ~/.delegient. */
 	tmpRoot: () => string;
 	/** The environment git runs with (the user's shell PATH). */
 	env?: () => NodeJS.ProcessEnv;
 	homeDir?: string;
 	/**
 	 * Folders holding Orchestrator's own state: the data directory the app
-	 * resolves (AO_DATA_DIR) and its Electron profile. A folder inside one, or
-	 * holding one, is never uploaded. Defaults to ~/.ao.
+	 * resolves (DELEGIENT_DATA_DIR) and its Electron profile. A folder inside one, or
+	 * holding one, is never uploaded. Defaults to ~/.delegient.
 	 */
 	appStateDirs?: () => string[];
 	git?: GitRunner;
@@ -1091,7 +1091,7 @@ export async function pushFolderToRepository(input: unknown, deps: PushFolderDep
 }
 
 function appStateDirs(deps: Pick<PushFolderDeps, "appStateDirs" | "homeDir">): string[] {
-	return deps.appStateDirs?.() ?? [path.join(deps.homeDir ?? os.homedir(), ".ao")];
+	return deps.appStateDirs?.() ?? [path.join(deps.homeDir ?? os.homedir(), ".delegient")];
 }
 
 /**
@@ -1126,7 +1126,7 @@ const STALE_IMPORT_MS = 2 * GIT_PUSH_TIMEOUT_MS;
 
 /**
  * Import directories left by a crash; they hold only copies of uploaded files.
- * A recent one may be another running app's (dev beside packaged share ~/.ao)
+ * A recent one may be another running app's (dev beside packaged share ~/.delegient)
  * and is left alone.
  */
 export async function clearFolderImports(tmpRoot: string, now = Date.now()): Promise<void> {

@@ -4,8 +4,8 @@ import { installFakeAgent, type FakeWorker } from "./support/fake-bridge";
 // Opt-in diagnostics only: this fake bridge exercises renderer cache, event,
 // and polling paths. It cannot reproduce Electron background throttling, is
 // excluded from the default @T0/@P0 renderer CI gate, and is skipped by a plain
-// `playwright test` unless AO_SIDEBAR_DIAG=1.
-test.skip(process.env.AO_SIDEBAR_DIAG !== "1", "Opt-in #5038 diagnostics: set AO_SIDEBAR_DIAG=1 to run them");
+// `playwright test` unless DELEGIENT_SIDEBAR_DIAG=1.
+test.skip(process.env.DELEGIENT_SIDEBAR_DIAG !== "1", "Opt-in #5038 diagnostics: set DELEGIENT_SIDEBAR_DIAG=1 to run them");
 
 type Call = (...args: unknown[]) => unknown;
 // The parts of the dev build's QueryClient (`window.__qc`) these diagnostics use.

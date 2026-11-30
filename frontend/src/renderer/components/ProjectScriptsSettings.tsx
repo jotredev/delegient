@@ -203,12 +203,12 @@ function StepTimeoutField({ id, number, value, disabled, invalid, defaultMinutes
 
 /** The variables a Cloud project's Setup and Cleanup steps can use. */
 const cloudScriptVariables = [
-	["AO_WORKTREE_PATH", "settings.project.cloudVarFolder"],
-	["AO_SESSION_ID", "settings.project.cloudVarSessionId"],
-	["AO_SESSION_BRANCH", "settings.project.cloudVarBranch"],
-	["AO_SESSION_KIND", "settings.project.cloudVarKind"],
-	["AO_PROJECT_NAME", "settings.project.cloudVarProject"],
-	["AO_REPOSITORY_URL", "settings.project.cloudVarRepository"],
+	["DELEGIENT_WORKTREE_PATH", "settings.project.cloudVarFolder"],
+	["DELEGIENT_SESSION_ID", "settings.project.cloudVarSessionId"],
+	["DELEGIENT_SESSION_BRANCH", "settings.project.cloudVarBranch"],
+	["DELEGIENT_SESSION_KIND", "settings.project.cloudVarKind"],
+	["DELEGIENT_PROJECT_NAME", "settings.project.cloudVarProject"],
+	["DELEGIENT_REPOSITORY_URL", "settings.project.cloudVarRepository"],
 ] as const;
 
 /** A quiet copy icon beside a variable name; it confirms only a copy that worked. */
@@ -335,14 +335,14 @@ function ScriptsEditor({ projectId, scratch, postCreate, preRemove, repositories
 								{[
 									...cloudScriptVariables.map(([name, key]) => ({ name, description: t(key) })),
 									// Each additional repository is checked out in its own folder beside the main one.
-									...(repositories.length > 0 ? [{ name: "AO_REPOS_ROOT", description: t("settings.project.cloudVarReposRoot", { defaultValue: "the folder that holds every repository's folder" }) }] : []),
+									...(repositories.length > 0 ? [{ name: "DELEGIENT_REPOS_ROOT", description: t("settings.project.cloudVarReposRoot", { defaultValue: "the folder that holds every repository's folder" }) }] : []),
 								].map(({ name, description }) => <Fragment key={name}>
 									<dt className="flex items-center gap-1"><code>{"$" + name}</code><CopyVariableButton label={t("settings.project.copyVariable", { defaultValue: "Copy {{name}}", name: "$" + name })} text={"$" + name} /></dt>
 									<dd>{description}</dd>
 								</Fragment>)}
 							</dl> : <div className="mt-2 select-text space-y-1">
-								<p><code>{"AO_SOURCE_TREE_PATH"}</code>: {t(`settings.project.${kind}SourcePath`)}</p>
-								<p><code>{"AO_WORKTREE_PATH"}</code>: {t(`settings.project.${kind}WorktreePath`)}</p>
+								<p><code>{"DELEGIENT_SOURCE_TREE_PATH"}</code>: {t(`settings.project.${kind}SourcePath`)}</p>
+								<p><code>{"DELEGIENT_WORKTREE_PATH"}</code>: {t(`settings.project.${kind}WorktreePath`)}</p>
 							</div>}
 						</details>}
 						{/* One provider for the list's time limit tooltips, so moving from one

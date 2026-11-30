@@ -3,12 +3,12 @@ import { describe, expect, it, vi } from "vitest";
 import type { DaemonLaunchSpec } from "../shared/daemon-launch";
 import { daemonScopeMode, DAEMON_SCOPE_SLICE, planDaemonScope, raiseOomScoreAdj, wrapLaunchInScope, type DaemonScopeProbe } from "./linux-daemon-scope";
 
-const launch: DaemonLaunchSpec = { command: "/tmp/.mount_ao/resources/daemon/ao", args: ["daemon"], cwd: "/home/u/.ao/data", shell: false, source: "bundled" };
+const launch: DaemonLaunchSpec = { command: "/tmp/.mount_ao/resources/daemon/ao", args: ["daemon"], cwd: "/home/u/.delegient/data", shell: false, source: "bundled" };
 
 function probe(overrides: Partial<DaemonScopeProbe> = {}): DaemonScopeProbe {
 	return {
 		platform: "linux",
-		env: { AO_DAEMON_SCOPE: "systemd" },
+		env: { DELEGIENT_DAEMON_SCOPE: "systemd" },
 		exists: () => false,
 		findExecutable: (name) => (name === "systemd-run" ? "/usr/bin/systemd-run" : null),
 		runProbe: vi.fn(async () => true),
@@ -18,7 +18,7 @@ function probe(overrides: Partial<DaemonScopeProbe> = {}): DaemonScopeProbe {
 
 describe("daemonScopeMode", () => {
 	it.each([[undefined, "off"], ["", "off"], ["1", "off"], ["systemd", "systemd"], [" SystemD ", "systemd"]])("%s -> %s", (value, mode) => {
-		expect(daemonScopeMode({ AO_DAEMON_SCOPE: value })).toBe(mode);
+		expect(daemonScopeMode({ DELEGIENT_DAEMON_SCOPE: value })).toBe(mode);
 	});
 });
 
@@ -42,7 +42,7 @@ describe("planDaemonScope", () => {
 	});
 
 	it("probes with the real launch's memory properties", async () => {
-		const p = probe({ env: { AO_DAEMON_SCOPE: "systemd", AO_DAEMON_MEMORY_MAX: "8G" } });
+		const p = probe({ env: { DELEGIENT_DAEMON_SCOPE: "systemd", DELEGIENT_DAEMON_MEMORY_MAX: "8G" } });
 		await planDaemonScope(launch, p, identity);
 		expect(p.runProbe).toHaveBeenCalledWith("/usr/bin/systemd-run", ["--user", "--scope", "--quiet", "--collect", "--slice=app-ao.slice", "--property", "MemoryMax=8G", "--", "true"]);
 	});
@@ -61,7 +61,7 @@ describe("planDaemonScope", () => {
 	});
 
 	it.each([
-		["flatpak", probe({ env: { AO_DAEMON_SCOPE: "systemd", FLATPAK_ID: "dev.ao" } })],
+		["flatpak", probe({ env: { DELEGIENT_DAEMON_SCOPE: "systemd", FLATPAK_ID: "dev.ao" } })],
 		["flatpak", probe({ exists: (file) => file === "/.flatpak-info" })],
 		["systemd_run_missing", probe({ findExecutable: () => null })],
 		["user_manager_unavailable", probe({ runProbe: async () => false })],
@@ -73,10 +73,10 @@ describe("planDaemonScope", () => {
 
 describe("wrapLaunchInScope", () => {
 	it("passes only well-formed memory limits", () => {
-		const wrapped = wrapLaunchInScope(launch, "/usr/bin/systemd-run", "u", { AO_DAEMON_MEMORY_HIGH: "12G", AO_DAEMON_MEMORY_MAX: "80%" });
+		const wrapped = wrapLaunchInScope(launch, "/usr/bin/systemd-run", "u", { DELEGIENT_DAEMON_MEMORY_HIGH: "12G", DELEGIENT_DAEMON_MEMORY_MAX: "80%" });
 		expect(wrapped.args).toContain("MemoryHigh=12G");
 		expect(wrapped.args).toContain("MemoryMax=80%");
-		const rejected = wrapLaunchInScope(launch, "/usr/bin/systemd-run", "u", { AO_DAEMON_MEMORY_MAX: "8G --property=Delegate=yes" });
+		const rejected = wrapLaunchInScope(launch, "/usr/bin/systemd-run", "u", { DELEGIENT_DAEMON_MEMORY_MAX: "8G --property=Delegate=yes" });
 		expect(rejected.args.join(" ")).not.toContain("MemoryMax");
 		expect(rejected.args.slice(-3)).toEqual(["--", launch.command, "daemon"]);
 	});

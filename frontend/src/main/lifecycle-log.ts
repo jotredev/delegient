@@ -3,7 +3,7 @@ import path from "node:path";
 
 // Local, crash-survivable record of why Electron main and its daemon child
 // started, stopped and were respawned (logs/desktop-lifecycle.jsonl beside
-// running.json, normally ~/.ao/logs next to updater.jsonl). It exists because
+// running.json, normally ~/.delegient/logs next to updater.jsonl). It exists because
 // a Linux user lost the app with no log, core dump or Sentry event to say why.
 // Never forwarded anywhere: it is read only when a user attaches it to a bug
 // report.

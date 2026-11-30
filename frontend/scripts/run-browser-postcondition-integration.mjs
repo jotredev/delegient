@@ -8,7 +8,7 @@ import { build } from "vite";
 const require = createRequire(import.meta.url);
 const electron = require("electron");
 const frontendRoot = path.resolve(import.meta.dirname, "..");
-const outputRoot = path.join(os.homedir(), ".ao", "dev", "browser-integration");
+const outputRoot = path.join(os.homedir(), ".delegient", "dev", "browser-integration");
 await mkdir(outputRoot, { recursive: true });
 const outputDirectory = await mkdtemp(path.join(outputRoot, "postcondition-"));
 const entry = path.join(frontendRoot, "src", "main", "browser-action-postconditions.integration.ts");
@@ -84,8 +84,8 @@ try {
 			detached: process.platform !== "win32",
 			env: {
 				...process.env,
-				AO_BROWSER_POSTCONDITION_FIXTURE: fixture,
-				AO_BROWSER_POSTCONDITION_USER_DATA: userData,
+				DELEGIENT_BROWSER_POSTCONDITION_FIXTURE: fixture,
+				DELEGIENT_BROWSER_POSTCONDITION_USER_DATA: userData,
 			},
 			stdio: ["ignore", "pipe", "pipe"],
 			windowsHide: true,
@@ -116,7 +116,7 @@ try {
 			const lines = stdoutBuffer.split(/\r?\n/);
 			stdoutBuffer = lines.pop() ?? "";
 			for (const line of lines) {
-				const match = /^AO_BROWSER_POSTCONDITION_RESULT:(\d+)$/.exec(line);
+				const match = /^DELEGIENT_BROWSER_POSTCONDITION_RESULT:(\d+)$/.exec(line);
 				if (!match) {
 					process.stdout.write(`${line}\n`);
 					continue;

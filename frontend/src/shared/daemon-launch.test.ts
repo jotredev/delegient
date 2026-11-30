@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import { bundledDaemonIdentityError, bundledDaemonMissingMessage, resolveDaemonLaunch } from "./daemon-launch";
 
 describe("resolveDaemonLaunch", () => {
-	it("uses AO_DAEMON_COMMAND when configured", () => {
+	it("uses DELEGIENT_DAEMON_COMMAND when configured", () => {
 		expect(
-			resolveDaemonLaunch({ AO_DAEMON_COMMAND: "/tmp/ao daemon" }, false, "/resources", "/app", "/home/user", "darwin"),
+			resolveDaemonLaunch({ DELEGIENT_DAEMON_COMMAND: "/tmp/ao daemon" }, false, "/resources", "/app", "/home/user", "darwin"),
 		).toEqual({
 			command: "/tmp/ao daemon",
 			args: [],
@@ -37,7 +37,7 @@ describe("resolveDaemonLaunch", () => {
 	it("uses the versioned daemon exe in Windows dev when build-daemon wrote one", () => {
 		expect(
 			resolveDaemonLaunch(
-				{ AO_DEV_DAEMON_BINARY: "C:\\repo\\frontend\\daemon\\dev-123\\ao.exe" },
+				{ DELEGIENT_DEV_DAEMON_BINARY: "C:\\repo\\frontend\\daemon\\dev-123\\ao.exe" },
 				false,
 				"/resources",
 				"C:\\repo\\frontend",
@@ -66,7 +66,7 @@ describe("resolveDaemonLaunch", () => {
 		).toEqual({
 			command: "/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao",
 			args: ["daemon"],
-			cwd: "/Users/alice/.ao",
+			cwd: "/Users/alice/.delegient",
 			shell: false,
 			source: "bundled",
 		});
@@ -85,7 +85,7 @@ describe("resolveDaemonLaunch", () => {
 		).toEqual({
 			command: "C:\\Program Files\\AO\\resources/daemon/ao.exe",
 			args: ["daemon"],
-			cwd: "C:\\Users\\alice/.ao",
+			cwd: "C:\\Users\\alice/.delegient",
 			shell: false,
 			source: "bundled",
 		});

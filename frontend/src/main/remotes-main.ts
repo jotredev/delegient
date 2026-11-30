@@ -10,9 +10,9 @@ import { ACCOUNT_TOKEN, DEVICE_TOKEN_PREFIX, addRemote, holdsAccountToken, holds
 import { captureMainError, ExpectedIpcError } from "./main-error-capture";
 
 // An isolated desktop run must not read or write the real user's credentials.
-// Without an override, keep the existing ~/.ao location.
+// Without an override, keep the existing ~/.delegient location.
 export function remotesFilePath(): string {
-	return path.join(process.env.AO_DATA_DIR?.trim() || path.join(os.homedir(), ".ao"), "remotes.json");
+	return path.join(process.env.DELEGIENT_DATA_DIR?.trim() || path.join(os.homedir(), ".delegient"), "remotes.json");
 }
 
 type RunFile = (file: string, args: string[], options: { timeout: number }) => Promise<{ stdout: string }>;
@@ -69,7 +69,7 @@ export class LocalIdentityUnavailableError extends ExpectedIpcError {
 type AccountHost = { hostId: string; label: string; url: string; token: string };
 
 /**
- * Saved AO daemons in ~/.ao/remotes.json. Everything the renderer receives back
+ * Saved AO daemons in ~/.delegient/remotes.json. Everything the renderer receives back
  * is password-free (see remotes-ipc.ts); a password only travels renderer -> main
  * when the user adds or edits one. Account host tokens never reach the renderer.
  */

@@ -35,7 +35,7 @@ func browserManaged(_ app: NSRunningApplication) -> Bool {
     if command.isRunning { command.terminate() }
     command.waitUntilExit()
     guard data.count < 65536, let text = String(data: data, encoding: .utf8), !text.isEmpty else { return true }
-    return text.contains("--remote-debugging") || text.contains("/.ao/") || text.contains("--headless")
+    return text.contains("--remote-debugging") || text.contains("/.delegient/") || text.contains("--headless")
 }
 func relaunchWakeBrowser(_ id: String) throws {
     guard let target = wakeBrowserTargets.first(where: { $0.id == id }), let url = trustedBrowser(target, strict: true) else {
