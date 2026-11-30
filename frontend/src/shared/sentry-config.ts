@@ -1,14 +1,14 @@
 // Separate Sentry projects identify errors from the Go daemon and the desktop
 // Electron surfaces. The daemon sends only when its existing consent gate allows
 // it. Electron main sends consented desktop errors; renderer captures pass
-// through the existing main-owned policy boundary. Mobile has its own project and DSN
+// through the existing main-owned policy boundary. Mobile has its own DSN
 // in packages/mobile because the Expo bundle cannot reach frontend/src.
-// These client DSNs are write-only ingest endpoints, not secrets.
-export const DEFAULT_DAEMON_SENTRY_DSN =
-	"https://ce2598577c6ee3d087bb5a163a39129b@o4511955966361600.ingest.us.sentry.io/4512334276329472";
+// No DSN ships in the source: an empty default means Sentry never starts and
+// nothing is sent. A build opts in with DELEGIENT_SENTRY_DSN (daemon) and
+// DELEGIENT_ELECTRON_SENTRY_DSN (Electron main).
+export const DEFAULT_DAEMON_SENTRY_DSN = "";
 
-export const DEFAULT_ELECTRON_SENTRY_DSN =
-	"https://6d68b5ece8d8d1fd9985ff87186966d1@o4511955966361600.ingest.us.sentry.io/4512334283931648";
+export const DEFAULT_ELECTRON_SENTRY_DSN = "";
 
 // Only a published stable (0.14.10), release candidate (0.15.8-rc.1) or nightly
 // (0.14.11-nightly.202611100625) build reports errors. A release candidate
@@ -22,7 +22,7 @@ export function isPublishedSentryBuild(version: string, isDev: boolean): boolean
 }
 
 export function daemonSentryDsn(override: string | undefined, version: string, isDev: boolean): string {
-	return override ?? (isPublishedSentryBuild(version, isDev) ? DEFAULT_DAEMON_SENTRY_DSN : "");
+	return override?.trim() ?? (isPublishedSentryBuild(version, isDev) ? DEFAULT_DAEMON_SENTRY_DSN : "");
 }
 
 export const SAFE_FUNCTION = /^[A-Za-z_$][A-Za-z0-9_$.:<>]*$/;

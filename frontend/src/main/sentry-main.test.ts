@@ -31,6 +31,12 @@ vi.mock("@sentry/electron/main", () => ({
 	getCurrentScope: () => ({ clear: sdk.clearCurrent }),
 	getIsolationScope: () => ({ clear: sdk.clearIsolation }),
 }));
+// The shipped default DSN is empty (nothing is sent without configuration), so
+// these tests stand in a placeholder to exercise the configured path.
+vi.mock("../shared/sentry-config", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../shared/sentry-config")>()),
+	DEFAULT_ELECTRON_SENTRY_DSN: "https://test-key@sentry.invalid/1",
+}));
 // sha256("ins_sampled_5") % 10 == 0: this install is in the 1-in-10 error sample.
 const installId = vi.hoisted(() => ({ value: "ins_sampled_5" }));
 vi.mock("../shared/telemetry", () => ({ loadOrCreateTelemetryInstallId: vi.fn(async () => installId.value) }));
@@ -59,6 +65,12 @@ describe("Electron main Sentry configuration", () => {
 		expect(electronMainSentryDsn("1.0.0", true)).toBe("https://electron.example/2");
 		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", "");
 		expect(electronMainSentryDsn("1.0.0", false)).toBe("");
+	});
+
+	it("creates no client and sends nothing when no DSN is configured", async () => {
+		vi.stubEnv("DELEGIENT_ELECTRON_SENTRY_DSN", "");
+		await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test");
+		expect(sdk.init).not.toHaveBeenCalled();
 	});
 
 	it("creates an offline client with consent-owned crash integrations and an install user", async () => {

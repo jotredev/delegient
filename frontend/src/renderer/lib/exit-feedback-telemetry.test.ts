@@ -1,5 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+// The shipped default PostHog key is empty (nothing is sent without
+// configuration); stand in a test key so the enabled path is exercised.
+vi.mock("../../shared/posthog-config", () => ({
+	DEFAULT_POSTHOG_PROJECT_KEY: "phc_test",
+	DEFAULT_POSTHOG_HOST: "https://us.i.posthog.com",
+}));
+
 // Exit feedback events through the real telemetry module and the real PostHog
 // SDK. Network is never reached: the SDK's own request function is replaced and
 // the bridge is a fake, so nothing goes to production PostHog.

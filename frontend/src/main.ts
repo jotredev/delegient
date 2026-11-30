@@ -1824,7 +1824,8 @@ const configuredLoginShell = process.platform === "darwin" ? (os.userInfo().shel
 function telemetryOverrides(): Record<string, string> {
 	return {
 		DELEGIENT_TELEMETRY_EVENTS: process.env.DELEGIENT_TELEMETRY_EVENTS ?? "on",
-		DELEGIENT_TELEMETRY_REMOTE: process.env.DELEGIENT_TELEMETRY_REMOTE ?? (isDev ? "off" : "posthog"),
+		// No PostHog key configured (the default) means no remote export.
+		DELEGIENT_TELEMETRY_REMOTE: process.env.DELEGIENT_TELEMETRY_REMOTE ?? (isDev || !(process.env.DELEGIENT_TELEMETRY_POSTHOG_KEY ?? DEFAULT_POSTHOG_PROJECT_KEY).trim() ? "off" : "posthog"),
 		DELEGIENT_TELEMETRY_POSTHOG_KEY: process.env.DELEGIENT_TELEMETRY_POSTHOG_KEY ?? DEFAULT_POSTHOG_PROJECT_KEY,
 		DELEGIENT_TELEMETRY_POSTHOG_HOST: process.env.DELEGIENT_TELEMETRY_POSTHOG_HOST ?? DEFAULT_POSTHOG_HOST,
 		// Daemon-side Sentry (5xx + panics with Go stacks). Stamped on the daemon

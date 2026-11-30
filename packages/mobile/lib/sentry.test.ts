@@ -3,6 +3,8 @@ import { AoError } from "../../shared/telemetry/ao-error";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_SENTRY_DSN } from "./sentry-config";
 
+const TEST_DSN = "https://test-key@sentry.invalid/1";
+
 const digest = vi.hoisted(() => vi.fn());
 vi.mock("expo-crypto", () => ({ CryptoDigestAlgorithm: { SHA256: "SHA-256" }, digestStringAsync: digest }));
 
@@ -35,18 +37,27 @@ beforeEach(() => {
 	sdk.importGate = null;
 	digest.mockReset().mockImplementation(async (_algorithm, value: string) => createHash("sha256").update(value).digest("hex"));
 	vi.stubEnv("EXPO_PUBLIC_AO_TELEMETRY_DISABLED", undefined);
-	vi.stubEnv("EXPO_PUBLIC_SENTRY_DSN", undefined);
+	vi.stubEnv("EXPO_PUBLIC_SENTRY_DSN", TEST_DSN);
 });
 
 describe("mobile Sentry consent and payload", () => {
-	it("waits for consent and uses the existing mobile project DSN", async () => {
+	it("ships no default DSN, so nothing is sent without configuration", async () => {
+		expect(DEFAULT_SENTRY_DSN).toBe("");
+		vi.stubEnv("EXPO_PUBLIC_SENTRY_DSN", undefined);
+		const sentry = await import("./sentry");
+		sentry.setMobileSentryConsent(true);
+		await sentry.initMobileSentry();
+		expect(sdk.init).not.toHaveBeenCalled();
+	});
+
+	it("waits for consent and uses the configured DSN", async () => {
 		const sentry = await import("./sentry");
 		sentry.setMobileSentryContext({ release: "2.2.0@42", channel: "production" });
 		expect(sdk.init).not.toHaveBeenCalled();
 		sentry.setMobileSentryConsent(true);
 		await sentry.initMobileSentry();
 		expect(sdk.init).toHaveBeenCalledWith(expect.objectContaining({
-			dsn: DEFAULT_SENTRY_DSN,
+			dsn: TEST_DSN,
 			release: "2.2.0@42",
 			environment: "stable",
 			enableNative: false,

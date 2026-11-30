@@ -1,5 +1,24 @@
 # Product telemetry
 
+**By default Delegient sends no analytics and no error reports to any service.**
+No PostHog project key and no Sentry DSN ships in the source: without
+configuration the keys and DSNs are empty, PostHog is never initialized, the
+daemon's remote export stays off, and Sentry never starts (desktop main,
+renderer, daemon, `delegient serve` and the mobile app). The rest of this page
+describes what a build that configures its own keys sends. The Settings >
+General > Privacy controls described below keep gating that data.
+
+A build opts in with its own accounts through these variables:
+
+| Surface | Variable |
+| --- | --- |
+| Desktop renderer and exit feedback (PostHog, build time) | `VITE_DELEGIENT_POSTHOG_KEY`, `VITE_DELEGIENT_POSTHOG_HOST` |
+| Daemon and `delegient serve` (PostHog) | `DELEGIENT_TELEMETRY_POSTHOG_KEY`, `DELEGIENT_TELEMETRY_POSTHOG_HOST` |
+| Daemon (Sentry) | `DELEGIENT_SENTRY_DSN` |
+| Electron main (Sentry) | `DELEGIENT_ELECTRON_SENTRY_DSN` |
+| Mobile (build time) | `EXPO_PUBLIC_POSTHOG_KEY`, `EXPO_PUBLIC_POSTHOG_HOST`, `EXPO_PUBLIC_SENTRY_DSN` |
+| Source map upload (build time) | `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` |
+
 Delegient collects limited product-usage and reliability data to learn which parts of
 the app are useful and whether releases are working as expected. If you sign in
 to Delegient Cloud, Delegient sends the email address of that account to PostHog
@@ -21,6 +40,9 @@ default.
 
 ## Sentry projects
 
+No Sentry project is baked in. The paragraphs below apply only when a build
+configures its own DSNs (see the table above).
+
 The packaged desktop app gives its spawned Go daemon the daemon Sentry project
 DSN through `DELEGIENT_SENTRY_DSN`. An explicit `DELEGIENT_SENTRY_DSN` value takes precedence;
 without one, development and self-built copies hand the daemon an empty value
@@ -28,7 +50,7 @@ without one, development and self-built copies hand the daemon an empty value
 existing Share error events control.
 
 Electron main and the renderer have a separate desktop Sentry project. Their
-default DSN is distinct from the daemon project; Electron main uses
+DSN is distinct from the daemon project; Electron main uses
 `DELEGIENT_ELECTRON_SENTRY_DSN` for an explicit override. Without one, development
 and self-built copies use an empty Electron DSN. The renderer uses this
 main-owned sender and has no independent DSN override. Published stable and
@@ -40,8 +62,8 @@ errors, and rejected promises.
 On a fresh or existing packaged install, Share error events starts on unless
 it was explicitly turned off. You can turn it off at any time in Settings.
 Renderer diagnostics pass through the existing main-owned consent boundary;
-the renderer has no direct Sentry transport. The mobile app keeps its own
-Sentry project and DSN. Earlier error-sharing choices remain effective on
+the renderer has no direct Sentry transport. The mobile app uses its own
+DSN (`EXPO_PUBLIC_SENTRY_DSN`). Earlier error-sharing choices remain effective on
 upgrade. On Windows, the policy is saved with a flushed temporary file and
 an atomic replacement that retries temporary file locks, so the same Settings
 choice controls Electron and daemon Sentry there. Share usage analytics is a
@@ -55,7 +77,7 @@ kept, and a frame whose function name is not on the fixed allowlist is kept as
 `renderer_frame` with its location only, so a renderer title reads, for
 example, `Renderer TypeError in assets/useSessionWorkspaceFiles:123:45`. Release
 builds stamp the Electron main and renderer bundles with Sentry debug IDs and
-upload their source maps to the ao-electron project; the maps are not shipped
+upload their source maps to the Sentry project named by `SENTRY_ORG` and `SENTRY_PROJECT` when `SENTRY_AUTH_TOKEN` is also set (otherwise no maps are produced); the maps are not shipped
 in the app. An event may carry the debug ID of each app bundle in its stack and
 the bundle's app URL (`app://renderer/assets/...` or `app:///.vite/build/...`),
 never an install path. Desktop and mobile Sentry reports use the application

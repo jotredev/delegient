@@ -186,7 +186,7 @@ func TestServeEnvTelemetry(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			env := serveEnv(append([]string{"PATH=/bin", "DELEGIENT_OWNER=app"}, tc.base...), 0, tc.optedOut, tc.version)
+			env := serveEnv(append([]string{"PATH=/bin", "DELEGIENT_OWNER=app", "DELEGIENT_TELEMETRY_POSTHOG_KEY=phc_test"}, tc.base...), 0, tc.optedOut, tc.version)
 			m := envMap(env)
 			if m["DELEGIENT_TELEMETRY_REMOTE"] != tc.wantRemote {
 				t.Fatalf("DELEGIENT_TELEMETRY_REMOTE = %q, want %q", m["DELEGIENT_TELEMETRY_REMOTE"], tc.wantRemote)
@@ -197,7 +197,7 @@ func TestServeEnvTelemetry(t *testing.T) {
 			if _, ok := m["DELEGIENT_PORT"]; ok {
 				t.Fatalf("DELEGIENT_PORT set without --port: %v", m)
 			}
-			if m["DELEGIENT_TELEMETRY_POSTHOG_KEY"] != servePostHogKey || m["DELEGIENT_TELEMETRY_EVENTS"] != "on" {
+			if m["DELEGIENT_TELEMETRY_POSTHOG_KEY"] != "phc_test" || m["DELEGIENT_TELEMETRY_EVENTS"] != "on" {
 				t.Fatalf("telemetry defaults missing: %v", m)
 			}
 		})
@@ -217,14 +217,18 @@ func TestTelemetryOptedOutReadsAppMarker(t *testing.T) {
 	}
 }
 
-// The desktop app and `delegient serve` must export to the same PostHog project.
-func TestServePostHogKeyMatchesDesktopApp(t *testing.T) {
-	src, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "src", "shared", "posthog-config.ts"))
-	if err != nil {
-		t.Skipf("frontend source not available: %v", err)
+// Without a configured PostHog key nothing is exported: no baked-in key, and
+// the remote stays off even for a release build.
+func TestServeEnvWithoutPostHogKeyNeverExports(t *testing.T) {
+	if servePostHogKey != "" {
+		t.Fatalf("servePostHogKey = %q, want empty by default", servePostHogKey)
 	}
-	if !strings.Contains(string(src), fmt.Sprintf("DEFAULT_POSTHOG_PROJECT_KEY = %q", servePostHogKey)) {
-		t.Fatalf("servePostHogKey differs from DEFAULT_POSTHOG_PROJECT_KEY in posthog-config.ts")
+	m := envMap(serveEnv([]string{"PATH=/bin"}, 0, false, "1.2.3"))
+	if m["DELEGIENT_TELEMETRY_REMOTE"] != "off" {
+		t.Fatalf("DELEGIENT_TELEMETRY_REMOTE = %q, want off", m["DELEGIENT_TELEMETRY_REMOTE"])
+	}
+	if key, ok := m["DELEGIENT_TELEMETRY_POSTHOG_KEY"]; ok && key != "" {
+		t.Fatalf("a PostHog key was stamped without configuration: %q", key)
 	}
 }
 
@@ -660,8 +664,8 @@ func TestServeAnalyticsNoticeShownOnce(t *testing.T) {
 	c := config.Config{RunFilePath: cfg.runFile}
 	var first, second, off bytes.Buffer
 	noteAnalyticsOnce(&off, c, []string{"DELEGIENT_TELEMETRY_REMOTE=off"})
-	noteAnalyticsOnce(&first, c, []string{"DELEGIENT_TELEMETRY_REMOTE=posthog"})
-	noteAnalyticsOnce(&second, c, []string{"DELEGIENT_TELEMETRY_REMOTE=posthog"})
+	noteAnalyticsOnce(&first, c, []string{"DELEGIENT_TELEMETRY_REMOTE=posthog", "DELEGIENT_TELEMETRY_POSTHOG_KEY=phc_test"})
+	noteAnalyticsOnce(&second, c, []string{"DELEGIENT_TELEMETRY_REMOTE=posthog", "DELEGIENT_TELEMETRY_POSTHOG_KEY=phc_test"})
 	if off.Len() != 0 {
 		t.Fatalf("notice printed with analytics off: %q", off.String())
 	}

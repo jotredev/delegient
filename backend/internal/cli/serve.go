@@ -30,10 +30,11 @@ import (
 // installed agents, so it is generous.
 const defaultServeReadyTimeout = 2 * time.Minute
 
-// servePostHogKey is the public PostHog project key the desktop app stamps on
-// the daemons it starts. Keep it equal to DEFAULT_POSTHOG_PROJECT_KEY in
-// frontend/src/shared/posthog-config.ts (serve_test.go checks this).
-const servePostHogKey = "phc_uXAqS8nokL2QLSGBZSEMHTUNVXsFeXu3SrcWG7fjEyVH"
+// servePostHogKey is the PostHog project key `delegient serve` stamps on the
+// daemons it starts. It is empty by default: with no key (here or in
+// DELEGIENT_TELEMETRY_POSTHOG_KEY) nothing is exported. A release build can
+// bake one in with -ldflags "-X .../internal/cli.servePostHogKey=<key>".
+var servePostHogKey = ""
 
 // serveStatus values are part of the `delegient serve --json` contract.
 const (
@@ -717,6 +718,14 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 		}
 	}
 	remote := "posthog"
+	// Without a PostHog key there is nowhere to export to, so stay off.
+	postHogKey := strings.TrimSpace(env["DELEGIENT_TELEMETRY_POSTHOG_KEY"])
+	if postHogKey == "" {
+		postHogKey = servePostHogKey
+	}
+	if postHogKey == "" {
+		remote = "off"
+	}
 	// Unreleased builds never export, matching the app's dev builds, so a dev
 	// loop or CI run does not count as an install.
 	if optedOut || doNotTrack(env["DO_NOT_TRACK"]) || version == "" || version == "dev" {
@@ -728,7 +737,9 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 	}
 	setDefault("DELEGIENT_TELEMETRY_REMOTE", remote)
 	setDefault("DELEGIENT_TELEMETRY_EVENTS", "on")
-	setDefault("DELEGIENT_TELEMETRY_POSTHOG_KEY", servePostHogKey)
+	if servePostHogKey != "" {
+		setDefault("DELEGIENT_TELEMETRY_POSTHOG_KEY", servePostHogKey)
+	}
 	setDefault("DELEGIENT_TELEMETRY_POSTHOG_HOST", config.DefaultTelemetryPostHogHost)
 	if version != "" && version != "dev" {
 		setDefault("DELEGIENT_TELEMETRY_APP_VERSION", version)
@@ -744,7 +755,8 @@ const serveAnalyticsNotice = "Delegient shares anonymous usage analytics (never 
 // noteAnalyticsOnce prints serveAnalyticsNotice to errOut when env exports
 // analytics and the notice has not been shown for this state dir yet.
 func noteAnalyticsOnce(errOut io.Writer, cfg config.Config, env []string) {
-	if envMap(env)["DELEGIENT_TELEMETRY_REMOTE"] != "posthog" {
+	m := envMap(env)
+	if m["DELEGIENT_TELEMETRY_REMOTE"] != "posthog" || strings.TrimSpace(m["DELEGIENT_TELEMETRY_POSTHOG_KEY"]) == "" {
 		return
 	}
 	marker := filepath.Join(filepath.Dir(cfg.RunFilePath), "serve-analytics-notice-shown")
