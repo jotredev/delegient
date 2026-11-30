@@ -68,10 +68,10 @@ func TestSpawnEnvProjectVarsCannotOverrideInternal(t *testing.T) {
 
 func TestSpawnEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) {
 	env := spawnEnvForOS("mer-1", "mer", "issue-9", `C:\ao`, map[string]string{
-		"ao_session_id": "hacked",
+		"delegient_session_id": "hacked",
 		"buildMode":     "production",
 	}, true)
-	if _, ok := env["ao_session_id"]; ok {
+	if _, ok := env["delegient_session_id"]; ok {
 		t.Fatal("case variant of protected DELEGIENT_SESSION_ID survived")
 	}
 	if env[EnvSessionID] != "mer-1" || env["buildMode"] != "production" {
@@ -176,25 +176,25 @@ func TestRuntimeEnvWindowsRemovesCaseVariantsOfProtectedVariables(t *testing.T) 
 	}
 	env := manager.runtimeEnv("mer-1", "mer", "issue-9", map[string]string{
 		"Path":                           `C:\project\bin`,
-		"ao_session_id":                  "hacked",
-		"Ao_Project_Id":                  "hacked",
-		"aO_Issue_ID":                    "hacked",
-		"Ao_Data_Dir":                    "hacked",
-		"ao_run_file":                    "hacked",
-		"ao_browser_runtime_token":       "runtime-secret",
-		"ao_browser_runtime_token_stdin": "1",
+		"delegient_session_id":                  "hacked",
+		"Delegient_Project_Id":                  "hacked",
+		"dELEGIENT_Issue_ID":                    "hacked",
+		"Delegient_Data_Dir":                    "hacked",
+		"delegient_run_file":                    "hacked",
+		"delegient_browser_runtime_token":       "runtime-secret",
+		"delegient_browser_runtime_token_stdin": "1",
 		"buildMode":                      "production",
 	})
 
 	for _, key := range []string{
 		"Path",
-		"ao_session_id",
-		"Ao_Project_Id",
-		"aO_Issue_ID",
-		"Ao_Data_Dir",
-		"ao_run_file",
-		"ao_browser_runtime_token",
-		"ao_browser_runtime_token_stdin",
+		"delegient_session_id",
+		"Delegient_Project_Id",
+		"dELEGIENT_Issue_ID",
+		"Delegient_Data_Dir",
+		"delegient_run_file",
+		"delegient_browser_runtime_token",
+		"delegient_browser_runtime_token_stdin",
 	} {
 		if _, ok := env[key]; ok {
 			t.Fatalf("case variant %s survived in runtime env: %v", key, env)
