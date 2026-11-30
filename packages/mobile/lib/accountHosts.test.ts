@@ -2,6 +2,12 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Host } from "./hosts";
 
 const saved = vi.hoisted(() => ({ hosts: [] as Host[], ignored: new Map<string, string>(), account: { id: "user-a", email: "person@example.com" } as { id: string; email: string } | null, unpaired: [] as string[], previous: null as { id: string; email: string } | null, beforeHostRead: undefined as (() => Promise<void>) | undefined }));
+vi.mock("./cloud/flag", () => ({
+	CLOUD_ENABLED: true, CLOUD_SIGN_IN_ENABLED: true,
+	CLOUD_API_BASE_URL_CONFIGURED: "https://cloud.example.test",
+	CLOUD_CLIENT_ID: "client_test", CLOUD_REDIRECT_URI: "https://cloud.example.test/app/auth/return",
+	CLOUD_ARTIFACT_VIEWER_ORIGIN: "https://viewer.example.test",
+}));
 vi.mock("@react-native-async-storage/async-storage", () => ({ default: {
 	getItem: async (key: string) => saved.ignored.get(key) ?? null,
 	setItem: async (key: string, value: string) => { saved.ignored.set(key, value); },
@@ -42,14 +48,11 @@ beforeEach(() => {
 
 afterEach(() => { vi.unstubAllEnvs(); vi.useRealTimers(); });
 
-it("uses the configured staging directory instead of production", async () => {
-	vi.stubEnv("EXPO_PUBLIC_AO_CLOUD_API_BASE_URL", "https://staging-api.aoagents.dev/");
-	vi.resetModules();
-	const { syncAccountHosts: syncStaging } = await import("./accountHosts");
+it("reads the machine list from the build's own control plane", async () => {
 	const fetch = vi.fn(async () => ({ ok: true, json: async () => ({ hosts: [] }) }));
 	vi.stubGlobal("fetch", fetch);
-	await syncStaging(account);
-	expect(fetch).toHaveBeenCalledWith("https://staging-api.aoagents.dev/api/cloud/v1/me/hosts", expect.any(Object));
+	await syncAccountHosts(account);
+	expect(fetch).toHaveBeenCalledWith("https://cloud.example.test/api/cloud/v1/me/hosts", expect.any(Object));
 });
 
 it("imports every account host and removes only stale account imports", async () => {

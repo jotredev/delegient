@@ -18,6 +18,7 @@ import { useTheme } from "../../../lib/ThemeProvider";
 import { rowIconWidth } from "../../../lib/tokens";
 import { Button, EmptyState } from "../../../lib/ui";
 import { useGlassBarInset } from "../../../lib/useHeaderOverlap";
+import { cloudOnly } from "../../../lib/cloud/cloudOnly";
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../../lib/RouteErrorBoundary";
 
@@ -154,7 +155,7 @@ function useGitHubAccess(client: CloudClient, orgId: string | undefined) {
  * person's own credentials, and the repositories it can reach on GitHub.
  * Signing in and out stays in Settings' Account section.
  */
-export default function CloudSettingsScreen() {
+function CloudSettingsScreen() {
 	const t = useTheme();
 	const router = useRouter();
 	const glassInset = useGlassBarInset();
@@ -375,3 +376,5 @@ const styles = StyleSheet.create({
 	fill: { flex: 1 },
 	center: { alignItems: "center", justifyContent: "center" },
 });
+
+export default cloudOnly(CloudSettingsScreen);

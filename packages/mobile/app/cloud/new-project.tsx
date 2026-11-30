@@ -19,6 +19,7 @@ import { Spinner } from "../../lib/Spinner";
 import { useApp } from "../../lib/store";
 import { useTheme } from "../../lib/ThemeProvider";
 import { Button, EmptyState } from "../../lib/ui";
+import { cloudOnly } from "../../lib/cloud/cloudOnly";
 
 export { SheetErrorBoundary as ErrorBoundary } from "../../lib/RouteErrorBoundary";
 
@@ -32,7 +33,7 @@ export { SheetErrorBoundary as ErrorBoundary } from "../../lib/RouteErrorBoundar
  * Cancel and Create; on Android a page, Material fields under the top app bar,
  * which holds back and Create.
  */
-export default function NewProjectScreen() {
+function NewProjectScreen() {
 	const router = useRouter();
 	const t = useTheme();
 	const params = useLocalSearchParams<{ placement?: string }>();
@@ -138,3 +139,5 @@ const styles = StyleSheet.create({
 	screen: { flex: 1 },
 	center: { flex: 1, alignItems: "center", justifyContent: "center" },
 });
+
+export default cloudOnly(NewProjectScreen);

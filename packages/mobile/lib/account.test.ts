@@ -3,6 +3,12 @@ import { beforeEach, expect, it, vi } from "vitest";
 const secure = new Map<string, string>();
 const browser = vi.hoisted(() => ({ openAuthSessionAsync: vi.fn() }));
 
+vi.mock("./cloud/flag", () => ({
+	CLOUD_ENABLED: true, CLOUD_SIGN_IN_ENABLED: true,
+	CLOUD_API_BASE_URL_CONFIGURED: "https://cloud.example.test",
+	CLOUD_CLIENT_ID: "client_test", CLOUD_REDIRECT_URI: "https://cloud.example.test/app/auth/return",
+	CLOUD_ARTIFACT_VIEWER_ORIGIN: "https://viewer.example.test",
+}));
 vi.mock("expo-crypto", () => ({
 	getRandomBytes: () => new Uint8Array(32).fill(7),
 	digestStringAsync: async () => "YWJjZA==",
@@ -40,7 +46,7 @@ it("keeps the person's name and photo from the sign-in provider", async () => {
 	expect(await loadAccount()).toEqual(person);
 });
 
-it("uses the existing AO AuthKit callback and keeps refresh credentials in SecureStore", async () => {
+it("uses the configured AuthKit client and the ao-app callback and keeps refresh credentials in SecureStore", async () => {
 	const fetch = vi.fn(async (_url: string, _init: RequestInit) => ({ ok: true, json: async () => ({
 		user: { id: "user_1", email: "person@example.com" }, access_token: "access", refresh_token: "refresh",
 	}) }));
@@ -49,15 +55,15 @@ it("uses the existing AO AuthKit callback and keeps refresh credentials in Secur
 	const [authorizationUrl, redirectUrl] = browser.openAuthSessionAsync.mock.calls[0] as [string, string];
 	const authorization = new URL(authorizationUrl);
 	expect(redirectUrl).toBe("ao-app://callback");
-	expect(authorization.searchParams.get("client_id")).toBe("client_01KZ3VRKTDKBZ3JA8AMKTF6W2X");
-	expect(authorization.searchParams.get("redirect_uri")).toBe("https://api.aoagents.dev/app/auth/return");
+	expect(authorization.searchParams.get("client_id")).toBe("client_test");
+	expect(authorization.searchParams.get("redirect_uri")).toBe("https://cloud.example.test/app/auth/return");
 	expect(authorization.searchParams.get("code_challenge_method")).toBe("S256");
 	expect(authorization.searchParams.get("code_challenge")).toBe("YWJjZA");
 	expect(JSON.parse((fetch.mock.calls[0]?.[1] as RequestInit).body as string)).toMatchObject({
-		client_id: "client_01KZ3VRKTDKBZ3JA8AMKTF6W2X", grant_type: "authorization_code", code: "once", code_verifier: expect.any(String),
+		client_id: "client_test", grant_type: "authorization_code", code: "once", code_verifier: expect.any(String),
 	});
 	expect(await loadAccount()).toEqual({ id: "user_1", email: "person@example.com" });
-	expect(JSON.parse(secure.get("ao.account.session") ?? "{}").clientId).toBe("client_01KZ3VRKTDKBZ3JA8AMKTF6W2X");
+	expect(JSON.parse(secure.get("ao.account.session") ?? "{}").clientId).toBe("client_test");
 	expect([...secure.values()].join(" ")).not.toContain("access");
 	await signOutOfAccount();
 	expect(await loadAccount()).toBeNull();
@@ -72,7 +78,7 @@ it("rejects a callback with the wrong state before exchanging a code", async () 
 });
 
 it("refreshes with the rotating token and never sends it to the AO daemon", async () => {
-	secure.set("ao.account.session", JSON.stringify({ id: "user_1", email: "person@example.com", refreshToken: "old", clientId: "client_01KZ3VRKTDKBZ3JA8AMKTF6W2X" }));
+	secure.set("ao.account.session", JSON.stringify({ id: "user_1", email: "person@example.com", refreshToken: "old", clientId: "client_test" }));
 	const fetch = vi.fn(async (_url: string, _init: RequestInit) => ({ ok: true, json: async () => ({
 		user: { id: "user_1", email: "person@example.com" }, access_token: "new-access", refresh_token: "new-refresh",
 	}) }));
@@ -85,7 +91,7 @@ it("refreshes with the rotating token and never sends it to the AO daemon", asyn
 });
 
 it("does not sign out a newer account when an old refresh expires late", async () => {
-	secure.set("ao.account.session", JSON.stringify({ id: "old", email: "old@example.com", refreshToken: "old-refresh", clientId: "client_01KZ3VRKTDKBZ3JA8AMKTF6W2X" }));
+	secure.set("ao.account.session", JSON.stringify({ id: "old", email: "old@example.com", refreshToken: "old-refresh", clientId: "client_test" }));
 	let finish!: (value: unknown) => void;
 	const fetch = vi.fn().mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
 	vi.stubGlobal("fetch", fetch);
@@ -101,7 +107,7 @@ it("does not sign out a newer account when an old refresh expires late", async (
 });
 
 it("does not restore an account when sign-out races a refresh credential write", async () => {
-	secure.set("ao.account.session", JSON.stringify({ id: "old", email: "old@example.com", refreshToken: "old-refresh", clientId: "client_01KZ3VRKTDKBZ3JA8AMKTF6W2X" }));
+	secure.set("ao.account.session", JSON.stringify({ id: "old", email: "old@example.com", refreshToken: "old-refresh", clientId: "client_test" }));
 	vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => ({ user: { id: "old", email: "old@example.com" }, access_token: "access", refresh_token: "rotated" }) })));
 	const storage = await import("expo-secure-store");
 	let release!: () => void;

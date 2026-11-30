@@ -1,3 +1,5 @@
+import { CLOUD_API_BASE_URL } from "./cloud/config";
+import { CLOUD_ENABLED } from "./cloud/flag";
 import { clearPreviousAccount, getAccountAccessToken, loadAccount, loadPreviousAccount, type Account } from "./account";
 import { ignoredAccountHosts, moveIgnoredAccountHosts, mutateAccountHosts } from "./accountHostPreferences";
 import { endpointKindForHost } from "./connectionFields";
@@ -9,7 +11,7 @@ import { isQuickTunnelHost } from "./staleTunnel";
 
 export { ignoreAccountHost, unignoreAccountHost } from "./accountHostPreferences";
 
-const CONTROL_PLANE = (process.env.EXPO_PUBLIC_AO_CLOUD_API_BASE_URL || "https://api.aoagents.dev").replace(/\/$/, "");
+const CONTROL_PLANE = CLOUD_API_BASE_URL;
 type AccountHost = { hostId: string; label: string; url: string; token: string };
 
 // Tunnels are a quick tunnel's name or AO Cloud's fixed address,
@@ -39,6 +41,8 @@ export function cancelAccountHostSync(): void {
 
 /** Import only account-owned machines; never replace a manual pairing token. */
 export function syncAccountHosts(account: Account): Promise<void> {
+	// Cloud off: the machine list stays on this phone, and nothing is requested.
+	if (!CLOUD_ENABLED) return Promise.resolve();
 	if (pendingSync?.accountId === account.id) return pendingSync.promise;
 	cancelAccountHostSync();
 	const generation = syncGeneration;
