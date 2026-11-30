@@ -344,7 +344,7 @@ it("checks a folder's repository against the workspace before making it", async 
 	expect(await screen.findByText("acme/alice is already the main repository.")).toBeInTheDocument();
 	await userEvent.clear(name);
 	await userEvent.type(name, "repository");
-	expect(await screen.findByText(/which Orchestrator uses itself/)).toBeInTheDocument();
+	expect(await screen.findByText(/which Delegient uses itself/)).toBeInTheDocument();
 	await userEvent.clear(name);
 	await userEvent.type(name, "site.git");
 	expect(await screen.findByText(/is not a valid repository name/)).toBeInTheDocument();
@@ -392,7 +392,7 @@ it("asks to sign in again when an upload finds the session expired", async () =>
 	mocks.createRepository.mockReset().mockResolvedValue({ repository: repository("9", "notes"), created: true, pushPath: "/api/cloud/v1/orgs/org-1/github/git/acme/notes.git" });
 	vi.spyOn(aoBridge.app, "chooseDirectory").mockResolvedValue("/Users/me/notes");
 	vi.spyOn(aoBridge.app, "scanImportFolder").mockResolvedValue({ path: "/Users/me/notes", repos: [] });
-	const push = vi.spyOn(aoBridge.cloud, "pushFolderToRepository").mockResolvedValue({ status: "error", code: "signed_out", message: "Your AO Cloud session expired." });
+	const push = vi.spyOn(aoBridge.cloud, "pushFolderToRepository").mockResolvedValue({ status: "error", code: "signed_out", message: "Your Delegient Cloud session expired." });
 	const signIn = vi.spyOn(aoBridge.cloud, "signIn").mockResolvedValue(undefined as never);
 	renderWith(<CloudProjectRepositoriesSettings projectId="p" cloudOrgId="org-1" />);
 

@@ -12,7 +12,7 @@ const navigateMock = vi.hoisted(() => vi.fn());
 const spawnMock = vi.hoisted(() => vi.fn());
 const choosePathMock = vi.hoisted(() => vi.fn());
 const getMock = vi.hoisted(() => vi.fn());
-// The other AO machines connected; none unless a test connects some.
+// The other Delegient machines connected; none unless a test connects some.
 const connectedHostsMock = vi.hoisted(() => ({ value: [] as string[] }));
 const postMock = vi.hoisted(() => vi.fn());
 const openExternalMock = vi.hoisted(() => vi.fn());
@@ -1717,7 +1717,7 @@ describe("CommandPalette session-text search", () => {
 		const remoteItem = remoteRow.closest("[cmdk-item]");
 		expect(remoteItem?.querySelector('[data-slot="command-item-machine"]')?.textContent).toBe("AzureLinux");
 		expect(remoteItem?.textContent).toContain("you · app · codex");
-		expect(screen.getByTestId("palette-machines-not-searched").textContent).toBe("Not searched on Old desk (update AO there to search it).");
+		expect(screen.getByTestId("palette-machines-not-searched").textContent).toBe("Not searched on Old desk (update Delegient there to search it).");
 
 		fireEvent.click(remoteRow);
 		expect(navigateMock).toHaveBeenCalledWith({

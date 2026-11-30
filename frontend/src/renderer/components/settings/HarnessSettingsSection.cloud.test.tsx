@@ -10,7 +10,7 @@ import { cloudHarnessEntry, cloudHarnessVersions } from "../../test/cloud-harnes
 import { TooltipProvider } from "../ui/tooltip";
 import { HarnessSettingsSection } from "./HarnessSettingsSection";
 
-// AO Cloud's harness versions, as the hook would return them for the test.
+// Delegient Cloud's harness versions, as the hook would return them for the test.
 const cloud = vi.hoisted(() => ({ value: undefined as CloudHarnessVersions | undefined }));
 vi.mock("../../hooks/useCloudHarnessVersions", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("../../hooks/useCloudHarnessVersions")>();
@@ -98,7 +98,7 @@ function cloudLine(page: HTMLElement): HTMLElement {
 
 const local = (agent: string) => expect.objectContaining({ params: { path: { agent } } });
 
-describe("AO Cloud on the Harness page", () => {
+describe("Delegient Cloud on the Harness page", () => {
 	beforeEach(async () => {
 		await appI18n.changeLanguage("en");
 		cloud.value = undefined;
@@ -162,7 +162,7 @@ describe("AO Cloud on the Harness page", () => {
 		expect(within(listRow).queryByRole("img")).toBeNull();
 		await userEvent.click(within(line).getByRole("button", { name: /Cloud/ }));
 		expect(line).toHaveTextContent("Only organization owners and admins can change the Cloud version.");
-		expect(within(line).queryByRole("button", { name: "Use AO-tested version" })).toBeNull();
+		expect(within(line).queryByRole("button", { name: "Use Delegient-tested version" })).toBeNull();
 	});
 
 	it("keeps Cloud's line quiet when nothing needs an update", async () => {
@@ -193,7 +193,7 @@ describe("AO Cloud on the Harness page", () => {
 		expect(document.querySelectorAll("[data-harness-cloud-line]")).toHaveLength(1);
 	});
 
-	it("shows a failed install on Cloud in the same row, with the way back to the AO-tested version", async () => {
+	it("shows a failed install on Cloud in the same row, with the way back to the Delegient-tested version", async () => {
 		mockLocal({ codex: "current" });
 		cloud.value = cloudHarnessVersions({ editable: true, agents: [cloudHarnessEntry("codex", {
 			current: "0.167.0", tested: "0.165.0", editable: true,
@@ -206,10 +206,10 @@ describe("AO Cloud on the Harness page", () => {
 		const line = cloudLine(page);
 		expect(line).toHaveTextContent("Update failed");
 		await userEvent.click(within(line).getByRole("button", { name: /Cloud/ }));
-		expect(line).toHaveTextContent("A Cloud session couldn't install it and ran the AO-tested v0.165.0.");
+		expect(line).toHaveTextContent("A Cloud session couldn't install it and ran the Delegient-tested v0.165.0.");
 		expect(line).toHaveTextContent("the download did not match the registry's integrity");
 		expect(line).toHaveTextContent("npm ERR! E500");
-		await userEvent.click(within(line).getByRole("button", { name: "Use AO-tested version" }));
+		await userEvent.click(within(line).getByRole("button", { name: "Use Delegient-tested version" }));
 		await waitFor(() => expect(cloud.value!.resetVersion).toHaveBeenCalledWith("codex"));
 	});
 

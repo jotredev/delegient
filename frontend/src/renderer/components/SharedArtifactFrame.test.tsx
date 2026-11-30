@@ -57,7 +57,7 @@ describe("SharedArtifactFrame", () => {
 	it("asks for Cloud sign-in when signed out", () => {
 		mocks.ready = false;
 		renderFrame();
-		expect(screen.getByText("Sign in to Orchestrator Cloud to open artifacts shared with you.")).toBeInTheDocument();
+		expect(screen.getByText("Sign in to Delegient Cloud to open artifacts shared with you.")).toBeInTheDocument();
 		expect(mocks.view).not.toHaveBeenCalled();
 	});
 

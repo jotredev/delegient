@@ -140,7 +140,7 @@ describe("CloudWorkspaceCard", () => {
 		await user.click(await screen.findByRole("button", { name: "Add a local folder" }));
 
 		// Said once, naming the files.
-		expect(await screen.findByText("The history of notes holds files that look like secrets (.env), so Orchestrator does not upload it. Remove them from its history, or push it to GitHub yourself and add its repository from GitHub.")).toBeInTheDocument();
+		expect(await screen.findByText("The history of notes holds files that look like secrets (.env), so Delegient does not upload it. Remove them from its history, or push it to GitHub yourself and add its repository from GitHub.")).toBeInTheDocument();
 		expect(screen.queryByText(/notes's history holds/)).not.toBeInTheDocument();
 		expect(screen.queryByLabelText("Repository name for notes")).not.toBeInTheDocument();
 		expect(mocks.createGitHubRepository).not.toHaveBeenCalled();
@@ -156,7 +156,7 @@ describe("CloudWorkspaceCard", () => {
 		await user.click(await screen.findByRole("button", { name: "Add a local folder" }));
 		await user.click(await screen.findByRole("button", { name: "Create" }));
 
-		const text = "The repository for notes already has commits, and Orchestrator only uploads a folder into an empty repository. If an earlier upload finished, remove notes and add its repository from GitHub instead.";
+		const text = "The repository for notes already has commits, and Delegient only uploads a folder into an empty repository. If an earlier upload finished, remove notes and add its repository from GitHub instead.";
 		await waitFor(() => expect(screen.getAllByText(text)).toHaveLength(1));
 	});
 
@@ -164,13 +164,13 @@ describe("CloudWorkspaceCard", () => {
 		const user = userEvent.setup();
 		renderCard();
 		mocks.chooseDirectory.mockResolvedValue("/Users/me/notes");
-		mocks.createGitHubRepository.mockRejectedValueOnce(new CloudCpError("The AO GitHub App is not connected to this organization for acme.", { status: 422, code: "github_installation_required" }));
+		mocks.createGitHubRepository.mockRejectedValueOnce(new CloudCpError("The Delegient GitHub App is not connected to this organization for acme.", { status: 422, code: "github_installation_required" }));
 
 		await user.type(screen.getByLabelText("Workspace name"), "Notes");
 		await user.click(await screen.findByRole("button", { name: "Add a local folder" }));
 		await user.click(await screen.findByRole("button", { name: "Create" }));
 
-		expect((await screen.findAllByText("The AO GitHub App is not connected to this organization for acme.")).length).toBeGreaterThan(0);
+		expect((await screen.findAllByText("The Delegient GitHub App is not connected to this organization for acme.")).length).toBeGreaterThan(0);
 		expect(screen.getByRole("button", { name: /Connect repository/ })).toBeInTheDocument();
 		expect(mocks.pushFolderToRepository).not.toHaveBeenCalled();
 	});
@@ -341,9 +341,9 @@ describe("CloudWorkspaceCard", () => {
 	it.each([
 		["shallow_repository", "notes is a shallow clone, which GitHub does not accept as a new repository. Fetch its full history (git fetch --unshallow), then try again.", false],
 		["lfs_unsupported", "notes uses Git LFS, which folder uploads do not support. Push it to GitHub yourself, then add it as a repository.", false],
-		["branch_exists", "The repository for notes already has commits, and Orchestrator only uploads a folder into an empty repository. If an earlier upload finished, remove notes and add its repository from GitHub instead.", false],
+		["branch_exists", "The repository for notes already has commits, and Delegient only uploads a folder into an empty repository. If an earlier upload finished, remove notes and add its repository from GitHub instead.", false],
 		// GitHub's own refusal may name the files, so it stays as detail.
-		["workflows_refused", "GitHub refused notes because it contains .github/workflows files and the Orchestrator GitHub App lacks the workflows permission. Remove them or grant the permission, then try again.", true],
+		["workflows_refused", "GitHub refused notes because it contains .github/workflows files and the Delegient GitHub App lacks the workflows permission. Remove them or grant the permission, then try again.", true],
 		["file_too_large", "notes has a file larger than GitHub's 100 MB limit. Add it to its .gitignore, then try again.", true],
 	])("explains a %s upload refusal in the app's language", async (code, text, keepsDetail) => {
 		const user = userEvent.setup();

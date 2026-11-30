@@ -121,7 +121,7 @@ describe("cloud folder upload", () => {
 	it("names the secret-looking files a refused folder's history holds, once", () => {
 		const t = appI18n.t.bind(appI18n);
 		expect(folderPushErrorText(t, new FolderPushError("secret_files", "notes's history holds ... (.env)", [".env"]), "/w/notes"))
-			.toEqual({ message: "The history of notes holds files that look like secrets (.env), so Orchestrator does not upload it. Remove them from its history, or push it to GitHub yourself and add its repository from GitHub." });
+			.toEqual({ message: "The history of notes holds files that look like secrets (.env), so Delegient does not upload it. Remove them from its history, or push it to GitHub yourself and add its repository from GitHub." });
 		expect(folderPushErrorText(t, new FolderPushError("secret_files", "...", [".env", "a.pem", "id_rsa", "x.key", "y.p12"]), "/w/notes").message)
 			.toContain("(.env, a.pem, id_rsa and 2 more)");
 	});

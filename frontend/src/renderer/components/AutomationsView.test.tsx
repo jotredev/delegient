@@ -29,7 +29,7 @@ const mocks = vi.hoisted(() => ({
 	cachedWarning: "",
 	lookupProjects: [] as string[],
 	navigate: vi.fn(),
-	// AO Cloud automations (the cloud hooks below).
+	// Delegient Cloud automations (the cloud hooks below).
 	cloudAvailable: false,
 	cloudAutomations: [] as Array<Record<string, unknown>>,
 	cloudRuns: [] as Array<Record<string, unknown>>,
@@ -101,7 +101,7 @@ vi.mock("../hooks/useCloudAutomations", async (importOriginal) => ({
 	useCloudAutomationRuns: () => ({ data: mocks.cloudRuns, isLoading: false, error: null }),
 }));
 
-// Every test starts with AO Cloud automations off, as on a desktop signed out of AO Cloud.
+// Every test starts with Delegient Cloud automations off, as on a desktop signed out of Delegient Cloud.
 beforeEach(() => {
 	mocks.cloudAvailable = false; mocks.cloudAutomations = []; mocks.cloudRuns = []; mocks.cloudUserId = "u1"; mocks.providerConnections = undefined; mocks.cloudProjectsLoaded = false; mocks.cloudProjects = undefined;
 	mocks.createCloudError = null; mocks.createCloudVariables = undefined; mocks.updateCloudError = null;
@@ -711,7 +711,7 @@ describe("AutomationsView", () => {
 		expect(mocks.update.mock.calls[0][0].body).not.toHaveProperty("harness");
 	});
 
-	it("uses AO popup controls instead of native browser selects", async () => {
+	it("uses Delegient popup controls instead of native browser selects", async () => {
 		const view = renderView();
 		await openBlankCreate(userEvent);
 
@@ -771,7 +771,7 @@ describe("AutomationsView", () => {
 		expect(mocks.create).not.toHaveBeenCalled();
 	});
 
-	it("uses AO's shared centered dialog without a purpose selector", async () => {
+	it("uses Delegient's shared centered dialog without a purpose selector", async () => {
 		renderView();
 		await openBlankCreate(userEvent);
 		const dialog = screen.getByRole("dialog", { name: "New automation" });
@@ -870,7 +870,7 @@ describe("AutomationsView", () => {
 		}
 	});
 
-	it("shows AO-styled inline feedback when required fields are missing", async () => {
+	it("shows Delegient-styled inline feedback when required fields are missing", async () => {
 		const user = userEvent.setup();
 		renderView();
 		await openBlankCreate(user);
@@ -1217,7 +1217,7 @@ describe("automation starters", () => {
 	});
 });
 
-describe("AO Cloud automations", () => {
+describe("Delegient Cloud automations", () => {
 	const cloudAutomation = {
 		id: "c1", projectId: "cloud-1", displayName: "Nightly debt", prompt: "List the top 10 debt items.", harness: "codex", mode: "trusted",
 		rrule: "FREQ=DAILY;BYHOUR=7;BYMINUTE=0;BYSECOND=0", timezone: "UTC", enabled: true, nextRunAt: "2026-11-15T07:00:00Z", maxRuntimeMinutes: 60,
@@ -1233,10 +1233,10 @@ describe("AO Cloud automations", () => {
 		mocks.create.mockReset(); mocks.update.mockReset(); mocks.capture.mockReset();
 	});
 
-	/** Picks Runs on: AO Cloud in an open create form. */
+	/** Picks Runs on: Delegient Cloud in an open create form. */
 	async function runOnCloud(user: User, dialog: HTMLElement) {
 		await user.click(within(dialog).getByRole("combobox", { name: "Runs on" }));
-		await user.click(await screen.findByRole("option", { name: "AO Cloud" }));
+		await user.click(await screen.findByRole("option", { name: "Delegient Cloud" }));
 	}
 
 	/** Picks a project from the form's project picker. */
@@ -1258,7 +1258,7 @@ describe("AO Cloud automations", () => {
 		return screen.getByRole("complementary", { name });
 	}
 
-	/** Fills and creates a cloud automation in an open create form, Runs on: AO Cloud already picked. */
+	/** Fills and creates a cloud automation in an open create form, Runs on: Delegient Cloud already picked. */
 	async function fillCloudForm(user: User, dialog: HTMLElement, project: string, name: string, prompt: string) {
 		await chooseProject(user, dialog, project);
 		await user.type(within(dialog).getByRole("textbox", { name: "Name" }), name);
@@ -1282,7 +1282,7 @@ describe("AO Cloud automations", () => {
 		const runsOn = within(screen.getByRole("dialog")).getByRole("combobox", { name: "Runs on" });
 		expect(runsOn).toHaveTextContent("This computer");
 		await user.click(runsOn);
-		expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["This computer", "AO Cloud"]);
+		expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["This computer", "Delegient Cloud"]);
 	});
 
 	it("creates a cloud automation in a cloud project with its rule and timezone", async () => {
@@ -1293,9 +1293,9 @@ describe("AO Cloud automations", () => {
 		await openBlankCreate(user);
 		const dialog = screen.getByRole("dialog", { name: "New automation" });
 		await runOnCloud(user, dialog);
-		expect(within(dialog).getByText("Runs in AO Cloud with your agent account, whether or not this computer is on. Everyone in your workspace can see it.")).toBeInTheDocument();
+		expect(within(dialog).getByText("Runs in Delegient Cloud with your agent account, whether or not this computer is on. Everyone in your workspace can see it.")).toBeInTheDocument();
 		await user.click(within(dialog).getByRole("button", { name: /^Project:/ }));
-		// Only the organization's cloud projects run in AO Cloud: no local project, and no Sessions (the Scratchpad is this computer's).
+		// Only the organization's cloud projects run in Delegient Cloud: no local project, and no Sessions (the Scratchpad is this computer's).
 		expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Cloud app"]);
 		await user.click(screen.getByRole("menuitem", { name: "Cloud app" }));
 		await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Nightly debt");
@@ -1323,7 +1323,7 @@ describe("AO Cloud automations", () => {
 		expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Sessions", "Demo"]);
 		await user.click(screen.getByRole("menuitem", { name: "Sessions" }));
 		await runOnCloud(user, dialog);
-		// A Sessions automation runs on this computer: AO Cloud needs one of its projects.
+		// A Sessions automation runs on this computer: Delegient Cloud needs one of its projects.
 		expect(within(dialog).getByRole("button", { name: /^Project:/ })).toHaveTextContent("Select a project");
 		await user.click(within(dialog).getByRole("button", { name: /^Project:/ }));
 		expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Cloud app"]);
@@ -1335,7 +1335,7 @@ describe("AO Cloud automations", () => {
 		expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Sessions", "Demo"]);
 	});
 
-	it("runs a standalone project (no repository) in AO Cloud, but not a standalone agent", async () => {
+	it("runs a standalone project (no repository) in Delegient Cloud, but not a standalone agent", async () => {
 		const user = userEvent.setup();
 		mocks.cloudAvailable = true;
 		mocks.createCloud.mockResolvedValue({});
@@ -1467,7 +1467,7 @@ describe("AO Cloud automations", () => {
 		mocks.createCloudVariables = { harness: "claude-code" };
 		renderView();
 		await openBlankCreate(user);
-		expect(within(screen.getByRole("dialog")).getByText("Log in to Claude Code in AO Cloud first: the automation runs with that login.")).toHaveAttribute("role", "alert");
+		expect(within(screen.getByRole("dialog")).getByText("Log in to Claude Code in Delegient Cloud first: the automation runs with that login.")).toHaveAttribute("role", "alert");
 	});
 
 	it("says a full plan means a zero limit when saving, and full right now on Run now", async () => {
@@ -1490,7 +1490,7 @@ describe("AO Cloud automations", () => {
 		expect(screen.queryByText(/its limit is 0/)).toBeNull();
 	});
 
-	it("offers only the agents logged in to AO Cloud", async () => {
+	it("offers only the agents logged in to Delegient Cloud", async () => {
 		const user = userEvent.setup();
 		mocks.cloudAvailable = true;
 		mocks.providerConnections = [{ provider: "codex", validationState: "valid" }, { provider: "cursor", validationState: "invalid" }, { provider: "github", validationState: "valid" }];
@@ -1498,7 +1498,7 @@ describe("AO Cloud automations", () => {
 		await openBlankCreate(user);
 		const dialog = screen.getByRole("dialog", { name: "New automation" });
 		await runOnCloud(user, dialog);
-		// The composer's agent, model and effort picker is this computer's: AO Cloud runs the agent's default model.
+		// The composer's agent, model and effort picker is this computer's: Delegient Cloud runs the agent's default model.
 		expect(within(dialog).queryByRole("button", { name: PICKER })).not.toBeInTheDocument();
 		const agent = within(dialog).getByRole("button", { name: /^Agent:/ });
 		expect(agent).toHaveTextContent("Codex");
@@ -1506,7 +1506,7 @@ describe("AO Cloud automations", () => {
 		expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Codex"]);
 	});
 
-	it("asks for an agent login when none is connected to AO Cloud", async () => {
+	it("asks for an agent login when none is connected to Delegient Cloud", async () => {
 		const user = userEvent.setup();
 		mocks.cloudAvailable = true;
 		mocks.providerConnections = [];
@@ -1515,7 +1515,7 @@ describe("AO Cloud automations", () => {
 		const dialog = screen.getByRole("dialog", { name: "New automation" });
 		await runOnCloud(user, dialog);
 		expect(within(dialog).getByRole("button", { name: /^Agent:/ })).toHaveTextContent("Log in to an agent first");
-		expect(within(dialog).getByText("An automation runs with your agent login in AO Cloud. Log in to an agent first.")).toBeInTheDocument();
+		expect(within(dialog).getByText("An automation runs with your agent login in Delegient Cloud. Log in to an agent first.")).toBeInTheDocument();
 	});
 
 	it("does not send a cloud automation without an agent, and opens the cloud agent logins", async () => {
@@ -1541,7 +1541,7 @@ describe("AO Cloud automations", () => {
 		mocks.cloudAutomations = [cloudAutomation];
 		mocks.runNow.mockResolvedValue({});
 		renderView();
-		expect(within(automationRow("Nightly debt")).getByText("AO Cloud")).toBeInTheDocument();
+		expect(within(automationRow("Nightly debt")).getByText("Delegient Cloud")).toBeInTheDocument();
 		const details = await openCloudDetails(user, "Nightly debt");
 		expect(within(details).getByText("Runs as Priya")).toBeInTheDocument();
 		expect(within(details).getByRole("alert")).toHaveTextContent("Skipped: your workspace is at its session limit.");
@@ -1600,7 +1600,7 @@ describe("AO Cloud automations", () => {
 		renderView();
 		expect(within(await openCloudDetails(user, "Nightly debt")).getByRole("alert")).toHaveTextContent("Skipped: your plan's limit was reached.");
 		expect(within(await openCloudDetails(user, "Docs drift")).getByRole("alert")).toHaveTextContent("Skipped: the automation was turned off before this run started.");
-		expect(within(await openCloudDetails(user, "Security scan")).getByRole("alert")).toHaveTextContent("Failed: the person it runs as has no valid agent login in AO Cloud.");
+		expect(within(await openCloudDetails(user, "Security scan")).getByRole("alert")).toHaveTextContent("Failed: the person it runs as has no valid agent login in Delegient Cloud.");
 		// A failed run marks its row, as a local one's does.
 		expect(automationRow("Security scan")).toHaveAccessibleName(/Failed/);
 	});
@@ -1678,7 +1678,7 @@ describe("AO Cloud automations", () => {
 		const details = await openCloudDetails(user, "Nightly debt");
 		await user.click(within(details).getByRole("button", { name: "Edit Nightly debt" }));
 		let dialog = screen.getByRole("dialog", { name: "Edit automation" });
-		// A cloud automation stays in AO Cloud and its project: neither is a choice when editing.
+		// A cloud automation stays in Delegient Cloud and its project: neither is a choice when editing.
 		expect(within(dialog).queryByRole("combobox", { name: "Runs on" })).not.toBeInTheDocument();
 		expect(within(dialog).getByRole("button", { name: /^Project:/ })).toBeDisabled();
 		await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
@@ -1719,10 +1719,10 @@ describe("AO Cloud automations", () => {
 		const details = await openCloudDetails(user, "Nightly debt");
 		const toggle = within(details).getByRole("switch", { name: "Enable Nightly debt" });
 		await user.hover(toggle);
-		expect(await screen.findByRole("tooltip")).toHaveTextContent("Turning it on makes it run as you, with your Codex login in AO Cloud.");
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Turning it on makes it run as you, with your Codex login in Delegient Cloud.");
 		await user.click(toggle);
 		expect(mocks.updateCloud).toHaveBeenCalledWith({ id: "c1", body: { enabled: true } });
-		expect(await screen.findByText("Turning it on makes it run as you. Log in to Codex in AO Cloud first.")).toBeInTheDocument();
+		expect(await screen.findByText("Turning it on makes it run as you. Log in to Codex in Delegient Cloud first.")).toBeInTheDocument();
 	});
 
 	it("tells an editor who is not its run-as person that saving makes it run as them", async () => {
@@ -1733,7 +1733,7 @@ describe("AO Cloud automations", () => {
 		const details = await openCloudDetails(user, "Nightly debt");
 		await user.click(within(details).getByRole("button", { name: "Edit Nightly debt" }));
 		const dialog = screen.getByRole("dialog", { name: "Edit automation" });
-		expect(within(dialog).getByText("Saving makes it run as you, with your Codex login in AO Cloud.")).toBeInTheDocument();
+		expect(within(dialog).getByText("Saving makes it run as you, with your Codex login in Delegient Cloud.")).toBeInTheDocument();
 	});
 
 	it("tells the person it runs as nothing about it running as them", async () => {
@@ -1749,7 +1749,7 @@ describe("AO Cloud automations", () => {
 		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 		await user.click(toggle);
 		// The refusal names the agent whose login is missing.
-		expect(await screen.findByText("Log in to Codex in AO Cloud first: the automation runs with that login.")).toBeInTheDocument();
+		expect(await screen.findByText("Log in to Codex in Delegient Cloud first: the automation runs with that login.")).toBeInTheDocument();
 		await user.click(within(details).getByRole("button", { name: "Edit Nightly debt" }));
 		const dialog = screen.getByRole("dialog", { name: "Edit automation" });
 		expect(within(dialog).queryByText(/Saving makes it run as you/)).not.toBeInTheDocument();

@@ -219,7 +219,7 @@ describe("ChatWorkspace retry", () => {
 			/>,
 		);
 		expect(screen.getByText("This is open elsewhere")).toBeVisible();
-		expect(screen.getByText("Close it there to continue here. Codex can keep a closed chat for a while. Orchestrator checks again every 30 seconds.")).toBeVisible();
+		expect(screen.getByText("Close it there to continue here. Codex can keep a closed chat for a while. Delegient checks again every 30 seconds.")).toBeVisible();
 		const button = screen.getByRole("button", { name: /^Retry$/ });
 		expect(button).toBeEnabled();
 		expect(screen.queryByRole("button", { name: "Resume agent" })).not.toBeInTheDocument();
@@ -271,7 +271,7 @@ describe("ChatWorkspace retry", () => {
 					resumeOpenElsewhere
 				/>,
 			);
-			expect(screen.getByText("Close it there to continue here. Orchestrator checks again every 30 seconds.")).toBeVisible();
+			expect(screen.getByText("Close it there to continue here. Delegient checks again every 30 seconds.")).toBeVisible();
 			act(() => vi.advanceTimersByTime(29_000));
 			expect(retry).not.toHaveBeenCalled();
 			act(() => vi.advanceTimersByTime(1_000));
@@ -290,7 +290,7 @@ describe("ChatWorkspace retry", () => {
 
 		await userEvent.click(retry);
 
-		// The failed turn in the fixture is turn-1; the daemon must be given AO's
+		// The failed turn in the fixture is turn-1; the daemon must be given Delegient's
 		// own turn id, which is what the snapshot exposes.
 		expect(onRetryTurn).toHaveBeenCalledWith("turn-1");
 	});
@@ -400,7 +400,7 @@ describe("ChatWorkspace retry", () => {
 		expect(retry).toHaveTextContent("Retrying…");
 	});
 
-	/** turn-1 as an event started it: a review comment relayed by Orchestrator. */
+	/** turn-1 as an event started it: a review comment relayed by Delegient. */
 	function eventFailedSnapshot(hasEventPrompt: boolean): ConversationSnapshot {
 		const snapshot = failedSnapshot();
 		snapshot.turns = snapshot.turns.map((turn) => turn.id === "turn-1"

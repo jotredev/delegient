@@ -56,7 +56,7 @@ describe("ExitFeedbackPrompt", () => {
 			"Skip and close",
 		]);
 		expect(screen.getByPlaceholderText("Anything else? (optional)")).toHaveAttribute("maxLength", "500");
-		expect(dialog).toHaveAccessibleDescription("Your answer is sent to Orchestrator and stored with your usage analytics. What we collect");
+		expect(dialog).toHaveAccessibleDescription("Your answer is sent to Delegient and stored with your usage analytics. What we collect");
 		expect(screen.getByRole("link", { name: "What we collect" })).toHaveAttribute("href", expect.stringContaining("docs/telemetry.md"));
 		expect(report).toHaveBeenCalledWith("shown");
 		expect(eventsNamed("ao.exit_feedback.shown")).toEqual([{ version: "no_project" }]);

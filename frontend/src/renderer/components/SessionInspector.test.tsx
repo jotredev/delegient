@@ -773,7 +773,7 @@ describe("SessionInspector PR section", () => {
     expect(section.getByRole("link", { name: /gitlab.com\/release\/notes MR #9/ })).toHaveAttribute("href", "https://gitlab.com/release/notes/-/merge_requests/9");
     expect(section.getByText("Reported by worker")).toBeInTheDocument();
     expect(section.getByText("External repository")).toBeInTheDocument();
-    expect(section.getByRole("button", { name: /Linked for reference.*Orchestrator does not track checks/ })).toBeInTheDocument();
+    expect(section.getByRole("button", { name: /Linked for reference.*Delegient does not track checks/ })).toBeInTheDocument();
     expect(section.getByRole("button", { name: "Copy link" })).toBeInTheDocument();
     expect(section.queryByRole("button", { name: /^Merge PR #|merge: PR #/ })).not.toBeInTheDocument();
     expect(section.queryByText("No pull request opened yet.")).not.toBeInTheDocument();
@@ -1326,7 +1326,7 @@ describe("SessionInspector PR section", () => {
   it.each([
     { who: "its owner", shared: false },
     { who: "a guest", shared: true },
-  ])("keeps a Cloud PR's title plain for $who: AO has no description to show there yet", ({ shared }) => {
+  ])("keeps a Cloud PR's title plain for $who: Delegient has no description to show there yet", ({ shared }) => {
     renderWithQuery(
       <SessionInspector session={session([pr(7, "open")], { cloud: { orgId: "cloud-org-1", ...(shared ? { shared: true } : {}) } })} />,
       undefined,
@@ -1345,7 +1345,7 @@ describe("SessionInspector PR section", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("opens a GitLab merge request's tab from its title: AO reads no GitLab description yet", async () => {
+  it("opens a GitLab merge request's tab from its title: Delegient reads no GitLab description yet", async () => {
     function OpenTabs() {
       const tabs = usePRTabs(sessionUiKey("sess-1"));
       return <output data-testid="pr-tabs">{`${tabs.active ?? ""}|${tabs.request?.section ?? ""}`}</output>;
@@ -1636,7 +1636,7 @@ describe("SessionInspector PR section", () => {
       expect(row.queryByText("Asked the agent on #3 to rebase.")).not.toBeInTheDocument();
     });
 
-    it("offers only GitHub's rebase for a layer AO doesn't track, and nothing once every layer is current", async () => {
+    it("offers only GitHub's rebase for a layer Delegient doesn't track, and nothing once every layer is current", async () => {
       serveStack(stackOf(layer(1, "open"), layer(2, "open", { behindParent: 1 })));
       const row = within(await screen.findByTestId("pr-stack-rebase"));
       expect(row.getByRole("link", { name: "Rebase on GitHub" })).toBeInTheDocument();
@@ -1991,7 +1991,7 @@ describe("SessionInspector PR section", () => {
     getMock.mockImplementation(async (path: string) => path === "/api/v1/sessions/{sessionId}/pr" ? { data: { prs: [summary], linkedPrs: [] } } : respond(path));
     renderWithQuery(<PRTabPane session={session([pr(7, "open", { url: summary.url })])} url={summary.url} />, undefined, (client) => {
       seedPRSummaries(client, [summary]);
-      // AO posts as grace here.
+      // Delegient posts as grace here.
       client.setQueryData(["github-status"], { connected: true, login: "grace" });
     });
 
@@ -2283,7 +2283,7 @@ describe("SessionInspector PR section", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByRole("button", {
-        name: "When disabled, Orchestrator keeps this session open after all pull requests merge.",
+        name: "When disabled, Delegient keeps this session open after all pull requests merge.",
       }),
     ).toBeInTheDocument();
 
@@ -4313,7 +4313,7 @@ describe("SessionInspector summary reviews", () => {
     expect(await screen.findByTestId("review-comment")).toHaveTextContent("Requested by agent");
   });
 
-  it("keeps earlier Orchestrator passes under Resolved", async () => {
+  it("keeps earlier Delegient passes under Resolved", async () => {
     const latest = {
       ...approvedReview,
       id: "run-codex",
@@ -4407,7 +4407,7 @@ describe("SessionInspector summary reviews", () => {
     expect(within(row).getByRole("status", { name: "Sent to agent" })).toBeInTheDocument();
 
     await userEvent.click(within(row).getByRole("button", { name: "Actions for Orchestrator" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "Open in Orchestrator Browser" }));
+    await userEvent.click(await screen.findByRole("menuitem", { name: "Open in Delegient Browser" }));
     await waitFor(() =>
       expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/preview", {
         params: { path: { sessionId: "sess-1" } },
@@ -4707,7 +4707,7 @@ describe("SessionInspector summary reviews", () => {
     const run = {
       ...approvedReview,
       verdict: "changes_requested",
-      body: "Current AO review.",
+      body: "Current Delegient review.",
       githubReviewId: "111",
       autoInjectReview: false,
     };
@@ -5775,7 +5775,7 @@ describe("SessionInspector summary reviews", () => {
     renderWithQuery(<SessionInspector session={session([pr(3, "open")])} />);
     await openReviewsSection();
 
-    // AO runs one reviewer per worker, so a second harness cannot start
+    // Orchestrator runs one reviewer per worker, so a second harness cannot start
     // alongside it. Say so rather than silently ignoring the choice.
     expect(await screen.findByText("Reviewing #3")).toBeInTheDocument();
     expect(

@@ -215,7 +215,7 @@ describe("Cloud project settings", () => {
 		] } });
 		mocks.models.mockRejectedValue(new CloudCpError("Unavailable", { status: 503, code: "unavailable" }));
 		mount();
-		const warnings = await screen.findAllByText("Couldn't load Orchestrator Cloud's model list for Claude Code.");
+		const warnings = await screen.findAllByText("Couldn't load Delegient Cloud's model list for Claude Code.");
 		expect(warnings.length).toBeGreaterThan(0);
 		// A model ID can still be entered by hand.
 		const model = screen.getByRole("button", { name: "Worker model" });
@@ -228,7 +228,7 @@ describe("Cloud project settings", () => {
 		mocks.models.mockResolvedValue({ source: "worker", cliVersion: "2.1.287", models: [{ id: "opus", displayName: "Opus", default: true }] });
 		await userEvent.click(screen.getAllByRole("button", { name: "Retry" })[0]);
 		await waitFor(() => expect(mocks.models.mock.calls.length).toBeGreaterThan(calls));
-		await waitFor(() => expect(screen.queryByText("Couldn't load Orchestrator Cloud's model list for Claude Code.")).not.toBeInTheDocument());
+		await waitFor(() => expect(screen.queryByText("Couldn't load Delegient Cloud's model list for Claude Code.")).not.toBeInTheDocument());
 		await userEvent.click(screen.getByRole("button", { name: "Worker model" }));
 		expect(await screen.findByRole("menuitem", { name: /^Opus/ })).toBeInTheDocument();
 		expect(screen.queryByRole("menuitem", { name: /Only On This Computer/ })).not.toBeInTheDocument();
@@ -244,7 +244,7 @@ describe("Cloud project settings", () => {
 			return { source: "release", cliVersion: "test", models: [{ id: "opus", displayName: "Opus", default: true }] };
 		});
 		mount();
-		expect(await screen.findByText("Orchestrator Cloud has no model list for OpenCode. Enter a model ID.")).toBeInTheDocument();
+		expect(await screen.findByText("Delegient Cloud has no model list for OpenCode. Enter a model ID.")).toBeInTheDocument();
 		await userEvent.click(screen.getByRole("button", { name: "Worker model" }));
 		expect(screen.queryByRole("menuitem", { name: /Only On This Computer/ })).not.toBeInTheDocument();
 	});
@@ -416,12 +416,12 @@ describe("Cloud project settings", () => {
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { workersRequestReview: true } }));
 	});
 
-	it("turns off naming Orchestrator a commit co-author through the settings patch", async () => {
+	it("turns off naming Delegient a commit co-author through the settings patch", async () => {
 		mount("general");
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add Delegient as a commit co-author" });
 		expect(toggle).toBeChecked();
 		// The page is read by admins too, for every session's commits: it promises nothing about who "you" are.
-		expect(screen.getByText("When enabled, commits the agents make in this project list the Orchestrator GitHub App as a co-author. The commit author does not change.")).toBeInTheDocument();
+		expect(screen.getByText("When enabled, commits the agents make in this project list the Delegient GitHub App as a co-author. The commit author does not change.")).toBeInTheDocument();
 		await userEvent.click(toggle);
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { coAuthorCommits: false } }));
 	});
@@ -431,7 +431,7 @@ describe("Cloud project settings", () => {
 		mocks.patch.mockRejectedValueOnce(new CloudCpError("unsupported or null config.coAuthorCommits", { status: 422, code: "validation_error" }));
 		useUiStore.setState({ globalToast: null, globalToasts: [] });
 		mount("general");
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add Delegient as a commit co-author" });
 		await userEvent.click(toggle);
 		await waitFor(() => expect(useUiStore.getState().globalToast).toMatchObject({
 			title: "This Cloud control plane does not support the co-author setting yet, so it stays on.", tone: "error",
@@ -458,7 +458,7 @@ describe("Cloud project settings", () => {
 		useUiStore.setState({ globalToast: null, globalToasts: [] });
 		const onSaveState = vi.fn();
 		mount("general", onSaveState);
-		const toggle = await screen.findByRole("switch", { name: "Add Orchestrator as a commit co-author" });
+		const toggle = await screen.findByRole("switch", { name: "Add Delegient as a commit co-author" });
 		await userEvent.click(toggle);
 		await waitFor(() => expect(onSaveState).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "failed", error: failure.message })));
 		expect(toggle).not.toBeChecked();

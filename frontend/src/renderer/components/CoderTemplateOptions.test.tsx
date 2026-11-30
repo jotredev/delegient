@@ -49,7 +49,7 @@ const PARAMETERS: CloudCpCoderTemplateParameter[] = [
 		name: "services", displayName: "Services", type: "list(string)", mutable: true, required: false, defaultValue: "[\"db\"]", order: 5,
 		options: [{ name: "Database", value: "db" }, { name: "Cache", value: "cache" }],
 	},
-	// AO sets size and startup_script itself, so they never show here.
+	// Delegient sets size and startup_script itself, so they never show here.
 	{ name: "size", type: "string", mutable: true, required: false, defaultValue: "medium" },
 ];
 
@@ -99,8 +99,8 @@ describe("CoderTemplateOptions", () => {
 		mocks.getCoderTemplateParameters.mockResolvedValue({ parameters: PARAMETERS.slice(0, 3) });
 		renderOptions();
 		expect(await screen.findByText("Template options")).toBeInTheDocument();
-		// Set apart from the repositories AO checks out itself.
-		expect(screen.getByText("Your Coder template's own options. Orchestrator checks out this project's repositories itself.")).toBeInTheDocument();
+		// Set apart from the repositories Delegient checks out itself.
+		expect(screen.getByText("Your Coder template's own options. Delegient checks out this project's repositories itself.")).toBeInTheDocument();
 		expect(mocks.getCoderTemplateParameters).toHaveBeenCalledWith("org-1", "tpl-1", expect.anything());
 
 		const branch = screen.getByRole("textbox", { name: "Base branch" });
@@ -303,7 +303,7 @@ describe("CoderTemplateOptions duplicate clone warning", () => {
 		mocks.evaluateCoderTemplateParameters.mockReset().mockRejectedValue(new CloudCpError("Not found", { status: 404 }));
 	});
 
-	it("warns when a ticked option names a project repository and AO clones as ao-worker", async () => {
+	it("warns when a ticked option names a project repository and Delegient clones as ao-worker", async () => {
 		mocks.orgCoder = { data: { baseUrl: "https://coder.test", workerUser: "ao-worker", tokenSet: true }, isLoading: false, isError: false };
 		const { onChange } = renderOptions({ github_repos: "[\"Alice\"]" }, projectRepos);
 		const notice = await screen.findByText("Your template also clones Alice. Untick to keep one copy.", shown);
@@ -318,12 +318,12 @@ describe("CoderTemplateOptions duplicate clone warning", () => {
 		expect(screen.queryByText(warning)).not.toBeInTheDocument();
 	});
 
-	it("says the session will not start when the project has a working folder and AO runs as ao-worker", async () => {
+	it("says the session will not start when the project has a working folder and Delegient runs as ao-worker", async () => {
 		mocks.workerWorkingFolder = true;
 		mocks.orgCoder = { data: { baseUrl: "https://coder.test", workerUser: "ao-worker", tokenSet: true }, isLoading: false, isError: false };
 		renderOptions({ github_repos: "[\"Alice\"]" }, projectRepos, "~/work/{repo}");
 		// This one means the session will fail to start, so it keeps the warning color.
-		expect((await screen.findByText("Your template also clones Alice into the working folder, so Orchestrator cannot start there. Untick it.", shown)).parentElement).toHaveClass("text-warning");
+		expect((await screen.findByText("Your template also clones Alice into the working folder, so Delegient cannot start there. Untick it.", shown)).parentElement).toHaveClass("text-warning");
 		expect(screen.queryByText(warning)).not.toBeInTheDocument();
 	});
 
@@ -337,7 +337,7 @@ describe("CoderTemplateOptions duplicate clone warning", () => {
 				</QueryClientProvider>,
 			);
 			expect(await screen.findByText("Your template also clones Alice. Untick to keep one copy.", shown)).toBeInTheDocument();
-			expect(screen.queryByText(/so Orchestrator cannot start there/)).not.toBeInTheDocument();
+			expect(screen.queryByText(/so Delegient cannot start there/)).not.toBeInTheDocument();
 			unmount();
 		}
 	});
@@ -428,7 +428,7 @@ describe("CoderTemplateOptions duplicate clone warning", () => {
 		mocks.orgCoder = { data: { baseUrl: "https://coder.test", workerUser: "ao-worker", tokenSet: true }, isLoading: false, isError: false };
 		const bothRepos = [...projectRepos, "https://github.com/11x-ai/bob-svc"];
 		renderOptions({ github_repos: "[\"Alice\",\"bob-svc\"]" }, bothRepos, "~/work/{repo}");
-		expect(await screen.findByText("Your template also clones Alice and Bob into the working folder, so Orchestrator cannot start there. Untick them.", shown)).toBeInTheDocument();
+		expect(await screen.findByText("Your template also clones Alice and Bob into the working folder, so Delegient cannot start there. Untick them.", shown)).toBeInTheDocument();
 	});
 
 	it("stays hidden until the connection's mode is known", async () => {

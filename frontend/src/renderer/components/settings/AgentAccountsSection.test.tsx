@@ -74,7 +74,7 @@ it("signs a signed-out saved account in again in its own folder", async () => {
 	await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("This account is b@example.com. Sign in again with that login."));
 });
 
-it("names Windows Developer Mode, not Orchestrator's, when Windows refused an account folder's links", async () => {
+it("names Windows Developer Mode, not Delegient's, when Windows refused an account folder's links", async () => {
 	postMock.mockImplementation(() => Promise.resolve({ error: { code: "AGENT_ACCOUNT_UNSHARED", message: "server text", details: { windowsDeveloperMode: true } } }));
 	const user = userEvent.setup();
 	renderPanel();
@@ -334,7 +334,7 @@ it("lists a login the CLI and a saved account share once", async () => {
 	expect(document.querySelector('[data-agent-account="device-claude"]')).not.toBeInTheDocument();
 	expect(screen.getAllByText("a@example.com")).toHaveLength(1);
 	expect(screen.queryByText("Claude Code CLI login")).not.toBeInTheDocument();
-	await waitFor(() => expect(within(row).getByText(/3K tokens in Orchestrator/)).toBeInTheDocument());
+	await waitFor(() => expect(within(row).getByText(/3K tokens in Delegient/)).toBeInTheDocument());
 	expect(within(row).getByRole("button", { name: "Remove account" })).toBeInTheDocument();
 	expect(within(row).queryByRole("button", { name: "Log out" })).not.toBeInTheDocument();
 });

@@ -264,7 +264,7 @@ describe("ArtifactCommentsWorkspace", () => {
 		port.close();
 	});
 
-	it("names a deleted account Former user and a nameless one Orchestrator user", async () => {
+	it("names a deleted account Former user and a nameless one Delegient user", async () => {
 		const base = thread();
 		const { port } = await ready(fakeClient(snapshot({ threads: [thread({
 			status: "resolved",
@@ -276,7 +276,7 @@ describe("ArtifactCommentsWorkspace", () => {
 		await userEvent.click(await within(popover).findByRole("button", { name: "Resolved (1)" }));
 		expect(within(popover).getByText("Resolved by Former user")).toBeInTheDocument();
 		expect(within(popover).getByText("Former user")).toBeInTheDocument();
-		expect(within(popover).getByText("Orchestrator user")).toBeInTheDocument();
+		expect(within(popover).getByText("Delegient user")).toBeInTheDocument();
 		port.close();
 	});
 

@@ -27,9 +27,9 @@ describe("AppLink", () => {
 		fireEvent.contextMenu(screen.getByRole("link"));
 		expect(open).not.toHaveBeenCalled();
 		expect(screen.getAllByRole("menuitem").map(item => item.textContent)).toEqual([
-			"Open in Orchestrator Browser", "Open in external browser", "Copy link",
+			"Open in Delegient Browser", "Open in external browser", "Copy link",
 		]);
-		await user.click(screen.getByRole("menuitem", { name: "Open in Orchestrator Browser" }));
+		await user.click(screen.getByRole("menuitem", { name: "Open in Delegient Browser" }));
 		expect(open).toHaveBeenCalledExactlyOnceWith(url);
 	});
 
@@ -39,7 +39,7 @@ describe("AppLink", () => {
 		fireEvent.click(screen.getByRole("link"));
 		expect(external).toHaveBeenCalledExactlyOnceWith(url);
 		fireEvent.contextMenu(screen.getByRole("link"));
-		expect(screen.getByRole("menuitem", { name: "Open in Orchestrator Browser" })).toHaveAttribute("aria-disabled", "true");
+		expect(screen.getByRole("menuitem", { name: "Open in Delegient Browser" })).toHaveAttribute("aria-disabled", "true");
 	});
 
 	it("sends system-browser links to the OS on every click and never to ao", async () => {
@@ -119,11 +119,11 @@ describe("AppLink", () => {
 
 		fireEvent.contextMenu(screen.getByRole("link", { name: "Report" }));
 		expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual([
-			"Open in Orchestrator Browser",
-			"Open in Orchestrator",
+			"Open in Delegient Browser",
+			"Open in Delegient",
 			"Copy link",
 		]);
-		await user.click(screen.getByRole("menuitem", { name: "Open in Orchestrator" }));
+		await user.click(screen.getByRole("menuitem", { name: "Open in Delegient" }));
 		expect(openFile).toHaveBeenCalledExactlyOnceWith(path);
 		expect(open).not.toHaveBeenCalled();
 	});

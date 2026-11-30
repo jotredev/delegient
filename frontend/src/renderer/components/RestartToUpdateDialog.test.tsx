@@ -76,7 +76,7 @@ it("shows what the build changes", async () => {
 		new Date(Date.UTC(2026, 8, 2, 17, 13)),
 	);
 	expect(screen.getByText(`Nightly 0.12.11 · ${expected}`)).toBeVisible();
-	expect(screen.queryByText(/Leave Orchestrator closed until it reopens/)).toBeNull();
+	expect(screen.queryByText(/Leave Delegient closed until it reopens/)).toBeNull();
 });
 
 it("shows stable notes without contributor handles and retains linked PR numbers", async () => {
@@ -172,7 +172,7 @@ it("links the generated nightly comparison without allowing arbitrary compare UR
 	expect(screen.queryByRole("link", { name: "another comparison" })).toBeNull();
 });
 
-it("opens release-note links in the system browser, never the Orchestrator Browser", async () => {
+it("opens release-note links in the system browser, never the Delegient Browser", async () => {
 	useUiStore.setState({ updateInstallPromptOpen: true });
 	const comparisonUrl = "https://github.com/Untrivial-ai/agent-orchestrator/compare/v0.14.10...v0.14.11-nightly.202611120300";
 	const commitUrl = "https://github.com/Untrivial-ai/agent-orchestrator/commit/4d7c9cf";
@@ -320,7 +320,7 @@ it("keeps notes and session risks visible, blocks duplicate submits and dismissa
 	expect(screen.queryByTestId("restart-to-update-dialog")).toBeNull();
 });
 
-it("shows an inline failure and retries by relaunching AO", async () => {
+it("shows an inline failure and retries by relaunching Delegient", async () => {
 	const install = deferredInstall();
 	updRelaunch.mockResolvedValue(undefined);
 	useUiStore.setState({ updateInstallPromptOpen: true });
@@ -328,16 +328,16 @@ it("shows an inline failure and retries by relaunching AO", async () => {
 	await screen.findByText("Safer updates");
 	await userEvent.click(screen.getByRole("button", { name: "Restart & install" }));
 	await act(async () => install.reject(new Error("Error invoking remote method 'updates:install': Error: Couldn't finish preparing the update. Retry to try again.")));
-	expect(screen.getByRole("alert")).toHaveTextContent("Orchestrator could not prepare the update. Please try again.");
+	expect(screen.getByRole("alert")).toHaveTextContent("Delegient could not prepare the update. Please try again.");
 	expect(screen.getByRole("alert")).toHaveTextContent("Couldn't finish preparing the update. Retry to try again.");
 	expect(screen.getByRole("alert")).not.toHaveTextContent("Error invoking remote method");
 	expect(screen.getByText("Safer updates")).toBeVisible();
 	expect(screen.getByRole("button", { name: "Cancel" })).toBeEnabled();
 	expect(screen.getByRole("button", { name: "Close" })).toBeEnabled();
 	expect(screen.queryByRole("progressbar")).toBeNull();
-	// The primary action becomes Relaunch AO, and retry restarts AO rather than
+	// The primary action becomes Relaunch Delegient, and retry restarts Delegient rather than
 	// re-invoking install() against a Squirrel that cannot be reset in-process.
-	await userEvent.click(screen.getByRole("button", { name: "Relaunch Orchestrator" }));
+	await userEvent.click(screen.getByRole("button", { name: "Relaunch Delegient" }));
 	expect(updRelaunch).toHaveBeenCalledTimes(1);
 	expect(updInstall).toHaveBeenCalledTimes(1);
 });
@@ -350,7 +350,7 @@ it("hides the install-on-quit line once preparation fails", async () => {
 	// Shown while nothing has failed: install-on-quit is still armed.
 	expect(screen.getByText(/installs on its own the next time you quit/)).toBeVisible();
 	await userEvent.click(screen.getByRole("button", { name: "Restart & install" }));
-	await act(async () => install.reject(new Error("Couldn't finish preparing the update. AO stayed open, so nothing changed. Retry to try again.")));
+	await act(async () => install.reject(new Error("Couldn't finish preparing the update. Delegient stayed open, so nothing changed. Retry to try again.")));
 	// The main process turned off install-on-quit on failure, so the promise is
 	// gone rather than contradicting the error.
 	expect(screen.getByRole("alert")).toBeVisible();
@@ -365,9 +365,9 @@ it.each(["before", "after"])("restores install confirmation when native readines
 	await userEvent.click(screen.getByRole("button", { name: "Restart & install" }));
 	const ready = () => act(() => updOnStatus.mock.calls[0][0]({ state: "downloaded", version: "1.2.3", staged: { version: "1.2.3", stagedAt: 1, escalated: false } }));
 	if (order === "before") ready();
-	await act(async () => install.reject(new Error("Couldn't finish preparing the update. Relaunch AO to try again.")));
+	await act(async () => install.reject(new Error("Couldn't finish preparing the update. Relaunch Delegient to try again.")));
 	if (order === "after") {
-		expect(screen.getByRole("button", { name: "Relaunch Orchestrator" })).toBeVisible();
+		expect(screen.getByRole("button", { name: "Relaunch Delegient" })).toBeVisible();
 		ready();
 	}
 	expect(screen.queryByRole("alert")).toBeNull();
@@ -430,7 +430,7 @@ it("keeps only the heading for overlong recovery details (#5755)", async () => {
 	await screen.findByText("v1.2.3");
 	await userEvent.click(screen.getByRole("button", { name: "Restart & install" }));
 	const alert = await screen.findByRole("alert");
-	expect(alert).toHaveTextContent("Orchestrator could not prepare the update. Please try again.");
+	expect(alert).toHaveTextContent("Delegient could not prepare the update. Please try again.");
 	expect(alert).not.toHaveTextContent(/Fix folder permissions/);
 	expect(alert.children).toHaveLength(1);
 });
@@ -444,7 +444,7 @@ it("keeps only the heading when the install rejects with an updater dump (#5755)
 	await screen.findByText("v1.2.3");
 	await userEvent.click(screen.getByRole("button", { name: "Restart & install" }));
 	const alert = await screen.findByRole("alert");
-	expect(alert).toHaveTextContent("Orchestrator could not prepare the update. Please try again.");
+	expect(alert).toHaveTextContent("Delegient could not prepare the update. Please try again.");
 	expect(alert).not.toHaveTextContent(/HttpError|set-cookie/);
 	expect(alert.children).toHaveLength(1);
 });

@@ -510,7 +510,7 @@ describe("BrowserPanel", () => {
 		};
 		window.ao!.browser.historySuggestions = vi.fn(async () => [
 			{ url: "https://github.com/openai", title: "OpenAI" },
-			{ url: "https://github.com/aoagents", title: "AO" },
+			{ url: "https://github.com/aoagents", title: "Delegient" },
 		]);
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
 		const input = screen.getByRole("textbox", { name: /browser url/i });
@@ -770,7 +770,7 @@ describe("BrowserPanel", () => {
 		expect(screen.queryByRole("button", { name: /open in system browser/i })).not.toBeInTheDocument();
 	});
 
-	it("opens and copies a remote preview at the address a browser outside AO can load", async () => {
+	it("opens and copies a remote preview at the address a browser outside Delegient can load", async () => {
 		const url = "https://ao-preview-0123456789abcdef0123456789abcdef.localhost:41000/dash?x=1#top";
 		const external = "http://ao-preview-0123456789abcdef0123456789abcdef.localhost:5000/dash?x=1#top";
 		hookState.navState = { ...hookState.navState, url };
@@ -1006,7 +1006,7 @@ describe("BrowserPanel", () => {
 		expect(screen.queryByText("report.pdf")).not.toBeInTheDocument();
 	});
 
-	it("keeps browser profiles inside the AO controls menu", async () => {
+	it("keeps browser profiles inside the Delegient controls menu", async () => {
 		window.ao!.browserProfiles.list = vi.fn(async () => ({
 			profiles: [
 				{
@@ -1218,7 +1218,7 @@ describe("BrowserPanel", () => {
 		expect(document.querySelector('[data-slot="tooltip-content"]')).toHaveTextContent("Browser controls");
 	});
 
-	it("uses the shared AO tooltip for browser controls", async () => {
+	it("uses the shared Delegient tooltip for browser controls", async () => {
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
 		const trigger = screen.getByRole("button", { name: "Browser controls" });
 
@@ -1286,7 +1286,7 @@ describe("BrowserPanel", () => {
 		expect(hookState.stop).toHaveBeenCalled();
 	});
 
-	it("uses shared AO tooltips for toolbar controls", async () => {
+	it("uses shared Delegient tooltips for toolbar controls", async () => {
 		hookState.navState = {
 			viewId: "42:sess-1",
 			url: "http://localhost:5173/",
@@ -1303,7 +1303,7 @@ describe("BrowserPanel", () => {
 		await waitFor(() => expect(document.querySelector('[data-slot="tooltip-content"]')).not.toBeNull());
 	});
 
-	it("uses shared AO tooltips while maximized", async () => {
+	it("uses shared Delegient tooltips while maximized", async () => {
 		hookState.navState = {
 			viewId: "42:sess-1",
 			url: "http://localhost:5173/",
@@ -1320,7 +1320,7 @@ describe("BrowserPanel", () => {
 		await waitFor(() => expect(document.querySelector('[data-slot="tooltip-content"]')).not.toBeNull());
 	});
 
-	it("keeps a shared AO tooltip trigger around a disabled toolbar button", () => {
+	it("keeps a shared Delegient tooltip trigger around a disabled toolbar button", () => {
 		// Disabled buttons never dispatch pointer/focus events natively, so the
 		// hover listener has to live on a wrapping span around the button rather
 		// than on the (potentially disabled) button itself.
@@ -1793,16 +1793,16 @@ describe("BrowserPanel", () => {
 		{
 			rejectionCode: "BROWSER_RUNTIME_TOKEN_REJECTED",
 			message:
-				"The Orchestrator daemon refused the browser runtime because another Orchestrator launch started it. Run `ao stop`, then reopen Orchestrator.",
+				"The Delegient daemon refused the browser runtime because another Delegient launch started it. Run `ao stop`, then reopen Delegient.",
 		},
 		{
 			rejectionCode: "BROWSER_RUNTIME_PROTOCOL_MISMATCH",
 			message:
-				"The Orchestrator daemon refused the browser runtime because it comes from a different Orchestrator version than this app. Run `ao stop`, then reopen Orchestrator.",
+				"The Delegient daemon refused the browser runtime because it comes from a different Delegient version than this app. Run `ao stop`, then reopen Delegient.",
 		},
 		// A malformed hello, a code this app doesn't know, or none: no cause is claimed.
-		{ rejectionCode: "BROWSER_RUNTIME_BAD_HELLO", message: "The Orchestrator daemon refused the browser runtime. Run `ao stop`, then reopen Orchestrator." },
-		{ rejectionCode: undefined, message: "The Orchestrator daemon refused the browser runtime. Run `ao stop`, then reopen Orchestrator." },
+		{ rejectionCode: "BROWSER_RUNTIME_BAD_HELLO", message: "The Delegient daemon refused the browser runtime. Run `ao stop`, then reopen Delegient." },
+		{ rejectionCode: undefined, message: "The Delegient daemon refused the browser runtime. Run `ao stop`, then reopen Delegient." },
 	])(
 		"says why the daemon refused the runtime ($rejectionCode), without a Reconnect that can't help (#6466)",
 		({ rejectionCode, message }) => {
@@ -2225,7 +2225,7 @@ describe("BrowserPanel", () => {
 	});
 
 	it("shows annotation send errors", async () => {
-		postMock.mockResolvedValue({ error: { message: "Orchestrator daemon is not ready." } });
+		postMock.mockResolvedValue({ error: { message: "Delegient daemon is not ready." } });
 		hookState.navState = { ...hookState.navState, url: "http://localhost:5173/" };
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
 
@@ -2233,12 +2233,12 @@ describe("BrowserPanel", () => {
 			annotationSubmitListeners.forEach((listener) => listener(annotationPayload("Make this button blue.")));
 		});
 
-		expect(await screen.findByText("Orchestrator daemon is not ready.")).toBeInTheDocument();
+		expect(await screen.findByText("Delegient daemon is not ready.")).toBeInTheDocument();
 	});
 
 	it("keeps a failed annotation queued so the user can retry it", async () => {
 		postMock
-			.mockResolvedValueOnce({ error: { message: "Orchestrator daemon is not ready." } })
+			.mockResolvedValueOnce({ error: { message: "Delegient daemon is not ready." } })
 			.mockResolvedValueOnce({ data: {} });
 		hookState.navState = { ...hookState.navState, url: "http://localhost:5173/" };
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
@@ -2249,7 +2249,7 @@ describe("BrowserPanel", () => {
 			);
 		});
 
-		expect(await screen.findByText("Orchestrator daemon is not ready.")).toBeInTheDocument();
+		expect(await screen.findByText("Delegient daemon is not ready.")).toBeInTheDocument();
 		expect(postMock).toHaveBeenCalledTimes(1);
 
 		await userEvent.click(screen.getByRole("button", { name: /retry annotation/i }));
@@ -2275,7 +2275,7 @@ describe("BrowserPanel", () => {
 		expect(screen.queryByText("Pick element")).not.toBeInTheDocument();
 	});
 
-	it("uses AO orange for the active annotation status dot", async () => {
+	it("uses Delegient orange for the active annotation status dot", async () => {
 		hookState.navState = { ...hookState.navState, url: "http://localhost:5173/" };
 		render(<BrowserPanel active onTogglePopOut={() => undefined} poppedOut={false} session={session} />);
 

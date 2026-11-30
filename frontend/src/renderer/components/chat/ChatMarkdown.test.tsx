@@ -150,7 +150,7 @@ describe("ChatMarkdown", () => {
 		expect(boxes).toHaveLength(2);
 		expect(boxes[0]!.checked).toBe(true);
 		expect(boxes[1]!.checked).toBe(false);
-		// Clicking must not imply AO can rewrite the agent's plan.
+		// Clicking must not imply Delegient can rewrite the agent's plan.
 		expect(boxes[0]!.readOnly).toBe(true);
 	});
 
@@ -195,7 +195,7 @@ describe("ChatMarkdown", () => {
 		expect(code).toHaveClass("text-markdown-code");
 	});
 
-	it("uses the AO logo colour for file paths and inline notation", () => {
+	it("uses the Delegient logo colour for file paths and inline notation", () => {
 		render(
 			<ChatMarkdown
 				text={"See `backend/internal/adapters/agent/` and then pass `--resume` to `ao`."}
@@ -325,7 +325,7 @@ describe("ChatMarkdown", () => {
 		expect(link.getAttribute("rel")).toContain("noreferrer");
 	});
 
-	it("routes a plain web-link click to the AO Browser handler", async () => {
+	it("routes a plain web-link click to the Delegient Browser handler", async () => {
 		const user = userEvent.setup();
 		const onLinkOpen = vi.fn();
 		const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
@@ -466,7 +466,7 @@ describe("ChatMarkdown", () => {
 		expect(screen.getByText("remote screenshot")).toHaveAttribute("title", expect.stringContaining("remote host"));
 	});
 
-	it("routes workspace file clicks to the AO Browser handler", async () => {
+	it("routes workspace file clicks to the Delegient Browser handler", async () => {
 		const user = userEvent.setup();
 		const onLinkOpen = vi.fn();
 		const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
@@ -479,7 +479,7 @@ describe("ChatMarkdown", () => {
 		openExternal.mockRestore();
 	});
 
-	it("routes a newly reported local file through AO even before Files has indexed it", async () => {
+	it("routes a newly reported local file through Delegient even before Files has indexed it", async () => {
 		const user = userEvent.setup();
 		const onLinkOpen = vi.fn();
 		const openExternal = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
@@ -504,7 +504,7 @@ describe("ChatMarkdown", () => {
 		const link = screen.getByRole("link", { name: "final report" });
 
 		fireEvent.contextMenu(link);
-		await user.click(await screen.findByRole("menuitem", { name: "Open in Orchestrator" }));
+		await user.click(await screen.findByRole("menuitem", { name: "Open in Delegient" }));
 
 		expect(onFileOpen).toHaveBeenCalledWith("reports/final.html");
 		expect(onLinkOpen).not.toHaveBeenCalled();

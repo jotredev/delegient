@@ -12,13 +12,13 @@ beforeEach(() => {
 	cloudSessions.current = [];
 });
 
-it("says a moved session continues in Orchestrator Cloud and opens it there", async () => {
+it("says a moved session continues in Delegient Cloud and opens it there", async () => {
 	cloudSessions.current = [{ id: "cloud-9", orgId: "org-1", projectId: "cloud-proj" }];
 	// Inside an archived card, whose own click opens the session here.
 	const openCard = vi.fn();
 	render(<div onClick={openCard}><MovedToCloudNote session={{ movedTo: { orgId: "org-1", sessionId: "cloud-9" } }} /></div>);
-	expect(screen.getByText("This session continues in Orchestrator Cloud, so it can't be restored here.")).toBeTruthy();
-	await userEvent.setup().click(screen.getByRole("button", { name: "Open in Orchestrator Cloud" }));
+	expect(screen.getByText("This session continues in Delegient Cloud, so it can't be restored here.")).toBeTruthy();
+	await userEvent.setup().click(screen.getByRole("button", { name: "Open in Delegient Cloud" }));
 	expect(navigate).toHaveBeenCalledWith("cloud-proj", "cloud-9");
 	expect(openCard).not.toHaveBeenCalled();
 });

@@ -118,7 +118,7 @@ describe("locale-store", () => {
 		expect(useLocaleStore.getState().locale).toBe("es");
 		expect(useLocaleStore.getState().loaded).toBe(true);
 		expect(appI18n.language).toBe("es");
-		expect(appI18n.t("firstRun.welcomeTitle")).toBe("Te damos la bienvenida a Orchestrator");
+		expect(appI18n.t("firstRun.welcomeTitle")).toBe("Te damos la bienvenida a Delegient");
 	});
 
 	it("keeps the current locale and exposes an error when persistence fails", async () => {

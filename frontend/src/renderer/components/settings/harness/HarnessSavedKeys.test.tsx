@@ -17,7 +17,7 @@ describe("HarnessSavedKeys", () => {
 		render(<HarnessSavedKeys agentId="amp" providerKeys={[ampKey, openAIKey, unsavedKey]} />);
 		expect(screen.getByText("API keys")).toBeVisible();
 		expect(screen.getByText("Amp API key")).toBeVisible();
-		expect(screen.getByText("Saved, ending abcd · Also set outside AO")).toBeVisible();
+		expect(screen.getByText("Saved, ending abcd · Also set outside Delegient")).toBeVisible();
 		expect(screen.queryByText("OpenAI API key")).toBeNull();
 		expect(screen.queryByText("Factory API key")).toBeNull();
 	});
@@ -41,7 +41,7 @@ describe("HarnessSavedKeys", () => {
 	});
 
 	// A harness that isn't installed has no sign-in panel, so its page is the
-	// only place to remove a key saved for it and withdraw AO's shared copy.
+	// only place to remove a key saved for it and withdraw Delegient's shared copy.
 	it("removes a saved key only after a second, confirming click", async () => {
 		const user = userEvent.setup();
 		const onProviderKeysChanged = vi.fn();
@@ -58,13 +58,13 @@ describe("HarnessSavedKeys", () => {
 		expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
 	});
 
-	it("warns when AO's copy is still in the user environment", async () => {
+	it("warns when Delegient's copy is still in the user environment", async () => {
 		const user = userEvent.setup();
 		vi.mocked(removeProviderKey).mockResolvedValue({ ...ampKey, configured: false, withdrawFailed: true });
 		render(<HarnessSavedKeys agentId="amp" providerKeys={[ampKey]} />);
 		await user.click(screen.getByRole("button", { name: "Remove" }));
 		await user.click(screen.getByRole("button", { name: "Confirm remove" }));
-		expect(await screen.findByText("Removed, but apps outside AO can still see this key until you log out.")).toBeVisible();
+		expect(await screen.findByText("Removed, but apps outside Delegient can still see this key until you log out.")).toBeVisible();
 	});
 
 	it("keeps the key and shows why when removal fails", async () => {

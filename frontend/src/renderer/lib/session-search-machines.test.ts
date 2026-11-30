@@ -271,7 +271,7 @@ describe("machinesNotSearched", () => {
 			{ label: "Quiet box", outcome: "search_off" },
 		])).toEqual([
 			"Laptop (offline)",
-			"Old desk (update AO there to search it)",
+			"Old desk (update Delegient there to search it)",
 			"Slow box (no answer within 6 s)",
 			"Quiet box (search is turned off there)",
 		]);

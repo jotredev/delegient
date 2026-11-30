@@ -168,14 +168,14 @@ it("keeps the agent here stopped while Cloud does not answer, and Try again fini
 
 it.each([
 	["the worktree cannot move", () => { daemon.preview = { error: { code: "MOVE_LFS", message: "The move includes Git LFS files, which cannot move yet." } }; }, "The move includes Git LFS files, which cannot move yet."],
-	["AO Cloud cannot start a session on a branch", () => { cloud.features = []; }, "Needs a newer Delegient Cloud."],
+	["Delegient Cloud cannot start a session on a branch", () => { cloud.features = []; }, "Needs a newer Delegient Cloud."],
 	["no Cloud project has the repository and it is not on GitHub", () => { daemon.repo = "https://gitlab.com/acme/app"; }, "Delegient Cloud has no project for this repository."],
-	["signed out of AO Cloud", () => { cloud.signedIn = false; }, "Sign in to Delegient Cloud to move this session."],
+	["signed out of Delegient Cloud", () => { cloud.signedIn = false; }, "Sign in to Delegient Cloud to move this session."],
 	["the project has no origin", () => { daemon.repo = ""; daemon.preview = { error: { code: "MOVE_NO_ORIGIN", message: "No origin." } }; }, "No origin."],
 	["a live Cloud session is on the branch", () => { cloud.sessions = [{ id: "cloud-1", projectId: "cloud-proj", branch: "feat/x", isTerminated: false, displayName: "Fix login" }]; }, "The Cloud session Fix login is already on feat/x. Archive it first."],
-	["the agent is not connected in AO Cloud", () => { cloud.connections = []; }, "Claude Code isn't connected in Delegient Cloud. Connect it in Settings, then move."],
+	["the agent is not connected in Delegient Cloud", () => { cloud.connections = []; }, "Claude Code isn't connected in Delegient Cloud. Connect it in Settings, then move."],
 	["the session is on the Cloud project's default branch", () => { cloud.projects = [{ id: "cloud-proj", displayName: "app", repositoryUrl: "https://github.com/Acme/App", defaultBranch: "feat/x" }]; }, "feat/x is the Cloud project's default branch. Only a session on its own branch can move."],
-	["the repository's default branch is unknown", () => { daemon.repo = "git@github.com:acme/other.git"; daemon.defaultBranch = "auto"; }, "Orchestrator can't tell the repository's default branch, so it can't create the Cloud project. Set the project's default branch in its settings, then move."],
+	["the repository's default branch is unknown", () => { daemon.repo = "git@github.com:acme/other.git"; daemon.defaultBranch = "auto"; }, "Delegient can't tell the repository's default branch, so it can't create the Cloud project. Set the project's default branch in its settings, then move."],
 ])("explains and disables Move when %s", async (_, setup, message) => {
 	setup();
 	renderDialog();
@@ -352,7 +352,7 @@ it("keeps recording the move on this computer when that last step fails", async 
 	renderDialog();
 	const user = userEvent.setup();
 	await user.click(await screen.findByRole("button", { name: "Move to Delegient Cloud" }));
-	expect(await screen.findByText(/Orchestrator keeps trying/)).toBeTruthy();
+	expect(await screen.findByText(/Delegient keeps trying/)).toBeTruthy();
 	expect(useUnfinishedMoveStore.getState().moves).toEqual([
 		expect.objectContaining({ kind: "complete", sessionId: "app-1", orgId: "org-1", cloudSessionId: "cloud-9" }),
 	]);
@@ -486,7 +486,7 @@ describe("moving a Cloud session to this computer", () => {
 			transcript: { bytes: 524288, subagents: 2 },
 		});
 		cloud.exportSessionMove.mockResolvedValue({
-			manifest: { sourceSessionId: "cloud-1", sourceLabel: "AO Cloud", repoKey: "github.com/acme/app", branch: "feat/login", tip, wip: true, harness: "claude-code" },
+			manifest: { sourceSessionId: "cloud-1", sourceLabel: "Delegient Cloud", repoKey: "github.com/acme/app", branch: "feat/login", tip, wip: true, harness: "claude-code" },
 			handoffNote: "moved",
 			transcript: { agentSessionId: "conv-1", projectDir: "/p", transcriptGzip: "H4sI" },
 		});
@@ -561,7 +561,7 @@ describe("moving a Cloud session to this computer", () => {
 		expect(daemon.postCalls.find((call) => call.path === "/api/v1/sessions/move/import")?.body).toMatchObject({ projectId: "app-new" });
 	});
 
-	it("explains and disables Move when AO Cloud cannot push a session's branch", async () => {
+	it("explains and disables Move when Delegient Cloud cannot push a session's branch", async () => {
 		cloud.features = [];
 		renderHere();
 		expect(await screen.findByText("Needs a newer Delegient Cloud.")).toBeTruthy();
@@ -571,11 +571,11 @@ describe("moving a Cloud session to this computer", () => {
 
 	it("says nothing moved when the clone fails", async () => {
 		daemon.targets = { data: { targets: [] } };
-		daemon.posts = { "/api/v1/projects/clone": { error: { code: "CLONE_EMPTY_REPOSITORY", message: "Orchestrator needs a repository with at least one commit." } } };
+		daemon.posts = { "/api/v1/projects/clone": { error: { code: "CLONE_EMPTY_REPOSITORY", message: "Delegient needs a repository with at least one commit." } } };
 		renderHere();
 		const user = userEvent.setup();
 		await user.click(await screen.findByRole("button", { name: "Move to this computer" }));
-		expect(await screen.findByText("Orchestrator needs a repository with at least one commit.")).toBeTruthy();
+		expect(await screen.findByText("Delegient needs a repository with at least one commit.")).toBeTruthy();
 		expect(screen.getByText("Clone acme/app into ~/ao/projects")).toBeTruthy();
 		expect(screen.getByText("Nothing moved. The session stays in Delegient Cloud as it was.")).toBeTruthy();
 		expect(cloud.exportSessionMove).not.toHaveBeenCalled();
@@ -625,7 +625,7 @@ describe("moving a Cloud session to this computer", () => {
 		renderHere();
 		const user = userEvent.setup();
 		await user.click(await screen.findByRole("button", { name: "Move to this computer" }));
-		expect(await screen.findByText(/Fix login runs on this computer\. .*Orchestrator keeps trying/)).toBeTruthy();
+		expect(await screen.findByText(/Fix login runs on this computer\. .*Delegient keeps trying/)).toBeTruthy();
 		expect(useUnfinishedMoveStore.getState().moves).toEqual([expect.objectContaining({ kind: "delete-cloud", orgId: "org-1", cloudSessionId: "cloud-1" })]);
 		await user.click(screen.getByRole("button", { name: "Open session" }));
 		expect(navigate).toHaveBeenCalledWith("app", "local-9");
@@ -665,7 +665,7 @@ describe("moving a Cloud session to this computer", () => {
 	});
 
 	it("names the branch Delegient Cloud may have pushed when its export timed out", async () => {
-		cloud.exportSessionMove.mockRejectedValue(new CloudCpError("AO Cloud started this move but did not finish it in time.", {
+		cloud.exportSessionMove.mockRejectedValue(new CloudCpError("Delegient Cloud started this move but did not finish it in time.", {
 			status: 504, code: "MOVE_EXPORT_TIMED_OUT", details: { moveId: "exp-1", branchMayBePushed: true },
 		}));
 		renderHere();
@@ -836,12 +836,12 @@ describe("moving a Cloud session to this computer", () => {
 		await user.click(await screen.findByRole("button", { name: "Move to this computer" }));
 		await waitFor(() => expect(navigate).toHaveBeenCalledWith("app", "local-9"));
 		expect(cloud.deleteSession).toHaveBeenCalledWith("org-1", "cloud-1", { moveId: "exp-1" });
-		expect(useUiStore.getState().globalToast?.body).toContain("The Cloud session was used again after the move, so Orchestrator kept it.");
+		expect(useUiStore.getState().globalToast?.body).toContain("The Cloud session was used again after the move, so Delegient kept it.");
 		expect(useUnfinishedMoveStore.getState().moves.filter((move) => move.kind === "delete-cloud")).toEqual([]);
 	});
 
 	it("says Cloud could not save the conversation, keeping its session and restarting the agent", async () => {
-		cloud.exportSessionMove.mockRejectedValue(new CloudCpError("The session's branch was pushed, but its latest conversation could not be saved to AO Cloud, so the move stopped. Try again.", {
+		cloud.exportSessionMove.mockRejectedValue(new CloudCpError("The session's branch was pushed, but its latest conversation could not be saved to Delegient Cloud, so the move stopped. Try again.", {
 			status: 409, code: "MOVE_TRANSCRIPT_NOT_CAPTURED",
 		}));
 		renderHere();
@@ -855,7 +855,7 @@ describe("moving a Cloud session to this computer", () => {
 
 	it("keeps the Cloud session when its export leaves out the conversation the preview listed", async () => {
 		cloud.exportSessionMove.mockResolvedValue({
-			manifest: { sourceSessionId: "cloud-1", sourceLabel: "AO Cloud", repoKey: "github.com/acme/app", branch: "feat/login", tip, wip: true, harness: "claude-code" },
+			manifest: { sourceSessionId: "cloud-1", sourceLabel: "Delegient Cloud", repoKey: "github.com/acme/app", branch: "feat/login", tip, wip: true, harness: "claude-code" },
 			handoffNote: "moved",
 		});
 		renderHere();

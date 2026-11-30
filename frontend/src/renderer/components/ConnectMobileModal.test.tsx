@@ -66,7 +66,7 @@ vi.mock("../lib/mobile-pairing-code", () => {
 		fetchPairingCode: vi.fn(async () => ({ code: `Next${++made}`, expiresAt: Date.now() + 600_000 })),
 	};
 });
-// An app with no AO sign-in pairs signed out; signing in to pair is covered in
+// An app with no Delegient sign-in pairs signed out; signing in to pair is covered in
 // settings/ConnectMobileContent.signin.test.tsx.
 vi.mock("../lib/cloud-session", () => ({
 	useCloudSession: () => ({ session: null, status: "unauthenticated", configured: false, signIn: () => undefined }),
@@ -338,7 +338,7 @@ test("does not tell LAN users to join the same Wi-Fi", async () => {
 	await waitFor(() => expect(qrPayload()).not.toBeNull());
 
 	expect(screen.queryByText(/same Wi-Fi/i)).not.toBeInTheDocument();
-	expect(screen.getByText("Scan with the Orchestrator mobile app")).toBeInTheDocument();
+	expect(screen.getByText("Scan with the Delegient mobile app")).toBeInTheDocument();
 });
 
 // Both stores are listed in step one now. The platform dropdown that used to
@@ -346,8 +346,8 @@ test("does not tell LAN users to join the same Wi-Fi", async () => {
 test("offers both store links without a platform choice", async () => {
 	renderMobileSettings();
 
-	expect(await screen.findByRole("button", { name: "Open Orchestrator on the App Store" })).toBeInTheDocument();
-	expect(screen.getByRole("button", { name: "Open Orchestrator on Google Play" })).toBeInTheDocument();
+	expect(await screen.findByRole("button", { name: "Open Delegient on the App Store" })).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Open Delegient on Google Play" })).toBeInTheDocument();
 	expect(screen.queryByRole("button", { name: "Get the app" })).not.toBeInTheDocument();
 });
 
@@ -356,8 +356,8 @@ test("offers both store links without a platform choice", async () => {
 test("shows the store links as one segmented control beside Get the app", async () => {
 	renderMobileSettings();
 
-	const ios = await screen.findByRole("button", { name: "Open Orchestrator on the App Store" });
-	const android = screen.getByRole("button", { name: "Open Orchestrator on Google Play" });
+	const ios = await screen.findByRole("button", { name: "Open Delegient on the App Store" });
+	const android = screen.getByRole("button", { name: "Open Delegient on Google Play" });
 	expect(ios.parentElement).toBe(android.parentElement);
 	expect(ios.parentElement).toHaveClass("bg-(--color-bg-settings-input)");
 	expect(ios.parentElement?.parentElement).toHaveTextContent("Get the app");
@@ -365,14 +365,14 @@ test("shows the store links as one segmented control beside Get the app", async 
 
 test("shows a square Google Play QR tooltip for Android", async () => {
 	renderMobileSettings();
-	await userEvent.hover(await screen.findByRole("button", { name: "Open Orchestrator on Google Play" }));
+	await userEvent.hover(await screen.findByRole("button", { name: "Open Delegient on Google Play" }));
 
 	expect(await screen.findByTestId("android-play-qr")).toHaveClass("p-2");
 });
 
 test("shows a QR-only App Store tooltip", async () => {
 	renderMobileSettings();
-	await userEvent.hover(await screen.findByRole("button", { name: "Open Orchestrator on the App Store" }));
+	await userEvent.hover(await screen.findByRole("button", { name: "Open Delegient on the App Store" }));
 
 	const tooltip = await screen.findByTestId("ios-store-qr");
 	expect(tooltip).not.toHaveTextContent("App Store");
@@ -1071,7 +1071,7 @@ test.each([undefined, "isolated_data_dir", "helper_missing"])("never falls back 
 	expect(screen.getByTestId("mobile-keep-awake")).toHaveTextContent("even with the lid closed");
 	if (lidReason === "isolated_data_dir") {
 		expect(screen.queryByRole("status")).not.toBeInTheDocument();
-		expect(screen.queryByText("Requires Orchestrator’s default data folder.")).not.toBeInTheDocument();
+		expect(screen.queryByText("Requires Delegient’s default data folder.")).not.toBeInTheDocument();
 		await userEvent.hover(screen.getByRole("button", { name: "About keeping this Mac awake" }));
 		expect(await screen.findByRole("tooltip")).toHaveTextContent("Closed-lid wakefulness is disabled for custom or isolated data directories.");
 	} else {
@@ -1113,7 +1113,7 @@ test.each([false, true])("shows helper upgrade recovery with lid preference %s",
 	const toggle = await screen.findByRole("switch", { name: "Keep this Mac awake" });
 	expect(toggle).toHaveAttribute("aria-checked", String(lidClosed));
 	expect(screen.getByText(/launchctl bootout gui\/\$\(id -u\)\/com\.aoagents\.mobile-wake/)).toHaveTextContent(
-		"turn closed-lid wake off in every Orchestrator instance and wait for recovery to finish",
+		"turn closed-lid wake off in every Delegient instance and wait for recovery to finish",
 	);
 	expect(screen.queryByText("Closed-lid keep awake is armed.")).not.toBeInTheDocument();
 });

@@ -132,11 +132,11 @@ describe("ShareArtifactButton on a cloud session's file", () => {
 		expect(popover.textContent).toContain("3 files this page uses weren't included, so the shared page won't show them. Videos can't be shared with a page yet.");
 	});
 
-	it("says a page's images were not included when Orchestrator Cloud cannot share them yet", async () => {
+	it("says a page's images were not included when Delegient Cloud cannot share them yet", async () => {
 		stub(inspection, links, { status: "published", replaced: false, share, pageFiles: { included: 0, skipped: 0, videos: 0, unsupported: true } });
 		const popover = await openPopover(cloudFile);
 		await within(popover).findByText("Published");
-		expect(popover.textContent).toContain("This page's images weren't included: Orchestrator Cloud can't share them with a page yet.");
+		expect(popover.textContent).toContain("This page's images weren't included: Delegient Cloud can't share them with a page yet.");
 	});
 
 	it("says nothing more when a page included every file it uses", async () => {

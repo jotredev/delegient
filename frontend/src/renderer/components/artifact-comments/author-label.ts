@@ -5,7 +5,7 @@ import type { ArtifactCommentAuthor } from "../../../shared/artifact-comments";
  * A commenter as the panel names them. The server fills the name; when it
  * is empty this follows the contract's rule (artifactCommentAuthorLabel) in
  * the app's language: "Former user" once the account is gone (id null, or a
- * resolver of null), otherwise "Orchestrator user".
+ * resolver of null), otherwise "Delegient user".
  */
 export function useArtifactCommentAuthorLabel(): (author: ArtifactCommentAuthor | null) => string {
 	const { t } = useTranslation();
