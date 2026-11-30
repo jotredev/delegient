@@ -1724,7 +1724,7 @@ describe("ChatWorkspace timeline", () => {
 		expect(document.querySelector("[data-turn-worked]")?.textContent).toMatch(/Worked for\s*20s/);
 	});
 
-	// A Cloud turn its session's end cut off (an orchestrator's ao kill, a
+	// A Cloud turn its session's end cut off (an orchestrator's delegient kill, a
 	// delete) was nobody's Stop: it says who ended the session, not "interrupted
 	// by you". A turn without that fact (a Stop, an older control plane) keeps
 	// the Stop's line.
@@ -3997,7 +3997,7 @@ describe("ChatWorkspace timeline", () => {
 		expect(screen.getByText("Queue a follow-up while Codex gets ready")).toBeInTheDocument();
 	});
 
-	// A worker started by `ao spawn` has no local echo or opening time in this
+	// A worker started by `delegient spawn` has no local echo or opening time in this
 	// renderer: the daemon's provisioning state and queued brief alone must read
 	// as starting, never as an empty chat whose controller stopped.
 	it("shows a CLI-spawned worker as starting from the daemon's state alone", () => {

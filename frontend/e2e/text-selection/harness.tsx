@@ -8,7 +8,7 @@ import "../../src/renderer/styles.css";
 createRoot(document.getElementById("root")!).render(
 	<>
 		<div data-testid="markdown">
-			<MarkdownFileView content={"# Notes\n\nRun ao session ls to list sessions.\n"} filePath="docs/notes.md" sessionId="demo" truncated={false} version={0} />
+			<MarkdownFileView content={"# Notes\n\nRun delegient session ls to list sessions.\n"} filePath="docs/notes.md" sessionId="demo" truncated={false} version={0} />
 		</div>
 		<p role="alert" className="text-xs text-error">Push rejected: branch demo/new-task-flake is protected.</p>
 	</>,

@@ -56,7 +56,7 @@ struct WakeEffects {
         guard count > 0 && count < 65536 else { return protected }
         var pids = [Int32](repeating: 0, count: Int(count) + 128)
         let actual = pids.withUnsafeMutableBytes { proc_listallpids($0.baseAddress, Int32($0.count)) }
-        let runtimes: Set<String> = ["ao", "ao-host", "tmux", "claude", "codex", "opencode", "node", "python", "python3", "deno", "bun", "pi"]
+        let runtimes: Set<String> = ["delegient", "delegient-host", "ao", "ao-host", "tmux", "claude", "codex", "opencode", "node", "python", "python3", "deno", "bun", "pi"]
         if actual > 0 {
             for pid in pids.prefix(min(Int(actual), pids.count)) {
                 guard let info = process(pid) else { continue }

@@ -53,7 +53,7 @@ function useDeviceSupportOn(enabled: boolean) {
 }
 
 /**
- * The session's lease, so an agent's `ao device open` shows up. Polled only
+ * The session's lease, so an agent's `delegient device open` shows up. Polled only
  * while device support is on: every 2 s while the Device tab is open or a
  * device is held, every 10 s otherwise, and every 30 s after a failure (each
  * failure is reported, so a dead daemon must not be hammered).
@@ -72,7 +72,7 @@ export function useSessionDevice(sessionId: string, enabled: boolean, watching =
  * The Device tab: set up the device tools, choose iOS or Android (or how to
  * install what one needs), pick a simulator or emulator, and watch and tap
  * the device the session holds. Agents open the same device
- * with `ao device open`; the lease poll picks it up.
+ * with `delegient device open`; the lease poll picks it up.
  */
 export function DevicePanel({ isActive, sessionId }: { isActive: boolean; sessionId: string }) {
 	const { t } = useTranslation();

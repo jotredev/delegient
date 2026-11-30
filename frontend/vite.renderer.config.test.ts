@@ -56,7 +56,7 @@ describe("packaged renderer CSP", () => {
 	});
 });
 
-describe("VITE_AO_TEAMS at build time", () => {
+describe("VITE_DELEGIENT_TEAMS at build time", () => {
 	afterEach(() => {
 		vi.unstubAllEnvs();
 		vi.resetModules();
@@ -72,14 +72,14 @@ describe("VITE_AO_TEAMS at build time", () => {
 		["off", "off"],
 	])("bakes %j into the renderer as %j", async (raw, baked) => {
 		vi.resetModules();
-		if (raw === undefined) vi.stubEnv("VITE_AO_TEAMS", undefined as unknown as string);
-		else vi.stubEnv("VITE_AO_TEAMS", raw);
-		expect((await loadConfig()).define?.["import.meta.env.VITE_AO_TEAMS"]).toBe(JSON.stringify(baked));
+		if (raw === undefined) vi.stubEnv("VITE_DELEGIENT_TEAMS", undefined as unknown as string);
+		else vi.stubEnv("VITE_DELEGIENT_TEAMS", raw);
+		expect((await loadConfig()).define?.["import.meta.env.VITE_DELEGIENT_TEAMS"]).toBe(JSON.stringify(baked));
 	});
 
 	it("stops the build on any other value", async () => {
 		vi.resetModules();
-		vi.stubEnv("VITE_AO_TEAMS", "true");
-		await expect(loadConfig()).rejects.toThrow(/VITE_AO_TEAMS must be "on" or "off"/);
+		vi.stubEnv("VITE_DELEGIENT_TEAMS", "true");
+		await expect(loadConfig()).rejects.toThrow(/VITE_DELEGIENT_TEAMS must be "on" or "off"/);
 	});
 });

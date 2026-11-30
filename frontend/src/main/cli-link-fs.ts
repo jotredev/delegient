@@ -89,7 +89,7 @@ export function nodeCliShadowIo(): CliShadowIo {
 				return null;
 			}
 		},
-		// A shell skips a directory named ao, though it passes an X_OK check.
+		// A shell skips a directory named delegient, though it passes an X_OK check.
 		async isExecutableFile(value) {
 			try {
 				return (await stat(value)).isFile() && (await io.canExecute(value));

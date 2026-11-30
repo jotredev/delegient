@@ -120,7 +120,7 @@ export interface ConversationUsageLimit {
 
 /**
  * Who ended a Cloud session whose end cut a turn off: its orchestrator (an
- * `ao kill`), an automation (its run's time limit or next run), the viewer,
+ * `delegient kill`), an automation (its run's time limit or next run), the viewer,
  * another person (with their name when the control plane sent it), or nobody
  * known (a system cleanup).
  */
@@ -550,7 +550,7 @@ export interface RenderRef {
 	heights?: Array<[number, number]>;
 }
 
-/** An HTML session artifact the agent reported with `ao report --artifact`, shown inline in its turn. */
+/** An HTML session artifact the agent reported with `delegient report --artifact`, shown inline in its turn. */
 export interface ArtifactRef {
 	/** Relative to the session's artifact directory, slash-separated. */
 	path: string;

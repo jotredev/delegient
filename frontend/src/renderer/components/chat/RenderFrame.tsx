@@ -453,7 +453,7 @@ export function RenderFrame(props: ({ render: RenderRef } | { artifact: Artifact
 	// The page on its own, as a tab opens it. A render opens from its render
 	// route, whose sandbox CSP keeps it off the daemon wherever it is opened.
 	// An HTML artifact opens from its preview origin, the same URL the
-	// Artifacts tab and `ao preview` open: the daemon serves the artifact-files
+	// Artifacts tab and `delegient preview` open: the daemon serves the artifact-files
 	// route the chat frames only to the app's own frames, and refuses a
 	// browser tab there (ORIGIN_FORBIDDEN). With no preview URL listed for it,
 	// the artifact does not open outside the chat.

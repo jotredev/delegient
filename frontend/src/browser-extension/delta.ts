@@ -1,4 +1,4 @@
-// Snapshot deltas for `ao browser snapshot --delta`, in the shape the CLI
+// Snapshot deltas for `delegient browser snapshot --delta`, in the shape the CLI
 // renders for AO's Browser panel: full, unchanged, or the changed refs plus
 // one contiguous replacement of tree lines.
 

@@ -1010,7 +1010,7 @@ function workerPreviewLines(session: WorkspaceSession | undefined, provider: str
 			"> yes, spawn all three",
 			"",
 			"Running 3 shell commands…",
-			'└ $ ao spawn --project ao-demo --name "new-task-flake" --agent codex --prompt',
+			'└ $ delegient spawn --project ao-demo --name "new-task-flake" --agent codex --prompt',
 			'  "Fix the flaky NewTaskDialog smoke test: submit is debounced 300ms while the',
 			'  e2e check asserts synchronously. Reproduce, fix, and push to update PR #324."',
 			"PASS 3 sessions spawned — board updated",
@@ -1019,9 +1019,9 @@ function workerPreviewLines(session: WorkspaceSession | undefined, provider: str
 	if (session?.id === "demo-review-stack") {
 		return [
 			'$ rg "previewUrl|Browser" frontend/src/renderer',
-			"frontend/src/renderer/components/SessionInspector.tsx: Browser tab selected after ao preview",
+			"frontend/src/renderer/components/SessionInspector.tsx: Browser tab selected after delegient preview",
 			"frontend/src/renderer/hooks/useBrowserView.ts: preview revision re-navigates the view",
-			"$ ao preview http://localhost:5173",
+			"$ delegient preview http://localhost:5173",
 			"DONE preview target set for demo-review-stack",
 			"$ npm --prefix frontend run typecheck",
 			"PASS TypeScript project references are clean",
@@ -1062,7 +1062,7 @@ function workerPreviewLines(session: WorkspaceSession | undefined, provider: str
 			"• Ran npm test -- NewTaskDialog",
 			"└ PASS 12 tests passed",
 			"",
-			"▲ ao send · CI failed on PR #324. The failing checks are e2e (NewTaskDialog",
+			"▲ delegient send · CI failed on PR #324. The failing checks are e2e (NewTaskDialog",
 			"  submits with Enter). Investigate and push a fix.",
 			"",
 			'• Ran rg -n "onKeyDown|Enter" src/components/NewTaskDialog.tsx',
@@ -1084,7 +1084,7 @@ function workerPreviewLines(session: WorkspaceSession | undefined, provider: str
 
 function reviewerPreviewLines(session: WorkspaceSession | undefined): string[] {
 	return [
-		"$ ao review submit --session " + (session?.id ?? "demo-session"),
+		"$ delegient review submit --session " + (session?.id ?? "demo-session"),
 		"Reviewing PR #319: browser preview rail renders inside AO",
 		"PASS implementation matches the requested README screenshot flow",
 		"Reviewing PR #320: stacked PR review rows",

@@ -9,15 +9,15 @@ The desktop app owns the local daemon. First quit completely and reopen Orchestr
 
 On macOS, closing the window or using **Quit / Cmd+Q** destroys the desktop window but leaves Orchestrator in the Dock and menu-bar tray. Its daemon and enabled mobile/remote access keep running while the Mac stays awake and reachable. Click the Dock icon or **Show Orchestrator** in the tray to reopen the window. Existing unsaved-draft warnings still apply; desktop browser previews and browser automation stop until the window reopens. Windows and Linux quit behavior is unchanged.
 
-If you use the optional CLI, `ao status` and `ao doctor` provide additional local diagnostics:
+If you use the optional CLI, `delegient status` and `delegient doctor` provide additional local diagnostics:
 
 ```bash
-ao status
-ao doctor
-ao doctor --json
+delegient status
+delegient doctor
+delegient doctor --json
 ```
 
-`ao doctor` checks the config, the data directory and database, and the daemon; Git, tmux on macOS/Linux, and which `ao` is on your `PATH`; each installed agent harness; and your GitHub and GitLab tokens. It exits non-zero when a check fails. It is not required for a normal desktop-only install. The `ao` command ships inside the app; see [where the `ao` command is](/installation#where-ao-is).
+`delegient doctor` checks the config, the data directory and database, and the daemon; Git, tmux on macOS/Linux, and which `delegient` is on your `PATH`; each installed agent harness; and your GitHub and GitLab tokens. It exits non-zero when a check fails. It is not required for a normal desktop-only install. The `delegient` command ships inside the app; see [where the `delegient` command is](/installation#where-ao-is).
 
 ## Desktop and daemon
 
@@ -105,7 +105,7 @@ To verify, relaunch Orchestrator from your usual launcher and run the first chec
 
 <Accordions>
 	<Accordion title="No agent harness is offered">
-		Open **Settings → Agents**, select the agent, and use **Install** or **Login**. From a terminal, sign in with the agent's own login command, then run `ao agent ls --refresh` to check again. The desktop daemon inherits a login-shell environment and reuses each provider's installed binary and authentication, so if a newly installed agent still isn't offered, quit and reopen Orchestrator.
+		Open **Settings → Agents**, select the agent, and use **Install** or **Login**. From a terminal, sign in with the agent's own login command, then run `delegient agent ls --refresh` to check again. The desktop daemon inherits a login-shell environment and reuses each provider's installed binary and authentication, so if a newly installed agent still isn't offered, quit and reopen Orchestrator.
 	</Accordion>
 	<Accordion title="Chat preflight fails">
 		Confirm the selected harness supports native Chat and its binary is authenticated. Chat support depends on the harness and installed version; see the [agent capability catalog](/plugins/agents#chat-versus-terminal-ui). Check **Settings → Agents** and provider version/permission requirements. Choose Terminal UI when the harness lacks Chat support or preflight cannot connect.
@@ -120,7 +120,7 @@ To verify, relaunch Orchestrator from your usual launcher and run the first chec
 		Status is derived from activity, termination, controller, and pull-request facts. A failed runtime probe is not treated as death. Reopen the session and inspect its Chat or terminal before killing it.
 	</Accordion>
 	<Accordion title="A session will not restore">
-		Use the desktop restore action or `ao session restore <session-id>`. Restore reuses the same session and worktree when the selected adapter supports recovery. Check that the harness remains installed and authenticated. For a stopped controller on a non-terminated session use `ao session resume-agent <id>` instead. A disabled interface switch can indicate unavailable native history, an unsupported direction, or pending recovery; inspect its reason before retrying.
+		Use the desktop restore action or `delegient session restore <session-id>`. Restore reuses the same session and worktree when the selected adapter supports recovery. Check that the harness remains installed and authenticated. For a stopped controller on a non-terminated session use `delegient session resume-agent <id>` instead. A disabled interface switch can indicate unavailable native history, an unsupported direction, or pending recovery; inspect its reason before retrying.
 	</Accordion>
 	<Accordion title="A session says its workspace no longer exists">
 		The Files pane stops refreshing that session after the daemon confirms its project folder is missing. Restore the folder, then use Retry in Files. Other sessions and hosts continue refreshing normally.
@@ -140,7 +140,7 @@ To verify, relaunch Orchestrator from your usual launcher and run the first chec
 		Run `gh auth status` and confirm the active account can access the repository. GitHub authentication is lazy so an auth failure does not need to block unrelated local session work. For GitLab check token/`glab` authentication and self-managed-host configuration in [SCM setup](/plugins/scm).
 	</Accordion>
 	<Accordion title="The agent opened a PR but Orchestrator did not link it">
-		Claim it from the session UI or, inside the worker, run `ao session claim-pr <pr-number-or-url>`; Orchestrator reads the worker from `DELEGIENT_SESSION_ID`. From another shell, use `ao session claim-pr <session-id> <pr-number-or-url>`.
+		Claim it from the session UI or, inside the worker, run `delegient session claim-pr <pr-number-or-url>`; Orchestrator reads the worker from `DELEGIENT_SESSION_ID`. From another shell, use `delegient session claim-pr <session-id> <pr-number-or-url>`.
 	</Accordion>
 	<Accordion title="CI or review data is delayed">
 		The SCM observer polls GitHub and respects rate limits and ETags. Check `gh auth status`, wait for another observation cycle, and open the pull request directly for full raw logs or comment bodies.
@@ -156,10 +156,10 @@ A failed external link preview shows the plain link. Orchestrator waits briefly 
 
 <Accordions>
 	<Accordion title="The Browser tab is blank">
-		Select a target explicitly with `ao preview <url>`, or use `ao preview start` when the worktree contains a valid `.delegient/launch.json`. Orchestrator does not auto-discover a preview for every new worker.
+		Select a target explicitly with `delegient preview <url>`, or use `delegient preview start` when the worktree contains a valid `.delegient/launch.json`. Orchestrator does not auto-discover a preview for every new worker.
 	</Accordion>
 	<Accordion title="A configured preview server will not start">
-		Run `ao preview start <configuration>` and inspect the returned error. Verify the command and working directory in the session's `.delegient/launch.json`, then run the same command in its worktree shell.
+		Run `delegient preview start <configuration>` and inspect the returned error. Verify the command and working directory in the session's `.delegient/launch.json`, then run the same command in its worktree shell.
 	</Accordion>
 	<Accordion title="Browser automation targets the wrong page">
 		Select the correct session and browser tab. Commands are authorized for the selected session. Temporary profiles are isolated; named profiles deliberately reuse saved browser state. Check the selected profile, and refresh snapshots after navigation. Keep the panel visible for screenshots/human pointer actions. Profile imports have platform-dependent cookie support; a missing login may require signing in again.
@@ -186,7 +186,7 @@ A failed external link preview shows the plain link. Orchestrator waits briefly 
 | --- | --- |
 | macOS Gatekeeper says the developer cannot be verified | Follow the Gatekeeper steps in [Common Installation Problems](/installation#common-installation-problems). |
 
-Open an issue in the [Orchestrator repository](https://github.com/Untrivial-ai/agent-orchestrator/issues). Include the desktop version, operating system, agent harness and interface mode, reproduction steps, and sanitized `ao doctor --json` output when the CLI is available. Never attach credentials, provider transcripts, or the entire `~/.delegient` directory.
+Open an issue in the [Orchestrator repository](https://github.com/Untrivial-ai/agent-orchestrator/issues). Include the desktop version, operating system, agent harness and interface mode, reproduction steps, and sanitized `delegient doctor --json` output when the CLI is available. Never attach credentials, provider transcripts, or the entire `~/.delegient` directory.
 
 Unreleased: **Settings → Report a problem** opens an agent to gather diagnostics and draft a report for your approval.
-If the daemon is down, the same action opens a terminal; you can also run `ao triage` directly.
+If the daemon is down, the same action opens a terminal; you can also run `delegient triage` directly.

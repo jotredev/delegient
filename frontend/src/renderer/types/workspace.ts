@@ -90,7 +90,7 @@ export type SessionArtifact = {
 	inlineUrl?: string;
 	size: number;
 	updatedAt: string;
-	/** Set on a file the agent registered with `ao artifact add`. */
+	/** Set on a file the agent registered with `delegient artifact add`. */
 	registered?: boolean;
 	/** The paths the artifact had before it was renamed, latest last. */
 	previousPaths?: string[];
@@ -261,12 +261,12 @@ export type WorkspaceSession = {
 	/** Raw agent lifecycle activity from the daemon. */
 	activity?: SessionActivity;
 	/**
-	 * Live preview target set by the daemon (via `ao preview`) and streamed over
+	 * Live preview target set by the daemon (via `delegient preview`) and streamed over
 	 * CDC. When non-empty, the browser panel opens and navigates here.
 	 */
 	previewUrl?: string;
 	/**
-	 * Monotonic counter the daemon bumps on every `ao preview` call (even when
+	 * Monotonic counter the daemon bumps on every `delegient preview` call (even when
 	 * previewUrl is unchanged), so the browser panel can re-navigate / refresh on
 	 * a repeated preview of the same target.
 	 */

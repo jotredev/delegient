@@ -75,7 +75,7 @@ async function prepareNativeDependencies(platform: NodeJS.Platform, arch: string
 }
 
 // Packager app name. It sets the bundle filename ("<name>.app"), which the
-// installed path, updater, and `ao start` keep using, so it is not the label
+// installed path, updater, and `delegient start` keep using, so it is not the label
 // people see in Finder.
 const PACKAGER_NAME = "Delegient";
 
@@ -426,7 +426,7 @@ const config: ForgeConfig = {
 			},
 			["darwin"],
 		),
-		// Linux fetch-and-run artifact for `ao start`: a single self-contained
+		// Linux fetch-and-run artifact for `delegient start`: a single self-contained
 		// AppImage the Go bootstrapper downloads and runs directly (see
 		// makers/maker-appimage.ts). The deb/rpm makers below stay for users who
 		// prefer a system package.
@@ -447,7 +447,7 @@ const config: ForgeConfig = {
 				options: {
 					// Must match packagerConfig.executableName, or the deb maker
 					// looks for the package name and fails with "could not find
-					// the Electron app binary". (The package name stays "agent-orchestrator".)
+					// the Electron app binary". (The package name is "delegient".)
 					bin: EXECUTABLE_NAME,
 					icon: "assets/icon.png",
 					categories: LINUX_DESKTOP_CATEGORIES,

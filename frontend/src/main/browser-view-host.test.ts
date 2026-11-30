@@ -4441,7 +4441,7 @@ describe("agent browser runtime", () => {
 		await host.execute("sess-1", "open", { url: "https://agent.example.test/" });
 		await invoke("browser:openTab", { viewId, url: "https://person.example.test/" });
 
-		// `ao preview` (or a link clicked in the terminal) loads into the tab in front.
+		// `delegient preview` (or a link clicked in the terminal) loads into the tab in front.
 		await invoke("browser:navigate", { viewId, url: "http://localhost:3000/", preview: true });
 
 		const tabs = (await host.execute("sess-1", "tabs")) as { activeTabId: string; panelTabId: string };
@@ -5514,7 +5514,7 @@ describe("agent browser runtime", () => {
 			expect(await previewOf("t2")).toBeUndefined();
 			await load("http://localhost:5173/");
 			await invoke("browser:selectTab", { viewId, tabId: "a1" });
-			// `ao preview clear`, with the agent's page in front.
+			// `delegient preview clear`, with the agent's page in front.
 			await invoke("browser:clear", viewId);
 			expect(views[2].webContents.getURL()).toBe("about:blank");
 			expect(views[0].webContents.getURL()).toBe("http://localhost:4001/");

@@ -192,13 +192,13 @@ function isFailedSpawnCommand(activity: ConversationActivity): boolean {
 	return activity.activityKind === "command" && activity.status === "failed" && runsAOSpawn(activity.detail?.command ?? activity.summary);
 }
 
-/** A failed `ao spawn` call that carries the daemon's reason, as {@link mergeFailedSpawns} leaves it. */
+/** A failed `delegient spawn` call that carries the daemon's reason, as {@link mergeFailedSpawns} leaves it. */
 export function isSpawnFailure(activity: ConversationActivity): boolean {
 	return isFailedSpawnCommand(activity) && Boolean(text(activity.detail?.error));
 }
 
 /**
- * A failed spawn whose own step says why: the daemon's record of it, or the `ao spawn`
+ * A failed spawn whose own step says why: the daemon's record of it, or the `delegient spawn`
  * call once it carries that record's reason. A failed call with no record beside it (an
  * older daemon, or the record landed in another run) has only its exit code to show.
  */
@@ -207,7 +207,7 @@ export function isFailedSpawn(activity: ConversationActivity): boolean {
 }
 
 /**
- * A spawn that failed reads as one step: its `ao spawn` call, carrying the reason
+ * A spawn that failed reads as one step: its `delegient spawn` call, carrying the reason
  * the daemon gave. The daemon's failed spawn record would repeat it as a row of
  * its own, and the call's exit code would count it again as "exited" beside the
  * "failed" record. A call starts before the daemon records how it ended, so each

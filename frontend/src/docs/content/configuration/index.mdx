@@ -12,13 +12,13 @@ The desktop app is the normal place to add projects and change settings. The CLI
 In the desktop app, choose **Add project** and select a local repository. From the CLI:
 
 ```bash
-ao project add --path /absolute/path/to/repo
+delegient project add --path /absolute/path/to/repo
 ```
 
 To set the default agents while registering the project:
 
 ```bash
-ao project add --path /absolute/path/to/repo \
+delegient project add --path /absolute/path/to/repo \
   --worker-agent codex \
   --orchestrator-agent claude-code
 ```
@@ -26,16 +26,16 @@ ao project add --path /absolute/path/to/repo \
 Orchestrator also supports workspace projects, which contain a root repository and direct child repositories:
 
 ```bash
-ao project add --path /absolute/path/to/workspace --as-workspace
+delegient project add --path /absolute/path/to/workspace --as-workspace
 ```
 
-Standalone workers support projectless work: `ao spawn --standalone --agent codex --name notes`. Existing Scratch projects also use Orchestrator-managed directories without branches or PR claims.
+Standalone workers support projectless work: `delegient spawn --standalone --agent codex --name notes`. Existing Scratch projects also use Orchestrator-managed directories without branches or PR claims.
 
 ## Inspect and update configuration
 
 ```bash
-ao project ls
-ao project get <project-id>
+delegient project ls
+delegient project get <project-id>
 ```
 
 Use Project Settings in the desktop app for interactive changes. The CLI's `set-config` flags change only the fields they name, while `--config-json` replaces the entire project config. Before using it, read [the CLI update warning](/configuration/projects#update-from-the-cli). The CLI ignores unknown JSON keys.
@@ -77,7 +77,7 @@ Every session commits to one interface at a time:
 
 Choose the default for new sessions in **Settings → General**. A choice made for a specific task takes precedence. If a requested interface is unavailable, Orchestrator uses Terminal UI as its compatibility fallback.
 
-Project `agentConfig.mode` selects a provider execution mode. It does not select Chat or Terminal UI. Choose the interface in the new-session flow or with `ao spawn --mode chat|tui`. Compatible Claude Code and Codex sessions can switch interfaces without changing the Orchestrator session or worktree.
+Project `agentConfig.mode` selects a provider execution mode. It does not select Chat or Terminal UI. Choose the interface in the new-session flow or with `delegient spawn --mode chat|tui`. Compatible Claude Code and Codex sessions can switch interfaces without changing the Orchestrator session or worktree.
 
 Manage recurring tasks in **Automations**, reusable project actions in **Cues**, installed provider readiness in **Settings → Agents**, and persistent profiles/imports in **Settings → Browser**. These features have their own settings/resources rather than legacy YAML keys.
 

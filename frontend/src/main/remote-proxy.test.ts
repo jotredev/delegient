@@ -397,7 +397,7 @@ describe("startRemoteProxy", () => {
 		});
 		expect(await request()).toBe("app conflict");
 		managed = true;
-		expect(await request()).toContain("ao preview start");
+		expect(await request()).toContain("delegient preview start");
 	});
 
 	it("serves its own preview origin locally and sends that hostname's other ports to the host", async () => {

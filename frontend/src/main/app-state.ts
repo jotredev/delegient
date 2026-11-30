@@ -4,7 +4,7 @@ import { type InstallSource, resolveInstallSource } from "../shared/install-envi
 
 /**
  * The marker the desktop app writes under ~/.delegient on every launch (spec §5).
- * It is the fast-path hint `ao start` reads to locate the installed bundle.
+ * It is the fast-path hint `delegient start` reads to locate the installed bundle.
  * The Go reader is backend/internal/cli/start.go `appState`; the JSON keys
  * below MUST match its struct tags exactly (camelCase).
  */
@@ -54,7 +54,7 @@ export interface WriteAppStateOptions {
 	version: string;
 	/**
 	 * How the app was installed, captured ONLY on first marker creation from
-	 * `ao start`'s --installed-via arg. Subsequent launches preserve the value
+	 * `delegient start`'s --installed-via arg. Subsequent launches preserve the value
 	 * already on disk. Defaults to "unknown" when absent on first creation.
 	 */
 	installedVia?: string;
@@ -90,7 +90,7 @@ async function readExisting(file: string): Promise<AppStateMarker | null> {
 /**
  * Atomic write: temp file in the same dir, then rename. Mirrors the daemon's
  * proven atomic write (backend/internal/runfile/runfile.go Write) so a
- * concurrent `ao start` reader never observes a partial file.
+ * concurrent `delegient start` reader never observes a partial file.
  */
 async function atomicWriteMarker(stateDir: string, marker: AppStateMarker): Promise<void> {
 	await mkdir(stateDir, { recursive: true, mode: 0o750 });
@@ -105,7 +105,7 @@ async function atomicWriteMarker(stateDir: string, marker: AppStateMarker): Prom
  * Write ~/.delegient/app-state.json. The app is the SOLE writer (invariant 3) and
  * writes on every launch. Mirrors the daemon's proven atomic write
  * (backend/internal/runfile/runfile.go Write): a temp file in the same dir
- * then an atomic rename, so a concurrent `ao start` reader never observes a
+ * then an atomic rename, so a concurrent `delegient start` reader never observes a
  * partial file.
  *
  * On first creation, installedAt and installSource are captured and then

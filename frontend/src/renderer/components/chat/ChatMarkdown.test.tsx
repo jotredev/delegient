@@ -198,13 +198,13 @@ describe("ChatMarkdown", () => {
 	it("uses the Delegient logo colour for file paths and inline notation", () => {
 		render(
 			<ChatMarkdown
-				text={"See `backend/internal/adapters/agent/` and then pass `--resume` to `ao`."}
+				text={"See `backend/internal/adapters/agent/` and then pass `--resume` to `delegient`."}
 			/>,
 		);
 
 		expect(screen.getByText("backend/internal/adapters/agent/")).toHaveClass("text-markdown-code");
 		expect(screen.getByText("--resume")).toHaveClass("text-markdown-code");
-		expect(screen.getByText("ao")).toHaveClass("text-markdown-code");
+		expect(screen.getByText("delegient")).toHaveClass("text-markdown-code");
 	});
 
 	it("recognizes standalone filenames and paths with line locations", () => {

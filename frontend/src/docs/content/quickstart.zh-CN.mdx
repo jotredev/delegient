@@ -89,10 +89,10 @@ Orchestrator 绝不会强制删除有未提交更改的工作树。当无法安�
 对于 Web 任务，在会话中启动应用，然后用可选的 CLI 选择它的 URL：
 
 ```bash
-ao preview http://127.0.0.1:5173
+delegient preview http://127.0.0.1:5173
 ```
 
-如果仓库包含 `.delegient/launch.json`，`ao preview start` 可以启动已配置的开发服务器。Browser 标签页随后会显示所选的目标。Orchestrator 不会仅仅因为存在 worker 就去猜测预览目标。
+如果仓库包含 `.delegient/launch.json`，`delegient preview start` 可以启动已配置的开发服务器。Browser 标签页随后会显示所选的目标。Orchestrator 不会仅仅因为存在 worker 就去猜测预览目标。
 
 <span id="try-switching-interfaces" />
 ## 试用界面切换
@@ -104,12 +104,12 @@ ao preview http://127.0.0.1:5173
 <span id="optional-cli" />
 ## 可选的 CLI
 
-CLI 是连接应用所管理的守护进程的轻量客户端。它适合脚本和以终端为主的工作流，但日常使用桌面应用时并不需要。应用自带 `ao`；Homebrew cask 会把它放进 `PATH`，其他情况下它的位置请参阅[安装](/installation#where-ao-is)。要让编程代理设置并操作 Orchestrator，请参阅[从你的编程代理使用 Orchestrator](/agent-setup)。
+CLI 是连接应用所管理的守护进程的轻量客户端。它适合脚本和以终端为主的工作流，但日常使用桌面应用时并不需要。应用自带 `delegient`；Homebrew cask 会把它放进 `PATH`，其他情况下它的位置请参阅[安装](/installation#where-ao-is)。要让编程代理设置并操作 Orchestrator，请参阅[从你的编程代理使用 Orchestrator](/agent-setup)。
 
 ```bash
-ao status
-ao session ls
-ao send --session <session-id> --message "Run the focused tests before you finish."
+delegient status
+delegient session ls
+delegient send --session <session-id> --message "Run the focused tests before you finish."
 ```
 
 在 **Settings → General** 中选择默认界面。项目的代理设置用于选择编程代理、模型、推理强度和提供方执行模式。它们不会设置全局默认使用 Chat 还是 Terminal UI。

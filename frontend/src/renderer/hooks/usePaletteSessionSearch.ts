@@ -36,7 +36,7 @@ const noRecents: SessionSearchResponse = {
 /**
  * One page of session-text search for the Cmd+K palette.
  *
- * It is the same endpoint `ao search` uses, so an operator typed into the
+ * It is the same endpoint `delegient search` uses, so an operator typed into the
  * palette behaves identically there. The palette asks for a short page: its
  * list is a launcher, not a reading surface.
  *

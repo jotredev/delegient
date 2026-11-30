@@ -12,12 +12,12 @@ Choose a project, open a new task, pick the worker agent at the top of the model
 ## Start sessions from the CLI
 
 ```bash
-ao spawn --project web --name issue-42 --issue 42 --mode chat
-ao spawn --project web --name issue-43 --issue 43 --mode tui
-ao spawn --project api --name auth-fix --prompt "Fix token refresh" --harness codex
+delegient spawn --project web --name issue-42 --issue 42 --mode chat
+delegient spawn --project web --name issue-43 --issue 43 --mode tui
+delegient spawn --project api --name auth-fix --prompt "Fix token refresh" --harness codex
 ```
 
-`ao spawn` accepts flags rather than positional issue identifiers. There is no current `ao batch-spawn`; invoke `ao spawn` once per task or let an orchestrator create workers.
+`delegient spawn` accepts flags rather than positional issue identifiers. There is no current `delegient batch-spawn`; invoke `delegient spawn` once per task or let an orchestrator create workers.
 
 ## What is isolated
 
@@ -39,17 +39,17 @@ For issue association, choose `--tracker-provider github|gitlab` when needed. Au
 ## Inspect and clean up
 
 ```bash
-ao session ls
-ao session ls --project web --json
-ao session get <session-id>
-ao session kill <session-id>
-ao session cleanup --dry-run
-ao session cleanup
+delegient session ls
+delegient session ls --project web --json
+delegient session get <session-id>
+delegient session kill <session-id>
+delegient session cleanup --dry-run
+delegient session cleanup
 ```
 
 Cleanup reclaims eligible workspaces for terminated sessions. Dirty registered worktrees are preserved and skipped.
 
-To check daemon health, use [`ao status`](/cli#ao-status). It does not list sessions.
+To check daemon health, use [`delegient status`](/cli#delegient-status). It does not list sessions.
 
 ## Follow the work
 

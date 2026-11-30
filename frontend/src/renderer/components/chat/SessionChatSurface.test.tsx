@@ -1358,7 +1358,7 @@ describe("SessionChatSurface link routing", () => {
 
 	it("never opens or reveals Browser from a finished agent reply's links, but a click still opens them", async () => {
 		// The app must not guess from reply text: agents open Browser explicitly
-		// with `ao preview` or `ao browser open`.
+		// with `delegient preview` or `delegient browser open`.
 		workspacePathsState.paths = ["test-ui.html"];
 		const user = userEvent.setup();
 		const localSession = { ...session, id: "session-reply-links" };

@@ -2277,7 +2277,7 @@ export function createBrowserViewHost(
         normalizedURL = normalized.href;
       }
       const entry = createTab(session, activate, syncNativeOnActivate);
-      // A tab the session's terminal opens (`ao preview`, a link clicked in
+      // A tab the session's terminal opens (`delegient preview`, a link clicked in
       // it) is the agent's from the start, before its page can open popups.
       if (preview) session.previewTabId = entry.tabId;
       if (preview || forAgent) session.agentTargetTabId = entry.tabId;
@@ -2294,7 +2294,7 @@ export function createBrowserViewHost(
         // rejecting afterward corrupted every caller that inferred "tab
         // exists" from "call succeeded": a dead localhost dev server (the
         // overwhelmingly common case for Recently Closed entries — that's
-        // what ao preview produces) left reopenClosedTab's cap-failure
+        // what delegient preview produces) left reopenClosedTab's cap-failure
         // rollback treating the failed load as "nothing happened," which
         // resurrected the entry and restored it, forever, on every retry,
         // while the tab it claimed didn't exist sat open with an error page.
@@ -3299,7 +3299,7 @@ export function createBrowserViewHost(
       );
     assertProfileStable(session);
     return withBrowserOperation(session, async () => {
-      // What the session's terminal opens (`ao preview`, a link clicked in
+      // What the session's terminal opens (`delegient preview`, a link clicked in
       // it) is the agent's tab: its next command acts there.
       if (!session.tabs.size) {
         const entry = await openTab(session, url, true, "opened", false, preview);
@@ -3376,7 +3376,7 @@ export function createBrowserViewHost(
     return announce(readNavState(entry));
   };
 
-  // clear resets the view to a blank page (`ao preview clear`). about:blank is
+  // clear resets the view to a blank page (`delegient preview clear`). about:blank is
   // loaded directly, bypassing the URL allowlist — it carries no content and
   // readNavState normalizes it back to an empty url so the panel shows its
   // empty state.
@@ -7468,7 +7468,7 @@ function normalizeAgentBrowserURL(input: string): string {
   ) {
     throw browserError(
       "INVALID_URL",
-      "ao browser open requires an explicit http(s) URL or hostname",
+      "delegient browser open requires an explicit http(s) URL or hostname",
     );
   }
   const normalized = normalizeBrowserURL(raw);

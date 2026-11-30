@@ -1793,16 +1793,16 @@ describe("BrowserPanel", () => {
 		{
 			rejectionCode: "BROWSER_RUNTIME_TOKEN_REJECTED",
 			message:
-				"The Delegient daemon refused the browser runtime because another Delegient launch started it. Run `ao stop`, then reopen Delegient.",
+				"The Delegient daemon refused the browser runtime because another Delegient launch started it. Run `delegient stop`, then reopen Delegient.",
 		},
 		{
 			rejectionCode: "BROWSER_RUNTIME_PROTOCOL_MISMATCH",
 			message:
-				"The Delegient daemon refused the browser runtime because it comes from a different Delegient version than this app. Run `ao stop`, then reopen Delegient.",
+				"The Delegient daemon refused the browser runtime because it comes from a different Delegient version than this app. Run `delegient stop`, then reopen Delegient.",
 		},
 		// A malformed hello, a code this app doesn't know, or none: no cause is claimed.
-		{ rejectionCode: "BROWSER_RUNTIME_BAD_HELLO", message: "The Delegient daemon refused the browser runtime. Run `ao stop`, then reopen Delegient." },
-		{ rejectionCode: undefined, message: "The Delegient daemon refused the browser runtime. Run `ao stop`, then reopen Delegient." },
+		{ rejectionCode: "BROWSER_RUNTIME_BAD_HELLO", message: "The Delegient daemon refused the browser runtime. Run `delegient stop`, then reopen Delegient." },
+		{ rejectionCode: undefined, message: "The Delegient daemon refused the browser runtime. Run `delegient stop`, then reopen Delegient." },
 	])(
 		"says why the daemon refused the runtime ($rejectionCode), without a Reconnect that can't help (#6466)",
 		({ rejectionCode, message }) => {

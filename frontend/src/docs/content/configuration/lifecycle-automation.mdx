@@ -24,12 +24,12 @@ Messages are signature-deduplicated, so an unchanged set of failures or comments
 Recurring **Automations** are separate from these event rules. In the sidebar, create an automation with a project, prompt, agent, role, time zone, and schedule. You can inspect its run history, edit it, pause or resume it, and delete it. The CLI supports the same saved definitions:
 
 ```bash
-ao automation create --project my-app --name "Daily checks" \
+delegient automation create --project my-app --name "Daily checks" \
   --prompt "Run the project checks and summarize failures" \
   --cron "0 9 * * *" --timezone UTC
-ao automation list --project my-app
-ao automation runs <automation-id>
-ao automation update <automation-id> --enabled=false
+delegient automation list --project my-app
+delegient automation runs <automation-id>
+delegient automation update <automation-id> --enabled=false
 ```
 
 Choose one schedule format: a five-field cron expression or an RRULE, a calendar recurrence rule. Set the time zone with an IANA name, such as `America/New_York`.
@@ -62,7 +62,7 @@ CLI/API clients can optionally set `templateId` / `useCase` on creation (CLI:
 `--template-id` / `--use-case`). These fields only record intent; they do not load
 a starter prompt. The caller still supplies the prompt and schedule. Omitted
 fields default to `custom` / `unknown`. Update purpose with
-`ao automation update <id> --use-case issue_triage`; template origin cannot be
+`delegient automation update <id> --use-case issue_triage`; template origin cannot be
 updated. See [product telemetry](https://github.com/OrchestratorInc/agent-orchestrator/blob/main/docs/telemetry.md#automation-usage-and-creation)
 for the allowed categories and privacy details.
 
@@ -94,7 +94,7 @@ Paired phones can receive push notifications when notifications are allowed on t
 Orchestrator does not currently configure Slack, Discord, webhook notifiers, per-reaction retry budgets, or automatic merge from project config. Merge explicitly from the desktop or with:
 
 ```bash
-ao pr merge <pr-number> --url <pr-url> --expected-head-sha <sha>
+delegient pr merge <pr-number> --url <pr-url> --expected-head-sha <sha>
 ```
 
 ## Reviews
@@ -102,7 +102,7 @@ ao pr merge <pr-number> --url <pr-url> --expected-head-sha <sha>
 Repository observation and Orchestrator reviewer agents are related but separate:
 
 - The GitHub/GitLab observer watches a claimed pull request or merge request and records CI, review, and merge data.
-- An Orchestrator review run starts a configured reviewer against a worker's pull request. Use **Reviews** in the desktop app or `ao review trigger`, `ao review ls`, and `ao review cancel`.
+- An Orchestrator review run starts a configured reviewer against a worker's pull request. Use **Reviews** in the desktop app or `delegient review trigger`, `delegient review ls`, and `delegient review cancel`.
 
 `autoReview` is a project default copied to new worker sessions. Each session also has its own toggle. Automatic review waits for an eligible pull-request revision and an idle worker. It does not merge the pull request or publish every workspace inspection as a review. See the [agent catalog](/plugins/agents) for reviewer support.
 

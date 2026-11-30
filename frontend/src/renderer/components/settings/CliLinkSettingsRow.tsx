@@ -34,7 +34,7 @@ function CliLinkSettingsRow() {
 			setError(next.ok ? null : next.message);
 		}).catch((cause: unknown) => {
 			setView(null);
-			setError(cause instanceof Error ? cause.message : "Could not inspect the global ao command.");
+			setError(cause instanceof Error ? cause.message : "Could not inspect the global delegient command.");
 		}).finally(() => setBusy(false));
 	};
 	const runAction = async (action: "link" | "unlink", target: string | null, confirmed: boolean) => {
@@ -49,7 +49,7 @@ function CliLinkSettingsRow() {
 			if (!result.ok) setError(result.message);
 		} catch (cause) {
 			await refresh();
-			setError(cause instanceof Error ? cause.message : "Could not update the global ao command.");
+			setError(cause instanceof Error ? cause.message : "Could not update the global delegient command.");
 		} finally {
 			setBusy(false);
 		}

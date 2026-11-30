@@ -224,7 +224,7 @@ export function useTerminateSession(options: TerminateSessionOptions = {}) {
 
 type CleanupFacts = Pick<WorkspaceSession, "id" | "isTerminated" | "workspaceCleanup" | "workspaceCleanupReportOnly">;
 
-// `ao session cleanup` and the daemon's background pass record what they find
+// `delegient session cleanup` and the daemon's background pass record what they find
 // on sessions nobody archived; only a cleanup an archive started is the app's
 // to report.
 function archiveCleanup(session: CleanupFacts | undefined): WorkspaceSession["workspaceCleanup"] {

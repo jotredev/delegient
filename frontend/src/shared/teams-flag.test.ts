@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { parseTeamsFlag } from "./teams-flag";
 
-describe("VITE_AO_TEAMS", () => {
+describe("VITE_DELEGIENT_TEAMS", () => {
 	it("is unset when absent or blank", () => {
 		expect(parseTeamsFlag(undefined)).toBe("");
 		expect(parseTeamsFlag("")).toBe("");
@@ -17,7 +17,7 @@ describe("VITE_AO_TEAMS", () => {
 
 	it("stops the build on anything else rather than guess", () => {
 		for (const raw of ["true", "1", "yes", "nightly", "of", "on,off"]) {
-			expect(() => parseTeamsFlag(raw)).toThrow(/VITE_AO_TEAMS must be "on" or "off"/);
+			expect(() => parseTeamsFlag(raw)).toThrow(/VITE_DELEGIENT_TEAMS must be "on" or "off"/);
 		}
 	});
 });

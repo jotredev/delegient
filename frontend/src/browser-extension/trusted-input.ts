@@ -179,7 +179,7 @@ export class TrustedInput {
 	private assertNoDialog(tabId: number): void {
 		const dialog = this.pendingDialogs.get(tabId);
 		if (dialog) {
-			throw new BridgeError("BROWSER_DIALOG_OPEN", `A ${dialog.type} dialog is open; answer it with \`ao browser dialog accept|dismiss\``);
+			throw new BridgeError("BROWSER_DIALOG_OPEN", `A ${dialog.type} dialog is open; answer it with \`delegient browser dialog accept|dismiss\``);
 		}
 	}
 

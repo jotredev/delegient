@@ -6,7 +6,7 @@ import path from "node:path";
  * normalizes against the same list (backend/internal/adapters/telemetry/
  * environment.go InstallSources); keep the two in step.
  *
- * - npm-bootstrap: `ao start` fetched and opened the app (--installed-via).
+ * - npm-bootstrap: `delegient start` fetched and opened the app (--installed-via).
  * - dmg / brew-cask / exe / appimage / deb / rpm: the desktop installer,
  *   detected from the running bundle.
  * - dev: an unpackaged build.

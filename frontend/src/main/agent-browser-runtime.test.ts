@@ -267,7 +267,7 @@ describe("agent-browser runtime lifecycle", () => {
 				expect(socketDir).toContain(path.join(dataDir, "r-"));
 				expect(socketDir).toMatch(/[\\/]s$/);
 			} else {
-				expect(socketDir).toMatch(/^\/tmp\/ao-br-/);
+				expect(socketDir).toMatch(/^\/tmp\/delegient-br-/);
 			}
 			expect(namespace).toMatch(/^ao-[0-9a-f]{4}-[0-9a-f]{12}$/);
 			const socketPath = agentBrowserSocketPath(socketDir, namespace);
@@ -599,18 +599,18 @@ describe("agent-browser runtime lifecycle", () => {
 				mkdir(foreignTarget, { recursive: true }),
 			]);
 			await Promise.all([
-				symlink(deadTarget, path.join(aliasRoot, "ao-br-101-aaaaaaaaaaaa"), "dir"),
-				symlink(liveTarget, path.join(aliasRoot, "ao-br-202-bbbbbbbbbbbb"), "dir"),
-				symlink(foreignTarget, path.join(aliasRoot, "ao-br-303-cccccccccccc"), "dir"),
-				symlink(deadTarget, path.join(aliasRoot, "ao-br-not-owned"), "dir"),
+				symlink(deadTarget, path.join(aliasRoot, "delegient-br-101-aaaaaaaaaaaa"), "dir"),
+				symlink(liveTarget, path.join(aliasRoot, "delegient-br-202-bbbbbbbbbbbb"), "dir"),
+				symlink(foreignTarget, path.join(aliasRoot, "delegient-br-303-cccccccccccc"), "dir"),
+				symlink(deadTarget, path.join(aliasRoot, "delegient-br-not-owned"), "dir"),
 			]);
 
 			await scavengeBrowserSocketAliases(dataDir, (pid) => pid === 202, undefined, aliasRoot);
 
 			expect((await readdir(aliasRoot)).sort()).toEqual([
-				"ao-br-202-bbbbbbbbbbbb",
-				"ao-br-303-cccccccccccc",
-				"ao-br-not-owned",
+				"delegient-br-202-bbbbbbbbbbbb",
+				"delegient-br-303-cccccccccccc",
+				"delegient-br-not-owned",
 			]);
 		} finally {
 			await Promise.all([

@@ -385,7 +385,7 @@ export const chatFixture: ConversationSnapshot = {
 			revision: 0,
 			activityKind: "approval",
 			status: "pending",
-			summary: "Run ao spawn --project agent-orchestrator-1 --name http-layer",
+			summary: "Run delegient spawn --project agent-orchestrator-1 --name http-layer",
 			requestId: "0",
 			// Exactly what the provider offered in the captured session: no decline,
 			// and one object-shaped decision carrying a policy amendment.
@@ -395,9 +395,9 @@ export const chatFixture: ConversationSnapshot = {
 				{ id: "cancel", label: "Cancel" },
 			],
 			detail: {
-				command: "ao spawn --project agent-orchestrator-1 --name http-layer --prompt '…'",
+				command: "delegient spawn --project agent-orchestrator-1 --name http-layer --prompt '…'",
 				rawCommand:
-					"/bin/zsh -lc \"ao spawn --project agent-orchestrator-1 --name http-layer --prompt '…'\"",
+					"/bin/zsh -lc \"delegient spawn --project agent-orchestrator-1 --name http-layer --prompt '…'\"",
 				cwd: "/Users/dhruv/.delegient/data/worktrees/agent-orchestrator-1/ao-14",
 				reason: "Delegate the conversation HTTP layer to a new worker",
 			},

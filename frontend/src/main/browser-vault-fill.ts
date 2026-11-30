@@ -30,7 +30,7 @@ export type FillTarget = {
    * without it, and refuse any page that is not on it.
    */
   approvedOrigin?: string;
-  /** `ao browser login <origin>`: the page must still be on this origin. */
+  /** `delegient browser login <origin>`: the page must still be on this origin. */
   requestedOrigin?: string;
 };
 

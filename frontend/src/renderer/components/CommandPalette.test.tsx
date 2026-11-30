@@ -1897,7 +1897,7 @@ describe("CommandPalette session-text search", () => {
 		expect(screen.getByText("Copy resume command")).toBeInTheDocument();
 		fireEvent.keyDown(input, { key: "Enter", metaKey: true });
 
-		await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith("ao session resume-agent w-fix"));
+		await waitFor(() => expect(writeTextMock).toHaveBeenCalledWith("delegient session resume-agent w-fix"));
 		expect(navigateMock).not.toHaveBeenCalled();
 	});
 

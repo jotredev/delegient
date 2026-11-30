@@ -13,13 +13,13 @@ In a Chat session, finished turns show **Fork** beside Copy and Roll back. Click
 - Other agents can be forked at their latest turn only.
 - Terminal sessions have no turn rows: choose **Fork session** from the session's menu (⋮ beside its name, or right-click it in the sidebar). They are forked at their current state.
 
-Every agent can be forked. An agent that can copy its own conversation gives the fork that copy. For one that can't, the fork starts a fresh agent and gives it the original's conversation as text: the turns AO recorded, the files that changed, the session's artifacts and, for a terminal session, the end of its screen. Long conversations are shortened to fit, keeping the latest turn whole, and the fork's agent can read the rest with `ao session history <original-id>`. These forks say **Conversation copied as text** in the inspector, and a new Chat fork says so above the composer until its first message.
+Every agent can be forked. An agent that can copy its own conversation gives the fork that copy. For one that can't, the fork starts a fresh agent and gives it the original's conversation as text: the turns AO recorded, the files that changed, the session's artifacts and, for a terminal session, the end of its screen. Long conversations are shortened to fit, keeping the latest turn whole, and the fork's agent can read the rest with `delegient session history <original-id>`. These forks say **Conversation copied as text** in the inspector, and a new Chat fork says so above the composer until its first message.
 
 From the CLI:
 
 ```bash
-ao session fork <session-id>           # fork at the latest finished turn
-ao session fork <session-id> --check   # only say whether it can be forked
+delegient session fork <session-id>           # fork at the latest finished turn
+delegient session fork <session-id> --check   # only say whether it can be forked
 ```
 
 When Fork is greyed out, its tooltip (on the turn's Fork button or on **Fork session** in the menu) says why: for example while the agent is still working, or for an orchestrator.
@@ -54,16 +54,16 @@ A standalone agent works in a plain folder with no git repository. Its forks wor
 
 ## The original's pull requests
 
-A fork never owns the original's pull requests. The inspector's **Forks** section shows them as read-only links, and the fork's agent is told not to push to them, comment on them, or review them. `ao review trigger` from the fork refuses a PR the original owns.
+A fork never owns the original's pull requests. The inspector's **Forks** section shows them as read-only links, and the fork's agent is told not to push to them, comment on them, or review them. `delegient review trigger` from the fork refuses a PR the original owns.
 
-If the fork's work should go in its own PR, ask its agent to open one from the fork's branch. If the fork becomes the main line, run `ao session claim-pr <pr>` in the fork. The PR moves to the fork and the original's agent is told.
+If the fork's work should go in its own PR, ask its agent to open one from the fork's branch. If the fork becomes the main line, run `delegient session claim-pr <pr>` in the fork. The PR moves to the fork and the original's agent is told.
 
 ## Bringing work back
 
 Nothing syncs between a fork and its original after the fork is made. To keep a fork's work:
 
 - **Merge the branch:** both worktrees share one repository, so ask the original's agent to merge the fork's branch. No push is needed.
-- **Read its history:** `ao session history <fork-id>` lets another agent read what the fork did.
+- **Read its history:** `delegient session history <fork-id>` lets another agent read what the fork did.
 
 The inspector's **Forks** section links a fork to its original, and an original to its forks.
 

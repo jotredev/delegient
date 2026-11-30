@@ -394,7 +394,7 @@ describe("Windows app labels", () => {
 		await windowsInstaller?.prepareConfig("x64");
 		expect(windowsInstaller?.config.productName).toBe(WINDOWS_DISPLAY_NAME);
 		expect(windowsInstaller?.config.appId).toBe("dev.delegient.desktop");
-		expect(appPackage.name).toBe("agent-orchestrator");
+		expect(appPackage.name).toBe("delegient");
 		expect(appPackage.productName).toBe("Delegient");
 		expect(config.packagerConfig?.executableName).toBe("delegient");
 		expect(config.packagerConfig?.name).toBe("Delegient");

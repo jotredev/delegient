@@ -486,7 +486,7 @@ describe("end-to-end against a real daemon server", () => {
 		});
 	});
 
-	// THE #367 SCENARIO: a standalone `ao daemon` is serving the port, but the
+	// THE #367 SCENARIO: a standalone `delegient daemon` is serving the port, but the
 	// run-file diverges — here it names a DEAD pid (e.g. a stale handshake from a
 	// crashed launch). Pre-fix this fell through to spawn() and the Go child
 	// refused with exit 1. Post-fix the port probe attaches instead.

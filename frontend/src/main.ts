@@ -602,10 +602,10 @@ const exitFeedbackFacts = createExitFeedbackFacts({
 	clearInterval: (handle) => clearInterval(handle as ReturnType<typeof setInterval>),
 });
 const exitFeedbackSender = createExitFeedbackSender({
-	host: import.meta.env.VITE_AO_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST,
-	projectKey: import.meta.env.VITE_AO_POSTHOG_KEY?.trim() || DEFAULT_POSTHOG_PROJECT_KEY,
+	host: import.meta.env.VITE_DELEGIENT_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST,
+	projectKey: import.meta.env.VITE_DELEGIENT_POSTHOG_KEY?.trim() || DEFAULT_POSTHOG_PROJECT_KEY,
 	fetch: (url, init) => fetch(url, init),
-	log: (message, error) => console.warn(`AO: ${message}`, error ?? ""),
+	log: (message, error) => console.warn(`Delegient: ${message}`, error ?? ""),
 });
 /** Usage analytics on for the renderer: the same conditions that hand out its PostHog bootstrap. */
 function exitFeedbackAnalyticsOn(): boolean {
@@ -647,7 +647,7 @@ const exitFeedbackGate = createExitFeedbackGate({
 	flush: (capMs) => exitFeedbackSender.flush(capMs),
 	setTimeout: (fn, ms) => setTimeout(fn, ms),
 	clearTimeout: (handle) => clearTimeout(handle as ReturnType<typeof setTimeout>),
-	log: (message, error) => console.warn(`AO: ${message}`, error ?? ""),
+	log: (message, error) => console.warn(`Delegient: ${message}`, error ?? ""),
 });
 let browserRuntimeLink: BrowserRuntimeLinkHandle | null = null;
 let browserRuntimeLinkIdentity: BrowserRuntimeIdentity | null = null;
@@ -772,7 +772,7 @@ function persistTerminalThemeHint(scheme: "light" | "dark"): void {
 		writeFileSync(temporary, `${scheme}\n`, { mode: 0o600 });
 		renameSync(temporary, target);
 	} catch (error) {
-		console.warn("AO: unable to persist terminal theme hint", error);
+		console.warn("Delegient: unable to persist terminal theme hint", error);
 	}
 }
 
@@ -1000,7 +1000,7 @@ const sideLaunchRecovery = new SideLaunchRecovery({
 	onRestore: (snapshot) => sideCloseRecovery.markRestoreAttempt(snapshot),
 	onRestoreAccepted: (snapshot) => { sideCloseRecovery.markRestoreAccepted(snapshot); sideLaunchState = sideCloseRecovery.state; sideCloseController.reconcile(); },
 	onSnapshot: rememberSideLaunchState,
-	onError: error => console.warn("AO: side chat recovery or capture failed", error),
+	onError: error => console.warn("Delegient: side chat recovery or capture failed", error),
 	onClaimed: () => { sideCloseController.setRecovery("restoring"); armSideStateBackstop(); },
 	onReady: () => {
 		sideCloseController.setRecovery("ready"); // gated until a post-ready capture is applied
@@ -1196,7 +1196,7 @@ async function createWindowInternal(): Promise<void> {
 		// deliberately short so the namespace/session suffix stays below macOS's
 		// 103-byte sockaddr_un limit; all AO state remains under ~/.delegient.
 		dataDir: path.join(os.homedir(), ".delegient", ...(app.isPackaged ? ["br"] : ["dev", "br"])),
-		log: (message) => console.log(`AO: ${message}`),
+		log: (message) => console.log(`Delegient: ${message}`),
 	});
 	await agentBrowserRuntime.prepare();
 	if (browserQuitRequested) {
@@ -1211,7 +1211,7 @@ async function createWindowInternal(): Promise<void> {
 		? (await readUiSettings(path.dirname(settingsRunFile)).catch(() => DEFAULT_UI_SETTINGS)).locale
 		: DEFAULT_UI_SETTINGS.locale;
 	await browserProfileStore.ensureDefaultProfile(defaultBrowserProfileName(profileLocale)).catch((error: unknown) => {
-		console.warn(`AO: could not create the default browser profile: ${(error as Error).message}`);
+		console.warn(`Delegient: could not create the default browser profile: ${(error as Error).message}`);
 	});
 	// In the background: this must never hold up the window.
 	void repairBrowserProfileCookies({
@@ -1389,7 +1389,7 @@ async function createWindowInternal(): Promise<void> {
 					const host = URL.canParse(details.url) ? new URL(details.url).host : details.url.slice(0, 80);
 					if (blockedPageHosts.size < 100 && !blockedPageHosts.has(host)) {
 						blockedPageHosts.add(host);
-						console.warn(`AO: blocked an agent page request to ${host}`);
+						console.warn(`Delegient: blocked an agent page request to ${host}`);
 					}
 				}
 				callback({ cancel: !allowed });
@@ -1626,7 +1626,7 @@ async function createWindowInternal(): Promise<void> {
 				composition.dispose();
 			})
 			.catch((error) => {
-				console.error("AO: window teardown failed:", error);
+				console.error("Delegient: window teardown failed:", error);
 			});
 		mainWindow = null;
 		// Drop any pending dock bounce with the window it was attached to: its
@@ -1763,7 +1763,7 @@ async function openFileInDefaultBrowser(filePath: string): Promise<void> {
 				}
 				return;
 			} catch (error) {
-				console.warn("AO: unable to launch the default browser; opening with the file's handler", error);
+				console.warn("Delegient: unable to launch the default browser; opening with the file's handler", error);
 			}
 		}
 	}
@@ -1882,7 +1882,7 @@ function ensureShellEnv(): Promise<void> {
 			shellEnvPromise = resolveShellEnvWithSpec(probe, runLoginShell).then((resolved) => {
 				cachedShellEnv = resolved;
 				if (!resolved) {
-					console.error("AO: could not read the login-shell environment; falling back to the process environment.");
+					console.error("Delegient: could not read the login-shell environment; falling back to the process environment.");
 				}
 			});
 			return shellEnvPromise;
@@ -1890,7 +1890,7 @@ function ensureShellEnv(): Promise<void> {
 		shellEnvPromise = resolveShellEnv(process.env, runLoginShell, configuredLoginShell).then((resolved) => {
 			cachedShellEnv = resolved;
 			if (!resolved) {
-				console.error("AO: could not read the login-shell environment; falling back to a static PATH floor.");
+				console.error("Delegient: could not read the login-shell environment; falling back to a static PATH floor.");
 			}
 		});
 	}
@@ -1933,7 +1933,7 @@ const browserRuntimeToken = (() => {
 	try {
 		return resolveBrowserRuntimeToken(desktopDataDir);
 	} catch (error) {
-		console.warn(`AO: browser runtime key unavailable (${String(error)}); using a per-launch token`);
+		console.warn(`Delegient: browser runtime key unavailable (${String(error)}); using a per-launch token`);
 		return randomBytes(32).toString("base64url");
 	}
 })();
@@ -1981,7 +1981,7 @@ function daemonEnv(forceKeep = keepDaemonAlive(process.env)): NodeJS.ProcessEnv 
 	// link from the daemon's own state (not this Electron process's env, which
 	// differs across launches). A keep-alive daemon is "persistent" (never
 	// re-linked, survives app quit); a normal app-owned daemon is "app";
-	// headless `ao start` sets none (stays unlinked, persistent by default).
+	// headless `delegient start` sets none (stays unlinked, persistent by default).
 	//
 	// DELEGIENT_APP_RUN_ID scopes temporary command/auth terminals to this app launch.
 	// User-opened shells remain attachable across launches while their PTYs live.
@@ -2106,14 +2106,14 @@ function daemonIdentityError(launch: DaemonLaunchSpec, probe: DaemonProbe): stri
  *
  * Called unconditionally on the spawn path (we always own that daemon).
  * Called on the attach path only when the daemon is app-owned (owner === "app");
- * headless `ao start` daemons stay unlinked so they remain persistent after
+ * headless `delegient start` daemons stay unlinked so they remain persistent after
  * app quit.
  */
 function supervisorPipeFromRunFile(rfp: string | null): string {
-	if (!rfp) return "\\\\.\\pipe\\ao-supervise";
+	if (!rfp) return "\\\\.\\pipe\\delegient-supervise";
 	const dir = path.basename(path.dirname(rfp));
-	if (dir === ".delegient" || dir === "." || dir === "") return "\\\\.\\pipe\\ao-supervise";
-	return "\\\\.\\pipe\\ao-supervise-" + dir.replace(/[^a-zA-Z0-9-]/g, "-");
+	if (dir === ".delegient" || dir === "." || dir === "") return "\\\\.\\pipe\\delegient-supervise";
+	return "\\\\.\\pipe\\delegient-supervise-" + dir.replace(/[^a-zA-Z0-9-]/g, "-");
 }
 
 function dropBrowserRuntimeLink(): void {
@@ -2143,7 +2143,7 @@ function reconnectBrowserRuntimeLink(): void {
 function establishBrowserRuntimeLink(): void {
 	const rfp = runFilePath();
 	if (!rfp) {
-		console.warn("AO: browser runtime link skipped; run-file path unavailable");
+		console.warn("Delegient: browser runtime link skipped; run-file path unavailable");
 		return;
 	}
 	let runInfo: ReturnType<typeof parseRunFile> = null;
@@ -2154,7 +2154,7 @@ function establishBrowserRuntimeLink(): void {
 	}
 	const address = runInfo?.browserRuntimeAddress;
 	if (!address) {
-		console.warn("AO: browser runtime link skipped; daemon did not publish an address");
+		console.warn("Delegient: browser runtime link skipped; daemon did not publish an address");
 		return;
 	}
 	const token = browserRuntimeToken;
@@ -2198,7 +2198,7 @@ function establishBrowserRuntimeLink(): void {
 			}
 			return host.execute(command.sessionId, command.action, command.args, signal);
 		},
-		log: (message) => console.log(`AO: ${message}`),
+		log: (message) => console.log(`Delegient: ${message}`),
 		onStateChange: publishBrowserRuntimeState,
 		onHandshakeRejected: handleBrowserRuntimeRejection,
 	});
@@ -2221,7 +2221,7 @@ function handleBrowserRuntimeRejection(reason: string): void {
 	});
 	if (decision.action === "wait") return;
 	browserRuntimeRecoveryAttempted = true;
-	console.warn(`AO: replacing an adopted daemon that refused this app's browser runtime (${decision.reason})`);
+	console.warn(`Delegient: replacing an adopted daemon that refused this app's browser runtime (${decision.reason})`);
 	disposeBrowserRuntimeLink();
 	setDaemonStatus({
 		state: "starting",
@@ -2292,7 +2292,7 @@ function establishBrowserStreamLink(): void {
 		token: browserRuntimeToken,
 		onControl: handleBrowserStreamControl,
 		onDisconnect: () => browserViewHost?.stopAllLiveStreams(),
-		log: (message) => console.log(`AO: ${message}`),
+		log: (message) => console.log(`Delegient: ${message}`),
 	});
 	browserStreamLinkIdentity = identity;
 }
@@ -2308,10 +2308,10 @@ function establishSupervisorLink(): void {
 	if (addr) {
 		supervisorLink?.dispose();
 		supervisorLink = connectSupervisor(addr, {
-			log: (msg) => console.log(`AO: ${msg}`),
+			log: (msg) => console.log(`Delegient: ${msg}`),
 		});
 	} else {
-		console.warn("AO: supervisor link skipped; run-file path unavailable");
+		console.warn("Delegient: supervisor link skipped; run-file path unavailable");
 	}
 }
 
@@ -2461,7 +2461,7 @@ async function repairDevAcpRuntime(): Promise<void> {
 	if (existsSync(adapter)) return;
 	const script = path.join(app.getAppPath(), "scripts", "build-acp-runtime.mjs");
 	if (!existsSync(script)) return;
-	console.warn(`[ao] ACP runtime missing at ${runtimeDir}; rebuilding`);
+	console.warn(`[delegient] ACP runtime missing at ${runtimeDir}; rebuilding`);
 	await new Promise<void>((resolve) => {
 		const child = spawn(process.execPath, [script], {
 			cwd: app.getAppPath(),
@@ -2469,13 +2469,13 @@ async function repairDevAcpRuntime(): Promise<void> {
 			stdio: "inherit",
 		});
 		child.once("error", (err) => {
-			console.error("[ao] ACP runtime rebuild failed to start:", err);
+			console.error("[delegient] ACP runtime rebuild failed to start:", err);
 			captureMainError({ category: "acp_runtime", reason: "rebuild", error: err });
 			resolve();
 		});
 		child.once("exit", (code) => {
 			if (code !== 0) {
-				console.error(`[ao] ACP runtime rebuild exited with ${code}`);
+				console.error(`[delegient] ACP runtime rebuild exited with ${code}`);
 				captureMainError({ category: "acp_runtime", reason: "rebuild", ...(typeof code === "number" ? { detail: `code:${code}` } : {}) });
 			}
 			resolve();
@@ -2587,7 +2587,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		} else {
 			setDaemonStatus(existing.status);
 			// Re-link the supervisor only when attaching to an app-owned daemon (one we
-			// previously spawned). Headless `ao start` daemons (owner unset) stay unlinked
+			// previously spawned). Headless `delegient start` daemons (owner unset) stay unlinked
 			// so they remain persistent after app quit.
 			if (shouldLinkOnAttach(existing.owner)) {
 				establishSupervisorLink();
@@ -2724,7 +2724,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 	// Declining to signal is otherwise silent, so say why a live process named by
 	// running.json is left alone (a hung daemon that is not replaced shows up here).
 	if (holder.pid === null && runFile && processAlive(runFile.pid)) {
-		console.warn(`AO: not stopping process ${runFile.pid} named by running.json: ${holder.reason}`);
+		console.warn(`Delegient: not stopping process ${runFile.pid} named by running.json: ${holder.reason}`);
 		lifecycleLog("daemon_port_holder_left_alone", { trigger, pid: runFile.pid, healthz: orphanProbe ? "answering" : "silent", reason: holder.reason });
 	}
 	const holderPid = holder.pid;
@@ -2849,7 +2849,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 			// Log redirect failed (e.g. ~/.delegient not creatable, permission denied):
 			// fall back to "ignore" so the daemon still runs, but warn — otherwise
 			// a long-lived keep-alive daemon would run with zero log output.
-			console.warn(`AO: keep-daemon log redirect failed; daemon will run with stdio disabled: ${logPath}`);
+			console.warn(`Delegient: keep-daemon log redirect failed; daemon will run with stdio disabled: ${logPath}`);
 			keepDaemonLogFd = undefined;
 			stdio = ["pipe", "ignore", "ignore"];
 		}
@@ -2908,7 +2908,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		child.stdin.on("error", () => undefined);
 		child.stdin.end(`${browserRuntimeToken}\n`);
 	} else {
-		console.warn("AO: browser runtime token handoff pipe was unavailable");
+		console.warn("Delegient: browser runtime token handoff pipe was unavailable");
 	}
 	if (keep) child.unref();
 	daemonProcess = child;
@@ -2954,11 +2954,11 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		// exits for any reason, the OS closes the fd and the daemon detects EOF,
 		// then self-stops after its ~5s grace period. The attach paths link only
 		// when the daemon is app-owned (see establishSupervisorLink +
-		// shouldLinkOnAttach); headless `ao start` daemons stay unlinked so they
+		// shouldLinkOnAttach); headless `delegient start` daemons stay unlinked so they
 		// remain persistent across app quit.
 		//
 		// DELEGIENT_KEEP_DAEMON opts out of the link entirely: the daemon is spawned but
-		// survives the window closing, stopping only on an explicit `ao stop`.
+		// survives the window closing, stopping only on an explicit `delegient stop`.
 		// Reuse the `keep` captured at spawn rather than re-reading process.env
 		// here: the flag is a property of this spawn, not a value that should be
 		// able to flip between spawn and port-confirmation. (The process.on("exit")
@@ -3344,7 +3344,7 @@ async function restartDaemon(): Promise<DaemonStatus> {
 	const child = daemonProcess;
 	lifecycleLog("daemon_restart_decision", { daemonPid: child?.pid ?? null, decision: "restart", cause: "user_requested" });
 	if (!child) return startDaemonForRestart();
-	await captureSideChatState().catch((error) => console.warn("AO: pre-restart side snapshot failed", error));
+	await captureSideChatState().catch((error) => console.warn("Delegient: pre-restart side snapshot failed", error));
 
 	const exited = new Promise<boolean>((resolve) => {
 		let settled = false;
@@ -3916,7 +3916,7 @@ async function flushDaemonUsage(): Promise<void> {
 		await fetch(`http://127.0.0.1:${daemonStatus.port}/internal/telemetry/usage-flush`, {
 			method: "POST", signal: AbortSignal.timeout(3000),
 		});
-	} catch (error) { console.warn("AO: usage telemetry flush failed", error); }
+	} catch (error) { console.warn("Delegient: usage telemetry flush failed", error); }
 }
 
 ipcMain.handle("telemetry:setAnalyticsOptOut", async (event, optedOut: unknown) => {
@@ -4275,7 +4275,7 @@ registerCloudArtifactIpc({
 	},
 });
 // Copies made for "Show in" pile up under ~/.delegient/cloud-artifacts; drop stale ones.
-void pruneCloudArtifactFolders().catch((error) => console.warn("AO: unable to prune old cloud artifact copies", error));
+void pruneCloudArtifactFolders().catch((error) => console.warn("Delegient: unable to prune old cloud artifact copies", error));
 
 // Share links: publishing reads the file and holds the token here, in the main
 // process; the renderer asks for it when the person presses Publish.
@@ -4674,7 +4674,7 @@ function bindArtifactSnapshotsToCloudAccount(userId: string | null): void {
 	artifactSnapshotsBound = true;
 	artifactSnapshotStore.bindCloudAccount(userId).catch((error) => {
 		// The old files stay on record as another account's, so the next sign-in, or the next launch, tries again.
-		console.warn("AO: could not delete the cached Cloud artifact previews", error);
+		console.warn("Delegient: could not delete the cached Cloud artifact previews", error);
 	});
 }
 
@@ -4709,7 +4709,7 @@ function notifyRenderersOfCloudSession(
 installCloudIPC(cloudDataDir, notifyRenderersOfCloudSession, async () => {
 	// Cloud artifact previews cached on disk go with the account, before the app can quit.
 	await artifactSnapshotStore.clearCloud().catch((error) => {
-		console.warn("AO: could not delete the cached Cloud artifact previews", error);
+		console.warn("Delegient: could not delete the cached Cloud artifact previews", error);
 	});
 	await telemetryIdentity.signOut();
 });
@@ -4808,7 +4808,7 @@ async function handleCloudDeepLinkAndFocus(url: string): Promise<void> {
 				await createWindow();
 			} catch (error) {
 				// With no shell to take it, the link opens in its own window.
-				console.error("AO: could not reopen the window for a shared artifact", error);
+				console.error("Delegient: could not reopen the window for a shared artifact", error);
 				openSharedArtifact(artifact);
 				return;
 			}
@@ -4957,9 +4957,9 @@ function initAutoUpdates(): void {
 	void ensureUpdatePrefs(stateDir).then(() => startAutoUpdates(stateDir));
 }
 
-// Resolve the bundle path `ao start` will later `open` and stat as a usable app.
+// Resolve the bundle path `delegient start` will later `open` and stat as a usable app.
 // On macOS process.execPath is .../Delegient.app/Contents/MacOS/<exe>;
-// the thing `ao start` opens is the enclosing `.app` directory, so walk up three
+// the thing `delegient start` opens is the enclosing `.app` directory, so walk up three
 // levels (MacOS -> Contents -> .app). app.getAppPath() is WRONG here: it returns
 // the app.asar archive path inside the bundle, not the bundle itself.
 // On win32/linux there is no .app wrapper, so record execPath; a richer
@@ -4971,7 +4971,7 @@ function resolveBundlePath(): string {
 	return process.execPath;
 }
 
-// `ao start` opens the app with `--installed-via=<value>` so the app can record
+// `delegient start` opens the app with `--installed-via=<value>` so the app can record
 // how it arrived on first marker creation. Parse it out of argv; absent => the
 // marker defaults installSource to "unknown".
 function parseInstalledVia(argv: string[]): string | undefined {
@@ -4979,7 +4979,7 @@ function parseInstalledVia(argv: string[]): string | undefined {
 	return flag ? flag.slice("--installed-via=".length) : undefined;
 }
 
-// Write ~/.delegient/app-state.json so `ao start`'s resolveApp() can find this bundle
+// Write ~/.delegient/app-state.json so `delegient start`'s resolveApp() can find this bundle
 // (spec §7.1). The app is the sole writer (invariant 3) and writes every launch.
 // A failure here must NOT block startup, so the caller wraps this in try/catch;
 // we still surface it via the log.
@@ -5328,7 +5328,7 @@ app.on("before-quit", (event) => {
 			// handler still clean up an app-owned daemon.
 			agentQuitCleanupPromise = shutdownDaemonForDesktopQuit()
 				.catch((error) => {
-					console.error("AO: daemon shutdown on desktop quit failed; quitting anyway", error);
+					console.error("Delegient: daemon shutdown on desktop quit failed; quitting anyway", error);
 				})
 				.then(() => {
 					agentQuitCleanupComplete = true;
@@ -5356,8 +5356,8 @@ app.on("before-quit", (event) => {
 						method: "POST", headers: { "content-type": "application/json" },
 						body: JSON.stringify({ appRunId }), signal: AbortSignal.timeout(3000),
 					});
-					if (!response.ok) console.warn("AO: side chat cleanup on quit failed", response.status);
-				} catch (error) { console.warn("AO: side chat cleanup on quit failed", error); }
+					if (!response.ok) console.warn("Delegient: side chat cleanup on quit failed", response.status);
+				} catch (error) { console.warn("Delegient: side chat cleanup on quit failed", error); }
 				sideLaunchState = undefined;
 			};
 			const cleanup = Promise.all([

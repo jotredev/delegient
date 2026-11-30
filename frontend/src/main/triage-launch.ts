@@ -19,7 +19,7 @@ function resolveTriageBinary(stateEnv: NodeJS.ProcessEnv): string {
 			}
 		} catch { /* Fall back to the bundled or dev binary. */ }
 	}
-	// Ignore shell expressions and PATH commands, which may resolve to a stale ao.
+	// Ignore shell expressions and PATH commands, which may resolve to a stale delegient.
 	const launch = resolveDaemonLaunch({ ...stateEnv, DELEGIENT_DAEMON_COMMAND: undefined }, app.isPackaged,
 		process.resourcesPath, app.getAppPath(), os.homedir(), process.platform);
 	if (!launch) throw new Error("The bundled binary is unavailable.");
@@ -27,7 +27,7 @@ function resolveTriageBinary(stateEnv: NodeJS.ProcessEnv): string {
 }
 
 // Linux terminals close when their command exits, which would take the issue
-// URL or failure ao triage prints last with them. Windows has -NoExit and macOS
+// URL or failure delegient triage prints last with them. Windows has -NoExit and macOS
 // Terminal keeps the window.
 const KEEP_WINDOW_OPEN = `"$@"; status=$?; printf '\\nPress Enter to close this window.'; read -r reply; exit "$status"`;
 

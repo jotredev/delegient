@@ -2176,7 +2176,7 @@ function StaticPreview({ url }: { url: string }) {
 								Demo app preview
 							</h1>
 							<p className="mt-1 text-control leading-row text-muted-foreground">
-								The worker exposed a local Vite app with <span className="font-mono">ao preview</span>.
+								The worker exposed a local Vite app with <span className="font-mono">delegient preview</span>.
 							</p>
 						</div>
 						<span className="rounded-md bg-success/15 px-2.5 py-1 text-caption font-semibold text-success">

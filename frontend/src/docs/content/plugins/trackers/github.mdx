@@ -14,7 +14,7 @@ For the desktop app, add `DELEGIENT_TRACKER_INTAKE=on` to the environment your l
 Then configure the project. These flags change only the intake settings and keep the rest of the project config.
 
 ```bash
-ao project set-config my-app \
+delegient project set-config my-app \
   --tracker-intake \
   --tracker-repo owner/repo \
   --tracker-assignee alice
@@ -35,11 +35,11 @@ For an explicit GitLab intake configuration, set `trackerIntake.provider` to `gi
 }
 ```
 
-This is a fragment to merge into the full configuration, not a replacement for it. Use `ao project get my-app --json` to inspect the stored configuration, keeping in mind that its output omits effort.
+This is a fragment to merge into the full configuration, not a replacement for it. Use `delegient project get my-app --json` to inspect the stored configuration, keeping in mind that its output omits effort.
 
 If `DELEGIENT_TRACKER_INTAKE` is unset, the project config is still stored and validated, but no sessions are spawned. The daemon logs a warning at startup naming how many projects have intake configured while the flag is off.
 
-For one GitLab issue without enabling intake, use `ao spawn --project my-app --name issue-42 --tracker-provider gitlab --issue 42`.
+For one GitLab issue without enabling intake, use `delegient spawn --project my-app --name issue-42 --tracker-provider gitlab --issue 42`.
 
 ## Current boundary
 

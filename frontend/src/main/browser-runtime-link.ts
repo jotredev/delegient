@@ -347,7 +347,7 @@ export function connectBrowserRuntime(
 				const reason = error ? `${error.code}: ${error.message}` : "no reason given";
 				log(
 					`browser-runtime-link: the Delegient daemon refused this app's browser runtime (${reason}); ` +
-						"run `ao stop`, then reopen Delegient.",
+						"run `delegient stop`, then reopen Delegient.",
 				);
 				setState({ ...REJECTED, rejectionCode: error?.code });
 				// A refused token cannot be retried into acceptance, so the caller may

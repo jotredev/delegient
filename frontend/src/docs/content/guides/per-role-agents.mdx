@@ -17,7 +17,7 @@ Role and interface are separate choices. Either role can start in structured Cha
 Open Project Settings in the desktop app and choose a coding agent for each role. The CLI can set these agents while registering a project:
 
 ```bash
-ao project add --path /absolute/path/to/repo \
+delegient project add --path /absolute/path/to/repo \
   --worker-agent codex \
   --orchestrator-agent claude-code
 ```
@@ -59,10 +59,10 @@ The Models tab also shows each model's context window in tokens when the harness
 The desktop provides dedicated new-session and orchestrator flows. From the CLI:
 
 ```bash
-ao spawn --project my-project --kind orchestrator \
+delegient spawn --project my-project --kind orchestrator \
   --name supervisor --mode chat
 
-ao spawn --project my-project --kind worker \
+delegient spawn --project my-project --kind worker \
   --name issue-42 --issue 42 --mode tui
 ```
 
@@ -93,5 +93,5 @@ Only agents that are installed and ready on that computer are offered, and Chat 
 Use `agentRules` and `agentRulesFile` for worker instructions. Use `orchestratorRules` and `orchestratorRulesFile` for supervision-specific guidance. These are stored in the typed project config and injected into the appropriate session role.
 
 <Callout type="info">
-	Orchestrator uses the provider CLI already installed and authenticated on your machine. Run `ao doctor` if a configured harness fails preflight.
+	Orchestrator uses the provider CLI already installed and authenticated on your machine. Run `delegient doctor` if a configured harness fails preflight.
 </Callout>

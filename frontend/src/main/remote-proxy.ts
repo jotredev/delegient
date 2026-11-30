@@ -624,7 +624,7 @@ export async function startRemoteProxy(entry: RemoteEntry, rendererOrigin = REND
 					return;
 				}
 				res.writeHead(409, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
-				res.end("<main style='font:16px system-ui;padding:24px'><h1>Remote preview needs a managed server</h1><p>Run <code>ao preview start</code> in this session on the host.</p></main>");
+				res.end("<main style='font:16px system-ui;padding:24px'><h1>Remote preview needs a managed server</h1><p>Run <code>delegient preview start</code> in this session on the host.</p></main>");
 			});
 			return;
 		}

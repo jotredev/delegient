@@ -1,5 +1,5 @@
 // AO Browser Bridge service worker. Connects to AO through Chrome native
-// messaging (`ao browser-host`), runs commands for consenting AO sessions in
+// messaging (`delegient browser-host`), runs commands for consenting AO sessions in
 // their own tab groups, and serves the popup and options pages.
 
 import { chromeApi, type ChromeApi, type Port } from "./chrome-api";
@@ -98,7 +98,7 @@ export class Bridge {
 			const reason = this.chrome.runtime.lastError?.message;
 			if (reason && !this.lastError) {
 				this.lastError = /not found|specified native messaging host/i.test(reason)
-					? { code: "HOST_NOT_INSTALLED", message: "Delegient is not set up for Chrome. Run `ao browser chrome setup`." }
+					? { code: "HOST_NOT_INSTALLED", message: "Delegient is not set up for Chrome. Run `delegient browser chrome setup`." }
 					: { code: "HOST_DISCONNECTED", message: reason };
 			}
 			this.port = undefined;

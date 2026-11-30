@@ -1,5 +1,5 @@
 // Key presses for trusted input (CDP Input.dispatchKeyEvent). Accepts the same
-// names and chords as `ao browser press`: "Enter", "ArrowDown", "Control+A".
+// names and chords as `delegient browser press`: "Enter", "ArrowDown", "Control+A".
 
 import { BridgeError } from "./protocol";
 

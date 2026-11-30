@@ -19,9 +19,9 @@ Orchestrator compares the check list with the previous one. It does not resend a
 PRs created by a session are discovered and associated through normal observation. To attach an existing PR explicitly:
 
 ```bash
-ao session claim-pr <pr-number-or-url>
+delegient session claim-pr <pr-number-or-url>
 # From outside the worker, target it explicitly:
-ao session claim-pr <session-id> <pr-number-or-url>
+delegient session claim-pr <session-id> <pr-number-or-url>
 ```
 
 Inside a worker, the one-argument form uses `DELEGIENT_SESSION_ID` automatically.
@@ -29,7 +29,7 @@ Inside a worker, the one-argument form uses `DELEGIENT_SESSION_ID` automatically
 Or claim it while creating a session:
 
 ```bash
-ao spawn --project my-project --name fix-pr-42 \
+delegient spawn --project my-project --name fix-pr-42 \
   --claim-pr 42 --mode chat
 ```
 
@@ -37,7 +37,7 @@ Use `--no-takeover` if the operation should fail when another active session alr
 
 Claiming records ownership, but does not check out the PR branch. Prepare the matching workspace before asking the worker to make a fix.
 
-`ao report` sends a worker update to an existing orchestrator. It does not claim PR ownership.
+`delegient report` sends a worker update to an existing orchestrator. It does not claim PR ownership.
 
 ## What the agent receives
 
@@ -53,4 +53,4 @@ Open the session inspector to see the PR, CI state, and failing-check links. The
 - CI messages are built in. You cannot configure them through a `reactions:` YAML block or set a retry budget. See [Automation reference](/configuration/lifecycle-automation) for current behavior.
 - Orchestrator uses the pull-request status reported by the repository host for draft and required-check status.
 
-If automatic delivery is unavailable, open the owning Chat or Terminal UI session and send a follow-up directly with the desktop composer or `ao send`.
+If automatic delivery is unavailable, open the owning Chat or Terminal UI session and send a follow-up directly with the desktop composer or `delegient send`.

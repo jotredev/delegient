@@ -89,10 +89,10 @@ Orchestrator は、未コミットの変更があるワークツリーを強制�
 Web のタスクでは、セッションの中でアプリを起動し、任意の CLI でその URL を選択します。
 
 ```bash
-ao preview http://127.0.0.1:5173
+delegient preview http://127.0.0.1:5173
 ```
 
-リポジトリに `.delegient/launch.json` がある場合は、`ao preview start` で設定済みの開発サーバーを起動できます。Browser タブには、選択した対象が表示されます。ワーカーがあるというだけで、Orchestrator がプレビューの対象を推測することはありません。
+リポジトリに `.delegient/launch.json` がある場合は、`delegient preview start` で設定済みの開発サーバーを起動できます。Browser タブには、選択した対象が表示されます。ワーカーがあるというだけで、Orchestrator がプレビューの対象を推測することはありません。
 
 <span id="try-switching-interfaces" />
 ## インターフェースの切り替えを試す
@@ -104,12 +104,12 @@ ao preview http://127.0.0.1:5173
 <span id="optional-cli" />
 ## 任意の CLI
 
-CLI は、アプリが管理するデーモンに接続する薄いクライアントです。スクリプトやターミナル中心の作業に便利ですが、通常のデスクトップでの利用には必要ありません。`ao` はアプリに同梱されています。Homebrew cask を使うと `PATH` に追加され、それ以外の場合の場所は[インストール](/installation#where-ao-is)に記載しています。コーディングエージェントに Orchestrator のセットアップと操作を任せるには、[コーディングエージェントから Orchestrator を使う](/agent-setup)を参照してください。
+CLI は、アプリが管理するデーモンに接続する薄いクライアントです。スクリプトやターミナル中心の作業に便利ですが、通常のデスクトップでの利用には必要ありません。`delegient` はアプリに同梱されています。Homebrew cask を使うと `PATH` に追加され、それ以外の場合の場所は[インストール](/installation#where-ao-is)に記載しています。コーディングエージェントに Orchestrator のセットアップと操作を任せるには、[コーディングエージェントから Orchestrator を使う](/agent-setup)を参照してください。
 
 ```bash
-ao status
-ao session ls
-ao send --session <session-id> --message "Run the focused tests before you finish."
+delegient status
+delegient session ls
+delegient send --session <session-id> --message "Run the focused tests before you finish."
 ```
 
 既定のインターフェースは **Settings → General** で選びます。プロジェクトのエージェント設定では、コーディングエージェント、モデル、推論の強さ、プロバイダーの実行モードを選びます。全体の既定を Chat と Terminal UI のどちらにするかは、ここでは設定しません。
