@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -40,7 +39,6 @@ func TestBugTriageEmbeddedCopyMatchesCanonicalToPreventDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	canonical = []byte(strings.ReplaceAll(strings.ReplaceAll(string(canonical), "AO_", "DELEGIENT_"), ".ao", ".delegient"))
 	if !bytes.Equal(canonical, BugTriageSkill()) {
 		t.Fatal("embedded bug-triage skill differs from canonical skill")
 	}

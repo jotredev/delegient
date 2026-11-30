@@ -317,7 +317,9 @@ func Run(buildVersion string) (retErr error) {
 	legacyStateDir := filepath.Join(homeDir, ".ao")
 	delegientStateDir := filepath.Join(homeDir, ".delegient")
 	if err := store.RewriteLegacyPaths(context.Background(), cfg.DataDir, []string{cfg.StateDir, delegientStateDir}, legacyStateDir, delegientStateDir); err != nil {
-		return fmt.Errorf("migrate stored state paths: %w", err)
+		// Best effort: the marker is only written on success, so a failed
+		// migration retries on the next start instead of blocking the daemon.
+		slog.Warn("migrate legacy ~/.ao state paths", "err", err)
 	}
 	if _, err := store.RequeueClaimedReports(context.Background()); err != nil {
 		return fmt.Errorf("recover report delivery claims: %w", err)
