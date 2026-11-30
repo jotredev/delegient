@@ -1268,13 +1268,13 @@ type BrowserStatusQuery struct {
 
 // BrowserCapabilityHeader proves that the caller owns the target session.
 type BrowserCapabilityHeader struct {
-	Capability string `header:"X-Delegient-Browser-Capability" description:"Opaque browser capability injected into the owning Delegient worker."`
+	Capability string `header:"X-AO-Browser-Capability" description:"Opaque browser capability injected into the owning Delegient worker."`
 }
 
 // PreviewCapabilityHeader lets a session-scoped user shell manage only its
 // own preview server, without granting browser automation access.
 type PreviewCapabilityHeader struct {
-	Capability string `header:"X-Delegient-Preview-Capability" description:"Opaque preview-only capability injected into a session-scoped user shell."`
+	Capability string `header:"X-AO-Preview-Capability" description:"Opaque preview-only capability injected into a session-scoped user shell."`
 }
 
 // BrowserStatusResponse reports whether the desktop-owned browser transport is

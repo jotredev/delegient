@@ -104,7 +104,7 @@ func TestDevicesAPI_LeaseAndStreamProxy(t *testing.T) {
 		req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
 		req.Header.Set("Cookie", "ao_conn=host-password")
 		if capability != "" {
-			req.Header.Set("X-Delegient-Browser-Capability", capability)
+			req.Header.Set("X-AO-Browser-Capability", capability)
 		}
 		res, err := http.DefaultClient.Do(req)
 		if err != nil {
@@ -234,7 +234,7 @@ func TestDevicesAPI_StreamRepeatsOnlyForBrowsers(t *testing.T) {
 	t.Cleanup(srv.Close)
 	open, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/sessions/ao-1/device/open", strings.NewReader(`{"platform":"ios"}`))
 	open.Header.Set("Cookie", "ao_conn=host-password")
-	open.Header.Set("X-Delegient-Browser-Capability", "good")
+	open.Header.Set("X-AO-Browser-Capability", "good")
 	if res, err := http.DefaultClient.Do(open); err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("open: %v %v", res, err)
 	}
@@ -312,7 +312,7 @@ func TestDevicesAPI_PacedInputReplaysTouchSpacing(t *testing.T) {
 		httpd.APIDeps{Sessions: newFakeSessionService(), Devices: svc, SessionCapabilities: fixedCapabilities{}}, httpd.ControlDeps{}))
 	t.Cleanup(srv.Close)
 	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/sessions/ao-1/device/open", strings.NewReader(`{"platform":"ios"}`))
-	req.Header.Set("X-Delegient-Browser-Capability", "good")
+	req.Header.Set("X-AO-Browser-Capability", "good")
 	res, err := http.DefaultClient.Do(req)
 	if err != nil || res.StatusCode != http.StatusOK {
 		t.Fatalf("open: %v %v", res, err)

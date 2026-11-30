@@ -62,7 +62,7 @@ func (c *MobileController) IssueAccountToken(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	password := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
-	accountID := strings.TrimSpace(r.Header.Get("X-Delegient-Account-ID"))
+	accountID := strings.TrimSpace(r.Header.Get("X-AO-Account-ID"))
 	var result RemoteHostAccountTokenResponse
 	var err error
 	// A device token is the proof: the device holds no pairing password.

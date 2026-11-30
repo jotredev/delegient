@@ -3583,7 +3583,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -3659,7 +3659,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -3730,7 +3730,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -11748,7 +11748,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -11820,7 +11820,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -11930,7 +11930,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -12001,7 +12001,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -12072,7 +12072,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -12142,7 +12142,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -12992,7 +12992,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -13050,7 +13050,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -13127,7 +13127,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -13217,7 +13217,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -14090,7 +14090,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -14098,7 +14098,7 @@ paths:
       - description: Opaque preview-only capability injected into a session-scoped
           user shell.
         in: header
-        name: X-Delegient-Preview-Capability
+        name: X-AO-Preview-Capability
         schema:
           description: Opaque preview-only capability injected into a session-scoped
             user shell.
@@ -14156,7 +14156,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -14164,7 +14164,7 @@ paths:
       - description: Opaque preview-only capability injected into a session-scoped
           user shell.
         in: header
-        name: X-Delegient-Preview-Capability
+        name: X-AO-Preview-Capability
         schema:
           description: Opaque preview-only capability injected into a session-scoped
             user shell.
@@ -14222,7 +14222,7 @@ paths:
       - description: Opaque browser capability injected into the owning Delegient
           worker.
         in: header
-        name: X-Delegient-Browser-Capability
+        name: X-AO-Browser-Capability
         schema:
           description: Opaque browser capability injected into the owning Delegient
             worker.
@@ -14230,7 +14230,7 @@ paths:
       - description: Opaque preview-only capability injected into a session-scoped
           user shell.
         in: header
-        name: X-Delegient-Preview-Capability
+        name: X-AO-Preview-Capability
         schema:
           description: Opaque preview-only capability injected into a session-scoped
             user shell.

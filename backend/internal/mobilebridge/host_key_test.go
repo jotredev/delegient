@@ -54,7 +54,7 @@ func TestTheMachineSignsItsTunnelRequestWithItsHostKey(t *testing.T) {
 	verified := false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
-		at, encoded, _ := strings.Cut(r.Header.Get("X-Delegient-Host-Signature"), ".")
+		at, encoded, _ := strings.Cut(r.Header.Get("X-AO-Host-Signature"), ".")
 		seconds, _ := strconv.ParseInt(at, 10, 64)
 		signature, _ := base64.RawURLEncoding.DecodeString(encoded)
 		sum := sha256.Sum256(body)
@@ -85,7 +85,7 @@ func TestTheHostSignatureMatchesAFixedVector(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "https://cp.example/prefix/api/cloud/v1/remote-hosts/h_00000000-0000-0000-0000-000000000001/tunnel", strings.NewReader(body))
 	signHostRequest(req, []byte(body), ed25519.NewKeyFromSeed(seed), time.Unix(1767225600, 0))
 	const want = "1767225600.ROY8jqC5mA4usb8R60jR4BCUD8VG4MuikbNr1grNqSMdayE6yxc-zjLNYkRL_RxrWZxlDSGCRD3rETg3e77lBQ"
-	if got := req.Header.Get("X-Delegient-Host-Signature"); got != want {
+	if got := req.Header.Get("X-AO-Host-Signature"); got != want {
 		t.Fatalf("signature = %s\nwant        %s", got, want)
 	}
 }
@@ -97,7 +97,7 @@ func TestASignatureCarriesAOCloudsTime(t *testing.T) {
 	NoteAOCloudDate(time.Now().Add(time.Hour).UTC().Format(http.TimeFormat))
 	req := httptest.NewRequest(http.MethodPost, "https://cp.example/api/cloud/v1/remote-hosts/h_x/tunnel", nil)
 	AuthorizeHostRequest(req, nil, "digest", Path(t.TempDir()))
-	at, _, _ := strings.Cut(req.Header.Get("X-Delegient-Host-Signature"), ".")
+	at, _, _ := strings.Cut(req.Header.Get("X-AO-Host-Signature"), ".")
 	seconds, _ := strconv.ParseInt(at, 10, 64)
 	if ahead := time.Until(time.Unix(seconds, 0)); ahead < 59*time.Minute || ahead > 61*time.Minute {
 		t.Fatalf("signed %v ahead of this clock, want Delegient Cloud's hour", ahead)
@@ -109,7 +109,7 @@ func TestASignatureCarriesAOCloudsTime(t *testing.T) {
 func TestAMachineWithoutAHostKeySendsTheDigestAlone(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "https://cp.example/api/cloud/v1/remote-hosts/h_x/tunnel", nil)
 	AuthorizeHostRequest(req, nil, "digest", "")
-	if req.Header.Get("Authorization") != "Bearer digest" || req.Header.Get("X-Delegient-Host-Signature") != "" {
+	if req.Header.Get("Authorization") != "Bearer digest" || req.Header.Get("X-AO-Host-Signature") != "" {
 		t.Fatalf("headers = %v", req.Header)
 	}
 }
@@ -142,7 +142,7 @@ func TestAHostRequestIsSignedAgainOnceAOCloudsClockIsKnown(t *testing.T) {
 	var stamps []int64
 	refuse := 1
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		unix, _, _ := strings.Cut(r.Header.Get("X-Delegient-Host-Signature"), ".")
+		unix, _, _ := strings.Cut(r.Header.Get("X-AO-Host-Signature"), ".")
 		n, _ := strconv.ParseInt(unix, 10, 64)
 		stamps = append(stamps, n)
 		w.Header().Set("Date", served.UTC().Format(http.TimeFormat))

@@ -3871,7 +3871,7 @@ func TestSessionsAPI_ManagedPreviewAppProxy(t *testing.T) {
 		seen = observed{
 			path: r.URL.RequestURI(), host: r.Host,
 			authorization: r.Header.Get("Authorization"), origin: r.Header.Get("Origin"), cookie: r.Header.Get("Cookie"),
-			relay: r.Header.Get("X-Delegient-Preview-App-Authorization") + r.Header.Get("X-Delegient-Preview-App-Origin"),
+			relay: r.Header.Get("X-AO-Preview-App-Authorization") + r.Header.Get("X-AO-Preview-App-Origin"),
 		}
 		seenMu.Unlock()
 		if r.URL.Path == "/ws" {
@@ -3937,8 +3937,8 @@ func TestSessionsAPI_ManagedPreviewAppProxy(t *testing.T) {
 	}
 	request.Header.Set("Authorization", "Bearer host-password")
 	request.Header.Set("Origin", "app://renderer")
-	request.Header.Set("X-Delegient-Preview-App-Authorization", "Basic app-token")
-	request.Header.Set("X-Delegient-Preview-App-Origin", "http://ao-preview-client.localhost:4321")
+	request.Header.Set("X-AO-Preview-App-Authorization", "Basic app-token")
+	request.Header.Set("X-AO-Preview-App-Origin", "http://ao-preview-client.localhost:4321")
 	response, err = http.DefaultClient.Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -3986,7 +3986,7 @@ func TestSessionsAPI_ManagedPreviewAppProxy(t *testing.T) {
 	managed.status.State = previewserver.StateStopped
 	body, status, headers := doRequest(t, srv, http.MethodGet, "/api/v1/sessions/ao-1/preview/app/", "")
 	assertErrorCode(t, body, status, http.StatusConflict, "PREVIEW_MANAGED_REQUIRED")
-	if headers.Get("X-Delegient-Preview-Managed-Required") != "1" {
+	if headers.Get("X-AO-Preview-Managed-Required") != "1" {
 		t.Fatal("missing managed-preview guidance marker")
 	}
 }
@@ -4149,19 +4149,19 @@ func TestSessionsAPI_ShellPreviewCapabilityCannotAutomateBrowser(t *testing.T) {
 	for _, tc := range []struct{ method, body string }{
 		{http.MethodGet, ""}, {http.MethodPost, `{}`}, {http.MethodDelete, ""},
 	} {
-		status, body := request(tc.method, previewPath, tc.body, "X-Delegient-Preview-Capability", shellToken)
+		status, body := request(tc.method, previewPath, tc.body, "X-AO-Preview-Capability", shellToken)
 		if status != http.StatusOK {
 			t.Fatalf("shell %s preview = %d: %s", tc.method, status, body)
 		}
 	}
-	status, body := request(http.MethodGet, previewPath, "", "X-Delegient-Browser-Capability", workerToken)
+	status, body := request(http.MethodGet, previewPath, "", "X-AO-Browser-Capability", workerToken)
 	if status != http.StatusOK {
 		t.Fatalf("worker preview = %d: %s", status, body)
 	}
 	for _, tc := range []struct{ method, path, body, header string }{
-		{http.MethodGet, "/api/v1/browser/status?sessionId=ao-1", "", "X-Delegient-Preview-Capability"},
-		{http.MethodGet, "/api/v1/browser/status?sessionId=ao-1", "", "X-Delegient-Browser-Capability"},
-		{http.MethodPost, "/api/v1/browser/commands", `{"sessionId":"ao-1","action":"snapshot"}`, "X-Delegient-Browser-Capability"},
+		{http.MethodGet, "/api/v1/browser/status?sessionId=ao-1", "", "X-AO-Preview-Capability"},
+		{http.MethodGet, "/api/v1/browser/status?sessionId=ao-1", "", "X-AO-Browser-Capability"},
+		{http.MethodPost, "/api/v1/browser/commands", `{"sessionId":"ao-1","action":"snapshot"}`, "X-AO-Browser-Capability"},
 	} {
 		status, body := request(tc.method, tc.path, tc.body, tc.header, shellToken)
 		if status != http.StatusForbidden || !strings.Contains(body, "BROWSER_CAPABILITY_INVALID") {
@@ -4169,7 +4169,7 @@ func TestSessionsAPI_ShellPreviewCapabilityCannotAutomateBrowser(t *testing.T) {
 		}
 	}
 	shell.revoked = true
-	status, body = request(http.MethodGet, previewPath, "", "X-Delegient-Preview-Capability", shellToken)
+	status, body = request(http.MethodGet, previewPath, "", "X-AO-Preview-Capability", shellToken)
 	if status != http.StatusForbidden || !strings.Contains(body, "PREVIEW_CAPABILITY_INVALID") {
 		t.Fatalf("revoked shell preview = %d: %s", status, body)
 	}

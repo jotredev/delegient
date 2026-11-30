@@ -15,7 +15,7 @@ import (
 // ResolvedPath), each segment URL-escaped. The desktop includes a shared
 // page's files only from the page's own folder, which the requested path
 // alone cannot tell when it goes through a symlink.
-const ResolvedPathHeader = "X-Delegient-Artifact-Path"
+const ResolvedPathHeader = "X-AO-Artifact-Path"
 
 // ResolvedPath returns the slash-separated path beneath rootPath of the open
 // file f, read from f's own handle, with each segment URL-escaped: the file

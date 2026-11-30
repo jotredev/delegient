@@ -65,7 +65,7 @@ func (d daemonClient) do(ctx context.Context, method, path string, body, out any
 		req.Header.Set(caller.Header, id)
 	}
 	if side := os.Getenv("DELEGIENT_SIDE_CONVERSATION_ID"); side != "" {
-		req.Header.Set("X-Delegient-Side-Conversation", side)
+		req.Header.Set("X-AO-Side-Conversation", side)
 	}
 	resp, err := d.http.Do(req) // #nosec G704 -- request target is the fixed loopback daemon URL above.
 	if err != nil {

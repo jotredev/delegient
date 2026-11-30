@@ -72,7 +72,7 @@ func TestDenylistSinkMatchesCurrentAndLegacyNames(t *testing.T) {
 
 func TestDenylistSinkSupportsPrefixWildcardAndIsCaseInsensitive(t *testing.T) {
 	next := &recordingSink{}
-	sink := NewDenylistSink(next, []string{"  Delegient.RENDERER.*  "})
+	sink := NewDenylistSink(next, []string{"  AO.RENDERER.*  "})
 	emitAll(sink, "ao.renderer.route_viewed", "ao.renderer.api_error", "ao.sessions.spawned")
 	if len(next.events) != 1 || forwardedNames(next)[0] != "ao.sessions.spawned" {
 		t.Fatalf("names = %v, want only the non-renderer event forwarded", forwardedNames(next))

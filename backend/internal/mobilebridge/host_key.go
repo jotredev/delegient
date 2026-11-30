@@ -100,7 +100,7 @@ func DoHostRequest(client *http.Client, req *http.Request, body []byte, digest, 
 		}
 		NoteAOCloudDate(resp.Header.Get("Date"))
 		moved := time.Duration(aoCloudSkew.Load() - before)
-		if retried || resp.StatusCode != http.StatusUnauthorized || req.Header.Get("X-Delegient-Host-Signature") == "" ||
+		if retried || resp.StatusCode != http.StatusUnauthorized || req.Header.Get("X-AO-Host-Signature") == "" ||
 			(moved < time.Minute && moved > -time.Minute) || req.GetBody == nil {
 			return resp, nil
 		}
@@ -135,5 +135,5 @@ func signHostRequest(req *http.Request, body []byte, key ed25519.PrivateKey, at 
 	sum := sha256.Sum256(body)
 	unix := strconv.FormatInt(at.Unix(), 10)
 	message := "ao-host-v1\n" + req.Method + "\n" + path + "\n" + unix + "\n" + hex.EncodeToString(sum[:]) + "\n"
-	req.Header.Set("X-Delegient-Host-Signature", unix+"."+base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, []byte(message))))
+	req.Header.Set("X-AO-Host-Signature", unix+"."+base64.RawURLEncoding.EncodeToString(ed25519.Sign(key, []byte(message))))
 }

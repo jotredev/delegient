@@ -26,7 +26,7 @@ type previewServerStartRequest struct {
 	Configuration string `json:"configuration,omitempty"`
 }
 
-const previewCapabilityHeader = "X-Delegient-Preview-Capability"
+const previewCapabilityHeader = "X-AO-Preview-Capability"
 
 type previewServerStatusDTO struct {
 	SessionID     string    `json:"sessionId"`

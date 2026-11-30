@@ -28,7 +28,7 @@ func paneServer(t *testing.T, status int, respBody string) (*httptest.Server, *p
 		}
 		body, _ := io.ReadAll(r.Body)
 		capture.method, capture.path, capture.body = r.Method, r.URL.Path, string(body)
-		capture.capability = r.Header.Get("X-Delegient-Browser-Capability")
+		capture.capability = r.Header.Get("X-AO-Browser-Capability")
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, respBody)

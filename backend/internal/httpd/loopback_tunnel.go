@@ -16,7 +16,7 @@ import (
 const loopbackTunnelPath = "/api/v1/loopback-tunnel"
 
 const (
-	loopbackRefusedHeader = "X-Delegient-Loopback-Refused"
+	loopbackRefusedHeader = "X-AO-Loopback-Refused"
 	loopbackDialTimeout   = 5 * time.Second
 )
 

@@ -17,7 +17,7 @@ import (
 )
 
 // Header carries the client's IANA time zone, e.g. "Asia/Kolkata".
-const Header = "X-Delegient-Client-Time-Zone"
+const Header = "X-AO-Client-Time-Zone"
 
 const fileName = "client-time-zone"
 

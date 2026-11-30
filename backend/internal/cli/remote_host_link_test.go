@@ -80,7 +80,7 @@ func (f *linkFixture) daemon(w http.ResponseWriter, r *http.Request, cloudURL st
 	case "POST /api/v1/mobile/remote-access":
 		f.tunnel = f.tunnel || f.enabled
 	case "POST /api/v1/remote-host/account-token":
-		if r.Header.Get("Authorization") != "Bearer pairing-secret" || r.Header.Get("X-Delegient-Account-ID") != "user_1" {
+		if r.Header.Get("Authorization") != "Bearer pairing-secret" || r.Header.Get("X-AO-Account-ID") != "user_1" {
 			http.Error(w, `{"error":"forbidden"}`, http.StatusForbidden)
 			return
 		}

@@ -216,7 +216,7 @@ func providerSwitchRefusalDetails(refusal *domain.ProviderSwitchError) map[strin
 
 // providerSwitchedHeader marks an error response to a switch that carried a
 // message: the switch completed, and only the message's send failed.
-const providerSwitchedHeader = "X-Delegient-Provider-Switched"
+const providerSwitchedHeader = "X-AO-Provider-Switched"
 
 // sessionHistory serves `delegient session history`: a session's turns in full, newest
 // first, for what a handoff note left out.

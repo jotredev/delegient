@@ -148,7 +148,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 	// The same account gets the token it already holds, so linking again is
 	// safe; another account rotates it, taking the machine from the old one.
 	var issued remoteHostAccountToken
-	headers := map[string]string{"Authorization": "Bearer " + status.Password, "X-Delegient-Account-ID": session.User.ID}
+	headers := map[string]string{"Authorization": "Bearer " + status.Password, "X-AO-Account-ID": session.User.ID}
 	if err := c.doJSONPathWithHeaders(ctx, http.MethodPost, "/api/v1/remote-host/account-token", nil, &issued, headers); err != nil {
 		return remoteHostDaemonError(err)
 	}

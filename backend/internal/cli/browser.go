@@ -61,7 +61,7 @@ type browserScreenshotFileResult struct {
 	AnnotationsUnavailable bool `json:"annotationsUnavailable,omitempty"`
 }
 
-const browserCapabilityHeader = "X-Delegient-Browser-Capability"
+const browserCapabilityHeader = "X-AO-Browser-Capability"
 const maxBrowserWaitMillis = 55_000
 const (
 	browserUntrustedBegin = "<<<BEGIN UNTRUSTED EXTERNAL CONTENT>>>"

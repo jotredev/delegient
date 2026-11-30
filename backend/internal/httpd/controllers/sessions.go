@@ -852,7 +852,7 @@ func (c *SessionsController) previewApp(w http.ResponseWriter, r *http.Request) 
 		status.URL != sess.Metadata.PreviewURL || target == nil || target.Scheme != "http" ||
 		!isPreviewLoopback(target.Hostname()) || target.User != nil || target.Port() == "" ||
 		strconv.Itoa(status.Port) != target.Port() || sess.IsTerminated {
-		w.Header().Set("X-Delegient-Preview-Managed-Required", "1")
+		w.Header().Set("X-AO-Preview-Managed-Required", "1")
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "PREVIEW_MANAGED_REQUIRED", "Run delegient preview start in this session to open a remote live preview", nil)
 		return
 	}
@@ -864,8 +864,8 @@ func (c *SessionsController) previewApp(w http.ResponseWriter, r *http.Request) 
 	proxy := &httputil.ReverseProxy{
 		Transport: previewTransport,
 		Rewrite: func(req *httputil.ProxyRequest) {
-			appAuthorization := req.Out.Header.Get("X-Delegient-Preview-App-Authorization")
-			hadPreviewOrigin := req.Out.Header.Get("X-Delegient-Preview-App-Origin") != ""
+			appAuthorization := req.Out.Header.Get("X-AO-Preview-App-Authorization")
+			hadPreviewOrigin := req.Out.Header.Get("X-AO-Preview-App-Origin") != ""
 			req.SetURL(target)
 			req.Out.Host = target.Host
 			// Forward the client's escapes once: "%40" stays "%40", not "%2540".
@@ -878,8 +878,8 @@ func (c *SessionsController) previewApp(w http.ResponseWriter, r *http.Request) 
 			// AO credentials authenticate the tunnel, not the agent-run web app.
 			req.Out.Header.Del("Authorization")
 			req.Out.Header.Del("Proxy-Authorization")
-			req.Out.Header.Del("X-Delegient-Preview-App-Authorization")
-			req.Out.Header.Del("X-Delegient-Preview-App-Origin")
+			req.Out.Header.Del("X-AO-Preview-App-Authorization")
+			req.Out.Header.Del("X-AO-Preview-App-Origin")
 			req.Out.Header.Del("Origin")
 			if appAuthorization != "" {
 				req.Out.Header.Set("Authorization", appAuthorization)
@@ -913,7 +913,7 @@ func (c *SessionsController) previewApp(w http.ResponseWriter, r *http.Request) 
 			// Remote proxies publish this app on a separate origin, where the
 			// sandbox is removed in favor of their existing preview policy.
 			res.Header.Add("Content-Security-Policy", "sandbox allow-scripts allow-forms")
-			res.Header.Set("X-Delegient-Preview-API-Sandbox", "1")
+			res.Header.Set("X-AO-Preview-API-Sandbox", "1")
 			if location := res.Header.Get("Location"); location != "" {
 				if redirect, parseErr := url.Parse(location); parseErr == nil && redirect.IsAbs() && isPreviewLoopback(redirect.Hostname()) {
 					if redirect.Port() != target.Port() {
@@ -1249,7 +1249,7 @@ func sandboxLegacyPreview(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	w.Header().Add("Content-Security-Policy", "sandbox allow-scripts allow-forms")
-	w.Header().Set("X-Delegient-Preview-API-Sandbox", "1")
+	w.Header().Set("X-AO-Preview-API-Sandbox", "1")
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 }
 
@@ -2041,7 +2041,7 @@ func (c *SessionsController) authorizePreviewServer(w http.ResponseWriter, r *ht
 	}
 	if c.ShellPreviewCapabilities != nil {
 		valid, err := c.ShellPreviewCapabilities.ValidPreviewCapability(
-			r.Context(), id, strings.TrimSpace(r.Header.Get("X-Delegient-Preview-Capability")),
+			r.Context(), id, strings.TrimSpace(r.Header.Get("X-AO-Preview-Capability")),
 		)
 		if err != nil {
 			envelope.WriteError(w, r, err)

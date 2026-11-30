@@ -204,7 +204,7 @@ func (c *commandContext) doJSONPathWithHeadersAndTimeout(
 		req.Header.Set(caller.Header, callerID)
 	}
 	if sideID := os.Getenv("DELEGIENT_SIDE_CONVERSATION_ID"); sideID != "" {
-		req.Header.Set("X-Delegient-Side-Conversation", sideID)
+		req.Header.Set("X-AO-Side-Conversation", sideID)
 	}
 
 	// Reuse the injected client's transport (keeps it stubbable in tests) but

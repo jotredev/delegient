@@ -211,7 +211,7 @@ func TestBrowserBoundaryCannotForgeNativeOrMobileTrust(t *testing.T) {
 		{"duplicate origin", http.Header{"Origin": {"app://renderer", "http://hostile.localhost"}}},
 		{"empty origin", http.Header{"Origin": {""}}},
 		{"forged bearer on primary", http.Header{"Origin": {"http://localhost"}, "Authorization": {"Bearer test-password"}}},
-		{"forged auth marker", http.Header{"Origin": {"http://localhost"}, "X-Delegient-Authenticated": {"true"}, "X-Forwarded-For": {"127.0.0.1"}}},
+		{"forged auth marker", http.Header{"Origin": {"http://localhost"}, "X-AO-Authenticated": {"true"}, "X-Forwarded-For": {"127.0.0.1"}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			shells := &boundaryShells{}

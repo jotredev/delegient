@@ -69,7 +69,7 @@ func TestBrowserRemoteCommandRoute(t *testing.T) {
 	srv := browserServer(t, runtime)
 	post := func(body string) (*http.Response, string) {
 		req, _ := http.NewRequest(http.MethodPost, srv.URL+"/api/v1/browser/remote-commands", strings.NewReader(body))
-		req.Header.Set("X-Delegient-Browser-Capability", "cap")
+		req.Header.Set("X-AO-Browser-Capability", "cap")
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
