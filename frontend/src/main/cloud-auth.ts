@@ -1,3 +1,4 @@
+import { cloudBuildControlPlaneUrl, cloudBuildOn } from "./cloud-build";
 import { createWorkOS, type User } from "@workos-inc/node";
 import { app, dialog, ipcMain, safeStorage, shell } from "electron";
 import { createHash } from "node:crypto";
@@ -35,12 +36,11 @@ async function persistLocalClaudeOAuthToken(dataDir: string, token: string): Pro
 }
 
 // The WorkOS AuthKit client id is public configuration (it appears in every
-// sign-in URL), so a baked default keeps sign-in working without build-time
-// setup; VITE_WORKOS_CLIENT_ID overrides it per build when needed.
-const DEFAULT_WORKOS_CLIENT_ID = "client_01KZ3VRKC374HS91XGRDPT3671";
+// sign-in URL), but Delegient has none of its own yet: there is no baked
+// default, so a Cloud build names its own with VITE_WORKOS_CLIENT_ID.
 const CLIENT_ID =
   import.meta.env.VITE_WORKOS_CLIENT_ID?.trim() ||
-  (process.env.VITEST ? "client_test" : DEFAULT_WORKOS_CLIENT_ID);
+  (process.env.VITEST ? "client_test" : "");
 // A loopback redirect is one we service with a local HTTP server: a dev build's
 // http://127.0.0.1 default, or an explicit 127.0.0.1/localhost override. An
 // HTTPS bounce page is NOT a loopback — it returns to the app via the ao-app://
@@ -57,55 +57,44 @@ function isLoopbackRedirect(redirectUri: string): boolean {
   }
 }
 
-// The packaged app returns from WorkOS via an HTTPS bounce page on our own domain,
-// which re-emits the result to the ao-app:// deep link the installed app handles.
-// Routing through that page (rather than setting ao-app:// as the WorkOS
-// redirect_uri directly) matters for two reasons: the browser lands on a real
-// HTTPS page instead of hanging forever on an unloadable custom-scheme navigation
-// (no stuck "loading" tab), and the OS "open Agent Orchestrator?" prompt is
-// attributed to our own domain instead of the opaque WorkOS AuthKit subdomain.
-//
-// A build signing in with the production AuthKit client returns through the
-// website's page, orchestrator.inc/app/auth/return/ (the trailing slash is part
-// of the URL WorkOS has registered). Only the production WorkOS environment lists
-// that page, so any other client, such as the baked default, which belongs to
-// the staging environment, keeps the control plane's page at api.aoagents.dev.
+// The packaged app returns from WorkOS via an HTTPS bounce page on the build's
+// own control plane, which re-emits the result to the ao-app:// deep link the
+// installed app handles. Routing through that page (rather than setting
+// ao-app:// as the WorkOS redirect_uri directly) matters for two reasons: the
+// browser lands on a real HTTPS page instead of hanging forever on an
+// unloadable custom-scheme navigation (no stuck "loading" tab), and the OS
+// "open Delegient?" prompt is attributed to our own domain instead of the
+// opaque WorkOS AuthKit subdomain. No page of the original product is a
+// default: with no control plane the packaged redirect is empty, and a Cloud
+// build always has one (see cloud-build.ts).
 //
 // A development build doesn't claim ao-app:// by default (see
 // registerCloudProtocol): owning it would take the scheme away from the
 // installed app. It signs in through a loopback callback server instead, the
 // standard desktop-OAuth pattern, with zero setup. DELEGIENT_CLOUD_AUTH_REDIRECT
-// overrides every default (e.g. to point a packaged build at a staging bounce
-// page).
-//
-// The production AuthKit client (auth.orchestrator.inc). Release builds (stable,
-// nightly and preview, all made by build-artifacts.yml) get it from the
-// VITE_WORKOS_CLIENT_ID repository variable.
-const PRODUCTION_WORKOS_CLIENT_ID = "client_01KZ3VRKTDKBZ3JA8AMKTF6W2X";
-const DEFAULT_PACKAGED_REDIRECT_URI = "https://orchestrator.inc/app/auth/return/";
-const CONTROL_PLANE_PACKAGED_REDIRECT_URI = "https://api.aoagents.dev/app/auth/return";
+// overrides every default.
 const LOOPBACK_REDIRECT_URI = "http://127.0.0.1:3000/callback";
 
 /** The redirect_uri a build sends to WorkOS when it starts a sign-in. */
 export function resolveCloudAuthRedirect(
   env: Record<string, string | undefined>,
   isPackaged: boolean,
-  clientId: string,
 ): string {
   const override = env.DELEGIENT_CLOUD_AUTH_REDIRECT?.trim();
   if (override) return override;
   if (!isPackaged) return LOOPBACK_REDIRECT_URI;
-  return clientId === PRODUCTION_WORKOS_CLIENT_ID
-    ? DEFAULT_PACKAGED_REDIRECT_URI
-    : CONTROL_PLANE_PACKAGED_REDIRECT_URI;
+  const controlPlane = cloudBuildControlPlaneUrl().replace(/\/+$/, "");
+  return controlPlane ? `${controlPlane}/app/auth/return` : "";
 }
 
-const REDIRECT_URI = resolveCloudAuthRedirect(process.env, app.isPackaged, CLIENT_ID);
+const REDIRECT_URI = resolveCloudAuthRedirect(process.env, app.isPackaged);
 const useLoopbackRedirect = isLoopbackRedirect(REDIRECT_URI);
 const AUTH_STORE_FILE = "cloud-auth.bin";
 const LEGACY_SESSION_FILE = "cloud-session.json";
 const PKCE_TTL_MS = 10 * 60 * 1000;
-const workos = CLIENT_ID ? createWorkOS({ clientId: CLIENT_ID }) : null;
+// Off unless the build offers Cloud: no WorkOS client means no sign-in, no
+// refresh and no request to WorkOS.
+const workos = cloudBuildOn() && CLIENT_ID ? createWorkOS({ clientId: CLIENT_ID }) : null;
 
 // Set by installCloudIPC so the loopback callback server can push the new
 // session to the renderer exactly like the deep-link path does.

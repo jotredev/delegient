@@ -3,6 +3,13 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
 
+// These tests are about Cloud being on: the switch and a control plane are named
+// explicitly, before cloud-auth reads them.
+vi.hoisted(() => {
+  process.env.DELEGIENT_CLOUD_BUILD = "on";
+  process.env.DELEGIENT_CLOUD_BUILD_CONTROL_PLANE_URL = "https://cloud.example.test";
+});
+
 const ACCESS_TOKEN = `header.${Buffer.from(
   JSON.stringify({ exp: 4_102_444_800, sid: "session_123" }),
 ).toString("base64url")}.signature`;
@@ -139,7 +146,7 @@ describe("native WorkOS authentication", () => {
         provider: "authkit",
         prompt: "login",
         maxAge: 0,
-        redirectUri: "https://api.aoagents.dev/app/auth/return",
+        redirectUri: "https://cloud.example.test/app/auth/return",
       }),
     );
 
@@ -1384,34 +1391,30 @@ describe("resolveCloudAuthDir", () => {
 });
 
 describe("the sign-in redirect each build sends", () => {
-  const PRODUCTION_CLIENT = "client_01KZ3VRKTDKBZ3JA8AMKTF6W2X";
-  // The baked default, which belongs to the staging WorkOS environment.
-  const STAGING_CLIENT = "client_01KZ3VRKC374HS91XGRDPT3671";
-  const WEBSITE_PAGE = "https://orchestrator.inc/app/auth/return/";
-  const CONTROL_PLANE_PAGE = "https://api.aoagents.dev/app/auth/return";
+  const CONTROL_PLANE = "https://cloud.example.test";
   const LOOPBACK = "http://127.0.0.1:3000/callback";
 
-  it.each([
-    ["a release build (stable, nightly, preview) on the production client", true, PRODUCTION_CLIENT, WEBSITE_PAGE],
-    ["a packaged build on the baked staging client", true, STAGING_CLIENT, CONTROL_PLANE_PAGE],
-    ["a packaged build on any other client", true, "client_someone_else", CONTROL_PLANE_PAGE],
-    ["a development build on the production client", false, PRODUCTION_CLIENT, LOOPBACK],
-    ["a development build on the baked staging client", false, STAGING_CLIENT, LOOPBACK],
-  ])("%s", (_name, isPackaged, clientId, redirect) => {
-    expect(resolveCloudAuthRedirect({}, isPackaged, clientId)).toBe(redirect);
-    // The control plane a build talks to plays no part in it.
-    expect(resolveCloudAuthRedirect({ DELEGIENT_CLOUD_CONTROL_PLANE_URL: "https://staging-api.aoagents.dev" }, isPackaged, clientId)).toBe(redirect);
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("sends a packaged build through its own control plane's page, with no page of the original product as a default", () => {
+    vi.stubEnv("DELEGIENT_CLOUD_BUILD_CONTROL_PLANE_URL", `${CONTROL_PLANE}/`);
+    expect(resolveCloudAuthRedirect({}, true)).toBe(`${CONTROL_PLANE}/app/auth/return`);
+    vi.stubEnv("DELEGIENT_CLOUD_BUILD_CONTROL_PLANE_URL", "");
+    expect(resolveCloudAuthRedirect({}, true)).toBe("");
+  });
+
+  it("sends a development build through the loopback callback", () => {
+    vi.stubEnv("DELEGIENT_CLOUD_BUILD_CONTROL_PLANE_URL", CONTROL_PLANE);
+    expect(resolveCloudAuthRedirect({}, false)).toBe(LOOPBACK);
   });
 
   it.each([true, false])("lets DELEGIENT_CLOUD_AUTH_REDIRECT override every default (packaged: %s)", (isPackaged) => {
-    for (const clientId of [PRODUCTION_CLIENT, STAGING_CLIENT]) {
-      expect(resolveCloudAuthRedirect(
-        { DELEGIENT_CLOUD_AUTH_REDIRECT: " https://staging-api.aoagents.dev/app/auth/return " },
-        isPackaged,
-        clientId,
-      )).toBe("https://staging-api.aoagents.dev/app/auth/return");
-    }
-    expect(resolveCloudAuthRedirect({ DELEGIENT_CLOUD_AUTH_REDIRECT: "   " }, isPackaged, PRODUCTION_CLIENT)).toBe(isPackaged ? WEBSITE_PAGE : LOOPBACK);
+    vi.stubEnv("DELEGIENT_CLOUD_BUILD_CONTROL_PLANE_URL", CONTROL_PLANE);
+    expect(resolveCloudAuthRedirect(
+      { DELEGIENT_CLOUD_AUTH_REDIRECT: " https://staging.example.test/app/auth/return " },
+      isPackaged,
+    )).toBe("https://staging.example.test/app/auth/return");
+    expect(resolveCloudAuthRedirect({ DELEGIENT_CLOUD_AUTH_REDIRECT: "   " }, isPackaged)).toBe(isPackaged ? `${CONTROL_PLANE}/app/auth/return` : LOOPBACK);
   });
 
   describe("at sign-in", () => {
@@ -1442,18 +1445,18 @@ describe("the sign-in redirect each build sends", () => {
       return mocks.getAuthorizationUrlWithPKCE.mock.calls[0]?.[0];
     }
 
-    it("sends the website page with the production client", async () => {
-      await expect(startSignIn(PRODUCTION_CLIENT)).resolves.toMatchObject({
-        clientId: PRODUCTION_CLIENT,
-        redirectUri: WEBSITE_PAGE,
+    it("sends the build's own control plane page with the client the build names", async () => {
+      await expect(startSignIn("client_mine")).resolves.toMatchObject({
+        clientId: "client_mine",
+        redirectUri: "https://cloud.example.test/app/auth/return",
       });
     });
 
-    it("keeps the control plane page with the staging client, which staging WorkOS accepts", async () => {
-      await expect(startSignIn(STAGING_CLIENT)).resolves.toMatchObject({
-        clientId: STAGING_CLIENT,
-        redirectUri: CONTROL_PLANE_PAGE,
-      });
+    it("never starts a sign-in, or contacts WorkOS, with Cloud off", async () => {
+      vi.stubEnv("DELEGIENT_CLOUD_BUILD", "off");
+      await expect(startSignIn("client_mine")).rejects.toThrow("WorkOS is not configured.");
+      expect(mocks.getAuthorizationUrlWithPKCE).not.toHaveBeenCalled();
+      expect(mocks.authenticateWithRefreshToken).not.toHaveBeenCalled();
     });
   });
 });

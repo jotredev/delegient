@@ -1,21 +1,19 @@
-/** The production page that shows published artifacts. */
-export const ARTIFACT_VIEWER_ORIGIN = "https://orchestrator.inc";
-
 /**
- * The origins whose artifact pages the app opens: production, plus one
- * configured https origin (a staging or local viewer), when it is one. Any
+ * The origins whose artifact pages the app opens: only the one configured
+ * https origin, when it is one. Delegient has no artifact viewer of its own
+ * yet, so there is no default: with nothing configured no page is opened. Any
  * other site could otherwise show its own page in a window or screen the app
- * titles as Orchestrator's.
+ * titles as Delegient's.
  */
 export function artifactViewerOrigins(configured?: string | null): readonly string[] {
-	const origins = [ARTIFACT_VIEWER_ORIGIN];
+	const origins: string[] = [];
 	try {
 		const extra = configured ? new URL(configured) : null;
 		if (extra && extra.protocol === "https:" && !extra.username && !extra.password
 			&& (extra.pathname === "/" || extra.pathname === "") && !extra.search && !extra.hash
 			&& !origins.includes(extra.origin)) origins.push(extra.origin);
 	} catch {
-		// Not a URL: production only.
+		// Not a URL: no viewer.
 	}
 	return origins;
 }
