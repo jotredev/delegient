@@ -15,6 +15,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/controllers"
 	"github.com/aoagents/agent-orchestrator/backend/internal/mobilebridge"
+	settingssvc "github.com/aoagents/agent-orchestrator/backend/internal/service/settings"
 )
 
 func TestPublishRemoteHostAddressUsesScopedDigestWithoutRedirects(t *testing.T) {
@@ -105,4 +106,15 @@ func TestAddressPublisherReportsARefusedLinkUntilALinkNudgesIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	waitFor(false)
+}
+
+func TestAddressPublisherDoesNotStartWhenCloudIsDisabled(t *testing.T) {
+	for _, offering := range []settingssvc.Offering{
+		{CloudControlPlaneURL: "https://cloud.example"},
+		{CloudOffering: true},
+	} {
+		if startRemoteHostAddressPublisher(context.Background(), nil, offering, slog.New(slog.NewTextHandler(io.Discard, nil))) {
+			t.Fatalf("publisher started for disabled offering %+v", offering)
+		}
+	}
 }

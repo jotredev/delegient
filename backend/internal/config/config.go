@@ -60,11 +60,6 @@ const (
 	// DefaultTelemetryPostHogHost is the default PostHog ingestion host when
 	// remote telemetry is enabled and DELEGIENT_TELEMETRY_POSTHOG_HOST is unset.
 	DefaultTelemetryPostHogHost = "https://us.i.posthog.com"
-
-	// defaultCloudControlPlaneURL is the control plane a build talks to when no
-	// override is set. Production, now that the hosted offering is live;
-	// DELEGIENT_CLOUD_CONTROL_PLANE_URL still overrides it (e.g. staging-api for dev).
-	defaultCloudControlPlaneURL = "https://api.aoagents.dev"
 )
 
 // TelemetryRemote selects the remote telemetry exporter.
@@ -217,10 +212,9 @@ type Config struct {
 	// daemon: the cloud offering (B2B/B2C, providers, billing) is decided per
 	// organization by the cloud control plane.
 	Client string
-	// CloudOffering reports whether the cloud offering is available
-	// (DELEGIENT_CLOUD_OFFERING). It defaults to true; only an explicit false/0
-	// switches it off. The settings service still requires a configured
-	// control plane.
+	// CloudOffering reports whether the cloud offering is explicitly enabled
+	// (DELEGIENT_CLOUD_OFFERING). It defaults to false; the settings service also
+	// requires a configured control plane.
 	CloudOffering bool
 	// LocalOffering reports whether the local offering is available
 	// (DELEGIENT_LOCAL_OFFERING). It defaults to true; only an explicit false/0
@@ -293,7 +287,7 @@ func Load() (Config, error) {
 			Remote:      TelemetryRemoteOff,
 			PostHogHost: DefaultTelemetryPostHogHost,
 		},
-		CloudOffering:          true,
+		CloudOffering:          false,
 		LocalOffering:          true,
 		HarnessUpdateChecks:    true,
 		HarnessUpdateInterval:  DefaultHarnessUpdateInterval,
@@ -537,11 +531,8 @@ func Load() (Config, error) {
 		}
 		cfg.LocalOffering = v
 	}
-	// The control-plane URL is public client configuration (like the WorkOS
-	// client id), so it ships as a baked default and the env var is only a
-	// development override. Users never configure it: cloud is on for everyone
-	// a control plane is configured for.
-	cfg.CloudControlPlaneURL = defaultCloudControlPlaneURL
+	// Cloud requires both the explicit offering opt-in and a control-plane URL.
+	// Keep the URL unset by default so this fork never targets the original service.
 	if raw := os.Getenv("DELEGIENT_CLOUD_CONTROL_PLANE_URL"); strings.TrimSpace(raw) != "" {
 		u, err := parseCloudControlPlaneURL(raw)
 		if err != nil {

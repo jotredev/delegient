@@ -386,20 +386,20 @@ func TestLoadOfferingDefaults(t *testing.T) {
 	if cfg.Client != "" {
 		t.Errorf("Client = %q, want empty", cfg.Client)
 	}
-	if !cfg.CloudOffering {
-		t.Error("CloudOffering = false, want true by default")
+	if cfg.CloudOffering {
+		t.Error("CloudOffering = true, want false by default")
 	}
 	if !cfg.LocalOffering {
 		t.Error("LocalOffering = false, want true by default")
 	}
-	if cfg.CloudControlPlaneURL != "https://api.aoagents.dev" {
-		t.Errorf("CloudControlPlaneURL = %q, want the baked default", cfg.CloudControlPlaneURL)
+	if cfg.CloudControlPlaneURL != "" {
+		t.Errorf("CloudControlPlaneURL = %q, want empty by default", cfg.CloudControlPlaneURL)
 	}
 }
 
 func TestLoadOfferingOverrides(t *testing.T) {
 	t.Setenv("DELEGIENT_CLIENT", "  eleven_x  ")
-	t.Setenv("DELEGIENT_CLOUD_OFFERING", "false")
+	t.Setenv("DELEGIENT_CLOUD_OFFERING", "on")
 	t.Setenv("DELEGIENT_LOCAL_OFFERING", "false")
 	t.Setenv("DELEGIENT_CLOUD_CONTROL_PLANE_URL", " https://cp.example.com ")
 
@@ -410,8 +410,8 @@ func TestLoadOfferingOverrides(t *testing.T) {
 	if cfg.Client != "eleven_x" {
 		t.Errorf("Client = %q, want trimmed eleven_x", cfg.Client)
 	}
-	if cfg.CloudOffering {
-		t.Error("CloudOffering = true, want explicit false to stick")
+	if !cfg.CloudOffering {
+		t.Error("CloudOffering = false, want explicit on to stick")
 	}
 	if cfg.LocalOffering {
 		t.Error("LocalOffering = true, want explicit false to stick")

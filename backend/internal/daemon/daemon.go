@@ -1334,7 +1334,7 @@ func Run(buildVersion string) (retErr error) {
 		deps := mobilebridge.ManagedTunnelDeps{Binary: res.Path, PIDPath: tunnelPID, Log: log}
 		// A machine a signed-in device links gets a fixed address from AO
 		// Cloud; it needs the host identity that AO Cloud registered.
-		if cfg.CloudControlPlaneURL != "" && hostIdentity.HostID != "" {
+		if settingsSvc.Offering().CloudEnabled() && hostIdentity.HostID != "" {
 			deps.Fixed = mobilebridge.NewFixedTunnelSource(cfg.CloudControlPlaneURL, cfg.DataDir)
 			deps.HostID = hostIdentity.HostID
 		}
@@ -1577,10 +1577,7 @@ func Run(buildVersion string) (retErr error) {
 	if err := restoreMobileOnBoot(mobilebridge.Path(cfg.DataDir), bs); err != nil {
 		log.Warn("restore mobile and awake settings on boot failed", "err", err)
 	}
-	go func() {
-		defer sentryobs.RecoverBackground()
-		runRemoteHostAddressPublisher(ctx, bs, cfg.CloudControlPlaneURL, log)
-	}()
+	startRemoteHostAddressPublisher(ctx, bs, settingsSvc.Offering(), log)
 
 	if usagePipeline != nil {
 		usageDone = usagePipeline.Start(ctx)
