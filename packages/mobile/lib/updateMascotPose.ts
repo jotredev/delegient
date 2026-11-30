@@ -1,20 +1,20 @@
-// Ruto's quiet performance on the update screen, as pure functions of time.
+// The mascot's quiet performance on the update screen, as pure functions of time.
 //
 // Restrained on purpose (DESIGN.md: motion is functional and modest), but
 // alive, built the way character apps build mascots: a quiet idle layer plus
 // small reactions.
 //
-//   - **Idle** — Ruto breathes, blinks at irregular moments, the baton barely
-//     sways while its tip glows softly, and a sheen passes over Ruto now and
+//   - **Idle** — the mascot breathes, blinks at irregular moments, the baton barely
+//     sways while its tip glows softly, and a sheen passes over the mascot now and
 //     then, the "new" catching the light.
-//   - **Poke** — tap Ruto: a small squish.
+//   - **Poke** — tap the mascot: a small squish.
 //   - **Finale** — Restart: one slower, brighter sheen, a nod with eyes closed
 //     (the one haptic), and the stage fades into the reload.
 //
 // The idle clock runs from 0 to LOOP_MS and wraps; LOOP_MS is a whole number of
 // every period below, so the wrap is invisible. Poke and finale take their own
 // 0..1 progress. Angles are degrees, clockwise positive; distances are units of
-// the brand file's 1024 grid.
+// the art's 1000 grid (delegientArt.ts).
 //
 // Each function is a Reanimated worklet (UI thread) and plain TypeScript
 // (vitest), so the curves are tested without a React Native runtime.
@@ -29,18 +29,18 @@ export const FINALE_MS = 1200;
 /** Where in the finale the nod bottoms out: the haptic. */
 export const FINALE_NOD = 0.35;
 
-/** The baton turns around the middle of its end inside the hand. */
-export const RUTO_PIVOT = { x: 779, y: 421 };
+/** The baton turns around its end inside the raised hand. */
+export const BATON_PIVOT = { x: 100, y: 540 };
 /** The baton's tip at rest. */
-export const RUTO_TIP = { x: 835.5, y: 236 };
+export const BATON_TIP = { x: 270, y: 40 };
 /**
  * Where the sheen band (150 wide, skewed 18°) starts and ends its sweep, in
- * grid x: fully clear of Ruto on both sides, so it enters and leaves unseen.
+ * grid x: fully clear of the mascot on both sides, so it enters and leaves unseen.
  */
-export const SHEEN_FROM = 100;
-export const SHEEN_TO = 1100;
+export const SHEEN_FROM = -100;
+export const SHEEN_TO = 1150;
 
-/** Part of each period the sheen is crossing Ruto. */
+/** Part of each period the sheen is crossing the mascot. */
 const SHEEN_SWEEP = 0.3;
 /** Blink midpoints across the loop, irregular on purpose, one a double blink. */
 const BLINKS = [0.08, 0.46, 0.505, 0.83];
@@ -104,7 +104,7 @@ export function glowAt(ms: number): number {
 	return 0.5 - 0.5 * Math.cos((2 * Math.PI * mod(ms, SHEEN_MS)) / SHEEN_MS);
 }
 
-/** How far the sheen has crossed Ruto, 0..1, or -1 while it is off. */
+/** How far the sheen has crossed the mascot, 0..1, or -1 while it is off. */
 export function sheenAt(ms: number): number {
 	"worklet";
 	const q = mod(ms, SHEEN_MS) / SHEEN_MS;

@@ -18,7 +18,7 @@ describe("formatCPU", () => {
 
 describe("processKind", () => {
 	it("names the kind of process, keeping AO's subcommand", () => {
-		expect(processKind("/tmp/.mount_x/resources/daemon/ao chat-host s1 /home/u")).toBe("ao chat-host");
+		expect(processKind("/tmp/.mount_x/resources/daemon/delegient chat-host s1 /home/u")).toBe("delegient chat-host");
 		expect(processKind("/usr/bin/git status --short")).toBe("git");
 		expect(processKind("sh -c go test ./...")).toBe("sh");
 		expect(processKind("")).toBe("?");

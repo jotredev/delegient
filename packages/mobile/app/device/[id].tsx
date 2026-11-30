@@ -37,7 +37,7 @@ const DEVICES_POLL_MS = 5_000;
 /** The touch socket's first retry; each failed one waits twice as long, up to the cap. */
 const SOCKET_RETRY_MS = 1_500;
 const SOCKET_RETRY_MAX_MS = 30_000;
-// Ruto inside the device frame while the screen shows nothing live.
+// The mascot inside the device frame while the screen shows nothing live.
 const SCREEN_MASCOT = 112;
 /** How often a device waiting for room on the machine asks again. */
 const ROOM_RETRY_MS = 4_000;
@@ -237,7 +237,7 @@ function DeviceLive({ config, foreground, lease, leaseError, onReleased, session
 		return () => { controller.abort(); if (timer) clearTimeout(timer); };
 	}, [config, NativeStream, sessionID]);
 
-	// Shut down outside AO: say so rather than hold the last frame.
+	// Shut down outside Delegient: say so rather than hold the last frame.
 	const off = !device.booted;
 	const asleep = lease.suspended === true;
 	// The touch socket is held only while the device is on: one opened while it
@@ -346,7 +346,7 @@ function DeviceLive({ config, foreground, lease, leaseError, onReleased, session
 	const startRef = useRef(start);
 	startRef.current = start;
 	// Running, by this start or another client's: a wait for room is over, and a
-	// later stop (shut down outside AO) must ask for Start, not start it again.
+	// later stop (shut down outside Delegient) must ask for Start, not start it again.
 	// Also when a refusal lands after the device is already up (a slow open).
 	useEffect(() => {
 		if (!off && startProblem) setStartProblem(undefined);
@@ -360,7 +360,7 @@ function DeviceLive({ config, foreground, lease, leaseError, onReleased, session
 	// and a start that failed sits behind an info mark: no line of text.
 	const notice = actionError ?? leaseError;
 	const screenEmpty = NativeStream ? !streaming : layers.uris[0] === null && layers.uris[1] === null;
-	// Ruto moves only while AO boots the device or its stream connects. He waits,
+	// The mascot moves only while Delegient boots the device or its stream connects. It waits,
 	// still, while a start is asked for and while there is no room for the device
 	// (it starts on its own once there is). Start appears only for a failure that
 	// will not clear by itself.
@@ -383,7 +383,7 @@ function DeviceLive({ config, foreground, lease, leaseError, onReleased, session
 	return <View style={styles.screen}>
 		<StatusBar hidden animated />
 		<View style={[styles.stage, { paddingTop: insets.top + PILL_HEIGHT + space.lg, paddingBottom: Math.max(insets.bottom, space.md) + CAPSULE_HEIGHT + space.lg }]}>
-			{/* The frame stays whatever the device is doing: AO starting it, asleep, or
+			{/* The frame stays whatever the device is doing: Delegient starting it, asleep, or
 			    live. Never unmounted: React Native reuses the native stream view, and a
 			    reused one connected but drew nothing. An empty url stops the stream
 			    until the device runs again. Touches go to the device only while it
@@ -414,10 +414,10 @@ function DeviceLive({ config, foreground, lease, leaseError, onReleased, session
 					style={StyleSheet.absoluteFill}
 					url={off || !foreground ? "" : streamMode === "h264" ? deviceVideoURL(config, sessionID, device.id) : streamMode === "avcc" ? deviceAvccURL(config, sessionID, device.id) : deviceMjpegURL(config, sessionID, device.id)}
 				/> : null}
-				{/* Over the screen while it shows nothing live: Ruto at work while AO
+				{/* Over the screen while it shows nothing live: the mascot at work while Delegient
 				    boots the device or its stream connects (no touch target there: a
-				    touch starting on it would be measured from its own corner), Ruto
-				    still while he waits, with Start only after a real failure. */}
+				    touch starting on it would be measured from its own corner), the mascot
+				    still while it waits, with Start only after a real failure. */}
 				{loading ? (
 					<View accessible={!streamTrouble} accessibilityLabel={lease.starting ? `Starting ${device.name}` : `Connecting to ${device.name}`} pointerEvents="box-none" style={styles.screenCover}>
 						<View pointerEvents="none">

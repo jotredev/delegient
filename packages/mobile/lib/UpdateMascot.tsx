@@ -12,7 +12,7 @@ import Animated, {
 import Svg, { ClipPath, Defs, G, LinearGradient, Path, Rect, Stop, SvgXml } from "react-native-svg";
 
 import { haptics } from "./haptics";
-import { RUTO_BATON, RUTO_BODY, RUTO_DEFS, RUTO_OUTLINE } from "./rutoArt";
+import { DELEGIENT_BATON, DELEGIENT_BODY, DELEGIENT_OUTLINE, DELEGIENT_SCALE } from "./delegientArt";
 import {
 	batonAt,
 	blinkAt,
@@ -24,38 +24,32 @@ import {
 	LOOP_MS,
 	POKE_MS,
 	pokeAt,
-	RUTO_PIVOT,
-	RUTO_TIP,
+	BATON_PIVOT,
+	BATON_TIP,
 	SHEEN_FROM,
 	SHEEN_TO,
 	sheenAt,
 } from "./updateMascotPose";
 import { useReducedMotion } from "./useReducedMotion";
 
-// Ruto from the brand source (rutoArt.ts, copied from assets/brand/ruto.svg), in
-// two layers so the baton can move on its own: the baton behind, the body over
-// it, as the source draws them. A sheen clipped to Ruto's outline passes over
-// the body. The performance itself is in updateMascotPose.ts. Coordinates are
-// the brand file's 1024 grid; the frame is cropped to Ruto.
-const VB = { x: 150, y: 140, w: 800, h: 680 };
+// The Delegient mark (delegientArt.ts, the desktop logo's geometry), in two
+// layers so the baton can move on its own: the baton behind, the body over it.
+// A sheen clipped to the helmet outline passes over the body. The performance
+// itself is in updateMascotPose.ts. Coordinates are the art's 1000 grid; the
+// frame is cropped to the mark.
+const VB = { x: 0, y: 0, w: 1000, h: 1040 };
 const VIEWBOX = `${VB.x} ${VB.y} ${VB.w} ${VB.h}`;
 const svg = (inner: string) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${VIEWBOX}">${inner}</svg>`;
-const BODY_XML = svg(RUTO_DEFS + RUTO_BODY);
-const BATON_XML = svg(RUTO_BATON);
+const BODY_XML = svg(DELEGIENT_BODY);
+const BATON_XML = svg(DELEGIENT_BATON);
 
-const FEET = { x: 493, y: 763 };
-// Eye holes with their sunken walls. A blink drops a face-coloured lid over each
-// from the top; its bottom edge, pupil-dark, is the closed eye. Colours sampled
-// from the face gradient just around each eye.
-const EYES = [
-	{ x: 371, color: "#56C0FB" },
-	{ x: 558, color: "#46B9F9" },
-] as const;
-const EYE_Y = 427;
-const EYE_W = 63;
-const EYE_H = 68;
-const LID_EDGE = 7;
-const PUPIL = "#111213";
+const FEET = { x: 575, y: 1000 };
+// The two eyes. A blink drops a visor-coloured lid over each from the top.
+const EYES = [{ x: 420 }, { x: 595 }] as const;
+const EYE_Y = 485;
+const EYE_W = 125;
+const EYE_H = 125;
+const VISOR = "#111213";
 const GLOW = "#FFE58A";
 const BREATH = 0.015;
 const SHEEN_W = 150;
@@ -139,7 +133,7 @@ export function UpdateMascot({ size = 260, shadowColor, finale }: UpdateMascotPr
 	const glowSize = 80 * k;
 
 	return (
-		<Pressable onPress={onPoke} accessibilityRole="image" accessibilityLabel="Orchestrator mascot">
+		<Pressable onPress={onPoke} accessibilityRole="image" accessibilityLabel="Delegient mascot">
 			<Animated.View style={[{ width: size, height }, stageStyle]}>
 				<View
 					style={[
@@ -156,15 +150,15 @@ export function UpdateMascot({ size = 260, shadowColor, finale }: UpdateMascotPr
 				/>
 				<Animated.View style={[StyleSheet.absoluteFill, { transformOrigin: [px(FEET.x), py(FEET.y), 0] }, bodyStyle]}>
 					<Animated.View
-						style={[StyleSheet.absoluteFill, { transformOrigin: [px(RUTO_PIVOT.x), py(RUTO_PIVOT.y), 0] }, batonStyle]}
+						style={[StyleSheet.absoluteFill, { transformOrigin: [px(BATON_PIVOT.x), py(BATON_PIVOT.y), 0] }, batonStyle]}
 					>
 						<SvgXml xml={BATON_XML} width={size} height={height} />
 						<Animated.View
 							style={[
 								styles.abs,
 								{
-									left: px(RUTO_TIP.x) - glowSize / 2,
-									top: py(RUTO_TIP.y) - glowSize / 2,
+									left: px(BATON_TIP.x) - glowSize / 2,
+									top: py(BATON_TIP.y) - glowSize / 2,
 									width: glowSize,
 									height: glowSize,
 									borderRadius: glowSize / 2,
@@ -175,24 +169,24 @@ export function UpdateMascot({ size = 260, shadowColor, finale }: UpdateMascotPr
 						/>
 					</Animated.View>
 					<SvgXml xml={BODY_XML} width={size} height={height} style={StyleSheet.absoluteFill} />
-					{/* The sheen, clipped to Ruto's outline so it only ever lights Ruto. */}
+					{/* The sheen, clipped to the helmet outline so it only ever lights the mark. */}
 					<Svg width={size} height={height} viewBox={VIEWBOX} style={StyleSheet.absoluteFill} pointerEvents="none">
 						<Defs>
-							<ClipPath id="rutoSheenClip">
-								<Path d={RUTO_OUTLINE} fillRule="evenodd" />
+							<ClipPath id="delegientSheenClip">
+								<Path d={DELEGIENT_OUTLINE} fillRule="evenodd" transform={`scale(${DELEGIENT_SCALE})`} />
 							</ClipPath>
-							<LinearGradient id="rutoSheen" x1="0" y1="0" x2="1" y2="0">
+							<LinearGradient id="delegientSheen" x1="0" y1="0" x2="1" y2="0">
 								<Stop offset="0" stopColor="#FFFFFF" stopOpacity={0} />
 								<Stop offset="0.5" stopColor="#FFFFFF" stopOpacity={0.55} />
 								<Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
 							</LinearGradient>
 						</Defs>
-						<G clipPath="url(#rutoSheenClip)">
+						<G clipPath="url(#delegientSheenClip)">
 							<AnimatedRect
-								y={300}
+								y={0}
 								width={SHEEN_W}
-								height={520}
-								fill="url(#rutoSheen)"
+								height={1040}
+								fill="url(#delegientSheen)"
 								transform="skewX(-18)"
 								animatedProps={sheenProps}
 							/>
@@ -204,12 +198,10 @@ export function UpdateMascot({ size = 260, shadowColor, finale }: UpdateMascotPr
 							style={[
 								styles.abs,
 								styles.lid,
-								{ left: px(eye.x), top: py(EYE_Y), width: EYE_W * k, height: EYE_H * k, backgroundColor: eye.color },
+								{ left: px(eye.x), top: py(EYE_Y), width: EYE_W * k, height: EYE_H * k, backgroundColor: VISOR },
 								lidStyle,
 							]}
-						>
-							<View style={{ height: LID_EDGE * k, backgroundColor: PUPIL }} />
-						</Animated.View>
+						/>
 					))}
 				</Animated.View>
 			</Animated.View>
