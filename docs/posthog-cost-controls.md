@@ -1,6 +1,6 @@
 # PostHog Cost Controls
 
-This page is the runbook for cutting AO PostHog spend while preserving active
+This page is the runbook for cutting Delegient PostHog spend while preserving active
 usage and reliability observability.
 
 ## Current finding
@@ -98,7 +98,7 @@ Examples the ingestion rule should cover:
 | Event | Command path | Actor | Result |
 | --- | --- | --- | --- |
 | `ao.cli.invoked` | `delegient hooks` | `agent` | Drop |
-| `ao.cli.invoked` | `AO  HOOKS` | `user` | Drop |
+| `ao.cli.invoked` | `Delegient  HOOKS` | `user` | Drop |
 | `ao.cli.invoked` | `delegient hooks claude-code post-tool-use` | `user` | Drop |
 | `ao.app.active` (`channel = cli`) | `delegient session get sess-123` | `user` | Drop |
 | `ao.cli.invoked` | `delegient spawn` | `user` | Keep |
@@ -157,7 +157,7 @@ other user content.
 
 Do not treat expected outcomes as serious telemetry failures: user-cancelled
 operations, dialogs closed by the user, already-removed projects, transient
-polling failures while AO is starting, intentionally deleted resources, and
+polling failures while Delegient is starting, intentionally deleted resources, and
 commands that succeed after automatic retry.
 
 Repeated failures from polling should be deduplicated. Emit the same
@@ -173,7 +173,7 @@ meaningful user-impacting failures as safe, rate-limited error telemetry.
 The PostHog project token is public in shipped desktop apps. Treat it like a
 write-only routing key, not as an abuse boundary: an attacker can call
 PostHog's capture endpoint directly with that token and bypass every
-client-side or daemon-side limiter in AO.
+client-side or daemon-side limiter in Delegient.
 
 Use layered controls:
 
@@ -184,7 +184,7 @@ Use layered controls:
    firehose before events are stored or billed.
 3. Add a PostHog transformation for emergency abuse filtering. The
    transformation should return `null` for obviously invalid payloads, unknown
-   event families, or event names outside AO's allowlist. Dropped events are
+   event families, or event names outside Delegient's allowlist. Dropped events are
    unrecoverable, so do not use this for normal sampling of DAU events. If an
    allowlist is live, it must accept the current families (`ao.sessions.*`,
    `ao.projects.*`, `ao.tasks.*`, `ao.orchestrators.*`, `ao.reviews.*`,
@@ -193,24 +193,24 @@ Use layered controls:
    `ao.launches.timed`, `ao.surfaces.viewed`, `ao.features.first_used`,
    `ao.ui.*`, `mobile.app.*`, and the rest of the table in
    [Product telemetry](telemetry.md#event-names)) before the release ships.
-4. Keep current-client caps in AO:
+4. Keep current-client caps in Delegient:
    - renderer captures are bounded per event name per minute and per day
    - daemon remote exports are bounded per event name per minute and per day
    - burst-prone daemon failures are aggregated before export
    - `ao.usage.*` summaries skip the minute cap and use a 100,000 per-name
      daily emergency cap, rather than the standard 200 per-name cap
-5. Use the AO kill switch for a stream that turns out to be noisy. Setting
+5. Use the Delegient kill switch for a stream that turns out to be noisy. Setting
    `DELEGIENT_TELEMETRY_DISABLED_EVENTS` silences named streams (with `*` prefix
    matching) on installs that already exist, without shipping a release. Local
    SQLite still records them, so the stream stays debuggable. See
-   [AO event kill switch](#ao-event-kill-switch) below. This is the client-side
+   [Delegient event kill switch](#ao-event-kill-switch) below. This is the client-side
    counterpart to a PostHog ingestion rule: the rule stops paying for events
    already sent, the switch stops sending them.
 
 Those steps protect cost from normal bugs and known old clients, but they do
 not fully protect a public project token from deliberate abuse.
 
-### AO event kill switch
+### Delegient event kill switch
 
 `DELEGIENT_TELEMETRY_DISABLED_EVENTS` is a comma-separated list of event streams that
 must not reach PostHog from the desktop or daemon:
@@ -227,9 +227,9 @@ against an old name keeps silencing the renamed stream.
 
 The desktop supervisor passes the list to both remote producers: the daemon's
 PostHog sink and the renderer, which sends directly to PostHog. A stream is
-therefore silenced across both paths after AO restarts. This is a per-install
-launch setting, not a remotely managed switch: the variable must reach the AO
-desktop process itself. A shell startup file may not be inherited when AO is
+therefore silenced across both paths after Delegient restarts. This is a per-install
+launch setting, not a remotely managed switch: the variable must reach the Delegient
+desktop process itself. A shell startup file may not be inherited when Delegient is
 launched from the macOS Finder or Dock.
 
 Mobile telemetry is not affected by this variable. Mobile builds instead use
@@ -242,13 +242,13 @@ The switch is applied before aggregation, rate limiting, and export, so a
 disabled stream consumes none of those resources. Local SQLite storage is
 deliberately unaffected and continues to keep the raw operational event for
 local debugging. Empty entries, a bare `*`, and unrecognized event names are
-inert rather than preventing AO from starting.
+inert rather than preventing Delegient from starting.
 
-The stronger standard pattern is to send telemetry through an AO-owned
+The stronger standard pattern is to send telemetry through a Delegient-owned
 collection proxy instead of sending directly to PostHog:
 
 1. Ship future apps with `VITE_DELEGIENT_POSTHOG_HOST` and
-   `DELEGIENT_TELEMETRY_POSTHOG_HOST` pointing at an AO telemetry collector, not
+   `DELEGIENT_TELEMETRY_POSTHOG_HOST` pointing at a Delegient telemetry collector, not
    directly at `https://us.i.posthog.com`.
 2. Put edge rate limits in front of the collector:
    - per source IP
@@ -399,5 +399,5 @@ If routine CLI commands still appear in `ao.cli.invoked`, `ao.cli.active`,
 CLI-channel `ao.app.active`, `ao.v2.cli.invoked`, or CLI-channel
 `ao.v2.app.active` after the rules are enabled, the drop rule is not broad
 enough. Check both exact and prefixed shapes
-such as `delegient hooks`, `AO  HOOKS`, `delegient hooks claude-code post-tool-use`, and
+such as `delegient hooks`, `Delegient  HOOKS`, `delegient hooks claude-code post-tool-use`, and
 `delegient session get sess-123`.

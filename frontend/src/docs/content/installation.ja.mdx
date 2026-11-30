@@ -1,14 +1,14 @@
 ---
 title: インストール
-description: Orchestrator のデスクトップアプリをダウンロードし、使っているコーディングツールと接続します。
+description: Delegient のデスクトップアプリをダウンロードし、使っているコーディングツールと接続します。
 translatedFrom: e613300aa514
 ---
 
-最新の安定版デスクトップビルドは、[Orchestrator の公式ダウンロードページ](https://orchestrator.inc/download/)から入手してください。ナイトリービルドとモバイルアプリもこのページにあります。デスクトップのパッケージを直接入手したい場合は、以下から選んでください。
+最新の安定版デスクトップビルドは、[Delegient の公式ダウンロードページ](https://github.com/jotredev/delegient/releases)から入手してください。ナイトリービルドとモバイルアプリもこのページにあります。デスクトップのパッケージを直接入手したい場合は、以下から選んでください。
 
 <InstallDownloads />
 
-スマートフォンには、[iPhone・iPad 用の Orchestrator Mobile](https://apps.apple.com/app/ao-mobile/id6792552173) または [Android 用の Orchestrator Mobile](https://play.google.com/store/apps/details?id=aoagents.dev) をインストールします。その後、デスクトップアプリの [Connect Mobile](/configuration/remote-access) でペアリングします。
+スマートフォンには、[iPhone・iPad 用の Delegient Mobile](https://apps.apple.com/app/ao-mobile/id6792552173) または [Android 用の Delegient Mobile](https://play.google.com/store/apps/details?id=aoagents.dev) をインストールします。その後、デスクトップアプリの [Connect Mobile](/configuration/remote-access) でペアリングします。
 
 正式なインストール方法はデスクトップアプリです。デスクトップアプリはローカルのデーモンを管理し、グローバルな `delegient` コマンドを必要とせず、起動後と実行中に更新を確認します。
 
@@ -51,24 +51,24 @@ brew install --cask agent-orchestrator
 <span id="where-the-ao-command-is" />
 ## `delegient` コマンドの場所
 
-デスクトップアプリには `delegient` CLI が同梱されています。通常のデスクトップでの利用には必要ありませんが、スクリプトやコーディングエージェントが Orchestrator を操作するときに使います。
+デスクトップアプリには `delegient` CLI が同梱されています。通常のデスクトップでの利用には必要ありませんが、スクリプトやコーディングエージェントが Delegient を操作するときに使います。
 
 | インストール方法 | `delegient` の場所 |
 | --- | --- |
 | Homebrew cask（macOS） | アプリバンドルからリンクされ、`delegient` として `PATH` から使えます |
-| ディスクイメージまたは zip（macOS） | `/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao` |
+| ディスクイメージまたは zip（macOS） | `/Applications/Delegient.app/Contents/Resources/daemon/delegient` |
 | Windows のインストーラーまたは winget | アプリのインストールフォルダー内の `resources\daemon\ao.exe` |
 | Linux の `.deb` または `.rpm` | アプリのインストールフォルダー内の `resources/daemon/ao` |
 
 cask を使わない場合は、`delegient` をフルパスで実行するか、シェルのプロファイルにエイリアスを追加します。エイリアスは対話シェルでのみ有効で、スクリプトからは見えません。スクリプトではフルパスか、リンクした `delegient` を使ってください。
 
 ```bash
-alias delegient='"/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao"'
+alias delegient='"/Applications/Delegient.app/Contents/Resources/daemon/delegient"'
 ```
 
 cask を使わずに、macOS または `.deb`・`.rpm` でインストールした Linux で短い `delegient` の名前を使うには、**Settings → General** で **Developer mode** をオンにし、**Global delegient command** の横の **Link** を選びます。[CLI を実行する](/cli#run-the-cli)を参照してください。AppImage のインストールはリンクできません。
 
-`delegient status` を実行して、動作することを確認します。プロジェクトやセッションを操作するコマンドは、デスクトップアプリが開いている必要があります。これらのコマンドが通信するデーモンをアプリが実行しているためです。コーディングエージェントから Orchestrator を操作するには、[コーディングエージェントから Orchestrator を使う](/agent-setup)を参照してください。
+`delegient status` を実行して、動作することを確認します。プロジェクトやセッションを操作するコマンドは、デスクトップアプリが開いている必要があります。これらのコマンドが通信するデーモンをアプリが実行しているためです。コーディングエージェントから Delegient を操作するには、[コーディングエージェントから Delegient を使う](/agent-setup)を参照してください。
 
 <span id="prerequisites" />
 ## 前提条件
@@ -77,14 +77,14 @@ cask を使わずに、macOS または `.deb`・`.rpm` でインストールし�
 | --- | --- | --- |
 | Git | リポジトリのプロジェクト | 分離されたワークツリーとブランチを作成・管理します。 |
 | GitHub CLI `gh` | GitHub のプロジェクト | 既存の認証を使って、リポジトリとプルリクエストを操作します。 |
-| 外部のコーディングエージェント（Orchestrator ではハーネスと呼びます） | インストール済みの CLI を使うエージェントセッション | Claude Code、Codex、Cursor、Aider、OpenCode など、対応しているツールをインストールします。最新の一覧とインターフェースの対応状況は[エージェント一覧](/plugins/agents)を参照してください。Unreal Agent は、macOS と Linux の Chat 用に Orchestrator に組み込まれています。 |
+| 外部のコーディングエージェント（Delegient ではハーネスと呼びます） | インストール済みの CLI を使うエージェントセッション | Claude Code、Codex、Cursor、Aider、OpenCode など、対応しているツールをインストールします。最新の一覧とインターフェースの対応状況は[エージェント一覧](/plugins/agents)を参照してください。Unreal Agent は、macOS と Linux の Chat 用に Delegient に組み込まれています。 |
 | tmux | macOS の事前チェックと、旧来またはフォールバックのターミナルセッション | macOS・Linux のデスクトップパッケージに同梱されています。ソースから起動する場合は、システムの tmux が必要になることがあります。[Runtime](/plugins/runtimes) を参照してください。 |
 
-Orchestrator は、コンピューターにすでにインストールされ、サインイン済みのコーディングエージェントを使います。**Settings → Agents** には、対応エージェントごとの準備状況が表示され、対応しているエージェントでは **Install** と **Login** を使えます。Unreal Agent は例外で、Chat 専用の組み込みエージェントです。対応プラットフォームと権限には独自の制限があります。[エージェント一覧](/plugins/agents)を参照してください。
+Delegient は、コンピューターにすでにインストールされ、サインイン済みのコーディングエージェントを使います。**Settings → Agents** には、対応エージェントごとの準備状況が表示され、対応しているエージェントでは **Install** と **Login** を使えます。Unreal Agent は例外で、Chat 専用の組み込みエージェントです。対応プラットフォームと権限には独自の制限があります。[エージェント一覧](/plugins/agents)を参照してください。
 
 <span id="set-up-ao" />
 <span id="set-up-orchestrator" />
-## Orchestrator をセットアップする
+## Delegient をセットアップする
 
 <Steps>
 <Step>
@@ -92,7 +92,7 @@ Orchestrator は、コンピューターにすでにインストールされ、�
 <span id="install-and-open-the-desktop-app" />
 ### デスクトップアプリをインストールして開く
 
-上からお使いのプラットフォーム用のダウンロードを選んでインストールし、**Orchestrator** を開きます。アプリはローカルの Go デーモンを自動で起動し、監視します。
+上からお使いのプラットフォーム用のダウンロードを選んでインストールし、**Delegient** を開きます。アプリはローカルの Go デーモンを自動で起動し、監視します。
 
 </Step>
 <Step>
@@ -121,7 +121,7 @@ GitLab の場合は、GitLab のトークンまたは `glab` でサインイン�
 
 **Settings → Agents** を開き、使いたいエージェントを選びます。インストールされていない場合は **Install**（または **Open installation guide**）を選びます。サインインしていない場合は **Login** を選び、開いたサインインを完了してください。Settings にインストール済みかつサインイン済みと表示されれば準備完了です。すでに使っていてサインイン済みのエージェントは自動で検出されます。
 
-ターミナルを使う場合は、エージェント自身のコマンドでサインインします。たとえば `codex login` を実行するか、`claude` を起動して `/login` を使います。その後 `delegient agent ls --refresh` を実行して、Orchestrator にもう一度確認させます。
+ターミナルを使う場合は、エージェント自身のコマンドでサインインします。たとえば `codex login` を実行するか、`claude` を起動して `/login` を使います。その後 `delegient agent ls --refresh` を実行して、Delegient にもう一度確認させます。
 
 組み込みの Unreal Agent を使う場合は、この手順を飛ばし、対応する macOS または Linux で Chat セッションを作るときに選んでください。
 
@@ -133,7 +133,7 @@ Chat に対応しているかどうかは、ハーネスとそのインストー
 <span id="add-a-project" />
 ### プロジェクトを追加する
 
-デスクトップアプリで **Add project** を選び、既存のローカル Git リポジトリを選択します。Orchestrator は、元のチェックアウトを移動せずにリポジトリを登録します。ワーカーセッションごとに、分離されたワークツリーが作られます。
+デスクトップアプリで **Add project** を選び、既存のローカル Git リポジトリを選択します。Delegient は、元のチェックアウトを移動せずにリポジトリを登録します。ワーカーセッションごとに、分離されたワークツリーが作られます。
 
 </Step>
 </Steps>
@@ -163,16 +163,16 @@ Chat に対応しているかどうかは、ハーネスとそのインストー
 
 <span id="where-ao-stores-data" />
 <span id="where-orchestrator-stores-data" />
-## Orchestrator のデータの保存場所
+## Delegient のデータの保存場所
 
-Orchestrator のアプリケーションの状態は、既定ですべて `~/.delegient` に保存されます。デーモンのデータベース、実行ファイル（run file）、管理対象のワークツリー、Electron のブラウザデータ、モバイルのペアリング設定も含まれます。高度な構成では、`DELEGIENT_DATA_DIR` と `DELEGIENT_RUN_FILE` でデーモンのパスを変更できます。
+Delegient のアプリケーションの状態は、既定ですべて `~/.delegient` に保存されます。デーモンのデータベース、実行ファイル（run file）、管理対象のワークツリー、Electron のブラウザデータ、モバイルのペアリング設定も含まれます。高度な構成では、`DELEGIENT_DATA_DIR` と `DELEGIENT_RUN_FILE` でデーモンのパスを変更できます。
 
 <span id="common-installation-problems" />
 ## インストール時によくある問題
 
 <Accordions>
 	<Accordion title="使えるエージェントがない">
-		**Settings → Agents** を開き、エージェントを選んで **Install** または **Login** を使ってください。ターミナルからは、エージェント自身のログインコマンドでサインインしてから `delegient agent ls --refresh` を実行します。新しくインストールしたエージェントがまだ表示されない場合は、Orchestrator を終了して開き直し、デーモンに更新後のシェルの `PATH` を読み込ませてください。Unreal Agent は、対応する macOS と Linux の Chat 用に Orchestrator に組み込まれています。CLI をインストールせずに、そのまま選んでください。
+		**Settings → Agents** を開き、エージェントを選んで **Install** または **Login** を使ってください。ターミナルからは、エージェント自身のログインコマンドでサインインしてから `delegient agent ls --refresh` を実行します。新しくインストールしたエージェントがまだ表示されない場合は、Delegient を終了して開き直し、デーモンに更新後のシェルの `PATH` を読み込ませてください。Unreal Agent は、対応する macOS と Linux の Chat 用に Delegient に組み込まれています。CLI をインストールせずに、そのまま選んでください。
 	</Accordion>
 	<Accordion title="GitHub のデータが表示されない">
 		`gh auth status` を実行してください。有効なアカウントが、リポジトリとそのプルリクエストにアクセスできることを確認します。
@@ -184,11 +184,11 @@ Orchestrator のアプリケーションの状態は、既定ですべて `~/.de
 		デスクトップアプリにこのコマンドは必要ありません。アプリには `delegient` が同梱されていますが、`PATH` には追加されません。[`delegient` コマンドの場所](#where-ao-is)を参照してください。公式の Homebrew cask を使うと自動でリンクされます。旧来の npm パッケージの古い `delegient` が `PATH` で先に見つかる場合は、`delegient doctor` が見つかった `delegient` を報告します。
 	</Accordion>
 	<Accordion title="macOS で「開発元を検証できません」と表示される">
-		Finder で Orchestrator を右クリックして「開く」を選び、確認ダイアログでもう一度「開く」を選びます。それでも macOS がアプリをブロックする場合は、次の診断コマンドを実行し、Issue を作成するときに出力を添えてください。
+		Finder で Delegient を右クリックして「開く」を選び、確認ダイアログでもう一度「開く」を選びます。それでも macOS がアプリをブロックする場合は、次の診断コマンドを実行し、Issue を作成するときに出力を添えてください。
 		```bash
 		sw_vers
-		codesign -dvvv "/Applications/Agent Orchestrator.app"
-		spctl -a -t exec -vvv --ignore-cache --no-cache "/Applications/Agent Orchestrator.app"
+		codesign -dvvv "/Applications/Delegient.app"
+		spctl -a -t exec -vvv --ignore-cache --no-cache "/Applications/Delegient.app"
 		log show --last 10m --predicate 'subsystem == "com.apple.syspolicy"'
 		```
 	</Accordion>

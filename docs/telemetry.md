@@ -1,11 +1,11 @@
 # Product telemetry
 
-Orchestrator.inc collects limited product-usage and reliability data to learn which parts of
+Delegient collects limited product-usage and reliability data to learn which parts of
 the app are useful and whether releases are working as expected. If you sign in
-to AO Cloud, Orchestrator.inc sends the email address of that account to PostHog
+to Delegient Cloud, Delegient sends the email address of that account to PostHog
 as a person property at sign-in and subsequent signed-in launches, along with
-your AO Cloud user ID and GitHub username.
-Without an AO Cloud sign-in, no email address is sent. Some events include a
+your Delegient Cloud user ID and GitHub username.
+Without a Delegient Cloud sign-in, no email address is sent. Some events include a
 GitHub project owner or an authenticated username, so they can identify an
 account. Desktop and daemon events include a random installation identifier
 to group activity even when the event uses an account ID as `distinct_id`.
@@ -47,7 +47,7 @@ an atomic replacement that retries temporary file locks, so the same Settings
 choice controls Electron and daemon Sentry there. Share usage analytics is a
 separate choice for PostHog.
 Once enabled, renderer exceptions go to Electron Sentry rather than PostHog. Failed
-Sentry sends can wait in an offline queue under AO's Electron data directory.
+Sentry sends can wait in an offline queue under Delegient's Electron data directory.
 Error events can include a standard exception type, bounded function names,
 bounded line and column numbers, and a validated app relative JavaScript asset
 filename. Anonymous minified frames (`at app://renderer/assets/x.js:L:C`) are
@@ -168,8 +168,8 @@ sampled by install rather than by event:
   Failed onboarding installs and sign-ins also send from every install (see
   "Onboarding errors in Sentry"): they are rare and block a new user's first
   run.
-- Every desktop and daemon event carries a `plan` tag with the install's AO
-  Cloud plan (the `cloud_plan` list in "Signing in to AO Cloud"). The desktop
+- Every desktop and daemon event carries a `plan` tag with the install's Delegient
+  Cloud plan (the `cloud_plan` list in "Signing in to Delegient Cloud"). The desktop
   keeps it in memory and passes it to the daemon on the loopback-only
   `/internal/telemetry/identity` route. An install on `starter`, `pro` or
   `enterprise` sends non-fatal errors outside the sample; the daily caps below
@@ -180,18 +180,18 @@ sampled by install rather than by event:
 - Electron main caps every desktop event (main and renderer) after scrubbing,
   keyed on its final Sentry fingerprint: at most 3 events per fingerprint and 25
   events in total per install per UTC day. The counters are saved in
-  `telemetry_sentry_budget.json` in the AO data directory, so a renderer reload,
+  `telemetry_sentry_budget.json` in the Delegient data directory, so a renderer reload,
   a new window or an app restart does not reset them. The renderer has no
   exception budget of its own.
 - The daemon caps non-fatal errors at 25 per install per UTC day across all
   fingerprints, on top of its per-fingerprint budget below. This counter is in
   memory and resets when the daemon restarts.
 
-## What Orchestrator.inc sends
+## What Delegient sends
 
-Orchestrator.inc sends structured events in a few broad categories:
+Delegient sends structured events in a few broad categories:
 
-- App usage, such as launching Orchestrator.inc, viewing a coarse area of the interface, or
+- App usage, such as launching Delegient, viewing a coarse area of the interface, or
   starting a task or agent session
 - Feature outcomes, such as whether creating a project, starting an agent,
   creating an automation, connecting the mobile app, or installing an update succeeded
@@ -200,8 +200,8 @@ Orchestrator.inc sends structured events in a few broad categories:
   repository name, path, or URL. For a personal repository this owner is the
   user's own GitHub username, so this particular value is not anonymous. We use
   it to understand which organizations and developers get the most value from
-  Orchestrator.inc, so we can prioritize improvements and reach out for feedback
-- The GitHub username of the account signed in to Orchestrator.inc's GitHub integration, sent
+  Delegient, so we can prioritize improvements and reach out for feedback
+- The GitHub username of the account signed in to Delegient's GitHub integration, sent
   on session-start events so we can see which developers are most active and reach
   out for feedback. It is part of product telemetry with no separate control. See
   "Sharing your GitHub handle" below for exactly what is sent and when
@@ -238,12 +238,12 @@ Orchestrator.inc sends structured events in a few broad categories:
   alongside the session check; this is the time it runs past it), and
   `runtime_ms`.
   Both carry durations only
-- Basic environment information, such as the Orchestrator.inc version, operating system,
+- Basic environment information, such as the Delegient version, operating system,
   release channel, and which supported agent types are available. Desktop and
   daemon events carry the operating system name (`$os`) and version
   (`$os_version`), `platform`, CPU architecture (`arch`), and the update
   channel you chose (`release_channel`)
-- How Orchestrator.inc was installed, on every desktop and daemon event:
+- How Delegient was installed, on every desktop and daemon event:
   `install_source` is one of `npm-bootstrap` (`delegient start`), `dmg`, `brew-cask`,
   `exe`, `appimage`, `deb`, `rpm`, `dev`, `unknown`, or `other`, and
   `installed_at` is the UTC day the app first ran. Both come from
@@ -253,13 +253,13 @@ Orchestrator.inc sends structured events in a few broad categories:
   container marker files. A development container has `is_ci: false` and
   `is_container: true`; CI inside a container has both true. Only the booleans
   are sent, never the variables themselves
-- If you are signed in to AO Cloud: your AO Cloud user ID on every
+- If you are signed in to Delegient Cloud: your Delegient Cloud user ID on every
   desktop and daemon event, and a PostHog person profile holding your email
-  address, AO Cloud user ID, and GitHub username. The email is set at sign-in
-  and subsequent signed-in launches from the AO Cloud account itself. It is
+  address, Delegient Cloud user ID, and GitHub username. The email is set at sign-in
+  and subsequent signed-in launches from the Delegient Cloud account itself. It is
   never read from git config and is not attached to individual events. See
-  "Signing in to AO Cloud" below
-- Your GitHub username, when Orchestrator.inc can resolve the account signed in
+  "Signing in to Delegient Cloud" below
+- Your GitHub username, when Delegient can resolve the account signed in
   to its GitHub integration, on every desktop and daemon event (previously only
   session-start events)
 - One answer to the first-day exit feedback prompt, with any text typed in its
@@ -301,7 +301,7 @@ Orchestrator.inc sends structured events in a few broad categories:
 - Desktop onboarding milestones separately record an app open on the install
   day and the first eligible user CLI invocation. Returning on a later day is
   computed from PostHog retention, not sent as an event.
-- The Orchestrator.inc version on every daemon event
+- The Delegient version on every daemon event
 - A random `install_id` on every desktop and daemon event, the phone's own
   stored `install_id` when available, and a `paired_install_id` on phone events
   while its desktop identity is known,
@@ -322,20 +322,20 @@ Orchestrator.inc sends structured events in a few broad categories:
   launches take (see "Mobile app screens and launches" below)
 - Coarse geographic location (country, and where available region and city),
   derived by PostHog from the connection's IP address when it receives each
-  event. Orchestrator.inc does not resolve or send precise coordinates, and does not store
+  event. Delegient does not resolve or send precise coordinates, and does not store
   your IP address itself. PostHog may associate this geography with other
   events from the same installation, including a session-start event that
-  carries a GitHub handle. Orchestrator.inc uses the geography for aggregate analysis, and
+  carries a GitHub handle. Delegient uses the geography for aggregate analysis, and
   there is no separate opt-out. Turning telemetry off (see below) stops it
   along with everything else
 
-Orchestrator.inc uses [PostHog](https://posthog.com/privacy) to process remote product
+Delegient uses [PostHog](https://posthog.com/privacy) to process remote product
 telemetry. PostHog receives standard connection and device metadata, including
-the connection's IP address, device type, and operating system, and Orchestrator.inc leaves
+the connection's IP address, device type, and operating system, and Delegient leaves
 PostHog's IP-based location derivation enabled so this coarse geography is
 available for aggregate analysis.
 
-The installation identifier lets PostHog group activity from one Orchestrator.inc
+The installation identifier lets PostHog group activity from one Delegient
 installation over time. Hashed project and session identifiers can likewise
 group events for the same project or session without sending those identifiers
 in plain text. These identifiers are distinct from the explicit GitHub account
@@ -360,7 +360,7 @@ authenticated telemetry identity route. If the count cannot be read, it is
 omitted. Historical sessions
 deleted before this counter was introduced cannot be reconstructed.
 `is_signed_in` is on every desktop and daemon event. It is true while the
-emitting surface knows an AO Cloud sign-in and false otherwise. The daemon
+emitting surface knows a Delegient Cloud sign-in and false otherwise. The daemon
 keeps the sign-in it last recorded across restarts (the
 `telemetry_bound_user` file). Signing out on the desktop removes that file and
 rotates the anonymous identifier before the sign-out completes, so the sign-out
@@ -418,11 +418,11 @@ session; an earlier start that failed also counts.
 `gh` and, once the app has already asked GitHub, `gh_signed_in` (booleans),
 `agents_installed` and `agents_signed_in` (counts), and
 `agents_installed_ids` and `agents_signed_in_ids` (sorted, comma-joined agent
-IDs from AO's own registry). It reuses the checks the app already ran at
+IDs from Delegient's own registry). It reuses the checks the app already ran at
 startup, is sent the first time they answer, and again whenever the result
 changes. No paths, version strings or usernames are included.
 
-The per-launch agent inventory and the AO Cloud offering summary are written to
+The per-launch agent inventory and the Delegient Cloud offering summary are written to
 the desktop app's log instead of PostHog.
 
 ## Usage counts by project
@@ -432,7 +432,7 @@ The daemon sends four usage summaries when remote product telemetry is enabled:
 | Event | What is counted |
 | --- | --- |
 | `ao.usage.messages_sent` | New, direct human Chat messages accepted into a session. One count per accepted message. |
-| `ao.usage.worker_pr_associated` | A provider PR first associated with an AO worker session. This is not proof the worker created the PR. |
+| `ao.usage.worker_pr_associated` | A provider PR first associated with a Delegient worker session. This is not proof the worker created the PR. |
 | `ao.usage.worker_pr_merged` | An associated worker PR first observed as merged. |
 | `ao.prs.closed` | An associated worker PR first observed as closed without merging. |
 
@@ -470,7 +470,7 @@ The remote sink has a 100,000 event per name per daemon process per rolling
 dropped after reservation, so their counts cannot be recovered from the local
 summary.
 
-PR counts use the provider PR associated with a worker in AO's durable PR
+PR counts use the provider PR associated with a worker in Delegient's durable PR
 table, not a session spawn or provider poll. One local provider identity is
 counted once even if ownership moves between workers. Orchestrator-owned PRs
 are excluded. Repeated observations do not add counts. A PR already associated
@@ -496,7 +496,7 @@ product telemetry opt-out discards pending associations before export.
 
 - `steer_count`: guidance you steered into a running turn.
 - `send_count`: messages you sent with `/send`, meaning `delegient send` outside an
-  AO session or a TUI session's composer. Messages an AO session sends another
+  Delegient session or a TUI session's composer. Messages a Delegient session sends another
   session are not counted.
 - `desktop_count`, `mobile_count`, `cli_count`: all of the above split by the
   client the message came from. The daemon works the client out from how the
@@ -512,9 +512,9 @@ New (`historical: false`) PR outcomes add:
   closing.
 - `ms_since_open` (merged and closed): from the PR opening to its outcome.
 - `review_rounds` (merged and closed): reviews recorded on the PR.
-  `ao_review_used`: whether an AO review ran on it.
+  `ao_review_used`: whether a Delegient review ran on it.
 - `merged_via` (merged): `desktop`, `mobile`, or `cli` when merged through
-  Orchestrator.inc, and `github` when the merge happened on GitHub. It is
+  Delegient, and `github` when the merge happened on GitHub. It is
   omitted when the external merge surface is unknown, such as GitLab.
 - `first_for_install` (associated and merged): true only for the
   installation's first new worker PR and first merge, recorded by
@@ -562,7 +562,7 @@ New (`historical: false`) PR outcomes add:
     `permission` (permission denied, read-only file system), `disk_full`
     (no space left or quota exceeded), `path_too_long`, `killed` (the process
     was killed by a signal) and `other` (none of the causes below).
-  - Worktree and branch steps, from AO's own typed refusals first, then git's
+  - Worktree and branch steps, from Delegient's own typed refusals first, then git's
     stderr and exit state, then the operating-system error behind a non-git
     step: `branch_exists` (the branch exists or is checked out in another
     worktree), `path_exists` (the worktree folder is already occupied),
@@ -581,11 +581,11 @@ New (`historical: false`) PR outcomes add:
     commands in a non-English locale can report `git_error`.
   - Agent and Chat starts: `not_logged_in`, `binary_missing` (the agent is
     not installed, not on PATH, or not a valid executable), `agent_error` (the
-    agent answered the start request with an error), `host_failed` (AO's
+    agent answered the start request with an error), `host_failed` (Delegient's
     background chat host process did not start or could not be reached),
     `exited` (the agent process exited or disconnected while starting),
     `no_response` (the agent did not answer in time) and `incompatible` (the
-    agent's version does not speak the protocol AO expects).
+    agent's version does not speak the protocol Delegient expects).
 - `mode` is `chat` or `terminal` (absent when the start failed before a mode
   was chosen), `async` is whether the start went on in the background after
   the request was answered, and `model` is a fixed Claude family alias
@@ -597,7 +597,7 @@ New (`historical: false`) PR outcomes add:
   they also carry `$os`, `platform` and `arch`, whichever client launched the
   daemon.
 - `surface` is `desktop`, `mobile`, or `cli`, as above.
-- `created_by` is `user`, `orchestrator` (an orchestrator ran `delegient spawn`),
+- `created_by` is `user`, `orchestrator` (an orchestrator ra `delegient spawn`),
   `scheduled` (an automation's schedule), or `automation` (issue intake, or a
   worker session starting another session). It is stored in the local
   database next to the session. Sessions created before this was recorded
@@ -613,7 +613,7 @@ New (`historical: false`) PR outcomes add:
 
 ## Automation usage and creation
 
-When desktop product telemetry is enabled, Orchestrator.inc records visits to the
+When desktop product telemetry is enabled, Delegient records visits to the
 Automations page with `ao.routes.viewed` and `surface: automations`.
 It also records these events when you create an automation:
 
@@ -672,7 +672,7 @@ Existing events cannot be used to reconstruct historical automation intent.
 
 ## Artifacts
 
-When product telemetry is enabled, Orchestrator.inc records visits to the
+When product telemetry is enabled, Delegient records visits to the
 Artifacts page with `ao.routes.viewed` and `surface: artifacts`, and the events
 below: how artifacts are created, and how people publish them and copy their
 links. They carry only the closed values listed here and counts. They never
@@ -684,7 +684,7 @@ project name, raw error message, or the people a link is shared with.
 | `ao.artifacts.session_started` | New artifact on the Artifacts page starts its session (formerly `ao.renderer.artifact_create_succeeded`) | `scope` |
 | `ao.artifacts.session_start_failed` | Starting that session fails (formerly `ao.renderer.artifact_create_failed`) | `scope`, `error_code`, `http_status` |
 | `ao.artifacts.registered` | The daemon registers new artifacts for a session (`delegient artifact add`). One event per content category and size band among them; registering a path again sends nothing | `source`, `content_category`, `size_bucket`, `count` |
-| `ao.artifacts.register_failed` | The daemon refuses an `delegient artifact add` | `source`, `reason` |
+| `ao.artifacts.register_failed` | The daemon refuses a `delegient artifact add` | `source`, `reason` |
 | `ao.artifacts.publish_clicked` | The Publish popover opens: you click the toolbar's Publish, Published or Republish button, or Publish in the ⋯ menu, before any sign-in check or upload. Opening it on a published file to copy the link counts too, with `already_published` true | `already_published`, `signed_in` |
 | `ao.artifacts.sign_in_prompt_shown` | The Publish popover asks you to sign in, once per popover | `reason` |
 | `ao.artifacts.sign_in_clicked` | You click its Sign in button | none |
@@ -696,11 +696,11 @@ project name, raw error message, or the people a link is shared with.
 | `ao.artifacts.unpublished` | Unpublishing succeeds | none |
 
 - `scope` is `standalone` for the Scratchpad, `project` for a project, and
-  `cloud` for an AO Cloud project.
+  `cloud` for a Delegient Cloud project.
 - `error_code` is the API's error code (such as `AGENT_NOT_READY`), never its
   message; `http_status` is the 4xx or 5xx status when the daemon refused.
 - `source` is `artifacts_tab` for a worker started by New artifact, otherwise
-  `worker` or `orchestrator`: the kind of session that ran `delegient artifact add`.
+  `worker` or `orchestrator`: the kind of session that ra `delegient artifact add`.
 - `content_category` comes from the file's extension: `markdown`, `html`,
   `image`, `video`, `audio`, `pdf`, `text`, or `other` (a bundle directory is
   `other`).
@@ -716,7 +716,7 @@ project name, raw error message, or the people a link is shared with.
   had already registered, since it could not tell new artifacts from old ones.
   Those registrations go uncounted.
 - `already_published` is whether the file had an active link when Publish was
-  clicked; `signed_in` is whether you were signed in to AO Cloud.
+  clicked; `signed_in` is whether you were signed in to Delegient Cloud.
 - `reason` on `sign_in_prompt_shown` is `signed_out` (signed out when you
   clicked Publish) or `session_expired` (a publish came back signed out).
 - `is_republish` is true when an existing link was being updated.
@@ -744,7 +744,7 @@ sign-in. Together these events give the sign-in drop-off funnel:
 
 The `ao.artifacts.registered` and `ao.artifacts.register_failed` events are
 sent by the daemon that registered the file, so they follow that daemon's
-telemetry setting; cloud sessions register artifacts in AO Cloud and do not
+telemetry setting; cloud sessions register artifacts in Delegient Cloud and do not
 send them. The other events are sent by the desktop app at most once per
 action or per open, never on re-renders, and stop when Share usage analytics
 is off. A kill-switch entry written against an old event name still silences
@@ -754,7 +754,7 @@ The automation events do not include the prompt text, automation name, raw
 project identifier, exact schedule, timezone, selected agent, or error message.
 Editing an existing automation does not emit these creation events. Closing the
 create dialog or failing local validation does not emit a separate event.
-Orchestrator.inc uses the outcome events to understand which schedule presets
+Delegient uses the outcome events to understand which schedule presets
 people choose and whether creation succeeds.
 
 The desktop product-telemetry controls described under "Turn desktop and daemon
@@ -762,12 +762,12 @@ telemetry off" also control these events.
 
 ## UI usage
 
-When desktop product telemetry is enabled, Orchestrator.inc records which parts
+When desktop product telemetry is enabled, Delegient records which parts
 of the interface people look at and use, so we can tell which surfaces earn
 their space, which controls nobody finds, and where people get stuck. The
 properties specific to these events are only the closed values listed here,
 control ids, counts and durations. Like every desktop event, they also carry
-the shared context described under What Orchestrator.inc sends, such as
+the shared context described under What Delegient sends, such as
 `install_id` and `days_since_install`. They never include text you typed or
 clicked, a file name, path, URL, session or project name, chat content, error
 message, click position, window size, DOM path, or screenshot. There is no
@@ -1251,7 +1251,7 @@ showing.
 
 ## Chat import
 
-When desktop product telemetry is enabled, Orchestrator.inc records these events
+When desktop product telemetry is enabled, Delegient records these events
 when you import chats from other agents:
 
 | Event | When it is sent | Import-specific properties |
@@ -1266,7 +1266,7 @@ when you import chats from other agents:
 `succeeded` or `failed`. The first-open `outcome` is `succeeded`, `failed`, or
 `open_elsewhere`. `agents` lists the agents of the imported chats, such as
 `claude-code,codex`, and `agent` names one; both accept only the ids of agents
-AO can import from. `error_code` is the API error code, such as
+Delegient can import from. `error_code` is the API error code, such as
 `CHAT_RESUME_FAILED`.
 
 The offer and scan events are sent at most once per surface each time the app
@@ -1278,11 +1278,11 @@ identifier, or error message is sent.
 
 ## Desktop onboarding funnel
 
-When desktop product telemetry is enabled, Orchestrator.inc records how new
+When desktop product telemetry is enabled, Delegient records how new
 users move through first-run onboarding, so we can see where they stop and
 why. The flow is: the startup dependency dialog (only when git, tmux or a
 coding agent is missing, before onboarding), the welcome page and its three-part story (the last
-part shows CI and code review on GitHub), the optional AO Cloud sign-in, Your
+part shows CI and code review on GitHub), the optional Delegient Cloud sign-in, Your
 tools (the GitHub CLI and coding agents), how agents finish their work
 (defaults for the projects added next), then the real app with Add Project
 open: adding a project lands on its orchestrator's chat, where the person
@@ -1294,7 +1294,7 @@ counts, buckets and durations: never a path, repository name or URL, project
 or session name, username, email, chat text or error message. Like every
 renderer event, these events also carry the shared context and identity
 properties documented later in this file, including `github_actor` when the
-GitHub CLI is signed in and `ao_cloud_user_id` when signed in to AO Cloud.
+GitHub CLI is signed in and `ao_cloud_user_id` when signed in to Delegient Cloud.
 
 ### Steps
 
@@ -1328,7 +1328,7 @@ Every step is identified by `step` and its position in the flow,
 | --- | --- | --- |
 | 0 | `dependencies` | The startup dialog for missing git, tmux or a coding agent |
 | 1 | `welcome` | The first page and its story |
-| 2 | `sign_in` | The optional AO Cloud account page |
+| 2 | `sign_in` | The optional Delegient Cloud account page |
 | 3 | `tools` | Your tools: the GitHub CLI and coding agents |
 | 4 | `github_auth` | Signing the GitHub CLI in, on Your tools |
 | 5 | `import_chats` | Importing earlier chats. Not shown since the first-run prompt on Home was removed; recorded if it returns |
@@ -1455,7 +1455,7 @@ sampling.
   before Get started (1 to 3); `story_completed` is true once the whole story
   played at least once, CI part included.
 - `project_source` is `clone`, `local_folder`, `existing` (a project that was
-  already there) or `other` (such as an AO Cloud project).
+  already there) or `other` (such as a Delegient Cloud project).
 - `reason` on `step_skipped` is `already_done`, `user`, `dismissed`,
   `activated` (the first message was sent before the funnel reached that step;
   the run ends and every step not yet completed is skipped) or `expired` (the
@@ -1476,11 +1476,11 @@ sampling.
   messages; it meant the tour was showing before, so do not compare it across
   the change.
 - `action` is `dependency_install`, `gh_install`, `gh_sign_in`,
-  `agent_install`, `agent_sign_in` or `cloud_sign_in`. `target` is the install target or agent id from AO's own
+  `agent_install`, `agent_sign_in` or `cloud_sign_in`. `target` is the install target or agent id from Delegient's own
   registry, such as `gh`, `tmux` or `claude-code`.
 - `outcome` on `action_finished` is `succeeded`, `failed`, `cancelled` (the
   person closed the login or moved on), `timed_out` (a login left open 15
-  minutes), `handed_off` (the agent signs in outside AO, so its guide
+  minutes), `handed_off` (the agent signs in outside Delegient, so its guide
   opened) or `left` (onboarding ended, or the window closed, while it was
   still running: Skip setup, onboarding closed for the person, the first
   message being sent, or quitting mid-onboarding). An install or sign-in from
@@ -1568,7 +1568,7 @@ It shows only when all of these are true at the moment of quitting:
 - Share usage analytics is on, and none of the three events below is silenced
   by `DELEGIENT_TELEMETRY_DISABLED_EVENTS`.
 - It has not shown on this install before. The record is the marker file
-  `exit_feedback_shown` in the AO data directory, written the moment the
+  `exit_feedback_shown` in the Delegient data directory, written the moment the
   dialog appears, whatever happens next.
 
 The question depends on how far the install got: one version for an install
@@ -1581,7 +1581,7 @@ dialog can never keep the app open on its own: if the check, the dialog or
 sending fails, the app quits normally.
 
 It sends three events, each with the same context as other desktop events
-(installation ID, app version, platform, and the GitHub login or AO Cloud user
+(installation ID, app version, platform, and the GitHub login or Delegient Cloud user
 ID when there is one). Answers are not anonymous.
 
 | Event | When | Properties |
@@ -1608,7 +1608,7 @@ app is closing, the desktop's main process sends these events itself and waits
 up to 2 seconds for them before it quits. Turning off Share usage analytics
 stops the prompt from showing, and nothing is sent.
 
-## What Orchestrator.inc does not intentionally send
+## What Delegient does not intentionally send
 
 Product telemetry is designed not to include:
 
@@ -1617,7 +1617,7 @@ Product telemetry is designed not to include:
 - Shell command arguments, command history, or environment variables
 - Repository names, project names, branch names, or plain-text file paths
 - API keys, access tokens, passwords, or other credentials
-- Names, or email addresses other than the one on your signed-in AO Cloud
+- Names, or email addresses other than the one on your signed-in Delegient Cloud
   account (invitee emails are never sent)
 - Screen recordings, session replays, screenshots, pointer coordinates, or
   the text of anything you click or hover
@@ -1625,21 +1625,21 @@ Product telemetry is designed not to include:
   feedback prompt, sent with your answer (see "Exit feedback prompt")
 
 The explicit account fields are the GitHub owner segment, your authenticated
-GitHub username, and, only if you sign in to AO Cloud, your AO Cloud user ID and
-email address. Both are described under "What Orchestrator.inc sends". The
+GitHub username, and, only if you sign in to Delegient Cloud, your Delegient Cloud user ID and
+email address. Both are described under "What Delegient sends". The
 owner segment is limited to the owning organization or account and never
-includes the repository, path, or URL. Orchestrator.inc does not intentionally send other
+includes the repository, path, or URL. Delegient does not intentionally send other
 account identity fields, but PostHog can associate related events when they
 share an installation identifier with a session-start event that carries your
 GitHub handle.
 
 The optional website waitlist is separate from product telemetry. If you submit
 an email address, company role, and social profile there, they are used to manage
-that waitlist as described in the [privacy policy](https://orchestrator.inc/privacy).
+that waitlist as described in the privacy policy.
 
-## How Orchestrator.inc limits the data
+## How Delegient limits the data
 
-- Orchestrator.inc generates a random installation identifier on first run. It is stored at
+- Delegient generates a random installation identifier on first run. It is stored at
   `~/.delegient/data/telemetry_install_id` (or under `DELEGIENT_DATA_DIR`) and does not encode
   a personal account. Desktop and daemon events include it as `install_id`, even
   when the PostHog `distinct_id` changes at sign-in, sign-out, or reset. It
@@ -1653,7 +1653,7 @@ that waitlist as described in the [privacy policy](https://orchestrator.inc/priv
   On upgrade from a build that used the desktop account as the phone's PostHog
   identity, the phone resets that SDK identity once before sending new events.
   Its stored phone installation identifier is retained.
-  While signed in, the daemon reports under the AO Cloud user ID. On sign-out
+  While signed in, the daemon reports under the Delegient Cloud user ID. On sign-out
   or account switch, its anonymous `distinct_id` changes to avoid attributing
   new anonymous events to the previous person.
 - Project and session identifiers included in telemetry are one-way hashed.
@@ -1713,7 +1713,7 @@ that waitlist as described in the [privacy policy](https://orchestrator.inc/priv
   include a `reused` property. Reused sweeps are not events, and
   `trigger_failed` is no longer a subset of `triggered`. The series breaks on
   the merge of this change. Issue #4665 previously counted every attempt.
-- Session recording is disabled in the desktop and mobile apps. Orchestrator.inc does not
+- Session recording is disabled in the desktop and mobile apps. Delegient does not
   automatically record screens, clicks, or touches.
 - The desktop app loads PostHog feature flags so experiments can target an
   installation. Flags load only while Share usage analytics is on: an
@@ -1724,14 +1724,14 @@ that waitlist as described in the [privacy policy](https://orchestrator.inc/priv
 - Person profiles are off for anonymous events. A profile is created when a
   GitHub username is first resolved (one update that sets the username and
   clears build details older versions stored on the profile) and when you sign
-  in to AO Cloud (your email, AO Cloud user ID, and GitHub username). After an
-  AO Cloud sign-in, desktop and daemon events are linked to that profile. A
+  in to Delegient Cloud (your email, Delegient Cloud user ID, and GitHub username). After an
+  Delegient Cloud sign-in, desktop and daemon events are linked to that profile. A
   paired phone retains its own identity and reports the Cloud ID as an event
   property. Project-add events still carry the GitHub owner segment
   described above, so this is not an anonymity guarantee.
 
 Separately from remote telemetry, the daemon can keep a local copy of
-operational events in Orchestrator.inc's SQLite database. While local telemetry is active, Orchestrator.inc
+operational events in Delegient's SQLite database. While local telemetry is active, Delegient
 periodically prunes records older than 30 days by default. Set
 `DELEGIENT_TELEMETRY_RETENTION` on the daemon to a Go duration such as `168h`, or a
 whole number of days such as `7`, to change this window (minimum 24 hours).
@@ -1745,38 +1745,38 @@ The upgrade that enables incremental vacuum performs a one-time full database
 rewrite. Large databases can take longer to upgrade and require temporary free
 disk space for the rewrite.
 
-## Signing in to AO Cloud
+## Signing in to Delegient Cloud
 
-When you sign in to AO Cloud, the desktop app hands the AO Cloud user ID to the
+When you sign in to Delegient Cloud, the desktop app hands the Delegient Cloud user ID to the
 daemon, which records it (`telemetry_bound_user`), and then calls PostHog
-`identify` with your AO Cloud user ID as the identity and sets three person
+`identify` with your Delegient Cloud user ID as the identity and sets three person
 properties:
 `email`, `ao_cloud_user_id`, and `github_login`. The initial anonymous
 `distinct_id` is merged into that identity on first sign-in. While you stay
-signed in, desktop, daemon and CLI events all use the AO Cloud user ID as
+signed in, desktop, daemon and CLI events all use the Delegient Cloud user ID as
 `distinct_id`: the desktop starts each launch identified when its stored
 sign-in matches the account the daemon recorded, and the daemon keeps the
 recorded account across restarts, including a daemon the CLI started. Signing
 out moves the desktop and the daemon to a new anonymous identifier, so later
 signed-out activity is not attributed to the account; signing in again
-returns to the AO Cloud user ID. `install_id` stays the same throughout. A paired phone keeps its own
+returns to the Delegient Cloud user ID. `install_id` stays the same throughout. A paired phone keeps its own
 identity and carries the Cloud user ID only as an event property. Account fields
 on events are the user ID and, once resolved, the
 GitHub username (as `ao_cloud_user_id` and `github_actor`). The installation
 properties described above are also event fields. The email is a person
-property only. It comes from the AO Cloud
+property only. It comes from the Delegient Cloud
 account you signed in with and is never read from git config. The daemon and the
 mobile app never receive your email; they receive only the user ID. Signing out
 stops attributing new desktop events to you. Only the production WorkOS sign-in
 is identified.
 
-Desktop events also carry the AO Cloud plan as `cloud_plan` (one of `free`,
+Desktop events also carry the Delegient Cloud plan as `cloud_plan` (one of `free`,
 `starter`, `pro`, `enterprise`, `none` when signed out or the org has no
 billing, or `unknown` before billing loads, for a contract org, or for any other
 value) and `cloud_paid` (`true` only for a self-serve org that is entitled, not
 exempt and not on Free) and `cloud_trial` (`true` for a paid plan still on its
 free trial; it counts as paid). All three are also person properties of the
-signed-in AO Cloud person; `install_id` is unchanged. When a fresh billing
+signed-in Delegient Cloud person; `install_id` is unchanged. When a fresh billing
 summary shows a different plan, or a different trial state, than the one last
 seen for that org, the desktop sends `ao.billing.plan_changed` with
 `from_plan`, `to_plan` (same list), `direction` (`upgrade`, `downgrade`,
@@ -1787,42 +1787,42 @@ org are kept in the app's local storage, keyed by a hash of the org ID. The firs
 billing request send nothing. No price, org name, email or Stripe ID is sent.
 
 A release build returns from the sign-in page through
-`https://orchestrator.inc/app/auth/return/` on the Orchestrator.inc website.
+the Delegient website's sign-in return page.
 If you accepted analytics on that website, the page passes your website
 PostHog `distinct_id` to the desktop app along with the sign-in result. The
 desktop app uses it only when Share usage analytics is on: right after it
 identifies you, it calls PostHog `alias` once, which links your website visits
-to your AO Cloud person, and sends one `ao.renderer.cloud_web_visitor_link_requested`
+to your Delegient Cloud person, and sends one `ao.renderer.cloud_web_visitor_link_requested`
 event carrying that website ID as `website_distinct_id`. The event records
 that the link was requested: PostHog can still refuse the merge, for example
 when that website ID already belongs to an identified person. This can link your
-website visit to your AO Cloud account. The website ID plays no part in signing
+website visit to your Delegient Cloud account. The website ID plays no part in signing
 in, is not written to disk, settings, or logs, and is not sent again on later
 launches, token refreshes, or a repeated return link. If you did not accept
 website analytics, or desktop analytics are off, nothing is linked. Builds that
 sign in against another WorkOS environment, and development builds, return
 through other pages that never add a website ID.
 
-AO Cloud itself reports a few server-side events for signed-in users, currently
+Delegient Cloud itself reports a few server-side events for signed-in users, currently
 `invite.sent` (organization role and a hash of the organization ID, never the
 invitee's email). Event names for pricing, checkout, and subscriptions are
 reserved with fixed property allowlists but nothing sends them yet. These
-server-side events are off unless the AO Cloud operator configures PostHog and
+server-side events are off unless the Delegient Cloud operator configures PostHog and
 are not controlled by the desktop opt-out below, which cannot reach the hosted
 service. Contact us to have an account's data removed.
 
 ## Sharing your GitHub handle
 
-Orchestrator.inc resolves the GitHub account signed in to its GitHub integration (at
+Delegient resolves the GitHub account signed in to its GitHub integration (at
 daemon start, and again in the desktop app shortly after launch) and includes
 that username on desktop and daemon events as `github_actor`, and on the PostHog
 person as `github_actor` and `github_login`. It is sent both as the event property
-`github_actor` and as a PostHog person property on Orchestrator.inc's shared installation
+`github_actor` and as a PostHog person property on Delegient's shared installation
 person, which lets us group product activity by GitHub username and reach out to
 active users for feedback. Other events from the same installation can be
 associated with that person in PostHog.
 
-Orchestrator.inc only sends the handle when the signed-in account is a personal (human)
+Delegient only sends the handle when the signed-in account is a personal (human)
 account; it never sends an organization or a bot token, and if no GitHub token is
 available it sends nothing. The handle is part of product telemetry and has no
 separate switch: turning telemetry off (see below) stops it. Anything already
@@ -1852,7 +1852,7 @@ onboarding (see "Onboarding errors in Sentry"). Daemon events use fixed failure
 or panic labels and allowlisted error codes. The daemon groups HTTP faults by
 registered route and stable error
 code, or by a bounded cause type when no code exists. Ordinary Go errors carry
-no synthetic throw stack. Recovered panics retain the interrupted AO function.
+no synthetic throw stack. Recovered panics retain the interrupted Delegient function.
 Agent relaunches group by operation and failure step, with a fixed step tag
 and no HTTP route tag.
 An event may include a bounded `git`, `db`, `agent`, or `network` area when the
@@ -1891,7 +1891,7 @@ error reporting continues without either identity field. These fields do not
 include email or local paths. The environment-variable controls below also
 govern the desktop/daemon product-telemetry paths, for example in managed
 environments. Set all three variables in the environment used to launch
-Orchestrator.inc:
+Delegient:
 
 ```bash
 export DELEGIENT_TELEMETRY_RENDERER=off
@@ -1899,13 +1899,13 @@ export DELEGIENT_TELEMETRY_EVENTS=off
 export DELEGIENT_TELEMETRY_REMOTE=off
 ```
 
-Then restart Orchestrator.inc. `DELEGIENT_TELEMETRY_RENDERER=off` disables events sent directly by
+Then restart Delegient. `DELEGIENT_TELEMETRY_RENDERER=off` disables events sent directly by
 the desktop interface. `DELEGIENT_TELEMETRY_EVENTS=off` disables daemon event capture,
 including its local copy. `DELEGIENT_TELEMETRY_REMOTE=off` explicitly disables daemon
 export to PostHog.
 
 The values must reach the desktop app process itself. For example, variables in
-a shell startup file may not be inherited when you launch Orchestrator.inc from the macOS
+a shell startup file may not be inherited when you launch Delegient from the macOS
 Finder or Dock.
 
 If you run the daemon without the desktop app, event capture and remote export
@@ -2035,8 +2035,8 @@ renamed event. Events not listed keep their names.
 ## Questions or corrections
 
 For the broader data policy, retention information, and contact options, see
-the [Orchestrator.inc privacy policy](https://orchestrator.inc/privacy). You can report a problem
+the Delegient privacy policy. You can report a problem
 with this documentation in the
-[GitHub repository](https://github.com/OrchestratorInc/agent-orchestrator).
+[GitHub repository](https://github.com/jotredev/delegient).
 
 Handled Electron main captures are limited per sanitized category, reason and detail to five per minute and 200 per UTC day, with at most 1,024 budget keys per day. Pending pre-policy captures count against the same limits. Renderer operation tags are forwarded only for fixed exception operations. Remote proxy connectivity and identity-verification refusals are expected states.

@@ -1,13 +1,13 @@
 ---
 title: Installation
-description: Download the AO desktop app and connect your coding tools.
+description: Download the Delegient desktop app and connect your coding tools.
 ---
 
-For the latest stable desktop build, start at the [official Orchestrator download page](https://orchestrator.inc/download/). It also lists nightly builds and the mobile apps. If you want a direct desktop package, choose one below:
+For the latest stable desktop build, start at the [official Delegient download page](https://github.com/jotredev/delegient/releases). It also lists nightly builds and the mobile apps. If you want a direct desktop package, choose one below:
 
 <InstallDownloads />
 
-On your phone, install [Orchestrator Mobile for iPhone or iPad](https://apps.apple.com/app/ao-mobile/id6792552173) or [Orchestrator Mobile for Android](https://play.google.com/store/apps/details?id=aoagents.dev). Then use [Connect Mobile](/configuration/remote-access) in the desktop app to pair it.
+On your phone, install [Delegient Mobile for iPhone or iPad](https://apps.apple.com/app/ao-mobile/id6792552173) or [Delegient Mobile for Android](https://play.google.com/store/apps/details?id=aoagents.dev). Then use [Connect Mobile](/configuration/remote-access) in the desktop app to pair it.
 
 The desktop app is the canonical install path. It owns the local daemon, requires no global `delegient` command, and checks for updates after launch and while it is running.
 
@@ -48,24 +48,24 @@ brew install --cask agent-orchestrator
 <span id="where-ao-is" />
 ## Where the `delegient` command is
 
-The desktop app bundles the `delegient` CLI. You don't need it for normal desktop use, but scripts and coding agents use it to drive Orchestrator.
+The desktop app bundles the `delegient` CLI. You don't need it for normal desktop use, but scripts and coding agents use it to drive Delegient.
 
 | How you installed | Where `delegient` is |
 | --- | --- |
 | Homebrew cask (macOS) | On your `PATH` as `delegient`, linked from the app bundle |
-| Disk image or zip (macOS) | `/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao` |
+| Disk image or zip (macOS) | `/Applications/Delegient.app/Contents/Resources/daemon/delegient` |
 | Windows installer or winget | `resources\daemon\ao.exe` inside the app's install folder |
 | Linux `.deb` or `.rpm` | `resources/daemon/ao` inside the app's install folder |
 
 Without the cask, call `delegient` by its full path, or add an alias to your shell profile. An alias works only in your interactive shell; scripts don't see it, so they should use the full path or a linked `delegient`:
 
 ```bash
-alias delegient='"/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao"'
+alias delegient='"/Applications/Delegient.app/Contents/Resources/daemon/delegient"'
 ```
 
 To use the short `delegient` name without the cask on macOS, or on Linux with a `.deb` or `.rpm` install, turn on **Developer mode** in **Settings → General** and choose **Link** beside **Global delegient command**. AppImage installs cannot be linked. See [Run the CLI](/cli#run-the-cli).
 
-Run `delegient status` to confirm it works. Commands that act on projects and sessions need the desktop app open, because the app runs the daemon they talk to. To drive Orchestrator from a coding agent, see [Use Orchestrator from your coding agent](/agent-setup).
+Run `delegient status` to confirm it works. Commands that act on projects and sessions need the desktop app open, because the app runs the daemon they talk to. To drive Delegient from a coding agent, see [Use Delegient from your coding agent](/agent-setup).
 
 ## Prerequisites
 
@@ -73,20 +73,20 @@ Run `delegient status` to confirm it works. Commands that act on projects and se
 | --- | --- | --- |
 | Git | Repository projects | Creates and manages isolated worktrees and branches. |
 | GitHub CLI `gh` | GitHub projects | Uses your existing authentication for repository and pull-request operations. |
-| External coding agent (called a harness in Orchestrator) | Agent sessions that use an installed CLI | Install a supported tool such as Claude Code, Codex, Cursor, Aider, or OpenCode. See the [agent catalog](/plugins/agents) for the current list and interface support. Unreal Agent is built into Orchestrator for Chat on macOS and Linux. |
+| External coding agent (called a harness in Delegient) | Agent sessions that use an installed CLI | Install a supported tool such as Claude Code, Codex, Cursor, Aider, or OpenCode. See the [agent catalog](/plugins/agents) for the current list and interface support. Unreal Agent is built into Delegient for Chat on macOS and Linux. |
 | tmux | macOS preflight and legacy/fallback terminal sessions | Desktop macOS/Linux packages include it. Source launches may need system tmux; see [Runtime](/plugins/runtimes). |
 
-Orchestrator uses the coding agents and sign-ins already installed on your computer. **Settings → Agents** shows each supported agent's readiness and offers **Install** and **Login** for agents that support them. Unreal Agent is a built-in Chat-only exception with its own platform and permission limits. See the [agent catalog](/plugins/agents).
+Delegient uses the coding agents and sign-ins already installed on your computer. **Settings → Agents** shows each supported agent's readiness and offers **Install** and **Login** for agents that support them. Unreal Agent is a built-in Chat-only exception with its own platform and permission limits. See the [agent catalog](/plugins/agents).
 
 <span id="set-up-ao" />
-## Set up Orchestrator
+## Set up Delegient
 
 <Steps>
 <Step>
 
 ### Install and open the desktop app
 
-Choose the download for your platform above, install it, and open **Orchestrator**. The app starts and supervises the local Go daemon automatically.
+Choose the download for your platform above, install it, and open **Delegient**. The app starts and supervises the local Go daemon automatically.
 
 </Step>
 <Step>
@@ -113,7 +113,7 @@ For GitLab, sign in with a GitLab token or `glab`. See [source-control setup](/p
 
 Open **Settings → Agents** and select the agent you want to use. If it isn't installed, choose **Install** (or **Open installation guide**). If it isn't signed in, choose **Login** and finish the sign-in that opens. The agent is ready when Settings shows it installed and signed in. An agent you already use and are signed in to is detected automatically.
 
-If you prefer the terminal, sign in with the agent's own command instead, for example `codex login`, or run `claude` and use `/login`. Then run `delegient agent ls --refresh` so Orchestrator checks again.
+If you prefer the terminal, sign in with the agent's own command instead, for example `codex login`, or run `claude` and use `/login`. Then run `delegient agent ls --refresh` so Delegient checks again.
 
 If you use the built-in Unreal Agent, skip this step and choose it for a Chat session on supported macOS or Linux.
 
@@ -124,7 +124,7 @@ Chat support depends on the harness and installed version; see the [agent capabi
 
 ### Add a project
 
-In the desktop app, choose **Add project** and select an existing local Git repository. Orchestrator registers it without moving your original checkout. Each worker session gets its own isolated worktree.
+In the desktop app, choose **Add project** and select an existing local Git repository. Delegient registers it without moving your original checkout. Each worker session gets its own isolated worktree.
 
 </Step>
 </Steps>
@@ -152,15 +152,15 @@ If you already have it installed, run `delegient start` to fetch and open the de
 </details>
 
 <span id="where-ao-stores-data" />
-## Where Orchestrator stores data
+## Where Delegient stores data
 
-All Orchestrator application state lives under `~/.delegient` by default, including the daemon database, run file, managed worktrees, Electron browser data, and mobile pairing configuration. Advanced installations can override daemon paths with `DELEGIENT_DATA_DIR` and `DELEGIENT_RUN_FILE`.
+All Delegient application state lives under `~/.delegient` by default, including the daemon database, run file, managed worktrees, Electron browser data, and mobile pairing configuration. Advanced installations can override daemon paths with `DELEGIENT_DATA_DIR` and `DELEGIENT_RUN_FILE`.
 
 ## Common installation problems
 
 <Accordions>
 	<Accordion title="No agent is available">
-		Open **Settings → Agents**, select the agent, and use **Install** or **Login**. From a terminal, sign in with the agent's own login command, then run `delegient agent ls --refresh`. If a newly installed agent still doesn't appear, quit and reopen Orchestrator so its daemon picks up your updated shell `PATH`. Unreal Agent is built into Orchestrator for Chat on supported macOS and Linux; choose it directly instead of installing a CLI.
+		Open **Settings → Agents**, select the agent, and use **Install** or **Login**. From a terminal, sign in with the agent's own login command, then run `delegient agent ls --refresh`. If a newly installed agent still doesn't appear, quit and reopen Delegient so its daemon picks up your updated shell `PATH`. Unreal Agent is built into Delegient for Chat on supported macOS and Linux; choose it directly instead of installing a CLI.
 	</Accordion>
 	<Accordion title="GitHub data is missing">
 		Run `gh auth status`. Confirm the active account can access the repository and its pull requests.
@@ -172,11 +172,11 @@ All Orchestrator application state lives under `~/.delegient` by default, includ
 		The desktop app does not require it. The app bundles `delegient` but doesn't add it to your `PATH`; see [where the `delegient` command is](#where-ao-is). The official Homebrew cask links it for you. If an older `delegient` from the legacy npm package comes first on your `PATH`, `delegient doctor` reports which `delegient` it found.
 	</Accordion>
 	<Accordion title="macOS says the developer cannot be verified">
-		In Finder, right-click Orchestrator, choose Open, then choose Open again in the confirmation dialog. If macOS still blocks the app, run these diagnostics and include the output when opening an issue:
+		In Finder, right-click Delegient, choose Open, then choose Open again in the confirmation dialog. If macOS still blocks the app, run these diagnostics and include the output when opening an issue:
 		```bash
 		sw_vers
-		codesign -dvvv "/Applications/Agent Orchestrator.app"
-		spctl -a -t exec -vvv --ignore-cache --no-cache "/Applications/Agent Orchestrator.app"
+		codesign -dvvv "/Applications/Delegient.app"
+		spctl -a -t exec -vvv --ignore-cache --no-cache "/Applications/Delegient.app"
 		log show --last 10m --predicate 'subsystem == "com.apple.syspolicy"'
 		```
 	</Accordion>

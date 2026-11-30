@@ -1,6 +1,6 @@
-# AO CLI
+# Delegient CLI
 
-The `delegient` CLI is a thin Go/Cobra client for the local Agent Orchestrator daemon.
+The `delegient` CLI is a thin Go/Cobra client for the local Delegient daemon.
 It opens the desktop app and discovers, inspects, or stops its daemon through the
 loopback HTTP surface and the `running.json` handshake. It must not open SQLite
 directly or call runtime, workspace, tracker, or agent adapters in-process.
@@ -40,7 +40,7 @@ Product commands use daemon HTTP routes. The offline `delegient triage` and `del
 | `delegient version` / `delegient --version` | Print build metadata.                                                                                                             |
 | `delegient daemon`                   | Run the daemon in the foreground (normally supervised by the desktop app or an OS service manager).                               |
 | `delegient remote-host status/enable/disable` | Inspect or toggle this machine's authenticated remote listener through the local daemon. |
-| `delegient remote-host link` | Add this machine to your AO account by signing in from another device; it then gets a fixed address. |
+| `delegient remote-host link` | Add this machine to your Delegient account by signing in from another device; it then gets a fixed address. |
 
 For a self-hosted machine, use the [host setup command](../self-hosted-remote.md)
 to install the daemon with its Claude Chat runtime and start the OS user
@@ -64,7 +64,7 @@ moves to a fixed address.
 
 `delegient remote-host link` prints a sign-in link and a QR code, then waits up to 5
 minutes. Open the link on any device, check that it shows the same code, and
-sign in: the machine joins that AO account, every device signed in to it lists
+sign in: the machine joins that Delegient account, every device signed in to it lists
 the machine within about 30 seconds, and the machine keeps none of the sign-in.
 `--label` sets the name devices show (default: the name the account already
 has for the machine, else the hostname); `--no-qr` prints only the link. On a
@@ -151,7 +151,7 @@ forces fresh installation and authentication checks before printing.
 daemon), then the current working directory matched against registered project
 paths. If `DELEGIENT_SESSION_ID` is set but the session cannot be fetched, pass
 `--project` explicitly. Use `delegient spawn --standalone --agent <agent> --name
-<name>` to launch a worker in an AO-managed plain directory without resolving
+<name>` to launch a worker in a Delegient-managed plain directory without resolving
 or registering a project. Standalone sessions do not support orchestrator,
 branch, issue, or PR-claim options.
 
@@ -197,13 +197,13 @@ together.
 success. `--note` and free-form text are each limited to 1000 characters.
 Checkpoints, free-form messages, and output-only reports batch until
 another flush or the first report's one-hour fallback. The first `--done`
-report opens a five-minute settlement window. AO tries to deliver the batch about 15
+report opens a five-minute settlement window. Delegient tries to deliver the batch about 15
 seconds after no other worker of the project is still working, and at the
 latest when the window closes. `--needs-input` delivers
 immediately without interrupting current orchestrator work. `--stuck` requests
 an interrupt at most once per worker every three minutes and coalesces equal
 repeats. Reports route to the active project orchestrator at each attempt and
-remain pending when none is active. AO never spawns an orchestrator to deliver
+remain pending when none is active. Delegient never spawns an orchestrator to deliver
 a report.
 
 Scheduled delivery and exact same-turn user-message piggyback use Chat's
@@ -240,7 +240,7 @@ with `400 INVALID_REQUESTED_OUTPUT`.
 (it is meant to run inside a session), not a flag. With no argument it
 autodetects an `index.html` in the session workspace. Relative file targets are
 resolved from the session workspace root, regardless of the shell's current
-directory, and served through AO's confined loopback preview origin. Absolute
+directory, and served through Delegient's confined loopback preview origin. Absolute
 paths and `file://` URLs must resolve inside that workspace; explicit HTTP and
 HTTPS targets remain regular browser URLs.
 
@@ -249,7 +249,7 @@ workspace, starts that exact command under a session-owned supervisor, selects
 or records its loopback port, waits for readiness, and opens application
 targets in the Browser panel. `status` reports bounded recent logs and `stop`
 terminates the managed process tree. Multiple configurations must be selected
-by name; AO does not assign confidence scores to arbitrary localhost servers.
+by name; Delegient does not assign confidence scores to arbitrary localhost servers.
 This is an optional, reusable project configuration, not a prerequisite for
 preview. Agents must not create it automatically. Static HTML and Markdown use
 the direct file preview and must not cause package-manager scaffolding,
@@ -276,7 +276,7 @@ The target-isolated command set includes `status`, `open`, `snapshot`, `click`,
 `wait`, `screenshot`, `network start/status/list/stop/clear`, `console`, and
 `errors`. The native engine is bound internally; there is no second command or
 connection setup. Logical tab IDs remain stable for the session, and allowed popups
-become AO browser tabs rather than separate OS-browser windows. The AO desktop
+become Delegient browser tabs rather than separate OS-browser windows. The Delegient desktop
 app must be open because Electron owns the `WebContentsView`.
 References from a snapshot are invalidated after navigation or DOM replacement;
 they are also invalidated when changing tabs. Take another snapshot when a

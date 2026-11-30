@@ -54,7 +54,7 @@ describe("expandComponents", () => {
     const input = ["* ```mdx", "  <InstallDownloads />", "  ```", "", "<InstallDownloads />"].join("\n");
     const out = expandComponents(input);
     expect(out.startsWith(["* ```mdx", "  <InstallDownloads />", "  ```", ""].join("\n"))).toBe(true);
-    expect(out).toContain("Download the latest Orchestrator desktop release:");
+    expect(out).toContain("Download the latest Delegient desktop release:");
     expect(out.match(/<InstallDownloads/g)).toHaveLength(1);
   });
 

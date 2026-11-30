@@ -1,14 +1,14 @@
 ---
-title: Use Orchestrator from your coding agent
-description: Step-by-step instructions a coding agent can follow to install Orchestrator, add a repository, and start a worker with the delegient CLI.
+title: Use Delegient from your coding agent
+description: Step-by-step instructions a coding agent can follow to install Delegient, add a repository, and start a worker with the delegient CLI.
 ---
 
-This page is for a coding agent asked to "set up Orchestrator" or "install orchestrator.inc", and for the person working with it. Every step uses a command that exists today. Run them in order, and stop at a step only a human can do.
+This page is for a coding agent asked to "set up Delegient" or "install Delegient", and for the person working with it. Every step uses a command that exists today. Run them in order, and stop at a step only a human can do.
 
-If the desktop app is already installed, [Set up with your coding agent](/guides/agent-setup) also shows how to ask an agent inside Orchestrator to do the setup.
+If the desktop app is already installed, [Set up with your coding agent](/guides/agent-setup) also shows how to ask an agent inside Delegient to do the setup.
 
 <Callout type="info" title="Coming soon">
-	A one-line installer and an `delegient setup` command are coming. Until then, follow the steps below. The same steps are at [orchestrator.inc/install.md](https://orchestrator.inc/install.md).
+	A one-line installer and a `delegient setup` command are coming. Until then, follow the steps below.
 </Callout>
 
 ## 1. Install the desktop app
@@ -35,7 +35,7 @@ If `delegient` isn't on your `PATH`, call the bundled copy by its full path:
 
 | Platform | Bundled `delegient` |
 | --- | --- |
-| macOS | `/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao` |
+| macOS | `/Applications/Delegient.app/Contents/Resources/daemon/delegient` |
 | Windows | `resources\daemon\ao.exe` inside the app's install folder |
 | Linux `.deb` / `.rpm` | `resources/daemon/ao` inside the app's install folder |
 
@@ -48,10 +48,10 @@ An AppImage install can't be linked, and its bundled `delegient` isn't at a fixe
 Open the desktop app. On macOS you can do it from a terminal by its path:
 
 ```bash
-open "/Applications/Agent Orchestrator.app"
+open "/Applications/Delegient.app"
 ```
 
-If the app was installed for one user only, it is in `~/Applications/Agent Orchestrator.app` instead. Don't use `open -a "Orchestrator"`: that name also matches a helper app inside the bundle, which doesn't start the daemon.
+If the app was installed for one user only, it is in `~/Applications/Delegient.app` instead. Don't use `open -a "Delegient"`: that name also matches a helper app inside the bundle, which doesn't start the daemon.
 
 Once `delegient` works, `delegient start` also opens the installed app. It looks for the app in this order, and downloads and installs the latest release only if it finds none:
 
@@ -69,7 +69,7 @@ Continue when `state` is `ready`. `stopped` means the app isn't running yet; the
 
 ## 4. Pick a coding agent
 
-List the agents Orchestrator supports, with fresh install and sign-in checks:
+List the agents Delegient supports, with fresh install and sign-in checks:
 
 ```bash
 delegient agent ls --refresh
@@ -87,7 +87,7 @@ delegient project add --path /absolute/path/to/repo --worker-agent <agent-id> --
 
 The command prints the project ID. Run `delegient project ls --json` to list projects again later.
 
-A repository with no `origin` remote has no default branch Orchestrator can find. Set one, or sessions can't start:
+A repository with no `origin` remote has no default branch Delegient can find. Set one, or sessions can't start:
 
 ```bash
 delegient project set-config <project-id> --default-branch main
