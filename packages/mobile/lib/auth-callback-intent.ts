@@ -1,5 +1,6 @@
 import { parseSharedArtifactLink } from "../../shared/artifacts/shared-artifact-link";
 import { ARTIFACT_VIEWER_ORIGINS } from "./artifactViewer";
+import { CLOUD_ENABLED } from "./cloud/flag";
 import { reportOpenedBy, sessionTargetInPath } from "./telemetry/uiUsageRegistry";
 
 // The Orchestrator sign-in returns to ao-app://callback. On iOS the auth
@@ -7,6 +8,7 @@ import { reportOpenedBy, sessionTargetInPath } from "./telemetry/uiUsageRegistry
 // the activity as an ordinary deep link, so Expo Router also receives it while
 // expo-web-browser completes the sign-in. There is no /callback screen. A
 // coding-agent sign-in returns to ao-app://agent-login the same way.
+const SHARED_ARTIFACT_LINK = /^(?:ao-app|aomobile):\/\/\/?shared-artifact(?:[/?#]|$)/i;
 const AUTH_CALLBACK = /^(?:ao-app|aomobile):\/\/\/?(?:callback|agent-login)(?:[/?#]|$)/i;
 
 export function isAuthCallback(path: string): boolean {
@@ -19,6 +21,8 @@ export function isAuthCallback(path: string): boolean {
  * app during sign-in) opens the app normally.
  */
 export function redirectSystemPath({ path, initial }: { path: string; initial: boolean }): string | null {
+	// Shared artifacts are a Cloud feature: with Cloud off the link opens nothing.
+	if (!CLOUD_ENABLED && SHARED_ARTIFACT_LINK.test(path)) return initial ? "/" : null;
 	const artifact = parseSharedArtifactLink(path, ARTIFACT_VIEWER_ORIGINS);
 	if (artifact) return `/shared-artifact?url=${encodeURIComponent(artifact)}`;
 	if (isAuthCallback(path)) return initial ? "/" : null;

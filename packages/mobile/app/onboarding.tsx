@@ -10,6 +10,7 @@ import { loadHosts } from "../lib/hosts";
 import { completeOnboarding } from "../lib/onboardingNavigation";
 import { useApp } from "../lib/store";
 import { useCloud } from "../lib/cloud/CloudProvider";
+import { CLOUD_SIGN_IN_ENABLED } from "../lib/cloud/flag";
 import { Button, MASCOT_ASPECT } from "../lib/ui";
 import MASCOT from "../assets/mascot.png";
 import { useTheme, useThemedStyles } from "../lib/ThemeProvider";
@@ -95,13 +96,14 @@ export default function OnboardingScreen() {
 				onPress={() => router.push("/pair?from=onboarding")}
 				style={styles.cta}
 			/>
-			<Button
+			{/* Cloud sign-in only exists in a build with Delegient Cloud on. */}
+			{CLOUD_SIGN_IN_ENABLED ? <Button
 				title="Sign in"
 				variant="ghost"
 				loading={signingIn}
 				onPress={signIn}
 				style={[styles.cta, styles.signIn]}
-			/>
+			/> : null}
 		</View>
 	);
 }

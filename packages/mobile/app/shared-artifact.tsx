@@ -8,9 +8,10 @@ import { backOr } from "../lib/backNavigation";
 import { useGlassBarInset } from "../lib/useHeaderOverlap";
 import { Button, EmptyState } from "../lib/ui";
 import { ARTIFACT_MEDIA_PLAYBACK } from "../lib/artifactMediaPlayback";
+import { cloudOnly } from "../lib/cloud/cloudOnly";
 
 /** The published page checks access itself; never attach host/API credentials. */
-export default function SharedArtifactScreen() {
+function SharedArtifactScreen() {
 	const { url: raw } = useLocalSearchParams<{ url?: string | string[] }>();
 	const url = typeof raw === "string" ? sharedArtifactAppURL(raw, ARTIFACT_VIEWER_ORIGINS) : null;
 	const router = useRouter();
@@ -47,4 +48,6 @@ export default function SharedArtifactScreen() {
 }
 
 const styles = StyleSheet.create({ page: { flex: 1 } });
+
+export default cloudOnly(SharedArtifactScreen);
 export { RouteErrorBoundary as ErrorBoundary } from "../lib/RouteErrorBoundary";

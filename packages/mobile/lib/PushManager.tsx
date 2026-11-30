@@ -17,6 +17,7 @@ import { notificationTarget } from "./notificationView";
 import { announcePairedDevice, configurePushHandler, ensureAndroidChannel, onManualPushRegistration, registerForPush, retryPendingUnpairs } from "./push";
 import { useApp } from "./store";
 import { useCloud } from "./cloud/CloudProvider";
+import { CLOUD_ENABLED } from "./cloud/flag";
 import { CLOUD_HOST_ID } from "./cloud/mapping";
 import { cloudPushTarget, foreignCloudPushOrganization } from "./cloud/pushTarget";
 import { MOBILE_EVENTS } from "./telemetry/events";
@@ -127,7 +128,7 @@ export function PushManager(): null {
 	}, [navState?.key]);
 
 	async function route(data: PushData, coldStart = false) {
-		const cloudTarget = cloudPushTarget(data);
+		const cloudTarget = CLOUD_ENABLED ? cloudPushTarget(data) : null;
 		if (cloudTarget) {
 			mobileTelemetry()?.capture(MOBILE_EVENTS.notificationOpened, { target: "cloud", cold_start: coldStart });
 			const { client, org, me } = cloudRef.current;

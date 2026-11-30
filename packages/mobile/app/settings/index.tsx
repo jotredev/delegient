@@ -10,6 +10,7 @@ import { loadAccount, signInToAccount, type Account } from "../../lib/account";
 import { AccountAvatar, accountName } from "../../lib/AccountAvatar";
 import { syncAccountHosts } from "../../lib/accountHosts";
 import { CloudPushRemovalError, useCloud } from "../../lib/cloud/CloudProvider";
+import { CLOUD_ENABLED, CLOUD_SIGN_IN_ENABLED } from "../../lib/cloud/flag";
 import { CLOUD_APPEARANCE, CLOUD_HOST_ID } from "../../lib/cloud/mapping";
 import { cloudSettingsStatus } from "../../lib/cloud/settingsStatus";
 import { formatVersionLine, type BuildInfo } from "../../lib/appInfo";
@@ -187,6 +188,8 @@ export default function SettingsScreen() {
 			<SettingsForm testID="settings-form">
 				{/* First: signed out, it is how this phone gets its machines; signed
 				    in, who it is, as the desktop's account row shows them. */}
+				{/* Account rows exist only when Delegient Cloud is on. */}
+				{CLOUD_SIGN_IN_ENABLED ? (
 				<SettingsSection title="Account">
 					{account ? (
 						<SettingsAccountRow
@@ -203,6 +206,7 @@ export default function SettingsScreen() {
 						<SettingsButtonRow icon="signOut" label="Sign out" destructive disabled={accountBusy} onPress={() => confirmSignOut(() => signOut())} testID="settings-sign-out" />
 					) : null}
 				</SettingsSection>
+				) : null}
 
 				{/* Each machine once, as the row that opens its page: testing it,
 				    making it the default, reconnecting, editing and forgetting are
@@ -241,7 +245,7 @@ export default function SettingsScreen() {
 					{/* Orchestrator Cloud, while signed in: the account's own machine,
 					    after the paired ones and before the actions. Its page holds
 					    the organization, coding agents and GitHub access. */}
-					{account && cloud.status !== "signed-out" ? (
+					{CLOUD_ENABLED && account && cloud.status !== "signed-out" ? (
 						<MachineRow
 							host={{ id: CLOUD_HOST_ID, name: "Orchestrator Cloud", appearance: CLOUD_APPEARANCE }}
 							status={cloudSettingsStatus(cloud)}
