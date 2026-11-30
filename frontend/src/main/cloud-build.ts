@@ -1,3 +1,4 @@
+import { AoError } from "../../../packages/shared/telemetry/ao-error";
 // The Delegient Cloud switch as the main process sees it (the shared contract
 // is packages/shared/cloud/cloud-flag.ts). vite.main.config.ts bakes
 // DELEGIENT_CLOUD_BUILD ("on" | "off") and the build's own control plane URL
@@ -53,7 +54,7 @@ const CLOUD_SEND_CHANNELS = ["cloudCp:cancelBinary", "cloudCp:closeStream"] as c
 export function registerCloudUnavailableIpc(ipcMain: IpcLike): void {
 	for (const channel of CLOUD_HANDLE_CHANNELS) {
 		ipcMain.handle(channel, () => {
-			throw new Error(UNAVAILABLE);
+			throw new AoError("CLOUD_UNAVAILABLE", UNAVAILABLE);
 		});
 	}
 	for (const channel of CLOUD_SEND_CHANNELS) ipcMain.on(channel, () => undefined);

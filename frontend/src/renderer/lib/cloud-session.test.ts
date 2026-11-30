@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isCloudSignInConfigured } from "./cloud-session";
 
 describe("isCloudSignInConfigured", () => {
-  beforeEach(() => vi.stubEnv("VITE_DELEGIENT_CLOUD", "on"));
+  beforeEach(() => {
+    vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
+    vi.stubEnv("VITE_WORKOS_CLIENT_ID", "client_test");
+  });
   afterEach(() => vi.unstubAllEnvs());
 
   it("is configured by default via the baked WorkOS client id", () => {
@@ -23,7 +26,10 @@ describe("isCloudSignInConfigured", () => {
 });
 
 describe("useCloudSession", () => {
-  beforeEach(() => vi.stubEnv("VITE_DELEGIENT_CLOUD", "on"));
+  beforeEach(() => {
+    vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
+    vi.stubEnv("VITE_WORKOS_CLIENT_ID", "client_test");
+  });
   afterEach(() => vi.unstubAllEnvs());
 
   it("does not read or subscribe to the Cloud bridge when the build flag is off", async () => {

@@ -14,13 +14,15 @@
  * Accepted values: "on", "off", or unset (= off). Anything else is a mistake,
  * so the build stops on it rather than guess.
  */
+import { AoError } from "../telemetry/ao-error";
+
 export type CloudFlag = "on" | "off";
 
 export function parseCloudFlag(raw: string | undefined, name = "VITE_DELEGIENT_CLOUD"): CloudFlag {
 	const value = raw?.trim().toLowerCase() ?? "";
 	if (value === "" || value === "off") return "off";
 	if (value === "on") return "on";
-	throw new Error(`${name} must be "on" or "off", or unset; got ${JSON.stringify(raw)}.`);
+	throw new AoError("CLOUD_FLAG_INVALID", `${name} must be "on" or "off", or unset; got ${JSON.stringify(raw)}.`);
 }
 
 export function isCloudFlagOn(flag: CloudFlag): boolean {
