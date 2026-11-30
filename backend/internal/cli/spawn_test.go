@@ -79,7 +79,7 @@ func TestSpawnHelpListsEveryRegisteredHarness(t *testing.T) {
 	}
 }
 
-// TestSpawnCommand_MissingProjectContext asserts `ao spawn` gives a project
+// TestSpawnCommand_MissingProjectContext asserts `delegient spawn` gives a project
 // setup hint when neither --project, DELEGIENT_PROJECT_ID, nor cwd can resolve one.
 func TestSpawnCommand_MissingProjectContext(t *testing.T) {
 	cfg := setConfigEnv(t)
@@ -100,7 +100,7 @@ func TestSpawnCommand_MissingProjectContext(t *testing.T) {
 	if err == nil {
 		t.Fatal("expected an error when project context is missing")
 	}
-	if !strings.Contains(err.Error(), "ao project add --path <repo-path> --worker-agent <agent>") {
+	if !strings.Contains(err.Error(), "delegient project add --path <repo-path> --worker-agent <agent>") {
 		t.Fatalf("error = %v, want project add hint", err)
 	}
 	if want := []string{"GET /api/v1/projects"}; !reflect.DeepEqual(requests, want) {
@@ -108,7 +108,7 @@ func TestSpawnCommand_MissingProjectContext(t *testing.T) {
 	}
 }
 
-// TestProjectAddCommand_RequiresPath asserts `ao project add` rejects a missing
+// TestProjectAddCommand_RequiresPath asserts `delegient project add` rejects a missing
 // --path before touching the network.
 func TestProjectAddCommand_RequiresPath(t *testing.T) {
 	var out, errb bytes.Buffer
@@ -158,7 +158,7 @@ func TestProjectAddDefaultBranch(t *testing.T) {
 			if err != nil || !strings.Contains(out, "registered project demo") {
 				t.Fatalf("project add: err=%v out=%q", err, out)
 			}
-			if got := strings.Contains(errOut, "ao project set-config demo --default-branch"); got != tc.wantWarning {
+			if got := strings.Contains(errOut, "delegient project set-config demo --default-branch"); got != tc.wantWarning {
 				t.Fatalf("stderr = %q, warning present = %t, want %t", errOut, got, tc.wantWarning)
 			}
 			if tc.flag != "" && (body.Config == nil || body.Config.DefaultBranch != tc.flag) {
@@ -274,7 +274,7 @@ func TestSpawnReviewTurnsSwitchesOffBeforeClaim(t *testing.T) {
 	}
 }
 
-// TestSpawnClaimPR_Draft covers #4171: `ao spawn --claim-pr` on a draft PR must
+// TestSpawnClaimPR_Draft covers #4171: `delegient spawn --claim-pr` on a draft PR must
 // keep the spawned session instead of rolling it back with PR_NOT_OPEN.
 func TestSpawnClaimPR_Draft(t *testing.T) {
 	cfg := setConfigEnv(t)
@@ -419,7 +419,7 @@ func TestSpawnReviewRequiresClaimPR(t *testing.T) {
 	}
 }
 
-// TestSpawnCommand_RequiresName asserts `ao spawn` rejects a missing --name
+// TestSpawnCommand_RequiresName asserts `delegient spawn` rejects a missing --name
 // without contacting the daemon.
 func TestSpawnCommand_RequiresName(t *testing.T) {
 	_, _, err := executeCLI(t, Deps{}, "spawn", "--project", "demo", "--agent", "codex")
@@ -428,7 +428,7 @@ func TestSpawnCommand_RequiresName(t *testing.T) {
 	}
 }
 
-// TestSpawnCommand_RejectsOverlongName asserts `ao spawn` rejects a --name
+// TestSpawnCommand_RejectsOverlongName asserts `delegient spawn` rejects a --name
 // longer than 100 characters without contacting the daemon.
 func TestSpawnCommand_RejectsOverlongName(t *testing.T) {
 	_, _, err := executeCLI(t, Deps{}, "spawn", "--project", "demo", "--name", strings.Repeat("x", 101))
@@ -1176,7 +1176,7 @@ func TestSpawnUnknownAuthEnsureWarnsAndAllows(t *testing.T) {
 	}
 }
 
-// TestSpawnCommand_RejectsInvalidKind asserts `ao spawn` rejects a --kind value
+// TestSpawnCommand_RejectsInvalidKind asserts `delegient spawn` rejects a --kind value
 // outside worker/orchestrator at the CLI boundary, without contacting the daemon.
 func TestSpawnCommand_RejectsInvalidKind(t *testing.T) {
 	// Pass a valid --name so this exercises the --kind boundary specifically:
@@ -1208,7 +1208,7 @@ func TestResolveSpawnHarness_OrchestratorDefault(t *testing.T) {
 	if got := resolveSpawnHarness("aider", "orchestrator", project); got != "aider" {
 		t.Fatalf("explicit agent: got %q, want aider", got)
 	}
-	// Unset kind is the default `ao spawn` path and must resolve to worker.agent.
+	// Unset kind is the default `delegient spawn` path and must resolve to worker.agent.
 	if got := resolveSpawnHarness("", "", project); got != "codex" {
 		t.Fatalf("unset kind: got %q, want codex", got)
 	}
@@ -1220,7 +1220,7 @@ func TestResolveSpawnHarness_OrchestratorDefault(t *testing.T) {
 	}
 }
 
-// TestSpawnModelFlagWiring asserts `ao spawn --model` sends the model override
+// TestSpawnModelFlagWiring asserts `delegient spawn --model` sends the model override
 // to the daemon without touching project config.
 func TestSpawnModelFlagWiring(t *testing.T) {
 	cfg := setConfigEnv(t)
@@ -1253,7 +1253,7 @@ func TestSpawnModelFlagWiring(t *testing.T) {
 	}
 }
 
-// TestSpawnEffortFlagWiring asserts `ao spawn --effort` sends the reasoning
+// TestSpawnEffortFlagWiring asserts `delegient spawn --effort` sends the reasoning
 // effort override to the daemon without touching project config.
 func TestSpawnEffortFlagWiring(t *testing.T) {
 	cfg := setConfigEnv(t)
@@ -1286,7 +1286,7 @@ func TestSpawnEffortFlagWiring(t *testing.T) {
 	}
 }
 
-// TestSpawnPermissionFlagWiring asserts `ao spawn --permission` reaches the
+// TestSpawnPermissionFlagWiring asserts `delegient spawn --permission` reaches the
 // daemon as the spawn's own approval mode, and that leaving it out sends none,
 // so the project's role setting (or the spawning orchestrator's) applies (#5954).
 func TestSpawnPermissionFlagWiring(t *testing.T) {
@@ -1338,7 +1338,7 @@ func TestSpawnPermissionFlagWiring(t *testing.T) {
 	}
 }
 
-// TestSpawnEffortSurfacesDaemonUnsupportedEffort asserts `ao spawn --effort`
+// TestSpawnEffortSurfacesDaemonUnsupportedEffort asserts `delegient spawn --effort`
 // on a harness that cannot honor it fails with the daemon's UNSUPPORTED_EFFORT
 // envelope instead of a CLI-side harness allowlist: the daemon owns which
 // harnesses support effort, so the list cannot drift in the thin client.
@@ -1400,7 +1400,7 @@ func spawnStartServer(t *testing.T, states []string, requests *[]string, spawnBo
 	}))
 }
 
-// `ao spawn` takes the async start, so the session opens as starting with its
+// `delegient spawn` takes the async start, so the session opens as starting with its
 // prompt shown, and still answers only once the agent is running.
 func TestSpawnWaitsForBackgroundStart(t *testing.T) {
 	cfg := setConfigEnv(t)
@@ -1444,7 +1444,7 @@ func TestSpawnReportsBackgroundStartFailure(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "session demo-9 failed to start: git worktree add failed") {
 		t.Fatalf("err = %v, want the start failure reason", err)
 	}
-	if !strings.Contains(err.Error(), "ao session resume-agent demo-9") {
+	if !strings.Contains(err.Error(), "delegient session resume-agent demo-9") {
 		t.Fatalf("err = %v, want the retry command", err)
 	}
 }

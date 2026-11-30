@@ -100,7 +100,7 @@ type ProjectConfig struct {
 
 	// WorkersRequestReview changes what worker sessions are told about AO's
 	// native reviewer. When set, a worker requests an AO review of its own PR
-	// (`ao review trigger`) once the PR is pushed and verified, and again after
+	// (`delegient review trigger`) once the PR is pushed and verified, and again after
 	// each fix it pushes. When unset (the default), workers are still taught
 	// the feature but check with the user or orchestrator before using it.
 	// Read at spawn, when the worker prompt is built.

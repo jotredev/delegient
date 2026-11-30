@@ -26,7 +26,7 @@ func TestBuildServiceSpec(t *testing.T) {
 	if spec.Manager != "launchd" || spec.Name != "dev.delegient.serve" || spec.File != filepath.Join("/h", "Library", "LaunchAgents", "dev.delegient.serve.plist") {
 		t.Fatalf("darwin spec = %#v", spec)
 	}
-	if strings.Join(spec.Args, " ") != "/opt/ao serve --foreground --port 4000" {
+	if strings.Join(spec.Args, " ") != "/opt/delegient serve --foreground --port 4000" {
 		t.Fatalf("args = %v", spec.Args)
 	}
 	if spec.Env["HOME"] != "/h" {
@@ -93,7 +93,7 @@ func serviceTestDeps(calls *[]serviceCall, fail map[string]bool) Deps {
 	now := time.Unix(1000, 0)
 	bootedOut := map[string]bool{}
 	return Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(int) bool { return false },
 		// A dead PID is dead: the Linux hidden-PID fallback would otherwise
 		// find a fake daemon whose run file a test removed.
@@ -164,7 +164,7 @@ func TestServiceLaunchdInstallStatusUninstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exe, _ := filepath.Abs("/opt/ao/bin/ao") // a native path on every OS
+	exe, _ := filepath.Abs("/opt/ao/bin/delegient") // a native path on every OS
 	if !strings.Contains(string(data), "<string>"+xmlEscape(exe)+"</string>") {
 		t.Fatalf("plist does not run this ao:\n%s", data)
 	}
@@ -260,7 +260,7 @@ func TestServiceLeavesForeignFileAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, sub := range []string{"install", "uninstall"} {
-		if _, _, err := executeCLI(t, deps, "service", sub, "--json"); err == nil || !strings.Contains(err.Error(), "not written by `ao service install`") {
+		if _, _, err := executeCLI(t, deps, "service", sub, "--json"); err == nil || !strings.Contains(err.Error(), "not written by `delegient service install`") {
 			t.Fatalf("%s err = %v, want refusal", sub, err)
 		}
 	}
@@ -371,7 +371,7 @@ func TestServiceSystemdRollbackKeepsUnitWhenDisableFails(t *testing.T) {
 	var calls []serviceCall
 	deps := serviceTestDeps(&calls, map[string]bool{"systemctl --user restart": true, "systemctl --user disable": true})
 	_, _, err := executeCLI(t, deps, "service", "install", "--no-wait")
-	if err == nil || !strings.Contains(err.Error(), "kept for `ao service uninstall`") {
+	if err == nil || !strings.Contains(err.Error(), "kept for `delegient service uninstall`") {
 		t.Fatalf("err = %v, want the kept-unit rollback error", err)
 	}
 	spec, err := (&commandContext{deps: deps.withDefaults()}).currentServiceSpec(0)
@@ -396,7 +396,7 @@ func TestServiceLaunchdReinstallWaitsForBootout(t *testing.T) {
 	var log []string
 	now := time.Unix(1000, 0)
 	deps := Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(int) bool { return false },
 		Now:          func() time.Time { return now },
 		Sleep:        func(d time.Duration) { now = now.Add(d) },
@@ -537,7 +537,7 @@ func systemdDeps(t *testing.T, outputs map[string]string, fails map[string]bool)
 	now := time.Unix(1000, 0)
 	return Deps{
 		PIDMayBeHidden: func() bool { return false },
-		Executable:     func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:     func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive:   func(int) bool { return false },
 		Now:            func() time.Time { return now },
 		Sleep:          func(d time.Duration) { now = now.Add(d) },
@@ -676,7 +676,7 @@ func writeSelfHostedServiceWord(t *testing.T, agents, dataDirWord string) string
 	if dataDirWord != "" {
 		body += "export DELEGIENT_DATA_DIR=" + dataDirWord + "\n"
 	}
-	if err := os.WriteFile(runner, []byte(body+"exec /x/ao daemon\n"), 0o700); err != nil {
+	if err := os.WriteFile(runner, []byte(body+"exec /x/delegient daemon\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.MkdirAll(agents, 0o700); err != nil {
@@ -1149,7 +1149,7 @@ func TestServiceSystemdFindsSelfHostedUnitOutsideXDG(t *testing.T) {
 	t.Cleanup(func() { serviceGOOS = old })
 	home, _ := os.UserHomeDir()
 	runner := filepath.Join(t.TempDir(), "run-daemon.sh")
-	if err := os.WriteFile(runner, []byte("#!/usr/bin/env bash\nexport DELEGIENT_DATA_DIR="+shellQuote(cfg.dataDir)+"\nexec /x/ao daemon\n"), 0o700); err != nil {
+	if err := os.WriteFile(runner, []byte("#!/usr/bin/env bash\nexport DELEGIENT_DATA_DIR="+shellQuote(cfg.dataDir)+"\nexec /x/delegient daemon\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	unitDir := filepath.Join(home, ".config", "systemd", "user")
@@ -1311,7 +1311,7 @@ func TestServiceInstallRefusesDaemonWithUnknownDataDir(t *testing.T) {
 	deps.ProcessAlive = func(pid int) bool { return pid == 4242 }
 	_, _, err := executeCLI(t, deps, "service", "install", "--no-wait")
 	if err == nil || !strings.Contains(err.Error(), "does not report its data dir") {
-		t.Fatalf("err = %v, want the same refusal as ao serve", err)
+		t.Fatalf("err = %v, want the same refusal as delegient serve", err)
 	}
 }
 
@@ -1364,7 +1364,7 @@ func TestServiceSelfHostedRunnerWithXMLEscapesAndTrailingSpace(t *testing.T) {
 	}
 	runner := filepath.Join(dir, "run-daemon.sh")
 	escapedDir := strings.ReplaceAll(dataDir, " ", `\ `)
-	if err := os.WriteFile(runner, []byte("#!/usr/bin/env bash\nexport DELEGIENT_DATA_DIR="+escapedDir+"\nexec /x/ao daemon\n"), 0o700); err != nil {
+	if err := os.WriteFile(runner, []byte("#!/usr/bin/env bash\nexport DELEGIENT_DATA_DIR="+escapedDir+"\nexec /x/delegient daemon\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	agents := filepath.Dir(spec.File)
@@ -1524,7 +1524,7 @@ func TestServiceInstallRefusesDanglingSymlink(t *testing.T) {
 	if err := os.Symlink(filepath.Join(t.TempDir(), "unmounted", "x.plist"), spec.File); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := executeCLI(t, deps, "service", "install", "--no-wait"); err == nil || !strings.Contains(err.Error(), "not written by `ao service install`") {
+	if _, _, err := executeCLI(t, deps, "service", "install", "--no-wait"); err == nil || !strings.Contains(err.Error(), "not written by `delegient service install`") {
 		t.Fatalf("err = %v, want the dangling symlink left alone", err)
 	}
 	if fi, err := os.Lstat(spec.File); err != nil || fi.Mode()&os.ModeSymlink == 0 {

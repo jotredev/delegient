@@ -20,7 +20,7 @@ var allowedTools = []string{
 	"shell(git status:*)",
 	"shell(printf:*)",
 	"shell(gh api:*)",
-	"shell(ao review submit:*)",
+	"shell(delegient review submit:*)",
 }
 
 var deniedTools = []string{

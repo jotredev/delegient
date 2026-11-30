@@ -218,7 +218,7 @@ func providerSwitchRefusalDetails(refusal *domain.ProviderSwitchError) map[strin
 // message: the switch completed, and only the message's send failed.
 const providerSwitchedHeader = "X-AO-Provider-Switched"
 
-// sessionHistory serves `ao session history`: a session's turns in full, newest
+// sessionHistory serves `delegient session history`: a session's turns in full, newest
 // first, for what a handoff note left out.
 func (c *ConversationsController) sessionHistory(w http.ResponseWriter, r *http.Request) {
 	if c.Svc == nil {

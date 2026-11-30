@@ -20,7 +20,7 @@ const (
 
 	// gooseHookCommandPrefix identifies the hook commands AO owns, so install
 	// skips duplicates and uninstall recognizes AO entries by prefix.
-	gooseHookCommandPrefix = "ao hooks goose "
+	gooseHookCommandPrefix = "delegient hooks goose "
 	gooseHookTimeout       = 30
 )
 

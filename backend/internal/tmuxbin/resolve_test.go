@@ -11,7 +11,7 @@ import (
 )
 
 func TestResolveWithPrefersConfiguredTmux(t *testing.T) {
-	configured := filepath.Join(string(filepath.Separator), "opt", "ao", "tmux")
+	configured := filepath.Join(string(filepath.Separator), "opt", "delegient", "tmux")
 	var lookups []string
 	got, err := ResolveWith(configured, func() (string, error) {
 		t.Fatal("executable lookup must not run when tmux is configured")
@@ -52,7 +52,7 @@ func TestResolveWithDoesNotFallbackFromMissingConfiguredTmux(t *testing.T) {
 func TestResolveWithFindsPackagedTmuxOnMacOSAndLinuxLayouts(t *testing.T) {
 	for _, resourcesName := range []string{"Resources", "resources"} {
 		t.Run(resourcesName, func(t *testing.T) {
-			self := filepath.Join(t.TempDir(), resourcesName, "daemon", "ao")
+			self := filepath.Join(t.TempDir(), resourcesName, "daemon", "delegient")
 			bundled := filepath.Join(filepath.Dir(filepath.Dir(self)), "tmux", "bin", "tmux")
 			got, err := ResolveWith("", func() (string, error) { return self, nil }, func(name string) (string, error) {
 				if name == bundled {
@@ -75,11 +75,11 @@ func TestResolveWithFollowsExecutableSymlinkIntoBundle(t *testing.T) {
 	if err := os.MkdirAll(daemonDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	realAO := filepath.Join(daemonDir, "ao")
+	realAO := filepath.Join(daemonDir, "delegient")
 	if err := os.WriteFile(realAO, nil, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	shim := filepath.Join(t.TempDir(), "ao")
+	shim := filepath.Join(t.TempDir(), "delegient")
 	if err := os.Symlink(realAO, shim); err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestResolveWithFollowsExecutableSymlinkIntoBundle(t *testing.T) {
 }
 
 func TestResolveWithFallsBackToSystemTmux(t *testing.T) {
-	got, err := ResolveWith("", func() (string, error) { return "/usr/local/bin/ao", nil }, func(name string) (string, error) {
+	got, err := ResolveWith("", func() (string, error) { return "/usr/local/bin/delegient", nil }, func(name string) (string, error) {
 		if name == "tmux" {
 			return "/usr/local/bin/tmux", nil
 		}
@@ -118,7 +118,7 @@ func TestResolveWithFallsBackToSystemTmux(t *testing.T) {
 }
 
 func TestResolveWithReturnsErrorWhenTmuxIsUnavailable(t *testing.T) {
-	_, err := ResolveWith("", func() (string, error) { return "/usr/local/bin/ao", nil }, func(string) (string, error) {
+	_, err := ResolveWith("", func() (string, error) { return "/usr/local/bin/delegient", nil }, func(string) (string, error) {
 		return "", errors.New("not found")
 	})
 	if err == nil {
@@ -131,7 +131,7 @@ func TestResolveWithReturnsErrorWhenTmuxIsUnavailable(t *testing.T) {
 func TestResolveWithFindsMacOSPackageManagerTmuxOutsidePATH(t *testing.T) {
 	for _, installed := range []string{"/opt/homebrew/bin/tmux", "/usr/local/bin/tmux", "/opt/local/bin/tmux"} {
 		t.Run(installed, func(t *testing.T) {
-			got, err := resolveWith("", func() (string, error) { return "/usr/local/bin/ao", nil }, func(name string) (string, error) {
+			got, err := resolveWith("", func() (string, error) { return "/usr/local/bin/delegient", nil }, func(name string) (string, error) {
 				if name == installed {
 					return installed, nil
 				}
@@ -150,7 +150,7 @@ func TestResolveWithFindsMacOSPackageManagerTmuxOutsidePATH(t *testing.T) {
 func TestResolveWithPrefersPATHTmuxOverInstallPaths(t *testing.T) {
 	const onPATH = "/Users/me/bin/tmux"
 	var lookups []string
-	got, err := resolveWith("", func() (string, error) { return "/usr/local/bin/ao", nil }, func(name string) (string, error) {
+	got, err := resolveWith("", func() (string, error) { return "/usr/local/bin/delegient", nil }, func(name string) (string, error) {
 		lookups = append(lookups, name)
 		if name == "tmux" {
 			return onPATH, nil
@@ -169,7 +169,7 @@ func TestResolveWithPrefersPATHTmuxOverInstallPaths(t *testing.T) {
 }
 
 func TestResolveWithPrefersBundledTmuxOverInstallPaths(t *testing.T) {
-	self := filepath.Join(t.TempDir(), "Resources", "daemon", "ao")
+	self := filepath.Join(t.TempDir(), "Resources", "daemon", "delegient")
 	bundled := filepath.Join(filepath.Dir(filepath.Dir(self)), "tmux", "bin", "tmux")
 	got, err := resolveWith("", func() (string, error) { return self, nil }, func(name string) (string, error) {
 		if name == "tmux" {
@@ -191,7 +191,7 @@ func TestResolveWithProbesInstallPathsOnlyOnMacOS(t *testing.T) {
 			t.Fatalf("installPathsFor(%q) = %v, want none", goos, paths)
 		}
 	}
-	_, err := resolveWith("", func() (string, error) { return "/usr/local/bin/ao", nil }, func(name string) (string, error) {
+	_, err := resolveWith("", func() (string, error) { return "/usr/local/bin/delegient", nil }, func(name string) (string, error) {
 		if name == "/opt/homebrew/bin/tmux" {
 			return name, nil
 		}
@@ -222,7 +222,7 @@ func TestResolveWithInstallPathsUseRealLookPath(t *testing.T) {
 	}
 	missing := filepath.Join(dir, "missing", "tmux")
 
-	got, err := resolveWith("", func() (string, error) { return "/usr/local/bin/ao", nil }, exec.LookPath, []string{missing, notExecutable, installed})
+	got, err := resolveWith("", func() (string, error) { return "/usr/local/bin/delegient", nil }, exec.LookPath, []string{missing, notExecutable, installed})
 	if err != nil {
 		t.Fatalf("resolveWith: %v", err)
 	}

@@ -29,7 +29,7 @@ type ArtifactRegistration struct {
 // RegisterArtifacts registers the files or bundle directories at references as
 // the session's deliverables. Each is an absolute path in the session's
 // artifact directory or a path relative to it. workingDir, when set, is the
-// folder the agent's shell ran ao artifact add in: a relative reference is
+// folder the agent's shell ran delegient artifact add in: a relative reference is
 // read from there when that folder is inside the artifact directory (see
 // sessionartifacts.FromWorkingDir). Nothing is registered unless every
 // reference is valid. Registering a path again changes nothing.
@@ -195,7 +195,7 @@ func registrationError(dir, reference string, err error) error {
 	where := "the session's artifact directory, " + filepath.ToSlash(dir)
 	switch {
 	case errors.Is(err, sessionartifacts.ErrOutsideDir):
-		message := reference + " is not in " + where + ". Copy or move the file there, then run ao artifact add again."
+		message := reference + " is not in " + where + ". Copy or move the file there, then run delegient artifact add again."
 		if sessionartifacts.SplitAtSpace(dir, reference) {
 			message += " The path looks cut off at a space: put quotes around a path that contains spaces."
 		}

@@ -212,7 +212,7 @@ func TestCueCommandKeepsTheLoginShellPin(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		t.Skip("the login-shell wrappers are for zsh and bash on Unix")
 	}
-	daemonExe := filepath.Join(t.TempDir(), "ao")
+	daemonExe := filepath.Join(t.TempDir(), "delegient")
 	for _, shell := range []string{"bash", "zsh", "sh", "fish"} {
 		t.Run(shell, func(t *testing.T) {
 			t.Setenv("SHELL", filepath.Join("/bin", shell))

@@ -110,8 +110,8 @@ func TestRenderArtifactKeepsThePageOrWarns(t *testing.T) {
 	for _, tc := range []struct {
 		name, resp, stdout, stderr string
 	}{
-		{"kept", `{"renderId":"r1","artifactPath":"/ao/artifacts/aa-47/Turns by day.html"}`, "saved as artifact: /ao/artifacts/aa-47/Turns by day.html\nto list it as an artifact, run: ao artifact add '/ao/artifacts/aa-47/Turns by day.html'\n", ""},
-		{"kept with shell characters", `{"renderId":"r1","artifactPath":"/ao/artifacts/aa-47/Ada's $1M.html"}`, "saved as artifact: /ao/artifacts/aa-47/Ada's $1M.html\nto list it as an artifact, run: ao artifact add '/ao/artifacts/aa-47/Ada'\\''s $1M.html'\n", ""},
+		{"kept", `{"renderId":"r1","artifactPath":"/ao/artifacts/aa-47/Turns by day.html"}`, "saved as artifact: /ao/artifacts/aa-47/Turns by day.html\nto list it as an artifact, run: delegient artifact add '/ao/artifacts/aa-47/Turns by day.html'\n", ""},
+		{"kept with shell characters", `{"renderId":"r1","artifactPath":"/ao/artifacts/aa-47/Ada's $1M.html"}`, "saved as artifact: /ao/artifacts/aa-47/Ada's $1M.html\nto list it as an artifact, run: delegient artifact add '/ao/artifacts/aa-47/Ada'\\''s $1M.html'\n", ""},
 		// The page is in the thread either way, so the command still succeeds.
 		{"not kept", `{"renderId":"r1","artifactError":"save render artifact: disk full"}`, "", "warning: not saved as artifact: save render artifact: disk full\n"},
 	} {
@@ -311,7 +311,7 @@ func TestRenderArtifactLineCommandIsSafeInAShell(t *testing.T) {
 	} {
 		artifactPath := "/ao/artifacts/aa-47/" + name
 		line := mcpserver.ArtifactLine(mcpserver.RenderResponse{ArtifactPath: artifactPath})
-		_, command, ok := strings.Cut(line, "run: ao artifact add ")
+		_, command, ok := strings.Cut(line, "run: delegient artifact add ")
 		if !ok {
 			t.Fatalf("no command in %q", line)
 		}

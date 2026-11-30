@@ -597,7 +597,7 @@ func TestLoadGitLabInvalidHostTokens(t *testing.T) {
 
 func TestLoadTrackerIntakeDefaultsOff(t *testing.T) {
 	// A blank-but-present value counts as unset. Load() feeds every ao
-	// command, so treating it as malformed would fail `ao status`/`ao stop`
+	// command, so treating it as malformed would fail `delegient status`/`delegient stop`
 	// over an empty export rather than just leaving intake off.
 	for _, raw := range []string{"", " ", "\t"} {
 		t.Run(fmt.Sprintf("%q", raw), func(t *testing.T) {

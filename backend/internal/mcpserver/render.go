@@ -66,7 +66,7 @@ func ShownText(renderID string) string {
 func ArtifactLine(resp RenderResponse) string {
 	switch {
 	case resp.ArtifactPath != "":
-		return "saved as artifact: " + resp.ArtifactPath + "\nto list it as an artifact, run: ao artifact add " + quoteShellArg(resp.ArtifactPath)
+		return "saved as artifact: " + resp.ArtifactPath + "\nto list it as an artifact, run: delegient artifact add " + quoteShellArg(resp.ArtifactPath)
 	case resp.ArtifactError != "":
 		return "warning: not saved as artifact: " + resp.ArtifactError
 	}

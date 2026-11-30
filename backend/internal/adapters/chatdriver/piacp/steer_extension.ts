@@ -25,7 +25,7 @@ function steerSessions() {
   if (!dir || process.platform === "win32") return undefined;
   const sessions = new Map();
   globalThis[STEER_SESSIONS] = sessions;
-  const path = join(dir, "ao-steer.sock");
+  const path = join(dir, "delegient-steer.sock");
   // A socket that still answers belongs to another live Pi process; leave it
   // alone. One that does not is stale.
   const probe = createConnection(path);

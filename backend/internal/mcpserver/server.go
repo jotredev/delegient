@@ -15,8 +15,8 @@ import (
 	"unicode/utf8"
 )
 
-// This is the stdio MCP server AO passes to every chat session (ao-mcp, or
-// `ao mcp` without it), so the agent sees html_preview and html_render in its
+// This is the stdio MCP server AO passes to every chat session (delegient-mcp, or
+// `delegient mcp` without it), so the agent sees html_preview and html_render in its
 // tool list, and the computer use tools when the session has computer use
 // (cua.go). The agent's
 // harness spawns it outside the shell sandbox, so it reaches the loopback
@@ -32,7 +32,7 @@ const (
 
 var mcpProtocolVersions = []string{mcpDefaultProtocolVersion, "2025-03-26", "2024-11-05"}
 
-// Version is the ao-mcp build's version, set at link time.
+// Version is the delegient-mcp build's version, set at link time.
 var Version = "dev"
 
 // Daemon is the daemon API the tools call. Paths are relative to /api/v1/.
@@ -122,7 +122,7 @@ func (s *server) handleMCP(ctx context.Context, state *mcpState, line []byte) *m
 		resp.Result = map[string]any{
 			"protocolVersion": version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
-			"serverInfo":      map[string]any{"name": "ao", "version": s.version},
+			"serverInfo":      map[string]any{"name": "delegient", "version": s.version},
 		}
 	case "ping":
 		resp.Result = map[string]any{}
@@ -174,7 +174,7 @@ func readMCPToolArgs(raw json.RawMessage) (mcpToolArgs, string, error) {
 	}
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return args, "", errors.New("ao mcp must run inside an Orchestrator chat session (DELEGIENT_SESSION_ID is not set)")
+		return args, "", errors.New("delegient mcp must run inside an Orchestrator chat session (DELEGIENT_SESSION_ID is not set)")
 	}
 	return args, sessionID, nil
 }
@@ -268,7 +268,7 @@ func (s *server) callHTMLRender(ctx context.Context, raw json.RawMessage) map[st
 	return map[string]any{"content": []any{mcpText(text)}}
 }
 
-// The tool text states the page rules in skillassets/using-ao/commands/render.md.
+// The tool text states the page rules in skillassets/using-delegient/commands/render.md.
 const (
 	mcpPageRules = `The page must be a single HTML file that carries its own CSS and JavaScript inline. ` +
 		`It may load https:// resources such as a charting library from a CDN, but relative URLs do not resolve. ` +
@@ -339,7 +339,7 @@ var mcpTools = []map[string]any{
 				"artifact": map[string]any{
 					"type": "boolean",
 					"description": "Also keep the page as a session artifact, a deliverable the user keeps. " +
-						"Set it only when the user asks to keep the page, then run ao artifact add on the path this " +
+						"Set it only when the user asks to keep the page, then run delegient artifact add on the path this " +
 						"returns, or the page may not be listed as an artifact.",
 				},
 			},

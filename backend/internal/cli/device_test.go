@@ -228,7 +228,7 @@ func TestDeviceStatusSaysWhenDeveloperModeIsOff(t *testing.T) {
 		want   string
 	}{
 		{deviceStatusDTO{Available: false, Enabled: true, State: "ready"}, "Developer mode"},
-		{deviceStatusDTO{Available: true, Enabled: false, State: "off"}, "ao device setup"},
+		{deviceStatusDTO{Available: true, Enabled: false, State: "off"}, "delegient device setup"},
 		{deviceStatusDTO{Available: true, Enabled: true, State: "ready"}, "Device support: ready"},
 	} {
 		var out strings.Builder

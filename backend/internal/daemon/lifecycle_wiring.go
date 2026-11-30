@@ -500,7 +500,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 }
 
 // runtimeMessageSender is the narrow part of the concrete runtime needed by
-// ao send. Both tmux.Runtime and conpty.Runtime implement this via SendMessage.
+// delegient send. Both tmux.Runtime and conpty.Runtime implement this via SendMessage.
 type runtimeMessageSender interface {
 	SendMessage(ctx context.Context, handle ports.RuntimeHandle, message string) error
 }
@@ -632,7 +632,7 @@ func newSessionMessenger(store *sqlite.Store, runtime runtimeMessageSender, _ *s
 
 // modeAwareMessenger lets lifecycle start before the session manager while
 // ensuring every reaction crosses the same persisted-mode dispatcher as an
-// explicit `ao send`. A send in the short boot window waits for Bind instead of
+// explicit `delegient send`. A send in the short boot window waits for Bind instead of
 // falling through to the terminal runtime, which would be wrong for Chat sessions.
 type modeAwareMessenger struct {
 	mu     sync.RWMutex
@@ -763,7 +763,7 @@ func (r projectRepoResolver) RepoPath(projectID domain.ProjectID) (string, error
 		return "", fmt.Errorf("look up project %q: %w", projectID, err)
 	}
 	if !ok {
-		return "", fmt.Errorf("no project registered with id %q — add one with `ao project add`: %w", projectID, sessionmanager.ErrProjectNotResolvable)
+		return "", fmt.Errorf("no project registered with id %q — add one with `delegient project add`: %w", projectID, sessionmanager.ErrProjectNotResolvable)
 	}
 	if !rec.ArchivedAt.IsZero() {
 		return "", fmt.Errorf("project %q is archived: %w", projectID, sessionmanager.ErrProjectNotResolvable)

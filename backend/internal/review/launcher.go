@@ -48,7 +48,7 @@ const reviewerTaskMessagePrefix = "Read and follow the AO review task in `"
 // EnvRunFile points reviewer-local AO CLI calls at the live daemon run-file.
 const EnvRunFile = "DELEGIENT_RUN_FILE"
 
-// EnvAOCommandWarning records why AO could not guarantee a reviewer-local `ao`
+// EnvAOCommandWarning records why AO could not guarantee a reviewer-local `delegient`
 // command. Review launch remains best-effort so provider reviews can still be
 // posted and later reconciled, but this makes the degraded path diagnosable.
 const EnvAOCommandWarning = "DELEGIENT_REVIEW_DELEGIENT_COMMAND_WARNING"
@@ -237,7 +237,7 @@ func WithAgentAuth(auth agentAuthResolver) LauncherOption {
 
 // WithExecutable overrides os.Executable for reviewer PATH pinning. Production
 // leaves this unset; tests use it to model the daemon binary that should make a
-// bare `ao review submit` available inside reviewer panes.
+// bare `delegient review submit` available inside reviewer panes.
 func WithExecutable(executable func() (string, error)) LauncherOption {
 	return func(l *agentLauncher) {
 		l.executable = executable
@@ -1186,7 +1186,7 @@ func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []
 	}
 	// pinnedDir is whichever directory ends up at the head of PATH here, so the
 	// launch-binary prepend below can put it back rather than letting a foreign
-	// `ao` beside the agent binary win a bare `ao` inside the reviewer pane.
+	// `delegient` beside the agent binary win a bare `delegient` inside the reviewer pane.
 	pinnedDir := ""
 	path, err := sessionmanager.HookPATH(l.executable, os.Getenv, env, l.dataDir)
 	if err == nil {
@@ -1229,7 +1229,7 @@ func (l *agentLauncher) ensureAOShimDir() (string, error) {
 	if err := os.MkdirAll(shimDir, 0o700); err != nil {
 		return "", fmt.Errorf("create reviewer Orchestrator shim directory: %w", err)
 	}
-	shimPath := filepath.Join(shimDir, "ao")
+	shimPath := filepath.Join(shimDir, "delegient")
 	if runtime.GOOS == "windows" {
 		shimPath += ".cmd"
 	}

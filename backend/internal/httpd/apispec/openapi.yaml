@@ -13160,11 +13160,12 @@ paths:
         schema:
           description: Session identifier, e.g. project-1.
           type: string
-      - description: Key of one of this session's terminal tabs, from ao pane.
+      - description: Key of one of this session's terminal tabs, from delegient pane.
         in: query
         name: tab
         schema:
-          description: Key of one of this session's terminal tabs, from ao pane.
+          description: Key of one of this session's terminal tabs, from delegient
+            pane.
           type: string
       - description: How many of the last lines to return. Defaults to 200.
         in: query
@@ -14256,8 +14257,8 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Gateway Timeout
-      summary: Start a session-owned server from .delegient/launch.json and open its application
-        preview
+      summary: Start a session-owned server from .delegient/launch.json and open its
+        application preview
       tags:
       - sessions
   /api/v1/sessions/{sessionId}/provider-switch:
@@ -21472,7 +21473,8 @@ components:
           description: Send Ctrl-C instead of text.
           type: boolean
         tab:
-          description: Key of one of this session's terminal tabs, from ao pane.
+          description: Key of one of this session's terminal tabs, from delegient
+            pane.
           type: string
         text:
           description: Text to type. Sent as a command (followed by Enter) unless

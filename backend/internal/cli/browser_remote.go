@@ -35,7 +35,7 @@ type remoteBrowserConfig struct {
 	viaDaemon bool
 }
 
-// remoteBrowserForward reports whether args select `ao browser` while a
+// remoteBrowserForward reports whether args select `delegient browser` while a
 // self-hosted agent browser is configured in this process's environment. The
 // returned rest holds the arguments after "browser". A non-nil error means the
 // environment names a remote browser incompletely and the command must fail
@@ -86,7 +86,7 @@ type remoteBrowserResponse struct {
 	Files  map[string]string `json:"files,omitempty"`
 }
 
-// runRemoteBrowserCommand forwards one `ao browser <args...>` invocation to
+// runRemoteBrowserCommand forwards one `delegient browser <args...>` invocation to
 // the configured agent-browser service and relays its output. It exists so a
 // self-hosted remote host gets the remote command interface everywhere,
 // including inside AO agent sessions whose PATH resolves to this binary first.

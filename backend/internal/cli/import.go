@@ -58,7 +58,7 @@ func (c *commandContext) runImport(cmd *cobra.Command, opts importOptions) error
 	if live, err := runfile.CheckStale(cfg.RunFilePath); err != nil {
 		return fmt.Errorf("inspect run-file: %w", err)
 	} else if live != nil {
-		return usageError{fmt.Errorf("the Orchestrator daemon is running (pid %d); stop it first with `ao stop` before importing", live.PID)}
+		return usageError{fmt.Errorf("the Orchestrator daemon is running (pid %d); stop it first with `delegient stop` before importing", live.PID)}
 	}
 
 	root := opts.from
@@ -67,7 +67,7 @@ func (c *commandContext) runImport(cmd *cobra.Command, opts importOptions) error
 	}
 	// Surface a parse error instead of masking it as "no data" (issue #2186):
 	// a broken legacy store is distinct from an absent or empty one. Return the
-	// error so cmd/ao/main.go renders it once; printing here too would duplicate
+	// error so cmd/delegient/main.go renders it once; printing here too would duplicate
 	// it on stderr.
 	if parseErr := legacyimport.LegacyConfigError(cmd.Context(), root); parseErr != nil {
 		return fmt.Errorf("legacy config at %s: %w", root, parseErr)

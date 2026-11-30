@@ -113,7 +113,7 @@ func TestClaudeForkFailureLeavesSourceUntouched(t *testing.T) {
 }
 
 func TestClaudeProjectKey(t *testing.T) {
-	if got := claudeProjectKey("/Users/a/.delegient/w_1"); got != "-Users-a--ao-w-1" {
+	if got := claudeProjectKey("/Users/a/.delegient/w_1"); got != "-Users-a--delegient-w-1" {
 		t.Fatalf("key = %q", got)
 	}
 }

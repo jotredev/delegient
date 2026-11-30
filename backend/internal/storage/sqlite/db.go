@@ -57,14 +57,43 @@ const maxReaders = 8
 // SQLite URI parameters/fragments. Both pools and read-only opens must address
 // the same literal file, including percent signs and Windows drive paths.
 func databaseURI(dataDir string) string {
-	file := url.URL{Path: filepath.Join(dataDir, "ao.db")}
+	file := url.URL{Path: filepath.Join(dataDir, "delegient.db")}
 	return "file:" + file.EscapedPath()
+}
+
+// migrateLegacyDatabaseName renames the pre-fork database and its SQLite
+// sidecars once. A destination database always wins if both names exist.
+func migrateLegacyDatabaseName(dataDir string) error {
+	legacy := filepath.Join(dataDir, "ao.db")
+	current := filepath.Join(dataDir, "delegient.db")
+	if _, err := os.Stat(current); err == nil {
+		return nil
+	} else if !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("inspect Delegient database: %w", err)
+	}
+	if _, err := os.Stat(legacy); errors.Is(err, os.ErrNotExist) {
+		return nil
+	} else if err != nil {
+		return fmt.Errorf("inspect legacy database: %w", err)
+	}
+	for _, suffix := range []string{"-wal", "-shm", ""} {
+		oldPath, newPath := legacy+suffix, current+suffix
+		if _, err := os.Stat(oldPath); errors.Is(err, os.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return fmt.Errorf("inspect legacy database file %q: %w", oldPath, err)
+		}
+		if err := os.Rename(oldPath, newPath); err != nil {
+			return fmt.Errorf("rename legacy database file %q: %w", oldPath, err)
+		}
+	}
+	return nil
 }
 
 // An older raw file: URI may have stored this directory's data elsewhere. Do
 // not silently replace that database with an empty one after fixing the URI.
 func checkLegacyDatabasePath(dataDir string) error {
-	intended := filepath.Join(dataDir, "ao.db")
+	intended := filepath.Join(dataDir, "delegient.db")
 	if _, err := os.Stat(intended); err == nil {
 		return nil
 	} else if !errors.Is(err, os.ErrNotExist) {
@@ -149,6 +178,9 @@ func openWithTimestampOptions(dataDir string, opts timestampOpenOptions) (*Store
 	}
 	if err := os.MkdirAll(dataDir, 0o750); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
+	}
+	if err := migrateLegacyDatabaseName(dataDir); err != nil {
+		return nil, err
 	}
 	if err := checkLegacyDatabasePath(dataDir); err != nil {
 		return nil, err
@@ -253,6 +285,9 @@ func withSearchIndexPools(dataDir, dsn string, writeDB, readDB *sql.DB) (*Store,
 // OpenReadOnly opens an existing SQLite database under dataDir without creating
 // the directory, opening a writable connection, or running migrations.
 func OpenReadOnly(ctx context.Context, dataDir string) (*Store, error) {
+	if err := migrateLegacyDatabaseName(dataDir); err != nil {
+		return nil, err
+	}
 	dsn := databaseURI(dataDir) + readOnlyPragmas
 
 	writeDB, err := sql.Open("ao-sqlite", dsn)
@@ -344,6 +379,9 @@ func computeExpectedMigrationVersion() error {
 // Migration tests and any code that needs the production startup path must
 // continue to call Open, not this function.
 func OpenPreMigrated(dataDir string) (*Store, error) {
+	if err := migrateLegacyDatabaseName(dataDir); err != nil {
+		return nil, err
+	}
 	want, err := expectedMigrationVersion()
 	if err != nil {
 		return nil, fmt.Errorf("determine expected migration version: %w", err)

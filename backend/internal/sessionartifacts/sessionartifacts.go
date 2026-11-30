@@ -352,9 +352,9 @@ func isASCIILetter(c byte) bool {
 }
 
 // FromWorkingDir is reference as the agent's shell meant it from workingDir,
-// the absolute folder it ran ao artifact add in. A relative reference is read
+// the absolute folder it ran delegient artifact add in. A relative reference is read
 // from workingDir when that folder is inside dir and the file is there, so
-// `ao artifact add index.html` works from a subfolder of the artifact
+// `delegient artifact add index.html` works from a subfolder of the artifact
 // directory. Anywhere else, or when no file is there, it stays relative to
 // dir as before. A file there that cannot be inspected keeps the joined path,
 // so Registrable refuses it instead of a same-named file at dir's top.

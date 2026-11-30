@@ -708,14 +708,14 @@ func TestGetAgentHooksWritesSettingsFile(t *testing.T) {
 
 	content := string(data)
 	for _, cmd := range []string{
-		"ao hooks kimchi session-start",
-		"ao hooks kimchi user-prompt-submit",
-		"ao hooks kimchi stop",
-		"ao hooks kimchi notification",
-		"ao hooks kimchi session-end",
-		"ao hooks kimchi pre-tool-use",
-		"ao hooks kimchi post-tool-use",
-		"ao hooks kimchi post-tool-use-failure",
+		"delegient hooks kimchi session-start",
+		"delegient hooks kimchi user-prompt-submit",
+		"delegient hooks kimchi stop",
+		"delegient hooks kimchi notification",
+		"delegient hooks kimchi session-end",
+		"delegient hooks kimchi pre-tool-use",
+		"delegient hooks kimchi post-tool-use",
+		"delegient hooks kimchi post-tool-use-failure",
 	} {
 		if !contains(content, cmd) {
 			t.Errorf("settings missing hook command %q", cmd)
@@ -747,7 +747,7 @@ func TestGetAgentHooksIdempotent(t *testing.T) {
 	}
 
 	content := string(data)
-	count := countOccurrences(content, "ao hooks kimchi session-start")
+	count := countOccurrences(content, "delegient hooks kimchi session-start")
 	if count != 1 {
 		t.Fatalf("session-start hook duplicated: found %d occurrences", count)
 	}
@@ -770,7 +770,7 @@ func TestUninstallHooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if contains(string(data), "ao hooks kimchi") {
+	if contains(string(data), "delegient hooks kimchi") {
 		t.Fatal("hooks not removed after uninstall")
 	}
 }

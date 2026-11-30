@@ -600,7 +600,7 @@ type SessionView struct {
 	// session, set via POST /sessions/{sessionId}/preview. Empty (omitted) when
 	// no preview has been requested. Pulled from the json:"-" domain Metadata.
 	PreviewURL string `json:"previewUrl,omitempty"`
-	// PreviewRevision bumps on every `ao preview` call (even when previewUrl is
+	// PreviewRevision bumps on every `delegient preview` call (even when previewUrl is
 	// unchanged) so the desktop browser panel can re-navigate / refresh on a
 	// repeated preview of the same target. Pulled from the json:"-" domain
 	// Metadata.
@@ -642,7 +642,7 @@ type SessionArtifactView struct {
 	Kind      domain.SessionArtifactKind `json:"kind" enum:"html,markdown,file"`
 	Size      int64                      `json:"size"`
 	UpdatedAt time.Time                  `json:"updatedAt"`
-	// Registered is set on a file the agent registered with ao artifact add. A
+	// Registered is set on a file the agent registered with delegient artifact add. A
 	// session with no registered file falls back to showing its root files.
 	Registered bool `json:"registered,omitempty"`
 	// PreviousPaths are the paths the artifact had before a rename, most
@@ -714,7 +714,7 @@ type SpawnSessionRequest struct {
 	// ProjectID is omitted for a standalone worker session.
 	ProjectID domain.ProjectID `json:"projectId,omitempty"`
 	IssueID   domain.IssueID   `json:"issueId,omitempty"`
-	// ParentSessionID is supplied by `ao spawn` inside an AO session. The daemon
+	// ParentSessionID is supplied by `delegient spawn` inside an AO session. The daemon
 	// validates it before deriving inherited worker settings.
 	ParentSessionID domain.SessionID       `json:"parentSessionId,omitempty"`
 	TrackerProvider domain.TrackerProvider `json:"trackerProvider,omitempty" enum:"github,gitlab"`
@@ -756,7 +756,7 @@ type SpawnSessionRequest struct {
 	RequestedOutput domain.RequestedOutput `json:"requestedOutput,omitempty" enum:"artifact"`
 
 	// DisplayName is the sidebar label for the session, capped at 100 characters.
-	// `ao spawn --name` always sets it; other clients (e.g. the desktop new-task
+	// `delegient spawn --name` always sets it; other clients (e.g. the desktop new-task
 	// dialog) may omit it and fall back to the session id in the read model.
 	DisplayName string `json:"displayName,omitempty" maxLength:"100"`
 	// DisplayNameExplicit says displayName was deliberately chosen, so it wins
@@ -1470,7 +1470,7 @@ type InterfaceTransitionNoticeAckResponse struct {
 // terminated. Only the archive dialog sets it; the CLI and the reaper never do.
 type KillSessionRequest struct {
 	DeleteArtifacts bool `json:"deleteArtifacts,omitempty"`
-	// CallerSessionID is supplied by `ao session kill` inside an AO session.
+	// CallerSessionID is supplied by `delegient session kill` inside an AO session.
 	// The session that spawned the killed one shows the termination in its
 	// chat only when it is the caller.
 	CallerSessionID domain.SessionID `json:"callerSessionId,omitempty"`

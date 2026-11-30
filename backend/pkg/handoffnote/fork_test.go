@@ -11,13 +11,13 @@ func TestBuildForAForkNamesTheOriginal(t *testing.T) {
 		SourceHarness: "copilot", TargetHarness: "copilot",
 		Fork:  &Fork{SourceSessionID: "app-7", SourceTitle: "Importer"},
 		Turns: handoffTestTurns(3), Terminal: true,
-		FullHistory: "Run `ao session history app-7` to read the original session's conversation in full.",
+		FullHistory: "Run `delegient session history app-7` to read the original session's conversation in full.",
 	})
 	for _, want := range []string{
 		`forked from Orchestrator session app-7 ("Importer")`,
 		"copied as text",
 		"Forked at:",
-		"## Earlier history\nRun `ao session history app-7`",
+		"## Earlier history\nRun `delegient session history app-7`",
 		"request-03", "response-03",
 		"then wait for the user",
 	} {

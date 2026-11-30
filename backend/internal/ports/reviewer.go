@@ -111,7 +111,7 @@ type ReviewerPromptReadinessProvider interface {
 
 // ReviewSubmitHeredocDelimiter is the quoted here-document delimiter the review
 // prompt uses to pass review text to the GitHub review POST and to
-// `ao review submit`. Reviewer permission rules match commands ending in it.
+// `delegient review submit`. Reviewer permission rules match commands ending in it.
 const ReviewSubmitHeredocDelimiter = "DELEGIENT_REVIEW_EOF"
 
 // ReviewEndpointPattern matches the path used to create a GitHub pull request review.
@@ -131,7 +131,7 @@ type ReviewInvocation struct {
 	// native session id), derived from the worker session.
 	ReviewerID string
 	// RunID is the review_run this pass completes; the reviewer passes it to
-	// `ao review submit`.
+	// `delegient review submit`.
 	RunID string
 	// WorkerSessionID is the worker whose PR is under review.
 	WorkerSessionID domain.SessionID

@@ -647,16 +647,16 @@ func TestGetAgentHooksInstallsManagedHooksWithoutChangingConfig(t *testing.T) {
 		`name = "ao-post-tool"`,
 		`type = "post_tool"`,
 		`match = "*"`,
-		`command = "ao hooks vibe post-agent"`,
-		`command = "ao hooks vibe pre-tool"`,
-		`command = "ao hooks vibe post-tool"`,
+		`command = "delegient hooks vibe post-agent"`,
+		`command = "delegient hooks vibe pre-tool"`,
+		`command = "delegient hooks vibe post-tool"`,
 		"timeout = 30.0",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("hooks.toml missing %q:\n%s", want, body)
 		}
 	}
-	if strings.Count(body, vibeHooksSentinelStart) != 1 || strings.Count(body, "ao hooks vibe post-agent") != 1 {
+	if strings.Count(body, vibeHooksSentinelStart) != 1 || strings.Count(body, "delegient hooks vibe post-agent") != 1 {
 		t.Fatalf("managed hooks duplicated:\n%s", body)
 	}
 	if strings.Count(body, "timeout = 30.0") != 3 || strings.Count(body, `match = "*"`) != 2 {
@@ -721,7 +721,7 @@ func TestUninstallHooksPreservesUserHooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(got), "user-command") || strings.Contains(string(got), "ao hooks vibe") {
+	if !strings.Contains(string(got), "user-command") || strings.Contains(string(got), "delegient hooks vibe") {
 		t.Fatalf("hooks after uninstall:\n%s", got)
 	}
 }

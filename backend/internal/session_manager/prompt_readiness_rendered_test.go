@@ -68,7 +68,7 @@ func TestSpawn_RenderedScreenReadinessMatchesAlternateScreen(t *testing.T) {
 		RenderedScreen: true,
 	})
 
-	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run ao status"}); err != nil {
+	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run delegient status"}); err != nil {
 		t.Fatal(err)
 	}
 	if rt.styledCalls < 2 {
@@ -77,7 +77,7 @@ func TestSpawn_RenderedScreenReadinessMatchesAlternateScreen(t *testing.T) {
 	if rt.outputCalls != 0 {
 		t.Fatalf("GetOutput calls = %d, want 0 when the rendered screen is available", rt.outputCalls)
 	}
-	if len(msg.msgs) != 1 || msg.msgs[0] != "Run ao status" {
+	if len(msg.msgs) != 1 || msg.msgs[0] != "Run delegient status" {
 		t.Fatalf("delivered prompts = %#v, want one original prompt", msg.msgs)
 	}
 }
@@ -99,13 +99,13 @@ func TestSpawn_BlockingPatternHoldsReadinessUntilDialogCloses(t *testing.T) {
 		BlockingPatterns: []string{testTrustDialog},
 	})
 
-	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run ao status"}); err != nil {
+	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run delegient status"}); err != nil {
 		t.Fatal(err)
 	}
 	if rt.styledCalls < 2 {
 		t.Fatalf("GetStyledOutput calls = %d, want at least 2 (dialog, then composer)", rt.styledCalls)
 	}
-	if len(msg.msgs) != 1 || msg.msgs[0] != "Run ao status" {
+	if len(msg.msgs) != 1 || msg.msgs[0] != "Run delegient status" {
 		t.Fatalf("delivered prompts = %#v, want one original prompt after the dialog closed", msg.msgs)
 	}
 }
@@ -124,7 +124,7 @@ func TestSpawn_BlockingPatternAtTimeoutFailsInsteadOfTypingIntoDialog(t *testing
 		BlockingPatterns: []string{testTrustDialog},
 	})
 
-	_, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run ao status"})
+	_, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run delegient status"})
 	if !errors.Is(err, errPromptBlockedByDialog) {
 		t.Fatalf("Spawn err = %v, want errPromptBlockedByDialog", err)
 	}
@@ -149,7 +149,7 @@ func TestSpawn_RenderedScreenReadinessFallsBackToRawOutput(t *testing.T) {
 		RenderedScreen: true,
 	})
 
-	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run ao status"}); err != nil {
+	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run delegient status"}); err != nil {
 		t.Fatal(err)
 	}
 	if rt.outputCalls != 1 {
@@ -193,7 +193,7 @@ func TestSpawn_WrappedBlockingDialogAtTimeoutStillFails(t *testing.T) {
 		BlockingPatterns: []string{testTrustDialog},
 	})
 
-	_, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run ao status"})
+	_, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run delegient status"})
 	if !errors.Is(err, errPromptBlockedByDialog) {
 		t.Fatalf("Spawn err = %v, want errPromptBlockedByDialog for a wrapped dialog heading", err)
 	}
@@ -246,7 +246,7 @@ func TestSpawn_ShortDeadlineStillGuardsBlockingDialog(t *testing.T) {
 
 			spawnCtx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 			defer cancel()
-			_, _, _, err := m.Spawn(spawnCtx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run ao status"})
+			_, _, _, err := m.Spawn(spawnCtx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Run delegient status"})
 			if tc.delivers {
 				if err != nil {
 					t.Fatalf("Spawn: %v", err)

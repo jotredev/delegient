@@ -565,7 +565,7 @@ func TestSessionSearchScoresAreUnchangedByDeletedDocuments(t *testing.T) {
 
 // The index lives in its own database file, so a long index transaction (a
 // rebuild, an FTS5 merge) holds only that file's write lock: app writes and
-// searches go on while it runs. In ao.db those waited up to a second.
+// searches go on while it runs. In delegient.db those waited up to a second.
 func TestAppWritesAndSearchesDoNotWaitForTheIndexWriter(t *testing.T) {
 	ctx := context.Background()
 	dir := t.TempDir()
@@ -643,7 +643,7 @@ func TestTheIndexIsClearedWhenItsSchemaVersionChanges(t *testing.T) {
 }
 
 // The index is its own file and can hold sessions its database no longer has
-// (an older backup of ao.db restored beside it). Those are recorded as
+// (an older backup of delegient.db restored beside it). Those are recorded as
 // deleted, so search drops them at once and the sweep removes their documents.
 // A session the database has, and one already recorded, are left alone.
 func TestIndexedSessionsMissingFromTheDatabaseAreRecordedAsDeleted(t *testing.T) {
@@ -782,7 +782,7 @@ func TestDocumentsOfDeletedSessionsDoNotFillTheCandidateCap(t *testing.T) {
 	}
 }
 
-// search.db indexes one ao.db. Beside a different one (a restored backup, a
+// search.db indexes one delegient.db. Beside a different one (a restored backup, a
 // swapped data directory) it is cleared, not left describing sessions that do
 // not exist there.
 func TestTheIndexIsClearedBesideADifferentAppDatabase(t *testing.T) {
@@ -814,14 +814,14 @@ func TestTheIndexIsClearedBesideADifferentAppDatabase(t *testing.T) {
 		t.Fatalf("Close: %v", err)
 	}
 
-	swapped, err := os.ReadFile(filepath.Join(other, "ao.db"))
+	swapped, err := os.ReadFile(filepath.Join(other, "delegient.db"))
 	if err != nil {
 		t.Fatalf("read other database: %v", err)
 	}
 	for _, suffix := range []string{"", "-wal", "-shm"} {
-		_ = os.Remove(filepath.Join(dir, "ao.db"+suffix))
+		_ = os.Remove(filepath.Join(dir, "delegient.db"+suffix))
 	}
-	if err := os.WriteFile(filepath.Join(dir, "ao.db"), swapped, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "delegient.db"), swapped, 0o600); err != nil {
 		t.Fatalf("swap database: %v", err)
 	}
 	s, err = sqlite.Open(dir)
@@ -830,6 +830,6 @@ func TestTheIndexIsClearedBesideADifferentAppDatabase(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	if count, err := s.CountSessionSearchDocs(ctx); err != nil || count != 0 {
-		t.Fatalf("documents beside a different ao.db = %d (err %v), want a cleared index", count, err)
+		t.Fatalf("documents beside a different delegient.db = %d (err %v), want a cleared index", count, err)
 	}
 }

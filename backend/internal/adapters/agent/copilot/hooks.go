@@ -39,8 +39,8 @@ const (
 	// copilotHookCommandPrefix identifies the hook commands AO owns, so install
 	// skips duplicates and uninstall recognizes AO entries by prefix without an
 	// embedded template to diff against. The CLI dispatcher routes
-	// `ao hooks copilot <event>` to DeriveActivityState.
-	copilotHookCommandPrefix = "ao hooks copilot "
+	// `delegient hooks copilot <event>` to DeriveActivityState.
+	copilotHookCommandPrefix = "delegient hooks copilot "
 	copilotHookTimeoutSec    = 30
 )
 

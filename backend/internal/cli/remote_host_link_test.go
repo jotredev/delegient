@@ -19,7 +19,7 @@ const (
 	linkQuickHost   = "quick.trycloudflare.com"
 )
 
-// linkFixture fakes the three parties of `ao remote-host link`: the local
+// linkFixture fakes the three parties of `delegient remote-host link`: the local
 // daemon, WorkOS's device sign-in, and AO Cloud's account machine list.
 type linkFixture struct {
 	mu sync.Mutex

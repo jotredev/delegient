@@ -1,5 +1,5 @@
 // Package ptyregistry is a sideband JSON list of live Windows pty-host
-// processes so ao stop can find and graceful-kill them even when session
+// processes so delegient stop can find and graceful-kill them even when session
 // metadata is lost. Ported from agent-orchestrator's windows-pty-registry.ts.
 package ptyregistry
 
@@ -36,7 +36,7 @@ var ErrRegistryMalformed = errors.New("conpty pty registry malformed")
 
 // UnresolvedPipePath marks a durable launch reservation or a child that
 // started without reporting a READY address. It is deliberately not dialable.
-const UnresolvedPipePath = "ao-conpty://startup-unresolved"
+const UnresolvedPipePath = "delegient-conpty://startup-unresolved"
 
 // overrideDir, when set, is the directory the registry file lives in for
 // this daemon instance, taking precedence over the ~/.delegient default. Set once by

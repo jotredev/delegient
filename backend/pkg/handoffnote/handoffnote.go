@@ -109,7 +109,7 @@ type Input struct {
 	// which its own turns don't hold.
 	Inherited string
 	// FullHistory tells the agent where it can read the whole conversation,
-	// beyond what the note shows ("Run `ao session history` ..."); empty says
+	// beyond what the note shows ("Run `delegient session history` ..."); empty says
 	// nothing.
 	FullHistory string
 	// MaxChars caps the note's length in characters; DefaultMaxChars when 0.

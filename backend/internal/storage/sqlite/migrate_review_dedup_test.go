@@ -244,7 +244,7 @@ WHERE type = 'trigger' AND name IN ('review_run_cdc_insert', 'review_run_cdc_upd
 }
 
 func TestPrepareReviewPerHarnessMigrationRepairsApplied0080StaleReviewShape(t *testing.T) {
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "ao.db")+"?_pragma=busy_timeout(5000)")
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "delegient.db")+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}

@@ -138,7 +138,7 @@ const HOOK_TIMEOUT_MS = 1_250;
 
 function callHookSync(hookName: string, payload: Record<string, unknown>) {
   try {
-    const result = spawnSync("ao", ["hooks", "omp", hookName], {
+    const result = spawnSync("delegient", ["hooks", "omp", hookName], {
       input: JSON.stringify(payload) + "\n",
       encoding: "utf8",
       stdio: ["pipe", "ignore", "pipe"],

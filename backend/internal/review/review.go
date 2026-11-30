@@ -928,7 +928,7 @@ func autoReviewSessionReason(worker domain.SessionRecord, now time.Time) string 
 // exact retry command, since the PR may simply not be discovered yet. It says
 // the worker's branch has no open PR only when a lookup found none.
 func noTrackedPRMessage(worker domain.SessionRecord, branchLookupFoundNone bool) string {
-	retry := fmt.Sprintf("`ao review trigger %s --pr <url>`", worker.ID)
+	retry := fmt.Sprintf("`delegient review trigger %s --pr <url>`", worker.ID)
 	if branch := strings.TrimSpace(worker.Metadata.Branch); branch != "" && branchLookupFoundNone {
 		return fmt.Sprintf("Orchestrator is not tracking an open PR for worker %q yet and found no open PR from its branch %q; if you just opened one, run %s with that PR's URL", worker.ID, branch, retry)
 	}
@@ -969,7 +969,7 @@ func nothingToReviewError(reviews []PRReviewState, runs []domain.ReviewRun, harn
 		}
 		sha := shortSHA(review.TargetSHA)
 		if rerun {
-			return fmt.Errorf("%w: %s is already reviewing PR #%d head %s; wait for it, cancel it with `ao review cancel`, or choose another reviewer with --agent", ErrReviewAlreadyRunning, harness, review.PRNumber, sha)
+			return fmt.Errorf("%w: %s is already reviewing PR #%d head %s; wait for it, cancel it with `delegient review cancel`, or choose another reviewer with --agent", ErrReviewAlreadyRunning, harness, review.PRNumber, sha)
 		}
 		for _, run := range runs {
 			if run.PRURL == review.PRURL && run.TargetSHA == review.TargetSHA && run.Status.IsActive() {

@@ -25,7 +25,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/sessionenv"
 )
 
-// defaultServeReadyTimeout bounds how long `ao serve` waits for a daemon it
+// defaultServeReadyTimeout bounds how long `delegient serve` waits for a daemon it
 // started to answer /readyz. A first boot migrates a fresh database and probes
 // installed agents, so it is generous.
 const defaultServeReadyTimeout = 2 * time.Minute
@@ -35,7 +35,7 @@ const defaultServeReadyTimeout = 2 * time.Minute
 // frontend/src/shared/posthog-config.ts (serve_test.go checks this).
 const servePostHogKey = "phc_uXAqS8nokL2QLSGBZSEMHTUNVXsFeXu3SrcWG7fjEyVH"
 
-// serveStatus values are part of the `ao serve --json` contract.
+// serveStatus values are part of the `delegient serve --json` contract.
 const (
 	serveStatusReady = "ready"
 )
@@ -48,7 +48,7 @@ type serveOptions struct {
 	timeout    time.Duration
 }
 
-// serveResult is the stable `ao serve --json` output. `ao setup` and agents
+// serveResult is the stable `delegient serve --json` output. `delegient setup` and agents
 // parse it: only add fields, never rename or remove one.
 type serveResult struct {
 	Status  string `json:"status"`
@@ -82,7 +82,7 @@ func newServeCommand(ctx *commandContext) *cobra.Command {
 			"When the desktop app opens, it swaps in its own daemon on the same data directory, which keeps running after the app quits.\n\n" +
 			"With --foreground, serve runs the daemon in this process, or watches the one already running, until no daemon is left.\n" +
 			"It exits 0 after a clean stop and 1 when the daemon crashed or quit with the app, so a service manager restarts it.\n\n" +
-			"Stop it with `ao stop`. Keep it running across reboots with `ao service install`.",
+			"Stop it with `delegient stop`. Keep it running across reboots with `delegient service install`.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// An explicit --port=0 is misuse, not "use DELEGIENT_PORT".
@@ -125,7 +125,7 @@ func writeServeResult(w io.Writer, res serveResult, asJSON bool) error {
 	if res.Reused {
 		verb = "already running"
 	}
-	_, err := fmt.Fprintf(w, "Orchestrator daemon %s at %s (pid %d)\n  data dir: %s\n  stop it with: ao stop\n", verb, res.URL, res.PID, res.DataDir)
+	_, err := fmt.Fprintf(w, "Orchestrator daemon %s at %s (pid %d)\n  data dir: %s\n  stop it with: delegient stop\n", verb, res.URL, res.PID, res.DataDir)
 	return err
 }
 
@@ -157,7 +157,7 @@ func (c *commandContext) serve(ctx context.Context, out, errOut io.Writer, opts 
 	noteAnalyticsOnce(errOut, cfg, env)
 	exe, err := c.deps.Executable()
 	if err != nil {
-		return nil, fmt.Errorf("resolve ao executable: %w", err)
+		return nil, fmt.Errorf("resolve delegient executable: %w", err)
 	}
 	child, err := c.deps.StartDetached(processStartConfig{Path: exe, Args: []string{"daemon"}, Env: env})
 	if err != nil {
@@ -229,7 +229,7 @@ func (c *commandContext) existingDaemon(ctx context.Context, errOut io.Writer, c
 		}
 		return res, err
 	case stateUnhealthy:
-		return nil, fmt.Errorf("a daemon (pid %d) is running for %s but is not healthy: %s; check it with `ao status` or stop it with `ao stop`", st.PID, cfg.DataDir, st.Error)
+		return nil, fmt.Errorf("a daemon (pid %d) is running for %s but is not healthy: %s; check it with `delegient status` or stop it with `delegient stop`", st.PID, cfg.DataDir, st.Error)
 	}
 	return nil, nil
 }
@@ -241,7 +241,7 @@ func checkDaemonDataDir(st daemonStatus, dataDir string) error {
 	if st.workingDirectory == "" {
 		// Every daemon since v0.10.0 reports it; without it the data dir
 		// cannot be verified, and starting a second daemon is no safer.
-		return fmt.Errorf("the daemon in %s (pid %d, port %d) does not report its data dir, so serve cannot tell whether it serves %s; stop it with `ao stop` or update Orchestrator", st.RunFile, st.PID, st.Port, dataDir)
+		return fmt.Errorf("the daemon in %s (pid %d, port %d) does not report its data dir, so serve cannot tell whether it serves %s; stop it with `delegient stop` or update Orchestrator", st.RunFile, st.PID, st.Port, dataDir)
 	}
 	if sameDir(st.workingDirectory, dataDir) {
 		return nil
@@ -278,7 +278,7 @@ const (
 
 // serveForeground runs the daemon in this process, or watches the one that
 // already serves this data dir, for as long as one does. It exits 0 after a
-// clean stop (`ao stop`), and with an error, so launchd or systemd starts it
+// clean stop (`delegient stop`), and with an error, so launchd or systemd starts it
 // again, when the daemon it watches crashed or was the desktop app's own and
 // went away with the app. The app replaces a daemon it did not start with its
 // own on launch; watching that replacement keeps a service-managed install
@@ -329,7 +329,7 @@ func (c *commandContext) serveForegroundLoop(ctx context.Context, out, errOut io
 	}
 	if res == nil && sawDaemon {
 		// The daemon seen a moment ago went away cleanly, as under an
-		// `ao stop`: follow a replacement if one comes, and do not start a
+		// `delegient stop`: follow a replacement if one comes, and do not start a
 		// daemon in its place.
 		if res, err = c.waitForReplacement(ctx, cfg); err != nil {
 			return err
@@ -343,8 +343,8 @@ func (c *commandContext) serveForegroundLoop(ctx context.Context, out, errOut io
 			return nil
 		}
 	}
-	// Tell `ao service install` that this serve has decided what to run, so
-	// an `ao stop` after install returns reaches a watcher, not a starting
+	// Tell `delegient service install` that this serve has decided what to run, so
+	// an `delegient stop` after install returns reaches a watcher, not a starting
 	// serve that would take the stopped daemon's place.
 	marker := serveAttachMarker(cfg.RunFilePath, os.Getpid())
 	if err := os.MkdirAll(filepath.Dir(marker), 0o700); err != nil {
@@ -390,7 +390,7 @@ func (c *commandContext) serveForegroundLoop(ctx context.Context, out, errOut io
 		if ctx.Err() != nil {
 			return nil // stopped by a signal: no replacement to wait for
 		}
-		// A clean exit is `ao stop`, or the app replacing this daemon.
+		// A clean exit is `delegient stop`, or the app replacing this daemon.
 		res, err = c.waitForReplacement(ctx, cfg)
 		if err != nil || res == nil {
 			return err
@@ -409,7 +409,7 @@ func serveAttachMarker(runFile string, pid int) string {
 }
 
 // settleStartup waits out a daemon that is alive but not answering, as one
-// that `ao stop` is shutting down while this serve starts. It reports whether
+// that `delegient stop` is shutting down while this serve starts. It reports whether
 // it saw a live daemon at all and that daemon's run-file owner, and
 // stopped=true when that daemon then stopped cleanly: the stop was meant to
 // stick. The desktop app's own daemon stopping is not such a stop.
@@ -537,7 +537,7 @@ func (c *commandContext) watchDaemon(ctx context.Context, cfg config.Config, pid
 			// that stays that way cannot serve, so say so rather than look
 			// supervised. Serve does not kill it: it may be the app's.
 			if c.deps.Now().Sub(downSince) >= serveUnhealthyLimit {
-				return fmt.Errorf("the daemon (pid %d) has not answered its health check for %s (%s); stop it with `ao stop` so a healthy one can start", st.PID, serveUnhealthyLimit, st.Error)
+				return fmt.Errorf("the daemon (pid %d) has not answered its health check for %s (%s); stop it with `delegient stop` so a healthy one can start", st.PID, serveUnhealthyLimit, st.Error)
 			}
 		case stateReady:
 			if st.PID != pid {
@@ -615,7 +615,7 @@ func (c *commandContext) waitServeReady(ctx context.Context, cfg config.Config, 
 			}
 		case stateStopped:
 			// A daemon seen booting whose run file is now gone was stopped
-			// cleanly, as by `ao stop`: report that, not a timeout.
+			// cleanly, as by `delegient stop`: report that, not a timeout.
 			if seen != nil {
 				return nil, daemonStoppedError{pid: seen.PID, owner: seen.owner}
 			}
@@ -692,7 +692,7 @@ func telemetryOptedOut(dataDir string) bool {
 func serveEnv(base []string, port int, optedOut bool, version string) []string {
 	// The daemon passes its environment to every session it spawns, so the
 	// calling shell's session and agent variables must not reach it: an
-	// agent's `ao serve` would otherwise make every session look nested in
+	// agent's `delegient serve` would otherwise make every session look nested in
 	// that agent, or claim to be the session the agent runs in.
 	//
 	// That includes DELEGIENT_OWNER: an empty run-file owner is the headless
@@ -736,7 +736,7 @@ func serveEnv(base []string, port int, optedOut bool, version string) []string {
 	return envList(env)
 }
 
-// serveAnalyticsNotice is printed once per state dir, the first time `ao serve`
+// serveAnalyticsNotice is printed once per state dir, the first time `delegient serve`
 // starts a daemon that exports usage analytics. A headless or agent-driven
 // user never sees the app's "Share usage analytics" switch.
 const serveAnalyticsNotice = "Orchestrator shares anonymous usage analytics (never code, prompts or conversations). To turn them off, set DO_NOT_TRACK=1, or turn off Share usage analytics in the app's settings."

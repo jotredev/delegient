@@ -120,7 +120,7 @@ var callerUserSettings = map[string]bool{
 // configuration: they pick the data dir, run file and port the daemon serves,
 // a self-hosted host's agent browser and wake helper, or the machine paths of
 // the bundled tmux, ACP runtime and cloudflared. ScrubForDaemon keeps them, so
-// `ao serve` still targets the daemon the caller configured and finds the same
+// `delegient serve` still targets the daemon the caller configured and finds the same
 // tools; none of them identifies a session.
 var daemonConfigVars = map[string]bool{
 	"DELEGIENT_DATA_DIR":            true,

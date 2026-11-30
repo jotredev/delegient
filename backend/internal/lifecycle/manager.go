@@ -317,7 +317,7 @@ type Manager struct {
 func New(store sessionStore, messenger ports.AgentMessenger, opts ...Option) *Manager {
 	// UTC so activity-driven LastActivityAt/UpdatedAt match spawn-stamped
 	// timestamps (the session manager clock is UTC too); a local clock here left
-	// `ao session get` showing created in UTC but updated in local time. A
+	// `delegient session get` showing created in UTC but updated in local time. A
 	// WithClock option may still override this in tests.
 	clock := func() time.Time { return time.Now().UTC() }
 	m := &Manager{
@@ -1920,7 +1920,7 @@ func (m *Manager) MarkTerminated(ctx context.Context, id domain.SessionID) error
 // MarkTerminated call - Kill, daemon-shutdown teardown, Cleanup,
 // RetireForReplacement, and tracker-driven termination - funnels through
 // here, so this single hook covers every terminal-state path rather than
-// only explicit ao session kill. Best-effort: logged on failure, never
+// only explicit delegient session kill. Best-effort: logged on failure, never
 // returned, matching the rest of AO's terminal-state teardown. Standalone
 // sessions have no project-level opt-out, so they use the default reap-enabled
 // policy. For project sessions, a project-load error skips reaping rather than

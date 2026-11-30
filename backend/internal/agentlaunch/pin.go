@@ -61,11 +61,11 @@ func pinDirectory(exe, dataDir string) (string, error) {
 		return "", err
 	}
 	sum := sha256.Sum256([]byte(absolute))
-	shimDir := filepath.Join(dataDir, "runtime", "ao-path", fmt.Sprintf("%x", sum[:16]))
-	name := "ao"
+	shimDir := filepath.Join(dataDir, "runtime", "delegient-path", fmt.Sprintf("%x", sum[:16]))
+	name := "delegient"
 	script := "#!/bin/sh\nexec '" + strings.ReplaceAll(absolute, "'", `'"'"'`) + "' \"$@\"\n"
 	if runtime.GOOS == "windows" {
-		name = "ao.cmd"
+		name = "delegient.cmd"
 		script = "@echo off\r\n\"" + strings.ReplaceAll(absolute, "%", "%%") + "\" %*\r\n"
 	}
 	pinMu.Lock()
@@ -114,7 +114,7 @@ func ensureWindowsAOExecutable(shimDir, executable string) error {
 }
 
 func ensureWindowsAOExecutableWithLink(shimDir, executable string, link func(string, string) error) error {
-	target := filepath.Join(shimDir, "ao.exe")
+	target := filepath.Join(shimDir, "delegient.exe")
 	sourceInfo, err := os.Stat(executable)
 	if err != nil {
 		return fmt.Errorf("stat Orchestrator executable: %w", err)

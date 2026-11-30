@@ -448,7 +448,7 @@ GitHub approval and does not authorize merging.`,
 
 func (c *commandContext) triggerReview(cmd *cobra.Command, args []string, opts reviewTriggerOptions) error {
 	if strings.TrimSpace(os.Getenv(envReviewSessionID)) != "" {
-		return usageError{errors.New("ao review trigger cannot run inside a reviewer: reviewers review the requested PR and submit with `ao review submit`; they never start reviews")}
+		return usageError{errors.New("delegient review trigger cannot run inside a reviewer: reviewers review the requested PR and submit with `delegient review submit`; they never start reviews")}
 	}
 	session := reviewTargetSession(args, opts.session)
 	if session == "" {
@@ -492,10 +492,10 @@ func (c *commandContext) triggerReview(cmd *cobra.Command, args []string, opts r
 	}
 	switch {
 	case res.AutoInjectEnabled:
-		_, err := fmt.Fprintf(out, "turned on review auto-inject for %s; the reviewer's comments will be delivered to the session, and `ao review ls` shows the verdict\n", session)
+		_, err := fmt.Fprintf(out, "turned on review auto-inject for %s; the reviewer's comments will be delivered to the session, and `delegient review ls` shows the verdict\n", session)
 		return err
 	case opts.noInject:
-		_, err := fmt.Fprintf(out, "left review auto-inject unchanged for %s; check results with `ao review ls %s`\n", session, session)
+		_, err := fmt.Fprintf(out, "left review auto-inject unchanged for %s; check results with `delegient review ls %s`\n", session, session)
 		return err
 	}
 	return nil

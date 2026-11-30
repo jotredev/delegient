@@ -70,7 +70,7 @@ func TestResolveApp_MarkerHit(t *testing.T) {
 }
 
 // The downgrade the marker used to re-propagate: a stale copy that got
-// launched leaves the marker pointing at itself, and `ao start` would reopen
+// launched leaves the marker pointing at itself, and `delegient start` would reopen
 // that copy forever instead of the install the updater maintains.
 func TestResolveApp_PreferredOutranksMarker(t *testing.T) {
 	cfg := setConfigEnv(t)

@@ -54,7 +54,7 @@ func turnArtifactChanges(before, after map[string]artifactStamp) []domain.Conver
 
 // sessionArtifactDir is the session's artifact directory: the one its record
 // names, or else the canonical one under the data directory, which is also
-// where `ao artifact add` resolves it. Empty only without a data directory.
+// where `delegient artifact add` resolves it. Empty only without a data directory.
 func (s *Service) sessionArtifactDir(ctx context.Context, id domain.SessionID) string {
 	if s.sessions == nil {
 		return sessionartifacts.Dir(s.dataDir, id)
@@ -68,7 +68,7 @@ func (s *Service) sessionArtifactDir(ctx context.Context, id domain.SessionID) s
 
 // captureArtifactBaseline records the artifact directory as a turn starts, so
 // its end can tell which files the turn wrote, whatever wrote them: a provider
-// edit tool, a shell command, or `ao artifact add`. replace false keeps a
+// edit tool, a shell command, or `delegient artifact add`. replace false keeps a
 // baseline already taken for the same turn, for a provider-started turn whose
 // start AO only learns of from its event.
 func (c *Controller) captureArtifactBaseline(ctx context.Context, replace bool) {

@@ -153,11 +153,11 @@ func TestIndexingStoresDocumentsAndTracksTheSource(t *testing.T) {
 	}
 }
 
-// openRawWithIndex opens ao.db with the search database attached, as the
+// openRawWithIndex opens delegient.db with the search database attached, as the
 // store's readers see them.
 func openRawWithIndex(t *testing.T, dir string) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db"))
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatalf("open raw database: %v", err)
 	}

@@ -1256,7 +1256,7 @@ func TestTriggerRequestedAttachesTheBranchPRWhenNoneIsTracked(t *testing.T) {
 	order = nil
 	refresher.branchPRs, refresher.findErr = nil, errors.New("provider down")
 	_, err := svc.TriggerRequested(context.Background(), "mer-1", TriggerRequest{Source: domain.ReviewTriggerAgent})
-	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "could not look up open PRs") || !strings.Contains(err.Error(), "`ao review trigger mer-1 --pr <url>`") {
+	if !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "could not look up open PRs") || !strings.Contains(err.Error(), "`delegient review trigger mer-1 --pr <url>`") {
 		t.Fatalf("err = %v, want a lookup failure with the exact retry", err)
 	}
 	if len(order) != 0 {
@@ -1280,7 +1280,7 @@ func TestTriggerRequestedReportsABranchPRThatCouldNotBeAttached(t *testing.T) {
 	if !errors.Is(err, ErrNotFound) {
 		t.Fatalf("err = %v, want the claim's ErrNotFound kept", err)
 	}
-	for _, want := range []string{"found PR " + url + " on worker \"mer-1\"'s branch but could not attach it", "`ao review trigger mer-1 --pr " + url + "`"} {
+	for _, want := range []string{"found PR " + url + " on worker \"mer-1\"'s branch but could not attach it", "`delegient review trigger mer-1 --pr " + url + "`"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("err = %v, want it to contain %s", err, want)
 		}
@@ -1349,7 +1349,7 @@ func TestTriggerRequestedNamesEachBranchPRWhenSeveralAreOpen(t *testing.T) {
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("err = %v, want ErrInvalid", err)
 	}
-	for _, want := range []string{"`ao review trigger mer-1 --pr https://github.com/o/r/pull/9`", "`ao review trigger mer-1 --pr https://github.com/o/r/pull/10`"} {
+	for _, want := range []string{"`delegient review trigger mer-1 --pr https://github.com/o/r/pull/9`", "`delegient review trigger mer-1 --pr https://github.com/o/r/pull/10`"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("err = %v, want it to contain %s", err, want)
 		}
@@ -1374,7 +1374,7 @@ func TestTriggerRequestedDoesNotAttachAnotherAuthorsBranchPR(t *testing.T) {
 	if !errors.Is(err, ErrInvalid) {
 		t.Fatalf("err = %v, want ErrInvalid", err)
 	}
-	for _, want := range []string{"found a PR from another author on its branch", "`ao review trigger mer-1 --pr " + url + "`"} {
+	for _, want := range []string{"found a PR from another author on its branch", "`delegient review trigger mer-1 --pr " + url + "`"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("err = %v, want it to contain %s", err, want)
 		}

@@ -28,7 +28,7 @@ func TestRuntimeEnvAppliesCustomHarnessEndpoint(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:    dir,
-		executable: func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 
@@ -80,7 +80,7 @@ func TestRuntimeEnvKeepsAccountKeyAwayFromCustomEndpoint(t *testing.T) {
 		}
 		manager := &Manager{
 			dataDir:       dir,
-			executable:    func() (string, error) { return filepath.Join(dir, "ao"), nil },
+			executable:    func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 			logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 			agentAccounts: savedAPIKeyAccount{},
 		}
@@ -122,7 +122,7 @@ func TestRuntimeEnvKeepsCaseVariantProjectEndpointKey(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:       dir,
-		executable:    func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable:    func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 		agentAccounts: savedAPIKeyAccount{},
 	}
@@ -177,7 +177,7 @@ func TestRuntimeEnvClearsSetupTokenForCustomEndpoint(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:       dir,
-		executable:    func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable:    func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 		agentAccounts: setupTokenAccount{home: home},
 	}
@@ -204,7 +204,7 @@ func TestRuntimeEnvKeepsEndpointKeyPairedWithItsURL(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:    dir,
-		executable: func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	launch := func(projectEnv map[string]string) map[string]string {
@@ -248,7 +248,7 @@ func TestRuntimeEnvKeepsCompleteProjectGatewayOverBoundAccount(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:       dir,
-		executable:    func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable:    func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 		agentAccounts: savedAPIKeyAccount{},
 	}
@@ -284,7 +284,7 @@ func TestRuntimeEnvAppliesCodexEndpoint(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:    dir,
-		executable: func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env, err := manager.runtimeEnvChecked("session", "project", "", nil, "", "codex")
@@ -313,7 +313,7 @@ func TestRuntimeEnvCanonicalizesCodexEndpointOverridesOnWindows(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:    dir,
-		executable: func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	project := map[string]string{
@@ -352,7 +352,7 @@ func TestRuntimeEnvStopsLaunchOnBrokenEndpointBeforeResolvingAccount(t *testing.
 	accounts := &preflightEnvAccounts{}
 	manager := &Manager{
 		dataDir:       dir,
-		executable:    func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable:    func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:        slog.New(slog.NewTextHandler(io.Discard, nil)),
 		agentAccounts: accounts,
 	}
@@ -415,7 +415,7 @@ func TestRuntimeEnvKeepsClearedVariablesBlankOverProjectEnv(t *testing.T) {
 	}
 	manager := &Manager{
 		dataDir:    dir,
-		executable: func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	env, err := manager.runtimeEnvChecked("session", "project", "", map[string]string{
@@ -447,7 +447,7 @@ func TestRuntimeEnvStopsOnConflictingCaseVariantsOfTheEndpointURL(t *testing.T) 
 	}
 	manager := &Manager{
 		dataDir:    dir,
-		executable: func() (string, error) { return filepath.Join(dir, "ao"), nil },
+		executable: func() (string, error) { return filepath.Join(dir, "delegient"), nil },
 		logger:     slog.New(slog.NewTextHandler(io.Discard, nil)),
 	}
 	_, err := manager.runtimeEnvChecked("session", "project", "", map[string]string{

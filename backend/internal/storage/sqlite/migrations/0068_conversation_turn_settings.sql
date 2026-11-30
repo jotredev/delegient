@@ -4,7 +4,7 @@
 --
 -- These live on the conversation rather than in the renderer because the choice
 -- has to survive a restart and has to apply to turns AO dispatches itself — the
--- send queue draining after a crash, `ao send` relaying from an orchestrator.
+-- send queue draining after a crash, `delegient send` relaying from an orchestrator.
 -- A value held only in the client would silently stop applying the moment the
 -- user was not the one sending.
 --

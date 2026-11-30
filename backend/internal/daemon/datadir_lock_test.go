@@ -14,7 +14,7 @@ import (
 )
 
 // A daemon that finds its data dir owned logs that it is waiting, then gives
-// up after the bound with ErrLocked instead of opening ao.db.
+// up after the bound with ErrLocked instead of opening delegient.db.
 func TestLockDataDirWaitsThenRefusesToStart(t *testing.T) {
 	dir := t.TempDir()
 	held, err := datadirlock.Acquire(context.Background(), dir, 0)

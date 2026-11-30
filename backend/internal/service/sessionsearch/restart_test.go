@@ -117,7 +117,7 @@ func TestRestartResumesNativeTranscriptsFromTheirOffset(t *testing.T) {
 	}
 }
 
-// Found in review: a backup of ao.db carries the index's owner token, so
+// Found in review: a backup of delegient.db carries the index's owner token, so
 // restoring it beside the current search.db keeps the index, sessions created
 // after the backup included. No delete ever recorded those, so they stayed in
 // results (and opened nothing) for good. A backfill now checks the indexed
@@ -152,7 +152,7 @@ func TestRestoringAnOlderDatabaseDropsTheSessionsItDoesNotHave(t *testing.T) {
 	closeStore(store)
 	backup := map[string][]byte{}
 	for _, suffix := range []string{"", "-wal"} {
-		data, err := os.ReadFile(filepath.Join(dir, "ao.db"+suffix))
+		data, err := os.ReadFile(filepath.Join(dir, "delegient.db"+suffix))
 		if err == nil {
 			backup[suffix] = data
 		} else if suffix == "" {
@@ -189,12 +189,12 @@ func TestRestoringAnOlderDatabaseDropsTheSessionsItDoesNotHave(t *testing.T) {
 	}
 	closeStore(store)
 
-	// Restore only ao.db; search.db stays as it is.
+	// Restore only delegient.db; search.db stays as it is.
 	for _, suffix := range []string{"", "-wal", "-shm"} {
-		_ = os.Remove(filepath.Join(dir, "ao.db"+suffix))
+		_ = os.Remove(filepath.Join(dir, "delegient.db"+suffix))
 	}
 	for suffix, data := range backup {
-		if err := os.WriteFile(filepath.Join(dir, "ao.db"+suffix), data, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "delegient.db"+suffix), data, 0o600); err != nil {
 			t.Fatalf("restore the database: %v", err)
 		}
 	}

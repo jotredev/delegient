@@ -655,7 +655,7 @@ func TestApplyUsageChunkPersistsProviderSplitsAndPassiveCosts(t *testing.T) {
 		t.Fatalf("apply priced source event: %v", err)
 	}
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	if err != nil {
 		t.Fatalf("open raw sqlite: %v", err)
 	}
@@ -699,7 +699,7 @@ func TestListUsageCostCandidatesReturnsStableCanonicalBatch(t *testing.T) {
 	sess := seedUsageSession(t, s, domain.HarnessCodex)
 	now := time.Unix(1700000000, 0).UTC()
 	source := seedUsageSource(t, s, sess, now)
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	mustNoError(t, err)
 	t.Cleanup(func() { _ = raw.Close() })
 	planRows, err := raw.Query(`EXPLAIN QUERY PLAN
@@ -798,7 +798,7 @@ func TestUsageServiceTierPersistsAndGuardsBackfill(t *testing.T) {
 		ByteOffset: 10, State: domain.UsageSourceActive, UpdatedAt: now,
 	}, []domain.ModelUsageEvent{event}))
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	mustNoError(t, err)
 	t.Cleanup(func() { _ = raw.Close() })
 	var stored string
@@ -955,7 +955,7 @@ func TestApplyUsageCostUpdatesCommitsBatchAndTouchesEachBindingOnce(t *testing.T
 		t.Fatalf("CDC sessions = %+v, want each affected session once", seenSessions)
 	}
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	mustNoError(t, err)
 	t.Cleanup(func() { _ = raw.Close() })
 	rows, err := raw.Query(`
@@ -1003,7 +1003,7 @@ func TestApplyUsageCostUpdatesRefusesStaleFactsVersionAndKnownZero(t *testing.T)
 		t.Fatalf("candidates = %+v", candidates)
 	}
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	mustNoError(t, err)
 	t.Cleanup(func() { _ = raw.Close() })
 	_, err = raw.Exec(`UPDATE model_usage_events SET pricing_version = 'raced' WHERE source_event_key = 'version-race'`)
@@ -1063,7 +1063,7 @@ func TestApplyLegacyUsageRepairsUsesExactSourceFactsAndPreservesCursor(t *testin
 		State: domain.UsageSourceActive, UpdatedAt: now.Add(time.Second),
 	}, []domain.ModelUsageEvent{event}))
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	mustNoError(t, err)
 	t.Cleanup(func() { _ = raw.Close() })
 	_, err = raw.Exec(`UPDATE model_usage_events
@@ -1134,7 +1134,7 @@ func TestApplyLegacyUsageRepairsRefusesStaleSourceAndRawFacts(t *testing.T) {
 	sess := seedUsageSession(t, s, domain.HarnessCodex)
 	source := seedUsageSource(t, s, sess, now)
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	mustNoError(t, err)
 	t.Cleanup(func() { _ = raw.Close() })
 	_, err = raw.Exec(`INSERT INTO model_usage_events (
@@ -1228,7 +1228,7 @@ func TestApplyUsageChunkLegacyNullProviderReplayUsesGenericTokenFacts(t *testing
 	sess := seedUsageSession(t, s, domain.HarnessCodex)
 	now := time.Unix(1700000000, 0).UTC()
 	source := seedUsageSource(t, s, sess, now)
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	if err != nil {
 		t.Fatalf("open raw sqlite: %v", err)
 	}
@@ -1437,7 +1437,7 @@ func TestApplyUsageChunkProviderUsageEnrichmentAdvancesCursorWithoutDuplicate(t 
 
 func readStoredProviderUsage(t *testing.T, dataDir, sourceEventKey string) string {
 	t.Helper()
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	if err != nil {
 		t.Fatalf("open raw sqlite: %v", err)
 	}
@@ -2457,7 +2457,7 @@ func TestApplyUsageChunkPromotesRehomedInferenceToObservedProvider(t *testing.T)
 		ByteOffset: 10, State: domain.UsageSourceActive, UpdatedAt: now.Add(2 * time.Second),
 	}, []domain.ModelUsageEvent{observed}), "promote replayed event to observed Z.AI")
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
 	mustNoError(t, err, "open raw sqlite")
 	t.Cleanup(func() { _ = raw.Close() })
 	var sourceID, inputCost, cachedCost, outputCost, total int64

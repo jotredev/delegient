@@ -22,7 +22,7 @@ import (
 const GitignoreSentinel = "# managed by agent-orchestrator: AO hook files stay out of git status"
 
 // bugTriageMarkerFile sits inside the skill folder because the skills folder's
-// .gitignore belongs to the using-ao install, which rewrites it. The marker is
+// .gitignore belongs to the using-delegient install, which rewrites it. The marker is
 // written before the skill, and the folder is never cleared, so an install that
 // fails partway still carries the marker and the next one repairs it.
 const (
@@ -31,7 +31,7 @@ const (
 )
 
 // InstallBugTriageSkill writes AO's bug-triage skill into a harness's skills
-// folder. Unlike using-ao, the name is generic: a project may have its own
+// folder. Unlike using-delegient, the name is generic: a project may have its own
 // bug-triage, so a folder AO does not own stays and the session still starts.
 // An empty folder (an install that stopped before its marker) is nobody's,
 // even if that install left one of AtomicWriteFile's temp files, which the

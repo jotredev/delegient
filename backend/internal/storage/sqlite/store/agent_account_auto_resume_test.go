@@ -146,7 +146,7 @@ func TestBindSessionAgentAccountRollsBackWithAutoResume(t *testing.T) {
 			session, _ := seedAccountAutoResume(t, s, harness)
 			provider, _ := domain.AgentAccountProviderFor(harness)
 			mustNoError(t, s.BindSessionAgentAccount(ctx, session.ID, provider, "account-a", testNow.Add(-time.Minute)))
-			raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+failureStorePragmas)
+			raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+failureStorePragmas)
 			mustNoError(t, err)
 			t.Cleanup(func() { _ = raw.Close() })
 			_, err = raw.ExecContext(ctx, `CREATE TRIGGER reject_auto_resume_cancel

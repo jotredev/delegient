@@ -276,7 +276,7 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	if !strings.Contains(body, kilocodePluginSentinel) {
 		t.Fatalf("installed plugin missing AO sentinel:\n%s", body)
 	}
-	// Every normalized activity event must be wired via `ao hooks kilocode <event>`.
+	// Every normalized activity event must be wired via `delegient hooks kilocode <event>`.
 	for _, event := range kilocodeManagedEvents {
 		want := kilocodeHookCommandPrefix + event
 		if !strings.Contains(body, want) {
@@ -306,7 +306,7 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	if strings.Contains(body, "value?.session_id ?? value?.id") {
 		t.Fatalf("readSessionID must not fall back to generic object id:\n%s", body)
 	}
-	// A hung `ao hooks` call must not block Kilo forever, so each spawn is
+	// A hung `delegient hooks` call must not block Kilo forever, so each spawn is
 	// time-boxed (parity with the claude/codex 30s hook timeout).
 	if !strings.Contains(body, "timeout:") {
 		t.Fatalf("plugin spawn has no timeout; a hung hook would block Kilo:\n%s", body)

@@ -246,7 +246,7 @@ func (s *Service) switchProviderAgent(ctx context.Context, id domain.SessionID, 
 		return &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalUnsupported, Detail: "target provider is required"}
 	}
 	if !request.TargetHarness.IsKnown() {
-		return &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalUnsupported, Detail: fmt.Sprintf("unknown agent %q; run ao agent ls for the agents you can switch to", request.TargetHarness)}
+		return &domain.ProviderSwitchError{Kind: domain.ProviderSwitchRefusalUnsupported, Detail: fmt.Sprintf("unknown agent %q; run delegient agent ls for the agents you can switch to", request.TargetHarness)}
 	}
 	stored, found, err := s.sessions.GetSession(ctx, id)
 	if err != nil {

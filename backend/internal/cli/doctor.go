@@ -56,8 +56,8 @@ const (
 	doctorSectionGitHub         = "GitHub"
 	doctorSectionGitLab         = "GitLab"
 	minGitVersion               = "2.25.0"
-	githubDoctorUserAgent       = "ao-agent-orchestrator/doctor"
-	gitlabDoctorUserAgent       = "ao-agent-orchestrator/doctor"
+	githubDoctorUserAgent       = "delegient/doctor"
+	gitlabDoctorUserAgent       = "delegient/doctor"
 	defaultDoctorGitHubRESTBase = "https://api.github.com"
 	defaultDoctorGitLabRESTBase = "https://gitlab.com/api/v4"
 )
@@ -196,7 +196,7 @@ func (c *commandContext) runDoctor(ctx context.Context) []doctorCheck {
 	checks = append(checks, checkStore(cfg.DataDir), checkHooksLog(cfg.DataDir, time.Now()))
 
 	// The running daemon's own binary, when one is reachable: it, not the CLI
-	// running this command, is the `ao` the app actually uses.
+	// running this command, is the `delegient` the app actually uses.
 	daemonExe := ""
 	st, err := c.inspectDaemon(ctx)
 	if err != nil {
@@ -275,7 +275,7 @@ func (c *commandContext) runDoctor(ctx context.Context) []doctorCheck {
 // startup and surfaced through /readyz, so doctor only confirms whether the
 // database file exists yet.
 func checkStore(dataDir string) doctorCheck {
-	dbPath := filepath.Join(dataDir, "ao.db")
+	dbPath := filepath.Join(dataDir, "delegient.db")
 	info, err := os.Stat(dbPath)
 	switch {
 	case err == nil:
@@ -286,7 +286,7 @@ func checkStore(dataDir string) doctorCheck {
 	case errors.Is(err, fs.ErrNotExist):
 		return doctorCheck{
 			Level: doctorWarn, Section: doctorSectionCore, Name: "sqlite",
-			Message: "database not created yet; run `ao start` to initialize and migrate it",
+			Message: "database not created yet; run `delegient start` to initialize and migrate it",
 		}
 	default:
 		return doctorCheck{Level: doctorFail, Section: doctorSectionCore, Name: "sqlite", Message: err.Error()}
@@ -314,9 +314,9 @@ func checkDataDirWritable(dataDir string) doctorCheck {
 	return doctorCheck{Level: doctorPass, Section: doctorSectionCore, Name: "data-dir-write", Message: "write probe succeeded"}
 }
 
-// checkAOBinary verifies the `ao` that workspace hooks and hand-typed commands
+// checkAOBinary verifies the `delegient` that workspace hooks and hand-typed commands
 // would invoke. Agent adapters install hook commands as a bare
-// `ao hooks <agent> <event>`, so an `ao` earlier on PATH that is not the
+// `delegient hooks <agent> <event>`, so a different `delegient` earlier on PATH that is not the
 // binary the app runs (e.g. a stale npm/Homebrew CLI, whose older flags make
 // current commands look broken) fails every callback and silently kills
 // activity tracking. The daemon pins PATH inside the sessions and shells it
@@ -324,11 +324,11 @@ func checkDataDirWritable(dataDir string) doctorCheck {
 // runs, foreign panes), not a hard failure.
 //
 // daemonExe is the running daemon's own binary when one is reachable, and is
-// preferred over this process's executable: `ao doctor` may itself be the
+// preferred over this process's executable: `delegient doctor` may itself be the
 // shadowing copy, in which case comparing against itself would report the
 // shadow as a match.
 func (c *commandContext) checkAOBinary(daemonExe string) doctorCheck {
-	const name = "ao-binary"
+	const name = "delegient-binary"
 	self, err := c.deps.Executable()
 	if err != nil && daemonExe == "" {
 		return doctorCheck{Level: doctorWarn, Section: doctorSectionTools, Name: name, Message: fmt.Sprintf("could not resolve the running executable: %v", err)}
@@ -337,25 +337,25 @@ func (c *commandContext) checkAOBinary(daemonExe string) doctorCheck {
 	if daemonExe != "" {
 		want, wantLabel = daemonExe, "the running daemon's binary"
 	}
-	onPath, err := c.deps.LookPath("ao")
+	onPath, err := c.deps.LookPath("delegient")
 	if err != nil || onPath == "" {
 		return doctorCheck{
 			Level: doctorWarn, Section: doctorSectionTools, Name: name,
-			Message: "ao not found in PATH; workspace hooks invoke `ao hooks <agent> <event>` (daemon-spawned sessions pin PATH to the daemon binary and are unaffected)",
+			Message: "delegient not found in PATH; workspace hooks invoke `delegient hooks <agent> <event>` (daemon-spawned sessions pin PATH to the daemon binary and are unaffected)",
 		}
 	}
 	if sameBinary(want, onPath) {
-		return doctorCheck{Level: doctorPass, Section: doctorSectionTools, Name: name, Message: fmt.Sprintf("ao in PATH is %s (%s)", wantLabel, onPath)}
+		return doctorCheck{Level: doctorPass, Section: doctorSectionTools, Name: name, Message: fmt.Sprintf("delegient in PATH is %s (%s)", wantLabel, onPath)}
 	}
 	if daemonExe != "" {
 		return doctorCheck{
 			Level: doctorWarn, Section: doctorSectionTools, Name: name,
-			Message: fmt.Sprintf("ao in PATH is %s, which shadows the running daemon's binary %s; remove or reorder the shadowing install so `ao` outside daemon-spawned sessions is the one the app runs", onPath, daemonExe),
+			Message: fmt.Sprintf("delegient in PATH is %s, which shadows the running daemon's binary %s; remove or reorder the shadowing install so `delegient` outside daemon-spawned sessions is the one the app runs", onPath, daemonExe),
 		}
 	}
 	return doctorCheck{
 		Level: doctorWarn, Section: doctorSectionTools, Name: name,
-		Message: fmt.Sprintf("ao in PATH is %s, not this binary (%s); workspace hooks run `ao hooks` and a foreign ao breaks activity tracking outside daemon-spawned sessions", onPath, self),
+		Message: fmt.Sprintf("delegient in PATH is %s, not this binary (%s); workspace hooks run `delegient hooks` and a foreign executable breaks activity tracking outside daemon-spawned sessions", onPath, self),
 	}
 }
 
@@ -375,18 +375,18 @@ func sameBinary(a, b string) bool {
 // probe (SHELL_ENV_TIMEOUT_MS in frontend/src/main.ts).
 const loginShellProbeTimeout = 3 * time.Second
 
-// checkAOLoginShell reports which ao a login shell runs when it starts the way
-// every AO session starts one: the app's ao first on PATH, plus the wrappers
+// checkAOLoginShell reports which delegient a login shell runs when it starts the way
+// every AO session starts one: the app's delegient first on PATH, plus the wrappers
 // that put it back after the user's startup files in zsh and bash. Codex runs
 // each agent command through such a shell, and a new terminal is one. A
-// startup file that prepends a directory holding another ao still wins in a
+// startup file that prepends a directory holding another delegient still wins in a
 // shell AO cannot wrap (sh, dash, ksh), and an alias or function wins in any,
 // which checkAOBinary cannot see from doctor's own PATH (#3562). ok is false
 // when there is nothing to probe: Windows, a shell this probe does not speak,
-// or a binary not named ao, which sessions never pin. dataDir holds the ao
+// or a binary not named delegient, which sessions never pin. dataDir holds the Delegient
 // shim and wrappers sessions use.
 func (c *commandContext) checkAOLoginShell(ctx context.Context, daemonExe, dataDir string) (check doctorCheck, ok bool) {
-	const name = "ao-login-shell"
+	const name = "delegient-login-shell"
 	if runtime.GOOS == "windows" {
 		return doctorCheck{}, false
 	}
@@ -405,22 +405,22 @@ func (c *commandContext) checkAOLoginShell(ctx context.Context, daemonExe, dataD
 	default:
 		return doctorCheck{}, false
 	}
-	if !filepath.IsAbs(shell) || filepath.Base(want) != "ao" {
+	if !filepath.IsAbs(shell) || filepath.Base(want) != "delegient" {
 		return doctorCheck{}, false
 	}
 
 	couldNotRun := func(err error) (doctorCheck, bool) {
 		return doctorCheck{
 			Level: doctorWarn, Section: doctorSectionTools, Name: name,
-			Message: fmt.Sprintf("could not run a %s login shell to see which ao it runs: %v", shellName, err),
+			Message: fmt.Sprintf("could not run a %s login shell to see which delegient it runs: %v", shellName, err),
 		}, true
 	}
-	dir, err := os.MkdirTemp("", "ao-doctor-login-shell-*")
+	dir, err := os.MkdirTemp("", "delegient-doctor-login-shell-*")
 	if err != nil {
 		return couldNotRun(err)
 	}
 	defer func() { _ = os.RemoveAll(dir) }()
-	answerPath := filepath.Join(dir, "ao")
+	answerPath := filepath.Join(dir, "delegient")
 	pinned := agentlaunch.PinnedDir(func() (string, error) { return want, nil }, dataDir)
 	if pinned == "" {
 		pinned = filepath.Dir(want)
@@ -437,7 +437,7 @@ func (c *commandContext) checkAOLoginShell(ctx context.Context, daemonExe, dataD
 	for _, key := range slices.Sorted(maps.Keys(loginEnv)) {
 		args = append(args, key+"="+loginEnv[key])
 	}
-	args = append(args, shell, "-l", "-c", `command -v ao >"$1"`, shellName, answerPath)
+	args = append(args, shell, "-l", "-c", `command -v delegient >"$1"`, shellName, answerPath)
 	reqCtx, cancel := context.WithTimeout(ctx, loginShellProbeTimeout)
 	defer cancel()
 	// The shell answers into a file, and its stdout and stderr point at
@@ -461,10 +461,10 @@ func (c *commandContext) checkAOLoginShell(ctx context.Context, daemonExe, dataD
 	var msg string
 	switch {
 	case resolved == "":
-		msg = fmt.Sprintf("a %s login shell finds no ao even with %s first on PATH: a startup file replaces PATH, so agent commands that run in a login shell (Codex's) and new terminals cannot run ao", shellName, pinned)
+		msg = fmt.Sprintf("a %s login shell finds no delegient even with %s first on PATH: a startup file replaces PATH, so agent commands that run in a login shell (Codex's) and new terminals cannot run delegient", shellName, pinned)
 	case !filepath.IsAbs(resolved):
-		msg = fmt.Sprintf("a %s login shell resolves ao to %q, not %s %s: an alias or function from a startup file shadows it in agent commands that run in a login shell (Codex's) and new terminals", shellName, resolved, wantLabel, want)
-	case sameBinary(want, resolved) || (pinned != filepath.Dir(want) && sameBinary(filepath.Join(pinned, "ao"), resolved)):
+		msg = fmt.Sprintf("a %s login shell resolves delegient to %q, not %s %s: an alias or function from a startup file shadows it in agent commands that run in a login shell (Codex's) and new terminals", shellName, resolved, wantLabel, want)
+	case sameBinary(want, resolved) || (pinned != filepath.Dir(want) && sameBinary(filepath.Join(pinned, "delegient"), resolved)):
 		// The second form is the shim sessions pin when want's directory holds
 		// other tools; it execs want.
 		return doctorCheck{
@@ -472,7 +472,7 @@ func (c *commandContext) checkAOLoginShell(ctx context.Context, daemonExe, dataD
 			Message: fmt.Sprintf("a %s login shell still runs %s (%s)", shellName, wantLabel, want),
 		}, true
 	default:
-		msg = fmt.Sprintf("a %s login shell runs %s, not %s %s: a startup file such as ~/.profile puts its directory first, and Orchestrator puts its own ao back only in zsh and bash, so agent commands that run in a login shell (Codex's) and new terminals run that copy; remove it or stop prepending its directory", shellName, resolved, wantLabel, want)
+		msg = fmt.Sprintf("a %s login shell runs %s, not %s %s: a startup file such as ~/.profile puts its directory first, and Delegient puts its own binary back only in zsh and bash, so agent commands that run in a login shell (Codex's) and new terminals run that copy; remove it or stop prepending its directory", shellName, resolved, wantLabel, want)
 		if agentlaunch.IsDevLauncher(resolved, agentlaunch.DevLauncherBuildPaths(os.Getenv)) {
 			msg += fmt.Sprintf("; it is the launcher scripts/daemon-build.sh installs, and `rm '%s'` removes it", strings.ReplaceAll(resolved, "'", `'\''`))
 		}
@@ -522,22 +522,22 @@ func (c *commandContext) checkTerminalRuntime(ctx context.Context) doctorCheck {
 func (c *commandContext) checkTmux(ctx context.Context) doctorCheck {
 	resolution, err := tmuxbin.ResolveWith(os.Getenv("DELEGIENT_TMUX_BINARY"), c.deps.Executable, c.deps.LookPath)
 	if err != nil || resolution.Path == "" {
-		return doctorCheck{Level: doctorWarn, Section: doctorSectionTools, Name: "tmux", Message: "no configured, bundled, or system tmux found for this ao process; required on macOS/Linux to start sessions"}
+		return doctorCheck{Level: doctorWarn, Section: doctorSectionTools, Name: "tmux", Message: "no configured, bundled, or system tmux found for this Delegient process; required on macOS/Linux to start sessions"}
 	}
 	reqCtx, cancel := context.WithTimeout(ctx, probeTimeout)
 	defer cancel()
 	out, err := c.deps.CommandOutput(reqCtx, resolution.Path, "-V")
 	if err != nil {
-		return doctorCheck{Level: doctorFail, Section: doctorSectionTools, Name: "tmux", Message: fmt.Sprintf("%s (%s for this ao process): %v", resolution.Path, resolution.Source, err)}
+		return doctorCheck{Level: doctorFail, Section: doctorSectionTools, Name: "tmux", Message: fmt.Sprintf("%s (%s for this Delegient process): %v", resolution.Path, resolution.Source, err)}
 	}
 	version := firstOutputLine(out)
 	if version == "" {
 		version = "version unknown"
 	}
-	return doctorCheck{Level: doctorPass, Section: doctorSectionTools, Name: "tmux", Message: fmt.Sprintf("%s (%s for this ao process; %s)", resolution.Path, resolution.Source, version)}
+	return doctorCheck{Level: doctorPass, Section: doctorSectionTools, Name: "tmux", Message: fmt.Sprintf("%s (%s for this Delegient process; %s)", resolution.Path, resolution.Source, version)}
 }
 
-// checkHooksLog surfaces recent agent hook delivery failures. `ao hooks`
+// checkHooksLog surfaces recent agent hook delivery failures. `delegient hooks`
 // callbacks deliberately swallow errors (a hook must never break the user's
 // agent), so $DELEGIENT_DATA_DIR/hooks.log is the only place a dead activity feed
 // becomes visible. Lines start with an RFC3339 timestamp (see appendHooksLog).

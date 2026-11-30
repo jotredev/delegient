@@ -411,7 +411,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 	return m.getRecord(ctx, id)
 }
 
-// aoMCPServers is the tool server every chat session gets: `ao mcp` from the
+// aoMCPServers is the tool server every chat session gets: `delegient mcp` from the
 // daemon's own binary, which gives the agent the html_preview and html_render
 // tools, and the computer-use tools while "Let agents use this computer" is
 // on, read like the system prompt when the chat starts or restores. Chat
@@ -420,12 +420,12 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 // for this session, never a credential such as DELEGIENT_BROWSER_CAPABILITY.
 func (m *Manager) aoMCPServers(ctx context.Context, harness domain.AgentHarness, env map[string]string) []ports.ChatMCPServerConfig {
 	if harness == domain.HarnessUnreal {
-		// Its harness takes no tool servers; the agent uses `ao render`.
+		// Its harness takes no tool servers; the agent uses `delegient render`.
 		return nil
 	}
 	executable, err := m.executable()
 	if err != nil || !filepath.IsAbs(executable) {
-		m.logger.Warn("chat session gets no ao tool server; the agent can still run ao render",
+		m.logger.Warn("chat session gets no Delegient tool server; the agent can still run delegient render",
 			"executable", executable, "error", err)
 		return nil
 	}
@@ -442,17 +442,17 @@ func (m *Manager) aoMCPServers(ctx context.Context, harness domain.AgentHarness,
 	}
 	command, args := mcpServerCommand(executable)
 	return []ports.ChatMCPServerConfig{{
-		Name: "ao", Type: "stdio", Command: command, Args: args, Env: serverEnv,
+		Name: "delegient", Type: "stdio", Command: command, Args: args, Env: serverEnv,
 	}}
 }
 
-// mcpServerCommand runs the ao-mcp executable next to ao when there is one: it
+// mcpServerCommand runs the delegient-mcp executable next to delegient when there is one: it
 // serves the same tools without loading the CLI's commands, database, and
-// services. Otherwise the server is `ao mcp`.
+// services. Otherwise the server is `delegient mcp`.
 func mcpServerCommand(executable string) (string, []string) {
 	name := filepath.Base(executable)
-	if name == "ao" || name == "ao.exe" {
-		helper := filepath.Join(filepath.Dir(executable), "ao-mcp"+filepath.Ext(name))
+	if name == "delegient" || name == "delegient.exe" {
+		helper := filepath.Join(filepath.Dir(executable), "delegient-mcp"+filepath.Ext(name))
 		if info, err := os.Stat(helper); err == nil && info.Mode().IsRegular() && (runtime.GOOS == "windows" || info.Mode().Perm()&0o111 != 0) {
 			return helper, nil
 		}

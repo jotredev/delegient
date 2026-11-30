@@ -57,7 +57,7 @@ func TestDoctorFailsWhenGitMissing(t *testing.T) {
 
 func TestDoctorChecksTmuxVersion(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("ao doctor emits a conpty check on Windows, not tmux")
+		t.Skip("delegient doctor emits a conpty check on Windows, not tmux")
 	}
 	setConfigEnv(t)
 	c := doctorContext(t, map[string]string{"git": "/bin/git", "tmux": "/bin/tmux"}, func(_ context.Context, name string, args ...string) ([]byte, error) {
@@ -83,7 +83,7 @@ func TestDoctorChecksTmuxVersion(t *testing.T) {
 
 func TestDoctorPrefersAndReportsConfiguredTmux(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("ao doctor emits a conpty check on Windows, not tmux")
+		t.Skip("delegient doctor emits a conpty check on Windows, not tmux")
 	}
 	setConfigEnv(t)
 	bundled := filepath.Join(t.TempDir(), "resources", "tmux", "bin", "tmux")
@@ -113,7 +113,7 @@ func TestDoctorPrefersAndReportsConfiguredTmux(t *testing.T) {
 // but the version command fails.
 func TestDoctorChecksTmuxVersionFailsOnError(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("ao doctor emits a conpty check on Windows, not tmux")
+		t.Skip("delegient doctor emits a conpty check on Windows, not tmux")
 	}
 	setConfigEnv(t)
 	c := doctorContext(t, map[string]string{"git": "/bin/git", "tmux": "/bin/tmux"}, func(_ context.Context, name string, _ ...string) ([]byte, error) {
@@ -131,7 +131,7 @@ func TestDoctorChecksTmuxVersionFailsOnError(t *testing.T) {
 
 func TestDoctorWarnsWhenTmuxMissing(t *testing.T) {
 	if runtime.GOOS == "windows" {
-		t.Skip("ao doctor emits a conpty check on Windows, not tmux")
+		t.Skip("delegient doctor emits a conpty check on Windows, not tmux")
 	}
 	setConfigEnv(t)
 	c := doctorContext(t, map[string]string{"git": "/bin/git"}, func(context.Context, string, ...string) ([]byte, error) {
@@ -724,13 +724,13 @@ func clearDoctorGitLabEnv(t *testing.T) {
 	t.Setenv("GITLAB_TOKEN", "")
 }
 
-// TestDoctorChecksAOBinaryIdentity covers the `ao-binary` check: workspace
-// hooks invoke a bare `ao hooks <agent> <event>`, so doctor must surface when
+// TestDoctorChecksAOBinaryIdentity covers the `delegient-binary` check: workspace
+// hooks invoke a bare `delegient hooks <agent> <event>`, so doctor must surface when
 // the `ao` on PATH is not the running binary (e.g. a legacy CLI without the
 // hooks command shadowing the Go one).
 func TestDoctorChecksAOBinaryIdentity(t *testing.T) {
 	dir := t.TempDir()
-	self := filepath.Join(dir, "ao")
+	self := filepath.Join(dir, "delegient")
 	other := filepath.Join(dir, "ao-legacy")
 	for _, p := range []string{self, other} {
 		if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o755); err != nil { //nolint:gosec // test fixture must be executable-shaped
@@ -752,16 +752,16 @@ func TestDoctorChecksAOBinaryIdentity(t *testing.T) {
 		wantLevel  doctorLevel
 		wantIn     string
 	}{
-		{"ao in PATH is this binary", selfExe, "", map[string]string{"ao": self}, doctorPass, "this binary"},
-		{"ao in PATH is a different binary", selfExe, "", map[string]string{"ao": other}, doctorWarn, "not this binary"},
+		{"ao in PATH is this binary", selfExe, "", map[string]string{"delegient": self}, doctorPass, "this binary"},
+		{"ao in PATH is a different binary", selfExe, "", map[string]string{"delegient": other}, doctorWarn, "not this binary"},
 		{"ao missing from PATH", selfExe, "", map[string]string{}, doctorWarn, "not found in PATH"},
-		{"running executable unresolvable", func() (string, error) { return "", errors.New("no exe") }, "", map[string]string{"ao": self}, doctorWarn, "could not resolve"},
+		{"running executable unresolvable", func() (string, error) { return "", errors.New("no exe") }, "", map[string]string{"delegient": self}, doctorWarn, "could not resolve"},
 		// The running daemon is the authority: doctor may itself BE the
 		// shadowing copy, so comparing against its own executable would call
 		// the shadow a match. Both paths must be named in the warning.
-		{"ao in PATH shadows the running daemon", selfExe, daemon, map[string]string{"ao": self}, doctorWarn, "shadows the running daemon's binary " + daemon},
-		{"ao in PATH is the running daemon's binary", selfExe, daemon, map[string]string{"ao": daemon}, doctorPass, "the running daemon's binary"},
-		{"daemon binary resolves even when doctor's own does not", func() (string, error) { return "", errors.New("no exe") }, daemon, map[string]string{"ao": daemon}, doctorPass, "the running daemon's binary"},
+		{"ao in PATH shadows the running daemon", selfExe, daemon, map[string]string{"delegient": self}, doctorWarn, "shadows the running daemon's binary " + daemon},
+		{"ao in PATH is the running daemon's binary", selfExe, daemon, map[string]string{"delegient": daemon}, doctorPass, "the running daemon's binary"},
+		{"daemon binary resolves even when doctor's own does not", func() (string, error) { return "", errors.New("no exe") }, daemon, map[string]string{"delegient": daemon}, doctorPass, "the running daemon's binary"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -793,10 +793,10 @@ func TestDoctorIncludesAOBinaryCheck(t *testing.T) {
 		return []byte("git version 2.43.0\n"), nil
 	})
 
-	// doctorContext's LookPath has no "ao", so the check lands as a WARN.
-	check := findDoctorCheck(t, c.runDoctor(context.Background()), "ao-binary")
+	// doctorContext's LookPath has no "delegient", so the check lands as a WARN.
+	check := findDoctorCheck(t, c.runDoctor(context.Background()), "delegient-binary")
 	if check.Level != doctorWarn || !strings.Contains(check.Message, "not found in PATH") {
-		t.Fatalf("ao-binary check = %+v, want WARN for missing ao", check)
+		t.Fatalf("delegient-binary check = %+v, want WARN for missing delegient", check)
 	}
 }
 
@@ -928,8 +928,8 @@ func TestDoctorHooksLogStates(t *testing.T) {
 	t.Run("recent failures warn", func(t *testing.T) {
 		cfg := setConfigEnv(t)
 		writeHooksLogLines(t, cfg.dataDir,
-			time.Now().Add(-48*time.Hour).UTC().Format(time.RFC3339)+" session=old ao hooks codex stop: stale",
-			time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)+" session=mer-1 ao hooks codex stop: connection refused",
+			time.Now().Add(-48*time.Hour).UTC().Format(time.RFC3339)+" session=old delegient hooks codex stop: stale",
+			time.Now().Add(-time.Hour).UTC().Format(time.RFC3339)+" session=mer-1 delegient hooks codex stop: connection refused",
 		)
 		c := doctorContext(t, map[string]string{"git": "/bin/git"}, gitOnly)
 		check := findDoctorCheck(t, c.runDoctor(context.Background()), "hooks-log")
@@ -941,7 +941,7 @@ func TestDoctorHooksLogStates(t *testing.T) {
 	t.Run("only stale failures pass", func(t *testing.T) {
 		cfg := setConfigEnv(t)
 		writeHooksLogLines(t, cfg.dataDir,
-			time.Now().Add(-72*time.Hour).UTC().Format(time.RFC3339)+" session=old ao hooks codex stop: stale",
+			time.Now().Add(-72*time.Hour).UTC().Format(time.RFC3339)+" session=old delegient hooks codex stop: stale",
 		)
 		c := doctorContext(t, map[string]string{"git": "/bin/git"}, gitOnly)
 		check := findDoctorCheck(t, c.runDoctor(context.Background()), "hooks-log")

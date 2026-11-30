@@ -1317,7 +1317,7 @@ func TestSignInFailsWhenTheKeyClaimCannotBeReleased(t *testing.T) {
 	})
 }
 
-// `ao claude-login` runs Claude Code's own login in a terminal and then asks
+// `delegient claude-login` runs Claude Code's own login in a terminal and then asks
 // the daemon to record it, so the daemon alone changes AO's key claims.
 func TestRecordSignInReleasesTheKeyClaimAndEarlierSetupToken(t *testing.T) {
 	dataDir := t.TempDir()

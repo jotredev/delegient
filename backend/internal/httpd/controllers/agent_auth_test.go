@@ -327,7 +327,7 @@ func (f *fakeAgentAuthService) RecordSignIn(_ context.Context, agentID string) (
 	return f.releasedKey, f.recordErr
 }
 
-// `ao claude-login` reports a completed terminal sign-in here instead of
+// `delegient claude-login` reports a completed terminal sign-in here instead of
 // writing AO's key claims itself.
 func TestAgentSignInRecordRunsInTheDaemon(t *testing.T) {
 	svc := &fakeAgentAuthService{releasedKey: "ANTHROPIC_API_KEY"}

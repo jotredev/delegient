@@ -38,9 +38,9 @@ const (
 	serviceLaunchdLabel = "dev.delegient.serve"
 	serviceSystemdUnit  = "agent-orchestrator-serve"
 
-	// serviceMarker is written into every file `ao service install` creates.
+	// serviceMarker is written into every file `delegient service install` creates.
 	// `uninstall` and a repeat `install` only touch a file that carries it.
-	serviceMarker = "Written by `ao service install`. Remove it with `ao service uninstall`."
+	serviceMarker = "Written by `delegient service install`. Remove it with `delegient service uninstall`."
 )
 
 // serviceGOOS is the platform the service commands target; tests override it.
@@ -51,7 +51,7 @@ var serviceGOOS = runtime.GOOS
 // started by hand. launchd and systemd start services with a minimal PATH.
 var serviceEnvKeys = []string{"HOME", "PATH", "DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_PORT", "DO_NOT_TRACK"}
 
-var errServiceUnsupported = errors.New("`ao service` is not supported on this platform yet; run `ao serve` from a startup task instead")
+var errServiceUnsupported = errors.New("`delegient service` is not supported on this platform yet; run `delegient serve` from a startup task instead")
 
 type serviceOptions struct {
 	port    int
@@ -69,7 +69,7 @@ type serviceSpec struct {
 	Env     map[string]string
 }
 
-// serviceStatus is the `ao service ... --json` output. Only add fields.
+// serviceStatus is the `delegient service ... --json` output. Only add fields.
 type serviceStatus struct {
 	Manager   string `json:"manager"`
 	Name      string `json:"name"`
@@ -102,7 +102,7 @@ type serviceStatus struct {
 func newServiceCommand(ctx *commandContext) *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "service",
-		Short: "Keep `ao serve` running across reboots",
+		Short: "Keep `delegient serve` running across reboots",
 		Long: "Keep the Orchestrator daemon running across logins and reboots, with no sudo.\n\n" +
 			"macOS: a launchd user agent in ~/Library/LaunchAgents.\n" +
 			"Linux: a systemd --user unit in ~/.config/systemd/user. It runs while you are logged out\n" +
@@ -119,7 +119,7 @@ func newServiceInstallCommand(ctx *commandContext) *cobra.Command {
 	opts := serviceOptions{timeout: defaultServeReadyTimeout}
 	cmd := &cobra.Command{
 		Use:   "install",
-		Short: "Install and start a user service that runs `ao serve`",
+		Short: "Install and start a user service that runs `delegient serve`",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// An explicit --port=0 is misuse, not "use DELEGIENT_PORT".
@@ -150,7 +150,7 @@ func newServiceStatusCommand(ctx *commandContext) *cobra.Command {
 	var opts serviceOptions
 	cmd := &cobra.Command{
 		Use:   "status",
-		Short: "Show whether the `ao serve` user service is installed and running",
+		Short: "Show whether the `delegient serve` user service is installed and running",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			st, err := ctx.serviceStatus(cmd.Context())
@@ -168,7 +168,7 @@ func newServiceUninstallCommand(ctx *commandContext) *cobra.Command {
 	var opts serviceOptions
 	cmd := &cobra.Command{
 		Use:   "uninstall",
-		Short: "Stop and remove the `ao serve` user service",
+		Short: "Stop and remove the `delegient serve` user service",
 		Args:  noArgs,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			st, err := ctx.serviceUninstall(cmd.Context())
@@ -225,7 +225,7 @@ func writeServiceStatus(w io.Writer, st serviceStatus, asJSON bool, action strin
 	return err
 }
 
-// buildServiceSpec derives the service from the platform, the ao binary and
+// buildServiceSpec derives the service from the platform, the delegient binary and
 // the installing shell's environment.
 // identity is the canonical non-default data dir and run file ("" for the
 // defaults); a non-empty identity gives the service a hashed suffix.
@@ -276,7 +276,7 @@ func (c *commandContext) currentServiceSpec(port int) (serviceSpec, error) {
 	}
 	exe, err := c.deps.Executable()
 	if err != nil {
-		return serviceSpec{}, fmt.Errorf("resolve ao executable: %w", err)
+		return serviceSpec{}, fmt.Errorf("resolve delegient executable: %w", err)
 	}
 	if abs, err := filepath.Abs(exe); err == nil {
 		exe = abs
@@ -340,7 +340,7 @@ func canonicalPath(p string) string {
 }
 
 // renderLaunchdPlist renders a launchd user agent. KeepAlive restarts the
-// daemon only after a crash: `ao stop` exits cleanly and stays stopped.
+// daemon only after a crash: `delegient stop` exits cleanly and stays stopped.
 func renderLaunchdPlist(spec serviceSpec) string {
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
@@ -371,11 +371,11 @@ func renderLaunchdPlist(spec serviceSpec) string {
 }
 
 // renderSystemdUnit renders a systemd --user unit. Restart=on-failure keeps a
-// clean `ao stop` stopped.
+// clean `delegient stop` stopped.
 func renderSystemdUnit(spec serviceSpec) string {
 	var b strings.Builder
 	b.WriteString("# " + serviceMarker + "\n")
-	b.WriteString("[Unit]\nDescription=Orchestrator daemon (ao serve)\n\n[Service]\nType=simple\n")
+	b.WriteString("[Unit]\nDescription=Orchestrator daemon (delegient serve)\n\n[Service]\nType=simple\n")
 	quoted := make([]string, len(spec.Args))
 	for i, a := range spec.Args {
 		quoted[i] = systemdQuote(strings.ReplaceAll(a, "$", "$$"))
@@ -470,7 +470,7 @@ func (c *commandContext) serviceInstall(ctx context.Context, opts serviceOptions
 	if spec.Manager == serviceManagerSystemd && strings.Contains(spec.Args[0], "$") {
 		// systemd expands $ in ExecStart, and its ":" prefix that turns
 		// expansion off needs systemd 249+. status and uninstall still work.
-		return serviceStatus{}, fmt.Errorf("the ao binary path %q contains a $, which a systemd unit cannot run reliably; install ao in a path without one", spec.Args[0])
+		return serviceStatus{}, fmt.Errorf("the delegient binary path %q contains a $, which a systemd unit cannot run reliably; install delegient in a path without one", spec.Args[0])
 	}
 	if err := refuseSelfHostedConflict(spec); err != nil {
 		return serviceStatus{}, err
@@ -480,7 +480,7 @@ func (c *commandContext) serviceInstall(ctx context.Context, opts serviceOptions
 		return serviceStatus{}, err
 	}
 	if exists && !owned {
-		return serviceStatus{}, fmt.Errorf("%s exists and was not written by `ao service install`; leaving it alone", spec.File)
+		return serviceStatus{}, fmt.Errorf("%s exists and was not written by `delegient service install`; leaving it alone", spec.File)
 	}
 	if !exists && spec.Manager == serviceManagerLaunchd {
 		// The label is loaded but not from our file: another definition owns
@@ -579,14 +579,14 @@ func (c *commandContext) serviceInstall(ctx context.Context, opts serviceOptions
 			// A start job systemd accepted can outlive a cancelled client:
 			// stop the unit before its definition goes, or keep the file.
 			if err := c.serviceCmd(rctx, "systemctl", "--user", "stop", spec.Name+".service"); err != nil {
-				return serviceStatus{}, fmt.Errorf("%w; rollback could not stop the unit, so %s was kept for `ao service uninstall`: %w", cause, spec.File, err)
+				return serviceStatus{}, fmt.Errorf("%w; rollback could not stop the unit, so %s was kept for `delegient service uninstall`: %w", cause, spec.File, err)
 			}
 		}
 		if enabled {
 			// Keep the unit when its enablement links cannot be removed, so
-			// `ao service uninstall` can still clean them up.
+			// `delegient service uninstall` can still clean them up.
 			if err := c.serviceCmd(rctx, "systemctl", "--user", "disable", spec.Name+".service"); err != nil {
-				return serviceStatus{}, fmt.Errorf("%w; rollback also failed, so %s was kept for `ao service uninstall`: %w", cause, spec.File, err)
+				return serviceStatus{}, fmt.Errorf("%w; rollback also failed, so %s was kept for `delegient service uninstall`: %w", cause, spec.File, err)
 			}
 		}
 		// Remove only the file this attempt wrote: a concurrent install may
@@ -666,7 +666,7 @@ func (c *commandContext) serviceInstall(ctx context.Context, opts serviceOptions
 	// both the reported daemon state and supervision are the latest.
 	supervised := func() error {
 		if _, err := os.Stat(serveAttachMarker(canonicalPath(cfg.RunFilePath), servePID)); err != nil || c.servicePID(ctx, spec) != servePID {
-			return fmt.Errorf("service installed, but its ao serve (pid %d) exited after starting; check it with `ao service status`", servePID)
+			return fmt.Errorf("service installed, but its delegient serve (pid %d) exited after starting; check it with `delegient service status`", servePID)
 		}
 		return nil
 	}
@@ -679,7 +679,7 @@ func (c *commandContext) serviceInstall(ctx context.Context, opts serviceOptions
 	}
 	st.Daemon = &ds
 	if ds.State != stateReady || checkDaemonDataDir(ds, cfg.DataDir) != nil {
-		return st, fmt.Errorf("service installed, but the daemon is %s now; check it with `ao service status`", ds.State)
+		return st, fmt.Errorf("service installed, but the daemon is %s now; check it with `delegient service status`", ds.State)
 	}
 	if err := supervised(); err != nil {
 		return serviceStatus{}, err
@@ -705,7 +705,7 @@ func lockServiceChanges(ctx context.Context) (func(), error) {
 	case errors.Is(err, datadirlock.ErrUnsupported):
 		return func() {}, nil
 	case errors.Is(err, datadirlock.ErrLocked):
-		return nil, fmt.Errorf("another `ao service install` or `ao service uninstall` is running for %s; try again when it finishes", dataDir)
+		return nil, fmt.Errorf("another `delegient service install` or `delegient service uninstall` is running for %s; try again when it finishes", dataDir)
 	case err != nil:
 		return nil, err
 	}
@@ -723,7 +723,7 @@ func (c *commandContext) systemdUnitFragment(ctx context.Context, spec serviceSp
 }
 
 // waitServiceAttached waits until the service's serve has started running or
-// watching a daemon, so a command run right after install (such as `ao stop`)
+// watching a daemon, so a command run right after install (such as `delegient stop`)
 // reaches it and is not mistaken for a missing daemon.
 func (c *commandContext) waitServiceAttached(ctx context.Context, spec serviceSpec, cfg config.Config, timeout time.Duration) (int, error) {
 	deadline := c.deps.Now().Add(timeout)
@@ -734,7 +734,7 @@ func (c *commandContext) waitServiceAttached(ctx context.Context, spec serviceSp
 			}
 		}
 		if !c.deps.Now().Before(deadline) {
-			return 0, fmt.Errorf("the service did not start within %s; check it with `ao service status`", timeout)
+			return 0, fmt.Errorf("the service did not start within %s; check it with `delegient service status`", timeout)
 		}
 		if err := ctx.Err(); err != nil {
 			return 0, err
@@ -745,7 +745,7 @@ func (c *commandContext) waitServiceAttached(ctx context.Context, spec serviceSp
 
 // selfHostedServiceNames are the user services scripts/setup-self-hosted.sh
 // installs for a self-hosted host, by service manager. They supervise
-// `ao daemon` themselves and are left as they are.
+// `delegient daemon` themselves and are left as they are.
 var selfHostedServiceNames = map[string]string{
 	serviceManagerLaunchd: "dev.aoagents.self-hosted.plist",
 	serviceManagerSystemd: "ao-self-hosted.service",
@@ -935,7 +935,7 @@ func shellQuote(s string) string {
 // refuseSelfHostedConflict stops an install that would put a second service
 // on the data dir a self-hosted host service already keeps running: the two
 // would fight over one daemon, and the script's service restarts it after
-// `ao stop`.
+// `delegient stop`.
 func refuseSelfHostedConflict(spec serviceSpec) error {
 	file, theirs, err := selfHostedService(spec)
 	if err != nil {
@@ -1215,7 +1215,7 @@ func (c *commandContext) serviceUninstall(ctx context.Context) (serviceStatus, e
 		return st, nil
 	}
 	if !owned {
-		return serviceStatus{}, fmt.Errorf("%s was not written by `ao service install`; leaving it alone", spec.File)
+		return serviceStatus{}, fmt.Errorf("%s was not written by `delegient service install`; leaving it alone", spec.File)
 	}
 	switch spec.Manager {
 	case serviceManagerLaunchd:

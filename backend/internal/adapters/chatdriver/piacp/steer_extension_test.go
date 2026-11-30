@@ -26,7 +26,7 @@ import { execFileSync } from "node:child_process";
 import { createConnection } from "node:net";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-const socket = join(process.env.DELEGIENT_PI_STEER_DIR, "ao-steer.sock");
+const socket = join(process.env.DELEGIENT_PI_STEER_DIR, "delegient-steer.sock");
 // raw keeps its side open after the answer, so every part reaches the server.
 const raw = (...parts) => new Promise((resolve, reject) => {
   const conn = createConnection({ path: socket, allowHalfOpen: true });

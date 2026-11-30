@@ -32,7 +32,7 @@ const installContextTTL = 5 * time.Minute
 
 // InstallSources is the closed vocabulary for install_source. The desktop app
 // records it once in app-state.json (frontend/src/shared/install-environment.ts keeps
-// the same list): npm-bootstrap is `ao start` fetching the app, the installer
+// the same list): npm-bootstrap is `delegient start` fetching the app, the installer
 // formats are detected from the running bundle, dev is an unpackaged build,
 // and unknown means the app has not recorded one (a CLI-only install has no
 // app-state.json at all).

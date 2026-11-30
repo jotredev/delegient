@@ -47,8 +47,8 @@ func TestSanitizeRemoteValuePreservesValidCommands(t *testing.T) {
 	}{
 		{key: "command", value: "status"},
 		{key: "command", value: "resolve-comments"},
-		{key: "command_path", value: "ao pr resolve-comments"},
-		{key: "command_path", value: "ao session get <unknown>"},
+		{key: "command_path", value: "delegient pr resolve-comments"},
+		{key: "command_path", value: "delegient session get <unknown>"},
 	}
 
 	for _, test := range tests {

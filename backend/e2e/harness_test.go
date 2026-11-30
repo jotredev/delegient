@@ -1,6 +1,6 @@
 //go:build !windows
 
-// Package e2e drives a real `ao daemon` over HTTP.
+// Package e2e drives a real `delegient daemon` over HTTP.
 //
 // These are not unit tests with a fake seam. They boot the actual daemon binary
 // against a throwaway data dir, register a real git project, and talk to a real
@@ -79,7 +79,7 @@ func buildDaemon(t *testing.T) string {
 			buildErr = err
 			return
 		}
-		for _, name := range []string{"ao", "ao-chat-host"} {
+		for _, name := range []string{"delegient", "delegient-chat-host"} {
 			cmd := exec.Command("go", "build", "-o", filepath.Join(dir, name), "./cmd/"+name)
 			cmd.Dir = ".."
 			if combined, err := cmd.CombinedOutput(); err != nil {
@@ -87,7 +87,7 @@ func buildDaemon(t *testing.T) string {
 				return
 			}
 		}
-		aoBinary = filepath.Join(dir, "ao")
+		aoBinary = filepath.Join(dir, "delegient")
 	})
 	if buildErr != nil {
 		t.Fatalf("build daemon: %v", buildErr)

@@ -755,7 +755,7 @@ func (s *Service) requireProject(ctx context.Context, id domain.ProjectID) (doma
 		return domain.ProjectRecord{}, fmt.Errorf("get project %s: %w", id, err)
 	}
 	if !ok {
-		return domain.ProjectRecord{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project. Register it with `ao project add`")
+		return domain.ProjectRecord{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project. Register it with `delegient project add`")
 	}
 	return rec, nil
 }
@@ -1616,7 +1616,7 @@ func (s *Service) SendWithOptions(ctx context.Context, id domain.SessionID, mess
 // The project orchestrator is refused: the app labels it "Orchestrator" rather
 // than by its display name, so a rename looked like it did nothing. The check is
 // on the target's kind because the request carries no caller, which also stops
-// the orchestrator agent from renaming itself through `ao session rename`.
+// the orchestrator agent from renaming itself through `delegient session rename`.
 func (s *Service) Rename(ctx context.Context, id domain.SessionID, displayName string) error {
 	displayName = strings.TrimSpace(displayName)
 	if displayName == "" {
@@ -2171,7 +2171,7 @@ func mapSessionError(err error) error {
 			map[string]any{"code": string(cleanupRefused.Code)})
 	case errors.Is(err, sessionmanager.ErrWorkspaceNotReleased):
 		return apierr.Conflict("WORKSPACE_NOT_RELEASED",
-			"The session's worktree has not been cleaned up yet. Run `ao session cleanup` first.", nil)
+			"The session's worktree has not been cleaned up yet. Run `delegient session cleanup` first.", nil)
 	case errors.Is(err, domain.ErrSessionHistoryShared):
 		return apierr.Conflict("SESSION_HISTORY_SHARED",
 			"This session's turns belong to a conversation that outlives it, so it cannot be deleted.", nil)
@@ -2239,7 +2239,7 @@ func mapSessionError(err error) error {
 		return apierr.Conflict("SESSION_NOT_RESUMABLE",
 			"This session has no saved agent session or prompt to resume from", nil)
 	case errors.Is(err, sessionmanager.ErrProjectNotResolvable):
-		return apierr.Invalid("PROJECT_NOT_RESOLVABLE", "Project is not registered or has no repo. Register it with `ao project add`", nil)
+		return apierr.Invalid("PROJECT_NOT_RESOLVABLE", "Project is not registered or has no repo. Register it with `delegient project add`", nil)
 	case errors.Is(err, sessionmanager.ErrUnknownHarness):
 		return apierr.Invalid("UNKNOWN_HARNESS", err.Error(), nil)
 	case errors.Is(err, sessionmanager.ErrMissingHarness):

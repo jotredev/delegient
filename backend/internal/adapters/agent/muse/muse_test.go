@@ -338,7 +338,7 @@ func TestManagedHookCommandsRestoreSanitizedAORoute(t *testing.T) {
 	}
 	command := file.Hooks["UserPromptSubmit"][0].Hooks[0].Command
 	want := "env DELEGIENT_SESSION_ID='sess-1' DELEGIENT_DATA_DIR=" + museShellQuote(dataDir) +
-		" DELEGIENT_RUN_FILE=" + museShellQuote(runFile) + " ao hooks muse user-prompt-submit"
+		" DELEGIENT_RUN_FILE=" + museShellQuote(runFile) + " delegient hooks muse user-prompt-submit"
 	if command != want {
 		t.Fatalf("command = %q, want %q", command, want)
 	}

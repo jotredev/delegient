@@ -154,7 +154,7 @@ func lastLines(s string, n int) string {
 func writeRevokedWrapper(path string) error {
 	script := "#!/bin/sh\n" +
 		"# Written by AO: this session's device lease has ended.\n" +
-		"echo 'This session has no device lease; run `ao device open` for a new one.' >&2\n" +
+		"echo 'This session has no device lease; run `delegient device open` for a new one.' >&2\n" +
 		"exit 1\n"
 	return writeExecutable(path, script)
 }
@@ -171,7 +171,7 @@ const (
 // after the agent's own arguments (agent-device takes flags in any position).
 // Each run records itself in leaseUsedFile, so a device the agent drives is
 // never taken for unused. While leaseAsleepFile is there, the device was shut
-// down for going unused: the command starts it again with `ao device open`
+// down for going unused: the command starts it again with `delegient device open`
 // and then runs itself afresh, since a restarted emulator comes back under a
 // new serial and the open rewrites this command for it.
 func writeLeaseWrapper(path, shim string, flags []string, aoCommand, sessionID string) error {
@@ -197,7 +197,7 @@ func writeLeaseWrapper(path, shim string, flags []string, aoCommand, sessionID s
 		": > " + shellQuote(used) + " 2>/dev/null\n" +
 		"if [ -e " + shellQuote(asleep) + " ]; then\n" +
 		"  if [ -n \"$DELEGIENT_DEVICE_WOKEN\" ]; then\n" +
-		"    echo \"This session's device did not start again. Run \\`ao device open\\` to start it.\" >&2\n" +
+		"    echo \"This session's device did not start again. Run \\`delegient device open\\` to start it.\" >&2\n" +
 		"    exit 1\n" +
 		"  fi\n" +
 		"  echo \"Starting this session's device again: it was shut down while unused.\" >&2\n" +

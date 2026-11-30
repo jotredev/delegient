@@ -280,7 +280,7 @@ func TestGetRestoreCommandNoID(t *testing.T) {
 	}{
 		{"empty metadata", ports.SessionRef{Metadata: map[string]string{}}},
 		{"blank agent session metadata", ports.SessionRef{Metadata: map[string]string{ports.MetadataKeyAgentSessionID: "   "}}},
-		{"ao session id only", ports.SessionRef{ID: "ao-7"}},
+		{"delegient session id only", ports.SessionRef{ID: "ao-7"}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -351,7 +351,7 @@ func TestGetAgentHooksInstallsGrokCommandsInClaudeSettings(t *testing.T) {
 	if err := os.MkdirAll(filepath.Dir(settingsPath), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	existing := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"my own stop hook","timeout":5},{"type":"command","command":"ao hooks claude-code stop","timeout":30}]}]},"permissions":{"defaultMode":"plan"}}`
+	existing := `{"hooks":{"Stop":[{"hooks":[{"type":"command","command":"my own stop hook","timeout":5},{"type":"command","command":"delegient hooks claude-code stop","timeout":30}]}]},"permissions":{"defaultMode":"plan"}}`
 	if err := os.WriteFile(settingsPath, []byte(existing), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -388,7 +388,7 @@ func TestGetAgentHooksInstallsGrokCommandsInClaudeSettings(t *testing.T) {
 		if got := countGrokHookCommand(config.Hooks[spec.Event], spec.Command); got != 1 {
 			t.Fatalf("%s command %q count = %d, want 1", spec.Event, spec.Command, got)
 		}
-		claudeCommand := strings.Replace(spec.Command, "ao hooks grok ", "ao hooks claude-code ", 1)
+		claudeCommand := strings.Replace(spec.Command, "delegient hooks grok ", "delegient hooks claude-code ", 1)
 		if spec.Event != "Stop" && countGrokHookCommand(config.Hooks[spec.Event], claudeCommand) != 0 {
 			t.Fatalf("%s unexpectedly installed Claude command %q", spec.Event, claudeCommand)
 		}
@@ -396,19 +396,19 @@ func TestGetAgentHooksInstallsGrokCommandsInClaudeSettings(t *testing.T) {
 	if countGrokHookCommand(config.Hooks["Stop"], "my own stop hook") != 1 {
 		t.Fatalf("existing Stop hook not preserved: %#v", config.Hooks["Stop"])
 	}
-	if countGrokHookCommand(config.Hooks["Stop"], "ao hooks claude-code stop") != 1 {
+	if countGrokHookCommand(config.Hooks["Stop"], "delegient hooks claude-code stop") != 1 {
 		t.Fatalf("existing Claude AO Stop hook not preserved: %#v", config.Hooks["Stop"])
 	}
 	if len(config.Permissions) == 0 {
 		t.Fatalf("unrelated settings clobbered: %s", data)
 	}
-	if m := grokMatcherForCommand(config.Hooks["SessionStart"], "ao hooks grok session-start"); m == nil || *m != "startup" {
+	if m := grokMatcherForCommand(config.Hooks["SessionStart"], "delegient hooks grok session-start"); m == nil || *m != "startup" {
 		t.Fatalf("SessionStart matcher = %v, want startup", m)
 	}
-	if m := grokMatcherForCommand(config.Hooks["UserPromptSubmit"], "ao hooks grok user-prompt-submit"); m != nil {
+	if m := grokMatcherForCommand(config.Hooks["UserPromptSubmit"], "delegient hooks grok user-prompt-submit"); m != nil {
 		t.Fatalf("UserPromptSubmit matcher = %v, want none", m)
 	}
-	if m := grokMatcherForCommand(config.Hooks["Notification"], "ao hooks grok notification"); m != nil {
+	if m := grokMatcherForCommand(config.Hooks["Notification"], "delegient hooks grok notification"); m != nil {
 		t.Fatalf("Notification matcher = %v, want none", m)
 	}
 
@@ -438,7 +438,7 @@ func TestGetAgentHooksInstallsGrokCommandsInClaudeSettings(t *testing.T) {
 	if countGrokHookCommand(config.Hooks["Stop"], "my own stop hook") != 1 {
 		t.Fatalf("user Stop hook not preserved after uninstall: %#v", config.Hooks["Stop"])
 	}
-	if countGrokHookCommand(config.Hooks["Stop"], "ao hooks claude-code stop") != 1 {
+	if countGrokHookCommand(config.Hooks["Stop"], "delegient hooks claude-code stop") != 1 {
 		t.Fatalf("Claude AO Stop hook not preserved after uninstall: %#v", config.Hooks["Stop"])
 	}
 	if len(config.Permissions) == 0 {

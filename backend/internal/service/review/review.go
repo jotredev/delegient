@@ -642,7 +642,7 @@ func (s *Service) attachBranchPR(ctx context.Context, workerID domain.SessionID)
 		// Nothing is tracked, so the review cannot go ahead; say the lookup
 		// failed rather than that the branch has no PR.
 		slog.Default().WarnContext(ctx, "review trigger: find PR on worker branch failed", "session", workerID, "err", err)
-		return false, fmt.Errorf("%w: Orchestrator is not tracking an open PR for worker %q yet and could not look up open PRs from its branch (%w); if you just opened one, run `ao review trigger %s --pr <url>` with that PR's URL", ErrInvalid, workerID, err, workerID)
+		return false, fmt.Errorf("%w: Orchestrator is not tracking an open PR for worker %q yet and could not look up open PRs from its branch (%w); if you just opened one, run `delegient review trigger %s --pr <url>` with that PR's URL", ErrInvalid, workerID, err, workerID)
 	}
 	switch len(found.Own) {
 	case 0:
@@ -655,18 +655,18 @@ func (s *Service) attachBranchPR(ctx context.Context, workerID domain.SessionID)
 		// found, so a not-found or not-open error does not read as a miss.
 		prURL := found.Own[0]
 		if err := s.prRefresher.RefreshPR(ctx, workerID, prURL); err != nil {
-			return false, fmt.Errorf("found PR %s on worker %q's branch but could not attach it: %w; run `ao review trigger %s --pr %s` to try again", prURL, workerID, err, workerID, prURL)
+			return false, fmt.Errorf("found PR %s on worker %q's branch but could not attach it: %w; run `delegient review trigger %s --pr %s` to try again", prURL, workerID, err, workerID, prURL)
 		}
 		return false, nil
 	}
 	return false, fmt.Errorf("%w: worker %q has %d open PRs from its branch that Orchestrator does not track yet; name one: %s", ErrInvalid, workerID, len(found.Own), retryCommands(workerID, found.Own))
 }
 
-// retryCommands lists the `ao review trigger --pr` command for each URL.
+// retryCommands lists the `delegient review trigger --pr` command for each URL.
 func retryCommands(workerID domain.SessionID, urls []string) string {
 	cmds := make([]string, len(urls))
 	for i, prURL := range urls {
-		cmds[i] = fmt.Sprintf("`ao review trigger %s --pr %s`", workerID, prURL)
+		cmds[i] = fmt.Sprintf("`delegient review trigger %s --pr %s`", workerID, prURL)
 	}
 	return strings.Join(cmds, ", ")
 }

@@ -362,7 +362,7 @@ func TestHooksReconcileAndUninstallOnlyOwnedCommands(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := filepath.Join(dir, "hooks.json")
-	initial := `{"extra":true,"hooks":{"session_start":[{"command":"echo ao hooks memcode user-command","custom":true},{"command":"ao hooks memcode context-chunk-1","timeout":2}],"post_tool_use":[{"command":"ao hooks memcode post-tool-use"},{"command":"user-post","matcher":"Read"}]}}`
+	initial := `{"extra":true,"hooks":{"session_start":[{"command":"echo delegient hooks memcode user-command","custom":true},{"command":"delegient hooks memcode context-chunk-1","timeout":2}],"post_tool_use":[{"command":"delegient hooks memcode post-tool-use"},{"command":"user-post","matcher":"Read"}]}}`
 	if err := os.WriteFile(path, []byte(initial), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -406,7 +406,7 @@ func TestHooksReconcileAndUninstallOnlyOwnedCommands(t *testing.T) {
 		t.Fatal(installed, err)
 	}
 	b, _ = os.ReadFile(path)
-	if !bytes.Contains(b, []byte("echo ao hooks memcode user-command")) || !bytes.Contains(b, []byte(`"extra": true`)) {
+	if !bytes.Contains(b, []byte("echo delegient hooks memcode user-command")) || !bytes.Contains(b, []byte(`"extra": true`)) {
 		t.Fatal("uninstall removed user configuration")
 	}
 }

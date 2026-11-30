@@ -1039,7 +1039,7 @@ func TestOpenReadOnlyDoesNotCreateDatabase(t *testing.T) {
 
 func TestOpenReadOnlyDoesNotMigrate(t *testing.T) {
 	dataDir := t.TempDir()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+pragmas)
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+pragmas)
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}
@@ -1072,7 +1072,7 @@ INSERT INTO projects (id, path, registered_at) VALUES ('alpha', '/repos/alpha', 
 		t.Fatalf("ListProjects err = %v, want old-schema column failure", err)
 	}
 
-	checkDB, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+pragmas)
+	checkDB, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+pragmas)
 	if err != nil {
 		t.Fatalf("open check db: %v", err)
 	}

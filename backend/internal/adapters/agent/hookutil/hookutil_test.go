@@ -123,8 +123,8 @@ func TestBugTriageSkillInstallsCleanlyAndUninstalls(t *testing.T) {
 		t.Fatalf("git init: %v: %s", err, out)
 	}
 	skillsDir := filepath.Join(workspace, ".harness", "skills")
-	// The using-ao install owns this .gitignore and rewrites it with only its marker.
-	if err := EnsureWorkspaceGitignore(skillsDir, ".using-ao.delegient-managed"); err != nil {
+	// The using-delegient install owns this .gitignore and rewrites it with only its marker.
+	if err := EnsureWorkspaceGitignore(skillsDir, ".using-delegient.delegient-managed"); err != nil {
 		t.Fatal(err)
 	}
 	for range 2 {

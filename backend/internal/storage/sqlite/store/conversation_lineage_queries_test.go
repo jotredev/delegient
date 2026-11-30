@@ -202,7 +202,7 @@ func TestLineageTurnQueriesAreBoundByConversation(t *testing.T) {
 	dir := t.TempDir()
 	s := sqlitetest.MustOpenAt(t, dir)
 	conversationID, visible := seedForkedConversation(t, s)
-	path := "file:" + filepath.ToSlash(filepath.Join(dir, "ao.db"))
+	path := "file:" + filepath.ToSlash(filepath.Join(dir, "delegient.db"))
 
 	openProbe := func() *lineageProbe {
 		db, err := sql.Open("sqlite", path+"?mode=ro&_pragma=busy_timeout(5000)")
@@ -351,7 +351,7 @@ func TestLegacyUsageSourceListingReadsOnlyTheOpenAttributionIndex(t *testing.T) 
 			ByteOffset: 10, State: domain.UsageSourceActive, UpdatedAt: now,
 		}, events), "seed events")
 	}
-	path := "file:" + filepath.ToSlash(filepath.Join(dir, "ao.db"))
+	path := "file:" + filepath.ToSlash(filepath.Join(dir, "delegient.db"))
 
 	for _, stage := range []string{"no statistics", "after ANALYZE"} {
 		if stage == "after ANALYZE" {

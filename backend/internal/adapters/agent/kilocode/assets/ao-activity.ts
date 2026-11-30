@@ -3,16 +3,16 @@
 // The Kilo Code CLI (binary "kilocode") is a fork of sst/opencode and loads the
 // @opencode-ai/plugin runtime, so this plugin uses the same lifecycle surface.
 // It maps Kilo's native lifecycle events onto AO's normalized activity events:
-//   session.created                        -> `ao hooks kilocode session-start`
-//   message.updated / message.part.updated  -> `ao hooks kilocode user-prompt-submit`
-//   permission.ask hook                     -> `ao hooks kilocode permission-request`
-//   session.status (status.type == idle)    -> `ao hooks kilocode stop`
+//   session.created                        -> `delegient hooks kilocode session-start`
+//   message.updated / message.part.updated  -> `delegient hooks kilocode user-prompt-submit`
+//   permission.ask hook                     -> `delegient hooks kilocode permission-request`
+//   session.status (status.type == idle)    -> `delegient hooks kilocode stop`
 //
 // The native session id (and prompt/model where known) is piped to the hook
 // command as JSON on stdin, run with cwd set to the worktree so AO can correlate
 // the Kilo session to its AO session. Every invocation is best-effort and must
-// never crash the user's Kilo session: a missing `ao` binary is a guarded no-op
-// (`command -v ao`), and spawn exceptions, non-zero exit codes, and malformed
+// never crash the user's Kilo session: a missing `delegient` binary is a guarded no-op
+// (`command -v delegient`), and spawn exceptions, non-zero exit codes, and malformed
 // event payloads are caught and surfaced through Kilo's structured logger
 // (client.app.log) for diagnosis — never rethrown.
 //
@@ -21,7 +21,7 @@
 import type { Plugin } from "@opencode-ai/plugin"
 
 export const aoActivity: Plugin = async ({ directory, client }) => {
-  // ao hooks must never be able to hang Kilo: cap each invocation, matching
+  // delegient hooks must never be able to hang Kilo: cap each invocation, matching
   // the 30s timeout the claude-code and codex hook entries use.
   const HOOK_TIMEOUT_MS = 30_000
   // A user message is reported at most twice (see reportUserPrompt): an optional
@@ -50,10 +50,10 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
     }
   }
 
-  // Wrap in `sh -c` with a guard so a missing `ao` binary is a silent no-op
+  // Wrap in `sh -c` with a guard so a missing `delegient` binary is a silent no-op
   // (exit 0) rather than a per-event error in the user's session.
   function hookCmd(hookName: string): string[] {
-    return ["sh", "-c", `if ! command -v ao >/dev/null 2>&1; then exit 0; fi; exec ao hooks kilocode ${hookName}`]
+    return ["sh", "-c", `if ! command -v delegient >/dev/null 2>&1; then exit 0; fi; exec delegient hooks kilocode ${hookName}`]
   }
 
   // Report a hook failure through Kilo's structured logger. Best-effort: the
@@ -79,8 +79,8 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
   //   2. `kilo run` exits on the idle event, so an async stop hook would be
   //      killed before completing.
   //
-  // A non-zero exit (the guard makes a missing `ao` exit 0, so this is a real
-  // `ao hooks` failure) or a spawn exception is logged with its stderr and never
+  // A non-zero exit (the guard makes a missing `delegient` exit 0, so this is a real
+  // `delegient hooks` failure) or a spawn exception is logged with its stderr and never
   // rethrown, so reporting failures are diagnosable without crashing Kilo.
   function callHookSync(hookName: string, payload: Record<string, unknown>) {
     try {

@@ -269,13 +269,13 @@ func TestHooksLifecycle(t *testing.T) {
 	if err := json.Unmarshal(aoRaw, &ao); err != nil {
 		t.Fatal(err)
 	}
-	if len(ao.PreInvocation) != 1 || ao.PreInvocation[0].Command != "ao hooks agy pre-invocation" || ao.PreInvocation[0].Timeout != 30 {
+	if len(ao.PreInvocation) != 1 || ao.PreInvocation[0].Command != "delegient hooks agy pre-invocation" || ao.PreInvocation[0].Timeout != 30 {
 		t.Fatalf("unexpected PreInvocation hooks: %#v", ao.PreInvocation)
 	}
-	if len(ao.PostToolUse) != 1 || ao.PostToolUse[0].Matcher == nil || *ao.PostToolUse[0].Matcher != "*" || len(ao.PostToolUse[0].Hooks) != 1 || ao.PostToolUse[0].Hooks[0].Command != "ao hooks agy post-tool-use" || ao.PostToolUse[0].Hooks[0].Timeout != 30 {
+	if len(ao.PostToolUse) != 1 || ao.PostToolUse[0].Matcher == nil || *ao.PostToolUse[0].Matcher != "*" || len(ao.PostToolUse[0].Hooks) != 1 || ao.PostToolUse[0].Hooks[0].Command != "delegient hooks agy post-tool-use" || ao.PostToolUse[0].Hooks[0].Timeout != 30 {
 		t.Fatalf("unexpected PostToolUse hooks: %#v", ao.PostToolUse)
 	}
-	if len(ao.Stop) != 1 || ao.Stop[0].Command != "ao hooks agy stop" || ao.Stop[0].Timeout != 30 {
+	if len(ao.Stop) != 1 || ao.Stop[0].Command != "delegient hooks agy stop" || ao.Stop[0].Timeout != 30 {
 		t.Fatalf("unexpected Stop hooks: %#v", ao.Stop)
 	}
 

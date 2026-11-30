@@ -9,7 +9,7 @@ import subprocess
 def _deliver(name, payload):
     try:
         subprocess.run(
-            ["ao", "hooks", "tau", name],
+            ["delegient", "hooks", "tau", name],
             input=json.dumps(payload) + "\n",
             text=True,
             stdout=subprocess.DEVNULL,

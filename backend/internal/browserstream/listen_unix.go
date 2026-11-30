@@ -24,7 +24,7 @@ func Listen(_ string) (net.Listener, string, error) {
 	if info, err := os.Stat("/tmp"); err == nil && info.IsDir() {
 		root = "/tmp"
 	}
-	path := filepath.Join(root, fmt.Sprintf("ao-bstream-%d-%s.sock", os.Getpid(), hex.EncodeToString(random)))
+	path := filepath.Join(root, fmt.Sprintf("delegient-bstream-%d-%s.sock", os.Getpid(), hex.EncodeToString(random)))
 	ln, err := net.Listen("unix", path)
 	if err != nil {
 		return nil, "", err

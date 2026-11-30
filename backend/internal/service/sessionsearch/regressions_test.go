@@ -367,7 +367,7 @@ func TestASessionNamedForTheQueryLeadsEvenWithNothingButItsName(t *testing.T) {
 	}
 }
 
-// Main added deleting sessions (`ao session delete`, and archived-session
+// Main added deleting sessions (`delegient session delete`, and archived-session
 // retention). The index is not linked to sessions, so a deleted session's text
 // stayed searchable and its rows kept appearing. Deleting a session now takes
 // its documents and sources with it.

@@ -14,7 +14,7 @@ import (
 	"strings"
 )
 
-const aoBinaryName = "ao"
+const aoBinaryName = "delegient"
 
 // MergeEnv overlays child-specific values on project values. The DELEGIENT_ namespace
 // belongs to AO, including when a child has no value for a particular key.
@@ -78,8 +78,8 @@ func (e redactedError) Error() string { return e.message }
 func (e redactedError) Is(target error) bool { return errors.Is(e.cause, target) }
 
 // PinnedPATH prepends an AO-only directory to the supplied
-// PATH. It rejects executables not named ao because their directory cannot
-// guarantee the identity of a bare ao command.
+// PATH. It rejects executables not named delegient because their directory cannot
+// guarantee the identity of a bare delegient command.
 func PinnedPATH(executable func() (string, error), getenv func(string) string, configured map[string]string, dataDir string) (string, error) {
 	exe, err := executable()
 	if err != nil {

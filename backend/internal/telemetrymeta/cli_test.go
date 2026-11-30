@@ -3,21 +3,21 @@ package telemetrymeta
 import "testing"
 
 func TestNormalizeCommandPath(t *testing.T) {
-	if got := NormalizeCommandPath("  AO   Hooks  claude-code  post-tool-use "); got != "ao hooks claude-code post-tool-use" {
+	if got := NormalizeCommandPath("  DELEGIENT   Hooks  claude-code  post-tool-use "); got != "delegient hooks claude-code post-tool-use" {
 		t.Fatalf("NormalizeCommandPath = %q, want normalized lowercase fields", got)
 	}
 }
 
 func TestIsRoutineInternalCLICommandNormalizesLegacyShapes(t *testing.T) {
 	for _, commandPath := range []string{
-		"ao hooks",
-		"ao  hooks",
+		"delegient hooks",
+		"delegient  hooks",
 		"AO HOOKS",
-		"ao hooks claude-code post-tool-use",
-		"ao session get sess-123",
-		"ao project ls",
-		"ao pty-host session-1",
-		"ao unreal-provider /tmp/config.json",
+		"delegient hooks claude-code post-tool-use",
+		"delegient session get sess-123",
+		"delegient project ls",
+		"delegient pty-host session-1",
+		"delegient unreal-provider /tmp/config.json",
 	} {
 		if !IsRoutineInternalCLICommand(commandPath) {
 			t.Errorf("IsRoutineInternalCLICommand(%q) = false, want true", commandPath)
@@ -27,12 +27,12 @@ func TestIsRoutineInternalCLICommandNormalizesLegacyShapes(t *testing.T) {
 
 func TestCLIActorTypeKeepsKnownLegacyUserCommands(t *testing.T) {
 	for _, commandPath := range []string{
-		"ao agent ls",
-		"ao session claim-pr",
-		"ao session interrupt",
-		"ao dev import-projects",
-		"ao project orchestration get",
-		"ao project orchestration set",
+		"delegient agent ls",
+		"delegient session claim-pr",
+		"delegient session interrupt",
+		"delegient dev import-projects",
+		"delegient project orchestration get",
+		"delegient project orchestration set",
 		"ao handoff",
 		"ao smoke list",
 		"ao smoke set",
@@ -45,8 +45,8 @@ func TestCLIActorTypeKeepsKnownLegacyUserCommands(t *testing.T) {
 
 func TestCLIActorTypeTreatsInternalAgentHandoffAsSystemByDefault(t *testing.T) {
 	for _, commandPath := range []string{
-		"ao session handoff",
-		"ao session handoff submit",
+		"delegient session handoff",
+		"delegient session handoff submit",
 	} {
 		if got := CLIActorType("", commandPath); got != "system" {
 			t.Errorf("CLIActorType(%q) = %q, want system", commandPath, got)
@@ -59,8 +59,8 @@ func TestCLIActorTypeSystemCommandsOverrideExplicitActor(t *testing.T) {
 		actorType   string
 		commandPath string
 	}{
-		{actorType: "user", commandPath: "ao daemon"},
-		{actorType: "agent", commandPath: "ao start"},
+		{actorType: "user", commandPath: "delegient daemon"},
+		{actorType: "agent", commandPath: "delegient start"},
 		{actorType: "user", commandPath: "AO  AGENT-PROCESS  SUPERVISE"},
 	} {
 		if got := CLIActorType(tc.actorType, tc.commandPath); got != "system" {
@@ -77,9 +77,9 @@ func TestCLIActorTypeKeepsConservativeFallback(t *testing.T) {
 	}{
 		{actorType: "agent", commandPath: "ao surprise", want: "agent"},
 		{actorType: "user", commandPath: "ao surprise", want: "user"},
-		{actorType: "system", commandPath: "ao spawn", want: "system"},
-		{commandPath: "ao daemon", want: "system"},
-		{commandPath: "ao spawn", want: "user"},
+		{actorType: "system", commandPath: "delegient spawn", want: "system"},
+		{commandPath: "delegient daemon", want: "system"},
+		{commandPath: "delegient spawn", want: "user"},
 		{commandPath: "ao surprise", want: "system"},
 	} {
 		if got := CLIActorType(tc.actorType, tc.commandPath); got != tc.want {

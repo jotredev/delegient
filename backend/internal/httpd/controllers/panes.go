@@ -36,7 +36,7 @@ type PaneTerminalService interface {
 
 // PaneInputRequest types into one of the session's terminal tabs.
 type PaneInputRequest struct {
-	Tab       string  `json:"tab" description:"Key of one of this session's terminal tabs, from ao pane."`
+	Tab       string  `json:"tab" description:"Key of one of this session's terminal tabs, from delegient pane."`
 	Text      *string `json:"text,omitempty" description:"Text to type. Sent as a command (followed by Enter) unless enter is false."`
 	Enter     *bool   `json:"enter,omitempty" description:"Press Enter after the text. Defaults to true."`
 	Interrupt bool    `json:"interrupt,omitempty" description:"Send Ctrl-C instead of text."`
@@ -45,7 +45,7 @@ type PaneInputRequest struct {
 
 // PaneOutputQuery selects a terminal tab and how much of its screen to read.
 type PaneOutputQuery struct {
-	Tab   string `query:"tab" description:"Key of one of this session's terminal tabs, from ao pane."`
+	Tab   string `query:"tab" description:"Key of one of this session's terminal tabs, from delegient pane."`
 	Lines *int64 `query:"lines,omitempty" minimum:"1" maximum:"2000" description:"How many of the last lines to return. Defaults to 200."`
 }
 
@@ -113,7 +113,7 @@ type PaneSessionLookup interface {
 // PanesController serves split-pane layouts and requests for agents, and
 // lets an agent drive its own session's terminal tabs.
 //
-// Like `ao browser`, every route requires the session's capability
+// Like `delegient browser`, every route requires the session's capability
 // (X-AO-Browser-Capability, injected into the owning agent only): a session
 // id alone is not proof, and without it any local process could type into
 // another session's terminals.
@@ -142,7 +142,7 @@ func (c *PanesController) authorize(w http.ResponseWriter, r *http.Request, sess
 	}
 	if !c.Capabilities.Valid(sessionID, strings.TrimSpace(r.Header.Get(browserCapabilityHeader)), sess.Metadata.BrowserCapabilityVerifier) {
 		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "PANE_CAPABILITY_INVALID",
-			"Pane commands need the owning session's capability; run ao pane from inside that session", nil)
+			"Pane commands need the owning session's capability; run delegient pane from inside that session", nil)
 		return false
 	}
 	return true
@@ -272,7 +272,7 @@ func (c *PanesController) command(w http.ResponseWriter, r *http.Request) {
 		writePaneUnavailable(w, r, false)
 		return
 	case errors.Is(err, panes.ErrTimeout):
-		envelope.WriteAPIError(w, r, http.StatusGatewayTimeout, "timeout", "PANE_COMMAND_TIMEOUT", "The AO window did not answer in time; check `ao pane ls` before retrying", nil)
+		envelope.WriteAPIError(w, r, http.StatusGatewayTimeout, "timeout", "PANE_COMMAND_TIMEOUT", "The AO window did not answer in time; check `delegient pane ls` before retrying", nil)
 		return
 	case err != nil:
 		envelope.WriteAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "PANE_COMMAND_FAILED", err.Error(), nil)

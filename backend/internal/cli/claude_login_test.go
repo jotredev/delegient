@@ -19,7 +19,7 @@ const (
 	claudeOperationsPath = "/api/v1/agents/claude-code/auth/operations"
 )
 
-// claudeLoginDaemon stands in for the daemon `ao claude-login` reports to.
+// claudeLoginDaemon stands in for the daemon `delegient claude-login` reports to.
 // failing lists the paths that answer with a store error.
 type claudeLoginDaemon struct {
 	mu       sync.Mutex

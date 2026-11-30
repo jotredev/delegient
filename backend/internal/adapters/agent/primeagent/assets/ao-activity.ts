@@ -5,7 +5,7 @@ const hookTimeoutMs = 10_000;
 
 function report(event, payload, cwd) {
   try {
-    spawnSync("ao", ["hooks", "prime-agent", event], {
+    spawnSync("delegient", ["hooks", "prime-agent", event], {
       cwd,
       encoding: "utf8",
       input: `${JSON.stringify(payload)}\n`,

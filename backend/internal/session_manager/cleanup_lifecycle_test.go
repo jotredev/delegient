@@ -322,7 +322,7 @@ func TestReconcileWorkspaceCleanup_PrunesAndRecordsWorkspaceAlreadyGone(t *testi
 }
 
 // A registration git still refuses to drop (a locked one) is recorded
-// report-only, not released, so `ao session cleanup` keeps reporting it.
+// report-only, not released, so `delegient session cleanup` keeps reporting it.
 func TestReconcileWorkspaceCleanup_RecordsRefusedRegistrationReportOnly(t *testing.T) {
 	m, st, _, ws := newManager()
 	ws.destroyErr = ports.ErrWorkspaceLocked

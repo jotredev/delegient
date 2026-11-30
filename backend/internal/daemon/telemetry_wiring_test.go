@@ -161,7 +161,7 @@ func TestTelemetryWiringDailyUsageSummaryPreservesCountOnTheWire(t *testing.T) {
 				"component":    "cli",
 				"operation":    "command_parse",
 				"error_kind":   "usage",
-				"command_path": "ao session",
+				"command_path": "delegient session",
 				"error":        "do not send raw text",
 			},
 		})
@@ -184,7 +184,7 @@ func TestTelemetryWiringDailyUsageSummaryPreservesCountOnTheWire(t *testing.T) {
 		if props["component"] != "cli" || props["operation"] != "command_parse" {
 			t.Fatalf("summary lost sample dims: %#v", props)
 		}
-		if props["command_path"] != "ao session" || props["error_kind"] != "usage" {
+		if props["command_path"] != "delegient session" || props["error_kind"] != "usage" {
 			t.Fatalf("command properties = %#v", props)
 		}
 		if props["error"] != nil {

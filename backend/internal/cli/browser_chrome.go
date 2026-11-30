@@ -71,7 +71,7 @@ func newBrowserTargetCommand(ctx *commandContext, jsonOutput *bool) *cobra.Comma
 			}
 			_, err = fmt.Fprintf(cmd.OutOrStdout(), "Browser target: %s, %s\n", label, state)
 			if err == nil && target == "chrome" && !connected {
-				_, err = fmt.Fprintln(cmd.OutOrStdout(), "Chrome is not connected. Ask the user to run `ao browser chrome setup` and load the extension.")
+				_, err = fmt.Fprintln(cmd.OutOrStdout(), "Chrome is not connected. Ask the user to run `delegient browser chrome setup` and load the extension.")
 			}
 			return err
 		},
@@ -131,7 +131,7 @@ func writeBrowserChromeStatus(out io.Writer, status browserChromeStatusDTO, meth
 	case status.Enabled:
 		b.WriteString("Chrome mode: set up\n")
 	default:
-		b.WriteString("Chrome mode: not set up (run `ao browser chrome setup`)\n")
+		b.WriteString("Chrome mode: not set up (run `delegient browser chrome setup`)\n")
 	}
 	if status.Connected {
 		fmt.Fprintf(&b, "Extension: connected (version %s)\n", status.ClientVersion)
@@ -163,7 +163,7 @@ func writeBrowserChromeStatus(out io.Writer, status browserChromeStatusDTO, meth
 }
 
 // newBrowserHostCommand is the Chrome native messaging host. Chrome starts it
-// through the wrapper written by `ao browser chrome setup` and talks to it on
+// through the wrapper written by `delegient browser chrome setup` and talks to it on
 // stdin/stdout; it is not meant to be run by hand.
 func newBrowserHostCommand() *cobra.Command {
 	var endpoint string
@@ -186,7 +186,7 @@ func newBrowserHostCommand() *cobra.Command {
 			})
 			if err != nil && !errors.Is(err, context.Canceled) {
 				// Chrome shows the host's stderr in its own log only.
-				fmt.Fprintln(os.Stderr, "ao browser-host:", err)
+				fmt.Fprintln(os.Stderr, "delegient browser-host:", err)
 			}
 			return nil
 		},

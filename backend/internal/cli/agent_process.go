@@ -85,7 +85,7 @@ func (c *commandContext) runSupervisedProcess(ctx context.Context, sessionID, re
 	child.Stderr = c.deps.Err
 
 	if err := child.Start(); err != nil {
-		_, _ = fmt.Fprintf(c.deps.Err, "ao: start managed agent: %v\n", err)
+		_, _ = fmt.Fprintf(c.deps.Err, "delegient: start managed agent: %v\n", err)
 		c.reportSupervisedExit(sessionID, reviewID, launchID)
 		return
 	}

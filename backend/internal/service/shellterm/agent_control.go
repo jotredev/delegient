@@ -11,7 +11,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
-// Agents drive their session's shell terminals with `ao pane run|send|read|
+// Agents drive their session's shell terminals with `delegient pane run|send|read|
 // interrupt`. Each call is scoped to one session: a session can only reach
 // the shells opened in its own tab strip, never another session's shells or
 // AO's command terminals (logins, setup).
@@ -36,7 +36,7 @@ func (s *Service) findSessionShell(ctx context.Context, sessionID domain.Session
 		}
 	}
 	return ports.RuntimeHandle{}, apierr.NotFound("PANE_TERMINAL_NOT_FOUND",
-		fmt.Sprintf("This session has no terminal %q. Run `ao pane` to list its terminal tab keys.", handleID))
+		fmt.Sprintf("This session has no terminal %q. Run `delegient pane` to list its terminal tab keys.", handleID))
 }
 
 // sessionShell returns sessionID's live shell terminal with handleID.
@@ -46,7 +46,7 @@ func (s *Service) sessionShell(ctx context.Context, sessionID domain.SessionID, 
 		return ports.RuntimeHandle{}, err
 	}
 	if alive, aliveErr := s.runtime.IsChildAlive(ctx, handle); aliveErr == nil && !alive {
-		return ports.RuntimeHandle{}, apierr.Conflict("PANE_TERMINAL_EXITED", "That terminal's shell has exited; close it with `ao pane close` or open a new one with `ao pane split terminal`", nil)
+		return ports.RuntimeHandle{}, apierr.Conflict("PANE_TERMINAL_EXITED", "That terminal's shell has exited; close it with `delegient pane close` or open a new one with `delegient pane split terminal`", nil)
 	}
 	return handle, nil
 }

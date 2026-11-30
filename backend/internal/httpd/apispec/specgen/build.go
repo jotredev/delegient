@@ -1212,7 +1212,7 @@ func systemOperations() []operation {
 }
 
 // computerUseOperations declares the Cua Driver integration: the status and
-// actions Settings shows, and the tool calls a chat session's `ao mcp` server
+// actions Settings shows, and the tool calls a chat session's `delegient mcp` server
 // makes. Every image a call produces is saved to a file; responses carry
 // paths, never base64.
 func computerUseOperations() []operation {

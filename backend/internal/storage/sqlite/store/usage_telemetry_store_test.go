@@ -41,7 +41,7 @@ func TestUsageStandaloneMessageDoesNotBlockProjectDrain(t *testing.T) {
 		return session
 	}
 	standalone := appendMessage("", "standalone-conversation", "standalone-message")
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -303,7 +303,7 @@ func TestUsageWriteFailureDoesNotFailPROperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -24,7 +24,7 @@ func TestToolPrecedence_ClineApprovalThenPreToolUsePersistsActive(t *testing.T) 
 		t.Fatalf("setup: state after observed approval = %q, want waiting_input", got)
 	}
 
-	// The Cline PreToolUse hook path: `ao hooks cline permission-resolved`.
+	// The Cline PreToolUse hook path: `delegient hooks cline permission-resolved`.
 	event := "permission-resolved"
 	state, ok := cline.DeriveActivityState(event, nil)
 	if !ok || state != domain.ActivityActive {

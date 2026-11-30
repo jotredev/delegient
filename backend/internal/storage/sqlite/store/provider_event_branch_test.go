@@ -49,7 +49,7 @@ func archiveBranchFixture(t *testing.T) (*sqlite.Store, *sql.DB, domain.SessionR
 		t.Fatalf("CreateConversation: %v", err)
 	}
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db"))
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatalf("open observer connection: %v", err)
 	}

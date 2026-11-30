@@ -429,7 +429,7 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 		}}
 	}
 	post := `printf '%s' '{"event":"COMMENT"}' | gh api --method POST repos/acme/app/pulls/12/reviews --input - --jq '.id'`
-	submit := `printf '%s' 'ok' | ao review submit --session ` + worker + ` --run run-1 --verdict approved --body -`
+	submit := `printf '%s' 'ok' | delegient review submit --session ` + worker + ` --run run-1 --verdict approved --body -`
 	tests := []struct {
 		name   string
 		worker string
@@ -437,8 +437,8 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 		want   acpsdk.PermissionOptionId
 	}{
 		{"review POST", worker, request(acpsdk.ToolKindExecute, post), "allow"},
-		{"ao review submit for the worker", worker, request(acpsdk.ToolKindExecute, submit), "allow"},
-		{"ao review submit for another worker", "proj-8", request(acpsdk.ToolKindExecute, submit), "reject"},
+		{"delegient review submit for the worker", worker, request(acpsdk.ToolKindExecute, submit), "allow"},
+		{"delegient review submit for another worker", "proj-8", request(acpsdk.ToolKindExecute, submit), "reject"},
 		{"launch without a worker", "", request(acpsdk.ToolKindExecute, post), "reject"},
 		{"shell write", worker, request(acpsdk.ToolKindExecute, "touch pwned"), "reject"},
 		{"submit with a chained command", worker, request(acpsdk.ToolKindExecute, post+"; rm -rf ."), "reject"},

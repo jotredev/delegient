@@ -54,8 +54,8 @@ func newSendCommand(ctx *commandContext) *cobra.Command {
 		Short: "Send a message to a running agent session",
 		Long: "Send a message to a running agent session.\n\n" +
 			"This messages agents, not shell terminals. To type a command into one of\n" +
-			"this session's terminal tabs, use `ao pane run <tab> <command>` or\n" +
-			"`ao pane send <tab> <text>`; `ao pane` lists the terminal tab keys.",
+			"this session's terminal tabs, use `delegient pane run <tab> <command>` or\n" +
+			"`delegient pane send <tab> <text>`; `delegient pane` lists the terminal tab keys.",
 		Args: noArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return ctx.sendMessage(cmd.Context(), opts)
@@ -122,7 +122,7 @@ func (c *commandContext) steerMessage(
 				return fmt.Errorf("%w; delivery handle %s remains unresolved and was not resent", err, clientMessageID)
 			}
 			return fmt.Errorf(
-				"%w; recover this delivery without resending it: ao send --session %s --steer --recover-only --client-message-id %s",
+				"%w; recover this delivery without resending it: delegient send --session %s --steer --recover-only --client-message-id %s",
 				err, strings.TrimPrefix(sessionPath, "sessions/"), clientMessageID)
 		}
 		if errors.Is(err, errDaemonUnavailable) || !hasResponseErr || responseErr.StatusCode >= 500 {

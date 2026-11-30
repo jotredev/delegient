@@ -486,7 +486,7 @@ type SessionSearchPRRef struct {
 
 // SessionSearchParsedQuery is the structured result of parsing one search box.
 //
-// One parser serves the Cmd+K palette and `ao search`, so the syntax a person
+// One parser serves the Cmd+K palette and `delegient search`, so the syntax a person
 // learns in one place works in the other.
 type SessionSearchParsedQuery struct {
 	// Text is what the person typed, for echoing back.
@@ -512,7 +512,7 @@ type SessionSearchParsedQuery struct {
 	Path         string
 	Status       SessionSearchStatusFilter
 	// Sort is set only by a typed sort: operator. Empty leaves the caller's
-	// choice (`ao search --sort`, the palette's recents browse)
+	// choice (`delegient search --sort`, the palette's recents browse)
 	// in force.
 	Sort SessionSearchSort
 	From *time.Time
@@ -1197,9 +1197,9 @@ func SessionSearchResumeCommand(sessionID, state string) string {
 		return ""
 	}
 	if state == "terminated" {
-		return "ao session restore " + sessionID
+		return "delegient session restore " + sessionID
 	}
-	return "ao session resume-agent " + sessionID
+	return "delegient session resume-agent " + sessionID
 }
 
 // Validate checks the parts of a parsed query that cannot be corrected by

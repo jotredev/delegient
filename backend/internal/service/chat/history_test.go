@@ -766,7 +766,7 @@ func newEditHarnessWithOptions(
 		Harness: domain.HarnessCodex, WorkspacePath: workspace,
 		Env:          map[string]string{"DELEGIENT_EDIT_TEST": "yes", "DELEGIENT_BROWSER_CAPABILITY": "stale"},
 		SystemPrompt: "preserved prompt", PrepareControllerEnv: prepare,
-		MCPServers: []ports.ChatMCPServerConfig{{Name: "ao", Type: "stdio", Command: "/opt/ao/bin/ao", Args: []string{"mcp"}}},
+		MCPServers: []ports.ChatMCPServerConfig{{Name: "delegient", Type: "stdio", Command: "/opt/delegient/bin/delegient", Args: []string{"mcp"}}},
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -1902,7 +1902,7 @@ func TestEditMessageForksBeforeMiddlePromptAndReusesStoredContent(t *testing.T) 
 		t.Fatalf("resume config = %#v", resumes)
 	}
 	// The forked thread keeps the session's tool servers, such as AO's own ao server.
-	if got := resumes[0].MCPServers; len(got) != 1 || got[0].Name != "ao" || got[0].Command != "/opt/ao/bin/ao" ||
+	if got := resumes[0].MCPServers; len(got) != 1 || got[0].Name != "delegient" || got[0].Command != "/opt/delegient/bin/delegient" ||
 		len(got[0].Args) != 1 || got[0].Args[0] != "mcp" {
 		t.Fatalf("fork resume MCPServers = %+v, want the start's ao server", got)
 	}

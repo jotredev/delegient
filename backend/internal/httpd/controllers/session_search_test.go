@@ -96,7 +96,7 @@ func TestSearchSessionsReturnsRankedResults(t *testing.T) {
 			SessionName:   "Fix the login test",
 			ProjectName:   "proj",
 			SessionState:  "terminated",
-			ResumeCommand: "ao session resume-agent proj-1",
+			ResumeCommand: "delegient session resume-agent proj-1",
 		}},
 		Total:  1,
 		Limit:  20,
@@ -144,7 +144,7 @@ func TestSearchSessionsReturnsRankedResults(t *testing.T) {
 	if len(result.Highlights) != 1 || result.Snippet[result.Highlights[0].Start:result.Highlights[0].End] != "zzNeedle" {
 		t.Fatalf("highlights = %+v, want the span of zzNeedle in the snippet", result.Highlights)
 	}
-	if result.ResumeCommand != "ao session resume-agent proj-1" {
+	if result.ResumeCommand != "delegient session resume-agent proj-1" {
 		t.Fatalf("resume command = %q", result.ResumeCommand)
 	}
 	if payload.Sort != "relevance" {
@@ -306,7 +306,7 @@ func TestSearchIndexStatusReportsCoverage(t *testing.T) {
 		t.Fatalf("unindexed harnesses = %v", payload.Coverage.UnindexedHarnesses)
 	}
 	// No full pass has finished in this process: the time is left out rather
-	// than sent as year 1, which `ao search --index-status` would print.
+	// than sent as year 1, which `delegient search --index-status` would print.
 	if strings.Contains(string(body), "backfilledAt") {
 		t.Fatalf("zero backfilledAt was sent: %s", body)
 	}
@@ -376,7 +376,7 @@ func postReindex(t *testing.T, srv *httptest.Server) (*http.Response, []byte) {
 }
 
 // A reindex is accepted at once and answers with the coverage that follows it,
-// so `ao search --reindex` can say the index is rebuilding.
+// so `delegient search --reindex` can say the index is rebuilding.
 func TestReindexAcceptsAndReportsCoverage(t *testing.T) {
 	svc := &stubSessionSearch{coverage: domain.SessionSearchCoverage{State: "backfilling"}}
 	srv := newSessionSearchServer(t, svc)

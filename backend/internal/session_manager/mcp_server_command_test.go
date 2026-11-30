@@ -14,8 +14,8 @@ func TestMCPServerCommandUsesAoMcpNextToAo(t *testing.T) {
 	if runtime.GOOS == "windows" {
 		ext = ".exe"
 	}
-	ao := filepath.Join(dir, "ao"+ext)
-	helper := filepath.Join(dir, "ao-mcp"+ext)
+	ao := filepath.Join(dir, "delegient"+ext)
+	helper := filepath.Join(dir, "delegient-mcp"+ext)
 	check := func(executable, wantCommand string, wantArgs []string) {
 		t.Helper()
 		command, args := mcpServerCommand(executable)

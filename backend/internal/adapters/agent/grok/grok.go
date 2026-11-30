@@ -51,7 +51,7 @@ var grokBinarySpec = binaryutil.BinarySpec{
 const (
 	grokClaudeSettingsDirName  = ".claude"
 	grokClaudeSettingsFileName = "settings.local.json"
-	grokHookCommandPrefix      = "ao hooks grok "
+	grokHookCommandPrefix      = "delegient hooks grok "
 	grokHookTimeout            = 30
 )
 
@@ -59,7 +59,7 @@ var grokStartupMatcher = "startup"
 
 // grokManagedHooks is Claude Code's hook event shape with Grok-specific AO
 // hook commands. Grok reads this file through its Claude compatibility layer,
-// while `ao hooks grok` keeps activity and session metadata attributed to the
+// while `delegient hooks grok` keeps activity and session metadata attributed to the
 // Grok harness.
 var grokManagedHooks = []hooksjson.HookSpec{
 	{Event: "SessionStart", Matcher: &grokStartupMatcher, Command: grokHookCommandPrefix + "session-start"},

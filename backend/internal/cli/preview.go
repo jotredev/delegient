@@ -49,16 +49,16 @@ func newPreviewCommand(ctx *commandContext) *cobra.Command {
 			"back to this session's existing preview target when no entry point exists.\n" +
 			"A workspace-root-relative Markdown or HTML path opens through Orchestrator's\n" +
 			"isolated file preview. An absolute path in this session's artifact directory\n" +
-			"opens the same way. Use `ao preview start` for a configured dev server and\n" +
-			"`ao preview clear` to empty the panel.",
-		Example: `  ao preview
-  ao preview README.md
-  ao preview http://localhost:5173
-  ao preview start
-  ao preview start web
-  ao preview status
-  ao preview stop
-  ao preview clear`,
+			"opens the same way. Use `delegient preview start` for a configured dev server and\n" +
+			"`delegient preview clear` to empty the panel.",
+		Example: `  delegient preview
+  delegient preview README.md
+  delegient preview http://localhost:5173
+  delegient preview start
+  delegient preview start web
+  delegient preview status
+  delegient preview stop
+  delegient preview clear`,
 		Args: atMostOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			var target string
@@ -139,7 +139,7 @@ func (c *commandContext) openPreview(ctx context.Context, target string) error {
 }
 
 // clearPreview empties the desktop browser panel for the current session
-// (`ao preview clear`) by deleting the session's stored preview target.
+// (`delegient preview clear`) by deleting the session's stored preview target.
 func (c *commandContext) clearPreview(ctx context.Context) error {
 	path, err := sessionPreviewPath()
 	if err != nil {
@@ -151,7 +151,7 @@ func (c *commandContext) clearPreview(ctx context.Context) error {
 func sessionPreviewPath() (string, error) {
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", usageError{errors.New("ao preview must run inside an Orchestrator-managed session (DELEGIENT_SESSION_ID is not set)")}
+		return "", usageError{errors.New("delegient preview must run inside an Orchestrator-managed session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	// PathEscape: session ids are already "-"/digit safe, but keep the URL
 	// well-formed regardless.
@@ -227,7 +227,7 @@ func previewServerHeaders() (map[string]string, error) {
 	if capability != "" {
 		return map[string]string{previewCapabilityHeader: capability}, nil
 	}
-	return nil, usageError{errors.New("ao preview server commands require DELEGIENT_BROWSER_CAPABILITY or DELEGIENT_PREVIEW_CAPABILITY")}
+	return nil, usageError{errors.New("delegient preview server commands require DELEGIENT_BROWSER_CAPABILITY or DELEGIENT_PREVIEW_CAPABILITY")}
 }
 
 func writePreviewServerStatus(out io.Writer, status previewServerStatusDTO, jsonOutput bool) error {

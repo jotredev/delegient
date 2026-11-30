@@ -20,7 +20,7 @@ type deviceSessions interface {
 // newDeviceService builds the simulator and emulator service with the local
 // provider. Nothing installs or starts until the user opts in.
 func newDeviceService(dataDir string, sessions deviceSessions, log *slog.Logger) *devices.Service {
-	// The daemon is the ao binary: a lease's command runs it to start a device
+	// The daemon is the delegient binary: a lease's command runs it to start a device
 	// that was shut down for going unused.
 	aoCommand, err := os.Executable()
 	if err != nil {

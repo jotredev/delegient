@@ -133,7 +133,7 @@ func TestAChangeTheIndexCannotSeeRecordsTheNewStamp(t *testing.T) {
 		t.Fatalf("GetSessionSearchSource: ok=%v err=%v", ok, err)
 	}
 
-	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db")+"?_pragma=busy_timeout(5000)")
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db")+"?_pragma=busy_timeout(5000)")
 	if err != nil {
 		t.Fatalf("open raw database: %v", err)
 	}

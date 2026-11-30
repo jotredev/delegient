@@ -2495,7 +2495,7 @@ func TestHooks_DeliveryFailureGoesToHooksLog(t *testing.T) {
 			status:  http.StatusInternalServerError,
 			body:    `{"error":"internal","code":"BOOM","message":"boom"}`,
 			wantLog: true,
-			wantIn:  []string{"ao hooks claude-code session-end", "session=ao-7"},
+			wantIn:  []string{"delegient hooks claude-code session-end", "session=ao-7"},
 		},
 		{
 			name:   "successful delivery writes nothing",
@@ -2567,7 +2567,7 @@ func TestHooks_HooksLogTruncatesPastCap(t *testing.T) {
 	if len(data) > maxHooksLogBytes {
 		t.Fatalf("hooks.log = %d bytes, want truncated below the %d cap", len(data), maxHooksLogBytes)
 	}
-	if !strings.Contains(string(data), "ao hooks claude-code session-end") {
+	if !strings.Contains(string(data), "delegient hooks claude-code session-end") {
 		t.Errorf("truncated hooks.log missing the new failure line:\n%s", data)
 	}
 }
@@ -2586,7 +2586,7 @@ func TestHooks_DaemonErrorIsSwallowed(t *testing.T) {
 	if err != nil {
 		t.Fatalf("hooks must exit 0 even on a daemon error, got: %v", err)
 	}
-	if !strings.Contains(errOut, "ao hooks") {
+	if !strings.Contains(errOut, "delegient hooks") {
 		t.Errorf("expected the failure surfaced to stderr, got %q", errOut)
 	}
 }
@@ -2847,22 +2847,22 @@ func TestHooks_ReviewerPermissionRequestAnswersInsteadOfBlocking(t *testing.T) {
 		payload string
 		want    string
 	}{
-		{"ao review submit pipe", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' ` + submitJSON + ` | ao review submit --session worker-7 --reviews -"}}`, "deny"},
+		{"delegient review submit pipe", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' ` + submitJSON + ` | delegient review submit --session worker-7 --reviews -"}}`, "deny"},
 		{"gh api review post", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{ \"event\": \"COMMENT\", \"body\": \"ok\" }' | gh api --method POST repos/acme/app/pulls/12/reviews --input - --jq '.id'"}}`, "allow"},
-		{"other worker session", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}' | ao review submit --session worker-9 --run run-1 --verdict approved --body -"}}`, "deny"},
-		{"unset worker session id", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}' | ao review submit --session worker-7 --run run-1 --verdict approved --body -"}}`, "deny"},
-		{"command substitution in operand", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}'$(id) | ao review submit --session worker-7 --run run-1 --verdict approved --body -"}}`, "deny"},
-		{"single-run body pipe", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' 'it'\\''s fine' | ao review submit --session worker-7 --run run-1 --verdict approved --review-id 42 --body -"}}`, "allow"},
+		{"other worker session", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}' | delegient review submit --session worker-9 --run run-1 --verdict approved --body -"}}`, "deny"},
+		{"unset worker session id", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}' | delegient review submit --session worker-7 --run run-1 --verdict approved --body -"}}`, "deny"},
+		{"command substitution in operand", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' '{}'$(id) | delegient review submit --session worker-7 --run run-1 --verdict approved --body -"}}`, "deny"},
+		{"single-run body pipe", `{"tool_name":"Bash","tool_input":{"command":"printf '%s' 'it'\\''s fine' | delegient review submit --session worker-7 --run run-1 --verdict approved --review-id 42 --body -"}}`, "allow"},
 		{"gh api review heredoc", `{"tool_name":"Bash","tool_input":{"command":"gh api --method POST repos/acme/app/pulls/12/reviews --input - --jq '.id' <<'DELEGIENT_REVIEW_EOF'\n{\n  \"event\": \"COMMENT\",\n  \"body\": \"it's $(fine) ` + "`ok`" + `\"\n}\nDELEGIENT_REVIEW_EOF"}}`, "allow"},
-		{"single-run body heredoc", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict changes_requested --review-id 42 --body - <<'DELEGIENT_REVIEW_EOF'\n## Review\nThe worker's nil check doesn't run.\nDELEGIENT_REVIEW_EOF\n"}}`, "allow"},
-		{"single-run heredoc without review id", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nLooks good.\nDELEGIENT_REVIEW_EOF"}}`, "allow"},
-		{"batch heredoc", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --reviews - <<'DELEGIENT_REVIEW_EOF'\n{ \"reviews\": [] }\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
-		{"heredoc for other worker session", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-9 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
-		{"heredoc body ends early then runs a command", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\ntouch /tmp/pwned\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
-		{"heredoc with command after terminator", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\ntouch /tmp/pwned"}}`, "deny"},
-		{"unquoted heredoc delimiter", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<DELEGIENT_REVIEW_EOF\n$(id)\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
-		{"other heredoc delimiter", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'EOF'\nok\nEOF"}}`, "deny"},
-		{"indented heredoc terminator", `{"tool_name":"Bash","tool_input":{"command":"ao review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\n    DELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"single-run body heredoc", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict changes_requested --review-id 42 --body - <<'DELEGIENT_REVIEW_EOF'\n## Review\nThe worker's nil check doesn't run.\nDELEGIENT_REVIEW_EOF\n"}}`, "allow"},
+		{"single-run heredoc without review id", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nLooks good.\nDELEGIENT_REVIEW_EOF"}}`, "allow"},
+		{"batch heredoc", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --reviews - <<'DELEGIENT_REVIEW_EOF'\n{ \"reviews\": [] }\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"heredoc for other worker session", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-9 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"heredoc body ends early then runs a command", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\ntouch /tmp/pwned\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"heredoc with command after terminator", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\ntouch /tmp/pwned"}}`, "deny"},
+		{"unquoted heredoc delimiter", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<DELEGIENT_REVIEW_EOF\n$(id)\nDELEGIENT_REVIEW_EOF"}}`, "deny"},
+		{"other heredoc delimiter", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'EOF'\nok\nEOF"}}`, "deny"},
+		{"indented heredoc terminator", `{"tool_name":"Bash","tool_input":{"command":"delegient review submit --session worker-7 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\n    DELEGIENT_REVIEW_EOF"}}`, "deny"},
 		{"heredoc into a file", `{"tool_name":"Bash","tool_input":{"command":"cat > /tmp/r.json <<'DELEGIENT_REVIEW_EOF'\n{}\nDELEGIENT_REVIEW_EOF\nao review submit --session worker-7 --reviews - < /tmp/r.json"}}`, "deny"},
 		{"env inspection", `{"tool_name":"Bash","tool_input":{"command":"pip3 show pkg | sed -n 1p; cat \"$(pip3 show pkg)\" || python3 -c \"print(1)\""}}`, "deny"},
 		{"non-bash tool", `{"tool_name":"Read","tool_input":{"file_path":"/etc/passwd"}}`, "deny"},
@@ -2967,7 +2967,7 @@ func TestClaudeHookDeniesFirstArtifactUseOnly(t *testing.T) {
 		got.HookSpecificOutput.PermissionDecision != "deny" ||
 		!strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, "html_render") ||
 		!strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, "call Artifact again") ||
-		strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, "ao report") {
+		strings.Contains(got.HookSpecificOutput.PermissionDecisionReason, "delegient report") {
 		t.Fatalf("unexpected decision: %+v", got)
 	}
 	if capture.hits != hits+1 {

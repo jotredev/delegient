@@ -18,7 +18,7 @@ const (
 	agyHooksDirName      = ".agents"
 	agyHooksFileName     = "hooks.json"
 	agyManagedHookName   = "agent-orchestrator"
-	agyHookCommandPrefix = "ao hooks agy "
+	agyHookCommandPrefix = "delegient hooks agy "
 	agyHookTimeout       = 30
 )
 

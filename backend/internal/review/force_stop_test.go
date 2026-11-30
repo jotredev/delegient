@@ -84,7 +84,7 @@ func forceStopLauncher(rt reviewerRuntime, table *scriptedTable) *agentLauncher 
 // A pid reused by an unrelated process after the agent exited is never killed.
 func TestForceStopLeavesAReusedPidAlone(t *testing.T) {
 	table := newScriptedTable(
-		"44487 1 100 0:00 ao pty-host",
+		"44487 1 100 0:00 delegient pty-host",
 		"44493 44487 100 0:00 claude --review",
 	)
 	rt := &rootedRuntime{fakeRuntime: &fakeRuntime{}, roots: []int{44487}}

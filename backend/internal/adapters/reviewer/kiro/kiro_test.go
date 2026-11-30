@@ -173,8 +173,8 @@ func TestSubmitPolicy(t *testing.T) {
 	patterns := shellAllowedCommands(ports.ReviewInvocation{WorkerSessionID: "w1"})
 	for command, want := range map[string]bool{
 		"printf '%s' 'e30=' | base64 --decode | gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id'": true,
-		"printf '%s' 'b2s=' | base64 -D | ao review submit --session w1 --run r --verdict approved --body -":         true,
-		"printf '%s' 'e30=' | base64 --decode | ao review submit --session w1 --reviews -":                           false,
+		"printf '%s' 'b2s=' | base64 -D | delegient review submit --session w1 --run r --verdict approved --body -":  true,
+		"printf '%s' 'e30=' | base64 --decode | delegient review submit --session w1 --reviews -":                    false,
 	} {
 		allowed := false
 		for _, pattern := range patterns {

@@ -9,8 +9,8 @@ import (
 func TestCountWorkloadCommands(t *testing.T) {
 	host := 100
 	base := []procmem.Process{
-		{PID: host, PPID: 1, Command: "ao pty-host s1"},
-		{PID: 101, PPID: host, Command: "ao agent-process supervise --session s1 --launch l1 -- claude"},
+		{PID: host, PPID: 1, Command: "delegient pty-host s1"},
+		{PID: 101, PPID: host, Command: "delegient agent-process supervise --session s1 --launch l1 -- claude"},
 		{PID: 102, PPID: 101, Command: "claude"},
 		{PID: 103, PPID: 102, Command: "node mcp-server.js"},
 		{PID: 99, PPID: host, Command: "conhost.exe"},
@@ -32,9 +32,9 @@ func TestCountWorkloadCommands(t *testing.T) {
 	}
 	// A login shell between the host and the supervisor is not a command.
 	wrapped := []procmem.Process{
-		{PID: host, PPID: 1, Command: "ao pty-host s1"},
-		{PID: 110, PPID: host, Command: "/bin/zsh -lc ao agent-process supervise --session s1"},
-		{PID: 111, PPID: 110, Command: "ao agent-process supervise --session s1 --launch l1 -- codex"},
+		{PID: host, PPID: 1, Command: "delegient pty-host s1"},
+		{PID: 110, PPID: host, Command: "/bin/zsh -lc delegient agent-process supervise --session s1"},
+		{PID: 111, PPID: 110, Command: "delegient agent-process supervise --session s1 --launch l1 -- codex"},
 		{PID: 112, PPID: 111, Command: "codex"},
 	}
 	if got, err := countWorkloadCommands(wrapped, host); err != nil || got != 0 {

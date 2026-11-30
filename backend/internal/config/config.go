@@ -18,7 +18,7 @@ import (
 	"time"
 )
 
-// EnvComputerUse is set to "1" on a chat session's `ao mcp` server when the
+// EnvComputerUse is set to "1" on a chat session's `delegient mcp` server when the
 // user had "Let agents use this computer" on as the session started; the
 // server then offers the computer-use tools. The session manager sets it and
 // the CLI reads it.
@@ -550,7 +550,7 @@ func Load() (Config, error) {
 		cfg.CloudControlPlaneURL = u
 	}
 
-	// An AO session process carries the service URL (so `ao browser` knows a
+	// An AO session process carries the service URL (so `delegient browser` knows a
 	// remote browser exists) but not its token: its daemon holds the token and
 	// gates every command. Such a process never serves the agent browser.
 	sessionProcess := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY")) != "" &&

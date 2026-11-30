@@ -1054,7 +1054,7 @@ func TestBrowserLoginOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Several saved credentials match http://localhost:4173", "i1\tDemo\talice", "i2\tDemo 2\tbob", "ao browser login --item <id>"} {
+	for _, want := range []string{"Several saved credentials match http://localhost:4173", "i1\tDemo\talice", "i2\tDemo 2\tbob", "delegient browser login --item <id>"} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("output %q missing %q", out, want)
 		}

@@ -10,10 +10,10 @@ type SessionCreator string
 // Session creators.
 const (
 	// SessionCreatedByUser is a person acting through the desktop app, the
-	// mobile app, or the `ao` CLI outside any AO session.
+	// mobile app, or the `delegient` CLI outside any AO session.
 	SessionCreatedByUser SessionCreator = "user"
 	// SessionCreatedByOrchestrator is an AO orchestrator session running
-	// `ao spawn`.
+	// `delegient spawn`.
 	SessionCreatedByOrchestrator SessionCreator = "orchestrator"
 	// SessionCreatedByScheduled is an occurrence of a scheduled automation.
 	SessionCreatedByScheduled SessionCreator = "scheduled"
@@ -40,7 +40,7 @@ const (
 	RequestSurfaceDesktop RequestSurface = "desktop"
 	RequestSurfaceMobile  RequestSurface = "mobile"
 	// RequestSurfaceCLI is a native client with no browser origin on the
-	// loopback listener: the `ao` CLI, or a local script calling the API.
+	// loopback listener: the `delegient` CLI, or a local script calling the API.
 	RequestSurfaceCLI RequestSurface = "cli"
 )
 

@@ -87,7 +87,7 @@ func testInstaller(t *testing.T) (Installer, string, string) {
 	if err := os.WriteFile(filepath.Join(source, "pages", "consent.html"), []byte("<p>ok</p>"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	executable := filepath.Join(root, "bin", "ao")
+	executable := filepath.Join(root, "bin", "delegient")
 	if err := os.MkdirAll(filepath.Dir(executable), 0o755); err != nil {
 		t.Fatal(err)
 	}

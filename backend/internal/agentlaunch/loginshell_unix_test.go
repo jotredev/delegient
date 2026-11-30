@@ -20,8 +20,8 @@ func loginShellHome(t *testing.T) (pin, stale, home string) {
 	pin = filepath.Join(root, "pin")
 	stale = filepath.Join(root, "stale bin")
 	home = filepath.Join(root, "home")
-	writeExecutableFixture(t, filepath.Join(pin, "ao"))
-	writeExecutableFixture(t, filepath.Join(stale, "ao"))
+	writeExecutableFixture(t, filepath.Join(pin, "delegient"))
+	writeExecutableFixture(t, filepath.Join(stale, "delegient"))
 	if err := os.MkdirAll(home, 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -66,7 +66,7 @@ func TestLoginShellEnvKeepsThePinFirst(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	const probe = `printf '%s|%s\n' "$(command -v ao)" "$RAN"`
+	const probe = `printf '%s|%s\n' "$(command -v delegient)" "$RAN"`
 	for _, tc := range []struct {
 		name  string
 		argv  []string
@@ -83,14 +83,14 @@ func TestLoginShellEnvKeepsThePinFirst(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			base := map[string]string{"HOME": home, "PATH": path, "TERM": "dumb"}
-			if got := runLoginShell(t, base, tc.stdin, tc.argv...); !strings.HasPrefix(got, filepath.Join(stale, "ao")+"|") {
+			if got := runLoginShell(t, base, tc.stdin, tc.argv...); !strings.HasPrefix(got, filepath.Join(stale, "delegient")+"|") {
 				t.Fatalf("without the wrappers = %q, want the stale ao (the reproduction)", got)
 			}
 			env := map[string]string{"HOME": home, "PATH": path, "TERM": "dumb"}
 			for key, value := range loginEnv {
 				env[key] = value
 			}
-			want := filepath.Join(pin, "ao") + "| " + tc.ran
+			want := filepath.Join(pin, "delegient") + "| " + tc.ran
 			if got := runLoginShell(t, env, tc.stdin, tc.argv...); got != want {
 				t.Fatalf("with the wrappers = %q, want %q: the pinned ao after every startup file ran", got, want)
 			}
@@ -137,11 +137,11 @@ func TestLoginShellEnvRunsTheUsersOwnHooks(t *testing.T) {
 	for key, value := range again {
 		env[key] = value
 	}
-	const probe = `printf '%s|%s\n' "$(command -v ao)" "$RAN"`
-	if got, want := runLoginShell(t, env, "", "/bin/zsh", "-l", "-c", probe), filepath.Join(pin, "ao")+"|config-zprofile"; got != want {
+	const probe = `printf '%s|%s\n' "$(command -v delegient)" "$RAN"`
+	if got, want := runLoginShell(t, env, "", "/bin/zsh", "-l", "-c", probe), filepath.Join(pin, "delegient")+"|config-zprofile"; got != want {
 		t.Fatalf("zsh with ZDOTDIR from ~/.zshenv = %q, want %q", got, want)
 	}
-	if got, want := runLoginShell(t, env, "", "/bin/bash", "-c", probe), filepath.Join(pin, "ao")+"|user-bash-env"; got != want {
+	if got, want := runLoginShell(t, env, "", "/bin/bash", "-c", probe), filepath.Join(pin, "delegient")+"|user-bash-env"; got != want {
 		t.Fatalf("bash with the user's BASH_ENV = %q, want %q", got, want)
 	}
 }

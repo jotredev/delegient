@@ -61,7 +61,7 @@ func TestMigrateSessionStaleBinaryRoundTrip(t *testing.T) {
 // A stop between 0213's last ALTER and its trigger leaves every column and no
 // trigger. Startup must restore the trigger even though no column is missing.
 func TestReconcileSchemaRestoresMissingStaleBinaryTrigger(t *testing.T) {
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "ao.db")+pragmas)
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(t.TempDir(), "delegient.db")+pragmas)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1643,7 +1643,7 @@ func TestAnEndedSessionLeavesADeviceItFoundRunning(t *testing.T) {
 	}
 }
 
-// `ao device close` keeps the device on for another session to take. If none
+// `delegient device close` keeps the device on for another session to take. If none
 // does, it is powered off when the session that released it ends.
 func TestAClosedDevicePowersOffWhenItsSessionEnds(t *testing.T) {
 	ctx := context.Background()
@@ -1759,7 +1759,7 @@ func TestAStoppedDeviceIsNoLongerAOs(t *testing.T) {
 	}
 }
 
-// A shutdown through `ao device close --shutdown` ends AO's claim on the
+// A shutdown through `delegient device close --shutdown` ends AO's claim on the
 // device too.
 func TestCloseWithShutdownForgetsTheDevice(t *testing.T) {
 	ctx := context.Background()

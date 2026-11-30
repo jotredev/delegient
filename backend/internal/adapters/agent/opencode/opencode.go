@@ -1,6 +1,6 @@
 // Package opencode implements the opencode (sst/opencode) agent adapter:
 // launching new TUI sessions, resuming sessions by native id, installing a
-// workspace-local activity plugin plus the using-ao skill, and reading
+// workspace-local activity plugin plus the using-delegient skill, and reading
 // plugin-derived session info.
 //
 // opencode differs from Claude Code and Codex in two ways AO has to bridge:
@@ -8,7 +8,7 @@
 //     equivalent). Its only lifecycle-extensibility surface is a JS/TS plugin
 //     loaded from .opencode/plugins/, so GetAgentHooks installs an AO-owned
 //     plugin file (see hooks.go) instead of merging JSON. The same install also
-//     materializes using-ao under .opencode/skills/ so opencode's skill tool
+//     materializes using-delegient under .opencode/skills/ so opencode's skill tool
 //     can discover it (the data-dir skill path alone is invisible to opencode).
 //   - Its CLI exposes only one approval flag (--dangerously-skip-permissions)
 //     and no system-prompt flag, so AO injects standing instructions by writing
@@ -44,7 +44,7 @@ import (
 
 const (
 	// adapterID is the registry id and the value users pass to
-	// `ao spawn --agent`. It matches domain.HarnessOpenCode.
+	// `delegient spawn --agent`. It matches domain.HarnessOpenCode.
 	adapterID = "opencode"
 
 	// opencodeAgentSessionIDMetadataKey is the session-metadata key the opencode

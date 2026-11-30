@@ -35,7 +35,7 @@ func TestE2E_DaemonClosedOutputPipeShutdownRemovesRunFile(t *testing.T) {
 	cmd.Stdout = w
 	cmd.Stderr = w
 	if err := cmd.Start(); err != nil {
-		t.Fatalf("spawn ao daemon: %v", err)
+		t.Fatalf("spawn delegient daemon: %v", err)
 	}
 	_ = w.Close()
 

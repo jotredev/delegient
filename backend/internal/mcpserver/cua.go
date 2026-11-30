@@ -14,7 +14,7 @@ import (
 // maxMCPImageBytes bounds one screenshot sent inline.
 const maxMCPImageBytes = 10 << 20
 
-// mcpState is one `ao mcp` server's memory between messages.
+// mcpState is one `delegient mcp` server's memory between messages.
 type mcpState struct {
 	cuaLoaded bool
 	cuaTools  []map[string]any

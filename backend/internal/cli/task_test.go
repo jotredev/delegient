@@ -222,7 +222,7 @@ func TestEvaluateTask(t *testing.T) {
 	}
 }
 
-// taskDaemon is a scripted daemon for `ao task` command tests.
+// taskDaemon is a scripted daemon for `delegient task` command tests.
 type taskDaemon struct {
 	mu         sync.Mutex
 	lastQuery  string
@@ -479,7 +479,7 @@ func TestTaskStartOrchestratorTerminalFallsBackToSend(t *testing.T) {
 	var sent map[string]any
 	_ = json.Unmarshal([]byte(d.bodies["POST /api/v1/sessions/repo-orchestrator/send"]), &sent)
 	if !reflect.DeepEqual(sent, map[string]any{"message": "fix calc", "userAuthored": true}) {
-		t.Fatalf("send body = %v; want what `ao send` sends outside a session", sent)
+		t.Fatalf("send body = %v; want what `delegient send` sends outside a session", sent)
 	}
 
 	// Inside a session, the calling agent names itself instead.
@@ -527,7 +527,7 @@ func TestTaskWaitTimesOutWithSignInHint(t *testing.T) {
 	if res["status"] != "starting" || !strings.Contains(res["reason"].(string), "timed out after 30s") || !strings.Contains(res["reason"].(string), "do not start it again") {
 		t.Fatalf("result = %v", res)
 	}
-	if fix := res["fix"].(string); !strings.HasPrefix(fix, "follow it with `ao task wait repo-1`") || !strings.Contains(fix, "run `claude auth login` first") || strings.Contains(fix, "retry") {
+	if fix := res["fix"].(string); !strings.HasPrefix(fix, "follow it with `delegient task wait repo-1`") || !strings.Contains(fix, "run `claude auth login` first") || strings.Contains(fix, "retry") {
 		t.Fatalf("fix = %v", res["fix"])
 	}
 }
@@ -723,7 +723,7 @@ func TestTaskStartUnconfirmedDeliveryHasNoTaskID(t *testing.T) {
 	}
 	res := decodeTaskResult(t, out)
 	if res["taskId"] != "" || !strings.Contains(res["reason"].(string), "client message id ao-task-") ||
-		res["fix"] != "check `ao session history repo-orchestrator` before starting the task again, so it is not sent twice" {
+		res["fix"] != "check `delegient session history repo-orchestrator` before starting the task again, so it is not sent twice" {
 		t.Fatalf("result = %v", res)
 	}
 }
@@ -792,7 +792,7 @@ func TestTaskStartWithNoRegisteredProjectIsAUsageError(t *testing.T) {
 	if got := ExitCode(err); got != 2 {
 		t.Fatalf("exit = %d (%v), want 2", got, err)
 	}
-	if out != "" || !strings.Contains(err.Error(), "ao project add --path <repo>") {
+	if out != "" || !strings.Contains(err.Error(), "delegient project add --path <repo>") {
 		t.Fatalf("stdout = %q, err = %v", out, err)
 	}
 }
@@ -930,7 +930,7 @@ func TestTaskStartTerminalSendLostReplyKeepsTheTaskID(t *testing.T) {
 		t.Fatalf("exit = %d (%v), want 4", got, err)
 	}
 	res := decodeTaskResult(t, out)
-	if !strings.HasPrefix(res["taskId"].(string), "repo-1:tui-") || !strings.Contains(res["reason"].(string), "do not start it again") || !strings.Contains(res["fix"].(string), "ao session history repo-1") {
+	if !strings.HasPrefix(res["taskId"].(string), "repo-1:tui-") || !strings.Contains(res["reason"].(string), "do not start it again") || !strings.Contains(res["fix"].(string), "delegient session history repo-1") {
 		t.Fatalf("result = %v", res)
 	}
 	sendMu.Lock()
@@ -1011,7 +1011,7 @@ func TestTaskUnknownSubcommandIsAUsageError(t *testing.T) {
 	}
 	out, _, err := executeCLI(t, fakeClockDeps(), "task")
 	if err != nil || !strings.Contains(out, "Exit codes: 0 started") {
-		t.Fatalf("bare `ao task`: err = %v, out = %q", err, out)
+		t.Fatalf("bare `delegient task`: err = %v, out = %q", err, out)
 	}
 }
 
@@ -1030,7 +1030,7 @@ func TestTaskWaitTimeoutWhileQueuedExitsFour(t *testing.T) {
 	}
 	res := decodeTaskResult(t, out)
 	if res["status"] != "queued" || !strings.Contains(res["reason"].(string), "do not start it again") ||
-		res["fix"] != "wait longer with `ao task wait repo-orchestrator:t2`, or check `ao session get repo-orchestrator`" {
+		res["fix"] != "wait longer with `delegient task wait repo-orchestrator:t2`, or check `delegient session get repo-orchestrator`" {
 		t.Fatalf("result = %v", res)
 	}
 	if d.saw(usageEvent) {
@@ -1296,8 +1296,8 @@ func TestTaskStatusWorkerApprovalBeforeAQueuedFollowUp(t *testing.T) {
 	}
 	// The fix names the worker to answer, not the orchestrator in sessionIds[0].
 	// It then says how to keep following the original task.
-	if fix := res["fix"].(string); !strings.HasPrefix(fix, "answer the pending request in session repo-3 ") || !strings.HasSuffix(fix, "`ao task wait repo-orchestrator:t2`") {
-		t.Fatalf("fix = %q; want it to name worker repo-3, then `ao task wait repo-orchestrator:t2`", fix)
+	if fix := res["fix"].(string); !strings.HasPrefix(fix, "answer the pending request in session repo-3 ") || !strings.HasSuffix(fix, "`delegient task wait repo-orchestrator:t2`") {
+		t.Fatalf("fix = %q; want it to name worker repo-3, then `delegient task wait repo-orchestrator:t2`", fix)
 	}
 }
 
@@ -1330,7 +1330,7 @@ func TestTaskStartAcceptedWithoutTurnIDSaysCheckBeforeResending(t *testing.T) {
 	}
 	res := decodeTaskResult(t, out)
 	if res["taskId"] != "" || !strings.Contains(res["reason"].(string), "may still run") ||
-		res["fix"] != "check `ao session history repo-orchestrator` before starting the task again, so it does not run twice" {
+		res["fix"] != "check `delegient session history repo-orchestrator` before starting the task again, so it does not run twice" {
 		t.Fatalf("result = %v", res)
 	}
 }
@@ -1382,7 +1382,7 @@ func TestTaskStartWaitRetriesATransientReadFailure(t *testing.T) {
 	}
 }
 
-// `ao task wait` keeps polling through a transient read failure, but a
+// `delegient task wait` keeps polling through a transient read failure, but a
 // permanent lookup error (unknown session) still ends it at once.
 func TestTaskWaitTransientVersusPermanentReadFailures(t *testing.T) {
 	d := newTaskDaemon(t)
@@ -1432,7 +1432,7 @@ func TestTaskWaitFailedFinalReadSaysCheckFirst(t *testing.T) {
 	}
 	res := decodeTaskResult(t, out)
 	if res["taskId"] != "repo-orchestrator:t2" || !strings.Contains(res["reason"].(string), "final status read failed") || !strings.Contains(res["reason"].(string), "(TEMPORARY)") || !strings.Contains(res["reason"].(string), "do not start it again") ||
-		res["fix"] != "check `ao task status repo-orchestrator:t2` before doing anything else" {
+		res["fix"] != "check `delegient task status repo-orchestrator:t2` before doing anything else" {
 		t.Fatalf("result = %v", res)
 	}
 }
@@ -1476,7 +1476,7 @@ func TestTaskStartLostReplyThenAPIErrorKeepsTheRecoveryHandle(t *testing.T) {
 	}
 	res := decodeTaskResult(t, out)
 	if !strings.Contains(res["reason"].(string), "could not confirm that the worker started (client request id ao-task-") ||
-		res["fix"] != "check `ao session ls` before starting the task again, so it does not run twice" {
+		res["fix"] != "check `delegient session ls` before starting the task again, so it does not run twice" {
 		t.Fatalf("result = %v", res)
 	}
 }
@@ -1638,7 +1638,7 @@ func TestTaskUnsupportedAgentFixMatchesThePath(t *testing.T) {
 	d.set("POST /api/v1/agents/claude-code/probe", 200, `{"agent":{"id":"claude-code"},"supported":false,"installed":false}`)
 	// Orchestrator path, project worker agent unsupported: name that setting.
 	out, _, _ := executeCLI(t, fakeClockDeps(), "task", "start", "fix calc", "--project", "repo", "--json")
-	if fix := decodeTaskResult(t, out)["fix"].(string); !strings.Contains(fix, "ao project set-config repo --worker-agent <agent>") {
+	if fix := decodeTaskResult(t, out)["fix"].(string); !strings.Contains(fix, "delegient project set-config repo --worker-agent <agent>") {
 		t.Fatalf("orchestrator path fix = %q", fix)
 	}
 	// Worker path with --agent: fix the flag.
@@ -2073,7 +2073,7 @@ func TestTaskUnsupportedOrchestratorAgentFixSaysReplaceIt(t *testing.T) {
 	d.set("POST /api/v1/orchestrators", 201, `{"orchestrator":{"id":"repo-orchestrator","projectId":"repo"}}`)
 	d.set("GET /api/v1/sessions/repo-orchestrator", 200, `{"session":{"id":"repo-orchestrator","harness":"claude-code","mode":"chat","provisionState":"ready","activity":{"state":"active"}}}`)
 	out, _, _ := executeCLI(t, fakeClockDeps(), "task", "start", "fix calc", "--project", "repo", "--json")
-	if fix := decodeTaskResult(t, out)["fix"].(string); !strings.Contains(fix, "applies to new orchestrators only") || !strings.Contains(fix, "ao session kill repo-orchestrator") {
+	if fix := decodeTaskResult(t, out)["fix"].(string); !strings.Contains(fix, "applies to new orchestrators only") || !strings.Contains(fix, "delegient session kill repo-orchestrator") {
 		t.Fatalf("fix = %q", fix)
 	}
 }
@@ -2155,7 +2155,7 @@ func TestTaskStatusTerminalTurnStoppedWithoutReplyNeedsAPerson(t *testing.T) {
 			}
 			reason, _ := res["reason"].(string)
 			fix, _ := res["fix"].(string)
-			if !strings.Contains(reason, "do not start it again") || !strings.Contains(fix, "ao session get repo-2") {
+			if !strings.Contains(reason, "do not start it again") || !strings.Contains(fix, "delegient session get repo-2") {
 				t.Fatalf("reason = %q, fix = %q", reason, fix)
 			}
 		})
@@ -2219,7 +2219,7 @@ func TestTaskStatusTerminalNoReplyTurnFollowedByLaterWork(t *testing.T) {
 			}
 			reason, _ := res["reason"].(string)
 			fix, _ := res["fix"].(string)
-			if !strings.Contains(reason, "do not start it again") || !strings.Contains(fix, "ao session get "+tc.session) {
+			if !strings.Contains(reason, "do not start it again") || !strings.Contains(fix, "delegient session get "+tc.session) {
 				t.Fatalf("reason = %q, fix = %q", reason, fix)
 			}
 		})
@@ -2310,7 +2310,7 @@ func TestTaskStatusWorkerStoppedWithoutReplyKeepsItsRecovery(t *testing.T) {
 	reason, _ := res["reason"].(string)
 	fix, _ := res["fix"].(string)
 	if res["status"] != "needs_input" || !strings.Contains(reason, "worker repo-3: the agent stopped without replying") || strings.Contains(fix, "answer the pending request") ||
-		!strings.Contains(fix, "ao session get repo-3") || !strings.Contains(fix, "ao task status repo-orchestrator:t2") {
+		!strings.Contains(fix, "delegient session get repo-3") || !strings.Contains(fix, "delegient task status repo-orchestrator:t2") {
 		t.Fatalf("result = %v", res)
 	}
 
@@ -2380,7 +2380,7 @@ func TestSelectTerminalTaskTurnPrefersTheBriefsOwnTurn(t *testing.T) {
 	if got := selectTerminalTaskTurn(turns(cut(longOurs), longOurs), idFor(longOurs), since); got != 0 {
 		t.Fatalf("shortened then complete record of the same brief: turn = %d, want 0", got)
 	}
-	// A brief just under the recorder's cap: sent with the `ao send` header
+	// A brief just under the recorder's cap: sent with the `delegient send` header
 	// it is shortened, typed later without it it is complete. The first
 	// submission is the task's turn.
 	near := strings.Repeat("n", maxHookInteractionLen-4)
@@ -2433,7 +2433,7 @@ func TestTaskStatusApprovalAndStoppedWorkersEachKeepTheirInstructions(t *testing
 				!strings.Contains(reason, "worker repo-4: the agent stopped without replying") {
 				t.Fatalf("reason = %q", reason)
 			}
-			if !strings.Contains(fix, "answer the pending request in session repo-3") || !strings.Contains(fix, "for worker repo-4, check the session with `ao session get repo-4`") {
+			if !strings.Contains(fix, "answer the pending request in session repo-3") || !strings.Contains(fix, "for worker repo-4, check the session with `delegient session get repo-4`") {
 				t.Fatalf("fix = %q", fix)
 			}
 		})
@@ -2457,7 +2457,7 @@ func TestTaskStatusSeveralWorkersAskingAreAllNamedInTheFix(t *testing.T) {
 		t.Fatalf("exit = %d (%v), want 3", ExitCode(err), err)
 	}
 	fix, _ := decodeTaskResult(t, out)["fix"].(string)
-	if !strings.Contains(fix, "repo-3") || !strings.Contains(fix, "repo-4") || !strings.Contains(fix, "ao task wait repo-orchestrator:t2") {
+	if !strings.Contains(fix, "repo-3") || !strings.Contains(fix, "repo-4") || !strings.Contains(fix, "delegient task wait repo-orchestrator:t2") {
 		t.Fatalf("fix = %q, want both sessions named before the wait", fix)
 	}
 }

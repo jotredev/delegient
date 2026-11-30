@@ -32,7 +32,7 @@ func TestChatHandoffTurnsCreditEachProviderAndKeepRequestsSentThroughAO(t *testi
 	messages := []domain.ConversationMessage{
 		message(1, "t1", domain.MessageRoleUser, domain.MessageOriginHuman, "typed in the app"),
 		message(2, "t1", domain.MessageRoleAssistant, domain.MessageOriginProvider, "codex answered"),
-		message(4, "t2", domain.MessageRoleUser, domain.MessageOriginAutomation, "sent with ao send"),
+		message(4, "t2", domain.MessageRoleUser, domain.MessageOriginAutomation, "sent with delegient send"),
 		message(5, "t2", domain.MessageRoleAssistant, domain.MessageOriginProvider, "claude answered"),
 		message(6, "t3", domain.MessageRoleUser, domain.MessageOriginDaemon, "review batch from the daemon"),
 		message(7, "t3", domain.MessageRoleAssistant, domain.MessageOriginProvider, "claude handled the review"),
@@ -50,7 +50,7 @@ func TestChatHandoffTurnsCreditEachProviderAndKeepRequestsSentThroughAO(t *testi
 	got := chatHandoffTurns(turns, messages, activities)
 	want := []domain.HandoffTurn{
 		{UserRequest: "typed in the app", AgentResponse: "codex answered", Harness: domain.HarnessCodex},
-		{UserRequest: "sent with ao send", AgentResponse: "claude answered", Harness: domain.HarnessClaudeCode},
+		{UserRequest: "sent with delegient send", AgentResponse: "claude answered", Harness: domain.HarnessClaudeCode},
 		{UserRequest: "typed after the second switch", AgentResponse: "kimchi answered", Harness: domain.HarnessKimchi},
 		{UserRequest: "an edited message", AgentResponse: "kimchi answered the edit", Harness: domain.HarnessKimchi},
 	}

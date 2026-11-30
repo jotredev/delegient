@@ -335,13 +335,13 @@ type cleanupCandidateStore interface {
 // sessions whose workspace cleanup is unrecorded or unfinished. It finishes
 // only what needs no decision from the user:
 //
-//   - a cleanup AO already accepted (kill or `ao session cleanup` recorded it
+//   - a cleanup AO already accepted (kill or `delegient session cleanup` recorded it
 //     pending) that the daemon stopped before finishing, and
 //   - sessions with nothing left on disk to remove, whose stale git
 //     registration (if any) it prunes before recording the release.
 //
 // A worktree still on disk with no accepted cleanup is left for
-// `ao session cleanup`: this pass never deletes one on AO's own initiative.
+// `delegient session cleanup`: this pass never deletes one on AO's own initiative.
 // Sessions holding restore markers or workspace-project rows are left alone.
 func (m *Manager) ReconcileWorkspaceCleanup(ctx context.Context) error {
 	lister, ok := m.store.(cleanupCandidateStore)
@@ -440,7 +440,7 @@ var (
 )
 
 // CleanupRefusedError is a delete whose cleanup-first step left the worktree
-// in place, with the same code and reason `ao session cleanup` reports.
+// in place, with the same code and reason `delegient session cleanup` reports.
 type CleanupRefusedError struct {
 	Code   domain.CleanupSkipCode
 	Reason string
@@ -457,7 +457,7 @@ type terminatedSessionDeleter interface {
 // DeleteSession permanently removes a terminated session's record once its
 // workspace is released (or it never had one), along with its AO-owned files.
 // With cleanup, a worktree still on disk is first cleaned up the way
-// `ao session cleanup` does it, never forced. The delete holds the session's
+// `delegient session cleanup` does it, never forced. The delete holds the session's
 // operation guard, so a restore cannot run between the checks and the delete.
 // Branches and PRs are not touched, and the store keeps the session's spend in
 // the agent account usage totals.

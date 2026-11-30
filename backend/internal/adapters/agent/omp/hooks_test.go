@@ -30,7 +30,7 @@ func TestManagedExtensionEmitsOMPLifecycleHooksAndIgnoresHookFailures(t *testing
 	source := strings.Replace(ompActivityExtensionSource(), "const HOOK_TIMEOUT_MS = 1_250;", "const HOOK_TIMEOUT_MS = 10_000;", 1)
 	modulePath := writeExecutableOMPExtension(t, fixtureDir, source)
 	capturePath := filepath.Join(fixtureDir, "calls.jsonl")
-	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "ao"), `#!/bin/sh
+	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "delegient"), `#!/bin/sh
 {
   printf '%s\n' "$1"
   printf '%s\n' "$2"
@@ -144,7 +144,7 @@ func TestManagedExtensionIgnoresInheritedChildContexts(t *testing.T) {
 	fixtureDir := t.TempDir()
 	modulePath := writeExecutableOMPExtension(t, fixtureDir, ompActivityExtensionSource())
 	capturePath := filepath.Join(fixtureDir, "child-calls")
-	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "ao"), "#!/bin/sh\nprintf 'called\\n' >> \"$DELEGIENT_TEST_CAPTURE\"\n", 0o755)
+	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "delegient"), "#!/bin/sh\nprintf 'called\\n' >> \"$DELEGIENT_TEST_CAPTURE\"\n", 0o755)
 	harnessPath := filepath.Join(fixtureDir, "child-harness.mjs")
 	writeOMPFixtureFile(t, harnessPath, `import { pathToFileURL } from "node:url";
 const handlers = new Map();
@@ -191,7 +191,7 @@ func TestManagedExtensionIgnoresHookTimeout(t *testing.T) {
 
 	fixtureDir := t.TempDir()
 	modulePath := writeExecutableOMPExtension(t, fixtureDir, ompActivityExtensionSource())
-	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "ao"), "#!/bin/sh\nexec sleep 5\n", 0o755)
+	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "delegient"), "#!/bin/sh\nexec sleep 5\n", 0o755)
 	harnessPath := filepath.Join(fixtureDir, "timeout-harness.mjs")
 	writeOMPFixtureFile(t, harnessPath, `import { pathToFileURL } from "node:url";
 const handlers = new Map();

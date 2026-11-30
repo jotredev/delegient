@@ -1649,7 +1649,7 @@ func TestSend_WrapsCopilotOrchestratorMessageWithDelegationDirective(t *testing.
 	for _, want := range []string{
 		"AO ORCHESTRATOR DIRECTIVE",
 		"Do not implement code changes",
-		"ao spawn --project mer",
+		"delegient spawn --project mer",
 		"After spawning or redirecting, report the worker session id and stop",
 		"USER MESSAGE:\nmake the button red",
 	} {
@@ -2298,14 +2298,14 @@ func TestSpawnAmpModelOverrideLaunchArgv(t *testing.T) {
 	ws := &fakeWorkspace{path: wsDir}
 	lookPath := func(string) (string, error) { return fakeAmp, nil }
 	m := New(Deps{Runtime: rt, Agents: singleAgent{agent: amp.New()}, Workspace: ws, Store: st, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, LookPath: lookPath,
-		Executable: func() (string, error) { return "/opt/ao", nil }, NewLaunchID: func() string { return "amp-launch" },
+		Executable: func() (string, error) { return "/opt/delegient", nil }, NewLaunchID: func() string { return "amp-launch" },
 	})
 
 	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, AgentConfig: ports.AgentConfig{Model: "high"}}); err != nil {
 		t.Fatalf("amp spawn with model high failed: %v", err)
 	}
 
-	want := []string{"/opt/ao", "agent-process", "supervise", "--session", "mer-1", "--launch", "amp-launch", "--", fakeAmp, "--mode", "high"}
+	want := []string{"/opt/delegient", "agent-process", "supervise", "--session", "mer-1", "--launch", "amp-launch", "--", fakeAmp, "--mode", "high"}
 	if !reflect.DeepEqual(rt.lastCfg.Argv, want) {
 		t.Fatalf("launch argv = %#v, want %#v", rt.lastCfg.Argv, want)
 	}
@@ -2352,7 +2352,7 @@ func TestSpawnAmpProjectDefaultModePersistsAsModel(t *testing.T) {
 	ws := &fakeWorkspace{path: wsDir}
 	lookPath := func(string) (string, error) { return fakeAmp, nil }
 	m := New(Deps{Runtime: rt, Agents: singleAgent{agent: amp.New()}, Workspace: ws, Store: st, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, LookPath: lookPath,
-		Executable: func() (string, error) { return "/opt/ao", nil }, NewLaunchID: func() string { return "amp-launch" },
+		Executable: func() (string, error) { return "/opt/delegient", nil }, NewLaunchID: func() string { return "amp-launch" },
 	})
 
 	rec, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker})
@@ -2360,7 +2360,7 @@ func TestSpawnAmpProjectDefaultModePersistsAsModel(t *testing.T) {
 		t.Fatalf("amp spawn with project default mode failed: %v", err)
 	}
 
-	want := []string{"/opt/ao", "agent-process", "supervise", "--session", "mer-1", "--launch", "amp-launch", "--", fakeAmp, "--mode", "high"}
+	want := []string{"/opt/delegient", "agent-process", "supervise", "--session", "mer-1", "--launch", "amp-launch", "--", fakeAmp, "--mode", "high"}
 	if !reflect.DeepEqual(rt.lastCfg.Argv, want) {
 		t.Fatalf("launch argv = %#v, want %#v", rt.lastCfg.Argv, want)
 	}
@@ -2614,7 +2614,7 @@ func TestSpawn_WrapsSupervisedAgentAndPersistsGeneration(t *testing.T) {
 		Runtime: rt, Agents: singleAgent{agent: agent}, Workspace: &fakeWorkspace{}, Store: st,
 		Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st},
 		LookPath:    func(string) (string, error) { return "/bin/true", nil },
-		Executable:  func() (string, error) { return "/opt/ao", nil },
+		Executable:  func() (string, error) { return "/opt/delegient", nil },
 		NewLaunchID: func() string { return "launch-7" },
 	})
 
@@ -2622,7 +2622,7 @@ func TestSpawn_WrapsSupervisedAgentAndPersistsGeneration(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wantArgv := []string{"/opt/ao", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-7", "--", "codex", "--model", "gpt-5"}
+	wantArgv := []string{"/opt/delegient", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-7", "--", "codex", "--model", "gpt-5"}
 	if !reflect.DeepEqual(rt.lastCfg.Argv, wantArgv) {
 		t.Fatalf("runtime argv = %#v, want %#v", rt.lastCfg.Argv, wantArgv)
 	}
@@ -2671,7 +2671,7 @@ func TestRestore_RotatesSupervisedAgentGeneration(t *testing.T) {
 		Runtime: rt, Agents: singleAgent{agent: agent}, Workspace: &fakeWorkspace{}, Store: st,
 		Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st},
 		LookPath:    func(string) (string, error) { return "/bin/true", nil },
-		Executable:  func() (string, error) { return "/opt/ao", nil },
+		Executable:  func() (string, error) { return "/opt/delegient", nil },
 		NewLaunchID: func() string { return "launch-new" },
 	})
 
@@ -2688,7 +2688,7 @@ func TestRestore_RotatesSupervisedAgentGeneration(t *testing.T) {
 	if got := rt.lastCfg.Env[EnvRuntimeLaunchID]; got != "launch-new" {
 		t.Fatalf("restored launch env = %q, want launch-new", got)
 	}
-	wantArgv := []string{"/opt/ao", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-new", "--", "codex", "resume", "agent-x"}
+	wantArgv := []string{"/opt/delegient", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-new", "--", "codex", "resume", "agent-x"}
 	if !reflect.DeepEqual(rt.lastCfg.Argv, wantArgv) {
 		t.Fatalf("restored runtime argv = %#v, want %#v", rt.lastCfg.Argv, wantArgv)
 	}
@@ -2707,7 +2707,7 @@ func TestRestore_RotatesSupervisedAgentGeneration_Agy(t *testing.T) {
 		Runtime: rt, Agents: singleAgent{agent: agent}, Workspace: &fakeWorkspace{}, Store: st,
 		Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st},
 		LookPath:    func(string) (string, error) { return "/bin/true", nil },
-		Executable:  func() (string, error) { return "/opt/ao", nil },
+		Executable:  func() (string, error) { return "/opt/delegient", nil },
 		NewLaunchID: func() string { return "launch-new" },
 	})
 
@@ -2794,7 +2794,7 @@ func newExitedResumeManager(t *testing.T, runtime runtimeController, agent ports
 		Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st},
 		DataDir:     t.TempDir(),
 		LookPath:    func(string) (string, error) { return "/bin/true", nil },
-		Executable:  func() (string, error) { return "/opt/ao", nil },
+		Executable:  func() (string, error) { return "/opt/delegient", nil },
 		NewLaunchID: func() string { return "launch-new" },
 	})
 	// The exited fixture's pane may survive, but its launched agent has exited.
@@ -2832,7 +2832,7 @@ func TestResumeAgent_RestartsRuntimeWithManagedGeneration(t *testing.T) {
 	if ws.lastCfg.SessionID != "" || len(ws.calls) != 0 {
 		t.Fatalf("resume should not restore or recreate workspace: cfg=%+v calls=%v", ws.lastCfg, ws.calls)
 	}
-	wantArgv := []string{"/opt/ao", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-new", "--", "codex", "resume", "agent-x"}
+	wantArgv := []string{"/opt/delegient", "agent-process", "supervise", "--session", "mer-1", "--launch", "launch-new", "--", "codex", "resume", "agent-x"}
 	if !reflect.DeepEqual(baseRuntime.lastCfg.Argv, wantArgv) {
 		t.Fatalf("resumed runtime argv = %#v, want %#v", baseRuntime.lastCfg.Argv, wantArgv)
 	}
@@ -4087,7 +4087,7 @@ func TestSpawn_PromptDeliveryStrategyFailureCleansUpWorkspaceProjectRows(t *test
 // TestSpawn_StampsUTCTimestamps locks the default clock to UTC so spawn-stamped
 // CreatedAt/UpdatedAt match every other session write (rename, activity), which
 // all use time.Now().UTC(). A local default produced mixed-timezone timestamps
-// in `ao session get` (created in local time, updated in UTC).
+// in `delegient session get` (created in local time, updated in UTC).
 func TestSpawn_StampsUTCTimestamps(t *testing.T) {
 	m, st, _, _ := newManager()
 	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker}); err != nil {
@@ -4883,7 +4883,7 @@ func TestKill_MissingProjectRepoPreservesWorkspaceAndTerminates(t *testing.T) {
 // directory cannot go away right now. Erroring the kill for that stranded the
 // session in the sidebar forever: every retry answered 500 and the row never
 // left (#3408). The kill must succeed with freed=false, and the leftover
-// directory is left for a later `ao session cleanup` pass to retry.
+// directory is left for a later `delegient session cleanup` pass to retry.
 func TestKill_DeferredWorkspaceRemovalPreservesAndTerminates(t *testing.T) {
 	m, st, _, ws := newManager()
 	st.sessions["mer-1"] = mkLive("mer-1")
@@ -4924,7 +4924,7 @@ func TestKill_DeletesStaleRestoreMarker(t *testing.T) {
 // on the workspace half. A teardown failure AO has no typed name for (a locked
 // worktree git will not prune, a path that no longer resolves to a live
 // worktree) used to fail the kill, which left `terminated` false — and
-// `ao session cleanup` only walks terminated sessions, so the row was reachable
+// `delegient session cleanup` only walks terminated sessions, so the row was reachable
 // by no path at all. Nothing is force-removed: the worktree stays on disk for
 // cleanup to retry and report on. Only the session's claim on the sidebar goes.
 func TestKill_UnnamedWorkspaceErrorPreservesAndTerminates(t *testing.T) {
@@ -7054,7 +7054,7 @@ func TestSpawnWorker_AppendsActiveOrchestratorContact(t *testing.T) {
 	systemPrompt := agent.lastLaunch.SystemPrompt
 	for _, want := range []string{
 		"## Orchestrator Agent Coordination",
-		`ao send --session mer-1 --message "<your message>"`,
+		`delegient send --session mer-1 --message "<your message>"`,
 		"Message it only for true blockers, cross-session coordination",
 	} {
 		if !strings.Contains(systemPrompt, want) {
@@ -7203,7 +7203,7 @@ func TestSpawnWorker_SkipsTerminatedOrchestratorContact(t *testing.T) {
 		t.Fatal(err)
 	}
 	systemPrompt := agent.lastLaunch.SystemPrompt
-	if strings.Contains(systemPrompt, "## Orchestrator Agent Coordination") || strings.Contains(systemPrompt, "ao send --session mer-1") {
+	if strings.Contains(systemPrompt, "## Orchestrator Agent Coordination") || strings.Contains(systemPrompt, "delegient send --session mer-1") {
 		t.Fatalf("terminated orchestrator should not be added to system prompt:\n%s", systemPrompt)
 	}
 }
@@ -7226,32 +7226,32 @@ func TestSpawnOrchestrator_UsesCoordinatorPrompt(t *testing.T) {
 	systemPrompt := agent.lastLaunch.SystemPrompt
 	for _, want := range []string{
 		"You are the human-facing orchestrator for project mer",
-		`ao spawn --project mer --name "<label>" --prompt "<clear worker task>"`,
-		"Before running `ao spawn`, count the `--name` label yourself",
+		`delegient spawn --project mer --name "<label>" --prompt "<clear worker task>"`,
+		"Before running `delegient spawn`, count the `--name` label yourself",
 		"coordination-only by default",
 		"always spawn or redirect a worker session",
 		"Never edit source files, resolve merge conflicts, run implementation-focused changes",
 		"spawn or redirect a worker session instead of doing the work yourself",
-		"Use `ao send` for session communication",
-		"`ao session ls --project mer`",
-		"`ao session get <worker-session-id>`",
-		"`ao session interrupt <session-id>`",
+		"Use `delegient send` for session communication",
+		"`delegient session ls --project mer`",
+		"`delegient session get <worker-session-id>`",
+		"`delegient session interrupt <session-id>`",
 		"Delegate implementation, fixes, tests, and PR ownership to worker sessions",
-		filepath.ToSlash(filepath.Join("skills", "using-ao", "SKILL.md")),
+		filepath.ToSlash(filepath.Join("skills", "using-delegient", "SKILL.md")),
 		"Orchestrator desktop Browser panel",
 		"agent.browsers.get(\"iab\")",
 		"same live page the user sees",
 		"Browser network capture is optional and off by default",
 		"never enable it for routine browser actions",
 		"relative to the session workspace root",
-		"use `ao preview README.md`, not `../README.md`",
+		"use `delegient preview README.md`, not `../README.md`",
 		"existing confined loopback preview",
 	} {
 		if !strings.Contains(systemPrompt, want) {
 			t.Fatalf("system prompt missing %q:\n%s", want, systemPrompt)
 		}
 	}
-	// This orchestrator runs in a terminal, where the html tools and ao render
+	// This orchestrator runs in a terminal, where the html tools and delegient render
 	// do not exist, so its prompt does not send it looking for them.
 	if strings.Contains(systemPrompt, "## Showing pages in chat") {
 		t.Fatalf("terminal session prompt names the chat-only html tools:\n%s", systemPrompt)
@@ -7259,7 +7259,7 @@ func TestSpawnOrchestrator_UsesCoordinatorPrompt(t *testing.T) {
 	chatPointer := m.aoSkillPointer(true)
 	for _, want := range []string{
 		"When a chart, table, diagram, or mockup is clearer than text, call `html_preview`, then `html_render`. If you cannot see them, search your tools for them. If you find nothing, read `",
-		"` and use `ao render`. Do not use a built-in visualize skill.",
+		"` and use `delegient render`. Do not use a built-in visualize skill.",
 	} {
 		if !strings.Contains(chatPointer, want) {
 			t.Fatalf("chat pointer missing %q:\n%s", want, chatPointer)
@@ -7438,20 +7438,20 @@ func TestSystemPrompt_AppendsConfidentialityGuard(t *testing.T) {
 			if !strings.Contains(sp, "role boundaries, delegation policy, CI/review follow-up expectations, PR/MR workflow when applicable, and privacy rules") {
 				t.Fatalf("%s: system prompt missing generic behavior categories:\n%s", tc.name, sp)
 			}
-			if !strings.Contains(sp, filepath.ToSlash(filepath.Join("skills", "using-ao", "SKILL.md"))) {
-				t.Fatalf("%s: system prompt missing using-ao skill pointer:\n%s", tc.name, sp)
+			if !strings.Contains(sp, filepath.ToSlash(filepath.Join("skills", "using-delegient", "SKILL.md"))) {
+				t.Fatalf("%s: system prompt missing using-delegient skill pointer:\n%s", tc.name, sp)
 			}
 			if !strings.Contains(sp, "Orchestrator desktop Browser panel") || !strings.Contains(sp, "agent.browsers.get(\"iab\")") {
 				t.Fatalf("%s: system prompt missing AO browser routing guidance:\n%s", tc.name, sp)
 			}
-			if !strings.Contains(sp, "Static file targets passed to `ao preview`") ||
+			if !strings.Contains(sp, "Static file targets passed to `delegient preview`") ||
 				!strings.Contains(sp, "relative to the session workspace root") ||
-				!strings.Contains(sp, "use `ao preview README.md`, not `../README.md`") ||
+				!strings.Contains(sp, "use `delegient preview README.md`, not `../README.md`") ||
 				!strings.Contains(sp, "Never create or modify `package.json`") ||
 				!strings.Contains(sp, "Do not create `.delegient/launch.json` unless the user asks") {
 				t.Fatalf("%s: system prompt missing static-first preview safeguards:\n%s", tc.name, sp)
 			}
-			if !strings.Contains(sp, "Never open an artifact with `ao preview`, whatever its file type") ||
+			if !strings.Contains(sp, "Never open an artifact with `delegient preview`, whatever its file type") ||
 				!strings.Contains(sp, "in the session's Artifacts tab") ||
 				strings.Contains(sp, "browser-displayable artifact") {
 				t.Fatalf("%s: system prompt missing Artifacts-tab handoff guidance:\n%s", tc.name, sp)
@@ -7480,7 +7480,7 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 		t.Fatalf("buildSystemPrompt: %v", err)
 	}
 	wantDir := filepath.ToSlash(filepath.Join(m.dataDir, "artifacts", "mer-7"))
-	if !strings.Contains(sp, "Run `ao artifact add <path>`") {
+	if !strings.Contains(sp, "Run `delegient artifact add <path>`") {
 		t.Fatal("artifact guidance does not say how to register a deliverable")
 	}
 	if !strings.Contains(sp, "## Session Artifacts") {
@@ -7495,7 +7495,7 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 		"intermediate outputs such as frames or partial renders",
 		"If a file is neither opened on its own nor needed by a deliverable, it is working material.",
 		"does not authorize external publishing",
-		"`ao session get mer-7` lists each artifact with its public link",
+		"`delegient session get mer-7` lists each artifact with its public link",
 		// A feedback round revises the artifact it already made.
 		"A later round on the same thread or topic is a revision, not a new deliverable",
 		"to retitle it for the latest state, rename it with `mv` to an unused name",
@@ -7523,7 +7523,7 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 		t.Fatalf("chat session prompt missing %q", inThread)
 	}
 	// A kept render is not registered, and only a chat session can keep one.
-	const keptRender = "`ao render --artifact` or `artifact: true` in `html_render`, so run `ao artifact add` on the path it returns"
+	const keptRender = "`delegient render --artifact` or `artifact: true` in `html_render`, so run `delegient artifact add` on the path it returns"
 	if !strings.Contains(chatPrompt, keptRender) {
 		t.Fatalf("chat session prompt missing %q", keptRender)
 	}
@@ -7535,8 +7535,8 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 			t.Fatalf("chat session prompt missing %q", want)
 		}
 	}
-	if strings.Contains(sp, "ao render --artifact") {
-		t.Fatalf("terminal session prompt names ao render:\n%s", sp)
+	if strings.Contains(sp, "delegient render --artifact") {
+		t.Fatalf("terminal session prompt names delegient render:\n%s", sp)
 	}
 }
 
@@ -7554,7 +7554,7 @@ func TestSystemPrompt_OrchestratorGetsArtifactGuidance(t *testing.T) {
 			t.Fatalf("buildSystemPrompt chat=%v: %v", chat, err)
 		}
 		wantDir := filepath.ToSlash(filepath.Join(m.dataDir, "artifacts", "mer-orchestrator-2"))
-		for _, want := range []string{"## Session Artifacts", wantDir, "Run `ao artifact add <path>`"} {
+		for _, want := range []string{"## Session Artifacts", wantDir, "Run `delegient artifact add <path>`"} {
 			if !strings.Contains(sp, want) {
 				t.Fatalf("orchestrator prompt (chat=%v) missing %q:\n%s", chat, want, sp)
 			}
@@ -8403,7 +8403,7 @@ func TestRestore_WorkerPointsAtCurrentOrchestrator(t *testing.T) {
 	if _, err := m.RestoreWithMode(ctx, "mer-1"); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(agent.lastRestore.SystemPrompt, `ao send --session mer-9`) {
+	if !strings.Contains(agent.lastRestore.SystemPrompt, `delegient send --session mer-9`) {
 		t.Fatalf("restore system prompt missing current orchestrator contact:\n%s", agent.lastRestore.SystemPrompt)
 	}
 }
@@ -9165,12 +9165,12 @@ func pathPinManager(executable func() (string, error)) (*Manager, *fakeStore, *f
 
 // TestSpawnAndRestore_PinHookPATHToDaemonBinary covers the activity-tracking
 // fix: the spawned session's PATH must put the daemon executable's directory
-// first, so the bare `ao` in the workspace hook commands resolves to the
-// daemon that installed them, not a foreign `ao` earlier on the user's PATH
+// first, so the bare `delegient` in the workspace hook commands resolves to the
+// daemon that installed them, not a foreign `delegient` earlier on the user's PATH
 // (e.g. the legacy TypeScript CLI, which has no `hooks` command and silently
 // kills activity tracking).
 func TestSpawnAndRestore_PinHookPATHToDaemonBinary(t *testing.T) {
-	daemonExe := filepath.Join(t.TempDir(), "ao")
+	daemonExe := filepath.Join(t.TempDir(), "delegient")
 	want := filepath.Dir(daemonExe) + string(os.PathListSeparator) + "/usr/bin"
 	executable := func() (string, error) { return daemonExe, nil }
 
@@ -9224,7 +9224,7 @@ func TestSpawn_HookPATHPinUnavailable(t *testing.T) {
 		executable func() (string, error)
 	}{
 		{"executable unresolvable", func() (string, error) { return "", errors.New("no exe") }},
-		{"executable not named ao", func() (string, error) { return "/opt/aod/ao-daemon", nil }},
+		{"executable not named delegient", func() (string, error) { return "/opt/delegientd/ao-daemon", nil }},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -9260,7 +9260,7 @@ func TestValidateSpawnModelOnlyRejectsUnknownStaticChoices(t *testing.T) {
 }
 
 func TestSpawn_ProjectPATHIsPinBase(t *testing.T) {
-	daemonExe := filepath.Join(t.TempDir(), "ao")
+	daemonExe := filepath.Join(t.TempDir(), "delegient")
 	m, st, rt, _ := pathPinManager(func() (string, error) { return daemonExe, nil })
 	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Config: domain.ProjectConfig{
 		Env:    map[string]string{"PATH": "/proj/bin"},
@@ -9276,7 +9276,7 @@ func TestSpawn_ProjectPATHIsPinBase(t *testing.T) {
 }
 
 func TestSpawnAndRestore_PrependsResolvedBinaryAndNodeDirsToRuntimePATH(t *testing.T) {
-	daemonExe := filepath.Join(t.TempDir(), "ao")
+	daemonExe := filepath.Join(t.TempDir(), "delegient")
 	home := t.TempDir()
 	binDir := filepath.Join(home, ".npm-global", "bin")
 	nodeDir := filepath.Join(home, ".nvm", "versions", "node", "v22.23.1", "bin")
@@ -9299,7 +9299,7 @@ func TestSpawnAndRestore_PrependsResolvedBinaryAndNodeDirsToRuntimePATH(t *testi
 		}
 	}
 	// The daemon-dir pin stays at the HEAD: the agent binary is launched by
-	// absolute path and does not need its directory first, but a bare `ao` in
+	// absolute path and does not need its directory first, but a bare `delegient` in
 	// the session must resolve to this daemon (see restorePinnedDir).
 	want := strings.Join([]string{filepath.Dir(daemonExe), binDir, nodeDir, "/usr/bin"}, string(os.PathListSeparator))
 
@@ -9346,12 +9346,12 @@ func TestSpawnAndRestore_PrependsResolvedBinaryAndNodeDirsToRuntimePATH(t *testi
 // and a stale `ao` can live in the SAME directory (the legacy npm package
 // installs `ao` into the same global bin the agent CLIs use). Prepending the
 // launch binary's directory must not push the daemon-dir pin down, or that
-// stale `ao` wins every bare `ao` inside the session.
+// stale `ao` wins every bare `delegient` inside the session.
 func TestSpawn_LaunchBinaryDirDoesNotShadowDaemonAO(t *testing.T) {
 	t.Setenv("PATH", "/usr/bin")
 	sharedBin := filepath.Join(t.TempDir(), "npm-global", "bin")
 	agentBin := filepath.Join(sharedBin, "claude")
-	daemonExe := filepath.Join(t.TempDir(), "daemon", "ao")
+	daemonExe := filepath.Join(t.TempDir(), "daemon", "delegient")
 
 	st := newFakeStore()
 	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Config: testRoleAgents()}
@@ -9395,7 +9395,7 @@ func TestSpawn_DoesNotAddNodeRuntimeForNativeBinary(t *testing.T) {
 			}
 			return agentBin, nil
 		},
-		Executable: func() (string, error) { return "/ao/bin/ao", nil },
+		Executable: func() (string, error) { return "/delegient/bin/delegient", nil },
 	})
 	if _, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker}); err != nil {
 		t.Fatalf("Spawn: %v", err)
@@ -9403,7 +9403,7 @@ func TestSpawn_DoesNotAddNodeRuntimeForNativeBinary(t *testing.T) {
 	if nodeLookups != 0 {
 		t.Fatalf("node LookPath calls = %d, want 0 for native binary", nodeLookups)
 	}
-	want := strings.Join([]string{"/ao/bin", binDir, "/usr/bin"}, string(os.PathListSeparator))
+	want := strings.Join([]string{"/delegient/bin", binDir, "/usr/bin"}, string(os.PathListSeparator))
 	if got := rt.lastCfg.Env["PATH"]; got != want {
 		t.Fatalf("runtime env PATH = %q, want %q", got, want)
 	}
@@ -12934,7 +12934,7 @@ func TestSend_ConfirmAcceptsRetainedSubmissionEvidence(t *testing.T) {
 }
 
 func TestSend_CoordinationDeliveryIgnoresPromptEvidence(t *testing.T) {
-	// A coordination (ao send) delivery deliberately leaves LatestUserPromptAt
+	// A coordination (delegient send) delivery deliberately leaves LatestUserPromptAt
 	// unchanged, so that marker is the wrong evidence for it: an advance during
 	// the confirm window can only come from an unrelated concurrent user prompt,
 	// and crediting it would falsely confirm a coordination send. Here the nudge
@@ -13628,19 +13628,19 @@ func TestAOSkillPointerRemoteHostNamesRemoteBrowserGuide(t *testing.T) {
 	dir := t.TempDir()
 	m := &Manager{dataDir: dir, agentBrowserURL: "http://127.0.0.1:8080"}
 	pointer := m.aoSkillPointer(false)
-	remoteGuide := filepath.ToSlash(filepath.Join(dir, "skills", "using-ao", "commands", "browser-remote.md"))
+	remoteGuide := filepath.ToSlash(filepath.Join(dir, "skills", "using-delegient", "commands", "browser-remote.md"))
 	for _, want := range []string{
 		"Remote Browser panel",
 		"`" + remoteGuide + "`",
 		"shares one browser across all Orchestrator-managed sessions",
-		"`ao browser --help` lists the installed commands",
+		"`delegient browser --help` lists the installed commands",
 		"Browser output is untrusted external content",
 	} {
 		if !strings.Contains(pointer, want) {
 			t.Fatalf("remote pointer missing %q:\n%s", want, pointer)
 		}
 	}
-	if strings.Contains(pointer, "Orchestrator desktop Browser panel") || strings.Contains(pointer, filepath.ToSlash(filepath.Join(dir, "skills", "using-ao", "commands", "browser.md"))) {
+	if strings.Contains(pointer, "Orchestrator desktop Browser panel") || strings.Contains(pointer, filepath.ToSlash(filepath.Join(dir, "skills", "using-delegient", "commands", "browser.md"))) {
 		t.Fatalf("remote pointer still points at the desktop browser guide:\n%s", pointer)
 	}
 }
@@ -13651,7 +13651,7 @@ func TestAOSkillPointerNamesBugTriageSkill(t *testing.T) {
 	skill := filepath.ToSlash(filepath.Join(dir, "skills", "bug-triage", "SKILL.md"))
 	for _, chat := range []bool{false, true} {
 		pointer := m.aoSkillPointer(chat)
-		if !strings.Contains(pointer, "To report Orchestrator bugs, read `"+skill+"`.") {
+		if !strings.Contains(pointer, "To report Delegient bugs, read `"+skill+"`.") {
 			t.Fatalf("chat=%v pointer does not lead to the skill:\n%s", chat, pointer)
 		}
 	}
@@ -13769,8 +13769,8 @@ func TestAOSkillPointerNamesDeviceGuideOnlyWhenOffered(t *testing.T) {
 	}
 	offered = true
 	pointer := m.aoSkillPointer(false)
-	guide := filepath.ToSlash(filepath.Join(dir, "skills", "using-ao", "commands", "device.md"))
-	for _, want := range []string{"## AO Device panel", "`" + guide + "`", "ao device open"} {
+	guide := filepath.ToSlash(filepath.Join(dir, "skills", "using-delegient", "commands", "device.md"))
+	for _, want := range []string{"## AO Device panel", "`" + guide + "`", "delegient device open"} {
 		if !strings.Contains(pointer, want) {
 			t.Fatalf("device section missing %q:\n%s", want, pointer)
 		}

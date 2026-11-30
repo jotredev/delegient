@@ -97,35 +97,35 @@ func TestReviewCommandAppliesFinalReadOnlyAgentPermissions(t *testing.T) {
 		"git log --oneline",
 		"git show HEAD",
 		"git status --short",
-		"ao review post-github",
+		"delegient review post-github",
 		"printf '%s' '" + encoded + "'",
 		"base64 --decode",
 		"base64 -D",
 		"printf '%s' '{ \"reviews\": [] }'",
-		"ao review submit --session ao-1 --run run-1 --verdict approved --body -",
+		"delegient review submit --session ao-1 --run run-1 --verdict approved --body -",
 	} {
 		if permissionEffect(agent.Permissions, "shell", command) != "allow" {
 			t.Errorf("allowed shell command %q was denied", command)
 		}
 	}
-	for _, command := range []string{"printf '%s' '{}' > README.md", "gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' > f", "gh api --method PUT repos/o/r/pulls/1/merge", "gh api -fbody=x repos/o/r/issues/1/comments", "gh api repos/o/r/issues/1/comments -Fbody=x", "gh api repos/o/r/pulls/1 --method=PUT", "gh api repos/o/r/pulls/1; gh pr merge 1", "gh api graphql", "gh api -XPUT repos/o/r/pulls/1/merge", "gh api repos/o/r/issues/1/comments -f body=x", "printf x | gh api --method PUT repos/o/r/pulls/1/merge --input -", "git diff --output=x.txt HEAD", "git show HEAD > README.md", "gh api repos/o/r/pulls/1 > README.md", "gh api repos/o/r/pulls/1 >README.md", "git diff HEAD >README.md", "git log | tee f", "git show HEAD; rm -rf x", "ao review submit --run r > f", "printf x | ao review submit --reviews - > f", "printf x | gh api --method POST repos/o/r/pulls/1/reviews --input - > f", "git show --output=x HEAD", "git push origin main", "rm -rf /", "gh pr merge 1", "ao session kill worker-1",
+	for _, command := range []string{"printf '%s' '{}' > README.md", "gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' > f", "gh api --method PUT repos/o/r/pulls/1/merge", "gh api -fbody=x repos/o/r/issues/1/comments", "gh api repos/o/r/issues/1/comments -Fbody=x", "gh api repos/o/r/pulls/1 --method=PUT", "gh api repos/o/r/pulls/1; gh pr merge 1", "gh api graphql", "gh api -XPUT repos/o/r/pulls/1/merge", "gh api repos/o/r/issues/1/comments -f body=x", "printf x | gh api --method PUT repos/o/r/pulls/1/merge --input -", "git diff --output=x.txt HEAD", "git show HEAD > README.md", "gh api repos/o/r/pulls/1 > README.md", "gh api repos/o/r/pulls/1 >README.md", "git diff HEAD >README.md", "git log | tee f", "git show HEAD; rm -rf x", "delegient review submit --run r > f", "printf x | delegient review submit --reviews - > f", "printf x | gh api --method POST repos/o/r/pulls/1/reviews --input - > f", "git show --output=x HEAD", "git push origin main", "rm -rf /", "gh pr merge 1", "delegient session kill worker-1",
 		"gh api --method POST repos/o/r/pulls/1/reviews --input -",
 		"gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id'",
-		"ao review post-github --extra",
+		"delegient review post-github --extra",
 		"gh api --method POST repos/o/r/pulls/1 --preview sample/reviews --input - --jq '.id'",
 		"gh api --method POST repos/o/r/pulls/1/extra/path/reviews --input - --jq '.id'",
 
-		"ao review submit --run run-1",
-		"ao review submit --session ao-1 --reviews -",
+		"delegient review submit --run run-1",
+		"delegient review submit --session ao-1 --reviews -",
 		"gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' <<'DELEGIENT_REVIEW_EOF'\n{ \"event\": \"COMMENT\", \"body\": \"it's a > b; c | d & $(e) `f` < g\" }\nDELEGIENT_REVIEW_EOF",
-		"ao review submit --session ao-1 --run run-1 --verdict changes_requested --review-id 42 --body - <<'DELEGIENT_REVIEW_EOF'\n## Review\nThe worker's check doesn't run; a > b.\nDELEGIENT_REVIEW_EOF",
+		"delegient review submit --session ao-1 --run run-1 --verdict changes_requested --review-id 42 --body - <<'DELEGIENT_REVIEW_EOF'\n## Review\nThe worker's check doesn't run; a > b.\nDELEGIENT_REVIEW_EOF",
 
-		"ao review submit --session ao-1 --run run-1 --verdict approved --body - > f <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF",
-		"ao review submit --session ao-1 --run run-1 --verdict approved --body - < f <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF",
+		"delegient review submit --session ao-1 --run run-1 --verdict approved --body - > f <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF",
+		"delegient review submit --session ao-1 --run run-1 --verdict approved --body - < f <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF",
 		"gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id' >f <<'DELEGIENT_REVIEW_EOF'\n{}\nDELEGIENT_REVIEW_EOF",
 		"gh api --method PUT repos/o/r/pulls/1/merge --input - <<'DELEGIENT_REVIEW_EOF'\n{}\nDELEGIENT_REVIEW_EOF",
-		"ao review submit --session ao-1 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\nmore text\nDELEGIENT_REVIEW_EOF",
-		"ao review submit --session ao-1 --body - <<EOF\nok\nEOF",
+		"delegient review submit --session ao-1 --run run-1 --verdict approved --body - <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF\nmore text\nDELEGIENT_REVIEW_EOF",
+		"delegient review submit --session ao-1 --body - <<EOF\nok\nEOF",
 		"git log <<'DELEGIENT_REVIEW_EOF'\nok\nDELEGIENT_REVIEW_EOF",
 	} {
 		if permissionEffect(agent.Permissions, "shell", command) != "deny" {

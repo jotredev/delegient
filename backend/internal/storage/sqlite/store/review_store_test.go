@@ -1091,7 +1091,7 @@ func TestReviewNoticeChatDeliveryReadsTheTurn(t *testing.T) {
 		t.Fatalf("failed relay: state=%q failure=%q started=%v found=%v err=%v", state, failure, started, found, err)
 	}
 	// A provider ID must prevent replay even when the start timestamp is absent.
-	db, err := sql.Open("sqlite", filepath.Join(dataDir, "ao.db"))
+	db, err := sql.Open("sqlite", filepath.Join(dataDir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

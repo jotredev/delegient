@@ -99,7 +99,7 @@ type steerChannel struct{ dir string }
 // steerSocketPath matches the socket the steering extension opens: one per Pi
 // process, and pi-acp runs one process per AO session.
 func steerSocketPath(dir string) string {
-	return filepath.Join(dir, "ao-steer.sock")
+	return filepath.Join(dir, "delegient-steer.sock")
 }
 
 // Ready reports whether the extension is listening. It connects rather than

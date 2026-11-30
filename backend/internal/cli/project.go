@@ -307,7 +307,7 @@ func newProjectAddCommand(ctx *commandContext) *cobra.Command {
 			// branch. With an origin remote the daemon still resolves one from
 			// the live remote at spawn; without one, nothing can.
 			if res.Project.DefaultBranch == "auto" && res.Project.Repo == "" {
-				_, err := fmt.Fprintf(cmd.ErrOrStderr(), "warning: this repository has no origin remote and no default branch could be resolved, so sessions may fail to start; set one with `ao project set-config %s --default-branch <branch>`\n", res.Project.ID)
+				_, err := fmt.Fprintf(cmd.ErrOrStderr(), "warning: this repository has no origin remote and no default branch could be resolved, so sessions may fail to start; set one with `delegient project set-config %s --default-branch <branch>`\n", res.Project.ID)
 				return err
 			}
 			return nil
@@ -577,7 +577,7 @@ func writeProjectList(cmd *cobra.Command, projects []projectSummary) error {
 		if _, err := fmt.Fprintln(out, "No projects registered."); err != nil {
 			return err
 		}
-		_, err := fmt.Fprintln(out, "Run `ao project add --path <path>` to register one.")
+		_, err := fmt.Fprintln(out, "Run `delegient project add --path <path>` to register one.")
 		return err
 	}
 

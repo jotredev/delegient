@@ -2,11 +2,11 @@
 -- Session search keeps its full-text index in its own file, search.db
 -- (storage/sqlite/search_db.go). SQLite allows one writer per database file,
 -- and every write the daemon makes (chat streaming, session state) goes
--- through ao.db's, so an index in ao.db would make those wait. The index is
+-- through delegient.db's, so an index in delegient.db would make those wait. The index is
 -- derived data: the indexer builds it in search.db from the sessions, and it
 -- is READ-ONLY toward session data.
 --
--- ao.db holds only what a session delete must record in its own transaction,
+-- delegient.db holds only what a session delete must record in its own transaction,
 -- and the token that ties a search.db to this database.
 
 -- +goose StatementBegin
@@ -25,7 +25,7 @@ END;
 -- +goose StatementEnd
 -- +goose StatementBegin
 -- The token search.db records as the database it indexes. A search.db beside
--- a different ao.db (a restored or swapped database) holds another token and
+-- a different delegient.db (a restored or swapped database) holds another token and
 -- is cleared and rebuilt, instead of describing sessions that do not exist.
 CREATE TABLE session_search_owner (
     id    INTEGER PRIMARY KEY CHECK (id = 1),

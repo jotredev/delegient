@@ -161,7 +161,7 @@ func TestResolveCloudflaredPrefersOurManagedCopyOverSystem(t *testing.T) {
 	got := ResolveCloudflared(lookupFor("", "/home/u/.delegient/bin/cloudflared", "/usr/local/bin/cloudflared",
 		map[string]CloudflaredVersion{
 			"/home/u/.delegient/bin/cloudflared": {2026, 7, 2},
-			"/usr/local/bin/cloudflared":  {2026, 7, 2},
+			"/usr/local/bin/cloudflared":         {2026, 7, 2},
 		}))
 
 	if got.Path != "/home/u/.delegient/bin/cloudflared" || got.Source != CloudflaredManaged {

@@ -43,8 +43,8 @@ func TestHostExecutable(t *testing.T) {
 		ext = ".exe"
 	}
 	dir := t.TempDir()
-	exe := filepath.Join(dir, "ao"+ext)
-	helper := filepath.Join(dir, "ao-chat-host"+ext)
+	exe := filepath.Join(dir, "delegient"+ext)
+	helper := filepath.Join(dir, "delegient-chat-host"+ext)
 	args := []string{"chat-host", "session", "/data", "/workspace", "--", "provider"}
 	check := func(wantExe string, wantArgs []string) {
 		t.Helper()

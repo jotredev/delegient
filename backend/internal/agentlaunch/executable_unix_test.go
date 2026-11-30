@@ -21,7 +21,7 @@ func TestUseStableExecutableKeepsDurableInstallsOnTheirOwnPath(t *testing.T) {
 	if got, err := Executable(); err != nil || got != self {
 		t.Fatalf("Executable() = %q, %v; want this process's own path %q", got, err, self)
 	}
-	if _, err := os.Lstat(filepath.Join(dataDir, "runtime", "ao-current")); !os.IsNotExist(err) {
+	if _, err := os.Lstat(filepath.Join(dataDir, "runtime", "delegient-current")); !os.IsNotExist(err) {
 		t.Fatalf("link directory created outside an AppImage (stat err %v)", err)
 	}
 }
@@ -32,11 +32,11 @@ func TestUseStableExecutableKeepsDurableInstallsOnTheirOwnPath(t *testing.T) {
 func TestUseStableExecutableFollowsTheAppImageMount(t *testing.T) {
 	t.Cleanup(func() { stableExecutable.Store(nil) })
 	dataDir := t.TempDir()
-	link := filepath.Join(dataDir, "runtime", "ao-current", "ao")
+	link := filepath.Join(dataDir, "runtime", "delegient-current", "delegient")
 	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Symlink("/tmp/.mount_OldRun/resources/daemon/ao", link); err != nil {
+	if err := os.Symlink("/tmp/.mount_OldRun/resources/daemon/delegient", link); err != nil {
 		t.Fatal(err)
 	}
 	appImage := func(key string) string { return map[string]string{"DELEGIENT_APPIMAGE": "/home/me/AO.AppImage"}[key] }

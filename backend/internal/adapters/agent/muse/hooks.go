@@ -16,7 +16,7 @@ import (
 
 const (
 	museManagedHooksEnvVar = "TBH_MANAGED_HOOKS_PATH"
-	museHookCommandPrefix  = "ao hooks muse "
+	museHookCommandPrefix  = "delegient hooks muse "
 	aoRunFileEnvVar        = "DELEGIENT_RUN_FILE"
 )
 
