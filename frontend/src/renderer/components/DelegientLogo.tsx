@@ -1,22 +1,26 @@
-// The Delegient mark (a woven "D"): static inline SVG that follows the text
-// colour (currentColor) and uses the app background for the halos at the
-// crossings, so it reads in both light and dark themes. Source of truth for
-// the shape: assets/ao-logo.svg (standalone copy used outside the renderer).
+// The Delegient mark: the robot conductor from the app icon, drawn as a
+// one-colour silhouette (helmet with visor and eyes, hand raising a baton).
+// It follows the text colour (currentColor), so it reads in light and dark
+// themes. Same shape as the menu bar icon (assets/trayIconTemplate*.png) and
+// the standalone copy in assets/ao-logo.svg.
 export function DelegientLogo({ className }: { className?: string }) {
 	return (
 		<svg
 			className={`inline-block shrink-0 text-foreground ${className ?? ""}`}
-			viewBox="0 0 96 96"
+			viewBox="0 0 20 20"
 			fill="currentColor"
 			aria-hidden="true"
 			focusable="false"
 		>
-			<rect x="18" y="14" width="48" height="14" rx="7" />
-			<rect x="18" y="68" width="48" height="14" rx="7" />
-			<path d="M77.21 23.43A30 30 0 0 1 88.53 38.73A6 6 0 0 1 77.12 42.44A18 18 0 0 0 70.32 33.26A6 6 0 0 1 77.21 23.43Z" />
-			<path d="M77.21 72.57A30 30 0 0 0 88.53 57.27A6 6 0 0 0 77.12 53.56A18 18 0 0 1 70.32 62.74A6 6 0 0 0 77.21 72.57Z" />
-			<rect x="26" y="14" width="12" height="68" rx="6" stroke="var(--background)" strokeWidth="4" paintOrder="stroke" />
-			<rect x="18" y="41" width="62" height="14" rx="7" stroke="var(--background)" strokeWidth="4" paintOrder="stroke" />
+			<path
+				fillRule="evenodd"
+				d="M5 11a6.5 6 0 1 0 13 0a6.5 6 0 1 0 -13 0Z M9.2 7.9h4.4a2.6 2.6 0 0 1 2.6 2.6v1a2.6 2.6 0 0 1 -2.6 2.6h-4.4a2.6 2.6 0 0 1 -2.6 -2.6v-1a2.6 2.6 0 0 1 2.6 -2.6Z"
+			/>
+			<rect x="16.6" y="8.8" width="2.4" height="4.4" rx="1" />
+			<circle cx="9.65" cy="10.95" r="1.25" />
+			<circle cx="13.15" cy="10.95" r="1.25" />
+			<circle cx="2" cy="10.8" r="1.4" />
+			<path d="M2 10.8L5.4 0.8" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" fill="none" />
 		</svg>
 	);
 }
