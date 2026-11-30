@@ -88,7 +88,7 @@ describe("TurnChangedFiles", () => {
 	});
 
 	it("shows the repository from the turn's file change when the diff reports only a basename", async () => {
-		const cwd = "/Users/me/.ao/data/worktrees/demo/demo-1";
+		const cwd = "/Users/me/.delegient/data/worktrees/demo/demo-1";
 		const path = `${cwd}/alpha/workspace-test.txt`;
 		const onOpenFile = vi.fn();
 		render(<TurnChangedFiles
@@ -134,7 +134,7 @@ describe("TurnChangedFiles", () => {
 						activityKind: "command",
 						status: "completed",
 						summary: "Ran command",
-						detail: { cwd: "/Users/me/.ao/dev/data/worktrees/demo/demo-1", command: "ls" },
+						detail: { cwd: "/Users/me/.delegient/dev/data/worktrees/demo/demo-1", command: "ls" },
 						createdAt: new Date().toISOString(),
 					},
 				]}
@@ -142,11 +142,11 @@ describe("TurnChangedFiles", () => {
 			/>,
 		);
 		await userEvent.click(screen.getByRole("button", { name: /Open notes\.txt in Files/ }));
-		expect(onOpenFile).toHaveBeenCalledWith("/Users/me/.ao/dev/data/worktrees/demo/demo-1/notes.txt");
+		expect(onOpenFile).toHaveBeenCalledWith("/Users/me/.delegient/dev/data/worktrees/demo/demo-1/notes.txt");
 	});
 
 	it("preserves duplicate-disambiguating suffixes for absolute turn diff paths", async () => {
-		const cwd = "/Users/me/.ao/dev/data/worktrees/demo/demo-1";
+		const cwd = "/Users/me/.delegient/dev/data/worktrees/demo/demo-1";
 		const onOpenFile = vi.fn();
 		render(
 			<TurnChangedFiles
@@ -180,7 +180,7 @@ describe("TurnChangedFiles", () => {
 
 	it("preserves an absolute turn diff path when no cwd activity was reported", async () => {
 		const onOpenFile = vi.fn();
-		const path = "/home/ao/.ao/data/worktrees/demo/demo-1/src/index.ts";
+		const path = "/home/ao/.delegient/data/worktrees/demo/demo-1/src/index.ts";
 		render(<TurnChangedFiles diff={diff({ files: [{ path, additions: 1, deletions: 0, status: "added" }] })} onOpenFile={onOpenFile} />);
 		await userEvent.click(screen.getByRole("button", { name: /Open src\/index\.ts in Files/ }));
 		expect(onOpenFile).toHaveBeenCalledWith(path);
@@ -212,7 +212,7 @@ describe("TurnChangedFiles", () => {
 						detail: {
 							files: [
 								{
-									path: "/Users/vaanyagoel/.ao/dev/data/worktrees/wexaai/wexaai-21/random_words_1.txt",
+									path: "/Users/vaanyagoel/.delegient/dev/data/worktrees/wexaai/wexaai-21/random_words_1.txt",
 									status: "added",
 									additions: 50,
 									deletions: 0,
@@ -226,7 +226,7 @@ describe("TurnChangedFiles", () => {
 		);
 		await user.hover(screen.getByText("random_words_1.txt"));
 		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"~/.ao/dev/data/worktrees/wexaai/wexaai-21/random_words_1.txt",
+			"~/.delegient/dev/data/worktrees/wexaai/wexaai-21/random_words_1.txt",
 		);
 	});
 
@@ -246,7 +246,7 @@ describe("TurnChangedFiles", () => {
 						activityKind: "command",
 						status: "completed",
 						summary: "Ran command",
-						detail: { cwd: "/Users/me/.ao/dev/data/worktrees/demo/demo-1", command: "ls" },
+						detail: { cwd: "/Users/me/.delegient/dev/data/worktrees/demo/demo-1", command: "ls" },
 						createdAt: new Date().toISOString(),
 					},
 				]}
@@ -254,7 +254,7 @@ describe("TurnChangedFiles", () => {
 		);
 		await user.hover(screen.getByText("notes.txt"));
 		expect(await screen.findByRole("tooltip")).toHaveTextContent(
-			"~/.ao/dev/data/worktrees/demo/demo-1/notes.txt",
+			"~/.delegient/dev/data/worktrees/demo/demo-1/notes.txt",
 		);
 	});
 
@@ -578,7 +578,7 @@ describe("ActivityRow command labels", () => {
 				activity={commandActivity(
 					{
 						command:
-							"sed -n '1,240p' ~/.ao/dev/data/skills/using-ao/SKILL.md && sed -n '1,240p' ~/.ao/dev/data/skills/other/SKILL.md",
+							"sed -n '1,240p' ~/.delegient/dev/data/skills/using-ao/SKILL.md && sed -n '1,240p' ~/.delegient/dev/data/skills/other/SKILL.md",
 						output: "skill contents",
 					},
 					"completed",
@@ -695,7 +695,7 @@ describe("TurnResults", () => {
 	});
 	afterEach(() => vi.unstubAllGlobals());
 
-	const root = "/Users/me/.ao/data/artifacts/session-1";
+	const root = "/Users/me/.delegient/data/artifacts/session-1";
 	const artifacts = [
 		{ kind: "markdown" as const, name: "guide.md", path: "guide.md", size: 10, updatedAt: "2026-11-10T10:00:00Z" },
 	];

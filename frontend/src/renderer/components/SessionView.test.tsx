@@ -4041,7 +4041,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "route-late.txt",
-					stagedPath: ".ao/attachments/route-late.txt",
+					stagedPath: ".delegient/attachments/route-late.txt",
 				},
 			]);
 			await pending;
@@ -4181,7 +4181,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "discard-late.txt",
-					stagedPath: ".ao/attachments/discard-late.txt",
+					stagedPath: ".delegient/attachments/discard-late.txt",
 				},
 			]);
 			await pending;
@@ -4250,7 +4250,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "after-confirmation.txt",
-					stagedPath: ".ao/attachments/after-confirmation.txt",
+					stagedPath: ".delegient/attachments/after-confirmation.txt",
 				},
 			]);
 			await pending;
@@ -4414,7 +4414,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "captured-through-outage.txt",
-					stagedPath: ".ao/attachments/captured-through-outage.txt",
+					stagedPath: ".delegient/attachments/captured-through-outage.txt",
 				},
 			]);
 			await pending;
@@ -4466,7 +4466,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "preserved-after-rejection.txt",
-					stagedPath: ".ao/attachments/preserved-after-rejection.txt",
+					stagedPath: ".delegient/attachments/preserved-after-rejection.txt",
 				},
 			]);
 			await pending;
@@ -4526,7 +4526,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "preserved-after-failure.txt",
-					stagedPath: ".ao/attachments/preserved-after-failure.txt",
+					stagedPath: ".delegient/attachments/preserved-after-failure.txt",
 				},
 			]);
 			await pending;
@@ -4603,7 +4603,7 @@ describe("SessionView", () => {
 					mimeType: "text/plain",
 					bytes: 8,
 					name: "mixed-late.txt",
-					stagedPath: ".ao/attachments/mixed-late.txt",
+					stagedPath: ".delegient/attachments/mixed-late.txt",
 				},
 			]);
 			await pending;

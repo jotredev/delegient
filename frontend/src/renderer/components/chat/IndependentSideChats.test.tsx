@@ -101,7 +101,7 @@ describe("side composer slash menu", () => {
 	it("shows ordered references in a removable compact summary", async () => {
 		const draft = {
 			...emptySideChatDraft(),
-			attachments: [{ id: "image", path: ".ao/attachments/shot.png", name: "shot.png", mimeType: "image/png", bytes: 4 }],
+			attachments: [{ id: "image", path: ".delegient/attachments/shot.png", name: "shot.png", mimeType: "image/png", bytes: 4 }],
 			references: [
 				{
 					id: "one",

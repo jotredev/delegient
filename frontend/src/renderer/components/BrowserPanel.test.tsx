@@ -1950,7 +1950,7 @@ describe("BrowserPanel", () => {
 
 	it("stages the captured snapshot and references it in the annotation message", async () => {
 		postMock
-			.mockResolvedValueOnce({ data: { paths: [".ao/attachments/browser-annotation.png"] } })
+			.mockResolvedValueOnce({ data: { paths: [".delegient/attachments/browser-annotation.png"] } })
 			.mockResolvedValueOnce({ data: {} });
 		hookState.navState = { ...hookState.navState, url: "http://localhost:5173/" };
 		render(
@@ -1973,7 +1973,7 @@ describe("BrowserPanel", () => {
 		});
 		const sendBody = postMock.mock.calls[1][1].body as { message: string; attachment?: unknown };
 		expect(sendBody.attachment).toBeUndefined();
-		expect(sendBody.message).toContain(".ao/attachments/browser-annotation.png");
+		expect(sendBody.message).toContain(".delegient/attachments/browser-annotation.png");
 	});
 
 	it("omits the attachment field when the payload has no snapshot", async () => {

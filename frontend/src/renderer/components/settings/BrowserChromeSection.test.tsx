@@ -17,9 +17,9 @@ function renderSection() {
 
 const base = {
 	extensionId: "eefgahhblbmjpccfcnpkhkadgcccnibg",
-	extensionPath: "/Users/me/.ao/data/browser-chrome/extension",
+	extensionPath: "/Users/me/.delegient/data/browser-chrome/extension",
 	extensionBundled: true,
-	hostPath: "/Users/me/.ao/data/browser-chrome/ao-browser-host",
+	hostPath: "/Users/me/.delegient/data/browser-chrome/ao-browser-host",
 };
 const notSetUp = { ...base, enabled: false, connected: false, channels: [{ name: "Google Chrome", available: true, registered: false, manifestPath: "/m" }] };
 const setUp = { ...base, enabled: true, connected: false, channels: [{ name: "Google Chrome", available: true, registered: true, manifestPath: "/m" }] };

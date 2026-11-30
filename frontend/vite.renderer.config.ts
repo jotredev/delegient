@@ -88,12 +88,12 @@ const DEV_BUILD_INFO = {
 // packaged CSP must allow the control-plane origin or every cloud terminal
 // stays on "Connecting…" forever in built apps. The runtime URL is a daemon
 // setting the build cannot read; list the baked defaults and fold in a
-// developer's AO_CLOUD_CONTROL_PLANE_URL override so a custom control plane
+// developer's DELEGIENT_CLOUD_CONTROL_PLANE_URL override so a custom control plane
 // keeps a working terminal in packaged builds too.
-// The hosted cloud control planes, plus AO_CLOUD_CONTROL_PLANE_URL when set.
+// The hosted cloud control planes, plus DELEGIENT_CLOUD_CONTROL_PLANE_URL when set.
 const CLOUD_CP_ORIGINS = (() => {
 	const origins = ["https://staging-api.aoagents.dev", "https://api.aoagents.dev"];
-	const override = process.env.AO_CLOUD_CONTROL_PLANE_URL?.trim();
+	const override = process.env.DELEGIENT_CLOUD_CONTROL_PLANE_URL?.trim();
 	if (!override) return origins;
 	let url: URL;
 	try {
@@ -268,11 +268,11 @@ export default defineConfig({
 	server: {
 		proxy: {
 			"/api": {
-				target: process.env.AO_DEV_API_TARGET ?? "http://127.0.0.1:3001",
+				target: process.env.DELEGIENT_DEV_API_TARGET ?? "http://127.0.0.1:3001",
 				changeOrigin: false,
 			},
 			"/mux": {
-				target: process.env.AO_DEV_API_TARGET ?? "http://127.0.0.1:3001",
+				target: process.env.DELEGIENT_DEV_API_TARGET ?? "http://127.0.0.1:3001",
 				changeOrigin: false,
 				ws: true,
 			},

@@ -93,7 +93,7 @@ let previewShellSeq = 0;
 // Cloud workspace shells are connection-scoped rather than daemon-owned. The
 // terminal itself is created (or found again) when its ticketed control-plane
 // WebSocket connects, so only the tab metadata is this renderer's to keep. It
-// is kept in browser storage, which lives under ~/.ao/electron, so a session's
+// is kept in browser storage, which lives under ~/.delegient/electron, so a session's
 // shell tabs come back after a restart as local ones do.
 const CLOUD_SHELLS_STORAGE_KEY = "ao.cloudShellTerminals";
 

@@ -7,7 +7,7 @@ describe("release source maps", () => {
 	});
 
 	it("emits hidden maps with the Sentry debug ID plugin for a published build", () => {
-		const config = sentrySourceMaps({ AO_PUBLISHED_BUILD: "1" });
+		const config = sentrySourceMaps({ DELEGIENT_PUBLISHED_BUILD: "1" });
 		expect(config.sourcemap).toBe("hidden");
 		expect(config.plugins.length).toBeGreaterThan(0);
 	});

@@ -16,7 +16,7 @@ import { onboardingFailureCause, onboardingSentryTarget, parseOnboardingFailureC
 import { cloudPlan, isPaidCloudPlan, type CloudPlan } from "../shared/cloud-plan";
 
 export function electronMainSentryDsn(version: string, isDev: boolean): string {
-	return process.env.AO_ELECTRON_SENTRY_DSN ?? (isPublishedSentryBuild(version, isDev) ? DEFAULT_ELECTRON_SENTRY_DSN : "");
+	return process.env.DELEGIENT_ELECTRON_SENTRY_DSN ?? (isPublishedSentryBuild(version, isDev) ? DEFAULT_ELECTRON_SENTRY_DSN : "");
 }
 
 // One install in ten sends non-fatal errors: sha256(install_id) read as a
@@ -329,7 +329,7 @@ function errorTypeOf(error: unknown): string {
 }
 
 export async function initMainSentry(version: string, dataDir: string, cacheRoot: string, isDev = false): Promise<DesktopTelemetryTransport> {
-	const appVersion = process.env.AO_TELEMETRY_APP_VERSION ?? version;
+	const appVersion = process.env.DELEGIENT_TELEMETRY_APP_VERSION ?? version;
 	const dsn = electronMainSentryDsn(appVersion, isDev);
 	if (!dsn) return { capture: () => undefined, closeAndDrain: async () => undefined, clearCache: async () => undefined };
 	const installId = await loadOrCreateTelemetryInstallId(dataDir);

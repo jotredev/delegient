@@ -53,12 +53,12 @@ describe("copyCloudArtifactsToFolder", () => {
 		return Object.assign(response, { arrayBuffer: buffered, blob: buffered, text: buffered, bytes: buffered });
 	}
 
-	it("copies the files under ~/.ao and replaces an earlier copy", async () => {
+	it("copies the files under ~/.delegient and replaces an earlier copy", async () => {
 		const { readFile, readdir } = await import("node:fs/promises");
 		const { join } = await import("node:path");
 		const { copyCloudArtifactsToFolder } = await import("./cloud-artifact-ipc");
 		const dir = await dataDir();
-		const env = { AO_DATA_DIR: dir };
+		const env = { DELEGIENT_DATA_DIR: dir };
 		const bodies: Record<string, string> = { [`${FILE_URL}&a`]: "# a", [`${FILE_URL}&b`]: "b" };
 		const source = { fetch: vi.fn(async (url: string) => streamedResponse(bodies[url])) };
 		const first = await copyCloudArtifactsToFolder(source, { sessionId: SESSION, files: [{ path: "a.md", url: `${FILE_URL}&a` }, { path: "old.txt", url: `${FILE_URL}&b` }] }, env);
@@ -74,7 +74,7 @@ describe("copyCloudArtifactsToFolder", () => {
 	it("downloads at most a few files at once", async () => {
 		const { readdir } = await import("node:fs/promises");
 		const { CLOUD_ARTIFACT_COPY_CONCURRENCY, cloudArtifactsFolder, copyCloudArtifactsToFolder } = await import("./cloud-artifact-ipc");
-		const env = { AO_DATA_DIR: await dataDir() };
+		const env = { DELEGIENT_DATA_DIR: await dataDir() };
 		let active = 0;
 		let peak = 0;
 		const source = {
@@ -98,7 +98,7 @@ describe("copyCloudArtifactsToFolder", () => {
 		const { join } = await import("node:path");
 		const { copyCloudArtifactsToFolder } = await import("./cloud-artifact-ipc");
 		const dir = await dataDir();
-		const env = { AO_DATA_DIR: dir };
+		const env = { DELEGIENT_DATA_DIR: dir };
 		const folder = await copyCloudArtifactsToFolder({ fetch: vi.fn(async () => streamedResponse("kept")) }, { sessionId: SESSION, files: [{ path: "a.md", url: FILE_URL }] }, env);
 		const failing = { fetch: vi.fn(async () => new Response("", { status: 403 })) };
 		await expect(copyCloudArtifactsToFolder(failing, { sessionId: SESSION, files: [{ path: "b.md", url: FILE_URL }] }, env)).rejects.toThrow("403");
@@ -112,7 +112,7 @@ describe("copyCloudArtifactsToFolder", () => {
 	it("lets two copies of one session finish one after the other", async () => {
 		const { readdir } = await import("node:fs/promises");
 		const { copyCloudArtifactsToFolder } = await import("./cloud-artifact-ipc");
-		const env = { AO_DATA_DIR: await dataDir() };
+		const env = { DELEGIENT_DATA_DIR: await dataDir() };
 		const source = { fetch: vi.fn(async () => streamedResponse("x")) };
 		const [first, second] = await Promise.all([
 			copyCloudArtifactsToFolder(source, { sessionId: SESSION, files: [{ path: "a.md", url: FILE_URL }] }, env),
@@ -125,7 +125,7 @@ describe("copyCloudArtifactsToFolder", () => {
 	it("refuses a path outside the folder and an invalid session", async () => {
 		const { copyCloudArtifactsToFolder } = await import("./cloud-artifact-ipc");
 		const source = { fetch: vi.fn(async () => new Response("x")) };
-		await expect(copyCloudArtifactsToFolder(source, { sessionId: SESSION, files: [{ path: "../escape", url: FILE_URL }] }, { AO_DATA_DIR: "/tmp/ao-x" })).rejects.toThrow("Invalid artifact path");
+		await expect(copyCloudArtifactsToFolder(source, { sessionId: SESSION, files: [{ path: "../escape", url: FILE_URL }] }, { DELEGIENT_DATA_DIR: "/tmp/ao-x" })).rejects.toThrow("Invalid artifact path");
 		await expect(copyCloudArtifactsToFolder(source, { sessionId: "../x", files: [] })).rejects.toThrow("Invalid session");
 		expect(source.fetch).not.toHaveBeenCalled();
 	});
@@ -156,7 +156,7 @@ describe("pruneCloudArtifactFolders", () => {
 		await age("not-ours", CLOUD_ARTIFACT_COPY_MAX_AGE_MS * 2);
 		await age("aaaaaaaa-2222-3333-4444-555555555555", CLOUD_ARTIFACT_COPY_MAX_AGE_MS * 2, true);
 
-		const removed = await pruneCloudArtifactFolders({ AO_DATA_DIR: dir }, now);
+		const removed = await pruneCloudArtifactFolders({ DELEGIENT_DATA_DIR: dir }, now);
 		expect(removed).toEqual([`.staging-${fresh}-abc`, stale]);
 		expect((await readdir(root)).sort()).toEqual([`.staging-${fresh}-new`, fresh, "aaaaaaaa-2222-3333-4444-555555555555", "not-ours"].sort());
 	});
@@ -166,7 +166,7 @@ describe("pruneCloudArtifactFolders", () => {
 		const { tmpdir } = await import("node:os");
 		const { join } = await import("node:path");
 		const { pruneCloudArtifactFolders } = await import("./cloud-artifact-ipc");
-		await expect(pruneCloudArtifactFolders({ AO_DATA_DIR: await mkdtemp(join(tmpdir(), "ao-empty-")) })).resolves.toEqual([]);
+		await expect(pruneCloudArtifactFolders({ DELEGIENT_DATA_DIR: await mkdtemp(join(tmpdir(), "ao-empty-")) })).resolves.toEqual([]);
 	});
 });
 
@@ -177,7 +177,7 @@ describe("cloudArtifact:openFolder in the browser", () => {
 		const { mkdtemp } = await import("node:fs/promises");
 		const { tmpdir } = await import("node:os");
 		const { join } = await import("node:path");
-		vi.stubEnv("AO_DATA_DIR", await mkdtemp(join(tmpdir(), "ao-cloud-browser-")));
+		vi.stubEnv("DELEGIENT_DATA_DIR", await mkdtemp(join(tmpdir(), "ao-cloud-browser-")));
 		const registered = new Map<string, (event: unknown, ...args: unknown[]) => unknown>();
 		const openInBrowser = vi.fn();
 		const openInFileManager = vi.fn();

@@ -23,7 +23,7 @@ import { providerAuthFlow } from "./provider-auth-flow";
 // persistLocalClaudeOAuthToken writes a captured Claude setup-token under the AO
 // data dir so local claude sessions can authenticate with the SAME credential
 // pushed to the cloud (read back by the daemon's claudecode adapter). Scoped to
-// ~/.ao, never the user's ~/.claude; 0600 file in a 0700 dir. This is not the
+// ~/.delegient, never the user's ~/.claude; 0600 file in a 0700 dir. This is not the
 // token chosen in AO's Claude login menu (harnesses/claude-code/setup-token):
 // that one outranks a native login, this one never does.
 async function persistLocalClaudeOAuthToken(dataDir: string, token: string): Promise<void> {
@@ -74,7 +74,7 @@ function isLoopbackRedirect(redirectUri: string): boolean {
 // A development build doesn't claim ao-app:// by default (see
 // registerCloudProtocol): owning it would take the scheme away from the
 // installed app. It signs in through a loopback callback server instead, the
-// standard desktop-OAuth pattern, with zero setup. AO_CLOUD_AUTH_REDIRECT
+// standard desktop-OAuth pattern, with zero setup. DELEGIENT_CLOUD_AUTH_REDIRECT
 // overrides every default (e.g. to point a packaged build at a staging bounce
 // page).
 //
@@ -92,7 +92,7 @@ export function resolveCloudAuthRedirect(
   isPackaged: boolean,
   clientId: string,
 ): string {
-  const override = env.AO_CLOUD_AUTH_REDIRECT?.trim();
+  const override = env.DELEGIENT_CLOUD_AUTH_REDIRECT?.trim();
   if (override) return override;
   if (!isPackaged) return LOOPBACK_REDIRECT_URI;
   return clientId === PRODUCTION_WORKOS_CLIENT_ID
@@ -215,10 +215,10 @@ export function withAuthMutation<T>(
 }
 
 /**
- * Where the Cloud sign-in is kept. An AO_DATA_DIR override gives that data
+ * Where the Cloud sign-in is kept. An DELEGIENT_DATA_DIR override gives that data
  * dir its own sign-in, as it gives it its own daemon data, so two instances
- * with different data dirs never share an account. Otherwise ~/.ao, or
- * ~/.ao/dev for a development build.
+ * with different data dirs never share an account. Otherwise ~/.delegient, or
+ * ~/.delegient/dev for a development build.
  */
 export function resolveCloudAuthDir(
   env: Record<string, string | undefined>,
@@ -226,9 +226,9 @@ export function resolveCloudAuthDir(
   launchWorkingDirectory: string,
   isPackaged: boolean,
 ): string {
-  const configured = env.AO_DATA_DIR?.trim();
+  const configured = env.DELEGIENT_DATA_DIR?.trim();
   if (configured) return path.resolve(launchWorkingDirectory, configured);
-  return isPackaged ? path.join(homeDir, ".ao") : path.join(homeDir, ".ao", "dev");
+  return isPackaged ? path.join(homeDir, ".delegient") : path.join(homeDir, ".delegient", "dev");
 }
 
 function storePath(dataDir: string): string {
@@ -969,7 +969,7 @@ export async function showCloudSignInFailure(error: unknown): Promise<void> {
 // next time it starts. Linux has no release (Electron's is a no-op there), and
 // a Linux dev build registers the installed app's own .desktop entry anyway.
 //
-// A development build pointed at a deep-link redirect (AO_CLOUD_AUTH_REDIRECT
+// A development build pointed at a deep-link redirect (DELEGIENT_CLOUD_AUTH_REDIRECT
 // set to a bounce page or ao-app://callback) does need the scheme. It claims it
 // for as long as it runs and gives it back when it quits.
 export function registerCloudProtocol(): void {

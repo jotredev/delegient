@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Build API: await buildRepairInstaller({ app, output, identity, keychainProfile,
- * unsignedForTesting: false, dataDir: process.env.AO_DATA_DIR }); returns output.
+ * unsignedForTesting: false, dataDir: process.env.DELEGIENT_DATA_DIR }); returns output.
  * Input must be the exact signed/stapled release .app. Never installs or launches AO.
  * The optional second argument injects command execution for unit tests only.
  */
@@ -72,7 +72,7 @@ export async function buildRepairInstaller(options, execute = run) {
   if (!output.endsWith(unsignedForTesting ? '.unsigned.pkg' : '.pkg') || (!unsignedForTesting && output.endsWith('.unsigned.pkg'))) throw new Error('Output must end in .pkg (or .unsigned.pkg for explicit unsigned testing)');
   if (path.basename(app) !== appName || !(await lstat(app)).isDirectory() || (await lstat(app)).isSymbolicLink()) throw new Error(`Input must be a real ${appName} directory`);
   try { await lstat(output); throw new Error('Output already exists'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
-  const base = path.resolve(options.dataDir || process.env.AO_DATA_DIR || path.join(homedir(), '.ao'));
+  const base = path.resolve(options.dataDir || process.env.DELEGIENT_DATA_DIR || path.join(homedir(), '.delegient'));
   await mkdir(base, { recursive: true });
   const work = await mkdtemp(path.join(base, 'repair-installer-'));
   try {

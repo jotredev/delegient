@@ -32,7 +32,7 @@ type Phase = "idle" | "submitting";
 const MIN_PASSWORD_LENGTH = 12;
 
 // Dev-only email/password sign-in against a loopback Docker control plane
-// running AO_CLOUD_LOCAL_AUTH. Mounted once (CloudOnboardingGate) and driven by
+// running DELEGIENT_CLOUD_LOCAL_AUTH. Mounted once (CloudOnboardingGate) and driven by
 // the shared store from the sidebar entry points. On success the main process
 // pushes the session over cloud:sessionChanged, so useCloudSession flips to
 // "authenticated" and this dialog simply closes.

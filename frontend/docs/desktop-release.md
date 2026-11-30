@@ -92,7 +92,7 @@ check the Grok setup skill, orchestrator.inc or other docs pages.
 
 ## Local lifecycle logs
 
-Two more local records sit in the same `logs/` directory (normally `~/.ao/logs`):
+Two more local records sit in the same `logs/` directory (normally `~/.delegient/logs`):
 
 - `desktop-lifecycle.jsonl`: Electron main's start (with the Linux cgroup and
   OOM score), quit sequence and process exit code, uncaught exceptions and
@@ -111,9 +111,9 @@ scalar facts; error text is scrubbed of URLs, credentials, long opaque tokens an
 long quoted strings, and the home directory is shown as `~`. Prompts and terminal
 output are never written. Nothing is uploaded.
 
-On Linux, `AO_DAEMON_SCOPE=systemd` (experimental) starts the daemon in its own
+On Linux, `DELEGIENT_DAEMON_SCOPE=systemd` (experimental) starts the daemon in its own
 transient user scope in `app-ao.slice`, so the daemon, tmux and agents leave the
-desktop app's scope. `AO_DAEMON_MEMORY_HIGH` / `AO_DAEMON_MEMORY_MAX` (systemd
+desktop app's scope. `DELEGIENT_DAEMON_MEMORY_HIGH` / `DELEGIENT_DAEMON_MEMORY_MAX` (systemd
 values such as `12G` or `80%`) limit that scope. Without a reachable systemd user
 manager (Flatpak, containers, non-systemd distros) it raises the daemon's
 `oom_score_adj` to 300 instead, which agents inherit. The probe uses the same
@@ -124,7 +124,7 @@ it is ready, AO stops using the scope for that run and retries once with the
 ## Local updater diagnostics
 
 AO writes updater decisions to `logs/updater.jsonl` beside `staged-update.json`
-(normally `~/.ao/logs/updater.jsonl`, using the configured run-file directory).
+(normally `~/.delegient/logs/updater.jsonl`, using the configured run-file directory).
 These local records survive relaunches even when a packaged GUI
 launch discards stdout/stderr. They are not sent through renderer telemetry.
 The log retains one rotated file, `updater.jsonl.1`, with each file capped at
@@ -225,7 +225,7 @@ node public/frontend/scripts/build-mac-repair-installer.mjs \
   --app '/path/to/Agent Orchestrator.app' \
   --output '/path/to/dist/Agent.Orchestrator-repair-arm64.pkg' \
   --identity "$APPLE_INSTALLER_SIGNING_IDENTITY" \
-  --keychain-profile AO_REPAIR_NOTARY
+  --keychain-profile DELEGIENT_REPAIR_NOTARY
 ```
 
 The builder refuses an existing output file. It verifies the input, copied app

@@ -315,12 +315,12 @@ describe("Orchestrator CLI", () => {
 
 	it("knows a spawn by `ao spawn` in a command's place, not by the words anywhere", () => {
 		expect(runsAOSpawn("ao spawn --project market-place --name 'snapshot'")).toBe(true);
-		expect(runsAOSpawn("cd /repo && AO_DEBUG=1 ao spawn --name 'snapshot'")).toBe(true);
-		expect(runsAOSpawn("'/Users/me/.ao/bin/ao' spawn --name 'snapshot'")).toBe(true);
+		expect(runsAOSpawn("cd /repo && DELEGIENT_DEBUG=1 ao spawn --name 'snapshot'")).toBe(true);
+		expect(runsAOSpawn("'/Users/me/.delegient/bin/ao' spawn --name 'snapshot'")).toBe(true);
 		expect(runsAOSpawn("\"/opt/ao tools/ao\" spawn")).toBe(true);
 		expect(runsAOSpawn("bash -lc 'ao spawn --name snapshot'")).toBe(true);
 		expect(runsAOSpawn("bash -lc 'cd /repo\nao spawn --name snapshot'")).toBe(true);
-		expect(runsAOSpawn("zsh -lc \"cd /repo\nexport AO_DEBUG=1\nao spawn --name 'snapshot'\"")).toBe(true);
+		expect(runsAOSpawn("zsh -lc \"cd /repo\nexport DELEGIENT_DEBUG=1\nao spawn --name 'snapshot'\"")).toBe(true);
 		expect(runsAOSpawn("bash -lc 'cd /repo\ngrep -rn \"ao spawn\" docs/'")).toBe(false);
 		expect(runsAOSpawn("grep -rn 'ao spawn' docs/")).toBe(false);
 		expect(runsAOSpawn("echo \"run ao spawn later\"")).toBe(false);
@@ -335,11 +335,11 @@ describe("Orchestrator CLI", () => {
 	});
 
 	it("treats reading Orchestrator's guides and ao --help as plumbing", () => {
-		const guide = "/Users/me/.ao/data/skills/using-ao/commands/preview.md";
+		const guide = "/Users/me/.delegient/data/skills/using-ao/commands/preview.md";
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide}` } }))).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `sed -n 1,80p ${guide}` } }))).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: "ao browser --help" } }))).toBe(true);
-		expect(isOrchestratorPlumbing(toolActivity("Read", "read", { file_path: "/Users/me/.ao/data/skills/using-ao/SKILL.md" }))).toBe(true);
+		expect(isOrchestratorPlumbing(toolActivity("Read", "read", { file_path: "/Users/me/.delegient/data/skills/using-ao/SKILL.md" }))).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide} README.md` } }))).toBe(false);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide} notes` } }))).toBe(false);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide} | cat > guide-copy.md` } }))).toBe(false);

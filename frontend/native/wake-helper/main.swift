@@ -8,7 +8,7 @@ import Darwin
 
 let protocolVersion = 5
 let home = FileManager.default.homeDirectoryForCurrentUser
-let directory = home.appendingPathComponent(".ao/data/wake")
+let directory = home.appendingPathComponent(".delegient/data/wake")
 let leasesDirectory = directory.appendingPathComponent("leases")
 let journalURL = directory.appendingPathComponent("journal.json")
 let statusURL = directory.appendingPathComponent("status.json")

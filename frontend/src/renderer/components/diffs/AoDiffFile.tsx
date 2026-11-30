@@ -13,7 +13,7 @@ import { useAskInChat } from "../../lib/chat-context-bus";
 import { fileReferenceSource } from "../../lib/file-reference-source";
 import { useUiStore } from "../../stores/ui-store";
 import { FileAnnotationComposer, LineFeedbackButtonControl, RetryButton, type FileAnnotationModel } from "../WorkspaceDiffView";
-import { AO_PIERRE_SURFACE_CSS, PIERRE_HIGHLIGHTER } from "./pierreTheme";
+import { DELEGIENT_PIERRE_SURFACE_CSS, PIERRE_HIGHLIGHTER } from "./pierreTheme";
 import { SelectionAskButton } from "./SelectionAskButton";
 import { endsAtLastHunk, hydratedCopy, patchIdentity } from "./trailingContext";
 import { codeReference, useCodeSelection } from "./useCodeSelection";
@@ -215,7 +215,7 @@ export function AoDiffFile({
 					themeType: resolvedTheme,
 					tokenizeMaxLength: 200_000,
 					tokenizeMaxLineLength: 2_000,
-					unsafeCSS: AO_PIERRE_SURFACE_CSS + extraCSS,
+					unsafeCSS: DELEGIENT_PIERRE_SURFACE_CSS + extraCSS,
 				}}
 				renderAnnotation={(line) => {
 					const target = activeTargets.find((open) => open.line === line.lineNumber && (open.side === "old" ? "deletions" : "additions") === line.side);

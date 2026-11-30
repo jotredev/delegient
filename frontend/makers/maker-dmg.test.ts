@@ -195,7 +195,7 @@ describe("sealDmg", () => {
 	});
 
 	it("throws when notary credentials are present but a signing identity is not", async () => {
-		await expect(sealDmg(dmg, { AO_NOTARY_PROFILE: "ao" })).rejects.toThrow(/no signing identity/);
+		await expect(sealDmg(dmg, { DELEGIENT_NOTARY_PROFILE: "ao" })).rejects.toThrow(/no signing identity/);
 		expect(commands).toEqual([]);
 	});
 
@@ -209,7 +209,7 @@ describe("sealDmg", () => {
 	it("signs, notarizes with a keychain profile, and staples", async () => {
 		const sealed = await sealDmg(dmg, {
 			APPLE_SIGNING_IDENTITY: "Developer ID Application: Someone (TEAMID)",
-			AO_NOTARY_PROFILE: "ao",
+			DELEGIENT_NOTARY_PROFILE: "ao",
 		});
 
 		// The return value gates postMake's verify step: only a sealed dmg can pass
@@ -245,13 +245,13 @@ describe("sealDmg", () => {
 	});
 
 	it("falls back to the keychain identity prefix when only CSC_LINK is set", async () => {
-		await sealDmg(dmg, { CSC_LINK: "base64p12", AO_NOTARY_PROFILE: "ao" });
+		await sealDmg(dmg, { CSC_LINK: "base64p12", DELEGIENT_NOTARY_PROFILE: "ao" });
 		expect(commands[0][1]).toEqual(["--sign", "Developer ID Application", "--timestamp", "--force", dmg]);
 	});
 
 	it("fails the build when signing fails and credentials were present", async () => {
 		nextError = new Error("codesign: no identity found");
-		await expect(sealDmg(dmg, { APPLE_SIGNING_IDENTITY: "id", AO_NOTARY_PROFILE: "ao" })).rejects.toThrow(
+		await expect(sealDmg(dmg, { APPLE_SIGNING_IDENTITY: "id", DELEGIENT_NOTARY_PROFILE: "ao" })).rejects.toThrow(
 			/no identity found/,
 		);
 	});

@@ -331,7 +331,7 @@ function shellQuote(value) {
 }
 
 function run(command, args, options = {}) {
-	const capture = options.capture || process.env.AO_VERBOSE_NATIVE_BUILD !== "1";
+	const capture = options.capture || process.env.DELEGIENT_VERBOSE_NATIVE_BUILD !== "1";
 	const result = spawnSync(command, args, {
 		cwd: options.cwd,
 		env: options.env,

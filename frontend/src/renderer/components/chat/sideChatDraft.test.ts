@@ -46,7 +46,7 @@ describe("launch-scoped side draft", () => {
 });
 
 describe("sideDeliveryHoldsPath", () => {
-	const sent = { id: "sent", path: ".ao/attachments/attachment-sent01.txt", name: "sent.txt", mimeType: "text/plain", bytes: 3 };
+	const sent = { id: "sent", path: ".delegient/attachments/attachment-sent01.txt", name: "sent.txt", mimeType: "text/plain", bytes: 3 };
 	const receipt = (): SideDeliveryReceipt => ({
 		clientMessageId: "m1",
 		request: { clientMessageId: "m1", text: "see file" },
@@ -64,7 +64,7 @@ describe("sideDeliveryHoldsPath", () => {
 
 	it("does not hold other files or a missing draft", () => {
 		const draft = { ...emptySideChatDraft(), pendingDelivery: receipt() };
-		expect(sideDeliveryHoldsPath(draft, ".ao/attachments/attachment-other01.txt")).toBe(false);
+		expect(sideDeliveryHoldsPath(draft, ".delegient/attachments/attachment-other01.txt")).toBe(false);
 		expect(sideDeliveryHoldsPath(undefined, sent.path)).toBe(false);
 	});
 });

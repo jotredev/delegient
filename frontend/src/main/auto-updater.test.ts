@@ -4997,15 +4997,15 @@ describe("staged install rejection", () => {
 // and the macOS update-hop e2e job silently stopped being runnable, which is
 // how #4254 reached users with no update-hop coverage at all.
 describe("e2e staging sentinel", () => {
-  const originalSentinel = process.env.AO_E2E_UPDATE_SENTINEL;
+  const originalSentinel = process.env.DELEGIENT_E2E_UPDATE_SENTINEL;
   afterEach(() => {
-    if (originalSentinel === undefined) delete process.env.AO_E2E_UPDATE_SENTINEL;
-    else process.env.AO_E2E_UPDATE_SENTINEL = originalSentinel;
+    if (originalSentinel === undefined) delete process.env.DELEGIENT_E2E_UPDATE_SENTINEL;
+    else process.env.DELEGIENT_E2E_UPDATE_SENTINEL = originalSentinel;
   });
 
   it("writes the sentinel from the NATIVE updater's update-downloaded", async () => {
     const sentinel = nodePath.join(stateDir, "sentinel.json");
-    process.env.AO_E2E_UPDATE_SENTINEL = sentinel;
+    process.env.DELEGIENT_E2E_UPDATE_SENTINEL = sentinel;
     const { module, nativeUpdaterEvents, updaterEvents } =
       await importAutoUpdater(undefined, { nativeReadyManually: true });
 
@@ -5024,16 +5024,16 @@ describe("e2e staging sentinel", () => {
   });
 
   it("registers no sentinel writer when the env var is unset", async () => {
-    delete process.env.AO_E2E_UPDATE_SENTINEL;
+    delete process.env.DELEGIENT_E2E_UPDATE_SENTINEL;
     const sentinel = nodePath.join(stateDir, "sentinel.json");
     const { module, nativeUpdaterEvents } = await importAutoUpdater();
     await module.checkForUpdatesNow(stateDir);
     // The sentinel was never wired at import (env unset), so a native
     // update-downloaded writes nothing even if the env var is set afterwards.
     // (Other native handlers, e.g. the macOS restart handler, may exist.)
-    process.env.AO_E2E_UPDATE_SENTINEL = sentinel;
+    process.env.DELEGIENT_E2E_UPDATE_SENTINEL = sentinel;
     nativeUpdaterEvents.get("update-downloaded")?.({}, "notes", "2.1.0");
-    delete process.env.AO_E2E_UPDATE_SENTINEL;
+    delete process.env.DELEGIENT_E2E_UPDATE_SENTINEL;
     expect(existsSync(sentinel)).toBe(false);
   });
 });

@@ -4,7 +4,7 @@ import { prepareDesktopReleaseNotes } from "../lib/desktop-release-notes";
 import { AppLink } from "./AppLink";
 
 // Published release bodies retain the old owner after a repository rename.
-const AO_RELEASE_LINK_PATTERN =
+const DELEGIENT_RELEASE_LINK_PATTERN =
 	/^https:\/\/github\.com\/(?:OrchestratorInc|Untrivial-ai)\/agent-orchestrator\/(?:pull\/\d+|commit\/[0-9a-f]{7,40}|compare\/v\d+\.\d+\.\d+(?:-nightly\.\d{12})?\.\.\.v\d+\.\d+\.\d+(?:-nightly\.\d{12})?)$/i;
 
 const releaseNoteComponents: Components = {
@@ -39,7 +39,7 @@ const releaseNoteComponents: Components = {
 };
 
 function releaseNoteUrl(url: string): string {
-	return AO_RELEASE_LINK_PATTERN.test(url) ? url : "";
+	return DELEGIENT_RELEASE_LINK_PATTERN.test(url) ? url : "";
 }
 
 export function DesktopReleaseNotes({ notes, textClassName }: {

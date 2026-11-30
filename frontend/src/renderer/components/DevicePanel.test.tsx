@@ -111,9 +111,9 @@ describe("DevicePanel", () => {
 	});
 
 	it("says why setup failed, with home paths written as ~, and offers to retry", async () => {
-		mockApi({ deviceStatus: status({ state: "error", error: "device hub exited; see /Users/me/.ao/data/devices/hub.log", devices: [], leases: [] }) });
+		mockApi({ deviceStatus: status({ state: "error", error: "device hub exited; see /Users/me/.delegient/data/devices/hub.log", devices: [], leases: [] }) });
 		renderPanel(<DevicePanel isActive sessionId="ao-1" />);
-		expect(await screen.findByRole("alert")).toHaveTextContent("device hub exited; see ~/.ao/data/devices/hub.log");
+		expect(await screen.findByRole("alert")).toHaveTextContent("device hub exited; see ~/.delegient/data/devices/hub.log");
 		await userEvent.click(screen.getByRole("button", { name: "Retry" }));
 		expect(postMock).toHaveBeenCalledWith("/api/v1/devices/setup");
 	});

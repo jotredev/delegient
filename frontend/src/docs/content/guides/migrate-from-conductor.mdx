@@ -78,7 +78,7 @@ The agent reads `.conductor/settings.toml`, `.conductor/settings.local.toml`, `c
 | `.worktreeinclude` | nothing to convert: Orchestrator reads it itself (see [Setup and rules](/configuration/projects#setup-and-rules)) |
 | `file_include_globs`, or the default `.env*`, without a `.worktreeinclude` | a **Setup** step that copies those files into each new worktree |
 
-Orchestrator does not set the `CONDUCTOR_*` variables, so the agent rewrites each command that uses one. For example, `$CONDUCTOR_WORKSPACE_PATH` becomes `$AO_WORKTREE_PATH` in a Setup step. Check the result in **Project settings → Scripts**, **Environment**, and **Cues**.
+Orchestrator does not set the `CONDUCTOR_*` variables, so the agent rewrites each command that uses one. For example, `$CONDUCTOR_WORKSPACE_PATH` becomes `$DELEGIENT_WORKTREE_PATH` in a Setup step. Check the result in **Project settings → Scripts**, **Environment**, and **Cues**.
 
 </Step>
 <Step>
@@ -114,7 +114,7 @@ Open the Cloud project's **Project settings** and copy each Conductor Cloud sett
 - **Cues:** each run action.
 - **Instructions:** the general prompt.
 
-Orchestrator Cloud does not set the `CONDUCTOR_*` variables. Use `$AO_WORKTREE_PATH` for `$CONDUCTOR_ROOT_PATH` and `$CONDUCTOR_WORKSPACE_PATH`, and `$AO_SESSION_ID` for `$CONDUCTOR_WORKSPACE_NAME`. Conductor Cloud ran Amazon Linux; check package commands such as `dnf install` in the new workspace.
+Orchestrator Cloud does not set the `CONDUCTOR_*` variables. Use `$DELEGIENT_WORKTREE_PATH` for `$CONDUCTOR_ROOT_PATH` and `$CONDUCTOR_WORKSPACE_PATH`, and `$DELEGIENT_SESSION_ID` for `$CONDUCTOR_WORKSPACE_NAME`. Conductor Cloud ran Amazon Linux; check package commands such as `dnf install` in the new workspace.
 
 </Step>
 <Step>

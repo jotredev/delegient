@@ -19,14 +19,14 @@ describe("bundledTmuxBinaryPath", () => {
 
 describe("stableBundledTmuxBinaryPath", () => {
 	it.each(["darwin", "linux"] as const)("uses durable versioned AO storage on %s", (platform) => {
-		expect(stableBundledTmuxBinaryPath(true, "/home/me/.ao", "0.10.3", platform, "arm64")).toBe(
-			`/home/me/.ao/runtime/tmux/0.10.3-${platform}-arm64/tmux`,
+		expect(stableBundledTmuxBinaryPath(true, "/home/me/.delegient", "0.10.3", platform, "arm64")).toBe(
+			`/home/me/.delegient/runtime/tmux/0.10.3-${platform}-arm64/tmux`,
 		);
 	});
 
 	it("sanitizes version components rather than allowing path traversal", () => {
-		expect(stableBundledTmuxBinaryPath(true, "/home/me/.ao", "../next build", "linux", "x64")).toBe(
-			"/home/me/.ao/runtime/tmux/.._next_build-linux-x64/tmux",
+		expect(stableBundledTmuxBinaryPath(true, "/home/me/.delegient", "../next build", "linux", "x64")).toBe(
+			"/home/me/.delegient/runtime/tmux/.._next_build-linux-x64/tmux",
 		);
 	});
 

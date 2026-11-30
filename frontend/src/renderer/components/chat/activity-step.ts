@@ -175,7 +175,7 @@ export function runsAOSpawn(command: string): boolean {
 }
 
 function isAOSpawn(segment: Segment, depth: number): boolean {
-	if (segment.binary === "ao") return positionals(segment.args, AO_VALUE_FLAGS)[0] === "spawn";
+	if (segment.binary === "ao") return positionals(segment.args, DELEGIENT_VALUE_FLAGS)[0] === "spawn";
 	if (depth > 1 || !SHELLS.has(segment.binary)) return false;
 	const inline = flagValue(segment.args, ["-c", "-lc", "-ic"]);
 	return inline !== undefined && commandSegments(inline, true).some((inner) => isAOSpawn(inner, depth + 1));
@@ -723,7 +723,7 @@ function aoStep(args: string[]): CommandStep {
 	if (args.includes("--help") || args.includes("-h") || args[0] === "help") {
 		return { done: "Looked up how to use Orchestrator", live: "Looking up how to use Orchestrator", icon: "read" };
 	}
-	const values = positionals(args, AO_VALUE_FLAGS);
+	const values = positionals(args, DELEGIENT_VALUE_FLAGS);
 	const [area, action] = values;
 	const page = (value: string | undefined) => (value ? (/^[a-z]+:\/\//i.test(value) ? { target: value } : fileTarget(value)) : {});
 	switch (area) {
@@ -805,8 +805,8 @@ function aoBrowserStep(
 /** `ao` subcommands that only look, so a chain is named by the one that acts. */
 function aoObserves(args: string[]): boolean {
 	if (args.includes("--help") || args.includes("-h")) return true;
-	const [area, action] = positionals(args, AO_VALUE_FLAGS);
-	if (area === "browser") return AO_BROWSER_OBSERVERS.has(action ?? "");
+	const [area, action] = positionals(args, DELEGIENT_VALUE_FLAGS);
+	if (area === "browser") return DELEGIENT_BROWSER_OBSERVERS.has(action ?? "");
 	if (area === "session" || area === "review" || area === "artifact") return action === "ls" || action === "list" || action === "get";
 	return area === "project" || area === "help";
 }
@@ -1441,8 +1441,8 @@ const SEARCH_VALUE_FLAGS = new Set([
 	"-M", "--max-columns", "-j", "--threads", "--max-depth", "-d", "--include", "--exclude",
 	"--exclude-dir", "--type-add", "--sort", "--sortr",
 ]);
-const AO_VALUE_FLAGS = new Set(["--session", "--note", "--artifact", "--pr-created", "--pr-reviewed", "--name", "--prompt", "--harness", "--agent", "--model", "--mode", "--effort", "--message", "-m", "--project", "--branch", "--ms", "--timeout", "--tab", "--format", "--url"]);
-const AO_BROWSER_OBSERVERS = new Set(["console", "errors", "snapshot", "screenshot", "get", "eval", "text", "find", "wait"]);
+const DELEGIENT_VALUE_FLAGS = new Set(["--session", "--note", "--artifact", "--pr-created", "--pr-reviewed", "--name", "--prompt", "--harness", "--agent", "--model", "--mode", "--effort", "--message", "-m", "--project", "--branch", "--ms", "--timeout", "--tab", "--format", "--url"]);
+const DELEGIENT_BROWSER_OBSERVERS = new Set(["console", "errors", "snapshot", "screenshot", "get", "eval", "text", "find", "wait"]);
 const GH_VALUE_FLAGS = new Set(["-R", "--repo", "--json", "-q", "--jq", "-t", "--template", "-L", "--limit", "-s", "--state", "-A", "--author", "-B", "--base", "-H", "--head", "-b", "--body", "--title", "-l", "--label", "-X", "--method", "-f", "--raw-field", "-F", "--field", "--input"]);
 const PACKAGE_MANAGER_VALUE_FLAGS = new Set(["--filter", "-F", "-C", "--dir", "--prefix", "--workspace", "--cwd"]);
 const INTERPRETER_VALUE_FLAGS = new Set(["-r", "--require", "--import", "--loader", "-W", "-X"]);

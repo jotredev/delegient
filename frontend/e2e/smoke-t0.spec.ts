@@ -70,7 +70,7 @@ test("renderer: first-run home renders with the app launched @T0 @INS", async ({
 test("renderer: reflects a ready daemon (data dir + config initialized) @T0 @INS", async ({ page }) => {
 	// Renderer proxy: reaching "ready" with a REST port means the daemon
 	// initialized its data dir + config skeleton (a not-ready daemon never
-	// advertises a port). Asserting the on-disk ~/.ao layout itself belongs to
+	// advertises a port). Asserting the on-disk ~/.delegient layout itself belongs to
 	// the backend/daemon suite, not this renderer harness — see report.
 	await installFakeBridge(page, { daemonState: "ready", daemonPort: 8080 });
 	await page.goto("/");

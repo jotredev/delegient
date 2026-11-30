@@ -4,7 +4,7 @@
 /** WASM highlighter: much faster than Shiki on large files and diffs. */
 export const PIERRE_HIGHLIGHTER = "highlights";
 
-export const AO_PIERRE_SURFACE_CSS = `
+export const DELEGIENT_PIERRE_SURFACE_CSS = `
 :host {
 	--diffs-bg: var(--ao-file-canvas, var(--color-bg-primary));
 }
@@ -55,7 +55,7 @@ export const AO_PIERRE_SURFACE_CSS = `
 // an inset line-number column, and the empty side of a split hunk keeps its
 // line-number gutter on the canvas instead of painting a grey block. Cloud diffs
 // use only the shared surface CSS above.
-export const AO_PIERRE_FILES_REVIEW_CSS = `
+export const DELEGIENT_PIERRE_FILES_REVIEW_CSS = `
 /* Inset the line-number column so numbers sit in from the panel edge instead
    of lining up under the file header's chevron: a wider right-aligned column
    plus a little more leading space. */

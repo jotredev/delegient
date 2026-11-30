@@ -3391,7 +3391,7 @@ describe("XtermTerminal", () => {
 	});
 
 	it("types a sandbox path quoted for its shell, so a file name is never run", async () => {
-		const saveDroppedFile = vi.fn().mockResolvedValue("/workspace/.ao/attachments/it's a $(id) `id`; x & y | z.txt");
+		const saveDroppedFile = vi.fn().mockResolvedValue("/workspace/.delegient/attachments/it's a $(id) `id`; x & y | z.txt");
 		const onInput = vi.fn();
 		const { container } = render(
 			<XtermTerminal theme="dark" saveDroppedFile={saveDroppedFile} onReady={(terminal) => terminal.onUserInput(onInput)} />,
@@ -3399,7 +3399,7 @@ describe("XtermTerminal", () => {
 		const file = new File(["hello"], "it's a $(id) `id`; x & y | z.txt", { type: "text/plain" });
 
 		fireEvent.drop(container.firstElementChild!, { dataTransfer: dropTransfer({ isDirectory: false }, [file]) });
-		await waitFor(() => expect(onInput).toHaveBeenCalledWith("'/workspace/.ao/attachments/it'\\''s a $(id) `id`; x & y | z.txt' ", "paste"));
+		await waitFor(() => expect(onInput).toHaveBeenCalledWith("'/workspace/.delegient/attachments/it'\\''s a $(id) `id`; x & y | z.txt' ", "paste"));
 	});
 
 	it("takes no dropped files when the session cannot take them", async () => {
@@ -3418,7 +3418,7 @@ describe("XtermTerminal", () => {
 	});
 
 	it("refuses a dropped file over the session's limit before reading it", async () => {
-		const saveDroppedFile = vi.fn().mockResolvedValue("/workspace/.ao/attachments/small.txt");
+		const saveDroppedFile = vi.fn().mockResolvedValue("/workspace/.delegient/attachments/small.txt");
 		const onInput = vi.fn();
 		const { container } = render(
 			<XtermTerminal theme="dark" saveDroppedFile={saveDroppedFile} droppedFileMaxBytes={4} onReady={(terminal) => terminal.onUserInput(onInput)} />,
@@ -3426,7 +3426,7 @@ describe("XtermTerminal", () => {
 		const big = new File(["hello"], "big.txt", { type: "text/plain" });
 		const small = new File(["hi"], "small.txt", { type: "text/plain" });
 		fireEvent.drop(container.firstElementChild!, { dataTransfer: dropTransfer({ isDirectory: false }, [big, small]) });
-		await waitFor(() => expect(onInput).toHaveBeenCalledWith("'/workspace/.ao/attachments/small.txt' ", "paste"));
+		await waitFor(() => expect(onInput).toHaveBeenCalledWith("'/workspace/.delegient/attachments/small.txt' ", "paste"));
 		expect(saveDroppedFile).toHaveBeenCalledTimes(1);
 		expect(saveDroppedFile).toHaveBeenCalledWith({ name: "small.txt", bytes: expect.any(Uint8Array) });
 	});
@@ -3449,13 +3449,13 @@ describe("XtermTerminal", () => {
 		const placing = await screen.findByRole("status");
 		expect(placing).toHaveTextContent("Attaching 3 files…");
 		expect(placing).toHaveClass("pointer-events-none");
-		finishPlacing("/workspace/.ao/attachments/notes.txt");
+		finishPlacing("/workspace/.delegient/attachments/notes.txt");
 		const alert = await screen.findByRole("alert");
 		expect(alert).toHaveTextContent("Couldn’t attach locked.txt: This session does not allow workspace writes.");
 		expect(alert).toHaveTextContent("Couldn’t attach huge.bin: The file is larger than 1 MB, the most this session takes.");
 		expect(screen.queryByRole("status")).not.toBeInTheDocument();
 		// The file that was placed is still typed.
-		expect(onInput).toHaveBeenCalledWith("'/workspace/.ao/attachments/notes.txt' ", "paste");
+		expect(onInput).toHaveBeenCalledWith("'/workspace/.delegient/attachments/notes.txt' ", "paste");
 		fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
 		expect(screen.queryByRole("alert")).not.toBeInTheDocument();
 	});

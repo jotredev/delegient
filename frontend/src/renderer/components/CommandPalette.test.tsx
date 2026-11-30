@@ -1748,7 +1748,7 @@ describe("CommandPalette session-text search", () => {
 		expect(screen.getByTestId("palette-machines-not-searched").textContent).toBe("Not searched on Laptop (offline).");
 	});
 
-	// This machine's index can be off (AO_SESSION_SEARCH=off) or unopenable while
+	// This machine's index can be off (DELEGIENT_SESSION_SEARCH=off) or unopenable while
 	// its daemon runs on. That is one machine not answering: the machines that
 	// did answer still show, and the local failure is still said.
 	it("shows other machines' matches when this machine's search is unavailable", async () => {

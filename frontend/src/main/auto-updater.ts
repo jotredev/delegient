@@ -13,7 +13,7 @@ import { mkdir, unlink, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import semver from "semver";
-import { AO_BUNDLE_ID } from "./stale-app-copies";
+import { DELEGIENT_BUNDLE_ID } from "./stale-app-copies";
 import type { RequestOptions } from "node:http";
 import {
   readUpdateSettings,
@@ -283,14 +283,14 @@ function preparationNow(): number {
 
 // Squirrel.Mac stages into ~/Library/Caches/<bundleId>.ShipIt. This is the OS
 // updater's own working area: AO only READS it (never writes, keeps no AO state
-// there; AO state stays under ~/.ao) and every read fails open to undefined.
+// there; AO state stays under ~/.delegient) and every read fails open to undefined.
 // The path is our own bundle id, not the first ".ShipIt" that happens to be in
 // the cache: another Electron app's staging dir would give a bogus byte signal
 // that keeps the watchdog alive (or falsely full) while our own stage stalls.
 function macShipItDir(): string | undefined {
   if (process.platform !== "darwin") return undefined;
   try {
-    const dir = path.join(os.homedir(), "Library", "Caches", `${AO_BUNDLE_ID}.ShipIt`);
+    const dir = path.join(os.homedir(), "Library", "Caches", `${DELEGIENT_BUNDLE_ID}.ShipIt`);
     return existsSync(dir) ? dir : undefined;
   } catch { return undefined; }
 }
@@ -1976,7 +1976,7 @@ async function clearPendingUpdateCache(): Promise<void> {
   }
 }
 
-// AO_E2E_UPDATE_SENTINEL is the absolute path the end-to-end mac update test
+// DELEGIENT_E2E_UPDATE_SENTINEL is the absolute path the end-to-end mac update test
 // (scripts/e2e-mac-update.mjs) asks the app to write once an update is actually
 // STAGED on disk and ready for the ShipIt swap. Unset in every real build, so
 // this is a complete no-op for users.
@@ -1986,7 +1986,7 @@ async function clearPendingUpdateCache(): Promise<void> {
 // dropping it silently disables the whole macOS update-hop e2e job rather than
 // failing it. That is what happened between #3012 and #4254, and
 // e2e-mac-update.test.mjs now asserts the coupling to keep it from recurring.
-export const E2E_UPDATE_SENTINEL_ENV = "AO_E2E_UPDATE_SENTINEL";
+export const E2E_UPDATE_SENTINEL_ENV = "DELEGIENT_E2E_UPDATE_SENTINEL";
 
 // installE2EUpdateSentinel hangs the sentinel off the NATIVE macOS updater
 // (require("electron").autoUpdater, i.e. Squirrel.Mac), NOT electron-updater's
@@ -2650,7 +2650,7 @@ async function requestAutomaticUpdateCheck(
   }
 }
 
-// startAutoUpdates configures electron-updater from the user's ~/.ao settings.
+// startAutoUpdates configures electron-updater from the user's ~/.delegient settings.
 // Channel controls discovery; enabled controls whether a discovered build is
 // downloaded automatically. Both preferences come from update-settings.
 // Caller guards on app.isPackaged.

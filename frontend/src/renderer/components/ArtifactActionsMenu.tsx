@@ -44,7 +44,7 @@ export function terminalName(): string {
 }
 
 /**
- * Copies a cloud session's artifact files to its folder under ~/.ao and opens
+ * Copies a cloud session's artifact files to its folder under ~/.delegient and opens
  * it in the file manager, or, given `reveal`, copies only that artifact and
  * shows it there: a cloud session's artifacts live in the control plane, so
  * this is the folder a local session's "Show in" opens. With `browser`, it
@@ -197,7 +197,7 @@ export function ArtifactActionsMenu({
 		open.mutate({ sessionId: session.id, targetId, path: artifact.path });
 	};
 	// The main process resolves the path inside the session's artifact
-	// directory; a cloud session's file opens from its copy under ~/.ao.
+	// directory; a cloud session's file opens from its copy under ~/.delegient.
 	// A cloud open copies the session's files first; one at a time.
 	const [cloudBrowserOpening, setCloudBrowserOpening] = useState(false);
 	const openInBrowser = async () => {

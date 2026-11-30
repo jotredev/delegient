@@ -53,7 +53,7 @@ it("rejects a pasted reserved name without partially changing the draft", async 
 	render(<QueryClientProvider client={client}><ProjectEnvironmentSettings projectId="p" onSaveState={onSaveState} /></QueryClientProvider>);
 	await screen.findByLabelText("Value 1");
 	await userEvent.click(screen.getByRole("button", { name: "Paste .env" }));
-	fireEvent.change(screen.getByRole("textbox", { name: "Paste .env" }), { target: { value: "NEW=good\nAO_SESSION_ID=spoof" } });
+	fireEvent.change(screen.getByRole("textbox", { name: "Paste .env" }), { target: { value: "NEW=good\nDELEGIENT_SESSION_ID=spoof" } });
 	await userEvent.click(screen.getByRole("button", { name: "Add to draft" }));
 	expect(screen.getByRole("alert")).toHaveTextContent("Check line 2");
 	expect(screen.queryByLabelText("Value 2")).not.toBeInTheDocument();

@@ -27,8 +27,8 @@ afterEach(async () => {
 	);
 });
 
-test("defaultDataDir prefers AO_DATA_DIR", () => {
-	expect(defaultDataDir("linux", { AO_DATA_DIR: "/tmp/custom" }, "/home/test")).toBe("/tmp/custom");
+test("defaultDataDir prefers DELEGIENT_DATA_DIR", () => {
+	expect(defaultDataDir("linux", { DELEGIENT_DATA_DIR: "/tmp/custom" }, "/home/test")).toBe("/tmp/custom");
 });
 
 test("loadOrCreateTelemetryInstallId persists a stable install id", async () => {
@@ -70,8 +70,8 @@ test("buildTelemetryBootstrap returns null when no home dir is available", async
 test("renderer telemetry is off on unpackaged builds unless explicitly opted in", () => {
 	expect(rendererTelemetryEnabled({}, false)).toBe(false);
 	expect(rendererTelemetryEnabled({}, true)).toBe(true);
-	expect(rendererTelemetryEnabled({ AO_TELEMETRY_RENDERER: " ON " }, false)).toBe(true);
-	expect(rendererTelemetryEnabled({ AO_TELEMETRY_RENDERER: "off" }, true)).toBe(false);
+	expect(rendererTelemetryEnabled({ DELEGIENT_TELEMETRY_RENDERER: " ON " }, false)).toBe(true);
+	expect(rendererTelemetryEnabled({ DELEGIENT_TELEMETRY_RENDERER: "off" }, true)).toBe(false);
 });
 
 // A null bootstrap is the switch itself: initTelemetry bails on it, so an
@@ -82,7 +82,7 @@ test("buildTelemetryBootstrap withholds the bootstrap on an unpackaged build", a
 
 	const disabled = await buildTelemetryBootstrap({}, "0.11.2", "linux", dir, false, enabledPolicy);
 	expect(disabled).toBeNull();
-	const optedIn = await buildTelemetryBootstrap({ AO_TELEMETRY_RENDERER: "on" }, "0.11.2", "linux", dir, false, enabledPolicy);
+	const optedIn = await buildTelemetryBootstrap({ DELEGIENT_TELEMETRY_RENDERER: "on" }, "0.11.2", "linux", dir, false, enabledPolicy);
 	expect(optedIn?.appVersion).toBe("0.11.2");
 });
 
@@ -103,7 +103,7 @@ test("buildTelemetryBootstrap provides the install ID file timestamp for event a
 	await loadOrCreateTelemetryInstallId(dir);
 	const installedAt = new Date(Date.now() - 60_000);
 	await utimes(path.join(dir, "telemetry_install_id"), installedAt, installedAt);
-	const bootstrap = await buildTelemetryBootstrap({ AO_DATA_DIR: dir }, "1.2.3", "linux", "/home/test", true, enabledPolicy);
+	const bootstrap = await buildTelemetryBootstrap({ DELEGIENT_DATA_DIR: dir }, "1.2.3", "linux", "/home/test", true, enabledPolicy);
 	expect(bootstrap?.installTimestampMs).toBeGreaterThan(0);
 	expect(bootstrap?.installTimestampMs).toBeCloseTo(installedAt.getTime(), -3);
 	expect(bootstrap?.daysSinceInstall).toBe(0);
@@ -114,7 +114,7 @@ test("buildTelemetryBootstrap carries the deny list across the process boundary"
 	tempDirs.push(dir);
 
 	const bootstrap = await buildTelemetryBootstrap(
-		{ AO_TELEMETRY_DISABLED_EVENTS: "ao.v2.app.active, ao.renderer.* ,, " },
+		{ DELEGIENT_TELEMETRY_DISABLED_EVENTS: "ao.v2.app.active, ao.renderer.* ,, " },
 		"0.11.2",
 		"linux",
 		dir,
@@ -132,7 +132,7 @@ test("parseDisabledEvents treats absent or blank policy as no policy", () => {
 test("buildTelemetryBootstrap withholds an install id linked to an AO Cloud account", async () => {
 	const dir = await mkdtemp(path.join(os.tmpdir(), "ao-telemetry-"));
 	tempDirs.push(dir);
-	const env = { AO_DATA_DIR: dir };
+	const env = { DELEGIENT_DATA_DIR: dir };
 	const installId = await loadOrCreateTelemetryInstallId(dir);
 
 	const unlinked = await buildTelemetryBootstrap(env, "1.2.3", "linux", "/home/test", true, enabledPolicy);
@@ -157,7 +157,7 @@ test("buildTelemetryBootstrap withholds the install id when the bound-user marke
 	// A self-referencing symlink fails with ELOOP, not ENOENT.
 	await symlink("telemetry_bound_user", path.join(dir, "telemetry_bound_user"));
 
-	const bootstrap = await buildTelemetryBootstrap({ AO_DATA_DIR: dir }, "1.2.3", "linux", "/home/test", true, enabledPolicy);
+	const bootstrap = await buildTelemetryBootstrap({ DELEGIENT_DATA_DIR: dir }, "1.2.3", "linux", "/home/test", true, enabledPolicy);
 	expect(bootstrap?.distinctId).toMatch(/^anon_/);
 	expect(bootstrap?.distinctId).not.toBe(installId);
 });
@@ -225,7 +225,7 @@ test("buildTelemetryBootstrap carries the install context", async () => {
 	const dir = await mkdtemp(path.join(os.tmpdir(), "ao-telemetry-bootstrap-install-"));
 	tempDirs.push(dir);
 	const install = { arch: "x64", installSource: "exe", isCi: false, isContainer: false };
-	const bootstrap = await buildTelemetryBootstrap({ AO_DATA_DIR: dir }, "1.2.3", "win32", "/home/test", true, enabledPolicy, install);
+	const bootstrap = await buildTelemetryBootstrap({ DELEGIENT_DATA_DIR: dir }, "1.2.3", "win32", "/home/test", true, enabledPolicy, install);
 	expect(bootstrap?.install).toEqual(install);
 });
 
@@ -256,7 +256,7 @@ test("buildTelemetryBootstrap carries the experiment cohort", async () => {
 	const dir = await mkdtemp(path.join(os.tmpdir(), "ao-telemetry-"));
 	tempDirs.push(dir);
 	await writeFile(path.join(dir, "telemetry_experiment_cohort"), "13\n");
-	const bootstrap = await buildTelemetryBootstrap({ AO_DATA_DIR: dir }, "1.0.0", "darwin", "/home/test", true, enabledPolicy);
+	const bootstrap = await buildTelemetryBootstrap({ DELEGIENT_DATA_DIR: dir }, "1.0.0", "darwin", "/home/test", true, enabledPolicy);
 	expect(bootstrap?.experimentCohort).toBe(13);
 });
 

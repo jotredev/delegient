@@ -6,7 +6,7 @@ import { fileMediaKind } from "../../lib/file-media";
 // its durable history.
 const ATTACHMENT_REFERENCE_BLOCK =
 	/(?:^|\n\n)(?:Attached files \(read these files in the workspace(?: for context)?\)|Attached images \(read these files in the workspace for visual context\)):\n((?:- [^\n]+(?:\n|$))+)$/;
-const STAGED_ATTACHMENT_PATH = /^\.ao\/attachments\/(?:attachment|image)-[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const STAGED_ATTACHMENT_PATH = /^\.delegient\/attachments\/(?:attachment|image)-[A-Za-z0-9][A-Za-z0-9._-]*$/;
 export const IMAGE_ATTACHMENT_PATH = /\.(?:png|jpe?g|gif|webp|bmp)$/i;
 
 export function stagedAttachmentParts(text: string): { body: string; attachments: string[] } {
@@ -94,8 +94,8 @@ export function attachmentURL(apiBaseUrl: string, sessionId: string, path: strin
 // A staged image path written into the prose itself: the composer's inline image
 // chip serializes to exactly this, so the agent can tell which image a sentence
 // is about.
-// The lookbehind keeps a longer path such as `/wt/.ao/attachments/...` whole.
-const INLINE_IMAGE_PATH = /(?<!\/)\.ao\/attachments\/(?:attachment|image)-[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|gif|webp|bmp)(?![A-Za-z0-9_-])/gi;
+// The lookbehind keeps a longer path such as `/wt/.delegient/attachments/...` whole.
+const INLINE_IMAGE_PATH = /(?<!\/)\.delegient\/attachments\/(?:attachment|image)-[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|gif|webp|bmp)(?![A-Za-z0-9_-])/gi;
 
 /** Whether a staged path is one the inline-image renderers can read back out of prose. */
 export function isInlineImagePath(path: string): boolean {

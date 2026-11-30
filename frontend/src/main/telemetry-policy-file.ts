@@ -43,9 +43,9 @@ export function resolveDesktopDataDir(
 	launchWorkingDirectory: string,
 	isPackaged: boolean,
 ): string {
-	const configured = env.AO_DATA_DIR?.trim();
+	const configured = env.DELEGIENT_DATA_DIR?.trim();
 	if (configured) return path.resolve(launchWorkingDirectory, configured);
-	return path.resolve(homeDir, ".ao", isPackaged ? "data" : path.join("dev", "data"));
+	return path.resolve(homeDir, ".delegient", isPackaged ? "data" : path.join("dev", "data"));
 }
 
 export class TelemetryPolicyAuthority {

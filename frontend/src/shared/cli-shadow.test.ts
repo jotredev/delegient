@@ -48,14 +48,14 @@ describe("cliShadowEnabled", () => {
 
 	it.each([
 		["a dev build", {}, false],
-		["an isolated data dir", { AO_DATA_DIR: "/tmp/scratch" }, true],
-		["an isolated run file", { AO_RUN_FILE: "/tmp/running.json" }, true],
+		["an isolated data dir", { DELEGIENT_DATA_DIR: "/tmp/scratch" }, true],
+		["an isolated run file", { DELEGIENT_RUN_FILE: "/tmp/running.json" }, true],
 	] as const)("stays off in %s", (_name, env, isPackaged) => {
 		expect(cliShadowEnabled(env, isPackaged)).toBe(false);
 	});
 
 	it("treats a blank override as unset", () => {
-		expect(cliShadowEnabled({ AO_DATA_DIR: "  ", AO_RUN_FILE: "" }, true)).toBe(true);
+		expect(cliShadowEnabled({ DELEGIENT_DATA_DIR: "  ", DELEGIENT_RUN_FILE: "" }, true)).toBe(true);
 	});
 });
 

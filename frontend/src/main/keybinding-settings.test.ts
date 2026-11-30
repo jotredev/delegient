@@ -6,7 +6,7 @@ import { coerceKeybindingOverrides, readKeybindingOverrides, writeKeybindingOver
 
 describe("coerceKeybindingOverrides", () => {
 	it("loads saved selection bindings, unassignment and reset after restarting", async () => {
-		const parent = path.join(os.homedir(), ".ao", "dev");
+		const parent = path.join(os.homedir(), ".delegient", "dev");
 		await mkdir(parent, { recursive: true });
 		const stateDir = await mkdtemp(path.join(parent, "keybinding-settings-"));
 		try {

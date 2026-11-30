@@ -30,7 +30,7 @@ const batch = [
 	"",
 	"[done] [Check regressions](ao://sessions/proj/proj-288) (repeated 2 times)",
 	"One strong candidate: #7043",
-	"artifact: /home/u/.ao/data/artifacts/proj-288/check.md",
+	"artifact: /home/u/.delegient/data/artifacts/proj-288/check.md",
 ].join("\n");
 
 describe("worker updates", () => {
@@ -39,7 +39,7 @@ describe("worker updates", () => {
 			{ key: "m1:0", state: "needs_input", name: "Load chat [iOS] pages", projectId: "proj", sessionId: "proj-286", body: "Tunnel or loopback?", createdAt },
 			{
 				key: "m1:1", state: "done", name: "Check regressions", projectId: "proj", sessionId: "proj-288",
-				body: "One strong candidate: #7043\nartifact: /home/u/.ao/data/artifacts/proj-288/check.md", createdAt,
+				body: "One strong candidate: #7043\nartifact: /home/u/.delegient/data/artifacts/proj-288/check.md", createdAt,
 			},
 		]);
 	});

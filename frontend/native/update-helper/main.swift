@@ -187,7 +187,7 @@ final class ProgressController: NSObject, NSApplicationDelegate, NSWindowDelegat
     }
 }
 
-let detachedSinceKey = "AO_UPDATE_PROGRESS_SINCE"
+let detachedSinceKey = "DELEGIENT_UPDATE_PROGRESS_SINCE"
 
 // Start a copy of this helper and let this process exit, so the copy is
 // orphaned (its parent becomes launchd) before it starts AppKit. macOS files an

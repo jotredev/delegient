@@ -788,7 +788,7 @@ it("opens the frontend file from an absolute remote turn diff without a cwd", as
 		if (url.pathname.endsWith("/projects")) return Response.json({ projects: [{ id: "project-1", name: "Remote", path: "/remote" }] });
 		if (url.pathname.endsWith("/sessions")) return Response.json({ sessions: [{ id: "session-1", projectId: "project-1", displayName: "Edit index", harness: "codex", status: "working", mode: "chat", prs: [] }] });
 		if (url.pathname.endsWith("/conversation")) return Response.json(conversationBody({
-			turns: [{ id: "turn-1", state: "completed", requestedAt: "2026-09-28T00:00:00Z", diff: { files: [{ path: `/home/ao/.ao/data/worktrees/demo/session-1/${expectedPath}`, status: "added", additions: 1, deletions: 0 }] } }],
+			turns: [{ id: "turn-1", state: "completed", requestedAt: "2026-09-28T00:00:00Z", diff: { files: [{ path: `/home/ao/.delegient/data/worktrees/demo/session-1/${expectedPath}`, status: "added", additions: 1, deletions: 0 }] } }],
 			messages: [{ id: "message-1", turnId: "turn-1", role: "assistant", origin: "provider", text: "Changed index.", sequence: 1, revision: 0, streaming: false, createdAt: "2026-09-28T00:00:01Z" }],
 		}));
 		if (url.pathname.endsWith("/workspace/manifest")) return Response.json({ sessionId: "session-1", workspaceVersion: "version-1", files, sections: { committed: [], staged: [], unstaged: [], untracked: files }, commits: [], summary: { additions: 2, deletions: 0, files: 2 }, truncated: false });
@@ -796,7 +796,7 @@ it("opens the frontend file from an absolute remote turn diff without a cwd", as
 		// The daemon, which knows the worktree root, maps the absolute path; the
 		// file list alone cannot tell backend/src/index.ts from frontend/src/index.ts.
 		if (url.pathname.endsWith("/workspace/resolve")) {
-			return url.searchParams.get("path") === `/home/ao/.ao/data/worktrees/demo/session-1/${expectedPath}`
+			return url.searchParams.get("path") === `/home/ao/.delegient/data/worktrees/demo/session-1/${expectedPath}`
 				? Response.json({ sessionId: "session-1", kind: "workspace", path: expectedPath })
 				: Response.json({ sessionId: "session-1", kind: "outside", path: "" });
 		}

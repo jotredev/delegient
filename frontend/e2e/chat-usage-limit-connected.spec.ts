@@ -4,7 +4,7 @@ import { installFakeBridge } from "./support/fake-bridge";
 // Opt-in full daemon integration. Start TestUsageLimitDaemonBrowserFixture in
 // backend/e2e, then supply its coordinator URL. No conversation routes or SSE
 // are mocked; only the native desktop bridge and provider processes are controlled.
-const fixtureBaseUrl = process.env.AO_USAGE_LIMIT_FIXTURE_URL;
+const fixtureBaseUrl = process.env.DELEGIENT_USAGE_LIMIT_FIXTURE_URL;
 
 interface FixtureMetadata {
 	baseUrl: string;
@@ -12,7 +12,7 @@ interface FixtureMetadata {
 }
 
 test.describe("usage-limit recovery through the real daemon @connected", () => {
-	test.skip(!fixtureBaseUrl, "Set AO_USAGE_LIMIT_FIXTURE_URL to a running full-daemon usage-limit fixture; this test does not simulate scheduling.");
+	test.skip(!fixtureBaseUrl, "Set DELEGIENT_USAGE_LIMIT_FIXTURE_URL to a running full-daemon usage-limit fixture; this test does not simulate scheduling.");
 
 	for (const { harness, providerLabel } of [
 		{ harness: "claude-code", providerLabel: "Claude Code" },
