@@ -115,7 +115,7 @@ func reviewQueueText(spec LaunchSpec) string {
 		return fmt.Sprintf("\nReview task queue:\n* 1. %s (head commit %s, run %s)\n", spec.PRURL, spec.TargetSHA, spec.RunID)
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "\nAO created %d review tasks for this worker session. Review every queued PR and record a result for each one.\n\nReview task queue:\n", len(spec.ReviewQueue))
+	fmt.Fprintf(&b, "\nDelegient created %d review tasks for this worker session. Review every queued PR and record a result for each one.\n\nReview task queue:\n", len(spec.ReviewQueue))
 	for i, task := range spec.ReviewQueue {
 		fmt.Fprintf(&b, "* %d. %s (head commit %s, run %s)\n", i+1, task.PRURL, task.TargetSHA, task.RunID)
 	}
