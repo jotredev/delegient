@@ -1,12 +1,17 @@
 import { BrowserWindow, shell } from "electron";
 import { artifactViewerOrigins, sharedArtifactAppURL } from "../../../packages/shared/artifacts/shared-artifact-link";
+import { cloudBuildOn } from "./cloud-build";
 
 /**
- * The artifact pages the app opens: production's, plus a staging or local
- * viewer's (DELEGIENT_ARTIFACT_VIEWER_ORIGIN). A link to any other site opens nothing,
- * so no web page can put its own content in a window titled as Orchestrator's.
+ * The artifact pages the app opens: only the viewer named by
+ * DELEGIENT_ARTIFACT_VIEWER_ORIGIN, and only when Delegient Cloud is on. With
+ * Cloud off, or no viewer configured, no page opens. A link to any other site
+ * opens nothing, so no web page can put its own content in a window titled as
+ * Delegient's.
  */
-export const SHARED_ARTIFACT_VIEWER_ORIGINS = artifactViewerOrigins(process.env.DELEGIENT_ARTIFACT_VIEWER_ORIGIN);
+export const SHARED_ARTIFACT_VIEWER_ORIGINS: readonly string[] = cloudBuildOn()
+	? artifactViewerOrigins(process.env.DELEGIENT_ARTIFACT_VIEWER_ORIGIN)
+	: [];
 
 const TITLE = "Shared artifact · Delegient";
 

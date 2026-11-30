@@ -209,10 +209,11 @@ import { clearShareSnapshots } from "./main/cloud-share";
 import { registerCloudShareIpc } from "./main/cloud-share-ipc";
 import { ShareLinkRecords } from "./main/cloud-share-links";
 import { registerSessionShareUrlsIpc, SessionShareUrls } from "./main/session-share-urls";
-import { createCloudAgentProxy } from "./main/cloud-agent-proxy";
+import { createCloudAgentProxy, type CloudAgentProxy } from "./main/cloud-agent-proxy";
 import { installCloudCpProxy } from "./main/cloud-cp-proxy";
 import { clearFolderImports, isChosenFolder, registerCloudFolderPushIpc, rememberChosenFolder } from "./main/cloud-folder-push";
 import { createControlPlaneUrlResolver } from "./main/cloud-control-plane-url";
+import { cloudBuildOn, cloudDaemonEnv, registerCloudUnavailableIpc } from "./main/cloud-build";
 import { DEFAULT_POSTHOG_HOST, DEFAULT_POSTHOG_PROJECT_KEY } from "./shared/posthog-config";
 import { EXIT_FEEDBACK_EVENT_CHANNEL, EXIT_FEEDBACK_REQUEST_CHANNEL, EXIT_FEEDBACK_SECOND_CLOSE_CHANNEL, EXIT_FEEDBACK_STATE_CHANNEL, type ExitFeedbackRequest } from "./shared/exit-feedback";
 import { EXIT_FEEDBACK_MARKER, createExitFeedbackFacts, createExitFeedbackGate, createExitFeedbackSender, decideExitFeedback, parseExitFeedbackOverride } from "./main/exit-feedback";
@@ -805,7 +806,10 @@ protocol.registerSchemesAsPrivileged([
 if (!app.requestSingleInstanceLock()) {
 	app.exit(0);
 } else {
-	registerCloudProtocol();
+	// Without Delegient Cloud nothing in the app needs the ao-app:// scheme
+	// (sign-in callbacks, billing and share links are all Cloud's): it is left
+	// to whichever app owns it.
+	if (cloudBuildOn()) registerCloudProtocol();
 	installLifecycleLog();
 }
 
@@ -1992,6 +1996,9 @@ function daemonEnv(forceKeep = keepDaemonAlive(process.env)): NodeJS.ProcessEnv 
 		DELEGIENT_OWNER,
 		DELEGIENT_DATA_DIR: desktopDataDir,
 		DELEGIENT_APP_RUN_ID: appRunId,
+		// Cloud is the build's switch, never the launching shell's: off forces
+		// "off" and an empty control plane even if the environment names another.
+		...cloudDaemonEnv(),
         ...(process.platform === "darwin" ? { DELEGIENT_WAKE_HELPER: app.isPackaged
             ? path.join(process.resourcesPath, "wake-helper", "ao-wake")
             : path.join(app.getAppPath(), "wake-helper", "ao-wake") } : {}),
@@ -3901,7 +3908,7 @@ ipcMain.handle("telemetry:getBootstrap", async () => {
 	// AO Cloud account the daemon durably recorded, so launch events (active,
 	// loaded, first open) are not sent under a throwaway anonymous ID. Only the
 	// production WorkOS account is identified, as in TelemetryIdentityRuntime.
-	const stored = await readAuthStore(cloudDataDir()).catch(() => null);
+	const stored = cloudBuildOn() ? await readAuthStore(cloudDataDir()).catch(() => null) : null;
 	const cloudUserId = stored?.session?.authProvider === "workos" ? stored.session.user.id : null;
 	// No stored sign-in but a binding left behind: a sign-out the daemon never
 	// heard (it was down, then the app quit). Retire it before anything exports.
@@ -4052,13 +4059,15 @@ void app.whenReady().then(() => sealSavedPasswords(remotesFilePath())).catch((er
 registerRemotesIpc(ipcMain, {
 	file: remotesFilePath(),
 	registry: remoteRegistry,
+	// Without Cloud the machine list is this computer's alone: no account, no sync.
+	localMode: !cloudBuildOn(),
 	requireAccount: async () => {
 		if (!await getCloudSession(cloudDataDir())) throw new ExpectedIpcError("Sign in to Delegient Cloud to use remote hosts.");
 	},
 	getAccountId: async () => (await getCloudSession(cloudDataDir()))?.user.id ?? "",
 	cloudRequest: async (method, path, { body, signal } = {}) => {
 		const baseUrl = await cloudControlPlaneUrl();
-		if (!baseUrl) throw new ExpectedIpcError("No Delegient Cloud control plane is configured.");
+		if (!baseUrl || !cloudCpProxy) throw new ExpectedIpcError("No Delegient Cloud control plane is configured.");
 		return cloudCpProxy.request({
 			baseUrl, path, method,
 			...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
@@ -4264,25 +4273,31 @@ const artifactSnapshotStore = createArtifactSnapshotStore({
 	render: artifactSnapshotRenderer.render,
 });
 registerArtifactSnapshotIpc({ ipcMain, store: artifactSnapshotStore });
-registerCloudArtifactIpc({
-	ipcMain,
-	openInBrowser: (target) => openFileInDefaultBrowser(target),
-	openInFileManager: async (target, isFile) => {
-		if (isFile) shell.showItemInFolder(target);
-		else {
-			const error = await shell.openPath(target);
-			if (error) throw new Error(error);
-		}
-	},
-});
-// Copies made for "Show in" pile up under ~/.delegient/cloud-artifacts; drop stale ones.
-void pruneCloudArtifactFolders().catch((error) => console.warn("Delegient: unable to prune old cloud artifact copies", error));
+// Without Delegient Cloud every Cloud channel answers with "not available" and
+// touches no network; the real handlers below are registered only with it on.
+const CLOUD_ON = cloudBuildOn();
+if (!CLOUD_ON) registerCloudUnavailableIpc(ipcMain);
+if (CLOUD_ON) {
+	registerCloudArtifactIpc({
+		ipcMain,
+		openInBrowser: (target) => openFileInDefaultBrowser(target),
+		openInFileManager: async (target, isFile) => {
+			if (isFile) shell.showItemInFolder(target);
+			else {
+				const error = await shell.openPath(target);
+				if (error) throw new Error(error);
+			}
+		},
+	});
+	// Copies made for "Show in" pile up under ~/.delegient/cloud-artifacts; drop stale ones.
+	void pruneCloudArtifactFolders().catch((error) => console.warn("Delegient: unable to prune old cloud artifact copies", error));
+}
 
 // Share links: publishing reads the file and holds the token here, in the main
 // process; the renderer asks for it when the person presses Publish.
 const shareSnapshotDir = path.join(desktopDataDir, "tmp", "share-uploads");
 void clearShareSnapshots(shareSnapshotDir).catch(() => undefined);
-registerCloudShareIpc({
+if (CLOUD_ON) registerCloudShareIpc({
 	ipcMain,
 	daemonDataDir: resolvedDaemonDataDir,
 	snapshotDir: () => shareSnapshotDir,
@@ -4301,7 +4316,7 @@ const sessionShareUrls = new SessionShareUrls(path.join(desktopDataDir, "session
 	encrypt: (text) => safeStorage.encryptString(text),
 	decrypt: (value) => safeStorage.decryptString(value),
 }, async () => (await readAuthStore(cloudDataDir())).session?.user.id);
-registerSessionShareUrlsIpc(ipcMain, sessionShareUrls);
+if (CLOUD_ON) registerSessionShareUrlsIpc(ipcMain, sessionShareUrls);
 registerAgentLoginIpc({
 	ipcMain,
 	daemonPort: () => (daemonStatus.state === "ready" ? daemonStatus.port : undefined),
@@ -4647,13 +4662,18 @@ function cloudDataDir(): string {
 
 // The control plane the daemon is configured for, the only server the AO
 // Cloud token is sent to (the renderer reads the same value from the daemon).
-const cloudControlPlaneUrl = createControlPlaneUrlResolver(() =>
-	daemonStatus.state === "ready" && daemonStatus.port
-		? { baseUrl: `http://127.0.0.1:${daemonStatus.port}`, key: `${daemonStatus.port}:${daemonStatus.pid ?? ""}` }
-		: null);
+// With Cloud off there is none: nothing asks the daemon and nothing is sent.
+const cloudControlPlaneUrl = CLOUD_ON
+	? createControlPlaneUrlResolver(() =>
+		daemonStatus.state === "ready" && daemonStatus.port
+			? { baseUrl: `http://127.0.0.1:${daemonStatus.port}`, key: `${daemonStatus.port}:${daemonStatus.pid ?? ""}` }
+			: null)
+	: async () => null;
 
 // Cloud sessions' agent browsers, served to the Browser panel's agent tabs.
-const cloudAgentProxy = createCloudAgentProxy(cloudDataDir, cloudControlPlaneUrl);
+const cloudAgentProxy: CloudAgentProxy = CLOUD_ON
+	? createCloudAgentProxy(cloudDataDir, cloudControlPlaneUrl)
+	: { agentBrowserUrl: async () => "", isAgentBrowserUrl: () => false, close: async () => undefined };
 
 // A sign-in completed through the website's return page also hands over that
 // visit's id (see CloudSignInContext). It waits here until the renderer takes
@@ -4663,7 +4683,7 @@ const cloudAgentProxy = createCloudAgentProxy(cloudDataDir, cloudControlPlaneUrl
 // sent then would be lost. A sign-out drops it.
 const pendingCloudSignIn = createPendingCloudSignIn();
 
-ipcMain.handle("cloud:takePendingSignIn", () => pendingCloudSignIn.take());
+if (CLOUD_ON) ipcMain.handle("cloud:takePendingSignIn", () => pendingCloudSignIn.take());
 
 // The account this run last told the renderer about, to notice another one signing in.
 let notifiedCloudUserId: string | undefined;
@@ -4707,7 +4727,7 @@ function notifyRenderersOfCloudSession(
 // Telemetry's Cloud binding is retired as part of sign-out itself, not only when
 // the renderer later hands the sign-out to the daemon: the app can quit first,
 // and a CLI-started daemon would then restore the departed account.
-installCloudIPC(cloudDataDir, notifyRenderersOfCloudSession, async () => {
+if (CLOUD_ON) installCloudIPC(cloudDataDir, notifyRenderersOfCloudSession, async () => {
 	// Cloud artifact previews cached on disk go with the account, before the app can quit.
 	await artifactSnapshotStore.clearCloud().catch((error) => {
 		console.warn("Delegient: could not delete the cached Cloud artifact previews", error);
@@ -4718,17 +4738,17 @@ installCloudIPC(cloudDataDir, notifyRenderersOfCloudSession, async () => {
 // Dev-only local (email/password) sign-in against a loopback Docker control
 // plane running DELEGIENT_CLOUD_LOCAL_AUTH. Gated to unpackaged/dev builds + loopback
 // CP inside the handlers; a no-op surface for production/WorkOS users.
-installCloudLocalAuthIPC(cloudDataDir, notifyRenderersOfCloudSession);
+if (CLOUD_ON) installCloudLocalAuthIPC(cloudDataDir, notifyRenderersOfCloudSession);
 
 // Cloud control-plane proxy IPC — cloudCp:request/openStream/closeStream.
 // CP calls go through main so the WorkOS bearer token never reaches a renderer.
-const cloudCpProxy = installCloudCpProxy(cloudDataDir, cloudControlPlaneUrl);
+const cloudCpProxy = CLOUD_ON ? installCloudCpProxy(cloudDataDir, cloudControlPlaneUrl) : null;
 
 // A local folder added to a cloud workspace is uploaded from here, into the
 // empty repository the control plane made for it, so the token stays in main.
 const folderImportDir = path.join(desktopDataDir, "tmp", "folder-imports");
 void clearFolderImports(folderImportDir).catch(() => undefined);
-registerCloudFolderPushIpc(ipcMain, {
+if (CLOUD_ON) registerCloudFolderPushIpc(ipcMain, {
 	controlPlaneUrl: cloudControlPlaneUrl,
 	getToken: () => getCloudAccessToken(cloudDataDir()),
 	tmpRoot: () => folderImportDir,
@@ -4744,7 +4764,7 @@ registerCloudFolderPushIpc(ipcMain, {
 	},
 	chosenFolder: isChosenFolder,
 });
-ipcMain.handle("cloudCp:agentBrowserUrl", (_event, baseUrl: unknown, orgId: unknown, sessionId: unknown) =>
+if (CLOUD_ON) ipcMain.handle("cloudCp:agentBrowserUrl", (_event, baseUrl: unknown, orgId: unknown, sessionId: unknown) =>
 	cloudAgentProxy.agentBrowserUrl(baseUrl, orgId, sessionId));
 
 function focusCloudWindow(): void {
@@ -4760,7 +4780,7 @@ function focusCloudWindow(): void {
 // the window was ready waits here. The renderer parses and checks it.
 let pendingShareLink: string | undefined;
 
-ipcMain.handle("cloud:takePendingShareLink", () => {
+if (CLOUD_ON) ipcMain.handle("cloud:takePendingShareLink", () => {
 	const link = pendingShareLink;
 	pendingShareLink = undefined;
 	return link ?? null;
@@ -4772,12 +4792,12 @@ ipcMain.handle("cloud:takePendingShareLink", () => {
 const MAX_PENDING_SHARED_ARTIFACTS = 20;
 const pendingSharedArtifacts: string[] = [];
 
-ipcMain.handle("cloud:takePendingSharedArtifact", () => pendingSharedArtifacts.shift() ?? null);
+if (CLOUD_ON) ipcMain.handle("cloud:takePendingSharedArtifact", () => pendingSharedArtifacts.shift() ?? null);
 
 // The renderer's fallback: openSharedArtifact accepts only a published
 // artifact's page on a known viewer origin, and its window has no preload or
 // credentials.
-ipcMain.handle("cloud:openSharedArtifactWindow", (_event, viewerUrl: unknown) => {
+if (CLOUD_ON) ipcMain.handle("cloud:openSharedArtifactWindow", (_event, viewerUrl: unknown) => {
 	if (typeof viewerUrl === "string") openSharedArtifact(viewerUrl);
 });
 
@@ -4791,6 +4811,9 @@ function isShareDeepLink(raw: string): boolean {
 }
 
 async function handleCloudDeepLinkAndFocus(url: string): Promise<void> {
+	// Without Delegient Cloud a link only does anything if it points at a local
+	// session: shares, shared artifacts, billing and sign-in callbacks are Cloud's.
+	if (!CLOUD_ON && !normalizeSessionDeepLink(url)) return;
 	// A published artifact's "Open on orchestrator": the Artifacts page opens it,
 	// or hands it back to openSharedArtifact's isolated window when it cannot.
 	// Only a page on a known viewer: any other site is not an Orchestrator artifact.
@@ -5035,8 +5058,10 @@ app.whenReady().then(async () => {
 	powerMonitor.on("resume", () => recordUpdateDiagnostic("power-resume"));
 	// Nothing says when secure storage comes back (a keychain unlocked, say), so
 	// a Cloud sign-in waiting on it is checked again when the person returns.
-	powerMonitor.on("unlock-screen", () => recheckSavedSignIn(cloudDataDir()));
-	app.on("browser-window-focus", () => recheckSavedSignIn(cloudDataDir()));
+	if (CLOUD_ON) {
+		powerMonitor.on("unlock-screen", () => recheckSavedSignIn(cloudDataDir()));
+		app.on("browser-window-focus", () => recheckSavedSignIn(cloudDataDir()));
+	}
 	void refreshGitHubOwners();
 	const authority = new TelemetryPolicyAuthority({ dataDir: desktopDataDir, packagedDefault: app.isPackaged, platform: process.platform });
 	const policyController = new DesktopTelemetryController({
@@ -5142,7 +5167,7 @@ app.whenReady().then(async () => {
 			},
 		);
 	};
-	bindArtifactSnapshotsAtStartup(0);
+	if (CLOUD_ON) bindArtifactSnapshotsAtStartup(0);
 	applyRuntimeAppIcon();
 	const initialUiSettings = keybindingRunFile
 		? await readUiSettings(path.dirname(keybindingRunFile))

@@ -51,6 +51,12 @@ export type RemotesIpcDeps = {
 	localIdentity: () => Promise<string | null>;
 	/** An AO Cloud request made with the signed-in session; paths start with /api/cloud/v1. */
 	cloudRequest: (method: string, path: string, options?: { body?: unknown; signal?: AbortSignal }) => Promise<{ status: number; body: string }>;
+	/**
+	 * Without Delegient Cloud there is no account: the machine list lives only on
+	 * this computer, every host belongs to the fixed account {@link LOCAL_ACCOUNT_ID},
+	 * nobody is asked to sign in and nothing is synced.
+	 */
+	localMode?: boolean;
 	/** How long reading the account's machines from AO Cloud may take. */
 	accountDirectoryTimeoutMs?: number;
 	probe?: (entry: RemoteEntry) => Promise<RemoteHealth>;
@@ -66,6 +72,9 @@ export class LocalIdentityUnavailableError extends ExpectedIpcError {
 	constructor() { super("Local Delegient identity is unavailable; remote connection is offline"); }
 }
 
+/** The account id every host belongs to when Delegient Cloud is off. */
+export const LOCAL_ACCOUNT_ID = "local";
+
 type AccountHost = { hostId: string; label: string; url: string; token: string };
 
 /**
@@ -76,7 +85,7 @@ type AccountHost = { hostId: string; label: string; url: string; token: string }
 export function registerRemotesIpc(
 	ipcMain: IpcMainLike,
 	{
-		file, registry, requireAccount, getAccountId, localIdentity, cloudRequest, accountDirectoryTimeoutMs = 10_000,
+		file, registry, requireAccount, getAccountId, localIdentity, cloudRequest, accountDirectoryTimeoutMs = 10_000, localMode = false,
 		probe = probeRemote, identity = readRemoteIdentity, pair = pairDevice, authErrorCode = readAuthErrorCode, deviceName = computerName,
 		hostUpdate = { read: readHostUpdate, start: startHostUpdate, check: checkHostUpdate },
 	}: RemotesIpcDeps,
@@ -152,7 +161,11 @@ export function registerRemotesIpc(
 		pending = result.then(() => undefined, () => undefined);
 		return result;
 	};
+	const requireSignedIn = async () => {
+		if (!localMode) await requireAccount();
+	};
 	const accountID = async () => {
+		if (localMode) return LOCAL_ACCOUNT_ID;
 		await requireAccount();
 		const id = await getAccountId();
 		if (!id) throw new ExpectedIpcError("Sign in to Delegient Cloud to use remote hosts.");
@@ -287,6 +300,7 @@ export function registerRemotesIpc(
 	// AO Cloud calls run outside the ordered queue: a slow answer must not hold
 	// up list, connect and the other handlers for locally paired hosts.
 	const accountHosts = async <T>(method: string, path: string, options: { body?: unknown; timeoutMs?: number } = {}): Promise<T> => {
+		if (localMode) throw new ExpectedIpcError("Delegient Cloud is not available");
 		const signal = options.timeoutMs === undefined ? undefined : AbortSignal.timeout(options.timeoutMs);
 		let response: { status: number; body: string };
 		try {
@@ -320,6 +334,8 @@ export function registerRemotesIpc(
 	let startedSyncs = 0;
 	let appliedSync = 0;
 	ipcMain.handle("remotes:syncAccountHosts", async (_event, expectedAccountId: string) => {
+		// Nothing to sync without an account: the list is this computer's alone.
+		if (localMode) return;
 		if (await accountID() !== expectedAccountId) throw new ExpectedIpcError("Account changed during host sync.");
 		const sync = ++startedSyncs;
 		const { hosts = [] } = await accountHosts<{ hosts?: AccountHost[] }>("GET", "", { timeoutMs: accountDirectoryTimeoutMs });
@@ -340,6 +356,7 @@ export function registerRemotesIpc(
 		});
 	});
 	ipcMain.handle("remotes:linkAccountHost", async (_event, url: string) => {
+		if (localMode) throw new ExpectedIpcError("Delegient Cloud is not available");
 		await accountID();
 		// Read before issuing: issuing the token moves it from any other account.
 		const { hostKeys } = await accountHosts<{ hostKeys?: boolean }>("GET", "", { timeoutMs: accountDirectoryTimeoutMs });
@@ -413,7 +430,7 @@ export function registerRemotesIpc(
 		return registry.previewUrl(hostId, sessionId, sourceUrl);
 	});
 	ipcMain.handle("remotes:agentBrowserUrl", async (_event, hostId: string, sessionId: string) => {
-		await requireAccount();
+		await requireSignedIn();
 		return registry.agentBrowserUrl(hostId, sessionId);
 	});
 	ipcMain.handle("remotes:resolvePreviewUrl", async (_event, hostId: string, sessionId: string, viewedUrl: string) => {
@@ -429,7 +446,7 @@ export function registerRemotesIpc(
 		return registry.externalUrl(hostId, url);
 	});
 	ipcMain.handle("remotes:loopbackReach", async (_event, hostId: string) => {
-		await requireAccount();
+		await requireSignedIn();
 		return registry.loopbackReach(hostId);
 	});
 }

@@ -4,9 +4,9 @@ import { ARTIFACT_SNAPSHOT_SCHEME } from "./src/shared/artifact-snapshot";
 import { contentSecurityPolicy } from "./vite.renderer.config";
 
 describe("packaged renderer CSP", () => {
-	it.each(["build", "serve"] as const)("allows media from the app, loopback preview and control-plane origins in %s", (mode) => {
+	it.each(["build", "serve"] as const)("allows media from the app and loopback preview only, with Cloud off, in %s", (mode) => {
 		expect(contentSecurityPolicy(mode).split("; ").filter((directive) => directive.startsWith("media-src")))
-			.toEqual(["media-src 'self' blob: http://127.0.0.1:* http://*.localhost:* https://staging-api.aoagents.dev https://api.aoagents.dev https://*.orchestratorusercontent-staging.com https://*.orchestratorusercontent.com"]);
+			.toEqual(["media-src 'self' blob: http://127.0.0.1:* http://*.localhost:*"]);
 	});
 
 	// A just-sent attachment's tile draws from the composer's object URL. Without
@@ -31,21 +31,20 @@ describe("packaged renderer CSP", () => {
 		}
 	});
 
-	it("frames agent renders from the loopback daemon and cloud artifacts from the control planes", () => {
+	it("frames agent renders from the loopback daemon, and names no Cloud origin with Cloud off", () => {
 		const frameSrc = contentSecurityPolicy("build")
 			.split("; ")
 			.filter((directive) => directive.startsWith("frame-src"));
 		expect(frameSrc).toEqual([
-			"frame-src 'self' http://127.0.0.1:* http://*.localhost:* https://staging-api.aoagents.dev https://api.aoagents.dev https://*.orchestratorusercontent-staging.com https://*.orchestratorusercontent.com",
+			"frame-src 'self' http://127.0.0.1:* http://*.localhost:*",
 		]);
 	});
 
-	it("keeps the control-plane websocket origins", () => {
-		const connectSrc = contentSecurityPolicy("build")
-			.split("; ")
-			.find((directive) => directive.startsWith("connect-src"));
-		expect(connectSrc).toContain("wss://staging-api.aoagents.dev");
-		expect(connectSrc).toContain("wss://api.aoagents.dev");
+	it("lists no control-plane or share-content origin anywhere with Cloud off", () => {
+		for (const mode of ["build", "serve"] as const) {
+			const policy = contentSecurityPolicy(mode);
+			expect(policy).not.toMatch(/aoagents|orchestrator|wss:/);
+		}
 	});
 
 	it("lets chat image copy and save fetch data: images", () => {
@@ -81,5 +80,45 @@ describe("VITE_DELEGIENT_TEAMS at build time", () => {
 		vi.resetModules();
 		vi.stubEnv("VITE_DELEGIENT_TEAMS", "true");
 		await expect(loadConfig()).rejects.toThrow(/VITE_DELEGIENT_TEAMS must be "on" or "off"/);
+	});
+});
+
+describe("the CSP of a build that offers Delegient Cloud", () => {
+	afterEach(() => {
+		vi.unstubAllEnvs();
+		vi.resetModules();
+	});
+
+	async function policy(env: Record<string, string>) {
+		vi.resetModules();
+		vi.stubEnv("VITE_DELEGIENT_CLOUD", "");
+		vi.stubEnv("VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL", "");
+		vi.stubEnv("VITE_DELEGIENT_CLOUD_SHARE_CONTENT_ORIGINS", "");
+		vi.stubEnv("DELEGIENT_CLOUD_CONTROL_PLANE_URL", "");
+		for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+		return (await import("./vite.renderer.config")).contentSecurityPolicy("build").split("; ");
+	}
+
+	it("allows its own control plane, and nothing of the original product", async () => {
+		const directives = await policy({ VITE_DELEGIENT_CLOUD: "on", VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL: "https://cloud.example.test/base" });
+		expect(directives.find((d) => d.startsWith("frame-src"))).toBe("frame-src 'self' http://127.0.0.1:* http://*.localhost:* https://cloud.example.test");
+		expect(directives.find((d) => d.startsWith("media-src"))).toContain("https://cloud.example.test");
+		expect(directives.find((d) => d.startsWith("connect-src"))).toContain("wss://cloud.example.test");
+		expect(directives.join("; ")).not.toMatch(/aoagents|orchestrator/);
+	});
+
+	it("allows the share content origins it names", async () => {
+		const directives = await policy({
+			VITE_DELEGIENT_CLOUD: "on",
+			VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL: "https://cloud.example.test",
+			VITE_DELEGIENT_CLOUD_SHARE_CONTENT_ORIGINS: "https://*.files.example.test, http://insecure.example.test",
+		});
+		expect(directives.find((d) => d.startsWith("frame-src"))).toContain("https://*.files.example.test");
+		expect(directives.join("; ")).not.toContain("insecure.example.test");
+	});
+
+	it("stays off when the switch is on but no control plane is named", async () => {
+		const directives = await policy({ VITE_DELEGIENT_CLOUD: "on", VITE_DELEGIENT_CLOUD_SHARE_CONTENT_ORIGINS: "https://*.files.example.test" });
+		expect(directives.join("; ")).not.toMatch(/example\.test|wss:/);
 	});
 });
