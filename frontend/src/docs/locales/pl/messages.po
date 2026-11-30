@@ -10,8 +10,8 @@ msgstr ""
 msgid "{name} Docs"
 msgstr "Dokumentacja {name}"
 
-msgid "{title} | Orchestrator.inc Docs"
-msgstr "{title} | Dokumentacja Orchestrator.inc"
+msgid "{title} | Delegient Docs"
+msgstr "{title} | Dokumentacja Delegient"
 
 msgctxt "sidebar section"
 msgid "Agents"
@@ -168,7 +168,7 @@ msgid "Trackers"
 msgstr "Systemy śledzenia zgłoszeń"
 
 msgctxt "sidebar section"
-msgid "Using Orchestrator"
+msgid "Using Delegient"
 msgstr "Korzystanie z Orchestratora"
 
 msgid "View on GitHub"

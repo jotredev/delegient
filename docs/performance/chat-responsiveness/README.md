@@ -1,6 +1,6 @@
 # Chat responsiveness
 
-This change reduces AO's event-delivery and renderer overhead. It does not change provider inference, session lifecycle, daemon/API contracts, durable messages, approvals, model selection, or the chat layout.
+This change reduces Delegient's event-delivery and renderer overhead. It does not change provider inference, session lifecycle, daemon/API contracts, durable messages, approvals, model selection, or the chat layout.
 
 ## What was detected and changed
 
@@ -15,7 +15,7 @@ The worker has bounded pending work (32 jobs / 1,000,000 source characters) and 
 
 ## Measurement method
 
-The opt-in Playwright fixture imports the actual AO renderer components and event transport. It uses deterministic synthetic inputs and a fake Electron bridge; these are live browser measurements, **not real-provider latency measurements or a full packaged-app end-to-end test**.
+The opt-in Playwright fixture imports the actual Delegient renderer components and event transport. It uses deterministic synthetic inputs and a fake Electron bridge; these are live browser measurements, **not real-provider latency measurements or a full packaged-app end-to-end test**.
 
 - **Delivery:** 20 conversation CDC events, 100 ms apart, an active TanStack Query observer, and a simulated 30 ms query. Let the bridge's initial lifecycle refresh settle before the timed workload. Record actual fetch starts/completions and whether they occur before the stream ends.
 - **Streaming:** deliver a 997 UTF-16-character Unicode burst after the initial snapshot. Record time until rendered text exactly matches the received string, then check completion restores the copy button. This measures received-to-DOM-visible lag; it does not instrument display scanout.
@@ -80,9 +80,9 @@ One initial complete Vitest run missed the unchanged settings form's temporary â
 The requested `npx @redwoodjs/agent-ci run --all` wrapper stopped before dispatch because the release-artifact workflow requires `VITE_WORKOS_CLIENT_ID`. No release/publishing job was executed. Docker became unavailable before the secret scan, so the pinned Gitleaks v7.4.0 source was built locally and run against a normal disposable clone; the scanner reported all nine PR commits scanned. Applicable frontend workflow commands were therefore run directly; the remote Linux checks remain authoritative for their runner (see the PR Checks tab). Backend/API, mobile, and release-platform workflows are outside this frontend-only diff's path triggers.
 
 
-Native development smoke used an isolated daemon at `127.0.0.1:5322`, renderer at `localhost:5174`, and data/profile/run state under `~/.delegient/performance-dev`. The actual Electron window displayed the home screen, and `/api/v1/projects` plus `/api/v1/sessions` returned 200. No existing AO project/session was changed. `delegient preview` was attempted but correctly refused because this Codex task has no `DELEGIENT_SESSION_ID`.
+Native development smoke used an isolated daemon at `127.0.0.1:5322`, renderer at `localhost:5174`, and data/profile/run state under `~/.delegient/performance-dev`. The actual Electron window displayed the home screen, and `/api/v1/projects` plus `/api/v1/sessions` returned 200. No existing Delegient project/session was changed. `delegient preview` was attempted but correctly refused because this Codex task has no `DELEGIENT_SESSION_ID`.
 
-A separate Electron 33.4.11 smoke loaded the built highlighting worker over `app://renderer`, using AO's scheme privileges and the generated production CSP without relaxing it. The returned token tree preserved all 51,000 source characters; see [worker result](built-worker-smoke.json). This tests packaged-origin worker compatibility, not an installer or signed release.
+A separate Electron 33.4.11 smoke loaded the built highlighting worker over `app://renderer`, using Delegient's scheme privileges and the generated production CSP without relaxing it. The returned token tree preserved all 51,000 source characters; see [worker result](built-worker-smoke.json). This tests packaged-origin worker compatibility, not an installer or signed release.
 
 ## Screenshots
 
@@ -90,9 +90,9 @@ No layout redesign is included. The before/after images show the same long-chat 
 
 | Before | After |
 | --- | --- |
-| ![Before: 250-turn AO chat fixture](assets/baseline-history.png) | ![After: same 250-turn AO chat fixture](assets/after-history.png) |
+| ![Before: 250-turn Delegient chat fixture](assets/baseline-history.png) | ![After: same 250-turn Delegient chat fixture](assets/after-history.png) |
 
-![Native AO startup with isolated data](assets/native-home.png)
+![Native Delegient startup with isolated data](assets/native-home.png)
 
 ## Deliberate limits
 

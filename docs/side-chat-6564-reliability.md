@@ -116,10 +116,10 @@ seven suites. Targeted Go tests confirm idempotent restore, one provider resume,
 closed-side tombstones and stale-running-turn recovery. Frontend/E2E typechecks,
 renderer build, Electron main/preload bundle compilation, Go build/vet and API/SQL
 contract drift checks pass. The native Electron lab was attempted with its own
-npm installation and isolated AO data/profile, but better-sqlite3 rebuilding is
+npm installation and isolated Delegient data/profile, but better-sqlite3 rebuilding is
 blocked by missing Visual Studio C++ build tools. No full-app or real-provider
 crash-window pass is claimed. Full Windows suites have platform limitations; see
-[the PR validation notes](https://github.com/OrchestratorInc/agent-orchestrator/pull/7088)
+[the PR validation notes](https://github.com/jotredev/delegient/pull/7088)
 for complete-suite counts and final-head CI results.
 
 ## Deferred opening follow-up (2026-11-15)

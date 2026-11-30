@@ -1,6 +1,6 @@
 # Development guide
 
-How to set up, build, run, and test Agent Orchestrator locally.
+How to set up, build, run, and test Delegient locally.
 
 ## Prerequisites
 
@@ -14,8 +14,8 @@ How to set up, build, run, and test Agent Orchestrator locally.
 Additional runtime dependencies for the daemon:
 
 - **git** (for worktree creation and agent integration)
-- **A running agent CLI** (Claude Code, Codex, Aider, etc.). See [the installation
-  guide](https://docs.orchestrator.inc/installation).
+- **A running agent CLI** (Claude Code, Codex, Aider, etc.). See the installation
+  guide (`frontend/src/docs/content/installation.mdx`).
 
 For source terminal runs on macOS, install/configure tmux; packaged builds
 bundle it. New macOS/Linux sessions use detached native PTY hosts, while old
@@ -47,7 +47,7 @@ agent-orchestrator/
 ## Getting the code
 
 ```bash
-git clone https://github.com/OrchestratorInc/agent-orchestrator.git
+git clone https://github.com/jotredev/delegient.git
 cd agent-orchestrator
 npm ci
 ```

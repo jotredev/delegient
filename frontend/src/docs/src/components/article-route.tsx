@@ -84,7 +84,7 @@ export function articleRoute(locale: SupportedLocale) {
     };
 
     return {
-      title: i18n._(msg`${title} | Orchestrator.inc Docs`),
+      title: i18n._(msg`${title} | Delegient Docs`),
       description: page.data.description,
       openGraph: {
         type: "article",

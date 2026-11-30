@@ -44,7 +44,7 @@ Config uses the same role structure as local project settings:
 
 Cloud currently supports one project reviewer. Model, effort, mode, and
 permissions are passed to the selected harness. Effort is supported for Codex
-and Claude Code; Cursor supports plan and ask modes. OpenCode uses its AO prompt
+and Claude Code; Cursor supports plan and ask modes. OpenCode uses its Delegient prompt
 agent and has no separate mode control. Empty strings select harness or session
 defaults; an empty `reviewers` array restores the session-agent reviewer.
 

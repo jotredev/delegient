@@ -148,7 +148,7 @@ graph TD
 - sqlc generated rows
 - External system payloads (SCM providers, tmux, agent-specific)
 
-**Rule of thumb:** If AO would still use the concept after replacing HTTP, CLI, SQLite, SCM providers, tmux, and every agent adapter, it belongs in domain.
+**Rule of thumb:** If Delegient would still use the concept after replacing HTTP, CLI, SQLite, SCM providers, tmux, and every agent adapter, it belongs in domain.
 
 ---
 
@@ -617,7 +617,7 @@ graph TD
 **Adapter principles:**
 
 - Adapters are leaves in the import graph
-- Adapters translate external behavior into AO ports/domain concepts
+- Adapters translate external behavior into Delegient ports/domain concepts
 - Adapters should not own product workflows
 - All adapter-written files must be gitignored
 

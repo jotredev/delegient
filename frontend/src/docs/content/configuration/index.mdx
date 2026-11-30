@@ -1,9 +1,9 @@
 ---
 title: Configuration
-description: Configure projects, agents, session interfaces, and local daemon behavior in current AO.
+description: Configure projects, agents, session interfaces, and local daemon behavior in current Delegient.
 ---
 
-Orchestrator keeps its durable state under `~/.delegient`. The daemon stores projects, sessions, pull-request facts, notifications, and typed project configuration in SQLite under `~/.delegient/data`; `~/.delegient/running.json` lets the desktop app and CLI find the running daemon.
+Delegient keeps its durable state under `~/.delegient`. The daemon stores projects, sessions, pull-request facts, notifications, and typed project configuration in SQLite under `~/.delegient/data`; `~/.delegient/running.json` lets the desktop app and CLI find the running daemon.
 
 The desktop app is the normal place to add projects and change settings. The CLI talks to the same daemon API when you need a scriptable path.
 
@@ -23,13 +23,13 @@ delegient project add --path /absolute/path/to/repo \
   --orchestrator-agent claude-code
 ```
 
-Orchestrator also supports workspace projects, which contain a root repository and direct child repositories:
+Delegient also supports workspace projects, which contain a root repository and direct child repositories:
 
 ```bash
 delegient project add --path /absolute/path/to/workspace --as-workspace
 ```
 
-Standalone workers support projectless work: `delegient spawn --standalone --agent codex --name notes`. Existing Scratch projects also use Orchestrator-managed directories without branches or PR claims.
+Standalone workers support projectless work: `delegient spawn --standalone --agent codex --name notes`. Existing Scratch projects also use Delegient-managed directories without branches or PR claims.
 
 ## Inspect and update configuration
 
@@ -46,7 +46,7 @@ See [Projects](/configuration/projects) for the current field reference.
 
 ## Share skills between agents
 
-Agents look for skills (`SKILL.md` folders) in different places, so a skill written for one is often missing from another. Turn on **Settings > General > Share skills between agents** to give every agent the skills in `~/.agents/skills`, `~/.claude/skills`, and `~/.codex/skills` that it does not load itself. It is off by default, works only inside Orchestrator, and changes no agent's own configuration or skill folders. Open sessions follow when they next resume.
+Agents look for skills (`SKILL.md` folders) in different places, so a skill written for one is often missing from another. Turn on **Settings > General > Share skills between agents** to give every agent the skills in `~/.agents/skills`, `~/.claude/skills`, and `~/.codex/skills` that it does not load itself. It is off by default, works only inside Delegient, and changes no agent's own configuration or skill folders. Open sessions follow when they next resume.
 
 Agents that can load a folder for one session (Antigravity, Claude Code chats, Codex chats) get the skills as their own. Other agents are told where to find the list. In any chat, the missing skills also appear in the `/` menu, and starting a message with one sends its instructions. A skill of the same name in the repository always comes first.
 
@@ -73,11 +73,11 @@ Do not set `HOST=0.0.0.0` or proxy the primary daemon to a network. For phone ac
 Every session commits to one interface at a time:
 
 - **Chat** uses a structured, runtime-less provider controller with durable messages, activities, approvals, and usage.
-- **Terminal UI** runs the agent's native terminal interface through Orchestrator's terminal runtime.
+- **Terminal UI** runs the agent's native terminal interface through Delegient's terminal runtime.
 
-Choose the default for new sessions in **Settings → General**. A choice made for a specific task takes precedence. If a requested interface is unavailable, Orchestrator uses Terminal UI as its compatibility fallback.
+Choose the default for new sessions in **Settings → General**. A choice made for a specific task takes precedence. If a requested interface is unavailable, Delegient uses Terminal UI as its compatibility fallback.
 
-Project `agentConfig.mode` selects a provider execution mode. It does not select Chat or Terminal UI. Choose the interface in the new-session flow or with `delegient spawn --mode chat|tui`. Compatible Claude Code and Codex sessions can switch interfaces without changing the Orchestrator session or worktree.
+Project `agentConfig.mode` selects a provider execution mode. It does not select Chat or Terminal UI. Choose the interface in the new-session flow or with `delegient spawn --mode chat|tui`. Compatible Claude Code and Codex sessions can switch interfaces without changing the Delegient session or worktree.
 
 Manage recurring tasks in **Automations**, reusable project actions in **Cues**, installed provider readiness in **Settings → Agents**, and persistent profiles/imports in **Settings → Browser**. These features have their own settings/resources rather than legacy YAML keys.
 

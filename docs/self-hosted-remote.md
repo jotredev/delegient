@@ -1,7 +1,7 @@
 # Self-hosted remote hosts (experimental)
 
 Sessions stay on the machine that started them. Desktop and mobile are clients.
-AO account sign-in is required for desktop remote hosts; Cloud sandbox execution is separate.
+Delegient account sign-in is required for desktop remote hosts; Cloud sandbox execution is separate.
 
 ## Set up a VM
 
@@ -16,13 +16,13 @@ with `sudo`. Other Linux works too with glibc 2.34 or newer and `apt-get` or
    ssh -i /path/to/private-key USER@HOST_ADDRESS
    ```
 
-2. Install AO:
+2. Install Delegient:
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash
+   curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash
    ```
 
-   This installs the prerequisites, the latest stable AO, a user service that
+   This installs the prerequisites, the latest stable Delegient, a user service that
    keeps running after you log out, and the tunnel. For the newest nightly
    instead, end the command with `bash -s -- --nightly`. On an image without
    curl, install it first (`sudo apt-get install -y curl` or
@@ -33,12 +33,12 @@ with `sudo`. Other Linux works too with glibc 2.34 or newer and `apt-get` or
    from the main branch instead (this takes several minutes):
 
    ```bash
-   curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash -s -- --source-ref main
+   curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash -s -- --source-ref main
    ```
 
 3. Sign in. The installer ends with a sign-in link and a QR code. Open the link
    on any device, or scan the QR code with your phone, check that the page
-   shows the same code as the terminal, and sign in to your AO account. The
+   shows the same code as the terminal, and sign in to your Delegient account. The
    link expires after 5 minutes; run `~/.local/bin/delegient remote-host link` for a
    new one. Press Ctrl-C to skip signing in; the installer then prints the
    address and a one-time pairing code for pairing by hand.
@@ -53,7 +53,7 @@ with `sudo`. Other Linux works too with glibc 2.34 or newer and `apt-get` or
    `https://h-….useao.dev` address. To pair a device by hand, run
    `~/.local/bin/delegient remote-host pair` for a one-time code.
 
-5. On your laptop or phone, sign in to the same AO account. The VM appears
+5. On your laptop or phone, sign in to the same Delegient account. The VM appears
    within about 30 seconds, under the VM's hostname. The desktop app looks for
    new machines only while its window is open.
 
@@ -76,11 +76,11 @@ read its output with
 `journalctl --user -u ao-self-hosted-update.service --no-pager`. On a Mac
 installed with the setup script it runs as the
 `dev.aoagents.self-hosted-update` launchd job and logs to
-`~/.delegient/host/logs/update.log`. A remote Mac running the Orchestrator desktop
+`~/.delegient/host/logs/update.log`. A remote Mac running the Delegient desktop
 app updates after you confirm: your desktop first asks that Mac which version
 its own update channel installs and names it in the confirm, then the app there
 downloads the update, closes and relaunches. It refuses while a chat there has
-an unsent message that Orchestrator couldn't save, or files still attaching to
+an unsent message that Delegient couldn't save, or files still attaching to
 one, so the relaunch doesn't lose them. Auto update updates these computers
 too, without the confirm.
 A host on a release from before desktop updates has to be updated by hand
@@ -94,14 +94,14 @@ pairing code.
 **Nightly** (the newest published nightly; experimental):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash -s -- --nightly
+curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash -s -- --nightly
 ```
 
 **An unreleased branch** (builds from that branch): replace both
 `codex/your-pr-branch` with the branch name published on GitHub.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/codex/your-pr-branch/scripts/bootstrap-self-hosted.sh | bash -s -- --source-ref codex/your-pr-branch
+curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/codex/your-pr-branch/scripts/bootstrap-self-hosted.sh | bash -s -- --source-ref codex/your-pr-branch
 ```
 
 **A trusted LAN/VPN** instead of the tunnel: append `--lan` to the script
@@ -129,7 +129,7 @@ session.
 1. Install:
 
    ```bash
-   ssh USER@HOST 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/OrchestratorInc/agent-orchestrator/main/scripts/bootstrap-self-hosted.sh | bash'
+   ssh USER@HOST 'set -o pipefail; curl -fsSL https://raw.githubusercontent.com/jotredev/delegient/main/scripts/bootstrap-self-hosted.sh | bash'
    ```
 
    For nightly, end it with `bash -s -- --nightly`.
@@ -191,7 +191,7 @@ revoked device that still holds it can pair again until then.
 To link a VM that is already installed, or to move it to another account, run
 `~/.local/bin/delegient remote-host link` on the VM and sign in as above.
 
-For private Git clones, pushes, or PRs, authenticate on the VM as the AO user:
+For private Git clones, pushes, or PRs, authenticate on the VM as the Delegient user:
 
 ```bash
 gh auth login
@@ -202,17 +202,17 @@ gh auth status
 Pairing does not copy GitHub credentials from your laptop.
 
 1. Link the VM with `delegient remote-host link` as above. To pair by hand instead,
-   sign in to AO on one laptop and in **Settings → Remote hosts → Add host**
+   sign in to Delegient on one laptop and in **Settings → Remote hosts → Add host**
    enter the VM's name, exact `Address:` and the code from
    `delegient remote-host pair`; or sign in on mobile
    under **Settings → Account** and pair it once under **Settings → Machines**.
-2. Sign in to the same AO account on your other laptops and phones. Hosts,
+2. Sign in to the same Delegient account on your other laptops and phones. Hosts,
    projects, and sessions load automatically. A running client may take up to
    30 seconds to find a newly linked host.
 3. Use **Projects +** to clone or import a project on the VM. In desktop
    **Settings → Agents**, select the VM to install/sign in to an agent there.
 
-The host publishes a changed quick-tunnel address to AO Cloud automatically.
+The host publishes a changed quick-tunnel address to Delegient Cloud automatically.
 Desktop connections saved before account linking keep their own credential
 and are not attributed to whichever account signs in next. Re-pair
 only if you want to replace that local credential with an account-scoped one.
@@ -221,7 +221,7 @@ only if you want to replace that local credential with an account-scoped one.
 
 | Symptom | Check |
 | --- | --- |
-| Not listed on the laptop | Open the AO window: the desktop looks for new machines only while it is visible. Sign in to the same AO account as the VM. On the VM, `remote-host status` shows `Fixed address`. |
+| Not listed on the laptop | Open the Delegient window: the desktop looks for new machines only while it is visible. Sign in to the same Delegient account as the VM. On the VM, `remote-host status` shows `Fixed address`. |
 | Listed but does not connect, after you paired it by hand | That desktop keeps the credential it paired with. If the VM revoked it or its password changed since, remove the host in **Settings → Remote hosts**; it comes back with the account's credential within 30 seconds. |
 | The sign-in link expired | Run `~/.local/bin/delegient remote-host link` again. |
 | No sign-in link at the end of the install | You ran it without a terminal, pressed Ctrl-C, or used `--lan`. Run `~/.local/bin/delegient remote-host link`; on a `--lan` machine this adds a Cloudflare tunnel next to the LAN listener. A release without `link` needs an update, or nightly. |
@@ -245,15 +245,15 @@ sessions.
 
 ## Security and limits
 
-- AO's unauthenticated listener stays on `127.0.0.1`. The opt-in remote
+- Delegient's unauthenticated listener stays on `127.0.0.1`. The opt-in remote
   endpoint requires a credential: a device's own token, the linked account's
   token, or the pairing password until `require-device-credentials` is on.
   `--lan` is plain HTTP, so use only a trusted LAN/VPN and never expose its
   port publicly.
-- AO sign-in gates desktop discovery, not the VM's direct pairing endpoint.
-  Pairing on one device issues a separate 256-bit host credential that AO Cloud
+- Delegient sign-in gates desktop discovery, not the VM's direct pairing endpoint.
+  Pairing on one device issues a separate 256-bit host credential that Delegient Cloud
   stores encrypted and shares only with the signed-in account's devices. The
-  original VM password is not uploaded. AO Cloud and signed-in devices can use
+  original VM password is not uploaded. Delegient Cloud and signed-in devices can use
   the scoped credential to reach the VM; removing a saved host from an account
   does not invalidate a credential already imported on another device until it
   syncs. Pairing the VM to another account rotates the scoped credential.
@@ -262,10 +262,10 @@ sessions.
   device signed in to the account holds the same scoped credential, so one of
   them cannot be revoked alone; sign it out of the account.
 - Host-ID checks prevent connecting to the wrong host, but not an active
-  network attacker or a copied AO data directory. Desktop credentials are stored
+  network attacker or a copied Delegient data directory. Desktop credentials are stored
   in `~/.delegient/remotes.json` (or `DELEGIENT_DATA_DIR/remotes.json`) with owner-only
   access, encrypted with the OS keychain where one is available.
 - Cloudflare terminates tunnel TLS and can see traffic. Quick tunnels have no
   uptime guarantee and change hostname on restart.
-- AO can edit host files; opening them in a client-side external editor needs
+- Delegient can edit host files; opening them in a client-side external editor needs
   a separate remote workspace connection.

@@ -26,7 +26,7 @@ function runFrom(name: string) {
 }
 
 describe("move-markdown", () => {
-  it.each(["checkout", "AO review"])("moves the Markdown pages to the site root from %s", (name) => {
+  it.each(["checkout", "Delegient review"])("moves the Markdown pages to the site root from %s", (name) => {
     const out = runFrom(name);
     expect(readFileSync(join(out, "quickstart.md"), "utf8")).toBe("# Quickstart\n");
     expect(existsSync(join(out, "markdown"))).toBe(false);

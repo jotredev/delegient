@@ -25,7 +25,7 @@ function attributes(tag: string): Record<string, string> {
 
 /** The `<InstallDownloads />` table as a Markdown list of direct download links. */
 export function installDownloadsMarkdown(): string {
-  const lines = ["Download the latest Orchestrator desktop release:", ""];
+  const lines = ["Download the latest Delegient desktop release:", ""];
   for (const { platform, assets } of DESKTOP_DOWNLOADS) {
     lines.push(`- ${platform}: ${assets.map(([label, asset]) => `[${label}](${downloadUrl(asset)})`).join(" · ")}`);
   }

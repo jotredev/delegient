@@ -4,12 +4,12 @@ This repository is edited by humans and by coding agents. Both need to know two
 things quickly: which document describes a given concern, and which artifact is
 the **source of truth** for it when documents disagree.
 
-AO's documentation has two layers. They grew organically; this page names them
+Delegient's documentation has two layers. They grew organically; this page names them
 so the split is intentional rather than incidental.
 
 | Layer                     | Audience                      | Examples                                                        | How it stays correct                                    |
 | ------------------------- | ----------------------------- | --------------------------------------------------------------- | ------------------------------------------------------- |
-| Human-facing docs         | Contributors, users           | `README.md`, `CONTRIBUTING.md`, `docs/`, https://docs.orchestrator.inc | Review. Prose describes code; it can lag behind it.     |
+| Human-facing docs         | Contributors, users           | `README.md`, `CONTRIBUTING.md`, `docs/`, `frontend/src/docs`   | Review. Prose describes code; it can lag behind it.     |
 | Machine-readable contract | Coding agents, CI, generators | `openapi.yaml`, `AGENTS.md`, `skills/`, sqlc `gen/`             | Generated from source and/or checked by CI drift gates. |
 
 The rule of thumb: **if an artifact in the contract layer disagrees with prose,
@@ -30,7 +30,7 @@ being listed in the contract layer does not make their prose drift-proof.
 | [docs/STATUS.md](STATUS.md)                                 | What ships on `main` today and what is in flight.                            |
 | [docs/documentation-coverage.md](documentation-coverage.md) | Public-manual coverage, release baseline, and unverified hands-on paths.     |
 | [docs/adr/](adr/)                                           | Architecture decision records: why a boundary exists, not just what it is.   |
-| https://docs.orchestrator.inc                                          | Published product documentation for end users.                               |
+| `frontend/src/docs`                                                | Published product documentation for end users.                               |
 | [frontend/src/docs/content/](../frontend/src/docs/content/)  | MDX sources for the public manual; `meta.json` files preserve navigation and order. |
 
 These documents explain intent and rationale. They are reviewed by people and
@@ -79,7 +79,7 @@ covered by tests rather than a generator. See "API contract changes" in
 
 ## Where to add new documentation
 
-- A user needs it to use the product: https://docs.orchestrator.inc (source under
+- A user needs it to use the product: the docs site (source under
   `frontend/src/docs/content/`).
 - A contributor needs it to change the code: `docs/`, and add a row to
   [docs/README.md](README.md).

@@ -1,7 +1,7 @@
 # Command Code Adapter
 
-Command Code is integrated into Agent Orchestrator as an interactive Terminal UI
-harness. AO launches the user's own `cmd` binary inside the session worktree and
+Command Code is integrated into Delegient as an interactive Terminal UI
+harness. Delegient launches the user's own `cmd` binary inside the session worktree and
 leaves the session open for further work.
 
 ## Install
@@ -19,7 +19,7 @@ Verify the install:
 cmd --version
 ```
 
-AO's one-click installer uses the same `command-code` npm package. AO resolves
+Delegient's one-click installer uses the same `command-code` npm package. Delegient resolves
 the binary from:
 
 - `PATH`: `cmd`, then `command-code`
@@ -32,33 +32,33 @@ the binary from:
 On Windows the binary is `cmdc` or `command-code`: `cmd` is reserved for the
 built-in command shell.
 
-## Supported AO Mode
+## Supported Delegient Mode
 
-Command Code is exposed through AO's Terminal UI mode. A fresh session launches
+Command Code is exposed through Delegient's Terminal UI mode. A fresh session launches
 as:
 
 ```bash
 cmd --skip-onboarding --no-auto-update --trust [--model <model>] [--effort <level>]
 ```
 
-AO then injects the worker's initial task through the terminal once the
+Delegient then injects the worker's initial task through the terminal once the
 interactive UI is ready. Command Code accepts a positional initial message
 (`cmd "fix login redirect"`), but injecting after startup means a prompt that
 begins with `-` is never parsed as a flag.
 
 - `--skip-onboarding` skips taste onboarding for automated runs.
-- `--no-auto-update` disables background self-updates for the AO-managed session.
+- `--no-auto-update` disables background self-updates for the Delegient-managed session.
 - `--trust` skips the initial project-trust prompt, which would otherwise block
-  every fresh AO worktree.
+  every fresh Delegient worktree.
 - `--model <model>` is forwarded from the agent config model field when set.
 - `--effort <level>` is forwarded from the agent config effort field when set.
-  `cmd --list-models` advertises no per-model effort levels, so AO forwards the
+  `cmd --list-models` advertises no per-model effort levels, so Delegient forwards the
   raw level without catalog validation (empty keeps Command Code's default);
   unknown values are rejected by `cmd --effort` at launch.
 
 Permission modes map as follows:
 
-| AO permission mode | Command Code flags |
+| Delegient permission mode | Command Code flags |
 | --- | --- |
 | default | none (uses Command Code's configured default) |
 | accept-edits | `--permission-mode accept-edits` |
@@ -70,23 +70,23 @@ Command Code has no separate "auto" tier, so accept-edits and auto both use
 
 ## Activity Tracking
 
-AO merges workspace-local hooks into `.commandcode/settings.json` for
+Delegient merges workspace-local hooks into `.commandcode/settings.json` for
 `SessionStart`, `PreToolUse`, `PostToolUse`, and `Stop`. These callbacks report
-active/idle activity and persist Command Code's native `session_id`. AO marks
+active/idle activity and persist Command Code's native `session_id`. Delegient marks
 this coverage partial because Command Code does not expose a permission-request
 hook, so it cannot reliably distinguish an approval prompt from other in-turn
 work.
 
 On `SessionStart`, the same hook returns Command Code's supported
-`additionalContext` response with AO's standing instructions. The prompt stays
-in AO-owned storage under `~/.delegient` and AO does not modify the project's
+`additionalContext` response with Delegient's standing instructions. The prompt stays
+in Delegient-owned storage under `~/.delegient` and Delegient does not modify the project's
 `AGENTS.md` or `.commandcode/AGENTS.md`.
 
 ## Chat Mode
 
 **Supported** since Command Code v1.74.0, which ships a first-party ACP agent.
 
-AO launches `cmd acp` and speaks the Agent Client Protocol over stdio. Verified
+Delegient launches `cmd acp` and speaks the Agent Client Protocol over stdio. Verified
 by a live handshake against v1.74.0 on 2026-10-02:
 
 ```text
@@ -99,7 +99,7 @@ sessionCapabilities{list: {}, resume: {}, close: {}}
 
 `session/new` advertises five modes and two live config options:
 
-| AO permission mode | Command Code mode id        |
+| Delegient permission mode | Command Code mode id        |
 | ------------------ | --------------------------- |
 | default            | `default`                   |
 | accept-edits       | `auto-accept`               |
@@ -108,8 +108,8 @@ sessionCapabilities{list: {}, resume: {}, close: {}}
 
 The model picker and effort control come from the provider's own catalog
 (`model`, with 85 entries at the time of writing, and `effort` in category
-`thought_level`), so AO keeps no hardcoded model list. Command Code also
-advertises the `plan` and `dont-ask` modes, which have no AO equivalent and are
+`thought_level`), so Delegient keeps no hardcoded model list. Command Code also
+advertises the `plan` and `dont-ask` modes, which have no Delegient equivalent and are
 reachable only through Command Code's own UI.
 
 The Chat binding lives in
@@ -121,7 +121,7 @@ Standing instructions reach Chat sessions through the first prompt (an embedded
 `ao://agent-orchestrator/standing-instructions` resource), not through hooks:
 the workspace `SessionStart` hook fires only in the TUI lifecycle and `cmd acp`
 never calls it, so installing `.commandcode/settings.json` changes nothing for
-Chat delivery. For the same reason AO never passes `--mod`/`--mod-option` on
+Chat delivery. For the same reason Delegient never passes `--mod`/`--mod-option` on
 the ACP path: `cmd acp` accepts the flag but silently never loads the mod
 (verified on v1.82.4/v1.83.0 against issue #6784 — the same sentinel mod logs
 under `cmd -p --mod` and logs nothing under `cmd acp`). Passing it would look
@@ -129,19 +129,19 @@ configured while staying inert.
 
 ## Restore
 
-AO restores a Command Code session with `cmd --resume <session-id>` after the
+Delegient restores a Command Code session with `cmd --resume <session-id>` after the
 workspace hook has captured the native session id. Before the first hook is
-received, restore falls back to a fresh launch with AO's saved task.
+received, restore falls back to a fresh launch with Delegient's saved task.
 
 ## Auth
 
-AO probes authentication with:
+Delegient probes authentication with:
 
 ```bash
 cmd status
 ```
 
-Command Code prints `Authentication verified ...` when signed in; AO treats an
+Command Code prints `Authentication verified ...` when signed in; Delegient treats an
 explicit "verified" result as authorized and otherwise classifies the output
 with the shared authprobe needles. The result is advisory and a later model call
 can still fail because of quota, plan, or provider configuration.
@@ -151,10 +151,10 @@ the terminal.
 
 ## Not Supported
 
-- Headless `-p`/`--print` sessions. AO runs supervised, multi-turn Terminal UI
+- Headless `-p`/`--print` sessions. Delegient runs supervised, multi-turn Terminal UI
   sessions and does not use Command Code's single-turn print mode.
 - Mods on the Chat (`cmd acp`) path: `--mod`/`--mod-option`, `settings.mods.paths`,
   and `<project>/.commandcode/mods/` are silently ignored there (upstream vendor
-  gap, issue #6784). AO does not pass them for Chat; standing instructions ride
+  gap, issue #6784). Delegient does not pass them for Chat; standing instructions ride
   the first prompt instead. The `SessionStart` hook likewise never fires under
   ACP, while `PreToolUse`/`PostToolUse`/`Stop` continue to work.

@@ -1,4 +1,4 @@
-# agent-orchestrator status
+# Delegient status
 
 Current `main` ships a working single-user local loop: the Go daemon and the
 Electron/React frontend both drive a live daemon over HTTP/SSE/WebSocket. The
@@ -40,7 +40,7 @@ surface (`npm run sqlc`, `npm run api`).
   persist provider conversation identity, and dispatch lifecycle reactions
   through the same mode-aware session manager. A durable, capability-gated
   drain/interrupt handoff can move the same Claude Code or Codex native
-  conversation between TUI and Chat without changing the AO session/worktree;
+  conversation between TUI and Chat without changing the Delegient session/worktree;
   rollback, restart recovery, controller-generation fencing, and a transition
   message outbox preserve the one-controller invariant.
 - Codex and registered ACP Chat providers are
@@ -66,21 +66,21 @@ surface (`npm run sqlc`, `npm run api`).
 - Chat drivers for the user's installed Codex (native app-server), Claude Code
   (claude-agent-acp), Cursor, OpenCode 1 and 2, Droid, Grok, Kimchi, Kimi, Pi, OMP, Qwen, DeepSeek Harness, GitHub Copilot, and
   the built-in Unreal Agent library. Unreal Agent Chat runs on macOS and Linux
-  behind AO's detached provider host, persists its native session plus an
-  acknowledged AO event journal, and currently requires an explicit
+  behind Delegient's detached provider host, persists its native session plus an
+  acknowledged Delegient event journal, and currently requires an explicit
   bypass-permissions session because the upstream harness has no interactive
   approval channel.
   Qwen Chat uses native `qwen --acp` and requires Qwen Code 0.16.0 or newer.
   Qwen Code's ACP mode enforces approval modes over `session/request_permission`
-  (verified live: a non-read-only shell under auto-edit asks), so AO maps its
+  (verified live: a non-read-only shell under auto-edit asks), so Delegient maps its
   permission modes onto Qwen's (default to Ask Permissions) and admits Qwen Chat
   in every mode. GitHub Copilot Chat uses native `copilot --acp` and requires
   Copilot CLI 1.0.93 or newer; see [the Copilot harness note](harnesses/copilot.md)
   for its approval mapping and model limits. OMP Chat uses native `omp acp` and requires OMP
   15.0.0 or newer. Pi's independently installed pi-acp adapter does not enforce
-  approval modes, so AO admits Pi Chat only after the user explicitly chooses the
+  approval modes, so Delegient admits Pi Chat only after the user explicitly chooses the
   per-session bypass-permissions fallback. The binding reuses the existing Pi config environment and auth
-  probe and is never downloaded by AO. AO reuses each harness's existing
+  probe and is never downloaded by Delegient. Delegient reuses each harness's existing
   binary/auth/environment resolution and does not bundle provider CLIs; Unreal
   Agent is the library-backed exception. Cursor has both Chat and TUI adapters; cross-interface history handoff is a separate capability and must not be inferred from Chat registration.
 - MiMo Code 0.1.14+ is available as a TUI worker/orchestrator harness with
@@ -100,7 +100,7 @@ surface (`npm run sqlc`, `npm run api`).
   isolation. See the [public catalog](../frontend/src/docs/content/plugins/agents/index.mdx)
   and `internal/adapters/reviewer/registry.go` for the current set.
 - The provider-neutral interactive-reviewer capability gateway and neutral
-  AO-owned working-directory contract are available. The experimental
+  Delegient-owned working-directory contract are available. The experimental
   host-trusted adapters remain candidates for future contained execution once
   their documented sandbox, environment-replacement, broker, and gateway
   prerequisites are implemented.
@@ -114,9 +114,9 @@ surface (`npm run sqlc`, `npm run api`).
   lazy/non-blocking auth, per-PR polling with ETag guards and semantic diffing,
   feeding PR facts into lifecycle, which sends agent nudges for CI failures,
   review feedback, and merge conflicts
-  ([#75](https://github.com/Untrivial-ai/agent-orchestrator/issues/75),
-  [#108](https://github.com/Untrivial-ai/agent-orchestrator/issues/108),
-  [#109](https://github.com/Untrivial-ai/agent-orchestrator/issues/109)).
+  ([#75](https://github.com/jotredev/delegient/issues/75),
+  [#108](https://github.com/jotredev/delegient/issues/108),
+  [#109](https://github.com/jotredev/delegient/issues/109)).
 - User-opened standalone and session side shells reconnect across daemon and
   desktop restarts while their runtimes live. Explicit close, confirmed exit,
   and session/worktree teardown remain cleanup boundaries; new trusted command
@@ -137,7 +137,7 @@ surface (`npm run sqlc`, `npm run api`).
   compatibility projections for older agent inventory/probe clients.
 - Claude Code and Codex subscription accounts on each harness's Settings →
   Harness → Account tab. An account is a CLI config folder (`CLAUDE_CONFIG_DIR`
-  or `CODEX_HOME`) signed in by the CLI's own login; history stays shared, AO
+  or `CODEX_HOME`) signed in by the CLI's own login; history stays shared, Delegient
   never reads a token, and new tasks start on the provider's default account.
   A session's Summary shows its account and moves the session to another one
   (restart plus native resume, rolled back on failure).
@@ -171,7 +171,7 @@ surface (`npm run sqlc`, `npm run api`).
   the Browser panel is hidden. Network capture is off by default, tab-scoped,
   bounded, automatically expires, and omits bodies and sensitive values. Temporary profiles isolate workers by default. Named persistent profiles can
   be selected and reused across sessions, deliberately sharing cookies/storage.
-  Supported browser imports copy data into AO storage without modifying the source.
+  Supported browser imports copy data into Delegient storage without modifying the source.
   Annotations can be delivered to Chat, and profiles/downloads have settings controls. The browser tab menu is only a tab
   navigation control: it does not render a global activity pill or a
   tab-specific agent marker. Annotation progress is separate and its
@@ -195,7 +195,7 @@ surface (`npm run sqlc`, `npm run api`).
 - Electron main handles daemon discovery, launch, and status reporting.
 - On macOS, window close and desktop Quit/Cmd+Q destroy the window while the
   Dock, menu-bar tray, app-owned daemon, and enabled mobile access remain alive.
-  Reopening creates a fresh window; **Quit AO Completely** in the tray performs
+  Reopening creates a fresh window; **Quit Delegient Completely** in the tray performs
   a full exit and stops agents owned by that desktop's daemon, keeping session
   history and worktrees available for resume. Unexpected desktop exit also stops
   those agents after the supervisor grace period. Planned updates and restarts
@@ -262,21 +262,21 @@ surface (`npm run sqlc`, `npm run api`).
   is gated by build configuration, account entitlement, and a reachable control
   plane. This is not unconditional availability in every desktop release.
 - **Browser automation acceptance**: the runtime implementation is complete.
-  AO packages one
+  Delegient packages one
   checksum-pinned Vercel `agent-browser` Rust binary and routes a deliberately
   limited semantic command set through an authenticated, worker-scoped CDP
-  bridge to the existing AO Preview. The binary is prepared automatically for
+  bridge to the existing Delegient Preview. The binary is prepared automatically for
   desktop development and releases and is the single engine behind ordinary
-  `delegient browser` inspection and interaction commands. AO retains only its
+  `delegient browser` inspection and interaction commands. Delegient retains only its
   sanitized network observer and temporary highlight cleanup as safety/UI
   plumbing. Focused checks and a fresh Windows x64 package pass; macOS/Linux
   packaging and manual lifecycle acceptance remain release verification work.
 - **Cross-interface raw terminal history import**: compatible providers now
   replay settled native history with stable identities (`thread/read` for Codex,
-  ACP `session/load` where advertised), and AO imports it idempotently before
+  ACP `session/load` where advertised), and Delegient imports it idempotently before
   activating Chat. ACP `session/resume` preserves model context but does not
   replay history, so a TUI→Chat handoff fails closed for resume-only agents.
-  AO deliberately does not reconstruct PTY scrollback as messages/tool cards;
+  Delegient deliberately does not reconstruct PTY scrollback as messages/tool cards;
   arbitrary terminal bytes are redraw artifacts, not canonical provider events.
 - **In-flight tool portability**: drain can finish accepted work and interrupt
   can cancel it, but no common provider protocol serializes a currently executing
@@ -289,9 +289,9 @@ surface (`npm run sqlc`, `npm run api`).
 - **Full raw PR/tracker fact surfacing**: the SCM observer writes facts and the
   desktop consumes concise PR summaries, but exposing the full raw `pr_*` /
   `tracker_*` CDC events to live consumers
-  ([#110](https://github.com/Untrivial-ai/agent-orchestrator/issues/110)) and in
-  `delegient session get` ([#111](https://github.com/Untrivial-ai/agent-orchestrator/issues/111))
+  ([#110](https://github.com/jotredev/delegient/issues/110)) and in
+  `delegient session get` ([#111](https://github.com/jotredev/delegient/issues/111))
   is still open.
 
 Tracking milestone:
-[`rewrite`](https://github.com/Untrivial-ai/agent-orchestrator/milestone/1).
+[`rewrite`](https://github.com/jotredev/delegient/milestone/1).

@@ -41,7 +41,7 @@ app present? if not, fetch it; then open it."
 
 | Fact                         | Value                                                                  | Source                          |
 | ---------------------------- | ---------------------------------------------------------------------- | ------------------------------- |
-| Product / bundle name        | **`Agent Orchestrator.app`** (spaced)                                  | `frontend/forge.config.ts:9,50` |
+| Product / bundle name        | **`Delegient.app`** (spaced)                                  | `frontend/forge.config.ts:9,50` |
 | Bundle id                    | `dev.agent-orchestrator.desktop`                                       | `frontend/forge.config.ts:8`    |
 | Executable name              | `agent-orchestrator`                                                   | `frontend/forge.config.ts`      |
 | **Release repo (canonical)** | **`AgentWrapper/agent-orchestrator`**                                  | per release owner               |
@@ -63,7 +63,7 @@ app present? if not, fetch it; then open it."
 - **Matrix: `[macos-latest, windows-latest]` only** (`:28`) — no Linux; deb/rpm
   makers configured but never run (upstream issue AgentWrapper/agent-orchestrator#2191).
 - Maker outputs (today): macOS `@electron-forge/maker-zip` → versioned `.zip`
-  under `out/make/zip/darwin/<arch>/`; Windows `MakerNSIS` → `Agent Orchestrator
+  under `out/make/zip/darwin/<arch>/`; Windows `MakerNSIS` → `Delegient
 Setup.exe` (per-user installer); Linux `maker-deb`/`maker-rpm` →
   `agent-orchestrator-<version>.{deb,rpm}`.
 - **No asset-rename step** and **`draft: true`** → a constant
@@ -108,7 +108,7 @@ Setup.exe` (per-user installer); Linux `maker-deb`/`maker-rpm` →
   to `frontend/daemon/delegient` and bundles it into the desktop app.
 - **This repo has no npm-registry publish path for the `delegient` binary** (only
   electron-forge → GitHub Releases; no `NPM_TOKEN`, no publish workflow — research
-  confirmed). The old AO npm package shipped `ao` via npm; that delivery mechanism
+  confirmed). The old Delegient npm package shipped `ao` via npm; that delivery mechanism
   must be **ported/rebuilt here** (task T2). To honor "zero install scripts"
   (npm v12, est. July 2026, blocks unapproved install scripts), the Go binary
   should ship via **per-platform `optionalDependencies` packages** (the
@@ -121,7 +121,7 @@ Setup.exe` (per-user installer); Linux `maker-deb`/`maker-rpm` →
 registers **all** of: `daemon` (hidden), **`start`**, `stop`, `status`, `doctor`,
 `spawn`, `send`, `preview`, `hooks`, `launch`, `ptyhost`, `import`, `project`,
 `session`, `orchestrator`, `review`, `completion`, `version`. These are real
-(`doctor.go` is 20KB of health checks; `import.go` imports a legacy AO install).
+(`doctor.go` is 20KB of health checks; `import.go` imports a legacy Delegient install).
 The CLI is a thin client: commands "discover the local daemon, call its loopback
 HTTP API, and format output" (`root.go:1-3`).
 
@@ -168,7 +168,7 @@ waits for ready) and runs a first-boot legacy import (`maybeFirstBootImport`,
 - **Release wiring:** point forge publisher at `AgentWrapper/agent-orchestrator`,
   add stable version-free asset names, finalize the draft (or Releases-API
   fallback), add Linux to the matrix.
-- **npm delivery** of the Go binary (port the old AO mechanism; zero install
+- **npm delivery** of the Go binary (port the old Delegient mechanism; zero install
   scripts via optionalDeps platform packages).
 - macOS / Windows (NSIS) / Linux (deb/rpm or AppImage) fetch+open paths.
 
@@ -210,7 +210,7 @@ New file, **app-written**, mirroring the daemon's proven atomic write
 ```json
 {
 	"schemaVersion": 1,
-	"appPath": "/Applications/Agent Orchestrator.app",
+	"appPath": "/Applications/Delegient.app",
 	"version": "0.0.0",
 	"installedAt": "2026-06-26T10:00:00Z",
 	"lastReconciledAt": "2026-06-26T10:05:00Z",
@@ -259,9 +259,9 @@ resolution already in `backend/internal/config`.
 
 1. Read `~/.delegient/app-state.json`; if `appPath` `stat`s as a usable bundle, return it.
 2. Else scan known locations per platform (covers website installs / stale marker):
-   - macOS: `/Applications/Agent Orchestrator.app`, `~/Applications/…`
-   - Windows: `%LOCALAPPDATA%\Programs\agent-orchestrator\…`, `C:\Program Files\Agent Orchestrator\…`
-   - Linux: `/opt/Agent Orchestrator/…`, `~/.local/bin`, `/usr/bin`
+   - macOS: `/Applications/Delegient.app`, `~/Applications/…`
+   - Windows: `%LOCALAPPDATA%\Programs\agent-orchestrator\…`, `C:\Program Files\Delegient\…`
+   - Linux: `/opt/Delegient/…`, `~/.local/bin`, `/usr/bin`
 3. Else return empty → caller fetches. Never compare versions.
 
 ### 6.3 `fetchApp()` + `openApp()` — platform asymmetry (real design point)
@@ -287,7 +287,7 @@ AgentWrapper, with no source edit.
 ### 6.4 The legacy first-boot import
 
 `delegient start` currently runs `maybeFirstBootImport` (`start.go:84`, imports a legacy
-AO install before the daemon starts). With the daemon-spawn removed, this must
+Delegient install before the daemon starts). With the daemon-spawn removed, this must
 move. Options (decide §11): (a) the **desktop app** runs the import when it first
 boots its daemon; (b) drop it from `delegient start` and rely on the standalone `delegient
 import` command (still wired). Recommended: (a), so the on-ramp still migrates
@@ -374,7 +374,7 @@ website.
 | --- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | `npm i -g @theharshitsingh/ao` (test scope)               | Zero `allow-scripts` warning; nothing listed by `npm approve-scripts --allow-scripts-pending`.                                                              |
 | 2   | `npm i -g @theharshitsingh/ao --ignore-scripts` (v12 sim) | Install succeeds; `ao` runs; `delegient start` works (binary delivered via optionalDeps, not a script).                                                            |
-| 3   | Fresh macOS `delegient start`                                    | Fetches `.zip`, `ditto`-unpacks, opens `Agent Orchestrator.app`; app relocates to `/Applications`; `~/.delegient/app-state.json` records the `/Applications` path. |
+| 3   | Fresh macOS `delegient start`                                    | Fetches `.zip`, `ditto`-unpacks, opens `Delegient.app`; app relocates to `/Applications`; `~/.delegient/app-state.json` records the `/Applications` path. |
 | 4   | Website install first, then `delegient start`                    | Known-location scan finds it; opens; no second copy fetched.                                                                                                |
 | 5   | App trashed (marker stale), then `delegient start`               | Marker `stat` misses → scan misses → re-fetch.                                                                                                              |
 | 6   | App relocated by the app                                  | Marker path rewritten; next `delegient start` opens the right path; no orphan.                                                                                     |
@@ -393,7 +393,7 @@ website.
 ## 11. Open decisions (decide before the affected task)
 
 1. **npm delivery mechanism** for the Go binary: per-platform `optionalDependencies`
-   packages (recommended, zero-install-script) vs porting whatever the old AO
+   packages (recommended, zero-install-script) vs porting whatever the old Delegient
    package did. Test scope is **`@theharshitsingh/ao`**; the **prod package name**
    (the legacy `ao` users already have) still needs confirming, plus an `NPM_TOKEN`
    - publish workflow for each.
@@ -412,7 +412,7 @@ website.
 
 ---
 
-## 12. Task breakdown (for AO execution, dependency-ordered)
+## 12. Task breakdown (for Delegient execution, dependency-ordered)
 
 **Batch 1 — wiring (parallel):**
 

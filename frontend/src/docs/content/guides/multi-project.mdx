@@ -25,7 +25,7 @@ Register a parent directory containing direct child repositories as one workspac
 delegient project add --path /absolute/path/to/product --as-workspace
 ```
 
-Scratch projects use plain directories managed by Orchestrator. For work without a project, run `delegient spawn --standalone --agent codex --name notes`. Standalone sessions need an explicit agent and cannot use project, branch, issue, PR, or orchestrator options. Scratch projects do not support Git branches or PRs either.
+Scratch projects use plain directories managed by Delegient. For work without a project, run `delegient spawn --standalone --agent codex --name notes`. Standalone sessions need an explicit agent and cannot use project, branch, issue, PR, or orchestrator options. Scratch projects do not support Git branches or PRs either.
 
 ## Give each project its own roles
 
@@ -38,7 +38,7 @@ delegient spawn --project api --name api-issue --issue 42 --mode chat
 delegient spawn --project web --name web-fix --prompt "Fix the header" --mode tui
 ```
 
-When `--project` is omitted, Orchestrator resolves `DELEGIENT_PROJECT_ID`, the project of `DELEGIENT_SESSION_ID`, then the closest registered project containing the current directory. It does not fall back to a sole Scratch project. Supplying the project explicitly is clearest in scripts.
+When `--project` is omitted, Delegient resolves `DELEGIENT_PROJECT_ID`, the project of `DELEGIENT_SESSION_ID`, then the closest registered project containing the current directory. It does not fall back to a sole Scratch project. Supplying the project explicitly is clearest in scripts.
 
 ## Inspect across projects
 
