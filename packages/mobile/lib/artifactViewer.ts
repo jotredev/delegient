@@ -1,4 +1,4 @@
-import { ARTIFACT_VIEWER_ORIGIN, artifactViewerOrigins } from "../../shared/artifacts/shared-artifact-link";
+import { artifactViewerOrigins } from "../../shared/artifacts/shared-artifact-link";
 import { CLOUD_ARTIFACT_VIEWER_ORIGIN, CLOUD_ENABLED } from "./cloud/flag";
 
 /**
@@ -10,7 +10,7 @@ import { CLOUD_ARTIFACT_VIEWER_ORIGIN, CLOUD_ENABLED } from "./cloud/flag";
  */
 export function cloudArtifactViewerOrigins(enabled: boolean, configured: string): readonly string[] {
 	if (!enabled || !configured) return [];
-	return artifactViewerOrigins(configured).filter((origin) => origin !== ARTIFACT_VIEWER_ORIGIN);
+	return artifactViewerOrigins(configured);
 }
 
 export const ARTIFACT_VIEWER_ORIGINS = cloudArtifactViewerOrigins(CLOUD_ENABLED, CLOUD_ARTIFACT_VIEWER_ORIGIN);

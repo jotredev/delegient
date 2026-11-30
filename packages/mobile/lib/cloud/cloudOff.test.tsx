@@ -86,6 +86,5 @@ describe("the switch", () => {
 		expect(cloudArtifactViewerOrigins(true, "")).toEqual([]);
 		expect(cloudArtifactViewerOrigins(false, "https://viewer.example.test")).toEqual([]);
 		expect(cloudArtifactViewerOrigins(true, "https://viewer.example.test")).toEqual(["https://viewer.example.test"]);
-		expect(cloudArtifactViewerOrigins(true, "https://orchestrator.inc")).toEqual([]);
 	});
 });
