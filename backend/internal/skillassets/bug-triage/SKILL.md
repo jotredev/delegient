@@ -21,7 +21,7 @@ repeat questions already answered or turn these suggestions into required fields
 - What did you do, and what happened instead of what you expected?
 - Where did it happen, and does it happen every time or only sometimes?
 - For a visual problem, can you share a screenshot or short recording showing it?
-- If relevant, which AO version and OS were you using, and did it start after a change?
+- If relevant, which Delegient version and OS were you using, and did it start after a change?
 
 If a screenshot is unavailable, accept a description. If the reporter cannot remember
 steps or reproduce the problem, preserve that uncertainty and proceed with what is
@@ -45,7 +45,7 @@ Keep agent-discovered information separate from the human report and label it
 **Agent-collected evidence**, even when it confirms the report. Include only relevant
 excerpts and:
 
-- The command or read-only query used, collection time, and relevant AO version or
+- The command or read-only query used, collection time, and relevant Delegient version or
   checkout commit, so another person can interpret the result.
 - Observed output, screenshots, or reproduction results, with enough context to verify
   the finding. Distinguish the reporter's environment from a separate test build.
@@ -59,13 +59,13 @@ speculation or claim a reproduction succeeded when it didn't.
 
 Use diagnostics that fit the symptom, within the user's requested scope. Prefer
 read-only checks against the affected installation. Don't restart sessions, upgrade
-AO, change live data, or alter the user's checkout just to collect evidence.
+Delegient, change live data, or alter the user's checkout just to collect evidence.
 
-AO uses a Go daemon and an Electron/React frontend. Read `docs/architecture.md` for
+Delegient uses a Go daemon and an Electron/React frontend. Read `docs/architecture.md` for
 current boundaries and locate actual files with `rg` before citing code. Do not rely
 on the old TypeScript implementation or assume which runtime backs a session.
 
-Before trusting diagnostics, identify the AO executable and affected daemon. A PATH
+Before trusting diagnostics, identify the Delegient executable and affected daemon. A PATH
 lookup may resolve to a legacy install. Check the executable's version and status,
 and the configured run file/data directory (`DELEGIENT_RUN_FILE` / `DELEGIENT_DATA_DIR` when set).
 The primary daemon normally uses loopback port 3001; port alone does not establish
@@ -103,7 +103,7 @@ launches. Record missing evidence instead of enabling logging just to create it.
 ### Harness, login, auth, install, and model problems
 
 When a report involves an agent harness (Claude Code, Codex, OpenCode, and so on),
-such as a failed install or update, a login that works in a terminal but not in AO, an
+such as a failed install or update, a login that works in a terminal but not in Delegient, an
 unexpected `unauthorized` or `configured (unverified)` state, missing or wrong models,
 or a session whose agent fails to launch, collect that harness's diagnostics from the
 affected host. They name the executable, the credential source, and the check that
@@ -169,10 +169,10 @@ don't start or restart it to collect this evidence.
 For a launch failure in a known session, add the harness, model, and state fields from
 `session get <id> --json` and the relevant daemon log lines. When the reporter says
 login works in their terminal, compare that terminal's executable, user, host, and
-config directory or environment overrides with the diagnostics: AO checks run in its
+config directory or environment overrides with the diagnostics: Delegient checks run in its
 own process environment.
 
-Claude Code and Codex sessions can run on a saved AO account with its own CLI home,
+Claude Code and Codex sessions can run on a saved Delegient account with its own CLI home,
 while readiness checks only the machine's own login. Readiness can therefore say
 `authorized` while the session runs on a signed-out or usage-limited saved account, or
 the reverse. For login, `unauthorized`, or launch reports on these harnesses, record the
@@ -235,7 +235,7 @@ is optional when it can add concrete evidence. Keep findings in the separate evi
 
 ## Check for duplicates
 
-Resolve AO's canonical repository name before searching. GitHub issue and PR searches
+Resolve Delegient's canonical repository name before searching. GitHub issue and PR searches
 can return empty results for a former owner even when repository API requests redirect.
 Use the resolved name, not the reporter's project repository. Search open and closed
 issues and related PRs using the symptom or exact error:

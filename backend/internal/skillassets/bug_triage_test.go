@@ -39,11 +39,6 @@ func TestBugTriageEmbeddedCopyMatchesCanonicalToPreventDrift(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The canonical skill remains outside the backend-only rename scope. Apply
-	// the CLI executable rename to its copy before checking the embedded asset.
-	canonical = bytes.ReplaceAll(canonical, []byte("whichever `ao` is on PATH"), []byte("whichever `delegient` is on PATH"))
-	canonical = bytes.ReplaceAll(canonical, []byte("ao_bin=/path/to/affected/ao"), []byte("delegient_bin=/path/to/affected/delegient"))
-	canonical = bytes.ReplaceAll(canonical, []byte("$ao_bin"), []byte("$delegient_bin"))
 	if !bytes.Equal(canonical, BugTriageSkill()) {
 		t.Fatal("embedded bug-triage skill differs from canonical skill")
 	}

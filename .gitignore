@@ -90,8 +90,8 @@ frontend/cloudflared/
 .agents/*
 !.agents/skills/
 .agents/skills/*
-!.agents/skills/ao-desktop-dev/
-!.agents/skills/ao-desktop-dev/**
+!.agents/skills/delegient-desktop-dev/
+!.agents/skills/delegient-desktop-dev/**
 !.agents/skills/bug-triage/
 !.agents/skills/bug-triage/**
 !.agents/skills/pr-description/

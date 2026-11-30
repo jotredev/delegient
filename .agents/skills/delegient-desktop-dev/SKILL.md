@@ -1,9 +1,9 @@
 ---
-name: ao-desktop-dev
-description: Launch, restart, or troubleshoot the real AO Electron desktop app from this repository; run a checkout against isolated or real local AO data; combine PR branches for local UI review; and diagnose stale Electron processes, port conflicts, or preload bridge mismatches. Use whenever asked to run, open, show, or visually verify AO frontend changes in the actual desktop app rather than ao preview, dev:web, or mock data.
+name: delegient-desktop-dev
+description: Launch, restart, or troubleshoot the real Delegient Electron desktop app from this repository; run a checkout against isolated or real local Delegient data; combine PR branches for local UI review; and diagnose stale Electron processes, port conflicts, or preload bridge mismatches. Use whenever asked to run, open, show, or visually verify Delegient frontend changes in the actual desktop app rather than delegient preview, dev:web, or mock data.
 ---
 
-# AO Desktop Dev
+# Delegient Desktop Dev
 
 Run the Electron application from the current checkout and verify it in the native window. Keep the dev daemon, renderer, Electron preload, and selected data mode explicit so the user never reviews a mock or stale build by accident.
 
@@ -12,7 +12,7 @@ Run the Electron application from the current checkout and verify it in the nati
 Ask only when the request does not make the desired data source clear.
 
 - Use **isolated mode** by default for implementation and destructive testing. The default launch gives each checkout `~/.delegient/dev/run-<checkout>/` (data, run file, Electron profile) and a free port from 3500-3599. The foreground fallback uses the shared port `3002`, `~/.delegient/dev/running.json`, `~/.delegient/dev/data`, and `~/.delegient/dev/electron`.
-- Use **real-data mode** only when the user explicitly asks to see this machine's actual AO projects or sessions. Start the checkout's dev daemon on the isolated dev port/run file while pointing `DELEGIENT_DATA_DIR` at the real AO data directory. This is a separate daemon process using real data; do not describe it as the installed app's daemon.
+- Use **real-data mode** only when the user explicitly asks to see this machine's actual Delegient projects or sessions. Start the checkout's dev daemon on the isolated dev port/run file while pointing `DELEGIENT_DATA_DIR` at the real Delegient data directory. This is a separate daemon process using real data; do not describe it as the installed app's daemon.
 - Never try to attach an unpackaged Electron app directly to a packaged daemon from another checkout. The supervisor intentionally rejects daemon identity mismatches.
 - Warn before actions in real-data mode that create, terminate, rename, or otherwise mutate sessions. Merely opening and inspecting the UI is expected.
 - Real-data mode reads the same database as the installed app, and only one daemon can own a data directory. Quit the packaged app first: while its daemon runs, the dev daemon waits for the data-dir lock (9 x `DELEGIENT_SHUTDOWN_TIMEOUT` + 18s, 108s by default) and then exits with code 75. The dev window is marked with an `Agent Orchestrator (dev)` title, an orange-badged `DEV` dock icon, and an in-app `dev` badge — verify those markers before acting.
@@ -31,7 +31,7 @@ ps -axo pid=,ppid=,pgid=,lstart=,command= | rg 'frontend/(node_modules/.bin/elec
 lsof -nP -iTCP:3002 -sTCP:LISTEN
 ```
 
-Use the full command paths and start times to distinguish this checkout from other AO worktrees. On Windows, use `Get-CimInstance Win32_Process` and `Get-NetTCPConnection`; preserve the same exact-target rule.
+Use the full command paths and start times to distinguish this checkout from other Delegient worktrees. On Windows, use `Get-CimInstance Win32_Process` and `Get-NetTCPConnection`; preserve the same exact-target rule.
 
 ## Launch the app
 
@@ -47,11 +47,11 @@ BASE=$HOME/.delegient/dev/run-$NAME
 PORT=$(for p in $(seq 3500 3599); do lsof -nP -iTCP:$p -sTCP:LISTEN >/dev/null || { echo $p; break; }; done)
 mkdir -p "$BASE"
 cd frontend
-tmux -L ao-dev new-session -d -s "$NAME" \
+tmux -L delegient-dev new-session -d -s "$NAME" \
   "env -u DELEGIENT_SESSION_ID DELEGIENT_DATA_DIR=$BASE/data DELEGIENT_RUN_FILE=$BASE/running.json DELEGIENT_DEV_ELECTRON_DIR=$BASE/electron DELEGIENT_PORT=$PORT npm run dev 2>&1 | tee $BASE.log"
 ```
 
-Wait for `Launched Electron app` and `daemon listening` on `$PORT` in `$BASE.log` (about 25 s from a warm checkout). Restart the main process with `tmux -L ao-dev send-keys -t "$NAME" rs Enter`. Report the branch, port and data directory.
+Wait for `Launched Electron app` and `daemon listening` on `$PORT` in `$BASE.log` (about 25 s from a warm checkout). Restart the main process with `tmux -L delegient-dev send-keys -t "$NAME" rs Enter`. Report the branch, port and data directory.
 
 Without tmux, or on Windows, run Forge in the foreground with the shared isolated dev paths instead:
 
@@ -70,7 +70,7 @@ npm run dev
 
 ### Real-data mode
 
-First resolve and report the actual data directory. In an AO worker session, `DELEGIENT_DATA_DIR` normally already identifies it. Otherwise the repository default is the absolute path corresponding to `~/.delegient/data`.
+First resolve and report the actual data directory. In an Delegient worker session, `DELEGIENT_DATA_DIR` normally already identifies it. Otherwise the repository default is the absolute path corresponding to `~/.delegient/data`.
 
 Keep the real data directory but remove inherited port/run-file overrides so the dev app retains its own daemon handshake and port:
 
@@ -100,7 +100,7 @@ Wait for all of these signals:
 - The renderer makes successful requests such as `/api/v1/projects` and `/api/v1/sessions`.
 - The native Electron window shows the checkout's UI. A Vite URL opened in a normal browser is not equivalent because it lacks the Electron preload bridge.
 
-If several AO windows exist, identify the newest Electron main process belonging to this checkout. On macOS, foreground that exact PID only when needed:
+If several Delegient windows exist, identify the newest Electron main process belonging to this checkout. On macOS, foreground that exact PID only when needed:
 
 ```bash
 osascript -e 'tell application "System Events" to set frontmost of first process whose unix id is <verified-pid> to true'
@@ -132,14 +132,14 @@ Once one PR merges, prefer rebasing the remaining PR onto current `main`; the no
 
 ## Stop without collateral damage
 
-1. Send Ctrl+C to the dev process (`tmux -L ao-dev send-keys -t "$NAME" C-c` for the default launch) and wait briefly for Electron and its managed daemon to exit. Then kill the tmux session with `tmux -L ao-dev kill-session -t "$NAME"`.
+1. Send Ctrl+C to the dev process (`tmux -L delegient-dev send-keys -t "$NAME" C-c` for the default launch) and wait briefly for Electron and its managed daemon to exit. Then kill the tmux session with `tmux -L delegient-dev kill-session -t "$NAME"`.
 2. Re-run the checkout-scoped process query. If the exact process group remains, identify the group created by this launch before sending `TERM` to that group.
 3. On Windows, terminate the verified parent tree only. Never use a broad Electron, Node, Go, or port-based kill.
-4. Confirm the captured Electron PID and dev daemon listener are gone. Leave installed AO and other worktrees untouched.
+4. Confirm the captured Electron PID and dev daemon listener are gone. Leave installed Delegient and other worktrees untouched.
 
 ## Common mistakes
 
-- `ao preview` controls the Orchestrator Browser panel; it does not launch the desktop shell.
+- `delegient preview` controls the Delegient Browser panel; it does not launch the desktop shell.
 - `npm run dev:web` is useful for browser-only renderer work but does not provide Electron APIs or native chrome.
 - Renderer URLs can move from `5173` when a port is occupied. Trust Forge's printed URL rather than assuming one.
 - Multiple dev instances share `~/.delegient/dev/electron` by default, and Chromium's
