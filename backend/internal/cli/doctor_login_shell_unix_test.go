@@ -71,7 +71,7 @@ func TestDoctorLoginShellReportsWhichAOItRuns(t *testing.T) {
 		// This app is not an installed desktop, so nothing will repoint the link.
 		{"AO dev launcher is named with its fix", "", ptr(devLink + "\n"), nil, doctorWarn, []string{"runs " + devLink, "scripts/daemon-build.sh", "rm '" + devLink + "'"}, "repoints"},
 		// command -v exits 1 when nothing resolves.
-		{"startup file replaces PATH", "", ptr(""), errors.New("exit status 1"), doctorWarn, []string{"finds no ao even with " + filepath.Dir(app) + " first"}, ""},
+		{"startup file replaces PATH", "", ptr(""), errors.New("exit status 1"), doctorWarn, []string{"finds no delegient even with " + filepath.Dir(app) + " first"}, ""},
 		{"alias shadows ao", "", ptr("alias ao=/opt/old/ao\n"), nil, doctorWarn, []string{`"alias ao=/opt/old/ao"`, "alias or function"}, ""},
 		{"shell fails before answering", "", nil, errors.New("exit status 1"), doctorWarn, []string{"could not run a zsh login shell", "exit status 1"}, ""},
 		{"startup file exits cleanly first", "", nil, nil, doctorWarn, []string{"ended the shell before it checked"}, ""},

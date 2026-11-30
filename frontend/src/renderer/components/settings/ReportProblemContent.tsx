@@ -11,7 +11,7 @@ export function ReportProblemContent({ active }: { active: boolean }) {
 	const { daemonStatus } = useShell();
 	const [opening, setOpening] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [githubUrl, setGithubUrl] = useState("https://github.com/OrchestratorInc/agent-orchestrator/issues/new");
+	const [githubUrl, setGithubUrl] = useState("https://github.com/jotredev/delegient/issues/new");
 	useEffect(() => {
 		if (!active) return;
 		void captureRendererEvent("ao.support.opened");

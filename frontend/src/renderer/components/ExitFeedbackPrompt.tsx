@@ -12,7 +12,7 @@ import {
 import { Button } from "./ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle, settingsDialogContentClass, settingsDialogFooterClass } from "./ui/dialog";
 
-export const EXIT_FEEDBACK_DOCS_URL = "https://github.com/OrchestratorInc/agent-orchestrator/blob/main/docs/telemetry.md#exit-feedback-prompt";
+export const EXIT_FEEDBACK_DOCS_URL = "https://github.com/jotredev/delegient/blob/main/docs/telemetry.md#exit-feedback-prompt";
 
 type Dismissal = "skip" | "escape" | "second_close" | "timeout";
 

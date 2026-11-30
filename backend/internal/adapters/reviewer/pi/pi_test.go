@@ -63,7 +63,7 @@ func TestExtensionRejectsCommandInjectionSurfaces(t *testing.T) {
 	// only fixed executable names, and every subprocess receives an argv array.
 	runCall := regexp.MustCompile(`run\(pi,\s*([^,]+),`)
 	for _, match := range runCall.FindAllStringSubmatch(text, -1) {
-		if match[1] != `"git"` && match[1] != `"gh"` && match[1] != `"ao"` {
+		if match[1] != `"git"` && match[1] != `"gh"` && match[1] != `"delegient"` {
 			t.Fatalf("extension has non-constant executable in %q", match[0])
 		}
 	}

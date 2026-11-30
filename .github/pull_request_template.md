@@ -34,7 +34,7 @@ How you validated this locally (commands, scenarios).
 
 - [ ] Branched from `main` (or continuing an existing PR branch)
 - [ ] One focused change; links the related issue when applicable
-- [ ] Follows [AGENTS.md](https://github.com/OrchestratorInc/agent-orchestrator/blob/main/AGENTS.md) conventions and PR hygiene
+- [ ] Follows [AGENTS.md](https://github.com/jotredev/delegient/blob/main/AGENTS.md) conventions and PR hygiene
 - [ ] Before / After filled in; UI changes include screenshots or a recording
 - [ ] Tests added/updated for user-visible behavior where it makes sense
 - [ ] Relevant CI checks pass for the area touched (`go`, frontend, etc.)

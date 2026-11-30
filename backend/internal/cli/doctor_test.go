@@ -76,7 +76,7 @@ func TestDoctorChecksTmuxVersion(t *testing.T) {
 	})
 
 	check := findDoctorCheck(t, c.runDoctor(context.Background()), "tmux")
-	if check.Level != doctorPass || !strings.Contains(check.Message, "3.3a") || !strings.Contains(check.Message, "system for this ao process") {
+	if check.Level != doctorPass || !strings.Contains(check.Message, "3.3a") || !strings.Contains(check.Message, "system for this Delegient process") {
 		t.Fatalf("tmux check = %+v, want PASS with system source and version", check)
 	}
 }
@@ -104,7 +104,7 @@ func TestDoctorPrefersAndReportsConfiguredTmux(t *testing.T) {
 	t.Setenv("DELEGIENT_TMUX_BINARY", bundled)
 
 	check := findDoctorCheck(t, c.runDoctor(context.Background()), "tmux")
-	if check.Level != doctorPass || !strings.Contains(check.Message, bundled) || !strings.Contains(check.Message, "configured for this ao process") || !strings.Contains(check.Message, "3.5a") {
+	if check.Level != doctorPass || !strings.Contains(check.Message, bundled) || !strings.Contains(check.Message, "configured for this Delegient process") || !strings.Contains(check.Message, "3.5a") {
 		t.Fatalf("tmux check = %+v, want PASS with configured source and version", check)
 	}
 }
@@ -168,7 +168,7 @@ func TestDoctorFindsHomebrewTmuxMissingFromPATH(t *testing.T) {
 	})
 
 	check := findDoctorCheck(t, c.runDoctor(context.Background()), "tmux")
-	if check.Level != doctorPass || !strings.Contains(check.Message, homebrewTmux) || !strings.Contains(check.Message, "system for this ao process") {
+	if check.Level != doctorPass || !strings.Contains(check.Message, homebrewTmux) || !strings.Contains(check.Message, "system for this Delegient process") {
 		t.Fatalf("tmux check = %+v, want PASS with Homebrew tmux as system", check)
 	}
 }
