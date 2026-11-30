@@ -45,14 +45,14 @@ If the PR got new commits since you showed it, Orchestrator refuses the merge. S
 ## Screenshot
 The session must have a browser page open. `BROWSER_CAPABILITY_INVALID` means it has none: say so.
 ```sh
-f(){ mkdir -p ~/.ao-grok/out && AO_SESSION_ID='<id>' ao browser screenshot ~/.ao-grok/out/<id>-$(date +%H%M%S).png; }; f
+f(){ mkdir -p ~/.ao-grok/out && DELEGIENT_SESSION_ID='<id>' ao browser screenshot ~/.ao-grok/out/<id>-$(date +%H%M%S).png; }; f
 ```
 Then CopyToBox and SendToUser.
 
 ## Files
 A session's deliverables are in its artifact folder:
 ```sh
-f(){ ls -la "${AO_DATA_DIR:-$HOME/.ao/data}/artifacts/<id>/"; }; f
+f(){ ls -la "${DELEGIENT_DATA_DIR:-$HOME/.delegient/data}/artifacts/<id>/"; }; f
 ```
 Send the file the user asks for with CopyToBox and SendToUser. HTML reports render best opened on the phone as a file.
 

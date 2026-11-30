@@ -31,7 +31,7 @@ Product commands use daemon HTTP routes. The offline `ao triage` and `ao import`
 | ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
 | `ao start`                    | Open the desktop application, downloading a release if necessary; the app supervises its daemon.                                                                        |
 | `ao stop`                     | Gracefully stop the daemon via loopback `POST /shutdown` after verifying daemon identity.                                         |
-| `ao serve` / `--json`         | Reuse the daemon serving this data dir, or start the hidden `ao daemon` detached (headless, no `AO_OWNER`) and wait for `/readyz`; `--foreground` runs or watches it in process. |
+| `ao serve` / `--json`         | Reuse the daemon serving this data dir, or start the hidden `ao daemon` detached (headless, no `DELEGIENT_OWNER`) and wait for `/readyz`; `--foreground` runs or watches it in process. |
 | `ao service install/status/uninstall` | Keep `ao serve --foreground` running as a launchd user agent (macOS) or systemd user unit (Linux); never needs sudo. |
 | `ao setup` / `--json` | One-command setup: the `ao serve` start path, `POST /api/v1/agents/readiness/ensure` + `POST /api/v1/agents/{id}/probe` (fix from `GET /api/v1/agents/auth-plans`), `GET /api/v1/system/github-auth`, `POST /api/v1/projects` (or reuse; `PUT /api/v1/projects/{id}/config` for a no-remote default branch), and `ao task start` with `--start`. Exit 0 ready, 10 needs a person, 1 failed, 2 usage, 3 task waiting on the user, 4 task submitted but the wait ended first (queued or interrupted; do not resend). `--check`/`--dry-run` write nothing. |
 | `ao status` / `--json`        | Report daemon state from `running.json`, process liveness, `/healthz`, and `/readyz`.                                             |
@@ -77,7 +77,7 @@ without a terminal runs it in the background and reads its output; see
 
 `ao triage` collects bounded, redacted diagnostics and opens Claude Code
 or Codex to draft a report. It works with the daemon down and never starts it.
-Files go under `$AO_DATA_DIR/triage` when set, otherwise `~/.ao/triage`.
+Files go under `$DELEGIENT_DATA_DIR/triage` when set, otherwise `~/.delegient/triage`.
 After the agent exits, review the text and answer `[y/N]` before posting.
 See the [command reference](../../backend/internal/skillassets/using-ao/commands/triage.md).
 
@@ -147,9 +147,9 @@ native check is needed. `--refresh` is a deprecated compatibility flag that
 forces fresh installation and authentication checks before printing.
 
 `ao spawn` resolves project context in this order: explicit `--project`,
-`AO_PROJECT_ID`, `AO_SESSION_ID` (by fetching the current session from the
+`DELEGIENT_PROJECT_ID`, `DELEGIENT_SESSION_ID` (by fetching the current session from the
 daemon), then the current working directory matched against registered project
-paths. If `AO_SESSION_ID` is set but the session cannot be fetched, pass
+paths. If `DELEGIENT_SESSION_ID` is set but the session cannot be fetched, pass
 `--project` explicitly. Use `ao spawn --standalone --agent <agent> --name
 <name>` to launch a worker in an AO-managed plain directory without resolving
 or registering a project. Standalone sessions do not support orchestrator,
@@ -168,7 +168,7 @@ A Chat spawn whose harness offers only the `default` mode defaults to `default`
 when neither the spawn nor project sets a permission.
 
 `ao session claim-pr <pr-ref>` attaches a PR to the current worker by reading
-`AO_SESSION_ID`. From an orchestrator or external shell, pass the target
+`DELEGIENT_SESSION_ID`. From an orchestrator or external shell, pass the target
 explicitly with `ao session claim-pr <session-id> <pr-ref>`. The explicit form
 remains supported for backward compatibility and cross-session coordination.
 
@@ -236,7 +236,7 @@ column: the session shows artifact output once a file exists in its artifact
 directory. Any other value exits 2; the API rejects unknown `requestedOutput` values
 with `400 INVALID_REQUESTED_OUTPUT`.
 
-`ao preview` resolves its session from the `AO_SESSION_ID` environment variable
+`ao preview` resolves its session from the `DELEGIENT_SESSION_ID` environment variable
 (it is meant to run inside a session), not a flag. With no argument it
 autodetects an `index.html` in the session workspace. Relative file targets are
 resolved from the session workspace root, regardless of the shell's current
@@ -244,7 +244,7 @@ directory, and served through AO's confined loopback preview origin. Absolute
 paths and `file://` URLs must resolve inside that workspace; explicit HTTP and
 HTTPS targets remain regular browser URLs.
 
-`ao preview start [configuration]` loads `.ao/launch.json` from the session
+`ao preview start [configuration]` loads `.delegient/launch.json` from the session
 workspace, starts that exact command under a session-owned supervisor, selects
 or records its loopback port, waits for readiness, and opens application
 targets in the Browser panel. `status` reports bounded recent logs and `stop`
@@ -267,7 +267,7 @@ preview` is for workspace pages and running apps, or an artifact the user
 explicitly asks to see in the Browser panel. Supporting assets must not replace
 an active application preview.
 
-`ao browser` also resolves its target from `AO_SESSION_ID`, but controls the
+`ao browser` also resolves its target from `DELEGIENT_SESSION_ID`, but controls the
 session-owned live Electron browser rather than only setting its preview URL.
 The target-isolated command set includes `status`, `open`, `snapshot`, `click`,
 `dblclick`, `focus`, `fill`, `type`, `press`, `hover`, `scroll`,
@@ -317,14 +317,14 @@ The CLI and daemon share the same environment-driven config:
 
 | Var                   | Default              | Purpose                                                                                        |
 | --------------------- | -------------------- | ---------------------------------------------------------------------------------------------- |
-| `AO_PORT`             | `3001`               | Loopback daemon port.                                                                          |
-| `AO_RUN_FILE`         | `~/.ao/running.json` | PID/port handshake.                                                                            |
-| `AO_DATA_DIR`         | `~/.ao/data`         | SQLite data directory.                                                                         |
-| `AO_REQUEST_TIMEOUT`  | `60s`                | REST request timeout.                                                                          |
-| `AO_SHUTDOWN_TIMEOUT` | `10s`                | Graceful shutdown cap. Also scales how long a new daemon waits for the data dir (8x + 18s, plus the installer wait). |
-| `AO_INSTALLER_SHUTDOWN_TIMEOUT` | about `285s` | How long the daemon waits at shutdown for an agent CLI install or update it started to stop and clean up. Never less than `AO_SHUTDOWN_TIMEOUT`. A new daemon on the same data directory waits for this too. Tests set it low. |
-| `AO_KEEP_DAEMON`      | unset (off)          | Keep the desktop app's daemon running after the window closes; stop only via `ao stop`. (fork) |
-| `AO_DISABLE_GPU`      | unset (off)          | Skip Chromium hardware acceleration; escape hatch for broken Linux GPU drivers.                |
+| `DELEGIENT_PORT`             | `3001`               | Loopback daemon port.                                                                          |
+| `DELEGIENT_RUN_FILE`         | `~/.delegient/running.json` | PID/port handshake.                                                                            |
+| `DELEGIENT_DATA_DIR`         | `~/.delegient/data`         | SQLite data directory.                                                                         |
+| `DELEGIENT_REQUEST_TIMEOUT`  | `60s`                | REST request timeout.                                                                          |
+| `DELEGIENT_SHUTDOWN_TIMEOUT` | `10s`                | Graceful shutdown cap. Also scales how long a new daemon waits for the data dir (8x + 18s, plus the installer wait). |
+| `DELEGIENT_INSTALLER_SHUTDOWN_TIMEOUT` | about `285s` | How long the daemon waits at shutdown for an agent CLI install or update it started to stop and clean up. Never less than `DELEGIENT_SHUTDOWN_TIMEOUT`. A new daemon on the same data directory waits for this too. Tests set it low. |
+| `DELEGIENT_KEEP_DAEMON`      | unset (off)          | Keep the desktop app's daemon running after the window closes; stop only via `ao stop`. (fork) |
+| `DELEGIENT_DISABLE_GPU`      | unset (off)          | Skip Chromium hardware acceleration; escape hatch for broken Linux GPU drivers.                |
 
 The primary daemon always binds `127.0.0.1`. Connect Mobile is a separate,
 opt-in authenticated listener; see [network boundaries](../architecture.md#multi-listener-architecture-loopback--lan).
@@ -336,14 +336,14 @@ cd backend
 go build -o /tmp/ao ./cmd/ao
 
 tmp=$(mktemp -d)
-export AO_RUN_FILE="$tmp/running.json"
-export AO_DATA_DIR="$tmp/data"
-export AO_PORT=3037
+export DELEGIENT_RUN_FILE="$tmp/running.json"
+export DELEGIENT_DATA_DIR="$tmp/data"
+export DELEGIENT_PORT=3037
 
 /tmp/ao status --json
 /tmp/ao doctor
 /tmp/ao daemon &
-# In another shell with the same AO_* values, after /readyz succeeds:
+# In another shell with the same DELEGIENT_* values, after /readyz succeeds:
 /tmp/ao status --json
 /tmp/ao stop
 /tmp/ao status --json

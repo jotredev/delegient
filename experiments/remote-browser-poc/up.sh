@@ -1,8 +1,8 @@
 #!/bin/bash
 # Build the browser service and (re)start its container, then wait until ready.
 #   NAME=rbpoc PORT=8080 NETNS=<the AO daemon's container> ./up.sh
-# The daemon then gets AO_AGENT_BROWSER_URL=http://127.0.0.1:8080 and
-# AO_AGENT_BROWSER_TOKEN=$(cat /tmp/rbpoc-token); agents get ./browser with RB_TOKEN.
+# The daemon then gets DELEGIENT_AGENT_BROWSER_URL=http://127.0.0.1:8080 and
+# DELEGIENT_AGENT_BROWSER_TOKEN=$(cat /tmp/rbpoc-token); agents get ./browser with RB_TOKEN.
 set -euo pipefail
 cd "$(dirname "$0")"
 NAME=${NAME:-rbpoc}; PORT=${PORT:-8080}

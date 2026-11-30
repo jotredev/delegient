@@ -8,7 +8,7 @@ assignments or a promise of capacity.
 
 The workflow runs every 15 minutes and manually. Issue events are reconciled
 on the next scheduled run, rather than starting a full scan for every event. It uses trusted default-branch code and skips sync until
-`AO_CONTRIBUTOR_PROJECT_URL` is set. Pull requests run offline Python tests.
+`DELEGIENT_CONTRIBUTOR_PROJECT_URL` is set. Pull requests run offline Python tests.
 
 Sync adds missing open issues, creates missing fields and area options, and
 preserves existing option IDs, colors and descriptions. Reviewed routes in
@@ -84,17 +84,17 @@ error until the board is rotated. It never deletes archive history.
 
 Before the old board reaches capacity, create a private successor Project. Copy
 active issues and any human-set fields to it before enabling writes. Verify a dry
-run preserves those values, then switch `AO_CONTRIBUTOR_PROJECT_URL` to the new
+run preserves those values, then switch `DELEGIENT_CONTRIBUTOR_PROJECT_URL` to the new
 Project. Close the old Project and retain it as the historical archive. Existing
 nonblank fields without a Sync record are preserved, so copied human values are
 not adopted by the bot. Rotation is an explicit administrator operation.
 
 ## Setup and checks
 
-1. Set repository variable `AO_CONTRIBUTOR_PROJECT_URL` to the private Project URL.
+1. Set repository variable `DELEGIENT_CONTRIBUTOR_PROJECT_URL` to the private Project URL.
 2. Install a GitHub App with organization Projects read/write and repository
-   Issues read access. Set variable `AO_CONTRIBUTOR_APP_CLIENT_ID` and secret
-   `AO_CONTRIBUTOR_APP_PRIVATE_KEY`. Missing credentials fail configured runs.
+   Issues read access. Set variable `DELEGIENT_CONTRIBUTOR_APP_CLIENT_ID` and secret
+   `DELEGIENT_CONTRIBUTOR_APP_PRIVATE_KEY`. Missing credentials fail configured runs.
    The App token requests only `permission-organization-projects: write` and
    `permission-issues: read`, with `repositories: agent-orchestrator`. Repository
    scope limits issue access while the organization permission allows Project

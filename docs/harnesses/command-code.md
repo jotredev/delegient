@@ -79,7 +79,7 @@ work.
 
 On `SessionStart`, the same hook returns Command Code's supported
 `additionalContext` response with AO's standing instructions. The prompt stays
-in AO-owned storage under `~/.ao` and AO does not modify the project's
+in AO-owned storage under `~/.delegient` and AO does not modify the project's
 `AGENTS.md` or `.commandcode/AGENTS.md`.
 
 ## Chat Mode

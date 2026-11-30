@@ -17,8 +17,8 @@ Save it on the box if `/workspace/ao-bot/fetch.py` is missing or differs:
 f(){ mkdir -p /workspace/ao-bot && cat > /workspace/ao-bot/fetch.py <<'PY'
 import hashlib, json, os, re, subprocess, sys
 REPO, DIR = "OrchestratorInc/agent-orchestrator", "integrations/grok-bot"
-SRC = os.environ.get("AO_BOT_SOURCE")  # a local folder instead of GitHub, for testing
-STATE = os.environ.get("AO_BOT_STATE", "/workspace/ao-bot")
+SRC = os.environ.get("DELEGIENT_BOT_SOURCE")  # a local folder instead of GitHub, for testing
+STATE = os.environ.get("DELEGIENT_BOT_STATE", "/workspace/ao-bot")
 def get(url):  # curl, so the system's certificates are used
     r = subprocess.run(["curl", "-fsSL", "--max-time", "30", "-H", "User-Agent: ao-bot", url], capture_output=True)
     if r.returncode: sys.exit(f"DOWNLOAD_FAILED {url} {r.stderr.decode().strip()}")

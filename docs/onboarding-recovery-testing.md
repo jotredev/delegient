@@ -20,9 +20,9 @@ To watch the renderer flows in a browser:
 
 ```bash
 cd frontend
-export PLAYWRIGHT_BROWSERS_PATH="$HOME/.ao/dev/onboarding-recovery/browsers"
+export PLAYWRIGHT_BROWSERS_PATH="$HOME/.delegient/dev/onboarding-recovery/browsers"
 npx playwright install chromium
-AO_E2E_PORT=5876 npm run test:e2e -- e2e/clone-recovery.spec.ts --headed --workers=1
+DELEGIENT_E2E_PORT=5876 npm run test:e2e -- e2e/clone-recovery.spec.ts --headed --workers=1
 ```
 
 Add `--debug` to step through each interaction. These browser tests inject HTTP
@@ -63,15 +63,15 @@ below with the directory printed by the fixture command. Choose `slow`, `retry`,
 or `offline`. Restart this dev instance to change the fault.
 
 ```bash
-export AO_ONBOARDING_FIXTURES="$HOME/dev/ao-onboarding-demo/fixtures/run.REPLACE_ME"
-export AO_ONBOARDING_REAL_GIT="$(command -v git)"
-export AO_ONBOARDING_FAULT=slow
+export DELEGIENT_ONBOARDING_FIXTURES="$HOME/dev/ao-onboarding-demo/fixtures/run.REPLACE_ME"
+export DELEGIENT_ONBOARDING_REAL_GIT="$(command -v git)"
+export DELEGIENT_ONBOARDING_FAULT=slow
 cd frontend
-env -u AO_PORT \
-  PATH="$AO_ONBOARDING_FIXTURES/bin:$PATH" \
-  AO_DATA_DIR="$HOME/.ao/dev/onboarding-recovery/data" \
-  AO_RUN_FILE="$HOME/.ao/dev/onboarding-recovery/running.json" \
-  AO_DEV_ELECTRON_DIR="$HOME/.ao/dev/onboarding-recovery/electron" \
+env -u DELEGIENT_PORT \
+  PATH="$DELEGIENT_ONBOARDING_FIXTURES/bin:$PATH" \
+  DELEGIENT_DATA_DIR="$HOME/.delegient/dev/onboarding-recovery/data" \
+  DELEGIENT_RUN_FILE="$HOME/.delegient/dev/onboarding-recovery/running.json" \
+  DELEGIENT_DEV_ELECTRON_DIR="$HOME/.delegient/dev/onboarding-recovery/electron" \
   npm run dev
 ```
 

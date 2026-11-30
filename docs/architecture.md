@@ -1222,8 +1222,8 @@ The daemon runs two independent HTTP listeners sharing the same chi router:
    networks. A managed cloudflared HTTPS endpoint wraps the authenticated mobile
    path. The current v2 offer advertises Tailscale addresses as plaintext;
    Tailscale TLS setup and QR advertisement remain incomplete. The rotating password is persisted in a mode-`0600`
-   file at `AO_DATA_DIR/mobile/config.json` (normally
-   `~/.ao/data/mobile/config.json`); its comparison hash is in memory. See the
+   file at `DELEGIENT_DATA_DIR/mobile/config.json` (normally
+   `~/.delegient/data/mobile/config.json`); its comparison hash is in memory. See the
    [current access guide](../frontend/src/docs/content/configuration/remote-access.mdx)
    and [historical LAN ADR](adr/0001-lan-listener-for-mobile.md).
 
@@ -1427,7 +1427,7 @@ architectural assumptions:
 1. **Never store display status:** Status is derived from durable facts at read time.
 2. **Never treat failed probes as death:** A failed probe is a fact, not a termination signal.
 3. **Never force-delete dirty worktrees:** User data safety comes before cleanup convenience.
-4. **Keep all app state under `~/.ao`:** Do not use OS-default app-data locations.
+4. **Keep all app state under `~/.delegient`:** Do not use OS-default app-data locations.
 5. **Keep the primary daemon on loopback:** Only the opt-in authenticated mobile path provides off-device access. Control routes remain loopback-gated.
 6. **Keep the CLI thin:** All logic lives in the daemon. The CLI is an HTTP client.
 7. **Use CDC as the source of truth for events:** DB triggers write to `change_log`, and the poller fans out changes.

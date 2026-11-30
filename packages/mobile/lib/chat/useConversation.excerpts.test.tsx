@@ -33,7 +33,7 @@ beforeEach(() => {
  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
  stored.clear(); vi.clearAllMocks(); supportsExcerpts = undefined;
  request.mockImplementation(async (_cfg, path, init) => ({ json: async () => path.endsWith("/attachments")
-  ? { paths: [".ao/attachments/qa-image.png"] }
+  ? { paths: [".delegient/attachments/qa-image.png"] }
   : init?.method === "POST" ? { turnId: "qa-turn", duplicate: false }
   : { controller: "ready", supportsExcerpts, capabilities: ["images"], messages: [] } }));
 });

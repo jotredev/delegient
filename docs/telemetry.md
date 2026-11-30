@@ -22,14 +22,14 @@ default.
 ## Sentry projects
 
 The packaged desktop app gives its spawned Go daemon the daemon Sentry project
-DSN through `AO_SENTRY_DSN`. An explicit `AO_SENTRY_DSN` value takes precedence;
+DSN through `DELEGIENT_SENTRY_DSN`. An explicit `DELEGIENT_SENTRY_DSN` value takes precedence;
 without one, development and self-built copies hand the daemon an empty value
 (see Published builds only below). Daemon error reporting remains subject to the
 existing Share error events control.
 
 Electron main and the renderer have a separate desktop Sentry project. Their
 default DSN is distinct from the daemon project; Electron main uses
-`AO_ELECTRON_SENTRY_DSN` for an explicit override. Without one, development
+`DELEGIENT_ELECTRON_SENTRY_DSN` for an explicit override. Without one, development
 and self-built copies use an empty Electron DSN. The renderer uses this
 main-owned sender and has no independent DSN override. Published stable and
 nightly builds send error events through Electron main only when Share error
@@ -139,7 +139,7 @@ session death or remove worktrees from these read failures.
 
 Sentry initializes only in a published build: the version must be a
 release-stamped stable (`0.14.10`), release candidate (`0.15.8-rc.1`) or nightly
-(`0.14.11-nightly.202611100625`) version, and the build must carry the `AO_PUBLISHED_BUILD=1` marker that only
+(`0.14.11-nightly.202611100625`) version, and the build must carry the `DELEGIENT_PUBLISHED_BUILD=1` marker that only
 the release workflow (`build-artifacts.yml`) bakes into Electron main. A
 development run, a fork or self-built copy (for example `0.13.0`,
 `0.14.10+fork.1`, `0.13.0-company.7`), and an edge or PR build send nothing to
@@ -247,7 +247,7 @@ Orchestrator.inc sends structured events in a few broad categories:
   `install_source` is one of `npm-bootstrap` (`ao start`), `dmg`, `brew-cask`,
   `exe`, `appimage`, `deb`, `rpm`, `dev`, `unknown`, or `other`, and
   `installed_at` is the UTC day the app first ran. Both come from
-  `~/.ao/app-state.json`; no download path or file name is sent
+  `~/.delegient/app-state.json`; no download path or file name is sent
 - Whether the app is running in CI (`is_ci`) or a container (`is_container`),
   detected independently from well-known CI environment variables and
   container marker files. A development container has `is_ci: false` and
@@ -279,7 +279,7 @@ Orchestrator.inc sends structured events in a few broad categories:
   session exists, at most once per installation.
   `ao.sessions.spawned` and `ao.projects.created` carry `first_for_install`,
   true only for the installation's first session or project. These are
-  recorded by marker files under `~/.ao/data` (`telemetry_installed_emitted`,
+  recorded by marker files under `~/.delegient/data` (`telemetry_installed_emitted`,
   `telemetry_first_open_emitted`, `telemetry_first_session_spawned`,
   `telemetry_first_project_added`). Installations that sent
   `ao.install.created` on an earlier build already hold
@@ -290,7 +290,7 @@ Orchestrator.inc sends structured events in a few broad categories:
   and are kept only so existing dashboards continue
 - A fixed experiment bucket, `experiment_cohort` (a whole number from 0 to
   99), on every desktop and daemon event. It is picked at random on the first
-  run that reaches it and stored in `~/.ao/data/telemetry_experiment_cohort`,
+  run that reaches it and stored in `~/.delegient/data/telemetry_experiment_cohort`,
   so onboarding experiments can compare bucket ranges without feature flags.
   It is random and says nothing about you
 - Whether sessions get used and deliver: who started a session and how it
@@ -519,7 +519,7 @@ New (`historical: false`) PR outcomes add:
 - `first_for_install` (associated and merged): true only for the
   installation's first new worker PR and first merge, recorded by
   `telemetry_first_pr_opened` and `telemetry_first_pr_merged` under
-  `~/.ao/data`. An installation with earlier, already measured PRs reports
+  `~/.delegient/data`. An installation with earlier, already measured PRs reports
   false.
 
 ## How sessions start and end
@@ -979,7 +979,7 @@ Counting happens in memory and is saved to the app's local storage every five
 minutes and when the window closes. Turning off Share usage analytics drops
 everything counted so far, removes the saved window and stops counting. The
 daily view, rage-click and first-use markers are kept only so the same value
-is not sent twice. The kill switch in `AO_TELEMETRY_DISABLED_EVENTS` silences
+is not sent twice. The kill switch in `DELEGIENT_TELEMETRY_DISABLED_EVENTS` silences
 any of these events by name; silencing all five also stops the counting.
 `ao.ui.error_shown` is sent at most once per 5 minutes for the same kind,
 presentation, surface and code, and also uses the standard renderer caps of 5
@@ -1530,7 +1530,7 @@ drops both its `action_started` and its `action_finished`; it shows only as a
 gap in `attempt`.
 
 They stop when Share usage analytics is off, and a kill-switch entry in
-`AO_TELEMETRY_DISABLED_EVENTS` silences them like any other event. While
+`DELEGIENT_TELEMETRY_DISABLED_EVENTS` silences them like any other event. While
 analytics is off nothing is counted or stored for them either, and turning it
 off drops the run in progress, attempt counts and step timings, so an event
 sent after turning it back on carries nothing from the time it was off. A run
@@ -1566,7 +1566,7 @@ It shows only when all of these are true at the moment of quitting:
   window closed, not that the app exited. The prompt replaces the "Quit
   Orchestrator?" confirm for that one quit.
 - Share usage analytics is on, and none of the three events below is silenced
-  by `AO_TELEMETRY_DISABLED_EVENTS`.
+  by `DELEGIENT_TELEMETRY_DISABLED_EVENTS`.
 - It has not shown on this install before. The record is the marker file
   `exit_feedback_shown` in the AO data directory, written the moment the
   dialog appears, whatever happens next.
@@ -1640,7 +1640,7 @@ that waitlist as described in the [privacy policy](https://orchestrator.inc/priv
 ## How Orchestrator.inc limits the data
 
 - Orchestrator.inc generates a random installation identifier on first run. It is stored at
-  `~/.ao/data/telemetry_install_id` (or under `AO_DATA_DIR`) and does not encode
+  `~/.delegient/data/telemetry_install_id` (or under `DELEGIENT_DATA_DIR`) and does not encode
   a personal account. Desktop and daemon events include it as `install_id`, even
   when the PostHog `distinct_id` changes at sign-in, sign-out, or reset. It
   persists across those transitions and process restarts. A paired phone uses
@@ -1733,12 +1733,12 @@ that waitlist as described in the [privacy policy](https://orchestrator.inc/priv
 Separately from remote telemetry, the daemon can keep a local copy of
 operational events in Orchestrator.inc's SQLite database. While local telemetry is active, Orchestrator.inc
 periodically prunes records older than 30 days by default. Set
-`AO_TELEMETRY_RETENTION` on the daemon to a Go duration such as `168h`, or a
+`DELEGIENT_TELEMETRY_RETENTION` on the daemon to a Go duration such as `168h`, or a
 whole number of days such as `7`, to change this window (minimum 24 hours).
 Expired records are deleted in 5,000-row batches with pauses between batches.
 After each hourly sweep, incremental vacuum reclaims free database pages in
 256-page batches with pauses, stopping when fewer than 256 remain or SQLite
-cannot make further progress. This data stays under `~/.ao` on your
+cannot make further progress. This data stays under `~/.delegient` on your
 machine; this setting does not change remote telemetry retention.
 
 The upgrade that enables incremental vacuum performs a one-time full database
@@ -1894,14 +1894,14 @@ environments. Set all three variables in the environment used to launch
 Orchestrator.inc:
 
 ```bash
-export AO_TELEMETRY_RENDERER=off
-export AO_TELEMETRY_EVENTS=off
-export AO_TELEMETRY_REMOTE=off
+export DELEGIENT_TELEMETRY_RENDERER=off
+export DELEGIENT_TELEMETRY_EVENTS=off
+export DELEGIENT_TELEMETRY_REMOTE=off
 ```
 
-Then restart Orchestrator.inc. `AO_TELEMETRY_RENDERER=off` disables events sent directly by
-the desktop interface. `AO_TELEMETRY_EVENTS=off` disables daemon event capture,
-including its local copy. `AO_TELEMETRY_REMOTE=off` explicitly disables daemon
+Then restart Orchestrator.inc. `DELEGIENT_TELEMETRY_RENDERER=off` disables events sent directly by
+the desktop interface. `DELEGIENT_TELEMETRY_EVENTS=off` disables daemon event capture,
+including its local copy. `DELEGIENT_TELEMETRY_REMOTE=off` explicitly disables daemon
 export to PostHog.
 
 The values must reach the desktop app process itself. For example, variables in
@@ -1936,7 +1936,7 @@ filter on the version when reading those two. See
 [PostHog cost controls](posthog-cost-controls.md) for the ingestion rules.
 
 Events were renamed in this release. A kill-switch entry in
-`AO_TELEMETRY_DISABLED_EVENTS` written against an old name still silences the
+`DELEGIENT_TELEMETRY_DISABLED_EVENTS` written against an old name still silences the
 renamed event. Events not listed keep their names.
 
 | Old name | New name |

@@ -2,25 +2,27 @@
 
 Read and follow [`AGENTS.md`](AGENTS.md) for repository layout, commands, coding conventions, and hard rules.
 
-## App state lives under `~/.ao` only
+## App state lives under `~/.delegient` only
+
+If an earlier installation has `~/.ao` and `~/.delegient` does not exist, startup migrates `~/.ao` to `~/.delegient` unless `DELEGIENT_DATA_DIR` or `DELEGIENT_RUN_FILE` is set.
 
 All app state, the daemon's data dir, `running.json`, worktrees, and the Electron
 supervisor's `userData` (Chromium cache, cookies, local/session storage, crash
-dumps), must resolve under `~/.ao` (overridable via `AO_DATA_DIR`/`AO_RUN_FILE`).
+dumps), must resolve under `~/.delegient` (overridable via `DELEGIENT_DATA_DIR`/`DELEGIENT_RUN_FILE`).
 Never write AO state to `~/Library/Application Support` or any other OS-default
 app-data location. The read exceptions are an explicit user-initiated import
 from a validated Chrome, Firefox, or Safari profile: read known source files
-without modifying them and keep snapshots and results under `~/.ao`; and chat
+without modifying them and keep snapshots and results under `~/.delegient`; and chat
 import reading Conductor's `com.conductor.app/conductor.db` with SQLite
 `mode=ro`, never writing or checkpointing it. One
 write exception is Chrome mode's native-messaging host manifest, which Chrome
 only reads from its own `NativeMessagingHosts` directory: written only by an
 explicit `ao browser chrome setup`, removed by `remove`, pointing at a wrapper
-under `~/.ao` and holding no AO state. Likewise `ao service install` writes
+under `~/.delegient` and holding no AO state. Likewise `ao service install` writes
 one launchd/systemd user service file (removed by `ao service uninstall`)
 holding only the `ao serve --foreground` command line and environment.
 `frontend/src/main.ts` pins Electron's `userData` to
-`~/.ao/electron`; do not remove that override. See the hard rule in `AGENTS.md`.
+`~/.delegient/electron`; do not remove that override. See the hard rule in `AGENTS.md`.
 
 ## Design system
 

@@ -13,7 +13,7 @@ Use **Log in** to open `mastracode login`, then choose an OAuth account or
 `--provider` login flag is for OAuth providers and must not be used for
 `zai` or `minimax`. Native credentials and custom providers use the same
 `MASTRA_APP_DATA_DIR` as sessions (default
-`$AO_DATA_DIR/mastra-code/profile`). AO does not import other vendors' logins.
+`$DELEGIENT_DATA_DIR/mastra-code/profile`). AO does not import other vendors' logins.
 
 The model field accepts exact native provider/model IDs. Z.AI uses
 `ZHIPU_API_KEY` (not `ZAI_API_KEY`), with IDs such as `zai/glm-5.2` or

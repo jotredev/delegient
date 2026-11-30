@@ -57,8 +57,8 @@ graph TB
 
 Wiring lives in `backend/internal/daemon/scm_wiring.go`: both providers are
 registered with the `multi` dispatcher; a missing token disables one provider
-without disabling the other. GitHub auth falls back `AO_GITHUB_TOKEN` → `gh
-auth token`; GitLab falls back `AO_GITLAB_TOKEN` → `glab`, plus per-host
+without disabling the other. GitHub auth falls back `DELEGIENT_GITHUB_TOKEN` → `gh
+auth token`; GitLab falls back `DELEGIENT_GITLAB_TOKEN` → `glab`, plus per-host
 static tokens from config.
 
 The observer is deliberately provider-neutral: it never speaks REST/GraphQL

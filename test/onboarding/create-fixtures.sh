@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-fixture_parent="${AO_ONBOARDING_FIXTURE_PARENT:-$HOME/dev/ao-onboarding-demo/fixtures}"
+fixture_parent="${DELEGIENT_ONBOARDING_FIXTURE_PARENT:-$HOME/dev/ao-onboarding-demo/fixtures}"
 mkdir -p "$fixture_parent"
 fixture_root="$(mktemp -d "$fixture_parent/run.XXXXXX")"
 fixture_git="$(command -v git)"
@@ -20,10 +20,10 @@ cat > "$fixture_root/bin/git" <<'WRAPPER'
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "${1:-}" == clone ]]; then
-  case "${AO_ONBOARDING_FAULT:-none}" in
+  case "${DELEGIENT_ONBOARDING_FAULT:-none}" in
     slow) sleep 75 ;;
     retry)
-      count_file="$AO_ONBOARDING_FIXTURES/retry-attempts"
+      count_file="$DELEGIENT_ONBOARDING_FIXTURES/retry-attempts"
       attempt=0
       [[ ! -f "$count_file" ]] || read -r attempt < "$count_file"
       attempt=$((attempt + 1))
@@ -36,7 +36,7 @@ if [[ "${1:-}" == clone ]]; then
     offline) echo 'fatal: Could not resolve host: example.invalid' >&2; exit 128 ;;
   esac
 fi
-exec "$AO_ONBOARDING_REAL_GIT" "$@"
+exec "$DELEGIENT_ONBOARDING_REAL_GIT" "$@"
 WRAPPER
 chmod +x "$fixture_root/bin/git"
 

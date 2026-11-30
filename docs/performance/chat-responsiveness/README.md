@@ -49,12 +49,12 @@ Continuous traffic now causes ten fetches before the stream ends, rather than wa
 From `frontend/`, using the lockfile dependencies and Playwright Chromium:
 
 ```sh
-AO_PERF_BENCH=1 AO_PERF_LABEL=after AO_PERF_DIR="$HOME/.ao/validation/chat-performance" \
-  AO_E2E_PORT=5292 CI=true npm run test:e2e -- \
+DELEGIENT_PERF_BENCH=1 DELEGIENT_PERF_LABEL=after DELEGIENT_PERF_DIR="$HOME/.delegient/validation/chat-performance" \
+  DELEGIENT_E2E_PORT=5292 CI=true npm run test:e2e -- \
   e2e/chat-performance.spec.ts --workers=1 --repeat-each=3
 ```
 
-Create a detached baseline worktree at `a96322315`, install its lockfile dependencies, and copy `frontend/e2e/chat-performance.spec.ts` plus `frontend/e2e/performance/` into it. Repeat with `AO_PERF_LABEL=baseline` and another free port. Timings are intentionally not CI thresholds; unit regressions enforce scheduling, catch-up, cleanup, grapheme integrity, and geometry reuse.
+Create a detached baseline worktree at `a96322315`, install its lockfile dependencies, and copy `frontend/e2e/chat-performance.spec.ts` plus `frontend/e2e/performance/` into it. Repeat with `DELEGIENT_PERF_LABEL=baseline` and another free port. Timings are intentionally not CI thresholds; unit regressions enforce scheduling, catch-up, cleanup, grapheme integrity, and geometry reuse.
 
 ## Verification
 
@@ -80,7 +80,7 @@ One initial complete Vitest run missed the unchanged settings form's temporary â
 The requested `npx @redwoodjs/agent-ci run --all` wrapper stopped before dispatch because the release-artifact workflow requires `VITE_WORKOS_CLIENT_ID`. No release/publishing job was executed. Docker became unavailable before the secret scan, so the pinned Gitleaks v7.4.0 source was built locally and run against a normal disposable clone; the scanner reported all nine PR commits scanned. Applicable frontend workflow commands were therefore run directly; the remote Linux checks remain authoritative for their runner (see the PR Checks tab). Backend/API, mobile, and release-platform workflows are outside this frontend-only diff's path triggers.
 
 
-Native development smoke used an isolated daemon at `127.0.0.1:5322`, renderer at `localhost:5174`, and data/profile/run state under `~/.ao/performance-dev`. The actual Electron window displayed the home screen, and `/api/v1/projects` plus `/api/v1/sessions` returned 200. No existing AO project/session was changed. `ao preview` was attempted but correctly refused because this Codex task has no `AO_SESSION_ID`.
+Native development smoke used an isolated daemon at `127.0.0.1:5322`, renderer at `localhost:5174`, and data/profile/run state under `~/.delegient/performance-dev`. The actual Electron window displayed the home screen, and `/api/v1/projects` plus `/api/v1/sessions` returned 200. No existing AO project/session was changed. `ao preview` was attempted but correctly refused because this Codex task has no `DELEGIENT_SESSION_ID`.
 
 A separate Electron 33.4.11 smoke loaded the built highlighting worker over `app://renderer`, using AO's scheme privileges and the generated production CSP without relaxing it. The returned token tree preserved all 51,000 source characters; see [worker result](built-worker-smoke.json). This tests packaged-origin worker compatibility, not an installer or signed release.
 

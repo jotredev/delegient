@@ -3,15 +3,15 @@ import { attachmentTileSize, editableMessageText, isImageAttachment, isSameAttac
 
 describe("mobile Chat staged attachments", () => {
 	it("strips the desktop composer suffix so the image can render instead of the raw path list", () => {
-		const text = "Look at this\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-a1b2c3.png\n- .ao/attachments/attachment-d4e5f6.pdf";
+		const text = "Look at this\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-a1b2c3.png\n- .delegient/attachments/attachment-d4e5f6.pdf";
 		expect(stagedAttachmentParts(text)).toEqual({
 			body: "Look at this",
-			attachments: [".ao/attachments/attachment-a1b2c3.png", ".ao/attachments/attachment-d4e5f6.pdf"],
+			attachments: [".delegient/attachments/attachment-a1b2c3.png", ".delegient/attachments/attachment-d4e5f6.pdf"],
 		});
 	});
 
 	it("labels images the desktop composer placed inline instead of showing their paths", () => {
-		const text = "Make .ao/attachments/attachment-a.png shorter than .ao/attachments/attachment-b.png\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-a.png\n- .ao/attachments/attachment-b.png";
+		const text = "Make .delegient/attachments/attachment-a.png shorter than .delegient/attachments/attachment-b.png\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-a.png\n- .delegient/attachments/attachment-b.png";
 		expect(stagedAttachmentParts(text).body).toBe("Make [Image 1] shorter than [Image 2]");
 	});
 
@@ -21,17 +21,17 @@ describe("mobile Chat staged attachments", () => {
 			"Attached images (read these files in the workspace for visual context):",
 			"Attached files are available in the worktree:",
 		]) {
-			expect(stagedAttachmentParts(`Hi\n\n${header}\n- .ao/attachments/attachment-1.png`)).toEqual({
+			expect(stagedAttachmentParts(`Hi\n\n${header}\n- .delegient/attachments/attachment-1.png`)).toEqual({
 				body: "Hi",
-				attachments: [".ao/attachments/attachment-1.png"],
+				attachments: [".delegient/attachments/attachment-1.png"],
 			});
 		}
 	});
 
 	it("handles an attachment-only message", () => {
-		expect(stagedAttachmentParts("Attached files (read these files in the workspace):\n- .ao/attachments/image-xyz.jpeg")).toEqual({
+		expect(stagedAttachmentParts("Attached files (read these files in the workspace):\n- .delegient/attachments/image-xyz.jpeg")).toEqual({
 			body: "",
-			attachments: [".ao/attachments/image-xyz.jpeg"],
+			attachments: [".delegient/attachments/image-xyz.jpeg"],
 		});
 	});
 
@@ -42,9 +42,9 @@ describe("mobile Chat staged attachments", () => {
 	});
 
 	it("round-trips the suffix mobile sends, using the wording desktop can also render", () => {
-		const text = withAttachmentReferences("  Fix this  ", [".ao/attachments/attachment-9.png"]);
-		expect(text).toBe("Fix this\n\nAttached files (read these files in the workspace):\n- .ao/attachments/attachment-9.png");
-		expect(stagedAttachmentParts(text)).toEqual({ body: "Fix this", attachments: [".ao/attachments/attachment-9.png"] });
+		const text = withAttachmentReferences("  Fix this  ", [".delegient/attachments/attachment-9.png"]);
+		expect(text).toBe("Fix this\n\nAttached files (read these files in the workspace):\n- .delegient/attachments/attachment-9.png");
+		expect(stagedAttachmentParts(text)).toEqual({ body: "Fix this", attachments: [".delegient/attachments/attachment-9.png"] });
 		expect(withAttachmentReferences("unchanged", [])).toBe("unchanged");
 	});
 
@@ -64,17 +64,17 @@ describe("mobile Chat staged attachments", () => {
 	});
 
 	it("recognises image paths", () => {
-		expect(isImageAttachment(".ao/attachments/attachment-a.JPG")).toBe(true);
-		expect(isImageAttachment(".ao/attachments/attachment-a.webp")).toBe(true);
-		expect(isImageAttachment(".ao/attachments/attachment-a.pdf")).toBe(false);
+		expect(isImageAttachment(".delegient/attachments/attachment-a.JPG")).toBe(true);
+		expect(isImageAttachment(".delegient/attachments/attachment-a.webp")).toBe(true);
+		expect(isImageAttachment(".delegient/attachments/attachment-a.pdf")).toBe(false);
 	});
 });
 
 describe("editable message text", () => {
 	it("edits the body and keeps AO's staged attachment block", () => {
-		const text = withAttachmentReferences("Look at this", [".ao/attachments/image-a.png"]);
+		const text = withAttachmentReferences("Look at this", [".delegient/attachments/image-a.png"]);
 		const parts = editableMessageText(text);
-		expect(parts).toEqual({ body: "Look at this", attachments: [".ao/attachments/image-a.png"] });
+		expect(parts).toEqual({ body: "Look at this", attachments: [".delegient/attachments/image-a.png"] });
 		expect(withEditedBody("Look closer", parts.attachments)).toBe(withAttachmentReferences("Look closer", parts.attachments));
 	});
 

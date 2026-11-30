@@ -85,15 +85,15 @@ Setup.exe` (per-user installer); Linux `maker-deb`/`maker-rpm` →
   (`main.ts:817`) runs it when `app.isPackaged`. Inert today because builds are
   unsigned and version is `0.0.0` (its own comment, `main.ts:813-816`).
 
-### 1.5 `~/.ao` state and app lifecycle
+### 1.5 `~/.delegient` state and app lifecycle
 
-- Canonical home `~/.ao` (`backend/internal/config/config.go:296`,
-  `frontend/src/shared/daemon-discovery.ts:107`); overrides `AO_DATA_DIR`/`AO_RUN_FILE`.
-- `userData` pinned to `~/.ao/electron` (`main.ts:64`, before `whenReady`; CLAUDE.md
+- Canonical home `~/.delegient` (`backend/internal/config/config.go:296`,
+  `frontend/src/shared/daemon-discovery.ts:107`); overrides `DELEGIENT_DATA_DIR`/`DELEGIENT_RUN_FILE`.
+- `userData` pinned to `~/.delegient/electron` (`main.ts:64`, before `whenReady`; CLAUDE.md
   hard rule).
-- `~/.ao/running.json` is written by the **daemon** (`backend/internal/runfile/runfile.go`
+- `~/.delegient/running.json` is written by the **daemon** (`backend/internal/runfile/runfile.go`
   `Write`, atomic temp+rename), read by the app (`daemon-discovery.ts parseRunFile`).
-  Only `running.json` exists in `~/.ao` today; **`app-state.json` does not exist yet**.
+  Only `running.json` exists in `~/.delegient` today; **`app-state.json` does not exist yet**.
 - App startup (`main.ts:822` `whenReady`): `registerRendererProtocol()` →
   `createWindow()` → `void startDaemon()` → `initAutoUpdates()`. The app already
   **spawns and owns the daemon** (`startDaemon`, spawns the bundled `ao daemon`).
@@ -140,7 +140,7 @@ waits for ready) and runs a first-boot legacy import (`maybeFirstBootImport`,
    removed.
 3. **npm ships the Go `ao` binary**; existing users update in place. No JS launcher
    package.
-4. **Marker = `~/.ao/app-state.json`**, written only by the app, every launch.
+4. **Marker = `~/.delegient/app-state.json`**, written only by the app, every launch.
 5. **Scope = Track A only** (de-scope auto-update copy; Track B is separate).
 6. **All three platforms; Windows installer is NSIS.**
 7. **Two release targets, never conflated:**
@@ -163,7 +163,7 @@ waits for ready) and runs a first-boot legacy import (`maybeFirstBootImport`,
 - Rewrite the Go **`ao start`** subcommand: `resolve → fetch → open` the desktop
   app, then print a deprecation notice. (`backend/internal/cli/start.go`.)
 - Decide the fate of `ao start`'s current first-boot legacy import (§6.4).
-- **App-side:** write `~/.ao/app-state.json` every launch (app is sole writer);
+- **App-side:** write `~/.delegient/app-state.json` every launch (app is sole writer);
   own `moveToApplicationsFolder()` relocation (macOS).
 - **Release wiring:** point forge publisher at `AgentWrapper/agent-orchestrator`,
   add stable version-free asset names, finalize the draft (or Releases-API
@@ -202,7 +202,7 @@ waits for ready) and runs a first-boot legacy import (`maybeFirstBootImport`,
 
 ---
 
-## 5. The marker contract: `~/.ao/app-state.json`
+## 5. The marker contract: `~/.delegient/app-state.json`
 
 New file, **app-written**, mirroring the daemon's proven atomic write
 (`backend/internal/runfile/runfile.go`: temp file in same dir → atomic rename).
@@ -252,12 +252,12 @@ ao start:
 ```
 
 All of this is Go, in the `cli` package, reusing existing deps
-(`Deps.CommandOutput`, `Deps.LookPath`, `Deps.Executable`) and the `~/.ao`
+(`Deps.CommandOutput`, `Deps.LookPath`, `Deps.Executable`) and the `~/.delegient`
 resolution already in `backend/internal/config`.
 
 ### 6.2 `resolveApp()` (invariants 2, 5, 6)
 
-1. Read `~/.ao/app-state.json`; if `appPath` `stat`s as a usable bundle, return it.
+1. Read `~/.delegient/app-state.json`; if `appPath` `stat`s as a usable bundle, return it.
 2. Else scan known locations per platform (covers website installs / stale marker):
    - macOS: `/Applications/Agent Orchestrator.app`, `~/Applications/…`
    - Windows: `%LOCALAPPDATA%\Programs\agent-orchestrator\…`, `C:\Program Files\Agent Orchestrator\…`
@@ -327,7 +327,7 @@ app.whenReady().then(async () => {
 ```
 
 `writeAppStateMarker()` records `app.getAppPath()`/`app.getVersion()` into
-`~/.ao/app-state.json`. On first creation, capture `installSource` from the
+`~/.delegient/app-state.json`. On first creation, capture `installSource` from the
 `--installed-via` arg `ao start` passes (else `website`/`github`/`unknown`).
 
 ### 7.2 Already done — rely on it
@@ -342,7 +342,7 @@ pin (`main.ts:64`) are in place. Do not re-implement.
 
 - **Publisher repo is overridable** (`forge.config.ts:86`): default prod
   `AgentWrapper/agent-orchestrator`, but read from an env var (e.g.
-  `AO_RELEASE_REPO`) so a fork build publishes to
+  `DELEGIENT_RELEASE_REPO`) so a fork build publishes to
   `harshitsinghbhandari/agent-orchestrator`. The dev loop publishes a draft+finalize
   release **on the fork** and points the test binary's `cli.releaseRepo` at the same
   fork. Never publish to AgentWrapper from a test run.
@@ -374,7 +374,7 @@ website.
 | --- | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1   | `npm i -g @theharshitsingh/ao` (test scope)               | Zero `allow-scripts` warning; nothing listed by `npm approve-scripts --allow-scripts-pending`.                                                              |
 | 2   | `npm i -g @theharshitsingh/ao --ignore-scripts` (v12 sim) | Install succeeds; `ao` runs; `ao start` works (binary delivered via optionalDeps, not a script).                                                            |
-| 3   | Fresh macOS `ao start`                                    | Fetches `.zip`, `ditto`-unpacks, opens `Agent Orchestrator.app`; app relocates to `/Applications`; `~/.ao/app-state.json` records the `/Applications` path. |
+| 3   | Fresh macOS `ao start`                                    | Fetches `.zip`, `ditto`-unpacks, opens `Agent Orchestrator.app`; app relocates to `/Applications`; `~/.delegient/app-state.json` records the `/Applications` path. |
 | 4   | Website install first, then `ao start`                    | Known-location scan finds it; opens; no second copy fetched.                                                                                                |
 | 5   | App trashed (marker stale), then `ao start`               | Marker `stat` misses → scan misses → re-fetch.                                                                                                              |
 | 6   | App relocated by the app                                  | Marker path rewritten; next `ao start` opens the right path; no orphan.                                                                                     |
@@ -435,7 +435,7 @@ website.
 **Batch 2 — app-side + macOS end-to-end (after T1):**
 
 - **T4. App-side marker + relocation** (`main.ts whenReady`, §7.1). Check: a
-  packaged launch writes/updates `~/.ao/app-state.json` with the real bundle path.
+  packaged launch writes/updates `~/.delegient/app-state.json` with the real bundle path.
 - **T5. macOS `ao start` end-to-end against the FORK release** (needs T3): build the
   test `ao` with `cli.releaseRepo=harshitsinghbhandari/agent-orchestrator`, install
   it from `@theharshitsingh/ao`, run `ao start`. Check: acceptance #3–#7 on a mac,

@@ -7,7 +7,7 @@ the new executable only if its adapter explicitly implements
 supervisor on future launches, supplying exact-generation workload and startup
 proof. It does not require the adapter to support Chat handoff.
 
-The scheduler retains `AO_VERSION_REFRESH_IDLE` (default ten minutes), the
+The scheduler retains `DELEGIENT_VERSION_REFRESH_IDLE` (default ten minutes), the
 four-start concurrency limit, and the existing activity, viewer, typing and
 workload checks. Automatic retries use that same semaphore through startup.
 A native ID must belong to the current launch. Strict resume cannot replay the

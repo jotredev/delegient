@@ -101,7 +101,7 @@ it("opens a report anywhere on its row, with its links live and a way into the w
 
 it("opens an artifact from the worker's artifact folder in the viewer", async () => {
 	fixtures.app.sessions = [{ id: "w-1", projectId: "p" }];
-	await draw([{ ...update("a", "w-1"), body: "Wrote the audit.\nartifact: /Users/x/.ao/data/artifacts/w-1/audit.md\nartifact: /tmp/elsewhere.md" }]);
+	await draw([{ ...update("a", "w-1"), body: "Wrote the audit.\nartifact: /Users/x/.delegient/data/artifacts/w-1/audit.md\nartifact: /tmp/elsewhere.md" }]);
 	const links = renderer!.root.findAll((node) => (node.type as unknown) === "Pressable" && node.props.accessibilityRole === "link");
 	expect(links.map((node) => node.props.accessibilityLabel)).toEqual(["Open audit.md"]);
 	await act(async () => links[0]!.props.onPress());

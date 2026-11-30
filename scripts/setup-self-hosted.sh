@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
 	printf '%s\n' 'Usage: setup-self-hosted.sh [--nightly | --bundle PATH] [--tunnel] [--install-only | --upgrade]'
-	printf '%s\n' 'Installs Orchestrator under ~/.ao/host, starts a user service, and links it to your Orchestrator account (or prints pairing details).'
+	printf '%s\n' 'Installs Orchestrator under ~/.delegient/host, starts a user service, and links it to your Orchestrator account (or prints pairing details).'
 	printf '%s\n' 'Downloads stable by default; --nightly downloads the newest published nightly.'
 	printf '%s\n' '--upgrade replaces the release of an installed systemd or launchd host and restarts it, keeping its service, access and pairing.'
 }
@@ -38,7 +38,7 @@ if [[ "$(id -u)" == 0 ]]; then
 	exit 1
 fi
 
-host_root="${AO_HOST_INSTALL_DIR:-$HOME/.ao/host}"
+host_root="${DELEGIENT_HOST_INSTALL_DIR:-$HOME/.delegient/host}"
 umask 077
 mkdir -p "$host_root/releases"
 command -v python3 >/dev/null || { printf '%s\n' 'python3 is required for host setup.' >&2; exit 1; }
@@ -244,7 +244,7 @@ prune_old_releases() {
 printf 'Installed Orchestrator host at %s\n' "$release"
 
 install_cli_link() {
-	[[ -z "${AO_HOST_INSTALL_DIR:-}" ]] || return 0
+	[[ -z "${DELEGIENT_HOST_INSTALL_DIR:-}" ]] || return 0
 	local link="$HOME/.local/bin/ao" target="$host_root/current/resources/daemon/ao"
 	mkdir -p "$(dirname "$link")"
 	if [[ ! -e "$link" && ! -L "$link" ]] || [[ -L "$link" && "$(readlink "$link")" == "$target" ]]; then
@@ -265,9 +265,9 @@ fi
 runner="$host_root/run-daemon.sh"
 if ! "$upgrade"; then
 # A daemon launched by a service must see the same harness tools as this shell.
-service_path="$HOME/.local/bin:$HOME/.ao/bin:$host_root/current/resources/acp-runtime/node/bin:$PATH"
+service_path="$HOME/.local/bin:$HOME/.delegient/bin:$host_root/current/resources/acp-runtime/node/bin:$PATH"
 printf '#!/usr/bin/env bash\nexport PATH=%q\n' "$service_path" > "$runner"
-for name in AO_DATA_DIR AO_RUN_FILE AO_PORT; do
+for name in DELEGIENT_DATA_DIR DELEGIENT_RUN_FILE DELEGIENT_PORT; do
 	if [[ -n "${!name-}" ]]; then
 		printf 'export %s=%q\n' "$name" "${!name}" >> "$runner"
 	fi
@@ -315,17 +315,17 @@ else
 	plist="$HOME/Library/LaunchAgents/dev.aoagents.self-hosted.plist"
 	mkdir -p "$(dirname "$plist")" "$host_root/logs"
 	if ! "$upgrade"; then
-	AO_HOST_PLIST="$plist" AO_HOST_RUNNER="$runner" AO_HOST_LOG_DIR="$host_root/logs" python3 - <<'PY'
+	DELEGIENT_HOST_PLIST="$plist" DELEGIENT_HOST_RUNNER="$runner" DELEGIENT_HOST_LOG_DIR="$host_root/logs" python3 - <<'PY'
 import os, plistlib
 data = {
     'Label': 'dev.aoagents.self-hosted',
-    'ProgramArguments': [os.environ['AO_HOST_RUNNER']],
+    'ProgramArguments': [os.environ['DELEGIENT_HOST_RUNNER']],
     'RunAtLoad': True,
     'KeepAlive': True,
-    'StandardOutPath': os.path.join(os.environ['AO_HOST_LOG_DIR'], 'daemon.log'),
-    'StandardErrorPath': os.path.join(os.environ['AO_HOST_LOG_DIR'], 'daemon.err'),
+    'StandardOutPath': os.path.join(os.environ['DELEGIENT_HOST_LOG_DIR'], 'daemon.log'),
+    'StandardErrorPath': os.path.join(os.environ['DELEGIENT_HOST_LOG_DIR'], 'daemon.err'),
 }
-with open(os.environ['AO_HOST_PLIST'], 'wb') as f:
+with open(os.environ['DELEGIENT_HOST_PLIST'], 'wb') as f:
     plistlib.dump(data, f)
 PY
 	fi

@@ -4,7 +4,7 @@
 // Mirrors frontend/src/renderer/components/chat/messageAttachments.ts.
 const ATTACHMENT_REFERENCE_BLOCK =
 	/(?:^|\n\n)(?:Attached files \(read these files in the workspace(?: for context)?\)|Attached images \(read these files in the workspace for visual context\)|Attached files are available in the worktree):\n((?:- [^\n]+(?:\n|$))+)$/;
-const STAGED_ATTACHMENT_PATH = /^\.ao\/attachments\/(?:attachment|image)-[A-Za-z0-9][A-Za-z0-9._-]*$/;
+const STAGED_ATTACHMENT_PATH = /^\.delegient\/attachments\/(?:attachment|image)-[A-Za-z0-9][A-Za-z0-9._-]*$/;
 const IMAGE_ATTACHMENT_PATH = /\.(?:png|jpe?g|gif|webp|bmp)$/i;
 
 export function stagedAttachmentParts(text: string): { body: string; attachments: string[] } {
@@ -33,7 +33,7 @@ export function withEditedBody(body: string, attachments: string[]): string {
 // Desktop's composer writes an inline image chip as its staged path. Every
 // caller here only displays the body, so those paths read as `[Image N]`,
 // numbered like the image tiles. Mirrors desktop's labelInlineImages.
-const INLINE_IMAGE_PATH = /(?<!\/)\.ao\/attachments\/(?:attachment|image)-[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|gif|webp|bmp)(?![A-Za-z0-9_-])/gi;
+const INLINE_IMAGE_PATH = /(?<!\/)\.delegient\/attachments\/(?:attachment|image)-[A-Za-z0-9][A-Za-z0-9._-]*\.(?:png|jpe?g|gif|webp|bmp)(?![A-Za-z0-9_-])/gi;
 
 function labelInlineImages(body: string, attachments: string[]): string {
 	const images = attachments.filter(isImageAttachment);

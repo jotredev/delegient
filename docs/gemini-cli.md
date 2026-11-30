@@ -43,7 +43,7 @@ Run the installed CLI flag/version check with:
 
 ```sh
 cd backend
-AO_LIVE_GEMINI=1 go test ./internal/adapters/agent/gemini -run TestLiveGeminiReleaseContract
+DELEGIENT_LIVE_GEMINI=1 go test ./internal/adapters/agent/gemini -run TestLiveGeminiReleaseContract
 ```
 
 This check verifies the executable interface, not authenticated model behavior.

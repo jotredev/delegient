@@ -64,8 +64,8 @@ CLI's `spawn` and `project add` request DTOs, plus metadata-only PR claims.
 The bash version grew past the point where bash was a good fit, and a Linux
 container can't exercise the macOS/Windows runners. A Go `os/exec` suite uses
 the repo's own toolchain, gives real assertions and structured data, and runs
-natively on each CI operating system. The suite sets `AO_RUN_FILE` and
-`AO_DATA_DIR` for isolation, so default config-directory resolution belongs in
+natively on each CI operating system. The suite sets `DELEGIENT_RUN_FILE` and
+`DELEGIENT_DATA_DIR` for isolation, so default config-directory resolution belongs in
 separate tests. The container stays as a thin clean-install check.
 
 ## Extending
@@ -74,6 +74,6 @@ separate tests. The container stays as a thin clean-install check.
   appropriate `backend/internal/cli/*_test.go` file. Use `newEnv(t)` for
   isolated state and the `env.run`/`httpGet`/`postShutdown` helpers.
 - **Add an OS:** extend the native `matrix.os` list in `.github/workflows/cli-e2e.yml`.
-- Assertions for default state paths under `~/.ao`
-  when `AO_RUN_FILE`/`AO_DATA_DIR` are unset belong in unit tests in
+- Assertions for default state paths under `~/.delegient`
+  when `DELEGIENT_RUN_FILE`/`DELEGIENT_DATA_DIR` are unset belong in unit tests in
   `internal/config`; this suite intentionally overrides both paths.

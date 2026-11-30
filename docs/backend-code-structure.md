@@ -688,23 +688,23 @@ graph LR
 
     Config -->|provides| Settings[Settings]
 
-    Settings --> Port[AO_PORT]
-    Settings --> Timeout[AO_REQUEST_TIMEOUT]
-    Settings --> DataDir[AO_DATA_DIR]
-    Settings --> RunFile[AO_RUN_FILE]
-    Settings --> Agent[AO_AGENT]
+    Settings --> Port[DELEGIENT_PORT]
+    Settings --> Timeout[DELEGIENT_REQUEST_TIMEOUT]
+    Settings --> DataDir[DELEGIENT_DATA_DIR]
+    Settings --> RunFile[DELEGIENT_RUN_FILE]
+    Settings --> Agent[DELEGIENT_AGENT]
 
 ```
 
 **Key environment variables:**
 
-- `AO_PORT` — HTTP bind port (default: 3001)
-- `AO_REQUEST_TIMEOUT` — Per-request timeout (default: 60s)
-- `AO_SHUTDOWN_TIMEOUT` — Graceful shutdown cap (default: 10s)
-- `AO_INSTALLER_SHUTDOWN_TIMEOUT` — How long the daemon waits at shutdown for an agent CLI install or update it started to stop and clean up (default: about 285s, never less than `AO_SHUTDOWN_TIMEOUT`). A new daemon on the same data directory waits for this too. Tests set it low.
-- `AO_RUN_FILE` — PID/port handshake (default: ~/.ao/running.json)
-- `AO_DATA_DIR` — SQLite data directory (default: ~/.ao/data)
-- `AO_AGENT` — Compatibility agent adapter (default: claude-code)
+- `DELEGIENT_PORT` — HTTP bind port (default: 3001)
+- `DELEGIENT_REQUEST_TIMEOUT` — Per-request timeout (default: 60s)
+- `DELEGIENT_SHUTDOWN_TIMEOUT` — Graceful shutdown cap (default: 10s)
+- `DELEGIENT_INSTALLER_SHUTDOWN_TIMEOUT` — How long the daemon waits at shutdown for an agent CLI install or update it started to stop and clean up (default: about 285s, never less than `DELEGIENT_SHUTDOWN_TIMEOUT`). A new daemon on the same data directory waits for this too. Tests set it low.
+- `DELEGIENT_RUN_FILE` — PID/port handshake (default: ~/.delegient/running.json)
+- `DELEGIENT_DATA_DIR` — SQLite data directory (default: ~/.delegient/data)
+- `DELEGIENT_AGENT` — Compatibility agent adapter (default: claude-code)
 - `GITHUB_TOKEN` — GitHub authentication
 
 ---

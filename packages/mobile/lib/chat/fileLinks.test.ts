@@ -12,7 +12,7 @@ describe("chat file links", () => {
 	});
 
 	it("keeps absolute and file:// paths for the daemon to resolve", () => {
-		expect(chatFileReference("/Users/me/.ao/worktrees/p/s/src/a.go:3")).toEqual({ path: "/Users/me/.ao/worktrees/p/s/src/a.go", line: 3 });
+		expect(chatFileReference("/Users/me/.delegient/worktrees/p/s/src/a.go:3")).toEqual({ path: "/Users/me/.delegient/worktrees/p/s/src/a.go", line: 3 });
 		expect(chatFileReference("file:///Users/me/src/a%20b.ts")).toEqual({ path: "/Users/me/src/a b.ts" });
 	});
 

@@ -283,7 +283,7 @@ surface (`npm run sqlc`, `npm run api`).
   tool call or detached background process for adoption by another controller.
 
 - **Tracker mirroring**: GitHub/GitLab intake is wired and can spawn workers
-  when both `AO_TRACKER_INTAKE=on` and a project assignee rule enable it.
+  when both `DELEGIENT_TRACKER_INTAKE=on` and a project assignee rule enable it.
   It remains read-only toward issues: lifecycle-to-issue comments/transitions
   are not implemented.
 - **Full raw PR/tracker fact surfacing**: the SCM observer writes facts and the

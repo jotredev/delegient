@@ -118,11 +118,11 @@ jobs:
           # which went stale across the AgentWrapper -> Untrivial-ai transfer and
           # left every published build pointing its updater at the old owner,
           # alive only through GitHub's rename redirect (#3523).
-          AO_RELEASE_REPO: ${{ github.repository }}
+          DELEGIENT_RELEASE_REPO: ${{ github.repository }}
           # Marks a published build: Electron main may initialize Sentry, and
           # Vite emits hidden source maps with Sentry debug IDs (vite.sentry.ts).
           # The maps are left out of the package and uploaded below.
-          AO_PUBLISHED_BUILD: "1"
+          DELEGIENT_PUBLISHED_BUILD: "1"
         run: npm run make
       - name: Verify baked update feed repo
         # app-update.yml is what electron-updater reads at runtime to build the

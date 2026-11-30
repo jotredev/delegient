@@ -28,7 +28,7 @@ rule `.codewhale/rules/ao-agent-orchestrator.md`. It refuses to overwrite a
 foreign file at that path. The instructions are never sent as a user message.
 
 For lifecycle tracking, AO creates a per-session managed overlay under
-`AO_DATA_DIR/agent-runtime/codewhale/sessions/<session>/`. The overlay contains
+`DELEGIENT_DATA_DIR/agent-runtime/codewhale/sessions/<session>/`. The overlay contains
 only Codewhale's `[lifecycle_outbox]` configuration, so the user's ordinary
 configuration and hooks remain active. It writes to a per-session JSONL outbox
 and posts the same events to the loopback daemon with AO's current runtime

@@ -226,10 +226,10 @@ describe("worker reports", () => {
 
 describe("opening a report's links and artifacts", () => {
 	it("finds an artifact's entry in its session's artifact folder", () => {
-		expect(artifactEntry("/Users/x/.ao/data/artifacts/ao-230/review/audit.md", "ao-230")).toBe("review/audit.md");
+		expect(artifactEntry("/Users/x/.delegient/data/artifacts/ao-230/review/audit.md", "ao-230")).toBe("review/audit.md");
 		expect(artifactEntry("audit.md", "ao-230")).toBe("audit.md");
 		expect(artifactEntry("./shots/a.png", "ao-230")).toBe("shots/a.png");
-		expect(artifactEntry("/Users/x/.ao/data/artifacts/ao-999/audit.md", "ao-230")).toBeUndefined();
+		expect(artifactEntry("/Users/x/.delegient/data/artifacts/ao-999/audit.md", "ao-230")).toBeUndefined();
 		expect(artifactEntry("/tmp/audit.md", "ao-230")).toBeUndefined();
 		expect(artifactEntry("/a/artifacts/ao-230/../secrets", "ao-230")).toBeUndefined();
 		expect(artifactEntry("audit.md", undefined)).toBeUndefined();
@@ -238,7 +238,7 @@ describe("opening a report's links and artifacts", () => {
 		expect(artifactEntry("shots/../../x", "ao-230")).toBeUndefined();
 		expect(artifactEntry("..\\..\\x", "ao-230")).toBeUndefined();
 		expect(artifactEntry("shots//a.png", "ao-230")).toBe("shots/a.png");
-		expect(artifactEntry("C:\\Users\\x\\.ao\\data\\artifacts\\ao-230\\a.md", "ao-230")).toBe("a.md");
+		expect(artifactEntry("C:\\Users\\x\\.delegient\\data\\artifacts\\ao-230\\a.md", "ao-230")).toBe("a.md");
 	});
 
 	it("keeps a report's links, code and emphasis as runs", () => {

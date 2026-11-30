@@ -13,7 +13,7 @@ export const MOBILE_POSTHOG_HOST =
 	process.env.EXPO_PUBLIC_POSTHOG_HOST?.trim() || "https://us.i.posthog.com";
 
 /**
- * Kill switches, mirroring the desktop's AO_TELEMETRY_DISABLED_EVENTS. Build-time
+ * Kill switches, mirroring the desktop's DELEGIENT_TELEMETRY_DISABLED_EVENTS. Build-time
  * (EXPO_PUBLIC_* is inlined), so it controls the next build. A shipped binary
  * cannot be hotfixed from here; the runtime kill switch for an event already in
  * the field is the PostHog-side ingestion drop rule, the same lever used for the
