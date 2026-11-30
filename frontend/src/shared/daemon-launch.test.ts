@@ -58,13 +58,13 @@ describe("resolveDaemonLaunch", () => {
 			resolveDaemonLaunch(
 				{},
 				true,
-				"/Applications/Agent Orchestrator.app/Contents/Resources",
+				"/Applications/Delegient.app/Contents/Resources",
 				"/app",
 				"/Users/alice",
 				"darwin",
 			),
 		).toEqual({
-			command: "/Applications/Agent Orchestrator.app/Contents/Resources/daemon/ao",
+			command: "/Applications/Delegient.app/Contents/Resources/daemon/ao",
 			args: ["daemon"],
 			cwd: "/Users/alice/.delegient",
 			shell: false,
@@ -110,41 +110,41 @@ describe("bundledDaemonIdentityError", () => {
 		const other = "/home/user/Apps/agent-orchestrator-nightly.AppImage";
 		const probe = { executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/ao", appImagePath: other };
 		expect(bundledDaemonIdentityError(probe, launchCommand, appImage, samePath)).toBe(
-			`Another Orchestrator daemon is already running from ${other}; expected ${appImage}. Stop the other daemon before using this app.`,
+			`Another Delegient daemon is already running from ${other}; expected ${appImage}. Stop the other daemon before using this app.`,
 		);
 	});
 
 	it("fails closed under AppImage when the daemon does not report its install identity", () => {
 		const probe = { executablePath: "/tmp/.mount_agent-1Qs4N6/resources/daemon/ao" };
 		expect(bundledDaemonIdentityError(probe, launchCommand, appImage, samePath)).toBe(
-			"An older Orchestrator daemon is already running, but it does not report its install identity. Stop it and restart this app.",
+			"An older Delegient daemon is already running, but it does not report its install identity. Stop it and restart this app.",
 		);
 	});
 
 	it("compares executable paths outside AppImage", () => {
-		const command = "/opt/Agent Orchestrator/resources/daemon/ao";
+		const command = "/opt/Delegient/resources/daemon/ao";
 		expect(bundledDaemonIdentityError({ executablePath: command }, command, undefined, samePath)).toBeNull();
 		expect(bundledDaemonIdentityError({ executablePath: "/other/ao" }, command, undefined, samePath)).toBe(
-			`Another Orchestrator daemon is already running from /other/ao; expected ${command}. Stop the other daemon before using this app.`,
+			`Another Delegient daemon is already running from /other/ao; expected ${command}. Stop the other daemon before using this app.`,
 		);
 	});
 
 	it("fails closed outside AppImage when the daemon does not report its binary path", () => {
 		expect(bundledDaemonIdentityError({}, "/opt/ao/resources/daemon/ao", undefined, samePath)).toBe(
-			"An older Orchestrator daemon is already running, but it does not report its binary path. Stop it and restart this app.",
+			"An older Delegient daemon is already running, but it does not report its binary path. Stop it and restart this app.",
 		);
 	});
 });
 
 describe("bundledDaemonMissingMessage", () => {
 	it("tells an installed app to reinstall, not to rebuild", () => {
-		const message = bundledDaemonMissingMessage("/Applications/Orchestrator.app/Contents/Resources/daemon/ao", "darwin");
-		expect(message).toContain("Reinstall Orchestrator");
+		const message = bundledDaemonMissingMessage("/Applications/Delegient.app/Contents/Resources/daemon/ao", "darwin");
+		expect(message).toContain("Reinstall Delegient");
 		expect(message).not.toMatch(/rebuild|npm/i);
 		expect(message).not.toContain("antivirus");
 	});
 
 	it("names the quarantined executable on Windows", () => {
-		expect(bundledDaemonMissingMessage("C:\\Program Files\\Orchestrator\\resources\\daemon\\ao.exe", "win32")).toContain("antivirus software quarantined ao.exe");
+		expect(bundledDaemonMissingMessage("C:\\Program Files\\Delegient\\resources\\daemon\\ao.exe", "win32")).toContain("antivirus software quarantined ao.exe");
 	});
 });

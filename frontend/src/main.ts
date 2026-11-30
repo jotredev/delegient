@@ -337,7 +337,7 @@ process.stderr.on("error", ignoreStdStreamError);
 
 // The name shown in window titles, the menu bar, the dock, and the About panel.
 // Packaged bundle and installer filenames are unchanged.
-const APP_DISPLAY_NAME = "Orchestrator.inc";
+const APP_DISPLAY_NAME = "Delegient";
 
 // Must run before app ready so the About panel and default-menu role labels use it.
 // Unpackaged runs get a distinct name so the dev window, dock menu, and About
@@ -355,7 +355,7 @@ if (!app.isPackaged && process.platform === "darwin") {
 // Notification.isSupported() still returns true but show() silently drops the
 // toast, so notifications never appear. No-op on macOS/Linux.
 if (process.platform === "win32") {
-	app.setAppUserModelId("dev.agent-orchestrator.desktop");
+	app.setAppUserModelId("dev.delegient.desktop");
 }
 
 // Escape hatch for hosts whose GPU driver stack crashes Chromium on startup
@@ -1282,7 +1282,7 @@ async function createWindowInternal(): Promise<void> {
 	windowComposition = composition;
 	syncNativeWindowBackground(true);
 	const shellWebContents = getShellWebContents();
-	if (!shellWebContents) throw new Error("Orchestrator shell WebContents was not created");
+	if (!shellWebContents) throw new Error("Delegient shell WebContents was not created");
 	trustedShellWebContents.set(shellWebContents.id, shellWebContents);
 	shellLaunchStarts.set(
 		shellWebContents.id,
@@ -1685,7 +1685,7 @@ function runFilePath(): string | null {
 
 function editorStateDir(): string {
 	const runFile = runFilePath();
-	if (!runFile) throw new Error("Orchestrator state directory is not available.");
+	if (!runFile) throw new Error("Delegient state directory is not available.");
 	return path.dirname(runFile);
 }
 
@@ -2082,12 +2082,12 @@ function daemonIdentityError(launch: DaemonLaunchSpec, probe: DaemonProbe): stri
 			: false;
 		const executableMatches = probe.executablePath ? canonicalPathInside(probe.executablePath, launch.cwd) : false;
 		if (!probe.workingDirectory && !probe.startupWorkingDirectory && !probe.executablePath) {
-			return "An older Orchestrator daemon is already running, but it does not report its checkout identity. Stop it and restart this app.";
+			return "An older Delegient daemon is already running, but it does not report its checkout identity. Stop it and restart this app.";
 		}
 		if (!cwdMatches && !startupCwdMatches && !executableMatches) {
 			const actual =
 				probe.startupWorkingDirectory ?? probe.workingDirectory ?? probe.executablePath ?? "an unknown location";
-			return `Another Orchestrator daemon is already running from ${actual}; expected this checkout at ${launch.cwd}. Stop the other daemon before using this checkout.`;
+			return `Another Delegient daemon is already running from ${actual}; expected this checkout at ${launch.cwd}. Stop the other daemon before using this checkout.`;
 		}
 		return null;
 	}
@@ -2225,7 +2225,7 @@ function handleBrowserRuntimeRejection(reason: string): void {
 	disposeBrowserRuntimeLink();
 	setDaemonStatus({
 		state: "starting",
-		message: "Restarting the Orchestrator daemon to restore the browser runtime.",
+		message: "Restarting the Delegient daemon to restore the browser runtime.",
 	});
 	void startDaemon({ forceReplaceAdopted: true, trigger: "browser_runtime_recovery" });
 }
@@ -2378,7 +2378,7 @@ async function refreshDaemonStatus(): Promise<DaemonStatus> {
 		lifecycleLog("daemon_unreachable", { previousState: daemonStatus.state, previousPid: daemonStatus.pid ?? null, decision: "mark_stopped_no_respawn" });
 		setDaemonStatus({
 			state: "stopped",
-			message: "Orchestrator daemon is no longer reachable.",
+			message: "Delegient daemon is no longer reachable.",
 			code: "daemon_unreachable",
 		});
 	}
@@ -2546,7 +2546,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		setDaemonStatus({
 			state: "error",
 			code: "not_ready",
-			message: `A process on port ${timedOutProbe.port} did not answer /${timedOutProbe.endpoint} within ${DAEMON_PROBE_TIMEOUT_MS / 1_000} seconds. Orchestrator cannot safely start another daemon until that port responds or is freed.`,
+			message: `A process on port ${timedOutProbe.port} did not answer /${timedOutProbe.endpoint} within ${DAEMON_PROBE_TIMEOUT_MS / 1_000} seconds. Delegient cannot safely start another daemon until that port responds or is freed.`,
 		});
 		return true;
 	};
@@ -2779,7 +2779,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 		if (autoRestartIntent && startCancelled()) return daemonStatus;
 		setDaemonStatus({
 			state: "error",
-			message: `Could not stage Orchestrator's bundled tmux under the Orchestrator data directory: ${(err as Error).message}`,
+			message: `Could not stage Delegient's bundled tmux under the Delegient data directory: ${(err as Error).message}`,
 			code: "binary_missing",
 		});
 		return daemonStatus;
@@ -2799,7 +2799,7 @@ async function startDaemonInner(startEpoch: number, autoRestartIntent: DaemonAut
 			// and leave the UI stuck on "starting". Report it as a failure instead.
 			setDaemonStatus({
 				state: "error",
-				message: `Could not create the Orchestrator data directory at ${launch.cwd}: ${(err as Error).message}`,
+				message: `Could not create the Delegient data directory at ${launch.cwd}: ${(err as Error).message}`,
 				code: "datadir_unwritable",
 			});
 			return daemonStatus;
@@ -3321,7 +3321,7 @@ function stopDaemon(): DaemonStatus {
 function reportDaemonRestartFailure(error: unknown): DaemonStatus {
 	setDaemonStatus({
 		state: "error",
-		message: `Could not restart the Orchestrator daemon: ${error instanceof Error ? error.message : String(error)}`,
+		message: `Could not restart the Delegient daemon: ${error instanceof Error ? error.message : String(error)}`,
 		details: daemonOutput.trim() || undefined,
 		code: "spawn_failed",
 	});
@@ -3371,7 +3371,7 @@ async function restartDaemon(): Promise<DaemonStatus> {
 		// a replacement instead of collapsing back to a code-less stopped state.
 		setDaemonStatus({
 			state: "error",
-			message: "Orchestrator daemon is still stopping. It will restart automatically when shutdown completes.",
+			message: "Delegient daemon is still stopping. It will restart automatically when shutdown completes.",
 			details: daemonOutput.trim() || undefined,
 			code: "not_ready",
 		});
@@ -3512,7 +3512,7 @@ ipcMain.handle("triage.launch", async () => launchTriageInTerminal(await triageE
 const dictation = registerDictationIpc(
 	path.join(
 		app.isPackaged ? process.resourcesPath : app.getAppPath(),
-		"dictation-helper", "Orchestrator.app", "Contents", "MacOS", "Orchestrator",
+		"dictation-helper", "Delegient.app", "Contents", "MacOS", "Delegient",
 	),
 	getShellWebContents,
 );
@@ -4052,12 +4052,12 @@ registerRemotesIpc(ipcMain, {
 	file: remotesFilePath(),
 	registry: remoteRegistry,
 	requireAccount: async () => {
-		if (!await getCloudSession(cloudDataDir())) throw new ExpectedIpcError("Sign in to Orchestrator Cloud to use remote hosts.");
+		if (!await getCloudSession(cloudDataDir())) throw new ExpectedIpcError("Sign in to Delegient Cloud to use remote hosts.");
 	},
 	getAccountId: async () => (await getCloudSession(cloudDataDir()))?.user.id ?? "",
 	cloudRequest: async (method, path, { body, signal } = {}) => {
 		const baseUrl = await cloudControlPlaneUrl();
-		if (!baseUrl) throw new ExpectedIpcError("No Orchestrator Cloud control plane is configured.");
+		if (!baseUrl) throw new ExpectedIpcError("No Delegient Cloud control plane is configured.");
 		return cloudCpProxy.request({
 			baseUrl, path, method,
 			...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
@@ -4958,7 +4958,7 @@ function initAutoUpdates(): void {
 }
 
 // Resolve the bundle path `ao start` will later `open` and stat as a usable app.
-// On macOS process.execPath is .../Agent Orchestrator.app/Contents/MacOS/<exe>;
+// On macOS process.execPath is .../Delegient.app/Contents/MacOS/<exe>;
 // the thing `ao start` opens is the enclosing `.app` directory, so walk up three
 // levels (MacOS -> Contents -> .app). app.getAppPath() is WRONG here: it returns
 // the app.asar archive path inside the bundle, not the bundle itself.
@@ -5227,9 +5227,9 @@ app.whenReady().then(async () => {
 							buttons: ["Move old copies to Trash", "Not now"],
 							defaultId: 0,
 							cancelId: 1,
-							title: "Remove old Orchestrator copies",
+							title: "Remove old Delegient copies",
 							message: `Old copies of ${APP_DISPLAY_NAME} can replace your updated app.`,
-							detail: `${formatStaleAppCopies(copies)}\n\nMove these copies to Trash to prevent another downgrade. Your Orchestrator projects and sessions will not be removed.`,
+							detail: `${formatStaleAppCopies(copies)}\n\nMove these copies to Trash to prevent another downgrade. Your Delegient projects and sessions will not be removed.`,
 							noLink: true,
 						});
 						return result.response === 0;
@@ -5241,7 +5241,7 @@ app.whenReady().then(async () => {
 							buttons: ["OK"],
 							defaultId: 0,
 							title: "Some old copies could not be removed",
-							message: "Move these copies to Trash manually before launching Orchestrator again.",
+							message: "Move these copies to Trash manually before launching Delegient again.",
 							detail: paths.join("\n"),
 							noLink: true,
 						});

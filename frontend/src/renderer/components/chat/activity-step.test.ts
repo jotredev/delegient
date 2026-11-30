@@ -302,7 +302,7 @@ describe("Orchestrator CLI", () => {
 		expect(done('ao report --checkpoint --note "tests pass"')).toBe("Shared progress");
 		expect(done('ao report --done --note "shipped"')).toBe("Marked the task done");
 		expect(done("ao session claim-pr https://github.com/o/r/pull/12")).toBe("Took over PR #12");
-		expect(done("/Users/me/app/daemon/ao frobnicate")).toBe("Used Orchestrator");
+		expect(done("/Users/me/app/daemon/ao frobnicate")).toBe("Used Delegient");
 		expect(live("ao preview README.md")).toBe("Previewing README.md");
 	});
 
@@ -334,7 +334,7 @@ describe("Orchestrator CLI", () => {
 		);
 	});
 
-	it("treats reading Orchestrator's guides and ao --help as plumbing", () => {
+	it("treats reading Delegient's guides and ao --help as plumbing", () => {
 		const guide = "/Users/me/.delegient/data/skills/using-ao/commands/preview.md";
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `cat ${guide}` } }))).toBe(true);
 		expect(isOrchestratorPlumbing(commandActivity({ detail: { command: `sed -n 1,80p ${guide}` } }))).toBe(true);

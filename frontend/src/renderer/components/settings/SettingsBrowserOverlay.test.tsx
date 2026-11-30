@@ -36,7 +36,7 @@ it("explains when the native Browser is unavailable without opening an external 
 	try {
 		const onClose = vi.fn();
 		render(createPortal(<SettingsBrowserOverlay request={{ id: 4, url: "https://app.cline.bot/auth/device" }} onClose={onClose} />, document.body));
-		expect(screen.getByRole("alert")).toHaveTextContent("Orchestrator Browser is unavailable in this window.");
+		expect(screen.getByRole("alert")).toHaveTextContent("Delegient Browser is unavailable in this window.");
 		expect(openLink).not.toHaveBeenCalled();
 		fireEvent.click(screen.getByRole("button", { name: "Close" }));
 		expect(onClose).toHaveBeenCalledOnce();

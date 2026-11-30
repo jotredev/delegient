@@ -1162,7 +1162,7 @@ export const Sidebar = memo(function Sidebar({
 					<span
 						className="sidebar-expanded-chrome min-w-0 flex-1 truncate text-base font-semibold leading-tight tracking-tight-lg text-foreground group-data-[collapsible=icon]:hidden"
 					>
-						<BuildInfoTooltip>Orchestrator</BuildInfoTooltip>
+						<BuildInfoTooltip>Delegient</BuildInfoTooltip>
 					</span>
 				</Pressable>
 				<Tooltip>
@@ -3559,7 +3559,7 @@ function CloudAccountRow({ tabIndex }: { tabIndex: number }) {
 			<DropdownMenuTrigger asChild>
 				<Button
 					aria-label={t("shell.signedInAs", {
-						email: email ?? "Orchestrator Cloud",
+						email: email ?? "Delegient Cloud",
 					})}
 					// Centres the avatar under the nav and project row icons.
 					className={cn(FOOTER_ICON_BUTTON_SIZE, "ml-[3px]")}
@@ -3580,7 +3580,7 @@ function CloudAccountRow({ tabIndex }: { tabIndex: number }) {
 function accountName(user: { displayName?: string; email?: string } | undefined): string {
 	const display = user?.displayName?.trim();
 	if (display && display !== user?.email) return display;
-	return user?.email ?? "Orchestrator Cloud";
+	return user?.email ?? "Delegient Cloud";
 }
 
 /** The profile picture from the sign-in provider, or the person's initials. */
@@ -3630,7 +3630,7 @@ function CloudAccountRailButton({ tabIndex }: { tabIndex: number }) {
 	const { requestSignOut, signOutDialog } = useConfirmedCloudSignOut();
 	if (!configured || status !== "authenticated") return null;
 	const label = t("shell.signedInAs", {
-		email: session?.user.email ?? "Orchestrator Cloud",
+		email: session?.user.email ?? "Delegient Cloud",
 	});
 
 	return (

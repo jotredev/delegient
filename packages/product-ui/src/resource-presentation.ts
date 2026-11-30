@@ -142,7 +142,7 @@ export type ResourceProcess = { pid: number; ppid: number; rssBytes: number; cpu
  * full command line stays in the tooltip.
  */
 export function processKind(command: string): string {
-	// A macOS bundle path has a space in it ("Agent Orchestrator.app"); start
+	// A macOS bundle path has a space in it ("Delegient.app"); start
 	// inside the bundle so the space is not read as the end of the program.
 	const bundle = command.indexOf(".app/Contents/");
 	const [head, sub] = (bundle >= 0 ? command.slice(bundle) : command).split(" ");

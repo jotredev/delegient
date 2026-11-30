@@ -157,30 +157,30 @@ export const aoBridge: AoBridge =
 		cloudShare: {
 			available: async () => false,
 			inspect: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the Delegient desktop app.");
 			},
 			list: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the Delegient desktop app.");
 			},
 			hostLinks: async () => [],
 			publish: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the Delegient desktop app.");
 			},
 			cancel: async () => undefined,
 			setAccess: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the Delegient desktop app.");
 			},
 			grants: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the Delegient desktop app.");
 			},
 			invite: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the Delegient desktop app.");
 			},
 			removeGrant: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the Delegient desktop app.");
 			},
 			unpublish: async () => {
-				throw new Error("Sharing needs the Orchestrator desktop app.");
+				throw new Error("Sharing needs the Delegient desktop app.");
 			},
 			onProgress: () => () => undefined,
 		},
@@ -520,10 +520,10 @@ export const aoBridge: AoBridge =
 			},
 			localAuthAvailable: async () => false,
 			localRegister: async () => {
-				throw new Error("Orchestrator Cloud sign-in requires the desktop app.");
+				throw new Error("Delegient Cloud sign-in requires the desktop app.");
 			},
 			localLogin: async () => {
-				throw new Error("Orchestrator Cloud sign-in requires the desktop app.");
+				throw new Error("Delegient Cloud sign-in requires the desktop app.");
 			},
 			onSessionChanged: () => () => undefined,
 			onOpenShareLink: () => () => undefined,
@@ -537,14 +537,14 @@ export const aoBridge: AoBridge =
 		},
 		cloudCp: {
 			request: async () => {
-				throw new Error("Orchestrator Cloud requests require the desktop app.");
+				throw new Error("Delegient Cloud requests require the desktop app.");
 			},
 			requestBinary: async () => {
-				throw new Error("Orchestrator Cloud requests require the desktop app.");
+				throw new Error("Delegient Cloud requests require the desktop app.");
 			},
 			cancelBinary: () => undefined,
 			openStream: async () => {
-				throw new Error("Orchestrator Cloud event streams require the desktop app.");
+				throw new Error("Delegient Cloud event streams require the desktop app.");
 			},
 			closeStream: () => undefined,
 			onStreamEvent: () => () => undefined,

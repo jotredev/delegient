@@ -4,11 +4,11 @@ Keep `ao serve` running across logins and reboots as a user service. It never ne
 
 | Platform | Service |
 |---|---|
-| macOS | launchd user agent `~/Library/LaunchAgents/dev.agent-orchestrator.serve.plist` |
+| macOS | launchd user agent `~/Library/LaunchAgents/dev.delegient.serve.plist` |
 | Linux | systemd user unit `~/.config/systemd/user/agent-orchestrator-serve.service` |
 | Windows | Not supported yet |
 
-With a custom `DELEGIENT_DATA_DIR` or `DELEGIENT_RUN_FILE`, the name gets a short hash suffix (for example `dev.agent-orchestrator.serve-1a2b3c4d`), so it never replaces the main service.
+With a custom `DELEGIENT_DATA_DIR` or `DELEGIENT_RUN_FILE`, the name gets a short hash suffix (for example `dev.delegient.serve-1a2b3c4d`), so it never replaces the main service.
 
 ## Syntax
 

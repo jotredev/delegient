@@ -10,7 +10,7 @@ const displayAttributes = new Set(["alt", "aria-label", "placeholder", "title"])
 // English UI copy. Keeping this allowlist exact makes newly introduced chrome fail.
 const approvedLiterals: Record<string, readonly string[]> = {
 	"components/BrowserPanel.tsx": [
-		"Orchestrator Preview",
+		"Delegient Preview",
 		"Demo app preview",
 		"The worker exposed a local Vite app with",
 		"ao preview",
@@ -27,18 +27,18 @@ const approvedLiterals: Record<string, readonly string[]> = {
 		"my-workspace/", "my-project", "web-app", "main",
 		"https://github.com/owner/repo",
 	],
-	"components/DaemonStartupLoader.tsx": ["Orchestrator"],
+	"components/DaemonStartupLoader.tsx": ["Delegient"],
 	"components/onboarding/FirstRunOnboarding.tsx": ["https://github.com/owner/repo"],
 	// The app name in the preview window's titlebar, as TitlebarNav shows it.
-	"components/onboarding/OnboardingPreviews.tsx": ["Orchestrator"],
+	"components/onboarding/OnboardingPreviews.tsx": ["Delegient"],
 	// Technical branch/prefix examples moved with the common settings fields.
 	"components/ProjectSettingsEditor.tsx": ["auto", "ao"],
 	// Key-cap hint beside Cancel.
 	"components/QuitConfirmDialog.tsx": ["Esc"],
 	"components/RemoteDirectoryPicker.tsx": ["/home/you/code"],
 	"components/SessionInspector.tsx": ["PR #"],
-	"components/Sidebar.tsx": ["Orchestrator", "daemon"],
-	"components/TitlebarNav.tsx": ["Orchestrator"],
+	"components/Sidebar.tsx": ["Delegient", "daemon"],
+	"components/TitlebarNav.tsx": ["Delegient"],
 	"components/WindowTitlebar.tsx": [
 		"Alt+F4",
 		"Ctrl+Z",

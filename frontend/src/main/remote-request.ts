@@ -14,7 +14,7 @@ export type RemoteHealth = "online" | "unauthorized" | "offline" | "not-a-daemon
 export class IncompatibleRemoteVersionError extends Error {
 	readonly code: string = "INCOMPATIBLE_REMOTE_VERSION_ERROR";
 	constructor(readonly hostId?: string) {
-		super("Orchestrator versions are incompatible. Update Orchestrator on this computer and the remote host.");
+		super("Delegient versions are incompatible. Update Delegient on this computer and the remote host.");
 		this.name = "IncompatibleRemoteVersionError";
 	}
 }

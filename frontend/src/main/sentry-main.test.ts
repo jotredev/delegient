@@ -738,7 +738,7 @@ describe("Electron main error sampling and budget", () => {
 
 	it("maps main bundle frames and debug images to app URLs without install paths", async () => {
 		const debugId = "0a1f4c2e-1b3d-4e5f-9a6b-7c8d9e0f1a2b";
-		const bundle = "/Users/alice/Applications/Orchestrator.app/Contents/Resources/app.asar/.vite/build/main.js";
+		const bundle = "/Users/alice/Applications/Delegient.app/Contents/Resources/app.asar/.vite/build/main.js";
 		await initMainSentry("1.0.0", dataDir, "/tmp/ao-electron-test");
 		const event = beforeSendOf()({
 			type: undefined,

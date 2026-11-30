@@ -1105,7 +1105,7 @@ describe("an import's files read again once added", () => {
 	});
 });
 
-describe("Orchestrator's own state", () => {
+describe("Delegient's own state", () => {
 	it("refuses a folder inside the app's data directory, or one holding it", async () => {
 		const dataDir = path.join(root, "custom-data");
 		await fs.mkdir(path.join(dataDir, "projects"), { recursive: true });

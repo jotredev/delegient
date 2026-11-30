@@ -296,7 +296,7 @@ async function hostFileVersion(fetchHost: HostFetch, url: string, signal?: Abort
 	await response.body?.cancel().catch(() => undefined);
 	if (!response.ok) throw hostFileError(response);
 	const version = hostShareFingerprint(response.headers);
-	if (!version) throw new CloudShareError("host_unsupported", "The machine this file is on is running an older Orchestrator. Update it to share its files.");
+	if (!version) throw new CloudShareError("host_unsupported", "The machine this file is on is running an older Delegient. Update it to share its files.");
 	const resolvedPath = hostResolvedPath(response.headers);
 	return { ...version, ...(resolvedPath ? { resolvedPath } : {}) };
 }
@@ -332,7 +332,7 @@ export async function snapshotHostShareFile(
 	const version = hostShareFingerprint(response.headers);
 	if (!version || !response.body) {
 		await response.body?.cancel().catch(() => undefined);
-		throw new CloudShareError("host_unsupported", "The machine this file is on is running an older Orchestrator. Update it to share its files.");
+		throw new CloudShareError("host_unsupported", "The machine this file is on is running an older Delegient. Update it to share its files.");
 	}
 	// A symlink pointed at another file since it was looked up.
 	if (options.expectedResolvedPath !== undefined && hostResolvedPath(response.headers) !== options.expectedResolvedPath) {
@@ -469,7 +469,7 @@ async function fetchWithin<T>(
 		return await request(signal ? AbortSignal.any([signal, timeout]) : timeout);
 	} catch (error) {
 		if (timeout.aborted && !signal?.aborted) {
-			throw new CloudShareError("timeout", "Orchestrator Cloud didn't answer in time. Check your connection and try again.");
+			throw new CloudShareError("timeout", "Delegient Cloud didn't answer in time. Check your connection and try again.");
 		}
 		throw error;
 	}
@@ -681,7 +681,7 @@ export async function readCloudSessionArtifactText(
 	signal?: AbortSignal,
 ): Promise<string | null> {
 	const { filesPrefix } = await callApi<{ filesPrefix: string }>(api, baseUrl, "POST", `${sessionApiPath(ref)}/artifacts/access`, undefined, signal);
-	if (!filesPrefix.startsWith("/")) throw new CloudShareError("invalid_response", "Orchestrator Cloud answered with an unexpected file address.");
+	if (!filesPrefix.startsWith("/")) throw new CloudShareError("invalid_response", "Delegient Cloud answered with an unexpected file address.");
 	const base = parseCloudBaseUrl(baseUrl);
 	const url = base.origin + base.pathname.replace(/\/+$/, "") + filesPrefix + ref.path.split("/").map(encodeURIComponent).join("/");
 	const bytes = await fetchWithin(SHARE_TIMEOUTS.api, signal, async (limited) => {

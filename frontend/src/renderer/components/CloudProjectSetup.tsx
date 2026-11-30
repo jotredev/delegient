@@ -369,7 +369,7 @@ export function CloudGitHubConnectCard({ connection, disabled }: { connection: C
 				<span className="mt-0.5 block text-[12px] leading-5 text-muted-foreground">
 					{connection.busy
 						? t("createProject.githubCompleteInBrowser", { defaultValue: "Install the app on your repositories in the browser, then return here." })
-						: t("createProject.connectRepositoryHint", { defaultValue: "Choose the GitHub repositories Orchestrator can work on" })}
+						: t("createProject.connectRepositoryHint", { defaultValue: "Choose the GitHub repositories Delegient can work on" })}
 				</span>
 			</span>
 			{connection.busy && (

@@ -122,7 +122,7 @@ describe("SessionInterfaceSwitchButton", () => {
 
 	it("replaces progress with a non-interactive warning when target shutdown is unconfirmed", () => {
 		const detail =
-			"Orchestrator could not confirm the target controller stopped. Restart Orchestrator to retry shutdown before restoring the original interface.";
+			"Delegient could not confirm the target controller stopped. Restart Delegient to retry shutdown before restoring the original interface.";
 		render(
 			<TooltipProvider>
 				<SessionInterfaceSwitchButton
@@ -221,7 +221,7 @@ describe("SessionInterfaceSwitchDialog", () => {
 		);
 
 		const dialog = screen.getByRole("dialog", { name: "Switch to Chat UI?" });
-		expect(dialog).toHaveTextContent("Orchestrator cannot verify whether this Terminal is idle.");
+		expect(dialog).toHaveTextContent("Delegient cannot verify whether this Terminal is idle.");
 		expect(within(dialog).queryByRole("button", { name: /^Finish work, then switch/ })).not.toBeInTheDocument();
 		const action = within(dialog).getByRole("button", { name: /^Terminate and then switch/ });
 		expect(onChoose).not.toHaveBeenCalled();
@@ -264,7 +264,7 @@ describe("SessionInterfaceTransitionNotice", () => {
 		"keeps unconfirmed target shutdown visible without unsafe recovery or dismissal actions (%s)",
 		(noticeAcknowledgedAt) => {
 			const detail =
-				"Orchestrator could not confirm the target controller stopped. Restart Orchestrator to retry shutdown before restoring the original interface. target still running";
+				"Delegient could not confirm the target controller stopped. Restart Delegient to retry shutdown before restoring the original interface. target still running";
 			render(
 				<SessionInterfaceTransitionNotice
 					transition={{
@@ -299,7 +299,7 @@ describe("SessionInterfaceTransitionNotice", () => {
 		);
 
 		expect(screen.getByRole("alert")).toHaveTextContent(
-			"Orchestrator could not confirm the target controller stopped. Restart Orchestrator to retry shutdown before restoring the original interface.",
+			"Delegient could not confirm the target controller stopped. Restart Delegient to retry shutdown before restoring the original interface.",
 		);
 		expect(screen.queryByText(/original interface remains available/)).not.toBeInTheDocument();
 	});
@@ -457,7 +457,7 @@ describe("SessionInterfaceTransitionNotice", () => {
 		);
 
 		const alert = screen.getByRole("alert");
-		expect(alert).toHaveTextContent("Orchestrator cannot verify whether this Terminal is idle.");
+		expect(alert).toHaveTextContent("Delegient cannot verify whether this Terminal is idle.");
 		const action = within(alert).getByRole("button", { name: "Terminate and then switch" });
 		expect(onSwitchWithInterrupt).not.toHaveBeenCalled();
 		fireEvent.click(action);
@@ -486,7 +486,7 @@ describe("SessionInterfaceTransitionNotice", () => {
 				transition={{
 					...transition("failed"),
 					errorCode: "DRAIN_QUIESCENCE_UNVERIFIED",
-					errorDetail: "Orchestrator could not classify the current Terminal screen.",
+					errorDetail: "Delegient could not classify the current Terminal screen.",
 				}}
 				onDismiss={vi.fn()}
 				onSwitchWithInterrupt={vi.fn()}

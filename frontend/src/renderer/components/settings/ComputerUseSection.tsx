@@ -322,8 +322,8 @@ export function ComputerUseSection({ titleHidden }: { titleHidden?: boolean }) {
 				</div>
 			) : null}
 
-			{/* Agents' own computer use (Claude Code's, Codex's) runs as Orchestrator,
-			    so macOS checks Orchestrator's grants, not Cua Driver's. */}
+			{/* Agents' own computer use (Claude Code's, Codex's) runs as Delegient,
+			    so macOS checks Delegient's grants, not Cua Driver's. */}
 			{mac ? (
 				<SettingsSection title={t("settings.computerUse.native")} description={t("settings.computerUse.nativeDescription")} sectionId="nativeComputerUse" titleHidden={titleHidden} grouped>
 					<SettingsRow

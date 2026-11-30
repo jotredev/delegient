@@ -74,7 +74,7 @@ let fixtureDir: string;
 function acpNodeWith(contents: Buffer): string {
 	const binDir = join(
 		fixtureDir,
-		"Agent Orchestrator.app",
+		"Delegient.app",
 		"Contents",
 		"Resources",
 		"acp-runtime",
@@ -164,9 +164,9 @@ describe("native runtime resources", () => {
 		writeFileSync(join(resources, "update-helper", "ao-update-progress"), "");
 		writeFileSync(join(resources, "wake-helper", "ao-wake"), "");
 		writeFileSync(join(resources, "Assets.car"), "");
-		const dictationHelper = join(resources, "dictation-helper", "Orchestrator.app", "Contents", "MacOS");
+		const dictationHelper = join(resources, "dictation-helper", "Delegient.app", "Contents", "MacOS");
 		mkdirSync(dictationHelper, { recursive: true });
-		writeFileSync(join(dictationHelper, "Orchestrator"), "");
+		writeFileSync(join(dictationHelper, "Delegient"), "");
 		const hook = config.hooks?.postPackage;
 		if (typeof hook !== "function") throw new Error("postPackage hook missing");
 		await expect(hook(config, { platform: "darwin", arch: "arm64", outputPaths: [fixtureDir] })).rejects.toThrow("packaged cloudflared missing");
@@ -226,10 +226,10 @@ describe("macOS signing", () => {
 	});
 
 	it("lets the dictation helper bundle and its executable record audio", () => {
-		const helper = "/Applications/Orchestrator.app/Contents/Resources/dictation-helper/Orchestrator.app";
+		const helper = "/Applications/Delegient.app/Contents/Resources/dictation-helper/Delegient.app";
 		const audio = { entitlements: ["com.apple.security.device.audio-input"] };
 		expect(macSignOptionsForFile(helper)).toEqual(audio);
-		expect(macSignOptionsForFile(`${helper}/Contents/MacOS/Orchestrator`)).toEqual(audio);
+		expect(macSignOptionsForFile(`${helper}/Contents/MacOS/Delegient`)).toEqual(audio);
 	});
 
 	it("gives the app the dictation helper's usage strings", () => {
@@ -366,7 +366,7 @@ describe("postMake artifact verification", () => {
 	it("never verifies non-darwin artifacts", async () => {
 		const makeResults = [
 			{
-				artifacts: ["/out/make/agent-orchestrator.exe"],
+				artifacts: ["/out/make/delegient.exe"],
 				packageJSON: {},
 				platform: "win32" as const,
 				arch: "x64" as const,
@@ -383,7 +383,7 @@ describe("postMake artifact verification", () => {
 
 describe("Windows app labels", () => {
 	it("matches the installer display name without renaming the executable or bundle", async () => {
-		expect(WINDOWS_DISPLAY_NAME).toBe("Orchestrator.inc");
+		expect(WINDOWS_DISPLAY_NAME).toBe("Delegient");
 		expect(appPackage.author).toBe(WINDOWS_DISPLAY_NAME);
 		expect(config.packagerConfig?.win32metadata).toEqual({
 			FileDescription: WINDOWS_DISPLAY_NAME,
@@ -393,12 +393,12 @@ describe("Windows app labels", () => {
 		const windowsInstaller = config.makers?.find((maker) => maker instanceof MakerNSIS);
 		await windowsInstaller?.prepareConfig("x64");
 		expect(windowsInstaller?.config.productName).toBe(WINDOWS_DISPLAY_NAME);
-		expect(windowsInstaller?.config.appId).toBe("dev.agent-orchestrator.desktop");
+		expect(windowsInstaller?.config.appId).toBe("dev.delegient.desktop");
 		expect(appPackage.name).toBe("agent-orchestrator");
-		expect(appPackage.productName).toBe("Orchestrator");
-		expect(config.packagerConfig?.executableName).toBe("agent-orchestrator");
-		expect(config.packagerConfig?.name).toBe("Agent Orchestrator");
-		expect(config.packagerConfig?.appBundleId).toBe("dev.agent-orchestrator.desktop");
+		expect(appPackage.productName).toBe("Delegient");
+		expect(config.packagerConfig?.executableName).toBe("delegient");
+		expect(config.packagerConfig?.name).toBe("Delegient");
+		expect(config.packagerConfig?.appBundleId).toBe("dev.delegient.desktop");
 	});
 });
 
@@ -433,7 +433,7 @@ describe("packaged authentication callback registration", () => {
 	it("declares ao-app in the macOS bundle and Linux package metadata", () => {
 		expect(config.packagerConfig?.protocols).toEqual([
 			{
-				name: "Orchestrator authentication callback",
+				name: "Delegient authentication callback",
 				schemes: ["ao-app"],
 			},
 		]);
@@ -487,7 +487,7 @@ describe("macOS bundle display label", () => {
 		expect(packagerName).toBeTypeOf("string");
 		const resources = join(buildPath, `${packagerName}.app`, "Contents", "Resources");
 		for (const locale of ["en", "fr", "zh_CN"]) mkdirSync(join(resources, `${locale}.lproj`), { recursive: true });
-		writeFileSync(join(resources, "en.lproj", "InfoPlist.strings"), 'CFBundleDisplayName = "Orchestrator";\n');
+		writeFileSync(join(resources, "en.lproj", "InfoPlist.strings"), 'CFBundleDisplayName = "Delegient";\n');
 		writeFileSync(join(resources, "fr.lproj", "InfoPlist.strings"), "stale");
 
 		const setDisplayName = vi.fn();
@@ -499,7 +499,7 @@ describe("macOS bundle display label", () => {
 		);
 		for (const locale of ["en", "fr", "zh_CN"]) {
 			expect(readFileSync(join(resources, `${locale}.lproj`, "InfoPlist.strings"), "utf8")).toBe(
-				'CFBundleDisplayName = "Orchestrator";\n',
+				'CFBundleDisplayName = "Delegient";\n',
 			);
 		}
 	});

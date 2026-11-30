@@ -49,8 +49,8 @@ describe("runRemoteAppUpdate", () => {
 	});
 
 	it.each([
-		["a draft that isn't saved", { hasUnsavedDrafts: () => true }, "Orchestrator on that computer has a draft that isn't saved yet. Update it there."],
-		["a location it can't install from", { installBlocker: () => "Orchestrator's location isn't writable." }, "Orchestrator's location isn't writable."],
+		["a draft that isn't saved", { hasUnsavedDrafts: () => true }, "Delegient on that computer has a draft that isn't saved yet. Update it there."],
+		["a location it can't install from", { installBlocker: () => "Delegient's location isn't writable." }, "Delegient's location isn't writable."],
 		["a development build", { packaged: false }, "Updates are only available in the installed app."],
 	])("refuses with %s before quitting", async (_label, override, message) => {
 		const d = deps(override);
@@ -106,12 +106,12 @@ describe("runRemoteAppUpdate", () => {
 
 	it("won't reinstall a version that already failed to apply", async () => {
 		await expect(runRemoteAppUpdate(deps(), { step: "prepare", notApplied: "0.16.0" })).rejects.toThrow(
-			"The update to 0.16.0 didn't apply on that computer. Update Orchestrator there.",
+			"The update to 0.16.0 didn't apply on that computer. Update Delegient there.",
 		);
 	});
 
 	it("fails when the installer wants a different version confirmed", async () => {
 		const d = deps({ install: vi.fn(async () => ({ state: "confirmation-required" as const, version: "0.16.2" })) });
-		await expect(runRemoteAppUpdate(d, { step: "install", version: "0.16.0" })).rejects.toThrow("Orchestrator 0.16.2 is ready to install instead. Try again.");
+		await expect(runRemoteAppUpdate(d, { step: "install", version: "0.16.0" })).rejects.toThrow("Delegient 0.16.2 is ready to install instead. Try again.");
 	});
 });

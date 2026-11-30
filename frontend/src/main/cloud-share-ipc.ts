@@ -579,7 +579,7 @@ export function registerCloudShareIpc(deps: CloudShareIpcDeps): void {
 		const located = hostFile({ ...file, path: relative });
 		try {
 			const info = await inspectHostShareFile(deps.fetchHost, located, signal);
-			if (!info.resolvedPath) throw new CloudShareError("host_unsupported", "The machine this file is on is running an older Orchestrator. Update it to share a page's files.");
+			if (!info.resolvedPath) throw new CloudShareError("host_unsupported", "The machine this file is on is running an older Delegient. Update it to share a page's files.");
 			return { ...located, relativePath: info.resolvedPath, size: info.size };
 		} catch (error) {
 			if (error instanceof CloudShareError && hostRefusedFile(error)) {

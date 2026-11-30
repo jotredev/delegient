@@ -697,7 +697,7 @@ describe("TerminalPane empty states", () => {
 	it("shows a no-selection message when no session is selected", () => {
 		const view = renderPane();
 		try {
-			expect(screen.getByText("Orchestrator")).toBeInTheDocument();
+			expect(screen.getByText("Delegient")).toBeInTheDocument();
 			expect(screen.getByText("No session selected. Pick a worker to attach its terminal.")).toBeInTheDocument();
 		} finally {
 			view.restore();
@@ -1414,7 +1414,7 @@ describe("terminal restore", () => {
 		try {
 			await userEvent.click(screen.getByRole("button", { name: "Restore session" }));
 			expect(await screen.findByText(
-				"This session moved to another computer and continues there. To use Orchestrator Cloud again, move it from that computer.",
+				"This session moved to another computer and continues there. To use Delegient Cloud again, move it from that computer.",
 			)).toBeInTheDocument();
 			expect(screen.queryByText("moved away (CP text)")).not.toBeInTheDocument();
 		} finally {

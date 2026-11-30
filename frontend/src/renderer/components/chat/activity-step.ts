@@ -721,7 +721,7 @@ function isOrchestratorGuide(path: string): boolean {
  */
 function aoStep(args: string[]): CommandStep {
 	if (args.includes("--help") || args.includes("-h") || args[0] === "help") {
-		return { done: "Looked up how to use Orchestrator", live: "Looking up how to use Orchestrator", icon: "read" };
+		return { done: "Looked up how to use Delegient", live: "Looking up how to use Delegient", icon: "read" };
 	}
 	const values = positionals(args, DELEGIENT_VALUE_FLAGS);
 	const [area, action] = values;
@@ -766,7 +766,7 @@ function aoStep(args: string[]): CommandStep {
 		case "project":
 			return { done: "Checked projects", live: "Checking projects", icon: "list" };
 	}
-	return { done: "Used Orchestrator", live: "Using Orchestrator", icon: "tool" };
+	return { done: "Used Delegient", live: "Using Delegient", icon: "tool" };
 }
 
 function aoBrowserStep(

@@ -50,7 +50,7 @@ With `--json` the output is `{ready, agent, project, steps, next_actions, task}`
 ao setup --path ~/code/my-app --start "Fix the failing login test" --json
 ```
 
-On macOS the user can then open the app with `open "/Applications/Agent Orchestrator.app"`. If `ao setup` is not available (an older Orchestrator), follow the manual steps below.
+On macOS the user can then open the app with `open "/Applications/Delegient.app"`. If `ao setup` is not available (an older Orchestrator), follow the manual steps below.
 
 ## Manual steps
 
