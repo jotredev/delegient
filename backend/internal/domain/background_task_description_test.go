@@ -34,7 +34,7 @@ func TestSanitizeTaskDescription(t *testing.T) {
 		{`postgres://user:pass@host/db curl -u user:pass --user "user:pass word"`, `postgres://[redacted]@host/db curl -u [redacted] --user [redacted]`},
 		{`set "API_KEY=x" && echo ok`, `set "API_KEY=[redacted]" && echo ok`},
 		{`set "API_KEY=has spaces"`, `set "API_KEY=[redacted]"`},
-		{"cmd /c \"set AO_TEST_TOKEN=sk-test-123 && ping host\"", "cmd /c \"set AO_TEST_TOKEN=[redacted] && ping host\""},
+		{"cmd /c \"set DELEGIENT_TEST_TOKEN=sk-test-123 && ping host\"", "cmd /c \"set DELEGIENT_TEST_TOKEN=[redacted] && ping host\""},
 		{`API_KEY="has spaces" SECRET='other value' PASSWORD=hidden`, `API_KEY=[redacted] SECRET=[redacted] PASSWORD=[redacted]`},
 		{"curl -H 'Authorization: Bearer abc.def-123'", "curl -H 'Authorization: Bearer [redacted]'"},
 		{"one\n\t two\u202ethree\u200b", "one twothree"},
@@ -64,7 +64,7 @@ func TestSanitizeTaskCommand(t *testing.T) {
 	for _, tc := range []struct{ input, want string }{
 		{"npm run dev", "npm run dev"},
 		{"cat <<EOF\n\tline\nEOF", "cat <<EOF\n\tline\nEOF"},
-		{"AO_TEST_TOKEN=sk-test-123 curl -H 'Authorization: Bearer abc.def-123' x", "AO_TEST_TOKEN=[redacted] curl -H 'Authorization: Bearer [redacted]' x"},
+		{"DELEGIENT_TEST_TOKEN=sk-test-123 curl -H 'Authorization: Bearer abc.def-123' x", "DELEGIENT_TEST_TOKEN=[redacted] curl -H 'Authorization: Bearer [redacted]' x"},
 		{"echo \u202eevil\u200b\x1b[31m\r", "echo evil[31m"},
 		{"echo \U0001F468\u200d\U0001F469", "echo \U0001F468\u200d\U0001F469"},
 		{strings.Repeat("x", 300), strings.Repeat("x", 300)},

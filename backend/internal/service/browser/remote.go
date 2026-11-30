@@ -22,7 +22,7 @@ type RemoteResponse struct {
 }
 
 // RemoteBrowser forwards raw agent-browser commands to the host's own
-// browser service (AO_AGENT_BROWSER_URL), holding its token.
+// browser service (DELEGIENT_AGENT_BROWSER_URL), holding its token.
 type RemoteBrowser interface {
 	Forward(ctx context.Context, args []string, files map[string]string) (RemoteResponse, error)
 }

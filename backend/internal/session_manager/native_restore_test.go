@@ -136,7 +136,7 @@ func TestMemcodeNativeLaunchUsesProcessSupervisor(t *testing.T) {
 	if !reflect.DeepEqual(argv, want) {
 		t.Fatalf("Memcode runtime argv = %#v, want %#v", argv, want)
 	}
-	if env[EnvSupervisedProcess] != "1" || env[EnvRuntimeLaunchID] != "launch-1" || env["AO_MEMCODE_GENERATION"] != "launch-1" {
+	if env[EnvSupervisedProcess] != "1" || env[EnvRuntimeLaunchID] != "launch-1" || env["DELEGIENT_MEMCODE_GENERATION"] != "launch-1" {
 		t.Fatalf("Memcode supervised launch env = %#v", env)
 	}
 }

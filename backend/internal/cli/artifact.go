@@ -57,9 +57,9 @@ func newArtifactCommand(ctx *commandContext) *cobra.Command {
 }
 
 func (c *commandContext) artifactAdd(ctx context.Context, out io.Writer, paths []string) error {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("usage: AO_SESSION_ID is required")}
+		return usageError{errors.New("usage: DELEGIENT_SESSION_ID is required")}
 	}
 	home, _ := os.UserHomeDir()
 	expanded := make([]string, len(paths))

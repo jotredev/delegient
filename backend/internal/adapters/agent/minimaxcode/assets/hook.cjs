@@ -18,10 +18,10 @@ try {
   if(path.basename(launches)!=='launches' || !/^[A-Za-z0-9_-]+$/.test(launchID)){refuse();process.exit(0);}
   const profile=path.dirname(launches);
   const routing=JSON.parse(fs.readFileSync(path.join(launchDir,'routing.json'),'utf8'));
-  if(routing.AO_RUNTIME_LAUNCH_ID!==launchID || !/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(routing.AO_SESSION_ID || '') || typeof routing.AO_DATA_DIR!=='string' || !path.isAbsolute(routing.AO_DATA_DIR)){refuse();process.exit(0);}
-  if(path.resolve(routing.AO_DATA_DIR,'agents','minimax-code',routing.AO_SESSION_ID)!==profile){refuse();process.exit(0);}
+  if(routing.DELEGIENT_RUNTIME_LAUNCH_ID!==launchID || !/^[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*$/.test(routing.DELEGIENT_SESSION_ID || '') || typeof routing.DELEGIENT_DATA_DIR!=='string' || !path.isAbsolute(routing.DELEGIENT_DATA_DIR)){refuse();process.exit(0);}
+  if(path.resolve(routing.DELEGIENT_DATA_DIR,'agents','minimax-code',routing.DELEGIENT_SESSION_ID)!==profile){refuse();process.exit(0);}
   const hookEnv={...process.env};
-  for(const key of ['AO_SESSION_ID','AO_DATA_DIR','AO_RUN_FILE','AO_RUNTIME_LAUNCH_ID']) if(typeof routing[key]==='string') hookEnv[key]=routing[key];
+  for(const key of ['DELEGIENT_SESSION_ID','DELEGIENT_DATA_DIR','DELEGIENT_RUN_FILE','DELEGIENT_RUNTIME_LAUNCH_ID']) if(typeof routing[key]==='string') hookEnv[key]=routing[key];
   const payload=JSON.parse(fs.readFileSync(0,'utf8'));
   const event=payload.hook_event_name;
   const nativeID=payload.session_id;

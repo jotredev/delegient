@@ -128,7 +128,7 @@ func launchArgs(binary, model, nativeID, prompt string) []string {
 }
 func profilePath(dataDir, sessionID string) (string, error) {
 	if !filepath.IsAbs(dataDir) || !aoIDPattern.MatchString(sessionID) {
-		return "", errors.New("MiniMax requires an absolute AO data directory and valid session ID")
+		return "", errors.New("MiniMax requires an absolute Delegient data directory and valid session ID")
 	}
 	return filepath.Join(dataDir, "agents", adapterID, sessionID), nil
 }

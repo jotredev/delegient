@@ -325,7 +325,7 @@ let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", chunk => { input += chunk; });
 process.stdin.on("end", () => {
-  fs.appendFileSync(process.env.AO_TEST_CAPTURE, JSON.stringify({args: process.argv.slice(2), input}) + "\n");
+  fs.appendFileSync(process.env.DELEGIENT_TEST_CAPTURE, JSON.stringify({args: process.argv.slice(2), input}) + "\n");
 });
 `), 0o755); err != nil {
 		t.Fatal(err)
@@ -334,7 +334,7 @@ process.stdin.on("end", () => {
 	if err := os.WriteFile(harnessPath, []byte(`import { spawnSync } from "node:child_process";
 import { pathToFileURL } from "node:url";
 globalThis.Bun = {
-  which(name) { return name === "ao" ? process.env.AO_BIN : undefined; },
+  which(name) { return name === "ao" ? process.env.DELEGIENT_BIN : undefined; },
   spawnSync(argv, options) {
     const result = spawnSync(argv[0], argv.slice(1), { input: options.stdin, encoding: "buffer" });
     return { success: result.status === 0, stderr: result.stderr, exitCode: result.status };
@@ -370,7 +370,7 @@ if (injected?.message?.content !== "AO standing instructions" || injected?.messa
 	}
 
 	cmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
-	cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "AO_BIN="+filepath.Join(fixtureDir, "ao"), "AO_TEST_CAPTURE="+capturePath)
+	cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "DELEGIENT_BIN="+filepath.Join(fixtureDir, "ao"), "DELEGIENT_TEST_CAPTURE="+capturePath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("Amp plugin harness failed: %v\n%s", err, output)

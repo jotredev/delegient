@@ -276,7 +276,7 @@ func TestSnapshotPreservesSubagentsAndExecutableResources(t *testing.T) {
 	if err := p.CleanupWorkspace(context.Background(), cfg); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := os.Stat(filepath.Join(target, ".ao-managed")); err != nil {
+	if _, err := os.Stat(filepath.Join(target, ".delegient-managed")); err != nil {
 		t.Fatalf("cleanup after workspace deletion removed the restorable profile: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(target, "subagents", "custom.md")); err != nil {

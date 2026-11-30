@@ -166,9 +166,9 @@ func TestMuxCannotForgeBrowserTrust(t *testing.T) {
 }
 
 func TestMuxOriginElectron(t *testing.T) {
-	binary := os.Getenv("AO_MUX_ELECTRON")
+	binary := os.Getenv("DELEGIENT_MUX_ELECTRON")
 	if binary == "" {
-		t.Skip("set AO_MUX_ELECTRON for real Chromium transport regression")
+		t.Skip("set DELEGIENT_MUX_ELECTRON for real Chromium transport regression")
 	}
 	source := &muxOriginSource{}
 	mgr := terminal.NewManager(source, nil, discardLogger())
@@ -191,10 +191,10 @@ func TestMuxOriginElectron(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, binary, args...)
-	cmd.Env = append(os.Environ(), "AO_MUX_URL="+srv.URL, "AO_MUX_DATA="+t.TempDir(), "ELECTRON_RUN_AS_NODE=")
+	cmd.Env = append(os.Environ(), "DELEGIENT_MUX_URL="+srv.URL, "DELEGIENT_MUX_DATA="+t.TempDir(), "ELECTRON_RUN_AS_NODE=")
 	out, err := cmd.CombinedOutput()
 	t.Logf("Electron: %s", out)
-	if err != nil || !strings.Contains(string(out), "AO_MUX_RESULT:0") {
+	if err != nil || !strings.Contains(string(out), "DELEGIENT_MUX_RESULT:0") {
 		t.Fatalf("Electron regression: %v", err)
 	}
 	if source.attached.Load() != 2 {

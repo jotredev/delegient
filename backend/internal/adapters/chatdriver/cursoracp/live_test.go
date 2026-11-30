@@ -35,14 +35,14 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
-// Run explicitly with AO_LIVE_CURSOR_ACP=1. It uses the user's existing Cursor
+// Run explicitly with DELEGIENT_LIVE_CURSOR_ACP=1. It uses the user's existing Cursor
 // executable, account, and AO-managed Cursor profile; CI never depends on them.
 // The test exercises the native tool/approval path, cancellation, load-based
 // resume, dynamic options/commands, AO's managed standing rule, Cursor's
 // ordinary AGENTS.md rules, and a blocking Cursor extension request.
 func TestLiveCursorACP(t *testing.T) {
-	if os.Getenv("AO_LIVE_CURSOR_ACP") != "1" {
-		t.Skip("set AO_LIVE_CURSOR_ACP=1 to run against the local Cursor account")
+	if os.Getenv("DELEGIENT_LIVE_CURSOR_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CURSOR_ACP=1 to run against the local Cursor account")
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
@@ -57,19 +57,19 @@ func TestLiveCursorACP(t *testing.T) {
 		"# Project rule\nWhen reporting success, include the exact token CURSOR_RULES_APPLIED.\n"), 0o600); err != nil {
 		t.Fatalf("write AGENTS.md: %v", err)
 	}
-	dataDir := os.Getenv("AO_DATA_DIR")
+	dataDir := os.Getenv("DELEGIENT_DATA_DIR")
 	if strings.TrimSpace(dataDir) == "" {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			t.Fatalf("home directory: %v", err)
 		}
-		dataDir = filepath.Join(home, ".ao")
+		dataDir = filepath.Join(home, ".delegient")
 	}
 
 	conv, err := driver.Start(ctx, ports.ChatStartConfig{
 		SessionID: "live-cursor-acp", DataDir: dataDir, WorkspacePath: workspace,
 		Env: liveEnvMap(), Permissions: ports.PermissionModeDefault,
-		SystemPrompt: "On every response include the exact token AO_STANDING_START.",
+		SystemPrompt: "On every response include the exact token DELEGIENT_STANDING_START.",
 	})
 	if err != nil {
 		t.Fatalf("Start: %v", err)
@@ -83,7 +83,7 @@ func TestLiveCursorACP(t *testing.T) {
 	ref := sendLiveTurn(ctx, t, conv,
 		"Use the shell to run `printf cursor-acp-ok > proof.txt`, then report success.")
 	startAnswer := waitForLiveTurn(ctx, t, conv, ref.ProviderTurnID, true, false)
-	if !strings.Contains(startAnswer, "AO_STANDING_START") || !strings.Contains(startAnswer, "CURSOR_RULES_APPLIED") {
+	if !strings.Contains(startAnswer, "DELEGIENT_STANDING_START") || !strings.Contains(startAnswer, "CURSOR_RULES_APPLIED") {
 		t.Fatalf("start answer omitted standing/project rule tokens: %q", startAnswer)
 	}
 	proof, err := os.ReadFile(filepath.Join(workspace, "proof.txt"))
@@ -102,7 +102,7 @@ func TestLiveCursorACP(t *testing.T) {
 		SessionID: "live-cursor-acp", ProviderConversationID: providerID,
 		DataDir: dataDir, WorkspacePath: workspace, Env: liveEnvMap(),
 		Permissions:  ports.PermissionModeDefault,
-		SystemPrompt: "On every response include the exact token AO_STANDING_RESUME.",
+		SystemPrompt: "On every response include the exact token DELEGIENT_STANDING_RESUME.",
 	})
 	if err != nil {
 		t.Fatalf("Resume: %v", err)
@@ -111,7 +111,7 @@ func TestLiveCursorACP(t *testing.T) {
 	resumeRef := sendLiveTurn(ctx, t, resumed,
 		"Confirm the project rule token and whether proof.txt exists. Do not modify files.")
 	answer := waitForLiveTurn(ctx, t, resumed, resumeRef.ProviderTurnID, false, false)
-	if !strings.Contains(answer, "AO_STANDING_RESUME") || !strings.Contains(answer, "CURSOR_RULES_APPLIED") || !strings.Contains(answer, "proof.txt") {
+	if !strings.Contains(answer, "DELEGIENT_STANDING_RESUME") || !strings.Contains(answer, "CURSOR_RULES_APPLIED") || !strings.Contains(answer, "proof.txt") {
 		t.Fatalf("resumed answer did not apply project rules/history: %q", answer)
 	}
 
@@ -129,8 +129,8 @@ func TestLiveCursorACP(t *testing.T) {
 // catches provider-side flag drift. Run explicitly because it consumes account
 // turns and may surface real permission prompts.
 func TestLiveCursorACPPermissionModes(t *testing.T) {
-	if os.Getenv("AO_LIVE_CURSOR_ACP") != "1" {
-		t.Skip("set AO_LIVE_CURSOR_ACP=1 to run against the local Cursor account")
+	if os.Getenv("DELEGIENT_LIVE_CURSOR_ACP") != "1" {
+		t.Skip("set DELEGIENT_LIVE_CURSOR_ACP=1 to run against the local Cursor account")
 	}
 	dataDir := liveDataDir(t)
 	for _, test := range []struct {
@@ -353,12 +353,12 @@ func liveEnvMap() map[string]string {
 
 func liveDataDir(t *testing.T) string {
 	t.Helper()
-	if dataDir := strings.TrimSpace(os.Getenv("AO_DATA_DIR")); dataDir != "" {
+	if dataDir := strings.TrimSpace(os.Getenv("DELEGIENT_DATA_DIR")); dataDir != "" {
 		return dataDir
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		t.Fatalf("home directory: %v", err)
 	}
-	return filepath.Join(home, ".ao")
+	return filepath.Join(home, ".delegient")
 }

@@ -22,7 +22,7 @@ type versionRefreshSettings interface {
 }
 
 // runVersionRefreshSweep moves idle Chat sessions, and with
-// AO_TUI_VERSION_REFRESH idle terminal sessions, still on a replaced harness
+// DELEGIENT_TUI_VERSION_REFRESH idle terminal sessions, still on a replaced harness
 // release to the installed one, and removes Homebrew kegs kept for sessions
 // that have all moved. It runs whether or not idle hibernation is on, and a
 // moved chat is always started again right away on the new release.
@@ -99,7 +99,7 @@ func versionRefreshPolicy(ctx context.Context, cfg config.Config, settings versi
 }
 
 // managedHarnessRoot is where AO keeps versioned harness installs: under the
-// AO data dir, like every other piece of AO state.
+// Delegient data directory, like every other piece of AO state.
 func managedHarnessRoot(cfg config.Config) string {
 	if !cfg.ManagedHarnessInstalls || cfg.DataDir == "" {
 		return ""

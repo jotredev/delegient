@@ -111,7 +111,7 @@ func DefaultSourceRoots(ctx context.Context, dataDir string) (SourceRoots, error
 		claudeHome = filepath.Join(home, ".claude")
 	}
 	if strings.TrimSpace(dataDir) == "" {
-		dataDir = filepath.Join(home, ".ao", "data")
+		dataDir = filepath.Join(home, ".delegient", "data")
 	}
 	qwenRuntime, err := qwenRuntimeBaseDir(ctx, home, "")
 	if err != nil {

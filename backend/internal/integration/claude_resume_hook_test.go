@@ -71,10 +71,10 @@ func TestClaudeResumeHookConfirmsNativeIdentityForCurrentLaunch(t *testing.T) {
 	}); err != nil {
 		t.Fatalf("write daemon run file: %v", err)
 	}
-	t.Setenv("AO_RUN_FILE", runPath)
-	t.Setenv("AO_DATA_DIR", t.TempDir())
-	t.Setenv("AO_SESSION_ID", string(session.ID))
-	t.Setenv("AO_RUNTIME_LAUNCH_ID", "launch-resumed")
+	t.Setenv("DELEGIENT_RUN_FILE", runPath)
+	t.Setenv("DELEGIENT_DATA_DIR", t.TempDir())
+	t.Setenv("DELEGIENT_SESSION_ID", string(session.ID))
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-resumed")
 
 	var stdout, stderr bytes.Buffer
 	command := cli.NewRootCommand(cli.Deps{

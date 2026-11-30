@@ -83,7 +83,7 @@ func (c *commandContext) sendMessage(ctx context.Context, opts sendOptions) erro
 		return usageError{errors.New("usage: --message is required")}
 	}
 	message := opts.message
-	if sender := strings.TrimSpace(os.Getenv("AO_SESSION_ID")); !opts.recoverOnly && sender != "" {
+	if sender := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")); !opts.recoverOnly && sender != "" {
 		message = "[from " + sender + "] " + message
 	}
 	session := strings.TrimSpace(opts.session)
@@ -96,7 +96,7 @@ func (c *commandContext) sendMessage(ctx context.Context, opts sendOptions) erro
 	path := "sessions/" + url.PathEscape(session)
 	if !opts.steer {
 		return c.retryWhileCode(ctx, []string{"CHAT_INTERFACE_TRANSITION"}, func() error {
-			return c.postJSON(ctx, path+"/send", sendAPIRequest{Message: message, SenderSessionID: strings.TrimSpace(os.Getenv("AO_SESSION_ID")), UserAuthored: strings.TrimSpace(os.Getenv("AO_SESSION_ID")) == ""}, nil)
+			return c.postJSON(ctx, path+"/send", sendAPIRequest{Message: message, SenderSessionID: strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")), UserAuthored: strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")) == ""}, nil)
 		})
 	}
 	return c.steerMessage(ctx, path, message, strings.TrimSpace(opts.clientMessageID), opts.recoverOnly)
@@ -112,7 +112,7 @@ func (c *commandContext) steerMessage(
 	}
 	var result steerOrSendAPIResponse
 	err := c.postJSON(ctx, sessionPath+"/conversation/steer-or-send", conversationMessageAPIRequest{
-		Text: message, ClientMessageID: clientMessageID, SenderSessionID: strings.TrimSpace(os.Getenv("AO_SESSION_ID")), RecoverOnly: recoverOnly,
+		Text: message, ClientMessageID: clientMessageID, SenderSessionID: strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")), RecoverOnly: recoverOnly,
 	}, &result)
 	if err != nil {
 		var responseErr apiResponseError

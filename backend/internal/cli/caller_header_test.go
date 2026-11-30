@@ -21,7 +21,7 @@ func TestDaemonRequestsNameTheCallingAgentButNotItsShellTabs(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := setConfigEnv(t)
-			t.Setenv("AO_SESSION_ID", tc.session)
+			t.Setenv("DELEGIENT_SESSION_ID", tc.session)
 			t.Setenv(caller.ShellTerminalEnv, tc.shell)
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if got := r.Header.Get(caller.Header); got != tc.want {

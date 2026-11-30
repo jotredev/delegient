@@ -99,7 +99,7 @@ func TestChatHostRejectsMalformedInternalArgumentsAsUsage(t *testing.T) {
 }
 
 func TestVersionEmitsCLIInvocationBestEffort(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	cfg := setConfigEnv(t)
 	called := make(chan map[string]string, 1)
 	if err := runfile.Write(cfg.runFile, runfile.Info{PID: os.Getpid(), Port: 3001, StartedAt: time.Unix(100, 0).UTC()}); err != nil {
@@ -160,7 +160,7 @@ func TestShouldEmitCLIInvocationSkipsNonUsageAndRoutineInternalCommands(t *testi
 }
 
 func TestCLIInvocationActorType(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	byName := map[string]*cobra.Command{}
 	for _, cmd := range NewRootCommand(Deps{}).Commands() {
 		byName[cmd.Name()] = cmd
@@ -173,7 +173,7 @@ func TestCLIInvocationActorType(t *testing.T) {
 		t.Fatalf("status actor without session env = %q, want user", got)
 	}
 
-	t.Setenv("AO_SESSION_ID", "ao-session-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "ao-session-1")
 	if got := cliInvocationActorType(byName["status"]); got != "agent" {
 		t.Fatalf("status actor with session env = %q, want agent", got)
 	}
@@ -451,12 +451,12 @@ func setConfigEnv(t *testing.T) testConfig {
 		runFile: filepath.Join(dir, "running.json"),
 		dataDir: filepath.Join(dir, "data"),
 	}
-	t.Setenv("AO_RUN_FILE", cfg.runFile)
-	t.Setenv("AO_DATA_DIR", cfg.dataDir)
-	t.Setenv("AO_PORT", "3001")
-	t.Setenv("AO_PROJECT_ID", "")
-	t.Setenv("AO_REQUEST_TIMEOUT", "")
-	t.Setenv("AO_SHUTDOWN_TIMEOUT", "")
+	t.Setenv("DELEGIENT_RUN_FILE", cfg.runFile)
+	t.Setenv("DELEGIENT_DATA_DIR", cfg.dataDir)
+	t.Setenv("DELEGIENT_PORT", "3001")
+	t.Setenv("DELEGIENT_PROJECT_ID", "")
+	t.Setenv("DELEGIENT_REQUEST_TIMEOUT", "")
+	t.Setenv("DELEGIENT_SHUTDOWN_TIMEOUT", "")
 	// Claude hooks forward this ambient marker; a suite run from inside Claude
 	// Code must not leak it into exact hook-body assertions.
 	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "")

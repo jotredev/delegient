@@ -85,7 +85,7 @@ func saveModelsDevAuth(ctx context.Context, root, harness, provider, key string)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(root, ".ao-auth-*")
+	tmp, err := os.CreateTemp(root, ".delegient-auth-*")
 	if err != nil {
 		return apierr.Unavailable("AGENT_AUTH_STORE_UNAVAILABLE", harness+"'s credential file could not be prepared.")
 	}

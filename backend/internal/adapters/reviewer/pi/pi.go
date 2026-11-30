@@ -133,10 +133,10 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 		argv = append(argv, inv.Prompt)
 	}
 	envVars := reviewEnv.TUIEnvironment()
-	envVars["AO_PI_REVIEW_WORKSPACE"] = inv.WorkspacePath
-	envVars["AO_PI_REVIEW_PROMPT_ROOT"] = inv.TaskPromptRoot
-	envVars["AO_PI_REVIEW_SESSION"] = string(inv.WorkerSessionID)
-	envVars["AO_PI_REVIEW_MANIFEST_POINTER"] = manifestPointer
+	envVars["DELEGIENT_PI_REVIEW_WORKSPACE"] = inv.WorkspacePath
+	envVars["DELEGIENT_PI_REVIEW_PROMPT_ROOT"] = inv.TaskPromptRoot
+	envVars["DELEGIENT_PI_REVIEW_SESSION"] = string(inv.WorkerSessionID)
+	envVars["DELEGIENT_PI_REVIEW_MANIFEST_POINTER"] = manifestPointer
 	return ports.ReviewCommandSpec{Argv: argv, Env: envVars}, nil
 }
 

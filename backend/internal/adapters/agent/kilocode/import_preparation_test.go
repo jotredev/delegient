@@ -19,7 +19,7 @@ func TestKiloNativeImportPreparation(t *testing.T) {
 	for _, mode := range []string{"native import", "tampered reservation", "lost acknowledgement", "retry pending", "import failure", "missing row", "wrong directory", "missing history", "export changes source", "import changes source", "lost acknowledgement changes source", "retry pending changes source", "wrong directory changes source", "foreign history changes source", "wrong workspace changes source", "unknown version"} {
 		t.Run(mode, func(t *testing.T) {
 			dataRoot := t.TempDir()
-			t.Setenv("AO_DATA_DIR", dataRoot)
+			t.Setenv("DELEGIENT_DATA_DIR", dataRoot)
 			t.Setenv("KILO_WORKSPACE_ID", "")
 			t.Setenv("OPENCODE_WORKSPACE_ID", "")
 			t.Setenv("KILO_DB", "")

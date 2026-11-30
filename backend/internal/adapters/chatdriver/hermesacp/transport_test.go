@@ -26,12 +26,12 @@ import (
 // the real driver, the real shared ACP conversation, and the real Hermes mode
 // mapping end to end.
 const (
-	fakeAgentEnv         = "AO_TEST_HERMES_ACP_FAKE_AGENT"
-	fakeAgentModeLog     = "AO_TEST_HERMES_ACP_MODE_LOG"
-	fakeAgentResponseLog = "AO_TEST_HERMES_ACP_RESPONSE_LOG"
+	fakeAgentEnv         = "DELEGIENT_TEST_HERMES_ACP_FAKE_AGENT"
+	fakeAgentModeLog     = "DELEGIENT_TEST_HERMES_ACP_MODE_LOG"
+	fakeAgentResponseLog = "DELEGIENT_TEST_HERMES_ACP_RESPONSE_LOG"
 	// fakeAgentLiveReplies switches the fake into the replay-test persona: live
 	// prompts stream reply text, and a load_session replays the persisted shape.
-	fakeAgentLiveReplies = "AO_TEST_HERMES_ACP_LIVE_REPLIES"
+	fakeAgentLiveReplies = "DELEGIENT_TEST_HERMES_ACP_LIVE_REPLIES"
 )
 
 func TestMain(m *testing.M) {
@@ -398,7 +398,7 @@ func writeHermesACPExecutable(t *testing.T, modeLog, responseLog string) string 
 	binary := filepath.Join(dir, "hermes")
 	script := `#!/bin/sh
 if [ "$1" = "acp" ]; then
-  exec "$AO_TEST_HERMES_ACP_BINARY" -test.run=TestHermesACPFakeAgentHelper
+  exec "$DELEGIENT_TEST_HERMES_ACP_BINARY" -test.run=TestHermesACPFakeAgentHelper
 fi
 echo "unexpected hermes argv: $*" >&2
 exit 1
@@ -406,7 +406,7 @@ exit 1
 	if err := os.WriteFile(binary, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_TEST_HERMES_ACP_BINARY", os.Args[0])
+	t.Setenv("DELEGIENT_TEST_HERMES_ACP_BINARY", os.Args[0])
 	t.Setenv(fakeAgentEnv, "1")
 	t.Setenv(fakeAgentModeLog, modeLog)
 	t.Setenv(fakeAgentResponseLog, responseLog)

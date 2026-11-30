@@ -1,7 +1,7 @@
 // Package browserchrome connects AO's browser commands to the user's own
 // Google Chrome through the AO Browser Bridge extension.
 //
-// The extension talks to Chrome Native Messaging host "dev.ao.browser_bridge",
+// The extension talks to Chrome Native Messaging host "dev.delegient.browser_bridge",
 // which is the `ao browser-host` subcommand started by Chrome. The host relays
 // frames between the extension and a dedicated daemon socket served by a
 // browserruntime.Broker, so the daemon dispatches commands exactly as it does
@@ -9,8 +9,8 @@
 //
 // Chrome only discovers native messaging hosts through a manifest file in its
 // own per-user directory (or the Windows registry). That manifest is the one
-// file AO writes outside ~/.ao: it is a pointer to the host wrapper under the
-// AO data directory, written only when the user enables Chrome mode and
+// file AO writes outside ~/.delegient: it is a pointer to the host wrapper under the
+// Delegient data directory, written only when the user enables Chrome mode and
 // removed when they disable it. Everything else stays under the data directory.
 package browserchrome
 
@@ -28,7 +28,7 @@ import (
 
 const (
 	// HostName is the Chrome Native Messaging host name.
-	HostName = "dev.ao.browser_bridge"
+	HostName = "dev.delegient.browser_bridge"
 	// Transport names the Chrome runtime in browser status responses.
 	Transport = "chrome-extension"
 	// Client is the hello client name the host reports for the extension.
@@ -77,12 +77,12 @@ func AllowedOrigin() string {
 	return "chrome-extension://" + ExtensionID + "/"
 }
 
-// Paths are the Chrome-mode files under the AO data directory.
+// Paths are the Chrome-mode files under the Delegient data directory.
 type Paths struct {
 	Root string
 }
 
-// NewPaths returns the Chrome-mode paths for an AO data directory.
+// NewPaths returns the Chrome-mode paths for an Delegient data directory.
 func NewPaths(dataDir string) Paths {
 	return Paths{Root: filepath.Join(dataDir, "browser-chrome")}
 }
@@ -93,7 +93,7 @@ func (p Paths) Endpoint() string { return filepath.Join(p.Root, "endpoint.json")
 // Extension is where the unpacked extension is installed for Chrome to load.
 func (p Paths) Extension() string { return filepath.Join(p.Root, "extension") }
 
-// HostManifestCopy is the manifest file kept under ~/.ao (Windows registers
+// HostManifestCopy is the manifest file kept under ~/.delegient (Windows registers
 // this path; macOS and Linux keep it for status and repair).
 func (p Paths) HostManifestCopy() string { return filepath.Join(p.Root, HostName+".json") }
 

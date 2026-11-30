@@ -266,7 +266,7 @@ func TestSessionSwitchFromSkipsTheSessionRunningIt(t *testing.T) {
 		{"1", []string{"demo-1", "demo-2"}, "switched 2 sessions from claude-code to codex"},
 	} {
 		cfg := setConfigEnv(t)
-		t.Setenv("AO_SESSION_ID", "demo-2")
+		t.Setenv("DELEGIENT_SESSION_ID", "demo-2")
 		t.Setenv(caller.ShellTerminalEnv, tc.shell)
 		srv, calls := switchCommandServer(t, 0, "")
 		calls.sessions = `{"sessions":[

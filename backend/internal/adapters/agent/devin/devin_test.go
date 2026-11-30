@@ -77,7 +77,7 @@ func TestEnsureDevinWorkspaceTrustedCreatesEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	work := "/Users/me/.ao/worktrees/01ABC"
+	work := "/Users/me/.delegient/worktrees/01ABC"
 	if err := ensureDevinWorkspaceTrusted(cfgPath, work); err != nil {
 		t.Fatalf("ensureDevinWorkspaceTrusted: %v", err)
 	}
@@ -105,7 +105,7 @@ func TestEnsureDevinNativeWorkspaceTrustedCreatesEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	work := "/Users/me/.ao/worktrees/01ABC"
+	work := "/Users/me/.delegient/worktrees/01ABC"
 	if err := ensureDevinNativeWorkspaceTrusted(cfgPath, work); err != nil {
 		t.Fatalf("ensureDevinNativeWorkspaceTrusted: %v", err)
 	}

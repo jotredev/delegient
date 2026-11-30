@@ -14,7 +14,7 @@ import (
 func TestDetachedChatHostsAreReapedAfterRepeatedShutdown(t *testing.T) {
 	cfg := Config{
 		SessionID: "reaped-host", DataDir: t.TempDir(), Workdir: t.TempDir(),
-		Env:  append(os.Environ(), "AO_CHAT_HOST_PROVIDER_HELPER=1"),
+		Env:  append(os.Environ(), "DELEGIENT_CHAT_HOST_PROVIDER_HELPER=1"),
 		Argv: []string{os.Args[0], "-test.run=TestProviderHelper"},
 	}
 	t.Cleanup(func() { _ = Shutdown(context.Background(), cfg.DataDir, cfg.SessionID) })
@@ -56,7 +56,7 @@ func TestShutdownQuickSignalsSooner(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			cfg := Config{
 				SessionID: "stdin-ignorer", DataDir: t.TempDir(), Workdir: t.TempDir(),
-				Env:  append(os.Environ(), "AO_CHAT_HOST_PROVIDER_HELPER=1", "AO_CHAT_HOST_IGNORE_STDIN=1"),
+				Env:  append(os.Environ(), "DELEGIENT_CHAT_HOST_PROVIDER_HELPER=1", "DELEGIENT_CHAT_HOST_IGNORE_STDIN=1"),
 				Argv: []string{os.Args[0], "-test.run=TestProviderHelper"},
 			}
 			t.Cleanup(func() { _ = Shutdown(context.Background(), cfg.DataDir, cfg.SessionID) })

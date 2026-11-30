@@ -20,18 +20,18 @@ import (
 )
 
 func TestPreviewServerHelper(t *testing.T) {
-	if os.Getenv("AO_PREVIEW_CRASH_HELPER") == "1" {
+	if os.Getenv("DELEGIENT_PREVIEW_CRASH_HELPER") == "1" {
 		serveUntilFirstRequestThenExit(t)
 		return
 	}
-	if os.Getenv("AO_PREVIEW_TEST_HELPER") == "1" {
+	if os.Getenv("DELEGIENT_PREVIEW_TEST_HELPER") == "1" {
 		servePreviewHelper(t)
 		return
 	}
 }
 
 // serveUntilFirstRequestThenExit binds the loopback port passed via PORT,
-// answers HTTP requests until AO_PREVIEW_CRASH_AFTER_MS milliseconds have
+// answers HTTP requests until DELEGIENT_PREVIEW_CRASH_AFTER_MS milliseconds have
 // passed (default 200ms), then exits with a non-zero status. That window is
 // long enough for the manager's readiness probe to flip the run to
 // StateReady, and short enough that the subsequent waitForExit goroutine
@@ -43,7 +43,7 @@ func serveUntilFirstRequestThenExit(t *testing.T) {
 		t.Fatalf("invalid helper PORT %q", os.Getenv("PORT"))
 	}
 	delay := 2 * time.Second
-	if raw := os.Getenv("AO_PREVIEW_CRASH_AFTER_MS"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_PREVIEW_CRASH_AFTER_MS"); raw != "" {
 		if n, errConv := strconv.Atoi(raw); errConv == nil && n > 0 {
 			delay = time.Duration(n) * time.Millisecond
 		}
@@ -296,7 +296,7 @@ func TestPreviewEnvironmentDoesNotInheritDaemonCredentials(t *testing.T) {
 			"PATH=/usr/bin",
 			"HOME=/home/test",
 			"GITHUB_TOKEN=secret",
-			"AO_BROWSER_RUNTIME_TOKEN=runtime-secret",
+			"DELEGIENT_BROWSER_RUNTIME_TOKEN=runtime-secret",
 		},
 		map[string]string{"PROJECT_TOKEN": "shared", "PUBLIC_FLAG": "project", "LITERAL": "${PORT}"},
 		map[string]string{"PUBLIC_FLAG": "enabled", "EXPANDED": "${PORT}"},
@@ -304,10 +304,10 @@ func TestPreviewEnvironmentDoesNotInheritDaemonCredentials(t *testing.T) {
 		4173,
 	)
 	joined := strings.Join(env, "\n")
-	if strings.Contains(joined, "GITHUB_TOKEN") || strings.Contains(joined, "AO_BROWSER_RUNTIME_TOKEN") {
+	if strings.Contains(joined, "GITHUB_TOKEN") || strings.Contains(joined, "DELEGIENT_BROWSER_RUNTIME_TOKEN") {
 		t.Fatalf("preview inherited daemon credentials: %v", env)
 	}
-	for _, want := range []string{"PATH=/usr/bin", "HOME=/home/test", "PROJECT_TOKEN=shared", "PUBLIC_FLAG=enabled", "LITERAL=${PORT}", "EXPANDED=4173", "AO_SESSION_ID=session-1"} {
+	for _, want := range []string{"PATH=/usr/bin", "HOME=/home/test", "PROJECT_TOKEN=shared", "PUBLIC_FLAG=enabled", "LITERAL=${PORT}", "EXPANDED=4173", "DELEGIENT_SESSION_ID=session-1"} {
 		if !strings.Contains(joined, want) {
 			t.Fatalf("preview env missing %q: %v", want, env)
 		}
@@ -341,7 +341,7 @@ func helperConfiguration(name string, kind TargetKind) Configuration {
 		AutoPort:           true,
 		URL:                "http://127.0.0.1:${PORT}/",
 		TargetKind:         kind,
-		Env:                map[string]string{"AO_PREVIEW_TEST_HELPER": "1"},
+		Env:                map[string]string{"DELEGIENT_PREVIEW_TEST_HELPER": "1"},
 		ReadyTimeoutMillis: 5000,
 	}
 }
@@ -361,8 +361,8 @@ func crashConfiguration(name string, kind TargetKind) Configuration {
 		TargetKind:         kind,
 		ReadyTimeoutMillis: 5000,
 		Env: map[string]string{
-			"AO_PREVIEW_CRASH_HELPER": "1",
-			"AO_PREVIEW_TEST_HELPER":  "1",
+			"DELEGIENT_PREVIEW_CRASH_HELPER": "1",
+			"DELEGIENT_PREVIEW_TEST_HELPER":  "1",
 		},
 	}
 }
@@ -370,7 +370,7 @@ func crashConfiguration(name string, kind TargetKind) Configuration {
 func writeLaunchFile(t *testing.T, configurations []Configuration) string {
 	t.Helper()
 	workspace := t.TempDir()
-	dir := filepath.Join(workspace, ".ao")
+	dir := filepath.Join(workspace, ".delegient")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}

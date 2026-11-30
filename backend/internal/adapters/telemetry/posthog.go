@@ -34,7 +34,7 @@ const remoteTelemetrySchemaVersion = 3
 // legacyEventNames lists the names an event was exported under before the
 // {product}.{object}.{past_tense_verb} rename. Export uses the current name only;
 // these exist so a kill-switch entry written against an old name
-// (AO_TELEMETRY_DISABLED_EVENTS) still silences the renamed stream.
+// (DELEGIENT_TELEMETRY_DISABLED_EVENTS) still silences the renamed stream.
 var legacyEventNames = map[string][]string{
 	"ao.sessions.spawned":            {"ao.session.spawned"},
 	"ao.sessions.spawn_failed":       {"ao.session.spawn_failed"},
@@ -989,7 +989,7 @@ var uuidPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a
 var sessionTelemetryIDPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
 
 // agentSlugPattern is the shape of a real adapter id (claude-code, codex, ...).
-// AO_AGENT is free text and cfg.Agent is only validated against the registry
+// DELEGIENT_AGENT is free text and cfg.Agent is only validated against the registry
 // when the daemon builds its resolver, which happens after ao.daemon.started is
 // already emitted. So a malformed value, including a filesystem path, could ride
 // on that first event. safeAgentSlug drops anything that is not a plain slug, so

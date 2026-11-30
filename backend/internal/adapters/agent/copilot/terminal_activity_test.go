@@ -61,7 +61,7 @@ var (
 	fixtureBlock = strings.Join([]string{
 		" \x1b[38;2;91;156;255m●\x1b[m \x1b[38;2;190;190;190mSelected custom agent: ao-personal-portfolio-1\x1b[m        \x1b[38;2;240;246;252m┃\x1b[m",
 		"",
-		" \x1b[38;2;145;152;161m~/.ao/dev/.../personal_por-orchestrator\x1b[m     \x1b[38;2;145;152;161mSession: 1.29 AIC used\x1b[m",
+		" \x1b[38;2;145;152;161m~/.delegient/dev/.../personal_por-orchestrator\x1b[m     \x1b[38;2;145;152;161mSession: 1.29 AIC used\x1b[m",
 		blockTop,
 		"\x1b[38;2;129;139;152m┃\x1b[39;48;2;20;27;34m" + strings.Repeat(" ", 60) + "\x1b[m",
 		blockBottom,

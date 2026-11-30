@@ -27,7 +27,7 @@ import (
 )
 
 // SessionLabel is the label key a worker's own `docker run` should set to
-// `--label ao.session=$AO_SESSION_ID` so AO can identify containers it owns.
+// `--label ao.session=$DELEGIENT_SESSION_ID` so AO can identify containers it owns.
 const SessionLabel = "ao.session"
 
 // SpareLabel opts a container out of reaping even though it carries

@@ -206,12 +206,12 @@ func newDeviceCommand(ctx *commandContext) *cobra.Command {
 
 // sessionDeviceCall posts to this session's device route with its capability.
 func (c *commandContext) sessionDeviceCall(ctx context.Context, action string, body, out any) error {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("ao device must run inside an AO session (AO_SESSION_ID is not set)")}
+		return usageError{errors.New("ao device must run inside an AO session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	headers := map[string]string{}
-	if capability := strings.TrimSpace(os.Getenv("AO_BROWSER_CAPABILITY")); capability != "" {
+	if capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY")); capability != "" {
 		headers[browserCapabilityHeader] = capability
 	}
 	path := "/api/v1/sessions/" + url.PathEscape(sessionID) + "/device/" + action
@@ -220,12 +220,12 @@ func (c *commandContext) sessionDeviceCall(ctx context.Context, action string, b
 
 // sessionDeviceGet reads this session's lease (null when it holds no device).
 func (c *commandContext) sessionDeviceGet(ctx context.Context, out *sessionDeviceDTO) error {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("ao device must run inside an AO session (AO_SESSION_ID is not set)")}
+		return usageError{errors.New("ao device must run inside an AO session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	headers := map[string]string{}
-	if capability := strings.TrimSpace(os.Getenv("AO_BROWSER_CAPABILITY")); capability != "" {
+	if capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY")); capability != "" {
 		headers[browserCapabilityHeader] = capability
 	}
 	path := "/api/v1/sessions/" + url.PathEscape(sessionID) + "/device"

@@ -17,15 +17,15 @@ import (
 // on against the real binary, rather than against the published docs alone.
 // They are opt-in because they need a real `dsh` install:
 //
-//	AO_LIVE_DEEPSEEK=1 go test ./internal/adapters/agent/deepseekharness/ -run Live -v
+//	DELEGIENT_LIVE_DEEPSEEK=1 go test ./internal/adapters/agent/deepseekharness/ -run Live -v
 //
 // None of them needs a working model route: each assertion lands before DeepSeek
 // Harness reaches its provider, so an install without credentials still proves
 // the contract.
 func liveBinary(t *testing.T) string {
 	t.Helper()
-	if os.Getenv("AO_LIVE_DEEPSEEK") != "1" {
-		t.Skip("set AO_LIVE_DEEPSEEK=1 to test the installed DeepSeek Harness")
+	if os.Getenv("DELEGIENT_LIVE_DEEPSEEK") != "1" {
+		t.Skip("set DELEGIENT_LIVE_DEEPSEEK=1 to test the installed DeepSeek Harness")
 	}
 	binary, err := exec.LookPath("dsh")
 	if err != nil {

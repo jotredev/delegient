@@ -31,7 +31,7 @@ var allowedCloneSchemes = map[string]struct{}{
 	"ssh":   {},
 }
 
-const clonePreparationMarker = ".ao-clone-prepared"
+const clonePreparationMarker = ".delegient-clone-prepared"
 
 // normalizeCloneURL only rewrites public GitHub repository roots. Other Git
 // transports and self-hosted URL shapes retain their original meaning.
@@ -214,7 +214,7 @@ func (m *Service) prepareClone(ctx context.Context, in CloneInput, onProgress fu
 	if err := os.MkdirAll(parent, 0o750); err != nil {
 		return ClonePreparationResult{}, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "Orchestrator could not create the destination folder.", nil)
 	}
-	temporaryPath, err := os.MkdirTemp(parent, ".ao-clone-")
+	temporaryPath, err := os.MkdirTemp(parent, ".delegient-clone-")
 	if err != nil {
 		return ClonePreparationResult{}, apierr.Invalid("CLONE_DESTINATION_UNAVAILABLE", "Orchestrator could not prepare the selected clone destination.", nil)
 	}

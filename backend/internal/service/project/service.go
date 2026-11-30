@@ -104,7 +104,7 @@ var _ Manager = (*Service)(nil)
 
 // Deps captures optional collaborators for project use-cases.
 type Deps struct {
-	// DefaultHarness is the daemon's configured default agent (AO_AGENT).
+	// DefaultHarness is the daemon's configured default agent (DELEGIENT_AGENT).
 	// When empty, the service falls back to config.DefaultAgent.
 	DefaultHarness domain.AgentHarness
 	// PreferredAgent ranks this machine's agents the way the desktop does
@@ -591,9 +591,9 @@ func validateRepositorySetupPathSafety(path string) error {
 		}
 	}
 
-	aoState := comparablePath(filepath.Join(home, ".ao"))
+	aoState := comparablePath(filepath.Join(home, ".delegient"))
 	if samePath(clean, aoState) || isDescendantPath(clean, aoState) {
-		return unsafeRepositorySetupPathError(path, "Orchestrator state directory")
+		return unsafeRepositorySetupPathError(path, "Delegient state directory")
 	}
 	return nil
 }

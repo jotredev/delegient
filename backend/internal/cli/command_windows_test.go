@@ -21,7 +21,7 @@ func TestCLIBatchArguments(t *testing.T) {
 			if err := os.WriteFile(shim, []byte(script), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			t.Setenv("AO_CLI_BATCH_HELPER", "1")
+			t.Setenv("DELEGIENT_CLI_BATCH_HELPER", "1")
 			// Batch shims cannot forward newlines, so the launcher passes a one-line prompt pointer.
 			args := []string{"space in argument", "%PATH%", `quoted "text" & data`}
 			var out bytes.Buffer
@@ -37,7 +37,7 @@ func TestCLIBatchArguments(t *testing.T) {
 }
 
 func TestCLIBatchArgHelper(t *testing.T) {
-	if os.Getenv("AO_CLI_BATCH_HELPER") != "1" {
+	if os.Getenv("DELEGIENT_CLI_BATCH_HELPER") != "1" {
 		return
 	}
 	for i, arg := range os.Args {

@@ -211,7 +211,7 @@ func (p *Plugin) PrepareImportedSession(ctx context.Context, r ports.ImportedSes
 		// Retain a private staging link until source verification completes. Its
 		// inode is the ownership anchor for rollback; WriteOnce success followed
 		// by Stat(target) alone could mistake a replacement for our own copy.
-		stage := filepath.Join(filepath.Dir(rel), ".ao-import-"+uuid.NewString())
+		stage := filepath.Join(filepath.Dir(rel), ".delegient-import-"+uuid.NewString())
 		if err := importcopy.WriteOnce(ctx, root, stage, copyBody); err != nil {
 			return ports.NativeSessionRef{}, err
 		}

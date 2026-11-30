@@ -61,10 +61,10 @@ func (d daemonClient) do(ctx context.Context, method, path string, body, out any
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if id := strings.TrimSpace(os.Getenv("AO_SESSION_ID")); id != "" && os.Getenv(caller.ShellTerminalEnv) == "" {
+	if id := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")); id != "" && os.Getenv(caller.ShellTerminalEnv) == "" {
 		req.Header.Set(caller.Header, id)
 	}
-	if side := os.Getenv("AO_SIDE_CONVERSATION_ID"); side != "" {
+	if side := os.Getenv("DELEGIENT_SIDE_CONVERSATION_ID"); side != "" {
 		req.Header.Set("X-AO-Side-Conversation", side)
 	}
 	resp, err := d.http.Do(req) // #nosec G704 -- request target is the fixed loopback daemon URL above.

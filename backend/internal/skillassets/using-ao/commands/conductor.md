@@ -51,7 +51,7 @@ A run action is a table with `command`, optional `args`, `options.cwd`, `hide`, 
 To copy ignored files, put this step before the setup script, so the script finds `.env` when it runs. Pass one `:(glob)` pathspec for each pattern. Prefix `**/` to a pattern that has no `/`, and use `:(exclude,glob)` for a pattern that starts with `!`.
 
 ```sh
-git -C "$AO_SOURCE_TREE_PATH" ls-files -z --others --ignored --exclude-standard -- ':(glob)**/.env*' | xargs -0 sh -c 'for f; do [ -e "$f" ] || { mkdir -p "$(dirname "$f")" && cp -pR "$AO_SOURCE_TREE_PATH/$f" "$f"; }; done' sh
+git -C "$DELEGIENT_SOURCE_TREE_PATH" ls-files -z --others --ignored --exclude-standard -- ':(glob)**/.env*' | xargs -0 sh -c 'for f; do [ -e "$f" ] || { mkdir -p "$(dirname "$f")" && cp -pR "$DELEGIENT_SOURCE_TREE_PATH/$f" "$f"; }; done' sh
 ```
 
 ## 4. Replace Conductor variables
@@ -60,9 +60,9 @@ Orchestrator does not set `CONDUCTOR_*` variables. Rewrite every command that us
 
 | Conductor | In Setup and Cleanup | In a Cue |
 |---|---|---|
-| `CONDUCTOR_ROOT_PATH` | `$AO_SOURCE_TREE_PATH` | the project folder, written out |
-| `CONDUCTOR_WORKSPACE_PATH` | `$AO_WORKTREE_PATH` | `$PWD` |
-| `CONDUCTOR_WORKSPACE_NAME` | `$(basename "$AO_WORKTREE_PATH")` | `$(basename "$PWD")` |
+| `CONDUCTOR_ROOT_PATH` | `$DELEGIENT_SOURCE_TREE_PATH` | the project folder, written out |
+| `CONDUCTOR_WORKSPACE_PATH` | `$DELEGIENT_WORKTREE_PATH` | `$PWD` |
+| `CONDUCTOR_WORKSPACE_NAME` | `$(basename "$DELEGIENT_WORKTREE_PATH")` | `$(basename "$PWD")` |
 | `CONDUCTOR_DEFAULT_BRANCH` | the project's default branch, written out | the same |
 | `CONDUCTOR_IS_LOCAL` | `1` | `1` |
 | `CONDUCTOR_PORT` | the port expression below | the same with `$PWD` |
@@ -70,7 +70,7 @@ Orchestrator does not set `CONDUCTOR_*` variables. Rewrite every command that us
 Orchestrator gives a worktree no port of its own. This expression derives a stable port from the worktree's path, the first of a block of ten as in Conductor. If two worktrees get the same port, the user can set the port in that command.
 
 ```sh
-$((10000 + $(printf %s "$AO_WORKTREE_PATH" | cksum | cut -d' ' -f1) % 2270 * 10))
+$((10000 + $(printf %s "$DELEGIENT_WORKTREE_PATH" | cksum | cut -d' ' -f1) % 2270 * 10))
 ```
 
 ## 5. Confirm, then apply

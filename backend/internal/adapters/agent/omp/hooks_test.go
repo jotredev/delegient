@@ -37,7 +37,7 @@ func TestManagedExtensionEmitsOMPLifecycleHooksAndIgnoresHookFailures(t *testing
   printf '%s\n' "$3"
   IFS= read -r input
   printf '%s\n' "$input"
-} >> "$AO_TEST_CAPTURE"
+} >> "$DELEGIENT_TEST_CAPTURE"
 exit 9
 `, 0o755)
 	harnessPath := filepath.Join(fixtureDir, "harness.mjs")
@@ -65,7 +65,7 @@ for (const [name, event] of [
 	cmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
 	cmd.Env = append(os.Environ(),
 		"PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"AO_TEST_CAPTURE="+capturePath,
+		"DELEGIENT_TEST_CAPTURE="+capturePath,
 	)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("extension harness failed despite hook exit 9: %v\n%s", err, output)
@@ -126,7 +126,7 @@ for (const [name, event] of [
 	// extension must still resolve every handler without rejecting the session.
 	missingDir := t.TempDir()
 	missingCmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
-	missingCmd.Env = append(envWithoutOMPPath(os.Environ()), "PATH="+missingDir, "AO_TEST_CAPTURE="+capturePath)
+	missingCmd.Env = append(envWithoutOMPPath(os.Environ()), "PATH="+missingDir, "DELEGIENT_TEST_CAPTURE="+capturePath)
 	if output, err := missingCmd.CombinedOutput(); err != nil {
 		t.Fatalf("extension harness failed with ao missing: %v\n%s", err, output)
 	}
@@ -144,7 +144,7 @@ func TestManagedExtensionIgnoresInheritedChildContexts(t *testing.T) {
 	fixtureDir := t.TempDir()
 	modulePath := writeExecutableOMPExtension(t, fixtureDir, ompActivityExtensionSource())
 	capturePath := filepath.Join(fixtureDir, "child-calls")
-	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "ao"), "#!/bin/sh\nprintf 'called\\n' >> \"$AO_TEST_CAPTURE\"\n", 0o755)
+	writeOMPFixtureFile(t, filepath.Join(fixtureDir, "ao"), "#!/bin/sh\nprintf 'called\\n' >> \"$DELEGIENT_TEST_CAPTURE\"\n", 0o755)
 	harnessPath := filepath.Join(fixtureDir, "child-harness.mjs")
 	writeOMPFixtureFile(t, harnessPath, `import { pathToFileURL } from "node:url";
 const handlers = new Map();
@@ -168,7 +168,7 @@ for (const [name, event] of Object.entries(events)) {
 	cmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
 	cmd.Env = append(os.Environ(),
 		"PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"AO_TEST_CAPTURE="+capturePath,
+		"DELEGIENT_TEST_CAPTURE="+capturePath,
 	)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("child-context extension harness failed: %v\n%s", err, output)

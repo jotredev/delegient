@@ -190,7 +190,7 @@ func (f *fakeProjectManager) Remove(context.Context, domain.ProjectID) (projects
 
 // startDriftTestDaemon stands up the real router+controllers backed by the
 // supplied fakes and points the CLI's run-file at it. The CLI discovers the
-// server purely via AO_RUN_FILE + the run-file port, so this is a genuine
+// server purely via DELEGIENT_RUN_FILE + the run-file port, so this is a genuine
 // loopback round trip through postJSON.
 func startDriftTestDaemon(t *testing.T, sessions controllers.SessionService, projects projectsvc.Manager) {
 	t.Helper()
@@ -207,7 +207,7 @@ func startDriftTestDaemon(t *testing.T, sessions controllers.SessionService, pro
 	port := srv.Listener.Addr().(*net.TCPAddr).Port
 
 	rfPath := filepath.Join(t.TempDir(), "running.json")
-	t.Setenv("AO_RUN_FILE", rfPath)
+	t.Setenv("DELEGIENT_RUN_FILE", rfPath)
 	if err := runfile.Write(rfPath, runfile.Info{PID: os.Getpid(), Port: port, StartedAt: time.Now()}); err != nil {
 		t.Fatalf("write run-file: %v", err)
 	}

@@ -44,7 +44,7 @@ func (p *restorePlan) Argv() []string { return append([]string(nil), p.argv...) 
 
 // LaunchEnv implements the native TUI adapter contract.
 func (p *restorePlan) LaunchEnv() map[string]string {
-	return map[string]string{"AO_MEMCODE_INTERACTIVE_RESTORE": "1", "AO_MEMCODE_RESTORE_TARGET": p.target}
+	return map[string]string{"DELEGIENT_MEMCODE_INTERACTIVE_RESTORE": "1", "DELEGIENT_MEMCODE_RESTORE_TARGET": p.target}
 }
 
 // ResumeInput implements the native TUI adapter contract.

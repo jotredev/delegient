@@ -57,7 +57,7 @@ func kimiCodeHomeDir(dataDir string) string {
 }
 
 // AugmentRuntimeEnv points Kimi at AO's isolated Kimi home so session hooks and
-// other managed state stay under AO_DATA_DIR instead of the user's profile.
+// other managed state stay under DELEGIENT_DATA_DIR instead of the user's profile.
 func (p *Plugin) AugmentRuntimeEnv(env map[string]string, dataDir string) {
 	if strings.TrimSpace(dataDir) == "" {
 		return

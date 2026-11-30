@@ -56,10 +56,10 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
   const childSessions = new Set<string>()
   // The model of the most recent assistant message, forwarded for context.
   let currentModel: string | null = null
-  // AO fences each provider generation with AO_RUNTIME_LAUNCH_ID; carry it in
+  // AO fences each provider generation with DELEGIENT_RUNTIME_LAUNCH_ID; carry it in
   // the payload so hooks work even when child-process env inheritance is
   // trimmed by the host runtime.
-  const launchID: string = (process.env.AO_RUNTIME_LAUNCH_ID ?? "").trim()
+  const launchID: string = (process.env.DELEGIENT_RUNTIME_LAUNCH_ID ?? "").trim()
   const messageStore = new Map<string, any>()
   // This turn's assistant message ids and the assistant text part updated last: the turn's final message.
   const assistantMessages = new Set<string>()
@@ -104,7 +104,7 @@ export const aoActivity: Plugin = async ({ directory, client }) => {
       if (!command) return
       const result = Bun.spawnSync(command, {
         cwd: directory,
-        env: { ...process.env, AO_RUNTIME_LAUNCH_ID: launchID },
+        env: { ...process.env, DELEGIENT_RUNTIME_LAUNCH_ID: launchID },
         stdin: new TextEncoder().encode(JSON.stringify({ ...payload, launch_id: launchID }) + "\n"),
         stdout: "ignore",
         stderr: "pipe",

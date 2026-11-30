@@ -240,7 +240,7 @@ func TestCheck_UsesBundledTmuxOverride(t *testing.T) {
 		t.Skip("tmux is not required on Windows")
 	}
 	const bundled = "/opt/ao/resources/tmux/bin/tmux"
-	t.Setenv("AO_TMUX_BINARY", bundled)
+	t.Setenv("DELEGIENT_TMUX_BINARY", bundled)
 	catalog := &fakeHarnessCatalog{inventory: agentsvc.Inventory{
 		Installed: []agentsvc.Info{{ID: "claude-code", Label: "Claude Code"}},
 	}}

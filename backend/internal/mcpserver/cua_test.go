@@ -88,7 +88,7 @@ func TestMCPHasNoComputerUseToolsWithoutIt(t *testing.T) {
 // the screenshot itself.
 func TestMCPComputerUseCallReturnsTextAndTheScreenshot(t *testing.T) {
 	t.Setenv(config.EnvComputerUse, "1")
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	shot := filepath.Join(t.TempDir(), "shot.png")
 	if err := os.WriteFile(shot, []byte(pngSignature), 0o600); err != nil {
 		t.Fatal(err)

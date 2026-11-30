@@ -20,7 +20,7 @@ import (
 
 // TestFakeClaudeOwnerProcess is the body of startFakeClaude's child, not a test.
 func TestFakeClaudeOwnerProcess(t *testing.T) {
-	if os.Getenv("AO_TEST_FAKE_CLAUDE_OWNER") != "1" {
+	if os.Getenv("DELEGIENT_TEST_FAKE_CLAUDE_OWNER") != "1" {
 		return
 	}
 	time.Sleep(30 * time.Second)
@@ -42,7 +42,7 @@ func startFakeClaude(t *testing.T, name string) *exec.Cmd {
 		t.Fatal(err)
 	}
 	cmd := exec.Command(bin, "-test.run=^TestFakeClaudeOwnerProcess$")
-	cmd.Env = append(os.Environ(), "AO_TEST_FAKE_CLAUDE_OWNER=1")
+	cmd.Env = append(os.Environ(), "DELEGIENT_TEST_FAKE_CLAUDE_OWNER=1")
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
 	}

@@ -36,13 +36,13 @@ func TestAddExcludeTakesEffectInLinkedWorktree(t *testing.T) {
 		t.Fatalf("create: %v", err)
 	}
 
-	pattern := "/.ao/attachments/"
+	pattern := "/.delegient/attachments/"
 	if err := ws.AddExclude(ctx, info, pattern); err != nil {
 		t.Fatalf("AddExclude: %v", err)
 	}
 
 	// Drop a file that matches the excluded pattern into the worktree.
-	attachDir := filepath.Join(info.Path, ".ao", "attachments")
+	attachDir := filepath.Join(info.Path, ".delegient", "attachments")
 	if err := os.MkdirAll(attachDir, 0o750); err != nil {
 		t.Fatalf("mkdir attachments: %v", err)
 	}

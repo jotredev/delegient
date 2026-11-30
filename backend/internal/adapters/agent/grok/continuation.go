@@ -139,7 +139,7 @@ func (*Plugin) RelocateImportedSession(ctx context.Context, cfg ports.ImportedSe
 	if _, err := rand.Read(nonce[:]); err != nil {
 		return err
 	}
-	stage := filepath.Join(parent, ".ao-import-"+hex.EncodeToString(nonce[:]))
+	stage := filepath.Join(parent, ".delegient-import-"+hex.EncodeToString(nonce[:]))
 	if err := r.Mkdir(stage, 0o700); err != nil {
 		return err
 	}

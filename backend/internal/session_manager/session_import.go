@@ -866,7 +866,7 @@ func (m *Manager) importedChatPermissions(ctx context.Context, rec domain.Sessio
 }
 
 func importCopyMarker(workspace string, id domain.SessionID) string {
-	return filepath.Join(workspace, ".ao-import-complete-"+string(id))
+	return filepath.Join(workspace, ".delegient-import-complete-"+string(id))
 }
 
 func pathWithin(root, path string) bool {
@@ -1231,7 +1231,7 @@ func copyImportedWorkspace(ctx context.Context, source, destination string, over
 	if _, err := os.Lstat(completionMarker); !errors.Is(err, os.ErrNotExist) {
 		return importNotice("source contains a reserved workspace transfer marker")
 	}
-	return os.WriteFile(completionMarker, []byte(strings.TrimPrefix(filepath.Base(completionMarker), ".ao-import-complete-")), 0o600)
+	return os.WriteFile(completionMarker, []byte(strings.TrimPrefix(filepath.Base(completionMarker), ".delegient-import-complete-")), 0o600)
 }
 
 func providerRefusedImportOwnership(err error) bool {

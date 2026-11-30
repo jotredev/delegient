@@ -323,7 +323,7 @@ func transferRestoreArgv(ctx context.Context, agent ports.Agent, nativeID string
 }
 
 // moveBackupDir is where a move keeps a harness's conversation it replaced
-// here (under the daemon's data dir, ~/.ao), or "" without a data dir: the
+// here (under the daemon's data dir, ~/.delegient), or "" without a data dir: the
 // import then refuses to replace one.
 func (m *Manager) moveBackupDir(harness string) string {
 	if m.dataDir == "" {

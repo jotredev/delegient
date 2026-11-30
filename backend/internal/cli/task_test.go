@@ -466,7 +466,7 @@ func TestTaskStartOrchestratorTerminalFallsBackToSend(t *testing.T) {
 	d.set("GET /api/v1/sessions/repo-orchestrator", 200, `{"session":{"id":"repo-orchestrator","harness":"claude-code","mode":"tui","provisionState":"ready","activity":{"state":"active"}}}`)
 	d.set("POST /api/v1/sessions/repo-orchestrator/conversation/messages", 409, `{"error":"conflict","code":"SESSION_MODE_MISMATCH","message":"no chat conversation"}`)
 	d.set("POST /api/v1/sessions/repo-orchestrator/send", 200, `{"ok":true,"sessionId":"repo-orchestrator","message":"fix calc"}`)
-	t.Setenv("AO_SESSION_ID", "") // outside any Orchestrator session
+	t.Setenv("DELEGIENT_SESSION_ID", "") // outside any Orchestrator session
 
 	out, _, err := executeCLI(t, fakeClockDeps(), "task", "start", "fix calc", "--project", "repo")
 	if err != nil {
@@ -483,7 +483,7 @@ func TestTaskStartOrchestratorTerminalFallsBackToSend(t *testing.T) {
 	}
 
 	// Inside a session, the calling agent names itself instead.
-	t.Setenv("AO_SESSION_ID", "other-7")
+	t.Setenv("DELEGIENT_SESSION_ID", "other-7")
 	if _, _, err := executeCLI(t, fakeClockDeps(), "task", "start", "fix calc", "--project", "repo"); err != nil {
 		t.Fatalf("inside a session: exit = %d: %v", ExitCode(err), err)
 	}
@@ -731,11 +731,11 @@ func TestTaskStartUnconfirmedDeliveryHasNoTaskID(t *testing.T) {
 func TestExitCodeKeepsOtherExitErrorsAtOne(t *testing.T) {
 	// Re-run this test binary as a helper that exits 2, so the check needs no
 	// POSIX shell (the native E2E job also runs on Windows).
-	if os.Getenv("AO_TASK_TEST_EXIT_HELPER") == "1" {
+	if os.Getenv("DELEGIENT_TASK_TEST_EXIT_HELPER") == "1" {
 		os.Exit(2)
 	}
 	helper := exec.Command(os.Args[0], "-test.run=^TestExitCodeKeepsOtherExitErrorsAtOne$")
-	helper.Env = append(os.Environ(), "AO_TASK_TEST_EXIT_HELPER=1")
+	helper.Env = append(os.Environ(), "DELEGIENT_TASK_TEST_EXIT_HELPER=1")
 	err := helper.Run()
 	var exitErr *exec.ExitError
 	if !errors.As(err, &exitErr) || exitErr.ExitCode() != 2 {
@@ -960,7 +960,7 @@ func TestTaskStartTerminalOrchestratorWithoutHistoryStaysUnconfirmed(t *testing.
 		d.mu.Unlock()
 		return 200, `{"session":{"id":"repo-orchestrator","harness":"claude-code","mode":"tui","provisionState":"ready","activity":{"state":"` + state + `"}}}`
 	})
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 
 	out, _, err := executeCLI(t, fakeClockDeps(), "task", "start", "fix calc", "--project", "repo", "--wait", "--timeout", "10s", "--json")
 	if got := ExitCode(err); got != 4 {
@@ -1682,7 +1682,7 @@ func TestTaskStartTerminalOrchestratorFastTaskIsDone(t *testing.T) {
 	d.set("GET /api/v1/sessions/repo-1/history", 200, `{"total":2,"offset":0,"turns":[
 		{"userRequest":"Reply OK","agentResponse":"OK","at":"`+fakeNowRFC3339(time.Second)+`"},
 		{"userRequest":"earlier work","agentResponse":"done earlier","at":"`+fakeNowRFC3339(-time.Hour)+`"}]}`)
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 
 	out, _, err := executeCLI(t, fakeClockDeps(), "task", "start", "Reply OK", "--project", "repo", "--wait", "--json")
 	if err != nil {

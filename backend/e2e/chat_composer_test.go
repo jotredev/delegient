@@ -112,8 +112,8 @@ func TestChatAttachmentIsStagedIntoTheWorktreeAndReadableByTheAgent(t *testing.T
 		t.Fatalf("staged %d paths, want 1: %+v", len(staged.Paths), staged.Paths)
 	}
 	path := staged.Paths[0]
-	if !strings.HasPrefix(path, ".ao/attachments/") || !strings.HasSuffix(path, ".png") {
-		t.Errorf("staged path = %q, want a .png under .ao/attachments/", path)
+	if !strings.HasPrefix(path, ".delegient/attachments/") || !strings.HasSuffix(path, ".png") {
+		t.Errorf("staged path = %q, want a .png under .delegient/attachments/", path)
 	}
 
 	// Names must not collide across messages: a chat session attaches repeatedly, and
@@ -149,7 +149,7 @@ func TestChatAttachmentIsStagedIntoTheWorktreeAndReadableByTheAgent(t *testing.T
 	}
 	d.mustCall("GET", "/sessions/"+session+"/workspace/files", http.StatusOK, nil, &files)
 	for _, file := range files.Files {
-		if strings.HasPrefix(file.Path, ".ao/attachments/") {
+		if strings.HasPrefix(file.Path, ".delegient/attachments/") {
 			t.Errorf("staged attachment %q shows up as a workspace change (%s)", file.Path, file.Status)
 		}
 	}

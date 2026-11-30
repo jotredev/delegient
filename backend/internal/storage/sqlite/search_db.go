@@ -50,10 +50,10 @@ const searchPragmas = "?_pragma=journal_mode(WAL)" +
 	"&_pragma=journal_size_limit(33554432)"
 
 // sessionSearchSwitch is the environment variable that turns session search
-// off. With AO_SESSION_SEARCH=off the daemon never opens search.db and search
+// off. With DELEGIENT_SESSION_SEARCH=off the daemon never opens search.db and search
 // answers "unavailable"; it is a support lever for a machine where the index
 // misbehaves, not a user preference.
-const sessionSearchSwitch = "AO_SESSION_SEARCH"
+const sessionSearchSwitch = "DELEGIENT_SESSION_SEARCH"
 
 var errSessionSearchOff = errors.New("session search is turned off (" + sessionSearchSwitch + "=off)")
 

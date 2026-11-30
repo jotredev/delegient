@@ -48,10 +48,10 @@ func computerUsePrompt(skillDir string) string {
 }
 
 // desktopOwnedDaemon reports whether the Orchestrator desktop app started this
-// daemon: its supervisor always sets AO_OWNER ("app" or "persistent"), and a
+// daemon: its supervisor always sets DELEGIENT_OWNER ("app" or "persistent"), and a
 // CLI-started daemon has none. Only then does macOS check Orchestrator for
 // what sessions run. A variable so tests can pick one.
-var desktopOwnedDaemon = func() bool { return os.Getenv("AO_OWNER") != "" }
+var desktopOwnedDaemon = func() bool { return os.Getenv("DELEGIENT_OWNER") != "" }
 
 // promptGOOS is the platform the daemon, and so every session it spawns, runs
 // on. A variable so tests can pick one.

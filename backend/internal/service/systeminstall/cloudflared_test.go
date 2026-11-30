@@ -75,7 +75,7 @@ func TestPlanCloudflaredWithoutAPinnedAssetUsesThePackageManager(t *testing.T) {
 
 func TestCloudflaredDownloadLandsAndReportsSuccess(t *testing.T) {
 	s, _ := newDownloadService("darwin", "arm64", func(download ports.ManagedBinaryDownload) (string, error) {
-		return "/Users/test/.ao/bin/" + download.Name, nil
+		return "/Users/test/.delegient/bin/" + download.Name, nil
 	})
 	succeeded := make(chan Target, 1)
 	s.SetOnSucceeded(func(target Target) { succeeded <- target })
@@ -89,7 +89,7 @@ func TestCloudflaredDownloadLandsAndReportsSuccess(t *testing.T) {
 	}
 	waitForStatus(t, s, TargetCloudflared, StatusSucceeded)
 	final, _ := s.Status(context.Background(), TargetCloudflared)
-	if final.ExpectedDestination != "/Users/test/.ao/bin/cloudflared" {
+	if final.ExpectedDestination != "/Users/test/.delegient/bin/cloudflared" {
 		t.Fatalf("ExpectedDestination = %q", final.ExpectedDestination)
 	}
 	select {
@@ -198,7 +198,7 @@ func TestCloudflaredDownloadRecoversFromATransientFailure(t *testing.T) {
 		if tries.Add(1) == 1 {
 			return "", errors.New("dial tcp: lookup github.com: no such host")
 		}
-		return "/Users/test/.ao/bin/cloudflared", nil
+		return "/Users/test/.delegient/bin/cloudflared", nil
 	})
 	s.downloadWaits = []time.Duration{time.Millisecond}
 	statusAtInstall := make(chan Status, 1)
@@ -225,7 +225,7 @@ func TestDownloadCloudflaredInBackgroundTriesAgainAfterAFailure(t *testing.T) {
 		if tries.Add(1) == 1 {
 			return "", errors.New("connection reset")
 		}
-		return "/Users/test/.ao/bin/cloudflared", nil
+		return "/Users/test/.delegient/bin/cloudflared", nil
 	})
 	s.DownloadCloudflaredInBackground(func() {})
 	waitForStatus(t, s, TargetCloudflared, StatusFailed)
@@ -249,7 +249,7 @@ func TestDownloadCloudflaredInBackgroundRunsOnce(t *testing.T) {
 	release := make(chan struct{})
 	s, calls := newDownloadService("darwin", "arm64", func(ports.ManagedBinaryDownload) (string, error) {
 		<-release
-		return "/Users/test/.ao/bin/cloudflared", nil
+		return "/Users/test/.delegient/bin/cloudflared", nil
 	})
 	installed := make(chan struct{}, 4)
 	onInstalled := func() { installed <- struct{}{} }
@@ -280,7 +280,7 @@ func TestDownloadCloudflaredInBackgroundRunsOnce(t *testing.T) {
 // only waits on it. When that install fails, the next ask still downloads.
 func TestDownloadCloudflaredInBackgroundAfterAFailedUserInstall(t *testing.T) {
 	s, calls := newDownloadService("darwin", "arm64", func(ports.ManagedBinaryDownload) (string, error) {
-		return "/Users/test/.ao/bin/cloudflared", nil
+		return "/Users/test/.delegient/bin/cloudflared", nil
 	}, "brew")
 	s.cloudflaredDownloadFailed.Store(true) // the user is offered brew
 	s.commands = testCommandRunner(func(ctx context.Context, _ []string) *exec.Cmd {

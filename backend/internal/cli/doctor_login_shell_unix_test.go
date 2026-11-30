@@ -124,7 +124,7 @@ func TestDoctorLoginShellReportsWhichAOItRuns(t *testing.T) {
 			wrappers := filepath.Join(dataDir, "runtime", "login-shell")
 			if gotName != "/bin/sh" || len(gotArgs) < len(head)+len(tail)+1 || !slices.Equal(gotArgs[:len(head)], head) ||
 				!slices.Equal(gotArgs[len(gotArgs)-len(tail)-1:len(gotArgs)-1], tail) ||
-				!slices.Contains(gotArgs, "AO_PATH_PIN="+pinned) || !slices.Contains(gotArgs, "ZDOTDIR="+wrappers) ||
+				!slices.Contains(gotArgs, "DELEGIENT_PATH_PIN="+pinned) || !slices.Contains(gotArgs, "ZDOTDIR="+wrappers) ||
 				!slices.Contains(gotArgs, "BASH_ENV="+filepath.Join(wrappers, "bash_env")) {
 				t.Fatalf("probe = %s %q, want /bin/sh %q <login-shell env> %q <answer file>", gotName, gotArgs, head, tail)
 			}

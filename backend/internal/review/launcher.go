@@ -46,12 +46,12 @@ var readinessOutputEscape = regexp.MustCompile(`\x1b(?:\[[\x30-\x3f]*[\x20-\x2f]
 const reviewerTaskMessagePrefix = "Read and follow the AO review task in `"
 
 // EnvRunFile points reviewer-local AO CLI calls at the live daemon run-file.
-const EnvRunFile = "AO_RUN_FILE"
+const EnvRunFile = "DELEGIENT_RUN_FILE"
 
 // EnvAOCommandWarning records why AO could not guarantee a reviewer-local `ao`
 // command. Review launch remains best-effort so provider reviews can still be
 // posted and later reconciled, but this makes the degraded path diagnosable.
-const EnvAOCommandWarning = "AO_REVIEW_AO_COMMAND_WARNING"
+const EnvAOCommandWarning = "DELEGIENT_REVIEW_DELEGIENT_COMMAND_WARNING"
 
 // Launcher spawns, re-notifies, and probes a reviewer over a worker's worktree.
 // It is the side of the engine that talks to the reviewer registry and runtime;
@@ -245,8 +245,8 @@ func WithExecutable(executable func() (string, error)) LauncherOption {
 }
 
 // WithRunFilePath pins reviewer-local AO CLI calls to this daemon's run-file.
-// This is intentionally separate from AO_DATA_DIR: the CLI discovers the live
-// daemon from AO_RUN_FILE, not from the durable data directory.
+// This is intentionally separate from DELEGIENT_DATA_DIR: the CLI discovers the live
+// daemon from DELEGIENT_RUN_FILE, not from the durable data directory.
 func WithRunFilePath(path string) LauncherOption {
 	return func(l *agentLauncher) {
 		l.runFile = path
@@ -1150,9 +1150,9 @@ func outputContainsAny(output string, patterns []string) bool {
 func (l *agentLauncher) runtimeEnv(ctx context.Context, spec LaunchSpec, argv []string, base, endpointEnv map[string]string) map[string]string {
 	env := agentlaunch.MergeEnv(spec.ProjectEnv, base)
 	delete(env, sessionmanager.EnvSessionID)
-	env["AO_REVIEW_SESSION_ID"] = spec.ReviewSessionID
-	env["AO_REVIEW_WORKER_SESSION_ID"] = string(spec.WorkerID)
-	env["AO_REVIEW_HARNESS"] = string(spec.Harness)
+	env["DELEGIENT_REVIEW_SESSION_ID"] = spec.ReviewSessionID
+	env["DELEGIENT_REVIEW_WORKER_SESSION_ID"] = string(spec.WorkerID)
+	env["DELEGIENT_REVIEW_HARNESS"] = string(spec.Harness)
 	if strings.TrimSpace(spec.LaunchID) != "" {
 		env[sessionmanager.EnvRuntimeLaunchID] = spec.LaunchID
 	}

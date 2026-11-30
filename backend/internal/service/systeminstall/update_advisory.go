@@ -44,7 +44,7 @@ const (
 	// UpdateReasonLookupFailed means the latest-version lookup failed.
 	UpdateReasonLookupFailed UpdateUnknownReason = "lookup_failed"
 	// UpdateReasonDisabled means update checks are turned off
-	// (AO_HARNESS_UPDATE_CHECKS=off).
+	// (DELEGIENT_HARNESS_UPDATE_CHECKS=off).
 	UpdateReasonDisabled UpdateUnknownReason = "disabled"
 	// UpdateReasonBuildUnordered means both releases share a version but
 	// carry different build identifiers that have no defined order.

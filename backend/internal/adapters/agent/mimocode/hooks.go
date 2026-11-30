@@ -21,7 +21,7 @@ const (
 	mimoHookFileName    = "ao-activity.ts"
 	mimoHookSentinel    = "agent-orchestrator: managed mimo-code activity hook"
 	mimoAgentSentinel   = "agent-orchestrator: managed mimo-code agent"
-	mimoSkillMarkerFile = ".using-ao.ao-managed"
+	mimoSkillMarkerFile = ".using-ao.delegient-managed"
 	mimoSkillSentinel   = "agent-orchestrator: managed mimo-code using-ao skill"
 )
 

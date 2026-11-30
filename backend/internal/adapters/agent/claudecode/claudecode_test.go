@@ -933,7 +933,7 @@ func TestEnsureWorkspaceTrustedCreatesEntry(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	work := "/Users/me/.ao/worktrees/01ABC"
+	work := "/Users/me/.delegient/worktrees/01ABC"
 	if err := ensureWorkspaceTrusted(cfgPath, work); err != nil {
 		t.Fatalf("ensureWorkspaceTrusted: %v", err)
 	}
@@ -964,8 +964,8 @@ func TestEnsureWorkspaceTrustedNormalizesWindowsProjectKey(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	const workspacePath = `D:\dev\agent-orchestrator\.ao\worktrees\demo\worker-1`
-	const wantKey = `D:/dev/agent-orchestrator/.ao/worktrees/demo/worker-1`
+	const workspacePath = `D:\dev\agent-orchestrator\.delegient\worktrees\demo\worker-1`
+	const wantKey = `D:/dev/agent-orchestrator/.delegient/worktrees/demo/worker-1`
 	if err := ensureWorkspaceTrustedForOS(cfgPath, workspacePath, "windows"); err != nil {
 		t.Fatalf("ensureWorkspaceTrustedForOS: %v", err)
 	}

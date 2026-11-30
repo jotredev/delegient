@@ -81,8 +81,8 @@ func validateOMPNativeSessionID(value string) (string, error) {
 // ompSessionDir encodes the folder OMP derives from a working directory, so AO
 // can place an imported transcript where OMP will look when launched in the AO
 // worktree. The folder is built from the RESOLVED path. A path under $HOME has the home
-// prefix stripped and each "/" turned into "-" (e.g. ~/.ao/data/wt/x =>
-// "-.ao-data-wt-x"); any other path is wrapped, "--" + path without its leading
+// prefix stripped and each "/" turned into "-" (e.g. ~/.delegient/data/wt/x =>
+// "-.delegient-data-wt-x"); any other path is wrapped, "--" + path without its leading
 // "/" and "/"->"-" + "--" (e.g. /private/tmp/a/b => "--private-tmp-a-b--").
 // Dots and other characters are preserved. Callers pass the real user home; both
 // paths are symlink-resolved (AO worktrees live under $HOME, so the home-relative

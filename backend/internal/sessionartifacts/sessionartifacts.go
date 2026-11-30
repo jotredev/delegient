@@ -268,7 +268,7 @@ func RelPath(dir, reference string) (string, bool) {
 // relUnder is target relative to dir, both clean and absolute, or ".." when
 // target is not under dir. When the plain comparison fails it compares again
 // with symlinks resolved in dir and in target's parent (macOS /var is
-// /private/var, and ~/.ao can be a link), and with letter case ignored where
+// /private/var, and ~/.delegient can be a link), and with letter case ignored where
 // the file system ignores it. Target's own last element is never resolved, so
 // a symlink artifact is still refused as one.
 func relUnder(dir, target string, foldCase bool) string {

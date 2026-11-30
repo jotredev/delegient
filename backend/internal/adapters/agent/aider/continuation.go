@@ -19,7 +19,7 @@ import (
 
 const (
 	aiderHistoryFile   = ".aider.chat.history.md"
-	aiderHistoryMarker = ".aider.chat.history.md.ao-import"
+	aiderHistoryMarker = ".aider.chat.history.md.delegient-import"
 	aiderHistoryLimit  = 16 << 20
 )
 

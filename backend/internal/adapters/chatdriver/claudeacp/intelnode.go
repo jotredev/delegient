@@ -30,7 +30,7 @@ import (
 // The signing fix belongs in the release pipeline, but users must not be
 // stranded until a fixed build reaches them. On darwin/amd64 the daemon
 // therefore smoke-tests the bundled Node once; if it shows that crash, it
-// copies the binary under the AO data dir, ad-hoc re-signs the copy with the
+// copies the binary under the Delegient data directory, ad-hoc re-signs the copy with the
 // entitlements it needs, and launches the adapter with the copy. The app
 // bundle itself is never modified, so its signature stays intact.
 
@@ -277,18 +277,18 @@ func defaultCodesignNode(ctx context.Context, node, entitlements string) error {
 }
 
 // defaultJITRepairRoot keeps the re-signed copy under AO's data dir
-// (AO_DATA_DIR, default ~/.ao/data), never an OS app-data location.
+// (DELEGIENT_DATA_DIR, default ~/.delegient/data), never an OS app-data location.
 func defaultJITRepairRoot() (string, error) {
-	if dir := strings.TrimSpace(os.Getenv("AO_DATA_DIR")); dir != "" {
+	if dir := strings.TrimSpace(os.Getenv("DELEGIENT_DATA_DIR")); dir != "" {
 		abs, err := filepath.Abs(dir)
 		if err != nil {
-			return "", fmt.Errorf("resolve AO_DATA_DIR: %w", err)
+			return "", fmt.Errorf("resolve DELEGIENT_DATA_DIR: %w", err)
 		}
 		return filepath.Join(abs, "acp-runtime", "node-jit"), nil
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return "", fmt.Errorf("resolve Orchestrator data dir: %w", err)
+		return "", fmt.Errorf("resolve Delegient data directory: %w", err)
 	}
-	return filepath.Join(home, ".ao", "data", "acp-runtime", "node-jit"), nil
+	return filepath.Join(home, ".delegient", "data", "acp-runtime", "node-jit"), nil
 }

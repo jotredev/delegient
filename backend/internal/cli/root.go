@@ -349,7 +349,7 @@ func cliInvocationActorType(cmd *cobra.Command) string {
 	if strings.TrimSpace(cmd.CommandPath()) == "ao hooks" {
 		return "agent"
 	}
-	if sessionIDPattern.MatchString(strings.TrimSpace(os.Getenv("AO_SESSION_ID"))) {
+	if sessionIDPattern.MatchString(strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))) {
 		return "agent"
 	}
 	return "user"

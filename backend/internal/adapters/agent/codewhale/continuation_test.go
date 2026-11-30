@@ -65,7 +65,7 @@ func TestOrdinaryCodeWhaleRestoreDoesNotUseImportEligibility(t *testing.T) {
 			if err := runfile.Write(runPath, runfile.Info{PID: 42, Port: 43123, StartedAt: time.Now()}); err != nil {
 				t.Fatal(err)
 			}
-			env := map[string]string{codewhaleHomeEnv: root, "AO_RUNTIME_LAUNCH_ID": "ordinary", "AO_RUN_FILE": runPath}
+			env := map[string]string{codewhaleHomeEnv: root, "DELEGIENT_RUNTIME_LAUNCH_ID": "ordinary", "DELEGIENT_RUN_FILE": runPath}
 			p := &Plugin{resolvedBinary: "/opt/codewhale"}
 			cfg := ports.WorkspaceHookConfig{DataDir: dataDir, SessionID: "ordinary-ao", WorkspacePath: workspace, NativeSessionID: restoreTestID, Env: env}
 			if err := p.PrepareRuntimeLaunch(t.Context(), cfg); err != nil {
@@ -371,7 +371,7 @@ func TestNativeRestoreLocatorSelectsExactConversationInSharedRuntime(t *testing.
 	if err := runfile.Write(runPath, runfile.Info{PID: 42, Port: 43123, StartedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{codewhaleHomeEnv: root, "AO_RUNTIME_LAUNCH_ID": "selected-launch", "AO_RUN_FILE": runPath}
+	env := map[string]string{codewhaleHomeEnv: root, "DELEGIENT_RUNTIME_LAUNCH_ID": "selected-launch", "DELEGIENT_RUN_FILE": runPath}
 	p := &Plugin{resolvedBinary: "/synthetic/codewhale"}
 	if _, err := os.Stat(filepath.Dir(nativeSessionLocatorPath(dataDir, "ao-selected", "selected-launch"))); !os.IsNotExist(err) {
 		t.Fatalf("new launch locator directory already exists: %v", err)
@@ -405,7 +405,7 @@ func TestLegacyNonImportedRestorePreparesNewRuntime(t *testing.T) {
 	if err := runfile.Write(runPath, runfile.Info{PID: 42, Port: 43123, StartedAt: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{codewhaleHomeEnv: root, "AO_RUNTIME_LAUNCH_ID": "legacy-launch", "AO_RUN_FILE": runPath}
+	env := map[string]string{codewhaleHomeEnv: root, "DELEGIENT_RUNTIME_LAUNCH_ID": "legacy-launch", "DELEGIENT_RUN_FILE": runPath}
 	p := &Plugin{resolvedBinary: "/opt/codewhale"}
 	if err := p.PrepareRuntimeLaunch(ctx, ports.WorkspaceHookConfig{DataDir: dataDir, SessionID: "legacy-ao", WorkspacePath: workspace, NativeSessionID: restoreTestID, Env: env}); err != nil {
 		t.Fatal(err)

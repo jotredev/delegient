@@ -68,7 +68,7 @@ func (rr *recordingReaper) reap(_ context.Context, pids []int, grace time.Durati
 
 func newTestRuntime(chunkSize int) (*Runtime, *fakeRunner) {
 	fr := &fakeRunner{}
-	// Launch environment files go to a scratch directory, never ~/.ao: the
+	// Launch environment files go to a scratch directory, never ~/.delegient: the
 	// fake runner starts no shell to read and delete them.
 	r := New(Options{Binary: "tmux-test", Timeout: time.Second, Shell: "/bin/sh", ChunkSize: chunkSize, EnvDir: filepath.Join(os.TempDir(), "ao-tmux-test-env")})
 	r.runner = fr
@@ -109,7 +109,7 @@ func TestNewPicksUpShellFromEnv(t *testing.T) {
 }
 
 func TestNewPrefersBundledTmuxFromEnv(t *testing.T) {
-	t.Setenv("AO_TMUX_BINARY", "/opt/ao/resources/tmux/bin/tmux")
+	t.Setenv("DELEGIENT_TMUX_BINARY", "/opt/ao/resources/tmux/bin/tmux")
 	r := New(Options{})
 	if got := r.binary; got != "/opt/ao/resources/tmux/bin/tmux" {
 		t.Fatalf("binary = %q, want bundled tmux", got)
@@ -117,7 +117,7 @@ func TestNewPrefersBundledTmuxFromEnv(t *testing.T) {
 }
 
 func TestNewExplicitBinaryOverridesBundledTmuxEnv(t *testing.T) {
-	t.Setenv("AO_TMUX_BINARY", "/opt/ao/resources/tmux/bin/tmux")
+	t.Setenv("DELEGIENT_TMUX_BINARY", "/opt/ao/resources/tmux/bin/tmux")
 	r := New(Options{Binary: "tmux-test"})
 	if got := r.binary; got != "tmux-test" {
 		t.Fatalf("binary = %q, want explicit option", got)
@@ -125,7 +125,7 @@ func TestNewExplicitBinaryOverridesBundledTmuxEnv(t *testing.T) {
 }
 
 func TestNewUsesAppOwnedTmuxSocketFromEnv(t *testing.T) {
-	t.Setenv("AO_TMUX_SOCKET_NAME", "ao")
+	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "ao")
 	r := New(Options{Binary: "tmux-test"})
 	fr := &fakeRunner{}
 	r.runner = fr
@@ -149,8 +149,8 @@ func TestNewUsesSystemTmuxForLegacyDefaultSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", binDir)
-	t.Setenv("AO_TMUX_BINARY", bundledTmux)
-	t.Setenv("AO_TMUX_SOCKET_NAME", "ao")
+	t.Setenv("DELEGIENT_TMUX_BINARY", bundledTmux)
+	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "ao")
 
 	r := New(Options{})
 	if got := r.binary; got != bundledTmux {
@@ -167,8 +167,8 @@ func TestNewLeavesLegacyTmuxUnavailableWithoutSystemTmux(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", t.TempDir())
-	t.Setenv("AO_TMUX_BINARY", bundledTmux)
-	t.Setenv("AO_TMUX_SOCKET_NAME", "ao")
+	t.Setenv("DELEGIENT_TMUX_BINARY", bundledTmux)
+	t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "ao")
 
 	r := New(Options{})
 	if got := r.legacyBinary; got != "" {
@@ -466,7 +466,7 @@ func TestCreateIssuesNewSessionAndStatusOff(t *testing.T) {
 		SessionID:     "sess-1",
 		WorkspacePath: "/tmp/ws",
 		Argv:          []string{"echo", "hi"},
-		Env:           map[string]string{"AO_SESSION_ID": "sess-1"},
+		Env:           map[string]string{"DELEGIENT_SESSION_ID": "sess-1"},
 	})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -631,10 +631,10 @@ func TestCreateLaunchCommandExportsEnvVars(t *testing.T) {
 		WorkspacePath: "/tmp/ws",
 		Argv:          []string{"myagent"},
 		Env: map[string]string{
-			"AO_SESSION_ID": "sess-1",
-			"COLORTERM":     "ansi",
-			"ODD":           "can't",
-			"PATH":          "/custom/bin:/usr/bin",
+			"DELEGIENT_SESSION_ID": "sess-1",
+			"COLORTERM":            "ansi",
+			"ODD":                  "can't",
+			"PATH":                 "/custom/bin:/usr/bin",
 		},
 	})
 	if err != nil {
@@ -647,7 +647,7 @@ func TestCreateLaunchCommandExportsEnvVars(t *testing.T) {
 	}
 	script := readLaunchEnv(t, launchCmd)
 	for _, want := range []string{
-		"export AO_SESSION_ID='sess-1'\n",
+		"export DELEGIENT_SESSION_ID='sess-1'\n",
 		"export COLORTERM='truecolor'\n",
 		"export ODD='can'\\''t'\n",
 		"export PATH='/custom/bin:/usr/bin'\n",
@@ -705,7 +705,7 @@ func TestLaunchKeepsEnvironmentValuesOutOfTmuxArgv(t *testing.T) {
 		SessionID:     "sess-1",
 		WorkspacePath: "/tmp/ws",
 		Argv:          []string{"myagent"},
-		Env:           map[string]string{"AO_SESSION_ID": "sess-1", "OPENAI_API_KEY": secret},
+		Env:           map[string]string{"DELEGIENT_SESSION_ID": "sess-1", "OPENAI_API_KEY": secret},
 	}
 	assertNoSecret := func(t *testing.T, fr *fakeRunner) string {
 		t.Helper()
@@ -982,7 +982,7 @@ func TestRestartRespawnsExistingPaneAndPreservesHandle(t *testing.T) {
 		SessionID:     "sess-1",
 		WorkspacePath: "/tmp/ws",
 		Argv:          []string{"codex", "resume", "native-1"},
-		Env:           map[string]string{"AO_SESSION_ID": "sess-1"},
+		Env:           map[string]string{"DELEGIENT_SESSION_ID": "sess-1"},
 	}
 
 	got, err := r.Restart(context.Background(), handle, cfg)
@@ -1909,7 +1909,7 @@ func (r *partialCreateFailureRunner) Run(_ context.Context, _ []string, _ string
 }
 
 func TestPartialCreateCleanupFailureExposesRuntimeEffectEvidence(t *testing.T) {
-	r := New(Options{Binary: "tmux-test", Shell: "/bin/sh", Timeout: time.Second})
+	r := New(Options{Binary: "tmux-test", Shell: "/bin/sh", Timeout: time.Second, EnvDir: t.TempDir()})
 	r.runner = &partialCreateFailureRunner{}
 	r.reapSessions = (&recordingReaper{}).reap
 

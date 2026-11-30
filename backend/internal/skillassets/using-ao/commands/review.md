@@ -4,7 +4,7 @@ Manage Orchestrator's native code reviewer for a worker's PR.
 
 Orchestrator's reviewer is an isolated reviewer agent for implementation PRs owned by a
 worker. To review that worker's PR, use `ao review trigger`. Inside a worker,
-the review commands default to the calling session (`AO_SESSION_ID`), so
+the review commands default to the calling session (`DELEGIENT_SESSION_ID`), so
 `ao review trigger` reviews your own implementation PR. An orchestrator passes
 the implementation worker's session id.
 

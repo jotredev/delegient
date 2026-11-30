@@ -417,7 +417,7 @@ func (m *Manager) launchChatController(ctx context.Context, in chatSpawn) (domai
 // on, read like the system prompt when the chat starts or restores. Chat
 // Service keeps it for every later start and resume of the session (edit,
 // rollback, fork). Its env holds only what the CLI needs to reach this daemon
-// for this session, never a credential such as AO_BROWSER_CAPABILITY.
+// for this session, never a credential such as DELEGIENT_BROWSER_CAPABILITY.
 func (m *Manager) aoMCPServers(ctx context.Context, harness domain.AgentHarness, env map[string]string) []ports.ChatMCPServerConfig {
 	if harness == domain.HarnessUnreal {
 		// Its harness takes no tool servers; the agent uses `ao render`.
@@ -429,7 +429,7 @@ func (m *Manager) aoMCPServers(ctx context.Context, harness domain.AgentHarness,
 			"executable", executable, "error", err)
 		return nil
 	}
-	// AO_DATA_DIR too: a harness may start the server with exactly this env, and
+	// DELEGIENT_DATA_DIR too: a harness may start the server with exactly this env, and
 	// without it config.Load needs $HOME to find the data dir.
 	serverEnv := make(map[string]string, 4)
 	for _, key := range []string{EnvSessionID, EnvRunFile, EnvDataDir} {

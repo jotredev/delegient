@@ -12,7 +12,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/pkg/agentcreds"
 )
 
-// AO keeps two Claude setup-tokens under the AO data dir, never the user's
+// AO keeps two Claude setup-tokens under the Delegient data directory, never the user's
 // ~/.claude, and they differ in how strongly the user chose them:
 //
 //   - LocalOAuthTokenPath holds the token the user picked as their login in AO's

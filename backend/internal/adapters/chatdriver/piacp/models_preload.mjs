@@ -1,13 +1,13 @@
 // AO preloads this into pi-acp and its daemon (BUN_OPTIONS=--preload). pi-acp's
 // bundled Pi predates the models providers serve now; this hands the models a
 // newer Pi lists in <agent dir>/models-store.json to it as custom models
-// (written to AO_PI_MODELS_JSON) and hides built-ins of a provider the store
+// (written to DELEGIENT_PI_MODELS_JSON) and hides built-ins of a provider the store
 // no longer lists. Pi's own files are only read; any failure changes nothing.
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
-const out = process.env.AO_PI_MODELS_JSON;
-const entry = process.env.AO_PI_ACP_ENTRY;
+const out = process.env.DELEGIENT_PI_MODELS_JSON;
+const entry = process.env.DELEGIENT_PI_ACP_ENTRY;
 // Only pi-acp and its daemon take the preload. The commands Pi runs for the
 // agent get the user's own BUN_OPTIONS back, and a bun inheriting it anyway
 // (an older daemon's child) skips it.
@@ -19,9 +19,9 @@ const own = process.argv[1] && entry && (() => {
 	}
 })();
 if (own && process.argv.includes("--daemon")) {
-	if (process.env.AO_PI_BUN_OPTIONS) process.env.BUN_OPTIONS = process.env.AO_PI_BUN_OPTIONS;
+	if (process.env.DELEGIENT_PI_BUN_OPTIONS) process.env.BUN_OPTIONS = process.env.DELEGIENT_PI_BUN_OPTIONS;
 	else delete process.env.BUN_OPTIONS;
-	for (const name of ["AO_PI_BUN_OPTIONS", "AO_PI_ACP_ENTRY", "AO_PI_MODELS_JSON"]) delete process.env[name];
+	for (const name of ["DELEGIENT_PI_BUN_OPTIONS", "DELEGIENT_PI_ACP_ENTRY", "DELEGIENT_PI_MODELS_JSON"]) delete process.env[name];
 }
 const warn = (error) => console.error("ao: pi-acp models preload:", error instanceof Error ? error.message : error);
 

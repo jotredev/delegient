@@ -1,5 +1,5 @@
 // Package skillassets embeds the using-ao skill (the ao CLI catalog) and the
-// bug-triage skill, and installs both into the AO data dir at daemon boot. Worker sessions run in a
+// bug-triage skill, and installs both into the Delegient data directory at daemon boot. Worker sessions run in a
 // worktree of whatever project they were spawned in, so a repo-relative
 // skills/ path only resolves when that project happens to be the AO repo
 // itself. Installing under the data dir gives every session, in any project, a

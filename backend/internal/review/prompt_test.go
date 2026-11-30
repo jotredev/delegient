@@ -29,8 +29,8 @@ func TestReviewTextsIncludesMultiPRQueue(t *testing.T) {
 		"* 2. https://github.com/o/r/pull/2 (head commit sha2, run run-2)",
 		"Do these steps in order for each PR",
 		"skip it without retrying and continue with the next queued PR",
-		"gh api --method POST repos/{owner}/{repo}/pulls/{number}/reviews --input - --jq '.id' <<'AO_REVIEW_EOF'\n{",
-		"ao review submit --session mer-1 --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> --body - <<'AO_REVIEW_EOF'\n<your full review markdown>\nAO_REVIEW_EOF\n",
+		"gh api --method POST repos/{owner}/{repo}/pulls/{number}/reviews --input - --jq '.id' <<'DELEGIENT_REVIEW_EOF'\n{",
+		"ao review submit --session mer-1 --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> --body - <<'DELEGIENT_REVIEW_EOF'\n<your full review markdown>\nDELEGIENT_REVIEW_EOF\n",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt missing %q:\n%s", want, prompt)
@@ -73,8 +73,8 @@ func TestReviewPromptSubmitsThroughHeredocWithBoundedFallback(t *testing.T) {
 	prompt, _ := reviewTexts(launchSpec())
 	for _, want := range []string{
 		"Do not shell-escape anything inside it",
-		"Put the closing AO_REVIEW_EOF alone on its own line with no indentation",
-		"never write a line that is exactly AO_REVIEW_EOF inside the review text",
+		"Put the closing DELEGIENT_REVIEW_EOF alone on its own line with no indentation",
+		"never write a line that is exactly DELEGIENT_REVIEW_EOF inside the review text",
 		"cannot create a temp file for the here document",
 		"`printf '%s' '<the same text>' | <the same command without the heredoc>`",
 		"replace every single quote in the text with '\\''",

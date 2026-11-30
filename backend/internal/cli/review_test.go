@@ -47,8 +47,8 @@ func aliveDeps() Deps { return Deps{ProcessAlive: func(int) bool { return true }
 func setReviewEnv(t *testing.T) testConfig {
 	t.Helper()
 	cfg := setConfigEnv(t)
-	t.Setenv("AO_SESSION_ID", "")
-	t.Setenv("AO_REVIEW_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
+	t.Setenv("DELEGIENT_REVIEW_SESSION_ID", "")
 	return cfg
 }
 
@@ -672,7 +672,7 @@ func TestReviewActionCommandNames(t *testing.T) {
 
 func TestReviewTriggerDefaultsToCallingSessionAsAgent(t *testing.T) {
 	cfg := setReviewEnv(t)
-	t.Setenv("AO_SESSION_ID", "mer-9")
+	t.Setenv("DELEGIENT_SESSION_ID", "mer-9")
 	srv, capture := reviewServer(t, http.StatusCreated, `{"created":true,"autoInjectEnabled":true,"reviews":[{"prUrl":"https://github.com/acme/app/pull/4","prNumber":4,"status":"running","latestRun":{"id":"run-4","harness":"codex","prUrl":"https://github.com/acme/app/pull/4","targetSha":"0123456789abcdef","status":"running"}}]}`)
 	writeRunFileFor(t, cfg, srv)
 
@@ -735,7 +735,7 @@ func TestReviewTriggerForwardsReviewerAndPolicyFlags(t *testing.T) {
 
 func TestReviewTriggerRefusesInsideReviewer(t *testing.T) {
 	cfg := setReviewEnv(t)
-	t.Setenv("AO_REVIEW_SESSION_ID", "review-1")
+	t.Setenv("DELEGIENT_REVIEW_SESSION_ID", "review-1")
 	srv, capture := reviewServer(t, http.StatusCreated, `{"created":true}`)
 	writeRunFileFor(t, cfg, srv)
 
@@ -769,7 +769,7 @@ func TestReviewTriggerSurfacesAlreadyReviewedConflict(t *testing.T) {
 
 func TestReviewListDefaultsToCallingSession(t *testing.T) {
 	cfg := setReviewEnv(t)
-	t.Setenv("AO_SESSION_ID", "mer-3")
+	t.Setenv("DELEGIENT_SESSION_ID", "mer-3")
 	srv, capture := reviewServer(t, http.StatusOK, `{"reviews":[]}`)
 	writeRunFileFor(t, cfg, srv)
 

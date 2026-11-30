@@ -22,7 +22,7 @@ import (
 // Release builds stamp the desktop's VITE_WORKOS_CLIENT_ID here (see
 // frontend/scripts/build-daemon.mjs) so the CLI signs in to the same WorkOS
 // environment, and so the same AO account, as the desktop it ships with.
-// AO_WORKOS_CLIENT_ID overrides it at run time.
+// DELEGIENT_WORKOS_CLIENT_ID overrides it at run time.
 var defaultWorkOSClientID = "client_01KZ3VRKC374HS91XGRDPT3671"
 
 // workOSAPIBase is a variable so tests can point it at a fake.
@@ -264,7 +264,7 @@ func (c *commandContext) waitForTunnelAddress(ctx context.Context, fixed bool) (
 // signInWithDeviceCode runs WorkOS's device authorization flow: the user
 // approves the printed code on any signed-in browser or phone.
 func (c *commandContext) signInWithDeviceCode(ctx context.Context, out io.Writer, showQR bool) (workOSDeviceSession, error) {
-	clientID := strings.TrimSpace(os.Getenv("AO_WORKOS_CLIENT_ID"))
+	clientID := strings.TrimSpace(os.Getenv("DELEGIENT_WORKOS_CLIENT_ID"))
 	if clientID == "" {
 		clientID = defaultWorkOSClientID
 	}

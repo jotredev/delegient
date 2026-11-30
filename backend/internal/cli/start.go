@@ -34,11 +34,11 @@ var releaseRepo = "Untrivial-ai/agent-orchestrator"
 // (spaced, per frontend/forge.config.ts).
 const appBundleName = "Agent Orchestrator.app"
 
-// appStateFileName is the marker the desktop app writes under ~/.ao on every
+// appStateFileName is the marker the desktop app writes under ~/.delegient on every
 // launch (spec §5). `ao start` is a read-only consumer of it.
 const appStateFileName = "app-state.json"
 
-// appState mirrors the app-written ~/.ao/app-state.json marker (spec §5). Only
+// appState mirrors the app-written ~/.delegient/app-state.json marker (spec §5). Only
 // the desktop app writes it; `ao start` reads it as a fast-path hint and never
 // trusts appPath without stat-ing it (invariant 2).
 type appState struct {
@@ -174,7 +174,7 @@ func darwinApplicationsBundle() string {
 // tests can point the scan at a temp bundle instead of real system paths.
 var appScanLocations = knownAppLocations
 
-// markerAppPath reads ~/.ao/app-state.json and returns its recorded appPath, or
+// markerAppPath reads ~/.delegient/app-state.json and returns its recorded appPath, or
 // "" if the marker is missing/unreadable. It does not stat the path; callers do.
 func (c *commandContext) markerAppPath() string {
 	dir, err := aoStateDir()
@@ -192,14 +192,14 @@ func (c *commandContext) markerAppPath() string {
 	return st.AppPath
 }
 
-// aoStateDir resolves the canonical ~/.ao home, honoring AO_DATA_DIR exactly as
-// the daemon's config does (the marker lives beside running.json under ~/.ao).
+// aoStateDir resolves the canonical ~/.delegient home, honoring DELEGIENT_DATA_DIR exactly as
+// the daemon's config does (the marker lives beside running.json under ~/.delegient).
 func aoStateDir() (string, error) {
 	cfg, err := config.Load()
 	if err != nil {
 		return "", err
 	}
-	// running.json lives directly under ~/.ao; the marker sits beside it.
+	// running.json lives directly under ~/.delegient; the marker sits beside it.
 	return filepath.Dir(cfg.RunFilePath), nil
 }
 
@@ -259,7 +259,7 @@ const linuxDesktopEntryName = "agent-orchestrator-ao-app.desktop"
 func linuxApplicationsDir() (string, error) {
 	// A URL-scheme handler is OS integration metadata, not AO runtime state.
 	// freedesktop.org requires desktop entries under XDG_DATA_HOME; keeping the
-	// executable and all mutable AO data under ~/.ao is unchanged.
+	// executable and all mutable AO data under ~/.delegient is unchanged.
 	if dataHome := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(dataHome) {
 		return filepath.Join(dataHome, "applications"), nil
 	}
@@ -382,7 +382,7 @@ func (c *commandContext) fetchApp(ctx context.Context, w io.Writer) (string, err
 }
 
 // fetchAppDarwin downloads the latest macOS release zip and unpacks it into a
-// staging dir under ~/.ao/staging, returning the .app bundle path (spec §6.3).
+// staging dir under ~/.delegient/staging, returning the .app bundle path (spec §6.3).
 func (c *commandContext) fetchAppDarwin(ctx context.Context, w io.Writer) (string, error) {
 	asset, err := assetName()
 	if err != nil {
@@ -477,7 +477,7 @@ func (c *commandContext) fetchAppWindows(ctx context.Context, w io.Writer) (stri
 }
 
 // fetchAppLinux downloads the self-contained AppImage to a stable path under
-// ~/.ao, makes it executable, and returns it. runStart separately installs the
+// ~/.delegient, makes it executable, and returns it. runStart separately installs the
 // freedesktop URL handler on every launch, including for an existing AppImage.
 func (c *commandContext) fetchAppLinux(ctx context.Context, w io.Writer) (string, error) {
 	asset, err := assetName()

@@ -82,7 +82,7 @@ func pinDirectory(exe, dataDir string) (string, error) {
 		}
 		return shimDir, nil
 	}
-	temp, err := os.CreateTemp(shimDir, ".ao-*")
+	temp, err := os.CreateTemp(shimDir, ".delegient-*")
 	if err != nil {
 		return "", err
 	}
@@ -124,7 +124,7 @@ func ensureWindowsAOExecutableWithLink(shimDir, executable string, link func(str
 	} else if targetErr == nil && targetInfo.Size() == sourceInfo.Size() && targetInfo.ModTime().Equal(sourceInfo.ModTime()) {
 		return nil
 	}
-	temp, err := os.CreateTemp(shimDir, ".ao-exe-*")
+	temp, err := os.CreateTemp(shimDir, ".delegient-exe-*")
 	if err != nil {
 		return fmt.Errorf("create Orchestrator executable shim: %w", err)
 	}

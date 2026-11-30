@@ -40,10 +40,10 @@ func TestProjectEnvMergeAndRedaction(t *testing.T) {
 
 func TestMergeEnvReservesAONamespace(t *testing.T) {
 	merged := MergeEnv(
-		map[string]string{"AO_SESSION_ID": "spoof", "ao_worktree_path": "spoof", "PROJECT_TOKEN": "safe"},
-		map[string]string{"AO_SESSION_ID": "session-1"},
+		map[string]string{"DELEGIENT_SESSION_ID": "spoof", "delegient_worktree_path": "spoof", "PROJECT_TOKEN": "safe"},
+		map[string]string{"DELEGIENT_SESSION_ID": "session-1"},
 	)
-	if merged["AO_SESSION_ID"] != "session-1" || merged["ao_worktree_path"] != "" {
+	if merged["DELEGIENT_SESSION_ID"] != "session-1" || merged["delegient_worktree_path"] != "" {
 		t.Fatalf("project AO markers survived merge: %#v", merged)
 	}
 	if merged["PROJECT_TOKEN"] != "safe" {
@@ -56,7 +56,7 @@ func TestSharedInstallKeepsAgentNodeAndCanonicalAO(t *testing.T) {
 		t.Skip("POSIX shebang selection; Windows has a separate command test")
 	}
 	stateDir := t.TempDir()
-	t.Setenv("AO_DATA_DIR", "data")
+	t.Setenv("DELEGIENT_DATA_DIR", "data")
 	shared, agent := filepath.Join(t.TempDir(), "shared install's bin"), t.TempDir()
 	if err := os.MkdirAll(shared, 0o700); err != nil {
 		t.Fatal(err)
@@ -148,7 +148,7 @@ func TestProcessEnvForLaunchBinaryAddsNodeForNPMLauncher(t *testing.T) {
 	daemonPATH := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", daemonPATH)
-	t.Setenv("AO_TEST_KEEP", "kept")
+	t.Setenv("DELEGIENT_TEST_KEEP", "kept")
 
 	env := ProcessEnvForLaunchBinary(context.Background(), launcher)
 
@@ -158,7 +158,7 @@ func TestProcessEnvForLaunchBinaryAddsNodeForNPMLauncher(t *testing.T) {
 		if value, ok := strings.CutPrefix(entry, "PATH="); ok {
 			paths = append(paths, value)
 		}
-		kept = kept || entry == "AO_TEST_KEEP=kept"
+		kept = kept || entry == "DELEGIENT_TEST_KEEP=kept"
 	}
 	want := strings.Join([]string{filepath.Dir(launcher), nodeDir, daemonPATH}, string(os.PathListSeparator))
 	if len(paths) != 1 || paths[0] != want {

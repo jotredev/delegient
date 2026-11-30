@@ -187,7 +187,7 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 			req := spawnRequest{
 				ProjectID:           opts.project,
 				IssueID:             opts.issue,
-				ParentSessionID:     strings.TrimSpace(os.Getenv("AO_SESSION_ID")),
+				ParentSessionID:     strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")),
 				TrackerProvider:     opts.trackerProvider,
 				Kind:                opts.kind,
 				Harness:             opts.harness,
@@ -271,7 +271,7 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 		}
 		return pflag.NormalizedName(name)
 	})
-	f.StringVar(&opts.project, "project", "", "Project id to spawn the session in (default: AO_PROJECT_ID or the current registered repo)")
+	f.StringVar(&opts.project, "project", "", "Project id to spawn the session in (default: DELEGIENT_PROJECT_ID or the current registered repo)")
 	f.BoolVar(&opts.standalone, "standalone", false, "Spawn a projectless worker in an Orchestrator-managed plain directory (requires --agent)")
 	f.StringVar(&opts.harness, "harness", "", "Agent harness / --agent: claude-code, codex, aider, opencode, opencode-v2, grok, droid, amp, agy, crush, cursor, qwen, gemini, copilot, goose, auggie, continue, devin, cline, kimi, muse, kiro, kilocode, vibe, pi, kimchi, prime-agent, autohand, omp, fx, unreal-agent, codewhale, mimo-code, deepseek-harness, openhands, command-code, mastra-code, docker-agent, minimax-code, memcode, hermes, stakpak, open-interpreter, tau (default: project worker.agent; orchestrator spawns default to project orchestrator.agent; when the project has none, the daemon selects a default agent)")
 	f.StringVar(&opts.kind, "kind", "", "Session role: worker or orchestrator (default: worker)")
@@ -347,10 +347,10 @@ func (c *commandContext) resolveSpawnProject(ctx context.Context, explicit strin
 	if id := strings.TrimSpace(explicit); id != "" {
 		return c.fetchProjectDetails(ctx, id)
 	}
-	if id := strings.TrimSpace(os.Getenv("AO_PROJECT_ID")); id != "" {
+	if id := strings.TrimSpace(os.Getenv("DELEGIENT_PROJECT_ID")); id != "" {
 		return c.fetchProjectDetails(ctx, id)
 	}
-	if sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID")); sessionID != "" {
+	if sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID")); sessionID != "" {
 		project, err := c.resolveProjectFromSession(ctx, sessionID)
 		if err != nil {
 			return projectDetails{}, err
@@ -370,10 +370,10 @@ func (c *commandContext) resolveSpawnProject(ctx context.Context, explicit strin
 func (c *commandContext) resolveProjectFromSession(ctx context.Context, sessionID string) (projectDetails, error) {
 	sess, err := c.fetchScopedSession(ctx, sessionID, "")
 	if err != nil {
-		return projectDetails{}, usageError{fmt.Errorf("project could not be resolved from AO_SESSION_ID %q; pass --project", sessionID)}
+		return projectDetails{}, usageError{fmt.Errorf("project could not be resolved from DELEGIENT_SESSION_ID %q; pass --project", sessionID)}
 	}
 	if strings.TrimSpace(sess.ProjectID) == "" {
-		return projectDetails{}, usageError{fmt.Errorf("project could not be resolved from AO_SESSION_ID %q; pass --project", sessionID)}
+		return projectDetails{}, usageError{fmt.Errorf("project could not be resolved from DELEGIENT_SESSION_ID %q; pass --project", sessionID)}
 	}
 	return c.fetchProjectDetails(ctx, sess.ProjectID)
 }

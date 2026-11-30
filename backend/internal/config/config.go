@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"fmt"
+	"log/slog"
 	"net"
 	"net/url"
 	"os"
@@ -21,16 +22,16 @@ import (
 // user had "Let agents use this computer" on as the session started; the
 // server then offers the computer-use tools. The session manager sets it and
 // the CLI reads it.
-const EnvComputerUse = "AO_COMPUTER_USE"
+const EnvComputerUse = "DELEGIENT_COMPUTER_USE"
 
 // EnvTerminateOnPRMerge sets the daemon-wide default for whether sessions
 // auto-terminate when their PR is merged.
-const EnvTerminateOnPRMerge = "AO_TERMINATE_ON_PR_MERGE"
+const EnvTerminateOnPRMerge = "DELEGIENT_TERMINATE_ON_PR_MERGE"
 
 const (
 	// LoopbackHost is the only host the daemon ever binds. There is deliberately
-	// no AO_HOST env var: the daemon has no auth/CORS/TLS and a stray
-	// AO_HOST=0.0.0.0 would turn it into a public no-auth service. If a
+	// no DELEGIENT_HOST env var: the daemon has no auth/CORS/TLS and a stray
+	// DELEGIENT_HOST=0.0.0.0 would turn it into a public no-auth service. If a
 	// non-default loopback (e.g. ::1, 127.0.0.2) is ever needed, add it back with
 	// an IsLoopback() validator — not a raw env read.
 	LoopbackHost = "127.0.0.1"
@@ -50,19 +51,19 @@ const (
 	// it moves to a newly installed harness release. Provider prompt caches
 	// expire well within it, so the move costs no cached context.
 	DefaultVersionRefreshIdle = 10 * time.Minute
-	// MinHarnessUpdateInterval is the shortest AO_HARNESS_UPDATE_INTERVAL accepted.
+	// MinHarnessUpdateInterval is the shortest DELEGIENT_HARNESS_UPDATE_INTERVAL accepted.
 	MinHarnessUpdateInterval = time.Hour
-	// DefaultAgent is the compatibility value used when AO_AGENT is unset. The
+	// DefaultAgent is the compatibility value used when DELEGIENT_AGENT is unset. The
 	// daemon validates it at startup, but worker/orchestrator spawns resolve from
 	// explicit requests or project role config instead of falling back to it.
 	DefaultAgent = "claude-code"
 	// DefaultTelemetryPostHogHost is the default PostHog ingestion host when
-	// remote telemetry is enabled and AO_TELEMETRY_POSTHOG_HOST is unset.
+	// remote telemetry is enabled and DELEGIENT_TELEMETRY_POSTHOG_HOST is unset.
 	DefaultTelemetryPostHogHost = "https://us.i.posthog.com"
 
 	// defaultCloudControlPlaneURL is the control plane a build talks to when no
 	// override is set. Production, now that the hosted offering is live;
-	// AO_CLOUD_CONTROL_PLANE_URL still overrides it (e.g. staging-api for dev).
+	// DELEGIENT_CLOUD_CONTROL_PLANE_URL still overrides it (e.g. staging-api for dev).
 	defaultCloudControlPlaneURL = "https://api.aoagents.dev"
 )
 
@@ -81,7 +82,7 @@ type TelemetryConfig struct {
 	Events bool
 	// EventsExplicit distinguishes an operator/supervisor choice from the
 	// default. A missing policy file may use a boot-scoped headless token only
-	// when AO_TELEMETRY_EVENTS was explicitly set to on.
+	// when DELEGIENT_TELEMETRY_EVENTS was explicitly set to on.
 	EventsExplicit bool
 	Metrics        bool
 	Remote         TelemetryRemote
@@ -96,7 +97,7 @@ type TelemetryConfig struct {
 	// on remote events so failures can be attributed to a release. The
 	// supervisor passes it in; the daemon applies its binary version if absent.
 	AppVersion string
-	// SentryDSN, when set (AO_SENTRY_DSN), enables daemon-side Sentry capture of
+	// SentryDSN, when set (DELEGIENT_SENTRY_DSN), enables daemon-side Sentry capture of
 	// genuine server faults (5xx and panics) with their Go stack. Blank keeps
 	// Sentry a no-op. Kept separate from the PostHog key: the two are different
 	// processors with different projects.
@@ -117,7 +118,7 @@ type GitLabConfig struct {
 	AllowedHosts []string
 	// HostTokens maps a self-managed host to a token override. Hosts in
 	// AllowedHosts without an explicit entry fall back to the default token
-	// (AO_GITLAB_TOKEN / GITLAB_TOKEN / glab).
+	// (DELEGIENT_GITLAB_TOKEN / GITLAB_TOKEN / glab).
 	HostTokens map[string]string
 }
 
@@ -152,11 +153,11 @@ type Config struct {
 	// DataDir is the directory holding durable SQLite state: DB and WAL files.
 	// It is created on first use by the storage layer.
 	DataDir string
-	// StateDir is the root for non-SQLite AO state. It defaults to ~/.ao. When
-	// AO_DATA_DIR is explicitly set, that override is also the state root so an
+	// StateDir is the root for non-SQLite AO state. It defaults to ~/.delegient. When
+	// DELEGIENT_DATA_DIR is explicitly set, that override is also the state root so an
 	// isolated daemon never leaks account state into the default home.
 	StateDir string
-	// Agent is the compatibility agent adapter id selected by AO_AGENT;
+	// Agent is the compatibility agent adapter id selected by DELEGIENT_AGENT;
 	// startSession fails fast if no adapter with this id is registered.
 	Agent string
 	// AppRunID identifies one desktop-app launch and scopes transient command
@@ -164,42 +165,42 @@ type Config struct {
 	// this constant across daemon restarts; bare daemons mint a fresh id per boot.
 	AppRunID string
 	// AllowedOrigins are the browser origins granted CORS read access (see
-	// DefaultAllowedOrigins). Overridden by AO_ALLOWED_ORIGINS.
+	// DefaultAllowedOrigins). Overridden by DELEGIENT_ALLOWED_ORIGINS.
 	AllowedOrigins []string
 	// Telemetry controls local/remote telemetry sinks.
 	Telemetry TelemetryConfig
 	// HarnessUpdateChecks lets the daemon compare installed harnesses with their
-	// release sources over the network. AO_HARNESS_UPDATE_CHECKS=off disables
+	// release sources over the network. DELEGIENT_HARNESS_UPDATE_CHECKS=off disables
 	// it for offline or policy-restricted machines.
 	HarnessUpdateChecks bool
 	// HarnessUpdateInterval is how often the daemon re-checks installed
-	// harnesses after its startup check. AO_HARNESS_UPDATE_INTERVAL overrides
+	// harnesses after its startup check. DELEGIENT_HARNESS_UPDATE_INTERVAL overrides
 	// it; values below MinHarnessUpdateInterval are rejected.
 	HarnessUpdateInterval time.Duration
 	// UpdateWhileRunning lets a harness update run while the harness's
 	// sessions stay open, when its installer keeps the running release usable
-	// and the user confirms. AO_UPDATE_WHILE_RUNNING=off makes every update
+	// and the user confirms. DELEGIENT_UPDATE_WHILE_RUNNING=off makes every update
 	// wait for those sessions to end again.
 	UpdateWhileRunning bool
 	// VersionRefresh lets idle open sessions move to a harness release an
-	// update installed while they ran. AO_VERSION_REFRESH=off is the kill
+	// update installed while they ran. DELEGIENT_VERSION_REFRESH=off is the kill
 	// switch; the user's Settings toggle applies on top of it.
 	VersionRefresh bool
 	// VersionRefreshIdle is how long a session must be quiet before it moves,
-	// so a warm prompt cache is not thrown away (AO_VERSION_REFRESH_IDLE).
+	// so a warm prompt cache is not thrown away (DELEGIENT_VERSION_REFRESH_IDLE).
 	VersionRefreshIdle time.Duration
 	// TUIVersionRefresh also restarts idle terminal sessions on a newly
-	// installed release (AO_TUI_VERSION_REFRESH=off disables it).
+	// installed release (DELEGIENT_TUI_VERSION_REFRESH=off disables it).
 	TUIVersionRefresh bool
 	// UpdateWhenIdle lets a harness update that cannot run beside its sessions
 	// wait until they are idle, then stop them, update and resume them,
-	// instead of refusing while they run (AO_UPDATE_WHEN_IDLE=off disables it;
-	// the older AO_WINDOWS_UPDATE_WHEN_IDLE is still read).
+	// instead of refusing while they run (DELEGIENT_UPDATE_WHEN_IDLE=off disables it;
+	// the older DELEGIENT_WINDOWS_UPDATE_WHEN_IDLE is still read).
 	UpdateWhenIdle bool
 	// ManagedHarnessInstalls installs npm, Bun, uv and pipx harness updates
-	// side by side under the AO data dir and switches to them atomically, so
+	// side by side under the Delegient data directory and switches to them atomically, so
 	// no update touches files a running session uses
-	// (AO_MANAGED_HARNESS_INSTALLS=off updates the installed copy in place).
+	// (DELEGIENT_MANAGED_HARNESS_INSTALLS=off updates the installed copy in place).
 	ManagedHarnessInstalls bool
 	// StartupWorkingDirectory is the daemon process cwd before startup
 	// normalizes it. The desktop uses this to identify dev daemons after the
@@ -209,36 +210,36 @@ type Config struct {
 	// token overrides, loaded once at boot from environment variables.
 	GitLab GitLabConfig
 	// TrackerIntake gates the issue-intake observer daemon-wide
-	// (AO_TRACKER_INTAKE).
+	// (DELEGIENT_TRACKER_INTAKE).
 	TrackerIntake bool
-	// Client identifies which client this deployment serves (AO_CLIENT). It is
+	// Client identifies which client this deployment serves (DELEGIENT_CLIENT). It is
 	// reported to clients through the settings API and gates nothing in the
 	// daemon: the cloud offering (B2B/B2C, providers, billing) is decided per
 	// organization by the cloud control plane.
 	Client string
 	// CloudOffering reports whether the cloud offering is available
-	// (AO_CLOUD_OFFERING). It defaults to true; only an explicit false/0
+	// (DELEGIENT_CLOUD_OFFERING). It defaults to true; only an explicit false/0
 	// switches it off. The settings service still requires a configured
 	// control plane.
 	CloudOffering bool
 	// LocalOffering reports whether the local offering is available
-	// (AO_LOCAL_OFFERING). It defaults to true; only an explicit false/0
+	// (DELEGIENT_LOCAL_OFFERING). It defaults to true; only an explicit false/0
 	// switches it off.
 	LocalOffering bool
 	// CloudControlPlaneURL is the cloud control plane base URL
-	// (AO_CLOUD_CONTROL_PLANE_URL). When set it must be an http(s) URL; empty
+	// (DELEGIENT_CLOUD_CONTROL_PLANE_URL). When set it must be an http(s) URL; empty
 	// means no control plane is configured, which keeps the cloud offering off.
 	CloudControlPlaneURL string
-	// AgentBrowserURL is the host's agent browser (AO_AGENT_BROWSER_URL): the
+	// AgentBrowserURL is the host's agent browser (DELEGIENT_AGENT_BROWSER_URL): the
 	// Chromium its sessions' agents drive, which clients show as the agent's
 	// tab through /sessions/{id}/agent-browser. A loopback http URL; empty
 	// means this host has none.
 	AgentBrowserURL string
 	// AgentBrowserToken is the agent browser's own credential
-	// (AO_AGENT_BROWSER_TOKEN). The daemon adds it; clients never see it.
+	// (DELEGIENT_AGENT_BROWSER_TOKEN). The daemon adds it; clients never see it.
 	AgentBrowserToken string
 	// TerminateOnPRMerge is the daemon-wide default for whether sessions auto-terminate
-	// when their PR is merged (AO_TERMINATE_ON_PR_MERGE). Nil falls back to hardcoded false.
+	// when their PR is merged (DELEGIENT_TERMINATE_ON_PR_MERGE). Nil falls back to hardcoded false.
 	TerminateOnPRMerge *bool
 }
 
@@ -250,34 +251,34 @@ func (c Config) Addr() string {
 
 // Load resolves configuration from the environment, applying defaults. It
 // returns an error only for values that are present but malformed (e.g. a
-// non-numeric AO_PORT); missing values fall back to defaults.
+// non-numeric DELEGIENT_PORT); missing values fall back to defaults.
 //
 // Recognised variables:
 //
-//	AO_PORT              bind port           (default 3001)
-//	AO_REQUEST_TIMEOUT   per-request timeout (Go duration > 0, default 60s)
-//	AO_SHUTDOWN_TIMEOUT  shutdown deadline   (Go duration > 0, default 10s)
-//	AO_INSTALLER_SHUTDOWN_TIMEOUT harness installer drain (Go duration > 0, default systeminstall.DefaultShutdownTimeout)
-//	AO_RUN_FILE          running.json path   (default ~/.ao/running.json)
-//	AO_DATA_DIR          durable state dir   (default ~/.ao/data)
-//	AO_AGENT             compatibility agent id (default claude-code)
-//	AO_APP_RUN_ID        desktop-app launch id, set by the Electron supervisor
+//	DELEGIENT_PORT              bind port           (default 3001)
+//	DELEGIENT_REQUEST_TIMEOUT   per-request timeout (Go duration > 0, default 60s)
+//	DELEGIENT_SHUTDOWN_TIMEOUT  shutdown deadline   (Go duration > 0, default 10s)
+//	DELEGIENT_INSTALLER_SHUTDOWN_TIMEOUT harness installer drain (Go duration > 0, default systeminstall.DefaultShutdownTimeout)
+//	DELEGIENT_RUN_FILE          running.json path   (default ~/.delegient/running.json)
+//	DELEGIENT_DATA_DIR          durable state dir   (default ~/.delegient/data)
+//	DELEGIENT_AGENT             compatibility agent id (default claude-code)
+//	DELEGIENT_APP_RUN_ID        desktop-app launch id, set by the Electron supervisor
 //	                     (default: a fresh id minted per daemon boot)
-//	AO_ALLOWED_ORIGINS   CORS origins, comma-separated (default DefaultAllowedOrigins)
-//	AO_TELEMETRY_EVENTS  local event capture off|on (default off)
-//	AO_TELEMETRY_METRICS local metric capture off|on (default off)
-//	AO_TELEMETRY_REMOTE  remote exporter off|posthog (default off)
-//	AO_TELEMETRY_POSTHOG_KEY   PostHog project key
-//	AO_TELEMETRY_POSTHOG_HOST  PostHog host (default DefaultTelemetryPostHogHost)
-//	AO_TELEMETRY_RETENTION     local event retention (Go duration or days, default 30 days, min 1 day)
-//	AO_GITLAB_ALLOWED_HOSTS    comma-separated self-managed GitLab hosts (each may include :port)
-//	AO_GITLAB_HOST_TOKENS      host=token,host=token per-host token overrides
-//	AO_CLIENT                  client identity reported to clients (trimmed, default empty)
-//	AO_CLOUD_OFFERING          cloud offering off|on (default on)
-//	AO_LOCAL_OFFERING          local offering off|on (default on)
-//	AO_CLOUD_CONTROL_PLANE_URL cloud control plane base URL (trimmed, must be http(s))
-//	AO_AGENT_BROWSER_URL       the host's agent browser (loopback http URL, default none)
-//	AO_AGENT_BROWSER_TOKEN     that browser's credential (trimmed, required with AO_AGENT_BROWSER_URL)
+//	DELEGIENT_ALLOWED_ORIGINS   CORS origins, comma-separated (default DefaultAllowedOrigins)
+//	DELEGIENT_TELEMETRY_EVENTS  local event capture off|on (default off)
+//	DELEGIENT_TELEMETRY_METRICS local metric capture off|on (default off)
+//	DELEGIENT_TELEMETRY_REMOTE  remote exporter off|posthog (default off)
+//	DELEGIENT_TELEMETRY_POSTHOG_KEY   PostHog project key
+//	DELEGIENT_TELEMETRY_POSTHOG_HOST  PostHog host (default DefaultTelemetryPostHogHost)
+//	DELEGIENT_TELEMETRY_RETENTION     local event retention (Go duration or days, default 30 days, min 1 day)
+//	DELEGIENT_GITLAB_ALLOWED_HOSTS    comma-separated self-managed GitLab hosts (each may include :port)
+//	DELEGIENT_GITLAB_HOST_TOKENS      host=token,host=token per-host token overrides
+//	DELEGIENT_CLIENT                  client identity reported to clients (trimmed, default empty)
+//	DELEGIENT_CLOUD_OFFERING          cloud offering off|on (default on)
+//	DELEGIENT_LOCAL_OFFERING          local offering off|on (default on)
+//	DELEGIENT_CLOUD_CONTROL_PLANE_URL cloud control plane base URL (trimmed, must be http(s))
+//	DELEGIENT_AGENT_BROWSER_URL       the host's agent browser (loopback http URL, default none)
+//	DELEGIENT_AGENT_BROWSER_TOKEN     that browser's credential (trimmed, required with DELEGIENT_AGENT_BROWSER_URL)
 //
 // The bind host is not configurable: the daemon is loopback-only by design.
 func Load() (Config, error) {
@@ -304,55 +305,55 @@ func Load() (Config, error) {
 		ManagedHarnessInstalls: true,
 	}
 
-	if raw := os.Getenv("AO_PORT"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_PORT"); raw != "" {
 		port, err := strconv.Atoi(raw)
 		if err != nil {
-			return Config{}, fmt.Errorf("invalid AO_PORT %q: %w", raw, err)
+			return Config{}, fmt.Errorf("invalid DELEGIENT_PORT %q: %w", raw, err)
 		}
 		if port < 1 || port > 65535 {
-			return Config{}, fmt.Errorf("invalid AO_PORT %d: out of range 1-65535", port)
+			return Config{}, fmt.Errorf("invalid DELEGIENT_PORT %d: out of range 1-65535", port)
 		}
 		cfg.Port = port
 	}
 
-	if raw := os.Getenv("AO_REQUEST_TIMEOUT"); raw != "" {
-		d, err := parsePositiveDuration("AO_REQUEST_TIMEOUT", raw)
+	if raw := os.Getenv("DELEGIENT_REQUEST_TIMEOUT"); raw != "" {
+		d, err := parsePositiveDuration("DELEGIENT_REQUEST_TIMEOUT", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.RequestTimeout = d
 	}
 
-	if raw := os.Getenv("AO_SHUTDOWN_TIMEOUT"); raw != "" {
-		d, err := parsePositiveDuration("AO_SHUTDOWN_TIMEOUT", raw)
+	if raw := os.Getenv("DELEGIENT_SHUTDOWN_TIMEOUT"); raw != "" {
+		d, err := parsePositiveDuration("DELEGIENT_SHUTDOWN_TIMEOUT", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.ShutdownTimeout = d
 	}
 
-	if raw := os.Getenv("AO_INSTALLER_SHUTDOWN_TIMEOUT"); raw != "" {
-		d, err := parsePositiveDuration("AO_INSTALLER_SHUTDOWN_TIMEOUT", raw)
+	if raw := os.Getenv("DELEGIENT_INSTALLER_SHUTDOWN_TIMEOUT"); raw != "" {
+		d, err := parsePositiveDuration("DELEGIENT_INSTALLER_SHUTDOWN_TIMEOUT", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.InstallerShutdownTimeout = d
 	}
 
-	if raw := os.Getenv("AO_AGENT"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_AGENT"); raw != "" {
 		cfg.Agent = raw
 	}
 
-	// A missing AO_APP_RUN_ID means nothing is supervising this daemon, so this
+	// A missing DELEGIENT_APP_RUN_ID means nothing is supervising this daemon, so this
 	// boot IS the run: mint an id rather than leaving it empty, which would make
 	// every boot share one run id and defeat orphan detection entirely.
-	if raw := os.Getenv("AO_APP_RUN_ID"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_APP_RUN_ID"); raw != "" {
 		cfg.AppRunID = raw
 	} else {
 		cfg.AppRunID = newAppRunID()
 	}
 
-	if raw, ok := os.LookupEnv("AO_ALLOWED_ORIGINS"); ok && raw != "" {
+	if raw, ok := os.LookupEnv("DELEGIENT_ALLOWED_ORIGINS"); ok && raw != "" {
 		// Explicit override replaces the defaults entirely so a deployment can
 		// also narrow the list. The "null" origin is rejected, never silently
 		// dropped: an operator allowing it would open the no-auth daemon to
@@ -364,42 +365,42 @@ func Load() (Config, error) {
 				continue
 			}
 			if origin == "null" || origin == "*" {
-				return Config{}, fmt.Errorf("invalid AO_ALLOWED_ORIGINS entry %q: wildcard and null origins are not allowed", origin)
+				return Config{}, fmt.Errorf("invalid DELEGIENT_ALLOWED_ORIGINS entry %q: wildcard and null origins are not allowed", origin)
 			}
 			origins = append(origins, origin)
 		}
 		cfg.AllowedOrigins = origins
 	}
 
-	if raw, present := os.LookupEnv("AO_HARNESS_UPDATE_CHECKS"); present && strings.TrimSpace(raw) != "" {
-		v, err := parseToggleEnv("AO_HARNESS_UPDATE_CHECKS", raw)
+	if raw, present := os.LookupEnv("DELEGIENT_HARNESS_UPDATE_CHECKS"); present && strings.TrimSpace(raw) != "" {
+		v, err := parseToggleEnv("DELEGIENT_HARNESS_UPDATE_CHECKS", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.HarnessUpdateChecks = v
 	}
-	if raw, present := os.LookupEnv("AO_UPDATE_WHILE_RUNNING"); present && strings.TrimSpace(raw) != "" {
-		v, err := parseToggleEnv("AO_UPDATE_WHILE_RUNNING", raw)
+	if raw, present := os.LookupEnv("DELEGIENT_UPDATE_WHILE_RUNNING"); present && strings.TrimSpace(raw) != "" {
+		v, err := parseToggleEnv("DELEGIENT_UPDATE_WHILE_RUNNING", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.UpdateWhileRunning = v
 	}
-	if raw, present := os.LookupEnv("AO_VERSION_REFRESH"); present && strings.TrimSpace(raw) != "" {
-		v, err := parseToggleEnv("AO_VERSION_REFRESH", raw)
+	if raw, present := os.LookupEnv("DELEGIENT_VERSION_REFRESH"); present && strings.TrimSpace(raw) != "" {
+		v, err := parseToggleEnv("DELEGIENT_VERSION_REFRESH", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.VersionRefresh = v
 	}
-	if raw, present := os.LookupEnv("AO_TUI_VERSION_REFRESH"); present && strings.TrimSpace(raw) != "" {
-		v, err := parseToggleEnv("AO_TUI_VERSION_REFRESH", raw)
+	if raw, present := os.LookupEnv("DELEGIENT_TUI_VERSION_REFRESH"); present && strings.TrimSpace(raw) != "" {
+		v, err := parseToggleEnv("DELEGIENT_TUI_VERSION_REFRESH", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.TUIVersionRefresh = v
 	}
-	for _, name := range []string{"AO_WINDOWS_UPDATE_WHEN_IDLE", "AO_UPDATE_WHEN_IDLE"} {
+	for _, name := range []string{"DELEGIENT_WINDOWS_UPDATE_WHEN_IDLE", "DELEGIENT_UPDATE_WHEN_IDLE"} {
 		if raw, present := os.LookupEnv(name); present && strings.TrimSpace(raw) != "" {
 			v, err := parseToggleEnv(name, raw)
 			if err != nil {
@@ -408,27 +409,27 @@ func Load() (Config, error) {
 			cfg.UpdateWhenIdle = v
 		}
 	}
-	if raw, present := os.LookupEnv("AO_MANAGED_HARNESS_INSTALLS"); present && strings.TrimSpace(raw) != "" {
-		v, err := parseToggleEnv("AO_MANAGED_HARNESS_INSTALLS", raw)
+	if raw, present := os.LookupEnv("DELEGIENT_MANAGED_HARNESS_INSTALLS"); present && strings.TrimSpace(raw) != "" {
+		v, err := parseToggleEnv("DELEGIENT_MANAGED_HARNESS_INSTALLS", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.ManagedHarnessInstalls = v
 	}
-	if raw, present := os.LookupEnv("AO_VERSION_REFRESH_IDLE"); present && strings.TrimSpace(raw) != "" {
-		d, err := parsePositiveDuration("AO_VERSION_REFRESH_IDLE", strings.TrimSpace(raw))
+	if raw, present := os.LookupEnv("DELEGIENT_VERSION_REFRESH_IDLE"); present && strings.TrimSpace(raw) != "" {
+		d, err := parsePositiveDuration("DELEGIENT_VERSION_REFRESH_IDLE", strings.TrimSpace(raw))
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.VersionRefreshIdle = d
 	}
-	if raw, present := os.LookupEnv("AO_HARNESS_UPDATE_INTERVAL"); present && strings.TrimSpace(raw) != "" {
-		d, err := parsePositiveDuration("AO_HARNESS_UPDATE_INTERVAL", strings.TrimSpace(raw))
+	if raw, present := os.LookupEnv("DELEGIENT_HARNESS_UPDATE_INTERVAL"); present && strings.TrimSpace(raw) != "" {
+		d, err := parsePositiveDuration("DELEGIENT_HARNESS_UPDATE_INTERVAL", strings.TrimSpace(raw))
 		if err != nil {
 			return Config{}, err
 		}
 		if d < MinHarnessUpdateInterval {
-			return Config{}, fmt.Errorf("invalid AO_HARNESS_UPDATE_INTERVAL %q: must be at least %s", raw, MinHarnessUpdateInterval)
+			return Config{}, fmt.Errorf("invalid DELEGIENT_HARNESS_UPDATE_INTERVAL %q: must be at least %s", raw, MinHarnessUpdateInterval)
 		}
 		cfg.HarnessUpdateInterval = d
 	}
@@ -439,59 +440,59 @@ func Load() (Config, error) {
 		}
 		cfg.TerminateOnPRMerge = &v
 	}
-	if raw, present := os.LookupEnv("AO_TELEMETRY_EVENTS"); present && strings.TrimSpace(raw) != "" {
-		v, err := parseToggleEnv("AO_TELEMETRY_EVENTS", raw)
+	if raw, present := os.LookupEnv("DELEGIENT_TELEMETRY_EVENTS"); present && strings.TrimSpace(raw) != "" {
+		v, err := parseToggleEnv("DELEGIENT_TELEMETRY_EVENTS", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.Telemetry.Events = v
 		cfg.Telemetry.EventsExplicit = true
 	}
-	if raw := os.Getenv("AO_TELEMETRY_METRICS"); raw != "" {
-		v, err := parseToggleEnv("AO_TELEMETRY_METRICS", raw)
+	if raw := os.Getenv("DELEGIENT_TELEMETRY_METRICS"); raw != "" {
+		v, err := parseToggleEnv("DELEGIENT_TELEMETRY_METRICS", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.Telemetry.Metrics = v
 	}
-	if raw := os.Getenv("AO_TELEMETRY_REMOTE"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_TELEMETRY_REMOTE"); raw != "" {
 		remote, err := parseTelemetryRemote(raw)
 		if err != nil {
-			return Config{}, fmt.Errorf("invalid AO_TELEMETRY_REMOTE %q: %w", raw, err)
+			return Config{}, fmt.Errorf("invalid DELEGIENT_TELEMETRY_REMOTE %q: %w", raw, err)
 		}
 		cfg.Telemetry.Remote = remote
 	}
-	if raw := os.Getenv("AO_TELEMETRY_POSTHOG_KEY"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_TELEMETRY_POSTHOG_KEY"); raw != "" {
 		cfg.Telemetry.PostHogKey = raw
 	}
-	if raw := os.Getenv("AO_TELEMETRY_POSTHOG_HOST"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_TELEMETRY_POSTHOG_HOST"); raw != "" {
 		cfg.Telemetry.PostHogHost = raw
 	}
-	if raw := os.Getenv("AO_TELEMETRY_DISABLED_EVENTS"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_TELEMETRY_DISABLED_EVENTS"); raw != "" {
 		cfg.Telemetry.DisabledEvents = parseTelemetryDisabledEvents(raw)
 	}
-	if raw := os.Getenv("AO_TELEMETRY_APP_VERSION"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_TELEMETRY_APP_VERSION"); raw != "" {
 		cfg.Telemetry.AppVersion = strings.TrimSpace(raw)
 	}
-	if raw := os.Getenv("AO_SENTRY_DSN"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_SENTRY_DSN"); raw != "" {
 		cfg.Telemetry.SentryDSN = strings.TrimSpace(raw)
 	}
-	if raw := os.Getenv("AO_TELEMETRY_RETENTION"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_TELEMETRY_RETENTION"); raw != "" {
 		d, err := time.ParseDuration(raw)
 		if err != nil {
 			days, derr := strconv.Atoi(raw)
 			if derr != nil || days < 1 || uint64(days) > uint64((1<<63-1)/(24*time.Hour)) {
-				return Config{}, fmt.Errorf("invalid AO_TELEMETRY_RETENTION %q: must be a Go duration (e.g. 720h) or a number of days", raw)
+				return Config{}, fmt.Errorf("invalid DELEGIENT_TELEMETRY_RETENTION %q: must be a Go duration (e.g. 720h) or a number of days", raw)
 			}
 			d = time.Duration(days) * 24 * time.Hour
 		}
 		if d < 24*time.Hour {
-			return Config{}, fmt.Errorf("invalid AO_TELEMETRY_RETENTION %q: minimum is 1 day (24h)", raw)
+			return Config{}, fmt.Errorf("invalid DELEGIENT_TELEMETRY_RETENTION %q: minimum is 1 day (24h)", raw)
 		}
 		cfg.Telemetry.LocalRetention = d
 	}
 
-	if raw, ok := os.LookupEnv("AO_GITLAB_ALLOWED_HOSTS"); ok && raw != "" {
+	if raw, ok := os.LookupEnv("DELEGIENT_GITLAB_ALLOWED_HOSTS"); ok && raw != "" {
 		hosts := make([]string, 0, 4)
 		for _, h := range strings.Split(raw, ",") {
 			h = strings.TrimSpace(h)
@@ -503,34 +504,34 @@ func Load() (Config, error) {
 		cfg.GitLab.AllowedHosts = hosts
 	}
 
-	if raw, ok := os.LookupEnv("AO_GITLAB_HOST_TOKENS"); ok && raw != "" {
-		tokens, err := parseHostTokenMap("AO_GITLAB_HOST_TOKENS", raw)
+	if raw, ok := os.LookupEnv("DELEGIENT_GITLAB_HOST_TOKENS"); ok && raw != "" {
+		tokens, err := parseHostTokenMap("DELEGIENT_GITLAB_HOST_TOKENS", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.GitLab.HostTokens = tokens
 	}
 
-	if raw, ok := os.LookupEnv("AO_TRACKER_INTAKE"); ok && strings.TrimSpace(raw) != "" {
-		v, err := parseToggleEnv("AO_TRACKER_INTAKE", raw)
+	if raw, ok := os.LookupEnv("DELEGIENT_TRACKER_INTAKE"); ok && strings.TrimSpace(raw) != "" {
+		v, err := parseToggleEnv("DELEGIENT_TRACKER_INTAKE", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.TrackerIntake = v
 	}
 
-	if raw := os.Getenv("AO_CLIENT"); raw != "" {
+	if raw := os.Getenv("DELEGIENT_CLIENT"); raw != "" {
 		cfg.Client = strings.TrimSpace(raw)
 	}
-	if raw := os.Getenv("AO_CLOUD_OFFERING"); raw != "" {
-		v, err := parseToggleEnv("AO_CLOUD_OFFERING", raw)
+	if raw := os.Getenv("DELEGIENT_CLOUD_OFFERING"); raw != "" {
+		v, err := parseToggleEnv("DELEGIENT_CLOUD_OFFERING", raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.CloudOffering = v
 	}
-	if raw := os.Getenv("AO_LOCAL_OFFERING"); raw != "" {
-		v, err := parseToggleEnv("AO_LOCAL_OFFERING", raw)
+	if raw := os.Getenv("DELEGIENT_LOCAL_OFFERING"); raw != "" {
+		v, err := parseToggleEnv("DELEGIENT_LOCAL_OFFERING", raw)
 		if err != nil {
 			return Config{}, err
 		}
@@ -541,7 +542,7 @@ func Load() (Config, error) {
 	// development override. Users never configure it: cloud is on for everyone
 	// a control plane is configured for.
 	cfg.CloudControlPlaneURL = defaultCloudControlPlaneURL
-	if raw := os.Getenv("AO_CLOUD_CONTROL_PLANE_URL"); strings.TrimSpace(raw) != "" {
+	if raw := os.Getenv("DELEGIENT_CLOUD_CONTROL_PLANE_URL"); strings.TrimSpace(raw) != "" {
 		u, err := parseCloudControlPlaneURL(raw)
 		if err != nil {
 			return Config{}, err
@@ -552,17 +553,17 @@ func Load() (Config, error) {
 	// An AO session process carries the service URL (so `ao browser` knows a
 	// remote browser exists) but not its token: its daemon holds the token and
 	// gates every command. Such a process never serves the agent browser.
-	sessionProcess := strings.TrimSpace(os.Getenv("AO_BROWSER_CAPABILITY")) != "" &&
-		strings.TrimSpace(os.Getenv("AO_AGENT_BROWSER_TOKEN")) == ""
-	if raw := strings.TrimSpace(os.Getenv("AO_AGENT_BROWSER_URL")); raw != "" && !sessionProcess {
+	sessionProcess := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY")) != "" &&
+		strings.TrimSpace(os.Getenv("DELEGIENT_AGENT_BROWSER_TOKEN")) == ""
+	if raw := strings.TrimSpace(os.Getenv("DELEGIENT_AGENT_BROWSER_URL")); raw != "" && !sessionProcess {
 		u, err := parseAgentBrowserURL(raw)
 		if err != nil {
 			return Config{}, err
 		}
 		cfg.AgentBrowserURL = u
-		cfg.AgentBrowserToken = strings.TrimSpace(os.Getenv("AO_AGENT_BROWSER_TOKEN"))
+		cfg.AgentBrowserToken = strings.TrimSpace(os.Getenv("DELEGIENT_AGENT_BROWSER_TOKEN"))
 		if cfg.AgentBrowserToken == "" {
-			return Config{}, fmt.Errorf("AO_AGENT_BROWSER_URL is set but AO_AGENT_BROWSER_TOKEN is empty: the agent browser refuses every request without its token")
+			return Config{}, fmt.Errorf("DELEGIENT_AGENT_BROWSER_URL is set but DELEGIENT_AGENT_BROWSER_TOKEN is empty: the agent browser refuses every request without its token")
 		}
 	}
 
@@ -579,21 +580,21 @@ func Load() (Config, error) {
 // exports product telemetry. Load reads them once; nothing else in the daemon
 // does.
 var telemetryEnvKeys = []string{
-	"AO_TELEMETRY_EVENTS",
-	"AO_TELEMETRY_METRICS",
-	"AO_TELEMETRY_REMOTE",
-	"AO_TELEMETRY_POSTHOG_KEY",
-	"AO_TELEMETRY_POSTHOG_HOST",
-	"AO_TELEMETRY_DISABLED_EVENTS",
-	"AO_TELEMETRY_APP_VERSION",
-	"AO_SENTRY_DSN",
+	"DELEGIENT_TELEMETRY_EVENTS",
+	"DELEGIENT_TELEMETRY_METRICS",
+	"DELEGIENT_TELEMETRY_REMOTE",
+	"DELEGIENT_TELEMETRY_POSTHOG_KEY",
+	"DELEGIENT_TELEMETRY_POSTHOG_HOST",
+	"DELEGIENT_TELEMETRY_DISABLED_EVENTS",
+	"DELEGIENT_TELEMETRY_APP_VERSION",
+	"DELEGIENT_SENTRY_DSN",
 }
 
 // ScrubTelemetryEnv removes the telemetry export variables from the process
 // environment after Load has consumed them. Every child the daemon starts
 // (tmux and pty shells, ACP agents, git) inherits os.Environ(), so without this
 // an agent working on the AO repo that boots a test daemon with a scratch
-// AO_DATA_DIR inherits the export settings and the host app's version, mints a
+// DELEGIENT_DATA_DIR inherits the export settings and the host app's version, mints a
 // fresh install id, and reports to the production PostHog project as a new
 // install. The daemon keeps its own copy of the settings in Config.
 func ScrubTelemetryEnv() {
@@ -683,10 +684,10 @@ func parseCloudControlPlaneURL(raw string) (string, error) {
 	trimmed := strings.TrimSpace(raw)
 	u, err := url.Parse(trimmed)
 	if err != nil {
-		return "", fmt.Errorf("invalid AO_CLOUD_CONTROL_PLANE_URL %q: %w", raw, err)
+		return "", fmt.Errorf("invalid DELEGIENT_CLOUD_CONTROL_PLANE_URL %q: %w", raw, err)
 	}
 	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return "", fmt.Errorf("invalid AO_CLOUD_CONTROL_PLANE_URL %q: must be an http(s) URL", raw)
+		return "", fmt.Errorf("invalid DELEGIENT_CLOUD_CONTROL_PLANE_URL %q: must be an http(s) URL", raw)
 	}
 	return trimmed, nil
 }
@@ -696,13 +697,13 @@ func parseCloudControlPlaneURL(raw string) (string, error) {
 func parseAgentBrowserURL(raw string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil {
-		return "", fmt.Errorf("invalid AO_AGENT_BROWSER_URL %q: %w", raw, err)
+		return "", fmt.Errorf("invalid DELEGIENT_AGENT_BROWSER_URL %q: %w", raw, err)
 	}
 	host := u.Hostname()
 	ip := net.ParseIP(host)
 	loopback := strings.EqualFold(host, "localhost") || ip != nil && ip.IsLoopback()
 	if u.Scheme != "http" || u.User != nil || u.RawQuery != "" || !loopback {
-		return "", fmt.Errorf("invalid AO_AGENT_BROWSER_URL %q: must be a loopback http URL without credentials or query", raw)
+		return "", fmt.Errorf("invalid DELEGIENT_AGENT_BROWSER_URL %q: must be a loopback http URL without credentials or query", raw)
 	}
 	return strings.TrimRight(raw, "/"), nil
 }
@@ -734,12 +735,12 @@ func newAppRunID() string {
 	return "apprun-" + hex.EncodeToString(buf)
 }
 
-// resolveRunFilePath picks where running.json lives. An explicit AO_RUN_FILE
-// wins; otherwise it sits under the canonical AO home directory so the CLI and
+// resolveRunFilePath picks where running.json lives. An explicit DELEGIENT_RUN_FILE
+// wins; otherwise it sits under the canonical Delegient state directory so the CLI and
 // Electron supervisor share one handshake location.
 func resolveRunFilePath() (string, error) {
-	if p, ok := os.LookupEnv("AO_RUN_FILE"); ok && p != "" {
-		return absOverride("AO_RUN_FILE", p)
+	if p, ok := os.LookupEnv("DELEGIENT_RUN_FILE"); ok && p != "" {
+		return absOverride("DELEGIENT_RUN_FILE", p)
 	}
 	stateDir, err := defaultStateDir()
 	if err != nil {
@@ -749,11 +750,11 @@ func resolveRunFilePath() (string, error) {
 }
 
 // resolveDataDir picks where durable state (the SQLite DB) lives. An explicit
-// AO_DATA_DIR wins; otherwise it defaults under the same canonical AO home
+// DELEGIENT_DATA_DIR wins; otherwise it defaults under the same canonical Delegient home
 // directory as the run-file.
 func resolveDataDir() (string, error) {
-	if p, ok := os.LookupEnv("AO_DATA_DIR"); ok && p != "" {
-		return absOverride("AO_DATA_DIR", p)
+	if p, ok := os.LookupEnv("DELEGIENT_DATA_DIR"); ok && p != "" {
+		return absOverride("DELEGIENT_DATA_DIR", p)
 	}
 	stateDir, err := defaultStateDir()
 	if err != nil {
@@ -767,14 +768,38 @@ func defaultStateDir() (string, error) {
 	if err != nil {
 		return "", fmt.Errorf("resolve state dir: %w", err)
 	}
-	return filepath.Join(homeDir, ".ao"), nil
+	legacyDir := filepath.Join(homeDir, ".ao")
+	stateDir := filepath.Join(homeDir, ".delegient")
+	legacyExists := pathExists(legacyDir)
+	stateExists := pathExists(stateDir)
+	if legacyExists && stateExists {
+		slog.Warn("both legacy and Delegient state directories exist; leaving both untouched", "legacy", legacyDir, "current", stateDir)
+		return stateDir, nil
+	}
+	if os.Getenv("DELEGIENT_DATA_DIR") != "" || os.Getenv("DELEGIENT_RUN_FILE") != "" {
+		return stateDir, nil
+	}
+	if legacyExists {
+		if err := os.Rename(legacyDir, stateDir); err != nil {
+			// Another CLI or daemon may have won the same atomic rename.
+			if pathExists(legacyDir) || !pathExists(stateDir) {
+				return "", fmt.Errorf("migrate legacy state directory %q to %q: %w", legacyDir, stateDir, err)
+			}
+		}
+	}
+	return stateDir, nil
 }
 
-// absOverride resolves an explicit AO_DATA_DIR/AO_RUN_FILE override to an
+func pathExists(path string) bool {
+	_, err := os.Lstat(path)
+	return err == nil || !os.IsNotExist(err)
+}
+
+// absOverride resolves an explicit DELEGIENT_DATA_DIR/DELEGIENT_RUN_FILE override to an
 // absolute path against the process's launch cwd. The daemon chdir's into its
 // data dir at startup (see stabilizeWorkingDirectory), so a relative override
 // left as-is would be re-resolved against the new cwd and double-nest state
-// (e.g. AO_DATA_DIR=data -> <cwd>/data/data). Absolutizing here keeps the path
+// (e.g. DELEGIENT_DATA_DIR=data -> <cwd>/data/data). Absolutizing here keeps the path
 // stable regardless of the later chdir.
 func absOverride(name, p string) (string, error) {
 	abs, err := filepath.Abs(p)
@@ -795,7 +820,7 @@ func ResolvePaths() (stateDir, dataDir, runFile string, err error) {
 		return
 	}
 	stateDir = filepath.Dir(dataDir)
-	if os.Getenv("AO_DATA_DIR") != "" {
+	if os.Getenv("DELEGIENT_DATA_DIR") != "" {
 		stateDir = dataDir
 	}
 	return

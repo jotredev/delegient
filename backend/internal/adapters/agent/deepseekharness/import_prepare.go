@@ -21,7 +21,7 @@ import (
 )
 
 const supportedImportVersion = "0.2.0-rc.2"
-const importProofName = ".ao-import.json"
+const importProofName = ".delegient-import.json"
 
 var _ ports.AgentImportedSessionPreparer = (*Plugin)(nil)
 var _ ports.AgentNativeSessionProber = (*Plugin)(nil)

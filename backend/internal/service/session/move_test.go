@@ -486,7 +486,7 @@ func TestImportMoveRunsCloudOpenCodeAsOpenCodeV2(t *testing.T) {
 	manifest.Harness = domain.HarnessOpenCode
 	if _, err := NewWithDeps(Deps{Manager: fc, Store: moveStore{fakeStore: st}}).ImportMove(context.Background(), MoveImportInput{
 		ProjectID: "mer", MoveID: "m-opencode", Manifest: manifest, HandoffNote: "NOTE",
-		Transcript: &MoveImportTranscript{AgentSessionID: id, ProjectDir: "/workspace/.ao/home", Gzip: gz.Bytes()},
+		Transcript: &MoveImportTranscript{AgentSessionID: id, ProjectDir: "/workspace/.delegient/home", Gzip: gz.Bytes()},
 	}); err != nil {
 		t.Fatal(err)
 	}

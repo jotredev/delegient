@@ -24,7 +24,7 @@ func configureCLIBatch(cmd *exec.Cmd) {
 	}
 	refs := make([]string, len(cmd.Args))
 	for i, arg := range cmd.Args {
-		key := fmt.Sprintf("AO_CLI_BATCH_ARG_%d", i)
+		key := fmt.Sprintf("DELEGIENT_CLI_BATCH_ARG_%d", i)
 		value := syscall.EscapeArg(arg)
 		if i == 0 {
 			value = `"` + arg + `"`

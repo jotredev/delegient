@@ -30,10 +30,10 @@ func ProfileDir(dataDir string) string {
 		return profile
 	}
 	if dataDir == "" {
-		dataDir = os.Getenv("AO_DATA_DIR")
+		dataDir = os.Getenv("DELEGIENT_DATA_DIR")
 	}
 	if dataDir == "" {
-		dataDir = filepath.Join(userHome(), ".ao", "data")
+		dataDir = filepath.Join(userHome(), ".delegient", "data")
 	}
 	return filepath.Join(dataDir, adapterID, "profile")
 }

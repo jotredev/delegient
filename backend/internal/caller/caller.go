@@ -1,6 +1,6 @@
 // Package caller carries the AO session whose shell issued a daemon call.
 //
-// The CLI sends AO_SESSION_ID in Header. The daemon only compares it with a
+// The CLI sends DELEGIENT_SESSION_ID in Header. The daemon only compares it with a
 // session it already resolved (an action's audience), so an unknown or forged
 // value matches nothing and changes nothing.
 package caller
@@ -14,9 +14,9 @@ import (
 const Header = "X-AO-Caller-Session"
 
 // ShellTerminalEnv marks a shell the user opened in a session's terminal tab.
-// Those shells carry AO_SESSION_ID too, but a command typed there is not the
+// Those shells carry DELEGIENT_SESSION_ID too, but a command typed there is not the
 // agent's, so the CLI sends no caller from them.
-const ShellTerminalEnv = "AO_SHELL_TERMINAL"
+const ShellTerminalEnv = "DELEGIENT_SHELL_TERMINAL"
 
 // maxLen bounds the header value kept on the context; session ids are short.
 const maxLen = 128

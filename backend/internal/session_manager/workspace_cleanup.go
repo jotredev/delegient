@@ -127,8 +127,8 @@ func (m *Manager) runPreRemoveContext(ctx context.Context, projectID domain.Proj
 		}
 		out := &cleanupOutput{}
 		env := agentlaunch.MergeEnv(project.Config.Env, map[string]string{
-			"AO_SOURCE_TREE_PATH": project.Path,
-			"AO_WORKTREE_PATH":    workspacePath,
+			"DELEGIENT_SOURCE_TREE_PATH": project.Path,
+			"DELEGIENT_WORKTREE_PATH":    workspacePath,
 		})
 		stepCtx, cancel := ctx, context.CancelFunc(func() {})
 		if timeout > 0 {

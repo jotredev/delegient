@@ -117,7 +117,7 @@ var versionedVendorInstalls = map[Target]bool{
 	TargetGrok:       true,
 }
 
-// effectiveUpdateLevel applies AO_UPDATE_WHILE_RUNNING and AO_UPDATE_WHEN_IDLE.
+// effectiveUpdateLevel applies DELEGIENT_UPDATE_WHILE_RUNNING and DELEGIENT_UPDATE_WHEN_IDLE.
 // An installer that cannot retain live releases waits for idle sessions,
 // stops them, updates and resumes them; already idle sessions are stopped
 // right away. Without update-when-idle it is refused while sessions run.
@@ -186,7 +186,7 @@ func uniqueSessionIDs(ids []domain.SessionID) []domain.SessionID {
 //	0     any        run
 //	>0    safe       run; sessions on the old release restart on the new one once idle
 //	>0    idle       wait for idle sessions, then stop, update, resume (errUpdateWhenIdle)
-//	>0    blocked    HarnessActiveError (AO_UPDATE_WHILE_RUNNING=off, a reinstall,
+//	>0    blocked    HarnessActiveError (DELEGIENT_UPDATE_WHILE_RUNNING=off, a reinstall,
 //	                 or Windows without update-when-idle)
 func (s *Service) gateRunningSessions(ctx context.Context, target Target, operation AgentOperation, plan Plan) (bool, error) {
 	sessions, reviewers, err := s.harnessInUse(ctx, target)

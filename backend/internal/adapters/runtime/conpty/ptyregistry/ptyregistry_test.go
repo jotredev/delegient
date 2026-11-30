@@ -33,7 +33,7 @@ func setupHome(t *testing.T) string {
 	dir := t.TempDir()
 	t.Setenv("HOME", dir)
 	t.Setenv("USERPROFILE", dir)
-	return filepath.Join(dir, ".ao", "windows-pty-hosts.json")
+	return filepath.Join(dir, ".delegient", "windows-pty-hosts.json")
 }
 
 // withRunFilePath sets the instance-scoped registry override for the
@@ -382,7 +382,7 @@ func TestAtomicWriteProducesValidJSON(t *testing.T) {
 }
 
 // TestSetRunFilePathScopesRegistryToInstanceDir verifies that pinning the
-// registry to a run-file's directory writes there instead of ~/.ao, even
+// registry to a run-file's directory writes there instead of ~/.delegient, even
 // though HOME still resolves to a different temp dir.
 func TestSetRunFilePathScopesRegistryToInstanceDir(t *testing.T) {
 	homeRegPath := setupHome(t)
@@ -408,7 +408,7 @@ func TestSetRunFilePathScopesRegistryToInstanceDir(t *testing.T) {
 // TestTwoInstancesWithDifferentRunFilePathsDoNotShareRegistry is the
 // regression test for the cross-instance session collision: two daemon
 // instances (e.g. a headless dev daemon and the desktop app) with different
-// AO_RUN_FILE locations must not clobber each other's same-named session
+// DELEGIENT_RUN_FILE locations must not clobber each other's same-named session
 // even though both resolve to one registry file today.
 func TestTwoInstancesWithDifferentRunFilePathsDoNotShareRegistry(t *testing.T) {
 	setupHome(t)
@@ -440,7 +440,7 @@ func TestTwoInstancesWithDifferentRunFilePathsDoNotShareRegistry(t *testing.T) {
 }
 
 // TestSetRunFilePathEmptyClearsOverride verifies the documented contract: an
-// empty path clears any override and reverts to the ~/.ao default. This is
+// empty path clears any override and reverts to the ~/.delegient default. This is
 // what lets conpty.New(Options{}) -- the zero value used throughout this
 // package's own tests -- always start from a clean, deterministic registry
 // resolution regardless of what an earlier test configured.

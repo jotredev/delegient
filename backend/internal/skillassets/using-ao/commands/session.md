@@ -13,7 +13,7 @@ ao://sessions/{project-id}/{session-id}
 ```
 
 - Use stable IDs returned by `ao project ls` and `ao session ls`, or the current
-  session's `AO_PROJECT_ID` and `AO_SESSION_ID`. Never use display names as
+  session's `DELEGIENT_PROJECT_ID` and `DELEGIENT_SESSION_ID`. Never use display names as
   identity; renaming a session must not change its link.
 - Treat the project ID and session ID as separate URL path segments. Encode
   either ID with URL percent encoding if it contains characters that are not
@@ -432,10 +432,10 @@ ao session claim-pr <pr-ref> [flags]
 ao session claim-pr <session-id> <pr-ref> [flags]
 ```
 
-With one positional argument, `AO_SESSION_ID` supplies the session. This is the preferred form inside a worker. Pass both arguments from an orchestrator or external shell when targeting another session.
+With one positional argument, `DELEGIENT_SESSION_ID` supplies the session. This is the preferred form inside a worker. Pass both arguments from an orchestrator or external shell when targeting another session.
 
 Right after every `gh pr create` (or other PR/MR creation), a worker runs
-`ao session claim-pr "$AO_SESSION_ID" <pr-url> --no-takeover` unless the PR
+`ao session claim-pr "$DELEGIENT_SESSION_ID" <pr-url> --no-takeover` unless the PR
 already shows on its session. Branch attribution runs on a poll and can lag, so
 do not rely on it. `--no-takeover` keeps a mistyped PR reference from taking a
 PR away from another active session; if the claim is refused, report it

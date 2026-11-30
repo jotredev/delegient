@@ -20,7 +20,7 @@ func TestImportedHistoryPreflightPinsStableDatabase(t *testing.T) {
 	if err := os.Unsetenv("KILO_DB"); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_PRESERVED", "inherited")
+	t.Setenv("DELEGIENT_PRESERVED", "inherited")
 	for _, test := range []struct {
 		name             string
 		imported         bool
@@ -28,19 +28,19 @@ func TestImportedHistoryPreflightPinsStableDatabase(t *testing.T) {
 		database, marker string
 	}{
 		{"imported unset environment", true, nil, "kilo.db", "inherited"},
-		{"imported launch environment", true, map[string]string{"AO_PRESERVED": "launch"}, "kilo.db", "launch"},
-		{"imported explicit empty database", true, map[string]string{"KILO_DB": "", "AO_PRESERVED": "launch"}, "kilo.db", "launch"},
+		{"imported launch environment", true, map[string]string{"DELEGIENT_PRESERVED": "launch"}, "kilo.db", "launch"},
+		{"imported explicit empty database", true, map[string]string{"KILO_DB": "", "DELEGIENT_PRESERVED": "launch"}, "kilo.db", "launch"},
 		{"ordinary release-channel default", false, nil, "kilo-rc.db", "inherited"},
-		{"ordinary custom database", false, map[string]string{"KILO_DB": "custom.db", "AO_PRESERVED": "launch"}, "custom.db", "launch"},
+		{"ordinary custom database", false, map[string]string{"KILO_DB": "custom.db", "DELEGIENT_PRESERVED": "launch"}, "custom.db", "launch"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			t.Setenv("AO_EXPECT_DATABASE", test.database)
-			t.Setenv("AO_EXPECT_PRESERVED", test.marker)
+			t.Setenv("DELEGIENT_EXPECT_DATABASE", test.database)
+			t.Setenv("DELEGIENT_EXPECT_PRESERVED", test.marker)
 			binary := filepath.Join(t.TempDir(), "kilo")
 			script := `#!/bin/sh
 [ "$1" = export ] && [ "$2" = ses_imported ] || exit 98
-[ "${KILO_DB:-kilo-rc.db}" = "$AO_EXPECT_DATABASE" ] || exit 99
-[ "$AO_PRESERVED" = "$AO_EXPECT_PRESERVED" ] || exit 100
+[ "${KILO_DB:-kilo-rc.db}" = "$DELEGIENT_EXPECT_DATABASE" ] || exit 99
+[ "$DELEGIENT_PRESERVED" = "$DELEGIENT_EXPECT_PRESERVED" ] || exit 100
 printf '%s' '{"info":{"id":"ses_imported"}}'
 `
 			if err := os.WriteFile(binary, []byte(script), 0o700); err != nil {

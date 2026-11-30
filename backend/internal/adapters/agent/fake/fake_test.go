@@ -117,7 +117,7 @@ func TestGetLaunchCommandDefaultsToBaseCadence(t *testing.T) {
 }
 
 func TestPhaseSleepIgnoresBadSpeedup(t *testing.T) {
-	// phaseSleep reads AO_FAKE_SPEEDUP straight from the process environment;
+	// phaseSleep reads DELEGIENT_FAKE_SPEEDUP straight from the process environment;
 	// t.Setenv restores it automatically after each test, so nothing leaks into
 	// other tests under -count/-shuffle (the isolation bug the #2692 re-review
 	// flagged, when a package-level getenv seam was left stubbed).
@@ -171,7 +171,7 @@ func TestAuthStatusIsAuthorizedWhenGateSet(t *testing.T) {
 }
 
 // TestAuthStatusIsUnauthorizedByDefault pins the production-safety default: on
-// a user machine (no AO_FAKE_HARNESS) the fake must NOT be surfaceable as an
+// a user machine (no DELEGIENT_FAKE_HARNESS) the fake must NOT be surfaceable as an
 // authorized agent, so it never drifts into the default-selectable catalog.
 func TestAuthStatusIsUnauthorizedByDefault(t *testing.T) {
 	t.Setenv(HarnessEnv, "")
@@ -300,7 +300,7 @@ func TestFullLifecycleSpawnToTermination(t *testing.T) {
 	// the script, so it must persist through a file.
 	dir := t.TempDir()
 	hookLog := filepath.Join(dir, "events.log")
-	shim := "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$AO_HOOK_LOG\"\n"
+	shim := "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$DELEGIENT_HOOK_LOG\"\n"
 	if err := os.WriteFile(filepath.Join(dir, "ao"), []byte(shim), 0o755); err != nil { //nolint:gosec // test shim must be executable
 		t.Fatal(err)
 	}
@@ -315,8 +315,8 @@ func TestFullLifecycleSpawnToTermination(t *testing.T) {
 	run := exec.Command(cmd[0], cmd[1:]...) //nolint:gosec // argv is the harness's own launch command
 	run.Env = append(os.Environ(),
 		"PATH="+dir+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"AO_HOOK_LOG="+hookLog,
-		"AO_SESSION_ID=fake-1",
+		"DELEGIENT_HOOK_LOG="+hookLog,
+		"DELEGIENT_SESSION_ID=fake-1",
 	)
 	start := time.Now()
 	if out, err := run.CombinedOutput(); err != nil {

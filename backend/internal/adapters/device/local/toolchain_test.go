@@ -662,10 +662,10 @@ func TestHubResultsDecodeTheHubsErrorObjects(t *testing.T) {
 		t.Fatalf("a success with errors failed: %v", err)
 	}
 	var failed hubActionResult
-	if err := json.Unmarshal([]byte(`{"ok":false,"error":"Failed to boot","errors":[{"id":"x","message":"Failed to allocate an emulator port for AO_QA","error":"Error: spawn avdmanager ENOENT\n    at ..."}]}`), &failed); err != nil {
+	if err := json.Unmarshal([]byte(`{"ok":false,"error":"Failed to boot","errors":[{"id":"x","message":"Failed to allocate an emulator port for DELEGIENT_QA","error":"Error: spawn avdmanager ENOENT\n    at ..."}]}`), &failed); err != nil {
 		t.Fatal(err)
 	}
-	if err := failed.err("boot"); err == nil || !strings.Contains(err.Error(), "Failed to allocate an emulator port for AO_QA") {
+	if err := failed.err("boot"); err == nil || !strings.Contains(err.Error(), "Failed to allocate an emulator port for DELEGIENT_QA") {
 		t.Fatalf("err = %v, want the hub's reason", err)
 	}
 	var legacy hubActionResult
@@ -1308,7 +1308,7 @@ func TestLeaseCommandRecordsUseAndWakesASleepingDevice(t *testing.T) {
 	if err := os.WriteFile(shim, []byte("#!/bin/sh\necho \"shim $1\" >> '"+logPath+"'\n"), 0o755); err != nil { //nolint:gosec // test fixture must be executable
 		t.Fatal(err)
 	}
-	wakingAO := "#!/bin/sh\necho \"ao $AO_SESSION_ID $*\" >> '" + logPath + "'\nrm -f '" + asleep + "'\n"
+	wakingAO := "#!/bin/sh\necho \"ao $DELEGIENT_SESSION_ID $*\" >> '" + logPath + "'\nrm -f '" + asleep + "'\n"
 	if err := os.WriteFile(ao, []byte(wakingAO), 0o755); err != nil { //nolint:gosec // test fixture must be executable
 		t.Fatal(err)
 	}

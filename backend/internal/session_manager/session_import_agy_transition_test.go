@@ -268,7 +268,7 @@ func TestImportedAgyHandoffRefusesInvalidSourceBeforeStoppingChat(t *testing.T) 
 					t.Fatal(err)
 				}
 			case "invalid proof":
-				if err := os.WriteFile(filepath.Join(f.prepared.ConfigDir, ".ao-import.json"), []byte("{}"), 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(f.prepared.ConfigDir, ".delegient-import.json"), []byte("{}"), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

@@ -9,7 +9,7 @@ import (
 )
 
 // fakeStakpakDirEnv points a re-executed test binary at the fake CLI's state.
-const fakeStakpakDirEnv = "AO_FAKE_STAKPAK_DIR"
+const fakeStakpakDirEnv = "DELEGIENT_FAKE_STAKPAK_DIR"
 
 // TestMain lets the test binary stand in for the stakpak CLI. fakeStakpak puts
 // a copy on PATH under Stakpak's own executable name, so binary discovery, the

@@ -80,7 +80,7 @@ func TestSpawnHelpListsEveryRegisteredHarness(t *testing.T) {
 }
 
 // TestSpawnCommand_MissingProjectContext asserts `ao spawn` gives a project
-// setup hint when neither --project, AO_PROJECT_ID, nor cwd can resolve one.
+// setup hint when neither --project, DELEGIENT_PROJECT_ID, nor cwd can resolve one.
 func TestSpawnCommand_MissingProjectContext(t *testing.T) {
 	cfg := setConfigEnv(t)
 	var requests []string
@@ -510,7 +510,7 @@ func TestSpawnResolvesProjectFromEnvAndDefaultAgent(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	writeRunFileFor(t, cfg, srv)
-	t.Setenv("AO_PROJECT_ID", "demo")
+	t.Setenv("DELEGIENT_PROJECT_ID", "demo")
 
 	out, errOut, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "spawn", "--prompt", "Fix failing tests in auth", "--name", "worker")
 	if err != nil {
@@ -556,7 +556,7 @@ func TestSpawnResolvesProjectFromAOSessionID(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	writeRunFileFor(t, cfg, srv)
-	t.Setenv("AO_SESSION_ID", "demo-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "demo-1")
 
 	_, errOut, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "spawn", "--prompt", "Fix tests", "--name", "worker")
 	if err != nil {
@@ -587,11 +587,11 @@ func TestSpawnAOSessionIDFailureRequiresProject(t *testing.T) {
 	}))
 	t.Cleanup(srv.Close)
 	writeRunFileFor(t, cfg, srv)
-	t.Setenv("AO_SESSION_ID", "missing")
+	t.Setenv("DELEGIENT_SESSION_ID", "missing")
 
 	_, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "spawn", "--agent", "codex", "--name", "worker")
-	if err == nil || !strings.Contains(err.Error(), `project could not be resolved from AO_SESSION_ID "missing"; pass --project`) {
-		t.Fatalf("err=%v, want AO_SESSION_ID project error", err)
+	if err == nil || !strings.Contains(err.Error(), `project could not be resolved from DELEGIENT_SESSION_ID "missing"; pass --project`) {
+		t.Fatalf("err=%v, want DELEGIENT_SESSION_ID project error", err)
 	}
 	want := []string{"GET /api/v1/sessions/missing"}
 	if !reflect.DeepEqual(requests, want) {

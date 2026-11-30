@@ -39,7 +39,7 @@ func TestRuntimeIntegration(t *testing.T) {
 		// exec is added by buildLaunchCommand, but we also verify here that output
 		// appears).
 		Argv: []string{"sh", "-c", "echo hello-from-tmux"},
-		Env:  map[string]string{"AO_SESSION_ID": id},
+		Env:  map[string]string{"DELEGIENT_SESSION_ID": id},
 	})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -145,8 +145,8 @@ func TestRuntimeIntegrationDeliversEnvironmentThroughAFile(t *testing.T) {
 	h, err := r.Create(ctx, ports.RuntimeConfig{
 		SessionID:     domain.SessionID(id),
 		WorkspacePath: t.TempDir(),
-		Argv:          []string{"sh", "-c", `printf 'key-length:%s\n' "${#AO_TEST_PROVIDER_KEY}"`},
-		Env:           map[string]string{"AO_SESSION_ID": id, "AO_TEST_PROVIDER_KEY": "sk-test-0123456789"},
+		Argv:          []string{"sh", "-c", `printf 'key-length:%s\n' "${#DELEGIENT_TEST_PROVIDER_KEY}"`},
+		Env:           map[string]string{"DELEGIENT_SESSION_ID": id, "DELEGIENT_TEST_PROVIDER_KEY": "sk-test-0123456789"},
 	})
 	if err != nil {
 		t.Fatalf("Create: %v", err)
@@ -382,7 +382,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketDestroyEnforcesDetachOnDestroy(t *
 	if out, startErr := exec.Command(
 		systemTmux, "-L", "default",
 		"new-session", "-d", "-s", legacyID,
-		"sh", "-lc", "printf AO_READY\\n; exec sh -i",
+		"sh", "-lc", "printf DELEGIENT_READY\\n; exec sh -i",
 	).CombinedOutput(); startErr != nil {
 		t.Fatalf("create legacy session: %v: %s", startErr, out)
 	}
@@ -432,11 +432,11 @@ func TestRuntimeIntegrationLegacyDefaultSocketDestroyEnforcesDetachOnDestroy(t *
 	}
 
 	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) && !strings.Contains(snapshot(), "AO_READY") {
+	for time.Now().Before(deadline) && !strings.Contains(snapshot(), "DELEGIENT_READY") {
 		time.Sleep(50 * time.Millisecond)
 	}
-	if !strings.Contains(snapshot(), "AO_READY") {
-		t.Fatalf("attach stream never showed AO_READY, got %q", snapshot())
+	if !strings.Contains(snapshot(), "DELEGIENT_READY") {
+		t.Fatalf("attach stream never showed DELEGIENT_READY, got %q", snapshot())
 	}
 
 	if err := r.Destroy(context.Background(), handle); err != nil {
@@ -497,7 +497,7 @@ func TestRuntimeIntegrationLegacyDefaultSocketExternalKillEnforcesDetachOnDestro
 	if out, startErr := exec.Command(
 		systemTmux, "-L", "default",
 		"new-session", "-d", "-s", legacyID,
-		"sh", "-lc", "printf AO_READY\\n; exec sh -i",
+		"sh", "-lc", "printf DELEGIENT_READY\\n; exec sh -i",
 	).CombinedOutput(); startErr != nil {
 		t.Fatalf("create legacy session: %v: %s", startErr, out)
 	}
@@ -555,11 +555,11 @@ func TestRuntimeIntegrationLegacyDefaultSocketExternalKillEnforcesDetachOnDestro
 	}
 
 	deadline := time.Now().Add(5 * time.Second)
-	for time.Now().Before(deadline) && !strings.Contains(snapshot(), "AO_READY") {
+	for time.Now().Before(deadline) && !strings.Contains(snapshot(), "DELEGIENT_READY") {
 		time.Sleep(50 * time.Millisecond)
 	}
-	if !strings.Contains(snapshot(), "AO_READY") {
-		t.Fatalf("attach stream never showed AO_READY, got %q", snapshot())
+	if !strings.Contains(snapshot(), "DELEGIENT_READY") {
+		t.Fatalf("attach stream never showed DELEGIENT_READY, got %q", snapshot())
 	}
 
 	// Kill the session directly against the default socket, entirely outside
@@ -596,7 +596,7 @@ func TestRuntimeIntegrationSupervisedExitKeepsInteractiveShell(t *testing.T) {
 		SessionID:     domain.SessionID(id),
 		WorkspacePath: workspace,
 		Argv:          []string{os.Args[0], "-test.run=TestSupervisorProcessHelper", "--", "agent-process", "supervise", "--session", id, "--launch", launchID, "--"},
-		Env:           map[string]string{"AO_TMUX_SUPERVISOR_HELPER": "1"},
+		Env:           map[string]string{"DELEGIENT_TMUX_SUPERVISOR_HELPER": "1"},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -669,7 +669,7 @@ func TestRuntimeIntegrationSupervisedExitKeepsInteractiveShell(t *testing.T) {
 }
 
 func TestSupervisorProcessHelper(t *testing.T) {
-	if os.Getenv("AO_TMUX_SUPERVISOR_HELPER") != "1" {
+	if os.Getenv("DELEGIENT_TMUX_SUPERVISOR_HELPER") != "1" {
 		return
 	}
 	time.Sleep(2 * time.Second)

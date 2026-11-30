@@ -747,7 +747,7 @@ func TestStartupRepairsMissingWindowsJunction(t *testing.T) {
 	// Kill a real child at mklink entry, after switchManagedCurrent physically
 	// removed the prior junction. Recovery must repair the actual crash gap.
 	child := exec.Command(os.Args[0], "-test.run=^TestWindowsJunctionCrashHelper$")
-	child.Env = append(os.Environ(), "AO_TEST_JUNCTION_CRASH_DIR="+targetDir)
+	child.Env = append(os.Environ(), "DELEGIENT_TEST_JUNCTION_CRASH_DIR="+targetDir)
 	if err := child.Run(); err == nil {
 		t.Fatal("updater did not crash")
 	} else {
@@ -982,7 +982,7 @@ func TestFailedWindowsSwitchAndRollbackPreserveRecoveryIntent(t *testing.T) {
 }
 
 func TestWindowsJunctionCrashHelper(t *testing.T) {
-	targetDir := os.Getenv("AO_TEST_JUNCTION_CRASH_DIR")
+	targetDir := os.Getenv("DELEGIENT_TEST_JUNCTION_CRASH_DIR")
 	if targetDir == "" {
 		t.Skip("isolated crash subprocess")
 	}

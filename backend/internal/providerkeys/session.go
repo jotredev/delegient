@@ -105,7 +105,7 @@ func dropClaimsLocked(ctx context.Context, dataDir, name string) error {
 
 func loadClaims(dataDir string) (map[string][]string, error) {
 	if dataDir == "" {
-		return nil, errors.New("AO data directory is empty")
+		return nil, errors.New("Delegient data directory is empty")
 	}
 	file := filepath.Join(dataDir, harnessFilename)
 	info, err := os.Lstat(file)

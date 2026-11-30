@@ -399,11 +399,11 @@ type Deps struct {
 	// Reviewers, when set, keeps maintenance away from live reviewers too.
 	Reviewers ReviewerLister
 	// DisableUpdateChecks stops update advisories from reaching the network
-	// (AO_HARNESS_UPDATE_CHECKS=off).
+	// (DELEGIENT_HARNESS_UPDATE_CHECKS=off).
 	DisableUpdateChecks bool
 	// DisableUpdateWhileRunning makes every update wait for the harness's
 	// sessions to end, as before update-while-running existed
-	// (AO_UPDATE_WHILE_RUNNING=off).
+	// (DELEGIENT_UPDATE_WHILE_RUNNING=off).
 	DisableUpdateWhileRunning bool
 	// ManagedRoot is where AO keeps versioned harness installs (under the AO
 	// data dir). Empty keeps every update in place.
@@ -413,7 +413,7 @@ type Deps struct {
 	Releases ManagedReleaseStore
 	// UpdateWhenIdle lets an update that cannot run beside sessions wait for
 	// them to be idle, stop them, update and resume them, instead of refusing
-	// while they run (AO_UPDATE_WHEN_IDLE).
+	// while they run (DELEGIENT_UPDATE_WHEN_IDLE).
 	UpdateWhenIdle     bool
 	PrivateNPMPrefixes map[Target]string
 	// PrivateInstallerHomes is the HOME a target's official installer runs

@@ -33,8 +33,8 @@ func TestParseVersionAtLeast060(t *testing.T) {
 }
 
 func TestLiveGeminiReleaseContract(t *testing.T) {
-	if os.Getenv("AO_LIVE_GEMINI") != "1" {
-		t.Skip("set AO_LIVE_GEMINI=1 to test the installed Gemini CLI")
+	if os.Getenv("DELEGIENT_LIVE_GEMINI") != "1" {
+		t.Skip("set DELEGIENT_LIVE_GEMINI=1 to test the installed Gemini CLI")
 	}
 
 	binary, err := exec.LookPath("gemini")

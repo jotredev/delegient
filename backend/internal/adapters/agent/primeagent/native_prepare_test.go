@@ -66,7 +66,7 @@ func TestPrimePreparationCleansOwnedOutputOnFailureAndRetry(t *testing.T) {
 					writePrimeNativeFixture(t, attempt, "6a6dd55c-3c42-401a-b0bd-3720b709b78d", resolvedCWD, source, primeForkFixtureRows()...)
 				case "proof publication":
 					key := sha256.Sum256([]byte(source + "\x00" + primeSourceID + "\x00" + resolvedCWD))
-					marker = filepath.Join(root, fmt.Sprintf(".ao-import-%x.json", key))
+					marker = filepath.Join(root, fmt.Sprintf(".delegient-import-%x.json", key))
 					// A foreign marker appearing during the fork prevents proof
 					// publication; it must survive cleanup too.
 					if err := os.Mkdir(marker, 0o700); err != nil {

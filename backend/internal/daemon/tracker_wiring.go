@@ -22,7 +22,7 @@ func newGitHubTracker() (ports.Tracker, error) {
 	return trackergithub.New(trackergithub.Options{Token: &ghTokenSource{}})
 }
 
-// ghTokenSource mirrors the SCM credential precedence: AO_GITHUB_TOKEN →
+// ghTokenSource mirrors the SCM credential precedence: DELEGIENT_GITHUB_TOKEN →
 // GITHUB_TOKEN (via EnvTokenSource) → `gh auth token` CLI fallback with
 // short-lived caching. This matches the old lazyGitHubTracker's token chain
 // and the GitLab tracker's DefaultTokenSource (env → glab CLI).
@@ -38,7 +38,7 @@ const (
 )
 
 func (s *ghTokenSource) Token(ctx context.Context) (string, error) {
-	env := trackergithub.EnvTokenSource{EnvVars: []string{"AO_GITHUB_TOKEN"}}
+	env := trackergithub.EnvTokenSource{EnvVars: []string{"DELEGIENT_GITHUB_TOKEN"}}
 	if tok, err := env.Token(ctx); err == nil {
 		return tok, nil
 	} else if !errors.Is(err, trackergithub.ErrNoToken) {
@@ -101,7 +101,7 @@ func newMultiTracker(gitlabCfg config.GitLabConfig, logger *slog.Logger) ports.T
 
 	// Probing the environment is a cheap read — no subprocess. Only when no
 	// env token exists do we defer to the gh CLI fallback, lazily.
-	env := trackergithub.EnvTokenSource{EnvVars: []string{"AO_GITHUB_TOKEN"}}
+	env := trackergithub.EnvTokenSource{EnvVars: []string{"DELEGIENT_GITHUB_TOKEN"}}
 	if _, err := env.Token(context.Background()); err == nil {
 		if t, err := newGitHubTracker(); err != nil {
 			logTrackerDisabled(logger, "github", err)

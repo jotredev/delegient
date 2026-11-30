@@ -15,10 +15,10 @@ import (
 // only see fakes, so the scheduled harness-release-feeds workflow runs this
 // daily to surface a broken feed before users see "unknown".
 //
-// Run explicitly with AO_LIVE_HARNESS_FEEDS=1.
+// Run explicitly with DELEGIENT_LIVE_HARNESS_FEEDS=1.
 func TestLiveHarnessReleaseFeeds(t *testing.T) {
-	if os.Getenv("AO_LIVE_HARNESS_FEEDS") != "1" {
-		t.Skip("set AO_LIVE_HARNESS_FEEDS=1 to query live harness release feeds")
+	if os.Getenv("DELEGIENT_LIVE_HARNESS_FEEDS") != "1" {
+		t.Skip("set DELEGIENT_LIVE_HARNESS_FEEDS=1 to query live harness release feeds")
 	}
 	ctx := context.Background()
 	client := &http.Client{Timeout: 15 * time.Second}

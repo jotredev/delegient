@@ -25,7 +25,7 @@ var generationComponent = regexp.MustCompile(`^[a-zA-Z0-9_-]+$`)
 
 const maxInstructionChunks = 64
 
-const instructionChunkCountEnv = "AO_MEMCODE_CHUNK_COUNT"
+const instructionChunkCountEnv = "DELEGIENT_MEMCODE_CHUNK_COUNT"
 
 var memcodeHooks = hooksjson.Manager{
 	Label: "memcode", Flat: true, CommandPrefix: "ao hooks memcode ",
@@ -77,16 +77,16 @@ func readWitness(data, session, generation string) (witness, error) {
 // AugmentRuntimeLaunchEnv implements the native TUI adapter contract.
 func (*Plugin) AugmentRuntimeLaunchEnv(env map[string]string, data string, id domain.SessionID, generation string) {
 	providerenv.Capture(env)
-	env["AO_MEMCODE_DATA_DIR"] = data
-	env["AO_MEMCODE_GENERATION"] = generation
-	env["AO_MEMCODE_SESSION"] = string(id)
+	env["DELEGIENT_MEMCODE_DATA_DIR"] = data
+	env["DELEGIENT_MEMCODE_GENERATION"] = generation
+	env["DELEGIENT_MEMCODE_SESSION"] = string(id)
 }
 
 // EmitStartWitness runs before any daemon callback. Interactive restore hooks
 // return locally so PrepareLaunch cannot deadlock and a fresh ID cannot overwrite
 // the durable target. Native session_end is never reported as process exit.
 func EmitStartWitness(out io.Writer) (bool, error) {
-	data, session, generation := os.Getenv("AO_MEMCODE_DATA_DIR"), os.Getenv("AO_MEMCODE_SESSION"), os.Getenv("AO_MEMCODE_GENERATION")
+	data, session, generation := os.Getenv("DELEGIENT_MEMCODE_DATA_DIR"), os.Getenv("DELEGIENT_MEMCODE_SESSION"), os.Getenv("DELEGIENT_MEMCODE_GENERATION")
 	path, err := witnessPath(data, session, generation)
 	if err != nil {
 		return false, err
@@ -104,7 +104,7 @@ func EmitStartWitness(out io.Writer) (bool, error) {
 		sequence = old.Sequence + 1
 	}
 	restoreSequence := old.RestoreSequence
-	if target := os.Getenv("AO_MEMCODE_RESTORE_TARGET"); target != "" && id == target && old.Sequence > 0 && restoreSequence == 0 {
+	if target := os.Getenv("DELEGIENT_MEMCODE_RESTORE_TARGET"); target != "" && id == target && old.Sequence > 0 && restoreSequence == 0 {
 		restoreSequence = sequence
 	}
 	b, _ := json.Marshal(witness{Generation: generation, NativeID: id, Sequence: sequence, RestoreSequence: restoreSequence})
@@ -257,7 +257,7 @@ func EmitInstructionChunk(out io.Writer, event string) error {
 	if err != nil || index < 0 || index >= maxInstructionChunks {
 		return errors.New("invalid memcode context chunk")
 	}
-	data, session := os.Getenv("AO_MEMCODE_DATA_DIR"), os.Getenv("AO_MEMCODE_SESSION")
+	data, session := os.Getenv("DELEGIENT_MEMCODE_DATA_DIR"), os.Getenv("DELEGIENT_MEMCODE_SESSION")
 	if !sessionid.Valid(session) || !filepath.IsAbs(data) {
 		return errors.New("invalid private memcode context location")
 	}

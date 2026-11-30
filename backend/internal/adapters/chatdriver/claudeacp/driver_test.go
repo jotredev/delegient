@@ -547,7 +547,7 @@ func TestRuntimeCommandOverride(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_CLAUDE_ACP_COMMAND", executable)
+	t.Setenv("DELEGIENT_CLAUDE_ACP_COMMAND", executable)
 	launch, err := resolveRuntime(context.Background())
 	if err != nil {
 		t.Fatalf("resolveRuntime: %v", err)
@@ -575,7 +575,7 @@ func TestCapabilityProbeDoesNotUseDaemonGlobalClaudeAuth(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("AO_CLAUDE_ACP_COMMAND", executable)
+	t.Setenv("DELEGIENT_CLAUDE_ACP_COMMAND", executable)
 	_, err = New(&rejectedClaudePlugin{binary: executable}, nil, nil).Probe(context.Background())
 	if err != nil {
 		t.Fatalf("Probe error = %v, want capability probe independent of global auth", err)

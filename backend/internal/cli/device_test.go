@@ -39,8 +39,8 @@ const leaseJSON = `{"lease":{"sessionId":"aa-47","provider":"local","reason":"Ru
 "agentDevice":{"command":"/ao/devices/leases/aa-47/agent-device","args":[]}}}`
 
 func TestDeviceOpen_PrintsPinnedDriverInvocation(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
-	t.Setenv("AO_BROWSER_CAPABILITY", "cap-1")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_BROWSER_CAPABILITY", "cap-1")
 	cfg := setConfigEnv(t)
 	srv, capture := deviceServer(t, http.StatusOK, leaseJSON)
 	writeRunFileFor(t, cfg, srv)
@@ -68,7 +68,7 @@ func TestDeviceOpen_PrintsPinnedDriverInvocation(t *testing.T) {
 }
 
 func TestDeviceOpen_Validation(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := deviceServer(t, http.StatusOK, leaseJSON)
 	writeRunFileFor(t, cfg, srv)
@@ -82,14 +82,14 @@ func TestDeviceOpen_Validation(t *testing.T) {
 		t.Fatalf("daemon contacted for an invalid platform: %s %s", capture.method, capture.path)
 	}
 
-	t.Setenv("AO_SESSION_ID", "")
+	t.Setenv("DELEGIENT_SESSION_ID", "")
 	if _, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "device", "open"); !errors.As(err, &usage) {
 		t.Fatalf("err outside a session = %v, want a usage error", err)
 	}
 }
 
 func TestDeviceInstall_SendsAbsolutePath(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := deviceServer(t, http.StatusOK, leaseJSON)
 	writeRunFileFor(t, cfg, srv)
@@ -115,7 +115,7 @@ func TestDeviceInstall_SendsAbsolutePath(t *testing.T) {
 }
 
 func TestDeviceOpen_SurfacesDaemonError(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, _ := deviceServer(t, http.StatusConflict, `{"error":{"code":"DEVICES_DISABLED","message":"Device support is off."}}`)
 	writeRunFileFor(t, cfg, srv)
@@ -172,7 +172,7 @@ func TestDeviceStatus_ShowsSleepingAndStoppedLeasedDevices(t *testing.T) {
 }
 
 func TestDeviceClose_SaysWhenThereIsNothingToRelease(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := deviceServer(t, http.StatusOK, `{"lease":null}`)
 	writeRunFileFor(t, cfg, srv)
@@ -190,7 +190,7 @@ func TestDeviceClose_SaysWhenThereIsNothingToRelease(t *testing.T) {
 }
 
 func TestDeviceClose_ReleasesAHeldDevice(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, capture := deviceServer(t, http.StatusOK, leaseJSON)
 	writeRunFileFor(t, cfg, srv)
@@ -209,7 +209,7 @@ func TestDeviceClose_ReleasesAHeldDevice(t *testing.T) {
 
 // Devices that could not be listed are an error, not an empty machine.
 func TestDeviceStatus_FailsWhenTheDevicesCannotBeListed(t *testing.T) {
-	t.Setenv("AO_SESSION_ID", "aa-47")
+	t.Setenv("DELEGIENT_SESSION_ID", "aa-47")
 	cfg := setConfigEnv(t)
 	srv, _ := deviceServer(t, http.StatusOK, `{"available":true,"enabled":true,"state":"ready","error":"list devices: Failed to run avdmanager","platforms":[],"devices":[],"leases":[]}`)
 	writeRunFileFor(t, cfg, srv)

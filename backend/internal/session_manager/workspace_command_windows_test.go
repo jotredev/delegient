@@ -23,12 +23,12 @@ func TestRunPostCreateAndCleanupWindowsQuotedPaths(t *testing.T) {
 				command string
 				exit    int
 			}{
-				{name: "quoted arguments", command: `git -C "%AO_WORKTREE_PATH%" rev-parse --is-inside-work-tree`},
-				{name: "quoted executable", command: `"%PROJECT_GIT_BINARY%" -C "%AO_WORKTREE_PATH%" rev-parse --is-inside-work-tree`},
-				{name: "nonzero exit", command: `git -C "%AO_WORKTREE_PATH%" rev-parse --is-inside-work-tree`, exit: 7},
+				{name: "quoted arguments", command: `git -C "%DELEGIENT_WORKTREE_PATH%" rev-parse --is-inside-work-tree`},
+				{name: "quoted executable", command: `"%PROJECT_GIT_BINARY%" -C "%DELEGIENT_WORKTREE_PATH%" rev-parse --is-inside-work-tree`},
+				{name: "nonzero exit", command: `git -C "%DELEGIENT_WORKTREE_PATH%" rev-parse --is-inside-work-tree`, exit: 7},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
-					command := tc.command + ` > "git result.txt" && type "%AO_SOURCE_TREE_PATH%\source file.txt" > "copied file.txt"`
+					command := tc.command + ` > "git result.txt" && type "%DELEGIENT_SOURCE_TREE_PATH%\source file.txt" > "copied file.txt"`
 					if tc.exit != 0 {
 						command += ` && exit /b 7`
 					}

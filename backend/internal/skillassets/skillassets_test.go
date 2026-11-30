@@ -49,7 +49,7 @@ func TestEmbeddedPreviewGuidanceDoesNotScaffoldStaticSites(t *testing.T) {
 	for _, required := range []string{
 		"Static HTML and Markdown do not need a development server",
 		"Never create or modify `package.json`",
-		"Do not create `.ao/launch.json` unless the user asks",
+		"Do not create `.delegient/launch.json` unless the user asks",
 		"reuse the repository's existing dev command",
 		"Do not run `ao preview` on a deliverable in this session's artifact directory, whatever its file type",
 		"renders it in the session's Artifacts tab",
@@ -167,7 +167,7 @@ func TestEmbeddedGuidanceClaimsPRsRightAfterCreation(t *testing.T) {
 			t.Fatal(err)
 		}
 		text := strings.Join(strings.Fields(string(body)), " ")
-		for _, want := range []string{"gh pr create", `ao session claim-pr "$AO_SESSION_ID" <pr-url> --no-takeover`, "already shows on"} {
+		for _, want := range []string{"gh pr create", `ao session claim-pr "$DELEGIENT_SESSION_ID" <pr-url> --no-takeover`, "already shows on"} {
 			if !strings.Contains(text, want) {
 				t.Fatalf("%s missing %q", path, want)
 			}
@@ -345,14 +345,14 @@ func TestArtifactGuidanceTreatsIterationAsRevision(t *testing.T) {
 	}
 }
 
-// AO_SESSION_ARTIFACTS_DIR is set only in cloud sandboxes, and these docs run on
+// DELEGIENT_SESSION_ARTIFACTS_DIR is set only in cloud sandboxes, and these docs run on
 // local sessions too, where it would expand to nothing.
 func TestArtifactGuidanceUsesPathsThatWorkInLocalSessions(t *testing.T) {
 	body, err := files.ReadFile("using-ao/commands/artifact.md")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if strings.Contains(string(body), "AO_SESSION_ARTIFACTS_DIR") {
+	if strings.Contains(string(body), "DELEGIENT_SESSION_ARTIFACTS_DIR") {
 		t.Fatal("artifact guidance names a variable local sessions do not set")
 	}
 	guidance := strings.Join(strings.Fields(string(body)), " ")

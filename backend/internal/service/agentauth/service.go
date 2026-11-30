@@ -413,7 +413,7 @@ func (s *Service) startReserved(ctx context.Context, plan Plan) (StartResult, er
 	if plan.AgentID == "claude-code" && s.dataDir != "" {
 		// The launcher runs in a private auth workspace. Preserve the daemon's
 		// resolved data root instead of re-resolving a relative inherited value.
-		env["AO_DATA_DIR"] = s.dataDir
+		env["DELEGIENT_DATA_DIR"] = s.dataDir
 	}
 	if plan.AgentID == "mastra-code" {
 		profile := mastracode.ProfileDir(s.dataDir)

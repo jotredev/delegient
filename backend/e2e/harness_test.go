@@ -9,10 +9,10 @@
 // survives a restart", "the agent asked before it acted" are claims about the
 // whole stack — routes, store, controller, provider — not about any one package.
 //
-// Gated on AO_CHAT_E2E=1 because they cost real model calls and need a working
+// Gated on DELEGIENT_CHAT_E2E=1 because they cost real model calls and need a working
 // local agent install:
 //
-//	AO_CHAT_E2E=1 go test ./e2e/ -v -timeout 20m
+//	DELEGIENT_CHAT_E2E=1 go test ./e2e/ -v -timeout 20m
 //
 // Windows is excluded: the harness uses process groups to make sure a killed
 // daemon takes its agent child processes with it.
@@ -37,7 +37,7 @@ import (
 	"time"
 )
 
-const gateEnv = "AO_CHAT_E2E"
+const gateEnv = "DELEGIENT_CHAT_E2E"
 
 // requireE2E skips unless the gate is set and the agent binary is present.
 // Skipping loudly with a reason beats a green run that exercised nothing.
@@ -53,7 +53,7 @@ func requireE2E(t *testing.T) {
 }
 
 func codexBinary() string {
-	if bin := os.Getenv("AO_CODEX_BIN"); bin != "" {
+	if bin := os.Getenv("DELEGIENT_CODEX_BIN"); bin != "" {
 		return bin
 	}
 	return "codex"
@@ -122,12 +122,12 @@ func startDaemon(t *testing.T, dataDir string) *daemon {
 
 	cmd := exec.Command(bin, "daemon")
 	cmd.Env = append(os.Environ(),
-		"AO_DATA_DIR="+dataDir,
-		"AO_RUN_FILE="+filepath.Join(dataDir, "running.json"),
-		"AO_PORT="+strconv.Itoa(port),
+		"DELEGIENT_DATA_DIR="+dataDir,
+		"DELEGIENT_RUN_FILE="+filepath.Join(dataDir, "running.json"),
+		"DELEGIENT_PORT="+strconv.Itoa(port),
 		// Never inherit a desktop-stamped export setting from the shell that
 		// runs the tests; a test daemon must not report to PostHog.
-		"AO_TELEMETRY_REMOTE=off",
+		"DELEGIENT_TELEMETRY_REMOTE=off",
 	)
 	cmd.Stdout = logFile
 	cmd.Stderr = logFile

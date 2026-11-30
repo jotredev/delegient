@@ -23,7 +23,7 @@ func TestWriteSpawnAttachments(t *testing.T) {
 		t.Fatalf("writeSpawnAttachments: %v", err)
 	}
 
-	want := []string{".ao/attachments/attachment-1.html", ".ao/attachments/attachment-2.png", ".ao/attachments/attachment-3.bin"}
+	want := []string{".delegient/attachments/attachment-1.html", ".delegient/attachments/attachment-2.png", ".delegient/attachments/attachment-3.bin"}
 	if len(refs) != len(want) {
 		t.Fatalf("refs = %v, want %v", refs, want)
 	}
@@ -60,7 +60,7 @@ func TestStageAttachmentsUsesNeutralFileNames(t *testing.T) {
 	if len(refs) != 1 {
 		t.Fatalf("refs = %v, want one", refs)
 	}
-	if !strings.HasPrefix(refs[0], ".ao/attachments/attachment-") || !strings.HasSuffix(refs[0], ".html") {
+	if !strings.HasPrefix(refs[0], ".delegient/attachments/attachment-") || !strings.HasSuffix(refs[0], ".html") {
 		t.Fatalf("ref = %q, want neutral attachment name with .html extension", refs[0])
 	}
 	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(refs[0]))); err != nil {
@@ -104,7 +104,7 @@ func TestStageAttachmentsRetriesGeneratedNameCollisionsWithoutOverwritingHistory
 	if err != nil {
 		t.Fatalf("StageAttachments: %v", err)
 	}
-	if len(refs) != 1 || refs[0] != ".ao/attachments/attachment-cafebabe00.png" {
+	if len(refs) != 1 || refs[0] != ".delegient/attachments/attachment-cafebabe00.png" {
 		t.Fatalf("refs = %v, want retried collision-free name", refs)
 	}
 	oldBytes, err := os.ReadFile(filepath.Join(workspace, filepath.FromSlash(attachmentsDir), oldName))
@@ -119,17 +119,17 @@ func TestStageAttachmentsRetriesGeneratedNameCollisionsWithoutOverwritingHistory
 
 func TestAppendAttachmentReferences(t *testing.T) {
 	t.Run("appends after a brief", func(t *testing.T) {
-		got := appendAttachmentReferences("Fix the button", []string{".ao/attachments/attachment-1.html"})
+		got := appendAttachmentReferences("Fix the button", []string{".delegient/attachments/attachment-1.html"})
 		if !strings.HasPrefix(got, "Fix the button\n\n") {
 			t.Errorf("brief not preserved: %q", got)
 		}
-		if !strings.Contains(got, "- .ao/attachments/attachment-1.html") {
+		if !strings.Contains(got, "- .delegient/attachments/attachment-1.html") {
 			t.Errorf("missing reference: %q", got)
 		}
 	})
 
 	t.Run("handles empty brief", func(t *testing.T) {
-		got := appendAttachmentReferences("", []string{".ao/attachments/attachment-1.html"})
+		got := appendAttachmentReferences("", []string{".delegient/attachments/attachment-1.html"})
 		if strings.HasPrefix(got, "\n") {
 			t.Errorf("leading blank line for empty brief: %q", got)
 		}

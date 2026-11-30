@@ -92,12 +92,12 @@ func TestKimiWorkdirKeyMatchesKimiCodeLayout(t *testing.T) {
 		want      string
 	}{
 		{
-			workspace: "/Users/nikhilachale/.ao/dev/data/worktrees/agent-orchestrator/agent-orchestrator-346",
-			want:      "wd_agent-orchestrator-346_82331d819f35",
+			workspace: "/Users/nikhilachale/.delegient/dev/data/worktrees/agent-orchestrator/agent-orchestrator-346",
+			want:      "wd_agent-orchestrator-346_d189114a5f3e",
 		},
 		{
-			workspace: "/Users/nikhilachale/.ao/dev/data/worktrees/agent-orchestrator/agent-orchestrator-350",
-			want:      "wd_agent-orchestrator-350_2ca3feb01d85",
+			workspace: "/Users/nikhilachale/.delegient/dev/data/worktrees/agent-orchestrator/agent-orchestrator-350",
+			want:      "wd_agent-orchestrator-350_2750e730fd19",
 		},
 	}
 	for _, tc := range cases {

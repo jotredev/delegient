@@ -90,7 +90,7 @@ type CodexImportOptions struct {
 	// Cwd is the working directory the agent resumes in.
 	Cwd string
 	// BackupDir is where a rollout this machine already has for the
-	// conversation is copied before it is replaced (under ~/.ao). Without
+	// conversation is copied before it is replaced (under ~/.delegient). Without
 	// one, an existing rollout is not replaced.
 	BackupDir string
 }

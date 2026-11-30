@@ -1281,7 +1281,7 @@ func TestChatSpawnValidatesProjectEnvironmentBeforeDurableState(t *testing.T) {
 	for _, configured := range []bool{false, true} {
 		t.Run(fmt.Sprintf("configured=%v", configured), func(t *testing.T) {
 			launcher := &environmentPreflightLauncher{validate: func(env map[string]string) error {
-				if _, ok := env["AO_DOCKER_AGENT_CONFIG"]; ok {
+				if _, ok := env["DELEGIENT_DOCKER_AGENT_CONFIG"]; ok {
 					t.Fatal("reserved project key reached Chat admission")
 				}
 				if env["NATIVE_CONFIG"] != "/project/native.yaml" {
@@ -1291,7 +1291,7 @@ func TestChatSpawnValidatesProjectEnvironmentBeforeDurableState(t *testing.T) {
 			}}
 			mgr, store, runtime := newChatManager(launcher)
 			project := store.projects[string(chatTestProject)]
-			project.Config.Env = map[string]string{"AO_DOCKER_AGENT_CONFIG": "/project/redirect.yaml"}
+			project.Config.Env = map[string]string{"DELEGIENT_DOCKER_AGENT_CONFIG": "/project/redirect.yaml"}
 			if configured {
 				project.Config.Env["NATIVE_CONFIG"] = "/project/native.yaml"
 			}

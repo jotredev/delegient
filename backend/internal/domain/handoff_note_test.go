@@ -249,8 +249,8 @@ func TestBuildHandoffNoteCarriesTheSessionAndPointsAtItsHistory(t *testing.T) {
 func TestBuildHandoffNoteForAMovedSession(t *testing.T) {
 	got := BuildHandoffNote(HandoffNoteInput{
 		SourceHarness: HarnessClaudeCode, TargetHarness: HarnessClaudeCode,
-		SessionTitle: "Importer", Project: "proj-a", WorkspacePath: "/Users/me/.ao/worktrees/proj-a/s-1",
-		Branch: "feature/importer", ArtifactDir: "/Users/me/.ao/artifacts/s-1",
+		SessionTitle: "Importer", Project: "proj-a", WorkspacePath: "/Users/me/.delegient/worktrees/proj-a/s-1",
+		Branch: "feature/importer", ArtifactDir: "/Users/me/.delegient/artifacts/s-1",
 		Artifacts:    []SessionArtifactFile{{Path: "report.md", Size: 10}},
 		HistoryFiles: []HandoffHistoryFile{{Harness: HarnessCodex, Path: "/Users/me/.codex/sessions/x.jsonl"}},
 		Turns:        handoffTestTurns(3), MovedFrom: "MacBook A", MovedWIP: true,

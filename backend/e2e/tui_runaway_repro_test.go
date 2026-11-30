@@ -52,7 +52,7 @@ func TestCLIInterruptKeepsClaudeTUISession(t *testing.T) {
 		time.Sleep(time.Second)
 	}
 	cmd := exec.Command(buildDaemon(t), "session", "interrupt", worker.Session.ID, "--project", project)
-	cmd.Env = append(os.Environ(), "AO_DATA_DIR="+d.dataDir, "AO_RUN_FILE="+filepath.Join(d.dataDir, "running.json"))
+	cmd.Env = append(os.Environ(), "DELEGIENT_DATA_DIR="+d.dataDir, "DELEGIENT_RUN_FILE="+filepath.Join(d.dataDir, "running.json"))
 	out, err := cmd.CombinedOutput()
 	if err != nil || !strings.Contains(string(out), "interrupt requested for session "+worker.Session.ID) {
 		t.Fatalf("CLI interrupt: err=%v output=%s", err, out)

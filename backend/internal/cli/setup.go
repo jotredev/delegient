@@ -1573,14 +1573,14 @@ func (c *commandContext) setupRepoPath(ctx context.Context, opts setupOptions) (
 	}
 	start := opts.path
 	if start == "" {
-		// Inside an Orchestrator session, AO_PROJECT_ID names the project the
+		// Inside an Orchestrator session, DELEGIENT_PROJECT_ID names the project the
 		// session belongs to: set that one up, not the session's workspace.
-		if id := strings.TrimSpace(os.Getenv("AO_PROJECT_ID")); id != "" {
+		if id := strings.TrimSpace(os.Getenv("DELEGIENT_PROJECT_ID")); id != "" {
 			project, err := c.fetchProjectDetails(ctx, id)
 			if err != nil || project.Path == "" {
 				// Never fall back to the current checkout: it may be another
 				// project's.
-				detail := fmt.Sprintf("AO_PROJECT_ID names project %s, which could not be read", id)
+				detail := fmt.Sprintf("DELEGIENT_PROJECT_ID names project %s, which could not be read", id)
 				if err != nil {
 					detail += ": " + err.Error()
 				}

@@ -178,7 +178,7 @@ let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", chunk => input += chunk);
 process.stdin.on("end", () => {
-  fs.appendFileSync(process.env.AO_TEST_CAPTURE, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), input, launch: process.env.AO_RUNTIME_LAUNCH_ID }) + "\n");
+  fs.appendFileSync(process.env.DELEGIENT_TEST_CAPTURE, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), input, launch: process.env.DELEGIENT_RUNTIME_LAUNCH_ID }) + "\n");
   process.exit(9);
 });
 `, 0o755)
@@ -186,8 +186,8 @@ process.stdin.on("end", () => {
 	cmd := exec.CommandContext(context.Background(), node, harness, modulePath, workspace, "lifecycle")
 	cmd.Env = append(os.Environ(),
 		"PATH="+fixture+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"AO_TEST_CAPTURE="+capture,
-		"AO_RUNTIME_LAUNCH_ID=launch-v2-7",
+		"DELEGIENT_TEST_CAPTURE="+capture,
+		"DELEGIENT_RUNTIME_LAUNCH_ID=launch-v2-7",
 	)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("plugin harness failed despite hook exit 9: %v\n%s", err, output)
@@ -215,7 +215,7 @@ process.stdin.on("end", () => {
 	}
 
 	missing := exec.CommandContext(context.Background(), node, harness, modulePath, workspace, "single")
-	missing.Env = append(envWithoutPath(os.Environ()), "PATH="+t.TempDir(), "AO_RUNTIME_LAUNCH_ID=launch-missing")
+	missing.Env = append(envWithoutPath(os.Environ()), "PATH="+t.TempDir(), "DELEGIENT_RUNTIME_LAUNCH_ID=launch-missing")
 	if output, err := missing.CombinedOutput(); err != nil {
 		t.Fatalf("plugin harness failed with ao missing: %v\n%s", err, output)
 	}
@@ -259,7 +259,7 @@ let input = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", chunk => input += chunk);
 process.stdin.on("end", () => {
-  fs.appendFileSync(process.env.AO_TEST_CAPTURE, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), input, launch: process.env.AO_RUNTIME_LAUNCH_ID }) + "\n");
+  fs.appendFileSync(process.env.DELEGIENT_TEST_CAPTURE, JSON.stringify({ args: process.argv.slice(2), cwd: process.cwd(), input, launch: process.env.DELEGIENT_RUNTIME_LAUNCH_ID }) + "\n");
   process.exit(9);
 });
 `, 0o755)
@@ -267,8 +267,8 @@ process.stdin.on("end", () => {
 	cmd := exec.CommandContext(context.Background(), node, harness, modulePath, workspace, "subagents")
 	cmd.Env = append(os.Environ(),
 		"PATH="+fixture+string(os.PathListSeparator)+os.Getenv("PATH"),
-		"AO_TEST_CAPTURE="+capture,
-		"AO_RUNTIME_LAUNCH_ID=launch-v2-7",
+		"DELEGIENT_TEST_CAPTURE="+capture,
+		"DELEGIENT_RUNTIME_LAUNCH_ID=launch-v2-7",
 	)
 	if output, err := cmd.CombinedOutput(); err != nil {
 		t.Fatalf("plugin harness failed: %v\n%s", err, output)

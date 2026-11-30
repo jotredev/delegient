@@ -81,9 +81,9 @@ func TestOMPSessionDir(t *testing.T) {
 	const home = "/synthetic-home/user"
 	cases := []struct{ cwd, want string }{
 		// Under $HOME: strip the home prefix, "/"->"-", no wrapping dashes.
-		{home + "/.ao/data/worktrees/proj/sess-1", "-.ao-data-worktrees-proj-sess-1"},
+		{home + "/.delegient/data/worktrees/proj/sess-1", "-.delegient-data-worktrees-proj-sess-1"},
 		// Dots, caps, underscores and dashes are preserved.
-		{home + "/.ao/dot.ted/Caps_And-Dash", "-.ao-dot.ted-Caps_And-Dash"},
+		{home + "/.delegient/dot.ted/Caps_And-Dash", "-.delegient-dot.ted-Caps_And-Dash"},
 		// Not under $HOME: wrap "--" + path without leading "/" + "--".
 		{"/private/tmp/ao/wt/proj/sess-2", "--private-tmp-ao-wt-proj-sess-2--"},
 	}

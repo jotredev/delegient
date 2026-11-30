@@ -61,7 +61,7 @@ func cloneForkDependencies(ctx context.Context, src, dst string) ([]string, erro
 	return cloned, err
 }
 
-// markForkWorkspace makes the next setup of path run with AO_FORK=1.
+// markForkWorkspace makes the next setup of path run with DELEGIENT_FORK=1.
 func (m *Manager) markForkWorkspace(path string) { m.forkWorkspaces.Store(filepath.Clean(path), true) }
 
 // takeForkWorkspace reports, once, whether path belongs to a new fork.

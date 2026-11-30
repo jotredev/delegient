@@ -20,7 +20,7 @@ ao task wait <task-id> [--timeout <duration>] [--json]
 
 | Flag | Meaning | Default / Required |
 |---|---|---|
-| `--project string` | Project id | `AO_PROJECT_ID`, then the registered project that contains the current directory |
+| `--project string` | Project id | `DELEGIENT_PROJECT_ID`, then the registered project that contains the current directory |
 | `--worker` | Give the task to one worker instead of the orchestrator | Off |
 | `--agent string` | Agent for the worker (only with `--worker`) | The project's worker agent |
 | `--base string` | Base branch for the worker (only with `--worker`) | The project's default branch |

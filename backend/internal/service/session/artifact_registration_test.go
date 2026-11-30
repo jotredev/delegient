@@ -245,7 +245,7 @@ func TestRegisterArtifactsErrorsNameTheArtifactDirectory(t *testing.T) {
 }
 
 func TestRegisterArtifactsSuggestsQuotingAPathCutOffAtASpace(t *testing.T) {
-	dataDir := filepath.Join(t.TempDir(), "Jane Doe", ".ao", "data")
+	dataDir := filepath.Join(t.TempDir(), "Jane Doe", ".delegient", "data")
 	dir := filepath.Join(dataDir, "artifacts", "mer-1")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -255,7 +255,7 @@ func TestRegisterArtifactsSuggestsQuotingAPathCutOffAtASpace(t *testing.T) {
 	svc := NewWithDeps(Deps{Store: st, DataDir: dataDir})
 	cut := dir[:strings.Index(dir, " Doe")]
 
-	_, err := svc.RegisterArtifacts(context.Background(), "mer-1", "", []string{cut, "Doe/.ao/data/artifacts/mer-1/report.html"})
+	_, err := svc.RegisterArtifacts(context.Background(), "mer-1", "", []string{cut, "Doe/.delegient/data/artifacts/mer-1/report.html"})
 	var apiErr *apierr.Error
 	if !errors.As(err, &apiErr) || apiErr.Code != "ARTIFACT_PATH_OUTSIDE_DIR" || !strings.Contains(apiErr.Message, "put quotes around a path that contains spaces") {
 		t.Fatalf("err = %v", err)

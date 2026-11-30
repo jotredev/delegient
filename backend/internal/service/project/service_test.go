@@ -398,7 +398,7 @@ func TestManager_CleanupPreparedClonePreservesRegisteredProject(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Add: %v", err)
 	}
-	marker := filepath.Join(cloned.Path, ".git", ".ao-clone-prepared")
+	marker := filepath.Join(cloned.Path, ".git", ".delegient-clone-prepared")
 	if _, err := os.Stat(marker); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("successful registration retained preparation marker: %v", err)
 	}
@@ -432,7 +432,7 @@ func TestManager_PrepareCloneCancellationLeavesNoCheckout(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(destinationParent, filepath.Base(source))); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("cancelled clone destination exists: %v", err)
 	}
-	if temporary, err := filepath.Glob(filepath.Join(destinationParent, ".ao-clone-*")); err != nil || len(temporary) != 0 {
+	if temporary, err := filepath.Glob(filepath.Join(destinationParent, ".delegient-clone-*")); err != nil || len(temporary) != 0 {
 		t.Fatalf("temporary clone directories = %#v, %v", temporary, err)
 	}
 }
@@ -512,7 +512,7 @@ func TestManager_PrepareCloneDoesNotReclaimExistingCheckoutAfterRestart(t *testi
 	if err != nil {
 		t.Fatal(err)
 	}
-	marker := filepath.Join(prepared.Path, ".git", ".ao-clone-prepared")
+	marker := filepath.Join(prepared.Path, ".git", ".delegient-clone-prepared")
 	if out, err := exec.Command("git", "-C", prepared.Path, "remote", "set-url", "origin", "file:///different/repo").CombinedOutput(); err != nil {
 		t.Fatalf("set mismatched origin: %v (%s)", err, out)
 	}
@@ -597,7 +597,7 @@ func TestManager_CloneCleansUpFailedAndEmptyCheckouts(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(destinationParent, "empty-repository")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("empty clone destination still exists: %v", err)
 	}
-	if temporary, err := filepath.Glob(filepath.Join(destinationParent, ".ao-clone-*")); err != nil || len(temporary) != 0 {
+	if temporary, err := filepath.Glob(filepath.Join(destinationParent, ".delegient-clone-*")); err != nil || len(temporary) != 0 {
 		t.Fatalf("temporary clone directories = %#v, %v", temporary, err)
 	}
 }
@@ -1321,8 +1321,8 @@ func TestManager_InitializeRepositoryRecovery(t *testing.T) {
 			filepath.Join(home, "Desktop"),
 			filepath.Join(home, "Documents"),
 			filepath.Join(home, "Downloads"),
-			filepath.Join(home, ".ao"),
-			filepath.Join(home, ".ao", "data"),
+			filepath.Join(home, ".delegient"),
+			filepath.Join(home, ".delegient", "data"),
 		}
 		for _, path := range paths {
 			if err := os.MkdirAll(path, 0o755); err != nil {
@@ -1340,7 +1340,7 @@ func TestManager_InitializeRepositoryRecovery(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("USERPROFILE", home)
-		dir := filepath.Join(home, ".ao", "data", "worktrees", "project", "session")
+		dir := filepath.Join(home, ".delegient", "data", "worktrees", "project", "session")
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -2683,9 +2683,9 @@ func TestManager_InitializeRepositoryCreatesNewProjectFolder(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("HOME", home)
 		t.Setenv("GIT_CEILING_DIRECTORIES", home)
-		_, err := m.InitializeRepository(ctx, project.InitializeRepositoryInput{Path: filepath.Join(home, ".ao", "x", "y"), Create: true})
+		_, err := m.InitializeRepository(ctx, project.InitializeRepositoryInput{Path: filepath.Join(home, ".delegient", "x", "y"), Create: true})
 		wantCode(t, err, "PROJECT_SETUP_PATH_UNSAFE")
-		if _, statErr := os.Stat(filepath.Join(home, ".ao", "x")); !os.IsNotExist(statErr) {
+		if _, statErr := os.Stat(filepath.Join(home, ".delegient", "x")); !os.IsNotExist(statErr) {
 			t.Fatalf("parent folder made inside Orchestrator's state: %v", statErr)
 		}
 	})

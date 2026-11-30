@@ -35,7 +35,7 @@ const (
 // lifecycle only when they come from the session's own Claude process.
 //
 // Every Claude process started in the session's worktree or under its
-// terminal inherits AO_SESSION_ID and the runtime launch id, and runs AO's
+// terminal inherits DELEGIENT_SESSION_ID and the runtime launch id, and runs AO's
 // workspace hooks: an interactive claude the agent starts from a tool, or one
 // started from another pane of the session. Their hooks would replace the
 // session's activity, conversation and transcript path with their own. (A

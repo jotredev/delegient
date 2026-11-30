@@ -99,7 +99,7 @@ func installMemcodeImport(ctx context.Context, root *os.Root, name string, data 
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	temp := filepath.Join(filepath.Dir(name), ".ao-import-"+rand.Text())
+	temp := filepath.Join(filepath.Dir(name), ".delegient-import-"+rand.Text())
 	f, err := root.OpenFile(temp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
@@ -154,7 +154,7 @@ func (*Plugin) RelocateImportedSession(ctx context.Context, r ports.ImportedSess
 		return err
 	}
 	wantMarker := memcodeImportOrigin(r.TranscriptPath)
-	marker := filepath.Join(filepath.Dir(rel), ".ao-import")
+	marker := filepath.Join(filepath.Dir(rel), ".delegient-import")
 	if _, err := dst.Lstat(rel); err == nil {
 		existing, err := memcodeImportFile(ctx, dst, rel, 16<<20)
 		if err != nil {

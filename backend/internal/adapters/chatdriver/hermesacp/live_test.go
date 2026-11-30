@@ -22,7 +22,7 @@ import (
 
 // The live Hermes tests run the operator's own `hermes` against a scripted
 // OpenAI-compatible model served by the test, through AO's driver and
-// persistent chat host. Run them explicitly with AO_LIVE_HERMES=1. Hermes gets
+// persistent chat host. Run them explicitly with DELEGIENT_LIVE_HERMES=1. Hermes gets
 // a private HERMES_HOME holding only a config.yaml that points at the scripted
 // model, and no provider keys, so nothing reaches a real model or the
 // operator's ~/.hermes. CI never depends on them.
@@ -260,8 +260,8 @@ func isLiveRefusal(err error) bool {
 // conversation. The provider is terminated when the test ends.
 func startLiveHermes(t *testing.T, model *liveHermesModel) (context.Context, ports.ChatConversation) {
 	t.Helper()
-	if os.Getenv("AO_LIVE_HERMES") != "1" {
-		t.Skip("set AO_LIVE_HERMES=1 to run against the local hermes with a scripted model")
+	if os.Getenv("DELEGIENT_LIVE_HERMES") != "1" {
+		t.Skip("set DELEGIENT_LIVE_HERMES=1 to run against the local hermes with a scripted model")
 	}
 	// `hermes acp` auto-starts a gateway for its HERMES_HOME, which outlives
 	// the test unless stopped. The cleanup stops the one this home recorded,

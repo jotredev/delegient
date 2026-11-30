@@ -16,8 +16,8 @@ import (
 )
 
 const (
-	envAgentBrowserURL   = "AO_AGENT_BROWSER_URL"
-	envAgentBrowserToken = "AO_AGENT_BROWSER_TOKEN"
+	envAgentBrowserURL   = "DELEGIENT_AGENT_BROWSER_URL"
+	envAgentBrowserToken = "DELEGIENT_AGENT_BROWSER_TOKEN"
 	remoteBrowserTimeout = 2 * time.Minute
 	// remoteBrowserMaxResponseBytes bounds one command response. The service
 	// itself allows 64 MiB per file; base64 inflates that by 4/3 (~85.4 MiB),
@@ -58,7 +58,7 @@ func remoteBrowserForward(getenv func(string) string, args []string) (*remoteBro
 	if baseURL == "" {
 		return nil, nil, nil
 	}
-	if strings.TrimSpace(getenv("AO_BROWSER_CAPABILITY")) != "" {
+	if strings.TrimSpace(getenv("DELEGIENT_BROWSER_CAPABILITY")) != "" {
 		// An AO session: its daemon gates and forwards the command. This wins
 		// over a service token, which a session started before the host
 		// upgraded may still carry: that token must not bypass the gate.

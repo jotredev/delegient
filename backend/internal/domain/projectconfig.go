@@ -28,7 +28,7 @@ type ProjectConfig struct {
 	SessionPrefix string `json:"sessionPrefix,omitempty"`
 
 	// Env are extra environment variables forwarded into worker session
-	// runtimes. The AO_ namespace is reserved for AO-owned variables.
+	// runtimes. The DELEGIENT_ namespace is reserved for Delegient-owned variables.
 	Env map[string]string `json:"env,omitempty"`
 	// Symlinks are repo-relative paths symlinked into each session workspace.
 	Symlinks []string `json:"symlinks,omitempty"`
@@ -268,8 +268,8 @@ func (c ProjectConfig) Validate() error {
 			return fmt.Errorf("env %q: invalid variable name or value", key)
 		}
 		folded := strings.ToUpper(key)
-		if strings.HasPrefix(folded, "AO_") {
-			return fmt.Errorf("env %q: AO_ prefix is reserved", key)
+		if strings.HasPrefix(folded, "DELEGIENT_") {
+			return fmt.Errorf("env %q: DELEGIENT_ prefix is reserved", key)
 		}
 		if seenEnv[folded] {
 			return fmt.Errorf("env %q: duplicate variable name", key)

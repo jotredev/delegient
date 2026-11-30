@@ -87,7 +87,7 @@ func TestLauncherSpawnEnvCannotOverrideWorkerContext(t *testing.T) {
 		sessionmanager.EnvSessionID: "hacked-session",
 		sessionmanager.EnvProjectID: "hacked-project",
 		sessionmanager.EnvDataDir:   "hacked-data",
-		"AO_REVIEW_SESSION_ID":      "hacked-review",
+		"DELEGIENT_REVIEW_SESSION_ID":      "hacked-review",
 		EnvRunFile:                  "hacked-run-file",
 		"REVIEW_ONLY":               "1",
 		"SHARED":                    "adapter",
@@ -112,14 +112,14 @@ func TestLauncherSpawnEnvCannotOverrideWorkerContext(t *testing.T) {
 	if _, ok := rt.createCfg.Env[sessionmanager.EnvSessionID]; ok {
 		t.Fatalf("reviewer env must not set worker %s: %v", sessionmanager.EnvSessionID, rt.createCfg.Env)
 	}
-	if rt.createCfg.Env["AO_REVIEW_SESSION_ID"] != "review-1" {
-		t.Fatalf("AO_REVIEW_SESSION_ID = %q, want review-1", rt.createCfg.Env["AO_REVIEW_SESSION_ID"])
+	if rt.createCfg.Env["DELEGIENT_REVIEW_SESSION_ID"] != "review-1" {
+		t.Fatalf("DELEGIENT_REVIEW_SESSION_ID = %q, want review-1", rt.createCfg.Env["DELEGIENT_REVIEW_SESSION_ID"])
 	}
-	if rt.createCfg.Env["AO_REVIEW_WORKER_SESSION_ID"] != "mer-1" {
-		t.Fatalf("AO_REVIEW_WORKER_SESSION_ID = %q, want mer-1", rt.createCfg.Env["AO_REVIEW_WORKER_SESSION_ID"])
+	if rt.createCfg.Env["DELEGIENT_REVIEW_WORKER_SESSION_ID"] != "mer-1" {
+		t.Fatalf("DELEGIENT_REVIEW_WORKER_SESSION_ID = %q, want mer-1", rt.createCfg.Env["DELEGIENT_REVIEW_WORKER_SESSION_ID"])
 	}
-	if rt.createCfg.Env["AO_REVIEW_HARNESS"] != string(domain.ReviewerClaudeCode) {
-		t.Fatalf("AO_REVIEW_HARNESS = %q, want %q", rt.createCfg.Env["AO_REVIEW_HARNESS"], domain.ReviewerClaudeCode)
+	if rt.createCfg.Env["DELEGIENT_REVIEW_HARNESS"] != string(domain.ReviewerClaudeCode) {
+		t.Fatalf("DELEGIENT_REVIEW_HARNESS = %q, want %q", rt.createCfg.Env["DELEGIENT_REVIEW_HARNESS"], domain.ReviewerClaudeCode)
 	}
 	if rt.createCfg.Env[sessionmanager.EnvProjectID] != "mer" {
 		t.Fatalf("%s = %q, want mer", sessionmanager.EnvProjectID, rt.createCfg.Env[sessionmanager.EnvProjectID])
@@ -181,7 +181,7 @@ func TestLauncherSpawnPinsPATHToAOExecutable(t *testing.T) {
 	if len(parts) < 2 || parts[0] != aoDir || parts[1] != "/reviewer/bin" {
 		t.Fatalf("reviewer PATH = %q, want AO dir before adapter PATH", rt.createCfg.Env["PATH"])
 	}
-	if env := rt.createCfg.Env; runtime.GOOS != "windows" && (env["AO_PATH_PIN"] != aoDir || env["ZDOTDIR"] == "" || env["BASH_ENV"] == "") {
+	if env := rt.createCfg.Env; runtime.GOOS != "windows" && (env["DELEGIENT_PATH_PIN"] != aoDir || env["ZDOTDIR"] == "" || env["BASH_ENV"] == "") {
 		t.Fatalf("reviewer env = %v, want the login-shell re-pin for %s", env, aoDir)
 	}
 }
@@ -599,11 +599,11 @@ func TestLauncherSpawnReturnsStableHandle(t *testing.T) {
 	if _, ok := rt.createCfg.Env[sessionmanager.EnvSessionID]; ok {
 		t.Fatalf("reviewer env must not set worker %s: %v", sessionmanager.EnvSessionID, rt.createCfg.Env)
 	}
-	if rt.createCfg.Env["AO_REVIEW_SESSION_ID"] != "review-1" {
-		t.Fatalf("reviewer AO_REVIEW_SESSION_ID = %q, want review-1", rt.createCfg.Env["AO_REVIEW_SESSION_ID"])
+	if rt.createCfg.Env["DELEGIENT_REVIEW_SESSION_ID"] != "review-1" {
+		t.Fatalf("reviewer DELEGIENT_REVIEW_SESSION_ID = %q, want review-1", rt.createCfg.Env["DELEGIENT_REVIEW_SESSION_ID"])
 	}
-	if rt.createCfg.Env["AO_REVIEW_WORKER_SESSION_ID"] != "mer-1" {
-		t.Fatalf("reviewer AO_REVIEW_WORKER_SESSION_ID = %q, want mer-1", rt.createCfg.Env["AO_REVIEW_WORKER_SESSION_ID"])
+	if rt.createCfg.Env["DELEGIENT_REVIEW_WORKER_SESSION_ID"] != "mer-1" {
+		t.Fatalf("reviewer DELEGIENT_REVIEW_WORKER_SESSION_ID = %q, want mer-1", rt.createCfg.Env["DELEGIENT_REVIEW_WORKER_SESSION_ID"])
 	}
 	if rt.createCfg.Env[sessionmanager.EnvProjectID] != "mer" {
 		t.Fatalf("reviewer %s = %q, want mer", sessionmanager.EnvProjectID, rt.createCfg.Env[sessionmanager.EnvProjectID])
@@ -1946,8 +1946,8 @@ func TestLauncherPreflightEnvPrefixWithMissingBinary(t *testing.T) {
 }
 
 func TestDeferredCodexTerminalDispatchesTaskOnlyOnNotify(t *testing.T) {
-	t.Setenv("AO_DATA_DIR", t.TempDir())
-	t.Setenv("AO_RUN_FILE", filepath.Join(t.TempDir(), "running.json"))
+	t.Setenv("DELEGIENT_DATA_DIR", t.TempDir())
+	t.Setenv("DELEGIENT_RUN_FILE", filepath.Join(t.TempDir(), "running.json"))
 	// Resolve a harmless binary; no provider process is started by fakeRuntime.
 	bin := filepath.Join(t.TempDir(), "codex")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {

@@ -63,7 +63,7 @@ func TestWorktreeIncludeCopyPublishesCompleteFiles(t *testing.T) {
 				}
 				return copy(p, "complete"), io.EOF
 			})
-			err = publishWorktreeIncludeFile(target, ".env", src, 0o600, ".ao-include-test")
+			err = publishWorktreeIncludeFile(target, ".env", src, 0o600, ".delegient-include-test")
 			if fail {
 				if !errors.Is(err, readErr) {
 					t.Fatalf("copy error = %v, want source error", err)
@@ -72,7 +72,7 @@ func TestWorktreeIncludeCopyPublishesCompleteFiles(t *testing.T) {
 					t.Fatalf("failed copy left files: %v, %v", entries, err)
 				}
 				// A retry must copy the full file rather than accept a partial one.
-				err = publishWorktreeIncludeFile(target, ".env", strings.NewReader("complete"), 0o600, ".ao-include-test")
+				err = publishWorktreeIncludeFile(target, ".env", strings.NewReader("complete"), 0o600, ".delegient-include-test")
 			}
 			if err != nil {
 				t.Fatal(err)
@@ -99,7 +99,7 @@ func TestWorktreeIncludeCopyKeepsFileCreatedDuringCopy(t *testing.T) {
 		}
 		return copy(p, "source"), io.EOF
 	})
-	if err := publishWorktreeIncludeFile(target, ".env", src, 0o600, ".ao-include-test"); err != nil {
+	if err := publishWorktreeIncludeFile(target, ".env", src, 0o600, ".delegient-include-test"); err != nil {
 		t.Fatal(err)
 	}
 	if got, err := target.ReadFile(".env"); err != nil || string(got) != "session edit" {
@@ -118,7 +118,7 @@ func TestCopyNewRegularFileReportsSourceError(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = target.Close() }()
-	if err := copyNewRegularFile(context.Background(), source, target, "missing", ".ao-include-test"); !os.IsNotExist(err) {
+	if err := copyNewRegularFile(context.Background(), source, target, "missing", ".delegient-include-test"); !os.IsNotExist(err) {
 		t.Fatalf("source error = %v, want missing file", err)
 	}
 }

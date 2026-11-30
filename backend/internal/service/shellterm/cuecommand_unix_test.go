@@ -254,7 +254,7 @@ func TestCueCommandPreservesDataInInteractiveShell(t *testing.T) {
 				{"large data", "printf '%s' '" + strings.Repeat("\t", 3900) + "' > output", strings.Repeat("\t", 3900), false},
 				{"larger than Linux environment string limit", "printf '%s' '" + strings.Repeat("large-data-", 16000) + "' > output", strings.Repeat("large-data-", 16000), false},
 				{"startup and project environment", "cue_alias > output; printf '%s\\n' \"$PROJECT_VALUE\" >> output", "startup\nproject\n", false},
-				{"payload removed", "printenv AO_CUE_COMMAND > output; printf done >> output", "done", false},
+				{"payload removed", "printenv DELEGIENT_CUE_COMMAND > output; printf done >> output", "done", false},
 			} {
 				t.Run(tc.name, func(t *testing.T) {
 					if shell == "fish" && tc.posix {
@@ -287,7 +287,7 @@ func TestCueCommandPreservesDataInInteractiveShell(t *testing.T) {
 					rt := &cuePTYRuntime{fakeShellRuntime: newFakeShellRuntime(), t: t}
 					svc := NewService(rt, &fakeShellTerminalStore{}, &fakeProjectRootLocator{
 						roots: map[domain.ProjectID]string{"project": home},
-						envs:  map[domain.ProjectID]map[string]string{"project": {"PROJECT_VALUE": "project", "PROJECT_LARGE": strings.Repeat("p", 12*1024), "AO_CUE_COMMAND": "untrusted"}},
+						envs:  map[domain.ProjectID]map[string]string{"project": {"PROJECT_VALUE": "project", "PROJECT_LARGE": strings.Repeat("p", 12*1024), "DELEGIENT_CUE_COMMAND": "untrusted"}},
 					}, nil, filepath.Join(t.TempDir(), "Cue's 雪 data"), "test", nil)
 					ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 					defer cancel()

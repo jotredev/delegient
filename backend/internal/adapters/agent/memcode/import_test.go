@@ -126,7 +126,7 @@ func TestMemcodeTransferredHistoryRequiresPinnedSnapshot(t *testing.T) {
 				}
 			}
 			if mode == "wrong marker" {
-				if err := os.WriteFile(filepath.Join(filepath.Dir(target), ".ao-import"), []byte("another import\n"), 0o600); err != nil {
+				if err := os.WriteFile(filepath.Join(filepath.Dir(target), ".delegient-import"), []byte("another import\n"), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

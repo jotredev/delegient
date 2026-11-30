@@ -203,11 +203,11 @@ func storeHasPriorState(store *sqlite.Store) func(context.Context) bool {
 }
 
 // daemonLauncher reports who started this daemon. The desktop supervisor
-// always sets AO_OWNER (app or persistent); a CLI-started daemon has none.
+// always sets DELEGIENT_OWNER (app or persistent); a CLI-started daemon has none.
 // The common client property stays "cli" for every daemon event, so this is
 // how install events split desktop from CLI-only installs.
 func daemonLauncher(getenv func(string) string) string {
-	if getenv("AO_OWNER") != "" {
+	if getenv("DELEGIENT_OWNER") != "" {
 		return "desktop"
 	}
 	return "cli"

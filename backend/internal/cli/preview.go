@@ -79,7 +79,7 @@ func newPreviewCommand(ctx *commandContext) *cobra.Command {
 	var startJSON bool
 	startCmd := &cobra.Command{
 		Use:   "start [configuration]",
-		Short: "Start a session-owned dev server from .ao/launch.json and open its preview",
+		Short: "Start a session-owned dev server from .delegient/launch.json and open its preview",
 		Args:  atMostOneArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			configuration := ""
@@ -149,9 +149,9 @@ func (c *commandContext) clearPreview(ctx context.Context) error {
 }
 
 func sessionPreviewPath() (string, error) {
-	sessionID := strings.TrimSpace(os.Getenv("AO_SESSION_ID"))
+	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", usageError{errors.New("ao preview must run inside an Orchestrator-managed session (AO_SESSION_ID is not set)")}
+		return "", usageError{errors.New("ao preview must run inside an Orchestrator-managed session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	// PathEscape: session ids are already "-"/digit safe, but keep the URL
 	// well-formed regardless.
@@ -219,15 +219,15 @@ func (c *commandContext) stopPreviewServer(ctx context.Context) (previewServerSt
 }
 
 func previewServerHeaders() (map[string]string, error) {
-	capability := strings.TrimSpace(os.Getenv("AO_BROWSER_CAPABILITY"))
+	capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY"))
 	if capability != "" {
 		return map[string]string{browserCapabilityHeader: capability}, nil
 	}
-	capability = strings.TrimSpace(os.Getenv("AO_PREVIEW_CAPABILITY"))
+	capability = strings.TrimSpace(os.Getenv("DELEGIENT_PREVIEW_CAPABILITY"))
 	if capability != "" {
 		return map[string]string{previewCapabilityHeader: capability}, nil
 	}
-	return nil, usageError{errors.New("ao preview server commands require AO_BROWSER_CAPABILITY or AO_PREVIEW_CAPABILITY")}
+	return nil, usageError{errors.New("ao preview server commands require DELEGIENT_BROWSER_CAPABILITY or DELEGIENT_PREVIEW_CAPABILITY")}
 }
 
 func writePreviewServerStatus(out io.Writer, status previewServerStatusDTO, jsonOutput bool) error {

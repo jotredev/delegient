@@ -22,7 +22,7 @@ func TestImportFailureNoticeShowsOnlyNotices(t *testing.T) {
 		t.Fatalf("a wrapped notice was not shown: %q", got)
 	}
 
-	joined := errors.Join(importNotice("session changed during workspace creation; retry"), errors.New("remove /Users/me/.ao/worktrees/mer-1: busy"))
+	joined := errors.Join(importNotice("session changed during workspace creation; retry"), errors.New("remove /Users/me/.delegient/worktrees/mer-1: busy"))
 	if got, ok := ImportFailureNotice(joined); !ok || got != "session changed during workspace creation; retry" {
 		t.Fatalf("a notice joined with a cleanup error was not shown alone: %q", got)
 	}

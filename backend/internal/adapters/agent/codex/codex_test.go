@@ -178,7 +178,7 @@ func TestSessionHookFlagsRunTheAppImageLink(t *testing.T) {
 	}
 	dataDir := t.TempDir()
 	t.Cleanup(func() { _ = agentlaunch.UseStableExecutable(dataDir, func(string) string { return "" }) })
-	appImage := func(key string) string { return map[string]string{"AO_APPIMAGE": "/home/me/AO.AppImage"}[key] }
+	appImage := func(key string) string { return map[string]string{"DELEGIENT_APPIMAGE": "/home/me/AO.AppImage"}[key] }
 	if err := agentlaunch.UseStableExecutable(dataDir, appImage); err != nil {
 		t.Fatal(err)
 	}

@@ -52,8 +52,8 @@ type Service struct {
 func New(dataDir string) *Service {
 	s := newWithClient(dataDir, http.DefaultClient, "https://api.github.com")
 	s.oauthURL = "https://github.com"
-	s.clientID = os.Getenv("AO_GITHUB_OAUTH_CLIENT_ID")
-	s.clientSecret = os.Getenv("AO_GITHUB_OAUTH_CLIENT_SECRET")
+	s.clientID = os.Getenv("DELEGIENT_GITHUB_OAUTH_CLIENT_ID")
+	s.clientSecret = os.Getenv("DELEGIENT_GITHUB_OAUTH_CLIENT_SECRET")
 	return s
 }
 

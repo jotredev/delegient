@@ -29,7 +29,7 @@ func TestRenderRoundTripStaysOutOfWorkspaceAndPreview(t *testing.T) {
 	}
 
 	// The workspace preview origin may call the daemon API, so it must never serve a render.
-	if _, ok := NameFromWorkspacePath(".ao/attachments/" + renderName("r1")); ok {
+	if _, ok := NameFromWorkspacePath(".delegient/attachments/" + renderName("r1")); ok {
 		t.Fatal("preview path resolved a render file")
 	}
 	if _, _, err := store.Open(ctx, session, renderName("r1")); err == nil {

@@ -267,7 +267,7 @@ func absoluteXDGConfigHome() string {
 const (
 	sessionGitConfigIncludeBegin = "# AO: the real user git configuration, included so it applies inside this session"
 	sessionGitConfigIncludeEnd   = "# AO: end of the real user git configuration"
-	sessionGitConfigCopiesDir    = ".ao-gitconfig"
+	sessionGitConfigCopiesDir    = ".delegient-gitconfig"
 	gitConfigIncludeMaxDepth     = 8
 
 	// gitConfigGlobalScopeMarker records that git must read the session
@@ -1081,7 +1081,7 @@ func writeExpandedHome(out *strings.Builder, realHome string, needsQuote bool) {
 // writePrivateFile writes contents atomically with owner-only permissions, so a
 // mirrored credential is never briefly world-readable.
 func writePrivateFile(path string, contents []byte) error {
-	temporary, err := os.CreateTemp(filepath.Dir(path), ".ao-command-code-*")
+	temporary, err := os.CreateTemp(filepath.Dir(path), ".delegient-command-code-*")
 	if err != nil {
 		return err
 	}

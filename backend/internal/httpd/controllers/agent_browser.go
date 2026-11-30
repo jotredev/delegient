@@ -28,7 +28,7 @@ func agentBrowserRoute(tail string) bool {
 	return ok && agentBrowserDownloadGUID.MatchString(guid)
 }
 
-// agentBrowser streams the host's agent browser (AO_AGENT_BROWSER_URL) to the
+// agentBrowser streams the host's agent browser (DELEGIENT_AGENT_BROWSER_URL) to the
 // desktop as the session's agent tab, over the daemon's own authenticated
 // connection. The browser's token is added here: clients never hold it, and
 // the browser's port never leaves the host.

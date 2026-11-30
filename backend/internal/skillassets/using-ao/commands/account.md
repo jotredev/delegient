@@ -18,7 +18,7 @@ ao account show [session-id] [--json]
 ao account switch <session-id> <account-id> [--stop-turn] [--wait] [--timeout 3m]
 ```
 
-`show` without a session id uses this session (`AO_SESSION_ID`).
+`show` without a session id uses this session (`DELEGIENT_SESSION_ID`).
 
 ## Flags
 

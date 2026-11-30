@@ -6,8 +6,8 @@ import (
 )
 
 func TestExportForProbesRemembersAndRestoresTheInheritedValue(t *testing.T) {
-	const exported = "AO_TEST_PROVIDER_KEY_EXPORTED"
-	const absent = "AO_TEST_PROVIDER_KEY_ABSENT"
+	const exported = "DELEGIENT_TEST_PROVIDER_KEY_EXPORTED"
+	const absent = "DELEGIENT_TEST_PROVIDER_KEY_ABSENT"
 	t.Setenv(exported, "user-value")
 	t.Setenv(absent, "")
 	if err := os.Unsetenv(absent); err != nil {
@@ -51,8 +51,8 @@ func TestExportForProbesRemembersAndRestoresTheInheritedValue(t *testing.T) {
 }
 
 func TestExportForProbesTreatsAOsOwnPublicationAsUnset(t *testing.T) {
-	const name = "AO_TEST_PROVIDER_KEY_PUBLISHED"
-	const other = "AO_TEST_PROVIDER_KEY_USER_OVERRIDE"
+	const name = "DELEGIENT_TEST_PROVIDER_KEY_PUBLISHED"
+	const other = "DELEGIENT_TEST_PROVIDER_KEY_USER_OVERRIDE"
 	// After a restart AO inherits the key it published to the OS user
 	// environment itself.
 	t.Setenv(name, "ao-published")

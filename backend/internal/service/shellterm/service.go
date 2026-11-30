@@ -307,7 +307,7 @@ func (s *Service) pinnedEnv(projectEnv map[string]string) map[string]string {
 
 // pinnedChildEnv returns AO's own values for a terminal: the pinned PATH and
 // the login-shell wrappers that keep it first. They must stay on MergeEnv's
-// child side, since it drops every AO_ key from the project side.
+// child side, since it drops every DELEGIENT_ key from the project side.
 func (s *Service) pinnedChildEnv(projectEnv map[string]string) map[string]string {
 	child := map[string]string{}
 	path, err := agentlaunch.PinnedPATH(s.executable, os.Getenv, projectEnv, s.dataDir)
@@ -476,18 +476,18 @@ func (s *Service) prepareUserShell(sessionID domain.SessionID, shell string, pro
 	}
 	// A user shell must never inherit the worker-only browser automation bearer
 	// from an unusual daemon launch environment.
-	env["AO_BROWSER_CAPABILITY"] = ""
-	env["AO_PREVIEW_CAPABILITY"] = ""
+	env["DELEGIENT_BROWSER_CAPABILITY"] = ""
+	env["DELEGIENT_PREVIEW_CAPABILITY"] = ""
 	// What the user types here is theirs, not the agent's turn's (see cli caller header).
 	env[caller.ShellTerminalEnv] = "1"
 	launch := userShellLaunch{argv: argv, env: env, done: func() {}}
 	if sessionID != "" {
-		env["AO_SESSION_ID"] = string(sessionID)
+		env["DELEGIENT_SESSION_ID"] = string(sessionID)
 		token, verifier, err := s.previewCapabilities.Issue(sessionID)
 		if err != nil {
 			return userShellLaunch{}, fmt.Errorf("open shell terminal: preview capability: %w", err)
 		}
-		env["AO_PREVIEW_CAPABILITY"] = token
+		env["DELEGIENT_PREVIEW_CAPABILITY"] = token
 		launch.verifier = verifier
 		// The shell can issue its first CLI request before runtime.Create returns
 		// and its durable row is inserted. Admit it only during this launch gap.
@@ -610,9 +610,9 @@ func (s *Service) RunCueCommand(ctx context.Context, in RunCueCommandInput) (She
 		return ShellTerminal{}, err
 	}
 	defer readiness.cleanup()
-	readiness.env["AO_CUE_COMMAND"] = ""
+	readiness.env["DELEGIENT_CUE_COMMAND"] = ""
 	// The readiness values are AO's own too. Merging them over pinnedEnv's
-	// result would drop its AO_ keys, which the login-shell wrappers read.
+	// result would drop its DELEGIENT_ keys, which the login-shell wrappers read.
 	for key, value := range readiness.env {
 		child[key] = value
 	}

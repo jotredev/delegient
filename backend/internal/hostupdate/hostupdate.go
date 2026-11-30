@@ -100,7 +100,7 @@ type Updater struct {
 // daemon on macOS, or through the service setup-self-hosted.sh installed.
 func New(version, dataDir string, app AppControl) *Updater {
 	u := &Updater{version: version, run: runCommand, getenv: os.Getenv}
-	if runtime.GOOS == "darwin" && os.Getenv("AO_OWNER") == "app" && app != nil {
+	if runtime.GOOS == "darwin" && os.Getenv("DELEGIENT_OWNER") == "app" && app != nil {
 		u.kind, u.app, u.resultPath, u.restartWait = kindApp, app, filepath.Join(dataDir, resultFile), 2*time.Minute
 		u.loadAppResult()
 		return u
@@ -314,7 +314,7 @@ func (u *Updater) defaultRoot() bool {
 	if home == "" {
 		return false
 	}
-	want := filepath.Join(home, ".ao", "host")
+	want := filepath.Join(home, ".delegient", "host")
 	if resolved, err := filepath.EvalSymlinks(want); err == nil {
 		want = resolved
 	}
@@ -323,13 +323,13 @@ func (u *Updater) defaultRoot() bool {
 
 func (u *Updater) installerEnv() []string {
 	var env []string
-	for _, name := range []string{"PATH", "HOME", "AO_DATA_DIR", "AO_RUN_FILE", "AO_PORT"} {
+	for _, name := range []string{"PATH", "HOME", "DELEGIENT_DATA_DIR", "DELEGIENT_RUN_FILE", "DELEGIENT_PORT"} {
 		if value := u.getenv(name); value != "" {
 			env = append(env, name+"="+value)
 		}
 	}
 	if !u.defaultRoot() {
-		env = append(env, "AO_HOST_INSTALL_DIR="+u.root)
+		env = append(env, "DELEGIENT_HOST_INSTALL_DIR="+u.root)
 	}
 	return env
 }

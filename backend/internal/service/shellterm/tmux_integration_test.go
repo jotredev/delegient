@@ -43,7 +43,7 @@ func TestTmuxUserShellExitReconciliation(t *testing.T) {
 				t.Cleanup(func() { _ = os.RemoveAll(socketRoot) })
 				t.Setenv("TMUX_TMPDIR", socketRoot)
 				t.Setenv("TMUX", "")
-				t.Setenv("AO_TMUX_SOCKET_NAME", "")
+				t.Setenv("DELEGIENT_TMUX_SOCKET_NAME", "")
 				t.Setenv("HOME", t.TempDir())
 				t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 				t.Setenv("SHELL", "/bin/sh")

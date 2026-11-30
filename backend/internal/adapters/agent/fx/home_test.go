@@ -49,8 +49,8 @@ func TestFXImportRestorePinsExpandedHome(t *testing.T) {
 }
 
 func TestOrdinaryFXLaunchAndRestoreLeaveNativeHomeResolutionUntouched(t *testing.T) {
-	t.Setenv("AO_TEST_FX_UNSET", "")
-	for _, value := range []string{"$AO_TEST_FX_UNSET/state", "~another-user/state", "profiles/fx", ""} {
+	t.Setenv("DELEGIENT_TEST_FX_UNSET", "")
+	for _, value := range []string{"$DELEGIENT_TEST_FX_UNSET/state", "~another-user/state", "profiles/fx", ""} {
 		t.Run(value, func(t *testing.T) {
 			t.Setenv("FX_HOME", value)
 			env := map[string]string{"FX_HOME": value}

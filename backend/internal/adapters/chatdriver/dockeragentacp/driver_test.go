@@ -340,7 +340,7 @@ func clearProviderKeys(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
 }
 
-// Without AO_DOCKER_AGENT_CONFIG, AO writes a private default config for the
+// Without DELEGIENT_DOCKER_AGENT_CONFIG, AO writes a private default config for the
 // available provider and launches Docker Agent with it.
 func TestConfigureWritesDefaultConfigFromProviderKey(t *testing.T) {
 	if runtime.GOOS == "windows" {

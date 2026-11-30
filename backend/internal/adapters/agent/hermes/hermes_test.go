@@ -414,7 +414,7 @@ func TestStandingInstructionsBudgetIncludesEnvironmentKey(t *testing.T) {
 		maxEnvString = 32767
 	}
 	const promptKey = "HERMES_EPHEMERAL_SYSTEM_PROMPT="
-	const originalKey = "AO_HERMES_ORIGINAL_EPHEMERAL="
+	const originalKey = "DELEGIENT_HERMES_ORIGINAL_EPHEMERAL="
 	original := "native instructions"
 	instructionBytesAtLimit := maxEnvString - len(promptKey) - 1 - len(original) - len("\n\n")
 	for _, tt := range []struct {
@@ -440,10 +440,10 @@ func TestStandingInstructionsBudgetIncludesEnvironmentKey(t *testing.T) {
 			if got := len(promptKey) + len(env["HERMES_EPHEMERAL_SYSTEM_PROMPT"]) + 1; got != maxEnvString {
 				t.Fatalf("prompt env entry size = %d, want %d", got, maxEnvString)
 			}
-			if got := env["AO_HERMES_ORIGINAL_EPHEMERAL"]; got != original {
+			if got := env["DELEGIENT_HERMES_ORIGINAL_EPHEMERAL"]; got != original {
 				t.Fatalf("native prompt copy changed: %q", got)
 			}
-			if got := len(originalKey) + len(env["AO_HERMES_ORIGINAL_EPHEMERAL"]) + 1; got > maxEnvString {
+			if got := len(originalKey) + len(env["DELEGIENT_HERMES_ORIGINAL_EPHEMERAL"]) + 1; got > maxEnvString {
 				t.Fatalf("original env entry size = %d exceeds %d", got, maxEnvString)
 			}
 		})
@@ -860,16 +860,16 @@ func TestHooksForceEnglishChromeAndRefuseDotenvOverrides(t *testing.T) {
 	}
 	// HERMES_MANAGED_DIR resolves against the session workspace.
 	workspace := t.TempDir()
-	if err := os.Mkdir(filepath.Join(workspace, ".ao-review-managed"), 0o700); err != nil {
+	if err := os.Mkdir(filepath.Join(workspace, ".delegient-review-managed"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	managed := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: workspace, Env: map[string]string{"HERMES_HOME": home, "HERMES_MANAGED_DIR": ".ao-review-managed"}, SystemPrompt: "AO"}
+	managed := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: workspace, Env: map[string]string{"HERMES_HOME": home, "HERMES_MANAGED_DIR": ".delegient-review-managed"}, SystemPrompt: "AO"}
 	if err := New().GetAgentHooks(t.Context(), managed); err == nil || !strings.Contains(err.Error(), "managed") {
 		t.Fatalf("workspace-relative managed scope accepted: %v", err)
 	}
 	// Python's str.strip also removes U+001C..U+001F.
 	for _, prefix := range []string{"\x1c", "\x1f", "\u00a0"} {
-		managed.Env = map[string]string{"HERMES_HOME": home, "HERMES_MANAGED_DIR": prefix + filepath.Join(workspace, ".ao-review-managed")}
+		managed.Env = map[string]string{"HERMES_HOME": home, "HERMES_MANAGED_DIR": prefix + filepath.Join(workspace, ".delegient-review-managed")}
 		if err := New().GetAgentHooks(t.Context(), managed); err == nil || !strings.Contains(err.Error(), "managed") {
 			t.Fatalf("managed scope with %q prefix accepted: %v", prefix, err)
 		}
@@ -971,25 +971,25 @@ func TestResolveHomeExpandsLikeHermes(t *testing.T) {
 		t.Fatalf("ResolveHome(var then ~) = %q, %v", got, err)
 	}
 	// An undefined variable stays literal, so AO never picks another directory.
-	got, err = ResolveHome(map[string]string{"HOME": home, "HERMES_HOME": "/srv/$AO_REVIEW_UNDEFINED/custom"})
-	if err != nil || got != "/srv/$AO_REVIEW_UNDEFINED/custom" {
+	got, err = ResolveHome(map[string]string{"HOME": home, "HERMES_HOME": "/srv/$DELEGIENT_REVIEW_UNDEFINED/custom"})
+	if err != nil || got != "/srv/$DELEGIENT_REVIEW_UNDEFINED/custom" {
 		t.Fatalf("ResolveHome(undefined) = %q, %v", got, err)
 	}
 	// An explicitly empty child variable is defined and expands to empty.
-	got, err = ResolveHome(map[string]string{"HOME": home, "HERMES_HOME": "${AO_REVIEW_EMPTY}/custom", "AO_REVIEW_EMPTY": ""})
+	got, err = ResolveHome(map[string]string{"HOME": home, "HERMES_HOME": "${DELEGIENT_REVIEW_EMPTY}/custom", "DELEGIENT_REVIEW_EMPTY": ""})
 	if err != nil || got != "/custom" {
 		t.Fatalf("ResolveHome(empty child var) = %q, %v", got, err)
 	}
 	// Hermes resolves a relative home against the session workspace, not the
 	// daemon's directory, so it is refused rather than inspected elsewhere.
-	if got, err = ResolveHome(map[string]string{"HOME": home, "HERMES_HOME": ".ao-review-relative-hermes"}); err == nil {
+	if got, err = ResolveHome(map[string]string{"HOME": home, "HERMES_HOME": ".delegient-review-relative-hermes"}); err == nil {
 		t.Fatalf("ResolveHome(relative) = %q, want error", got)
 	}
 	// The default derived from a relative HOME is just as relative.
-	if got, err = ResolveHome(map[string]string{"HERMES_HOME": "", "HOME": ".ao-review-relative-user"}); err == nil {
+	if got, err = ResolveHome(map[string]string{"HERMES_HOME": "", "HOME": ".delegient-review-relative-user"}); err == nil {
 		t.Fatalf("ResolveHome(relative HOME) = %q, want error", got)
 	}
-	cfg := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: t.TempDir(), Env: map[string]string{"HERMES_HOME": ".ao-review-relative-hermes"}, SystemPrompt: "AO"}
+	cfg := ports.WorkspaceHookConfig{DataDir: t.TempDir(), SessionID: "ao-1", WorkspacePath: t.TempDir(), Env: map[string]string{"HERMES_HOME": ".delegient-review-relative-hermes"}, SystemPrompt: "AO"}
 	if err := New().GetAgentHooks(t.Context(), cfg); err == nil || !strings.Contains(err.Error(), "absolute") {
 		t.Fatalf("relative HERMES_HOME accepted: %v", err)
 	}
@@ -1459,8 +1459,8 @@ func TestDotenvValuesFollowPythonDotenv(t *testing.T) {
 	t.Setenv("HERMES_MANAGED_DIR", "")
 	for content, found := range map[string]bool{
 		// ${VAR} and ${VAR:-default} resolve before the value is used.
-		"OPENROUTER_API_KEY=${AO_REVIEW_MISSING}\n":     false,
-		"OPENROUTER_API_KEY=${AO_REVIEW_MISSING:-sk}\n": true,
+		"OPENROUTER_API_KEY=${DELEGIENT_REVIEW_MISSING}\n":     false,
+		"OPENROUTER_API_KEY=${DELEGIENT_REVIEW_MISSING:-sk}\n": true,
 		// Double-quoted escapes decode, so this is a tab: blank.
 		"OPENROUTER_API_KEY=\"\\t\"\n": false,
 		// A bare name sets nothing.
@@ -1716,11 +1716,11 @@ func TestPluginLanguagePackRoutesMatchNativeDiscovery(t *testing.T) {
 func TestStandingInstructionResidualsFollowNativeConfig(t *testing.T) {
 	t.Setenv("HERMES_BUNDLED_LOCALES", "")
 	t.Setenv("HERMES_BUNDLED_PLUGINS", "")
-	t.Setenv("AO_REVIEW_UNUSED_NAME", "renamed")
+	t.Setenv("DELEGIENT_REVIEW_UNUSED_NAME", "renamed")
 	for config, refused := range map[string]bool{
 		// Hermes expands values, not keys: an unused literal key selects nothing.
-		"display:\n  personality: helpful\npersonalities:\n  \"${AO_REVIEW_UNUSED_NAME}\": Unselected static prompt\n": false,
-		"display:\n  personality: \"${AO_REVIEW_UNUSED_NAME}\"\n":                                                      true,
+		"display:\n  personality: helpful\npersonalities:\n  \"${DELEGIENT_REVIEW_UNUSED_NAME}\": Unselected static prompt\n": false,
+		"display:\n  personality: \"${DELEGIENT_REVIEW_UNUSED_NAME}\"\n":                                                      true,
 		// Explicit binary renders as b'...' natively.
 		"agent:\n  system_prompt: !!binary SGVsbG8=\n": true,
 		"agent:\n  system_prompt: \"b'Hello'\"\n":      false,
