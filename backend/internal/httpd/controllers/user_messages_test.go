@@ -41,7 +41,7 @@ func postUserMessage(t *testing.T, svc *steerStub, recorder *fakeUserMessages, p
 }
 
 // Only a person's accepted steer is counted here: an AO session steering
-// another (`ao send --steer` inside a session), an idempotent replay, and a
+// another (`delegient send --steer` inside a session), an idempotent replay, and a
 // send that became a Chat message (counted at its insert) are not.
 func TestUserMessageRecordedOnlyForHumanSends(t *testing.T) {
 	cases := []struct {

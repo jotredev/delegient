@@ -386,7 +386,7 @@ func (c *SessionsController) spawn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// displayName is optional at the API (the desktop new-task dialog omits it
-	// and the read model falls back to the session id). `ao spawn` makes it
+	// and the read model falls back to the session id). `delegient spawn` makes it
 	// required CLI-side. When present, it is held to the same length cap here so
 	// a direct API call cannot exceed it.
 	displayName := strings.TrimSpace(in.DisplayName)
@@ -853,7 +853,7 @@ func (c *SessionsController) previewApp(w http.ResponseWriter, r *http.Request) 
 		!isPreviewLoopback(target.Hostname()) || target.User != nil || target.Port() == "" ||
 		strconv.Itoa(status.Port) != target.Port() || sess.IsTerminated {
 		w.Header().Set("X-AO-Preview-Managed-Required", "1")
-		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "PREVIEW_MANAGED_REQUIRED", "Run ao preview start in this session to open a remote live preview", nil)
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "PREVIEW_MANAGED_REQUIRED", "Run delegient preview start in this session to open a remote live preview", nil)
 		return
 	}
 	tail, escaped, err := wildcardPath(r)
@@ -1844,7 +1844,7 @@ func (c *SessionsController) streamWorkspaceChanges(w http.ResponseWriter, r *ht
 //     automatable file: URL.
 //   - External http(s) URLs and host:port dev servers are kept verbatim.
 //
-// Every call bumps the session's preview revision, so re-running `ao preview`
+// Every call bumps the session's preview revision, so re-running `delegient preview`
 // with the same target still refreshes the panel.
 func (c *SessionsController) setPreview(w http.ResponseWriter, r *http.Request) {
 	if c.Svc == nil {
@@ -1903,7 +1903,7 @@ func (c *SessionsController) setPreview(w http.ResponseWriter, r *http.Request) 
 	envelope.WriteJSON(w, http.StatusOK, SessionResponse{Session: sessionView(r, updated)})
 }
 
-// clearPreview resets a session's browser preview to empty (`ao preview
+// clearPreview resets a session's browser preview to empty (`delegient preview
 // clear`). Unlike setPreview with an empty url it never autodetects: it persists
 // an empty target so the desktop browser panel returns to its blank state. The
 // write still bumps the preview revision, so the panel hears the change over
@@ -2404,7 +2404,7 @@ func (c *SessionsController) kill(w http.ResponseWriter, r *http.Request) {
 // rollback undoes a partially-completed spawn: if the session row is still in
 // seed state (no workspace, no runtime handle yet), the row is deleted
 // outright. If anything observable has landed it falls back to Kill so the
-// runtime/workspace are torn down. Used by `ao spawn --claim-pr` to undo a
+// runtime/workspace are torn down. Used by `delegient spawn --claim-pr` to undo a
 // session whose claim step failed, avoiding the orphan terminated row a
 // plain Kill would leave behind.
 func (c *SessionsController) rollback(w http.ResponseWriter, r *http.Request) {
@@ -2674,7 +2674,7 @@ func sanitizedOptionalString(value *string) *string {
 }
 
 // activity records an agent activity-state signal reported by an agent hook
-// (via `ao hooks <agent> <event>`). It funnels through the single
+// (via `delegient hooks <agent> <event>`). It funnels through the single
 // lifecycle.Manager so the reaper and hooks never race on the session's
 // activity/termination columns.
 func (c *SessionsController) activity(w http.ResponseWriter, r *http.Request) {
@@ -3089,7 +3089,7 @@ func writeSessionPRError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, sessionsvc.ErrSessionNoWorkspace):
 		envelope.WriteAPIError(w, r, http.StatusUnprocessableEntity, "unprocessable", "SESSION_NO_WORKSPACE", "Session has no workspace", nil)
 	case errors.Is(err, sessionsvc.ErrProjectMismatch):
-		envelope.WriteAPIError(w, r, http.StatusUnprocessableEntity, "unprocessable", "PR_PROJECT_MISMATCH", "PR repository must match the project origin, its explicit canonicalRepoURL, or a registered workspace child origin. For workspace projects, check the registered repositories with ao project get <project-id> --json and pass the child's full PR/MR URL. canonicalRepoURL requires a valid root origin and is not a child-repository allowlist. For single-repo forks, configure the upstream HTTPS repository URL with ao project set-config <project-id> --canonical-repo-url <url> (replaces config; preserve existing fields with --config-json). Git remotes alone do not grant trust.", nil)
+		envelope.WriteAPIError(w, r, http.StatusUnprocessableEntity, "unprocessable", "PR_PROJECT_MISMATCH", "PR repository must match the project origin, its explicit canonicalRepoURL, or a registered workspace child origin. For workspace projects, check the registered repositories with delegient project get <project-id> --json and pass the child's full PR/MR URL. canonicalRepoURL requires a valid root origin and is not a child-repository allowlist. For single-repo forks, configure the upstream HTTPS repository URL with delegient project set-config <project-id> --canonical-repo-url <url> (replaces config; preserve existing fields with --config-json). Git remotes alone do not grant trust.", nil)
 	case errors.Is(err, sessionsvc.ErrSCMUnavailable):
 		envelope.WriteAPIError(w, r, http.StatusServiceUnavailable, "unavailable", "SCM_UNAVAILABLE", "SCM unavailable", nil)
 	default:
@@ -3100,8 +3100,8 @@ func writeSessionPRError(w http.ResponseWriter, r *http.Request, err error) {
 func discoverPreviewEntry(workspacePath string) (string, bool) {
 	// Use DiscoverWebEntrypoint (index.html variants only), not DiscoverEntry
 	// (which falls back to mostRecentPreviewable — the newest .md/.html in the
-	// workspace). Bare `ao preview` (no args) hits this path, and agent
-	// harnesses run that automatically on new sessions via the using-ao skill.
+	// workspace). Bare `delegient preview` (no args) hits this path, and agent
+	// harnesses run that automatically on new sessions via the using-delegient skill.
 	// With the .md fallback, every new session in a Markdown-rich repo opened
 	// its browser panel to an arbitrary repo doc (e.g. test/cli/README.md)
 	// instead of staying empty. Mirrors the poller fix from PR #2860.

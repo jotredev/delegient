@@ -23,7 +23,7 @@ func Executable() (string, error) {
 	return os.Executable()
 }
 
-// UseStableExecutable makes Executable return <dataDir>/runtime/ao-current/ao
+// UseStableExecutable makes Executable return <dataDir>/runtime/delegient-current/ao
 // when this daemon runs from an AppImage (the desktop sets DELEGIENT_APPIMAGE), and
 // points that link at the current mount. Every start moves it, so sessions
 // started before a restart keep reaching the running app's ao. Anywhere else
@@ -37,7 +37,7 @@ func UseStableExecutable(dataDir string, getenv func(string) string) error {
 	if err != nil {
 		return err
 	}
-	link := filepath.Join(dataDir, "runtime", "ao-current", aoBinaryName)
+	link := filepath.Join(dataDir, "runtime", "delegient-current", aoBinaryName)
 	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
 		return err
 	}

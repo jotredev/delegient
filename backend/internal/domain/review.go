@@ -168,7 +168,7 @@ const (
 	// ReviewTriggerManual marks a user-initiated review pass.
 	ReviewTriggerManual ReviewTriggerSource = "manual"
 	// ReviewTriggerAgent marks a pass an AO agent session (a worker reviewing
-	// its own PR, or an orchestrator) requested through `ao review trigger`.
+	// its own PR, or an orchestrator) requested through `delegient review trigger`.
 	ReviewTriggerAgent ReviewTriggerSource = "agent"
 	// ReviewTriggerAuto marks a daemon-initiated review pass.
 	ReviewTriggerAuto ReviewTriggerSource = "auto"
@@ -248,7 +248,7 @@ func (s ReviewRunStatus) ContractStatus() contract.AOReviewRunStatus {
 
 // ReviewFailureReason is the daemon-assigned reason a run failed. The reviewer
 // never reports one. Clients show one generic message; the code is kept for
-// `ao review ls`, telemetry and auto-review retry decisions.
+// `delegient review ls`, telemetry and auto-review retry decisions.
 type ReviewFailureReason string
 
 // Review failure reasons.

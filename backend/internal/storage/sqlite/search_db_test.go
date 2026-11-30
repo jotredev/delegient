@@ -14,7 +14,7 @@ import (
 )
 
 // search.db is derived data: a damaged one must be rebuilt, never keep the
-// daemon from starting, and never touch ao.db.
+// daemon from starting, and never touch delegient.db.
 func TestOpenRebuildsADamagedSearchIndex(t *testing.T) {
 	dir := t.TempDir()
 	ctx := context.Background()
@@ -42,7 +42,7 @@ func TestOpenRebuildsADamagedSearchIndex(t *testing.T) {
 		t.Fatalf("rebuilt index: %d documents, err %v", docs, err)
 	}
 	if _, found, err := st.GetProject(ctx, "kept"); err != nil || !found {
-		t.Fatalf("ao.db lost its data: found %v, err %v", found, err)
+		t.Fatalf("delegient.db lost its data: found %v, err %v", found, err)
 	}
 }
 
@@ -143,7 +143,7 @@ func TestSearchSwitchedOffNeverOpensTheIndex(t *testing.T) {
 	}
 }
 
-// The reset behind `ao search --reindex` empties the index in place and leaves
+// The reset behind `delegient search --reindex` empties the index in place and leaves
 // it usable: same file, empty tables, the same owner.
 func TestResetEmptiesTheIndexInPlace(t *testing.T) {
 	dir := t.TempDir()

@@ -70,7 +70,7 @@ func (s *Service) CancelTaskPreparation(ctx context.Context, token string) error
 	return s.manager.CancelTaskPreparation(ctx, domain.TaskPreparationToken(token))
 }
 
-// DelegateTask spawns the worker directly, matching `ao spawn`, with a
+// DelegateTask spawns the worker directly, matching `delegient spawn`, with a
 // provisional display name derived from the task brief. Git tasks finalize
 // title and workspace names during provisioning; Scratch titles refine after spawn.
 func (s *Service) DelegateTask(ctx context.Context, in DelegateTaskInput) (DelegateTaskOutcome, error) {

@@ -42,7 +42,7 @@ const (
 	usageMessageChat usageMessageKind = iota
 	// usageMessageSteer is guidance steered into a running turn.
 	usageMessageSteer
-	// usageMessageSend is a person's `/send`: `ao send` outside an AO session,
+	// usageMessageSend is a person's `/send`: `delegient send` outside an AO session,
 	// or a TUI session's composer.
 	usageMessageSend
 )

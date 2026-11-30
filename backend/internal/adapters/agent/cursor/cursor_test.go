@@ -406,7 +406,7 @@ func TestGetAgentHooksMigratesLegacyPermissionCallbacksWithoutRewritingUserHooks
 	}
 	hooksPath := filepath.Join(hooksDir, "hooks.json")
 	existing := `{"version":1,"hooks":{"beforeShellExecution":[` +
-		`{"command":"ao hooks cursor permission-request"},` +
+		`{"command":"delegient hooks cursor permission-request"},` +
 		`{"command":"custom permission hook","failClosed":true,"matcher":"git push","timeout":17},` +
 		`{"type":"prompt","prompt":"Allow this command?","timeout":23}` +
 		`]}}`
@@ -619,7 +619,7 @@ func TestUninstallHooksRemovesOnlyAOHooks(t *testing.T) {
 	}
 	existing := `{"version":1,"hooks":{"stop":[` +
 		`{"command":"custom stop hook"},` +
-		`{"command":"ao hooks cursor custom-handler","matcher":"Shell","timeout":17},` +
+		`{"command":"delegient hooks cursor custom-handler","matcher":"Shell","timeout":17},` +
 		`{"type":"prompt","prompt":"Keep this prompt?","timeout":23}` +
 		`]}}`
 	if err := os.WriteFile(hooksPath, []byte(existing), 0o644); err != nil {
@@ -665,7 +665,7 @@ func TestUninstallHooksRemovesOnlyAOHooks(t *testing.T) {
 	}
 	wantUserHooks := []map[string]any{
 		{"command": "custom stop hook"},
-		{"command": "ao hooks cursor custom-handler", "matcher": "Shell", "timeout": float64(17)},
+		{"command": "delegient hooks cursor custom-handler", "matcher": "Shell", "timeout": float64(17)},
 		{"type": "prompt", "prompt": "Keep this prompt?", "timeout": float64(23)},
 	}
 	if got := rawConfig.Hooks["stop"]; !reflect.DeepEqual(got, wantUserHooks) {

@@ -14,7 +14,7 @@ import (
 )
 
 // maxListedRootFiles bounds how many unregistered root files one
-// ao artifact add names; the rest are counted.
+// delegient artifact add names; the rest are counted.
 const maxListedRootFiles = 5
 
 type artifactRegisterRequest struct {
@@ -46,8 +46,8 @@ func newArtifactCommand(ctx *commandContext) *cobra.Command {
 			"the file is there. A leading ~ is your home folder. Run this once per\n" +
 			"path, not after every edit. A file renamed or moved inside the directory stays\n" +
 			"registered; a copy is a new file.",
-		Example: `  ao artifact add report.html
-  ao artifact add brand.html icons/app.icon`,
+		Example: `  delegient artifact add report.html
+  delegient artifact add brand.html icons/app.icon`,
 		Args: cobra.MinimumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return ctx.artifactAdd(cmd.Context(), cmd.OutOrStdout(), args)
@@ -123,7 +123,7 @@ func artifactAddSummary(r artifactRegisterResponse) string {
 		if extra := len(r.OtherRootFiles) - len(shown); extra > 0 {
 			names = fmt.Sprintf("%s and %d more", names, extra)
 		}
-		fmt.Fprintf(&b, "Not listed at the folder root: %s. Run ao artifact add on any that are deliverables.\n", names)
+		fmt.Fprintf(&b, "Not listed at the folder root: %s. Run delegient artifact add on any that are deliverables.\n", names)
 	}
 	return b.String()
 }

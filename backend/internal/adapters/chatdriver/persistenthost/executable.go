@@ -11,10 +11,10 @@ import (
 // Packaged hosts avoid initializing the daemon's CLI, database, and services.
 func hostExecutable(exe string, args []string) (string, []string, error) {
 	name := filepath.Base(exe)
-	if name != "ao" && name != "ao.exe" {
+	if name != "delegient" && name != "delegient.exe" {
 		return exe, args, nil
 	}
-	helper := filepath.Join(filepath.Dir(exe), "ao-chat-host"+filepath.Ext(name))
+	helper := filepath.Join(filepath.Dir(exe), "delegient-chat-host"+filepath.Ext(name))
 	info, err := os.Stat(helper)
 	if errors.Is(err, os.ErrNotExist) {
 		return exe, args, nil

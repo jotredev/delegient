@@ -11,7 +11,7 @@ import (
 const (
 	claudeSettingsDirName   = ".claude"
 	claudeSettingsFileName  = "settings.local.json"
-	claudeHookCommandPrefix = "ao hooks claude-code "
+	claudeHookCommandPrefix = "delegient hooks claude-code "
 	claudeHookTimeout       = 30
 )
 
@@ -36,7 +36,7 @@ var claudeSessionStartMatcher = "startup|resume|clear|compact|fork"
 // signals safe against parallel-subagent traffic (the naive mapping without it
 // was reverted in PR #5's review). PermissionRequest fires when a permission
 // dialog appears and carries the blocking tool_name; for worker sessions
-// `ao hooks` writes nothing to stdout, so installing it never injects a
+// `delegient hooks` writes nothing to stdout, so installing it never injects a
 // permission decision. Headless reviewer sessions (DELEGIENT_REVIEW_SESSION_ID set)
 // are the one exception: nobody can answer the dialog there, so the hook
 // replies with an allow/deny decision (see cli.reviewerPermissionDecision, #4810).
@@ -63,7 +63,7 @@ var claudeManagedHooks = []hooksjson.HookSpec{
 var claudeHooks = hooksjson.Manager{
 	Label:                 "claude-code",
 	CommandPrefix:         claudeHookCommandPrefix,
-	LegacyCommandPrefixes: []string{"ao hooks continue "},
+	LegacyCommandPrefixes: []string{"delegient hooks continue "},
 	Timeout:               claudeHookTimeout,
 	Path:                  claudeSettingsPath,
 	Managed:               claudeManagedHooks,

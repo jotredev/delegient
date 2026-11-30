@@ -3,7 +3,7 @@
 -- their existing counts mean.
 
 -- pending_count stays "direct human Chat messages". These count the human
--- sends it does not see (steers into a running turn, and `/send`: `ao send`
+-- sends it does not see (steers into a running turn, and `/send`: `delegient send`
 -- outside a session or a TUI session's composer) and split every counted
 -- message by the client it came from.
 ALTER TABLE usage_message_summary ADD COLUMN steer_count INTEGER NOT NULL DEFAULT 0;

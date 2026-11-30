@@ -521,7 +521,7 @@ func applyTurnSettings(params map[string]any, settings ports.ChatTurnSettings, r
 		params["sandboxPolicy"] = turnSandboxPolicy(sandbox)
 	}
 	if readOnly {
-		// Reviewers need gh and ao review submit; text-only background calls
+		// Reviewers need gh and delegient review submit; text-only background calls
 		// explicitly disable that tool network access.
 		params["approvalPolicy"] = "never"
 		params["approvalsReviewer"] = "user"

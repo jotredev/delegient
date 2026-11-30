@@ -13,7 +13,7 @@
 // instructions through Kimi's documented project instruction file
 // (.kimi/AGENTS.md) in the per-session worktree. AO also installs Kimi
 // lifecycle hooks into Kimi's config so native session metadata and activity can
-// flow back through `ao hooks`.
+// flow back through `delegient hooks`.
 package kimi
 
 import (

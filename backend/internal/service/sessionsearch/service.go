@@ -1,5 +1,5 @@
 // Package sessionsearch owns the local full-text index over past AO sessions
-// and the ranked query the desktop UI, the Cmd+K palette, and `ao search` share.
+// and the ranked query the desktop UI, the Cmd+K palette, and `delegient search` share.
 //
 //   - It is READ-ONLY toward session data. It writes only its own index tables
 //     and never modifies a session row, a conversation row, or a provider
@@ -187,7 +187,7 @@ func New(opts Options) *Service {
 }
 
 // RequestReindex asks the index loop to empty the index and rebuild it from
-// scratch (`ao search --reindex`). It returns at once; coverage reports
+// scratch (`delegient search --reindex`). It returns at once; coverage reports
 // "backfilling" until the rebuild's backfill ends. Session data is untouched.
 func (s *Service) RequestReindex() error {
 	if s == nil || s.store == nil {
@@ -1148,7 +1148,7 @@ func (s *Service) removeDeletedSessions(ctx context.Context) {
 
 // dropSessionsMissingFromTheDatabase hides, and queues for removal, the
 // sessions the index holds that the app database no longer has. The index is a
-// separate file, so it can be newer than its database: after a backup of ao.db
+// separate file, so it can be newer than its database: after a backup of delegient.db
 // is restored, it still holds the sessions created since. A backfill starts
 // with this because a restore happens while the daemon is stopped.
 func (s *Service) dropSessionsMissingFromTheDatabase(ctx context.Context) {

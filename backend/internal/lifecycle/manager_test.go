@@ -2285,7 +2285,7 @@ func TestCommitControllerEpochAllowsExplicitFreshHandoff(t *testing.T) {
 
 // TestMarkSpawned_StampsUTCActivity locks the lifecycle clock to UTC so
 // activity-driven timestamps match the session manager's spawn timestamps. A
-// local clock here left `ao session get` showing created in UTC but updated in
+// local clock here left `delegient session get` showing created in UTC but updated in
 // local time.
 func TestMarkSpawned_StampsUTCActivity(t *testing.T) {
 	m, st, _ := newManager()
@@ -4857,7 +4857,7 @@ func newManagerWithContainerReaper(cr ports.ContainerReaper, pl projectConfigLoa
 // shared teardown path: MarkTerminated must reap the terminated session's
 // containers, covering every terminal-state path (Kill, daemon shutdown,
 // Cleanup, RetireForReplacement, tracker-driven termination) through this one
-// choke point rather than only explicit ao session kill.
+// choke point rather than only explicit delegient session kill.
 func TestMarkTerminated_ReapsContainers(t *testing.T) {
 	cr := &fakeLifecycleContainerReaper{removed: 2}
 	pl := &fakeProjectConfigLoader{projects: map[string]domain.ProjectRecord{
@@ -5129,7 +5129,7 @@ func TestMarkSpawnedPersistsChatControllerFacts(t *testing.T) {
 // Model is the same allowlist omission as the chat resume handle above, one
 // field over: it is declared on SessionMetadata, has its own sessions.model
 // column, and is read back by the API — but mergeMetadata never copied it, so
-// every `ao spawn --model X` persisted an empty model and the session reported
+// every `delegient spawn --model X` persisted an empty model and the session reported
 // no model at all.
 func TestMarkSpawnedPersistsResolvedModelAndEffort(t *testing.T) {
 	ctx := context.Background()

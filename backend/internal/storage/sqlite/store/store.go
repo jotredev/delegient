@@ -35,7 +35,7 @@ type Store struct {
 	// The session search index lives in its own file, search.db
 	// (storage/sqlite/search_db.go), and is optional: nothing outside search
 	// touches it. searchDB is its single writer; searchReadDB is a separate
-	// reader pool over ao.db with search.db attached, so a search.db that
+	// reader pool over delegient.db with search.db attached, so a search.db that
 	// cannot be opened fails search queries and never the app's other reads.
 	searchDB     *sql.DB
 	searchReadDB *sql.DB

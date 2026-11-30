@@ -104,19 +104,19 @@ orchestrators included, except the agent session running the command. It runs
 four at a time and exits 1 if any of them was not switched or did not get the
 message.
 
---message is sent to the agent once the switch completes, as ao send would.
-Run ao agent ls for the agents you can switch to.`,
-		Example: `  ao session switch ao-12 codex
-  ao session switch ao-12 --model opus --effort high
-  ao session switch ao-12 codex --model gpt-6.1-sol --effort low --permission accept-edits
-  ao session switch --from claude codex --force -m "Claude is down. Take over."`,
+--message is sent to the agent once the switch completes, as delegient send would.
+Run delegient agent ls for the agents you can switch to.`,
+		Example: `  delegient session switch ao-12 codex
+  delegient session switch ao-12 --model opus --effort high
+  delegient session switch ao-12 codex --model gpt-6.1-sol --effort low --permission accept-edits
+  delegient session switch --from claude codex --force -m "Claude is down. Take over."`,
 		Args: func(_ *cobra.Command, args []string) error {
 			low, high := 1, 2
 			if opts.from != "" {
 				low, high = 0, 1
 			}
 			if len(args) < low || len(args) > high {
-				return usageError{errors.New("usage: ao session switch <id> [agent], or ao session switch --from <agent> [agent]")}
+				return usageError{errors.New("usage: delegient session switch <id> [agent], or delegient session switch --from <agent> [agent]")}
 			}
 			return nil
 		},
@@ -274,7 +274,7 @@ func (c *commandContext) switchSession(ctx context.Context, out, errOut io.Write
 	case hasResponseErr && !opts.force && (responseErr.ErrorBody.Code == "PROVIDER_SWITCH_busy" || responseErr.ErrorBody.Code == "PROVIDER_SWITCH_pending_interaction"):
 		return fmt.Errorf("%w; rerun with --force to stop it and switch", err)
 	case switchOutcomeUnknown(err):
-		return fmt.Errorf("%w; the switch may still have completed: check ao session get %s", err, id)
+		return fmt.Errorf("%w; the switch may still have completed: check delegient session get %s", err, id)
 	default:
 		return err
 	}
@@ -305,9 +305,9 @@ func knownAgentFlag(raw string) (string, error) {
 		}
 	}
 	if len(near) > 0 {
-		return "", usageError{fmt.Errorf("usage: unknown agent %q, did you mean %s? Run ao agent ls for the agents", raw, strings.Join(near, " or "))}
+		return "", usageError{fmt.Errorf("usage: unknown agent %q, did you mean %s? Run delegient agent ls for the agents", raw, strings.Join(near, " or "))}
 	}
-	return "", usageError{fmt.Errorf("usage: unknown agent %q; run ao agent ls for the agents", raw)}
+	return "", usageError{fmt.Errorf("usage: unknown agent %q; run delegient agent ls for the agents", raw)}
 }
 
 func switchOutcomeUnknown(err error) bool {

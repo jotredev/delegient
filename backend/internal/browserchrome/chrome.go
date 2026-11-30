@@ -2,7 +2,7 @@
 // Google Chrome through the AO Browser Bridge extension.
 //
 // The extension talks to Chrome Native Messaging host "dev.delegient.browser_bridge",
-// which is the `ao browser-host` subcommand started by Chrome. The host relays
+// which is the `delegient browser-host` subcommand started by Chrome. The host relays
 // frames between the extension and a dedicated daemon socket served by a
 // browserruntime.Broker, so the daemon dispatches commands exactly as it does
 // for the Electron Browser panel.

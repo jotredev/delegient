@@ -58,7 +58,7 @@ func seedOriginClone(t *testing.T, git, tmp string) string {
 // to clear it, and the adapter reports a refusal AO has no typed name for.
 //
 // That used to fail the kill, which left `terminated` false — and since
-// `ao session cleanup` only walks terminated sessions, the row was reachable by
+// `delegient session cleanup` only walks terminated sessions, the row was reachable by
 // no path at all and stayed on the board forever.
 func TestKillAndCleanupReachASessionGitWillNotRelease(t *testing.T) {
 	git, err := exec.LookPath("git")

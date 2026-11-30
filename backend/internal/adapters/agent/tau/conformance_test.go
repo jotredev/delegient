@@ -471,7 +471,7 @@ func writeConformanceFile(t *testing.T, path, text string) {
 
 func installConformanceHookRecorder(t *testing.T, home string) (string, string) {
 	t.Helper()
-	log, path := filepath.Join(home, "hooks.jsonl"), filepath.Join(home, "bin", "ao")
+	log, path := filepath.Join(home, "hooks.jsonl"), filepath.Join(home, "bin", "delegient")
 	writeConformanceFile(t, path, `#!/usr/bin/env python3
 import json, os, sys
 payload = json.load(sys.stdin)

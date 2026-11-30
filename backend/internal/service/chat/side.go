@@ -541,7 +541,7 @@ func (s *Service) prepareSideStart(ctx context.Context, draft domain.SideConvers
 	delete(cfg.Env, "DELEGIENT_BROWSER_CAPABILITY")
 	delete(cfg.Env, "DELEGIENT_PREVIEW_CAPABILITY")
 	// Tool servers inherit the main session's identity too. Rewrite it on a copy
-	// (the main controller still owns the original maps) so a side's `ao` tools,
+	// (the main controller still owns the original maps) so a side's Delegient tools,
 	// such as html_render, never attach output to the main chat's turn.
 	cfg.MCPServers = cloned.MCPServers
 	for i := range cfg.MCPServers {

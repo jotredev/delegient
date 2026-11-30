@@ -55,7 +55,7 @@ func (c *SessionSearchController) search(w http.ResponseWriter, r *http.Request)
 	envelope.WriteJSON(w, http.StatusOK, sessionSearchResponse(result))
 }
 
-// indexStatus reports what the index covers, for `ao search --index-status` and
+// indexStatus reports what the index covers, for `delegient search --index-status` and
 // for the palette's "still indexing" note.
 func (c *SessionSearchController) indexStatus(w http.ResponseWriter, r *http.Request) {
 	if c.Svc == nil {
@@ -71,7 +71,7 @@ func (c *SessionSearchController) indexStatus(w http.ResponseWriter, r *http.Req
 }
 
 // reindex empties the index and rebuilds it from scratch, for
-// `ao search --reindex`. It answers at once; the rebuild runs in the
+// `delegient search --reindex`. It answers at once; the rebuild runs in the
 // background, and index-status reports "backfilling" until it ends.
 func (c *SessionSearchController) reindex(w http.ResponseWriter, r *http.Request) {
 	if c.Svc == nil {

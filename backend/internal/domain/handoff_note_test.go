@@ -32,7 +32,7 @@ func TestBuildHandoffNoteTiersTurnsAndCountsTheRest(t *testing.T) {
 	// 30 turns: the latest, five previous, fifteen older, nine only counted.
 	for _, want := range []string{
 		"request-30", "response-30", "request-25", "request-10", "ship the importer", "- a.go",
-		"9 earlier turns are not shown. Run `ao session history`", "then wait for the user",
+		"9 earlier turns are not shown. Run `delegient session history`", "then wait for the user",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("note is missing %q", want)
@@ -227,7 +227,7 @@ func TestClipHandoffNoteEnforcesTheByteCap(t *testing.T) {
 }
 
 // The desktop's note names the agents, keeps every field, and points at
-// ao session history for the whole conversation.
+// delegient session history for the whole conversation.
 func TestBuildHandoffNoteCarriesTheSessionAndPointsAtItsHistory(t *testing.T) {
 	note := BuildHandoffNote(HandoffNoteInput{
 		SwitchID: "switch-1", SourceHarness: HarnessClaudeCode, TargetHarness: HarnessCodex,
@@ -239,7 +239,7 @@ func TestBuildHandoffNoteCarriesTheSessionAndPointsAtItsHistory(t *testing.T) {
 	for _, want := range []string{
 		HandoffNotePrefix + ` switch-id="switch-1">`, "You are codex, taking over this Orchestrator-managed session from claude-code.",
 		"Title: Importer", "Git branch: feature/importer", "- plan.md (3 bytes", "- kimi: `/h/kimi.jsonl`. Read the last lines.",
-		"Assistant (claude-code):\nshipped", "## Earlier history\nRun `ao session history` to read the conversation in full",
+		"Assistant (claude-code):\nshipped", "## Earlier history\nRun `delegient session history` to read the conversation in full",
 	} {
 		if !strings.Contains(note, want) {
 			t.Errorf("note is missing %q:\n%s", want, note)
@@ -263,7 +263,7 @@ func TestBuildHandoffNoteForAMovedSession(t *testing.T) {
 			t.Errorf("note is missing %q", want)
 		}
 	}
-	for _, leak := range []string{"/Users/me", "proj-a", "ao session history"} {
+	for _, leak := range []string{"/Users/me", "proj-a", "delegient session history"} {
 		if strings.Contains(got, leak) {
 			t.Errorf("moved note mentions %q, which only exists on the source:\n%s", leak, got)
 		}

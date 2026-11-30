@@ -30,7 +30,7 @@ func TestReviewTextsIncludesMultiPRQueue(t *testing.T) {
 		"Do these steps in order for each PR",
 		"skip it without retrying and continue with the next queued PR",
 		"gh api --method POST repos/{owner}/{repo}/pulls/{number}/reviews --input - --jq '.id' <<'DELEGIENT_REVIEW_EOF'\n{",
-		"ao review submit --session mer-1 --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> --body - <<'DELEGIENT_REVIEW_EOF'\n<your full review markdown>\nDELEGIENT_REVIEW_EOF\n",
+		"delegient review submit --session mer-1 --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> --body - <<'DELEGIENT_REVIEW_EOF'\n<your full review markdown>\nDELEGIENT_REVIEW_EOF\n",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt missing %q:\n%s", want, prompt)
@@ -96,7 +96,7 @@ func TestReviewPromptSubmitsThroughHeredocWithBoundedFallback(t *testing.T) {
 func TestSingleLineSubmitExamples(t *testing.T) {
 	for _, harness := range []domain.ReviewerHarness{domain.ReviewerAider, domain.ReviewerKimchi, domain.ReviewerOpenCodeV2, domain.ReviewerCodex, domain.ReviewerKiro} {
 		post, record, _ := reviewSubmitExamples(LaunchSpec{Harness: harness, WorkerID: "worker-1"})
-		if strings.HasSuffix(post, " | ao review post-github") != (harness == domain.ReviewerOpenCodeV2) {
+		if strings.HasSuffix(post, " | delegient review post-github") != (harness == domain.ReviewerOpenCodeV2) {
 			t.Errorf("%s unexpected GitHub posting command: %q", harness, post)
 		}
 		for _, cmd := range []string{post, record} {

@@ -325,9 +325,9 @@ func Run(buildVersion string) (retErr error) {
 		return fmt.Errorf("recover report delivery claims: %w", err)
 	}
 	steps.done(stepStoreOpen)
-	// Refresh the embedded using-ao skill into the data dir so worker sessions
-	// in any project can read the ao CLI catalog from a stable absolute path.
-	// Non-fatal: the skill is an enhancement over `ao --help`, not required.
+	// Refresh the embedded using-delegient skill into the data dir so worker sessions
+	// in any project can read the delegient CLI catalog from a stable absolute path.
+	// Non-fatal: the skill is an enhancement over `delegient --help`, not required.
 	if err := skillassets.Install(cfg.DataDir); err != nil {
 		log.Warn("install AO skills", "err", err)
 	}
@@ -1589,7 +1589,7 @@ func Run(buildVersion string) (retErr error) {
 	const supervisorGrace = 5 * time.Second
 
 	if ln, addr, err := supervisor.Listen(cfg.RunFilePath); err != nil {
-		// Non-fatal: without the link the daemon still works (e.g. headless "ao start"),
+		// Non-fatal: without the link the daemon still works (e.g. headless "delegient start"),
 		// it just will not auto-stop when a frontend dies. Do not block startup on it.
 		log.Warn("supervisor: listener unavailable; frontend-death auto-stop disabled", "err", err)
 	} else {

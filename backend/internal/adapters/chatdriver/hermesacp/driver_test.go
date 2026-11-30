@@ -69,9 +69,9 @@ func TestConfigureLaunchesNativeACPWithEnvSystemPrompt(t *testing.T) {
 			cfg: acpdriver.LaunchConfig{
 				SystemPrompt: "Follow AO rules.",
 				Env: map[string]string{
-					"HERMES_HOME":                    home,
-					"HERMES_EPHEMERAL_SYSTEM_PROMPT": "Inherited env prompt",
-					"DELEGIENT_HERMES_ORIGINAL_EPHEMERAL":   "Marker persona text",
+					"HERMES_HOME":                         home,
+					"HERMES_EPHEMERAL_SYSTEM_PROMPT":      "Inherited env prompt",
+					"DELEGIENT_HERMES_ORIGINAL_EPHEMERAL": "Marker persona text",
 				},
 			},
 			want: []string{"acp"},

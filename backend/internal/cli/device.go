@@ -69,9 +69,9 @@ func newDeviceCommand(ctx *commandContext) *cobra.Command {
 		Short: "Open and drive an iOS Simulator or Android Emulator for this AO session",
 		Long: "Open an iOS Simulator or Android Emulator for the current AO session. The user\n" +
 			"watches and taps it in the desktop Device tab and on the AO phone app.\n\n" +
-			"Build the app with the project's own tools, then install it with `ao device install`\n" +
+			"Build the app with the project's own tools, then install it with `delegient device install`\n" +
 			"(or let `expo run:ios` / `react-native run-android` install it), and drive it with the\n" +
-			"agent-device command that `ao device open` prints.",
+			"agent-device command that `delegient device open` prints.",
 		Args: noArgs,
 	}
 	cmd.PersistentFlags().BoolVar(&jsonOutput, "json", false, "print the structured response as JSON")
@@ -208,7 +208,7 @@ func newDeviceCommand(ctx *commandContext) *cobra.Command {
 func (c *commandContext) sessionDeviceCall(ctx context.Context, action string, body, out any) error {
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("ao device must run inside an AO session (DELEGIENT_SESSION_ID is not set)")}
+		return usageError{errors.New("delegient device must run inside an AO session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	headers := map[string]string{}
 	if capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY")); capability != "" {
@@ -222,7 +222,7 @@ func (c *commandContext) sessionDeviceCall(ctx context.Context, action string, b
 func (c *commandContext) sessionDeviceGet(ctx context.Context, out *sessionDeviceDTO) error {
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return usageError{errors.New("ao device must run inside an AO session (DELEGIENT_SESSION_ID is not set)")}
+		return usageError{errors.New("delegient device must run inside an AO session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	headers := map[string]string{}
 	if capability := strings.TrimSpace(os.Getenv("DELEGIENT_BROWSER_CAPABILITY")); capability != "" {
@@ -288,7 +288,7 @@ func writeDeviceStatus(w io.Writer, s deviceStatusDTO, jsonOutput bool) error {
 	case !s.Available:
 		state = "unavailable (devices are a Developer mode preview: turn on Developer mode in Orchestrator's Settings > General)"
 	case !s.Enabled:
-		state = "off (run `ao device setup` to turn it on)"
+		state = "off (run `delegient device setup` to turn it on)"
 	}
 	if _, err := fmt.Fprintf(w, "Device support: %s\n", state); err != nil {
 		return err

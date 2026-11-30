@@ -1624,7 +1624,7 @@ func TestChatSpawnStartsControllerAndNoRuntime(t *testing.T) {
 	// `ao` — the mechanism an orchestrator delegates through.
 	//
 	// The PATH value itself is not asserted here: HookPATH deliberately declines
-	// to pin when the running binary is not named "ao", which is always the case
+	// to pin when the running binary is not named "delegient", which is always the case
 	// under `go test`. That the pin works end to end was verified against a real
 	// app-server with a fake `ao` on an injected PATH.
 	if start.Env == nil {
@@ -1701,7 +1701,7 @@ func TestChatSpawnPersistsBrowserCapabilityBeforeControllerStart(t *testing.T) {
 func TestChatStartsPassTheAOToolServerWithOnlyDaemonCoordinates(t *testing.T) {
 	launcher := &recordingLauncher{}
 	mgr, store, _ := newChatManager(launcher)
-	mgr.executable = func() (string, error) { return "/opt/ao/bin/ao", nil }
+	mgr.executable = func() (string, error) { return "/opt/ao/bin/delegient", nil }
 	mgr.runFilePath = "/ao-test/running.json"
 	mgr.browserCapabilities = &scriptedBrowserCapabilities{issues: []browserCapabilityIssue{
 		{token: "spawn-token", verifier: "spawn-verifier"}, {token: "restore-token", verifier: "restore-verifier"},
@@ -1725,7 +1725,7 @@ func TestChatStartsPassTheAOToolServerWithOnlyDaemonCoordinates(t *testing.T) {
 	}
 
 	want := []ports.ChatMCPServerConfig{{
-		Name: "ao", Type: "stdio", Command: "/opt/ao/bin/ao", Args: []string{"mcp"},
+		Name: "delegient", Type: "stdio", Command: "/opt/ao/bin/delegient", Args: []string{"mcp"},
 		Env: map[string]string{EnvSessionID: string(rec.ID), EnvRunFile: "/ao-test/running.json", EnvDataDir: mgr.dataDir},
 	}}
 	if mgr.dataDir == "" {
@@ -1985,7 +1985,7 @@ func TestRestoreResumesChatRatherThanRelaunchingATerminal(t *testing.T) {
 	}
 }
 
-// `ao send` and orchestrator-to-worker relay both go through Manager.Send. A chat
+// `delegient send` and orchestrator-to-worker relay both go through Manager.Send. A chat
 // session has no pane to type into, so without a mode branch the send reached the
 // runtime guard and was refused as "missing runtime handles" — which is true of
 // the handles and wrong about the session, and left chat workers unreachable by
@@ -2286,7 +2286,7 @@ func TestChatSpawnWritesCommandCodeSessionStartHook(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read %s: %v (hook was never installed)", settingsPath, err)
 	}
-	for _, want := range []string{"SessionStart", "ao hooks command-code session-start"} {
+	for _, want := range []string{"SessionStart", "delegient hooks command-code session-start"} {
 		if !strings.Contains(string(raw), want) {
 			t.Errorf("settings.json missing %q; standing instructions have no delivery hook:\n%s", want, raw)
 		}

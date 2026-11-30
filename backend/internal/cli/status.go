@@ -43,8 +43,8 @@ type daemonStatus struct {
 	PID   int         `json:"pid,omitempty"`
 	Port  int         `json:"port,omitempty"`
 	// ExecutablePath is the binary the running daemon reports for itself, read
-	// from its own /healthz. It is the authority on which `ao` the app uses,
-	// which the CLI's own os.Executable is not: `ao doctor` may itself be a
+	// from its own /healthz. It is the authority on which `delegient` the app uses,
+	// which the CLI's own os.Executable is not: `delegient doctor` may itself be a
 	// different install than the daemon the app started.
 	ExecutablePath string     `json:"executablePath,omitempty"`
 	StartedAt      *time.Time `json:"startedAt,omitempty"`
@@ -138,7 +138,7 @@ func (c *commandContext) inspectDaemon(ctx context.Context) (daemonStatus, error
 		if err != nil {
 			if c.pidMayBeHidden() && probeTimedOut(err) {
 				// A probe that times out proves neither a dead daemon nor a
-				// live one. Calling it stale would let `ao stop` delete the
+				// live one. Calling it stale would let `delegient stop` delete the
 				// run-file of a daemon that is still running.
 				st.State = stateUnhealthy
 				st.Error = fmt.Sprintf("daemon pid %d is not visible from here and %v", info.PID, err)

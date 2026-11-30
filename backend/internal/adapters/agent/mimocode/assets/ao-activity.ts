@@ -8,8 +8,8 @@ let currentModel: string | null = null
 const launchID = (process.env.DELEGIENT_RUNTIME_LAUNCH_ID ?? "").trim()
 
 function hookCommand(name: string): string[] | null {
-  const ao = Bun.which("ao")
-  return ao ? [ao, "hooks", "mimo-code", name] : null
+  const delegient = Bun.which("delegient")
+  return delegient ? [delegient, "hooks", "mimo-code", name] : null
 }
 
 function callHook(name: string, payload: Record<string, unknown>) {

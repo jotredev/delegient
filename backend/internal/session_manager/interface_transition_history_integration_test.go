@@ -120,7 +120,7 @@ func TestInterfaceTransitionNativeHistoryOwnership(t *testing.T) {
 						Agents: singleAgent{agent: agent}, Runtime: runtime,
 						Workspace: &fakeWorkspace{path: workspace}, Messenger: &fakeMessenger{}, DataDir: dir,
 						LookPath:   func(string) (string, error) { return "/bin/true", nil },
-						Executable: func() (string, error) { return filepath.Join(dir, "bin", "ao"), nil }, Logger: slog.New(slog.DiscardHandler),
+						Executable: func() (string, error) { return filepath.Join(dir, "bin", "delegient"), nil }, Logger: slog.New(slog.DiscardHandler),
 					})
 					useFastInterfaceTransitionTimings(m)
 					if _, err := m.resumeChatController(ctx, "initial Chat", sess, project,

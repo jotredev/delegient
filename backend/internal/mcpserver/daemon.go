@@ -18,7 +18,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/runfile"
 )
 
-// NewDaemonClient calls the daemon the run file names, as the ao CLI does.
+// NewDaemonClient calls the daemon the run file names, as the delegient CLI does.
 func NewDaemonClient() Daemon {
 	return daemonClient{http: &http.Client{Timeout: 2 * time.Minute}}
 }

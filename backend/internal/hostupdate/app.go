@@ -23,7 +23,7 @@ const (
 )
 
 // AppControl is the desktop app's command link. The action used here is
-// internal: it is not in the browser allowlist, so `ao browser` cannot send it.
+// internal: it is not in the browser allowlist, so `delegient browser` cannot send it.
 type AppControl interface {
 	Execute(ctx context.Context, sessionID domain.SessionID, action string, args map[string]interface{}) (browserruntime.Result, error)
 }

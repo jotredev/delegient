@@ -43,11 +43,11 @@ func newRenderCommand(ctx *commandContext) *cobra.Command {
 			"--destructive --code --link --chart-1..--chart-6 --radius --font-sans --font-mono.\n" +
 			"Let the page fill the width without outer padding, a card, or a border; give\n" +
 			"charts a fixed pixel height; do not size html or body with 100vh. Chat sessions\n" +
-			"only: in a terminal session use `ao preview` instead.\n\n" +
-			"Run `ao render --check <file>` first: the Orchestrator desktop app returns a\n" +
+			"only: in a terminal session use `delegient preview` instead.\n\n" +
+			"Run `delegient render --check <file>` first: the Orchestrator desktop app returns a\n" +
 			"screenshot, the page's content height, and its console messages.",
-		Example: `  ao render --check "$TMPDIR/turns-by-day.html" --width 390
-  ao render "$TMPDIR/turns-by-day.html" --title "Turns by day" --height 420`,
+		Example: `  delegient render --check "$TMPDIR/turns-by-day.html" --width 390
+  delegient render "$TMPDIR/turns-by-day.html" --title "Turns by day" --height 420`,
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			if check {
@@ -71,7 +71,7 @@ func newRenderCommand(ctx *commandContext) *cobra.Command {
 func renderSessionID() (string, error) {
 	sessionID := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
 	if sessionID == "" {
-		return "", usageError{errors.New("ao render must run inside an Orchestrator chat session (DELEGIENT_SESSION_ID is not set)")}
+		return "", usageError{errors.New("delegient render must run inside an Orchestrator chat session (DELEGIENT_SESSION_ID is not set)")}
 	}
 	return sessionID, nil
 }
@@ -82,7 +82,7 @@ func readRenderFile(file string) (string, error) {
 		return "", usageError{fmt.Errorf("read %s: %w", file, err)}
 	}
 	if info.Size() > mcpserver.MaxRenderFileBytes {
-		return "", usageError{fmt.Errorf("%s is %d bytes; ao render accepts at most %d", file, info.Size(), mcpserver.MaxRenderFileBytes)}
+		return "", usageError{fmt.Errorf("%s is %d bytes; delegient render accepts at most %d", file, info.Size(), mcpserver.MaxRenderFileBytes)}
 	}
 	html, err := os.ReadFile(file)
 	if err != nil {
@@ -120,7 +120,7 @@ func (c *commandContext) publishRender(cmd *cobra.Command, file, title string, h
 }
 
 // postRender inlines a page's local images and shows it in the session's
-// thread. ao render and the html_render MCP tool both publish through it.
+// thread. delegient render and the html_render MCP tool both publish through it.
 func (c *commandContext) postRender(ctx context.Context, sessionID, html, title string, height int, artifact bool) (mcpserver.RenderResponse, error) {
 	var resp mcpserver.RenderResponse
 	html, missing, err := mcpserver.InlineLocalImages(html)
@@ -181,7 +181,7 @@ func (c *commandContext) checkRender(cmd *cobra.Command, file string, width int,
 		}
 	}
 	// Image paths and console text come from the page and from any script it
-	// loads, so they are marked as untrusted the way `ao browser console` marks them.
+	// loads, so they are marked as untrusted the way `delegient browser console` marks them.
 	lines := make([]string, 0, len(resp.ConsoleMessages)+1)
 	if len(missing) > 0 {
 		lines = append(lines, "missing images: "+strings.Join(missing, ", "))
@@ -197,7 +197,7 @@ func (c *commandContext) checkRender(cmd *cobra.Command, file string, width int,
 }
 
 // writeRenderCheckScreenshot writes the check's PNG to target and returns its
-// absolute path. Unlike `ao browser screenshot`, it replaces an earlier file at
+// absolute path. Unlike `delegient browser screenshot`, it replaces an earlier file at
 // target, so the check, fix, check-again loop can reuse one --out path. Only a
 // regular file is replaced, never a symlink or a directory, and the new file
 // lands with one rename.

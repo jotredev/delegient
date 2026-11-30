@@ -26,7 +26,7 @@ import (
 //     flag position (and abbreviated), so a prefix allow rule would admit
 //     writes. Claude Code's own read-only check approves the plain reads in
 //     default mode and prompts on --output, which AO then denies.
-//   - `ao review submit`: a prefix rule would admit any --session and any
+//   - `delegient review submit`: a prefix rule would admit any --session and any
 //     --reviews file, skipping the worker-session pin the matcher enforces.
 //   - `gh api --method POST .../reviews`: a blanket Bash(gh:*) rule would admit
 //     merges, closes, and arbitrary API mutations that a prefix deny list
@@ -72,7 +72,7 @@ const reviewerSubmitJSONLiteral = `'[^']*(?:(?:'\\''|'"'"')[^']*)*'`
 
 // Both transports accept only the same two downstream commands.
 const reviewerSubmitCommand = `(?:` + ports.ReviewPostCommandPattern +
-	`|ao review submit --session (?P<session>[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*) ` + ports.ReviewRunArgsPattern + `)`
+	`|delegient review submit --session (?P<session>[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*) ` + ports.ReviewRunArgsPattern + `)`
 
 var reviewerSubmitPipe = regexp.MustCompile(`^printf '%s' ` + reviewerSubmitJSONLiteral + ` \| ` + reviewerSubmitCommand + `$`)
 var reviewerSubmitHeredoc = regexp.MustCompile(`^` + reviewerSubmitCommand + ` <<'` + ports.ReviewSubmitHeredocDelimiter + `'\n(?P<body>(?s:.*\n)?)` + ports.ReviewSubmitHeredocDelimiter + `\n?$`)

@@ -821,7 +821,7 @@ func TestManager_AddFillsMissingRoleAgentsFromPreferredAgent(t *testing.T) {
 	t.Cleanup(func() { _ = store.Close() })
 	m := project.NewWithDeps(project.Deps{Store: store, PreferredAgent: func(context.Context) domain.AgentHarness { return domain.HarnessCodex }})
 
-	// `ao project add --worker-agent claude-code` names only the worker.
+	// `delegient project add --worker-agent claude-code` names only the worker.
 	cfg := domain.ProjectConfig{Worker: domain.RoleOverride{Harness: domain.HarnessClaudeCode}}
 	proj, err := m.Add(ctx, project.AddInput{Path: gitRepo(t), ProjectID: ptr("partial"), Config: &cfg})
 	if err != nil {

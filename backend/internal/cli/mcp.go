@@ -6,7 +6,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/mcpserver"
 )
 
-// `ao mcp` serves mcpserver's tools for an install without the ao-mcp
+// `delegient mcp` serves mcpserver's tools for an install without the delegient-mcp
 // executable.
 func newMCPCommand(_ *commandContext) *cobra.Command {
 	return &cobra.Command{

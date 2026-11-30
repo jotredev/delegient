@@ -49,7 +49,7 @@ type accountHostDirectory struct {
 
 // errTunnelNotReady means the wait ran out before the daemon reported an
 // address; the tunnel may still come up.
-var errTunnelNotReady = errors.New("the tunnel address is not ready; run `ao remote-host status`")
+var errTunnelNotReady = errors.New("the tunnel address is not ready; run `delegient remote-host status`")
 
 type workOSDeviceAuthorization struct {
 	DeviceCode              string `json:"device_code"`
@@ -127,7 +127,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 		}
 	}
 	if status.Password == "" || status.HostID == "" {
-		return errors.New("remote access did not start; run `ao remote-host status`")
+		return errors.New("remote access did not start; run `delegient remote-host status`")
 	}
 	// The account's devices reach the machine through its tunnel; this starts
 	// one on a listener that was LAN-only, as `enable --tunnel` does.
@@ -192,7 +192,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 		err = cloudJSON(ctx, putClient, http.MethodPut, put, session.AccessToken, registration, nil)
 	}
 	if err != nil {
-		return fmt.Errorf("add this machine to your Orchestrator account: %w; run `ao remote-host link` again", err)
+		return fmt.Errorf("add this machine to your Orchestrator account: %w; run `delegient remote-host link` again", err)
 	}
 	message := fmt.Sprintf("Linked %q to %s.\n", label, session.User.Email)
 	if listedToken == issued.Token && listedLabel == label {
@@ -209,7 +209,7 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 	}
 	address, err := c.waitForTunnelAddress(ctx, directory.FixedAddresses && registration["url"] == "")
 	if errors.Is(err, errTunnelNotReady) {
-		_, err = fmt.Fprintln(out, "The address is not ready yet; run `ao remote-host status` in a minute.")
+		_, err = fmt.Fprintln(out, "The address is not ready yet; run `delegient remote-host status` in a minute.")
 		return err
 	}
 	if err != nil {
@@ -252,7 +252,7 @@ func (c *commandContext) waitForTunnelAddress(ctx context.Context, fixed bool) (
 			}
 		}
 		if !status.Tunnel.Supported && !status.Tunnel.Installing {
-			return "", errors.New("tunnel unavailable: install cloudflared, then rerun `ao remote-host link`")
+			return "", errors.New("tunnel unavailable: install cloudflared, then rerun `delegient remote-host link`")
 		}
 		if !c.deps.Now().Before(deadline) {
 			return "", errTunnelNotReady
@@ -322,14 +322,14 @@ func (c *commandContext) signInWithDeviceCode(ctx context.Context, out io.Writer
 		case session.Error == "access_denied":
 			return workOSDeviceSession{}, errors.New("sign-in was declined")
 		case session.Error == "expired_token":
-			return workOSDeviceSession{}, errors.New("the sign-in link expired; run `ao remote-host link` again")
+			return workOSDeviceSession{}, errors.New("the sign-in link expired; run `delegient remote-host link` again")
 		case err != nil && session.Error == "":
 			// A dropped connection is retried until the code expires.
 		default:
 			return workOSDeviceSession{}, fmt.Errorf("sign-in failed: %s", session.Error)
 		}
 		if !c.deps.Now().Before(expires) {
-			return workOSDeviceSession{}, errors.New("the sign-in link expired; run `ao remote-host link` again")
+			return workOSDeviceSession{}, errors.New("the sign-in link expired; run `delegient remote-host link` again")
 		}
 	}
 }

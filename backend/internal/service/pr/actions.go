@@ -32,7 +32,7 @@ type MergeRequest struct {
 	Method string
 	// AllowNoChecks lets a PR that nothing checks merge, once the provider
 	// confirms nothing has started checking its head for a while. The PR view
-	// asks for it; the CLI doesn't, so `ao pr merge` still waits for checks.
+	// asks for it; the CLI doesn't, so `delegient pr merge` still waits for checks.
 	AllowNoChecks bool
 }
 

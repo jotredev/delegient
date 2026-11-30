@@ -24,7 +24,7 @@ const (
 //go:embed assets/ao-activity.ts
 var v2PluginSource string
 
-// GetAgentHooks installs the v2 activity plugin and shared using-ao skill. The
+// GetAgentHooks installs the v2 activity plugin and shared using-delegient skill. The
 // v1 and v2 plugins cannot safely load together, so a marker-verified v1 plugin
 // is removed before the v2 artifact is written. Foreign files are never removed.
 func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig) error {
@@ -64,7 +64,7 @@ func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfi
 }
 
 // UninstallHooks removes only marker-verified v2 artifacts and the shared
-// marker-verified using-ao skill.
+// marker-verified using-delegient skill.
 func (p *Plugin) UninstallHooks(ctx context.Context, workspacePath string) error {
 	if err := ctx.Err(); err != nil {
 		return err

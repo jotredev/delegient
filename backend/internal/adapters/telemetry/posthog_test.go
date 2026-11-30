@@ -421,7 +421,7 @@ func TestPostHogSinkSanitizesAppActivePayload(t *testing.T) {
 		Payload: map[string]any{
 			"channel":      "cli",
 			"command":      "spawn",
-			"command_path": "ao spawn",
+			"command_path": "delegient spawn",
 			"ip":           "203.0.113.10",
 			"country":      "US",
 			"city":         "San Francisco",
@@ -448,7 +448,7 @@ func TestPostHogSinkSanitizesAppActivePayload(t *testing.T) {
 		if props["telemetry_schema_version"] != float64(3) {
 			t.Fatalf("telemetry_schema_version = %#v, want 3", props["telemetry_schema_version"])
 		}
-		if props["channel"] != "cli" || props["command"] != "spawn" || props["command_path"] != "ao spawn" {
+		if props["channel"] != "cli" || props["command"] != "spawn" || props["command_path"] != "delegient spawn" {
 			t.Fatalf("sanitized properties = %#v, want active CLI metadata", props)
 		}
 		for _, key := range []string{"ip", "country", "city", "latitude", "longitude"} {

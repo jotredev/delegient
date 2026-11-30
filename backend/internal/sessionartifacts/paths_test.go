@@ -83,16 +83,16 @@ func TestRelUnderIgnoresLetterCaseOnlyWhereTheFileSystemDoes(t *testing.T) {
 func TestWindowsDrivePath(t *testing.T) {
 	for in, want := range map[string]string{
 		"/c/Users/Jane/.delegient/data/artifacts/ao-1/report.html": "C:/Users/Jane/.delegient/data/artifacts/ao-1/report.html",
-		"/mnt/d/work/report.html":                           "D:/work/report.html",
-		"/cygdrive/c/Users/Jane/report.html":                "C:/Users/Jane/report.html",
-		`\c\Users\Jane\report.html`:                         "C:/Users/Jane/report.html",
-		"/c":                                                "C:/",
-		"C:/Users/Jane/report.html":                         "C:/Users/Jane/report.html",
-		"report.html":                                       "report.html",
-		"/mnt":                                              "/mnt",
-		"/mnt/data/report.html":                             "/mnt/data/report.html",
-		"/usr/report.html":                                  "/usr/report.html",
-		`\\server\share\report.html`:                        `\\server\share\report.html`,
+		"/mnt/d/work/report.html":                                  "D:/work/report.html",
+		"/cygdrive/c/Users/Jane/report.html":                       "C:/Users/Jane/report.html",
+		`\c\Users\Jane\report.html`:                                "C:/Users/Jane/report.html",
+		"/c":                                                       "C:/",
+		"C:/Users/Jane/report.html":                                "C:/Users/Jane/report.html",
+		"report.html":                                              "report.html",
+		"/mnt":                                                     "/mnt",
+		"/mnt/data/report.html":                                    "/mnt/data/report.html",
+		"/usr/report.html":                                         "/usr/report.html",
+		`\\server\share\report.html`:                               `\\server\share\report.html`,
 		"/Users/jane/.delegient/data/artifacts/ao-1/subdir/report.html": "/Users/jane/.delegient/data/artifacts/ao-1/subdir/report.html",
 	} {
 		if got := WindowsDrivePath(in); got != want {

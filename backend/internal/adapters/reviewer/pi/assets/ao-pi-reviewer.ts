@@ -193,7 +193,7 @@ export default function (pi: ExtensionAPI) {
 				dir = await mkdtemp(join(promptRoot, "ao-submit-"));
 				const input = join(dir, "reviews.json");
 				await writeFile(input, JSON.stringify({ reviews: params.reviews }), { mode: 0o600 });
-				return await run(pi, "ao", ["review", "submit", "--session", workerSession, "--reviews", input], signal);
+				return await run(pi, "delegient", ["review", "submit", "--session", workerSession, "--reviews", input], signal);
 			} catch (error) { return result(String(error), true); }
 			finally { if (dir) await rm(dir, { recursive: true, force: true }); }
 		},

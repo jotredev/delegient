@@ -1,7 +1,7 @@
 package cli
 
-// dto_drift_e2e_test.go is the DTO-drift guard for the `ao spawn` and
-// `ao project add` commands. The CLI defines its OWN request structs
+// dto_drift_e2e_test.go is the DTO-drift guard for the `delegient spawn` and
+// `delegient project add` commands. The CLI defines its OWN request structs
 // (spawnRequest in spawn.go, addProjectRequest in project.go) that are separate
 // copies of the daemon's canonical request DTOs (controllers.SpawnSessionRequest
 // and project.AddInput). Nothing else verifies the two sides agree on JSON field

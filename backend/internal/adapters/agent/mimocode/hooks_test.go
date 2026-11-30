@@ -27,8 +27,8 @@ func TestGetAgentHooksInstallsOwnedHookAgentAndSkill(t *testing.T) {
 	for path, markers := range map[string][]string{
 		mimoHookPath(workspace):            {mimoHookSentinel, `"mimo-code"`, `"permission.ask"`, `case "question.asked":`, `case "session.created":`},
 		mimoAgentPath(workspace, "sess/1"): {mimoAgentSentinel, "mode: primary", "edit: allow", "Follow AO instructions."},
-		filepath.Join(workspace, ".mimocode", "skills", "using-ao", "SKILL.md"):   {"using-ao"},
-		filepath.Join(workspace, ".mimocode", "skills", "bug-triage", "SKILL.md"): {"bug-triage"},
+		filepath.Join(workspace, ".mimocode", "skills", "using-delegient", "SKILL.md"): {"using-delegient"},
+		filepath.Join(workspace, ".mimocode", "skills", "bug-triage", "SKILL.md"):      {"bug-triage"},
 	} {
 		data, err := os.ReadFile(path)
 		if err != nil {

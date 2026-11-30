@@ -47,11 +47,11 @@ try {
   }
   const events={SessionStart:'session-start',UserPromptSubmit:'user-prompt-submit',PermissionRequest:'permission-blocked',PreToolUse:'pre-tool-use',PostToolUse:'post-tool-use',PostToolUseFailure:'post-tool-use-failure',Stop:'stop'};
   if (!events[event]) process.exit(0);
-  // Activity delivery is best effort: ao hooks also exits 0 on rejected posts.
+  // Activity delivery is best effort: delegient hooks also exits 0 on rejected posts.
   // Its result cannot verify the runtime generation or gate native input.
   const reportActivity=()=>{
     try {
-      spawnSync('ao',['hooks','minimax-code',events[event]],{input:JSON.stringify({...payload,launch_id:launchID}),env:hookEnv,stdio:['pipe','ignore','ignore'],timeout:8000});
+      spawnSync('delegient',['hooks','minimax-code',events[event]],{input:JSON.stringify({...payload,launch_id:launchID}),env:hookEnv,stdio:['pipe','ignore','ignore'],timeout:8000});
     } catch {
       // Reporting failures must not block native prompt submission.
     }

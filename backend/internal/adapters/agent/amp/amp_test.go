@@ -319,7 +319,7 @@ func TestAmpPluginReportsCurrentActiveThreadAndInjectsPrompt(t *testing.T) {
 	}
 
 	capturePath := filepath.Join(fixtureDir, "calls.jsonl")
-	if err := os.WriteFile(filepath.Join(fixtureDir, "ao"), []byte(`#!/usr/bin/env node
+	if err := os.WriteFile(filepath.Join(fixtureDir, "delegient"), []byte(`#!/usr/bin/env node
 const fs = require("node:fs");
 let input = "";
 process.stdin.setEncoding("utf8");
@@ -370,7 +370,7 @@ if (injected?.message?.content !== "AO standing instructions" || injected?.messa
 	}
 
 	cmd := exec.CommandContext(context.Background(), node, harnessPath, modulePath)
-	cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "DELEGIENT_BIN="+filepath.Join(fixtureDir, "ao"), "DELEGIENT_TEST_CAPTURE="+capturePath)
+	cmd.Env = append(os.Environ(), "PATH="+fixtureDir+string(os.PathListSeparator)+os.Getenv("PATH"), "DELEGIENT_BIN="+filepath.Join(fixtureDir, "delegient"), "DELEGIENT_TEST_CAPTURE="+capturePath)
 	output, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("Amp plugin harness failed: %v\n%s", err, output)

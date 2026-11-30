@@ -10,7 +10,7 @@ import (
 )
 
 // TestParseSessionSearchQuery covers the one parser the palette, the Search
-// page, and `ao search` all use. Each case names the syntax a person types.
+// page, and `delegient search` all use. Each case names the syntax a person types.
 // The exact tier's expression holds each ranked word as typed, so a document
 // with the word itself can outrank one that matches only its stem or a longer
 // word. It is empty for an explicit OR, where it would only cost a second
@@ -498,11 +498,11 @@ func TestSessionSearchSplitIdentifiersIsBounded(t *testing.T) {
 }
 
 func TestSessionSearchResumeCommand(t *testing.T) {
-	if got := domain.SessionSearchResumeCommand("proj-1", "hibernated"); got != "ao session resume-agent proj-1" {
+	if got := domain.SessionSearchResumeCommand("proj-1", "hibernated"); got != "delegient session resume-agent proj-1" {
 		t.Fatalf("resume command = %q", got)
 	}
 	// resume-agent refuses a terminated session; restore brings it back.
-	if got := domain.SessionSearchResumeCommand("proj-1", "terminated"); got != "ao session restore proj-1" {
+	if got := domain.SessionSearchResumeCommand("proj-1", "terminated"); got != "delegient session restore proj-1" {
 		t.Fatalf("terminated resume command = %q", got)
 	}
 	if got := domain.SessionSearchResumeCommand("", ""); got != "" {

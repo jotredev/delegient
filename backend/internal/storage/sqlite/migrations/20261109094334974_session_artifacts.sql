@@ -3,7 +3,7 @@
 -- One row per file or bundle directory AO tracks in a session's artifact
 -- directory. id is the artifact's identity and never changes: a rename moves
 -- the row to the new path, so the artifact keeps its registration, version
--- history and share link. registered_at is when ao artifact add registered it
+-- history and share link. registered_at is when delegient artifact add registered it
 -- as a deliverable, NULL for a file it did not register. A registered row, or
 -- one with version history, outlives its file, and a file written again at the
 -- path is the same artifact; any other row goes with its file.

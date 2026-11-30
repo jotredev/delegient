@@ -185,7 +185,7 @@ func TestRemoteHostCLITunnelExistingListenerKeepsPassword(t *testing.T) {
 	// one in progress is reported as on its way.
 	for installing, want := range map[bool]string{
 		true:  "Tunnel: downloading cloudflared",
-		false: "Tunnel unavailable: install cloudflared, then rerun `ao remote-host enable --tunnel`",
+		false: "Tunnel unavailable: install cloudflared, then rerun `delegient remote-host enable --tunnel`",
 	} {
 		t.Run(fmt.Sprint(installing), func(t *testing.T) {
 			cfg := setConfigEnv(t)
@@ -282,7 +282,7 @@ func TestRemoteHostCLIRejectsArgsAndPreservesDaemonError(t *testing.T) {
 func TestRemoteHostCLIHeadlessStartupHint(t *testing.T) {
 	setConfigEnv(t)
 	_, _, err := executeCLI(t, Deps{}, "remote-host", "enable")
-	if err == nil || !strings.Contains(err.Error(), "ao daemon") {
+	if err == nil || !strings.Contains(err.Error(), "delegient daemon") {
 		t.Fatalf("missing daemon error = %v, want headless startup hint", err)
 	}
 }
@@ -315,7 +315,7 @@ func TestRemoteHostCLISaysARefusedLinkMayNotBeListed(t *testing.T) {
 	writeRunFileFor(t, cfg, srv)
 	out, _, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "remote-host", "status")
 	if err != nil || strings.Contains(out, "devices list this machine") ||
-		!strings.Contains(out, "Orchestrator Cloud refuses this machine's account link") || !strings.Contains(out, "ao remote-host link") {
+		!strings.Contains(out, "Orchestrator Cloud refuses this machine's account link") || !strings.Contains(out, "delegient remote-host link") {
 		t.Fatalf("refused link status = %q, %v", out, err)
 	}
 }

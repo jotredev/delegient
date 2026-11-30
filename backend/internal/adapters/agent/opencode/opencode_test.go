@@ -669,7 +669,7 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	if !strings.Contains(body, opencodePluginSentinel) {
 		t.Fatalf("installed plugin missing AO sentinel:\n%s", body)
 	}
-	// Every normalized activity event must be wired via `ao hooks opencode <event>`.
+	// Every normalized activity event must be wired via `delegient hooks opencode <event>`.
 	for _, event := range opencodeManagedEvents {
 		want := opencodeHookCommandPrefix + event
 		if !strings.Contains(body, want) {
@@ -704,7 +704,7 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	}
 	// With several dialogs open, the first reply must NOT resolve the block:
 	// the plugin tracks open asks by request id and reports only once none
-	// remain, or the first `ao send` types into the still-open dialog.
+	// remain, or the first `delegient send` types into the still-open dialog.
 	for _, marker := range []string{"openAsks", "askID"} {
 		if !strings.Contains(body, marker) {
 			t.Fatalf("installed plugin does not track open permission asks (%q missing):\n%s", marker, body)
@@ -728,7 +728,7 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	if !strings.Contains(body, "launch_id:") {
 		t.Fatalf("installed plugin missing launch_id in hook payload:\n%s", body)
 	}
-	if !strings.Contains(body, `Bun.which("ao")`) {
+	if !strings.Contains(body, `Bun.which("delegient")`) {
 		t.Fatalf("installed plugin does not resolve ao portably:\n%s", body)
 	}
 	if strings.Contains(body, `return ["sh", "-c"`) {
@@ -743,7 +743,7 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 	if strings.Contains(body, `"session.idle"`) {
 		t.Fatalf("plugin subscribes to deprecated session.idle; use session.status(idle):\n%s", body)
 	}
-	// A hung `ao hooks` call must not block opencode forever, so each spawn is
+	// A hung `delegient hooks` call must not block opencode forever, so each spawn is
 	// time-boxed (parity with the claude/codex 30s hook timeout).
 	if !strings.Contains(body, "timeout:") {
 		t.Fatalf("plugin spawn has no timeout; a hung hook would block opencode:\n%s", body)
@@ -758,20 +758,20 @@ func TestGetAgentHooksInstallsPlugin(t *testing.T) {
 		t.Fatalf("user plugin modified by install: %q", got)
 	}
 
-	// using-ao must land where opencode's skill tool discovers project skills.
+	// using-delegient must land where opencode's skill tool discovers project skills.
 	skillMD := filepath.Join(opencodeSkillDir(workspace), "SKILL.md")
 	skillBody, err := os.ReadFile(skillMD)
 	if err != nil {
-		t.Fatalf("using-ao SKILL.md missing after install: %v", err)
+		t.Fatalf("using-delegient SKILL.md missing after install: %v", err)
 	}
-	if !strings.Contains(string(skillBody), "name: using-ao") {
-		t.Fatalf("installed skill missing using-ao frontmatter:\n%s", skillBody)
+	if !strings.Contains(string(skillBody), "name: using-delegient") {
+		t.Fatalf("installed skill missing using-delegient frontmatter:\n%s", skillBody)
 	}
 	if managed, err := isAOManagedSkill(workspace); err != nil || !managed {
 		t.Fatalf("isAOManagedSkill after install = (%v, %v), want (true, nil)", managed, err)
 	}
 	if _, err := os.Stat(filepath.Join(opencodeSkillDir(workspace), "commands", "spawn.md")); err != nil {
-		t.Fatalf("using-ao commands/spawn.md missing after install: %v", err)
+		t.Fatalf("using-delegient commands/spawn.md missing after install: %v", err)
 	}
 }
 
@@ -874,7 +874,7 @@ func TestUninstallHooksRemovesPlugin(t *testing.T) {
 		t.Fatalf("AO plugin still present after uninstall: err=%v", err)
 	}
 	if _, err := os.Stat(opencodeSkillDir(workspace)); !os.IsNotExist(err) {
-		t.Fatalf("AO using-ao skill still present after uninstall: err=%v", err)
+		t.Fatalf("AO using-delegient skill still present after uninstall: err=%v", err)
 	}
 	if _, err := os.Stat(bugTriage); !os.IsNotExist(err) {
 		t.Fatalf("AO bug-triage skill still present after uninstall: err=%v", err)
@@ -1003,7 +1003,7 @@ func TestGetAgentHooksRefusesToClobberForeignSkill(t *testing.T) {
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	foreignSkill := []byte("---\nname: using-ao\ndescription: user owned\n---\n# mine\n")
+	foreignSkill := []byte("---\nname: using-delegient\ndescription: user owned\n---\n# mine\n")
 	foreignPath := filepath.Join(skillDir, "SKILL.md")
 	if err := os.WriteFile(foreignPath, foreignSkill, 0o644); err != nil {
 		t.Fatal(err)
@@ -1031,7 +1031,7 @@ func TestUninstallHooksLeavesForeignSkill(t *testing.T) {
 	if err := os.MkdirAll(skillDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	foreignSkill := []byte("---\nname: using-ao\ndescription: user owned\n---\n# mine\n")
+	foreignSkill := []byte("---\nname: using-delegient\ndescription: user owned\n---\n# mine\n")
 	foreignPath := filepath.Join(skillDir, "SKILL.md")
 	if err := os.WriteFile(foreignPath, foreignSkill, 0o644); err != nil {
 		t.Fatal(err)

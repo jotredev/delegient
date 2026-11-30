@@ -209,8 +209,8 @@ func TestRenderRouteServesTheStoredSourceAsPlainText(t *testing.T) {
 	}
 }
 
-// A terminal session has no chat thread; the agent is pointed at ao preview instead.
-const renderNeedsChatMessage = "ao render works only in chat sessions; in a terminal session, open the file with ao preview <file>"
+// A terminal session has no chat thread; the agent is pointed at delegient preview instead.
+const renderNeedsChatMessage = "delegient render works only in chat sessions; in a terminal session, open the file with delegient preview <file>"
 
 func TestPublishRenderRouteMapsOutcomes(t *testing.T) {
 	cases := []struct {

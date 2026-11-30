@@ -77,7 +77,7 @@ func TestServeStartsDetachedDaemonAndWaitsForReady(t *testing.T) {
 	port := serverPort(t, srv.URL)
 	var got processStartConfig
 	out, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		StartDetached: func(c processStartConfig) (startedProcess, error) {
 			got = c
@@ -91,8 +91,8 @@ func TestServeStartsDetachedDaemonAndWaitsForReady(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Path != "/opt/ao/bin/ao" || strings.Join(got.Args, " ") != "daemon" {
-		t.Fatalf("started %q %v, want the hidden `ao daemon`", got.Path, got.Args)
+	if got.Path != "/opt/ao/bin/delegient" || strings.Join(got.Args, " ") != "daemon" {
+		t.Fatalf("started %q %v, want the hidden `delegient daemon`", got.Path, got.Args)
 	}
 	env := envMap(got.Env)
 	if _, ok := env["DELEGIENT_OWNER"]; ok {
@@ -115,7 +115,7 @@ func TestServeReportsDaemonThatExitsEarly(t *testing.T) {
 	exited := make(chan error, 1)
 	exited <- errors.New("exit status 1")
 	_, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(int) bool { return false },
 		StartDetached: func(processStartConfig) (startedProcess, error) {
 			return startedProcess{PID: 9, Exited: exited}, nil
@@ -133,7 +133,7 @@ func TestServeTimesOutWaitingForReady(t *testing.T) {
 	setConfigEnv(t)
 	now := time.Unix(0, 0)
 	_, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(int) bool { return false },
 		Now:          func() time.Time { return now },
 		Sleep:        func(d time.Duration) { now = now.Add(d) },
@@ -217,7 +217,7 @@ func TestTelemetryOptedOutReadsAppMarker(t *testing.T) {
 	}
 }
 
-// The desktop app and `ao serve` must export to the same PostHog project.
+// The desktop app and `delegient serve` must export to the same PostHog project.
 func TestServePostHogKeyMatchesDesktopApp(t *testing.T) {
 	src, err := os.ReadFile(filepath.Join("..", "..", "..", "frontend", "src", "shared", "posthog-config.ts"))
 	if err != nil {
@@ -228,12 +228,12 @@ func TestServePostHogKeyMatchesDesktopApp(t *testing.T) {
 	}
 }
 
-// A login-time service start is bootstrapping, not usage, like `ao start`.
+// A login-time service start is bootstrapping, not usage, like `delegient start`.
 func TestServeDoesNotEmitCLIInvocation(t *testing.T) {
 	for _, cmd := range NewRootCommand(Deps{}).Commands() {
 		if cmd.Name() == "serve" {
 			if shouldEmitCLIInvocation(cmd) {
-				t.Fatal("ao serve emits cli-invoked")
+				t.Fatal("delegient serve emits cli-invoked")
 			}
 			return
 		}
@@ -288,7 +288,7 @@ func TestServeReusesDaemonOfSameDataDir(t *testing.T) {
 	}
 }
 
-// foregroundHarness drives `ao serve --foreground` against a fake daemon whose
+// foregroundHarness drives `delegient serve --foreground` against a fake daemon whose
 // fate is decided after a few watch ticks.
 type foregroundHarness struct {
 	t       *testing.T
@@ -526,7 +526,7 @@ func TestServeForegroundRestartsWhenReplacementCrashes(t *testing.T) {
 	}
 }
 
-// `ao setup` and the installer call `ao serve --background`; it is the default.
+// `delegient setup` and the installer call `delegient serve --background`; it is the default.
 func TestServeAcceptsBackgroundFlag(t *testing.T) {
 	cfg := setConfigEnv(t)
 	srv := fakeServeDaemon(t, 4242)
@@ -564,7 +564,7 @@ func TestApplyProcessEnvRemovesInheritedOwner(t *testing.T) {
 	}
 }
 
-// An `ao stop` that is still shutting the daemon down while the service's
+// An `delegient stop` that is still shutting the daemon down while the service's
 // serve starts must stick: serve exits 0 instead of starting its own daemon.
 func TestServeForegroundHonoursStopDuringStartup(t *testing.T) {
 	h := newForegroundHarness(t)
@@ -631,7 +631,7 @@ func TestServeForegroundCreatesMarkerDirOnFreshHome(t *testing.T) {
 	}
 }
 
-// An agent's `ao serve` must not hand its own session and agent variables to
+// An agent's `delegient serve` must not hand its own session and agent variables to
 // the daemon, which passes its environment to every session it spawns.
 func TestServeEnvScrubsCallerSession(t *testing.T) {
 	base := []string{
@@ -695,7 +695,7 @@ func TestServePortFlagOverridesInvalidEnvPort(t *testing.T) {
 	}
 }
 
-// A daemon seen ready at startup that then stops cleanly is an `ao stop`:
+// A daemon seen ready at startup that then stops cleanly is an `delegient stop`:
 // serve must not start one in its place.
 func TestServeForegroundReadyThenStoppedDuringStartup(t *testing.T) {
 	h := newForegroundHarness(t)
@@ -710,7 +710,7 @@ func TestServeForegroundReadyThenStoppedDuringStartup(t *testing.T) {
 			if checks == 1 {
 				return true // settleStartup: ready
 			}
-			_ = runfile.Remove(h.cfg.runFile) // `ao stop` lands before the next look
+			_ = runfile.Remove(h.cfg.runFile) // `delegient stop` lands before the next look
 			return false
 		},
 		PIDMayBeHidden: func() bool { return false },
@@ -735,7 +735,7 @@ func TestServeAcceptsConcurrentWinnerAfterChildExit(t *testing.T) {
 	killCalled := false
 	start := time.Now()
 	out, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		StartDetached: func(processStartConfig) (startedProcess, error) {
 			// The winner is ready by the time the child's exit is seen.
@@ -807,7 +807,7 @@ func fakeBootingDaemon(t *testing.T, pid int) *httptest.Server {
 	return srv
 }
 
-// `ao stop` while the daemon a foreground serve waits on is still booting
+// `delegient stop` while the daemon a foreground serve waits on is still booting
 // sticks: serve exits 0 (or non-zero for the app's own daemon) instead of
 // timing out into a restart.
 func TestServeForegroundStopWhileDaemonBoots(t *testing.T) {
@@ -876,7 +876,7 @@ func TestServeForegroundStopRightAfterBootingObservation(t *testing.T) {
 			if checks <= 2 { // settleStartup and existingDaemon: booting
 				return true
 			}
-			_ = runfile.Remove(h.cfg.runFile) // `ao stop` before the first poll
+			_ = runfile.Remove(h.cfg.runFile) // `delegient stop` before the first poll
 			return false
 		},
 		PIDMayBeHidden: func() bool { return false },
@@ -911,7 +911,7 @@ func TestServeKillsLosingChildAfterConcurrentWin(t *testing.T) {
 	exited := make(chan error, 1)
 	killed := false
 	out, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		StartDetached: func(processStartConfig) (startedProcess, error) {
 			if err := runfile.Write(cfg.runFile, runfile.Info{PID: 5151, Port: serverPort(t, srv.URL), StartedAt: time.Unix(100, 0).UTC()}); err != nil {
@@ -941,7 +941,7 @@ func TestServeWarnsWhenRequestedPortIsTaken(t *testing.T) {
 	srv := fakeServeDaemon(t, 5151)
 	got := serverPort(t, srv.URL)
 	_, errOut, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		StartDetached: func(processStartConfig) (startedProcess, error) {
 			// The daemon fell back to another port and recorded it.
@@ -1012,7 +1012,7 @@ func TestServeTimeoutAppliesBeforeAcceptingReady(t *testing.T) {
 	srv := fakeServeDaemon(t, 5151)
 	now := time.Unix(1000, 0)
 	_, _, err := executeCLI(t, Deps{
-		Executable:   func() (string, error) { return "/opt/ao/bin/ao", nil },
+		Executable:   func() (string, error) { return "/opt/ao/bin/delegient", nil },
 		ProcessAlive: func(pid int) bool { return pid == 5151 },
 		Now:          func() time.Time { return now },
 		Sleep: func(d time.Duration) {

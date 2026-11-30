@@ -29,7 +29,7 @@ func (b Browser) ManifestPath() string {
 // Installer writes and removes Chrome-mode registration.
 type Installer struct {
 	Paths Paths
-	// Executable is the ao binary the host wrapper runs. The daemon pins
+	// Executable is the delegient binary the host wrapper runs. The daemon pins
 	// connecting hosts to this same file.
 	Executable string
 	// ExtensionSource is the bundled unpacked extension shipped with AO.

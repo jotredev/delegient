@@ -16,7 +16,7 @@ func legacyHandoffStore(t *testing.T) (*sqlite.Store, *sql.DB) {
 	t.Helper()
 	dir := t.TempDir()
 	s := sqlitetest.MustOpenAt(t, dir)
-	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dir, "ao.db"))+"?_pragma=foreign_keys(ON)")
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dir, "delegient.db"))+"?_pragma=foreign_keys(ON)")
 	if err != nil {
 		t.Fatal(err)
 	}

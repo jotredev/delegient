@@ -10,9 +10,9 @@
 //
 // The launch command is a small POSIX shell script that walks that fixed
 // timeline: it prints canned marker lines to its pane and calls
-// `ao hooks fake <event>` at each phase, exactly the way real agents report
+// `delegient hooks fake <event>` at each phase, exactly the way real agents report
 // activity through their native hooks. The daemon pins the session PATH to its
-// own binary and sets DELEGIENT_SESSION_ID/DELEGIENT_DATA_DIR, so the bare `ao` in the script
+// own binary and sets DELEGIENT_SESSION_ID/DELEGIENT_DATA_DIR, so the bare `delegient` in the script
 // reaches the daemon and its activity reports land against the spawning session.
 //
 // The terminal state is deterministic: the run ends on a `session-end` event
@@ -203,7 +203,7 @@ func phaseSleep() float64 {
 	return basePhaseSeconds / speedup
 }
 
-// timelineScript builds the POSIX shell script the fake runs. Each `ao hooks`
+// timelineScript builds the POSIX shell script the fake runs. Each `delegient hooks`
 // call takes its stdin from /dev/null (the hook reads a payload from stdin) and
 // swallows output, and is guarded with `|| true` so a missing/unreachable
 // daemon never fails the fake mid-timeline. The phases, in order, and the
@@ -227,7 +227,7 @@ func timelineScript(sleepSeconds float64) string {
 	phase := func(marker, event string, sleep bool) {
 		fmt.Fprintf(&b, "printf '%%s\\n' 'fake-agent: %s'\n", marker)
 		if event != "" {
-			fmt.Fprintf(&b, "ao hooks fake %s </dev/null >/dev/null 2>&1 || true\n", event)
+			fmt.Fprintf(&b, "delegient hooks fake %s </dev/null >/dev/null 2>&1 || true\n", event)
 		}
 		if sleep {
 			fmt.Fprintf(&b, "sleep %s\n", d)

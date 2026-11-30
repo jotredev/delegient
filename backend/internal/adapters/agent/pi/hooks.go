@@ -149,7 +149,7 @@ const AGENT_SETTLED_SUPPORTED = ` + strconv.FormatBool(settledSupported) + `;
 
 function callHookSync(hookName: string, payload: Record<string, unknown>) {
   try {
-    const result = spawnSync("ao", ["hooks", "pi", hookName], {
+    const result = spawnSync("delegient", ["hooks", "pi", hookName], {
       input: JSON.stringify(payload) + "\n",
       encoding: "utf8",
       stdio: ["pipe", "ignore", "pipe"],

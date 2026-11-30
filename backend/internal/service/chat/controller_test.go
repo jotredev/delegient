@@ -3901,7 +3901,7 @@ func TestApprovalIsStoredPendingWithProviderDecisions(t *testing.T) {
 		RequestID:      "0",
 		ActivityKind:   domain.ActivityKindCommand,
 		ActivityStatus: domain.ActivityStatusPending,
-		Summary:        "Run ao spawn",
+		Summary:        "Run delegient spawn",
 		Decisions: []ports.ChatDecisionOption{
 			{ID: "accept", Label: "Approve", Kind: ports.ChatDecisionAllowOnce},
 			{ID: "acceptWithExecpolicyAmendment", Label: "Approve and remember this command", Kind: ports.ChatDecisionAllowAlways},
@@ -5993,7 +5993,7 @@ func TestInitialPromptIsAttributedToTheUser(t *testing.T) {
 	}
 }
 
-// A relayed message is AO carrying someone else's words: `ao send`, or an
+// A relayed message is AO carrying someone else's words: `delegient send`, or an
 // orchestrator writing to a worker. It must be attributed to automation, not
 // passed off as something the user typed here — the timeline distinguishes the
 // two structurally, and a reader should never have to infer it from a prefix.

@@ -36,7 +36,7 @@ import (
 
 const (
 	// adapterID is the registry id and the value users pass to
-	// `ao spawn --agent`. It matches domain.HarnessKilocode.
+	// `delegient spawn --agent`. It matches domain.HarnessKilocode.
 	adapterID = "kilocode"
 )
 

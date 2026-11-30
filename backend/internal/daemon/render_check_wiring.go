@@ -16,7 +16,7 @@ type renderCheckBroker interface {
 
 // renderViaDesktop sends a render action ("__render-check" or
 // "__render-measure") to the desktop app. Both are internal to this wiring:
-// they are not in the service/browser allowlist, so `ao browser` cannot send
+// they are not in the service/browser allowlist, so `delegient browser` cannot send
 // them. No desktop app, or no window for it to load the page in, means the
 // action is unavailable rather than failed.
 func renderViaDesktop(broker renderCheckBroker, action string) func(context.Context, domain.SessionID, map[string]any) (any, error) {

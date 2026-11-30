@@ -55,12 +55,12 @@ func TestGetLaunchCommandIsScriptedTimeline(t *testing.T) {
 	// Events must appear in timeline order:
 	// active -> waiting_input -> active -> pr-push -> blocked -> done(exited).
 	wantOrder := []string{
-		"ao hooks fake session-start",
-		"ao hooks fake agent-needs-input",
-		"ao hooks fake user-prompt-submit",
-		"ao hooks fake pr-push",
-		"ao hooks fake permission-request",
-		"ao hooks fake session-end",
+		"delegient hooks fake session-start",
+		"delegient hooks fake agent-needs-input",
+		"delegient hooks fake user-prompt-submit",
+		"delegient hooks fake pr-push",
+		"delegient hooks fake permission-request",
+		"delegient hooks fake session-end",
 	}
 	last := 0
 	for _, want := range wantOrder {
@@ -294,14 +294,14 @@ func TestFullLifecycleSpawnToTermination(t *testing.T) {
 	// near-instant, never the ~12s it takes unspeeded.
 	t.Setenv(SpeedupEnv, "2000")
 
-	// Stub `ao` on PATH: the script calls `ao hooks fake <event>`; this shim
+	// Stub `ao` on PATH: the script calls `delegient hooks fake <event>`; this shim
 	// records <event> ($3) to a log so the test can read the ordered events the
 	// hooks actually fired. Its own stdout/stderr are redirected to /dev/null by
 	// the script, so it must persist through a file.
 	dir := t.TempDir()
 	hookLog := filepath.Join(dir, "events.log")
 	shim := "#!/bin/sh\nprintf '%s\\n' \"$3\" >> \"$DELEGIENT_HOOK_LOG\"\n"
-	if err := os.WriteFile(filepath.Join(dir, "ao"), []byte(shim), 0o755); err != nil { //nolint:gosec // test shim must be executable
+	if err := os.WriteFile(filepath.Join(dir, "delegient"), []byte(shim), 0o755); err != nil { //nolint:gosec // test shim must be executable
 		t.Fatal(err)
 	}
 

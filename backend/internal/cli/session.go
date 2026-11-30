@@ -472,7 +472,7 @@ func newSessionDeleteCommand(ctx *commandContext) *cobra.Command {
 		Short: "Permanently delete a terminated session",
 		Long: "Permanently delete a terminated session's record and its Orchestrator history (conversation, PR facts and attachments). " +
 			"Its artifact files are kept, view only, on the Artifacts page, the way the desktop app keeps them; pass --delete-artifacts to delete them too. " +
-			"The session must be terminated and its worktree cleaned up first (ao session cleanup, or --cleanup). Git branches, pull requests and agent account usage totals are kept.",
+			"The session must be terminated and its worktree cleaned up first (delegient session cleanup, or --cleanup). Git branches, pull requests and agent account usage totals are kept.",
 		Args: oneSessionIDArg,
 		RunE: func(cmd *cobra.Command, args []string) error {
 			id, err := normalizeSessionID(args[0])
@@ -506,16 +506,16 @@ func newSessionClaimPRCommand(ctx *commandContext) *cobra.Command {
 			"To take the PR over later, claim it again with --review=false, which turns CI and review-comment fixing back on. " +
 			"Review comments posted while fixing was off are not sent, so read them on the PR.",
 		Example: `  # From inside a worker session
-  ao session claim-pr 88
+  delegient session claim-pr 88
 
   # Target a session explicitly
-  ao session claim-pr mer-3 88
+  delegient session claim-pr mer-3 88
 
   # Review someone else's PR without the agent acting on its feedback
-  ao session claim-pr 88 --no-takeover --review
+  delegient session claim-pr 88 --no-takeover --review
 
   # Take that PR over
-  ao session claim-pr 88 --review=false`,
+  delegient session claim-pr 88 --review=false`,
 		Args: func(cmd *cobra.Command, args []string) error {
 			if err := cobra.RangeArgs(1, 2)(cmd, args); err != nil {
 				return usageError{err}
@@ -1327,7 +1327,7 @@ func writeSessionList(cmd *cobra.Command, sessions []sessionDTO, summaries map[s
 		}
 	}
 	if hiddenOrchestratorCount > 0 {
-		_, err := fmt.Fprintf(out, "%d orchestrator session%s hidden. Use --all or `ao orchestrator ls` to show.\n", hiddenOrchestratorCount, pluralS(hiddenOrchestratorCount))
+		_, err := fmt.Fprintf(out, "%d orchestrator session%s hidden. Use --all or `delegient orchestrator ls` to show.\n", hiddenOrchestratorCount, pluralS(hiddenOrchestratorCount))
 		return err
 	}
 	return nil

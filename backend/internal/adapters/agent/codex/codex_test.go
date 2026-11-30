@@ -186,7 +186,7 @@ func TestSessionHookFlagsRunTheAppImageLink(t *testing.T) {
 	if err := appendSessionHookFlags(&cmd); err != nil {
 		t.Fatal(err)
 	}
-	link := filepath.Join(dataDir, "runtime", "ao-current", "ao")
+	link := filepath.Join(dataDir, "runtime", "delegient-current", "delegient")
 	if len(cmd) < 2 || !strings.Contains(cmd[1], "'"+link+"' hooks codex session-start") {
 		t.Fatalf("hook flags = %q, want hooks to run %s", cmd, link)
 	}
@@ -766,12 +766,12 @@ func legacyHooksJSON() string {
     "Stop": [
       {"matcher": null, "hooks": [
         {"type": "command", "command": "custom stop hook", "timeout": 3},
-        {"type": "command", "command": "ao hooks codex stop", "timeout": 30}
+        {"type": "command", "command": "delegient hooks codex stop", "timeout": 30}
       ]}
     ],
     "UserPromptSubmit": [
       {"matcher": null, "hooks": [
-        {"type": "command", "command": "ao hooks codex user-prompt-submit", "timeout": 30}
+        {"type": "command", "command": "delegient hooks codex user-prompt-submit", "timeout": 30}
       ]}
     ]
   },

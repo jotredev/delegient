@@ -27,7 +27,7 @@ type SpawnConfig struct {
 	ClientRequestID   string
 	ClientRequestHash string
 	// ParentSessionID identifies the AO orchestrator that requested this worker
-	// through `ao spawn`. The daemon validates this reference and derives any
+	// through `delegient spawn`. The daemon validates this reference and derives any
 	// inherited settings itself; callers never supply an inherited policy.
 	ParentSessionID domain.SessionID
 	// CreatedBy names an unattended source the daemon cannot infer from the
@@ -100,7 +100,7 @@ type SpawnConfig struct {
 	// Async asks for a Chat spawn that answers as soon as the session row and
 	// its conversation exist, leaving the worktree and the agent controller to
 	// finish in the background. Only a caller with a UI to return to should set
-	// it: `ao spawn` and the tests rely on a returned session being fully live.
+	// it: `delegient spawn` and the tests rely on a returned session being fully live.
 	// Ignored for TUI mode. Orchestrator callers serialize project-scoped
 	// starts and reuse the published session while its controller is starting.
 	Async bool

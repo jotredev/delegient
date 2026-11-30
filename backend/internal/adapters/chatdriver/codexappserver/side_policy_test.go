@@ -14,7 +14,7 @@ func TestSideConversationsPreserveProviderToolDefaults(t *testing.T) {
 	for _, operation := range []string{"start", "fork", "resume"} {
 		t.Run(operation, func(t *testing.T) {
 			d, srv := newTestDriver(t)
-			servers := []ports.ChatMCPServerConfig{{Name: "ao", Type: "stdio", Command: "/usr/local/bin/ao", Args: []string{"mcp"}}}
+			servers := []ports.ChatMCPServerConfig{{Name: "delegient", Type: "stdio", Command: "/usr/local/bin/delegient", Args: []string{"mcp"}}}
 			cfg := ports.ChatStartConfig{WorkspacePath: t.TempDir(), Permissions: "auto", Effort: "high", SystemPrompt: "side standing instructions", ProviderScopeID: "side", ProviderIDsScoped: true, MCPServers: servers}
 			var conv ports.ChatConversation
 			var err error
@@ -42,7 +42,7 @@ func TestSideConversationsPreserveProviderToolDefaults(t *testing.T) {
 			}
 			// Every open path, including the fork, carries AO's tool server so a
 			// side has its tools from the first turn rather than after a restart.
-			if mcp, ok := config["mcp_servers"].(map[string]any); !ok || mcp["ao"] == nil {
+			if mcp, ok := config["mcp_servers"].(map[string]any); !ok || mcp["delegient"] == nil {
 				t.Fatalf("side %s has no ao tool server: %+v", operation, config)
 			}
 			if operation == "fork" && params["lastTurnId"] != "completed-A" {

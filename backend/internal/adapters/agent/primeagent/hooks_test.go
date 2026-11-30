@@ -114,7 +114,7 @@ func TestManagedExtensionMapsPrimeLifecycleEventsAndIgnoresHookFailures(t *testi
 		t.Fatal(err)
 	}
 	capturePath := filepath.Join(fixtureDir, "calls.jsonl")
-	writeExecutable(t, filepath.Join(fixtureDir, "ao"), `#!/usr/bin/env node
+	writeExecutable(t, filepath.Join(fixtureDir, "delegient"), `#!/usr/bin/env node
 const fs = require("node:fs");
 let input = "";
 process.stdin.setEncoding("utf8");

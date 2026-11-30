@@ -25,7 +25,7 @@ export default {
     function send(event, sessionID, payload) {
       return new Promise((resolve) => {
         try {
-          const child = spawn("ao", ["hooks", "opencode-v2", event], {
+          const child = spawn("delegient", ["hooks", "opencode-v2", event], {
             cwd: context.location.directory,
             env: { ...process.env, DELEGIENT_RUNTIME_LAUNCH_ID: launchID },
             stdio: ["pipe", "ignore", "ignore"],

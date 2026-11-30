@@ -312,7 +312,7 @@ func (s *Service) pinnedChildEnv(projectEnv map[string]string) map[string]string
 	child := map[string]string{}
 	path, err := agentlaunch.PinnedPATH(s.executable, os.Getenv, projectEnv, s.dataDir)
 	if err != nil {
-		s.log.Warn("shell terminal PATH not pinned to the daemon binary; a bare `ao` may resolve to a different install", "err", err)
+		s.log.Warn("shell terminal PATH not pinned to the daemon binary; a bare `delegient` may resolve to a different install", "err", err)
 		return child
 	}
 	child["PATH"] = path

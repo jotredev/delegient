@@ -20,7 +20,7 @@ import (
 )
 
 // TestChromeE2E drives the real AO Browser Bridge extension in a real Chrome.
-// It is opt-in; run it by hand after `ao browser chrome setup`:
+// It is opt-in; run it by hand after `delegient browser chrome setup`:
 //
 //	DELEGIENT_CHROME_E2E_ENDPOINT=<data>/browser-chrome/endpoint.json \
 //	DELEGIENT_CHROME_E2E_HOST=<path to the ao binary the host wrapper runs> \

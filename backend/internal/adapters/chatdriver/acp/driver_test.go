@@ -3737,7 +3737,7 @@ func TestACPDriverExtractsCommandFromExecuteToolInput(t *testing.T) {
 
 	// claude-code's Bash tool reports rawInput as {"command": "..."} — exactly
 	// the shape the neutral `detail.command` contract must be filled from.
-	rawInput := map[string]any{"command": "/bin/zsh -lc 'ao session ls'"}
+	rawInput := map[string]any{"command": "/bin/zsh -lc 'delegient session ls'"}
 	if err := agent.conn.SessionUpdate(context.Background(), acpsdk.SessionNotification{
 		SessionId: acpsdk.SessionId(opened.ProviderConversationID()),
 		Update: acpsdk.SessionUpdate{ToolCall: &acpsdk.SessionUpdateToolCall{
@@ -3756,10 +3756,10 @@ func TestACPDriverExtractsCommandFromExecuteToolInput(t *testing.T) {
 	if err := json.Unmarshal(started.Detail, &detail); err != nil {
 		t.Fatalf("detail: %v", err)
 	}
-	if detail["command"] != "ao session ls" {
-		t.Fatalf("detail.command = %#v, want unwrapped %q", detail["command"], "ao session ls")
+	if detail["command"] != "delegient session ls" {
+		t.Fatalf("detail.command = %#v, want unwrapped %q", detail["command"], "delegient session ls")
 	}
-	if detail["rawCommand"] != "/bin/zsh -lc 'ao session ls'" {
+	if detail["rawCommand"] != "/bin/zsh -lc 'delegient session ls'" {
 		t.Fatalf("detail.rawCommand = %#v, want the verbatim provider command", detail["rawCommand"])
 	}
 	if detail["input"] == nil {

@@ -898,7 +898,7 @@ func isAllowedCommandValue(key, value string) bool {
 		if len(tokens) != 1 {
 			return false
 		}
-		if value == "ao" || value == "<unknown>" {
+		if value == "delegient" || value == "<unknown>" {
 			return true
 		}
 		_, ok := remoteCommandTokens[value]
@@ -907,7 +907,7 @@ func isAllowedCommandValue(key, value string) bool {
 	if key == "command_path" && value == "other" {
 		return true
 	}
-	if key != "command_path" || tokens[0] != "ao" {
+	if key != "command_path" || tokens[0] != "delegient" {
 		return false
 	}
 	for i, token := range tokens[1:] {

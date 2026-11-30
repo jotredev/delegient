@@ -49,8 +49,8 @@ const (
 type Config struct {
 	DataDir string
 	Log     *slog.Logger
-	// AOCommand is the ao executable a lease's command runs to start its
-	// device again after it was shut down for going unused; empty is "ao".
+	// AOCommand is the delegient executable a lease's command runs to start its
+	// device again after it was shut down for going unused; empty is "delegient".
 	AOCommand string
 }
 
@@ -1376,7 +1376,7 @@ func (p *Provider) AgentControl(device ports.DeviceInfo, sessionID string) (port
 	path := filepath.Join(p.leaseDir(sessionID), "agent-device")
 	aoCommand := p.cfg.AOCommand
 	if aoCommand == "" {
-		aoCommand = "ao"
+		aoCommand = "delegient"
 	}
 	if err := writeLeaseWrapper(path, p.ShimPath(), []string{"--platform", string(device.Platform), selector, device.ID, "--session", "ao-" + sessionID}, aoCommand, sessionID); err != nil {
 		return ports.DeviceAgentControl{}, err

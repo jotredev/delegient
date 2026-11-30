@@ -120,12 +120,12 @@ local host.
 
 On the affected machine, read the same evidence from the daemon. It is a loopback,
 no-auth service; take the port from the affected binary's `status --json`. Use that
-binary rather than whichever `ao` is on PATH, and an environment whose `DELEGIENT_DATA_DIR` and
+binary rather than whichever `delegient` is on PATH, and an environment whose `DELEGIENT_DATA_DIR` and
 `DELEGIENT_RUN_FILE` match the affected install; an Orchestrator worker may inherit others.
 
 ```bash
-ao_bin=/path/to/affected/ao  # the binary identified above
-port=$("$ao_bin" status --json | jq -r 'select(.state != "stale" and .health != null) | .port // empty')
+delegient_bin=/path/to/affected/delegient  # the binary identified above
+port=$("$delegient_bin" status --json | jq -r 'select(.state != "stale" and .health != null) | .port // empty')
 h=claude-code  # affected harness id
 if [ -n "$port" ]; then
   api="http://127.0.0.1:$port/api/v1/agents"
@@ -176,7 +176,7 @@ Claude Code and Codex sessions can run on a saved AO account with its own CLI ho
 while readiness checks only the machine's own login. Readiness can therefore say
 `authorized` while the session runs on a signed-out or usage-limited saved account, or
 the reverse. For login, `unauthorized`, or launch reports on these harnesses, record the
-session's account with `"$ao_bin" account show <session-id> --json`. Pass the reporter's
+session's account with `"$delegient_bin" account show <session-id> --json`. Pass the reporter's
 session ID; without one it reports the current session. This read-only lookup returns
 only account IDs, falling back to the provider's default when none is saved.
 
@@ -189,7 +189,7 @@ the daemon, not `account ls --json`, which drops `problemKind`, `limits`, and
 
 ```bash
 sid=<session-id>  # the reporter's session
-acct=$("$ao_bin" account show "$sid" --json | jq -r '.claude // empty')  # .codex for Codex
+acct=$("$delegient_bin" account show "$sid" --json | jq -r '.claude // empty')  # .codex for Codex
 if [ -n "$port" ]; then  # $port and $api from the snippet above
   curl -fsS "$api/accounts" | jq --arg a "$acct" '.accounts[] | select(.id == $a)
     | {id, provider, kind, default, signedIn, loggedIn, problem, problemKind, limits,

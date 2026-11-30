@@ -17,7 +17,7 @@ import (
 const (
 	hooksDirName      = ".openhands"
 	hooksFileName     = "hooks.json"
-	hookCommandPrefix = "ao hooks openhands "
+	hookCommandPrefix = "delegient hooks openhands "
 	// hookTimeout is in seconds, OpenHands' HookDefinition.timeout unit.
 	hookTimeout = 30
 )

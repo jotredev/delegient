@@ -14,7 +14,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 )
 
-// cuaDaemon serves the computer-use routes `ao mcp` uses. A nil tools body
+// cuaDaemon serves the computer-use routes `delegient mcp` uses. A nil tools body
 // answers agent-tools the way a daemon without Cua Driver does.
 func cuaDaemon(t *testing.T, tools *string, call func(request cuaCallRequest) string) {
 	t.Helper()

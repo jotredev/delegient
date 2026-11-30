@@ -43,8 +43,8 @@ func TestGetAgentHooksInstallsV2AndRemovesOnlyManagedV1(t *testing.T) {
 	if data, err := os.ReadFile(userPlugin); err != nil || string(data) != "export default { id: 'user' }\n" {
 		t.Fatalf("user plugin changed: data=%q err=%v", data, err)
 	}
-	if _, err := os.Stat(filepath.Join(workspace, ".opencode", "skills", "using-ao", "SKILL.md")); err != nil {
-		t.Fatalf("shared using-ao skill missing: %v", err)
+	if _, err := os.Stat(filepath.Join(workspace, ".opencode", "skills", "using-delegient", "SKILL.md")); err != nil {
+		t.Fatalf("shared using-delegient skill missing: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(workspace, ".opencode", "skills", "bug-triage", "SKILL.md")); err != nil {
 		t.Fatalf("bug-triage skill missing: %v", err)
@@ -59,7 +59,7 @@ func TestGetAgentHooksInstallsV2AndRemovesOnlyManagedV1(t *testing.T) {
 	if _, err := os.Stat(userPlugin); err != nil {
 		t.Fatalf("uninstall removed user plugin: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(workspace, ".opencode", "skills", "using-ao")); !errors.Is(err, os.ErrNotExist) {
+	if _, err := os.Stat(filepath.Join(workspace, ".opencode", "skills", "using-delegient")); !errors.Is(err, os.ErrNotExist) {
 		t.Fatalf("managed skill survived uninstall: %v", err)
 	}
 	if _, err := os.Stat(filepath.Join(workspace, ".opencode", "skills", "bug-triage")); !errors.Is(err, os.ErrNotExist) {
@@ -172,7 +172,7 @@ func TestManagedV2PluginReportsLifecycleInOrderAndIgnoresHookFailures(t *testing
 	source = []byte(strings.Replace(string(source), "const HOOK_TIMEOUT_MS = 1_250", "const HOOK_TIMEOUT_MS = 10_000", 1))
 	writeV2TestFile(t, modulePath, string(source), 0o600)
 	capture := filepath.Join(fixture, "calls.jsonl")
-	writeV2TestFile(t, filepath.Join(fixture, "ao"), `#!/usr/bin/env node
+	writeV2TestFile(t, filepath.Join(fixture, "delegient"), `#!/usr/bin/env node
 const fs = require("node:fs");
 let input = "";
 process.stdin.setEncoding("utf8");
@@ -253,7 +253,7 @@ func TestManagedV2PluginFiltersChildSessions(t *testing.T) {
 	source = []byte(strings.Replace(string(source), "const HOOK_TIMEOUT_MS = 1_250", "const HOOK_TIMEOUT_MS = 10_000", 1))
 	writeV2TestFile(t, modulePath, string(source), 0o600)
 	capture := filepath.Join(fixture, "calls.jsonl")
-	writeV2TestFile(t, filepath.Join(fixture, "ao"), `#!/usr/bin/env node
+	writeV2TestFile(t, filepath.Join(fixture, "delegient"), `#!/usr/bin/env node
 const fs = require("node:fs");
 let input = "";
 process.stdin.setEncoding("utf8");
@@ -326,7 +326,7 @@ func TestManagedV2PluginBoundsHungHook(t *testing.T) {
 		t.Fatal(err)
 	}
 	writeV2TestFile(t, modulePath, string(source), 0o600)
-	writeV2TestFile(t, filepath.Join(fixture, "ao"), "#!/bin/sh\nexec sleep 10\n", 0o755)
+	writeV2TestFile(t, filepath.Join(fixture, "delegient"), "#!/bin/sh\nexec sleep 10\n", 0o755)
 	harness := writeV2Harness(t, fixture)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)

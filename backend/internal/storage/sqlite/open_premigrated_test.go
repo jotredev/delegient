@@ -31,7 +31,7 @@ func TestOpenPreMigratedSucceedsForMigratedDatabase(t *testing.T) {
 // goose_db_version table or no applied rows).
 func TestOpenPreMigratedRejectsNewEmptyDatabase(t *testing.T) {
 	dataDir := t.TempDir()
-	if err := createEmptyDatabase(filepath.Join(dataDir, "ao.db")); err != nil {
+	if err := createEmptyDatabase(filepath.Join(dataDir, "delegient.db")); err != nil {
 		t.Fatalf("create empty database: %v", err)
 	}
 
@@ -52,7 +52,7 @@ func TestOpenPreMigratedRejectsStaleMigrationVersion(t *testing.T) {
 		t.Fatalf("expected migration version: %v", err)
 	}
 	// Put a database one version behind the latest on disk.
-	if err := os.WriteFile(filepath.Join(dataDir, "ao.db"), migratedDatabaseSnapshot(t, want-1), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dataDir, "delegient.db"), migratedDatabaseSnapshot(t, want-1), 0o600); err != nil {
 		t.Fatalf("write stale db: %v", err)
 	}
 
@@ -66,7 +66,7 @@ func TestOpenPreMigratedRejectsStaleMigrationVersion(t *testing.T) {
 // returning the raw *sql.DB handle (caller must close it).
 func openMigratedTestDBIn(t *testing.T, dataDir string) *sql.DB {
 	t.Helper()
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "ao.db")+pragmas)
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+pragmas)
 	if err != nil {
 		t.Fatalf("open sqlite: %v", err)
 	}

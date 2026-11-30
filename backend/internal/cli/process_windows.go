@@ -9,7 +9,7 @@ import (
 )
 
 // detachSysProcAttr starts the desktop app in a new process group so it does not
-// receive the console's CTRL_C/CTRL_BREAK from the terminal that ran `ao start`.
+// receive the console's CTRL_C/CTRL_BREAK from the terminal that ran `delegient start`.
 func detachSysProcAttr() *syscall.SysProcAttr {
 	return &syscall.SysProcAttr{CreationFlags: windows.CREATE_NEW_PROCESS_GROUP}
 }

@@ -1,7 +1,7 @@
 -- An explicit re-review of a commit must be able to run again. The previous key
 -- also covered approved passes, so a second pass by the same reviewer on an
 -- already-approved commit collided with the first and was silently reused, and
--- `ao review trigger --rerun` could never review that commit again. Keep only
+-- `delegient review trigger --rerun` could never review that commit again. Keep only
 -- the guard the index exists for: one running pass per (worker, PR, commit,
 -- reviewer), which still blocks the concurrent double-spawn race (#242). Whether
 -- an already-reviewed commit should be reviewed again is the engine's decision.

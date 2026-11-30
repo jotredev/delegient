@@ -25,7 +25,7 @@ func TestBuildHandoffNoteTiersTurnsAndCountsTheRest(t *testing.T) {
 		SwitchID: "switch-1", SourceHarness: "claude-code", TargetHarness: "codex",
 		SessionTitle: "Importer", Branch: "feature/importer", OriginalTask: "ship the importer",
 		ChangedFiles: []string{"a.go", "b.go"}, Turns: handoffTestTurns(30), Terminal: true,
-		FullHistory: "Run `ao session history` to read the conversation in full.",
+		FullHistory: "Run `delegient session history` to read the conversation in full.",
 	})
 	if !strings.HasPrefix(got, Prefix) || !strings.HasSuffix(got, "</ao-handoff-request>") {
 		t.Fatalf("note is not wrapped in the handoff block:\n%s", got)
@@ -33,7 +33,7 @@ func TestBuildHandoffNoteTiersTurnsAndCountsTheRest(t *testing.T) {
 	// 30 turns: the latest, five previous, fifteen older, nine only counted.
 	for _, want := range []string{
 		"request-30", "response-30", "request-25", "request-10", "ship the importer", "- a.go",
-		"9 earlier turns are not shown. Run `ao session history`", "then wait for the user",
+		"9 earlier turns are not shown. Run `delegient session history`", "then wait for the user",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("note is missing %q", want)

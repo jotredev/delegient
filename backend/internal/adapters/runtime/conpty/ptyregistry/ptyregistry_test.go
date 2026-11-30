@@ -54,7 +54,7 @@ func TestRegisterThenList(t *testing.T) {
 	setupHome(t)
 	withFakePidAlive(t, func(int) bool { return true })
 
-	e := Entry{SessionID: "s1", PtyHostPID: 1234, PipePath: `\\.\pipe\ao-s1`, RegisteredAt: nowRFC3339()}
+	e := Entry{SessionID: "s1", PtyHostPID: 1234, PipePath: `\\.\pipe\delegient-s1`, RegisteredAt: nowRFC3339()}
 	if err := Register(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
@@ -72,8 +72,8 @@ func TestRegisterReplaceSameID(t *testing.T) {
 	setupHome(t)
 	withFakePidAlive(t, func(int) bool { return true })
 
-	e1 := Entry{SessionID: "s1", PtyHostPID: 111, PipePath: `\\.\pipe\ao-s1-a`, RegisteredAt: nowRFC3339()}
-	e2 := Entry{SessionID: "s1", PtyHostPID: 222, PipePath: `\\.\pipe\ao-s1-b`, RegisteredAt: nowRFC3339()}
+	e1 := Entry{SessionID: "s1", PtyHostPID: 111, PipePath: `\\.\pipe\delegient-s1-a`, RegisteredAt: nowRFC3339()}
+	e2 := Entry{SessionID: "s1", PtyHostPID: 222, PipePath: `\\.\pipe\delegient-s1-b`, RegisteredAt: nowRFC3339()}
 	if err := Register(context.Background(), e1); err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +133,7 @@ func TestUnregisterRemoves(t *testing.T) {
 	setupHome(t)
 	withFakePidAlive(t, func(int) bool { return true })
 
-	e := Entry{SessionID: "s1", PtyHostPID: 1234, PipePath: `\\.\pipe\ao-s1`, RegisteredAt: nowRFC3339()}
+	e := Entry{SessionID: "s1", PtyHostPID: 1234, PipePath: `\\.\pipe\delegient-s1`, RegisteredAt: nowRFC3339()}
 	if err := Register(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestUnregisterNoOpWhenAbsent(t *testing.T) {
 func TestRegisterAndUnregisterHonorCanceledContext(t *testing.T) {
 	regPath := setupHome(t)
 	withFakePidAlive(t, func(int) bool { return true })
-	entry := Entry{SessionID: "s1", PtyHostPID: 1234, PipePath: `\\.\pipe\ao-s1`, RegisteredAt: nowRFC3339()}
+	entry := Entry{SessionID: "s1", PtyHostPID: 1234, PipePath: `\\.\pipe\delegient-s1`, RegisteredAt: nowRFC3339()}
 
 	cancelled, cancel := context.WithCancel(context.Background())
 	cancel()
@@ -191,8 +191,8 @@ func TestListPrunesDeadPIDs(t *testing.T) {
 	alive := map[int]bool{1: true, 2: false}
 	withFakePidAlive(t, func(pid int) bool { return alive[pid] })
 
-	e1 := Entry{SessionID: "s1", PtyHostPID: 1, PipePath: `\\.\pipe\ao-s1`, RegisteredAt: nowRFC3339()}
-	e2 := Entry{SessionID: "s2", PtyHostPID: 2, PipePath: `\\.\pipe\ao-s2`, RegisteredAt: nowRFC3339()}
+	e1 := Entry{SessionID: "s1", PtyHostPID: 1, PipePath: `\\.\pipe\delegient-s1`, RegisteredAt: nowRFC3339()}
+	e2 := Entry{SessionID: "s2", PtyHostPID: 2, PipePath: `\\.\pipe\delegient-s2`, RegisteredAt: nowRFC3339()}
 	if err := Register(context.Background(), e1); err != nil {
 		t.Fatal(err)
 	}
@@ -226,7 +226,7 @@ func TestEmptyResultDeletesFile(t *testing.T) {
 	regPath := setupHome(t)
 	withFakePidAlive(t, func(int) bool { return true })
 
-	e := Entry{SessionID: "s1", PtyHostPID: 1, PipePath: `\\.\pipe\ao-s1`, RegisteredAt: nowRFC3339()}
+	e := Entry{SessionID: "s1", PtyHostPID: 1, PipePath: `\\.\pipe\delegient-s1`, RegisteredAt: nowRFC3339()}
 	if err := Register(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +243,7 @@ func TestClearDeletesFile(t *testing.T) {
 	regPath := setupHome(t)
 	withFakePidAlive(t, func(int) bool { return true })
 
-	e := Entry{SessionID: "s1", PtyHostPID: 1, PipePath: `\\.\pipe\ao-s1`, RegisteredAt: nowRFC3339()}
+	e := Entry{SessionID: "s1", PtyHostPID: 1, PipePath: `\\.\pipe\delegient-s1`, RegisteredAt: nowRFC3339()}
 	if err := Register(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}
@@ -363,7 +363,7 @@ func TestAtomicWriteProducesValidJSON(t *testing.T) {
 	regPath := setupHome(t)
 	withFakePidAlive(t, func(int) bool { return true })
 
-	e := Entry{SessionID: "s1", PtyHostPID: 99, PipePath: `\\.\pipe\ao-s1`, RegisteredAt: nowRFC3339()}
+	e := Entry{SessionID: "s1", PtyHostPID: 99, PipePath: `\\.\pipe\delegient-s1`, RegisteredAt: nowRFC3339()}
 	if err := Register(context.Background(), e); err != nil {
 		t.Fatal(err)
 	}

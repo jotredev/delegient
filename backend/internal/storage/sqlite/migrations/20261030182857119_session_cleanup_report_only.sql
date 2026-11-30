@@ -1,5 +1,5 @@
 -- +goose Up
--- A first cleanup result recorded by `ao session cleanup` or the daemon's
+-- A first cleanup result recorded by `delegient session cleanup` or the daemon's
 -- background pass, for a session nobody archived in this generation, is
 -- report-only: the CLI and API list its failure, but it does not raise the
 -- desktop app's cleanup error. Every existing failure row came from an archive

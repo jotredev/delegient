@@ -67,11 +67,11 @@ func TestSharedInstallKeepsAgentNodeAndCanonicalAO(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	ao := filepath.Join(shared, "ao")
+	ao := filepath.Join(shared, "delegient")
 	write(ao, "#!/bin/sh\necho CANONICAL\n")
 	write(filepath.Join(shared, "node"), "#!/bin/sh\necho OLD_NODE\n")
 	write(filepath.Join(agent, "node"), "#!/bin/sh\necho AGENT_NODE\n")
-	write(filepath.Join(agent, "ao"), "#!/bin/sh\necho FOREIGN\n")
+	write(filepath.Join(agent, "delegient"), "#!/bin/sh\necho FOREIGN\n")
 	launcher := filepath.Join(agent, "agent")
 	write(launcher, "#!/usr/bin/env node\n")
 	executable := func() (string, error) { return ao, nil }
@@ -84,7 +84,7 @@ func TestSharedInstallKeepsAgentNodeAndCanonicalAO(t *testing.T) {
 	}
 	env := map[string]string{"PATH": path}
 	AugmentRuntimePATHForLaunchBinary(context.Background(), env, []string{launcher}, func(string) (string, error) { return filepath.Join(agent, "node"), nil }, PinnedDir(executable, stateDir))
-	cmd := exec.CommandContext(context.Background(), "/bin/sh", "-c", "ao; exec \"$1\"", "sh", launcher)
+	cmd := exec.CommandContext(context.Background(), "/bin/sh", "-c", "delegient; exec \"$1\"", "sh", launcher)
 	cmd.Env = []string{"PATH=" + env["PATH"]}
 	output, err := cmd.CombinedOutput()
 	if err != nil || string(output) != "CANONICAL\nAGENT_NODE\n" {
@@ -99,9 +99,9 @@ func TestSharedInstallKeepsAgentNodeAndCanonicalAO(t *testing.T) {
 
 func TestSharedInstallRequiresResolvedAbsoluteDataDir(t *testing.T) {
 	shared := t.TempDir()
-	names := []string{"ao", "node"}
+	names := []string{"delegient", "node"}
 	if runtime.GOOS == "windows" {
-		names = []string{"ao.exe", "node.exe"}
+		names = []string{"delegient.exe", "node.exe"}
 	}
 	for _, name := range names {
 		if err := os.WriteFile(filepath.Join(shared, name), []byte("#!/bin/sh\n"), 0o700); err != nil {
@@ -185,17 +185,17 @@ func TestLaunchBinaryUnwrapsProviderEnvWrapper(t *testing.T) {
 }
 
 func TestWrapCommandKeepsEnvPrefixInFront(t *testing.T) {
-	wrapper := []string{"ao", "agent-process", "supervise", "--"}
+	wrapper := []string{"delegient", "agent-process", "supervise", "--"}
 	for _, tc := range []struct {
 		name string
 		argv []string
 		want []string
 	}{
-		{"plain command", []string{"codex", "--model=x"}, []string{"ao", "agent-process", "supervise", "--", "codex", "--model=x"}},
-		{"env prefix", []string{"env", "A=1", "B={\"k\":\"v w\"}", "opencode", "--prompt=x"}, []string{"env", "A=1", "B={\"k\":\"v w\"}", "ao", "agent-process", "supervise", "--", "opencode", "--prompt=x"}},
-		{"absolute env", []string{"/usr/bin/env", "A=1", "opencode"}, []string{"/usr/bin/env", "A=1", "ao", "agent-process", "supervise", "--", "opencode"}},
-		{"env without command", []string{"env", "A=1"}, []string{"ao", "agent-process", "supervise", "--", "env", "A=1"}},
-		{"empty", nil, []string{"ao", "agent-process", "supervise", "--"}},
+		{"plain command", []string{"codex", "--model=x"}, []string{"delegient", "agent-process", "supervise", "--", "codex", "--model=x"}},
+		{"env prefix", []string{"env", "A=1", "B={\"k\":\"v w\"}", "opencode", "--prompt=x"}, []string{"env", "A=1", "B={\"k\":\"v w\"}", "delegient", "agent-process", "supervise", "--", "opencode", "--prompt=x"}},
+		{"absolute env", []string{"/usr/bin/env", "A=1", "opencode"}, []string{"/usr/bin/env", "A=1", "delegient", "agent-process", "supervise", "--", "opencode"}},
+		{"env without command", []string{"env", "A=1"}, []string{"delegient", "agent-process", "supervise", "--", "env", "A=1"}},
+		{"empty", nil, []string{"delegient", "agent-process", "supervise", "--"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if got := WrapCommand(wrapper, tc.argv); !slices.Equal(got, tc.want) {

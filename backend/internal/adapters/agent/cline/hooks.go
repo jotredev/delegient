@@ -28,7 +28,7 @@ import (
 // captured (see issue #4976).
 //
 // AO installs one wrapper script per managed event. Each script forwards the
-// hook payload to `ao hooks cline <subcommand>` and emits the no-op
+// hook payload to `delegient hooks cline <subcommand>` and emits the no-op
 // continuation result Cline expects. Scripts carry a marker line (a comment in
 // both bash and PowerShell) so install is idempotent and uninstall recognizes
 // AO-owned scripts without an embedded template to diff against; user-authored
@@ -38,8 +38,8 @@ const (
 	clineHooksSubDir  = "hooks"
 
 	// clineHookCommandPrefix identifies the hook commands AO owns. The CLI hook
-	// dispatcher routes "ao hooks cline <subcommand>" to DeriveActivityState.
-	clineHookCommandPrefix = "ao hooks cline "
+	// dispatcher routes "delegient hooks cline <subcommand>" to DeriveActivityState.
+	clineHookCommandPrefix = "delegient hooks cline "
 
 	// clineHookMarker tags AO-generated hook scripts so install/uninstall can
 	// distinguish them from user-authored Cline hooks in the same directory.
@@ -254,7 +254,7 @@ func renderBashClineHookScript(subcommand string) string {
 	b.WriteString("#!/usr/bin/env bash\n")
 	b.WriteString(clineHookMarker + "\n")
 	// Forward stdin to the AO dispatcher; ignore its exit code so a missing/old
-	// `ao` binary can never block Cline's own execution.
+	// `delegient` binary can never block Cline's own execution.
 	b.WriteString(clineHookCommandPrefix + subcommand + " || true\n")
 	// Cline requires a JSON result on stdout; never block the agent.
 	b.WriteString(`echo '{"cancel": false}'` + "\n")
@@ -265,11 +265,11 @@ func renderPowerShellClineHookScript(subcommand string) string {
 	var b strings.Builder
 	b.WriteString(clineHookMarker + "\n")
 	// Forward raw process-stdin bytes to the AO dispatcher; swallow any error
-	// so a missing/old `ao` binary can never block Cline's own execution.
+	// so a missing/old `delegient` binary can never block Cline's own execution.
 	// Cline spawns `powershell -File <script>` and writes the JSON payload to
 	// the child process stdin. Piping a decoded string (`$input`, or
 	// `[Console]::In.ReadToEnd()` piped to a native exe) re-encodes it via the
-	// pipeline (UTF-16 with BOM trailer/CRLF), which breaks the JSON the `ao`
+	// pipeline (UTF-16 with BOM trailer/CRLF), which breaks the JSON the `delegient`
 	// hook dispatcher parses for the native session id. Copying the raw byte
 	// stream preserves it exactly.
 	b.WriteString("try {\n")

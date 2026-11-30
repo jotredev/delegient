@@ -134,7 +134,7 @@ func installRoot(exe string) string {
 	resources := filepath.Dir(daemonDir)
 	release := filepath.Dir(resources)
 	releases := filepath.Dir(release)
-	if filepath.Base(exe) != "ao" || filepath.Base(daemonDir) != "daemon" || filepath.Base(resources) != "resources" || filepath.Base(releases) != "releases" {
+	if filepath.Base(exe) != "delegient" || filepath.Base(daemonDir) != "daemon" || filepath.Base(resources) != "resources" || filepath.Base(releases) != "releases" {
 		return ""
 	}
 	return filepath.Dir(releases)

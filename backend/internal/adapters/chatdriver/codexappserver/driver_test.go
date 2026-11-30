@@ -1010,7 +1010,7 @@ func TestInstalledCodexVersionAugmentsNodePATHForNPMLauncher(t *testing.T) {
 	}
 }
 
-// Run under the production executable name so os.Executable identifies the AO pin.
+// Run under the production executable name so os.Executable identifies the Delegient pin.
 func TestCodexProcessEnvPreservesDaemonPATH(t *testing.T) {
 	if os.Getenv("DELEGIENT_TEST_CODEX_PATH_PIN") == "1" {
 		exe, err := os.Executable()
@@ -1035,7 +1035,7 @@ func TestCodexProcessEnvPreservesDaemonPATH(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	name := "ao"
+	name := "delegient"
 	if runtime.GOOS == "windows" {
 		name += ".exe"
 	}
@@ -1046,7 +1046,7 @@ func TestCodexProcessEnvPreservesDaemonPATH(t *testing.T) {
 	cmd := exec.CommandContext(context.Background(), copyPath, "-test.run=^TestCodexProcessEnvPreservesDaemonPATH$")
 	cmd.Env = append(os.Environ(), "DELEGIENT_TEST_CODEX_PATH_PIN=1")
 	if output, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("AO-named test process: %v\n%s", err, output)
+		t.Fatalf("Delegient-named test process: %v\n%s", err, output)
 	}
 }
 
@@ -1837,7 +1837,7 @@ func TestEnvSliceMergesOverTheDaemonEnvironment(t *testing.T) {
 	got := map[string]string{}
 	for _, entry := range envSlice(map[string]string{
 		"DELEGIENT_SESSION": "p1-1",
-		"PATH":       "/pinned/bin:/usr/bin",
+		"PATH":              "/pinned/bin:/usr/bin",
 	}) {
 		key, value, _ := strings.Cut(entry, "=")
 		got[key] = value
@@ -1888,16 +1888,16 @@ func TestReconnectMissingHostNeverLaunchesProvider(t *testing.T) {
 	}
 }
 
-func TestStartAndResumePassAOToolServersInThreadConfig(t *testing.T) {
+func TestStartAndResumePassDelegientToolServersInThreadConfig(t *testing.T) {
 	servers := []ports.ChatMCPServerConfig{{
-		Name: "ao", Type: "stdio", Command: "/opt/ao/bin/ao", Args: []string{"mcp"},
+		Name: "delegient", Type: "stdio", Command: "/opt/delegient/bin/delegient", Args: []string{"mcp"},
 		Env: map[string]string{"DELEGIENT_SESSION_ID": "ao-1"},
 	}, {
 		Name: "docs", Type: "http", URL: "http://127.0.0.1:9/mcp",
 	}}
 	// Only AO's own server is pre-approved, and given time for a
 	// computer-use batch.
-	want := `{"mcp_servers":{"ao":{"args":["mcp"],"command":"/opt/ao/bin/ao",` +
+	want := `{"mcp_servers":{"delegient":{"args":["mcp"],"command":"/opt/delegient/bin/delegient",` +
 		`"default_tools_approval_mode":"approve","env":{"DELEGIENT_SESSION_ID":"ao-1"},"tool_timeout_sec":150},` +
 		`"docs":{"url":"http://127.0.0.1:9/mcp"}},"model_reasoning_effort":"high"}`
 	for _, method := range []string{"thread/start", "thread/resume"} {

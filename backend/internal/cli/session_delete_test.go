@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-// deleteCommandServer answers the routes `ao session delete` uses. A delete of
+// deleteCommandServer answers the routes `delegient session delete` uses. A delete of
 // demo-dirty is refused the way the daemon refuses an uncleaned worktree.
 func deleteCommandServer(t *testing.T) (*httptest.Server, func() []string) {
 	t.Helper()
@@ -33,7 +33,7 @@ func deleteCommandServer(t *testing.T) (*httptest.Server, func() []string) {
 			_, _ = io.WriteString(w, `{"error":"not_found","code":"SESSION_NOT_FOUND","message":"Unknown session"}`)
 		case r.Method == http.MethodDelete && r.URL.Path == "/api/v1/sessions/demo-dirty":
 			w.WriteHeader(http.StatusConflict)
-			_, _ = io.WriteString(w, `{"error":"conflict","code":"WORKSPACE_NOT_RELEASED","message":"The session's worktree has not been cleaned up yet. Run `+"`ao session cleanup`"+` first."}`)
+			_, _ = io.WriteString(w, `{"error":"conflict","code":"WORKSPACE_NOT_RELEASED","message":"The session's worktree has not been cleaned up yet. Run `+"`delegient session cleanup`"+` first."}`)
 		default:
 			http.NotFound(w, r)
 		}
@@ -204,7 +204,7 @@ func TestSessionDelete_SurfacesDaemonRefusal(t *testing.T) {
 	if err == nil {
 		t.Fatal("delete of an uncleaned session must fail")
 	}
-	if !strings.Contains(err.Error()+errOut, "ao session cleanup") {
+	if !strings.Contains(err.Error()+errOut, "delegient session cleanup") {
 		t.Fatalf("error does not say how to proceed: %v\nstderr=%s", err, errOut)
 	}
 }

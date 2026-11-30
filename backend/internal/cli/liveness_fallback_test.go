@@ -199,7 +199,7 @@ func TestStatusStaleWhenHiddenPIDIsNotProven(t *testing.T) {
 	}
 }
 
-// Before the fallback, `ao stop` inside a PID-isolated sandbox classified the
+// Before the fallback, `delegient stop` inside a PID-isolated sandbox classified the
 // live daemon as stale and deleted its run-file without stopping it. It must
 // now ask the daemon to shut down.
 func TestStopShutsDownDaemonWhosePIDIsHidden(t *testing.T) {

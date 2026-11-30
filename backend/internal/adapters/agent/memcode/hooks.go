@@ -28,18 +28,18 @@ const maxInstructionChunks = 64
 const instructionChunkCountEnv = "DELEGIENT_MEMCODE_CHUNK_COUNT"
 
 var memcodeHooks = hooksjson.Manager{
-	Label: "memcode", Flat: true, CommandPrefix: "ao hooks memcode ",
-	LegacyCommandPrefixes: []string{"ao hooks memcode "}, Timeout: 30,
+	Label: "memcode", Flat: true, CommandPrefix: "delegient hooks memcode ",
+	LegacyCommandPrefixes: []string{"delegient hooks memcode "}, Timeout: 30,
 	Path: func(workspace string) string { return filepath.Join(workspace, ".memcode", "hooks.json") },
 	Managed: func() []hooksjson.HookSpec {
 		// Memcode truncates each hook's stdout at 8 KiB. Stable slots preserve
 		// that bound without letting sessions sharing a workspace change each
 		// other's hook list. Unused slots emit nothing.
-		specs := []hooksjson.HookSpec{{Event: "session_start", Command: "ao hooks memcode session-start"}}
+		specs := []hooksjson.HookSpec{{Event: "session_start", Command: "delegient hooks memcode session-start"}}
 		for i := 1; i < maxInstructionChunks; i++ {
-			specs = append(specs, hooksjson.HookSpec{Event: "session_start", Command: fmt.Sprintf("ao hooks memcode context-chunk-%d", i)})
+			specs = append(specs, hooksjson.HookSpec{Event: "session_start", Command: fmt.Sprintf("delegient hooks memcode context-chunk-%d", i)})
 		}
-		return append(specs, hooksjson.HookSpec{Event: "pre_tool_use", Command: "ao hooks memcode pre-tool-use"},
+		return append(specs, hooksjson.HookSpec{Event: "pre_tool_use", Command: "delegient hooks memcode pre-tool-use"},
 			hooksjson.HookSpec{Event: "post_tool_use"}) // remove the formerly installed no-op hook
 	}(),
 }

@@ -39,7 +39,7 @@ const (
 	// Not under artifact-files/, where it would shadow a file named "events".
 	artifactEventsPath = "/api/v1/sessions/{sessionId}/artifact-events"
 	// artifactRegistrationsPath is the only way a path gets registered as a
-	// deliverable: it is what ao artifact add calls.
+	// deliverable: it is what delegient artifact add calls.
 	artifactRegistrationsPath = "/api/v1/sessions/{sessionId}/artifact-registrations"
 )
 

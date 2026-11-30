@@ -85,7 +85,7 @@ func TestParseBrowserBatchLinesQuotesAndJSON(t *testing.T) {
 # log in
 open http://localhost:5173/login
 act "Email address" --action fill --value 'ada@example.test'
-ao browser act Sign\ in --expect-text "Welcome, \"Ada\""
+delegient browser act Sign\ in --expect-text "Welcome, \"Ada\""
 `)
 	if err != nil {
 		t.Fatal(err)
@@ -375,7 +375,7 @@ func TestBrowserBatchReadsFileAndStdin(t *testing.T) {
 	if _, _, err := executeCLI(t, deps, "browser", "batch", path); err != nil {
 		t.Fatal(err)
 	}
-	deps.In = strings.NewReader("ao browser click e3\n")
+	deps.In = strings.NewReader("delegient browser click e3\n")
 	if _, _, err := executeCLI(t, deps, "browser", "batch"); err != nil {
 		t.Fatal(err)
 	}

@@ -257,10 +257,10 @@ func TestGetAgentHooksInstallsCommandCodeLifecycleHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, command := range []string{
-		"ao hooks command-code session-start",
-		"ao hooks command-code pre-tool-use",
-		"ao hooks command-code post-tool-use",
-		"ao hooks command-code stop",
+		"delegient hooks command-code session-start",
+		"delegient hooks command-code pre-tool-use",
+		"delegient hooks command-code post-tool-use",
+		"delegient hooks command-code stop",
 	} {
 		count := 0
 		for _, groups := range settings.Hooks {
@@ -326,7 +326,7 @@ func TestUninstallHooksRemovesOnlyAOHooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	body := string(data)
-	if strings.Contains(body, "ao hooks command-code ") {
+	if strings.Contains(body, "delegient hooks command-code ") {
 		t.Fatalf("AO hooks remain after uninstall:\n%s", body)
 	}
 	if !strings.Contains(body, "echo mine") {

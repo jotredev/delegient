@@ -12,10 +12,10 @@ import (
 
 func TestInstallRoot(t *testing.T) {
 	cases := map[string]string{
-		"/home/u/.delegient/host/releases/20261115010203-42/resources/daemon/ao": "/home/u/.delegient/host",
-		"/opt/ao/releases/r1/resources/daemon/ao":                         "/opt/ao",
-		"/tmp/.mount_ao/resources/daemon/ao":                              "",
-		"/home/u/.delegient/host/current/resources/daemon/ao-dev":                "",
+		"/home/u/.delegient/host/releases/20261115010203-42/resources/daemon/delegient": "/home/u/.delegient/host",
+		"/opt/ao/releases/r1/resources/daemon/delegient":                                "/opt/ao",
+		"/tmp/.mount_ao/resources/daemon/delegient":                                     "",
+		"/home/u/.delegient/host/current/resources/daemon/delegient-dev":                "",
 	}
 	for exe, want := range cases {
 		if got := installRoot(exe); got != want {

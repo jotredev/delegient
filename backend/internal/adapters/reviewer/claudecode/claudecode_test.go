@@ -107,8 +107,8 @@ func TestReviewCommandLaunchesReadOnlyOffBypass(t *testing.T) {
 		t.Fatalf("allowlist missing read-only review tools: %#v", agent.got.AllowedTools)
 	}
 	// A prefix rule would skip the matcher: git diff/log/show write files with
-	// --output=<file>, and `ao review submit` would accept any --session.
-	for _, denied := range []string{"Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(ao review submit:*)"} {
+	// --output=<file>, and `delegient review submit` would accept any --session.
+	for _, denied := range []string{"Bash(git diff:*)", "Bash(git log:*)", "Bash(git show:*)", "Bash(delegient review submit:*)"} {
 		if contains(agent.got.AllowedTools, denied) {
 			t.Fatalf("allowlist admits %q without the matcher: %#v", denied, agent.got.AllowedTools)
 		}
@@ -238,11 +238,11 @@ func TestAllowlistLeavesSubmitCommandsToTheMatcher(t *testing.T) {
 
 	// Neither submit command is allowlisted, so both reach the PermissionRequest
 	// hook, which admits only the exact shapes (claudecode.ReviewerSubmitCommandAllowed).
-	// `gh api` can mutate anything (#4810), and an `ao review submit` prefix rule
+	// `gh api` can mutate anything (#4810), and an `delegient review submit` prefix rule
 	// would accept any --session or --reviews file, skipping the worker pin.
 	for _, cmd := range []string{
-		"printf '%s' '{ \"reviews\": [] }' | ao review submit --session sess-1 --reviews -",
-		"ao review submit --session other-worker --reviews /tmp/reviews.json",
+		"printf '%s' '{ \"reviews\": [] }' | delegient review submit --session sess-1 --reviews -",
+		"delegient review submit --session other-worker --reviews /tmp/reviews.json",
 		"printf '%s' '{ \"event\": \"COMMENT\", \"body\": \"x\" }' | gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id'",
 		"gh api --method PUT repos/o/r/pulls/1/merge",
 		"gh api -XDELETE repos/o/r",

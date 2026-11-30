@@ -84,13 +84,13 @@ func (f *fakeReviewer) ReviewMessage(_ context.Context, inv ports.ReviewInvocati
 
 func TestLauncherSpawnEnvCannotOverrideWorkerContext(t *testing.T) {
 	reviewer := &fakeReviewer{env: map[string]string{
-		sessionmanager.EnvSessionID: "hacked-session",
-		sessionmanager.EnvProjectID: "hacked-project",
-		sessionmanager.EnvDataDir:   "hacked-data",
-		"DELEGIENT_REVIEW_SESSION_ID":      "hacked-review",
-		EnvRunFile:                  "hacked-run-file",
-		"REVIEW_ONLY":               "1",
-		"SHARED":                    "adapter",
+		sessionmanager.EnvSessionID:   "hacked-session",
+		sessionmanager.EnvProjectID:   "hacked-project",
+		sessionmanager.EnvDataDir:     "hacked-data",
+		"DELEGIENT_REVIEW_SESSION_ID": "hacked-review",
+		EnvRunFile:                    "hacked-run-file",
+		"REVIEW_ONLY":                 "1",
+		"SHARED":                      "adapter",
 	}}
 	rt := &fakeRuntime{}
 	dataDir := t.TempDir()
@@ -163,7 +163,7 @@ func TestLauncherSpawnWithholdsKeysTheReviewerHarnessNeverReceives(t *testing.T)
 
 func TestLauncherSpawnPinsPATHToAOExecutable(t *testing.T) {
 	aoDir := t.TempDir()
-	aoExe := filepath.Join(aoDir, "ao")
+	aoExe := filepath.Join(aoDir, "delegient")
 	reviewer := &fakeReviewer{env: map[string]string{"PATH": "/reviewer/bin"}}
 	rt := &fakeRuntime{}
 	l := NewLauncher(
@@ -207,7 +207,7 @@ func TestLauncherSpawnCreatesAOShimWhenExecutableIsNotNamedAO(t *testing.T) {
 	if len(parts) < 2 || parts[0] != shimDir || parts[1] != "/reviewer/bin" {
 		t.Fatalf("reviewer PATH = %q, want shim dir before adapter PATH", rt.createCfg.Env["PATH"])
 	}
-	shimPath := filepath.Join(shimDir, "ao")
+	shimPath := filepath.Join(shimDir, "delegient")
 	if runtime.GOOS == "windows" {
 		shimPath += ".cmd"
 	}
@@ -285,7 +285,7 @@ func TestLauncherSpawnPrependsNodeRuntimeForNodeShimReviewer(t *testing.T) {
 	reviewerWithCommand := reviewerCommandFunc{reviewer: reviewer, reviewCommand: reviewerCommand}
 	rt := &fakeRuntime{}
 	dataDir := t.TempDir()
-	exe := filepath.Join(t.TempDir(), "ao")
+	exe := filepath.Join(t.TempDir(), "delegient")
 	l := NewLauncher(
 		fakeReviewerResolver{reviewer: reviewerWithCommand, ok: true},
 		rt,
@@ -316,7 +316,7 @@ func TestLauncherSpawnKeepsDaemonAOAheadOfLaunchBinaryDir(t *testing.T) {
 	if err := os.MkdirAll(binDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	for _, name := range []string{reviewerBin, filepath.Join(binDir, "ao")} {
+	for _, name := range []string{reviewerBin, filepath.Join(binDir, "delegient")} {
 		if err := os.WriteFile(name, []byte("#!/bin/sh\n"), 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -333,7 +333,7 @@ func TestLauncherSpawnKeepsDaemonAOAheadOfLaunchBinaryDir(t *testing.T) {
 		return ports.ReviewCommandSpec{Argv: []string{reviewerBin, "--review"}, Env: reviewer.env}, nil
 	}
 	rt := &fakeRuntime{}
-	exe := filepath.Join(t.TempDir(), "ao")
+	exe := filepath.Join(t.TempDir(), "delegient")
 	l := NewLauncher(
 		fakeReviewerResolver{reviewer: reviewerCommandFunc{reviewer: reviewer, reviewCommand: reviewerCommand}, ok: true},
 		rt,
@@ -745,7 +745,7 @@ func TestLauncherRestoreTerminalStartsIdlePane(t *testing.T) {
 
 func TestLauncherRestoreTerminalUsesReviewerRestoreCommandWhenAvailable(t *testing.T) {
 	aoDir := t.TempDir()
-	aoExe := filepath.Join(aoDir, "ao")
+	aoExe := filepath.Join(aoDir, "delegient")
 	reviewer := &fakeRestoringReviewer{
 		restoreOK: true,
 		restoreSpec: ports.ReviewCommandSpec{
@@ -1020,14 +1020,14 @@ func TestLauncherSupervisesReviewerLaunch(t *testing.T) {
 		fakeReviewerResolver{reviewer: &fakeReviewer{}, ok: true},
 		rt,
 		t.TempDir(),
-		WithExecutable(func() (string, error) { return "/usr/local/bin/ao", nil }),
+		WithExecutable(func() (string, error) { return "/usr/local/bin/delegient", nil }),
 	)
 	spec := launchSpec()
 	spec.LaunchID = "launch-1"
 	if _, err := l.Spawn(context.Background(), spec); err != nil {
 		t.Fatalf("Spawn: %v", err)
 	}
-	want := "/usr/local/bin/ao agent-process supervise --session review-mer-1 --activity-review review-1 --launch launch-1 -- greptile review"
+	want := "/usr/local/bin/delegient agent-process supervise --session review-mer-1 --activity-review review-1 --launch launch-1 -- greptile review"
 	if got := strings.Join(rt.createCfg.Argv, " "); got != want {
 		t.Fatalf("runtime argv = %q, want %q", got, want)
 	}
@@ -1044,14 +1044,14 @@ func TestLauncherSupervisorKeepsReviewerEnvPrefixInFront(t *testing.T) {
 		fakeReviewerResolver{reviewer: &fakeReviewer{argv: []string{"env", "OPENCODE_CONFIG_CONTENT={}", "opencode", "--standalone"}}, ok: true},
 		rt,
 		t.TempDir(),
-		WithExecutable(func() (string, error) { return "/usr/local/bin/ao", nil }),
+		WithExecutable(func() (string, error) { return "/usr/local/bin/delegient", nil }),
 	)
 	spec := launchSpec()
 	spec.LaunchID = "launch-1"
 	if _, err := l.Spawn(context.Background(), spec); err != nil {
 		t.Fatalf("Spawn: %v", err)
 	}
-	want := "env OPENCODE_CONFIG_CONTENT={} /usr/local/bin/ao agent-process supervise --session review-mer-1 --activity-review review-1 --launch launch-1 -- opencode --standalone"
+	want := "env OPENCODE_CONFIG_CONTENT={} /usr/local/bin/delegient agent-process supervise --session review-mer-1 --activity-review review-1 --launch launch-1 -- opencode --standalone"
 	if got := strings.Join(rt.createCfg.Argv, " "); got != want {
 		t.Fatalf("runtime argv = %q, want %q", got, want)
 	}

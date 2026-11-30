@@ -45,15 +45,15 @@ func TestBuildSystemPrompt_WorkerIncludesRulesAndOrchestrator(t *testing.T) {
 	for _, want := range []string{
 		"## Worker Role",
 		"## Orchestrator Agent Coordination",
-		`ao send --session mer-orchestrator --message "<your message>"`,
+		`delegient send --session mer-orchestrator --message "<your message>"`,
 		"## Pull Requests for This Session",
 		"For a workspace project whose recorded session branch",
 		"`<session-branch>-<topic>`",
 		"Keep the full collision suffix",
-		"Right after every `gh pr create` (or other PR/MR creation), run `ao session claim-pr \"$DELEGIENT_SESSION_ID\" <pr-url> --no-takeover` unless the PR already shows on this session.",
+		"Right after every `gh pr create` (or other PR/MR creation), run `delegient session claim-pr \"$DELEGIENT_SESSION_ID\" <pr-url> --no-takeover` unless the PR already shows on this session.",
 		"If the claim is refused because another session owns the PR, report it instead of retrying without the flag.",
 		"Branch attribution runs on a poll and can lag, so do not rely on it.",
-		"`ao session claim-pr \"$DELEGIENT_SESSION_ID\" <full-pr-url> --no-takeover`",
+		"`delegient session claim-pr \"$DELEGIENT_SESSION_ID\" <full-pr-url> --no-takeover`",
 		"## Docker Containers Started By This Session",
 		"## Worktree Git Isolation",
 		"provider's verified full head commit SHA",
@@ -66,7 +66,7 @@ func TestBuildSystemPrompt_WorkerIncludesRulesAndOrchestrator(t *testing.T) {
 		"## Project Rules",
 		"Always run focused tests.",
 		"Repository: https://github.com/acme/mercury",
-		"ao session claim-pr <pr-ref>",
+		"delegient session claim-pr <pr-ref>",
 		"`DELEGIENT_SESSION_ID` selects this session automatically",
 		"## In-App Session Links",
 		"ao://sessions/{project-id}/{session-id}",
@@ -107,10 +107,10 @@ func TestBuildSystemPrompt_OrchestratorRequiresConfirmationAndAOOnlyDelegation(t
 		"prefer spawning or redirecting a worker unless the human explicitly confirms",
 		"Do not use the agent runtime's built-in subagent or task-delegation tools for implementation work",
 		"You may coordinate multiple workers, but workers only",
-		"ao session claim-pr <worker-session-id> <pr-ref>",
+		"delegient session claim-pr <worker-session-id> <pr-ref>",
 		"must pass the target worker session explicitly",
-		"ao session interrupt <session-id>",
-		"ao session kill <session-id>",
+		"delegient session interrupt <session-id>",
+		"delegient session kill <session-id>",
 		"Add `--model <id>` when the human or task explicitly requests a specific model",
 		"Never drop an explicitly requested `--model` or substitute another model automatically",
 		"ask the human to choose an alternative",
@@ -171,11 +171,11 @@ func TestBuildSystemPrompt_WorkerDoesNotClaimReviewOnlyPR(t *testing.T) {
 		"other explicitly authorized work that continues or changes an existing PR/MR",
 		"other explicitly authorized work that continues or changes an existing PR",
 		"A review-only task for someone else's PR is not PR/MR continuation",
-		"Claim the target PR as a review with `ao session claim-pr <pr-ref> --no-takeover --review`, which first turns this session's automatic CI and review-comment fixing and native auto-review off",
+		"Claim the target PR as a review with `delegient session claim-pr <pr-ref> --no-takeover --review`, which first turns this session's automatic CI and review-comment fixing and native auto-review off",
 		"Orchestrator then sends you none of the PR's CI failures, merge conflicts, or review comments, and does not start its native reviewer on it",
 		"The PR is not the user's: do not commit, push, rebase, or otherwise change it unless the user explicitly asks you to",
-		"If the user asks you to take it over, first run `ao session claim-pr <pr-ref> --review=false`",
-		"For a review-only task, claim it with `ao session claim-pr <pr-ref> --no-takeover --review`",
+		"If the user asks you to take it over, first run `delegient session claim-pr <pr-ref> --review=false`",
+		"For a review-only task, claim it with `delegient session claim-pr <pr-ref> --no-takeover --review`",
 		"Review-only still authorizes submitting the explicitly requested provider review and claiming the target PR/MR with this session's automatic CI and review-comment fixing and native auto-review turned off",
 		"forbids code changes, other PR/MR mutations, and other Orchestrator ownership changes",
 		"Do not use Orchestrator's native reviewer or create an ownership-only placeholder",
@@ -231,12 +231,12 @@ func TestBuildSystemPrompt_WorkerRequiresDurableReports(t *testing.T) {
 	})
 	for _, want := range []string{
 		"## Worker Reports",
-		"ao report --checkpoint --note <text>",
-		"ao report --needs-input --note <text>",
-		"ao report --stuck --note <text>",
-		"ao report --done --note <text>",
+		"delegient report --checkpoint --note <text>",
+		"delegient report --needs-input --note <text>",
+		"delegient report --stuck --note <text>",
+		"delegient report --done --note <text>",
 		"Do not file a report for routine commands",
-		"applies to `ao report` only",
+		"applies to `delegient report` only",
 		"summarize validation and mention anything else, such as issues you filed, in the note",
 		"`--artifact <absolute-path>`",
 		"`--artifact` takes only a path to a file in the session artifact directory",
@@ -346,14 +346,14 @@ func TestBuildSystemPrompt_OrchestratorRoutesOwnedAndExternalReviews(t *testing.
 	})
 	for _, want := range []string{
 		"To review implementation owned by a worker, use Orchestrator's native reviewer",
-		"`ao review trigger <worker-session-id>`",
-		"`ao review ls <worker-session-id>`",
-		"When asked to review someone else's PR, spawn one normal worker session for that review alone with `ao spawn --claim-pr <pr-ref> --no-takeover --review`",
+		"`delegient review trigger <worker-session-id>`",
+		"`delegient review ls <worker-session-id>`",
+		"When asked to review someone else's PR, spawn one normal worker session for that review alone with `delegient spawn --claim-pr <pr-ref> --no-takeover --review`",
 		"Use one session per review, because those switches cover every PR the session owns",
 		"never starts its native reviewer on it",
 		"tell it the PR is not the user's",
 		"It may submit the requested provider review and comments",
-		"tell that worker to run `ao session claim-pr <pr-ref> --review=false`",
+		"tell that worker to run `delegient session claim-pr <pr-ref> --review=false`",
 		"Do not use Orchestrator's native reviewer, create an ownership-only placeholder",
 		"or require an implementation owner for this external review",
 		"For review-only work, add `--no-takeover --review`",
@@ -398,7 +398,7 @@ func TestBuildSystemPrompt_WorkerNativeReviewFollowsProjectPolicy(t *testing.T) 
 	}
 
 	on := build(true, true)
-	for _, want := range append(common, "This project asks workers to request it", "run `ao review trigger` again for the new head", "findings arrive in this session as PR review comments", "one \"AO review done\" message with the verdict", "`ao review trigger --pr <url>`", "sends the requesting session") {
+	for _, want := range append(common, "This project asks workers to request it", "run `delegient review trigger` again for the new head", "findings arrive in this session as PR review comments", "one \"AO review done\" message with the verdict", "`delegient review trigger --pr <url>`", "sends the requesting session") {
 		if !strings.Contains(on, want) {
 			t.Fatalf("opted-in worker prompt missing %q:\n%s", want, on)
 		}
@@ -450,7 +450,7 @@ func TestBuildSystemPrompt_BackgroundWorkEndsWithTheReport(t *testing.T) {
 		"## Background Work and Monitoring",
 		"You may watch CI or a long job with a Monitor",
 		"Never end a turn promising future work",
-		"When CI passes and your task is complete, always send your final report (`ao report --done`)",
+		"When CI passes and your task is complete, always send your final report (`delegient report --done`)",
 		"If CI fails, fix it and push again instead.",
 		"when the orchestrator asks, and on your own after your final report",
 	} {
@@ -464,8 +464,8 @@ func TestBuildSystemPrompt_BackgroundWorkEndsWithTheReport(t *testing.T) {
 	})
 	for _, want := range []string{
 		"Never end a turn promising to check on something later",
-		"ask it with `ao send` to stop its monitors and background tasks",
-		"a report is not a reason to `ao session kill` it",
+		"ask it with `delegient send` to stop its monitors and background tasks",
+		"a report is not a reason to `delegient session kill` it",
 	} {
 		if !strings.Contains(orchestrator, want) {
 			t.Fatalf("orchestrator prompt missing %q", want)

@@ -156,7 +156,7 @@ func TestSessionList_ProjectFilterAndDefaultFiltering(t *testing.T) {
 	if !strings.Contains(out, "1 terminated session hidden") {
 		t.Fatalf("hidden terminated hint missing:\n%s", out)
 	}
-	if !strings.Contains(out, "2 orchestrator sessions hidden. Use --all or `ao orchestrator ls` to show.") {
+	if !strings.Contains(out, "2 orchestrator sessions hidden. Use --all or `delegient orchestrator ls` to show.") {
 		t.Fatalf("hidden orchestrator hint missing:\n%s", out)
 	}
 	want := []string{
@@ -191,7 +191,7 @@ func TestSessionList_HintsWhenOnlyTerminatedOrchestratorIsHidden(t *testing.T) {
 	if err != nil {
 		t.Fatalf("session ls failed: %v\nstderr=%s", err, errOut)
 	}
-	if !strings.Contains(out, "1 orchestrator session hidden. Use --all or `ao orchestrator ls` to show.") {
+	if !strings.Contains(out, "1 orchestrator session hidden. Use --all or `delegient orchestrator ls` to show.") {
 		t.Fatalf("terminated orchestrator hint missing:\n%s", out)
 	}
 	if strings.Contains(out, "terminated session hidden") {
@@ -1133,8 +1133,8 @@ func TestSessionClaimPR_HelpDocumentsCurrentSessionShorthand(t *testing.T) {
 	for _, want := range []string{
 		"claim-pr [<session-id>] <pr-ref>",
 		"current session is read from DELEGIENT_SESSION_ID",
-		"ao session claim-pr 88",
-		"ao session claim-pr mer-3 88",
+		"delegient session claim-pr 88",
+		"delegient session claim-pr mer-3 88",
 	} {
 		if !strings.Contains(out, want) {
 			t.Fatalf("help missing %q:\n%s", want, out)

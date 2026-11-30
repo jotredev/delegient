@@ -1,6 +1,6 @@
 {
 "capturedAt": "2026-11-15",
-"note": "Interactive buttons/links/menu items from ordinary pages, captured with ao browser snapshot --interactive in a dev build. Deduplicated per page.",
+"note": "Interactive buttons/links/menu items from ordinary pages, captured with delegient browser snapshot --interactive in a dev build. Deduplicated per page.",
 "pages": [
 {
 "page": "en.wikipedia.org/wiki/Bicycle",

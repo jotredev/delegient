@@ -92,7 +92,7 @@ func TestOrchestratorModelWriteRollsBackWithProjectFailure(t *testing.T) {
 	if err := s.SetConversationSettings(ctx, conversation.ID, domain.ConversationSettings{Model: "source-model"}, rec.UpdatedAt); err != nil {
 		t.Fatal(err)
 	}
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db"))
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestUnknownAgentFieldsDoNotDiscardStoredProjectSettings(t *testing.T) {
 	dir := t.TempDir()
 	s := sqlitetest.MustOpenAt(t, dir)
 	seedProject(t, s, "compatible-config")
-	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "ao.db"))
+	db, err := sql.Open("sqlite", "file:"+filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}

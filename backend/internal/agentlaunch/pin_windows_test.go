@@ -31,12 +31,12 @@ func TestSharedWindowsInstallSelectsOnlyCanonicalAO(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, path := range []string{filepath.Join(shared, "ao.exe"), filepath.Join(shared, "node.exe"), filepath.Join(agent, "ao.exe"), filepath.Join(agent, "node.exe")} {
+	for _, path := range []string{filepath.Join(shared, "delegient.exe"), filepath.Join(shared, "node.exe"), filepath.Join(agent, "delegient.exe"), filepath.Join(agent, "node.exe")} {
 		if err := os.WriteFile(path, binary, 0o700); err != nil {
 			t.Fatal(err)
 		} //nolint:gosec // executable test fixture
 	}
-	canonical := filepath.Join(shared, "ao.exe")
+	canonical := filepath.Join(shared, "delegient.exe")
 	executable := func() (string, error) { return canonical, nil }
 	path, err := PinnedPATH(executable, os.Getenv, map[string]string{"PATH": agent + ";" + shared + ";" + os.Getenv("PATH")}, dataDir)
 	if err != nil {
@@ -83,7 +83,7 @@ func TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	canonical := filepath.Join(t.TempDir(), "ao.exe")
+	canonical := filepath.Join(t.TempDir(), "delegient.exe")
 	binary, err := os.ReadFile(exe)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +102,7 @@ func TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems(t *testing.T) {
 	if linkCalls != 1 {
 		t.Fatalf("link calls = %d, want forced cross-volume attempt", linkCalls)
 	}
-	shim := filepath.Join(shimDir, "ao.exe")
+	shim := filepath.Join(shimDir, "delegient.exe")
 	shimBinary, err := os.ReadFile(shim)
 	if err != nil || !bytes.Equal(shimBinary, binary) {
 		t.Fatalf("copied AO executable: %v, identical=%v", err, bytes.Equal(shimBinary, binary))

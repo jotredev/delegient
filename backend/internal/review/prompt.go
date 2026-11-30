@@ -63,7 +63,7 @@ Do not retry a failing submit command more than twice. If step 1 still fails, go
 
 func reviewSubmitExamples(spec LaunchSpec) (post, record, rules string) {
 	const gh = "gh api --method POST repos/{owner}/{repo}/pulls/{number}/reviews --input - --jq '.id'"
-	ao := fmt.Sprintf("ao review submit --session %s --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> --body -", spec.WorkerID)
+	ao := fmt.Sprintf("delegient review submit --session %s --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> --body -", spec.WorkerID)
 	const payload = `{"event":"COMMENT","commit_id":"<head-commit-from-queue>","body":"<summary>","comments":[{"path":"<file>","line":<n>,"side":"RIGHT","body":"<finding>"}]}`
 	switch spec.Harness {
 	case domain.ReviewerClaudeCode:
@@ -78,7 +78,7 @@ If a heredoc command fails because the shell cannot create a temp file for the h
 	case domain.ReviewerKiro, domain.ReviewerOpenCodeV2:
 		body, target := payload, gh
 		if spec.Harness == domain.ReviewerOpenCodeV2 {
-			target = "ao review post-github"
+			target = "delegient review post-github"
 			body = `{"endpoint":"repos/{owner}/{repo}/pulls/{number}/reviews","review":` + payload + "}"
 		}
 		const pipe = "' | base64 --decode | "

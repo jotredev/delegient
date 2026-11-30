@@ -1,4 +1,4 @@
-// host_main.go is the RunHost entrypoint for the "ao pty-host" subcommand.
+// host_main.go is the RunHost entrypoint for the "delegient pty-host" subcommand.
 // It is cross-platform: the loopback TCP bind and signal wiring work on all
 // OSes; native PTY creation is OS-gated via build tags.
 package conpty
@@ -13,7 +13,7 @@ import (
 	"syscall"
 )
 
-// RunHost is the "ao pty-host" entrypoint. argv is everything after the
+// RunHost is the "delegient pty-host" entrypoint. argv is everything after the
 // subcommand name: [--start=attach] <sessionId> <cwd> <shellCmd> [shellArg...]
 //
 // --start=attach defers starting the process until a client first reports its
@@ -31,7 +31,7 @@ import (
 func RunHost(args []string, stdout io.Writer) int {
 	opts, args := splitHostOptionArgs(args)
 	if len(args) < 3 {
-		fmt.Fprintf(os.Stderr, "usage: ao pty-host [--start=attach] [--surface=lazy] [--size=COLSxROWS] [--replay=FILE] [--lines=N] <sessionId> <cwd> <shellCmd> [shellArg...]\n")
+		fmt.Fprintf(os.Stderr, "usage: delegient pty-host [--start=attach] [--surface=lazy] [--size=COLSxROWS] [--replay=FILE] [--lines=N] <sessionId> <cwd> <shellCmd> [shellArg...]\n")
 		return 1
 	}
 

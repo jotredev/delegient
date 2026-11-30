@@ -62,7 +62,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 						return remoteHostDaemonError(err)
 					}
 					if status.Enabled && status.LoopbackOnly {
-						return errors.New("listener is loopback-only; run `ao remote-host disable` before enabling LAN and tunnel access")
+						return errors.New("listener is loopback-only; run `delegient remote-host disable` before enabling LAN and tunnel access")
 					}
 					if !status.Enabled {
 						if err := ctx.doJSON(cmd.Context(), "POST", "mobile/enable-lan-only", nil, &status); err != nil {
@@ -85,7 +85,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 				if status.AccountLinked {
 					message := "Linked to an Orchestrator account: its signed-in devices list this machine."
 					if status.AccountLinkRefused {
-						message = "Orchestrator Cloud refuses this machine's account link, so your devices may not list it. Run `ao remote-host link` again."
+						message = "Orchestrator Cloud refuses this machine's account link, so your devices may not list it. Run `delegient remote-host link` again."
 					}
 					if _, err := fmt.Fprintln(cmd.OutOrStdout(), message); err != nil {
 						return err
@@ -109,7 +109,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 					if !status.Tunnel.Fixed {
 						message = "Quick tunnel: the address changes on restart and has no uptime guarantee."
 						if !status.AccountLinked || status.AccountLinkRefused {
-							message += " Run `ao remote-host link` to add this machine to your Orchestrator account, which gives it a fixed address when the account has one free."
+							message += " Run `delegient remote-host link` to add this machine to your Orchestrator account, which gives it a fixed address when the account has one free."
 						}
 					}
 					if _, err := fmt.Fprintln(cmd.OutOrStdout(), message); err != nil {
@@ -122,17 +122,17 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 					}
 				}
 				if !publicAddress && ((tunnel || tunnelOnly) && action.name == "enable" || status.LoopbackOnly || status.Tunnel.Running || status.Tunnel.LastError != "" || status.Tunnel.Installing) {
-					message := "Tunnel: starting; run `ao remote-host status` for the HTTPS address"
+					message := "Tunnel: starting; run `delegient remote-host status` for the HTTPS address"
 					if !status.Tunnel.Supported {
 						flag := "--tunnel"
 						if status.LoopbackOnly || tunnelOnly {
 							flag = "--tunnel-only"
 						}
-						message = "Tunnel unavailable: install cloudflared, then rerun `ao remote-host enable " + flag + "`"
+						message = "Tunnel unavailable: install cloudflared, then rerun `delegient remote-host enable " + flag + "`"
 						// AO downloads its own cloudflared where it has a pinned
 						// build; the tunnel starts by itself when it lands.
 						if status.Tunnel.Installing {
-							message = "Tunnel: downloading cloudflared; run `ao remote-host status` for the HTTPS address"
+							message = "Tunnel: downloading cloudflared; run `delegient remote-host status` for the HTTPS address"
 						}
 					} else if status.Tunnel.LastError != "" && !status.Tunnel.Running {
 						message = "Tunnel unavailable: " + status.Tunnel.LastError
@@ -142,7 +142,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 					}
 				}
 				if status.RequireDeviceCredentials {
-					_, err := fmt.Fprintln(cmd.OutOrStdout(), "The pairing password is off. Run `ao remote-host pair` for a code to pair a device.")
+					_, err := fmt.Fprintln(cmd.OutOrStdout(), "The pairing password is off. Run `delegient remote-host pair` for a code to pair a device.")
 					return err
 				}
 				if action.name == "enable" {
@@ -156,7 +156,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 					case err != nil:
 						return remoteHostDaemonError(err)
 					case pairing.Code == "":
-						return errors.New("the daemon returned an empty pairing code; run `ao remote-host pair`")
+						return errors.New("the daemon returned an empty pairing code; run `delegient remote-host pair`")
 					default:
 						return printPairingCode(cmd, pairing)
 					}
@@ -167,7 +167,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 							return err
 						}
 					}
-					_, err := fmt.Fprintln(cmd.OutOrStdout(), "Pairing password hidden; run `ao remote-host status --show-password` to show it, or `ao remote-host pair` for a one-time code.")
+					_, err := fmt.Fprintln(cmd.OutOrStdout(), "Pairing password hidden; run `delegient remote-host status --show-password` to show it, or `delegient remote-host pair` for a one-time code.")
 					return err
 				}
 				if status.Password != "" {
@@ -196,7 +196,7 @@ func newRemoteHostCommand(ctx *commandContext) *cobra.Command {
 
 func remoteHostDaemonError(err error) error {
 	if errors.Is(err, errDaemonNotRunning) {
-		return daemonUnavailableError{message: "Orchestrator daemon is not running — run `ao daemon` on this machine", cause: errDaemonNotRunning}
+		return daemonUnavailableError{message: "Orchestrator daemon is not running — run `delegient daemon` on this machine", cause: errDaemonNotRunning}
 	}
 	return err
 }

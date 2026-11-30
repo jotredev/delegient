@@ -1266,7 +1266,7 @@ func TestLeaseCommandRunsAnAOPathWithAnApostrophe(t *testing.T) {
 	if out, err := exec.Command(ctl.Command, "snapshot").CombinedOutput(); err != nil { //nolint:gosec // test runs the wrapper it just wrote
 		t.Fatalf("run: %v %s", err, out)
 	}
-	if raw, _ := os.ReadFile(logPath); string(raw) != "ao device open\nshim snapshot\n" {
+	if raw, _ := os.ReadFile(logPath); string(raw) != "delegient device open\nshim snapshot\n" {
 		t.Fatalf("logged %q, want the device opened through that path, then the shim", raw)
 	}
 }
@@ -1297,7 +1297,7 @@ func TestRevokingACommandDoesNotDependOnItsMarker(t *testing.T) {
 }
 
 // Each run of a lease's command records itself, and a device that was put to
-// sleep is started again (through `ao device open`) before the command runs.
+// sleep is started again (through `delegient device open`) before the command runs.
 func TestLeaseCommandRecordsUseAndWakesASleepingDevice(t *testing.T) {
 	dir := t.TempDir()
 	logPath := filepath.Join(dir, "log")

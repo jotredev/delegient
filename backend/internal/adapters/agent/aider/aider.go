@@ -27,7 +27,7 @@ import (
 
 const (
 	adapterID                = "aider"
-	aiderNotificationCommand = "ao hooks aider notification"
+	aiderNotificationCommand = "delegient hooks aider notification"
 )
 
 // Plugin is the Aider agent adapter. It is safe for concurrent use; the binary

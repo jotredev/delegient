@@ -93,7 +93,7 @@ func backfill(ctx context.Context, service *sessionsearch.Service, logger *slog.
 
 // runSessionSearch performs the startup backfill and then sweeps on a timer
 // until ctx is cancelled. Each pass is bounded and yields, so a long backfill
-// never blocks session work. A reindex request (`ao search --reindex`) runs
+// never blocks session work. A reindex request (`delegient search --reindex`) runs
 // here too, between passes, so it never overlaps one.
 func runSessionSearch(ctx context.Context, service *sessionsearch.Service, logger *slog.Logger) {
 	defer sentryobs.RecoverBackground()

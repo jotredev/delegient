@@ -31,8 +31,8 @@ func writeLoginShellFixture(t *testing.T, path string) string {
 // root/cache.
 func linkDevLauncher(t *testing.T, root string) string {
 	t.Helper()
-	build := writeLoginShellFixture(t, filepath.Join(root, "cache", "aoagents", "agent-orchestrator", "bin", "ao"))
-	link := filepath.Join(root, "local-bin", "ao")
+	build := writeLoginShellFixture(t, filepath.Join(root, "cache", "aoagents", "agent-orchestrator", "bin", "delegient"))
+	link := filepath.Join(root, "local-bin", "delegient")
 	if err := os.MkdirAll(filepath.Dir(link), 0o750); err != nil {
 		t.Fatal(err)
 	}
@@ -47,9 +47,9 @@ func linkDevLauncher(t *testing.T, root string) string {
 // does, and doctor reports whether startup files left it there (#3562).
 func TestDoctorLoginShellReportsWhichAOItRuns(t *testing.T) {
 	root := t.TempDir()
-	app := writeLoginShellFixture(t, filepath.Join(root, "app", "ao"))
-	daemon := writeLoginShellFixture(t, filepath.Join(root, "daemon", "ao"))
-	other := writeLoginShellFixture(t, filepath.Join(root, "other", "ao"))
+	app := writeLoginShellFixture(t, filepath.Join(root, "app", "delegient"))
+	daemon := writeLoginShellFixture(t, filepath.Join(root, "daemon", "delegient"))
+	other := writeLoginShellFixture(t, filepath.Join(root, "other", "delegient"))
 	devLink := linkDevLauncher(t, root)
 	t.Setenv("XDG_CACHE_HOME", filepath.Join(root, "cache"))
 	t.Setenv("SHELL", "/bin/zsh")
@@ -102,8 +102,8 @@ func TestDoctorLoginShellReportsWhichAOItRuns(t *testing.T) {
 			if !ok {
 				t.Fatal("check skipped, want a result")
 			}
-			if check.Level != tc.wantLevel || check.Name != "ao-login-shell" || check.Section != doctorSectionTools {
-				t.Fatalf("check = %+v, want %s ao-login-shell in %s", check, tc.wantLevel, doctorSectionTools)
+			if check.Level != tc.wantLevel || check.Name != "delegient-login-shell" || check.Section != doctorSectionTools {
+				t.Fatalf("check = %+v, want %s delegient-login-shell in %s", check, tc.wantLevel, doctorSectionTools)
 			}
 			for _, want := range tc.wantIn {
 				if !strings.Contains(check.Message, want) {
@@ -120,7 +120,7 @@ func TestDoctorLoginShellReportsWhichAOItRuns(t *testing.T) {
 			// The shell starts as a session's does: the pin first, plus the
 			// wrappers that restore it after the user's startup files.
 			head := []string{"-c", `exec "$@" </dev/null >/dev/null 2>&1`, "sh", "/usr/bin/env", "PATH=" + pinned + ":/usr/bin:/bin"}
-			tail := []string{"/bin/zsh", "-l", "-c", `command -v ao >"$1"`, "zsh"}
+			tail := []string{"/bin/zsh", "-l", "-c", `command -v delegient >"$1"`, "zsh"}
 			wrappers := filepath.Join(dataDir, "runtime", "login-shell")
 			if gotName != "/bin/sh" || len(gotArgs) < len(head)+len(tail)+1 || !slices.Equal(gotArgs[:len(head)], head) ||
 				!slices.Equal(gotArgs[len(gotArgs)-len(tail)-1:len(gotArgs)-1], tail) ||
@@ -139,7 +139,7 @@ func ptr(s string) *string { return &s }
 
 func TestDoctorLoginShellSkipsWhatItCannotProbe(t *testing.T) {
 	dir := t.TempDir()
-	app := writeLoginShellFixture(t, filepath.Join(dir, "ao"))
+	app := writeLoginShellFixture(t, filepath.Join(dir, "delegient"))
 	dev := writeLoginShellFixture(t, filepath.Join(dir, "ao-dev"))
 	for _, tc := range []struct{ name, shell, exe string }{
 		{"shell without POSIX command -v", "/opt/homebrew/bin/fish", app},
@@ -171,7 +171,7 @@ func TestDoctorLoginShellSkipsWhatItCannotProbe(t *testing.T) {
 // PATH, then ~/.profile prepends the directory holding AO's old dev launcher.
 func TestDoctorLoginShellCatchesStartupFilePrepend(t *testing.T) {
 	root := t.TempDir()
-	app := writeLoginShellFixture(t, filepath.Join(root, "app", "ao"))
+	app := writeLoginShellFixture(t, filepath.Join(root, "app", "delegient"))
 	devLink := linkDevLauncher(t, root)
 	home := filepath.Join(root, "home")
 	if err := os.MkdirAll(home, 0o750); err != nil {
@@ -231,7 +231,7 @@ func TestDoctorLoginShellPassesWhereAORepins(t *testing.T) {
 				t.Skipf("%s not installed", tc.shell)
 			}
 			root := t.TempDir()
-			app := writeLoginShellFixture(t, filepath.Join(root, "app", "ao"))
+			app := writeLoginShellFixture(t, filepath.Join(root, "app", "delegient"))
 			devLink := linkDevLauncher(t, root)
 			home := filepath.Join(root, "home")
 			if err := os.MkdirAll(home, 0o750); err != nil {
@@ -263,7 +263,7 @@ func TestDoctorLoginShellPassesWhereAORepins(t *testing.T) {
 // the probe must start its shell the same way.
 func TestDoctorLoginShellPinsWhatSessionsPin(t *testing.T) {
 	root := t.TempDir()
-	app := writeLoginShellFixture(t, filepath.Join(root, "app", "ao"))
+	app := writeLoginShellFixture(t, filepath.Join(root, "app", "delegient"))
 	writeLoginShellFixture(t, filepath.Join(root, "app", "tmux"))
 	dataDir := filepath.Join(root, "data")
 	t.Setenv("SHELL", "/bin/zsh")
@@ -278,7 +278,7 @@ func TestDoctorLoginShellPinsWhatSessionsPin(t *testing.T) {
 		CommandOutput: func(_ context.Context, _ string, args ...string) ([]byte, error) {
 			gotArgs = args
 			// With nothing reordering PATH, the shell finds the shim itself.
-			return nil, os.WriteFile(args[len(args)-1], []byte(filepath.Join(shim, "ao")+"\n"), 0o600)
+			return nil, os.WriteFile(args[len(args)-1], []byte(filepath.Join(shim, "delegient")+"\n"), 0o600)
 		},
 		ProcessAlive: func(int) bool { return false },
 	}.withDefaults()}
@@ -296,7 +296,7 @@ func TestDoctorLoginShellPinsWhatSessionsPin(t *testing.T) {
 // leave it: the shell finds the shim sessions pin, which is still this binary.
 func TestDoctorLoginShellPassesThroughTheShim(t *testing.T) {
 	root := t.TempDir()
-	app := writeLoginShellFixture(t, filepath.Join(root, "bin", "ao"))
+	app := writeLoginShellFixture(t, filepath.Join(root, "bin", "delegient"))
 	writeLoginShellFixture(t, filepath.Join(root, "bin", "gopls"))
 	home := filepath.Join(root, "home")
 	if err := os.MkdirAll(home, 0o750); err != nil {

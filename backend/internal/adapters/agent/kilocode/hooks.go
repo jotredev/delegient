@@ -36,10 +36,10 @@ const (
 	kilocodePluginSentinel = "agent-orchestrator: managed kilocode activity plugin"
 
 	// kilocodeHookCommandPrefix identifies the hook commands AO owns. The
-	// embedded plugin shells `ao hooks kilocode <event>`; this prefix is the
-	// shared contract with the `ao hooks` CLI dispatcher and is asserted by tests
+	// embedded plugin shells `delegient hooks kilocode <event>`; this prefix is the
+	// shared contract with the `delegient hooks` CLI dispatcher and is asserted by tests
 	// so the plugin can't silently drift away from it.
-	kilocodeHookCommandPrefix = "ao hooks kilocode "
+	kilocodeHookCommandPrefix = "delegient hooks kilocode "
 )
 
 // kilocodePluginSource is the AO-managed Kilo Code plugin, embedded so it ships
@@ -53,7 +53,7 @@ var kilocodePluginSource string
 
 // kilocodeManagedEvents are the normalized activity events the embedded plugin
 // reports. They are defined here (not parsed from the file) so tests can assert
-// the plugin wires every one via the `ao hooks kilocode <event>` command, and
+// the plugin wires every one via the `delegient hooks kilocode <event>` command, and
 // they mirror exactly the events kilocode.DeriveActivityState switches on.
 var kilocodeManagedEvents = []string{"session-start", "user-prompt-submit", "permission-request", "stop"}
 

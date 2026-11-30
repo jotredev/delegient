@@ -313,7 +313,7 @@ const payload = JSON.parse(fs.readFileSync(0, "utf8"));
 const names = {SessionStart:"session-start", AgentStart:"agent-start", UserPromptSubmit:"user-prompt-submit", Stop:"stop", PermissionRequest:"permission-request", PermissionResult:"permission-result", Interrupt:"interrupt"};
 if (payload.session_id === "session-init") delete payload.session_id;
 if (event === "UserPromptSubmit") payload.prompt = payload.user_message;
-if (names[event]) spawnSync("ao", ["hooks", "mastra-code", names[event]], {input:JSON.stringify(payload), stdio:["pipe","ignore","ignore"], timeout:4000, windowsHide:true});
+if (names[event]) spawnSync("delegient", ["hooks", "mastra-code", names[event]], {input:JSON.stringify(payload), stdio:["pipe","ignore","ignore"], timeout:4000, windowsHide:true});
 `
 
 // The native thread ID becomes visible before saved metadata finishes loading.

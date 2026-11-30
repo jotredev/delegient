@@ -29,7 +29,7 @@ func startProcess(cfg processStartConfig) error {
 		cmd.Stderr = cfg.Stderr
 	}
 	// Detach the app into its own session/process group so a Ctrl-C in the
-	// terminal where `ao start` runs doesn't also SIGINT it (it would otherwise
+	// terminal where `delegient start` runs doesn't also SIGINT it (it would otherwise
 	// share the launcher's group).
 	cmd.SysProcAttr = detachSysProcAttr()
 	if err := cmd.Start(); err != nil {

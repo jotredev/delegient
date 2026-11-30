@@ -58,7 +58,7 @@ func TestPaneListsTabsAndSplits(t *testing.T) {
 	if capture.capability != "cap-aa-47" {
 		t.Fatalf("capability header = %q, want the session's capability", capture.capability)
 	}
-	for _, want := range []string{"Split panes: on", "On screen: sh-1", "Terminal 1 (claude-code)", "g1 (on screen)", "50% wide", "focused", "ao pane run sh-1 <command>"} {
+	for _, want := range []string{"Split panes: on", "On screen: sh-1", "Terminal 1 (claude-code)", "g1 (on screen)", "50% wide", "focused", "delegient pane run sh-1 <command>"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("output missing %q:\n%s", want, out)
 		}

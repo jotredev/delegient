@@ -47,7 +47,7 @@ const (
 	offlineRenderContentSecurityPolicy = renderContentSecurityPolicy + "; default-src data: blob: 'unsafe-inline' 'unsafe-eval'; form-action 'none'"
 	// A terminal session has no thread to show a page in; point the agent at
 	// the command that does work there.
-	renderNeedsChatMessage = "ao render works only in chat sessions; in a terminal session, open the file with ao preview <file>"
+	renderNeedsChatMessage = "delegient render works only in chat sessions; in a terminal session, open the file with delegient preview <file>"
 )
 
 var (

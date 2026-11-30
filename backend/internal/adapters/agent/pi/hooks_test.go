@@ -92,7 +92,7 @@ func TestPiExtensionStopEventOrderingFollowsProbedSupport(t *testing.T) {
 				t.Fatal(err)
 			}
 			capturePath := filepath.Join(fixtureDir, "calls.jsonl")
-			if err := os.WriteFile(filepath.Join(fixtureDir, "ao"), []byte(`#!/usr/bin/env node
+			if err := os.WriteFile(filepath.Join(fixtureDir, "delegient"), []byte(`#!/usr/bin/env node
 const fs = require("node:fs");
 let input = "";
 process.stdin.setEncoding("utf8");

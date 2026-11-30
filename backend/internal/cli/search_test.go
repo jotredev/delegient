@@ -20,7 +20,7 @@ func TestSearchSendsQueryAndFilters(t *testing.T) {
 			w.WriteHeader(http.StatusAccepted)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/search/sessions":
 			query = r.URL.RawQuery
-			_, _ = io.WriteString(w, `{"query":"flaky login","results":[{"sessionId":"proj-1","projectId":"proj","harness":"claude-code","kind":"user","messageId":"msg-1","seq":3,"snippet":"the flaky login test","rank":-0.4,"createdAt":"2026-08-09T12:00:00Z","sessionName":"Fix the login test","projectName":"proj","sessionState":"terminated","resumeCommand":"ao session resume-agent proj-1"}],"total":1,"limit":5,"offset":0,"sort":"relevance","coverage":{"state":"ready","indexedSources":2,"pendingSources":0,"unsupportedSources":0,"unavailableSources":0,"indexedDocs":9}}`)
+			_, _ = io.WriteString(w, `{"query":"flaky login","results":[{"sessionId":"proj-1","projectId":"proj","harness":"claude-code","kind":"user","messageId":"msg-1","seq":3,"snippet":"the flaky login test","rank":-0.4,"createdAt":"2026-08-09T12:00:00Z","sessionName":"Fix the login test","projectName":"proj","sessionState":"terminated","resumeCommand":"delegient session resume-agent proj-1"}],"total":1,"limit":5,"offset":0,"sort":"relevance","coverage":{"state":"ready","indexedSources":2,"pendingSources":0,"unsupportedSources":0,"unavailableSources":0,"indexedDocs":9}}`)
 		default:
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -68,7 +68,7 @@ func TestSearchSendsQueryAndFilters(t *testing.T) {
 	if !strings.Contains(out, "Fix the login test") || !strings.Contains(out, "flaky login test") {
 		t.Fatalf("output = %q", out)
 	}
-	// The id is what `ao session resume-agent` and an in-app link take; a name
+	// The id is what `delegient session resume-agent` and an in-app link take; a name
 	// alone left a person reading the table nothing to act on.
 	lines := strings.Split(strings.TrimSpace(out), "\n")
 	if !strings.HasPrefix(lines[0], "ID ") || len(lines) < 2 || !strings.HasPrefix(lines[1], "proj-1 ") {
@@ -84,7 +84,7 @@ func TestSearchJSONIsMachineReadable(t *testing.T) {
 		case r.URL.Path == "/internal/telemetry/cli-invoked":
 			w.WriteHeader(http.StatusAccepted)
 		case r.Method == http.MethodGet && r.URL.Path == "/api/v1/search/sessions":
-			_, _ = io.WriteString(w, `{"query":"reaper","results":[{"sessionId":"proj-1","projectId":"proj","harness":"codex","kind":"command","messageId":"","seq":9,"snippet":"the reaper leaks","highlights":[{"start":4,"end":10}],"rank":-0.2,"createdAt":"2026-08-09T12:00:00Z","resumeCommand":"ao session resume-agent proj-1"}],"total":1,"limit":20,"offset":0,"sort":"relevance","group":"session","coverage":{"state":"ready"}}`)
+			_, _ = io.WriteString(w, `{"query":"reaper","results":[{"sessionId":"proj-1","projectId":"proj","harness":"codex","kind":"command","messageId":"","seq":9,"snippet":"the reaper leaks","highlights":[{"start":4,"end":10}],"rank":-0.2,"createdAt":"2026-08-09T12:00:00Z","resumeCommand":"delegient session resume-agent proj-1"}],"total":1,"limit":20,"offset":0,"sort":"relevance","group":"session","coverage":{"state":"ready"}}`)
 		default:
 			t.Errorf("unexpected request: %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -104,7 +104,7 @@ func TestSearchJSONIsMachineReadable(t *testing.T) {
 	if len(response.Results) != 1 || response.Results[0].Kind != "command" {
 		t.Fatalf("results = %+v, want the command-output document", response.Results)
 	}
-	if response.Results[0].ResumeCommand != "ao session resume-agent proj-1" {
+	if response.Results[0].ResumeCommand != "delegient session resume-agent proj-1" {
 		t.Fatalf("resume command = %q", response.Results[0].ResumeCommand)
 	}
 	if response.Coverage.State != "ready" || response.Sort != "relevance" || response.Group != "session" {

@@ -465,7 +465,7 @@ func TestWiring_StartSessionSpawnsScratchWithoutGitRepo(t *testing.T) {
 // must tolerate a true-nil ports.Tracker so Spawn's issue-context guard fires
 // instead of dereferencing a typed-nil *github.Tracker. The pre-fix wiring
 // assigned the typed-nil return of newGitHubTracker directly, and
-// `ao spawn --issue` panicked on the first lookup. The multi-tracker is now
+// `delegient spawn --issue` panicked on the first lookup. The multi-tracker is now
 // built once in Run and passed in (see newMultiTracker); this test exercises
 // the service-side nil-guard directly.
 func TestStartSession_SpawnDoesNotPanicWhenNoTrackerToken(t *testing.T) {

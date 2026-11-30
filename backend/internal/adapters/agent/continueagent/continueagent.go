@@ -11,7 +11,7 @@
 // PreToolUse, PostToolUse, Stop, Notification) with the standard hook payload
 // (session_id, hook_event_name, hookSpecificOutput, permissionDecision,
 // additionalContext). So we install Claude-shaped hook specs, but route them
-// through the Continue hook token ("ao hooks continue <evt>") so activity and
+// through the Continue hook token ("delegient hooks continue <evt>") so activity and
 // session metadata stay attributed to the Continue harness.
 //
 // Launch is interactive via `cn [--auto|--readonly] [--rule <rule>] [-- <prompt>]`.
@@ -42,7 +42,7 @@ const adapterID = "continue"
 const (
 	continueClaudeSettingsDirName  = ".claude"
 	continueClaudeSettingsFileName = "settings.local.json"
-	continueHookCommandPrefix      = "ao hooks continue "
+	continueHookCommandPrefix      = "delegient hooks continue "
 	continueHookTimeout            = 30
 )
 
@@ -63,7 +63,7 @@ var continueSessionStartMatcher = "startup|resume|clear|compact"
 
 // continueManagedHooks is Claude Code's hook event shape with Continue-specific
 // AO hook commands. Continue reads this file through its Claude compatibility
-// layer, while `ao hooks continue` keeps activity and session metadata
+// layer, while `delegient hooks continue` keeps activity and session metadata
 // attributed to the Continue harness.
 var continueManagedHooks = []hooksjson.HookSpec{
 	{Event: "SessionStart", Matcher: &continueSessionStartMatcher, Command: continueHookCommandPrefix + "session-start"},
@@ -81,7 +81,7 @@ var continueManagedHooks = []hooksjson.HookSpec{
 var continueHooks = hooksjson.Manager{
 	Label:                 adapterID,
 	CommandPrefix:         continueHookCommandPrefix,
-	LegacyCommandPrefixes: []string{"ao hooks claude-code "},
+	LegacyCommandPrefixes: []string{"delegient hooks claude-code "},
 	Timeout:               continueHookTimeout,
 	Path:                  continueClaudeSettingsPath,
 	Managed:               continueManagedHooks,
@@ -166,7 +166,7 @@ func (p *Plugin) GetPromptDeliveryStrategy(ctx context.Context, cfg ports.Launch
 // GetAgentHooks installs Claude Code-shaped hooks because the Continue CLI
 // natively reads Claude Code hook settings.
 //
-// The installed commands are "ao hooks continue <evt>". Continue still fires
+// The installed commands are "delegient hooks continue <evt>". Continue still fires
 // Claude-format events, but the Continue token makes AO store activity under the
 // actual harness instead of under claude-code.
 func (p *Plugin) GetAgentHooks(ctx context.Context, cfg ports.WorkspaceHookConfig) error {

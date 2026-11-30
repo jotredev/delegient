@@ -25,6 +25,12 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/telemetrymeta"
 )
 
+func TestRootCommandUsesDelegientName(t *testing.T) {
+	if got := NewRootCommand(Deps{}).Use; got != "delegient" {
+		t.Fatalf("root command Use = %q, want delegient", got)
+	}
+}
+
 func TestRootHelpDoesNotShowDaemon(t *testing.T) {
 	out, _, err := executeCLI(t, Deps{}, "--help")
 	if err != nil {
@@ -181,16 +187,16 @@ func TestCLIInvocationActorType(t *testing.T) {
 
 func TestTelemetryMetaClassifiesRegisteredCommandPaths(t *testing.T) {
 	systemCommands := map[string]struct{}{
-		"ao agent-process":           {},
-		"ao agent-process supervise": {},
-		"ao chat-host":               {},
-		"ao completion":              {},
-		"ao daemon":                  {},
-		"ao help":                    {},
-		"ao mcp":                     {},
-		"ao pty-host":                {},
-		"ao start":                   {},
-		"ao unreal-provider":         {},
+		"delegient agent-process":           {},
+		"delegient agent-process supervise": {},
+		"delegient chat-host":               {},
+		"delegient completion":              {},
+		"delegient daemon":                  {},
+		"ao help":                           {},
+		"delegient mcp":                     {},
+		"delegient pty-host":                {},
+		"delegient start":                   {},
+		"delegient unreal-provider":         {},
 	}
 
 	var failures []string
@@ -221,10 +227,10 @@ func TestUsageErrorCommandDropsUserArgs(t *testing.T) {
 		wantCommand string
 		wantPath    string
 	}{
-		{[]string{"send", "orchestrator-pack-5", "wake", "heartbeat.reconcile"}, "send", "ao send"},
-		{[]string{"status", "extra"}, "status", "ao status"},
-		{[]string{"not-a-command", "whatever"}, "ao", "ao"},
-		{[]string{"--bad-flag"}, "ao", "ao"},
+		{[]string{"send", "orchestrator-pack-5", "wake", "heartbeat.reconcile"}, "send", "delegient send"},
+		{[]string{"status", "extra"}, "status", "delegient status"},
+		{[]string{"not-a-command", "whatever"}, "delegient", "delegient"},
+		{[]string{"--bad-flag"}, "delegient", "delegient"},
 	} {
 		command, path := usageErrorCommand(tc.args)
 		if command != tc.wantCommand || path != tc.wantPath {

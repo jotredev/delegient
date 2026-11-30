@@ -837,7 +837,7 @@ func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePe
 	return out
 }
 
-// newHooksCommand builds the hidden `ao hooks <agent> <event>` command that
+// newHooksCommand builds the hidden `delegient hooks <agent> <event>` command that
 // agent CLIs invoke from their workspace-local hook config. It reads the native
 // hook payload from stdin and the AO session id from DELEGIENT_SESSION_ID, derives an
 // activity state for the event, and reports it to the daemon.
@@ -1262,7 +1262,7 @@ func (c *commandContext) emitSessionStartContext(agent, event, sessionID string)
 // agent: stderr for the agent's hook runner, plus a best-effort append to
 // $DELEGIENT_DATA_DIR/hooks.log so the failure can be diagnosed after the fact.
 func (c *commandContext) reportHookFailure(agent, event, sessionID string, cause error) {
-	msg := fmt.Sprintf("ao hooks %s %s: %v", agent, event, cause)
+	msg := fmt.Sprintf("delegient hooks %s %s: %v", agent, event, cause)
 	if !errors.Is(cause, errDaemonNotRunning) {
 		_, _ = fmt.Fprintln(c.deps.Err, msg)
 	}

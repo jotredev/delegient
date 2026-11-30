@@ -158,7 +158,7 @@ func TestLifecycleSavedSessionIDFlowsToExactRestoreCommand(t *testing.T) {
 	env := map[string]string{
 		"DELEGIENT_RUNTIME_LAUNCH_ID": "launch-7",
 		"DELEGIENT_RUN_FILE":          runPath,
-		codewhaleHomeEnv:       codewhaleHome,
+		codewhaleHomeEnv:              codewhaleHome,
 	}
 	p := &Plugin{resolvedBinary: "/opt/codewhale"}
 	if err := p.PrepareRuntimeLaunch(context.Background(), ports.WorkspaceHookConfig{

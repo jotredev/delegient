@@ -18,14 +18,14 @@ import (
 // emission against a real sqlite store, so the test proves the production write
 // path yields exactly the fields semanticMessageAccepted reads.
 //
-// Scenario (the one the reviewer asked for): an ao send (coordination) delivery
+// Scenario (the one the reviewer asked for): an delegient send (coordination) delivery
 // is accepted and its turn finishes between activity polls. The harness emits a
 // coordination UserPromptSubmit (advancing the session to active, recording the
 // coordination checkpoint keyed to this delivery ID and scoped to the current
 // runtime launch) and then a Stop (returning the session to idle). By the time
 // send()'s confirmation polls, Active is gone — only the durable marker remains.
 // Confirmation must honor it and return nil instead of a false
-// ErrDeliveryUnconfirmed that would trigger a duplicate ao send.
+// ErrDeliveryUnconfirmed that would trigger a duplicate delegient send.
 func TestSend_CoordinationAcceptanceMarker_RealStore(t *testing.T) {
 	ctx := context.Background()
 	at := time.Date(2026, 10, 23, 9, 0, 0, 0, time.UTC)

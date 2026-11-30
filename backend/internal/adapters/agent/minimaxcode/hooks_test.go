@@ -36,7 +36,7 @@ func TestRuntimeLaunchPinsHookCommandWithoutChangingTempPaths(t *testing.T) {
 	cfg.Env = map[string]string{
 		"DELEGIENT_SESSION_ID": cfg.SessionID, "DELEGIENT_DATA_DIR": cfg.DataDir,
 		"DELEGIENT_RUNTIME_LAUNCH_ID": "current-generation",
-		"TMPDIR":               "original-unix-temp", "TEMP": "original-temp", "TMP": "original-tmp",
+		"TMPDIR":                      "original-unix-temp", "TEMP": "original-temp", "TMP": "original-tmp",
 	}
 	plugin.AugmentRuntimeLaunchEnv(cfg.Env, cfg.DataDir, domain.SessionID(cfg.SessionID), "current-generation")
 	for key, want := range map[string]string{"TMPDIR": "original-unix-temp", "TEMP": "original-temp", "TMP": "original-tmp"} {
@@ -219,7 +219,7 @@ func TestPrunedHookCannotReportAsCurrentGeneration(t *testing.T) {
 	bin := t.TempDir()
 	log := filepath.Join(t.TempDir(), "generations")
 	script := fmt.Sprintf("#!%s\nrequire('node:fs').appendFileSync(%q, process.env.DELEGIENT_RUNTIME_LAUNCH_ID+'\\n');\n", node, log)
-	if err := os.WriteFile(filepath.Join(bin, "ao"), []byte(script), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "delegient"), []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
 	for _, generation := range []string{"generation-one", "generation-two"} {
@@ -285,7 +285,7 @@ func TestStandingHookUsesImmutableGenerationContext(t *testing.T) {
 	}
 	bin := t.TempDir()
 	callback := fmt.Sprintf("#!%s\nprocess.exit(Number(process.env.FIXTURE_CALLBACK_STATUS || '0'));\n", node)
-	if err := os.WriteFile(filepath.Join(bin, "ao"), []byte(callback), 0700); err != nil {
+	if err := os.WriteFile(filepath.Join(bin, "delegient"), []byte(callback), 0700); err != nil {
 		t.Fatal(err)
 	}
 	preload := filepath.Join(t.TempDir(), "callback-failure.cjs")

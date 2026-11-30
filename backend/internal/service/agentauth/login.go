@@ -1498,7 +1498,7 @@ func (s *Service) recordCompletedLogin(agentID, method string, withdrawFailed bo
 }
 
 // RecordSignIn applies what a completed sign-in changes in AO's state when
-// the harness's own terminal login ran it, as `ao claude-login` does: AO
+// the harness's own terminal login ran it, as `delegient claude-login` does: AO
 // stops passing the harness an API key saved from its own panel, which would
 // override the new sign-in, and for Claude Code it removes an earlier setup
 // token. The key stays saved for other harnesses. It returns the variable

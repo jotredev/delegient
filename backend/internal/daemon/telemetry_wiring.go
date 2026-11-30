@@ -26,8 +26,8 @@ import (
 // Deliberately does NOT include ao.cli.invoked or ao.app.active: those are
 // already deduped to at most once per command-path/day (ao.cli.invoked) or
 // once per day (ao.app.active) at the httpd layer before they ever reach a
-// sink, including for ao hooks/ao pty-host and high-frequency polling
-// commands like ao status/ao session ls - adding them here would double up
+// sink, including for delegient hooks/ao pty-host and high-frequency polling
+// commands like delegient status/delegient session ls - adding them here would double up
 // on dedup logic that already owns that job and gains nothing.
 var aggregatedEventNames = []string{
 	"ao.http.5xx",

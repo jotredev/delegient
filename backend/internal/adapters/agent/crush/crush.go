@@ -23,7 +23,7 @@ import (
 
 const (
 	// adapterID is the registry id and the value users pass to
-	// `ao spawn --agent`. It matches domain.HarnessCrush.
+	// `delegient spawn --agent`. It matches domain.HarnessCrush.
 	adapterID = "crush"
 )
 

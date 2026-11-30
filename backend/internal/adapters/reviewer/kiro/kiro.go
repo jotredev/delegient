@@ -72,7 +72,7 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 }
 
 // effortArg returns the reviewer's level for `chat --effort`, or "" to use the
-// model default. A per-pass `ao review trigger --effort` is checked before the
+// model default. A per-pass `delegient review trigger --effort` is checked before the
 // review starts, so an unknown level here comes from saved or inherited config,
 // which may be meant for another agent, and is dropped like a worker's. A CLI
 // older than 2.6 has no --effort.
@@ -176,6 +176,6 @@ func shellAllowedCommands(inv ports.ReviewInvocation) []string {
 		`^` + gitPrefix + `log(?: ` + safeArg + `)*$`,
 		`^` + gitPrefix + `show(?: ` + safeArg + `)*(?: --(?: ` + safeArg + `)*)?$`,
 		`^` + base64Pipe + ports.ReviewPostCommandPattern + `$`,
-		`^` + base64Pipe + `ao review submit --session ` + session + ` ` + ports.ReviewRunArgsPattern + `$`,
+		`^` + base64Pipe + `delegient review submit --session ` + session + ` ` + ports.ReviewRunArgsPattern + `$`,
 	}
 }

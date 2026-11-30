@@ -16,18 +16,18 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/config"
 )
 
-// releaseRepo is the GitHub "owner/repo" that `ao start` fetches the desktop app
+// releaseRepo is the GitHub "owner/repo" that `delegient start` fetches the desktop app
 // from. It defaults to the production target and is overridable at build time so
 // a test binary fetches from the fork without a source edit:
 //
-//	go build -ldflags "-X github.com/aoagents/agent-orchestrator/backend/internal/cli.releaseRepo=harshitsinghbhandari/agent-orchestrator" ./cmd/ao
+//	go build -ldflags "-X github.com/aoagents/agent-orchestrator/backend/internal/cli.releaseRepo=harshitsinghbhandari/agent-orchestrator" ./cmd/delegient
 //
 // Mirrors how version.go's Version var is stamped by release tooling.
 //
 // Untrivial-ai is the org the repo was transferred to in July 2026. The old
 // AgentWrapper URLs still resolve only through GitHub's rename redirect, which
 // is not a contract: the same staleness that stranded the baked update feed
-// (#3523) would strand every `ao start` download the day that redirect stops.
+// (#3523) would strand every `delegient start` download the day that redirect stops.
 var releaseRepo = "Untrivial-ai/agent-orchestrator"
 
 // appBundleName is the macOS bundle directory name produced by electron-forge
@@ -35,11 +35,11 @@ var releaseRepo = "Untrivial-ai/agent-orchestrator"
 const appBundleName = "Delegient.app"
 
 // appStateFileName is the marker the desktop app writes under ~/.delegient on every
-// launch (spec §5). `ao start` is a read-only consumer of it.
+// launch (spec §5). `delegient start` is a read-only consumer of it.
 const appStateFileName = "app-state.json"
 
 // appState mirrors the app-written ~/.delegient/app-state.json marker (spec §5). Only
-// the desktop app writes it; `ao start` reads it as a fast-path hint and never
+// the desktop app writes it; `delegient start` reads it as a fast-path hint and never
 // trusts appPath without stat-ing it (invariant 2).
 type appState struct {
 	SchemaVersion    int    `json:"schemaVersion"`
@@ -54,7 +54,7 @@ type startOptions struct {
 	json bool
 }
 
-// startResult is the JSON shape emitted with --json: what `ao start` resolved,
+// startResult is the JSON shape emitted with --json: what `delegient start` resolved,
 // whether it fetched, whether it opened, and the resulting bundle path.
 type startResult struct {
 	Resolved bool   `json:"resolved"`
@@ -69,7 +69,7 @@ func newStartCommand(ctx *commandContext) *cobra.Command {
 		Use:   "start",
 		Short: "Fetch (if needed) and open the Delegient desktop app",
 		Long: "Fetch (if needed) and open the Delegient desktop app.\n\n" +
-			"The desktop app now owns the daemon, state, and updates. `ao start` no\n" +
+			"The desktop app now owns the daemon, state, and updates. `delegient start` no\n" +
 			"longer runs a daemon: it resolves the installed app (or downloads the\n" +
 			"latest release), opens it, and exits.",
 		Args: noArgs,
@@ -134,7 +134,7 @@ func (c *commandContext) runStart(ctx context.Context, cmd *cobra.Command, opts 
 // The exception exists because the marker is not authoritative about which copy
 // the user wants. The app rewrites it on every launch, so a stale copy (the
 // original download, one on a dmg) that got launched leaves the marker pointing
-// at itself, and `ao start` would then keep reopening that copy instead of the
+// at itself, and `delegient start` would then keep reopening that copy instead of the
 // install. /Applications is the one location the updater maintains, so prefer
 // it and let the marker cover the rest (~/Applications, unusual layouts).
 func (c *commandContext) resolveApp() string {
@@ -241,7 +241,7 @@ func windowsInstalledExe(localAppData string) string {
 	return filepath.Join(localAppData, "Programs", "Delegient", "delegient.exe")
 }
 
-// linuxAppImagePath is the stable location `ao start` downloads the AppImage to
+// linuxAppImagePath is the stable location `delegient start` downloads the AppImage to
 // and scans for. Keeping it out of the cleared staging dir lets re-runs resolve
 // the existing download instead of re-fetching (spec §6.2/§6.3).
 func linuxAppImagePath() string {
@@ -377,7 +377,7 @@ func (c *commandContext) fetchApp(ctx context.Context, w io.Writer) (string, err
 	case "linux":
 		return c.fetchAppLinux(ctx, w)
 	default:
-		return "", fmt.Errorf("ao start: fetch not supported on %s", runtime.GOOS)
+		return "", fmt.Errorf("delegient start: fetch not supported on %s", runtime.GOOS)
 	}
 }
 
@@ -410,7 +410,7 @@ func (c *commandContext) fetchAppDarwin(ctx context.Context, w io.Writer) (strin
 	}
 
 	// The unpack step is silent and can take seconds on a large bundle; announce
-	// it so a quiet `ao start` doesn't look hung after the download finishes.
+	// it so a quiet `delegient start` doesn't look hung after the download finishes.
 	_, _ = fmt.Fprintln(w, "Unpacking...")
 	// ditto preserves the .app code signature; plain unzip corrupts it (spec §6.3).
 	if out, err := c.deps.CommandOutput(ctx, "ditto", "-x", "-k", zipPath, staging); err != nil {
@@ -419,7 +419,7 @@ func (c *commandContext) fetchAppDarwin(ctx context.Context, w io.Writer) (strin
 
 	appPath := filepath.Join(staging, appBundleName)
 	if !isUsableBundle(appPath) {
-		return "", fmt.Errorf("ao start: %s not found in unpacked release at %s", appBundleName, staging)
+		return "", fmt.Errorf("delegient start: %s not found in unpacked release at %s", appBundleName, staging)
 	}
 	return appPath, nil
 }
@@ -467,11 +467,11 @@ func (c *commandContext) fetchAppWindows(ctx context.Context, w io.Writer) (stri
 
 	local := os.Getenv("LOCALAPPDATA")
 	if local == "" {
-		return "", fmt.Errorf("ao start: LOCALAPPDATA not set; cannot locate installed app")
+		return "", fmt.Errorf("delegient start: LOCALAPPDATA not set; cannot locate installed app")
 	}
 	appPath := windowsInstalledExe(local)
 	if !isUsableBundle(appPath) {
-		return "", fmt.Errorf("ao start: installed app not found at %s", appPath)
+		return "", fmt.Errorf("delegient start: installed app not found at %s", appPath)
 	}
 	return appPath, nil
 }
@@ -507,7 +507,7 @@ func (c *commandContext) fetchAppLinux(ctx context.Context, w io.Writer) (string
 		return "", fmt.Errorf("install AppImage: %w", err)
 	}
 	if !isUsableBundle(appPath) {
-		return "", fmt.Errorf("ao start: AppImage not found at %s", appPath)
+		return "", fmt.Errorf("delegient start: AppImage not found at %s", appPath)
 	}
 	return appPath, nil
 }
@@ -651,7 +651,7 @@ func assetName() (string, error) {
 		}
 		return "agent-orchestrator-linux-x64.AppImage", nil
 	default:
-		return "", fmt.Errorf("ao start: no release asset for %s", runtime.GOOS)
+		return "", fmt.Errorf("delegient start: no release asset for %s", runtime.GOOS)
 	}
 }
 
@@ -660,7 +660,7 @@ func assetName() (string, error) {
 // mirroring assetArch rather than fetching a 404.
 func requireAMD64() (string, error) {
 	if runtime.GOARCH != "amd64" {
-		return "", fmt.Errorf("ao start: unsupported architecture %q on %s (only amd64 is published)", runtime.GOARCH, runtime.GOOS)
+		return "", fmt.Errorf("delegient start: unsupported architecture %q on %s (only amd64 is published)", runtime.GOARCH, runtime.GOOS)
 	}
 	return "x64", nil
 }
@@ -673,7 +673,7 @@ func assetArch(goarch string) (string, error) {
 	case "amd64":
 		return "x64", nil
 	default:
-		return "", fmt.Errorf("ao start: unsupported architecture %q", goarch)
+		return "", fmt.Errorf("delegient start: unsupported architecture %q", goarch)
 	}
 }
 
@@ -696,7 +696,7 @@ func (c *commandContext) openApp(ctx context.Context, appPath string) (bool, err
 		return true, nil
 	case "windows", "linux":
 		// No `open`-style launcher on these platforms; exec the bundle directly,
-		// detached, so `ao start` does not block on the app. StartProcess uses
+		// detached, so `delegient start` does not block on the app. StartProcess uses
 		// cmd.Start() + a detached SysProcAttr (see process.go).
 		//
 		// ponytail: on some Linux hosts the AppImage may need --no-sandbox; not
@@ -722,10 +722,10 @@ func (c *commandContext) openApp(ctx context.Context, appPath string) (bool, err
 func (c *commandContext) printDeprecationNotice(w io.Writer) {
 	_, _ = fmt.Fprint(w, "Delegient is now a desktop app, and the npm `ao` is just its launcher.\n"+
 		"The app is distributed from the website and GitHub Releases; it owns the daemon and updates itself.\n"+
-		"You can keep running `ao start` to fetch (if needed) and open it.\n")
+		"You can keep running `delegient start` to fetch (if needed) and open it.\n")
 }
 
-// printManualOpen tells the user how to open the bundle when `ao start` could
+// printManualOpen tells the user how to open the bundle when `delegient start` could
 // not launch it for them (non-darwin, or a failed launch handled upstream).
 func (c *commandContext) printManualOpen(w io.Writer, appPath string) {
 	_, _ = fmt.Fprintf(w, "Could not open the app automatically. Open it manually: %s\n", appPath)

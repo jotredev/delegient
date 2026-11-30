@@ -113,7 +113,7 @@ func TestSessionGet_TranscriptHumanAndJSON(t *testing.T) {
 		"turn t_41 running",
 		"plan 1/2 done",
 		"incomplete: turn t_41 running; entry 4 streaming; entry 5 pending; entry 6 running",
-		"older: ao session get demo-1 --transcript 6 --before 1",
+		"older: delegient session get demo-1 --transcript 6 --before 1",
 		"#1 ",
 		"user/human",
 		"#2 ",
@@ -126,7 +126,7 @@ func TestSessionGet_TranscriptHumanAndJSON(t *testing.T) {
 		"#4 ",
 		"STREAMING",
 		"attachment: image shot.png image/png",
-		"chars omitted; full entry: ao session get demo-1 --transcript 1 --before 3 --cap 0",
+		"chars omitted; full entry: delegient session get demo-1 --transcript 1 --before 3 --cap 0",
 		"Re-run with --cap 0 for full text.",
 	} {
 		if !strings.Contains(out, want) {
@@ -303,7 +303,7 @@ func TestSessionGet_TranscriptEdges(t *testing.T) {
 		if errors.As(err, &usage) {
 			t.Fatal("TUI refusal must not be a usage error")
 		}
-		if !strings.Contains(err.Error(), "Terminal UI mode") || !strings.Contains(err.Error(), "ao session get demo-1") {
+		if !strings.Contains(err.Error(), "Terminal UI mode") || !strings.Contains(err.Error(), "delegient session get demo-1") {
 			t.Fatalf("message = %v", err)
 		}
 		if conv {

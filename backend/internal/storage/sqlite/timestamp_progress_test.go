@@ -130,7 +130,7 @@ func TestTimestampProgressRestoreUsesDatabaseState(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	before, err := os.ReadFile(filepath.Join(dir, "ao.db"))
+	before, err := os.ReadFile(filepath.Join(dir, "delegient.db"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestTimestampProgressRestoreUsesDatabaseState(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "timestamp-repair-skips.json"), []byte(`{"_repaired":"3","_complete3/sessions":"stale"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "ao.db"), before, 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "delegient.db"), before, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	restored, counts := openTimestampProgressStore(t, dir)

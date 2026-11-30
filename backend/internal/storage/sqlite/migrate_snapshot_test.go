@@ -24,7 +24,7 @@ var migrationSnapshots struct {
 	highest int64
 }
 
-// snapshotDSN keeps the checkpoint databases in rollback-journal mode so ao.db
+// snapshotDSN keeps the checkpoint databases in rollback-journal mode so delegient.db
 // is complete on disk after every commit. WAL would leave committed frames in a
 // sidecar file that a plain file read silently misses.
 const snapshotDSN = "?_pragma=busy_timeout(5000)&_pragma=foreign_keys(ON)"
@@ -68,7 +68,7 @@ func buildMigrationSnapshots(t *testing.T, version int64, fsys fs.FS) []byte {
 		migrationSnapshots.images[version] = snapshot
 		return snapshot
 	}
-	databasePath := filepath.Join(t.TempDir(), "ao.db")
+	databasePath := filepath.Join(t.TempDir(), "delegient.db")
 	if migrationSnapshots.highest > 0 {
 		if err := os.WriteFile(databasePath, migrationSnapshots.images[migrationSnapshots.highest], 0o600); err != nil {
 			t.Fatalf("resume migration checkpoint %d: %v", migrationSnapshots.highest, err)
@@ -117,7 +117,7 @@ func openMigratedDatabaseCopyNoForeignKeys(t *testing.T, version int64) *sql.DB 
 // it when the test later hands that directory to the production Open path.
 func openMigratedDatabaseCopyAt(t *testing.T, dataDir string, version int64, dsn string) *sql.DB {
 	t.Helper()
-	if err := os.WriteFile(filepath.Join(dataDir, "ao.db"), migratedDatabaseSnapshot(t, version), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(dataDir, "delegient.db"), migratedDatabaseSnapshot(t, version), 0o600); err != nil {
 		t.Fatalf("copy migration %d checkpoint: %v", version, err)
 	}
 	db, err := sql.Open("sqlite", databaseURI(dataDir)+dsn)
@@ -170,7 +170,7 @@ INSERT INTO checkpoints VALUES (20261014093000123);
 		{lastTimestamp, lastTimestamp, 4},
 	} {
 		snapshot := buildMigrationSnapshots(t, tt.requested, fsys)
-		databasePath := filepath.Join(t.TempDir(), "ao.db")
+		databasePath := filepath.Join(t.TempDir(), "delegient.db")
 		if err := os.WriteFile(databasePath, snapshot, 0o600); err != nil {
 			t.Fatalf("copy checkpoint %d: %v", tt.requested, err)
 		}
