@@ -82,13 +82,13 @@ describe("Report a problem", () => {
 		expect(screen.getByRole("button", { name: "Report a problem" })).toBeEnabled();
 		expect(captureRendererEvent).toHaveBeenCalledWith("ao.renderer.support_submitted", { destination: "terminal", outcome: "failed" });
 	});
-	it("shows one action and enabled secondary links", () => {
+	it("shows one action and the GitHub link", () => {
 		renderReport();
 		expect(screen.getAllByRole("button")).toHaveLength(1);
-		for (const name of ["GitHub", "Discord", "Email"]) expect(screen.getByRole("link", { name })).toHaveAttribute("href");
+		for (const name of ["GitHub"]) expect(screen.getByRole("link", { name })).toHaveAttribute("href");
 		expect(screen.getByText("Starts an agent that gathers logs, asks what went wrong and can file the issue for you.")).toBeInTheDocument();
 	});
-	it("prefills GitHub diagnostics and keeps Discord and email as plain links", async () => {
+	it("prefills GitHub diagnostics", async () => {
 		vi.spyOn(aoBridge.app, "getVersion").mockResolvedValue("1.2.3");
 		vi.spyOn(aoBridge.daemon, "getStatus").mockResolvedValue({ state: "ready", message: "Failed /Users/alice/repo token=private" });
 		const open = vi.spyOn(aoBridge.app, "openExternal").mockResolvedValue(undefined);
@@ -100,14 +100,8 @@ describe("Report a problem", () => {
 		expect(url.searchParams.get("body")).toContain("[redacted-local-path]");
 		expect(url.searchParams.get("body")).not.toContain("private");
 		await waitFor(() => expect(captureRendererEvent).toHaveBeenCalledWith("ao.renderer.support_submitted", { destination: "github", outcome: "succeeded" }));
-		for (const [name, href] of [["Discord", "https://discord.gg/WjKNa7EbB8"], ["Email", "mailto:prasad@untrivial.ai?cc=prateek@orchestrator.inc"]]) {
-			expect(screen.getByRole("link", { name })).toHaveAttribute("href", href);
-			fireEvent.click(screen.getByRole("link", { name }));
-			expect(open).toHaveBeenLastCalledWith(href);
-			await waitFor(() => expect(captureRendererEvent).toHaveBeenCalledWith("ao.renderer.support_submitted", { destination: name.toLowerCase(), outcome: "succeeded" }));
-		}
 	});
-	it.each(["github", "discord", "email"])("opens the %s link through the desktop bridge and reports failures", async (destination) => {
+	it.each(["github"])("opens the %s link through the desktop bridge and reports failures", async (destination) => {
 		const open = vi.spyOn(aoBridge.app, "openExternal").mockRejectedValue(new Error("blocked"));
 		renderReport();
 		await waitFor(() => expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toContain("body="));

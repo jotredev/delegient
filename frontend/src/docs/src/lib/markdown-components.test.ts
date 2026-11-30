@@ -33,9 +33,9 @@ describe("expandComponents", () => {
     ].join("\n");
     expect(expandComponents(input)).toBe(
       [
-        "- [Quickstart](https://docs.orchestrator.inc/quickstart.md): Run one worker.",
-        "- [Remote](https://docs.orchestrator.inc/configuration/remote-access.md#pairing): Pair a phone.",
-        "- [Home](https://docs.orchestrator.inc/index.md)",
+        "- [Quickstart](https://docs.delegient.io/quickstart.md): Run one worker.",
+        "- [Remote](https://docs.delegient.io/configuration/remote-access.md#pairing): Pair a phone.",
+        "- [Home](https://docs.delegient.io/index.md)",
       ].join("\n"),
     );
   });
@@ -85,7 +85,7 @@ describe("expandComponents", () => {
       ["Platform support:", "", "- macOS: Supported", "- Linux: Supported", "- Windows: Limited", "", "First line\nSecond line", "", "Next."].join("\n"),
     );
     const card = ["<Cards>", '  <Card', '    title="Quickstart"', '    href="/quickstart"', "  />", "</Cards>"].join("\n");
-    expect(expandComponents(card)).toBe("- [Quickstart](https://docs.orchestrator.inc/quickstart.md)");
+    expect(expandComponents(card)).toBe("- [Quickstart](https://docs.delegient.io/quickstart.md)");
   });
 
   it("keeps other Markdown and components unchanged", () => {

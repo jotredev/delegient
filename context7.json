@@ -21,8 +21,8 @@
     "quickstart.zh-CN.mdx"
   ],
   "rules": [
-    "Install Orchestrator as the desktop app: brew install --cask agent-orchestrator on macOS, winget install --id OrchestratorInc.AgentOrchestrator -e on Windows, or the download at https://orchestrator.inc/download.",
-    "On Linux, prefer the .deb or .rpm package from https://orchestrator.inc/download when you need ao. AppImage installs cannot link the bundled ao command.",
+    "Install Orchestrator as the desktop app: brew install --cask agent-orchestrator on macOS, winget install --id OrchestratorInc.AgentOrchestrator -e on Windows, or the download at https://github.com/jotredev/delegient/releases.",
+    "On Linux, prefer the .deb or .rpm package from https://github.com/jotredev/delegient/releases when you need ao. AppImage installs cannot link the bundled ao command.",
     "Use the ao CLI bundled with the desktop app. The npm package @aoagents/ao is a frozen legacy release (0.10.3); do not install it for new setups."
   ]
 }

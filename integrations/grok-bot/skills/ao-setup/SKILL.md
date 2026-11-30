@@ -72,7 +72,7 @@ Tell the user it has started. Then check `tail -1 ~/.ao-grok/install.log` every 
 | `downloading …` | Still going |
 | `INSTALLED <path>` | Say "Orchestrator.inc is open on <computer>. I'll get it ready: a coding agent and your first project." Then "Wait for the app" and run "First run" |
 | `INSTALLED_NOT_OPENED <path>` | Open it with `open "<path>"`, then as above |
-| `DOWNLOAD_FAILED`, `BAD_SIGNATURE`, `INSTALL_FAILED`, or no change after 15 minutes | Say what happened and give the user the [download page](https://orchestrator.inc/download/) instead. Never retry `BAD_SIGNATURE` |
+| `DOWNLOAD_FAILED`, `BAD_SIGNATURE`, `INSTALL_FAILED`, or no change after 15 minutes | Say what happened and give the user the [download page](https://github.com/jotredev/delegient/releases) instead. Never retry `BAD_SIGNATURE` |
 
 ## First run
 Gets a computer ready for work once Orchestrator.inc is running there: a coding agent, a project, and the first orchestrator. Every change needs the user's yes. If Orchestrator.inc shows its own welcome steps and the user prefers them, let them finish there and say **check again**.

@@ -953,14 +953,12 @@ describe("GlobalSettingsForm", () => {
 	it("opens secondary support links without requiring a draft", async () => {
 		renderForm();
 		await waitFor(() => expect(screen.getByRole("link", { name: "GitHub" }).getAttribute("href")).toContain("body="));
-		for (const name of ["GitHub", "Discord", "Email"]) {
+		for (const name of ["GitHub"]) {
 			await userEvent.click(await screen.findByRole("link", { name }));
 		}
 		const github = new URL(openExternal.mock.calls[0][0]);
 		expect(`${github.origin}${github.pathname}`).toBe("https://github.com/jotredev/delegient/issues/new");
 		expect(github.searchParams.get("body")).toContain("Safe diagnostics");
-		expect(openExternal).toHaveBeenCalledWith("https://discord.gg/WjKNa7EbB8");
-		expect(openExternal).toHaveBeenCalledWith("mailto:prasad@untrivial.ai?cc=prateek@orchestrator.inc");
 		expect(writeText).not.toHaveBeenCalled();
 	});
 

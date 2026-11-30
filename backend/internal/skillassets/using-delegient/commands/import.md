@@ -16,7 +16,7 @@ You can also open **Cmd+K** on macOS or **Ctrl+K** on Windows/Linux and search f
 
 The scan lists readable conversations active in the last 30 days, with up to 100 per project. Import leaves sessions idle until opened. The agent must be installed and signed in to continue.
 
-`delegient import` imports legacy projects and settings, not native agent conversations. When no import tool is available, give the desktop steps above. See the [import guide](https://docs.orchestrator.inc/guides/import-sessions) for details.
+`delegient import` imports legacy projects and settings, not native agent conversations. When no import tool is available, give the desktop steps above. See the [import guide](https://docs.delegient.io/guides/import-sessions) for details.
 
 ## Import legacy projects with `delegient import`
 
