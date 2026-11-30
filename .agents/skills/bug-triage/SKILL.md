@@ -121,7 +121,7 @@ local host.
 On the affected machine, read the same evidence from the daemon. It is a loopback,
 no-auth service; take the port from the affected binary's `status --json`. Use that
 binary rather than whichever `delegient` is on PATH, and an environment whose `DELEGIENT_DATA_DIR` and
-`DELEGIENT_RUN_FILE` match the affected install; an Orchestrator worker may inherit others.
+`DELEGIENT_RUN_FILE` match the affected install; a Delegient worker may inherit others.
 
 ```bash
 delegient_bin=/path/to/affected/delegient  # the binary identified above
