@@ -2927,7 +2927,7 @@ describe("XtermTerminal", () => {
 		render(<XtermTerminal onLinkOpen={onLinkOpen} theme="dark" />);
 
 		// A left-click on an http(s) link is reported to the parent (which shows it
-		// in the AO Browser panel); it must NOT spawn a system-browser window.
+		// in the Delegient Browser panel); it must NOT spawn a system-browser window.
 		expect(state.linkHandler).toBeTypeOf("function");
 		state.linkHandler!({} as MouseEvent, "https://example.com");
 

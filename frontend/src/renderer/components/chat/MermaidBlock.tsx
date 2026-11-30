@@ -64,7 +64,7 @@ export const MermaidBlock = memo(function MermaidBlock({
 	/** Passive document thumbnails render the diagram without buttons or link actions. */
 	interactive?: boolean;
 	/**
-	 * Where a web link inside the diagram goes. Chat passes its AO Browser
+	 * Where a web link inside the diagram goes. Chat passes its Delegient Browser
 	 * handler; surfaces without one (file preview) leave it undefined and
 	 * links open in the system browser instead. Either way a click never
 	 * navigates the renderer itself.

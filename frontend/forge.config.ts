@@ -107,7 +107,7 @@ function setPlistDisplayName(plistPath: string, name: string): void {
 export function extraResourcesForPlatform(platform: NodeJS.Platform): string[] {
 	return [
 		"daemon",
-		// AO Browser Bridge (Chrome extension); the daemon finds it beside daemon/.
+		// Delegient Browser Bridge (Chrome extension); the daemon finds it beside daemon/.
 		"browser-extension",
 		"agent-browser",
 		"resources/acp-runtime",

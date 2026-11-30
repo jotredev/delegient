@@ -19,7 +19,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/browserruntime"
 )
 
-// TestChromeE2E drives the real AO Browser Bridge extension in a real Chrome.
+// TestChromeE2E drives the real Delegient Browser Bridge extension in a real Chrome.
 // It is opt-in; run it by hand after `delegient browser chrome setup`:
 //
 //	DELEGIENT_CHROME_E2E_ENDPOINT=<data>/browser-chrome/endpoint.json \

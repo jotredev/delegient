@@ -120,7 +120,7 @@ export type FileTabMenuTarget = {
 
 /**
  * A file tab's own menu rows: the path actions chat paths have (copy, reveal,
- * open with an editor), the workspace-relative path, and Open in AO Browser
+ * open with an editor), the workspace-relative path, and Open in Delegient Browser
  * for an HTML page. An artifact lives outside the workspace, so it gets the
  * artifact menu's Show in actions instead. Native rows stay listed, disabled,
  * where this machine has no copy of the file. No file, no entries.

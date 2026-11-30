@@ -289,7 +289,7 @@ function ArtifactZoomControls({ controller }: { controller: ArtifactZoomControll
 /**
  * The open file's view actions, in its name menu ahead of the file actions:
  * an HTML artifact's page or source, the file view's display modes and
- * actions (Edit, Add feedback), Open in AO Browser, and History. The menu
+ * actions (Edit, Add feedback), Open in Delegient Browser, and History. The menu
  * mounts this each time it opens, so it reads the file view's current actions.
  * The file actions always follow, so every group ends with a separator.
  */

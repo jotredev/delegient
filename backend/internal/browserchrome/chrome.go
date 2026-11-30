@@ -1,5 +1,5 @@
 // Package browserchrome connects AO's browser commands to the user's own
-// Google Chrome through the AO Browser Bridge extension.
+// Google Chrome through the Delegient Browser Bridge extension.
 //
 // The extension talks to Chrome Native Messaging host "dev.delegient.browser_bridge",
 // which is the `delegient browser-host` subcommand started by Chrome. The host relays

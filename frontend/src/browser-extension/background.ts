@@ -1,4 +1,4 @@
-// AO Browser Bridge service worker. Connects to AO through Chrome native
+// Delegient Browser Bridge service worker. Connects to AO through Chrome native
 // messaging (`delegient browser-host`), runs commands for consenting AO sessions in
 // their own tab groups, and serves the popup and options pages.
 

@@ -16,7 +16,7 @@ vi.mock("../BrowserPanel", () => ({
 	useBrowserAnnotationQueue: () => ({}),
 }));
 
-it("opens device links in a Settings-owned AO Browser without a session", () => {
+it("opens device links in a Settings-owned Delegient Browser without a session", () => {
 	const renderOverlay = (id: number, url: string) => <>
 		<button>Login terminal</button>
 		{createPortal(<SettingsBrowserOverlay request={{ id, url }} onClose={vi.fn()} />, document.body)}

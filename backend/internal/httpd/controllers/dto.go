@@ -1285,7 +1285,7 @@ type BrowserStatusResponse struct {
 	Connected   bool             `json:"connected"`
 	ConnectedAt time.Time        `json:"connectedAt,omitempty"`
 	Transport   string           `json:"transport" enum:"electron-webcontents-debugger,chrome-extension"`
-	// Target is the browser this session's commands go to: the AO Browser
+	// Target is the browser this session's commands go to: the Delegient Browser
 	// panel or the user's own Chrome through the AO extension.
 	Target string `json:"target" enum:"panel,chrome"`
 	// Client and ClientVersion identify the connected Chrome extension.

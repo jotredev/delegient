@@ -1,4 +1,4 @@
-// `predev`: builds what `electron-forge start` needs (dev daemon, AO Browser
+// `predev`: builds what `electron-forge start` needs (dev daemon, Delegient Browser
 // Bridge extension, macOS wake and dictation helpers, browser automation
 // runtime, ACP runtime) by running the same build scripts as before, but skips
 // the work a step already did for the same inputs.

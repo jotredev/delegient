@@ -963,7 +963,7 @@ const COMPONENTS: Components = {
 		<summary {...props} className="cursor-pointer text-muted-foreground transition-colors hover:text-foreground">{children}</summary>
 	),
 
-	// Match terminal links: a plain HTTP(S) click uses the session's AO Browser;
+	// Match terminal links: a plain HTTP(S) click uses the session's Delegient Browser;
 	// Cmd/Ctrl- or Option/Alt-click and non-web schemes use the system browser,
 	// and right-click offers the system browser and copying the address.
 	a: MarkdownLink,

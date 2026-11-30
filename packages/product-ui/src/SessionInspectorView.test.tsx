@@ -1116,7 +1116,7 @@ describe("portable inspector presentations", () => {
     fireEvent.pointerDown(document.body);
     expect(screen.queryByRole("link", { name: "Open in System Browser" })).not.toBeInTheDocument();
     fireEvent.click(reviewActions);
-    fireEvent.click(screen.getByRole("button", { name: "Open in AO Browser" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open in Delegient Browser" }));
     expect(onOpenInAOBrowser).toHaveBeenCalledWith("https://github.com/example/repo/pull/12#pullrequestreview-1");
     expect(screen.getByRole("link", { name: "Open in System Browser" })).toHaveAttribute(
       "href",
@@ -1142,7 +1142,7 @@ const reviewLabels: InspectorReviewLabels = {
   noPastReviewSummaries: "No summaries",
   notInjected: "Not injected",
   openComments: "Open comments",
-  openInAOBrowser: "Open in AO Browser",
+  openInAOBrowser: "Open in Delegient Browser",
   openInSystemBrowser: "Open in System Browser",
   openInlineComments: (count) => `${count} open comments`,
   requestRereviewPR: "Request to re-review PR",

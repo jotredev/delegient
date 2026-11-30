@@ -1,4 +1,4 @@
-// Accessibility-style page snapshot for the AO Browser Bridge content script.
+// Accessibility-style page snapshot for the Delegient Browser Bridge content script.
 // Runs in the extension's isolated world, so page JavaScript cannot observe
 // it. Output matches agent-browser's compact format (`- role "name" [ref=eN]`)
 // and refs map, so `delegient browser act` and agent prompts work unchanged.
