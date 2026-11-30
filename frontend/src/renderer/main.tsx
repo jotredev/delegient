@@ -93,7 +93,7 @@ if (import.meta.env.DEV) {
 			target: { kind: "session", sessionId: "" },
 			status: "unread",
 		});
-		console.log("[testNotif] bell updated - click away from AO now, bounce fires in 3s");
+		console.log("[testNotif] bell updated - click away from Delegient now, bounce fires in 3s");
 		setTimeout(() => {
 			void window.ao?.notifications.devBounce();
 			// Restore normal stale time after bounce

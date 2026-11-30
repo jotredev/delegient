@@ -16,7 +16,7 @@ const batch: ArtifactCommentBatch = {
 describe("artifact comment batch", () => {
 	it("puts every comment on the file in one message", () => {
 		const message = formatArtifactCommentBatch(batch);
-		expect(message).toMatch(/^The user left 3 comments on the artifact "rca-template\.md" in AO and asked for changes\.\n\nFile: docs\/rca-template\.md\n/);
+		expect(message).toMatch(/^The user left 3 comments on the artifact "rca-template\.md" in Delegient and asked for changes\.\n\nFile: docs\/rca-template\.md\n/);
 		expect(message).toContain("Comment 1:\nWhere: selected text \"What happened\"\nFeedback:\nRename to \"Impact\" to match our template.");
 		expect(message).toContain("Comment 2:\nWhere: line 12: const pool = 4;\nFeedback:\nMake this 16.\nAnd say why in a comment.");
 		expect(message).toContain("Comment 3:\nWhere: the whole file\nFeedback:\nShorter overall.");

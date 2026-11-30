@@ -120,12 +120,12 @@ values such as `12G` or `80%`) limit that scope. Without a reachable systemd use
 manager (Flatpak, containers, non-systemd distros) it raises the daemon's
 `oom_score_adj` to 300 instead, which agents inherit. The probe uses the same
 slice and memory properties as the launch; if a scoped daemon still exits before
-it is ready, AO stops using the scope for that run and retries once with the
+it is ready, Delegient stops using the scope for that run and retries once with the
 `oom_score_adj` fallback.
 
 ## Local updater diagnostics
 
-AO writes updater decisions to `logs/updater.jsonl` beside `staged-update.json`
+Delegient writes updater decisions to `logs/updater.jsonl` beside `staged-update.json`
 (normally `~/.delegient/logs/updater.jsonl`, using the configured run-file directory).
 These local records survive relaunches even when a packaged GUI
 launch discards stdout/stderr. They are not sent through renderer telemetry.
@@ -142,7 +142,7 @@ timeout branch and last progress sample; `native-error` preserves an original
 native error before its message is rewritten for the UI. Preparation samples
 include elapsed/inactive time, bytes, free space, and update-directory creation
 time. Probe records include read errors and traversal-budget exhaustion. Late
-native completion records whether AO accepted it.
+native completion records whether Delegient accepted it.
 `power-suspend` / `power-resume` and process uptime help correlate a timeout
 with laptop sleep or a wall-clock change. The macOS preparation watchdog pauses
 on suspend, excludes sleep from its elapsed-time caps, and grants a fresh
@@ -152,12 +152,12 @@ A watchdog timeout does not cancel Squirrel's native staging. A later native
 success for the same owned target and channel clears that timeout and restores
 the install confirmation. It never resumes an install request that already
 failed. A native error or discarded target invalidates this recovery. If native
-staging remains blocked, the dialog offers **Relaunch AO**, which starts a fresh
+staging remains blocked, the dialog offers **Relaunch Delegient**, which starts a fresh
 process rather than trying to reset Squirrel in place.
 
 ## Isolated macOS differential v2
 
-Current AO uses full-ZIP macOS updates. It explicitly sets
+Current Delegient uses full-ZIP macOS updates. It explicitly sets
 `disableDifferentialDownload = true` before checks. The local rollout stop is
 false and the v2 signing keyring is empty. Windows/Linux updater and feed
 behavior is unchanged. No bridge release is part of this design.
@@ -176,7 +176,7 @@ metadata and asset inventories without relaxing the legacy prohibition.
 The v2 MacUpdater subclass uses the dependency's declared protected extension
 and exclusively owned handles. Range failures, including 416, settle before
 MacUpdater starts one full fallback. Stock 6.8.9's unsafe differential worker
-is never invoked. Current AO remains on the stock full-only path.
+is never invoked. Current Delegient remains on the stock full-only path.
 
 See [the v2 protocol and acceptance contract](mac-differential-v2.md) for exact
 schema, naming, signing, generation/verification, rollback and runtime limits.
@@ -200,14 +200,14 @@ identity.
 The repair `.pkg` is a separate, user-initiated installation path for Macs whose
 installed updater cannot complete an update. It replaces
 `/Applications/Delegient.app` using macOS Installer; it does not invoke
-Electron's updater, download a payload at install time, or touch AO user data.
+Electron's updater, download a payload at install time, or touch Delegient user data.
 It is an additional release artifact: the existing ZIP and update feeds remain
 required. It does not add a remote repair button to old installed versions.
 
-Users must quit AO before running the package. If AO's ShipIt installer is
+Users must quit Delegient before running the package. If Delegient's ShipIt installer is
 still running, the repair must wait; restart the Mac and run the repair before
-opening AO. The installer must not terminate processes or install concurrently
-with ShipIt. After installation, users open AO normally. Installs in custom
+opening Delegient. The installer must not terminate processes or install concurrently
+with ShipIt. After installation, users open Delegient normally. Installs in custom
 locations and unreadable or unrelated destination bundle metadata require
 separate support; the repair must not guess which app to replace.
 
@@ -244,7 +244,7 @@ The private conductor must:
 3. Include the resulting signed/notarized package in the artifact inventory,
    local and remote verification, checksums and atomic publication. Account for
    the additional notarization submissions in the job timeout.
-4. Provide a direct, architecture-appropriate download link from the AO website
+4. Provide a direct, architecture-appropriate download link from the Delegient website
    and recovery announcement. This avoids GitHub navigation but still requires
    users to download and run the package. Do not expose the link before its
    artifact is published and verified.
@@ -260,10 +260,10 @@ structure, not a working signed recovery. Before distribution, test a signed
 candidate on isolated Macs or VMs, on Apple Silicon and Intel:
 
 - Upgrade from stable 0.12.10 and 0.12.11 and the reported nightly builds; confirm
-  the chosen target version launches and existing AO data is preserved.
+  the chosen target version launches and existing Delegient data is preserved.
 - Repair the same version with damaged app contents; reject a newer installed
   version, wrong architecture, unrelated destination and symlink destination.
-- Reject active AO and active AO ShipIt, including AO quit triggering a staged
+- Reject active Delegient and active Delegient ShipIt, including Delegient quit triggering a staged
   update. The repair must not race that update.
 - Verify the package's signature, Gatekeeper acceptance and staple with
   `verify-mac-artifact.sh`; verify the expanded and installed app with the same

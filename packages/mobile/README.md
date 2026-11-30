@@ -1,6 +1,6 @@
-# Agent Orchestrator — Mobile
+# Delegient — Mobile
 
-Expo (expo-router) mobile supervisor for Agent Orchestrator. Two native tabs, Workers and
+Expo (expo-router) mobile supervisor for Delegient. Two native tabs, Workers and
 Projects, with Pull Requests, Settings, and Notifications in their headers and a **New task**
 button in the tab bar, plus a Chat-first spawn flow, a native conversation surface, the existing live terminal, and a
 preview browser. Chat sessions expose durable history,

@@ -2,7 +2,7 @@
 
 > **Note:** `ao-phone-proxy.js` is **superseded** by the built-in Connect Mobile feature (Settings → Mobile in the desktop app). This script is retained for reference only and is no longer the recommended approach.
 
-The AO daemon binds to **localhost only** (`127.0.0.1:3001`) by design — it has no
+The Delegient daemon binds to **localhost only** (`127.0.0.1:3001`) by design — it has no
 auth, so it never exposes itself to the network. That means a **physical phone**
 (a separate device on your Wi-Fi) can't reach it directly.
 
@@ -22,14 +22,14 @@ node packages/mobile/scripts/ao-phone-proxy.js
 You'll see:
 
 ```
-AO phone bridge: 0.0.0.0:3011 -> 127.0.0.1:3001  | waiting for first device (trust-on-first-connect)
+Delegient phone bridge: 0.0.0.0:3011 -> 127.0.0.1:3001  | waiting for first device (trust-on-first-connect)
 ```
 
 ## Connect the phone
 
 1. Make sure the phone and the computer are on the **same Wi-Fi**.
 2. Find the computer's LAN IP: `ipconfig getifaddr en0` (macOS).
-3. In the AO app's **Settings**:
+3. In the Delegient app's **Settings**:
    - **Host:** that LAN IP (e.g. `192.168.1.84`)
    - **API Port:** `3011`
    - **Use TLS:** off

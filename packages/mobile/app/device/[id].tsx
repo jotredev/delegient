@@ -425,7 +425,7 @@ function DeviceLive({ config, foreground, lease, leaseError, onReleased, session
 						</View>
 						{streamTrouble ? (
 							// Only the info mark takes touches here: the stream keeps retrying.
-							<Pressable accessibilityLabel={`Can't load ${device.name}'s screen. Retrying…`} accessibilityRole="button" hitSlop={10} onPress={() => Alert.alert(`Can't load ${device.name}'s screen`, "AO keeps trying to connect to it.")} style={({ pressed }) => [styles.startInfo, pressed && styles.dimmed]}>
+							<Pressable accessibilityLabel={`Can't load ${device.name}'s screen. Retrying…`} accessibilityRole="button" hitSlop={10} onPress={() => Alert.alert(`Can't load ${device.name}'s screen`, "Delegient keeps trying to connect to it.")} style={({ pressed }) => [styles.startInfo, pressed && styles.dimmed]}>
 								<Feather color={t.textSecondary} name="info" size={iconSize.md} />
 							</Pressable>
 						) : null}

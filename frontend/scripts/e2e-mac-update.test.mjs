@@ -85,7 +85,7 @@ describe("e2e-mac-update parseArgs", () => {
 		const unrelated = join(dir, "package.json");
 		writeFileSync(unrelated, '{"name":"not-a-run-file"}\n');
 		try {
-			expect(() => removeRunFile(unrelated)).toThrow(/not an AO running\.json handshake/);
+			expect(() => removeRunFile(unrelated)).toThrow(/not a Delegient running\.json handshake/);
 			expect(readFileSync(unrelated, "utf8")).toContain("not-a-run-file");
 		} finally {
 			rmSync(dir, { recursive: true, force: true });

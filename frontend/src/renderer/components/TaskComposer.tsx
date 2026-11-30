@@ -355,7 +355,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 					if (!(file.data || file.file) || size > cloudMaxBytes) {
 						throw new TaskCreateError(t("newTask.cloudAttachmentTooLarge", {
 							size: Math.floor(cloudMaxBytes / (1024 * 1024)),
-							defaultValue: "AO Cloud takes files up to {{size}} MB each. Remove the larger ones to start this task.",
+							defaultValue: "Delegient Cloud takes files up to {{size}} MB each. Remove the larger ones to start this task.",
 						}), "CLOUD_ATTACHMENT_TOO_LARGE");
 					}
 					return file.data || !file.file ? file : { ...file, data: await readBlobAsBase64(file.file) };

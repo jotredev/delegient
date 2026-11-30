@@ -79,7 +79,7 @@ const server = net.createServer((client) => {
 
 server.listen(PORT, "0.0.0.0", () => {
 	console.log(
-		`AO phone bridge: 0.0.0.0:${PORT} -> 127.0.0.1:${TARGET}  | ` +
+		`Delegient phone bridge: 0.0.0.0:${PORT} -> 127.0.0.1:${TARGET}  | ` +
 			(pinned ? `paired to ${pinned}` : "waiting for first device (trust-on-first-connect)"),
 	);
 });

@@ -2244,7 +2244,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const paneCommandRef = useRef<PaneCommandHandler>(async () => describeSessionPanesRef.current());
 	paneCommandRef.current = async (request) => {
 		if (!splitPanes) {
-			throw new PaneCommandError("SPLIT_PANES_OFF", "Split panes is off in the AO window. Turn it on in Settings → General (Developer Mode).");
+			throw new PaneCommandError("SPLIT_PANES_OFF", "Split panes is off in the Delegient window. Turn it on in Settings → General (Developer Mode).");
 		}
 		const tab = request.tab?.trim() ?? "";
 		const requireTab = (key: string) => {
@@ -2257,7 +2257,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			if (tab === "terminal") {
 				if (isOrchestrator) throw new PaneCommandError("UNSUPPORTED", "The orchestrator's view does not open split terminals.");
 				const opened = splitNewTerminalRef.current(side, anchor);
-				if (!opened) throw new PaneCommandError("TERMINAL_NOT_OPENED", "The AO window could not open a terminal.");
+				if (!opened) throw new PaneCommandError("TERMINAL_NOT_OPENED", "The Delegient window could not open a terminal.");
 				// A new shell is a placeholder until the daemon creates it. Wait for
 				// the real terminal to be listed: its key is the one later commands
 				// must use, and a failed creation must not read as success.
@@ -2272,7 +2272,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					} else if (keys.has(opened)) {
 						seen = true;
 					} else if (!real && (seen || waited >= 1_000)) {
-						throw new PaneCommandError("TERMINAL_NOT_OPENED", "The AO window could not open a terminal.");
+						throw new PaneCommandError("TERMINAL_NOT_OPENED", "The Delegient window could not open a terminal.");
 					}
 				}
 				if (!confirmed) throw new PaneCommandError("TERMINAL_TIMEOUT", "The terminal did not open in time.");
@@ -2286,7 +2286,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				// Opening a file resets this view's selection, so it must still be
 				// the view the command was sent to.
 				if (paneRegistrationRef.current !== registration) {
-					throw new PaneCommandError("VIEW_CHANGED", "The AO window moved to another session before the file could be split.");
+					throw new PaneCommandError("VIEW_CHANGED", "The Delegient window moved to another session before the file could be split.");
 				}
 				openCenterFile(path);
 				updateGroups((current) => splitBeside(current, anchor, `file:${path}`, side));

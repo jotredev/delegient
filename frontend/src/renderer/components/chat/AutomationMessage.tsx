@@ -226,11 +226,11 @@ const DIFF_SELECTION = /^The user selected lines in the diff viewer and asked fo
 function readUserAction(text: string): Automation | null {
 	const batch = parseArtifactCommentBatch(text);
 	if (batch) return { kind: "artifactComments", batch };
-	if (text.startsWith("The user left inline feedback while reviewing a file in AO and asked for a change.\n")) {
+	if (/^The user left inline feedback while reviewing a file in (?:AO|Delegient) and asked for a change\.\n/.test(text)) {
 		const comment = fileFeedback(text.slice(text.indexOf("\n\n") + 2).replace(/\n\nApply this feedback in the current workspace\.[^\n]*$/, ""));
 		return comment ? { kind: "fileFeedback", comments: [comment] } : null;
 	}
-	if (/^The user left \d+ inline feedback comments? while reviewing files in AO and asked for changes\./.test(text)) {
+	if (/^The user left \d+ inline feedback comments? while reviewing files in (?:AO|Delegient) and asked for changes\./.test(text)) {
 		const blocks = text.replace(/\n\nApply every comment in the current workspace\.[^\n]*$/, "").split(/\n\nComment \d+:\n/).slice(1);
 		const comments = blocks.map(fileFeedback);
 		return comments.length > 0 && comments.every(Boolean) ? { kind: "fileFeedback", comments: comments as FileFeedback[] } : null;
@@ -279,9 +279,9 @@ function readUserAction(text: string): Automation | null {
 }
 
 function readNotice(text: string): Automation | null {
-	if (text.startsWith("AO is replacing this project orchestrator. Stop coordinating new work now")) return { kind: "notice", notice: "orchestratorReplaced" };
-	if (text.startsWith("AO transferred the previous agent's context in hidden system instructions.")) return { kind: "notice", notice: "contextCarried" };
-	if (/^Read and follow the AO review task in `[^`]+`\.?$/.test(text)) return { kind: "notice", notice: "reviewTask" };
+	if (/^(?:AO|Delegient) is replacing this project orchestrator\. Stop coordinating new work now/.test(text)) return { kind: "notice", notice: "orchestratorReplaced" };
+	if (/^(?:AO|Delegient) transferred the previous agent's context in hidden system instructions\./.test(text)) return { kind: "notice", notice: "contextCarried" };
+	if (/^Read and follow the (?:AO|Delegient) review task in `[^`]+`\.?$/.test(text)) return { kind: "notice", notice: "reviewTask" };
 	return null;
 }
 
