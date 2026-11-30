@@ -80,8 +80,7 @@ func TestOfferingFromConfigCarriesTrackerIntake(t *testing.T) {
 	}
 }
 
-// Cloud is on for everyone with a configured control plane. Only the
-// DELEGIENT_CLOUD_OFFERING escape hatch or a missing control-plane URL turns it off.
+// Cloud requires both an explicit offering opt-in and a configured control plane.
 func TestOfferingCloudEnabled(t *testing.T) {
 	const url = "https://cp.example.com"
 	cases := []struct {
@@ -90,7 +89,9 @@ func TestOfferingCloudEnabled(t *testing.T) {
 		cpURL    string
 		want     bool
 	}{
-		{"default on with the baked url", true, url, true},
+		{"explicitly enabled with configured url", true, url, true},
+		{"default off despite configured url", false, url, false},
+		{"offering on without url", true, "", false},
 		{"switched off by the env", false, url, false},
 		{"no control plane", true, "", false},
 		{"all off", false, "", false},
@@ -102,6 +103,16 @@ func TestOfferingCloudEnabled(t *testing.T) {
 				t.Errorf("CloudEnabled(offering=%v, url=%q) = %v, want %v", tc.offering, tc.cpURL, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestOfferingFromDefaultConfigKeepsCloudDisabled(t *testing.T) {
+	offering := OfferingFromConfig(config.Config{})
+	if offering.CloudControlPlaneURL != "" {
+		t.Fatalf("CloudControlPlaneURL = %q, want empty by default", offering.CloudControlPlaneURL)
+	}
+	if offering.CloudEnabled() {
+		t.Fatal("CloudEnabled = true for default config, want false")
 	}
 }
 

@@ -47,6 +47,13 @@ type accountHostDirectory struct {
 	HostKeys       bool `json:"hostKeys"`
 }
 
+func remoteHostCloudBase(cloudEnabled bool, controlPlaneURL string) (string, error) {
+	if !cloudEnabled || strings.TrimSpace(controlPlaneURL) == "" {
+		return "", errors.New("Delegient Cloud is not available on this machine; enable it with DELEGIENT_CLOUD_OFFERING=on and configure DELEGIENT_CLOUD_CONTROL_PLANE_URL")
+	}
+	return strings.TrimRight(strings.TrimSpace(controlPlaneURL), "/"), nil
+}
+
 // errTunnelNotReady means the wait ran out before the daemon reported an
 // address; the tunnel may still come up.
 var errTunnelNotReady = errors.New("the tunnel address is not ready; run `delegient remote-host status`")
@@ -99,14 +106,15 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 	// The daemon's AO Cloud, not this shell's: its connector asks that one for
 	// the machine's address.
 	var settings struct {
+		CloudEnabled         bool   `json:"cloudEnabled"`
 		CloudControlPlaneURL string `json:"cloudControlPlaneUrl"`
 	}
 	if err := c.doJSON(ctx, http.MethodGet, "settings", nil, &settings); err != nil {
 		return remoteHostDaemonError(err)
 	}
-	cloudBase := strings.TrimRight(settings.CloudControlPlaneURL, "/")
-	if cloudBase == "" {
-		return errors.New("no Delegient Cloud connection is configured on this machine")
+	cloudBase, err := remoteHostCloudBase(settings.CloudEnabled, settings.CloudControlPlaneURL)
+	if err != nil {
+		return err
 	}
 
 	// Nothing on this machine changes until the sign-in succeeds, so a

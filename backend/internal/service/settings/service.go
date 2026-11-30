@@ -69,8 +69,8 @@ type Offering struct {
 	Client string
 	// LocalEnabled reports whether the local offering is available.
 	LocalEnabled bool
-	// CloudOffering reports whether the cloud offering is available
-	// (DELEGIENT_CLOUD_OFFERING, on unless switched off).
+	// CloudOffering reports whether the cloud offering is explicitly enabled
+	// by DELEGIENT_CLOUD_OFFERING (off by default).
 	CloudOffering bool
 	// CloudControlPlaneURL is the cloud control plane base URL; empty when
 	// no control plane is configured.
@@ -91,8 +91,8 @@ func OfferingFromConfig(cfg config.Config) Offering {
 	}
 }
 
-// CloudEnabled resolves the effective cloud gate: on for everyone whenever the
-// offering is available and a control plane is configured. A missing
+// CloudEnabled resolves the effective cloud gate: enabled only when the
+// offering is explicitly available and a control plane is configured. A missing
 // control-plane URL fails closed instead of surfacing broken cloud UI.
 func (o Offering) CloudEnabled() bool {
 	return o.CloudOffering && o.CloudControlPlaneURL != ""
