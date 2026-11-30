@@ -17,7 +17,7 @@
 			"fallbackToCacheTimeout": 0
 		},
 		"ios": {
-			"icon": "./assets/AO.icon",
+			"icon": "./assets/Delegient.icon",
 			"supportsTablet": true,
 			"bundleIdentifier": "aoagents.ao",
 			"config": {
