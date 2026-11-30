@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { useUiStore } from "../stores/ui-store";
 import { aoBridge } from "../lib/bridge";
 import {
@@ -30,6 +31,7 @@ const routeMocks = vi.hoisted(() => ({
 	closeTerminal: vi.fn(),
 	createProject: vi.fn(),
 	cloudEnabled: false,
+	cloudBuildEnabled: true,
 	migrationOfferShown: false,
 	captureRendererEvent: vi.fn().mockResolvedValue(true),
 }));
@@ -46,7 +48,7 @@ vi.mock("../hooks/useWorkspaceQuery", () => ({
 }));
 
 vi.mock("../hooks/useCloudGate", () => ({
-	useCloudGate: () => ({ cloudEnabled: routeMocks.cloudEnabled }),
+	useCloudGate: () => ({ cloudEnabled: routeMocks.cloudBuildEnabled && routeMocks.cloudEnabled }),
 }));
 
 vi.mock("../hooks/useMigrationOffer", () => ({
@@ -116,6 +118,7 @@ beforeEach(() => {
 	routeMocks.closeTerminal.mockReset();
 	routeMocks.createProject.mockReset().mockResolvedValue(undefined);
 	routeMocks.cloudEnabled = false;
+	routeMocks.cloudBuildEnabled = true;
 	routeMocks.migrationOfferShown = false;
 	routeMocks.captureRendererEvent.mockClear();
 	vi.spyOn(aoBridge.appState, "getExperimentCohort").mockResolvedValue(0);
@@ -162,6 +165,15 @@ describe("shell index route", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Start a standalone agent" }));
 		expect(useUiStore.getState().newTaskRequest?.projectId).toBe(STANDALONE_WORKSPACE_ID);
 		expect(screen.queryByRole("button", { name: "Clone to the cloud" })).not.toBeInTheDocument();
+	});
+
+	it("hides cloud project creation when the Cloud build flag is off", () => {
+		routeMocks.cloudEnabled = true;
+		routeMocks.cloudBuildEnabled = false;
+		render(<HomePage />);
+
+		expect(screen.queryByRole("button", { name: "Clone to the cloud" })).not.toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Start a standalone agent" })).toBeInTheDocument();
 	});
 
 	it("shows cloud creation when standalone sessions exist without a registered project", () => {

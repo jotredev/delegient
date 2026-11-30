@@ -241,9 +241,9 @@ export function ArchivedSessionCardAdapter({
 				) : undefined
 			}
 			footer={
-				session.movedTo ? (
+					session.movedTo ? (
 					<MovedToCloudNote session={session} className="border-t border-border px-2 py-1.5" />
-				) : session.cloud?.movedAway ? (
+					) : session.cloud?.movedAway ? (
 					<MovedHereNote session={session} className="border-t border-border px-2 py-1.5" />
 				) : (
 					<ArchiveRestoreError message={contentExpired ? t("restoreUnavailable.contentExpired") : restoreError} />

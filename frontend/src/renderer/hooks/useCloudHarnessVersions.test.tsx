@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { describe, expect, it, vi } from "vitest";
+vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { CloudCpError, type CloudCpClient } from "../lib/cloud-cp";
 import { cloudHarnessEntry } from "../test/cloud-harness-fixtures";
 import { describeCloudHarness, useCloudHarnessVersions } from "./useCloudHarnessVersions";

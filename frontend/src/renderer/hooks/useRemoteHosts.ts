@@ -5,6 +5,7 @@ import { connectHost, connectedHosts, disconnectHost } from "../lib/host-clients
 import { useCloudSession } from "../lib/cloud-session";
 import { publishSavedRemoteHosts } from "../lib/saved-remote-hosts";
 import { useSettings } from "./useSettings";
+import { useCloudGate } from "./useCloudGate";
 import { useUiStore } from "../stores/ui-store";
 
 const HOSTS_CHANGED_EVENT = "ao:remote-hosts-changed";
@@ -74,11 +75,12 @@ type RefreshOptions = {
  */
 export function useRemoteHosts(): { hosts: RemoteHost[]; listed: boolean; settled: boolean; refresh: (options?: RefreshOptions) => Promise<void>; retryNow: () => Promise<void> } {
 	const remoteHostsEnabled = useUiStore((state) => state.remoteHosts);
+	const { cloudEnabled } = useCloudGate();
 	const { status, session } = useCloudSession();
-	const accountId = session?.user.id ?? "";
+	const accountId = cloudEnabled ? session?.user.id ?? "" : "local";
 	const { settings } = useSettings();
-	const cloudBaseUrl = settings?.cloudControlPlaneUrl ?? "";
-	const enabled = remoteHostsEnabled && status === "authenticated" && Boolean(accountId);
+	const cloudBaseUrl = cloudEnabled ? settings?.cloudControlPlaneUrl ?? "" : "";
+	const enabled = remoteHostsEnabled && (!cloudEnabled || (status === "authenticated" && Boolean(session?.user.id)));
 	const enabledRef = useRef(enabled);
 	enabledRef.current = enabled;
 	const accountRef = useRef(accountId);
@@ -233,7 +235,7 @@ export function useRemoteHosts(): { hosts: RemoteHost[]; listed: boolean; settle
 		listed: enabled && listed,
 		// Concluded, per the doc comment above. Deliberately mirrors the
 		// `enabled` computation's inputs so the two cannot drift.
-		settled: !remoteHostsEnabled || status === "unauthenticated" || listed,
+		settled: !remoteHostsEnabled || (cloudEnabled && status === "unauthenticated") || listed,
 		refresh,
 		retryNow,
 	};

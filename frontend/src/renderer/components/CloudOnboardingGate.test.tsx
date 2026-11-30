@@ -4,9 +4,9 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { cloudChatEventsKey, cloudChatHistoryKey } from "../lib/cloud-chat-history";
 import { CloudOnboardingGate } from "./CloudOnboardingGate";
 
-const state = vi.hoisted(() => ({ status: "authenticated" as "authenticated" | "unauthenticated" | "loading" }));
+const state = vi.hoisted(() => ({ status: "authenticated" as "authenticated" | "unauthenticated" | "loading", cloudEnabled: false }));
 vi.mock("../lib/cloud-session", () => ({ useCloudSession: () => ({ status: state.status }) }));
-vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ cloudEnabled: false }) }));
+vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ cloudEnabled: state.cloudEnabled }) }));
 
 const stepsKey = ["cloud-script-steps", "org-1", "session-1"] as const;
 
@@ -21,6 +21,13 @@ function seeded() {
 describe("CloudOnboardingGate", () => {
 	beforeEach(() => {
 		state.status = "authenticated";
+		state.cloudEnabled = false;
+	});
+
+	it("does not render the Cloud sign-in prompt when Cloud is off", () => {
+		const queryClient = seeded();
+		const { container } = render(<QueryClientProvider client={queryClient}><CloudOnboardingGate /></QueryClientProvider>);
+		expect(container).toBeEmptyDOMElement();
 	});
 
 	it("drops every Cloud chat's events, history window and step log on sign-out", () => {

@@ -26,6 +26,7 @@ import {
 	useAgentReadinessQuery,
 } from "../../hooks/useAgentReadinessQuery";
 import { useCloudGate } from "../../hooks/useCloudGate";
+import { cloudBuildEnabled } from "../../lib/cloud-flag";
 import { useCloudLocalAuth } from "../../hooks/useCloudLocalAuth";
 import { useMigrationOffer } from "../../hooks/useMigrationOffer";
 import {
@@ -286,9 +287,14 @@ export function FirstRunOnboarding() {
 
 function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: OnboardingRunKind; onFinish: (options?: { skipped?: boolean }) => void; onStepChange?: (step: Step) => void }) {
 	const { t } = useTranslation();
+	const cloudGate = useCloudGate();
+	const cloudStepEnabled = cloudBuildEnabled() && (cloudGate.cloudEnabled || cloudGate.loading);
 	// Settings open over the app (a harness's installers, from Your tools).
 	const settingsAside = useUiStore((state) => state.settingsModal?.scope === "global");
-	const [step, setStepState] = useState<Step>(readStoredStep);
+	const [step, setStepState] = useState<Step>(() => {
+		const stored = readStoredStep();
+		return !cloudBuildEnabled() && stored === "signin" ? "welcome" : stored;
+	});
 	const setStep = (next: Step) => {
 		storeStep(next);
 		setStepState(next);
@@ -299,7 +305,8 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 	useEffect(() => {
 		onStepChange?.(step);
 	}, [onStepChange, step]);
-	const index = STEPS.indexOf(step);
+	const steps: readonly Step[] = cloudStepEnabled ? STEPS : STEPS.filter((candidate): candidate is Exclude<Step, "signin"> => candidate !== "signin");
+	const index = steps.indexOf(step);
 	// Started, or resumed on a later launch, before any page reports its view.
 	const openedOn = useRef(step);
 	useLayoutEffect(() => beginOnboardingRun(runKind, FUNNEL_STEP[openedOn.current]), [runKind]);
@@ -328,7 +335,7 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 	const ghReady = toolsGate.requirements.find((requirement) => requirement.id === "gh")?.satisfied === true && ghAuth.data?.satisfied === true;
 	const agentReady = agentReadiness.data?.agents.some((agent) => agent.effectiveReadiness === "ready") ?? false;
 	const skips = (candidate: Step) =>
-		candidate === "signin" ? cloud.status === "authenticated"
+		candidate === "signin" ? !cloudStepEnabled || cloud.status === "authenticated"
 		: candidate === "tools" ? ghReady && agentReady
 		// The defaults page is never passed over: the choices are the person's.
 		: false;
@@ -341,7 +348,7 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 		if (skipped) skipOnboardingStep(FUNNEL_STEP[step], "user");
 		else reportOnboardingStep(FUNNEL_STEP[step], "completed", pageCompletion());
 		const passed: Step[] = [];
-		const next = STEPS.slice(index + 1).find((candidate) => {
+		const next = steps.slice(index + 1).find((candidate) => {
 			if (!skips(candidate)) return true;
 			passed.push(candidate);
 			return false;
@@ -352,7 +359,7 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 	};
 	const goBack = () => {
 		for (let i = index - 1; i >= 0; i--) {
-			const previous = STEPS[i]!;
+			const previous = steps[i]!;
 			if (i === 0 || !skips(previous)) {
 				reportOnboardingBack(FUNNEL_STEP[step], FUNNEL_STEP[previous]);
 				setStep(previous);
@@ -389,6 +396,12 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 		return () => window.clearTimeout(timer);
 	}, [step, toolsWaitOver]);
 	useOnboardingStep("work_defaults", step === "defaults", { autoComplete: false });
+	useEffect(() => {
+		if (step === "signin" && !cloudStepEnabled) {
+			skipOnboardingStep("sign_in", "already_done");
+			setStep("tools");
+		}
+	}, [cloudStepEnabled, step]);
 	useOnboardingStep("tools", step === "tools", {
 		autoComplete: false,
 		viewReady: toolsChecksAnswered || toolsWaitOver,
@@ -533,7 +546,7 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 			</div>
 			{/* Progress floats over the bottom of the drawing; the actions sit under each step's copy. */}
 			<div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-14 items-center pl-12">
-				<Progress index={index} />
+				<Progress index={index} steps={steps} />
 			</div>
 		</div>
 		</FocusScope>
@@ -542,12 +555,12 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 }
 
 /** Quiet progress: one short segment per page and "Step 2 of 7". */
-function Progress({ index }: { index: number }) {
+function Progress({ index, steps }: { index: number; steps: readonly Step[] }) {
 	const { t } = useTranslation();
 	return (
 		<div className="flex items-center gap-3">
 			<div aria-hidden="true" className="flex items-center gap-1">
-				{STEPS.map((step, i) => (
+				{steps.map((step, i) => (
 					<span
 						key={step}
 						className={cn(
@@ -557,7 +570,7 @@ function Progress({ index }: { index: number }) {
 					/>
 				))}
 			</div>
-			<span className="sr-only">{t("firstRun.stepOf", { current: index + 1, total: STEPS.length })}</span>
+			<span className="sr-only">{t("firstRun.stepOf", { current: index + 1, total: steps.length })}</span>
 		</div>
 	);
 }

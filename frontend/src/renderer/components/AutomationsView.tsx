@@ -63,6 +63,7 @@ import {
 	type CloudAutomation,
 } from "../hooks/useCloudAutomations";
 import { useCloudOffering } from "../hooks/useCloudOffering";
+import { useCloudGate } from "../hooks/useCloudGate";
 import { useProviderConnections } from "../hooks/useProviderConnections";
 import { sessionNavigateTarget } from "../lib/navigate-to-session";
 import { CloudCpError } from "../lib/cloud-cp";
@@ -219,6 +220,7 @@ export function AutomationsView() {
 	const update = useUpdateAutomation();
 	const remove = useDeleteAutomation();
 	const cloud = useCloudAutomations();
+	const { cloudEnabled } = useCloudGate();
 	const chatHarnesses = useCloudOffering().chatHarnesses;
 	const providerConnections = useProviderConnections().data;
 	const connectedCloudHarnesses = useMemo(
@@ -244,12 +246,13 @@ export function AutomationsView() {
 	// The selected row's key: local:<id> or cloud:<id>.
 	const [selectedId, setSelectedId] = useState<string | null>(null);
 	const [actionError, setActionError] = useState<string | null>(null);
-	const cloudItems = cloud.available ? cloud.data : undefined;
+	const cloudAvailable = cloudEnabled && cloud.available;
+	const cloudItems = cloudAvailable ? cloud.data : undefined;
 	const automations = useMemo(() => [...(query.data ?? []).map(listLocal), ...(cloudItems ?? []).map(listCloud)], [query.data, cloudItems]);
 	// A cloud automation's project that the loaded project list lacks (deleted:
 	// its automation stays, turned off, until someone deletes it) reads as not
 	// found rather than as its id.
-	const cloudProjects = useCloudProjectsQuery({ enabled: cloud.available }).data;
+	const cloudProjects = useCloudProjectsQuery({ enabled: cloudAvailable }).data;
 	const cloudProjectsLoaded = cloudProjects !== undefined;
 	const cloudProjectIds = useMemo(() => new Set((cloudItems ?? []).map((item) => item.projectId)), [cloudItems]);
 	// The organization's projects changed (one deleted here, in its settings
@@ -323,7 +326,7 @@ export function AutomationsView() {
 					{actionError ? <p role="alert" className="mb-3 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{actionError}</p> : null}
 					{query.isLoading ? <p role="status" className="px-3 py-8 text-center text-sm text-muted-foreground">{t("automations.loading")}</p> : null}
 					{query.error ? <p role="alert" className="text-sm text-destructive">{query.error.message}</p> : null}
-					{cloud.error ? <p role="alert" className="text-sm text-destructive">{cloudAutomationErrorMessage(cloud.error, t)}</p> : null}
+					{cloudAvailable && cloud.error ? <p role="alert" className="text-sm text-destructive">{cloudAutomationErrorMessage(cloud.error, t)}</p> : null}
 					{!query.isLoading && !query.error && !hasAutomations ? (
 						<section aria-labelledby="automation-templates">
 							<h2 id="automation-templates" className="text-control font-medium text-foreground">{t("automations.templates.title")}</h2>
@@ -437,7 +440,7 @@ export function AutomationsView() {
 					onClose={closeDetails} onEdit={() => setEditTarget(selected.local ?? null)} onDelete={() => setDeleteTarget(selected)} onToggle={(enabled) => toggle(selected.local!, enabled)} />
 			) : null}
 			</main>
-			<AutomationFormDialog initialTemplateId={starter} open={createOpen} workspaces={workspaces} harnesses={harnesses} cloudOrgId={cloud.available ? cloud.orgId : undefined} cloudHarnesses={chatHarnesses} connectedCloudHarnesses={connectedCloudHarnesses} busy={create.isPending || createCloud.isPending} error={create.error?.message ?? cloudAutomationErrorMessage(createCloud.error, t, { harness: createCloud.variables?.harness, saving: true })} onOpenChange={(open) => { setCreateOpen(open); if (!open) createCloud.reset(); }} onSubmit={async (input) => {
+			<AutomationFormDialog initialTemplateId={starter} open={createOpen} workspaces={workspaces} harnesses={harnesses} cloudOrgId={cloudAvailable ? cloud.orgId : undefined} cloudHarnesses={cloudAvailable ? chatHarnesses : []} connectedCloudHarnesses={cloudAvailable ? connectedCloudHarnesses : undefined} busy={create.isPending || (cloudAvailable && createCloud.isPending)} error={create.error?.message ?? (cloudAvailable ? cloudAutomationErrorMessage(createCloud.error, t, { harness: createCloud.variables?.harness, saving: true }) : null)} onOpenChange={(open) => { setCreateOpen(open); if (!open) createCloud.reset(); }} onSubmit={async (input) => {
 				if (input.runsOn === "cloud") {
 					// A cloud run is unattended: trusted mode, the default time limit.
 					await createCloud.mutateAsync({ projectId: input.projectId!, displayName: input.displayName!, prompt: input.prompt!, harness: input.harness!, timezone: input.timezone!, rrule: input.rrule, mode: "trusted", maxRuntimeMinutes: 60, deleteSessionOnComplete: input.deleteSessionOnComplete ?? false, enabled: true });

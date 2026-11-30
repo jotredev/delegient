@@ -12,13 +12,14 @@ const account = vi.hoisted(() => ({ status: "authenticated" as "authenticated" |
 
 vi.mock("../lib/bridge", () => ({ aoBridge: { remotes } }));
 vi.mock("../lib/cloud-session", () => ({ useCloudSession: () => ({ status: account.status, session: account.status === "authenticated" ? { user: { id: "user-a" } } : null }) }));
-vi.mock("./useSettings", () => ({ useSettings: () => ({ settings: { cloudControlPlaneUrl: "" } }) }));
+vi.mock("./useSettings", () => ({ useSettings: () => ({ settings: { cloudEnabled: true, cloudControlPlaneUrl: "" } }) }));
 
 import { baseUrlForHost, connectedHosts } from "../lib/host-clients";
 import { requestRemoteHostCheck, requestRemoteHostsRefresh, retryDelayMs, useRemoteHosts } from "./useRemoteHosts";
 import { savedRemoteHosts } from "../lib/saved-remote-hosts";
 
 beforeEach(() => {
+	vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 	account.status = "authenticated";
 	remotes.list.mockReset().mockResolvedValue([
 		{ hostId: "box-a", label: "Box A", url: "http://box-a:3001" },
@@ -35,6 +36,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+	vi.unstubAllEnvs();
 	vi.useRealTimers();
 	vi.restoreAllMocks();
 	useUiStore.setState({ developerMode: false, remoteHosts: false });
@@ -60,6 +62,20 @@ it("requires AO sign-in and disconnects remote hosts on sign-out", async () => {
 	rerender();
 	await waitFor(() => expect(result.current.hosts).toEqual([]));
 	expect(connectedHosts()).toEqual([]);
+});
+
+it("loads and connects saved hosts locally without a Cloud account", async () => {
+	useUiStore.setState({ remoteHosts: true });
+	vi.stubEnv("VITE_DELEGIENT_CLOUD", "off");
+	account.status = "unauthenticated";
+	const { result } = renderHook(() => useRemoteHosts());
+	await waitFor(() => expect(result.current.hosts).toEqual([
+		{ hostId: "box-a", label: "Box A", url: "http://box-a:3001", status: "connected" },
+		{ hostId: "box-b", label: "Box B", url: "http://box-b:3001", status: "connected" },
+	]));
+	expect(remotes.list).toHaveBeenCalledTimes(1);
+	expect(remotes.connect).toHaveBeenCalledTimes(2);
+	expect(result.current.settled).toBe(true);
 });
 
 it("connects both saved boxes and exposes their stable IDs", async () => {

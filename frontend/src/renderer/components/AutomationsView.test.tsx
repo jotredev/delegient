@@ -3,6 +3,7 @@ import { act, cleanup, render, screen, within, waitFor } from "@testing-library/
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { fireEvent } from "@testing-library/react";
 import { AUTOMATION_TEMPLATES } from "../lib/automation-templates";
 import { CloudCpError } from "../lib/cloud-cp";
@@ -31,6 +32,7 @@ const mocks = vi.hoisted(() => ({
 	navigate: vi.fn(),
 	// Delegient Cloud automations (the cloud hooks below).
 	cloudAvailable: false,
+	cloudBuildEnabled: true,
 	cloudAutomations: [] as Array<Record<string, unknown>>,
 	cloudRuns: [] as Array<Record<string, unknown>>,
 	cloudUserId: "u1",
@@ -89,6 +91,7 @@ vi.mock("../hooks/useAutomations", async (importOriginal) => ({
 	useAutomationRuns: () => ({ data: mocks.runs, isLoading: false, error: mocks.runsError }),
 }));
 vi.mock("../hooks/useProviderConnections", () => ({ useProviderConnections: () => ({ data: mocks.providerConnections }) }));
+vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ cloudEnabled: mocks.cloudBuildEnabled && mocks.cloudAvailable }) }));
 vi.mock("../hooks/useCloudOffering", () => ({ useCloudOffering: () => ({ chatHarnesses: ["claude-code", "codex", "cursor"] }) }));
 vi.mock("../hooks/useCloudAutomations", async (importOriginal) => ({
 	...await importOriginal<typeof import("../hooks/useCloudAutomations")>(),
@@ -104,6 +107,7 @@ vi.mock("../hooks/useCloudAutomations", async (importOriginal) => ({
 // Every test starts with Delegient Cloud automations off, as on a desktop signed out of Delegient Cloud.
 beforeEach(() => {
 	mocks.cloudAvailable = false; mocks.cloudAutomations = []; mocks.cloudRuns = []; mocks.cloudUserId = "u1"; mocks.providerConnections = undefined; mocks.cloudProjectsLoaded = false; mocks.cloudProjects = undefined;
+	mocks.cloudBuildEnabled = true;
 	mocks.createCloudError = null; mocks.createCloudVariables = undefined; mocks.updateCloudError = null;
 	for (const mock of [mocks.createCloud, mocks.updateCloud, mocks.removeCloud, mocks.runNow, mocks.subscribe, mocks.navigate]) mock.mockReset();
 });
@@ -1269,6 +1273,15 @@ describe("Delegient Cloud automations", () => {
 
 	it("offers no Runs on choice without the automations feature", async () => {
 		const user = userEvent.setup();
+		renderView();
+		await openBlankCreate(user);
+		expect(within(screen.getByRole("dialog")).queryByRole("combobox", { name: "Runs on" })).not.toBeInTheDocument();
+	});
+
+	it("hides cloud automation controls when the Cloud build flag is off", async () => {
+		const user = userEvent.setup();
+		mocks.cloudAvailable = true;
+		mocks.cloudBuildEnabled = false;
 		renderView();
 		await openBlankCreate(user);
 		expect(within(screen.getByRole("dialog")).queryByRole("combobox", { name: "Runs on" })).not.toBeInTheDocument();
