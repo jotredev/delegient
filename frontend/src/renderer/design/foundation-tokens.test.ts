@@ -1,0 +1,74 @@
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { describe, expect, it } from "vitest";
+
+const tokensCss = readFileSync(resolve(__dirname, "../../styles/tokens.css"), "utf8");
+const stylesCss = readFileSync(resolve(__dirname, "../styles.css"), "utf8");
+
+/** Declarations of the first top-level rule whose selector list is exactly `selector` or starts with it. */
+export function declarations(css: string, selector: string): Record<string, string> {
+  const stripped = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const result: Record<string, string> = {};
+  const rulePattern = /([^{}]+)\{([^{}]*)\}/g;
+  for (const match of stripped.matchAll(rulePattern)) {
+    const selectors = match[1].split(",").map((part) => part.trim());
+    if (!selectors.includes(selector)) continue;
+    for (const declaration of match[2].split(";")) {
+      const colon = declaration.indexOf(":");
+      if (colon < 0) continue;
+      const name = declaration.slice(0, colon).trim();
+      if (name.startsWith("--")) result[name] = declaration.slice(colon + 1).trim().replace(/\s+/g, " ");
+    }
+  }
+  return result;
+}
+
+const dark = declarations(tokensCss, ":root");
+const light = declarations(tokensCss, ':root[data-theme="light"]');
+
+describe("foundation tokens: surfaces and colors", () => {
+  it("uses RapidAuth surfaces in dark", () => {
+    expect(dark["--frame"]).toBe("#0d0d0e");
+    expect(dark["--card"]).toBe("#18191c");
+    expect(dark["--flyout"]).toBe("#222327");
+    expect(dark["--piece"]).toBe("#2a2b30");
+    expect(dark["--segmented"]).toBe("#1f2024");
+    expect(dark["--row-hover"]).toBe("#202124");
+    expect(dark["--border"]).toBe("#34353a");
+  });
+
+  it("uses RapidAuth surfaces in light", () => {
+    expect(light["--frame"]).toBe("#ececec");
+    expect(light["--card"]).toBe("#f6f6f6");
+    expect(light["--flyout"]).toBe("#ffffff");
+    expect(light["--segmented"]).toBe("#ececee");
+    expect(light["--border"]).toBe("#dcdcde");
+  });
+
+  it("bridges legacy names to the new surfaces", () => {
+    for (const block of [dark, light]) {
+      expect(block["--color-bg-primary"]).toBe("var(--frame)");
+      expect(block["--color-interactive-hover"]).toBe("var(--row-hover)");
+    }
+  });
+
+  it("has no shadows", () => {
+    for (const block of [dark, light]) {
+      for (const name of ["--elevation-sm", "--elevation-md", "--elevation-lg", "--elevation-xl"]) {
+        expect(block[name]).toBe("none");
+      }
+    }
+  });
+
+  it("exposes the new surfaces to Tailwind", () => {
+    for (const line of [
+      "--color-frame: var(--frame)",
+      "--color-piece: var(--piece)",
+      "--color-flyout: var(--flyout)",
+      "--color-segmented: var(--segmented)",
+      "--color-row-hover: var(--row-hover)",
+    ]) {
+      expect(stylesCss).toContain(line);
+    }
+  });
+});

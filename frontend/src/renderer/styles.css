@@ -134,6 +134,21 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--shadow-lg: var(--elevation-lg);
 	--shadow-xl: var(--elevation-xl);
 
+	/* RapidAuth surfaces */
+	--color-frame: var(--frame);
+	--color-piece: var(--piece);
+	--color-flyout: var(--flyout);
+	--color-flyout-accent: var(--flyout-accent);
+	--color-tooltip: var(--tooltip);
+	--color-tooltip-foreground: var(--tooltip-foreground);
+	--color-segmented: var(--segmented);
+	--color-segmented-active: var(--segmented-active);
+	--color-row-hover: var(--row-hover);
+	--color-link: var(--link);
+	--color-data-teal: var(--data-teal);
+	--color-data-orange: var(--data-orange);
+	--color-data-violet: var(--data-violet);
+
 	/* Surfaces */
 	--color-background: var(--color-bg-primary);
 	--color-foreground: var(--color-text-primary);
@@ -144,7 +159,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	--color-card-foreground: var(--color-text-primary);
 	--color-raised: var(--color-bg-tertiary);
 	--color-overlay: var(--color-bg-elevated);
-	--color-popover: var(--color-bg-secondary);
+	--color-popover: var(--color-bg-elevated);
 	--color-popover-foreground: var(--color-text-primary);
 	--color-input: var(--bridge-border);
 	--color-sidebar: var(--color-bg-sidebar);
