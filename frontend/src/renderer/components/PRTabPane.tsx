@@ -350,11 +350,11 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 					<PRTabSide detailsFailed={detailsFailed} hostId={hostId} pr={pr} session={session} />
 					<div className="sticky top-0 z-10 border-b border-border bg-background" ref={stripRef}>
 						<TabsList aria-label={t("pr.tab.label", { number: pr.number })} className="flex h-auto w-full justify-start gap-5 rounded-none bg-transparent p-0">
-							<TabsTrigger className={tabClass} value="summary">
+							<TabsTrigger indicator={false} className={tabClass} value="summary">
 								<FileText aria-hidden="true" className="size-icon-sm" />
 								{t("pr.tab.summary")}
 							</TabsTrigger>
-							<TabsTrigger className={tabClass} value="comments">
+							<TabsTrigger indicator={false} className={tabClass} value="comments">
 								<MessageSquare aria-hidden="true" className="size-icon-sm" />
 								{t("pr.tab.comments")}
 								{comments > 0 ? <span className="rounded-full bg-muted px-1.5 text-micro font-medium tabular-nums text-muted-foreground">{comments}</span> : null}

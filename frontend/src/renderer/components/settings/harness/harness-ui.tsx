@@ -30,8 +30,6 @@ export function useWideLayout(ref: { current: HTMLElement | null }): boolean {
 }
 
 // Page tabs underline the active section instead of nesting a pill inside a pill.
-export const HARNESS_TABS_CLASS = "shrink-0 h-auto w-full justify-start gap-5 rounded-none border-b border-border bg-transparent p-0";
-export const HARNESS_TAB_CLASS = "-mb-px h-9 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0.5 shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent dark:data-[state=active]:border-foreground dark:data-[state=active]:bg-transparent";
 
 // Harness page sections: one bordered, tonal card per section, rows divided by hairlines.
 export const HARNESS_CARD_CLASS = "flex w-full min-w-0 max-w-full flex-col settings-grouped-rows";

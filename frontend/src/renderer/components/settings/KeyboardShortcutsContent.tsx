@@ -26,7 +26,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ShortcutKeys, shortcutKeysDescription } from "../ShortcutKeys";
-import { RadioGroup } from "radix-ui";
+import { Segmented } from "../ui/segmented";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { SettingsSection } from "./SettingsSection";
 import { HARNESS_CARD_CLASS, HARNESS_CARD_ROW_CLASS } from "./harness/harness-ui";
@@ -401,10 +401,7 @@ export function KeyboardShortcutsContent({
 								/>
 								{query ? <Button type="button" variant="quiet" size="icon" className="-mr-2" aria-label={t("shortcut.clearSearch")} onClick={() => { setQuery(""); searchRef.current?.focus(); }}><X className="size-4" aria-hidden="true" /></Button> : null}
 							</div>
-							<RadioGroup.Root value={modifiedOnly ? "modified" : "all"} onValueChange={(value) => { if (recording) endRecording(false); setModifiedOnly(value === "modified"); }} aria-label={t("shortcut.filterLabel")} className="settings-segment rounded-md">
-								<RadioGroup.Item value="all" className="settings-segment-item rounded-md">{t("shortcut.allCommands")}</RadioGroup.Item>
-								<RadioGroup.Item value="modified" className="settings-segment-item gap-1.5 rounded-md">{t("shortcut.modified")}<span className="text-settings-muted">{Object.keys(overrides).length}</span></RadioGroup.Item>
-							</RadioGroup.Root>
+							<Segmented value={modifiedOnly ? "modified" : "all"} onValueChange={(value) => { if (recording) endRecording(false); setModifiedOnly(value === "modified"); }} aria-label={t("shortcut.filterLabel")} options={[{ value: "all", label: t("shortcut.allCommands") }, { value: "modified", label: t("shortcut.modified"), badge: Object.keys(overrides).length }]} />
 						</div>
 					}
 				>

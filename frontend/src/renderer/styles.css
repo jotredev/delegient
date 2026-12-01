@@ -1583,48 +1583,6 @@ button.settings-row-bar {
 	color: var(--color-text-settings-muted);
 }
 
-/* Segmented control — ReportProblem destination picker, ConnectMobile LAN/Tailscale. */
-@utility settings-segment {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-0_5);
-	border-radius: var(--radius-settings-action);
-	border: 1px solid var(--color-border-settings-input);
-	background-color: var(--color-bg-settings-input);
-	padding: var(--space-0_5);
-}
-
-@utility settings-segment-item {
-	display: inline-flex;
-	height: var(--size-control-form);
-	cursor: default;
-	align-items: center;
-	gap: calc(var(--spacing) * 1.5);
-	border-radius: var(--radius-lg);
-	padding-inline: var(--space-3);
-	font-size: var(--font-size-base);
-	line-height: 1;
-	color: var(--color-text-settings-muted);
-	outline: none;
-	transition-property: color, background-color;
-	transition-duration: var(--duration-normal);
-
-	&:hover {
-		color: var(--color-text-settings-title);
-	}
-
-	/* Radix radio items take focus with the arrow keys; the checked fill alone
-	   does not show where focus is, so keyboard focus gets the shared ring. */
-	&:focus-visible {
-		box-shadow: 0 0 0 2px color-mix(in oklab, var(--color-ring) 55%, transparent);
-	}
-
-	&[data-state="checked"] {
-		background-color: var(--color-bg-settings-menu-selected);
-		color: var(--color-text-settings-title);
-	}
-}
-
 @utility settings-mobile-steps {
 	list-style-type: decimal;
 	padding-left: var(--space-4);
