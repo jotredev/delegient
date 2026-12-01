@@ -1166,6 +1166,38 @@ html[data-theme="light"] .browser-popout-overlay--mac-windowed .workspace-topbar
  * the rows (spacing separates them). */
 /* Layered so a caller's utilities win: a scrolling group (`overflow-y-auto`,
  * the harness models list) must not be clipped by `overflow: hidden`. */
+/* The symmetric scale (#8): a list container, its rows and a search field.
+ * Layered so a caller's utilities can still adjust layout. */
+@layer components {
+	.list-surface {
+		display: flex;
+		flex-direction: column;
+		gap: var(--list-inset);
+		padding: var(--list-inset);
+		border-radius: var(--radius-group);
+		background-color: var(--group);
+	}
+
+	.list-row {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		min-height: var(--size-row);
+		padding-inline: var(--row-inset-x);
+		border-radius: var(--radius-row);
+	}
+
+	.search-field {
+		display: flex;
+		align-items: center;
+		gap: var(--space-3);
+		height: var(--size-search);
+		padding-inline: var(--row-inset-x);
+		border-radius: var(--radius-row);
+		background-color: var(--piece);
+	}
+}
+
 @layer components {
 	.settings-grouped-rows {
 		overflow: hidden;

@@ -145,7 +145,7 @@ describe("foundation tokens: sidebar rows and settings groups", () => {
 
 describe("foundation tokens: containers without separators", () => {
   it("rounds groups at 14px and draws no lines between their rows (RapidAuth links block)", () => {
-    expect(dark["--radius-group"]).toBe("14px");
+    expect(dark["--radius-group"]).toBe("18px");
     expect(stylesCss).toMatch(/@layer components \{\s*\.settings-grouped-rows \{[^}]*border-radius: var\(--radius-group\);/);
     expect(stylesCss).not.toMatch(/\.settings-grouped-rows > \* \+ \*/);
     expect(stylesCss).not.toContain(".group-divide");
@@ -157,6 +157,21 @@ describe("foundation tokens: list rows", () => {
   it("hovers list rows softer than the selected row", () => {
     expect(dark["--list-row-active"]).toBe("var(--flyout-accent)");
     expect(dark["--list-row-hover"]).toBe("color-mix(in srgb, var(--flyout-accent) 50%, transparent)");
+  });
+});
+
+describe("foundation tokens: one symmetric scale for rows, lists and search", () => {
+  it("sizes rows like RapidAuth's sidebar link and nests them concentrically", () => {
+    expect(dark["--size-row"]).toBe("44px");
+    expect(dark["--radius-row"]).toBe("12px");
+    expect(dark["--row-inset-x"]).toBe("14px");
+    expect(dark["--list-inset"]).toBe("6px");
+    expect(dark["--size-search"]).toBe("40px");
+    // 12px row radius + 6px list inset = the 18px container radius.
+    expect(dark["--radius-group"]).toBe("18px");
+    expect(stylesCss).toMatch(/\.list-surface \{[^}]*gap: var\(--list-inset\);[^}]*padding: var\(--list-inset\);[^}]*border-radius: var\(--radius-group\);/);
+    expect(stylesCss).toMatch(/\.list-row \{[^}]*min-height: var\(--size-row\);[^}]*padding-inline: var\(--row-inset-x\);[^}]*border-radius: var\(--radius-row\);/);
+    expect(stylesCss).toMatch(/\.search-field \{[^}]*height: var\(--size-search\);[^}]*padding-inline: var\(--row-inset-x\);[^}]*border-radius: var\(--radius-row\);/);
   });
 });
 

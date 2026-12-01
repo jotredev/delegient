@@ -301,7 +301,15 @@
 	/* Buttons, inputs and select triggers. */
 	--radius-control: var(--radius-md);
 	--radius-panel: 18px;
-	--radius-group: 14px; /* grouped rows inside a panel (RapidAuth DetailsBlock) */
+	/* One symmetric scale (RapidAuth): containers round at 18px, the pieces in
+	   them at 12px, and a list leaves 6px around and between its rows, so a
+	   12px row inside a 6px inset nests concentrically in the 18px container. */
+	--radius-group: 18px;
+	--radius-row: 12px;
+	--size-row: 44px; /* RapidAuth sidebar link */
+	--row-inset-x: 14px;
+	--list-inset: 6px;
+	--size-search: 40px; /* RapidAuth search field */
 	--radius-full: 999px; /* pills, avatars, status dots */
 	--radius-swatch: 2px; /* board lane squares: square-reading, not a dot */
 
