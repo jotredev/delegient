@@ -91,7 +91,7 @@ describe("foundation tokens: type, radii and transition", () => {
 
   it("uses the agreed scale", () => {
     expect(dark["--font-size-sm"]).toBe("13px");
-    expect(dark["--font-size-md"]).toBe("14px");
+    expect(dark["--font-size-md"]).toBe("15px");
     expect(dark["--font-size-body"]).toBe("16px");
     expect(dark["--font-size-heading"]).toBe("24px");
     expect(dark["--font-size-settings-title"]).toBe("30px");

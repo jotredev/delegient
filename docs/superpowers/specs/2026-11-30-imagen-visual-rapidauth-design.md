@@ -63,7 +63,7 @@ ha visto y aprobado en la app real antes de seguir.
    | Uso | Tamaño |
    | --- | --- |
    | Texto principal: mensajes del chat, descripciones, contenido | 16 px |
-   | Controles: botones, menús, barra lateral, pestañas | 14 px |
+   | Controles: botones, menús, barra lateral, pestañas | 15 px (subido de 14 por la persona el 2026-12-01) |
    | Texto secundario: metadatos, fechas, estados | 13 px |
    | Mínimo absoluto | 12 px |
    | Títulos de pantalla | 24–30 px |

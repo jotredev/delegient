@@ -207,10 +207,10 @@
 	--font-size-sm-md: 13px; /* inspector tabs, status pills */
 	--font-size-sm: 13px; /* secondary chrome / Tailwind text-xs */
 	--font-size-md-sm: 13px; /* kv rows, PR summaries */
-	--font-size-base: 14px; /* dense controls (board buttons) */
+	--font-size-base: 15px; /* dense controls (board buttons) */
 	--font-size-brand: 16px; /* titlebar / board project name */
 	--font-size-body: 16px; /* content text / Tailwind text-base */
-	--font-size-md: 14px; /* body / Tailwind text-sm */
+	--font-size-md: 15px; /* body / Tailwind text-sm */
 	--font-size-subtitle: 18px; /* dialog titles, stat values */
 	--font-size-heading-sm: 20px; /* empty-state headings */
 	--font-size-heading: 24px; /* dashboard subhead */

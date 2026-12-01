@@ -868,12 +868,12 @@ const COMPONENTS: Components = {
 		</h3>
 	),
 	h2: ({ children, node: _node, ...props }) => (
-		<h4 {...props} className="mb-1.5 mt-3.5 text-sm font-semibold leading-snug text-foreground first:mt-0">
+		<h4 {...props} className="mb-1.5 mt-3.5 text-base font-semibold leading-snug text-foreground first:mt-0">
 			{children}
 		</h4>
 	),
 	h3: ({ children, node: _node, ...props }) => (
-		<h5 {...props} className="mb-1 mt-3 text-sm font-semibold leading-snug text-foreground first:mt-0">
+		<h5 {...props} className="mb-1 mt-3 text-base font-semibold leading-snug text-foreground first:mt-0">
 			{children}
 		</h5>
 	),
