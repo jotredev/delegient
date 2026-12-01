@@ -125,3 +125,19 @@ describe("foundation tokens: icons follow the text", () => {
     expect(stylesCss).toMatch(/svg\.icon:not\([^)]*\.size-full[^)]*\) \{[^}]*width: var\(--icon-size\);[^}]*height: var\(--icon-size\);/);
   });
 });
+
+describe("foundation tokens: sidebar rows and settings groups", () => {
+  it("hovers and selects sidebar rows with the panel tone, not the piece grey", () => {
+    const sidebar = declarations(stylesCss, '[data-sidebar="sidebar"]');
+    expect(sidebar["--bridge-interactive-hover"]).toBe("var(--card)");
+    expect(sidebar["--bridge-interactive-active"]).toBe("var(--card)");
+    expect(sidebar["--color-interactive-hover"]).toBe("var(--card)");
+    expect(sidebar["--color-interactive-active"]).toBe("var(--card)");
+  });
+
+  it("draws settings groups one quiet step over the panel", () => {
+    expect(dark["--group"]).toBe("#1f2024");
+    expect(light["--group"]).toBe("#ffffff");
+    expect(stylesCss).toMatch(/\.settings-grouped-rows \{[^}]*background-color: var\(--group\);/);
+  });
+});

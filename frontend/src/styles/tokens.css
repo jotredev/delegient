@@ -41,6 +41,7 @@
 	--segmented: #1f2024;
 	--segmented-active: #2a2b30;
 	--row-hover: #202124;
+	--group: #1f2024; /* grouped rows (settings) on the panel: one quiet step up */
 	--tooltip: #f2f2f3;
 	--tooltip-foreground: #18191c;
 	--destructive: #f07a7a;
@@ -745,6 +746,7 @@
 	--segmented: #ececee;
 	--segmented-active: #ffffff;
 	--row-hover: #ffffff;
+	--group: #ffffff;
 	--tooltip: #232325;
 	--tooltip-foreground: #f6f6f6;
 	--destructive: #d14b4b;
