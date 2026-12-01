@@ -2,17 +2,17 @@ import { createContext, forwardRef, useCallback, useContext, useRef, useState, t
 import { ChevronDown, ChevronRight } from "@/components/app-icons";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { cn } from "../../lib/utils";
-import { GHOST_PILL_CLASS } from "./button";
+import { GHOST_PILL_CLASS, PIECE_FILL_CLASS } from "./button";
 import { ShieldOutsideClick, skipFocusHopToSibling, swallowClickAfter } from "./menu-focus";
 
 export const OPTION_MENU_SURFACE =
-	"settings-menu-surface min-w-[14rem] rounded-(--radius-settings-panel) border border-(--color-border-overlay) bg-settings-menu shadow-(--shadow-popover)";
+	"settings-menu-surface min-w-[14rem] rounded-(--radius-group) bg-(--flyout)";
 
 export const OPTION_MENU_ROW =
-	"relative isolate flex min-w-0 cursor-default items-center gap-2.5 rounded-none px-2 py-1.5 text-control text-muted-foreground outline-none whitespace-nowrap transition-none! before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-md focus:before:bg-interactive-hover focus:text-foreground data-highlighted:before:bg-interactive-hover data-highlighted:text-foreground data-[search-active=true]:before:bg-interactive-hover data-[search-active=true]:text-foreground data-[active=true]:before:bg-interactive-hover data-[active=true]:text-foreground";
+	"relative isolate flex h-9 min-w-0 cursor-default items-center gap-3 rounded-none px-3 text-control text-muted-foreground outline-none whitespace-nowrap transition-none! before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-(--radius-row) focus:before:bg-(--flyout-accent) focus:text-foreground data-highlighted:before:bg-(--flyout-accent) data-highlighted:text-foreground data-[search-active=true]:before:bg-(--flyout-accent) data-[search-active=true]:text-foreground data-[active=true]:before:bg-(--flyout-accent) data-[active=true]:text-foreground";
 
 export const OPTION_MENU_LABEL =
-	"px-2 py-1.5 text-micro tracking-wide text-passive";
+	"px-3 py-1.5 text-micro tracking-wide text-passive";
 
 /**
  * The quiet filled trigger both this menu and the Settings pickers wear —
@@ -21,7 +21,7 @@ export const OPTION_MENU_LABEL =
  * same control: a visual tweak here should never need making twice.
  */
 export const MENU_TRIGGER_CHROME =
-	"settings-option-trigger button-raised max-w-full min-w-0 border [--button-color:var(--secondary)] text-secondary-foreground motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50";
+	`settings-option-trigger h-9 max-w-full min-w-0 rounded-(--radius-control) border-0 px-3 outline-none transition-[background-color,color,transform] duration-[120ms] ease-out focus-visible:ring-2 focus-visible:ring-(--ring) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 ${PIECE_FILL_CLASS}`;
 
 export const MENU_GHOST_TRIGGER_CHROME = cn(
 	"settings-option-trigger max-w-full min-w-0 border-0 text-foreground motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50",
@@ -275,7 +275,7 @@ export function OptionMenuSubTrigger({
 	const allowReopen = useContext(AllowSubmenuReopen);
 	return (
 		<DropdownMenuPrimitive.SubTrigger
-			className={cn(OPTION_MENU_ROW, "justify-between gap-3 text-xs text-foreground data-[state=open]:before:bg-interactive-hover data-[state=open]:text-foreground", className)}
+			className={cn(OPTION_MENU_ROW, "justify-between gap-3 text-xs text-foreground data-[state=open]:before:bg-(--flyout-accent) data-[state=open]:text-foreground", className)}
 			// Stop the click reaching the composer's click-to-focus handler without
 			// calling preventDefault, which Radix's composeEventHandlers reads as a
 			// signal to skip its own open/close handling.

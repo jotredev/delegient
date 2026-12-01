@@ -270,7 +270,7 @@ function HoverCardContent({
 					if (event.target instanceof Element && event.target.closest("a[href]")) card?.close();
 				}}
 				className={cn(
-					"z-overlay w-72 rounded-lg border border-(--color-border-overlay) bg-overlay text-popover-foreground shadow-(--shadow-popover) outline-none",
+					"z-overlay w-72 rounded-(--radius-group) bg-(--flyout) text-popover-foreground outline-none",
 					animation === "full" &&
 						"origin-(--radix-hover-card-content-transform-origin) animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
 					animation === "enter" &&

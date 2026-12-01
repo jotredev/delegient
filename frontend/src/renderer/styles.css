@@ -1282,12 +1282,10 @@ button.settings-row-bar {
 	overflow-x: hidden;
 	overflow-y: auto;
 	overscroll-behavior: contain;
-	border-radius: var(--radius-settings-panel);
-	border: 1px solid var(--color-border-settings-menu);
-	background-color: var(--color-bg-settings-menu);
-	padding: var(--space-1);
-	gap: 1px;
-	box-shadow: var(--shadow-popover);
+	border-radius: var(--radius-group);
+	background-color: var(--flyout);
+	padding: var(--list-inset);
+	gap: 2px;
 }
 
 @utility settings-agent-menu-surface {
@@ -8328,7 +8326,7 @@ html[data-new-desktop-ui] [role="menu"] {
  * stay square for the dividers) keep the box itself clear; settings rows have
  * no ::before and keep the box fill. */
 html[data-new-desktop-ui] [role="menu"] :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):is(:focus, [data-highlighted], [data-state="open"]):not([data-disabled], .settings-menu-surface [class*="before:absolute"]) {
-	background-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+	background-color: var(--flyout-accent);
 }
 
 /* A destructive row under the pointer takes a soft red fill instead, so the
@@ -8347,19 +8345,18 @@ html[data-new-desktop-ui] [role="menu"] [data-slot="menu-shortcut"] {
 }
 
 html[data-new-desktop-ui] [role="menu"] > [role="separator"] {
-	margin: 4px 8px;
-	background-color: color-mix(in oklab, var(--border), transparent 35%);
+	margin: 4px 12px;
+	background-color: color-mix(in srgb, var(--border) 50%, transparent);
 }
 
 /* Overlays nest their corners by R = r + d: an outer corner is the inner
  * corner plus the gap between them, the only radius that keeps the gap even
- * round the curve. Rows (a highlight, a search field) keep an 8px corner
- * (`--radius-md`); a menu, select or option panel has a 1px edge and 4px of
- * padding, so the gap is 5px and the panel takes 8 + 5 = 13px. Cmd+K's rows
- * sit 7px in (a 1px edge and a 6px margin), so its panel takes 15px. */
+ * round the curve. Rows (a highlight, a search field) take the 12px row
+ * corner; a menu, select or option panel is borderless with 6px of padding,
+ * so the panel takes 12 + 6 = 18px. */
 html[data-new-desktop-ui] {
-	--radius-overlay-row: var(--radius-md);
-	--radius-overlay: calc(var(--radius-overlay-row) + 5px);
+	--radius-overlay-row: var(--radius-row);
+	--radius-overlay: calc(var(--radius-row) + var(--list-inset));
 	/* Cmd+K rows follow the symmetric scale (12px rows, 6px in): 12 + 6 = 18px. */
 	--radius-command-palette: calc(var(--radius-row) + var(--size-command-item-inset));
 }
@@ -8389,15 +8386,8 @@ html[data-new-desktop-ui] .settings-menu-surface [role="radiogroup"].rounded-md 
 	border-radius: calc(var(--radius-md) - 2px);
 }
 
-/* One overlay family. Selects, option menus, popovers and hover cards take
- * the action menu's edge, and select rows its rows: 28px, full-strength
- * labels and the same 12% highlight. Cmd+K's edge and highlight follow. */
-html[data-new-desktop-ui] :is([data-slot="select-content"], .settings-menu-surface, [data-slot="popover-content"], [data-slot="hover-card-content"], [role="dialog"]:has(> [data-slot="command"])) {
-	border-color: color-mix(in oklab, var(--foreground) 5%, transparent);
-}
-
+/* One overlay family: borderless flyouts. Select rows keep full-strength labels. */
 html[data-new-desktop-ui] [data-slot="select-item"] {
-	padding-block: 4px;
 	line-height: 20px;
 	color: var(--foreground);
 }
@@ -8407,14 +8397,14 @@ html[data-new-desktop-ui] [data-slot="command"] [role="option"][aria-selected="t
 }
 
 html[data-new-desktop-ui] .settings-menu-surface :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):is(:focus, [data-highlighted], [data-state="open"]):not([data-disabled])::before {
-	background-color: color-mix(in oklab, var(--foreground) 12%, transparent);
+	background-color: var(--flyout-accent);
 }
 
 /* An option menu's dividers sit like an action menu's: inset to the row
  * text and a step quieter than the strong hairline. */
 html[data-new-desktop-ui] .settings-menu-surface > .border-t,
 html[data-new-desktop-ui] .settings-menu-surface > [role="separator"] {
-	border-color: color-mix(in oklab, var(--border), transparent 35%);
+	border-color: color-mix(in srgb, var(--border) 50%, transparent);
 }
 
 /* Controls share one corner. Settings and select triggers, and inspector
@@ -8509,7 +8499,7 @@ html[data-new-desktop-ui] {
 	--field-radius: var(--radius-control);
 }
 
-html[data-new-desktop-ui] :where([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], .settings-field-control, .settings-inline-input, .settings-inline-edit-input, .inspector-field-input, .menu-search-input, [data-field]:not([data-field="inline"])):where(:not(.cursor-chat-composer *, .browser-panel__url-input, [data-field="none"])) {
+html[data-new-desktop-ui] :where([data-slot="input"], [data-slot="textarea"], .settings-field-control, .settings-inline-input, .settings-inline-edit-input, .inspector-field-input, .menu-search-input, [data-field]:not([data-field="inline"])):where(:not(.cursor-chat-composer *, .browser-panel__url-input, [data-field="none"])) {
 	border-width: 1px;
 	border-style: solid;
 	border-color: var(--field-edge);
@@ -8517,7 +8507,7 @@ html[data-new-desktop-ui] :where([data-slot="input"], [data-slot="textarea"], [d
 	border-radius: var(--radius-control);
 }
 
-html[data-new-desktop-ui] :where([data-slot="input"], [data-slot="textarea"], [data-slot="select-trigger"], .settings-field-control, .settings-inline-input, .settings-inline-edit-input, .inspector-field-input, .menu-search-input, [data-field]:not([data-field="inline"])):where(:not(.cursor-chat-composer *, .browser-panel__url-input, [data-field="none"], .font-mono)) {
+html[data-new-desktop-ui] :where([data-slot="input"], [data-slot="textarea"], .settings-field-control, .settings-inline-input, .settings-inline-edit-input, .inspector-field-input, .menu-search-input, [data-field]:not([data-field="inline"])):where(:not(.cursor-chat-composer *, .browser-panel__url-input, [data-field="none"], .font-mono)) {
 	font-size: var(--font-size-base);
 }
 
@@ -8527,7 +8517,7 @@ html[data-new-desktop-ui] :where([data-slot="input"], [data-slot="textarea"], .s
 }
 
 /* Heights: 32px fields, 28px compact and search fields. */
-html[data-new-desktop-ui] :is(.settings-field-control:not(textarea), [data-slot="select-trigger"]:not([data-size="auto"], [data-field]), [data-field="field"]) {
+html[data-new-desktop-ui] :is(.settings-field-control:not(textarea), [data-field="field"]) {
 	height: var(--size-control-form);
 }
 
@@ -8538,21 +8528,6 @@ html[data-new-desktop-ui] :is(.menu-search-input, [data-field="compact"], [data-
 /* Text areas pad like a field's line and grow from their own minimum. */
 html[data-new-desktop-ui] :is([data-slot="textarea"], textarea.settings-field-control, [data-field="textarea"]) {
 	padding: var(--space-2) var(--space-3);
-}
-
-/* A dropdown field is a field, not a raised button: its face is the field
- * fill, so hover and open still brighten it from there, and it takes the
- * field edge over the dropdown triggers' 2% one. */
-html[data-new-desktop-ui] .button-raised:not(.button-classic)[data-slot="select-trigger"] {
-	--button-color: var(--field-fill);
-	border-color: var(--field-edge);
-	color: var(--foreground);
-	font-weight: var(--font-weight-normal);
-}
-
-html[data-new-desktop-ui] .button-raised:not(.button-classic)[data-slot="select-trigger"]:focus-visible {
-	border-color: var(--field-edge-focus);
-	outline: none;
 }
 
 /* An inline edit (a tab or title being renamed) keeps its own box and draws

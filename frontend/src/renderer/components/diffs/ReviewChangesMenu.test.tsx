@@ -158,7 +158,7 @@ describe("ReviewChangesMenu", () => {
 		for (const row of [all, unticked, ticked]) {
 			// Only the checkbox's own check mark is drawn; no row icon, no time.
 			expect(row.querySelectorAll("svg").length).toBeLessThanOrEqual(1);
-			expect(row.lastElementChild).toHaveClass("size-4", "rounded-sm");
+			expect(row.lastElementChild).toHaveClass("size-[18px]", "rounded-[6px]");
 		}
 		expect(unticked).not.toHaveTextContent(/\d+[mhd]$/);
 		expect(within(unticked).getByText("+0").parentElement).toHaveClass("text-passive");

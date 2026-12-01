@@ -23,7 +23,7 @@ export const REVIEW_MENU_PAGE = 6;
  * A list's scroll box. The gutter is kept even before the list scrolls, so
  * Show more never shifts the rows' trailing marks sideways.
  */
-export const REVIEW_MENU_LIST = "board-scrollbar flex flex-col gap-px overflow-y-auto pr-0.5 [scrollbar-gutter:stable]";
+export const REVIEW_MENU_LIST = "board-scrollbar flex flex-col gap-0.5 overflow-y-auto pr-0.5 [scrollbar-gutter:stable]";
 
 /** A row above a list, inset by the list's 4px scrollbar gutter and 2px padding so its trailing mark lines up with the rows'. */
 export const REVIEW_MENU_LIST_ALIGN = "mr-1.5";

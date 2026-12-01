@@ -196,4 +196,10 @@ describe("foundation tokens: controls", () => {
       /:root\[data-theme="light"\] :is\(\.settings-grouped-rows, \.list-surface\) \{[^}]*--piece: var\(--segmented\);/,
     );
   });
+
+  it("derives the overlay radii from the symmetric scale", () => {
+    const overlay = declarations(stylesCss, "html[data-new-desktop-ui]");
+    expect(overlay["--radius-overlay-row"]).toBe("var(--radius-row)");
+    expect(overlay["--radius-overlay"]).toBe("calc(var(--radius-row) + var(--list-inset))");
+  });
 });

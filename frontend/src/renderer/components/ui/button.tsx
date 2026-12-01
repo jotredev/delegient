@@ -21,7 +21,7 @@ export const GHOST_PILL_CLASS = [
 	"aria-pressed:text-foreground aria-expanded:text-foreground data-[state=open]:text-foreground data-[active=true]:text-foreground",
 ].join(" ");
 
-const PIECE_FILL_CLASS =
+export const PIECE_FILL_CLASS =
 	"bg-(--piece) text-foreground hover:bg-[color-mix(in_srgb,var(--piece)_80%,var(--foreground)_6%)] aria-expanded:bg-[color-mix(in_srgb,var(--piece)_80%,var(--foreground)_6%)] active:bg-[color-mix(in_srgb,var(--piece)_80%,var(--foreground)_6%)]";
 
 // The default 16px icon size has zero specificity (`:where`) so a caller's

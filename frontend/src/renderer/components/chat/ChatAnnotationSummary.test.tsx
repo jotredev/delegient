@@ -183,7 +183,7 @@ describe("ChatAnnotationSummary", () => {
 		await user.click(screen.getByRole("button", { name: "Show more" }));
 		expect(screen.getByText(text, { selector: "pre", exact: true, normalizer: value => value })).toBeVisible();
 		expect(item).not.toHaveAttribute("title");
-		expect(screen.getByRole("dialog")).toHaveClass("border-(--color-border-overlay)");
+		expect(screen.getByRole("dialog")).toHaveClass("bg-(--flyout)");
 		await user.hover(item);
 		expect(screen.queryByRole("tooltip")).not.toBeInTheDocument();
 		await user.unhover(item);
