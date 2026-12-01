@@ -25,7 +25,7 @@ export const SETTINGS_MENU_SURFACE =
 
 /** An entry whose whole content is one label, as on the settings rows. */
 export const SETTINGS_MENU_ITEM =
-	"settings-menu-item min-w-0 cursor-default text-foreground outline-none focus:bg-(--flyout-accent) focus:text-foreground data-highlighted:bg-(--flyout-accent) data-highlighted:text-foreground";
+	"settings-menu-item min-w-0 cursor-default text-foreground outline-none focus:bg-(--menu-row-hover) focus:text-foreground data-highlighted:bg-(--menu-row-hover) data-highlighted:text-foreground";
 
 /**
  * The same box for entries that carry their own layout — a name over a hint, a
@@ -34,7 +34,7 @@ export const SETTINGS_MENU_ITEM =
  * caller and can only be overridden by utility ordering.
  */
 export const SETTINGS_MENU_ROW =
-	"min-w-0 cursor-default rounded-(--radius-row) px-3 py-1.5 text-control text-muted-foreground outline-none focus:bg-(--flyout-accent) focus:text-foreground data-highlighted:bg-(--flyout-accent) data-highlighted:text-foreground";
+	"min-w-0 cursor-default rounded-(--radius-row) px-3 py-1.5 text-control text-muted-foreground outline-none focus:bg-(--menu-row-hover) focus:text-foreground data-highlighted:bg-(--menu-row-hover) data-highlighted:text-foreground";
 
 /** A heading inside the panel, inset to the entries rather than the panel edge. */
 export const SETTINGS_MENU_LABEL =

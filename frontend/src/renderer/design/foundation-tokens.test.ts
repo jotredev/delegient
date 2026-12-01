@@ -201,6 +201,9 @@ describe("foundation tokens: menu rows", () => {
   it("marks the chosen menu row stronger than the hovered one", () => {
     expect(dark["--menu-row-hover"]).toBe("var(--flyout-accent)");
     expect(dark["--menu-row-active"]).toBe("color-mix(in srgb, var(--foreground) 12%, var(--flyout))");
+    // Light stays soft on white (RapidAuth): hover a breath, active the segmented grey.
+    expect(light["--menu-row-hover"]).toBe("#f5f5f6");
+    expect(light["--menu-row-active"]).toBe("#ececee");
   });
 });
 

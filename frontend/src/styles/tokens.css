@@ -772,6 +772,9 @@
 	--segmented-active: #ffffff;
 	--row-hover: #ffffff;
 	--group: #ffffff;
+	/* Menu rows on a white flyout stay soft, as in RapidAuth's light theme. */
+	--menu-row-hover: #f5f5f6;
+	--menu-row-active: #ececee;
 	--sidebar-row-active: #ffffff;
 	--sidebar-row-hover: color-mix(in srgb, #ffffff 50%, transparent);
 	--shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06);

@@ -233,7 +233,7 @@ export function DropdownMenuSubTrigger({
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>) {
 	return (
 		<DropdownMenuPrimitive.SubTrigger
-			className={cn(actionMenuItemClass, "data-[state=open]:bg-(--flyout-accent)", className)}
+			className={cn(actionMenuItemClass, "data-[state=open]:bg-(--menu-row-hover)", className)}
 			{...props}
 		>
 			{children}

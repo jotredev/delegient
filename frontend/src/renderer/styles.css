@@ -8268,7 +8268,7 @@ html[data-new-desktop-ui] [role="menu"] {
  * stay square for the dividers) keep the box itself clear; settings rows have
  * no ::before and keep the box fill. */
 html[data-new-desktop-ui] [role="menu"] :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"]):is(:focus, [data-highlighted], [data-state="open"]):not([data-disabled], .settings-menu-surface [class*="before:absolute"]) {
-	background-color: var(--flyout-accent);
+	background-color: var(--menu-row-hover);
 }
 
 /* A destructive row under the pointer takes a soft red fill instead, so the
@@ -8339,7 +8339,7 @@ html[data-new-desktop-ui] [data-slot="command"] [role="option"][aria-selected="t
 }
 
 html[data-new-desktop-ui] .settings-menu-surface :is([role="menuitem"], [role="menuitemcheckbox"], [role="menuitemradio"], [role="option"]):is(:focus, [data-highlighted], [data-state="open"]):not([data-disabled])::before {
-	background-color: var(--flyout-accent);
+	background-color: var(--menu-row-hover);
 }
 
 /* An option menu's dividers sit like an action menu's: inset to the row

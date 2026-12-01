@@ -102,7 +102,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
 			data-slot="select-item"
 			className={cn(
 				OPTION_MENU_ROW,
-				"select-none data-[state=checked]:text-foreground data-[state=checked]:before:bg-(--flyout-accent) data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+				"select-none data-[state=checked]:text-foreground data-[state=checked]:before:bg-(--menu-row-hover) data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
 				"[&_svg]:pointer-events-none [&_svg]:shrink-0",
 				// The panel stops at the option menu's width, so a long label ends in an ellipsis.
 				"[&>span]:min-w-0 [&>span]:truncate",

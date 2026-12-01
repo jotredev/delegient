@@ -31,7 +31,7 @@ describe("floating surfaces", () => {
 		const item = document.querySelector('[role="menuitem"]')!;
 		expect(item.className).toContain("rounded-(--radius-row)");
 		expect(item.className).toContain("h-9");
-		expect(item.className).toContain("focus:bg-(--flyout-accent)");
+		expect(item.className).toContain("focus:bg-(--menu-row-hover)");
 		const box = document.querySelector('[role="menuitemcheckbox"] span[aria-hidden]')!;
 		expect(box.className).toContain("size-[18px]");
 		expect(box.className).toContain("rounded-[6px]");

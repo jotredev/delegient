@@ -100,7 +100,7 @@ export function ContextMenuSubTrigger({
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
 	return (
 		<ContextMenuPrimitive.SubTrigger
-			className={cn(actionMenuItemClass, "data-[state=open]:bg-(--flyout-accent)", className)}
+			className={cn(actionMenuItemClass, "data-[state=open]:bg-(--menu-row-hover)", className)}
 			{...props}
 		>
 			{children}
