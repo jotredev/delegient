@@ -151,3 +151,10 @@ describe("foundation tokens: grouped rows follow RapidAuth's DetailsBlock", () =
     expect(stylesCss).not.toContain("html[data-new-desktop-ui] .settings-grouped-rows {");
   });
 });
+
+describe("foundation tokens: no visible scrollbars", () => {
+  it("hides every scrollbar while keeping the scroll", () => {
+    expect(stylesCss).toMatch(/\*,\s*\*::before,\s*\*::after \{[^}]*scrollbar-width: none !important;/);
+    expect(stylesCss).toMatch(/::-webkit-scrollbar \{[^}]*display: none !important;/);
+  });
+});

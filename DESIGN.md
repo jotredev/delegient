@@ -269,6 +269,10 @@ The base unit is 4px. Use the token scale, with 4/6/8/10/12/14/16/18px as the no
 - Topbars, settings, and modal footers use the same `Button` variants as the rest of the app. Topbar icons use `quiet` with `size="icon-sm"`; there is no separate topbar button family.
 - Filled buttons adapt daisyUI's inset highlight (12%) and bottom shade (8%) over an edge 13% darker than the fill, with a barely-there 1% outer shadow and no glow. Pressing deepens the background without moving the button. Toggle/open states keep that pressed surface. Buttons, rows, and other controls never scale or shift on press.
 
+### Scrollbars
+
+- No container ever shows a scrollbar, vertical or horizontal. One last rule in `styles.css` hides them everywhere (`scrollbar-width: none`); areas still scroll with wheel, trackpad and keyboard. Do not add scrollbar styling (`scrollbar-thin`, `::-webkit-scrollbar`) to a component.
+
 ### Tooltips and iconography
 
 - Use Lucide icons through the existing shared icon/button primitives. Icons are functional marks, never decoration or a substitute for a missing information hierarchy.

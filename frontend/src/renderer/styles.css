@@ -8643,3 +8643,17 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
 	--color-interactive-hover: var(--card);
 	--color-interactive-active: var(--card);
 }
+
+/* No container ever shows a scrollbar (#8): the person's rule, as in
+ * RapidAuth. Areas still scroll with wheel, trackpad and keyboard. Kept last
+ * and !important because ~80 earlier rules style thin or custom scrollbars;
+ * with scrollbar-width set, Chromium also ignores those ::-webkit rules. */
+*,
+*::before,
+*::after {
+	scrollbar-width: none !important;
+}
+
+::-webkit-scrollbar {
+	display: none !important;
+}
