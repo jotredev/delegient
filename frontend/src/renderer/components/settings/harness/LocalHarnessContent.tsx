@@ -974,8 +974,8 @@ export function LocalHarnessContent({ focusAgentId, hostId, search, onDetailChan
 			<div ref={layoutRef} data-harness-detail="" className={cn("relative flex w-full min-w-0 max-w-full min-h-0 flex-1 flex-col overflow-hidden", split && "grid-rows-[minmax(0,1fr)]", split && "grid grid-cols-[minmax(14rem,16rem)_minmax(0,1fr)] items-stretch gap-3 overflow-clip")}>
 				{split || !selectedDetails ? (
 					<div className={cn("flex w-full flex-col", split
-						? "relative h-full min-h-0 max-h-full harness-list-scrollbar group-divide [--group-row-inset:--spacing(3)] overflow-y-auto overscroll-contain rounded-(--radius-group) bg-(--group) p-1"
-						: "relative min-h-0 flex-1 harness-list-scrollbar group-divide [--group-row-inset:--spacing(3)] overflow-y-auto overscroll-contain rounded-(--radius-group) bg-(--group) p-1")}>
+						? "relative h-full min-h-0 max-h-full harness-list-scrollbar overflow-y-auto overscroll-contain rounded-(--radius-group) bg-(--group) p-1"
+						: "relative min-h-0 flex-1 harness-list-scrollbar overflow-y-auto overscroll-contain rounded-(--radius-group) bg-(--group) p-1")}>
 						{rows.map((agentId) => {
 							const details = describe(agentId);
 							const cloudSide = cloudState(agentId);

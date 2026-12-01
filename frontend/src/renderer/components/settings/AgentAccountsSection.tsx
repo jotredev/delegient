@@ -665,7 +665,7 @@ function LoginTerminal({ login, hostId, note, pending, onCheck, onClose }: {
 		setState(next);
 		if (next === "exited") checkRef.current(login);
 	}, [login]);
-	return <div className="group-divide overflow-hidden rounded-(--radius-group) bg-terminal" data-settings-inline-edit="" data-testid="agent-account-login-terminal">
+	return <div className="overflow-hidden rounded-(--radius-group) bg-terminal" data-settings-inline-edit="" data-testid="agent-account-login-terminal">
 		<div className="flex min-h-10 items-center justify-between gap-3 px-(--settings-row-inset) py-2">
 			<p className="truncate text-xs font-medium text-foreground">{t("settings.agentAccounts.loginTitle", { provider: providerNames[login.provider] })}</p>
 			<Button type="button" size="icon-sm" variant="quiet" aria-label={t("settings.codexAccounts.loginClose")} className="shrink-0" onClick={() => onClose(login)}><X aria-hidden="true" /></Button>

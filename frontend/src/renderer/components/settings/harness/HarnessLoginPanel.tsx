@@ -590,9 +590,9 @@ export function HarnessLoginPanel({ agentId, methods, hostId, providerKeys, prov
 				<legend className="sr-only">{t("settings.harness.loginUi.method")}</legend>
 				{methodGroups.map((group) => <div key={group.id} className="space-y-1.5">
 				{methodGroups.length > 1 && <p className="text-xs leading-4 text-settings-muted">{group.title}</p>}
-				{/* Rows run flush to the card's edges with hairlines between them: no second outlined card inside the Account card.
-				    With no group caption above them they start at the card's top edge, not under an empty strip. */}
-				<div className={cn("-mx-3 flex flex-col group-divide [--group-row-inset:--spacing(3)]", methodGroups.length === 1 && !remote && "-mt-3")}>
+				{/* Rows are rounded hover pills a few pixels in from the card's edges, with no lines between them (RapidAuth's
+				    links block). With no group caption above them they start near the card's top edge, not under an empty strip. */}
+				<div className={cn("-mx-2 flex flex-col", methodGroups.length === 1 && !remote && "-mt-2")}>
 				{group.items.map((item) => {
 					const key = methodKey(item.id);
 					const label = t(`settings.harness.loginUi.methods.${key}`, { defaultValue: item.label });
@@ -609,7 +609,7 @@ export function HarnessLoginPanel({ agentId, methods, hostId, providerKeys, prov
 					const trailing = item.id === CATALOG_METHOD ? (catalog ? t("settings.harness.loginUi.catalogCount", { total: catalog.length }) : "")
 						: item.id.startsWith("env_") && !account ? savedKeySummary(t, providerKeyFor(item.id)) ?? t("settings.apiKeys.notSet")
 						: "";
-					return <div key={item.id}><button type="button" data-login-method="" aria-label={label} aria-expanded={item.secret ? selected : undefined} aria-describedby={titleId + "-" + item.id} onClick={() => choose(item)} className="group/method relative flex min-h-9 w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left outline-none transition-colors hover:bg-(--color-interactive-hover) aria-expanded:hover:bg-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
+					return <div key={item.id}><button type="button" data-login-method="" aria-label={label} aria-expanded={item.secret ? selected : undefined} aria-describedby={titleId + "-" + item.id} onClick={() => choose(item)} className="group/method relative flex min-h-9 w-full cursor-pointer items-center gap-2.5 rounded-[10px] px-2 py-2 text-left outline-none transition-colors hover:bg-(--flyout-accent) aria-expanded:hover:bg-transparent focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
 						<MethodIcon className="size-3.5 shrink-0 text-settings-muted group-aria-expanded/method:text-settings-label" aria-hidden="true" />
 						<span className={`min-w-0 flex-1 truncate text-control leading-5 ${secondaryMethod(item.id) ? "text-settings-muted group-hover/method:text-settings-label" : "text-settings-label"}`}>{label}</span>
 						<span id={titleId + "-" + item.id} className={trailing ? "shrink-0 truncate text-xs leading-4 text-settings-muted" : "sr-only"}>{trailing || methodHint(item, key)}</span>
@@ -702,9 +702,9 @@ export function HarnessLoginPanel({ agentId, methods, hostId, providerKeys, prov
 			</div>}
 			{running && operation?.nativePrompt === "menu" && nativeOptions.length > 0 && <div className="space-y-2 rounded-md bg-(--color-bg-secondary) p-3">
 				<p id={titleId + "-native-options"} className="text-control leading-5 text-settings-label">{t("settings.harness.loginUi.nativeChoose")}</p>
-				{/* One shared list with dividers, like the method list above it. */}
-				<div role="group" aria-labelledby={titleId + "-native-options"} className="flex flex-col group-divide [--group-row-inset:--spacing(3)] overflow-hidden rounded-(--radius-group) bg-(--color-bg-primary)">
-					{nativeOptions.map((option, index) => <button key={`${index}-${option}`} type="button" disabled={busy} onClick={() => void menuAction(String(index + 1) as MenuAction, option)} className="flex min-h-8 w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-control leading-5 text-settings-label outline-none transition-colors hover:bg-(--color-interactive-hover) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
+				{/* One shared list of rounded hover pills, like the method list above it. */}
+				<div role="group" aria-labelledby={titleId + "-native-options"} className="flex flex-col overflow-hidden rounded-(--radius-group) bg-(--color-bg-primary) p-1">
+					{nativeOptions.map((option, index) => <button key={`${index}-${option}`} type="button" disabled={busy} onClick={() => void menuAction(String(index + 1) as MenuAction, option)} className="flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-[10px] px-2 py-1.5 text-left text-control leading-5 text-settings-label outline-none transition-colors hover:bg-(--flyout-accent) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
 						<span className="tabular-nums text-settings-muted">{index + 1}.</span> {option}
 					</button>)}
 				</div>
