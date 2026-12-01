@@ -58,7 +58,7 @@ function TooltipContent({
 				data-slot="tooltip-content"
 				sideOffset={sideOffset}
 				className={cn(
-					"pointer-events-none z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-overlay px-3 py-1.5 text-xs text-wrap text-popover-foreground shadow-(--shadow-popover) fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
+					"pointer-events-none z-50 w-fit origin-(--radix-tooltip-content-transform-origin) animate-in rounded-md bg-foreground px-3 py-1.5 text-xs text-wrap text-background fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95",
 					keys && "flex items-center gap-2.5",
 					className,
 				)}
@@ -66,12 +66,12 @@ function TooltipContent({
 			>
 				{keys ? <span>{children}</span> : children}
 				{keys ? (
-					<span data-slot="tooltip-shortcut" className="inline-flex shrink-0 items-center gap-1 text-muted-foreground" aria-hidden="true">
+					<span data-slot="tooltip-shortcut" className="inline-flex shrink-0 items-center gap-1 text-background/60" aria-hidden="true">
 						{keys.map((key, index) => <kbd key={`${key}-${index}`} className="font-sans">{key}</kbd>)}
 					</span>
 				) : null}
 				{hideArrow ? null : (
-					<TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-overlay fill-overlay" />
+					<TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
 				)}
 			</TooltipPrimitive.Content>
 		</TooltipPrimitive.Portal>
