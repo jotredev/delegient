@@ -49,6 +49,10 @@
 	/* Menu rows sit on the lighter --flyout: hover keeps the accent, the chosen
 	   row steps up instead, so the two never look the same. */
 	--menu-row-hover: var(--flyout-accent);
+	/* Sidebar rows sit on the frame: active takes the panel tone in dark and
+	   white in light (RapidAuth's sidebar accent); hover is half of it. */
+	--sidebar-row-active: var(--card);
+	--sidebar-row-hover: color-mix(in srgb, var(--card) 50%, transparent);
 	--menu-row-active: color-mix(in srgb, var(--foreground) 12%, var(--flyout));
 	/* Floating surfaces (menus, selects, popovers) are the one exception to "no
 	   shadows", as in RapidAuth (shadow-md): over a grey group, tone alone does
@@ -768,6 +772,8 @@
 	--segmented-active: #ffffff;
 	--row-hover: #ffffff;
 	--group: #ffffff;
+	--sidebar-row-active: #ffffff;
+	--sidebar-row-hover: color-mix(in srgb, #ffffff 50%, transparent);
 	--shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06);
 	--tooltip: #232325;
 	--tooltip-foreground: #f6f6f6;

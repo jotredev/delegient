@@ -127,13 +127,21 @@ describe("foundation tokens: icons follow the text", () => {
 });
 
 describe("foundation tokens: sidebar rows and settings groups", () => {
-  it("selects sidebar rows with the panel tone and hovers them with half of it", () => {
+  it("selects sidebar rows like RapidAuth (panel tone in dark, white in light) and hovers with half", () => {
     const sidebar = declarations(stylesCss, '[data-sidebar="sidebar"]');
-    const half = "color-mix(in srgb, var(--card) 50%, transparent)";
-    expect(sidebar["--bridge-interactive-hover"]).toBe(half);
-    expect(sidebar["--bridge-interactive-active"]).toBe("var(--card)");
-    expect(sidebar["--color-interactive-hover"]).toBe(half);
-    expect(sidebar["--color-interactive-active"]).toBe("var(--card)");
+    expect(sidebar["--bridge-interactive-hover"]).toBe("var(--sidebar-row-hover)");
+    expect(sidebar["--bridge-interactive-active"]).toBe("var(--sidebar-row-active)");
+    expect(sidebar["--color-interactive-hover"]).toBe("var(--sidebar-row-hover)");
+    expect(sidebar["--color-interactive-active"]).toBe("var(--sidebar-row-active)");
+    expect(dark["--sidebar-row-active"]).toBe("var(--card)");
+    expect(dark["--sidebar-row-hover"]).toBe("color-mix(in srgb, var(--card) 50%, transparent)");
+    expect(light["--sidebar-row-active"]).toBe("#ffffff");
+    expect(light["--sidebar-row-hover"]).toBe("color-mix(in srgb, #ffffff 50%, transparent)");
+  });
+
+  it("draws no edge around the chat composer, with or without a tray", () => {
+    expect(stylesCss).not.toMatch(/\[data-composer-tray\] \.cursor-chat-composer \{[^}]*box-shadow: 0 0 0 1px/);
+    expect(stylesCss).not.toMatch(/\.chat-composer-tasks \+ \.cursor-chat-composer \{[^}]*box-shadow: 0 0 0 1px/);
   });
 
   it("draws settings groups one quiet step over the panel", () => {

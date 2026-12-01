@@ -3390,11 +3390,6 @@ html.sidebar-reordering * {
 	transition: box-shadow 300ms ease-out;
 }
 
-/* With a tray tucked under it, a hairline edge keeps the composer the layer on top. */
-[data-composer-tray] .cursor-chat-composer {
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 7%, transparent);
-}
-
 /* Narrower than the composer and hung from its bottom edge, cancelling the dock's
    gap-2. It starts at the edge rather than under it: in transparency mode the
    composer is see-through, and anything behind it would show. 1rem in, the
@@ -3439,10 +3434,6 @@ html.sidebar-reordering * {
 	padding: 0 0.75rem;
 	border-radius: calc(var(--radius-lg) + 0.375rem) calc(var(--radius-lg) + 0.375rem) 0 0;
 	background: color-mix(in srgb, var(--color-text-primary) 3%, transparent);
-}
-
-.chat-composer-tasks + .cursor-chat-composer {
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 7%, transparent);
 }
 
 /* Five rows, then the list scrolls inside itself, never the transcript. */
@@ -3948,29 +3939,14 @@ html[data-window-translucent="true"] :is(.queue-dock, .queue-dock-toggle, .queue
 }
 
 :root[data-theme="light"] .cursor-chat-composer {
-	/* Light composer is the popover surface (white) held up by a hairline and a
-	   soft shadow, not a gray fill: the canvas is near-white, so a darker well
-	   reads as disabled. Sent messages still use the tertiary fill below. */
+	/* Light composer is the white surface on the grey panel, told apart by tone
+	   alone: no hairline, no shadow (#8). Sent messages use the tertiary fill. */
 	--composer-bg: var(--color-bg-elevated);
-	box-shadow:
-		0 0 0 1px color-mix(in oklch, var(--foreground) 8%, transparent),
-		0 1px 2px color-mix(in oklch, var(--foreground) 4%, transparent),
-		0 8px 24px -10px color-mix(in oklch, var(--foreground) 10%, transparent);
-}
-
-/* The tray hung under the composer is a near-white surface with a hairline, not
-   a gray well: the composer's shadow falls on it, and a gray tint turns dirty. */
-:root[data-theme="light"] .chat-composer-tray {
-	background: var(--color-bg-elevated);
-	box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 6%, transparent);
+	box-shadow: none;
 }
 
 /* With a tray under it, keep only the hairline so the drop shadow does not
    gray the tray's top edge. */
-:root[data-theme="light"] [data-composer-tray] .cursor-chat-composer {
-	box-shadow: 0 0 0 1px color-mix(in oklch, var(--foreground) 8%, transparent);
-}
-
 /* Light needs the tertiary fill to lift a sent message off the canvas; like
    dark, it carries no border. */
 :root[data-theme="light"] .cursor-chat-human-message:not([data-queued]) {
@@ -8041,11 +8017,9 @@ html[data-new-desktop-ui] .chat-bubble {
 	padding: 9px 11px;
 }
 
-/* Dark composer: its fill plus one visible, even hairline (a ring, so it takes
- * no layout space and follows the corners). Light keeps its own ring and
- * shadow. */
+/* Dark composer: its fill alone tells it from the canvas, no edge (#8). */
 html[data-new-desktop-ui]:not([data-theme="light"]) .cursor-chat-composer {
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+	box-shadow: none;
 	transition: none;
 }
 
@@ -8056,7 +8030,8 @@ html[data-new-desktop-ui]:not([data-theme="light"]) .cursor-chat-composer {
  * start where the composer's corners end; its total height is unchanged. */
 html[data-new-desktop-ui]:not([data-theme="light"]) :is([data-composer-tray], .chat-composer-tray) {
 	--composer-merge-fillet: 6px;
-	--composer-merge-edge: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+	/* No drawn edge (#8): the merged composer and tray read by their fills. */
+	--composer-merge-edge: transparent;
 	--composer-merge-fill: color-mix(in srgb, var(--color-text-primary) 3%, transparent);
 }
 
@@ -8597,10 +8572,10 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
  * hover half of it, never the piece grey of controls inside the panel. Utilities
  * read the bridge token (@theme inline), so override it here as well. */
 [data-sidebar="sidebar"] {
-	--bridge-interactive-hover: color-mix(in srgb, var(--card) 50%, transparent);
-	--bridge-interactive-active: var(--card);
-	--color-interactive-hover: color-mix(in srgb, var(--card) 50%, transparent);
-	--color-interactive-active: var(--card);
+	--bridge-interactive-hover: var(--sidebar-row-hover);
+	--bridge-interactive-active: var(--sidebar-row-active);
+	--color-interactive-hover: var(--sidebar-row-hover);
+	--color-interactive-active: var(--sidebar-row-active);
 }
 
 /* No container ever shows a scrollbar (#8): the person's rule, as in
