@@ -193,7 +193,9 @@ describe("foundation tokens: floating surfaces", () => {
 
 describe("foundation tokens: keyboard focus", () => {
   it("draws one inset ring for keyboard focus only, never on text fields or menu options", () => {
-    expect(stylesCss).toMatch(/:focus-visible:not\(input, textarea, select, \[contenteditable\], \[role="menuitem"\], \[role="menuitemradio"\], \[role="menuitemcheckbox"\], \[role="option"\], \[cmdk-input\]\) \{[^}]*outline: 2px solid var\(--ring\) !important;[^}]*outline-offset: -2px !important;/);
+    // Containers focused by code (an opened menu, a dialog) are not keyboard stops: no ring.
+    expect(stylesCss).toContain('[cmdk-input], [tabindex="-1"], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]) {');
+    expect(stylesCss).toMatch(/\[role="alertdialog"\]\) \{[^}]*outline: 2px solid var\(--ring\) !important;[^}]*outline-offset: -2px !important;/);
   });
 });
 

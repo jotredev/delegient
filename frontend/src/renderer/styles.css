@@ -3118,7 +3118,8 @@ html.sidebar-reordering * {
  * single inset ring (so no container clips it) instead of each component's
  * own Tailwind ring. !important beats those ring and outline utilities.
  * Text fields keep their caret, menu options their highlight; the sidebar
- * and the chat keep their own cues (rules further down). */
+ * and the chat keep their own cues (rules further down). Containers focused
+ * by code (an opened menu, a dialog, tabindex=-1) are not keyboard stops. */
 :focus,
 :focus-visible {
 	outline: none !important;
@@ -3128,7 +3129,7 @@ html.sidebar-reordering * {
 	--tw-ring-color: transparent !important;
 }
 
-:focus-visible:not(input, textarea, select, [contenteditable], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-input]) {
+:focus-visible:not(input, textarea, select, [contenteditable], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-input], [tabindex="-1"], [role="menu"], [role="listbox"], [role="dialog"], [role="alertdialog"]) {
 	outline: 2px solid var(--ring) !important;
 	outline-offset: -2px !important;
 }
