@@ -271,7 +271,7 @@ The base unit is 4px. Use the token scale, with 4/6/8/10/12/14/16/18px as the no
 
 ### Segmented control and tabs
 
-- A choice between two to five views uses `Segmented` (`components/ui/segmented.tsx`); `Tabs` share its look. Track `--segmented` (14px radius, 4px inset), 40px options with a 10px radius, the chosen one on `--segmented-active`. The indicator slides with Motion (`layoutId`) and jumps under reduced motion. No underline tabs.
+- A choice between two to five options uses `Segmented` (`components/ui/segmented/`), a port of RapidAuth's: `display="reveal"` names only the chosen option (icons with tooltips), `display="full"` names all. Track `--segmented` (14px radius, 4px inset), 40px options with an 11px radius and 13px labels, the chosen one on `--segmented-active`. Animations are RapidAuth's on Motion (`animate`): 0.45s `power3.out` indicator slide, label reveal, `back.out` icon pop; instant under reduced motion. By default it fills its row; beside a search field give it `w-auto` and its items `flex-none px-3`. `Tabs` share the look. No underline tabs.
 
 ### Scrollbars
 
