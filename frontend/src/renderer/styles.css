@@ -1235,13 +1235,14 @@ button.settings-row-bar {
 	display: flex;
 	align-items: center;
 	gap: calc(var(--spacing) * 2);
-	/* Same row as the action menus (menu-styles.ts): one menu rhythm app-wide. */
-	border-radius: var(--radius-md);
-	border: 1px solid transparent;
-	padding-inline: var(--space-2);
+	/* Same row as the action menus (menu-styles.ts): one menu rhythm app-wide.
+	 * Options read as choices, not hints: full-strength text (#8). */
+	min-height: calc(var(--spacing) * 9);
+	border-radius: var(--radius-row);
+	padding-inline: var(--space-3);
 	padding-block: var(--space-1_5);
 	font-size: var(--font-size-base);
-	color: var(--muted-foreground);
+	color: var(--foreground);
 }
 
 @utility settings-option-trigger {

@@ -25,7 +25,7 @@ export const SETTINGS_MENU_SURFACE =
 
 /** An entry whose whole content is one label, as on the settings rows. */
 export const SETTINGS_MENU_ITEM =
-	"settings-menu-item min-w-0 cursor-default outline-none focus:bg-(--flyout-accent) focus:text-foreground data-highlighted:bg-(--flyout-accent) data-highlighted:text-foreground";
+	"settings-menu-item min-w-0 cursor-default text-foreground outline-none focus:bg-(--flyout-accent) focus:text-foreground data-highlighted:bg-(--flyout-accent) data-highlighted:text-foreground";
 
 /**
  * The same box for entries that carry their own layout — a name over a hint, a

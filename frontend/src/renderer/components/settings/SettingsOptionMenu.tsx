@@ -141,7 +141,7 @@ export function SettingsOptionMenu<T extends string>({
 				>
 					<div
 						ref={scrollRef}
-						className="model-menu-scroll edge-fade min-h-0 overflow-y-auto overscroll-contain"
+						className="model-menu-scroll edge-fade flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain"
 					>
 						{visibleOptions.map((option, index) => (
 							<Fragment key={option.value}>
@@ -164,7 +164,7 @@ export function SettingsOptionMenu<T extends string>({
 								}
 								className={cn(
 									SETTINGS_MENU_ITEM,
-									option.value === value && "bg-interactive-active text-foreground",
+									option.value === value && "bg-(--menu-row-active) data-highlighted:bg-(--menu-row-active) text-foreground",
 									menuItemClassName,
 								)}
 							>
