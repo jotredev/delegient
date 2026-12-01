@@ -415,10 +415,9 @@ html[data-window-translucent="true"] .overlay-glass {
 
 /* See-through modal surface: the app shows through, blurred and slightly
  * saturated so colour behind it reads as depth rather than noise. */
+/* Floating surfaces are solid flyouts in the RapidAuth language: no glass. */
 @utility overlay-glass {
 	background-color: var(--color-bg-overlay-glass);
-	-webkit-backdrop-filter: blur(var(--blur-overlay-glass)) saturate(1.6);
-	backdrop-filter: blur(var(--blur-overlay-glass)) saturate(1.6);
 	@media (prefers-reduced-transparency: reduce) {
 		background-color: var(--popover);
 		-webkit-backdrop-filter: none;
