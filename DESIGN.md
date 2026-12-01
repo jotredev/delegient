@@ -121,7 +121,7 @@ The sidebar is a compact directory, not a second dashboard.
 
 - Use a quiet sentence-case section label only when a section needs disambiguation. Prefer no label to ornamental chrome. Never use ALL CAPS labels.
 - Projects form one shared list container: no card gap and no individual row border. Use a subtle divider only between sibling rows.
-- Project rows are compact: 28–32px visual height in expanded rail, 12–13px label text, and 14px folder/provider icon. Keep the hit target at least 32px high.
+- Project rows are compact: 28–32px visual height in expanded rail, 12–13px label text, and a folder/provider icon that follows the label (see Tooltips and iconography). Keep the hit target at least 32px high.
 - Project icon/avatar and label are the primary scan anchors. Do not place status pills, branches, diffs, or PR counts in the row by default.
 - Expanded sessions are visibly children through indentation and reduced contrast, never through heavy nesting or permanent decorative rails.
 - The active project/session uses restrained surface contrast plus a clear selection cue; blue is acceptable for focus/active edge, not as a broad row fill.
@@ -272,7 +272,7 @@ The base unit is 4px. Use the token scale, with 4/6/8/10/12/14/16/18px as the no
 ### Tooltips and iconography
 
 - Use Lucide icons through the existing shared icon/button primitives. Icons are functional marks, never decoration or a substitute for a missing information hierarchy.
-- Default UI icons are 14–16px; use 12px only for dense metadata and 18–20px only for a high-level source choice or empty-state action. Do not enlarge an icon merely to fill empty space.
+- Inline icons follow the text they sit with: `--icon-size` is 3px over the font size (15px controls → 18px, 13px secondary → 16px, 12px meta → 15px). One rule in `styles.css` applies it to every app icon (`svg.icon`), so do not set `size-*` on an inline icon to pick its size; change the text size instead. Only deliberately large marks (empty states, high-level source choices, avatars: `size-5` and up, `size-full`, `size-icon-xl`) and forced exceptions such as `size-3.5!` disclosure chevrons keep a fixed size. Do not enlarge an icon merely to fill empty space.
 - Keep stroke weight, optical size, and alignment consistent with nearby controls. Do not mix filled, multicolor, emoji, or custom illustration styles into the working UI.
 - A tooltip names an icon-only action, disambiguates a truncated value, or reveals a compact metric. It must be a short phrase, not a paragraph, help article, or duplicate of visible text.
 - Tooltips appear after the existing deliberate hover delay, never block pointer interaction, and remain available to keyboard focus. They should use elevated surface contrast and at most a subtle transient elevation—no dramatic shadow, animation, or callout treatment.

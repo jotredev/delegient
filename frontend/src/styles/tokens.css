@@ -313,6 +313,12 @@
 	--ring-width-focus: 3px; /* select trigger focus ring */
 
 	--size-hairline: 1px;
+	/* Icons follow the text they sit with: 3px over its font size (15px
+	   controls → 18px, 13px secondary → 16px, 12px meta → 15px). `1em`
+	   resolves where the variable is used, so each icon reads its own text.
+	   Applied to every inline app icon in styles.css; the fixed sizes below
+	   only remain for large marks and for surfaces outside that rule. */
+	--icon-size: calc(1em + 3px);
 	--size-icon-2xs: 12px;
 	--size-icon-xs: 9px;
 	--size-icon-sm: 13px;

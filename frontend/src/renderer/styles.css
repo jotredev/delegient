@@ -8612,3 +8612,14 @@ html[data-new-desktop-ui] .cursor-chat-composer [data-context-meter] > svg {
 	width: 16px;
 	height: 16px;
 }
+
+/* Icons follow their text (#8): every inline app icon (app-icons.tsx adds
+ * `.icon`) is `--icon-size`, 3px over the font size it sits in, whatever
+ * Tailwind `size-*`, `--size-icon-*` token or component rule set before.
+ * Deliberately large marks (empty states, avatars, fills) keep their size.
+ * Kept last and unlayered so it wins over layered utilities and over earlier
+ * component `svg` rules of equal weight. */
+svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .size-full, .size-icon-xl) {
+	width: var(--icon-size);
+	height: var(--icon-size);
+}

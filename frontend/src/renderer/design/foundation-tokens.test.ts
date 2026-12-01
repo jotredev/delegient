@@ -118,3 +118,10 @@ describe("foundation tokens: type, radii and transition", () => {
     expect(stylesCss).toContain("--default-transition-duration: 120ms");
   });
 });
+
+describe("foundation tokens: icons follow the text", () => {
+  it("sizes inline icons 3px over their text (15 → 18, 13 → 16)", () => {
+    expect(dark["--icon-size"]).toBe("calc(1em + 3px)");
+    expect(stylesCss).toMatch(/svg\.icon:not\([^)]*\.size-full[^)]*\) \{[^}]*width: var\(--icon-size\);[^}]*height: var\(--icon-size\);/);
+  });
+});
