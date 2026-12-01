@@ -175,6 +175,20 @@ describe("foundation tokens: one symmetric scale for rows, lists and search", ()
   });
 });
 
+describe("foundation tokens: floating surfaces", () => {
+  it("lifts menus, selects and popovers with RapidAuth's soft shadow, the only shadow allowed", () => {
+    expect(dark["--shadow-flyout"]).toBe("0 12px 32px -8px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.35)");
+    expect(light["--shadow-flyout"]).toBe("0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06)");
+    expect(stylesCss).toMatch(/:is\(\[role="menu"\], \[role="listbox"\], \[data-slot="select-content"\], \.settings-menu-surface, \[data-slot="popover-content"\]\) \{[^}]*box-shadow: var\(--shadow-flyout\);/);
+  });
+});
+
+describe("foundation tokens: keyboard focus", () => {
+  it("draws one inset ring for keyboard focus only, never on text fields or menu options", () => {
+    expect(stylesCss).toMatch(/:focus-visible:not\(input, textarea, select, \[contenteditable\], \[role="menuitem"\], \[role="menuitemradio"\], \[role="menuitemcheckbox"\], \[role="option"\], \[cmdk-input\]\) \{[^}]*outline: 2px solid var\(--ring\) !important;[^}]*outline-offset: -2px !important;/);
+  });
+});
+
 describe("foundation tokens: no visible scrollbars", () => {
   it("hides every scrollbar while keeping the scroll", () => {
     expect(stylesCss).toMatch(/\*,\s*\*::before,\s*\*::after \{[^}]*scrollbar-width: none !important;/);

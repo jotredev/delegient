@@ -47,7 +47,7 @@ export function TabsTrigger({
 		<TabsPrimitive.Trigger
 			value={value}
 			className={cn(
-				"relative inline-flex h-10 min-w-0 flex-1 items-center justify-center gap-2 rounded-[10px] px-3 text-sm font-medium text-muted-foreground outline-none transition-colors duration-120 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground motion-reduce:transition-none",
+				"relative inline-flex h-10 min-w-0 flex-auto items-center justify-center gap-2 rounded-[10px] px-3 text-sm font-medium text-muted-foreground outline-none transition-colors duration-120 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 data-[state=active]:text-foreground motion-reduce:transition-none",
 				className,
 			)}
 			{...props}

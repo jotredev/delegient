@@ -46,6 +46,10 @@
 	   so a hovered row never reads as selected. Theme-aware through --flyout-accent. */
 	--list-row-active: var(--flyout-accent);
 	--list-row-hover: color-mix(in srgb, var(--flyout-accent) 50%, transparent);
+	/* Floating surfaces (menus, selects, popovers) are the one exception to "no
+	   shadows", as in RapidAuth (shadow-md): over a grey group, tone alone does
+	   not separate them, and in light both are white. */
+	--shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.35);
 	--tooltip: #f2f2f3;
 	--tooltip-foreground: #18191c;
 	--destructive: #f07a7a;
@@ -760,6 +764,7 @@
 	--segmented-active: #ffffff;
 	--row-hover: #ffffff;
 	--group: #ffffff;
+	--shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06);
 	--tooltip: #232325;
 	--tooltip-foreground: #f6f6f6;
 	--destructive: #d14b4b;

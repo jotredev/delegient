@@ -3113,8 +3113,11 @@ html.sidebar-reordering * {
 	cursor: grabbing !important;
 }
 
-/* No blue focus rings anywhere — hover/active carry interaction feedback.
-   !important beats Tailwind focus / focus-visible ring and outline utilities. */
+/* One focus cue (#8): no ring for mouse focus, and for keyboard focus a
+ * single inset ring (so no container clips it) instead of each component's
+ * own Tailwind ring. !important beats those ring and outline utilities.
+ * Text fields keep their caret, menu options their highlight; the sidebar
+ * and the chat keep their own cues (rules further down). */
 :focus,
 :focus-visible {
 	outline: none !important;
@@ -3122,6 +3125,11 @@ html.sidebar-reordering * {
 	--tw-ring-shadow: 0 0 #0000 !important;
 	--tw-ring-offset-shadow: 0 0 #0000 !important;
 	--tw-ring-color: transparent !important;
+}
+
+:focus-visible:not(input, textarea, select, [contenteditable], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-input]) {
+	outline: 2px solid var(--ring) !important;
+	outline-offset: -2px !important;
 }
 :focus-visible {
 	box-shadow: none !important;
@@ -8612,4 +8620,10 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
  * down to the segmented tone to stay distinguishable. */
 :root[data-theme="light"] :is(.settings-grouped-rows, .list-surface) {
 	--piece: var(--segmented);
+}
+
+/* Floating surfaces lift off the content with --shadow-flyout (#8), the one
+ * shadow the design allows; no border. */
+:is([role="menu"], [role="listbox"], [data-slot="select-content"], .settings-menu-surface, [data-slot="popover-content"]) {
+	box-shadow: var(--shadow-flyout);
 }
