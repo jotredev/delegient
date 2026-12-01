@@ -173,7 +173,7 @@ describe("ModelMenuChoices", () => {
 	it("fixes the list at the requested number of rows, so a search with no matches cannot shrink it", () => {
 		renderRows(generateModels(30), undefined, 3);
 		const pane = document.querySelector<HTMLElement>(".model-menu-scroll")!.parentElement!;
-		const height = "calc((var(--line-height-row) + var(--space-1_5) * 2) * 3 + 1px * 3)";
+		const height = "calc((var(--line-height-row) + var(--space-1_5) * 2) * 3 + 2px * 3)";
 		// Its basis, not its content: a pane sized by its content is a single line once nothing
 		// matches, and the menu drops out from under the pointer.
 		expect(pane.style.getPropertyValue("--model-list-rows")).toBe(height);
@@ -217,10 +217,10 @@ describe("ModelMenuChoices", () => {
 		);
 		const pane = () => document.querySelector<HTMLElement>(".model-menu-scroll")!.parentElement!;
 		expect(screen.getByTestId("rail")).toBeInTheDocument();
-		expect(pane().style.getPropertyValue("--model-list-rows")).toBe("calc((var(--line-height-row) + var(--space-1_5) * 2) * 4 + 1px * 4)");
+		expect(pane().style.getPropertyValue("--model-list-rows")).toBe("calc((var(--line-height-row) + var(--space-1_5) * 2) * 4 + 2px * 4)");
 		await user.type(screen.getByRole("searchbox"), "Model 1");
 		expect(screen.queryByTestId("rail")).not.toBeInTheDocument();
-		expect(pane().style.getPropertyValue("--model-list-rows")).toBe("calc((var(--line-height-row) + var(--space-1_5) * 2) * 5 + 1px * 5)");
+		expect(pane().style.getPropertyValue("--model-list-rows")).toBe("calc((var(--line-height-row) + var(--space-1_5) * 2) * 5 + 2px * 5)");
 		await user.clear(screen.getByRole("searchbox"));
 		expect(screen.getByTestId("rail")).toBeInTheDocument();
 	});
@@ -236,10 +236,10 @@ describe("ModelMenuChoices", () => {
 		);
 		const pane = () => document.querySelector<HTMLElement>(".model-menu-scroll")!.parentElement!;
 		// Ten rows above four model rows while browsing.
-		expect(pane().style.getPropertyValue("--model-list-rows")).toBe("calc((var(--line-height-row) + var(--space-1_5) * 2) * 14 + 1px * 14)");
+		expect(pane().style.getPropertyValue("--model-list-rows")).toBe("calc((var(--line-height-row) + var(--space-1_5) * 2) * 14 + 2px * 14)");
 		// Searching hides those rows, so many matches scroll in four rows plus the rail's, not fifteen.
 		await user.type(screen.getByRole("searchbox"), "Model");
-		expect(pane().style.getPropertyValue("--model-list-rows")).toBe("calc((var(--line-height-row) + var(--space-1_5) * 2) * 5 + 1px * 5)");
+		expect(pane().style.getPropertyValue("--model-list-rows")).toBe("calc((var(--line-height-row) + var(--space-1_5) * 2) * 5 + 2px * 5)");
 	});
 
 	it("passes over matches that cannot be picked when Enter picks from the search", async () => {

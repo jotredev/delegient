@@ -117,7 +117,7 @@ export function ModelMenuChoices<T extends { id: string; label: string }>({
 	const listRows = rows === undefined ? undefined
 		: normalizedQuery ? Math.max(1, rows - searchHidesRows) + (header ? 1 : 0)
 		: rows;
-	// A row is the menu item's text line plus its py-1.5, with the surface's 1px gap between rows.
+	// A row is the menu item's text line plus its py-1.5, with a 2px gap between rows (#8: never touching).
 	// The pane's basis is that height whatever it lists, so a search with no matches never shrinks the
 	// menu under the pointer. It grows into room the held height below leaves it, and shrinks only
 	// when the menu has no room for it (many rows above the list in a short window), scrolling as it does.
@@ -125,7 +125,7 @@ export function ModelMenuChoices<T extends { id: string; label: string }>({
 	const rowCap = listRows === undefined
 		? undefined
 		: ({
-			"--model-list-rows": `calc((var(--line-height-row) + var(--space-1_5) * 2) * ${listRows} + 1px * ${listRows})`,
+			"--model-list-rows": `calc((var(--line-height-row) + var(--space-1_5) * 2) * ${listRows} + 2px * ${listRows})`,
 			"--model-list-min": `calc((var(--line-height-row) + var(--space-1_5) * 2) * ${Math.min(2, listRows)})`,
 		} as CSSProperties);
 	const rootRef = useRef<HTMLDivElement>(null);
@@ -300,7 +300,7 @@ export function ModelMenuChoices<T extends { id: string; label: string }>({
 			>
 				<div
 					ref={scrollRef}
-					className="model-menu-scroll min-h-0 overflow-y-auto overscroll-contain px-(--space-1)"
+					className="model-menu-scroll flex min-h-0 flex-col gap-0.5 overflow-y-auto [&>div]:flex [&>div]:flex-col [&>div]:gap-0.5 overscroll-contain px-(--space-1)"
 					onScroll={handleScroll}
 					onKeyDownCapture={(event) => {
 						// A submenu's keys bubble here through React, not the DOM; they are its own.

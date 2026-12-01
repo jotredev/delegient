@@ -794,10 +794,10 @@ interface RailAgent {
 
 const RAIL_ITEM_CLASS = cn(
 	// A larger mark in a snug pill: the logo carries the row, not the highlight around it.
-	"flex size-6.5 shrink-0 items-center justify-center rounded-md",
+	"flex size-9 shrink-0 items-center justify-center rounded-(--radius-control)",
 	GHOST_PILL_CLASS,
 	// The chosen agent keeps the pressed pill: a quiet fill, no border.
-	"aria-checked:before:inset-0 aria-checked:before:opacity-100 aria-checked:before:bg-interactive-active",
+	"aria-checked:bg-(--list-row-active)",
 	// Inset, as the rail clips anything drawn outside its items.
 	"focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
 );
@@ -862,7 +862,7 @@ function AgentRail({ agents, selected, blockedReason, onPick, onSetup, onManage 
 					// above it: one agent is chosen of several, and its own keys move along it.
 					role="radiogroup"
 					aria-label={t("agentSwitch.agents")}
-					className="edge-fade edge-fade-x relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [--edge-fade-size:16px] [scrollbar-width:none]"
+					className="edge-fade edge-fade-x relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain [--edge-fade-size:16px] [scrollbar-width:none]"
 					// A mouse wheel scrolls the rail along, as it has no vertical travel.
 					onWheel={(event) => {
 						if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY;
@@ -892,7 +892,8 @@ function AgentRail({ agents, selected, blockedReason, onPick, onSetup, onManage 
 										}}
 										className={cn(RAIL_ITEM_CLASS, (agent.unavailable || blocked !== undefined) && "opacity-40")}
 									>
-										<ProviderMark provider={agent.id} className="size-5" />
+										{/* ! because the mark carries its own size-icon-* classes, which cn() cannot merge with size-6. */}
+										<ProviderMark provider={agent.id} className="size-6!" />
 									</Pressable>
 								</TooltipTrigger>
 								<TooltipContent side="bottom" sideOffset={4} hideArrow>{name}</TooltipContent>

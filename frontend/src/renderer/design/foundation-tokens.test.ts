@@ -189,6 +189,13 @@ describe("foundation tokens: keyboard focus", () => {
   });
 });
 
+describe("foundation tokens: menu rows", () => {
+  it("marks the chosen menu row stronger than the hovered one", () => {
+    expect(dark["--menu-row-hover"]).toBe("var(--flyout-accent)");
+    expect(dark["--menu-row-active"]).toBe("color-mix(in srgb, var(--foreground) 12%, var(--flyout))");
+  });
+});
+
 describe("foundation tokens: no visible scrollbars", () => {
   it("hides every scrollbar while keeping the scroll", () => {
     expect(stylesCss).toMatch(/\*,\s*\*::before,\s*\*::after \{[^}]*scrollbar-width: none !important;/);

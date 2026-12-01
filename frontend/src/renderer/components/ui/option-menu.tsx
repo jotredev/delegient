@@ -9,7 +9,7 @@ export const OPTION_MENU_SURFACE =
 	"settings-menu-surface min-w-[14rem] rounded-(--radius-group) bg-(--flyout)";
 
 export const OPTION_MENU_ROW =
-	"relative isolate flex h-9 min-w-0 cursor-default items-center gap-3 rounded-none px-3 text-control text-muted-foreground outline-none whitespace-nowrap transition-none! before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-(--radius-row) focus:before:bg-(--flyout-accent) focus:text-foreground data-highlighted:before:bg-(--flyout-accent) data-highlighted:text-foreground data-[search-active=true]:before:bg-(--flyout-accent) data-[search-active=true]:text-foreground data-[active=true]:before:bg-(--flyout-accent) data-[active=true]:text-foreground";
+	"relative isolate flex h-9 min-w-0 cursor-default items-center gap-3 rounded-none px-3 text-control text-muted-foreground outline-none whitespace-nowrap transition-none! before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:rounded-(--radius-row) focus:before:bg-(--flyout-accent) focus:text-foreground data-highlighted:before:bg-(--flyout-accent) data-highlighted:text-foreground data-[search-active=true]:before:bg-(--flyout-accent) data-[search-active=true]:text-foreground data-[active=true]:before:bg-(--menu-row-active) data-[active=true]:text-foreground";
 
 export const OPTION_MENU_LABEL =
 	"px-3 py-1.5 text-micro tracking-wide text-passive";
