@@ -233,8 +233,8 @@ The base unit is 4px. Use the token scale, with 4/6/8/10/12/14/16/18px as the no
 
 ### Fixed dimensions
 
-- Compact icon control: 20–24px.
-- Standard compact control: 28–32px.
+- Icon button: 28 / 32 / 36px (`icon-xs` / `icon-sm` / `icon`).
+- Button and input: 28 / 32 / 36px, plus a 40px `lg` button; search field 40px (`search-field`); list row and sidebar link 44px (`list-row`, RapidAuth).
 - Board action: 30–36px.
 - Minimum pointer target for an ordinary row: 32px; use 36px when the interaction is high-frequency or imprecise.
 - Default sidebar: 240px; icon rail: 48px; mobile overlay: 288px.
@@ -245,11 +245,11 @@ The base unit is 4px. Use the token scale, with 4/6/8/10/12/14/16/18px as the no
 - Borders are exceptional structure, never default decoration. Start with spacing, alignment, type, and a restrained surface shift.
 - A hairline is 1px and may separate durable regions: shell panes, a modal from its backdrop, a shared list's adjacent rows, a board lane boundary, or an input's hit area when contrast needs it.
 - Do not give every card, row, input group, and nested region its own outline. Never add a border simply because a component is rectangular.
-- `--radius-xs` and `--radius-sm` suit tiny controls; `--radius-md` suits buttons and inputs; `--radius-lg` is the maximum routine component radius.
-- `--radius-panel` is reserved for route-level framed surfaces and larger dialogs.
+- One symmetric radius scale: controls (buttons, inputs, select triggers) `--radius-control` 10px; rows, list items, search fields `--radius-row` 12px; containers and floating surfaces `--radius-group` 18px, which is the row radius plus their 6px inset (`--list-inset`), so corners nest concentrically.
+- `--radius-panel` (18px) is for route-level panels, dialogs and sheets.
 - `--radius-full` is only for avatars, dots, and intentional pills.
-- Shadows are elevation cues for transient layers only: dialogs, menus, and tooltips. Filled buttons use inset shading plus a barely-there 1% outer shadow (see Buttons), never a visible lift or glow. No permanent card shadows, glow, or decorative drop shadow.
-- Focus is not decoration: use the semantic focus ring/outline with sufficient contrast. Never remove it or replace it with a barely visible background shift.
+- No shadows, with one exception taken from RapidAuth: floating surfaces (menus, selects, popovers) lift with `--shadow-flyout`, because tone alone cannot separate a menu from the group under it. Buttons, dialogs, sheets and tooltips stay flat.
+- Focus is not decoration: keyboard focus draws one inset 2px `--ring` outline (one rule in `styles.css`); mouse focus draws nothing. Text fields keep their caret, menu options their highlight, and the sidebar its fill. Never remove it.
 - Avoid cards inside cards. If hierarchy is weak, fix spacing, typography, or surface contrast before adding another border.
 
 ## 9. Components and interaction contracts
@@ -258,22 +258,28 @@ The base unit is 4px. Use the token scale, with 4/6/8/10/12/14/16/18px as the no
 
 - One clear primary action per focused region. It uses accent fill or strong foreground contrast.
 - Primary and accent labels use medium (500). Filled buttons choose black or white text with the selected 22% lighter bias against their resting fill and keep that text color on hover and press; primary/accent theme tokens provide the same selection for older browsers. This is a visual preference, not a guarantee of minimum WCAG contrast.
-- Secondary actions use a quiet surface; tertiary actions are text/icon controls. An outline is a contrast fallback, not the default secondary-button style.
+- Secondary actions use a quiet surface; tertiary actions are text/icon controls. `secondary` and `outline` both fill with `--piece` and never draw a border.
 - Icon-only buttons require an accessible label and tooltip when their meaning is not universally obvious.
 - Destructive actions require destructive color and confirmation when the operation is difficult to reverse.
 - Destructive color is shared across palettes: Gruvbox red, `#fb4934` in dark mode and `#9d0006` in light mode.
 - Disabled states explain why when the missing prerequisite is not obvious.
 - Every action is a `Button` (`components/ui/button.tsx`); never a raw `<button>` outside `components/ui/`. Rows, cards, tabs and disclosure toggles use `Pressable` (`components/ui/pressable.tsx`); a dialog ✕ uses `CloseButton`.
-- Pick the variant for what the action means, not for a look: `primary` (the one main action), `accent` (brand-blue decision the turn waits on: approve, open link), `secondary` (quiet surface), `ghost`, `quiet` (muted toolbar/row actions), `destructive` (danger fill), `destructive-ghost` (remove/delete/kill), `link` (inline text), `outline` (contrast fallback only). Sizes: `xs` 24, `sm` 28, `default` 32, plus `icon-xs`/`icon-sm`/`icon`; `shape="pill"` only for chips. A `className` adjusts layout, never the variant's color, height or hover.
-- Ghost-family buttons (`ghost`, `quiet`, `destructive-ghost`) hover with the sidebar's growing pill. On-states come from `aria-pressed`, `data-state="open"` or `data-active="true"`, not from swapping variants. Tabs keep `role="tab"` + `aria-selected` and add `data-active` for the look.
+- Pick the variant for what the action means, not for a look: `primary` (the one main action), `accent` (brand-blue decision the turn waits on: approve, open link), `secondary` (quiet surface), `ghost`, `quiet` (muted toolbar/row actions), `destructive` (danger fill), `destructive-ghost` (remove/delete/kill), `link` (inline text), `outline` (contrast fallback only). Sizes: `xs` 28, `sm` 32, `default` 36, `lg` 40, plus `icon-xs`/`icon-sm`/`icon`; `shape="pill"` only for chips. A `className` adjusts layout, never the variant's color, height or hover.
+- Ghost-family buttons (`ghost`, `quiet`, `destructive-ghost`) hover with a `--list-row-hover` pill and stay on with `--list-row-active`. On-states come from `aria-pressed`, `data-state="open"` or `data-active="true"`, not from swapping variants. Tabs keep `role="tab"` + `aria-selected` and add `data-active` for the look.
 - Topbars, settings, and modal footers use the same `Button` variants as the rest of the app. Topbar icons use `quiet` with `size="icon-sm"`; there is no separate topbar button family.
-- Filled buttons adapt daisyUI's inset highlight (12%) and bottom shade (8%) over an edge 13% darker than the fill, with a barely-there 1% outer shadow and no glow. Pressing deepens the background without moving the button. Toggle/open states keep that pressed surface. Buttons, rows, and other controls never scale or shift on press.
+- Every button is flat and borderless: no bevel, edge, gradient or shadow. Pressing scales it to 98% (none under reduced motion); toggle/open states keep the active fill.
+
+### Segmented control and tabs
+
+- A choice between two to five views uses `Segmented` (`components/ui/segmented.tsx`); `Tabs` share its look. Track `--segmented` (14px radius, 4px inset), 40px options with a 10px radius, the chosen one on `--segmented-active`. The indicator slides with Motion (`layoutId`) and jumps under reduced motion. No underline tabs.
 
 ### Scrollbars
 
 - No container ever shows a scrollbar, vertical or horizontal. One last rule in `styles.css` hides them everywhere (`scrollbar-width: none`); areas still scroll with wheel, trackpad and keyboard. Do not add scrollbar styling (`scrollbar-thin`, `::-webkit-scrollbar`) to a component.
 
 ### Tooltips and iconography
+
+- Tooltips are inverted, as in RapidAuth: `bg-foreground` with `text-background`, no shadow.
 
 - Use Lucide icons through the existing shared icon/button primitives. Icons are functional marks, never decoration or a substitute for a missing information hierarchy.
 - Inline icons follow the text they sit with: `--icon-size` is 3px over the font size (15px controls → 18px, 13px secondary → 16px, 12px meta → 15px). One rule in `styles.css` applies it to every app icon (`svg.icon`), so do not set `size-*` on an inline icon to pick its size; change the text size instead. Only deliberately large marks (empty states, high-level source choices, avatars: `size-5` and up, `size-full`, `size-icon-xl`) and forced exceptions such as `size-3.5!` disclosure chevrons keep a fixed size. Do not enlarge an icon merely to fill empty space.
