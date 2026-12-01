@@ -8358,7 +8358,8 @@ html[data-new-desktop-ui] [role="menu"] > [role="separator"] {
 html[data-new-desktop-ui] {
 	--radius-overlay-row: var(--radius-md);
 	--radius-overlay: calc(var(--radius-overlay-row) + 5px);
-	--radius-command-palette: calc(var(--radius-overlay-row) + 1px + var(--size-command-item-inset));
+	/* Cmd+K rows follow the symmetric scale (12px rows, 6px in): 12 + 6 = 18px. */
+	--radius-command-palette: calc(var(--radius-row) + var(--size-command-item-inset));
 }
 
 html[data-new-desktop-ui] :is([role="menu"], [data-slot="select-content"], .settings-menu-surface) {

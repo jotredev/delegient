@@ -74,7 +74,7 @@ function CommandDialog({
 			) : (
 				<Command
 					className={cn(
-						"**:[[cmdk-group-heading]]:px-[var(--size-command-pad-x)] **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-caption **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-muted-foreground **:[[cmdk-group]]:px-0",
+						"**:[[cmdk-group-heading]]:px-[calc(var(--size-command-item-inset)+var(--row-inset-x))] **:[[cmdk-group-items]]:flex **:[[cmdk-group-items]]:flex-col **:[[cmdk-group-items]]:gap-(--list-inset) **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-caption **:[[cmdk-group-heading]]:font-medium **:[[cmdk-group-heading]]:text-muted-foreground **:[[cmdk-group]]:px-0",
 						bodyClassName,
 					)}
 					{...restCommandProps}
@@ -139,7 +139,7 @@ function CommandInput({
  * as New task) share it, so the bar keeps its height and the text its place.
  */
 function CommandBar({ className, ...props }: React.ComponentProps<"div"> & { "cmdk-input-wrapper"?: string }) {
-	return <div className={cn("flex items-center gap-2.5 px-[var(--size-command-pad-x)] pt-3 pb-1.5", className)} {...props} />;
+	return <div className={cn("flex items-center gap-3 px-[calc(var(--size-command-item-inset)+var(--row-inset-x))] pt-3 pb-1.5", className)} {...props} />;
 }
 
 function CommandList({ className, ...props }: React.ComponentProps<typeof CommandPrimitive.List>) {
@@ -174,7 +174,7 @@ function CommandItem({ className, ...props }: React.ComponentProps<typeof Comman
 		<CommandPrimitive.Item
 			data-slot="command-item"
 			className={cn(
-				"group/command-item relative mx-[var(--size-command-item-inset)] flex min-h-control-md cursor-default select-none items-center gap-2.5 rounded-md py-1 pr-2.5 pl-2.5 text-sm leading-body-md text-foreground outline-none",
+				"group/command-item relative mx-[var(--size-command-item-inset)] flex min-h-(--size-row) cursor-default select-none items-center gap-3 rounded-(--radius-row) py-1 px-(--row-inset-x) text-sm leading-body-md text-foreground outline-none",
 				"data-[selected=true]:bg-[var(--color-bg-command-item-active)]",
 				"data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50",
 				"[&_svg]:size-icon-base [&_svg]:shrink-0 [&_svg]:text-muted-foreground data-[selected=true]:[&_svg]:text-foreground",
