@@ -45,11 +45,17 @@ describe("foundation tokens: surfaces and colors", () => {
     expect(light["--border"]).toBe("#dcdcde");
   });
 
-  it("bridges legacy names to the new surfaces", () => {
+  it("maps Delegient's layers onto RapidAuth's: window on the frame, content on a panel, pieces inside", () => {
     for (const block of [dark, light]) {
-      expect(block["--color-bg-primary"]).toBe("var(--frame)");
-      expect(block["--color-interactive-hover"]).toBe("var(--row-hover)");
+      expect(block["--color-bg-sidebar"]).toBe("var(--frame)");
+      expect(block["--color-bg-primary"]).toBe("var(--card)");
+      expect(block["--color-bg-secondary"]).toBe("var(--piece)");
+      expect(block["--color-interactive-hover"]).toBe("var(--piece)");
     }
+  });
+
+  it("draws no box border around the center panel", () => {
+    expect(stylesCss).toMatch(/@utility center-panel-surface \{[^}]*border: 1px solid transparent;/);
   });
 
   it("has no shadows", () => {

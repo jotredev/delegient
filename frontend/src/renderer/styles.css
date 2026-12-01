@@ -581,7 +581,8 @@ html[data-modal-handoff] .dialog-overlay,
 	flex-direction: column;
 	overflow: hidden;
 	border-radius: var(--radius-center-panel);
-	border: 1px solid var(--color-border-strong);
+	/* Panels are told apart by tone, never by a box border (RapidAuth ADR 0016). */
+	border: 1px solid transparent;
 	background-color: var(--color-bg-primary);
 	transition:
 		border-color 280ms cubic-bezier(0.25, 0.46, 0.45, 0.94),
@@ -655,7 +656,7 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 /* Sidebar closed on mac: the panel keeps its frame, which recedes to half
  * strength without a sidebar beside it. Native fullscreen stays flush. */
 .sidebar-hidden .center-panel-shell--mac:not(.center-panel-shell--fullscreen) > .center-panel-surface {
-	border-color: color-mix(in srgb, var(--color-border-strong) 50%, transparent);
+	border-color: transparent;
 }
 
 /* Floating top bar (macOS, windowed). The top bar keeps its place in the
@@ -744,11 +745,11 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 
 .center-panel-shell--floating-topbar > .center-panel-surface::after {
 	z-index: var(--z-index-chrome);
-	border: 1px solid var(--color-border-strong);
+	border: 1px solid transparent;
 }
 
 .sidebar-hidden .center-panel-shell--floating-topbar > .center-panel-surface::after {
-	border-color: color-mix(in srgb, var(--color-border-strong) 50%, transparent);
+	border-color: transparent;
 }
 
 

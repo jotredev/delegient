@@ -76,11 +76,11 @@
 	   ═══════════════════════════════════════════════════════════════ */
 
 	/* Surfaces */
-	--color-bg-primary: var(--frame);
-	--color-bg-secondary: var(--card);
+	--color-bg-primary: var(--card); /* content panel */
+	--color-bg-secondary: var(--piece); /* surfaces inside the panel */
 	--color-bg-tertiary: var(--muted);
 	--color-bg-elevated: var(--flyout);
-	--color-bg-sidebar: var(--sidebar);
+	--color-bg-sidebar: var(--frame); /* the sidebar sits on the window frame until it becomes its own panel */
 	/* Keep the terminal plate opaque so the p-2 gutter cannot composite into
 	   retained frames during terminal swaps. */
 	--color-bg-terminal-opaque: var(--background);
@@ -179,7 +179,7 @@
 	--account-badge-foreground: oklch(0.12 0.02 270);
 
 	/* Interactive overlays */
-	--color-interactive-hover: var(--row-hover);
+	--color-interactive-hover: var(--piece);
 	--color-interactive-active: var(--piece);
 	--color-overlay-subtle: color-mix(in oklch, var(--foreground) 1.8%, transparent);
 	--color-overlay-faint: color-mix(in oklch, var(--foreground) 2%, transparent);
@@ -766,11 +766,11 @@
 	--sidebar-border: #dcdcde;
 	--sidebar-ring: hsl(243 75.4% 58.6%);
 
-	--color-bg-primary: var(--frame);
-	--color-bg-secondary: var(--card);
+	--color-bg-primary: var(--card); /* content panel */
+	--color-bg-secondary: var(--piece); /* surfaces inside the panel */
 	--color-bg-tertiary: var(--muted);
 	--color-bg-elevated: var(--flyout);
-	--color-bg-sidebar: var(--sidebar);
+	--color-bg-sidebar: var(--frame); /* the sidebar sits on the window frame until it becomes its own panel */
 	--color-bg-terminal-opaque: var(--background);
 	--color-bg-terminal: var(--background);
 	--color-bg-terminal-opaque: var(--background);
@@ -855,7 +855,7 @@
 	--color-danger: var(--destructive);
 	--color-purple: var(--chart-4);
 
-	--color-interactive-hover: var(--row-hover);
+	--color-interactive-hover: var(--piece);
 	--color-interactive-active: var(--piece);
 	--color-overlay-subtle: color-mix(in oklch, var(--foreground) 2%, transparent);
 	--color-overlay-faint: color-mix(in oklch, var(--foreground) 3%, transparent);
