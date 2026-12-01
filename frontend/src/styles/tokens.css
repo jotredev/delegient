@@ -42,6 +42,10 @@
 	--segmented-active: #2a2b30;
 	--row-hover: #202124;
 	--group: #1f2024; /* grouped rows (settings) on the panel: one quiet step up */
+	/* Rounded rows of a list inside a container: hover is half the selected tone,
+	   so a hovered row never reads as selected. Theme-aware through --flyout-accent. */
+	--list-row-active: var(--flyout-accent);
+	--list-row-hover: color-mix(in srgb, var(--flyout-accent) 50%, transparent);
 	--tooltip: #f2f2f3;
 	--tooltip-foreground: #18191c;
 	--destructive: #f07a7a;

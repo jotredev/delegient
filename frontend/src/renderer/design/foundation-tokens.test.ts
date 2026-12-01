@@ -152,6 +152,13 @@ describe("foundation tokens: containers without separators", () => {
   });
 });
 
+describe("foundation tokens: list rows", () => {
+  it("hovers list rows softer than the selected row", () => {
+    expect(dark["--list-row-active"]).toBe("var(--flyout-accent)");
+    expect(dark["--list-row-hover"]).toBe("color-mix(in srgb, var(--flyout-accent) 50%, transparent)");
+  });
+});
+
 describe("foundation tokens: no visible scrollbars", () => {
   it("hides every scrollbar while keeping the scroll", () => {
     expect(stylesCss).toMatch(/\*,\s*\*::before,\s*\*::after \{[^}]*scrollbar-width: none !important;/);
