@@ -970,7 +970,8 @@ describe("Sidebar", () => {
 		expect(footer).toHaveClass("!pt-0", "!pb-2");
 		expect(footer).not.toHaveClass("border-t");
 		expect(footer?.querySelector(".border-t")).toBeNull();
-		expect(screen.getAllByRole("button", { name: "Settings" })[0]).toHaveClass("h-9");
+		// RapidAuth sidebar link: 44px row, 14px side padding, 12px icon gap and radius.
+		expect(screen.getAllByRole("button", { name: "Settings" })[0]).toHaveClass("h-11", "px-3.5", "gap-3", "rounded-[12px]", "[&>[data-nav-row-highlight]]:rounded-[12px]");
 		expect(screen.getAllByRole("button", { name: "Mobile" })[0]).toHaveClass("size-7.5");
 		expect(footer?.className).not.toContain("--size-center-panel-bottom-inset");
 		expect(footer?.className).not.toContain("--size-center-panel-inset-mac");

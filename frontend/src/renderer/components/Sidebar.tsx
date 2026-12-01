@@ -198,21 +198,22 @@ const ROW_ACTION_BUTTON_CLASS = "sidebar-icon-action [&_svg]:size-icon-md";
 const HOVER_ACTION_CLASS = ROW_ACTION_BUTTON_CLASS;
 const SESSION_ACTION_CLASS = ROW_ACTION_BUTTON_CLASS;
 
-// Shared nav-row chrome (Codex-style): inset pill, 14px type, no accent bar.
+// Shared nav-row chrome (RapidAuth sidebar link): 44px inset pill, 14px side
+// padding, 12px between icon and label, 12px radius, no accent bar.
 // Plain fill stays for non-interactive status rows; interactive rows use
 // {@link NavRowHighlight} via {@link NAV_ROW_HIGHLIGHT_HOST_CLASS}.
 const NAV_ROW_CLASS =
-	"h-9 gap-2.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-interactive-hover hover:text-foreground active:bg-interactive-hover active:text-foreground data-[active=true]:bg-interactive-active data-[active=true]:font-medium data-[active=true]:text-foreground";
+	"h-11 gap-3 rounded-[12px] px-3.5 [&>[data-nav-row-highlight]]:rounded-[12px] text-sm font-medium text-muted-foreground hover:bg-interactive-hover hover:text-foreground active:bg-interactive-hover active:text-foreground data-[active=true]:bg-interactive-active data-[active=true]:font-medium data-[active=true]:text-foreground";
 
 /** Expanded footer action row: growing highlight behind icon + label. */
 const FOOTER_NAV_BUTTON_CLASS = cn(
 	NAV_ROW_CLASS,
 	NAV_ROW_HIGHLIGHT_HOST_CLASS,
-	"flex h-9 w-full items-center text-left transition-none",
+	"flex w-full items-center text-left transition-none",
 );
 
 /** Update rows above the account row; collapses away when nothing is pending. */
-const FOOTER_UPDATES_CLASS = "flex flex-col gap-0.5 pt-2 empty:hidden";
+const FOOTER_UPDATES_CLASS = "flex flex-col gap-1.5 pt-2 empty:hidden";
 
 /** The footer's bottom row, under any update rows. */
 const FOOTER_BOTTOM_ROW_CLASS = "flex w-full items-center gap-0.5 pt-2";
@@ -225,7 +226,7 @@ const FOOTER_ICON_BUTTON_SIZE = "size-7.5";
 // Top-of-sidebar rows (Search, Automations) and project rows: one 32px row with
 // a 10px inset, 8px icon gap, and 14px icons so edges match the section headers
 // and session rows.
-const SIDEBAR_ROW_CLASS = "h-8 gap-2 [&_svg]:size-icon-md";
+const SIDEBAR_ROW_CLASS = "h-8 gap-3 [&_svg]:size-icon-md";
 
 /** A project tree row's pill starts after the rail's arm; this keeps the
  *  indent left of the pill pressable, so the row's hit target never shrinks. */
@@ -1193,15 +1194,15 @@ export const Sidebar = memo(function Sidebar({
 			{/* Keep Search + section chrome fixed above the scrollable sidebar content. */}
 			<div data-sidebar-topnav="" className="flex shrink-0 flex-col gap-0 px-2 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-1.5">
 				{commandPaletteEnabled ? (
-					<SidebarGroup className="p-0 pb-0.5 group-data-[collapsible=icon]:pb-1">
+					<SidebarGroup className="p-0 pb-1.5 group-data-[collapsible=icon]:pb-1">
 						<SidebarGroupContent>
-							<SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:gap-1">
+							<SidebarMenu className="gap-1.5 group-data-[collapsible=icon]:gap-1">
 								<SidebarSearchButton onOpen={() => setCommandPaletteOpen(true)} />
 							</SidebarMenu>
 						</SidebarGroupContent>
 					</SidebarGroup>
 				) : null}
-				<SidebarMenu className="mb-3 gap-0.5 group-data-[collapsible=icon]:gap-1">
+				<SidebarMenu className="mb-3 gap-1.5 group-data-[collapsible=icon]:gap-1">
 					<SidebarMenuItem>
 						<SidebarTopNavRow
 							active={selection.isAutomations}
@@ -3818,7 +3819,7 @@ function SidebarTopNavRow({
 			aria-label={trailingLabel ? `${label}, ${trailingLabel}` : label}
 			className={cn(
 				NAV_ROW_CLASS,
-				SIDEBAR_ROW_CLASS,
+				"[&_svg]:size-icon-md",
 				NAV_ROW_HIGHLIGHT_HOST_CLASS,
 				"transition-none",
 				"group-data-[collapsible=icon]:size-control-board! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-0!",
@@ -3827,6 +3828,9 @@ function SidebarTopNavRow({
 			disabled={disabled}
 			isActive={active}
 			onClick={onClick}
+			// "lg" so cn() can swap the button's own height for the 44px link
+			// height; it cannot tell h-control-form and h-11 apart.
+			size="lg"
 			tooltip={tooltip}
 		>
 			<NavRowHighlight active={active} />
@@ -3856,7 +3860,7 @@ export function SettingsSidebarNav({ layer }: { layer: NonNullable<ReturnType<ty
 		<SidebarContent className="scrollbar-none gap-0 px-2" data-sidebar-settings-nav="">
 			<SidebarGroup className="p-0">
 				<SidebarGroupContent>
-					<SidebarMenu aria-label={t("settings.navSectionsAria")} className="gap-0.5" role="navigation">
+					<SidebarMenu aria-label={t("settings.navSectionsAria")} className="gap-1.5" role="navigation">
 						{layer.navItems.map(({ id, label, icon: Icon, active, disabled, onSelect }) => (
 							<SidebarMenuItem key={id}>
 								<SidebarTopNavRow active={active} disabled={disabled} icon={<Icon aria-hidden="true" />} label={label} onClick={onSelect} tooltip={label} />

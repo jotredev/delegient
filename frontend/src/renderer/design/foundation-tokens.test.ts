@@ -127,11 +127,12 @@ describe("foundation tokens: icons follow the text", () => {
 });
 
 describe("foundation tokens: sidebar rows and settings groups", () => {
-  it("hovers and selects sidebar rows with the panel tone, not the piece grey", () => {
+  it("selects sidebar rows with the panel tone and hovers them with half of it", () => {
     const sidebar = declarations(stylesCss, '[data-sidebar="sidebar"]');
-    expect(sidebar["--bridge-interactive-hover"]).toBe("var(--card)");
+    const half = "color-mix(in srgb, var(--card) 50%, transparent)";
+    expect(sidebar["--bridge-interactive-hover"]).toBe(half);
     expect(sidebar["--bridge-interactive-active"]).toBe("var(--card)");
-    expect(sidebar["--color-interactive-hover"]).toBe("var(--card)");
+    expect(sidebar["--color-interactive-hover"]).toBe(half);
     expect(sidebar["--color-interactive-active"]).toBe("var(--card)");
   });
 

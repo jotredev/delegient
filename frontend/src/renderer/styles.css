@@ -8616,13 +8616,13 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
 	height: var(--icon-size);
 }
 
-/* Sidebar rows sit on the frame (#8): hover and active take the content
- * panel's tone, not the piece grey of controls inside the panel. Utilities
+/* Sidebar rows sit on the frame (#8): active takes the content panel's tone,
+ * hover half of it, never the piece grey of controls inside the panel. Utilities
  * read the bridge token (@theme inline), so override it here as well. */
 [data-sidebar="sidebar"] {
-	--bridge-interactive-hover: var(--card);
+	--bridge-interactive-hover: color-mix(in srgb, var(--card) 50%, transparent);
 	--bridge-interactive-active: var(--card);
-	--color-interactive-hover: var(--card);
+	--color-interactive-hover: color-mix(in srgb, var(--card) 50%, transparent);
 	--color-interactive-active: var(--card);
 }
 
