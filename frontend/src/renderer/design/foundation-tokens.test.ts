@@ -72,3 +72,43 @@ describe("foundation tokens: surfaces and colors", () => {
     }
   });
 });
+
+describe("foundation tokens: type, radii and transition", () => {
+  it("never goes below 12px", () => {
+    const sizes = Object.entries(dark).filter(([name]) => name.startsWith("--font-size-"));
+    expect(sizes.length).toBeGreaterThan(10);
+    for (const [name, value] of sizes) {
+      const px = /^([\d.]+)px$/.exec(value);
+      if (px) expect(Number(px[1]), name).toBeGreaterThanOrEqual(12);
+    }
+  });
+
+  it("uses the agreed scale", () => {
+    expect(dark["--font-size-sm"]).toBe("13px");
+    expect(dark["--font-size-md"]).toBe("14px");
+    expect(dark["--font-size-body"]).toBe("16px");
+    expect(dark["--font-size-heading"]).toBe("24px");
+    expect(dark["--font-size-settings-title"]).toBe("30px");
+  });
+
+  it("maps Tailwind base to 16px body text", () => {
+    expect(stylesCss).toContain("--text-base: var(--font-size-body)");
+  });
+
+  it("loads only weights 400 and 500", () => {
+    expect(dark["--font-weight-medium"]).toBe("500");
+    expect(dark["--font-weight-semibold"]).toBe("500");
+    expect(dark["--font-weight-bold"]).toBe("500");
+  });
+
+  it("uses Geist on every platform", () => {
+    expect(declarations(tokensCss, ':root[data-ao-platform="darwin"]')["--font-family-base"]).toBeUndefined();
+    expect(dark["--font-family-base"]).toContain("Geist");
+  });
+
+  it("uses RapidAuth radii and transition", () => {
+    expect(dark["--radius"]).toBe("0.5rem");
+    expect(dark["--radius-panel"]).toBe("18px");
+    expect(stylesCss).toContain("--default-transition-duration: 120ms");
+  });
+});

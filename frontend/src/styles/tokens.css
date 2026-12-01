@@ -60,7 +60,7 @@
 	--chart-3: oklch(0.48 0 0);
 	--chart-4: oklch(0.4 0 0);
 	--chart-5: oklch(0.29 0 0);
-	--radius: 0.625rem;
+	--radius: 0.5rem;
 	--sidebar: #18191c;
 	--sidebar-foreground: #f2f2f3;
 	--sidebar-primary: hsl(0 0% 88%);
@@ -200,23 +200,26 @@
 		Consolas, "Liberation Mono", "Courier New", monospace;
 
 	/* Scale — dense UI chrome uses half-steps between base sizes */
-	--font-size-2xs: 10.5px; /* uppercase meta, board footers */
-	--font-size-xs: 10px; /* micro labels, tight pills */
-	--font-size-nano: 8px; /* smallest chrome text — sidebar search label */
-	--font-size-caption: 11px; /* badges, kanban labels */
-	--font-size-sm-md: 11.5px; /* inspector tabs, status pills */
-	--font-size-sm: 12px; /* secondary chrome / Tailwind text-xs */
-	--font-size-md-sm: 12.5px; /* kv rows, PR summaries */
-	--font-size-base: 13px; /* dense controls (board buttons) */
+	--font-size-2xs: 12px; /* uppercase meta, board footers */
+	--font-size-xs: 12px; /* micro labels, tight pills */
+	--font-size-nano: 12px; /* smallest chrome text — sidebar search label */
+	--font-size-caption: 12px; /* badges, kanban labels */
+	--font-size-sm-md: 13px; /* inspector tabs, status pills */
+	--font-size-sm: 13px; /* secondary chrome / Tailwind text-xs */
+	--font-size-md-sm: 13px; /* kv rows, PR summaries */
+	--font-size-base: 14px; /* dense controls (board buttons) */
 	--font-size-brand: 16px; /* titlebar / board project name */
+	--font-size-body: 16px; /* content text / Tailwind text-base */
 	--font-size-md: 14px; /* body / Tailwind text-sm */
-	--font-size-subtitle: 15px; /* dialog titles, stat values */
-	--font-size-heading-sm: 17px; /* empty-state headings */
-	--font-size-heading: 21px; /* dashboard subhead */
-	--font-size-heading-lg: 22px; /* preview mock headings */
+	--font-size-subtitle: 18px; /* dialog titles, stat values */
+	--font-size-heading-sm: 20px; /* empty-state headings */
+	--font-size-heading: 24px; /* dashboard subhead */
+	--font-size-heading-lg: 26px; /* preview mock headings */
 
 	--font-weight-medium: 500;
-	--font-weight-semibold: 600;
+	--font-weight-semibold: 500;
+	--font-weight-bold: 500;
+	--font-weight-light: 400;
 
 	--line-height-normal: 1.5;
 	--line-height-snug: 1.42;
@@ -292,7 +295,7 @@
 	--radius-lg: var(--radius);
 	/* Buttons, inputs and select triggers. */
 	--radius-control: var(--radius-md);
-	--radius-panel: calc(var(--radius) * 1.4);
+	--radius-panel: 18px;
 	--radius-full: 999px; /* pills, avatars, status dots */
 	--radius-swatch: 2px; /* board lane squares: square-reading, not a dot */
 
@@ -529,7 +532,7 @@
 	--color-text-settings-row: var(--foreground);
 	--color-border-settings: var(--color-border-welcome-panel);
 	--color-border-settings-menu: var(--color-border-overlay);
-	--font-size-settings-title: 28px;
+	--font-size-settings-title: 30px;
 	--tracking-settings-title: -0.015em;
 	--tracking-settings-section: 0.06em;
 	--tracking-settings-mono: 0.08em;
@@ -708,16 +711,6 @@
 
 	--font-sans: var(--font-family-base);
 	--font-mono: var(--font-family-mono);
-}
-
-/* macOS uses the system faces (SF Pro / SF Mono). Preload sets data-ao-platform
-   before first paint; the Nerd Font entries stay as per-glyph fallbacks for
-   terminal powerline and file-type icons. */
-:root[data-ao-platform="darwin"] {
-	--font-family-base: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-	--font-family-mono:
-		"SF Mono", SFMono-Regular, ui-monospace, "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font",
-		"FiraCode Nerd Font Mono", "FiraCode Nerd Font", "MesloLGS NF", Menlo, monospace;
 }
 
 /* Light theme — set via data-theme (apply-initial-theme + Zustand toggle). */

@@ -67,7 +67,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	/* Typography — align Tailwind text-* with token scale */
 	--text-xs: var(--font-size-sm);
 	--text-sm: var(--font-size-md);
-	--text-base: var(--font-size-md);
+	--text-base: var(--font-size-body);
 
 	/* Typography — token-named half-steps (text-control = dense 13px chrome) */
 	--text-micro: var(--font-size-xs);
@@ -233,6 +233,10 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 
 	--font-weight-medium: var(--font-weight-medium);
 	--font-weight-semibold: var(--font-weight-semibold);
+	--font-weight-bold: var(--font-weight-bold);
+	--font-weight-light: var(--font-weight-light);
+
+	--default-transition-duration: 120ms;
 
 	--duration-fast: var(--duration-fast);
 	--duration-normal: var(--duration-normal);
