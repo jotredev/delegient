@@ -1303,7 +1303,7 @@ describe("Sidebar", () => {
 
 		for (const label of ["New project", "Open a new agent"]) {
 			// Shared 24px row-action button (Button icon-xs); the icon is centered, no optical nudge.
-			expect(screen.getByRole("button", { name: label })).toHaveClass("size-control-sm", "justify-center");
+			expect(screen.getByRole("button", { name: label })).toHaveClass("size-7", "justify-center");
 		}
 	});
 

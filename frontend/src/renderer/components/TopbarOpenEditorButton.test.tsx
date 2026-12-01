@@ -200,11 +200,11 @@ describe("TopbarOpenEditorButton", () => {
 		expect(button).not.toHaveAttribute("data-priority");
 		expect(button.querySelector("[data-compact-label]")).not.toBeInTheDocument();
 		expect(button.querySelector("svg")).toBeInTheDocument();
-		expect(button).toHaveClass("size-control-md");
-		expect(button).toHaveClass("border-0");
+		expect(button).toHaveClass("size-8");
+		expect(button).not.toHaveClass("border");
 		const options = screen.getByRole("button", { name: "Open workspace options" });
-		expect(options).toHaveClass("size-control-md", "hover:bg-transparent");
-		expect(button).toHaveClass("hover:bg-transparent");
+		expect(options).toHaveClass("size-8", "hover:bg-(--list-row-hover)");
+		expect(button).toHaveClass("hover:bg-(--list-row-hover)");
 		// Disabled buttons retain a hoverable tooltip wrapper.
 		const group = button.parentElement?.parentElement;
 		expect(group).toHaveClass("gap-0", "inline-flex");

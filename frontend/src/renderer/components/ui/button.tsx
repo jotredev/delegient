@@ -6,64 +6,62 @@ import { cn } from "../../lib/utils";
 // The app's one action button. Rows, cards and tabs use `Pressable` instead.
 // See DESIGN.md → Buttons.
 //
-// - Filled variants use an inset bevel and a faint outer shadow. Pressing
-//   deepens the background without moving the button.
-// - Ghost-family variants (ghost, quiet, destructive-ghost) share the sidebar
-//   row's hover pill: a fill inset 4px that grows to the button's edge on hover
-//   or keyboard focus. The inset animates on entry and resets instantly on exit. While the button
-//   is on (aria-pressed, data-state=open, data-active) the pill
-//   stays full size with the active fill.
+// - Every variant is borderless and flat: no border, shadow or gradient.
+//   Filled variants are a solid fill; secondary and outline use the `--piece`
+//   layer and step towards the foreground on hover.
+// - Ghost-family variants (ghost, quiet, destructive-ghost) show a
+//   `--list-row-hover` pill on hover and `--list-row-active` while on
+//   (aria-pressed, aria-expanded, data-state=open, data-active).
 
 /** The ghost hover pill on its own, for triggers that are not `Button` (menu triggers, composer pickers). */
 export const GHOST_PILL_CLASS = [
-	"relative isolate hover:bg-transparent data-[state=open]:bg-transparent",
-	"before:pointer-events-none before:absolute before:inset-1 before:-z-10 before:rounded-[inherit] before:bg-interactive-hover before:opacity-0",
-	"before:transition-none hover:before:transition-[inset] focus-visible:before:transition-[inset] active:before:transition-[inset] before:duration-normal before:ease-[var(--ease-out)] motion-reduce:before:inset-0 motion-reduce:before:transition-none!",
-	"hover:before:inset-0 hover:before:opacity-100 focus-visible:before:inset-0 focus-visible:before:opacity-100",
-	"active:before:inset-0 active:before:opacity-100 active:before:bg-interactive-active",
-	"aria-pressed:before:inset-0 aria-pressed:before:opacity-100 aria-pressed:before:bg-interactive-active aria-pressed:text-foreground",
-	"data-[state=open]:before:inset-0 data-[state=open]:before:opacity-100 data-[state=open]:before:bg-interactive-active data-[state=open]:text-foreground",
-	"data-[active=true]:before:inset-0 data-[active=true]:before:opacity-100 data-[active=true]:before:bg-interactive-active data-[active=true]:text-foreground",
+	"hover:bg-(--list-row-hover) focus-visible:bg-(--list-row-hover)",
+	"active:bg-(--list-row-active) aria-pressed:bg-(--list-row-active) aria-expanded:bg-(--list-row-active)",
+	"data-[state=open]:bg-(--list-row-active) data-[active=true]:bg-(--list-row-active)",
+	"aria-pressed:text-foreground aria-expanded:text-foreground data-[state=open]:text-foreground data-[active=true]:text-foreground",
 ].join(" ");
+
+const PIECE_FILL_CLASS =
+	"bg-(--piece) text-foreground hover:bg-[color-mix(in_srgb,var(--piece)_80%,var(--foreground)_6%)] aria-expanded:bg-[color-mix(in_srgb,var(--piece)_80%,var(--foreground)_6%)] active:bg-[color-mix(in_srgb,var(--piece)_80%,var(--foreground)_6%)]";
 
 // The default 16px icon size has zero specificity (`:where`) so a caller's
 // `[&_svg]:size-*` always wins over it.
 const buttonVariants = cva(
-	"group/button inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-(--radius-control) border bg-clip-padding text-sm font-normal transition-[background-color,border-color,color,box-shadow,opacity] duration-[200ms] ease-out outline-none select-none motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [:where(&_svg:not([class*='size-']))]:size-4",
+	"group/button inline-flex shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-(--radius-control) text-sm font-normal transition-[background-color,color,opacity,transform] duration-[120ms] ease-out outline-none select-none focus-visible:ring-2 focus-visible:ring-(--ring) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:shrink-0 [:where(&_svg:not([class*='size-']))]:size-4",
 	{
 		variants: {
 			variant: {
 				/** The one main action in a region. Accent fill. */
-				primary: "button-raised button-classic button-classic-contrast button-emphasis [--button-color:var(--primary)] text-primary-foreground",
+				primary: "button-raised button-emphasis [--button-color:var(--primary)] text-primary-foreground",
 				/** Brand-blue fill for a decision the turn is waiting on (approve, open link). */
-				accent: "button-raised button-classic button-emphasis [--button-color:var(--color-brand-logo)] text-logo-accent-foreground",
+				accent: "button-raised button-emphasis [--button-color:var(--color-brand-logo)] text-logo-accent-foreground",
 				/** Quiet filled surface for secondary actions. */
-				secondary:
-					"button-raised [--button-color:var(--secondary)] text-secondary-foreground",
+				secondary: PIECE_FILL_CLASS,
 				/** Contrast fallback only — prefer secondary. */
-				outline:
-					"border-border bg-background text-foreground hover:bg-muted aria-expanded:bg-muted aria-expanded:text-foreground dark:bg-transparent dark:hover:bg-input/30 active:bg-interactive-active dark:active:bg-interactive-active",
-				/** Transparent, foreground text, growing hover pill. */
-				ghost: `border-0 text-foreground ${GHOST_PILL_CLASS}`,
+				outline: PIECE_FILL_CLASS,
+				/** Transparent, foreground text, hover pill. */
+				ghost: `text-foreground ${GHOST_PILL_CLASS}`,
 				/** Ghost that rests muted and brightens on hover — toolbar and row actions. */
-				quiet: `border-0 text-muted-foreground hover:text-foreground focus-visible:text-foreground ${GHOST_PILL_CLASS}`,
+				quiet: `text-muted-foreground hover:text-foreground focus-visible:text-foreground ${GHOST_PILL_CLASS}`,
 				/** Danger fill for irreversible actions. */
 				destructive: "button-raised [--button-color:var(--color-danger-strong)] text-white",
 				/** Quiet action with a red-tinted hover pill — remove, delete, kill. */
-				"destructive-ghost": `border-0 text-muted-foreground hover:text-destructive focus-visible:text-destructive ${GHOST_PILL_CLASS} before:bg-destructive/12 active:before:bg-destructive/20 aria-pressed:before:bg-destructive/20 data-[state=open]:before:bg-destructive/20 data-[active=true]:before:bg-destructive/20`,
+				"destructive-ghost": `text-muted-foreground hover:text-destructive focus-visible:text-destructive ${GHOST_PILL_CLASS} hover:bg-destructive/12 focus-visible:bg-destructive/12 active:bg-destructive/20 aria-pressed:bg-destructive/20 aria-expanded:bg-destructive/20 data-[state=open]:bg-destructive/20 data-[active=true]:bg-destructive/20`,
 				/** Inline text action. Inherits color and font size; ignores size. */
-				link: "h-auto border-transparent rounded-sm p-0 text-[length:inherit] text-inherit underline underline-offset-2 hover:text-foreground",
+				link: "h-auto rounded-sm p-0 text-[length:inherit] text-inherit underline underline-offset-2 hover:text-foreground",
 			},
 			size: {
-				/** 24px */
-				xs: "h-control-sm gap-1 px-2 text-xs",
 				/** 28px */
-				sm: "h-control-md px-2.5 text-xs",
+				xs: "h-7 gap-1 px-2 text-xs",
 				/** 32px */
-				default: "h-control-form px-3",
-				"icon-xs": "size-control-sm",
-				"icon-sm": "size-control-md",
-				icon: "size-control-form",
+				sm: "h-8 px-2.5 text-xs",
+				/** 36px */
+				default: "h-9 px-3",
+				/** 40px */
+				lg: "h-10 px-4",
+				"icon-xs": "size-7",
+				"icon-sm": "size-8",
+				icon: "size-9",
 				// Variants that own their own measurements.
 				none: "",
 			},

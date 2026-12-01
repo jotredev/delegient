@@ -683,11 +683,11 @@ describe("shared project board actions", () => {
 		const headerTask = screen.getAllByRole("button", { name: "New task" }).find((button) => !empty.contains(button))!;
 		const headerOrchestrator = screen.getAllByRole("button", { name: "Spawn orchestrator agent" }).find((button) => !empty.contains(button))!;
 		expect(headerTask).toHaveClass("[--button-color:var(--primary)]");
-		expect(headerOrchestrator).toHaveClass("before:bg-interactive-hover");
+		expect(headerOrchestrator).toHaveClass("hover:bg-(--list-row-hover)");
 		expect(headerTask).toHaveAttribute("data-priority", "primary");
 		expect(headerTask.querySelector("[data-compact-label]")).not.toBeNull();
 		expect(within(empty).getByRole("button", { name: "Spawn orchestrator agent" })).toHaveClass("[--button-color:var(--primary)]");
-		expect(within(empty).getByRole("button", { name: "New task" })).toHaveClass("[--button-color:var(--secondary)]");
+		expect(within(empty).getByRole("button", { name: "New task" })).toHaveClass("bg-(--piece)");
 
 		for (const button of screen.getAllByRole("button", { name: "New task" })) {
 			useUiStore.setState({ newTaskRequest: null });
@@ -703,7 +703,7 @@ describe("shared project board actions", () => {
 			updateWorkers([session]);
 			await waitFor(() => expect(screen.queryByTestId("project-board-empty")).not.toBeInTheDocument());
 			expect(screen.getByRole("button", { name: "New task" })).toHaveClass("[--button-color:var(--primary)]");
-			expect(screen.getByRole("button", { name: "Spawn orchestrator agent" })).toHaveClass("before:bg-interactive-hover");
+			expect(screen.getByRole("button", { name: "Spawn orchestrator agent" })).toHaveClass("hover:bg-(--list-row-hover)");
 		}
 		updateWorkers([]);
 		await screen.findByTestId("project-board-empty");
@@ -765,6 +765,6 @@ describe("shared project board actions", () => {
 		if (state === "missing") await waitFor(() => expect(lastQueryClient!.getQueryState(workspaceQueryKey)?.status).toBe("success"));
 		expect(screen.queryByTestId("project-board-empty")).not.toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "New task" })).toHaveClass("[--button-color:var(--primary)]");
-		expect(screen.getByRole("button", { name: "Spawn orchestrator agent" })).toHaveClass("before:bg-interactive-hover");
+		expect(screen.getByRole("button", { name: "Spawn orchestrator agent" })).toHaveClass("hover:bg-(--list-row-hover)");
 	});
 });

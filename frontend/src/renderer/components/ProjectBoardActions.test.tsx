@@ -25,7 +25,7 @@ describe("ProjectBoardActions", () => {
 			</TooltipProvider>,
 		);
 		expect(screen.getByRole("button", { name: "New task" })).toHaveClass("button-raised", "text-primary-foreground");
-		expect(screen.getByRole("button", { name: /orchestrator/i })).toHaveClass("before:bg-interactive-hover");
+		expect(screen.getByRole("button", { name: /orchestrator/i })).toHaveClass("hover:bg-(--list-row-hover)");
 		expect(screen.getByRole("button", { name: /orchestrator/i })).not.toHaveClass("button-raised");
 		// Orchestrator leads, matching the session top bar.
 		const buttons = screen.getAllByRole("button");
@@ -39,7 +39,7 @@ describe("ProjectBoardActions", () => {
 			</TooltipProvider>,
 		);
 		expect(screen.getByRole("button", { name: "New task" })).toHaveClass("button-raised", "text-primary-foreground");
-		expect(screen.getByRole("button", { name: /orchestrator/i })).toHaveClass("before:bg-interactive-hover");
+		expect(screen.getByRole("button", { name: /orchestrator/i })).toHaveClass("hover:bg-(--list-row-hover)");
 		expect(screen.getByRole("button", { name: /orchestrator/i })).not.toHaveClass("button-raised");
 		// Orchestrator leads, matching the session top bar.
 		const buttons = screen.getAllByRole("button");

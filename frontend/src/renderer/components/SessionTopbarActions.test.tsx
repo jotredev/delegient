@@ -509,7 +509,7 @@ describe("SessionTopbarActions orchestrator actions", () => {
 
 		const boardButton = screen.getByRole("button", { name: "Board" });
 		expect(boardButton).toHaveTextContent("Board");
-		expect(boardButton).toHaveClass("before:bg-interactive-hover");
+		expect(boardButton).toHaveClass("hover:bg-(--list-row-hover)");
 		expect(screen.queryByText("my-app")).not.toBeInTheDocument();
 		await userEvent.click(boardButton);
 		expect(navigateMock).toHaveBeenCalledWith({
@@ -533,7 +533,7 @@ describe("SessionTopbarActions orchestrator actions", () => {
 	it("keeps the worker's Orchestrator link quiet and drops the Archive button", () => {
 		renderTopbarSessions([worker, orchestrator], worker.id);
 
-		expect(screen.getByRole("button", { name: "Open orchestrator" })).toHaveClass("before:bg-interactive-hover");
+		expect(screen.getByRole("button", { name: "Open orchestrator" })).toHaveClass("hover:bg-(--list-row-hover)");
 		expect(screen.getByRole("button", { name: "Open orchestrator" })).not.toHaveClass("[--button-color:var(--primary)]");
 		expect(screen.queryByRole("button", { name: "Archive session" })).not.toBeInTheDocument();
 	});
@@ -716,7 +716,7 @@ describe("SessionArchiveShortcut", () => {
 		openArchiveConfirm();
 		expect(postMock).not.toHaveBeenCalled();
 		const confirmation = screen.getByRole("dialog", { name: "Are you sure you want to archive this session?" });
-		expect(confirmation).toHaveClass("left-[50%]", "top-[50%]", "bg-overlay", "p-0");
+		expect(confirmation).toHaveClass("left-[50%]", "top-[50%]", "bg-(--flyout)", "p-0");
 		expect(confirmation).toHaveTextContent("You can always restore it from the Archive section later.");
 		expect(within(confirmation).getByRole("button", { name: "No" })).toBeInTheDocument();
 		expect(within(confirmation).getByRole("button", { name: "Confirm, archive session" })).toHaveTextContent("Confirm");
