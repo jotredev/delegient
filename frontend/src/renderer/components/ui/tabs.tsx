@@ -2,7 +2,9 @@ import * as TabsPrimitive from "@radix-ui/react-tabs";
 import { motion, useReducedMotion } from "motion/react";
 import { createContext, useCallback, useContext, useId, useState } from "react";
 import { cn } from "../../lib/utils";
-import { SEGMENT_INSTANT, SEGMENT_SPRING } from "./segmented";
+
+const SEGMENT_SPRING = { type: "spring", duration: 0.45, bounce: 0.15 } as const;
+const SEGMENT_INSTANT = { duration: 0 } as const;
 
 type TabsContextValue = { active: string | undefined; layoutId: string };
 const TabsContext = createContext<TabsContextValue>({ active: undefined, layoutId: "" });

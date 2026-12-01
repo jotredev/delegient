@@ -1,6 +1,6 @@
 import { Search } from "@/components/app-icons";
 import { useEffect, useState } from "react";
-import { Segmented } from "../ui/segmented";
+import { Segmented, SegmentedItem } from "../ui/segmented";
 import { useTranslation } from "react-i18next";
 import { useCloudGate } from "../../hooks/useCloudGate";
 import { useConnectedHosts } from "../../hooks/useHostConnection";
@@ -54,7 +54,10 @@ export function HarnessSettingsSection({
 				<span className="sr-only">{t("settings.harness.search")}</span>
 				<input aria-label={t("settings.harness.search")} className="min-w-0 flex-1 bg-transparent text-sm text-settings-label outline-none placeholder:text-settings-muted" placeholder={t("settings.harness.searchPlaceholder")} value={search} onChange={(event) => setSearch(event.target.value)} />
 			</label>
-			{cloudEnabled ? <Segmented value={cloudView ? "cloud" : "local"} onValueChange={(value) => setView(value as HarnessView)} aria-label={t("settings.harness.viewLabel")} options={[{ value: "local", label: t("settings.harness.viewLocal") }, { value: "cloud", label: t("settings.harness.viewCloud") }]} /> : null}
+			{cloudEnabled ? <Segmented display="full" className="w-auto shrink-0" value={cloudView ? "cloud" : "local"} onValueChange={(value) => setView(value as HarnessView)} aria-label={t("settings.harness.viewLabel")}>
+				<SegmentedItem className="flex-none px-3" value="local">{t("settings.harness.viewLocal")}</SegmentedItem>
+				<SegmentedItem className="flex-none px-3" value="cloud">{t("settings.harness.viewCloud")}</SegmentedItem>
+			</Segmented> : null}
 		</div>) : null}
 	>
 		{showToolbar && !cloudView && (connected.length > 0 || remoteOffline) ? <SettingsOptionMenu

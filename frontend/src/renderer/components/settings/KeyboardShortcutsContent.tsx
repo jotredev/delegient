@@ -26,7 +26,7 @@ import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ConfirmDialog } from "../ConfirmDialog";
 import { ShortcutKeys, shortcutKeysDescription } from "../ShortcutKeys";
-import { Segmented } from "../ui/segmented";
+import { Segmented, SegmentedItem } from "../ui/segmented";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { SettingsSection } from "./SettingsSection";
 import { HARNESS_CARD_CLASS, HARNESS_CARD_ROW_CLASS } from "./harness/harness-ui";
@@ -401,7 +401,10 @@ export function KeyboardShortcutsContent({
 								/>
 								{query ? <Button type="button" variant="quiet" size="icon" className="-mr-2" aria-label={t("shortcut.clearSearch")} onClick={() => { setQuery(""); searchRef.current?.focus(); }}><X className="size-4" aria-hidden="true" /></Button> : null}
 							</div>
-							<Segmented value={modifiedOnly ? "modified" : "all"} onValueChange={(value) => { if (recording) endRecording(false); setModifiedOnly(value === "modified"); }} aria-label={t("shortcut.filterLabel")} options={[{ value: "all", label: t("shortcut.allCommands") }, { value: "modified", label: t("shortcut.modified"), badge: Object.keys(overrides).length }]} />
+							<Segmented display="full" className="w-auto shrink-0" value={modifiedOnly ? "modified" : "all"} onValueChange={(value) => { if (recording) endRecording(false); setModifiedOnly(value === "modified"); }} aria-label={t("shortcut.filterLabel")}>
+								<SegmentedItem className="flex-none px-3" value="all">{t("shortcut.allCommands")}</SegmentedItem>
+								<SegmentedItem className="flex-none px-3" value="modified">{t("shortcut.modified")} <span className="text-muted-foreground">{Object.keys(overrides).length}</span></SegmentedItem>
+							</Segmented>
 						</div>
 					}
 				>

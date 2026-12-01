@@ -50,6 +50,7 @@ import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { ModelMenuChoices } from "./ModelMenuChoices";
 import { ProviderMark } from "./ProviderMark";
+import { Segmented, SegmentedItem } from "../ui/segmented";
 import { AccountChip, ProviderMarkWithAccount } from "../AccountBadge";
 import type { AccountColor } from "../../lib/account-identity";
 import { useCloudAgentCatalogOptions } from "../../hooks/useCloudModelCatalog";
@@ -1199,6 +1200,9 @@ export interface AutoCompactControl {
 	onChange: (value: TurnSettings["autoCompactWindow"]) => void;
 }
 
+// Item value of the "Auto" choice, whose own value is undefined.
+const AUTO_COMPACT_AUTO = "auto";
+
 const AUTO_COMPACT_CHOICES: Record<AutoCompactKind, ReadonlyArray<{ value: TurnSettings["autoCompactWindow"]; label: string }>> = {
 	window: [{ value: undefined, label: "Auto" }, { value: "200k", label: "200k" }, { value: "500k", label: "500k" }, { value: "1m", label: "1M" }],
 	toggle: [{ value: undefined, label: "Auto" }, { value: "off", label: "Off" }],
@@ -1214,30 +1218,21 @@ function AutoCompactChoices({ kind = "window", value, disabled, unavailable, onC
 	const choices = unavailable ? AUTO_COMPACT_CHOICES[kind].slice(0, 1) : AUTO_COMPACT_CHOICES[kind];
 	const current = choices.some((choice) => choice.value === value) ? value : undefined;
 	return (
-		<span
-			role="radiogroup"
+		<Segmented
+			display="full"
+			value={current ?? AUTO_COMPACT_AUTO}
+			onValueChange={(next) => onChange(choices.find((choice) => (choice.value ?? AUTO_COMPACT_AUTO) === next)?.value)}
+			disabled={disabled || unavailable}
 			aria-label={t("agentSwitch.autoCompact")}
 			aria-disabled={unavailable || undefined}
 			title={title}
-			className={cn("flex shrink-0 text-xs", className)}
+			className={cn("w-full text-xs", unavailable && "opacity-50", className)}
 		>
-			<span className={cn("flex rounded-md bg-interactive-active p-0.5", unavailable && "opacity-50")}>
-				{choices.map((choice) => (
-					<Pressable
-						key={choice.label}
-						role="radio"
-						aria-checked={current === choice.value}
-						disabled={disabled || current === choice.value}
-						onClick={() => onChange(choice.value)}
-						className={cn(
-							"rounded px-2 py-0.5 disabled:cursor-default",
-							current === choice.value ? "bg-settings-menu text-foreground" : "text-muted-foreground hover:text-foreground",
-						)}
-					>
-						{choice.value === undefined ? t("agentSwitch.autoCompactAuto") : choice.value === "off" ? t("agentSwitch.autoCompactOff") : choice.label}
-					</Pressable>
-				))}
-			</span>
-		</span>
+			{choices.map((choice) => (
+				<SegmentedItem key={choice.label} value={choice.value ?? AUTO_COMPACT_AUTO}>
+					{choice.value === undefined ? t("agentSwitch.autoCompactAuto") : choice.value === "off" ? t("agentSwitch.autoCompactOff") : choice.label}
+				</SegmentedItem>
+			))}
+		</Segmented>
 	);
 }

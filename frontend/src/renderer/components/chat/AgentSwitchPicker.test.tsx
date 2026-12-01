@@ -843,7 +843,7 @@ describe("AgentModelPicker", () => {
 			</QueryClientProvider>,
 		);
 		await user.click(screen.getByRole("button", { name: /Agent, model and reasoning effort/ }));
-		const compact = screen.getByRole("radiogroup", { name: "Auto-compact" });
+		const compact = screen.getByRole("group", { name: "Auto-compact" });
 		expect(compact.parentElement).toContainElement(screen.getByRole("menuitemcheckbox", { name: "Fast mode" }));
 		expect(within(compact).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Auto", "200k", "500k", "1M"]);
 		await user.click(within(compact).getByRole("radio", { name: "500k" }));
@@ -865,7 +865,7 @@ describe("AgentModelPicker", () => {
 		);
 		await user.click(screen.getByRole("button", { name: /Agent, model and reasoning effort/ }));
 		expect(screen.queryByRole("menuitemcheckbox", { name: "Fast mode" })).not.toBeInTheDocument();
-		const compact = screen.getByRole("radiogroup", { name: "Auto-compact" });
+		const compact = screen.getByRole("group", { name: "Auto-compact" });
 		expect(compact).toHaveAttribute("aria-disabled", "true");
 		expect(within(compact).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Auto"]);
 	});
@@ -874,7 +874,7 @@ describe("AgentModelPicker", () => {
 		const user = userEvent.setup();
 		const { onPendingChange } = open({ harness: "opencode-v2" }, false, "claude-code");
 		await user.click(screen.getByRole("button", { name: /Agent, model and reasoning effort/ }));
-		const compact = screen.getByRole("radiogroup", { name: "Auto-compact" });
+		const compact = screen.getByRole("group", { name: "Auto-compact" });
 		expect(within(compact).getAllByRole("radio").map((radio) => radio.textContent)).toEqual(["Auto", "Off"]);
 		await user.click(within(compact).getByRole("radio", { name: "Off" }));
 		expect(onPendingChange).toHaveBeenCalledWith(expect.objectContaining({ harness: "opencode-v2", autoCompactWindow: "off" }));

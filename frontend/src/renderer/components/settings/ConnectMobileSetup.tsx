@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { Segmented } from "../ui/segmented";
+import { Segmented, SegmentedItem } from "../ui/segmented";
 import { Switch } from "../ui/switch";
 import { cn } from "../../lib/utils";
 
@@ -62,15 +62,10 @@ export function ConnectMobileSetup({ mode, onModeChange, enabled, busy = false, 
 	// Margin-free on purpose: the parent settings page owns the spacing around this block.
 	return (
 		<div className="flex w-full flex-col items-center">
-			<Segmented
-				value={mode}
-				onValueChange={onModeChange}
-				aria-label={t("mobile.connectionMethod")}
-				options={[
-					{ value: "lan", label: t("mobile.lan"), tabIndex: enabled ? 0 : -1 },
-					{ value: "tailscale", label: t("mobile.tailscale"), tabIndex: enabled ? 0 : -1 },
-				]}
-			/>
+			<Segmented display="full" value={mode} onValueChange={(next) => onModeChange(next as SetupMode)} aria-label={t("mobile.connectionMethod")}>
+				<SegmentedItem value="lan" tabIndex={enabled ? 0 : -1}>{t("mobile.lan")}</SegmentedItem>
+				<SegmentedItem value="tailscale" tabIndex={enabled ? 0 : -1}>{t("mobile.tailscale")}</SegmentedItem>
+			</Segmented>
 
 			{mode === "lan" ? (
 				<div className="mt-3 w-full px-(--size-settings-mobile-details-pad-x)">
