@@ -181,3 +181,19 @@ describe("foundation tokens: no visible scrollbars", () => {
     expect(stylesCss).toMatch(/::-webkit-scrollbar \{[^}]*display: none !important;/);
   });
 });
+
+describe("foundation tokens: controls", () => {
+  it("uses a 10px control radius and borderless settings inputs in both themes", () => {
+    expect(dark["--radius-control"]).toBe("10px");
+    for (const theme of [dark, light]) {
+      expect(theme["--color-bg-settings-input"]).toBe("var(--piece)");
+      expect(theme["--color-border-settings-input"]).toBe("transparent");
+    }
+  });
+
+  it("keeps pieces visible on the white group in light", () => {
+    expect(stylesCss).toMatch(
+      /:root\[data-theme="light"\] :is\(\.settings-grouped-rows, \.list-surface\) \{[^}]*--piece: var\(--segmented\);/,
+    );
+  });
+});

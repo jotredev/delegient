@@ -299,7 +299,7 @@
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
 	/* Buttons, inputs and select triggers. */
-	--radius-control: var(--radius-md);
+	--radius-control: 10px;
 	--radius-panel: 18px;
 	/* One symmetric scale (RapidAuth): containers round at 18px, the pieces in
 	   them at 12px, and a list leaves 6px around and between its rows, so a
@@ -576,8 +576,8 @@
 	--size-settings-dialog-max-h: 680px;
 	--color-border-settings-dialog: var(--color-border-overlay);
 	--color-border-settings-dialog-header: var(--border);
-	--color-bg-settings-input: var(--input);
-	--color-border-settings-input: oklch(1 0 0 / 3%);
+	--color-bg-settings-input: var(--piece);
+	--color-border-settings-input: transparent;
 	--color-text-settings-input: var(--foreground);
 	--color-text-settings-placeholder: var(--muted-foreground);
 	--color-text-import-sep: var(--color-text-import-muted);
@@ -936,8 +936,8 @@
 	--color-border-settings-menu: var(--color-border-overlay);
 	--color-border-settings-dialog: var(--color-border-overlay);
 	--color-border-settings-dialog-header: var(--border);
-	--color-border-settings-input: var(--border);
-	--color-bg-settings-input: var(--input);
+	--color-border-settings-input: transparent;
+	--color-bg-settings-input: var(--piece);
 	--color-text-settings-input: var(--foreground);
 	--color-text-settings-placeholder: var(--muted-foreground);
 	--color-settings-accent: var(--primary);

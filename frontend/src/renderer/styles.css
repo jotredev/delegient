@@ -8672,3 +8672,9 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
 ::-webkit-scrollbar {
 	display: none !important;
 }
+
+/* Light: group and piece are both white, so inside a group the pieces step
+ * down to the segmented tone to stay distinguishable. */
+:root[data-theme="light"] :is(.settings-grouped-rows, .list-surface) {
+	--piece: var(--segmented);
+}
