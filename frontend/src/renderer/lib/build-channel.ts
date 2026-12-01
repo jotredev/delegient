@@ -1,3 +1,5 @@
+import { cloudBuildEnabled } from "./cloud-flag";
+
 export function isNightlyBuild(version?: string): boolean {
 	return version?.includes("-nightly.") ?? false;
 }
@@ -30,6 +32,7 @@ export function isTeamsEnabled(
 	isDev: boolean = import.meta.env.DEV,
 	flag: string | undefined = import.meta.env.VITE_DELEGIENT_TEAMS,
 ): boolean {
+	if (!cloudBuildEnabled()) return false;
 	if (flag === "on") return true;
 	if (flag === "off") return false;
 	return isDev || isNightlyBuild(version);

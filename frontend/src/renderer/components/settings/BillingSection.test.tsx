@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { appI18n } from "../../i18n";
 import type { CloudCpBillingSummary } from "../../lib/cloud-cp/types";
 import { CloudCpError } from "../../lib/cloud-cp/errors";

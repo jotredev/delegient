@@ -1,12 +1,19 @@
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isCloudSignInConfigured } from "./cloud-session";
 
 describe("isCloudSignInConfigured", () => {
+  beforeEach(() => {
+    vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
+    vi.stubEnv("VITE_WORKOS_CLIENT_ID", "client_test");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
   it("is configured by default via the baked WorkOS client id", () => {
     // The client id ships as a baked default, so with no explicit argument
     // sign-in is always configured; the cloud offering toggle is the real gate.
-    expect(isCloudSignInConfigured(undefined)).toBe(true);
+    vi.stubEnv("VITE_DELEGIENT_CLOUD", "off");
+    expect(isCloudSignInConfigured(undefined)).toBe(false);
   });
 
   it("treats an explicitly blank client ID as not configured", () => {
@@ -19,6 +26,30 @@ describe("isCloudSignInConfigured", () => {
 });
 
 describe("useCloudSession", () => {
+  beforeEach(() => {
+    vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
+    vi.stubEnv("VITE_WORKOS_CLIENT_ID", "client_test");
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("does not read or subscribe to the Cloud bridge when the build flag is off", async () => {
+    vi.stubEnv("VITE_DELEGIENT_CLOUD", "off");
+    vi.resetModules();
+    const getSession = vi.fn().mockResolvedValue({ authProvider: "workos", user: { id: "user-1" } });
+    const onSessionChanged = vi.fn(() => () => undefined);
+    const signIn = vi.fn();
+    vi.doMock("./bridge", () => ({ aoBridge: { cloud: { getSession, onSessionChanged, signIn, signOut: vi.fn() } } }));
+    const { useCloudSession } = await import("./cloud-session");
+    const { result } = renderHook(() => useCloudSession());
+    expect(result.current.configured).toBe(false);
+    expect(result.current.status).toBe("unauthenticated");
+    expect(getSession).not.toHaveBeenCalled();
+    expect(onSessionChanged).not.toHaveBeenCalled();
+    result.current.signIn();
+    expect(signIn).not.toHaveBeenCalled();
+    vi.doUnmock("./bridge");
+  });
+
   it("starts a later consumer from the last resolved session instead of loading", async () => {
     vi.resetModules();
     const account = { authProvider: "workos", user: { id: "user-1" } };

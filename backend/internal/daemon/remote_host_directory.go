@@ -14,7 +14,22 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/controllers"
 	"github.com/aoagents/agent-orchestrator/backend/internal/mobilebridge"
+	"github.com/aoagents/agent-orchestrator/backend/internal/observe/sentryobs"
+	settingssvc "github.com/aoagents/agent-orchestrator/backend/internal/service/settings"
 )
+
+// startRemoteHostAddressPublisher starts cloud synchronization only when both
+// the offering and its control-plane endpoint are explicitly configured.
+func startRemoteHostAddressPublisher(ctx context.Context, bridge *controllers.BridgeService, offering settingssvc.Offering, log *slog.Logger) bool {
+	if !offering.CloudEnabled() {
+		return false
+	}
+	go func() {
+		defer sentryobs.RecoverBackground()
+		runRemoteHostAddressPublisher(ctx, bridge, offering.CloudControlPlaneURL, log)
+	}()
+	return true
+}
 
 // A quick-tunnel address changes on connector restart. The host publishes its
 // current address outward; clients still reach the daemon directly, never

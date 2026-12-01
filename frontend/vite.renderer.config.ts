@@ -11,11 +11,14 @@ import tailwindcss from "@tailwindcss/vite";
 import { ARTIFACT_SNAPSHOT_SCHEME } from "./src/shared/artifact-snapshot";
 import { DEFAULT_POSTHOG_HOST } from "./src/shared/posthog-config";
 import { parseTeamsFlag } from "./src/shared/teams-flag";
+import { parseCloudFlag } from "../packages/shared/cloud/cloud-flag";
 import { sentrySourceMaps } from "./vite.sentry";
 
 // Read once, when the renderer is built or served: a value that is neither
 // "on" nor "off" stops here instead of shipping a build that guessed.
 const TEAMS_FLAG = parseTeamsFlag(process.env.VITE_DELEGIENT_TEAMS);
+// Delegient Cloud switch (packages/shared/cloud/cloud-flag.ts): "off" unless the build opts in.
+const CLOUD_FLAG = parseCloudFlag(process.env.VITE_DELEGIENT_CLOUD);
 
 const POSTHOG_ORIGINS = (() => {
 	const configured = process.env.VITE_DELEGIENT_POSTHOG_HOST?.trim() || DEFAULT_POSTHOG_HOST;
@@ -87,28 +90,45 @@ const DEV_BUILD_INFO = {
 // is the socket's whole authorization — see lib/cloud-terminal-mux.ts), so the
 // packaged CSP must allow the control-plane origin or every cloud terminal
 // stays on "Connecting…" forever in built apps. The runtime URL is a daemon
-// setting the build cannot read; list the baked defaults and fold in a
+// setting the build cannot read; list the build's own control plane and fold in a
 // developer's DELEGIENT_CLOUD_CONTROL_PLANE_URL override so a custom control plane
 // keeps a working terminal in packaged builds too.
-// The hosted cloud control planes, plus DELEGIENT_CLOUD_CONTROL_PLANE_URL when set.
-const CLOUD_CP_ORIGINS = (() => {
-	const origins = ["https://staging-api.aoagents.dev", "https://api.aoagents.dev"];
-	const override = process.env.DELEGIENT_CLOUD_CONTROL_PLANE_URL?.trim();
-	if (!override) return origins;
-	let url: URL;
+// Only a build that offers Delegient Cloud (VITE_DELEGIENT_CLOUD=on with a
+// control plane URL of its own, as in vite.main.config.ts) lists any of these:
+// with Cloud off the policy names no Cloud origin at all, and no origin of the
+// original product is ever a default.
+const CLOUD_BUILD_CONTROL_PLANE_URL = CLOUD_FLAG === "on" ? (process.env.VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL ?? "").trim() : "";
+const CLOUD_CSP_ON = CLOUD_BUILD_CONTROL_PLANE_URL !== "";
+
+function httpOrigin(raw: string): string | null {
 	try {
-		url = new URL(override);
+		const url = new URL(raw);
+		return `${url.protocol === "http:" ? "http:" : "https:"}//${url.host}`;
 	} catch {
-		return origins;
+		return null;
 	}
-	const origin = `${url.protocol === "http:" ? "http:" : "https:"}//${url.host}`;
-	if (!origins.includes(origin)) origins.push(origin);
+}
+
+// The build's control plane, plus DELEGIENT_CLOUD_CONTROL_PLANE_URL when set.
+const CLOUD_CP_ORIGINS: string[] = (() => {
+	if (!CLOUD_CSP_ON) return [];
+	const origins: string[] = [];
+	for (const raw of [CLOUD_BUILD_CONTROL_PLANE_URL, process.env.DELEGIENT_CLOUD_CONTROL_PLANE_URL?.trim() ?? ""]) {
+		const origin = raw ? httpOrigin(raw) : null;
+		if (origin && !origins.includes(origin)) origins.push(origin);
+	}
 	return origins;
 })();
 
 // Where published artifact links serve their files (one subdomain per link),
 // framed by the Artifacts page's preview of a link shared with this person.
-const SHARE_CONTENT_ORIGINS = ["https://*.orchestratorusercontent-staging.com", "https://*.orchestratorusercontent.com"];
+// There is no default: a Cloud build names them (comma separated https origins).
+const SHARE_CONTENT_ORIGINS: string[] = CLOUD_CSP_ON
+	? (process.env.VITE_DELEGIENT_CLOUD_SHARE_CONTENT_ORIGINS ?? "")
+		.split(",")
+		.map((raw) => raw.trim())
+		.filter((raw) => /^https:\/\/[^\s/]+$/.test(raw))
+	: [];
 
 const CLOUD_CP_WS_ORIGINS = CLOUD_CP_ORIGINS.map((origin) => origin.replace(/^http/, "ws"));
 
@@ -230,6 +250,7 @@ export default defineConfig({
 		"import.meta.env.VITE_DELEGIENT_GIT_WORKTREE": JSON.stringify(DEV_BUILD_INFO.worktree),
 		"import.meta.env.VITE_DELEGIENT_GIT_DIRTY": JSON.stringify(String(DEV_BUILD_INFO.isDirty)),
 		"import.meta.env.VITE_DELEGIENT_TEAMS": JSON.stringify(TEAMS_FLAG),
+		"import.meta.env.VITE_DELEGIENT_CLOUD": JSON.stringify(CLOUD_FLAG),
 	},
 	// "@/" → the renderer root (src/renderer), the shadcn/ui import convention.
 	resolve: {

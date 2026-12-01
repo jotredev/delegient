@@ -42,6 +42,7 @@ import { useRestoreSession } from "../hooks/useRestoreSession";
 import { useShellTerminals } from "../hooks/useShellTerminals";
 import { placeCloudAttachment, uploadCloudAttachment } from "../lib/cloud-attachments";
 import { useCloudCp } from "../hooks/useCloudCp";
+import { useCloudGate } from "../hooks/useCloudGate";
 import { useCloudOffering } from "../hooks/useCloudOffering";
 import { MAX_CLOUD_CP_BINARY_BYTES } from "../../shared/cloud-binary";
 import { terminalResetNonce, useTerminalResetStore } from "../stores/terminal-reset-store";
@@ -1628,11 +1629,12 @@ type TerminalEndedStripProps = {
 
 function TerminalEndedStrip({ canRestore, contentExpired, error, isRestoring, onRestore, reviewStatus, session, variant }: TerminalEndedStripProps) {
 	const { t } = useTranslation();
+	const { cloudEnabled } = useCloudGate();
 	const reviewDelivered = variant === "reviewer" && reviewStatus === "delivered";
 	const terminated = variant === "session" && session && !sessionIsActive(session);
 	const agentExited = variant === "session" && sessionAgentExited(session);
 	const startupFailed = variant === "session" && session?.provisionState === "failed";
-	const movedToCloud = variant === "session" && Boolean(session?.movedTo);
+	const movedToCloud = cloudEnabled && variant === "session" && Boolean(session?.movedTo);
 	const heading = movedToCloud
 		? t("move.movedToCloud")
 		: reviewDelivered
@@ -1670,7 +1672,7 @@ function TerminalEndedStrip({ canRestore, contentExpired, error, isRestoring, on
 					</div>
 					{movedToCloud && session ? (
 						<MovedToCloudNote session={session} className="mt-0.5" />
-					) : variant === "session" && session?.cloud?.movedAway ? (
+					) : cloudEnabled && variant === "session" && session?.cloud?.movedAway ? (
 						<MovedHereNote session={session} className="mt-0.5" />
 					) : (
 						<div className="mt-0.5 text-xs text-muted-foreground">

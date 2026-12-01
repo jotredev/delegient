@@ -10,6 +10,7 @@ import { Spinner } from "../../lib/Spinner";
 import { useTheme } from "../../lib/ThemeProvider";
 import { Button, EmptyState } from "../../lib/ui";
 import { useGlassBarInset } from "../../lib/useHeaderOverlap";
+import { cloudOnly } from "../../lib/cloud/cloudOnly";
 
 const PRESENCE_MS = 60_000;
 
@@ -20,7 +21,7 @@ const PRESENCE_MS = 60_000;
  * while it is open: the conversation underneath stops its own heartbeat once
  * this screen covers it.
  */
-export default function CloudTerminalRoute() {
+function CloudTerminalRoute() {
 	const { sessionId: rawId, kind } = useLocalSearchParams<{ sessionId: string; kind?: string }>();
 	const sessionId = String(rawId ?? "");
 	const terminalKind: CloudTerminalKind = kind === "agent" ? "agent" : "workspace";
@@ -70,3 +71,5 @@ export default function CloudTerminalRoute() {
 }
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../lib/RouteErrorBoundary";
+
+export default cloudOnly(CloudTerminalRoute);

@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { useWorkspaceQuery } from "../hooks/useWorkspaceQuery";
+import { useCloudGate } from "../hooks/useCloudGate";
 import { unsettledMoveHereKey, useMovedHereStore } from "../lib/move-finish";
 import { useNavigateToSession } from "../lib/navigate-to-session";
 import { cn } from "../lib/utils";
@@ -13,11 +14,12 @@ import { Button } from "./ui/button";
  */
 export function MovedHereNote({ session, className }: { session: Pick<WorkspaceSession, "id" | "cloud">; className?: string }) {
 	const { t } = useTranslation();
+	const { cloudEnabled } = useCloudGate();
 	const navigateToSession = useNavigateToSession();
 	const movedAway = Boolean(session.cloud?.movedAway);
 	const here = useMovedHereStore((state) => (session.cloud ? state.moves[unsettledMoveHereKey(session.cloud.orgId, session.id)] : undefined));
-	const local = useWorkspaceQuery({ includeCloud: false, enabled: movedAway && here !== undefined });
-	if (!movedAway) return null;
+	const local = useWorkspaceQuery({ includeCloud: false, enabled: movedAway && here !== undefined && cloudEnabled });
+	if (!movedAway || !cloudEnabled) return null;
 	const continuation = here && (local.data ?? []).flatMap((workspace) => workspace.sessions).find((candidate) => candidate.id === here.sessionId);
 	return (
 		<div className={cn("flex flex-wrap items-center gap-x-3 gap-y-1", className)} data-testid="moved-away">

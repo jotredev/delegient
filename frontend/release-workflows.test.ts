@@ -162,15 +162,23 @@ run: |
     );
   });
 
-  it("requires the WorkOS client ID for unsigned artifacts", async () => {
+  it("builds without Delegient Cloud unless the repository variable turns it on", async () => {
     const contents = await readFile(artifactBuilder, "utf8");
 
+    expect(contents).toContain("VITE_DELEGIENT_CLOUD: ${{ vars.VITE_DELEGIENT_CLOUD }}");
+    expect(contents).toContain(
+      "VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL: ${{ vars.VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL }}",
+    );
     expect(contents).toContain(
       "VITE_WORKOS_CLIENT_ID: ${{ vars.VITE_WORKOS_CLIENT_ID }}",
     );
-    expect(contents).toContain(
-      "Repository variable VITE_WORKOS_CLIENT_ID is required",
+    // The WorkOS client ID is demanded only inside the Cloud-on branch.
+    const check = contents.slice(contents.indexOf("Verify WorkOS build configuration"));
+    expect(check.indexOf('if [ "$VITE_DELEGIENT_CLOUD" = "on" ]')).toBeGreaterThan(-1);
+    expect(check.indexOf('if [ "$VITE_DELEGIENT_CLOUD" = "on" ]')).toBeLessThan(
+      check.indexOf("Repository variable VITE_WORKOS_CLIENT_ID is required"),
     );
+    expect(contents).toContain("Repository variable VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL is required");
   });
 
   it("marks artifacts as published builds and hands Sentry source maps to the conductor", async () => {

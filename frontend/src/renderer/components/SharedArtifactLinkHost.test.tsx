@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, render, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { useArtifactsViewStore } from "../stores/artifacts-view-store";
 import { useUiStore } from "../stores/ui-store";
 import { SharedArtifactLinkHost } from "./SharedArtifactLinkHost";
 
 const mocks = vi.hoisted(() => ({
 	ready: true,
+	cloudEnabled: true,
 	userId: "user-a",
 	status: "authenticated" as "loading" | "authenticated" | "unauthenticated",
 	pending: [] as string[],
@@ -16,7 +18,7 @@ const mocks = vi.hoisted(() => ({
 	openWindow: vi.fn(),
 }));
 vi.mock("../hooks/useCloudCp", () => ({ useCloudCp: () => ({ client: { viewArtifactShare: mocks.view }, ready: mocks.ready, userId: mocks.userId }) }));
-vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ loading: false }) }));
+vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ loading: false, cloudEnabled: mocks.cloudEnabled }) }));
 vi.mock("../lib/cloud-session", () => ({ useCloudSession: () => ({ status: mocks.status }) }));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("../lib/bridge", () => ({
@@ -51,6 +53,7 @@ function renderHost() {
 describe("SharedArtifactLinkHost", () => {
 	beforeEach(() => {
 		mocks.ready = true;
+		mocks.cloudEnabled = true;
 		mocks.userId = "user-a";
 		mocks.status = "authenticated";
 		mocks.pending = [];
@@ -59,6 +62,16 @@ describe("SharedArtifactLinkHost", () => {
 		mocks.openWindow.mockReset();
 		useArtifactsViewStore.setState({ openSharedArtifact: null });
 		useUiStore.getState().closeSettings();
+	});
+
+	it("does not subscribe to or resolve pending Cloud links when Cloud is off", async () => {
+		mocks.cloudEnabled = false;
+		mocks.pending = [viewer];
+		renderHost();
+		await act(async () => {});
+		expect(mocks.listener).toBeUndefined();
+		expect(mocks.view).not.toHaveBeenCalled();
+		expect(mocks.openWindow).not.toHaveBeenCalled();
 	});
 
 	it("opens a link sent from its web page on the Artifacts page, without saving it", async () => {

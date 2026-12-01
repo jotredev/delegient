@@ -23,7 +23,7 @@ import (
 // frontend/scripts/build-daemon.mjs) so the CLI signs in to the same WorkOS
 // environment, and so the same AO account, as the desktop it ships with.
 // DELEGIENT_WORKOS_CLIENT_ID overrides it at run time.
-var defaultWorkOSClientID = "client_01KZ3VRKC374HS91XGRDPT3671"
+var defaultWorkOSClientID = ""
 
 // workOSAPIBase is a variable so tests can point it at a fake.
 var workOSAPIBase = "https://api.workos.com"
@@ -45,6 +45,13 @@ type accountHostDirectory struct {
 	} `json:"hosts"`
 	FixedAddresses bool `json:"fixedAddresses"`
 	HostKeys       bool `json:"hostKeys"`
+}
+
+func remoteHostCloudBase(cloudEnabled bool, controlPlaneURL string) (string, error) {
+	if !cloudEnabled || strings.TrimSpace(controlPlaneURL) == "" {
+		return "", errors.New("Delegient Cloud is not available on this machine; enable it with DELEGIENT_CLOUD_OFFERING=on and configure DELEGIENT_CLOUD_CONTROL_PLANE_URL")
+	}
+	return strings.TrimRight(strings.TrimSpace(controlPlaneURL), "/"), nil
 }
 
 // errTunnelNotReady means the wait ran out before the daemon reported an
@@ -99,14 +106,15 @@ func (c *commandContext) runRemoteHostLink(ctx context.Context, out io.Writer, l
 	// The daemon's AO Cloud, not this shell's: its connector asks that one for
 	// the machine's address.
 	var settings struct {
+		CloudEnabled         bool   `json:"cloudEnabled"`
 		CloudControlPlaneURL string `json:"cloudControlPlaneUrl"`
 	}
 	if err := c.doJSON(ctx, http.MethodGet, "settings", nil, &settings); err != nil {
 		return remoteHostDaemonError(err)
 	}
-	cloudBase := strings.TrimRight(settings.CloudControlPlaneURL, "/")
-	if cloudBase == "" {
-		return errors.New("no Delegient Cloud connection is configured on this machine")
+	cloudBase, err := remoteHostCloudBase(settings.CloudEnabled, settings.CloudControlPlaneURL)
+	if err != nil {
+		return err
 	}
 
 	// Nothing on this machine changes until the sign-in succeeds, so a
@@ -267,6 +275,9 @@ func (c *commandContext) signInWithDeviceCode(ctx context.Context, out io.Writer
 	clientID := strings.TrimSpace(os.Getenv("DELEGIENT_WORKOS_CLIENT_ID"))
 	if clientID == "" {
 		clientID = defaultWorkOSClientID
+	}
+	if clientID == "" {
+		return workOSDeviceSession{}, errors.New("start sign-in: no WorkOS client is configured for this Delegient build (set DELEGIENT_WORKOS_CLIENT_ID)")
 	}
 	client := &http.Client{Timeout: 30 * time.Second}
 	var device workOSDeviceAuthorization

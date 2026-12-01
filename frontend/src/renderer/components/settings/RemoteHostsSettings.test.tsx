@@ -24,6 +24,8 @@ const remotes = vi.hoisted(() => ({
 }));
 vi.mock("../../lib/bridge", () => ({ aoBridge: { remotes } }));
 vi.mock("../../lib/cloud-session", () => ({ useCloudSession: () => ({ status: account.status, signIn: vi.fn() }) }));
+const gate = vi.hoisted(() => ({ cloudEnabled: false }));
+vi.mock("../../hooks/useCloudGate", () => ({ useCloudGate: () => ({ cloudEnabled: gate.cloudEnabled }) }));
 vi.mock("../../hooks/useCloudLocalAuth", () => ({ useCloudLocalAuth: () => ({ available: false }) }));
 vi.mock("../../hooks/useSettings", () => ({ useSettings: () => ({ settings: { cloudControlPlaneUrl: "" } }) }));
 const localUpdate = vi.hoisted(() => ({ status: { state: "idle" } as { state: string; version?: string } }));
@@ -34,6 +36,7 @@ import { RemoteHostsSettings } from "./RemoteHostsSettings";
 const renderSettings = () => render(<QueryClientProvider client={new QueryClient()}><RemoteHostsSettings /></QueryClientProvider>);
 
 afterEach(() => {
+	gate.cloudEnabled = false;
 	account.status = "authenticated";
 	saved.entries = [];
 	useUiStore.setState({ remoteHosts: false });
@@ -46,7 +49,8 @@ afterEach(() => {
 	remotes.startHostUpdate.mockClear();
 });
 
-it("does not expose saved hosts or pairing controls before account sign-in", () => {
+it("does not expose saved hosts or pairing controls before account sign-in when Delegient Cloud is on", () => {
+	gate.cloudEnabled = true;
 	account.status = "unauthenticated";
 	saved.entries = [{ hostId: "box-a", label: "Box A", url: "http://box-a:3001" }];
 	renderSettings();
@@ -56,6 +60,15 @@ it("does not expose saved hosts or pairing controls before account sign-in", () 
 	expect(screen.getByRole("button", { name: "Sign in" })).toBeVisible();
 	expect(screen.queryByRole("button", { name: "Edit Box A" })).toBeNull();
 	expect(remotes.list).not.toHaveBeenCalled();
+});
+
+it("lists and edits saved hosts without any sign-in when Delegient Cloud is off", async () => {
+	account.status = "unauthenticated";
+	saved.entries = [{ hostId: "box-a", label: "Box A", url: "http://box-a:3001" }];
+	renderSettings();
+	expect(await screen.findByRole("button", { name: "Edit Box A" })).toBeVisible();
+	expect(screen.queryByRole("button", { name: "Sign in" })).toBeNull();
+	expect(remotes.list).toHaveBeenCalled();
 });
 
 it("does not connect a newly paired host after Remote hosts is turned off", async () => {

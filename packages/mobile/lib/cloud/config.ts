@@ -2,12 +2,15 @@
  * Where the phone reaches Orchestrator Cloud's control plane.
  *
  * One deployment per build: the WorkOS client the phone signs in with
- * (lib/account.ts) is the production one, and the control plane only accepts
+ * (lib/account.ts) is the build's own, and the control plane only accepts
  * tokens from the client it is configured for, so a build pointed elsewhere
  * must set both together. `EXPO_PUBLIC_AO_CLOUD_API_BASE_URL` is the same
  * variable account-host sync already reads.
  */
-export const CLOUD_API_BASE_URL = (process.env.EXPO_PUBLIC_AO_CLOUD_API_BASE_URL || "https://api.aoagents.dev").replace(/\/+$/, "");
+import { CLOUD_API_BASE_URL_CONFIGURED } from "./flag";
+
+/** Empty unless the build configures its own control plane; Cloud is off then (see flag.ts). */
+export const CLOUD_API_BASE_URL = CLOUD_API_BASE_URL_CONFIGURED;
 
 // Plain http reaches only a control plane on this computer: the Android
 // emulator calls its host 10.0.2.2.

@@ -50,7 +50,7 @@ export const MAX_PUSH_BYTES = 2 * 1024 * 1024 * 1024;
 
 /** The commit identity of an import when git has none configured. */
 export const FALLBACK_COMMIT_NAME = "Delegient";
-export const FALLBACK_COMMIT_EMAIL = "noreply@aoagents.dev";
+export const FALLBACK_COMMIT_EMAIL = "noreply@delegient.invalid";
 
 const GIT_STEP_TIMEOUT_MS = 10 * 60_000;
 const GIT_PUSH_TIMEOUT_MS = 30 * 60_000;

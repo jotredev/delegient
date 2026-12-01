@@ -65,6 +65,7 @@ import { useWindowFullScreen } from "../hooks/useWindowFullScreen";
 import { useRemoteWorkspaces, useWorkspacePolling, useWorkspaceQuery, workspaceQueryKey, toWorkspaceSession, workspaceQueryOptions } from "../hooks/useWorkspaceQuery";
 import { useCloudCp } from "../hooks/useCloudCp";
 import { useCloudOrg } from "../hooks/useCloudOrg";
+import { useCloudGate } from "../hooks/useCloudGate";
 import { apiClient, apiErrorCode, apiErrorDetails, apiErrorMessage, apiErrorRequestId, hasTrustedApiBaseUrl } from "../lib/api-client";
 import { cachedCloudBillingMode } from "../lib/cloud-offering";
 import { resolveCssColorToHex } from "../lib/css-color";
@@ -187,6 +188,7 @@ export const Route = createFileRoute("/_shell")({
 });
 
 function ShellLayoutWithSettings() {
+	const { cloudEnabled } = useCloudGate();
 	return (
 		<SettingsProvider>
 			<ShellLayout />
@@ -194,7 +196,7 @@ function ShellLayoutWithSettings() {
 			<ExitFeedbackPrompt />
 			{/* Outside ShellLayout, so links it holds survive every route and the
 			    startup loader that replaces the shell while the daemon restarts. */}
-			<SharedArtifactLinkHost />
+			{cloudEnabled ? <SharedArtifactLinkHost /> : null}
 		</SettingsProvider>
 	);
 }
@@ -205,6 +207,7 @@ function ShellLayoutWithSettings() {
  */
 function ShellOutlet({ startingChat }: { startingChat: ReactNode }) {
 	const settingsOpen = useUiStore((state) => state.settingsModal?.scope === "global");
+	const { cloudEnabled } = useCloudGate();
 	return (
 		<>
 			<div className={cn("relative flex min-h-0 flex-1 flex-col", settingsOpen && "hidden")}>
@@ -215,7 +218,7 @@ function ShellOutlet({ startingChat }: { startingChat: ReactNode }) {
 				{startingChat}
 			</div>
 			<SettingsPane />
-			<ShareLinkHost />
+			{cloudEnabled ? <ShareLinkHost /> : null}
 		</>
 	);
 }
@@ -371,6 +374,7 @@ function shellRouteKind(pathname: string): "home" | "new" | "settings" | "" {
 }
 
 function ShellLayout() {
+	const { cloudEnabled } = useCloudGate();
 	// Reports how many agents this install has available, once per launch.
 	useAgentInventoryTelemetry();
 	useSetupCheckedTelemetry();
@@ -528,8 +532,8 @@ function ShellLayout() {
 	const remoteHostsEnabled = useUiStore((state) => state.remoteHosts);
 	const { status: accountStatus, session: cloudAccount } = useCloudSession();
 	useEffect(() => {
-		if ((!remoteHostsEnabled || accountStatus === "unauthenticated") && routeParams.hostId) void navigate({ to: "/", replace: true });
-	}, [accountStatus, navigate, remoteHostsEnabled, routeParams.hostId]);
+		if ((!remoteHostsEnabled || (cloudEnabled && accountStatus === "unauthenticated")) && routeParams.hostId) void navigate({ to: "/", replace: true });
+	}, [accountStatus, cloudEnabled, navigate, remoteHostsEnabled, routeParams.hostId]);
 	useCloudAccountSwitchReset({
 		userId: cloudAccount?.user.id ?? null,
 		ready: accountStatus !== "loading",
@@ -1699,7 +1703,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				<NotificationRuntime />
 				{firstRunOnboardingOpen ? null : <HarnessUpdateNotice enabled={daemonIsReady && harnessUpdateChecksDue} />}
 				<TrayRuntime />
-				<SharedWithYouNotifier />
+				{cloudEnabled ? <SharedWithYouNotifier /> : null}
 				{isDragActive ? (
 					<div
 						aria-hidden="true"
@@ -1724,8 +1728,8 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				{daemonStatus.state === "ready" ? <GlobalApprovalCard /> : null}
 				<RestartToUpdateDialog />
 				<SessionImportDialog />
-				<MoveSessionDialog />
-				<UnfinishedMoves />
+				{cloudEnabled ? <MoveSessionDialog /> : null}
+				{cloudEnabled ? <UnfinishedMoves /> : null}
 				{quitConfirmDialog}
 				<KeyboardShortcutsDialog
 					open={isKeyboardShortcutsOpen}

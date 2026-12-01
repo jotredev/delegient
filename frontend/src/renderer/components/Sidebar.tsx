@@ -171,6 +171,7 @@ import { ResizeHandle } from "./ResizeHandle";
 import { NAV_ROW_HIGHLIGHT_HOST_CLASS, NavRowHighlight } from "./NavRowHighlight";
 import { isLinuxPlatform, isMacPlatform } from "../lib/platform";
 import { useCloudSession } from "../lib/cloud-session";
+import { useCloudGate } from "../hooks/useCloudGate";
 import type { RemoteHost } from "../hooks/useRemoteHosts";
 import { sessionNavigateTarget } from "../lib/navigate-to-session";
 import { sessionUiKey } from "../lib/hosts";
@@ -3240,12 +3241,13 @@ function SessionPinMark() {
 // AO account sign-in is shared by Cloud execution and remote hosts.
 function CloudSignInRow({ tabIndex }: { tabIndex: number }) {
 	const { t } = useTranslation();
+	const { cloudEnabled } = useCloudGate();
 	const { configured, status, signIn } = useCloudSession();
 	// Dev + loopback CP: open the local email/password dialog instead of WorkOS.
 	const { available: localAuthAvailable } = useCloudLocalAuth();
 	const openLocalSignIn = useLocalSignInDialogStore((s) => s.openDialog);
 	const onSignIn = () => (localAuthAvailable ? openLocalSignIn() : signIn());
-	if (!configured || status !== "unauthenticated") return null;
+	if (!cloudEnabled || !configured || status !== "unauthenticated") return null;
 
 	return (
 		<Pressable
@@ -3267,12 +3269,13 @@ function CloudSignInRow({ tabIndex }: { tabIndex: number }) {
 // Icon-rail variant for the collapsed sidebar.
 function CloudSignInRailButton({ tabIndex }: { tabIndex: number }) {
 	const { t } = useTranslation();
+	const { cloudEnabled } = useCloudGate();
 	const { configured, status, signIn } = useCloudSession();
 	// Dev + loopback CP: open the local email/password dialog instead of WorkOS.
 	const { available: localAuthAvailable } = useCloudLocalAuth();
 	const openLocalSignIn = useLocalSignInDialogStore((s) => s.openDialog);
 	const onSignIn = () => (localAuthAvailable ? openLocalSignIn() : signIn());
-	if (!configured || status !== "unauthenticated") return null;
+	if (!cloudEnabled || !configured || status !== "unauthenticated") return null;
 
 	return (
 		<Tooltip>
@@ -3315,6 +3318,7 @@ function FooterAccountRow({
 	usageActive: boolean;
 }) {
 	const { t } = useTranslation();
+	const { cloudEnabled } = useCloudGate();
 	const { configured } = useCloudSession();
 
 	return (
@@ -3322,7 +3326,7 @@ function FooterAccountRow({
 			{/* Held at the Sign in row's 36px, so signing in, loading and the 30px
 			    avatar all keep the row (and the sidebar above it) still. */}
 			<div className="flex h-9 min-w-0 flex-1 items-center">
-				{configured ? (
+				{cloudEnabled && configured ? (
 					<>
 						<CloudSignInRow tabIndex={tabIndex} />
 						<CloudAccountRow tabIndex={tabIndex} />
@@ -3365,7 +3369,7 @@ function FooterAccountRow({
 				<TooltipContent>{t("usage.title")}</TooltipContent>
 			</Tooltip>
 			<FooterMobileMenu onConnectMobile={onConnectMobile} tabIndex={tabIndex} />
-			{configured ? (
+			{cloudEnabled && configured ? (
 				<Tooltip>
 					<TooltipTrigger asChild>
 						<Button
@@ -3549,9 +3553,10 @@ function useConfirmedCloudSignOut() {
 // The sign-in entry point is CloudSignInRow.
 function CloudAccountRow({ tabIndex }: { tabIndex: number }) {
 	const { t } = useTranslation();
+	const { cloudEnabled } = useCloudGate();
 	const { configured, session, status } = useCloudSession();
 	const { requestSignOut, signOutDialog } = useConfirmedCloudSignOut();
-	if (!configured || status !== "authenticated") return null;
+	if (!cloudEnabled || !configured || status !== "authenticated") return null;
 	const email = session?.user.email;
 
 	return (
@@ -3626,9 +3631,10 @@ function AccountAvatar({
 // Icon-rail variant for collapsed sidebar.
 function CloudAccountRailButton({ tabIndex }: { tabIndex: number }) {
 	const { t } = useTranslation();
+	const { cloudEnabled } = useCloudGate();
 	const { configured, session, status } = useCloudSession();
 	const { requestSignOut, signOutDialog } = useConfirmedCloudSignOut();
-	if (!configured || status !== "authenticated") return null;
+	if (!cloudEnabled || !configured || status !== "authenticated") return null;
 	const label = t("shell.signedInAs", {
 		email: session?.user.email ?? "Delegient Cloud",
 	});

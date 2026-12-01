@@ -852,3 +852,53 @@ it.each([
 	await expect(ipc.invoke("remotes:list", true)).resolves.toEqual({ code: error.code, message: error.toString(), expected: true });
 	await expect(ipc.invoke("remotes:list")).rejects.toBe(error);
 });
+
+describe("remote hosts without Delegient Cloud (local mode)", () => {
+	async function localFile(): Promise<string> {
+		const dir = await mkdtemp(join(tmpdir(), "ao-remotes-local-"));
+		const path = join(dir, "remotes.json");
+		await writeFile(path, JSON.stringify({ remotes: [
+			{ hostId: "h_legacy", label: "legacy", url: "http://192.0.2.1:1", password: "old" },
+			{ hostId: "h_local", label: "local", url: "http://192.0.2.2:1", password: "old", accountUserId: "local" },
+			{ hostId: "h_other", label: "other", url: "http://192.0.2.3:1", password: "old", accountUserId: "someone-else" },
+		] }), "utf8");
+		await chmod(path, 0o600);
+		return path;
+	}
+
+	function register(overrides: Partial<RemotesIpcDeps> = {}) {
+		const ipc = fakeIpc();
+		const requireAccount = vi.fn(async () => { throw new ExpectedIpcError("Sign in to Delegient Cloud to use remote hosts."); });
+		const getAccountId = vi.fn(async () => "");
+		const cloudRequest = vi.fn(async () => ({ status: 200, body: "{}" }));
+		return localFile().then((file) => {
+			registerRemotes(ipc.ipcMain, {
+				file, localMode: true, registry: new RemoteRegistry(async () => { throw new Error("unused"); }),
+				requireAccount, getAccountId, cloudRequest, localIdentity: async () => "h_this_mac", ...overrides,
+			});
+			return { ipc, requireAccount, getAccountId, cloudRequest };
+		});
+	}
+
+	it("lists this computer's hosts and the ones saved before accounts, without asking for a sign-in", async () => {
+		const { ipc, requireAccount, getAccountId } = await register();
+		const hosts = await ipc.invoke("remotes:list") as Array<{ hostId?: string }>;
+		expect(hosts.map((host) => host.hostId).sort()).toEqual(["h_legacy", "h_local"]);
+		expect(requireAccount).not.toHaveBeenCalled();
+		expect(getAccountId).not.toHaveBeenCalled();
+	});
+
+	it("saves a new host under the fixed local account", async () => {
+		const { ipc } = await register({ identity: async () => "h_new", probe: async () => "online" });
+		await ipc.invoke("remotes:add", { label: "new", url: "http://192.0.2.9:1", password: "pw" });
+		const hosts = await ipc.invoke("remotes:list") as Array<{ hostId?: string }>;
+		expect(hosts.map((host) => host.hostId)).toContain("h_new");
+	});
+
+	it("never syncs with, or links a host to, a Cloud account", async () => {
+		const { ipc, cloudRequest } = await register();
+		await expect(ipc.invoke("remotes:syncAccountHosts", "local")).resolves.toBeUndefined();
+		await expect(ipc.invoke("remotes:linkAccountHost", "http://192.0.2.1:1")).rejects.toThrow("Delegient Cloud is not available");
+		expect(cloudRequest).not.toHaveBeenCalled();
+	});
+});

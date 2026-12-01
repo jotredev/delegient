@@ -15,6 +15,7 @@ import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within }
 import userEvent from "@testing-library/user-event";
 import { useSyncExternalStore } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import type { components } from "../../api/schema";
 import {
 	Sidebar,
@@ -77,7 +78,7 @@ const {
 	trustedApi,
 } = vi.hoisted(
 	() => ({
-		cloudGateState: { cloudEnabled: true, localEnabled: true, client: "" },
+		cloudGateState: { buildEnabled: true, cloudEnabled: true, localEnabled: true, client: "" },
 		cloudSessionState: {
 			configured: false,
 			session: null as null | { user: { email: string; displayName?: string } },
@@ -147,7 +148,7 @@ vi.mock("../hooks/useSessionRename", async (importOriginal) => {
 	};
 });
 vi.mock("../lib/cloud-session", () => ({ useCloudSession: () => cloudSessionState }));
-vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => cloudGateState }));
+vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ ...cloudGateState, cloudEnabled: cloudGateState.buildEnabled && cloudGateState.cloudEnabled }) }));
 // Moving a Cloud session here needs its creator and a Cloud that can push its branch.
 const cloudMove = vi.hoisted(() => ({ features: ["session.branch"] as string[] }));
 vi.mock("../hooks/useCloudMeUserId", () => ({ useCloudMeUserId: () => "user-me" }));
@@ -563,6 +564,7 @@ beforeEach(() => {
 	commandPaletteEnabled.current = true;
 	trustedApi.current = false;
 	cloudGateState.cloudEnabled = true;
+	cloudGateState.buildEnabled = true;
 	cloudGateState.localEnabled = true;
 	cloudGateState.client = "";
 	cloudSessionState.configured = false;
@@ -848,22 +850,34 @@ describe("Sidebar", () => {
 		expect(await screen.findByRole("menuitem", { name: "Sign out" })).toBeVisible();
 	});
 
-	it("keeps Delegient account controls visible for remote hosts when Cloud execution is off", () => {
+	it("hides Cloud account controls for remote hosts when Cloud is off", () => {
 		cloudGateState.cloudEnabled = false;
 		cloudSessionState.configured = true;
 		cloudSessionState.status = "authenticated";
 		cloudSessionState.session = { user: { email: "user@example.com" } };
 		renderSidebar();
 
-		expect(screen.getAllByLabelText("Signed in as user@example.com")).toHaveLength(2);
+		expect(screen.queryAllByLabelText("Signed in as user@example.com")).toHaveLength(0);
 	});
 
-	it("shows Delegient sign-in for remote hosts when Cloud execution is off", () => {
+	it("does not show Cloud sign-in for remote hosts when Cloud is off", () => {
 		cloudGateState.cloudEnabled = false;
 		cloudSessionState.configured = true;
 		renderSidebar();
 
-		expect(screen.getAllByLabelText("Sign in")).toHaveLength(2);
+		expect(screen.queryAllByLabelText("Sign in")).toHaveLength(0);
+	});
+
+	it("hides account and sign-in rows when the Cloud offering is disabled", () => {
+		cloudGateState.buildEnabled = false;
+		cloudGateState.cloudEnabled = true;
+		cloudSessionState.configured = true;
+		cloudSessionState.status = "authenticated";
+		cloudSessionState.session = { user: { email: "user@example.com" } };
+		renderSidebar();
+
+		expect(screen.queryAllByLabelText("Signed in as user@example.com")).toHaveLength(0);
+		expect(screen.queryAllByLabelText("Sign in")).toHaveLength(0);
 	});
 
 	it("shows the Artifacts row under Automations with a count of every listed artifact, archived sessions' included", async () => {

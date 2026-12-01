@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { isCommandPaletteEnabled, isDevelopmentBuild, isNightlyBuild, isTeamsEnabled, parseNightlyVersion } from "./build-channel";
 
 describe("isNightlyBuild", () => {
@@ -33,8 +33,20 @@ describe("isCommandPaletteEnabled", () => {
 });
 
 describe("isTeamsEnabled", () => {
+	beforeEach(() => vi.stubEnv("VITE_DELEGIENT_CLOUD", "on"));
+	afterEach(() => vi.unstubAllEnvs());
 	const NIGHTLY = "0.14.2-nightly.202611050300";
 	const STABLE = "0.14.1";
+
+	it("keeps Teams off when Cloud is not enabled in the build", () => {
+		vi.stubEnv("VITE_DELEGIENT_CLOUD", "off");
+		expect(isTeamsEnabled(undefined, true, "on")).toBe(false);
+	});
+
+	it("allows the existing Teams flag when Cloud is enabled in the build", () => {
+		vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
+		expect(isTeamsEnabled(undefined, false, "on")).toBe(true);
+	});
 
 	it("with VITE_DELEGIENT_TEAMS unset: on in dev and nightly builds, off in stable ones", () => {
 		expect(isTeamsEnabled(NIGHTLY, false, "")).toBe(true);

@@ -48,6 +48,7 @@ import { HeaderPillButton, PillHeaderRight } from "../../../../lib/headerPill";
 import { Button, EmptyState } from "../../../../lib/ui";
 import { useGlassBarInset } from "../../../../lib/useHeaderOverlap";
 import { useToast } from "../../../../lib/useToast";
+import { cloudOnly } from "../../../../lib/cloud/cloudOnly";
 
 export { RouteErrorBoundary as ErrorBoundary } from "../../../../lib/RouteErrorBoundary";
 
@@ -99,7 +100,7 @@ function describeState(state: AgentConnectionState | null): { value: string; ton
  * on a loopback redirect; a build or phone that cannot listen falls back to the
  * code-based sign-in (Claude's paste-back code, ChatGPT's device code).
  */
-export default function CloudAgentScreen() {
+function CloudAgentScreen() {
 	const t = useTheme();
 	const router = useRouter();
 	const navigation = useNavigation();
@@ -604,3 +605,5 @@ const styles = StyleSheet.create({
 	fill: { flex: 1 },
 	center: { alignItems: "center", justifyContent: "center" },
 });
+
+export default cloudOnly(CloudAgentScreen);

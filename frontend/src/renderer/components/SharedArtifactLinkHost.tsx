@@ -33,7 +33,7 @@ export function SharedArtifactLinkHost() {
 	useEffect(() => {
 		currentUserId.current = userId;
 	}, [userId]);
-	const { loading: gateLoading } = useCloudGate();
+	const { cloudEnabled, loading: gateLoading } = useCloudGate();
 	const { status } = useCloudSession();
 	const navigate = useNavigate();
 	const [pending, setPending] = useState<string[]>([]);
@@ -45,6 +45,7 @@ export function SharedArtifactLinkHost() {
 	const [waiting, setWaiting] = useState<{ artifact: SharedArtifactLink; userId: string } | null>(null);
 
 	useEffect(() => {
+		if (!cloudEnabled) return;
 		const add = (viewerUrl: string | null) => {
 			if (viewerUrl) setPending((current) => [...current, viewerUrl]);
 		};
@@ -58,9 +59,9 @@ export function SharedArtifactLinkHost() {
 		const stop = aoBridge.cloud.onOpenSharedArtifact(() => void take());
 		void take();
 		return stop;
-	}, []);
+	}, [cloudEnabled]);
 
-	const settled = !gateLoading && status !== "loading";
+	const settled = cloudEnabled && !gateLoading && status !== "loading";
 	useEffect(() => {
 		if (!settled || checking || pending.length === 0) return;
 		const [viewerUrl, ...rest] = pending;

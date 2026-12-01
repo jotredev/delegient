@@ -28,6 +28,12 @@ permissions:
   contents: read
 
 env:
+  # Delegient Cloud: off unless the repository variable VITE_DELEGIENT_CLOUD is
+  # "on" (packages/shared/cloud/cloud-flag.ts). Without a Delegient Cloud server
+  # these stay empty and the artifacts carry no Cloud UI and contact no Cloud
+  # server. A Cloud build also names its control plane and WorkOS client.
+  VITE_DELEGIENT_CLOUD: ${{ vars.VITE_DELEGIENT_CLOUD }}
+  VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL: ${{ vars.VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL }}
   VITE_WORKOS_CLIENT_ID: ${{ vars.VITE_WORKOS_CLIENT_ID }}
   # Teams: unset (the default) gives it to nightly builds only; the repository
   # variable set to "on" gives it to stable builds too, "off" to none. Any other
@@ -85,9 +91,16 @@ jobs:
       - name: Verify WorkOS build configuration
         shell: bash
         run: |
-          if [ -z "$VITE_WORKOS_CLIENT_ID" ]; then
-            echo "::error::Repository variable VITE_WORKOS_CLIENT_ID is required for desktop artifacts." >&2
-            exit 1
+          # Only a Cloud build signs in with WorkOS and needs a control plane.
+          if [ "$VITE_DELEGIENT_CLOUD" = "on" ]; then
+            if [ -z "$VITE_WORKOS_CLIENT_ID" ]; then
+              echo "::error::Repository variable VITE_WORKOS_CLIENT_ID is required for desktop artifacts when VITE_DELEGIENT_CLOUD is on." >&2
+              exit 1
+            fi
+            if [ -z "$VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL" ]; then
+              echo "::error::Repository variable VITE_DELEGIENT_CLOUD_CONTROL_PLANE_URL is required for desktop artifacts when VITE_DELEGIENT_CLOUD is on." >&2
+              exit 1
+            fi
           fi
       # Stamp the conductor-supplied version into package.json for this build,
       # dropping any +build metadata.

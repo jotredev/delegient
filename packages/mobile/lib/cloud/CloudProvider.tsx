@@ -11,6 +11,7 @@ import { forgetCloudDrafts } from "./drafts";
 import { forgetAccountState } from "../forgetLocalState";
 import { collectPages, createCloudClient, type CloudClient } from "./client";
 import { CLOUD_API_BASE_URL } from "./config";
+import { CLOUD_ENABLED } from "./flag";
 import { CloudAuthError, cloudErrorMessage } from "./errors";
 import { resolveOrganization } from "./org";
 import { mergeCloudProjectLists, upsertCloudProject } from "./standaloneAgents";
@@ -340,6 +341,8 @@ export function CloudProvider({ children }: { children: ReactNode }) {
 
 	useEffect(() => {
 		let mounted = true;
+		// Cloud off: no account is read and nothing is contacted.
+		if (!CLOUD_ENABLED) { adopt(null); return; }
 		void loadAccount().then((value) => { if (mounted) adopt(value); }).catch(() => { if (mounted) adopt(null); });
 		const off = onAccountChange((value) => { if (mounted) adopt(value); });
 		return () => { mounted = false; off(); };
@@ -390,6 +393,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
 	}, []);
 
 	const signIn = useCallback(async () => {
+		if (!CLOUD_ENABLED) return null;
 		const value = await signInToAccount();
 		// Same account sync Settings runs: machines linked to this account appear too.
 		if (value) void syncAccountHosts(value).catch(() => {});
@@ -399,6 +403,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
 	// Push devices belong to the account, not an organization, so this runs
 	// whether or not one was resolved.
 	const signOut = useCallback(async ({ keepPush = false }: { keepPush?: boolean } = {}) => {
+		if (!CLOUD_ENABLED) return;
 		signingOut.current = true;
 		await pushRegistration.current;
 		const removed = await unregisterCloudPush(client);

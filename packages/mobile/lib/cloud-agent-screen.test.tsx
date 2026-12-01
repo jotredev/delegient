@@ -10,6 +10,12 @@ const fixtures = vi.hoisted(() => ({
 	theme: new Proxy({}, { get: () => "#000000" }),
 }));
 
+vi.mock("./cloud/flag", () => ({
+	CLOUD_ENABLED: true, CLOUD_SIGN_IN_ENABLED: true,
+	CLOUD_API_BASE_URL_CONFIGURED: "https://cloud.example.test",
+	CLOUD_CLIENT_ID: "client_test", CLOUD_REDIRECT_URI: "https://cloud.example.test/app/auth/return",
+	CLOUD_ARTIFACT_VIEWER_ORIGIN: "https://viewer.example.test",
+}));
 vi.mock("./headerPill", async () => {
 	const React = await import("react");
 	return {

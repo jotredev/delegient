@@ -1,7 +1,10 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
+vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { MovedToCloudNote } from "./MovedToCloudNote";
+
+vi.mock("../hooks/useCloudGate", () => ({ useCloudGate: () => ({ cloudEnabled: true }) }));
 
 const { navigate, cloudSessions } = vi.hoisted(() => ({ navigate: vi.fn(), cloudSessions: { current: [] as unknown[] } }));
 vi.mock("../lib/navigate-to-session", () => ({ useNavigateToSession: () => navigate }));

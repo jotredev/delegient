@@ -25,6 +25,8 @@ type linkFixture struct {
 	mu sync.Mutex
 	// Daemon.
 	enabled, loopbackOnly, tunnel, fixed bool
+	cloudDisabled                        bool
+	workOSCalls                          int
 	// AO Cloud.
 	listed           string // JSON for the account's hosts
 	fixedAddresses   bool
@@ -54,6 +56,7 @@ func (f *linkFixture) run(t *testing.T, deps Deps, args ...string) (string, erro
 	previous := workOSAPIBase
 	workOSAPIBase = workos.URL
 	t.Cleanup(func() { workOSAPIBase = previous })
+	t.Setenv("DELEGIENT_WORKOS_CLIENT_ID", "client_test")
 
 	if deps.Now == nil {
 		deps = (&fakeClock{}).deps()
@@ -72,7 +75,7 @@ func (f *linkFixture) daemon(w http.ResponseWriter, r *http.Request, cloudURL st
 	w.Header().Set("Content-Type", "application/json")
 	switch r.Method + " " + r.URL.Path {
 	case "GET /api/v1/settings":
-		_ = json.NewEncoder(w).Encode(map[string]string{"cloudControlPlaneUrl": cloudURL})
+		_ = json.NewEncoder(w).Encode(map[string]any{"cloudEnabled": !f.cloudDisabled, "cloudControlPlaneUrl": cloudURL})
 		return
 	case "GET /api/v1/mobile/status":
 	case "POST /api/v1/mobile/enable-tunnel-only":
@@ -136,6 +139,7 @@ func (f *linkFixture) cloud(w http.ResponseWriter, r *http.Request) {
 func (f *linkFixture) workos(w http.ResponseWriter, r *http.Request) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.workOSCalls++
 	w.Header().Set("Content-Type", "application/json")
 	switch r.URL.Path {
 	case "/user_management/authorize/device":
@@ -157,6 +161,44 @@ func (f *linkFixture) workos(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		_, _ = io.WriteString(w, `{"access_token":"access-1","user":{"id":"user_1","email":"me@example.com"}}`)
+	}
+}
+
+func TestRemoteHostLinkRefusesWhenCloudIsDisabledWithoutContactingWorkOS(t *testing.T) {
+	f := &linkFixture{cloudDisabled: true}
+	_, err := f.run(t, Deps{}, "--label", "build-vm")
+	if err == nil || !strings.Contains(err.Error(), "Delegient Cloud is not available") {
+		t.Fatalf("err = %v, want clear unavailable-cloud error", err)
+	}
+	if f.workOSCalls != 0 {
+		t.Fatalf("WorkOS calls = %d, want none when Cloud is disabled", f.workOSCalls)
+	}
+}
+
+func TestRemoteHostCloudBaseRequiresEnabledCloudAndURL(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		enabled bool
+		url     string
+		want    string
+		wantErr bool
+	}{
+		{name: "disabled despite URL", url: "https://cloud.example", wantErr: true},
+		{name: "enabled without URL", enabled: true, wantErr: true},
+		{name: "enabled with URL", enabled: true, url: " https://cloud.example/ ", want: "https://cloud.example"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got, err := remoteHostCloudBase(tc.enabled, tc.url)
+			if (err != nil) != tc.wantErr {
+				t.Fatalf("remoteHostCloudBase() error = %v, wantErr %v", err, tc.wantErr)
+			}
+			if tc.wantErr && !strings.Contains(err.Error(), "Delegient Cloud is not available") {
+				t.Fatalf("error = %q, want clear unavailable-cloud message", err)
+			}
+			if got != tc.want {
+				t.Fatalf("remoteHostCloudBase() = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }
 

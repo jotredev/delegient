@@ -1,6 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const openedBy = vi.hoisted(() => vi.fn());
+vi.mock("./cloud/flag", () => ({
+	CLOUD_ENABLED: true, CLOUD_SIGN_IN_ENABLED: true,
+	CLOUD_API_BASE_URL_CONFIGURED: "https://cloud.example.test",
+	CLOUD_CLIENT_ID: "client_test", CLOUD_REDIRECT_URI: "https://cloud.example.test/app/auth/return",
+	CLOUD_ARTIFACT_VIEWER_ORIGIN: "https://viewer.example.test",
+}));
 vi.mock("./telemetry/uiUsageRegistry", async (importOriginal) => ({ ...(await importOriginal<object>()), reportOpenedBy: openedBy }));
 
 import { redirectSystemPath } from "./auth-callback-intent";
@@ -58,7 +64,7 @@ describe("redirectSystemPath", () => {
 
 describe("shared artifact intent", () => {
 	it("preserves the published link on cold and warm launches", () => {
-		const viewer = "https://orchestrator.inc/artifact/abcdefghijklmnopqrstuvwxyz";
+		const viewer = "https://viewer.example.test/artifact/abcdefghijklmnopqrstuvwxyz";
 		for (const initial of [true, false]) {
 			expect(redirectSystemPath({ path: `ao-app://shared-artifact?url=${encodeURIComponent(viewer)}`, initial }))
 				.toBe(`/shared-artifact?url=${encodeURIComponent(viewer)}`);

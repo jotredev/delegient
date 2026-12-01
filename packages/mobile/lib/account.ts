@@ -1,13 +1,13 @@
 import * as Crypto from "expo-crypto";
 import * as SecureStore from "expo-secure-store";
 import * as WebBrowser from "expo-web-browser";
+import { CLOUD_CLIENT_ID, CLOUD_ENABLED, CLOUD_REDIRECT_URI, CLOUD_SIGN_IN_ENABLED } from "./cloud/flag";
 
-// The production AuthKit client (auth.orchestrator.inc), the same one desktop
-// release builds get from the VITE_WORKOS_CLIENT_ID repository variable, so a
-// phone signs in to the same AO account as the desktop. The HTTPS callback
-// returns to ao-app://callback; mobile registers that scheme as well.
-const CLIENT_ID = "client_01KZ3VRKTDKBZ3JA8AMKTF6W2X";
-const REDIRECT_URI = "https://api.aoagents.dev/app/auth/return";
+// The AuthKit client and the HTTPS page that returns to ao-app://callback come
+// from the build (EXPO_PUBLIC_DELEGIENT_CLOUD_CLIENT_ID / _REDIRECT_URI); with
+// Cloud off there is no account, no sign-in and no request to the provider.
+const CLIENT_ID = CLOUD_CLIENT_ID;
+const REDIRECT_URI = CLOUD_REDIRECT_URI;
 const APP_CALLBACK = "ao-app://callback";
 const AUTH_URL = "https://api.workos.com/user_management/authorize";
 const TOKEN_URL = "https://api.workos.com/user_management/authenticate";
@@ -55,6 +55,7 @@ function randomHex(): string {
 }
 
 async function authenticate(body: Record<string, string>): Promise<TokenResponse> {
+	if (!CLOUD_SIGN_IN_ENABLED) throw new Error("Delegient Cloud is off.");
 	const response = await fetch(TOKEN_URL, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
@@ -90,6 +91,7 @@ async function rememberPreviousAccount(raw: string | null, nextId?: string): Pro
 // refuse its refresh token: any other failure would leave it looking signed in
 // while every sync fails.
 async function readSession(): Promise<StoredAccount | null> {
+	if (!CLOUD_ENABLED) return null;
 	const raw = await SecureStore.getItemAsync(STORE_KEY);
 	if (!raw) return null;
 	if (otherClientSession(raw)) {
@@ -135,6 +137,7 @@ export async function loadAccount(): Promise<Account | null> {
 
 /** The account a retired session from another AuthKit client belonged to. */
 export async function loadPreviousAccount(): Promise<Account | null> {
+	if (!CLOUD_ENABLED) return null;
 	const raw = await SecureStore.getItemAsync(PREVIOUS_KEY);
 	if (!raw) return null;
 	try {
@@ -153,6 +156,7 @@ export function clearPreviousAccount(id: string): Promise<void> {
 }
 
 export async function signInToAccount(): Promise<Account | null> {
+	if (!CLOUD_SIGN_IN_ENABLED) throw new Error("Delegient Cloud is off.");
 	const generation = ++accountGeneration;
 	refreshing = null;
 	const verifier = randomHex();

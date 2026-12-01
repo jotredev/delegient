@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { useUiStore } from "../stores/ui-store";
 import { appShortcutBus } from "../test/app-shortcut-bus";
 import type { ProjectSettingsSaveState } from "./ProjectSettingsForm";
@@ -118,9 +119,9 @@ vi.mock("./ProjectScriptsSettings", () => ({
 // The dialog reads the cloud gate to decide whether the Cloud nav page exists;
 // mocked so these tests need no QueryClientProvider (same pattern as Sidebar).
 // Cloud is off unless a test turns it on (then the org can share, as for Teams).
-const teamsGate = vi.hoisted(() => ({ cloudEnabled: false, teams: true, myTeamsAsked: [] as boolean[] }));
+const teamsGate = vi.hoisted(() => ({ cloudEnabled: false, buildEnabled: true, teams: true, myTeamsAsked: [] as boolean[] }));
 vi.mock("../hooks/useCloudGate", () => ({
-	useCloudGate: () => ({ cloudEnabled: teamsGate.cloudEnabled, localEnabled: true }),
+	useCloudGate: () => ({ cloudEnabled: teamsGate.buildEnabled && teamsGate.cloudEnabled, localEnabled: true }),
 }));
 
 // The dialog reads the org's offering to gate the Coder and Upgrade pages.
@@ -153,6 +154,7 @@ describe("SettingsDialog", () => {
 		cloudProjectsState.refetch.mockReset();
 		localWorkspacesState.ids = [];
 		teamsGate.cloudEnabled = false;
+		teamsGate.buildEnabled = true;
 		teamsGate.teams = true;
 		teamsGate.myTeamsAsked = [];
 	});
@@ -174,6 +176,16 @@ describe("SettingsDialog", () => {
 		const nav = await screen.findByRole("navigation", { name: "Settings sections" });
 		expect(within(nav).queryByRole("button", { name: "Teams" })).toBeNull();
 		expect(teamsGate.myTeamsAsked.length).toBeGreaterThan(0);
+		expect(teamsGate.myTeamsAsked).not.toContain(true);
+	});
+
+	it("hides Cloud settings when the Cloud build flag is off", async () => {
+		teamsGate.cloudEnabled = true;
+		teamsGate.buildEnabled = false;
+		useUiStore.getState().openGlobalSettings();
+		renderSettingsDialog();
+		const nav = await screen.findByRole("navigation", { name: "Settings sections" });
+		expect(within(nav).queryByRole("button", { name: "Teams" })).toBeNull();
 		expect(teamsGate.myTeamsAsked).not.toContain(true);
 	});
 

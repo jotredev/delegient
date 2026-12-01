@@ -2,8 +2,14 @@ import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const state = vi.hoisted(() => ({
-	params: { url: "https://orchestrator.inc/artifact/shared-report" } as { url: string | string[] },
+	params: { url: "https://viewer.example.test/artifact/shared-report" } as { url: string | string[] },
 	router: { canGoBack: () => false, back: vi.fn(), replace: vi.fn() },
+}));
+vi.mock("./cloud/flag", () => ({
+	CLOUD_ENABLED: true, CLOUD_SIGN_IN_ENABLED: true,
+	CLOUD_API_BASE_URL_CONFIGURED: "https://cloud.example.test",
+	CLOUD_CLIENT_ID: "client_test", CLOUD_REDIRECT_URI: "https://cloud.example.test/app/auth/return",
+	CLOUD_ARTIFACT_VIEWER_ORIGIN: "https://viewer.example.test",
 }));
 vi.mock("react-native", () => ({ Platform: { OS: "ios" }, View: "View", StyleSheet: { create: (value: unknown) => value } }));
 vi.mock("expo-router", () => ({
@@ -20,7 +26,7 @@ let screen: ReactTestRenderer;
 const nodes = (name: string) => screen.root.findAll((node) => (node.type as unknown) === name);
 beforeEach(() => {
 	vi.clearAllMocks();
-	state.params = { url: "https://orchestrator.inc/artifact/shared-report" };
+	state.params = { url: "https://viewer.example.test/artifact/shared-report" };
 });
 afterEach(() => { if (screen) act(() => screen.unmount()); });
 describe("shared artifact screen", () => {
@@ -48,7 +54,7 @@ describe("shared artifact screen", () => {
 		act(() => { screen = create(<SharedArtifactScreen />); });
 		act(() => nodes("WebView")[0].props.onError());
 		expect(nodes("EmptyState")).toHaveLength(1);
-		state.params.url = "https://orchestrator.inc/artifact/another-report";
+		state.params.url = "https://viewer.example.test/artifact/another-report";
 		act(() => screen.update(<SharedArtifactScreen />));
 		expect(nodes("WebView")[0].props.source.uri).toBe(`${state.params.url}?inApp=1`);
 	});

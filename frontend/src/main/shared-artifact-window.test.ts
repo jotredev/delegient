@@ -1,5 +1,12 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+// These tests are about Cloud being on: the build switch, a control plane and a
+// viewer origin are named explicitly, before the module reads them.
+vi.hoisted(() => {
+	process.env.DELEGIENT_CLOUD_BUILD = "on";
+	process.env.DELEGIENT_CLOUD_BUILD_CONTROL_PLANE_URL = "https://cloud.example.test";
+	process.env.DELEGIENT_ARTIFACT_VIEWER_ORIGIN = "https://orchestrator.inc";
+});
 const state = vi.hoisted(() => ({
 	options: [] as Record<string, unknown>[],
 	events: new Map<string, (...args: any[]) => void>(),
@@ -103,5 +110,23 @@ describe("isolated shared artifact window", () => {
 		const staging = ["https://orchestrator.inc", "https://staging.orchestrator.inc"];
 		expect(sharedArtifactNavigation("https://staging.orchestrator.inc/artifact/x", "https://staging.orchestrator.inc/artifact/y", false, staging)).toBe("allow");
 		expect(sharedArtifactNavigation("https://orchestrator.inc/artifact/x", "https://staging.orchestrator.inc/artifact/y", false)).toBe("external");
+	});
+});
+
+describe("with Delegient Cloud off", () => {
+	it("opens no shared artifact, whatever viewer is configured", async () => {
+		const previous = process.env.DELEGIENT_CLOUD_BUILD;
+		process.env.DELEGIENT_CLOUD_BUILD = "off";
+		vi.resetModules();
+		try {
+			const off = await import("./shared-artifact-window");
+			expect(off.SHARED_ARTIFACT_VIEWER_ORIGINS).toEqual([]);
+			state.options = [];
+			off.openSharedArtifact(viewer);
+			expect(state.options).toEqual([]);
+			expect(state.loadURL).not.toHaveBeenCalled();
+		} finally {
+			process.env.DELEGIENT_CLOUD_BUILD = previous;
+		}
 	});
 });
