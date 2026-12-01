@@ -65,6 +65,16 @@ beforeEach(() => {
 	updateRetentionMock.mockReset();
 });
 
+describe("color theme", () => {
+	it("has no color style control, only the light/dark choice", () => {
+		settingsMock.mockReturnValue(settings({}));
+		renderSection();
+		expect(screen.queryByRole("button", { name: "Color theme" })).toBeNull();
+		expect(screen.queryByText("Color theme")).toBeNull();
+		expect(screen.getByRole("button", { name: "Theme" })).toBeInTheDocument();
+	});
+});
+
 describe("archived session retention", () => {
 	it("saves the chosen number of days", async () => {
 		settingsMock.mockReturnValue(settings({ sessionRetentionDays: 0 }));

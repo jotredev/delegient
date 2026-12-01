@@ -1,5 +1,4 @@
-import { DEFAULT_THEME_STYLE, isThemeStyle, type ThemeStyle } from "./theme-palettes";
-import { installThemeStylesheet } from "./theme-tokens";
+import { DEFAULT_THEME_STYLE, type ThemeStyle } from "./theme-palettes";
 
 export type Theme = "light" | "dark";
 export type ThemePreference = Theme | "system";
@@ -34,13 +33,8 @@ export function resolveTheme(preference: ThemePreference = readStoredThemePrefer
 	return preference;
 }
 
+/** Desktop ships one color style, Delegient; a style saved by an older build is ignored. */
 export function readStoredThemeStyle(): ThemeStyle {
-	try {
-		const stored = getLocalStorage()?.getItem(themeStyleStorageKey);
-		if (isThemeStyle(stored)) return stored;
-	} catch {
-		// ignore
-	}
 	return DEFAULT_THEME_STYLE;
 }
 
@@ -50,66 +44,29 @@ export function applyDocumentTheme(theme: Theme): void {
 	document.documentElement.style.colorScheme = theme;
 }
 
-export function applyDocumentThemeStyle(style: ThemeStyle): void {
+/** Desktop has no color styles to apply: the document always shows Delegient. */
+export function applyDocumentThemeStyle(_style: ThemeStyle): void {
 	if (typeof document === "undefined") return;
-	if (style === DEFAULT_THEME_STYLE) {
-		delete document.documentElement.dataset.styleTheme;
-	} else {
-		installThemeStylesheet();
-		document.documentElement.dataset.styleTheme = style;
-	}
+	delete document.documentElement.dataset.styleTheme;
 }
 
-/** True when the document already shows `style`, e.g. because it is being previewed. */
+/** True when the document already shows `style`: only Delegient exists. */
 export function isDocumentThemeStyle(style: ThemeStyle): boolean {
-	if (typeof document === "undefined") return false;
-	return (document.documentElement.dataset.styleTheme ?? DEFAULT_THEME_STYLE) === style;
+	return style === DEFAULT_THEME_STYLE;
 }
 
-let previewing = false;
-const previewEndListeners = new Set<() => void>();
-
-/** True while the theme menu shows a preview (`previewDocumentThemeStyle`). */
+/** Previews are gone with the color styles; always false. */
 export function isThemeStylePreviewActive(): boolean {
-	return previewing;
+	return false;
 }
 
-/** Calls `listener` once, when the active preview ends and the saved theme is back. */
-export function onThemeStylePreviewEnd(listener: () => void): () => void {
-	previewEndListeners.add(listener);
-	return () => {
-		previewEndListeners.delete(listener);
-	};
+/** Previews never run, so the listener never fires. */
+export function onThemeStylePreviewEnd(_listener: () => void): () => void {
+	return () => undefined;
 }
 
-/**
- * Show `style` while the user browses the theme menu; `null` ends the preview
- * and restores `saved`. Skips the View Transition: its snapshot freezes the
- * page (hover states included) on every swap. Transitions are held off for the
- * whole preview instead, so nothing tweens between palettes, and released two
- * frames after it ends so the restored palette paints without tweening.
- */
-export function previewDocumentThemeStyle(style: ThemeStyle | null, saved: ThemeStyle): void {
-	if (typeof document === "undefined") return;
-	const root = document.documentElement;
-	if (style !== null) {
-		previewing = true;
-		root.dataset.themeTransition = "active";
-		applyDocumentThemeStyle(style);
-		return;
-	}
-	if (!previewing) return;
-	previewing = false;
-	applyDocumentThemeStyle(saved);
-	const listeners = [...previewEndListeners];
-	previewEndListeners.clear();
-	for (const listener of listeners) listener();
-	requestAnimationFrame(() =>
-		requestAnimationFrame(() => {
-			if (!previewing) delete root.dataset.themeTransition;
-		}),
-	);
-}
+/** No-op: there is no other color style to preview. */
+export function previewDocumentThemeStyle(_style: ThemeStyle | null, _saved: ThemeStyle): void {}
 
 /**
  * Apply a theme DOM update under a View Transition so per-element
@@ -183,7 +140,7 @@ function runTranslucentThemeTransition(update: () => void, onReveal?: () => void
 	void transition.finished.finally(() =>
 		requestAnimationFrame(() =>
 			requestAnimationFrame(() => {
-				if (!previewing) delete root.dataset.themeTransition;
+				delete root.dataset.themeTransition;
 			}),
 		),
 	);

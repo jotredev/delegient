@@ -818,45 +818,20 @@ describe("XtermTerminal", () => {
 		}
 	});
 
-	it("updates the live terminal palette when the named color theme changes", () => {
+	const terminalBackgroundStyle = () => {
 		const style = document.createElement("style");
-		style.textContent = `
-			:root {
-				--color-bg-terminal-opaque: #101317;
-				--color-text-terminal: #d7d7d2;
-				--color-working: #60a5fa;
-			}
-		`;
+		style.textContent = ":root { --color-bg-terminal-opaque: #0d1117; }";
 		document.head.appendChild(style);
-		delete document.documentElement.dataset.styleTheme;
-		useUiStore.setState({ themeStyle: "orchestrate" });
-
-		try {
-			render(<XtermTerminal theme="dark" />);
-			expect(state.lastTerminal!.options.theme).toMatchObject({ background: "#101317" });
-
-			act(() => useUiStore.getState().setThemeStyle("github"));
-
-			// Named palettes come from the injected theme catalog stylesheet.
-			expect(state.lastTerminal!.options.theme).toMatchObject({
-				background: "#0d1117",
-				cursor: "#4493f8",
-				foreground: "#e6edf3",
-				red: "#f85149",
-			});
-		} finally {
-			style.remove();
-			delete document.documentElement.dataset.styleTheme;
-			act(() => useUiStore.setState({ themeStyle: "orchestrate" }));
-		}
-	});
+		return style;
+	};
 
 	it.each(["dark", "light"] as const)("toggles transparency on a retained %s terminal", (theme) => {
 		setNavigatorPlatform("MacIntel");
-		useUiStore.setState({ windowTranslucency: true, themeStyle: "github" });
+		useUiStore.setState({ windowTranslucency: true });
+		const style = terminalBackgroundStyle();
 		const view = render(<XtermTerminal theme={theme} />);
 		const terminal = state.lastTerminal!;
-		const background = theme === "dark" ? "#0d1117" : "#ffffff";
+		const background = "#0d1117";
 		try {
 			expect(terminal.options.allowTransparency).toBe(true);
 			expect(terminal.options.theme).toMatchObject({
@@ -869,26 +844,27 @@ describe("XtermTerminal", () => {
 			expect(terminal.options.theme).toMatchObject({ background });
 			act(() => useUiStore.getState().setWindowTranslucency(true));
 			expect(terminal.options.theme).toMatchObject({ background: "#00000000" });
-			act(() => useUiStore.getState().setThemeStyle("orchestrate"));
-			expect(terminal.options.theme).toMatchObject({ background: "#00000000" });
 			expect(state.lastTerminal).toBe(terminal);
 			expect(terminal.dispose).not.toHaveBeenCalled();
 			expect(terminal.clear).not.toHaveBeenCalled();
 		} finally {
 			view.unmount();
-			act(() => useUiStore.setState({ windowTranslucency: false, themeStyle: "orchestrate" }));
+			style.remove();
+			act(() => useUiStore.setState({ windowTranslucency: false }));
 		}
 	});
 
 	it("keeps terminals opaque outside macOS even with a saved transparency preference", () => {
-		useUiStore.setState({ windowTranslucency: true, themeStyle: "github" });
+		useUiStore.setState({ windowTranslucency: true });
+		const style = terminalBackgroundStyle();
 		const view = render(<XtermTerminal theme="dark" />);
 		try {
 			expect(state.lastTerminal!.options.allowTransparency).toBe(false);
 			expect(state.lastTerminal!.options.theme).toMatchObject({ background: "#0d1117" });
 		} finally {
 			view.unmount();
-			act(() => useUiStore.setState({ windowTranslucency: false, themeStyle: "orchestrate" }));
+			style.remove();
+			act(() => useUiStore.setState({ windowTranslucency: false }));
 		}
 	});
 

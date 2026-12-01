@@ -1,8 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { previewDocumentThemeStyle, type ThemePreference, type ThemeStyle } from "../../lib/theme";
-import { THEMES, getThemeDefinition } from "../../lib/theme-palettes";
+import type { ThemePreference } from "../../lib/theme";
 import type { AppLocale } from "../../i18n";
 import { useLocaleStore } from "../../stores/locale-store";
 import { useSoundNotificationsStore } from "../../stores/sound-notifications-store";
@@ -21,7 +20,6 @@ import { DefaultCloudSandboxSection } from "./DefaultCloudSandboxRow";
 import { SettingsOptionMenu, type SettingsOption } from "./SettingsOptionMenu";
 import { SettingsInlineInput, SettingsRow } from "./SettingsRow";
 import { SettingsSection } from "./SettingsSection";
-import { ThemePaletteSwatch } from "./ThemePaletteSwatch";
 import { Switch } from "../ui/switch";
 import { cn } from "../../lib/utils";
 import { IS_DEV } from "../../lib/is-dev";
@@ -354,8 +352,6 @@ function TerminalShellRows() {
 	);
 }
 
-const COLOR_THEME_OPTIONS = THEMES.map(({ id, label }) => ({ value: id, label })) satisfies SettingsOption<ThemeStyle>[];
-
 export function GeneralSettingsSection({
 	titleHidden,
 }: {
@@ -364,9 +360,6 @@ export function GeneralSettingsSection({
 	const { t } = useTranslation();
 	const themePreference = useUiStore((state) => state.themePreference);
 	const setThemePreference = useUiStore((state) => state.setThemePreference);
-	const themeStyle = useUiStore((state) => state.themeStyle);
-	const setThemeStyle = useUiStore((state) => state.setThemeStyle);
-	const resolvedTheme = useUiStore((state) => state.resolvedTheme);
 	const locale = useLocaleStore((state) => state.locale);
 	const setLocale = useLocaleStore((state) => state.setLocale);
 	const localeSaving = useLocaleStore((state) => state.saving);
@@ -398,15 +391,6 @@ export function GeneralSettingsSection({
 		{ value: "mod-enter", label: t("settings.chatSendKey.modEnter") },
 	] satisfies SettingsOption<ChatSendKeyMode>[];
 
-	// Trigger and menu rows share one layout: name, then the palette on the right.
-	const renderColorTheme = (option: SettingsOption<ThemeStyle> | undefined, compact = false) =>
-		option ? (
-			<>
-				<span className="min-w-0 flex-1 truncate">{option.label}</span>
-				<ThemePaletteSwatch palette={getThemeDefinition(option.value)[resolvedTheme]} compact={compact} />
-			</>
-		) : null;
-
 	const themeOptions = [
 		{ value: "light", label: t("settings.theme.light") },
 		{ value: "dark", label: t("settings.theme.dark") },
@@ -431,24 +415,12 @@ export function GeneralSettingsSection({
 			{/* Appearance */}
 			<SettingsSection title={t("settings.appearance")} titleHidden={titleHidden} grouped>
 				<SettingsRow label={t("settings.theme")}>
-					<div className="flex items-center gap-1.5">
-						<SettingsOptionMenu
-							aria-label={t("settings.colorTheme")}
-							value={themeStyle}
-							options={COLOR_THEME_OPTIONS}
-							onChange={setThemeStyle}
-							onHighlight={(previewed) => previewDocumentThemeStyle(previewed, useUiStore.getState().themeStyle)}
-							menuClassName="min-w-60"
-							renderTrigger={(selected) => renderColorTheme(selected, true)}
-							renderMenuItem={(option) => renderColorTheme(option)}
-						/>
-						<SettingsOptionMenu
-							aria-label={t("settings.theme")}
-							value={themePreference}
-							options={themeOptions}
-							onChange={setThemePreference}
-						/>
-					</div>
+					<SettingsOptionMenu
+						aria-label={t("settings.theme")}
+						value={themePreference}
+						options={themeOptions}
+						onChange={setThemePreference}
+					/>
 				</SettingsRow>
 				{isMacPlatform() && <WindowTranslucencyRow />}
 				<SettingsRow label={t("settings.projectAvatars")} description={t("settings.projectAvatars.description")}>

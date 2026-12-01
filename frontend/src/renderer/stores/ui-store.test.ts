@@ -1,7 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FINISHED_TASK_TABS_KEPT, failedTaskKey, rememberedFileDisplayMode, sidebarIsVisible, sidebarOccupiesLayout, useUiStore } from "./ui-store";
 import { sessionUiKey } from "../lib/hosts";
-import { previewDocumentThemeStyle } from "../lib/theme";
 import { aoBridge } from "../lib/bridge";
 
 describe("sidebar visibility", () => {
@@ -195,36 +194,6 @@ describe("theme preference", () => {
 
 		expect(set).toHaveBeenCalledWith("dark");
 		expect(useUiStore.getState().themePreference).toBe("dark");
-	});
-});
-
-describe("color theme selection", () => {
-	beforeEach(() => {
-		window.localStorage.clear();
-		useUiStore.setState({ themeStyle: "orchestrate" });
-		delete document.documentElement.dataset.styleTheme;
-	});
-
-	it("persists a previewed theme without a View Transition", () => {
-		const startViewTransition = vi.fn();
-		Object.defineProperty(document, "startViewTransition", {
-			configurable: true,
-			writable: true,
-			value: startViewTransition,
-		});
-		try {
-			previewDocumentThemeStyle("nord", "orchestrate");
-			useUiStore.getState().setThemeStyle("nord");
-			previewDocumentThemeStyle(null, useUiStore.getState().themeStyle);
-
-			expect(startViewTransition).not.toHaveBeenCalled();
-			expect(useUiStore.getState().themeStyle).toBe("nord");
-			expect(window.localStorage.getItem("ao.theme-style")).toBe("nord");
-			expect(document.documentElement.dataset.styleTheme).toBe("nord");
-		} finally {
-			Reflect.deleteProperty(document, "startViewTransition");
-			delete document.documentElement.dataset.styleTheme;
-		}
 	});
 });
 
