@@ -55,7 +55,7 @@ function DialogContent({
 			<DialogPrimitive.Content
 				data-slot="dialog-content"
 				className={cn(
-					"fixed left-[50%] top-[50%] z-50 w-full max-w-lg translate-x-[-50%] translate-y-[-50%] flex flex-col gap-4 bg-overlay shadow-(--shadow-popover) data-[state=open]:animate-modal-in data-[state=closed]:animate-modal-out motion-reduce:animate-none border border-(--color-border-overlay) p-4 sm:rounded-lg",
+					"fixed left-[50%] top-[50%] z-50 w-full max-w-lg translate-x-[-50%] translate-y-[-50%] flex flex-col gap-4 bg-(--flyout) data-[state=open]:animate-modal-in data-[state=closed]:animate-modal-out motion-reduce:animate-none rounded-(--radius-panel) p-5",
 					className,
 				)}
 				{...props}
@@ -118,15 +118,15 @@ export {
 // spacing, and typography. Every value resolves to a
 // design token; no raw pixel values here.
 export const settingsDialogSurfaceClass =
-	"flex max-h-[min(var(--size-settings-dialog-max-h),calc(100svh-var(--space-8)))] w-[min(var(--size-settings-dialog),calc(100vw-var(--space-8)))] max-w-none flex-col gap-0 overflow-hidden rounded-(--radius-settings-dialog-lg) border border-[var(--color-border-settings-dialog)] bg-overlay p-0 text-settings-label shadow-[var(--shadow-settings-dialog)]";
+	"flex max-h-[min(var(--size-settings-dialog-max-h),calc(100svh-var(--space-8)))] w-[min(var(--size-settings-dialog),calc(100vw-var(--space-8)))] max-w-none flex-col gap-0 overflow-hidden rounded-(--radius-panel) bg-(--flyout) p-0 text-settings-label";
 
 export const settingsDialogContentClass = `z-overlay ${settingsDialogSurfaceClass}`;
 
 export const settingsDialogHeaderClass =
-	"flex shrink-0 flex-col gap-1 border-b border-(--color-border-settings-dialog-header) p-(--size-modal-padding)";
+	"flex shrink-0 flex-col gap-1 p-(--size-modal-padding)";
 
 export const settingsDialogBodyClass =
 	"flex min-h-0 flex-col gap-4 overflow-y-auto p-(--size-modal-padding) settings-thin-scrollbar";
 
 export const settingsDialogFooterClass =
-	"flex shrink-0 flex-wrap items-center justify-end gap-3 border-t border-[var(--color-border-settings-dialog-header)] p-(--size-modal-padding)";
+	"flex shrink-0 flex-wrap items-center justify-end gap-3 p-(--size-modal-padding)";
