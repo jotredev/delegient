@@ -70,7 +70,7 @@ export function CatalogProviderPicker({ providers, value, onChange, disabled, la
 			onChange={(event) => setQuery(event.target.value)}
 			onKeyDown={onKeyDown}
 		/>
-		<div ref={listRef} id={listId} role="listbox" aria-labelledby={labelledBy} className="relative max-h-48 overflow-y-auto overscroll-contain rounded-lg border border-border py-1">
+		<div ref={listRef} id={listId} role="listbox" aria-labelledby={labelledBy} className="relative max-h-48 overflow-y-auto overscroll-contain rounded-(--radius-group) bg-(--group) py-1">
 			{visible.map((provider, index) => {
 				const selected = provider.id === value;
 				return <div
@@ -112,7 +112,7 @@ export function CatalogProviderPickerSkeleton({ label }: { label: string }) {
 	return <div className="space-y-1.5" aria-busy="true">
 		<span role="status" className="sr-only">{label}</span>
 		<Skeleton className="h-control-form w-full bg-input/50" />
-		<div className="space-y-1 rounded-lg border border-border p-2" aria-hidden="true">
+		<div className="space-y-1 rounded-(--radius-group) bg-(--group) p-2" aria-hidden="true">
 			{["w-2/5", "w-1/3", "w-1/2", "w-1/4", "w-2/5"].map((width, index) => <div key={index} className="flex h-6 items-center justify-between gap-3 px-1">
 				<Skeleton className={`h-3 ${width}`} />
 				<Skeleton className="h-3 w-14" />

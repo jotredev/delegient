@@ -1164,22 +1164,31 @@ html[data-theme="light"] .browser-popout-overlay--mac-windowed .workspace-topbar
 /* One card per settings section, like RapidAuth's DetailsBlock: no outline,
  * one quiet tone step off the panel, a 14px radius. Faint hairlines between
  * the items stop at the row text inset instead of running edge to edge. */
-.settings-grouped-rows {
-	overflow: hidden;
-	border-radius: var(--radius-group);
-	background-color: var(--group);
-	padding-block: var(--space-1);
+/* Layered so a caller's utilities win: a scrolling group (`overflow-y-auto`,
+ * the harness models list) must not be clipped by `overflow: hidden`. */
+@layer components {
+	.settings-grouped-rows {
+		overflow: hidden;
+		border-radius: var(--radius-group);
+		background-color: var(--group);
+		padding-block: var(--space-1);
+	}
 }
 
-.settings-grouped-rows > * + * {
+/* `group-divide` gives the same inset hairlines to any list of rows without
+ * the group surface (a list nested in a group, a list on its own panel).
+ * `--group-row-inset` matches the hairline to rows with another inset. */
+.settings-grouped-rows > * + *,
+.group-divide > * + * {
 	position: relative;
 }
 
-.settings-grouped-rows > * + *::before {
+.settings-grouped-rows > * + *::before,
+.group-divide > * + *::before {
 	content: "";
 	position: absolute;
 	top: 0;
-	inset-inline: var(--settings-row-inset);
+	inset-inline: var(--group-row-inset, var(--settings-row-inset));
 	height: 1px;
 	background-color: color-mix(in srgb, var(--border) 50%, transparent);
 	pointer-events: none;

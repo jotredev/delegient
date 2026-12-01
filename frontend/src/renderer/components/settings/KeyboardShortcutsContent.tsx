@@ -420,8 +420,8 @@ export function KeyboardShortcutsContent({
 					const shortcuts = filteredShortcuts.filter((shortcut) => shortcut.category === category);
 					if (!shortcuts.length) return null;
 					return <section className="flex min-w-0 shrink-0 flex-col" key={category} aria-labelledby={`${contentId}-${category}`}>
-						<h3 className="border-b border-border bg-(--color-bg-secondary) px-3 py-2 text-xs font-medium leading-4 text-settings-muted" id={`${contentId}-${category}`}>{shortcutCategoryLabel(category, t)}</h3>
-						<div className="divide-y divide-border">
+						<h3 className="px-(--settings-row-inset) pb-1 pt-3 text-xs font-medium leading-4 text-settings-muted" id={`${contentId}-${category}`}>{shortcutCategoryLabel(category, t)}</h3>
+						<div className="group-divide">
 							{shortcuts.map((shortcut) => {
 								const bindings = effectiveShortcutBindings(shortcut.id, isMac, overrides);
 								const modified = Object.hasOwn(overrides, shortcut.id);

@@ -592,7 +592,7 @@ export function HarnessLoginPanel({ agentId, methods, hostId, providerKeys, prov
 				{methodGroups.length > 1 && <p className="text-xs leading-4 text-settings-muted">{group.title}</p>}
 				{/* Rows run flush to the card's edges with hairlines between them: no second outlined card inside the Account card.
 				    With no group caption above them they start at the card's top edge, not under an empty strip. */}
-				<div className={cn("-mx-3 flex flex-col divide-y divide-border border-y border-border", methodGroups.length === 1 && !remote && "-mt-3 border-t-0")}>
+				<div className={cn("-mx-3 flex flex-col group-divide [--group-row-inset:--spacing(3)]", methodGroups.length === 1 && !remote && "-mt-3")}>
 				{group.items.map((item) => {
 					const key = methodKey(item.id);
 					const label = t(`settings.harness.loginUi.methods.${key}`, { defaultValue: item.label });
@@ -703,7 +703,7 @@ export function HarnessLoginPanel({ agentId, methods, hostId, providerKeys, prov
 			{running && operation?.nativePrompt === "menu" && nativeOptions.length > 0 && <div className="space-y-2 rounded-md bg-(--color-bg-secondary) p-3">
 				<p id={titleId + "-native-options"} className="text-control leading-5 text-settings-label">{t("settings.harness.loginUi.nativeChoose")}</p>
 				{/* One shared list with dividers, like the method list above it. */}
-				<div role="group" aria-labelledby={titleId + "-native-options"} className="flex flex-col divide-y divide-border overflow-hidden rounded-md bg-(--color-bg-primary)">
+				<div role="group" aria-labelledby={titleId + "-native-options"} className="flex flex-col group-divide [--group-row-inset:--spacing(3)] overflow-hidden rounded-(--radius-group) bg-(--color-bg-primary)">
 					{nativeOptions.map((option, index) => <button key={`${index}-${option}`} type="button" disabled={busy} onClick={() => void menuAction(String(index + 1) as MenuAction, option)} className="flex min-h-8 w-full cursor-pointer items-center gap-2 px-3 py-1.5 text-left text-control leading-5 text-settings-label outline-none transition-colors hover:bg-(--color-interactive-hover) focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring disabled:cursor-default disabled:opacity-60">
 						<span className="tabular-nums text-settings-muted">{index + 1}.</span> {option}
 					</button>)}

@@ -971,11 +971,11 @@ export function LocalHarnessContent({ focusAgentId, hostId, search, onDetailChan
 				</div>
 			) : null}
 
-			<div ref={layoutRef} data-harness-detail="" className={cn("relative flex w-full min-w-0 max-w-full min-h-0 flex-1 flex-col overflow-hidden", split && "grid-rows-[minmax(0,1fr)]", split && "grid grid-cols-[minmax(14rem,16rem)_minmax(0,1fr)] items-stretch overflow-clip rounded-xl border border-border bg-(--color-bg-primary)")}>
+			<div ref={layoutRef} data-harness-detail="" className={cn("relative flex w-full min-w-0 max-w-full min-h-0 flex-1 flex-col overflow-hidden", split && "grid-rows-[minmax(0,1fr)]", split && "grid grid-cols-[minmax(14rem,16rem)_minmax(0,1fr)] items-stretch gap-3 overflow-clip")}>
 				{split || !selectedDetails ? (
 					<div className={cn("flex w-full flex-col", split
-						? "relative h-full min-h-0 max-h-full harness-list-scrollbar divide-y divide-border overflow-y-auto overscroll-contain bg-(--color-bg-secondary)"
-						: "relative min-h-0 flex-1 harness-list-scrollbar divide-y divide-border overflow-y-auto overscroll-contain rounded-lg border border-border")}>
+						? "relative h-full min-h-0 max-h-full harness-list-scrollbar group-divide [--group-row-inset:--spacing(3)] overflow-y-auto overscroll-contain rounded-(--radius-group) bg-(--group) p-1"
+						: "relative min-h-0 flex-1 harness-list-scrollbar group-divide [--group-row-inset:--spacing(3)] overflow-y-auto overscroll-contain rounded-(--radius-group) bg-(--group) p-1")}>
 						{rows.map((agentId) => {
 							const details = describe(agentId);
 							const cloudSide = cloudState(agentId);
@@ -991,9 +991,8 @@ export function LocalHarnessContent({ focusAgentId, hostId, search, onDetailChan
 								className={cn(
 									"flex w-full items-center gap-3",
 									split ? "min-h-11 shrink-0 px-3" : "min-h-12 shrink-0 px-3",
-									selected
-										? (split ? "bg-(--color-bg-tertiary) font-medium" : "bg-accent font-medium")
-										: "hover:bg-(--color-interactive-hover)",
+									"rounded-[10px]",
+									selected ? "bg-(--flyout-accent) font-medium" : "hover:bg-(--flyout-accent)",
 								)}
 								data-agent={agentId}
 								onClick={() => openDetail(agentId)}

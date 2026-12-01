@@ -145,8 +145,8 @@ describe("foundation tokens: sidebar rows and settings groups", () => {
 describe("foundation tokens: grouped rows follow RapidAuth's DetailsBlock", () => {
   it("rounds groups at 14px and insets faint separators from the edges", () => {
     expect(dark["--radius-group"]).toBe("14px");
-    expect(stylesCss).toMatch(/\.settings-grouped-rows \{[^}]*border-radius: var\(--radius-group\);/);
-    expect(stylesCss).toMatch(/\.settings-grouped-rows > \* \+ \*::before \{[^}]*inset-inline: var\(--settings-row-inset\);[^}]*background-color: color-mix\(in srgb, var\(--border\) 50%, transparent\);/);
+    expect(stylesCss).toMatch(/@layer components \{\s*\.settings-grouped-rows \{[^}]*border-radius: var\(--radius-group\);/);
+    expect(stylesCss).toMatch(/\.settings-grouped-rows > \* \+ \*::before,\s*\.group-divide > \* \+ \*::before \{[^}]*inset-inline: var\(--group-row-inset, var\(--settings-row-inset\)\);[^}]*background-color: color-mix\(in srgb, var\(--border\) 50%, transparent\);/);
     expect(stylesCss).not.toMatch(/\.settings-grouped-rows > \* \+ \* \{[^}]*border-top: 1px/);
     expect(stylesCss).not.toContain("html[data-new-desktop-ui] .settings-grouped-rows {");
   });

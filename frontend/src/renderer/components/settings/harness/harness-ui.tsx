@@ -34,8 +34,8 @@ export const HARNESS_TABS_CLASS = "shrink-0 h-auto w-full justify-start gap-5 ro
 export const HARNESS_TAB_CLASS = "-mb-px h-9 flex-none rounded-none border-0 border-b-2 border-transparent bg-transparent px-0.5 shadow-none data-[state=active]:border-foreground data-[state=active]:bg-transparent dark:data-[state=active]:border-foreground dark:data-[state=active]:bg-transparent";
 
 // Harness page sections: one bordered, tonal card per section, rows divided by hairlines.
-export const HARNESS_CARD_CLASS = "flex w-full min-w-0 max-w-full flex-col divide-y divide-border overflow-hidden rounded-lg border border-border bg-(--color-bg-secondary)";
-export const HARNESS_CARD_ROW_CLASS = "flex min-h-12 items-center px-3 py-2.5";
+export const HARNESS_CARD_CLASS = "flex w-full min-w-0 max-w-full flex-col settings-grouped-rows";
+export const HARNESS_CARD_ROW_CLASS = "flex min-h-12 items-center px-(--settings-row-inset) py-2.5";
 
 export function HarnessStatusDot({ tone }: { tone: HarnessTone }) {
 	return <span aria-hidden="true" className={cn("size-1.5 shrink-0 rounded-full", tone === "ok" ? "bg-success" : tone === "error" ? "bg-error" : "bg-settings-muted/50")} />;

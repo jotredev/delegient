@@ -202,7 +202,7 @@ export function MobileDevicesSection() {
 			) : (
 				<>
 					{queryError && <div className="settings-row-bar text-caption text-error">{queryError.message}</div>}
-					<div role="list" className="divide-y divide-border">
+					<div role="list" className="group-divide">
 					{sortedDevices.map((device) => {
 						const name = device.kind === "account" ? t("mobile.devices.account") : device.deviceName || t("mobile.devices.unnamed");
 						const icon = device.kind === "account" ? Users : isPhone(device) ? Smartphone : Laptop;
