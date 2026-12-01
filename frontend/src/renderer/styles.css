@@ -1161,17 +1161,28 @@ html[data-theme="light"] .browser-popout-overlay--mac-windowed .workspace-topbar
 	--settings-row-inset: var(--space-4);
 }
 
-/* One card per settings section: no outline, the raised card surface one
- * step off the page groups it. Hairline dividers separate the items. */
+/* One card per settings section, like RapidAuth's DetailsBlock: no outline,
+ * one quiet tone step off the panel, a 14px radius. Faint hairlines between
+ * the items stop at the row text inset instead of running edge to edge. */
 .settings-grouped-rows {
 	overflow: hidden;
-	border-radius: var(--radius-md);
+	border-radius: var(--radius-group);
 	background-color: var(--group);
 	padding-block: var(--space-1);
 }
 
 .settings-grouped-rows > * + * {
-	border-top: 1px solid var(--color-border);
+	position: relative;
+}
+
+.settings-grouped-rows > * + *::before {
+	content: "";
+	position: absolute;
+	top: 0;
+	inset-inline: var(--settings-row-inset);
+	height: 1px;
+	background-color: color-mix(in srgb, var(--border) 50%, transparent);
+	pointer-events: none;
 }
 
 /* Tailwind preflight clears button backgrounds; keep settings rows filled. */
@@ -8391,16 +8402,6 @@ html[data-new-desktop-ui] :is(.settings-option-trigger, .inspector-field-input, 
 
 html[data-new-desktop-ui] .settings-option-trigger:not(.cursor-chat-composer *, .border-0) {
 	line-height: 18px;
-}
-
-/* Settings groups round with the controls they hold, and in dark the
- * dividers between their rows drop to the menu dividers' quieter tint. */
-html[data-new-desktop-ui] .settings-grouped-rows {
-	border-radius: var(--radius-control);
-}
-
-html[data-new-desktop-ui]:not([data-theme="light"]) .settings-grouped-rows > * + * {
-	border-top-color: color-mix(in srgb, var(--color-text-primary) 5%, transparent);
 }
 
 /* Chat blocks (code, tables, tool output, plans, queued and unsent

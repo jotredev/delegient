@@ -297,6 +297,7 @@
 	/* Buttons, inputs and select triggers. */
 	--radius-control: var(--radius-md);
 	--radius-panel: 18px;
+	--radius-group: 14px; /* grouped rows inside a panel (RapidAuth DetailsBlock) */
 	--radius-full: 999px; /* pills, avatars, status dots */
 	--radius-swatch: 2px; /* board lane squares: square-reading, not a dot */
 
