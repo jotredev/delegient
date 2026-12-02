@@ -53,11 +53,14 @@ export function ProjectImportOffer({ projectId, className }: { projectId: string
 	const perAgent = countBy(chats.map((chat) => chat.harness));
 	return (
 		<div className={cn("animate-in fade-in-0 duration-300 motion-reduce:animate-none", className)}>
-			<div className="flex items-center gap-3 rounded-lg border border-border bg-surface py-1.5 pl-3 pr-1.5">
-				<Download aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
-				<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5">
-					<span className="whitespace-nowrap text-sm text-foreground">{t("sessionImport.projectOffer", { count: chats.length })}</span>
-					<span className="flex items-center gap-2 text-xs text-muted-foreground">
+			{/* A quiet card on the group tone, no edge: icon tile, two lines, actions. */}
+			<div className="flex items-center gap-3 rounded-(--radius-group) bg-(--group) p-3">
+				<div aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-(--radius-row) bg-(--card) text-muted-foreground [&_svg]:size-icon-lg">
+					<Download />
+				</div>
+				<div className="flex min-w-0 flex-1 flex-col gap-1">
+					<span className="truncate text-sm font-medium text-foreground">{t("sessionImport.projectOffer", { count: chats.length })}</span>
+					<span className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
 						{[...perAgent].map(([harness, count]) => (
 							<span key={harness} className="flex items-center gap-1 whitespace-nowrap">
 								<AgentAvatar className="size-3.5" decorative provider={harness} />

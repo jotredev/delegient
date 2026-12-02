@@ -361,8 +361,9 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 			{hostId && remoteProjectQuery.isSuccess && !workspace ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("session.notFound")}</p> : null}
 
 			<div className={cn("min-h-0 flex-1 overflow-hidden", hostOffline && workspace && "opacity-75")} data-host-offline={hostOffline && workspace ? "" : undefined}>
-				{projectId && !guest && health.state !== "ok" && (!hostId || connected) ? (
-					<div className="mx-3 my-3 flex items-center gap-3 rounded-md border border-border bg-surface px-3 py-2 text-xs text-muted-foreground">
+				{/* An empty board already leads with Orchestrator, so "none running" is not repeated over it. */}
+				{projectId && !guest && health.state !== "ok" && !(health.state === "missing" && showProjectEmpty) && (!hostId || connected) ? (
+					<div className="mx-3 my-3 flex items-center gap-3 rounded-(--radius-row) bg-(--group) px-3.5 py-2.5 text-sm text-muted-foreground">
 						<AlertTriangle className="size-icon-base shrink-0 text-warning" aria-hidden="true" />
 						<span className="min-w-0 flex-1">{health.message}</span>
 						{health.state === "agent_setting_changed" || health.state === "duplicates" ? (
