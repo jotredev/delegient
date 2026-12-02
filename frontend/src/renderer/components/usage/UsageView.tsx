@@ -24,6 +24,7 @@ import {
 	DropdownMenuRadioItem,
 	DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { UsageLimits } from "./UsageLimits";
 import { UsageSkeleton } from "./UsageSkeleton";
@@ -108,24 +109,27 @@ export function UsageView() {
 		<div className="flex min-h-0 flex-1 flex-col bg-background">
 			<PageTopbar lead={<PageTopbarTitle as="h1" icon={<Gauge className="size-icon-md" aria-hidden="true" />}>{t("usage.title")}</PageTopbarTitle>} />
 			<div className="shrink-0">
-				<div className="mx-auto w-full max-w-6xl px-6 pt-3">
+				<div className="mx-auto w-full max-w-6xl px-6 pt-4">
 					<div className="flex min-h-control-md items-center gap-2">
-						<div role="group" aria-label={t("usage.views")} className="flex min-w-0 items-center gap-1">
-							{views.map((view) => (
-								<Button key={view} type="button" size="sm" variant="ghost" aria-pressed={tab === view} onClick={() => setTab(view)} className={view === "windows" ? "gap-1.5" : undefined}>
-									{t(`usage.view.${view}`)}
-									{view === "windows" ? <Badge className="h-4 px-1.5 text-2xs font-normal">{t("usage.windows.experimental")}</Badge> : null}
-								</Button>
-							))}
-						</div>
-						<div className="ms-auto flex shrink-0 items-center gap-0.5">
+						{/* The app's tabs: the segmented track with the sliding pill. */}
+						<Tabs value={tab} onValueChange={(value) => setTab(value as UsageTab)}>
+							<TabsList aria-label={t("usage.views")}>
+								{views.map((view) => (
+									<TabsTrigger key={view} value={view} className="flex-none px-4">
+										{t(`usage.view.${view}`)}
+										{view === "windows" ? <Badge className="ms-2 h-5 px-1.5 text-xs font-normal">{t("usage.windows.experimental")}</Badge> : null}
+									</TabsTrigger>
+								))}
+							</TabsList>
+						</Tabs>
+						<div className="ms-auto flex shrink-0 items-center gap-1">
 							{tab === "spend" && filterProjects.length > 0 ? (
 								<DropdownMenu>
 									<Tooltip>
 										<TooltipTrigger asChild>
 											<DropdownMenuTrigger asChild>
-												<Button type="button" size="icon-sm" variant="quiet" aria-label={t("usage.filter")} data-active={projectFilter !== ALL_PROJECTS ? "true" : undefined}>
-													<Filter aria-hidden="true" className="size-icon-sm" />
+												<Button type="button" size="icon" variant="quiet" aria-label={t("usage.filter")} data-active={projectFilter !== ALL_PROJECTS ? "true" : undefined}>
+													<Filter aria-hidden="true" className="size-icon-md" />
 												</Button>
 											</DropdownMenuTrigger>
 										</TooltipTrigger>
@@ -141,9 +145,9 @@ export function UsageView() {
 								</DropdownMenu>
 							) : null}
 							{tab === "spend" ? (
-								<div className="flex items-center gap-0.5">
-									<Button type="button" variant="quiet" size="icon-sm" aria-label={t("usage.period.previous")} onClick={() => setOffset((value) => value + 1)}>
-										<ChevronLeft aria-hidden="true" className="size-icon-sm" />
+								<div className="flex items-center gap-1">
+									<Button type="button" variant="quiet" size="icon" aria-label={t("usage.period.previous")} onClick={() => setOffset((value) => value + 1)}>
+										<ChevronLeft aria-hidden="true" className="size-icon-md" />
 									</Button>
 									<SettingsOptionMenu
 										aria-label={t("usage.period")}
@@ -154,7 +158,7 @@ export function UsageView() {
 											setOffset(0);
 										}}
 										menuAlign="end"
-										triggerClassName="h-(--size-control-md)! text-xs!"
+										triggerClassName="h-9! text-sm!"
 										renderTrigger={(selected) => (
 											<span className="min-w-0 truncate">
 												{offset === 0 || !range ? selected?.label : null}
@@ -162,15 +166,15 @@ export function UsageView() {
 											</span>
 										)}
 									/>
-									<Button type="button" variant="quiet" size="icon-sm" aria-label={t("usage.period.next")} disabled={offset === 0} onClick={() => setOffset((value) => Math.max(0, value - 1))}>
-										<ChevronRight aria-hidden="true" className="size-icon-sm" />
+									<Button type="button" variant="quiet" size="icon" aria-label={t("usage.period.next")} disabled={offset === 0} onClick={() => setOffset((value) => Math.max(0, value - 1))}>
+										<ChevronRight aria-hidden="true" className="size-icon-md" />
 									</Button>
 								</div>
 							) : null}
 							<Tooltip>
 								<TooltipTrigger asChild>
-									<Button type="button" variant="quiet" size="icon-sm" aria-label={t("usage.refresh")} disabled={refreshing} onClick={() => void refresh()}>
-										<RefreshCw aria-hidden="true" className={cn("size-icon-sm", refreshing && "animate-spin motion-reduce:animate-none")} />
+									<Button type="button" variant="quiet" size="icon" aria-label={t("usage.refresh")} disabled={refreshing} onClick={() => void refresh()}>
+										<RefreshCw aria-hidden="true" className={cn("size-icon-md", refreshing && "animate-spin motion-reduce:animate-none")} />
 									</Button>
 								</TooltipTrigger>
 								<TooltipContent side="bottom">{t("usage.refresh")}</TooltipContent>
@@ -192,7 +196,7 @@ export function UsageView() {
 			<ScrollArea.Root asChild type="hover" scrollHideDelay={500}>
 				<main className="relative min-h-0 flex-1 overflow-hidden">
 					<ScrollArea.Viewport className="h-full w-full overscroll-contain focus-visible:outline-none">
-						<div className="mx-auto w-full max-w-6xl px-6 pt-5 pb-6">
+						<div className="mx-auto w-full max-w-6xl px-6 pt-6 pb-8">
 							{isWindows ? (
 								limitWindows.data ? (
 									<>
@@ -229,9 +233,13 @@ export function UsageView() {
 							) : report.error ? (
 								failed(report.error)
 							) : (
-								<div className="flex flex-col items-center gap-1 py-16 text-center">
-									<p className="text-control font-medium text-foreground">{t("usage.empty.title")}</p>
-									<p className="max-w-sm text-xs text-muted-foreground">{t("usage.empty.body")}</p>
+								// RapidAuth's Empty, as on the board: icon tile, title, one muted line.
+								<div className="flex flex-col items-center py-20 text-center">
+									<div aria-hidden="true" className="mb-5 grid size-12 place-items-center rounded-(--radius-row) bg-(--group) text-muted-foreground [&_svg]:size-6">
+										<Gauge />
+									</div>
+									<p className="text-lg font-medium tracking-tight text-foreground">{t("usage.empty.title")}</p>
+									<p className="mt-2 max-w-sm text-sm text-balance text-muted-foreground">{t("usage.empty.body")}</p>
 								</div>
 							)}
 						</div>

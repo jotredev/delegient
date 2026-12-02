@@ -47,12 +47,12 @@ describe("UsageView", () => {
 		renderView();
 		const title = screen.getByRole("heading", { name: "Usage", level: 1 });
 		expect(title.closest("header")?.querySelectorAll("button")).toHaveLength(0);
-		const views = screen.getByRole("group", { name: "Usage view" });
-		expect(within(views).getAllByRole("button").map((button) => button.textContent)).toEqual(["Spend", "Limits"]);
-		expect(within(views).getByRole("button", { name: "Spend" })).toHaveAttribute("aria-pressed", "true");
+		const views = screen.getByRole("tablist", { name: "Usage view" });
+		expect(within(views).getAllByRole("tab").map((button) => button.textContent)).toEqual(["Spend", "Limits"]);
+		expect(within(views).getByRole("tab", { name: "Spend" })).toHaveAttribute("aria-selected", "true");
 		expect(screen.getByRole("button", { name: "Filter" })).toBeInTheDocument();
-		await user.click(within(views).getByRole("button", { name: "Limits" }));
-		expect(within(views).getByRole("button", { name: "Limits" })).toHaveAttribute("aria-pressed", "true");
+		await user.click(within(views).getByRole("tab", { name: "Limits" }));
+		expect(within(views).getByRole("tab", { name: "Limits" })).toHaveAttribute("aria-selected", "true");
 		expect(screen.getByText("Limits content")).toBeInTheDocument();
 		// Project and period only apply to spend; refresh stays for every view.
 		expect(screen.queryByRole("button", { name: "Filter" })).not.toBeInTheDocument();
@@ -63,8 +63,8 @@ describe("UsageView", () => {
 	it("offers the experimental windows view only in developer mode", () => {
 		useUiStore.setState({ developerMode: true });
 		renderView();
-		const views = screen.getByRole("group", { name: "Usage view" });
-		expect(within(views).getByRole("button", { name: /Windows/ })).toHaveTextContent("Experimental");
+		const views = screen.getByRole("tablist", { name: "Usage view" });
+		expect(within(views).getByRole("tab", { name: /Windows/ })).toHaveTextContent("Experimental");
 	});
 
 	it("filters spend by project from the Filter menu and clears it from the chip", async () => {
