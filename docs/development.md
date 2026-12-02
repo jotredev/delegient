@@ -176,6 +176,9 @@ npm run dev            # Electron dev mode
 npm run dev:web        # Web-only (no Electron, for quick UI iteration)
 ```
 
+From the repository root, `npm run dev` and `npm run dev:warm` do the same:
+they run the `frontend/` scripts for you.
+
 ### Build
 
 ```bash
