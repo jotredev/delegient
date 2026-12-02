@@ -570,7 +570,7 @@ const SummaryView = memo(function SummaryView({
 					<SessionAccountSummary session={session} hostId={hostId} />
 					<ResumeAgentControl
 						className="w-full"
-						containerClassName="mt-3 border-t border-(--color-border-settings-input) pt-3"
+						containerClassName="mt-4"
 						hostId={hostId}
 						session={session}
 					/>
@@ -594,7 +594,7 @@ const SummaryView = memo(function SummaryView({
 						<>
 							{focusedPR ? (
 								// One card, one PR; with several, pills over it pick which.
-								<div className="flex min-w-0 flex-col rounded-lg border border-(--color-border-settings-input) bg-(--color-bg-settings-input) px-3 py-1" data-testid="pr-card">
+								<div className="flex min-w-0 flex-col rounded-(--radius-row) bg-(--card) px-3.5 py-1.5" data-testid="pr-card">
 									{prSummaries.length > 1 ? (
 										<div className="pt-2 pb-1">
 											<PRPills
@@ -788,7 +788,7 @@ function isExternalRepository(pr: SessionPRReference, repositories: Array<string
 function LinkedPRCard({ external, pr }: { external: boolean; pr: SessionPRReference }) {
 	const { t } = useTranslation();
 	return (
-		<article className="min-w-0 w-full rounded-lg border border-(--color-border-settings-input) bg-(--color-bg-settings-input) px-3 py-2.5">
+		<article className="min-w-0 w-full rounded-(--radius-row) bg-(--card) px-3.5 py-3">
 			<div className="flex min-w-0 items-center justify-between gap-2">
 				<ProductExternalLink className="inline-flex min-w-0 items-center gap-1 font-mono text-xs font-medium text-settings-label underline-offset-2 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60" href={pr.url}>
 					<GitPullRequest className="size-icon-sm shrink-0" aria-hidden="true" />

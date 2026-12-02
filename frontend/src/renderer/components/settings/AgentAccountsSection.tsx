@@ -570,8 +570,8 @@ export function AccountLimits({ account }: { account: AgentAccount }) {
 	if (windows.length === 0 && !extra?.enabled) return null;
 	// One grid for every row, so bars and figures line up. The label keeps its
 	// width; the reset time gives way first, and the bar stays short.
-	return <div className="mt-3 space-y-2 text-xs">
-		{windows.length ? <div className="grid grid-cols-[auto_minmax(0,1fr)_3rem_auto] items-center gap-x-2 gap-y-2">
+	return <div className="mt-3 space-y-2 text-sm">
+		{windows.length ? <div className="grid grid-cols-[auto_minmax(0,1fr)_4rem_auto] items-center gap-x-3 gap-y-2.5">
 			{windows.map((window) => <LimitRow key={window.id} window={window} locale={i18n.language} />)}
 		</div> : null}
 		{extra?.enabled && extra.usedCredits != null && extra.monthlyLimit != null ? <p className="text-muted-foreground tabular-nums">{t("settings.agentAccounts.extraUsage", {
@@ -629,7 +629,7 @@ function LimitRow({ window, locale }: { window: AgentAccountLimitWindow; locale:
 	return <>
 		<p className="whitespace-nowrap text-foreground">{window.label}</p>
 		<p className="min-w-0 truncate text-muted-foreground" title={reset?.full}>{reset ? t("settings.codexAccounts.capacityResets", { value: reset.visible }) : null}</p>
-		<div role="progressbar" aria-label={t("settings.codexAccounts.usedForLimit", { label: window.label, value })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={used} className="h-1.5 w-full overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${fill}`} style={{ width: `${used}%` }} /></div>
+		<div role="progressbar" aria-label={t("settings.codexAccounts.usedForLimit", { label: window.label, value })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={used} className="h-2 w-full overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${fill}`} style={{ width: `${used}%` }} /></div>
 		<p className="whitespace-nowrap text-right tabular-nums text-muted-foreground">{t("settings.codexAccounts.percentUsed", { value })}</p>
 	</>;
 }

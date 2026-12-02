@@ -253,15 +253,15 @@ export function InspectorSection({
 				<button
 					aria-controls={contentId}
 					aria-expanded={open}
-					className={cn(NAV_ROW_HIGHLIGHT_HOST_CLASS, "relative flex w-full select-none items-center rounded-lg p-1.5 text-left text-muted-foreground")}
+					className={cn(NAV_ROW_HIGHLIGHT_HOST_CLASS, "relative flex h-11 w-full select-none items-center rounded-[12px] px-3 text-left text-muted-foreground [&>[data-nav-row-highlight]]:rounded-[12px]")}
 					onClick={() => setOpen((current) => !current)}
 					type="button"
 				>
 					<NavRowHighlight />
-					<span className="relative z-[1] flex w-full min-w-0 items-center justify-between gap-2 text-sm">
+					<span className="relative z-[1] flex w-full min-w-0 items-center justify-between gap-2 text-sm font-medium">
 						<span className="min-w-0 flex-1">{title}</span>
-						{meta ? <span className="shrink-0 pr-1.5 text-xs text-passive">{meta}</span> : null}
-						<ChevronIcon aria-hidden="true" className="size-icon-2xs shrink-0 text-passive" direction={open ? "down" : "right"} />
+						{meta ? <span className="shrink-0 pr-1.5 text-sm font-normal text-passive">{meta}</span> : null}
+						<ChevronIcon aria-hidden="true" className="size-icon-sm shrink-0 text-passive" direction={open ? "down" : "right"} />
 					</span>
 				</button>
 			</div>
@@ -280,7 +280,7 @@ export function InspectorSection({
 						 * `:last-child` makes Chromium restyle the whole document whenever a node is
 						 * added to <body>, which every tooltip and hover card does.
 						 */}
-						<div className="min-w-0 px-3 pt-0.5 pb-3.5 [:last-child>*>&]:pb-0" id={contentId}>
+						<div className="min-w-0 px-3 pt-1 pb-4 [:last-child>*>&]:pb-0" id={contentId}>
 							{surface ? <div className="overflow-hidden bg-settings-row py-1">{children}</div> : children}
 						</div>
 					</motion.div>
@@ -357,7 +357,7 @@ export function SessionInspectorSummaryView({
 			*/}
 			{/* No divider above the first row: sections are set apart by spacing alone. */}
 			{footer ? (
-				<div className="min-w-0 px-3 empty:hidden [&>:first-child]:mt-0 [&>:first-child]:border-t-0 [&>:first-child]:pt-0" data-inspector-footer="">
+				<div className="min-w-0 px-3 pt-3 empty:hidden [&>:first-child]:mt-0 [&>:first-child]:border-t-0" data-inspector-footer="">
 					{footer}
 				</div>
 			) : null}
