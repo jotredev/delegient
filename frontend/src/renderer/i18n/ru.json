@@ -294,6 +294,8 @@
 	"settings.zoom.label": "Масштаб интерфейса",
 	"settings.zoom.hint.mac": "Cmd+= увеличивает, Cmd+− уменьшает, Cmd+0 возвращает 100 %.",
 	"settings.zoom.hint.other": "Ctrl+= увеличивает, Ctrl+− уменьшает, Ctrl+0 возвращает 100 %.",
+	"fileMenu.openInTab": "Открыть в новой вкладке",
+	"fileMenu.openBeside": "Открыть рядом с чатом",
 	"contextMeter.compactNow": "Сжать сейчас",
 	"contextMeter.compacting": "Сжатие…",
 	"contextMeter.compactFailed": "Не удалось сжать историю разговора. Попробуйте ещё раз.",

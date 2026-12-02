@@ -300,6 +300,8 @@
 	"settings.zoom.label": "Arayüz yakınlaştırma",
 	"settings.zoom.hint.mac": "Cmd+= yakınlaştırır, Cmd+− uzaklaştırır, Cmd+0 %100'e döndürür.",
 	"settings.zoom.hint.other": "Ctrl+= yakınlaştırır, Ctrl+− uzaklaştırır, Ctrl+0 %100'e döndürür.",
+	"fileMenu.openInTab": "Yeni sekmede aç",
+	"fileMenu.openBeside": "Sohbetin yanında aç",
 	"contextMeter.compactNow": "Şimdi sıkıştır",
 	"contextMeter.compacting": "Sıkıştırılıyor…",
 	"contextMeter.compactFailed": "Konuşma geçmişi sıkıştırılamadı. Tekrar deneyin.",

@@ -77,6 +77,13 @@ function renderWithSessionLinkHandler(text: string, onSessionLinkOpen: (url: str
 	return renderWithQueries(<ChatLinkProvider onSessionLinkOpen={onSessionLinkOpen}><ChatMarkdown text={text} /></ChatLinkProvider>);
 }
 
+
+/** A file in the chat opens from its menu (FileOpenMenu): click it, then pick "Open in new tab". */
+async function clickFile(element: Element) {
+	await userEvent.click(element);
+	await userEvent.click(await screen.findByRole("menuitem", { name: "Open in new tab" }));
+}
+
 describe("ChatMarkdown", () => {
 	for (const streaming of [false, true]) {
 		it.each(["hello  \nneedle", "hello\\\nneedle", "hello  \n**needle**", "hello  \n\\\nneedle", "hello\nneedle", "😀  \nneedle", "```text\n  hello\n\n  needle\n```"])(`keeps find offsets across hard breaks (streaming=${streaming}): %s`, (source) => {
@@ -95,7 +102,7 @@ describe("ChatMarkdown", () => {
 		const content = <ChatMarkdown text={"Open `src/app.ts:12` or [website](https://example.com)."} />;
 		const view = render(<ChatLinkProvider workspacePaths={paths} onFileOpen={before} onLinkOpen={before}>{content}</ChatLinkProvider>);
 		view.rerender(<ChatLinkProvider workspacePaths={paths} onFileOpen={after} onLinkOpen={after}>{content}</ChatLinkProvider>);
-		await userEvent.click(screen.getByRole("button", { name: "Open src/app.ts in Files" }));
+		await clickFile(screen.getByRole("button", { name: "Open src/app.ts in Files" }));
 		await userEvent.click(screen.getByRole("link", { name: "website" }));
 		expect(before).not.toHaveBeenCalled();
 		expect(after).toHaveBeenCalledWith("src/app.ts", 12);
@@ -222,7 +229,7 @@ describe("ChatMarkdown", () => {
 			onFileOpen,
 		);
 
-		await userEvent.click(screen.getByRole("button", { name: "Open backend/service.go in Files" }));
+		await clickFile(screen.getByRole("button", { name: "Open backend/service.go in Files" }));
 
 		expect(onFileOpen).toHaveBeenCalledWith("backend/service.go", 42);
 		expect(screen.getByText("--resume").closest("button")).toBeNull();
@@ -256,7 +263,7 @@ describe("ChatMarkdown", () => {
 			onFileOpen,
 		);
 
-		await userEvent.click(screen.getByRole("link", { name: "the component" }));
+		await clickFile(screen.getByRole("link", { name: "the component" }));
 
 		// The absolute reference is passed through as written: its tail matching
 		// a workspace file does not make it that file, so the opener asks the daemon.
@@ -286,8 +293,8 @@ describe("ChatMarkdown", () => {
 			onFileOpen,
 		);
 
-		await userEvent.click(screen.getByRole("link", { name: "the readme" }));
-		await userEvent.click(screen.getByRole("button", { name: "Open README.md in Files" }));
+		await clickFile(screen.getByRole("link", { name: "the readme" }));
+		await clickFile(screen.getByRole("button", { name: "Open README.md in Files" }));
 
 		expect(onFileOpen).toHaveBeenNthCalledWith(1, "/other-repo/README.md");
 		expect(onFileOpen).toHaveBeenNthCalledWith(2, "/other-repo/README.md", 3);
@@ -302,7 +309,7 @@ describe("ChatMarkdown", () => {
 			onFileOpen,
 		);
 
-		await userEvent.click(screen.getByRole("link", { name: "the new file" }));
+		await clickFile(screen.getByRole("link", { name: "the new file" }));
 
 		expect(onFileOpen).toHaveBeenCalledWith("src/generated/new-file.ts", 8);
 	});
@@ -434,8 +441,8 @@ describe("ChatMarkdown", () => {
 			<ChatMarkdown text="[source](src/App.tsx) and [new](src/new.ts#L8) and [preview](reports/index.html)" />
 		</ChatLinkProvider>);
 
-		await userEvent.click(screen.getByRole("link", { name: "source" }));
-		await userEvent.click(screen.getByRole("link", { name: "new" }));
+		await clickFile(screen.getByRole("link", { name: "source" }));
+		await clickFile(screen.getByRole("link", { name: "new" }));
 		expect(onFileOpen).toHaveBeenNthCalledWith(1, "src/App.tsx");
 		expect(onFileOpen).toHaveBeenNthCalledWith(2, "src/new.ts", 8);
 		expect(screen.getByText("preview").closest("a")).toBeNull();
@@ -641,7 +648,7 @@ describe("ChatMarkdown", () => {
 		const text = "Open `backend/service.go:42` or [`backend/service.go`](https://example.com/s) now";
 		const { container } = render(<ChatLinkProvider onLinkOpen={vi.fn()} onFileOpen={onFileOpen} workspacePaths={["backend/service.go"]}><ChatMarkdown streaming text={text} /></ChatLinkProvider>);
 		expect(screen.getAllByRole("button", { name: /in Files$/ })).toHaveLength(1);
-		await userEvent.click(screen.getByRole("button", { name: "Open backend/service.go in Files" }));
+		await clickFile(screen.getByRole("button", { name: "Open backend/service.go in Files" }));
 		expect(onFileOpen).toHaveBeenCalledWith("backend/service.go", 42);
 		expect(renderedFindBlocks(container).map((block) => block.text)).toEqual(findBlocks(text, true));
 	});
@@ -777,7 +784,7 @@ describe("ChatMarkdown", () => {
 		</ChatLinkProvider>);
 		const link = screen.getByRole("link", { name: "the guide" });
 		expect(link).toHaveAttribute("href", "/workspace/.delegient/worker/artifacts/worker-1/guide.md");
-		await userEvent.click(link);
+		await clickFile(link);
 		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.delegient/worker/artifacts/worker-1/guide.md");
 	});
 
@@ -821,10 +828,10 @@ describe("ChatMarkdown", () => {
 		renderWithQueries(<ChatLinkProvider sessionId="s1" onLinkOpen={onLinkOpen} onFileOpen={onFileOpen} onSessionLinkOpen={vi.fn()}>
 			<ChatMarkdown text="[report](/workspace/.delegient/worker/artifacts/s1/report.html), [plan](/workspace/.delegient/worker/artifacts/s1/plan.md?raw) and [site](/workspace/repository/site/index.html)" />
 		</ChatLinkProvider>);
-		await userEvent.click(screen.getByRole("link", { name: "report" }));
+		await clickFile(screen.getByRole("link", { name: "report" }));
 		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.delegient/worker/artifacts/s1/report.html");
 		expect(onLinkOpen).not.toHaveBeenCalled();
-		await userEvent.click(screen.getByRole("link", { name: "plan" }));
+		await clickFile(screen.getByRole("link", { name: "plan" }));
 		expect(onFileOpen).toHaveBeenLastCalledWith("/workspace/.delegient/worker/artifacts/s1/plan.md");
 		// Any other HTML file still opens as a page.
 		await userEvent.click(screen.getByRole("link", { name: "site" }));
@@ -840,7 +847,7 @@ describe("ChatMarkdown", () => {
 		renderWithQueries(<ChatLinkProvider sessionId="s1" workspacePaths={["index.html"]} onLinkOpen={onLinkOpen} onFileOpen={onFileOpen} onSessionLinkOpen={vi.fn()}>
 			<ChatMarkdown text="[page](/workspace/.delegient/worker/artifacts/s1/index.html)" />
 		</ChatLinkProvider>);
-		await userEvent.click(screen.getByRole("link", { name: "page" }));
+		await clickFile(screen.getByRole("link", { name: "page" }));
 		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("/workspace/.delegient/worker/artifacts/s1/index.html");
 		expect(onLinkOpen).not.toHaveBeenCalled();
 	});
@@ -852,7 +859,7 @@ describe("ChatMarkdown", () => {
 		renderWithQueries(<ChatLinkProvider sessionId="s1" onFileOpen={onFileOpen} onSessionLinkOpen={vi.fn()}>
 			<ChatMarkdown text="[raw](/workspace/.delegient/worker/artifacts/s1/plan.md?raw), [setup](/workspace/.delegient/worker/artifacts/s1/guide.md#setup) and [issue](/workspace/.delegient/worker/artifacts/s1/issue%20%2342%3F.md)" />
 		</ChatLinkProvider>);
-		for (const name of ["raw", "setup", "issue"]) await userEvent.click(screen.getByRole("link", { name }));
+		for (const name of ["raw", "setup", "issue"]) await clickFile(screen.getByRole("link", { name }));
 		expect(onFileOpen.mock.calls.map(([path]) => path)).toEqual([
 			"/workspace/.delegient/worker/artifacts/s1/plan.md",
 			"/workspace/.delegient/worker/artifacts/s1/guide.md",

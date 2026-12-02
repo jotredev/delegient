@@ -301,6 +301,8 @@
 	"settings.zoom.label": "Zoom de l’interface",
 	"settings.zoom.hint.mac": "Cmd+= agrandit, Cmd+− réduit et Cmd+0 revient à 100 %.",
 	"settings.zoom.hint.other": "Ctrl+= agrandit, Ctrl+− réduit et Ctrl+0 revient à 100 %.",
+	"fileMenu.openInTab": "Ouvrir dans un nouvel onglet",
+	"fileMenu.openBeside": "Ouvrir à côté du chat",
 	"contextMeter.compactNow": "Compacter maintenant",
 	"contextMeter.compacting": "Compactage…",
 	"contextMeter.compactFailed": "L'historique de la conversation n'a pas pu être compacté. Réessayez.",

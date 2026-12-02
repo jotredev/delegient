@@ -300,6 +300,8 @@
 	"settings.zoom.label": "Oberflächen-Zoom",
 	"settings.zoom.hint.mac": "Cmd+= vergrößert, Cmd+− verkleinert und Cmd+0 stellt 100 % wieder her.",
 	"settings.zoom.hint.other": "Strg+= vergrößert, Strg+− verkleinert und Strg+0 stellt 100 % wieder her.",
+	"fileMenu.openInTab": "In neuem Tab öffnen",
+	"fileMenu.openBeside": "Neben dem Chat öffnen",
 	"contextMeter.compactNow": "Jetzt komprimieren",
 	"contextMeter.compacting": "Wird komprimiert…",
 	"contextMeter.compactFailed": "Der Gesprächsverlauf konnte nicht komprimiert werden. Versuche es erneut.",

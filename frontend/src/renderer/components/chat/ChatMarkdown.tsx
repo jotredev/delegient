@@ -85,6 +85,7 @@ import { MermaidBlock } from "./MermaidBlock";
 import { formulaHtml, MathFormula, useKatex } from "./MathFormula";
 import { CopyButton } from "./CopyButton";
 import { FileChip } from "./ChatFileIcon";
+import { FileOpenMenu } from "./FileOpenMenu";
 import { ChatImage, ChatImageGallery, ChatImageLinkScope, isImageOnlyParagraph } from "./ChatImage";
 import "./code-theme.css";
 
@@ -120,6 +121,8 @@ const OpenChatLink = createContext<{
 	sessionId?: string;
 	open?: (url: string) => void;
 	openFile?: (path: string, line?: number) => void;
+	/** Opens the file in a tab beside the chat (a split); absent where the session cannot split. */
+	openFileBeside?: (path: string, line?: number) => void;
 	remoteHost?: boolean;
 	hostLocalLinks?: boolean;
 	sessionLinkHostId?: string;
@@ -155,6 +158,7 @@ export function ChatLinkProvider({
 	sessionId,
 	onLinkOpen,
 	onFileOpen,
+	onFileOpenBeside,
 	remoteHost,
 	hostLocalLinks,
 	sessionLinkHostId,
@@ -166,6 +170,7 @@ export function ChatLinkProvider({
 	sessionId?: string;
 	onLinkOpen?: (url: string) => void;
 	onFileOpen?: (path: string, line?: number) => void;
+	onFileOpenBeside?: (path: string, line?: number) => void;
 	remoteHost?: boolean;
 	hostLocalLinks?: boolean;
 	sessionLinkHostId?: string;
@@ -176,14 +181,16 @@ export function ChatLinkProvider({
 }) {
 	const openLink = useLatestCallback((url: string) => onLinkOpen?.(url));
 	const openFile = useLatestCallback((path: string, line?: number) => line == null ? onFileOpen?.(path) : onFileOpen?.(path, line));
+	const openFileBeside = useLatestCallback((path: string, line?: number) => line == null ? onFileOpenBeside?.(path) : onFileOpenBeside?.(path, line));
+	const canOpenFileBeside = Boolean(onFileOpenBeside);
 	const openSession = useLatestCallback((url: string) => onSessionLinkOpen?.(url));
 	const findFile = useMemo(() => createWorkspaceFileLookup(workspacePaths), [workspacePaths]);
 	const canOpenLink = Boolean(onLinkOpen);
 	const canOpenFile = Boolean(onFileOpen);
 	const canOpenSession = Boolean(onSessionLinkOpen);
 	const value = useMemo(
-		() => ({ sessionId, open: canOpenLink ? openLink : undefined, openFile: canOpenFile ? openFile : undefined, openSession: canOpenSession ? openSession : undefined, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile }),
-		[sessionId, canOpenLink, canOpenFile, canOpenSession, openLink, openFile, openSession, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile],
+		() => ({ sessionId, open: canOpenLink ? openLink : undefined, openFile: canOpenFile ? openFile : undefined, openFileBeside: canOpenFileBeside ? openFileBeside : undefined, openSession: canOpenSession ? openSession : undefined, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile }),
+		[sessionId, canOpenLink, canOpenFile, canOpenFileBeside, canOpenSession, openLink, openFile, openFileBeside, openSession, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile],
 	);
 	const pathMenuValue = useMemo(
 		() => ({ sessionId, remote: Boolean(remoteHost || sessionLinkHostId || sessionLinkSourceKind === "cloud") }),
@@ -567,7 +574,7 @@ export function InlineLinkFavicon({ href }: { href: string }) {
 
 function MarkdownLinkTarget({ href, children, className, menuPath, node, labelText, preview }: MarkdownLinkProps) {
 	const safeOriginContent = useContext(SafeOriginContent);
-	const { sessionId, open: onLinkOpen, openFile: onFileOpen, openSession: onSessionLinkOpen, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile } = useContext(OpenChatLink);
+	const { sessionId, open: onLinkOpen, openFile: onFileOpen, openFileBeside: onFileOpenBeside, openSession: onSessionLinkOpen, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile } = useContext(OpenChatLink);
 	const filePath = href && onFileOpen
 		? workspaceFilePath(href, workspacePaths) ?? findFile(href) ?? explicitWorkspaceFilePath(href)
 		: undefined;
@@ -596,7 +603,15 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 	const pullRequest = href && !sessionLink && !linksImage(node) ? parsePullRequestLink(href) : undefined;
 	const text = labelText ?? hastLinkText(node);
 	const chip = pullRequest && href && text !== undefined ? pullRequestChipLabel(href, text) : undefined;
-	return (
+	// A file link asks where to open it (FileOpenMenu), as the inline file chip does.
+	const fileLine = workspaceFileReferenceLine(href ?? "");
+	const openFileTab = openInFiles && onFileOpen
+		? () => (fileLine == null ? onFileOpen(openInFiles) : onFileOpen(openInFiles, fileLine))
+		: undefined;
+	const openFileBeside = openInFiles && onFileOpenBeside
+		? () => (fileLine == null ? onFileOpenBeside(openInFiles) : onFileOpenBeside(openInFiles, fileLine))
+		: undefined;
+	const link = (
 		<AppLink
 			href={href}
 			noHoverPreview={hostLocal}
@@ -619,11 +634,9 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 					onSessionLinkOpen?.(href);
 					return;
 				}
-				if (openInFiles && onFileOpen) {
+				if (openFileTab) {
+					// The FileOpenMenu around the link opens on this press and picks the target.
 					event.preventDefault();
-					const line = workspaceFileReferenceLine(href ?? "");
-					if (line == null) onFileOpen(openInFiles);
-					else onFileOpen(openInFiles, line);
 					return;
 				}
 				if (href && !browserLink) {
@@ -647,6 +660,9 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 			)}
 		</AppLink>
 	);
+	return openFileTab ? (
+		<FileOpenMenu path={filePath ?? openInFiles ?? ""} onOpenTab={openFileTab} onOpenBeside={openFileBeside}>{link}</FileOpenMenu>
+	) : link;
 }
 
 /** Render one safe in-app session or artifact link using the surrounding ChatLinkProvider. */
@@ -735,11 +751,15 @@ function MermaidFence({ code }: { code: string }) {
 
 /** A path this chat can open in Files, and how to open it (at a line when given); undefined when it cannot. */
 export function useWorkspaceFile(path: string | undefined) {
-	const { openFile, findFile } = useContext(OpenChatLink);
+	const { openFile, openFileBeside, findFile } = useContext(OpenChatLink);
 	const filePath = path && openFile ? findFile(path) : undefined;
 	if (!path || !filePath || !openFile) return undefined;
 	const target = workspaceFileOpenTarget(path, filePath);
-	return { filePath, open: (line?: number) => (line == null ? openFile(target) : openFile(target, line)) };
+	return {
+		filePath,
+		open: (line?: number) => (line == null ? openFile(target) : openFile(target, line)),
+		openBeside: openFileBeside ? (line?: number) => (line == null ? openFileBeside(target) : openFileBeside(target, line)) : undefined,
+	};
 }
 
 /**
@@ -833,15 +853,18 @@ function InlineCode({ children, className, node }: { children?: ReactNode; class
 		const path = text ? explicitWorkspaceFilePath(text) : undefined;
 		return path ? <ChatPathMenu path={path}>{code}</ChatPathMenu> : code;
 	}
-	const openFile = () => file.open(workspaceFileReferenceLine(text ?? ""));
+	const line = workspaceFileReferenceLine(text ?? "");
+	const openFile = () => file.open(line);
+	const openBeside = file.openBeside ? () => file.openBeside?.(line) : undefined;
 	// A file this chat can open gets its Files-tree icon on a faint brand wash,
-	// so it reads apart from code names, which keep the plain chip.
+	// so it reads apart from code names, which keep the plain chip. A click asks
+	// where to open it (FileOpenMenu); a right click keeps the path's actions.
 	return (
 		<ChatPathMenu path={normalizeWorkspaceFileReference(text ?? "")} onFileOpen={openFile}>
+			<FileOpenMenu path={file.filePath} onOpenTab={openFile} onOpenBeside={openBeside}>
 			<Pressable
 				data-chat-find-include=""
 				data-excerpt-include=""
-				onClick={openFile}
 				aria-label={`Open ${file.filePath} in Files`}
 				className="group mx-0.5 inline rounded"
 			>
@@ -854,6 +877,7 @@ function InlineCode({ children, className, node }: { children?: ReactNode; class
 					</code>
 				</FileChip>
 			</Pressable>
+			</FileOpenMenu>
 		</ChatPathMenu>
 	);
 }

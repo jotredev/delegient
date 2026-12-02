@@ -300,6 +300,8 @@
 	"settings.zoom.label": "インターフェースの拡大率",
 	"settings.zoom.hint.mac": "Cmd+= で拡大、Cmd+− で縮小、Cmd+0 で 100% に戻ります。",
 	"settings.zoom.hint.other": "Ctrl+= で拡大、Ctrl+− で縮小、Ctrl+0 で 100% に戻ります。",
+	"fileMenu.openInTab": "新しいタブで開く",
+	"fileMenu.openBeside": "チャットの横に開く",
 	"contextMeter.compactNow": "今すぐ圧縮",
 	"contextMeter.compacting": "圧縮中…",
 	"contextMeter.compactFailed": "会話履歴を圧縮できませんでした。もう一度お試しください。",

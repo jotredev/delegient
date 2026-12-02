@@ -1116,8 +1116,12 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	// Placeholders of shells being opened that the shell list has shown.
 	const seenPendingShellsRef = useRef(new Set<string>());
 	for (const key of splittableKeys) if (key.startsWith(PENDING_SHELL_KEY_PREFIX)) seenPendingShellsRef.current.add(key);
+	// "Open beside chat" splits a file next to the chat even with the split panes
+	// preview off, so a layout that exists is shown and kept either way; only the
+	// preview's own ways to split (tab menus, drops, ⌘D, panes CLI) stay behind it.
+	const hasStoredGroups = storedGroups.length > 0;
 	const groups = useMemo(() => {
-		if (!splitPanes) return EMPTY_TAB_GROUPS;
+		if (!splitPanes && !hasStoredGroups) return EMPTY_TAB_GROUPS;
 		if (!shellListKnown) return storedGroups;
 		// A shell opened into a split is a placeholder until the daemon answers:
 		// keep its pane until the list shows it, then follow it to the shell it
@@ -1132,7 +1136,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			}
 		}
 		return reconcileGroups(storedGroups, available, adoptedShellHandle);
-	}, [shellListKnown, splitPanes, splittableKeys, storedGroups]);
+	}, [hasStoredGroups, shellListKnown, splitPanes, splittableKeys, storedGroups]);
 	const updateGroups = useCallback(
 		(update: (current: TabGroup[]) => TabGroup[]) => useSplitPanesStore.getState().updateGroups(uiSessionId, update),
 		[uiSessionId],
@@ -1140,8 +1144,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	// A closed member leaves its group; a group of one becomes a plain tab.
 	// While split panes are off the stored layouts are kept for when they return.
 	useEffect(() => {
-		if (splitPanes && groups !== storedGroups) updateGroups(() => groups);
-	}, [groups, splitPanes, storedGroups, updateGroups]);
+		if ((splitPanes || hasStoredGroups) && groups !== storedGroups) updateGroups(() => groups);
+	}, [groups, hasStoredGroups, splitPanes, storedGroups, updateGroups]);
 	const groupedKeysSignature = groups.flatMap((group) => leafKeys(group.root)).join("\n");
 	const groupedKeySet = useMemo<ReadonlySet<string>>(
 		() => new Set(groupedKeysSignature ? groupedKeysSignature.split("\n") : []),
@@ -2648,6 +2652,33 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		},
 		[revealResolvedWorkspaceFile],
 	);
+	// "Open beside chat" (FileOpenMenu): open the file's tab as a click does, then,
+	// once that tab is listed, split it to the right of the chat. The tab's key is
+	// only known after the path resolves, so it is matched by the path's tail, a new
+	// tab first, else one already open.
+	const [pendingBeside, setPendingBeside] = useState<{ path: string; before: ReadonlySet<string> } | null>(null);
+	const handleOpenFileBeside = useCallback(
+		(path: string, line?: number) => {
+			setPendingBeside({ path: path.replace(/^\.\//, ""), before: new Set(splittableKeys) });
+			handleOpenFile(path, line);
+		},
+		[handleOpenFile, splittableKeys],
+	);
+	useEffect(() => {
+		if (!pendingBeside) return undefined;
+		const matches = [...splittableKeys].filter((key) =>
+			key.startsWith("file:") && (key === `file:${pendingBeside.path}` || key.endsWith(`/${pendingBeside.path}`)));
+		const key = matches.find((candidate) => !pendingBeside.before.has(candidate)) ?? matches[0];
+		if (!key) {
+			// A path that never opens (missing file) must not split a later tab.
+			const timer = window.setTimeout(() => setPendingBeside(null), 5000);
+			return () => window.clearTimeout(timer);
+		}
+		setPendingBeside(null);
+		updateGroups((current) => splitBeside(current, SESSION_TAB_KEY, key, "right"));
+		selectTab(key);
+		return undefined;
+	}, [pendingBeside, selectTab, splittableKeys, updateGroups]);
 
 	const handleArtifactRequestConsumed = useCallback((key: number) => {
 		setArtifactRequestsBySession((current) => {
@@ -3138,6 +3169,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 									}
 									onOpenFiles={browserOnly ? undefined : handleOpenFiles}
 									onOpenFile={handleOpenFile}
+									onOpenFileBeside={session?.cloud ? undefined : handleOpenFileBeside}
 									onOpenArtifact={hasInspector ? handleOpenArtifact : undefined}
          onOpenFileAnnotation={(reference,resolution)=>{
           if(reference.sessionId!==sessionId || resolution.state==="unavailable")return;

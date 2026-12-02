@@ -850,6 +850,7 @@ it.each([
 	await connectHost("http://box-a:3001");
 	renderRemoteSession(new QueryClient({ defaultOptions: { queries: { retry: false } } }));
 	await userEvent.click(await screen.findByRole("link", { name: "the other readme" }));
+	await userEvent.click(await screen.findByRole("menuitem", { name: "Open in new tab" }));
 	expect(await screen.findByText("This file is outside the session's workspace, so it can't be opened here.")).toBeInTheDocument();
 	expect(resolveRequests).toEqual(["/other-repo/README.md"]);
 	expect(fileRequests).toEqual([]);

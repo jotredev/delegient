@@ -300,6 +300,8 @@
 	"settings.zoom.label": "Interface zoom",
 	"settings.zoom.hint.mac": "Cmd+= zooms in, Cmd+− zooms out and Cmd+0 returns to 100%.",
 	"settings.zoom.hint.other": "Ctrl+= zooms in, Ctrl+− zooms out and Ctrl+0 returns to 100%.",
+	"fileMenu.openInTab": "Open in new tab",
+	"fileMenu.openBeside": "Open beside chat",
 	"contextMeter.compactNow": "Compact now",
 	"contextMeter.compacting": "Compacting…",
 	"contextMeter.compactFailed": "Conversation history could not be compacted. Try again.",

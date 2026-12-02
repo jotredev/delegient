@@ -301,6 +301,8 @@
 	"settings.zoom.label": "Zoom de la interfaz",
 	"settings.zoom.hint.mac": "Cmd+= acerca, Cmd+− aleja y Cmd+0 vuelve al 100 %.",
 	"settings.zoom.hint.other": "Ctrl+= acerca, Ctrl+− aleja y Ctrl+0 vuelve al 100 %.",
+	"fileMenu.openInTab": "Abrir en pestaña nueva",
+	"fileMenu.openBeside": "Abrir a un lado",
 	"contextMeter.compactNow": "Compactar ahora",
 	"contextMeter.compacting": "Compactando…",
 	"contextMeter.compactFailed": "No se pudo compactar el historial de la conversación. Inténtalo de nuevo.",
