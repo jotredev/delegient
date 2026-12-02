@@ -1,9 +1,12 @@
 import * as TabsPrimitive from "@radix-ui/react-tabs";
+import { SEGMENTED_MOTION } from "./segmented/constants";
 import { motion, useReducedMotion } from "motion/react";
 import { createContext, useCallback, useContext, useId, useState } from "react";
 import { cn } from "../../lib/utils";
 
-const SEGMENT_SPRING = { type: "spring", duration: 0.45, bounce: 0.15 } as const;
+// The same slide as Segmented (RapidAuth's 0.45s power3.out), so tabs and segmented
+// selectors move identically.
+const SEGMENT_SPRING = SEGMENTED_MOTION.indicator;
 const SEGMENT_INSTANT = { duration: 0 } as const;
 
 type TabsContextValue = { active: string | undefined; layoutId: string };

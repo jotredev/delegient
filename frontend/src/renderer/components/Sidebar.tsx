@@ -2904,7 +2904,7 @@ const SessionRow = memo(function SessionRow({
 			<SidebarMenuSubItem className={cn(tree ? "sidebar-tree-item" : indented && "pl-0.5")}>
 				<div
 					className={cn(
-						"group/nav-row relative flex h-8 w-full items-center gap-1.5 rounded-lg py-0 pr-1",
+						"group/nav-row relative flex h-11 w-full items-center gap-1.5 rounded-[12px] py-0 pr-1",
 						tree ? "pl-0.5" : "pl-1.5",
 						active && "text-foreground",
 					)}
@@ -2959,7 +2959,8 @@ const SessionRow = memo(function SessionRow({
 				    the same frame. Only an active drag displaces rows (dnd-kit). */}
 				<div
 					className={cn(
-						"group/session-row group/nav-row relative flex h-8 w-full items-center rounded-lg",
+						// Session rows share the sidebar's 44px nav row and its 12px radius.
+						"group/session-row group/nav-row relative flex h-11 w-full items-center rounded-[12px] [&>[data-nav-row-highlight]]:rounded-[12px]",
 						"hover:text-foreground",
 						active && "text-foreground",
 					)}
@@ -2983,7 +2984,7 @@ const SessionRow = memo(function SessionRow({
 							data-telemetry-id="sidebar.session_row"
 							aria-label={t("shell.openSession", { title: [session.title, hostLabel, cloud ? t("shell.cloudProjectBadge") : undefined].filter(Boolean).join(" · ") })}
 							className={cn(
-								"flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg py-0 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+								"flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-[12px] py-0 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring",
 								// In the tree the pill starts after the arm, so the dot keeps the
 								// reference's 8px inset from the pill's edge.
 								tree ? cn("pl-0.5", TREE_ROW_HIT_CLASS) : "pl-1.5",
