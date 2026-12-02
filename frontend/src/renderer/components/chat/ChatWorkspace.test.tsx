@@ -1552,11 +1552,11 @@ describe("ChatWorkspace timeline", () => {
 		expect(screen.queryByRole("button", { name: "Fullscreen" })).not.toBeInTheDocument();
 	});
 
-	it("starts chat text at 14px without a topbar font control", () => {
+	it("starts chat text at 16px without a topbar font control", () => {
 		render(<ChatWorkspace snapshot={chatFixture} />);
 		const chat = screen.getByLabelText("Chat");
 
-		expect(chat.style.getPropertyValue("--chat-font-size")).toBe("14px");
+		expect(chat.style.getPropertyValue("--chat-font-size")).toBe("16px");
 	});
 
 	it("keeps the composer aligned to the readable conversation width", () => {

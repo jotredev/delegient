@@ -311,7 +311,8 @@ function latestPendingInteraction(
 	}, undefined);
 }
 
-const CHAT_FONT_SIZE_DEFAULT = 14;
+// The chat reads a step above the app's 15px chrome: long answers are read, not scanned.
+const CHAT_FONT_SIZE_DEFAULT = 16;
 
 /**
  * What a surface's onSend resolves to when the message went somewhere other

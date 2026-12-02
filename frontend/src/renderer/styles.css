@@ -3306,7 +3306,7 @@ html.sidebar-reordering * {
 
 .cursor-chat-timeline {
 	--chat-readable-font-size: var(--chat-font-size, var(--font-size-md));
-	--chat-readable-code-font-size: max(10px, calc(var(--chat-readable-font-size) - 2px));
+	--chat-readable-code-font-size: max(12px, calc(var(--chat-readable-font-size) - 1px));
 	background: transparent;
 }
 
@@ -3323,23 +3323,27 @@ html.sidebar-reordering * {
 
 .cursor-chat-timeline .chat-md h3,
 .cursor-chat-timeline .chat-md [data-markdown="h1"] {
-	font-size: calc(var(--chat-readable-font-size) + 1px);
+	font-size: calc(var(--chat-readable-font-size) + 4px);
 }
 
+/* Headings step above the body so a long answer has visible sections. */
 .cursor-chat-timeline .chat-md h4,
 .cursor-chat-timeline .chat-md [data-markdown="h2"] {
-	font-size: var(--chat-readable-font-size);
+	font-size: calc(var(--chat-readable-font-size) + 2px);
 }
 
 .cursor-chat-timeline .chat-md h5,
 .cursor-chat-timeline .chat-md [data-markdown="h3"] {
-	font-size: var(--chat-readable-font-size);
+	font-size: calc(var(--chat-readable-font-size) + 1px);
 }
 
 .cursor-chat-timeline .chat-md h6,
-.cursor-chat-timeline .chat-md [data-markdown="h4"],
+.cursor-chat-timeline .chat-md [data-markdown="h4"] {
+	font-size: var(--chat-readable-font-size);
+}
+
 .cursor-chat-timeline .chat-md table {
-	font-size: max(10px, calc(var(--chat-readable-font-size) - 2px));
+	font-size: max(12px, calc(var(--chat-readable-font-size) - 1px));
 }
 
 .cursor-chat-timeline .chat-md code,
@@ -3352,7 +3356,7 @@ html.sidebar-reordering * {
    a tagged message's dashed box, a focused steer), so they lay out alike. */
 .cursor-chat-timeline .cursor-chat-human-message,
 .cursor-chat-timeline .chat-bubble {
-	font-size: 14px;
+	font-size: var(--chat-readable-font-size);
 }
 
 /* The dock is layout only. The composer paints its own surface, so a filled
