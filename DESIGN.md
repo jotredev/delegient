@@ -87,6 +87,7 @@ AO has one persistent shell; routes replace the center surface rather than repla
 - **Center:** the primary task surface: home, board, session, terminals, settings, or setup.
 - **Inspector:** contextual detail and secondary actions. It is collapsible, resizable, and must never make the center task unreadable.
 - **Topbar/titlebar:** orientation and high-value actions only. It must not duplicate the entire page's controls.
+- **Frame rules:** the 50px top bar holds one 35px control height (`--size-topbar-control`) for tabs, buttons and search fields alike. A page header carries no divider under its title. The inspector parts from the session by tone (its rail on `--group`, a step off the panel), never by a line, and the bar's divider before its tabs keeps its room but draws nothing.
 
 The layout is desktop-first. On constrained widths, preserve task content first, compact or hide sidebar chrome second, and collapse secondary inspector content before reducing control targets below usable size.
 

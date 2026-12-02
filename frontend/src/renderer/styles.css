@@ -679,7 +679,8 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 	--size-inspector-tabs: var(--floating-topbar-height);
 	--spacing-inspector-tabs: var(--floating-topbar-height);
 	--floating-topbar-gap: calc(var(--space-2) + 1px);
-	--size-topbar-control: calc(var(--floating-topbar-height) - 1px - 2 * var(--floating-topbar-gap));
+	/* 35px under the 50px bar: tabs, buttons and search fields share it (DESIGN.md, top bar). */
+	--size-topbar-control: calc(var(--floating-topbar-height) - 1px - 2 * var(--floating-topbar-gap) + 4px);
 	padding-top: 0;
 }
 
@@ -757,7 +758,8 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
  * by the session column (below). */
 .center-panel-shell--floating-topbar [data-slot="inspector-container"] {
 	border-left-color: transparent;
-	background: linear-gradient(var(--color-bg-primary), var(--color-bg-primary)) 0 var(--floating-panel-top) / 100% 100% no-repeat border-box;
+	/* The group tone, a step off the session's panel: the rail reads apart by tone, never by a line. */
+	background: linear-gradient(var(--group), var(--group)) 0 var(--floating-panel-top) / 100% 100% no-repeat border-box;
 }
 
 .center-panel-shell--floating-topbar [data-slot="inspector-container"] .session-inspector {
@@ -788,8 +790,7 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 	transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 	/* A stacking context so the pill can sit behind the label. */
 	z-index: 0;
-	/* A step above the bar's 31px buttons, so a tab reads as a place, not a control. */
-	height: calc(var(--size-topbar-control) + 4px);
+	height: var(--size-topbar-control);
 	align-self: center;
 	margin-inline-end: calc(2 * var(--floating-tab-gap) + 1px);
 	padding-inline: 0;
@@ -4249,7 +4250,8 @@ html[data-window-translucent="true"] :is(.queue-dock, .queue-dock-toggle, .queue
 	bottom: 0;
 	z-index: var(--z-index-chrome);
 	width: 1px;
-	background: var(--color-border-strong);
+	/* No line: the rail's own tone parts it from the session (DESIGN.md: no dividers). */
+	background: transparent;
 	pointer-events: none;
 }
 
@@ -4270,7 +4272,8 @@ html[data-window-translucent="true"] :is(.queue-dock, .queue-dock-toggle, .queue
 .session-split:has(> [data-slot="inspector-container"][data-state="expanded"]) .workspace-topbar-actions .topbar-divider {
 	width: 1px;
 	margin-inline: var(--space-1);
-	opacity: 1;
+	/* Keeps its room so the inspector tabs stay put, but draws no line. */
+	opacity: 0;
 }
 
 .workspace-topbar-actions [data-compact-label] {
