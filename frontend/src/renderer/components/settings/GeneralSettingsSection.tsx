@@ -12,6 +12,7 @@ import { CliLinkSettings } from "./CliLinkSettingsRow";
 import { CliShadowSettingsRow } from "./CliShadowSettingsRow";
 import { openChromeAgentsSettings } from "./BrowserChromeSection";
 import { Button } from "../ui/button";
+import { useAppZoom } from "../../hooks/useAppZoom";
 import { ArrowRight } from "@/components/app-icons";
 import { useTerminalShellStore } from "../../stores/terminal-shell-store";
 import { checkTerminalShellPath, useTerminalShells } from "../../hooks/useTerminalShells";
@@ -422,6 +423,7 @@ export function GeneralSettingsSection({
 						onChange={setThemePreference}
 					/>
 				</SettingsRow>
+				<InterfaceZoomRow />
 				{isMacPlatform() && <WindowTranslucencyRow />}
 				<SettingsRow label={t("settings.projectAvatars")} description={t("settings.projectAvatars.description")}>
 					<Switch aria-label={t("settings.projectAvatars")} checked={projectAvatars} onCheckedChange={setProjectAvatars} />
@@ -718,6 +720,22 @@ function SimulateNewMachineRow() {
 	return (
 		<SettingsRow label={t("settings.simulateNewMachine.label")} description={t("settings.simulateNewMachine.hint")}>
 			<Switch aria-label={t("settings.simulateNewMachine.label")} checked={on} onCheckedChange={change} />
+		</SettingsRow>
+	);
+}
+
+/** The window's zoom at a glance, with a way back to 100%; Cmd+= / Cmd+- / Cmd+0 change it. */
+function InterfaceZoomRow() {
+	const { t } = useTranslation();
+	const { percent, reset } = useAppZoom();
+	return (
+		<SettingsRow label={t("settings.zoom.label")} description={t(isMacPlatform() ? "settings.zoom.hint.mac" : "settings.zoom.hint.other")}>
+			<div className="flex items-center gap-2">
+				<span className="text-sm tabular-nums text-settings-label" data-testid="interface-zoom">{t("zoom.percent", { value: percent })}</span>
+				<Button type="button" size="sm" variant="ghost" disabled={percent === 100} onClick={reset}>
+					{t("zoom.reset")}
+				</Button>
+			</div>
 		</SettingsRow>
 	);
 }

@@ -29,6 +29,7 @@ import { projectDefaultsConfig, readProjectDefaults, remoteProjectDefaults, type
 import { FirstTaskFunnel } from "../components/onboarding/FirstTaskFunnel";
 import { ArchiveModalHost } from "../components/ArchiveModalHost";
 import { GlobalToast } from "../components/GlobalToast";
+import { ZoomIndicator } from "../components/ZoomIndicator";
 import { GlobalApprovalCard } from "../components/approvals/ApprovalHost";
 import { SettingsPane, SettingsProvider, useSettingsPage } from "../components/SettingsDialog";
 import { ShareLinkHost } from "../components/OpenShareLinkDialog";
@@ -1736,6 +1737,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				<FirstTaskFunnel />
 				<ArchiveModalHost />
 				<GlobalToast />
+				<ZoomIndicator />
 				{daemonStatus.state === "ready" ? <GlobalApprovalCard /> : null}
 				<RestartToUpdateDialog />
 				<SessionImportDialog />
