@@ -218,10 +218,12 @@ const FOOTER_UPDATES_CLASS = "flex flex-col gap-1.5 pt-2 empty:hidden";
 /** The footer's bottom row, under any update rows. */
 const FOOTER_BOTTOM_ROW_CLASS = "flex w-full items-center gap-0.5 pt-2";
 
-// The footer's icon buttons (account, Usage, Mobile, Settings): the quiet
-// Button at 30px, a step larger than the topbar's 28px icon-sm so the bottom
-// bar reads. Paired with size="none", since the size scale has no 30px step.
-const FOOTER_ICON_BUTTON_SIZE = "size-7.5";
+// The footer's icon buttons (account, Usage, Mobile, Settings): squares on the
+// Settings row's 44px height and 12px radius, with its icon size and the
+// sidebar's hover and active tones, so the whole bottom row reads as one scale.
+// Paired with size="none", since the button scale has no 44px icon step.
+const FOOTER_ICON_BUTTON_SIZE =
+	"size-11 rounded-[12px] [&_svg]:size-icon-md hover:bg-(--sidebar-row-hover) focus-visible:bg-(--sidebar-row-hover) data-[active=true]:bg-(--sidebar-row-active) aria-expanded:bg-(--sidebar-row-active) data-[state=open]:bg-(--sidebar-row-active)";
 
 // Project rows keep the nav row's 44px height and 14px inset so they line up
 // with Search/Automations and the section headers; this only pins the icon size.
@@ -3325,9 +3327,9 @@ function FooterAccountRow({
 
 	return (
 		<div className={FOOTER_BOTTOM_ROW_CLASS}>
-			{/* Held at the Sign in row's 36px, so signing in, loading and the 30px
+			{/* Held at the Settings row's 44px, so signing in, loading and the
 			    avatar all keep the row (and the sidebar above it) still. */}
-			<div className="flex h-9 min-w-0 flex-1 items-center">
+			<div className="flex h-11 min-w-0 flex-1 items-center">
 				{cloudEnabled && configured ? (
 					<>
 						<CloudSignInRow tabIndex={tabIndex} />
