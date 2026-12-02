@@ -3712,7 +3712,6 @@
 	"newTask.page.heading": "Новая задача в {{project}}",
 	"newTask.page.description": "Будет создан воркер со своей веткой и рабочим деревом. После создания откроется его сессия.",
 	"newTask.page.placeholder": "Опишите задачу…",
-	"newTask.page.create": "Создать задачу",
 	"newTask.taskPlaceholders": [
 		"Просмотри файлы бэкенда и сообщи, есть ли там мёртвый код",
 		"Настрой workflow GitHub Actions, который запускает тесты для каждого pull request",

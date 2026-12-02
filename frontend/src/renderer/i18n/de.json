@@ -3596,7 +3596,6 @@
 	"newTask.page.heading": "Neue Aufgabe in {{project}}",
 	"newTask.page.description": "Ein Worker wird mit eigenem Branch und Worktree erstellt. Beim Erstellen öffnet sich seine Sitzung.",
 	"newTask.page.placeholder": "Beschreibe die Aufgabe…",
-	"newTask.page.create": "Aufgabe erstellen",
 	"newTask.taskPlaceholders": [
 		"Gehe die Backend-Dateien durch und teile mir mit, ob es dort toten Code gibt",
 		"Richte einen GitHub Actions-Workflow ein, der bei jedem Pull-Request Tests ausführt",

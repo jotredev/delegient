@@ -36,7 +36,10 @@ import { LaunchSettingsBar, rememberLaunchSettings, rememberOpeningStart, type L
 import { hasProviderPermissionMode, partitionConfigOptions, TRIGGER_CLASS, TurnSettingsBar, withUltracode } from "./chat/TurnSettingsBar";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
 import { fetchDevices, isPhone, mobileDevicesQueryKey } from "./settings/MobileDevicesSection";
-import { useUiStore } from "../stores/ui-store";
+import { sidebarOccupiesLayout, useUiStore } from "../stores/ui-store";
+import { useSidebarChromeClearanceRef } from "../hooks/useSidebarChromeGeometry";
+import { useWindowFullScreen } from "../hooks/useWindowFullScreen";
+import { isLinuxPlatform, isMacPlatform } from "../lib/platform";
 import { BareTopbarDragStrip } from "./BareTopbarDragStrip";
 import { SessionTabsTopbar } from "./PageTopbar";
 import { useTaskLaunch, type LaunchReplay } from "./TaskComposer";
@@ -501,12 +504,18 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 	) : task.modelWarning;
 
 	// A project's New task creates a worker, so the page reads as creating one, not as a
-	// chat already under way: a provisional tab, "New task in <project>", what sending
-	// does, and a Create task button. The Scratchpad and a report keep the chat's welcome.
+	// chat already under way: a provisional tab, "New task in <project>" and what sending
+	// does. The Scratchpad and a report keep the chat's welcome.
 	const createsWorker = !report && projectId !== STANDALONE_WORKSPACE_ID && projectId !== CLOUD_STANDALONE_WORKSPACE_ID
 		&& !listedWorkspaces?.some((workspace) => workspace.id === projectId && isScratchpadWorkspace(workspace));
 	const projectName = listedWorkspaces?.find((workspace) => workspace.id === projectId)?.name;
 	const pageTabLabel = echo ? sessionNameFromBrief(echo.text) : t("command.newTask");
+	// The same room for the window controls the session bars keep (CenterPane, ChatWorkspace),
+	// so the provisional tab sits exactly where the worker's tab will.
+	const isMac = isMacPlatform();
+	const isSidebarOpen = useUiStore(sidebarOccupiesLayout);
+	const fullscreen = useWindowFullScreen();
+	const clearanceRef = useSidebarChromeClearanceRef<HTMLDivElement>(isMac);
 
 	return (
 		<div className="flex h-full min-h-0 flex-col" data-telemetry-surface="new_chat">
@@ -516,6 +525,12 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 			<div aria-hidden="true" className="new-chat-topbar flex h-toolbar w-full shrink-0 overflow-hidden">
 				<SessionTabsTopbar
 					hideActions
+					fullscreen={fullscreen}
+					clearanceClassName={cn(
+						isMac && "session-topbar-titlebar-clearance-mac",
+						!isSidebarOpen && isLinuxPlatform() && "session-topbar-titlebar-clearance-linux",
+					)}
+					clearanceRef={clearanceRef}
 					// The tab the worker's session will take: it keeps this place and becomes the
 					// task's title once sent, so nothing jumps at handoff.
 					tabs={createsWorker ? (
@@ -553,7 +568,6 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 				welcomeHeading={report ? t("report.heading") : createsWorker ? (projectName ? t("newTask.page.heading", { project: projectName }) : t("command.newTask")) : undefined}
 				welcomeDescription={createsWorker ? t("newTask.page.description") : undefined}
 				composerPlaceholder={createsWorker ? t("newTask.page.placeholder") : undefined}
-				sendLabel={createsWorker ? t("newTask.page.create") : undefined}
 				localEchos={echo ? [echo] : undefined}
 				openingStartedAt={echo?.createdAt}
 				// A local chat's session composer takes over what is typed while it starts.

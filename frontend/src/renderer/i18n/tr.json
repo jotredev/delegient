@@ -3612,7 +3612,6 @@
 	"newTask.page.heading": "{{project}} içinde yeni görev",
 	"newTask.page.description": "Kendi dalı ve çalışma ağacı olan bir worker oluşturulur. Oluşturunca oturumu açılır.",
 	"newTask.page.placeholder": "Görevi açıkla…",
-	"newTask.page.create": "Görev oluştur",
 	"newTask.taskPlaceholders": [
 		"Arka uç dosyalarını gözden geçirip ölü kod olup olmadığını söyle",
 		"Her çekme isteğinde test çalıştıran bir GitHub Actions iş akışı kur",

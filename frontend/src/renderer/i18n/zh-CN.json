@@ -3578,7 +3578,6 @@
 	"newTask.page.heading": "{{project}} 中的新任务",
 	"newTask.page.description": "将创建一个拥有独立分支和工作树的 worker。创建后会打开它的会话。",
 	"newTask.page.placeholder": "描述这项任务…",
-	"newTask.page.create": "创建任务",
 	"newTask.taskPlaceholders": [
 		"检查后端文件并告诉我其中是否有任何死代码",
 		"设置一个在每个拉取请求上运行测试的 GitHub Actions 工作流",

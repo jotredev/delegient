@@ -3596,7 +3596,6 @@
 	"newTask.page.heading": "{{project}}의 새 작업",
 	"newTask.page.description": "자체 브랜치와 워크트리를 가진 워커가 만들어집니다. 만들면 해당 세션이 열립니다.",
 	"newTask.page.placeholder": "작업을 설명하세요…",
-	"newTask.page.create": "작업 만들기",
 	"newTask.taskPlaceholders": [
 		"백엔드 파일을 확인하고 데드 코드가 있는지 알려주세요",
 		"모든 풀 리퀘스트에 대해 테스트를 실행하는 GitHub Actions 워크플로를 설정하세요",

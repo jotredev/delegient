@@ -3669,7 +3669,6 @@
 	"newTask.page.heading": "Nueva tarea en {{project}}",
 	"newTask.page.description": "Se creará un worker con su propia rama y worktree. Al crearla se abre su sesión.",
 	"newTask.page.placeholder": "Describe la tarea…",
-	"newTask.page.create": "Crear tarea",
 	"newTask.taskPlaceholders": [
 		"Revisa los archivos del backend y dime si hay algún código muerto",
 		"Configura un flujo de trabajo de GitHub Actions que ejecute pruebas en cada pull request",

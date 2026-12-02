@@ -816,8 +816,6 @@ export interface ChatWorkspaceProps {
 	welcomeDescription?: string;
 	/** Replaces the empty composer's placeholder. */
 	composerPlaceholder?: string;
-	/** Names the send button, drawn as text, where a send creates something (New task: "Create task"). */
-	sendLabel?: string;
 	/** The project has a setup script, so the start-up checklist lists that step. */
 	showSetupStep?: boolean;
 	/** Keep files the workspace cannot take yet in the composer, sent with the message. */
@@ -1075,7 +1073,6 @@ function ChatWorkspaceContent({
 	welcomeHeading,
 	welcomeDescription,
 	composerPlaceholder,
-	sendLabel,
 	showSetupStep = true,
 	holdAttachments,
 	onHeldAttachmentsChange,
@@ -2788,7 +2785,6 @@ function ChatWorkspaceContent({
 										// message, and the generic placeholder makes a still-empty composer
 										// look like a regression.
 										emptyPlaceholder={conversationEmpty ? (composerPlaceholder ?? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : EMPTY_CHAT_PLACEHOLDER)) : undefined}
-										sendLabel={conversationEmpty ? sendLabel : undefined}
 										skills={skills}
 										skillsLoading={skillsLoading}
 										filePaths={filePaths}
