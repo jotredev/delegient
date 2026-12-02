@@ -119,9 +119,9 @@ describe("ContextMeter", () => {
 	});
 
 	describe("threshold colours", () => {
-		it("uses the AO logo accent below 70%", () => {
+		it("stays quiet (muted) below 70%, as in Orca", () => {
 			render(<ContextMeter usage={usage({ contextUsed: 172_000 })} />);
-			expect(screen.getByRole("progressbar")).toHaveClass("text-logo-accent");
+			expect(screen.getByRole("progressbar")).toHaveClass("text-muted-foreground");
 		});
 
 		it("shifts to the needs-you token from 70%", () => {

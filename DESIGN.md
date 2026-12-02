@@ -292,6 +292,7 @@ The base unit is 4px. Use the token scale, with 4/6/8/10/12/14/16/18px as the no
 - Labels precede inputs. Placeholder text is an example, never the sole label.
 - Validation appears close to the field and uses both wording and semantic color.
 - Select/dropdown triggers use the secondary button inset surface; chat composer selectors use the ghost hover pill. Switches use inset track/thumb shading, background-only press feedback, and a sliding thumb with reduced-motion support.
+- The chat composer's context ring (`ContextMeter`) sits right after the model control, before dictation and send, as in Orca: a 16px ring muted at rest, caution amber from 70% of the window and the alarm red from 90%; its card gives the used and total tokens and, when compacting is possible, a Compact now button. Shown once the agent has reported usage.
 - A select/dropdown trigger is one compact control: selected value first, chevron second; it should not add a second visible label when the surrounding field label already establishes meaning.
 - Dropdown content is a single elevated surface with a quiet edge, consistent item height, clear selected/focus state, and dividers only between meaningful groups. Never make each option a separately bordered mini-card.
 - Settings and New Task selectors use the same shared menu/select primitive and option rhythm. Model, agent, mode, and settings choices must not invent bespoke pills or popovers.

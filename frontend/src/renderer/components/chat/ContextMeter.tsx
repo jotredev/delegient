@@ -42,12 +42,11 @@ function contextSeverity(fraction: number): Severity {
 }
 
 /**
- * Normal usage is informational rather than session activity, so it uses AO's
- * logo blue. Warning is the caution amber, distinct from the red that means the
- * next turn is at risk.
+ * At rest the ring is quiet (muted, as in Orca's composer) so it only draws the
+ * eye once it matters: caution amber from 70%, the alarm red from 90%.
  */
 const RING: Record<Severity, string> = {
-	normal: "text-logo-accent",
+	normal: "text-muted-foreground",
 	warn: "text-status-in-review",
 	critical: "text-status-exited",
 };
@@ -95,7 +94,8 @@ export function ContextMeter({
 }
 
 function ContextReadout({ usage, compactsAt, compact }: { usage: ConversationUsage; compactsAt?: string; compact?: CompactControl }) {
-	const compactsLine = compactsAt ? <p>Compacts on its own at {compactsAt.toUpperCase()}</p> : null;
+	const { t } = useTranslation();
+	const compactsLine = compactsAt ? <p>{t("contextMeter.compactsAt", { size: compactsAt.toUpperCase() })}</p> : null;
 	const { contextUsed, contextWindow } = usage;
 
 	// Failed turns can report 0 used with a valid model limit. That draws as an
@@ -109,20 +109,20 @@ function ContextReadout({ usage, compactsAt, compact }: { usage: ConversationUsa
 				trigger={
 					<span
 						role="img"
-						aria-label={`Context ${contextUsed.toLocaleString()} / unknown`}
-						className="relative inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+						aria-label={t("contextMeter.unknownAria", { used: contextUsed.toLocaleString() })}
+						className="relative inline-flex size-7 shrink-0 items-center justify-center rounded-(--radius-control) text-muted-foreground hover:bg-(--list-row-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
 						data-context-meter=""
 						tabIndex={0}
 					>
-						<svg aria-hidden="true" className="size-5" viewBox="0 0 24 24">
+						<svg aria-hidden="true" className="size-4" viewBox="0 0 24 24">
 							<circle cx="12" cy="12" fill="none" r="9" stroke="currentColor" strokeWidth="3" />
 						</svg>
 						<span aria-hidden="true" className="absolute text-micro">?</span>
 					</span>
 				}
 			>
-				<p className="font-medium">Context {compactUsed} / unknown</p>
-				<p>The provider has not reported a context window. Conversation fullness is unknown.</p>
+				<p className="font-medium">{t("contextMeter.unknownTitle", { used: compactUsed })}</p>
+				<p>{t("contextMeter.unknownBody")}</p>
 				{compactsLine}
 			</ReadoutCard>
 		);
@@ -141,7 +141,7 @@ function ContextReadout({ usage, compactsAt, compact }: { usage: ConversationUsa
 			compact={compact}
 			trigger={
 				<div
-					className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", RING[severity])}
+					className={cn("inline-flex size-7 shrink-0 items-center justify-center rounded-(--radius-control) hover:bg-(--list-row-hover) focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring", RING[severity])}
 					data-context-meter=""
 					// A progressbar rather than a bare span: the fill is the primary
 					// encoding, so a screen reader has to get the same value sighted
@@ -151,10 +151,10 @@ function ContextReadout({ usage, compactsAt, compact }: { usage: ConversationUsa
 					aria-valuemin={0}
 					aria-valuemax={100}
 					aria-valuenow={percent}
-					aria-label="Context window used"
-					aria-valuetext={`${exactUsage} tokens (${percent}%)`}
+					aria-label={t("contextMeter.ariaLabel")}
+					aria-valuetext={t("contextMeter.valueText", { usage: exactUsage, percent })}
 				>
-					<svg aria-hidden="true" className="size-5 -rotate-90" viewBox="0 0 24 24">
+					<svg aria-hidden="true" className="size-4 -rotate-90" viewBox="0 0 24 24">
 						{/* The whole track in a faint tint of the fill, so a partial ring reads as a gauge, not a spinner. */}
 						<circle cx="12" cy="12" fill="none" r="9" stroke="currentColor" strokeWidth="3" strokeOpacity="0.22" />
 						<circle
@@ -169,14 +169,12 @@ function ContextReadout({ usage, compactsAt, compact }: { usage: ConversationUsa
 				</div>
 			}
 		>
-			<p className="font-medium">Context window</p>
-			<p className="tabular-nums">{compactUsage} tokens ({percent}%)</p>
+			<p className="font-medium">{t("contextMeter.title")}</p>
+			<p className="tabular-nums">{t("contextMeter.usage", { usage: compactUsage, percent })}</p>
 			{compactsLine}
 			{severity !== "normal" ? (
 				<p className="mt-1">
-					{severity === "critical"
-						? "The next turn may not fit. Compacting or starting a new conversation will reclaim room."
-						: "Room is running low. A long task may not fit."}
+					{severity === "critical" ? t("contextMeter.critical") : t("contextMeter.warn")}
 				</p>
 			) : null}
 		</ReadoutCard>
