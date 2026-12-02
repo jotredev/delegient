@@ -1215,7 +1215,7 @@ export const BrowserPanelView = memo(function BrowserPanelView({
 					<TooltipTrigger asChild>
 						<Button
 							aria-label={t("browser.annotationDiscardAllComments")}
-							className="browser-panel__annotation-discard hover:before:opacity-0"
+							className="browser-panel__annotation-discard hover:bg-transparent"
 							disabled={annotationIdle && annotationState.screenshotCount === 0}
 							onClick={() => void annotationAction("discard-all")}
 							size="icon-sm"
@@ -1459,7 +1459,7 @@ export const BrowserPanelView = memo(function BrowserPanelView({
 											: t("browser.annotate")
 								}
 								aria-pressed={annotationMode || status === "picking"}
-								className="browser-panel__annotate-btn relative aria-pressed:before:opacity-0"
+								className="browser-panel__annotate-btn relative aria-pressed:bg-transparent"
 								disabled={!canAnnotate || status === "sending"}
 								onClick={() => void toggleAnnotationMode()}
 								size="icon-sm"
