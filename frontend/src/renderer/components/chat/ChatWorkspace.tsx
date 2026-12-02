@@ -8895,23 +8895,40 @@ function WelcomeStack({ heading, description, promptsOpen, kind, unavailable = f
 		observer.observe(ghost);
 		return () => observer.disconnect();
 	}, [onRoom]);
-	const chips = (onClick?: (text: string) => void) => prompts.map(({ prompt, chip, icon: Icon }) => (
-		<li key={prompt}>
+	// Delegient's chips: 36px pills on the group tone, the rows' active tone on hover
+	// (fading like every row), a slight press, and a staggered entrance when they show.
+	const chips = (onClick?: (text: string) => void) => prompts.map(({ prompt, chip, icon: Icon }, index) => {
+		const button = (
 			<Button
 				type="button"
 				variant="quiet"
 				shape="pill"
 				title={onClick ? t(prompt) : undefined}
 				tabIndex={onClick ? undefined : -1}
-				className="welcome-prompt-suggestion border-border"
+				// The token, not text-muted-foreground: a light-theme rule on the chat surface pins that class
+				// and would keep the label muted on hover.
+				className="welcome-prompt-suggestion h-9 gap-2 bg-(--group) px-3.5 text-sm text-(--muted-foreground) transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] hover:bg-(--list-row-active) hover:text-foreground focus-visible:bg-(--list-row-active) active:scale-(--scale-press) motion-reduce:transition-none [&_svg]:size-icon-md"
 				disabled={unavailable}
 				onClick={onClick ? () => onClick(t(prompt)) : undefined}
 			>
-				<Icon aria-hidden="true" className="size-icon-sm shrink-0" />
+				<Icon aria-hidden="true" className="shrink-0" />
 				<span className="whitespace-nowrap">{t(chip)}</span>
 			</Button>
-		</li>
-	));
+		);
+		// The invisible measuring copy stays still; the shown chips rise in one after another.
+		return onClick ? (
+			<motion.li
+				key={prompt}
+				initial={reducedMotion ? false : { opacity: 0, y: 6 }}
+				animate={{ opacity: 1, y: 0 }}
+				transition={reducedMotion ? { duration: 0 } : { duration: 0.28, delay: 0.08 + index * 0.04, ease: [0.23, 1, 0.32, 1] }}
+			>
+				{button}
+			</motion.li>
+		) : (
+			<li key={prompt}>{button}</li>
+		);
+	});
 	return (
 		<div className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center [clip-path:inset(-100vh_-100vw_0_-100vw)]">
 			<motion.div
