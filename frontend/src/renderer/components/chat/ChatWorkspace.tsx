@@ -222,7 +222,8 @@ import type { ComposerPromptSuggestion } from "./ComposerEditor";
 import { ChatTokenSkills } from "./sentComposerTokens";
 import { ChatComposer, type ChatComposerHandle, type ComposerMentionSource, type StoredComposerAttachment } from "./ChatComposer";
 import type { ComposerMention } from "../../lib/cloud-mentions";
-import { ContextMeter } from "./ContextMeter";
+import { ContextMeter, type ExpandContextControl } from "./ContextMeter";
+import { longContextTarget } from "../../lib/long-context";
 import { nearQuotaWindow, QuotaSign, QuotaStatus } from "./QuotaReadout";
 import { stagedAttachmentParts, attachmentName } from "./messageAttachments";
 import type { QueuedMessageEditOptions } from "../../types/conversation";
@@ -1984,6 +1985,27 @@ function ChatWorkspaceContent({
 			? "Conversation history is already being compacted."
 			: compactRefusal;
 	const stableUsage = useStableValue(snapshot.usage);
+	// The meter's "move to 1M" button: the same model with a larger window, picked the way
+	// its own menu picks it (the provider's model option, or AO's model setting).
+	const longContext = newWorkDisabled || settingsLocked
+		? undefined
+		: longContextTarget({ configOptions, models, currentModel: stableSettings?.model });
+	// Plain values as deps, so a re-derived target with the same pick keeps the same control.
+	const longKind = longContext?.kind;
+	const longSize = longContext?.size;
+	const longOption = longContext?.kind === "config" ? longContext.optionId : undefined;
+	const longPick = longContext?.kind === "config" ? longContext.value : longContext?.modelId;
+	const meterExpand = useMemo<ExpandContextControl | undefined>(() => {
+		if (!longKind || !longSize || !longPick) return undefined;
+		if (longKind === "config") {
+			return onChooseConfigOption && longOption
+				? { size: longSize, onExpand: () => onChooseConfigOption(longOption, { value: longPick }) }
+				: undefined;
+		}
+		return onChooseSettings
+			? { size: longSize, onExpand: () => onChooseSettings({ ...stableSettings, model: longPick }, "model") }
+			: undefined;
+	}, [longKind, longSize, longOption, longPick, onChooseConfigOption, onChooseSettings, stableSettings]);
 	const { t } = useTranslation();
 	// Near the account's usage limit, a warning sign sits right of the model; its tooltip says why.
 	const nearQuota = useStableValue(nearQuotaWindow(snapshot.rateLimits));
@@ -2008,7 +2030,7 @@ function ChatWorkspaceContent({
 				<TurnSettingsBar
 					agentSwitch={agentSwitch}
 					// The context ring follows the model control, as in Orca: model, ring, then dictation and send.
-					afterPicker={agentSwitch ? <>{quotaSign}<ContextMeter usage={stableUsage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} /></> : quotaSign}
+					afterPicker={agentSwitch ? <>{quotaSign}<ContextMeter usage={stableUsage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} expandContext={meterExpand} /></> : quotaSign}
 					// While the agent wakes or starts; a chat reads "hibernated" until ready.
 					modelsLoading={settingsLoading}
 					lastModel={lastModel}
@@ -2057,6 +2079,7 @@ function ChatWorkspaceContent({
 			stableUsage,
 			meterCompact,
 			meterCompactBlocked,
+			meterExpand,
 			nearQuota,
 			newWorkDisabled,
 			session?.provisionState,
@@ -2698,7 +2721,7 @@ function ChatWorkspaceContent({
 											{/* Shown so the chat reads as itself, but nothing runs its picks until it is restored. */}
 											{terminated && composerSettings ? <div inert className="contents">{composerSettings}</div> : composerSettings}
 											{/* After the model control, as in Orca: model, ring, then dictation and send. */}
-											{agentSwitch ? null : <ContextMeter usage={snapshot.usage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} />}
+											{agentSwitch ? null : <ContextMeter usage={snapshot.usage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} expandContext={meterExpand} />}
 										</>}
 										addMenuItems={agentSwitch && !terminated ? (
 											<ComposerModeItems
