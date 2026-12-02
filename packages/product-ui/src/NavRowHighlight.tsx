@@ -14,8 +14,9 @@ export const NAV_ROW_HIGHLIGHT_HOST_CLASS =
  * Fill behind nav / home recent rows.
  *
  * Design contracts — do not regress:
- * - Always the host's full size. Hover/focus shows it at once: no grow, no
- *   fade, no transition, so the row answers the pointer instantly.
+ * - Always the host's full size, no grow. Hover/focus fades it in and out
+ *   over 150ms with the standard ease (RapidAuth's `transition-colors`);
+ *   instant under reduced motion.
  * - Fine-pointer hover is gated in `styles.css` (`[data-nav-row-highlight-idle]`).
  *   Keyboard uses `:focus-visible` / `:has(:focus-visible)` there — NOT
  *   `:focus-within` (mouse click focus would stick the pill on after toggle).
@@ -35,7 +36,7 @@ export function NavRowHighlight({
 		<span
 			aria-hidden="true"
 			className={cn(
-				"pointer-events-none absolute inset-0 rounded-lg bg-interactive-hover",
+				"pointer-events-none absolute inset-0 rounded-lg bg-interactive-hover transition-[opacity,background-color] duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
 				active ? "bg-interactive-active opacity-100" : "opacity-0",
 				disabled && !active && "opacity-0!",
 				className,

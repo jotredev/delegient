@@ -127,7 +127,7 @@ The sidebar is a compact directory, not a second dashboard.
 - The active project/session uses restrained surface contrast plus a clear selection cue; blue is acceptable for focus/active edge, not as a broad row fill.
 - Row actions appear on hover or focus without moving the label. Actions must not change the row's measured width or trigger navigation.
 - The collapsed rail is icon-first and keeps tooltips, keyboard focus, and fixed titlebar controls usable.
-- Interactive nav rows share `NavRowHighlight`: host backgrounds stay transparent on hover/active/focus; the growing pill owns the fill. Keyboard focus uses `:focus-visible` (not `:focus-within`) so mouse click focus does not stick the pill on.
+- Interactive nav rows share `NavRowHighlight`: host backgrounds stay transparent on hover/active/focus; the full-size pill owns the fill and fades in and out over 150ms on the standard ease, as in RapidAuth's sidebar (`transition-colors`), with the row's text color on the same curve and both instant under reduced motion. Keyboard focus uses `:focus-visible` (not `:focus-within`) so mouse click focus does not stick the pill on.
 - Sidebar chrome uses `top`/`bottom` (not `inset-y` + `h-svh`) so `top-(--sidebar-chrome-offset)` can clear the titlebar without fighting a second height constraint.
 
 ## 5. Operational state and color

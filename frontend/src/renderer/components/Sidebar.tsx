@@ -209,7 +209,7 @@ const NAV_ROW_CLASS =
 const FOOTER_NAV_BUTTON_CLASS = cn(
 	NAV_ROW_CLASS,
 	NAV_ROW_HIGHLIGHT_HOST_CLASS,
-	"flex w-full items-center text-left transition-none",
+	"flex w-full items-center text-left transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
 );
 
 /** Update rows above the account row; collapses away when nothing is pending. */
@@ -233,7 +233,7 @@ const TREE_ROW_HIT_CLASS = "before:absolute before:inset-y-0 before:right-full b
 
 // Search + Sessions/Projects section chrome: same type, icon, and row size.
 const SECTION_ROW_CLASS =
-	"flex h-11 w-full min-w-0 items-center gap-3 rounded-[12px] px-3.5 [&>[data-nav-row-highlight]]:rounded-[12px] text-sm font-medium text-muted-foreground [&_svg]:size-icon-md [&_svg]:shrink-0";
+	"flex h-11 w-full min-w-0 items-center gap-3 rounded-[12px] px-3.5 [&>[data-nav-row-highlight]]:rounded-[12px] text-sm font-medium text-muted-foreground transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none [&_svg]:size-icon-md [&_svg]:shrink-0";
 
 // Mirrors the daemon's display-name cap (maxDisplayNameLen) and the spawn
 // `--name` flag, so inline edits never round-trip a value the API would reject.
@@ -2079,7 +2079,7 @@ const ProjectItem = memo(function ProjectItem({
 										SIDEBAR_ROW_CLASS,
 										!workspace.hostId && "cursor-grab active:cursor-grabbing",
 										isPinned ? "pr-sidebar-project-actions-pinned" : "pr-sidebar-project-actions",
-										"transition-none",
+										"transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
 										projectIsDragging && "!cursor-grabbing",
 										projectDragInProgress && "hover:text-muted-foreground active:text-muted-foreground",
 										"group-data-[collapsible=icon]:size-control-board! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:font-semibold",
@@ -3822,7 +3822,7 @@ function SidebarTopNavRow({
 				NAV_ROW_CLASS,
 				"[&_svg]:size-icon-md",
 				NAV_ROW_HIGHLIGHT_HOST_CLASS,
-				"transition-none",
+				"transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
 				"group-data-[collapsible=icon]:size-control-board! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-0!",
 			)}
 			aria-current={active ? "page" : undefined}
