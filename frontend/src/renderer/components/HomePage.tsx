@@ -49,7 +49,7 @@ import { useEdgeFadeRef } from "../hooks/useEdgeFade";
 const GITHUB_REPOSITORY_URL = "https://github.com/jotredev/delegient";
 const RECENT_PROJECT_LIMIT = 3;
 const HOME_BUTTON_CLASS =
-	"flex w-full items-center gap-3 rounded-lg bg-card px-4 py-3 transition-[background-color] duration-fast ease-out hover:bg-accent hover:text-foreground";
+	"flex w-full items-center gap-3 rounded-(--radius-row) bg-(--group) px-4 py-3 hover:bg-(--list-row-active) hover:text-foreground";
 const HOME_ICON_SLOT_CLASS =
 	"grid size-8 shrink-0 place-items-center text-muted-foreground [&_svg]:size-4";
 const HOME_PROJECT_ICON_CLASS =
@@ -94,7 +94,7 @@ function ProjectRow({ project, onClick, emptyTimeLabel }: { project: WorkspaceSu
 			)}
 			onClick={onClick}
 		>
-			<NavRowHighlight className="bg-card" />
+			<NavRowHighlight className="bg-(--list-row-hover)" />
 			<span className={cn(HOME_PROJECT_ICON_CLASS, "relative z-[1]")} aria-hidden="true">
 				{project.folderMissing ? <AlertTriangle className="text-warning" /> : <Folder />}
 			</span>

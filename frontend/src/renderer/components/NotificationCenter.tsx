@@ -831,7 +831,7 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 				align="end"
 				aria-label={t("notify.title")}
 				data-telemetry-surface="notifications_panel"
-				className="flex max-h-[calc(100dvh-5rem)] w-notification-width max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-lg p-0 [&_button]:transition-none [&_a]:transition-none"
+				className="flex max-h-[calc(100dvh-5rem)] w-notification-width max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-lg p-0"
 				sideOffset={6}
 			>
 				<div className="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border px-3">
@@ -1028,7 +1028,7 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 							if (!cursor || !host.data) return null;
 							return (
 								<Pressable
-									className="block w-full border-t border-border bg-surface px-3 py-3 text-center text-caption font-medium text-muted-foreground transition-none hover:bg-interactive-hover hover:text-foreground disabled:opacity-50"
+									className="block w-full border-t border-border bg-surface px-3 py-3 text-center text-caption font-medium text-muted-foreground hover:bg-interactive-hover hover:text-foreground disabled:opacity-50"
 									disabled={remoteLoadingEarlierHost !== null}
 									key={host.hostId}
 									onClick={() => void loadRemoteEarlier(host.hostId, cursor)}
@@ -1119,7 +1119,7 @@ const NotificationItem = memo(function NotificationItem({
 		<div ref={rowRef} className="touch-pan-y select-none border-b border-border last:border-b-0" role="listitem">
 			<div
 				className={cn(
-					"group grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 pl-3.5 pr-3 py-3 text-left transition-none hover:bg-interactive-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+					"group grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 pl-3.5 pr-3 py-3 text-left hover:bg-interactive-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
 					highlighted && "bg-interactive-hover",
 					canOpenSession
 						? "cursor-pointer active:bg-interactive-active"
@@ -1308,7 +1308,7 @@ const CloudNotificationItem = memo(function CloudNotificationItem({
 		<div ref={rowRef} className="touch-pan-y select-none border-b border-border last:border-b-0" data-notification-source="cloud" role="listitem">
 			<div
 				className={cn(
-					"group grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 pl-3.5 pr-3 py-3 text-left transition-none hover:bg-interactive-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+					"group grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 pl-3.5 pr-3 py-3 text-left hover:bg-interactive-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
 					highlighted && "bg-interactive-hover",
 					canOpenSession
 						? "cursor-pointer active:bg-interactive-active"

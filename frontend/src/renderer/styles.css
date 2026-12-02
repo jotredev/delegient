@@ -8604,3 +8604,26 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
 :is([role="menu"], [role="listbox"], [data-slot="select-content"], .settings-menu-surface, [data-slot="popover-content"]) {
 	box-shadow: var(--shadow-flyout);
 }
+
+/* Hover fade everywhere (RapidAuth's transition-colors): every interactive
+   row, item and control eases its colors and fills in and out over 150ms on
+   the standard ease. In the base layer and behind :where(), so any explicit
+   transition utility on a component still wins. Instant under reduced motion
+   and while the theme flips (data-theme-transition, top of this file). */
+@layer base {
+	:where(button, a[href], summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item], [data-nav-row-highlight], .list-row),
+	:where([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item])::before,
+	:where([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item]) svg {
+		transition-property: color, background-color, border-color, outline-color, fill, stroke, opacity;
+		transition-duration: 150ms;
+		transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+	}
+
+	@media (prefers-reduced-motion: reduce) {
+		:where(button, a[href], summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item], [data-nav-row-highlight], .list-row),
+		:where([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item])::before,
+		:where([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item]) svg {
+			transition-duration: 0ms;
+		}
+	}
+}

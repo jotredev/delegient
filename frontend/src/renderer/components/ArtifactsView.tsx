@@ -697,7 +697,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 				<div className={cn(
 					// The hovered row stacks the interactive layer on the hover surface:
 					// the hover surface alone is only a shade off the row's own.
-					"group/artifact relative flex min-h-12 items-center gap-3 rounded-md bg-card py-1.5 ps-4 pe-2 transition-none hover:bg-accent focus-within:bg-accent @max-3xl:min-h-14",
+					"group/artifact relative flex min-h-12 items-center gap-3 rounded-md bg-card py-1.5 ps-4 pe-2 hover:bg-accent focus-within:bg-accent @max-3xl:min-h-14",
 					"before:pointer-events-none before:absolute before:inset-0 before:rounded-md hover:before:bg-interactive-active focus-within:before:bg-interactive-active",
 					selection?.selected && "ring-2 ring-primary",
 				)}>
@@ -707,7 +707,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 							aria-describedby={selectionDescriptionId}
 							aria-label={selection.label}
 							checked={selection.selected}
-							className="relative z-[2] transition-none duration-0"
+							className="relative z-[2]"
 							disabled={Boolean(selection.disabledReason)}
 							onCheckedChange={toggle}
 							title={selection.disabledReason}
@@ -758,7 +758,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 							startsSession={Boolean(row.kept)}
 							pinned={pinned}
 							onTogglePin={() => togglePinnedArtifact(id)}
-							className="bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] hover:bg-[var(--solid-accent,var(--accent))] dark:hover:bg-[var(--solid-accent,var(--accent))] transition-none duration-0 [@media(hover:hover)]:opacity-0 group-hover/artifact:opacity-100 group-focus-within/artifact:opacity-100 data-[state=open]:opacity-100"
+							className="bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] hover:bg-[var(--solid-accent,var(--accent))] dark:hover:bg-[var(--solid-accent,var(--accent))] [@media(hover:hover)]:opacity-0 group-hover/artifact:opacity-100 group-focus-within/artifact:opacity-100 data-[state=open]:opacity-100"
 						/>}
 					</div>}
 				</div>
@@ -784,7 +784,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 					startsSession={Boolean(row.kept)}
 					pinned={pinned}
 					onTogglePin={() => togglePinnedArtifact(id)}
-					className="bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] hover:bg-[var(--solid-accent,var(--accent))] dark:hover:bg-[var(--solid-accent,var(--accent))] transition-none duration-0 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100"
+					className="bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] hover:bg-[var(--solid-accent,var(--accent))] dark:hover:bg-[var(--solid-accent,var(--accent))] [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100"
 				/>
 			)}
 		/>
