@@ -1045,7 +1045,7 @@
 	"cues.commandRequired": "Se requiere un comando.",
 	"cues.promptRequired": "Se requiere una instrucción.",
 	"cues.fieldTooLong": "{{field}} debe tener como máximo {{limit}} bytes UTF-8.",
-	"cues.settingsDescription": "Guarda comandos e instrucciones para agentes como atajos reutilizables para este proyecto.",
+	"cues.settingsDescription": "Atajos de este proyecto. Los lanzas con ▷ sobre la sesión que tengas abierta (orquestador o worker) o en una sesión nueva.\n• Comando: se ejecuta en una terminal de esa sesión, p. ej. «npm test».\n• Instrucción: se le escribe tal cual al agente, p. ej. «Resume lo que cambió desde el último commit».",
 	"cues.title": "Cues",
 	"cues.typeLabel": "Type",
 	"cues.typeName.agent": "Agent",

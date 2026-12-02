@@ -1033,7 +1033,7 @@
 	"cues.commandRequired": "A command is required.",
 	"cues.promptRequired": "A prompt is required.",
 	"cues.fieldTooLong": "{{field}} must be at most {{limit}} UTF-8 bytes.",
-	"cues.settingsDescription": "Save commands and agent prompts as reusable shortcuts for this project.",
+	"cues.settingsDescription": "Shortcuts for this project. Run them with ▷ on the open session (orchestrator or worker) or in a new session.\n• Command: runs in a terminal of that session, e.g. \"npm test\".\n• Instruction: sent to the agent as written, e.g. \"Summarize what changed since the last commit\".",
 	"cues.title": "Cues",
 	"cues.typeLabel": "Type",
 	"cues.typeName.agent": "Agent",
