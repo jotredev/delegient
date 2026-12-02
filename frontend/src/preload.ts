@@ -298,6 +298,8 @@ const api = {
 		getZoomFactor: () => webFrame.getZoomFactor(),
 		/** Back to 100%, as Cmd+0 does. */
 		resetZoom: () => webFrame.setZoomLevel(0),
+		/** One step in or out, the step Cmd+= and Cmd+- take (half a Chromium zoom level), kept between about 58% and 227%. */
+		zoomBy: (direction: 1 | -1) => webFrame.setZoomLevel(Math.min(4.5, Math.max(-3, webFrame.getZoomLevel() + direction * 0.5))),
 		chooseDirectory: (input?: string | { title?: string; defaultPath?: string }) => ipcRenderer.invoke("app:chooseDirectory", input) as Promise<string | null>,
 		checkGitRepository: (remoteUrl: string) => ipcRenderer.invoke("app:checkGitRepository", remoteUrl) as Promise<boolean>,
 		openExternal: (url: string) => ipcRenderer.invoke("app:openExternal", url) as Promise<void>,

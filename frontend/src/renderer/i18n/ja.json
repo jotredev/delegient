@@ -294,6 +294,8 @@
 	"agentSwitch.autoCompactHintToggle": "{{agent}} が会話を自動で圧縮するかどうか。",
 	"agentSwitch.autoCompactRestarts": "変更するとエージェントが再起動します。会話は保持されます。",
 	"zoom.percent": "{{value}}%",
+	"zoom.out": "縮小",
+	"zoom.in": "拡大",
 	"zoom.reset": "リセット",
 	"settings.zoom.label": "インターフェースの拡大率",
 	"settings.zoom.hint.mac": "Cmd+= で拡大、Cmd+− で縮小、Cmd+0 で 100% に戻ります。",

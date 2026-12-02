@@ -294,6 +294,8 @@
 	"agentSwitch.autoCompactHintToggle": "{{agent}} konuşmayı kendiliğinden sıkıştırsın mı.",
 	"agentSwitch.autoCompactRestarts": "Değiştirmek ajanı yeniden başlatır; konuşma korunur.",
 	"zoom.percent": "%{{value}}",
+	"zoom.out": "Uzaklaştır",
+	"zoom.in": "Yakınlaştır",
 	"zoom.reset": "Sıfırla",
 	"settings.zoom.label": "Arayüz yakınlaştırma",
 	"settings.zoom.hint.mac": "Cmd+= yakınlaştırır, Cmd+− uzaklaştırır, Cmd+0 %100'e döndürür.",

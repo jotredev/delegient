@@ -294,6 +294,8 @@
 	"agentSwitch.autoCompactHintToggle": "{{agent}} 是否自行压缩对话。",
 	"agentSwitch.autoCompactRestarts": "更改后会重启代理，对话会保留。",
 	"zoom.percent": "{{value}}%",
+	"zoom.out": "缩小",
+	"zoom.in": "放大",
 	"zoom.reset": "重置",
 	"settings.zoom.label": "界面缩放",
 	"settings.zoom.hint.mac": "Cmd+= 放大，Cmd+− 缩小，Cmd+0 恢复到 100%。",

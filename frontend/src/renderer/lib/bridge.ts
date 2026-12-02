@@ -30,6 +30,7 @@ export const aoBridge: AoBridge =
 			getVersion: async () => "0.0.0-preview",
 			getZoomFactor: () => 1,
 			resetZoom: () => undefined,
+			zoomBy: () => undefined,
 			chooseDirectory: async () => null,
 			checkGitRepository: async () => true,
 			openExternal: async (url: string) => {

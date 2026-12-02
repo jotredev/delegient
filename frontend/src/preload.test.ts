@@ -29,7 +29,7 @@ vi.mock("electron", () => ({
 		send: electronMocks.send,
 	},
 	webUtils: { getPathForFile: electronMocks.getPathForFile },
-	webFrame: { getZoomFactor: () => 1, setZoomLevel: () => undefined },
+	webFrame: { getZoomFactor: () => 1, getZoomLevel: () => 0, setZoomLevel: () => undefined },
 }));
 
 await import("./preload");

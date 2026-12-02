@@ -295,6 +295,8 @@
 	"agentSwitch.autoCompactHintToggle": "Si {{agent}} compacta la conversación por su cuenta.",
 	"agentSwitch.autoCompactRestarts": "Cambiarlo reinicia el agente; la conversación se conserva.",
 	"zoom.percent": "{{value}} %",
+	"zoom.out": "Alejar",
+	"zoom.in": "Acercar",
 	"zoom.reset": "Restablecer",
 	"settings.zoom.label": "Zoom de la interfaz",
 	"settings.zoom.hint.mac": "Cmd+= acerca, Cmd+− aleja y Cmd+0 vuelve al 100 %.",

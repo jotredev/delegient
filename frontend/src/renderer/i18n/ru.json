@@ -288,6 +288,8 @@
 	"agentSwitch.autoCompactHintToggle": "Сжимает ли {{agent}} разговор самостоятельно.",
 	"agentSwitch.autoCompactRestarts": "Изменение перезапускает агента; разговор сохраняется.",
 	"zoom.percent": "{{value}} %",
+	"zoom.out": "Уменьшить",
+	"zoom.in": "Увеличить",
 	"zoom.reset": "Сбросить",
 	"settings.zoom.label": "Масштаб интерфейса",
 	"settings.zoom.hint.mac": "Cmd+= увеличивает, Cmd+− уменьшает, Cmd+0 возвращает 100 %.",

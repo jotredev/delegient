@@ -13,7 +13,7 @@ import { CliShadowSettingsRow } from "./CliShadowSettingsRow";
 import { openChromeAgentsSettings } from "./BrowserChromeSection";
 import { Button } from "../ui/button";
 import { useAppZoom } from "../../hooks/useAppZoom";
-import { ArrowRight } from "@/components/app-icons";
+import { ArrowRight, Minus, Plus } from "@/components/app-icons";
 import { useTerminalShellStore } from "../../stores/terminal-shell-store";
 import { checkTerminalShellPath, useTerminalShells } from "../../hooks/useTerminalShells";
 import { DataRetentionSection } from "./DataRetentionSection";
@@ -727,12 +727,18 @@ function SimulateNewMachineRow() {
 /** The window's zoom at a glance, with a way back to 100%; Cmd+= / Cmd+- / Cmd+0 change it. */
 function InterfaceZoomRow() {
 	const { t } = useTranslation();
-	const { percent, reset } = useAppZoom();
+	const { percent, reset, zoomIn, zoomOut, canZoomIn, canZoomOut } = useAppZoom();
 	return (
 		<SettingsRow label={t("settings.zoom.label")} description={t(isMacPlatform() ? "settings.zoom.hint.mac" : "settings.zoom.hint.other")}>
-			<div className="flex items-center gap-2">
-				<span className="text-sm tabular-nums text-settings-label" data-testid="interface-zoom">{t("zoom.percent", { value: percent })}</span>
-				<Button type="button" size="sm" variant="ghost" disabled={percent === 100} onClick={reset}>
+			<div className="flex items-center gap-1">
+				<Button type="button" size="icon-sm" variant="quiet" aria-label={t("zoom.out")} disabled={!canZoomOut} onClick={zoomOut}>
+					<Minus aria-hidden="true" className="size-icon-md" />
+				</Button>
+				<span className="min-w-14 text-center text-sm tabular-nums text-settings-label" data-testid="interface-zoom">{t("zoom.percent", { value: percent })}</span>
+				<Button type="button" size="icon-sm" variant="quiet" aria-label={t("zoom.in")} disabled={!canZoomIn} onClick={zoomIn}>
+					<Plus aria-hidden="true" className="size-icon-md" />
+				</Button>
+				<Button type="button" size="sm" variant="ghost" className="ms-1" disabled={percent === 100} onClick={reset}>
 					{t("zoom.reset")}
 				</Button>
 			</div>

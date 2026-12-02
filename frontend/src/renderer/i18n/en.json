@@ -294,6 +294,8 @@
 	"agentSwitch.autoCompactHintToggle": "Whether {{agent}} compacts the conversation on its own.",
 	"agentSwitch.autoCompactRestarts": "Changing it restarts the agent; the conversation is kept.",
 	"zoom.percent": "{{value}}%",
+	"zoom.out": "Zoom out",
+	"zoom.in": "Zoom in",
 	"zoom.reset": "Reset",
 	"settings.zoom.label": "Interface zoom",
 	"settings.zoom.hint.mac": "Cmd+= zooms in, Cmd+− zooms out and Cmd+0 returns to 100%.",
