@@ -812,6 +812,12 @@ export interface ChatWorkspaceProps {
 	/** An empty header strip sits above: center the empty chat in the window, not below the strip. */
 	centerInWindow?: boolean;
 	welcomeHeading?: string;
+	/** A line under the welcome heading saying what sending does (New task: a worker is created). */
+	welcomeDescription?: string;
+	/** Replaces the empty composer's placeholder. */
+	composerPlaceholder?: string;
+	/** Names the send button, drawn as text, where a send creates something (New task: "Create task"). */
+	sendLabel?: string;
 	/** The project has a setup script, so the start-up checklist lists that step. */
 	showSetupStep?: boolean;
 	/** Keep files the workspace cannot take yet in the composer, sent with the message. */
@@ -1067,6 +1073,9 @@ function ChatWorkspaceContent({
 	parkUnsentSends = true,
 	centerInWindow = false,
 	welcomeHeading,
+	welcomeDescription,
+	composerPlaceholder,
+	sendLabel,
 	showSetupStep = true,
 	holdAttachments,
 	onHeldAttachmentsChange,
@@ -2645,6 +2654,7 @@ function ChatWorkspaceContent({
 									{conversationEmpty ? (
 										<WelcomeStack
 											heading={emptyChatHeading}
+											description={welcomeDescription}
 											// While an orchestrator starts the prompts stay put, disabled, so they don't
 											// pop in at the handoff. Other fenced chats keep them hidden.
 											promptsOpen={composerEmpty && (!newWorkDisabled || pendingInPlaceStart || orchestratorStarting)}
@@ -2777,7 +2787,8 @@ function ChatWorkspaceContent({
 										// task can have non-message activity before its first visible chat
 										// message, and the generic placeholder makes a still-empty composer
 										// look like a regression.
-										emptyPlaceholder={conversationEmpty ? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : EMPTY_CHAT_PLACEHOLDER) : undefined}
+										emptyPlaceholder={conversationEmpty ? (composerPlaceholder ?? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : EMPTY_CHAT_PLACEHOLDER)) : undefined}
+										sendLabel={conversationEmpty ? sendLabel : undefined}
 										skills={skills}
 										skillsLoading={skillsLoading}
 										filePaths={filePaths}
@@ -8858,7 +8869,7 @@ const WELCOME_SETTLE = { duration: 0.34, ease: [0.32, 0.72, 0, 1] } as const;
  * an opacity, so the animation that starts on the first keystroke never relays out
  * the page while the user types.
  */
-function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick, onRoom }: { heading: string; promptsOpen: boolean; kind: WelcomeKind; unavailable?: boolean; onPick: (text: string) => void; onRoom: (height: number) => void }) {
+function WelcomeStack({ heading, description, promptsOpen, kind, unavailable = false, onPick, onRoom }: { heading: string; description?: string; promptsOpen: boolean; kind: WelcomeKind; unavailable?: boolean; onPick: (text: string) => void; onRoom: (height: number) => void }) {
 	const { t } = useTranslation();
 	const reducedMotion = useReducedMotion();
 	const { label, prompts } = WELCOME_PROMPTS[kind];
@@ -8871,7 +8882,7 @@ function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick,
 	// stack's full room is known from the first frame even when a restored draft
 	// keeps the prompts hidden, and it never changes as typing hides or shows them.
 	// The composer keeps that room above it, so it stays put.
-	const headingRef = useRef<HTMLHeadingElement>(null);
+	const headingRef = useRef<HTMLDivElement>(null);
 	const ghostRef = useRef<HTMLUListElement>(null);
 	const [promptsHeight, setPromptsHeight] = useState(0);
 	useLayoutEffect(() => {
@@ -8907,7 +8918,7 @@ function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick,
 	));
 	return (
 		<div className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center [clip-path:inset(-100vh_-100vw_0_-100vw)]">
-			<motion.h1
+			<motion.div
 				ref={headingRef}
 				layout={reducedMotion ? false : "position"}
 				// Glide only when the prompts come or go. The first measurement fills the
@@ -8918,10 +8929,12 @@ function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick,
 				// The `/` and `@` menus open where the heading stands, so it steps aside for them.
 				// Anchored on the composer box alone: a group-has variant would restyle the app
 				// on every DOM change (style-invalidation.test.ts).
-				className="mb-5 text-center text-2xl font-normal tracking-tight text-foreground transition-opacity duration-150 ease-out motion-reduce:transition-none [[data-chat-composer-box]:has([data-composer-suggest-menu])>*>&]:opacity-0 sm:text-3xl"
+				className="mb-5 flex flex-col items-center text-center transition-opacity duration-150 ease-out motion-reduce:transition-none [[data-chat-composer-box]:has([data-composer-suggest-menu])>*>&]:opacity-0"
 			>
-				{heading}
-			</motion.h1>
+				<h1 className="text-2xl font-normal tracking-tight text-foreground sm:text-3xl">{heading}</h1>
+				{/* What sending does, where a send creates something rather than continuing a chat. */}
+				{description ? <p className="mt-2 max-w-md text-sm text-balance text-muted-foreground">{description}</p> : null}
+			</motion.div>
 			<div aria-hidden="true" className="w-full shrink-0" style={{ height: promptsOpen ? promptsHeight : 0 }} />
 			<ul ref={ghostRef} aria-hidden="true" className="invisible absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 pb-4">
 				{chips()}

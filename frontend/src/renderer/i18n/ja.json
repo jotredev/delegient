@@ -3593,6 +3593,10 @@
 	"shell.pinProject": "Pin to top",
 	"shell.unpinProject": "Unpin",
 	"newTask.task": "Task",
+	"newTask.page.heading": "{{project}} の新しいタスク",
+	"newTask.page.description": "専用のブランチとワークツリーを持つワーカーが作成されます。作成するとそのセッションが開きます。",
+	"newTask.page.placeholder": "タスクを説明してください…",
+	"newTask.page.create": "タスクを作成",
 	"newTask.taskPlaceholders": [
 		"バックエンドのファイルを確認し、デッドコードがないか教えてください",
 		"すべてのプルリクエストでテストを実行する GitHub Actions ワークフローを設定してください",

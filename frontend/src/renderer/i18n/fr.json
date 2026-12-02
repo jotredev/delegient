@@ -3666,6 +3666,10 @@
 	"shell.pinProject": "Pin to top",
 	"shell.unpinProject": "Unpin",
 	"newTask.task": "Task",
+	"newTask.page.heading": "Nouvelle tâche dans {{project}}",
+	"newTask.page.description": "Un worker est créé avec sa propre branche et son worktree. La créer ouvre sa session.",
+	"newTask.page.placeholder": "Décrivez la tâche…",
+	"newTask.page.create": "Créer la tâche",
 	"newTask.taskPlaceholders": [
 		"Parcourez les fichiers du backend et dites-moi s'il y a du code mort",
 		"Configurez un flux de travail GitHub Actions qui exécute des tests à chaque pull request",

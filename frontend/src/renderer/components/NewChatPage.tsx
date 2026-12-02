@@ -26,6 +26,8 @@ import { readChatSettingsTemplate, readChatSkills } from "../lib/chat-settings-t
 import { mergeChatSkills, useAgentSkillsQuery } from "../hooks/useAgentSkillsQuery";
 import { agentModelDisplayLabel } from "../lib/agent-model-choices";
 import { ChatWorkspace } from "./chat/ChatWorkspace";
+import { AgentAvatar } from "./AgentAvatar";
+import { TerminalTabFrame } from "./TerminalTabFrame";
 import type { ChatComposerHandle } from "./chat/ChatComposer";
 import { handOffComposerDraft } from "../lib/chat-context-bus";
 import { sessionUiKey } from "../lib/hosts";
@@ -498,13 +500,36 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 		</div>
 	) : task.modelWarning;
 
+	// A project's New task creates a worker, so the page reads as creating one, not as a
+	// chat already under way: a provisional tab, "New task in <project>", what sending
+	// does, and a Create task button. The Scratchpad and a report keep the chat's welcome.
+	const createsWorker = !report && projectId !== STANDALONE_WORKSPACE_ID && projectId !== CLOUD_STANDALONE_WORKSPACE_ID
+		&& !listedWorkspaces?.some((workspace) => workspace.id === projectId && isScratchpadWorkspace(workspace));
+	const projectName = listedWorkspaces?.find((workspace) => workspace.id === projectId)?.name;
+	const pageTabLabel = echo ? sessionNameFromBrief(echo.text) : t("command.newTask");
+
 	return (
 		<div className="flex h-full min-h-0 flex-col" data-telemetry-surface="new_chat">
 			{/* No session yet: the shared session frame with no tabs holds the header's
 			    place and surface, so nothing moves or changes colour at handoff. The
 			    divider is dropped (styles.css) so the bar reads as bare chrome. */}
 			<div aria-hidden="true" className="new-chat-topbar flex h-toolbar w-full shrink-0 overflow-hidden">
-				<SessionTabsTopbar hideActions tabs={null} />
+				<SessionTabsTopbar
+					hideActions
+					// The tab the worker's session will take: it keeps this place and becomes the
+					// task's title once sent, so nothing jumps at handoff.
+					tabs={createsWorker ? (
+						<div className="flex h-full items-stretch">
+							<TerminalTabFrame
+								active
+								icon={harness ? <AgentAvatar className="size-icon-sm!" decorative provider={harness} /> : undefined}
+								label={pageTabLabel}
+								wide="session"
+								buttonProps={{ tabIndex: -1, type: "button" }}
+							/>
+						</div>
+					) : null}
+				/>
 			</div>
 			{/* The placeholder bar above is its drag region; without it (bar-less panel) this keeps the top edge draggable. */}
 			<BareTopbarDragStrip />
@@ -525,7 +550,10 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 				sessionRole="worker"
 				hideHeader
 				centerInWindow
-				welcomeHeading={report ? t("report.heading") : undefined}
+				welcomeHeading={report ? t("report.heading") : createsWorker ? (projectName ? t("newTask.page.heading", { project: projectName }) : t("command.newTask")) : undefined}
+				welcomeDescription={createsWorker ? t("newTask.page.description") : undefined}
+				composerPlaceholder={createsWorker ? t("newTask.page.placeholder") : undefined}
+				sendLabel={createsWorker ? t("newTask.page.create") : undefined}
 				localEchos={echo ? [echo] : undefined}
 				openingStartedAt={echo?.createdAt}
 				// A local chat's session composer takes over what is typed while it starts.

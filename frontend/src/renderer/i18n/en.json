@@ -3609,6 +3609,10 @@
 	"session.prMix.merged_one": "{{count}} merged",
 	"session.prMix.merged_other": "{{count}} merged",
 	"newTask.task": "Task",
+	"newTask.page.heading": "New task in {{project}}",
+	"newTask.page.description": "A worker is created with its own branch and worktree. Creating it opens its session.",
+	"newTask.page.placeholder": "Describe the task…",
+	"newTask.page.create": "Create task",
 	"newTask.taskPlaceholders": [
 		"Go through the backend files and let me know if there is any dead code in there",
 		"Set up a GitHub Actions workflow that runs tests on every pull request",

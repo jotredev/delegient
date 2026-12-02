@@ -369,6 +369,7 @@ export const ChatComposer = memo(function ChatComposer({
 	assetSessionId,
 	acceptedClientMessageIds,
 	emptyPlaceholder,
+	sendLabel,
 	promptSuggestion,
 	onSelectAnnotation,
 	sentMessages,
@@ -442,6 +443,8 @@ export const ChatComposer = memo(function ChatComposer({
 	attachmentsRefusal?: string;
 	/** A contextual prompt shown before an otherwise empty conversation begins. */
 	emptyPlaceholder?: string;
+	/** Draws the send button as text with this name, where a send creates something (New task: "Create task"). */
+	sendLabel?: string;
 	/** A proposed next message, kept out of the draft until accepted with Tab. */
 	promptSuggestion?: ComposerPromptSuggestion;
 	/** The provider's skills. Empty leaves `/` an ordinary character. */
@@ -1155,6 +1158,8 @@ export const ChatComposer = memo(function ChatComposer({
 	const canContinueTurn = Boolean(
 		onContinue && !canStopTurn && !controlsDisabled && !hasDraft && !savingQueuedEdit && !durableDelivery,
 	);
+	// A labeled send reads as the action it starts; stop, continue and steer keep their icons.
+	const labeledSend = Boolean(sendLabel) && !canStopTurn && !canContinueTurn && !showsSteer;
 	const [continuing, setContinuing] = useState(false);
 	const continueTurn = () => {
 		if (!onContinue || continuing) return;
@@ -3154,8 +3159,9 @@ export const ChatComposer = memo(function ChatComposer({
 									<Button
 										type={canStopTurn || canContinueTurn ? "button" : "submit"}
 										variant="primary"
-										size="icon-sm"
+										size={labeledSend ? "sm" : "icon-sm"}
 										shape="pill"
+										className={labeledSend ? "gap-1.5 px-3" : undefined}
 										disabled={canStopTurn ? Boolean(stopping) : canContinueTurn ? continuing : !sendActionEnabled}
 										onClick={canStopTurn ? onInterrupt : canContinueTurn ? continueTurn : undefined}
 										aria-label={canStopTurn ? (stopping ? "Stopping turn" : "Stop turn") : canContinueTurn ? "Continue turn" : sendActionLabel}
@@ -3174,6 +3180,7 @@ export const ChatComposer = memo(function ChatComposer({
 										) : (
 											<ArrowUp aria-hidden="true" className="size-3.5" />
 										)}
+										{labeledSend ? <span>{sendLabel}</span> : null}
 									</Button>
 								</span>
 							</TooltipTrigger>
