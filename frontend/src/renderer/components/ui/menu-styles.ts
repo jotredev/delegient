@@ -12,5 +12,5 @@ export const actionMenuDestructiveItemClass =
 	"text-destructive focus:text-destructive [&_svg]:text-destructive focus:[&_svg]:text-destructive";
 
 export const actionMenuLabelClass = "px-3 py-1.5 text-micro tracking-wide text-passive";
-/** Groups split by space only: menus draw no divider lines (DESIGN.md). */
-export const actionMenuSeparatorClass = "my-1 h-px bg-transparent";
+/** Groups split by a hair more space than rows (4px against 2px), never by a line (DESIGN.md). */
+export const actionMenuSeparatorClass = "my-0 h-0 bg-transparent";

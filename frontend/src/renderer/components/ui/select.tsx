@@ -119,7 +119,7 @@ function SelectSeparator({ className, ...props }: React.ComponentProps<typeof Se
 	return (
 		<SelectPrimitive.Separator
 			data-slot="select-separator"
-			className={cn("pointer-events-none my-1 h-px bg-transparent", className)}
+			className={cn("pointer-events-none my-0 h-0 bg-transparent", className)}
 			{...props}
 		/>
 	);

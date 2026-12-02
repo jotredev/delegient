@@ -8643,6 +8643,16 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
 		transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
+	/* Except inside menus, selects and Cmd+K: the pointer sweeps through their rows, and a
+	   fading highlight trails it (two rows lit at once, a "shadow" behind the cursor). Their
+	   highlight switches at once, as in RapidAuth's menus. Later in the layer at the same
+	   :where() weight, so it wins over the rule above. */
+	:where([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item]),
+	:where([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item])::before,
+	:where([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item]) svg {
+		transition-duration: 0ms;
+	}
+
 	@media (prefers-reduced-motion: reduce) {
 		:where(button, a[href], summary, [role="button"], [role="link"], [role="tab"], [role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item], [data-nav-row-highlight], .list-row),
 		:where([role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"], [role="option"], [cmdk-item])::before,
