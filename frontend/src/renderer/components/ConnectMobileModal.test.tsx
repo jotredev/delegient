@@ -359,7 +359,7 @@ test("shows the store links as one segmented control beside Get the app", async 
 	const ios = await screen.findByRole("button", { name: "Open Delegient on the App Store" });
 	const android = screen.getByRole("button", { name: "Open Delegient on Google Play" });
 	expect(ios.parentElement).toBe(android.parentElement);
-	expect(ios.parentElement).toHaveClass("bg-(--color-bg-settings-input)");
+	expect(ios.parentElement).toHaveClass("bg-(--card)");
 	expect(ios.parentElement?.parentElement).toHaveTextContent("Get the app");
 });
 
