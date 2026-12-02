@@ -46,6 +46,7 @@ import { fetchPairingCode, mobilePairingCodeQueryKey, PAIRING_CODE_REFRESH_MS } 
 import { findSettingsTarget, highlightSettingsTarget, SETTINGS_FOCUS_HIGHLIGHT_MS } from "../lib/settings-focus";
 import { useEdgeFade } from "../hooks/useEdgeFade";
 import { SettingsBrowserLinkContext, SettingsBrowserOverlay } from "./settings/SettingsBrowserOverlay";
+import { MenuModalDefaultContext } from "./ui/dropdown-menu";
 
 function initialProjectSaveState(): ProjectSettingsSaveState {
 	return { phase: "idle" };
@@ -581,7 +582,7 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 	return (
 		<>
 		{createPortal(
-			<div className="contents" data-telemetry-surface={layer.telemetrySurface} onPointerDownCapture={(event) => { bodyPointerDown.current = event.nativeEvent; }}>{layer.body()}</div>,
+			<div className="contents" data-telemetry-surface={layer.telemetrySurface} onPointerDownCapture={(event) => { bodyPointerDown.current = event.nativeEvent; }}><MenuModalDefaultContext.Provider value>{layer.body()}</MenuModalDefaultContext.Provider></div>,
 			bodyHost,
 		)}
 		<Dialog.Root open={!covered} onOpenChange={(open) => { if (!open) layer.close(); }}>
@@ -598,13 +599,13 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 						"fixed left-1/2 top-1/2 z-overlay h-[min(40rem,calc(100vh-3rem))] w-(--size-settings-dialog-wide) max-h-none -translate-x-1/2 -translate-y-1/2 origin-center overflow-hidden p-0 animate-modal-in motion-reduce:animate-none sm:rounded-lg",
 					)}
 					onOpenAutoFocus={(event) => {
-						// Land on the current section (or the first field), not the close button.
+						// Land on the dialog itself, not the close button and not a nav row:
+						// focusing a row from a menu click made Chrome draw its keyboard ring.
+						// Tab moves on to the current section from here.
 						const root = contentRef.current;
-						const target = root?.querySelector<HTMLElement>('nav button[aria-current="page"]:not(:disabled)')
-							?? root?.querySelector<HTMLElement>('.settings-dialog-body :is(input, textarea, select, button):not(:disabled)');
-						if (!target) return;
+						if (!root) return;
 						event.preventDefault();
-						target.focus({ preventScroll: true });
+						root.focus({ preventScroll: true });
 					}}
 					onCloseAutoFocus={restoreFocusOnClose}
 					onPointerDownOutside={(event) => {

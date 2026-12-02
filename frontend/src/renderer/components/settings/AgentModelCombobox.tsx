@@ -22,6 +22,7 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 } from "../ui/dropdown-menu";
+import { SETTINGS_MENU_ITEM, SETTINGS_MENU_SURFACE } from "./SettingsMenuTrigger";
 
 const MAX_VISIBLE_MODELS = 50;
 const MODEL_SEARCH_THRESHOLD = 5;
@@ -365,7 +366,7 @@ export function AgentModelCombobox({
 						setSearch((current) => current + event.key);
 					}
 				}}
-				className={cn("settings-menu-surface max-h-select-menu-max! w-[min(22rem,calc(100vw-2rem))] overflow-hidden! rounded-(--radius-settings-panel) border border-(--color-border-overlay) bg-settings-menu shadow-(--shadow-popover)", menuClassName)}
+				className={cn(SETTINGS_MENU_SURFACE, "max-h-select-menu-max! w-[min(22rem,calc(100vw-2rem))] overflow-hidden!", menuClassName)}
 			>
 				{(showSearch || showManualRefresh) && (
 					<div className="flex shrink-0 items-center gap-1">
@@ -446,7 +447,7 @@ export function AgentModelCombobox({
 				<div className="relative grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden">
 					<div
 						ref={scrollRef}
-						className="model-menu-scroll edge-fade min-h-0 overflow-y-auto overscroll-contain"
+						className="model-menu-scroll edge-fade flex min-h-0 flex-col gap-0.5 overflow-y-auto overscroll-contain"
 					>
 						{onUseDefault && normalizedSearch === "" && (
 							<>
@@ -459,7 +460,7 @@ export function AgentModelCombobox({
 							</>
 						)}
 						{groups.map((group, groupIndex) => (
-							<div key={group.key}>
+							<div key={group.key} className="flex shrink-0 flex-col gap-0.5">
 								{!compact && (groupIndex > 0 || normalizedSearch === "") && <DropdownMenuSeparator />}
 								{!compact && <DropdownMenuLabel className="normal-case tracking-normal">{group.label}</DropdownMenuLabel>}
 								{group.models.map((item) => (
@@ -973,10 +974,6 @@ function groupModels(
 }
 
 function modelItemClass(selected: boolean): string {
-	return cn(
-		"settings-menu-item min-w-0 cursor-default outline-none",
-		"focus:bg-interactive-hover focus:text-foreground",
-		"data-highlighted:bg-interactive-hover data-highlighted:text-foreground",
-		selected && "bg-interactive-active text-foreground",
-	);
+	// Same rows as SettingsOptionMenu: the chosen model steps up from the hover.
+	return cn(SETTINGS_MENU_ITEM, selected && "bg-(--menu-row-active) data-highlighted:bg-(--menu-row-active) text-foreground");
 }

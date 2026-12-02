@@ -1,4 +1,4 @@
-import { useCallback, useContext, useState } from "react";
+import { useCallback, useContext, useState, createContext } from "react";
 import { Check, ChevronRight } from "@/components/app-icons";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { cn } from "../../lib/utils";
@@ -20,7 +20,15 @@ import {
  * A click in a framed page (an artifact preview, a browser view) never reaches
  * this document, so it also closes the menu when such a frame takes focus.
  */
+/**
+ * Menus are non-modal by default. Inside a modal dialog that leaves them
+ * outside the dialog's scroll lock (they portal to the body), so the wheel
+ * never scrolls them; a dialog provides `true` here to make its menus modal.
+ */
+export const MenuModalDefaultContext = createContext(false);
+
 export function DropdownMenu({ modal, open: openProp, defaultOpen = false, onOpenChange, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+	const modalDefault = useContext(MenuModalDefaultContext);
 	const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
 	const controlled = openProp !== undefined;
 	const open = controlled ? openProp : uncontrolledOpen;
@@ -30,8 +38,8 @@ export function DropdownMenu({ modal, open: openProp, defaultOpen = false, onOpe
 	}, [controlled, onOpenChange]);
 	useCloseWhenFrameFocused(open, () => setOpen(false));
 	return (
-		<ShieldOutsideClick.Provider value={modal === undefined}>
-			<DropdownMenuPrimitive.Root modal={modal ?? false} open={open} onOpenChange={setOpen} {...props} />
+		<ShieldOutsideClick.Provider value={modal === undefined && !modalDefault}>
+			<DropdownMenuPrimitive.Root modal={modal ?? modalDefault} open={open} onOpenChange={setOpen} {...props} />
 		</ShieldOutsideClick.Provider>
 	);
 }
