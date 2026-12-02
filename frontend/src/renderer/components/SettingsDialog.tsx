@@ -638,15 +638,15 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 				>
 					<SwipeNavigation containerRef={contentRef} navigation={layer.navigation} />
 					<div className="flex h-full min-h-0">
-						<aside className="flex w-48 shrink-0 flex-col border-r border-(--color-border-settings-dialog-header) bg-card">
-							<p className="px-3 pb-1 pt-1.5 text-2xs font-medium tracking-normal text-muted-foreground/60">{t("shell.projectSettings")}</p>
-							<nav aria-label={t("settings.navSectionsAria")} className="flex flex-col gap-0.5 p-2 pt-0">
+						<aside className="flex w-60 shrink-0 flex-col bg-(--frame) p-2.5 [--bridge-interactive-hover:var(--sidebar-row-hover)] [--bridge-interactive-active:var(--sidebar-row-active)] [--color-interactive-hover:var(--sidebar-row-hover)] [--color-interactive-active:var(--sidebar-row-active)]">
+							<p className="px-3.5 pb-2 pt-1 text-xs text-muted-foreground">{t("shell.projectSettings")}</p>
+							<nav aria-label={t("settings.navSectionsAria")} className="flex flex-col gap-1.5">
 								{layer.navItems.map(({ id, label, icon: Icon, active, disabled, onSelect }) => (
 									<Pressable
 										aria-current={active ? "page" : undefined}
 										className={cn(
 											NAV_ROW_HIGHLIGHT_HOST_CLASS,
-											"flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+											"flex h-11 w-full items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium text-muted-foreground [&>[data-nav-row-highlight]]:rounded-[12px] disabled:cursor-not-allowed disabled:opacity-50",
 										)}
 										data-active={active}
 										disabled={disabled}
@@ -654,14 +654,14 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 										onClick={onSelect}
 									>
 										<NavRowHighlight active={active} disabled={disabled} />
-										<Icon aria-hidden="true" className="relative z-[1] size-icon-md shrink-0" />
+										<Icon aria-hidden="true" className="relative z-[1] shrink-0" />
 										<span className="relative z-[1] min-w-0 flex-1 truncate">{label}</span>
 									</Pressable>
 								))}
 							</nav>
 							<div className="mt-auto"><SettingsSaveStatus layer={layer} /></div>
 						</aside>
-						<div className="flex min-w-0 flex-1 flex-col bg-card">
+						<div className="flex min-w-0 flex-1 flex-col bg-(--card)">
 							<DialogHeader className={cn(settingsDialogHeaderClass, "flex h-auto shrink-0 flex-row items-center justify-between border-b-0 py-3 pl-(--size-modal-padding) pr-3")}>
 								<Dialog.Title className="settings-dialog-title">{layer.title}{layer.remoteHostId && <span className="ml-2 text-xs font-normal text-muted-foreground">· {labelForHost(layer.remoteHostId) ?? layer.remoteHostId}</span>}</Dialog.Title>
 								<Dialog.Description className="sr-only">{t("settings.project.dialogDescription")}</Dialog.Description>

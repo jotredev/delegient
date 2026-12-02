@@ -308,6 +308,19 @@ describe("SettingsDialog", () => {
 		expect(screen.queryByRole("button", { name: "Workspace cleanup" })).not.toBeInTheDocument();
 	});
 
+	it("lays project settings nav out on the main sidebar scale", async () => {
+		useUiStore.getState().openProjectSettings("proj-1");
+		renderSettingsDialog();
+
+		const row = await screen.findByRole("button", { name: "Scripts" });
+		const aside = row.closest("aside");
+		expect(aside).not.toBeNull();
+		expect(aside).toHaveClass("w-60", "bg-(--frame)", "p-2.5");
+		expect(aside).not.toHaveClass("border-r");
+		expect(row).toHaveClass("h-11", "px-3.5", "gap-3", "rounded-[12px]");
+		expect(row.querySelector("svg")).not.toHaveClass("size-icon-md");
+	});
+
 	it("does not dismiss project settings while a save is pending", async () => {
 		useUiStore.getState().openProjectSettings("proj-1");
 		renderSettingsDialog();
