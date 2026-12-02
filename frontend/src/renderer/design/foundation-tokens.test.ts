@@ -188,6 +188,10 @@ describe("foundation tokens: floating surfaces", () => {
     expect(dark["--shadow-flyout"]).toBe("0 12px 32px -8px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.35)");
     expect(light["--shadow-flyout"]).toBe("0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06)");
     expect(stylesCss).toMatch(/:is\(\[role="menu"\], \[role="listbox"\], \[data-slot="select-content"\], \.settings-menu-surface, \[data-slot="popover-content"\]\) \{[^}]*box-shadow: var\(--shadow-flyout\);/);
+    // A focused floating surface keeps its shadow: the focus reset that clears ring shadows
+    // must skip it, or the menu's shadow blinks whenever the pointer crosses a row gap.
+    expect(stylesCss).toMatch(/:focus-visible:not\(:is\(\[role="menu"\], \[role="listbox"\], \[data-slot="select-content"\], \.settings-menu-surface, \[data-slot="popover-content"\]\)\) \{\s*box-shadow: none !important;/);
+    expect(stylesCss).not.toMatch(/(^|\n):focus-visible \{\s*box-shadow: none !important;/);
   });
 });
 

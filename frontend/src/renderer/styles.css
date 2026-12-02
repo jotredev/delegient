@@ -3155,7 +3155,10 @@ html.sidebar-reordering * {
 	outline: 2px solid var(--ring) !important;
 	outline-offset: -2px !important;
 }
-:focus-visible {
+/* Kills ring shadows on a focused control, but never a floating surface's own
+ * --shadow-flyout: a menu takes focus whenever the pointer crosses the gap between
+ * its rows, and its shadow blinked out on every row change. */
+:focus-visible:not(:is([role="menu"], [role="listbox"], [data-slot="select-content"], .settings-menu-surface, [data-slot="popover-content"])) {
 	box-shadow: none !important;
 }
 
