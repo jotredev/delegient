@@ -12,6 +12,8 @@ const mocks = vi.hoisted(() => ({
 		display: "reveal",
 		hidden: false,
 		controls: [] as unknown[],
+		slidingUntil: 0,
+		reducedMotion: false,
 	},
 	animate: vi.fn(),
 	stop: vi.fn(),
@@ -97,6 +99,7 @@ describe("useSegmentedMotion", () => {
 		mocks.state.previousValue = null;
 		mocks.state.hidden = false;
 		mocks.state.controls = [];
+		mocks.state.slidingUntil = 0;
 		mocks.animate.mockImplementation(() => ({ stop: mocks.stop }));
 		vi.stubGlobal(
 			"ResizeObserver",
@@ -255,6 +258,34 @@ describe("useSegmentedMotion", () => {
 		expect(mocks.animate).toHaveBeenCalledTimes(1);
 		expect(mocks.animate).toHaveBeenCalledWith(expect.anything(), { x: 64, width: 80, opacity: 1 }, INSTANT);
 		items.forEach((item) => expect(item.style.removeProperty).toHaveBeenCalledWith("width"));
+	});
+
+	it("carries a slide on when choosing an option resizes the root mid-slide", () => {
+		// The chosen label turns bold, so the root resizes while the background is still sliding.
+		mocks.state.previousValue = "a";
+		const items = [makeItem(4, 60, false), makeItem(64, 80, true)];
+		const indicator = useHarness(items, "b", "full");
+		observerCallback?.();
+		mocks.animate.mockClear();
+		mocks.stop.mockClear();
+
+		observerCallback?.();
+
+		expect(animated()).toHaveLength(1);
+		expect(mocks.animate).toHaveBeenCalledWith(indicator, { x: 64, width: 80, opacity: 1 }, expect.objectContaining({ duration: 0.45 }));
+	});
+
+	it("snaps on a resize once the slide has finished", () => {
+		mocks.state.previousValue = "a";
+		const items = [makeItem(4, 60, false), makeItem(64, 80, true)];
+		useHarness(items, "b", "full");
+		observerCallback?.();
+		mocks.state.slidingUntil = 0;
+		mocks.animate.mockClear();
+
+		observerCallback?.();
+
+		expect(animated()).toHaveLength(0);
 	});
 
 	it("does not replay label and icon when only the display changes", () => {

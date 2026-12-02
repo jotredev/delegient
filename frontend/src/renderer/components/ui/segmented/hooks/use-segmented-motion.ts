@@ -30,6 +30,9 @@ interface MotionState {
 	hidden: boolean;
 	// Animations in flight, stopped (keeping the value they reached) when a new run or the unmount replaces them.
 	controls: AnimationPlaybackControls[];
+	// When the current slide ends (performance.now() ms); a resize before then retargets it instead of snapping.
+	slidingUntil: number;
+	reducedMotion: boolean;
 }
 
 // Everything measured from the DOM at a given moment.
@@ -152,6 +155,8 @@ export function useSegmentedMotion({ rootRef, indicatorRef, value, display, axis
 		axis,
 		hidden: false,
 		controls: [],
+		slidingUntil: 0,
+		reducedMotion,
 	});
 
 	React.useLayoutEffect(() => {
@@ -163,6 +168,7 @@ export function useSegmentedMotion({ rootRef, indicatorRef, value, display, axis
 		current.display = display;
 		current.axis = axis;
 		current.previousValue = value;
+		current.reducedMotion = reducedMotion;
 		if (!root || !indicator) {
 			return undefined;
 		}
@@ -182,6 +188,7 @@ export function useSegmentedMotion({ rootRef, indicatorRef, value, display, axis
 			set(indicator, getIndicatorRect(measured.active, axis));
 			fadeTo(indicator, 1, reducedMotion, controls);
 		} else if (changed && !reducedMotion) {
+			current.slidingUntil = performance.now() + SEGMENTED_MOTION.indicator.duration * 1000;
 			slideTo(indicator, measured, display, axis, controls);
 		} else {
 			paint(indicator, measured, display, axis);
@@ -206,6 +213,13 @@ export function useSegmentedMotion({ rootRef, indicatorRef, value, display, axis
 			const latest = state.current;
 			const measured = measure(root, latest.display);
 			if (!measured) {
+				return;
+			}
+			// Choosing an option can resize the root itself (its label turns bold), which lands here
+			// mid-slide: carry the slide on to the new place rather than snapping, which read as no
+			// animation at all.
+			if (!latest.reducedMotion && performance.now() < latest.slidingUntil) {
+				slideTo(indicator, measured, latest.display, latest.axis, latest.controls);
 				return;
 			}
 			stopAll(state.current.controls);
