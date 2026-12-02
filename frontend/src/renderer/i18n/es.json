@@ -466,6 +466,8 @@
 	"cloud.startupError.sandboxUnresponsiveTitle": "El sandbox dejó de responder",
 	"board.empty.body": "Describe una tarea y el orquestador la planifica, crea sesiones de trabajo y las sigue aquí a medida que avanza el trabajo.",
 	"board.empty.title": "Aún no hay sesiones de trabajo",
+	"board.empty.titleWithOrchestrator": "Aún no hay workers en este proyecto",
+	"board.empty.bodyWithOrchestrator": "El orquestador ya tiene una conversación. Pídele una tarea y los workers que lance aparecerán aquí.",
 	"board.search": "Buscar en el tablero",
 	"board.searchClear": "Borrar búsqueda",
 	"board.searchNoMatches": "Ninguna sesión coincide con “{{query}}”",

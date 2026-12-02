@@ -625,7 +625,8 @@ describe("project board with no sessions", () => {
 			);
 		renderBoard(<SessionsBoard projectId="proj-1" />);
 
-		await screen.findByText("No worker sessions yet");
+		// The orchestrator exists, so the empty board says so rather than inviting a first task.
+		await screen.findByText("No workers in this project yet");
 		await waitFor(() => expect(useUiStore.getState().orchestratorStartupErrors["proj-1"]).toBeUndefined());
 		expect(screen.queryByText(/Project added, but orchestrator did not start/)).not.toBeInTheDocument();
 	});

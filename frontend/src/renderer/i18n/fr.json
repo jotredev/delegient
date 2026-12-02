@@ -466,6 +466,8 @@
 	"cloud.startupError.sandboxUnresponsiveTitle": "Le bac à sable ne répond plus",
 	"board.empty.body": "Décrivez une tâche et l'orchestrateur la planifie, crée des sessions worker et les suit ici au fur et à mesure de l'avancement.",
 	"board.empty.title": "Aucune session worker pour le moment",
+	"board.empty.titleWithOrchestrator": "Aucun worker dans ce projet pour l’instant",
+	"board.empty.bodyWithOrchestrator": "L’orchestrateur a déjà une conversation. Demandez-lui une tâche et les workers qu’il lance apparaîtront ici.",
 	"board.search": "Rechercher dans le tableau",
 	"board.searchClear": "Effacer la recherche",
 	"board.searchNoMatches": "Aucune session ne correspond à « {{query}} »",

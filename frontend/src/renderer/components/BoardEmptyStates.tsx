@@ -45,7 +45,12 @@ export function BoardWelcome() {
 }
 
 // The center owns the prominent actions while the header keeps quiet copies.
-export function ProjectBoardEmpty({ actions, offer }: { actions: ReactNode; offer?: ReactNode }) {
+/**
+ * A project board with no worker sessions. The board lists workers only; the
+ * orchestrator lives in its own tab, so once it exists the empty board says so
+ * instead of reading as if the project had no conversation at all.
+ */
+export function ProjectBoardEmpty({ actions, offer, orchestratorStarted = false }: { actions: ReactNode; offer?: ReactNode; orchestratorStarted?: boolean }) {
 	const { t } = useTranslation();
 	return (
 		<div className="flex h-full min-h-0 items-center justify-center overflow-y-auto" data-testid="project-board-empty">
@@ -55,8 +60,8 @@ export function ProjectBoardEmpty({ actions, offer }: { actions: ReactNode; offe
 					<div aria-hidden="true" className="mb-5 grid size-12 place-items-center rounded-(--radius-row) bg-(--group) text-muted-foreground [&_svg]:size-6">
 						<LayoutGrid />
 					</div>
-					<h2 className="text-lg font-medium tracking-tight text-foreground">{t("board.empty.title")}</h2>
-					<p className="mt-2 text-sm leading-relaxed text-balance text-muted-foreground">{t("board.empty.body")}</p>
+					<h2 className="text-lg font-medium tracking-tight text-foreground">{t(orchestratorStarted ? "board.empty.titleWithOrchestrator" : "board.empty.title")}</h2>
+					<p className="mt-2 text-sm leading-relaxed text-balance text-muted-foreground">{t(orchestratorStarted ? "board.empty.bodyWithOrchestrator" : "board.empty.body")}</p>
 					{actions}
 				</div>
 				{offer}

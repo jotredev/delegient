@@ -465,6 +465,8 @@
 	"cloud.startupError.sandboxUnresponsiveTitle": "沙盒已停止响应",
 	"board.empty.body": "描述一个任务后，编排器会进行规划、创建 worker 会话，并在工作推进时在此跟踪。",
 	"board.empty.title": "还没有 worker 会话",
+	"board.empty.titleWithOrchestrator": "此项目还没有 worker",
+	"board.empty.bodyWithOrchestrator": "编排器已经有一个对话。给它一个任务，它启动的 worker 会显示在这里。",
 	"board.search": "搜索看板",
 	"board.searchClear": "清除搜索",
 	"board.searchNoMatches": "没有与“{{query}}”匹配的会话",

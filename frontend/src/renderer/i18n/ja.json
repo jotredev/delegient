@@ -465,6 +465,8 @@
 	"cloud.startupError.sandboxUnresponsiveTitle": "サンドボックスが応答しなくなりました",
 	"board.empty.body": "タスクを説明すると、オーケストレーターが計画を立て、ワーカーセッションを起動し、進捗に合わせてここで追跡します。",
 	"board.empty.title": "ワーカーセッションはまだありません",
+	"board.empty.titleWithOrchestrator": "このプロジェクトにはまだワーカーがいません",
+	"board.empty.bodyWithOrchestrator": "オーケストレーターにはすでに会話があります。タスクを依頼すると、起動したワーカーがここに表示されます。",
 	"board.search": "ボードを検索",
 	"board.searchClear": "検索をクリア",
 	"board.searchNoMatches": "「{{query}}」に一致するセッションはありません",

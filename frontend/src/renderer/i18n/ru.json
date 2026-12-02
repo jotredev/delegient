@@ -421,6 +421,8 @@
 	"cloud.startupError.sandboxUnresponsiveTitle": "Песочница перестала отвечать",
 	"board.empty.body": "Опишите задачу — оркестратор спланирует её, запустит воркер-сессии и будет отслеживать их здесь по мере выполнения.",
 	"board.empty.title": "Воркер-сессий пока нет",
+	"board.empty.titleWithOrchestrator": "В этом проекте пока нет воркеров",
+	"board.empty.bodyWithOrchestrator": "У оркестратора уже есть беседа. Дайте ему задачу, и запущенные им воркеры появятся здесь.",
 	"board.search": "Поиск по доске",
 	"board.searchClear": "Очистить поиск",
 	"board.searchNoMatches": "Нет сессий по запросу «{{query}}»",

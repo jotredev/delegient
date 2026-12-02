@@ -466,6 +466,8 @@
 	"cloud.startupError.sandboxUnresponsiveTitle": "O sandbox parou de responder",
 	"board.empty.body": "Descreva uma tarefa e o orchestrator a planeja, inicia sessões de worker e as acompanha aqui conforme o trabalho avança.",
 	"board.empty.title": "Nenhuma sessão de worker ainda",
+	"board.empty.titleWithOrchestrator": "Ainda não há workers neste projeto",
+	"board.empty.bodyWithOrchestrator": "O orquestrador já tem uma conversa. Peça uma tarefa e os workers que ele iniciar aparecerão aqui.",
 	"board.search": "Pesquisar no quadro",
 	"board.searchClear": "Limpar pesquisa",
 	"board.searchNoMatches": "Nenhuma sessão corresponde a “{{query}}”",

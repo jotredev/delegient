@@ -409,6 +409,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 				<BoardWelcome />
 				) : showProjectEmpty ? (
 					<ProjectBoardEmpty
+						orchestratorStarted={Boolean(projectActions.orchestrator)}
 						actions={guest ? null : <ProjectBoardActions actions={projectActions} placement="empty" />}
 						offer={projectId && !hostId ? <ProjectImportOffer className="mt-8 w-full text-left" projectId={projectId} /> : null}
 					/>

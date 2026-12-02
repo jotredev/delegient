@@ -427,6 +427,8 @@
 	"cloud.startupError.sandboxUnresponsiveTitle": "The sandbox stopped responding",
 	"board.empty.body": "Describe a task and the orchestrator plans it, spawns worker sessions, and tracks them here as work moves forward.",
 	"board.empty.title": "No worker sessions yet",
+	"board.empty.titleWithOrchestrator": "No workers in this project yet",
+	"board.empty.bodyWithOrchestrator": "The orchestrator already has a conversation. Ask it for a task and the workers it starts will show up here.",
 	"board.search": "Search through board",
 	"board.searchClear": "Clear search",
 	"board.searchNoMatches": "No sessions match “{{query}}”",
