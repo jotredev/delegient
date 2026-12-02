@@ -315,7 +315,7 @@ describe("SettingsDialog", () => {
 		const row = await screen.findByRole("button", { name: "Scripts" });
 		const aside = row.closest("aside");
 		expect(aside).not.toBeNull();
-		expect(aside).toHaveClass("w-60", "bg-(--frame)", "p-2.5");
+		expect(aside).toHaveClass("w-60", "bg-(--dialog-aside)", "p-2.5");
 		expect(aside).not.toHaveClass("border-r");
 		expect(row).toHaveClass("h-11", "px-3.5", "gap-3", "rounded-[12px]");
 		expect(row.querySelector("svg")).not.toHaveClass("size-icon-md");

@@ -53,6 +53,8 @@
 	   white in light (RapidAuth's sidebar accent); hover is half of it. */
 	--sidebar-row-active: var(--card);
 	--sidebar-row-hover: color-mix(in srgb, var(--card) 50%, transparent);
+	/* A dialog's own sidebar (project settings): a step above the frame, so it never melts into the dimmed window behind; its rows light on the group tone. */
+	--dialog-aside: color-mix(in srgb, var(--card) 55%, var(--frame));
 	--menu-row-active: color-mix(in srgb, var(--foreground) 12%, var(--flyout));
 	/* Floating surfaces (menus, selects, popovers) are the one exception to "no
 	   shadows", as in RapidAuth (shadow-md): over a grey group, tone alone does
@@ -777,6 +779,7 @@
 	--menu-row-active: #ececee;
 	--sidebar-row-active: #ffffff;
 	--sidebar-row-hover: color-mix(in srgb, #ffffff 50%, transparent);
+	--dialog-aside: var(--frame);
 	--shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06);
 	--tooltip: #232325;
 	--tooltip-foreground: #f6f6f6;

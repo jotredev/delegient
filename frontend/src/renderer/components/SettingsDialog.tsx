@@ -639,7 +639,7 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 				>
 					<SwipeNavigation containerRef={contentRef} navigation={layer.navigation} />
 					<div className="flex h-full min-h-0">
-						<aside className="flex w-60 shrink-0 flex-col bg-(--frame) p-2.5 [--bridge-interactive-hover:var(--sidebar-row-hover)] [--bridge-interactive-active:var(--sidebar-row-active)] [--color-interactive-hover:var(--sidebar-row-hover)] [--color-interactive-active:var(--sidebar-row-active)]">
+						<aside className="flex w-60 shrink-0 flex-col bg-(--dialog-aside) p-2.5 [--bridge-interactive-hover:color-mix(in_srgb,var(--group)_50%,transparent)] [--bridge-interactive-active:var(--group)] [--color-interactive-hover:color-mix(in_srgb,var(--group)_50%,transparent)] [--color-interactive-active:var(--group)]">
 							<p className="px-3.5 pb-2 pt-1 text-xs text-muted-foreground">{t("shell.projectSettings")}</p>
 							<nav aria-label={t("settings.navSectionsAria")} className="flex flex-col gap-1.5">
 								{layer.navItems.map(({ id, label, icon: Icon, active, disabled, onSelect }) => (
