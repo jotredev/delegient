@@ -1,7 +1,16 @@
 import { X } from "@/components/app-icons";
-import type { ButtonHTMLAttributes, MouseEvent as ReactMouseEvent, ReactNode, Ref } from "react";
+import { createContext, useContext, type ButtonHTMLAttributes, type MouseEvent as ReactMouseEvent, type ReactNode, type Ref } from "react";
+import { motion, useReducedMotion } from "motion/react";
 import { cn } from "../lib/utils";
 import { Pressable } from "./ui/pressable";
+import { SEGMENTED_MOTION } from "./ui/segmented/constants";
+
+/**
+ * Names one tab strip whose selected pill slides between its tabs (RapidAuth's
+ * Segmented indicator: 0.45s power3.out). Each strip provides its own name, so a
+ * pill never travels from one strip to another.
+ */
+export const TabPillGroupContext = createContext<string | undefined>(undefined);
 
 type TerminalTabFrameProps = {
 	active: boolean;
@@ -107,6 +116,8 @@ export function TerminalTabFrame({
 	editingContent,
 	editingValue,
 }: TerminalTabFrameProps) {
+	const pillGroup = useContext(TabPillGroupContext);
+	const reduceMotion = useReducedMotion();
 	const slotted = Boolean(action) && actionInline;
 	const overlaid = Boolean(action) && !actionInline;
 	const shownAtRest = actionPinned || active;
@@ -121,6 +132,7 @@ export function TerminalTabFrame({
 					: "text-passive hover:bg-raised hover:text-foreground has-[:focus-visible]:bg-raised has-[:focus-visible]:text-foreground in-data-dragging:bg-raised in-data-dragging:text-foreground",
 			)}
 			data-active={active || undefined}
+			data-pill-animated={pillGroup ? "" : undefined}
 			data-terminal-tab-frame
 			onClick={(event) => {
 				if (event.target !== event.currentTarget) return;
@@ -134,6 +146,15 @@ export function TerminalTabFrame({
 				onClose();
 			} : undefined}
 		>
+			{active && pillGroup ? (
+				<motion.span
+					aria-hidden="true"
+					className="pointer-events-none absolute inset-0 -z-10 rounded-(--radius-control) bg-(--sidebar-row-active)"
+					data-tab-active-pill=""
+					layoutId={`${pillGroup}-tab-pill`}
+					transition={reduceMotion ? { duration: 0 } : SEGMENTED_MOTION.indicator}
+				/>
+			) : null}
 			{editingContent ? (
 				<span className={cn("flex h-full min-w-0 flex-1 items-center gap-2 text-control leading-none", slotted ? "pl-2 pr-1.5" : "px-2")}>
 					{icon ? <span className="grid size-icon-base shrink-0 place-items-center">{icon}</span> : null}

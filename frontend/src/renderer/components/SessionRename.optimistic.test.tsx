@@ -30,12 +30,16 @@ vi.mock("../hooks/useCloudOrg", () => ({ useCloudOrg: () => ({ org: undefined, i
 vi.mock("./NotificationCenter", () => ({ NotificationCenter: () => null }));
 vi.mock("./TerminalPane", () => ({ TerminalPane: () => <div>terminal body</div> }));
 vi.mock("motion/react", () => ({
-	motion: { div: ({ layoutScroll: _layoutScroll, ...props }: ComponentProps<"div"> & { layoutScroll?: boolean }) => <div {...props} /> },
+	motion: {
+		div: ({ layoutScroll: _layoutScroll, ...props }: ComponentProps<"div"> & { layoutScroll?: boolean }) => <div {...props} />,
+		span: ({ layoutId: _layoutId, transition: _transition, ...props }: ComponentProps<"span"> & { layoutId?: string; transition?: unknown }) => <span {...props} />,
+	},
 	Reorder: {
 		Group: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 		Item: ({ children }: { children: ReactNode }) => <div>{children}</div>,
 	},
 	useDragControls: () => ({ start: vi.fn() }),
+	useReducedMotion: () => false,
 	useMotionValue: () => ({ get: () => 0, set: vi.fn(), on: () => () => {} }),
 }));
 vi.mock("../lib/bridge", () => ({

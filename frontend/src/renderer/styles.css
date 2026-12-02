@@ -782,11 +782,14 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
  * Browser's also while it is popped out. The legacy underline never shows. */
 :is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame] {
 	--floating-tab-gap: var(--space-1);
-	--floating-tab-separator: color-mix(in oklch, var(--color-foreground) 16%, transparent);
+	--floating-tab-separator: transparent;
 	font-size: var(--font-size-md);
+	color: var(--color-muted-foreground);
+	transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 	/* A stacking context so the pill can sit behind the label. */
 	z-index: 0;
-	height: var(--size-topbar-control);
+	/* A step above the bar's 31px buttons, so a tab reads as a place, not a control. */
+	height: calc(var(--size-topbar-control) + 4px);
 	align-self: center;
 	margin-inline-end: calc(2 * var(--floating-tab-gap) + 1px);
 	padding-inline: 0;
@@ -802,16 +805,23 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 	padding-inline-start: var(--space-1);
 }
 
+/* Room around the label and icon, on the sidebar link's 12px gap. */
+:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame] > :is(button, span:first-child:not([data-tab-active-pill])) {
+	padding-inline: var(--space-3) var(--space-2);
+	gap: var(--space-2);
+}
+
 /* The pill. */
 :is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]::before {
 	content: "";
 	position: absolute;
 	z-index: -1;
 	inset: 0;
-	border: 1px solid transparent;
-	border-radius: var(--radius-md);
+	border: 0;
+	border-radius: var(--radius-control);
 	pointer-events: none;
-	transition: none;
+	/* The hover fill fades like every row in the app (RapidAuth's transition-colors). */
+	transition: background-color 150ms cubic-bezier(0.4, 0, 0.2, 1);
 }
 
 /* The separator, centered in the trailing gap. */
@@ -856,38 +866,49 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 :is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]:hover::before,
 :is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]:has(:focus-visible)::before {
 	inset: 0;
-	background-color: var(--color-interactive-hover);
+	/* The sidebar's row tones: the bar sits on the same frame, so tabs and links read alike. */
+	background-color: var(--sidebar-row-hover);
 }
 
-.session-inspector__tab-button[aria-selected="true"],
-:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active] {
+:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]:hover {
+	color: var(--color-foreground);
+}
+
+.session-inspector__tab-button[aria-selected="true"] {
 	color: var(--secondary-foreground);
 }
 
+:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active] {
+	color: var(--color-foreground);
+}
+
 @supports (color: contrast-color(red)) {
-	.session-inspector__tab-button[aria-selected="true"],
-	:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active] {
+	.session-inspector__tab-button[aria-selected="true"] {
 		color: contrast-color(color-mix(in srgb-linear, var(--secondary) 49.796664%, black));
 	}
 }
 
-.session-inspector__tab-button[aria-selected="true"],
-:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active]::before {
-	inset: 0;
+.session-inspector__tab-button[aria-selected="true"] {
 	border-color: color-mix(in oklab, var(--secondary), #000 13%);
 	background-color: var(--secondary);
 	box-shadow: var(--shadow-control-inset);
 }
 
-.session-inspector__tab-button[aria-selected="true"]:hover,
-:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active]:hover::before {
+.session-inspector__tab-button[aria-selected="true"]:hover {
 	background-color: color-mix(in oklab, var(--secondary), #000 7%);
 }
 
-/* Light: the selected tab's fill leans toward the panel's surface, keeps the
- * control edge, and does not darken on hover. */
-html[data-theme="light"] :is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active]::before {
-	background-color: color-mix(in oklab, var(--color-bg-primary), var(--secondary));
+/* The selected tab: the sidebar's active row tone, no edge and no inset shadow. A strip
+ * that names a pill group (TabPillGroupContext) draws it as a sliding element instead,
+ * so its own fill stays clear. */
+:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active]:not([data-pill-animated])::before,
+:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active]:not([data-pill-animated]):hover::before {
+	inset: 0;
+	background-color: var(--sidebar-row-active);
+}
+
+:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-active][data-pill-animated]::before {
+	background-color: transparent;
 }
 
 :is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]:has(> button:focus-visible)::before {

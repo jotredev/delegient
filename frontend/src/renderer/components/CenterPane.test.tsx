@@ -28,6 +28,7 @@ vi.mock("../lib/rename-session", () => ({ renameSession: renameSessionMock }));
 vi.mock("motion/react", () => ({
 	motion: {
 		div: ({ layoutScroll: _layoutScroll, ...props }: ComponentProps<"div"> & { layoutScroll?: boolean }) => <div {...props} />,
+		span: ({ layoutId: _layoutId, transition: _transition, ...props }: ComponentProps<"span"> & { layoutId?: string; transition?: unknown }) => <span {...props} />,
 	},
 	Reorder: {
 		Group: ({ children, onReorder }: { children: ReactNode; onReorder: (values: string[]) => void }) => {
@@ -39,6 +40,7 @@ vi.mock("motion/react", () => ({
 		),
 	},
 	useDragControls: () => ({ start: vi.fn() }),
+	useReducedMotion: () => false,
 	useMotionValue: () => ({ get: () => 0, set: vi.fn(), on: () => () => {} }),
 }));
 
