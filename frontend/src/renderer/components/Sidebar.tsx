@@ -223,10 +223,9 @@ const FOOTER_BOTTOM_ROW_CLASS = "flex w-full items-center gap-0.5 pt-2";
 // bar reads. Paired with size="none", since the size scale has no 30px step.
 const FOOTER_ICON_BUTTON_SIZE = "size-7.5";
 
-// Top-of-sidebar rows (Search, Automations) and project rows: one 32px row with
-// a 10px inset, 8px icon gap, and 14px icons so edges match the section headers
-// and session rows.
-const SIDEBAR_ROW_CLASS = "h-8 gap-3 [&_svg]:size-icon-md";
+// Project rows keep the nav row's 44px height and 14px inset so they line up
+// with Search/Automations and the section headers; this only pins the icon size.
+const SIDEBAR_ROW_CLASS = "gap-3 [&_svg]:size-icon-md";
 
 /** A project tree row's pill starts after the rail's arm; this keeps the
  *  indent left of the pill pressable, so the row's hit target never shrinks. */
@@ -234,7 +233,7 @@ const TREE_ROW_HIT_CLASS = "before:absolute before:inset-y-0 before:right-full b
 
 // Search + Sessions/Projects section chrome: same type, icon, and row size.
 const SECTION_ROW_CLASS =
-	"flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-muted-foreground [&_svg]:size-icon-md [&_svg]:shrink-0";
+	"flex h-11 w-full min-w-0 items-center gap-3 rounded-[12px] px-3.5 [&>[data-nav-row-highlight]]:rounded-[12px] text-sm font-medium text-muted-foreground [&_svg]:size-icon-md [&_svg]:shrink-0";
 
 // Mirrors the daemon's display-name cap (maxDisplayNameLen) and the spawn
 // `--name` flag, so inline edits never round-trip a value the API would reject.
@@ -2064,6 +2063,8 @@ const ProjectItem = memo(function ProjectItem({
 								{/* project-sidebar__proj-row */}
 								<SidebarMenuButton
 									data-telemetry-id="sidebar.project_row"
+									// lg so tailwind-merge drops the default h-control-form for NAV_ROW_CLASS's h-11.
+									size="lg"
 									aria-label={hostLabel ? t(isStandalone ? "shell.toggleProject" : "shell.openProjectDashboard", { name: nameWithHost }) : undefined}
 									aria-current={dashboardActive ? "page" : undefined}
 									aria-expanded={expanded}
@@ -2583,7 +2584,7 @@ function ScratchpadSection({
 						type="button"
 						data-telemetry-id="sidebar.archived_sessions"
 						aria-label={t("shell.archivedSessionsAria", { count: archivedCount })}
-						className={cn(SECTION_ROW_CLASS, NAV_ROW_HIGHLIGHT_HOST_CLASS, "mb-1 shrink-0 rounded-lg text-left text-muted-foreground")}
+						className={cn(SECTION_ROW_CLASS, NAV_ROW_HIGHLIGHT_HOST_CLASS, "mb-1 shrink-0 text-left text-muted-foreground")}
 						data-scratchpad-archived-row=""
 						onClick={selection.goStandaloneBoard}
 					>
@@ -3688,7 +3689,7 @@ function ShowMoreRow({
 			className={cn(
 				SECTION_ROW_CLASS,
 				NAV_ROW_HIGHLIGHT_HOST_CLASS,
-				"mb-1 shrink-0 rounded-lg text-left text-muted-foreground",
+				"mb-1 shrink-0 text-left text-muted-foreground",
 				className,
 			)}
 			onClick={onClick}
@@ -3735,7 +3736,7 @@ function SectionDisclosure({
 	if (!collapsible) {
 		return (
 			<div className={cn(SECTION_ROW_CLASS, trailing && "pr-1", className)}>
-				<div className="flex min-w-0 flex-1 items-center gap-2">
+				<div className="flex min-w-0 flex-1 items-center gap-3">
 					{labelRow}
 				</div>
 				{trailing}
@@ -3749,7 +3750,7 @@ function SectionDisclosure({
 				className={cn(
 					SECTION_ROW_CLASS,
 					NAV_ROW_HIGHLIGHT_HOST_CLASS,
-					"rounded-lg pr-1",
+					"pr-1",
 					className,
 				)}
 			>
@@ -3757,7 +3758,7 @@ function SectionDisclosure({
 				<Pressable
 					aria-expanded={open}
 					aria-label={label}
-					className="relative z-[1] flex min-w-0 flex-1 self-stretch items-center gap-2 text-left"
+					className="relative z-[1] flex min-w-0 flex-1 self-stretch items-center gap-3 text-left"
 					onClick={onToggle}
 					type="button"
 				>
@@ -3775,14 +3776,14 @@ function SectionDisclosure({
 			className={cn(
 				SECTION_ROW_CLASS,
 				NAV_ROW_HIGHLIGHT_HOST_CLASS,
-				"rounded-lg text-left",
+				"text-left",
 				className,
 			)}
 			onClick={onToggle}
 			type="button"
 		>
 			<NavRowHighlight />
-			<span className="relative z-[1] flex min-w-0 flex-1 items-center gap-2">
+			<span className="relative z-[1] flex min-w-0 flex-1 items-center gap-3">
 				{labelRow}
 			</span>
 		</Pressable>
