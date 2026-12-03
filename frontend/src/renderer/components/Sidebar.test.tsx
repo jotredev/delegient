@@ -3633,6 +3633,23 @@ describe("Sidebar", () => {
 		expect(icon?.querySelector(".icon-folder")).not.toBeInTheDocument();
 	});
 
+	it("explains task indicators in a keyboard-accessible popover", async () => {
+		const user = userEvent.setup();
+		renderSidebar({ workspaces: [{ ...workspace, sessions: [session] }] });
+
+		const trigger = screen.getByRole("button", { name: "Task indicators" });
+		trigger.focus();
+		await user.keyboard("{Enter}");
+		const guide = await screen.findByRole("dialog", { name: "Task indicators" });
+		expect(within(guide).getByText("Needs a reply or is blocked")).toBeVisible();
+		expect(within(guide).getByText("PR needs a fix")).toBeVisible();
+		expect(within(guide).getByText("Awaiting review")).toBeVisible();
+		expect(within(guide).getByText("Ready to merge")).toBeVisible();
+		await user.keyboard("{Escape}");
+		expect(guide).not.toBeInTheDocument();
+		expect(trigger).toHaveFocus();
+	});
+
 	it("previews the board card to the right of a hovered session row", async () => {
 		const user = userEvent.setup();
 		renderSidebar({
@@ -3661,17 +3678,17 @@ describe("Sidebar", () => {
 		const card = screen.getByTestId("board-session-card");
 		expect(card).toHaveTextContent("preview task");
 		expect(within(card).getByTestId("session-status")).toHaveTextContent("Blocked");
-		// Static: attention styling without the pulse, and no card-level click target.
+		// Attention is in the status pill, and the card itself is passive.
 		expect(card).not.toHaveClass("animate-attention-card-pulse");
 		expect(card).not.toHaveClass("cursor-pointer");
 		// One elevated surface with no outline, even for a session that needs input.
-		expect(card.className).toMatch(/bg-popover|var\(--popover\)/);
+		expect(card).toHaveClass("bg-transparent");
 		expect(card).not.toHaveClass("border", "border-status-needs-you");
 		expect(card.querySelector(".border-t")).toBeNull();
-		// The first preview appears instantly: no fade or zoom in, and none out.
+		// The card mounts immediately and eases in on the first hover.
 		const content = card.closest('[data-slot="hover-card-content"]');
 		expect(content).not.toBeNull();
-		expect(content?.className).not.toMatch(/animate-in|zoom-|animate-out/);
+		expect(content).toHaveClass("animate-in", "motion-reduce:animate-none");
 
 		await user.unhover(screen.getByLabelText("Open preview task"));
 		await waitFor(() => expect(screen.queryByTestId("board-session-card")).not.toBeInTheDocument());
@@ -3705,7 +3722,7 @@ describe("Sidebar", () => {
 			{ timeout: 150 },
 		);
 		const content = screen.getByTestId("board-session-card").closest('[data-slot="hover-card-content"]');
-		expect(content?.className).not.toMatch(/animate-|zoom-|fade-|slide-/);
+		expect(content).not.toHaveClass("animate-in");
 	});
 
 	it("keeps the preview open while the pointer is on the card, and closes it once it leaves", async () => {
@@ -3762,7 +3779,7 @@ describe("Sidebar", () => {
 		expect(cards[0]).toHaveTextContent("sweep c");
 	});
 
-	it("opens the preview instantly again after the pointer has left every row", async () => {
+	it("animates the preview again after the pointer has left the list and cooled down", async () => {
 		const user = userEvent.setup();
 		renderSidebar({
 			workspaces: [
@@ -3780,7 +3797,7 @@ describe("Sidebar", () => {
 		await new Promise((resolve) => setTimeout(resolve, 400));
 		await user.hover(row);
 		const card = screen.getByTestId("board-session-card");
-		expect(card.closest('[data-slot="hover-card-content"]')?.className).not.toMatch(/animate-in/);
+		expect(card.closest('[data-slot="hover-card-content"]')).toHaveClass("animate-in");
 	});
 
 	it("closes the preview when the row's archive confirm opens", async () => {

@@ -71,11 +71,11 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 							if (header) captureTopbarAction("new_task", "board");
 							openNewTask();
 						}}
-						// The header's one filled action is New task.
-						variant={header ? "primary" : quiet || cloud ? "quiet" : "secondary"}
+						className={header ? "button-emphasis" : undefined}
+						variant={!header && (quiet || cloud) ? "quiet" : "secondary"}
 					>
-						<Plus className="size-icon-md" aria-hidden="true" />
-						<span data-compact-label={header ? "" : undefined}>{t(header ? "newTask.task" : "shell.newTask")}</span>
+						<Plus className={header ? "size-icon-sm" : "size-icon-md"} aria-hidden="true" />
+						<span data-compact-label={header ? "" : undefined}>{t("shell.newTask")}</span>
 					</Button>
 				</span>
 			</TooltipTrigger>

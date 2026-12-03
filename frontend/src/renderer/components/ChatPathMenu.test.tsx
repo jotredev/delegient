@@ -24,8 +24,6 @@ describe("chat path menus", () => {
 		const openFile = chat(kind === "inline" ? "`dist/a file.ts:12`" : "[source](dist/a%20file.ts#L12)");
 		const trigger = kind === "inline" ? screen.getByRole("button") : screen.getByRole("link", { name: "source" });
 		await userEvent.click(trigger);
-		// A click asks where to open the file (FileOpenMenu).
-		await userEvent.click(await screen.findByRole("menuitem", { name: "Open in new tab" }));
 		expect(openFile).toHaveBeenCalledExactlyOnceWith("src/a file.ts", 12);
 		for (const [label, expected] of [
 			["Copy path", { action: "copy" }],
@@ -69,11 +67,9 @@ describe("chat path menus", () => {
 		const openFile = chat(kind === "inline" ? `\`${reference}\`` : `[source](</other-project/src/a file.ts:12>)`);
 		const trigger = kind === "inline" ? screen.getByRole("button", { name: "Open src/a file.ts in Files" }) : screen.getByRole("link", { name: "source" });
 		await userEvent.click(trigger);
-		// A click asks where to open the file (FileOpenMenu).
-		await userEvent.click(await screen.findByRole("menuitem", { name: "Open in new tab" }));
 		expect(openFile).toHaveBeenCalledExactlyOnceWith("/other-project/src/a file.ts", 12);
-		// The file menu (FileOpenMenu) lists the editors, so the click reads the native targets once.
-		expect(getState).toHaveBeenCalledTimes(1);
+		// The direct click does not need to discover local editors.
+		expect(getState).not.toHaveBeenCalled();
 		fireEvent.contextMenu(trigger);
 		expect(action).not.toHaveBeenCalled();
 		await userEvent.click(await screen.findByRole("menuitem", { name: "Reveal in Finder" }));

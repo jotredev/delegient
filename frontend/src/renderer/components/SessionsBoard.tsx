@@ -1,13 +1,20 @@
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { OrchestratorStartingChat } from "./chat/OrchestratorStartingChat";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import gsap from "gsap";
 import { useTranslation } from "react-i18next";
+import type { MessageKey } from "../i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
+	BoardSessionStatusLabel,
 	SessionsBoardGridView,
+	boardSessionNeedsAttention,
 	chipTone,
+	getBoardSessionStatusView,
 	largestSession,
+	toKanbanColumn,
 	type ChipTone,
 } from "@aoagents/product-ui";
 import { AlertTriangle, Archive, RotateCw } from "@/components/app-icons";
@@ -62,10 +69,16 @@ import { ProjectBoardActions } from "./ProjectBoardActions";
 import { useDiagnosticsEnabled, usePressureState, useSessionMemory } from "../hooks/useSessionMemory";
 import { AppMemoryIndicator, toSessionFacts } from "./SessionMemoryPanel";
 import { Button } from "./ui/button";
+import { Segmented, SegmentedItem } from "./ui/segmented";
+import { AgentAvatar } from "./AgentAvatar";
+import { agentLabel } from "../lib/agent-options";
+import { formatTimeCompact } from "../lib/format-time";
+import { sessionBranchPresentation } from "../lib/session-branch";
 import { recordManualWorkerOpen } from "../lib/session-management-telemetry";
 import {
 	BoardSessionCardAdapter,
 	sessionsBoardLabels,
+	toBoardSessionPresentation,
 } from "./SessionsBoardAdapters";
 
 /** Focus here keeps Cmd/Ctrl+F for itself (its own find, or plain text editing). */
@@ -197,20 +210,55 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	// order are the grid's, so a match stays where it was. Each board scope
 	// starts unfiltered (the local project route keeps this component mounted).
 	const [searchQuery, setSearchQuery] = useState("");
+	const [quickFilter, setQuickFilter] = useState<"all" | "attention" | "prs">("all");
+	const [boardViewMode, setBoardViewMode] = useState<"kanban" | "list">("kanban");
 	const [searchScope, setSearchScope] = useState(scopeKey);
 	if (searchScope !== scopeKey) {
 		setSearchScope(scopeKey);
 		setSearchQuery("");
+		setQuickFilter("all");
 	}
 	// Typing narrows on a deferred render; clearing (or a new scope) restores
 	// the whole board at once instead of one render with the old query.
 	const deferredQuery = useDeferredValue(searchQuery);
 	const deferredSearchQuery = searchQuery === "" ? "" : deferredQuery;
 	const boardRef = useRef<HTMLDivElement>(null);
+	const boardContentRef = useRef<HTMLDivElement>(null);
 	const searchInputRef = useRef<HTMLInputElement>(null);
+	const prefersReducedMotion = useReducedMotion() ?? false;
 	const searching = boardSearchTokens(deferredSearchQuery).length > 0;
-	const visibleBoardSessions = filterBoardSessions(boardSessions, deferredSearchQuery);
-	const searchMissed = searching && boardSessions.length > 0 && visibleBoardSessions.length === 0;
+	const searchMatchedSessions = filterBoardSessions(boardSessions, deferredSearchQuery);
+	const attentionCount = useMemo(
+		() => boardSessions.filter((s) => boardSessionNeedsAttention(toBoardSessionPresentation(s))).length,
+		[boardSessions],
+	);
+	const withPrCount = useMemo(
+		() => boardSessions.filter((s) => (s.prs?.length ?? 0) > 0).length,
+		[boardSessions],
+	);
+	const readyCount = useMemo(
+		() => boardSessions.filter((s) => toKanbanColumn(s.kanbanColumn, s.status) === "ready").length,
+		[boardSessions],
+	);
+	const visibleBoardSessions = useMemo(() => {
+		if (quickFilter === "attention") {
+			return searchMatchedSessions.filter((s) => boardSessionNeedsAttention(toBoardSessionPresentation(s)));
+		}
+		if (quickFilter === "prs") {
+			return searchMatchedSessions.filter((s) => (s.prs?.length ?? 0) > 0);
+		}
+		return searchMatchedSessions;
+	}, [quickFilter, searchMatchedSessions]);
+	const searchMissed = searching && boardSessions.length > 0 && searchMatchedSessions.length === 0;
+	const filterMissed = !searchMissed && quickFilter !== "all" && boardSessions.length > 0 && visibleBoardSessions.length === 0;
+	const deliveryCounts = useMemo(() => {
+		const counts = new Map<string, number>();
+		for (const session of visibleBoardSessions) {
+			const col = toKanbanColumn(session.kanbanColumn, session.status);
+			counts.set(col, (counts.get(col) ?? 0) + 1);
+		}
+		return columns.map((col) => ({ column: col.column, dot: col.dot, count: counts.get(col.column) ?? 0 }));
+	}, [columns, visibleBoardSessions]);
 	const clearSearch = () => {
 		setSearchQuery("");
 		// The button that cleared it goes away with the empty state.
@@ -334,6 +382,67 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		</>
 	);
 
+	const hasVisibleBoard = !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending))
+		&& !(!hostId && (presentation.workspaceStartupState === "error" || localWorkspaceQuery.isError))
+		&& !(hostOffline && !workspace)
+		&& !(hostId && !workspace)
+		&& !showWelcome
+		&& !showProjectEmpty
+		&& !searchMissed
+		&& boardSessions.length > 0;
+
+	// Staggered GSAP entrance matching the kanban mockup when opening a project board.
+	const lastAnimatedScopeRef = useRef<string | null>(null);
+	useEffect(() => {
+		if (!hasVisibleBoard || boardViewMode !== "kanban") return;
+		if (prefersReducedMotion) return;
+		const root = boardContentRef.current;
+		// Skip entrance fades when there is no real layout box (e.g. jsdom),
+		// otherwise gsap.from leaves cards at opacity: 0 on the initial frame.
+		if (!root || root.getBoundingClientRect().width === 0) return;
+		if (lastAnimatedScopeRef.current === scopeKey) return;
+		lastAnimatedScopeRef.current = scopeKey;
+
+		const ctx = gsap.context(() => {
+			gsap.from(".sb-delivery-bar", {
+				scaleX: 0,
+				transformOrigin: "left center",
+				duration: 0.45,
+				ease: "power3.out",
+			});
+			gsap.from('[data-testid="board-column"]', {
+				y: 18,
+				opacity: 0,
+				duration: 0.42,
+				stagger: 0.055,
+				ease: "power3.out",
+				clearProps: "transform,opacity",
+			});
+			gsap.from('[data-testid="board-session-card"]', {
+				y: 12,
+				opacity: 0,
+				duration: 0.36,
+				stagger: 0.028,
+				delay: 0.08,
+				ease: "power2.out",
+				clearProps: "transform,opacity",
+			});
+		}, root);
+
+		return () => ctx.revert();
+	}, [boardViewMode, hasVisibleBoard, prefersReducedMotion, scopeKey]);
+
+	const handleBoardPointerMove = useCallback((event: PointerEvent<HTMLDivElement>) => {
+		if (prefersReducedMotion) return;
+		const target = event.target;
+		if (!(target instanceof Element)) return;
+		const card = target.closest<HTMLElement>('[data-testid="board-session-card"]');
+		if (!card) return;
+		const rect = card.getBoundingClientRect();
+		card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
+		card.style.setProperty("--my", `${event.clientY - rect.top}px`);
+	}, [prefersReducedMotion]);
+
 	useTelemetrySurface("board", !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending)));
 	if (projectId && (isProvisioning || projectActions.isSpawning || autoStartPending)) {
 		return <OrchestratorStartingChat
@@ -345,7 +454,15 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	}
 
 	return (
-		<div className="relative flex h-full min-h-0 flex-col bg-background text-foreground" data-testid="board" data-telemetry-surface="board" ref={boardRef} data-host-id={hostId} data-project-id={projectId}>
+		<div
+			className="relative flex h-full min-h-0 flex-col bg-background text-foreground"
+			data-board-has-sessions={hasVisibleBoard ? "true" : undefined}
+			data-testid="board"
+			data-telemetry-surface="board"
+			ref={boardRef}
+			data-host-id={hostId}
+			data-project-id={projectId}
+		>
 			<PageTopbar
 				lead={showWelcome ? undefined : (
 					<PageTopbarTitle
@@ -424,29 +541,178 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 						</Button>
 					</div>
 				) : (
-					<SessionsBoardGridView
-						columns={columns}
-						key={scopeKey}
-						labels={boardLabels}
-						renderSessionCard={(session) => (
-							<BoardSessionCardAdapter
-								participants={participantsBySession.get(session.id)}
-								me={cloudUserId}
-								memory={memoryBySession?.get(session.id)}
-								memoryTone={chipToneOf(session)}
-								onOpen={() => openSession(session)}
-								onOpenArtifact={(path) => openSessionArtifact(session, path)}
-								onOpenArtifacts={() => openSessionArtifacts(session)}
-								onTerminate={!hostId || connected ? ({ deleteArtifacts }) => terminateSession.mutate({ ...session, deleteArtifacts }) : undefined}
-								onShare={canShareSession(session) ? () => {
-									setShareTarget(session);
-									setShareOpen(true);
-								} : undefined}
-								session={session}
-							/>
-						)}
-						sessions={visibleBoardSessions}
-					/>
+					<div
+						className="flex h-full min-h-0 flex-col"
+						onPointerMove={handleBoardPointerMove}
+						ref={boardContentRef}
+					>
+						{boardSessions.length > 0 ? (
+							<div className="sb-header" data-testid="board-live-header">
+								<div className="sb-header-row">
+									<div className="sb-summary">
+										<span className="sb-summary-live">
+											<span className="sb-live-dot" aria-hidden="true" />
+											{t("board.header.activeWorkers", { count: boardSessions.length })}
+										</span>
+										{attentionCount > 0 ? (
+											<>
+												<span aria-hidden="true" className="opacity-35">·</span>
+												<span>{t("board.header.waitingTurn", { count: attentionCount })}</span>
+											</>
+										) : null}
+										{readyCount > 0 ? (
+											<>
+												<span aria-hidden="true" className="opacity-35">·</span>
+												<span>{t("board.header.readyToMerge", { count: readyCount })}</span>
+											</>
+										) : null}
+									</div>
+									<div className="sb-controls">
+										<Segmented
+											aria-label={t("board.filter.label")}
+											className="w-auto shrink-0"
+											display="full"
+											value={quickFilter}
+											onValueChange={(next) => setQuickFilter(next as "all" | "attention" | "prs")}
+										>
+											<SegmentedItem className="flex-none gap-1.5 px-3" value="all">
+												{t("board.filter.all")} <span className="tabular-nums text-muted-foreground">{boardSessions.length}</span>
+											</SegmentedItem>
+											<SegmentedItem className="flex-none gap-1.5 px-3" value="attention">
+												{t("board.filter.attention")} <span className="tabular-nums text-muted-foreground">{attentionCount}</span>
+											</SegmentedItem>
+											<SegmentedItem className="flex-none gap-1.5 px-3" value="prs">
+												{t("board.filter.prs")} <span className="tabular-nums text-muted-foreground">{withPrCount}</span>
+											</SegmentedItem>
+										</Segmented>
+										<Segmented
+											aria-label={t("board.view.label")}
+											className="w-auto shrink-0"
+											display="full"
+											value={boardViewMode}
+											onValueChange={(next) => setBoardViewMode(next as "kanban" | "list")}
+										>
+											<SegmentedItem className="flex-none px-3" value="kanban">{t("board.view.kanban")}</SegmentedItem>
+											<SegmentedItem className="flex-none px-3" value="list">{t("board.view.list")}</SegmentedItem>
+										</Segmented>
+									</div>
+								</div>
+								<div className="sb-delivery-bar" aria-hidden="true">
+									{deliveryCounts.map((seg) =>
+										seg.count > 0 ? (
+											<span key={seg.column} style={{ flexGrow: seg.count, backgroundColor: seg.dot }} />
+										) : null,
+									)}
+								</div>
+							</div>
+						) : null}
+
+						<div className="min-h-0 flex-1 overflow-hidden">
+							<AnimatePresence initial={false} mode="wait">
+							{filterMissed ? (
+								<motion.div
+									key="filter-empty"
+									initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+									animate={{ opacity: 1, y: 0 }}
+									exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+									transition={{ duration: 0.16 }}
+									className="flex h-full min-h-0 flex-col items-center justify-center gap-2 px-4 text-center"
+									data-testid="board-filter-empty"
+								>
+									<p className="text-sm font-medium text-foreground">{t("board.filter.empty")}</p>
+									<Button type="button" variant="quiet" size="sm" onClick={() => setQuickFilter("all")}>
+										{t("board.filter.showAll")}
+									</Button>
+								</motion.div>
+							) : boardViewMode === "list" ? (
+								<motion.div
+									key={`list-${quickFilter}`}
+									initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+									animate={{ opacity: 1, y: 0 }}
+									exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
+									transition={{ duration: 0.18, ease: [0.2, 0.8, 0.2, 1] }}
+									className="sb-list-wrap"
+									data-testid="board-list-view"
+								>
+									<div className="sb-list-panel">
+										{visibleBoardSessions.map((session) => {
+											const status = getBoardSessionStatusView(
+												toBoardSessionPresentation(session),
+												(key, values) => t(key as MessageKey, values),
+											);
+											const branchText = sessionBranchPresentation(session).branch;
+											return (
+												<button
+													key={session.id}
+													type="button"
+													className="sb-list-row"
+													data-testid="board-list-row"
+													onClick={() => openSession(session)}
+												>
+													<div className="min-w-0"><BoardSessionStatusLabel status={status} /></div>
+													<span className="truncate text-sm font-medium text-foreground">{session.title}</span>
+													<span className="sb-list-branch truncate font-mono text-xs text-muted-foreground">{branchText ?? ""}</span>
+													<span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+														<AgentAvatar provider={session.provider} />
+														<span className="truncate">{agentLabel(session.provider)}</span>
+													</span>
+													<span className="sb-list-refs flex items-center justify-end gap-1.5">
+														{(session.prs ?? []).slice(0, 2).map((pr) => (
+															<span
+																key={pr.url || pr.number}
+																className="inline-flex items-center text-xs font-medium"
+																data-board-ref-chip={`pr-${pr.state}`}
+															>
+																<span>#{pr.number}</span>
+															</span>
+														))}
+													</span>
+													<span className="text-right tabular-nums text-xs text-muted-foreground">
+														{formatTimeCompact(session.updatedAt)}
+													</span>
+												</button>
+											);
+										})}
+									</div>
+								</motion.div>
+							) : (
+								<motion.div
+									key={`kanban-${quickFilter}`}
+									initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
+									animate={{ opacity: 1, y: 0 }}
+									exit={prefersReducedMotion ? undefined : { opacity: 0 }}
+									transition={{ duration: 0.16, ease: [0.2, 0.8, 0.2, 1] }}
+									className="h-full min-h-0"
+								>
+									<SessionsBoardGridView
+										columns={columns}
+										emptyColumnLabel={quickFilter !== "all" ? t("board.column.empty") : undefined}
+										key={scopeKey}
+										labels={boardLabels}
+										renderSessionCard={(session) => (
+											<BoardSessionCardAdapter
+												participants={participantsBySession.get(session.id)}
+												me={cloudUserId}
+												memory={memoryBySession?.get(session.id)}
+												memoryTone={chipToneOf(session)}
+												onOpen={() => openSession(session)}
+												onOpenArtifact={(path) => openSessionArtifact(session, path)}
+												onOpenArtifacts={() => openSessionArtifacts(session)}
+												onTerminate={!hostId || connected ? ({ deleteArtifacts }) => terminateSession.mutate({ ...session, deleteArtifacts }) : undefined}
+												onShare={canShareSession(session) ? () => {
+													setShareTarget(session);
+													setShareOpen(true);
+												} : undefined}
+												session={session}
+											/>
+										)}
+										sessions={visibleBoardSessions}
+									/>
+								</motion.div>
+							)}
+							</AnimatePresence>
+						</div>
+					</div>
 				)}
 			</div>
 

@@ -525,9 +525,10 @@ describe("SessionTopbarActions orchestrator actions", () => {
 
 		const buttons = within(screen.getByTestId("workspace-topbar-actions")).getAllByRole("button");
 		const newTask = screen.getByRole("button", { name: "New task" });
-		expect(newTask).toHaveClass("button-raised", "text-primary-foreground");
+		expect(newTask).toHaveTextContent("New task");
+		expect(newTask).not.toHaveClass("button-raised");
 		expect(buttons.at(-1)).toBe(newTask);
-		expect(buttons.filter((button) => button.classList.contains("[--button-color:var(--primary)]"))).toEqual([newTask]);
+		expect(buttons.filter((button) => button.getAttribute("data-priority") === "primary")).toEqual([newTask]);
 	});
 
 	it("keeps the worker's Orchestrator link quiet and drops the Archive button", () => {

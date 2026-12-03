@@ -403,6 +403,35 @@ describe("SessionsBoard", () => {
 		expect(navigateMock).not.toHaveBeenCalled();
 	});
 
+	it("keeps known attention states visible and filterable while the agent is unverified", async () => {
+		const unverified = { statusReadiness: "unavailable" as const };
+		workspaceQueryMock.mockReturnValue({
+			data: [workspaceWithSessions([
+				boardSession({ ...unverified, id: "input", title: "Decide retry policy", status: "needs_input", displayStatus: "Needs input" }),
+				boardSession({ ...unverified, id: "blocked", title: "Fix scroll", status: "idle", displayStatus: "Blocked" }),
+				boardSession({ ...unverified, id: "conflict", title: "Migrate pool", status: "approved", displayStatus: "Merge conflicts", kanbanColumn: "needs_review" }),
+				boardSession({ ...unverified, id: "review", title: "Check contrast", status: "review_pending", displayStatus: "Awaiting review", kanbanColumn: "needs_review" }),
+				boardSession({ ...unverified, id: "working", title: "Other task", status: "working", displayStatus: "Working" }),
+			])],
+			isSuccess: true, isError: false,
+		});
+		renderBoard("p1");
+
+		const statuses = ["Needs input", "Blocked", "Merge conflicts", "Awaiting review"];
+		for (const status of statuses) expect(screen.getByText(status)).toBeInTheDocument();
+		expect(screen.queryByText("Working")).not.toBeInTheDocument();
+		expect(screen.getAllByText("Unable to verify")).toHaveLength(5);
+
+		await userEvent.click(screen.getByRole("radio", { name: "Your turn 4" }));
+		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(4));
+		expect(screen.queryByText("Other task")).not.toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole("radio", { name: "List" }));
+		expect(await screen.findAllByTestId("board-list-row")).toHaveLength(4);
+		for (const status of statuses) expect(screen.getByText(status)).toBeInTheDocument();
+		expect(screen.getAllByText("Unable to verify")).toHaveLength(4);
+	});
+
 	it("shows what a session costs the machine on its card", () => {
 		workspaceQueryMock.mockReturnValue({
 			data: [workspaceWithSessions([
@@ -602,7 +631,7 @@ describe("SessionsBoard", () => {
 			"workspace-topbar-container",
 		);
 		expect(
-			within(screen.getByRole("button", { name: "New task" })).getByText("Task").hasAttribute("data-compact-label"),
+			within(screen.getByRole("button", { name: "New task" })).getByText("New task").hasAttribute("data-compact-label"),
 		).toBe(true);
 		expect(screen.queryByRole("button", { name: "Run a cue" })).not.toBeInTheDocument();
 	});
@@ -700,8 +729,8 @@ describe("SessionsBoard", () => {
 		const terminateButton = within(idleCard).getByRole("button", { name: "Archive brand-font-pipeline" });
 		expect(terminateButton).toHaveClass("opacity-0", "group-hover:opacity-100", "group-focus-within:opacity-100");
 		expect(terminateButton.querySelector("svg")).toHaveClass("icon-archive");
-		expect(within(idleCard).getByText("Idle").parentElement?.parentElement).toHaveClass("flex");
-		expect(within(idleCard).getByText("brand-font-pipeline")).toHaveClass("font-semibold", "line-clamp-2");
+		expect(within(idleCard).getByText("Idle").closest("[data-board-card-top]")).toHaveClass("grid");
+		expect(within(idleCard).getByText("brand-font-pipeline")).toHaveClass("font-medium", "line-clamp-2");
 	});
 
 	it("styles a working card from its building lane without inferring from runtime activity", () => {
@@ -2453,6 +2482,28 @@ describe("SessionsBoard search", () => {
 		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(1));
 		expect(screen.getByText("Other work")).toBeInTheDocument();
 		expect(searchField()).toHaveValue("");
+	});
+
+	it("filters cards by attention and PRs, and toggles between kanban and list view", async () => {
+		searchableBoard();
+		renderBoard("p1");
+
+		expect(screen.getByTestId("board-live-header")).toBeInTheDocument();
+		expect(screen.getAllByTestId("board-session-card")).toHaveLength(3);
+
+		await userEvent.click(screen.getByRole("radio", { name: /^With PR/ }));
+		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(1));
+		expect(screen.getByText("Theme picker")).toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole("radio", { name: /^All/ }));
+		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(3));
+
+		await userEvent.click(screen.getByRole("radio", { name: "List" }));
+		expect(await screen.findByTestId("board-list-view")).toBeInTheDocument();
+		expect(screen.getAllByTestId("board-list-row")).toHaveLength(3);
+
+		await userEvent.click(screen.getByRole("radio", { name: "Kanban" }));
+		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(3));
 	});
 });
 

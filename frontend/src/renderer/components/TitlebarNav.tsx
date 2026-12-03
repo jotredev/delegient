@@ -151,6 +151,7 @@ export function TitlebarNav({
       data-slot="titlebar-nav"
     >
       <TitlebarButton
+        expanded={isSidebarOpen}
         label={
           isSidebarOpen ? t("shell.collapseSidebar") : t("shell.expandSidebar")
         }
@@ -176,7 +177,7 @@ export function TitlebarNav({
           {/* Not a button on purpose. Only the label opts out of window drag (for
               the build-info tooltip); the rest of the row stays draggable. */}
           <span
-            className="flex w-max select-none items-center gap-1.5 whitespace-nowrap text-base font-semibold leading-tight tracking-tight-lg text-foreground"
+            className={`flex w-max select-none items-center gap-1.5 whitespace-nowrap text-base font-semibold leading-tight tracking-tight-lg text-foreground${isMac ? " ml-1.5" : ""}`}
             data-sidebar-brand=""
             ref={brandRef}
             style={{ maxWidth: brandMaxWidth }}
@@ -226,6 +227,7 @@ function TitlebarButton({
   label,
   shortcut,
   disabled,
+  expanded,
   tabIndex,
   onClick,
   children,
@@ -233,6 +235,7 @@ function TitlebarButton({
   label: string;
   shortcut: AppShortcutId;
   disabled?: boolean;
+  expanded?: boolean;
   tabIndex?: number;
   onClick: () => void;
   children: React.ReactNode;
@@ -244,6 +247,7 @@ function TitlebarButton({
           <Button
             aria-label={label}
             aria-disabled={disabled || undefined}
+            aria-expanded={expanded}
             className="disabled:opacity-55"
             disabled={disabled}
             onClick={onClick}

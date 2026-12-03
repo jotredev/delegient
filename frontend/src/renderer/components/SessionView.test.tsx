@@ -7244,4 +7244,17 @@ describe("SessionView", () => {
 		rerender(<SessionView sessionId="sess-1" />);
 		expect(browserUnseen("sess-1")).toBe(false);
 	});
+
+	it("renders a back-to-board button on project sessions and navigates to the project board", () => {
+		render(<SessionView sessionId="sess-1" />);
+
+		const backButton = screen.getByTestId("session-back-to-board");
+		expect(backButton).toBeInTheDocument();
+		fireEvent.click(backButton);
+
+		expect(navigateMock).toHaveBeenCalledWith({
+			to: "/projects/$projectId",
+			params: { projectId: "proj-1" },
+		});
+	});
 });

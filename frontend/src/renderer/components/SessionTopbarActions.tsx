@@ -267,10 +267,11 @@ export function SessionTopbarActions({
 										captureTopbarAction("new_task", view);
 										openNewTask();
 									}}
-									variant="primary"
+									className="button-emphasis"
+									variant="secondary"
 								>
-									<Plus className="size-icon-md" aria-hidden="true" />
-									<span data-compact-label>{t("newTask.task")}</span>
+									<Plus className="size-icon-sm" aria-hidden="true" />
+									<span data-compact-label>{t("shell.newTask")}</span>
 								</Button>
 							</span>
 						</TooltipTrigger>

@@ -75,6 +75,21 @@ describe("color theme", () => {
 	});
 });
 
+it("saves the file-opening preference from General settings", async () => {
+	settingsMock.mockReturnValue(settings({}));
+	renderSection();
+
+	const setting = screen.getByRole("switch", { name: "Ask how to open chat files" });
+	expect(setting).not.toBeChecked();
+	await userEvent.click(setting);
+	expect(setting).toBeChecked();
+	expect(localStorage.getItem("ao.showFileOpenMenu")).toBe("true");
+	await userEvent.click(setting);
+	expect(setting).not.toBeChecked();
+	expect(localStorage.getItem("ao.showFileOpenMenu")).toBe("false");
+	localStorage.removeItem("ao.showFileOpenMenu");
+});
+
 describe("archived session retention", () => {
 	it("saves the chosen number of days", async () => {
 		settingsMock.mockReturnValue(settings({ sessionRetentionDays: 0 }));

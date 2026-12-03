@@ -1042,7 +1042,7 @@ html[data-theme="light"] .browser-popout-overlay--mac-windowed .workspace-topbar
 
 /* When the sidebar is off-canvas, clear only the fixed navigation cluster.
  * Native macOS fullscreen removes the traffic lights, so the cluster moves to
- * the compact panel inset instead of retaining the windowed 79px reserve. */
+ * the compact panel inset instead of retaining the windowed reserve. */
 .app-shell-root {
 	--ao-titlebar-content-left: var(--size-titlebar-content-offset-mac-panel);
 }
@@ -7263,23 +7263,6 @@ html:not([data-window-translucent="true"]) .onboarding-preview-stage {
 	color: var(--solid-bg-primary);
 }
 
-/* Sidebar hover preview: lift the card off the sidebar. In dark it resolves to
- * the same surface as the sidebar, so mix in some foreground and add a hairline
- * + shadow. */
-:root:not([data-theme="light"]) [data-session-preview-card] [data-testid="board-session-card"] {
-	background-color: color-mix(in oklch, var(--solid-bg-secondary, var(--color-bg-secondary)) 86%, var(--foreground)) !important;
-	box-shadow:
-		0 0 0 1px color-mix(in oklch, var(--foreground) 14%, transparent),
-		0 8px 24px -6px oklch(0 0 0 / 35%);
-}
-
-/* In light, darkening reads as dirty gray. Use the menu surface and its faint
- * edge instead; the hover card wrapper already adds the popover shadow. */
-:root[data-theme="light"] [data-session-preview-card] [data-testid="board-session-card"] {
-	background-color: var(--color-bg-elevated) !important;
-	box-shadow: 0 0 0 1px var(--color-border-overlay);
-}
-
 /* Keep the session row lit while its hover preview card is open (pointer on the card). */
 .group\/nav-row[data-preview-open] [data-nav-row-highlight-idle] {
 	opacity: 1;
@@ -7811,7 +7794,7 @@ html[data-new-desktop-ui][data-theme="light"] :is(.center-panel-shell--tab-pills
  * (MAC_INTERFACE_V2_EDGE_EXTRA in shared/window-chrome.ts). */
 html[data-new-desktop-ui][data-ao-platform="darwin"] {
 	--size-center-panel-inset-mac: 8px;
-	--size-titlebar-cluster-left: calc(86px / var(--ao-window-zoom, 1));
+	--size-titlebar-cluster-left: calc(98px / var(--ao-window-zoom, 1));
 	/* The original band: the bar plus the 6px inset and its 1px border twice. */
 	--size-traffic-light-clearance: calc(var(--size-toolbar) + 14px);
 }

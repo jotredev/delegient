@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 
-// A preview opens the moment the pointer reaches its row, with no animation,
-// and sweeping across rows swaps previews at once. For COOL_DOWN_MS after the
-// last one closes, scrolling the list under a still pointer keeps previewing.
+// The first preview eases in as soon as the pointer enters its row. Sweeping
+// across rows swaps previews at once. For COOL_DOWN_MS after the last one
+// closes, scrolling the list under a still pointer keeps previewing.
 const COOL_DOWN_MS = 300;
 // Time to cross the gap from the row to its card (or back) without closing it.
 const LEAVE_GRACE_MS = 60;
@@ -226,7 +226,7 @@ export function useSessionPreviewHover(suppressed: boolean) {
 		clearTimeout(leaveTimerRef.current);
 		if (aim?.owner === hide) endAim();
 		if (openRef.current) return;
-		show("none");
+		show(warm ? "none" : "enter");
 	}, [hide, show]);
 
 	// Off the row or off the card: a showing preview closes after the grace

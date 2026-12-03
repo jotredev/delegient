@@ -66,6 +66,15 @@ describe("TitlebarNav", () => {
 		window.removeEventListener("resize", onResize);
 	});
 
+	it("exposes the sidebar's expanded state on the fixed toggle", () => {
+		render(<TitlebarNav />);
+		const toggle = screen.getByRole("button", { name: "Collapse sidebar" });
+		expect(toggle).toHaveAttribute("aria-expanded", "true");
+		fireEvent.click(toggle);
+		expect(screen.getByRole("button", { name: "Expand sidebar" })).toBe(toggle);
+		expect(toggle).toHaveAttribute("aria-expanded", "false");
+	});
+
 	it("enables Settings Back even on home without route history", () => {
 		useUiStore.setState({ isSidebarOpen: false });
 		const onBack = vi.fn();

@@ -387,6 +387,8 @@ export function GeneralSettingsSection({
 	const setProjectAvatars = useUiStore((state) => state.setProjectAvatars);
 	const chatSendKeyMode = useUiStore((state) => state.chatSendKeyMode);
 	const setChatSendKeyMode = useUiStore((state) => state.setChatSendKeyMode);
+	const showFileOpenMenu = useUiStore((state) => state.showFileOpenMenu);
+	const setShowFileOpenMenu = useUiStore((state) => state.setShowFileOpenMenu);
 	const chatSendKeyOptions = [
 		{ value: "enter", label: t("settings.chatSendKey.enter") },
 		{ value: "mod-enter", label: t("settings.chatSendKey.modEnter") },
@@ -461,6 +463,9 @@ export function GeneralSettingsSection({
 			<SettingsSection title={t("settings.sessions")} grouped>
 				<SessionInterfaceRow />
 				<DefaultEditorRow />
+				<SettingsRow label={t("settings.showFileOpenMenu")} description={t("settings.showFileOpenMenuHint")}>
+					<Switch aria-label={t("settings.showFileOpenMenu")} checked={showFileOpenMenu} onCheckedChange={setShowFileOpenMenu} />
+				</SettingsRow>
 				<SettingsRow label={t("settings.chatSendKey.label")}>
 					<SettingsOptionMenu
 						aria-label={t("settings.chatSendKey.label")}
@@ -668,7 +673,7 @@ function SplitPanesRow() {
 	const splitPanes = useUiStore((state) => state.splitPanes);
 	const setSplitPanes = useUiStore((state) => state.setSplitPanes);
 	return (
-		<SettingsRow label={t("settings.splitPanes")} description={t("settings.splitPanesHint")}>
+		<SettingsRow label={t("settings.splitPanes")} description={t("settings.splitPanesHint", { action: t("tabMenu.splitRight") })}>
 			<Switch aria-label={t("settings.splitPanes")} checked={splitPanes} onCheckedChange={setSplitPanes} />
 		</SettingsRow>
 	);

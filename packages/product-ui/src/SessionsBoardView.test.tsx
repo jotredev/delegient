@@ -91,7 +91,7 @@ describe("SessionsBoardView", () => {
 		expect(swatch).toHaveClass("size-[var(--size-swatch)]", "rounded-full");
 		expect(swatch.style.boxShadow).toBe("");
 		const title = within(buildingLane).getByText("Building");
-		expect(title).toHaveClass("text-xs", "font-medium");
+		expect(title).toHaveClass("text-sm", "font-medium");
 		expect(title).not.toHaveClass("font-mono", "uppercase", "tracking-wide-sm");
 		const count = within(buildingLane).getByText("2");
 		expect(count).toHaveClass("tabular-nums", "text-xs");
@@ -343,7 +343,7 @@ describe("SessionsBoardView", () => {
 					updatedAt: (timestamp) => `Updated ${timestamp}`,
 				}}
 				renderAvatar={(provider) => <span role="img" aria-label={provider}>C</span>}
-				session={{ ...baseSession, status: "changes_requested", displayStatus: "Awaiting review" }}
+				session={{ ...baseSession, status: "changes_requested", displayStatus: "Waiting on base PR" }}
 			/>,
 		);
 
@@ -699,7 +699,7 @@ describe("SessionsBoardView", () => {
 		expect(screen.queryByTestId("session-pr-progress")).not.toBeInTheDocument();
 	});
 
-	it("truncates the status before card metrics can collide", () => {
+	it("wraps the status while keeping card metrics in their own column", () => {
 		render(
 			<SessionCardView
 				externalLink={ExternalLink}
@@ -720,9 +720,9 @@ describe("SessionsBoardView", () => {
 
 		const statusLabel = screen.getByText("Review pending");
 		const status = statusLabel.parentElement;
-		const statusSlot = status?.parentElement;
+		const statusSlot = status?.parentElement?.parentElement;
 		const metadataRow = statusSlot?.parentElement;
-		expect(statusLabel).toHaveClass("min-w-0", "truncate");
+		expect(statusLabel).toHaveClass("min-w-0", "wrap-anywhere");
 		expect(status).toHaveClass("min-w-0", "max-w-full");
 		expect(statusSlot).toHaveClass("min-w-0", "flex-1");
 		expect(metadataRow).toHaveClass("grid", "grid-cols-[minmax(0,1fr)_auto]", "items-center");

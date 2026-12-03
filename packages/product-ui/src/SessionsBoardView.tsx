@@ -144,6 +144,7 @@ export type SessionsBoardGridViewProps<
 	TSession extends BoardSessionPresentation = BoardSessionPresentation,
 > = {
 	columns: KanbanColumnView[];
+	emptyColumnLabel?: string;
 	labels: BoardColumnLabels;
 	renderSessionCard: (session: TSession) => ReactNode;
 	sessions: TSession[];
@@ -151,6 +152,7 @@ export type SessionsBoardGridViewProps<
 
 export function SessionsBoardGridView<TSession extends BoardSessionPresentation>({
 	columns,
+	emptyColumnLabel,
 	labels,
 	renderSessionCard,
 	sessions,
@@ -168,14 +170,14 @@ export function SessionsBoardGridView<TSession extends BoardSessionPresentation>
 			className="board-horizontal-scrollbar scrollbar-none h-full overflow-x-auto overflow-y-hidden"
 			data-testid="board-horizontal-scroll"
 		>
-			<div className="relative grid h-full min-w-[64rem] grid-cols-4 divide-x divide-border-strong xl:min-w-0">
-				<div
-					aria-hidden="true"
-					className="pointer-events-none absolute inset-x-0 top-12 z-10 border-t border-border-strong"
-				/>
+			<div
+				className="relative grid h-full min-w-[64rem] grid-cols-4 gap-3 px-3 pb-3 pt-1 xl:min-w-0"
+				data-board-grid=""
+			>
 				{columns.map((column) => (
 					<BoardColumnView
 						column={column}
+						emptyColumnLabel={emptyColumnLabel}
 						key={column.column}
 						labels={labels}
 						renderSessionCard={renderSessionCard}
@@ -189,11 +191,13 @@ export function SessionsBoardGridView<TSession extends BoardSessionPresentation>
 
 function BoardColumnView<TSession extends BoardSessionPresentation>({
 	column,
+	emptyColumnLabel,
 	labels,
 	renderSessionCard,
 	sessions,
 }: {
 	column: KanbanColumnView;
+	emptyColumnLabel?: string;
 	labels: BoardColumnLabels;
 	renderSessionCard: (session: TSession) => ReactNode;
 	sessions: TSession[];
@@ -206,26 +210,37 @@ function BoardColumnView<TSession extends BoardSessionPresentation>({
 	return (
 		<section
 			aria-label={labels.columnAria(column.label)}
-			className="flex min-w-0 flex-col overflow-hidden"
+			className="flex min-w-0 flex-col overflow-hidden rounded-[18px]"
 			data-testid="board-column"
 			data-column={column.column}
 		>
-			<div className="flex h-12 shrink-0 items-center gap-2.5 px-4">
+			<div className="flex h-12 shrink-0 items-center gap-2.5 px-4 pt-1">
 				<span
 					data-testid="board-column-swatch"
 					className="size-[var(--size-swatch)] rounded-full"
 					style={{ backgroundColor: column.dot }}
 				/>
-				<span className={cn("text-xs font-medium", column.titleClassName)}>
+				<span className={cn("text-sm font-medium tracking-tight", column.titleClassName)}>
 					{column.label}
 				</span>
-				<span className="ml-auto tabular-nums text-xs leading-none text-passive">{ordered.length}</span>
+				<span
+					className="ml-auto inline-flex min-w-[24px] items-center justify-center rounded-full px-2 py-0.5 tabular-nums text-xs font-medium leading-none text-muted-foreground"
+					data-board-column-count=""
+				>
+					{ordered.length}
+				</span>
 			</div>
-			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-3 pb-3 pt-3">
+			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto px-3 pb-3.5 pt-0.5">
 				<div className="flex min-h-full flex-col gap-2.5">
-					{ordered.map((session) => (
-						<Fragment key={session.id}>{renderSessionCard(session)}</Fragment>
-					))}
+					{ordered.length > 0 ? (
+						ordered.map((session) => (
+							<Fragment key={session.id}>{renderSessionCard(session)}</Fragment>
+						))
+					) : emptyColumnLabel ? (
+						<div className="rounded-[14px] px-3.5 py-7 text-center text-xs text-passive" data-board-column-empty="">
+							{emptyColumnLabel}
+						</div>
+					) : null}
 				</div>
 			</div>
 		</section>
@@ -233,7 +248,9 @@ function BoardColumnView<TSession extends BoardSessionPresentation>({
 }
 
 export type SessionCardViewProps = {
-		action?: ReactNode;
+	action?: ReactNode;
+	/** Short human name of the agent shown beside its avatar on full board cards. */
+	agentName?: string;
 	/** Latest session artifacts, shown as evidence below the PRs. */
 	artifacts?: ReactNode;
 	branchAction?: ReactNode;
@@ -277,6 +294,7 @@ export type SessionCardViewProps = {
 
 export function SessionCardView({
 	action,
+	agentName,
 	artifacts,
 	branchAction,
 	branchIcon,
@@ -300,42 +318,12 @@ export function SessionCardView({
 	translate,
 	usage,
 }: SessionCardViewProps) {
-	const translateStatus = translate ?? defaultProductUITranslator;
 	const badge = getSessionStatusView(session.status, translate);
-	const statusPresentation = session.statusPresentation;
-	const needsAttention = boardSessionNeedsAttention(session);
-	const needsAttentionChip = needsAttention;
-	const column = getKanbanColumnView(toKanbanColumn(session.kanbanColumn, session.status), translate);
-	const statusClassName =
-		session.displayStatus === "Closed without merge"
-			? "text-status-exited"
-			: session.displayStatus === "Merged"
-				? "text-status-merged"
-				// The daemon's phrase decides; `status` only speaks for a daemon too old
-				// to send one (a PR stacked on another session's PR can still read
-				// "mergeable" there while the phrase says it waits on its parent).
-				: (session.displayStatus ? session.displayStatus === "Mergeable" : session.status === "mergeable")
-				? "text-success"
-				: (session.statusPresentation?.className ?? column.titleClassName);
+	const status = getBoardSessionStatusView(session, translate);
 	const branch = session.branch ?? "";
 	const topic = branchTopic(branch);
 	const showBranch = Boolean(branchLabel) || (branch !== "" && !sameLabel(topic, session.title) && !sameLabel(topic, session.id));
-	const renderedStatusLabel =
-		session.statusReadiness === "checking"
-			? translateStatus("session.statusChecking")
-			: session.statusReadiness === "unavailable"
-				? translateStatus("session.statusUnavailable")
-				: (statusPresentation?.label ??
-					session.prMix?.lead ??
-					(session.displayStatus ? getDisplayStatusLabel(session.displayStatus, translate) : badge.label));
-	const statusDetail =
-		session.statusReadiness !== "checking" && session.statusReadiness !== "unavailable" && !statusPresentation
-			? session.prMix?.detail
-			: undefined;
-	// Additive summary footer, not a replacement for renderedStatusLabel: it
-	// only appears once the daemon confirms the session is actually finished
-	// ("terminated", or "merged" with isTerminated true -- a live session can
-	// already read "merged" before it exits and gain more PRs).
+	// The SCM may already say merged while a session can still produce more PRs.
 	const isFinishedForPullRequestProgress =
 		session.status === "terminated" ||
 		(session.status === "merged" && session.isTerminated === true);
@@ -343,35 +331,9 @@ export function SessionCardView({
 		prs.length > 0 && isFinishedForPullRequestProgress
 			? labels.pr.progress?.(countBoardPullRequests(prs))
 			: undefined;
-	// The loader follows the label: it spins only when the phrase itself names
-	// work in progress, so a card never spins beside a settled phrase. Fall back
-	// to `status` only for a daemon too old to send `displayStatus`.
-	const showStatusLoader =
-		session.statusReadiness === "checking" || (session.statusReadiness !== "unavailable" &&
-		!needsAttention &&
-		(session.displayStatus
-			? IN_PROGRESS_DISPLAY_STATUSES.has(session.displayStatus)
-			: session.status === "working" || session.status === "review_pending"));
 
 	const listSelection = selected !== undefined;
-	const statusLabel = (
-		<span
-			className={cn(
-				"inline-flex min-w-0 max-w-full items-center text-2xs font-medium",
-				needsAttentionChip
-					? "text-status-needs-you"
-					: statusClassName,
-			)}
-			data-kanban-column={statusPresentation ? undefined : column.column}
-			data-testid="session-status"
-		>
-			{showStatusLoader ? <LoaderCircleIcon aria-hidden="true" className="mr-1 size-icon-2xs animate-spin" /> : null}
-			<span className="min-w-0 truncate" title={statusDetail ? `${renderedStatusLabel} · ${statusDetail}` : undefined}>
-				{renderedStatusLabel}
-				{statusDetail ? <span className="text-muted-foreground"> · {statusDetail}</span> : null}
-			</span>
-		</span>
-	);
+	const statusLabel = <BoardSessionStatusLabel compact={compact} still={still} status={status} />;
 	const metrics = (
 		<>
 			{resource ? (
@@ -413,11 +375,12 @@ export function SessionCardView({
 	const issueLink = session.trackerIssue ? (
 		<ExternalLink
 			ariaLabel={(session.trackerIssue.intake ? labels.intakeIssue : (labels.issue ?? labels.intakeIssue))(`${session.trackerIssue.repo}#${session.trackerIssue.number}`)}
-			className="inline-flex min-w-0 max-w-full items-center gap-x-2 self-start py-0.5 hover:underline"
+			className="inline-flex min-w-0 max-w-full items-center gap-x-1.5 self-start py-0.5 hover:underline"
+			data-board-ref-chip="issue"
 			href={session.trackerIssue.url}
 			stopPropagation
 		>
-			<CircleDotIcon className="size-icon-sm shrink-0" />
+			<CircleDotIcon className="size-icon-2xs shrink-0" />
 			<span className="truncate text-xs font-medium text-foreground">#{session.trackerIssue.number}</span>
 		</ExternalLink>
 	) : null;
@@ -452,8 +415,8 @@ export function SessionCardView({
 			role={interactive || still ? undefined : "listitem"}
 			className={cn(
 				still
-					? // A hover preview: one elevated surface, no outline, no motion.
-						"relative w-full rounded-lg bg-popover text-left"
+					? // The enclosing hover card owns the preview surface.
+						"relative w-full bg-transparent text-left"
 					: listSelection
 						? // The list draws the one selection; it switches instantly.
 							"group relative w-full rounded-lg border border-border text-left"
@@ -463,10 +426,8 @@ export function SessionCardView({
 					(listSelection
 						? "cursor-pointer"
 						: "cursor-pointer hover:bg-interactive-hover focus-within:bg-interactive-hover active:scale-[0.99] has-[button:active]:scale-100 has-[a:active]:scale-100"),
-				needsAttention &&
-					(still
-						? "bg-[color-mix(in_srgb,var(--color-status-needs-you)_10%,var(--popover))]"
-						: "animate-attention-card-pulse border-status-needs-you bg-[color-mix(in_srgb,var(--color-status-needs-you)_8%,var(--color-surface))]"),
+				status.needsAttention && !still &&
+					"animate-attention-card-pulse border-status-needs-you bg-[color-mix(in_srgb,var(--color-status-needs-you)_8%,var(--color-surface))]",
 				selected && "border-border-strong bg-interactive-hover",
 				// A grid of compact cards lines each row up: every card fills it.
 				compact && "h-full",
@@ -482,30 +443,30 @@ export function SessionCardView({
 					type="button"
 				/>
 			) : null}
-			<div className={still ? "px-3 pb-1.5 pt-2.5" : compact ? "px-3 py-2" : "px-3.5 pb-2.5 pt-2.5"}>
-				{tag ? (
-					<div className="mb-1.5 flex min-w-0" data-testid="board-session-tag">
-						{tag}
-					</div>
-				) : null}
-				<div className={cn("flex min-w-0 items-center", still ? "gap-2" : "gap-2.5")}>
-					{renderAvatar(session.provider)}
-					<div
-						className="min-w-0 flex-1 line-clamp-2 overflow-hidden text-balance text-sm-md font-semibold leading-tight tracking-tight text-foreground"
-						title={session.title}
-					>
-						{session.title}
-					</div>
-					{overlay || action ? (
-						<div className="relative z-10 -mr-1 shrink-0 self-center">
-							{overlay}
-							{action}
+			{compact ? (
+				<div className="px-3 py-2">
+					{tag ? (
+						<div className="mb-1.5 flex min-w-0" data-testid="board-session-tag">
+							{tag}
 						</div>
 					) : null}
-				</div>
-				{compact ? (
-					// Every compact card has the same shape: branch and time on one
-					// line, then the PRs on their own.
+					<div className="flex min-w-0 items-center gap-2.5">
+						{renderAvatar(session.provider)}
+						<div
+							className="min-w-0 flex-1 line-clamp-2 overflow-hidden text-balance text-sm font-medium leading-tight tracking-tight text-foreground"
+							title={session.title}
+						>
+							{session.title}
+						</div>
+						{overlay || action ? (
+							<div className="relative z-10 -mr-1 shrink-0 self-center">
+								{overlay}
+								{action}
+							</div>
+						) : null}
+					</div>
+					{/* Every compact card has the same shape: branch and time on one
+					    line, then the PRs on their own. */}
 					<div className="mt-1 flex min-w-0 flex-col gap-1 text-2xs text-muted-foreground" data-testid="session-card-meta">
 						{issueLink}
 						<div className="flex min-h-5 min-w-0 items-center gap-2">
@@ -524,43 +485,79 @@ export function SessionCardView({
 							</div>
 						) : null}
 					</div>
-				) : showBranch ? (
-					<div className={cn("flex min-w-0 items-center gap-1.5 font-sans text-2xs text-muted-foreground", still ? "mt-1" : "mt-1.5")}>
-						{branchRow}
-					</div>
-				) : null}
-				{compact && pullRequestProgressLabel ? (
-					<div
-						className="mt-1 min-w-0 truncate text-2xs text-muted-foreground"
-						data-testid="session-pr-progress"
-						title={pullRequestProgressLabel}
-					>
-						{pullRequestProgressLabel}
-					</div>
-				) : null}
-			</div>
-			{!compact && (issueLink || prs.length > 0) && (
-				<div className={cn("flex min-w-0 flex-col gap-1.5 pb-1", still ? "px-3" : "px-3.5")}>
-					<div className="flex min-w-0 flex-col gap-y-1 font-sans text-2xs text-muted-foreground">
-						{issueLink}
-						{prGroups}
-						{prOverflowToggle}
-					</div>
+					{pullRequestProgressLabel ? (
+						<div
+							className="mt-1 min-w-0 truncate text-2xs text-muted-foreground"
+							data-testid="session-pr-progress"
+							title={pullRequestProgressLabel}
+						>
+							{pullRequestProgressLabel}
+						</div>
+					) : null}
+					{artifacts ? <div className="relative z-10 mt-1.5 min-w-0">{artifacts}</div> : null}
 				</div>
-			)}
-			{artifacts ? <div className={cn("relative z-10 min-w-0 pb-2", compact ? "px-3" : "px-3.5")}>{artifacts}</div> : null}
-			{compact ? null : (
-				<div
-					className={cn(
-						"grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2",
-						still ? "px-3 pb-2.5 pt-1" : "border-t border-border px-3.5 py-2.5",
-					)}
-				>
-					<div className="flex min-w-0 flex-1">
-						{statusLabel}
+			) : (
+				<div className="flex min-w-0 flex-col gap-2.5 px-3.5 py-3.5" data-board-card-layout="">
+					{/* Block 1: Status pill on the left, time + hover arrow + hover actions on the right */}
+					<div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5" data-board-card-top="">
+						<div className="flex min-w-0 flex-1 items-center">{statusLabel}</div>
+						<div className="relative ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap text-2xs text-muted-foreground">
+							<span className={cn("inline-flex items-center gap-1.5", (overlay || action) && "transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0")}>
+								{metrics}
+							</span>
+							{overlay || action ? (
+								<div className="absolute right-0 z-10 flex shrink-0 items-center gap-1">
+									{overlay}
+									{action}
+									{interactive && !still ? (
+										<span aria-hidden="true" className="sb-card-arrow">→</span>
+									) : null}
+								</div>
+							) : interactive && !still ? (
+								<span aria-hidden="true" className="sb-card-arrow">→</span>
+							) : null}
+						</div>
 					</div>
-					<div className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap text-2xs text-muted-foreground">
-						{metrics}
+
+					{/* Block 2: Protagonist title + branch + live activity bar + artifacts */}
+					<div className="flex min-w-0 flex-col gap-1" data-board-card-body="">
+						{tag ? (
+							<div className="mb-0.5 flex min-w-0" data-testid="board-session-tag">
+								{tag}
+							</div>
+						) : null}
+						<div
+							className="min-w-0 line-clamp-2 overflow-hidden text-balance text-[15px] font-medium leading-snug tracking-[-0.012em] text-foreground"
+							title={session.title}
+						>
+							{session.title}
+						</div>
+						{showBranch ? (
+							<div className="flex min-w-0 items-center gap-1.5 font-mono text-2xs text-muted-foreground">
+								{branchRow}
+							</div>
+						) : null}
+						{status.spinning && !still ? (
+							<div aria-hidden="true" className="sb-mini-progress" data-progress-tone={status.tone}>
+								<i />
+							</div>
+						) : null}
+						{artifacts ? <div className="relative z-10 mt-1 min-w-0">{artifacts}</div> : null}
+					</div>
+
+					{/* Block 3: Single compact footer row — Agent left, Issue & PR chips right */}
+					<div className="flex min-w-0 items-center justify-between gap-2 pt-0.5" data-board-card-footer="">
+						<div className="flex min-w-0 shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
+							{renderAvatar(session.provider)}
+							{agentName ? <span className="truncate">{agentName}</span> : null}
+						</div>
+						{issueLink || prGroups.length > 0 || prOverflowToggle ? (
+							<div className="relative z-10 flex min-w-0 flex-wrap items-center justify-end gap-1.5 font-sans text-2xs text-muted-foreground">
+								{issueLink}
+								{prGroups}
+								{prOverflowToggle}
+							</div>
+						) : null}
 					</div>
 					{pullRequestProgressLabel ? (
 						<div
@@ -583,23 +580,116 @@ export function SessionCardView({
 	);
 }
 
-function boardSessionNeedsAttention(session: BoardSessionPresentation): boolean {
-	if (session.statusReadiness && session.statusReadiness !== "ready") return false;
-	if (session.statusPresentation) return false;
+export function boardSessionNeedsAttention(session: BoardSessionPresentation): boolean {
+	if (session.statusPresentation || session.isTerminated || session.status === "terminated") return false;
 	switch (session.displayStatus) {
 		case "Blocked":
 		case "Needs input":
 		case "CI failing":
 		case "Merge conflicts":
 		case "Changes requested":
+		case "Awaiting review":
+		case "Review failed":
+		case "Commented":
 			return true;
 		case undefined:
-			return (
-				attentionZone(session.status) === "action" || session.activity?.state === "blocked"
-			);
+			if (session.activity?.state === "blocked" || session.activity?.state === "waiting_input") return true;
+			if (session.status === "needs_input" || session.status === "ci_failed" || session.status === "changes_requested" || session.status === "commented") return true;
+			return (!session.statusReadiness || session.statusReadiness === "ready") && attentionZone(session.status) === "action";
 		default:
 			return false;
 	}
+}
+
+const SETTLED_DISPLAY_STATUSES = new Set([
+	"Exited", "Terminated", "Closed without merge", "Waiting on base PR", "Mergeable", "Approved", "Merged",
+]);
+
+export function getBoardSessionStatusView(
+	session: BoardSessionPresentation,
+	translate: ProductUITranslator = defaultProductUITranslator,
+) {
+	const needsAttention = boardSessionNeedsAttention(session);
+	const { displayStatus, status, statusPresentation, statusReadiness } = session;
+	const column = getKanbanColumnView(toKanbanColumn(session.kanbanColumn, status), translate);
+	const phrase = displayStatus
+		?? (session.isTerminated ? (status === "merged" ? "Merged" : "Terminated")
+			: session.activity?.state === "blocked" ? "Blocked"
+				: session.activity?.state === "waiting_input" ? "Needs input"
+					: undefined);
+	const verification = statusReadiness === "checking" ? translate("session.statusChecking")
+		: statusReadiness === "unavailable" ? translate("session.statusUnavailable") : undefined;
+
+	// Recovery verifies the agent. Keep persisted requests for input and PR states
+	// visible alongside it, while withholding unconfirmed runtime activity.
+	const showKnownStatus = !statusPresentation && (
+		needsAttention || session.isTerminated || status === "terminated" || (phrase && SETTLED_DISPLAY_STATUSES.has(phrase))
+	);
+	const withheld = verification !== undefined && !showKnownStatus;
+	const merged = phrase === "Merged";
+	const mergeable = phrase ? phrase === "Mergeable" : status === "mergeable";
+	const correction = phrase === "CI failing" || phrase === "Merge conflicts" || phrase === "Changes requested"
+		|| (!phrase && (status === "ci_failed" || status === "changes_requested"));
+	const stopped = phrase === "Blocked" || phrase === "Exited" || phrase === "Closed without merge";
+	const laneTone = { building: "blue", validating: "violet", needs_review: "amber", ready: "green", archive: "neutral" } as const;
+
+	return {
+		label: withheld
+			? verification
+			: (statusPresentation?.label ?? (!verification ? session.prMix?.lead : undefined)
+				?? (phrase ? getDisplayStatusLabel(phrase, translate) : getSessionStatusView(status, translate).label)),
+		detail: !verification && !statusPresentation ? session.prMix?.detail : undefined,
+		verification: withheld ? undefined : verification,
+		needsAttention,
+		column: statusPresentation ? undefined : column.column,
+		tone: withheld ? "neutral" : correction || stopped ? "coral" : merged ? "violet"
+			: needsAttention ? "amber" : mergeable ? "green" : laneTone[column.column],
+		className: withheld ? "text-muted-foreground" : phrase === "Closed without merge" ? "text-status-exited"
+			: merged ? "text-status-merged" : mergeable ? "text-success" : needsAttention ? "text-status-needs-you"
+				: (statusPresentation?.className ?? column.titleClassName),
+		spinning: withheld ? statusReadiness === "checking"
+			: !verification && !needsAttention && (displayStatus
+				? IN_PROGRESS_DISPLAY_STATUSES.has(displayStatus)
+				: status === "working" || status === "review_pending"),
+	};
+}
+
+export function BoardSessionStatusLabel({ status, compact = false, still = false }: {
+	status: ReturnType<typeof getBoardSessionStatusView>;
+	compact?: boolean;
+	still?: boolean;
+}) {
+	const { label, detail, verification, spinning } = status;
+	const fullLabel = detail ? `${label} · ${detail}` : label;
+	return (
+		<span className="inline-flex min-w-0 max-w-full flex-col items-start gap-0.5">
+			<span
+				className={cn("inline-flex min-w-0 max-w-full items-center gap-1.5 text-2xs font-medium", status.className)}
+				data-kanban-column={status.column}
+				data-status-tone={status.tone}
+				data-testid="session-status"
+			>
+				{spinning ? (
+					<LoaderCircleIcon aria-hidden="true" className="size-icon-2xs shrink-0 animate-spin motion-reduce:animate-none" />
+				) : !compact ? (
+					<span
+						aria-hidden="true"
+						className="size-1.5 shrink-0 rounded-full bg-current"
+						data-status-pulse={status.needsAttention && !still ? "" : undefined}
+					/>
+				) : null}
+				<span className={compact ? "min-w-0 truncate" : "min-w-0 wrap-anywhere"} title={fullLabel}>
+					{label}
+					{detail ? <span className="text-muted-foreground"> · {detail}</span> : null}
+				</span>
+			</span>
+			{verification ? (
+				<span className={cn("max-w-full text-2xs leading-snug text-muted-foreground", compact ? "truncate" : "wrap-anywhere")} title={verification}>
+					{verification}
+				</span>
+			) : null}
+		</span>
+	);
 }
 
 export const SessionUsageMetricView = forwardRef<
@@ -649,16 +739,11 @@ function BoardPullRequestGroup({
 					<Fragment key={pr.url || pr.number}>
 						<ExternalLink
 							ariaLabel={`PR #${pr.number} ${statusLabel}`}
-							// `shrink-0` keeps wrapping the only way a crowded row can resolve:
-							// without it the row squeezes entries into each other, and the
-							// number below — which has no box of its own to be clipped by —
-							// paints straight over its neighbour and past the card's edge.
-							// `max-w-full` is the floor for the one case wrapping cannot fix,
-							// a single entry wider than the row, which truncates instead.
 							className={cn(
-								"inline-flex min-w-0 max-w-full shrink-0 items-center gap-x-2 py-0.5",
+								"inline-flex min-w-0 max-w-full shrink-0 items-center gap-x-1.5 py-0.5",
 								linkClassName,
 							)}
+							data-board-ref-chip={`pr-${group.state}`}
 							href={pr.url}
 							stopPropagation
 						>

@@ -25,6 +25,7 @@ import {
 	Copy,
 	GitMerge,
 	GitPullRequest,
+	Info,
 	LoaderCircle,
 	LayoutGrid,
 	Package,
@@ -116,6 +117,7 @@ import {
 	ContextMenuTrigger,
 } from "./ui/context-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { SessionPreviewCardAdapter } from "./SessionsBoardAdapters";
 import {
 	DropdownMenu,
@@ -745,6 +747,42 @@ export function SessionStatusDot({ session, indicator }: {
 	);
 }
 
+function SessionIndicatorGuide() {
+	const { t } = useTranslation();
+	const title = t("sidebar.indicators.title");
+	const indicators = [
+		[<SessionMarkerIcon marker="input" />, t("sidebar.indicators.input")],
+		[<SessionMarkerIcon marker="attention" />, t("sidebar.indicators.fix")],
+		[<SessionMarkerIcon marker="review" />, t("displayStatus.awaitingReview")],
+		[<SessionMarkerIcon marker="ready" />, t("zone.merge")],
+		[<SessionMarkerIcon marker="merged" />, t("displayStatus.merged")],
+		[<SessionActivityGlyph state="working" />, t("displayStatus.working")],
+		[<SessionActivityGlyph state="unread" />, t("sidebar.indicators.unread")],
+		[<SessionActivityGlyph state="read" />, t("sidebar.indicators.read")],
+	] as const;
+
+	return (
+		<Popover>
+			<PopoverTrigger asChild>
+				<Button aria-label={title} title={title} size="icon-xs" type="button" variant="quiet">
+					<Info className="size-icon-sm" aria-hidden="true" />
+				</Button>
+			</PopoverTrigger>
+			<PopoverContent aria-label={title} align="start" side="right" className="w-max max-w-60 p-3">
+				<p className="px-1 pb-1.5 text-sm font-medium">{title}</p>
+				<ul className="flex flex-col gap-1.5 px-1 text-xs">
+					{indicators.map(([icon, label]) => (
+						<li key={label} className="flex items-center gap-2.5">
+							<span aria-hidden="true" className="inline-flex w-4 shrink-0 justify-center">{icon}</span>
+							<span>{label}</span>
+						</li>
+					))}
+				</ul>
+			</PopoverContent>
+		</Popover>
+	);
+}
+
 export {
 	resolveNextNavigationAfterSessionKill,
 	type NextSessionNavigation,
@@ -1271,16 +1309,19 @@ export const Sidebar = memo(function Sidebar({
 								open={projectsOpen}
 								onToggle={() => toggleSection("projects", projectsOpen, setProjectsOpen)}
 								trailing={
-									<CreateProjectButton
-										existingProjectPaths={existingProjectPaths}
-										remoteHosts={remoteHosts}
-										onCreateRemoteProject={onCreateRemoteProject}
-										onInitializeRemoteProject={onInitializeRemoteProject}
-										onCloneProject={onCloneProject}
-										onCreateProject={onCreateProject}
-										onInitializeProject={onInitializeProject}
-										onOpenExistingProject={openExistingProject}
-									/>
+									<div className="relative z-[1] flex shrink-0 items-center">
+										<SessionIndicatorGuide />
+										<CreateProjectButton
+											existingProjectPaths={existingProjectPaths}
+											remoteHosts={remoteHosts}
+											onCreateRemoteProject={onCreateRemoteProject}
+											onInitializeRemoteProject={onInitializeRemoteProject}
+											onCloneProject={onCloneProject}
+											onCreateProject={onCreateProject}
+											onInitializeProject={onInitializeProject}
+											onOpenExistingProject={openExistingProject}
+										/>
+									</div>
 								}
 							/>
 						</div>
@@ -3080,7 +3121,7 @@ const SessionRow = memo(function SessionRow({
 			<HoverCardContent
 				align="center"
 				animation={preview.animation}
-				className="w-[17rem] border-0 bg-transparent p-0"
+				className="w-[19rem] max-w-(--radix-hover-card-content-available-width) shadow-(--shadow-flyout) duration-200 ease-out motion-reduce:animate-none"
 				collisionPadding={8}
 				side="right"
 				sideOffset={12}

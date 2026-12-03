@@ -123,6 +123,7 @@ const OpenChatLink = createContext<{
 	openFile?: (path: string, line?: number) => void;
 	/** Opens the file in a tab beside the chat (a split); absent where the session cannot split. */
 	openFileBeside?: (path: string, line?: number) => void;
+	showFileOpenMenu: boolean;
 	remoteHost?: boolean;
 	hostLocalLinks?: boolean;
 	sessionLinkHostId?: string;
@@ -130,7 +131,7 @@ const OpenChatLink = createContext<{
 	openSession?: (url: string) => void;
 	workspacePaths: string[];
 	findFile: (reference: string) => string | undefined;
-}>({ workspacePaths: [], findFile: () => undefined });
+}>({ workspacePaths: [], findFile: () => undefined, showFileOpenMenu: false });
 const EMPTY_WORKSPACE_PATHS: string[] = [];
 const EMPTY_LINK_WORKSPACES: WorkspaceSummary[] = [];
 /**
@@ -188,9 +189,10 @@ export function ChatLinkProvider({
 	const canOpenLink = Boolean(onLinkOpen);
 	const canOpenFile = Boolean(onFileOpen);
 	const canOpenSession = Boolean(onSessionLinkOpen);
+	const showFileOpenMenu = useUiStore((state) => state.showFileOpenMenu);
 	const value = useMemo(
-		() => ({ sessionId, open: canOpenLink ? openLink : undefined, openFile: canOpenFile ? openFile : undefined, openFileBeside: canOpenFileBeside ? openFileBeside : undefined, openSession: canOpenSession ? openSession : undefined, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile }),
-		[sessionId, canOpenLink, canOpenFile, canOpenFileBeside, canOpenSession, openLink, openFile, openFileBeside, openSession, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile],
+		() => ({ sessionId, open: canOpenLink ? openLink : undefined, openFile: canOpenFile ? openFile : undefined, openFileBeside: canOpenFileBeside ? openFileBeside : undefined, openSession: canOpenSession ? openSession : undefined, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile, showFileOpenMenu }),
+		[sessionId, canOpenLink, canOpenFile, canOpenFileBeside, canOpenSession, openLink, openFile, openFileBeside, openSession, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile, showFileOpenMenu],
 	);
 	const pathMenuValue = useMemo(
 		() => ({ sessionId, remote: Boolean(remoteHost || sessionLinkHostId || sessionLinkSourceKind === "cloud") }),
@@ -574,7 +576,7 @@ export function InlineLinkFavicon({ href }: { href: string }) {
 
 function MarkdownLinkTarget({ href, children, className, menuPath, node, labelText, preview }: MarkdownLinkProps) {
 	const safeOriginContent = useContext(SafeOriginContent);
-	const { sessionId, open: onLinkOpen, openFile: onFileOpen, openFileBeside: onFileOpenBeside, openSession: onSessionLinkOpen, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile } = useContext(OpenChatLink);
+	const { sessionId, open: onLinkOpen, openFile: onFileOpen, openFileBeside: onFileOpenBeside, openSession: onSessionLinkOpen, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile, showFileOpenMenu } = useContext(OpenChatLink);
 	const filePath = href && onFileOpen
 		? workspaceFilePath(href, workspacePaths) ?? findFile(href) ?? explicitWorkspaceFilePath(href)
 		: undefined;
@@ -603,7 +605,6 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 	const pullRequest = href && !sessionLink && !linksImage(node) ? parsePullRequestLink(href) : undefined;
 	const text = labelText ?? hastLinkText(node);
 	const chip = pullRequest && href && text !== undefined ? pullRequestChipLabel(href, text) : undefined;
-	// A file link asks where to open it (FileOpenMenu), as the inline file chip does.
 	const fileLine = workspaceFileReferenceLine(href ?? "");
 	const openFileTab = openInFiles && onFileOpen
 		? () => (fileLine == null ? onFileOpen(openInFiles) : onFileOpen(openInFiles, fileLine))
@@ -635,8 +636,8 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 					return;
 				}
 				if (openFileTab) {
-					// The FileOpenMenu around the link opens on this press and picks the target.
 					event.preventDefault();
+					if (!showFileOpenMenu) openFileTab();
 					return;
 				}
 				if (href && !browserLink) {
@@ -660,7 +661,7 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 			)}
 		</AppLink>
 	);
-	return openFileTab ? (
+	return showFileOpenMenu && openFileTab ? (
 		<FileOpenMenu path={filePath ?? openInFiles ?? ""} onOpenTab={openFileTab} onOpenBeside={openFileBeside}>{link}</FileOpenMenu>
 	) : link;
 }
@@ -830,7 +831,7 @@ function InlineSessionReference({ id, node, fallback }: { id: string; node?: Has
 
 function InlineCode({ children, className, node }: { children?: ReactNode; className?: string; node?: HastElement }) {
 	const positions = excerptElementProps(node);
-	const { openSession } = useContext(OpenChatLink);
+	const { openSession, showFileOpenMenu } = useContext(OpenChatLink);
 	const safeOrigin = useContext(SafeOriginContent);
 	const insideLink = useContext(InsideMarkdownLink);
 	const insideArtifactLink = useContext(InsideArtifactLink);
@@ -856,28 +857,27 @@ function InlineCode({ children, className, node }: { children?: ReactNode; class
 	const line = workspaceFileReferenceLine(text ?? "");
 	const openFile = () => file.open(line);
 	const openBeside = file.openBeside ? () => file.openBeside?.(line) : undefined;
-	// A file this chat can open gets its Files-tree icon on a faint brand wash,
-	// so it reads apart from code names, which keep the plain chip. A click asks
-	// where to open it (FileOpenMenu); a right click keeps the path's actions.
+	const chip = (
+		<Pressable
+			data-chat-find-include=""
+			data-excerpt-include=""
+			aria-label={`Open ${file.filePath} in Files`}
+			className="group mx-0.5 inline rounded"
+			onClick={showFileOpenMenu ? undefined : openFile}
+		>
+			{/* The icon sits outside the code element, whose text carries the excerpt offsets. */}
+			<FileChip path={file.filePath}>
+				<code {...positions} data-excerpt-kind="inline-code" className="text-chat-file-foreground">
+					{children}
+				</code>
+			</FileChip>
+		</Pressable>
+	);
 	return (
 		<ChatPathMenu path={normalizeWorkspaceFileReference(text ?? "")} onFileOpen={openFile}>
-			<FileOpenMenu path={file.filePath} onOpenTab={openFile} onOpenBeside={openBeside}>
-			<Pressable
-				data-chat-find-include=""
-				data-excerpt-include=""
-				aria-label={`Open ${file.filePath} in Files`}
-				className="group mx-0.5 inline rounded"
-			>
-				{/* The tint sits on the chip's inline span, sized like a plain code chip (a
-				    button's box follows the line height and would grow it). Its icon stays
-				    outside the code element, whose text alone carries the excerpt offsets. */}
-				<FileChip path={file.filePath}>
-					<code {...positions} data-excerpt-kind="inline-code" className="text-chat-file-foreground">
-						{children}
-					</code>
-				</FileChip>
-			</Pressable>
-			</FileOpenMenu>
+			{showFileOpenMenu
+				? <FileOpenMenu path={file.filePath} onOpenTab={openFile} onOpenBeside={openBeside}>{chip}</FileOpenMenu>
+				: chip}
 		</ChatPathMenu>
 	);
 }

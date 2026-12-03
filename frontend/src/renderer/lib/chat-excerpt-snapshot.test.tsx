@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ChatLinkProvider, ChatMarkdown } from "../components/chat/ChatMarkdown";
 import { captureExcerptSnapshot, captureExcerptTurn, excerptRenderedText, renderedExcerptRange, upgradeExcerpt } from "./chat-excerpt-snapshot";
@@ -52,9 +52,7 @@ describe("captured chat excerpts", () => {
 		const partial = captureExcerptSnapshot(container, range, source);
 		expect(partial.text).toBe(filename.slice(4, -1));
 		expect(partial.snapshot.rawText).toBe(filename.slice(4, -1));
-		// A click opens FileOpenMenu (Radix opens on the press); its first row opens the tab.
-		fireEvent.pointerDown(buttons[1], { button: 0, ctrlKey: false, pointerType: "mouse" });
-		fireEvent.click(screen.getByRole("menuitem", { name: "Open in new tab" }));
+		fireEvent.click(buttons[1]);
 		expect(onFileOpen).toHaveBeenCalledWith(path, ...(filename.endsWith(":42") ? [42] : []));
 	});
 	it("keeps clickable filenames in mixed prose and excludes controls even when explicitly opted in", () => {
