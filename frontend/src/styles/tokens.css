@@ -100,12 +100,11 @@
 	--color-bg-tertiary: var(--muted);
 	--color-bg-elevated: var(--flyout);
 	--color-bg-sidebar: var(--frame); /* the sidebar sits on the window frame until it becomes its own panel */
-	/* Keep the terminal plate opaque so the p-2 gutter cannot composite into
-	   retained frames during terminal swaps. */
-	--color-bg-terminal-opaque: var(--background);
-	--color-bg-terminal: var(--background);
-	/* Opaque backing for terminal swaps/covers; prevents retained frames leaking through. */
-	--color-bg-terminal-opaque: var(--background);
+	/* The terminal joins the panel tone. Its canvas, gutters and transition
+	   covers share the same opaque fill so retained frames cannot show through. */
+	--color-bg-terminal-solid: var(--card);
+	--color-bg-terminal-opaque: var(--color-bg-terminal-solid);
+	--color-bg-terminal: var(--color-bg-terminal-solid);
 
 	/* Text */
 	--color-text-primary: var(--foreground);
@@ -814,9 +813,6 @@
 	--color-bg-tertiary: var(--muted);
 	--color-bg-elevated: var(--flyout);
 	--color-bg-sidebar: var(--frame); /* the sidebar sits on the window frame until it becomes its own panel */
-	--color-bg-terminal-opaque: var(--background);
-	--color-bg-terminal: var(--background);
-	--color-bg-terminal-opaque: var(--background);
 
 	--color-text-primary: var(--foreground);
 	--color-text-muted: var(--muted-foreground);
@@ -997,8 +993,7 @@
 /* A named palette owns the terminal's default plate and text as well as the
    surrounding app chrome. */
 :root[data-style-theme] {
-	--color-bg-terminal-opaque: var(--background);
-	--color-bg-terminal: var(--background);
+	--color-bg-terminal-solid: var(--background);
 	--color-text-terminal: var(--foreground);
 	--color-text-terminal-dim: var(--muted-foreground);
 }

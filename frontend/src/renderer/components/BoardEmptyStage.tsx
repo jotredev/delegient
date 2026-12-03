@@ -10,7 +10,6 @@ import "./board-empty-stage.css";
 
 gsap.registerPlugin(MotionPathPlugin);
 
-const ENTRANCE_SPEED = 1.6;
 const HALF_SPEED: readonly [number, number] = [3.1, 2.7];
 const WITH_ORCH_SPEED = 1.25;
 const CARD_PRESS_SPRING = { type: "spring", stiffness: 320, damping: 20 } as const;
@@ -23,6 +22,8 @@ const DIRECT_PR = "15";
 const CODE_LINE_WIDTHS = ["72%", "54%", "80%", "40%", "66%", "58%"] as const;
 const SLEEP_GLYPHS = ["z", "z", "Z"] as const;
 const MUSIC_NOTES = ["♪", "♫", "♪", "♫", "♪", "♫"] as const;
+const EYE_CLOSED = "scale(1 0.12)";
+const EYE_OPEN = "scale(1 1)";
 
 function safePathLength(el: Element | null): number {
 	if (!el) return 220;
@@ -72,22 +73,6 @@ function typeText(el: HTMLElement | null, text: string, duration: number) {
 	});
 }
 
-function SplitWords({ text }: { text: string }) {
-	const words = useMemo(() => text.trim().split(/\s+/).filter(Boolean), [text]);
-	return (
-		<>
-			<span className="sr-only">{text}</span>
-			<span aria-hidden="true">
-				{words.map((word, index) => (
-					<span className="w" key={`${word}-${index}`}>
-						<span>{word}</span>
-					</span>
-				))}
-			</span>
-		</>
-	);
-}
-
 function WorkerGlyph({ size }: { size: "small" | "large" }) {
 	if (size === "large") {
 		return (
@@ -96,8 +81,12 @@ function WorkerGlyph({ size }: { size: "small" | "large" }) {
 					<line x1="40" y1="2" x2="40" y2="10" stroke="var(--bes-wk)" strokeWidth="3" strokeLinecap="round" />
 					<rect x="10" y="10" width="60" height="46" rx="16" fill="var(--bes-wbody-fill)" stroke="var(--bes-wk)" strokeWidth="3" />
 					<g className="bes-seyes">
-						<circle className="bes-eye" cx="30" cy="32" r="5" fill="var(--bes-weye-fill)" />
-						<circle className="bes-eye" cx="50" cy="32" r="5" fill="var(--bes-weye-fill)" />
+						<g transform="translate(30 32)">
+							<circle className="bes-eye" r="5" fill="var(--bes-weye-fill)" transform={EYE_CLOSED} />
+						</g>
+						<g transform="translate(50 32)">
+							<circle className="bes-eye" r="5" fill="var(--bes-weye-fill)" transform={EYE_CLOSED} />
+						</g>
 					</g>
 					<path d="M31 44 q9 6 18 0" stroke="var(--bes-wk)" strokeWidth="2.5" strokeLinecap="round" />
 				</g>
@@ -108,8 +97,12 @@ function WorkerGlyph({ size }: { size: "small" | "large" }) {
 		<svg width="54" height="48" viewBox="0 0 54 48" fill="none" aria-hidden="true">
 			<line x1="27" y1="1" x2="27" y2="6" stroke="var(--bes-wk)" strokeWidth="2.5" strokeLinecap="round" />
 			<rect x="7" y="6" width="40" height="32" rx="11" fill="var(--bes-wbody-fill)" stroke="var(--bes-wk)" strokeWidth="2.5" />
-			<circle className="bes-eye" cx="20" cy="21" r="3.5" fill="var(--bes-weye-fill)" />
-			<circle className="bes-eye" cx="34" cy="21" r="3.5" fill="var(--bes-weye-fill)" />
+			<g transform="translate(20 21)">
+				<circle className="bes-eye" r="3.5" fill="var(--bes-weye-fill)" transform={EYE_CLOSED} />
+			</g>
+			<g transform="translate(34 21)">
+				<circle className="bes-eye" r="3.5" fill="var(--bes-weye-fill)" transform={EYE_CLOSED} />
+			</g>
 			<path d="M22 30 q5 3 10 0" stroke="var(--bes-wk)" strokeWidth="2" strokeLinecap="round" />
 		</svg>
 	);
@@ -154,12 +147,9 @@ export function BoardEmptyStage({
 	const prefersReducedMotion = useReducedMotion() ?? false;
 	const gradientId = useId();
 
-	const stageRef = useRef<HTMLDivElement>(null);
 	const orqHalfRef = useRef<HTMLButtonElement>(null);
 	const wkHalfRef = useRef<HTMLButtonElement>(null);
-	const readyRef = useRef(false);
 	const ctxRef = useRef<[gsap.Context | null, gsap.Context | null]>([null, null]);
-	const genRef = useRef<[number, number]>([0, 0]);
 
 	const { messages: liveMessages, lastActivityAt } = useOrchestratorPreview(
 		orchestratorStarted ? orchestrator : undefined,
@@ -239,7 +229,7 @@ export function BoardEmptyStage({
 			const intro = gsap.timeline();
 			intro
 				.to(czzz, { y: -14, opacity: 0, stagger: 0.05, duration: 0.35, ease: "power2.in" })
-				.to(ceyeList, { scaleY: 1, transformOrigin: "50% 50%", duration: 0.25, ease: "back.out(3)" }, "<.1")
+				.to(ceyeList, { attr: { transform: EYE_OPEN }, duration: 0.25, ease: "back.out(3)" }, "<.1")
 				.to(cbody, { scaleY: 1.07, scaleX: 0.95, transformOrigin: "50% 100%", duration: 0.2, yoyo: true, repeat: 1, ease: "sine.inOut" }, "<")
 				.to(antenna, { fill: "#ffffff", duration: 0.1, yoyo: true, repeat: 3 }, "<")
 				.to(oglow, { opacity: 1, scale: 1.15, duration: 0.6, ease: "sine.out" }, "<");
@@ -314,14 +304,14 @@ export function BoardEmptyStage({
 				}
 				if (caret) tl.fromTo(caret, { opacity: 1 }, { opacity: 0, duration: 0.25, repeat: 5, yoyo: true, ease: "steps(1)" }, "<");
 				tl.to(mZzz.flat(), { opacity: 0, y: -8, duration: 0.2, stagger: 0.03 }, "<")
-					.to(mEyes, { scaleY: 1, transformOrigin: "50% 50%", duration: 0.18, stagger: 0.05, ease: "back.out(3)" }, "<")
+					.to(mEyes, { attr: { transform: EYE_OPEN }, duration: 0.18, stagger: 0.05, ease: "back.out(3)" }, "<")
 					.to(workers, { opacity: 1, duration: 0.25 }, "<")
 					.to(workers, { y: -8, duration: 0.16, yoyo: true, repeat: 1, stagger: 0.06, ease: "power2.out" }, "<.1")
 					.to({}, { duration: 1 })
 					.call(() => setTrailStep(half, 0))
 					.to([...bubbles, ...(reply ? [reply] : [])], { opacity: 0, y: -6, duration: 0.25, stagger: 0.03 })
 					.to(pitWires, { opacity: 0, duration: 0.25 }, "<")
-					.to(mEyes, { scaleY: 0.12, duration: 0.2 }, "<")
+					.to(mEyes, { attr: { transform: EYE_CLOSED }, duration: 0.2 }, "<")
 					.to(mZzz.flat(), { opacity: 1, y: 0, duration: 0.25, stagger: 0.02 }, "<")
 					.to(workers, { opacity: 0.55, duration: 0.3 }, "<")
 					.to(baton, { rotate: 0, duration: 0.3 }, "<")
@@ -419,7 +409,7 @@ export function BoardEmptyStage({
 					.to(task, { opacity: 0, scale: 0.5, duration: 0.16 }, ">-.05")
 					.to(mZzz[i], { y: -12, opacity: 0, duration: 0.25, stagger: 0.04 }, "<")
 					.to(m, { opacity: 1, duration: 0.25 }, "<")
-					.to(m.querySelectorAll(".bes-eye"), { scaleY: 1, transformOrigin: "50% 50%", duration: 0.2, ease: "back.out(3)" }, "<")
+					.to(m.querySelectorAll(".bes-eye"), { attr: { transform: EYE_OPEN }, duration: 0.2, ease: "back.out(3)" }, "<")
 					.to(m, { y: -12, duration: 0.18, yoyo: true, repeat: 1, ease: "power2.out" }, "<");
 			});
 
@@ -457,7 +447,7 @@ export function BoardEmptyStage({
 				.call(() => setTrailStep(half, 0))
 				.to([...prs, ...wires], { opacity: 0, duration: 0.35 })
 				.to(bars, { opacity: 0, duration: 0.3 }, "<")
-				.to(mEyes, { scaleY: 0.12, duration: 0.2, stagger: 0.04 }, "<")
+				.to(mEyes, { attr: { transform: EYE_CLOSED }, duration: 0.2, stagger: 0.04 }, "<")
 				.to(mZzz.flat(), { y: 0, opacity: 1, duration: 0.3, stagger: 0.03 }, "<.1")
 				.to(workers, { opacity: 0.55, duration: 0.4 }, "<")
 				.to(baton, { rotate: 0, duration: 0.4 }, "<");
@@ -503,7 +493,7 @@ export function BoardEmptyStage({
 			const intro = gsap.timeline();
 			intro
 				.to(szzz, { y: -14, opacity: 0, stagger: 0.05, duration: 0.35, ease: "power2.in" })
-				.to(soloEyes, { scaleY: 1, transformOrigin: "50% 50%", duration: 0.25, ease: "back.out(3)" }, "<.1")
+				.to(soloEyes, { attr: { transform: EYE_OPEN }, duration: 0.25, ease: "back.out(3)" }, "<.1")
 				.to(sbody, { scaleY: 1.08, scaleX: 0.94, transformOrigin: "50% 100%", duration: 0.2, yoyo: true, repeat: 1, ease: "sine.inOut" }, "<")
 				.to(solo, { opacity: 1, duration: 0.3 }, "<")
 				.to(spotwrap, { keyframes: [{ opacity: 0.9, duration: 0.07 }, { opacity: 0.35, duration: 0.07 }, { opacity: 1, duration: 0.3 }] }, "<");
@@ -546,167 +536,64 @@ export function BoardEmptyStage({
 		[directPromptSample],
 	);
 
-	const pulseRing = useCallback((half: HTMLElement, coords?: { clientX: number; clientY: number }) => {
-		const ring = half.querySelector<HTMLElement>(".bes-ring");
-		if (!ring) return;
-		const rect = half.getBoundingClientRect();
-		const x = coords ? coords.clientX - rect.left : rect.width / 2;
-		const y = coords ? coords.clientY - rect.top : rect.height / 2;
-		gsap.fromTo(ring, { x, y, xPercent: -50, yPercent: -50, scale: 0, opacity: 0.9 }, { scale: 16, opacity: 0, duration: 1.2, ease: "power2.out" });
-	}, []);
-
 	const wake = useCallback(
-		(index: 0 | 1, coords?: { clientX: number; clientY: number }) => {
-			if (!readyRef.current) return;
-			const half = index === 0 ? orqHalfRef.current : wkHalfRef.current;
-			if (!half) return;
-			const cast = half.querySelector<HTMLElement>(".bes-cast");
-			if (!cast) return;
-
-			genRef.current[index] += 1;
-			gsap.killTweensOf(cast);
-			if (ctxRef.current[index]) {
-				ctxRef.current[index]?.revert();
-				ctxRef.current[index] = null;
-			}
-			gsap.set(cast, { opacity: 1 });
-			half.classList.remove("asleep");
-			if (!prefersReducedMotion) pulseRing(half, coords);
-
+		(index: 0 | 1, half: HTMLButtonElement, x: number, y: number) => {
+			half.classList.add("is-awake");
 			ctxRef.current[index] = gsap.context(() => {
 				if (prefersReducedMotion) {
-					gsap.set(half.querySelectorAll(".bes-eye"), { scaleY: 1 });
-					gsap.set(half.querySelectorAll(".bes-zzz"), { opacity: 0 });
+					gsap.set(".bes-eye", { attr: { transform: EYE_OPEN } });
+					gsap.set(".bes-zzz", { opacity: 0 });
 					return;
 				}
+				gsap.fromTo(
+					".bes-ring",
+					{ x, y, xPercent: -50, yPercent: -50, scale: 0, opacity: 0.9 },
+					{ scale: 16, opacity: 0, duration: 1.2, ease: "power2.out" },
+				);
+				gsap.set(".bes-task, .bes-plan, .bes-note, .bes-burst", { xPercent: -50, yPercent: -50 });
+				gsap.set(".bes-musician .bes-pr", { xPercent: -50 });
 				if (index === 0) buildOrqTimeline(half);
 				else buildWkTimeline(half);
 			}, half);
 		},
-		[buildOrqTimeline, buildWkTimeline, prefersReducedMotion, pulseRing],
+		[buildOrqTimeline, buildWkTimeline, prefersReducedMotion],
 	);
 
-	const rest = useCallback((index: 0 | 1) => {
-		if (!readyRef.current) return;
-		const half = index === 0 ? orqHalfRef.current : wkHalfRef.current;
-		if (!half) return;
-		const cast = half.querySelector<HTMLElement>(".bes-cast");
-		const generation = ++genRef.current[index];
-		half.classList.add("asleep");
-		if (!ctxRef.current[index] || !cast) return;
+	const rest = useCallback((index: 0 | 1, half: HTMLButtonElement) => {
+		const context = ctxRef.current[index];
+		if (!context) return;
 
-		gsap.to(cast, {
-			opacity: 0,
-			duration: 0.25,
-			ease: "power1.in",
-			onComplete() {
-				if (generation !== genRef.current[index]) return;
-				ctxRef.current[index]?.revert();
-				ctxRef.current[index] = null;
-				half.querySelectorAll<HTMLElement>(".bes-typed").forEach((el) => {
-					el.textContent = "";
-				});
-				setTrailStep(half, 0);
-				gsap.to(cast, { opacity: 1, duration: 0.45, ease: "power1.out" });
-			},
+		half.classList.remove("is-awake");
+		context.revert();
+		ctxRef.current[index] = null;
+		half.querySelectorAll<HTMLElement>(".bes-typed").forEach((el) => {
+			el.textContent = "";
 		});
+		setTrailStep(half, 0);
 	}, []);
 
-	// Boot entrance animation whenever state (without/with orchestrator) or reduced motion changes.
 	useEffect(() => {
-		const root = stageRef.current;
-		const halves = [orqHalfRef.current, wkHalfRef.current].filter((el): el is HTMLButtonElement => Boolean(el));
-		if (!root || halves.length === 0) return;
-
-		readyRef.current = false;
-		ctxRef.current.forEach((ctx, i) => {
-			ctx?.revert();
-			ctxRef.current[i as 0 | 1] = null;
-			genRef.current[i as 0 | 1] += 1;
-		});
-
-		const entranceCtx = gsap.context(() => {
-			halves.forEach((h) => {
-				h.classList.remove("asleep");
-				setTrailStep(h, 0);
-				h.querySelectorAll<HTMLElement>(".bes-typed").forEach((e) => {
-					e.textContent = "";
-				});
-			});
-
-			gsap.set(".bes-task, .bes-plan, .bes-note, .bes-burst", { xPercent: -50, yPercent: -50 });
-			gsap.set(".bes-musician .bes-pr", { xPercent: -50 });
-			gsap.set(".bes-task, .bes-plan, .bes-note, .bes-burst, .bes-oreq, .bes-pr, .bes-editor, .bes-caret", { opacity: 0 });
-
-			if (prefersReducedMotion) {
-				gsap.set(".bes-eye", { scaleY: 0.12, transformOrigin: "50% 50%" });
-				gsap.set(".bes-musician", { opacity: 0.55 });
-				halves.forEach((h) => h.classList.add("asleep"));
-				readyRef.current = true;
-				return;
-			}
-
-			const shapes = Array.from(root.querySelectorAll<Element>(".bes-draw svg :is(path,line,rect,circle,ellipse)[stroke]"));
-			const fills = Array.from(root.querySelectorAll<Element>(".bes-draw svg :is(path,rect,circle,ellipse)[fill]:not([fill='none'])"));
-			shapes.forEach((el) => {
-				const len = safePathLength(el);
-				gsap.set(el, { strokeDasharray: len, strokeDashoffset: len });
-			});
-
-			const entranceTl = gsap
-				.timeline({
-					defaults: { ease: "expo.out" },
-					onComplete() {
-						readyRef.current = true;
-						halves.forEach((h, i) => {
-							const hovered = typeof h.matches === "function" && (() => {
-								try {
-									return h.matches(":hover");
-								} catch {
-									return false;
-								}
-							})();
-							if (hovered || h === document.activeElement) wake(i as 0 | 1);
-						});
-					},
-				})
-				.timeScale(ENTRANCE_SPEED);
-
-			entranceTl
-				.from(halves, { y: 44, opacity: 0, scale: 0.965, duration: 1.1, stagger: 0.12 })
-				.from(".bes-heading .w > span", { yPercent: 110, duration: 0.9, stagger: 0.035 }, 0.35)
-				.from(".bes-desc", { y: 10, opacity: 0, duration: 0.7, stagger: 0.08 }, 0.5)
-				.from(".bes-trail-step, .bes-trail-arrow", { y: 8, opacity: 0, duration: 0.5, stagger: 0.04 }, 0.55)
-				.from(".bes-go", { scale: 0.4, opacity: 0, rotate: -45, duration: 0.7, stagger: 0.1, ease: "back.out(2)" }, 0.65)
-				.from(".bes-glow, .bes-spotwrap", { opacity: 0, scale: 0.6, duration: 1.4, ease: "power2.out" }, 0.3)
-				.to(shapes, { strokeDashoffset: 0, duration: 1.2, ease: "power2.inOut", stagger: 0.025 }, 0.35)
-				.from(fills, { fillOpacity: 0, duration: 0.6, stagger: 0.015, ease: "power1.out" }, 0.95)
-				.from(".bes-actor", { y: 16, duration: 1.1, ease: "elastic.out(1,.55)", stagger: 0.07 }, 0.4)
-				.set(shapes, { clearProps: "strokeDasharray,strokeDashoffset" })
-				.to(".bes-eye", { scaleY: 0.1, transformOrigin: "50% 50%", duration: 0.1, yoyo: true, repeat: 1, stagger: 0.03 }, "+=.15")
-				.to(".bes-eye", { scaleY: 0.12, duration: 0.35, ease: "power2.in", stagger: 0.03 }, "+=.25")
-				.from(".bes-zzz b", { opacity: 0, y: 8, scale: 0.4, duration: 0.45, stagger: 0.05, ease: "back.out(2)" }, "<.15")
-				.to(".bes-musician", { opacity: 0.55, duration: 0.6, ease: "power1.out" }, "<")
-				.add(() => halves.forEach((h) => h.classList.add("asleep")), "<");
-		}, root);
-
+		const orchestratorHalf = orqHalfRef.current;
+		const workerHalf = wkHalfRef.current;
 		return () => {
-			readyRef.current = false;
-			ctxRef.current.forEach((ctx, i) => {
-				ctx?.revert();
-				ctxRef.current[i as 0 | 1] = null;
-				genRef.current[i as 0 | 1] += 1;
-			});
-			entranceCtx.revert();
+			if (orchestratorHalf) rest(0, orchestratorHalf);
+			if (workerHalf) rest(1, workerHalf);
 		};
-	}, [orchestratorStarted, prefersReducedMotion, wake]);
+	}, [rest, wake]);
 
-	const handlePointerMove = useCallback((event: PointerEvent<HTMLButtonElement>) => {
-		const el = event.currentTarget;
-		const rect = el.getBoundingClientRect();
-		el.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-		el.style.setProperty("--my", `${event.clientY - rect.top}px`);
-	}, []);
+	const handlePointerMove = (index: 0 | 1, event: PointerEvent<HTMLButtonElement>) => {
+		const half = event.currentTarget;
+		if (half.disabled || event.pointerType === "touch") return;
+
+		const rect = half.getBoundingClientRect();
+		const x = event.clientX - rect.left;
+		const y = event.clientY - rect.top;
+		half.style.setProperty("--mx", `${x}px`);
+		half.style.setProperty("--my", `${y}px`);
+		// A layout change can leave a card under a stationary pointer. Only a
+		// pointer move should start its illustration.
+		if (!ctxRef.current[index]) wake(index, half, x, y);
+	};
 
 	const orqTitle = orchestratorStarted ? t("board.empty.orqWithTitle") : t("board.empty.orqTitle");
 	const orqBody = orchestratorStarted ? t("board.empty.orqWithBody") : t("board.empty.orqBody");
@@ -723,7 +610,6 @@ export function BoardEmptyStage({
 
 	return (
 		<div
-			ref={stageRef}
 			className={`board-empty-stage ${orchestratorStarted ? "state-with" : "state-without"}`}
 			data-testid="board-empty-stage"
 		>
@@ -740,11 +626,8 @@ export function BoardEmptyStage({
 				whileTap={prefersReducedMotion || orchestratorDisabled ? undefined : { scale: 0.985 }}
 				transition={CARD_PRESS_SPRING}
 				onClick={onOpenOrchestrator}
-				onMouseEnter={(e) => wake(0, { clientX: e.clientX, clientY: e.clientY })}
-				onMouseLeave={() => rest(0)}
-				onFocus={() => wake(0)}
-				onBlur={() => rest(0)}
-				onPointerMove={handlePointerMove}
+				onPointerMove={(event) => handlePointerMove(0, event)}
+				onPointerLeave={(event) => rest(0, event.currentTarget)}
 			>
 				<i className="bes-ring" aria-hidden="true" />
 				<div className="bes-light" aria-hidden="true" />
@@ -790,7 +673,7 @@ export function BoardEmptyStage({
 							</div>
 						)}
 
-						<div className="bes-abs bes-actor bes-draw bes-conductor">
+						<div className="bes-abs bes-conductor">
 							<svg width="150" height="150" viewBox="0 0 150 150" fill="none">
 								<rect x="22" y="122" width="106" height="22" rx="7" fill="var(--bes-podium-fill)" stroke="var(--bes-podium-stroke)" strokeWidth="2" />
 								<g className="bes-cbody">
@@ -798,8 +681,12 @@ export function BoardEmptyStage({
 									<circle className="bes-antenna" cx="62" cy="9" r="5" fill="var(--bes-orq-soft)" />
 									<rect x="22" y="28" width="80" height="62" rx="22" fill="var(--bes-cbody-fill)" stroke="var(--bes-orq-soft)" strokeWidth="3" />
 									<g className="bes-ceyes">
-										<ellipse className="bes-eye" cx="48" cy="57" rx="6" ry="8" fill="var(--bes-ceye-fill)" />
-										<ellipse className="bes-eye" cx="76" cy="57" rx="6" ry="8" fill="var(--bes-ceye-fill)" />
+										<g transform="translate(48 57)">
+											<ellipse className="bes-eye" rx="6" ry="8" fill="var(--bes-ceye-fill)" transform={EYE_CLOSED} />
+										</g>
+										<g transform="translate(76 57)">
+											<ellipse className="bes-eye" rx="6" ry="8" fill="var(--bes-ceye-fill)" transform={EYE_CLOSED} />
+										</g>
 									</g>
 									<path d="M51 74 q11 7 22 0" stroke="var(--bes-orq-soft)" strokeWidth="3" strokeLinecap="round" />
 									<rect x="40" y="92" width="44" height="30" rx="9" fill="var(--bes-cbody-fill)" stroke="var(--bes-orq-soft)" strokeWidth="3" />
@@ -827,7 +714,7 @@ export function BoardEmptyStage({
 						) : null}
 
 						{WORKER_BRANCHES.map((branch, idx) => (
-							<div className={`bes-abs bes-musician bes-actor bes-draw bes-w${idx + 1}`} key={branch}>
+							<div className={`bes-abs bes-musician bes-w${idx + 1}`} key={branch}>
 								<WorkerGlyph size="small" />
 								<div className="bes-name bes-wname">{roleWorker}</div>
 								<div className="bes-label">{branch}</div>
@@ -872,7 +759,7 @@ export function BoardEmptyStage({
 
 				<div className="bes-copy">
 					<span className="bes-heading">
-						<SplitWords text={orqTitle} />
+						{orqTitle}
 					</span>
 					<p className="bes-desc">{orqBody}</p>
 				</div>
@@ -896,11 +783,8 @@ export function BoardEmptyStage({
 				whileTap={prefersReducedMotion || newTaskDisabled ? undefined : { scale: 0.985 }}
 				transition={CARD_PRESS_SPRING}
 				onClick={onOpenNewTask}
-				onMouseEnter={(e) => wake(1, { clientX: e.clientX, clientY: e.clientY })}
-				onMouseLeave={() => rest(1)}
-				onFocus={() => wake(1)}
-				onBlur={() => rest(1)}
-				onPointerMove={handlePointerMove}
+				onPointerMove={(event) => handlePointerMove(1, event)}
+				onPointerLeave={(event) => rest(1, event.currentTarget)}
 			>
 				<i className="bes-ring" aria-hidden="true" />
 				<div className="bes-light" aria-hidden="true" />
@@ -942,7 +826,7 @@ export function BoardEmptyStage({
 							</div>
 						</div>
 
-						<div className="bes-abs bes-musician bes-actor bes-draw bes-solo">
+						<div className="bes-abs bes-musician bes-solo">
 							<WorkerGlyph size="large" />
 							<div className="bes-name bes-wname">{roleWorker}</div>
 							<div className="bes-label">{DIRECT_BRANCH}</div>
@@ -980,7 +864,7 @@ export function BoardEmptyStage({
 
 				<div className="bes-copy">
 					<span className="bes-heading">
-						<SplitWords text={directTitle} />
+						{directTitle}
 					</span>
 					<p className="bes-desc">{directBody}</p>
 				</div>

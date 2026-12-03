@@ -2080,9 +2080,7 @@ textarea,
 	background: var(--color-bg-primary);
 }
 
-/* Paint the pane with the opaque RGB of --color-bg-terminal only. The e7 alpha
-   on the token composites against app chrome and left a #111316 fringe in the
-   p-2 gutter / FitAddon leftover strips. */
+/* Keep the host and xterm's fit gutters the same color as its canvas. */
 .terminal-surface {
 	background-color: var(--color-bg-terminal-opaque);
 }
@@ -6837,9 +6835,9 @@ html[data-window-translucent="true"] :is(
 	--color-bg-secondary: var(--solid-bg-secondary);
 	--color-bg-tertiary: var(--solid-bg-tertiary);
 	--color-bg-sidebar: var(--solid-bg-sidebar);
-	--color-bg-terminal: var(--background);
-	--color-bg-terminal-opaque: var(--background);
-	--term-bg: var(--background);
+	--color-bg-terminal: var(--color-bg-terminal-solid);
+	--color-bg-terminal-opaque: var(--color-bg-terminal-solid);
+	--term-bg: var(--color-bg-terminal-solid);
 	--muted: var(--solid-muted);
 	--secondary: var(--solid-secondary);
 	--accent: var(--solid-accent);
@@ -6854,9 +6852,9 @@ html[data-theme="light"][data-window-translucent="true"] .center-panel-surface {
 	--color-bg-primary: var(--solid-bg-primary);
 	--color-bg-secondary: var(--solid-bg-secondary);
 	--color-bg-tertiary: var(--solid-bg-tertiary);
-	--color-bg-terminal: var(--background);
-	--color-bg-terminal-opaque: var(--background);
-	--term-bg: var(--background);
+	--color-bg-terminal: var(--color-bg-terminal-solid);
+	--color-bg-terminal-opaque: var(--color-bg-terminal-solid);
+	--term-bg: var(--color-bg-terminal-solid);
 	--muted: var(--solid-muted);
 	--secondary: var(--solid-secondary);
 	--accent: var(--solid-accent);
@@ -7352,18 +7350,38 @@ body.is-pane-dragging webview {
 	white-space: nowrap;
 }
 
-/* The title bar of one pane in a split: the pane's handle, name and exits. */
+.session-pane-area {
+	--session-pane-gap: var(--space-3);
+	--session-pane-inset: calc(var(--session-pane-gap) / 2);
+}
+
+.session-pane-area[data-split-group] {
+	background-color: var(--frame);
+}
+
+.session-pane-area[data-split-group] [data-split-pane] {
+	border-radius: 0 0 var(--radius-panel) var(--radius-panel);
+	background-color: var(--card);
+}
+
+/* The pane title and its content form one surface around the resize gutter. */
 .pane-split-header {
 	z-index: 5;
 	cursor: grab;
 	touch-action: none;
+	border-radius: var(--radius-panel) var(--radius-panel) 0 0;
+	background-color: var(--card);
+}
+
+.pane-split-header[data-focused] [data-pane-drag-chip] {
+	background-color: var(--piece);
 }
 
 .pane-split-header:active {
 	cursor: grabbing;
 }
 
-/* Divider between the panes: a hairline, with the shared hover-only grip line. */
+/* The resize target fills the gutter, with a grip on hover or keyboard focus. */
 .pane-split-divider {
 	position: absolute;
 	z-index: 6;
@@ -7373,41 +7391,23 @@ body.is-pane-dragging webview {
 .pane-split-divider[data-orientation="vertical"] {
 	top: 0;
 	bottom: 0;
-	width: 9px;
-	margin-left: -4px;
+	width: var(--session-pane-gap);
+	margin-left: calc(-1 * var(--session-pane-inset));
 	cursor: col-resize;
 }
 
 .pane-split-divider[data-orientation="horizontal"] {
 	left: 0;
 	right: 0;
-	height: 9px;
-	margin-top: -4px;
+	height: var(--session-pane-gap);
+	margin-top: calc(-1 * var(--session-pane-inset));
 	cursor: row-resize;
 }
 
-.pane-split-divider::before,
 .pane-split-divider::after {
 	content: "";
 	position: absolute;
 	pointer-events: none;
-}
-
-/* The resting hairline. */
-.pane-split-divider[data-orientation="vertical"]::before {
-	top: 0;
-	bottom: 0;
-	left: 4px;
-	width: 1px;
-	background: var(--color-border);
-}
-
-.pane-split-divider[data-orientation="horizontal"]::before {
-	left: 0;
-	right: 0;
-	top: 4px;
-	height: 1px;
-	background: var(--color-border);
 }
 
 /* Where two dividers meet: a wider hit area that moves both at once, with a
@@ -7446,7 +7446,7 @@ body.is-pane-dragging webview {
 .pane-split-divider[data-orientation="vertical"]::after {
 	top: 0;
 	bottom: 0;
-	left: 3.5px;
+	left: calc(50% - 1px);
 	width: 2px;
 	background: linear-gradient(to bottom, transparent, color-mix(in oklch, var(--foreground) 30%, transparent), transparent);
 }
@@ -7454,7 +7454,7 @@ body.is-pane-dragging webview {
 .pane-split-divider[data-orientation="horizontal"]::after {
 	left: 0;
 	right: 0;
-	top: 3.5px;
+	top: calc(50% - 1px);
 	height: 2px;
 	background: linear-gradient(to right, transparent, color-mix(in oklch, var(--foreground) 30%, transparent), transparent);
 }
@@ -8518,6 +8518,51 @@ html[data-new-desktop-ui] .center-panel-shell--floating-topbar [data-slot="inspe
 
 html[data-new-desktop-ui] .center-panel-shell--floating-topbar [data-slot="inspector-container"][data-state="expanded"]::before {
 	left: var(--split-panel-gap);
+}
+
+/* The default opaque session uses separate tonal panels for the utility and
+ * files inspector. The Browser rail keeps its native compositor geometry. */
+html:not([data-new-desktop-ui], [data-window-translucent="true"]) .center-panel-shell--session.center-panel-shell--floating-topbar
+	> .center-panel-surface:has(
+		.session-split > [data-slot="inspector-container"]:not([data-workspace-mode="browser"]):is(
+			[data-state="expanded"], [data-motion="animated"][data-settled="false"]
+		)
+	) {
+	--split-panel-gap: var(--space-3);
+
+	&::before {
+		background-color: transparent;
+	}
+
+	& .session-split > [data-panel]:first-child {
+		isolation: isolate;
+	}
+
+	& .session-pane-area {
+		border-radius: var(--radius-panel);
+		overflow: hidden;
+	}
+
+	& .session-split > [data-panel]:first-child::before,
+	& .session-split > [data-slot="inspector-container"]::before {
+		content: "";
+		position: absolute;
+		inset: var(--floating-panel-top) 0 0;
+		z-index: -1;
+		border-radius: var(--radius-panel);
+		background-color: var(--card);
+		pointer-events: none;
+	}
+
+	& .session-split > [data-slot="inspector-container"] {
+		padding-left: var(--split-panel-gap);
+		background: transparent;
+	}
+
+	& .session-split > [data-slot="inspector-container"]::before {
+		left: var(--split-panel-gap);
+		background-color: var(--group);
+	}
 }
 
 /* The context ring drew at 20px (17.5px of ink) beside 14px icons, so it

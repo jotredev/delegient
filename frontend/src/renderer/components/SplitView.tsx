@@ -320,7 +320,7 @@ function withMemberAgent(member: SplitGroupMember, agents: ReturnType<typeof use
 }
 
 /** Height of a pane's title bar; the pane's content sits below it. */
-export const PANE_HEADER_PX = 28;
+export const PANE_HEADER_PX = 36;
 
 /**
  * The title bar of one pane in a split. It is what makes a pane read as a tab:
@@ -353,8 +353,8 @@ export function SplitPaneHeader({
 	const header = (
 		<div
 			className={cn(
-				"pane-split-header absolute flex items-center gap-1 overflow-hidden border-b border-border pr-2 pl-1",
-				focused ? "bg-overlay text-foreground" : "bg-background text-passive hover:text-foreground",
+				"pane-split-header absolute flex items-center gap-1 overflow-hidden pr-2 pl-2",
+				focused ? "text-foreground" : "text-muted-foreground hover:text-foreground",
 			)}
 			data-focused={focused || undefined}
 			data-split-pane-header={member.key}
@@ -370,7 +370,7 @@ export function SplitPaneHeader({
 			title={t("splitPane.dragHint", { name: shown.label })}
 		>
 			<span
-				className="pointer-events-none inline-flex min-w-0 items-center gap-1.5 rounded-md px-1 text-control leading-none"
+				className="pointer-events-none inline-flex h-7 min-w-0 items-center gap-1.5 rounded-(--radius-row) px-2 text-control leading-none"
 				data-pane-drag-chip
 			>
 				<GripVertical aria-hidden="true" className="size-icon-sm shrink-0 opacity-50" />

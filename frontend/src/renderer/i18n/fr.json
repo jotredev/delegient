@@ -523,7 +523,6 @@
 	"board.view.kanban": "Kanban",
 	"board.view.list": "Liste",
 	"board.column.empty": "Aucune tâche ici",
-	"board.backToBoard": "Retour au tableau",
 	"home.folderMissing": "Dossier manquant",
 	"home.getStarted": "Commencez",
 	"firstRun.ariaLabel": "Configurer Delegient",

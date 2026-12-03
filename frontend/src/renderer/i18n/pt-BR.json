@@ -523,7 +523,6 @@
 	"board.view.kanban": "Kanban",
 	"board.view.list": "Lista",
 	"board.column.empty": "Sem tarefas aqui",
-	"board.backToBoard": "Voltar ao quadro",
 	"home.folderMissing": "Pasta não encontrada",
 	"home.getStarted": "Começar",
 	"firstRun.ariaLabel": "Configurar o Delegient",

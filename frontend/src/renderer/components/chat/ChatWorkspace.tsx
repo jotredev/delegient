@@ -3460,7 +3460,7 @@ function ControllerBanner({
 		<div
 			role={actionable ? "alert" : "status"}
 			aria-atomic="true"
-			className="flex shrink-0 items-start gap-2.5 border-b border-border bg-surface px-4 py-2.5"
+			className="mx-4 mt-3 flex shrink-0 items-start gap-2.5 rounded-(--radius-row) bg-(--group) px-3 py-2.5"
 		>
 			{loading ? (
 				<Loader2

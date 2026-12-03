@@ -522,7 +522,6 @@
 	"board.view.kanban": "칸반",
 	"board.view.list": "목록",
 	"board.column.empty": "여기에 작업 없음",
-	"board.backToBoard": "보드로 돌아가기",
 	"home.folderMissing": "폴더가 없습니다",
 	"home.getStarted": "시작하기",
 	"firstRun.ariaLabel": "Delegient 설정",

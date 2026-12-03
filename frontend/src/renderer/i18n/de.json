@@ -522,7 +522,6 @@
 	"board.view.kanban": "Kanban",
 	"board.view.list": "Liste",
 	"board.column.empty": "Hier gibt es keine Aufgaben",
-	"board.backToBoard": "Zurück zum Board",
 	"home.folderMissing": "Ordner fehlt",
 	"home.getStarted": "Loslegen",
 	"firstRun.ariaLabel": "Delegient einrichten",

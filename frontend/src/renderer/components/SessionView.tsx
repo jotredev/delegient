@@ -6,8 +6,8 @@ import { getApiBaseUrl } from "../lib/api-client";
 import { baseUrlForHost } from "../lib/host-clients";
 import { artifactAtPath } from "../../../../packages/shared/artifacts/deliverables";
 import { isCancelledError, useIsMutating, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, PanelRight, Plus, SquareTerminal } from "@/components/app-icons";
-import { useBlocker, useNavigate } from "@tanstack/react-router";
+import { Loader2, PanelRight, Plus, SquareTerminal } from "@/components/app-icons";
+import { useBlocker } from "@tanstack/react-router";
 import { motion } from "motion/react";
 import {
 	useCallback,
@@ -57,6 +57,7 @@ import {
 	ungroupById,
 	withoutTab,
 	type ClientRect,
+	type CssBox,
 	type SplitSide,
 	type TabGroup,
 } from "../lib/pane-split";
@@ -169,8 +170,7 @@ import { isMacPlatform } from "../lib/platform";
 import { useShell } from "../lib/shell-context";
 import { cn } from "../lib/utils";
 import { usesPreviewWorkspaceData } from "../lib/preview-mode";
-import { canArchiveWorkerSession, isOrchestratorSession, isScratchpadWorkspace, sessionAgentExited, sessionIsActive, sessionWorkspaceReady, STANDALONE_WORKSPACE_ID, type SessionArtifact, type WorkspaceSummary } from "../types/workspace";
-import { projectNavigateTarget } from "../lib/navigate-to-session";
+import { canArchiveWorkerSession, isOrchestratorSession, sessionAgentExited, sessionIsActive, sessionWorkspaceReady, type SessionArtifact, type WorkspaceSummary } from "../types/workspace";
 import { terminalTargetBelongsToSession, type TerminalTarget } from "../types/terminal";
 import { useCloudSessionPresence } from "../hooks/useCloudSessionPresence";
 import { CloudSessionNotificationReader } from "./CloudSessionNotificationReader";
@@ -519,7 +519,6 @@ function nextArtifactRequestKey(): number {
 
 export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: SessionViewProps) {
 	const { t } = useTranslation();
-	const navigate = useNavigate();
 	const queryClient = useQueryClient();
 	const uiSessionId = sessionUiKey(sessionId, hostId);
 	const sessionTopbarRoute = useMemo(() => ({ hostId, projectId, sessionId }), [hostId, projectId, sessionId]);
@@ -1985,11 +1984,20 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		[shownGroupId, updateGroups],
 	);
 	const shownLayout = useMemo(() => (shownGroup ? layoutCss(shownGroup.root) : null), [shownGroup]);
+	const paneHorizontalStyle = (box: CssBox): CSSProperties => ({
+		left: `calc(${box.left} + var(--session-pane-inset))`,
+		width: `calc(${box.width} - var(--session-pane-gap))`,
+	});
 	const paneStyle = (key: string): CSSProperties => {
 		const box = shownLayout?.leaves.get(key);
 		// Each pane keeps a title bar on top; the content takes what is below it.
 		return box
-			? { position: "absolute", left: box.left, width: box.width, top: `calc(${box.top} + ${PANE_HEADER_PX}px)`, height: `calc(${box.height} - ${PANE_HEADER_PX}px)` }
+			? {
+				position: "absolute",
+				...paneHorizontalStyle(box),
+				top: `calc(${box.top} + var(--session-pane-inset) + ${PANE_HEADER_PX}px)`,
+				height: `calc(${box.height} - var(--session-pane-gap) - ${PANE_HEADER_PX}px)`,
+			}
 			: FULL_PANE_STYLE;
 	};
 	// The reviewer chat stays mounted while it is a member of a split, so it
@@ -3039,36 +3047,6 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				>
 					<div className="relative flex h-full min-h-0 flex-col" ref={centerColumnRef}>
 						<div className="relative z-chrome flex h-toolbar w-full shrink-0 items-center overflow-hidden">
-							{(() => {
-								const boardProjectId = session?.workspaceId ?? projectId;
-								const canGoBackToBoard = Boolean(
-									boardProjectId &&
-									boardProjectId !== STANDALONE_WORKSPACE_ID &&
-									!isScratchpadWorkspace(sessionWorkspace) &&
-									sessionWorkspace?.standaloneAgent !== true,
-								);
-								if (!canGoBackToBoard || !boardProjectId) return null;
-								return (
-									<Tooltip>
-										<TooltipTrigger asChild>
-											<Button
-												type="button"
-												size="sm"
-												variant="quiet"
-												className="ml-2 mr-1 shrink-0 gap-1.5 text-muted-foreground hover:text-foreground"
-												data-testid="session-back-to-board"
-												aria-label={t("board.backToBoard")}
-												onClick={() => void navigate(projectNavigateTarget(boardProjectId, hostId))}
-												style={noDragStyle}
-											>
-												<ArrowLeft className="size-icon-sm" aria-hidden="true" />
-												<span>{t("shell.board")}</span>
-											</Button>
-										</TooltipTrigger>
-										<TooltipContent side="bottom">{t("board.backToBoard")}</TooltipContent>
-									</Tooltip>
-								);
-							})()}
 							<SessionTopbarHost
 								className="relative z-chrome flex h-toolbar min-w-0 flex-1 overflow-hidden"
 								data-testid="session-topbar-host"
@@ -3076,7 +3054,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 						</div>
 						{!session?.cloud && !chatShowsApprovals ? <SessionApprovalDock sessionId={sessionId} hostId={hostId} /> : null}
 						<div
-							className="relative min-h-0 flex-1"
+							className="session-pane-area relative min-h-0 flex-1"
 							data-split-group={shownGroup?.id}
 							data-testid="center-split-area"
 							ref={splitScreenRef}
@@ -3379,11 +3357,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 												}
 											});
 										}}
-										// The top row reaches 2px above the screen so no sliver of the
-										// panel shows over its title bar.
-										style={box.top === "0%"
-											? { left: box.left, top: -2, width: box.width, height: PANE_HEADER_PX + 2, paddingTop: 2 }
-											: { left: box.left, top: box.top, width: box.width, height: PANE_HEADER_PX }}
+										style={{ ...paneHorizontalStyle(box), top: `calc(${box.top} + var(--session-pane-inset))`, height: PANE_HEADER_PX }}
 									/>
 								))
 								: null}

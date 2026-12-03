@@ -478,7 +478,6 @@
 	"board.view.kanban": "Канбан",
 	"board.view.list": "Список",
 	"board.column.empty": "Здесь нет задач",
-	"board.backToBoard": "Назад к доске",
 	"home.folderMissing": "Папка не найдена",
 	"home.getStarted": "Начать",
 	"firstRun.ariaLabel": "Настройка Delegient",

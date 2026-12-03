@@ -1496,11 +1496,9 @@ function AttachedTerminal({
 					reviewStatus={terminalTarget?.kind === "reviewer" ? terminalTarget.reviewStatus : undefined}
 				/>
 			)}
-			{/* Keep a small gutter where terminal output starts, but let xterm use the
-			    full top/right/bottom extent. The host fills the remaining
-			    content box, so FitAddon still measures it correctly and the absolute
-			    overlays (empty state, banner) keep covering the full padding box. */}
-			<div className="relative min-h-0 flex-1 pl-2">
+			{/* The terminal host fills the inset content box, which FitAddon measures
+			    separately from the padding and the full-pane status overlays. */}
+			<div className="relative min-h-0 flex-1 p-3">
 				<LazyChunkBoundary>
 				<Suspense fallback={null}>
 				<XtermTerminal

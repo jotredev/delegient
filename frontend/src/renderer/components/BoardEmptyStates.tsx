@@ -127,6 +127,7 @@ export function ProjectBoardEmpty({
 					) : null}
 
 					<BoardEmptyStage
+						key={projectActions.projectId}
 						orchestrator={orchestrator}
 						orchestratorStarted={orchestratorStarted || Boolean(orchestrator)}
 						hostId={projectActions.hostId ?? hostId}

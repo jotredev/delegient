@@ -182,6 +182,7 @@
 	cursor: pointer;
 	outline: none;
 	transform-origin: 50% 50%;
+	filter: var(--bes-asleep-filter);
 	transition: filter 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -190,8 +191,8 @@
 	opacity: 0.72;
 }
 
-.board-empty-stage .bes-half.asleep {
-	filter: var(--bes-asleep-filter);
+.board-empty-stage .bes-half.is-awake {
+	filter: none;
 }
 
 .board-empty-stage .bes-half:focus-visible {
@@ -230,7 +231,7 @@
 	background: radial-gradient(380px circle at var(--mx, 50%) var(--my, 40%), rgba(var(--bes-acc), 0.14), transparent 65%);
 }
 
-.board-empty-stage .bes-half:not(.asleep) .bes-light {
+.board-empty-stage .is-awake .bes-light {
 	opacity: 1;
 }
 
@@ -255,12 +256,12 @@
 	transition: transform 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.board-empty-stage .bes-half:not(.asleep) .bes-go {
+.board-empty-stage .is-awake .bes-go {
 	background: rgb(var(--bes-acc));
 	color: var(--bes-go-active-fg);
 }
 
-.board-empty-stage .bes-half:not(.asleep) .bes-go svg {
+.board-empty-stage .is-awake .bes-go svg {
 	transform: translateX(2px);
 }
 
@@ -385,19 +386,6 @@
 	color: var(--foreground);
 }
 
-.board-empty-stage .bes-heading .w {
-	margin-right: 0.24em;
-	display: inline-block;
-	overflow: hidden;
-	vertical-align: top;
-	padding-bottom: 0.08em;
-	margin-bottom: -0.08em;
-}
-
-.board-empty-stage .bes-heading .w > span {
-	display: inline-block;
-}
-
 .board-empty-stage .bes-desc {
 	margin: 0;
 	color: var(--muted-foreground);
@@ -413,11 +401,12 @@
 	border-radius: 50%;
 	flex: none;
 	background: var(--bes-ok);
-	animation: bes-ping 1.8s infinite;
 }
 
-.board-empty-stage .bes-half.asleep .bes-dot {
-	animation-play-state: paused;
+@media (prefers-reduced-motion: no-preference) {
+	.board-empty-stage .is-awake .bes-dot {
+		animation: bes-ping 1.8s infinite;
+	}
 }
 
 @keyframes bes-ping {
@@ -433,13 +422,17 @@
 }
 
 /* Cast pieces. */
+.board-empty-stage :is(.bes-task, .bes-plan, .bes-note, .bes-burst, .bes-oreq, .bes-pr, .bes-editor, .bes-caret) {
+	opacity: 0;
+}
+
 .board-empty-stage .bes-glow {
 	position: absolute;
 	width: 260px;
 	height: 260px;
 	border-radius: 50%;
 	pointer-events: none;
-	opacity: 0.35;
+	opacity: 0;
 	margin: -130px 0 0 -130px;
 }
 
@@ -615,6 +608,7 @@
 .board-empty-stage .bes-musician {
 	width: 120px;
 	text-align: center;
+	opacity: 0.55;
 }
 
 .board-empty-stage .bes-musician > svg {
@@ -883,7 +877,7 @@
 	top: -12px;
 	width: 300px;
 	height: 380px;
-	opacity: 0.25;
+	opacity: 0;
 	pointer-events: none;
 }
 
@@ -976,10 +970,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.board-empty-stage .bes-dot {
-		animation: none;
-	}
-
 	.board-empty-stage .bes-half,
 	.board-empty-stage .bes-light,
 	.board-empty-stage .bes-go,

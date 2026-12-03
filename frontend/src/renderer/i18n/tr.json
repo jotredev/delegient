@@ -484,7 +484,6 @@
 	"board.view.kanban": "Kanban",
 	"board.view.list": "Liste",
 	"board.column.empty": "Burada görev yok",
-	"board.backToBoard": "Panoya dön",
 	"home.folderMissing": "Klasör bulunamadı",
 	"home.getStarted": "Başlayın",
 	"firstRun.ariaLabel": "Delegient'i kurun",

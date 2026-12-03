@@ -522,7 +522,6 @@
 	"board.view.kanban": "看板",
 	"board.view.list": "列表",
 	"board.column.empty": "此处暂无任务",
-	"board.backToBoard": "返回看板",
 	"home.folderMissing": "文件夹缺失",
 	"home.getStarted": "开始使用",
 	"firstRun.ariaLabel": "设置 Delegient",

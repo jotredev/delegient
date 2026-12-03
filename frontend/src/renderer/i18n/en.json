@@ -484,7 +484,6 @@
 	"board.view.kanban": "Kanban",
 	"board.view.list": "List",
 	"board.column.empty": "No tasks here",
-	"board.backToBoard": "Back to board",
 	"home.folderMissing": "Folder missing",
 	"home.getStarted": "Get started",
 	"firstRun.ariaLabel": "Set up Delegient",

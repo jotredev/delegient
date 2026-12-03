@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ProjectOrchestratorAction } from "../hooks/useProjectOrchestratorAction";
@@ -23,7 +23,9 @@ function makeActions(overrides: Partial<ProjectOrchestratorAction> = {}): Projec
 
 function renderWithQuery(ui: React.ReactElement) {
 	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+	return render(ui, {
+		wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+	});
 }
 
 describe("ProjectBoardEmpty", () => {
@@ -49,6 +51,40 @@ describe("ProjectBoardEmpty", () => {
 
 		await userEvent.click(screen.getByRole("button", { name: "New task" }));
 		expect(actions.openNewTask).toHaveBeenCalledTimes(1);
+	});
+
+	it.each([false, true])("animates only the hovered board card with orchestratorStarted=%s", (orchestratorStarted) => {
+		renderWithQuery(<ProjectBoardEmpty projectActions={makeActions()} orchestratorStarted={orchestratorStarted} />);
+		const orchestrator = screen.getByTestId("board-empty-orchestrator-card");
+		const task = screen.getByTestId("board-empty-task-card");
+
+		expect(orchestrator).not.toHaveStyle({ opacity: "0" });
+		expect(task).not.toHaveStyle({ opacity: "0" });
+		fireEvent.pointerOver(orchestrator, { pointerType: "mouse" });
+		expect(orchestrator).not.toHaveClass("is-awake");
+		expect(task).not.toHaveClass("is-awake");
+
+		fireEvent.pointerMove(orchestrator, { pointerType: "mouse", clientX: 20, clientY: 20 });
+		expect(orchestrator).toHaveClass("is-awake");
+		expect(task).not.toHaveClass("is-awake");
+
+		fireEvent.pointerOut(orchestrator, { pointerType: "mouse", relatedTarget: task });
+		fireEvent.pointerMove(task, { pointerType: "mouse", clientX: 30, clientY: 20 });
+		expect(orchestrator).not.toHaveClass("is-awake");
+		expect(task).toHaveClass("is-awake");
+
+		fireEvent.pointerOut(task, { pointerType: "mouse" });
+		expect(task).not.toHaveClass("is-awake");
+	});
+
+	it("resets the illustration when switching between two empty projects", () => {
+		const { rerender } = renderWithQuery(<ProjectBoardEmpty projectActions={makeActions()} />);
+		fireEvent.pointerMove(screen.getByTestId("board-empty-task-card"), { pointerType: "mouse", clientX: 20, clientY: 20 });
+		expect(screen.getByTestId("board-empty-task-card")).toHaveClass("is-awake");
+
+		rerender(<ProjectBoardEmpty projectActions={makeActions({ projectId: "proj-2" })} />);
+
+		expect(screen.getByTestId("board-empty-task-card")).not.toHaveClass("is-awake");
 	});
 
 	it("switches the orchestrator half to the live conversation state once an orchestrator exists", () => {

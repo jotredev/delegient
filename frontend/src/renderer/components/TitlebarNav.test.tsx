@@ -41,13 +41,10 @@ describe("TitlebarNav", () => {
 		expect(nav).toHaveClass("top-0", "h-traffic-light-clearance", "left-titlebar-cluster-left");
 		rerender(<TooltipProvider><TitlebarNav isFullScreen /></TooltipProvider>);
 		expect(nav).toHaveClass("top-0", "h-toolbar", "left-titlebar-cluster-left-fullscreen");
-		// The brand and the history arrows trade places; the hidden one is inert and
-		// aria-hidden (it collapses to width 0 rather than unmounting).
 		const brand = container.querySelector('[data-slot="titlebar-brand"]');
-		const history = container.querySelector('[data-slot="titlebar-history"]');
 		expect(brand?.hasAttribute("aria-hidden")).toBe(!open);
-		expect(history?.hasAttribute("aria-hidden")).toBe(open);
-		if (!open) expect(screen.getByRole("button", { name: "Go back" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Go back" })).toBeDisabled();
+		expect(screen.getByRole("button", { name: "Go forward" })).toBeDisabled();
 	});
 
 	it("nudges the sidebar re-clamp when fullscreen or zoom moves the brand", () => {
@@ -75,8 +72,8 @@ describe("TitlebarNav", () => {
 		expect(toggle).toHaveAttribute("aria-expanded", "false");
 	});
 
-	it("enables Settings Back even on home without route history", () => {
-		useUiStore.setState({ isSidebarOpen: false });
+	it.each([false, true])("enables Settings Back without route history with sidebar open=%s", (open) => {
+		useUiStore.setState({ isSidebarOpen: open });
 		const onBack = vi.fn();
 		history.back.mockClear();
 		const { rerender } = render(<TitlebarNav historyLocked onBack={onBack} />);

@@ -522,7 +522,6 @@
 	"board.view.kanban": "カンバン",
 	"board.view.list": "リスト",
 	"board.column.empty": "タスクはありません",
-	"board.backToBoard": "ボードに戻る",
 	"home.folderMissing": "フォルダがありません",
 	"home.getStarted": "始めましょう",
 	"firstRun.ariaLabel": "Delegient のセットアップ",

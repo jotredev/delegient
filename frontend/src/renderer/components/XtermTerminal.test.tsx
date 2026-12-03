@@ -563,6 +563,13 @@ describe("XtermTerminal", () => {
 		}
 	});
 
+	it("starts with the readable desktop terminal size and honors an explicit size", () => {
+		const { rerender } = render(<XtermTerminal theme="dark" />);
+		expect(state.lastTerminal?.options.fontSize).toBe(14);
+		rerender(<XtermTerminal theme="dark" fontSize={16} />);
+		expect(state.lastTerminal?.options.fontSize).toBe(16);
+	});
+
 	it("preserves the agent TUI palette without contrast remapping", () => {
 		render(<XtermTerminal theme="dark" />);
 
@@ -2780,7 +2787,7 @@ describe("XtermTerminal", () => {
 
 	it("translates wheel motion into SGR wheel reports for zellij scrollback", () => {
 		const onInput = vi.fn();
-		render(<XtermTerminal theme="dark" onReady={(terminal) => terminal.onUserInput(onInput)} />);
+		render(<XtermTerminal theme="dark" fontSize={12} onReady={(terminal) => terminal.onUserInput(onInput)} />);
 		// rowHeight = fontSize(12) * lineHeight(1.35) = 16.2px; -50px => 3 lines up.
 		const suppressed = state.lastTerminal!.wheelHandler!({ clientX: 0, clientY: 0, deltaY: -50 } as WheelEvent);
 
@@ -2842,7 +2849,7 @@ describe("XtermTerminal", () => {
 
 	it("scrolls xterm's own viewport for normal-buffer panes with mouse tracking off (codex, plain shell)", () => {
 		const onInput = vi.fn();
-		render(<XtermTerminal theme="dark" onReady={(terminal) => terminal.onUserInput(onInput)} />);
+		render(<XtermTerminal theme="dark" fontSize={12} onReady={(terminal) => terminal.onUserInput(onInput)} />);
 		state.lastTerminal!.modes.mouseTrackingMode = "none";
 		state.lastTerminal!.buffer.active.type = "normal";
 
@@ -2859,7 +2866,7 @@ describe("XtermTerminal", () => {
 
 	it("falls back to PageUp/PageDown for alt-buffer panes with mouse tracking off", () => {
 		const onInput = vi.fn();
-		render(<XtermTerminal theme="dark" onReady={(terminal) => terminal.onUserInput(onInput)} />);
+		render(<XtermTerminal theme="dark" fontSize={12} onReady={(terminal) => terminal.onUserInput(onInput)} />);
 		state.lastTerminal!.modes.mouseTrackingMode = "none";
 		// Alt buffer: no local scrollback to move, and no keyboard-scroll hint, so a
 		// page key per notch is the best fallback.
@@ -2876,7 +2883,7 @@ describe("XtermTerminal", () => {
 	it("sends SGR reports on Windows when the pane tracks the mouse (conpty delivers them to the app)", () => {
 		setNavigatorPlatform("Win32");
 		const onInput = vi.fn();
-		render(<XtermTerminal theme="dark" onReady={(terminal) => terminal.onUserInput(onInput)} />);
+		render(<XtermTerminal theme="dark" fontSize={12} onReady={(terminal) => terminal.onUserInput(onInput)} />);
 		// A mouse-tracking pane gets SGR reports on every platform; on Windows conpty
 		// forwards them straight to the app. Keyboard-scroll panes (opencode) opt out
 		// via the paneScrollsByKeyboard hint, tested separately.
