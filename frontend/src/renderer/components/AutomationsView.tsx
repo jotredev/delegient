@@ -1,14 +1,15 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type FormEvent, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { ScrollArea } from "radix-ui";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { ArrowDownUp, ArrowUpRight, Bell, BellRing, CalendarClock, CircleAlert, Cloud, Folder, ChevronDown, Clock, GitPullRequest, Laptop, ListChecks, FileText, Filter, Pause, Pencil, Play, Plus, Repeat, Trash2, TriangleAlert, type AppIcon, StickyNote } from "@/components/app-icons";
+import { ArrowDownUp, ArrowRight, ArrowUpRight, Bell, BellRing, CalendarClock, CircleAlert, Cloud, Folder, ChevronDown, Clock, GitPullRequest, Laptop, ListChecks, FileText, Filter, Pause, Pencil, Play, Plus, Repeat, Trash2, TriangleAlert, type AppIcon, StickyNote } from "@/components/app-icons";
 import { Button, GHOST_PILL_CLASS } from "./ui/button";
 import { CloseButton } from "./ui/close-button";
 import { ResizeHandle } from "./ResizeHandle";
+import { WorkerGlyph } from "./WorkerGlyph";
 import { PageTopbar, PageTopbarTitle } from "./PageTopbar";
 import { FilterChip, ToolbarSearch } from "./PageToolbar";
 import {
@@ -38,7 +39,6 @@ import { formatDuration } from "./SessionMemoryPanel";
 import { AgentModelField } from "./settings/ProjectAgentRoleControls";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
 import { switchEffort, type PendingAgentSwitch } from "./chat/AgentSwitchPicker";
-import { TRIGGER_CLASS } from "./chat/TurnSettingsBar";
 import { agentModelsQueryOptions } from "../hooks/useAgentModelsQuery";
 import { useAgentReadinessQuery, type AgentReadinessSnapshot } from "../hooks/useAgentReadinessQuery";
 import { useProjectWorkerDefaults } from "../hooks/useProjectDefaultWorker";
@@ -111,6 +111,8 @@ import {
 import { AUTOMATION_TEMPLATES, type AutomationTemplateID, type AutomationUseCase } from "../lib/automation-templates";
 import { automationPromptLengthBucket, captureRendererEvent } from "../lib/telemetry";
 import { cn } from "../lib/utils";
+import "./automation-form.css";
+import "./automation-starters.css";
 
 type StatusFilter = "all" | "enabled" | "paused";
 type SortOrder = "nextRun" | "name" | "created";
@@ -120,6 +122,7 @@ const STATUS_FILTERS: StatusFilter[] = ["all", "enabled", "paused"];
 const SORT_ORDERS: SortOrder[] = ["nextRun", "name", "created"];
 // The quiet captions over the form's and the details panel's sections.
 const FORM_CAPTION_CLASS = "text-xs font-medium text-muted-foreground";
+const MAX_AUTOMATION_PROMPT_BYTES = 4096;
 const TEMPLATE_ICONS = { daily_pr_review_v1: GitPullRequest, daily_issue_triage_v1: ListChecks, weekly_release_notes_v1: FileText };
 
 /** "Yesterday, 9:15 AM" to "Tomorrow, …", then "Mon, 9:00 AM" within the coming week, "Fri, Nov 13, 9:15 AM" otherwise, and the year when it isn't this one. */
@@ -327,20 +330,7 @@ export function AutomationsView() {
 					{query.isLoading ? <p role="status" className="px-3 py-8 text-center text-sm text-muted-foreground">{t("automations.loading")}</p> : null}
 					{query.error ? <p role="alert" className="text-sm text-destructive">{query.error.message}</p> : null}
 					{cloudAvailable && cloud.error ? <p role="alert" className="text-sm text-destructive">{cloudAutomationErrorMessage(cloud.error, t)}</p> : null}
-					{!query.isLoading && !query.error && !hasAutomations ? (
-						<section aria-labelledby="automation-templates">
-							<h2 id="automation-templates" className="text-control font-medium text-foreground">{t("automations.templates.title")}</h2>
-							<p className="mt-1 mb-3 text-xs text-muted-foreground">{t("automations.templates.description")}</p>
-							<TemplateGrid onSelect={openCreate} />
-						</section>
-					) : null}
-					{!query.isLoading && !query.error && !hasAutomations ? (
-						<div className="mt-6 flex flex-col items-center gap-3 border-t border-border pt-12 pb-8 text-center">
-							<Clock aria-hidden="true" className="size-5 text-passive" />
-							<p className="text-control text-muted-foreground">{t("automations.empty.title")}</p>
-							<Button type="button" size="sm" variant="secondary" onClick={() => openCreate()}>{t("automations.new")}</Button>
-						</div>
-					) : null}
+					{!query.isLoading && !query.error && !hasAutomations ? <AutomationEmptyState onCreate={openCreate} /> : null}
 					{hasAutomations ? (
 						<section aria-label={t("automations.title")}>
 							<div className="mb-2">
@@ -468,6 +458,31 @@ export function AutomationsView() {
 	);
 }
 
+function AutomationEmptyState({ onCreate }: { onCreate: (template?: AutomationTemplateID) => void }) {
+	const { t } = useTranslation();
+	return (
+		<div className="mx-auto flex w-full max-w-[85rem] flex-col gap-7 py-4 @lg:px-3 @lg:py-7">
+			<section aria-labelledby="automation-get-started" className="flex flex-wrap items-start justify-between gap-4 px-1">
+				<div className="min-w-0 flex-1 basis-72 space-y-1.5">
+					<h2 id="automation-get-started" className="text-heading-lg font-medium text-foreground">{t("automations.empty.title")}</h2>
+					<p className="max-w-[64ch] text-sm leading-relaxed text-muted-foreground">{t("automations.empty.description")}</p>
+				</div>
+				<Button type="button" variant="secondary" onClick={() => onCreate()}>
+					<Plus aria-hidden="true" className="size-icon-sm" />
+					{t("automations.new")}
+				</Button>
+			</section>
+			<section aria-labelledby="automation-templates" className="space-y-3">
+				<div className="space-y-1 px-1">
+					<h2 id="automation-templates" className="text-control font-medium text-foreground">{t("automations.templates.title")}</h2>
+					<p className="text-xs text-muted-foreground">{t("automations.templates.description")}</p>
+				</div>
+				<TemplateGrid onSelect={onCreate} />
+			</section>
+		</div>
+	);
+}
+
 /** The page's one primary action: a blank automation or one of the starters. */
 function NewAutomationMenu({ onCreate }: { onCreate: (template?: AutomationTemplateID) => void }) {
 	const { t } = useTranslation();
@@ -502,7 +517,7 @@ function NewAutomationMenu({ onCreate }: { onCreate: (template?: AutomationTempl
 
 function TemplateGrid({ onSelect }: { onSelect: (template: StarterTemplateID) => void }) {
 	return (
-		<div className="grid grid-cols-1 gap-3 @lg:grid-cols-2 @3xl:grid-cols-3">
+		<div className="grid grid-cols-1 gap-3.5 @3xl:grid-cols-3">
 			{AUTOMATION_TEMPLATES.map((template) => <TemplateTile key={template.id} id={template.id} rrule={template.rrule} onSelect={() => onSelect(template.id)} />)}
 		</div>
 	);
@@ -512,18 +527,45 @@ function TemplateTile({ id, rrule, onSelect }: { id: StarterTemplateID; rrule: s
 	const { t } = useTranslation();
 	const scheduleLabel = useScheduleLabel();
 	const Icon = TEMPLATE_ICONS[id];
+	const descriptionId = useId();
+	const scheduleId = useId();
 	return (
-		<Pressable aria-label={t(`automations.template.${id}`)} onClick={onSelect}
-			className="group flex min-w-0 flex-col items-start gap-4 rounded-lg bg-interactive-hover p-4 text-start hover:bg-interactive-active">
-			<Icon aria-hidden="true" className="size-5 shrink-0 text-muted-foreground group-hover:text-foreground" />
-			<span className="flex min-w-0 flex-col">
-				<span className="text-sm font-medium text-foreground">{t(`automations.template.${id}`)}</span>
-				<span className="mt-1 text-pretty text-xs leading-5 text-muted-foreground">{t(`automations.template.${id}.description`)}</span>
-				<span className="mt-3 flex items-center gap-1.5 text-caption tabular-nums text-passive">
+		<Pressable
+			className="automation-starter text-start"
+			data-template={id}
+			aria-label={t(`automations.template.${id}`)}
+			aria-describedby={`${descriptionId} ${scheduleId}`}
+			onClick={onSelect}
+			onPointerMove={(event) => {
+				if (event.pointerType === "touch") return;
+				const card = event.currentTarget;
+				const rect = card.getBoundingClientRect();
+				card.style.setProperty("--starter-x", `${event.clientX - rect.left}px`);
+				card.style.setProperty("--starter-y", `${event.clientY - rect.top}px`);
+				card.dataset.awake = "true";
+			}}
+			onPointerLeave={(event) => { delete event.currentTarget.dataset.awake; }}
+		>
+			<span className="automation-starter__scene" aria-hidden="true">
+				<span className="automation-starter__worker">
+					<WorkerGlyph size="large" />
+					<span className="automation-starter__sleep">z z Z</span>
+				</span>
+				<span className="automation-starter__connection" />
+				<span className="automation-starter__report">
+					<Icon className="automation-starter__report-icon" />
+					<span className="automation-starter__lines"><i /><i /><i /></span>
+				</span>
+			</span>
+			<span className="automation-starter__footer">
+				<span className="automation-starter__schedule" id={scheduleId}>
 					<Clock aria-hidden="true" className="size-icon-xs shrink-0" />
 					{scheduleLabel(rrule)}
 				</span>
+				<span className="automation-starter__title">{t(`automations.template.${id}`)}</span>
+				<span className="automation-starter__description" id={descriptionId}>{t(`automations.template.${id}.description`)}</span>
 			</span>
+			<span className="automation-starter__action" aria-hidden="true"><ArrowRight className="size-icon-base rtl:rotate-180" /></span>
 		</Pressable>
 	);
 }
@@ -1107,6 +1149,7 @@ function AutomationFormDialog({
 	const nameRef = useRef<HTMLInputElement>(null);
 	const projectRef = useRef<HTMLButtonElement>(null);
 	const [prompt, setPrompt] = useState("");
+	const promptBytes = new TextEncoder().encode(prompt.trim()).length;
 	const [draftTemplateId, setDraftTemplateId] = useState<AutomationTemplateID>(initialTemplateId);
 	const templateId = automation?.templateId ?? draftTemplateId;
 	const template = AUTOMATION_TEMPLATES.find((item) => item.id === templateId);
@@ -1293,7 +1336,7 @@ function AutomationFormDialog({
 		if (!editing && !projectId) nextErrors.projectId = t("automations.validation.project");
 		if (!name.trim()) nextErrors.name = t("automations.validation.name");
 		if (!prompt.trim()) nextErrors.prompt = t("automations.validation.prompt");
-		else if (new TextEncoder().encode(prompt.trim()).length > 4096) nextErrors.prompt = t("automations.validation.promptBytes");
+		else if (promptBytes > MAX_AUTOMATION_PROMPT_BYTES) nextErrors.prompt = t("automations.validation.promptBytes");
 		if (schedule.preset !== "custom") {
 			if (!parseTimeValue(schedule.time)) nextErrors.time = t("automations.validation.time");
 		} else {
@@ -1367,56 +1410,74 @@ function AutomationFormDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent showCloseButton={false} className={cn(centeredOnboardingDialogClass, "h-[min(640px,calc(100svh-24px))] max-h-none w-[min(960px,calc(100vw-24px))] rounded-panel")}>
-				<div className="flex shrink-0 items-center gap-2 border-b border-border py-2 ps-4 pe-2">
-					<DialogTitle className="min-w-0 flex-1 truncate text-heading-sm font-normal text-muted-foreground">
-						{t(editing ? "automations.edit" : "automations.new")}
-					</DialogTitle>
-					<DialogDescription className="sr-only">
-						{t(editing ? "automations.edit.description" : "automations.create.description")}
-					</DialogDescription>
+			<DialogContent showCloseButton={false} className={cn(centeredOnboardingDialogClass, "automation-form h-[min(704px,calc(100svh-36px))] max-h-none w-[min(1040px,calc(100vw-28px))] rounded-panel")}>
+				<header className="automation-form__header">
+					<span className="automation-form__header-icon">
+						<CalendarClock aria-hidden="true" className="size-icon-lg" />
+					</span>
+					<div className="min-w-0 flex-1 space-y-0.5">
+						<DialogTitle className="text-heading-sm font-medium leading-tight">
+							{t(editing ? "automations.edit" : "automations.new")}
+						</DialogTitle>
+						<DialogDescription className="text-control leading-5">
+							{t(editing ? "automations.edit.description" : "automations.create.description")}
+						</DialogDescription>
+					</div>
 					<DialogClose asChild>
-						<CloseButton disabled={busy} aria-label={t("automations.create.close")} />
+						<CloseButton className="shrink-0 self-start" disabled={busy} aria-label={t("automations.create.close")} />
 					</DialogClose>
-				</div>
+				</header>
 				<form className="flex min-h-0 flex-1 flex-col" noValidate onSubmit={(event) => void submit(event)}>
-					<div className="grid min-h-0 flex-1 grid-cols-1 overflow-y-auto md:grid-cols-[minmax(0,1fr)_380px] md:overflow-hidden">
-					<div className="flex min-h-0 flex-col gap-4 p-6 md:overflow-y-auto">
+					<div className="automation-form__body">
+					<div className="automation-form__editor">
 						{Object.keys(validationErrors).length > 0 ? (
 							<div role="alert" className={cn(onboardingAlertErrorClass, "flex items-start gap-2")}>
 								<TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
 								<span>{t("automations.validation.summary")}</span>
 							</div>
 						) : null}
-						<div className="flex flex-col gap-1">
-							{/* The name reads as the dialog's heading; the pencil puts the caret in it. */}
-							<div className="flex min-w-0 items-center gap-1">
-								<input ref={nameRef} id={AUTOMATION_FIELD_IDS.name} required maxLength={120} value={name} placeholder={t("automations.field.name")} aria-label={t("automations.field.name")} aria-invalid={Boolean(validationErrors.name) || undefined} aria-describedby={validationErrors.name ? `${AUTOMATION_FIELD_IDS.name}-error` : undefined} onChange={(event) => { setName(event.target.value); if (event.target.value.trim()) clearValidationError("name"); }}
-									className="field-sizing-content -ms-1.5 min-w-[4ch] max-w-full rounded-md bg-transparent px-1.5 py-0.5 text-heading font-semibold leading-tight text-foreground outline-none placeholder:text-passive focus:bg-input/50" />
+						<div className="flex flex-col gap-2">
+							<label htmlFor={AUTOMATION_FIELD_IDS.name} className="automation-form__label">{t("automations.field.name")}</label>
+							<div className="automation-form__field automation-form__name">
+								<input ref={nameRef} id={AUTOMATION_FIELD_IDS.name} required maxLength={120} value={name} placeholder={t("automations.field.name")} aria-invalid={Boolean(validationErrors.name) || undefined} aria-describedby={validationErrors.name ? `${AUTOMATION_FIELD_IDS.name}-error` : undefined} onChange={(event) => { setName(event.target.value); if (event.target.value.trim()) clearValidationError("name"); }}
+									className="min-w-0 flex-1 bg-transparent py-2 text-subtitle font-medium leading-tight text-foreground outline-none placeholder:text-muted-foreground" />
 								<Button type="button" size="icon-sm" variant="quiet" tabIndex={-1} aria-label={t("shell.rename")} onClick={() => { nameRef.current?.focus(); nameRef.current?.select(); }}>
 									<Pencil aria-hidden="true" className="size-icon-sm" />
 								</Button>
 							</div>
 							{validationErrors.name ? <p id={`${AUTOMATION_FIELD_IDS.name}-error`} className={onboardingFieldErrorClass}>{validationErrors.name}</p> : null}
 						</div>
-						<div className="flex min-h-48 flex-1 flex-col gap-2 rounded-lg border border-border bg-input/50 px-4 py-3 focus-within:border-ring has-aria-invalid:border-destructive">
-							<label htmlFor={AUTOMATION_FIELD_IDS.prompt} className={FORM_CAPTION_CLASS}>{t("automations.field.prompt")}</label>
+						<div className="flex min-h-64 flex-1 flex-col gap-2">
+							<div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+								<label htmlFor={AUTOMATION_FIELD_IDS.prompt} className="automation-form__label">{t("automations.field.prompt")}</label>
+								<span className={cn("text-caption tabular-nums", promptBytes > MAX_AUTOMATION_PROMPT_BYTES ? "text-destructive" : "text-muted-foreground")}>
+									{t("automations.form.promptUsage", {
+										used: promptBytes.toLocaleString(i18n.resolvedLanguage),
+										limit: MAX_AUTOMATION_PROMPT_BYTES.toLocaleString(i18n.resolvedLanguage),
+									})}
+								</span>
+							</div>
 							<textarea
 								id={AUTOMATION_FIELD_IDS.prompt}
 								required
-								maxLength={4096}
+								maxLength={MAX_AUTOMATION_PROMPT_BYTES}
 								value={prompt}
+								placeholder={t("automations.validation.prompt")}
 								aria-invalid={Boolean(validationErrors.prompt) || undefined}
 								aria-describedby={validationErrors.prompt ? `${AUTOMATION_FIELD_IDS.prompt}-error` : undefined}
 								onChange={(event) => { setPrompt(event.target.value); if (event.target.value.trim()) clearValidationError("prompt"); }}
-								className="min-h-0 w-full flex-1 resize-none bg-transparent text-[13px] leading-5 outline-none"
+								className="automation-form__field automation-form__prompt"
 							/>
+							{validationErrors.prompt ? <p id={`${AUTOMATION_FIELD_IDS.prompt}-error`} className={onboardingFieldErrorClass}>{validationErrors.prompt}</p> : null}
 						</div>
-						{validationErrors.prompt ? <p id={`${AUTOMATION_FIELD_IDS.prompt}-error`} className={onboardingFieldErrorClass}>{validationErrors.prompt}</p> : null}
+						{error ? <p role="alert" className={onboardingFieldErrorClass}>{error}</p> : null}
 					</div>
-					<div className="flex min-h-0 flex-col gap-6 border-t border-border p-4 md:overflow-y-auto md:border-t-0 md:border-s">
-						<section className="flex flex-col gap-2" aria-labelledby="automation-run-in">
-						<h3 id="automation-run-in" className={FORM_CAPTION_CLASS}>{t("automations.section.runIn")}</h3>
+					<div className="automation-form__settings">
+						<section className="automation-form__group" aria-labelledby="automation-run-in">
+						<h3 id="automation-run-in" className="automation-form__group-title">
+							<Laptop aria-hidden="true" className="size-icon-sm" />
+							{t("automations.section.runIn")}
+						</h3>
 						{cloudOrgId && !editing ? (
 							<Field label={t("automations.field.runsOn")} hideLabel>
 								<AutomationSelect
@@ -1433,7 +1494,9 @@ function AutomationFormDialog({
 							</Field>
 						) : null}
 						{/* The composer's project picker, then its one agent, model and effort picker (AO Cloud: the agent, whose default model a run uses). */}
-						<div className="-ms-3 flex min-w-0 items-center gap-1">
+						<div className="flex min-w-0 flex-col gap-3">
+							<div className="flex min-w-0 flex-col gap-1.5">
+							<span className="automation-form__label">{t("automations.field.project")}</span>
 							<SettingsOptionMenu
 								triggerRef={projectRef}
 								aria-invalid={Boolean(validationErrors.projectId)}
@@ -1447,9 +1510,7 @@ function AutomationFormDialog({
 								menuAlign="start"
 								menuClassName="w-48 max-h-72"
 								menuItemClassName="gap-2! [&_svg]:text-current!"
-								triggerVariant="ghost"
-								triggerClassName={cn(TRIGGER_CLASS, "w-fit min-w-0")}
-								showCaret={false}
+								triggerClassName="automation-form__field automation-form__control"
 								renderTrigger={(selected, placeholder) => (
 									<span className="inline-flex min-w-0 items-center gap-1.5">
 										<ProjectMark projectId={selected?.value} cloud={isCloud} className="size-3.5 text-muted-foreground" />
@@ -1463,6 +1524,10 @@ function AutomationFormDialog({
 									</>
 								)}
 							/>
+							{validationErrors.projectId ? <p id={`${AUTOMATION_FIELD_IDS.projectId}-error`} className={onboardingFieldErrorClass}>{validationErrors.projectId}</p> : null}
+							</div>
+							<div className="flex min-w-0 flex-col gap-1.5">
+							<span className="automation-form__label">{t("automations.agent")}</span>
 							{isCloud ? (
 								<SettingsOptionMenu
 									aria-label={`${t("automations.agent")}: ${cloudHarnessOptions.find((option) => option.value === cloudHarness)?.label ?? t("automations.cloud.noConnectedAgent")}`}
@@ -1474,12 +1539,10 @@ function AutomationFormDialog({
 									onChange={setHarness}
 									menuAlign="start"
 									menuClassName="w-48 max-h-72"
-									triggerVariant="ghost"
-									triggerClassName={cn(TRIGGER_CLASS, "w-fit min-w-0")}
-									showCaret={false}
+									triggerClassName="automation-form__field automation-form__control"
 								/>
 							) : open ? (
-								<div className="flex shrink-0 items-center" inert={busy || awaitingInheritedHarness} aria-busy={awaitingInheritedHarness}>
+								<div className="automation-form__agent" inert={busy || awaitingInheritedHarness} aria-busy={awaitingInheritedHarness}>
 									<AgentModelField
 										key={selectedHarness + ":" + projectId}
 										role="worker"
@@ -1497,10 +1560,10 @@ function AutomationFormDialog({
 									/>
 								</div>
 							) : null}
+							</div>
 						</div>
-						{validationErrors.projectId ? <p id={`${AUTOMATION_FIELD_IDS.projectId}-error`} className={onboardingFieldErrorClass}>{validationErrors.projectId}</p> : null}
 						{isCloud && !cloudHarness ? (
-							<div className="flex items-center justify-between gap-3">
+							<div className="flex flex-wrap items-center justify-between gap-3">
 								<p id="automation-agent-login" className={onboardingFieldHintClass}>{t("automations.cloud.connectAgentHint")}</p>
 								<Button type="button" variant="secondary" size="sm" className="shrink-0" onClick={() => { onOpenChange(false); openGlobalSettings("harness", { harnessView: "cloud" }); }}>
 									{t("createProject.openHarnessSettings")}
@@ -1508,8 +1571,11 @@ function AutomationFormDialog({
 							</div>
 						) : null}
 						</section>
-						<section className="flex flex-col gap-2" aria-labelledby="automation-schedule">
-							<h3 id="automation-schedule" className={FORM_CAPTION_CLASS}>{t("automations.field.schedule")}</h3>
+						<section className="automation-form__group" aria-labelledby="automation-schedule">
+							<h3 id="automation-schedule" className="automation-form__group-title">
+								<Clock aria-hidden="true" className="size-icon-sm" />
+								{t("automations.field.schedule")}
+							</h3>
 							<Field label={t("automations.field.schedule")} hideLabel>
 								<AutomationSelect
 									icon={Repeat}
@@ -1545,7 +1611,7 @@ function AutomationFormDialog({
 								</Field>
 							) : null}
 							{schedule.preset !== "custom" ? (
-								<Field label={t("automations.field.localTime")} id={AUTOMATION_FIELD_IDS.time} error={validationErrors.time} hideLabel>
+								<Field label={t("automations.field.localTime")} id={AUTOMATION_FIELD_IDS.time} error={validationErrors.time}>
 									<div className="relative">
 									<Clock aria-hidden="true" className="pointer-events-none absolute start-3 top-1/2 size-icon-sm -translate-y-1/2 text-muted-foreground" />
 									<Input
@@ -1559,7 +1625,7 @@ function AutomationFormDialog({
 										value={schedule.time}
 										aria-invalid={Boolean(validationErrors.time) || undefined}
 										aria-describedby={validationErrors.time ? `${AUTOMATION_FIELD_IDS.time}-error` : undefined}
-										className="ps-9 tabular-nums"
+										className="automation-form__field automation-form__control ps-9 tabular-nums"
 										onChange={(event) => {
 											const next = formatTimeDraft(event.target.value);
 											patchSchedule({ time: next });
@@ -1597,7 +1663,7 @@ function AutomationFormDialog({
 											value={schedule.monthDay}
 											aria-invalid={Boolean(validationErrors.monthDay) || undefined}
 											aria-describedby={validationErrors.monthDay ? `${AUTOMATION_FIELD_IDS.monthDay}-error` : undefined}
-											className="tabular-nums"
+											className="automation-form__field automation-form__control tabular-nums"
 											onChange={(event) => {
 												const next = clampMonthDayDraft(event.target.value);
 												patchSchedule({ monthDay: next });
@@ -1627,7 +1693,7 @@ function AutomationFormDialog({
 										placeholder="09"
 										value={schedule.hour}
 										aria-invalid={Boolean(validationErrors.hour) || undefined}
-										className="tabular-nums"
+										className="automation-form__field automation-form__control tabular-nums"
 										onChange={(event) => {
 											const next = clampHourDraft(event.target.value);
 											patchSchedule({ hour: next });
@@ -1647,7 +1713,7 @@ function AutomationFormDialog({
 										placeholder="00"
 										value={schedule.minute}
 										aria-invalid={Boolean(validationErrors.minute) || undefined}
-										className="tabular-nums"
+										className="automation-form__field automation-form__control tabular-nums"
 										onChange={(event) => {
 											const next = clampMinuteDraft(event.target.value);
 											patchSchedule({ minute: next });
@@ -1660,12 +1726,21 @@ function AutomationFormDialog({
 								</Field>
 							</div>
 						) : null}
-						<p className={onboardingFieldHintClass}>{t("automations.timezone", { timezone })}</p>
+						{nextRun ? (
+							<div className="automation-form__next-run">
+								<CalendarClock aria-hidden="true" className="size-icon-md shrink-0" />
+								<div className="grid min-w-0 gap-0.5">
+									<span className="text-caption text-muted-foreground">{t("automations.nextRun")}</span>
+									<span className="text-control font-medium text-foreground tabular-nums">{displayRelativeTime(nextRun, t, i18n.resolvedLanguage)}</span>
+									<span className={onboardingFieldHintClass}>{t("automations.timezone", { timezone })}</span>
+								</div>
+							</div>
+						) : <p className={onboardingFieldHintClass}>{t("automations.timezone", { timezone })}</p>}
 						</section>
 						{isCloud ? (
 							// What the switch does is visible help it is described by, as a Settings
 							// row's description: a tooltip only names a control (DESIGN.md).
-							<section className="flex flex-col gap-1">
+							<section className="automation-form__group">
 								<div className="flex items-center justify-between gap-3">
 									<label htmlFor={DELETE_SESSION_FIELD_ID} className={onboardingFormLabelClass}>{t("automations.cloud.deleteSession")}</label>
 									<Switch id={DELETE_SESSION_FIELD_ID} checked={deleteSessionOnComplete} disabled={busy} aria-describedby={`${DELETE_SESSION_FIELD_ID}-help`} onCheckedChange={setDeleteSessionOnComplete} />
@@ -1674,17 +1749,10 @@ function AutomationFormDialog({
 							</section>
 						) : null}
 						{rebindsToEditor && cloudHarness ? <p className={onboardingFieldHintClass}>{t("automations.cloud.rebindNotice", { agent: agentLabel(cloudHarness) })}</p> : null}
-						{error ? <p role="alert" className={onboardingFieldErrorClass}>{error}</p> : null}
-						{nextRun ? (
-							<div className="mt-auto flex flex-col gap-1 rounded-lg border border-border px-4 py-3">
-								<span className="text-xs text-muted-foreground">{t("automations.nextRun")}</span>
-								<span className="text-sm text-foreground tabular-nums">{displayRelativeTime(nextRun, t, i18n.resolvedLanguage)}</span>
-							</div>
-						) : null}
 					</div>
 					</div>
 
-					<div className={cn(onboardingFooterActionsEndClass, "shrink-0 border-t border-border px-4 py-3")}>
+					<div className={cn(onboardingFooterActionsEndClass, "automation-form__footer")}>
 						<Button type="button" variant="secondary" disabled={busy} onClick={() => onOpenChange(false)}>
 							{t("automations.cancel")}
 						</Button>
@@ -1719,7 +1787,7 @@ function AutomationSelect({
 }) {
 	return (
 		<Select value={value} onValueChange={onValueChange}>
-			<SelectTrigger size="sm" className="w-full text-control" aria-label={label}>
+			<SelectTrigger className="automation-form__field automation-form__control text-control" aria-label={label}>
 				<span className="flex min-w-0 items-center gap-2">
 					{Icon ? <Icon aria-hidden="true" className="size-icon-sm shrink-0 text-muted-foreground" /> : null}
 					<SelectValue />

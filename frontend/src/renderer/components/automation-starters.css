@@ -1,0 +1,257 @@
+.automation-starter {
+	--starter-accent: #8b9cff;
+	--starter-ink: color-mix(in oklab, var(--muted-foreground) 75%, var(--foreground));
+	--starter-art: var(--starter-ink);
+	--starter-surface: var(--group);
+	--starter-dot: color-mix(in oklab, var(--foreground) 12%, transparent);
+	--bes-wk: var(--starter-art);
+	--bes-wbody-fill: color-mix(in oklab, var(--starter-art) 9%, var(--starter-surface));
+	--bes-weye-fill: var(--starter-art);
+
+	position: relative;
+	isolation: isolate;
+	display: flex;
+	min-width: 0;
+	min-height: clamp(360px, 53vh, 490px);
+	flex-direction: column;
+	overflow: hidden;
+	border-radius: 16px;
+	background: var(--starter-surface);
+}
+
+.automation-starter[data-template="daily_issue_triage_v1"] {
+	--starter-accent: #efaa65;
+}
+
+.automation-starter[data-template="weekly_release_notes_v1"] {
+	--starter-accent: #56c9a5;
+}
+
+:root[data-theme="light"] .automation-starter {
+	--starter-accent: #5262d4;
+}
+
+:root[data-theme="light"] .automation-starter[data-template="daily_issue_triage_v1"] {
+	--starter-accent: #a05a18;
+}
+
+:root[data-theme="light"] .automation-starter[data-template="weekly_release_notes_v1"] {
+	--starter-accent: #08795b;
+}
+
+.automation-starter:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.automation-starter::before,
+.automation-starter::after {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	pointer-events: none;
+}
+
+.automation-starter::before {
+	background-image: radial-gradient(var(--starter-dot) 1px, transparent 1.3px);
+	background-size: 22px 22px;
+	mask-image: radial-gradient(78% 66% at 50% 41%, #000 22%, transparent 78%);
+}
+
+.automation-starter::after {
+	background: radial-gradient(
+		320px circle at var(--starter-x, 50%) var(--starter-y, 40%),
+		color-mix(in oklab, var(--starter-accent) 19%, transparent),
+		transparent 72%
+	);
+	opacity: 0;
+	transition: opacity 420ms ease;
+}
+
+.automation-starter__scene {
+	display: flex;
+	flex: 1;
+	min-height: 205px;
+	align-items: center;
+	justify-content: center;
+	padding-inline: 20px;
+	direction: ltr;
+}
+
+.automation-starter__worker {
+	position: relative;
+	display: grid;
+	width: clamp(78px, 35%, 110px);
+	flex: none;
+	place-items: center;
+	color: var(--starter-art);
+	transition: transform 360ms cubic-bezier(0.18, 0.8, 0.22, 1.25);
+}
+
+.automation-starter__worker svg {
+	width: 100%;
+	height: auto;
+	overflow: visible;
+}
+
+.automation-starter__worker .bes-eye {
+	transform: scaleY(0.12);
+	transform-origin: 0 0;
+	transition: transform 210ms cubic-bezier(0.25, 0.8, 0.3, 1.35);
+}
+
+.automation-starter__sleep {
+	position: absolute;
+	inset-block-start: -0.65em;
+	inset-inline-end: -0.3em;
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.1em;
+	transform: rotate(-25deg);
+	transition: opacity 240ms ease, transform 330ms ease;
+}
+
+.automation-starter__connection {
+	position: relative;
+	width: clamp(14px, 12%, 45px);
+	flex: none;
+	border-top: 2px dotted color-mix(in oklab, var(--starter-ink) 45%, transparent);
+}
+
+.automation-starter__connection::after {
+	position: absolute;
+	inset: -2px 0 auto;
+	content: "";
+	border-top: 2px dotted var(--starter-accent);
+	transform: scaleX(0);
+	transform-origin: left;
+	transition: transform 380ms 70ms ease;
+}
+
+.automation-starter__report {
+	display: grid;
+	width: clamp(78px, 33%, 108px);
+	min-height: 100px;
+	align-content: center;
+	gap: 12px;
+	padding: 14px;
+	border-radius: 14px;
+	background: color-mix(in oklab, var(--starter-art) 10%, var(--starter-surface));
+	color: var(--starter-art);
+	transform: rotate(6deg) translateY(4px);
+	transition: color 240ms ease, background 280ms ease, transform 390ms cubic-bezier(0.2, 0.8, 0.2, 1.15);
+}
+
+.automation-starter__report-icon {
+	width: 21px;
+	height: 21px;
+}
+
+.automation-starter__lines {
+	display: grid;
+	gap: 6px;
+}
+
+.automation-starter__lines i {
+	height: 4px;
+	border-radius: 100px;
+	background: currentColor;
+	opacity: 0.32;
+}
+
+.automation-starter__lines i:nth-child(2) {
+	width: 75%;
+}
+
+.automation-starter__lines i:nth-child(3) {
+	width: 53%;
+}
+
+.automation-starter__footer {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 7px;
+	padding-block-end: 24px;
+	padding-inline: 23px 60px;
+}
+
+.automation-starter__schedule {
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	margin-bottom: 3px;
+	color: var(--muted-foreground);
+	font-size: var(--font-size-caption);
+	font-variant-numeric: tabular-nums;
+}
+
+.automation-starter__title {
+	color: var(--foreground);
+	font-size: clamp(1.125rem, 1.65vw, 1.5rem);
+	font-weight: 500;
+	line-height: 1.22;
+	letter-spacing: -0.015em;
+}
+
+.automation-starter__description {
+	color: var(--muted-foreground);
+	font-size: var(--font-size-base);
+	line-height: 1.48;
+	text-wrap: pretty;
+}
+
+.automation-starter__action {
+	position: absolute;
+	inset-inline-end: 20px;
+	inset-block-end: 24px;
+	display: grid;
+	width: 36px;
+	height: 36px;
+	place-items: center;
+	border-radius: 50%;
+	background: color-mix(in oklab, var(--foreground) 9%, transparent);
+	color: var(--foreground);
+	transition: background 240ms ease, color 240ms ease;
+}
+
+.automation-starter[data-awake="true"] {
+	--starter-art: var(--starter-accent);
+}
+
+.automation-starter[data-awake="true"]::after {
+	opacity: 1;
+}
+
+.automation-starter[data-awake="true"] .automation-starter__worker {
+	transform: translateY(-8px);
+}
+
+.automation-starter[data-awake="true"] .bes-eye,
+.automation-starter[data-awake="true"] .automation-starter__connection::after {
+	transform: scale(1);
+}
+
+.automation-starter[data-awake="true"] .automation-starter__sleep {
+	opacity: 0;
+	transform: translateY(-10px) rotate(-25deg);
+}
+
+.automation-starter[data-awake="true"] .automation-starter__report {
+	transform: rotate(0) translateY(-4px);
+}
+
+.automation-starter[data-awake="true"] .automation-starter__action {
+	background: var(--starter-accent);
+	color: var(--starter-surface);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.automation-starter::after,
+	.automation-starter :is(.automation-starter__worker, .bes-eye, .automation-starter__sleep, .automation-starter__report, .automation-starter__action),
+	.automation-starter__connection::after {
+		transition: none;
+	}
+}

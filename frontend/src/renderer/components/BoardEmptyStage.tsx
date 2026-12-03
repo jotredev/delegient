@@ -6,6 +6,7 @@ import { MotionPathPlugin } from "gsap/MotionPathPlugin";
 import { formatRelativeTime } from "../lib/usage-format";
 import { useOrchestratorPreview, type OrchestratorPreviewMessage } from "../hooks/useOrchestratorPreview";
 import type { WorkspaceSession } from "../types/workspace";
+import { SLEEPING_EYE_TRANSFORM, WorkerGlyph } from "./WorkerGlyph";
 import "./board-empty-stage.css";
 
 gsap.registerPlugin(MotionPathPlugin);
@@ -22,7 +23,6 @@ const DIRECT_PR = "15";
 const CODE_LINE_WIDTHS = ["72%", "54%", "80%", "40%", "66%", "58%"] as const;
 const SLEEP_GLYPHS = ["z", "z", "Z"] as const;
 const MUSIC_NOTES = ["♪", "♫", "♪", "♫", "♪", "♫"] as const;
-const EYE_CLOSED = "scale(1 0.12)";
 const EYE_OPEN = "scale(1 1)";
 
 function safePathLength(el: Element | null): number {
@@ -71,41 +71,6 @@ function typeText(el: HTMLElement | null, text: string, duration: number) {
 			el.textContent = text.slice(0, Math.round(this.progress() * text.length));
 		},
 	});
-}
-
-function WorkerGlyph({ size }: { size: "small" | "large" }) {
-	if (size === "large") {
-		return (
-			<svg width="80" height="72" viewBox="0 0 80 72" fill="none" aria-hidden="true">
-				<g className="bes-sbody">
-					<line x1="40" y1="2" x2="40" y2="10" stroke="var(--bes-wk)" strokeWidth="3" strokeLinecap="round" />
-					<rect x="10" y="10" width="60" height="46" rx="16" fill="var(--bes-wbody-fill)" stroke="var(--bes-wk)" strokeWidth="3" />
-					<g className="bes-seyes">
-						<g transform="translate(30 32)">
-							<circle className="bes-eye" r="5" fill="var(--bes-weye-fill)" transform={EYE_CLOSED} />
-						</g>
-						<g transform="translate(50 32)">
-							<circle className="bes-eye" r="5" fill="var(--bes-weye-fill)" transform={EYE_CLOSED} />
-						</g>
-					</g>
-					<path d="M31 44 q9 6 18 0" stroke="var(--bes-wk)" strokeWidth="2.5" strokeLinecap="round" />
-				</g>
-			</svg>
-		);
-	}
-	return (
-		<svg width="54" height="48" viewBox="0 0 54 48" fill="none" aria-hidden="true">
-			<line x1="27" y1="1" x2="27" y2="6" stroke="var(--bes-wk)" strokeWidth="2.5" strokeLinecap="round" />
-			<rect x="7" y="6" width="40" height="32" rx="11" fill="var(--bes-wbody-fill)" stroke="var(--bes-wk)" strokeWidth="2.5" />
-			<g transform="translate(20 21)">
-				<circle className="bes-eye" r="3.5" fill="var(--bes-weye-fill)" transform={EYE_CLOSED} />
-			</g>
-			<g transform="translate(34 21)">
-				<circle className="bes-eye" r="3.5" fill="var(--bes-weye-fill)" transform={EYE_CLOSED} />
-			</g>
-			<path d="M22 30 q5 3 10 0" stroke="var(--bes-wk)" strokeWidth="2" strokeLinecap="round" />
-		</svg>
-	);
 }
 
 function SleepZzz({ className }: { className?: string }) {
@@ -311,7 +276,7 @@ export function BoardEmptyStage({
 					.call(() => setTrailStep(half, 0))
 					.to([...bubbles, ...(reply ? [reply] : [])], { opacity: 0, y: -6, duration: 0.25, stagger: 0.03 })
 					.to(pitWires, { opacity: 0, duration: 0.25 }, "<")
-					.to(mEyes, { attr: { transform: EYE_CLOSED }, duration: 0.2 }, "<")
+					.to(mEyes, { attr: { transform: SLEEPING_EYE_TRANSFORM }, duration: 0.2 }, "<")
 					.to(mZzz.flat(), { opacity: 1, y: 0, duration: 0.25, stagger: 0.02 }, "<")
 					.to(workers, { opacity: 0.55, duration: 0.3 }, "<")
 					.to(baton, { rotate: 0, duration: 0.3 }, "<")
@@ -447,7 +412,7 @@ export function BoardEmptyStage({
 				.call(() => setTrailStep(half, 0))
 				.to([...prs, ...wires], { opacity: 0, duration: 0.35 })
 				.to(bars, { opacity: 0, duration: 0.3 }, "<")
-				.to(mEyes, { attr: { transform: EYE_CLOSED }, duration: 0.2, stagger: 0.04 }, "<")
+				.to(mEyes, { attr: { transform: SLEEPING_EYE_TRANSFORM }, duration: 0.2, stagger: 0.04 }, "<")
 				.to(mZzz.flat(), { y: 0, opacity: 1, duration: 0.3, stagger: 0.03 }, "<.1")
 				.to(workers, { opacity: 0.55, duration: 0.4 }, "<")
 				.to(baton, { rotate: 0, duration: 0.4 }, "<");
@@ -682,10 +647,10 @@ export function BoardEmptyStage({
 									<rect x="22" y="28" width="80" height="62" rx="22" fill="var(--bes-cbody-fill)" stroke="var(--bes-orq-soft)" strokeWidth="3" />
 									<g className="bes-ceyes">
 										<g transform="translate(48 57)">
-											<ellipse className="bes-eye" rx="6" ry="8" fill="var(--bes-ceye-fill)" transform={EYE_CLOSED} />
+											<ellipse className="bes-eye" rx="6" ry="8" fill="var(--bes-ceye-fill)" transform={SLEEPING_EYE_TRANSFORM} />
 										</g>
 										<g transform="translate(76 57)">
-											<ellipse className="bes-eye" rx="6" ry="8" fill="var(--bes-ceye-fill)" transform={EYE_CLOSED} />
+											<ellipse className="bes-eye" rx="6" ry="8" fill="var(--bes-ceye-fill)" transform={SLEEPING_EYE_TRANSFORM} />
 										</g>
 									</g>
 									<path d="M51 74 q11 7 22 0" stroke="var(--bes-orq-soft)" strokeWidth="3" strokeLinecap="round" />

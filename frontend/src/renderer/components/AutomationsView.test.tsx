@@ -167,15 +167,16 @@ describe("AutomationsView", () => {
 	it("shows a discoverable empty state and create action", () => {
 		renderView();
 		expect(screen.getByRole("heading", { name: "Automations" })).toBeInTheDocument();
-		expect(screen.getByText("No automations yet")).toBeInTheDocument();
+		const intro = screen.getByRole("heading", { name: "Schedule recurring tasks" });
+		expect(screen.getByText("Choose a project, an agent, and when it should run. Check the run history to see what happened.")).toBeInTheDocument();
 		// The empty state owns the only create action; the toolbar waits for a list.
 		expect(screen.getAllByRole("button", { name: "New automation" })).toHaveLength(1);
 		expect(screen.queryByRole("button", { name: "Search automations" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Filter automations" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("button", { name: "Sort" })).not.toBeInTheDocument();
-		// Starters lead the page; the empty message sits below them.
+		// Explain the feature and how to create an automation before the templates.
 		const starters = screen.getByRole("heading", { name: "Start with a template" });
-		expect(starters.compareDocumentPosition(screen.getByText("No automations yet")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+		expect(intro.compareDocumentPosition(starters) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 	});
 
 	it("always shows the page title in the topbar", () => {
@@ -210,7 +211,7 @@ describe("AutomationsView", () => {
 	it("shows the starters on an empty page and only the list once automations exist", () => {
 		const { unmount } = renderView();
 		expect(screen.getByRole("heading", { name: "Start with a template" })).toBeInTheDocument();
-		expect(screen.getByText("Pick a starting point, make it yours, and let your agent take it from there.")).toBeInTheDocument();
+		expect(screen.getByText("Each template has instructions and a schedule you can edit before saving.")).toBeInTheDocument();
 		expect(screen.getByRole("button", { name: "PR review inbox" })).toHaveTextContent("Weekdays at 9:00 AM");
 		expect(screen.getByRole("button", { name: "Daily issue triage" })).toHaveTextContent("Daily at 9:15 AM");
 		expect(screen.getByRole("button", { name: "Weekly release notes" })).toHaveTextContent("Every Friday at 4:00 PM");
@@ -221,7 +222,24 @@ describe("AutomationsView", () => {
 		// The list starts the page; starters stay in the New automation menu.
 		expect(screen.queryByRole("heading", { name: "Start with a template" })).not.toBeInTheDocument();
 		expect(screen.getByRole("group", { name: "Status" })).toBeInTheDocument();
-		expect(screen.queryByText("No automations yet")).not.toBeInTheDocument();
+		expect(screen.queryByRole("heading", { name: "Schedule recurring tasks" })).not.toBeInTheDocument();
+	});
+
+	it("wakes only the illustrated starter under a moving pointer", () => {
+		renderView();
+		const review = screen.getByRole("button", { name: "PR review inbox" });
+		const triage = screen.getByRole("button", { name: "Daily issue triage" });
+
+		fireEvent.pointerOver(review, { pointerType: "mouse" });
+		expect(review).not.toHaveAttribute("data-awake");
+		fireEvent.pointerMove(review, { pointerType: "touch" });
+		expect(review).not.toHaveAttribute("data-awake");
+		fireEvent.pointerMove(review, { pointerType: "mouse", clientX: 30, clientY: 40 });
+		expect(review).toHaveAttribute("data-awake", "true");
+		expect(triage).not.toHaveAttribute("data-awake");
+
+		fireEvent.pointerOut(review, { pointerType: "mouse", relatedTarget: triage });
+		expect(review).not.toHaveAttribute("data-awake");
 	});
 
 	it("preselects the project's resolved default worker like New Task", async () => {
@@ -847,11 +865,12 @@ describe("AutomationsView", () => {
 		expect(within(dialog).getByRole("textbox", { name: "Name" })).toHaveFocus();
 	});
 
-	it("names the dialog in one quiet title, without a breadcrumb", async () => {
+	it("explains the dialog and groups the next run with the schedule", async () => {
 		renderView();
 		await openBlankCreate(userEvent);
 		const dialog = screen.getByRole("dialog", { name: "New automation" });
-		expect(within(dialog).getByRole("heading", { name: "New automation" })).toHaveClass("text-muted-foreground");
+		expect(within(dialog).getByText("A session that runs automatically on your schedule.")).toBeVisible();
+		expect(within(dialog).getByRole("region", { name: "Schedule" })).toHaveTextContent("Next run");
 		expect(within(dialog).queryByText("Automations")).not.toBeInTheDocument();
 	});
 
