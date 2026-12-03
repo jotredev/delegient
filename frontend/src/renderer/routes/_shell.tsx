@@ -18,7 +18,7 @@ import { isRemoveTarget, useRemoveProject } from "../hooks/useRemoveProject";
 import { clearOptimisticProjectRemoval } from "../hooks/optimistic-project-removals";
 import { CenterPanelShell } from "../components/CenterPanelShell";
 import { DaemonFailureBanner } from "../components/DaemonFailureBanner";
-import { DaemonStartupLoader } from "../components/DaemonStartupLoader";
+import { LocalStartupCurtain, useStartupReadiness } from "../components/StartupCurtain";
 import { NotificationRuntime } from "../components/NotificationCenter";
 import { HarnessUpdateNotice } from "../components/HarnessUpdateNotice";
 import { TrayRuntime } from "../components/TrayRuntime";
@@ -1697,10 +1697,18 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 	const quitConfirmDialog = (
 		<QuitConfirmDialog open={isQuitConfirmOpen} keepsRunning={quitKeepsRunning} onResolve={resolveQuitConfirm} />
 	);
+	const startupWorkspaceReady = workspaceStartupState === "ready" && workspaceQuery.isSuccess;
+	useStartupReadiness({
+		serviceReady: daemonIsReady,
+		workspaceReady: startupWorkspaceReady,
+		loading: isStartupLoading,
+		failed: Boolean(daemonStatus.code) || workspaceStartupState === "error" || workspaceQuery.isError,
+	});
 	if (isStartupLoading) {
 		return (
 			<>
-				<div className="flex h-full min-h-0 flex-col"><PageTopbar /><DaemonStartupLoader /></div>
+				<LocalStartupCurtain show serviceReady={daemonIsReady} workspaceReady={startupWorkspaceReady} />
+				<PageTopbar />
 				{quitConfirmDialog}
 			</>
 		);

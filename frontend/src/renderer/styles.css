@@ -2778,18 +2778,6 @@ html[data-new-desktop-ui] .chat-tree.chat-tree-updates {
 	opacity: 0.5;
 }
 
-@keyframes ao-startup-logo-breathe {
-	0%,
-	100% {
-		opacity: 0.86;
-		transform: translateY(0);
-	}
-	50% {
-		opacity: 1;
-		transform: translateY(-2px);
-	}
-}
-
 @keyframes ao-startup-status-in {
 	from {
 		opacity: 0;
@@ -2801,20 +2789,6 @@ html[data-new-desktop-ui] .chat-tree.chat-tree-updates {
 		filter: blur(0);
 		transform: translateY(0);
 	}
-}
-
-.ao-startup-screen {
-	/* Startup precedes all app chrome, so it must not inherit the inset center
-	 * panel's asymmetric frame. Cover the renderer viewport until the board is
-	 * ready, including the sidebar and titlebar-adjacent space. */
-	position: fixed;
-	inset: 0;
-	z-index: 50;
-}
-
-.ao-startup-logo {
-	animation: ao-startup-logo-breathe 3.2s ease-in-out infinite;
-	filter: drop-shadow(0 7px 20px rgb(0 0 0 / 0.28));
 }
 
 /* Startup requirements checklist — each row fades/slides in on its own
@@ -3175,7 +3149,6 @@ html.sidebar-reordering * {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.ao-startup-logo,
 	.ao-startup-checklist__row {
 		animation: none;
 	}
@@ -6940,23 +6913,6 @@ html[data-window-translucent="true"] .app-shell-root::before {
 	z-index: -1;
 	pointer-events: none;
 	background-color: var(--ao-shell-tint);
-}
-
-/* The startup screen covers the window above (or before) the shell. It paints
- * the same tint as the shell plate, so the loader matches the loaded app. */
-html[data-window-translucent="true"] .ao-startup-screen {
-	background-color: var(--ao-shell-tint);
-}
-
-/* A loader inside the running shell (remote host loading, missing
- * dependency) would let the shell show through it. Hide the shell, tint
- * included, and keep only the loader visible. */
-html[data-window-translucent="true"] .app-shell-root[data-startup-screen] {
-	visibility: hidden;
-}
-
-html[data-window-translucent="true"] .app-shell-root .ao-startup-screen {
-	visibility: visible;
 }
 
 /* The live page is a native view below the shell. Cut the tint out over its

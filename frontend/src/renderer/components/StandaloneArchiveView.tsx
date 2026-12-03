@@ -14,7 +14,7 @@ import {
 import { useUiStore } from "../stores/ui-store";
 import { RestoreUnavailableDialog } from "./RestoreUnavailableDialog";
 import { ArchivedSessionCardAdapter } from "./SessionsBoardAdapters";
-import { DaemonStartupLoader } from "./DaemonStartupLoader";
+import { LocalStartupCurtain } from "./StartupCurtain";
 import { Button } from "./ui/button";
 import { PageTopbar, PageTopbarTitle } from "./PageTopbar";
 import { useEdgeFadeRef } from "../hooks/useEdgeFade";
@@ -154,7 +154,7 @@ export function StandaloneArchiveView() {
 					}}
 				/>
 			) : null}
-			{showStartup ? <DaemonStartupLoader /> : null}
+			<LocalStartupCurtain show={showStartup} workspaceReady={false} />
 		</div>
 	);
 }

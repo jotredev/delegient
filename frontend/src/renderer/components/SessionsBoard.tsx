@@ -53,7 +53,7 @@ import { restartProjectOrchestrator } from "../lib/restart-orchestrator";
 import { usesPreviewWorkspaceData } from "../lib/preview-mode";
 import { demoBoardSessions } from "../lib/demo-board-sessions";
 import { useUiStore } from "../stores/ui-store";
-import { DaemonStartupLoader } from "./DaemonStartupLoader";
+import { LocalStartupCurtain } from "./StartupCurtain";
 import { useBoardPresentation } from "../hooks/useBoardPresentation";
 import { useProjectOrchestratorAction } from "../hooks/useProjectOrchestratorAction";
 import { openRemoteOrchestrator } from "../lib/remote-orchestrator";
@@ -738,7 +738,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 					</Button>
 				</div>
 			) : null}
-			{showStartup ? <DaemonStartupLoader /> : null}
+			<LocalStartupCurtain show={showStartup} />
 			{shareTarget?.cloud ? (
 				<ShareSessionDialog
 					open={shareOpen}

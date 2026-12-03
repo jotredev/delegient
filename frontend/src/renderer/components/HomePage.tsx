@@ -20,7 +20,7 @@ import {
 	type WorkspaceSummary,
 } from "../types/workspace";
 import { CreateProjectFlow } from "./CreateProjectFlow";
-import { DaemonStartupLoader } from "./DaemonStartupLoader";
+import { LocalStartupCurtain } from "./StartupCurtain";
 import { NAV_ROW_HIGHLIGHT_HOST_CLASS, NavRowHighlight } from "./NavRowHighlight";
 import { dragStyle } from "./PageTopbar";
 import { Badge } from "./ui/badge";
@@ -172,13 +172,14 @@ function HomePageContent() {
 
 	const isDaemonReady = usesPreviewWorkspaceData || daemonStatus.state === "ready";
 	const daemonHasFailed = Boolean(daemonStatus.code);
+	const workspaceReady = workspaceStartupState === "ready" && workspaceQuery.isSuccess;
 	const showStartup =
 		!daemonHasFailed &&
 		(!isDaemonReady ||
 			workspaceStartupState === "loading" ||
 			(!workspaceQuery.isSuccess && !workspaceQuery.isError) ||
 			requirementsBlocked);
-	if (showStartup) return <DaemonStartupLoader />;
+	if (showStartup) return <LocalStartupCurtain show serviceReady={isDaemonReady} workspaceReady={workspaceReady} />;
 
 	const requestSource = (source: ProjectSource | "cloud") => {
 		setSourceSignal({ source, nonce: Date.now() });
