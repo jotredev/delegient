@@ -1520,11 +1520,20 @@ describe("ArtifactsView", () => {
 		renderView();
 
 		expect(screen.getByRole("heading", { name: "Create your first artifact" })).toBeInTheDocument();
+		expect(screen.getByText(/the session’s Artifacts tab/)).toBeInTheDocument();
+		expect(screen.getByText("Reports")).toBeInTheDocument();
+		expect(screen.getByText("Documents")).toBeInTheDocument();
+		expect(screen.getByText("Web pages")).toBeInTheDocument();
+		const create = screen.getByRole("button", { name: "Create artifact" });
+		expect(screen.queryByRole("button", { name: "New artifact" })).not.toBeInTheDocument();
 		expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
 		expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
 
-		await user.click(screen.getByRole("button", { name: "Create artifact" }));
+		create.focus();
+		await user.keyboard("{Enter}");
 		expectMenuItems(["Sessions", "agent-orchestrator", "px0"]);
+		await user.keyboard("{Escape}");
+		expect(create).toHaveFocus();
 	});
 
 	it("gives each project the sidebar's icon in the New artifact menu", async () => {

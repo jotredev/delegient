@@ -1,5 +1,5 @@
 import { artifactFileIcon } from "./artifact-file-icon";
-import { ChevronDown, File, Filter, List, Loader2, Package, Pin, Plus, SelectMultiple, Trash2 } from "@/components/app-icons";
+import { ChartBar, ChevronDown, File, FileCode2, FilePlus, FileText, Filter, List, Loader2, Package, Pin, Plus, SelectMultiple, Trash2 } from "@/components/app-icons";
 import { useProjectAvatars } from "../hooks/useProjectAvatars";
 import { ProjectIcon } from "./ProjectIcon";
 import { ScrollArea } from "radix-ui";
@@ -81,6 +81,8 @@ import { Pressable } from "./ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { useEdgeFadeRef } from "../hooks/useEdgeFade";
 import { GridSpacer, useVirtualGridRows } from "../hooks/useVirtualGridRows";
+import { WorkerGlyph } from "./WorkerGlyph";
+import "./artifacts-empty.css";
 
 // Three previews a row; narrow panels drop to two, then one.
 const ARTIFACT_GRID_CLASS = "grid grid-cols-1 gap-4 @lg:grid-cols-2 @2xl:grid-cols-3";
@@ -366,7 +368,7 @@ export function ArtifactsView() {
 		<div className="flex min-h-0 flex-1 flex-col bg-background">
 			<PageTopbar lead={<PageTopbarTitle as="h1" icon={<Package className="size-icon-md" aria-hidden="true" />}>{t("artifacts.title")}</PageTopbarTitle>} />
 			<div className="shrink-0 pt-3 pr-4 pl-(--space-4_5)">
-				<div className="flex min-h-control-md items-center gap-2">
+				<div className={cn("flex items-center gap-2", hasArtifacts && "min-h-control-md")}>
 					{hasArtifacts ? (
 						<div role="group" aria-label={t("artifacts.location")} className="flex min-w-0 items-center gap-1">
 							{locationOptions.map((option) => (
@@ -498,18 +500,16 @@ export function ArtifactsView() {
 									{t("artifacts.cancelSelection")}
 								</Button>
 							</div>
-						) : (
+						) : hasArtifacts ? (
 							<>
-								{hasArtifacts ? (
-									<Tooltip>
-										<TooltipTrigger asChild>
-											<Button type="button" size="icon-sm" variant="quiet" aria-label={t("artifacts.select")} onClick={() => setSelecting(true)}>
-												<SelectMultiple aria-hidden="true" className="size-icon-sm" />
-											</Button>
-										</TooltipTrigger>
-										<TooltipContent side="bottom">{t("artifacts.select")}</TooltipContent>
-									</Tooltip>
-								) : null}
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button type="button" size="icon-sm" variant="quiet" aria-label={t("artifacts.select")} onClick={() => setSelecting(true)}>
+											<SelectMultiple aria-hidden="true" className="size-icon-sm" />
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent side="bottom">{t("artifacts.select")}</TooltipContent>
+								</Tooltip>
 								<CreateArtifactMenu
 									workspaces={workspaces ?? []}
 									create={createArtifact.create}
@@ -519,7 +519,7 @@ export function ArtifactsView() {
 									localDisabledReason={createArtifact.agentReady ? undefined : t("artifacts.noAgent.description")}
 								/>
 							</>
-						)}
+						) : null}
 					</div>
 				</div>
 				{failedHosts.map((host) => (
@@ -573,7 +573,7 @@ export function ArtifactsView() {
 							) : workspaceQuery.error ? (
 								<p role="alert" className="px-3 py-8 text-center text-sm text-destructive">{workspaceQuery.error.message}</p>
 							) : !hasArtifacts ? (
-								<EmptyArtifacts workspaces={workspaces ?? []} />
+								<EmptyArtifacts workspaces={workspaces ?? []} creation={createArtifact} />
 							) : visibleGroups.length === 0 && location !== undefined && failedHosts.length > 0 ? null : visibleGroups.length === 0 ? (
 								<div className="flex flex-col items-center gap-1 py-16 text-center">
 									<p className="text-control font-medium text-foreground">{t("artifacts.noMatches")}</p>
@@ -791,37 +791,75 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 	);
 });
 
-function EmptyArtifacts({ workspaces }: { workspaces: readonly WorkspaceSummary[] }) {
+function EmptyArtifacts({ workspaces, creation }: { workspaces: readonly WorkspaceSummary[]; creation: ReturnType<typeof useCreateArtifactSession> }) {
 	const { t } = useTranslation();
 	const openGlobalSettings = useUiStore((state) => state.openGlobalSettings);
-	const { agentReady, create, pending } = useCreateArtifactSession();
+	const { agentReady, create, pending } = creation;
 	const hasCloudProject = workspaces.some((workspace) => workspace.kind === CLOUD_PROJECT_KIND && Boolean(workspace.cloudOrgId));
-
 	// Without a local agent a cloud project, which runs its own, can still start one.
-	if (!agentReady && !hasCloudProject) {
-		return (
-			<div className="flex flex-col items-center gap-1 py-24 text-center">
-				<h2 className="text-heading-sm font-semibold text-foreground">{t("artifacts.noAgent.title")}</h2>
-				<p className="max-w-72 text-xs text-muted-foreground">{t("artifacts.noAgent.description")}</p>
-				<Button variant="ghost" size="sm" className="mt-2" onClick={() => openGlobalSettings("harness")}>
-					{t("artifacts.noAgent.action")}
-				</Button>
-			</div>
-		);
-	}
+	const canCreate = agentReady || hasCloudProject;
 	return (
-		<div className="flex flex-col items-center gap-1 py-24 text-center">
-			<h2 className="text-heading-sm font-semibold text-foreground">{t("artifacts.empty.title")}</h2>
-			<p className="max-w-72 text-xs text-muted-foreground">{t("artifacts.empty.description")}</p>
-			<CreateArtifactMenu
-				workspaces={workspaces}
-				create={create}
-				pending={pending}
-				className="mt-3"
-				align="center"
-				localDisabledReason={agentReady ? undefined : t("artifacts.noAgent.description")}
-			/>
-		</div>
+		<section className="artifacts-empty" aria-labelledby="artifacts-empty-title">
+			<div className="artifacts-empty__copy">
+				<h2 id="artifacts-empty-title" className="artifacts-empty__title">{t("artifacts.empty.title")}</h2>
+				<p className="artifacts-empty__description">{t("artifacts.empty.description")}</p>
+				{canCreate ? (
+					<>
+						<p className="artifacts-empty__help">{t("artifacts.empty.where")}</p>
+						<CreateArtifactMenu
+							workspaces={workspaces}
+							create={create}
+							pending={pending}
+							className="mt-2"
+							align="start"
+							localDisabledReason={agentReady ? undefined : t("artifacts.noAgent.description")}
+						/>
+					</>
+				) : (
+					<div className="artifacts-empty__setup">
+						<h3 className="text-control font-medium">{t("artifacts.noAgent.title")}</h3>
+						<p className="text-xs leading-5 text-muted-foreground">{t("artifacts.noAgent.description")}</p>
+						<Button variant="secondary" size="sm" className="mt-2 self-start" onClick={() => openGlobalSettings("harness")}>
+							{t("artifacts.noAgent.action")}
+						</Button>
+					</div>
+				)}
+			</div>
+			<div
+				className="artifacts-empty__scene"
+				onPointerMove={(event) => {
+					if (event.pointerType !== "touch") event.currentTarget.dataset.awake = "true";
+				}}
+				onPointerLeave={(event) => { delete event.currentTarget.dataset.awake; }}
+			>
+				<div className="artifacts-empty__illustration" aria-hidden="true">
+					<div className="artifacts-empty__worker">
+						<WorkerGlyph size="large" />
+						<span className="artifacts-empty__sleep">z z Z</span>
+					</div>
+					<span className="artifacts-empty__wire" />
+					<div className="artifacts-empty__stack">
+						<div className="artifacts-empty__file artifacts-empty__file--report">
+							<ChartBar className="artifacts-empty__file-icon" />
+							<span className="artifacts-empty__bars"><i /><i /><i /><i /></span>
+						</div>
+						<div className="artifacts-empty__file artifacts-empty__file--page">
+							<FileCode2 className="artifacts-empty__file-icon" />
+							<span className="artifacts-empty__page"><i /><i /><i /><i /></span>
+						</div>
+						<div className="artifacts-empty__file artifacts-empty__file--document">
+							<FileText className="artifacts-empty__file-icon" />
+							<span className="artifacts-empty__lines"><i /><i /><i /></span>
+						</div>
+					</div>
+				</div>
+				<ul className="artifacts-empty__examples">
+					<li><ChartBar aria-hidden="true" className="size-icon-sm" />{t("artifacts.empty.reports")}</li>
+					<li><FileText aria-hidden="true" className="size-icon-sm" />{t("artifacts.empty.documents")}</li>
+					<li><FileCode2 aria-hidden="true" className="size-icon-sm" />{t("artifacts.empty.webPages")}</li>
+				</ul>
+			</div>
+		</section>
 	);
 }
 
@@ -842,7 +880,7 @@ function CreateArtifactMenu({
 	create: (projectId?: string, cloudOrgId?: string) => Promise<void>;
 	pending: boolean;
 	label?: "create" | "new";
-	align: "center" | "end";
+	align: "start" | "end";
 	className?: string;
 	/** Why Scratchpad and local projects cannot start a session; cloud projects run their own agent. */
 	localDisabledReason?: string;
@@ -876,11 +914,17 @@ function CreateArtifactMenu({
 				)}
 			</Button>
 		) : (
-			<Button size="sm" className={className} disabled={disabled} aria-busy={pending}>
-				{pending ? <Loader2 aria-hidden="true" className="size-icon-sm animate-spin text-status-working motion-reduce:animate-none" /> : null}
-				{pending ? t("artifacts.creating") : t("artifacts.create")}
-				{pending ? null : <ChevronDown aria-hidden="true" className="size-icon-sm" />}
-			</Button>
+			<Pressable className={cn("artifacts-empty__create", className)} disabled={disabled} aria-busy={pending}>
+				<span className="artifacts-empty__create-mark" aria-hidden="true">
+					{pending
+						? <Loader2 className="size-icon-md animate-spin motion-reduce:animate-none" />
+						: <><span className="artifacts-empty__create-sheet" /><FilePlus className="size-icon-md" /></>}
+				</span>
+				<span className="artifacts-empty__create-label">{t(pending ? "artifacts.creating" : "artifacts.create")}</span>
+				<span className="artifacts-empty__create-arrow" aria-hidden="true">
+					<ChevronDown className="size-icon-sm" />
+				</span>
+			</Pressable>
 		);
 	if (disabledReason) {
 		return (
@@ -906,7 +950,8 @@ function CreateArtifactMenu({
 			) : (
 				<DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
 			)}
-			<DropdownMenuContent align={align} className="min-w-56">
+			<DropdownMenuContent align={align} className={label === "create" ? "min-w-[max(14rem,var(--radix-dropdown-menu-trigger-width))]" : "min-w-56"}>
+				{label === "create" ? <DropdownMenuLabel>{t("artifacts.empty.destination")}</DropdownMenuLabel> : null}
 				{/* Says why Scratchpad and local projects are disabled while cloud ones are not. */}
 				{localBlocked ? <DropdownMenuLabel className="max-w-64 text-xs font-normal text-muted-foreground">{localDisabledReason}</DropdownMenuLabel> : null}
 				<DropdownMenuItem disabled={localBlocked} onSelect={() => void create()}>
