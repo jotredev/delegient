@@ -85,7 +85,7 @@ import { WorkerGlyph } from "./WorkerGlyph";
 import "./artifacts-empty.css";
 
 // Three previews a row; narrow panels drop to two, then one.
-const ARTIFACT_GRID_CLASS = "grid grid-cols-1 gap-4 @lg:grid-cols-2 @2xl:grid-cols-3";
+const ARTIFACT_GRID_CLASS = "grid grid-cols-1 gap-4 @lg:grid-cols-2 @4xl:grid-cols-3";
 const MAX_LIVE_PREVIEWS = 4;
 /** How many selected names the bulk delete confirmation lists before "+N more". */
 const MAX_CONFIRM_NAMES = 5;
@@ -671,6 +671,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 	const KindIcon = artifactFileIcon(row);
 	const selectionDescriptionId = useId();
 	const context = artifactContext(t, row, placeName, owner);
+	const origin = [projectName, !row.shared && row.sessionTitle !== projectName ? row.sessionTitle : null].filter(Boolean).join(" · ");
 
 	const open = () => {
 		onPreview(row, projectName);
@@ -697,7 +698,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 				<div className={cn(
 					// The hovered row stacks the interactive layer on the hover surface:
 					// the hover surface alone is only a shade off the row's own.
-					"group/artifact relative flex min-h-12 items-center gap-3 rounded-md bg-card py-1.5 ps-4 pe-2 hover:bg-accent focus-within:bg-accent @max-3xl:min-h-14",
+					"group/artifact relative flex min-h-12 items-center gap-3 rounded-md bg-card py-1.5 ps-4 pe-2 hover:bg-accent focus-within:bg-accent @max-3xl:min-h-16",
 					"before:pointer-events-none before:absolute before:inset-0 before:rounded-md hover:before:bg-interactive-active focus-within:before:bg-interactive-active",
 					selection?.selected && "ring-2 ring-primary",
 				)}>
@@ -723,8 +724,8 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 						{...(selection ? { tabIndex: -1, "aria-hidden": true } : {})}
 					>
 						<KindIcon aria-hidden="true" className="relative z-[1] size-icon-sm shrink-0 text-muted-foreground" />
-						<span className="relative z-[1] flex min-w-0 flex-1 flex-col @3xl:flex-row @3xl:items-baseline @3xl:gap-2.5">
-							<span className="flex min-w-0 items-center gap-1.5 @3xl:max-w-[60%] @3xl:shrink-0">
+						<span className="relative z-[1] flex min-w-0 flex-1 flex-col @3xl:flex-row @3xl:items-center @3xl:gap-3">
+							<span className="flex min-w-0 items-center gap-1.5 @3xl:basis-[42%]">
 								{pinned ? (
 									<span role="img" aria-label={t("artifacts.pinned")} className="inline-flex shrink-0 text-passive">
 										<Pin aria-hidden="true" className="size-3" />
@@ -732,7 +733,10 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 								) : null}
 								<span className="min-w-0 truncate text-control font-medium text-foreground">{row.name}</span>
 							</span>
-							<span className="min-w-0 truncate text-xs text-muted-foreground">{context}</span>
+							<span className="grid min-w-0 flex-1">
+								<span className="truncate text-caption text-foreground">{origin}</span>
+								<span className="truncate text-caption text-muted-foreground">{context}</span>
+							</span>
 						</span>
 					</Pressable>
 					<div className="relative z-[2] flex shrink-0 items-center gap-3">
@@ -771,6 +775,8 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 			row={row}
 			previewLive={previewLive}
 			context={context}
+			projectName={projectName}
+			pinned={pinned}
 			onPreview={open}
 			selection={selection}
 			actions={selection || row.bundle || row.shared ? null : (

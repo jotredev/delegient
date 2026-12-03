@@ -11,6 +11,13 @@ const SPREADSHEET = /\.(?:xlsx?|ods|numbers)$/i;
 const SLIDES = /\.(?:pptx?|key|odp)$/i;
 const ARCHIVE = /\.(?:zip|tar|t?gz|bz2|xz|7z|rar)$/i;
 
+/** A compact format label beside a thumbnail or in the preview header. */
+export function artifactFormat({ kind, path }: { kind: ArtifactKind; path: string }): string | undefined {
+	if (kind === "html") return "HTML";
+	if (kind === "markdown") return "Markdown";
+	return /\.([a-z0-9]{1,8})$/i.exec(path)?.[1]?.toUpperCase();
+}
+
 /**
  * The icon that names an artifact's file type wherever artifacts are listed:
  * the Summary list, the Artifacts page and gallery cards. Pages and Markdown

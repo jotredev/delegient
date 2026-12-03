@@ -1,0 +1,163 @@
+.artifact-gallery-tile {
+	--tile-accent: #9a8bda;
+	--tile-stage-top: 2.75rem;
+	--tile-stage-height: clamp(8rem, 55cqi, 12.5rem);
+	--tile-preview-width: min(77%, 18.5rem);
+	--tile-ease: cubic-bezier(0.22, 1, 0.36, 1);
+	container-type: inline-size;
+	isolation: isolate;
+}
+
+.artifact-gallery-tile:is([data-format="CSV"], [data-format="XLSX"]) {
+	--tile-accent: #55b49a;
+}
+
+.artifact-gallery-tile:is([data-format="PNG"], [data-format="JPEG"], [data-format="JPG"], [data-format="WEBP"], [data-format="SVG"]) {
+	--tile-accent: #d28ab3;
+}
+
+.artifact-gallery-tile:is([data-format="Markdown"], [data-format="TXT"]) {
+	--tile-accent: #749fdf;
+}
+
+.artifact-gallery-tile__button {
+	display: flex;
+	flex-direction: column;
+	padding-top: var(--tile-stage-top);
+}
+
+.artifact-gallery-tile__stage {
+	position: relative;
+	display: block;
+	width: 100%;
+	height: var(--tile-stage-height);
+	flex: none;
+}
+
+.artifact-gallery-tile__stage::before,
+.artifact-gallery-tile__stage::after {
+	position: absolute;
+	inset: 0;
+	content: "";
+	pointer-events: none;
+}
+
+.artifact-gallery-tile__stage::before {
+	background: radial-gradient(circle, color-mix(in oklab, var(--foreground) 16%, transparent) 1px, transparent 1.3px) center / 13px 13px;
+	mask-image: radial-gradient(ellipse at center, #000 18%, transparent 76%);
+}
+
+.artifact-gallery-tile__stage::after {
+	background: radial-gradient(ellipse at center, color-mix(in oklab, var(--tile-accent) 28%, transparent), transparent 71%);
+	opacity: 0;
+	transition: opacity 480ms var(--tile-ease);
+}
+
+.artifact-gallery-tile__preview {
+	inset-inline-start: 50%;
+	top: calc(var(--tile-stage-top) + var(--tile-stage-height) / 2);
+	width: var(--tile-preview-width);
+	aspect-ratio: 16 / 9;
+	border-radius: 9px;
+	background: var(--segmented);
+	box-shadow: 0 0 0 1px color-mix(in oklab, var(--foreground) 9%, transparent), 0 8px 20px rgb(0 0 0 / 10%);
+	translate: -50% -50%;
+	transition: transform 480ms var(--tile-ease);
+}
+
+.artifact-gallery-tile__preview:dir(rtl) {
+	translate: 50% -50%;
+}
+
+.artifact-gallery-tile__format {
+	position: absolute;
+	inset-block-start: 0.875rem;
+	inset-inline-start: 1rem;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.375rem;
+	padding: 0.375rem 0.5625rem;
+	border-radius: var(--radius-full);
+	background: color-mix(in oklab, var(--foreground) 6%, transparent);
+	color: var(--muted-foreground);
+	font-size: var(--font-size-caption);
+	font-weight: 500;
+	line-height: 1;
+	pointer-events: none;
+	transition: background-color 400ms var(--tile-ease), color 400ms var(--tile-ease);
+}
+
+.artifact-gallery-tile__format--selecting {
+	inset-inline-start: 2.875rem;
+}
+
+.artifact-gallery-tile__caption {
+	display: grid;
+	align-content: start;
+	width: 100%;
+	min-block-size: 7.75rem;
+	gap: 0.375rem;
+	padding-block: 0.875rem 1.125rem;
+	padding-inline: 1.125rem 3.875rem;
+}
+
+.artifact-gallery-tile__title {
+	font-size: clamp(0.9375rem, 5cqi, 1.125rem);
+	letter-spacing: -0.018em;
+	line-height: 1.25;
+}
+
+.artifact-gallery-tile__open {
+	position: absolute;
+	inset-block-end: 1.125rem;
+	inset-inline-end: 1.125rem;
+	display: grid;
+	width: 2.125rem;
+	aspect-ratio: 1;
+	place-items: center;
+	border-radius: var(--radius-full);
+	background: color-mix(in oklab, var(--foreground) 7%, transparent);
+	color: var(--foreground);
+	transition: background-color 360ms var(--tile-ease);
+}
+
+.artifact-gallery-tile__open svg {
+	transition: translate 360ms var(--tile-ease);
+}
+
+.artifact-gallery-tile[data-preview-motion="active"] .artifact-gallery-tile__stage::after {
+	opacity: 1;
+}
+
+.artifact-gallery-tile[data-preview-motion="active"] .artifact-gallery-tile__preview {
+	transform: translateY(-4px) scale(1.035);
+}
+
+.artifact-gallery-tile[data-preview-motion="active"] :is(.artifact-gallery-tile__format, .artifact-gallery-tile__open),
+.artifact-gallery-tile__button:focus-visible .artifact-gallery-tile__open {
+	background: color-mix(in oklab, var(--tile-accent) 24%, var(--group));
+	color: var(--foreground);
+}
+
+.artifact-gallery-tile[data-preview-motion="active"] .artifact-gallery-tile__open svg {
+	translate: 2px;
+}
+
+.artifact-gallery-tile[data-preview-motion="active"] .artifact-gallery-tile__open:dir(rtl) svg {
+	translate: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.artifact-gallery-tile :is(.artifact-gallery-tile__preview, .artifact-gallery-tile__format, .artifact-gallery-tile__open, .artifact-gallery-tile__open svg),
+	.artifact-gallery-tile__stage::after {
+		transition: none;
+	}
+
+	.artifact-gallery-tile[data-preview-motion="active"] .artifact-gallery-tile__preview {
+		transform: none;
+	}
+
+	.artifact-gallery-tile[data-preview-motion="active"] .artifact-gallery-tile__open svg {
+		translate: none;
+	}
+}

@@ -296,7 +296,26 @@ describe("ArtifactsView", () => {
 			expect.stringContaining("caching-options.md"),
 		]);
 		expect(gallery.getAllByText("On this machine · Yours")).toHaveLength(3);
+		const page = within(gallery.getByRole("button", { name: /^artifacts-user-flow\.html/ }).closest("li")!);
+		expect(page.getByText("HTML")).toBeVisible();
+		expect(page.getByText("agent-orchestrator")).toBeVisible();
+		expect(page.getByText("Design the Artifacts entry point")).toBeVisible();
 		expect(screen.queryByRole("button", { name: /team/i })).not.toBeInTheDocument();
+	});
+
+	it("animates a gallery card only after intentional pointer movement and resets on leave", async () => {
+		const user = userEvent.setup();
+		renderView();
+
+		const card = within(artifactList()).getByRole("button", { name: /^artifacts-user-flow\.html/ });
+		const tile = card.closest("li")!;
+		expect(tile).not.toHaveAttribute("data-preview-motion");
+		fireEvent.pointerEnter(card);
+		expect(tile).not.toHaveAttribute("data-preview-motion");
+		await user.pointer({ target: card });
+		expect(tile).toHaveAttribute("data-preview-motion", "active");
+		fireEvent.pointerLeave(tile);
+		expect(tile).not.toHaveAttribute("data-preview-motion");
 	});
 
 	it("lists kept artifacts view only, under their project or no project, and starts a session from one", async () => {
@@ -1332,6 +1351,7 @@ describe("ArtifactsView", () => {
 		const preview = within(screen.getByRole("dialog", { name: "artifacts-user-flow.html" }));
 		expect(mocks.navigate).not.toHaveBeenCalled();
 		expect(preview.getByText("agent-orchestrator · Design the Artifacts entry point")).toBeInTheDocument();
+		expect(preview.getByRole("button", { name: "Open in session" })).toHaveTextContent("Open in session");
 		await user.click(preview.getByRole("button", { name: "Open in session" }));
 
 		expect(mocks.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId/sessions/$sessionId", params: { projectId: "ao", sessionId: "ao-1" } });

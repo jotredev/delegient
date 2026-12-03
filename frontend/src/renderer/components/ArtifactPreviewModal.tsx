@@ -1,5 +1,5 @@
 import { ArrowUpRight, ExternalLink, MessageSquarePlus } from "@/components/app-icons";
-import { useRef } from "react";
+import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { isInlineArtifactUrl } from "../../shared/agent-page-url";
 import { useArtifactFileChanges } from "../hooks/useArtifactFileChanges";
@@ -16,6 +16,7 @@ import { cn } from "../lib/utils";
 import { useUiStore } from "../stores/ui-store";
 import { useArtifactsViewStore } from "../stores/artifacts-view-store";
 import { ArtifactActionsMenu } from "./ArtifactActionsMenu";
+import { artifactFileIcon, artifactFormat } from "./artifact-file-icon";
 import { ShareArtifactButton, useArtifactShareFile } from "./ShareArtifactPopover";
 import { ArtifactFileView } from "./ArtifactFileView";
 import { ArtifactPageFrame } from "./ArtifactPageFrame";
@@ -37,6 +38,7 @@ export function ArtifactPreviewModal({ artifact, projectName, onClose }: {
 	const requestWorkspaceFileOpen = useUiStore((state) => state.requestWorkspaceFileOpen);
 	const restoreFocusOnClose = useRestoreFocusOnClose(Boolean(artifact));
 	const titleRef = useRef<HTMLHeadingElement>(null);
+	const [toolbarHost, setToolbarHost] = useState<HTMLDivElement | null>(null);
 	// Escape pressed in the previewed page never reaches the dialog's own handler.
 	useArtifactFrameEscape(Boolean(artifact), () => titleRef.current?.closest("[role='dialog']") ?? null, onClose);
 	const id = artifact ? artifactKey(artifact) : "";
@@ -44,6 +46,9 @@ export function ArtifactPreviewModal({ artifact, projectName, onClose }: {
 	const togglePinnedArtifact = useArtifactsViewStore((state) => state.togglePinnedArtifact);
 	const share = useArtifactShareFile(artifact);
 	const startSession = useStartSessionFromArtifact();
+	const format = artifact ? artifactFormat(artifact) : undefined;
+	const FormatIcon = artifact ? artifactFileIcon(artifact) : null;
+	const origin = artifact && [projectName, !artifact.shared && artifact.sessionTitle !== projectName ? artifact.sessionTitle : null].filter(Boolean).join(" · ");
 	const openInSession = () => {
 		if (!artifact) return;
 		onClose();
@@ -67,10 +72,18 @@ export function ArtifactPreviewModal({ artifact, projectName, onClose }: {
 					}}
 					showCloseButton={false}
 				>
-					<header className="flex shrink-0 items-center gap-2 py-1 pl-4 pr-2">
-						<div className="flex min-w-0 flex-1 items-baseline gap-2">
-							<DialogTitle className="min-w-0 truncate text-control outline-none" ref={titleRef} tabIndex={-1}>{artifact.name}</DialogTitle>
-							<DialogDescription className="min-w-0 shrink-[2] truncate text-caption">{artifact.shared ? projectName : `${projectName} · ${artifact.sessionTitle}`}</DialogDescription>
+					<header className="flex shrink-0 items-center gap-2 px-3 py-3 sm:gap-3 sm:px-4">
+						{FormatIcon ? (
+							<span className="hidden size-10 shrink-0 place-items-center rounded-xl bg-(--segmented) text-muted-foreground sm:grid">
+								<FormatIcon aria-hidden="true" className="size-icon-md" />
+							</span>
+						) : null}
+						<div className="grid min-w-0 flex-1 gap-0.5">
+							<div className="flex min-w-0 items-center gap-2">
+								<DialogTitle className="min-w-0 truncate text-subtitle font-medium leading-tight outline-none" ref={titleRef} tabIndex={-1} title={artifact.path}>{artifact.name}</DialogTitle>
+								{format ? <span className="hidden shrink-0 rounded-full bg-(--segmented) px-2 py-0.5 text-caption text-muted-foreground lg:inline">{format}</span> : null}
+							</div>
+							<DialogDescription className="min-w-0 truncate text-caption" title={origin || undefined}>{origin}</DialogDescription>
 						</div>
 						{artifact.shared ? (
 							// Someone else's link: view only, with its viewer page a click away.
@@ -109,8 +122,9 @@ export function ArtifactPreviewModal({ artifact, projectName, onClose }: {
 							/>
 							<Tooltip>
 								<TooltipTrigger asChild>
-									<Button aria-label={t(artifact.kept ? "artifacts.startSession" : "artifacts.openInSession")} className="shrink-0" onClick={openInSession} size="icon-sm" type="button" variant="quiet">
+									<Button aria-label={t(artifact.kept ? "artifacts.startSession" : "artifacts.openInSession")} className="ms-1 shrink-0 px-2.5" onClick={openInSession} size="sm" type="button" variant="secondary">
 										{artifact.kept ? <MessageSquarePlus aria-hidden="true" className="size-icon-sm" /> : <ArrowUpRight aria-hidden="true" className="size-icon-sm" />}
+										<span className="hidden md:inline">{t(artifact.kept ? "artifacts.startSession" : "artifacts.openInSession")}</span>
 									</Button>
 								</TooltipTrigger>
 								<TooltipContent side="bottom">{t(artifact.kept ? "artifacts.startSession" : "artifacts.openInSession")}</TooltipContent>
@@ -120,10 +134,13 @@ export function ArtifactPreviewModal({ artifact, projectName, onClose }: {
 							</DialogClose>
 						</div>}
 					</header>
-					<div className="min-h-0 flex-1 overflow-hidden">
-						{artifact.shared
-							? <SharedArtifactFrame key={artifactKey(artifact)} linkId={artifact.shared.linkId} title={artifact.name} />
-							: <ArtifactPreviewBody artifact={artifact} key={artifactKey(artifact)} />}
+					<div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-(--group) sm:mx-3 sm:mb-3">
+						<div ref={setToolbarHost} className="flex shrink-0 justify-end bg-(--group) px-2 py-1 empty:hidden" />
+						<div className="min-h-0 flex-1 overflow-hidden">
+							{artifact.shared
+								? <SharedArtifactFrame key={artifactKey(artifact)} linkId={artifact.shared.linkId} title={artifact.name} />
+								: <ArtifactPreviewBody artifact={artifact} toolbarHost={toolbarHost} key={artifactKey(artifact)} />}
+						</div>
 					</div>
 				</DialogContent>
 			) : null}
@@ -131,7 +148,7 @@ export function ArtifactPreviewModal({ artifact, projectName, onClose }: {
 	);
 }
 
-function ArtifactPreviewBody({ artifact }: { artifact: ArtifactRow }) {
+function ArtifactPreviewBody({ artifact, toolbarHost }: { artifact: ArtifactRow; toolbarHost: HTMLDivElement | null }) {
 	const { t } = useTranslation();
 	const cloud = Boolean(artifact.cloud);
 	const access = useCloudArtifactAccess({ id: artifact.sessionId, cloud: artifact.cloud }, cloud);
@@ -152,7 +169,7 @@ function ArtifactPreviewBody({ artifact }: { artifact: ArtifactRow }) {
 			void access.refetch();
 		};
 		if (artifact.kind === "html") return <CloudArtifactFrame onAccessRefused={accessRefused} title={artifact.name} url={pinned.url} />;
-		return <ArtifactFileView artifactName={artifact.name} artifactRoot={pinned.root} cloud noFeedback={artifact.archived} onAccessRefused={accessRefused} path={artifact.path} rawUrl={pinned.url} readOnly sendMessage={async (message) => { await cloudClient.sendSessionMessage(orgId, artifact.sessionId, { text: message }); }} sessionId={artifact.sessionId} />;
+		return <ArtifactFileView artifactName={artifact.name} artifactRoot={pinned.root} cloud noFeedback={artifact.archived} onAccessRefused={accessRefused} path={artifact.path} rawUrl={pinned.url} readOnly sendMessage={async (message) => { await cloudClient.sendSessionMessage(orgId, artifact.sessionId, { text: message }); }} sessionId={artifact.sessionId} toolbarHost={toolbarHost} />;
 	}
 	// Another host's page has no inline origin here: it is framed, sandboxed, from its proxy's artifact origin.
 	if (artifact.kind === "html" && artifact.hostId && artifact.hostId !== LOCAL_HOST && artifact.rawUrl) {
@@ -162,5 +179,5 @@ function ArtifactPreviewBody({ artifact }: { artifact: ArtifactRow }) {
 		return <ArtifactPageFrame className="h-full w-full border-0 bg-background" key={`${page}:${artifact.updatedAt}`} src={page} title={artifact.name} />;
 	}
 	if (!contentUrl) return <PanelMessage>{t("artifactLink.noPreview")}</PanelMessage>;
-	return <ArtifactFileView artifactName={artifact.name} hostId={artifact.hostId} path={artifact.path} rawUrl={artifact.rawUrl} noFeedback={artifact.archived} readOnly sessionId={artifact.sessionId} />;
+	return <ArtifactFileView artifactName={artifact.name} hostId={artifact.hostId} path={artifact.path} rawUrl={artifact.rawUrl} noFeedback={artifact.archived} readOnly sessionId={artifact.sessionId} toolbarHost={toolbarHost} />;
 }
