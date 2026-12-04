@@ -1,4 +1,4 @@
-import { type KeyboardEvent, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import { Fragment, type KeyboardEvent, type ReactElement, type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import type { ExternalLinkComponent } from "./external-link";
 import {
@@ -69,6 +69,7 @@ export function SessionInspectorShellView({
 	isVisible = true,
 	loadingText,
 	onViewChange,
+	renderTabTooltip,
 	reviewsView,
 	summaryView,
 	tabs,
@@ -87,6 +88,7 @@ export function SessionInspectorShellView({
 	isVisible?: boolean;
 	loadingText?: string;
 	onViewChange: (view: InspectorView) => void;
+	renderTabTooltip?: (label: string, trigger: ReactElement) => ReactNode;
 	reviewsView?: ReactNode;
 	summaryView?: ReactNode;
 	tabs: InspectorTab[];
@@ -148,50 +150,56 @@ export function SessionInspectorShellView({
 						)}
 						role="tablist"
 					>
-						{tabs.map((tab, index) => (
-							<button
-								aria-label={tab.label}
-								key={tab.id}
-								type="button"
-								role="tab"
-								data-telemetry-id={`inspector.tab_${INSPECTOR_TELEMETRY_NAMES[tab.id]}`}
-								aria-selected={activeView === tab.id}
-								tabIndex={activeView === tab.id ? 0 : -1}
-								className={cn(
-									"session-inspector__tab-button relative inline-flex size-control-md shrink-0 items-center justify-center rounded-md border border-transparent p-0 font-medium text-passive outline-none hover:bg-interactive-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
-									activeView === tab.id && "text-foreground",
-								)}
-								onClick={() => onViewChange(tab.id)}
-								onKeyDown={(event) => selectAdjacentTab(event, index)}
-								title={tab.label}
-							>
-								<span className="relative z-[1] inline-flex shrink-0 [&_svg]:size-icon-md">
-									{tab.icon}
-									{tab.badge ? (
+						{tabs.map((tab, index) => {
+							const trigger = (
+								<button
+									aria-label={tab.label}
+									type="button"
+									role="tab"
+									data-telemetry-id={`inspector.tab_${INSPECTOR_TELEMETRY_NAMES[tab.id]}`}
+									aria-selected={activeView === tab.id}
+									tabIndex={activeView === tab.id ? 0 : -1}
+									className={cn(
+										"session-inspector__tab-button relative inline-flex size-control-md shrink-0 items-center justify-center rounded-md border border-transparent p-0 font-medium text-passive outline-none hover:bg-interactive-hover hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring focus-visible:outline-offset-2",
+										activeView === tab.id && "text-foreground",
+									)}
+									onClick={() => onViewChange(tab.id)}
+									onKeyDown={(event) => selectAdjacentTab(event, index)}
+									title={renderTabTooltip ? undefined : tab.label}
+								>
+									<span className="relative z-[1] inline-flex shrink-0 [&_svg]:size-icon-md">
+										{tab.icon}
+										{tab.badge ? (
+											<span
+												aria-hidden="true"
+												className="absolute right-0 top-0 inline-flex size-dot-sm"
+												data-testid="browser-unseen-indicator"
+											>
+												<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
+												<span className="relative inline-flex size-dot-sm rounded-full bg-primary ring-2 ring-background" />
+											</span>
+										) : null}
+									</span>
+									{tab.count ? (
+										// Same corner count as the notification bell (NotificationCenter).
 										<span
 											aria-hidden="true"
-											className="absolute right-0 top-0 inline-flex size-dot-sm"
-											data-testid="browser-unseen-indicator"
+											className="pointer-events-none absolute right-px top-px z-[2] grid h-3 min-w-3 place-items-center rounded-full bg-accent-strong px-0.5 font-mono text-[7px] font-semibold leading-none text-accent-foreground shadow-sm ring-1 ring-background"
 										>
-											<span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary opacity-75" />
-											<span className="relative inline-flex size-dot-sm rounded-full bg-primary ring-2 ring-background" />
+											{tab.count > 99 ? "99+" : tab.count}
 										</span>
 									) : null}
-								</span>
-								{tab.count ? (
-									// Same corner count as the notification bell (NotificationCenter).
-									<span
-										aria-hidden="true"
-										className="pointer-events-none absolute right-px top-px z-[2] grid h-3 min-w-3 place-items-center rounded-full bg-accent-strong px-0.5 font-mono text-[7px] font-semibold leading-none text-accent-foreground shadow-sm ring-1 ring-background"
-									>
-										{tab.count > 99 ? "99+" : tab.count}
+									<span className="sr-only">
+										{tab.displayLabel ?? tab.label}
 									</span>
-								) : null}
-								<span className="sr-only">
-									{tab.displayLabel ?? tab.label}
-								</span>
-							</button>
-						))}
+								</button>
+							);
+							return (
+								<Fragment key={tab.id}>
+									{renderTabTooltip ? renderTabTooltip(tab.label, trigger) : trigger}
+								</Fragment>
+							);
+						})}
 					</div>
 				) : null}
 				{isVisible ? headerActions : null}
@@ -439,7 +447,7 @@ export function InspectorPullRequestCardView({
 		<Frame
 			className={headerless
 				? "min-w-0 w-full pb-2"
-				: "min-w-0 w-full rounded-lg border border-(--color-border-settings-input) bg-(--color-bg-settings-input) px-3 py-2.5"}
+				: "min-w-0 w-full rounded-(--radius-group) bg-(--card) px-3 py-2.5"}
 		>
 			{!headerless && pr.title ? (
 				<ExternalLink
@@ -461,9 +469,7 @@ export function InspectorPullRequestCardView({
 				</ExternalLink>
 				<span
 					className={cn(
-						"inline-flex h-5 shrink-0 items-center justify-center gap-1 overflow-hidden whitespace-nowrap rounded-full border border-transparent px-2 py-0.5 text-xs font-medium transition-[background-color,border-color,color,box-shadow] focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 [&>svg]:pointer-events-none [&>svg]:size-3",
-						"border-border text-foreground hover:bg-muted",
-						"h-5 px-1.5 text-[9px] leading-none font-medium",
+						"inline-flex h-5 shrink-0 items-center whitespace-nowrap rounded-(--radius-control) px-1.5 text-micro font-medium",
 						prStateTone[pr.state],
 					)}
 					data-slot="badge"

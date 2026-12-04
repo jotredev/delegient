@@ -556,17 +556,29 @@ describe("SessionInspector tabs", () => {
     );
   });
 
-  it("keeps rail tabs square instead of stretching across the inspector", () => {
+  it("keeps rail tabs square and names them on hover and keyboard focus", async () => {
     renderWithQuery(<SessionInspector session={session([])} />);
 
     const summaryTab = screen.getByRole("tab", { name: "Summary" });
+    const filesTab = screen.getByRole("tab", { name: "Files" });
 
+    expect(summaryTab).not.toHaveClass("flex-1");
+    expect(summaryTab).toHaveClass("size-control-md", "p-0", "shrink-0");
+    expect(summaryTab).not.toHaveClass("h-control-md", "px-1");
 
-		expect(summaryTab).not.toHaveClass("flex-1");
-		expect(summaryTab).toHaveClass("size-control-md", "p-0", "shrink-0");
-		expect(summaryTab).not.toHaveClass("h-control-md", "px-1");
-		expect(summaryTab).toHaveAttribute("title", "Summary");
-	});
+    await userEvent.hover(filesTab);
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Files");
+    expect(filesTab).toHaveAttribute("aria-selected", "false");
+    await userEvent.unhover(filesTab);
+
+    await userEvent.tab();
+    expect(summaryTab).toHaveFocus();
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Summary");
+    await userEvent.keyboard("{ArrowRight}");
+    expect(filesTab).toHaveFocus();
+    expect(filesTab).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("tooltip")).toHaveTextContent("Files");
+  });
 
   it("shows the glow only while real browser activity is unseen", () => {
     const currentSession = session([]);
@@ -687,10 +699,9 @@ describe("SessionInspector tabs", () => {
       },
     );
 
+    // The accessible name stays stable as the count changes.
     const filesTab = screen.getByRole("tab", { name: "Files" });
     expect(within(filesTab).getByText("1 File")).toBeInTheDocument();
-    // The accessible name stays static so existing name-based tab queries keep resolving.
-    expect(filesTab).toHaveAttribute("title", "Files");
   });
 
   it("distinguishes a checked-but-clean workspace (0 Files) from an unopened tab (Files)", () => {
@@ -7334,12 +7345,21 @@ describe("SessionInspector branch summary", () => {
     expect(panel.parentElement).not.toHaveClass("pl-4");
   });
 
-  it("shows a conflict on its own line above the strip", async () => {
-    const conflicted = prSummary(7, "open", { mergeability: { state: "conflicting", reasons: [], prUrl: "", conflictFiles: [] } });
+  it("shows conflicts, failing checks and pending review with aggregate provider data", async () => {
+    const conflicted = prSummary(7, "open", {
+      ci: { autoInjectCI: true, state: "failing", failingChecks: [], checks: [] },
+      mergeability: { state: "conflicting", reasons: [], prUrl: "", conflictFiles: [] },
+      review: { decision: "review_required", hasUnresolvedHumanComments: true, unresolvedBy: [] },
+    });
     mockGitState({ committed: [changedFile("src/a.ts", 5, 0)], prs: [conflicted] });
     renderWithQuery(<SessionInspector session={session([pr(7, "open")], { branchState: pushed(2) })} />, undefined, (client) => seedPRSummaries(client, [conflicted]));
     const strip = await screen.findByTestId("pr-readiness-strip");
     expect(within(strip).getByText("Conflicts")).toBeInTheDocument();
+    const checks = within(strip).getByRole("link", { name: /^Checks/ });
+    expect(checks.querySelector("[data-note]")).toHaveTextContent("Checks failing");
+    expect(checks).toHaveAttribute("href", "https://github.com/acme/repo/pull/7/checks");
+    expect(strip.querySelector("[data-cell='comments'] [data-note]")).toHaveTextContent("Unresolved review comments");
+    expect(strip.querySelector("[data-cell='approvals'] [data-note]")).toHaveTextContent("Review required");
   });
 
   it("adds a Comments cell when the PR has review threads, and an Approvals cell when reviews are required", async () => {
@@ -7357,15 +7377,14 @@ describe("SessionInspector branch summary", () => {
     const strip = await screen.findByTestId("pr-readiness-strip");
     expect([...strip.querySelectorAll("[data-cell]")].map((cell) => cell.getAttribute("data-cell"))).toEqual(["ci", "comments", "approvals"]);
     const comments = strip.querySelector("[data-cell='comments']") as HTMLElement;
-    // Three cells: the note stays beside the title, as on GitHub, in a shorter form that fits;
-    // screen readers still hear it in full.
+    // The count and its meaning stay visible even with all three cells present.
     const note = comments.querySelector("[data-note]") as HTMLElement;
-    expect(note).toHaveTextContent(/^2$/);
+    expect(note).toHaveTextContent(/^2 unresolved$/);
     expect(note.compareDocumentPosition(screen.getByTestId("pr-strip-bar-comments")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(comments).toHaveTextContent("2 unresolved");
     expect([...screen.getByTestId("pr-strip-bar-comments").children].map((segment) => [segment.getAttribute("data-tone"), (segment as HTMLElement).style.flexGrow])).toEqual([["success", "3"], ["warning", "2"]]);
     const approvals = strip.querySelector("[data-cell='approvals']") as HTMLElement;
-    expect(approvals.querySelector("[data-note]")).toHaveTextContent("Required");
+    expect(approvals.querySelector("[data-note]")).toHaveTextContent("Review required");
     // One approval in, more still required: a green share and an amber one.
     expect([...screen.getByTestId("pr-strip-bar-approvals").children].map((segment) => segment.getAttribute("data-tone"))).toEqual(["success", "warning"]);
     // The bars are static colours.
@@ -7395,9 +7414,9 @@ describe("SessionInspector branch summary", () => {
     mockGitState({ committed: [changedFile("src/a.ts", 5, 0)], prs: [passing] });
     renderWithQuery(<SessionInspector session={session([pr(7, "open")], { branchState: pushed(2) })} />, undefined, (client) => seedPRSummaries(client, [passing]));
 
-    // Nothing needs a look, so the cell says just "Checks"; screen readers still hear the counts.
     const cell = (await screen.findByTestId("pr-readiness-strip")).querySelector("[data-cell='ci']") as HTMLElement;
-    expect(cell).toHaveTextContent("Checks, 1 passed · 1 skipped");
+    expect(cell.querySelector("[data-note]")).toHaveTextContent("Checks passing");
+    expect(cell).toHaveTextContent("1 passed · 1 skipped");
     expect([...screen.getByTestId("pr-strip-bar-ci").children].map((segment) => segment.getAttribute("data-tone"))).toEqual(["success", "passive"]);
     await userEvent.click(screen.getByRole("button", { name: /^Checks/ }));
     const checks = within(screen.getByTestId("pr-checks"));

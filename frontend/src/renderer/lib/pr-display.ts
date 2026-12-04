@@ -294,7 +294,7 @@ export function prCardPresentation(pr: SessionPRSummary, options: { noChecks?: b
 	if (pr.state === "open") {
 		const statusRows: PRCardStatus[] = [];
 		if (pr.mergeability.state === "conflicting") {
-			statusRows.push(cardStatus("merge", "pr.card.mergeConflict", "error", "Resolve before merging", mergeLinks(pr)));
+			statusRows.push(cardStatus("merge", "pr.card.mergeConflict", "error", undefined, mergeLinks(pr)));
 		}
 		if (pr.ci.state === "passing") {
 			statusRows.push(cardStatus("ci", "pr.card.checksPassing", "success", undefined, [], prChecksUrl(pr)));
@@ -395,20 +395,22 @@ const sumCounts = (reviewers: { count: number }[] = []) => reviewers.reduce((tot
 
 /**
  * The card's readiness strip, as on GitHub's merge box: Checks always;
- * Comments only when the PR has review threads; Approvals only when the repo
- * requires reviews (GitHub's review decision is empty without such a rule).
- * A cell's note names only what still needs a look.
+ * Comments when the PR has review threads; Approvals when the provider
+ * reports a review decision.
  */
 export function readinessStrip(pr: SessionPRSummary, rows: PRCardStatus[]): PRStripCell[] {
 	const cells: PRStripCell[] = [];
 	const ciRow = rows.find((row) => row.key === "ci");
 	const tally = ciRow?.checks;
 	const lead = tally?.counts[0] && attentionCheckStates.includes(tally.counts[0].state) ? tally.counts[0] : undefined;
+	const checksNote = lead?.label ?? ciRow?.label;
+	const checksTone = lead?.state === "failed" ? "error" : ciRow?.tone;
 	cells.push({
 		key: "ci",
 		title: appI18n.t("pr.tab.checks"),
-		note: lead?.label,
-		noteTone: lead?.state === "failed" ? "error" : "neutral",
+		note: checksNote,
+		noteTone: checksTone === "error" || checksTone === "warning" || checksTone === "success" ? checksTone : "neutral",
+		href: prChecksUrl(pr),
 		segments: tally
 			? stripCheckOrder.flatMap((state) => {
 				const count = tally.counts.find((entry) => entry.state === state);
@@ -420,20 +422,21 @@ export function readinessStrip(pr: SessionPRSummary, rows: PRCardStatus[]): PRSt
 
 	const unresolved = pr.review.unresolvedThreadCount ?? sumCounts(pr.review.unresolvedBy);
 	const resolved = sumCounts(pr.review.resolvedBy);
-	if (unresolved + resolved > 0) {
+	if (unresolved + resolved > 0 || pr.review.hasUnresolvedHumanComments) {
 		const unresolvedLabel = appI18n.t("pr.fact.unresolved", { count: unresolved });
 		const resolvedLabel = appI18n.t("pr.fact.resolved", { count: resolved });
+		const pendingLabel = unresolved > 0 ? unresolvedLabel : pr.review.hasUnresolvedHumanComments ? appI18n.t("pr.review.unresolvedComments") : undefined;
 		cells.push({
 			key: "comments",
 			title: appI18n.t("pr.tab.comments"),
-			note: unresolved > 0 ? unresolvedLabel : undefined,
-			shortNote: unresolved > 0 ? String(unresolved) : undefined,
-			noteTone: "neutral",
+			note: pendingLabel ?? resolvedLabel,
+			noteTone: pendingLabel ? "warning" : "success",
+			href: pendingLabel ? prBrowserUrl(pr) : undefined,
 			segments: [
 				{ tone: "success", count: resolved, label: resolvedLabel },
 				{ tone: "warning", count: unresolved, label: unresolvedLabel },
 			],
-			summary: [unresolved > 0 ? unresolvedLabel : "", resolved > 0 ? resolvedLabel : ""].filter(Boolean).join(" · "),
+			summary: [pendingLabel, resolved > 0 ? resolvedLabel : undefined].filter(Boolean).join(" · "),
 		});
 	}
 
@@ -441,28 +444,38 @@ export function readinessStrip(pr: SessionPRSummary, rows: PRCardStatus[]): PRSt
 	if (decision !== "none") {
 		const { approvedBy, changesRequestedBy } = latestReviewers(pr.review.reviews);
 		const approvedLine = approvedBy.length > 0 ? appI18n.t("pr.review.approvedBy", { names: approvedBy.join(", ") }) : undefined;
-		const approved = { tone: "success" as const, count: approvedBy.length, label: approvedLine ?? appI18n.t("pr.review.approved") };
+		const approvedLabel = appI18n.t("pr.review.approved");
+		const approved = { tone: "success" as const, count: approvedBy.length, label: approvedLine ?? approvedLabel };
 		if (decision === "approved") {
-			cells.push({ key: "approvals", title: appI18n.t("pr.fact.approvals"), segments: [{ ...approved, count: Math.max(1, approvedBy.length) }], summary: approved.label, detail: approvedLine });
+			cells.push({
+				key: "approvals",
+				title: appI18n.t("pr.fact.approvals"),
+				note: approvedLabel,
+				noteTone: "success",
+				segments: [{ ...approved, count: Math.max(1, approvedBy.length) }],
+				summary: approved.label,
+				detail: approvedLine,
+			});
 		} else if (decision === "changes_requested") {
 			const note = appI18n.t("pr.review.changesRequested");
 			cells.push({
 				key: "approvals",
 				title: appI18n.t("pr.fact.approvals"),
 				note,
-				shortNote: appI18n.t("pr.fact.changesShort"),
 				noteTone: "error",
+				href: prBrowserUrl(pr),
 				segments: [approved, { tone: "error", count: Math.max(1, changesRequestedBy.length), label: note }],
 				summary: [note, approvedLine].filter(Boolean).join(" · "),
 				detail: changesRequestedBy.length > 0 ? appI18n.t("pr.review.changesRequestedBy", { names: changesRequestedBy.join(", ") }) : undefined,
 			});
 		} else {
-			const note = appI18n.t("pr.fact.required");
+			const note = appI18n.t("pr.card.reviewRequired");
 			cells.push({
 				key: "approvals",
 				title: appI18n.t("pr.fact.approvals"),
 				note,
-				noteTone: "neutral",
+				noteTone: "warning",
+				href: prBrowserUrl(pr),
 				segments: [approved, { tone: "warning", count: 1, label: note }],
 				summary: [note, approvedLine].filter(Boolean).join(" · "),
 				detail: approvedLine,
@@ -755,7 +768,7 @@ function reviewStatusDetail(pr: SessionPRSummary): string {
 }
 
 function mergeReadinessDetail(pr: SessionPRSummary): string {
-	if (pr.mergeability.state === "conflicting") return appI18n.t("pr.merge.reasonConflict");
+	if (pr.mergeability.state === "conflicting") return appI18n.t("pr.actions.blockedConflict");
 	// Review first: the checks-failing text states the review requirement is satisfied.
 	if (!reviewAllowsMerge(pr.review.decision)) return appI18n.t("pr.merge.reasonReview");
 	if (pr.ci.state === "failing") return appI18n.t("pr.merge.reasonChecksFailing");
