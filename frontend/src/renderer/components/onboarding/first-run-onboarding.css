@@ -1,0 +1,88 @@
+.first-run-onboarding.onboarding-backdrop::before,
+.first-run-onboarding.onboarding-backdrop::after {
+	opacity: 0.24;
+}
+
+.first-run-copy-column {
+	background-color: var(--card);
+}
+
+html[data-window-translucent="true"] .first-run-copy-column {
+	background-color: color-mix(in srgb, var(--card) 72%, transparent);
+}
+
+.first-run-step {
+	display: flex;
+	min-width: 0;
+	min-height: 0;
+	width: 100%;
+	flex-direction: column;
+	align-items: center;
+	padding-block: clamp(3.5rem, 8vh, 5rem) clamp(1rem, 4vh, 2.75rem);
+	padding-inline: clamp(1rem, 3vw, 3rem);
+}
+
+.first-run-step-panel {
+	display: flex;
+	min-height: 0;
+	width: min(100%, 28rem);
+	flex-direction: column;
+	margin-block: auto;
+}
+
+.first-run-progress {
+	flex-shrink: 0;
+	padding-block-end: var(--space-4);
+	color: color-mix(in srgb, var(--muted-foreground) 80%, var(--foreground));
+	font-size: var(--font-size-caption);
+	font-variant-numeric: tabular-nums;
+}
+
+.first-run-step-scroll {
+	min-height: 0;
+	margin-inline: calc(-1 * var(--space-1));
+	overflow-y: auto;
+	overscroll-behavior: contain;
+	padding: 0 var(--space-1) var(--space-3);
+	scrollbar-width: none;
+}
+
+.first-run-step-title {
+	color: var(--foreground);
+	font-size: clamp(var(--font-size-heading-lg), 3vw, 2rem);
+	font-weight: 550;
+	line-height: 1.12;
+	letter-spacing: -0.03em;
+	text-wrap: balance;
+}
+
+.first-run-step-description {
+	padding-block-start: var(--space-3);
+	color: color-mix(in srgb, var(--muted-foreground) 83%, var(--foreground));
+	font-size: var(--font-size-md);
+	line-height: var(--line-height-relaxed);
+	text-wrap: pretty;
+}
+
+.first-run-actions {
+	padding-block-start: var(--space-3);
+	border-block-start: var(--size-hairline) solid color-mix(in srgb, var(--border) 64%, transparent);
+}
+
+.first-run-tool-state {
+	display: inline-flex;
+	max-width: 10.5rem;
+	align-items: center;
+	gap: var(--space-1_5);
+	color: var(--muted-foreground);
+	font-size: var(--font-size-sm);
+	line-height: 1.25;
+}
+
+.first-run-tool-state svg {
+	flex: none;
+}
+
+.first-run-tool-state[data-ready] {
+	color: color-mix(in srgb, var(--success) 76%, var(--foreground));
+}
