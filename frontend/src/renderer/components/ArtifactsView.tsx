@@ -85,8 +85,7 @@ import { WorkerGlyph } from "./WorkerGlyph";
 import "./artifacts-empty.css";
 
 // Three previews a row; narrow panels drop to two, then one.
-const ARTIFACT_GRID_CLASS = "grid grid-cols-1 gap-4 @lg:grid-cols-2 @4xl:grid-cols-3";
-const MAX_LIVE_PREVIEWS = 4;
+const ARTIFACT_GRID_CLASS = "grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-3";
 /** How many selected names the bulk delete confirmation lists before "+N more". */
 const MAX_CONFIRM_NAMES = 5;
 
@@ -205,18 +204,6 @@ export function ArtifactsView() {
 	}, [visibleGroups, pinnedArtifactIds, hostLabels, cloudUserId, sort, t]);
 	// Only the cards on screen and near it are built; a long list would otherwise build every card at once.
 	const grid = useVirtualGridRows(cards.length, scrollElement);
-	// Only the first few pages and PDFs render live; the rest show their thumbnail.
-	const livePreviews = useMemo(() => {
-		const live = new Set<string>();
-		for (const { row } of cards) {
-			if (live.size >= MAX_LIVE_PREVIEWS) break;
-			const remote = row.hostId && row.hostId !== LOCAL_HOST;
-			const page = row.kind === "html" && (row.cloud || (row.rawUrl && (row.inlineUrl || remote)));
-			const pdf = /\.pdf$/i.test(row.path) && (row.cloud || row.rawUrl);
-			if (page || pdf) live.add(artifactKey(row));
-		}
-		return live;
-	}, [cards]);
 	const createArtifact = useCreateArtifactSession();
 	const clearFilters = () => {
 		setQuery("");
@@ -585,7 +572,7 @@ export function ArtifactsView() {
 								<ul ref={grid.listRef} aria-label={t("artifacts.title")} className={view === "gallery" ? ARTIFACT_GRID_CLASS : "grid grid-cols-[minmax(0,1fr)] gap-1.5"}>
 									<GridSpacer height={grid.before} />
 									{cards.slice(grid.start, grid.end).map(({ row, projectName, placeName, owner: rowOwner, pinned }) => (
-										<ArtifactCard key={artifactKey(row)} row={row} projectName={projectName} placeName={placeName} owner={rowOwner} pinned={pinned} view={view} previewLive={livePreviews.has(artifactKey(row))} onPreview={openPreview} selection={selectionFor(row, projectName)} />
+										<ArtifactCard key={artifactKey(row)} row={row} projectName={projectName} placeName={placeName} owner={rowOwner} pinned={pinned} view={view} onPreview={openPreview} selection={selectionFor(row, projectName)} />
 									))}
 									<GridSpacer height={grid.after} />
 								</ul>
@@ -660,7 +647,7 @@ function FilterOption({ checked, onToggle, children }: { checked: boolean; onTog
  * Opening it previews the file on this page; while selecting it toggles.
  */
 // Memoized: a row scrolling into view re-renders the list, and only the new cards need to render.
-const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, owner, pinned, view, previewLive = true, onPreview, selection }: { row: ArtifactRow; projectName: string; placeName: string; owner: ArtifactOwner; pinned: boolean; view: ArtifactViewMode; previewLive?: boolean; onPreview: (row: ArtifactRow, projectName: string) => void; selection?: ArtifactCardSelection }) {
+const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, owner, pinned, view, onPreview, selection }: { row: ArtifactRow; projectName: string; placeName: string; owner: ArtifactOwner; pinned: boolean; view: ArtifactViewMode; onPreview: (row: ArtifactRow, projectName: string) => void; selection?: ArtifactCardSelection }) {
 	const { t } = useTranslation();
 	const id = artifactKey(row);
 	const togglePinnedArtifact = useArtifactsViewStore((state) => state.togglePinnedArtifact);
@@ -773,7 +760,6 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 	return (
 		<ArtifactGalleryCard
 			row={row}
-			previewLive={previewLive}
 			context={context}
 			projectName={projectName}
 			pinned={pinned}

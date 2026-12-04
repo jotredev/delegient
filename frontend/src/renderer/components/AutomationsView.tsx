@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ScrollArea } from "radix-ui";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { ArrowDownUp, ArrowRight, ArrowUpRight, Bell, BellRing, CalendarClock, CircleAlert, Cloud, Folder, ChevronDown, Clock, GitPullRequest, Laptop, ListChecks, FileText, Filter, Pause, Pencil, Play, Plus, Repeat, Trash2, TriangleAlert, type AppIcon, StickyNote } from "@/components/app-icons";
+import { ArrowDownUp, ArrowUpRight, Bell, BellRing, CalendarClock, ChevronRight, CircleAlert, Cloud, Folder, ChevronDown, Clock, GitPullRequest, Laptop, ListChecks, FileText, Filter, Pause, Pencil, Play, Plus, Repeat, Trash2, TriangleAlert, type AppIcon, StickyNote } from "@/components/app-icons";
 import { Button, GHOST_PILL_CLASS } from "./ui/button";
 import { CloseButton } from "./ui/close-button";
 import { ResizeHandle } from "./ResizeHandle";
@@ -112,6 +112,7 @@ import { AUTOMATION_TEMPLATES, type AutomationTemplateID, type AutomationUseCase
 import { automationPromptLengthBucket, captureRendererEvent } from "../lib/telemetry";
 import { cn } from "../lib/utils";
 import "./automation-form.css";
+import "./illustrated-card.css";
 import "./automation-starters.css";
 
 type StatusFilter = "all" | "enabled" | "paused";
@@ -517,7 +518,7 @@ function NewAutomationMenu({ onCreate }: { onCreate: (template?: AutomationTempl
 
 function TemplateGrid({ onSelect }: { onSelect: (template: StarterTemplateID) => void }) {
 	return (
-		<div className="grid grid-cols-1 gap-3.5 @3xl:grid-cols-3">
+		<div className="grid grid-cols-1 gap-3 [--illustrated-card-light-surface:var(--group)] @3xl:grid-cols-3">
 			{AUTOMATION_TEMPLATES.map((template) => <TemplateTile key={template.id} id={template.id} rrule={template.rrule} onSelect={() => onSelect(template.id)} />)}
 		</div>
 	);
@@ -531,22 +532,18 @@ function TemplateTile({ id, rrule, onSelect }: { id: StarterTemplateID; rrule: s
 	const scheduleId = useId();
 	return (
 		<Pressable
-			className="automation-starter text-start"
+			className="illustrated-card illustrated-card-body automation-starter"
 			data-template={id}
 			aria-label={t(`automations.template.${id}`)}
 			aria-describedby={`${descriptionId} ${scheduleId}`}
 			onClick={onSelect}
 			onPointerMove={(event) => {
 				if (event.pointerType === "touch") return;
-				const card = event.currentTarget;
-				const rect = card.getBoundingClientRect();
-				card.style.setProperty("--starter-x", `${event.clientX - rect.left}px`);
-				card.style.setProperty("--starter-y", `${event.clientY - rect.top}px`);
-				card.dataset.awake = "true";
+				event.currentTarget.dataset.awake = "true";
 			}}
 			onPointerLeave={(event) => { delete event.currentTarget.dataset.awake; }}
 		>
-			<span className="automation-starter__scene" aria-hidden="true">
+			<span className="illustrated-card-stage automation-starter__scene" aria-hidden="true">
 				<span className="automation-starter__worker">
 					<WorkerGlyph size="large" />
 					<span className="automation-starter__sleep">z z Z</span>
@@ -557,15 +554,17 @@ function TemplateTile({ id, rrule, onSelect }: { id: StarterTemplateID; rrule: s
 					<span className="automation-starter__lines"><i /><i /><i /></span>
 				</span>
 			</span>
-			<span className="automation-starter__footer">
+			<span className="illustrated-card-copy w-full">
+				<span className="illustrated-card-title">
+					{t(`automations.template.${id}`)}
+					<ChevronRight aria-hidden="true" className="illustrated-card-chevron size-icon-sm shrink-0 rtl:rotate-180" />
+				</span>
+				<span className="illustrated-card-hint" id={descriptionId}>{t(`automations.template.${id}.description`)}</span>
 				<span className="automation-starter__schedule" id={scheduleId}>
 					<Clock aria-hidden="true" className="size-icon-xs shrink-0" />
 					{scheduleLabel(rrule)}
 				</span>
-				<span className="automation-starter__title">{t(`automations.template.${id}`)}</span>
-				<span className="automation-starter__description" id={descriptionId}>{t(`automations.template.${id}.description`)}</span>
 			</span>
-			<span className="automation-starter__action" aria-hidden="true"><ArrowRight className="size-icon-base rtl:rotate-180" /></span>
 		</Pressable>
 	);
 }

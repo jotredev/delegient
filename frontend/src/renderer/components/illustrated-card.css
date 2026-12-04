@@ -1,0 +1,202 @@
+.illustrated-card {
+	min-width: 0;
+	border-radius: var(--radius-group);
+	background-color: var(--color-interactive-hover);
+	text-align: start;
+}
+
+.illustrated-card:not(:disabled):is(:hover, :focus-visible),
+.illustrated-card:has(> .illustrated-card-body:not(:disabled):is(:hover, :focus-visible)) {
+	background-color: var(--color-interactive-active);
+}
+
+:root[data-theme="light"] .illustrated-card {
+	background-color: var(--illustrated-card-light-surface, var(--card));
+}
+
+:root[data-theme="light"] .illustrated-card:not(:disabled):is(:hover, :focus-visible),
+:root[data-theme="light"] .illustrated-card:has(> .illustrated-card-body:not(:disabled):is(:hover, :focus-visible)) {
+	background-color: var(--flyout-accent);
+}
+
+.illustrated-card:focus-visible {
+	outline: 2px solid var(--ring);
+	outline-offset: 2px;
+}
+
+.illustrated-card:disabled {
+	opacity: 0.5;
+}
+
+.illustrated-card-body {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: var(--space-3);
+	padding: var(--space-3);
+}
+
+.illustrated-card-stage {
+	display: grid;
+	min-height: 5rem;
+	place-items: center;
+	border-radius: var(--radius-control);
+	background: color-mix(in srgb, var(--foreground) 3%, var(--card));
+}
+
+.illustrated-card-copy {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-1);
+	padding-inline: var(--space-1);
+}
+
+.illustrated-card-title {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	gap: var(--space-2);
+	color: var(--foreground);
+	font-size: var(--font-size-md);
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+.illustrated-card-chevron {
+	align-self: center;
+	color: var(--muted-foreground);
+}
+
+.illustrated-card-hint {
+	color: color-mix(in srgb, var(--muted-foreground) 82%, var(--foreground));
+	font-size: var(--font-size-sm);
+	line-height: var(--line-height-snug);
+	text-wrap: pretty;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.illustrated-card {
+		transition: background-color 200ms var(--ease-out);
+	}
+
+	.illustrated-card-chevron {
+		transition: translate 280ms var(--ease-out);
+	}
+
+	.illustrated-card:not(:disabled):hover .illustrated-card-chevron {
+		translate: 0.125rem;
+	}
+
+	.illustrated-card:not(:disabled):hover .illustrated-card-chevron:dir(rtl) {
+		translate: -0.125rem;
+	}
+}
+
+@media (max-height: 34rem), (max-width: 28rem) {
+	.illustrated-card-stage {
+		min-height: 4rem;
+	}
+}
+
+.illustrated-card-artwork {
+	--folder-stroke: color-mix(in srgb, var(--foreground) 23%, var(--card));
+	--folder-back: color-mix(in srgb, var(--foreground) 14%, var(--card));
+	--folder-front: color-mix(in srgb, var(--foreground) 9%, var(--card));
+	--folder-mark: color-mix(in srgb, var(--foreground) 68%, var(--card));
+	color: var(--folder-mark);
+}
+
+.project-source-tile:not(:disabled):hover .illustrated-card-artwork,
+.artifact-gallery-tile[data-preview-motion="active"] .illustrated-card-artwork {
+	--folder-stroke: color-mix(in srgb, var(--ring) 46%, var(--card));
+	--folder-back: color-mix(in srgb, var(--ring) 24%, var(--card));
+	--folder-front: color-mix(in srgb, var(--ring) 16%, var(--card));
+	--folder-mark: color-mix(in srgb, var(--ring) 70%, var(--foreground));
+}
+
+.folder-illustration {
+	position: relative;
+	display: block;
+	width: 4rem;
+	height: 2.5rem;
+	margin-block-start: 0.75rem;
+}
+
+.folder-illustration-back,
+.folder-illustration-front {
+	position: absolute;
+	border: 1px solid var(--folder-stroke);
+	border-radius: 0.4375rem;
+}
+
+.folder-illustration-back {
+	inset: 0;
+	background: var(--folder-back);
+}
+
+.folder-illustration-back::before {
+	position: absolute;
+	inset-block-start: -0.3125rem;
+	inset-inline-start: -1px;
+	width: 1.5625rem;
+	height: 0.4375rem;
+	border: 1px solid var(--folder-stroke);
+	border-bottom: 0;
+	border-radius: 0.3125rem 0.3125rem 0 0;
+	background: var(--folder-back);
+	content: "";
+}
+
+.folder-illustration-front {
+	inset: 0.75rem -1px 0;
+	background: var(--folder-front);
+	transform-origin: bottom;
+}
+
+.folder-illustration-document {
+	position: absolute;
+	inset-block-end: 0.5rem;
+	inset-inline-start: 50%;
+	display: grid;
+	width: 1.75rem;
+	height: 2.0625rem;
+	align-content: start;
+	justify-content: center;
+	translate: -50% 0;
+	border: 1px solid var(--folder-stroke);
+	border-radius: 0.3125rem;
+	background: var(--card);
+	padding-top: 0.1875rem;
+}
+
+.folder-illustration-badge {
+	position: absolute;
+	inset-block-start: -0.75rem;
+	inset-inline-end: -0.6875rem;
+	display: grid;
+	width: 1.375rem;
+	height: 1.375rem;
+	place-items: center;
+	border: 1px solid var(--folder-stroke);
+	border-radius: 50%;
+	background: var(--card);
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.illustrated-card-artwork {
+		transition: color 200ms ease-out;
+	}
+
+	.folder-illustration-document,
+	.folder-illustration-badge,
+	.folder-illustration-back,
+	.folder-illustration-back::before,
+	.folder-illustration-front {
+		transition: transform 280ms var(--ease-out), background-color 200ms ease-out, border-color 200ms ease-out;
+	}
+
+	.project-source-tile:not(:disabled):hover .folder-illustration-front,
+	.artifact-gallery-tile[data-preview-motion="active"] .folder-illustration-front {
+		transform: perspective(8rem) rotateX(-38deg);
+	}
+}

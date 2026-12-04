@@ -82,17 +82,6 @@ vi.mock("./ShareArtifactPopover", async (importOriginal) => ({
 	useReconciledShareLinks: () => mocks.shareAccess,
 }));
 
-// These tests are about the live preview a card falls back to; the cached image path has its own tests.
-vi.mock("./ArtifactSnapshotThumbnail", async () => {
-	const { ArtifactThumbnail } = await import("./ArtifactThumbnail");
-	return { ArtifactSnapshotThumbnail: ArtifactThumbnail };
-});
-vi.mock("./PdfPreview", () => ({
-	PdfPreview: ({ firstPageOnly, path, src }: { firstPageOnly?: boolean; path: string; src: string }) => <div data-testid="pdf-thumbnail" data-first-page-only={firstPageOnly} data-src={src}>{path}</div>,
-}));
-vi.mock("./chat/MermaidBlock", () => ({
-	MermaidBlock: ({ code }: { code: string }) => <div data-testid="mermaid-thumbnail">{code}</div>,
-}));
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => mocks.navigate }));
 vi.mock("../hooks/useWorkspaceQuery", () => ({
 	workspaceQueryKey: ["workspaces"],
@@ -107,10 +96,6 @@ vi.mock("../hooks/useCloudCp", () => ({
 vi.mock("../hooks/useCloudArtifacts", async (importOriginal) => ({
 	...await importOriginal<typeof import("../hooks/useCloudArtifacts")>(),
 	useCloudArtifactAccess: (session: Pick<WorkspaceSession, "cloud">) => ({ data: session.cloud ? "https://cp.test/artifact-files/token/" : undefined, refetch: mocks.refreshCloudAccess }),
-}));
-vi.mock("../lib/cloud-cp/renderer-client", async (importOriginal) => ({
-	...await importOriginal<typeof import("../lib/cloud-cp/renderer-client")>(),
-	cloudCpFetch: async () => new Response("Cloud artifact thumbnail"),
 }));
 vi.mock("./CloudArtifactFrame", () => ({
 	CloudArtifactFrame: ({ title, url, source }: { title: string; url: string; source?: string }) => <iframe data-source={source ?? "cloud"} data-testid="cloud-artifact-preview" title={title} src={url} />,
@@ -1121,199 +1106,32 @@ describe("ArtifactsView", () => {
 		expect(JSON.parse(window.localStorage.getItem("ao.artifacts.view") ?? "{}")).toMatchObject({ view: "list" });
 	});
 
-	it("shows a placeholder for text artifacts without a usable URL", () => {
-		renderView();
-		const project = within(artifactList());
-		expect(within(project.getByRole("button", { name: /^pricing\.md/ }).closest("li")!).getByTitle("No preview available")).toBeInTheDocument();
-	});
-
-	it("checks HTML availability before framing only its dedicated inline origin", async () => {
-		const html = session("ao-html", "Design review", [{ name: "page.html", kind: "html", updatedAt: "2026-10-11T10:00:00Z" }]);
-		html.artifactFiles![0].inlineUrl = "http://ao-inline-artifact.ao-html.localhost:3002/page.html";
-		html.artifactFiles![0].rawUrl = "http://127.0.0.1:3002/page.html?raw=true";
-		let respond!: (response: Response) => void;
-		const fetch = vi.fn(() => new Promise<Response>((resolve) => { respond = resolve; }));
-		vi.stubGlobal("fetch", fetch);
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [html] }];
-		const { container, unmount } = renderView();
-		expect(container.querySelector("iframe")).toBeNull();
-		expect(fetch).toHaveBeenCalledWith(html.artifactFiles![0].rawUrl, { signal: expect.any(AbortSignal), cache: "no-store" });
-		respond(new Response("<h1>Design review</h1>"));
-		await waitFor(() => expect(container.querySelector("iframe")).toHaveAttribute("src", html.artifactFiles![0].inlineUrl));
-		expect(container.querySelector("iframe")).toHaveAttribute("sandbox", "allow-scripts allow-same-origin");
-		expect(container.querySelector("iframe")).toHaveAttribute("tabindex", "-1");
-		unmount();
-		html.artifactFiles![0].inlineUrl = "http://127.0.0.1:3002/api/v1/settings";
-		const unsafe = renderView();
-		expect(unsafe.container.querySelector("iframe")).toBeNull();
-		expect(within(artifactList()).getByTitle("No preview available")).toBeInTheDocument();
-	});
-
-	it("asks again about a page whose check failed for a passing reason, but keeps a good answer", async () => {
-		const html = session("ao-html", "Design review", [{ name: "page.html", kind: "html", updatedAt: "2026-10-11T10:00:00Z" }]);
-		html.artifactFiles![0].inlineUrl = "http://ao-inline-artifact.ao-html.localhost:3002/page.html";
-		html.artifactFiles![0].rawUrl = "http://127.0.0.1:3002/page.html?raw=true";
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [html] }];
-		const fetch = vi.fn()
-			.mockResolvedValueOnce(new Response(null, { status: 503 }))
-			.mockResolvedValue(new Response("<h1>Design review</h1>"));
-		vi.stubGlobal("fetch", fetch);
-		// One query cache across mounts, as the app keeps while a card scrolls away and back.
-		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-		const tree = (mount: string) => (
-			<QueryClientProvider client={client}>
-				<TooltipProvider>
-					<ArtifactsView key={mount} />
-				</TooltipProvider>
-			</QueryClientProvider>
-		);
-		const view = render(tree("first"));
-		await waitFor(() => expect(within(artifactList()).getByTitle("No preview available")).toBeInTheDocument());
-		expect(view.container.querySelector("iframe")).toBeNull();
-		// The daemon was briefly unavailable: the next mount asks again and frames the page.
-		view.rerender(tree("second"));
-		await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
-		expect(fetch).toHaveBeenCalledTimes(2);
-		// A good answer is kept for this version of the file.
-		view.rerender(tree("third"));
-		await waitFor(() => expect(view.container.querySelector("iframe")).not.toBeNull());
-		expect(fetch).toHaveBeenCalledTimes(2);
-	});
-
-	it("draws a pinned page once, at the top, with one live thumbnail", async () => {
-		const html = session("ao-html", "Design review", [{ name: "page.html", kind: "html", updatedAt: "2026-10-11T10:00:00Z" }]);
-		html.artifactFiles![0].inlineUrl = "http://ao-inline-artifact.ao-html.localhost:3002/page.html";
-		html.artifactFiles![0].rawUrl = "http://127.0.0.1:3002/page.html?raw=true";
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [html] }, withArtifacts[1]];
-		useArtifactsViewStore.setState({ pinnedArtifactIds: [JSON.stringify(["ao-html", "page.html"])] });
-		const fetch = vi.fn().mockImplementation(async () => new Response("<h1>Design review</h1>"));
-		vi.stubGlobal("fetch", fetch);
-		const { container } = renderView();
-
-		await waitFor(() => expect(container.querySelectorAll("iframe")).toHaveLength(1));
-		const rows = within(artifactList()).getAllByRole("listitem");
-		expect(rows).toHaveLength(2);
-		expect(rows[0].querySelector("iframe")).not.toBeNull();
-		expect(fetch).toHaveBeenCalledTimes(1);
-	});
-
-	it("caps live HTML thumbnails at four and keeps the remaining cards as placeholders", async () => {
-		const pages: Parameters<typeof session>[2] = Array.from({ length: 6 }, (_, index) => ({ name: `page-${index}.html`, kind: "html", updatedAt: "2026-10-11T10:00:00Z" }));
-		const html = session("ao-html", "Design review", pages);
-		for (const file of html.artifactFiles ?? []) {
-			file.inlineUrl = `http://ao-inline-artifact.ao-html.localhost:3002/${file.name}`;
-			file.rawUrl = `http://127.0.0.1:3002/${file.name}?raw=true`;
+	it("identifies formats with folder illustrations without loading file content", () => {
+		const documents = session("formats", "Document formats", [
+			{ name: "report.html", kind: "html", updatedAt: "2026-10-11T10:00:00Z" },
+			{ name: "notes.md", kind: "markdown", updatedAt: "2026-10-11T10:00:00Z" },
+			{ name: "metrics.csv", kind: "file", updatedAt: "2026-10-11T10:00:00Z" },
+			{ name: "cover.png", kind: "file", updatedAt: "2026-10-11T10:00:00Z" },
+			{ name: "README", kind: "file", updatedAt: "2026-10-11T10:00:00Z" },
+		]);
+		for (const file of documents.artifactFiles ?? []) {
+			file.rawUrl = `http://127.0.0.1:3002/fixtures/${file.name}`;
 		}
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [html] }];
-		const fetch = vi.fn().mockImplementation(async () => new Response("<h1>Design review</h1>"));
+		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [documents] }];
+		const fetch = vi.fn().mockResolvedValue(new Response("File contents"));
 		vi.stubGlobal("fetch", fetch);
-		const { container } = renderView();
-
-		await waitFor(() => expect(container.querySelectorAll("iframe")).toHaveLength(4));
-		expect(screen.getAllByRole("listitem")).toHaveLength(6);
-		expect(screen.getAllByTitle("No preview available")).toHaveLength(2);
-		expect(fetch).toHaveBeenCalledTimes(4);
-	});
-
-	it("caps cloud HTML thumbnails at four, the pinned page first", async () => {
-		const pages: Parameters<typeof session>[2] = Array.from({ length: 6 }, (_, index) => ({ name: `page-${index}.html`, kind: "html", updatedAt: "2026-10-11T10:00:00Z" }));
-		const cloud = session("cloud-html", "Cloud design review", pages);
-		cloud.cloud = { orgId: "org-1" };
-		mocks.workspaces = [{ id: "cloud", name: "Cloud", path: "", kind: CLOUD_PROJECT_KIND, sessions: [cloud] }, withArtifacts[1]];
-		useArtifactsViewStore.setState({ pinnedArtifactIds: [JSON.stringify(["cloud-html", "page-0.html"])] });
-		const { container } = renderView();
-
-		await waitFor(() => expect(container.querySelectorAll("iframe")).toHaveLength(4));
-		const rows = within(artifactList()).getAllByRole("listitem");
-		expect(rows).toHaveLength(7);
-		expect(rows[0].textContent).toContain("page-0.html");
-		expect(rows[0].querySelector("iframe")).not.toBeNull();
-		for (const frame of container.querySelectorAll("iframe")) {
-			expect(frame.src).toMatch(/^https:\/\/cp.test\/artifact-files\/token\/page-\d.html\?v=/);
-		}
-	});
-
-	it.each(["missing", "network failure"])("shows an unavailable HTML preview for %s files after reopening", async (failure) => {
-		const html = session("ao-html", "Design review", [{ name: "page.html", kind: "html", updatedAt: "2026-10-11T10:00:00Z" }]);
-		html.artifactFiles![0].inlineUrl = "http://ao-inline-artifact.ao-html.localhost:3002/page.html";
-		html.artifactFiles![0].rawUrl = "http://127.0.0.1:3002/page.html?raw=true";
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [html] }];
-		const fetch = vi.fn().mockResolvedValueOnce(new Response("<h1>Design review</h1>"));
-		vi.stubGlobal("fetch", fetch);
-		const { container, unmount } = renderView();
-		await waitFor(() => expect(container.querySelector("iframe")).not.toBeNull());
-		unmount();
-		if (failure === "missing") fetch.mockResolvedValueOnce(new Response('{"code":"ARTIFACT_FILE_NOT_FOUND"}', { status: 404 }));
-		else fetch.mockRejectedValueOnce(new TypeError("Failed to fetch"));
-		const reopened = renderView();
-		await waitFor(() => expect(within(artifactList()).getByTitle("No preview available")).toBeInTheDocument());
-		expect(reopened.container.querySelector("iframe")).toBeNull();
-		expect(fetch).toHaveBeenCalledTimes(2);
-	});
-
-	it.each([
-		{ name: "metrics.csv", content: 'Name,Value\n"Alpha, Inc",42\nBeta,7\n', text: "Alpha, Inc", type: "table" },
-		{ name: "metrics.tsv", content: "Name\tValue\nAlpha\t42\n", text: "Alpha", type: "table" },
-		{ name: "flow.mmd", content: "flowchart LR\n A --> B", text: "A --> B", type: "mermaid" },
-		{ name: "flow.mermaid", content: "flowchart LR\n A --> B", text: "A --> B", type: "mermaid" },
-	])("renders a $name thumbnail with the shared renderer", async ({ name, content, text, type }) => {
-		const file = session("ao-format", "Preview formats", [{ name, kind: "file", updatedAt: "2026-10-11T10:00:00Z" }]);
-		file.artifactFiles![0].rawUrl = `http://127.0.0.1:3002/${name}`;
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [file] }];
-		vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response(content)));
-		const { container } = renderView();
-
-		await waitFor(() => expect(container.textContent).toContain(text));
-		expect(container.querySelector(type === "table" ? "table" : '[data-testid="mermaid-thumbnail"]')).not.toBeNull();
-		expect(container.querySelector("[inert]")).not.toBeNull();
-	});
-
-	it("renders Mermaid fences inside Markdown thumbnails", async () => {
-		const file = session("ao-diagram", "Architecture", [{ name: "architecture.md", updatedAt: "2026-10-11T10:00:00Z" }]);
-		file.artifactFiles![0].rawUrl = "http://127.0.0.1:3002/architecture.md";
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [file] }];
-		vi.stubGlobal("fetch", vi.fn().mockImplementation(async () => new Response("```mermaid\nflowchart LR\n A --> B\n```")));
-		const { container } = renderView();
-
-		await waitFor(() => expect(container.querySelector('[data-testid="mermaid-thumbnail"]')).toHaveTextContent("A --> B"));
-	});
-
-	it("renders the first PDF page as a thumbnail with its file version", () => {
-		const file = session("ao-pdf", "Report", [{ name: "report.pdf", kind: "file", updatedAt: "2026-10-11T10:00:00Z" }]);
-		file.artifactFiles![0].rawUrl = "http://127.0.0.1:3002/report.pdf";
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [file] }];
-		const { container } = renderView();
-
-		const preview = container.querySelector('[data-testid="pdf-thumbnail"]');
-		expect(preview).toHaveAttribute("data-first-page-only", "true");
-		expect(preview).toHaveAttribute("data-src", "http://127.0.0.1:3002/report.pdf?v=2026-10-11T10%3A00%3A00Z");
-	});
-
-	it("shows image previews and falls back to a placeholder when the image fails", async () => {
-		const image = session("ao-image", "Cover image", [{ name: "cover.png", kind: "file", updatedAt: "2026-10-11T10:00:00Z" }]);
-		image.artifactFiles![0].rawUrl = "http://127.0.0.1:3002/cover.png";
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [image] }];
-		// No small copy can be made here, so the card shows the original.
-		vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
 		renderView();
-		const project = within(artifactList());
-		const card = project.getByRole("button", { name: /^cover\.png/ }).closest("li")!;
-		await waitFor(() => expect(card.querySelector("img")).not.toBeNull());
-		const preview = card.querySelector("img")!;
-		expect(preview).toHaveAttribute("src", image.artifactFiles![0].rawUrl);
-		fireEvent.error(preview);
-		expect(project.getByRole("button", { name: /^cover\.png/ }).closest("li")!.querySelector("img")).toBeNull();
-		expect(project.getByTitle("No preview available")).toBeInTheDocument();
-	});
 
-	it("renders Markdown content without interactive links or embedded HTML", async () => {
-		const markdown = session("ao-doc", "Research notes", [{ name: "research.md", updatedAt: "2026-10-11T10:00:00Z" }]);
-		markdown.artifactFiles![0].rawUrl = "http://127.0.0.1:3002/research.md";
-		mocks.workspaces = [{ id: "ao", name: "AO", path: "/code/ao", sessions: [markdown] }];
-		vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("# Research findings\n\n[Read more](https://example.com)\n\n<script>alert(1)</script>")));
-		const { container } = renderView();
-		await waitFor(() => expect(container.textContent).toContain("Research findings"));
-		expect(container.querySelector("a, script")).toBeNull();
+		const gallery = artifactList();
+		const formats = new Map([["report.html", "HTML"], ["notes.md", "Markdown"], ["metrics.csv", "CSV"], ["cover.png", "PNG"], ["README", "File"]]);
+		for (const item of within(gallery).getAllByRole("listitem")) {
+			const card = within(item).getByRole("button", { name: /^(report|notes|metrics|cover|README)/ });
+			const name = card.querySelector(".illustrated-card-title")?.textContent ?? "";
+			expect(card).toHaveAccessibleDescription(formats.get(name));
+			expect(card.querySelector(".folder-illustration-document svg")).toBeInTheDocument();
+		}
+		expect(gallery.querySelector("img, iframe, canvas")).toBeNull();
+		expect(fetch.mock.calls.map(([url]) => String(url)).filter((url) => url.includes("/fixtures/"))).toEqual([]);
 	});
 
 	it("lists an orchestrator's artifacts and opens them in the orchestrator session", async () => {

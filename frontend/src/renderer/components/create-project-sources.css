@@ -1,0 +1,84 @@
+.project-source-step {
+	min-height: 0;
+	overflow: auto;
+	scrollbar-width: none;
+}
+
+.project-source-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--space-3);
+}
+
+.project-source-preview[data-source="workspace"] .folder-illustration-document {
+	transform: translateX(-0.4375rem) rotate(-10deg);
+}
+
+.project-source-preview[data-source="workspace"] .folder-illustration-document--second {
+	transform: translateX(0.4375rem) rotate(10deg);
+}
+
+.project-source-preview[data-source="clone"] .folder-illustration-document {
+	transform: translateY(-0.375rem);
+}
+
+.project-source-chat {
+	position: relative;
+	display: grid;
+	width: 2.8125rem;
+	height: 2.1875rem;
+	place-items: center;
+	isolation: isolate;
+	border: 1px solid var(--folder-stroke);
+	border-radius: 0.5rem;
+	background: var(--folder-front);
+}
+
+.project-source-chat::before {
+	position: absolute;
+	z-index: -1;
+	inset: 0.5rem -0.4375rem -0.375rem 0.5rem;
+	border: 1px solid var(--folder-stroke);
+	border-radius: 0.5rem;
+	background: var(--folder-back);
+	content: "";
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.project-source-chat,
+	.project-source-chat::before {
+		transition: transform 280ms var(--ease-out), background-color 200ms ease-out, border-color 200ms ease-out;
+	}
+
+	.project-source-tile:not(:disabled):hover [data-source="local"] .folder-illustration-document {
+		transform: translateY(-0.75rem) rotate(-6deg);
+	}
+
+	.project-source-tile:not(:disabled):hover [data-source="cloud"] .folder-illustration-document {
+		transform: translateY(-0.875rem);
+	}
+
+	.project-source-tile:not(:disabled):hover [data-source="clone"] .folder-illustration-document {
+		transform: translateY(0.25rem);
+	}
+
+	.project-source-tile:not(:disabled):hover .folder-illustration-badge {
+		transform: translate(0.125rem, 0.5rem);
+	}
+
+	.project-source-tile:not(:disabled):hover [data-source="workspace"] .folder-illustration-document {
+		transform: translate(-0.75rem, -0.625rem) rotate(-16deg);
+	}
+
+	.project-source-tile:not(:disabled):hover [data-source="workspace"] .folder-illustration-document--second {
+		transform: translate(0.75rem, -0.75rem) rotate(16deg);
+	}
+
+	.project-source-tile:not(:disabled):hover .project-source-chat {
+		transform: translate(-0.125rem, -0.1875rem) rotate(-5deg);
+	}
+
+	.project-source-tile:not(:disabled):hover .project-source-chat::before {
+		transform: translate(0.25rem, 0.125rem) rotate(8deg);
+	}
+}

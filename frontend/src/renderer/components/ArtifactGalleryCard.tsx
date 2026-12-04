@@ -1,5 +1,5 @@
 import { useId, type ReactNode } from "react";
-import { ArrowRight, ChevronRight, File, Folder, Pin } from "@/components/app-icons";
+import { ChevronRight, File, Folder, Pin } from "@/components/app-icons";
 import { useTranslation } from "react-i18next";
 import type { ArtifactRow } from "../lib/artifacts";
 import { formatTimeCompact } from "../lib/format-time";
@@ -7,8 +7,10 @@ import { cn } from "../lib/utils";
 import { artifactFileIcon, artifactFormat } from "./artifact-file-icon";
 import { ArtifactShareMark } from "./ArtifactShareMark";
 import { ArtifactSnapshotThumbnail } from "./ArtifactSnapshotThumbnail";
+import { FolderIllustration } from "./FolderIllustration";
 import { Checkbox } from "./ui/checkbox";
 import { Pressable } from "./ui/pressable";
+import "./illustrated-card.css";
 import "./artifact-gallery-card.css";
 
 /**
@@ -43,42 +45,50 @@ export function ArtifactGalleryCard({ row, context, projectName, pinned, onPrevi
 	const { t } = useTranslation();
 	const toggle = selection && !selection.disabledReason ? selection.onToggle : undefined;
 	const descriptionId = useId();
-	const format = artifactFormat(row);
+	const formatId = `${descriptionId}-format`;
+	const format = artifactFormat(row) ?? t("titlebar.file");
 	const FormatIcon = artifactFileIcon(row);
-	const gallery = Boolean(projectName);
+	const gallery = projectName !== undefined;
 	const updated = formatTimeCompact(row.updatedAt);
 	const session = projectName && !row.shared && row.sessionTitle !== projectName ? row.sessionTitle : undefined;
 	return (
 		<li
-			className={cn("group relative min-w-0 rounded-panel bg-(--group)", gallery && "artifact-gallery-tile", selection?.selected && "ring-2 ring-primary")}
+			className={cn("illustrated-card artifact-card group relative", gallery && "artifact-gallery-tile", selection?.selected && "ring-2 ring-primary")}
 			data-format={gallery ? format : undefined}
 			onPointerMove={gallery && !selection ? (event) => {
 				if (event.pointerType === "mouse") event.currentTarget.dataset.previewMotion = "active";
 			} : undefined}
 			onPointerLeave={gallery ? (event) => delete event.currentTarget.dataset.previewMotion : undefined}
 		>
-			<span className={cn("pointer-events-none absolute z-[1] block overflow-hidden", gallery ? "artifact-gallery-tile__preview" : "inset-x-2 top-2 aspect-[16/9] rounded-xl")}>
-				{row.shared
-					// Someone else's link has no copy here to draw a preview from.
-					? <span className="flex size-full items-center justify-center bg-[var(--solid-muted,var(--muted))] text-muted-foreground"><File aria-hidden="true" className="size-6" /></span>
-					: <ArtifactSnapshotThumbnail key={`${row.rawUrl}:${row.inlineUrl}:${row.updatedAt}`} row={row} previewLive={previewLive} />}
-			</span>
+			{!gallery ? (
+				<span className="pointer-events-none absolute inset-x-2 top-2 z-[1] block aspect-[16/9] overflow-hidden rounded-xl">
+					{row.shared
+						? <span className="flex size-full items-center justify-center bg-[var(--solid-muted,var(--muted))] text-muted-foreground"><File aria-hidden="true" className="size-6" /></span>
+						: <ArtifactSnapshotThumbnail key={`${row.rawUrl}:${row.inlineUrl}:${row.updatedAt}`} row={row} previewLive={previewLive} />}
+				</span>
+			) : null}
 			<Pressable
 				className={cn(
-					"block size-full overflow-hidden rounded-panel text-start focus-visible:ring-2 focus-visible:ring-ring/70",
-					gallery ? "artifact-gallery-tile__button" : "px-2 pt-2",
-					!gallery && !selection?.disabledReason && "transition-colors hover:bg-(--piece) motion-reduce:transition-none",
+					"illustrated-card-body size-full overflow-hidden rounded-(--radius-group) text-start focus-visible:ring-2 focus-visible:ring-ring/70",
+					!gallery && "artifact-card__compact",
 					selection?.disabledReason && "cursor-not-allowed",
 				)}
 				onClick={selection ? toggle : onPreview}
+				aria-describedby={gallery ? formatId : undefined}
 				title={selection?.disabledReason ?? [projectName, row.sessionTitle, row.path].filter(Boolean).join(" · ")}
 				{...(selection ? { tabIndex: -1, "aria-hidden": true } : {})}
 			>
-				<span aria-hidden="true" className={gallery ? "artifact-gallery-tile__stage" : "relative block aspect-[16/9] rounded-xl bg-(--segmented)"} />
-				<span className={gallery ? "artifact-gallery-tile__caption" : "block space-y-2 px-2 py-3"}>
-					<span className={cn("flex min-w-0 items-start gap-2 font-medium text-foreground", gallery ? "artifact-gallery-tile__title" : "text-control leading-5")}>
+				{gallery ? (
+					<span aria-hidden="true" className="illustrated-card-stage illustrated-card-artwork artifact-gallery-tile__stage">
+						<FolderIllustration icon={FormatIcon} />
+						<span className="artifact-gallery-tile__format" id={formatId}>{format}</span>
+					</span>
+				) : <span aria-hidden="true" className="illustrated-card-stage aspect-[16/9]" />}
+				<span className="illustrated-card-copy w-full">
+					<span className="illustrated-card-title min-w-0">
 						<span className={cn("min-w-0 flex-1", gallery ? "line-clamp-2 [overflow-wrap:anywhere]" : "truncate")}>{row.name}</span>
 						{pinned ? <Pin role="img" aria-label={t("artifacts.pinned")} className="size-icon-xs shrink-0 text-muted-foreground" /> : null}
+						{gallery && !selection ? <ChevronRight aria-hidden="true" className="illustrated-card-chevron size-icon-sm shrink-0 rtl:rotate-180" /> : null}
 					</span>
 					{projectName ? (
 						<span className="flex min-w-0 items-center gap-1.5 text-caption leading-4 text-muted-foreground">
@@ -99,14 +109,7 @@ export function ArtifactGalleryCard({ row, context, projectName, pinned, onPrevi
 						<time dateTime={row.updatedAt} className="shrink-0 tabular-nums">{updated}</time>
 					</span>
 				</span>
-				{gallery && !selection ? <span aria-hidden="true" className="artifact-gallery-tile__open"><ArrowRight className="size-icon-sm rtl:rotate-180" /></span> : null}
 			</Pressable>
-			{gallery && format ? (
-				<span aria-hidden="true" className={cn("artifact-gallery-tile__format", selection && "artifact-gallery-tile__format--selecting")}>
-					<FormatIcon className="size-icon-xs shrink-0" />
-					{format}
-				</span>
-			) : null}
 			{selection ? <span id={descriptionId} className="sr-only">{selection.description}</span> : null}
 			{selection ? (
 				<Checkbox
@@ -119,7 +122,7 @@ export function ArtifactGalleryCard({ row, context, projectName, pinned, onPrevi
 					title={selection.disabledReason}
 				/>
 			) : null}
-			{actions ? <div className={cn("absolute z-2 flex items-center gap-1", gallery ? "end-3 top-2.5" : "end-4 top-3")}>{actions}</div> : null}
+			{actions ? <div className={cn("absolute z-2 flex items-center gap-1", gallery ? "end-4 top-4" : "end-4 top-3")}>{actions}</div> : null}
 		</li>
 	);
 }
