@@ -11,6 +11,7 @@ import { CloudHarnessContent } from "./harness/CloudHarnessContent";
 import { LocalHarnessContent } from "./harness/LocalHarnessContent";
 import { SettingsOptionMenu } from "./SettingsOptionMenu";
 import { SettingsSection } from "./SettingsSection";
+import "./agent-settings.css";
 
 export type HarnessView = "local" | "cloud";
 
@@ -48,8 +49,8 @@ export function HarnessSettingsSection({
 		title={t("settings.harness")}
 		titleHidden={titleHidden}
 		sectionId="harness"
-		toolbar={showToolbar ? (<div className="flex shrink-0 items-center gap-2 pb-3">
-			<label data-field="search" className="search-field min-w-0 flex-1 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--color-settings-accent)">
+		toolbar={showToolbar ? (<div className="agent-settings-toolbar">
+			<label data-field="search" className="search-field focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--color-settings-accent)">
 				<Search aria-hidden="true" className="size-4 shrink-0 text-settings-muted" />
 				<span className="sr-only">{t("settings.harness.search")}</span>
 				<input aria-label={t("settings.harness.search")} className="min-w-0 flex-1 bg-transparent text-sm text-settings-label outline-none placeholder:text-settings-muted" placeholder={t("settings.harness.searchPlaceholder")} value={search} onChange={(event) => setSearch(event.target.value)} />

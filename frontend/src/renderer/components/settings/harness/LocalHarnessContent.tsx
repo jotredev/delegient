@@ -51,6 +51,7 @@ import { ConfirmDialog } from "../../ConfirmDialog";
 import { Button } from "../../ui/button";
 import { Pressable } from "../../ui/pressable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "../../ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import { describeHarness, supportsUpdate, type AgentAuthState, type AgentOperation, type HarnessDetails, type OperationAttempt } from "./describe-harness";
 import { HarnessAccountTab } from "./HarnessAccountTab";
 import { cloudNeedsAttention, type HarnessCloudState } from "./HarnessCloudLine";
@@ -59,7 +60,7 @@ import { HarnessSavedKeys } from "./HarnessSavedKeys";
 import { closeAuthTerminal, type AuthTerminalWorkflow } from "./HarnessAuthTerminalPanel";
 import { diagnosticsText, healthText, machineText } from "./harness-diagnostics";
 import { HarnessHealthTab } from "./HarnessHealthTab";
-import { FOCUS_HIGHLIGHT_MS, HarnessStatusDot, useWideLayout, type HarnessDetailTab } from "./harness-ui";
+import { FOCUS_HIGHLIGHT_MS, useWideLayout, type HarnessDetailTab } from "./harness-ui";
 import { HarnessModelsPanel, MULTI_PROVIDER_HARNESSES } from "./HarnessModelsPanel";
 import { HarnessSessionsDialog } from "./HarnessSessionsDialog";
 import { IMPORTABLE_AGENTS } from "../../../lib/session-import-agents";
@@ -971,47 +972,52 @@ export function LocalHarnessContent({ focusAgentId, hostId, search, onDetailChan
 				</div>
 			) : null}
 
-			<div ref={layoutRef} data-harness-detail="" className={cn("relative flex w-full min-w-0 max-w-full min-h-0 flex-1 flex-col overflow-hidden", split && "grid-rows-[minmax(0,1fr)]", split && "grid grid-cols-[minmax(14rem,16rem)_minmax(0,1fr)] items-stretch gap-3 overflow-clip")}>
+			<div ref={layoutRef} data-harness-detail="" data-harness-split={split ? "" : undefined} className={cn("relative flex w-full min-w-0 max-w-full min-h-0 flex-1 flex-col overflow-hidden", split && "grid grid-cols-[minmax(15rem,var(--agent-settings-list-width))_minmax(0,1fr)] grid-rows-[minmax(0,1fr)] items-stretch gap-4 overflow-clip")}>
 				{split || !selectedDetails ? (
-					<div className={cn("flex w-full flex-col", split
-						? "relative h-full min-h-0 max-h-full harness-list-scrollbar overflow-y-auto overscroll-contain list-surface"
-						: "relative min-h-0 flex-1 harness-list-scrollbar overflow-y-auto overscroll-contain list-surface")}>
+					<div className={cn("agent-settings-list list-surface relative min-h-0 w-full flex-1 overflow-y-auto overscroll-contain", split && "h-full max-h-full")}>
 						{rows.map((agentId) => {
 							const details = describe(agentId);
 							const cloudSide = cloudState(agentId);
 							const localUpdate = details.isInstalled && details.updateAvailable;
-							const cloudUpdate = Boolean(cloudSide?.details?.actionable);
+							const cloudUpdate = cloudSide?.details?.actionable ? cloudSide.details : undefined;
+							const updateLabel = localUpdate && cloudUpdate
+								? hostId ? t("settings.harness.cloud.updatesAvailableBoth", { host: labelForHost(hostId) ?? hostId }) : t("settings.harness.cloud.updatesAvailableBothLocal")
+								: localUpdate ? t("settings.harness.versionAvailable", { version: versionLabel(details.advisory!.latestVersion!) })
+								: cloudUpdate ? t("settings.harness.cloud.versionAvailable", { version: versionLabel(cloudUpdate.latestVersion!) }) : undefined;
 							const selected = split && selectedAgentId === agentId;
 							const statusId = `harness-list-status-${agentId}`;
+							const authPhase = details.rowAuthWorkflow?.phase;
+							const authActive = details.authBusy && (!authPhase || authPhase === "running" || authPhase === "verifying" || authPhase === "closing");
+							const activity = details.busy || authActive || cloudSide?.pending;
+							const statusLabel = cloudSide?.pending && !details.busy && !details.authBusy
+								? t("settings.harness.updating")
+								: details.statusLabel;
 							return <Pressable key={agentId}
 								aria-label={t("settings.harness.openDetails", { agent: agentLabel(agentId) })}
-								// The status mark is visual only; its words reach screen readers here.
 								aria-describedby={statusId}
 								aria-current={selected ? "true" : undefined}
-								className={cn(
-									"list-row w-full shrink-0",
-									selected ? "bg-(--list-row-active) font-medium" : "hover:bg-(--list-row-hover)",
-								)}
+								className="agent-settings-list-row"
 								data-agent={agentId}
 								onClick={() => openDetail(agentId)}
 							>
-								{/* sr-only is absolutely positioned: the list is `relative` so these stay inside its scroll box instead of stretching the app shell. */}
-								<span id={statusId} className="sr-only">{details.statusLabel}</span>
-								{/* Not-installed harnesses stay in place but recede. */}
-								<AgentAvatar className={cn("shrink-0", split ? "size-5" : "size-6", !details.isInstalled && "opacity-45 grayscale")} decorative provider={agentId} />
-								<span className={cn("min-w-0 flex-1 truncate text-sm", details.isInstalled || selected ? "text-settings-label" : "text-settings-muted")}>{agentLabel(agentId)}</span>
-								{/* One status slot: progress replaces the update icon while an install, update or login runs. */}
-								{/* AO Cloud's side shares it: one mark per harness, whichever places it covers. */}
-								{details.busy || cloudSide?.pending ? <span role="status" className="flex size-4 shrink-0 items-center justify-center"><LoaderCircle className="size-4 animate-spin text-settings-muted" aria-hidden="true" /><span className="sr-only">{details.busy ? details.progressLabel : t("settings.harness.updating")}</span></span>
-									: details.authBusy ? <LoaderCircle className="size-4 shrink-0 animate-spin text-settings-muted" aria-hidden="true" />
-									: localUpdate || cloudUpdate ? <CircleArrowUp
-										className="size-4 shrink-0 text-settings-muted"
-										aria-label={localUpdate && cloudUpdate ? (hostId ? t("settings.harness.cloud.updatesAvailableBoth", { host: labelForHost(hostId) ?? hostId }) : t("settings.harness.cloud.updatesAvailableBothLocal"))
-											: localUpdate ? t("settings.harness.versionAvailable", { version: versionLabel(details.advisory!.latestVersion!) })
-											: t("settings.harness.cloud.versionAvailable", { version: versionLabel(cloudSide!.details!.latestVersion!) })}
-										role="img"
-									/>
-									: details.listTone === "error" || cloudNeedsAttention(cloudSide) ? <HarnessStatusDot tone="error" /> : null}
+								<span className="agent-settings-avatar">
+									<AgentAvatar className={cn("size-5", !details.isInstalled && !selected && "opacity-70")} decorative provider={agentId} />
+								</span>
+								<span className="agent-settings-list-description">
+									<span className="agent-settings-agent-name">{agentLabel(agentId)}</span>
+									<span className="agent-settings-state" data-tone={activity ? "off" : details.listTone} role={activity ? "status" : undefined}>
+										{activity ? <LoaderCircle className="size-3 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : null}
+										<span id={statusId} className="agent-settings-state-label" title={statusLabel}>{statusLabel}</span>
+									</span>
+								</span>
+								{!activity && updateLabel ? <Tooltip>
+									<TooltipTrigger asChild>
+										<span className="shrink-0 text-settings-muted" role="img" aria-label={updateLabel}>
+											<CircleArrowUp className="size-4" aria-hidden="true" />
+										</span>
+									</TooltipTrigger>
+									<TooltipContent>{updateLabel}</TooltipContent>
+								</Tooltip> : !activity && cloudNeedsAttention(cloudSide) ? <span className="size-1.5 shrink-0 rounded-full bg-error" aria-hidden="true" /> : null}
 								{split ? null : <ChevronRight className="size-4 shrink-0 text-settings-muted" aria-hidden="true" />}
 							</Pressable>;
 						})}
@@ -1020,7 +1026,7 @@ export function LocalHarnessContent({ focusAgentId, hostId, search, onDetailChan
 				) : null}
 				{selectedDetails ? (
 					<div
-						className={cn("flex w-full min-w-0 flex-col gap-4", detailsOpen && "min-h-0 flex-1 overflow-hidden", split && "p-5")}
+						className={cn("agent-settings-detail flex w-full min-w-0 flex-col gap-4", detailsOpen && "min-h-0 flex-1 overflow-hidden", split && "px-2")}
 						data-agent={selectedDetails.agentId}
 						data-focus-highlighted={highlightedAgentId === selectedDetails.agentId ? "" : undefined}
 						ref={detailRef}
@@ -1033,9 +1039,10 @@ export function LocalHarnessContent({ focusAgentId, hostId, search, onDetailChan
 						<div
 							className={cn("-mx-2 flex shrink-0 items-center gap-3 rounded-lg px-2 py-1 transition-[background-color,box-shadow] duration-200", highlightedAgentId === selectedDetails.agentId && "bg-accent-weak ring-2 ring-inset ring-accent")}
 						>
-							<AgentAvatar className="size-7 shrink-0" decorative provider={selectedDetails.agentId} />
-							{/* Pane title: one step above row labels (15px), below the page heading. */}
-							<span className="min-w-0 flex-1 text-subtitle font-semibold leading-6 text-settings-label" id={`harness-agent-${selectedDetails.agentId}`}>{agentLabel(selectedDetails.agentId)}</span>
+							<span className="agent-settings-avatar agent-settings-avatar--detail">
+								<AgentAvatar className="size-6" decorative provider={selectedDetails.agentId} />
+							</span>
+							<h2 className="min-w-0 flex-1 text-heading-sm font-medium leading-6 text-settings-label" id={`harness-agent-${selectedDetails.agentId}`}>{agentLabel(selectedDetails.agentId)}</h2>
 						</div>
 						<Tabs className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden" value={detailTab === "import" && !importable ? "account" : detailTab} onValueChange={(value) => { if (value !== "account") closeUILogin(); setDetailTab(value as HarnessDetailTab); }}>
 							<TabsList className="shrink-0 self-start" aria-label={t("settings.harness.detailTabs", { agent: agentLabel(selectedDetails.agentId) })}>
