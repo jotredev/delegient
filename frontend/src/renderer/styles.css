@@ -4847,6 +4847,68 @@ html[data-window-translucent="true"] :is(.queue-dock, .queue-dock-toggle, .queue
 	}
 }
 
+.files-view-tab[aria-selected="true"] {
+	background-color: var(--segmented-active);
+	color: var(--foreground);
+	font-weight: 500;
+}
+
+.files-view-tab__label {
+	display: none;
+}
+
+@container files-header (min-width: 21rem) {
+	.files-view-tabs .files-view-tab {
+		width: auto;
+		padding-inline: var(--space-2);
+		gap: var(--space-1_5);
+	}
+
+	.files-view-tab__label {
+		display: block;
+	}
+}
+
+@container files-header (max-width: 32rem) {
+	.files-toolbar:has(.files-view-tabs) {
+		flex-wrap: wrap;
+		row-gap: var(--space-2);
+	}
+
+	.files-toolbar:has(.files-view-tabs) > .files-toolbar__controls {
+		flex-basis: 100%;
+	}
+}
+
+@media (min-width: 850px) {
+	.files-popout-titlebar__end .files-view-tab {
+		width: auto;
+		padding-inline: var(--space-2);
+		gap: var(--space-1_5);
+	}
+
+	.files-popout-titlebar__end .files-view-tab__label {
+		display: block;
+	}
+}
+
+.workspace-review-file-header {
+	border-start-start-radius: var(--radius-control);
+	border-start-end-radius: var(--radius-control);
+	background-color: var(--group);
+}
+
+.workspace-review-file-header:hover,
+.workspace-review-file-header:focus-within {
+	background-color: var(--flyout-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.workspace-review-file-header {
+		transition: background-color 160ms var(--ease-out);
+	}
+}
+
 /* Files tab: center the filter in the space between the tabs and the pinned
    actions. Intrinsic side tracks let it adjust when the review tab appears.
    It still widens on focus and takes its own row in narrow panels (below). */
@@ -7284,7 +7346,8 @@ body.is-pane-dragging webview {
 
 /* On the floating top bar a tab is a pill: round the ghost to match and
    drop the trailing gap and separator, which sit outside the measured box. */
-.pane-drag-ghost.center-panel-shell--tab-pills {
+.pane-drag-ghost.center-panel-shell--tab-pills,
+.pane-drag-ghost:has(> [data-pane-drag-chip]) {
 	border-radius: var(--radius-topbar-control);
 }
 
@@ -7367,17 +7430,34 @@ body.is-pane-dragging webview {
 /* The pane title and its content form one surface around the resize gutter. */
 .pane-split-header {
 	z-index: 5;
-	cursor: grab;
-	touch-action: none;
 	border-radius: var(--radius-panel) var(--radius-panel) 0 0;
 	background-color: var(--card);
+}
+
+.pane-split-header[data-draggable] {
+	cursor: grab;
+	touch-action: none;
 }
 
 .pane-split-header[data-focused] [data-pane-drag-chip] {
 	background-color: var(--piece);
 }
 
-.pane-split-header:active {
+.pane-split-header [data-pane-drag-chip] {
+	border-radius: var(--radius-topbar-control);
+}
+
+.pane-split-header:not([data-focused]) [data-pane-drag-chip]:hover {
+	background-color: var(--list-row-hover);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+	.pane-split-header [data-pane-drag-chip] {
+		transition: background-color 150ms var(--ease-out), opacity var(--duration-fast) ease-out;
+	}
+}
+
+.pane-split-header[data-draggable]:active {
 	cursor: grabbing;
 }
 

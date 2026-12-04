@@ -25,6 +25,7 @@ import { type FileOpenOptions } from "../FileContentPane";
 import { EmptyMessage, PanelMessage, RetryButton, FileAnnotationComposer, FileAnnotationSendBar, LineFeedbackButtonControl, cancelFileAnnotations, fileAnnotationKey, type FileAnnotationModel } from "../WorkspaceDiffView";
 import { VscodeGoToFileIcon } from "../icons/VscodeGoToFileIcon";
 import { WorkspaceEntryIcon } from "../WorkspaceEntryIcon";
+import { ChangeCounts } from "../ChangedFilesList";
 import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../ui/dropdown-menu";
@@ -46,7 +47,7 @@ const MAX_PARSED_GROUPS = 24;
 const FILE_HEADER_HEIGHT_PX = 36;
 // Keeps an item's version (a 32-bit content hash, two flag bits, then this) a safe integer.
 const ANNOTATION_REVISION_SPAN = 65_536;
-const REVIEW_CODE_VIEW_LAYOUT = { gap: 4, paddingBottom: 8, paddingTop: 0 };
+const REVIEW_CODE_VIEW_LAYOUT = { gap: 10, paddingBottom: 8, paddingTop: 4 };
 const REVIEW_CODE_VIEW_METRICS = { diffHeaderHeight: FILE_HEADER_HEIGHT_PX };
 const REVIEW_CODE_VIEW_THEME = { dark: "github-dark", light: "github-light" } as const;
 // Files whose patch proves they end at the last hunk get their full contents up
@@ -632,7 +633,7 @@ export function WorkspaceReviewPane({
 				const isViewed = viewed.has(file.path);
 				return (
 					<div className="bg-background" key={file.path} ref={(node) => { if (node) fallbackRows.current.set(file.path, node); else fallbackRows.current.delete(file.path); }}>
-						<div data-selection-toolbar-header="" className="group/file-header flex h-9 min-w-0 items-center gap-2 pl-4 pr-1.5 hover:bg-interactive-hover/40">
+						<div data-selection-toolbar-header="" className="workspace-review-file-header group/file-header flex h-9 min-w-0 items-center gap-2 ps-3 pe-1.5">
 							<Pressable
 								aria-expanded={!collapsed}
 								aria-label={t(collapsed ? "files.expandFile" : "files.collapseFile", { file: file.path })}
@@ -641,7 +642,7 @@ export function WorkspaceReviewPane({
 							>
 								<ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground", !collapsed && "rotate-90")} />
 								<WorkspaceEntryIcon className="size-icon-xl" kind="file" name={file.path.split("/").pop() ?? file.path} />
-								<span className="truncate" title={file.path}>{file.path}</span>
+								<span className="truncate font-medium" title={file.path}>{file.path}</span>
 								<span className={cn("shrink-0 text-xs font-semibold", statusTone[file.status])}>{statusLabel[file.status]}</span>
 							</Pressable>
 							{onOpenFile ? (
@@ -720,7 +721,7 @@ export function WorkspaceReviewPane({
 					title={allFiles.length === 0 ? emptyMessage : t("files.noFilterMatches")}
 				/>
 			) : null}
-			<div className={cn("min-h-0 overflow-hidden", files.length > 0 && "flex-1")}>
+			<div className={cn("min-h-0 overflow-hidden px-2", files.length > 0 && "flex-1")}>
 				{items.length > 0 || fallbackFiles.length > 0 ? (
 					<CodeView<"feedback">
 						key={`${pageKey}:${pageIndex}`}
@@ -764,6 +765,7 @@ export function WorkspaceReviewPane({
 							<LineFeedbackButtonControl
 								gutter
 								label={t("files.addFeedback")}
+								tooltip={t("files.commentOnLine")}
 								onClick={() => {
 									const line = getHoveredLine();
 									if (!line) return;
@@ -788,37 +790,34 @@ export function WorkspaceReviewPane({
 										    name + stats on the left, every action grouped on the right
 										    with "viewed" pinned to the far edge. */}
 										<PopoverAnchor asChild>
-											<div data-selection-toolbar-header="" className="group/file-header flex h-9 min-w-0 cursor-pointer items-center gap-2 pl-4 pr-1.5 hover:bg-interactive-hover/40" onClick={() => toggleCollapsed(file)}>
+											<div data-selection-toolbar-header="" className="workspace-review-file-header group/file-header flex h-9 min-w-0 cursor-pointer items-center gap-2 ps-3 pe-1.5" onClick={() => toggleCollapsed(file)}>
 												<ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 text-muted-foreground transition-transform duration-150 group-hover/file-header:text-foreground", !isCollapsed && "rotate-90")} />
 												<WorkspaceEntryIcon className="size-icon-xl" kind="file" name={file.path.split("/").pop() ?? file.path} />
 												<div className="flex min-w-0 shrink items-baseline gap-3">
 													<Pressable
 														aria-expanded={!isCollapsed}
 														aria-label={isCollapsed ? t("files.expandFile", { file: file.path }) : t("files.collapseFile", { file: file.path })}
-														className="flex min-w-0 shrink items-baseline text-[length:var(--font-size-base)] focus-visible:underline"
+														className="flex min-w-0 shrink items-baseline gap-1.5 text-[length:var(--font-size-base)] focus-visible:underline"
 														title={file.path}
 													>
-														{file.path.includes("/") ? <span className="min-w-0 truncate text-muted-foreground">{file.path.slice(0, file.path.lastIndexOf("/") + 1)}</span> : null}
-														<span className="max-w-full shrink-0 truncate text-foreground">{file.path.slice(file.path.lastIndexOf("/") + 1)}</span>
+														<span className="min-w-0 truncate font-medium text-foreground">{file.path.slice(file.path.lastIndexOf("/") + 1)}</span>
+														{file.path.includes("/") ? <span className="min-w-0 shrink-[4] truncate text-caption text-muted-foreground @max-[28rem]/review:hidden">{file.path.slice(0, file.path.lastIndexOf("/") + 1)}</span> : null}
 													</Pressable>
 													<span className="flex shrink-0 items-baseline gap-2.5 text-xs tabular-nums">
 														<span className={cn("font-semibold", statusTone[file.status])}>{statusLabel[file.status]}</span>
-														<span className="flex items-baseline gap-1.5 @max-[25rem]/review:hidden">
-															<span className="text-success">+{file.additions}</span>
-															<span className="text-error">−{file.deletions}</span>
-														</span>
+														<ChangeCounts additions={file.additions ?? 0} deletions={file.deletions ?? 0} className="@max-[25rem]/review:hidden" />
 													</span>
 												</div>
 												{/* Same 4px gap as the inspector tab buttons. In a narrow pane the
 												    secondary actions fold into one ⋮ menu (like the browser's
 												    controls) and the extra lead-in goes, so the file name keeps its
 												    room; the row's own gap still separates it from the stats. */}
-												<div className="ml-auto flex shrink-0 items-center gap-1 pl-2 @max-[25rem]/review:pl-0" onClick={(event) => event.stopPropagation()}>
+												<div className="ml-auto flex shrink-0 items-center gap-1 pl-2 @max-[28rem]/review:pl-0" onClick={(event) => event.stopPropagation()}>
 													<div className="flex items-center gap-1">
-              {onOpenFile && target.source?.kind === "snapshot" ? <HeaderActionTooltip label={t("files.readOnlySnapshot")}><span className="@max-[25rem]/review:hidden" tabIndex={0}><Button aria-label={t("files.editFile")} disabled size="icon-xs" type="button" variant="quiet"><Pencil aria-hidden="true" className="size-icon-sm"/></Button></span></HeaderActionTooltip> : null}
+              {onOpenFile && target.source?.kind === "snapshot" ? <HeaderActionTooltip label={t("files.readOnlySnapshot")}><span className="@max-[28rem]/review:hidden" tabIndex={0}><Button aria-label={t("files.editFile")} disabled size="icon-xs" type="button" variant="quiet"><Pencil aria-hidden="true" className="size-icon-sm"/></Button></span></HeaderActionTooltip> : null}
 														{onOpenFile && !target.source && file.editable && file.fileFingerprint ? (
 															<HeaderActionTooltip label={t("files.editFile")}>
-																<Button aria-label={t("files.editFile")} className="@max-[25rem]/review:hidden" onClick={() => onOpenFile(file.path, { editing: true, mode: "file", scope })} size="icon-xs" type="button" variant="quiet"><Pencil aria-hidden="true" className="size-icon-sm" /></Button>
+																<Button aria-label={t("files.editFile")} className="@max-[28rem]/review:hidden" onClick={() => onOpenFile(file.path, { editing: true, mode: "file", scope })} size="icon-xs" type="button" variant="quiet"><Pencil aria-hidden="true" className="size-icon-sm" /></Button>
 															</HeaderActionTooltip>
 														) : null}
 														{onOpenFile ? (
@@ -832,13 +831,13 @@ export function WorkspaceReviewPane({
 															</HeaderActionTooltip>
 														) : null}
 														<HeaderActionTooltip label={t("files.addFeedback")}>
-															<Button aria-label={t("files.addFeedback")} aria-pressed={fileAnnotationActive} className="@max-[25rem]/review:hidden" onClick={() => annotation.begin({ path: file.path, previousPath: file.previousPath, side: "file", scope, surface: "review", workspaceVersion, fileFingerprint: file.fileFingerprint })} size="icon-xs" type="button" variant="quiet"><MessageSquarePlus aria-hidden="true" className="size-icon-sm" /></Button>
+															<Button aria-label={t("files.addFeedback")} aria-pressed={fileAnnotationActive} className="@max-[28rem]/review:hidden" onClick={() => annotation.begin({ path: file.path, previousPath: file.previousPath, side: "file", scope, surface: "review", workspaceVersion, fileFingerprint: file.fileFingerprint })} size="icon-xs" type="button" variant="quiet"><MessageSquarePlus aria-hidden="true" className="size-icon-sm" /></Button>
 														</HeaderActionTooltip>
 													</div>
 													<DropdownMenu>
 														<HeaderActionTooltip label={t("files.moreFileActions")}>
 															<DropdownMenuTrigger asChild>
-																<Button aria-label={t("files.moreFileActions")} className="hidden @max-[25rem]/review:inline-flex" size="icon-xs" type="button" variant="quiet"><MoreVertical aria-hidden="true" className="size-icon-sm" /></Button>
+																<Button aria-label={t("files.moreFileActions")} className="hidden @max-[28rem]/review:inline-flex" size="icon-xs" type="button" variant="quiet"><MoreVertical aria-hidden="true" className="size-icon-sm" /></Button>
 															</DropdownMenuTrigger>
 														</HeaderActionTooltip>
 														<DropdownMenuContent

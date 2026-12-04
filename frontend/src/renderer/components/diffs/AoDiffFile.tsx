@@ -225,6 +225,7 @@ export function AoDiffFile({
 					<LineFeedbackButtonControl
 						gutter
 						label={t("files.addFeedback")}
+						tooltip={t("files.commentOnLine")}
 						onClick={() => {
 							const line = getHoveredLine();
 							if (line) beginLineAnnotation(line.side, line.lineNumber);

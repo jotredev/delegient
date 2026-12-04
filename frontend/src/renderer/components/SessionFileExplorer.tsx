@@ -270,10 +270,10 @@ function SessionFileExplorerContent({
 
 	const filterField = (
 		<label className={cn("relative min-w-0", filesTopbarHost ? "block w-full" : "w-64 shrink")}>
-			<Search className="pointer-events-none absolute left-2.5 top-1/2 size-icon-sm -translate-y-1/2 text-passive" />
+			<Search aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 size-icon-sm -translate-y-1/2 text-passive" />
 			<Input
 				aria-label={t("files.explorer.filter")}
-				className="inspector-field-input pl-8"
+				className="inspector-field-input ps-8"
 				onChange={(event) => {setFilter(event.target.value);filtersBySource.current.set(filterKey,event.target.value);}}
 				placeholder={t("files.explorer.filterPlaceholder")}
 				value={filter}
@@ -390,18 +390,20 @@ function SessionFileExplorerContent({
 		<>
 			{viewMenu}
 			{hasViewTabs ? (
-				<div aria-label={t("files.viewMode")} className="flex shrink-0 items-center gap-1" role="tablist">
+				<div aria-label={t("files.viewMode")} className="files-view-tabs flex shrink-0 items-center gap-0.5 rounded-(--radius-control) bg-segmented p-0.5" role="tablist">
 					<Tooltip>
 						<TooltipTrigger asChild>
 							<Button
 								aria-label={t("files.reviewChanges")}
 								aria-selected={showChanges} data-active={showChanges} role="tab"
+								className="files-view-tab"
 								onClick={() => handleViewChange(true)}
 								size="icon-sm"
 								type="button"
 								variant="quiet"
 							>
 								<GitCompareArrows aria-hidden="true" className="size-icon-base" />
+								<span aria-hidden="true" className="files-view-tab__label">{t("files.reviewChanges")}</span>
 							</Button>
 						</TooltipTrigger>
 						<TooltipContent side="bottom">{t("files.reviewChanges")}</TooltipContent>
@@ -411,12 +413,14 @@ function SessionFileExplorerContent({
 							<Button
 								aria-label={allFilesTabLabel}
 								aria-selected={!showChanges} data-active={!showChanges} role="tab"
+								className="files-view-tab"
 								onClick={() => (!showChanges && splitView ? setTreeOpen((open) => !open) : handleViewChange(false))}
 								size="icon-sm"
 								type="button"
 								variant="quiet"
 							>
 								<Folders aria-hidden="true" className="size-icon-base" />
+								<span aria-hidden="true" className="files-view-tab__label">{t("files.allFiles")}</span>
 							</Button>
 						</TooltipTrigger>
 						<TooltipContent side="bottom">{allFilesTabLabel}</TooltipContent>
@@ -460,16 +464,16 @@ function SessionFileExplorerContent({
 				: filesTopbarHost && maximizeButton ? createPortal(<div className="ml-auto flex shrink-0 items-center pr-2">{maximizeButton}</div>, filesTopbarHost)
 				: null}
 			{headerInFrame ? (
-				/* The header is a size container so the pickers can drop their icons
-				   and stats as it narrows. Its trailing controls sit 4px from the right
-				   edge with 4px gaps, like the pinned top-bar buttons above them. */
-				<header className="@container/files-header flex shrink-0 items-center gap-1 pb-3 pl-3 pr-1 pt-2">
-					{pickers}
-					{filesTopbarHost ? null : <span aria-hidden="true" className="flex-1" />}
-					{filesTopbarHost ? null : filterField}
-					<span aria-hidden="true" className="flex-1" />
-					{viewControls}
-					{filesActionsHost || filesTopbarHost ? null : maximizeButton}
+				<header className="@container/files-header shrink-0 px-2.5 pb-2 pt-1.5">
+					<div className="files-toolbar flex min-w-0 items-center gap-1">
+						{pickers}
+						{filesTopbarHost ? null : <span aria-hidden="true" className="flex-1" />}
+						{filesTopbarHost ? null : filterField}
+						<div className="files-toolbar__controls ms-auto flex shrink-0 items-center justify-end gap-1">
+							{viewControls}
+							{filesActionsHost || filesTopbarHost ? null : maximizeButton}
+						</div>
+					</div>
 				</header>
 			) : null}
 			{/* The branch already shows in its picker; this row only appears to

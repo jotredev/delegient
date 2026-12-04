@@ -225,12 +225,16 @@ describe("ReviewDiffBody", () => {
 		expect(screen.queryByRole("menuitem", { name: "Explain" })).not.toBeInTheDocument();
 	});
 
-	it("focuses the feedback textarea when an inline composer opens", async () => {
+	it.each([
+		{ side: "new", location: "new line 12" },
+		{ side: "file", location: "line 12" },
+	] as const)("focuses the textarea and shows $location when an inline composer opens", async ({ side, location }) => {
 		const model = noopAnnotation();
-		model.targets = [{ path: "src/App.tsx", side: "new", line: 12, surface: "focused" }];
+		model.targets = [{ path: "src/App.tsx", side, line: 12, surface: "focused" }];
 		render(<FileAnnotationComposer annotation={model} target={model.targets[0]} />);
 
 		const textarea = screen.getByRole("textbox", { name: /Feedback for src\/App\.tsx/ });
+		expect(screen.getByText(`src/App.tsx · ${location}`)).toBeVisible();
 		await waitFor(() => expect(textarea).toHaveFocus());
 	});
 
@@ -266,6 +270,8 @@ describe("ReviewDiffBody", () => {
 
 		const textarea = screen.getByRole("textbox", { name: /Feedback for src\/App\.tsx/ });
 		const send = screen.getByRole("button", { name: "Send feedback" });
+		expect(screen.getByText("src/App.tsx · whole file")).toBeVisible();
+		expect(send).toHaveTextContent("Send feedback");
 		expect(send).toBeDisabled();
 		expect(send.parentElement).toContainElement(screen.getByRole("button", { name: "Cancel" }));
 		expect(textarea.compareDocumentPosition(send) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();

@@ -59,11 +59,11 @@
 	}
 
 	.project-source-tile:not(:disabled):hover [data-source="clone"] .folder-illustration-document {
-		transform: translateY(0.25rem);
+		transform: translate(-0.25rem, -0.875rem) rotate(-7deg);
 	}
 
 	.project-source-tile:not(:disabled):hover .folder-illustration-badge {
-		transform: translate(0.125rem, 0.5rem);
+		transform: translate(0.25rem, -0.3125rem);
 	}
 
 	.project-source-tile:not(:disabled):hover [data-source="workspace"] .folder-illustration-document {

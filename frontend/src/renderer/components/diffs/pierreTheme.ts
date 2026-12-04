@@ -36,9 +36,9 @@ export const DELEGIENT_PIERRE_SURFACE_CSS = `
 	--diffs-annotation-bg: var(--diffs-bg);
 }
 
-/* The gutter + (AO's line feedback button) sits in the line-number column's
+/* The line comment button sits in the line-number column's
    leading space, clear of both the code and the digits, so a drag that starts
-   at the beginning of a line selects its text instead of pressing the +. */
+   at the beginning of a line can select its text. */
 [data-column-number][data-column-number][data-column-number],
 [data-gutter-buffer][data-gutter-buffer][data-gutter-buffer] {
 	padding-left: calc(1lh + 6px);

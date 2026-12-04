@@ -3342,6 +3342,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 							{shownGroup && shownLayout
 								? [...shownLayout.leaves.entries()].map(([key, box]) => (
 									<SplitPaneHeader
+										canDrag={splitPanes}
 										closable={key !== SESSION_TAB_KEY && !key.startsWith("reviewer")}
 										focused={key === selectedTabKey}
 										key={`header:${key}`}
