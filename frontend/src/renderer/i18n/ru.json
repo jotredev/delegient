@@ -2030,6 +2030,8 @@
 	"settings.cliLink.linked": "Создавайте сессии Delegient и управляйте ими из терминала с помощью команды delegient. Она обновляется вместе с приложением.",
 	"settings.cliLink.foreign": "Эта команда не является ссылкой Delegient, поэтому она не изменена.",
 	"settings.remoteHosts": "Удалённые хосты",
+	"settings.general.workspace": "Рабочая область",
+	"settings.general.terminal": "Терминал",
 	"settings.navigation": "Навигация",
 	"settings.navigationGestures": "Жесты навигации",
 	"settings.navigationGesturesHint": "Проводите двумя пальцами по горизонтали, чтобы переходить назад или вперёд.",

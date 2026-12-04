@@ -2034,6 +2034,8 @@
 	"settings.cliLink.linked": "Créez et gérez vos sessions Delegient depuis le terminal avec la commande delegient. Elle se met à jour avec l'application.",
 	"settings.cliLink.foreign": "This command is not a Delegient link, so it was left unchanged.",
 	"settings.remoteHosts": "Hôtes distants",
+	"settings.general.workspace": "Espace de travail",
+	"settings.general.terminal": "Terminal",
 	"settings.navigation": "Navigation",
 	"settings.navigationGestures": "Gestes de navigation",
 	"settings.navigationGesturesHint": "Balayez horizontalement avec deux doigts pour revenir en arrière ou avancer.",

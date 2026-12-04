@@ -2034,6 +2034,8 @@
 	"settings.cliLink.linked": "Crea y gestiona sesiones de Delegient desde tu terminal con el comando delegient. Se actualiza junto con la aplicación.",
 	"settings.cliLink.foreign": "This command is not a Delegient link, so it was left unchanged.",
 	"settings.remoteHosts": "Hosts remotos",
+	"settings.general.workspace": "Espacio de trabajo",
+	"settings.general.terminal": "Terminal",
 	"settings.navigation": "Navegación",
 	"settings.navigationGestures": "Gestos de navegación",
 	"settings.navigationGesturesHint": "Desliza horizontalmente con dos dedos para ir hacia atrás o hacia delante.",

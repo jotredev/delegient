@@ -1,4 +1,5 @@
 import { createContext, useContext, type ReactNode } from "react";
+import type { AppIcon } from "@/components/app-icons";
 import { cn } from "../../lib/utils";
 
 /**
@@ -34,6 +35,7 @@ function repeatsPageTitle(title: string, pageTitle: string | null) {
  */
 export function SettingsSection({
 	title,
+	icon: Icon,
 	sectionId,
 	titleHidden,
 	description,
@@ -45,6 +47,7 @@ export function SettingsSection({
 	children,
 }: {
 	title: string;
+	icon?: AppIcon;
 	sectionId?: string;
 	titleHidden?: boolean;
 	description?: ReactNode;
@@ -57,7 +60,12 @@ export function SettingsSection({
 }) {
 	const pageTitle = useContext(SettingsPageTitleContext);
 	const showTitle = !titleHidden && !repeatsPageTitle(title, pageTitle);
-	const heading = <h2 className="min-w-0 text-sm font-medium leading-5 text-foreground">{title}</h2>;
+	const heading = (
+		<h2 className={cn("min-w-0 text-sm font-medium leading-5 text-foreground", !action && !titleAction && "px-(--settings-row-inset)", Icon && "flex items-center gap-2")}>
+			{Icon ? <Icon aria-hidden="true" className="size-icon-sm shrink-0 text-settings-muted" /> : null}
+			{title}
+		</h2>
+	);
 	const body = (
 		<div
 			className={cn(
@@ -88,9 +96,7 @@ export function SettingsSection({
 					) : heading}
 					{action ? <div className="flex shrink-0 items-center">{action}</div> : null}
 				</div>
-			) : showTitle ? (
-				<h2 className="px-(--settings-row-inset) text-sm font-medium leading-5 text-foreground">{title}</h2>
-			) : null}
+			) : showTitle ? heading : null}
 			{showTitle && description ? (
 				<p className="-mt-2 px-(--settings-row-inset) text-pretty text-control leading-4 text-settings-muted">{description}</p>
 			) : null}

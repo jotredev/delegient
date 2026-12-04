@@ -1998,6 +1998,8 @@
 	"settings.cliLink.linked": "Erstelle und verwalte Delegient-Sitzungen im Terminal mit dem Befehl delegient. Er wird mit der App aktualisiert.",
 	"settings.cliLink.foreign": "This command is not a Delegient link, so it was left unchanged.",
 	"settings.remoteHosts": "Remote-Hosts",
+	"settings.general.workspace": "Arbeitsbereich",
+	"settings.general.terminal": "Terminal",
 	"settings.navigation": "Navigation",
 	"settings.navigationGestures": "Navigationsgesten",
 	"settings.navigationGesturesHint": "Mit zwei Fingern horizontal wischen, um zurück oder vorwärts zu navigieren.",

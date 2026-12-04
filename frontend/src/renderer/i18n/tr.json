@@ -2005,6 +2005,8 @@
 	"settings.cliLink.linked": "delegient komutuyla terminalinizden Delegient oturumları oluşturun ve yönetin. Komut, uygulamayla birlikte güncel kalır.",
 	"settings.cliLink.foreign": "Bu komut bir Delegient bağlantısı olmadığı için değiştirilmedi.",
 	"settings.remoteHosts": "Uzak ana makineler",
+	"settings.general.workspace": "Çalışma alanı",
+	"settings.general.terminal": "Terminal",
 	"settings.navigation": "Gezinme",
 	"settings.navigationGestures": "Gezinme hareketleri",
 	"settings.navigationGesturesHint": "Geri veya ileri gitmek için iki parmağınızla yatay kaydırın.",

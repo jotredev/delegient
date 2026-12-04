@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
+import { RadioGroup } from "radix-ui";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { ThemePreference } from "../../lib/theme";
@@ -13,7 +14,7 @@ import { CliShadowSettingsRow } from "./CliShadowSettingsRow";
 import { openChromeAgentsSettings } from "./BrowserChromeSection";
 import { Button } from "../ui/button";
 import { useAppZoom } from "../../hooks/useAppZoom";
-import { ArrowRight, Minus, Plus } from "@/components/app-icons";
+import { ArrowRight, Check, Columns2, MessageSquare, Minus, Monitor, Plus, Settings2, ShieldCheck, Terminal } from "@/components/app-icons";
 import { useTerminalShellStore } from "../../stores/terminal-shell-store";
 import { checkTerminalShellPath, useTerminalShells } from "../../hooks/useTerminalShells";
 import { DataRetentionSection } from "./DataRetentionSection";
@@ -35,6 +36,7 @@ import type { SessionMode } from "../../types/workspace";
 import type { TerminalShellKind } from "../../../shared/ui-locale";
 import { isMacPlatform, isWindowsPlatform } from "../../lib/platform";
 import type { TerminalClickMode } from "../../lib/terminal-mouse";
+import "./general-settings.css";
 
 /**
  * Default interface for new sessions. Daemon-owned so `delegient spawn` and mobile
@@ -395,9 +397,9 @@ export function GeneralSettingsSection({
 	] satisfies SettingsOption<ChatSendKeyMode>[];
 
 	const themeOptions = [
+		{ value: "system", label: t("settings.theme.system") },
 		{ value: "light", label: t("settings.theme.light") },
 		{ value: "dark", label: t("settings.theme.dark") },
-		{ value: "system", label: t("settings.theme.system") },
 	] satisfies SettingsOption<ThemePreference>[];
 
 	const languageOptions = [
@@ -414,16 +416,38 @@ export function GeneralSettingsSection({
 	] satisfies SettingsOption<AppLocale>[];
 
 	return (
-		<>
-			{/* Appearance */}
-			<SettingsSection title={t("settings.appearance")} titleHidden={titleHidden} grouped>
-				<SettingsRow label={t("settings.theme")}>
-					<SettingsOptionMenu
+		<div className="general-settings">
+			<SettingsSection title={t("settings.appearance")} icon={Monitor} titleHidden={titleHidden} grouped>
+				<SettingsRow label={t("settings.theme")} className="general-settings-theme-row">
+					<RadioGroup.Root
 						aria-label={t("settings.theme")}
+						className="general-theme-options"
+						orientation="horizontal"
 						value={themePreference}
-						options={themeOptions}
-						onChange={setThemePreference}
-					/>
+						onValueChange={(next) => {
+							const option = themeOptions.find(({ value }) => value === next);
+							if (option) setThemePreference(option.value);
+						}}
+					>
+						{themeOptions.map(({ value, label }) => (
+							<RadioGroup.Item key={value} value={value} className="general-theme-option">
+								<span aria-hidden="true" className="general-theme-preview" data-preview-theme={value}>
+									<span className="general-theme-preview-window">
+										<span className="general-theme-preview-sidebar" />
+										<span className="general-theme-preview-content" />
+									</span>
+								</span>
+								<span className="general-theme-caption">
+									{label}
+									<span aria-hidden="true" className="general-theme-choice">
+										<RadioGroup.Indicator>
+											<Check className="size-3" />
+										</RadioGroup.Indicator>
+									</span>
+								</span>
+							</RadioGroup.Item>
+						))}
+					</RadioGroup.Root>
 				</SettingsRow>
 				<InterfaceZoomRow />
 				{isMacPlatform() && <WindowTranslucencyRow />}
@@ -444,12 +468,13 @@ export function GeneralSettingsSection({
 						}}
 					/>
 				</SettingsRow>
-				<SettingsRow label={t("settings.renderMath")} description={t("settings.renderMathHint")}>
-					<Switch aria-label={t("settings.renderMath")} checked={renderMath} onCheckedChange={setRenderMath} />
-				</SettingsRow>
 			</SettingsSection>
 
-			<SettingsSection title={t("settings.navigation")} grouped>
+			<SettingsSection title={t("settings.general.workspace")} icon={Columns2} grouped>
+				<SettingsRow label={t("settings.showFileOpenMenu")} description={t("settings.showFileOpenMenuHint")}>
+					<Switch aria-label={t("settings.showFileOpenMenu")} checked={showFileOpenMenu} onCheckedChange={setShowFileOpenMenu} />
+				</SettingsRow>
+				{developerMode && <SplitPanesRow />}
 				<SettingsRow label={t("settings.navigationGestures")} description={t("settings.navigationGesturesHint")}>
 					<Switch
 						aria-label={t("settings.navigationGestures")}
@@ -457,26 +482,44 @@ export function GeneralSettingsSection({
 						onCheckedChange={setNavigationGestures}
 					/>
 				</SettingsRow>
+				<DefaultEditorRow />
 			</SettingsSection>
 
-			{/* Sessions */}
-			<SettingsSection title={t("settings.sessions")} grouped>
+			<SettingsSection title={t("settings.sessions")} icon={MessageSquare} grouped>
 				<SessionInterfaceRow />
-				<DefaultEditorRow />
-				<SettingsRow label={t("settings.showFileOpenMenu")} description={t("settings.showFileOpenMenuHint")}>
-					<Switch aria-label={t("settings.showFileOpenMenu")} checked={showFileOpenMenu} onCheckedChange={setShowFileOpenMenu} />
-				</SettingsRow>
 				<SettingsRow label={t("settings.chatSendKey.label")}>
 					<SettingsOptionMenu
 						aria-label={t("settings.chatSendKey.label")}
 						value={chatSendKeyMode}
 						options={chatSendKeyOptions}
 						onChange={setChatSendKeyMode}
+						triggerClassName="h-auto min-h-9"
+						renderTrigger={(option) => (
+							<span className="min-w-0 whitespace-normal text-left">{option?.label}</span>
+						)}
 					/>
 				</SettingsRow>
-				<VersionRefreshRow />
+				<SettingsRow label={t("settings.renderMath")} description={t("settings.renderMathHint")}>
+					<Switch aria-label={t("settings.renderMath")} checked={renderMath} onCheckedChange={setRenderMath} />
+				</SettingsRow>
 				<SkillSharingRow />
 				<SessionRetentionRow />
+				<SettingsRow
+					label={t("settings.soundNotifications")}
+					description={soundNotificationsSaveError ? <span role="alert" className="text-error">{t("settings.soundNotifications.saveFailed")}</span> : undefined}
+				>
+					<Switch
+						aria-label={t("settings.soundNotifications")}
+						checked={soundNotificationsEnabled}
+						disabled={soundNotificationsSaving}
+						onCheckedChange={(next) => {
+							void setSoundNotificationsEnabled(next);
+						}}
+					/>
+				</SettingsRow>
+			</SettingsSection>
+
+			<SettingsSection title={t("settings.general.terminal")} icon={Terminal} grouped>
 				<TerminalShellRows />
 				<SettingsRow label={t("settings.terminalCopyOnSelect")}>
 					<Switch
@@ -496,32 +539,18 @@ export function GeneralSettingsSection({
 						onChange={setTerminalClickMode}
 					/>
 				</SettingsRow>
-				<SettingsRow
-					label={t("settings.soundNotifications")}
-					description={soundNotificationsSaveError ? <span role="alert" className="text-error">{t("settings.soundNotifications.saveFailed")}</span> : undefined}
-				>
-					<Switch
-						aria-label={t("settings.soundNotifications")}
-						checked={soundNotificationsEnabled}
-						disabled={soundNotificationsSaving}
-						onCheckedChange={(next) => {
-							void setSoundNotificationsEnabled(next);
-						}}
-					/>
-				</SettingsRow>
 			</SettingsSection>
 
 			<DefaultCloudSandboxSection />
 
 			<DataRetentionSection />
 
-			<SettingsSection title={t("settings.privacy")} grouped>
+			<SettingsSection title={t("settings.privacy")} icon={ShieldCheck} grouped>
 				<TelemetryEventsRow />
 				<AnalyticsRow />
 			</SettingsSection>
 
-			{/* Advanced */}
-			<SettingsSection title={t("settings.advanced")} grouped>
+			<SettingsSection title={t("settings.advanced")} icon={Settings2} grouped>
 				<SettingsRow label={t("settings.developerMode")}>
 					<Switch
 						aria-label={t("settings.developerMode")}
@@ -530,9 +559,9 @@ export function GeneralSettingsSection({
 					/>
 				</SettingsRow>
 				{developerMode && <DiagnosticsRow />}
+				<VersionRefreshRow />
 				<CliLinkSettings enabled={developerMode} />
 				<CliShadowSettingsRow />
-				{developerMode && <SplitPanesRow />}
 				{developerMode && <NewDesktopUiRow />}
 				{developerMode && <PRViewRow />}
 				{developerMode && <ChromeAgentsRow />}
@@ -541,7 +570,7 @@ export function GeneralSettingsSection({
 				{IS_DEV && developerMode && <SimulateNewMachineRow />}
 				{IS_DEV && developerMode && <ReplayOnboardingRow />}
 			</SettingsSection>
-		</>
+		</div>
 	);
 }
 

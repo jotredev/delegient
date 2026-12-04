@@ -1998,6 +1998,8 @@
 	"settings.cliLink.linked": "delegient コマンドで、ターミナルから Delegient のセッションを作成・管理できます。コマンドはアプリとともに更新されます。",
 	"settings.cliLink.foreign": "This command is not a Delegient link, so it was left unchanged.",
 	"settings.remoteHosts": "リモートホスト",
+	"settings.general.workspace": "ワークスペース",
+	"settings.general.terminal": "ターミナル",
 	"settings.navigation": "ナビゲーション",
 	"settings.navigationGestures": "ナビゲーションジェスチャー",
 	"settings.navigationGesturesHint": "2本指で左右にスワイプして、前後に移動します。",

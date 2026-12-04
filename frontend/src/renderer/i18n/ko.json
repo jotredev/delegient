@@ -1998,6 +1998,8 @@
 	"settings.cliLink.linked": "delegient 명령으로 터미널에서 Delegient 세션을 만들고 관리할 수 있습니다. 명령은 앱과 함께 업데이트됩니다.",
 	"settings.cliLink.foreign": "This command is not a Delegient link, so it was left unchanged.",
 	"settings.remoteHosts": "원격 호스트",
+	"settings.general.workspace": "작업 공간",
+	"settings.general.terminal": "터미널",
 	"settings.navigation": "탐색",
 	"settings.navigationGestures": "탐색 제스처",
 	"settings.navigationGesturesHint": "두 손가락으로 좌우로 스와이프하여 뒤로 또는 앞으로 이동합니다.",
