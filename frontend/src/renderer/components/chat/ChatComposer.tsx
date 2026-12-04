@@ -2846,7 +2846,7 @@ export const ChatComposer = memo(function ChatComposer({
 						editor.current?.focus();
 					}
 				}}
-				className="cursor-chat-composer relative flex cursor-text flex-col gap-1.5 px-3 pt-3 pb-3"
+				className="cursor-chat-composer session-chat-composer relative flex cursor-text flex-col gap-1.5 px-3 pt-3 pb-3"
 			>
 				<span aria-hidden="true" className="chat-composer-startup-shimmer" />
 				{menuShown && trigger ? (
@@ -2977,10 +2977,10 @@ export const ChatComposer = memo(function ChatComposer({
 					savedMentions={readSavedMentions}
 					placeholder={
 						disabledPlaceholder ?? (disabled
-							? "The controller is not connected"
+								? t("sideChat.theControllerIsNotConnected")
 							: nextMessageQueues
 								? (queuePlaceholder ?? "Next message you send will be queued")
-								: emptyPlaceholder ?? "Message the agent")
+								: emptyPlaceholder ?? t("chat.composer.placeholder"))
 					}
 					menuOpen={menuOpen}
 					menuId={menuId}
@@ -3025,7 +3025,7 @@ export const ChatComposer = memo(function ChatComposer({
 					</p>
 				) : null}
 
-				<div className="flex h-7 items-center gap-1.5">
+				<div className="session-chat-composer-toolbar flex min-w-0 items-end gap-1.5">
 					<div role="group" aria-label="Message tools" className="flex min-w-0 flex-1 items-center gap-0.5">
 						{canAttach ? (
 							<>
@@ -3056,6 +3056,7 @@ export const ChatComposer = memo(function ChatComposer({
 									>
 										<OptionMenuTrigger variant="ghost"
 											ref={addMenuTrigger}
+											data-composer-attachment=""
 											showCaret={false}
 											disabled={Boolean(disabled || (submitting && !takesNextFiles))}
 											aria-label="Add"
@@ -3094,7 +3095,8 @@ export const ChatComposer = memo(function ChatComposer({
 										disabled={Boolean(disabled) || queuedEditRecovery || attachBlocked}
 										onClick={() => filePicker.current?.click()}
 										data-telemetry-id="composer.attach"
-										aria-label="Attach a file"
+										data-composer-attachment=""
+										aria-label={t("sideChat.attachAFile")}
 										className="shrink-0"
 									>
 										<Plus aria-hidden="true" className="size-3.5" />
@@ -3106,7 +3108,7 @@ export const ChatComposer = memo(function ChatComposer({
 						{settings}
 					</div>
 
-					<div role="group" aria-label="Send message controls" className="flex h-7 shrink-0 items-center">
+					<div role="group" aria-label="Send message controls" className="session-chat-send-controls flex min-h-8 shrink-0 items-center">
 						{showSteerButton && canSteerDraft && (hasText || staged) ? (
 							<Button type="button" variant="ghost" size="sm" disabled={!sendActionEnabled} onClick={() => void submit(undefined, true, "button")} aria-label="Steer into running turn">
 								Steer

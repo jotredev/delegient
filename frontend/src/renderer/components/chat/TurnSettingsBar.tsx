@@ -471,7 +471,7 @@ export function TurnSettingsBar({
 	return (
 		<div role="group" aria-label="Turn settings" className="flex min-w-0 flex-1 flex-col gap-0.5">
 			<div className="flex h-7 min-w-0 flex-1 items-center justify-between gap-2">
-				<div className="flex h-7 min-w-0 flex-1 items-center gap-0.5">
+				<div className="chat-turn-model-controls flex min-h-7 min-w-0 flex-1 items-center gap-0.5">
 					{unified && agentSwitch && harness ? (
 						<>
 							{beforePicker}
@@ -557,7 +557,7 @@ export function TurnSettingsBar({
 				</div>
 
 				{showRightDropdown || children || (unified && planOn) ? (
-					<div className="flex h-7 shrink-0 items-center gap-1">
+					<div className="chat-turn-policy-controls flex min-h-7 shrink-0 items-center gap-1">
 						{children}
 						{showPermissions && pending && agentSwitch ? (
 							<Picker

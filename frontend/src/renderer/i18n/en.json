@@ -4249,6 +4249,8 @@
 	"chat.welcome.orchestratorFirstHeading": "Give your orchestrator its first task",
 	"chat.welcome.orchestratorHeading": "What should your agents work on?",
 	"chat.welcome.orchestratorPlaceholder": "Describe a task, or several at once",
+	"chat.welcome.chatPlaceholder": "Ask anything, / for skills, @ for context",
+	"chat.composer.placeholder": "Message the agent",
 	"chat.welcome.artifactPlaceholder": "Describe the page or document you want",
 	"chat.welcome.artifactPrompts": "Sample artifact requests",
 	"chat.welcome.artifactPrompt.plan": "Write a one-page plan for a new feature",

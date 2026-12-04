@@ -9,6 +9,7 @@ import { useChatFind } from "../../hooks/useChatFind";
 import { occurrenceKey, type FindOccurrence } from "../../lib/chat-find";
 import { clearChatFlash, flashChatMessage } from "../../lib/chat-flash";
 import "./chat-find.css";
+import "./session-chat.css";
 import { ForkableTurnContext, ForkTextCopyNotice, LatestForkTurnContext } from "../SessionForkControls";
 import type { ChatFileReference, OpenFileAnnotation } from "../../../shared/chat-file-reference";
 import { TurnWorkSummary } from "./TurnWorkSummary";
@@ -59,7 +60,7 @@ import {
 	type WheelEvent as ReactWheelEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, Bug, Columns2, FlaskConical, ListTodo, Loader2, NotebookPen, Presentation, Route, ScanSearch, TriangleAlert, Undo2, WandSparkles, Wrench } from "@/components/app-icons";
+import { ArrowDown, ArrowRight, Bug, Columns2, FlaskConical, ListTodo, Loader2, NotebookPen, Presentation, Route, ScanSearch, TriangleAlert, Undo2, WandSparkles, Wrench } from "@/components/app-icons";
 import { AnimatePresence, motion, Reorder, usePresence, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { ChatSelectionActions } from "./ChatSelectionActions";
@@ -281,9 +282,6 @@ import {
 } from "../../types/conversation";
 
 const NO_SKILLS: ChatSkill[] = [];
-
-// The empty composer teaches its two shortcuts: "/" opens skills, "@" adds context.
-const EMPTY_CHAT_PLACEHOLDER = "Ask anything, / for skills, @ for context";
 
 /**
  * The newest pending approval or question the live turn is waiting on.
@@ -2385,7 +2383,7 @@ function ChatWorkspaceContent({
 			onKeyDown={handleChatKeyDown}
 			onClick={handleChatSurfaceClick}
 			aria-label="Chat"
-			className="cursor-chat-surface flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden [font-size:var(--chat-font-size)]"
+			className="cursor-chat-surface session-chat-surface flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden [font-size:var(--chat-font-size)]"
 			data-session-mode={snapshot.mode}
 			data-session-role={sessionRole}
 			style={
@@ -2733,7 +2731,7 @@ function ChatWorkspaceContent({
 											{/* Shown so the chat reads as itself, but nothing runs its picks until it is restored. */}
 											{terminated && composerSettings ? <div inert className="contents">{composerSettings}</div> : composerSettings}
 											{/* After the model control, as in Orca: model, ring, then dictation and send. */}
-											{agentSwitch ? null : <ContextMeter usage={snapshot.usage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} expandContext={meterExpand} />}
+											{agentSwitch && composerSettings ? null : <ContextMeter usage={snapshot.usage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} expandContext={meterExpand} />}
 										</>}
 										addMenuItems={agentSwitch && !terminated ? (
 											<ComposerModeItems
@@ -2789,7 +2787,7 @@ function ChatWorkspaceContent({
 										// task can have non-message activity before its first visible chat
 										// message, and the generic placeholder makes a still-empty composer
 										// look like a regression.
-										emptyPlaceholder={conversationEmpty ? (composerPlaceholder ?? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : EMPTY_CHAT_PLACEHOLDER)) : undefined}
+										emptyPlaceholder={conversationEmpty ? (composerPlaceholder ?? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : t("chat.welcome.chatPlaceholder"))) : undefined}
 										skills={skills}
 										skillsLoading={skillsLoading}
 										filePaths={filePaths}
@@ -8900,40 +8898,23 @@ function WelcomeStack({ heading, description, promptsOpen, kind, unavailable = f
 		observer.observe(ghost);
 		return () => observer.disconnect();
 	}, [onRoom]);
-	// Delegient's chips: 36px pills on the group tone, the rows' active tone on hover
-	// (fading like every row), a slight press, and a staggered entrance when they show.
-	const chips = (onClick?: (text: string) => void) => prompts.map(({ prompt, chip, icon: Icon }, index) => {
-		const button = (
+	const chips = (onClick?: (text: string) => void) => prompts.map(({ prompt, chip, icon: Icon }) => (
+		<li key={prompt} className="min-w-0">
 			<Button
 				type="button"
 				variant="quiet"
-				shape="pill"
 				title={onClick ? t(prompt) : undefined}
 				tabIndex={onClick ? undefined : -1}
-				// The token, not text-muted-foreground: a light-theme rule on the chat surface pins that class
-				// and would keep the label muted on hover.
-				className="welcome-prompt-suggestion h-9 gap-2 bg-(--group) px-3.5 text-sm text-(--muted-foreground) transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] hover:bg-(--list-row-active) hover:text-foreground focus-visible:bg-(--list-row-active) active:scale-(--scale-press) motion-reduce:transition-none [&_svg]:size-icon-md"
+				className="welcome-prompt-suggestion h-auto min-h-10 w-full justify-start gap-2.5 px-3 py-2 text-start text-sm"
 				disabled={unavailable}
 				onClick={onClick ? () => onClick(t(prompt)) : undefined}
 			>
-				<Icon aria-hidden="true" className="shrink-0" />
-				<span className="whitespace-nowrap">{t(chip)}</span>
+				<Icon aria-hidden="true" className="welcome-prompt-icon size-icon-sm shrink-0" />
+				<span className="min-w-0 flex-1 whitespace-normal">{t(chip)}</span>
+				<ArrowRight aria-hidden="true" className="welcome-prompt-arrow size-icon-xs shrink-0 rtl:rotate-180" />
 			</Button>
-		);
-		// The invisible measuring copy stays still; the shown chips rise in one after another.
-		return onClick ? (
-			<motion.li
-				key={prompt}
-				initial={reducedMotion ? false : { opacity: 0, y: 6 }}
-				animate={{ opacity: 1, y: 0 }}
-				transition={reducedMotion ? { duration: 0 } : { duration: 0.28, delay: 0.08 + index * 0.04, ease: [0.23, 1, 0.32, 1] }}
-			>
-				{button}
-			</motion.li>
-		) : (
-			<li key={prompt}>{button}</li>
-		);
-	});
+		</li>
+	));
 	return (
 		<div className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center [clip-path:inset(-100vh_-100vw_0_-100vw)]">
 			<motion.div
@@ -8954,7 +8935,7 @@ function WelcomeStack({ heading, description, promptsOpen, kind, unavailable = f
 				{description ? <p className="mt-2 max-w-md text-sm text-balance text-muted-foreground">{description}</p> : null}
 			</motion.div>
 			<div aria-hidden="true" className="w-full shrink-0" style={{ height: promptsOpen ? promptsHeight : 0 }} />
-			<ul ref={ghostRef} aria-hidden="true" className="invisible absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 pb-4">
+			<ul ref={ghostRef} aria-hidden="true" className="session-chat-prompts invisible absolute inset-x-0 bottom-0">
 				{chips()}
 			</ul>
 			<AnimatePresence initial={false}>
@@ -8968,7 +8949,7 @@ function WelcomeStack({ heading, description, promptsOpen, kind, unavailable = f
 						// Sink with the heading; the fade finishes before they reach the composer.
 						exit={{ opacity: 0, y: promptsHeight, transition: reducedMotion ? { duration: 0 } : { y: WELCOME_SETTLE, opacity: { duration: 0.2, ease: [0.4, 0, 1, 1] } } }}
 					>
-						<ul aria-label={t(label)} className="flex flex-wrap justify-center gap-2 pb-4">
+						<ul aria-label={t(label)} className="session-chat-prompts">
 							{chips(onPick)}
 						</ul>
 					</motion.div>
