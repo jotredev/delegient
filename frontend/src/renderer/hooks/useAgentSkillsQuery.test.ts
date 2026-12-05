@@ -19,4 +19,10 @@ describe("mergeChatSkills", () => {
 		expect(mergeChatSkills(reported, [skill("review")])).toBe(reported);
 		expect(mergeChatSkills(reported, [])).toBe(reported);
 	});
+
+	it("supplies a known type to a cached entry without replacing the agent's label", () => {
+		const reported = [{ ...skill("review"), displayName: "Review changes" }];
+		const scanned = [{ ...skill("review"), kind: "skill" as const }];
+		expect(mergeChatSkills(reported, scanned)).toEqual([{ ...reported[0], kind: "skill" }]);
+	});
 });

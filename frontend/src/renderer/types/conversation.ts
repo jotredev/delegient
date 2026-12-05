@@ -897,6 +897,8 @@ export interface ChatSkill {
 	name: string;
 	displayName: string;
 	description?: string;
+	/** Absent when the agent publishes a mixed list with no type metadata. */
+	kind?: "skill" | "command";
 	/** Short provider-authored placeholder for command arguments. */
 	inputHint?: string;
 	/** The provider's scope: user, repo, system, admin. */

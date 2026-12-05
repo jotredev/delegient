@@ -2256,6 +2256,24 @@ describe("steering", () => {
 /* ---- slash commands ------------------------------------------------------ */
 
 describe("slash commands", () => {
+	it("groups commands, confirmed skills, and unclassified agent entries without changing what selection inserts", async () => {
+		const { field, onSend } = renderComposer({
+			skills: [
+				{ name: "advisor", displayName: "Advisor", source: "agent" },
+				{ name: "skill:review", displayName: "Review", source: "agent" },
+				{ name: "standup", displayName: "Standup", kind: "command", source: "agent" },
+			],
+		});
+		await typeInComposer(field, "/");
+
+		expect(within(screen.getByRole("group", { name: "Commands" })).getByRole("option", { name: /^Standup/ })).toBeVisible();
+		expect(within(screen.getByRole("group", { name: "Skills" })).getByRole("option", { name: /^Review/ })).toBeVisible();
+		expect(within(screen.getByRole("group", { name: "From the agent" })).getByRole("option", { name: /^Advisor/ })).toBeVisible();
+		await userEvent.keyboard("{ArrowDown}{Enter}");
+		expect(composerWireText(field)).toBe("/skill:review ");
+		expect(onSend).not.toHaveBeenCalled();
+	});
+
 	it("opens the skill menu on a leading slash", async () => {
 		const { field } = renderComposer({ skills: SKILLS });
 		await typeInComposer(field, "/");
@@ -2263,7 +2281,7 @@ describe("slash commands", () => {
 		expect(screen.getAllByRole("option")).toHaveLength(3);
 	});
 
-	it("hides the generic agent source and keeps the AO source label", async () => {
+	it("identifies app commands and moves the selection to the row under the pointer", async () => {
 		const { field } = renderComposer({
 			skills: [
 				{ name: "built-in", displayName: "built-in", source: "agent" },
@@ -2273,7 +2291,15 @@ describe("slash commands", () => {
 		await typeInComposer(field, "/");
 
 		expect(screen.queryByText("agent", { exact: true })).toBeNull();
-		expect(screen.getByText("Delegient", { exact: true })).toBeInTheDocument();
+		expect(screen.getByText("App command", { exact: true })).toBeInTheDocument();
+		const appCommand = screen.getByRole("option", { name: /^Compact/ });
+		const agentEntry = screen.getByRole("option", { name: /^Built In/ });
+		expect(appCommand).toHaveAttribute("aria-selected", "true");
+		fireEvent.pointerMove(agentEntry, { pointerType: "mouse" });
+		expect(appCommand).toHaveAttribute("aria-selected", "false");
+		expect(agentEntry).toHaveAttribute("aria-selected", "true");
+		await userEvent.keyboard("{Enter}");
+		expect(composerWireText(field)).toBe("/built-in ");
 	});
 
 	it("filters as the user types", async () => {
@@ -2301,7 +2327,7 @@ describe("slash commands", () => {
 	it("says the skills are loading, without taking Enter, while they are on their way", async () => {
 		const { onSend, field } = renderComposer({ skills: [], skillsLoading: true });
 		await typeInComposer(field, "/rev");
-		expect(screen.getByText("Loading skills…")).toBeInTheDocument();
+		expect(screen.getByText("Loading commands and skills…")).toBeInTheDocument();
 		// A note, not a row: nothing to pick, so Enter still sends.
 		expect(screen.queryByRole("option")).toBeNull();
 		await userEvent.keyboard("{Enter}");
@@ -2312,15 +2338,15 @@ describe("slash commands", () => {
 		const { field } = renderComposer({ skills: SKILLS, skillsLoading: true });
 		await typeInComposer(field, "/");
 		expect(screen.getAllByRole("option")).toHaveLength(3);
-		expect(screen.getByText("Loading skills…")).toBeInTheDocument();
+		expect(screen.getByText("Loading commands and skills…")).toBeInTheDocument();
 	});
 
 	it("closes the loading note with Escape", async () => {
 		const { field } = renderComposer({ skills: [], skillsLoading: true });
 		await typeInComposer(field, "/");
-		expect(screen.getByText("Loading skills…")).toBeInTheDocument();
+		expect(screen.getByText("Loading commands and skills…")).toBeInTheDocument();
 		await userEvent.keyboard("{Escape}");
-		expect(screen.queryByText("Loading skills…")).toBeNull();
+		expect(screen.queryByText("Loading commands and skills…")).toBeNull();
 	});
 
 	it("says the files are loading on the first @, and closes with Escape", async () => {

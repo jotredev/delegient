@@ -40,6 +40,12 @@ export function mergeChatSkills(reported: ChatSkill[], scanned: ChatSkill[]): Ch
 	if (scanned.length === 0) return reported;
 	if (reported.length === 0) return scanned;
 	const names = new Set(reported.map((skill) => skill.name));
+	const scannedByName = new Map(scanned.map((skill) => [skill.name, skill]));
+	const classified = reported.map((skill) => {
+		const kind = scannedByName.get(skill.name)?.kind;
+		return skill.kind || !kind ? skill : { ...skill, kind };
+	});
 	const added = scanned.filter((skill) => !names.has(skill.name));
-	return added.length === 0 ? reported : [...reported, ...added];
+	if (added.length === 0 && classified.every((skill, index) => skill === reported[index])) return reported;
+	return [...classified, ...added];
 }

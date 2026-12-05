@@ -33,7 +33,7 @@ func withSharedSkills(skills []ports.ChatSkill, shared []skillbridge.Skill) []po
 			continue
 		}
 		skills = append(skills, ports.ChatSkill{
-			Name: skill.Name, DisplayName: skill.Name, Description: skill.Description, Source: sharedSkillSource,
+			Name: skill.Name, DisplayName: skill.Name, Description: skill.Description, Kind: ports.ChatSkillKindSkill, Source: sharedSkillSource,
 		})
 	}
 	return skills

@@ -86,6 +86,14 @@ func TestScanSkillsListsClaudeSkillsWithoutASession(t *testing.T) {
 	if got[3].Source != "agent" {
 		t.Errorf("plugin source = %q, want the live session's", got[3].Source)
 	}
+	if got[0].Kind != ports.ChatSkillKindSkill || got[2].Kind != ports.ChatSkillKindCommand || got[3].Kind != ports.ChatSkillKindSkill {
+		t.Errorf("scanned entry types do not distinguish skills and commands: %+v", got)
+	}
+	reported := []ports.ChatSkill{{Name: "standup"}, {Name: "autocompact"}, {Name: "figma:figma-use"}}
+	classified := withScannedSkillKinds(reported, got)
+	if len(classified) != len(reported) || classified[0].Kind != ports.ChatSkillKindCommand || classified[1].Kind != "" || classified[2].Kind != ports.ChatSkillKindSkill || reported[0].Kind != "" {
+		t.Fatalf("live entries must keep their order and only inherit a matching type: %+v", classified)
+	}
 }
 
 func TestScanSkillsNamesPluginSkillsByTheirManifest(t *testing.T) {

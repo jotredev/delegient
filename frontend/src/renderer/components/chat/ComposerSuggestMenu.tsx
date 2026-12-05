@@ -13,7 +13,8 @@
  */
 
 import { useEffect, useRef } from "react";
-import { CornerDownLeft, Loader2 } from "@/components/app-icons";
+import { useTranslation } from "react-i18next";
+import { BookOpen, Bot, CornerDownLeft, Loader2, Terminal } from "@/components/app-icons";
 import { useEdgeFade } from "../../hooks/useEdgeFade";
 import { cn } from "../../lib/utils";
 import { PersonAvatar, TeamTile } from "../teams/TeamVisuals";
@@ -26,6 +27,7 @@ export function ComposerSuggestMenu({
 	kind,
 	items,
 	highlighted,
+	onHighlight,
 	onPick,
 	truncated,
 	loadingNote,
@@ -35,6 +37,7 @@ export function ComposerSuggestMenu({
 	kind: TriggerKind;
 	items: Suggestion[];
 	highlighted: number;
+	onHighlight?: (index: number) => void;
 	onPick: (value: string) => void;
 	/** The candidate list was capped by the daemon, so it is not exhaustive. */
 	truncated?: boolean;
@@ -44,8 +47,10 @@ export function ComposerSuggestMenu({
 	 */
 	loadingNote?: string;
 }) {
+	const { t } = useTranslation();
 	const list = useRef<HTMLUListElement>(null);
 	const previousHighlighted = useRef(highlighted);
+	const pointedIndex = useRef<number | null>(null);
 	// The list unmounts while nothing matches, so the fade reattaches when it returns.
 	useEdgeFade(list, "y", [items.length === 0]);
 
@@ -54,6 +59,9 @@ export function ComposerSuggestMenu({
 	useEffect(() => {
 		const previous = previousHighlighted.current;
 		previousHighlighted.current = highlighted;
+		const pointed = pointedIndex.current;
+		pointedIndex.current = null;
+		if (pointed === highlighted) return;
 		// Index zero is visible whenever the menu opens or its results re-rank.
 		// Calling scrollIntoView for it forced a synchronous layout on every typed
 		// character, which made `/` and `@` suggestions hitch the composer. It
@@ -67,7 +75,8 @@ export function ComposerSuggestMenu({
 
 	const renderOption = (item: Suggestion, index: number) => {
 		const active = index === highlighted;
-		const badge = displayBadge(item.badge);
+		const badge = displayBadge(item.badge, t("chat.slash.appCommand"));
+		const SlashIcon = item.slashKind === "skill" ? BookOpen : item.slashKind === "command" ? Terminal : Bot;
 		return (
 			<Pressable
 				tabIndex={-1}
@@ -75,11 +84,19 @@ export function ComposerSuggestMenu({
 				id={`${id}-option-${index}`}
 				aria-selected={active}
 				onClick={() => onPick(item.value)}
+				onPointerMove={(event) => {
+					if (kind !== "skill" || active || event.pointerType === "touch" || !onHighlight) return;
+					pointedIndex.current = index;
+					onHighlight(index);
+				}}
 				className={cn(
-					"flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left text-xs text-muted-foreground outline-none !transition-none",
+					"flex w-full items-center gap-2 text-start text-xs text-muted-foreground outline-none",
+					kind === "skill"
+						? "min-h-11 gap-2.5 rounded-(--radius-control) px-2.5 py-1.5 transition-colors motion-reduce:transition-none"
+						: "h-8 rounded-sm px-2 !transition-none",
 					active
-						? "bg-interactive-active text-foreground"
-						: "bg-transparent hover:bg-interactive-hover hover:text-foreground",
+						? cn("text-foreground", kind === "skill" ? "bg-(--list-row-active)" : "bg-interactive-active")
+						: cn("bg-transparent", kind === "file" && "hover:bg-interactive-hover hover:text-foreground"),
 				)}
 			>
 				{item.mention ? (
@@ -88,34 +105,35 @@ export function ComposerSuggestMenu({
 							? <PersonAvatar name={item.mention.name} size="xs" />
 							: <TeamTile name={item.mention.name} size="xs" />}
 					</span>
-				) : kind === "file" ? <WorkspaceEntryIcon kind="file" name={item.label} /> : null}
-				{/* Name first, then its description or folder on the same line,
-				    so a row stays one line tall. In the `/` menu the name is
-				    what the eye scans for, so it reads bright and its
-				    description stays quiet at the same size. A file's folder
-				    stays smaller. */}
-				<span className="flex min-w-0 flex-1 items-baseline gap-2">
+				) : kind === "file" ? <WorkspaceEntryIcon kind="file" name={item.label} /> : (
+					<span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-(--radius-control) bg-(--flyout-accent)">
+						<SlashIcon className="size-4" />
+					</span>
+				)}
+				<span className={cn("flex min-w-0 flex-1", kind === "skill" ? "flex-col gap-0.5" : "items-baseline gap-2")}>
 					<span
 						className={cn(
 							"truncate",
-							item.detail ? "max-w-3/5 shrink-0" : "min-w-0",
-							kind === "skill" && "text-foreground",
+							kind === "skill" ? "font-medium leading-4 text-foreground" : item.detail ? "max-w-3/5 shrink-0" : "min-w-0",
 						)}
 					>
 						{item.label}
 					</span>
 					{item.detail ? (
 						<span
-							className={cn(
-								"min-w-0 flex-1 truncate text-muted-foreground",
-								kind === "file" && "text-caption",
-							)}
+							className="min-w-0 flex-1 truncate text-caption leading-4 text-muted-foreground"
+							title={kind === "skill" ? item.detail : undefined}
 						>
 							{item.detail}
 						</span>
 					) : null}
 				</span>
 				{badge ? <span className="shrink-0 text-micro text-muted-foreground">{badge}</span> : null}
+				{item.slashCategory && !item.section ? (
+					<span className="shrink-0 rounded-(--radius-control) bg-(--flyout-accent) px-1.5 py-0.5 text-caption text-muted-foreground">
+						{item.slashCategory}
+					</span>
+				) : null}
 				{active ? (
 					<span
 						aria-label="Press Tab or Enter to insert"
@@ -130,7 +148,12 @@ export function ComposerSuggestMenu({
 
 	return (
 		<div
-			className="absolute bottom-full left-0 z-overlay mb-1.5 flex w-full max-w-md flex-col overflow-hidden rounded-lg border border-(--color-border-overlay) bg-overlay p-1 text-popover-foreground shadow-(--shadow-popover)"
+			className={cn(
+				"absolute bottom-full left-0 z-overlay mb-1.5 flex w-full flex-col overflow-hidden text-popover-foreground",
+				kind === "skill"
+					? "max-w-lg rounded-(--radius-group) bg-(--flyout) p-1.5 shadow-(--shadow-flyout) duration-150 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-1"
+					: "max-w-md rounded-lg border border-(--color-border-overlay) bg-overlay p-1 shadow-(--shadow-popover)",
+			)}
 			data-composer-suggest-menu=""
 			data-telemetry-surface={kind === "skill" ? "slash_menu" : "mention_menu"}
 			// The composer owns the keyboard; a pointerdown here must not pull focus
@@ -144,15 +167,18 @@ export function ComposerSuggestMenu({
 					role="listbox"
 					// Rows are 32px, so the edge fade is short enough to leave a row readable.
 					// The scroll padding keeps a keyboard-highlighted row clear of it.
-					className="model-menu-scroll edge-fade flex max-h-64 scroll-py-4 flex-col overflow-y-auto overscroll-contain [--edge-fade-size:16px]"
+					className={cn(
+						"model-menu-scroll edge-fade flex scroll-py-4 flex-col overflow-y-auto overscroll-contain [--edge-fade-size:16px]",
+						kind === "skill" ? "max-h-[min(22rem,42dvh)] gap-0.5" : "max-h-64",
+					)}
 				>
 					{menuGroups(items).map((group) => group.section ? (
 						// A section is a group named for screen readers; its visible title says the same.
 						<li key={`section:${group.start}`} role="presentation">
-							<ul aria-label={group.section} className="flex flex-col" role="group">
+							<ul aria-label={group.section} className={cn("flex flex-col", kind === "skill" && "gap-0.5")} role="group">
 								<li
 									aria-hidden="true"
-									className={cn("px-2 pt-1.5 pb-1 text-caption text-muted-foreground", group.start > 0 && "mt-1")}
+									className={cn("px-2 pt-1.5 pb-1 text-caption text-muted-foreground", kind === "skill" && "px-2.5 font-medium", group.start > 0 && "mt-1")}
 									data-suggest-section=""
 									role="presentation"
 								>
@@ -198,9 +224,9 @@ export function ComposerSuggestMenu({
 	);
 }
 
-function displayBadge(badge?: string): string | undefined {
+function displayBadge(badge: string | undefined, appCommandLabel: string): string | undefined {
 	if (!badge || badge.toLowerCase() === "agent") return undefined;
-	return badge.toLowerCase() === "ao" ? "Delegient" : badge;
+	return badge.toLowerCase() === "ao" ? appCommandLabel : badge;
 }
 
 /** Runs of items under one section title (none for an untitled run), each with where it starts. */

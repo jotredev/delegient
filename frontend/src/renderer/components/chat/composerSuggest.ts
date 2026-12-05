@@ -130,6 +130,8 @@ function looseScore(value: string, query: string, base: number): number | null {
 }
 
 /** One row in the suggestion menu. */
+export type SlashSuggestionKind = "command" | "skill" | "agent";
+
 export interface Suggestion {
 	/** Stable key, and the value a selection inserts. */
 	value: string;
@@ -139,8 +141,10 @@ export interface Suggestion {
 	detail?: string;
 	/** Right-aligned provenance, e.g. a skill's scope. */
 	badge?: string;
-	/** The @ menu's section this row opens or continues; a heading shows where it changes. */
+	/** The section this row opens or continues; a heading shows where it changes. */
 	section?: string;
+	slashKind?: SlashSuggestionKind;
+	slashCategory?: string;
 	/** A person or team: picking it makes a mention chip instead of inserting `value`. */
 	mention?: ComposerMention;
 }
@@ -170,6 +174,15 @@ export function skillCommandName(name: string): string | undefined {
 	if (!name.startsWith(SKILL_COMMAND_PREFIX)) return undefined;
 	const bare = name.slice(SKILL_COMMAND_PREFIX.length).trim();
 	return bare === "" ? undefined : bare;
+}
+
+export function slashSuggestionKind(entry: ChatSkill): SlashSuggestionKind {
+	if (entry.source?.toLowerCase() === "ao") return "command";
+	if (entry.kind) return entry.kind;
+	if (skillCommandName(entry.name) || ["orchestrator", "user", "repo", "system", "admin"].includes(entry.source ?? "")) {
+		return "skill";
+	}
+	return "agent";
 }
 
 /** Words read as initialisms rather than capitalized: `better-ui` is "Better UI". */

@@ -86,7 +86,7 @@ import {
 import { AoError } from "../../../../../packages/shared/telemetry/ao-error";
 import { messageTokenScope, recordSentComposerTokens, sessionTokenScope } from "./sentComposerTokens";
 import { composerModelPicker, openComposerModelPicker } from "../../lib/composer-shortcuts";
-import { MAX_SUGGESTIONS, moveHighlight, rankFiles, rankSkills, type Suggestion } from "./composerSuggest";
+import { MAX_SUGGESTIONS, moveHighlight, rankFiles, rankSkills, slashSuggestionKind, type Suggestion } from "./composerSuggest";
 import { useTranslation } from "react-i18next";
 import { MAX_MENTIONS, isPathQuery, uniqueMentions, type ComposerMention } from "../../lib/cloud-mentions";
 import type { CloudCpMentionPerson, CloudCpMentionTeam } from "../../lib/cloud-cp/types";
@@ -930,6 +930,7 @@ export const ChatComposer = memo(function ChatComposer({
 
 	// The model menu lives in the settings row, so /model is AO's where one is shown.
 	// A queued message being edited keeps `/model` as text, as it does /compact.
+	const { t } = useTranslation();
 	const offersModelCommand = Boolean(settings) && !editingQueuedTurnId;
 	const slashCommands = useMemo<ChatSkill[]>(() => {
 		const offersCompact = Boolean(onCompact) && compactUnavailable !== "This agent cannot compact its history";
@@ -937,19 +938,19 @@ export const ChatComposer = memo(function ChatComposer({
 			...(offersCompact ? [{
 				name: "compact",
 				displayName: "compact",
-				description: "Summarize earlier history to reclaim context",
+				description: t("chat.slash.compact"),
 				source: "AO",
 			}] : []),
 			...(offersModelCommand ? [{
 				name: MODEL_COMMAND,
 				displayName: MODEL_COMMAND,
-				description: "Choose the agent, model and effort",
+				description: t("chat.slash.model"),
 				source: "AO",
 			}] : []),
 		];
 		if (own.length === 0) return skills;
 		return [...own, ...skills.filter((skill) => !own.some((command) => command.name === skill.name))];
-	}, [compactUnavailable, offersModelCommand, onCompact, skills]);
+	}, [compactUnavailable, offersModelCommand, onCompact, skills, t]);
 
 	// After the key or click that chose /model has finished, so it cannot also
 	// act on the menu that opens.
@@ -965,7 +966,6 @@ export const ChatComposer = memo(function ChatComposer({
 		[offersModelCommand],
 	);
 
-	const { t } = useTranslation();
 	const mentionCandidates = mentionSource?.candidates;
 	const mentionWorkspaceName = mentionSource?.workspaceName;
 	const mentionSelf = mentionSource?.selfUserId;
@@ -980,7 +980,16 @@ export const ChatComposer = memo(function ChatComposer({
 			const commands = offersModelCommand && !modelMenuUsable()
 				? slashCommands.filter((skill) => skill.name !== MODEL_COMMAND)
 				: slashCommands;
-			return rankSkills(commands, currentTrigger.query);
+			const kinds = new Map(commands.map((entry) => [entry.name, slashSuggestionKind(entry)]));
+			const browsing = currentTrigger.query.trim() === "";
+			const ranked = rankSkills(commands, currentTrigger.query).map((row) => {
+				const slashKind = kinds.get(row.value) ?? "agent";
+				const slashCategory = t(`chat.slash.${slashKind}`);
+				return { ...row, slashKind, slashCategory, section: browsing ? slashCategory : undefined };
+			});
+			return browsing
+				? (["command", "skill", "agent"] as const).flatMap((kind) => ranked.filter((row) => row.slashKind === kind))
+				: ranked;
 		}
 		const files = rankFiles(filePaths, currentTrigger.query);
 		// A path query (a slash or a dot) is about files: people and teams hide.
@@ -2855,9 +2864,13 @@ export const ChatComposer = memo(function ChatComposer({
 						kind={trigger.kind}
 						items={suggestions}
 						highlighted={activeIndex}
+						onHighlight={(index) => {
+							highlightedRef.current = index;
+							setHighlighted(index);
+						}}
 						onPick={pick}
 						truncated={trigger?.kind === "file" && filePathsTruncated}
-						loadingNote={skillsNote ? "Loading skills…" : filesNote ? "Loading files…" : undefined}
+						loadingNote={skillsNote ? t("chat.slash.loading") : filesNote ? "Loading files…" : undefined}
 					/>
 				) : null}
 
