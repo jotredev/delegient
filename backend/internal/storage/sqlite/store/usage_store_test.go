@@ -832,7 +832,8 @@ func TestUsageServiceTierPersistsAndGuardsBackfill(t *testing.T) {
 }
 
 func TestListUsageReportEventsReadsWindowCacheWritesAndTitle(t *testing.T) {
-	s := sqlitetest.MustOpen(t)
+	dataDir := t.TempDir()
+	s := sqlitetest.MustOpenAt(t, dataDir)
 	ctx := context.Background()
 	sess := seedUsageSession(t, s, domain.HarnessClaudeCode)
 	now := time.Unix(1700000000, 0).UTC()
@@ -855,12 +856,26 @@ func TestListUsageReportEventsReadsWindowCacheWritesAndTitle(t *testing.T) {
 		event("agent", day.Add(2*time.Hour),
 			`{"cacheWrite":9,"ao_derived_cache_write_input_tokens":9,"ao_derived_cache_write_1h_input_tokens":4}`),
 		event("after", day.Add(24*time.Hour), ""),
+		event("legacy-first", day, ""),
+		event("legacy-after", day.Add(24*time.Hour), ""),
 	}))
+
+	// Older data may use SQLite's UTC timestamp format without a zone suffix.
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db"))
+	mustNoError(t, err)
+	t.Cleanup(func() { _ = raw.Close() })
+	_, err = raw.ExecContext(ctx, `UPDATE model_usage_events
+		SET created_at = substr(created_at, 1, 19)
+		WHERE source_event_key IN ('legacy-first', 'legacy-after')`)
+	mustNoError(t, err)
 
 	events, err := s.ListUsageReportEvents(ctx, day, day.Add(24*time.Hour))
 	mustNoError(t, err)
-	if len(events) != 3 {
-		t.Fatalf("events = %+v, want the three inside the window", events)
+	if len(events) != 4 {
+		t.Fatalf("events = %+v, want the four inside the window", events)
+	}
+	if !events[3].CreatedAt.Equal(day) {
+		t.Fatalf("legacy event time = %v, want %v", events[3].CreatedAt, day)
 	}
 	first, unsplit, agent := events[0], events[1], events[2]
 	if !first.CreatedAt.Equal(day) || first.ServiceTier != "fast" || first.SessionID != sess.ID || first.Harness != domain.HarnessClaudeCode {

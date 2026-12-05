@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, describe, expect, it } from "vitest";
 import type { ConversationItem } from "../../types/conversation";
-import { admitArrivals, ARRIVAL_CLOCK_SKEW_MS, ChatEntrance, createChatEntranceGate, useChatEntrance, useRequestedEntrance, type ChatEntranceGate } from "./chat-entrance";
+import { admitArrivals, ARRIVAL_CLOCK_SKEW_MS, ChatEntrance, createChatEntranceGate, isChatQuiet, STREAM_OPEN_QUIET_MS, useChatEntrance, useRequestedEntrance, type ChatEntranceGate } from "./chat-entrance";
 
 const NOW = Date.parse("2026-11-12T10:00:00Z");
 
@@ -30,6 +30,22 @@ afterEach(() => {
 });
 
 describe("admitArrivals", () => {
+	it("suppresses the fade when a slow cached catch-up revises the same row", () => {
+		const gate = gateAt(Date.now() - 2 * STREAM_OPEN_QUIET_MS);
+		gate.settled = true;
+		const item = row(1, NOW);
+		admitArrivals(gate, snapshot(item));
+		expect(isChatQuiet(gate)).toBe(false);
+
+		const caughtUp = {
+			...snapshot({ ...item, revision: 1 }),
+			cachedCatchUpAt: performance.now(),
+		};
+		expect(admitArrivals(gate, caughtUp)).toBe(true);
+		expect(isChatQuiet(gate)).toBe(true);
+		expect(admitArrivals(gate, caughtUp)).toBe(false);
+	});
+
 	it("takes the first transcript as history", () => {
 		const gate = gateAt(NOW);
 		expect(admitArrivals(gate, snapshot())).toBe(false);
@@ -116,6 +132,29 @@ describe("useChatEntrance", () => {
 		setVisibility("hidden");
 		expect(renderHook(() => useChatEntrance("row:a", 2), { wrapper: withGate(gate) }).result.current).toBe(false);
 		expect(renderHook(() => useChatEntrance("live"), { wrapper: withGate(gate) }).result.current).toBe(false);
+	});
+});
+
+describe("isChatQuiet", () => {
+	it("returns false when there is no gate", () => {
+		expect(isChatQuiet(null)).toBe(false);
+	});
+
+	it("is quiet while opening, right after reveal, or right after a catch-up batch", () => {
+		const gate = createChatEntranceGate();
+		expect(isChatQuiet(gate)).toBe(true);
+
+		gate.settled = true;
+		expect(isChatQuiet(gate)).toBe(true);
+
+		gate.watchingSince = Date.now() - STREAM_OPEN_QUIET_MS - 50;
+		expect(isChatQuiet(gate)).toBe(false);
+
+		gate.catchUpAt = performance.now();
+		expect(isChatQuiet(gate)).toBe(true);
+
+		gate.catchUpAt = performance.now() - STREAM_OPEN_QUIET_MS - 50;
+		expect(isChatQuiet(gate)).toBe(false);
 	});
 });
 

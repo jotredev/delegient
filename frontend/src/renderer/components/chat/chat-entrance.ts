@@ -49,8 +49,26 @@ export interface ChatEntranceGate {
  */
 export const ARRIVAL_CLOCK_SKEW_MS = 5_000;
 
+/**
+ * How long after opening, revealing, or catching up a chat suppresses streaming
+ * text fade-in so text already written while away lands immediately.
+ */
+export const STREAM_OPEN_QUIET_MS = 1_000;
+
 export function createChatEntranceGate(): ChatEntranceGate {
 	return { floor: undefined, settled: false, played: new Set(), seen: undefined, watchingSince: Date.now(), catchUpAt: -Infinity, returnedAt: -Infinity };
+}
+
+/**
+ * Whether the chat just opened, was just revealed, or just caught up on rows
+ * written while the reader was away.
+ */
+export function isChatQuiet(gate: ChatEntranceGate | null): boolean {
+	if (!gate) return false;
+	if (!gate.settled) return true;
+	if (Date.now() - gate.watchingSince < STREAM_OPEN_QUIET_MS) return true;
+	if (performance.now() - gate.catchUpAt < STREAM_OPEN_QUIET_MS) return true;
+	return false;
 }
 
 function writtenBefore(item: ConversationItem, limit: number): boolean {
@@ -66,12 +84,17 @@ function writtenBefore(item: ConversationItem, limit: number): boolean {
  * floor rises past it so none of it plays an entrance, and `catchUpAt` marks it
  * so the view lands on it without a glide. Returns whether it was a catch-up.
  */
-export function admitArrivals(gate: ChatEntranceGate, snapshot: { items: readonly ConversationItem[]; latestSequence: number }, away = false): boolean {
+export function admitArrivals(gate: ChatEntranceGate, snapshot: { items: readonly ConversationItem[]; latestSequence: number; cachedCatchUpAt?: number }, away = false): boolean {
 	if (snapshot.items.length === 0) return false;
+	// A reopen can revise a streaming item without adding a sequence. Its fetch may
+	// land after the entrance timer, so use the time the live page actually arrived.
+	const stamp = snapshot.cachedCatchUpAt;
+	const cachedCatchUp = stamp !== undefined && stamp > gate.catchUpAt && stamp <= performance.now();
+	if (cachedCatchUp) gate.catchUpAt = stamp;
 	// Runs on every render of the transcript (each streamed chunk): nothing new is the
 	// common case, and it is decided without walking the rows.
 	const seenSoFar = gate.seen ?? gate.floor;
-	if (seenSoFar !== undefined && Math.max(snapshot.latestSequence, snapshot.items[snapshot.items.length - 1]!.sequence) <= seenSoFar) return false;
+	if (seenSoFar !== undefined && Math.max(snapshot.latestSequence, snapshot.items[snapshot.items.length - 1]!.sequence) <= seenSoFar) return cachedCatchUp;
 	const newest = snapshot.items.reduce((max, item) => Math.max(max, item.sequence), snapshot.latestSequence);
 	if (gate.floor === undefined) {
 		gate.floor = newest;
@@ -82,7 +105,7 @@ export function admitArrivals(gate: ChatEntranceGate, snapshot: { items: readonl
 	if (newest <= seen) return false;
 	gate.seen = newest;
 	const watchedFrom = Math.max(gate.watchingSince - ARRIVAL_CLOCK_SKEW_MS, gate.returnedAt);
-	const catchUp = away || pageHidden() || snapshot.items.some((item) => item.sequence > seen && writtenBefore(item, watchedFrom));
+	const catchUp = cachedCatchUp || away || pageHidden() || snapshot.items.some((item) => item.sequence > seen && writtenBefore(item, watchedFrom));
 	if (!catchUp) return false;
 	gate.floor = Math.max(gate.floor, newest);
 	gate.catchUpAt = performance.now();
