@@ -1,21 +1,17 @@
 ---
 name: agent-orchestrator-design-system
-description: "Use for any renderer UI, visual polish, component, layout, theme, motion, or interaction change in Agent Orchestrator. Read before proposing or implementing visual work."
+description: "Referencia para cambios de interfaz, componentes, layout, tema, movimiento e interacción en Delegient."
 ---
 
-# Design system — Agent Orchestrator
+# Sistema de diseño de Delegient
 
-Agent Orchestrator (AO) is serious desktop software for supervising parallel AI coding work. It makes the state of a project legible: what is running, what needs a human, what is safe to ship, and where intervention will have the most leverage.
+Delegient es una app de escritorio para supervisar agentes de programación en paralelo. La interfaz permite ver qué está trabajando, qué requiere una decisión y qué está listo para entregar.
 
-This is a product UI, not a marketing site. It must feel calm under sustained use, reward scanning, and preserve the terminal as a first-class working surface.
+La jerarquía visual favorece el uso prolongado, la lectura rápida de los estados y el espacio de trabajo del chat y la terminal.
 
-## Reference boundary and migration stance
+## Referencias y alcance
 
-This guide is deliberately based only on these approved visual references: the app shell; sidebar and its project section; tooltips; iconography; typography; tokens and themes; borders, shadows and outlines; the New Task, Clone Repository, Settings and Add Project flows; dropdowns used in Settings and New Task; and the kanban board with its cards.
-
-Do **not** infer a visual rule from another AO screen merely because it exists today. Much of the application is still being de-slopped. Existing rounded cards, isolated borders, shadows, all-caps metadata, extra helper copy, or one-off button styling outside the approved references are migration debt, not precedent.
-
-The guide is a future-state standard and a review tool. When current code conflicts with it, preserve functional behavior but move the surface toward this standard in the smallest safe change. Do not copy a legacy inconsistency into new work.
+El sistema de escritorio toma de RapidAuth la separación por tonos, los radios concéntricos y los controles planos en claro y oscuro. Usa los componentes compartidos y los tokens como referencia al extender una pantalla. Conserva la jerarquía y las acciones del flujo al adaptar una superficie heredada.
 
 ### Reference implementation map
 
@@ -25,6 +21,7 @@ Use these files to inspect the approved references. They show current behavior a
 | --- | --- |
 | App shell, page layout, topbar | [center-panel shell](frontend/src/renderer/components/CenterPanelShell.tsx), [page topbar](frontend/src/renderer/components/PageTopbar.tsx), [shell styles](frontend/src/renderer/styles.css) |
 | Home landing | [HomePage](frontend/src/renderer/components/HomePage.tsx), [NavRowHighlight](frontend/src/renderer/components/NavRowHighlight.tsx) |
+| Tarjetas ilustradas | [Tarjeta de Inicio y tablero](frontend/src/renderer/components/ProjectSourceCard.tsx), [carpeta](frontend/src/renderer/components/FolderIllustration.tsx), [estilos compartidos](frontend/src/renderer/components/illustrated-card.css), [Automatizaciones](frontend/src/renderer/components/AutomationsView.tsx), [Artefactos](frontend/src/renderer/components/ArtifactGalleryCard.tsx) |
 | Sidebar, sidebar buttons, project rows | [Sidebar](frontend/src/renderer/components/Sidebar.tsx), [sidebar primitive](frontend/src/renderer/components/ui/sidebar.tsx), [Button](frontend/src/renderer/components/ui/button.tsx), [NavRowHighlight](frontend/src/renderer/components/NavRowHighlight.tsx) |
 | Shell resize grips | [ResizeHandle](frontend/src/renderer/components/ResizeHandle.tsx), [useResizable](frontend/src/renderer/hooks/useResizable.ts) |
 | Tokens, themes, typography | [tokens](frontend/src/styles/tokens.css), [renderer semantic styles](frontend/src/renderer/styles.css), [docs tokens](frontend/src/docs/src/styles/tokens.css) |
@@ -34,6 +31,8 @@ Use these files to inspect the approved references. They show current behavior a
 | Clone Repository and Add Project | [Clone Repository](frontend/src/renderer/components/CloneRepositoryDialog.tsx), [Add Project flow](frontend/src/renderer/components/CreateProjectFlow.tsx), [agent sheet](frontend/src/renderer/components/CreateProjectAgentSheet.tsx) |
 | Settings and settings selectors | [Settings dialog](frontend/src/renderer/components/SettingsDialog.tsx), [global settings](frontend/src/renderer/components/GlobalSettingsForm.tsx), [project settings](frontend/src/renderer/components/ProjectSettingsForm.tsx), [Select](frontend/src/renderer/components/ui/select.tsx), [Dropdown menu](frontend/src/renderer/components/ui/dropdown-menu.tsx) |
 | Kanban board and cards | [Board route](frontend/src/renderer/components/SessionsBoard.tsx), [renderer adapter](frontend/src/renderer/components/SessionsBoardAdapters.tsx), [shared board/card view](packages/product-ui/src/SessionsBoardView.tsx), [board state presentation](frontend/src/renderer/lib/session-presentation.ts) |
+| Bandeja de notificaciones | [NotificationCenter](frontend/src/renderer/components/NotificationCenter.tsx), [consulta de historial](frontend/src/renderer/hooks/useNotificationsQuery.ts) |
+| Menú `/` del chat | [ComposerSuggestMenu](frontend/src/renderer/components/chat/ComposerSuggestMenu.tsx), [búsqueda y tipos de sugerencias](frontend/src/renderer/components/chat/composerSuggest.ts) |
 
 When a referenced file and this guide disagree, follow this guide for new work and log a targeted migration rather than spreading the discrepancy.
 
@@ -66,16 +65,13 @@ When design requirements compete, preserve them in this order:
 
 Never use visual polish to obscure a state transition, destructive action, connection failure, or uncertainty.
 
-## 2. Visual thesis
+## 2. Jerarquía visual
 
-**Dark-first precision instrument.** AO is a low-glare, near-neutral control surface with calm typography, disciplined color, and dense but breathable information. The visual result should feel more like a thoughtful desktop tool than a generic SaaS dashboard.
-
-- **Decoration:** minimal. Type, alignment, spacing, surface tone, and only necessary one-pixel boundaries establish hierarchy.
-- **Material:** layered charcoal surfaces—not pure black—with small tonal shifts reserved for nesting, hover, and elevation.
-- **Color:** rare, semantic, and stateful. A colored element must answer “what does this mean?”
-- **Shape:** modest radius, not a field of pills. A rounded control should read as a control; a panel should read as one composed container; ordinary metadata should remain text.
-- **Density:** compact by default. AO is used all day and needs high information capacity without cramped target sizes.
-- **Personality:** quiet competence. No gradients, glass, glow, stock imagery, decorative textures, emoji, or novelty visual language in the working UI, except the transient glass surfaces defined below.
+- **Claro y oscuro:** ambos temas mantienen las mismas capas y jerarquía. El tema Sistema sigue la preferencia del escritorio.
+- **Superficie:** el marco, los paneles y sus piezas se diferencian por tono. La tipografía, la alineación y el espacio separan los grupos.
+- **Color:** los acentos señalan estado, foco, selección o progreso. Acompaña el color de estado con una forma, un texto o ambos.
+- **Forma y densidad:** usa los radios y la escala compartidos. Reserva las pastillas para estados, contadores y controles donde aporten significado.
+- **Ilustraciones:** las tarjetas de acción pueden mostrar una escena compacta. En pantallas de trabajo, la tarea, el chat, la terminal y los datos tienen prioridad.
 
 ## 3. App architecture expressed visually
 
@@ -97,7 +93,7 @@ The layout is desktop-first. On constrained widths, preserve task content first,
   - One centered column (`max-w-[640px]`); no decorative upward translate.
   - "Star us" is a quiet text link with dashed underline on hover — never a filled button, accent pill, or bordered card.
   - Primary actions are a 2×2 grid; standalone agent is a grid cell (Clone to the cloud takes that cell when Developer Mode and Cloud are on), never a full-width extra row. Card labels follow verb + source: Clone a repo, Open a local folder, Open a workspace, Clone to the cloud, Start a standalone agent. Connect Mobile stays in settings — not on home.
-  - Recent project rows use shared `NavRowHighlight` (same growing pill as sidebar), not a flat `hover:bg-interactive-hover` wash. On home the pill fills with `--list-row-hover`; the action cards rest on `--group` and hover to `--list-row-active` (`bg-card` and `bg-accent` resolve to the same tone, so that pair showed no hover).
+  - Los proyectos recientes usan `NavRowHighlight`, compartido con la barra lateral. Las acciones usan `ProjectSourceCard` con su escena, texto y flecha. El color de reposo y el de hover salen de `illustrated-card.css`.
 - **Board:** the operational overview. Each lane has a semantic reason to exist and derived status determines placement.
 - **Session:** the working room. The conversation or terminal is primary; tabs, files, PRs, and inspector are supporting context.
 - **Terminals:** a dedicated surface for standalone shells; do not accidentally route users here from unrelated project-board shortcuts.
@@ -171,15 +167,19 @@ Do not show multiple competing status chips on a session card or sidebar row. Te
 
 Do not introduce one-off hex values, arbitrary radius, or unreviewed spacing. Use `frontend/src/styles/tokens.css` and the semantic aliases in `frontend/src/renderer/styles.css`.
 
-### Surface stack
+### Capas de superficie
 
-- Canvas: `--color-bg-primary`
-- Raised card / grouped content: `--color-bg-secondary`
-- Hover or selected sub-surface: `--color-bg-tertiary` or `--color-interactive-active`
-- Popover / modal elevation: `--color-bg-elevated`
-- Sidebar: `--color-bg-sidebar`
-- Terminal: `--color-bg-terminal-opaque` as a painted surface; preserve terminal-specific text colors
-- Boundaries: `--color-border` for ordinary hairlines; `--color-border-strong` only when separation must survive dense content
+| Uso | Token |
+| --- | --- |
+| Marco de la ventana | `--frame` |
+| Panel de trabajo | `--card` |
+| Grupo dentro de un panel | `--group` |
+| Pieza o control en un grupo | `--piece` |
+| Menú o panel flotante | `--flyout` |
+| Hover y selección de filas | `--list-row-hover` y `--list-row-active` |
+| Terminal con fondo opaco | `--color-bg-terminal-opaque` |
+
+Usa `--shadow-flyout` para elevar superficies flotantes cuando lo necesiten. Conserva la paleta de texto de la terminal y usa `--color-border` para divisiones estructurales.
 
 ### Text stack
 
@@ -201,22 +201,20 @@ Use the font tokens. On macOS they resolve to the system faces (SF Pro / SF Mono
 
 - **UI and body:** `--font-family-base` (`-apple-system` on macOS, `Geist Variable` elsewhere).
 - **Code, terminal, compact labels:** `--font-family-mono` (`SF Mono` on macOS, `Geist Mono Variable` elsewhere).
-- **Weights:** 500 medium for controls and small hierarchy; 600 only for headings, selected values, and genuinely primary emphasis.
+- **Pesos:** la escala de interfaz usa 400 para lectura y 500 para controles, títulos y énfasis. Los alias heredados de semibold y bold resuelven a 500.
 - **Numbers:** use tabular figures for metrics, timestamps, diffs, and columns where alignment matters.
 
-### Type scale
+### Escala tipográfica
 
-| Role | Token | Intended use |
+| Uso | Token | Tamaño |
 | --- | --- | --- |
-| Nano | 8px | exceptional compact rail chrome only |
-| Micro | 10px / `--font-size-xs` | compact metadata and tight pills |
-| Caption | 11px / `--font-size-caption` | lane labels, secondary labels, compact metadata |
-| Secondary | 12px / `--font-size-sm` | helper copy and compact list detail |
-| Dense control | 13px / `--font-size-base` | buttons, board controls, project rows |
-| Body | 14px / `--font-size-md` | readable prose and normal UI content |
-| Dialog title | 15px / `--font-size-subtitle` | modal and section titles |
-| Empty state | 17px / `--font-size-heading-sm` | short guidance headings |
-| Page heading | 21–22px | route-level title only |
+| Metadatos compactos | `--font-size-caption` | 12 px |
+| Texto secundario | `--font-size-sm` | 13 px |
+| Controles y texto de interfaz | `--font-size-base`, `--font-size-md` | 15 px |
+| Prosa y mensajes | `--font-size-body` | 16 px |
+| Título de diálogo | `--font-size-subtitle` | 18 px |
+| Título de estado vacío | `--font-size-heading-sm` | 20 px |
+| Encabezado de página | `--font-size-heading` | 24 px |
 
 Use sentence case everywhere a user reads or acts: page titles, buttons, menu items, field labels, section labels, statuses, and compact metadata. Mono is for code-like values (branches, paths, repository URLs, commands, aligned numbers), not for making ordinary UI feel technical. Never use ALL CAPS labels.
 
@@ -327,11 +325,10 @@ Cmd+K, the board's archive, and the cloud New task dialog may use the shared `ov
 
 ### Kanban board and cards
 
-- The board is the project’s operational overview, not a KPI dashboard. The canonical delivery lanes are Working, Needs you, In review, and Ready to merge; archive is a separate history state.
+- El tablero resume el trabajo del proyecto en cuatro columnas: **En desarrollo**, **Validando**, **En revisión** y **Listo**. El estado derivado decide la columna. **Tu turno** filtra los trabajos que requieren atención. Los demás filtros y el selector **Kanban / Lista** comparten ese conjunto de sesiones.
 - The archive is not part of the board surface. A quiet Archived sessions button with its count sits under the lanes (30px, with an even 4px gap to the row's divider and the panel's bottom and left edges, so its label sits on the sidebar account row's line) and opens the archive in the Cmd+K surface: a full-height modal (it keeps its size however few cards match) with a focused search field over a grid of the archived sessions as compact board cards (same menu and actions; no Terminated status, PR progress line or footer strip: the title, then the branch with the time at its end, then the PRs on their own line), at least three to a row, every card in a row as tall as the tallest, newest first. One selection lights one card (the hover fill and a `border-strong` edge, switched instantly with no fade): the arrow keys move it through the grid as laid out (Left/Right one card within the row, stopping at its ends, Up/Down one row in the same column, Home/End, PageUp/PageDown), and the pointer takes it only when it actually moves. The search field keeps focus and points at the selected card (a combobox over a grid, since each card holds its own buttons and links). Enter or a click opens the session; ⌘↵ restores the selected card; ⌘⌫ asks to delete it through the same confirm as its trash button (from the search only when there is no text before the caret, so it never takes over text editing). Tab walks the selected card's own controls, then the close ✕, then back to the search. The search bar ends in the dialog's close ✕, and Cmd+K's Archived sessions (current project) and Archived sessions in a sidebar project's ⋮ and right-click menu (one shared list, with the count trailing, hidden while the archive is empty) open the same modal. Every entry point to it is named Archived sessions, a place, never a bare Archive, which reads as archiving the project; Archive stays the verb for archiving one session. It opens over whatever page is showing, never navigating there (only opening or restoring a session from it moves the user), and closing it leaves the page as it was.
-- Lanes are one continuous grid separated by shared vertical dividers, with a compact header: semantic dot, sentence-case name, and count. Do not turn every lane into a rounded panel.
-- A board card represents one session—the legitimate exception to “no individual borders.” It is an actionable object with a bounded, draggable/clickable area. Keep its edge quiet; attention is expressed by the single semantic status treatment, not extra colored strips, badges, or shadows.
-- Card information order: agent avatar + task title; branch only when it adds identity; PR/review evidence only when present; one derived status line; then compact time/usage metadata. Avoid duplicate status words, repeated provider names, and metric clutter.
+- Las columnas tienen separación por espacio y tono. Cada encabezado muestra color semántico, nombre y contador.
+- La tarjeta se organiza en tres bloques: estado y tiempo arriba, título y rama en el centro, agente y referencias a issue o PR abajo. La pastilla de estado concentra el color. El título y la acción principal mantienen su posición al pasar el puntero.
 - Title gets the visual weight. Avatar is small and recognisable, branch is mono and muted, PRs are compact evidence links, and timestamps/numbers use tabular figures where they scan in columns.
 - One fixed action slot may appear on hover/focus without shifting the title. Destructive action remains visually quiet until intentional hover/focus but always keyboard reachable.
 - Needs-human attention may use the dedicated semantic color and restrained motion. Do not pulse multiple cards, animate lane counts, or make success/caution states compete for attention.
@@ -339,6 +336,29 @@ Cmd+K, the board's archive, and the cloud New task dialog may use the shared `ov
 ### Shared-list rule
 
 When several peer objects are primarily chosen or scanned—projects, settings sections, source choices, dropdown options—use a shared surface with adjacent rows and subtle dividers where necessary. Use individual cards only when each object carries a distinct, actionable operational payload, as board sessions do. Settings cards follow this with no outline: the filled background groups them and hairline dividers separate the items (rows fit their content with 10px vertical padding).
+
+### Tarjetas ilustradas
+
+- **Inicio y tablero vacío** reutilizan `ProjectSourceCard`. La escena de carpeta usa `FolderIllustration` con el icono de la acción. Debajo van el título, la descripción y la flecha de navegación.
+- **Automatizaciones y Artefactos** comparten la superficie, el espaciado y la jerarquía de la tarjeta. Las plantillas ilustran el trabajo recurrente y la galería muestra el tipo de documento dentro de la carpeta.
+- El hover usa la transición compartida. La ilustración responde al puntero cuando el sistema permite movimiento. El foco de teclado y el estado deshabilitado siguen visibles.
+
+### Menú de comandos y skills
+
+- `/` muestra **Comandos**, **Skills** y **Del agente**. La última sección reúne las entradas que el proveedor publica sin identificar su tipo. **De la app** identifica los atajos integrados.
+- Cada fila muestra el nombre y una línea de descripción. El puntero y el teclado comparten una sola fila activa. El foco sigue en el campo del chat mientras se escribe o se recorren las sugerencias.
+- La búsqueda compara el catálogo disponible por nombre y descripción y renderiza hasta 50 resultados. Mantén esa diferencia entre el catálogo y las filas que se muestran.
+
+### Bandeja de notificaciones
+
+- La campana abre un panel de altura limitada al espacio disponible. La cabecera mantiene visible la acción **Borrar todo** mientras el historial se desplaza dentro del panel.
+- Cada aviso muestra el tipo con un icono, la hora y el título. El mensaje, la tarea, el proyecto y el equipo aparecen cuando aportan contexto. El texto largo puede ocupar varias líneas.
+- **Requiere atención** identifica un aviso pendiente aunque ya se haya leído. **Resuelto** usa un tono neutro. El estado de lectura se indica con el fondo de la fila.
+- La acción de borrar cada aviso aparece al pasar el puntero o al enfocar la fila con el teclado. En pantallas táctiles permanece visible.
+
+| Claro | Oscuro |
+| --- | --- |
+| ![Bandeja de notificaciones en tema claro](docs/images/ui/notifications-light.webp) | ![Bandeja de notificaciones en tema oscuro](docs/images/ui/notifications-dark.webp) |
 
 ### Terminal and conversation
 
@@ -364,6 +384,7 @@ Motion is functional and modest.
 
 - **macOS:** maintain traffic-light clearance and the fixed titlebar navigation cluster. Page and session headers are the drag region; controls inside them opt out.
 - **Windows/Linux:** each page renders its own header inside the center panel; preserve the Windows titlebar and Linux native frame and collapsed-sidebar inset.
+- **Restauración de ventana:** el perfil de escritorio guarda posición, tamaño, maximización y zoom de la ventana principal. Si el monitor guardado ya no está conectado, se utiliza el área visible de la pantalla principal.
 - **Narrow center panels:** compact secondary actions, then inspector content, before hiding the task itself.
 - **Sidebar:** may collapse to its icon rail or an overlay; every icon must remain labeled through tooltip and accessible name.
 - **Inspector:** collapses to zero without reflowing the active terminal/chat into an unusable transient width.
@@ -442,6 +463,17 @@ Approve only when the answer to every applicable check is yes. Otherwise classif
 - **Blocker:** creates misleading operational state, inaccessible action/focus, unsafe destructive affordance, or a new one-off primitive.
 - **Must fix:** violates an explicit visual rule: heavy/individual borders, gradient, permanent decorative shadow, ALL CAPS label, noisy helper copy, or duplicated component treatment.
 - **Follow-up migration:** a legacy surface outside this reference boundary that should be aligned later; record it without using it to lower the standard for this change.
+
+## Capturas de referencia
+
+Capturas de Electron en macOS con datos de ejemplo. Cada enlace abre la imagen a tamaño completo.
+
+| Superficie | Tema claro | Tema oscuro |
+| --- | --- | --- |
+| Inicio y accesos a proyectos | [Claro](docs/images/ui/home-light.webp) | [Oscuro](docs/images/ui/home-dark.webp) |
+| Tablero con tareas | [Claro](docs/images/ui/kanban-light.webp) | [Oscuro](docs/images/ui/kanban-dark.webp) |
+| Tarjetas del tablero vacío | [Claro](docs/images/ui/board-folders-light.webp) | [Oscuro](docs/images/ui/board-folders-dark.webp) |
+| Menú `/` del chat | [Claro](docs/images/ui/slash-menu-light.webp) | [Oscuro](docs/images/ui/slash-menu-dark.webp) |
 
 ## Decisions log
 
