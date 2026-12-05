@@ -46,6 +46,7 @@ import { fetchPairingCode, mobilePairingCodeQueryKey, PAIRING_CODE_REFRESH_MS } 
 import { findSettingsTarget, highlightSettingsTarget, SETTINGS_FOCUS_HIGHLIGHT_MS } from "../lib/settings-focus";
 import { useEdgeFade } from "../hooks/useEdgeFade";
 import { SettingsBrowserLinkContext, SettingsBrowserOverlay } from "./settings/SettingsBrowserOverlay";
+import { MenuModalDefaultContext } from "./ui/dropdown-menu";
 
 function initialProjectSaveState(): ProjectSettingsSaveState {
 	return { phase: "idle" };
@@ -518,7 +519,7 @@ export function SettingsPane() {
 					key={entry.bodyKey}
 					ref={entry === layer ? scrollerRef : undefined}
 				>
-					<div className="settings-dialog-body mx-auto flex w-full max-w-6xl flex-col gap-4 px-6 pb-12 pt-6" data-telemetry-surface={entry.telemetrySurface}>
+					<div className="settings-dialog-body flex w-full flex-col gap-4 px-6 pb-12 pt-6" data-telemetry-surface={entry.telemetrySurface}>
 						{entry.body()}
 					</div>
 				</div>
@@ -581,7 +582,7 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 	return (
 		<>
 		{createPortal(
-			<div className="contents" data-telemetry-surface={layer.telemetrySurface} onPointerDownCapture={(event) => { bodyPointerDown.current = event.nativeEvent; }}>{layer.body()}</div>,
+			<div className="contents" data-telemetry-surface={layer.telemetrySurface} onPointerDownCapture={(event) => { bodyPointerDown.current = event.nativeEvent; }}><MenuModalDefaultContext.Provider value>{layer.body()}</MenuModalDefaultContext.Provider></div>,
 			bodyHost,
 		)}
 		<Dialog.Root open={!covered} onOpenChange={(open) => { if (!open) layer.close(); }}>
@@ -598,13 +599,13 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 						"fixed left-1/2 top-1/2 z-overlay h-[min(40rem,calc(100vh-3rem))] w-(--size-settings-dialog-wide) max-h-none -translate-x-1/2 -translate-y-1/2 origin-center overflow-hidden p-0 animate-modal-in motion-reduce:animate-none sm:rounded-lg",
 					)}
 					onOpenAutoFocus={(event) => {
-						// Land on the current section (or the first field), not the close button.
+						// Land on the dialog itself, not the close button and not a nav row:
+						// focusing a row from a menu click made Chrome draw its keyboard ring.
+						// Tab moves on to the current section from here.
 						const root = contentRef.current;
-						const target = root?.querySelector<HTMLElement>('nav button[aria-current="page"]:not(:disabled)')
-							?? root?.querySelector<HTMLElement>('.settings-dialog-body :is(input, textarea, select, button):not(:disabled)');
-						if (!target) return;
+						if (!root) return;
 						event.preventDefault();
-						target.focus({ preventScroll: true });
+						root.focus({ preventScroll: true });
 					}}
 					onCloseAutoFocus={restoreFocusOnClose}
 					onPointerDownOutside={(event) => {
@@ -638,15 +639,15 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 				>
 					<SwipeNavigation containerRef={contentRef} navigation={layer.navigation} />
 					<div className="flex h-full min-h-0">
-						<aside className="flex w-48 shrink-0 flex-col border-r border-(--color-border-settings-dialog-header) bg-card">
-							<p className="px-3 pb-1 pt-1.5 text-2xs font-medium tracking-normal text-muted-foreground/60">{t("shell.projectSettings")}</p>
-							<nav aria-label={t("settings.navSectionsAria")} className="flex flex-col gap-0.5 p-2 pt-0">
+						<aside className="flex w-60 shrink-0 flex-col bg-(--dialog-aside) p-2.5 [--bridge-interactive-hover:color-mix(in_srgb,var(--group)_50%,transparent)] [--bridge-interactive-active:var(--group)] [--color-interactive-hover:color-mix(in_srgb,var(--group)_50%,transparent)] [--color-interactive-active:var(--group)]">
+							<p className="px-3.5 pb-2 pt-1 text-xs text-muted-foreground">{t("shell.projectSettings")}</p>
+							<nav aria-label={t("settings.navSectionsAria")} className="flex flex-col gap-1.5">
 								{layer.navItems.map(({ id, label, icon: Icon, active, disabled, onSelect }) => (
 									<Pressable
 										aria-current={active ? "page" : undefined}
 										className={cn(
 											NAV_ROW_HIGHLIGHT_HOST_CLASS,
-											"flex h-8 w-full items-center gap-2 rounded-lg px-2.5 text-sm font-medium text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
+											"flex h-11 w-full items-center gap-3 rounded-[12px] px-3.5 text-sm font-medium text-muted-foreground [&>[data-nav-row-highlight]]:rounded-[12px] disabled:cursor-not-allowed disabled:opacity-50",
 										)}
 										data-active={active}
 										disabled={disabled}
@@ -654,14 +655,14 @@ function ProjectSettingsModal({ layer, covered }: { layer: SettingsLayerState; c
 										onClick={onSelect}
 									>
 										<NavRowHighlight active={active} disabled={disabled} />
-										<Icon aria-hidden="true" className="relative z-[1] size-icon-md shrink-0" />
+										<Icon aria-hidden="true" className="relative z-[1] shrink-0" />
 										<span className="relative z-[1] min-w-0 flex-1 truncate">{label}</span>
 									</Pressable>
 								))}
 							</nav>
 							<div className="mt-auto"><SettingsSaveStatus layer={layer} /></div>
 						</aside>
-						<div className="flex min-w-0 flex-1 flex-col bg-card">
+						<div className="flex min-w-0 flex-1 flex-col bg-(--card)">
 							<DialogHeader className={cn(settingsDialogHeaderClass, "flex h-auto shrink-0 flex-row items-center justify-between border-b-0 py-3 pl-(--size-modal-padding) pr-3")}>
 								<Dialog.Title className="settings-dialog-title">{layer.title}{layer.remoteHostId && <span className="ml-2 text-xs font-normal text-muted-foreground">· {labelForHost(layer.remoteHostId) ?? layer.remoteHostId}</span>}</Dialog.Title>
 								<Dialog.Description className="sr-only">{t("settings.project.dialogDescription")}</Dialog.Description>

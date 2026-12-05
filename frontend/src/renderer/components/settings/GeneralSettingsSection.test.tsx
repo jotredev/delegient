@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "../../hooks/useSettings";
@@ -63,6 +63,64 @@ function settings(overrides: Partial<Settings>): Settings {
 beforeEach(() => {
 	settingsMock.mockReset();
 	updateRetentionMock.mockReset();
+});
+
+describe("color theme", () => {
+	it("offers all three theme modes directly in Appearance", async () => {
+		const user = userEvent.setup();
+		settingsMock.mockReturnValue(settings({}));
+		renderSection();
+		expect(screen.queryByRole("button", { name: "Color theme" })).toBeNull();
+		expect(screen.queryByText("Color theme")).toBeNull();
+		const scope = within(screen.getByRole("heading", { name: "Appearance" }).closest("section")!);
+		const theme = scope.getByRole("radiogroup", { name: "Theme" });
+		expect(within(theme).getByRole("radio", { name: "Light" })).toBeInTheDocument();
+		expect(within(theme).getByRole("radio", { name: "System" })).toBeInTheDocument();
+		const previousTheme = useUiStore.getState().themePreference;
+		try {
+			await user.click(within(theme).getByRole("radio", { name: "Dark" }));
+			expect(useUiStore.getState().themePreference).toBe("dark");
+			expect(within(theme).getByRole("radio", { name: "Dark" })).toBeChecked();
+			await user.keyboard("{ArrowLeft>}");
+			await waitFor(() => expect(within(theme).getByRole("radio", { name: "Light" })).toBeChecked());
+			await user.keyboard("{/ArrowLeft}");
+		} finally {
+			useUiStore.getState().setThemePreference(previousTheme);
+		}
+	});
+});
+
+it("places the file-opening preference, split panes and terminal controls in their own sections", async () => {
+	settingsMock.mockReturnValue(settings({}));
+	const previousDeveloperMode = useUiStore.getState().developerMode;
+	useUiStore.getState().setDeveloperMode(false);
+	try {
+		renderSection();
+		const workspace = within(screen.getByRole("heading", { name: "Workspace" }).closest("section")!);
+		const terminal = within(screen.getByRole("heading", { name: "Terminal" }).closest("section")!);
+		expect(workspace.getByRole("switch", { name: "Ask how to open chat files" })).toBeInTheDocument();
+		expect(terminal.getByRole("switch", { name: /copy on select/i })).toBeInTheDocument();
+		expect(workspace.queryByRole("switch", { name: "Split panes" })).not.toBeInTheDocument();
+		await userEvent.click(screen.getByRole("switch", { name: "Developer mode" }));
+		expect(workspace.getByRole("switch", { name: "Split panes" })).toBeInTheDocument();
+	} finally {
+		useUiStore.getState().setDeveloperMode(previousDeveloperMode);
+	}
+});
+
+it("saves the file-opening preference from General settings", async () => {
+	settingsMock.mockReturnValue(settings({}));
+	renderSection();
+
+	const setting = screen.getByRole("switch", { name: "Ask how to open chat files" });
+	expect(setting).not.toBeChecked();
+	await userEvent.click(setting);
+	expect(setting).toBeChecked();
+	expect(localStorage.getItem("ao.showFileOpenMenu")).toBe("true");
+	await userEvent.click(setting);
+	expect(setting).not.toBeChecked();
+	expect(localStorage.getItem("ao.showFileOpenMenu")).toBe("false");
+	localStorage.removeItem("ao.showFileOpenMenu");
 });
 
 describe("archived session retention", () => {

@@ -83,11 +83,11 @@ export type PRStripTone = "success" | "passive" | "neutral" | "working" | "warni
 export type PRStripCell = {
 	key: "ci" | "comments" | "approvals";
 	title: string;
-	/** What still needs a look ("2 failing", "1 unresolved"); left out when nothing does. */
+	/** The visible status ("2 failing", "1 unresolved", "Approved"). */
 	note?: string;
-	/** A shorter note for when three cells share the row, so it still fits beside the title ("1" for "1 unresolved"). */
-	shortNote?: string;
-	noteTone?: "error" | "warning" | "neutral";
+	noteTone?: "error" | "warning" | "success" | "neutral";
+	/** Provider destination when the card has no inline details to open. */
+	href?: string;
 	/** Left to right; an empty list draws an empty, hatched bar. */
 	segments: { tone: PRStripTone; count: number; label: string }[];
 	/** Every count in words, for screen readers and the bar's tooltip. */

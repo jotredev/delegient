@@ -778,12 +778,19 @@ type ChatMCPReloadResult struct {
 	Authoritative bool
 }
 
-// ChatSkill is one capability the provider exposes to the agent, which a user can
-// invoke by name.
+// ChatSkillKindSkill and ChatSkillKindCommand identify the kinds of chat suggestions a provider can report.
+const (
+	ChatSkillKindSkill   = "skill"
+	ChatSkillKindCommand = "command"
+)
+
+// ChatSkill is one capability a user can invoke by name in the slash menu.
 type ChatSkill struct {
 	Name        string
 	DisplayName string
 	Description string
+	// Kind is empty when the provider does not distinguish skills from commands.
+	Kind string
 	// InputHint is the provider's short argument placeholder, for example
 	// "<issue-number>". It is presentation only; invocation remains ordinary
 	// message text beginning with /Name.

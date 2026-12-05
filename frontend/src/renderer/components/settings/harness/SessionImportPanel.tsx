@@ -187,9 +187,9 @@ export function SessionImportPanel({ harness }: { harness: AgentId }) {
 				) : null}
 			</div>
 			{preview.isPending ? null : (
-				<div className="flex min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-md border border-border">
+				<div className="flex min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-(--radius-group) bg-(--group)">
 					{/* Outside the scroller: rows never pass under it, so no fill is needed. */}
-					<label className="flex shrink-0 items-center gap-3 border-b border-border px-3 py-2 text-xs">
+					<label className="flex shrink-0 items-center gap-3 px-3 py-2 text-xs">
 						<Checkbox
 							aria-label={t("sessionImport.selectAllAria")}
 							checked={
@@ -316,7 +316,7 @@ function ImportRow({
 	);
 	const sessionId = c.sessionId || (result?.status !== "failed" ? result?.sessionId : undefined);
 	return (
-		<label className="flex cursor-pointer items-start gap-3 border-b border-border px-3 py-3 last:border-0">
+		<label className="flex cursor-pointer items-start gap-3 px-3 py-3">
 			<Checkbox
 				aria-label={t("sessionImport.selectConversation", { title: c.title })}
 				className="mt-0.5"

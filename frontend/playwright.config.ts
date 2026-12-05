@@ -19,6 +19,8 @@ export default defineConfig({
 		command: process.env.DELEGIENT_PERF_PRODUCTION === "1"
 			? "node scripts/performance-web.mjs"
 			: `npm run dev:web -- --port ${port} --host 127.0.0.1`,
+		// Demo-page tests use English accessible names irrespective of the app default.
+		env: { VITE_DEV_WEB_LOCALE: "en" },
 		port,
 		reuseExistingServer: !process.env.CI,
 	},

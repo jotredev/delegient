@@ -7877,6 +7877,8 @@ export interface components {
             description?: string;
             displayName: string;
             inputHint?: string;
+            /** @enum {string} */
+            kind?: "skill" | "command";
             name: string;
             source?: string;
         };

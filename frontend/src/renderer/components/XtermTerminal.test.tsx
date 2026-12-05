@@ -563,6 +563,13 @@ describe("XtermTerminal", () => {
 		}
 	});
 
+	it("starts with the readable desktop terminal size and honors an explicit size", () => {
+		const { rerender } = render(<XtermTerminal theme="dark" />);
+		expect(state.lastTerminal?.options.fontSize).toBe(14);
+		rerender(<XtermTerminal theme="dark" fontSize={16} />);
+		expect(state.lastTerminal?.options.fontSize).toBe(16);
+	});
+
 	it("preserves the agent TUI palette without contrast remapping", () => {
 		render(<XtermTerminal theme="dark" />);
 
@@ -818,45 +825,20 @@ describe("XtermTerminal", () => {
 		}
 	});
 
-	it("updates the live terminal palette when the named color theme changes", () => {
+	const terminalBackgroundStyle = () => {
 		const style = document.createElement("style");
-		style.textContent = `
-			:root {
-				--color-bg-terminal-opaque: #101317;
-				--color-text-terminal: #d7d7d2;
-				--color-working: #60a5fa;
-			}
-		`;
+		style.textContent = ":root { --color-bg-terminal-opaque: #0d1117; }";
 		document.head.appendChild(style);
-		delete document.documentElement.dataset.styleTheme;
-		useUiStore.setState({ themeStyle: "orchestrate" });
-
-		try {
-			render(<XtermTerminal theme="dark" />);
-			expect(state.lastTerminal!.options.theme).toMatchObject({ background: "#101317" });
-
-			act(() => useUiStore.getState().setThemeStyle("github"));
-
-			// Named palettes come from the injected theme catalog stylesheet.
-			expect(state.lastTerminal!.options.theme).toMatchObject({
-				background: "#0d1117",
-				cursor: "#4493f8",
-				foreground: "#e6edf3",
-				red: "#f85149",
-			});
-		} finally {
-			style.remove();
-			delete document.documentElement.dataset.styleTheme;
-			act(() => useUiStore.setState({ themeStyle: "orchestrate" }));
-		}
-	});
+		return style;
+	};
 
 	it.each(["dark", "light"] as const)("toggles transparency on a retained %s terminal", (theme) => {
 		setNavigatorPlatform("MacIntel");
-		useUiStore.setState({ windowTranslucency: true, themeStyle: "github" });
+		useUiStore.setState({ windowTranslucency: true });
+		const style = terminalBackgroundStyle();
 		const view = render(<XtermTerminal theme={theme} />);
 		const terminal = state.lastTerminal!;
-		const background = theme === "dark" ? "#0d1117" : "#ffffff";
+		const background = "#0d1117";
 		try {
 			expect(terminal.options.allowTransparency).toBe(true);
 			expect(terminal.options.theme).toMatchObject({
@@ -869,26 +851,27 @@ describe("XtermTerminal", () => {
 			expect(terminal.options.theme).toMatchObject({ background });
 			act(() => useUiStore.getState().setWindowTranslucency(true));
 			expect(terminal.options.theme).toMatchObject({ background: "#00000000" });
-			act(() => useUiStore.getState().setThemeStyle("orchestrate"));
-			expect(terminal.options.theme).toMatchObject({ background: "#00000000" });
 			expect(state.lastTerminal).toBe(terminal);
 			expect(terminal.dispose).not.toHaveBeenCalled();
 			expect(terminal.clear).not.toHaveBeenCalled();
 		} finally {
 			view.unmount();
-			act(() => useUiStore.setState({ windowTranslucency: false, themeStyle: "orchestrate" }));
+			style.remove();
+			act(() => useUiStore.setState({ windowTranslucency: false }));
 		}
 	});
 
 	it("keeps terminals opaque outside macOS even with a saved transparency preference", () => {
-		useUiStore.setState({ windowTranslucency: true, themeStyle: "github" });
+		useUiStore.setState({ windowTranslucency: true });
+		const style = terminalBackgroundStyle();
 		const view = render(<XtermTerminal theme="dark" />);
 		try {
 			expect(state.lastTerminal!.options.allowTransparency).toBe(false);
 			expect(state.lastTerminal!.options.theme).toMatchObject({ background: "#0d1117" });
 		} finally {
 			view.unmount();
-			act(() => useUiStore.setState({ windowTranslucency: false, themeStyle: "orchestrate" }));
+			style.remove();
+			act(() => useUiStore.setState({ windowTranslucency: false }));
 		}
 	});
 
@@ -2804,7 +2787,7 @@ describe("XtermTerminal", () => {
 
 	it("translates wheel motion into SGR wheel reports for zellij scrollback", () => {
 		const onInput = vi.fn();
-		render(<XtermTerminal theme="dark" onReady={(terminal) => terminal.onUserInput(onInput)} />);
+		render(<XtermTerminal theme="dark" fontSize={12} onReady={(terminal) => terminal.onUserInput(onInput)} />);
 		// rowHeight = fontSize(12) * lineHeight(1.35) = 16.2px; -50px => 3 lines up.
 		const suppressed = state.lastTerminal!.wheelHandler!({ clientX: 0, clientY: 0, deltaY: -50 } as WheelEvent);
 
@@ -2866,7 +2849,7 @@ describe("XtermTerminal", () => {
 
 	it("scrolls xterm's own viewport for normal-buffer panes with mouse tracking off (codex, plain shell)", () => {
 		const onInput = vi.fn();
-		render(<XtermTerminal theme="dark" onReady={(terminal) => terminal.onUserInput(onInput)} />);
+		render(<XtermTerminal theme="dark" fontSize={12} onReady={(terminal) => terminal.onUserInput(onInput)} />);
 		state.lastTerminal!.modes.mouseTrackingMode = "none";
 		state.lastTerminal!.buffer.active.type = "normal";
 
@@ -2883,7 +2866,7 @@ describe("XtermTerminal", () => {
 
 	it("falls back to PageUp/PageDown for alt-buffer panes with mouse tracking off", () => {
 		const onInput = vi.fn();
-		render(<XtermTerminal theme="dark" onReady={(terminal) => terminal.onUserInput(onInput)} />);
+		render(<XtermTerminal theme="dark" fontSize={12} onReady={(terminal) => terminal.onUserInput(onInput)} />);
 		state.lastTerminal!.modes.mouseTrackingMode = "none";
 		// Alt buffer: no local scrollback to move, and no keyboard-scroll hint, so a
 		// page key per notch is the best fallback.
@@ -2900,7 +2883,7 @@ describe("XtermTerminal", () => {
 	it("sends SGR reports on Windows when the pane tracks the mouse (conpty delivers them to the app)", () => {
 		setNavigatorPlatform("Win32");
 		const onInput = vi.fn();
-		render(<XtermTerminal theme="dark" onReady={(terminal) => terminal.onUserInput(onInput)} />);
+		render(<XtermTerminal theme="dark" fontSize={12} onReady={(terminal) => terminal.onUserInput(onInput)} />);
 		// A mouse-tracking pane gets SGR reports on every platform; on Windows conpty
 		// forwards them straight to the app. Keyboard-scroll panes (opencode) opt out
 		// via the paneScrollsByKeyboard hint, tested separately.

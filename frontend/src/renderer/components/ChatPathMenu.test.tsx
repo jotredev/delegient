@@ -68,6 +68,7 @@ describe("chat path menus", () => {
 		const trigger = kind === "inline" ? screen.getByRole("button", { name: "Open src/a file.ts in Files" }) : screen.getByRole("link", { name: "source" });
 		await userEvent.click(trigger);
 		expect(openFile).toHaveBeenCalledExactlyOnceWith("/other-project/src/a file.ts", 12);
+		// The direct click does not need to discover local editors.
 		expect(getState).not.toHaveBeenCalled();
 		fireEvent.contextMenu(trigger);
 		expect(action).not.toHaveBeenCalled();

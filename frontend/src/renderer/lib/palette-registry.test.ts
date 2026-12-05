@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { appI18n } from "../i18n";
-import { buildChoiceCommands, buildSettingsCommands, buildShortcutCommands, choiceValue, type PalettePreferences } from "./palette-registry";
+import { buildChoiceCommands, buildSettingsCommands, buildShortcutCommands, type PalettePreferences } from "./palette-registry";
 import { filterCommands } from "./command-palette";
 
 const t = appI18n.t.bind(appI18n);
@@ -73,7 +73,8 @@ describe("palette registry", () => {
 		const ids = buildSettingsCommands(t, { developerMode: true, diagnostics: true, mac: true }).map((item) => item.id);
 		// Closed-lid keep awake is part of Keep this Mac awake.
 		expect(ids).not.toContain("setting:keep-awake-lid");
-		expect(ids).toContain("setting:color-theme");
+		// Desktop has one color style, so there is no row to pick it.
+		expect(ids).not.toContain("setting:color-theme");
 		expect(ids).toContain("setting:computer-use");
 	});
 
@@ -88,7 +89,7 @@ describe("palette registry", () => {
 		// API keys are set from a harness's Account, so a key search lands there too.
 		expect(filterCommands(items, "api key")[0]?.action).toMatchObject({ kind: "open-settings-section", section: "harness" });
 		expect(filterCommands(items, "pair phone")[0]?.id).toBe("setting:mobile");
-		expect(filterCommands(items, "color theme")[0]?.id).toBe("setting:color-theme");
+		expect(filterCommands(items, "color theme").map((item) => item.id)).not.toContain("setting:color-theme");
 		expect(filterCommands(items, "dark mode")[0]?.id).toBe("setting:theme");
 	});
 
@@ -100,7 +101,6 @@ describe("palette registry", () => {
 
 	const prefs: PalettePreferences = {
 		themePreference: "dark",
-		themeStyle: "nord",
 		locale: "en",
 		terminalClickMode: "app",
 		chatSendKeyMode: "enter",
@@ -121,7 +121,7 @@ describe("palette registry", () => {
 			state: t("settings.theme.dark"),
 			action: { kind: "open-view", view: { mode: "choices", menu: "theme" } },
 		});
-		expect(items.find((item) => item.id === "setting:color-theme")?.state).toBe("Nord");
+		expect(items.find((item) => item.id === "setting:color-theme")).toBeUndefined();
 	});
 
 	it("checks the current choice and keeps the list open after a pick", () => {
@@ -129,13 +129,11 @@ describe("palette registry", () => {
 		expect(rows.map((row) => row.id)).toEqual(["choice:theme:light", "choice:theme:dark", "choice:theme:system"]);
 		expect(rows.filter((row) => row.checked).map((row) => row.id)).toEqual(["choice:theme:dark"]);
 		expect(rows.every((row) => row.keepOpen)).toBe(true);
-		expect(choiceValue("choice:color-theme:nord")).toBe("nord");
-		expect(choiceValue("setting:theme")).toBeUndefined();
 	});
 
 	it("finds a list by one of its options rather than listing the option", () => {
 		const items = buildSettingsCommands(t, { developerMode: false, diagnostics: false, prefs });
-		expect(filterCommands(items, "nord")[0]?.id).toBe("setting:color-theme");
+		expect(filterCommands(items, "system")[0]?.id).toBe("setting:theme");
 		expect(items.some((item) => item.id.startsWith("choice:"))).toBe(false);
 	});
 });

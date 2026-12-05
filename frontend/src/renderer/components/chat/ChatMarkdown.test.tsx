@@ -77,7 +77,34 @@ function renderWithSessionLinkHandler(text: string, onSessionLinkOpen: (url: str
 	return renderWithQueries(<ChatLinkProvider onSessionLinkOpen={onSessionLinkOpen}><ChatMarkdown text={text} /></ChatLinkProvider>);
 }
 
+
 describe("ChatMarkdown", () => {
+	it.each(["chip", "link"])("opens a file %s directly by default and asks when enabled", async (kind) => {
+		const onFileOpen = vi.fn();
+		const onFileOpenBeside = vi.fn();
+		const source = kind === "chip" ? "`src/app.ts:12`" : "[source](src/app.ts#L12)";
+		render(<ChatLinkProvider onFileOpen={onFileOpen} onFileOpenBeside={onFileOpenBeside} workspacePaths={["src/app.ts"]}>
+			<ChatMarkdown text={source} />
+		</ChatLinkProvider>);
+		const file = () => kind === "chip"
+			? screen.getByRole("button", { name: "Open src/app.ts in Files" })
+			: screen.getByRole("link", { name: "source" });
+		await userEvent.click(file());
+		expect(onFileOpen).toHaveBeenCalledExactlyOnceWith("src/app.ts", 12);
+		expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+
+		act(() => useUiStore.getState().setShowFileOpenMenu(true));
+		try {
+			await userEvent.click(file());
+			expect(onFileOpen).toHaveBeenCalledTimes(1);
+			await userEvent.click(await screen.findByRole("menuitem", { name: "Open beside chat" }));
+			expect(onFileOpenBeside).toHaveBeenCalledExactlyOnceWith("src/app.ts", 12);
+			expect(onFileOpen).toHaveBeenCalledTimes(1);
+		} finally {
+			act(() => useUiStore.getState().setShowFileOpenMenu(false));
+		}
+	});
+
 	for (const streaming of [false, true]) {
 		it.each(["hello  \nneedle", "hello\\\nneedle", "hello  \n**needle**", "hello  \n\\\nneedle", "hello\nneedle", "😀  \nneedle", "```text\n  hello\n\n  needle\n```"])(`keeps find offsets across hard breaks (streaming=${streaming}): %s`, (source) => {
 			const { container } = render(<ChatMarkdown text={source} streaming={streaming} />);

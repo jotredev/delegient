@@ -4,7 +4,7 @@ import type { components } from "../../src/api/schema";
 import type { UpdateSettings, UpdateStatus } from "../../src/main/update-settings";
 import type { AoBridge } from "../../src/preload";
 import type { DaemonStatus } from "../../src/shared/daemon-status";
-import { coerceUiSettings, DEFAULT_UI_SETTINGS, type AppLocale } from "../../src/shared/ui-locale";
+import { DEFAULT_UI_SETTINGS, type AppLocale } from "../../src/shared/ui-locale";
 
 // The e2e suite runs the renderer under `dev:web` (VITE_NO_ELECTRON=1) with no
 // Electron preload, so `window.ao` is undefined and lib/bridge.ts falls back to
@@ -52,7 +52,8 @@ export async function installFakeBridge(page: Page, opts: FakeBridgeOptions = {}
 	const updateSettings =
 		opts.updateSettings ??
 		({ enabled: false, channel: "latest", nightlyAck: false, feature: null } satisfies UpdateSettings);
-	const uiSettings = { ...DEFAULT_UI_SETTINGS, locale: opts.locale ?? DEFAULT_UI_SETTINGS.locale };
+	// Most specs use English accessible names. Localized specs opt in explicitly.
+	const uiSettings = { ...DEFAULT_UI_SETTINGS, locale: opts.locale ?? "en" };
 	await page.addInitScript(
 		({ version, daemonState, daemonPort, updateStatus, updateSettings, uiSettings }) => {
 			const unsubscribe = () => () => undefined;
@@ -93,6 +94,9 @@ export async function installFakeBridge(page: Page, opts: FakeBridgeOptions = {}
 					},
 					app: {
 						getVersion: async () => version,
+						getZoomFactor: () => 1,
+						resetZoom: () => undefined,
+						zoomBy: () => undefined,
 						chooseDirectory: async () => null,
 						checkGitRepository: async () => true,
 						openExternal: async () => undefined,
@@ -471,7 +475,7 @@ export async function installFakeBridge(page: Page, opts: FakeBridgeOptions = {}
 				},
 				uiSettings: {
 					get: async () => ({ ...uiSettings }),
-					set: async (settings) => coerceUiSettings({ ...DEFAULT_UI_SETTINGS, ...settings }),
+					set: async (settings) => ({ ...uiSettings, ...settings }),
 				},
 				keybindings: {
 					get: async () => ({}),
@@ -606,6 +610,7 @@ export type FakeWorker = {
 
 export type FakeAgentOptions = {
 	version?: string;
+	locale?: AppLocale;
 	daemonPort?: number;
 	projectId?: string;
 	projectName?: string;
@@ -689,11 +694,12 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 	const platform = opts.platform ?? null;
 	const workers = opts.workers ?? [];
 	const expandProject = opts.expandProject ?? false;
+	const uiSettings = { ...DEFAULT_UI_SETTINGS, locale: opts.locale ?? "en" };
 	// Renderer reload does not create a new daemon session incarnation.
 	const nowIso = new Date().toISOString();
 
 	await page.addInitScript(
-		({ version, daemonPort, projectId, projectName, platform, workers, nowIso, expandProject }) => {
+		({ version, daemonPort, projectId, projectName, platform, workers, nowIso, expandProject, uiSettings }) => {
 			try {
 				if (expandProject) {
 					const key = "ao.sidebar.expanded-projects";
@@ -1154,6 +1160,9 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 					},
 					app: {
 						getVersion: async () => version,
+						getZoomFactor: () => 1,
+						resetZoom: () => undefined,
+						zoomBy: () => undefined,
 						chooseDirectory: async () => null,
 						checkGitRepository: async () => true,
 						openExternal: async () => undefined,
@@ -1520,8 +1529,8 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 					setMacDifferentialUpdates: async () => undefined,
 				},
 				uiSettings: {
-					get: async () => ({ ...DEFAULT_UI_SETTINGS }),
-					set: async (settings) => coerceUiSettings({ ...DEFAULT_UI_SETTINGS, ...settings }),
+					get: async () => ({ ...uiSettings }),
+					set: async (settings) => ({ ...uiSettings, ...settings }),
 				},
 				keybindings: {
 					get: async () => ({}),
@@ -1605,6 +1614,6 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 			} satisfies AoBridge;
 			(window as unknown as { ao: unknown }).ao = ao;
 		},
-		{ version, daemonPort, projectId, projectName, platform, workers, nowIso, expandProject },
+		{ version, daemonPort, projectId, projectName, platform, workers, nowIso, expandProject, uiSettings },
 	);
 }

@@ -1,6 +1,6 @@
 import { createInstance, type BackendModule, type i18n } from "i18next";
 import { initReactI18next } from "react-i18next";
-import { APP_LOCALES, DEFAULT_LOCALE, FALLBACK_LOCALE, type AppLocale } from "./locales";
+import { APP_LOCALES, DEFAULT_LOCALE, FALLBACK_LOCALE, initialRendererLocale, type AppLocale } from "./locales";
 import { enMessages, esStartupMessages } from "./messages";
 
 export type TranslationCatalogs = Record<AppLocale, Record<string, string | string[]>>;
@@ -85,7 +85,7 @@ export function createLazyAppI18n(): i18n {
 
 export const appI18n = initializeI18n(
 	createInstance().use(lazyLocaleBackend).use(initReactI18next),
-	DEFAULT_LOCALE,
+	initialRendererLocale,
 	startupCatalogs,
 	true,
 );

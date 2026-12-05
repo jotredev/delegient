@@ -383,6 +383,17 @@ describe("CommandPalette gating", () => {
 		expect(useUiStore.getState().newTaskRequest).toMatchObject({ projectId: STANDALONE_WORKSPACE_ID });
 	});
 
+	it("offers no color style commands", async () => {
+		renderPalette();
+		act(() => useUiStore.getState().setCommandPaletteOpen(true));
+		const input = await screen.findByPlaceholderText(/search sessions/i);
+
+		fireEvent.change(input, { target: { value: "color theme" } });
+		await waitFor(() => expect(screen.queryByText("Color theme")).toBeNull());
+		fireEvent.change(input, { target: { value: "dracula" } });
+		await waitFor(() => expect(screen.queryByText("Dracula")).toBeNull());
+	});
+
 	it("subscribes to workspace updates only while open", () => {
 		renderPalette();
 		expect(workspaceSubscriptionMock).toHaveBeenLastCalledWith({ subscribed: false });

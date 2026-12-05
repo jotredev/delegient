@@ -50,6 +50,7 @@ import { Pressable } from "../ui/pressable";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "../ui/tooltip";
 import { ModelMenuChoices } from "./ModelMenuChoices";
 import { ProviderMark } from "./ProviderMark";
+import { Segmented, SegmentedItem } from "../ui/segmented";
 import { AccountChip, ProviderMarkWithAccount } from "../AccountBadge";
 import type { AccountColor } from "../../lib/account-identity";
 import { useCloudAgentCatalogOptions } from "../../hooks/useCloudModelCatalog";
@@ -175,7 +176,7 @@ export interface PickerSource {
 }
 
 const TRIGGER_CLASS = cn(
-	"h-7 gap-1.5 bg-transparent rounded-lg px-2 text-[12px]! leading-none text-foreground",
+	"h-8 gap-2 bg-transparent rounded-(--radius-control) px-2.5 text-[length:var(--font-size-base)]! leading-none text-foreground",
 	GHOST_PILL_CLASS,
 );
 const SUB_CLASS = "chat-settings-menu min-w-48 text-[12px]!";
@@ -644,7 +645,7 @@ export function AgentModelPicker({
 				data-telemetry-id={terminal ? undefined : "composer.model_picker"}
 			>
 				{chipAccount ? <ProviderMarkWithAccount provider={shownHarness} name={chipAccount.name} email={chipAccount.email} color={chipAccount.color} letters={chipAccount.letters} />
-					: <ProviderMark provider={terminal ? currentHarness : shownHarness} className="size-3.5" />}
+					: <ProviderMark provider={terminal ? currentHarness : shownHarness} className="size-[18px]!" />}
 				{loadingModels && !savedLabel && !pending && !terminal ? (
 					<span className="flex items-center gap-1.5 text-muted-foreground">
 						<Loader2 aria-hidden="true" className="size-3 animate-spin" />
@@ -794,10 +795,10 @@ interface RailAgent {
 
 const RAIL_ITEM_CLASS = cn(
 	// A larger mark in a snug pill: the logo carries the row, not the highlight around it.
-	"flex size-6.5 shrink-0 items-center justify-center rounded-md",
+	"flex size-9 shrink-0 items-center justify-center rounded-(--radius-control)",
 	GHOST_PILL_CLASS,
 	// The chosen agent keeps the pressed pill: a quiet fill, no border.
-	"aria-checked:before:inset-0 aria-checked:before:opacity-100 aria-checked:before:bg-interactive-active",
+	"aria-checked:bg-(--list-row-active)",
 	// Inset, as the rail clips anything drawn outside its items.
 	"focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
 );
@@ -862,7 +863,7 @@ function AgentRail({ agents, selected, blockedReason, onPick, onSetup, onManage 
 					// above it: one agent is chosen of several, and its own keys move along it.
 					role="radiogroup"
 					aria-label={t("agentSwitch.agents")}
-					className="edge-fade edge-fade-x relative flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto overscroll-x-contain [--edge-fade-size:16px] [scrollbar-width:none]"
+					className="edge-fade edge-fade-x relative flex min-w-0 flex-1 items-center gap-1 overflow-x-auto overscroll-x-contain [--edge-fade-size:16px] [scrollbar-width:none]"
 					// A mouse wheel scrolls the rail along, as it has no vertical travel.
 					onWheel={(event) => {
 						if (Math.abs(event.deltaY) > Math.abs(event.deltaX)) event.currentTarget.scrollLeft += event.deltaY;
@@ -892,7 +893,8 @@ function AgentRail({ agents, selected, blockedReason, onPick, onSetup, onManage 
 										}}
 										className={cn(RAIL_ITEM_CLASS, (agent.unavailable || blocked !== undefined) && "opacity-40")}
 									>
-										<ProviderMark provider={agent.id} className="size-5" />
+										{/* ! because the mark carries its own size-icon-* classes, which cn() cannot merge with size-6. */}
+										<ProviderMark provider={agent.id} className="size-6!" />
 									</Pressable>
 								</TooltipTrigger>
 								<TooltipContent side="bottom" sideOffset={4} hideArrow>{name}</TooltipContent>
@@ -1198,6 +1200,9 @@ export interface AutoCompactControl {
 	onChange: (value: TurnSettings["autoCompactWindow"]) => void;
 }
 
+// Item value of the "Auto" choice, whose own value is undefined.
+const AUTO_COMPACT_AUTO = "auto";
+
 const AUTO_COMPACT_CHOICES: Record<AutoCompactKind, ReadonlyArray<{ value: TurnSettings["autoCompactWindow"]; label: string }>> = {
 	window: [{ value: undefined, label: "Auto" }, { value: "200k", label: "200k" }, { value: "500k", label: "500k" }, { value: "1m", label: "1M" }],
 	toggle: [{ value: undefined, label: "Auto" }, { value: "off", label: "Off" }],
@@ -1213,30 +1218,21 @@ function AutoCompactChoices({ kind = "window", value, disabled, unavailable, onC
 	const choices = unavailable ? AUTO_COMPACT_CHOICES[kind].slice(0, 1) : AUTO_COMPACT_CHOICES[kind];
 	const current = choices.some((choice) => choice.value === value) ? value : undefined;
 	return (
-		<span
-			role="radiogroup"
+		<Segmented
+			display="full"
+			value={current ?? AUTO_COMPACT_AUTO}
+			onValueChange={(next) => onChange(choices.find((choice) => (choice.value ?? AUTO_COMPACT_AUTO) === next)?.value)}
+			disabled={disabled || unavailable}
 			aria-label={t("agentSwitch.autoCompact")}
 			aria-disabled={unavailable || undefined}
 			title={title}
-			className={cn("flex shrink-0 text-xs", className)}
+			className={cn("w-full text-xs", unavailable && "opacity-50", className)}
 		>
-			<span className={cn("flex rounded-md bg-interactive-active p-0.5", unavailable && "opacity-50")}>
-				{choices.map((choice) => (
-					<Pressable
-						key={choice.label}
-						role="radio"
-						aria-checked={current === choice.value}
-						disabled={disabled || current === choice.value}
-						onClick={() => onChange(choice.value)}
-						className={cn(
-							"rounded px-2 py-0.5 disabled:cursor-default",
-							current === choice.value ? "bg-settings-menu text-foreground" : "text-muted-foreground hover:text-foreground",
-						)}
-					>
-						{choice.value === undefined ? t("agentSwitch.autoCompactAuto") : choice.value === "off" ? t("agentSwitch.autoCompactOff") : choice.label}
-					</Pressable>
-				))}
-			</span>
-		</span>
+			{choices.map((choice) => (
+				<SegmentedItem key={choice.label} value={choice.value ?? AUTO_COMPACT_AUTO}>
+					{choice.value === undefined ? t("agentSwitch.autoCompactAuto") : choice.value === "off" ? t("agentSwitch.autoCompactOff") : choice.label}
+				</SegmentedItem>
+			))}
+		</Segmented>
 	);
 }

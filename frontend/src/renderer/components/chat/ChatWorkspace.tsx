@@ -9,6 +9,7 @@ import { useChatFind } from "../../hooks/useChatFind";
 import { occurrenceKey, type FindOccurrence } from "../../lib/chat-find";
 import { clearChatFlash, flashChatMessage } from "../../lib/chat-flash";
 import "./chat-find.css";
+import "./session-chat.css";
 import { ForkableTurnContext, ForkTextCopyNotice, LatestForkTurnContext } from "../SessionForkControls";
 import type { ChatFileReference, OpenFileAnnotation } from "../../../shared/chat-file-reference";
 import { TurnWorkSummary } from "./TurnWorkSummary";
@@ -59,7 +60,7 @@ import {
 	type WheelEvent as ReactWheelEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { ArrowDown, Bug, Columns2, FlaskConical, ListTodo, Loader2, NotebookPen, Presentation, Route, ScanSearch, TriangleAlert, Undo2, WandSparkles, Wrench } from "@/components/app-icons";
+import { ArrowDown, ArrowRight, Bug, Columns2, FlaskConical, ListTodo, Loader2, NotebookPen, Presentation, Route, ScanSearch, TriangleAlert, Undo2, WandSparkles, Wrench } from "@/components/app-icons";
 import { AnimatePresence, motion, Reorder, usePresence, useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { ChatSelectionActions } from "./ChatSelectionActions";
@@ -222,7 +223,8 @@ import type { ComposerPromptSuggestion } from "./ComposerEditor";
 import { ChatTokenSkills } from "./sentComposerTokens";
 import { ChatComposer, type ChatComposerHandle, type ComposerMentionSource, type StoredComposerAttachment } from "./ChatComposer";
 import type { ComposerMention } from "../../lib/cloud-mentions";
-import { ContextMeter } from "./ContextMeter";
+import { ContextMeter, type ExpandContextControl } from "./ContextMeter";
+import { longContextTarget } from "../../lib/long-context";
 import { nearQuotaWindow, QuotaSign, QuotaStatus } from "./QuotaReadout";
 import { stagedAttachmentParts, attachmentName } from "./messageAttachments";
 import type { QueuedMessageEditOptions } from "../../types/conversation";
@@ -281,9 +283,6 @@ import {
 
 const NO_SKILLS: ChatSkill[] = [];
 
-// The empty composer teaches its two shortcuts: "/" opens skills, "@" adds context.
-const EMPTY_CHAT_PLACEHOLDER = "Ask anything, / for skills, @ for context";
-
 /**
  * The newest pending approval or question the live turn is waiting on.
  *
@@ -310,7 +309,8 @@ function latestPendingInteraction(
 	}, undefined);
 }
 
-const CHAT_FONT_SIZE_DEFAULT = 14;
+// The chat reads a step above the app's 15px chrome: long answers are read, not scanned.
+const CHAT_FONT_SIZE_DEFAULT = 16;
 
 /**
  * What a surface's onSend resolves to when the message went somewhere other
@@ -679,6 +679,8 @@ export interface ChatWorkspaceProps {
 	onOpenFiles?: () => void;
 	/** Opens the Files inspector focused on one changed path. */
 	onOpenFile?: (path: string, line?: number) => void;
+	/** Opens a file in a tab beside the chat (a split). */
+	onOpenFileBeside?: (path: string, line?: number) => void;
 	/** Opens one of the session's artifacts in the inspector's Artifacts tab, by its artifact path. */
 	onOpenArtifact?: (target: { path: string }) => void;
 	onOpenFileAnnotation?: OpenFileAnnotation;
@@ -811,6 +813,10 @@ export interface ChatWorkspaceProps {
 	/** An empty header strip sits above: center the empty chat in the window, not below the strip. */
 	centerInWindow?: boolean;
 	welcomeHeading?: string;
+	/** A line under the welcome heading saying what sending does (New task: a worker is created). */
+	welcomeDescription?: string;
+	/** Replaces the empty composer's placeholder. */
+	composerPlaceholder?: string;
 	/** The project has a setup script, so the start-up checklist lists that step. */
 	showSetupStep?: boolean;
 	/** Keep files the workspace cannot take yet in the composer, sent with the message. */
@@ -1016,6 +1022,7 @@ function ChatWorkspaceContent({
 	rollbackError,
 	onOpenFiles,
 	onOpenFile,
+	onOpenFileBeside,
 	onOpenArtifact,
 	onOpenFileAnnotation,
 	fileAnnotationResolver,
@@ -1066,6 +1073,8 @@ function ChatWorkspaceContent({
 	parkUnsentSends = true,
 	centerInWindow = false,
 	welcomeHeading,
+	welcomeDescription,
+	composerPlaceholder,
 	showSetupStep = true,
 	holdAttachments,
 	onHeldAttachmentsChange,
@@ -1984,6 +1993,27 @@ function ChatWorkspaceContent({
 			? "Conversation history is already being compacted."
 			: compactRefusal;
 	const stableUsage = useStableValue(snapshot.usage);
+	// The meter's "move to 1M" button: the same model with a larger window, picked the way
+	// its own menu picks it (the provider's model option, or AO's model setting).
+	const longContext = newWorkDisabled || settingsLocked
+		? undefined
+		: longContextTarget({ configOptions, models, currentModel: stableSettings?.model });
+	// Plain values as deps, so a re-derived target with the same pick keeps the same control.
+	const longKind = longContext?.kind;
+	const longSize = longContext?.size;
+	const longOption = longContext?.kind === "config" ? longContext.optionId : undefined;
+	const longPick = longContext?.kind === "config" ? longContext.value : longContext?.modelId;
+	const meterExpand = useMemo<ExpandContextControl | undefined>(() => {
+		if (!longKind || !longSize || !longPick) return undefined;
+		if (longKind === "config") {
+			return onChooseConfigOption && longOption
+				? { size: longSize, onExpand: () => onChooseConfigOption(longOption, { value: longPick }) }
+				: undefined;
+		}
+		return onChooseSettings
+			? { size: longSize, onExpand: () => onChooseSettings({ ...stableSettings, model: longPick }, "model") }
+			: undefined;
+	}, [longKind, longSize, longOption, longPick, onChooseConfigOption, onChooseSettings, stableSettings]);
 	const { t } = useTranslation();
 	// Near the account's usage limit, a warning sign sits right of the model; its tooltip says why.
 	const nearQuota = useStableValue(nearQuotaWindow(snapshot.rateLimits));
@@ -2007,8 +2037,8 @@ function ChatWorkspaceContent({
 			settingsReady && (onChooseSettings || onChooseConfigOption) ? (
 				<TurnSettingsBar
 					agentSwitch={agentSwitch}
-					beforePicker={agentSwitch ? <ContextMeter usage={stableUsage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} /> : undefined}
-					afterPicker={quotaSign}
+					// The context ring follows the model control, as in Orca: model, ring, then dictation and send.
+					afterPicker={agentSwitch ? <>{quotaSign}<ContextMeter usage={stableUsage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} expandContext={meterExpand} /></> : quotaSign}
 					// While the agent wakes or starts; a chat reads "hibernated" until ready.
 					modelsLoading={settingsLoading}
 					lastModel={lastModel}
@@ -2057,6 +2087,7 @@ function ChatWorkspaceContent({
 			stableUsage,
 			meterCompact,
 			meterCompactBlocked,
+			meterExpand,
 			nearQuota,
 			newWorkDisabled,
 			session?.provisionState,
@@ -2352,7 +2383,7 @@ function ChatWorkspaceContent({
 			onKeyDown={handleChatKeyDown}
 			onClick={handleChatSurfaceClick}
 			aria-label="Chat"
-			className="cursor-chat-surface flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden [font-size:var(--chat-font-size)]"
+			className="cursor-chat-surface session-chat-surface flex h-full min-h-0 min-w-0 w-full flex-col overflow-hidden [font-size:var(--chat-font-size)]"
 			data-session-mode={snapshot.mode}
 			data-session-role={sessionRole}
 			style={
@@ -2506,6 +2537,7 @@ function ChatWorkspaceContent({
 							sessionId={snapshot.sessionId}
 							onLinkOpen={onLinkOpen}
 							onFileOpen={onOpenFile}
+							onFileOpenBeside={onOpenFileBeside}
 							onSessionLinkOpen={onSessionLinkOpen}
 							remoteHost={Boolean(activeRemoteHostId)}
 							hostLocalLinks={hostLocalLinks}
@@ -2622,6 +2654,7 @@ function ChatWorkspaceContent({
 									{conversationEmpty ? (
 										<WelcomeStack
 											heading={emptyChatHeading}
+											description={welcomeDescription}
 											// While an orchestrator starts the prompts stay put, disabled, so they don't
 											// pop in at the handoff. Other fenced chats keep them hidden.
 											promptsOpen={composerEmpty && (!newWorkDisabled || pendingInPlaceStart || orchestratorStarting)}
@@ -2692,12 +2725,13 @@ function ChatWorkspaceContent({
 										onContinue={canContinue && !queueEdit && !openingStarting ? onContinueTurn : undefined}
 										commandError={queueDraftError ?? (queueEdit && !queueEdit.clientMessageId && !queuedMessages.some((entry) => entry.turnId === queueEdit.turnId) ? "chat.draft.queueMissing" : commandError)}
 										settings={draftSettings ?? <>
-											{agentSwitch ? null : <ContextMeter usage={snapshot.usage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} />}
 											{/* Normally right of the model control; with no settings bar, beside the ring. */}
 											{composerSettings ? null : quotaSign}
 											<QuotaStatus quota={runningQuota} />
 											{/* Shown so the chat reads as itself, but nothing runs its picks until it is restored. */}
 											{terminated && composerSettings ? <div inert className="contents">{composerSettings}</div> : composerSettings}
+											{/* After the model control, as in Orca: model, ring, then dictation and send. */}
+											{agentSwitch && composerSettings ? null : <ContextMeter usage={snapshot.usage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} expandContext={meterExpand} />}
 										</>}
 										addMenuItems={agentSwitch && !terminated ? (
 											<ComposerModeItems
@@ -2753,7 +2787,7 @@ function ChatWorkspaceContent({
 										// task can have non-message activity before its first visible chat
 										// message, and the generic placeholder makes a still-empty composer
 										// look like a regression.
-										emptyPlaceholder={conversationEmpty ? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : EMPTY_CHAT_PLACEHOLDER) : undefined}
+										emptyPlaceholder={conversationEmpty ? (composerPlaceholder ?? (artifactSession ? t("chat.welcome.artifactPlaceholder") : sessionRole === "orchestrator" ? t("chat.welcome.orchestratorPlaceholder") : t("chat.welcome.chatPlaceholder"))) : undefined}
 										skills={skills}
 										skillsLoading={skillsLoading}
 										filePaths={filePaths}
@@ -3424,7 +3458,7 @@ function ControllerBanner({
 		<div
 			role={actionable ? "alert" : "status"}
 			aria-atomic="true"
-			className="flex shrink-0 items-start gap-2.5 border-b border-border bg-surface px-4 py-2.5"
+			className="mx-4 mt-3 flex shrink-0 items-start gap-2.5 rounded-(--radius-row) bg-(--group) px-3 py-2.5"
 		>
 			{loading ? (
 				<Loader2
@@ -8834,7 +8868,7 @@ const WELCOME_SETTLE = { duration: 0.34, ease: [0.32, 0.72, 0, 1] } as const;
  * an opacity, so the animation that starts on the first keystroke never relays out
  * the page while the user types.
  */
-function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick, onRoom }: { heading: string; promptsOpen: boolean; kind: WelcomeKind; unavailable?: boolean; onPick: (text: string) => void; onRoom: (height: number) => void }) {
+function WelcomeStack({ heading, description, promptsOpen, kind, unavailable = false, onPick, onRoom }: { heading: string; description?: string; promptsOpen: boolean; kind: WelcomeKind; unavailable?: boolean; onPick: (text: string) => void; onRoom: (height: number) => void }) {
 	const { t } = useTranslation();
 	const reducedMotion = useReducedMotion();
 	const { label, prompts } = WELCOME_PROMPTS[kind];
@@ -8847,7 +8881,7 @@ function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick,
 	// stack's full room is known from the first frame even when a restored draft
 	// keeps the prompts hidden, and it never changes as typing hides or shows them.
 	// The composer keeps that room above it, so it stays put.
-	const headingRef = useRef<HTMLHeadingElement>(null);
+	const headingRef = useRef<HTMLDivElement>(null);
 	const ghostRef = useRef<HTMLUListElement>(null);
 	const [promptsHeight, setPromptsHeight] = useState(0);
 	useLayoutEffect(() => {
@@ -8865,25 +8899,25 @@ function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick,
 		return () => observer.disconnect();
 	}, [onRoom]);
 	const chips = (onClick?: (text: string) => void) => prompts.map(({ prompt, chip, icon: Icon }) => (
-		<li key={prompt}>
+		<li key={prompt} className="min-w-0">
 			<Button
 				type="button"
 				variant="quiet"
-				shape="pill"
 				title={onClick ? t(prompt) : undefined}
 				tabIndex={onClick ? undefined : -1}
-				className="welcome-prompt-suggestion border-border"
+				className="welcome-prompt-suggestion h-auto min-h-10 w-full justify-start gap-2.5 px-3 py-2 text-start text-sm"
 				disabled={unavailable}
 				onClick={onClick ? () => onClick(t(prompt)) : undefined}
 			>
-				<Icon aria-hidden="true" className="size-icon-sm shrink-0" />
-				<span className="whitespace-nowrap">{t(chip)}</span>
+				<Icon aria-hidden="true" className="welcome-prompt-icon size-icon-sm shrink-0" />
+				<span className="min-w-0 flex-1 whitespace-normal">{t(chip)}</span>
+				<ArrowRight aria-hidden="true" className="welcome-prompt-arrow size-icon-xs shrink-0 rtl:rotate-180" />
 			</Button>
 		</li>
 	));
 	return (
 		<div className="pointer-events-none absolute inset-x-0 bottom-full flex flex-col items-center [clip-path:inset(-100vh_-100vw_0_-100vw)]">
-			<motion.h1
+			<motion.div
 				ref={headingRef}
 				layout={reducedMotion ? false : "position"}
 				// Glide only when the prompts come or go. The first measurement fills the
@@ -8894,12 +8928,14 @@ function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick,
 				// The `/` and `@` menus open where the heading stands, so it steps aside for them.
 				// Anchored on the composer box alone: a group-has variant would restyle the app
 				// on every DOM change (style-invalidation.test.ts).
-				className="mb-5 text-center text-2xl font-normal tracking-tight text-foreground transition-opacity duration-150 ease-out motion-reduce:transition-none [[data-chat-composer-box]:has([data-composer-suggest-menu])>*>&]:opacity-0 sm:text-3xl"
+				className="mb-5 flex flex-col items-center text-center transition-opacity duration-150 ease-out motion-reduce:transition-none [[data-chat-composer-box]:has([data-composer-suggest-menu])>*>&]:opacity-0"
 			>
-				{heading}
-			</motion.h1>
+				<h1 className="text-2xl font-normal tracking-tight text-foreground sm:text-3xl">{heading}</h1>
+				{/* What sending does, where a send creates something rather than continuing a chat. */}
+				{description ? <p className="mt-2 max-w-md text-sm text-balance text-muted-foreground">{description}</p> : null}
+			</motion.div>
 			<div aria-hidden="true" className="w-full shrink-0" style={{ height: promptsOpen ? promptsHeight : 0 }} />
-			<ul ref={ghostRef} aria-hidden="true" className="invisible absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 pb-4">
+			<ul ref={ghostRef} aria-hidden="true" className="session-chat-prompts invisible absolute inset-x-0 bottom-0">
 				{chips()}
 			</ul>
 			<AnimatePresence initial={false}>
@@ -8913,7 +8949,7 @@ function WelcomeStack({ heading, promptsOpen, kind, unavailable = false, onPick,
 						// Sink with the heading; the fade finishes before they reach the composer.
 						exit={{ opacity: 0, y: promptsHeight, transition: reducedMotion ? { duration: 0 } : { y: WELCOME_SETTLE, opacity: { duration: 0.2, ease: [0.4, 0, 1, 1] } } }}
 					>
-						<ul aria-label={t(label)} className="flex flex-wrap justify-center gap-2 pb-4">
+						<ul aria-label={t(label)} className="session-chat-prompts">
 							{chips(onPick)}
 						</ul>
 					</motion.div>

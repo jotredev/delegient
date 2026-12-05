@@ -1,8 +1,8 @@
 import type { ProjectSource } from "@aoagents/product-ui";
 import { useNavigate } from "@tanstack/react-router";
 import { useTranslation } from "react-i18next";
-import { AlertTriangle, Cloud, Folder, Folders, FolderOpen, GitFork, MessageSquarePlus, Star } from "@/components/app-icons";
-import { useMemo, useState, type ReactNode } from "react";
+import { AlertTriangle, Folder, Star } from "@/components/app-icons";
+import { useMemo, useState } from "react";
 import { useCloudGate } from "../hooks/useCloudGate";
 import { useSystemRequirementsGate } from "../hooks/useSystemRequirementsGate";
 import { useWorkspaceQuery } from "../hooks/useWorkspaceQuery";
@@ -20,7 +20,8 @@ import {
 	type WorkspaceSummary,
 } from "../types/workspace";
 import { CreateProjectFlow } from "./CreateProjectFlow";
-import { DaemonStartupLoader } from "./DaemonStartupLoader";
+import { ProjectSourceCard } from "./ProjectSourceCard";
+import { LocalStartupCurtain } from "./StartupCurtain";
 import { NAV_ROW_HIGHLIGHT_HOST_CLASS, NavRowHighlight } from "./NavRowHighlight";
 import { dragStyle } from "./PageTopbar";
 import { Badge } from "./ui/badge";
@@ -48,10 +49,6 @@ import { useEdgeFadeRef } from "../hooks/useEdgeFade";
  */
 const GITHUB_REPOSITORY_URL = "https://github.com/jotredev/delegient";
 const RECENT_PROJECT_LIMIT = 3;
-const HOME_BUTTON_CLASS =
-	"flex w-full items-center gap-3 rounded-lg bg-card px-4 py-3 transition-[background-color] duration-fast ease-out hover:bg-accent hover:text-foreground";
-const HOME_ICON_SLOT_CLASS =
-	"grid size-8 shrink-0 place-items-center text-muted-foreground [&_svg]:size-4";
 const HOME_PROJECT_ICON_CLASS =
 	"grid size-8 shrink-0 place-items-center rounded-lg text-muted-foreground [&_svg]:size-4";
 const HOME_SECTION_TITLE_CLASS =
@@ -94,7 +91,7 @@ function ProjectRow({ project, onClick, emptyTimeLabel }: { project: WorkspaceSu
 			)}
 			onClick={onClick}
 		>
-			<NavRowHighlight className="bg-card" />
+			<NavRowHighlight className="bg-(--list-row-hover)" />
 			<span className={cn(HOME_PROJECT_ICON_CLASS, "relative z-[1]")} aria-hidden="true">
 				{project.folderMissing ? <AlertTriangle className="text-warning" /> : <Folder />}
 			</span>
@@ -109,31 +106,6 @@ function ProjectRow({ project, onClick, emptyTimeLabel }: { project: WorkspaceSu
 			<span className="relative z-[1] ml-auto shrink-0 text-right text-caption tabular-nums text-muted-foreground">
 				{relativeProjectTime(latestProjectFact, emptyTimeLabel)}
 			</span>
-		</Pressable>
-	);
-}
-
-function HomeActionCard({
-	disabled,
-	icon,
-	label,
-	onClick,
-}: {
-	disabled?: boolean;
-	icon: ReactNode;
-	label: string;
-	onClick?: () => void;
-}) {
-	return (
-		<Pressable
-			className={cn(HOME_BUTTON_CLASS, "disabled:pointer-events-none disabled:opacity-50")}
-			disabled={disabled}
-			onClick={onClick}
-		>
-			<span className={HOME_ICON_SLOT_CLASS} aria-hidden="true">
-				{icon}
-			</span>
-			<span className="min-w-0 text-sm font-medium leading-5 text-foreground">{label}</span>
 		</Pressable>
 	);
 }
@@ -172,13 +144,14 @@ function HomePageContent() {
 
 	const isDaemonReady = usesPreviewWorkspaceData || daemonStatus.state === "ready";
 	const daemonHasFailed = Boolean(daemonStatus.code);
+	const workspaceReady = workspaceStartupState === "ready" && workspaceQuery.isSuccess;
 	const showStartup =
 		!daemonHasFailed &&
 		(!isDaemonReady ||
 			workspaceStartupState === "loading" ||
 			(!workspaceQuery.isSuccess && !workspaceQuery.isError) ||
 			requirementsBlocked);
-	if (showStartup) return <DaemonStartupLoader />;
+	if (showStartup) return <LocalStartupCurtain show serviceReady={isDaemonReady} workspaceReady={workspaceReady} />;
 
 	const requestSource = (source: ProjectSource | "cloud") => {
 		setSourceSignal({ source, nonce: Date.now() });
@@ -201,8 +174,8 @@ function HomePageContent() {
 	}
 
 	return (
-		<div ref={fadeRef} className="edge-fade [--edge-fade-end-size:0px] relative flex min-h-0 flex-1 items-center justify-center overflow-y-auto px-6 py-16">
-			<div className="w-full max-w-[640px]">
+		<div ref={fadeRef} className="edge-fade [--edge-fade-end-size:0px] relative flex min-h-0 flex-1 items-start justify-center overflow-y-auto px-6 py-8">
+			<div className="my-auto w-full max-w-[640px]">
 				<div className="space-y-6">
 					<section className="space-y-3 px-3">
 						<div className="flex items-baseline justify-between gap-4">
@@ -219,33 +192,38 @@ function HomePageContent() {
 							</Button>
 						</div>
 
-						<div className="grid grid-cols-2 gap-3">
-							<HomeActionCard
-								icon={<GitFork />}
+						<div className="project-source-grid [--illustrated-card-light-surface:var(--group)]">
+							<ProjectSourceCard
+								source="clone"
 								label={t("createProject.cloneFromGit")}
+								hint={t("createProject.cloneFromGitDesc")}
 								onClick={() => requestSource("clone")}
 							/>
-							<HomeActionCard
-								icon={<FolderOpen />}
+							<ProjectSourceCard
+								source="local"
 								label={t("createProject.openLocal")}
+								hint={t("createProject.openLocalDesc")}
 								onClick={() => requestSource("local")}
 							/>
-							<HomeActionCard
-								icon={<Folders />}
+							<ProjectSourceCard
+								source="workspace"
 								label={t("createProject.addWorkspace")}
+								hint={t("createProject.workspaceDesc")}
 								onClick={() => requestSource("workspace")}
 							/>
 							{/* Cloud is on for everyone a control plane is configured for. */}
 							{cloudEnabled ? (
-								<HomeActionCard
-									icon={<Cloud />}
+								<ProjectSourceCard
+									source="cloud"
 									label={t("createProject.cloudTitle")}
+									hint={t("createProject.placementCloudDesc")}
 									onClick={() => requestSource("cloud")}
 								/>
 							) : (
-								<HomeActionCard
-									icon={<MessageSquarePlus />}
+								<ProjectSourceCard
+									source="standalone"
 									label={t("home.newStandaloneAgent")}
+									hint={t("createProject.standaloneDesc")}
 									onClick={() => requestNewTask(STANDALONE_WORKSPACE_ID)}
 								/>
 							)}

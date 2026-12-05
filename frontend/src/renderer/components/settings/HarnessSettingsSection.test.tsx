@@ -268,6 +268,19 @@ describe("HarnessSettingsSection", () => {
 		vi.restoreAllMocks();
 	});
 
+	it("shows connection, sign-in and installation states directly in the agent list", async () => {
+		const readiness = readyCatalog();
+		readiness.agents.find((agent) => agent.id === "codex")!.authentication.state = "unauthorized";
+		mockInstalledOperations("npm", readiness);
+		renderSection();
+
+		expect(await within(await findListRow("claude-code")).findByText("Connected")).not.toHaveClass("sr-only");
+		const needsLogin = await findListRow("codex");
+		expect(await within(needsLogin).findByText("Login required")).not.toHaveClass("sr-only");
+		expect(needsLogin).toHaveAccessibleDescription("Login required");
+		expect(await within(await findListRow("goose")).findByText("Not installed")).toBeVisible();
+	});
+
 	it("keeps unknown authentication details on the harness page with a clear label", async () => {
 		const readiness = readyCatalog();
 		readiness.agents.find((agent) => agent.id === "codex")!.authentication.state = "unknown";

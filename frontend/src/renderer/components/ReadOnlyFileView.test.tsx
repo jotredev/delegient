@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { aoBridge } from "../lib/bridge";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import * as codeSelection from "./diffs/useCodeSelection";
 import { subscribeChatComposerReferences } from "../lib/chat-context-bus";
 import { createElement, type ReactNode } from "react";
@@ -172,11 +173,15 @@ describe("ReadOnlyFileView", () => {
 		expect(screen.getByText('{"enabled": true}').closest("[data-file-name]")).toHaveAttribute("data-file-name", "frontend/package.json");
 	});
 
-	it("starts inline feedback from the file gutter", () => {
+	it("shows the line comment tooltip and opens feedback from the file gutter", async () => {
 		const model = annotation();
 		const { container } = render(<ReadOnlyFileView annotation={model} detail={baseDetail()} sessionId="sess-1" />);
 		expect(container.querySelector("[data-gutter-enabled]")).toHaveAttribute("data-gutter-enabled", "true");
-		screen.getByRole("button", { name: "Add feedback" }).click();
+		const button = screen.getByRole("button", { name: "Add feedback" });
+		const user = userEvent.setup();
+		await user.hover(button);
+		expect(await screen.findByRole("tooltip", { name: "Comment on this line" })).toBeInTheDocument();
+		await user.click(button);
 		expect(model.begin).toHaveBeenCalledWith(expect.objectContaining({ path: "README.md", side: "file", line: 1, lineText: "hello world" }));
 	});
 

@@ -427,8 +427,8 @@ function EndpointRow({ endpoint, agent, disabled, onEdit }: { endpoint: AgentEnd
 	const { t } = useTranslation();
 	const unusable = Boolean(endpoint.error);
 	return <div className="px-3 py-2.5" data-custom-endpoint-row="">
-		<div className="flex items-start justify-between gap-3">
-			<div className="min-w-0">
+		<div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+			<div className="min-w-48 flex-1">
 				<p className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
 					<span className="truncate">{t("settings.harness.endpoint.method")}</span>
 					<Badge>{endpointHost(endpoint.baseUrl) || t("settings.harness.endpoint.badge")}</Badge>
@@ -486,8 +486,8 @@ function AccountRow({ account, name, aoTokens, busy, cliLogin, onMakeDefault, on
 		account.signedIn ? null : account.loggedIn ? t("settings.agentAccounts.noSubscription") : t("settings.agentAccounts.signedOut"),
 	]).concat(aoTokens ? t("settings.agentAccounts.aoUsage", { tokens: formatCompactNumber(aoTokens, i18n.language) }) : null).filter(Boolean).join(" · ");
 	return <div className="px-3 py-2.5" data-agent-account={account.id}>
-		<div className="flex items-start justify-between gap-3">
-			<div className="min-w-0">
+		<div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+			<div className="min-w-48 flex-1">
 				<p className="flex min-w-0 items-center gap-1.5 text-sm font-medium text-foreground">
 					{badged ? <AccountBadge provider={providerHarness[account.provider]} accountProvider={account.provider} name={account.name} email={account.email} color={account.color} letters={letters} /> : null}
 					<span className="truncate">{name}</span>
@@ -495,7 +495,7 @@ function AccountRow({ account, name, aoTokens, busy, cliLogin, onMakeDefault, on
 				</p>
 				<p className="mt-0.5 truncate text-xs text-muted-foreground">{meta}</p>
 			</div>
-			<div className="flex shrink-0 items-center gap-2">
+			<div className="flex min-w-0 flex-wrap items-center gap-1">
 				{cliLogin
 					? <Button type="button" size="sm" variant="ghost" data-terminal-focus-handoff="true" disabled={busy !== null || cliLogin.disabled} onClick={cliLogin.onSignIn}>{t("settings.agentAccounts.signInAgain")}</Button>
 					: !replaces && !agentAccountUsable(account) && !account.device
@@ -570,8 +570,8 @@ export function AccountLimits({ account }: { account: AgentAccount }) {
 	if (windows.length === 0 && !extra?.enabled) return null;
 	// One grid for every row, so bars and figures line up. The label keeps its
 	// width; the reset time gives way first, and the bar stays short.
-	return <div className="mt-3 space-y-2 text-xs">
-		{windows.length ? <div className="grid grid-cols-[auto_minmax(0,1fr)_3rem_auto] items-center gap-x-2 gap-y-2">
+	return <div className="mt-3 space-y-2 text-sm">
+		{windows.length ? <div className="grid grid-cols-[auto_minmax(0,1fr)_4rem_auto] items-center gap-x-3 gap-y-2.5">
 			{windows.map((window) => <LimitRow key={window.id} window={window} locale={i18n.language} />)}
 		</div> : null}
 		{extra?.enabled && extra.usedCredits != null && extra.monthlyLimit != null ? <p className="text-muted-foreground tabular-nums">{t("settings.agentAccounts.extraUsage", {
@@ -629,7 +629,7 @@ function LimitRow({ window, locale }: { window: AgentAccountLimitWindow; locale:
 	return <>
 		<p className="whitespace-nowrap text-foreground">{window.label}</p>
 		<p className="min-w-0 truncate text-muted-foreground" title={reset?.full}>{reset ? t("settings.codexAccounts.capacityResets", { value: reset.visible }) : null}</p>
-		<div role="progressbar" aria-label={t("settings.codexAccounts.usedForLimit", { label: window.label, value })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={used} className="h-1.5 w-full overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${fill}`} style={{ width: `${used}%` }} /></div>
+		<div role="progressbar" aria-label={t("settings.codexAccounts.usedForLimit", { label: window.label, value })} aria-valuemin={0} aria-valuemax={100} aria-valuenow={used} className="h-2 w-full overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${fill}`} style={{ width: `${used}%` }} /></div>
 		<p className="whitespace-nowrap text-right tabular-nums text-muted-foreground">{t("settings.codexAccounts.percentUsed", { value })}</p>
 	</>;
 }
@@ -665,13 +665,13 @@ function LoginTerminal({ login, hostId, note, pending, onCheck, onClose }: {
 		setState(next);
 		if (next === "exited") checkRef.current(login);
 	}, [login]);
-	return <div className="overflow-hidden rounded-md border border-border bg-terminal" data-settings-inline-edit="" data-testid="agent-account-login-terminal">
-		<div className="flex min-h-10 items-center justify-between gap-3 border-b border-border px-3 py-2">
+	return <div className="overflow-hidden rounded-(--radius-group) bg-terminal" data-settings-inline-edit="" data-testid="agent-account-login-terminal">
+		<div className="flex min-h-10 items-center justify-between gap-3 px-(--settings-row-inset) py-2">
 			<p className="truncate text-xs font-medium text-foreground">{t("settings.agentAccounts.loginTitle", { provider: providerNames[login.provider] })}</p>
 			<Button type="button" size="icon-sm" variant="quiet" aria-label={t("settings.codexAccounts.loginClose")} className="shrink-0" onClick={() => onClose(login)}><X aria-hidden="true" /></Button>
 		</div>
 		<div className="h-[300px] min-h-0"><TerminalPane key={login.operationId} createMux={hostId ? createMux : undefined} daemonReady={hostId || !shell ? true : shell.daemonStatus.state === "ready"} focusRequested={state === "attached"} fontSize={12} onTerminalStateChange={handleState} terminalTarget={{ kind: "shell", handleId: login.shellTerminal.handleId, generation: login.shellTerminal.createdAt, title: login.shellTerminal.title }} theme={theme} /></div>
-		<div className="flex items-center justify-between gap-3 border-t border-border px-3 py-2">
+		<div className="flex items-center justify-between gap-3 px-(--settings-row-inset) py-2">
 			<p className="min-w-0 truncate text-xs text-muted-foreground" role="status" aria-live="polite">{note}</p>
 			<Button type="button" size="sm" variant="secondary" disabled={pending} onClick={() => onCheck(login)}>{pending ? <LoaderCircle className="animate-spin" aria-hidden="true" /> : null}{t("settings.agentAccounts.checkSignIn")}</Button>
 		</div>

@@ -25,6 +25,7 @@ import {
 	Copy,
 	GitMerge,
 	GitPullRequest,
+	Info,
 	LoaderCircle,
 	LayoutGrid,
 	Package,
@@ -116,6 +117,7 @@ import {
 	ContextMenuTrigger,
 } from "./ui/context-menu";
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "./ui/hover-card";
+import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
 import { SessionPreviewCardAdapter } from "./SessionsBoardAdapters";
 import {
 	DropdownMenu,
@@ -198,34 +200,36 @@ const ROW_ACTION_BUTTON_CLASS = "sidebar-icon-action [&_svg]:size-icon-md";
 const HOVER_ACTION_CLASS = ROW_ACTION_BUTTON_CLASS;
 const SESSION_ACTION_CLASS = ROW_ACTION_BUTTON_CLASS;
 
-// Shared nav-row chrome (Codex-style): inset pill, 14px type, no accent bar.
+// Shared nav-row chrome (RapidAuth sidebar link): 44px inset pill, 14px side
+// padding, 12px between icon and label, 12px radius, no accent bar.
 // Plain fill stays for non-interactive status rows; interactive rows use
 // {@link NavRowHighlight} via {@link NAV_ROW_HIGHLIGHT_HOST_CLASS}.
 const NAV_ROW_CLASS =
-	"h-9 gap-2.5 rounded-lg px-2.5 text-sm font-medium text-muted-foreground hover:bg-interactive-hover hover:text-foreground active:bg-interactive-hover active:text-foreground data-[active=true]:bg-interactive-active data-[active=true]:font-medium data-[active=true]:text-foreground";
+	"h-11 gap-3 rounded-[12px] px-3.5 [&>[data-nav-row-highlight]]:rounded-[12px] text-sm font-medium text-muted-foreground hover:bg-interactive-hover hover:text-foreground active:bg-interactive-hover active:text-foreground data-[active=true]:bg-interactive-active data-[active=true]:font-medium data-[active=true]:text-foreground";
 
 /** Expanded footer action row: growing highlight behind icon + label. */
 const FOOTER_NAV_BUTTON_CLASS = cn(
 	NAV_ROW_CLASS,
 	NAV_ROW_HIGHLIGHT_HOST_CLASS,
-	"flex h-9 w-full items-center text-left transition-none",
+	"flex w-full items-center text-left transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
 );
 
 /** Update rows above the account row; collapses away when nothing is pending. */
-const FOOTER_UPDATES_CLASS = "flex flex-col gap-0.5 pt-2 empty:hidden";
+const FOOTER_UPDATES_CLASS = "flex flex-col gap-1.5 pt-2 empty:hidden";
 
 /** The footer's bottom row, under any update rows. */
 const FOOTER_BOTTOM_ROW_CLASS = "flex w-full items-center gap-0.5 pt-2";
 
-// The footer's icon buttons (account, Usage, Mobile, Settings): the quiet
-// Button at 30px, a step larger than the topbar's 28px icon-sm so the bottom
-// bar reads. Paired with size="none", since the size scale has no 30px step.
-const FOOTER_ICON_BUTTON_SIZE = "size-7.5";
+// The footer's icon buttons (account, Usage, Mobile, Settings): squares on the
+// Settings row's 44px height and 12px radius, with its icon size and the
+// sidebar's hover and active tones, so the whole bottom row reads as one scale.
+// Paired with size="none", since the button scale has no 44px icon step.
+const FOOTER_ICON_BUTTON_SIZE =
+	"size-11 rounded-[12px] [&_svg]:size-icon-md hover:bg-(--sidebar-row-hover) focus-visible:bg-(--sidebar-row-hover) data-[active=true]:bg-(--sidebar-row-active) aria-expanded:bg-(--sidebar-row-active) data-[state=open]:bg-(--sidebar-row-active)";
 
-// Top-of-sidebar rows (Search, Automations) and project rows: one 32px row with
-// a 10px inset, 8px icon gap, and 14px icons so edges match the section headers
-// and session rows.
-const SIDEBAR_ROW_CLASS = "h-8 gap-2 [&_svg]:size-icon-md";
+// Project rows keep the nav row's 44px height and 14px inset so they line up
+// with Search/Automations and the section headers; this only pins the icon size.
+const SIDEBAR_ROW_CLASS = "gap-3 [&_svg]:size-icon-md";
 
 /** A project tree row's pill starts after the rail's arm; this keeps the
  *  indent left of the pill pressable, so the row's hit target never shrinks. */
@@ -233,7 +237,7 @@ const TREE_ROW_HIT_CLASS = "before:absolute before:inset-y-0 before:right-full b
 
 // Search + Sessions/Projects section chrome: same type, icon, and row size.
 const SECTION_ROW_CLASS =
-	"flex h-8 w-full min-w-0 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-muted-foreground [&_svg]:size-icon-md [&_svg]:shrink-0";
+	"flex h-11 w-full min-w-0 items-center gap-3 rounded-[12px] px-3.5 [&>[data-nav-row-highlight]]:rounded-[12px] text-sm font-medium text-muted-foreground transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none [&_svg]:size-icon-md [&_svg]:shrink-0";
 
 // Mirrors the daemon's display-name cap (maxDisplayNameLen) and the spawn
 // `--name` flag, so inline edits never round-trip a value the API would reject.
@@ -743,6 +747,42 @@ export function SessionStatusDot({ session, indicator }: {
 	);
 }
 
+function SessionIndicatorGuide() {
+	const { t } = useTranslation();
+	const title = t("sidebar.indicators.title");
+	const indicators = [
+		[<SessionMarkerIcon marker="input" />, t("sidebar.indicators.input")],
+		[<SessionMarkerIcon marker="attention" />, t("sidebar.indicators.fix")],
+		[<SessionMarkerIcon marker="review" />, t("displayStatus.awaitingReview")],
+		[<SessionMarkerIcon marker="ready" />, t("zone.merge")],
+		[<SessionMarkerIcon marker="merged" />, t("displayStatus.merged")],
+		[<SessionActivityGlyph state="working" />, t("displayStatus.working")],
+		[<SessionActivityGlyph state="unread" />, t("sidebar.indicators.unread")],
+		[<SessionActivityGlyph state="read" />, t("sidebar.indicators.read")],
+	] as const;
+
+	return (
+		<Popover>
+			<PopoverTrigger asChild>
+				<Button aria-label={title} title={title} size="icon-xs" type="button" variant="quiet">
+					<Info className="size-icon-sm" aria-hidden="true" />
+				</Button>
+			</PopoverTrigger>
+			<PopoverContent aria-label={title} align="start" side="right" className="w-max max-w-60 p-3">
+				<p className="px-1 pb-1.5 text-sm font-medium">{title}</p>
+				<ul className="flex flex-col gap-1.5 px-1 text-xs">
+					{indicators.map(([icon, label]) => (
+						<li key={label} className="flex items-center gap-2.5">
+							<span aria-hidden="true" className="inline-flex w-4 shrink-0 justify-center">{icon}</span>
+							<span>{label}</span>
+						</li>
+					))}
+				</ul>
+			</PopoverContent>
+		</Popover>
+	);
+}
+
 export {
 	resolveNextNavigationAfterSessionKill,
 	type NextSessionNavigation,
@@ -1193,15 +1233,15 @@ export const Sidebar = memo(function Sidebar({
 			{/* Keep Search + section chrome fixed above the scrollable sidebar content. */}
 			<div data-sidebar-topnav="" className="flex shrink-0 flex-col gap-0 px-2 group-data-[collapsible=icon]:items-center group-data-[collapsible=icon]:px-1.5">
 				{commandPaletteEnabled ? (
-					<SidebarGroup className="p-0 pb-0.5 group-data-[collapsible=icon]:pb-1">
+					<SidebarGroup className="p-0 pb-1.5 group-data-[collapsible=icon]:pb-1">
 						<SidebarGroupContent>
-							<SidebarMenu className="gap-0.5 group-data-[collapsible=icon]:gap-1">
+							<SidebarMenu className="gap-1.5 group-data-[collapsible=icon]:gap-1">
 								<SidebarSearchButton onOpen={() => setCommandPaletteOpen(true)} />
 							</SidebarMenu>
 						</SidebarGroupContent>
 					</SidebarGroup>
 				) : null}
-				<SidebarMenu className="mb-3 gap-0.5 group-data-[collapsible=icon]:gap-1">
+				<SidebarMenu className="mb-3 gap-1.5 group-data-[collapsible=icon]:gap-1">
 					<SidebarMenuItem>
 						<SidebarTopNavRow
 							active={selection.isAutomations}
@@ -1269,16 +1309,19 @@ export const Sidebar = memo(function Sidebar({
 								open={projectsOpen}
 								onToggle={() => toggleSection("projects", projectsOpen, setProjectsOpen)}
 								trailing={
-									<CreateProjectButton
-										existingProjectPaths={existingProjectPaths}
-										remoteHosts={remoteHosts}
-										onCreateRemoteProject={onCreateRemoteProject}
-										onInitializeRemoteProject={onInitializeRemoteProject}
-										onCloneProject={onCloneProject}
-										onCreateProject={onCreateProject}
-										onInitializeProject={onInitializeProject}
-										onOpenExistingProject={openExistingProject}
-									/>
+									<div className="relative z-[1] flex shrink-0 items-center">
+										<SessionIndicatorGuide />
+										<CreateProjectButton
+											existingProjectPaths={existingProjectPaths}
+											remoteHosts={remoteHosts}
+											onCreateRemoteProject={onCreateRemoteProject}
+											onInitializeRemoteProject={onInitializeRemoteProject}
+											onCloneProject={onCloneProject}
+											onCreateProject={onCreateProject}
+											onInitializeProject={onInitializeProject}
+											onOpenExistingProject={openExistingProject}
+										/>
+									</div>
 								}
 							/>
 						</div>
@@ -2063,6 +2106,8 @@ const ProjectItem = memo(function ProjectItem({
 								{/* project-sidebar__proj-row */}
 								<SidebarMenuButton
 									data-telemetry-id="sidebar.project_row"
+									// lg so tailwind-merge drops the default h-control-form for NAV_ROW_CLASS's h-11.
+									size="lg"
 									aria-label={hostLabel ? t(isStandalone ? "shell.toggleProject" : "shell.openProjectDashboard", { name: nameWithHost }) : undefined}
 									aria-current={dashboardActive ? "page" : undefined}
 									aria-expanded={expanded}
@@ -2077,7 +2122,7 @@ const ProjectItem = memo(function ProjectItem({
 										SIDEBAR_ROW_CLASS,
 										!workspace.hostId && "cursor-grab active:cursor-grabbing",
 										isPinned ? "pr-sidebar-project-actions-pinned" : "pr-sidebar-project-actions",
-										"transition-none",
+										"transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
 										projectIsDragging && "!cursor-grabbing",
 										projectDragInProgress && "hover:text-muted-foreground active:text-muted-foreground",
 										"group-data-[collapsible=icon]:size-control-board! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-0! group-data-[collapsible=icon]:font-semibold",
@@ -2582,7 +2627,7 @@ function ScratchpadSection({
 						type="button"
 						data-telemetry-id="sidebar.archived_sessions"
 						aria-label={t("shell.archivedSessionsAria", { count: archivedCount })}
-						className={cn(SECTION_ROW_CLASS, NAV_ROW_HIGHLIGHT_HOST_CLASS, "mb-1 shrink-0 rounded-lg text-left text-muted-foreground")}
+						className={cn(SECTION_ROW_CLASS, NAV_ROW_HIGHLIGHT_HOST_CLASS, "mb-1 shrink-0 text-left text-muted-foreground")}
 						data-scratchpad-archived-row=""
 						onClick={selection.goStandaloneBoard}
 					>
@@ -2900,7 +2945,7 @@ const SessionRow = memo(function SessionRow({
 			<SidebarMenuSubItem className={cn(tree ? "sidebar-tree-item" : indented && "pl-0.5")}>
 				<div
 					className={cn(
-						"group/nav-row relative flex h-8 w-full items-center gap-1.5 rounded-lg py-0 pr-1",
+						"group/nav-row relative flex h-11 w-full items-center gap-1.5 rounded-[12px] py-0 pr-1",
 						tree ? "pl-0.5" : "pl-1.5",
 						active && "text-foreground",
 					)}
@@ -2955,7 +3000,8 @@ const SessionRow = memo(function SessionRow({
 				    the same frame. Only an active drag displaces rows (dnd-kit). */}
 				<div
 					className={cn(
-						"group/session-row group/nav-row relative flex h-8 w-full items-center rounded-lg",
+						// Session rows share the sidebar's 44px nav row and its 12px radius.
+						"group/session-row group/nav-row relative flex h-11 w-full items-center rounded-[12px] [&>[data-nav-row-highlight]]:rounded-[12px]",
 						"hover:text-foreground",
 						active && "text-foreground",
 					)}
@@ -2979,7 +3025,7 @@ const SessionRow = memo(function SessionRow({
 							data-telemetry-id="sidebar.session_row"
 							aria-label={t("shell.openSession", { title: [session.title, hostLabel, cloud ? t("shell.cloudProjectBadge") : undefined].filter(Boolean).join(" · ") })}
 							className={cn(
-								"flex h-8 min-w-0 flex-1 items-center gap-1.5 rounded-lg py-0 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring",
+								"flex h-11 min-w-0 flex-1 items-center gap-1.5 rounded-[12px] py-0 text-left text-sm outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring",
 								// In the tree the pill starts after the arm, so the dot keeps the
 								// reference's 8px inset from the pill's edge.
 								tree ? cn("pl-0.5", TREE_ROW_HIT_CLASS) : "pl-1.5",
@@ -3075,7 +3121,7 @@ const SessionRow = memo(function SessionRow({
 			<HoverCardContent
 				align="center"
 				animation={preview.animation}
-				className="w-[17rem] border-0 bg-transparent p-0"
+				className="w-[19rem] max-w-(--radix-hover-card-content-available-width) shadow-(--shadow-flyout) duration-200 ease-out motion-reduce:animate-none"
 				collisionPadding={8}
 				side="right"
 				sideOffset={12}
@@ -3323,9 +3369,9 @@ function FooterAccountRow({
 
 	return (
 		<div className={FOOTER_BOTTOM_ROW_CLASS}>
-			{/* Held at the Sign in row's 36px, so signing in, loading and the 30px
+			{/* Held at the Settings row's 44px, so signing in, loading and the
 			    avatar all keep the row (and the sidebar above it) still. */}
-			<div className="flex h-9 min-w-0 flex-1 items-center">
+			<div className="flex h-11 min-w-0 flex-1 items-center">
 				{cloudEnabled && configured ? (
 					<>
 						<CloudSignInRow tabIndex={tabIndex} />
@@ -3687,7 +3733,7 @@ function ShowMoreRow({
 			className={cn(
 				SECTION_ROW_CLASS,
 				NAV_ROW_HIGHLIGHT_HOST_CLASS,
-				"mb-1 shrink-0 rounded-lg text-left text-muted-foreground",
+				"mb-1 shrink-0 text-left text-muted-foreground",
 				className,
 			)}
 			onClick={onClick}
@@ -3734,7 +3780,7 @@ function SectionDisclosure({
 	if (!collapsible) {
 		return (
 			<div className={cn(SECTION_ROW_CLASS, trailing && "pr-1", className)}>
-				<div className="flex min-w-0 flex-1 items-center gap-2">
+				<div className="flex min-w-0 flex-1 items-center gap-3">
 					{labelRow}
 				</div>
 				{trailing}
@@ -3748,7 +3794,7 @@ function SectionDisclosure({
 				className={cn(
 					SECTION_ROW_CLASS,
 					NAV_ROW_HIGHLIGHT_HOST_CLASS,
-					"rounded-lg pr-1",
+					"pr-1",
 					className,
 				)}
 			>
@@ -3756,7 +3802,7 @@ function SectionDisclosure({
 				<Pressable
 					aria-expanded={open}
 					aria-label={label}
-					className="relative z-[1] flex min-w-0 flex-1 self-stretch items-center gap-2 text-left"
+					className="relative z-[1] flex min-w-0 flex-1 self-stretch items-center gap-3 text-left"
 					onClick={onToggle}
 					type="button"
 				>
@@ -3774,14 +3820,14 @@ function SectionDisclosure({
 			className={cn(
 				SECTION_ROW_CLASS,
 				NAV_ROW_HIGHLIGHT_HOST_CLASS,
-				"rounded-lg text-left",
+				"text-left",
 				className,
 			)}
 			onClick={onToggle}
 			type="button"
 		>
 			<NavRowHighlight />
-			<span className="relative z-[1] flex min-w-0 flex-1 items-center gap-2">
+			<span className="relative z-[1] flex min-w-0 flex-1 items-center gap-3">
 				{labelRow}
 			</span>
 		</Pressable>
@@ -3818,15 +3864,18 @@ function SidebarTopNavRow({
 			aria-label={trailingLabel ? `${label}, ${trailingLabel}` : label}
 			className={cn(
 				NAV_ROW_CLASS,
-				SIDEBAR_ROW_CLASS,
+				"[&_svg]:size-icon-md",
 				NAV_ROW_HIGHLIGHT_HOST_CLASS,
-				"transition-none",
+				"transition-colors duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] motion-reduce:transition-none",
 				"group-data-[collapsible=icon]:size-control-board! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:rounded-lg group-data-[collapsible=icon]:p-0!",
 			)}
 			aria-current={active ? "page" : undefined}
 			disabled={disabled}
 			isActive={active}
 			onClick={onClick}
+			// "lg" so cn() can swap the button's own height for the 44px link
+			// height; it cannot tell h-control-form and h-11 apart.
+			size="lg"
 			tooltip={tooltip}
 		>
 			<NavRowHighlight active={active} />
@@ -3856,7 +3905,7 @@ export function SettingsSidebarNav({ layer }: { layer: NonNullable<ReturnType<ty
 		<SidebarContent className="scrollbar-none gap-0 px-2" data-sidebar-settings-nav="">
 			<SidebarGroup className="p-0">
 				<SidebarGroupContent>
-					<SidebarMenu aria-label={t("settings.navSectionsAria")} className="gap-0.5" role="navigation">
+					<SidebarMenu aria-label={t("settings.navSectionsAria")} className="gap-1.5" role="navigation">
 						{layer.navItems.map(({ id, label, icon: Icon, active, disabled, onSelect }) => (
 							<SidebarMenuItem key={id}>
 								<SidebarTopNavRow active={active} disabled={disabled} icon={<Icon aria-hidden="true" />} label={label} onClick={onSelect} tooltip={label} />

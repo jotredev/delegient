@@ -86,6 +86,7 @@ func (c *conversation) ListSkills(ctx context.Context) ([]ports.ChatSkill, error
 				DisplayName: display,
 				Description: description,
 				Source:      entry.Scope,
+				Kind:        ports.ChatSkillKindSkill,
 			})
 		}
 	}

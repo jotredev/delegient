@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from "react";
-import { AlertTriangle } from "@/components/app-icons";
+import { useEffect, useId, useRef, useState } from "react";
+import { AlertTriangle, CircleArrowUp } from "@/components/app-icons";
 import { useTranslation } from "react-i18next";
 import { aoBridge } from "../lib/bridge";
 import { parseNightlyVersion } from "../lib/build-channel";
@@ -48,6 +48,9 @@ function RestartToUpdateDialogBody() {
 	const close = useUiStore((state) => state.closeUpdateInstallPrompt);
 	const status = useUpdateStatus(undefined, true);
 	const workspace = useWorkspaceQuery();
+	const risksHeading = useId();
+	const notesHeading = useId();
+	const cancelRef = useRef<HTMLButtonElement>(null);
 
 	const [pending, setPending] = useState(false);
 	const [targetChanged, setTargetChanged] = useState(false);
@@ -166,6 +169,11 @@ function RestartToUpdateDialogBody() {
 				className={settingsDialogContentClass}
 				data-testid="restart-to-update-dialog"
 				showCloseButton={!pending}
+				onOpenAutoFocus={(event) => {
+					if (!cancelRef.current) return;
+					event.preventDefault();
+					cancelRef.current.focus();
+				}}
 				onEscapeKeyDown={(event) => {
 					if (installing.current) event.preventDefault();
 				}}
@@ -173,88 +181,98 @@ function RestartToUpdateDialogBody() {
 					if (installing.current) event.preventDefault();
 				}}
 			>
-				<div className={cn(settingsDialogHeaderClass, "py-4")}>
-					<DialogTitle>{t("update.restart.title")}</DialogTitle>
-					{buildLabel && <DialogDescription>{buildLabel}</DialogDescription>}
+				<div className={cn(settingsDialogHeaderClass, "flex-row items-center gap-3 pb-3 pr-12")}>
+					<span className="grid size-10 shrink-0 place-items-center rounded-(--radius-control) bg-(--card) text-foreground">
+						<CircleArrowUp aria-hidden="true" className="size-5" />
+					</span>
+					<div className="flex min-w-0 flex-col gap-0.5">
+						<DialogTitle className="text-base font-medium leading-tight">{t("update.restart.title")}</DialogTitle>
+						{buildLabel && <DialogDescription className="break-words text-control tabular-nums">{buildLabel}</DialogDescription>}
+					</div>
 				</div>
 
-				<div className={cn(settingsDialogBodyClass, "gap-3 pt-4")}>
-					{(workspace.isError || !workspace.data) && <p role="status">{t("update.restart.unknownWorkers", { defaultValue: "Current worker state could not be confirmed. Installing restarts Delegient and may interrupt current tasks." })}</p>}
+				<div className={cn(settingsDialogBodyClass, "gap-3 py-2")}>
+					{targetChanged && (
+						<p role="status" className="m-0 rounded-(--radius-control) bg-(--card) px-3 py-2.5 text-sm text-settings-label">
+							{t("update.restart.targetChanged")}
+						</p>
+					)}
+					{failureDetail !== null && (
+						<div role="alert" className="space-y-1 rounded-(--radius-control) bg-destructive/10 px-3 py-2.5 text-sm text-destructive">
+							<p>{t("update.restart.prepareFailed")}</p>
+							{failureDetail && <p className="whitespace-pre-line break-words">{failureText}</p>}
+						</div>
+					)}
+					{(workspace.isError || !workspace.data) && (
+						<p role="status" className="m-0 flex items-start gap-2 rounded-(--radius-control) bg-warning/10 px-3 py-2.5 text-sm leading-5 text-settings-label">
+							<AlertTriangle aria-hidden="true" className="mt-0.5 size-icon-sm shrink-0 text-warning" />
+							{t("update.restart.unknownWorkers", { defaultValue: "Current worker state could not be confirmed. Installing restarts Delegient and may interrupt current tasks." })}
+						</p>
+					)}
 					{atRisk.length > 0 && (
-						<div
-							className="rounded-md border border-warning/30 bg-warning/8 px-3 py-2.5"
+						<section
+							aria-labelledby={risksHeading}
+							className="rounded-(--radius-group) bg-warning/10 p-4"
 							data-testid="restart-sessions-warning"
 						>
-							<p className="flex items-start gap-2 text-xs font-medium leading-5 text-warning">
-								<AlertTriangle className="mt-0.5 size-icon-sm shrink-0" aria-hidden="true" />
+							<h3 className="flex items-start gap-2 text-sm font-medium leading-5 text-foreground" id={risksHeading}>
+								<AlertTriangle className="mt-0.5 size-icon-sm shrink-0 text-warning" aria-hidden="true" />
 								<span className="min-w-0">
 									{t("update.restart.sessionsTitle", { count: atRisk.length })}
 								</span>
-							</p>
-							<ul className="mt-2 space-y-1 pl-6">
+							</h3>
+							<ul className="mt-2 list-disc space-y-1 pl-6 marker:text-warning">
 								{atRisk.map((session) => (
-									<li key={session.id} className="truncate text-xs leading-4 text-settings-label">
+									<li key={session.id} className="text-control leading-5 text-settings-label [overflow-wrap:anywhere]">
 										{session.workspaceName} · {session.title}
 									</li>
 								))}
 							</ul>
-							<p className="mt-2 pl-6 text-xs leading-4 text-settings-muted">
+							<p className="mt-2 text-control leading-5 text-settings-muted">
 								{t("update.restart.sessionsBody")}
 							</p>
-						</div>
+						</section>
 					)}
 
-					{/* The notes are the only region that shrinks, so they grow with their
-					    content up to the dialog's max height and scroll only past that. */}
-					<section className="flex min-h-0 flex-col gap-1.5">
-						<p className="text-caption font-medium uppercase tracking-wide text-settings-muted">
+					<section aria-labelledby={notesHeading} className="flex flex-col gap-2 rounded-(--radius-group) bg-(--card) p-4">
+						<h3 className="text-sm font-medium leading-5 text-foreground" id={notesHeading}>
 							{t("update.restart.whatsNew")}
-						</p>
+						</h3>
 						{releaseNotes ? (
 							<DesktopReleaseNotes
 								notes={releaseNotes}
-								textClassName="settings-thin-scrollbar min-h-0 overflow-y-auto text-pretty text-sm leading-5 text-settings-label"
+								textClassName="min-w-0 text-pretty text-sm leading-6 text-settings-label [overflow-wrap:anywhere]"
 							/>
 						) : (
 							<p className="text-sm leading-5 text-settings-muted">{t("update.restart.noNotes")}</p>
 						)}
 					</section>
+				</div>
 
-					{targetChanged && (
-						<p role="status" className="text-sm text-settings-label">
-							{t("update.restart.targetChanged")}
-						</p>
-					)}
-					{failureDetail !== null && (
-						<div role="alert" className="space-y-1 text-sm text-destructive">
-							<p>{t("update.restart.prepareFailed")}</p>
-							{failureDetail && <p className="whitespace-pre-line break-words">{failureText}</p>}
-						</div>
-					)}
+				<div className={cn(settingsDialogFooterClass, "justify-between gap-x-5 gap-y-3 py-4")}>
 					{/* On failure the main process turns off install-on-quit, so hide
 					    this line rather than contradict the error above. */}
 					{failureDetail === null && (
-						<p className="text-xs leading-4 text-settings-muted">{t("update.restart.installsOnQuit")}</p>
+						<p className="m-0 min-w-0 flex-[1_1_11rem] text-xs leading-4 text-settings-muted">{t("update.restart.installsOnQuit")}</p>
 					)}
-				</div>
-
-				<div className={cn(settingsDialogFooterClass, "py-4")}>
-					<Button type="button" variant="secondary" size="sm" onClick={close} disabled={pending}>
-						{t("confirm.cancel")}
-					</Button>
-					<Button
-						type="button"
-						variant="primary"
-						size="sm"
-						onClick={hasFailed ? retry : confirm}
-						disabled={pending || (!hasFailed && !version)}
-					>
-						{pending
-							? t("update.restart.preparing")
-							: hasFailed
-								? t("update.restart.retry")
-								: t("update.restart.confirm")}
-					</Button>
+					<div className="ml-auto flex min-w-0 flex-wrap items-center justify-end gap-2">
+						<Button type="button" variant="secondary" size="sm" onClick={close} disabled={pending} ref={cancelRef}>
+							{t("confirm.cancel")}
+						</Button>
+						<Button
+							type="button"
+							variant="primary"
+							size="sm"
+							onClick={hasFailed ? retry : confirm}
+							disabled={pending || (!hasFailed && !version)}
+						>
+							{pending
+								? t("update.restart.preparing")
+								: hasFailed
+									? t("update.restart.retry")
+									: t("update.restart.confirm")}
+						</Button>
+					</div>
 				</div>
 			</DialogContent>
 		</Dialog>

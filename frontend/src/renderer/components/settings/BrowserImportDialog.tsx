@@ -562,20 +562,22 @@ function ResultStep({ empty, includeCookies, includeHistory, result }: { empty: 
 	return (
 		<div className="space-y-3">
 			{result.entries.map((entry) => (
-				<div className="rounded-lg border border-border px-3" key={entry.destinationProfile.id}>
-					<p className="pt-3 text-sm font-medium">{entry.destinationProfile.name}</p>
-					<p className="pb-2 text-xs text-muted-foreground" role="status">
+				<div className="settings-grouped-rows" key={entry.destinationProfile.id}>
+					<div>
+					<p className="px-(--settings-row-inset) pt-3 text-sm font-medium">{entry.destinationProfile.name}</p>
+					<p className="px-(--settings-row-inset) pb-2 text-xs text-muted-foreground" role="status">
 						{includeCookies && includeHistory
 							? t("settings.browserImport.resultCounts", { cookies: entry.importedCookies, history: entry.importedHistoryEntries })
 							: includeCookies
 								? t("settings.browserImport.resultCookies", { count: entry.importedCookies })
 								: t("settings.browserImport.resultHistory", { count: entry.importedHistoryEntries })}
 					</p>
+					</div>
 					{[
 						{ selected: includeCookies, Icon: Cookie, label: "settings.browserImport.cookies" as const, count: entry.importedCookies },
 						{ selected: includeHistory, Icon: HistoryIcon, label: "settings.browserImport.history" as const, count: entry.importedHistoryEntries },
 					].filter((item) => item.selected).map(({ Icon, label, count }) => (
-						<div className="flex items-center gap-3 border-t border-border py-3 text-sm" key={label}>
+						<div className="flex items-center gap-3 px-(--settings-row-inset) py-3 text-sm" key={label}>
 							<Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
 							<span className="flex-1">{t(label)}</span>
 							<span className="sr-only">{t(count > 0 ? "settings.browserImport.finished" : "settings.browserImport.empty")}</span>
@@ -585,7 +587,7 @@ function ResultStep({ empty, includeCookies, includeHistory, result }: { empty: 
 						</div>
 					))}
 					{entry.skippedCookies > 0 || entry.warnings.length > 0 ? (
-						<details className="border-t border-border py-3 text-xs text-muted-foreground">
+						<details className="px-(--settings-row-inset) py-3 text-xs text-muted-foreground">
 							<summary className="cursor-pointer">{t("settings.browserImport.importDetails")}{entry.skippedCookies > 0 ? ` · ${t("settings.browserImport.skippedCookies", { count: entry.skippedCookies })}` : ""}</summary>
 							{entry.warnings.map((warning) => <p className="mt-2" key={warning.code}>{warningText(warning)}</p>)}
 							{includeCookies && entry.skippedCookies > 0 ? <p className="mt-2">{t("settings.browserImport.signInAgain")}</p> : null}

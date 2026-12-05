@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { RadioGroup } from "radix-ui";
+import { Segmented, SegmentedItem } from "../ui/segmented";
 import { Switch } from "../ui/switch";
 import { cn } from "../../lib/utils";
 
@@ -62,19 +62,10 @@ export function ConnectMobileSetup({ mode, onModeChange, enabled, busy = false, 
 	// Margin-free on purpose: the parent settings page owns the spacing around this block.
 	return (
 		<div className="flex w-full flex-col items-center">
-			<RadioGroup.Root
-				value={mode}
-				onValueChange={(value) => onModeChange(value as SetupMode)}
-				aria-label={t("mobile.connectionMethod")}
-				className="settings-segment rounded-md"
-			>
-				<RadioGroup.Item value="lan" tabIndex={enabled ? 0 : -1} className="settings-segment-item rounded-md">
-					{t("mobile.lan")}
-				</RadioGroup.Item>
-				<RadioGroup.Item value="tailscale" tabIndex={enabled ? 0 : -1} className="settings-segment-item rounded-md">
-					{t("mobile.tailscale")}
-				</RadioGroup.Item>
-			</RadioGroup.Root>
+			<Segmented display="full" value={mode} onValueChange={(next) => onModeChange(next as SetupMode)} aria-label={t("mobile.connectionMethod")}>
+				<SegmentedItem value="lan" tabIndex={enabled ? 0 : -1}>{t("mobile.lan")}</SegmentedItem>
+				<SegmentedItem value="tailscale" tabIndex={enabled ? 0 : -1}>{t("mobile.tailscale")}</SegmentedItem>
+			</Segmented>
 
 			{mode === "lan" ? (
 				<div className="mt-3 w-full px-(--size-settings-mobile-details-pad-x)">

@@ -63,6 +63,7 @@ import { SessionOwnerTag } from "./SessionOwnerTag";
 import { MovedHereNote } from "./MovedHereNote";
 import { MovedToCloudNote } from "./MovedToCloudNote";
 import { useSessionContentExpired } from "../stores/content-expired-sessions-store";
+import "./sessions-board.css";
 
 export function toBoardSessionPresentation(
 	session: WorkspaceSession,
@@ -398,6 +399,7 @@ function DesktopSessionCard({
 	const card = (
 		<SessionCardView
 			action={action}
+			agentName={agentLabel(session.provider)}
 			artifacts={
 				interactive && onOpenArtifact ? (
 					<BoardArtifactLinks artifacts={sessionDeliverables(session)} onOpen={onOpenArtifact} onOpenInspector={onOpenArtifacts} session={session} />

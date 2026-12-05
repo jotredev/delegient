@@ -235,6 +235,7 @@ func scanSkillRoots(roots []skillRoot) []ports.ChatSkill {
 					Name:        name,
 					DisplayName: name,
 					Description: strings.TrimSpace(meta.Description),
+					Kind:        ports.ChatSkillKindCommand,
 					InputHint:   strings.TrimSpace(meta.ArgumentHint),
 					Source:      root.source,
 				})
@@ -273,6 +274,7 @@ func scanSkillRoots(roots []skillRoot) []ports.ChatSkill {
 				Name:        name,
 				DisplayName: name,
 				Description: strings.TrimSpace(meta.Description),
+				Kind:        ports.ChatSkillKindSkill,
 				InputHint:   strings.TrimSpace(meta.ArgumentHint),
 				Source:      root.source,
 			}

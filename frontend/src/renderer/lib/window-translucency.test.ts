@@ -18,8 +18,11 @@ describe("window translucency", () => {
 		vi.restoreAllMocks();
 	});
 
+	it("is off on macOS until the person turns it on", () => {
+		expect(readStoredWindowTranslucency()).toBe(false);
+	});
+
 	it("restores the Appearance preference independently of Developer Mode on macOS", () => {
-		expect(readStoredWindowTranslucency()).toBe(true);
 		window.localStorage.setItem(windowTranslucencyStorageKey, "true");
 		expect(readStoredWindowTranslucency()).toBe(true);
 

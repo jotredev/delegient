@@ -3,6 +3,7 @@ import { ChevronDownIcon, ChevronUpIcon } from "@/components/app-icons";
 import { Select as SelectPrimitive } from "radix-ui";
 
 import { cn } from "@/lib/utils";
+import { PIECE_FILL_CLASS } from "./button";
 import { OPTION_MENU_LABEL, OPTION_MENU_ROW, OPTION_MENU_SURFACE } from "./option-menu";
 
 function Select({ ...props }: React.ComponentProps<typeof SelectPrimitive.Root>) {
@@ -30,7 +31,8 @@ function SelectTrigger({
 			data-slot="select-trigger"
 			data-size={size}
 			className={cn(
-				"button-raised flex w-fit items-center justify-between gap-2 rounded-(--radius-control) border [--button-color:var(--secondary)] text-secondary-foreground px-3 py-2 text-sm whitespace-nowrap transition-[color,box-shadow,background-color,border-color] duration-[200ms] ease-out outline-none motion-reduce:transition-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive data-[placeholder]:text-muted-foreground data-[size=default]:h-control-board data-[size=sm]:h-control-form *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-icon-base [&_svg:not([class*='text-'])]:text-muted-foreground",
+				PIECE_FILL_CLASS,
+				"flex w-fit items-center justify-between gap-2 rounded-(--radius-control) border-0 px-3 text-sm whitespace-nowrap transition-[color,background-color,transform] duration-[120ms] ease-out outline-none focus-visible:ring-2 focus-visible:ring-(--ring) active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 aria-invalid:ring-destructive data-[placeholder]:text-muted-foreground data-[size=default]:h-9 data-[size=sm]:h-8 *:data-[slot=select-value]:line-clamp-1 *:data-[slot=select-value]:flex *:data-[slot=select-value]:items-center *:data-[slot=select-value]:gap-2 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-icon-base [&_svg:not([class*='text-'])]:text-muted-foreground",
 				className,
 			)}
 			{...props}
@@ -81,7 +83,7 @@ function SelectContent({
 				{...props}
 			>
 				{showScrollButtons ? <SelectScrollUpButton /> : null}
-				<SelectPrimitive.Viewport className="model-menu-scroll flex flex-col gap-px p-1">
+				<SelectPrimitive.Viewport className="model-menu-scroll flex flex-col gap-0.5 p-1.5">
 					{children}
 				</SelectPrimitive.Viewport>
 				{showScrollButtons ? <SelectScrollDownButton /> : null}
@@ -100,7 +102,7 @@ function SelectItem({ className, children, ...props }: React.ComponentProps<type
 			data-slot="select-item"
 			className={cn(
 				OPTION_MENU_ROW,
-				"select-none data-[state=checked]:text-foreground data-[state=checked]:before:bg-interactive-active data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
+				"select-none data-[state=checked]:text-foreground data-[state=checked]:before:bg-(--menu-row-hover) data-[disabled]:pointer-events-none data-[disabled]:opacity-50",
 				"[&_svg]:pointer-events-none [&_svg]:shrink-0",
 				// The panel stops at the option menu's width, so a long label ends in an ellipsis.
 				"[&>span]:min-w-0 [&>span]:truncate",
@@ -117,7 +119,7 @@ function SelectSeparator({ className, ...props }: React.ComponentProps<typeof Se
 	return (
 		<SelectPrimitive.Separator
 			data-slot="select-separator"
-			className={cn("pointer-events-none -mx-1 my-1 h-px bg-border", className)}
+			className={cn("pointer-events-none my-0 h-0 bg-transparent", className)}
 			{...props}
 		/>
 	);

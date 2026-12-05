@@ -1,6 +1,6 @@
 import { Search } from "@/components/app-icons";
 import { useEffect, useState } from "react";
-import { RadioGroup } from "radix-ui";
+import { Segmented, SegmentedItem } from "../ui/segmented";
 import { useTranslation } from "react-i18next";
 import { useCloudGate } from "../../hooks/useCloudGate";
 import { useConnectedHosts } from "../../hooks/useHostConnection";
@@ -11,6 +11,7 @@ import { CloudHarnessContent } from "./harness/CloudHarnessContent";
 import { LocalHarnessContent } from "./harness/LocalHarnessContent";
 import { SettingsOptionMenu } from "./SettingsOptionMenu";
 import { SettingsSection } from "./SettingsSection";
+import "./agent-settings.css";
 
 export type HarnessView = "local" | "cloud";
 
@@ -48,16 +49,16 @@ export function HarnessSettingsSection({
 		title={t("settings.harness")}
 		titleHidden={titleHidden}
 		sectionId="harness"
-		toolbar={showToolbar ? (<div className="flex shrink-0 items-center gap-2 pb-3">
-			<label data-field="search" className="flex h-9 min-w-0 flex-1 items-center gap-2 rounded-md border border-(--color-border-settings-input) bg-(--color-bg-settings-input) px-3">
+		toolbar={showToolbar ? (<div className="agent-settings-toolbar">
+			<label data-field="search" className="search-field focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-(--color-settings-accent)">
 				<Search aria-hidden="true" className="size-4 shrink-0 text-settings-muted" />
 				<span className="sr-only">{t("settings.harness.search")}</span>
 				<input aria-label={t("settings.harness.search")} className="min-w-0 flex-1 bg-transparent text-sm text-settings-label outline-none placeholder:text-settings-muted" placeholder={t("settings.harness.searchPlaceholder")} value={search} onChange={(event) => setSearch(event.target.value)} />
 			</label>
-			{cloudEnabled ? <RadioGroup.Root value={cloudView ? "cloud" : "local"} onValueChange={(value) => setView(value as HarnessView)} aria-label={t("settings.harness.viewLabel")} className="settings-segment rounded-md">
-				<RadioGroup.Item value="local" className="settings-segment-item rounded-md">{t("settings.harness.viewLocal")}</RadioGroup.Item>
-				<RadioGroup.Item value="cloud" className="settings-segment-item rounded-md">{t("settings.harness.viewCloud")}</RadioGroup.Item>
-			</RadioGroup.Root> : null}
+			{cloudEnabled ? <Segmented display="full" className="w-auto shrink-0" value={cloudView ? "cloud" : "local"} onValueChange={(value) => setView(value as HarnessView)} aria-label={t("settings.harness.viewLabel")}>
+				<SegmentedItem className="flex-none px-3" value="local">{t("settings.harness.viewLocal")}</SegmentedItem>
+				<SegmentedItem className="flex-none px-3" value="cloud">{t("settings.harness.viewCloud")}</SegmentedItem>
+			</Segmented> : null}
 		</div>) : null}
 	>
 		{showToolbar && !cloudView && (connected.length > 0 || remoteOffline) ? <SettingsOptionMenu

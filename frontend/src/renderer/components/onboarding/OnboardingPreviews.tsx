@@ -806,7 +806,7 @@ export function PreviewBoard({
 	return (
 		<div className="relative flex h-full min-h-0 flex-col bg-background text-foreground">
 			{/* PageTopbar + PageTopbarTitle + ProjectBoardActions (header). */}
-			<header className="flex h-toolbar w-full shrink-0 items-center workspace-topbar-container center-panel-titlebar relative z-chrome gap-3 border-b border-border-strong pr-(--gap-topbar-control)">
+			<header className="flex h-toolbar w-full shrink-0 items-center workspace-topbar-container center-panel-titlebar relative z-chrome gap-3 pr-(--gap-topbar-control)">
 				<div className="flex min-w-0 flex-1 items-center gap-2.5">
 					<span className={cn(topbarTitleClass, "inline-flex min-w-0 items-center gap-1.5")}>
 						<span className="max-w-content-max truncate">{t("shell.board")}</span>

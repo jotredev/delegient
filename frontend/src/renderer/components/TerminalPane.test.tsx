@@ -654,11 +654,10 @@ describe("TerminalPane empty states", () => {
 		}
 	});
 
-	it("uses the full top, right, and bottom extent for the terminal grid", () => {
+	it("insets the terminal host on every side of its panel", () => {
 		const view = renderPane({ ...worker, terminalHandleId: "term-1" });
 		try {
-			expect(screen.getByTestId("xterm").parentElement).toHaveClass("pl-2");
-			expect(screen.getByTestId("xterm").parentElement).not.toHaveClass("pt-2", "pr-2", "pb-2", "p-2");
+			expect(screen.getByTestId("xterm").parentElement).toHaveClass("p-3");
 		} finally {
 			view.restore();
 		}

@@ -20,6 +20,7 @@ import { ConfirmDialog } from "./ConfirmDialog";
 import { PRCommentComposer, readAsBase64 } from "./PRCommentComposer";
 import { PRMarkdown } from "./PRMarkdown";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 
 type Thread = NonNullable<SessionPRSummary["threads"]>[number];
 type Comment = Thread["comments"][number];
@@ -165,10 +166,9 @@ type FootAction = { label: string; icon?: ReactNode; onClick: () => void; disabl
 
 /**
  * One comment, review or review thread as a card: who and when, its text, and
- * Reply in plain sight, with Expand for long text across from it. Everything
- * else sits in its menu.
+ * Reply and the location of a review thread stay visible on the card.
  */
-function Card({ author, at, body, bot, children, foot, label, location, menu, muted, note, reply, roomy, sent, status }: {
+function Card({ author, at, body, bot, children, foot, label, location, menu, muted, note, onOpenLocation, reply, roomy, sent, status }: {
 	author: string;
 	at?: string | null;
 	body: string;
@@ -180,6 +180,7 @@ function Card({ author, at, body, bot, children, foot, label, location, menu, mu
 	label: string;
 	/** A review thread's file and line, shown over its text. */
 	location?: string;
+	onOpenLocation?: () => void;
 	menu: MenuAction[];
 	/** A settled card (a resolved thread) sits back on a tinted ground. */
 	muted?: boolean;
@@ -198,8 +199,15 @@ function Card({ author, at, body, bot, children, foot, label, location, menu, mu
 	const id = useId();
 	const long = isLong(body);
 	const menuItems = menu[0] === "separator" ? menu.slice(1) : menu;
+	const locationClass = "inline-flex min-w-0 max-w-full items-center gap-1.5 self-start rounded-(--radius-control) bg-(--card) px-2 py-1 font-mono text-xs text-foreground";
+	const locationText = <><FileCode2 aria-hidden="true" className="size-icon-xs shrink-0" /><span className="min-w-0 break-all">{location}</span></>;
 	return (
-		<article aria-label={label} className={cn("flex min-w-0 flex-col rounded-xl border", roomy ? "gap-2.5 px-4 py-3.5 text-sm" : "gap-2 px-3 py-2.5 text-xs", muted ? "border-(--color-border-settings-input) bg-(--color-bg-settings-input)" : "border-border bg-background")}>
+		<article aria-label={label} className={cn(
+			"flex min-w-0 flex-col",
+			roomy ? "gap-2.5 rounded-(--radius-group) bg-(--group) px-4 py-3.5 text-sm" : "gap-2 rounded-xl border px-3 py-2.5 text-xs",
+			!roomy && (muted ? "border-(--color-border-settings-input) bg-(--color-bg-settings-input)" : "border-border bg-background"),
+			roomy && muted && "bg-(--card)",
+		)}>
 			<div className="flex min-w-0 items-center gap-2">
 				<PRAvatar bot={bot} name={author} size={roomy ? "lg" : "md"} />
 				<span className="min-w-0 truncate font-medium text-foreground">{author}</span>
@@ -227,12 +235,17 @@ function Card({ author, at, body, bot, children, foot, label, location, menu, mu
 				) : null}
 				{at ? <span className={cn("shrink-0 text-muted-foreground", roomy ? "text-control" : "text-micro")} title={at}>{formatTimeCompact(at)}</span> : null}
 			</div>
-			{location ? (
-				<span className="inline-flex min-w-0 max-w-full items-center gap-1 self-start rounded-sm bg-muted/70 px-1.5 py-0.5 font-mono text-2xs text-foreground/80" title={location}>
-					<FileCode2 aria-hidden="true" className="size-icon-2xs shrink-0" />
-					<span className="truncate">{location}</span>
-				</span>
-			) : null}
+			{location && (onOpenLocation ? (
+				<Tooltip>
+					<TooltipTrigger asChild>
+						<button className={cn(locationClass, "text-start transition-colors hover:bg-flyout-accent focus-visible:outline-2 focus-visible:outline-ring motion-reduce:transition-none")} onClick={onOpenLocation} type="button">
+							{locationText}
+							<ChevronRight aria-hidden="true" className="size-icon-2xs shrink-0 text-muted-foreground" />
+						</button>
+					</TooltipTrigger>
+					<TooltipContent sideOffset={4}>{t("pr.comments.viewInDiff")}</TooltipContent>
+				</Tooltip>
+			) : <span className={locationClass}>{locationText}</span>)}
 			<div className={cn("min-w-0", long && !open && clampClass)} id={id}>
 				<PRMarkdown body={body} className={roomy ? roomyTextClass : undefined} />
 			</div>
@@ -573,7 +586,9 @@ export function PRComments({ detailsFailed, hostId, onViewInDiff, pr, session }:
 		if (item.kind === "thread") {
 			const { thread } = item;
 			const first = thread.comments[0];
-			const location = thread.path ? `${thread.path}${thread.line ? `:${thread.line}` : ""}` : t("pr.comments.general");
+			const path = thread.path;
+			const location = path ? `${path}${thread.line ? `:${thread.line}` : ""}` : t("pr.comments.general");
+			const openLocation = path && onViewInDiff ? () => viewInDiff(path, thread.line, first?.url) : undefined;
 			const allText = thread.comments.map((comment) => `@${comment.author}: ${comment.body}`).join("\n\n");
 			return (
 				<div data-kind="thread" key={item.key}>
@@ -590,11 +605,12 @@ export function PRComments({ detailsFailed, hostId, onViewInDiff, pr, session }:
 						menu={[
 							...(canWrite && !thread.resolved ? [{ label: t("pr.comments.resolve"), onSelect: () => { setActionError(null); resolve.mutate(thread); }, disabled: resolve.isPending }] : []),
 							...(!thread.resolved ? [chatAction(item.key, quoteOf(item), [item.key, first?.author ?? "", allText, first?.url, location])] : []),
-							...(thread.path && onViewInDiff ? [{ label: t("pr.comments.viewInDiff"), onSelect: () => viewInDiff(thread.path ?? "", thread.line ?? undefined, first?.url) }] : []),
+							...(openLocation ? [{ label: t("pr.comments.viewInDiff"), onSelect: openLocation }] : []),
 							...(!thread.resolved && addToChat ? [{ label: t("pr.comments.sendToAgentNow"), onSelect: () => void send(item.key, first?.author ?? "", allText, first?.url, location), disabled: sent.has(item.key) }] : []),
 							...linkActions(first?.url),
 						]}
 						note={errorFor(item.key)}
+						onOpenLocation={openLocation}
 						reply={replyFor(item, thread.id)}
 						roomy
 						sent={sent.has(item.key)}

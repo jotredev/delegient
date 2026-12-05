@@ -221,8 +221,11 @@ function AndroidIcon({ className }: { className?: string }) {
 }
 
 /** One store in the segmented control: platform icon and name. */
+// The app's segmented track (the tabs' look): each store is a 32px pill on the
+// track that lifts to the active tone on hover, fading like every row, with a
+// slight press. They stay links to the stores, so no option is ever "chosen".
 const STORE_SEGMENT_CLASS =
-	"inline-flex items-center gap-1.5 px-2.5 text-settings-label transition-colors duration-(--duration-fast) hover:bg-[color-mix(in_oklch,var(--color-bg-settings-input),var(--foreground)_6%)]";
+	"inline-flex h-8 items-center gap-2 rounded-[10px] px-3 text-sm text-muted-foreground transition-[background-color,color,scale] duration-150 ease-[cubic-bezier(0.4,0,0.2,1)] hover:bg-(--segmented-active) hover:text-foreground focus-visible:bg-(--segmented-active) focus-visible:text-foreground active:scale-[0.98] motion-reduce:transition-none";
 
 interface MobileStatus {
 	enabled: boolean;
@@ -763,7 +766,7 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 	}
 	if (query.isError) {
 		return (
-			<p className="settings-content-row text-xs text-error">
+			<p className="settings-content-row text-sm text-error">
 				{query.error instanceof Error ? query.error.message : t("mobile.loadFailed")}
 			</p>
 		);
@@ -836,12 +839,12 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 			note={
 				remoteAccessOn ? (
 					<div
-						className="flex flex-col items-center text-center text-xs leading-5 text-settings-muted"
+						className="flex flex-col items-center text-center text-sm leading-5 text-settings-muted"
 						data-testid="mobile-remote-access-on"
 						role="status"
 					>
 						<p className="flex items-center gap-1.5">
-							<Globe className="size-3.5 shrink-0" aria-hidden="true" />
+							<Globe className="size-icon-md shrink-0" aria-hidden="true" />
 							{t("mobile.remoteAccessOn", "Remote access on")}
 						</p>
 					</div>
@@ -860,7 +863,7 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 				<ScanIntro />
 
 				{qrValue && (
-					<dl className="mt-5 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-6 gap-y-1 text-control leading-6">
+					<dl className="mt-6 grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-8 gap-y-2 text-sm leading-8">
 						<dt className="text-settings-muted">{t("mobile.address")}</dt>
 						<dd className="min-w-0 truncate font-mono text-settings-label" data-testid="mobile-pairing-address">
 							{`${activeHost}:${activePort}`}
@@ -872,11 +875,11 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 								<Button
 									type="button"
 									variant="quiet"
-									size="icon-xs"
+									size="icon-sm"
 									aria-label={copied === "code" ? t("mobile.pairingCodeCopied") : t("mobile.copyPairingCode")}
 									onClick={() => void copy("code")}
 								>
-									{copied === "code" ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+									{copied === "code" ? <Check className="size-icon-md" aria-hidden="true" /> : <Copy className="size-icon-md" aria-hidden="true" />}
 								</Button>
 								<Tooltip>
 									<TooltipTrigger asChild>
@@ -885,7 +888,7 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 											<Button
 												type="button"
 												variant="quiet"
-												size="icon-xs"
+												size="icon-sm"
 												aria-label={t("mobile.regenerate")}
 												disabled={busy}
 												onClick={() => {
@@ -895,9 +898,9 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 												}}
 											>
 												{regenerate.isPending ? (
-													<Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
+													<Loader2 className="size-icon-md animate-spin" aria-hidden="true" />
 												) : (
-													<RotateCcw className="size-3.5" aria-hidden="true" />
+													<RotateCcw className="size-icon-md" aria-hidden="true" />
 												)}
 											</Button>
 										</span>
@@ -919,21 +922,21 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 										<Button
 											type="button"
 											variant="quiet"
-											size="icon-xs"
+											size="icon-sm"
 											aria-label={passwordShown ? t("mobile.hidePassword") : t("mobile.showPassword")}
 											aria-pressed={passwordShown}
 											onClick={() => setPasswordShown((shown) => !shown)}
 										>
-											{passwordShown ? <EyeOff className="size-3.5" aria-hidden="true" /> : <Eye className="size-3.5" aria-hidden="true" />}
+											{passwordShown ? <EyeOff className="size-icon-md" aria-hidden="true" /> : <Eye className="size-icon-md" aria-hidden="true" />}
 										</Button>
 										<Button
 											type="button"
 											variant="quiet"
-											size="icon-xs"
+											size="icon-sm"
 											aria-label={copied === "password" ? t("mobile.passwordCopied") : t("mobile.copyPassword")}
 											onClick={() => void copy("password")}
 										>
-											{copied === "password" ? <Check className="size-3.5" aria-hidden="true" /> : <Copy className="size-3.5" aria-hidden="true" />}
+											{copied === "password" ? <Check className="size-icon-md" aria-hidden="true" /> : <Copy className="size-icon-md" aria-hidden="true" />}
 										</Button>
 									</span>
 								</dd>
@@ -943,15 +946,15 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 				)}
 
 				{unreachable && (
-					<p className="mt-5 flex items-start gap-1.5 text-control leading-5 text-warning">
-						<TriangleAlert className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
+					<p className="mt-5 flex items-start gap-2 text-sm leading-5 text-warning">
+						<TriangleAlert className="mt-0.5 size-icon-md shrink-0" aria-hidden="true" />
 						{mode === "tailscale" ? t("mobile.noTailscaleHost") : t("mobile.noPairingHost")}
 					</p>
 				)}
 
 				{/* TLS on the tailnet: shown only when it failed. */}
 				{status.tailscaleHost && secureReasonText && (
-					<p data-testid="secure-pairing-reason" className="mt-4 text-control leading-5 text-warning">
+					<p data-testid="secure-pairing-reason" className="mt-4 text-sm leading-5 text-warning">
 						{secureReasonText}
 					</p>
 				)}
@@ -960,7 +963,7 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 					// A LAN-only code looks exactly like a full one, so say what it
 					// cannot reach.
 					<p
-						className="mt-4 flex items-start gap-1.5 text-xs leading-5 text-settings-muted"
+						className="mt-4 flex items-start gap-2 text-sm leading-5 text-settings-muted"
 						data-testid="mobile-local-only"
 						role="status"
 					>
@@ -979,7 +982,7 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 				)}
 
 				{qrValue && signInConfigured && !signedIn && !status?.tunnel?.fixed && (
-					<p className="mt-4 text-xs leading-5 text-settings-muted" data-testid="mobile-sign-in-hint" role="status">
+					<p className="mt-4 text-sm leading-5 text-settings-muted" data-testid="mobile-sign-in-hint" role="status">
 						{t("mobile.signInForFixedAddress", "Sign in to Delegient to give this computer an address that stays the same after restarts.")}
 					</p>
 				)}
@@ -992,7 +995,7 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 					<div className="mt-4">
 						{/* While the daemon downloads it, the row below says so instead. */}
 						{!status.tunnel?.installing && (
-							<p className="text-xs text-settings-muted" data-testid="mobile-remote-unavailable">
+							<p className="text-sm text-settings-muted" data-testid="mobile-remote-unavailable">
 								{t(
 									"mobile.remoteAccessUnavailable",
 									"Works on this network only — cloudflared isn't installed, so this machine can't be reached from elsewhere.",
@@ -1006,7 +1009,7 @@ export function ConnectMobileContent({ active }: { active: boolean }) {
 						<InstallCloudflared onInstalled={() => void startRemoteAccess.mutate()} />
 					</div>
 				)}
-				{actionError && <p className="mt-3 text-xs text-error">{actionError}</p>}
+				{actionError && <p className="mt-3 text-sm text-error">{actionError}</p>}
 
 			</PairingLayout>
 
@@ -1153,13 +1156,13 @@ function ScanIntro() {
 	const { t } = useTranslation();
 	return (
 		<>
-			<p className="text-sm leading-5 text-settings-label">{t("mobile.scanHint")}</p>
-			<div className="mt-2 flex flex-wrap items-center gap-3 text-control leading-5">
+			<p className="text-base font-medium text-settings-label">{t("mobile.scanHint")}</p>
+			<div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
 				<span className="text-settings-muted">{t("mobile.getApp")}</span>
-				<div className="inline-flex h-7 items-stretch divide-x divide-(--color-border-settings-input) overflow-hidden rounded-md bg-(--color-bg-settings-input)">
+				<div className="inline-flex h-10 items-center gap-1 rounded-[14px] bg-(--card) p-1">
 					{/* One QR glyph for the whole control: each store reveals its QR on hover. */}
 					<span className="flex items-center px-2 text-settings-muted" aria-hidden="true">
-						<QrCode className="size-3.5" />
+						<QrCode className="size-icon-md" />
 					</span>
 					{STORE_LINKS.map(({ key, Icon, url, labelKey, ariaKey, testId }) => (
 						<Tooltip key={key}>
@@ -1169,7 +1172,7 @@ function ScanIntro() {
 									aria-label={t(ariaKey)}
 									onClick={() => void aoBridge.app.openExternal(url)}
 								>
-									<Icon className="size-3.5 shrink-0" />
+									<Icon className="size-icon-md shrink-0" />
 									{t(labelKey)}
 								</Pressable>
 							</TooltipTrigger>

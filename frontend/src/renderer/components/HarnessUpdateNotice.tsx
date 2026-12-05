@@ -422,7 +422,7 @@ export function HarnessUpdateNotice({ enabled }: { enabled: boolean }) {
 				className={cn("-mx-3 overflow-hidden transition-[height,opacity] duration-200 ease-out [interpolate-size:allow-keywords] motion-reduce:transition-none",
 					isExpanded ? "h-auto opacity-100" : "h-0 opacity-0")}>
 				<div id={stackId} ref={stackRef} onScroll={updateStackCue}
-					className={cn("mt-2 max-h-[min(280px,calc(100dvh-240px))] divide-y divide-(--color-border-overlay) overflow-x-hidden overflow-y-auto overscroll-contain border-y border-(--color-border-overlay)",
+					className={cn("mt-2 max-h-[min(280px,calc(100dvh-240px))] space-y-0.5 overflow-x-hidden overflow-y-auto overscroll-contain",
 						stackOverflows && "[mask-image:linear-gradient(to_bottom,black_calc(100%-32px),transparent)]")}>
 					{updates.map((update) => updateItem(update, "row"))}
 				</div>
@@ -457,7 +457,7 @@ function SwipeCard({ variant, role, label, icon, title, help, dismissLabel, onDi
 		// The chat model selector's menu surface, so it reads as a floating menu
 		// apart from the composer and other cards it can sit over.
 		className={cn("relative touch-pan-y select-none px-3 py-2.5",
-			variant === "card" && "rounded-(--radius-settings-panel) border border-(--color-border-settings-menu) bg-settings-menu shadow-(--shadow-popover)")}>
+			variant === "card" && "rounded-(--radius-group) bg-(--flyout)")}>
 		<div className="flex items-center gap-2">
 			{icon}
 			<p className="min-w-0 flex-1 truncate text-control font-medium">{title}</p>

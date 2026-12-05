@@ -52,13 +52,13 @@ function treeStyle(flushTop: boolean): React.CSSProperties {
 		"--trees-bg-override": "transparent",
 		"--trees-fg-override": "var(--foreground)",
 		"--trees-fg-muted-override": "var(--color-text-passive)",
-		"--trees-bg-muted-override": "var(--interactive-hover)",
-		"--trees-selected-bg-override": "var(--interactive-active)",
+		"--trees-bg-muted-override": "var(--list-row-hover)",
+		"--trees-selected-bg-override": "color-mix(in oklab, var(--ring) 16%, var(--piece))",
 		"--trees-selected-fg-override": "var(--foreground)",
 		"--trees-selected-focused-border-color-override": "transparent",
 		"--trees-accent-override": "var(--ring)",
 		"--trees-focus-ring-color-override": "var(--ring)",
-		"--trees-border-radius-override": "var(--radius-md)",
+		"--trees-border-radius-override": "var(--radius-row)",
 		"--trees-padding-inline-override": "0px",
 		"--trees-item-padding-x-override": "6px",
 		"--trees-item-margin-x-override": "0px",
@@ -109,6 +109,15 @@ const TREE_UNSAFE_CSS = `
   }
   button[data-item-type="folder"][data-item-selected]:not(:hover) {
     background-color: transparent;
+  }
+  button[data-item-type="file"][data-item-selected] [data-item-section="content"] {
+    color: var(--trees-selected-fg);
+    font-weight: 500;
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    button[data-type="item"] {
+      transition: background-color 160ms ease-out;
+    }
   }
   :host([data-pointer-focus]) button[data-type="item"][data-item-focused="true"]:before {
     outline: none;

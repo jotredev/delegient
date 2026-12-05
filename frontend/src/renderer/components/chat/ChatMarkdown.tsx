@@ -85,6 +85,7 @@ import { MermaidBlock } from "./MermaidBlock";
 import { formulaHtml, MathFormula, useKatex } from "./MathFormula";
 import { CopyButton } from "./CopyButton";
 import { FileChip } from "./ChatFileIcon";
+import { FileOpenMenu } from "./FileOpenMenu";
 import { ChatImage, ChatImageGallery, ChatImageLinkScope, isImageOnlyParagraph } from "./ChatImage";
 import "./code-theme.css";
 
@@ -120,6 +121,9 @@ const OpenChatLink = createContext<{
 	sessionId?: string;
 	open?: (url: string) => void;
 	openFile?: (path: string, line?: number) => void;
+	/** Opens the file in a tab beside the chat (a split); absent where the session cannot split. */
+	openFileBeside?: (path: string, line?: number) => void;
+	showFileOpenMenu: boolean;
 	remoteHost?: boolean;
 	hostLocalLinks?: boolean;
 	sessionLinkHostId?: string;
@@ -127,7 +131,7 @@ const OpenChatLink = createContext<{
 	openSession?: (url: string) => void;
 	workspacePaths: string[];
 	findFile: (reference: string) => string | undefined;
-}>({ workspacePaths: [], findFile: () => undefined });
+}>({ workspacePaths: [], findFile: () => undefined, showFileOpenMenu: false });
 const EMPTY_WORKSPACE_PATHS: string[] = [];
 const EMPTY_LINK_WORKSPACES: WorkspaceSummary[] = [];
 /**
@@ -155,6 +159,7 @@ export function ChatLinkProvider({
 	sessionId,
 	onLinkOpen,
 	onFileOpen,
+	onFileOpenBeside,
 	remoteHost,
 	hostLocalLinks,
 	sessionLinkHostId,
@@ -166,6 +171,7 @@ export function ChatLinkProvider({
 	sessionId?: string;
 	onLinkOpen?: (url: string) => void;
 	onFileOpen?: (path: string, line?: number) => void;
+	onFileOpenBeside?: (path: string, line?: number) => void;
 	remoteHost?: boolean;
 	hostLocalLinks?: boolean;
 	sessionLinkHostId?: string;
@@ -176,14 +182,17 @@ export function ChatLinkProvider({
 }) {
 	const openLink = useLatestCallback((url: string) => onLinkOpen?.(url));
 	const openFile = useLatestCallback((path: string, line?: number) => line == null ? onFileOpen?.(path) : onFileOpen?.(path, line));
+	const openFileBeside = useLatestCallback((path: string, line?: number) => line == null ? onFileOpenBeside?.(path) : onFileOpenBeside?.(path, line));
+	const canOpenFileBeside = Boolean(onFileOpenBeside);
 	const openSession = useLatestCallback((url: string) => onSessionLinkOpen?.(url));
 	const findFile = useMemo(() => createWorkspaceFileLookup(workspacePaths), [workspacePaths]);
 	const canOpenLink = Boolean(onLinkOpen);
 	const canOpenFile = Boolean(onFileOpen);
 	const canOpenSession = Boolean(onSessionLinkOpen);
+	const showFileOpenMenu = useUiStore((state) => state.showFileOpenMenu);
 	const value = useMemo(
-		() => ({ sessionId, open: canOpenLink ? openLink : undefined, openFile: canOpenFile ? openFile : undefined, openSession: canOpenSession ? openSession : undefined, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile }),
-		[sessionId, canOpenLink, canOpenFile, canOpenSession, openLink, openFile, openSession, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile],
+		() => ({ sessionId, open: canOpenLink ? openLink : undefined, openFile: canOpenFile ? openFile : undefined, openFileBeside: canOpenFileBeside ? openFileBeside : undefined, openSession: canOpenSession ? openSession : undefined, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile, showFileOpenMenu }),
+		[sessionId, canOpenLink, canOpenFile, canOpenFileBeside, canOpenSession, openLink, openFile, openFileBeside, openSession, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile, showFileOpenMenu],
 	);
 	const pathMenuValue = useMemo(
 		() => ({ sessionId, remote: Boolean(remoteHost || sessionLinkHostId || sessionLinkSourceKind === "cloud") }),
@@ -567,7 +576,7 @@ export function InlineLinkFavicon({ href }: { href: string }) {
 
 function MarkdownLinkTarget({ href, children, className, menuPath, node, labelText, preview }: MarkdownLinkProps) {
 	const safeOriginContent = useContext(SafeOriginContent);
-	const { sessionId, open: onLinkOpen, openFile: onFileOpen, openSession: onSessionLinkOpen, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile } = useContext(OpenChatLink);
+	const { sessionId, open: onLinkOpen, openFile: onFileOpen, openFileBeside: onFileOpenBeside, openSession: onSessionLinkOpen, remoteHost, hostLocalLinks, sessionLinkHostId, sessionLinkSourceKind, workspacePaths, findFile, showFileOpenMenu } = useContext(OpenChatLink);
 	const filePath = href && onFileOpen
 		? workspaceFilePath(href, workspacePaths) ?? findFile(href) ?? explicitWorkspaceFilePath(href)
 		: undefined;
@@ -596,7 +605,14 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 	const pullRequest = href && !sessionLink && !linksImage(node) ? parsePullRequestLink(href) : undefined;
 	const text = labelText ?? hastLinkText(node);
 	const chip = pullRequest && href && text !== undefined ? pullRequestChipLabel(href, text) : undefined;
-	return (
+	const fileLine = workspaceFileReferenceLine(href ?? "");
+	const openFileTab = openInFiles && onFileOpen
+		? () => (fileLine == null ? onFileOpen(openInFiles) : onFileOpen(openInFiles, fileLine))
+		: undefined;
+	const openFileBeside = openInFiles && onFileOpenBeside
+		? () => (fileLine == null ? onFileOpenBeside(openInFiles) : onFileOpenBeside(openInFiles, fileLine))
+		: undefined;
+	const link = (
 		<AppLink
 			href={href}
 			noHoverPreview={hostLocal}
@@ -619,11 +635,9 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 					onSessionLinkOpen?.(href);
 					return;
 				}
-				if (openInFiles && onFileOpen) {
+				if (openFileTab) {
 					event.preventDefault();
-					const line = workspaceFileReferenceLine(href ?? "");
-					if (line == null) onFileOpen(openInFiles);
-					else onFileOpen(openInFiles, line);
+					if (!showFileOpenMenu) openFileTab();
 					return;
 				}
 				if (href && !browserLink) {
@@ -647,6 +661,9 @@ function MarkdownLinkTarget({ href, children, className, menuPath, node, labelTe
 			)}
 		</AppLink>
 	);
+	return showFileOpenMenu && openFileTab ? (
+		<FileOpenMenu path={filePath ?? openInFiles ?? ""} onOpenTab={openFileTab} onOpenBeside={openFileBeside}>{link}</FileOpenMenu>
+	) : link;
 }
 
 /** Render one safe in-app session or artifact link using the surrounding ChatLinkProvider. */
@@ -735,11 +752,15 @@ function MermaidFence({ code }: { code: string }) {
 
 /** A path this chat can open in Files, and how to open it (at a line when given); undefined when it cannot. */
 export function useWorkspaceFile(path: string | undefined) {
-	const { openFile, findFile } = useContext(OpenChatLink);
+	const { openFile, openFileBeside, findFile } = useContext(OpenChatLink);
 	const filePath = path && openFile ? findFile(path) : undefined;
 	if (!path || !filePath || !openFile) return undefined;
 	const target = workspaceFileOpenTarget(path, filePath);
-	return { filePath, open: (line?: number) => (line == null ? openFile(target) : openFile(target, line)) };
+	return {
+		filePath,
+		open: (line?: number) => (line == null ? openFile(target) : openFile(target, line)),
+		openBeside: openFileBeside ? (line?: number) => (line == null ? openFileBeside(target) : openFileBeside(target, line)) : undefined,
+	};
 }
 
 /**
@@ -810,7 +831,7 @@ function InlineSessionReference({ id, node, fallback }: { id: string; node?: Has
 
 function InlineCode({ children, className, node }: { children?: ReactNode; className?: string; node?: HastElement }) {
 	const positions = excerptElementProps(node);
-	const { openSession } = useContext(OpenChatLink);
+	const { openSession, showFileOpenMenu } = useContext(OpenChatLink);
 	const safeOrigin = useContext(SafeOriginContent);
 	const insideLink = useContext(InsideMarkdownLink);
 	const insideArtifactLink = useContext(InsideArtifactLink);
@@ -833,27 +854,30 @@ function InlineCode({ children, className, node }: { children?: ReactNode; class
 		const path = text ? explicitWorkspaceFilePath(text) : undefined;
 		return path ? <ChatPathMenu path={path}>{code}</ChatPathMenu> : code;
 	}
-	const openFile = () => file.open(workspaceFileReferenceLine(text ?? ""));
-	// A file this chat can open gets its Files-tree icon on a faint brand wash,
-	// so it reads apart from code names, which keep the plain chip.
+	const line = workspaceFileReferenceLine(text ?? "");
+	const openFile = () => file.open(line);
+	const openBeside = file.openBeside ? () => file.openBeside?.(line) : undefined;
+	const chip = (
+		<Pressable
+			data-chat-find-include=""
+			data-excerpt-include=""
+			aria-label={`Open ${file.filePath} in Files`}
+			className="group mx-0.5 inline rounded"
+			onClick={showFileOpenMenu ? undefined : openFile}
+		>
+			{/* The icon sits outside the code element, whose text carries the excerpt offsets. */}
+			<FileChip path={file.filePath}>
+				<code {...positions} data-excerpt-kind="inline-code" className="text-chat-file-foreground">
+					{children}
+				</code>
+			</FileChip>
+		</Pressable>
+	);
 	return (
 		<ChatPathMenu path={normalizeWorkspaceFileReference(text ?? "")} onFileOpen={openFile}>
-			<Pressable
-				data-chat-find-include=""
-				data-excerpt-include=""
-				onClick={openFile}
-				aria-label={`Open ${file.filePath} in Files`}
-				className="group mx-0.5 inline rounded"
-			>
-				{/* The tint sits on the chip's inline span, sized like a plain code chip (a
-				    button's box follows the line height and would grow it). Its icon stays
-				    outside the code element, whose text alone carries the excerpt offsets. */}
-				<FileChip path={file.filePath}>
-					<code {...positions} data-excerpt-kind="inline-code" className="text-chat-file-foreground">
-						{children}
-					</code>
-				</FileChip>
-			</Pressable>
+			{showFileOpenMenu
+				? <FileOpenMenu path={file.filePath} onOpenTab={openFile} onOpenBeside={openBeside}>{chip}</FileOpenMenu>
+				: chip}
 		</ChatPathMenu>
 	);
 }
@@ -868,12 +892,12 @@ const COMPONENTS: Components = {
 		</h3>
 	),
 	h2: ({ children, node: _node, ...props }) => (
-		<h4 {...props} className="mb-1.5 mt-3.5 text-sm font-semibold leading-snug text-foreground first:mt-0">
+		<h4 {...props} className="mb-1.5 mt-3.5 text-base font-semibold leading-snug text-foreground first:mt-0">
 			{children}
 		</h4>
 	),
 	h3: ({ children, node: _node, ...props }) => (
-		<h5 {...props} className="mb-1 mt-3 text-sm font-semibold leading-snug text-foreground first:mt-0">
+		<h5 {...props} className="mb-1 mt-3 text-base font-semibold leading-snug text-foreground first:mt-0">
 			{children}
 		</h5>
 	),

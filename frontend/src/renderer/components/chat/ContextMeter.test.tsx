@@ -35,7 +35,7 @@ describe("ContextMeter", () => {
 		expect(screen.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "18,055 / 258,400 tokens (7%)");
 		await userEvent.hover(screen.getByRole("progressbar"));
 		const tooltip = await screen.findByRole("tooltip");
-		expect(tooltip).toHaveTextContent("18.1K / 258.4K tokens (7%)");
+		expect(tooltip).toHaveTextContent("18.1K / 258.4K · 7%");
 		expect(tooltip).not.toHaveTextContent("tokens spent in total");
 		expect(tooltip).not.toHaveTextContent("Provider-reported cost");
 	});
@@ -44,6 +44,30 @@ describe("ContextMeter", () => {
 		render(<ContextMeter usage={usage({ contextWindow: 1_000_000 })} compactsAt="200k" />);
 		await userEvent.hover(screen.getByRole("progressbar"));
 		expect(await screen.findByRole("tooltip")).toHaveTextContent("Compacts on its own at 200K");
+	});
+
+	describe("larger-window button", () => {
+		it("moves the chat to the larger window from the card", async () => {
+			const onExpand = vi.fn().mockResolvedValue(undefined);
+			render(<ContextMeter usage={usage()} expandContext={{ size: "1M", onExpand }} />);
+			await userEvent.hover(screen.getByRole("progressbar"));
+			await userEvent.click(await screen.findByRole("button", { name: "Switch to 1M context" }));
+			expect(onExpand).toHaveBeenCalledTimes(1);
+		});
+
+		it("sits beside Compact now when both can run", async () => {
+			render(<ContextMeter usage={usage()} onCompact={vi.fn()} expandContext={{ size: "1M", onExpand: vi.fn() }} />);
+			await userEvent.hover(screen.getByRole("progressbar"));
+			expect(await screen.findByRole("button", { name: "Compact now" })).toBeInTheDocument();
+			expect(screen.getByRole("button", { name: "Switch to 1M context" })).toBeInTheDocument();
+		});
+
+		it("reports a model change that failed", async () => {
+			render(<ContextMeter usage={usage()} expandContext={{ size: "1M", onExpand: vi.fn().mockRejectedValue(new Error("nope")) }} />);
+			await userEvent.hover(screen.getByRole("progressbar"));
+			await userEvent.click(await screen.findByRole("button", { name: "Switch to 1M context" }));
+			expect(await screen.findByRole("alert")).toHaveTextContent("The model could not be changed. Try again.");
+		});
 	});
 
 	describe("compact button", () => {
@@ -119,9 +143,9 @@ describe("ContextMeter", () => {
 	});
 
 	describe("threshold colours", () => {
-		it("uses the AO logo accent below 70%", () => {
+		it("stays quiet (muted) below 70%, as in Orca", () => {
 			render(<ContextMeter usage={usage({ contextUsed: 172_000 })} />);
-			expect(screen.getByRole("progressbar")).toHaveClass("text-logo-accent");
+			expect(screen.getByRole("progressbar")).toHaveClass("text-muted-foreground");
 		});
 
 		it("shifts to the needs-you token from 70%", () => {

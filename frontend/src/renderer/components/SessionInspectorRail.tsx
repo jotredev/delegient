@@ -98,9 +98,8 @@ export function SessionInspectorRail({
 		const topbar = column.querySelector('[data-testid="session-topbar-host"]');
 		return { top: topbar ? topbar.getBoundingClientRect().bottom : box.top, bottom: box.bottom };
 	}, [inspectorEdge]);
-	// Interface v2 splits the session and the inspector into two panels with a
-	// gap (styles.css, --split-panel-gap): the rail's box starts that gap in from
-	// its left edge, and the line runs down the middle of the gap.
+	// Where the session and inspector use separate panels, the rail's visible
+	// surface begins after the gutter. Center the resize grip in that space.
 	const inspectorLineCenter = useCallback(() => {
 		const panel = panelRef.current;
 		if (!panel) return null;

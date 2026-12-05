@@ -1,0 +1,209 @@
+.automation-form {
+	--automation-card: var(--piece);
+	--automation-control: color-mix(in oklab, var(--automation-card), var(--foreground) 5%);
+	--automation-stage: color-mix(in oklab, var(--popover), var(--foreground) 4%);
+}
+
+:root:not([data-theme="light"]) .automation-form {
+	--automation-stage: color-mix(in oklab, var(--popover), var(--frame) 60%);
+}
+
+.automation-form__header {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 13px;
+	padding: 20px 22px 18px;
+}
+
+.automation-form__header-icon {
+	display: grid;
+	width: 42px;
+	height: 42px;
+	flex: none;
+	place-items: center;
+	border-radius: 13px;
+	background: var(--automation-control);
+	color: var(--foreground);
+}
+
+.automation-form__body {
+	display: grid;
+	min-height: 0;
+	flex: 1;
+	gap: 12px;
+	overflow: auto;
+	margin-inline: 10px;
+	padding: 12px;
+	border-radius: 16px;
+	background: var(--automation-stage);
+	overscroll-behavior: contain;
+}
+
+.automation-form__editor,
+.automation-form__group {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: 16px;
+	padding: 16px;
+	border-radius: 13px;
+	background: var(--automation-card);
+}
+
+.automation-form__settings {
+	display: flex;
+	min-width: 0;
+	flex-direction: column;
+	gap: 10px;
+}
+
+.automation-form__group {
+	gap: 10px;
+	padding: 13px;
+}
+
+.automation-form__group-title {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0 0 2px;
+	color: var(--foreground);
+	font-size: var(--font-size-base);
+	font-weight: 500;
+}
+
+.automation-form__group-title svg {
+	color: var(--muted-foreground);
+}
+
+.automation-form__label {
+	color: var(--foreground);
+	font-size: var(--font-size-sm);
+	font-weight: 500;
+}
+
+.automation-form__field,
+.automation-form__agent [data-shortcut-target="model-picker"] {
+	border-radius: 10px;
+	background: var(--automation-control);
+}
+
+.automation-form__control,
+.automation-form__agent [data-shortcut-target="model-picker"] {
+	width: 100%;
+	min-width: 0;
+	min-height: 36px;
+}
+
+.automation-form__control[aria-haspopup] {
+	justify-content: space-between;
+}
+
+.automation-form__control[aria-haspopup]:not(:disabled):hover,
+.automation-form__agent [data-shortcut-target="model-picker"]:not(:disabled):hover {
+	background: color-mix(in oklab, var(--automation-card), var(--foreground) 9%);
+}
+
+.automation-form__agent > div {
+	width: 100%;
+}
+
+.automation-form__agent [data-shortcut-target="model-picker"] {
+	justify-content: flex-start;
+	padding-inline: 12px;
+}
+
+.automation-form__agent [data-shortcut-target="model-picker"]::after {
+	content: "";
+	width: 6px;
+	height: 6px;
+	flex: none;
+	margin-inline-start: auto;
+	margin-inline-end: 3px;
+	border-inline-end: 1px solid var(--muted-foreground);
+	border-block-end: 1px solid var(--muted-foreground);
+	transform: translateY(-2px) rotate(45deg);
+}
+
+.automation-form__name {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	padding-inline: 12px 6px;
+}
+
+.automation-form__prompt {
+	width: 100%;
+	min-height: 200px;
+	flex: 1;
+	resize: none;
+	padding: 13px 14px;
+	color: var(--foreground);
+	font-size: var(--font-size-md);
+	line-height: 1.65;
+	outline: none;
+}
+
+.automation-form__prompt::placeholder {
+	color: var(--muted-foreground);
+}
+
+.automation-form__prompt:focus-visible,
+.automation-form__name:focus-within {
+	box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--ring), transparent 25%);
+}
+
+.automation-form__prompt[aria-invalid="true"],
+.automation-form__name:has([aria-invalid="true"]) {
+	box-shadow: inset 0 0 0 1px var(--destructive);
+}
+
+.automation-form__next-run {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	margin-block-start: 2px;
+	padding: 10px 11px;
+	border-radius: 10px;
+	background: color-mix(in oklab, var(--automation-card), var(--color-term-blue) 12%);
+}
+
+.automation-form__next-run > svg {
+	margin-block-start: 3px;
+	color: var(--muted-foreground);
+}
+
+.automation-form__footer {
+	flex-wrap: wrap;
+	padding: 12px 22px;
+}
+
+@media (min-width: 768px) {
+	.automation-form__body {
+		grid-template-columns: minmax(0, 1fr) minmax(276px, 35%);
+		align-items: stretch;
+	}
+}
+
+@media (max-width: 540px) {
+	.automation-form__header {
+		align-items: flex-start;
+		padding: 16px 12px;
+	}
+
+	.automation-form__header-icon {
+		width: 34px;
+		height: 34px;
+		border-radius: 10px;
+	}
+
+	.automation-form__body {
+		margin-inline: 6px;
+		padding: 8px;
+	}
+
+	.automation-form__footer {
+		padding: 8px 12px;
+	}
+}

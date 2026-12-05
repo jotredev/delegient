@@ -34,7 +34,7 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 		<Tooltip>
 			<TooltipTrigger asChild>
 				<span className="inline-flex" style={style}>
-					<Button type="button" size="sm"
+					<Button type="button" size={header ? "sm" : "default"}
 						data-telemetry-id="topbar.open_orchestrator"
 						aria-label={orchestratorReplyLabel(activity ? t("shell.orchestratorWithActivity", { activity }) : actionLabel, activity && orchestratorReply === "working" ? null : orchestratorReply, t)}
 						aria-busy={busy}
@@ -62,7 +62,7 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 		<Tooltip>
 			<TooltipTrigger asChild>
 				<span className="inline-flex" style={style}>
-					<Button type="button" size="sm"
+					<Button type="button" size={header ? "sm" : "default"}
 						data-telemetry-id="topbar.new_task"
 						aria-label={t("shell.newTask")}
 						data-priority={header ? "primary" : undefined}
@@ -71,11 +71,11 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 							if (header) captureTopbarAction("new_task", "board");
 							openNewTask();
 						}}
-						// The header's one filled action is New task.
-						variant={header ? "primary" : quiet || cloud ? "quiet" : "secondary"}
+						className={header ? "button-emphasis" : undefined}
+						variant={!header && (quiet || cloud) ? "quiet" : "secondary"}
 					>
-						<Plus className="size-icon-md" aria-hidden="true" />
-						<span data-compact-label={header ? "" : undefined}>{t(header ? "newTask.task" : "shell.newTask")}</span>
+						<Plus className={header ? "size-icon-sm" : "size-icon-md"} aria-hidden="true" />
+						<span data-compact-label={header ? "" : undefined}>{t("shell.newTask")}</span>
 					</Button>
 				</span>
 			</TooltipTrigger>
@@ -91,7 +91,7 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 		</div>
 	) : null;
 	return header ? <>{feedback}{orchestratorButton}{newTaskButton}</> : <>
-		<div className="mt-5 flex items-center gap-2">{orchestratorButton}{newTaskButton}</div>
+		<div className="mt-6 flex items-center gap-2">{orchestratorButton}{newTaskButton}</div>
 		{feedback}
 	</>;
 }

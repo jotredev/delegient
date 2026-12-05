@@ -12,7 +12,7 @@ import {
 import { useVirtualizer } from "@tanstack/react-virtual";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
-import { Check, LoaderCircle, Plus, Send as SendIcon, type AppIcon } from "@/components/app-icons";
+import { Check, LoaderCircle, MessageSquareDot, MessageSquarePlus, Send as SendIcon, type AppIcon } from "@/components/app-icons";
 import type { FileAnnotationTarget } from "../../shared/file-annotations";
 import {
 	type WorkspaceCompareMode,
@@ -27,6 +27,7 @@ import { statusLabel, statusTone } from "../lib/workspace-file-status";
 import type { DiffRow, DiffRowKind } from "../lib/diff-parser";
 import type { DiffRun } from "../lib/diff-highlight";
 import { Button } from "./ui/button";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "./ui/tooltip";
 import { ImageDiffView } from "./ImageDiffView";
 import "./chat/code-theme.css";
 import { primaryModifierPrefix } from "../lib/platform";
@@ -668,21 +669,23 @@ export function LineFeedbackButtonControl({
 	gutter = false,
 	label,
 	onClick,
+	tooltip,
 }: {
 	expanded?: boolean;
 	gutter?: boolean;
 	label: string;
 	onClick: () => void;
+	tooltip?: string;
 }) {
-	return (
+	const button = (
 		<Button
 			aria-label={label}
 			aria-expanded={expanded || undefined}
 			className={cn(
-				"z-20 size-6 rounded-sm border-primary/70 shadow-md shadow-black/30",
+				"z-20 rounded-[5px] bg-flyout-accent text-foreground hover:bg-[color-mix(in_oklab,var(--ring)_20%,var(--flyout-accent))] motion-safe:hover:scale-105",
 				gutter
-					? "relative size-5"
-					: "absolute inset-y-0 left-6 my-auto opacity-0 transition-opacity focus-visible:opacity-100 group-hover/line:opacity-100",
+					? "relative size-5 motion-safe:animate-in motion-safe:fade-in-0 motion-safe:zoom-in-90 motion-safe:duration-150"
+					: "absolute inset-y-0 left-6 my-auto size-6 opacity-0 focus-visible:opacity-100 group-hover/line:opacity-100",
 			)}
 			data-utility-button={gutter ? "" : undefined}
 			onClick={(event) => {
@@ -690,18 +693,29 @@ export function LineFeedbackButtonControl({
 				onClick();
 			}}
 			size={null}
+			title={gutter ? undefined : label}
 			type="button"
-			variant="primary"
+			variant="quiet"
 		>
-			<Plus className="size-4" aria-hidden="true" />
+			<MessageSquareDot className="size-4" aria-hidden="true" />
 		</Button>
+	);
+	// Pierre mounts one gutter control. The fallback can render one per row.
+	if (!gutter) return button;
+	return (
+		<TooltipProvider delayDuration={350}>
+			<Tooltip>
+				<TooltipTrigger asChild>{button}</TooltipTrigger>
+				<TooltipContent className="z-[calc(var(--z-overlay)+3)] motion-reduce:animate-none" hideArrow side="top" sideOffset={6}>
+					{tooltip ?? label}
+				</TooltipContent>
+			</Tooltip>
+		</TooltipProvider>
 	);
 }
 
-// Like the browser's annotation box: one rounded card with a single
-// auto-growing line, and the send shortcut, Cancel and Send underneath so the
-// way out and the way forward are both obvious. ⌘/Ctrl+Enter sends (plain Enter
-// adds a line, as the hint says), Esc cancels.
+// The target stays visible above the auto-growing draft, even when several
+// comments are open. ⌘/Ctrl+Enter sends (plain Enter adds a line), Esc cancels.
 const COMPOSER_MAX_HEIGHT_PX = 160;
 
 export function FileAnnotationComposer({ annotation, target }: { annotation: FileAnnotationModel; target: ActiveFileAnnotationTarget }) {
@@ -749,13 +763,17 @@ export function FileAnnotationComposer({ annotation, target }: { annotation: Fil
 		observer.observe(textarea);
 		return () => observer.disconnect();
 	}, [fitHeight, target]);
-	const side = target.side === "file" ? "" : t(target.side === "old" ? "files.oldSide" : "files.newSide");
-	const targetLabel =
-		isPickedTarget(target)
-			? t("files.selectionFeedbackTarget", { file: target.path })
-			: target.side === "file"
-			? t("files.fileFeedbackTarget", { file: target.path })
-			: t("files.lineFeedbackTarget", { file: target.path, line: target.line, side });
+	const file = target.path;
+	const line = target.line;
+	let targetLabel: string;
+	if (isPickedTarget(target)) {
+		targetLabel = t("files.selectionFeedbackTarget", { file });
+	} else if (target.side !== "file") {
+		const side = t(target.side === "old" ? "files.oldSide" : "files.newSide");
+		targetLabel = t("files.lineFeedbackTarget", { file, line, side });
+	} else {
+		targetLabel = line == null ? t("files.fileFeedbackTarget", { file }) : t("files.sourceLineFeedbackTarget", { file, line });
+	}
 	// The quoted page selection, unless the box has its own text selected.
 	const quoteToCopy = (box: HTMLTextAreaElement) => (box.selectionStart === box.selectionEnd ? target.quote : undefined);
 	const status = annotation.statusFor(target);
@@ -782,12 +800,16 @@ export function FileAnnotationComposer({ annotation, target }: { annotation: Fil
 	return (
 		<div className="p-2 font-sans">
 			<form
-				className="rounded-2xl border border-border bg-background px-2.5 py-2"
+				className="rounded-(--radius-group) bg-group px-3 py-2.5"
 				onSubmit={(event) => {
 					event.preventDefault();
 					submit();
 				}}
 			>
+				<div className="mb-1.5 flex min-w-0 items-center gap-1.5 text-caption font-medium text-foreground" aria-hidden="true">
+					<MessageSquarePlus className="size-icon-sm shrink-0 text-muted-foreground" />
+					<span className="min-w-0 truncate" title={targetLabel}>{targetLabel}</span>
+				</div>
 				<textarea
 					aria-label={t("files.feedbackLabel", { target: targetLabel })}
 					className={cn(
@@ -844,9 +866,9 @@ export function FileAnnotationComposer({ annotation, target }: { annotation: Fil
 						{annotation.error}
 					</p>
 				) : null}
-				<div className="mt-1 flex items-center justify-end gap-1">
+				<div className="mt-1 flex flex-wrap items-center justify-end gap-1">
 					{/* Truncates rather than squeezing the buttons in a narrow split column. */}
-					<span className="mr-auto min-w-0 truncate text-caption text-passive">{add ? t("artifactComments.local.shortcut", { mod: primaryModifierPrefix() }) : writtenCount > 1 ? t("files.feedbackShortcutAll") : t("files.feedbackShortcut")}</span>
+					<span className="me-auto min-w-0 truncate text-caption text-muted-foreground">{add ? t("artifactComments.local.shortcut", { mod: primaryModifierPrefix() }) : writtenCount > 1 ? t("files.feedbackShortcutAll") : t("files.feedbackShortcut")}</span>
 					{/* Where comments wait to be sent together, Esc cancels: no Cancel button. */}
 					{add ? null : (
 					<Button
@@ -871,15 +893,13 @@ export function FileAnnotationComposer({ annotation, target }: { annotation: Fil
 						</>
 					) : (
 						<Button
-							aria-label={sent ? t("files.feedbackSent") : t("files.sendFeedback")}
-							className="disabled:opacity-100"
 							disabled={!text.trim() || sending || sent}
-							size="icon-sm"
-							title={sent ? t("files.feedbackSent") : t("files.sendFeedback")}
+							size="sm"
 							type="submit"
-							variant="quiet"
+							variant="primary"
 						>
-							{sending ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : sent ? <Check aria-hidden="true" className="text-success" /> : <SendIcon aria-hidden="true" className={cn(!text.trim() && "opacity-50")} />}
+							{sending ? <LoaderCircle aria-hidden="true" className="animate-spin" /> : sent ? <Check aria-hidden="true" /> : <SendIcon aria-hidden="true" />}
+							{sent ? t("files.feedbackSent") : t("files.sendFeedback")}
 						</Button>
 					)}
 				</div>

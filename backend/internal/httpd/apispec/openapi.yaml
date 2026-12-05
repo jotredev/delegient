@@ -22763,6 +22763,11 @@ components:
           type: string
         inputHint:
           type: string
+        kind:
+          enum:
+          - skill
+          - command
+          type: string
         name:
           type: string
         source:

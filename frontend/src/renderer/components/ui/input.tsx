@@ -6,7 +6,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
 		<input
 			data-slot="input"
 			className={cn(
-				"h-control-form w-full min-w-0 rounded-(--radius-control) border border-transparent bg-input/50 px-3 py-1 text-sm text-foreground transition-[color,box-shadow,background-color] outline-none placeholder:text-muted-foreground focus-visible:outline-none disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive dark:aria-invalid:border-destructive/50",
+				"h-9 w-full min-w-0 rounded-(--radius-control) border-0 bg-(--piece) px-3 py-1 text-sm text-foreground transition-[color,box-shadow,background-color] duration-fast outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring/45 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:ring-2 aria-invalid:ring-destructive/50 motion-reduce:transition-none",
 				className,
 			)}
 			ref={ref}

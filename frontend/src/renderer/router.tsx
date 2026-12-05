@@ -1,14 +1,9 @@
-import { createHashHistory, createRouter, useRouterState } from "@tanstack/react-router";
+import { createHashHistory, createRouter } from "@tanstack/react-router";
 import type { QueryClient } from "@tanstack/react-query";
-import { DaemonStartupLoader } from "./components/DaemonStartupLoader";
+import { StartupCurtainHost } from "./components/StartupCurtain";
 import { dismissHoverCards } from "./components/ui/hover-card";
 import { routeTree } from "./routeTree.gen";
 import { reportRouteError } from "./components/RouteErrorCapture";
-
-export function AppPendingFallback() {
-	const isInitialLoad = useRouterState({ select: (state) => state.resolvedLocation === undefined });
-	return isInitialLoad ? <DaemonStartupLoader /> : null;
-}
 
 // Hash history is required for Electron's file:// renderer origin — browser
 // history would break on hard reload since there is no server to serve paths.
@@ -19,12 +14,7 @@ export function createAppRouter(queryClient: QueryClient) {
 		context: { queryClient },
 		defaultOnCatch: reportRouteError,
 		defaultPreload: "intent",
-		// Parent route loaders probe the daemon before ShellLayout can mount.
-		// Render the same viewport-wide startup screen during that gap so the
-		// native window never exposes an empty frame before its shell appears.
-		// Once a location has resolved, later route loads must not bring startup
-		// branding back over an already-running app.
-		defaultPendingComponent: AppPendingFallback,
+		InnerWrap: StartupCurtainHost,
 		defaultPendingMs: 0,
 		// The router's default keeps a shown pending component up for at least
 		// 500ms. With pendingMs 0 it always shows, so every launch and reload

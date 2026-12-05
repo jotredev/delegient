@@ -1,4 +1,5 @@
 import { createContext, useContext, useLayoutEffect, useRef, useState, type ComponentProps, type ComponentPropsWithoutRef, type CSSProperties, type ReactNode, type Ref } from "react";
+import { TabPillGroupContext } from "./TerminalTabFrame";
 import { createPortal } from "react-dom";
 import { isLinuxPlatform, isMacPlatform } from "../lib/platform";
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
@@ -108,7 +109,7 @@ export function PageTopbar({
 	return (
 		<PageTopbarFrame
 			ref={clearanceRef}
-			className={cn("workspace-topbar-container center-panel-titlebar relative z-chrome gap-3 border-b border-border-strong pr-(--gap-topbar-control)", className)}
+			className={cn("workspace-topbar-container center-panel-titlebar relative z-chrome gap-3 pr-(--gap-topbar-control)", className)}
 			style={{ ...dragStyle, paddingLeft: isMacPlatform() ? undefined : paddingLeft }}
 			{...props}
 		>
@@ -193,7 +194,8 @@ export function SessionTabsTopbar({
 					ref={clearanceRef}
 					style={{ width: regionWidth }}
 				>
-					{tabs}
+					{/* One pill slides between the session's tabs (TabPillGroupContext), whichever view draws them. */}
+					<TabPillGroupContext.Provider value="session-strip">{tabs}</TabPillGroupContext.Provider>
 					{tabsTrailing ? (
 						<div className="workspace-topbar-actions shrink-0 pl-(--gap-topbar-control)" data-testid="session-tab-strip-action">
 							{tabsTrailing}

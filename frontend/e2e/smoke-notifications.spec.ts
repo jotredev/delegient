@@ -47,8 +47,8 @@ test("renderer: notification center shows the correct unread count @T0 @NTF", as
 		}),
 	);
 
-	await page.goto("/#/projects/ao-demo");
-	// The global board on Linux renders the bell in its subhead actions.
+	await page.goto("/#/projects/fake-proj");
+	// The registered project's board renders the bell in its shared topbar.
 	const bell = page.getByRole("button", { name: "2 unread notifications" });
 	await expect(bell).toBeVisible();
 

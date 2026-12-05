@@ -219,7 +219,7 @@ export function ReadOnlyFileView({
 				onEditChange={(event) => onEditChange?.(event.file.contents)}
 				onEditComplete={() => "reject"}
 				renderGutterUtility={(getHoveredLine) => (
-					<LineFeedbackButtonControl gutter label={t("files.addFeedback")} onClick={() => {
+					<LineFeedbackButtonControl gutter label={t("files.addFeedback")} tooltip={t("files.commentOnLine")} onClick={() => {
 						const line = getHoveredLine();
 						if (line) beginLineAnnotation(line.lineNumber);
 					}} />

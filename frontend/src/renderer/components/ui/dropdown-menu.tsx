@@ -1,4 +1,4 @@
-import { useCallback, useContext, useState } from "react";
+import { useCallback, useContext, useState, createContext } from "react";
 import { Check, ChevronRight } from "@/components/app-icons";
 import { DropdownMenu as DropdownMenuPrimitive } from "radix-ui";
 import { cn } from "../../lib/utils";
@@ -20,7 +20,15 @@ import {
  * A click in a framed page (an artifact preview, a browser view) never reaches
  * this document, so it also closes the menu when such a frame takes focus.
  */
+/**
+ * Menus are non-modal by default. Inside a modal dialog that leaves them
+ * outside the dialog's scroll lock (they portal to the body), so the wheel
+ * never scrolls them; a dialog provides `true` here to make its menus modal.
+ */
+export const MenuModalDefaultContext = createContext(false);
+
 export function DropdownMenu({ modal, open: openProp, defaultOpen = false, onOpenChange, ...props }: React.ComponentProps<typeof DropdownMenuPrimitive.Root>) {
+	const modalDefault = useContext(MenuModalDefaultContext);
 	const [uncontrolledOpen, setUncontrolledOpen] = useState(defaultOpen);
 	const controlled = openProp !== undefined;
 	const open = controlled ? openProp : uncontrolledOpen;
@@ -30,8 +38,8 @@ export function DropdownMenu({ modal, open: openProp, defaultOpen = false, onOpe
 	}, [controlled, onOpenChange]);
 	useCloseWhenFrameFocused(open, () => setOpen(false));
 	return (
-		<ShieldOutsideClick.Provider value={modal === undefined}>
-			<DropdownMenuPrimitive.Root modal={modal ?? false} open={open} onOpenChange={setOpen} {...props} />
+		<ShieldOutsideClick.Provider value={modal === undefined && !modalDefault}>
+			<DropdownMenuPrimitive.Root modal={modal ?? modalDefault} open={open} onOpenChange={setOpen} {...props} />
 		</ShieldOutsideClick.Provider>
 	);
 }
@@ -129,8 +137,7 @@ export function DropdownMenuRadioItem({
 }
 
 /**
- * A multi-choice row with a trailing box drawn like the review pane's viewed
- * checkbox, in the same reserved column as a radio row's check. Radix closes
+ * A multi-choice row with a trailing box drawn like {@link Checkbox}, in the same reserved column as a radio row's check. Radix closes
  * the menu on select; callers that toggle several rows in one visit call
  * `event.preventDefault()` in `onSelect`.
  */
@@ -142,10 +149,10 @@ export function DropdownMenuCheckboxItem({
 	return (
 		<DropdownMenuPrimitive.CheckboxItem className={cn(actionMenuItemClass, "group/checkbox-item", className)} {...props}>
 			{children}
-			{/* The row forces 15px icons; the check fits the 16px box at 12px. */}
+			{/* The row forces its icon size; the check fits the 18px box at 12px. */}
 			<span
 				aria-hidden="true"
-				className="ml-auto flex size-4 shrink-0 items-center justify-center rounded-sm border border-muted-foreground/70 group-data-[state=checked]/checkbox-item:border-foreground group-data-[state=checked]/checkbox-item:bg-foreground [&_svg]:size-3! [&_svg]:text-background!"
+				className="ml-auto flex size-[18px] shrink-0 items-center justify-center rounded-[6px] bg-foreground/10 group-data-[state=checked]/checkbox-item:bg-foreground [&_svg]:size-3! [&_svg]:text-background!"
 			>
 				<DropdownMenuPrimitive.ItemIndicator className="flex">
 					<Check />
@@ -156,8 +163,7 @@ export function DropdownMenuCheckboxItem({
 }
 
 /**
- * An on/off setting as a menu row with a trailing switch, drawn with the same
- * `switch-inset` styling as {@link Switch} but not a nested control, so the row
+ * An on/off setting as a menu row with a trailing switch, drawn like {@link Switch} but not a nested control, so the row
  * keeps `menuitemcheckbox` semantics. The menu stays open on toggle so the new
  * state is visible.
  */
@@ -183,12 +189,12 @@ export function DropdownMenuSwitchItem({
 				aria-hidden="true"
 				data-slot="switch"
 				data-state={checked ? "checked" : "unchecked"}
-				className="switch-inset relative ml-auto inline-flex h-4 w-8 shrink-0 items-center rounded-full border border-transparent transition-[background-color,border-color] duration-fast ease-out motion-reduce:transition-none"
+				className="relative ml-auto inline-flex h-4 w-8 shrink-0 items-center rounded-full bg-foreground/15 p-px transition-[background-color] duration-fast ease-out data-[state=checked]:bg-foreground motion-reduce:transition-none"
 			>
 				<span
 					data-slot="switch-thumb"
 					className={cn(
-						"block size-3.5 rounded-full transition-transform duration-fast ease-out motion-reduce:transition-none",
+						"block size-3.5 rounded-full bg-background transition-transform duration-fast ease-out motion-reduce:transition-none",
 						checked ? "translate-x-4" : "translate-x-0",
 					)}
 				/>
@@ -235,7 +241,7 @@ export function DropdownMenuSubTrigger({
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubTrigger>) {
 	return (
 		<DropdownMenuPrimitive.SubTrigger
-			className={cn(actionMenuItemClass, "data-[state=open]:bg-interactive-hover", className)}
+			className={cn(actionMenuItemClass, "data-[state=open]:bg-(--menu-row-hover)", className)}
 			{...props}
 		>
 			{children}
@@ -248,10 +254,10 @@ export function DropdownMenuSubTrigger({
 export function DropdownMenuSubContent({
 	className,
 	// Offsets are measured from the sub-trigger row, which sits inside the parent
-	// menu's 1px border + 4px padding: 9 leaves a visible 4px gap instead of the
-	// panels touching, and -5 lines the submenu's first row up with the trigger.
-	sideOffset = 9,
-	alignOffset = -5,
+	// menu's 6px padding: 12 leaves a visible 6px gap instead of the panels
+	// touching, and -6 lines the submenu's first row up with the trigger.
+	sideOffset = 12,
+	alignOffset = -6,
 	...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.SubContent>) {
 	return (

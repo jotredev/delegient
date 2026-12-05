@@ -1,8 +1,7 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import { previewDocumentThemeStyle, type ThemeStyle } from "../../lib/theme";
-import { useUiStore } from "../../stores/ui-store";
 import { SettingsOptionMenu } from "./SettingsOptionMenu";
 
 describe("SettingsOptionMenu", () => {
@@ -91,11 +90,16 @@ describe("SettingsOptionMenu", () => {
 			}
 			return style;
 		});
-		useUiStore.setState({ themeStyle: "github" });
+		// Desktop has no color styles any more, so stand in for one: the menu's
+		// highlight previews on the document root and a pick saves it.
+		let saved = "github";
+		const preview = (next: string | null) => {
+			document.documentElement.dataset.styleTheme = next ?? saved;
+		};
 		const ThemePicker = () => {
-			const value = useUiStore((state) => state.themeStyle);
+			const [value, setValue] = useState(saved);
 			return (
-				<SettingsOptionMenu<ThemeStyle>
+				<SettingsOptionMenu<string>
 					aria-label="Color theme"
 					value={value}
 					options={[
@@ -103,8 +107,12 @@ describe("SettingsOptionMenu", () => {
 						{ value: "nord", label: "Nord" },
 						{ value: "dracula", label: "Dracula" },
 					]}
-					onChange={(next) => useUiStore.getState().setThemeStyle(next)}
-					onHighlight={(next) => previewDocumentThemeStyle(next, useUiStore.getState().themeStyle)}
+					onChange={(next) => {
+						saved = next;
+						setValue(next);
+						preview(next);
+					}}
+					onHighlight={preview}
 				/>
 			);
 		};
@@ -122,7 +130,7 @@ describe("SettingsOptionMenu", () => {
 			expect(screen.getByRole("button", { name: "Color theme" })).toHaveTextContent(dismiss === "select" ? "Nord" : "GitHub");
 			expect(screen.getByRole("menu")).toHaveAttribute("data-state", "closed");
 			await userEvent.hover(screen.getByRole("menuitem", { name: "Dracula" }));
-			expect(useUiStore.getState().themeStyle).toBe(saved);
+			expect(document.documentElement.dataset.styleTheme).toBe(saved);
 			expect(document.documentElement.dataset.styleTheme).toBe(saved);
 
 			// Finish the exit, reopen, and make sure previews work for the next visit.
@@ -136,10 +144,7 @@ describe("SettingsOptionMenu", () => {
 		} finally {
 			cleanup();
 			styles.mockRestore();
-			previewDocumentThemeStyle(null, "orchestrate");
 			delete document.documentElement.dataset.styleTheme;
-			useUiStore.setState({ themeStyle: "orchestrate" });
-			window.localStorage.removeItem("ao.theme-style");
 		}
 	});
 

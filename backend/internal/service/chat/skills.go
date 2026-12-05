@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -53,5 +54,27 @@ func (s *Service) Skills(ctx context.Context, id domain.SessionID) ([]ports.Chat
 	}
 	skills = withSharedSkills(skills, shared)
 	home, _ := os.UserHomeDir()
+	if record.Harness == domain.HarnessClaudeCode && slices.ContainsFunc(skills, func(skill ports.ChatSkill) bool { return skill.Kind == "" }) {
+		// Claude advertises its built-ins and user entries in one catalog.
+		// Classify entries we can identify on disk and keep the live invocation list.
+		skills = withScannedSkillKinds(skills, ScanSkills(string(record.Harness), record.Metadata.WorkspacePath, home))
+	}
 	return withSkillMetadata(skills, skillRoots(record.Metadata.WorkspacePath, home)), nil
+}
+
+func withScannedSkillKinds(reported, scanned []ports.ChatSkill) []ports.ChatSkill {
+	if len(scanned) == 0 {
+		return reported
+	}
+	kinds := make(map[string]string, len(scanned))
+	for _, skill := range scanned {
+		kinds[skill.Name] = skill.Kind
+	}
+	result := slices.Clone(reported)
+	for i := range result {
+		if result[i].Kind == "" {
+			result[i].Kind = kinds[result[i].Name]
+		}
+	}
+	return result
 }

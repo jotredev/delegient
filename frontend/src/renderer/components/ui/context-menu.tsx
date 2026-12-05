@@ -100,7 +100,7 @@ export function ContextMenuSubTrigger({
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubTrigger>) {
 	return (
 		<ContextMenuPrimitive.SubTrigger
-			className={cn(actionMenuItemClass, "data-[state=open]:bg-interactive-hover", className)}
+			className={cn(actionMenuItemClass, "data-[state=open]:bg-(--menu-row-hover)", className)}
 			{...props}
 		>
 			{children}
@@ -112,9 +112,9 @@ export function ContextMenuSubTrigger({
 /** The side panel a ContextMenuSubTrigger opens; same surface as ContextMenuContent. */
 export function ContextMenuSubContent({
 	className,
-	// Matches DropdownMenuSubContent: a 4px gap, first row level with the trigger.
-	sideOffset = 9,
-	alignOffset = -5,
+	// Matches DropdownMenuSubContent: a 6px gap, first row level with the trigger.
+	sideOffset = 12,
+	alignOffset = -6,
 	...props
 }: React.ComponentProps<typeof ContextMenuPrimitive.SubContent>) {
 	return (

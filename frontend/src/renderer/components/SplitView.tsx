@@ -320,7 +320,7 @@ function withMemberAgent(member: SplitGroupMember, agents: ReturnType<typeof use
 }
 
 /** Height of a pane's title bar; the pane's content sits below it. */
-export const PANE_HEADER_PX = 28;
+export const PANE_HEADER_PX = 36;
 
 /**
  * The title bar of one pane in a split. It is what makes a pane read as a tab:
@@ -329,6 +329,7 @@ export const PANE_HEADER_PX = 28;
  * button where the pane can close. Pressing anywhere on it focuses the pane at once.
  */
 export function SplitPaneHeader({
+	canDrag,
 	member,
 	focused,
 	closable,
@@ -336,6 +337,7 @@ export function SplitPaneHeader({
 	menu,
 	onPress,
 }: {
+	canDrag: boolean;
 	member: SplitGroupMember;
 	focused: boolean;
 	closable: boolean;
@@ -353,9 +355,10 @@ export function SplitPaneHeader({
 	const header = (
 		<div
 			className={cn(
-				"pane-split-header absolute flex items-center gap-1 overflow-hidden border-b border-border pr-2 pl-1",
-				focused ? "bg-overlay text-foreground" : "bg-background text-passive hover:text-foreground",
+				"pane-split-header absolute flex items-center gap-1 overflow-hidden pr-2 pl-2",
+				focused ? "text-foreground" : "text-muted-foreground hover:text-foreground",
 			)}
+			data-draggable={canDrag || undefined}
 			data-focused={focused || undefined}
 			data-split-pane-header={member.key}
 			data-telemetry-surface="split_view"
@@ -364,19 +367,22 @@ export function SplitPaneHeader({
 				member.onSelect();
 				onPress?.();
 				// The title chip is the tab being carried, so the ghost looks like a tab.
-				beginPaneTabDrag(event, member.key, event.currentTarget, undefined, { immediate: true });
+				if (canDrag) beginPaneTabDrag(event, member.key, event.currentTarget, undefined, { immediate: true });
 			}}
 			style={style}
-			title={t("splitPane.dragHint", { name: shown.label })}
 		>
-			<span
-				className="pointer-events-none inline-flex min-w-0 items-center gap-1.5 rounded-md px-1 text-control leading-none"
-				data-pane-drag-chip
-			>
-				<GripVertical aria-hidden="true" className="size-icon-sm shrink-0 opacity-50" />
-				<span className="grid size-icon-base shrink-0 place-items-center">{shown.icon}</span>
-				<span className="truncate">{shown.label}</span>
-			</span>
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<span className="inline-flex h-7 min-w-0 select-none items-center gap-1.5 px-2 text-control leading-none" data-pane-drag-chip>
+						{canDrag ? <GripVertical aria-hidden="true" className="size-icon-sm shrink-0 opacity-50" /> : null}
+						<span className="grid size-icon-base shrink-0 place-items-center">{shown.icon}</span>
+						<span className="truncate">{shown.label}</span>
+					</span>
+				</TooltipTrigger>
+				<TooltipContent hideArrow side="bottom" sideOffset={6} className="motion-reduce:animate-none">
+					{canDrag ? t("splitPane.dragHint", { name: shown.label }) : shown.label}
+				</TooltipContent>
+			</Tooltip>
 			<span className="min-w-1 flex-1" />
 			{closable ? (
 				<Pressable

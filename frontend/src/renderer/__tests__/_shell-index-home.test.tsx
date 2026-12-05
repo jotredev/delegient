@@ -139,11 +139,17 @@ describe("shell index route", () => {
 		expect(routeMocks.navigate).not.toHaveBeenCalled();
 	});
 
-	it("opens the clone flow from the empty home page", () => {
+	it.each([
+		["Clone a repo", "Start from any GitHub or Git repo", "clone"],
+		["Open a local folder", "Pick up a project you already have here", "local"],
+		["Open a workspace", "Work across several repos at once", "workspace"],
+	])("opens %s from its illustrated home card", (label, description, source) => {
 		render(<HomePage />);
 
-		fireEvent.click(screen.getByRole("button", { name: "Clone a repo" }));
-		expect(routeMocks.createProjectFlowProps?.sourceSignal?.source).toBe("clone");
+		const card = screen.getByRole("button", { name: label });
+		expect(card).toHaveAccessibleDescription(description);
+		fireEvent.click(card);
+		expect(routeMocks.createProjectFlowProps?.sourceSignal?.source).toBe(source);
 	});
 
 	// Cloud is on for everyone: Developer Mode does not decide it.

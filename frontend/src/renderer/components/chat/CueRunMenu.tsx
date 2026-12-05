@@ -244,8 +244,10 @@ function CueRunMenuTrigger({
 						data-priority="secondary"
 						disabled={disabled || spinner}
 						variant="quiet"
-						// Hover opens this menu; an open menu is not a pressed action.
-						className="data-[state=open]:before:opacity-0 data-[state=open]:before:bg-interactive-hover data-[state=open]:text-muted-foreground data-[state=open]:hover:before:opacity-100 data-[state=open]:hover:text-foreground data-[state=open]:focus-visible:before:opacity-100 data-[state=open]:focus-visible:text-foreground"
+						// Hover opens this menu; an open menu is not a pressed action, so it keeps the
+						// hover pill rather than the pressed one. Fills go on the button itself: a
+						// ::before here became a flex item and pushed the icon 3px when the menu opened.
+						className="data-[state=open]:bg-transparent data-[state=open]:text-muted-foreground data-[state=open]:hover:bg-(--list-row-hover) data-[state=open]:hover:text-foreground data-[state=open]:focus-visible:bg-(--list-row-hover) data-[state=open]:focus-visible:text-foreground"
 						onPointerEnter={handlePointerEnter}
 						onPointerLeave={handlePointerLeave}
 						// Keyboard activation opens the menu (Radix); only pointer

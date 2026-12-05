@@ -1,7 +1,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 
-/** The part of a PR's tab to show: its top (the description), or its comments. */
-export type PRTabSection = "summary" | "comments";
+export type PRTabSection = "summary" | "comments" | "changes" | "checks";
 
 /**
  * A session's PR tabs, beside its chat and file tabs: the PRs open as tabs, the

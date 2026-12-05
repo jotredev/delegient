@@ -119,6 +119,7 @@
 		"dompurify": "3.4.17",
 		"electron-updater": "^6.8.9",
 		"github-markdown-css": "^5.9.0",
+		"gsap": "^3.15.1",
 		"i18next": "^26.3.6",
 		"ipaddr.js": "^2.5.0",
 		"katex": "^0.16.47",

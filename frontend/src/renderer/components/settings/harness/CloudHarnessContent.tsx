@@ -52,7 +52,7 @@ export function CloudHarnessContent({ focusAgentId, search }: { focusAgentId?: s
 		{!org?.id ? <p className="px-3 py-6 text-center text-sm text-settings-muted">{t("settings.cloudAgents.signIn")}</p>
 			: connections.error ? <p className="px-3 py-6 text-sm text-error" role="alert">{String(connections.error)}</p>
 			: connections.isPending ? null
-			: <div className="settings-grouped-rows flex w-full flex-col" ref={rowsRef}>
+			: <div className="agent-settings-cloud settings-grouped-rows flex w-full flex-col" ref={rowsRef}>
 				{rows.map((agentId) => {
 					const connected = isCloudHarnessConnected(connections.data, agentId);
 					const cloudVersion = describeCloudHarness(versions.data, agentId)?.currentVersion;
@@ -71,10 +71,15 @@ export function CloudHarnessContent({ focusAgentId, search }: { focusAgentId?: s
 						tabIndex={-1}
 					>
 						<Pressable className="flex min-w-0 flex-1 items-center gap-3 rounded-md" aria-label={t(expanded ? "settings.harness.collapseOptions" : "settings.harness.expandOptions", { agent: agentLabel(agentId) })} aria-expanded={expanded} aria-controls={`cloud-harness-options-${agentId}`} onClick={() => setExpandedAgentId(expanded ? null : agentId)}>
-							<AgentAvatar className="size-7 shrink-0" decorative provider={agentId} />
+							<span className="agent-settings-avatar">
+								<AgentAvatar className="size-5" decorative provider={agentId} />
+							</span>
 							<span className="min-w-0 flex-1">
 								<span className="block text-sm font-medium text-settings-label" id={`harness-agent-${agentId}`}>{agentLabel(agentId)}</span>
-								<span className="mt-0.5 flex flex-wrap gap-x-1.5 text-xs text-settings-muted"><span>{connected ? t("settings.harness.loggedIn") : t("settings.harness.cloudNotConnected")}</span><span aria-hidden="true">·</span><span>{cloudVersion ? versionLabel(cloudVersion) : t("settings.harness.apiVersionNotReported")}</span></span>
+								<span className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-settings-muted">
+									<span className="agent-settings-state" data-tone={connected ? "ok" : "off"}>{connected ? t("settings.harness.loggedIn") : t("settings.harness.cloudNotConnected")}</span>
+									<span>{cloudVersion ? versionLabel(cloudVersion) : t("settings.harness.apiVersionNotReported")}</span>
+								</span>
 							</span>
 						</Pressable>
 						{!connected && loginAgent !== agentId ? <Button type="button" data-harness-primary-action="" size="default" className="min-w-20" onClick={openLogin}>{t("settings.harness.login")}</Button> : null}

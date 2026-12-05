@@ -19,41 +19,75 @@
 	/* ── Color scheme hint for native form controls / scrollbars ── */
 	color-scheme: dark;
 
-	/* Near-neutral graphite palette: the default app surfaces use only a trace of blue-gray. */
-	--background: oklch(0.210 0.002 250);
-	--foreground: oklch(0.970 0.002 250);
-	--card: oklch(0.250 0.002 250);
-	--card-foreground: oklch(0.970 0.002 250);
-	--popover: oklch(0.300 0.002 250);
-	--popover-foreground: oklch(0.970 0.002 250);
-	--primary: oklch(0.900 0.002 250);
-	--primary-foreground: oklch(0.210 0.002 250);
-	--secondary: oklch(0.295 0.002 250);
-	--secondary-foreground: oklch(0.970 0.002 250);
-	--muted: oklch(0.295 0.002 250);
-	--muted-foreground: oklch(0.720 0.002 250);
-	--accent: oklch(0.295 0.002 250);
-	--accent-foreground: oklch(0.970 0.002 250);
-	--destructive: #fb4934; /* Shared Gruvbox red across palettes. */
-	/* Hairlines separate, they do not decorate: below the shadcn dark default of
-	 * 10% so column rules and card edges recede behind content. */
-	--border: oklch(1 0 0 / 7%);
-	--input: oklch(1 0 0 / 4%);
-	--ring: oklch(0.620 0.002 250);
+	/* RapidAuth surfaces: a near-black frame with lighter pieces on top. */
+	--background: #0d0d0e;
+	--frame: #0d0d0e;
+	--foreground: #f2f2f3;
+	--card: #18191c;
+	--card-foreground: #f2f2f3;
+	--popover: #222327;
+	--flyout: #222327;
+	--popover-foreground: #f2f2f3;
+	--flyout-accent: #2d2e33;
+	--primary: hsl(0 0% 88%);
+	--primary-foreground: hsl(0 0% 6%);
+	--secondary: hsl(0 0% 13%);
+	--secondary-foreground: hsl(0 0% 88%);
+	--muted: #222327;
+	--muted-foreground: #8b8c92;
+	--accent: #2a2b30;
+	--accent-foreground: hsl(0 0% 88%);
+	--piece: #2a2b30;
+	--segmented: #1f2024;
+	--segmented-active: #2a2b30;
+	--row-hover: #202124;
+	--group: #1f2024; /* grouped rows (settings) on the panel: one quiet step up */
+	/* Rounded rows of a list inside a container: hover is half the selected tone,
+	   so a hovered row never reads as selected. Theme-aware through --flyout-accent. */
+	--list-row-active: var(--flyout-accent);
+	--list-row-hover: color-mix(in srgb, var(--flyout-accent) 50%, transparent);
+	/* Menu rows sit on the lighter --flyout: hover keeps the accent, the chosen
+	   row steps up instead, so the two never look the same. */
+	--menu-row-hover: var(--flyout-accent);
+	/* Sidebar rows sit on the frame: active takes the panel tone in dark and
+	   white in light (RapidAuth's sidebar accent); hover is half of it. */
+	--sidebar-row-active: var(--card);
+	--sidebar-row-hover: color-mix(in srgb, var(--card) 50%, transparent);
+	/* A dialog's own sidebar (project settings): a step above the frame, so it never melts into the dimmed window behind; its rows light on the group tone. */
+	--dialog-aside: color-mix(in srgb, var(--card) 55%, var(--frame));
+	--menu-row-active: color-mix(in srgb, var(--foreground) 12%, var(--flyout));
+	/* Floating surfaces (menus, selects, popovers) are the one exception to "no
+	   shadows", as in RapidAuth (shadow-md): over a grey group, tone alone does
+	   not separate them, and in light both are white. */
+	--shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 0.55), 0 2px 8px rgb(0 0 0 / 0.35);
+	--tooltip: #f2f2f3;
+	--tooltip-foreground: #18191c;
+	--destructive: #f07a7a;
+	--destructive-foreground: #09090b;
+	--success: #5fd08f;
+	--warning: hsl(38 80% 62%);
+	--link: hsl(246 70% 74%);
+	--data-teal: #1fb37f;
+	--data-orange: #e0652f;
+	--data-violet: #9085e9;
+	/* Hairlines separate, they do not decorate. */
+	--border: #34353a;
+	--input: #34353a;
+	--ring: hsl(246 70% 74%);
 	--chart-1: oklch(0.84 0 0);
 	--chart-2: oklch(0.6 0 0);
 	--chart-3: oklch(0.48 0 0);
 	--chart-4: oklch(0.4 0 0);
 	--chart-5: oklch(0.29 0 0);
-	--radius: 0.625rem;
-	--sidebar: oklch(0.180 0.002 250);
-	--sidebar-foreground: oklch(0.970 0.002 250);
-	--sidebar-primary: oklch(0.900 0.002 250);
-	--sidebar-primary-foreground: oklch(0.210 0.002 250);
-	--sidebar-accent: oklch(0.295 0.002 250);
-	--sidebar-accent-foreground: oklch(0.970 0.002 250);
-	--sidebar-border: var(--border);
-	--sidebar-ring: oklch(0.62 0 0);
+	--radius: 0.5rem;
+	--sidebar: #18191c;
+	--sidebar-foreground: #f2f2f3;
+	--sidebar-primary: hsl(0 0% 88%);
+	--sidebar-primary-foreground: hsl(0 0% 6%);
+	--sidebar-accent: #2a2b30;
+	--sidebar-accent-foreground: hsl(0 0% 88%);
+	--sidebar-border: #34353a;
+	--sidebar-ring: hsl(246 70% 74%);
 
 	/* ═══════════════════════════════════════════════════════════════
 	   COLOR — semantic (swap these per theme; do not invent new roles
@@ -61,17 +95,16 @@
 	   ═══════════════════════════════════════════════════════════════ */
 
 	/* Surfaces */
-	--color-bg-primary: var(--background);
-	--color-bg-secondary: var(--card);
+	--color-bg-primary: var(--card); /* content panel */
+	--color-bg-secondary: var(--piece); /* surfaces inside the panel */
 	--color-bg-tertiary: var(--muted);
-	--color-bg-elevated: var(--popover);
-	--color-bg-sidebar: var(--sidebar);
-	/* Keep the terminal plate opaque so the p-2 gutter cannot composite into
-	   retained frames during terminal swaps. */
-	--color-bg-terminal-opaque: var(--background);
-	--color-bg-terminal: var(--background);
-	/* Opaque backing for terminal swaps/covers; prevents retained frames leaking through. */
-	--color-bg-terminal-opaque: var(--background);
+	--color-bg-elevated: var(--flyout);
+	--color-bg-sidebar: var(--frame); /* the sidebar sits on the window frame until it becomes its own panel */
+	/* The terminal joins the panel tone. Its canvas, gutters and transition
+	   covers share the same opaque fill so retained frames cannot show through. */
+	--color-bg-terminal-solid: var(--card);
+	--color-bg-terminal-opaque: var(--color-bg-terminal-solid);
+	--color-bg-terminal: var(--color-bg-terminal-solid);
 
 	/* Text */
 	--color-text-primary: var(--foreground);
@@ -84,7 +117,7 @@
 	 * stay above 4.5:1 on canvas, cards and bubbles. */
 	--color-brand-logo-text: #66a4de;
 	--color-text-markdown-code: var(--color-brand-logo-text);
-	--color-text-markdown-link: var(--color-brand-logo-text); /* underline distinguishes links */
+	--color-text-markdown-link: var(--link); /* underline distinguishes links */
 	--color-text-markdown-link-hover: #88b8e5;
 	/* A workspace file named in chat: the accent as a faint wash, with a pale
 	 * shade of it as text. Both mix from the accent, so a named theme recolours them. */
@@ -96,15 +129,15 @@
 
 	/* Borders */
 	--color-border: var(--border);
-	--color-border-strong: var(--input);
+	--color-border-strong: var(--border);
 
 	/* Reverb workspace bar — derived from the shared shadcn token scale. The bar
 	 * reads as the top of the page it heads, not as sidebar chrome, so it takes
 	 * the page canvas and separates with its hairline alone. */
-	--color-bg-topbar: var(--background);
-	--color-bg-topbar-raised: var(--secondary);
+	--color-bg-topbar: var(--frame);
+	--color-bg-topbar-raised: var(--card);
 	--color-border-topbar: var(--border);
-	--color-border-topbar-strong: var(--input);
+	--color-border-topbar-strong: var(--border);
 	--color-text-topbar: var(--foreground);
 	--color-text-topbar-muted: var(--muted-foreground);
 	--color-text-topbar-passive: var(--chart-3);
@@ -142,8 +175,8 @@
 
 	/* Compatibility roles used by non-session surfaces. */
 	--color-working: var(--color-status-working);
-	--color-warning: var(--color-status-needs-you);
-	--color-success: var(--color-status-ready);
+	--color-warning: var(--warning);
+	--color-success: var(--success);
 	--color-success-bright: var(--chart-1);
 	--color-danger: var(--destructive);
 	--color-purple: var(--chart-4);
@@ -164,14 +197,14 @@
 	--account-badge-foreground: oklch(0.12 0.02 270);
 
 	/* Interactive overlays */
-	--color-interactive-hover: color-mix(in oklch, var(--foreground) 4%, transparent);
-	--color-interactive-active: color-mix(in oklch, var(--foreground) 7%, transparent);
+	--color-interactive-hover: var(--piece);
+	--color-interactive-active: var(--piece);
 	--color-overlay-subtle: color-mix(in oklch, var(--foreground) 1.8%, transparent);
 	--color-overlay-faint: color-mix(in oklch, var(--foreground) 2%, transparent);
 	--color-scrollbar: color-mix(in oklch, var(--foreground) 12%, transparent);
 	--color-scrollbar-board: color-mix(in oklch, var(--foreground) 26%, transparent);
 	--color-scrollbar-board-hover: color-mix(in oklch, var(--foreground) 45%, transparent);
-	--color-scrim: color-mix(in oklch, var(--background) 85%, transparent);
+	--color-scrim: color-mix(in oklch, var(--background) 60%, transparent);
 	--blur-overlay: 1px;
 
 	/* ═══════════════════════════════════════════════════════════════
@@ -185,23 +218,26 @@
 		Consolas, "Liberation Mono", "Courier New", monospace;
 
 	/* Scale — dense UI chrome uses half-steps between base sizes */
-	--font-size-2xs: 10.5px; /* uppercase meta, board footers */
-	--font-size-xs: 10px; /* micro labels, tight pills */
-	--font-size-nano: 8px; /* smallest chrome text — sidebar search label */
-	--font-size-caption: 11px; /* badges, kanban labels */
-	--font-size-sm-md: 11.5px; /* inspector tabs, status pills */
-	--font-size-sm: 12px; /* secondary chrome / Tailwind text-xs */
-	--font-size-md-sm: 12.5px; /* kv rows, PR summaries */
-	--font-size-base: 13px; /* dense controls (board buttons) */
+	--font-size-2xs: 12px; /* uppercase meta, board footers */
+	--font-size-xs: 12px; /* micro labels, tight pills */
+	--font-size-nano: 12px; /* smallest chrome text — sidebar search label */
+	--font-size-caption: 12px; /* badges, kanban labels */
+	--font-size-sm-md: 13px; /* inspector tabs, status pills */
+	--font-size-sm: 13px; /* secondary chrome / Tailwind text-xs */
+	--font-size-md-sm: 13px; /* kv rows, PR summaries */
+	--font-size-base: 15px; /* dense controls (board buttons) */
 	--font-size-brand: 16px; /* titlebar / board project name */
-	--font-size-md: 14px; /* body / Tailwind text-sm */
-	--font-size-subtitle: 15px; /* dialog titles, stat values */
-	--font-size-heading-sm: 17px; /* empty-state headings */
-	--font-size-heading: 21px; /* dashboard subhead */
-	--font-size-heading-lg: 22px; /* preview mock headings */
+	--font-size-body: 16px; /* content text / Tailwind text-base */
+	--font-size-md: 15px; /* body / Tailwind text-sm */
+	--font-size-subtitle: 18px; /* dialog titles, stat values */
+	--font-size-heading-sm: 20px; /* empty-state headings */
+	--font-size-heading: 24px; /* dashboard subhead */
+	--font-size-heading-lg: 26px; /* preview mock headings */
 
 	--font-weight-medium: 500;
-	--font-weight-semibold: 600;
+	--font-weight-semibold: 500;
+	--font-weight-bold: 500;
+	--font-weight-light: 400;
 
 	--line-height-normal: 1.5;
 	--line-height-snug: 1.42;
@@ -276,8 +312,17 @@
 	--radius-md: calc(var(--radius) * 0.8);
 	--radius-lg: var(--radius);
 	/* Buttons, inputs and select triggers. */
-	--radius-control: var(--radius-md);
-	--radius-panel: calc(var(--radius) * 1.4);
+	--radius-control: 10px;
+	--radius-panel: 18px;
+	/* One symmetric scale (RapidAuth): containers round at 18px, the pieces in
+	   them at 12px, and a list leaves 6px around and between its rows, so a
+	   12px row inside a 6px inset nests concentrically in the 18px container. */
+	--radius-group: 18px;
+	--radius-row: 12px;
+	--size-row: 44px; /* RapidAuth sidebar link */
+	--row-inset-x: 14px;
+	--list-inset: 6px;
+	--size-search: 40px; /* RapidAuth search field */
 	--radius-full: 999px; /* pills, avatars, status dots */
 	--radius-swatch: 2px; /* board lane squares: square-reading, not a dot */
 
@@ -295,6 +340,12 @@
 	--ring-width-focus: 3px; /* select trigger focus ring */
 
 	--size-hairline: 1px;
+	/* Icons follow the text they sit with: 3px over its font size (15px
+	   controls → 18px, 13px secondary → 16px, 12px meta → 15px). `1em`
+	   resolves where the variable is used, so each icon reads its own text.
+	   Applied to every inline app icon in styles.css; the fixed sizes below
+	   only remain for large marks and for surfaces outside that rule. */
+	--icon-size: calc(1em + 3px);
 	--size-icon-2xs: 12px;
 	--size-icon-xs: 9px;
 	--size-icon-sm: 13px;
@@ -339,7 +390,8 @@
 	--size-sidebar-icon: 48px;
 	--size-sidebar-default: 240px;
 	--size-sidebar-mobile: 288px;
-	--size-titlebar-cluster-left: calc(84px / var(--ao-window-zoom, 1));
+	/* Native window controls keep their own space before the sidebar toggle. */
+	--size-titlebar-cluster-left: calc(96px / var(--ao-window-zoom, 1));
 	/* Linux has no traffic lights: with the sidebar open the cluster sits at the
 	 * sidebar's own left inset (TitlebarNav `left-titlebar-cluster-left-linux`). */
 	--size-titlebar-cluster-left-linux: 6px;
@@ -423,13 +475,13 @@
 	/* Glass overlay: Cmd+K and the New task modal show the app through a
 	 * blurred, see-through modal surface. The see-through share is low enough
 	 * that body text keeps its contrast over any content. */
-	--color-bg-overlay-glass: color-mix(in oklch, var(--popover) 60%, transparent);
+	--color-bg-overlay-glass: var(--flyout);
 	--blur-overlay-glass: 28px;
 
 	/* Command palette */
 	--color-bg-command-palette: var(--color-bg-overlay-glass);
 	--color-border-command-palette: var(--color-border-overlay);
-	--color-bg-command-item-active: color-mix(in oklch, var(--foreground) 10%, transparent);
+	--color-bg-command-item-active: var(--flyout-accent);
 	--color-text-command-item: var(--foreground);
 	--color-text-command-placeholder: var(--muted-foreground);
 	--color-text-command-muted: var(--muted-foreground);
@@ -438,11 +490,11 @@
 	--shadow-command-palette: var(--shadow-popover);
 	/* Overlay edge: a faint edge so a transient layer (menu, popover, dialog,
 	 * toast) separates from content without a drawn frame. */
-	--color-border-overlay: color-mix(in oklch, var(--foreground) 2%, transparent);
+	--color-border-overlay: transparent;
 	/* Overlay shadow: a barely-there lift. Black, not --background, so it
 	 * reads on a graphite canvas. */
 	--shadow-control-inset: inset 0 1px 0 oklch(100% 0 0 / 12%), inset 0 -1px 0 oklch(0% 0 0 / 8%), 0 1px 3px oklch(0% 0 0 / 1%);
-	--shadow-popover: 0 4px 12px -4px oklch(0 0 0 / 14%);
+	--shadow-popover: none;
 	--size-command-palette: 720px;
 	--size-command-palette-top: 14vh;
 	--size-command-palette-list-max: 420px;
@@ -514,7 +566,7 @@
 	--color-text-settings-row: var(--foreground);
 	--color-border-settings: var(--color-border-welcome-panel);
 	--color-border-settings-menu: var(--color-border-overlay);
-	--font-size-settings-title: 28px;
+	--font-size-settings-title: 30px;
 	--tracking-settings-title: -0.015em;
 	--tracking-settings-section: 0.06em;
 	--tracking-settings-mono: 0.08em;
@@ -538,8 +590,8 @@
 	--size-settings-dialog-max-h: 680px;
 	--color-border-settings-dialog: var(--color-border-overlay);
 	--color-border-settings-dialog-header: var(--border);
-	--color-bg-settings-input: var(--input);
-	--color-border-settings-input: oklch(1 0 0 / 3%);
+	--color-bg-settings-input: var(--piece);
+	--color-border-settings-input: transparent;
 	--color-text-settings-input: var(--foreground);
 	--color-text-settings-placeholder: var(--muted-foreground);
 	--color-text-import-sep: var(--color-text-import-muted);
@@ -626,14 +678,10 @@
 	   SHADOWS
 	   ═══════════════════════════════════════════════════════════════ */
 
-	--elevation-sm: 0 1px 0 color-mix(in oklch, var(--background) 35%, transparent);
-	--elevation-md:
-		0 1px 0 color-mix(in oklch, var(--background) 40%, transparent),
-		0 12px 32px color-mix(in oklch, var(--background) 50%, transparent);
-	--elevation-lg: 0 8px 40px color-mix(in oklch, var(--background) 55%, transparent);
-	--elevation-xl:
-		0 1px 0 color-mix(in oklch, var(--background) 40%, transparent),
-		0 20px 50px color-mix(in oklch, var(--background) 55%, transparent);
+	--elevation-sm: none;
+	--elevation-md: none;
+	--elevation-lg: none;
+	--elevation-xl: none;
 
 	/* @theme bridge — avoids Tailwind theme key / :root name collisions */
 	--bridge-border: var(--color-border);
@@ -699,63 +747,72 @@
 	--font-mono: var(--font-family-mono);
 }
 
-/* macOS uses the system faces (SF Pro / SF Mono). Preload sets data-ao-platform
-   before first paint; the Nerd Font entries stay as per-glyph fallbacks for
-   terminal powerline and file-type icons. */
-:root[data-ao-platform="darwin"] {
-	--font-family-base: -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
-	--font-family-mono:
-		"SF Mono", SFMono-Regular, ui-monospace, "JetBrainsMono Nerd Font Mono", "JetBrainsMono Nerd Font",
-		"FiraCode Nerd Font Mono", "FiraCode Nerd Font", "MesloLGS NF", Menlo, monospace;
-}
-
 /* Light theme — set via data-theme (apply-initial-theme + Zustand toggle). */
 
 :root[data-theme="light"] {
 	color-scheme: light;
 
-	--background: oklch(0.985 0 0);
-	--foreground: oklch(0.18 0 0);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.18 0 0);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.18 0 0);
-	--primary: oklch(0.24 0 0);
-	--primary-foreground: oklch(0.97 0 0);
-	--secondary: oklch(0.955 0 0);
-	--secondary-foreground: oklch(0.18 0 0);
-	--muted: oklch(0.955 0 0);
-	--muted-foreground: oklch(0.48 0 0);
-	--accent: oklch(0.945 0 0);
-	--accent-foreground: oklch(0.18 0 0);
-	--destructive: #9d0006;
-	/* Translucent like dark: hairlines and input wells are overlays on whatever
-	 * surface they sit on, so a card edge never reads as an opaque gray stroke. */
-	--border: oklch(0 0 0 / 8%);
-	--input: oklch(0 0 0 / 4%);
-	--ring: oklch(0.64 0 0);
+	--background: #ececec;
+	--frame: #ececec;
+	--foreground: #232325;
+	--card: #f6f6f6;
+	--card-foreground: #232325;
+	--popover: #ffffff;
+	--flyout: #ffffff;
+	--popover-foreground: #232325;
+	--flyout-accent: #f0f0f1;
+	--primary: hsl(240 5.9% 10%);
+	--primary-foreground: hsl(0 0% 98%);
+	--secondary: hsl(240 4.8% 95.9%);
+	--secondary-foreground: hsl(240 3.7% 15.9%);
+	--muted: #efefef;
+	--muted-foreground: #8e8e93;
+	--accent: #ffffff;
+	--accent-foreground: hsl(240 3.7% 15.9%);
+	--piece: #ffffff;
+	--segmented: #ececee;
+	--segmented-active: #ffffff;
+	--row-hover: #ffffff;
+	--group: #ffffff;
+	/* Menu rows on a white flyout stay soft, as in RapidAuth's light theme. */
+	--menu-row-hover: #f5f5f6;
+	--menu-row-active: #ececee;
+	--sidebar-row-active: #ffffff;
+	--sidebar-row-hover: color-mix(in srgb, #ffffff 50%, transparent);
+	--dialog-aside: var(--frame);
+	--shadow-flyout: 0 12px 32px -8px rgb(0 0 0 / 0.14), 0 2px 8px rgb(0 0 0 / 0.06);
+	--tooltip: #232325;
+	--tooltip-foreground: #f6f6f6;
+	--destructive: #d14b4b;
+	--destructive-foreground: #ffffff;
+	--success: #2e9e57;
+	--warning: hsl(32 85% 38%);
+	--link: hsl(243 75.4% 58.6%);
+	--data-teal: #199e70;
+	--data-orange: #eb6834;
+	--data-violet: #6250d6;
+	--border: #dcdcde;
+	--input: #dcdcde;
+	--ring: hsl(243 75.4% 58.6%);
 	--chart-1: oklch(0.72 0 0);
 	--chart-2: oklch(0.52 0 0);
 	--chart-3: oklch(0.4 0 0);
 	--chart-4: oklch(0.32 0 0);
 	--chart-5: oklch(0.24 0 0);
-	--sidebar: oklch(0.968 0 0);
-	--sidebar-foreground: oklch(0.18 0 0);
-	--sidebar-primary: oklch(0.24 0 0);
-	--sidebar-primary-foreground: oklch(0.97 0 0);
-	--sidebar-accent: oklch(0.94 0 0);
-	--sidebar-accent-foreground: oklch(0.18 0 0);
-	--sidebar-border: var(--border);
-	--sidebar-ring: oklch(0.64 0 0);
+	--sidebar: #f6f6f6;
+	--sidebar-foreground: #232325;
+	--sidebar-primary: hsl(240 5.9% 10%);
+	--sidebar-primary-foreground: hsl(0 0% 98%);
+	--sidebar-accent: #ffffff;
+	--sidebar-accent-foreground: hsl(240 3.7% 15.9%);
+	--sidebar-border: #dcdcde;
+	--sidebar-ring: hsl(243 75.4% 58.6%);
 
-	--color-bg-primary: var(--background);
-	--color-bg-secondary: var(--card);
+	--color-bg-primary: var(--card); /* content panel */
+	--color-bg-secondary: var(--piece); /* surfaces inside the panel */
 	--color-bg-tertiary: var(--muted);
-	--color-bg-elevated: var(--popover);
-	--color-bg-sidebar: var(--sidebar);
-	--color-bg-terminal-opaque: var(--background);
-	--color-bg-terminal: var(--background);
-	--color-bg-terminal-opaque: var(--background);
+	--color-bg-elevated: var(--flyout);
+	--color-bg-sidebar: var(--frame); /* the sidebar sits on the window frame until it becomes its own panel */
 
 	--color-text-primary: var(--foreground);
 	--color-text-muted: var(--muted-foreground);
@@ -765,7 +822,7 @@
 	--color-brand-logo-foreground: #ffffff;
 	--color-brand-logo-text: #2f6da4;
 	--color-text-markdown-code: var(--color-brand-logo-text);
-	--color-text-markdown-link: var(--color-brand-logo-text);
+	--color-text-markdown-link: var(--link);
 	--color-text-markdown-link-hover: #295984;
 	--color-chat-file-bg: color-mix(in srgb, var(--color-brand-logo) 12%, transparent);
 	--color-chat-file-bg-hover: color-mix(in srgb, var(--color-brand-logo) 18%, transparent);
@@ -775,13 +832,13 @@
 	--color-text-terminal-dim: #757575;
 
 	--color-border: var(--border);
-	--color-border-strong: var(--input);
+	--color-border-strong: var(--border);
 
 	/* Reverb workspace bar — derived from the shared shadcn token scale. */
-	--color-bg-topbar: var(--background);
-	--color-bg-topbar-raised: var(--secondary);
+	--color-bg-topbar: var(--frame);
+	--color-bg-topbar-raised: var(--card);
 	--color-border-topbar: var(--border);
-	--color-border-topbar-strong: var(--input);
+	--color-border-topbar-strong: var(--border);
 	--color-text-topbar: var(--foreground);
 	--color-text-topbar-muted: var(--muted-foreground);
 	--color-text-topbar-passive: var(--color-text-passive);
@@ -831,14 +888,14 @@
 	--color-comment-quote-edge: #a16207;
 
 	--color-working: var(--color-status-working);
-	--color-warning: var(--color-status-needs-you);
-	--color-success: var(--color-status-ready);
+	--color-warning: var(--warning);
+	--color-success: var(--success);
 	--color-success-bright: var(--chart-1);
 	--color-danger: var(--destructive);
 	--color-purple: var(--chart-4);
 
-	--color-interactive-hover: color-mix(in oklch, var(--foreground) 4%, transparent);
-	--color-interactive-active: color-mix(in oklch, var(--foreground) 7%, transparent);
+	--color-interactive-hover: var(--piece);
+	--color-interactive-active: var(--piece);
 	--color-overlay-subtle: color-mix(in oklch, var(--foreground) 2%, transparent);
 	--color-overlay-faint: color-mix(in oklch, var(--foreground) 3%, transparent);
 	--color-scrollbar: color-mix(in oklch, var(--foreground) 12%, transparent);
@@ -846,27 +903,23 @@
 	--color-scrollbar-board-hover: color-mix(in oklch, var(--foreground) 45%, transparent);
 	--color-scrim: color-mix(in oklch, var(--foreground) 45%, transparent);
 
-	--elevation-sm: 0 1px 0 color-mix(in oklch, var(--foreground) 6%, transparent);
-	--elevation-md:
-		0 1px 0 color-mix(in oklch, var(--foreground) 3%, transparent),
-		0 12px 30px color-mix(in oklch, var(--foreground) 10%, transparent);
-	--elevation-lg: 0 16px 48px color-mix(in oklch, var(--foreground) 16%, transparent);
-	--elevation-xl:
-		0 1px 0 color-mix(in oklch, var(--foreground) 3%, transparent),
-		0 20px 50px color-mix(in oklch, var(--foreground) 14%, transparent);
+	--elevation-sm: none;
+	--elevation-md: none;
+	--elevation-lg: none;
+	--elevation-xl: none;
 
-	--color-bg-overlay-glass: color-mix(in oklch, var(--popover) 68%, transparent);
+	--color-bg-overlay-glass: var(--flyout);
 
 	/* Command palette */
 	--color-bg-command-palette: var(--color-bg-overlay-glass);
 	--color-border-command-palette: var(--color-border-overlay);
-	--color-bg-command-item-active: color-mix(in oklch, var(--foreground) 9%, transparent);
+	--color-bg-command-item-active: var(--flyout-accent);
 	--color-text-command-item: var(--foreground);
 	--color-text-command-placeholder: var(--muted-foreground);
 	--color-text-command-muted: var(--muted-foreground);
 	--shadow-command-palette: var(--shadow-popover);
-	--color-border-overlay: color-mix(in oklch, var(--foreground) 2%, transparent);
-	--shadow-popover: 0 4px 12px -4px color-mix(in oklch, var(--foreground) 5%, transparent);
+	--color-border-overlay: transparent;
+	--shadow-popover: none;
 
 	/* Welcome / import radius alias */
 	--color-border-welcome-panel: var(--border);
@@ -901,8 +954,8 @@
 	--color-border-settings-menu: var(--color-border-overlay);
 	--color-border-settings-dialog: var(--color-border-overlay);
 	--color-border-settings-dialog-header: var(--border);
-	--color-border-settings-input: var(--border);
-	--color-bg-settings-input: var(--input);
+	--color-border-settings-input: transparent;
+	--color-bg-settings-input: var(--piece);
 	--color-text-settings-input: var(--foreground);
 	--color-text-settings-placeholder: var(--muted-foreground);
 	--color-settings-accent: var(--primary);
@@ -940,8 +993,7 @@
 /* A named palette owns the terminal's default plate and text as well as the
    surrounding app chrome. */
 :root[data-style-theme] {
-	--color-bg-terminal-opaque: var(--background);
-	--color-bg-terminal: var(--background);
+	--color-bg-terminal-solid: var(--background);
 	--color-text-terminal: var(--foreground);
 	--color-text-terminal-dim: var(--muted-foreground);
 }

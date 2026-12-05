@@ -1,57 +1,88 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import type { ReactNode } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import type { ProjectOrchestratorAction } from "../hooks/useProjectOrchestratorAction";
+import { ProjectBoardEmpty } from "./BoardEmptyStates";
 
-const mocks = vi.hoisted(() => ({
-	initialize: vi.fn(async (_path: string) => undefined),
-	requestNewTask: vi.fn(),
-	completeWelcome: vi.fn(),
-}));
+function makeActions(overrides: Partial<ProjectOrchestratorAction> = {}): ProjectOrchestratorAction {
+	return {
+		projectId: "proj-1",
+		hostId: undefined,
+		orchestrator: undefined,
+		isSpawning: false,
+		isProjectRestarting: false,
+		isProvisioning: false,
+		spawnError: "",
+		canCreateAsTui: false,
+		openNewTask: vi.fn(),
+		openOrchestrator: vi.fn(),
+		...overrides,
+	};
+}
 
-vi.mock("../lib/shell-context", () => ({
-	useShell: () => ({ cloneProject: vi.fn(), createProject: vi.fn(), initializeProjectRepository: mocks.initialize }),
-}));
-vi.mock("../stores/ui-store", () => ({
-	useUiStore: (select: (state: { requestNewTask: typeof mocks.requestNewTask }) => unknown) => select({ requestNewTask: mocks.requestNewTask }),
-}));
-vi.mock("../lib/onboarding-telemetry", () => ({ useOnboardingStep: () => mocks.completeWelcome }));
-vi.mock("./WelcomePanel", () => ({ WelcomePanel: ({ children }: { children: ReactNode }) => <>{children}</> }));
-vi.mock("./CreateProjectFlow", () => ({
-	CreateProjectFlow: ({ onInitializeProject, onCreateStandaloneAgent }: {
-		onInitializeProject: (path: string) => Promise<void>;
-		onCreateStandaloneAgent: () => void;
-	}) => <>
-		<button onClick={() => { void onInitializeProject("/tmp/project").catch(() => undefined); }}>Initialize project</button>
-		<button onClick={onCreateStandaloneAgent}>Standalone agent</button>
-	</>,
-}));
+function renderWithQuery(ui: React.ReactElement) {
+	const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+	return render(ui, {
+		wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
+	});
+}
 
-import { BoardWelcome } from "./BoardEmptyStates";
+describe("ProjectBoardEmpty", () => {
+	it("shows the read-only guest empty state without project actions", () => {
+		renderWithQuery(<ProjectBoardEmpty actions={null} />);
+		expect(screen.getByRole("heading", { name: "No worker sessions yet" })).toBeInTheDocument();
 
-describe("BoardWelcome onboarding completion", () => {
-	beforeEach(() => {
-		vi.clearAllMocks();
-		mocks.initialize.mockResolvedValue(undefined);
+		renderWithQuery(<ProjectBoardEmpty actions={null} orchestratorStarted />);
+		expect(screen.getByRole("heading", { name: "No workers in this project yet" })).toBeInTheDocument();
+		expect(screen.getByText(/The orchestrator already has a conversation/)).toBeInTheDocument();
 	});
 
-	it("completes welcome after initializing a project", async () => {
-		render(<BoardWelcome />);
-		fireEvent.click(screen.getByRole("button", { name: "Initialize project" }));
-		await waitFor(() => expect(mocks.completeWelcome).toHaveBeenCalledOnce());
+	it("uses the shared folder cards for project actions", async () => {
+		const actions = makeActions();
+		renderWithQuery(<ProjectBoardEmpty projectActions={actions} />);
+
+		expect(screen.getByTestId("board-empty-stage")).toBeInTheDocument();
+		for (const [id, source] of [["board-empty-orchestrator-card", "orchestrator"], ["board-empty-task-card", "direct-task"]]) {
+			const card = screen.getByTestId(id);
+			expect(card).toHaveClass("project-source-tile");
+			expect(card.querySelector(`[data-source="${source}"] .folder-illustration`)).toBeInTheDocument();
+		}
+		expect(screen.getByText("Direct the project with the orchestrator")).toBeInTheDocument();
+		expect(screen.getByText("Direct task")).toBeInTheDocument();
+
+		await userEvent.click(screen.getByRole("button", { name: "Spawn orchestrator agent" }));
+		expect(actions.openOrchestrator).toHaveBeenCalledTimes(1);
+
+		await userEvent.click(screen.getByRole("button", { name: "New task" }));
+		expect(actions.openNewTask).toHaveBeenCalledTimes(1);
 	});
 
-	it("does not complete welcome when project initialization fails", async () => {
-		mocks.initialize.mockRejectedValueOnce(new Error("failed"));
-		render(<BoardWelcome />);
-		fireEvent.click(screen.getByRole("button", { name: "Initialize project" }));
-		await waitFor(() => expect(mocks.initialize).toHaveBeenCalledOnce());
-		expect(mocks.completeWelcome).not.toHaveBeenCalled();
+	it("preserves the different availability of the two actions while spawning an orchestrator", () => {
+		renderWithQuery(<ProjectBoardEmpty projectActions={makeActions({ isSpawning: true })} />);
+		const orchestrator = screen.getByRole("button", { name: "Spawn orchestrator agent" });
+		expect(orchestrator).toBeDisabled();
+		expect(orchestrator).toHaveAttribute("aria-busy", "true");
+		expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
 	});
 
-	it("completes welcome when opening a standalone agent", () => {
-		render(<BoardWelcome />);
-		fireEvent.click(screen.getByRole("button", { name: "Standalone agent" }));
-		expect(mocks.completeWelcome).toHaveBeenCalledOnce();
-		expect(mocks.requestNewTask).toHaveBeenCalledWith("__standalone__");
+	it("keeps the resume action on the shared folder card when an orchestrator exists", () => {
+		const actions = makeActions({
+			orchestrator: {
+				id: "orch-1",
+				workspaceId: "proj-1",
+				workspaceName: "my-app",
+				title: "Orchestrator",
+				provider: "claude-code",
+				kind: "orchestrator",
+				status: "idle",
+				updatedAt: "2026-12-02T20:00:00Z",
+				prs: [],
+			},
+		});
+		renderWithQuery(<ProjectBoardEmpty projectActions={actions} orchestratorStarted />);
+
+		expect(screen.getByText("Your orchestrator is waiting for you")).toBeInTheDocument();
+		expect(screen.getByTestId("board-empty-orchestrator-card")).toHaveAccessibleName(/Orchestrator/);
 	});
 });

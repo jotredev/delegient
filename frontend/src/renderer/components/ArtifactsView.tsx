@@ -1,5 +1,5 @@
 import { artifactFileIcon } from "./artifact-file-icon";
-import { ChevronDown, File, Filter, List, Loader2, Package, Pin, Plus, SelectMultiple, Trash2 } from "@/components/app-icons";
+import { ChartBar, ChevronDown, File, FileCode2, FilePlus, FileText, Filter, List, Loader2, Package, Pin, Plus, SelectMultiple, Trash2 } from "@/components/app-icons";
 import { useProjectAvatars } from "../hooks/useProjectAvatars";
 import { ProjectIcon } from "./ProjectIcon";
 import { ScrollArea } from "radix-ui";
@@ -81,10 +81,11 @@ import { Pressable } from "./ui/pressable";
 import { Tooltip, TooltipContent, TooltipTrigger } from "./ui/tooltip";
 import { useEdgeFadeRef } from "../hooks/useEdgeFade";
 import { GridSpacer, useVirtualGridRows } from "../hooks/useVirtualGridRows";
+import { WorkerGlyph } from "./WorkerGlyph";
+import "./artifacts-empty.css";
 
 // Three previews a row; narrow panels drop to two, then one.
-const ARTIFACT_GRID_CLASS = "grid grid-cols-1 gap-4 @lg:grid-cols-2 @2xl:grid-cols-3";
-const MAX_LIVE_PREVIEWS = 4;
+const ARTIFACT_GRID_CLASS = "grid grid-cols-1 gap-3 @lg:grid-cols-2 @4xl:grid-cols-3";
 /** How many selected names the bulk delete confirmation lists before "+N more". */
 const MAX_CONFIRM_NAMES = 5;
 
@@ -203,18 +204,6 @@ export function ArtifactsView() {
 	}, [visibleGroups, pinnedArtifactIds, hostLabels, cloudUserId, sort, t]);
 	// Only the cards on screen and near it are built; a long list would otherwise build every card at once.
 	const grid = useVirtualGridRows(cards.length, scrollElement);
-	// Only the first few pages and PDFs render live; the rest show their thumbnail.
-	const livePreviews = useMemo(() => {
-		const live = new Set<string>();
-		for (const { row } of cards) {
-			if (live.size >= MAX_LIVE_PREVIEWS) break;
-			const remote = row.hostId && row.hostId !== LOCAL_HOST;
-			const page = row.kind === "html" && (row.cloud || (row.rawUrl && (row.inlineUrl || remote)));
-			const pdf = /\.pdf$/i.test(row.path) && (row.cloud || row.rawUrl);
-			if (page || pdf) live.add(artifactKey(row));
-		}
-		return live;
-	}, [cards]);
 	const createArtifact = useCreateArtifactSession();
 	const clearFilters = () => {
 		setQuery("");
@@ -366,7 +355,7 @@ export function ArtifactsView() {
 		<div className="flex min-h-0 flex-1 flex-col bg-background">
 			<PageTopbar lead={<PageTopbarTitle as="h1" icon={<Package className="size-icon-md" aria-hidden="true" />}>{t("artifacts.title")}</PageTopbarTitle>} />
 			<div className="shrink-0 pt-3 pr-4 pl-(--space-4_5)">
-				<div className="flex min-h-control-md items-center gap-2">
+				<div className={cn("flex items-center gap-2", hasArtifacts && "min-h-control-md")}>
 					{hasArtifacts ? (
 						<div role="group" aria-label={t("artifacts.location")} className="flex min-w-0 items-center gap-1">
 							{locationOptions.map((option) => (
@@ -498,18 +487,16 @@ export function ArtifactsView() {
 									{t("artifacts.cancelSelection")}
 								</Button>
 							</div>
-						) : (
+						) : hasArtifacts ? (
 							<>
-								{hasArtifacts ? (
-									<Tooltip>
-										<TooltipTrigger asChild>
-											<Button type="button" size="icon-sm" variant="quiet" aria-label={t("artifacts.select")} onClick={() => setSelecting(true)}>
-												<SelectMultiple aria-hidden="true" className="size-icon-sm" />
-											</Button>
-										</TooltipTrigger>
-										<TooltipContent side="bottom">{t("artifacts.select")}</TooltipContent>
-									</Tooltip>
-								) : null}
+								<Tooltip>
+									<TooltipTrigger asChild>
+										<Button type="button" size="icon-sm" variant="quiet" aria-label={t("artifacts.select")} onClick={() => setSelecting(true)}>
+											<SelectMultiple aria-hidden="true" className="size-icon-sm" />
+										</Button>
+									</TooltipTrigger>
+									<TooltipContent side="bottom">{t("artifacts.select")}</TooltipContent>
+								</Tooltip>
 								<CreateArtifactMenu
 									workspaces={workspaces ?? []}
 									create={createArtifact.create}
@@ -519,7 +506,7 @@ export function ArtifactsView() {
 									localDisabledReason={createArtifact.agentReady ? undefined : t("artifacts.noAgent.description")}
 								/>
 							</>
-						)}
+						) : null}
 					</div>
 				</div>
 				{failedHosts.map((host) => (
@@ -573,7 +560,7 @@ export function ArtifactsView() {
 							) : workspaceQuery.error ? (
 								<p role="alert" className="px-3 py-8 text-center text-sm text-destructive">{workspaceQuery.error.message}</p>
 							) : !hasArtifacts ? (
-								<EmptyArtifacts workspaces={workspaces ?? []} />
+								<EmptyArtifacts workspaces={workspaces ?? []} creation={createArtifact} />
 							) : visibleGroups.length === 0 && location !== undefined && failedHosts.length > 0 ? null : visibleGroups.length === 0 ? (
 								<div className="flex flex-col items-center gap-1 py-16 text-center">
 									<p className="text-control font-medium text-foreground">{t("artifacts.noMatches")}</p>
@@ -585,7 +572,7 @@ export function ArtifactsView() {
 								<ul ref={grid.listRef} aria-label={t("artifacts.title")} className={view === "gallery" ? ARTIFACT_GRID_CLASS : "grid grid-cols-[minmax(0,1fr)] gap-1.5"}>
 									<GridSpacer height={grid.before} />
 									{cards.slice(grid.start, grid.end).map(({ row, projectName, placeName, owner: rowOwner, pinned }) => (
-										<ArtifactCard key={artifactKey(row)} row={row} projectName={projectName} placeName={placeName} owner={rowOwner} pinned={pinned} view={view} previewLive={livePreviews.has(artifactKey(row))} onPreview={openPreview} selection={selectionFor(row, projectName)} />
+										<ArtifactCard key={artifactKey(row)} row={row} projectName={projectName} placeName={placeName} owner={rowOwner} pinned={pinned} view={view} onPreview={openPreview} selection={selectionFor(row, projectName)} />
 									))}
 									<GridSpacer height={grid.after} />
 								</ul>
@@ -660,7 +647,7 @@ function FilterOption({ checked, onToggle, children }: { checked: boolean; onTog
  * Opening it previews the file on this page; while selecting it toggles.
  */
 // Memoized: a row scrolling into view re-renders the list, and only the new cards need to render.
-const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, owner, pinned, view, previewLive = true, onPreview, selection }: { row: ArtifactRow; projectName: string; placeName: string; owner: ArtifactOwner; pinned: boolean; view: ArtifactViewMode; previewLive?: boolean; onPreview: (row: ArtifactRow, projectName: string) => void; selection?: ArtifactCardSelection }) {
+const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, owner, pinned, view, onPreview, selection }: { row: ArtifactRow; projectName: string; placeName: string; owner: ArtifactOwner; pinned: boolean; view: ArtifactViewMode; onPreview: (row: ArtifactRow, projectName: string) => void; selection?: ArtifactCardSelection }) {
 	const { t } = useTranslation();
 	const id = artifactKey(row);
 	const togglePinnedArtifact = useArtifactsViewStore((state) => state.togglePinnedArtifact);
@@ -671,6 +658,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 	const KindIcon = artifactFileIcon(row);
 	const selectionDescriptionId = useId();
 	const context = artifactContext(t, row, placeName, owner);
+	const origin = [projectName, !row.shared && row.sessionTitle !== projectName ? row.sessionTitle : null].filter(Boolean).join(" · ");
 
 	const open = () => {
 		onPreview(row, projectName);
@@ -697,7 +685,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 				<div className={cn(
 					// The hovered row stacks the interactive layer on the hover surface:
 					// the hover surface alone is only a shade off the row's own.
-					"group/artifact relative flex min-h-12 items-center gap-3 rounded-md bg-card py-1.5 ps-4 pe-2 transition-none hover:bg-accent focus-within:bg-accent @max-3xl:min-h-14",
+					"group/artifact relative flex min-h-12 items-center gap-3 rounded-md bg-card py-1.5 ps-4 pe-2 hover:bg-accent focus-within:bg-accent @max-3xl:min-h-16",
 					"before:pointer-events-none before:absolute before:inset-0 before:rounded-md hover:before:bg-interactive-active focus-within:before:bg-interactive-active",
 					selection?.selected && "ring-2 ring-primary",
 				)}>
@@ -707,7 +695,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 							aria-describedby={selectionDescriptionId}
 							aria-label={selection.label}
 							checked={selection.selected}
-							className="relative z-[2] transition-none duration-0"
+							className="relative z-[2]"
 							disabled={Boolean(selection.disabledReason)}
 							onCheckedChange={toggle}
 							title={selection.disabledReason}
@@ -723,8 +711,8 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 						{...(selection ? { tabIndex: -1, "aria-hidden": true } : {})}
 					>
 						<KindIcon aria-hidden="true" className="relative z-[1] size-icon-sm shrink-0 text-muted-foreground" />
-						<span className="relative z-[1] flex min-w-0 flex-1 flex-col @3xl:flex-row @3xl:items-baseline @3xl:gap-2.5">
-							<span className="flex min-w-0 items-center gap-1.5 @3xl:max-w-[60%] @3xl:shrink-0">
+						<span className="relative z-[1] flex min-w-0 flex-1 flex-col @3xl:flex-row @3xl:items-center @3xl:gap-3">
+							<span className="flex min-w-0 items-center gap-1.5 @3xl:basis-[42%]">
 								{pinned ? (
 									<span role="img" aria-label={t("artifacts.pinned")} className="inline-flex shrink-0 text-passive">
 										<Pin aria-hidden="true" className="size-3" />
@@ -732,7 +720,10 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 								) : null}
 								<span className="min-w-0 truncate text-control font-medium text-foreground">{row.name}</span>
 							</span>
-							<span className="min-w-0 truncate text-xs text-muted-foreground">{context}</span>
+							<span className="grid min-w-0 flex-1">
+								<span className="truncate text-caption text-foreground">{origin}</span>
+								<span className="truncate text-caption text-muted-foreground">{context}</span>
+							</span>
 						</span>
 					</Pressable>
 					<div className="relative z-[2] flex shrink-0 items-center gap-3">
@@ -758,7 +749,7 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 							startsSession={Boolean(row.kept)}
 							pinned={pinned}
 							onTogglePin={() => togglePinnedArtifact(id)}
-							className="bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] hover:bg-[var(--solid-accent,var(--accent))] dark:hover:bg-[var(--solid-accent,var(--accent))] transition-none duration-0 [@media(hover:hover)]:opacity-0 group-hover/artifact:opacity-100 group-focus-within/artifact:opacity-100 data-[state=open]:opacity-100"
+							className="bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] hover:bg-[var(--solid-accent,var(--accent))] dark:hover:bg-[var(--solid-accent,var(--accent))] [@media(hover:hover)]:opacity-0 group-hover/artifact:opacity-100 group-focus-within/artifact:opacity-100 data-[state=open]:opacity-100"
 						/>}
 					</div>}
 				</div>
@@ -769,8 +760,9 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 	return (
 		<ArtifactGalleryCard
 			row={row}
-			previewLive={previewLive}
 			context={context}
+			projectName={projectName}
+			pinned={pinned}
 			onPreview={open}
 			selection={selection}
 			actions={selection || row.bundle || row.shared ? null : (
@@ -784,44 +776,82 @@ const ArtifactCard = memo(function ArtifactCard({ row, projectName, placeName, o
 					startsSession={Boolean(row.kept)}
 					pinned={pinned}
 					onTogglePin={() => togglePinnedArtifact(id)}
-					className="bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] hover:bg-[var(--solid-accent,var(--accent))] dark:hover:bg-[var(--solid-accent,var(--accent))] transition-none duration-0 [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100"
+					className="bg-[var(--solid-bg-secondary,var(--color-bg-secondary))] hover:bg-[var(--solid-accent,var(--accent))] dark:hover:bg-[var(--solid-accent,var(--accent))] [@media(hover:hover)]:opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 data-[state=open]:opacity-100"
 				/>
 			)}
 		/>
 	);
 });
 
-function EmptyArtifacts({ workspaces }: { workspaces: readonly WorkspaceSummary[] }) {
+function EmptyArtifacts({ workspaces, creation }: { workspaces: readonly WorkspaceSummary[]; creation: ReturnType<typeof useCreateArtifactSession> }) {
 	const { t } = useTranslation();
 	const openGlobalSettings = useUiStore((state) => state.openGlobalSettings);
-	const { agentReady, create, pending } = useCreateArtifactSession();
+	const { agentReady, create, pending } = creation;
 	const hasCloudProject = workspaces.some((workspace) => workspace.kind === CLOUD_PROJECT_KIND && Boolean(workspace.cloudOrgId));
-
 	// Without a local agent a cloud project, which runs its own, can still start one.
-	if (!agentReady && !hasCloudProject) {
-		return (
-			<div className="flex flex-col items-center gap-1 py-24 text-center">
-				<h2 className="text-heading-sm font-semibold text-foreground">{t("artifacts.noAgent.title")}</h2>
-				<p className="max-w-72 text-xs text-muted-foreground">{t("artifacts.noAgent.description")}</p>
-				<Button variant="ghost" size="sm" className="mt-2" onClick={() => openGlobalSettings("harness")}>
-					{t("artifacts.noAgent.action")}
-				</Button>
-			</div>
-		);
-	}
+	const canCreate = agentReady || hasCloudProject;
 	return (
-		<div className="flex flex-col items-center gap-1 py-24 text-center">
-			<h2 className="text-heading-sm font-semibold text-foreground">{t("artifacts.empty.title")}</h2>
-			<p className="max-w-72 text-xs text-muted-foreground">{t("artifacts.empty.description")}</p>
-			<CreateArtifactMenu
-				workspaces={workspaces}
-				create={create}
-				pending={pending}
-				className="mt-3"
-				align="center"
-				localDisabledReason={agentReady ? undefined : t("artifacts.noAgent.description")}
-			/>
-		</div>
+		<section className="artifacts-empty" aria-labelledby="artifacts-empty-title">
+			<div className="artifacts-empty__copy">
+				<h2 id="artifacts-empty-title" className="artifacts-empty__title">{t("artifacts.empty.title")}</h2>
+				<p className="artifacts-empty__description">{t("artifacts.empty.description")}</p>
+				{canCreate ? (
+					<>
+						<p className="artifacts-empty__help">{t("artifacts.empty.where")}</p>
+						<CreateArtifactMenu
+							workspaces={workspaces}
+							create={create}
+							pending={pending}
+							className="mt-2"
+							align="start"
+							localDisabledReason={agentReady ? undefined : t("artifacts.noAgent.description")}
+						/>
+					</>
+				) : (
+					<div className="artifacts-empty__setup">
+						<h3 className="text-control font-medium">{t("artifacts.noAgent.title")}</h3>
+						<p className="text-xs leading-5 text-muted-foreground">{t("artifacts.noAgent.description")}</p>
+						<Button variant="secondary" size="sm" className="mt-2 self-start" onClick={() => openGlobalSettings("harness")}>
+							{t("artifacts.noAgent.action")}
+						</Button>
+					</div>
+				)}
+			</div>
+			<div
+				className="artifacts-empty__scene"
+				onPointerMove={(event) => {
+					if (event.pointerType !== "touch") event.currentTarget.dataset.awake = "true";
+				}}
+				onPointerLeave={(event) => { delete event.currentTarget.dataset.awake; }}
+			>
+				<div className="artifacts-empty__illustration" aria-hidden="true">
+					<div className="artifacts-empty__worker">
+						<WorkerGlyph size="large" />
+						<span className="artifacts-empty__sleep">z z Z</span>
+					</div>
+					<span className="artifacts-empty__wire" />
+					<div className="artifacts-empty__stack">
+						<div className="artifacts-empty__file artifacts-empty__file--report">
+							<ChartBar className="artifacts-empty__file-icon" />
+							<span className="artifacts-empty__bars"><i /><i /><i /><i /></span>
+						</div>
+						<div className="artifacts-empty__file artifacts-empty__file--page">
+							<FileCode2 className="artifacts-empty__file-icon" />
+							<span className="artifacts-empty__page"><i /><i /><i /><i /></span>
+						</div>
+						<div className="artifacts-empty__file artifacts-empty__file--document">
+							<FileText className="artifacts-empty__file-icon" />
+							<span className="artifacts-empty__lines"><i /><i /><i /></span>
+						</div>
+					</div>
+				</div>
+				<ul className="artifacts-empty__examples">
+					<li><ChartBar aria-hidden="true" className="size-icon-sm" />{t("artifacts.empty.reports")}</li>
+					<li><FileText aria-hidden="true" className="size-icon-sm" />{t("artifacts.empty.documents")}</li>
+					<li><FileCode2 aria-hidden="true" className="size-icon-sm" />{t("artifacts.empty.webPages")}</li>
+				</ul>
+			</div>
+		</section>
 	);
 }
 
@@ -842,7 +872,7 @@ function CreateArtifactMenu({
 	create: (projectId?: string, cloudOrgId?: string) => Promise<void>;
 	pending: boolean;
 	label?: "create" | "new";
-	align: "center" | "end";
+	align: "start" | "end";
 	className?: string;
 	/** Why Scratchpad and local projects cannot start a session; cloud projects run their own agent. */
 	localDisabledReason?: string;
@@ -876,11 +906,17 @@ function CreateArtifactMenu({
 				)}
 			</Button>
 		) : (
-			<Button size="sm" className={className} disabled={disabled} aria-busy={pending}>
-				{pending ? <Loader2 aria-hidden="true" className="size-icon-sm animate-spin text-status-working motion-reduce:animate-none" /> : null}
-				{pending ? t("artifacts.creating") : t("artifacts.create")}
-				{pending ? null : <ChevronDown aria-hidden="true" className="size-icon-sm" />}
-			</Button>
+			<Pressable className={cn("artifacts-empty__create", className)} disabled={disabled} aria-busy={pending}>
+				<span className="artifacts-empty__create-mark" aria-hidden="true">
+					{pending
+						? <Loader2 className="size-icon-md animate-spin motion-reduce:animate-none" />
+						: <><span className="artifacts-empty__create-sheet" /><FilePlus className="size-icon-md" /></>}
+				</span>
+				<span className="artifacts-empty__create-label">{t(pending ? "artifacts.creating" : "artifacts.create")}</span>
+				<span className="artifacts-empty__create-arrow" aria-hidden="true">
+					<ChevronDown className="size-icon-sm" />
+				</span>
+			</Pressable>
 		);
 	if (disabledReason) {
 		return (
@@ -906,7 +942,8 @@ function CreateArtifactMenu({
 			) : (
 				<DropdownMenuTrigger asChild>{trigger}</DropdownMenuTrigger>
 			)}
-			<DropdownMenuContent align={align} className="min-w-56">
+			<DropdownMenuContent align={align} className={label === "create" ? "min-w-[max(14rem,var(--radix-dropdown-menu-trigger-width))]" : "min-w-56"}>
+				{label === "create" ? <DropdownMenuLabel>{t("artifacts.empty.destination")}</DropdownMenuLabel> : null}
 				{/* Says why Scratchpad and local projects are disabled while cloud ones are not. */}
 				{localBlocked ? <DropdownMenuLabel className="max-w-64 text-xs font-normal text-muted-foreground">{localDisabledReason}</DropdownMenuLabel> : null}
 				<DropdownMenuItem disabled={localBlocked} onSelect={() => void create()}>

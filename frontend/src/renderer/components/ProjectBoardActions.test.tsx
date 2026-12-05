@@ -24,9 +24,9 @@ describe("ProjectBoardActions", () => {
 				<ProjectBoardActions actions={actions} cloud placement="header" />
 			</TooltipProvider>,
 		);
-		expect(screen.getByRole("button", { name: "New task" })).toHaveClass("button-raised", "text-primary-foreground");
-		expect(screen.getByRole("button", { name: /orchestrator/i })).toHaveClass("before:bg-interactive-hover");
-		expect(screen.getByRole("button", { name: /orchestrator/i })).not.toHaveClass("button-raised");
+		expect(screen.getByRole("button", { name: "New task" })).toHaveClass("button-emphasis", "bg-(--piece)");
+		expect(screen.getByRole("button", { name: /orchestrator/i })).toHaveClass("hover:bg-(--list-row-hover)");
+		expect(screen.getByRole("button", { name: /orchestrator/i })).not.toHaveClass("button-emphasis");
 		// Orchestrator leads, matching the session top bar.
 		const buttons = screen.getAllByRole("button");
 		expect(buttons.indexOf(screen.getByRole("button", { name: /orchestrator/i }))).toBeLessThan(buttons.indexOf(screen.getByRole("button", { name: "New task" })));
@@ -38,9 +38,9 @@ describe("ProjectBoardActions", () => {
 				<ProjectBoardActions actions={actions} placement="header" quiet />
 			</TooltipProvider>,
 		);
-		expect(screen.getByRole("button", { name: "New task" })).toHaveClass("button-raised", "text-primary-foreground");
-		expect(screen.getByRole("button", { name: /orchestrator/i })).toHaveClass("before:bg-interactive-hover");
-		expect(screen.getByRole("button", { name: /orchestrator/i })).not.toHaveClass("button-raised");
+		expect(screen.getByRole("button", { name: "New task" })).toHaveClass("button-emphasis", "bg-(--piece)");
+		expect(screen.getByRole("button", { name: /orchestrator/i })).toHaveClass("hover:bg-(--list-row-hover)");
+		expect(screen.getByRole("button", { name: /orchestrator/i })).not.toHaveClass("button-emphasis");
 		// Orchestrator leads, matching the session top bar.
 		const buttons = screen.getAllByRole("button");
 		expect(buttons.indexOf(screen.getByRole("button", { name: /orchestrator/i }))).toBeLessThan(buttons.indexOf(screen.getByRole("button", { name: "New task" })));

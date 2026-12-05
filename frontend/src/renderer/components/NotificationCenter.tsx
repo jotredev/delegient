@@ -42,6 +42,7 @@ import {
 	getCachedNotifications,
 	getCachedUnreadCount,
 	isNotificationsCacheFromClear,
+	isUnresolvedNotification,
 	keepLatestNotificationsPage,
 	type NotificationDTO,
 	type NotificationsCache,
@@ -64,7 +65,7 @@ import { useCloudCp } from "../hooks/useCloudCp";
 import { useCloudOrg } from "../hooks/useCloudOrg";
 import { clearRemoteNotification, clearRemoteNotifications, connectRemoteNotificationStreams, fetchRemoteNotificationsPage, markRemoteNotificationsRead, remoteNotificationsQueryKey, useRemoteNotificationHosts } from "../hooks/useRemoteNotifications";
 import type { CloudCpNotification } from "../lib/cloud-cp/types";
-import { ASIDE_REPLY, MENTIONED, sessionRowMetadata } from "../lib/cloud-notifications";
+import { ASIDE_REPLY, MENTIONED, mentionsNotification, sessionRowMetadata } from "../lib/cloud-notifications";
 import { mentionOpenTarget } from "../lib/cloud-mention-open";
 import { CloudMentionRuntime, useOpenMention } from "./CloudMentionRuntime";
 
@@ -831,18 +832,12 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 				align="end"
 				aria-label={t("notify.title")}
 				data-telemetry-surface="notifications_panel"
-				className="flex max-h-[calc(100dvh-5rem)] w-notification-width max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-lg p-0 [&_button]:transition-none [&_a]:transition-none"
+				className="flex max-h-[min(calc(100dvh-5rem),var(--radix-popover-content-available-height))] w-notification-width max-w-[calc(100vw-1rem)] flex-col overflow-hidden rounded-(--radius-panel) p-0"
 				sideOffset={6}
 			>
-				<div className="flex min-h-11 shrink-0 items-center justify-between gap-3 border-b border-border px-3">
+				<div className="flex min-h-12 shrink-0 items-center justify-between gap-3 px-4">
 					<div className="flex min-w-0 items-center gap-2">
-						<Bell className="size-icon-md shrink-0 text-muted-foreground" aria-hidden="true" />
-						<h2 className="truncate text-control font-medium text-foreground">{t("notify.title")}</h2>
-						{!isEmpty ? (
-							<span aria-hidden="true" className="rounded-sm bg-interactive-active px-1.5 py-0.5 font-mono text-caption leading-none tabular-nums text-muted-foreground">
-								{rows.length}
-							</span>
-						) : null}
+						<h2 className="truncate text-sm font-medium text-foreground">{t("notify.title")}</h2>
 					</div>
 					<div className="flex shrink-0 items-center gap-1">
 						<Button
@@ -927,7 +922,7 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 						<>
 						<div
 						aria-busy={allQuery.isFetchingNextPage || remoteLoadingEarlierHost !== null}
-						className="board-scrollbar min-h-0 max-h-notification-max-height overflow-x-hidden overflow-y-auto overscroll-contain"
+						className="board-scrollbar flex min-h-0 max-h-notification-max-height flex-col gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-2"
 						onScroll={loadEarlierOnScroll}
 						role="list"
 					>
@@ -1028,7 +1023,7 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 							if (!cursor || !host.data) return null;
 							return (
 								<Pressable
-									className="block w-full border-t border-border bg-surface px-3 py-3 text-center text-caption font-medium text-muted-foreground transition-none hover:bg-interactive-hover hover:text-foreground disabled:opacity-50"
+									className="block w-full border-t border-border bg-surface px-3 py-3 text-center text-caption font-medium text-muted-foreground hover:bg-interactive-hover hover:text-foreground disabled:opacity-50"
 									disabled={remoteLoadingEarlierHost !== null}
 									key={host.hostId}
 									onClick={() => void loadRemoteEarlier(host.hostId, cursor)}
@@ -1053,11 +1048,53 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 
 function NotificationEmpty({ icon: Icon, message }: { icon: typeof Bell; message: string }) {
 	return (
-		<div className="flex flex-col items-center gap-3 px-6 py-10 text-center">
-			<div className="grid size-control-xl place-items-center rounded-lg bg-surface text-muted-foreground">
-				<Icon className={cn("size-icon-base", Icon === LoaderCircle && "animate-spin")} aria-hidden="true" />
+		<div className="mx-2 mb-2 flex flex-col items-center gap-2.5 rounded-(--radius-group) bg-(--card) px-6 py-8 text-center">
+			<div className="grid size-control-xl place-items-center rounded-(--radius-control) bg-(--flyout-accent) text-muted-foreground">
+				<Icon className={cn("size-icon-base", Icon === LoaderCircle && "motion-safe:animate-spin")} aria-hidden="true" />
 			</div>
 			<p className="text-control text-muted-foreground">{message}</p>
+		</div>
+	);
+}
+
+const notificationRowClass = "group grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-start gap-x-2.5 rounded-(--radius-control) bg-(--card) px-2.5 py-2.5 text-start transition-colors duration-150 hover:bg-flyout-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none";
+const notificationIconSurfaceClass = "grid size-7 shrink-0 place-items-center rounded-(--radius-control) bg-(--flyout-accent)";
+const notificationClearClass = "size-notification-icon transition-opacity duration-150 motion-reduce:transition-none";
+
+function NotificationState({ notification, cloud = false }: {
+	notification: { type: string; resolvedAt?: string | null };
+	cloud?: boolean;
+}) {
+	const { t } = useTranslation();
+	const resolved = Boolean(notification.resolvedAt);
+	const pending = isUnresolvedNotification(notification) || (cloud && !resolved && mentionsNotification(notification));
+	if (!pending && !resolved) return null;
+	return (
+		<span className={cn(
+			"mb-1 inline-flex max-w-full items-center gap-1.5 rounded-(--radius-control) px-2 py-0.5 text-caption font-medium leading-4",
+			pending ? "bg-warning/10 text-warning" : "bg-(--flyout-accent) text-muted-foreground capitalize",
+		)}>
+			{pending ? <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" /> : null}
+			{t(pending ? "command.group.attention" : "pr.comments.resolvedTag")}
+		</span>
+	);
+}
+
+function NotificationContext({ hostLabel, projectName, sessionName }: {
+	hostLabel?: string;
+	projectName?: string;
+	sessionName?: string;
+}) {
+	return (
+		<div className="min-w-0 space-y-0.5 text-caption leading-4 text-muted-foreground [overflow-wrap:anywhere]">
+			{sessionName ? <p className="font-medium">{sessionName}</p> : null}
+			{projectName || hostLabel ? (
+				<p>
+					{projectName ? <span>{projectName}</span> : null}
+					{projectName && hostLabel ? <span aria-hidden="true"> · </span> : null}
+					{hostLabel ? <span>{hostLabel}</span> : null}
+				</p>
+			) : null}
 		</div>
 	);
 }
@@ -1116,10 +1153,10 @@ const NotificationItem = memo(function NotificationItem({
 	const rowRef = useRef<HTMLDivElement>(null);
 	useSwipeToDismiss(rowRef, () => onClear(notification), !clearDisabled);
 	return (
-		<div ref={rowRef} className="touch-pan-y select-none border-b border-border last:border-b-0" role="listitem">
+		<div ref={rowRef} className="shrink-0 touch-pan-y select-none" role="listitem">
 			<div
 				className={cn(
-					"group grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 pl-3.5 pr-3 py-3 text-left transition-none hover:bg-interactive-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+					notificationRowClass,
 					highlighted && "bg-interactive-hover",
 					canOpenSession
 						? "cursor-pointer active:bg-interactive-active"
@@ -1139,18 +1176,19 @@ const NotificationItem = memo(function NotificationItem({
 			>
 				<div
 					className={cn(
-						"flex h-5 shrink-0 items-center justify-center",
+						notificationIconSurfaceClass,
 						notificationIconClass(notification.type),
 					)}
 				>
 					<Icon className="size-icon-base" aria-hidden="true" />
 				</div>
 				<div className="min-w-0">
+					<NotificationState notification={notification} />
 					<div className="flex min-h-5 items-start">
 						<span
 							aria-label={copy.title}
 							className={cn(
-								"min-w-0 break-words text-control leading-5 text-foreground",
+							"min-w-0 text-control leading-5 text-foreground [overflow-wrap:anywhere]",
 								highlighted && "font-medium",
 							)}
 						>
@@ -1179,22 +1217,14 @@ const NotificationItem = memo(function NotificationItem({
 						</span>
 					</div>
 					{copy.body ? (
-						<p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">
+						<p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
 							{copy.body}
 						</p>
 					) : null}
 					{hostLabel || projectName || showSessionMeta || (offerRestore && sessionId) ? (
 						<div className="mt-2 flex min-w-0 flex-col items-start gap-1.5">
 						{hostLabel || projectName || showSessionMeta ? (
-							<p className="flex min-w-0 max-w-full items-center gap-1.5 text-caption leading-4 text-muted-foreground">
-								{hostLabel ? <span className="shrink-0 font-medium text-muted-foreground">{hostLabel}</span> : null}
-								{hostLabel && (projectName || showSessionMeta) ? <span aria-hidden="true">·</span> : null}
-								{projectName ? (
-									<span className="truncate font-medium text-muted-foreground">{projectName}</span>
-								) : null}
-								{projectName && showSessionMeta ? <span aria-hidden="true">·</span> : null}
-								{showSessionMeta ? <span className="truncate">{sessionName}</span> : null}
-							</p>
+							<NotificationContext hostLabel={hostLabel} projectName={projectName} sessionName={showSessionMeta ? sessionName : undefined} />
 						) : null}
 						{offerRestore && sessionId ? (
 							<Button
@@ -1216,7 +1246,7 @@ const NotificationItem = memo(function NotificationItem({
 						</div>
 					) : null}
 				</div>
-				<div className="flex min-w-14 shrink-0 flex-col items-end gap-1">
+				<div className="flex min-w-10 shrink-0 flex-col items-end gap-1">
 					<time className="flex h-5 items-center whitespace-nowrap text-caption tabular-nums text-muted-foreground" dateTime={notification.createdAt}>
 						{formatTimeCompact(notification.createdAt)}
 					</time>
@@ -1226,7 +1256,7 @@ const NotificationItem = memo(function NotificationItem({
 						aria-label={t("notify.clearOne", { title: hostLabel ? `${hostLabel}: ${copy.title}` : copy.title })}
 						title=""
 						className={cn(
-							"size-notification-icon",
+							notificationClearClass,
 							clearing
 								? "opacity-100 disabled:opacity-100"
 								: "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100",
@@ -1305,10 +1335,10 @@ const CloudNotificationItem = memo(function CloudNotificationItem({
 	const rowRef = useRef<HTMLDivElement>(null);
 	useSwipeToDismiss(rowRef, () => onClear(notification), !clearDisabled);
 	return (
-		<div ref={rowRef} className="touch-pan-y select-none border-b border-border last:border-b-0" data-notification-source="cloud" role="listitem">
+		<div ref={rowRef} className="shrink-0 touch-pan-y select-none" data-notification-source="cloud" role="listitem">
 			<div
 				className={cn(
-					"group grid grid-cols-[1rem_minmax(0,1fr)_auto] items-start gap-x-2.5 pl-3.5 pr-3 py-3 text-left transition-none hover:bg-interactive-active focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring/60",
+					notificationRowClass,
 					highlighted && "bg-interactive-hover",
 					canOpenSession
 						? "cursor-pointer active:bg-interactive-active"
@@ -1328,18 +1358,19 @@ const CloudNotificationItem = memo(function CloudNotificationItem({
 			>
 				<div
 					className={cn(
-						"flex h-5 shrink-0 items-center justify-center",
+						notificationIconSurfaceClass,
 						notificationIconClass(notification.type),
 					)}
 				>
 					<Icon className="size-icon-base" aria-hidden="true" />
 				</div>
 				<div className="min-w-0">
+					<NotificationState cloud notification={notification} />
 					<div className="flex min-h-5 items-start gap-1.5">
 						<span
 							aria-label={notification.title}
 							className={cn(
-								"min-w-0 break-words text-control leading-5 text-foreground",
+								"min-w-0 text-control leading-5 text-foreground [overflow-wrap:anywhere]",
 								highlighted && "font-medium",
 							)}
 						>
@@ -1348,20 +1379,14 @@ const CloudNotificationItem = memo(function CloudNotificationItem({
 						<CloudMark className="h-5" />
 					</div>
 					{notification.body ? (
-						<p className="mt-1 whitespace-pre-wrap break-words text-xs leading-relaxed text-muted-foreground">
+						<p className="mt-1 whitespace-pre-wrap text-xs leading-relaxed text-muted-foreground [overflow-wrap:anywhere]">
 							{notification.body}
 						</p>
 					) : null}
 					{projectName || showSessionMeta || (offerRestore && sessionId && projectId) ? (
 						<div className="mt-2 flex min-w-0 flex-col items-start gap-1.5">
 						{projectName || showSessionMeta ? (
-							<p className="flex min-w-0 max-w-full items-center gap-1.5 text-caption leading-4 text-muted-foreground">
-								{projectName ? (
-									<span className="truncate font-medium text-muted-foreground">{projectName}</span>
-								) : null}
-								{projectName && showSessionMeta ? <span aria-hidden="true">·</span> : null}
-								{showSessionMeta ? <span className="truncate">{sessionName}</span> : null}
-							</p>
+							<NotificationContext projectName={projectName} sessionName={showSessionMeta ? sessionName : undefined} />
 						) : null}
 						{offerRestore && sessionId && projectId ? (
 							<Button
@@ -1383,7 +1408,7 @@ const CloudNotificationItem = memo(function CloudNotificationItem({
 						</div>
 					) : null}
 				</div>
-				<div className="flex min-w-14 shrink-0 flex-col items-end gap-1">
+				<div className="flex min-w-10 shrink-0 flex-col items-end gap-1">
 					<time className="flex h-5 items-center whitespace-nowrap text-caption tabular-nums text-muted-foreground" dateTime={notification.createdAt}>
 						{formatTimeCompact(notification.createdAt)}
 					</time>
@@ -1393,7 +1418,7 @@ const CloudNotificationItem = memo(function CloudNotificationItem({
 						aria-label={t("notify.clearOne", { title: notification.title })}
 						title=""
 						className={cn(
-							"size-notification-icon",
+							notificationClearClass,
 							clearing
 								? "opacity-100 disabled:opacity-100"
 								: "pointer-events-none opacity-0 group-hover:pointer-events-auto group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:opacity-100 focus-visible:pointer-events-auto focus-visible:opacity-100 [@media(hover:none)]:pointer-events-auto [@media(hover:none)]:opacity-100",

@@ -134,9 +134,9 @@ function LocalSessionAccountSummary({ session, hostId }: { session: WorkspaceSes
 	const { shown, choice, account, moving, status, dialog, error } = useSessionAccountSwitch(session, hostId ?? session.hostId);
 	if (!shown || !choice) return null;
 
-	return <section className="mt-3 border-t border-(--color-border-settings-input) pt-3" data-testid="session-account-summary">
+	return <section className="mt-3 rounded-(--radius-row) bg-(--card) p-3.5" data-testid="session-account-summary">
 		<div className="flex items-center justify-between gap-3">
-			<p className="text-xs text-muted-foreground">{t("settings.agentAccounts.sessionAccount")}</p>
+			<p className="text-sm font-medium text-muted-foreground">{t("settings.agentAccounts.sessionAccount")}</p>
 			<div className="flex min-w-0 items-center gap-2">
 				{moving ? <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" /> : null}
 				{choice.options.length < 2
@@ -154,8 +154,8 @@ function LocalSessionAccountSummary({ session, hostId }: { session: WorkspaceSes
 					</Select>}
 			</div>
 		</div>
-		{error ? <p className="mt-2 text-xs text-muted-foreground" role="status">{error}</p> : null}
-		{status ? <p className="mt-2 text-xs text-muted-foreground" role="status">{status}</p> : null}
+		{error ? <p className="mt-2 text-sm text-muted-foreground" role="status">{error}</p> : null}
+		{status ? <p className="mt-2 text-sm text-muted-foreground" role="status">{status}</p> : null}
 		{account ? <AccountLimits account={account} /> : null}
 		{dialog}
 	</section>;
@@ -246,9 +246,9 @@ function SessionAccountPicker({ session, transition, currentId, options, label, 
 				? accountMove?.errorDetail || t("settings.agentAccounts.switchFailed")
 				: message;
 
-	return <section className="mt-3 border-t border-(--color-border-settings-input) pt-3" data-testid="session-account-summary">
+	return <section className="mt-3 rounded-(--radius-row) bg-(--card) p-3.5" data-testid="session-account-summary">
 		<div className="flex items-center justify-between gap-3">
-			<p className="text-xs text-muted-foreground">{t("settings.agentAccounts.sessionAccount")}</p>
+			<p className="text-sm font-medium text-muted-foreground">{t("settings.agentAccounts.sessionAccount")}</p>
 			<div className="flex min-w-0 items-center gap-2">
 				{moving ? <LoaderCircle className="size-3.5 animate-spin text-muted-foreground" aria-hidden="true" /> : null}
 				{options.length < 2
@@ -261,7 +261,7 @@ function SessionAccountPicker({ session, transition, currentId, options, label, 
 					</Select>}
 			</div>
 		</div>
-		{status ? <p className="mt-2 text-xs text-muted-foreground" role="status">{status}</p> : null}
+		{status ? <p className="mt-2 text-sm text-muted-foreground" role="status">{status}</p> : null}
 		{limits}
 		{confirming ? <ConfirmDialog open
 			title={t("settings.agentAccounts.stopAndMoveTitle")}

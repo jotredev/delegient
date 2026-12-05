@@ -399,6 +399,23 @@ describe("NotificationCenter", () => {
 		]);
 	});
 
+	it("distinguishes pending attention from read state and resolved history", async () => {
+		const [ready, input, readInput] = allNotifications;
+		const resolvedInput = { ...input, title: "Payment retry answered", resolvedAt: "2026-07-21T10:30:00Z" };
+		const merged = { ...ready, id: "ntf_merged", type: "pr_merged", title: "PR #67 merged" };
+		notificationQueryMock.mockImplementation((status: NotificationListStatus) => status === "all"
+			? { ...stableAllQuery, data: { pageParams: [""], pages: [{ notifications: [resolvedInput, readInput, merged], unreadCount: 2, unresolvedCount: 1 }] } }
+			: stableUnreadQuery);
+		renderNotificationCenter();
+		await clickOpen();
+
+		expect(within(rowOf(readInput.title)).getByText("Needs attention")).toBeVisible();
+		expect(within(rowOf(resolvedInput.title)).getByText("resolved")).toBeVisible();
+		expect(within(rowOf(resolvedInput.title)).queryByText("Needs attention")).toBeNull();
+		const mergedRow = screen.getByLabelText(merged.title).closest<HTMLElement>("[role=listitem]")!;
+		expect(within(mergedRow).queryByText("Needs attention")).toBeNull();
+	});
+
 	it("clears notification history from the panel header", async () => {
 		renderNotificationCenter();
 		await clickOpen();
@@ -1240,6 +1257,7 @@ describe("NotificationCenter mention rows", () => {
 		renderNotificationCenter();
 		await clickOpen();
 		const row = screen.getByText("Chen Li mentioned you").closest<HTMLElement>("[data-notification-source=cloud]")!;
+		expect(within(row).getByText("Needs attention")).toBeVisible();
 		expect(within(row).getByText("Can you check the retry backoff before we merge? @Priya Shah")).toBeInTheDocument();
 		// A guest's session in another workspace: the row names it from its own metadata.
 		expect(within(row).getByText("checkout-service")).toBeInTheDocument();

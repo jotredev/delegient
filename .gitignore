@@ -55,6 +55,7 @@ frontend/.tanstack/
 .codegraph/
 .gocache/
 .cursor/
+.superpowers/
 
 # OS
 .DS_Store

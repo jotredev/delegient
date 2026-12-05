@@ -3962,6 +3962,8 @@ type ConversationSkillResponse struct {
 	Name        string `json:"name"`
 	DisplayName string `json:"displayName"`
 	Description string `json:"description,omitempty"`
+	// Kind is set only when the capability is known to be a skill or command.
+	Kind string `json:"kind,omitempty" enum:"skill,command"`
 	// InputHint is the provider's short placeholder for command arguments.
 	InputHint string `json:"inputHint,omitempty"`
 	// Source is where the skill came from (the provider's scope: user, repo,

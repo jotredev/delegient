@@ -8,8 +8,7 @@ import { APP_LOCALES, type AppLocale } from "../i18n/locales";
 import { useLocaleStore } from "../stores/locale-store";
 import { useSoundNotificationsStore } from "../stores/sound-notifications-store";
 import { useUiStore, type ChatSendKeyMode } from "../stores/ui-store";
-import type { ThemePreference, ThemeStyle } from "./theme";
-import { THEMES } from "./theme-palettes";
+import type { ThemePreference } from "./theme";
 import type { TerminalClickMode } from "./terminal-mouse";
 
 // What the palette can find by name beyond projects, sessions and PRs:
@@ -103,7 +102,6 @@ const SETTINGS_ENTRIES: SettingsEntry[] = [
 	{ id: "general", section: "general", label: "settings.general", keywords: ["preferences"] },
 	{ id: "appearance", section: "general", label: "settings.appearance", keywords: ["look", "visual"] },
 	{ id: "theme", section: "general", label: "settings.theme", keywords: ["dark mode", "light mode", "system"] },
-	{ id: "color-theme", section: "general", label: "settings.colorTheme", keywords: ["colors", "accent", "palette", "scheme"] },
 	{ id: "transparency", section: "general", label: "settings.windowTranslucency", keywords: ["translucency", "vibrancy", "blur"], when: "mac" },
 	{ id: "project-avatars", section: "general", label: "settings.projectAvatars", keywords: ["repo icons", "project icons", "github avatars"] },
 	{ id: "language", section: "general", label: "settings.language", keywords: ["locale", "translation", "chinese", "japanese", "spanish"] },
@@ -154,7 +152,6 @@ const SETTINGS_ENTRIES: SettingsEntry[] = [
 /** Settings whose values the palette shows and changes in place. */
 export type PalettePreferences = {
 	themePreference: ThemePreference;
-	themeStyle: ThemeStyle;
 	locale: AppLocale;
 	terminalClickMode: TerminalClickMode;
 	chatSendKeyMode: ChatSendKeyMode;
@@ -182,11 +179,6 @@ const CHOICES: Record<string, { options: (t: TFunction) => Choice[]; current: (p
 		options: (t) => (["light", "dark", "system"] as const).map((value) => ({ value, label: t(`settings.theme.${value}`) })),
 		current: (prefs) => prefs.themePreference,
 		apply: (value) => useUiStore.getState().setThemePreference(value as ThemePreference),
-	},
-	"color-theme": {
-		options: () => THEMES.map(({ id, label }) => ({ value: id, label })),
-		current: (prefs) => prefs.themeStyle,
-		apply: (value) => useUiStore.getState().setThemeStyle(value as ThemeStyle),
 	},
 	language: {
 		options: (t) => APP_LOCALES.map((value) => ({ value, label: t(`settings.language.${value.replace("-", "")}` as MessageKey) })),
@@ -218,11 +210,6 @@ export function buildChoiceCommands(menu: string, t: TFunction, prefs: PalettePr
 		keepOpen: true,
 		action: { kind: "run", run: () => choices.apply(value) },
 	}));
-}
-
-/** The value a choice row stands for, for previewing a color theme while it is selected. */
-export function choiceValue(itemId: string): string | undefined {
-	return itemId.startsWith("choice:") ? itemId.split(":").slice(2).join(":") : undefined;
 }
 
 type SettingsVisibility = { developerMode: boolean; diagnostics: boolean; mac?: boolean; prefs?: PalettePreferences };

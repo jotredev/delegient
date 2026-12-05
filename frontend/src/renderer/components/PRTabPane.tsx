@@ -1,6 +1,6 @@
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { CheckStateGlyph, type PRCheckState } from "@aoagents/product-ui";
-import { ArrowRight, ArrowUpRight, Circle, CircleAlert, FileDiff, FileText, MessageSquare, type LucideIcon } from "lucide-react";
+import { ArrowRight, ArrowUpRight, Circle, CircleAlert, FileDiff, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePRDetailsLoad } from "../hooks/usePRDetailsLoad";
@@ -8,7 +8,7 @@ import { usePRNoChecksClock } from "../hooks/usePRNoChecksClock";
 import { usePRStack } from "../hooks/usePRStack";
 import { useSessionScmSummary, type SessionPRSummary } from "../hooks/useSessionScmSummary";
 import { formatTimeCompact } from "../lib/format-time";
-import { prBrowserUrl, prCanMerge, prChecksUrl, prHasNoChecks, prMergeQueueEntry, prMergeRoute, prReviewers, prSummaryBlockReason, sessionPRDisplaySummaries, type PRReviewer } from "../lib/pr-display";
+import { prBrowserUrl, prCanMerge, prCardPresentation, prChecksUrl, prHasNoChecks, prMergeQueueEntry, prMergeRoute, prReviewers, prSummaryBlockReason, sessionPRDisplaySummaries, type PRReviewer } from "../lib/pr-display";
 import { stackBlocker, stackLayersToLand } from "../lib/pr-stack";
 import type { PRTabSection } from "../lib/pr-tabs";
 import { cn } from "../lib/utils";
@@ -16,11 +16,13 @@ import type { WorkspaceSession } from "../types/workspace";
 import { GitHubIcon } from "./GitHubIcon";
 import { blockReasonLabel, PRActionButton, PRStateMenu, stackBlockReasonLabel } from "./PRActions";
 import { AppLink } from "./AppLink";
-import { checkTone, sortedChecks } from "./PRCardDetails";
+import type { FileOpenOptions } from "./FileContentPane";
+import { checkTone, PRChecksGroups, sortedChecks } from "./PRCardDetails";
 import { PRAvatar, PRComments, prCommentCount } from "./PRComments";
 import { PRDescriptionBody } from "./PRDescriptionBody";
 import { prStateIcon } from "./PRPills";
 import { PRStackSection, usePRStackSection } from "./PRStack";
+import { PRTabChanges } from "./PRTabChanges";
 import { ProductExternalLink } from "./ProductExternalLink";
 import { TabCloseButton, TerminalTabFrame } from "./TerminalTabFrame";
 import { Skeleton } from "./ui/skeleton";
@@ -66,8 +68,7 @@ export function PRTabChip({ active, hostId, onActivate, onClose, session, url }:
 	);
 }
 
-// Underlined tabs: the word carries the state, and the line sits on the strip's rule.
-const tabClass = "relative h-9 flex-none rounded-none border-0 px-0.5 py-0 text-control text-muted-foreground after:absolute after:inset-x-0 after:-bottom-px after:h-0.5 after:rounded-full focus-visible:ring-2 focus-visible:ring-ring/60 data-[state=active]:bg-transparent data-[state=active]:text-foreground data-[state=active]:after:bg-foreground dark:data-[state=active]:border-transparent dark:data-[state=active]:bg-transparent";
+const tabClass = "h-8 justify-start px-2.5 text-start text-control [&>span:last-child]:inline-flex [&>span:last-child]:items-center [&>span:last-child]:gap-1.5";
 
 // Marks are the PR card's glyphs: an outline in the state's colour, so the tab and
 // the card say a state the same way.
@@ -108,9 +109,9 @@ const failedChecks = (checks: SessionPRSummary["ci"]["checks"] = []) => checks.f
 /** A group of the side column: a quiet label, and its items under it (beside it when narrow). */
 function SideGroup({ children, label, note }: { children: React.ReactNode; label?: string; note?: { label: string; text: string } }) {
 	return (
-		<div className="flex min-w-0 items-start gap-x-3 gap-y-1.5 border-t border-border/60 px-3.5 py-2 first:border-t-0 @3xl:flex-col @3xl:px-0 @3xl:py-3 @3xl:first:pt-0">
+		<div className="flex min-w-0 flex-col items-start gap-1.5 rounded-(--radius-group) bg-(--group) px-3.5 py-2.5">
 			{label ? (
-				<h3 className="m-0 w-20 shrink-0 text-control leading-6 font-normal text-muted-foreground @3xl:w-auto">
+				<h3 className="m-0 text-control leading-6 font-medium text-muted-foreground">
 					{label}
 					{note ? <span aria-label={note.label} className="ml-1.5 tabular-nums text-passive" role="img" title={note.label}>{note.text}</span> : null}
 				</h3>
@@ -133,7 +134,7 @@ const SideLoading = () => <Skeleton aria-hidden="true" className="my-1 h-4 w-32 
  * column of a wide tab, and a stacked block under the title of a narrow one
  * (with the inspector open beside it).
  */
-function PRTabSide({ detailsFailed, hostId, pr, session }: { detailsFailed: boolean; hostId?: string; pr: SessionPRSummary; session: WorkspaceSession }) {
+function PRTabSide({ detailsFailed, hostId, onShowChecks, pr, session }: { detailsFailed: boolean; hostId?: string; onShowChecks: () => void; pr: SessionPRSummary; session: WorkspaceSession }) {
 	const { t } = useTranslation();
 	const stack = usePRStack(pr, hostId, !session.cloud).data;
 	const stackSection = usePRStackSection(pr, session, stack);
@@ -167,7 +168,7 @@ function PRTabSide({ detailsFailed, hostId, pr, session }: { detailsFailed: bool
 		</SideGroup>
 	) : null;
 	return (
-		<aside aria-label={t("pr.tab.status")} className="mb-3 flex min-w-0 flex-col rounded-xl border border-border/60 @3xl:absolute @3xl:top-6 @3xl:right-6 @3xl:mb-0 @3xl:w-[220px] @3xl:rounded-none @3xl:border-0" data-testid="pr-tab-side">
+		<aside aria-label={t("pr.tab.status")} className="mb-5 flex min-w-0 flex-col gap-2 @3xl:absolute @3xl:top-6 @3xl:right-6 @3xl:mb-0 @3xl:w-[220px]" data-testid="pr-tab-side">
 			{stack?.stack ? stackGroup : null}
 			<SideGroup label={t("pr.tab.reviewers")}>
 				{reviewers.length > 0 ? (
@@ -206,12 +207,17 @@ function PRTabSide({ detailsFailed, hostId, pr, session }: { detailsFailed: bool
 						) : null}
 					</ul>
 				) : loaded ? <SideEmpty>{t("pr.tab.noChecks")}</SideEmpty> : detailsFailed ? <SideEmpty>{t("pr.description.unavailable")}</SideEmpty> : <SideLoading />}
+				{checks.length > 0 ? (
+					<button className="inline-flex items-center gap-1 rounded-sm text-control text-link hover:underline focus-visible:outline-2 focus-visible:outline-ring" onClick={onShowChecks} type="button">
+						{t("pr.tab.checks")} <ArrowRight aria-hidden="true" className="size-icon-2xs" />
+					</button>
+				) : null}
 			</SideGroup>
 			{merge ? (
 				<SideGroup>
-					<span className={sideRowClass}>
+					<span className={cn(sideRowClass, "items-start leading-snug [&>svg]:mt-0.5")}>
 						{merge.state || merge.icon ? <SideMark className={merge.className} icon={merge.icon} state={merge.state} /> : <CircleAlert aria-hidden="true" className={cn(markClass, "text-warning")} />}
-						<span className="min-w-0 truncate" title={merge.label}>{merge.label}</span>
+						<span className="min-w-0 [overflow-wrap:anywhere]">{merge.label}</span>
 					</span>
 				</SideGroup>
 			) : null}
@@ -239,16 +245,16 @@ function PRAuthor({ pr }: { pr: SessionPRSummary }) {
 
 /**
  * A PR in its own tab, beside the chat: its state (changed from the pill), title
- * and who opened it on top, then its description and its conversation as two
- * tabs, the things the sidebar's card only previews, with its reviewers, checks,
- * stack and merge state in a column beside them. Both tabs stay mounted so a
+ * and who opened it on top, with its reviewers, checks, stack and merge state
+ * beside the detailed sections. The conversation stays mounted so a
  * half-written comment survives a look at the description. Merge is here so the
  * tab works with the sidebar closed; labels and the branch's work stay on the card.
  */
-export function PRTabPane({ active = true, hostId, onViewInDiff, request, session, url }: {
+export function PRTabPane({ active = true, hostId, onOpenChange, onViewInDiff, request, session, url }: {
 	/** Whether this PR is the tab on screen; others stay mounted behind it. */
 	active?: boolean;
 	hostId?: string;
+	onOpenChange?: (path: string, options: FileOpenOptions) => void;
 	/** Opens a file's diff at a line, for a review thread's "View in diff". */
 	onViewInDiff?: (target: { line?: number; path: string }) => void;
 	/** The part the card asked to show; a new key asks again. */
@@ -313,18 +319,22 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 		);
 	}
 	const comments = prCommentCount(pr);
+	const checks = pr.ci.checks ?? [];
+	const checksStatus = prCardPresentation(pr).readinessRows?.find((row) => row.key === "ci");
+	const checksUrl = prChecksUrl(pr);
+	const providerLabel = t(pr.provider === "gitlab" ? "inspector.review.openOnGitLab" : "pr.comments.openOnProvider");
 
 	return (
 		<section aria-label={t("pr.tab.label", { number: pr.number })} className="@container h-full min-h-0 bg-background" data-telemetry-surface="pr_tab" data-testid="pr-tab-pane">
-			<div className="h-full overflow-y-auto" ref={scrollerRef}>
-				<Tabs className="relative mx-auto w-full max-w-[1080px] min-w-0 px-6 @3xl:pr-[calc(1.5rem+252px)]" onValueChange={show} value={section}>
-					<header className="flex min-w-0 flex-col gap-2.5 pt-6 pb-3">
+			<div className="board-scrollbar h-full overflow-y-auto" ref={scrollerRef}>
+				<Tabs className="relative mx-auto w-full max-w-[1080px] min-w-0 px-4 @lg:px-6 @3xl:pr-[calc(1.5rem+240px)]" onValueChange={show} value={section}>
+					<header className="flex min-w-0 flex-col gap-2.5 pt-6 pb-4">
 						<div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
 							<PRStateMenu hostId={hostId} pr={pr} sessionId={session.id} />
 							<span className="min-w-0 truncate text-control text-muted-foreground">{pr.repo.split("/").pop()} #{pr.number}</span>
-							<ProductExternalLink ariaLabel={t("pr.comments.openOnProvider")} className="ml-auto inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full bg-muted px-2.5 text-control font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60" href={prBrowserUrl(pr)}>
+							<ProductExternalLink ariaLabel={providerLabel} className="ml-auto inline-flex h-8 shrink-0 items-center gap-1.5 rounded-(--radius-control) bg-(--group) px-2.5 text-control font-medium text-muted-foreground transition-colors hover:bg-flyout-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60" href={prBrowserUrl(pr)}>
 								{pr.provider === "github" ? <GitHubIcon className="size-icon-sm" /> : <ArrowUpRight aria-hidden="true" className="size-icon-sm" />}
-								<span className="hidden @md:inline">{t("pr.comments.openOnProvider")}</span>
+								<span className="hidden @md:inline">{providerLabel}</span>
 							</ProductExternalLink>
 						</div>
 						<div className="flex min-w-0 flex-col items-start gap-2.5 @xl:flex-row @xl:gap-4">
@@ -347,18 +357,18 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 							) : null}
 						</div>
 					</header>
-					<PRTabSide detailsFailed={detailsFailed} hostId={hostId} pr={pr} session={session} />
-					<div className="sticky top-0 z-10 border-b border-border bg-background" ref={stripRef}>
-						<TabsList aria-label={t("pr.tab.label", { number: pr.number })} className="flex h-auto w-full justify-start gap-5 rounded-none bg-transparent p-0">
-							<TabsTrigger className={tabClass} value="summary">
-								<FileText aria-hidden="true" className="size-icon-sm" />
-								{t("pr.tab.summary")}
-							</TabsTrigger>
+					<div className="sticky top-0 z-10 bg-background py-1" ref={stripRef}>
+						<TabsList aria-label={t("pr.tab.label", { number: pr.number })} className="grid h-auto w-fit grid-cols-2 gap-1 @lg:flex">
+							<TabsTrigger className={tabClass} value="summary">{t("pr.tab.summary")}</TabsTrigger>
 							<TabsTrigger className={tabClass} value="comments">
-								<MessageSquare aria-hidden="true" className="size-icon-sm" />
 								{t("pr.tab.comments")}
-								{comments > 0 ? <span className="rounded-full bg-muted px-1.5 text-micro font-medium tabular-nums text-muted-foreground">{comments}</span> : null}
+								{comments > 0 ? <span className="text-micro tabular-nums text-muted-foreground">{comments}</span> : null}
 							</TabsTrigger>
+							<TabsTrigger className={tabClass} value="changes">
+								{t("files.reviewChanges")}
+								{pr.changedFiles > 0 ? <span className="text-micro tabular-nums text-muted-foreground">{pr.changedFiles}</span> : null}
+							</TabsTrigger>
+							<TabsTrigger className={tabClass} value="checks">{t("pr.tab.checks")}</TabsTrigger>
 						</TabsList>
 					</div>
 					<div className="min-w-0 py-5" ref={bodyRef}>
@@ -368,7 +378,28 @@ export function PRTabPane({ active = true, hostId, onViewInDiff, request, sessio
 						<TabsContent className="min-w-0 data-[state=inactive]:hidden" forceMount value="comments">
 							<PRComments detailsFailed={detailsFailed} hostId={hostId} onViewInDiff={onViewInDiff} pr={pr} session={session} />
 						</TabsContent>
+						<TabsContent className="min-w-0" value="changes">
+							{section === "changes" ? <PRTabChanges hostId={hostId} onOpenChange={onOpenChange} pr={pr} sessionId={session.id} /> : null}
+						</TabsContent>
+						<TabsContent className="min-w-0" value="checks">
+							{section === "checks" && (checks.length > 0 ? (
+								<div className="rounded-(--radius-group) bg-(--group) p-4">
+									<PRChecksGroups pr={pr} />
+								</div>
+							) : (
+								<div className="flex flex-wrap items-center gap-3 rounded-(--radius-group) bg-(--group) p-4">
+									<p className="m-0 flex-1 text-sm text-muted-foreground">
+										{checksStatus?.tone !== "passive" && checksStatus?.label
+											? checksStatus.label
+											: detailsFailed ? t("pr.description.unavailable")
+												: !pr.detailsObservedAt ? t("pr.description.pending") : t("pr.tab.noChecks")}
+									</p>
+									{checksUrl ? <ProductExternalLink className="text-sm text-link hover:underline" href={checksUrl}>{t("pr.comments.openOnProvider")}</ProductExternalLink> : null}
+								</div>
+							))}
+						</TabsContent>
 					</div>
+					<PRTabSide detailsFailed={detailsFailed} hostId={hostId} onShowChecks={() => show("checks")} pr={pr} session={session} />
 				</Tabs>
 			</div>
 		</section>

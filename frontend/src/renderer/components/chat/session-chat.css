@@ -1,0 +1,137 @@
+.session-chat-surface {
+	--session-chat-gutter: clamp(0.875rem, 3cqi, 1.5rem);
+	container: session-chat / inline-size;
+}
+
+.session-chat-surface :is(.chat-scroll-viewport, .cursor-chat-composer-dock) {
+	padding-inline: var(--session-chat-gutter);
+}
+
+.session-chat-surface [data-chat-column="messages"] .cursor-chat-human-message {
+	max-inline-size: min(88%, 35rem);
+	border-radius: var(--radius-row);
+}
+
+.session-chat-surface [data-chat-column="messages"] .cursor-chat-human-message:not([data-queued]) {
+	background: var(--piece);
+	border-color: transparent;
+}
+
+.session-chat-surface [data-chat-column="composer"] .session-chat-composer {
+	--composer-bg: var(--group);
+	--composer-bg-solid: var(--group);
+	border-radius: var(--radius-panel);
+}
+
+.session-chat-surface .session-chat-composer-toolbar {
+	--chat-control-rest: color-mix(in oklab, var(--foreground) 7%, transparent);
+	--chat-control-active: color-mix(in oklab, var(--foreground) 13%, transparent);
+	column-gap: 0.75rem;
+	row-gap: 0.375rem;
+}
+
+.session-chat-surface .session-chat-composer-toolbar > [role="group"]:first-child,
+.session-chat-surface .chat-turn-model-controls {
+	gap: 0.375rem;
+}
+
+.session-chat-surface .session-chat-composer-toolbar :is([data-composer-attachment], [data-shortcut-target="model-picker"], [data-context-meter]) {
+	min-block-size: 2rem;
+	border-radius: var(--radius-control);
+	background-color: var(--chat-control-rest);
+}
+
+.session-chat-surface .chat-turn-policy-controls > button {
+	min-block-size: 2rem;
+	border-radius: var(--radius-control);
+	background-color: var(--chat-control-rest);
+}
+
+.session-chat-surface .session-chat-composer-toolbar :is([data-composer-attachment], [data-shortcut-target="model-picker"], [data-context-meter], .chat-turn-policy-controls > button):not(:disabled):is(:hover, :focus-visible, [data-state="open"]) {
+	background-color: var(--chat-control-active);
+}
+
+.session-chat-surface .session-chat-composer-toolbar :is([data-composer-attachment], [data-context-meter]) {
+	min-inline-size: 2rem;
+}
+
+.session-chat-surface [data-shortcut-target="model-picker"] {
+	min-inline-size: 0;
+}
+
+.session-chat-surface .session-chat-composer-toolbar [data-context-meter] {
+	margin-inline-start: 0.125rem;
+}
+
+.session-chat-composer-toolbar > [role="group"] {
+	min-height: 2rem;
+}
+
+.session-chat-send-controls {
+	margin-inline-start: auto;
+	gap: 0.25rem;
+}
+
+.session-chat-prompts {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0.375rem;
+	padding-block-end: 1rem;
+}
+
+.session-chat-surface .welcome-prompt-suggestion {
+	background: var(--group);
+	color: var(--foreground);
+}
+
+.session-chat-surface .welcome-prompt-suggestion:not(:disabled):is(:hover, :focus-visible) {
+	background: var(--list-row-active);
+}
+
+.welcome-prompt-icon,
+.welcome-prompt-arrow {
+	color: var(--muted-foreground);
+}
+
+.welcome-prompt-arrow {
+	transition: translate 150ms ease-out, color 150ms ease-out;
+}
+
+.welcome-prompt-suggestion:not(:disabled):is(:hover, :focus-visible) .welcome-prompt-arrow {
+	translate: 2px;
+	color: var(--foreground);
+}
+
+.welcome-prompt-suggestion:dir(rtl):not(:disabled):is(:hover, :focus-visible) .welcome-prompt-arrow {
+	translate: -2px;
+}
+
+.session-chat-surface :is(.session-chat-prompts, .session-chat-composer-toolbar) :is(button, [tabindex="0"]):focus-visible {
+	outline: 2px solid var(--ring) !important;
+	outline-offset: -2px;
+}
+
+@container session-chat (max-width: 26rem) {
+	.session-chat-composer-toolbar {
+		flex-wrap: wrap;
+	}
+
+	.session-chat-composer-toolbar > [role="group"]:first-child {
+		flex-basis: max-content;
+	}
+
+	.session-chat-surface .session-chat-composer-toolbar .chat-turn-policy-controls {
+		flex-shrink: 1;
+	}
+
+	.session-chat-surface [data-chat-column="messages"] .cursor-chat-human-message {
+		max-inline-size: 94%;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.session-chat-surface .welcome-prompt-arrow {
+		translate: none !important;
+		transition: none;
+	}
+}

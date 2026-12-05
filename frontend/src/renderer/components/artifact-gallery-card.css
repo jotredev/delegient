@@ -1,0 +1,40 @@
+.artifact-card {
+	--illustrated-card-light-surface: var(--group);
+}
+
+.artifact-card__compact {
+	padding: var(--space-2);
+}
+
+.artifact-card__compact .illustrated-card-stage {
+	min-height: 0;
+}
+
+.artifact-gallery-tile__stage {
+	display: flex;
+	min-height: 7rem;
+	flex-direction: column;
+	justify-content: center;
+	gap: var(--space-2);
+}
+
+.artifact-gallery-tile__stage .folder-illustration {
+	margin-block-start: var(--space-2);
+}
+
+.artifact-gallery-tile__stage .folder-illustration-document {
+	transform: translateY(-0.5rem);
+}
+
+.artifact-gallery-tile__format {
+	color: var(--muted-foreground);
+	font-size: var(--font-size-caption);
+	font-weight: 500;
+	line-height: 1.2;
+}
+
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	.artifact-gallery-tile[data-preview-motion="active"] .folder-illustration-document {
+		transform: translateY(-0.875rem) rotate(-7deg);
+	}
+}

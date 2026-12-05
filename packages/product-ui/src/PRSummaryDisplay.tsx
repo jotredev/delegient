@@ -705,7 +705,12 @@ const stripToneClass: Record<PRStripTone, string> = {
 	warning: "bg-warning",
 	error: "bg-error",
 };
-const stripNoteClass = { error: "text-error", warning: "text-warning", neutral: "text-muted-foreground" } as const;
+const stripNoteClass = {
+	error: "text-error",
+	warning: "text-warning",
+	success: "text-success",
+	neutral: "text-muted-foreground",
+} as const;
 
 /** A strip cell's bar: a static segment per share, or an empty hatched track when there is nothing to count. */
 function StripBar({ cell }: { cell: PRStripCell }) {
@@ -729,9 +734,8 @@ function StripBar({ cell }: { cell: PRStripCell }) {
 /**
  * The merge readiness as GitHub's merge box draws it: a cell each for Checks,
  * Comments (when the PR has any) and Approvals (when the repo requires them),
- * each a title, a note for what still needs a look, and a bar. A cell opens its
- * details under the whole strip, flush with it. A conflict, which no cell
- * covers, gets its own line above.
+ * each a title, a status and a bar. A cell opens its available details below
+ * the strip or links to the provider. Conflicts get their own row above.
  */
 function ReadinessStrip({
 	action,
@@ -739,7 +743,7 @@ function ReadinessStrip({
 	className,
 	details,
 	explained,
-	externalLink,
+	externalLink: ExternalLink,
 	readiness,
 	reviewDetailsAction,
 	rows,
@@ -772,50 +776,52 @@ function ReadinessStrip({
 			</div>
 		);
 	};
-	const narrow = cells.length >= 3;
 	const openCell = cells.find((cell) => cell.key === open);
 	const openPanel = openCell ? panel(openCell) : null;
+	const tileClass = "flex h-full min-w-0 flex-col items-stretch gap-1 rounded-(--radius-control) bg-(--group) p-2.5 text-start";
+	const interactiveTileClass = "transition-colors hover:bg-flyout-accent focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none";
 	return (
-		<div className={cn("min-w-0 border-t border-border pt-2", className)} data-testid="pr-readiness-strip">
+		<div className={cn("min-w-0", className)} data-testid="pr-readiness-strip">
 			{conflict ? (
-				<div className="mb-2 min-w-0">
-					<StatusRow details={details?.merge} externalLink={externalLink} status={conflict} />
+				<div className="mb-2 min-w-0 rounded-(--radius-control) bg-error/10 px-2.5 py-2">
+					<StatusRow details={details?.merge} externalLink={ExternalLink} status={conflict} />
 				</div>
 			) : verdict ? (
-				<p className={cn("m-0 mb-2 text-xs font-medium leading-4", toneClass[verdict.tone])}>{verdict.label}</p>
+				<p className={cn("m-0 mb-2 rounded-(--radius-control) bg-(--group) px-2.5 py-2 text-xs font-medium leading-4", toneClass[verdict.tone])}>{verdict.label}</p>
 			) : null}
-			<div className="grid min-w-0 gap-3" style={{ gridTemplateColumns: `repeat(${cells.length}, minmax(0, 1fr))` }}>
+			<div className="flex min-w-0 flex-wrap gap-2">
 				{cells.map((cell) => {
 					const opens = panel(cell) !== null;
-					// Three cells leave little room, so the note shortens but stays beside the title, as on GitHub.
-					const noteText = narrow ? cell.shortNote ?? cell.note : cell.note;
-					const note = noteText ? <span className={cn("min-w-0 truncate text-micro tabular-nums", stripNoteClass[cell.noteTone ?? "neutral"])} data-note="">{noteText}</span> : null;
-					const head = (
+					const href = opens ? undefined : cell.href;
+					const content = (
 						<>
-							<span className="flex min-w-0 items-baseline gap-1.5 text-xs leading-4">
-								<span className="shrink-0 font-medium text-foreground">{cell.title}</span>
-								{note}
-								{/* Three cells need the room for the note; the whole cell still opens on a click. */}
-								{opens && !narrow ? <ChevronIcon aria-hidden="true" className="ml-auto size-icon-2xs shrink-0 self-center text-muted-foreground" direction={open === cell.key ? "up" : "down"} /> : null}
+							<span className="flex min-w-0 items-center justify-between gap-1.5 text-xs font-medium leading-4 text-foreground">
+								<span className="min-w-0 [overflow-wrap:anywhere]">{cell.title}</span>
+								{opens ? <ChevronIcon aria-hidden="true" className="size-icon-2xs shrink-0 text-muted-foreground" direction={open === cell.key ? "up" : "down"} /> : href ? (
+									<ArrowUpRightIcon className="size-icon-2xs shrink-0 text-muted-foreground" />
+								) : null}
 							</span>
-							<span className="sr-only">, {cell.summary}</span>
-							<StripBar cell={cell} />
+							{cell.note ? <span aria-hidden={cell.summary ? true : undefined} className={cn("min-w-0 text-caption leading-snug tabular-nums [overflow-wrap:anywhere]", stripNoteClass[cell.noteTone ?? "neutral"])} data-note="">{cell.note}</span> : null}
+							{cell.summary ? <span className="sr-only">, {cell.summary}</span> : null}
+							<span className="mt-auto"><StripBar cell={cell} /></span>
 						</>
 					);
-					return opens ? (
-						<button
-							aria-controls={open === cell.key ? regionId : undefined}
-							aria-expanded={open === cell.key}
-							className="flex min-w-0 flex-col rounded-sm text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/60"
-							data-cell={cell.key}
-							key={cell.key}
-							onClick={() => setOpen((value) => (value === cell.key ? null : cell.key))}
-							type="button"
-						>
-							{head}
-						</button>
-					) : (
-						<div className="flex min-w-0 flex-col" data-cell={cell.key} key={cell.key}>{head}</div>
+					return (
+						<div className="min-w-0 flex-[1_1_7.5rem]" data-cell={cell.key} key={cell.key}>
+							{opens ? (
+								<button
+									aria-controls={open === cell.key ? regionId : undefined}
+									aria-expanded={open === cell.key}
+									className={cn(tileClass, interactiveTileClass, "w-full aria-expanded:bg-flyout-accent")}
+									onClick={() => setOpen((value) => (value === cell.key ? null : cell.key))}
+									type="button"
+								>
+									{content}
+								</button>
+							) : href ? (
+								<ExternalLink className={cn(tileClass, interactiveTileClass)} href={href}>{content}</ExternalLink>
+							) : <div className={tileClass}>{content}</div>}
+						</div>
 					);
 				})}
 			</div>
@@ -830,7 +836,7 @@ function ReadinessStrip({
 						key={open}
 						transition={reduceMotion ? { duration: 0 } : { duration: 0.2, ease: [0.4, 0, 0.2, 1] }}
 					>
-						<div className="min-w-0 pt-2.5" data-testid="pr-strip-panel">{openPanel}</div>
+						<div className="mt-2 min-w-0 rounded-(--radius-control) bg-(--group) p-2.5" data-testid="pr-strip-panel">{openPanel}</div>
 					</motion.div>
 				) : null}
 			</AnimatePresence>

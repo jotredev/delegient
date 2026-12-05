@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DEFAULT_THEME_STYLE } from "./theme-palettes";
 import {
 	applyDocumentTheme,
 	applyDocumentThemeStyle,
 	isThemeStylePreviewActive,
-	onThemeStylePreviewEnd,
 	previewDocumentThemeStyle,
 	readStoredThemePreference,
 	readStoredThemeStyle,
@@ -55,7 +55,7 @@ describe("runThemeTransition", () => {
 
 		expect(startViewTransition).toHaveBeenCalledOnce();
 		expect(update).toHaveBeenCalledOnce();
-		expect(document.documentElement.dataset.styleTheme).toBe("github");
+		expect(document.documentElement.dataset.styleTheme).toBeUndefined();
 		expect(document.documentElement.dataset.themeTransition).toBe("active");
 	});
 
@@ -111,108 +111,37 @@ describe("runThemeTransition", () => {
 	});
 });
 
-describe("applyDocumentThemeStyle", () => {
-	afterEach(() => {
-		delete document.documentElement.dataset.styleTheme;
-	});
-
-	it("clears data-style-theme for orchestrate", () => {
-		document.documentElement.dataset.styleTheme = "nord";
-		applyDocumentThemeStyle("orchestrate");
-		expect(document.documentElement.dataset.styleTheme).toBeUndefined();
-	});
-});
-
-describe("themes stored before the palette catalog", () => {
-	// Ids and storage key shipped before the 20-theme catalog; renaming any of
-	// them would silently reset existing users to Orchestrate.
-	const legacyIds = [
-		"orchestrate",
-		"github",
-		"catppuccin",
-		"dracula",
-		"tokyo-night",
-		"rose-pine",
-		"nord",
-		"gruvbox",
-		"solarized",
-	] as const;
-
+describe("a single Delegient color theme", () => {
 	afterEach(() => {
 		window.localStorage.clear();
 		delete document.documentElement.dataset.styleTheme;
 	});
 
-	it.each(legacyIds)("keeps a stored %s theme and styles it", (id) => {
-		window.localStorage.setItem("ao.theme-style", id);
-		expect(readStoredThemeStyle()).toBe(id);
+	it("ignores a stored color style and uses Delegient", () => {
+		window.localStorage.setItem("ao.theme-style", "dracula");
+		expect(readStoredThemeStyle()).toBe(DEFAULT_THEME_STYLE);
+	});
 
-		applyDocumentThemeStyle(readStoredThemeStyle());
-		if (id === "orchestrate") {
-			expect(document.documentElement.dataset.styleTheme).toBeUndefined();
-		} else {
-			expect(document.documentElement.dataset.styleTheme).toBe(id);
-			expect(document.getElementById("ao-theme-catalog")?.textContent).toContain(`:root[data-style-theme="${id}"] {`);
-		}
+	it("never sets data-style-theme", () => {
+		document.documentElement.dataset.styleTheme = "nord";
+		applyDocumentThemeStyle("dracula");
+		expect(document.documentElement.dataset.styleTheme).toBeUndefined();
+	});
+
+	it("does not preview other styles", () => {
+		previewDocumentThemeStyle("nord", "orchestrate");
+		expect(document.documentElement.dataset.styleTheme).toBeUndefined();
+		expect(document.documentElement.dataset.themeTransition).toBeUndefined();
+		expect(isThemeStylePreviewActive()).toBe(false);
+		previewDocumentThemeStyle(null, "orchestrate");
+	});
+
+	it("keeps the theme preference default at system", () => {
+		expect(readStoredThemePreference()).toBe("system");
 	});
 
 	it("keeps a stored light/dark preference", () => {
 		window.localStorage.setItem("ao.theme", "light");
 		expect(readStoredThemePreference()).toBe("light");
-	});
-});
-
-describe("previewDocumentThemeStyle", () => {
-	const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-
-	afterEach(() => {
-		Reflect.deleteProperty(document, "startViewTransition");
-		delete document.documentElement.dataset.styleTheme;
-		delete document.documentElement.dataset.themeTransition;
-	});
-
-	it("swaps the theme synchronously without a View Transition and restores the saved one", async () => {
-		const startViewTransition = vi.fn();
-		Object.defineProperty(document, "startViewTransition", {
-			configurable: true,
-			writable: true,
-			value: startViewTransition,
-		});
-
-		previewDocumentThemeStyle("nord", "github");
-		expect(document.documentElement.dataset.styleTheme).toBe("nord");
-		expect(document.documentElement.dataset.themeTransition).toBe("active");
-
-		previewDocumentThemeStyle("dracula", "github");
-		expect(document.documentElement.dataset.styleTheme).toBe("dracula");
-
-		previewDocumentThemeStyle(null, "github");
-		expect(document.documentElement.dataset.styleTheme).toBe("github");
-		expect(document.documentElement.dataset.themeTransition).toBe("active");
-		await nextFrame();
-		await nextFrame();
-		expect(document.documentElement.dataset.themeTransition).toBeUndefined();
-		expect(startViewTransition).not.toHaveBeenCalled();
-	});
-
-	it("leaves the document alone when no preview is active", () => {
-		document.documentElement.dataset.styleTheme = "nord";
-		previewDocumentThemeStyle(null, "github");
-		expect(document.documentElement.dataset.styleTheme).toBe("nord");
-	});
-
-	it("calls preview-end listeners once, after the saved theme is back", () => {
-		previewDocumentThemeStyle("nord", "github");
-		expect(isThemeStylePreviewActive()).toBe(true);
-		const seen: (string | undefined)[] = [];
-		onThemeStylePreviewEnd(() => seen.push(document.documentElement.dataset.styleTheme));
-
-		previewDocumentThemeStyle(null, "github");
-		expect(isThemeStylePreviewActive()).toBe(false);
-		expect(seen).toEqual(["github"]);
-
-		previewDocumentThemeStyle("dracula", "github");
-		previewDocumentThemeStyle(null, "github");
-		expect(seen).toEqual(["github"]);
 	});
 });

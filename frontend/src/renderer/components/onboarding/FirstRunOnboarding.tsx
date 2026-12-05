@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Archive, ArrowLeft, ChevronRight, CircleDot, Cloud, Code2, Eye, ListChecks, LoaderCircle, MessageSquare, Monitor, RefreshCw, Smartphone, type AppIcon } from "@/components/app-icons";
+import { Archive, ArrowLeft, Check, ChevronRight, CircleDot, Cloud, Code2, Eye, ListChecks, LoaderCircle, MessageSquare, Monitor, RefreshCw, Smartphone, type AppIcon } from "@/components/app-icons";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import {
 	createContext,
@@ -88,6 +88,7 @@ import { landAfterSetup } from "./FirstTaskFunnel";
 import { agentRowState, closeLoginWorkflow, InstallDocsLink, InstallProblem, InstallProgress, useAgentInstalls, useGhInstall, useLoginLifetime, useOnboardingLogin, useVerifyWhileSigningIn, verifyAgentSignIn, type AgentRowState } from "./ToolInstalls";
 import { PreviewStage, type PreviewCard, type ScenePage } from "./OnboardingPreviews";
 import { SchematicPhoneScreen, SchematicScene, type SceneFocus } from "./OnboardingSchematic";
+import "./first-run-onboarding.css";
 
 // Four pages: what Orchestrator is (with its three-part story playing in the
 // preview), the optional account, the tools a worker needs (GitHub CLI and a
@@ -133,7 +134,7 @@ const STORY_POINTS = ORCH_POINTS.length;
 /** The part where pull requests go through CI and code review on GitHub. */
 const CI_POINT = 2;
 /** How far the welcome's other steps recede while one plays. */
-const INACTIVE_POINT_OPACITY = 0.35;
+const INACTIVE_POINT_OPACITY = 0.74;
 /** The welcome's steps come up and recede on this curve. */
 const CAPTION_EASE = [0.23, 1, 0.32, 1] as const;
 /** How long each part of the story holds before the next plays. */
@@ -485,7 +486,7 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 
 	return (
 		// Back on every page but the welcome, which has nothing before it.
-		<BackContext.Provider value={step === "welcome" ? undefined : goBack}>
+		<StepNavigationContext.Provider value={{ index, steps, onBack: step === "welcome" ? undefined : goBack }}>
 		{/* A modal: Tab and Shift+Tab stay inside it (the shell behind is inert,
 		    see _shell.tsx), except while Settings has it step aside. */}
 		<FocusScope asChild loop trapped={!settingsAside}>
@@ -504,7 +505,7 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 			    mounted with one app window whose parts animate from step to step
 			    (OnboardingScene), so nothing in it is ever swapped out whole. */}
 			<div ref={rowRef} className="relative flex min-h-0 flex-1 flex-row-reverse overflow-hidden">
-				<div className="relative z-10 min-h-0 shrink-0" style={{ width: wide ? COPY_WIDTH : "100%" }}>
+				<div className="first-run-copy-column relative z-10 min-h-0 shrink-0" style={{ width: wide ? COPY_WIDTH : "100%" }}>
 					<AnimatePresence initial={false}>
 						<motion.div
 							key={step}
@@ -516,7 +517,7 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 							exit={{ opacity: 0, transition: { duration: 0 } }}
 							transition={FADE}
 						>
-							{step === "welcome" ? <WelcomeStep point={point} onNext={() => goNext()} /> : null}
+							{step === "welcome" ? <WelcomeStep point={wide && !reduceMotion ? point : undefined} onNext={() => goNext()} /> : null}
 							{step === "signin" ? <SignInStep onNext={() => goNext()} onSkip={() => goNext({ skipped: true })} /> : null}
 							{step === "tools" ? (
 								<ToolsStep
@@ -544,33 +545,32 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 					</div>
 				) : null}
 			</div>
-			{/* Progress floats over the bottom of the drawing; the actions sit under each step's copy. */}
-			<div className="pointer-events-none absolute inset-x-0 bottom-0 z-20 flex h-14 items-center pl-12">
-				<Progress index={index} steps={steps} />
-			</div>
 		</div>
 		</FocusScope>
-		</BackContext.Provider>
+		</StepNavigationContext.Provider>
 	);
 }
 
-/** Quiet progress: one short segment per page and "Step 2 of 7". */
-function Progress({ index, steps }: { index: number; steps: readonly Step[] }) {
+const StepNavigationContext = createContext<{ index: number; steps: readonly Step[]; onBack?: () => void }>({ index: 0, steps: STEPS });
+
+/** One segment per setup page, with the current page spelled out. */
+function Progress() {
 	const { t } = useTranslation();
+	const { index, steps } = useContext(StepNavigationContext);
 	return (
-		<div className="flex items-center gap-3">
+		<div className="first-run-progress flex items-center justify-between gap-3">
+			<span>{t("firstRun.stepOf", { current: index + 1, total: steps.length })}</span>
 			<div aria-hidden="true" className="flex items-center gap-1">
 				{steps.map((step, i) => (
 					<span
 						key={step}
 						className={cn(
-							"h-1 w-6 rounded-full transition-colors duration-normal",
-							i <= index ? "bg-foreground" : "bg-muted",
+							"h-1 w-5 rounded-full transition-colors duration-normal motion-reduce:transition-none",
+							i === index ? "bg-foreground" : i < index ? "bg-foreground/35" : "bg-border",
 						)}
 					/>
 				))}
 			</div>
-			<span className="sr-only">{t("firstRun.stepOf", { current: index + 1, total: steps.length })}</span>
 		</div>
 	);
 }
@@ -584,18 +584,15 @@ function StepAction({ children }: { children: ReactNode }) {
 	return createPortal(children, slot);
 }
 
-/** Back, owned by the flow but drawn in each step's action row. */
-const BackContext = createContext<(() => void) | undefined>(undefined);
-
 /** The step's actions, one row just under its content, in the shared Button
  * sizes: Back at the start, the step's own at the end (a way past the step,
  * then its primary last). On a step taller than the window they stay put
  * below the content, which scrolls and fades out above them (StepSplit). */
 function StepActions({ setSlot }: { setSlot: (slot: HTMLDivElement | null) => void }) {
 	const { t } = useTranslation();
-	const onBack = useContext(BackContext);
+	const { onBack } = useContext(StepNavigationContext);
 	return (
-		<div className="flex shrink-0 items-center gap-2 pb-14 pt-4" data-testid="first-run-actions">
+		<div className="first-run-actions flex shrink-0 flex-wrap items-center gap-2" data-testid="first-run-actions">
 			{onBack ? (
 				<Button type="button" variant="quiet" className="-ms-2" onClick={onBack}>
 					<ArrowLeft aria-hidden="true" />
@@ -622,33 +619,23 @@ function NextButton({ busy = false, children, ...props }: Omit<ButtonProps, "var
  * persistent scene (OnboardingScene), driven by the step. */
 function StepSplit({
 	title,
-	titleHidden = false,
 	body,
 	children,
 }: {
 	title: string;
-	/** Kept for assistive tech only: the step's content says it on its own. */
-	titleHidden?: boolean;
 	body?: ReactNode;
 	children?: ReactNode;
 }) {
 	const [actionSlot, setActionSlot] = useState<HTMLDivElement | null>(null);
 	return (
-		// The copy and its actions sit centred in the column's height, a little
-		// below the middle (more padding on top than under it). my-auto rather
-		// than justify-center so a tall step still scrolls from its top.
-		// A step taller than the window scrolls its content only, never the
-		// actions: the content fades out above them along a mask rather than
-		// hiding behind a painted bar, since the page is see-through in a
-		// translucent window (FADE_FOOT). The side padding keeps focus rings and
-		// row edges clear of the scroller's clip.
-		<div className="flex min-h-0 w-full flex-col overflow-hidden bg-background pl-12 pr-10 pt-[max(6rem,16vh)]">
-			<div className="my-auto flex min-h-0 w-full max-w-md flex-col">
-				<div className={cn("-mx-1 flex min-h-0 flex-col overflow-y-auto px-1", FADE_FOOT)}>
-					<h1 className={titleHidden ? "sr-only" : "text-balance text-heading-lg font-semibold leading-tight tracking-tight text-foreground"}>{title}</h1>
-					{body ? <p className="max-w-sm pt-3 text-pretty text-sm leading-relaxed text-muted-foreground">{body}</p> : null}
+		<div className="first-run-step">
+			<div className="first-run-step-panel">
+				<Progress />
+				<div className="first-run-step-scroll">
+					<h1 className="first-run-step-title">{title}</h1>
+					{body ? <p className="first-run-step-description">{body}</p> : null}
 					<ActionSlotContext.Provider value={actionSlot}>
-						{children ? <div className={cn("flex flex-col gap-4", !titleHidden && "pt-6")}>{children}</div> : null}
+						{children ? <div className="flex flex-col gap-4 pt-5">{children}</div> : null}
 					</ActionSlotContext.Provider>
 				</div>
 				<StepActions setSlot={setActionSlot} />
@@ -656,11 +643,6 @@ function StepSplit({
 		</div>
 	);
 }
-
-/** A scroller's fading foot: the bottom padding is the fade's height, so the
- * last row clears it once scrolled to the end, and a short list's fade covers
- * only that padding. */
-const FADE_FOOT = "pb-10 [mask-image:linear-gradient(to_bottom,black_calc(100%-2.5rem),transparent)]";
 
 function Waiting({ children }: { children: ReactNode }) {
 	return (
@@ -672,14 +654,14 @@ function Waiting({ children }: { children: ReactNode }) {
 }
 
 /** A group of rows on a step: a short title and what the group is for. */
-function RowGroup({ title, hint, action, children }: { title: string; hint: string; action?: ReactNode; children: ReactNode }) {
+function RowGroup({ title, hint, action, children }: { title: string; hint?: string; action?: ReactNode; children: ReactNode }) {
 	const id = useId();
 	return (
 		<section aria-labelledby={id} className="flex flex-col gap-2">
 			<div className="flex items-center gap-2 px-1">
 				<div className="flex min-w-0 flex-1 flex-col gap-0.5">
-					<h3 id={id} className="text-sm font-medium text-foreground">{title}</h3>
-					<p className="text-xs text-muted-foreground">{hint}</p>
+					<h2 id={id} className="text-sm font-medium text-foreground">{title}</h2>
+					{hint ? <p className="text-xs text-muted-foreground">{hint}</p> : null}
 				</div>
 				{action}
 			</div>
@@ -688,34 +670,30 @@ function RowGroup({ title, hint, action, children }: { title: string; hint: stri
 	);
 }
 
-/** Muted trailing state for a row that needs nothing ("Installed", "Signed in"). */
-function RowState({ children }: { children: ReactNode }) {
-	return <span className="text-xs text-muted-foreground">{children}</span>;
-}
-
-function RowSpinner() {
-	return <LoaderCircle className="size-icon-base animate-spin text-muted-foreground" aria-hidden="true" />;
+function RowState({ children, ready = false, checking = false }: { children: ReactNode; ready?: boolean; checking?: boolean }) {
+	return <span className="first-run-tool-state" data-ready={ready ? "" : undefined} role={checking ? "status" : undefined}>
+		{checking ? <LoaderCircle className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" /> : ready ? <Check className="size-3.5" aria-hidden="true" /> : null}
+		{children}
+	</span>;
 }
 
 /** One row of a shared list (settings card: filled, no outline, hairline
  * dividers): optional leading glyph, label, and a trailing state or the single
  * action that fixes it. */
-/** The steps' row lists: an opaque surface with a hairline edge, so the
- * halftone wallpaper never shows through the rows. */
-const ROW_LIST = "overflow-hidden rounded-xl border border-border bg-(--schematic-solid)";
+const ROW_LIST = "overflow-hidden rounded-(--radius-group) bg-(--group)";
 /** CheckRows as an open list, without the box or the lines between rows. */
 const OPEN_ROW_LIST = "[&>li]:!border-t-0 [&>li]:!px-0";
 
 function CheckRow({ icon, label, detail, trailing, below, wrap = false }: { icon?: ReactNode; label: ReactNode; detail?: ReactNode; trailing?: ReactNode; below?: ReactNode; /** Let the label and detail wrap instead of truncating (a sentence of detail). */ wrap?: boolean }) {
 	return (
-		<li className="px-4 py-3 [&+&]:border-t [&+&]:border-border">
+		<li className="px-4 py-2.5 [&+&]:border-t [&+&]:border-border/65">
 			<div className={cn("flex gap-3", wrap ? "items-start" : "items-center")}>
 				{/* Wrapping rows centre the icon on the label's first line (a box one
 				    line of the label's text tall), not on the whole block. */}
 				{icon ? <span className={cn("flex shrink-0 items-center", wrap && "h-[1lh] text-sm")} aria-hidden="true">{icon}</span> : null}
 				<span className="min-w-0 flex-1">
 					<span className={cn("block text-sm text-foreground", wrap ? "text-pretty" : "truncate")}>{label}</span>
-					{detail ? <span className={cn("block text-xs text-muted-foreground", wrap ? "text-pretty pt-0.5 leading-relaxed" : "truncate")}>{detail}</span> : null}
+					{detail ? <span className="block pt-0.5 text-pretty text-xs leading-snug text-muted-foreground">{detail}</span> : null}
 				</span>
 				<span className="flex h-control-md shrink-0 items-center">{trailing}</span>
 			</div>
@@ -734,7 +712,7 @@ function MoreHarnessesRow({ ids, expanded, onShow }: { ids: string[]; expanded: 
 	const { t } = useTranslation();
 	const marks = [...MORE_HARNESS_MARKS.filter((id) => ids.includes(id)), ...ids.filter((id) => !MORE_HARNESS_MARKS.includes(id))].slice(0, 3);
 	return (
-		<li className="[&+&]:border-t [&+&]:border-border">
+		<li className="[&+&]:border-t [&+&]:border-border/65">
 			<Pressable
 				className="flex w-full items-center gap-3 px-4 py-3 transition-colors duration-fast hover:bg-muted/60 focus-visible:bg-muted/60"
 				aria-haspopup="dialog"
@@ -947,7 +925,7 @@ function ExamplePhone() {
 
 // ── 0. Welcome ──────────────────────────────────────────────────────────────
 
-function WelcomeStep({ point, onNext }: { point: number; onNext: () => void }) {
+function WelcomeStep({ point, onNext }: { point?: number; onNext: () => void }) {
 	const { t } = useTranslation();
 	const reduceMotion = useReducedMotion();
 	return (
@@ -955,7 +933,7 @@ function WelcomeStep({ point, onNext }: { point: number; onNext: () => void }) {
 			{/* Narrates the preview as numbered steps on a thin rail: the whole
 			    story at once, the step playing brought up with its number filled
 			    and the rest dimmed. */}
-			<ol className="flex flex-col pt-6 pb-8">
+			<ol className="flex flex-col pt-3 pb-3">
 				{ORCH_POINTS.map(({ title, body }, i) => {
 					const active = i === point;
 					const last = i === ORCH_POINTS.length - 1;
@@ -965,7 +943,7 @@ function WelcomeStep({ point, onNext }: { point: number; onNext: () => void }) {
 							className={cn("relative grid grid-cols-[1.5rem_1fr] gap-x-3.5", !last && "pb-5")}
 							aria-current={active ? "step" : undefined}
 							initial={false}
-							animate={{ opacity: active ? 1 : INACTIVE_POINT_OPACITY }}
+							animate={{ opacity: point === undefined || active ? 1 : INACTIVE_POINT_OPACITY }}
 							transition={reduceMotion ? { duration: 0 } : { duration: 0.4, ease: CAPTION_EASE }}
 						>
 							{/* The rail from this step's number down to the next one's. */}
@@ -1185,7 +1163,7 @@ function ToolsStep({ onNext, onSkip, login }: {
 	const gh = gate.requirements.find((requirement) => requirement.id === "gh");
 	const ghInstalled = gh?.satisfied === true;
 	const ghSignedIn = ghAuth.data?.satisfied === true;
-	const ghChecking = gate.checking || ghAuth.isPending;
+	const ghChecking = gate.checking || (ghInstalled && ghAuth.isPending);
 	const ghView = ghInstall.view;
 
 	const { agents, more, anyReady } = useToolAgents();
@@ -1308,6 +1286,7 @@ function ToolsStep({ onNext, onSkip, login }: {
 		const canInstall = agentInstalls.canInstall(agent.id);
 		const signingIn = signingInAgent === agent.id && !signingInReady;
 		const missing = state === "missing";
+		const signingInHint = agent.authentication.state === "unauthorized" ? t("settings.harness.loginRequired") : t("settings.harness.loginUnknown");
 		// Its plan says it can't be installed from here: say how instead. With no
 		// plan (not loaded, or none for it) Install is tried, and says why if it fails.
 		const manual = missing && plan !== undefined && !canInstall;
@@ -1316,10 +1295,12 @@ function ToolsStep({ onNext, onSkip, login }: {
 				key={agent.id}
 				icon={<AgentAvatar provider={agent.id} className="size-icon-base" decorative />}
 				label={agent.label}
-				detail={manual && !view.ended ? plan?.reason : undefined}
+				detail={view.busy || signingIn ? undefined
+					: missing ? (manual && !view.ended ? plan?.reason : undefined) ?? t("firstRun.agentMissing")
+					: state === "signin" ? signingInHint : undefined}
 				trailing={view.busy ? <InstallProgress compact job={view.job} label={agent.label} />
-					: signingIn ? <RowSpinner />
-					: state === "ready" ? <RowState>{t("settings.harness.installed")}</RowState>
+					: signingIn ? <RowState checking>{t("settings.harness.loginInProgress")}</RowState>
+					: state === "ready" ? <RowState ready>{t("firstRun.agentReady")}</RowState>
 					: state === "signin" ? (
 						<Button size="sm" variant="secondary" disabled={startAuth.isPending} onClick={() => void signIn(agent.id)}>{t("firstRun.signIn")}</Button>
 					)
@@ -1329,8 +1310,8 @@ function ToolsStep({ onNext, onSkip, login }: {
 						</Button>
 					)
 					: manual && plan?.documentationUrl ? <InstallDocsLink url={plan.documentationUrl} label={t("firstRun.installHowTo")} />
-					: missing ? <RowState>{t("firstRun.agentMissing")}</RowState>
-					: <RowSpinner />}
+					: missing ? null
+					: <RowState checking>{t("settings.harness.health.checking")}</RowState>}
 				// Installing shows as a short bar on the row, as for the GitHub CLI;
 				// a failed install says why.
 				below={view.ended && missing ? (
@@ -1367,74 +1348,73 @@ function ToolsStep({ onNext, onSkip, login }: {
 	}, [settingsOpen]);
 
 	return (
-		<StepSplit
-			title={t("firstRun.toolsTitle")}
-			// The Tools and Harnesses groups say what this page is for.
-			titleHidden
-		>
-			{ghChecking || readiness.isPending ? (
-				<Waiting>{t("firstRun.toolsChecking")}</Waiting>
-			) : (
-				<div className="flex flex-col gap-5">
-					{/* GitHub first; it stays optional (agents still work locally without it). */}
-					<RowGroup title={t("firstRun.toolsGithubHeading")} hint={t("firstRun.toolsGithubHint")}>
-						<ul className={ROW_LIST}>
-							<CheckRow
-								icon={<GitHubIcon className="size-icon-base text-muted-foreground" />}
-								label={t("firstRun.githubTitle")}
-								trailing={ghView.busy ? <InstallProgress compact job={ghView.job} label={t("firstRun.githubTitle")} />
-									: !ghInstalled && ghView.job?.status === "unsupported" ? null
-									: !ghInstalled ? (
-										<Button size="sm" variant="secondary" onClick={() => void ghInstall.start()}>
-											{ghView.ended ? t("startup.installTryAgain") : t("firstRun.install")}
-										</Button>
-									)
-									: ghSignedIn ? <RowState>{t("firstRun.signedIn")}</RowState>
-									: <GitHubLoginActions login={ghLogin} />}
-								// Installing shows as a short bar on the row; a failed install says why.
-								below={ghView.ended && !ghInstalled ? <InstallProblem view={ghView} docsUrl={GITHUB_CLI_URL} docsLabel={t("firstRun.ghDocs")} />
-									// Installed but signed out: the `gh auth login` terminal Sign in
-									// with GitHub opens, in the card.
-									: ghInstalled && !ghSignedIn && (ghLogin.terminal || ghLogin.startError) ? <GitHubLoginTerminal login={ghLogin} />
-									: undefined}
-							/>
-						</ul>
-					</RowGroup>
-					<RowGroup
-						title={t("firstRun.toolsAgentsHeading")}
-						hint={t("firstRun.agentsBodyNone")}
-						action={
-							// Checks every tool and harness again (one installed outside AO, say).
-							<Button
-								type="button"
-								variant="quiet"
-								size="icon-sm"
-								aria-label={t("firstRun.checkAgain")}
-								title={t("firstRun.checkAgain")}
-								onClick={() => void checkAgain()}
-								disabled={checking}
-							>
-								<RefreshCw className={cn("size-icon-md", checking && "animate-spin")} aria-hidden="true" />
-							</Button>
-						}
-					>
-						<ul className={ROW_LIST}>
+		<StepSplit title={t("firstRun.toolsTitle")}>
+			<div className="flex flex-col gap-5">
+				{/* GitHub first; it stays optional (agents still work locally without it). */}
+				<RowGroup title={t("firstRun.toolsGithubHeading")} hint={t("firstRun.toolsGithubHint")}>
+					<ul className={ROW_LIST}>
+						<CheckRow
+							icon={<GitHubIcon className="size-icon-base text-muted-foreground" />}
+							label={t("firstRun.githubTitle")}
+							detail={ghView.busy || ghChecking ? undefined
+								: gh?.satisfied === false ? t("firstRun.agentMissing")
+								: ghInstalled && !ghSignedIn ? t(ghAuth.data?.satisfied === false ? "settings.harness.loginRequired" : "settings.harness.loginUnknown") : undefined}
+							trailing={ghView.busy ? <InstallProgress compact job={ghView.job} label={t("firstRun.githubTitle")} />
+								: ghChecking ? <RowState checking>{t("settings.harness.health.checking")}</RowState>
+								: !gh ? <RowState>{t("settings.harness.installationUnknown")}</RowState>
+								: !ghInstalled && ghView.job?.status === "unsupported" ? null
+								: !ghInstalled ? (
+									<Button size="sm" variant="secondary" onClick={() => void ghInstall.start()}>
+										{ghView.ended ? t("startup.installTryAgain") : t("firstRun.install")}
+									</Button>
+								)
+								: ghSignedIn ? <RowState ready>{t("firstRun.signedIn")}</RowState>
+								: <GitHubLoginActions login={ghLogin} />}
+							// Installing shows as a short bar on the row; a failed install says why.
+							below={ghView.ended && !ghInstalled ? <InstallProblem view={ghView} docsUrl={GITHUB_CLI_URL} docsLabel={t("firstRun.ghDocs")} />
+								// Installed but signed out: the `gh auth login` terminal Sign in
+								// with GitHub opens, in the card.
+								: ghInstalled && !ghSignedIn && (ghLogin.terminal || ghLogin.startError) ? <GitHubLoginTerminal login={ghLogin} />
+								: undefined}
+						/>
+					</ul>
+				</RowGroup>
+				<RowGroup
+					title={t("firstRun.toolsAgentsHeading")}
+					hint={anyReady || readiness.isPending || readiness.isError ? undefined : t("firstRun.agentsBodyNone")}
+					action={
+						// Checks every tool and harness again (one installed outside AO, say).
+						<Button
+							type="button"
+							variant="quiet"
+							size="icon-sm"
+							aria-label={t("firstRun.checkAgain")}
+							title={t("firstRun.checkAgain")}
+							onClick={() => void checkAgain()}
+							disabled={checking}
+						>
+							<RefreshCw className={cn("size-icon-md", checking && "animate-spin")} aria-hidden="true" />
+						</Button>
+					}
+				>
+					{readiness.isPending ? <Waiting>{t("firstRun.toolsChecking")}</Waiting>
+						: readiness.isError && listed.length === 0 ? <p className="text-xs text-destructive" role="alert">{t("settings.harness.loadFailed")}</p>
+						: <ul className={ROW_LIST}>
 							{listed.map(agentRow)}
 							{rest.length > 0 ? (
 								<MoreHarnessesRow ids={rest.map(({ agent }) => agent.id)} expanded={showAllAgents} onShow={() => setShowAllAgents(true)} />
 							) : null}
-						</ul>
-						{/* Every harness, the page's ones first, in a dialog so the page never
-						    grows past the window. Installs show on their rows here; a sign-in
-						    closes it (its terminal opens on the page). */}
-						<MoreHarnessesDialog open={showAllAgents && rest.length > 0} onOpenChange={setShowAllAgents}>
-							{/* Its box clips its rows, so it would shrink to the dialog's height
-							    instead of the dialog scrolling: it keeps its size. */}
-							<ul className={cn(ROW_LIST, "shrink-0")}>{[...listed, ...rest].map(agentRow)}</ul>
-						</MoreHarnessesDialog>
-					</RowGroup>
-				</div>
-			)}
+						</ul>}
+					{/* Every harness, the page's ones first, in a dialog so the page never
+					    grows past the window. Installs show on their rows here; a sign-in
+					    closes it (its terminal opens on the page). */}
+					<MoreHarnessesDialog open={showAllAgents && rest.length > 0} onOpenChange={setShowAllAgents}>
+						{/* Its box clips its rows, so it would shrink to the dialog's height
+						    instead of the dialog scrolling: it keeps its size. */}
+						<ul className={cn(ROW_LIST, "shrink-0")}>{[...listed, ...rest].map(agentRow)}</ul>
+					</MoreHarnessesDialog>
+				</RowGroup>
+			</div>
 			{workflow ? (
 				<div className="overflow-hidden rounded-lg">
 					<HarnessAuthTerminalPanel
@@ -1585,7 +1565,7 @@ function WorkDefaultsStep({ onNext }: { onNext: () => void }) {
 				{intakeAvailable ? row("onboarding-assigned-issues", "assignedIssues", <CircleDot className={iconClass} />, t("firstRun.defaultsIssues"), t("firstRun.defaultsIssuesDetail")) : null}
 			</ul>
 			<StepAction>
-				<NextButton onClick={finish}>{t("firstRun.continue")}</NextButton>
+				<NextButton onClick={finish}>{t("createProject.addCodeTitle")}</NextButton>
 			</StepAction>
 		</StepSplit>
 	);

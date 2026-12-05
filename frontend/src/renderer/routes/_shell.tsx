@@ -18,7 +18,7 @@ import { isRemoveTarget, useRemoveProject } from "../hooks/useRemoveProject";
 import { clearOptimisticProjectRemoval } from "../hooks/optimistic-project-removals";
 import { CenterPanelShell } from "../components/CenterPanelShell";
 import { DaemonFailureBanner } from "../components/DaemonFailureBanner";
-import { DaemonStartupLoader } from "../components/DaemonStartupLoader";
+import { LocalStartupCurtain, useStartupReadiness } from "../components/StartupCurtain";
 import { NotificationRuntime } from "../components/NotificationCenter";
 import { HarnessUpdateNotice } from "../components/HarnessUpdateNotice";
 import { TrayRuntime } from "../components/TrayRuntime";
@@ -29,6 +29,7 @@ import { projectDefaultsConfig, readProjectDefaults, remoteProjectDefaults, type
 import { FirstTaskFunnel } from "../components/onboarding/FirstTaskFunnel";
 import { ArchiveModalHost } from "../components/ArchiveModalHost";
 import { GlobalToast } from "../components/GlobalToast";
+import { ZoomIndicator } from "../components/ZoomIndicator";
 import { GlobalApprovalCard } from "../components/approvals/ApprovalHost";
 import { SettingsPane, SettingsProvider, useSettingsPage } from "../components/SettingsDialog";
 import { ShareLinkHost } from "../components/OpenShareLinkDialog";
@@ -92,7 +93,7 @@ import {
 	hidesShellTopbar,
 } from "../lib/platform";
 import { sidebarIsVisible, sidebarOccupiesLayout, useUiStore } from "../stores/ui-store";
-import { CLOUD_PROJECT_KIND, newestActiveOrchestrator, isScratchpadWorkspace, sessionIsActive, STANDALONE_WORKSPACE_ID, toProjectKind, type WorkspaceSession, type WorkspaceSummary } from "../types/workspace";
+import { CLOUD_PROJECT_KIND, CLOUD_STANDALONE_WORKSPACE_ID, newestActiveOrchestrator, isScratchpadWorkspace, sessionIsActive, STANDALONE_WORKSPACE_ID, toProjectKind, type WorkspaceSession, type WorkspaceSummary } from "../types/workspace";
 import type { components } from "../../api/schema";
 import { parseArtifactLink, parseSessionLink, resolveSessionLink } from "../lib/session-links";
 import { useAgentInventoryTelemetry, useSetupCheckedTelemetry } from "../hooks/useAgentInventoryTelemetry";
@@ -340,6 +341,16 @@ const ShellCenter = memo(function ShellCenter({
 	// Once the new chat page sends, it takes the session's top bar so the first
 	// message lands where the session will show it, and nothing moves at handoff.
 	const newChatSending = useUiStore((state) => state.newChatSending);
+	// A project's New task creates a worker: its page keeps the bar for the worker's
+	// provisional tab (NewChatPage). The Scratchpad and a report page stay bare.
+	const newChatCreatesWorker = useRouterState({
+		select: (state) => {
+			if (!isNewChatRoute) return false;
+			const search = state.location.search as { project?: string; report?: unknown };
+			return Boolean(search.project) && search.project !== STANDALONE_WORKSPACE_ID
+				&& search.project !== CLOUD_STANDALONE_WORKSPACE_ID && !search.report;
+		},
+	});
 	const startingChat = startingOrchestrator ? <LazyChunkBoundary><Suspense fallback={null}><OrchestratorStartingChat steps={startingSteps} cloud={startingCloudOrchestrator} coderWorkspaceUrl={startingCoderWorkspaceUrl} harness={startingHarness} /></Suspense></LazyChunkBoundary> : null;
 	// Settings is a self-framed route, so its starting chat gets its own panel.
 	const selfFramedOutlet = <>
@@ -353,8 +364,9 @@ const ShellCenter = memo(function ShellCenter({
 		<CenterPanelShell
 			className={panelClassName}
 			notifications={!isHomeRoute || startingOrchestrator}
-			// The home and unsent new chat pages have no top bar, so their panel takes the band back.
-			topbar={pageHasTopbar({ isHomeRoute, isNewChatRoute: isNewChatRoute && !newChatSending, startingOrchestrator })}
+			// The home and unsent new chat pages have no top bar, so their panel takes the band back;
+			// a project's New task keeps it for the worker's provisional tab.
+			topbar={pageHasTopbar({ isHomeRoute, isNewChatRoute: isNewChatRoute && !newChatSending && !newChatCreatesWorker, startingOrchestrator })}
 		>
 			<ShellOutlet startingChat={startingChat} />
 		</CenterPanelShell>
@@ -1685,10 +1697,18 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 	const quitConfirmDialog = (
 		<QuitConfirmDialog open={isQuitConfirmOpen} keepsRunning={quitKeepsRunning} onResolve={resolveQuitConfirm} />
 	);
+	const startupWorkspaceReady = workspaceStartupState === "ready" && workspaceQuery.isSuccess;
+	useStartupReadiness({
+		serviceReady: daemonIsReady,
+		workspaceReady: startupWorkspaceReady,
+		loading: isStartupLoading,
+		failed: Boolean(daemonStatus.code) || workspaceStartupState === "error" || workspaceQuery.isError,
+	});
 	if (isStartupLoading) {
 		return (
 			<>
-				<div className="flex h-full min-h-0 flex-col"><PageTopbar /><DaemonStartupLoader /></div>
+				<LocalStartupCurtain show serviceReady={daemonIsReady} workspaceReady={startupWorkspaceReady} />
+				<PageTopbar />
 				{quitConfirmDialog}
 			</>
 		);
@@ -1725,6 +1745,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				<FirstTaskFunnel />
 				<ArchiveModalHost />
 				<GlobalToast />
+				<ZoomIndicator />
 				{daemonStatus.state === "ready" ? <GlobalApprovalCard /> : null}
 				<RestartToUpdateDialog />
 				<SessionImportDialog />

@@ -23,16 +23,22 @@ describe("ComposerSuggestMenu", () => {
 		expect(tsx!.innerHTML).not.toBe(ts!.innerHTML);
 	});
 
-	it("shows no file icon in the skill menu", () => {
+	it("shows distinct icons for skills, commands and unclassified agent entries", () => {
 		render(
 			<ComposerSuggestMenu
 				id="slash"
 				kind="skill"
 				highlighted={1}
 				onPick={() => {}}
-				items={[{ value: "review", label: "review" }, { value: "ship", label: "ship" }]}
+				items={[
+					{ value: "review", label: "Review", slashKind: "skill" },
+					{ value: "ship", label: "Ship", slashKind: "command" },
+					{ value: "advisor", label: "Advisor", slashKind: "agent" },
+				]}
 			/>,
 		);
-		expect(screen.getAllByRole("option")[0].querySelector("svg")).toBeNull();
+		const icons = screen.getAllByRole("option").map((row) => row.querySelector("svg"));
+		expect(icons.every((icon) => icon?.getAttribute("aria-hidden") === "true")).toBe(true);
+		expect(new Set(icons.map((icon) => icon?.innerHTML)).size).toBe(3);
 	});
 });

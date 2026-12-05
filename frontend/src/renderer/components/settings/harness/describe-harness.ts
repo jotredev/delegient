@@ -152,8 +152,9 @@ export function describeHarness(input: HarnessDescribeInput) {
 		: currentOperation === "update" ? t("settings.harness.updating")
 		: currentOperation === "install" ? t("settings.harness.installing") : t("settings.harness.working");
 	const rowError = actionError ?? authState?.error ?? (jobFailed ? job?.error ?? t("settings.harness.installFailed") : undefined);
-	const listTone: HarnessTone = !isInstalled ? (rowError ? "error" : "off")
-		: rowError || needsLogin ? "error" : "ok";
+	const listTone = rowError ? "error"
+		: isInstalled && (needsLogin || loginUnconfirmed) ? "warning"
+		: isInstalled && authTone === "ok" ? "ok" : "off";
 	const authProgress = rowAuthWorkflow?.phase === "verifying" ? t(rowAuthWorkflow.action === "logout" ? "settings.harness.checkingLogout" : "settings.harness.checkingLogin")
 		: rowAuthWorkflow?.phase === "closing" ? t("settings.harness.authClosing")
 		: rowAuthWorkflow && rowAuthWorkflow.phase !== "running" ? rowAuthWorkflow.reason ?? t("settings.harness.loginUnknown")
@@ -162,10 +163,14 @@ export function describeHarness(input: HarnessDescribeInput) {
 	const installNote = isInstalled || installationPending ? undefined
 		: job?.status === "interrupted" ? t("settings.harness.interrupted")
 		: installMethod && availableMethodsLabel ? t("settings.harness.availableWith", { method: availableMethodsLabel }) : plan?.reason ?? t("settings.harness.manualRequired");
-	const statusLabel = isInstalled ? rowError ?? (authBusy ? authProgress : authSummary)
-		: installationPending ? t("settings.harness.installationUnknown")
+	const statusLabel = busy ? progressLabel
+		: authBusy ? authProgress
+		: rowError ? t("command.group.attention")
+		: isInstalled ? authSummary
 		: job?.status === "interrupted" ? t("settings.harness.interrupted")
-		: rowError ?? installNote;
+		: input.readinessPending ? t("settings.harness.health.checking")
+		: readinessAgent?.installation.state === "not_installed" ? t("settings.harness.notInstalled")
+		: t("settings.harness.installationUnknown");
 	const versionText = currentVersion ? versionLabel(currentVersion) : t("settings.harness.versionUnavailable");
 	const versionUnverified = Boolean(advisoryQuery?.isError || job?.status === "verifying" || (currentOperation === "update" && (busy || failed)));
 	const canRelogin = Boolean(authPlan?.available && authPlan.action !== "instructions" && (authStatus === "authorized" || authStatus === "configured"));

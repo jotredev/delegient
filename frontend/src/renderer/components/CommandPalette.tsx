@@ -49,8 +49,7 @@ import {
 } from "../lib/command-palette-file-search";
 import { iconForCommand } from "../lib/command-palette-icons";
 import { startProblemReport } from "../lib/report-problem";
-import { buildChoiceCommands, buildSettingsCommands, buildShortcutCommands, choiceValue, type PalettePreferences } from "../lib/palette-registry";
-import { previewDocumentThemeStyle } from "../lib/theme";
+import { buildChoiceCommands, buildSettingsCommands, buildShortcutCommands, type PalettePreferences } from "../lib/palette-registry";
 import { commitSessionRename } from "../lib/commit-session-rename";
 import { runAppMenuAction } from "../hooks/useAppMenuCommand";
 import { useTerminateSession } from "../hooks/useTerminateSession";
@@ -447,7 +446,6 @@ export const CommandPalette = memo(function CommandPalette() {
 	const reviewStatesForCommands = isOpen && reviewActionsReady ? reviewStatesSnapshot : EMPTY_REVIEW_STATES;
 
 	const themePreference = useUiStore((s) => s.themePreference);
-	const themeStyle = useUiStore((s) => s.themeStyle);
 	const locale = useLocaleStore((s) => s.locale);
 	const terminalClickMode = useUiStore((s) => s.terminalClickMode);
 	const chatSendKeyMode = useUiStore((s) => s.chatSendKeyMode);
@@ -481,7 +479,6 @@ export const CommandPalette = memo(function CommandPalette() {
 
 	const prefs = useMemo((): PalettePreferences => ({
 		themePreference,
-		themeStyle,
 		locale,
 		terminalClickMode,
 		chatSendKeyMode,
@@ -495,7 +492,7 @@ export const CommandPalette = memo(function CommandPalette() {
 			"developer-mode": developerMode,
 			"split-panes": splitPanes,
 		},
-	}), [themePreference, themeStyle, locale, terminalClickMode, chatSendKeyMode, windowTranslucency, projectAvatars, renderMath, navigationGestures, terminalCopyOnSelect, soundNotifications, developerMode, splitPanes]);
+	}), [themePreference, locale, terminalClickMode, chatSendKeyMode, windowTranslucency, projectAvatars, renderMath, navigationGestures, terminalCopyOnSelect, soundNotifications, developerMode, splitPanes]);
 
 	const rootItems = useMemo(
 		() => [
@@ -746,15 +743,6 @@ export const CommandPalette = memo(function CommandPalette() {
 			? selectedValue
 			: ((view.mode === "root" && query.trim() ? bestMatch(visibleItems.filter(autoSelectable), query) : undefined)
 				?? visibleItems.find(autoSelectable) ?? (searchStale ? undefined : visibleItems[0]))?.id) ?? "";
-
-	// Arrowing through Color theme previews each theme; leaving the list without
-	// picking one puts the saved theme back.
-	const previewTheme = view.mode === "choices" && view.menu === "color-theme" ? choiceValue(value) : undefined;
-	useEffect(() => {
-		if (!previewTheme) return;
-		previewDocumentThemeStyle(previewTheme as Parameters<typeof previewDocumentThemeStyle>[0], useUiStore.getState().themeStyle);
-		return () => previewDocumentThemeStyle(null, useUiStore.getState().themeStyle);
-	}, [previewTheme]);
 
 	const resetTransient = useCallback(() => {
 		runGenerationRef.current += 1;

@@ -1,3 +1,4 @@
+import type { ProjectSource } from "@aoagents/product-ui";
 import type { FirstRunPromptAction } from "../lib/experiments";
 import { apiErrorException } from "../lib/api-error-exception";
 import { AppLink } from "./AppLink";
@@ -11,15 +12,11 @@ import {
 	ChevronRight,
 	Cloud,
 	Folder,
-	FolderClosed,
-	Folders,
 	GitBranch,
-	GitFork,
 	Globe,
 	Laptop,
 	LoaderCircle,
 	Lock,
-	MessageSquarePlus,
 	XCircle,
 } from "@/components/app-icons";
 import { useEffect, useLayoutEffect, useReducer, useRef, useState, type ReactNode } from "react";
@@ -85,6 +82,7 @@ import { Label } from "./ui/label";
 import { Pressable } from "./ui/pressable";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "./ui/select";
 import { Switch } from "./ui/switch";
+import { ProjectSourceCard } from "./ProjectSourceCard";
 
 export type CreateProjectInput = {
 	path: string;
@@ -121,7 +119,6 @@ type GitHubOwner = { login: string; avatarUrl: string };
 type GitHubRepositoryAvailability = { state: "idle" | "checking" | "available" | "unavailable"; message?: string };
 
 type CreateProjectFlowMode = ProjectKind | "choose";
-type ProjectSource = "clone" | "local" | "workspace";
 
 /** Where the new project should live: on this machine or in AO Cloud. */
 type ProjectOffering = "local" | "cloud";
@@ -1823,7 +1820,6 @@ function ImportSourcePicker({
 		onClose?.();
 		onCreateStandaloneAgent?.();
 	};
-	// Both steps use the same tile so they read as one family.
 	const tile = (key: string, icon: ReactNode, label: string, hint: string, onClick?: () => void) => (
 		<Pressable
 			key={key}
@@ -1839,22 +1835,19 @@ function ImportSourcePicker({
 			</span>
 		</Pressable>
 	);
-	const localSources: Array<{ source: ProjectSource; icon: ReactNode; label: string; description: string }> = [
+	const localSources: Array<{ source: ProjectSource; label: string; description: string }> = [
 		{
 			source: "clone",
-			icon: <GitFork className="size-6" aria-hidden="true" />,
 			label: t("createProject.cloneFromGit"),
 			description: t("createProject.cloneFromGitDesc"),
 		},
 		{
 			source: "local",
-			icon: <FolderClosed className="size-6" aria-hidden="true" />,
 			label: t("createProject.openLocal"),
 			description: hostLabel ? t("remote.openExistingProjectDesc", { label: hostLabel }) : t("createProject.openLocalDesc"),
 		},
 		{
 			source: "workspace",
-			icon: <Folders className="size-6" aria-hidden="true" />,
 			label: t("createProject.addWorkspace"),
 			description: t("createProject.workspaceDesc"),
 		},
@@ -1886,7 +1879,7 @@ function ImportSourcePicker({
 				<p className={cn(onboardingPanelDescriptionClass, showBack && "pl-12")}>{description}</p>
 			)}
 			<motion.div
-				className="relative overflow-hidden"
+				className="project-source-step relative"
 				initial={false}
 				animate={{ height: bodyHeight }}
 				transition={reduceMotion ? { duration: 0 } : { type: "spring", duration: 0.25, bounce: 0 }}
@@ -1917,11 +1910,13 @@ function ImportSourcePicker({
 							</SelectContent>
 						</Select>
 					</div>}
-					<div className="grid grid-cols-2 gap-3 px-4 pb-4">
-						{localSources.map(({ source, icon, label, description }) => tile(source, icon, label, description, () => onSelect(source)))}
-						{onCreateStandaloneAgent
-							? tile("standalone", <MessageSquarePlus className="size-6" aria-hidden="true" />, t("home.newStandaloneAgent"), t("createProject.standaloneDesc"), createStandaloneAgent)
-							: null}
+					<div className="project-source-grid px-4 pb-4">
+						{localSources.map(({ source, label, description }) => (
+							<ProjectSourceCard key={source} source={source} label={label} hint={description} disabled={disabled} onClick={() => onSelect(source)} />
+						))}
+						{onCreateStandaloneAgent ? (
+							<ProjectSourceCard source="standalone" label={t("home.newStandaloneAgent")} hint={t("createProject.standaloneDesc")} disabled={disabled} onClick={createStandaloneAgent} />
+						) : null}
 					</div>
 				</motion.div>
 			)}
