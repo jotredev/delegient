@@ -24,10 +24,9 @@ const MAX_CONFIRMED_NOTIFICATION_DELETIONS = 256;
 /**
  * Only these two kinds describe something still waiting on the user.
  * `pr_merged` / `pr_closed_unmerged` report something that already happened.
- * Mirrors NotificationType.NeedsResolution on the backend — used here only to
- * keep `unresolvedCount` accurate on the unread/all caches.
+ * Mirrors NotificationType.NeedsResolution on the backend.
  */
-const UNRESOLVABLE_TYPES = new Set(["needs_input", "ready_to_merge"]);
+const RESOLVABLE_TYPES = new Set(["needs_input", "ready_to_merge"]);
 
 type NotificationsQueryKey = typeof unreadNotificationsQueryKey | typeof recentNotificationsQueryKey;
 
@@ -64,8 +63,8 @@ export function notificationsQueryKey(status: NotificationListStatus): Notificat
 	return status === "unread" ? unreadNotificationsQueryKey : recentNotificationsQueryKey;
 }
 
-function isUnresolved(notification: NotificationDTO): boolean {
-	return UNRESOLVABLE_TYPES.has(notification.type) && !notification.resolvedAt;
+export function isUnresolvedNotification(notification: { type: string; resolvedAt?: string | null }): boolean {
+	return RESOLVABLE_TYPES.has(notification.type) && !notification.resolvedAt;
 }
 
 export async function fetchNotificationsPage(
@@ -89,7 +88,7 @@ export async function fetchNotificationsPage(
 		notifications,
 		nextCursor: data?.nextCursor,
 		unreadCount: data?.unreadCount ?? notifications.filter((item) => item.status === "unread").length,
-		unresolvedCount: data?.unresolvedCount ?? notifications.filter(isUnresolved).length,
+		unresolvedCount: data?.unresolvedCount ?? notifications.filter(isUnresolvedNotification).length,
 	};
 }
 
@@ -152,7 +151,7 @@ export function applyResolvedNotification(queryClient: QueryClient, notification
 			const existing = getCachedNotifications(current).find((item) => item.id === notification.id);
 			if (!existing) return current;
 			found = true;
-			const unresolvedDelta = Number(isUnresolved(notification)) - Number(isUnresolved(existing));
+			const unresolvedDelta = Number(isUnresolvedNotification(notification)) - Number(isUnresolvedNotification(existing));
 			return {
 				...current,
 				pages: current.pages.map((page) => ({
@@ -216,7 +215,7 @@ function removeNotificationFromCaches(
 					...page,
 					notifications: page.notifications.filter((item) => item.id !== notification.id),
 					unreadCount: Math.max(0, page.unreadCount - Number(notification.status === "unread")),
-					unresolvedCount: Math.max(0, page.unresolvedCount - Number(isUnresolved(notification))),
+					unresolvedCount: Math.max(0, page.unresolvedCount - Number(isUnresolvedNotification(notification))),
 				})),
 			};
 		});
@@ -280,7 +279,7 @@ export function rollbackOptimisticNotificationDelete(queryClient: QueryClient, i
 						? sortNotifications([...page.notifications, state.notification])
 						: page.notifications,
 				unreadCount: page.unreadCount + Number(state.notification.status === "unread"),
-				unresolvedCount: page.unresolvedCount + Number(isUnresolved(state.notification)),
+				unresolvedCount: page.unresolvedCount + Number(isUnresolvedNotification(state.notification)),
 			}));
 			return { ...current, pages };
 		});
@@ -303,7 +302,7 @@ function mergeNotificationIntoCache(
 					{
 						notifications: [notification],
 						unreadCount: notification.status === "unread" ? 1 : 0,
-						unresolvedCount: isUnresolved(notification) ? 1 : 0,
+						unresolvedCount: isUnresolvedNotification(notification) ? 1 : 0,
 					},
 				],
 			};
@@ -312,7 +311,7 @@ function mergeNotificationIntoCache(
 		const existing = getCachedNotifications(current).find((item) => item.id === notification.id);
 		const unreadDelta = (notification.status === "unread" ? 1 : 0) - (existing?.status === "unread" ? 1 : 0);
 		const unresolvedDelta =
-			(isUnresolved(notification) ? 1 : 0) - (existing && isUnresolved(existing) ? 1 : 0);
+			(isUnresolvedNotification(notification) ? 1 : 0) - (existing && isUnresolvedNotification(existing) ? 1 : 0);
 		const pages = current.pages.map((page) => ({
 			...page,
 			notifications: page.notifications.map((item) => (item.id === notification.id ? notification : item)),
