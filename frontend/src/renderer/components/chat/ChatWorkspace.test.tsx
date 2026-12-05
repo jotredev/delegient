@@ -5297,7 +5297,7 @@ describe("ChatWorkspace timeline", () => {
 		expect(screen.getByRole("heading", { name: "What do you want to work on?" })).toHaveClass("font-normal");
 		expect(screen.getByLabelText("Message the agent")).toHaveAttribute(
 			"aria-placeholder",
-			"Ask anything, / for skills, @ for context",
+			"Ask anything, / for commands and skills, @ for context",
 		);
 		expect(
 			screen
