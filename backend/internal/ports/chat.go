@@ -778,6 +778,7 @@ type ChatMCPReloadResult struct {
 	Authoritative bool
 }
 
+// ChatSkillKindSkill and ChatSkillKindCommand identify the kinds of chat suggestions a provider can report.
 const (
 	ChatSkillKindSkill   = "skill"
 	ChatSkillKindCommand = "command"

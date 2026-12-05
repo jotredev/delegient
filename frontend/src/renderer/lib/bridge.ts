@@ -1,6 +1,7 @@
 import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 import type { AoBridge } from "../../preload";
 import { coerceUiSettings, DEFAULT_UI_SETTINGS } from "../../shared/ui-locale";
+import { initialRendererLocale } from "../i18n/locales";
 import { createWebSideCloseBridge } from "./web-side-close";
 import { SIDE_CLOSE_PROTOCOL_VERSION } from "../../shared/side-close";
 export type { FeatureBuild } from "../../main/feature-builds";
@@ -468,7 +469,7 @@ export const aoBridge: AoBridge =
 			setMacDifferentialUpdates: async () => undefined,
 		},
 		uiSettings: {
-			get: async () => ({ ...DEFAULT_UI_SETTINGS }),
+			get: async () => ({ ...DEFAULT_UI_SETTINGS, locale: initialRendererLocale }),
 			set: async (settings) => coerceUiSettings({ ...DEFAULT_UI_SETTINGS, ...settings }),
 		},
 		keybindings: {
