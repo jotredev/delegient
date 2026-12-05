@@ -95,12 +95,14 @@ export function persistLocalChats(queryClient: QueryClient): () => void {
 			const createdAt = savableCreatedAt(queryClient, sessionId);
 			if (!page || page.controller.state === "busy" || createdAt === undefined || written.has(page)) return;
 			written.add(page);
-			const tooLarge = JSON.stringify(page).length > MAX_PAGE_CHARS;
+			// Reopen timing belongs to this renderer, not the saved transcript.
+			const diskPage = page.cachedCatchUpAt === undefined ? page : { ...page, cachedCatchUpAt: undefined };
+			const tooLarge = JSON.stringify(diskPage).length > MAX_PAGE_CHARS;
 			void openDatabase()
 				.then((db) => {
 					const store = db.transaction(STORE, "readwrite").objectStore(STORE);
 					if (tooLarge) return done(store.delete([DEV_BUILD_INFO.commit, sessionId]));
-					return done(store.put({ sessionId, createdAt, build: DEV_BUILD_INFO.commit, page } satisfies Entry));
+					return done(store.put({ sessionId, createdAt, build: DEV_BUILD_INFO.commit, page: diskPage } satisfies Entry));
 				})
 				.catch(() => written.delete(page));
 		}, WRITE_DELAY_MS));

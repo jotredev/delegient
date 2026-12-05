@@ -1542,8 +1542,8 @@ FROM model_usage_events
 JOIN usage_bindings ON usage_bindings.id = model_usage_events.binding_id
 JOIN sessions ON sessions.id = usage_bindings.session_id
 WHERE model_usage_events.created_at IS NOT NULL
-  AND substr(model_usage_events.created_at, 1, 19) >= CAST(?1 AS TEXT)
-  AND substr(model_usage_events.created_at, 1, 19) < CAST(?2 AS TEXT)
+  AND model_usage_events.created_at >= CAST(?1 AS TEXT)
+  AND model_usage_events.created_at < CAST(?2 AS TEXT)
 ORDER BY model_usage_events.id
 `
 

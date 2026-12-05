@@ -3898,7 +3898,7 @@ func (c *Controller) apply(ctx context.Context, event ports.ChatEvent) error {
 				Kind:           domain.ActivityKindPlan,
 				Status:         planActivityStatus(*event.Plan),
 				Summary:        event.Summary,
-				Detail:         planDetail(*event.Plan, now),
+				Detail:         withSubagentLink(planDetail(*event.Plan, now), event.Detail),
 				ProviderItemID: itemID,
 			}, now); err != nil {
 			return err
@@ -3955,7 +3955,7 @@ func (c *Controller) apply(ctx context.Context, event ports.ChatEvent) error {
 		return nil
 
 	case ports.ChatEventThreadState:
-		if event.ThreadState == nil {
+		if event.ThreadState == nil || !c.isRootProviderEvent(event) {
 			return nil
 		}
 		return c.applyThreadState(ctx, *event.ThreadState, now)
@@ -3993,8 +3993,8 @@ func (c *Controller) apply(ctx context.Context, event ports.ChatEvent) error {
 			}, now); err != nil {
 			return err
 		}
-		if status != domain.ActivityStatusCompleted {
-			// Running or failed: the history is still what it was.
+		if status != domain.ActivityStatusCompleted || !c.isRootProviderEvent(event) {
+			// A child may compact its own context without changing the root's history.
 			return nil
 		}
 		return c.store.MarkCompacted(ctx, c.conversation.ID, now)
@@ -4013,6 +4013,9 @@ func (c *Controller) apply(ctx context.Context, event ports.ChatEvent) error {
 			}, now)
 
 	case ports.ChatEventThreadRenamed:
+		if !c.isRootProviderEvent(event) {
+			return nil
+		}
 		return c.applyThreadTitle(ctx, event.Title, now)
 
 	case ports.ChatEventApprovalResolved:
@@ -4107,13 +4110,18 @@ func (c *Controller) apply(ctx context.Context, event ports.ChatEvent) error {
 				Kind:    domain.ActivityKindError,
 				Status:  domain.ActivityStatusFailed,
 				Summary: message,
-				Detail:  detail,
+				Detail:  withSubagentLink(detail, event.Detail),
 			}, now)
 
 	default:
 		// An event kind this build does not model is archived but not projected.
 		return nil
 	}
+}
+
+// A root-scoped event may omit its provider ID; child threads always identify themselves.
+func (c *Controller) isRootProviderEvent(event ports.ChatEvent) bool {
+	return event.ProviderConversationID == "" || event.ProviderConversationID == c.conv.ProviderConversationID()
 }
 
 // afterProject performs effects that intentionally live outside the SQLite
@@ -4158,7 +4166,9 @@ func (c *Controller) afterProject(ctx context.Context, event ports.ChatEvent, pr
 			errors.Is(event.Err, ports.ErrChatPromptStalled)
 		_ = c.drainLocked(ctx, releaseQueue) // drain logs failures.
 	case ports.ChatEventProviderState:
-		c.reportProviderState(ctx, event.ThreadState, now)
+		if c.isRootProviderEvent(event) {
+			c.reportProviderState(ctx, event.ThreadState, now)
+		}
 	case ports.ChatEventApprovalRequested:
 		c.reportActivity(ctx, domain.ActivityWaitingInput, "chat.approval.requested", now)
 	case ports.ChatEventApprovalResolved:
@@ -4168,7 +4178,7 @@ func (c *Controller) afterProject(ctx context.Context, event ports.ChatEvent, pr
 	case ports.ChatEventInputResolved:
 		c.reportInteractionResolved(ctx, "chat.input.resolved", now)
 	case ports.ChatEventCompacted:
-		if event.ProviderConversationID != "" && event.ProviderConversationID != c.conv.ProviderConversationID() {
+		if !c.isRootProviderEvent(event) {
 			return
 		}
 		if compactionStatus(event) == domain.ActivityStatusRunning {
@@ -4626,6 +4636,32 @@ func planActivityStatus(plan domain.ConversationPlan) domain.ActivityStatus {
 		}
 	}
 	return domain.ActivityStatusCompleted
+}
+
+// withSubagentLink keeps the launch a subagent's plan or fatal error belongs to. A
+// driver that files a child's work under its launch names it on the event, and the
+// row then reads as one of that child's steps rather than as the parent's.
+func withSubagentLink(detail, from []byte) []byte {
+	var link struct {
+		Parent    string `json:"parentProviderItemId"`
+		ChildTurn bool   `json:"childTurn"`
+	}
+	if len(from) == 0 || json.Unmarshal(from, &link) != nil || link.Parent == "" {
+		return detail
+	}
+	fields := map[string]any{}
+	if json.Unmarshal(detail, &fields) != nil {
+		return detail
+	}
+	fields["parentProviderItemId"] = link.Parent
+	if link.ChildTurn {
+		fields["childTurn"] = true
+	}
+	encoded, err := json.Marshal(fields)
+	if err != nil {
+		return detail
+	}
+	return encoded
 }
 
 // planDetail is the plan's typed payload. The steps go in as structure rather than
