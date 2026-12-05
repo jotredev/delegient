@@ -260,6 +260,7 @@ import { registerBrowserVaultIpc } from "./main/browser-vault-ipc";
 import { VaultStore } from "./main/browser-vault-store";
 import { vaultPlatformSupported } from "./main/browser-vault";
 import { createWindowComposition, type WindowComposition } from "./main/window-composition";
+import { MIN_MAIN_WINDOW_HEIGHT, MIN_MAIN_WINDOW_WIDTH, readMainWindowState, rememberMainWindow, restoreMainWindowBounds } from "./main/window-state";
 import { AgentBrowserRuntime } from "./main/agent-browser-runtime";
 import { sameBrowserRuntimeIdentity, type BrowserRuntimeIdentity } from "./main/browser-runtime-identity";
 import { connectSupervisor, type SupervisorLinkHandle } from "./main/supervisor-link";
@@ -943,7 +944,7 @@ const WINDOW_SHOW_FALLBACK_MS = 2_500;
 /** Windows created hidden whose showWhenRendererLoaded has not shown them yet. */
 const windowsAwaitingFirstShow = new WeakSet<BaseWindow>();
 
-function showWhenRendererLoaded(window: BaseWindow, contents: WebContents): void {
+function showWhenRendererLoaded(window: BaseWindow, contents: WebContents, maximized = false): void {
 	let shown = false;
 	windowsAwaitingFirstShow.add(window);
 	const show = () => {
@@ -951,8 +952,9 @@ function showWhenRendererLoaded(window: BaseWindow, contents: WebContents): void
 		shown = true;
 		windowsAwaitingFirstShow.delete(window);
 		clearTimeout(fallback);
-		if (window.isDestroyed() || window.isVisible()) return;
-		window.show();
+		if (window.isDestroyed()) return;
+		if (maximized) window.maximize();
+		if (!window.isVisible()) window.show();
 	};
 	const fallback = setTimeout(show, WINDOW_SHOW_FALLBACK_MS);
 	contents.once("did-finish-load", show);
@@ -1234,11 +1236,14 @@ async function createWindowInternal(): Promise<void> {
 		fromPartition: (partition) => session.fromPartition(partition),
 	});
 	await profileImporter.initialize();
+	const windowStatePath = path.join(app.getPath("userData"), "main-window-state.json");
+	const savedWindowState = readMainWindowState(windowStatePath);
 	const windowOptions: Electron.BaseWindowConstructorOptions = {
 		width: 1320,
 		height: 860,
-		minWidth: 960,
-		minHeight: 640,
+		...(savedWindowState && restoreMainWindowBounds(savedWindowState.bounds, screen.getPrimaryDisplay(), screen.getAllDisplays())),
+		minWidth: MIN_MAIN_WINDOW_WIDTH,
+		minHeight: MIN_MAIN_WINDOW_HEIGHT,
 		title: app.isPackaged ? APP_DISPLAY_NAME : `${APP_DISPLAY_NAME} (dev)`,
 		icon: windowIconPath(),
 		backgroundColor: NATIVE_WINDOW_BACKGROUND_DARK,
@@ -1287,6 +1292,17 @@ async function createWindowInternal(): Promise<void> {
 	syncNativeWindowBackground(true);
 	const shellWebContents = getShellWebContents();
 	if (!shellWebContents) throw new Error("Delegient shell WebContents was not created");
+	const savedZoomLevel = savedWindowState?.zoomLevel;
+	let zoomRestored = savedZoomLevel === undefined;
+	if (savedZoomLevel !== undefined) {
+		shellWebContents.once("did-finish-load", () => {
+			shellWebContents.setZoomLevel(savedZoomLevel);
+			zoomRestored = true;
+		});
+	}
+	rememberMainWindow(mainWindow, windowStatePath, () =>
+		!zoomRestored || shellWebContents.isDestroyed() ? savedZoomLevel : shellWebContents.getZoomLevel(),
+	);
 	trustedShellWebContents.set(shellWebContents.id, shellWebContents);
 	shellLaunchStarts.set(
 		shellWebContents.id,
@@ -1541,7 +1557,7 @@ async function createWindowInternal(): Promise<void> {
 	}
 
 	mainWindow.once("show", () => launchTiming.mark("windowShown"));
-	showWhenRendererLoaded(mainWindow, shellWebContents);
+	showWhenRendererLoaded(mainWindow, shellWebContents, savedWindowState?.maximized);
 	void shellWebContents.loadURL(rendererUrl());
 
 	if (isDev && process.env.DELEGIENT_OPEN_DEVTOOLS === "1") {
