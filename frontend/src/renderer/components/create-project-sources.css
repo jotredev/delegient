@@ -50,7 +50,7 @@
 		transition: transform 280ms var(--ease-out), background-color 200ms ease-out, border-color 200ms ease-out;
 	}
 
-	.project-source-tile:not(:disabled):hover [data-source="local"] .folder-illustration-document {
+	.project-source-tile:not(:disabled):hover :is([data-source="local"], [data-source="orchestrator"], [data-source="direct-task"]) .folder-illustration-document {
 		transform: translateY(-0.75rem) rotate(-6deg);
 	}
 

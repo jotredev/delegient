@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { ProjectOrchestratorAction } from "../hooks/useProjectOrchestratorAction";
@@ -38,11 +38,16 @@ describe("ProjectBoardEmpty", () => {
 		expect(screen.getByText(/The orchestrator already has a conversation/)).toBeInTheDocument();
 	});
 
-	it("renders the two-half interactive stage when project actions are available", async () => {
+	it("uses the shared folder cards for project actions", async () => {
 		const actions = makeActions();
 		renderWithQuery(<ProjectBoardEmpty projectActions={actions} />);
 
 		expect(screen.getByTestId("board-empty-stage")).toBeInTheDocument();
+		for (const [id, source] of [["board-empty-orchestrator-card", "orchestrator"], ["board-empty-task-card", "direct-task"]]) {
+			const card = screen.getByTestId(id);
+			expect(card).toHaveClass("project-source-tile");
+			expect(card.querySelector(`[data-source="${source}"] .folder-illustration`)).toBeInTheDocument();
+		}
 		expect(screen.getByText("Direct the project with the orchestrator")).toBeInTheDocument();
 		expect(screen.getByText("Direct task")).toBeInTheDocument();
 
@@ -53,41 +58,15 @@ describe("ProjectBoardEmpty", () => {
 		expect(actions.openNewTask).toHaveBeenCalledTimes(1);
 	});
 
-	it.each([false, true])("animates only the hovered board card with orchestratorStarted=%s", (orchestratorStarted) => {
-		renderWithQuery(<ProjectBoardEmpty projectActions={makeActions()} orchestratorStarted={orchestratorStarted} />);
-		const orchestrator = screen.getByTestId("board-empty-orchestrator-card");
-		const task = screen.getByTestId("board-empty-task-card");
-
-		expect(orchestrator).not.toHaveStyle({ opacity: "0" });
-		expect(task).not.toHaveStyle({ opacity: "0" });
-		fireEvent.pointerOver(orchestrator, { pointerType: "mouse" });
-		expect(orchestrator).not.toHaveClass("is-awake");
-		expect(task).not.toHaveClass("is-awake");
-
-		fireEvent.pointerMove(orchestrator, { pointerType: "mouse", clientX: 20, clientY: 20 });
-		expect(orchestrator).toHaveClass("is-awake");
-		expect(task).not.toHaveClass("is-awake");
-
-		fireEvent.pointerOut(orchestrator, { pointerType: "mouse", relatedTarget: task });
-		fireEvent.pointerMove(task, { pointerType: "mouse", clientX: 30, clientY: 20 });
-		expect(orchestrator).not.toHaveClass("is-awake");
-		expect(task).toHaveClass("is-awake");
-
-		fireEvent.pointerOut(task, { pointerType: "mouse" });
-		expect(task).not.toHaveClass("is-awake");
+	it("preserves the different availability of the two actions while spawning an orchestrator", () => {
+		renderWithQuery(<ProjectBoardEmpty projectActions={makeActions({ isSpawning: true })} />);
+		const orchestrator = screen.getByRole("button", { name: "Spawn orchestrator agent" });
+		expect(orchestrator).toBeDisabled();
+		expect(orchestrator).toHaveAttribute("aria-busy", "true");
+		expect(screen.getByRole("button", { name: "New task" })).toBeEnabled();
 	});
 
-	it("resets the illustration when switching between two empty projects", () => {
-		const { rerender } = renderWithQuery(<ProjectBoardEmpty projectActions={makeActions()} />);
-		fireEvent.pointerMove(screen.getByTestId("board-empty-task-card"), { pointerType: "mouse", clientX: 20, clientY: 20 });
-		expect(screen.getByTestId("board-empty-task-card")).toHaveClass("is-awake");
-
-		rerender(<ProjectBoardEmpty projectActions={makeActions({ projectId: "proj-2" })} />);
-
-		expect(screen.getByTestId("board-empty-task-card")).not.toHaveClass("is-awake");
-	});
-
-	it("switches the orchestrator half to the live conversation state once an orchestrator exists", () => {
+	it("keeps the resume action on the shared folder card when an orchestrator exists", () => {
 		const actions = makeActions({
 			orchestrator: {
 				id: "orch-1",
@@ -103,7 +82,6 @@ describe("ProjectBoardEmpty", () => {
 		});
 		renderWithQuery(<ProjectBoardEmpty projectActions={actions} orchestratorStarted />);
 
-		expect(screen.getByTestId("board-empty-stage")).toHaveClass("state-with");
 		expect(screen.getByText("Your orchestrator is waiting for you")).toBeInTheDocument();
 		expect(screen.getByTestId("board-empty-orchestrator-card")).toHaveAccessibleName(/Orchestrator/);
 	});

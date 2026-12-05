@@ -9,9 +9,9 @@ import { useShell } from "../lib/shell-context";
 import { useOrchestratorReplyState } from "../stores/orchestrator-reply-store";
 import { useUiStore } from "../stores/ui-store";
 import { STANDALONE_WORKSPACE_ID } from "../types/workspace";
-import { BoardEmptyStage } from "./BoardEmptyStage";
 import { CreateProjectFlow } from "./CreateProjectFlow";
 import { orchestratorReplyLabel } from "./OrchestratorReplyIcon";
+import { ProjectSourceCard } from "./ProjectSourceCard";
 import { TopbarActionError } from "./TopbarActionError";
 import { Button } from "./ui/button";
 import { WelcomePanel } from "./WelcomePanel";
@@ -53,11 +53,8 @@ export function BoardWelcome() {
 }
 
 /**
- * A project board with no worker sessions. When the user can act on the
- * project (`projectActions` provided), the center shows the two-half
- * interactive stage where each card is the action button (Orchestrator on the
- * left, Direct task on the right). Shared-project guests see the quiet
- * read-only empty state instead.
+ * A project board with no workers offers the orchestrator and a direct task
+ * through the same folder cards as Home. Guests get the read-only empty state.
  */
 export function ProjectBoardEmpty({
 	actions,
@@ -94,6 +91,7 @@ export function ProjectBoardEmpty({
 			openOrchestrator,
 		} = projectActions;
 		const busy = isSpawning || isProjectRestarting || isProvisioning;
+		const hasOrchestrator = orchestratorStarted || Boolean(orchestrator);
 		const activity = orchestrator ? getAgentActivityView(orchestrator.activity, t).label : undefined;
 		const actionLabel = orchestrator ? t("shell.openOrchestrator") : t("shell.spawnOrchestrator");
 		const orchestratorAriaLabel = orchestratorReplyLabel(
@@ -107,7 +105,7 @@ export function ProjectBoardEmpty({
 				className="flex h-full min-h-0 flex-col items-center overflow-y-auto p-3.5"
 				data-testid="project-board-empty"
 			>
-				<div className="flex w-full max-w-[1360px] flex-1 min-h-0 flex-col justify-center gap-3">
+				<div className="my-auto flex w-full max-w-[640px] shrink-0 flex-col gap-3">
 					{spawnError ? (
 						<motion.div
 							initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
@@ -126,19 +124,32 @@ export function ProjectBoardEmpty({
 						</motion.div>
 					) : null}
 
-					<BoardEmptyStage
-						key={projectActions.projectId}
-						orchestrator={orchestrator}
-						orchestratorStarted={orchestratorStarted || Boolean(orchestrator)}
-						hostId={projectActions.hostId ?? hostId}
-						orchestratorAriaLabel={orchestratorAriaLabel}
-						newTaskAriaLabel={t("shell.newTask")}
-						orchestratorDisabled={busy}
-						orchestratorBusy={busy}
-						newTaskDisabled={isProjectRestarting || isProvisioning}
-						onOpenOrchestrator={() => openOrchestrator()}
-						onOpenNewTask={() => openNewTask()}
-					/>
+					<div
+						className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,16rem),1fr))] gap-3 [--illustrated-card-light-surface:var(--group)]"
+						data-testid="board-empty-stage"
+					>
+						<ProjectSourceCard
+							source="orchestrator"
+							label={t(hasOrchestrator ? "board.empty.orqWithTitle" : "board.empty.orqTitle")}
+							hint={t(hasOrchestrator ? "board.empty.orqWithBody" : "board.empty.orqBody")}
+							aria-label={orchestratorAriaLabel}
+							aria-busy={busy}
+							disabled={busy}
+							data-telemetry-id="topbar.open_orchestrator"
+							data-testid="board-empty-orchestrator-card"
+							onClick={() => openOrchestrator()}
+						/>
+						<ProjectSourceCard
+							source="direct-task"
+							label={t("board.empty.directTitle")}
+							hint={t("board.empty.directBody")}
+							aria-label={t("shell.newTask")}
+							disabled={isProjectRestarting || isProvisioning}
+							data-telemetry-id="topbar.new_task"
+							data-testid="board-empty-task-card"
+							onClick={() => openNewTask()}
+						/>
+					</div>
 
 					{offer ? <div className="w-full">{offer}</div> : null}
 				</div>
