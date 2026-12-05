@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { RestartToUpdateDialog } from "./RestartToUpdateDialog";
@@ -228,13 +228,17 @@ it("names the sessions that would lose a turn and waits for confirmation", async
 		{ sessions: [session(), session({ id: "s2", mode: "tui", title: "Terminal one" })] },
 	];
 	useUiStore.setState({ updateInstallPromptOpen: true });
-	renderDialog({ state: "downloaded", version: "1.2.3" });
+	renderDialog({ state: "downloaded", version: "1.2.3", releaseNotes: "Safer updates" });
 
-	const warning = await screen.findByTestId("restart-sessions-warning");
+	const warning = await screen.findByRole("region", { name: "1 chat session will lose its current turn" });
+	const notes = await screen.findByRole("region", { name: "What's new" });
 	expect(warning).toHaveTextContent("1 chat session will lose its current turn");
 	expect(warning).toHaveTextContent("agent-orchestrator · Fix the updater");
 	// The TUI session survives a quit, so naming it would be crying wolf.
 	expect(warning).not.toHaveTextContent("Terminal one");
+	expect(within(notes).getByText("Safer updates")).toBeVisible();
+	expect(warning.compareDocumentPosition(notes) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+	await waitFor(() => expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus());
 
 	expect(updInstall).not.toHaveBeenCalled();
 	await userEvent.click(screen.getByRole("button", { name: "Restart & install" }));

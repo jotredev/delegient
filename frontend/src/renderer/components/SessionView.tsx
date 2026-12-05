@@ -3379,6 +3379,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 										// Not on screen while a maximized Browser or Files covers the workspace.
 										active={url === activePRUrl && !browserPoppedOut && !filesPoppedOut}
 										hostId={hostId}
+										onOpenChange={openCenterFile}
 										onViewInDiff={handleOpenReviewFile}
 										request={prTabs.request?.url === url ? prTabs.request : undefined}
 										session={session}

@@ -2270,7 +2270,7 @@
 	"update.restart.noNotes": "이 빌드의 릴리스 노트가 게시되지 않았습니다.",
 	"update.restart.sessionsTitle_one": "채팅 세션 1개가 현재 턴을 잃습니다",
 	"update.restart.sessionsTitle_other": "채팅 세션 {{count}}개가 현재 턴을 잃습니다",
-	"update.restart.sessionsBody": "다시 시작하면 진행 중인 턴이 중단됩니다. 터미널 세션과 Codex 채팅 세션은 자동으로 다시 연결됩니다.",
+	"update.restart.sessionsBody": "이 세션들이 끝난 후에 다시 시작하세요.",
 	"update.restart.confirm": "다시 시작하고 설치",
 	"update.restart.preparing": "업데이트 준비 중…",
 	"update.restart.retry": "Delegient 다시 시작",

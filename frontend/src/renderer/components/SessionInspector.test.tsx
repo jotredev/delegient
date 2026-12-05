@@ -1380,13 +1380,13 @@ describe("SessionInspector PR section", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 
-  it("shows a PR's description and comments in its tab; checks and labels stay on the card", async () => {
+  it("gives the PR conversation, changes and checks their own sections", async () => {
     const summary = { ...conversationPR(), description: "Adds the search box.", labels: [{ name: "bug" }], ci: { autoInjectCI: true, state: "passing" as const, failingChecks: [], checks: [{ name: "lint", status: "passed" as const }] } };
     servePRTab(summary);
     const pane = within(await screen.findByTestId("pr-tab-pane"));
     expect(pane.getByRole("heading", { level: 2 })).toHaveTextContent(summary.title);
     expect(pane.getByText(/#7$/)).toBeInTheDocument();
-    expect(pane.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["Summary", "Comments4"]);
+    expect(pane.getAllByRole("tab").map((tab) => tab.getAttribute("data-state"))).toEqual(["active", "inactive", "inactive", "inactive"]);
     expect(pane.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
     const panel = (text: HTMLElement) => text.closest("[role='tabpanel']");
     expect(panel(pane.getByText("Adds the search box."))).toHaveAttribute("data-state", "active");
@@ -1394,8 +1394,54 @@ describe("SessionInspector PR section", () => {
     expect(panel(pane.getByText("Adds the search box."))).toHaveAttribute("data-state", "inactive");
     // Resolved threads are here too, folded.
     expect(panel(pane.getByTestId("pr-comments-resolved"))).toHaveAttribute("data-state", "active");
-    expect(pane.queryByTestId("pr-checks")).not.toBeInTheDocument();
+    await userEvent.click(pane.getByRole("tab", { name: "Checks" }));
+    const checks = within(await pane.findByTestId("pr-checks"));
+    expect(checks.getByText("lint")).toBeInTheDocument();
     expect(pane.queryByTestId("pr-labels-reviewers")).not.toBeInTheDocument();
+  });
+
+  it("opens a changed file at the PR snapshot, with the compared base and tip", async () => {
+    const summary = { ...conversationPR(), headSha: "head-7" };
+    const openChange = vi.fn();
+    servePRTab(summary, { onOpenChange: openChange });
+    const respond = getMock.getMockImplementation()!;
+    getMock.mockImplementation(async (path: string, ...rest: unknown[]) => path === "/api/v1/sessions/{sessionId}/workspace/history"
+      ? { data: { commits: [], view: { kind: "pull_request", rangeMode: "since_base", baseSha: "base-7", tipSha: "head-7" } } }
+      : respond(path, ...rest));
+    postMock.mockImplementation(async (path: string) => path === "/api/v1/sessions/{sessionId}/workspace/history/selection"
+      ? { data: { combinable: true, files: [{ path: "src/search.ts", additions: 4, deletions: 1, status: "modified" }] } }
+      : { data: {} });
+    const pane = within(await screen.findByTestId("pr-tab-pane"));
+    expect(getMock.mock.calls.some(([path]) => path === "/api/v1/sessions/{sessionId}/workspace/history")).toBe(false);
+
+    await userEvent.click(pane.getByRole("tab", { name: /^Changes/ }));
+    await waitFor(() => expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/workspace/history/selection", expect.objectContaining({
+      body: expect.objectContaining({ prNumber: 7, sourceUrl: summary.url, expectedTipSha: "head-7", expectedBaseSha: "base-7" }),
+    })));
+    const files = within(await pane.findByRole("list", { name: "Changed files" }));
+    await userEvent.click(files.getByRole("button", { name: /src\/search\.ts/ }));
+
+    expect(openChange).toHaveBeenCalledWith("src/search.ts", expect.objectContaining({
+      mode: "diff",
+      scope: "committed",
+      source: expect.objectContaining({
+        kind: "snapshot",
+        view: { prNumber: 7, sourceUrl: summary.url, expectedTipSha: "head-7", expectedBaseSha: "base-7" },
+      }),
+    }));
+  });
+
+  it("does not show working tree files when the daemon cannot resolve the PR's range", async () => {
+    const summary = conversationPR();
+    servePRTab(summary);
+    const respond = getMock.getMockImplementation()!;
+    getMock.mockImplementation(async (path: string, ...rest: unknown[]) => path === "/api/v1/sessions/{sessionId}/workspace/history"
+      ? { data: { commits: [], view: { kind: "checked_out", rangeMode: "since_base", baseSha: "base", tipSha: "tip" } } }
+      : respond(path, ...rest));
+    const pane = within(await screen.findByTestId("pr-tab-pane"));
+    await userEvent.click(pane.getByRole("tab", { name: /^Changes/ }));
+    expect(await pane.findByText("Unable to load workspace files")).toBeInTheDocument();
+    expect(postCallsFor("/api/v1/sessions/{sessionId}/workspace/history/selection")).toHaveLength(0);
   });
 
   describe("merging from the PR tab", () => {
@@ -1516,7 +1562,7 @@ describe("SessionInspector PR section", () => {
       unmount();
 
       serveStack({}, { provider: "gitlab" });
-      expect((await screen.findByRole("link", { name: "Open on GitHub" })).querySelector(".lucide-arrow-up-right")).not.toBeNull();
+      expect((await screen.findByRole("link", { name: "Open on GitLab" })).querySelector(".lucide-arrow-up-right")).not.toBeNull();
     });
 
     it("shows no stack for a GitLab PR, or ask for one", async () => {
@@ -2066,8 +2112,7 @@ describe("SessionInspector PR section", () => {
     const summary = conversationPR();
     servePRTab(summary, { onViewInDiff: onOpenReviewFile });
     const thread = await screen.findByRole("article", { name: "src/search.ts:12" });
-    await userEvent.click(within(thread).getByRole("button", { name: "Actions for src/search.ts:12" }));
-    await userEvent.click(await screen.findByRole("menuitem", { name: "View in diff" }));
+    await userEvent.click(within(thread).getByRole("button", { name: "src/search.ts:12" }));
     expect(onOpenReviewFile).toHaveBeenCalledWith({ path: "src/search.ts", line: 12 });
   });
 

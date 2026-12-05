@@ -2683,7 +2683,7 @@
 	"update.restart.noNotes": "No release notes were published for this build.",
 	"update.restart.sessionsTitle_one": "1 chat session will lose its current turn",
 	"update.restart.sessionsTitle_other": "{{count}} chat sessions will lose their current turn",
-	"update.restart.sessionsBody": "Restarting stops these mid-turn. Terminal sessions and Codex chat sessions reconnect on their own.",
+	"update.restart.sessionsBody": "Wait for these sessions to finish before restarting.",
 	"update.restart.confirm": "Restart & install",
 	"update.restart.retry": "Relaunch Delegient",
 	"update.restart.preparing": "Preparing update…",

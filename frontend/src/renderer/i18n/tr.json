@@ -2683,7 +2683,7 @@
 	"update.restart.noNotes": "Bu derleme için sürüm notu yayımlanmadı.",
 	"update.restart.sessionsTitle_one": "1 sohbet oturumu geçerli turunu kaybeder",
 	"update.restart.sessionsTitle_other": "{{count}} sohbet oturumu geçerli turunu kaybeder",
-	"update.restart.sessionsBody": "Yeniden başlatmak bunları tur ortasında durdurur. Terminal oturumları ve Codex sohbet oturumları kendiliğinden yeniden bağlanır.",
+	"update.restart.sessionsBody": "Yeniden başlatmadan önce bu oturumların bitmesini bekleyin.",
 	"update.restart.confirm": "Yeniden başlat ve kur",
 	"update.restart.retry": "Delegient'i yeniden başlatın",
 	"update.restart.preparing": "Güncelleme hazırlanıyor…",

@@ -2270,7 +2270,7 @@
 	"update.restart.noNotes": "Für diesen Build wurden keine Versionshinweise veröffentlicht.",
 	"update.restart.sessionsTitle_one": "1 Chat-Sitzung verliert ihren aktuellen Zug",
 	"update.restart.sessionsTitle_other": "{{count}} Chat-Sitzungen verlieren ihren aktuellen Zug",
-	"update.restart.sessionsBody": "Ein Neustart bricht diese mitten im Zug ab. Terminal-Sitzungen und Codex-Chat-Sitzungen verbinden sich selbst wieder.",
+	"update.restart.sessionsBody": "Warte mit dem Neustart, bis diese Sitzungen fertig sind.",
 	"update.restart.confirm": "Neu starten und installieren",
 	"update.restart.preparing": "Update wird vorbereitet…",
 	"update.restart.retry": "Delegient neu starten",

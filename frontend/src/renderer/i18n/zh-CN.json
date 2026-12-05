@@ -2254,7 +2254,7 @@
 	"update.restart.noNotes": "此版本未发布更新说明。",
 	"update.restart.sessionsTitle_one": "1 个聊天会话将丢失当前轮次",
 	"update.restart.sessionsTitle_other": "{{count}} 个聊天会话将丢失当前轮次",
-	"update.restart.sessionsBody": "重启会中断这些会话。终端会话和 Codex 聊天会话会自动重新连接。",
+	"update.restart.sessionsBody": "请等待这些会话结束后再重启。",
 	"update.restart.confirm": "重启并安装",
 	"update.restart.preparing": "正在准备更新…",
 	"update.restart.retry": "重新启动 Delegient",

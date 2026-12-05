@@ -2717,7 +2717,7 @@
 	"update.restart.sessionsTitle_few": "{{count}} чат-сессии потеряют текущий ход",
 	"update.restart.sessionsTitle_many": "{{count}} чат-сессий потеряют текущий ход",
 	"update.restart.sessionsTitle_other": "{{count}} чат-сессии потеряют текущий ход",
-	"update.restart.sessionsBody": "Перезапуск остановит эти сессии посреди хода. Терминальные сессии и чат-сессии Codex переподключатся автоматически.",
+	"update.restart.sessionsBody": "Дождитесь завершения этих сеансов перед перезапуском.",
 	"update.restart.confirm": "Перезапустить и установить",
 	"update.restart.retry": "Перезапустить Delegient",
 	"update.restart.preparing": "Подготовка обновления…",

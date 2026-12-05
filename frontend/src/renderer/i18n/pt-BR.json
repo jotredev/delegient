@@ -2308,7 +2308,7 @@
 	"update.restart.sessionsTitle_many": "{{count}} sessões de chat perderão o turno atual",
 	"update.restart.sessionsTitle_one": "1 sessão de chat perderá o turno atual",
 	"update.restart.sessionsTitle_other": "{{count}} sessões de chat perderão o turno atual",
-	"update.restart.sessionsBody": "Reiniciar interrompe essas sessões no meio do turno. Sessões de terminal e de chat do Codex se reconectam sozinhas.",
+	"update.restart.sessionsBody": "Aguarde o término dessas sessões antes de reiniciar.",
 	"update.restart.confirm": "Reiniciar e instalar",
 	"update.restart.preparing": "Preparando atualização…",
 	"update.restart.retry": "Reiniciar Delegient",

@@ -2270,7 +2270,7 @@
 	"update.restart.noNotes": "このビルドのリリースノートは公開されていません。",
 	"update.restart.sessionsTitle_one": "1 件のチャットセッションが現在のターンを失います",
 	"update.restart.sessionsTitle_other": "{{count}} 件のチャットセッションが現在のターンを失います",
-	"update.restart.sessionsBody": "再起動するとこれらは途中で中断されます。ターミナルセッションと Codex チャットセッションは自動的に再接続します。",
+	"update.restart.sessionsBody": "これらのセッションが終わってから再起動してください。",
 	"update.restart.confirm": "再起動してインストール",
 	"update.restart.preparing": "更新を準備しています…",
 	"update.restart.retry": "Delegientを再起動",
