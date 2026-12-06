@@ -131,6 +131,7 @@ export function ArtifactPageFrame({ src, title, className = "absolute inset-0 h-
 	return (
 		<iframe
 			className={className}
+			data-artifact-find-frame=""
 			ref={frameRef}
 			sandbox="allow-scripts allow-same-origin"
 			src={src}

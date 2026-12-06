@@ -220,12 +220,12 @@ func pageTag(r *http.Request, tag string) string {
 // with ?source=1 the page as the agent wrote it, for reading: plain text,
 // without the bootstrap. tag names the stored page and the bootstrap version,
 // since the bootstrap is added as the page is served.
-func serveSandboxedPage(w http.ResponseWriter, r *http.Request, csp string, page []byte, tag string) {
+func serveSandboxedPage(w http.ResponseWriter, r *http.Request, csp string, page []byte, tag string, findOrigins ...string) {
 	if r.URL.Query().Get("source") == "1" {
 		serveSandboxed(w, r, csp, page, "text/plain; charset=utf-8", pageTag(r, tag))
 		return
 	}
-	serveSandboxed(w, r, csp, renderpage.Document(page), "text/html; charset=utf-8", tag)
+	serveSandboxed(w, r, csp, renderpage.Document(page, findOrigins...), "text/html; charset=utf-8", tag)
 }
 
 // setSandboxHeaders sets what every sandboxed response carries, 304s included:

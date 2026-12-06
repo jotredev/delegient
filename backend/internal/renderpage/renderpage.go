@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	_ "embed"
 	"encoding/hex"
+	"encoding/json"
 	"regexp"
 	"strings"
 	"unicode"
@@ -13,6 +14,15 @@ import (
 
 //go:embed render_bootstrap.js
 var bootstrapJS string
+
+//go:embed artifact_find.js
+var artifactFindJS string
+
+// bootstrapScript runs the shared find engine and the bootstrap as one classic
+// script. The engine is an ES module for the renderer, so its single export
+// keyword is dropped, and both run inside a function so the engine adds no
+// global name that an agent page could collide with or replace.
+var bootstrapScript = "(function (allowedFindOrigins) {\n" + strings.Replace(artifactFindJS, "export function createArtifactSearchEngine(", "function createArtifactSearchEngine(", 1) + "\n" + bootstrapJS + "\n})"
 
 // The variables agent pages style against (documented in commands/render.md).
 // The host replaces this rule before first paint with the reader's live theme.
@@ -63,6 +73,16 @@ var Version = func() string {
 	return hex.EncodeToString(sum[:])[:12]
 }()
 
+// VersionWithFindOrigins also varies the document cache with the local Find bridge policy.
+func VersionWithFindOrigins(origins ...string) string {
+	if len(origins) == 0 {
+		return Version
+	}
+	encoded, _ := json.Marshal(origins)
+	sum := sha256.Sum256(encoded)
+	return Version + "-" + hex.EncodeToString(sum[:])[:12]
+}
+
 const (
 	themeStyleOpen = `<style id="ao-theme">`
 	// viewportMeta is the viewport AO adds to a page with none. Renders stored
@@ -77,7 +97,7 @@ const (
 // where it was injected, and ends at the first </script>, because the
 // bootstrap never contains one. It is replaced by the current bootstrap. The
 // same markup anywhere else is the agent's, and stays.
-func Document(stored []byte) []byte {
+func Document(stored []byte, findOrigins ...string) []byte {
 	page := string(stored)
 	at := 0
 	if loc := leadingDoctype.FindStringIndex(page); loc != nil {
@@ -91,7 +111,7 @@ func Document(stored []byte) []byte {
 			page = page[:at] + page[at+end+len("</script>"):]
 		}
 	}
-	return []byte(inject(page))
+	return []byte(inject(page, findOrigins...))
 }
 
 // inject places the theme style and bootstrap script ahead of the page's own
@@ -101,11 +121,12 @@ func Document(stored []byte) []byte {
 // after the bootstrap, with no HTML tokenizer (golang.org/x/net is not a
 // dependency). The viewport meta follows the script, outside the block
 // Document removes, so injecting twice yields the same document.
-func inject(page string) string {
+func inject(page string, findOrigins ...string) string {
 	var b strings.Builder
 	b.WriteString(themeStyleOpen + defaultThemeCSS + `</style>`)
 	b.WriteString(`<style>` + baseCSS + `</style>`)
-	b.WriteString(`<script>` + bootstrapJS + `</script>`)
+	origins, _ := json.Marshal(findOrigins)
+	b.WriteString(`<script>` + bootstrapScript + "(" + string(origins) + ");</script>")
 	if !pageViewport.MatchString(page) {
 		b.WriteString(viewportMeta)
 	}

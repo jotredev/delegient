@@ -220,6 +220,8 @@ type SessionsController struct {
 	AgentBrowserToken string
 	// ArtifactVersions serves artifact version history; nil leaves those routes unimplemented.
 	ArtifactVersions ArtifactVersionService
+	// ArtifactFindOrigins are the configured renderer origins allowed to search inline documents.
+	ArtifactFindOrigins []string
 }
 
 // Register mounts the session routes on the supplied router.
@@ -1010,7 +1012,7 @@ func (c *SessionsController) inlineArtifactOrigin(w http.ResponseWriter, r *http
 		return
 	}
 	asset := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
-	serveArtifactFile(w, r, inlineArtifactContentSecurityPolicy, sess.Metadata.ArtifactDir, asset)
+	serveArtifactFile(w, r, inlineArtifactContentSecurityPolicy, sess.Metadata.ArtifactDir, asset, c.ArtifactFindOrigins...)
 }
 
 func isPreviewLoopback(host string) bool {

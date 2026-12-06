@@ -3,8 +3,10 @@ package httpd
 import (
 	"context"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -244,6 +246,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 			NativeSessions:           deps.NativeSessions,
 			TerminalReplies:          deps.TerminalReplies,
 			DataDir:                  cfg.DataDir,
+			ArtifactFindOrigins:      slices.Sorted(maps.Keys(exactAllowedOrigins(cfg.AllowedOrigins))),
 			Usage:                    deps.UsageHooks,
 			Attachments:              attachmentstore.New(cfg.DataDir),
 			PreviewServer:            deps.PreviewServer,
