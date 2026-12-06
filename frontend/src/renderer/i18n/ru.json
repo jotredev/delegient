@@ -1610,6 +1610,7 @@
 	"notify.earlierLoadFailed": "Не удалось загрузить более ранние уведомления.",
 	"notify.emptyAll": "Уведомлений пока нет.",
 	"notify.loadFailed": "Не удалось загрузить уведомления.",
+	"notify.loadEarlier": "Загрузить более ранние уведомления",
 	"notify.loadEarlierFromHost": "Загрузить более ранние с {{host}}",
 	"notify.loading": "Загрузка уведомлений…",
 	"notify.loadingEarlier": "Загрузка более ранних уведомлений…",
