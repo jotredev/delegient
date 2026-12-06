@@ -246,3 +246,27 @@ VALUES ('old', 'scheduled', 'Old name', 'Old prompt', 'worker', 'FREQ=DAILY', 'U
 		}
 	}
 }
+
+func TestAutomationContinuityMigrationKeepsExistingRunsFresh(t *testing.T) {
+	dataDir := t.TempDir()
+	db := openMigratedDatabaseCopyAt(t, dataDir, 20261201214435151, pragmas)
+	defer db.Close()
+	now := time.Now().UTC()
+	if _, err := db.Exec(`INSERT INTO automations
+		(id, display_name, prompt, kind, harness, rrule_text, timezone, enabled, next_run_at, created_at, updated_at)
+		VALUES ('existing', 'Daily', 'Review', 'worker', 'codex', 'FREQ=DAILY', 'UTC', 1, ?, ?, ?)`, now, now, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	store, err := Open(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer store.Close()
+	automation, found, err := store.GetAutomation(t.Context(), "existing")
+	if err != nil || !found || automation.ContinueSession || !automation.Enabled {
+		t.Fatalf("upgraded automation = %+v, found = %v, err = %v", automation, found, err)
+	}
+}

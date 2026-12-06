@@ -5,7 +5,7 @@ import { useNavigate } from "@tanstack/react-router";
 import { ScrollArea } from "radix-ui";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
-import { ArrowDownUp, ArrowUpRight, Bell, BellRing, CalendarClock, ChevronRight, CircleAlert, Cloud, Folder, ChevronDown, Clock, GitPullRequest, Laptop, ListChecks, FileText, Filter, Pause, Pencil, Play, Plus, Repeat, Trash2, TriangleAlert, type AppIcon, StickyNote } from "@/components/app-icons";
+import { ArrowDownUp, ArrowUpRight, Bell, BellRing, CalendarClock, ChevronRight, CircleAlert, Cloud, Folder, ChevronDown, Clock, GitPullRequest, Laptop, ListChecks, FileText, Filter, History, Pause, Pencil, Play, Plus, Repeat, Trash2, TriangleAlert, type AppIcon, StickyNote } from "@/components/app-icons";
 import { Button, GHOST_PILL_CLASS } from "./ui/button";
 import { CloseButton } from "./ui/close-button";
 import { ResizeHandle } from "./ResizeHandle";
@@ -806,6 +806,10 @@ function AutomationDetails({ item, projectName, busy, onClose, onEdit, onDelete,
 					) : null}
 				</section>
 				<section className="flex flex-col gap-1">
+					<h3 className={FORM_CAPTION_CLASS}>{t("automations.field.eachRun")}</h3>
+					<p className="text-sm text-foreground">{t(item.continueSession ? "automations.eachRun.continue" : "automations.eachRun.fresh")}</p>
+				</section>
+				<section className="flex flex-col gap-1">
 					<h3 className={FORM_CAPTION_CLASS}>{t("automations.runs.title")}</h3>
 					{runs.isLoading ? (
 						<p role="status" className="py-2 text-xs text-muted-foreground">{t("automations.runs.loading")}</p>
@@ -1077,6 +1081,7 @@ type AutomationFormSubmit = CloudAutomationFormSubmit | {
 	effort?: string;
 	timezone?: string;
 	rrule?: string;
+	continueSession?: boolean;
 };
 type AutomationFormDialogProps = {
 	open: boolean;
@@ -1156,6 +1161,7 @@ function AutomationFormDialog({
 	const [model, setModel] = useState("");
 	const [mode, setMode] = useState("");
 	const [effort, setEffort] = useState("");
+	const [continueSession, setContinueSession] = useState(false);
 	// Off, a cloud run's session stays (paused while idle) and the next run continues in it.
 	const [deleteSessionOnComplete, setDeleteSessionOnComplete] = useState(false);
 	const [modelValid, setModelValid] = useState(true);
@@ -1204,6 +1210,7 @@ function AutomationFormDialog({
 		setModel(automation?.model ?? "");
 		setMode(automation?.mode ?? "");
 		setEffort(automation?.effort ?? "");
+		setContinueSession(automation?.continueSession ?? false);
 		setDeleteSessionOnComplete(cloudAutomation?.deleteSessionOnComplete ?? false);
 		setModelValid(true);
 		const defaultTime = nowLocalHHMM();
@@ -1386,6 +1393,7 @@ function AutomationFormDialog({
 				});
 			} else await onSubmit({
 				runsOn: "local",
+				...(continueSession !== (automation?.continueSession ?? false) ? { continueSession } : {}),
 				// Kind is not a form choice: automations are workers, and editing
 				// leaves the stored kind untouched.
 				...(editing ? {} : { projectId, timezone, templateId, useCase: template?.useCase ?? "unknown", kind: "worker" as const }),
@@ -1409,7 +1417,7 @@ function AutomationFormDialog({
 
 	return (
 		<Dialog open={open} onOpenChange={onOpenChange}>
-			<DialogContent showCloseButton={false} className={cn(centeredOnboardingDialogClass, "automation-form h-[min(704px,calc(100svh-36px))] max-h-none w-[min(1040px,calc(100vw-28px))] rounded-panel")}>
+			<DialogContent showCloseButton={false} className={cn(centeredOnboardingDialogClass, "automation-form max-h-none w-[min(1040px,calc(100vw-28px))] rounded-panel", isCloud ? "h-[min(704px,calc(100svh-36px))]" : "h-[min(756px,calc(100svh-36px))]")}>
 				<header className="automation-form__header">
 					<span className="automation-form__header-icon">
 						<CalendarClock aria-hidden="true" className="size-icon-lg" />
@@ -1561,6 +1569,21 @@ function AutomationFormDialog({
 							) : null}
 							</div>
 						</div>
+						{!isCloud ? (
+							<Field label={t("automations.field.eachRun")}>
+								<AutomationSelect
+									icon={History}
+									label={t("automations.field.eachRun")}
+									value={continueSession ? "continue" : "fresh"}
+									onValueChange={(value) => setContinueSession(value === "continue")}
+									options={[
+										{ value: "fresh", label: t("automations.eachRun.fresh") },
+										{ value: "continue", label: t("automations.eachRun.continue") },
+									]}
+								/>
+								<p className={onboardingFieldHintClass}>{t(continueSession ? "automations.eachRun.continueHint" : "automations.eachRun.freshHint")}</p>
+							</Field>
+						) : null}
 						{isCloud && !cloudHarness ? (
 							<div className="flex flex-wrap items-center justify-between gap-3">
 								<p id="automation-agent-login" className={onboardingFieldHintClass}>{t("automations.cloud.connectAgentHint")}</p>
@@ -1736,6 +1759,7 @@ function AutomationFormDialog({
 							</div>
 						) : <p className={onboardingFieldHintClass}>{t("automations.timezone", { timezone })}</p>}
 						</section>
+
 						{isCloud ? (
 							// What the switch does is visible help it is described by, as a Settings
 							// row's description: a tooltip only names a control (DESIGN.md).

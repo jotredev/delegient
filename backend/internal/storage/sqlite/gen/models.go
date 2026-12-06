@@ -198,24 +198,25 @@ type AppSetting struct {
 }
 
 type Automation struct {
-	ID          domain.AutomationID
-	ProjectID   *domain.ProjectID
-	DisplayName string
-	Prompt      string
-	Kind        domain.SessionKind
-	Harness     domain.AgentHarness
-	RruleText   string
-	Timezone    string
-	Enabled     bool
-	NextRunAt   time.Time
-	LastRunAt   sql.NullTime
-	CreatedAt   time.Time
-	UpdatedAt   time.Time
-	Model       string
-	Mode        string
-	Effort      string
-	TemplateID  string
-	UseCase     string
+	ID              domain.AutomationID
+	ProjectID       *domain.ProjectID
+	DisplayName     string
+	Prompt          string
+	Kind            domain.SessionKind
+	Harness         domain.AgentHarness
+	RruleText       string
+	Timezone        string
+	Enabled         bool
+	NextRunAt       time.Time
+	LastRunAt       sql.NullTime
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+	Model           string
+	Mode            string
+	Effort          string
+	TemplateID      string
+	UseCase         string
+	ContinueSession bool
 }
 
 type AutomationRun struct {

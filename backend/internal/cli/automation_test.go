@@ -191,6 +191,25 @@ func TestAutomationCreatePostsDaemonContract(t *testing.T) {
 	}
 }
 
+func TestAutomationCLIUpdatesSessionContinuity(t *testing.T) {
+	cfg := setConfigEnv(t)
+	server, capture := automationServer(t, http.StatusOK, `{"automation":{"id":"one"}}`)
+	writeRunFileFor(t, cfg, server)
+	for _, enabled := range []bool{true, false} {
+		_, stderr, err := executeCLI(t, Deps{ProcessAlive: func(int) bool { return true }}, "automation", "update", "one", "--continue-session="+strconv.FormatBool(enabled))
+		if err != nil {
+			t.Fatalf("update: %v stderr=%s", err, stderr)
+		}
+		var body map[string]any
+		if err := json.Unmarshal(capture.body, &body); err != nil {
+			t.Fatal(err)
+		}
+		if capture.method != http.MethodPatch || body["continueSession"] != enabled {
+			t.Fatalf("request=%s %s", capture.method, capture.body)
+		}
+	}
+}
+
 func TestAutomationDeleteRequiresMatchingConfirmation(t *testing.T) {
 	setConfigEnv(t)
 	out, _, err := executeCLI(t, Deps{In: strings.NewReader("wrong\n")}, "automation", "delete", "automation-1")

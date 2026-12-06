@@ -15,6 +15,7 @@ func TestAutomationChatCompletionRequiresSuccessfulSettledWork(t *testing.T) {
 		state                        domain.TurnState
 		activity                     domain.ActivityState
 		queued, openPR, orchestrator bool
+		turnOnly                     bool
 		reportState                  domain.ReportState
 		want                         bool
 	}{
@@ -31,6 +32,10 @@ func TestAutomationChatCompletionRequiresSuccessfulSettledWork(t *testing.T) {
 		{name: "waiting input", state: domain.TurnStateCompleted, activity: domain.ActivityWaitingInput},
 		{name: "active", state: domain.TurnStateCompleted, activity: domain.ActivityActive},
 		{name: "orchestrator", state: domain.TurnStateCompleted, activity: domain.ActivityIdle, orchestrator: true, want: true},
+		{name: "kept session with open PR", state: domain.TurnStateCompleted, activity: domain.ActivityIdle, openPR: true, turnOnly: true, want: true},
+		{name: "kept session reported needs input", state: domain.TurnStateCompleted, activity: domain.ActivityIdle, reportState: domain.ReportNeedsInput, turnOnly: true, want: true},
+		{name: "kept session queued followup", state: domain.TurnStateCompleted, activity: domain.ActivityIdle, queued: true, turnOnly: true},
+		{name: "kept session failed turn", state: domain.TurnStateFailed, activity: domain.ActivityIdle, turnOnly: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
@@ -49,7 +54,7 @@ func TestAutomationChatCompletionRequiresSuccessfulSettledWork(t *testing.T) {
 			if err := s.UpdateSession(ctx, session); err != nil {
 				t.Fatal(err)
 			}
-			ready, err := s.AutomationSessionReadyToComplete(ctx, session.ID, testNow)
+			ready, err := s.AutomationSessionReadyToComplete(ctx, session.ID, "client-a", tc.turnOnly, testNow)
 			if err != nil || ready {
 				t.Fatalf("empty conversation ready=%v err=%v", ready, err)
 			}
@@ -80,11 +85,107 @@ func TestAutomationChatCompletionRequiresSuccessfulSettledWork(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			ready, err = s.AutomationSessionReadyToComplete(ctx, session.ID, testNow.Add(time.Minute))
+			ready, err = s.AutomationSessionReadyToComplete(ctx, session.ID, "client-a", tc.turnOnly, testNow.Add(time.Minute))
 			if err != nil || ready != tc.want {
 				t.Fatalf("ready=%v want=%v err=%v", ready, tc.want, err)
 			}
 		})
+	}
+}
+
+func TestAutomationKeptSessionRunIsJudgedByItsOwnTurn(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	seedProject(t, s, "scheduled")
+	initialRun := domain.AutomationRunID("run-that-started-the-session")
+	if _, err := s.CreateAutomation(ctx, domain.Automation{
+		ID: "scheduled-automation", ProjectID: "scheduled", DisplayName: "Daily", Prompt: "Review",
+		Kind: domain.KindWorker, RRuleText: "FREQ=DAILY", Timezone: "UTC", Enabled: true,
+		NextRunAt: testNow, CreatedAt: testNow, UpdatedAt: testNow,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.CreateAutomationRun(ctx, domain.AutomationRun{
+		ID: initialRun, AutomationID: "scheduled-automation", Status: domain.AutomationRunRunning, ScheduledFor: testNow, CreatedAt: testNow, UpdatedAt: testNow,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	record := sampleRecord("scheduled")
+	record.AutomationRunID = &initialRun
+	record.Kind, record.Mode, record.Activity.State = domain.KindWorker, domain.SessionModeChat, domain.ActivityIdle
+	record.Metadata.ControllerGeneration = "generation-root"
+	session, err := s.CreateSession(ctx, record)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conversation, err := s.CreateConversation(ctx, "automation-conversation", domain.ConversationScopeSession, session.ProjectID, session.ID, testNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	appendBranchPrompt(t, s, session, conversation, "generation-root", "a", "First call")
+	if err := s.SettleTurnByID(ctx, "turn-a", domain.TurnStateFailed, "provider error", testNow); err != nil {
+		t.Fatal(err)
+	}
+	appendBranchPrompt(t, s, session, conversation, "generation-root", "b", "Second call")
+	if err := s.SettleTurnByID(ctx, "turn-b", domain.TurnStateCompleted, "", testNow); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		run      domain.AutomationRunID
+		turnOnly bool
+		want     bool
+	}{
+		{run: "client-a", turnOnly: true},
+		{run: "client-b", turnOnly: true, want: true},
+		{run: "run-that-started-the-session", turnOnly: true},
+		{run: "run-that-started-the-session", want: true},
+		{run: "different-run-with-no-prompt"},
+	} {
+		ready, err := s.AutomationSessionReadyToComplete(ctx, session.ID, tc.run, tc.turnOnly, testNow.Add(time.Minute))
+		if err != nil || ready != tc.want {
+			t.Fatalf("%s: ready=%v want=%v err=%v", tc.run, ready, tc.want, err)
+		}
+	}
+}
+
+func TestAutomationRunPromptFollowsBatchedProviderTurn(t *testing.T) {
+	ctx := context.Background()
+	s, session, conversation := seededChatConversation(t)
+	session.Kind, session.Activity.State = domain.KindWorker, domain.ActivityIdle
+	if err := s.UpdateSession(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{"lead", "automation-run"} {
+		created, err := s.AppendUserMessage(ctx, conversation.ID, session.ID, "generation-root",
+			domain.ConversationMessage{ID: "message-" + id, Text: id, ClientMessageID: id, Origin: domain.MessageOriginAutomation}, id, testNow)
+		if err != nil || !created {
+			t.Fatalf("append %s: created=%v err=%v", id, created, err)
+		}
+	}
+	state, err := s.AutomationRunPromptState(ctx, session.ID, "automation-run")
+	if err != nil || state != domain.TurnStateQueued {
+		t.Fatalf("continuation state=%v err=%v", state, err)
+	}
+	batch, err := s.ClaimQueuedBatch(ctx, conversation.ID, true, 0, testNow)
+	if err != nil || len(batch) != 2 || batch[0].TurnID != "lead" {
+		t.Fatalf("claim = %+v, %v", batch, err)
+	}
+	if err := s.BindTurnToProvider(ctx, "lead", "provider-lead", testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.CompleteQueuedBatch(ctx, conversation.ID, []string{"automation-run"}, "provider-lead", "", testNow); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.SettleTurnByID(ctx, "lead", domain.TurnStateCompleted, "", testNow); err != nil {
+		t.Fatal(err)
+	}
+	state, err = s.AutomationRunPromptState(ctx, session.ID, "automation-run")
+	if err != nil || state != domain.TurnStateCompleted {
+		t.Fatalf("batched continuation state=%v err=%v", state, err)
+	}
+	ready, err := s.AutomationSessionReadyToComplete(ctx, session.ID, "automation-run", true, testNow)
+	if err != nil || !ready {
+		t.Fatalf("batched run completion=%v err=%v", ready, err)
 	}
 }
 
@@ -101,7 +202,7 @@ func TestAutomationTerminalCompletionRequiresCurrentSettledDoneReport(t *testing
 	now := session.CreatedAt.Add(time.Hour)
 	check := func(at time.Time, want bool) {
 		t.Helper()
-		ready, err := s.AutomationSessionReadyToComplete(ctx, session.ID, at)
+		ready, err := s.AutomationSessionReadyToComplete(ctx, session.ID, "run-1", false, at)
 		if err != nil || ready != want {
 			t.Fatalf("ready=%v want=%v err=%v", ready, want, err)
 		}

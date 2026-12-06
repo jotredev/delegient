@@ -97,21 +97,22 @@ func (s *Store) UpdateAutomation(ctx context.Context, rec domain.Automation) (bo
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	rows, err := s.qw.UpdateAutomation(ctx, gen.UpdateAutomationParams{
-		DisplayName: rec.DisplayName,
-		Prompt:      rec.Prompt,
-		UseCase:     rec.UseCase,
-		Kind:        rec.Kind,
-		Harness:     rec.Harness,
-		Model:       rec.Model,
-		Mode:        rec.Mode,
-		Effort:      rec.Effort,
-		RruleText:   rec.RRuleText,
-		Timezone:    rec.Timezone,
-		Enabled:     rec.Enabled,
-		NextRunAt:   rec.NextRunAt,
-		LastRunAt:   timePtrToNullTime(rec.LastRunAt),
-		UpdatedAt:   rec.UpdatedAt,
-		ID:          rec.ID,
+		DisplayName:     rec.DisplayName,
+		Prompt:          rec.Prompt,
+		UseCase:         rec.UseCase,
+		Kind:            rec.Kind,
+		Harness:         rec.Harness,
+		Model:           rec.Model,
+		Mode:            rec.Mode,
+		Effort:          rec.Effort,
+		RruleText:       rec.RRuleText,
+		Timezone:        rec.Timezone,
+		Enabled:         rec.Enabled,
+		ContinueSession: rec.ContinueSession,
+		NextRunAt:       rec.NextRunAt,
+		LastRunAt:       timePtrToNullTime(rec.LastRunAt),
+		UpdatedAt:       rec.UpdatedAt,
+		ID:              rec.ID,
 	})
 	if err != nil {
 		return false, fmt.Errorf("update automation %s: %w", rec.ID, err)
@@ -227,47 +228,49 @@ func (s *Store) ClaimNextAutomationRun(ctx context.Context, now, leaseExpiresAt 
 
 func automationToInsert(rec domain.Automation) gen.InsertAutomationParams {
 	return gen.InsertAutomationParams{
-		TemplateID:  rec.TemplateID,
-		ID:          rec.ID,
-		ProjectID:   optionalProjectID(rec.ProjectID),
-		DisplayName: rec.DisplayName,
-		Prompt:      rec.Prompt,
-		UseCase:     rec.UseCase,
-		Kind:        rec.Kind,
-		Harness:     rec.Harness,
-		Model:       rec.Model,
-		Mode:        rec.Mode,
-		Effort:      rec.Effort,
-		RruleText:   rec.RRuleText,
-		Timezone:    rec.Timezone,
-		Enabled:     rec.Enabled,
-		NextRunAt:   rec.NextRunAt,
-		LastRunAt:   timePtrToNullTime(rec.LastRunAt),
-		CreatedAt:   rec.CreatedAt,
-		UpdatedAt:   rec.UpdatedAt,
+		TemplateID:      rec.TemplateID,
+		ID:              rec.ID,
+		ProjectID:       optionalProjectID(rec.ProjectID),
+		DisplayName:     rec.DisplayName,
+		Prompt:          rec.Prompt,
+		UseCase:         rec.UseCase,
+		Kind:            rec.Kind,
+		Harness:         rec.Harness,
+		Model:           rec.Model,
+		Mode:            rec.Mode,
+		Effort:          rec.Effort,
+		RruleText:       rec.RRuleText,
+		Timezone:        rec.Timezone,
+		Enabled:         rec.Enabled,
+		ContinueSession: rec.ContinueSession,
+		NextRunAt:       rec.NextRunAt,
+		LastRunAt:       timePtrToNullTime(rec.LastRunAt),
+		CreatedAt:       rec.CreatedAt,
+		UpdatedAt:       rec.UpdatedAt,
 	}
 }
 
 func automationFromGen(row gen.Automation) domain.Automation {
 	return domain.Automation{
-		ID:          row.ID,
-		ProjectID:   projectIDValue(row.ProjectID),
-		DisplayName: row.DisplayName,
-		Prompt:      row.Prompt,
-		TemplateID:  row.TemplateID,
-		UseCase:     row.UseCase,
-		Kind:        row.Kind,
-		Harness:     row.Harness,
-		Model:       row.Model,
-		Mode:        row.Mode,
-		Effort:      row.Effort,
-		RRuleText:   row.RruleText,
-		Timezone:    row.Timezone,
-		Enabled:     row.Enabled,
-		NextRunAt:   row.NextRunAt,
-		LastRunAt:   nullTimeToTimePtr(row.LastRunAt),
-		CreatedAt:   row.CreatedAt,
-		UpdatedAt:   row.UpdatedAt,
+		ID:              row.ID,
+		ProjectID:       projectIDValue(row.ProjectID),
+		DisplayName:     row.DisplayName,
+		Prompt:          row.Prompt,
+		TemplateID:      row.TemplateID,
+		UseCase:         row.UseCase,
+		Kind:            row.Kind,
+		Harness:         row.Harness,
+		Model:           row.Model,
+		Mode:            row.Mode,
+		Effort:          row.Effort,
+		RRuleText:       row.RruleText,
+		Timezone:        row.Timezone,
+		Enabled:         row.Enabled,
+		ContinueSession: row.ContinueSession,
+		NextRunAt:       row.NextRunAt,
+		LastRunAt:       nullTimeToTimePtr(row.LastRunAt),
+		CreatedAt:       row.CreatedAt,
+		UpdatedAt:       row.UpdatedAt,
 	}
 }
 
@@ -450,10 +453,44 @@ func (s *Store) ListAutomationRuns(ctx context.Context, filter domain.Automation
 
 // AutomationSessionReadyToComplete reads durable completion evidence. Idle
 // workers with no successful outcome, unsettled turns, or open PRs stay active.
-func (s *Store) AutomationSessionReadyToComplete(ctx context.Context, id domain.SessionID, now time.Time) (bool, error) {
-	ready, err := s.qr.AutomationSessionReadyToComplete(ctx, gen.AutomationSessionReadyToCompleteParams{SessionID: id, Now: timePtrToNullTime(&now)})
+// A Chat run that sent its prompt under its own id is judged by that turn.
+// turnOnly asks only whether the turn finished.
+func (s *Store) AutomationSessionReadyToComplete(ctx context.Context, id domain.SessionID, runID domain.AutomationRunID, turnOnly bool, now time.Time) (bool, error) {
+	ready, err := s.qr.AutomationSessionReadyToComplete(ctx, gen.AutomationSessionReadyToCompleteParams{SessionID: id, RunID: string(runID), TurnOnly: turnOnly, Now: timePtrToNullTime(&now)})
 	if err != nil {
 		return false, fmt.Errorf("read automation session completion: %w", err)
 	}
 	return ready, nil
+}
+
+// AutomationRunPromptState identifies a durable Chat receipt and its provider turn.
+func (s *Store) AutomationRunPromptState(ctx context.Context, sessionID domain.SessionID, runID domain.AutomationRunID) (domain.TurnState, error) {
+	state, err := s.qr.AutomationRunPromptState(ctx, gen.AutomationRunPromptStateParams{SessionID: &sessionID, RunID: string(runID)})
+	if err != nil {
+		return "", fmt.Errorf("read automation run %s prompt: %w", runID, err)
+	}
+	return domain.TurnState(state), nil
+}
+
+// ReserveAutomationRunSession persists a continuation target before sending its prompt.
+func (s *Store) ReserveAutomationRunSession(ctx context.Context, id domain.AutomationRunID, sessionID domain.SessionID, now time.Time) (bool, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	rows, err := s.qw.ReserveAutomationRunSession(ctx, gen.ReserveAutomationRunSessionParams{ID: id, SessionID: &sessionID, UpdatedAt: now})
+	if err != nil {
+		return false, fmt.Errorf("reserve automation run %s session: %w", id, err)
+	}
+	return rows > 0, nil
+}
+
+// LatestAutomationRunSessionID returns the session of the newest run that has one.
+func (s *Store) LatestAutomationRunSessionID(ctx context.Context, id domain.AutomationID) (domain.SessionID, bool, error) {
+	sessionID, err := s.qr.GetLatestAutomationRunSessionID(ctx, id)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && sessionID == nil) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("latest automation run session %s: %w", id, err)
+	}
+	return *sessionID, true, nil
 }
