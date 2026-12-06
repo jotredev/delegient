@@ -13,23 +13,24 @@ import (
 )
 
 type automationDTO struct {
-	ID          string                   `json:"id"`
-	ProjectID   string                   `json:"projectId"`
-	DisplayName string                   `json:"displayName"`
-	Prompt      string                   `json:"prompt"`
-	UseCase     string                   `json:"useCase,omitempty"`
-	TemplateID  string                   `json:"templateId,omitempty"`
-	Kind        string                   `json:"kind"`
-	Harness     string                   `json:"harness,omitempty"`
-	Model       string                   `json:"model,omitempty"`
-	Mode        string                   `json:"mode,omitempty"`
-	Effort      string                   `json:"effort,omitempty"`
-	RRule       string                   `json:"rrule"`
-	Timezone    string                   `json:"timezone"`
-	Enabled     bool                     `json:"enabled"`
-	NextRunAt   time.Time                `json:"nextRunAt"`
-	LastRunAt   *time.Time               `json:"lastRunAt,omitempty"`
-	LatestRun   *automationRunSummaryDTO `json:"latestRun,omitempty"`
+	ID              string                   `json:"id"`
+	ProjectID       string                   `json:"projectId"`
+	DisplayName     string                   `json:"displayName"`
+	Prompt          string                   `json:"prompt"`
+	UseCase         string                   `json:"useCase,omitempty"`
+	TemplateID      string                   `json:"templateId,omitempty"`
+	Kind            string                   `json:"kind"`
+	Harness         string                   `json:"harness,omitempty"`
+	Model           string                   `json:"model,omitempty"`
+	Mode            string                   `json:"mode,omitempty"`
+	Effort          string                   `json:"effort,omitempty"`
+	RRule           string                   `json:"rrule"`
+	Timezone        string                   `json:"timezone"`
+	Enabled         bool                     `json:"enabled"`
+	NextRunAt       time.Time                `json:"nextRunAt"`
+	LastRunAt       *time.Time               `json:"lastRunAt,omitempty"`
+	LatestRun       *automationRunSummaryDTO `json:"latestRun,omitempty"`
+	ContinueSession bool                     `json:"continueSession"`
 }
 type automationRunSummaryDTO struct {
 	ID           string    `json:"id"`
@@ -61,28 +62,30 @@ type automationRunsDTO struct {
 	NextCursor string             `json:"nextCursor,omitempty"`
 }
 type automationCreateDTO struct {
-	ProjectID   string `json:"projectId"`
-	DisplayName string `json:"displayName"`
-	Prompt      string `json:"prompt"`
-	UseCase     string `json:"useCase,omitempty"`
-	TemplateID  string `json:"templateId,omitempty"`
-	Kind        string `json:"kind"`
-	Harness     string `json:"harness,omitempty"`
-	RRule       string `json:"rrule,omitempty"`
-	Cron        string `json:"cron,omitempty"`
-	Timezone    string `json:"timezone"`
-	Enabled     *bool  `json:"enabled,omitempty"`
+	ProjectID       string `json:"projectId"`
+	DisplayName     string `json:"displayName"`
+	Prompt          string `json:"prompt"`
+	UseCase         string `json:"useCase,omitempty"`
+	TemplateID      string `json:"templateId,omitempty"`
+	Kind            string `json:"kind"`
+	Harness         string `json:"harness,omitempty"`
+	RRule           string `json:"rrule,omitempty"`
+	Cron            string `json:"cron,omitempty"`
+	Timezone        string `json:"timezone"`
+	Enabled         *bool  `json:"enabled,omitempty"`
+	ContinueSession *bool  `json:"continueSession,omitempty"`
 }
 type automationUpdateDTO struct {
-	DisplayName *string `json:"displayName,omitempty"`
-	Prompt      *string `json:"prompt,omitempty"`
-	UseCase     *string `json:"useCase,omitempty"`
-	Kind        *string `json:"kind,omitempty"`
-	Harness     *string `json:"harness,omitempty"`
-	RRule       *string `json:"rrule,omitempty"`
-	Cron        *string `json:"cron,omitempty"`
-	Timezone    *string `json:"timezone,omitempty"`
-	Enabled     *bool   `json:"enabled,omitempty"`
+	DisplayName     *string `json:"displayName,omitempty"`
+	Prompt          *string `json:"prompt,omitempty"`
+	UseCase         *string `json:"useCase,omitempty"`
+	Kind            *string `json:"kind,omitempty"`
+	Harness         *string `json:"harness,omitempty"`
+	RRule           *string `json:"rrule,omitempty"`
+	Cron            *string `json:"cron,omitempty"`
+	Timezone        *string `json:"timezone,omitempty"`
+	Enabled         *bool   `json:"enabled,omitempty"`
+	ContinueSession *bool   `json:"continueSession,omitempty"`
 }
 
 func newAutomationCommand(ctx *commandContext) *cobra.Command {
@@ -93,7 +96,7 @@ func newAutomationCommand(ctx *commandContext) *cobra.Command {
 
 func newAutomationCreateCommand(ctx *commandContext) *cobra.Command {
 	var project, name, prompt, rrule, cron, timezone, kind, harness, templateID, useCase string
-	var disabled, jsonOutput bool
+	var disabled, continueSession, jsonOutput bool
 	cmd := &cobra.Command{Use: "create", Short: "Create a recurring automation", Args: usageArgs(cobra.NoArgs), RunE: func(cmd *cobra.Command, _ []string) error {
 		if strings.TrimSpace(project) == "" || strings.TrimSpace(name) == "" || strings.TrimSpace(prompt) == "" {
 			return usageError{errors.New("--project, --name, and --prompt are required")}
@@ -109,6 +112,9 @@ func newAutomationCreateCommand(ctx *commandContext) *cobra.Command {
 		}
 		enabled := !disabled
 		body := automationCreateDTO{TemplateID: templateID, UseCase: useCase, ProjectID: project, DisplayName: name, Prompt: prompt, Kind: kind, Harness: harness, RRule: rrule, Cron: cron, Timezone: timezone, Enabled: &enabled}
+		if cmd.Flags().Changed("continue-session") {
+			body.ContinueSession = &continueSession
+		}
 		var response automationEnvelopeDTO
 		if err := ctx.postJSON(cmd.Context(), "automations", body, &response); err != nil {
 			return err
@@ -131,6 +137,7 @@ func newAutomationCreateCommand(ctx *commandContext) *cobra.Command {
 	cmd.Flags().StringVar(&harness, "harness", "", "Agent harness (empty uses project default)")
 	cmd.Flags().BoolVar(&disabled, "disabled", false, "Create disabled")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Print JSON")
+	cmd.Flags().BoolVar(&continueSession, "continue-session", false, "Continue the previous run’s chat session when possible")
 	return cmd
 }
 
@@ -198,7 +205,11 @@ func newAutomationGetCommand(ctx *commandContext) *cobra.Command {
 			return writeJSON(cmd.OutOrStdout(), response)
 		}
 		a := response.Automation
-		_, err := fmt.Fprintf(cmd.OutOrStdout(), "%s\nProject: %s\nSchedule: %s (%s)\nEnabled: %t\nNext run: %s\nPrompt: %s\n", a.DisplayName, a.ProjectID, a.RRule, a.Timezone, a.Enabled, formatAutomationTime(a.NextRunAt), a.Prompt)
+		eachRun := "Starts fresh"
+		if a.ContinueSession {
+			eachRun = "Continues the last run"
+		}
+		_, err := fmt.Fprintf(cmd.OutOrStdout(), "%s\nProject: %s\nSchedule: %s (%s)\nEnabled: %t\nNext run: %s\nEach run: %s\nPrompt: %s\n", a.DisplayName, a.ProjectID, a.RRule, a.Timezone, a.Enabled, formatAutomationTime(a.NextRunAt), eachRun, a.Prompt)
 		return err
 	}}
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Print JSON")
@@ -207,7 +218,7 @@ func newAutomationGetCommand(ctx *commandContext) *cobra.Command {
 
 func newAutomationUpdateCommand(ctx *commandContext) *cobra.Command {
 	var name, prompt, rrule, cron, timezone, kind, harness, useCase string
-	var enabled, jsonOutput bool
+	var enabled, continueSession, jsonOutput bool
 	cmd := &cobra.Command{Use: "update <id>", Short: "Update an automation", Args: usageArgs(cobra.ExactArgs(1)), RunE: func(cmd *cobra.Command, args []string) error {
 		body := automationUpdateDTO{}
 		changed := false
@@ -228,6 +239,10 @@ func newAutomationUpdateCommand(ctx *commandContext) *cobra.Command {
 		stringFlag("harness", harness, &body.Harness)
 		if cmd.Flags().Changed("enabled") {
 			body.Enabled = &enabled
+			changed = true
+		}
+		if cmd.Flags().Changed("continue-session") {
+			body.ContinueSession = &continueSession
 			changed = true
 		}
 		if !changed {
@@ -256,6 +271,7 @@ func newAutomationUpdateCommand(ctx *commandContext) *cobra.Command {
 	cmd.Flags().StringVar(&harness, "harness", "", "Harness; empty uses project default")
 	cmd.Flags().BoolVar(&enabled, "enabled", true, "Enable or disable future dispatch")
 	cmd.Flags().BoolVar(&jsonOutput, "json", false, "Print JSON")
+	cmd.Flags().BoolVar(&continueSession, "continue-session", false, "Continue the previous run’s chat session when possible")
 	return cmd
 }
 

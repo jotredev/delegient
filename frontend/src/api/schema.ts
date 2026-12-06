@@ -6484,6 +6484,8 @@ export interface components {
         };
         AutomationResponse: {
             activeRun?: components["schemas"]["AutomationRunSummaryResponse"];
+            /** @description Whether each run can continue the previous run’s local chat session. Defaults to false. */
+            continueSession: boolean;
             /** Format: date-time */
             createdAt: string;
             displayName: string;
@@ -7988,6 +7990,7 @@ export interface components {
             totalTokens: number;
         };
         CreateAutomationRequest: {
+            continueSession?: null | boolean;
             cron?: string;
             displayName: string;
             effort?: string;
@@ -10627,6 +10630,7 @@ export interface components {
             path: string;
         };
         UpdateAutomationRequest: {
+            continueSession?: null | boolean;
             cron?: null | string;
             displayName?: null | string;
             effort?: null | string;

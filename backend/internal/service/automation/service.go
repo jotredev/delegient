@@ -64,37 +64,39 @@ func New(deps Deps) *Service {
 
 // CreateInput is the validated user intent for one recurring definition.
 type CreateInput struct {
-	ProjectID   domain.ProjectID
-	DisplayName string
-	Prompt      string
-	TemplateID  string
-	UseCase     string
-	Kind        domain.SessionKind
-	Harness     domain.AgentHarness
-	Model       string
-	Mode        string
-	Effort      string
-	RRule       string
-	Cron        string
-	Timezone    string
-	Enabled     *bool
+	ProjectID       domain.ProjectID
+	DisplayName     string
+	Prompt          string
+	TemplateID      string
+	UseCase         string
+	Kind            domain.SessionKind
+	Harness         domain.AgentHarness
+	Model           string
+	Mode            string
+	Effort          string
+	RRule           string
+	Cron            string
+	Timezone        string
+	Enabled         *bool
+	ContinueSession *bool
 }
 
 // UpdateInput distinguishes omitted fields from explicit false/empty values.
 // Supplying either schedule source replaces the schedule atomically.
 type UpdateInput struct {
-	DisplayName *string
-	Prompt      *string
-	UseCase     *string
-	Kind        *domain.SessionKind
-	Harness     *domain.AgentHarness
-	Model       *string
-	Mode        *string
-	Effort      *string
-	RRule       *string
-	Cron        *string
-	Timezone    *string
-	Enabled     *bool
+	DisplayName     *string
+	Prompt          *string
+	UseCase         *string
+	Kind            *domain.SessionKind
+	Harness         *domain.AgentHarness
+	Model           *string
+	Mode            *string
+	Effort          *string
+	RRule           *string
+	Cron            *string
+	Timezone        *string
+	Enabled         *bool
+	ContinueSession *bool
 }
 
 // Create validates, canonicalizes, and persists an automation definition.
@@ -153,23 +155,24 @@ func (s *Service) Create(ctx context.Context, input CreateInput) (domain.Automat
 		enabled = *input.Enabled
 	}
 	rec := domain.Automation{
-		ID:          domain.AutomationID("automation-" + s.newID()),
-		ProjectID:   input.ProjectID,
-		DisplayName: displayName,
-		Prompt:      prompt,
-		TemplateID:  input.TemplateID,
-		UseCase:     input.UseCase,
-		Kind:        input.Kind,
-		Harness:     input.Harness,
-		Model:       strings.TrimSpace(input.Model),
-		Mode:        strings.TrimSpace(input.Mode),
-		Effort:      strings.TrimSpace(input.Effort),
-		RRuleText:   schedule.RRuleText,
-		Timezone:    schedule.Timezone,
-		Enabled:     enabled,
-		NextRunAt:   schedule.NextRunAt,
-		CreatedAt:   now,
-		UpdatedAt:   now,
+		ID:              domain.AutomationID("automation-" + s.newID()),
+		ProjectID:       input.ProjectID,
+		DisplayName:     displayName,
+		Prompt:          prompt,
+		TemplateID:      input.TemplateID,
+		UseCase:         input.UseCase,
+		Kind:            input.Kind,
+		Harness:         input.Harness,
+		Model:           strings.TrimSpace(input.Model),
+		Mode:            strings.TrimSpace(input.Mode),
+		Effort:          strings.TrimSpace(input.Effort),
+		RRuleText:       schedule.RRuleText,
+		Timezone:        schedule.Timezone,
+		Enabled:         enabled,
+		ContinueSession: input.ContinueSession != nil && *input.ContinueSession,
+		NextRunAt:       schedule.NextRunAt,
+		CreatedAt:       now,
+		UpdatedAt:       now,
 	}
 	created, err := s.store.CreateAutomation(ctx, rec)
 	if err != nil {
@@ -341,6 +344,9 @@ func (s *Service) Update(ctx context.Context, id domain.AutomationID, input Upda
 			return domain.Automation{}, apierr.Invalid("INVALID_AUTOMATION_SCHEDULE", scheduleErr.Error(), nil)
 		}
 		rec.RRuleText, rec.Timezone, rec.NextRunAt = schedule.RRuleText, schedule.Timezone, schedule.NextRunAt
+	}
+	if input.ContinueSession != nil {
+		rec.ContinueSession = *input.ContinueSession
 	}
 	if input.Enabled != nil {
 		wasEnabled := rec.Enabled

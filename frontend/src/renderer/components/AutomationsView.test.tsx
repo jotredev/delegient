@@ -530,6 +530,35 @@ describe("AutomationsView", () => {
 		expect(mocks.update).toHaveBeenCalledWith({ id: "automation-1", body: { displayName: "Review renamed", prompt: "Review" } });
 	});
 
+	it("starts each local run fresh unless it is set to continue the last run", async () => {
+		const user = userEvent.setup();
+		renderView();
+		await openBlankCreate(user);
+		let dialog = screen.getByRole("dialog", { name: "New automation" });
+		expect(within(dialog).getByRole("combobox", { name: "Each run" })).toHaveTextContent("Starts fresh");
+		await user.click(within(dialog).getByRole("button", { name: /^Project:/ }));
+		await user.click(screen.getByRole("menuitem", { name: "Demo" }));
+		await user.type(within(dialog).getByRole("textbox", { name: "Name" }), "Triage");
+		await user.type(within(dialog).getByRole("textbox", { name: "Prompt" }), "Triage new issues");
+		await user.click(within(dialog).getByRole("combobox", { name: "Each run" }));
+		await user.click(screen.getByRole("option", { name: "Continues the last run" }));
+		await user.click(within(dialog).getByRole("button", { name: "Create automation" }));
+		expect(mocks.create).toHaveBeenCalledWith(expect.objectContaining({ continueSession: true }));
+
+		mocks.automations = [{ id: "automation-1", projectId: "demo", displayName: "Triage", prompt: "Triage new issues", kind: "worker", harness: "codex", rrule: "FREQ=DAILY;BYHOUR=9;BYMINUTE=30;BYSECOND=0", timezone: "UTC", enabled: true, continueSession: true, nextRunAt: "2026-08-27T09:00:00Z", createdAt: "2026-08-26T09:00:00Z", updatedAt: "2026-08-26T09:00:00Z" }];
+		cleanup();
+		renderView();
+		await openDetails(user, "Triage");
+		expect(screen.getByRole("complementary", { name: "Triage" })).toHaveTextContent("Continues the last run");
+		await user.click(screen.getByRole("button", { name: "Edit Triage" }));
+		dialog = screen.getByRole("dialog", { name: "Edit automation" });
+		await user.click(within(dialog).getByRole("combobox", { name: "Each run" }));
+		await user.click(screen.getByRole("option", { name: "Starts fresh" }));
+		await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
+		expect(mocks.update).toHaveBeenCalledWith({ id: "automation-1", body: { displayName: "Triage", prompt: "Triage new issues", continueSession: false } });
+	});
+
+
 	it("creates a weekly automation on the chosen weekday", async () => {
 		const user = userEvent.setup();
 		renderView();

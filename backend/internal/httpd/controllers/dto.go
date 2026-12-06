@@ -2771,36 +2771,38 @@ type ListAutomationRunsQuery struct {
 
 // CreateAutomationRequest is the body accepted when creating an automation.
 type CreateAutomationRequest struct {
-	ProjectID   string `json:"projectId"`
-	DisplayName string `json:"displayName"`
-	Prompt      string `json:"prompt"`
-	UseCase     string `json:"useCase,omitempty" enum:"pr_review,issue_triage,repo_digest,ci_triage,release_notes,security_audit,dependency_maintenance,docs_maintenance,other,unknown"`
-	TemplateID  string `json:"templateId,omitempty" enum:"custom,daily_pr_review_v1,daily_issue_triage_v1,weekly_release_notes_v1"`
-	Kind        string `json:"kind" enum:"worker,orchestrator"`
-	Harness     string `json:"harness,omitempty"`
-	RRule       string `json:"rrule,omitempty"`
-	Cron        string `json:"cron,omitempty"`
-	Timezone    string `json:"timezone"`
-	Enabled     *bool  `json:"enabled,omitempty"`
-	Model       string `json:"model,omitempty"`
-	Mode        string `json:"mode,omitempty"`
-	Effort      string `json:"effort,omitempty"`
+	ProjectID       string `json:"projectId"`
+	DisplayName     string `json:"displayName"`
+	Prompt          string `json:"prompt"`
+	UseCase         string `json:"useCase,omitempty" enum:"pr_review,issue_triage,repo_digest,ci_triage,release_notes,security_audit,dependency_maintenance,docs_maintenance,other,unknown"`
+	TemplateID      string `json:"templateId,omitempty" enum:"custom,daily_pr_review_v1,daily_issue_triage_v1,weekly_release_notes_v1"`
+	Kind            string `json:"kind" enum:"worker,orchestrator"`
+	Harness         string `json:"harness,omitempty"`
+	RRule           string `json:"rrule,omitempty"`
+	Cron            string `json:"cron,omitempty"`
+	Timezone        string `json:"timezone"`
+	Enabled         *bool  `json:"enabled,omitempty"`
+	Model           string `json:"model,omitempty"`
+	Mode            string `json:"mode,omitempty"`
+	Effort          string `json:"effort,omitempty"`
+	ContinueSession *bool  `json:"continueSession,omitempty"`
 }
 
 // UpdateAutomationRequest is the partial body accepted when updating an automation.
 type UpdateAutomationRequest struct {
-	DisplayName *string `json:"displayName,omitempty"`
-	Prompt      *string `json:"prompt,omitempty"`
-	UseCase     *string `json:"useCase,omitempty" enum:"pr_review,issue_triage,repo_digest,ci_triage,release_notes,security_audit,dependency_maintenance,docs_maintenance,other,unknown"`
-	Kind        *string `json:"kind,omitempty" enum:"worker,orchestrator"`
-	Harness     *string `json:"harness,omitempty"`
-	RRule       *string `json:"rrule,omitempty"`
-	Cron        *string `json:"cron,omitempty"`
-	Timezone    *string `json:"timezone,omitempty"`
-	Enabled     *bool   `json:"enabled,omitempty"`
-	Model       *string `json:"model,omitempty"`
-	Mode        *string `json:"mode,omitempty"`
-	Effort      *string `json:"effort,omitempty"`
+	DisplayName     *string `json:"displayName,omitempty"`
+	Prompt          *string `json:"prompt,omitempty"`
+	UseCase         *string `json:"useCase,omitempty" enum:"pr_review,issue_triage,repo_digest,ci_triage,release_notes,security_audit,dependency_maintenance,docs_maintenance,other,unknown"`
+	Kind            *string `json:"kind,omitempty" enum:"worker,orchestrator"`
+	Harness         *string `json:"harness,omitempty"`
+	RRule           *string `json:"rrule,omitempty"`
+	Cron            *string `json:"cron,omitempty"`
+	Timezone        *string `json:"timezone,omitempty"`
+	Enabled         *bool   `json:"enabled,omitempty"`
+	Model           *string `json:"model,omitempty"`
+	Mode            *string `json:"mode,omitempty"`
+	Effort          *string `json:"effort,omitempty"`
+	ContinueSession *bool   `json:"continueSession,omitempty"`
 }
 
 // AutomationRunSummaryResponse is the latest-run projection attached to a definition.
@@ -2816,26 +2818,27 @@ type AutomationRunSummaryResponse struct {
 
 // AutomationResponse is the API representation of an automation definition.
 type AutomationResponse struct {
-	ID          string                        `json:"id"`
-	ProjectID   string                        `json:"projectId"`
-	DisplayName string                        `json:"displayName"`
-	Prompt      string                        `json:"prompt"`
-	UseCase     string                        `json:"useCase" enum:"pr_review,issue_triage,repo_digest,ci_triage,release_notes,security_audit,dependency_maintenance,docs_maintenance,other,unknown"`
-	TemplateID  string                        `json:"templateId" enum:"custom,daily_pr_review_v1,daily_issue_triage_v1,weekly_release_notes_v1"`
-	Kind        string                        `json:"kind" enum:"worker,orchestrator"`
-	Harness     string                        `json:"harness,omitempty"`
-	RRule       string                        `json:"rrule"`
-	Timezone    string                        `json:"timezone"`
-	Enabled     bool                          `json:"enabled"`
-	NextRunAt   time.Time                     `json:"nextRunAt"`
-	LastRunAt   *time.Time                    `json:"lastRunAt,omitempty"`
-	CreatedAt   time.Time                     `json:"createdAt"`
-	UpdatedAt   time.Time                     `json:"updatedAt"`
-	LatestRun   *AutomationRunSummaryResponse `json:"latestRun,omitempty"`
-	ActiveRun   *AutomationRunSummaryResponse `json:"activeRun,omitempty"`
-	Model       string                        `json:"model,omitempty"`
-	Mode        string                        `json:"mode,omitempty"`
-	Effort      string                        `json:"effort,omitempty"`
+	ID              string                        `json:"id"`
+	ProjectID       string                        `json:"projectId"`
+	DisplayName     string                        `json:"displayName"`
+	Prompt          string                        `json:"prompt"`
+	UseCase         string                        `json:"useCase" enum:"pr_review,issue_triage,repo_digest,ci_triage,release_notes,security_audit,dependency_maintenance,docs_maintenance,other,unknown"`
+	TemplateID      string                        `json:"templateId" enum:"custom,daily_pr_review_v1,daily_issue_triage_v1,weekly_release_notes_v1"`
+	Kind            string                        `json:"kind" enum:"worker,orchestrator"`
+	Harness         string                        `json:"harness,omitempty"`
+	RRule           string                        `json:"rrule"`
+	Timezone        string                        `json:"timezone"`
+	Enabled         bool                          `json:"enabled"`
+	NextRunAt       time.Time                     `json:"nextRunAt"`
+	LastRunAt       *time.Time                    `json:"lastRunAt,omitempty"`
+	CreatedAt       time.Time                     `json:"createdAt"`
+	UpdatedAt       time.Time                     `json:"updatedAt"`
+	LatestRun       *AutomationRunSummaryResponse `json:"latestRun,omitempty"`
+	ActiveRun       *AutomationRunSummaryResponse `json:"activeRun,omitempty"`
+	Model           string                        `json:"model,omitempty"`
+	Mode            string                        `json:"mode,omitempty"`
+	Effort          string                        `json:"effort,omitempty"`
+	ContinueSession bool                          `json:"continueSession" description:"Whether each run can continue the previous run’s local chat session. Defaults to false."`
 }
 
 // AutomationEnvelope wraps one automation response.

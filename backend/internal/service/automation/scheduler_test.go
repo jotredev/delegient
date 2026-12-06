@@ -15,10 +15,12 @@ import (
 
 type schedulerMemoryStore struct {
 	*fakeStore
-	runs     map[domain.AutomationRunID]domain.AutomationRun
-	sessions map[domain.SessionID]domain.SessionRecord
-	ready    bool
-	readyErr error
+	runs         map[domain.AutomationRunID]domain.AutomationRun
+	sessions     map[domain.SessionID]domain.SessionRecord
+	ready        bool
+	readyErr     error
+	turnOnly     []bool
+	promptStates map[domain.AutomationRunID]domain.TurnState
 }
 
 func newSchedulerStore() *schedulerMemoryStore {
@@ -49,8 +51,26 @@ func (f *schedulerMemoryStore) MaterializeAutomationRuns(_ context.Context, id d
 	return true, nil
 }
 
-func (f *schedulerMemoryStore) AutomationSessionReadyToComplete(context.Context, domain.SessionID, time.Time) (bool, error) {
+func (f *schedulerMemoryStore) AutomationSessionReadyToComplete(_ context.Context, _ domain.SessionID, _ domain.AutomationRunID, turnOnly bool, _ time.Time) (bool, error) {
+	f.turnOnly = append(f.turnOnly, turnOnly)
 	return f.ready, f.readyErr
+}
+
+func (f *schedulerMemoryStore) AutomationRunPromptState(_ context.Context, _ domain.SessionID, run domain.AutomationRunID) (domain.TurnState, error) {
+	return f.promptStates[run], nil
+}
+
+func (f *schedulerMemoryStore) LatestAutomationRunSessionID(_ context.Context, id domain.AutomationID) (domain.SessionID, bool, error) {
+	var latest domain.AutomationRun
+	for _, run := range f.runs {
+		if run.AutomationID == id && run.SessionID != nil && !run.ScheduledFor.Before(latest.ScheduledFor) {
+			latest = run
+		}
+	}
+	if latest.SessionID == nil {
+		return "", false, nil
+	}
+	return *latest.SessionID, true, nil
 }
 
 func (f *schedulerMemoryStore) ClaimNextAutomationRun(_ context.Context, now, lease time.Time) (domain.AutomationRun, bool, error) {
@@ -112,6 +132,16 @@ func (f *schedulerMemoryStore) GetSession(_ context.Context, id domain.SessionID
 	return rec, ok, nil
 }
 
+func (f *schedulerMemoryStore) ReserveAutomationRunSession(_ context.Context, id domain.AutomationRunID, sessionID domain.SessionID, now time.Time) (bool, error) {
+	run := f.runs[id]
+	if run.Status != domain.AutomationRunSpawning || (run.SessionID != nil && *run.SessionID != sessionID) {
+		return false, nil
+	}
+	run.SessionID, run.UpdatedAt = &sessionID, now
+	f.runs[id] = run
+	return true, nil
+}
+
 func (f *schedulerMemoryStore) MarkAutomationRunRunning(_ context.Context, id domain.AutomationRunID, sessionID domain.SessionID, now time.Time) (bool, error) {
 	run := f.runs[id]
 	if run.Status != domain.AutomationRunSpawning {
@@ -160,6 +190,10 @@ type recordingSpawner struct {
 	store          *schedulerMemoryStore
 	calls          []ports.SpawnConfig
 	kills          []domain.SessionID
+	resumed        []domain.SessionID
+	sent           map[domain.SessionID][]string
+	clientIDs      []string
+	sendErr        error
 	killErr        error
 	killFreed      bool
 	spawnErr       error
@@ -192,6 +226,23 @@ func (s *recordingSpawner) RequestKill(_ context.Context, id domain.SessionID) (
 		s.store.sessions[id] = rec
 	}
 	return sessionmanager.KillResult{Freed: s.killFreed}, nil
+}
+
+func (s *recordingSpawner) ResumeAgent(_ context.Context, id domain.SessionID) error {
+	s.resumed = append(s.resumed, id)
+	return nil
+}
+
+func (s *recordingSpawner) SendWithClientMessageID(_ context.Context, id domain.SessionID, message, clientMessageID string) error {
+	s.clientIDs = append(s.clientIDs, clientMessageID)
+	if s.sendErr != nil {
+		return s.sendErr
+	}
+	if s.sent == nil {
+		s.sent = map[domain.SessionID][]string{}
+	}
+	s.sent[id] = append(s.sent[id], message)
+	return nil
 }
 
 // Catch-up dispatches the newest due occurrence without replaying stale work.
@@ -622,6 +673,301 @@ func TestInterruptedOrchestratorCloseKeepsRecordedOutcome(t *testing.T) {
 			}
 			if len(spawner.calls) != 1 || *spawner.calls[0].AutomationRunID != "today" {
 				t.Fatalf("spawns=%+v, want today's run", spawner.calls)
+			}
+		})
+	}
+}
+
+func continuedRunStore(now time.Time, session domain.SessionRecord) *schedulerMemoryStore {
+	store := newSchedulerStore()
+	store.automations["automation-1"] = domain.Automation{ID: "automation-1", ProjectID: "scheduled", Prompt: "What changed since last time?", Kind: domain.KindWorker, Harness: domain.HarnessClaudeCode, Enabled: true, NextRunAt: now.Add(time.Hour), ContinueSession: true}
+	store.runs["run-1"] = domain.AutomationRun{ID: "run-1", AutomationID: "automation-1", ScheduledFor: now.Add(-time.Hour), SessionID: &session.ID, Status: domain.AutomationRunCompleted}
+	store.runs["run-2"] = domain.AutomationRun{ID: "run-2", AutomationID: "automation-1", ScheduledFor: now, Status: domain.AutomationRunPending}
+	session.ProjectID = "scheduled"
+	store.sessions[session.ID] = session
+	return store
+}
+
+func TestContinueSessionSendsPromptToPreviousRunSession(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name       string
+		state      domain.ActivityState
+		resume     bool
+		scratchpad bool
+	}{
+		{name: "idle", state: domain.ActivityIdle},
+		{name: "scratchpad", state: domain.ActivityIdle, scratchpad: true},
+		{name: "stopped agent is resumed first", state: domain.ActivityExited, resume: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := domain.SessionRecord{ID: "session-1", Mode: domain.SessionModeChat, Harness: domain.HarnessClaudeCode, Kind: domain.KindWorker, Activity: domain.Activity{State: tc.state}}
+			store := continuedRunStore(now, session)
+			if tc.scratchpad {
+				definition := store.automations["automation-1"]
+				definition.ProjectID = ""
+				store.automations[definition.ID] = definition
+				store.sessions[session.ID] = session
+			}
+			spawner := &recordingSpawner{store: store}
+			svc := New(Deps{Store: store, Spawner: spawner, Clock: func() time.Time { return now }})
+
+			if err := svc.Tick(context.Background(), now); err != nil {
+				t.Fatal(err)
+			}
+			run := store.runs["run-2"]
+			if len(spawner.calls) != 0 || run.Status != domain.AutomationRunRunning || run.SessionID == nil || *run.SessionID != session.ID {
+				t.Fatalf("spawns=%d run=%#v", len(spawner.calls), run)
+			}
+			if got := spawner.sent[session.ID]; len(got) != 1 || got[0] != "What changed since last time?" || spawner.clientIDs[0] != "run-2" {
+				t.Fatalf("sent = %v clientIDs = %v", got, spawner.clientIDs)
+			}
+			if resumed := len(spawner.resumed) == 1; resumed != tc.resume {
+				t.Fatalf("resumed = %v, want %v", spawner.resumed, tc.resume)
+			}
+		})
+	}
+}
+
+func TestContinueSessionStartsNewSessionWhenPreviousCannotTakeIt(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	chat := domain.SessionRecord{ID: "session-1", Mode: domain.SessionModeChat, Harness: domain.HarnessClaudeCode, Kind: domain.KindWorker, Activity: domain.Activity{State: domain.ActivityIdle}}
+	for _, tc := range []struct {
+		name string
+		edit func(*schedulerMemoryStore)
+	}{
+		{name: "ended", edit: func(s *schedulerMemoryStore) {
+			rec := s.sessions["session-1"]
+			rec.IsTerminated = true
+			s.sessions["session-1"] = rec
+		}},
+		{name: "deleted", edit: func(s *schedulerMemoryStore) { delete(s.sessions, "session-1") }},
+		{name: "waiting for the user", edit: func(s *schedulerMemoryStore) {
+			rec := s.sessions["session-1"]
+			rec.Activity.State = domain.ActivityWaitingInput
+			s.sessions[rec.ID] = rec
+		}},
+		{name: "terminal session", edit: func(s *schedulerMemoryStore) {
+			rec := s.sessions["session-1"]
+			rec.Mode = domain.SessionModeTUI
+			s.sessions["session-1"] = rec
+		}},
+		{name: "automation agent changed", edit: func(s *schedulerMemoryStore) {
+			a := s.automations["automation-1"]
+			a.Harness = domain.HarnessCodex
+			s.automations["automation-1"] = a
+		}},
+		{name: "project default agent changed", edit: func(s *schedulerMemoryStore) {
+			a := s.automations["automation-1"]
+			a.Harness = ""
+			s.automations["automation-1"] = a
+			p := s.projects["scheduled"]
+			p.Config.Worker.Harness = domain.HarnessCodex
+			s.projects["scheduled"] = p
+		}},
+		{name: "starts fresh", edit: func(s *schedulerMemoryStore) {
+			a := s.automations["automation-1"]
+			a.ContinueSession = false
+			s.automations["automation-1"] = a
+		}},
+		{name: "project default agent unreadable", edit: func(s *schedulerMemoryStore) {
+			a := s.automations["automation-1"]
+			a.Harness = ""
+			s.automations["automation-1"] = a
+			delete(s.projects, "scheduled")
+		}},
+		{name: "automation kind changed", edit: func(s *schedulerMemoryStore) {
+			a := s.automations["automation-1"]
+			a.Kind = domain.KindOrchestrator
+			s.automations["automation-1"] = a
+		}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			store := continuedRunStore(now, chat)
+			tc.edit(store)
+			spawner := &recordingSpawner{store: store}
+			svc := New(Deps{Store: store, Spawner: spawner, Clock: func() time.Time { return now }})
+
+			if err := svc.Tick(context.Background(), now); err != nil {
+				t.Fatal(err)
+			}
+			run := store.runs["run-2"]
+			if len(spawner.calls) != 1 || run.Status != domain.AutomationRunRunning || run.SessionID == nil || *run.SessionID == chat.ID || len(spawner.sent) != 0 {
+				t.Fatalf("spawns=%d sent=%v run=%#v", len(spawner.calls), spawner.sent, run)
+			}
+		})
+	}
+}
+
+func TestFreshOrchestratorRunClosesTheIdleOrchestratorTheLastRunKept(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name  string
+		state domain.ActivityState
+		kills int
+	}{
+		{name: "idle", state: domain.ActivityIdle, kills: 1},
+		{name: "stopped", state: domain.ActivityExited, kills: 1},
+		{name: "busy", state: domain.ActivityActive},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			kept := domain.SessionRecord{ID: "session-1", Mode: domain.SessionModeChat, Harness: domain.HarnessClaudeCode, Kind: domain.KindOrchestrator, Activity: domain.Activity{State: tc.state}}
+			store := continuedRunStore(now, kept)
+			a := store.automations["automation-1"]
+			a.Kind, a.ContinueSession = domain.KindOrchestrator, false
+			store.automations["automation-1"] = a
+			spawner := &recordingSpawner{store: store}
+			svc := New(Deps{Store: store, Spawner: spawner, Clock: func() time.Time { return now }})
+
+			if err := svc.Tick(context.Background(), now); err != nil {
+				t.Fatal(err)
+			}
+			if len(spawner.kills) != tc.kills || len(spawner.calls) != 1 {
+				t.Fatalf("kills=%v spawns=%d", spawner.kills, len(spawner.calls))
+			}
+		})
+	}
+}
+
+func TestRecoverReservedAutomationRun(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name      string
+		delivered bool
+	}{
+		{name: "adopt durable prompt before superseding", delivered: true},
+		{name: "retry the same session and message ID"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := domain.SessionRecord{ID: "session-1", Mode: domain.SessionModeChat, Harness: domain.HarnessClaudeCode, Kind: domain.KindWorker, Activity: domain.Activity{State: domain.ActivityActive}}
+			store := continuedRunStore(now, session)
+			definition := store.automations["automation-1"]
+			definition.ContinueSession = false
+			store.automations[definition.ID] = definition
+			expired := now.Add(-time.Minute)
+			run := store.runs["run-2"]
+			run.SessionID, run.Status, run.ScheduledFor, run.LeaseExpiresAt = &session.ID, domain.AutomationRunSpawning, expired, &expired
+			store.runs[run.ID] = run
+			if tc.delivered {
+				store.promptStates = map[domain.AutomationRunID]domain.TurnState{run.ID: domain.TurnStateRunning}
+				store.runs["next"] = domain.AutomationRun{ID: "next", AutomationID: run.AutomationID, ScheduledFor: now, Status: domain.AutomationRunPending}
+			}
+			spawner := &recordingSpawner{store: store}
+			svc := New(Deps{Store: store, Spawner: spawner, Clock: func() time.Time { return now }})
+			if err := svc.Tick(context.Background(), now); err != nil {
+				t.Fatal(err)
+			}
+			got := store.runs[run.ID]
+			if got.Status != domain.AutomationRunRunning || got.SessionID == nil || *got.SessionID != session.ID || len(spawner.calls) != 0 {
+				t.Fatalf("run=%+v spawns=%d", got, len(spawner.calls))
+			}
+			if tc.delivered {
+				if len(spawner.clientIDs) != 0 || store.runs["next"].Status != domain.AutomationRunPending {
+					t.Fatalf("client IDs=%v next=%+v", spawner.clientIDs, store.runs["next"])
+				}
+			} else if len(spawner.clientIDs) != 1 || spawner.clientIDs[0] != string(run.ID) {
+				t.Fatalf("client IDs=%v, want %s", spawner.clientIDs, run.ID)
+			}
+		})
+	}
+}
+
+func TestContinueSessionSendFailureFailsTheRunWithoutASecondSession(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	session := domain.SessionRecord{ID: "session-1", Mode: domain.SessionModeChat, Harness: domain.HarnessClaudeCode, Kind: domain.KindWorker, Activity: domain.Activity{State: domain.ActivityIdle}}
+	store := continuedRunStore(now, session)
+	spawner := &recordingSpawner{store: store, sendErr: errors.New("send turn: provider connection lost")}
+	svc := New(Deps{Store: store, Spawner: spawner, Clock: func() time.Time { return now }})
+
+	if err := svc.Tick(context.Background(), now); err == nil {
+		t.Fatal("Tick succeeded, want the send error")
+	}
+	run := store.runs["run-2"]
+	if len(spawner.calls) != 0 || run.Status != domain.AutomationRunFailed || run.ErrorMessage != "send turn: provider connection lost" {
+		t.Fatalf("spawns=%d run=%#v", len(spawner.calls), run)
+	}
+}
+
+func TestContinuationRetriesAfterConcurrentResume(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	session := domain.SessionRecord{ID: "session-1", Mode: domain.SessionModeChat, Harness: domain.HarnessClaudeCode, Kind: domain.KindWorker, Activity: domain.Activity{State: domain.ActivityIdle}}
+	store := continuedRunStore(now, session)
+	spawner := &recordingSpawner{store: store, sendErr: apierr.Conflict("AGENT_RESUME_IN_PROGRESS", "Agent is already resuming", nil)}
+	svc := New(Deps{Store: store, Spawner: spawner, Clock: func() time.Time { return now }})
+
+	if err := svc.Tick(context.Background(), now); err == nil {
+		t.Fatal("Tick succeeded, want the transient delivery error")
+	}
+	run := store.runs["run-2"]
+	if run.Status != domain.AutomationRunPending || run.SessionID == nil || *run.SessionID != session.ID {
+		t.Fatalf("pending continuation = %+v", run)
+	}
+	spawner.sendErr = nil
+	if err := svc.Tick(context.Background(), now.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if run := store.runs["run-2"]; run.Status != domain.AutomationRunRunning || len(spawner.calls) != 0 {
+		t.Fatalf("resumed continuation=%+v spawns=%v", run, spawner.calls)
+	}
+}
+
+func TestTerminatedKeptSessionUsesScheduledTurnOutcome(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	for _, state := range []domain.TurnState{domain.TurnStateCompleted, domain.TurnStateFailed, domain.TurnStateQueued} {
+		t.Run(string(state), func(t *testing.T) {
+			initialRun := domain.AutomationRunID("run-1")
+			session := domain.SessionRecord{ID: "session-1", Mode: domain.SessionModeChat, Kind: domain.KindWorker, IsTerminated: true, AutomationRunID: &initialRun}
+			store := continuedRunStore(now, session)
+			run := store.runs["run-2"]
+			run.Status, run.SessionID = domain.AutomationRunRunning, &session.ID
+			store.runs[run.ID] = run
+			store.promptStates = map[domain.AutomationRunID]domain.TurnState{run.ID: state}
+			svc := New(Deps{Store: store, Clock: func() time.Time { return now }})
+
+			if err := svc.Tick(context.Background(), now); err != nil {
+				t.Fatal(err)
+			}
+			want := domain.AutomationRunFailed
+			if state == domain.TurnStateCompleted {
+				want = domain.AutomationRunCompleted
+			}
+			if got := store.runs[run.ID].Status; got != want {
+				t.Fatalf("run status=%s, want %s", got, want)
+			}
+		})
+	}
+}
+
+func TestKeptSessionRunCompletesWhenItsTurnDoesWithoutClosing(t *testing.T) {
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		name  string
+		mode  domain.SessionMode
+		keep  bool
+		kills int
+	}{
+		{name: "chat session stays for the next run", mode: domain.SessionModeChat, keep: true},
+		{name: "terminal session closes as a fresh run's does", mode: domain.SessionModeTUI, kills: 1},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			session := domain.SessionRecord{ID: "session-1", Mode: tc.mode, Harness: domain.HarnessClaudeCode, Kind: domain.KindWorker, Activity: domain.Activity{State: domain.ActivityIdle}}
+			store := continuedRunStore(now, session)
+			delete(store.runs, "run-2")
+			run := store.runs["run-1"]
+			run.Status = domain.AutomationRunRunning
+			store.runs["run-1"] = run
+			store.ready = true
+			spawner := &recordingSpawner{store: store}
+			svc := New(Deps{Store: store, Spawner: spawner, Clock: func() time.Time { return now }})
+
+			if err := svc.Tick(context.Background(), now); err != nil {
+				t.Fatal(err)
+			}
+			if got := store.runs["run-1"].Status; got != domain.AutomationRunCompleted {
+				t.Fatalf("run status = %s", got)
+			}
+			if len(spawner.kills) != tc.kills || len(store.turnOnly) != 1 || store.turnOnly[0] != tc.keep {
+				t.Fatalf("kills=%v turnOnly=%v", spawner.kills, store.turnOnly)
 			}
 		})
 	}

@@ -49,8 +49,9 @@ type Automation struct {
 	// projection. They are derived from automation_runs and never persisted on
 	// the definition row. ActiveRun is the spawning or running run, if any,
 	// that later occurrences wait behind.
-	LatestRun *AutomationRun `json:"-"`
-	ActiveRun *AutomationRun `json:"-"`
+	LatestRun       *AutomationRun `json:"-"`
+	ActiveRun       *AutomationRun `json:"-"`
+	ContinueSession bool           `json:"continueSession"`
 }
 
 // AutomationTemplateCustom and AutomationUseCaseUnknown preserve compatibility

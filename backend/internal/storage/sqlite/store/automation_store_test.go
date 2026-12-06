@@ -145,6 +145,47 @@ func TestSessionPersistsAutomationRunOrigin(t *testing.T) {
 	}
 }
 
+func TestLatestAutomationRunSessionIDSkipsRunsWithoutSession(t *testing.T) {
+	store := newTestStore(t)
+	seedProject(t, store, "scheduled")
+	ctx := context.Background()
+	now := time.Date(2026, time.December, 4, 9, 0, 0, 0, time.UTC)
+	if _, err := store.CreateAutomation(ctx, domain.Automation{
+		ID: "automation-1", ProjectID: "scheduled", DisplayName: "Scan",
+		Prompt: "Scan", Kind: domain.KindWorker, RRuleText: "FREQ=DAILY",
+		Timezone: "UTC", Enabled: true, NextRunAt: now, CreatedAt: now, UpdatedAt: now,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if _, found, err := store.LatestAutomationRunSessionID(ctx, "automation-1"); err != nil || found {
+		t.Fatalf("no runs: found=%v err=%v", found, err)
+	}
+	var want domain.SessionID
+	for i, runID := range []domain.AutomationRunID{"run-old", "run-new", "run-failed"} {
+		at := now.Add(time.Duration(i) * time.Hour)
+		if _, _, err := store.CreateAutomationRun(ctx, domain.AutomationRun{ID: runID, AutomationID: "automation-1", ScheduledFor: at, Status: domain.AutomationRunSpawning, CreatedAt: at, UpdatedAt: at}); err != nil {
+			t.Fatal(err)
+		}
+		if runID == "run-failed" {
+			continue
+		}
+		rec := sampleRecord("scheduled")
+		rec.AutomationRunID = &runID
+		created, err := store.CreateSession(ctx, rec)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := store.MarkAutomationRunRunning(ctx, runID, created.ID, at); err != nil {
+			t.Fatal(err)
+		}
+		want = created.ID
+	}
+	got, found, err := store.LatestAutomationRunSessionID(ctx, "automation-1")
+	if err != nil || !found || got != want {
+		t.Fatalf("latest session = %q found=%v err=%v, want %q", got, found, err, want)
+	}
+}
+
 // A retry after the scheduler's post-spawn crash window must adopt the first
 // durable session instead of creating a second agent execution.
 func TestSessionCreateIsIdempotentByAutomationRun(t *testing.T) {
@@ -266,6 +307,7 @@ func TestAutomationUpdatePersistsAllMutableFields(t *testing.T) {
 	rec.RRuleText = "FREQ=WEEKLY"
 	rec.Timezone = "Asia/Calcutta"
 	rec.Enabled = false
+	rec.ContinueSession = true
 	rec.NextRunAt = now.Add(7 * 24 * time.Hour)
 	rec.LastRunAt = &lastRun
 	rec.UpdatedAt = now.Add(2 * time.Hour)
@@ -362,7 +404,7 @@ func TestAutomationDueScanSkipsArchivedProjects(t *testing.T) {
 	seedProject(t, store, "removed")
 	ctx := context.Background()
 	base := time.Date(2026, time.August, 25, 9, 0, 0, 0, time.UTC)
-	for _, projectID := range []domain.ProjectID{"live", "removed"} {
+	for _, projectID := range []domain.ProjectID{"live", "removed", ""} {
 		if _, err := store.CreateAutomation(ctx, domain.Automation{
 			ID: domain.AutomationID("automation-" + string(projectID)), ProjectID: projectID, DisplayName: "Triage", Prompt: "Review",
 			Kind: domain.KindWorker, RRuleText: "FREQ=DAILY", Timezone: "UTC", Enabled: true,
@@ -379,8 +421,8 @@ func TestAutomationDueScanSkipsArchivedProjects(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListDueAutomations: %v", err)
 	}
-	if len(due) != 1 || due[0].ID != "automation-live" {
-		t.Fatalf("due automations = %#v, want only automation-live", due)
+	if len(due) != 2 || due[0].ID != "automation-" || due[0].ProjectID != "" || due[1].ID != "automation-live" {
+		t.Fatalf("due automations = %#v, want Scratchpad and automation-live", due)
 	}
 }
 
