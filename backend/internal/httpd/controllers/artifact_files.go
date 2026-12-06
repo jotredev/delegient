@@ -86,7 +86,7 @@ func wildcardPath(r *http.Request) (tail, escaped string, err error) {
 // sandbox csp names: a page with the theme bootstrap, anything else as it is.
 // Only regular files inside root are served: os.Root refuses ".." and
 // symlinks that leave it.
-func serveArtifactFile(w http.ResponseWriter, r *http.Request, csp, root, asset string) {
+func serveArtifactFile(w http.ResponseWriter, r *http.Request, csp, root, asset string, findOrigins ...string) {
 	file, info, clean, err := previewutil.OpenWorkspaceFile(root, asset)
 	if err != nil {
 		writeArtifactFileNotFound(w, r)
@@ -104,7 +104,7 @@ func serveArtifactFile(w http.ResponseWriter, r *http.Request, csp, root, asset 
 	tag := fmt.Sprintf("%d-%d", info.Size(), info.ModTime().UnixNano())
 	etag := tag
 	if isPage {
-		tag = renderpage.Version + "-" + tag
+		tag = renderpage.VersionWithFindOrigins(findOrigins...) + "-" + tag
 		etag = pageTag(r, tag)
 	}
 	if notModified(w, r, csp, etag) {
@@ -123,7 +123,7 @@ func serveArtifactFile(w http.ResponseWriter, r *http.Request, csp, root, asset 
 		return
 	}
 	if isPage {
-		serveSandboxedPage(w, r, csp, data, tag)
+		serveSandboxedPage(w, r, csp, data, tag, findOrigins...)
 		return
 	}
 	contentType := mime.TypeByExtension(ext)

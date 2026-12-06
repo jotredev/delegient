@@ -287,6 +287,9 @@ func TestInlineArtifactOriginServesItsFilesButNotTheAPI(t *testing.T) {
 	if status != http.StatusOK || !strings.Contains(string(body), `<style id="ao-theme">`) {
 		t.Fatalf("page: status=%d body=%.200q", status, body)
 	}
+	if !strings.Contains(string(body), `(["app://renderer","http://localhost:5173"]);</script>`) {
+		t.Fatal("inline artifact Find must use the configured renderer origins")
+	}
 	if got := header.Get("Content-Security-Policy"); got != "sandbox allow-scripts allow-forms allow-same-origin; worker-src 'none'" {
 		t.Fatalf("page CSP = %q, want the inline sandbox with allow-same-origin", got)
 	}

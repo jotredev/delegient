@@ -19,6 +19,7 @@ import { ArtifactActionsMenu } from "./ArtifactActionsMenu";
 import { artifactFileIcon, artifactFormat } from "./artifact-file-icon";
 import { ShareArtifactButton, useArtifactShareFile } from "./ShareArtifactPopover";
 import { ArtifactFileView } from "./ArtifactFileView";
+import { ArtifactFindScope } from "./ArtifactFindScope";
 import { ArtifactPageFrame } from "./ArtifactPageFrame";
 import { CloudArtifactFrame } from "./CloudArtifactFrame";
 import { SharedArtifactFrame } from "./SharedArtifactFrame";
@@ -137,9 +138,11 @@ export function ArtifactPreviewModal({ artifact, projectName, onClose }: {
 					<div className="mx-2 mb-2 flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl bg-(--group) sm:mx-3 sm:mb-3">
 						<div ref={setToolbarHost} className="flex shrink-0 justify-end bg-(--group) px-2 py-1 empty:hidden" />
 						<div className="min-h-0 flex-1 overflow-hidden">
-							{artifact.shared
-								? <SharedArtifactFrame key={artifactKey(artifact)} linkId={artifact.shared.linkId} title={artifact.name} />
-								: <ArtifactPreviewBody artifact={artifact} toolbarHost={toolbarHost} key={artifactKey(artifact)} />}
+							<ArtifactFindScope identity={artifactKey(artifact)} enabled={!artifact.cloud && !artifact.shared && (!artifact.hostId || artifact.hostId === LOCAL_HOST)}>
+								{artifact.shared
+									? <SharedArtifactFrame key={artifactKey(artifact)} linkId={artifact.shared.linkId} title={artifact.name} />
+									: <ArtifactPreviewBody artifact={artifact} toolbarHost={toolbarHost} key={artifactKey(artifact)} />}
+							</ArtifactFindScope>
 						</div>
 					</div>
 				</DialogContent>
