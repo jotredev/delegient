@@ -98,6 +98,32 @@ describe("useArtifactFrameEscape", () => {
 		expect(onInner).toHaveBeenCalledOnce(); expect(onOuter).not.toHaveBeenCalled();
 	});
 
+	it.each([true, false])("handles a host keydown and its bridge report once, bridge first: %s", (bridgeFirst) => {
+		const outer = document.createElement("div"), inner = document.createElement("div");
+		outer.append(inner); document.body.append(outer);
+		const onOuter = vi.fn(), onInner = vi.fn();
+		const surfaces = (innerActive: boolean) => <>
+			<Surface active container={() => outer} onEscape={onOuter} />
+			<Surface active={innerActive} container={() => inner} onEscape={onInner} />
+		</>;
+		const view = render(surfaces(true));
+		const page = focusFrameIn(inner);
+		const seen = vi.fn();
+		document.addEventListener("keydown", seen, true);
+		const key = new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true });
+		try {
+			if (bridgeFirst) { act(() => escape?.()); view.rerender(surfaces(false)); }
+			page.dispatchEvent(key);
+			if (!bridgeFirst) act(() => escape?.());
+			expect(key.defaultPrevented).toBe(true);
+			expect(onInner).toHaveBeenCalledOnce();
+			expect(onOuter).not.toHaveBeenCalled();
+			expect(seen).toHaveBeenCalledOnce();
+		} finally {
+			document.removeEventListener("keydown", seen, true);
+		}
+	});
+
 	it("calls back the enclosing surface when the page is outside the inner one", () => {
 		const outer = document.createElement("div"), inner = document.createElement("div");
 		outer.append(inner); document.body.append(outer);

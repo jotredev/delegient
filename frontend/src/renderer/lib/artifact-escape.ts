@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useLayoutEffect, useRef } from "react";
 import { aoBridge } from "./bridge";
 
 /**
@@ -19,12 +19,25 @@ type Surface = {
 // Open surfaces share one bridge subscription, so one press is dispatched once
 // and closes one layer, however many surfaces are nested around the page.
 const surfaces = new Set<Surface>();
+const forwardedEscapes = new WeakSet<KeyboardEvent>();
 let unsubscribe: (() => void) | undefined;
 
 /** The framed page that holds focus, whose keys this document never sees. */
 function focusedFramedPage(): Element | null {
 	const active = document.activeElement;
 	return active instanceof HTMLIFrameElement || active?.tagName === "WEBVIEW" ? active : null;
+}
+
+// Electron can deliver the original key to the shell with the frame as its
+// target as well as reporting it over IPC. The bridge owns that key while the
+// frame holds focus. Its synthetic Escape still reaches the topmost layer.
+function ignoreShellCopy(event: KeyboardEvent) {
+	if (forwardedEscapes.has(event) || event.key !== "Escape" || event.repeat || event.isComposing ||
+		event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+	const page = focusedFramedPage();
+	if (!page || event.target !== page || !Array.from(surfaces).some((surface) => surface.container()?.contains(page))) return;
+	event.preventDefault();
+	event.stopImmediatePropagation();
 }
 
 function dispatch() {
@@ -39,6 +52,7 @@ function dispatch() {
 	if (innermost?.surface.leaves?.(page)) return;
 	// Dispatched on the frame itself, so the topmost layer over the page takes it first.
 	const escape = new KeyboardEvent("keydown", { key: "Escape", code: "Escape", bubbles: true, cancelable: true, composed: true });
+	forwardedEscapes.add(escape);
 	if (!page.dispatchEvent(escape)) return;
 	// Nobody took it: the innermost surface around the page closes.
 	innermost?.surface.onEscape();
@@ -47,12 +61,14 @@ function dispatch() {
 function register(surface: Surface): () => void {
 	surfaces.add(surface);
 	if (surfaces.size === 1) {
+		if (window.ao) window.addEventListener("keydown", ignoreShellCopy, true);
 		aoBridge.artifactEscape.setArmed(true);
 		unsubscribe = aoBridge.artifactEscape.onEscape(dispatch);
 	}
 	return () => {
 		if (!surfaces.delete(surface) || surfaces.size) return;
 		unsubscribe?.(); unsubscribe = undefined;
+		window.removeEventListener("keydown", ignoreShellCopy, true);
 		aoBridge.artifactEscape.setArmed(false);
 	};
 }
@@ -76,7 +92,7 @@ export function useArtifactFrameEscape(active: boolean, container: () => Element
 	onEscapeRef.current = onEscape;
 	const leavesRef = useRef(leaves);
 	leavesRef.current = leaves;
-	useEffect(() => {
+	useLayoutEffect(() => {
 		if (!active) return;
 		return register({ container: () => containerRef.current(), onEscape: () => onEscapeRef.current(), leaves: (page) => leavesRef.current?.(page) ?? false });
 	}, [active]);
