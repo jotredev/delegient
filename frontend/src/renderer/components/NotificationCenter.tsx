@@ -1,6 +1,7 @@
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { AppLink } from "./AppLink";
 import { CloudMark } from "./CloudMark";
+import { NotificationHistory, type NotificationHistoryPosition } from "./NotificationHistory";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useParams } from "@tanstack/react-router";
@@ -409,6 +410,8 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 	const [remoteOlderPages, setRemoteOlderPages] = useState<Record<string, NotificationsPage[]>>({});
 	const [remoteLoadingEarlierHost, setRemoteLoadingEarlierHost] = useState<string | null>(null);
 	const [remoteEarlierError, setRemoteEarlierError] = useState<string | null>(null);
+	const [localPagerFocused, setLocalPagerFocused] = useState(false);
+	const requestedLocalPage = useRef<number | undefined>(undefined);
 	const remoteHistoryGeneration = useRef(0);
 	const remoteFirstPageKeys = useRef(new Map<string, string>());
 	const unreadQuery = useNotificationsQuery("unread");
@@ -599,6 +602,8 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 		setOpen(nextOpen);
 		if (nextOpen) captureTopbarAction("notifications");
 		if (!nextOpen) {
+			requestedLocalPage.current = undefined;
+			setLocalPagerFocused(false);
 			remoteHistoryGeneration.current += 1;
 			remoteFirstPageKeys.current.clear();
 			setRemoteOlderPages({});
@@ -759,11 +764,28 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 			});
 	}, [clearCloudOne, t]);
 
+	const localPageCount = allQuery.data?.pages.length ?? 0;
+	const { fetchNextPage, hasNextPage, isFetching, isFetchingNextPage } = allQuery;
+	const localPageFailed = allQuery.isFetchNextPageError && !isFetchingNextPage;
+	const requestLocalPage = () => {
+		if (!hasNextPage) return;
+		requestedLocalPage.current = localPageCount;
+		if (!isFetching) void fetchNextPage({ cancelRefetch: false });
+	};
+	useEffect(() => {
+		if (!open || !hasNextPage || localPageFailed || requestedLocalPage.current !== localPageCount) {
+			requestedLocalPage.current = undefined;
+			return;
+		}
+		// A live refresh can interrupt a cursor request. Keep that page
+		// requested until the cursor advances or the user gets a retry control.
+		if (!isFetching) void fetchNextPage({ cancelRefetch: false });
+	}, [fetchNextPage, hasNextPage, isFetching, localPageFailed, localPageCount, open]);
+
 	const loadEarlierOnScroll = (event: React.UIEvent<HTMLDivElement>) => {
 		const list = event.currentTarget;
 		const remaining = list.scrollHeight - list.scrollTop - list.clientHeight;
-		if (remaining > 80 || !allQuery.hasNextPage || allQuery.isFetchingNextPage) return;
-		void allQuery.fetchNextPage();
+		if (remaining <= 80 && !localPageFailed) requestLocalPage();
 	};
 	const loadRemoteEarlier = async (hostId: string, cursor: string) => {
 		if (remoteLoadingEarlierHost) return;
@@ -799,6 +821,9 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 		];
 		return merged.sort((a, b) => Date.parse(b.kind === "cloud" ? b.item.createdAt : b.notification.createdAt) - Date.parse(a.kind === "cloud" ? a.item.createdAt : a.notification.createdAt));
 	}, [entries, visibleCloudItems]);
+	const rowKeys = useMemo(() => rows.map((row) => row.kind === "cloud"
+		? cloudRowKey(row.item.id)
+		: notificationKey(row.hostId, row.notification.id)), [rows]);
 	const isEmpty = rows.length === 0;
 
 	return (
@@ -920,13 +945,12 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 					<NotificationEmpty icon={CheckCheck} message={t("notify.emptyAll")} />
 					) : (
 						<>
-						<div
-						aria-busy={allQuery.isFetchingNextPage || remoteLoadingEarlierHost !== null}
-						className="board-scrollbar flex min-h-0 max-h-notification-max-height flex-col gap-1.5 overflow-x-hidden overflow-y-auto overscroll-contain px-2 pb-2"
+						<NotificationHistory
+						busy={allQuery.isFetchingNextPage || remoteLoadingEarlierHost !== null}
 						onScroll={loadEarlierOnScroll}
-						role="list"
-					>
-						{rows.map((row) => {
+						keys={rowKeys}
+						renderRow={(index, position) => {
+							const row = rows[index]!;
 							if (row.kind === "cloud") {
 								const cloud = row.item;
 								const cloudSessionId = cloud.sessionId ?? "";
@@ -943,6 +967,7 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 										highlighted={highlightedIds.has(clearingKey) || cloud.status === "unread"}
 										key={clearingKey}
 										notification={cloud}
+										position={position}
 										onOpenSession={openCloudSessionAndDismiss}
 										onRestore={restoreCloudAndOpen}
 										onClear={handleClearCloud}
@@ -977,6 +1002,7 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 									highlighted={highlightedIds.has(key) || notification.status === "unread"}
 									key={key}
 									notification={notification}
+									position={position}
 									onOpenSession={() => openSessionAndDismiss(notification, hostId)}
 									onRestore={() => restoreAndOpen(notification, hostId)}
 									onClear={() => handleClear(notification, hostId)}
@@ -992,29 +1018,33 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 									offerRestore={offerRestore}
 								/>
 							);
-						})}
-						{allQuery.isFetchNextPageError ? (
-							<div
-								aria-live="polite"
-								className="flex items-center justify-center gap-2 border-t border-border bg-surface px-3 py-3 text-caption text-error"
-							>
-								{t("notify.earlierLoadFailed")}
+						}}
+					>
+						{hasNextPage || localPageFailed || isFetchingNextPage || localPagerFocused ? (
+							<div className={localPageFailed || isFetchingNextPage
+								? "flex items-center justify-center gap-2 border-t border-border bg-surface px-3 py-3 text-caption"
+								: "contents"
+							}>
+								{localPageFailed ? (
+									<span aria-live="polite" className="text-error">{t("notify.earlierLoadFailed")}</span>
+								) : isFetchingNextPage ? (
+									<span aria-live="polite" className="flex items-center gap-2 text-muted-foreground">
+										<LoaderCircle className="size-icon-md animate-spin" aria-hidden="true" />
+										{t("notify.loadingEarlier")}
+									</span>
+								) : null}
 								<Button
-									className="font-medium"
-									variant="link"
-									onClick={() => void allQuery.fetchNextPage()}
+									aria-disabled={!hasNextPage || isFetchingNextPage}
+									className={cn("font-medium", !localPageFailed && "sr-only focus:not-sr-only focus:self-center")}
+									onBlur={() => setLocalPagerFocused(false)}
+									onClick={requestLocalPage}
+									onFocus={() => setLocalPagerFocused(true)}
+									tabIndex={hasNextPage ? undefined : -1}
 									type="button"
+									variant={localPageFailed ? "link" : "quiet"}
 								>
-									{t("notify.retry")}
+									{t(localPageFailed ? "notify.retry" : "notify.loadEarlier")}
 								</Button>
-							</div>
-						) : allQuery.isFetchingNextPage ? (
-							<div
-								aria-live="polite"
-								className="flex items-center justify-center gap-2 border-t border-border bg-surface px-3 py-3 text-caption text-muted-foreground"
-							>
-								<LoaderCircle className="size-icon-md animate-spin" aria-hidden="true" />
-								{t("notify.loadingEarlier")}
 							</div>
 						) : null}
 						{remoteAll.hosts.map((host) => {
@@ -1034,7 +1064,7 @@ export function NotificationCenter({ style }: NotificationCenterProps) {
 							);
 						})}
 						{remoteEarlierError ? <div aria-live="polite" className="px-4 py-2 text-caption text-error">{remoteEarlierError}</div> : null}
-					</div>
+					</NotificationHistory>
 						</>
 				)}
 						</>
@@ -1110,6 +1140,7 @@ function NotificationContext({ hostLabel, projectName, sessionName }: {
 const NotificationItem = memo(function NotificationItem({
 	highlighted,
 	notification,
+	position,
 	offerRestore,
 	onOpenSession,
 	onRestore,
@@ -1125,6 +1156,7 @@ const NotificationItem = memo(function NotificationItem({
 	terminated,
 }: {
 	highlighted: boolean;
+	position: NotificationHistoryPosition;
 	notification: NotificationDTO;
 	offerRestore: boolean;
 	onOpenSession: (notification: NotificationDTO) => void;
@@ -1153,7 +1185,7 @@ const NotificationItem = memo(function NotificationItem({
 	const rowRef = useRef<HTMLDivElement>(null);
 	useSwipeToDismiss(rowRef, () => onClear(notification), !clearDisabled);
 	return (
-		<div ref={rowRef} className="shrink-0 touch-pan-y select-none" role="listitem">
+		<div ref={rowRef} className="shrink-0 touch-pan-y select-none" role="listitem" {...position}>
 			<div
 				className={cn(
 					notificationRowClass,
@@ -1294,6 +1326,7 @@ const cloudRowKey = (id: string) => `cloud:${id}`;
 const CloudNotificationItem = memo(function CloudNotificationItem({
 	highlighted,
 	notification,
+	position,
 	offerRestore,
 	onOpenSession,
 	onRestore,
@@ -1309,6 +1342,7 @@ const CloudNotificationItem = memo(function CloudNotificationItem({
 	terminated,
 }: {
 	highlighted: boolean;
+	position: NotificationHistoryPosition;
 	notification: CloudCpNotification;
 	offerRestore: boolean;
 	onOpenSession: (projectId: string, sessionId: string, notification: CloudCpNotification) => void;
@@ -1335,7 +1369,7 @@ const CloudNotificationItem = memo(function CloudNotificationItem({
 	const rowRef = useRef<HTMLDivElement>(null);
 	useSwipeToDismiss(rowRef, () => onClear(notification), !clearDisabled);
 	return (
-		<div ref={rowRef} className="shrink-0 touch-pan-y select-none" data-notification-source="cloud" role="listitem">
+		<div ref={rowRef} className="shrink-0 touch-pan-y select-none" role="listitem" {...position} data-notification-source="cloud">
 			<div
 				className={cn(
 					notificationRowClass,

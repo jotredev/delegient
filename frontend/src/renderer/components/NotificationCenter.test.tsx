@@ -724,7 +724,7 @@ describe("NotificationCenter", () => {
 		Object.defineProperties(list, {
 			clientHeight: { configurable: true, value: 420 },
 			scrollHeight: { configurable: true, value: 600 },
-			scrollTop: { configurable: true, value: 130 },
+			scrollTop: { configurable: true, writable: true, value: 130 },
 		});
 		fireEvent.scroll(list);
 		await waitFor(() => expect(fetchNextPageMock).toHaveBeenCalled());
@@ -1018,7 +1018,7 @@ describe("NotificationCenter", () => {
 		Object.defineProperties(list, {
 			clientHeight: { configurable: true, value: 420 },
 			scrollHeight: { configurable: true, value: 600 },
-			scrollTop: { configurable: true, value: 130 },
+			scrollTop: { configurable: true, writable: true, value: 130 },
 		});
 		fireEvent.scroll(list);
 

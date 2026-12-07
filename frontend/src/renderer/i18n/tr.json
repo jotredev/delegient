@@ -1625,6 +1625,7 @@
 	"notify.earlierLoadFailed": "Önceki bildirimler yüklenemedi.",
 	"notify.emptyAll": "Henüz bildirim yok.",
 	"notify.loadFailed": "Bildirimler yüklenemedi.",
+	"notify.loadEarlier": "Önceki bildirimleri yükle",
 	"notify.loadEarlierFromHost": "{{host}} bilgisayarından önceki bildirimleri yükleyin",
 	"notify.loading": "Bildirimler yükleniyor…",
 	"notify.loadingEarlier": "Önceki bildirimler yükleniyor…",
