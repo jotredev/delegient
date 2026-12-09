@@ -3184,6 +3184,19 @@ type MergePRResponse struct {
 	Queue          *SessionPRMergeQueueEntry `json:"queue,omitempty"`
 }
 
+// PRPinRequest is the body of POST /api/v1/prs/{id}/merge-sub and
+// POST /api/v1/prs/{id}/sync: the PR, pinned to the head the caller saw.
+type PRPinRequest struct {
+	PRURL           string `json:"prUrl" minLength:"1"`
+	ExpectedHeadSHA string `json:"expectedHeadSha" minLength:"40"`
+}
+
+// SyncPRResponse is the body of POST /api/v1/prs/{id}/sync (200).
+type SyncPRResponse struct {
+	OK       bool `json:"ok"`
+	PRNumber int  `json:"prNumber"`
+}
+
 // DequeuePRRequest is the body of POST /api/v1/prs/{id}/dequeue.
 type DequeuePRRequest struct {
 	PRURL string `json:"prUrl" minLength:"1"`

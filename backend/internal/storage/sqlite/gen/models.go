@@ -992,6 +992,10 @@ type SessionNumFloor struct {
 	MaxNum   int64
 }
 
+type SessionQuitResume struct {
+	SessionID string
+}
+
 type SessionSearchDeleted struct {
 	SessionID string
 }

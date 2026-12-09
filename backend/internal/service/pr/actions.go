@@ -10,6 +10,8 @@ import (
 // ActionManager is the controller-facing contract for guarded PR mutations.
 type ActionManager interface {
 	Merge(ctx context.Context, request MergeRequest) (MergeResult, error)
+	MergeSubPR(ctx context.Context, request SubPRMergeRequest) (MergeResult, error)
+	SyncBranch(ctx context.Context, request SyncBranchRequest) error
 	ResolveComments(ctx context.Context, prID string, commentIDs []string) (ResolveResult, error)
 	ChangeState(ctx context.Context, request StateRequest) (StateResult, error)
 	PostComment(ctx context.Context, request CommentRequest) (CommentResult, error)

@@ -177,6 +177,8 @@ var legacyActorlessUserCLICommands = map[string]struct{}{
 	"delegient orchestrator done":                      {},
 	"delegient pr":                                     {},
 	"delegient pr merge":                               {},
+	"delegient pr merge-sub":                           {},
+	"delegient pr sync":                                {},
 	"delegient pr resolve-comments":                    {},
 	"delegient pane":                                   {},
 	"delegient pane close":                             {},
