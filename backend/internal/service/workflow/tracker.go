@@ -29,6 +29,11 @@ type Tracker struct {
 
 	mu    sync.Mutex
 	locks map[domain.WorkflowPlanID]*sync.Mutex
+	// suspendedAt is set while the Mac sleeps: every started, unfinished worker
+	// node reads as stopped from that moment. held maps workers the daemon is
+	// about to resume after an unexpected exit to when they last did anything.
+	suspendedAt *time.Time
+	held        map[domain.SessionID]time.Time
 
 	overflow atomic.Bool
 }
@@ -41,7 +46,7 @@ func NewTracker(store TrackerStore, facts FactsReader, clock func() time.Time, l
 	if log == nil {
 		log = slog.Default()
 	}
-	return &Tracker{store: store, facts: facts, clock: clock, log: log, locks: map[domain.WorkflowPlanID]*sync.Mutex{}}
+	return &Tracker{store: store, facts: facts, clock: clock, log: log, locks: map[domain.WorkflowPlanID]*sync.Mutex{}, held: map[domain.SessionID]time.Time{}}
 }
 
 func (t *Tracker) planLock(id domain.WorkflowPlanID) *sync.Mutex {
@@ -184,6 +189,7 @@ func (t *Tracker) refreshNode(ctx context.Context, plan domain.WorkflowPlan, nod
 	if err != nil {
 		return err
 	}
+	t.applyStoppedFacts(node, &snap)
 	state := snap.State()
 	segState := segmentState(snap)
 	fp := fingerprint(segState, snap)
@@ -385,5 +391,115 @@ func (t *Tracker) Start(ctx context.Context, sub interface {
 		unsubscribe()
 		cancel()
 		<-done
+	}
+}
+
+// applyStoppedFacts marks the snapshot stopped when the Mac sleeps or the worker
+// is held for a crash resume, so those gaps are recorded as stopped time.
+func (t *Tracker) applyStoppedFacts(node domain.WorkflowNode, snap *Snapshot) {
+	if node.WorkerSessionID == "" || snap.Session == nil {
+		return
+	}
+	t.mu.Lock()
+	at, held := t.held[node.WorkerSessionID]
+	if !held && t.suspendedAt != nil && !snap.State().IsFinal() {
+		at, held = *t.suspendedAt, true
+	}
+	t.mu.Unlock()
+	if !held {
+		return
+	}
+	snap.Stopped, snap.StoppedAt = true, at
+	if snap.Session.Status == domain.StatusExited {
+		// The agent is gone but about to be resumed: keep the node's state
+		// instead of reading the exit as a failure.
+		cp := *snap.Session
+		cp.Status = domain.StatusIdle
+		cp.Activity.State = domain.ActivityIdle
+		snap.Session, snap.Facts.Session = &cp, &cp
+	}
+}
+
+// Suspend records that the Mac went to sleep at at: from then on every started,
+// unfinished worker node is stopped, so the sleep counts as no worked time. A
+// second Suspend while suspended changes nothing.
+func (t *Tracker) Suspend(ctx context.Context, at time.Time) error {
+	t.mu.Lock()
+	if t.suspendedAt != nil {
+		t.mu.Unlock()
+		return nil
+	}
+	if now := t.clock(); at.IsZero() || at.After(now) {
+		at = now
+	}
+	t.suspendedAt = &at
+	t.mu.Unlock()
+	return t.Reconcile(ctx)
+}
+
+// Resume ends the sleep: nodes go back to their derived state from now on.
+func (t *Tracker) Resume(ctx context.Context) error {
+	t.mu.Lock()
+	t.suspendedAt = nil
+	t.mu.Unlock()
+	return t.Reconcile(ctx)
+}
+
+// HoldWorkingWorkers runs at daemon start, before sessions are reconciled. It
+// returns the workers of active plans that were working (after an unexpected
+// exit their agent is gone) and holds them as stopped from their last activity,
+// so the gap is recorded as stopped time rather than a failure. Release them
+// with ReleaseHeld once the resume attempt is over.
+func (t *Tracker) HoldWorkingWorkers(ctx context.Context) ([]domain.SessionID, error) {
+	plans, err := t.store.ListActiveWorkflowPlans(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var ids []domain.SessionID
+	for _, plan := range plans {
+		for _, node := range plan.Nodes {
+			if node.Kind != domain.WorkflowNodeWorker || node.WorkerSessionID == "" {
+				continue
+			}
+			sess, found, err := t.facts.Session(ctx, node.WorkerSessionID)
+			if err != nil {
+				return nil, err
+			}
+			if !found || sess.IsTerminated || sess.Activity.State != domain.ActivityActive {
+				continue
+			}
+			since := sess.Activity.LastActivityAt
+			if since.IsZero() {
+				since = sess.UpdatedAt
+			}
+			t.mu.Lock()
+			t.held[node.WorkerSessionID] = since
+			t.mu.Unlock()
+			ids = append(ids, node.WorkerSessionID)
+		}
+	}
+	return ids, nil
+}
+
+// ReleaseHeld stops holding workers and re-derives their nodes, so a resumed
+// worker is working again from now and one that stayed down reads as failed.
+func (t *Tracker) ReleaseHeld(ctx context.Context, ids []domain.SessionID) {
+	t.mu.Lock()
+	for _, id := range ids {
+		delete(t.held, id)
+	}
+	t.mu.Unlock()
+	for _, id := range ids {
+		node, found, err := t.store.FindNodeByWorker(ctx, id)
+		if err != nil || !found {
+			continue
+		}
+		plan, err := t.store.GetWorkflowPlan(ctx, node.PlanID)
+		if err != nil {
+			continue
+		}
+		if err := t.refreshNode(ctx, plan, node, false); err != nil {
+			t.log.Warn("workflow tracker: refresh released worker", "session", id, "err", err)
+		}
 	}
 }

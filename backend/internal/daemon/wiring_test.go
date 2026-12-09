@@ -1057,9 +1057,11 @@ func (f *fakeSessionLifecycle) RestoreAll(_ context.Context) error {
 	return f.restoreErr
 }
 
-func (*fakeSessionLifecycle) WaitAgentSwitchWorkers(context.Context) error { return nil }
-func (*fakeSessionLifecycle) WaitBackgroundWorkers(context.Context) error  { return nil }
-func (*fakeSessionLifecycle) StopAgentsForQuit(context.Context) error      { return nil }
+func (*fakeSessionLifecycle) WaitAgentSwitchWorkers(context.Context) error               { return nil }
+func (*fakeSessionLifecycle) WaitBackgroundWorkers(context.Context) error                { return nil }
+func (*fakeSessionLifecycle) StopAgentsForQuit(context.Context) error                    { return nil }
+func (*fakeSessionLifecycle) MarkCrashedPlanWorkers(context.Context, []domain.SessionID) {}
+
 func (*fakeSessionLifecycle) ResumeQuitStoppedSessions(context.Context) ([]domain.SessionID, error) {
 	return nil, nil
 }

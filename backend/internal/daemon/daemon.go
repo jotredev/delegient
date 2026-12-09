@@ -1421,11 +1421,12 @@ func Run(buildVersion string) (retErr error) {
 	// Devices are a Developer mode preview: the desktop turns them on through
 	// PUT /devices/availability, and only then do new sessions hear of them.
 	sessMgr.SetDevicesOffered(deviceSvc.Offered)
-	workflowSvc, stopWorkflow := startWorkflow(ctx, store, sessionSvc, cdcPipe.Broadcaster, log)
+	workflowSvc, workflowTracker, stopWorkflow := startWorkflow(ctx, store, sessionSvc, cdcPipe.Broadcaster, log)
 	defer stopWorkflow()
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		SessionForks:       sessionForkSvc,
 		Workflow:           workflowSvc,
+		PowerChanged:       powerChanged(workflowTracker),
 		ToolCalls:          store,
 		ActivityLog:        sessionActivityLog{store},
 		Awake:              awakeSvc,
@@ -1655,6 +1656,13 @@ func Run(buildVersion string) (retErr error) {
 					log.Warn("reviewer chat recovery deferred", "err", reconcileErr)
 				}
 			}()
+			// Plan workers that were working when the daemon last ran: after an
+			// unexpected exit their agents are gone. They are held as stopped
+			// from their last activity until the resume below.
+			crashCandidates, holdErr := workflowTracker.HoldWorkingWorkers(ctx)
+			if holdErr != nil {
+				log.Warn("could not read the plan workers that were working", "err", holdErr)
+			}
 			if reconcileErr := sessMgr.ReconcileBackground(ctx); reconcileErr != nil {
 				log.Error("background session reconciliation on boot failed", "err", reconcileErr)
 			}
@@ -1666,13 +1674,15 @@ func Run(buildVersion string) (retErr error) {
 				sentryobs.CaptureBackground(ctx, reconcileErr, "lifecycle", "reconcile", map[string]string{"reason": "runtime"})
 			}
 			restore.done(stepRuntime)
-			// Workers the last quit stopped mid-work come back, and their
-			// orchestrator is told which ones.
+			// Workers the last quit (or an unexpected exit) stopped mid-work come
+			// back, and their orchestrator is told which ones.
+			sessMgr.MarkCrashedPlanWorkers(ctx, crashCandidates)
 			if resumed, resumeErr := sessMgr.ResumeQuitStoppedSessions(ctx); resumeErr != nil && ctx.Err() == nil {
 				log.Warn("resuming sessions stopped by the last quit failed", "err", resumeErr)
 			} else if len(resumed) > 0 {
 				log.Info("resumed workers stopped by the last quit", "count", len(resumed))
 			}
+			workflowTracker.ReleaseHeld(ctx, crashCandidates)
 			// A restore cut short by shutdown is not a startup measurement.
 			if ctx.Err() == nil {
 				emitStartupSteps(telemetrySink, daemonStartupReconciledEvent, restore, daemonReconcileTotal)

@@ -298,6 +298,7 @@ type sessionLifecycle interface {
 	WaitBackgroundWorkers(ctx context.Context) error
 	WaitAgentSwitchWorkers(ctx context.Context) error
 	StopAgentsForQuit(ctx context.Context) error
+	MarkCrashedPlanWorkers(ctx context.Context, working []domain.SessionID)
 	ResumeQuitStoppedSessions(ctx context.Context) ([]domain.SessionID, error)
 	Kill(ctx context.Context, id domain.SessionID) (bool, error)
 	StopTUITurn(ctx context.Context, id domain.SessionID) error
