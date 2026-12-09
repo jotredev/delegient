@@ -9,7 +9,7 @@ export const NODE_WIDTH: Record<MapNodeKind, number> = {
 	reviewer: 176,
 	final: 226,
 	sync: 226,
-	end: 56,
+	end: 52,
 };
 export const COLUMN_GAP = 34;
 export const ROW_GAP = 16;

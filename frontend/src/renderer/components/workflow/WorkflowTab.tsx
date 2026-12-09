@@ -36,9 +36,9 @@ export function WorkflowTab({ session, onGoToChat }: {
 	}
 
 	return (
-		<div className="relative size-full bg-background" data-testid="workflow-tab">
+		<div className="relative size-full bg-background p-2" data-testid="workflow-tab">
 			{plan.nodes.length === 0 ? (
-				<p className="pointer-events-none absolute inset-x-0 top-3 z-10 text-center text-control text-passive">
+				<p className="pointer-events-none absolute inset-x-0 top-5 z-10 text-center text-control text-passive">
 					{t("workflow.empty")}
 				</p>
 			) : null}

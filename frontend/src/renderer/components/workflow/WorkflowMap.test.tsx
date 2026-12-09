@@ -18,6 +18,7 @@ vi.mock("../../lib/workflow-layout", async (importOriginal) => {
 });
 
 import { layoutWorkflow } from "../../lib/workflow-layout";
+import { TooltipProvider } from "../ui/tooltip";
 import { WorkflowMap } from "./WorkflowMap";
 
 type Observer = { callback: ResizeObserverCallback; targets: Set<Element> };
@@ -81,16 +82,15 @@ function nodePosition(container: HTMLElement, id: string) {
 
 function renderMap(plan: WorkflowPlan) {
 	const props = { selection: null, onSelect: vi.fn(), onGoToChat: vi.fn() };
-	const view = render(
-		<div style={{ width: 1000, height: 600 }}>
-			<WorkflowMap plan={plan} {...props} />
-		</div>,
+	const tree = (p: WorkflowPlan) => (
+		<TooltipProvider>
+			<div style={{ width: 1000, height: 600 }}>
+				<WorkflowMap plan={p} {...props} />
+			</div>
+		</TooltipProvider>
 	);
-	return { ...view, rerenderPlan: (next: WorkflowPlan) => view.rerender(
-		<div style={{ width: 1000, height: 600 }}>
-			<WorkflowMap plan={next} {...props} />
-		</div>,
-	) };
+	const view = render(tree(plan));
+	return { ...view, rerenderPlan: (next: WorkflowPlan) => view.rerender(tree(next)) };
 }
 
 beforeEach(() => {
@@ -107,7 +107,7 @@ afterEach(() => {
 });
 
 describe("WorkflowMap", () => {
-	it("renders one plain node per map node from a plan", async () => {
+	it("renders one node per map node from a plan", async () => {
 		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
 		await settle();
 		// issue + 4 workers + 4 reviewers + final + sync + end
