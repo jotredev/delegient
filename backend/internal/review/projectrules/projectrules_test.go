@@ -205,6 +205,60 @@ func gitRun(t *testing.T, dir string, args ...string) string {
 	return strings.TrimSpace(string(out))
 }
 
+func TestWorkspaceLoaderAppliesDesignRulesOnlyForUIChanges(t *testing.T) {
+	dir := t.TempDir()
+	gitRun(t, dir, "init", "-q", "-b", "main")
+	write := func(rel, content string) {
+		t.Helper()
+		full := filepath.Join(dir, rel)
+		if err := os.MkdirAll(filepath.Dir(full), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(full, []byte(content), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("AGENTS.md", "- agents rule\n")
+	write("DESIGN.md", "- design rule\n")
+	gitRun(t, dir, "add", ".")
+	gitRun(t, dir, "commit", "-q", "-m", "base")
+	base := gitRun(t, dir, "rev-parse", "HEAD")
+
+	gitRun(t, dir, "switch", "-q", "-c", "backend-change")
+	write("backend/x.go", "package x\n")
+	gitRun(t, dir, "add", ".")
+	gitRun(t, dir, "commit", "-q", "-m", "backend")
+	backendHead := gitRun(t, dir, "rev-parse", "HEAD")
+
+	gitRun(t, dir, "switch", "-q", "-c", "ui-change", base)
+	write("frontend/src/renderer/App.tsx", "export {}\n")
+	gitRun(t, dir, "add", ".")
+	gitRun(t, dir, "commit", "-q", "-m", "ui")
+	uiHead := gitRun(t, dir, "rev-parse", "HEAD")
+
+	loader := NewWorkspaceLoader()
+	sources := func(head string) []string {
+		rules, err := loader.Load(context.Background(), dir, base, head)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, r := range rules {
+			out = append(out, r.Source)
+		}
+		return out
+	}
+	if got := strings.Join(sources(backendHead), ","); got != "AGENTS.md,delegient" {
+		t.Errorf("backend-only sources = %s", got)
+	}
+	if got := strings.Join(sources(uiHead), ","); got != "AGENTS.md,DESIGN.md,delegient" {
+		t.Errorf("ui sources = %s", got)
+	}
+	if _, err := loader.Load(context.Background(), dir, base, ""); err == nil {
+		t.Error("missing head must fail instead of dropping rules")
+	}
+}
+
 func TestGitReaderReadsFromBaseNotWorkingTree(t *testing.T) {
 	dir := t.TempDir()
 	gitRun(t, dir, "init", "-q", "-b", "main")

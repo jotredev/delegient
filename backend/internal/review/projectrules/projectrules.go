@@ -240,7 +240,32 @@ type WorkspaceLoader struct{}
 // NewWorkspaceLoader returns the production loader.
 func NewWorkspaceLoader() *WorkspaceLoader { return &WorkspaceLoader{} }
 
-// Load reads the applicable rules at baseRef inside workspacePath.
-func (*WorkspaceLoader) Load(ctx context.Context, workspacePath, baseRef string, changedPaths []string) ([]domain.ReviewRuleCheck, error) {
-	return Loader{Read: GitReader(workspacePath)}.Load(ctx, baseRef, changedPaths)
+// Load reads the applicable rules at baseRef inside workspacePath. The PR's
+// changed files (baseRef...headRef) decide whether interface rules apply.
+func (*WorkspaceLoader) Load(ctx context.Context, workspacePath, baseRef, headRef string) ([]domain.ReviewRuleCheck, error) {
+	changed, err := changedPaths(ctx, workspacePath, baseRef, headRef)
+	if err != nil {
+		return nil, err
+	}
+	return Loader{Read: GitReader(workspacePath)}.Load(ctx, baseRef, changed)
+}
+
+// changedPaths lists the files the PR changes relative to its merge base.
+func changedPaths(ctx context.Context, workspacePath, baseRef, headRef string) ([]string, error) {
+	if strings.TrimSpace(headRef) == "" {
+		return nil, errors.New("pull request has no head commit")
+	}
+	cmd := exec.CommandContext(ctx, "git", "-C", workspacePath, "diff", "--name-only", "-z", baseRef+"..."+headRef, "--")
+	var stdout, stderr bytes.Buffer
+	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("git diff --name-only %s...%s: %w: %s", baseRef, headRef, err, strings.TrimSpace(stderr.String()))
+	}
+	var paths []string
+	for _, p := range strings.Split(stdout.String(), "\x00") {
+		if p != "" {
+			paths = append(paths, p)
+		}
+	}
+	return paths, nil
 }
