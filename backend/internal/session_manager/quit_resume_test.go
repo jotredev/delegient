@@ -14,6 +14,11 @@ type memQuitResume struct {
 	*fakeStore
 	marks   map[domain.SessionID]bool
 	cleared int
+	plans   []domain.WorkflowPlan
+}
+
+func (s *memQuitResume) ListActiveWorkflowPlans(context.Context) ([]domain.WorkflowPlan, error) {
+	return s.plans, nil
 }
 
 func (s *memQuitResume) MarkSessionQuitResume(_ context.Context, id domain.SessionID) error {
@@ -43,45 +48,78 @@ func rec(id string, kind domain.SessionKind, project string, state domain.Activi
 	return domain.SessionRecord{ID: domain.SessionID(id), ProjectID: domain.ProjectID(project), Kind: kind, Activity: domain.Activity{State: state}}
 }
 
-func TestQuitResumeSetMarksWorkingWorkersAndTheirOrchestrator(t *testing.T) {
+func plan(orch string, workers ...string) domain.WorkflowPlan {
+	p := domain.WorkflowPlan{ID: domain.WorkflowPlanID("plan-" + orch), OrchestratorSessionID: domain.SessionID(orch)}
+	for _, w := range workers {
+		p.Nodes = append(p.Nodes, domain.WorkflowNode{Kind: domain.WorkflowNodeWorker, WorkerSessionID: domain.SessionID(w)})
+	}
+	return p
+}
+
+func TestQuitResumeSetMarksOnlyWorkingPlanWorkersAndTheirOrchestrator(t *testing.T) {
+	terminated := rec("w-terminated", domain.KindWorker, "p", domain.ActivityActive)
+	terminated.IsTerminated = true
 	got := quitResumeSet([]domain.SessionRecord{
 		rec("orch", domain.KindOrchestrator, "p", domain.ActivityIdle),
 		rec("w-active", domain.KindWorker, "p", domain.ActivityActive),
 		rec("w-idle", domain.KindWorker, "p", domain.ActivityIdle),
 		rec("w-exited", domain.KindWorker, "p", domain.ActivityExited),
-		rec("w-other-project", domain.KindWorker, "q", domain.ActivityActive), // no orchestrator in q
-		func() domain.SessionRecord {
-			r := rec("w-terminated", domain.KindWorker, "p", domain.ActivityActive)
-			r.IsTerminated = true
-			return r
-		}(),
-	})
+		rec("w-not-in-plan", domain.KindWorker, "p", domain.ActivityActive), // same project, but not a plan worker
+		terminated,
+	}, []domain.WorkflowPlan{plan("orch", "w-active", "w-idle", "w-exited", "w-terminated")})
 	slices.Sort(got)
 	if want := []domain.SessionID{"orch", "w-active"}; !slices.Equal(got, want) {
 		t.Fatalf("marked = %v, want %v", got, want)
 	}
-	if got := quitResumeSet([]domain.SessionRecord{rec("orch", domain.KindOrchestrator, "p", domain.ActivityIdle)}); len(got) != 0 {
+	if got := quitResumeSet([]domain.SessionRecord{rec("orch", domain.KindOrchestrator, "p", domain.ActivityIdle)}, []domain.WorkflowPlan{plan("orch")}); len(got) != 0 {
 		t.Fatalf("an orchestrator with no working worker has nothing to resume: %v", got)
+	}
+	if got := quitResumeSet([]domain.SessionRecord{
+		rec("orch", domain.KindOrchestrator, "p", domain.ActivityIdle),
+		rec("w1", domain.KindWorker, "p", domain.ActivityActive),
+	}, nil); len(got) != 0 {
+		t.Fatalf("with no plan nothing resumes: %v", got)
 	}
 }
 
 func TestStopAgentsForQuitMarksWorkingPlanSessions(t *testing.T) {
 	manager, base, runtime, _ := newManager()
-	store := &memQuitResume{fakeStore: base}
+	store := &memQuitResume{fakeStore: base, plans: []domain.WorkflowPlan{plan("mer-orch", "mer-1")}}
 	manager.store = store
 	for _, r := range []domain.SessionRecord{
 		rec("mer-orch", domain.KindOrchestrator, "mer", domain.ActivityIdle),
 		rec("mer-1", domain.KindWorker, "mer", domain.ActivityActive),
+		rec("mer-solo", domain.KindWorker, "mer", domain.ActivityActive),
 	} {
 		r.Harness = domain.HarnessCodex
 		r.Metadata = domain.SessionMetadata{WorkspacePath: "/ws/" + string(r.ID), Branch: "ao/" + string(r.ID), RuntimeHandleID: "tmux-" + string(r.ID), RuntimeLaunchID: "l"}
 		base.sessions[r.ID] = r
 	}
-	runtime.aliveByHandle = map[string]bool{"tmux-mer-orch": true, "tmux-mer-1": true}
+	runtime.aliveByHandle = map[string]bool{"tmux-mer-orch": true, "tmux-mer-1": true, "tmux-mer-solo": true}
 	if err := manager.StopAgentsForQuit(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if !store.marks["mer-1"] || !store.marks["mer-orch"] || len(store.marks) != 2 {
+		t.Fatalf("marks = %v", store.marks)
+	}
+}
+
+func TestMarkCrashedPlanWorkersMarksOnlyThoseWhoseAgentIsGone(t *testing.T) {
+	manager, base, _, _ := newManager()
+	store := &memQuitResume{fakeStore: base, plans: []domain.WorkflowPlan{plan("orch", "w-gone", "w-running", "w-ended")}}
+	manager.store = store
+	ended := rec("w-ended", domain.KindWorker, "p", domain.ActivityExited)
+	ended.IsTerminated = true
+	for _, r := range []domain.SessionRecord{
+		rec("orch", domain.KindOrchestrator, "p", domain.ActivityExited),
+		rec("w-gone", domain.KindWorker, "p", domain.ActivityExited),
+		rec("w-running", domain.KindWorker, "p", domain.ActivityActive), // survived: a planned restart
+		ended,
+	} {
+		base.sessions[r.ID] = r
+	}
+	manager.MarkCrashedPlanWorkers(context.Background(), []domain.SessionID{"w-gone", "w-running", "w-ended"})
+	if !store.marks["w-gone"] || !store.marks["orch"] || len(store.marks) != 2 {
 		t.Fatalf("marks = %v", store.marks)
 	}
 }

@@ -78,8 +78,9 @@ func (l sessionActivityLog) SessionMode(ctx context.Context, id domain.SessionID
 
 // startWorkflow builds the workflow plan service and starts its tracker. The
 // tracker reconciles every active plan once, then follows the CDC broadcaster.
-// stop ends the tracker and must run before the store closes.
-func startWorkflow(ctx context.Context, store *sqlite.Store, sessions sessionReader, bcast *cdc.Broadcaster, log *slog.Logger) (*workflowsvc.Service, func()) {
+// stop ends the tracker and must run before the store closes. The tracker is
+// returned for the power reports and the crash recovery at boot.
+func startWorkflow(ctx context.Context, store *sqlite.Store, sessions sessionReader, bcast *cdc.Broadcaster, log *slog.Logger) (*workflowsvc.Service, *workflowsvc.Tracker, func()) {
 	facts := workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})
 	tracker := workflowsvc.NewTracker(store, facts, time.Now, log)
 	svc := workflowsvc.New(workflowsvc.Deps{
@@ -92,5 +93,17 @@ func startWorkflow(ctx context.Context, store *sqlite.Store, sessions sessionRea
 		log.Warn("workflow tracker: initial reconcile failed", "err", err)
 	}
 	stop := tracker.Start(ctx, bcast)
-	return svc, stop
+	return svc, tracker, stop
+}
+
+// powerChanged is the POST /power hook: the desktop reports the Mac going to
+// sleep or waking. Resume first records the sleep if its suspend notice was
+// missed, then ends it.
+func powerChanged(tracker *workflowsvc.Tracker) func(context.Context, bool, time.Time) error {
+	return func(ctx context.Context, suspended bool, at time.Time) error {
+		if err := tracker.Suspend(ctx, at); err != nil || suspended {
+			return err
+		}
+		return tracker.Resume(ctx)
+	}
 }

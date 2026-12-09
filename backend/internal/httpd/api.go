@@ -44,6 +44,9 @@ type APIDeps struct {
 	Automations      controllers.AutomationService
 	// Workflow serves the workflow plan routes. Nil refuses them.
 	Workflow controllers.WorkflowService
+	// PowerChanged receives the desktop's sleep and wake reports on POST /power.
+	// Nil leaves the route unmounted.
+	PowerChanged func(ctx context.Context, suspended bool, at time.Time) error
 	// ToolCalls records the commands, skills and MCP calls tool-use hooks report.
 	ToolCalls controllers.ToolCallRecorder
 	// ActivityLog serves a session's recorded tool calls and servers.

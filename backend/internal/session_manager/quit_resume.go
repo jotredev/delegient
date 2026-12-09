@@ -16,31 +16,51 @@ type quitResumeStore interface {
 	ClearSessionQuitResume(ctx context.Context) error
 }
 
-// quitResumeSet returns the sessions a quit should bring back: every worker
-// that is working (active) in a project whose orchestrator is live, plus that
-// orchestrator. An idle or already-exited worker was not mid-work, and a
-// project with no live orchestrator has no plan to continue.
-func quitResumeSet(records []domain.SessionRecord) []domain.SessionID {
-	orchestrators := map[domain.ProjectID]domain.SessionID{}
+// planStore lists the orchestrator workflow plans still in progress. A store
+// without it has no plans, so nothing is ever marked for resume.
+type planStore interface {
+	ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
+}
+
+func (m *Manager) activePlans(ctx context.Context) []domain.WorkflowPlan {
+	store, ok := m.store.(planStore)
+	if !ok {
+		return nil
+	}
+	plans, err := store.ListActiveWorkflowPlans(ctx)
+	if err != nil {
+		m.logger.Warn("resume: could not read the workflow plans", "error", err)
+		return nil
+	}
+	return plans
+}
+
+// quitResumeSet returns the sessions a quit should bring back: every worker of
+// an active workflow plan that is working (active), plus that plan's
+// orchestrator. An idle or already-exited worker was not mid-work, and a worker
+// that belongs to no plan is the person's own session, not something an
+// orchestrator coordinates.
+func quitResumeSet(records []domain.SessionRecord, plans []domain.WorkflowPlan) []domain.SessionID {
+	byID := make(map[domain.SessionID]domain.SessionRecord, len(records))
 	for _, rec := range records {
-		if rec.Kind == domain.KindOrchestrator && !rec.IsTerminated && !rec.IsTaskPreparation && rec.Activity.State != domain.ActivityExited {
-			orchestrators[rec.ProjectID] = rec.ID
-		}
+		byID[rec.ID] = rec
 	}
 	var marked []domain.SessionID
-	withWork := map[domain.ProjectID]bool{}
-	for _, rec := range records {
-		if rec.Kind != domain.KindWorker || rec.IsTerminated || rec.IsTaskPreparation || rec.Activity.State != domain.ActivityActive {
-			continue
+	for _, plan := range plans {
+		withWork := false
+		for _, node := range plan.Nodes {
+			rec, ok := byID[node.WorkerSessionID]
+			if node.Kind != domain.WorkflowNodeWorker || !ok || rec.Kind != domain.KindWorker ||
+				rec.IsTerminated || rec.IsTaskPreparation || rec.Activity.State != domain.ActivityActive {
+				continue
+			}
+			marked = append(marked, rec.ID)
+			withWork = true
 		}
-		if _, ok := orchestrators[rec.ProjectID]; !ok {
-			continue
+		orch, ok := byID[plan.OrchestratorSessionID]
+		if withWork && ok && orch.Kind == domain.KindOrchestrator && !orch.IsTerminated && !orch.IsTaskPreparation && orch.Activity.State != domain.ActivityExited {
+			marked = append(marked, orch.ID)
 		}
-		marked = append(marked, rec.ID)
-		withWork[rec.ProjectID] = true
-	}
-	for project := range withWork {
-		marked = append(marked, orchestrators[project])
 	}
 	return marked
 }
@@ -50,9 +70,45 @@ func (m *Manager) markQuitResume(ctx context.Context, records []domain.SessionRe
 	if !ok {
 		return
 	}
-	for _, id := range quitResumeSet(records) {
+	for _, id := range quitResumeSet(records, m.activePlans(ctx)) {
 		if err := store.MarkSessionQuitResume(ctx, id); err != nil {
 			m.logger.Warn("quit: could not remember a working session to resume", "sessionID", id, "error", err)
+		}
+	}
+}
+
+// MarkCrashedPlanWorkers runs at boot, after agent processes were reconciled,
+// with the plan workers that were working when the daemon last ran. Those whose
+// agent is gone (a crash or power loss, not a planned restart, which leaves the
+// agents running) are marked, with their plan's orchestrator, so
+// ResumeQuitStoppedSessions brings them back through the same resume path as a
+// quit.
+func (m *Manager) MarkCrashedPlanWorkers(ctx context.Context, working []domain.SessionID) {
+	store, ok := m.store.(quitResumeStore)
+	if !ok {
+		return
+	}
+	mark := func(id domain.SessionID) {
+		if err := store.MarkSessionQuitResume(ctx, id); err != nil {
+			m.logger.Warn("resume: could not remember a crashed session to resume", "sessionID", id, "error", err)
+		}
+	}
+	plans := m.activePlans(ctx)
+	for _, id := range working {
+		rec, found, err := m.store.GetSession(ctx, id)
+		if err != nil || !found || rec.IsTerminated || rec.Activity.State != domain.ActivityExited {
+			continue
+		}
+		mark(id)
+		for _, plan := range plans {
+			for _, node := range plan.Nodes {
+				if node.WorkerSessionID != id {
+					continue
+				}
+				if orch, ok, err := m.store.GetSession(ctx, plan.OrchestratorSessionID); err == nil && ok && !orch.IsTerminated {
+					mark(orch.ID)
+				}
+			}
 		}
 	}
 }
