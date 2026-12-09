@@ -83,13 +83,9 @@ func (g *prGuard) ProjectForPR(ctx context.Context, prURL string) (prsvc.SubPRPr
 	if !ok {
 		return prsvc.SubPRProject{}, fmt.Errorf("project %s not found", session.ProjectID)
 	}
-	branch := strings.TrimSpace(project.Config.WorktreeBaseBranch())
-	if branch == "" {
-		resolution, err := g.defaults.Inspect(ctx, project.Path)
-		if err != nil {
-			return prsvc.SubPRProject{}, fmt.Errorf("resolve default branch of %s: %w", project.ID, err)
-		}
-		branch = resolution.Branch
+	branch, err := g.DefaultBranch(ctx, project)
+	if err != nil {
+		return prsvc.SubPRProject{}, err
 	}
 	return prsvc.SubPRProject{
 		ProjectID:     project.ID,
@@ -97,6 +93,20 @@ func (g *prGuard) ProjectForPR(ctx context.Context, prURL string) (prsvc.SubPRPr
 		AutoMerge:     project.Config.AutoMergeSubPRsEnabled(),
 		HasRepo:       strings.TrimSpace(tracked.Repo) != "",
 	}, nil
+}
+
+// DefaultBranch returns the project's configured default branch, or the one
+// resolved from local Git metadata when the project leaves it on "auto".
+func (g *prGuard) DefaultBranch(ctx context.Context, project domain.ProjectRecord) (string, error) {
+	branch := strings.TrimSpace(project.Config.WorktreeBaseBranch())
+	if branch != "" {
+		return branch, nil
+	}
+	resolution, err := g.defaults.Inspect(ctx, project.Path)
+	if err != nil {
+		return "", fmt.Errorf("resolve default branch of %s: %w", project.ID, err)
+	}
+	return resolution.Branch, nil
 }
 
 // ApprovedAtHead reports whether AO's reviewers approved the PR's current head.

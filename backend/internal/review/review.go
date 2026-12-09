@@ -121,6 +121,10 @@ type Deps struct {
 	PRs        PRs
 	Projects   Projects
 	Launcher   Launcher
+	// DefaultBranch resolves a project's default branch so automatic review can
+	// tell sub-PRs into an issue branch from PRs into the default branch. Nil
+	// means unknown, which keeps sub-PR review off for sessions with it disabled.
+	DefaultBranch DefaultBranchResolver
 	// ChatRecoveryDone gates operations that could mistake a recovering reviewer for an exited one.
 	ChatRecoveryDone <-chan struct{}
 	// RunLifecycle sets the review runs' time limits; zero fields take
@@ -139,15 +143,16 @@ type Deps struct {
 
 // Engine is the core code-review engine.
 type Engine struct {
-	harnessUse HarnessUseGate
-	store      Store
-	sessions   Sessions
-	prs        PRs
-	projects   Projects
-	launcher   Launcher
-	rules      RuleLoader
-	clock      func() time.Time
-	newID      func() string
+	harnessUse    HarnessUseGate
+	store         Store
+	sessions      Sessions
+	prs           PRs
+	projects      Projects
+	launcher      Launcher
+	defaultBranch DefaultBranchResolver
+	rules         RuleLoader
+	clock         func() time.Time
+	newID         func() string
 
 	chatRecoveryDone <-chan struct{}
 
@@ -173,16 +178,17 @@ func New(d Deps) *Engine {
 		newID = uuid.NewString
 	}
 	e := &Engine{
-		store:        d.Store,
-		harnessUse:   d.HarnessUse,
-		sessions:     d.Sessions,
-		prs:          d.PRs,
-		projects:     d.Projects,
-		launcher:     d.Launcher,
-		rules:        d.Rules,
-		clock:        clock,
-		newID:        newID,
-		triggerLocks: make(map[domain.SessionID]*sync.Mutex),
+		store:         d.Store,
+		harnessUse:    d.HarnessUse,
+		sessions:      d.Sessions,
+		prs:           d.PRs,
+		projects:      d.Projects,
+		defaultBranch: d.DefaultBranch,
+		launcher:      d.Launcher,
+		rules:         d.Rules,
+		clock:         clock,
+		newID:         newID,
+		triggerLocks:  make(map[domain.SessionID]*sync.Mutex),
 
 		chatRecoveryDone: d.ChatRecoveryDone,
 		runs:             newRunLifecycleState(d.RunLifecycle, clock(), d.AwaitBootPass),
@@ -390,9 +396,30 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 			}
 		}
 	}
+	var (
+		scopeAuto   bool
+		autoProject domain.ProjectRecord
+	)
 	if source == domain.ReviewTriggerAuto {
 		if reason := autoReviewSessionReason(worker, e.clock()); reason != "" {
 			return TriggerResult{SkipReason: reason}, nil
+		}
+		if !worker.AutoReviewEnabled {
+			// The session's own switch is off: only sub-PRs into an issue
+			// branch stay in scope, because the project requires their review.
+			scopeAuto = true
+			project, _, err := e.projects.GetProject(ctx, string(worker.ProjectID))
+			if err != nil {
+				return TriggerResult{}, err
+			}
+			autoProject = project
+			tracked, err := e.prs.ListPRsBySession(ctx, workerID)
+			if err != nil {
+				return TriggerResult{}, err
+			}
+			if len(AutoReviewScope(ctx, worker, autoProject, tracked, e.defaultBranch)) == 0 {
+				return TriggerResult{SkipReason: "disabled"}, nil
+			}
 		}
 	}
 	if worker.IsTerminated {
@@ -414,6 +441,9 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	noOpenPR := ""
 	if strings.TrimSpace(opts.PRURL) == "" && !hasOpenPR(prs) {
 		noOpenPR = noTrackedPRMessage(worker, opts.BranchPRLookupFoundNone)
+	}
+	if scopeAuto {
+		prs = AutoReviewScope(ctx, worker, autoProject, prs, e.defaultBranch)
 	}
 	if want := strings.TrimSpace(opts.PRURL); want != "" {
 		// A targeted pass reviews only the named PR, matched by API or web URL.
@@ -927,8 +957,6 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 
 func autoReviewSessionReason(worker domain.SessionRecord, now time.Time) string {
 	switch {
-	case !worker.AutoReviewEnabled:
-		return "disabled"
 	case worker.Kind != domain.KindWorker:
 		return "not_worker"
 	case worker.IsTerminated:

@@ -96,6 +96,21 @@ func (s *ActionService) guardOrchestratorTarget(ctx context.Context, prURL, targ
 	return checkNotDefaultBranch(project, targetBranch)
 }
 
+// IsIssueBranchPR reports whether pr is a sub-PR into an orchestrator issue
+// branch: its target is not the project's default branch and neither is its
+// source. It is the same structural test MergeSubPR enforces. An unknown
+// default branch or target never qualifies, so the answer fails closed.
+func IsIssueBranchPR(pr domain.PullRequest, defaultBranch string) bool {
+	if checkNotDefaultBranch(SubPRProject{DefaultBranch: defaultBranch}, pr.TargetBranch) != nil {
+		return false
+	}
+	return !headIsDefaultBranch(pr, defaultBranch)
+}
+
+func headIsDefaultBranch(pr domain.PullRequest, defaultBranch string) bool {
+	return pr.HeadIsDefaultBranch || strings.TrimSpace(pr.SourceBranch) == strings.TrimSpace(defaultBranch)
+}
+
 func checkNotDefaultBranch(project SubPRProject, targetBranch string) error {
 	def := strings.TrimSpace(project.DefaultBranch)
 	target := strings.TrimSpace(targetBranch)
@@ -158,7 +173,7 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 	if err := checkNotDefaultBranch(project, tracked.TargetBranch); err != nil {
 		return MergeResult{}, err
 	}
-	if tracked.HeadIsDefaultBranch || strings.TrimSpace(tracked.SourceBranch) == strings.TrimSpace(project.DefaultBranch) {
+	if headIsDefaultBranch(tracked, project.DefaultBranch) {
 		return MergeResult{}, ErrSubPRBaseNotIssueBranch
 	}
 	if !gitSHAPattern.MatchString(strings.TrimSpace(tracked.HeadSHA)) {
