@@ -1,4 +1,6 @@
 import type { MessageBoxOptions } from "electron";
+import type { AppLocale } from "../shared/ui-locale";
+import { trayCatalogs } from "./tray-catalog.generated";
 
 /** The slice of a daemon session the quit warning reads. */
 export type QuitSessionFacts = {
@@ -47,6 +49,25 @@ export type QuitWorkersCopy = {
 	confirm: string;
 	cancel: string;
 };
+
+function fill(template: string, vars: Record<string, string | number>): string {
+	return template.replace(/\{\{(\w+)\}\}/g, (match, key: string) => String(vars[key] ?? match));
+}
+
+/** The dialog's text in the person's language, with the plural form for the worker count. */
+export function quitWorkersCopy(locale: AppLocale, working: WorkingWorkers): QuitWorkersCopy {
+	const catalog = trayCatalogs[locale] ?? trayCatalogs.en;
+	const base = working.issues.length > 0 ? "tray.quitWorkers.message" : "tray.quitWorkers.messageNoIssue";
+	const form = new Intl.PluralRules(locale).select(working.count);
+	const template = catalog[`${base}_${form}`] ?? catalog[`${base}_other`] ?? "";
+	return {
+		title: catalog["tray.quitWorkers.title"],
+		message: fill(template, { count: working.count, issues: working.issues.join(", ") }),
+		detail: catalog["tray.quitWorkers.detail"],
+		confirm: catalog["tray.quitWorkers.confirm"],
+		cancel: catalog["tray.quitWorkers.cancel"],
+	};
+}
 
 /** The quit confirmation as an OS message box. Cancel is the default and the Escape action. */
 export function quitWorkersDialog(copy: QuitWorkersCopy): MessageBoxOptions {

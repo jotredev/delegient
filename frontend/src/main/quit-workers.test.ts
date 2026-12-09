@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { confirmQuitWithWorkers, quitWorkersDialog, summarizeWorkingWorkers, type QuitSessionFacts, type QuitWorkersCopy } from "./quit-workers";
+import { APP_LOCALES } from "../shared/ui-locale";
+import { confirmQuitWithWorkers, quitWorkersCopy, quitWorkersDialog, summarizeWorkingWorkers, type QuitSessionFacts, type QuitWorkersCopy } from "./quit-workers";
 
 const orchestrator: QuitSessionFacts = { kind: "orchestrator", projectId: "p", status: "idle" };
 const worker = (over: Partial<QuitSessionFacts> = {}): QuitSessionFacts => ({ kind: "worker", projectId: "p", status: "working", ...over });
@@ -77,5 +78,24 @@ describe("quitWorkersDialog", () => {
 		expect(dialog.defaultId).toBe(0);
 		expect(dialog.cancelId).toBe(0);
 		expect(dialog.type).toBe("warning");
+	});
+});
+
+describe("quitWorkersCopy", () => {
+	it("says how many workers stop and on which issue, in Spanish and English", () => {
+		expect(quitWorkersCopy("es", { count: 2, issues: ["#29"] }).message).toBe("Hay 2 workers trabajando en el #29; si sales, se detendrán.");
+		expect(quitWorkersCopy("es", { count: 1, issues: ["#29"] }).message).toBe("Hay 1 worker trabajando en el #29; si sales, se detendrá.");
+		expect(quitWorkersCopy("en", { count: 3, issues: ["#29", "#30"] }).message).toBe("There are 3 workers working on #29, #30; if you quit, they will stop.");
+		expect(quitWorkersCopy("en", { count: 1, issues: [] }).message).toBe("There is 1 worker working; if you quit, it will stop.");
+	});
+
+	it.each(APP_LOCALES)("has complete copy with no unfilled placeholders for %s", (locale) => {
+		for (const working of [{ count: 1, issues: ["#7"] }, { count: 5, issues: [] }, { count: 22, issues: ["#7", "#8"] }]) {
+			const copy = quitWorkersCopy(locale, working);
+			for (const text of Object.values(copy)) {
+				expect(text.length).toBeGreaterThan(0);
+				expect(text).not.toMatch(/\{\{/);
+			}
+		}
 	});
 });
