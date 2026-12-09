@@ -726,6 +726,28 @@ flowchart TD
 
 ```
 
+### Orchestrator issue flow and merge guard
+
+The orchestrator prompt (`orchestratorSystemPrompt`) holds the judgment: when to
+open a parent issue, one sub-issue per worker, the issue branch, the draft final
+PR, dependencies, and closing with a `Closes` line for every sub-issue. The
+daemon holds the safety, so it holds even if the prompt is ignored:
+
+- `service/pr.ActionService` resolves the calling session (`X-AO-Caller-Session`)
+  and, for an orchestrator, refuses any merge into the project's resolved git
+  default branch (`ErrPRDefaultBranchForbidden`, failing closed when the branch
+  or project cannot be resolved).
+- `MergeSubPR` (`delegient pr merge-sub`) merges with a merge commit only when
+  the PR targets an issue branch, CI ran and passed at the exact head, AO's
+  reviewer approved that head, and there are no conflicts. When no check ran,
+  it returns `ErrSubPRNoChecks` and a person merges.
+- `SyncBranch` (`delegient pr sync`) merges the default branch into the issue
+  branch through the provider's update-branch call, never by rebase, and
+  refuses while ready sub-PRs still target the issue branch.
+- When the desktop app quits, workers that were working (with their project's
+  orchestrator) are recorded in `session_quit_resume`; the next boot resumes
+  them through the ordinary agent resume and tells the orchestrator which ones.
+
 ### Feedback routing flow
 
 ```mermaid
