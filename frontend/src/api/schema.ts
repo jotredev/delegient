@@ -9357,6 +9357,16 @@ export interface components {
             state?: "queued" | "running" | "completed" | "recovered" | "interrupted" | "failed";
             turnId?: string;
         };
+        ReviewRuleCheck: {
+            id: string;
+            /** @enum {string} */
+            kind: "project" | "builtin";
+            source: string;
+            sourceLine?: number;
+            /** @enum {string} */
+            status: "pending" | "passed" | "failed";
+            text: string;
+        };
         ReviewRun: {
             autoInjectReview: boolean;
             batchId: string;
@@ -9382,6 +9392,7 @@ export interface components {
             launchingAt?: null | string;
             prUrl: string;
             reviewId: string;
+            ruleChecks: components["schemas"]["ReviewRuleCheck"][];
             sessionId: string;
             /** Format: date-time */
             startedAt?: null | string;
@@ -10468,6 +10479,8 @@ export interface components {
             githubReviewId?: string;
             /** @description Batched review results recorded by one reviewer CLI command. */
             reviews?: components["schemas"]["SubmitReviewItem"][];
+            /** @description Passed or failed for every project rule listed in the review task. A failed rule turns an approval into changes_requested. */
+            ruleChecks?: components["schemas"]["SubmitRuleCheck"][];
             /** @description Review run id being completed. */
             runId?: string;
             /** @description Review verdict: approved or changes_requested. */
@@ -10478,10 +10491,18 @@ export interface components {
             body?: string;
             /** @description Id of the GitHub PR review the reviewer posted, if any. */
             githubReviewId?: string;
+            /** @description Passed or failed for every project rule listed in the review task. A failed rule turns an approval into changes_requested. */
+            ruleChecks?: components["schemas"]["SubmitRuleCheck"][];
             /** @description Review run id being completed. */
             runId: string;
             /** @description Review verdict: approved or changes_requested. */
             verdict: string;
+        };
+        SubmitRuleCheck: {
+            /** @description Id of a project rule listed in the review task. */
+            ruleId: string;
+            /** @description passed or failed. */
+            status: string;
         };
         SwitchSessionAgentAccountRequest: {
             accountId: string;
