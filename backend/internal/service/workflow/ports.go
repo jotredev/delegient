@@ -18,6 +18,7 @@ type PlanStore interface {
 	ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
 	ListWorkflowSegments(ctx context.Context, planID domain.WorkflowPlanID) ([]domain.WorkflowSegment, error)
 	BindNodeWorker(ctx context.Context, nodeID domain.WorkflowNodeID, sessionID domain.SessionID, now time.Time) (bool, error)
+	FindNodeByWorker(ctx context.Context, sessionID domain.SessionID) (domain.WorkflowNode, bool, error)
 }
 
 // TrackerStore is the persistence the tracker uses.

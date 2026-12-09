@@ -19,6 +19,7 @@ type seg struct {
 	node                 domain.WorkflowNodeID
 	kind, subject, state string
 	at                   time.Time
+	end                  *time.Time
 }
 
 // fakeStore is an in-memory TrackerStore with the same fingerprint short
@@ -99,7 +100,7 @@ func (f *fakeStore) TransitionNodeSegment(_ context.Context, node domain.Workflo
 		}
 		f.plan.Nodes[i].Fingerprint = fp
 		f.changed++
-		f.segments = append(f.segments, seg{node, kind, subject, state, at})
+		f.segments = append(f.segments, seg{node: node, kind: kind, subject: subject, state: state, at: at})
 		return true, nil
 	}
 	return false, nil
@@ -131,7 +132,7 @@ func (f *fakeStore) ListWorkflowSegments(context.Context, domain.WorkflowPlanID)
 	defer f.mu.Unlock()
 	var out []domain.WorkflowSegment
 	for i, s := range f.segments {
-		out = append(out, domain.WorkflowSegment{ID: int64(i + 1), NodeID: s.node, SubjectKind: s.kind, SubjectID: s.subject, State: s.state, StartedAt: s.at})
+		out = append(out, domain.WorkflowSegment{ID: int64(i + 1), NodeID: s.node, SubjectKind: s.kind, SubjectID: s.subject, State: s.state, StartedAt: s.at, EndedAt: s.end})
 	}
 	return out, nil
 }

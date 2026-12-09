@@ -1,0 +1,406 @@
+package workflow
+
+import (
+	"context"
+	"errors"
+	"sort"
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+)
+
+func planNotFound() error {
+	return apierr.NotFound("WORKFLOW_PLAN_NOT_FOUND", "Unknown workflow plan")
+}
+
+// PlanForSession returns the plan an orchestrator session owns, or the plan of
+// the node a worker session is bound to.
+func (s *Service) PlanForSession(ctx context.Context, sessionID domain.SessionID) (PlanView, error) {
+	plan, err := s.d.Store.GetWorkflowPlanByOrchestrator(ctx, sessionID)
+	if err != nil && !isNotFound(err) {
+		return PlanView{}, err
+	}
+	if isNotFound(err) {
+		node, found, ferr := s.d.Store.FindNodeByWorker(ctx, sessionID)
+		if ferr != nil {
+			return PlanView{}, ferr
+		}
+		if !found {
+			return PlanView{}, planNotFound()
+		}
+		plan, err = s.d.Store.GetWorkflowPlan(ctx, node.PlanID)
+		if err != nil {
+			return PlanView{}, mapStoreError(err)
+		}
+	}
+	return s.buildPlan(ctx, plan)
+}
+
+// PlanByID returns one plan.
+func (s *Service) PlanByID(ctx context.Context, id domain.WorkflowPlanID) (PlanView, error) {
+	plan, err := s.d.Store.GetWorkflowPlan(ctx, id)
+	if err != nil {
+		return PlanView{}, mapStoreError(err)
+	}
+	return s.buildPlan(ctx, plan)
+}
+
+// ListPlans returns every plan of a project, newest first.
+func (s *Service) ListPlans(ctx context.Context, projectID domain.ProjectID) ([]PlanView, error) {
+	plans, err := s.d.Store.ListWorkflowPlans(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]PlanView, 0, len(plans))
+	for _, plan := range plans {
+		view, err := s.buildPlan(ctx, plan)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, view)
+	}
+	return out, nil
+}
+
+// Time returns the recorded segments and the counted time per node and plan.
+func (s *Service) Time(ctx context.Context, id domain.WorkflowPlanID) (TimeView, error) {
+	plan, err := s.d.Store.GetWorkflowPlan(ctx, id)
+	if err != nil {
+		return TimeView{}, mapStoreError(err)
+	}
+	segs, err := s.d.Store.ListWorkflowSegments(ctx, id)
+	if err != nil {
+		return TimeView{}, err
+	}
+	now := s.d.Clock().UTC()
+	view := TimeView{ServerNow: now, Segments: make([]SegmentView, 0, len(segs)), PerNode: make([]NodeTimeView, 0, len(plan.Nodes))}
+	byNode := map[domain.WorkflowNodeID][]domain.WorkflowSegment{}
+	for _, seg := range segs {
+		byNode[seg.NodeID] = append(byNode[seg.NodeID], seg)
+		view.Segments = append(view.Segments, SegmentView{
+			ID: seg.ID, NodeID: string(seg.NodeID), SubjectKind: seg.SubjectKind, SubjectID: seg.SubjectID,
+			State: seg.State, StartedAt: seg.StartedAt, EndedAt: seg.EndedAt,
+		})
+	}
+	var work, nodesEstimate int64
+	anyEstimate := false
+	for _, n := range plan.Nodes {
+		agg := domain.AggregateTime(byNode[n.ID], now)
+		work += agg.WorkSeconds
+		if n.EstimateSeconds != nil {
+			nodesEstimate += *n.EstimateSeconds
+			anyEstimate = true
+		}
+		view.PerNode = append(view.PerNode, NodeTimeView{
+			NodeID: string(n.ID), WorkSeconds: agg.WorkSeconds, WaitSeconds: agg.WaitSeconds,
+			ReworkSeconds: agg.ReworkSeconds, ElapsedSeconds: agg.ElapsedSeconds,
+		})
+	}
+	view.Totals = totalsFrom(domain.AggregatePlanTime(segs, now), planEstimate(plan, nodesEstimate, anyEstimate), UsageView{CostKind: domain.UsageCostNone})
+	return view, nil
+}
+
+func isNotFound(err error) bool { return errors.Is(err, domain.ErrWorkflowPlanNotFound) }
+
+func planEstimate(plan domain.WorkflowPlan, nodesSum int64, anyNode bool) *int64 {
+	if plan.EstimateSeconds != nil {
+		return plan.EstimateSeconds
+	}
+	if anyNode {
+		v := nodesSum
+		return &v
+	}
+	return nil
+}
+
+func totalsFrom(agg domain.TimeAggregate, estimate *int64, usage UsageView) TotalsView {
+	t := TotalsView{
+		IssueElapsedSeconds: agg.ElapsedSeconds,
+		AgentWorkSeconds:    agg.WorkSeconds,
+		WaitSeconds:         agg.WaitSeconds,
+		ReworkSeconds:       agg.ReworkSeconds,
+		EstimateSeconds:     estimate,
+		Overrun:             domain.Overrun(agg.ElapsedSeconds, estimate),
+		Usage:               usage,
+	}
+	if agg.ElapsedSeconds > 0 {
+		t.ParallelFactor = float64(agg.WorkSeconds) / float64(agg.ElapsedSeconds)
+	}
+	return t
+}
+
+func prStateName(pr domain.PRFacts) string {
+	switch {
+	case pr.Merged:
+		return "merged"
+	case pr.Closed:
+		return "closed"
+	case pr.Draft:
+		return "draft"
+	default:
+		return "open"
+	}
+}
+
+func usageView(t domain.SessionUsageTotals, available bool) UsageView {
+	v := UsageView{
+		Available:           available,
+		UncachedInputTokens: t.UncachedInputTokens,
+		CacheReadTokens:     t.CacheReadTokens,
+		CacheWriteTokens:    t.CacheWriteTokens,
+		OutputTokens:        t.OutputTokens,
+		CostNanos:           t.CostNanos,
+		CostKind:            t.CostKind,
+	}
+	if v.CostKind == "" {
+		v.CostKind = domain.UsageCostNone
+	}
+	if denom := t.CacheReadTokens + t.UncachedInputTokens + t.CacheWriteTokens; denom > 0 {
+		v.CacheHitRatio = float64(t.CacheReadTokens) / float64(denom)
+	}
+	return v
+}
+
+func sumUsage(nodes []NodeView) UsageView {
+	var total domain.SessionUsageTotals
+	available := false
+	reported, calculated := false, false
+	for _, n := range nodes {
+		if !n.Usage.Available {
+			continue
+		}
+		available = true
+		total.UncachedInputTokens += n.Usage.UncachedInputTokens
+		total.CacheReadTokens += n.Usage.CacheReadTokens
+		total.CacheWriteTokens += n.Usage.CacheWriteTokens
+		total.OutputTokens += n.Usage.OutputTokens
+		total.CostNanos += n.Usage.CostNanos
+		switch n.Usage.CostKind {
+		case domain.UsageCostReported:
+			reported = true
+		case domain.UsageCostCalculated:
+			calculated = true
+		}
+	}
+	switch {
+	case calculated:
+		total.CostKind = domain.UsageCostCalculated
+	case reported:
+		total.CostKind = domain.UsageCostReported
+	default:
+		total.CostKind = domain.UsageCostNone
+	}
+	return usageView(total, available)
+}
+
+// buildPlan assembles the read model. Node state is derived here from durable
+// facts; nothing derived is stored.
+func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (PlanView, error) {
+	segs, err := s.d.Store.ListWorkflowSegments(ctx, plan.ID)
+	if err != nil {
+		return PlanView{}, err
+	}
+	now := s.d.Clock().UTC()
+	byNode := map[domain.WorkflowNodeID][]domain.WorkflowSegment{}
+	for _, seg := range segs {
+		byNode[seg.NodeID] = append(byNode[seg.NodeID], seg)
+	}
+
+	snaps := make(map[domain.WorkflowNodeID]Snapshot, len(plan.Nodes))
+	states := make(map[domain.WorkflowNodeID]domain.WorkflowNodeState, len(plan.Nodes))
+	var workerIDs []domain.SessionID
+	for _, n := range plan.Nodes {
+		gone := n.WorkerSessionID == "" && workerEverRan(byNode[n.ID])
+		snap, err := s.d.Facts.Snapshot(ctx, n, plan, gone)
+		if err != nil {
+			return PlanView{}, err
+		}
+		snaps[n.ID] = snap
+		states[n.ID] = snap.State()
+		if n.WorkerSessionID != "" {
+			workerIDs = append(workerIDs, n.WorkerSessionID)
+		}
+	}
+	var usage map[domain.SessionID]domain.SessionUsageTotals
+	if s.d.Usage != nil && len(workerIDs) > 0 {
+		usage, err = s.d.Usage.SessionUsageTotals(ctx, workerIDs)
+		if err != nil {
+			return PlanView{}, err
+		}
+	}
+
+	view := PlanView{
+		ID: string(plan.ID), ProjectID: string(plan.ProjectID), OrchestratorSessionID: string(plan.OrchestratorSessionID),
+		Status:        string(plan.Status),
+		Issue:         IssueView{Number: plan.IssueNumber, URL: plan.IssueURL, Title: plan.IssueTitle, Branch: plan.IssueBranch},
+		DefaultBranch: plan.DefaultBranch, EstimateSeconds: plan.EstimateSeconds,
+		StartedAt: plan.StartedAt, FinishedAt: plan.FinishedAt, ServerNow: now, UpdatedAt: plan.UpdatedAt,
+		Nodes: make([]NodeView, 0, len(plan.Nodes)),
+	}
+	if fp, err := s.finalPR(ctx, plan); err != nil {
+		return PlanView{}, err
+	} else {
+		view.FinalPR = fp
+	}
+
+	var nodesEstimate int64
+	anyEstimate := false
+	for _, n := range plan.Nodes {
+		nv, err := s.buildNode(ctx, plan, n, snaps[n.ID], states, byNode[n.ID], usage, now)
+		if err != nil {
+			return PlanView{}, err
+		}
+		if n.EstimateSeconds != nil {
+			nodesEstimate += *n.EstimateSeconds
+			anyEstimate = true
+		}
+		view.Nodes = append(view.Nodes, nv)
+	}
+	view.Totals = totalsFrom(domain.AggregatePlanTime(segs, now), planEstimate(plan, nodesEstimate, anyEstimate), sumUsage(view.Nodes))
+	return view, nil
+}
+
+func workerEverRan(segs []domain.WorkflowSegment) bool {
+	for _, seg := range segs {
+		if seg.SubjectKind == domain.SegmentSubjectWorker && seg.State != string(domain.NodeQueued) && seg.State != string(domain.NodeWaitingDeps) {
+			return true
+		}
+	}
+	return false
+}
+
+func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*FinalPRView, error) {
+	pr, ok, err := s.d.Facts.FinalPR(ctx, plan)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		if plan.FinalPRURL == "" {
+			return nil, nil
+		}
+		return &FinalPRView{URL: plan.FinalPRURL, CI: string(domain.CIUnknown)}, nil
+	}
+	return &FinalPRView{
+		URL: pr.URL, Number: pr.Number, State: prStateName(pr), CI: string(pr.CI),
+		Mergeability: string(pr.Mergeability), ReviewDecision: string(pr.Review),
+	}, nil
+}
+
+func (s *Service) buildNode(ctx context.Context, plan domain.WorkflowPlan, n domain.WorkflowNode, snap Snapshot,
+	states map[domain.WorkflowNodeID]domain.WorkflowNodeState, segs []domain.WorkflowSegment,
+	usage map[domain.SessionID]domain.SessionUsageTotals, now time.Time) (NodeView, error) {
+	state := states[n.ID]
+	nv := NodeView{
+		ID: string(n.ID), Kind: string(n.Kind), Position: n.Position,
+		SubIssue: SubIssueView{Number: n.SubIssueNumber, URL: n.SubIssueURL, Title: n.SubIssueTitle},
+		Branch:   n.Branch, State: string(state), StateSince: stateSince(n, segs),
+		DependsOn: make([]string, 0, len(n.DependsOn)), Dependencies: make([]DependencyView, 0, len(n.DependsOn)),
+		EstimateSeconds: n.EstimateSeconds,
+	}
+	if n.WorkerSessionID != "" {
+		id := string(n.WorkerSessionID)
+		nv.WorkerSessionID = &id
+	}
+	if snap.Session != nil {
+		nv.Agent = string(snap.Session.Harness)
+		nv.Model = snap.Session.Metadata.Model
+		nv.Effort = snap.Session.Metadata.Effort
+	}
+	for _, dep := range n.DependsOn {
+		nv.DependsOn = append(nv.DependsOn, string(dep))
+		ds := states[dep]
+		nv.Dependencies = append(nv.Dependencies, DependencyView{NodeID: string(dep), State: string(ds), Integrated: ds == domain.NodeIntegrated})
+	}
+	if pr, ok := snap.Facts.SubPR(); ok {
+		nv.PR = &NodePRView{
+			URL: pr.URL, Number: pr.Number, State: prStateName(pr), CI: string(pr.CI), Mergeability: string(pr.Mergeability),
+			ReviewDecision: string(pr.Review), TargetBranch: pr.TargetBranch,
+			Integrable: IntegrableView{
+				CI: pr.CI == domain.CIPassing, Approved: pr.Review == domain.ReviewApproved,
+				NoConflicts: pr.Mergeability != domain.MergeConflicting, ChecksRan: snap.Facts.ChecksRan,
+			},
+		}
+	}
+	if n.Kind == domain.WorkflowNodeWorker {
+		rv, err := s.buildReviewer(ctx, snap)
+		if err != nil {
+			return NodeView{}, err
+		}
+		nv.Reviewer = &rv
+	}
+	agg := domain.AggregateTime(segs, now)
+	nv.Timing = TimingView{
+		WorkSeconds: agg.WorkSeconds, WaitSeconds: agg.WaitSeconds, ReworkSeconds: agg.ReworkSeconds,
+		ElapsedSeconds: agg.ElapsedSeconds, Overrun: domain.Overrun(agg.WorkSeconds, n.EstimateSeconds),
+	}
+	if t, ok := usage[n.WorkerSessionID]; ok && n.WorkerSessionID != "" {
+		nv.Usage = usageView(t, true)
+	} else {
+		nv.Usage = usageView(domain.SessionUsageTotals{}, false)
+	}
+	return nv, nil
+}
+
+func stateSince(n domain.WorkflowNode, segs []domain.WorkflowSegment) time.Time {
+	var open *domain.WorkflowSegment
+	var last *domain.WorkflowSegment
+	for i := range segs {
+		if segs[i].SubjectKind != domain.SegmentSubjectWorker {
+			continue
+		}
+		if segs[i].EndedAt == nil {
+			open = &segs[i]
+		}
+		if last == nil || segs[i].StartedAt.After(last.StartedAt) {
+			last = &segs[i]
+		}
+	}
+	switch {
+	case open != nil:
+		return open.StartedAt
+	case last != nil && last.EndedAt != nil:
+		return *last.EndedAt
+	default:
+		return n.CreatedAt
+	}
+}
+
+func (s *Service) buildReviewer(ctx context.Context, snap Snapshot) (ReviewerView, error) {
+	rv := ReviewerView{Rounds: []RoundView{}, State: domain.ReviewerWaitingPR}
+	if snap.Review == nil {
+		return rv, nil
+	}
+	rv.ReviewID = snap.Review.ID
+	rv.Agent = string(snap.Review.Harness)
+	ordered := append([]domain.ReviewRun(nil), snap.Runs...)
+	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].CreatedAt.Before(ordered[j].CreatedAt) })
+	latestAvailable := false
+	for i, run := range ordered {
+		checks, ok, err := s.d.RuleChecks.RuleChecks(ctx, run.ID)
+		if err != nil {
+			return ReviewerView{}, err
+		}
+		round := RoundView{
+			RunID: run.ID, Round: i + 1, Commit: run.TargetSHA, Status: string(run.Status), Verdict: string(run.Verdict),
+			Body: run.Body, CreatedAt: run.CreatedAt, RuleChecks: []RuleCheckView{},
+		}
+		if ok {
+			for _, c := range checks {
+				round.RuleChecks = append(round.RuleChecks, RuleCheckView(c))
+			}
+		}
+		latestAvailable = ok
+		rv.Rounds = append(rv.Rounds, round)
+	}
+	rv.RuleChecksAvailable = latestAvailable
+	verdict := domain.VerdictNone
+	for _, run := range snap.Runs {
+		if run.Verdict != domain.VerdictNone {
+			verdict = run.Verdict
+			break
+		}
+	}
+	rv.State = domain.DeriveReviewerState(snap.Facts.ReviewRunning, verdict)
+	return rv, nil
+}
