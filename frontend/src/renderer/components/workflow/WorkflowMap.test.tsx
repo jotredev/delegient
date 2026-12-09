@@ -1,4 +1,4 @@
-import { act, render } from "@testing-library/react";
+import { act, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan, type WorkflowPlan } from "../../dev/workflow-demo-fixture";
 import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
@@ -162,6 +162,38 @@ describe("WorkflowMap", () => {
 		expect(fitViewSpy).toHaveBeenCalledTimes(2);
 		expect(fitViewSpy.mock.calls[1][0]).toMatchObject({ minZoom: 0.6 });
 		expect(fitViewSpy.mock.calls[0][0]).toMatchObject({ minZoom: 0.8, maxZoom: 1 });
+	});
+
+	it("hovering a worker keeps its reviewer, the issue and its dependencies lit and dims the rest; leaving clears it", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const card = (id: string) => container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement;
+		fireEvent.pointerEnter(card("worker:node-43"));
+		expect(card("worker:node-43")).not.toHaveAttribute("data-dimmed");
+		expect(card("reviewer:node-43")).not.toHaveAttribute("data-dimmed");
+		expect(card("issue")).not.toHaveAttribute("data-dimmed");
+		expect(card("worker:node-41")).not.toHaveAttribute("data-dimmed");
+		expect(card("worker:node-44")).not.toHaveAttribute("data-dimmed");
+		expect(card("worker:node-42")).toHaveAttribute("data-dimmed", "true");
+		expect(container.querySelector('[data-edge-id="plan:node-42"]')).toHaveAttribute("data-dimmed", "true");
+		fireEvent.pointerLeave(card("worker:node-43"));
+		expect(container.querySelectorAll("[data-dimmed]")).toHaveLength(0);
+	});
+
+	it("focusing a card does the same", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const button = container.querySelector('[data-workflow-node="worker:node-43"] button') as HTMLElement;
+		fireEvent.focus(button);
+		expect(container.querySelector('[data-workflow-node="worker:node-42"]')).toHaveAttribute("data-dimmed", "true");
+	});
+
+	it("draws dotted handles at the ends of every line and no arrowheads", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		expect(container.querySelectorAll(".react-flow__handle").length).toBeGreaterThanOrEqual(20);
+		expect(container.querySelectorAll("path[data-edge-kind]").length).toBeGreaterThan(10);
+		expect(container.querySelector("marker")).toBeNull();
 	});
 
 	it("does not run layout again when only node data changes", async () => {

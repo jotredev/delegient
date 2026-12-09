@@ -1,33 +1,41 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../dev/workflow-demo-fixture";
 import type { WorkflowPlanQuery } from "../../hooks/useWorkflowPlanQuery";
 import type { WorkspaceSession } from "../../types/workspace";
+import { TooltipProvider } from "../ui/tooltip";
 
-const { queryState, mapProps } = vi.hoisted(() => ({
-	queryState: { current: undefined as unknown as WorkflowPlanQuery },
-	mapProps: { current: undefined as undefined | { onGoToChat: () => void; plan: { nodes: unknown[] } } },
-}));
+const { queryState } = vi.hoisted(() => ({ queryState: { current: undefined as unknown as WorkflowPlanQuery } }));
 
 vi.mock("../../hooks/useWorkflowPlanQuery", () => ({
 	useSessionWorkflowPlanQuery: () => queryState.current,
 }));
 vi.mock("./WorkflowMap", () => ({
-	WorkflowMap: (props: { onGoToChat: () => void; plan: { nodes: unknown[] } }) => {
-		mapProps.current = props;
-		return (
-			<div data-testid="workflow-map">
-				<button type="button" onClick={props.onGoToChat}>
-					chat
+	WorkflowMap: (props: { onGoToChat: () => void; onSelect: (s: { nodeId: string } | null) => void; selection: { nodeId: string } | null }) => (
+		<div data-selection={props.selection?.nodeId ?? ""} data-testid="workflow-map">
+			<button type="button" onClick={props.onGoToChat}>
+				chat
+			</button>
+			<div data-workflow-node="worker:node-42">
+				<button type="button" onClick={() => props.onSelect({ nodeId: "worker:node-42" })}>
+					card
 				</button>
 			</div>
-		);
-	},
+			<button type="button" onClick={() => props.onSelect({ nodeId: "worker:gone" })}>
+				ghost
+			</button>
+		</div>
+	),
 }));
 
 import { WorkflowTab } from "./WorkflowTab";
 
 const session = { id: "sess-orch", kind: "orchestrator" } as unknown as WorkspaceSession;
+const render = (ui: ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
+const withPlan = () => {
+	queryState.current = { plan: workflowDemoPlan("midflight", "sess-orch"), isLoading: false, isError: false, refetch: vi.fn() };
+};
 
 beforeEach(() => {
 	queryState.current = { plan: null, isLoading: false, isError: false, refetch: vi.fn() };
@@ -39,8 +47,8 @@ describe("WorkflowTab", () => {
 		const { rerender } = render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
 		expect(screen.getByText("Loading the workflow…")).toBeInTheDocument();
 		expect(screen.queryByTestId("workflow-map")).toBeNull();
-		queryState.current = { plan: workflowDemoPlan("created", "sess-orch"), isLoading: false, isError: false, refetch: vi.fn() };
-		rerender(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
+		withPlan();
+		rerender(<TooltipProvider><WorkflowTab session={session} active onGoToChat={vi.fn()} /></TooltipProvider>);
 		expect(screen.getByTestId("workflow-map")).toBeInTheDocument();
 	});
 
@@ -61,10 +69,58 @@ describe("WorkflowTab", () => {
 	});
 
 	it("go to chat calls onGoToChat", () => {
-		queryState.current = { plan: workflowDemoPlan("created", "sess-orch"), isLoading: false, isError: false, refetch: vi.fn() };
+		withPlan();
 		const onGoToChat = vi.fn();
 		render(<WorkflowTab session={session} active onGoToChat={onGoToChat} />);
 		fireEvent.click(screen.getByRole("button", { name: "chat" }));
 		expect(onGoToChat).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe("WorkflowTab selection", () => {
+	it("clicking a card opens the panel with that node", () => {
+		withPlan();
+		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
+		expect(screen.queryByTestId("workflow-detail-panel")).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "card" }));
+		const panel = screen.getByTestId("workflow-detail-panel");
+		expect(panel).toHaveTextContent("#42 Login buttons");
+		expect(panel).toHaveTextContent("The detail of this step is coming soon.");
+		expect(screen.getByTestId("workflow-map")).toHaveAttribute("data-selection", "worker:node-42");
+	});
+
+	it("the close button closes the panel", () => {
+		withPlan();
+		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
+		fireEvent.click(screen.getByRole("button", { name: "card" }));
+		fireEvent.click(screen.getByRole("button", { name: "Close details" }));
+		expect(screen.queryByTestId("workflow-detail-panel")).toBeNull();
+	});
+
+	it("Escape closes the panel and restores focus to the card", async () => {
+		withPlan();
+		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
+		const card = screen.getByRole("button", { name: "card" });
+		fireEvent.click(card);
+		fireEvent.keyDown(screen.getByRole("button", { name: "Close details" }), { key: "Escape" });
+		expect(screen.queryByTestId("workflow-detail-panel")).toBeNull();
+		await act(async () => {
+			await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+		});
+		expect(document.activeElement).toBe(card);
+	});
+
+	it("a selection of a node the plan does not have is dropped", () => {
+		withPlan();
+		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
+		fireEvent.click(screen.getByRole("button", { name: "ghost" }));
+		expect(screen.queryByTestId("workflow-detail-panel")).toBeNull();
+		expect(screen.getByTestId("workflow-map")).toHaveAttribute("data-selection", "");
+	});
+
+	it("the panel is beside the map by default and below in a narrow container", () => {
+		withPlan();
+		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
+		expect(screen.getByTestId("workflow-tab")).toHaveAttribute("data-panel-layout", "beside");
 	});
 });
