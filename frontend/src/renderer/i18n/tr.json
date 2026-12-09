@@ -2581,6 +2581,8 @@
 	"settings.project.autoReviewToggle": "PR'leri otomatik incele",
 	"settings.project.workersRequestReviewDescription": "Açıldığında, yeni çalışanlar kendi PR'ları hazır olduğunda ve her düzeltmeden sonra bir Orchestrator incelemesi başlatır. Kapatıldığında, incelemeyi başlatmadan önce sorarlar.",
 	"settings.project.workersRequestReviewToggle": "Çalışanlar yerleşik inceleme istesin",
+	"settings.project.autoMergeSubPRsToggle": "Automatically merge worker PRs into the issue branch",
+	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green, the review is approved and there are no conflicts. Automatic review becomes mandatory for those PRs even if it is off for direct tasks. It never merges into the default branch.",
 	"settings.project.autoReviewDescription": "Etkinleştirilirse yeni çalışan oturumları çekme isteklerini otomatik inceler. Oluşturmadan sonra oturum başına yine de değiştirilebilir.",
 	"settings.project.saveChanges": "Değişiklikleri kaydet",
 	"settings.project.scripts": "Betikler",
