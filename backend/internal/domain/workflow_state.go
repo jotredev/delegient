@@ -79,6 +79,9 @@ type NodeFacts struct {
 	ChangesRequested bool
 	// ChecksRan is true when at least one CI check actually ran on the sub-PR.
 	ChecksRan bool
+	// WorkerGone is true when the node ran a worker whose session row no longer
+	// exists (deleted); the node keeps its history and reads as terminated.
+	WorkerGone bool
 }
 
 // SubPR picks the PR that represents the node: a merged sub-PR wins, then the
@@ -114,6 +117,9 @@ func DeriveNodeState(f NodeFacts) WorkflowNodeState {
 	}
 	s := f.Session
 	if s == nil {
+		if f.WorkerGone {
+			return NodeTerminated
+		}
 		if f.HasDeps && !f.DepsIntegrated {
 			return NodeWaitingDeps
 		}

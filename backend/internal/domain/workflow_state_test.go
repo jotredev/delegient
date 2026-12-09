@@ -29,6 +29,7 @@ func TestDeriveNodeState(t *testing.T) {
 		{"no session deps pending", NodeFacts{HasDeps: true}, NodeWaitingDeps},
 		{"no session deps ok", NodeFacts{HasDeps: true, DepsIntegrated: true}, NodeQueued},
 		{"no session no deps", NodeFacts{}, NodeQueued},
+		{"worker deleted", NodeFacts{WorkerGone: true}, NodeTerminated},
 		{"working no PR", NodeFacts{Session: wfSession(StatusWorking, ActivityActive)}, NodeWorking},
 		{"PR open ci pending", NodeFacts{Session: wfSession(StatusPROpen, ActivityIdle), IssueBranch: issueBranch, PRs: subPR(func(*PRFacts) {})}, NodeWaitingCI},
 		{"ci failed and active", NodeFacts{Session: wfSession(StatusCIFailed, ActivityActive), IssueBranch: issueBranch, PRs: subPR(func(p *PRFacts) { p.CI = CIFailing })}, NodeFixing},

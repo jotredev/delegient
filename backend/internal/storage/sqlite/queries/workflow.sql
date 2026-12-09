@@ -106,3 +106,7 @@ SELECT fingerprint FROM workflow_nodes WHERE id = ?;
 
 -- name: SetWorkflowNodeFingerprint :exec
 UPDATE workflow_nodes SET fingerprint = ?, updated_at = ? WHERE id = ?;
+
+-- name: ListActiveWorkflowPlans :many
+SELECT id, project_id, orchestrator_session_id, issue_number, issue_url, issue_title, issue_branch, default_branch, final_pr_url, status, estimate_seconds, started_at, finished_at, created_at, updated_at
+FROM workflow_plans WHERE status NOT IN ('integrated', 'abandoned') ORDER BY created_at, id;

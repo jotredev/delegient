@@ -382,6 +382,50 @@ func (q *Queries) InsertWorkflowSegment(ctx context.Context, arg InsertWorkflowS
 	return err
 }
 
+const listActiveWorkflowPlans = `-- name: ListActiveWorkflowPlans :many
+SELECT id, project_id, orchestrator_session_id, issue_number, issue_url, issue_title, issue_branch, default_branch, final_pr_url, status, estimate_seconds, started_at, finished_at, created_at, updated_at
+FROM workflow_plans WHERE status NOT IN ('integrated', 'abandoned') ORDER BY created_at, id
+`
+
+func (q *Queries) ListActiveWorkflowPlans(ctx context.Context) ([]WorkflowPlan, error) {
+	rows, err := q.db.QueryContext(ctx, listActiveWorkflowPlans)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkflowPlan{}
+	for rows.Next() {
+		var i WorkflowPlan
+		if err := rows.Scan(
+			&i.ID,
+			&i.ProjectID,
+			&i.OrchestratorSessionID,
+			&i.IssueNumber,
+			&i.IssueURL,
+			&i.IssueTitle,
+			&i.IssueBranch,
+			&i.DefaultBranch,
+			&i.FinalPRURL,
+			&i.Status,
+			&i.EstimateSeconds,
+			&i.StartedAt,
+			&i.FinishedAt,
+			&i.CreatedAt,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkflowDepsByPlan = `-- name: ListWorkflowDepsByPlan :many
 SELECT d.node_id, d.depends_on_node_id
 FROM workflow_node_deps d JOIN workflow_nodes n ON n.id = d.node_id
