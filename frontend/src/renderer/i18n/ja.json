@@ -2533,6 +2533,8 @@
 	"workflow.wait.chipIntegrated": "統合済み",
 	"workflow.wait.chipTipDone": "#{{number}} を開く · Issue ブランチに統合済み",
 	"workflow.wait.chipTipPending": "#{{number}} を開く · まだ統合されていません",
+	"workflow.worker.changesRequested": "レビュアーが変更を依頼しました",
+	"workflow.return.label": "変更を依頼 · #{{number}} に戻る",
 	"shell.pinned": "ピン留め",
 	"shell.projects": "プロジェクト",
 	"shell.showMore": "さらに表示",

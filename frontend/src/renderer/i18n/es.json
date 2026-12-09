@@ -2572,6 +2572,8 @@
 	"workflow.wait.chipIntegrated": "integrado",
 	"workflow.wait.chipTipDone": "Abrir #{{number}} · ya está integrado en la rama del issue",
 	"workflow.wait.chipTipPending": "Abrir #{{number}} · todavía no está integrado",
+	"workflow.worker.changesRequested": "Su revisor pidió cambios",
+	"workflow.return.label": "Pidió cambios · vuelve a #{{number}}",
 	"shell.pinned": "Fijados",
 	"shell.projects": "Proyectos",
 	"shell.showMore": "Mostrar más",

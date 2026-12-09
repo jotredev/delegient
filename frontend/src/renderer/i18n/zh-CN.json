@@ -2517,6 +2517,8 @@
 	"workflow.wait.chipIntegrated": "已集成",
 	"workflow.wait.chipTipDone": "打开 #{{number}} · 已集成到议题分支",
 	"workflow.wait.chipTipPending": "打开 #{{number}} · 尚未集成",
+	"workflow.worker.changesRequested": "评审者请求了修改",
+	"workflow.return.label": "请求修改 · 返回 #{{number}}",
 	"shell.pinned": "已固定",
 	"shell.pinSession": "固定会话",
 	"shell.unpinSession": "取消固定会话",

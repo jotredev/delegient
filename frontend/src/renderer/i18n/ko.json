@@ -2533,6 +2533,8 @@
 	"workflow.wait.chipIntegrated": "통합됨",
 	"workflow.wait.chipTipDone": "#{{number}} 열기 · 이미 이슈 브랜치에 통합됨",
 	"workflow.wait.chipTipPending": "#{{number}} 열기 · 아직 통합되지 않음",
+	"workflow.worker.changesRequested": "리뷰어가 변경을 요청했습니다",
+	"workflow.return.label": "변경 요청 · #{{number}}로 돌아감",
 	"shell.pinned": "고정됨",
 	"shell.projects": "프로젝트",
 	"shell.showMore": "더 보기",

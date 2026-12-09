@@ -2985,6 +2985,8 @@
 	"workflow.wait.chipIntegrated": "интегрировано",
 	"workflow.wait.chipTipDone": "Открыть #{{number}} · уже интегрировано в ветку задачи",
 	"workflow.wait.chipTipPending": "Открыть #{{number}} · ещё не интегрировано",
+	"workflow.worker.changesRequested": "Ревьюер запросил изменения",
+	"workflow.return.label": "Запрошены изменения · возврат к #{{number}}",
 	"shell.pinned": "Закреплено",
 	"shell.pinSession": "Закрепить сессию",
 	"shell.unpinSession": "Открепить сессию",

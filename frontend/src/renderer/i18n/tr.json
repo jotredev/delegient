@@ -2949,6 +2949,8 @@
 	"workflow.wait.chipIntegrated": "entegre",
 	"workflow.wait.chipTipDone": "#{{number}} aç · issue dalına zaten entegre edildi",
 	"workflow.wait.chipTipPending": "#{{number}} aç · henüz entegre edilmedi",
+	"workflow.worker.changesRequested": "Gözden geçiren değişiklik istedi",
+	"workflow.return.label": "Değişiklik istendi · #{{number}} işine döner",
 	"shell.pinned": "Sabitlendi",
 	"shell.pinSession": "Oturumu sabitle",
 	"shell.unpinSession": "Oturum sabitlemesini kaldır",
