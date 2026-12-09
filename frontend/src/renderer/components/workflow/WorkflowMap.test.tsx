@@ -1,0 +1,177 @@
+import { act, render } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { workflowDemoPlan, type WorkflowPlan } from "../../dev/workflow-demo-fixture";
+import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
+
+const { fitViewSpy } = vi.hoisted(() => ({ fitViewSpy: vi.fn().mockResolvedValue(true) }));
+
+vi.mock("@xyflow/react", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("@xyflow/react")>();
+	return {
+		...actual,
+		useReactFlow: () => ({ ...actual.useReactFlow(), fitView: fitViewSpy }),
+	};
+});
+vi.mock("../../lib/workflow-layout", async (importOriginal) => {
+	const actual = await importOriginal<typeof import("../../lib/workflow-layout")>();
+	return { ...actual, layoutWorkflow: vi.fn(actual.layoutWorkflow) };
+});
+
+import { layoutWorkflow } from "../../lib/workflow-layout";
+import { WorkflowMap } from "./WorkflowMap";
+
+type Observer = { callback: ResizeObserverCallback; targets: Set<Element> };
+const observers = new Set<Observer>();
+let paneWidth = 1000;
+
+class MockResizeObserver {
+	private readonly entry: Observer;
+	constructor(callback: ResizeObserverCallback) {
+		this.entry = { callback, targets: new Set() };
+		observers.add(this.entry);
+	}
+	observe(target: Element) {
+		this.entry.targets.add(target);
+	}
+	unobserve(target: Element) {
+		this.entry.targets.delete(target);
+	}
+	disconnect() {
+		observers.delete(this.entry);
+	}
+}
+
+/** Deliver one measurement to every observed element: the pane gets `paneWidth`, React Flow nodes their mocked size. */
+function flushMeasurements() {
+	act(() => {
+		for (const { callback, targets } of observers) {
+			const entries = [...targets].map((target) => {
+				const isPane = target.hasAttribute("data-workflow-map-pane");
+				return { target, contentRect: { width: isPane ? paneWidth : 226, height: 120 } } as unknown as ResizeObserverEntry;
+			});
+			if (entries.length > 0) callback(entries, {} as ResizeObserver);
+		}
+	});
+}
+
+async function flushFrames() {
+	await act(async () => {
+		await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+	});
+}
+
+async function settle() {
+	flushMeasurements();
+	await flushFrames();
+	flushMeasurements();
+	await flushFrames();
+}
+
+function position(el: Element): { x: number; y: number } {
+	const match = /translate\(([-\d.]+)px,\s*([-\d.]+)px\)/.exec((el as HTMLElement).style.transform);
+	if (!match) throw new Error(`no translate on ${(el as HTMLElement).outerHTML.slice(0, 80)}`);
+	return { x: Number(match[1]), y: Number(match[2]) };
+}
+
+function nodePosition(container: HTMLElement, id: string) {
+	const wrapper = container.querySelector(`[data-id="${id}"]`);
+	if (!wrapper) throw new Error(`missing node ${id}`);
+	return position(wrapper);
+}
+
+function renderMap(plan: WorkflowPlan) {
+	const props = { selection: null, onSelect: vi.fn(), onGoToChat: vi.fn() };
+	const view = render(
+		<div style={{ width: 1000, height: 600 }}>
+			<WorkflowMap plan={plan} {...props} />
+		</div>,
+	);
+	return { ...view, rerenderPlan: (next: WorkflowPlan) => view.rerender(
+		<div style={{ width: 1000, height: 600 }}>
+			<WorkflowMap plan={next} {...props} />
+		</div>,
+	) };
+}
+
+beforeEach(() => {
+	installReactFlowDomMocks();
+	observers.clear();
+	paneWidth = 1000;
+	fitViewSpy.mockClear();
+	vi.mocked(layoutWorkflow).mockClear();
+	vi.stubGlobal("ResizeObserver", MockResizeObserver);
+});
+
+afterEach(() => {
+	vi.unstubAllGlobals();
+});
+
+describe("WorkflowMap", () => {
+	it("renders one plain node per map node from a plan", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		// issue + 4 workers + 4 reviewers + final + sync + end
+		expect(container.querySelectorAll("[data-workflow-node]")).toHaveLength(12);
+	});
+
+	it("hides the canvas until the first layout", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		const pane = container.querySelector("[data-workflow-map-pane]") as HTMLElement;
+		expect(pane.dataset.ready).toBe("false");
+		expect(pane.style.visibility).toBe("hidden");
+		await settle();
+		expect(pane.dataset.ready).toBe("true");
+		expect(pane.style.visibility).toBe("visible");
+	});
+
+	it("lays out columns left to right in a wide container and top to bottom in a narrow one", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const issue = nodePosition(container, "issue");
+		const worker = nodePosition(container, "worker:node-41");
+		const reviewer = nodePosition(container, "reviewer:node-41");
+		const final = nodePosition(container, "final");
+		expect(issue.x).toBeLessThan(worker.x);
+		expect(worker.x).toBeLessThan(reviewer.x);
+		expect(reviewer.x).toBeLessThan(final.x);
+
+		paneWidth = 400;
+		await settle();
+		const ids = ["issue", "worker:node-41", "reviewer:node-41", "worker:node-42", "final", "sync", "end"];
+		const ys = ids.map((id) => nodePosition(container, id).y);
+		expect([...ys].sort((a, b) => a - b)).toEqual(ys);
+		expect(new Set(ys).size).toBe(ids.length);
+	});
+
+	it("does not refit when the plan refetches with the same structure", async () => {
+		const plan = workflowDemoPlan("midflight", "s1");
+		const { rerenderPlan } = renderMap(plan);
+		await settle();
+		expect(fitViewSpy).toHaveBeenCalledTimes(1);
+		rerenderPlan({ ...plan, serverNow: new Date().toISOString(), issue: { ...plan.issue, title: "Renamed" } });
+		await settle();
+		expect(fitViewSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it("refits when the orientation changes", async () => {
+		renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		expect(fitViewSpy).toHaveBeenCalledTimes(1);
+		paneWidth = 400;
+		await settle();
+		expect(fitViewSpy).toHaveBeenCalledTimes(2);
+		expect(fitViewSpy.mock.calls[1][0]).toMatchObject({ minZoom: 0.6 });
+		expect(fitViewSpy.mock.calls[0][0]).toMatchObject({ minZoom: 0.8, maxZoom: 1 });
+	});
+
+	it("does not run layout again when only node data changes", async () => {
+		const plan = workflowDemoPlan("midflight", "s1");
+		const { rerenderPlan } = renderMap(plan);
+		await settle();
+		const calls = vi.mocked(layoutWorkflow).mock.calls.length;
+		expect(calls).toBeGreaterThan(0);
+		rerenderPlan({ ...plan, nodes: plan.nodes.map((n) => ({ ...n, subIssue: { ...n.subIssue, title: `${n.subIssue.title}!` } })) });
+		await settle();
+		expect(vi.mocked(layoutWorkflow).mock.calls.length).toBe(calls);
+	});
+});

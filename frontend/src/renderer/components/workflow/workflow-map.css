@@ -1,0 +1,20 @@
+@import "@xyflow/react/dist/base.css";
+
+/* The map pans and zooms; it never scrolls. Colours come from the app tokens, not React Flow's theme. */
+.workflow-map .react-flow {
+	--xy-background-color: var(--color-background);
+	--xy-background-pattern-dots-color-default: color-mix(in srgb, var(--color-border) 55%, transparent);
+	background: var(--color-background);
+}
+
+.workflow-map .react-flow__pane {
+	cursor: grab;
+}
+
+.workflow-map .react-flow__pane.dragging {
+	cursor: grabbing;
+}
+
+.workflow-map .react-flow__node {
+	cursor: default;
+}
