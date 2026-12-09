@@ -2574,6 +2574,7 @@
 	"workflow.wait.chipTipPending": "Ouvrir #{{number}} · pas encore intégré",
 	"workflow.worker.changesRequested": "Son relecteur a demandé des changements",
 	"workflow.return.label": "Changements demandés · retour à #{{number}}",
+	"workflow.footer.reasoning": "raisonnement {{level}}",
 	"shell.pinned": "Épinglés",
 	"shell.projects": "Projets",
 	"shell.showMore": "Afficher plus",

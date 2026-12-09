@@ -13,6 +13,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from "react-i18next";
 import type { WorkflowPlan } from "../../hooks/useWorkflowPlanQuery";
 import { buildWorkflowGraph, relatedNodeIds, type MapOrientation } from "../../lib/workflow-graph";
+import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
 import { FIT_MIN_ZOOM, layoutWorkflow, sizeSignature, type Point, type Size } from "../../lib/workflow-layout";
 import { useUiStore } from "../../stores/ui-store";
 import "../sessions-board.css";
@@ -32,7 +33,12 @@ export type WorkflowMapProps = {
 	selection: WorkflowSelection;
 	onSelect: (selection: WorkflowSelection) => void;
 	onGoToChat: () => void;
+	/** The project's configured agents, shown in card footers until a node reports its own. */
+	agentDefaults?: WorkflowAgentDefaults;
+	orchestratorAgent?: string;
 };
+
+const NO_DEFAULTS: WorkflowAgentDefaults = {};
 
 /** Below this pane width the map is drawn top to bottom. The pane is narrower than the window. */
 const VERTICAL_BELOW_PX = 700;
@@ -93,7 +99,7 @@ function useClock(): number {
 	return now;
 }
 
-function WorkflowMapInner({ plan, selection, onSelect, onGoToChat }: WorkflowMapProps) {
+function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults = NO_DEFAULTS, orchestratorAgent = "" }: WorkflowMapProps) {
 	const { t } = useTranslation();
 	const paneRef = useRef<HTMLDivElement>(null);
 	const paneWidth = usePaneWidth(paneRef);
@@ -167,8 +173,8 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat }: WorkflowMap
 
 	const related = useMemo(() => (hoveredId ? relatedNodeIds(graph, hoveredId) : null), [graph, hoveredId]);
 	const context = useMemo<WorkflowMapContextValue>(
-		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, orientation, goToChat: onGoToChat, now, railX: layout.railX }),
-		[selection, onSelect, hoveredId, related, orientation, onGoToChat, now, layout.railX],
+		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent }),
+		[selection, onSelect, hoveredId, related, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent],
 	);
 
 	const ready = laidOutKey !== null;

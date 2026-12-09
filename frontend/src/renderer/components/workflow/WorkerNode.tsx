@@ -1,18 +1,18 @@
 import type { NodeProps } from "@xyflow/react";
-import { agentLabel } from "@aoagents/product-ui";
 import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
 import { workerStateView } from "../../lib/workflow-presentation";
-import { AgentAvatar } from "../AgentAvatar";
+import { resolveAgentLine } from "../../lib/workflow-agent";
+import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { WorkflowDependencyWait } from "./WorkflowDependencyWait";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
-import { BranchRow, CardTitle, handlesFor, LetterAvatar, RefChip, RefChips, WorkflowNodeShell } from "./WorkflowNodeShell";
+import { BranchRow, CardTitle, handlesFor, RefChip, RefChips, WorkflowNodeShell } from "./WorkflowNodeShell";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
-	const { orientation, now, select } = useWorkflowMap();
+	const { orientation, now, select, agentDefaults } = useWorkflowMap();
 	if (data.kind !== "worker") return null;
 	const { node, waitingOn, returned } = data;
 	const view = workerStateView(node.state);
@@ -46,13 +46,12 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 				</>
 			}
 			footer={
-				<>
-					{node.agent ? <AgentAvatar className="size-[18px]" decorative provider={node.agent} /> : <LetterAvatar letter="W" />}
-					<span className="truncate">
-						<span className="font-medium text-foreground">{t("workflow.role.worker")}</span>
-						{node.agent ? ` · ${agentLabel(node.agent)}` : null}
-					</span>
-				</>
+				<WorkflowAgentFooter
+					id={id}
+					letter="W"
+					role={t("workflow.role.worker")}
+					spec={resolveAgentLine({ agent: node.agent, model: node.model, effort: node.effort }, agentDefaults.worker)}
+				/>
 			}
 			handles={handlesFor("worker", orientation, { returnHandle: returned ? "in" : undefined })}
 			id={id}

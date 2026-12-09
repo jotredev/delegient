@@ -1,17 +1,17 @@
 import type { NodeProps } from "@xyflow/react";
-import { agentLabel } from "@aoagents/product-ui";
 import { useTranslation } from "react-i18next";
+import { resolveAgentLine } from "../../lib/workflow-agent";
 import { reviewerStateView } from "../../lib/workflow-presentation";
-import { AgentAvatar } from "../AgentAvatar";
+import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
-import { CardTitle, handlesFor, LetterAvatar, WorkflowNodeShell } from "./WorkflowNodeShell";
+import { CardTitle, handlesFor, WorkflowNodeShell } from "./WorkflowNodeShell";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 const SHORT_COMMIT = 7;
 
 export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
-	const { orientation } = useWorkflowMap();
+	const { orientation, agentDefaults } = useWorkflowMap();
 	if (data.kind !== "reviewer") return null;
 	const { node, reviewer } = data;
 	const view = reviewerStateView(reviewer.state);
@@ -48,7 +48,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 												? "size-2 rounded-full border-[1.5px] border-(--sb-green) bg-(--sb-green)"
 												: round.verdict === "changes_requested"
 													? "size-2 rounded-full border-[1.5px] border-(--sb-coral) bg-(--sb-coral)"
-													: "size-2 rounded-full border-[1.5px] border-border-strong"
+													: "size-2 rounded-full border-[1.5px] border-(--wf-strong)"
 										}
 										data-workflow-pip={round.verdict || "pending"}
 										key={round.round}
@@ -62,13 +62,12 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 			}
 			compact
 			footer={
-				<>
-					{reviewer.agent ? <AgentAvatar className="size-[18px]" decorative provider={reviewer.agent} /> : <LetterAvatar letter="R" />}
-					<span className="truncate">
-						<span className="font-medium text-foreground">{t("workflow.role.reviewer")}</span>
-						{reviewer.agent ? ` · ${agentLabel(reviewer.agent)}` : null}
-					</span>
-				</>
+				<WorkflowAgentFooter
+					id={id}
+					letter="R"
+					role={t("workflow.role.reviewer")}
+					spec={resolveAgentLine({ agent: reviewer.agent, model: "", effort: "" }, agentDefaults.reviewer)}
+				/>
 			}
 			handles={handlesFor("reviewer", orientation, { returnHandle: returned ? "out" : undefined })}
 			id={id}

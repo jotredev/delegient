@@ -4,12 +4,14 @@ import { GitBranch } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
 import { planStatusView } from "../../lib/workflow-presentation";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
-import { BranchRow, CardTitle, handlesFor, LetterAvatar, WorkflowNodeShell } from "./WorkflowNodeShell";
+import { resolveAgentLine } from "../../lib/workflow-agent";
+import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
+import { BranchRow, CardTitle, handlesFor, WorkflowNodeShell } from "./WorkflowNodeShell";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
-	const { orientation, now } = useWorkflowMap();
+	const { orientation, now, agentDefaults, orchestratorAgent } = useWorkflowMap();
 	if (data.kind !== "issue") return null;
 	const { plan } = data;
 	const view = planStatusView(plan.status);
@@ -25,10 +27,12 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 				</>
 			}
 			footer={
-				<>
-					<LetterAvatar letter="O" />
-					<span>{t("workflow.role.orchestrator")}</span>
-				</>
+				<WorkflowAgentFooter
+					id={id}
+					letter="O"
+					role={t("workflow.role.orchestrator")}
+					spec={resolveAgentLine({ agent: orchestratorAgent, model: "", effort: "" }, agentDefaults.orchestrator)}
+				/>
 			}
 			handles={handlesFor("issue", orientation)}
 			id={id}

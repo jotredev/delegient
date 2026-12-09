@@ -11,6 +11,9 @@ const { queryState } = vi.hoisted(() => ({ queryState: { current: undefined as u
 vi.mock("../../hooks/useWorkflowPlanQuery", () => ({
 	useSessionWorkflowPlanQuery: () => queryState.current,
 }));
+vi.mock("../../hooks/useWorkflowAgentDefaults", () => ({
+	useWorkflowAgentDefaults: () => ({}),
+}));
 vi.mock("./WorkflowMap", () => ({
 	WorkflowMap: (props: { onGoToChat: () => void; onSelect: (s: { nodeId: string } | null) => void; selection: { nodeId: string } | null }) => (
 		<div data-selection={props.selection?.nodeId ?? ""} data-testid="workflow-map">

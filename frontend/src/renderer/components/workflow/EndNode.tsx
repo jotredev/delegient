@@ -19,7 +19,7 @@ export function EndNode({ id, data }: NodeProps<FlowNode>) {
 			data-dimmed={dimmed ? "true" : undefined}
 			data-selected={selected ? "true" : undefined}
 			data-workflow-node={id}
-			style={{ boxShadow: `inset 0 0 0 2px ${selected ? "var(--color-foreground)" : done ? "var(--sb-purple)" : "var(--color-border-strong)"}` }}
+			style={{ boxShadow: `inset 0 0 0 2px ${selected ? "var(--color-foreground)" : done ? "var(--sb-purple)" : "var(--wf-strong)"}` }}
 			{...hoverProps}
 		>
 			<Handle className="wf-handle" id="in" isConnectable={false} position={Position.Left} type="target" />

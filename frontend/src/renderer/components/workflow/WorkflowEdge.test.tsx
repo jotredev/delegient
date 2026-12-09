@@ -15,6 +15,8 @@ const ctx: WorkflowMapContextValue = {
 	goToChat: () => undefined,
 	now: 0,
 	railX: 300,
+	agentDefaults: {},
+	orchestratorAgent: "",
 };
 
 function edge(data: MapEdgeData, context: Partial<WorkflowMapContextValue> = {}) {
@@ -34,7 +36,7 @@ const plain = (kind: MapEdgeData["kind"], integrated = false): MapEdgeData => ({
 describe("WorkflowEdge", () => {
 	it("plan edge is a solid neutral path", () => {
 		const path = edge(plain("plan"));
-		expect(path.getAttribute("stroke")).toBe("var(--color-border-strong)");
+		expect(path.getAttribute("stroke")).toBe("var(--wf-edge)");
 		expect(path.getAttribute("stroke-dasharray")).toBeNull();
 		expect(path.getAttribute("d")).toBe("M0 10 C50 10 50 50 100 50");
 	});
@@ -44,7 +46,7 @@ describe("WorkflowEdge", () => {
 		expect(done.getAttribute("stroke")).toBe("var(--sb-purple)");
 		expect(done.getAttribute("stroke-dasharray")).toBeNull();
 		const open = edge(plain("merge", false));
-		expect(open.getAttribute("stroke")).toBe("var(--color-border-strong)");
+		expect(open.getAttribute("stroke")).toBe("var(--wf-edge)");
 		expect(open.getAttribute("stroke-dasharray")).toBe("5 4");
 	});
 

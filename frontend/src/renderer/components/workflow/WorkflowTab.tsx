@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useWorkflowAgentDefaults } from "../../hooks/useWorkflowAgentDefaults";
 import { useSessionWorkflowPlanQuery } from "../../hooks/useWorkflowPlanQuery";
 import type { WorkspaceSession } from "../../types/workspace";
 import { Button } from "../ui/button";
@@ -20,6 +21,7 @@ export function WorkflowTab({ session, onGoToChat }: {
 }) {
 	const { t } = useTranslation();
 	const { plan, isLoading, isError, refetch } = useSessionWorkflowPlanQuery(session.id);
+	const agentDefaults = useWorkflowAgentDefaults(plan?.projectId);
 	const [selection, setSelection] = useState<WorkflowSelection>(null);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const [beside, setBeside] = useState(true);
@@ -87,7 +89,7 @@ export function WorkflowTab({ session, onGoToChat }: {
 				</p>
 			) : null}
 			<div className="min-h-0 min-w-0">
-				<WorkflowMap onGoToChat={onGoToChat} onSelect={setSelection} plan={plan} selection={panelOpen ? selection : null} />
+				<WorkflowMap agentDefaults={agentDefaults} onGoToChat={onGoToChat} orchestratorAgent={session.provider} onSelect={setSelection} plan={plan} selection={panelOpen ? selection : null} />
 			</div>
 			{panelOpen && selection ? (
 				<div className={beside ? "h-full w-[360px] min-h-0" : "h-64 min-h-0"}>

@@ -2987,6 +2987,7 @@
 	"workflow.wait.chipTipPending": "Открыть #{{number}} · ещё не интегрировано",
 	"workflow.worker.changesRequested": "Ревьюер запросил изменения",
 	"workflow.return.label": "Запрошены изменения · возврат к #{{number}}",
+	"workflow.footer.reasoning": "рассуждение: {{level}}",
 	"shell.pinned": "Закреплено",
 	"shell.pinSession": "Закрепить сессию",
 	"shell.unpinSession": "Открепить сессию",

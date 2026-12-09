@@ -1,5 +1,6 @@
 import type { Node } from "@xyflow/react";
 import { createContext, useContext } from "react";
+import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
 import type { MapNodeData, MapOrientation } from "../../lib/workflow-graph";
 
 export type FlowNode = Node<MapNodeData>;
@@ -20,6 +21,10 @@ export type WorkflowMapContextValue = {
 	now: number;
 	/** x of the right-hand rail in the vertical layout. */
 	railX: number;
+	/** What the project is configured to run, shown in card footers until a node reports its own. */
+	agentDefaults: WorkflowAgentDefaults;
+	/** The agent of the orchestrator session this map belongs to. */
+	orchestratorAgent: string;
 };
 
 const noop = () => undefined;
@@ -34,6 +39,8 @@ export const WorkflowMapContext = createContext<WorkflowMapContextValue>({
 	goToChat: noop,
 	now: 0,
 	railX: 0,
+	agentDefaults: {},
+	orchestratorAgent: "",
 });
 
 export function useWorkflowMap(): WorkflowMapContextValue {

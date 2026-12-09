@@ -24,6 +24,8 @@ const base: WorkflowMapContextValue = {
 	goToChat: vi.fn(),
 	now: Date.now(),
 	railX: 0,
+	agentDefaults: {},
+	orchestratorAgent: "",
 };
 
 function renderNode(
@@ -149,6 +151,59 @@ describe("worker and reviewer cards", () => {
 		expect(setHoveredId).toHaveBeenLastCalledWith(null);
 		fireEvent.focus(within(card).getByRole("button", { name: /Login buttons/ }));
 		expect(setHoveredId).toHaveBeenLastCalledWith(id);
+	});
+});
+
+describe("agent footer", () => {
+	const unstarted = (): WorkflowPlan => {
+		const plan = workflowDemoPlan("created", "s1");
+		return { ...plan, nodes: plan.nodes.map((n) => ({ ...n, agent: "", model: "", effort: "" })) };
+	};
+	const defaults = {
+		worker: { agent: "claude-code", model: "claude-sonnet-5-5", effort: "medium" },
+		reviewer: { agent: "codex", model: "gpt-5.6-sol", effort: "high" },
+		orchestrator: { agent: "claude-code", model: "claude-opus-5-5", effort: "high" },
+	};
+	const footer = (container: HTMLElement) => container.querySelector("[data-workflow-footer]") as HTMLElement;
+
+	it("worker shows role, agent, model and reasoning from what the node reports", () => {
+		const plan = mid();
+		const nodes = plan.nodes.map((n) => (n.subIssue.number === 42 ? { ...n, agent: "codex", model: "gpt-5.6-sol", effort: "high" } : n));
+		const { container } = renderNode(WorkerNode, { ...plan, nodes }, mapId.worker("node-42"));
+		expect(footer(container)).toHaveTextContent("Worker · Codex · gpt-5.6-sol · high reasoning");
+	});
+
+	it("an unstarted worker falls back to the project's configured agent, model and reasoning", () => {
+		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"), { agentDefaults: defaults });
+		expect(footer(container)).toHaveTextContent("Worker · Claude Code · claude-sonnet-5-5 · medium reasoning");
+		expect(container.querySelector("[data-workflow-footer] .font-mono")).toHaveTextContent("claude-sonnet-5-5");
+	});
+
+	it("shows only the role when nothing is known", () => {
+		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"));
+		expect(footer(container)).toHaveTextContent(/^Worker$/);
+	});
+
+	it("reviewer falls back to the configured reviewer agent and model", () => {
+		const { container } = renderNode(ReviewerNode, unstarted(), mapId.reviewer("node-41"), { agentDefaults: defaults });
+		expect(footer(container)).toHaveTextContent("Reviewer · Codex · gpt-5.6-sol · high reasoning");
+	});
+
+	it("the issue card shows the orchestrator's agent, model and reasoning", () => {
+		const { container } = renderNode(IssueNode, mid(), "issue", { agentDefaults: defaults, orchestratorAgent: "claude-code" });
+		expect(footer(container)).toHaveTextContent("Orchestrator · Claude Code · claude-opus-5-5 · high reasoning");
+	});
+
+	it("keeps the footer on one line with an ellipsis", () => {
+		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"), { agentDefaults: defaults });
+		expect(footer(container).className).toContain("truncate");
+	});
+
+	it("clicking the footer opens the card", () => {
+		const select = vi.fn();
+		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"), { select });
+		fireEvent.click(footer(container));
+		expect(select).toHaveBeenCalledWith({ nodeId: mapId.worker("node-41") });
 	});
 });
 

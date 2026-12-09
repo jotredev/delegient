@@ -2951,6 +2951,7 @@
 	"workflow.wait.chipTipPending": "#{{number}} aç · henüz entegre edilmedi",
 	"workflow.worker.changesRequested": "Gözden geçiren değişiklik istedi",
 	"workflow.return.label": "Değişiklik istendi · #{{number}} işine döner",
+	"workflow.footer.reasoning": "akıl yürütme: {{level}}",
 	"shell.pinned": "Sabitlendi",
 	"shell.pinSession": "Oturumu sabitle",
 	"shell.unpinSession": "Oturum sabitlemesini kaldır",

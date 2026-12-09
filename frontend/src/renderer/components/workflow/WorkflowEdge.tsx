@@ -5,7 +5,7 @@ import { useWorkflowMap } from "./WorkflowMapContext";
 
 export type FlowEdge = Edge<MapEdgeData>;
 
-const NEUTRAL = "var(--color-border-strong)";
+const NEUTRAL = "var(--wf-edge)";
 const MERGED = "var(--sb-purple)";
 const RETURN = "var(--sb-coral)";
 
