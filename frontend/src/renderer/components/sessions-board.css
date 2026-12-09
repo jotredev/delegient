@@ -5,7 +5,7 @@
  * tinted pills with color dots or spinners.
  */
 
-:is([data-testid="board"][data-board-has-sessions="true"], [data-session-preview-card]) {
+:is([data-testid="board"][data-board-has-sessions="true"], [data-session-preview-card], .workflow-map) {
 	--sb-lane: #16171a;
 	--sb-card: #202126;
 	--sb-card-hover: #272930;
@@ -30,7 +30,7 @@
 	background-color: var(--frame);
 }
 
-:root[data-theme="light"] :is([data-testid="board"][data-board-has-sessions="true"], [data-session-preview-card]) {
+:root[data-theme="light"] :is([data-testid="board"][data-board-has-sessions="true"], [data-session-preview-card], .workflow-map) {
 	--sb-lane: #f4f4f6;
 	--sb-card: #ffffff;
 	--sb-card-hover: #ffffff;
