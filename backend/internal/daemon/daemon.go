@@ -1415,8 +1415,11 @@ func Run(buildVersion string) (retErr error) {
 	// Devices are a Developer mode preview: the desktop turns them on through
 	// PUT /devices/availability, and only then do new sessions hear of them.
 	sessMgr.SetDevicesOffered(deviceSvc.Offered)
+	workflowSvc, stopWorkflow := startWorkflow(ctx, store, sessionSvc, cdcPipe.Broadcaster, log)
+	defer stopWorkflow()
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		SessionForks:       sessionForkSvc,
+		Workflow:           workflowSvc,
 		Awake:              awakeSvc,
 		Projects:           projectSvc,
 		ArtifactVersions:   lcStack.ArtifactVersions,
