@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, renderHook, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -32,6 +34,17 @@ beforeEach(() => {
 	getMock.mockReset();
 	isDev.value = false;
 	localStorage.clear();
+});
+
+describe("demo fixture production purity", () => {
+	it("imports the fixture only behind a literal import.meta.env.DEV check, which the bundler folds away", () => {
+		const source = readFileSync(join(__dirname, "useWorkflowPlanQuery.ts"), "utf8");
+		const guard = source.indexOf("if (import.meta.env.DEV");
+		const dynamicImport = source.indexOf('import("../dev/workflow-demo-fixture")');
+		expect(guard).toBeGreaterThan(-1);
+		expect(dynamicImport).toBeGreaterThan(guard);
+		expect(source.match(/workflow-demo-fixture/g)).toHaveLength(1);
+	});
 });
 
 describe("useSessionWorkflowPlanQuery", () => {

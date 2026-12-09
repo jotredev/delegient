@@ -237,6 +237,15 @@ surface (`npm run sqlc`, `npm run api`).
   read history, and Electron app toasts while the app is running. The desktop
   presents a newest-first feed. Opening the feed acknowledges loaded unread
   items, and clear-one and clear-all controls remove notifications.
+- Workflow tab of an orchestrator session
+  ([#33](https://github.com/jotredev/delegient/issues/33), part of
+  [#19](https://github.com/jotredev/delegient/issues/19)): a pannable node map of the
+  issue's plan (issue, workers, reviewers, final PR, sync with main, end point) drawn
+  live from the workflow-plan API, with dependency waiting inside worker cards,
+  hover/focus highlighting, the reviewer return line, pulses on working lines, the
+  orchestrator actions menu, zoom controls and keyboard navigation. Selecting a node
+  opens a placeholder detail panel; the real detail panels are still pending
+  ([#34](https://github.com/jotredev/delegient/issues/34)).
 
 ### Mobile (Expo + React Native)
 

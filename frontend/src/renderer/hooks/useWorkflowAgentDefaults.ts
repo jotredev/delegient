@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { components } from "../../api/schema";
+import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 import { apiClient } from "../lib/api-client";
 import { apiErrorException } from "../lib/api-error-exception";
 import type { AgentSpec, WorkflowAgentDefaults } from "../lib/workflow-agent";
@@ -37,7 +38,7 @@ export function useWorkflowAgentDefaults(projectId: string | undefined): Workflo
 		queryFn: async () => {
 			const { data, error } = await apiClient.GET("/api/v1/projects/{id}", { params: { path: { id: projectId as string } } });
 			if (error) throw apiErrorException(error);
-			if (data?.status !== "ok") throw new Error("project unavailable");
+			if (data?.status !== "ok") throw new AoError("WORKFLOW_PROJECT_UNAVAILABLE", "The project configuration is unavailable");
 			return data.project as Project;
 		},
 	});

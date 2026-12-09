@@ -28,9 +28,9 @@ async function fetchSessionWorkflowPlan(sessionId: string): Promise<WorkflowPlan
 }
 
 async function loadPlan(sessionId: string): Promise<WorkflowPlan | null> {
-	if (IS_DEV) {
-		// Dynamic import inside the compile-time gate: Vite drops the whole
-		// branch, and the fixture with it, from production builds.
+	// The literal `import.meta.env.DEV` is what Vite folds to `false` in production, so the whole
+	// branch and the fixture chunk disappear (a re-exported constant like IS_DEV alone is not folded).
+	if (import.meta.env.DEV && IS_DEV) {
 		const fixture = await import("../dev/workflow-demo-fixture");
 		const scenario = fixture.workflowDemoScenarioFromStorage();
 		if (scenario) return fixture.workflowDemoPlan(scenario, sessionId);

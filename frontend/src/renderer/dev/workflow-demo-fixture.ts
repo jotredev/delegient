@@ -25,7 +25,7 @@ const SCENARIOS: readonly WorkflowDemoScenario[] = ["created", "midflight", "don
 export function workflowDemoScenarioFromStorage(): WorkflowDemoScenario | null {
 	try {
 		const value = globalThis.localStorage?.getItem(STORAGE_KEY);
-		return SCENARIOS.find((scenario) => scenario === value) ?? "midflight"; // TEMP local review override, never commit
+		return SCENARIOS.find((scenario) => scenario === value) ?? null;
 	} catch {
 		return null;
 	}
