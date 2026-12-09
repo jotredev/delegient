@@ -116,6 +116,35 @@
 	opacity: 0.15;
 }
 
+/* The return line's label: the mockup's coral pill on the lane. Never takes the pointer. */
+.wf-return-label {
+	color: var(--sb-coral);
+	background: color-mix(in srgb, var(--sb-coral) 16%, var(--sb-lane));
+}
+
+/* Pulses: 7px dots moved by Web Animations over transform only (see WorkflowPulses). */
+.wf-pulse {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 7px;
+	height: 7px;
+	margin: -3.5px 0 0 -3.5px;
+	border-radius: 50%;
+	pointer-events: none;
+	will-change: transform;
+	transition: opacity var(--duration-fast, 120ms) ease;
+}
+.wf-pulse[data-tone="working"] {
+	background: var(--sb-blue);
+}
+.wf-pulse[data-tone="return"] {
+	background: var(--sb-coral);
+}
+.wf-pulse[data-dimmed="true"] {
+	opacity: 0.15;
+}
+
 /* Indeterminate progress bar of working cards: the board's, on transform only. */
 .wf-progress > i {
 	animation: wf-progress-slide 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
@@ -134,7 +163,8 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.wf-dim,
-	.wf-edge {
+	.wf-edge,
+	.wf-pulse {
 		transition: none;
 	}
 	.wf-progress > i {

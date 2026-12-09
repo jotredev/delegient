@@ -71,6 +71,12 @@ describe("buildWorkflowGraph", () => {
 		expect(edge(graph.edges, "issue", mapId.worker("node-41"))?.data.pulse).toBe("none");
 	});
 
+	it("a fixing worker does not pulse its plan edge, and its return edge knows the worker number", () => {
+		const graph = buildWorkflowGraph(workflowDemoPlan("midflight", "s1"), "horizontal");
+		expect(edge(graph.edges, "issue", mapId.worker("node-43"))?.data.pulse).toBe("none");
+		expect(edge(graph.edges, mapId.reviewer("node-43"), mapId.worker("node-43"))?.data.workerNumber).toBe(43);
+	});
+
 	it("fixing worker pulses the return edge", () => {
 		const graph = buildWorkflowGraph(workflowDemoPlan("midflight", "s1"), "horizontal");
 		expect(edge(graph.edges, mapId.reviewer("node-43"), mapId.worker("node-43"))?.data.pulse).toBe("return");

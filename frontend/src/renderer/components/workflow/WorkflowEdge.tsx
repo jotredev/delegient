@@ -1,7 +1,10 @@
-import type { Edge, EdgeProps } from "@xyflow/react";
+import { EdgeLabelRenderer, type Edge, type EdgeProps } from "@xyflow/react";
+import { useRef } from "react";
+import { useTranslation } from "react-i18next";
 import { curvePath, railPath, returnPath, spinePath } from "../../lib/workflow-edge-paths";
 import type { MapEdgeData } from "../../lib/workflow-graph";
 import { useWorkflowMap } from "./WorkflowMapContext";
+import { WorkflowPulses } from "./WorkflowPulses";
 
 export type FlowEdge = Edge<MapEdgeData>;
 
@@ -11,13 +14,16 @@ const RETURN = "var(--sb-coral)";
 
 /** One connection: a plain path, dotted handles at both ends (drawn by the cards), no arrowheads. */
 export function WorkflowEdge({ id, source, target, sourceX, sourceY, targetX, targetY, data }: EdgeProps<FlowEdge>) {
+	const { t } = useTranslation();
 	const { orientation, railX, hoveredId } = useWorkflowMap();
+	const pathRef = useRef<SVGPathElement>(null);
 	if (!data) return null;
 	const a = { x: sourceX, y: sourceY };
 	const b = { x: targetX, y: targetY };
+	const loop = data.kind === "return" ? returnPath(a, b) : null;
 	const d =
-		data.kind === "return"
-			? returnPath(a, b).d
+		loop
+			? loop.d
 			: orientation === "horizontal"
 				? curvePath(a, b)
 				: data.kind === "merge"
@@ -31,16 +37,32 @@ export function WorkflowEdge({ id, source, target, sourceX, sourceY, targetX, ta
 	const dashed = data.kind === "return" || (data.kind === "merge" && !data.integrated);
 	const dimmed = hoveredId !== null && source !== hoveredId && target !== hoveredId;
 	return (
-		<path
-			className="wf-edge"
-			d={d}
-			data-dimmed={dimmed ? "true" : undefined}
-			data-edge-id={id}
-			data-edge-kind={data.kind}
-			fill="none"
-			stroke={stroke}
-			strokeDasharray={dashed ? "5 4" : undefined}
-			strokeWidth={width}
-		/>
+		<>
+			<path
+				className="wf-edge"
+				d={d}
+				data-dimmed={dimmed ? "true" : undefined}
+				data-edge-id={id}
+				data-edge-kind={data.kind}
+				fill="none"
+				ref={pathRef}
+				stroke={stroke}
+				strokeDasharray={dashed ? "5 4" : undefined}
+				strokeWidth={width}
+			/>
+			{loop && data.workerNumber !== undefined ? (
+				<EdgeLabelRenderer>
+					<div
+						className="wf-return-label wf-edge pointer-events-none absolute left-0 top-0 inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-medium"
+						data-dimmed={dimmed ? "true" : undefined}
+						data-workflow-return-label=""
+						style={{ transform: `translate(-50%, -50%) translate(${loop.label.x}px, ${loop.label.y}px)` }}
+					>
+						{t("workflow.return.label", { number: data.workerNumber })}
+					</div>
+				</EdgeLabelRenderer>
+			) : null}
+			{data.pulse !== "none" ? <WorkflowPulses d={d} dimmed={dimmed} pathRef={pathRef} tone={data.pulse} /> : null}
+		</>
 	);
 }

@@ -23,7 +23,7 @@ export type MapNodeData =
 	| { kind: "end"; plan: WorkflowPlan };
 
 export type MapEdgeKind = "plan" | "review" | "merge" | "tail" | "return";
-export type MapEdgeData = { kind: MapEdgeKind; integrated: boolean; pulse: "none" | "working" | "return" };
+export type MapEdgeData = { kind: MapEdgeKind; integrated: boolean; pulse: "none" | "working" | "return"; /** The worker a return line goes back to, for its label. */ workerNumber?: number };
 
 export type MapNode = { id: string; type: MapNodeKind; data: MapNodeData; position: { x: number; y: number } };
 export type MapEdge = {
@@ -86,7 +86,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 		const reviewerId = mapId.reviewer(node.id);
 		const reviewer = node.reviewer ?? SYNTHESIZED_REVIEWER;
 		const returned = reviewer.state === "changes_requested" && (node.state === "fixing" || node.state === "working");
-		const working = node.state === "working" || node.state === "fixing";
+		const working = node.state === "working";
 
 		nodes.push({
 			id: workerId,
@@ -133,6 +133,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 				kind: "return",
 				integrated: false,
 				pulse: "return",
+				workerNumber: node.subIssue.number,
 			});
 		}
 	}
