@@ -2,8 +2,9 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { rf, viewport, reduced } = vi.hoisted(() => ({
-	rf: { zoomIn: vi.fn(), zoomOut: vi.fn(), fitView: vi.fn() },
+const { rf, viewport, reduced, onFit } = vi.hoisted(() => ({
+	rf: { zoomIn: vi.fn(), zoomOut: vi.fn() },
+	onFit: vi.fn(),
 	viewport: { zoom: 1 },
 	reduced: { value: false },
 }));
@@ -21,16 +22,16 @@ vi.mock("motion/react", async (importOriginal) => ({
 import { TooltipProvider } from "../ui/tooltip";
 import { WorkflowControls } from "./WorkflowControls";
 
-const ui = (orientation: "horizontal" | "vertical" = "horizontal") => (
+const ui = () => (
 	<TooltipProvider>
-		<WorkflowControls orientation={orientation} />
+		<WorkflowControls onFit={onFit} />
 	</TooltipProvider>
 );
 
 beforeEach(() => {
 	rf.zoomIn.mockReset();
 	rf.zoomOut.mockReset();
-	rf.fitView.mockReset();
+	onFit.mockReset();
 	viewport.zoom = 1;
 	reduced.value = false;
 });
@@ -59,20 +60,17 @@ describe("WorkflowControls", () => {
 		expect(rf.zoomOut).toHaveBeenCalledTimes(1);
 	});
 
-	it("fit respects the readable minimum for the orientation", () => {
-		const { rerender } = render(ui("horizontal"));
+	it("fit asks the map to fit, animated by default", () => {
+		render(ui());
 		fireEvent.click(screen.getByRole("button", { name: "Fit to view" }));
-		expect(rf.fitView).toHaveBeenLastCalledWith(expect.objectContaining({ minZoom: 0.8, maxZoom: 1, duration: 150 }));
-		rerender(ui("vertical"));
-		fireEvent.click(screen.getByRole("button", { name: "Fit to view" }));
-		expect(rf.fitView).toHaveBeenLastCalledWith(expect.objectContaining({ minZoom: 0.6 }));
+		expect(onFit).toHaveBeenCalledWith(150);
 	});
 
 	it("fit does not animate under reduced motion", () => {
 		reduced.value = true;
 		render(ui());
 		fireEvent.click(screen.getByRole("button", { name: "Fit to view" }));
-		expect(rf.fitView).toHaveBeenLastCalledWith(expect.objectContaining({ duration: 0 }));
+		expect(onFit).toHaveBeenCalledWith(0);
 	});
 
 	it("buttons disable at the zoom limits", () => {

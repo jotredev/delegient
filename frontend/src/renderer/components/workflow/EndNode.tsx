@@ -15,7 +15,7 @@ export function EndNode({ id, data }: NodeProps<FlowNode>) {
 	const label = t(done ? "workflow.end.done" : "workflow.end.pending");
 	return (
 		<div
-			className={cn("wf-dim relative grid size-[52px] place-items-center rounded-full", done ? "text-(--sb-purple)" : "text-muted-foreground")}
+			className={cn("wf-dim pointer-events-auto relative grid size-[52px] place-items-center rounded-full", done ? "text-(--sb-purple)" : "text-muted-foreground")}
 			data-dimmed={dimmed ? "true" : undefined}
 			data-selected={selected ? "true" : undefined}
 			data-workflow-node={id}

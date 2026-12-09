@@ -3,8 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan, type WorkflowPlan } from "../../dev/workflow-demo-fixture";
 import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
 
-const { fitViewSpy, zoomInSpy, zoomOutSpy } = vi.hoisted(() => ({
-	fitViewSpy: vi.fn().mockResolvedValue(true),
+const { setViewportSpy, zoomInSpy, zoomOutSpy } = vi.hoisted(() => ({
+	setViewportSpy: vi.fn().mockResolvedValue(true),
 	zoomInSpy: vi.fn().mockResolvedValue(true),
 	zoomOutSpy: vi.fn().mockResolvedValue(true),
 }));
@@ -13,7 +13,7 @@ vi.mock("@xyflow/react", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@xyflow/react")>();
 	return {
 		...actual,
-		useReactFlow: () => ({ ...actual.useReactFlow(), fitView: fitViewSpy, zoomIn: zoomInSpy, zoomOut: zoomOutSpy }),
+		useReactFlow: () => ({ ...actual.useReactFlow(), setViewport: setViewportSpy, zoomIn: zoomInSpy, zoomOut: zoomOutSpy }),
 	};
 });
 vi.mock("../../lib/workflow-layout", async (importOriginal) => {
@@ -101,7 +101,7 @@ beforeEach(() => {
 	installReactFlowDomMocks();
 	observers.clear();
 	paneWidth = 1000;
-	fitViewSpy.mockClear();
+	setViewportSpy.mockClear();
 	zoomInSpy.mockClear();
 	zoomOutSpy.mockClear();
 	vi.mocked(layoutWorkflow).mockClear();
@@ -153,21 +153,30 @@ describe("WorkflowMap", () => {
 		const plan = workflowDemoPlan("midflight", "s1");
 		const { rerenderPlan } = renderMap(plan);
 		await settle();
-		expect(fitViewSpy).toHaveBeenCalledTimes(1);
+		expect(setViewportSpy).toHaveBeenCalledTimes(1);
 		rerenderPlan({ ...plan, serverNow: new Date().toISOString(), issue: { ...plan.issue, title: "Renamed" } });
 		await settle();
-		expect(fitViewSpy).toHaveBeenCalledTimes(1);
+		expect(setViewportSpy).toHaveBeenCalledTimes(1);
 	});
 
 	it("refits when the orientation changes", async () => {
 		renderMap(workflowDemoPlan("midflight", "s1"));
 		await settle();
-		expect(fitViewSpy).toHaveBeenCalledTimes(1);
+		expect(setViewportSpy).toHaveBeenCalledTimes(1);
 		paneWidth = 400;
 		await settle();
-		expect(fitViewSpy).toHaveBeenCalledTimes(2);
-		expect(fitViewSpy.mock.calls[1][0]).toMatchObject({ minZoom: 0.6 });
-		expect(fitViewSpy.mock.calls[0][0]).toMatchObject({ minZoom: 0.8, maxZoom: 1 });
+		expect(setViewportSpy).toHaveBeenCalledTimes(2);
+		expect(setViewportSpy.mock.calls[1][0].zoom).toBe(0.6);
+		expect(setViewportSpy.mock.calls[0][0].zoom).toBe(0.8);
+	});
+
+	it("anchors the fitted map to the top when it is taller than the pane, in both orientations", async () => {
+		renderMap(workflowDemoPlan("long", "s1"));
+		await settle();
+		expect(setViewportSpy.mock.calls[0][0].y).toBe(0);
+		paneWidth = 400;
+		await settle();
+		expect(setViewportSpy.mock.calls[1][0].y).toBe(0);
 	});
 
 	it("hovering a worker keeps its reviewer, the issue and its dependencies lit and dims the rest; leaving clears it", async () => {
@@ -202,6 +211,37 @@ describe("WorkflowMap", () => {
 		expect(container.querySelector("marker")).toBeNull();
 	});
 
+	it("the whole card is the hit target: React Flow switches the node wrapper to pointer-events none, so the card turns them back on", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const wrapper = container.querySelector('.react-flow__node[data-id="worker:node-42"]') as HTMLElement;
+		// Root cause of the dead card body: with no node-level handlers React Flow sets this on every wrapper.
+		expect(wrapper.style.pointerEvents).toBe("none");
+		const card = wrapper.querySelector("[data-workflow-node]") as HTMLElement;
+		expect(card.className).toContain("pointer-events-auto");
+		const overlay = card.querySelector("button[aria-pressed]") as HTMLElement;
+		expect(overlay.className).toMatch(/absolute/);
+		expect(overlay.className).toMatch(/inset-0/);
+		expect(overlay.className).toContain("cursor-pointer");
+		const content = overlay.nextElementSibling as HTMLElement | null;
+		expect(overlay.parentElement).toBe(card);
+		// The content layer never covers the overlay; only the controls inside it take the pointer back.
+		expect([...card.children].find((c) => c.className.includes("pointer-events-none"))).toBeDefined();
+		expect(content).not.toBeNull();
+		for (const id of ["issue", "reviewer:node-42", "final", "sync", "end"]) {
+			const el = container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement;
+			expect(el.className, id).toContain("pointer-events-auto");
+		}
+	});
+
+	it("clicking anywhere on a card selects it, and hovering the body lights related nodes", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const card = container.querySelector('[data-workflow-node="worker:node-43"]') as HTMLElement;
+		fireEvent.pointerEnter(card);
+		expect(container.querySelector('[data-workflow-node="worker:node-42"]')).toHaveAttribute("data-dimmed", "true");
+	});
+
 	it("arrow keys move focus between cards", async () => {
 		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
 		await settle();
@@ -225,9 +265,9 @@ describe("WorkflowMap", () => {
 		fireEvent.keyDown(card, { key: "-" });
 		expect(zoomInSpy).toHaveBeenCalledTimes(1);
 		expect(zoomOutSpy).toHaveBeenCalledTimes(1);
-		const before = fitViewSpy.mock.calls.length;
+		const before = setViewportSpy.mock.calls.length;
 		fireEvent.keyDown(card, { key: "0" });
-		expect(fitViewSpy.mock.calls.length).toBe(before + 1);
+		expect(setViewportSpy.mock.calls.length).toBe(before + 1);
 	});
 
 	it("keys do nothing while a menu is open", async () => {

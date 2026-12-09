@@ -2,25 +2,12 @@ import { Panel, useReactFlow, useViewport } from "@xyflow/react";
 import { useReducedMotion } from "motion/react";
 import { useTranslation } from "react-i18next";
 import { Maximize2, Minus, Plus } from "@/components/app-icons";
-import type { MapOrientation } from "../../lib/workflow-graph";
-import { FIT_MIN_ZOOM } from "../../lib/workflow-layout";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 export const WORKFLOW_MIN_ZOOM = 0.4;
 export const WORKFLOW_MAX_ZOOM = 1.5;
-export const WORKFLOW_FIT_PADDING_PX = 24;
 const FIT_DURATION_MS = 150;
-
-/** Fit the map, never below the readable minimum of the orientation. */
-export function fitOptions(orientation: MapOrientation, reduceMotion: boolean) {
-	return {
-		minZoom: FIT_MIN_ZOOM[orientation],
-		maxZoom: 1,
-		padding: WORKFLOW_FIT_PADDING_PX,
-		duration: reduceMotion ? 0 : FIT_DURATION_MS,
-	};
-}
 
 function ControlButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }) {
 	return (
@@ -36,9 +23,10 @@ function ControlButton({ label, disabled, onClick, children }: { label: string; 
 }
 
 /** Zoom in, zoom out and fit, bottom left, as the mockup's small stack. */
-export function WorkflowControls({ orientation }: { orientation: MapOrientation }) {
+/** `onFit` shows the whole map (anchored to the top when it is taller than the pane); see the map. */
+export function WorkflowControls({ onFit }: { onFit: (duration: number) => void }) {
 	const { t } = useTranslation();
-	const { zoomIn, zoomOut, fitView } = useReactFlow();
+	const { zoomIn, zoomOut } = useReactFlow();
 	const { zoom } = useViewport();
 	const reduceMotion = useReducedMotion() ?? false;
 	const duration = reduceMotion ? 0 : FIT_DURATION_MS;
@@ -52,7 +40,7 @@ export function WorkflowControls({ orientation }: { orientation: MapOrientation 
 				<ControlButton disabled={zoom <= WORKFLOW_MIN_ZOOM} label={t("workflow.controls.zoomOut")} onClick={() => void zoomOut({ duration })}>
 					<Minus aria-hidden="true" className={iconClass} />
 				</ControlButton>
-				<ControlButton label={t("workflow.controls.fit")} onClick={() => void fitView(fitOptions(orientation, reduceMotion))}>
+				<ControlButton label={t("workflow.controls.fit")} onClick={() => onFit(duration)}>
 					<Maximize2 aria-hidden="true" className={iconClass} />
 				</ControlButton>
 			</div>

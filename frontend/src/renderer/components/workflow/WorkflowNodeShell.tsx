@@ -103,7 +103,7 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 	const { selected, dimmed, open, hoverProps, tabIndex } = useNodeInteraction(id);
 	return (
 		<div
-			className={cn("wf-card wf-dim relative rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
+			className={cn("wf-card wf-dim pointer-events-auto relative rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
 			data-dimmed={dimmed ? "true" : undefined}
 			data-ghost={ghost ? "true" : undefined}
 			data-selected={selected ? "true" : undefined}

@@ -15,6 +15,7 @@ import type { WorkflowPlan } from "../../hooks/useWorkflowPlanQuery";
 import { buildWorkflowGraph, mapId, relatedNodeIds, type MapOrientation } from "../../lib/workflow-graph";
 import { nextNodeInDirection, type NavDirection } from "../../lib/workflow-keynav";
 import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
+import { computeFitViewport } from "../../lib/workflow-fit";
 import { FIT_MIN_ZOOM, layoutWorkflow, sizeSignature, type Point, type Size } from "../../lib/workflow-layout";
 import { useUiStore } from "../../stores/ui-store";
 import "../sessions-board.css";
@@ -24,7 +25,7 @@ import { IssueNode } from "./IssueNode";
 import { ReviewerNode } from "./ReviewerNode";
 import { SyncNode } from "./SyncNode";
 import { WorkerNode } from "./WorkerNode";
-import { WorkflowControls, fitOptions } from "./WorkflowControls";
+import { WorkflowControls } from "./WorkflowControls";
 import { WorkflowEdge, type FlowEdge } from "./WorkflowEdge";
 import { WorkflowMapContext, type FlowNode, type WorkflowMapContextValue, type WorkflowSelection } from "./WorkflowMapContext";
 import "./workflow-map.css";
@@ -44,7 +45,6 @@ const NO_DEFAULTS: WorkflowAgentDefaults = {};
 
 /** Below this pane width the map is drawn top to bottom. The pane is narrower than the window. */
 const VERTICAL_BELOW_PX = 700;
-const FIT_PADDING_PX = 24;
 const MIN_ZOOM = 0.4;
 const MAX_ZOOM = 1.5;
 const FIT_MAX_ZOOM = 1;
@@ -65,22 +65,22 @@ function sameSize(a: Size | undefined, b: Size): boolean {
 	return !!a && a.width === b.width && a.height === b.height;
 }
 
-/** Width of the pane, in frames: a drag of the pane edge costs one render per frame, not per pixel event. */
-function usePaneWidth(ref: RefObject<HTMLElement | null>): number | null {
-	const [width, setWidth] = useState<number | null>(null);
+/** Size of the pane, in frames: a drag of the pane edge costs one render per frame, not per pixel event. */
+function usePaneSize(ref: RefObject<HTMLElement | null>): Size | null {
+	const [size, setSize] = useState<Size | null>(null);
 	useEffect(() => {
 		const el = ref.current;
 		if (!el || typeof ResizeObserver === "undefined") return;
 		let frame = 0;
-		let latest = 0;
+		let latest: Size = { width: 0, height: 0 };
 		const observer = new ResizeObserver((entries) => {
 			const entry = entries[entries.length - 1];
 			if (!entry) return;
-			latest = entry.contentRect.width;
+			latest = { width: entry.contentRect.width, height: entry.contentRect.height };
 			if (frame) return;
 			frame = requestAnimationFrame(() => {
 				frame = 0;
-				setWidth(latest);
+				setSize(latest);
 			});
 		});
 		observer.observe(el);
@@ -89,7 +89,7 @@ function usePaneWidth(ref: RefObject<HTMLElement | null>): number | null {
 			observer.disconnect();
 		};
 	}, [ref]);
-	return width;
+	return size;
 }
 
 function useClock(): number {
@@ -104,20 +104,20 @@ function useClock(): number {
 function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults = NO_DEFAULTS, orchestratorAgent = "" }: WorkflowMapProps) {
 	const { t } = useTranslation();
 	const paneRef = useRef<HTMLDivElement>(null);
-	const paneWidth = usePaneWidth(paneRef);
-	const orientation: MapOrientation = paneWidth !== null && paneWidth < VERTICAL_BELOW_PX ? "vertical" : "horizontal";
+	const paneSize = usePaneSize(paneRef);
+	const paneSizeRef = useRef(paneSize);
+	paneSizeRef.current = paneSize;
+	const orientation: MapOrientation = paneSize !== null && paneSize.width < VERTICAL_BELOW_PX ? "vertical" : "horizontal";
 	const resolvedTheme = useUiStore((state) => state.resolvedTheme);
 	const now = useClock();
 
 	const graph = useMemo(() => buildWorkflowGraph(plan, orientation), [plan, orientation]);
 	const [dims, setDims] = useState<Record<string, Size>>({});
-	const [layout, setLayout] = useState<{ positions: Record<string, Point>; railX: number }>({ positions: {}, railX: 0 });
+	const [layout, setLayout] = useState<{ positions: Record<string, Point>; railX: number; bounds: Size }>({ positions: {}, railX: 0, bounds: { width: 0, height: 0 } });
 	const [laidOutKey, setLaidOutKey] = useState<string | null>(null);
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-	const { fitView, zoomIn, zoomOut, setCenter, getZoom } = useReactFlow();
-	const fitViewRef = useRef(fitView);
-	fitViewRef.current = fitView;
+	const { setViewport, zoomIn, zoomOut, setCenter, getZoom } = useReactFlow();
 	const nodesInitialized = useNodesInitialized();
 
 	// Measurements come back through onNodesChange (controlled flow); keep only real size changes.
@@ -161,17 +161,30 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	useLayoutEffect(() => {
 		if (!nodesInitialized || !allMeasured || laidOutKey === layoutKey) return;
 		const result = layoutWorkflow(graph, dims, orientation);
-		setLayout({ positions: result.positions, railX: result.railX });
+		setLayout({ positions: result.positions, railX: result.railX, bounds: result.bounds });
 		setLaidOutKey(layoutKey);
 	}, [nodesInitialized, allMeasured, laidOutKey, layoutKey, graph, dims, orientation]);
 
-	// Fit on the first layout and when the orientation changes; later refetches keep the viewport.
+	// Show the whole map when it fits (never below the readable minimum); when it does not, anchor it
+	// to the top-left so the first card is fully visible. Used on the first layout, when the orientation
+	// changes, and by the Fit button and the 0 key; later refetches keep the viewport.
+	const layoutBounds = layout.bounds;
+	const fit = useCallback(
+		(duration: number) => {
+			const size = paneSizeRef.current;
+			if (!size || layoutBounds.width === 0) return;
+			const viewport = computeFitViewport(layoutBounds, size, { minZoom: FIT_MIN_ZOOM[orientation], maxZoom: FIT_MAX_ZOOM });
+			void setViewport(viewport, { duration });
+		},
+		[layoutBounds, orientation, setViewport],
+	);
+	const hasPaneSize = paneSize !== null;
 	const fittedOrientation = useRef<MapOrientation | null>(null);
 	useEffect(() => {
-		if (laidOutKey === null || fittedOrientation.current === orientation) return;
+		if (laidOutKey === null || !hasPaneSize || fittedOrientation.current === orientation) return;
 		fittedOrientation.current = orientation;
-		void fitViewRef.current({ minZoom: FIT_MIN_ZOOM[orientation], maxZoom: FIT_MAX_ZOOM, padding: FIT_PADDING_PX });
-	}, [laidOutKey, orientation]);
+		fit(0);
+	}, [laidOutKey, orientation, fit, hasPaneSize]);
 
 	// One roving Tab stop: the card last focused, else the selected one, else the issue.
 	const [focusedId, setFocusedId] = useState<string | null>(null);
@@ -220,7 +233,7 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 			void zoomOut({ duration: 0 });
 		} else if (event.key === "0") {
 			event.preventDefault();
-			void fitView(fitOptions(orientation, true));
+			fit(0);
 		}
 	};
 
@@ -272,7 +285,7 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 					proOptions={{ hideAttribution: true }}
 				>
 					<Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
-					<WorkflowControls orientation={orientation} />
+					<WorkflowControls onFit={fit} />
 				</ReactFlow>
 			</div>
 		</WorkflowMapContext.Provider>
