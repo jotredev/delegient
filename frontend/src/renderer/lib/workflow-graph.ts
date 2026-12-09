@@ -37,9 +37,6 @@ export type MapEdge = {
 };
 export type WorkflowGraph = { nodes: MapNode[]; edges: MapEdge[] };
 
-/** Draw the sync-with-main node even when the daemon has no `sync` node (a ghost card). One-line switch. */
-export const ALWAYS_SHOW_SYNC_NODE = true;
-
 export const mapId = {
 	issue: "issue" as const,
 	worker: (id: string) => `worker:${id}`,
@@ -66,7 +63,6 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 	const sorted = [...plan.nodes].sort(compareNodes);
 	const workers = sorted.filter((n) => n.kind !== "sync");
 	const syncNode = sorted.find((n) => n.kind === "sync") ?? null;
-	const showSync = syncNode !== null || ALWAYS_SHOW_SYNC_NODE;
 	const numberOf = new Map(plan.nodes.map((n) => [n.id, n.subIssue.number]));
 	const planIntegrated = plan.status === "integrated";
 
@@ -141,13 +137,10 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 	nodes.push({ id: mapId.final, type: "final", data: { kind: "final", plan }, position: { x: 0, y: 0 } });
 	const tail = { kind: "tail", integrated: planIntegrated, pulse: "none" } as const;
 	const out = vertical ? "out-spine" : "out";
-	if (showSync) {
-		nodes.push({ id: mapId.sync, type: "sync", data: { kind: "sync", plan, node: syncNode }, position: { x: 0, y: 0 } });
-		edge("tail:final-sync", mapId.final, mapId.sync, out, "in", tail);
-		edge("tail:sync-end", mapId.sync, mapId.end, out, "in", tail);
-	} else {
-		edge("tail:final-end", mapId.final, mapId.end, out, "in", tail);
-	}
+	// The sync-with-main node is always drawn: a ghost card when the daemon has no `sync` node.
+	nodes.push({ id: mapId.sync, type: "sync", data: { kind: "sync", plan, node: syncNode }, position: { x: 0, y: 0 } });
+	edge("tail:final-sync", mapId.final, mapId.sync, out, "in", tail);
+	edge("tail:sync-end", mapId.sync, mapId.end, out, "in", tail);
 	nodes.push({ id: mapId.end, type: "end", data: { kind: "end", plan }, position: { x: 0, y: 0 } });
 
 	return { nodes, edges };

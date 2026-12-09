@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { workflowDemoPlan, type WorkflowPlan } from "../dev/workflow-demo-fixture";
-import { ALWAYS_SHOW_SYNC_NODE, buildWorkflowGraph, mapId, relatedNodeIds, type MapEdge } from "./workflow-graph";
+import { buildWorkflowGraph, mapId, relatedNodeIds, type MapEdge } from "./workflow-graph";
 
 const edge = (edges: MapEdge[], source: string, target: string) => edges.find((e) => e.source === source && e.target === target);
 
@@ -9,6 +9,14 @@ function withNode(plan: WorkflowPlan, number: number, patch: Partial<WorkflowPla
 }
 
 describe("buildWorkflowGraph", () => {
+	it("always draws the sync node, even when the plan is integrated or has no workers", () => {
+		for (const scenario of ["created", "midflight", "done"] as const) {
+			expect(buildWorkflowGraph(workflowDemoPlan(scenario, "s1"), "horizontal").nodes.some((n) => n.type === "sync")).toBe(true);
+		}
+		const empty = { ...workflowDemoPlan("created", "s1"), nodes: [] };
+		expect(buildWorkflowGraph(empty, "vertical").nodes.map((n) => n.type)).toEqual(["issue", "final", "sync", "end"]);
+	});
+
 	it("created plan has issue, one worker and one reviewer per sub-issue, final, sync ghost and end", () => {
 		const graph = buildWorkflowGraph(workflowDemoPlan("created", "s1"), "horizontal");
 		const types = graph.nodes.map((n) => n.type);
@@ -18,7 +26,6 @@ describe("buildWorkflowGraph", () => {
 		expect(types.filter((t) => t === "final")).toHaveLength(1);
 		expect(types.filter((t) => t === "end")).toHaveLength(1);
 		const sync = graph.nodes.find((n) => n.type === "sync");
-		expect(ALWAYS_SHOW_SYNC_NODE).toBe(true);
 		expect(sync?.data).toMatchObject({ kind: "sync", node: null });
 	});
 
