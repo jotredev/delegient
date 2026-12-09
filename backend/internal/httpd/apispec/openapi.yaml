@@ -15369,6 +15369,51 @@ paths:
       summary: Send a message to a running session's agent
       tags:
       - sessions
+  /api/v1/sessions/{sessionId}/servers:
+    get:
+      operationId: listSessionServers
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSessionServersResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the servers the daemon started for a session
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/stop-turn:
     post:
       operationId: stopSessionTurn
@@ -15410,6 +15455,123 @@ paths:
       summary: Stop an active turn without ending the session
       tags:
       - sessions
+  /api/v1/sessions/{sessionId}/tool-calls:
+    get:
+      operationId: listSessionToolCalls
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      - description: Only calls of this kind.
+        in: query
+        name: kind
+        schema:
+          description: Only calls of this kind.
+          enum:
+          - command
+          - skill
+          - mcp
+          type: string
+      - description: Page size, default 50.
+        in: query
+        name: limit
+        schema:
+          description: Page size, default 50.
+          maximum: 200
+          minimum: 1
+          type: integer
+      - description: 'RFC 3339 time: only calls that started before it. Pass the oldest
+          startedAt of the previous page.'
+        in: query
+        name: before
+        schema:
+          description: 'RFC 3339 time: only calls that started before it. Pass the
+            oldest startedAt of the previous page.'
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSessionToolCallsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the commands, skills and MCP calls an agent made in a session
+      tags:
+      - workflow
+  /api/v1/sessions/{sessionId}/workflow-plan:
+    get:
+      operationId: getSessionWorkflowPlan
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowPlanResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get the workflow plan an orchestrator session owns, or the plan a worker
+        session belongs to
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/workspace/branches:
     get:
       operationId: listSessionWorkspaceBranches
@@ -17927,6 +18089,188 @@ paths:
       summary: List resident memory of each live session's runtime process tree
       tags:
       - usage
+  /api/v1/workflow-plans:
+    get:
+      operationId: listWorkflowPlans
+      parameters:
+      - description: Project whose workflow plans to list.
+        in: query
+        name: projectId
+        schema:
+          description: Project whose workflow plans to list.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListWorkflowPlansResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List a project's workflow plans
+      tags:
+      - workflow
+    put:
+      operationId: putWorkflowPlan
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PutWorkflowPlanRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowPlanResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Create or replace an orchestrator's workflow plan
+      tags:
+      - workflow
+  /api/v1/workflow-plans/{planId}:
+    get:
+      operationId: getWorkflowPlan
+      parameters:
+      - description: Workflow plan identifier.
+        in: path
+        name: planId
+        required: true
+        schema:
+          description: Workflow plan identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowPlanResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get one workflow plan
+      tags:
+      - workflow
+  /api/v1/workflow-plans/{planId}/time:
+    get:
+      operationId: getWorkflowPlanTime
+      parameters:
+      - description: Workflow plan identifier.
+        in: path
+        name: planId
+        required: true
+        schema:
+          description: Workflow plan identifier.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkflowTimeResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get the time segments and counted time of a workflow plan
+      tags:
+      - workflow
 components:
   schemas:
     APIError:
@@ -24842,6 +25186,24 @@ components:
       - prs
       - linkedPrs
       type: object
+    ListSessionServersResponse:
+      properties:
+        servers:
+          items:
+            $ref: '#/components/schemas/SessionServerResponse'
+          type: array
+      required:
+      - servers
+      type: object
+    ListSessionToolCallsResponse:
+      properties:
+        toolCalls:
+          items:
+            $ref: '#/components/schemas/ToolCallResponse'
+          type: array
+      required:
+      - toolCalls
+      type: object
     ListSessionsResponse:
       properties:
         archived:
@@ -24876,6 +25238,15 @@ components:
           type: array
       required:
       - shellTerminals
+      type: object
+    ListWorkflowPlansResponse:
+      properties:
+        plans:
+          items:
+            $ref: '#/components/schemas/WorkflowPlan'
+          type: array
+      required:
+      - plans
       type: object
     ListWorkspaceFilePathsResponse:
       properties:
@@ -26325,6 +26696,89 @@ components:
           type: integer
       required:
       - pat
+      type: object
+    PutWorkflowIssue:
+      properties:
+        branch:
+          type: string
+        number:
+          type: integer
+        title:
+          type: string
+        url:
+          type: string
+      required:
+      - number
+      type: object
+    PutWorkflowNode:
+      properties:
+        branch:
+          type: string
+        dependsOn:
+          items:
+            type: integer
+          type: array
+        estimateSeconds:
+          type:
+          - "null"
+          - integer
+        kind:
+          enum:
+          - worker
+          - sync
+          - e2e
+          type: string
+        subIssue:
+          $ref: '#/components/schemas/PutWorkflowSubIssue'
+      required:
+      - kind
+      - subIssue
+      type: object
+    PutWorkflowPlanRequest:
+      properties:
+        defaultBranch:
+          type: string
+        estimateSeconds:
+          type:
+          - "null"
+          - integer
+        finalPrUrl:
+          type: string
+        issue:
+          $ref: '#/components/schemas/PutWorkflowIssue'
+        nodes:
+          items:
+            $ref: '#/components/schemas/PutWorkflowNode'
+          type: array
+        orchestratorSessionId:
+          type: string
+        projectId:
+          type: string
+        status:
+          enum:
+          - planning
+          - running
+          - syncing
+          - ready
+          - integrated
+          - abandoned
+          type: string
+      required:
+      - projectId
+      - orchestratorSessionId
+      - issue
+      - nodes
+      type: object
+    PutWorkflowSubIssue:
+      properties:
+        number:
+          type: integer
+        title:
+          type: string
+        url:
+          type: string
+      required:
+      - number
       type: object
     RecordAgentSignInResponse:
       properties:
@@ -28255,6 +28709,36 @@ components:
       - rank
       - createdAt
       type: object
+    SessionServerResponse:
+      properties:
+        command:
+          type: string
+        id:
+          format: int64
+          type: integer
+        port:
+          type: integer
+        running:
+          type: boolean
+        startedAt:
+          format: date-time
+          type: string
+        stoppedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        url:
+          type: string
+      required:
+      - id
+      - port
+      - url
+      - command
+      - running
+      - startedAt
+      - stoppedAt
+      type: object
     SessionStaleBinary:
       properties:
         since:
@@ -28292,6 +28776,44 @@ components:
       - tool
       - startedAt
       - failed
+      type: object
+    SessionToolCallFacts:
+      properties:
+        command:
+          description: Shell command text.
+          maxLength: 4096
+          type: string
+        exitCode:
+          description: Exit code, when the agent reports one.
+          type:
+          - "null"
+          - integer
+        failed:
+          type: boolean
+        kind:
+          description: What kind of call this is.
+          enum:
+          - command
+          - skill
+          - mcp
+          type: string
+        mcpServer:
+          description: MCP server name, for an MCP call.
+          type: string
+        name:
+          description: 'Tool name: Bash for a command, the skill name, or the MCP
+            tool name.'
+          type: string
+        outputExcerpt:
+          description: Head and tail of the command output.
+          maxLength: 16384
+          type: string
+        summary:
+          description: The tool's own description of what it does, when the agent
+            supplied one.
+          type: string
+      required:
+      - kind
       type: object
     SessionWait:
       properties:
@@ -28396,6 +28918,10 @@ components:
           description: Delegient prompt-hook context correlation UUID, when supported.
           maxLength: 36
           type: string
+        toolCall:
+          $ref: '#/components/schemas/SessionToolCallFacts'
+          description: The command, skill or MCP call this tool-use hook reports,
+            kept in the session's recorded tool calls.
         toolName:
           description: Native tool name, for tool-use hook events.
           type: string
@@ -29927,6 +30453,61 @@ components:
       - default
       - shells
       type: object
+    ToolCallResponse:
+      properties:
+        command:
+          type: string
+        durationMs:
+          type:
+          - "null"
+          - integer
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        exitCode:
+          type:
+          - "null"
+          - integer
+        failed:
+          type: boolean
+        id:
+          type: string
+        kind:
+          enum:
+          - command
+          - skill
+          - mcp
+          type: string
+        mcpServer:
+          type: string
+        name:
+          type: string
+        output:
+          type: string
+        outputTruncated:
+          type: boolean
+        startedAt:
+          format: date-time
+          type: string
+        summary:
+          type: string
+      required:
+      - id
+      - kind
+      - name
+      - mcpServer
+      - summary
+      - command
+      - output
+      - outputTruncated
+      - exitCode
+      - failed
+      - startedAt
+      - endedAt
+      - durationMs
+      type: object
     TrackerIntakeConfig:
       properties:
         assignee:
@@ -30681,6 +31262,574 @@ components:
           type: string
       required:
       - status
+      type: object
+    WorkflowDependency:
+      properties:
+        integrated:
+          type: boolean
+        nodeId:
+          type: string
+        state:
+          enum:
+          - waiting_deps
+          - queued
+          - working
+          - waiting_ci
+          - in_review
+          - fixing
+          - waiting_human
+          - ready_to_integrate
+          - integrated
+          - failed
+          - terminated
+          type: string
+      required:
+      - nodeId
+      - state
+      - integrated
+      type: object
+    WorkflowFinalPR:
+      properties:
+        ci:
+          enum:
+          - unknown
+          - pending
+          - passing
+          - failing
+          type: string
+        mergeability:
+          type: string
+        number:
+          type: integer
+        reviewDecision:
+          type: string
+        state:
+          enum:
+          - ""
+          - draft
+          - open
+          - merged
+          - closed
+          type: string
+        url:
+          type: string
+      required:
+      - url
+      - number
+      - state
+      - ci
+      - mergeability
+      - reviewDecision
+      type: object
+    WorkflowIntegrable:
+      properties:
+        approved:
+          type: boolean
+        checksRan:
+          type: boolean
+        ci:
+          type: boolean
+        noConflicts:
+          type: boolean
+      required:
+      - ci
+      - approved
+      - noConflicts
+      - checksRan
+      type: object
+    WorkflowIssue:
+      properties:
+        branch:
+          type: string
+        number:
+          type: integer
+        title:
+          type: string
+        url:
+          type: string
+      required:
+      - number
+      - url
+      - title
+      - branch
+      type: object
+    WorkflowNodePR:
+      properties:
+        ci:
+          enum:
+          - unknown
+          - pending
+          - passing
+          - failing
+          type: string
+        integrable:
+          $ref: '#/components/schemas/WorkflowIntegrable'
+        mergeability:
+          type: string
+        number:
+          type: integer
+        reviewDecision:
+          type: string
+        state:
+          enum:
+          - draft
+          - open
+          - merged
+          - closed
+          type: string
+        targetBranch:
+          type: string
+        url:
+          type: string
+      required:
+      - url
+      - number
+      - state
+      - ci
+      - mergeability
+      - reviewDecision
+      - targetBranch
+      - integrable
+      type: object
+    WorkflowNodeResponse:
+      properties:
+        agent:
+          type: string
+        branch:
+          type: string
+        dependencies:
+          items:
+            $ref: '#/components/schemas/WorkflowDependency'
+          type: array
+        dependsOn:
+          items:
+            type: string
+          type: array
+        effort:
+          type: string
+        estimateSeconds:
+          type:
+          - "null"
+          - integer
+        id:
+          type: string
+        kind:
+          enum:
+          - worker
+          - sync
+          - e2e
+          type: string
+        model:
+          type: string
+        position:
+          type: integer
+        pr:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/WorkflowNodePR'
+            type: object
+        reviewer:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/WorkflowReviewerResponse'
+            type: object
+        state:
+          enum:
+          - waiting_deps
+          - queued
+          - working
+          - waiting_ci
+          - in_review
+          - fixing
+          - waiting_human
+          - ready_to_integrate
+          - integrated
+          - failed
+          - terminated
+          type: string
+        stateSince:
+          format: date-time
+          type: string
+        subIssue:
+          $ref: '#/components/schemas/WorkflowSubIssue'
+        timing:
+          $ref: '#/components/schemas/WorkflowTiming'
+        usage:
+          $ref: '#/components/schemas/WorkflowUsageResponse'
+        workerSessionId:
+          type:
+          - "null"
+          - string
+      required:
+      - id
+      - kind
+      - position
+      - subIssue
+      - branch
+      - state
+      - stateSince
+      - workerSessionId
+      - agent
+      - model
+      - effort
+      - dependsOn
+      - dependencies
+      - pr
+      - reviewer
+      - estimateSeconds
+      - timing
+      - usage
+      type: object
+    WorkflowNodeTime:
+      properties:
+        elapsedSeconds:
+          format: int64
+          type: integer
+        nodeId:
+          type: string
+        reworkSeconds:
+          format: int64
+          type: integer
+        waitSeconds:
+          format: int64
+          type: integer
+        workSeconds:
+          format: int64
+          type: integer
+      required:
+      - nodeId
+      - workSeconds
+      - waitSeconds
+      - reworkSeconds
+      - elapsedSeconds
+      type: object
+    WorkflowPlan:
+      properties:
+        defaultBranch:
+          type: string
+        estimateSeconds:
+          type:
+          - "null"
+          - integer
+        finalPr:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/WorkflowFinalPR'
+            type: object
+        finishedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        id:
+          type: string
+        issue:
+          $ref: '#/components/schemas/WorkflowIssue'
+        nodes:
+          items:
+            $ref: '#/components/schemas/WorkflowNodeResponse'
+          type: array
+        orchestratorSessionId:
+          type: string
+        projectId:
+          type: string
+        serverNow:
+          format: date-time
+          type: string
+        startedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        status:
+          enum:
+          - planning
+          - running
+          - syncing
+          - ready
+          - integrated
+          - abandoned
+          type: string
+        totals:
+          $ref: '#/components/schemas/WorkflowTotals'
+        updatedAt:
+          format: date-time
+          type: string
+      required:
+      - id
+      - projectId
+      - orchestratorSessionId
+      - status
+      - issue
+      - defaultBranch
+      - finalPr
+      - estimateSeconds
+      - startedAt
+      - finishedAt
+      - serverNow
+      - updatedAt
+      - nodes
+      - totals
+      type: object
+    WorkflowPlanResponse:
+      properties:
+        plan:
+          $ref: '#/components/schemas/WorkflowPlan'
+      required:
+      - plan
+      type: object
+    WorkflowReviewerResponse:
+      properties:
+        agent:
+          type: string
+        reviewId:
+          type: string
+        rounds:
+          items:
+            $ref: '#/components/schemas/WorkflowRoundResponse'
+          type: array
+        ruleChecksAvailable:
+          type: boolean
+        state:
+          enum:
+          - waiting_pr
+          - reviewing
+          - approved
+          - changes_requested
+          type: string
+      required:
+      - reviewId
+      - agent
+      - state
+      - rounds
+      - ruleChecksAvailable
+      type: object
+    WorkflowRoundResponse:
+      properties:
+        body:
+          type: string
+        commit:
+          type: string
+        createdAt:
+          format: date-time
+          type: string
+        round:
+          type: integer
+        ruleChecks:
+          items:
+            $ref: '#/components/schemas/WorkflowRuleCheckResponse'
+          type: array
+        runId:
+          type: string
+        status:
+          type: string
+        verdict:
+          enum:
+          - ""
+          - approved
+          - changes_requested
+          type: string
+      required:
+      - runId
+      - round
+      - commit
+      - status
+      - verdict
+      - body
+      - createdAt
+      - ruleChecks
+      type: object
+    WorkflowRuleCheckResponse:
+      properties:
+        id:
+          type: string
+        kind:
+          enum:
+          - project
+          - builtin
+          type: string
+        source:
+          type: string
+        sourceLine:
+          type: integer
+        status:
+          enum:
+          - pending
+          - passed
+          - failed
+          type: string
+        text:
+          type: string
+      required:
+      - id
+      - kind
+      - source
+      - sourceLine
+      - text
+      - status
+      type: object
+    WorkflowSegment:
+      properties:
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        id:
+          format: int64
+          type: integer
+        nodeId:
+          type: string
+        startedAt:
+          format: date-time
+          type: string
+        state:
+          type: string
+        subjectId:
+          type: string
+        subjectKind:
+          enum:
+          - worker
+          - reviewer
+          type: string
+      required:
+      - id
+      - nodeId
+      - subjectKind
+      - subjectId
+      - state
+      - startedAt
+      - endedAt
+      type: object
+    WorkflowSubIssue:
+      properties:
+        number:
+          type: integer
+        title:
+          type: string
+        url:
+          type: string
+      required:
+      - number
+      - url
+      - title
+      type: object
+    WorkflowTimeResponse:
+      properties:
+        perNode:
+          items:
+            $ref: '#/components/schemas/WorkflowNodeTime'
+          type: array
+        segments:
+          items:
+            $ref: '#/components/schemas/WorkflowSegment'
+          type: array
+        serverNow:
+          format: date-time
+          type: string
+        totals:
+          $ref: '#/components/schemas/WorkflowTotals'
+      required:
+      - serverNow
+      - segments
+      - perNode
+      - totals
+      type: object
+    WorkflowTiming:
+      properties:
+        elapsedSeconds:
+          format: int64
+          type: integer
+        overrun:
+          type: boolean
+        reworkSeconds:
+          format: int64
+          type: integer
+        waitSeconds:
+          format: int64
+          type: integer
+        workSeconds:
+          format: int64
+          type: integer
+      required:
+      - workSeconds
+      - waitSeconds
+      - reworkSeconds
+      - elapsedSeconds
+      - overrun
+      type: object
+    WorkflowTotals:
+      properties:
+        agentWorkSeconds:
+          format: int64
+          type: integer
+        estimateSeconds:
+          type:
+          - "null"
+          - integer
+        issueElapsedSeconds:
+          format: int64
+          type: integer
+        overrun:
+          type: boolean
+        parallelFactor:
+          format: double
+          type: number
+        reworkSeconds:
+          format: int64
+          type: integer
+        usage:
+          $ref: '#/components/schemas/WorkflowUsageResponse'
+        waitSeconds:
+          format: int64
+          type: integer
+      required:
+      - issueElapsedSeconds
+      - agentWorkSeconds
+      - waitSeconds
+      - reworkSeconds
+      - parallelFactor
+      - estimateSeconds
+      - overrun
+      - usage
+      type: object
+    WorkflowUsageResponse:
+      properties:
+        available:
+          type: boolean
+        cacheHitRatio:
+          format: double
+          type: number
+        cacheReadTokens:
+          format: int64
+          type: integer
+        cacheWriteTokens:
+          format: int64
+          type: integer
+        costKind:
+          enum:
+          - reported
+          - calculated
+          - none
+          type: string
+        costNanos:
+          format: int64
+          type: integer
+        outputTokens:
+          format: int64
+          type: integer
+        uncachedInputTokens:
+          format: int64
+          type: integer
+      required:
+      - available
+      - uncachedInputTokens
+      - cacheReadTokens
+      - cacheWriteTokens
+      - outputTokens
+      - cacheHitRatio
+      - costNanos
+      - costKind
       type: object
     WorkspaceBranchResponse:
       properties:

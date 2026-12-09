@@ -31,17 +31,23 @@ import (
 // APIDeps bundles every service the API layer's controllers depend on.
 type APIDeps struct {
 	// SessionForks serves the experimental fork routes. Nil refuses them.
-	SessionForks       controllers.SessionForkService
-	UsageFlush         func(context.Context)
-	Awake              controllers.AwakeService
-	Agents             controllers.AgentCatalog
-	CodexAccounts      controllers.CodexAccountService
-	AgentAccounts      controllers.AgentAccountService
-	Projects           projectsvc.Manager
-	Sessions           controllers.SessionService
-	SessionMoves       controllers.SessionMover
-	ArtifactVersions   controllers.ArtifactVersionService
-	Automations        controllers.AutomationService
+	SessionForks     controllers.SessionForkService
+	UsageFlush       func(context.Context)
+	Awake            controllers.AwakeService
+	Agents           controllers.AgentCatalog
+	CodexAccounts    controllers.CodexAccountService
+	AgentAccounts    controllers.AgentAccountService
+	Projects         projectsvc.Manager
+	Sessions         controllers.SessionService
+	SessionMoves     controllers.SessionMover
+	ArtifactVersions controllers.ArtifactVersionService
+	Automations      controllers.AutomationService
+	// Workflow serves the workflow plan routes. Nil refuses them.
+	Workflow controllers.WorkflowService
+	// ToolCalls records the commands, skills and MCP calls tool-use hooks report.
+	ToolCalls controllers.ToolCallRecorder
+	// ActivityLog serves a session's recorded tool calls and servers.
+	ActivityLog        controllers.SessionActivityLog
 	DesktopWorkspaces  controllers.DesktopWorkspaceService
 	Activity           controllers.ActivityRecorder
 	PRRefresh          controllers.PRRefresher
@@ -180,6 +186,8 @@ type API struct {
 	sessions      *controllers.SessionsController
 	sessionForks  *controllers.SessionForksController
 	automations   *controllers.AutomationsController
+	workflow      *controllers.WorkflowController
+	activityLog   *controllers.SessionActivityController
 	desktop       *controllers.DesktopWorkspaceController
 	usage         *controllers.UsageController
 	prs           *controllers.PRsController
@@ -248,6 +256,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 			DataDir:                  cfg.DataDir,
 			ArtifactFindOrigins:      slices.Sorted(maps.Keys(exactAllowedOrigins(cfg.AllowedOrigins))),
 			Usage:                    deps.UsageHooks,
+			ToolCalls:                deps.ToolCalls,
 			Attachments:              attachmentstore.New(cfg.DataDir),
 			PreviewServer:            deps.PreviewServer,
 			Capabilities:             deps.SessionCapabilities,
@@ -257,6 +266,8 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 			AgentBrowserToken:        cfg.AgentBrowserToken,
 		},
 		automations:   &controllers.AutomationsController{Svc: deps.Automations},
+		workflow:      &controllers.WorkflowController{Svc: deps.Workflow},
+		activityLog:   &controllers.SessionActivityController{Log: deps.ActivityLog},
 		desktop:       &controllers.DesktopWorkspaceController{Svc: deps.DesktopWorkspaces},
 		usage:         &controllers.UsageController{Svc: deps.UsageSummary, Log: loggerOrDefault(log), Memory: deps.SessionMemory, Steps: deps.SessionSteps, Pressure: memoryPressure(deps.SessionMemory), Report: deps.UsageReport, LimitHistory: deps.UsageLimitHistory, LimitHistorySetting: deps.UsageLimitSetting, Prices: deps.UsagePrices},
 		prs:           &controllers.PRsController{Svc: deps.PRs},
@@ -452,6 +463,8 @@ func (a *API) Register(root chi.Router) {
 			a.sessions.Register(r)
 			a.sessionForks.Register(r)
 			a.automations.Register(r)
+			a.workflow.Register(r)
+			a.activityLog.Register(r)
 			a.desktop.Register(r)
 			a.usage.Register(r)
 			a.prs.Register(r)

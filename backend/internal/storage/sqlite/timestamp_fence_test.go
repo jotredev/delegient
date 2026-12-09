@@ -126,7 +126,11 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// chat_attachment_leases_commit_* fire on inserts, or on updates OF text and
 	// delivery_content_json only, so a representation-only timestamp rewrite
 	// never fires them.
-	const reviewed = "f6cd39d54472685966d71cd2dbb16374b4ab3a5e623cfa2b4eeee3b623cb1649"
+	// workflow_* CDC triggers fire on inserts, deletes and updates of non-timestamp
+	// columns only; their timestamp conditions compare NULL-ness
+	// (started_at, finished_at, ended_at), so a representation-only rewrite of a
+	// timestamp never fires them.
+	const reviewed = "a37be09347401c716f8b0ac31b15bd403a03337688493cec10e4417898917f20"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}

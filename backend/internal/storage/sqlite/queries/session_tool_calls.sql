@@ -1,0 +1,32 @@
+-- name: UpsertSessionToolCall :exec
+INSERT INTO session_tool_calls (session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+ON CONFLICT (session_id, tool_use_id) DO UPDATE SET
+    name           = CASE WHEN excluded.name <> '' THEN excluded.name ELSE session_tool_calls.name END,
+    mcp_server     = CASE WHEN excluded.mcp_server <> '' THEN excluded.mcp_server ELSE session_tool_calls.mcp_server END,
+    summary        = CASE WHEN excluded.summary <> '' THEN excluded.summary ELSE session_tool_calls.summary END,
+    command        = CASE WHEN excluded.command <> '' THEN excluded.command ELSE session_tool_calls.command END,
+    output_excerpt = CASE WHEN excluded.output_excerpt <> '' THEN excluded.output_excerpt ELSE session_tool_calls.output_excerpt END,
+    exit_code      = COALESCE(excluded.exit_code, session_tool_calls.exit_code),
+    failed         = CASE WHEN excluded.failed <> 0 OR session_tool_calls.failed <> 0 THEN 1 ELSE 0 END,
+    started_at     = CASE WHEN excluded.started_at < session_tool_calls.started_at THEN excluded.started_at ELSE session_tool_calls.started_at END,
+    ended_at       = COALESCE(excluded.ended_at, session_tool_calls.ended_at);
+
+-- name: ListSessionToolCalls :many
+SELECT id, session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at
+FROM session_tool_calls
+WHERE session_id = sqlc.arg(session_id)
+  AND (sqlc.arg(kind) = '' OR kind = sqlc.arg(kind))
+  AND (sqlc.arg(use_before) = 0 OR started_at < sqlc.arg(before))
+ORDER BY started_at DESC, id DESC
+LIMIT sqlc.arg(row_limit);
+
+-- name: ListChatToolCallActivities :many
+SELECT a.id, a.kind, a.status, a.summary, a.detail_json, a.command_output, a.command_output_truncated, a.created_at, a.updated_at
+FROM conversation_activities a
+JOIN conversations c ON c.id = a.conversation_id
+WHERE (c.session_id = sqlc.arg(session_id) OR c.current_session_id = sqlc.arg(session_id))
+  AND a.kind IN ('command', 'mcp_tool')
+  AND (sqlc.arg(use_before) = 0 OR a.created_at < sqlc.arg(before))
+ORDER BY a.created_at DESC, a.id DESC
+LIMIT sqlc.arg(row_limit);

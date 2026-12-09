@@ -110,6 +110,15 @@ surface (`npm run sqlc`, `npm run api`).
   acknowledgement API. The desktop presents one newest-first feed; opening it
   acknowledges loaded unread items. It has clear-one/clear-all controls, not
   separate Unread/All tabs or per-item mark-read buttons.
+- Workflow plan data for the orchestrator "Flujo de trabajo" view
+  ([#32](https://github.com/jotredev/delegient/issues/32), part of
+  [#19](https://github.com/jotredev/delegient/issues/19)): durable plans, nodes,
+  dependencies and time segments; a tracker that derives node state and records
+  segments from change events; `/workflow-plans*` read and write routes; per-session
+  tool calls (commands, skills, MCP) and server history; live updates over the
+  existing event stream. Each reviewer round carries the per-rule results of
+  [#31](https://github.com/jotredev/delegient/issues/31); a run recorded before
+  rule checks existed reports `ruleChecksAvailable:false`.
 - SCM observer (`internal/observe/scm`) wired into the daemon: GitHub and GitLab providers; the GitHub path has
   lazy/non-blocking auth, per-PR polling with ETag guards and semantic diffing,
   feeding PR facts into lifecycle, which sends agent nudges for CI failures,

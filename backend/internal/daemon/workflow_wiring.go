@@ -1,0 +1,96 @@
+package daemon
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/cdc"
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+	"github.com/aoagents/agent-orchestrator/backend/internal/previewserver"
+	workflowsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/workflow"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
+)
+
+// sessionReader is the session read model the workflow facts reader needs.
+type sessionReader interface {
+	Get(ctx context.Context, id domain.SessionID) (domain.Session, error)
+}
+
+// workflowFacts feeds the workflow tracker and read model. It embeds the store
+// for the plain reads and overrides GetSession to return the derived session
+// read model (status included) with a found flag.
+type workflowFacts struct {
+	*sqlite.Store
+	sessions sessionReader
+}
+
+// GetSession returns the derived session, or found=false when it is unknown.
+func (w workflowFacts) GetSession(ctx context.Context, id domain.SessionID) (domain.Session, bool, error) {
+	sess, err := w.sessions.Get(ctx, id)
+	if err != nil {
+		var apiErr *apierr.Error
+		if errors.As(err, &apiErr) && apiErr.Kind == apierr.KindNotFound {
+			return domain.Session{}, false, nil
+		}
+		return domain.Session{}, false, err
+	}
+	return sess, true, nil
+}
+
+// serverRunRecorder keeps the preview servers' history in SQLite.
+type serverRunRecorder struct{ store *sqlite.Store }
+
+func (r serverRunRecorder) ServerStarted(ctx context.Context, run domain.ServerRun) (int64, error) {
+	return r.store.StartServerRun(ctx, run)
+}
+
+func (r serverRunRecorder) ServerStopped(ctx context.Context, id int64, at time.Time, reason string) error {
+	return r.store.StopServerRun(ctx, id, at, reason)
+}
+
+// wireServerHistory closes the runs a previous daemon left open (nothing it
+// started can still be running under this process) and records the servers this
+// one starts.
+func wireServerHistory(ctx context.Context, store *sqlite.Store, preview interface{ SetRecorder(previewserver.Recorder) }, log *slog.Logger) {
+	if n, err := store.CloseOpenServerRuns(ctx, time.Now().UTC(), "daemon_restart"); err != nil {
+		log.Warn("close stale server runs", "err", err)
+	} else if n > 0 {
+		log.Info("closed stale server runs", "count", n)
+	}
+	preview.SetRecorder(serverRunRecorder{store: store})
+}
+
+// sessionActivityLog serves a session's tool calls and servers. It embeds the
+// store for the list reads and adds the session mode lookup.
+type sessionActivityLog struct{ *sqlite.Store }
+
+// SessionMode reports a session's interface mode, or found=false when unknown.
+func (l sessionActivityLog) SessionMode(ctx context.Context, id domain.SessionID) (domain.SessionMode, bool, error) {
+	rec, found, err := l.GetSession(ctx, id)
+	if err != nil || !found {
+		return "", found, err
+	}
+	return domain.NormalizeSessionMode(rec.Mode), true, nil
+}
+
+// startWorkflow builds the workflow plan service and starts its tracker. The
+// tracker reconciles every active plan once, then follows the CDC broadcaster.
+// stop ends the tracker and must run before the store closes.
+func startWorkflow(ctx context.Context, store *sqlite.Store, sessions sessionReader, bcast *cdc.Broadcaster, log *slog.Logger) (*workflowsvc.Service, func()) {
+	facts := workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})
+	tracker := workflowsvc.NewTracker(store, facts, time.Now, log)
+	svc := workflowsvc.New(workflowsvc.Deps{
+		Store:      store,
+		Facts:      facts,
+		Usage:      store,
+		Reconciler: tracker,
+	})
+	if err := tracker.Reconcile(ctx); err != nil {
+		log.Warn("workflow tracker: initial reconcile failed", "err", err)
+	}
+	stop := tracker.Start(ctx, bcast)
+	return svc, stop
+}

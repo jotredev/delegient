@@ -927,6 +927,49 @@ flowchart LR
 
 ```
 
+### Workflow plans
+
+An orchestrator's plan for a parent issue is durable daemon state, so the
+"Flujo de trabajo" view only draws it. Tables (migration
+`20261209191815794_workflow_plan.sql`): `workflow_plans`, `workflow_nodes`
+(one per sub-issue, with the bound worker session; `ON DELETE SET NULL`, so
+deleting a session never deletes the node), `workflow_node_deps`, and
+`workflow_time_segments`. The reviewer relation is a join on
+`review.session_id = workflow_nodes.worker_session_id`, not a column.
+
+- **No stored display status.** A node's state (`waiting_deps`, `queued`,
+  `working`, `waiting_ci`, `in_review`, `fixing`, `waiting_human`,
+  `ready_to_integrate`, `integrated`, `failed`, `terminated`) is derived at read
+  time from the session, its PRs, checks and review runs
+  (`domain.DeriveNodeState`). `workflow_nodes.fingerprint` is only a change
+  detector. `workflow_time_segments` is an append-only log of observed state
+  transitions, because history cannot be re-derived; it is never read as the
+  current status.
+- **Tracker** (`internal/service/workflow`): subscribes to the CDC broadcaster,
+  re-derives the affected node and writes a segment only when the node's
+  fingerprint changed, so a streaming worker produces no writes. It binds a new
+  worker session to the node of its issue number, reconciles every active plan at
+  daemon start, and falls back to a full reconcile if its queue overflows.
+- **Time.** Work is `working` plus `fixing` (rework is the `fixing` part), waits
+  are the other live states. A `stopped` segment (agents stopped by a full quit)
+  is drawn but excluded from every total; a planned update keeps agents running
+  and counts normally. A worker is flagged when its work time reaches
+  `domain.OverrunFactor` (2x) its estimate.
+- **Live updates.** Triggers on the workflow tables append `change_log` rows of
+  type `session_updated` with payload `{"kind":"workflow_plan","planId",
+  "projectId","issueNumber"}` (the row's `session_id` is the orchestrator), the
+  same way `kind:"model_catalog"` does, so no event-type CHECK changes. The
+  frontend refetches the `["workflow-plan"]` queries on it.
+- **API** (`/api/v1`): `GET /sessions/{id}/workflow-plan`, `GET
+  /workflow-plans`, `PUT /workflow-plans`, `GET /workflow-plans/{id}`, `GET
+  /workflow-plans/{id}/time`, `GET /sessions/{id}/tool-calls`, `GET
+  /sessions/{id}/servers`.
+- **Activity records.** TUI sessions record commands, skills and MCP calls from
+  Claude Code tool-use hooks in `session_tool_calls` (command text and a capped
+  head+tail output excerpt only); chat sessions read the same shape from
+  `conversation_activities`. `session_server_runs` keeps the history of the
+  preview servers the daemon started.
+
 ---
 
 ## Status derivation

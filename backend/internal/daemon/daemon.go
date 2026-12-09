@@ -403,6 +403,7 @@ func Run(buildVersion string) (retErr error) {
 	// through the CDC change_log -- only session-state events do.
 	runtimeAdapter := runtimeselect.New(log, cfg.RunFilePath)
 	managedPreview := previewserver.New(log, cfg.DataDir)
+	wireServerHistory(ctx, store, managedPreview, log)
 	termMgr := terminal.NewManager(runtimeAdapter, cdcPipe.Broadcaster, log)
 	// Agents split the desktop window's panes through this relay; the window
 	// links to it over the terminal mux (ch "panes").
@@ -1420,8 +1421,13 @@ func Run(buildVersion string) (retErr error) {
 	// Devices are a Developer mode preview: the desktop turns them on through
 	// PUT /devices/availability, and only then do new sessions hear of them.
 	sessMgr.SetDevicesOffered(deviceSvc.Offered)
+	workflowSvc, stopWorkflow := startWorkflow(ctx, store, sessionSvc, cdcPipe.Broadcaster, log)
+	defer stopWorkflow()
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		SessionForks:       sessionForkSvc,
+		Workflow:           workflowSvc,
+		ToolCalls:          store,
+		ActivityLog:        sessionActivityLog{store},
 		Awake:              awakeSvc,
 		Projects:           projectSvc,
 		ArtifactVersions:   lcStack.ArtifactVersions,

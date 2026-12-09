@@ -1,0 +1,195 @@
+package workflow
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
+
+// FactsSource is the narrow read access the facts reader needs. The session
+// reader returns the derived read model (status included).
+type FactsSource interface {
+	GetSession(ctx context.Context, id domain.SessionID) (domain.Session, bool, error)
+	ListSessions(ctx context.Context, project domain.ProjectID) ([]domain.SessionRecord, error)
+	ListPRFactsForSession(ctx context.Context, id domain.SessionID) ([]domain.PRFacts, error)
+	ListChecks(ctx context.Context, prURL string) ([]domain.PullRequestCheck, error)
+	GetReviewBySession(ctx context.Context, id domain.SessionID) (domain.Review, bool, error)
+	ListReviewRunsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReviewRun, error)
+}
+
+// SnapshotReader is the FactsReader implementation over a FactsSource.
+type SnapshotReader struct{ src FactsSource }
+
+// NewSnapshotReader returns a FactsReader reading from src.
+func NewSnapshotReader(src FactsSource) *SnapshotReader { return &SnapshotReader{src: src} }
+
+var _ FactsReader = (*SnapshotReader)(nil)
+
+// Session implements FactsReader.
+func (r *SnapshotReader) Session(ctx context.Context, id domain.SessionID) (domain.Session, bool, error) {
+	return r.src.GetSession(ctx, id)
+}
+
+// FindWorkerByIssue implements FactsReader: the newest non-terminated worker of
+// the project whose issue id parses to issueNumber.
+func (r *SnapshotReader) FindWorkerByIssue(ctx context.Context, projectID domain.ProjectID, issueNumber int) (domain.SessionID, bool, error) {
+	recs, err := r.src.ListSessions(ctx, projectID)
+	if err != nil {
+		return "", false, err
+	}
+	var best domain.SessionRecord
+	found := false
+	for _, rec := range recs {
+		if rec.Kind != domain.KindWorker || rec.IsTerminated || rec.IsTaskPreparation {
+			continue
+		}
+		n, ok := domain.ParseIssueNumber(rec.IssueID)
+		if !ok || n != issueNumber {
+			continue
+		}
+		if !found || rec.CreatedAt.After(best.CreatedAt) {
+			best, found = rec, true
+		}
+	}
+	return best.ID, found, nil
+}
+
+// FinalPR implements FactsReader. The final PR is the plan's issue branch into
+// its default branch, opened by the orchestrator or any worker session.
+func (r *SnapshotReader) FinalPR(ctx context.Context, plan domain.WorkflowPlan) (domain.PRFacts, bool, error) {
+	if plan.OrchestratorSessionID == "" {
+		return domain.PRFacts{}, false, nil
+	}
+	prs, err := r.src.ListPRFactsForSession(ctx, plan.OrchestratorSessionID)
+	if err != nil {
+		return domain.PRFacts{}, false, err
+	}
+	for _, pr := range prs {
+		if plan.FinalPRURL != "" && pr.URL == plan.FinalPRURL {
+			return pr, true, nil
+		}
+	}
+	for _, pr := range prs {
+		if plan.FinalPRURL == "" && plan.IssueBranch != "" && pr.SourceBranch == plan.IssueBranch &&
+			(plan.DefaultBranch == "" || pr.TargetBranch == plan.DefaultBranch) {
+			return pr, true, nil
+		}
+	}
+	return domain.PRFacts{}, false, nil
+}
+
+// Snapshot implements FactsReader.
+func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode, plan domain.WorkflowPlan, workerGone bool) (Snapshot, error) {
+	snap := Snapshot{Facts: domain.NodeFacts{IssueBranch: plan.IssueBranch, HasDeps: len(node.DependsOn) > 0, WorkerGone: workerGone}}
+	deps, err := r.depsIntegrated(ctx, node, plan)
+	if err != nil {
+		return Snapshot{}, err
+	}
+	snap.Facts.DepsIntegrated = deps
+	if node.WorkerSessionID == "" {
+		return snap, nil
+	}
+	sess, found, err := r.src.GetSession(ctx, node.WorkerSessionID)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("read worker session %s: %w", node.WorkerSessionID, err)
+	}
+	if !found {
+		snap.Facts.WorkerGone = true
+		return snap, nil
+	}
+	if !sess.IsTerminated && sess.RuntimeReleased() {
+		// The agent was stopped on purpose and can resume: keep the node's
+		// derived state instead of reading the exit as a failure.
+		snap.Stopped = true
+		snap.StoppedAt = sess.Activity.LastActivityAt
+		if snap.StoppedAt.IsZero() {
+			snap.StoppedAt = sess.UpdatedAt
+		}
+		sess.Status = domain.StatusIdle
+		sess.Activity.State = domain.ActivityIdle
+	}
+	snap.Session = &sess
+	snap.Facts.Session = &sess
+	prs, err := r.src.ListPRFactsForSession(ctx, sess.ID)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("read PRs of %s: %w", sess.ID, err)
+	}
+	snap.Facts.PRs = prs
+	sub, hasSub := snap.Facts.SubPR()
+	if hasSub {
+		checks, err := r.src.ListChecks(ctx, sub.URL)
+		if err != nil {
+			return Snapshot{}, fmt.Errorf("read checks of %s: %w", sub.URL, err)
+		}
+		snap.Facts.ChecksRan = len(checks) > 0
+	}
+	review, hasReview, err := r.src.GetReviewBySession(ctx, sess.ID)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("read review of %s: %w", sess.ID, err)
+	}
+	if !hasReview {
+		return snap, nil
+	}
+	snap.Review = &review
+	all, err := r.src.ListReviewRunsBySession(ctx, sess.ID)
+	if err != nil {
+		return Snapshot{}, fmt.Errorf("read review runs of %s: %w", sess.ID, err)
+	}
+	for _, run := range all {
+		if run.ReviewID == review.ID {
+			snap.Runs = append(snap.Runs, run)
+		}
+	}
+	for _, run := range snap.Runs {
+		switch run.Status {
+		case domain.ReviewRunQueued, domain.ReviewRunLaunching, domain.ReviewRunRunning:
+			snap.Facts.ReviewRunning = true
+		}
+	}
+	for _, run := range snap.Runs {
+		if run.Verdict == domain.VerdictNone {
+			continue
+		}
+		// The newest verdict decides, but only while it still applies to the PR's
+		// current head: a newer commit makes the request stale until re-review.
+		if run.Verdict == domain.VerdictChangesRequested && (!hasSub || sub.HeadSHA == "" || run.TargetSHA == sub.HeadSHA) {
+			snap.Facts.ChangesRequested = true
+		}
+		break
+	}
+	return snap, nil
+}
+
+// depsIntegrated is true when every dependency's worker has its sub-PR merged
+// into the issue branch.
+func (r *SnapshotReader) depsIntegrated(ctx context.Context, node domain.WorkflowNode, plan domain.WorkflowPlan) (bool, error) {
+	if len(node.DependsOn) == 0 {
+		return true, nil
+	}
+	byID := make(map[domain.WorkflowNodeID]domain.WorkflowNode, len(plan.Nodes))
+	for _, n := range plan.Nodes {
+		byID[n.ID] = n
+	}
+	for _, depID := range node.DependsOn {
+		dep, ok := byID[depID]
+		if !ok || dep.WorkerSessionID == "" {
+			return false, nil
+		}
+		prs, err := r.src.ListPRFactsForSession(ctx, dep.WorkerSessionID)
+		if err != nil {
+			return false, fmt.Errorf("read PRs of dependency %s: %w", dep.WorkerSessionID, err)
+		}
+		merged := false
+		for _, pr := range prs {
+			if pr.Merged && plan.IssueBranch != "" && pr.TargetBranch == plan.IssueBranch {
+				merged = true
+				break
+			}
+		}
+		if !merged {
+			return false, nil
+		}
+	}
+	return true, nil
+}
