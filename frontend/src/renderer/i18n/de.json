@@ -3946,6 +3946,8 @@
 	"settings.project.autoReviewToggle": "Auto review PRs",
 	"settings.project.workersRequestReviewDescription": "When enabled, new workers start an Orchestrator review of their own PR once it is ready, and again after each fix. When disabled, workers ask before starting one.",
 	"settings.project.workersRequestReviewToggle": "Workers request a built-in review",
+	"settings.project.autoMergeSubPRsToggle": "Automatically merge worker PRs into the issue branch",
+	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green, the review is approved and there are no conflicts. Automatic review becomes mandatory for those PRs even if it is off for direct tasks. It never merges into the default branch.",
 	"settings.project.autoReviewDescription": "When enabled, new worker sessions will automatically review their pull requests. This can still be toggled per session after spawn.",
 	"artifacts.title": "Artifacts",
 	"artifacts.openInSession": "In Sitzung öffnen",
