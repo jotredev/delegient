@@ -282,6 +282,8 @@ const EXPECTED_API_ERROR_CODES = new Set([
 	"HOST_IDENTITY_UNVERIFIED",
 	"CODEX_ACCOUNT_MANAGEMENT_UNAVAILABLE",
 	"SHELL_TERMINAL_NOT_FOUND",
+	// Every orchestrator is probed for a workflow plan; "none yet" is the normal answer.
+	"WORKFLOW_PLAN_NOT_FOUND",
 ]);
 
 // Conversation probes that 409 while the chat controller is not ready.
