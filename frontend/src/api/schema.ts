@@ -9037,6 +9037,7 @@ export interface components {
             attribution?: components["schemas"]["AttributionConfig"];
             autoInjectCI?: null | boolean;
             autoInjectReview?: null | boolean;
+            autoMergeSubPrs?: null | boolean;
             autoReview?: boolean;
             canonicalRepoURL?: string;
             containerReap?: components["schemas"]["ContainerReapConfig"];

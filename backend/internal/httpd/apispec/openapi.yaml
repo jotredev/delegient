@@ -25880,6 +25880,10 @@ components:
           type:
           - "null"
           - boolean
+        autoMergeSubPrs:
+          type:
+          - "null"
+          - boolean
         autoReview:
           type: boolean
         canonicalRepoURL:
