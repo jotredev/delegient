@@ -23,6 +23,7 @@ import { IssueNode } from "./IssueNode";
 import { ReviewerNode } from "./ReviewerNode";
 import { SyncNode } from "./SyncNode";
 import { WorkerNode } from "./WorkerNode";
+import { WorkflowControls } from "./WorkflowControls";
 import { WorkflowEdge, type FlowEdge } from "./WorkflowEdge";
 import { WorkflowMapContext, type FlowNode, type WorkflowMapContextValue, type WorkflowSelection } from "./WorkflowMapContext";
 import "./workflow-map.css";
@@ -214,6 +215,7 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 					proOptions={{ hideAttribution: true }}
 				>
 					<Background variant={BackgroundVariant.Dots} gap={20} size={1.2} />
+					<WorkflowControls orientation={orientation} />
 				</ReactFlow>
 			</div>
 		</WorkflowMapContext.Provider>

@@ -122,7 +122,7 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 				{top || action ? (
 					<div className="flex items-center gap-2">
 						{top}
-						{action ? <span className="pointer-events-auto relative z-10 ml-auto">{action}</span> : null}
+						{action ? <span className="pointer-events-auto relative z-10">{action}</span> : null}
 					</div>
 				) : null}
 				{body ? <div className="flex flex-col gap-1">{body}</div> : null}

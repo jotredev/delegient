@@ -2,21 +2,29 @@ import type { NodeProps } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
-import { planStatusView } from "../../lib/workflow-presentation";
-import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
 import { resolveAgentLine } from "../../lib/workflow-agent";
+import { planStatusView } from "../../lib/workflow-presentation";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
+import { WorkflowIssueMenu } from "./WorkflowIssueMenu";
+import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
 import { BranchRow, CardTitle, handlesFor, WorkflowNodeShell } from "./WorkflowNodeShell";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
-	const { orientation, now, agentDefaults, orchestratorAgent } = useWorkflowMap();
+	const { orientation, now, agentDefaults, orchestratorAgent, goToChat, select } = useWorkflowMap();
 	if (data.kind !== "issue") return null;
 	const { plan } = data;
 	const view = planStatusView(plan.status);
 	return (
 		<WorkflowNodeShell
+			action={
+				<WorkflowIssueMenu
+					issueUrl={plan.issue.url}
+					onGoToChat={goToChat}
+					onViewRequest={() => select({ nodeId: id, section: "request" })}
+				/>
+			}
 			body={
 				<>
 					<CardTitle number={plan.issue.number}>{plan.issue.title}</CardTitle>
@@ -41,9 +49,9 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 			top={
 				<>
 					<WorkflowStatusPill label={t(view.labelKey)} view={view} />
-					{plan.startedAt ? (
-						<span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">{formatTimeCompact(plan.startedAt, { now })}</span>
-					) : null}
+					<span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+						{plan.startedAt ? formatTimeCompact(plan.startedAt, { now }) : null}
+					</span>
 				</>
 			}
 		/>
