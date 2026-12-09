@@ -26020,6 +26020,10 @@ components:
           type:
           - "null"
           - boolean
+        autoMergeSubPrs:
+          type:
+          - "null"
+          - boolean
         autoReview:
           type: boolean
         canonicalRepoURL:
@@ -26791,6 +26795,34 @@ components:
         turnId:
           type: string
       type: object
+    ReviewRuleCheck:
+      properties:
+        id:
+          type: string
+        kind:
+          enum:
+          - project
+          - builtin
+          type: string
+        source:
+          type: string
+        sourceLine:
+          type: integer
+        status:
+          enum:
+          - pending
+          - passed
+          - failed
+          type: string
+        text:
+          type: string
+      required:
+      - id
+      - kind
+      - source
+      - text
+      - status
+      type: object
     ReviewRun:
       properties:
         autoInjectReview:
@@ -26854,6 +26886,10 @@ components:
           type: string
         reviewId:
           type: string
+        ruleChecks:
+          items:
+            $ref: '#/components/schemas/ReviewRuleCheck'
+          type: array
         sessionId:
           type: string
         startedAt:
@@ -26913,6 +26949,7 @@ components:
       - githubReviewId
       - createdAt
       - autoInjectReview
+      - ruleChecks
       type: object
     ReviewRunResponse:
       properties:
@@ -29639,6 +29676,12 @@ components:
           items:
             $ref: '#/components/schemas/SubmitReviewItem'
           type: array
+        ruleChecks:
+          description: Passed or failed for every project rule listed in the review
+            task. A failed rule turns an approval into changes_requested.
+          items:
+            $ref: '#/components/schemas/SubmitRuleCheck'
+          type: array
         runId:
           description: Review run id being completed.
           type: string
@@ -29654,6 +29697,12 @@ components:
         githubReviewId:
           description: Id of the GitHub PR review the reviewer posted, if any.
           type: string
+        ruleChecks:
+          description: Passed or failed for every project rule listed in the review
+            task. A failed rule turns an approval into changes_requested.
+          items:
+            $ref: '#/components/schemas/SubmitRuleCheck'
+          type: array
         runId:
           description: Review run id being completed.
           type: string
@@ -29663,6 +29712,18 @@ components:
       required:
       - runId
       - verdict
+      type: object
+    SubmitRuleCheck:
+      properties:
+        ruleId:
+          description: Id of a project rule listed in the review task.
+          type: string
+        status:
+          description: passed or failed.
+          type: string
+      required:
+      - ruleId
+      - status
       type: object
     SwitchSessionAgentAccountRequest:
       properties:

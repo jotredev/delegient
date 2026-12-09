@@ -94,16 +94,9 @@ func (g *prGuard) ProjectForPR(ctx context.Context, prURL string) (prsvc.SubPRPr
 	return prsvc.SubPRProject{
 		ProjectID:     project.ID,
 		DefaultBranch: branch,
-		AutoMerge:     autoMergeSubPRs(project.Config),
+		AutoMerge:     project.Config.AutoMergeSubPRsEnabled(),
 		HasRepo:       strings.TrimSpace(tracked.Repo) != "",
 	}, nil
-}
-
-// autoMergeSubPRs is the single place that maps the project setting for
-// automatic sub-PR integration. The setting itself belongs to #30; until it
-// lands, every project allows it, which is #30's default.
-func autoMergeSubPRs(_ domain.ProjectConfig) bool {
-	return true
 }
 
 // ApprovedAtHead reports whether AO's reviewers approved the PR's current head.

@@ -22,6 +22,7 @@ import (
 	kiroagent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/kiro"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	"github.com/aoagents/agent-orchestrator/backend/internal/review/projectrules"
 )
 
 // ErrInvalid and ErrNotFound let the transport layer map failures to 422/404.
@@ -101,8 +102,18 @@ type Projects interface {
 	GetProject(ctx stdctx.Context, id string) (domain.ProjectRecord, bool, error)
 }
 
+// RuleLoader reads the project rules that apply to a PR from the worker's
+// workspace at the PR's base commit. headRef lets it tell which files the PR
+// changes, so rules for interface files apply only to interface changes.
+type RuleLoader interface {
+	Load(ctx stdctx.Context, workspacePath, baseRef, headRef string) ([]domain.ReviewRuleCheck, error)
+}
+
 // Deps wires the engine.
 type Deps struct {
+	// Rules loads project rules per review run. Nil leaves only the built-in
+	// rules.
+	Rules RuleLoader
 	// HarnessUse, when set, is held across each reviewer launch.
 	HarnessUse HarnessUseGate
 	Store      Store
@@ -134,6 +145,7 @@ type Engine struct {
 	prs        PRs
 	projects   Projects
 	launcher   Launcher
+	rules      RuleLoader
 	clock      func() time.Time
 	newID      func() string
 
@@ -167,6 +179,7 @@ func New(d Deps) *Engine {
 		prs:          d.PRs,
 		projects:     d.Projects,
 		launcher:     d.Launcher,
+		rules:        d.Rules,
 		clock:        clock,
 		newID:        newID,
 		triggerLocks: make(map[domain.SessionID]*sync.Mutex),
@@ -607,6 +620,10 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		if batchID == "" {
 			batchID = e.newID()
 		}
+		ruleChecks, err := e.loadRuleChecks(ctx, worker, reviewState.PRURL)
+		if err != nil {
+			return TriggerResult{}, err
+		}
 		run := domain.ReviewRun{
 			ID:                 e.newID(),
 			ReviewID:           reviewRow.ID,
@@ -624,6 +641,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 			// trigger-time value also makes a running pass truthful in the API.
 			AutoInjectReview: worker.AutoInjectReview,
 			ReviewerModel:    runModel,
+			RuleChecks:       ruleChecks,
 		}
 		if err := e.store.InsertReviewRun(ctx, run); err != nil {
 			if errors.Is(err, domain.ErrDuplicateReviewRun) {
@@ -1572,9 +1590,43 @@ func reviewLaunchSpec(
 		PreviousRuns:    nil,
 		PRURL:           run.PRURL,
 		TargetSHA:       run.TargetSHA,
+		Rules:           run.RuleChecks,
 		ReviewQueue:     queue,
 		ReviewIndex:     index,
 	}
+}
+
+// loadRuleChecks returns the pending rule checks for a new run: the project
+// rules read at the PR's base commit (so a worker cannot weaken them in its own
+// branch) followed by the built-in rules. A failure aborts the trigger rather
+// than silently reviewing without rules.
+func (e *Engine) loadRuleChecks(ctx stdctx.Context, worker domain.SessionRecord, prURL string) ([]domain.ReviewRuleCheck, error) {
+	if e.rules == nil {
+		return projectrules.Builtin(), nil
+	}
+	prs, err := e.prs.ListPRsBySession(ctx, worker.ID)
+	if err != nil {
+		return nil, fmt.Errorf("load project rules for %s: %w", prURL, err)
+	}
+	var pr domain.PullRequest
+	for _, candidate := range prs {
+		if candidate.URL == prURL {
+			pr = candidate
+			break
+		}
+	}
+	baseRef := strings.TrimSpace(pr.BaseSHA)
+	if baseRef == "" && strings.TrimSpace(pr.TargetBranch) != "" {
+		baseRef = "origin/" + strings.TrimSpace(pr.TargetBranch)
+	}
+	if baseRef == "" {
+		return nil, fmt.Errorf("load project rules for %s: the pull request has no base commit or target branch", prURL)
+	}
+	rules, err := e.rules.Load(ctx, worker.Metadata.WorkspacePath, baseRef, pr.HeadSHA)
+	if err != nil {
+		return nil, fmt.Errorf("load project rules for %s: %w", prURL, err)
+	}
+	return rules, nil
 }
 
 func reviewQueue(runs []domain.ReviewRun) []ports.ReviewTask {
@@ -1584,6 +1636,7 @@ func reviewQueue(runs []domain.ReviewRun) []ports.ReviewTask {
 			RunID:     run.ID,
 			PRURL:     run.PRURL,
 			TargetSHA: run.TargetSHA,
+			Rules:     run.RuleChecks,
 		})
 	}
 	return queue

@@ -130,3 +130,21 @@ func TestPRGuardApprovedAtHead(t *testing.T) {
 		})
 	}
 }
+
+func TestPRGuardProjectForPRMapsTheAutoMergeSetting(t *testing.T) {
+	off, on := false, true
+	for name, tc := range map[string]struct {
+		setting *bool
+		want    bool
+	}{"unset defaults on": {nil, true}, "on": {&on, true}, "off": {&off, false}} {
+		t.Run(name, func(t *testing.T) {
+			store := newGuardStore()
+			store.project.Config.DefaultBranch = "main"
+			store.project.Config.AutoMergeSubPRs = tc.setting
+			got, err := newPRGuard(store, &fakeInspector{}).ProjectForPR(context.Background(), store.pr.URL)
+			if err != nil || got.AutoMerge != tc.want {
+				t.Fatalf("AutoMerge = %v, err = %v, want %v", got.AutoMerge, err, tc.want)
+			}
+		})
+	}
+}

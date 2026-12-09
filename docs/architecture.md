@@ -303,6 +303,22 @@ unconfirmed attempt are carried into the retry, and still killed if a new
 launch takes over the reviewer. Suspend gaps
 are kept for a pending stop's grace as they are for active runs.
 
+Each review run also carries the project rules it is checked against. When a
+run is created the engine reads `AGENTS.md` and `CLAUDE.md` (always) and
+`DESIGN.md` (only when the PR changes `frontend/src/renderer/**`,
+`frontend/src/styles/**` or `packages/product-ui/**`) from the PR's base
+commit with `git show`, so a worker cannot weaken a rule in its own branch,
+and appends the built-in `delegient:tests` rule ("the worker delivered the tests
+for its part"). Each rule is stored as a `pending` row in `review_rule_check`
+and listed with its id in the reviewer prompt. A rule file that is absent is
+skipped; any other read failure aborts the trigger instead of reviewing without
+rules. `delegient review submit` takes one `--rule <id>=<passed|failed>` per
+rule, and the daemon rejects a submission that omits one. A failed rule records
+the verdict as `changes_requested` (never `approved`) and lists the failed rules
+in the stored body. The per-rule result is exposed as `ruleChecks` on every
+review run in `GET /sessions/{id}/reviews`; runs created before rule checks
+existed return an empty list and are submitted without rule enforcement.
+
 ### 4. Change data capture
 
 All durable changes flow through a CDC pipeline:

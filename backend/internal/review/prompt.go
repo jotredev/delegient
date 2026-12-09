@@ -21,7 +21,8 @@ func reviewTexts(spec LaunchSpec) (prompt, systemPrompt string) {
 	systemPrompt = reviewSystemPrompt()
 
 	queueText := reviewQueueText(spec)
-	post, record, rules := reviewSubmitExamples(spec)
+	rulesText := reviewRulesText(spec)
+	post, record, rules := reviewSubmitExamples(spec, rulesText != "")
 	prompt = fmt.Sprintf(`Review the requested implementation pull request(s) owned by worker session %[1]s.
 %[2]s
 
@@ -54,16 +55,58 @@ Do these steps in order for each PR:
    - If step 1 produced no review id, leave out `+"`--review-id <id-from-step-1>`"+` entirely; still record the result so the run is not lost.
 
 %[5]s
-
+%[6]s
 If step 2 reports that the run was superseded, skip it without retrying and continue with the next queued PR.
 Do not retry a failing submit command more than twice. If step 1 still fails, go on to step 2 without --review-id. If step 2 still fails, stop and report the command's error output in your final message instead of trying again.`,
-		spec.WorkerID, queueText, post, record, rules)
+		spec.WorkerID, queueText, post, record, rules, rulesText)
 	return prompt, systemPrompt
 }
 
-func reviewSubmitExamples(spec LaunchSpec) (post, record, rules string) {
+// reviewRulesText lists the project rules each queued run must check and how to
+// report them. It returns "" when no run carries rules (legacy runs), which
+// keeps the prompt and the submit example unchanged.
+func reviewRulesText(spec LaunchSpec) string {
+	type runRules struct {
+		runID string
+		rules []domain.ReviewRuleCheck
+	}
+	var groups []runRules
+	if len(spec.ReviewQueue) > 1 {
+		for _, task := range spec.ReviewQueue {
+			groups = append(groups, runRules{task.RunID, task.Rules})
+		}
+	} else {
+		groups = append(groups, runRules{spec.RunID, spec.Rules})
+	}
+	var b strings.Builder
+	hasRules := false
+	for _, g := range groups {
+		if len(g.rules) == 0 {
+			continue
+		}
+		hasRules = true
+		fmt.Fprintf(&b, "\nProject rules to verify (run %s):\n", g.runID)
+		for _, r := range g.rules {
+			fmt.Fprintf(&b, "- [%s] (%s) %s\n", r.ID, r.Source, r.Text)
+		}
+	}
+	if !hasRules {
+		return ""
+	}
+	b.WriteString(`
+Check every rule above, one by one, against the changed code at the queued commit, using the rules listed for that run. Mark a rule passed when the change complies or does not touch what it governs. Mark a rule failed when the change violates it. If any rule fails, your verdict must be changes_requested even if everything else is fine. For delegient:tests, fail the rule when behavior changed without tests in this PR.
+Pass --rule once for every rule id listed; a submission that omits any rule is rejected. Quote ids in single quotes, for example --rule 'AGENTS.md:57=passed'.
+`)
+	return b.String()
+}
+
+func reviewSubmitExamples(spec LaunchSpec, withRules bool) (post, record, rules string) {
 	const gh = "gh api --method POST repos/{owner}/{repo}/pulls/{number}/reviews --input - --jq '.id'"
-	ao := fmt.Sprintf("delegient review submit --session %s --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> --body -", spec.WorkerID)
+	ruleFlags := ""
+	if withRules {
+		ruleFlags = "--rule <rule-id>=<passed|failed> ... "
+	}
+	ao := fmt.Sprintf("delegient review submit --session %s --run <run-id> --verdict <approved|changes_requested> --review-id <id-from-step-1> %s--body -", spec.WorkerID, ruleFlags)
 	const payload = `{"event":"COMMENT","commit_id":"<head-commit-from-queue>","body":"<summary>","comments":[{"path":"<file>","line":<n>,"side":"RIGHT","body":"<finding>"}]}`
 	switch spec.Harness {
 	case domain.ReviewerClaudeCode:
@@ -100,7 +143,7 @@ Read the changed code in context. Trace affected callers, callees, error paths, 
 Before posting each candidate, verify all of these:
 - The change causes the issue. Identify the changed line and the affected execution path.
 - A concrete input or condition reaches it. Name that trigger rather than inventing unsupported assumptions about callers or deployment.
-- The consequence matters to correctness, security, reliability, or performance. Missing tests, style preferences, speculative hardening, conventions, and mechanical checks already enforced by CI alone are not required changes.
+- The consequence matters to correctness, security, reliability, or performance. Style preferences, speculative hardening, conventions, and mechanical checks already enforced by CI alone are not required changes. Missing tests count only through the delegient:tests project rule, and a failed project rule is always a required change: post it as an inline comment on the most relevant changed line (or in the summary for the tests rule, which has no single line).
 - Existing guards, callers, tests, or documented behavior do not already make the code safe. Look for a counterexample to your claim and discard candidates that the evidence contradicts.
 
 Merge candidates with the same root cause into one finding per review. Recheck available earlier findings against the current task's target; conversation history is not proof. Include confirmed unresolved defects in this review so the worker receives them, and discard findings the target commit fixed or the evidence disproves. Do not limit a new review to the latest commit if the full PR introduces another defect.
