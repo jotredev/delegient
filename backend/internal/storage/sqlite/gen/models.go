@@ -1178,6 +1178,56 @@ type UsageTierRepair struct {
 	UsageSourceID int64
 }
 
+type WorkflowNode struct {
+	ID              string
+	PlanID          string
+	Kind            string
+	Position        int64
+	SubIssueNumber  int64
+	SubIssueURL     string
+	SubIssueTitle   string
+	Branch          string
+	WorkerSessionID sql.NullString
+	EstimateSeconds sql.NullInt64
+	Fingerprint     string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type WorkflowNodeDep struct {
+	NodeID          string
+	DependsOnNodeID string
+}
+
+type WorkflowPlan struct {
+	ID                    string
+	ProjectID             string
+	OrchestratorSessionID sql.NullString
+	IssueNumber           int64
+	IssueURL              string
+	IssueTitle            string
+	IssueBranch           string
+	DefaultBranch         string
+	FinalPRURL            string
+	Status                string
+	EstimateSeconds       sql.NullInt64
+	StartedAt             sql.NullTime
+	FinishedAt            sql.NullTime
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+type WorkflowTimeSegment struct {
+	ID          int64
+	PlanID      string
+	NodeID      string
+	SubjectKind string
+	SubjectID   string
+	State       string
+	StartedAt   time.Time
+	EndedAt     sql.NullTime
+}
+
 type WorkspaceRepo struct {
 	ProjectID     domain.ProjectID
 	Name          string
