@@ -413,6 +413,34 @@ func (q *Queries) GetReviewRunBySessionPRSHAAndHarness(ctx context.Context, arg 
 	return i, err
 }
 
+const insertReviewRuleCheck = `-- name: InsertReviewRuleCheck :exec
+INSERT INTO review_rule_check (run_id, position, rule_id, kind, source, source_line, text, status)
+VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')
+`
+
+type InsertReviewRuleCheckParams struct {
+	RunID      string
+	Position   int64
+	RuleID     string
+	Kind       string
+	Source     string
+	SourceLine int64
+	Text       string
+}
+
+func (q *Queries) InsertReviewRuleCheck(ctx context.Context, arg InsertReviewRuleCheckParams) error {
+	_, err := q.db.ExecContext(ctx, insertReviewRuleCheck,
+		arg.RunID,
+		arg.Position,
+		arg.RuleID,
+		arg.Kind,
+		arg.Source,
+		arg.SourceLine,
+		arg.Text,
+	)
+	return err
+}
+
 const insertReviewRun = `-- name: InsertReviewRun :exec
 INSERT INTO review_run (id, review_id, session_id, batch_id, harness, trigger_source, pr_url, target_sha, status, verdict, body, github_review_id, created_at, auto_inject_review, reviewer_model, requester_session_id)
 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -950,6 +978,83 @@ func (q *Queries) ListRecoverableChatReviews(ctx context.Context) ([]ListRecover
 			&i.IsArchived,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReviewRuleChecksByRun = `-- name: ListReviewRuleChecksByRun :many
+SELECT run_id, position, rule_id, kind, source, source_line, text, status
+FROM review_rule_check WHERE run_id = ? ORDER BY position ASC
+`
+
+func (q *Queries) ListReviewRuleChecksByRun(ctx context.Context, runID string) ([]ReviewRuleCheck, error) {
+	rows, err := q.db.QueryContext(ctx, listReviewRuleChecksByRun, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReviewRuleCheck{}
+	for rows.Next() {
+		var i ReviewRuleCheck
+		if err := rows.Scan(
+			&i.RunID,
+			&i.Position,
+			&i.RuleID,
+			&i.Kind,
+			&i.Source,
+			&i.SourceLine,
+			&i.Text,
+			&i.Status,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReviewRuleChecksBySession = `-- name: ListReviewRuleChecksBySession :many
+SELECT c.run_id, c.position, c.rule_id, c.kind, c.source, c.source_line, c.text, c.status
+FROM review_rule_check c
+JOIN review_run r ON r.id = c.run_id
+WHERE r.session_id = ?
+ORDER BY c.run_id ASC, c.position ASC
+`
+
+func (q *Queries) ListReviewRuleChecksBySession(ctx context.Context, sessionID domain.SessionID) ([]ReviewRuleCheck, error) {
+	rows, err := q.db.QueryContext(ctx, listReviewRuleChecksBySession, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ReviewRuleCheck{}
+	for rows.Next() {
+		var i ReviewRuleCheck
+		if err := rows.Scan(
+			&i.RunID,
+			&i.Position,
+			&i.RuleID,
+			&i.Kind,
+			&i.Source,
+			&i.SourceLine,
+			&i.Text,
+			&i.Status,
 		); err != nil {
 			return nil, err
 		}
@@ -1652,6 +1757,27 @@ type UpdateReviewAgentSessionIDParams struct {
 
 func (q *Queries) UpdateReviewAgentSessionID(ctx context.Context, arg UpdateReviewAgentSessionIDParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, updateReviewAgentSessionID, arg.AgentSessionID, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const updateReviewRuleCheckStatus = `-- name: UpdateReviewRuleCheckStatus :execrows
+UPDATE review_rule_check SET status = ?1
+WHERE run_id = ?2 AND rule_id = ?3
+  AND EXISTS (SELECT 1 FROM review_run WHERE id = ?2 AND status IN ('launching', 'running'))
+`
+
+type UpdateReviewRuleCheckStatusParams struct {
+	Status string
+	RunID  string
+	RuleID string
+}
+
+// Settles one rule, but only while the run can still be answered.
+func (q *Queries) UpdateReviewRuleCheckStatus(ctx context.Context, arg UpdateReviewRuleCheckStatusParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, updateReviewRuleCheckStatus, arg.Status, arg.RunID, arg.RuleID)
 	if err != nil {
 		return 0, err
 	}

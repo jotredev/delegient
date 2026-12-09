@@ -105,9 +105,12 @@ type LaunchSpec struct {
 	PreviousRuns           []domain.ReviewRun
 	PRURL                  string
 	TargetSHA              string
-	ReviewQueue            []ports.ReviewTask
-	ReviewIndex            int
-	InterfaceMode          domain.ReviewerInterfaceMode
+	// Rules are the project rules the reviewer checks for this run; queued
+	// runs carry theirs on ReviewQueue.
+	Rules         []domain.ReviewRuleCheck
+	ReviewQueue   []ports.ReviewTask
+	ReviewIndex   int
+	InterfaceMode domain.ReviewerInterfaceMode
 	// DeferInitialMessage starts the reviewer without dispatching its review
 	// prompt. The engine uses this while replacing a live reviewer so the old
 	// process can be stopped before the replacement receives executable work.

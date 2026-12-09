@@ -130,6 +130,9 @@ type Store interface {
 	GetSession(ctx context.Context, id domain.SessionID) (domain.SessionRecord, bool, error)
 	SetSessionAutoInjectReview(ctx context.Context, id domain.SessionID, autoInject bool, updatedAt time.Time) (bool, error)
 	TransitionReviewRun(ctx context.Context, id string, from []domain.ReviewRunStatus, to domain.ReviewRunStatus, patch domain.ReviewRunPatch) (bool, error)
+	// RecordReviewRuleResults settles the run's project rules; it writes only
+	// while the run is launching or running.
+	RecordReviewRuleResults(ctx context.Context, runID string, results []domain.ReviewRuleResult) (bool, error)
 	ListPRsBySession(ctx context.Context, id domain.SessionID) ([]domain.PullRequest, error)
 	ListPRReviews(ctx context.Context, prURL string) ([]domain.PullRequestReview, error)
 	ListPRComments(ctx context.Context, prURL string) ([]domain.PullRequestComment, error)
@@ -874,6 +877,9 @@ type SubmittedReview struct {
 	Verdict        domain.ReviewVerdict
 	Body           string
 	GithubReviewID string
+	// RuleResults reports passed or failed for every project rule handed to the
+	// run. Runs created before rule checks existed ignore it.
+	RuleResults []domain.ReviewRuleResult
 }
 
 // Submit records a reviewer's result for a specific worker review pass.
@@ -943,9 +949,6 @@ func (s *Service) submitOne(ctx context.Context, workerID domain.SessionID, revi
 	if !verdict.Valid() {
 		return domain.ReviewRun{}, fmt.Errorf("%w: verdict must be %q or %q", ErrInvalid, domain.VerdictApproved, domain.VerdictChangesRequested)
 	}
-	if verdict == domain.VerdictChangesRequested && body == "" {
-		return domain.ReviewRun{}, fmt.Errorf("%w: a changes_requested review requires a body", ErrInvalid)
-	}
 	run, ok, err := s.store.GetReviewRun(ctx, runID)
 	if err != nil {
 		return domain.ReviewRun{}, err
@@ -955,6 +958,15 @@ func (s *Service) submitOne(ctx context.Context, workerID domain.SessionID, revi
 	}
 	if run.SessionID != workerID {
 		return domain.ReviewRun{}, fmt.Errorf("%w: review run %q does not belong to worker %q", ErrInvalid, runID, workerID)
+	}
+	// A failed project rule never approves: the effective verdict and body are
+	// what gets recorded, and what a resubmission is compared against.
+	verdict, body, err = effectiveVerdict(run, review.RuleResults, verdict, body)
+	if err != nil {
+		return domain.ReviewRun{}, err
+	}
+	if verdict == domain.VerdictChangesRequested && body == "" {
+		return domain.ReviewRun{}, fmt.Errorf("%w: a changes_requested review requires a body", ErrInvalid)
 	}
 
 	switch run.Status {
@@ -967,6 +979,19 @@ func (s *Service) submitOne(ctx context.Context, workerID domain.SessionID, revi
 		}
 		if !found {
 			return domain.ReviewRun{}, fmt.Errorf("%w: worker session %q", ErrNotFound, workerID)
+		}
+		if len(run.RuleChecks) > 0 {
+			recorded, err := s.store.RecordReviewRuleResults(ctx, run.ID, review.RuleResults)
+			if errors.Is(err, domain.ErrInvalidReviewRule) {
+				return domain.ReviewRun{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+			}
+			if err != nil {
+				return domain.ReviewRun{}, err
+			}
+			if !recorded {
+				return domain.ReviewRun{}, fmt.Errorf("%w: review run %q is not running", errRunSuperseded, runID)
+			}
+			run.RuleChecks = settledRuleChecks(run.RuleChecks, review.RuleResults)
 		}
 		now := s.clock()
 		patch := domain.ReviewRunPatch{
@@ -1014,6 +1039,9 @@ func (s *Service) submitOne(ctx context.Context, workerID domain.SessionID, revi
 			// Whether the session policy will let this result reach the worker at
 			// all, recorded at the moment it is snapshotted onto the run.
 			"auto_inject": session.AutoInjectReview,
+			// How many project rules the reviewer failed, which is also why an
+			// approval can be recorded as changes_requested.
+			"rules_failed": len(run.FailedRules()),
 		})
 	case domain.ReviewRunCompleted:
 		if run.Verdict != verdict {
@@ -1072,4 +1100,107 @@ func (s *Service) List(ctx context.Context, workerID domain.SessionID) (reviewco
 // ArchiveReviewer retires the reviewer surface while preserving its history.
 func (s *Service) ArchiveReviewer(ctx context.Context, workerID domain.SessionID) error {
 	return s.engine.ArchiveReviewer(ctx, workerID)
+}
+
+// maxRuleIDsInError caps how many rule ids an invalid-submission error lists.
+const maxRuleIDsInError = 10
+
+// effectiveVerdict applies the project rules to a reviewer's submission. Runs
+// without rule checks (created before they existed) pass through unchanged.
+// Otherwise every rule must be reported exactly once with a reportable status,
+// and any failed rule turns the verdict into changes_requested with the failed
+// rules listed after the reviewer's body.
+func effectiveVerdict(run domain.ReviewRun, results []domain.ReviewRuleResult, verdict domain.ReviewVerdict, body string) (domain.ReviewVerdict, string, error) {
+	if len(run.RuleChecks) == 0 {
+		return verdict, body, nil
+	}
+	known := make(map[string]bool, len(run.RuleChecks))
+	for _, c := range run.RuleChecks {
+		known[c.ID] = true
+	}
+	reported := make(map[string]domain.ReviewRuleStatus, len(results))
+	var unknown, duplicate, badStatus []string
+	for _, r := range results {
+		switch {
+		case !known[r.RuleID]:
+			unknown = append(unknown, r.RuleID)
+		case !r.Status.Valid():
+			badStatus = append(badStatus, r.RuleID)
+		default:
+			if _, dup := reported[r.RuleID]; dup {
+				duplicate = append(duplicate, r.RuleID)
+			}
+			reported[r.RuleID] = r.Status
+		}
+	}
+	var missing []string
+	for _, c := range run.RuleChecks {
+		if _, ok := reported[c.ID]; !ok && !contains(badStatus, c.ID) {
+			missing = append(missing, c.ID)
+		}
+	}
+	for _, problem := range []struct {
+		what string
+		ids  []string
+	}{
+		{"missing rule results for", missing},
+		{"unknown rule ids", unknown},
+		{"duplicate rule results for", duplicate},
+		{"rule status must be passed or failed for", badStatus},
+	} {
+		if len(problem.ids) > 0 {
+			return "", "", fmt.Errorf("%w: %s %s", ErrInvalid, problem.what, listIDs(problem.ids))
+		}
+	}
+
+	var failed []domain.ReviewRuleCheck
+	for _, c := range run.RuleChecks {
+		if reported[c.ID] == domain.ReviewRuleStatusFailed {
+			failed = append(failed, c)
+		}
+	}
+	if len(failed) == 0 {
+		return verdict, body, nil
+	}
+	var b strings.Builder
+	b.WriteString(body)
+	if body != "" {
+		b.WriteString("\n\n")
+	}
+	b.WriteString("## Project rules not met\n")
+	for _, c := range failed {
+		fmt.Fprintf(&b, "- [%s] (%s) %s\n", c.ID, c.Source, c.Text)
+	}
+	return domain.VerdictChangesRequested, strings.TrimRight(b.String(), "\n"), nil
+}
+
+func contains(ids []string, id string) bool {
+	for _, v := range ids {
+		if v == id {
+			return true
+		}
+	}
+	return false
+}
+
+func listIDs(ids []string) string {
+	if len(ids) > maxRuleIDsInError {
+		return strings.Join(ids[:maxRuleIDsInError], ", ") + fmt.Sprintf(" and %d more", len(ids)-maxRuleIDsInError)
+	}
+	return strings.Join(ids, ", ")
+}
+
+// settledRuleChecks returns checks with the reported statuses applied.
+func settledRuleChecks(checks []domain.ReviewRuleCheck, results []domain.ReviewRuleResult) []domain.ReviewRuleCheck {
+	status := make(map[string]domain.ReviewRuleStatus, len(results))
+	for _, r := range results {
+		status[r.RuleID] = r.Status
+	}
+	out := append([]domain.ReviewRuleCheck(nil), checks...)
+	for i := range out {
+		if st, ok := status[out[i].ID]; ok {
+			out[i].Status = st
+		}
+	}
+	return out
 }
