@@ -166,38 +166,57 @@ describe("agent footer", () => {
 		orchestrator: { agent: "claude-code", model: "claude-opus-5-5", effort: "high" },
 	};
 	const footer = (container: HTMLElement) => container.querySelector("[data-workflow-footer]") as HTMLElement;
+	const agentLine = (container: HTMLElement) => container.querySelector("[data-workflow-footer-agent]") as HTMLElement;
+	const modelLine = (container: HTMLElement) => container.querySelector("[data-workflow-footer-model]") as HTMLElement | null;
 
 	it("worker shows role, agent, model and reasoning from what the node reports", () => {
 		const plan = mid();
 		const nodes = plan.nodes.map((n) => (n.subIssue.number === 42 ? { ...n, agent: "codex", model: "gpt-5.6-sol", effort: "high" } : n));
 		const { container } = renderNode(WorkerNode, { ...plan, nodes }, mapId.worker("node-42"));
-		expect(footer(container)).toHaveTextContent("Worker · Codex · gpt-5.6-sol · high reasoning");
+		expect(agentLine(container)).toHaveTextContent(/^Worker · Codex$/);
+		expect(modelLine(container)).toHaveTextContent("gpt-5.6-sol · high reasoning");
 	});
 
 	it("an unstarted worker falls back to the project's configured agent, model and reasoning", () => {
 		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"), { agentDefaults: defaults });
-		expect(footer(container)).toHaveTextContent("Worker · Claude Code · claude-sonnet-5-5 · medium reasoning");
-		expect(container.querySelector("[data-workflow-footer] .font-mono")).toHaveTextContent("claude-sonnet-5-5");
+		expect(agentLine(container)).toHaveTextContent(/^Worker · Claude Code$/);
+		expect(modelLine(container)).toHaveTextContent("claude-sonnet-5-5 · medium reasoning");
+		expect(modelLine(container)?.querySelector(".font-mono")).toHaveTextContent("claude-sonnet-5-5");
 	});
 
 	it("shows only the role when nothing is known", () => {
 		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"));
-		expect(footer(container)).toHaveTextContent(/^Worker$/);
+		expect(agentLine(container)).toHaveTextContent(/^Worker$/);
+		expect(modelLine(container)).toBeNull();
 	});
 
 	it("reviewer falls back to the configured reviewer agent and model", () => {
 		const { container } = renderNode(ReviewerNode, unstarted(), mapId.reviewer("node-41"), { agentDefaults: defaults });
-		expect(footer(container)).toHaveTextContent("Reviewer · Codex · gpt-5.6-sol · high reasoning");
+		expect(agentLine(container)).toHaveTextContent(/^Reviewer · Codex$/);
+		expect(modelLine(container)).toHaveTextContent("gpt-5.6-sol · high reasoning");
 	});
 
 	it("the issue card shows the orchestrator's agent, model and reasoning", () => {
 		const { container } = renderNode(IssueNode, mid(), "issue", { agentDefaults: defaults, orchestratorAgent: "claude-code" });
-		expect(footer(container)).toHaveTextContent("Orchestrator · Claude Code · claude-opus-5-5 · high reasoning");
+		expect(agentLine(container)).toHaveTextContent(/^Orchestrator · Claude Code$/);
+		expect(modelLine(container)).toHaveTextContent("claude-opus-5-5 · high reasoning");
 	});
 
-	it("keeps the footer on one line with an ellipsis", () => {
+	it("keeps each footer line on one row with an ellipsis", () => {
 		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"), { agentDefaults: defaults });
-		expect(footer(container).className).toContain("truncate");
+		expect(agentLine(container).className).toContain("truncate");
+		expect(modelLine(container)?.className).toContain("truncate");
+	});
+
+	it("omits the second line when model and reasoning are both unknown", () => {
+		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"), { agentDefaults: { worker: { agent: "claude-code", model: "", effort: "" } } });
+		expect(agentLine(container)).toHaveTextContent("Worker · Claude Code");
+		expect(modelLine(container)).toBeNull();
+	});
+
+	it("shows only the model when reasoning is unknown", () => {
+		const { container } = renderNode(WorkerNode, unstarted(), mapId.worker("node-41"), { agentDefaults: { worker: { agent: "claude-code", model: "claude-sonnet-5-5", effort: "" } } });
+		expect(modelLine(container)).toHaveTextContent(/^claude-sonnet-5-5$/);
 	});
 
 	it("clicking the footer opens the card", () => {
