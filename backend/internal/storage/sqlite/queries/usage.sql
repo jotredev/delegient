@@ -817,3 +817,28 @@ WHERE model_usage_events.created_at IS NOT NULL
   AND model_usage_events.created_at >= CAST(sqlc.arg(since_utc) AS TEXT)
   AND model_usage_events.created_at < CAST(sqlc.arg(until_utc) AS TEXT)
 ORDER BY model_usage_events.id;
+
+-- name: SumSessionUsageTotals :many
+SELECT
+    ub.session_id AS session_id,
+    CAST(COALESCE(SUM(COALESCE(mue.uncached_input_tokens, 0)), 0) AS INTEGER) AS uncached_input_tokens,
+    CAST(COALESCE(SUM(COALESCE(mue.cached_input_tokens, 0)), 0) AS INTEGER) AS cache_read_tokens,
+    CAST(COALESCE(SUM(MAX(0, COALESCE(CASE WHEN json_valid(mue.provider_usage_json) THEN
+        CASE mue.provider_id
+            WHEN 'anthropic' THEN COALESCE(
+                json_extract(mue.provider_usage_json, '$.cache_creation_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+            ELSE COALESCE(
+                json_extract(mue.provider_usage_json, '$.last_token_usage.cache_write_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+        END
+    END, 0))), 0) AS INTEGER) AS cache_write_tokens,
+    CAST(COALESCE(SUM(COALESCE(mue.output_tokens, 0)), 0) AS INTEGER) AS output_tokens,
+    CAST(COALESCE(SUM(mue.estimated_cost_nanos), 0) AS INTEGER) AS cost_nanos,
+    CAST(COUNT(mue.estimated_cost_nanos) AS INTEGER) AS priced_events,
+    CAST(COUNT(*) AS INTEGER) AS events,
+    CAST(COALESCE(SUM(CASE WHEN mue.usage_measurement_kind = 'native_reported' THEN 1 ELSE 0 END), 0) AS INTEGER) AS reported_events
+FROM model_usage_events mue
+JOIN usage_bindings ub ON ub.id = mue.binding_id
+WHERE ub.session_id IN (sqlc.slice('session_ids'))
+GROUP BY ub.session_id;

@@ -8,6 +8,7 @@ package gen
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -1957,6 +1958,87 @@ func (q *Queries) SetUntimedUsageEventTime(ctx context.Context, arg SetUntimedUs
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const sumSessionUsageTotals = `-- name: SumSessionUsageTotals :many
+SELECT
+    ub.session_id AS session_id,
+    CAST(COALESCE(SUM(COALESCE(mue.uncached_input_tokens, 0)), 0) AS INTEGER) AS uncached_input_tokens,
+    CAST(COALESCE(SUM(COALESCE(mue.cached_input_tokens, 0)), 0) AS INTEGER) AS cache_read_tokens,
+    CAST(COALESCE(SUM(MAX(0, COALESCE(CASE WHEN json_valid(mue.provider_usage_json) THEN
+        CASE mue.provider_id
+            WHEN 'anthropic' THEN COALESCE(
+                json_extract(mue.provider_usage_json, '$.cache_creation_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+            ELSE COALESCE(
+                json_extract(mue.provider_usage_json, '$.last_token_usage.cache_write_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+        END
+    END, 0))), 0) AS INTEGER) AS cache_write_tokens,
+    CAST(COALESCE(SUM(COALESCE(mue.output_tokens, 0)), 0) AS INTEGER) AS output_tokens,
+    CAST(COALESCE(SUM(mue.estimated_cost_nanos), 0) AS INTEGER) AS cost_nanos,
+    CAST(COUNT(mue.estimated_cost_nanos) AS INTEGER) AS priced_events,
+    CAST(COUNT(*) AS INTEGER) AS events,
+    CAST(COALESCE(SUM(CASE WHEN mue.usage_measurement_kind = 'native_reported' THEN 1 ELSE 0 END), 0) AS INTEGER) AS reported_events
+FROM model_usage_events mue
+JOIN usage_bindings ub ON ub.id = mue.binding_id
+WHERE ub.session_id IN (/*SLICE:session_ids*/?)
+GROUP BY ub.session_id
+`
+
+type SumSessionUsageTotalsRow struct {
+	SessionID           domain.SessionID
+	UncachedInputTokens int64
+	CacheReadTokens     int64
+	CacheWriteTokens    int64
+	OutputTokens        int64
+	CostNanos           int64
+	PricedEvents        int64
+	Events              int64
+	ReportedEvents      int64
+}
+
+func (q *Queries) SumSessionUsageTotals(ctx context.Context, sessionIds []domain.SessionID) ([]SumSessionUsageTotalsRow, error) {
+	query := sumSessionUsageTotals
+	var queryParams []interface{}
+	if len(sessionIds) > 0 {
+		for _, v := range sessionIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", strings.Repeat(",?", len(sessionIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SumSessionUsageTotalsRow{}
+	for rows.Next() {
+		var i SumSessionUsageTotalsRow
+		if err := rows.Scan(
+			&i.SessionID,
+			&i.UncachedInputTokens,
+			&i.CacheReadTokens,
+			&i.CacheWriteTokens,
+			&i.OutputTokens,
+			&i.CostNanos,
+			&i.PricedEvents,
+			&i.Events,
+			&i.ReportedEvents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const touchUsageBinding = `-- name: TouchUsageBinding :exec
