@@ -1198,6 +1198,56 @@ describe("ProjectSettingsForm", () => {
 		expect(request?.body.config.reviewers).toBeUndefined();
 	});
 
+	describe("auto-merge sub-PRs", () => {
+		const label = "Automatically merge worker PRs into the issue branch";
+		const base = {
+			id: "proj-1",
+			name: "Project One",
+			kind: "single_repo",
+			path: "/repo/project-one",
+			repo: "git@github.com:acme/project-one.git",
+			defaultBranch: "main",
+		};
+
+		it("is on by default in the Orchestrator block and does not store the default", async () => {
+			mockProject({ ...base, config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
+			renderSettings("proj-1", undefined, "agents");
+			const toggle = await screen.findByRole("switch", { name: label });
+			expect(toggle).toBeChecked();
+			expect(screen.getAllByRole("switch", { name: label })).toHaveLength(1);
+
+			await userEvent.click(toggle);
+			await userEvent.click(toggle);
+			submitSettings();
+			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+			expect(putMock.mock.calls[0]?.[1]?.body.config.autoMergeSubPrs).toBeUndefined();
+		});
+
+		it("saves false when turned off", async () => {
+			mockProject({ ...base, config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
+			renderSettings("proj-1", undefined, "agents");
+			const toggle = await screen.findByRole("switch", { name: label });
+			await userEvent.click(toggle);
+			expect(toggle).not.toBeChecked();
+			submitSettings();
+			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+			expect(putMock.mock.calls[0]?.[1]?.body.config.autoMergeSubPrs).toBe(false);
+		});
+
+		it("loads a stored false as off", async () => {
+			mockProject({ ...base, config: { autoMergeSubPrs: false, worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
+			renderSettings("proj-1", undefined, "agents");
+			expect(await screen.findByRole("switch", { name: label })).not.toBeChecked();
+		});
+
+		it("is hidden for scratch projects", async () => {
+			mockProject({ id: "proj-s", name: "Scratch", kind: "scratch", path: "/scratch", config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" }, autoMergeSubPrs: false } });
+			renderSettings("proj-s", undefined, "agents");
+			await screen.findAllByText("Codex");
+			expect(screen.queryByRole("switch", { name: label })).not.toBeInTheDocument();
+		});
+	});
+
 	it("hides the attribution switches while the beta is off", async () => {
 		mockProject({
 			id: "proj-1",
