@@ -14,8 +14,8 @@ func TestOrchestratorPrompt_IssueFlowSectionForGitHubProject(t *testing.T) {
 	for _, want := range []string{
 		"## Issue Flow",
 		"only when something will be executed",
-		"questions, exploration and design open no issue",
-		"an issue the person provides is the parent",
+		"Questions, exploration and design open no issue",
+		"An issue the person provides is the parent",
 		"feat/<n>-<slug>",
 		"fix/<n>-<slug>",
 		"latest `main`",
