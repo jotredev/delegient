@@ -25,6 +25,7 @@ const ctx: WorkflowMapContextValue = {
 	railX: 300,
 	agentDefaults: {},
 	orchestratorAgent: "",
+	tabStopId: "",
 };
 
 function edge(data: MapEdgeData, context: Partial<WorkflowMapContextValue> = {}) {

@@ -9,7 +9,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 const iconClass = "size-icon-sm shrink-0";
 
 /** The orchestrator card's «⋯» actions: back to the chat, what was asked, the issue on GitHub. */
-export function WorkflowIssueMenu({ issueUrl, onGoToChat, onViewRequest }: {
+export function WorkflowIssueMenu({ issueUrl, onGoToChat, onViewRequest, tabbable = true }: {
+	tabbable?: boolean;
 	issueUrl: string;
 	onGoToChat: () => void;
 	onViewRequest: () => void;
@@ -33,6 +34,7 @@ export function WorkflowIssueMenu({ issueUrl, onGoToChat, onViewRequest }: {
 							// The card's overlay button sits under this one; a press here is the menu's, not the card's.
 							onClick={(event) => event.stopPropagation()}
 							size="icon-xs"
+							tabIndex={tabbable ? 0 : -1}
 							variant="ghost"
 						>
 							<Ellipsis aria-hidden="true" className={iconClass} />

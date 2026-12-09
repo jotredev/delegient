@@ -26,6 +26,7 @@ const base: WorkflowMapContextValue = {
 	railX: 0,
 	agentDefaults: {},
 	orchestratorAgent: "",
+	tabStopId: "",
 };
 
 function renderNode(

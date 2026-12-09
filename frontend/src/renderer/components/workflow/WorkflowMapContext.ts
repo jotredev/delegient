@@ -25,6 +25,8 @@ export type WorkflowMapContextValue = {
 	agentDefaults: WorkflowAgentDefaults;
 	/** The agent of the orchestrator session this map belongs to. */
 	orchestratorAgent: string;
+	/** The one card that is a Tab stop (arrow keys move between cards); chips and menus follow it. */
+	tabStopId: string;
 };
 
 const noop = () => undefined;
@@ -41,6 +43,7 @@ export const WorkflowMapContext = createContext<WorkflowMapContextValue>({
 	railX: 0,
 	agentDefaults: {},
 	orchestratorAgent: "",
+	tabStopId: "",
 });
 
 export function useWorkflowMap(): WorkflowMapContextValue {

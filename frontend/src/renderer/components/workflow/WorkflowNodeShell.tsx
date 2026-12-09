@@ -56,13 +56,14 @@ export type NodeShellProps = {
 
 /** Shared hover, focus and selection wiring of every node, card or circle. */
 export function useNodeInteraction(id: string) {
-	const { selection, select, related, setHoveredId } = useWorkflowMap();
+	const { selection, select, related, setHoveredId, tabStopId } = useWorkflowMap();
 	const selected = selection?.nodeId === id;
 	const dimmed = related !== null && !related.has(id) && !selected;
 	return {
 		selected,
 		dimmed,
 		open: () => select({ nodeId: id }),
+		tabIndex: tabStopId === id ? 0 : -1,
 		hoverProps: {
 			onPointerEnter: () => setHoveredId(id),
 			onPointerLeave: () => setHoveredId(null),
@@ -99,7 +100,7 @@ export function NodeHandles({ handles }: { handles: readonly HandleSpec[] }) {
  * inner controls (chips, menu) are never nested inside a button.
  */
 export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer, action, compact, ghost, className }: NodeShellProps) {
-	const { selected, dimmed, open, hoverProps } = useNodeInteraction(id);
+	const { selected, dimmed, open, hoverProps, tabIndex } = useNodeInteraction(id);
 	return (
 		<div
 			className={cn("wf-card wf-dim relative rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
@@ -115,6 +116,7 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 				aria-pressed={selected}
 				className="absolute inset-0 z-0 cursor-pointer rounded-[14px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
 				onClick={open}
+				tabIndex={tabIndex}
 				type="button"
 			/>
 			<NodeHandles handles={handles} />

@@ -12,7 +12,7 @@ import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
-	const { orientation, now, agentDefaults, orchestratorAgent, goToChat, select } = useWorkflowMap();
+	const { orientation, now, agentDefaults, orchestratorAgent, goToChat, select, tabStopId } = useWorkflowMap();
 	if (data.kind !== "issue") return null;
 	const { plan } = data;
 	const view = planStatusView(plan.status);
@@ -23,6 +23,7 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 					issueUrl={plan.issue.url}
 					onGoToChat={goToChat}
 					onViewRequest={() => select({ nodeId: id, section: "request" })}
+					tabbable={tabStopId === id}
 				/>
 			}
 			body={

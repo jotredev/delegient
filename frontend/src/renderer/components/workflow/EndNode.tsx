@@ -9,7 +9,7 @@ import type { FlowNode } from "./WorkflowMapContext";
 /** The end point: a circle with the default branch under it. Done turns it the merged colour. */
 export function EndNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
-	const { selected, dimmed, open, hoverProps } = useNodeInteraction(id);
+	const { selected, dimmed, open, hoverProps, tabIndex } = useNodeInteraction(id);
 	if (data.kind !== "end") return null;
 	const done = data.plan.status === "integrated";
 	const label = t(done ? "workflow.end.done" : "workflow.end.pending");
@@ -30,6 +30,7 @@ export function EndNode({ id, data }: NodeProps<FlowNode>) {
 						aria-pressed={selected}
 						className="absolute inset-0 cursor-pointer rounded-full focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
 						onClick={open}
+						tabIndex={tabIndex}
 						type="button"
 					/>
 				</TooltipTrigger>

@@ -3,13 +3,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan, type WorkflowPlan } from "../../dev/workflow-demo-fixture";
 import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
 
-const { fitViewSpy } = vi.hoisted(() => ({ fitViewSpy: vi.fn().mockResolvedValue(true) }));
+const { fitViewSpy, zoomInSpy, zoomOutSpy } = vi.hoisted(() => ({
+	fitViewSpy: vi.fn().mockResolvedValue(true),
+	zoomInSpy: vi.fn().mockResolvedValue(true),
+	zoomOutSpy: vi.fn().mockResolvedValue(true),
+}));
 
 vi.mock("@xyflow/react", async (importOriginal) => {
 	const actual = await importOriginal<typeof import("@xyflow/react")>();
 	return {
 		...actual,
-		useReactFlow: () => ({ ...actual.useReactFlow(), fitView: fitViewSpy }),
+		useReactFlow: () => ({ ...actual.useReactFlow(), fitView: fitViewSpy, zoomIn: zoomInSpy, zoomOut: zoomOutSpy }),
 	};
 });
 vi.mock("../../lib/workflow-layout", async (importOriginal) => {
@@ -98,6 +102,8 @@ beforeEach(() => {
 	observers.clear();
 	paneWidth = 1000;
 	fitViewSpy.mockClear();
+	zoomInSpy.mockClear();
+	zoomOutSpy.mockClear();
 	vi.mocked(layoutWorkflow).mockClear();
 	vi.stubGlobal("ResizeObserver", MockResizeObserver);
 });
@@ -194,6 +200,59 @@ describe("WorkflowMap", () => {
 		expect(container.querySelectorAll(".react-flow__handle").length).toBeGreaterThanOrEqual(20);
 		expect(container.querySelectorAll("path[data-edge-kind]").length).toBeGreaterThan(10);
 		expect(container.querySelector("marker")).toBeNull();
+	});
+
+	it("arrow keys move focus between cards", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const button = (id: string) => container.querySelector(`[data-workflow-node="${id}"] button[aria-pressed]`) as HTMLElement;
+		button("worker:node-41").focus();
+		fireEvent.keyDown(button("worker:node-41"), { key: "ArrowRight" });
+		expect(button("reviewer:node-41")).toHaveFocus();
+		fireEvent.keyDown(button("reviewer:node-41"), { key: "ArrowLeft" });
+		expect(button("worker:node-41")).toHaveFocus();
+		fireEvent.keyDown(button("worker:node-41"), { key: "ArrowDown" });
+		expect(button("worker:node-42")).toHaveFocus();
+		fireEvent.keyDown(button("worker:node-42"), { key: "ArrowLeft" });
+		expect(button("issue")).toHaveFocus();
+	});
+
+	it("plus, minus and zero drive the viewport", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const card = container.querySelector('[data-workflow-node="issue"] button[aria-pressed]') as HTMLElement;
+		fireEvent.keyDown(card, { key: "+" });
+		fireEvent.keyDown(card, { key: "-" });
+		expect(zoomInSpy).toHaveBeenCalledTimes(1);
+		expect(zoomOutSpy).toHaveBeenCalledTimes(1);
+		const before = fitViewSpy.mock.calls.length;
+		fireEvent.keyDown(card, { key: "0" });
+		expect(fitViewSpy.mock.calls.length).toBe(before + 1);
+	});
+
+	it("keys do nothing while a menu is open", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const menu = document.createElement("div");
+		menu.setAttribute("role", "menu");
+		const item = document.createElement("button");
+		menu.append(item);
+		(container.querySelector("[data-workflow-map-pane]") as HTMLElement).append(menu);
+		fireEvent.keyDown(item, { key: "+" });
+		fireEvent.keyDown(item, { key: "ArrowRight" });
+		expect(zoomInSpy).not.toHaveBeenCalled();
+	});
+
+	it("keeps a single Tab stop on the cards: the issue first, then the focused card", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const stops = () => [...container.querySelectorAll('[data-workflow-node] button[aria-pressed]')].filter((b) => (b as HTMLElement).tabIndex === 0);
+		expect(stops()).toHaveLength(1);
+		expect(stops()[0].closest("[data-workflow-node]")).toHaveAttribute("data-workflow-node", "issue");
+		const worker = container.querySelector('[data-workflow-node="worker:node-42"] button[aria-pressed]') as HTMLElement;
+		fireEvent.focus(worker);
+		expect(stops()).toHaveLength(1);
+		expect(stops()[0].closest("[data-workflow-node]")).toHaveAttribute("data-workflow-node", "worker:node-42");
 	});
 
 	it("does not run layout again when only node data changes", async () => {

@@ -8,8 +8,8 @@
 .workflow-map {
 	--wf-purple-bg: color-mix(in srgb, var(--sb-purple) 14%, transparent);
 	/*
-	 * Line and dot strength of the approved mockup (#c4c4ca / #55565d lines, #a1a1aa / #52535a dots),
-	 * as the app's foreground over the lane: the app's hairline borders are far too faint for lines.
+	 * Line and dot strength of the approved mockup, as the app's foreground over the lane:
+	 * the app's hairline borders are far too faint for lines.
 	 */
 	--wf-edge: color-mix(in srgb, var(--color-foreground) 25%, var(--sb-lane));
 	--wf-strong: color-mix(in srgb, var(--color-foreground) 35%, var(--sb-lane));

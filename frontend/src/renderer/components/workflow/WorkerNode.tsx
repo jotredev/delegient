@@ -12,7 +12,7 @@ import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
-	const { orientation, now, select, agentDefaults } = useWorkflowMap();
+	const { orientation, now, select, agentDefaults, tabStopId } = useWorkflowMap();
 	if (data.kind !== "worker") return null;
 	const { node, waitingOn, returned } = data;
 	const view = workerStateView(node.state);
@@ -36,7 +36,7 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 							{isE2E ? <RefChip>{t("workflow.worker.onlyTests")}</RefChip> : null}
 						</RefChips>
 					) : null}
-					<WorkflowDependencyWait chips={waitingOn} onOpen={(mapId) => select({ nodeId: mapId })} />
+					<WorkflowDependencyWait chips={waitingOn} onOpen={(mapId) => select({ nodeId: mapId })} tabbable={tabStopId === id} />
 					{returned ? <div className="text-xs text-(--sb-coral)">{t("workflow.worker.changesRequested")}</div> : null}
 					{live ? (
 						<div aria-hidden="true" className="wf-progress relative mt-1 h-[3px] overflow-hidden rounded-full bg-(--sb-chip)">

@@ -12,7 +12,8 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowPlan } from "../../hooks/useWorkflowPlanQuery";
-import { buildWorkflowGraph, relatedNodeIds, type MapOrientation } from "../../lib/workflow-graph";
+import { buildWorkflowGraph, mapId, relatedNodeIds, type MapOrientation } from "../../lib/workflow-graph";
+import { nextNodeInDirection, type NavDirection } from "../../lib/workflow-keynav";
 import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
 import { FIT_MIN_ZOOM, layoutWorkflow, sizeSignature, type Point, type Size } from "../../lib/workflow-layout";
 import { useUiStore } from "../../stores/ui-store";
@@ -23,7 +24,7 @@ import { IssueNode } from "./IssueNode";
 import { ReviewerNode } from "./ReviewerNode";
 import { SyncNode } from "./SyncNode";
 import { WorkerNode } from "./WorkerNode";
-import { WorkflowControls } from "./WorkflowControls";
+import { WorkflowControls, fitOptions } from "./WorkflowControls";
 import { WorkflowEdge, type FlowEdge } from "./WorkflowEdge";
 import { WorkflowMapContext, type FlowNode, type WorkflowMapContextValue, type WorkflowSelection } from "./WorkflowMapContext";
 import "./workflow-map.css";
@@ -114,7 +115,7 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	const [laidOutKey, setLaidOutKey] = useState<string | null>(null);
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
 
-	const { fitView } = useReactFlow();
+	const { fitView, zoomIn, zoomOut, setCenter, getZoom } = useReactFlow();
 	const fitViewRef = useRef(fitView);
 	fitViewRef.current = fitView;
 	const nodesInitialized = useNodesInitialized();
@@ -172,10 +173,61 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 		void fitViewRef.current({ minZoom: FIT_MIN_ZOOM[orientation], maxZoom: FIT_MAX_ZOOM, padding: FIT_PADDING_PX });
 	}, [laidOutKey, orientation]);
 
+	// One roving Tab stop: the card last focused, else the selected one, else the issue.
+	const [focusedId, setFocusedId] = useState<string | null>(null);
+	const tabStopId = focusedId ?? selection?.nodeId ?? mapId.issue;
+
+	const focusCard = useCallback(
+		(id: string) => {
+			const pane = paneRef.current;
+			const button = pane?.querySelector<HTMLElement>(`[data-workflow-node="${CSS.escape(id)}"] button[aria-pressed]`);
+			if (!pane || !button) return;
+			button.focus();
+			// Pan only when the card is outside the visible map.
+			const box = button.getBoundingClientRect();
+			const view = pane.getBoundingClientRect();
+			const inside = box.left >= view.left && box.right <= view.right && box.top >= view.top && box.bottom <= view.bottom;
+			const position = layout.positions[id];
+			const size = dims[id];
+			if (!inside && view.width > 0 && position && size) {
+				void setCenter(position.x + size.width / 2, position.y + size.height / 2, { zoom: getZoom(), duration: 0 });
+			}
+		},
+		[dims, getZoom, layout.positions, setCenter],
+	);
+
+	const onKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+		const target = event.target as HTMLElement;
+		if (event.metaKey || event.ctrlKey || event.altKey) return;
+		// Menus portal to the body but their events bubble here through React: ignore them and text fields.
+		if (!paneRef.current?.contains(target) || target.closest('input, textarea, [contenteditable="true"], [role="menu"]')) return;
+		const arrows: Record<string, NavDirection> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+		const direction = arrows[event.key];
+		if (direction) {
+			const from = target.closest("[data-workflow-node]")?.getAttribute("data-workflow-node");
+			const next = from ? nextNodeInDirection(layout.positions, dims, from, direction) : null;
+			if (next) {
+				event.preventDefault();
+				focusCard(next);
+			}
+			return;
+		}
+		if (event.key === "+" || event.key === "=") {
+			event.preventDefault();
+			void zoomIn({ duration: 0 });
+		} else if (event.key === "-") {
+			event.preventDefault();
+			void zoomOut({ duration: 0 });
+		} else if (event.key === "0") {
+			event.preventDefault();
+			void fitView(fitOptions(orientation, true));
+		}
+	};
+
 	const related = useMemo(() => (hoveredId ? relatedNodeIds(graph, hoveredId) : null), [graph, hoveredId]);
 	const context = useMemo<WorkflowMapContextValue>(
-		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent }),
-		[selection, onSelect, hoveredId, related, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent],
+		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId }),
+		[selection, onSelect, hoveredId, related, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId],
 	);
 
 	const ready = laidOutKey !== null;
@@ -188,6 +240,11 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 				data-workflow-map-pane=""
 				data-ready={ready ? "true" : "false"}
 				data-orientation={orientation}
+				onFocusCapture={(event) => {
+					const id = (event.target as HTMLElement).closest("[data-workflow-node]")?.getAttribute("data-workflow-node");
+					if (id) setFocusedId(id);
+				}}
+				onKeyDown={onKeyDown}
 				className="workflow-map size-full overflow-hidden rounded-[18px]"
 				style={{ visibility: ready ? "visible" : "hidden" }}
 			>
