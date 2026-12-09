@@ -1,9 +1,10 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { workflowDemoPlan, workflowDemoScenarioFromStorage, type WorkflowDemoScenario } from "./workflow-demo-fixture";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { workflowDemoPlan, workflowDemoScenario, workflowDemoScenarioFromStorage, type WorkflowDemoScenario } from "./workflow-demo-fixture";
 
 const scenarios: WorkflowDemoScenario[] = ["created", "midflight", "done", "long"];
 
 beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllEnvs());
 
 describe("workflow demo fixture", () => {
 	it("created has every worker waiting and every reviewer waiting_pr", () => {
@@ -53,5 +54,25 @@ describe("workflow demo fixture", () => {
 		expect(workflowDemoScenarioFromStorage()).toBe("long");
 		localStorage.setItem("delegient.dev.workflowDemo", "nope");
 		expect(workflowDemoScenarioFromStorage()).toBeNull();
+	});
+
+	it("starts on the scenario named by VITE_WORKFLOW_DEMO when storage has none", () => {
+		vi.stubEnv("VITE_WORKFLOW_DEMO", "midflight");
+		expect(workflowDemoScenario()).toBe("midflight");
+	});
+
+	it("lets localStorage win over VITE_WORKFLOW_DEMO and ignores unknown env values", () => {
+		vi.stubEnv("VITE_WORKFLOW_DEMO", "midflight");
+		localStorage.setItem("delegient.dev.workflowDemo", "done");
+		expect(workflowDemoScenario()).toBe("done");
+		localStorage.clear();
+		vi.stubEnv("VITE_WORKFLOW_DEMO", "nope");
+		expect(workflowDemoScenario()).toBeNull();
+	});
+
+	it("is off outside development", () => {
+		vi.stubEnv("VITE_WORKFLOW_DEMO", "midflight");
+		vi.stubEnv("DEV", false);
+		expect(workflowDemoScenario()).toBeNull();
 	});
 });

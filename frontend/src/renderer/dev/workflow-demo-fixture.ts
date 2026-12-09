@@ -6,6 +6,7 @@
  *
  * Switch scenario from the renderer DevTools console:
  *   localStorage.setItem("delegient.dev.workflowDemo", "midflight"); location.reload()
+ * or launch the dev app already on one with `VITE_WORKFLOW_DEMO=midflight` (localStorage wins).
  */
 import type { components } from "../../api/schema";
 
@@ -29,6 +30,18 @@ export function workflowDemoScenarioFromStorage(): WorkflowDemoScenario | null {
 	} catch {
 		return null;
 	}
+}
+
+/**
+ * The scenario to show, or null for real data: localStorage first, then `VITE_WORKFLOW_DEMO`.
+ * Both sit behind the literal `import.meta.env.DEV`, so a production build can never read either.
+ */
+export function workflowDemoScenario(): WorkflowDemoScenario | null {
+	if (!import.meta.env.DEV) return null;
+	const fromStorage = workflowDemoScenarioFromStorage();
+	if (fromStorage) return fromStorage;
+	const fromEnv = import.meta.env.VITE_WORKFLOW_DEMO;
+	return SCENARIOS.find((scenario) => scenario === fromEnv) ?? null;
 }
 
 const ISSUE_BRANCH = "feat/40-login-social";
