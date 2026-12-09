@@ -371,6 +371,23 @@ func (m *Provider) HeadChecks(ctx context.Context, repo ports.SCMRepo, sha strin
 	return reader.HeadChecks(ctx, repo, sha)
 }
 
+// UpdatePullRequestBranch delegates to the sub-provider matching
+// request.PR.Repo.Provider when that provider can merge a base into a head.
+func (m *Provider) UpdatePullRequestBranch(ctx context.Context, request ports.SCMBranchUpdateRequest) error {
+	if m == nil {
+		return fmt.Errorf("%w: branch update provider is unavailable", ports.ErrSCMUnsupported)
+	}
+	p, err := m.resolve(request.PR.Repo.Provider)
+	if err != nil {
+		return err
+	}
+	updater, ok := p.(ports.SCMBranchUpdater)
+	if !ok {
+		return fmt.Errorf("%w: branch update for provider %q", ports.ErrSCMUnsupported, request.PR.Repo.Provider)
+	}
+	return updater.UpdatePullRequestBranch(ctx, request)
+}
+
 // PostComment delegates to the sub-provider matching request.PR.Repo.Provider
 // when that provider supports posting comments.
 func (m *Provider) PostComment(ctx context.Context, request ports.SCMCommentRequest) (ports.SCMCommentResult, error) {

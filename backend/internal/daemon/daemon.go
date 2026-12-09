@@ -1227,7 +1227,12 @@ func Run(buildVersion string) (retErr error) {
 	}
 	prMerger := newMultiSCMMerger(cfg.GitLab, log)
 	if prReader != nil && prMerger != nil {
+		guard := newPRGuard(store, nil)
 		prActions = prsvc.NewActionService(prsvc.ActionDeps{
+			Callers:       guard,
+			Projects:      guard,
+			Verdicts:      guard,
+			Updater:       prReader,
 			Store:         store,
 			Merger:        prMerger,
 			Reader:        prReader,

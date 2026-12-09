@@ -639,6 +639,20 @@ func (s *Store) ListPRsBySession(ctx context.Context, sessionID domain.SessionID
 	return out, nil
 }
 
+// ListOpenPRsTargeting returns the open PRs (draft or not) whose base is
+// branch. For an issue branch these are its sub-PRs.
+func (s *Store) ListOpenPRsTargeting(ctx context.Context, branch string) ([]domain.PullRequest, error) {
+	rows, err := s.qr.ListOpenPRsTargetingBranch(ctx, branch)
+	if err != nil {
+		return nil, fmt.Errorf("list open prs targeting %s: %w", branch, err)
+	}
+	out := make([]domain.PullRequest, 0, len(rows))
+	for _, p := range rows {
+		out = append(out, prRowFromGen(p))
+	}
+	return out, nil
+}
+
 // ListChecks returns every recorded check run for a PR.
 func (s *Store) ListChecks(ctx context.Context, prURL string) ([]domain.PullRequestCheck, error) {
 	rows, err := s.qr.ListChecksByPR(ctx, prURL)
