@@ -16,12 +16,11 @@ type Reconciler interface {
 }
 
 // Deps are the Service's collaborators. Store and Facts are required; the rest
-// have safe defaults.
+// are optional.
 type Deps struct {
 	Store      PlanStore
 	Facts      FactsReader
 	Usage      UsageTotalsReader
-	RuleChecks RuleChecksReader
 	Reconciler Reconciler
 	Clock      func() time.Time
 }
@@ -35,9 +34,6 @@ type Service struct {
 func New(d Deps) *Service {
 	if d.Clock == nil {
 		d.Clock = time.Now
-	}
-	if d.RuleChecks == nil {
-		d.RuleChecks = UnavailableRuleChecks{}
 	}
 	return &Service{d: d}
 }

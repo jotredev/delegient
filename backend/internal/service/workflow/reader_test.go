@@ -40,15 +40,8 @@ func (u usageFake) SessionUsageTotals(_ context.Context, ids []domain.SessionID)
 	return out, nil
 }
 
-type rulesFake map[string][]RuleCheck
-
-func (r rulesFake) RuleChecks(_ context.Context, id string) ([]RuleCheck, bool, error) {
-	c, ok := r[id]
-	return c, ok, nil
-}
-
-func newService(st *planStore, ff *fakeFacts, usage UsageTotalsReader, rules RuleChecksReader) *Service {
-	return New(Deps{Store: st, Facts: ff, Usage: usage, RuleChecks: rules, Clock: func() time.Time { return t0.Add(1000 * time.Second) }})
+func newService(st *planStore, ff *fakeFacts, usage UsageTotalsReader) *Service {
+	return New(Deps{Store: st, Facts: ff, Usage: usage, Clock: func() time.Time { return t0.Add(1000 * time.Second) }})
 }
 
 func endAt(sec int) *time.Time { t := t0.Add(time.Duration(sec) * time.Second); return &t }
@@ -67,7 +60,7 @@ func TestPlanViewDependencyChips(t *testing.T) {
 		"b": {Facts: domain.NodeFacts{IssueBranch: "feat/19", HasDeps: false}},
 		"c": {Facts: domain.NodeFacts{IssueBranch: "feat/19", HasDeps: true, DepsIntegrated: false}},
 	}}
-	view, err := newService(st, ff, nil, nil).PlanByID(context.Background(), "plan1")
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +87,7 @@ func TestRoundsNumberedPerReviewerAscending(t *testing.T) {
 		}
 	})
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
-	view, err := newService(st, ff, nil, nil).PlanByID(context.Background(), "plan1")
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +110,7 @@ func TestRuleChecksLegacyRun(t *testing.T) {
 		s.Runs = []domain.ReviewRun{{ID: "old", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, CreatedAt: t0}}
 	})
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
-	view, _ := newService(st, ff, nil, nil).PlanByID(context.Background(), "plan1")
+	view, _ := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
 	rv := view.Nodes[0].Reviewer
 	if rv.RuleChecksAvailable || len(rv.Rounds[0].RuleChecks) != 0 || rv.Rounds[0].RuleChecks == nil {
 		t.Fatalf("legacy run must report an empty, unavailable rule list: %+v", rv)
@@ -131,11 +124,12 @@ func TestRuleChecksAttached(t *testing.T) {
 	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1"})}
 	snap := sessionSnap(domain.StatusReviewPending, domain.ActivityIdle, func(s *Snapshot) {
 		s.Review = &domain.Review{ID: "rev"}
-		s.Runs = []domain.ReviewRun{{ID: "r1", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested, CreatedAt: t0}}
+		s.Runs = []domain.ReviewRun{{ID: "r1", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested, CreatedAt: t0, RuleChecks: []domain.ReviewRuleCheck{
+			{ID: "AGENTS.md:57", Kind: domain.ReviewRuleKindProject, Source: "AGENTS.md", SourceLine: 57, Text: "no derived status", Status: domain.ReviewRuleStatusFailed},
+		}}}
 	})
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
-	rules := rulesFake{"r1": {{ID: "AGENTS.md:57", Kind: "project", Source: "AGENTS.md", SourceLine: 57, Text: "no derived status", Status: "failed"}}}
-	view, _ := newService(st, ff, nil, rules).PlanByID(context.Background(), "plan1")
+	view, _ := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
 	rv := view.Nodes[0].Reviewer
 	got := rv.Rounds[0].RuleChecks
 	if !rv.RuleChecksAvailable || len(got) != 1 || got[0].ID != "AGENTS.md:57" || got[0].SourceLine != 57 || got[0].Status != "failed" || got[0].Kind != "project" {
@@ -167,7 +161,7 @@ func TestTotalsSumNodes(t *testing.T) {
 		"wa": {UncachedInputTokens: 100, CacheReadTokens: 300, OutputTokens: 10, CostNanos: 5, CostKind: domain.UsageCostReported},
 		"wb": {UncachedInputTokens: 100, CacheReadTokens: 100, CacheWriteTokens: 100, OutputTokens: 20, CostNanos: 7, CostKind: domain.UsageCostCalculated},
 	}
-	svc := newService(st, ff, usage, nil)
+	svc := newService(st, ff, usage)
 	view, err := svc.PlanByID(context.Background(), "plan1")
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +201,7 @@ func TestTotalsSumNodes(t *testing.T) {
 func TestParallelFactorZeroWhenNoElapsed(t *testing.T) {
 	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a"})}
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{}}
-	view, _ := newService(st, ff, nil, nil).PlanByID(context.Background(), "plan1")
+	view, _ := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
 	if view.Totals.ParallelFactor != 0 || view.Totals.IssueElapsedSeconds != 0 {
 		t.Fatalf("totals = %+v", view.Totals)
 	}
@@ -216,7 +210,7 @@ func TestParallelFactorZeroWhenNoElapsed(t *testing.T) {
 func TestUsageUnavailableWithoutWorkerOrEvents(t *testing.T) {
 	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1"}, domain.WorkflowNode{ID: "b", Position: 1})}
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{}}
-	view, _ := newService(st, ff, usageFake{}, nil).PlanByID(context.Background(), "plan1")
+	view, _ := newService(st, ff, usageFake{}).PlanByID(context.Background(), "plan1")
 	for _, n := range view.Nodes {
 		if n.Usage.Available || n.Usage.CostKind != "none" {
 			t.Fatalf("usage = %+v", n.Usage)
@@ -235,7 +229,7 @@ func TestIntegrableConditions(t *testing.T) {
 			s.Facts.ChecksRan = checks
 		})
 		ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
-		view, _ := newService(st, ff, nil, nil).PlanByID(context.Background(), "plan1")
+		view, _ := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
 		return view.Nodes[0]
 	}
 	ok := mk(true, domain.CIPassing)
@@ -253,7 +247,7 @@ func TestPlanSurvivesTerminatedWorker(t *testing.T) {
 	st.segments = []seg{{node: "b", kind: "worker", state: "working", at: t0, end: endAt(10)}}
 	term := sessionSnap(domain.StatusTerminated, domain.ActivityIdle, func(s *Snapshot) { s.Session.IsTerminated = true })
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": term}}
-	view, err := newService(st, ff, nil, nil).PlanByID(context.Background(), "plan1")
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -269,7 +263,7 @@ func TestPlanSurvivesTerminatedWorker(t *testing.T) {
 func TestPlanForSessionResolvesOrchestratorAndWorker(t *testing.T) {
 	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1"})}
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{}}
-	svc := newService(st, ff, nil, nil)
+	svc := newService(st, ff, nil)
 	if v, err := svc.PlanForSession(context.Background(), "orch"); err != nil || v.ID != "plan1" {
 		t.Fatalf("orchestrator: %v %v", v.ID, err)
 	}
@@ -284,7 +278,7 @@ func TestTimeOpenSegmentHasNilEnd(t *testing.T) {
 		{node: "a", kind: "worker", state: "working", at: t0, end: endAt(100)},
 		{node: "a", kind: "worker", state: "in_review", at: t0.Add(100 * time.Second)},
 	}
-	view, err := newService(st, &fakeFacts{}, nil, nil).Time(context.Background(), "plan1")
+	view, err := newService(st, &fakeFacts{}, nil).Time(context.Background(), "plan1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +299,7 @@ func orchSession(project domain.ProjectID, kind domain.SessionKind) domain.Sessi
 func TestPutPlanRejectsWorkerSessionAsOrchestrator(t *testing.T) {
 	st := &planStore{fakeStore: newFakeStore()}
 	ff := &fakeFacts{sessions: map[domain.SessionID]domain.Session{"orch": orchSession("p1", domain.KindWorker), "other": orchSession("p2", domain.KindOrchestrator)}}
-	svc := newService(st, ff, nil, nil)
+	svc := newService(st, ff, nil)
 	for _, id := range []domain.SessionID{"orch", "other", "missing"} {
 		_, err := svc.PutPlan(context.Background(), PutPlanInput{ProjectID: "p1", OrchestratorSessionID: id, IssueNumber: 1})
 		assertAPIError(t, err, apierr.KindInvalid, "WORKFLOW_PLAN_INVALID")
@@ -333,7 +327,7 @@ func okPutInput() PutPlanInput {
 func TestPutPlanRejectsCycleAndUnknownDep(t *testing.T) {
 	st := &planStore{fakeStore: newFakeStore()}
 	ff := &fakeFacts{sessions: map[domain.SessionID]domain.Session{"orch": orchSession("p1", domain.KindOrchestrator)}}
-	svc := newService(st, ff, nil, nil)
+	svc := newService(st, ff, nil)
 	cycle := okPutInput()
 	cycle.Nodes[0].DependsOn = []int{42}
 	_, err := svc.PutPlan(context.Background(), cycle)
@@ -357,7 +351,7 @@ func TestPutPlanRejectsNegativeEstimate(t *testing.T) {
 	in := okPutInput()
 	neg := int64(-5)
 	in.Nodes[0].EstimateSeconds = &neg
-	_, err := newService(st, ff, nil, nil).PutPlan(context.Background(), in)
+	_, err := newService(st, ff, nil).PutPlan(context.Background(), in)
 	assertAPIError(t, err, apierr.KindInvalid, "WORKFLOW_PLAN_INVALID")
 }
 
@@ -366,7 +360,7 @@ func TestPutPlanRemovingBoundNodeIs409(t *testing.T) {
 		return domain.WorkflowPlan{}, domain.ErrWorkflowNodeInUse
 	}}
 	ff := &fakeFacts{sessions: map[domain.SessionID]domain.Session{"orch": orchSession("p1", domain.KindOrchestrator)}}
-	_, err := newService(st, ff, nil, nil).PutPlan(context.Background(), okPutInput())
+	_, err := newService(st, ff, nil).PutPlan(context.Background(), okPutInput())
 	assertAPIError(t, err, apierr.KindConflict, "WORKFLOW_NODE_IN_USE")
 }
 

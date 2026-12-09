@@ -303,6 +303,22 @@ unconfirmed attempt are carried into the retry, and still killed if a new
 launch takes over the reviewer. Suspend gaps
 are kept for a pending stop's grace as they are for active runs.
 
+Each review run also carries the project rules it is checked against. When a
+run is created the engine reads `AGENTS.md` and `CLAUDE.md` (always) and
+`DESIGN.md` (only when the PR changes `frontend/src/renderer/**`,
+`frontend/src/styles/**` or `packages/product-ui/**`) from the PR's base
+commit with `git show`, so a worker cannot weaken a rule in its own branch,
+and appends the built-in `delegient:tests` rule ("the worker delivered the tests
+for its part"). Each rule is stored as a `pending` row in `review_rule_check`
+and listed with its id in the reviewer prompt. A rule file that is absent is
+skipped; any other read failure aborts the trigger instead of reviewing without
+rules. `delegient review submit` takes one `--rule <id>=<passed|failed>` per
+rule, and the daemon rejects a submission that omits one. A failed rule records
+the verdict as `changes_requested` (never `approved`) and lists the failed rules
+in the stored body. The per-rule result is exposed as `ruleChecks` on every
+review run in `GET /sessions/{id}/reviews`; runs created before rule checks
+existed return an empty list and are submitted without rule enforcement.
+
 ### 4. Change data capture
 
 All durable changes flow through a CDC pipeline:
@@ -725,6 +741,28 @@ flowchart TD
     LCM -->|consumes| Report
 
 ```
+
+### Orchestrator issue flow and merge guard
+
+The orchestrator prompt (`orchestratorSystemPrompt`) holds the judgment: when to
+open a parent issue, one sub-issue per worker, the issue branch, the draft final
+PR, dependencies, and closing with a `Closes` line for every sub-issue. The
+daemon holds the safety, so it holds even if the prompt is ignored:
+
+- `service/pr.ActionService` resolves the calling session (`X-AO-Caller-Session`)
+  and, for an orchestrator, refuses any merge into the project's resolved git
+  default branch (`ErrPRDefaultBranchForbidden`, failing closed when the branch
+  or project cannot be resolved).
+- `MergeSubPR` (`delegient pr merge-sub`) merges with a merge commit only when
+  the PR targets an issue branch, CI ran and passed at the exact head, AO's
+  reviewer approved that head, and there are no conflicts. When no check ran,
+  it returns `ErrSubPRNoChecks` and a person merges.
+- `SyncBranch` (`delegient pr sync`) merges the default branch into the issue
+  branch through the provider's update-branch call, never by rebase, and
+  refuses while ready sub-PRs still target the issue branch.
+- When the desktop app quits, workers that were working (with their project's
+  orchestrator) are recorded in `session_quit_resume`; the next boot resumes
+  them through the ordinary agent resume and tells the orchestrator which ones.
 
 ### Feedback routing flow
 

@@ -323,10 +323,7 @@ func (s *Service) buildNode(ctx context.Context, plan domain.WorkflowPlan, n dom
 		}
 	}
 	if n.Kind == domain.WorkflowNodeWorker {
-		rv, err := s.buildReviewer(ctx, snap)
-		if err != nil {
-			return NodeView{}, err
-		}
+		rv := s.buildReviewer(snap)
 		nv.Reviewer = &rv
 	}
 	agg := domain.AggregateTime(segs, now)
@@ -366,34 +363,32 @@ func stateSince(n domain.WorkflowNode, segs []domain.WorkflowSegment) time.Time 
 	}
 }
 
-func (s *Service) buildReviewer(ctx context.Context, snap Snapshot) (ReviewerView, error) {
+func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 	rv := ReviewerView{Rounds: []RoundView{}, State: domain.ReviewerWaitingPR}
 	if snap.Review == nil {
-		return rv, nil
+		return rv
 	}
 	rv.ReviewID = snap.Review.ID
 	rv.Agent = string(snap.Review.Harness)
 	ordered := append([]domain.ReviewRun(nil), snap.Runs...)
 	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].CreatedAt.Before(ordered[j].CreatedAt) })
-	latestAvailable := false
 	for i, run := range ordered {
-		checks, ok, err := s.d.RuleChecks.RuleChecks(ctx, run.ID)
-		if err != nil {
-			return ReviewerView{}, err
-		}
 		round := RoundView{
 			RunID: run.ID, Round: i + 1, Commit: run.TargetSHA, Status: string(run.Status), Verdict: string(run.Verdict),
-			Body: run.Body, CreatedAt: run.CreatedAt, RuleChecks: []RuleCheckView{},
+			Body: run.Body, CreatedAt: run.CreatedAt, RuleChecks: make([]RuleCheckView, 0, len(run.RuleChecks)),
 		}
-		if ok {
-			for _, c := range checks {
-				round.RuleChecks = append(round.RuleChecks, RuleCheckView(c))
-			}
+		for _, c := range run.RuleChecks {
+			round.RuleChecks = append(round.RuleChecks, RuleCheckView{
+				ID: c.ID, Kind: string(c.Kind), Source: c.Source, SourceLine: c.SourceLine, Text: c.Text, Status: string(c.Status),
+			})
 		}
-		latestAvailable = ok
 		rv.Rounds = append(rv.Rounds, round)
 	}
-	rv.RuleChecksAvailable = latestAvailable
+	// A run created before rule checks existed carries none: it reports them
+	// unavailable and is never read as a failed review. The latest run decides.
+	if n := len(ordered); n > 0 {
+		rv.RuleChecksAvailable = len(ordered[n-1].RuleChecks) > 0
+	}
 	verdict := domain.VerdictNone
 	for _, run := range snap.Runs {
 		if run.Verdict != domain.VerdictNone {
@@ -402,5 +397,5 @@ func (s *Service) buildReviewer(ctx context.Context, snap Snapshot) (ReviewerVie
 		}
 	}
 	rv.State = domain.DeriveReviewerState(snap.Facts.ReviewRunning, verdict)
-	return rv, nil
+	return rv
 }

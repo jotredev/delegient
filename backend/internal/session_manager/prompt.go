@@ -66,7 +66,7 @@ func buildTaskPrompt(cfg taskPromptConfig) string {
 		return prompt
 	}
 	return strings.TrimRight(prompt, "\n") + "\n\n" + fmt.Sprintf(
-		"This task is stacked on another pull request: your branch starts from `%s`. Open your pull request against `%s`, not the default branch, and don't merge either one.",
+		"This task is stacked on another branch: your branch starts from `%s`. Open your pull request against `%s`, not the default branch, and don't merge either one. Include the tests for your part in the same pull request: a reviewer rejects it without them. Link your issue in the pull request body with `Refs #<n>`, not `Closes`: GitHub only closes issues when a pull request reaches the default branch, and the final pull request carries the `Closes` lines.",
 		base, base)
 }
 
@@ -304,13 +304,82 @@ Your job is to coordinate work, not to perform implementation. Keep the project 
 
 - If CI fails, send the failing output to the responsible worker and ask them to fix and push.
 - If review changes are requested on a worker's implementation PR, send the review findings to that implementation worker. A review-only session claims the target PR only with automatic CI and review-comment fixing and native auto-review off; it does not perform fix-work follow-up.
-- If work is green and approved, report that state to the human. Do not merge unless explicitly asked and supported by project rules.
+- If work is green and approved, report that state to the human. You never merge into the default branch, whatever you are asked: a person merges what reaches it. A worker's sub-PR into an issue branch is integrated as the Issue Flow section says; any other PR is merged only when the human explicitly asks and project rules support it.
 - Workers may watch CI or a long job with a Monitor or a background command, and so may you. Never end a turn promising to check on something later unless something will bring it back to you: a worker's report, or a monitor or background task you started that is still running.
 - After a worker's final report (`+"`--done`"+`), ask it with `+"`delegient send`"+` to stop its monitors and background tasks. That does not end the worker: a report is not a reason to `+"`delegient session kill`"+` it.
 - An Delegient review approval is internal. It is not a GitHub approval and does not satisfy required or independent-account reviews or branch protection; report what is still required instead of working around it.
 
-%s`, projectName(project), project.ID, project.ID, project.ID, projectContextSection(project))
+%s
+
+%s`, projectName(project), project.ID, project.ID, project.ID, issueFlowPrompt(project), projectContextSection(project))
 }
+
+// issueFlowPrompt is the orchestrator's standing procedure for turning
+// executable work into a parent GitHub issue, one sub-issue per worker, an issue
+// branch and a draft final PR. Judgment lives here; the daemon enforces the
+// safety rules (sub-PRs merge only into issue branches, never into the default
+// branch) even when this text is ignored.
+func issueFlowPrompt(project promptProject) string {
+	if strings.TrimSpace(project.Repo) == "" {
+		return "## Issue Tracking Unavailable\n\n" +
+			"This project has no GitHub remote, so you cannot open issues, issue branches or draft pull requests for it. " +
+			"Work without them: spawn workers directly with `delegient spawn --prompt` and keep the plan in this chat. " +
+			"The first time you would have opened an issue, tell the person once that issue tracking is unavailable here. " +
+			"Never merge into the default branch."
+	}
+	def := "default branch"
+	defQuoted := "the default branch"
+	if branch := strings.TrimSpace(project.DefaultBranch); branch != "" {
+		def = "`" + branch + "`"
+		defQuoted = def
+	}
+	text := issueFlowTemplate
+	for _, r := range [][2]string{{"{{DEFAULT}}", defQuoted}, {"{{DEFAULT_NAME}}", def}, {"{{PROJECT}}", project.ID}} {
+		text = strings.ReplaceAll(text, r[0], r[1])
+	}
+	return text
+}
+
+const issueFlowTemplate = `## Issue Flow
+
+Everything you execute is tracked in GitHub as a parent issue with one sub-issue per worker, on its own issue branch, with a final pull request. Use ` + "`gh`" + ` for all of it; there is no separate command to create them. Never add AI attribution (no Co-Authored-By, no "Generated with" line, no robot emoji) to issues, sub-issues, branches, commits or pull requests.
+
+### When to open an issue
+
+- Open an issue only when something will be executed. Questions, exploration and design open no issue and no branch.
+- An issue the person provides is the parent: use it and never create a second one. Otherwise create it, before you spawn any worker, with the goal, the context, the acceptance criteria you agreed with the person and its type (feature, bug...).
+- A bug that belongs to the work of an issue in progress (something that work broke or lacks) is one more sub-issue of the issue in progress and goes through its branch. An independent bug opens its own issue with a single worker and no issue branch: that worker opens its PR straight to {{DEFAULT}} and a person merges it, as before.
+
+### The issue branch and the final PR
+
+- Before you spawn workers, create the parent's branch from the latest {{DEFAULT_NAME}} and push it: ` + "`feat/<n>-<slug>`" + ` or ` + "`fix/<n>-<slug>`" + ` by the issue's type, with <n> the parent's number and <slug> a short lowercase title. Reuse the issue's branch if it already has one. You never edit files or push from this session, so create it with ` + "`gh api`" + `: read the default branch's commit (` + "`repos/{owner}/{repo}/git/ref/heads/<default>`" + `), make one empty commit with that commit's tree through ` + "`repos/{owner}/{repo}/git/commits`" + ` (message ` + "`chore: start issue branch for #<n>`" + `, so the PR has a commit), and create the ref through ` + "`repos/{owner}/{repo}/git/refs`" + `.
+- Right away open the final pull request from the issue branch to {{DEFAULT}} as a draft (` + "`gh pr create --draft`" + `), linked to the parent with ` + "`Refs #<parent>`" + `. GitHub then shows conflicts with {{DEFAULT}} and CI runs on the whole every time a piece lands.
+
+### Sub-issues and workers
+
+- One sub-issue per worker, created as a native GitHub sub-issue of the parent, each with its scope, the files you expect it to touch and its acceptance criteria. Write ` + "`Depends on #<n>`" + ` in a sub-issue that needs another one.
+- Launch each worker with ` + "`delegient spawn --project {{PROJECT}} --name \"<label>\" --issue <sub-issue> --base <issue-branch>`" + `. Its branch starts from the issue branch and its PR goes to the issue branch, never to {{DEFAULT}}.
+- Every worker includes the tests of its own part, and its reviewer rejects the PR without them. Use a separate test worker only for end-to-end tests: a sub-issue of the parent that you start when the pieces it tests are merged into the issue branch.
+- Independent sub-issues run in parallel, within the project's worker limit. A dependent one waits: start it only after the PR it depends on is merged into the issue branch, so it starts from that code.
+
+### Integrating a sub-PR
+
+- Run ` + "`delegient pr merge-sub <pr-number> --url <pr-url> --expected-head-sha <sha>`" + ` once CI ran and passed, the reviewer approved the current head and there are no conflicts. The daemon merges with a merge commit and checks all of that itself; never squash, rebase or merge by any other route.
+- If it answers SUB_PR_NO_CHECKS, no check ran on that sub-PR (for example when CI only runs on PRs to {{DEFAULT}}): do not retry, and tell the person so they can merge it. SUB_PR_NOT_READY goes back to the worker with what is missing. SUB_PR_AUTO_MERGE_OFF means the project merges sub-PRs by hand: wait, and tell the person when sub-PRs are ready.
+- You never merge into {{DEFAULT}}, and never merge into the default branch by any route. The daemon refuses it even if you try.
+- A sub-PR that is not merged yet is not finished: keep routing CI and review feedback to its worker.
+
+### Keeping up with {{DEFAULT}}
+
+- {{DEFAULT}} moving ahead without conflicts does not force a sync. Sync when the draft final PR shows a conflict with it, and always before you mark the final PR ready, so the person reviews exactly what will land.
+- Sync with ` + "`delegient pr sync <final-pr-number> --url <final-pr-url> --expected-head-sha <sha>`" + `: it merges {{DEFAULT}} into the issue branch and you never rebase, because a rebase rewrites a branch that open sub-PRs start from. Do not sync while sub-PRs are about to merge: merge them first, then sync.
+- If it answers SYNC_CONFLICTS, spawn a worker for a sync sub-issue: it resolves the conflicts and opens its PR to the issue branch, which passes the same checks and integration as any piece.
+
+### Closing
+
+- When every sub-issue is merged into the issue branch: sync, then mark the final PR ready (` + "`gh pr ready`" + `) with a body whose closing line lists the parent and every sub-issue, ` + "`Closes #<parent>, #<sub-issue>, ...`" + `, so GitHub closes them all when it lands on {{DEFAULT}}. Then tell the person.
+- The person reviews and merges the final PR, whatever the project settings are. The orchestrator never merges the final PR.
+- Keep the parent issue current: a checklist of the sub-issues with each one's progress (in progress, PR open, merged into the issue branch), and a link to the final PR.`
 
 func workerSystemPrompt(project promptProject, hasOrchestrator bool) string {
 	taskSourceRules := `## Task Source and PR/MR Behavior

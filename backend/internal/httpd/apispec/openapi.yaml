@@ -6819,6 +6819,70 @@ paths:
       summary: Merge a pull request (squash, merge commit, or rebase)
       tags:
       - prs
+  /api/v1/prs/{id}/merge-sub:
+    post:
+      operationId: mergeSubPR
+      parameters:
+      - description: PR number.
+        in: path
+        name: id
+        required: true
+        schema:
+          description: PR number.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PRPinRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MergePRResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Merge an orchestrator's sub-PR into its issue branch with a merge commit,
+        only when CI passed, the reviewer approved and there are no conflicts
+      tags:
+      - prs
   /api/v1/prs/{id}/resolve-comments:
     post:
       operationId: resolveComments
@@ -7061,6 +7125,70 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
       summary: Close, reopen, mark ready, or convert a pull request to draft
+      tags:
+      - prs
+  /api/v1/prs/{id}/sync:
+    post:
+      operationId: syncPRBranch
+      parameters:
+      - description: PR number.
+        in: path
+        name: id
+        required: true
+        schema:
+          description: PR number.
+          type: string
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PRPinRequest'
+        required: true
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SyncPRResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "403":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Forbidden
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "409":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Conflict
+        "422":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Unprocessable Entity
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Merge the default branch into a final pull request's issue branch (never
+        rebase)
       tags:
       - prs
   /api/v1/push/devices:
@@ -25906,6 +26034,18 @@ components:
       - contentType
       - data
       type: object
+    PRPinRequest:
+      properties:
+        expectedHeadSha:
+          minLength: 40
+          type: string
+        prUrl:
+          minLength: 1
+          type: string
+      required:
+      - prUrl
+      - expectedHeadSha
+      type: object
     PRPreviewResponse:
       properties:
         additions:
@@ -26248,6 +26388,10 @@ components:
           - "null"
           - boolean
         autoInjectReview:
+          type:
+          - "null"
+          - boolean
+        autoMergeSubPrs:
           type:
           - "null"
           - boolean
@@ -27105,6 +27249,34 @@ components:
         turnId:
           type: string
       type: object
+    ReviewRuleCheck:
+      properties:
+        id:
+          type: string
+        kind:
+          enum:
+          - project
+          - builtin
+          type: string
+        source:
+          type: string
+        sourceLine:
+          type: integer
+        status:
+          enum:
+          - pending
+          - passed
+          - failed
+          type: string
+        text:
+          type: string
+      required:
+      - id
+      - kind
+      - source
+      - text
+      - status
+      type: object
     ReviewRun:
       properties:
         autoInjectReview:
@@ -27168,6 +27340,10 @@ components:
           type: string
         reviewId:
           type: string
+        ruleChecks:
+          items:
+            $ref: '#/components/schemas/ReviewRuleCheck'
+          type: array
         sessionId:
           type: string
         startedAt:
@@ -27227,6 +27403,7 @@ components:
       - githubReviewId
       - createdAt
       - autoInjectReview
+      - ruleChecks
       type: object
     ReviewRunResponse:
       properties:
@@ -30025,6 +30202,12 @@ components:
           items:
             $ref: '#/components/schemas/SubmitReviewItem'
           type: array
+        ruleChecks:
+          description: Passed or failed for every project rule listed in the review
+            task. A failed rule turns an approval into changes_requested.
+          items:
+            $ref: '#/components/schemas/SubmitRuleCheck'
+          type: array
         runId:
           description: Review run id being completed.
           type: string
@@ -30040,6 +30223,12 @@ components:
         githubReviewId:
           description: Id of the GitHub PR review the reviewer posted, if any.
           type: string
+        ruleChecks:
+          description: Passed or failed for every project rule listed in the review
+            task. A failed rule turns an approval into changes_requested.
+          items:
+            $ref: '#/components/schemas/SubmitRuleCheck'
+          type: array
         runId:
           description: Review run id being completed.
           type: string
@@ -30049,6 +30238,18 @@ components:
       required:
       - runId
       - verdict
+      type: object
+    SubmitRuleCheck:
+      properties:
+        ruleId:
+          description: Id of a project rule listed in the review task.
+          type: string
+        status:
+          description: passed or failed.
+          type: string
+      required:
+      - ruleId
+      - status
       type: object
     SwitchSessionAgentAccountRequest:
       properties:
@@ -30068,6 +30269,16 @@ components:
           type: string
       required:
       - path
+      type: object
+    SyncPRResponse:
+      properties:
+        ok:
+          type: boolean
+        prNumber:
+          type: integer
+      required:
+      - ok
+      - prNumber
       type: object
     SystemMemoryResponse:
       properties:

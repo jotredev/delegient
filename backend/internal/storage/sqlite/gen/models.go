@@ -743,6 +743,17 @@ type Review struct {
 	IsArchived             bool
 }
 
+type ReviewRuleCheck struct {
+	RunID      string
+	Position   int64
+	RuleID     string
+	Kind       string
+	Source     string
+	SourceLine int64
+	Text       string
+	Status     string
+}
+
 type ReviewRun struct {
 	ID                      string
 	ReviewID                string
@@ -979,6 +990,10 @@ type SessionInterfaceTransitionMessage struct {
 type SessionNumFloor struct {
 	IDPrefix string
 	MaxNum   int64
+}
+
+type SessionQuitResume struct {
+	SessionID string
 }
 
 type SessionSearchDeleted struct {

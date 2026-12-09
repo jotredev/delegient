@@ -41,35 +41,6 @@ type UsageTotalsReader interface {
 	SessionUsageTotals(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]domain.SessionUsageTotals, error)
 }
 
-// RuleCheck is one reviewer rule check of a review run. The field set matches
-// the rule-check shape of issue #31 (id, kind project|builtin, source,
-// sourceLine, text, status pending|passed|failed).
-type RuleCheck struct {
-	ID         string
-	Kind       string
-	Source     string
-	SourceLine int
-	Text       string
-	Status     string
-}
-
-// RuleChecksReader returns the rule checks recorded for review runs. It is the
-// seam to #31: until that work persists rule checks, UnavailableRuleChecks is
-// used and every run reports ruleChecksAvailable:false.
-type RuleChecksReader interface {
-	// RuleChecks returns the checks for runID. ok is false when no rule results
-	// exist for the run (a run created before #31, or #31 not present).
-	RuleChecks(ctx context.Context, runID string) (checks []RuleCheck, ok bool, err error)
-}
-
-// UnavailableRuleChecks reports no rule results for any run.
-type UnavailableRuleChecks struct{}
-
-// RuleChecks implements RuleChecksReader.
-func (UnavailableRuleChecks) RuleChecks(context.Context, string) ([]RuleCheck, bool, error) {
-	return nil, false, nil
-}
-
 // Snapshot is everything the tracker and the read model know about one node at
 // one moment, read from durable facts.
 type Snapshot struct {

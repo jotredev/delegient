@@ -87,9 +87,6 @@ func startWorkflow(ctx context.Context, store *sqlite.Store, sessions sessionRea
 		Facts:      facts,
 		Usage:      store,
 		Reconciler: tracker,
-		// Reviewer rule checks arrive with issue #31; until then every review
-		// run reports ruleChecksAvailable:false.
-		RuleChecks: workflowsvc.UnavailableRuleChecks{},
 	})
 	if err := tracker.Reconcile(ctx); err != nil {
 		log.Warn("workflow tracker: initial reconcile failed", "err", err)
