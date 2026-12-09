@@ -340,6 +340,32 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersListAutomationsResponse":                   "ListAutomationsResponse",
 	"ControllersAutomationRunResponse":                     "AutomationRunResponse",
 	"ControllersListAutomationRunsResponse":                "ListAutomationRunsResponse",
+	// httpd/controllers and service/workflow: workflow plan API
+	"ControllersWorkflowPlanIDParam":       "WorkflowPlanIDParam",
+	"ControllersListWorkflowPlansQuery":    "ListWorkflowPlansQuery",
+	"ControllersWorkflowPlanResponse":      "WorkflowPlanResponse",
+	"ControllersListWorkflowPlansResponse": "ListWorkflowPlansResponse",
+	"ControllersPutWorkflowIssue":          "PutWorkflowIssue",
+	"ControllersPutWorkflowSubIssue":       "PutWorkflowSubIssue",
+	"ControllersPutWorkflowNode":           "PutWorkflowNode",
+	"ControllersPutWorkflowPlanRequest":    "PutWorkflowPlanRequest",
+	"WorkflowPlanView":                     "WorkflowPlan",
+	"WorkflowIssueView":                    "WorkflowIssue",
+	"WorkflowFinalPRView":                  "WorkflowFinalPR",
+	"WorkflowSubIssueView":                 "WorkflowSubIssue",
+	"WorkflowDependencyView":               "WorkflowDependency",
+	"WorkflowIntegrableView":               "WorkflowIntegrable",
+	"WorkflowNodePRView":                   "WorkflowNodePR",
+	"WorkflowRuleCheckView":                "WorkflowRuleCheckResponse",
+	"WorkflowRoundView":                    "WorkflowRoundResponse",
+	"WorkflowReviewerView":                 "WorkflowReviewerResponse",
+	"WorkflowTimingView":                   "WorkflowTiming",
+	"WorkflowUsageView":                    "WorkflowUsageResponse",
+	"WorkflowNodeView":                     "WorkflowNodeResponse",
+	"WorkflowTotalsView":                   "WorkflowTotals",
+	"WorkflowSegmentView":                  "WorkflowSegment",
+	"WorkflowNodeTimeView":                 "WorkflowNodeTime",
+	"WorkflowTimeView":                     "WorkflowTimeResponse",
 	// httpd/envelope
 	"EnvelopeAPIError": "APIError",
 	// observe/ownership
@@ -922,6 +948,7 @@ func operations() []operation {
 	ops = append(ops, projectOperations()...)
 	ops = append(ops, sessionOperations()...)
 	ops = append(ops, automationOperations()...)
+	ops = append(ops, workflowOperations()...)
 	ops = append(ops, prOperations()...)
 	ops = append(ops, reviewOperations()...)
 	ops = append(ops, notificationOperations()...)
@@ -5063,5 +5090,24 @@ func awakeOperations() []operation {
 		common(http.MethodPost, "/api/v1/awake/recover", "recoverAwake", nil, nil),
 		common(http.MethodDelete, "/api/v1/awake/history", "clearAwakeHistory", nil, nil),
 		common(http.MethodPost, "/api/v1/awake/downloads", "awakeDownloads", controllers.AwakeDownloadsRequest{}, nil),
+	}
+}
+
+func workflowOperations() []operation {
+	session := []any{controllers.SessionIDParam{}}
+	plan := []any{controllers.WorkflowPlanIDParam{}}
+	errs := []respUnit{
+		{http.StatusBadRequest, envelope.APIError{}},
+		{http.StatusNotFound, envelope.APIError{}},
+		{http.StatusInternalServerError, envelope.APIError{}},
+		{http.StatusNotImplemented, envelope.APIError{}},
+	}
+	putErrs := append([]respUnit{{http.StatusConflict, envelope.APIError{}}}, errs...)
+	return []operation{
+		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/workflow-plan", id: "getSessionWorkflowPlan", tag: "workflow", summary: "Get the workflow plan an orchestrator session owns, or the plan a worker session belongs to", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowPlanResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/workflow-plans", id: "listWorkflowPlans", tag: "workflow", summary: "List a project's workflow plans", pathParams: []any{controllers.ListWorkflowPlansQuery{}}, resps: append([]respUnit{{http.StatusOK, controllers.ListWorkflowPlansResponse{}}}, errs...)},
+		{method: http.MethodPut, path: "/api/v1/workflow-plans", id: "putWorkflowPlan", tag: "workflow", summary: "Create or replace an orchestrator's workflow plan", reqBody: controllers.PutWorkflowPlanRequest{}, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowPlanResponse{}}}, putErrs...)},
+		{method: http.MethodGet, path: "/api/v1/workflow-plans/{planId}", id: "getWorkflowPlan", tag: "workflow", summary: "Get one workflow plan", pathParams: plan, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowPlanResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/workflow-plans/{planId}/time", id: "getWorkflowPlanTime", tag: "workflow", summary: "Get the time segments and counted time of a workflow plan", pathParams: plan, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowTimeResponse{}}}, errs...)},
 	}
 }

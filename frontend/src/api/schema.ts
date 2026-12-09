@@ -5070,6 +5070,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/workflow-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the workflow plan an orchestrator session owns, or the plan a worker session belongs to */
+        get: operations["getSessionWorkflowPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/workspace/branches": {
         parameters: {
             query?: never;
@@ -5914,6 +5931,58 @@ export interface paths {
         };
         /** List resident memory of each live session's runtime process tree */
         get: operations["listSessionMemory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflow-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's workflow plans */
+        get: operations["listWorkflowPlans"];
+        /** Create or replace an orchestrator's workflow plan */
+        put: operations["putWorkflowPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflow-plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one workflow plan */
+        get: operations["getWorkflowPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflow-plans/{planId}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the time segments and counted time of a workflow plan */
+        get: operations["getWorkflowPlanTime"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8605,6 +8674,9 @@ export interface components {
         ListShellTerminalsResponse: {
             shellTerminals: components["schemas"]["ShellTerminalResponse"][];
         };
+        ListWorkflowPlansResponse: {
+            plans: components["schemas"]["WorkflowPlan"][];
+        };
         ListWorkspaceFilePathsResponse: {
             paths: string[];
             sessionId: string;
@@ -9158,6 +9230,36 @@ export interface components {
             pat: string;
             refreshToken?: string;
             refreshTokenExpiresIn?: number;
+        };
+        PutWorkflowIssue: {
+            branch?: string;
+            number: number;
+            title?: string;
+            url?: string;
+        };
+        PutWorkflowNode: {
+            branch?: string;
+            dependsOn?: number[];
+            estimateSeconds?: null | number;
+            /** @enum {string} */
+            kind: "worker" | "sync" | "e2e";
+            subIssue: components["schemas"]["PutWorkflowSubIssue"];
+        };
+        PutWorkflowPlanRequest: {
+            defaultBranch?: string;
+            estimateSeconds?: null | number;
+            finalPrUrl?: string;
+            issue: components["schemas"]["PutWorkflowIssue"];
+            nodes: components["schemas"]["PutWorkflowNode"][];
+            orchestratorSessionId: string;
+            projectId: string;
+            /** @enum {string} */
+            status?: "planning" | "running" | "syncing" | "ready" | "integrated" | "abandoned";
+        };
+        PutWorkflowSubIssue: {
+            number: number;
+            title?: string;
+            url?: string;
         };
         RecordAgentSignInResponse: {
             releasedKey?: string;
@@ -10851,6 +10953,202 @@ export interface components {
             account?: components["schemas"]["AgentAccountResponse"];
             /** @enum {string} */
             status: "waiting" | "complete" | "duplicate" | "mismatch" | "not_subscription";
+        };
+        WorkflowDependency: {
+            integrated: boolean;
+            nodeId: string;
+            /** @enum {string} */
+            state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "failed" | "terminated";
+        };
+        WorkflowFinalPR: {
+            /** @enum {string} */
+            ci: "unknown" | "pending" | "passing" | "failing";
+            mergeability: string;
+            number: number;
+            reviewDecision: string;
+            /** @enum {string} */
+            state: "" | "draft" | "open" | "merged" | "closed";
+            url: string;
+        };
+        WorkflowIntegrable: {
+            approved: boolean;
+            checksRan: boolean;
+            ci: boolean;
+            noConflicts: boolean;
+        };
+        WorkflowIssue: {
+            branch: string;
+            number: number;
+            title: string;
+            url: string;
+        };
+        WorkflowNodePR: {
+            /** @enum {string} */
+            ci: "unknown" | "pending" | "passing" | "failing";
+            integrable: components["schemas"]["WorkflowIntegrable"];
+            mergeability: string;
+            number: number;
+            reviewDecision: string;
+            /** @enum {string} */
+            state: "draft" | "open" | "merged" | "closed";
+            targetBranch: string;
+            url: string;
+        };
+        WorkflowNodeResponse: {
+            agent: string;
+            branch: string;
+            dependencies: components["schemas"]["WorkflowDependency"][];
+            dependsOn: string[];
+            effort: string;
+            estimateSeconds: null | number;
+            id: string;
+            /** @enum {string} */
+            kind: "worker" | "sync" | "e2e";
+            model: string;
+            position: number;
+            pr: null | components["schemas"]["WorkflowNodePR"];
+            reviewer: null | components["schemas"]["WorkflowReviewerResponse"];
+            /** @enum {string} */
+            state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "failed" | "terminated";
+            /** Format: date-time */
+            stateSince: string;
+            subIssue: components["schemas"]["WorkflowSubIssue"];
+            timing: components["schemas"]["WorkflowTiming"];
+            usage: components["schemas"]["WorkflowUsageResponse"];
+            workerSessionId: null | string;
+        };
+        WorkflowNodeTime: {
+            /** Format: int64 */
+            elapsedSeconds: number;
+            nodeId: string;
+            /** Format: int64 */
+            reworkSeconds: number;
+            /** Format: int64 */
+            waitSeconds: number;
+            /** Format: int64 */
+            workSeconds: number;
+        };
+        WorkflowPlan: {
+            defaultBranch: string;
+            estimateSeconds: null | number;
+            finalPr: null | components["schemas"]["WorkflowFinalPR"];
+            /** Format: date-time */
+            finishedAt: null | string;
+            id: string;
+            issue: components["schemas"]["WorkflowIssue"];
+            nodes: components["schemas"]["WorkflowNodeResponse"][];
+            orchestratorSessionId: string;
+            projectId: string;
+            /** Format: date-time */
+            serverNow: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** @enum {string} */
+            status: "planning" | "running" | "syncing" | "ready" | "integrated" | "abandoned";
+            totals: components["schemas"]["WorkflowTotals"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkflowPlanResponse: {
+            plan: components["schemas"]["WorkflowPlan"];
+        };
+        WorkflowReviewerResponse: {
+            agent: string;
+            reviewId: string;
+            rounds: components["schemas"]["WorkflowRoundResponse"][];
+            ruleChecksAvailable: boolean;
+            /** @enum {string} */
+            state: "waiting_pr" | "reviewing" | "approved" | "changes_requested";
+        };
+        WorkflowRoundResponse: {
+            body: string;
+            commit: string;
+            /** Format: date-time */
+            createdAt: string;
+            round: number;
+            ruleChecks: components["schemas"]["WorkflowRuleCheckResponse"][];
+            runId: string;
+            status: string;
+            /** @enum {string} */
+            verdict: "" | "approved" | "changes_requested";
+        };
+        WorkflowRuleCheckResponse: {
+            id: string;
+            /** @enum {string} */
+            kind: "project" | "builtin";
+            source: string;
+            sourceLine: number;
+            /** @enum {string} */
+            status: "pending" | "passed" | "failed";
+            text: string;
+        };
+        WorkflowSegment: {
+            /** Format: date-time */
+            endedAt: null | string;
+            /** Format: int64 */
+            id: number;
+            nodeId: string;
+            /** Format: date-time */
+            startedAt: string;
+            state: string;
+            subjectId: string;
+            /** @enum {string} */
+            subjectKind: "worker" | "reviewer";
+        };
+        WorkflowSubIssue: {
+            number: number;
+            title: string;
+            url: string;
+        };
+        WorkflowTimeResponse: {
+            perNode: components["schemas"]["WorkflowNodeTime"][];
+            segments: components["schemas"]["WorkflowSegment"][];
+            /** Format: date-time */
+            serverNow: string;
+            totals: components["schemas"]["WorkflowTotals"];
+        };
+        WorkflowTiming: {
+            /** Format: int64 */
+            elapsedSeconds: number;
+            overrun: boolean;
+            /** Format: int64 */
+            reworkSeconds: number;
+            /** Format: int64 */
+            waitSeconds: number;
+            /** Format: int64 */
+            workSeconds: number;
+        };
+        WorkflowTotals: {
+            /** Format: int64 */
+            agentWorkSeconds: number;
+            estimateSeconds: null | number;
+            /** Format: int64 */
+            issueElapsedSeconds: number;
+            overrun: boolean;
+            /** Format: double */
+            parallelFactor: number;
+            /** Format: int64 */
+            reworkSeconds: number;
+            usage: components["schemas"]["WorkflowUsageResponse"];
+            /** Format: int64 */
+            waitSeconds: number;
+        };
+        WorkflowUsageResponse: {
+            available: boolean;
+            /** Format: double */
+            cacheHitRatio: number;
+            /** Format: int64 */
+            cacheReadTokens: number;
+            /** Format: int64 */
+            cacheWriteTokens: number;
+            /** @enum {string} */
+            costKind: "reported" | "calculated" | "none";
+            /** Format: int64 */
+            costNanos: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int64 */
+            uncachedInputTokens: number;
         };
         WorkspaceBranchResponse: {
             checkedOut: boolean;
@@ -30009,6 +30307,65 @@ export interface operations {
             };
         };
     };
+    getSessionWorkflowPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPlanResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     listSessionWorkspaceBranches: {
         parameters: {
             query?: never;
@@ -32879,6 +33236,252 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListSessionMemoryResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listWorkflowPlans: {
+        parameters: {
+            query?: {
+                /** @description Project whose workflow plans to list. */
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListWorkflowPlansResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    putWorkflowPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutWorkflowPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPlanResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getWorkflowPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workflow plan identifier. */
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPlanResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getWorkflowPlanTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workflow plan identifier. */
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowTimeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Internal Server Error */
