@@ -106,8 +106,8 @@ WHEN OLD.orchestrator_session_id IS NOT NEW.orchestrator_session_id
     OR OLD.final_pr_url IS NOT NEW.final_pr_url
     OR OLD.status IS NOT NEW.status
     OR OLD.estimate_seconds IS NOT NEW.estimate_seconds
-    OR OLD.started_at IS NOT NEW.started_at
-    OR OLD.finished_at IS NOT NEW.finished_at
+    OR (OLD.started_at IS NULL) <> (NEW.started_at IS NULL)
+    OR (OLD.finished_at IS NULL) <> (NEW.finished_at IS NULL)
 BEGIN
     INSERT INTO change_log (project_id, session_id, event_type, payload, created_at)
     VALUES (NEW.project_id, NEW.orchestrator_session_id, 'session_updated',
@@ -199,7 +199,7 @@ END;
 -- +goose StatementBegin
 CREATE TRIGGER workflow_time_segments_cdc_close
 AFTER UPDATE OF ended_at ON workflow_time_segments
-WHEN OLD.ended_at IS NOT NEW.ended_at
+WHEN (OLD.ended_at IS NULL) <> (NEW.ended_at IS NULL)
 BEGIN
     INSERT INTO change_log (project_id, session_id, event_type, payload, created_at)
     SELECT p.project_id, p.orchestrator_session_id, 'session_updated',
