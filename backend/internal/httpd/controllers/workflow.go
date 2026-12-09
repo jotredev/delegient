@@ -113,6 +113,7 @@ func (c *WorkflowController) put(w http.ResponseWriter, r *http.Request) {
 		in.Nodes = append(in.Nodes, workflow.PutNodeInput{
 			Kind: domain.WorkflowNodeKind(n.Kind), SubIssueNumber: n.SubIssue.Number, SubIssueURL: n.SubIssue.URL,
 			SubIssueTitle: n.SubIssue.Title, Branch: n.Branch, EstimateSeconds: n.EstimateSeconds, DependsOn: n.DependsOn,
+			Brief: putBrief(n.Brief),
 		})
 	}
 	view, err := c.Svc.PutPlan(r.Context(), in)
@@ -121,4 +122,15 @@ func (c *WorkflowController) put(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	envelope.WriteJSON(w, http.StatusOK, WorkflowPlanResponse{Plan: view})
+}
+
+func putBrief(b *PutWorkflowBrief) *domain.WorkflowNodeBrief {
+	if b == nil {
+		return nil
+	}
+	out := &domain.WorkflowNodeBrief{Body: b.Body, PlannedFiles: b.PlannedFiles}
+	for _, c := range b.Criteria {
+		out.Criteria = append(out.Criteria, domain.WorkflowCriterion{Text: c.Text, HowChecked: c.HowChecked, Status: domain.CriterionStatus(c.Status)})
+	}
+	return out
 }

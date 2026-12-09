@@ -1236,6 +1236,14 @@ type WorkflowNode struct {
 	UpdatedAt       time.Time
 }
 
+type WorkflowNodeBrief struct {
+	NodeID           string
+	Body             string
+	CriteriaJson     string
+	PlannedFilesJson string
+	UpdatedAt        time.Time
+}
+
 type WorkflowNodeDep struct {
 	NodeID          string
 	DependsOnNodeID string

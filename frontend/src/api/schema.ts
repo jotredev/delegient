@@ -9310,6 +9310,20 @@ export interface components {
             refreshToken?: string;
             refreshTokenExpiresIn?: number;
         };
+        PutWorkflowBrief: {
+            body?: string;
+            criteria?: components["schemas"]["PutWorkflowCriterion"][];
+            plannedFiles?: string[];
+        };
+        PutWorkflowCriterion: {
+            howChecked?: string;
+            /**
+             * @description Result the orchestrator recorded for this criterion; empty when none.
+             * @enum {string}
+             */
+            status?: "" | "pending" | "met" | "unmet";
+            text: string;
+        };
         PutWorkflowIssue: {
             branch?: string;
             number: number;
@@ -9318,6 +9332,7 @@ export interface components {
         };
         PutWorkflowNode: {
             branch?: string;
+            brief?: components["schemas"]["PutWorkflowBrief"];
             dependsOn?: number[];
             estimateSeconds?: null | number;
             /** @enum {string} */
@@ -11110,6 +11125,17 @@ export interface components {
             /** @enum {string} */
             status: "waiting" | "complete" | "duplicate" | "mismatch" | "not_subscription";
         };
+        WorkflowBrief: {
+            body: string;
+            criteria: components["schemas"]["WorkflowCriterion"][];
+            plannedFiles: string[];
+        };
+        WorkflowCriterion: {
+            howChecked: string;
+            /** @enum {string} */
+            status: "" | "pending" | "met" | "unmet";
+            text: string;
+        };
         WorkflowDependency: {
             integrated: boolean;
             nodeId: string;
@@ -11153,6 +11179,7 @@ export interface components {
         WorkflowNodeResponse: {
             agent: string;
             branch: string;
+            brief?: components["schemas"]["WorkflowBrief"];
             dependencies: components["schemas"]["WorkflowDependency"][];
             dependsOn: string[];
             effort: string;

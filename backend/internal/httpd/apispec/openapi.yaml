@@ -26697,6 +26697,37 @@ components:
       required:
       - pat
       type: object
+    PutWorkflowBrief:
+      properties:
+        body:
+          type: string
+        criteria:
+          items:
+            $ref: '#/components/schemas/PutWorkflowCriterion'
+          type: array
+        plannedFiles:
+          items:
+            type: string
+          type: array
+      type: object
+    PutWorkflowCriterion:
+      properties:
+        howChecked:
+          type: string
+        status:
+          description: Result the orchestrator recorded for this criterion; empty
+            when none.
+          enum:
+          - ""
+          - pending
+          - met
+          - unmet
+          type: string
+        text:
+          type: string
+      required:
+      - text
+      type: object
     PutWorkflowIssue:
       properties:
         branch:
@@ -26714,6 +26745,8 @@ components:
       properties:
         branch:
           type: string
+        brief:
+          $ref: '#/components/schemas/PutWorkflowBrief'
         dependsOn:
           items:
             type: integer
@@ -31263,6 +31296,41 @@ components:
       required:
       - status
       type: object
+    WorkflowBrief:
+      properties:
+        body:
+          type: string
+        criteria:
+          items:
+            $ref: '#/components/schemas/WorkflowCriterion'
+          type: array
+        plannedFiles:
+          items:
+            type: string
+          type: array
+      required:
+      - body
+      - criteria
+      - plannedFiles
+      type: object
+    WorkflowCriterion:
+      properties:
+        howChecked:
+          type: string
+        status:
+          enum:
+          - ""
+          - pending
+          - met
+          - unmet
+          type: string
+        text:
+          type: string
+      required:
+      - text
+      - howChecked
+      - status
+      type: object
     WorkflowDependency:
       properties:
         integrated:
@@ -31397,6 +31465,8 @@ components:
           type: string
         branch:
           type: string
+        brief:
+          $ref: '#/components/schemas/WorkflowBrief'
         dependencies:
           items:
             $ref: '#/components/schemas/WorkflowDependency'

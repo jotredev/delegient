@@ -128,6 +128,21 @@ type UsageView struct {
 	CostKind            string  `json:"costKind" enum:"reported,calculated,none"`
 }
 
+// CriterionView is one acceptance criterion of a sub-issue with the result the
+// orchestrator recorded for it. Status is empty when none was reported.
+type CriterionView struct {
+	Text       string `json:"text"`
+	HowChecked string `json:"howChecked"`
+	Status     string `json:"status" enum:",pending,met,unmet"`
+}
+
+// BriefView is what the orchestrator reported about a sub-issue.
+type BriefView struct {
+	Body         string          `json:"body"`
+	Criteria     []CriterionView `json:"criteria"`
+	PlannedFiles []string        `json:"plannedFiles"`
+}
+
 // NodeView is one plan node.
 type NodeView struct {
 	ID              string           `json:"id"`
@@ -148,6 +163,9 @@ type NodeView struct {
 	EstimateSeconds *int64           `json:"estimateSeconds"`
 	Timing          TimingView       `json:"timing"`
 	Usage           UsageView        `json:"usage"`
+	// Brief is the sub-issue body, criteria and planned files the orchestrator
+	// reported. Absent until it reports them.
+	Brief *BriefView `json:"brief,omitempty"`
 }
 
 // TotalsView is the issue-level aggregate. Stopped time is in none of it.

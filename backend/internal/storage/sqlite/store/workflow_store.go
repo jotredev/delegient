@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -118,10 +119,15 @@ func loadWorkflowPlan(ctx context.Context, q *gen.Queries, row gen.WorkflowPlan)
 	for _, d := range deps {
 		byNode[d.NodeID] = append(byNode[d.NodeID], domain.WorkflowNodeID(d.DependsOnNodeID))
 	}
+	briefs, err := loadNodeBriefs(ctx, q, row.ID)
+	if err != nil {
+		return domain.WorkflowPlan{}, err
+	}
 	position := map[domain.WorkflowNodeID]int{}
 	plan.Nodes = make([]domain.WorkflowNode, 0, len(nodes))
 	for _, n := range nodes {
 		node := workflowNodeFromRow(n)
+		node.Brief = briefs[node.ID]
 		position[node.ID] = node.Position
 		plan.Nodes = append(plan.Nodes, node)
 	}
@@ -248,6 +254,15 @@ func (s *Store) UpsertWorkflowPlan(ctx context.Context, in domain.WorkflowPlanIn
 			EstimateSeconds: nullInt(n.EstimateSeconds), CreatedAt: now, UpdatedAt: now,
 		}); err != nil {
 			return domain.WorkflowPlan{}, fmt.Errorf("insert workflow node: %w", err)
+		}
+	}
+
+	for _, n := range in.Nodes {
+		if n.Brief == nil {
+			continue
+		}
+		if err := upsertNodeBrief(ctx, q, ids[n.SubIssueNumber], *n.Brief, now); err != nil {
+			return domain.WorkflowPlan{}, err
 		}
 	}
 
@@ -468,4 +483,48 @@ func (s *Store) SetWorkflowPlanTimes(ctx context.Context, planID domain.Workflow
 		return fmt.Errorf("set workflow plan %s times: %w", planID, err)
 	}
 	return nil
+}
+
+func upsertNodeBrief(ctx context.Context, q *gen.Queries, nodeID string, b domain.WorkflowNodeBrief, now time.Time) error {
+	criteria := b.Criteria
+	if criteria == nil {
+		criteria = []domain.WorkflowCriterion{}
+	}
+	files := b.PlannedFiles
+	if files == nil {
+		files = []string{}
+	}
+	criteriaJSON, err := json.Marshal(criteria)
+	if err != nil {
+		return fmt.Errorf("encode brief criteria: %w", err)
+	}
+	filesJSON, err := json.Marshal(files)
+	if err != nil {
+		return fmt.Errorf("encode brief files: %w", err)
+	}
+	if err := q.UpsertWorkflowNodeBrief(ctx, gen.UpsertWorkflowNodeBriefParams{
+		NodeID: nodeID, Body: b.Body, CriteriaJson: string(criteriaJSON), PlannedFilesJson: string(filesJSON), UpdatedAt: now,
+	}); err != nil {
+		return fmt.Errorf("upsert workflow node brief: %w", err)
+	}
+	return nil
+}
+
+func loadNodeBriefs(ctx context.Context, q *gen.Queries, planID string) (map[domain.WorkflowNodeID]*domain.WorkflowNodeBrief, error) {
+	rows, err := q.ListWorkflowNodeBriefsByPlan(ctx, planID)
+	if err != nil {
+		return nil, fmt.Errorf("list workflow node briefs for plan %s: %w", planID, err)
+	}
+	out := make(map[domain.WorkflowNodeID]*domain.WorkflowNodeBrief, len(rows))
+	for _, r := range rows {
+		b := &domain.WorkflowNodeBrief{Body: r.Body, Criteria: []domain.WorkflowCriterion{}, PlannedFiles: []string{}}
+		if err := json.Unmarshal([]byte(r.CriteriaJson), &b.Criteria); err != nil {
+			return nil, fmt.Errorf("decode brief criteria of node %s: %w", r.NodeID, err)
+		}
+		if err := json.Unmarshal([]byte(r.PlannedFilesJson), &b.PlannedFiles); err != nil {
+			return nil, fmt.Errorf("decode brief files of node %s: %w", r.NodeID, err)
+		}
+		out[domain.WorkflowNodeID(r.NodeID)] = b
+	}
+	return out, nil
 }

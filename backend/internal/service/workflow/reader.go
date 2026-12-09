@@ -323,6 +323,7 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 		rv := s.buildReviewer(snap)
 		nv.Reviewer = &rv
 	}
+	nv.Brief = briefView(n.Brief)
 	agg := domain.AggregateTime(segs, now)
 	nv.Timing = TimingView{
 		WorkSeconds: agg.WorkSeconds, WaitSeconds: agg.WaitSeconds, ReworkSeconds: agg.ReworkSeconds,
@@ -395,4 +396,15 @@ func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 	}
 	rv.State = domain.DeriveReviewerState(snap.Facts.ReviewRunning, verdict)
 	return rv
+}
+
+func briefView(b *domain.WorkflowNodeBrief) *BriefView {
+	if b == nil {
+		return nil
+	}
+	v := &BriefView{Body: b.Body, Criteria: make([]CriterionView, 0, len(b.Criteria)), PlannedFiles: append([]string{}, b.PlannedFiles...)}
+	for _, c := range b.Criteria {
+		v.Criteria = append(v.Criteria, CriterionView{Text: c.Text, HowChecked: c.HowChecked, Status: string(c.Status)})
+	}
+	return v
 }
