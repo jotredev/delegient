@@ -52,7 +52,7 @@ vi.mock("./host-clients", () => ({
 import { createEventTransport, EVENT_STREAM_STALL_MS } from "./event-transport";
 import { interfaceTransitionRefetchInterval } from "../hooks/useSessionInterfaceTransition";
 import { getEventsConnectionState, setEventsConnectionState } from "./events-connection";
-import { conversationQueryOptions } from "../hooks/useConversation";
+import { conversationQueryKey, conversationQueryOptions } from "../hooks/useConversation";
 
 class EventSourceStub {
 	static instances: EventSourceStub[] = [];
@@ -792,6 +792,56 @@ describe("createEventTransport", () => {
 			vi.advanceTimersByTime(200);
 			expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["agent-models", "codex"] }, { cancelRefetch: false });
 			expect(queryClient.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: ["workspaces"] }, { cancelRefetch: false });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("invalidates workflow plan queries on a workflow_plan session_updated event", () => {
+		vi.useFakeTimers();
+		try {
+			const queryClient = fakeQueryClient();
+			createEventTransport(queryClient).connect();
+			for (let seq = 60; seq < 65; seq += 1) {
+				cdcSources()[0].emit("session_updated", JSON.stringify({
+					seq,
+					projectId: "proj-1",
+					sessionId: "orchestrator-1",
+					type: "session_updated",
+					payload: { kind: "workflow_plan", planId: "p1", projectId: "proj-1", issueNumber: 19 },
+					createdAt: "2026-12-09T08:00:00Z",
+				}));
+			}
+			vi.advanceTimersByTime(200);
+			const planCalls = vi
+				.mocked(queryClient.invalidateQueries)
+				.mock.calls.filter(([filter]) => JSON.stringify((filter as { queryKey?: unknown }).queryKey) === JSON.stringify(["workflow-plan"]));
+			expect(planCalls).toHaveLength(1);
+			// The plan change must not refetch the workspace list or the orchestrator chat.
+			expect(queryClient.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: ["workspaces"] }, { cancelRefetch: false });
+			expect(queryClient.invalidateQueries).not.toHaveBeenCalledWith(
+				{ queryKey: conversationQueryKey("orchestrator-1") },
+				{ cancelRefetch: false },
+			);
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
+	it("ignores other session_updated kinds for workflow plan queries", () => {
+		vi.useFakeTimers();
+		try {
+			const queryClient = fakeQueryClient();
+			createEventTransport(queryClient).connect();
+			cdcSources()[0].emit("session_updated", JSON.stringify({
+				seq: 70,
+				projectId: "proj-1",
+				type: "session_updated",
+				payload: { kind: "model_catalog", agentId: "codex", projectId: "proj-1" },
+				createdAt: "2026-12-09T08:00:00Z",
+			}));
+			vi.advanceTimersByTime(200);
+			expect(queryClient.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: ["workflow-plan"] }, { cancelRefetch: false });
 		} finally {
 			vi.useRealTimers();
 		}
