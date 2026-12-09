@@ -297,6 +297,7 @@ type sessionLifecycle interface {
 	WaitBackgroundWorkers(ctx context.Context) error
 	WaitAgentSwitchWorkers(ctx context.Context) error
 	StopAgentsForQuit(ctx context.Context) error
+	ResumeQuitStoppedSessions(ctx context.Context) ([]domain.SessionID, error)
 	Kill(ctx context.Context, id domain.SessionID) (bool, error)
 	StopTUITurn(ctx context.Context, id domain.SessionID) error
 	Send(ctx context.Context, id domain.SessionID, message string, attachment *ports.SpawnAttachment) error

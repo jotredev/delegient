@@ -1660,6 +1660,13 @@ func Run(buildVersion string) (retErr error) {
 				sentryobs.CaptureBackground(ctx, reconcileErr, "lifecycle", "reconcile", map[string]string{"reason": "runtime"})
 			}
 			restore.done(stepRuntime)
+			// Workers the last quit stopped mid-work come back, and their
+			// orchestrator is told which ones.
+			if resumed, resumeErr := sessMgr.ResumeQuitStoppedSessions(ctx); resumeErr != nil && ctx.Err() == nil {
+				log.Warn("resuming sessions stopped by the last quit failed", "err", resumeErr)
+			} else if len(resumed) > 0 {
+				log.Info("resumed workers stopped by the last quit", "count", len(resumed))
+			}
 			// A restore cut short by shutdown is not a startup measurement.
 			if ctx.Err() == nil {
 				emitStartupSteps(telemetrySink, daemonStartupReconciledEvent, restore, daemonReconcileTotal)
