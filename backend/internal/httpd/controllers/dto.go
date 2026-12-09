@@ -2069,6 +2069,7 @@ type SetActivityRequest struct {
 	ProcessID                    int                                 `json:"processId,omitempty" minimum:"0" description:"Process id of the provider process that fired the hook (Claude's CLAUDE_PID)."`
 	Usage                        *UsageHookMetadata                  `json:"usage,omitempty" description:"Provider transcript metadata used by the local usage pipeline."`
 	PRMayHaveChanged             bool                                `json:"prMayHaveChanged,omitempty" description:"The finished tool call probably changed the session's pull request (gh pr merge, git push), so Delegient re-reads it early."`
+	ToolCall                     *SessionToolCallFacts               `json:"toolCall,omitempty" description:"The command, skill or MCP call this tool-use hook reports, kept in the session's recorded tool calls."`
 }
 
 // UsageHookMetadata is the transcript metadata carried by supported Claude

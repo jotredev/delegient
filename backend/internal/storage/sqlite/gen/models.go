@@ -990,6 +990,17 @@ type SessionSearchOwner struct {
 	Token string
 }
 
+type SessionServerRun struct {
+	ID         int64
+	SessionID  string
+	Port       int64
+	URL        string
+	Command    string
+	StartedAt  time.Time
+	StoppedAt  sql.NullTime
+	ExitReason string
+}
+
 type SessionTelemetry struct {
 	SessionID         string
 	CreatedBy         string
@@ -1012,6 +1023,22 @@ type SessionTerminalTurn struct {
 	AgentResponse   string
 	RequestedAt     time.Time
 	RespondedAt     sql.NullTime
+}
+
+type SessionToolCall struct {
+	ID            int64
+	SessionID     string
+	ToolUseID     string
+	Kind          string
+	Name          string
+	McpServer     string
+	Summary       string
+	Command       string
+	OutputExcerpt string
+	ExitCode      sql.NullInt64
+	Failed        int64
+	StartedAt     time.Time
+	EndedAt       sql.NullTime
 }
 
 type SessionVersionMove struct {

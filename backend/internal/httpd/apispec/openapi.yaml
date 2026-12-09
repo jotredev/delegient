@@ -15241,6 +15241,51 @@ paths:
       summary: Send a message to a running session's agent
       tags:
       - sessions
+  /api/v1/sessions/{sessionId}/servers:
+    get:
+      operationId: listSessionServers
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSessionServersResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the servers the daemon started for a session
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/stop-turn:
     post:
       operationId: stopSessionTurn
@@ -15282,6 +15327,77 @@ paths:
       summary: Stop an active turn without ending the session
       tags:
       - sessions
+  /api/v1/sessions/{sessionId}/tool-calls:
+    get:
+      operationId: listSessionToolCalls
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      - description: Only calls of this kind.
+        in: query
+        name: kind
+        schema:
+          description: Only calls of this kind.
+          enum:
+          - command
+          - skill
+          - mcp
+          type: string
+      - description: Page size, default 50.
+        in: query
+        name: limit
+        schema:
+          description: Page size, default 50.
+          maximum: 200
+          minimum: 1
+          type: integer
+      - description: 'RFC 3339 time: only calls that started before it. Pass the oldest
+          startedAt of the previous page.'
+        in: query
+        name: before
+        schema:
+          description: 'RFC 3339 time: only calls that started before it. Pass the
+            oldest startedAt of the previous page.'
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSessionToolCallsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the commands, skills and MCP calls an agent made in a session
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/workflow-plan:
     get:
       operationId: getSessionWorkflowPlan
@@ -24942,6 +25058,24 @@ components:
       - prs
       - linkedPrs
       type: object
+    ListSessionServersResponse:
+      properties:
+        servers:
+          items:
+            $ref: '#/components/schemas/SessionServerResponse'
+          type: array
+      required:
+      - servers
+      type: object
+    ListSessionToolCallsResponse:
+      properties:
+        toolCalls:
+          items:
+            $ref: '#/components/schemas/ToolCallResponse'
+          type: array
+      required:
+      - toolCalls
+      type: object
     ListSessionsResponse:
       properties:
         archived:
@@ -28398,6 +28532,36 @@ components:
       - rank
       - createdAt
       type: object
+    SessionServerResponse:
+      properties:
+        command:
+          type: string
+        id:
+          format: int64
+          type: integer
+        port:
+          type: integer
+        running:
+          type: boolean
+        startedAt:
+          format: date-time
+          type: string
+        stoppedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        url:
+          type: string
+      required:
+      - id
+      - port
+      - url
+      - command
+      - running
+      - startedAt
+      - stoppedAt
+      type: object
     SessionStaleBinary:
       properties:
         since:
@@ -28435,6 +28599,44 @@ components:
       - tool
       - startedAt
       - failed
+      type: object
+    SessionToolCallFacts:
+      properties:
+        command:
+          description: Shell command text.
+          maxLength: 4096
+          type: string
+        exitCode:
+          description: Exit code, when the agent reports one.
+          type:
+          - "null"
+          - integer
+        failed:
+          type: boolean
+        kind:
+          description: What kind of call this is.
+          enum:
+          - command
+          - skill
+          - mcp
+          type: string
+        mcpServer:
+          description: MCP server name, for an MCP call.
+          type: string
+        name:
+          description: 'Tool name: Bash for a command, the skill name, or the MCP
+            tool name.'
+          type: string
+        outputExcerpt:
+          description: Head and tail of the command output.
+          maxLength: 16384
+          type: string
+        summary:
+          description: The tool's own description of what it does, when the agent
+            supplied one.
+          type: string
+      required:
+      - kind
       type: object
     SessionWait:
       properties:
@@ -28539,6 +28741,10 @@ components:
           description: Delegient prompt-hook context correlation UUID, when supported.
           maxLength: 36
           type: string
+        toolCall:
+          $ref: '#/components/schemas/SessionToolCallFacts'
+          description: The command, skill or MCP call this tool-use hook reports,
+            kept in the session's recorded tool calls.
         toolName:
           description: Native tool name, for tool-use hook events.
           type: string
@@ -30035,6 +30241,61 @@ components:
       required:
       - default
       - shells
+      type: object
+    ToolCallResponse:
+      properties:
+        command:
+          type: string
+        durationMs:
+          type:
+          - "null"
+          - integer
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        exitCode:
+          type:
+          - "null"
+          - integer
+        failed:
+          type: boolean
+        id:
+          type: string
+        kind:
+          enum:
+          - command
+          - skill
+          - mcp
+          type: string
+        mcpServer:
+          type: string
+        name:
+          type: string
+        output:
+          type: string
+        outputTruncated:
+          type: boolean
+        startedAt:
+          format: date-time
+          type: string
+        summary:
+          type: string
+      required:
+      - id
+      - kind
+      - name
+      - mcpServer
+      - summary
+      - command
+      - output
+      - outputTruncated
+      - exitCode
+      - failed
+      - startedAt
+      - endedAt
+      - durationMs
       type: object
     TrackerIntakeConfig:
       properties:

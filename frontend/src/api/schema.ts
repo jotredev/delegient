@@ -5053,6 +5053,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the servers the daemon started for a session */
+        get: operations["listSessionServers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/stop-turn": {
         parameters: {
             query?: never;
@@ -5064,6 +5081,23 @@ export interface paths {
         put?: never;
         /** Stop an active turn without ending the session */
         post: operations["stopSessionTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/tool-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the commands, skills and MCP calls an agent made in a session */
+        get: operations["listSessionToolCalls"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -8662,6 +8696,12 @@ export interface components {
             prs: components["schemas"]["SessionPRSummary"][];
             sessionId: string;
         };
+        ListSessionServersResponse: {
+            servers: components["schemas"]["SessionServerResponse"][];
+        };
+        ListSessionToolCallsResponse: {
+            toolCalls: components["schemas"]["ToolCallResponse"][];
+        };
         ListSessionsResponse: {
             archived?: components["schemas"]["SessionArchiveSummary"];
             nextCursor?: string;
@@ -9996,6 +10036,18 @@ export interface components {
             snippet: string;
             title?: string;
         };
+        SessionServerResponse: {
+            command: string;
+            /** Format: int64 */
+            id: number;
+            port: number;
+            running: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            stoppedAt: null | string;
+            url: string;
+        };
         SessionStaleBinary: {
             /** Format: date-time */
             since: string;
@@ -10014,6 +10066,26 @@ export interface components {
             /** Format: date-time */
             startedAt: string;
             tool: string;
+        };
+        SessionToolCallFacts: {
+            /** @description Shell command text. */
+            command?: string;
+            /** @description Exit code, when the agent reports one. */
+            exitCode?: null | number;
+            failed?: boolean;
+            /**
+             * @description What kind of call this is.
+             * @enum {string}
+             */
+            kind: "command" | "skill" | "mcp";
+            /** @description MCP server name, for an MCP call. */
+            mcpServer?: string;
+            /** @description Tool name: Bash for a command, the skill name, or the MCP tool name. */
+            name?: string;
+            /** @description Head and tail of the command output. */
+            outputExcerpt?: string;
+            /** @description The tool's own description of what it does, when the agent supplied one. */
+            summary?: string;
         };
         SessionWait: {
             /** @enum {string} */
@@ -10066,6 +10138,8 @@ export interface components {
             subagentId?: string;
             /** @description Delegient prompt-hook context correlation UUID, when supported. */
             submissionId?: string;
+            /** @description The command, skill or MCP call this tool-use hook reports, kept in the session's recorded tool calls. */
+            toolCall?: components["schemas"]["SessionToolCallFacts"];
             /** @description Native tool name, for tool-use hook events. */
             toolName?: string;
             /** @description Native tool-use id, for tool-use hook events. */
@@ -10664,6 +10738,24 @@ export interface components {
             default: components["schemas"]["TerminalShellResponse"];
             /** @description Installed shells, one per real binary. */
             shells: components["schemas"]["TerminalShellResponse"][];
+        };
+        ToolCallResponse: {
+            command: string;
+            durationMs: null | number;
+            /** Format: date-time */
+            endedAt: null | string;
+            exitCode: null | number;
+            failed: boolean;
+            id: string;
+            /** @enum {string} */
+            kind: "command" | "skill" | "mcp";
+            mcpServer: string;
+            name: string;
+            output: string;
+            outputTruncated: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            summary: string;
         };
         TrackerIntakeConfig: {
             assignee?: string;
@@ -30250,6 +30342,65 @@ export interface operations {
             };
         };
     };
+    listSessionServers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSessionServersResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     stopSessionTurn: {
         parameters: {
             query?: never;
@@ -30280,6 +30431,72 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listSessionToolCalls: {
+        parameters: {
+            query?: {
+                /** @description Only calls of this kind. */
+                kind?: "command" | "skill" | "mcp";
+                /** @description Page size, default 50. */
+                limit?: number;
+                /** @description RFC 3339 time: only calls that started before it. Pass the oldest startedAt of the previous page. */
+                before?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSessionToolCallsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

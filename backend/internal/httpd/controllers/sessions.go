@@ -210,6 +210,7 @@ type SessionsController struct {
 	TerminalReplies          ports.AgentResolver // adapters whose Stop hook omits the reply
 	DataDir                  string
 	Usage                    UsageHookRecorder
+	ToolCalls                ToolCallRecorder
 	Attachments              *attachmentstore.Store
 	PreviewServer            ManagedPreviewServer
 	Capabilities             SessionCapabilityValidator
@@ -2765,6 +2766,7 @@ func (c *SessionsController) activity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	recordToolCall(r.Context(), c.ToolCalls, sessionID(r), sig.Event, sig.ToolUseID, in.ObservedAt, in.ToolCall)
 	if c.Usage != nil {
 		usageSignal := usagesvc.HookSignal{
 			Event:           sig.Event,

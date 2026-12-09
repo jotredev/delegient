@@ -83,6 +83,9 @@ type setActivityAPIRequest struct {
 	// PRMayHaveChanged reports a finished shell command that probably changed
 	// the session's PR (gh pr merge, git push), so the daemon re-reads it early.
 	PRMayHaveChanged bool `json:"prMayHaveChanged,omitempty"`
+	// ToolCall is the command, skill or MCP call a Claude Code tool-use hook
+	// reports, for the session's recorded tool calls.
+	ToolCall *toolCallHookFacts `json:"toolCall,omitempty"`
 }
 
 type usageHookMetadata struct {
@@ -1016,6 +1019,8 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 		req.State = string(state)
 	}
 	if domain.AgentHarness(agent) == domain.HarnessClaudeCode {
+		// Other harnesses record no tool calls until their payloads are verified.
+		req.ToolCall = hookToolCallFacts(event, payload)
 		// Claude exports its process kind to hook children. It lets the daemon
 		// tell AO's interactive runtime from a side `claude -p` in the same
 		// worktree, which inherits this session's env and launch id (#6454).
