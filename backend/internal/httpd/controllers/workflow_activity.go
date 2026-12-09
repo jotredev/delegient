@@ -163,10 +163,10 @@ func recordToolCall(ctx context.Context, rec ToolCallRecorder, session domain.Se
 	if at.IsZero() {
 		at = time.Now().UTC()
 	}
-	clean := func(s string, max int) string {
+	clean := func(s string, limit int) string {
 		s = domain.SanitizeControlChars(strings.TrimSpace(s))
-		if len(s) > max {
-			s = s[:max]
+		if len(s) > limit {
+			s = s[:limit]
 		}
 		return strings.ToValidUTF8(s, "")
 	}

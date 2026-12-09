@@ -364,7 +364,7 @@ func (s *Store) ListActiveNodesForProject(ctx context.Context, projectID domain.
 	}
 	out := make([]domain.WorkflowNode, 0, len(rows))
 	for _, r := range rows {
-		out = append(out, workflowNodeFromRow(gen.WorkflowNode(r)))
+		out = append(out, workflowNodeFromRow(r))
 	}
 	return out, nil
 }

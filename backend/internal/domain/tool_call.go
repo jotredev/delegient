@@ -72,17 +72,17 @@ func ClassifyTool(toolName string, input []byte) (kind, server, name string) {
 	}
 }
 
-// ExcerptHeadTail keeps at most max bytes of s: the first half and the last
+// ExcerptHeadTail keeps at most limit bytes of s: the first half and the last
 // half around an elision marker when s is longer. It never splits a UTF-8
 // sequence.
-func ExcerptHeadTail(s string, max int) string {
-	if max <= 0 || len(s) <= max {
+func ExcerptHeadTail(s string, limit int) string {
+	if limit <= 0 || len(s) <= limit {
 		return s
 	}
 	const marker = "\n...[output truncated]...\n"
-	keep := max - len(marker)
+	keep := limit - len(marker)
 	if keep < 2 {
-		return strings.ToValidUTF8(s[:max], "")
+		return strings.ToValidUTF8(s[:limit], "")
 	}
 	head := s[:keep/2]
 	tail := s[len(s)-(keep-keep/2):]

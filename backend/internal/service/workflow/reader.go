@@ -238,19 +238,16 @@ func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (Plan
 		StartedAt: plan.StartedAt, FinishedAt: plan.FinishedAt, ServerNow: now, UpdatedAt: plan.UpdatedAt,
 		Nodes: make([]NodeView, 0, len(plan.Nodes)),
 	}
-	if fp, err := s.finalPR(ctx, plan); err != nil {
+	finalPR, err := s.finalPR(ctx, plan)
+	if err != nil {
 		return PlanView{}, err
-	} else {
-		view.FinalPR = fp
 	}
+	view.FinalPR = finalPR
 
 	var nodesEstimate int64
 	anyEstimate := false
 	for _, n := range plan.Nodes {
-		nv, err := s.buildNode(ctx, plan, n, snaps[n.ID], states, byNode[n.ID], usage, now)
-		if err != nil {
-			return PlanView{}, err
-		}
+		nv := s.buildNode(n, snaps[n.ID], states, byNode[n.ID], usage, now)
 		if n.EstimateSeconds != nil {
 			nodesEstimate += *n.EstimateSeconds
 			anyEstimate = true
@@ -287,9 +284,9 @@ func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*Final
 	}, nil
 }
 
-func (s *Service) buildNode(ctx context.Context, plan domain.WorkflowPlan, n domain.WorkflowNode, snap Snapshot,
+func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 	states map[domain.WorkflowNodeID]domain.WorkflowNodeState, segs []domain.WorkflowSegment,
-	usage map[domain.SessionID]domain.SessionUsageTotals, now time.Time) (NodeView, error) {
+	usage map[domain.SessionID]domain.SessionUsageTotals, now time.Time) NodeView {
 	state := states[n.ID]
 	nv := NodeView{
 		ID: string(n.ID), Kind: string(n.Kind), Position: n.Position,
@@ -336,7 +333,7 @@ func (s *Service) buildNode(ctx context.Context, plan domain.WorkflowPlan, n dom
 	} else {
 		nv.Usage = usageView(domain.SessionUsageTotals{}, false)
 	}
-	return nv, nil
+	return nv
 }
 
 func stateSince(n domain.WorkflowNode, segs []domain.WorkflowSegment) time.Time {

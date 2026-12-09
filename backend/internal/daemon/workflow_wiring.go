@@ -69,7 +69,7 @@ type sessionActivityLog struct{ *sqlite.Store }
 
 // SessionMode reports a session's interface mode, or found=false when unknown.
 func (l sessionActivityLog) SessionMode(ctx context.Context, id domain.SessionID) (domain.SessionMode, bool, error) {
-	rec, found, err := l.Store.GetSession(ctx, id)
+	rec, found, err := l.GetSession(ctx, id)
 	if err != nil || !found {
 		return "", found, err
 	}

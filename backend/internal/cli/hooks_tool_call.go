@@ -119,9 +119,9 @@ func bashResponse(raw json.RawMessage) (string, *int) {
 	return out, code
 }
 
-func truncateRunes(s string, max int) string {
-	if len([]rune(s)) <= max {
+func truncateRunes(s string, limit int) string {
+	if len([]rune(s)) <= limit {
 		return s
 	}
-	return fmt.Sprintf("%s…", string([]rune(s)[:max]))
+	return fmt.Sprintf("%s…", string([]rune(s)[:limit]))
 }
