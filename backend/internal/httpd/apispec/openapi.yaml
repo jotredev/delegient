@@ -12922,6 +12922,51 @@ paths:
       summary: Mark a session terminated and tear down runtime/workspace resources
       tags:
       - sessions
+  /api/v1/sessions/{sessionId}/mcp-usage:
+    get:
+      operationId: getSessionMCPUsage
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SessionMCPUsageResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Get the approximate tokens and cost each MCP server added to a session
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/merge-policy:
     patch:
       operationId: setSessionMergePolicy
@@ -25617,6 +25662,93 @@ components:
       required:
       - prUrl
       type: object
+    MCPServerUsageResponse:
+      properties:
+        approximate:
+          description: 'Always true: no agent reports per-tool use, these are Delegient''s
+            estimates.'
+          type: boolean
+        basis:
+          description: 'measured_delta: the growth of the model''s reported input
+            around the call. size_estimate: response bytes divided by 4. mixed: both
+            across the server''s calls.'
+          enum:
+          - ""
+          - measured_delta
+          - size_estimate
+          - mixed
+          type: string
+        bytes:
+          description: Summed response size of the sized calls. Only the size is kept,
+            never the response.
+          minimum: 0
+          type:
+          - "null"
+          - integer
+        costKind:
+          description: reported when every priced response carried provider-reported
+            usage, calculated otherwise.
+          enum:
+          - ""
+          - reported
+          - calculated
+          type: string
+        costNanos:
+          description: Approximate cost in nano-USD, priced with the usage rates of
+            the model responses that carried the tokens. Absent when any of those
+            has no price.
+          minimum: 0
+          type:
+          - "null"
+          - integer
+        injectedTokens:
+          description: Tokens the responses added to the context.
+          minimum: 0
+          type:
+          - "null"
+          - integer
+        server:
+          type: string
+        sizedCalls:
+          description: Calls whose response size was recorded; only these feed the
+            figures below.
+          minimum: 0
+          type: integer
+        tokens:
+          $ref: '#/components/schemas/MCPTokensResponse'
+        uses:
+          description: Calls recorded for the server.
+          minimum: 0
+          type: integer
+      required:
+      - server
+      - uses
+      - approximate
+      type: object
+    MCPTokensResponse:
+      properties:
+        cacheRead:
+          description: Tokens the later model responses re-read from the cache, until
+            the context was compacted.
+          minimum: 0
+          type:
+          - "null"
+          - integer
+        cacheWrite:
+          description: Tokens of the responses the next model response wrote to the
+            cache.
+          minimum: 0
+          type:
+          - "null"
+          - integer
+        uncachedInput:
+          description: Tokens of the responses the next model response billed as plain
+            input.
+          minimum: 0
+          type:
+          - "null"
+          - integer
+      type: object
     MarkAllNotificationsReadRequest:
       properties:
         ids:
@@ -28361,6 +28493,15 @@ components:
       - supported
       - targetMode
       type: object
+    SessionMCPUsageResponse:
+      properties:
+        mcpUsage:
+          items:
+            $ref: '#/components/schemas/MCPServerUsageResponse'
+          type: array
+      required:
+      - mcpUsage
+      type: object
     SessionMemoryProcessResponse:
       properties:
         command:
@@ -29242,6 +29383,16 @@ components:
           description: Head and tail of the command output.
           maxLength: 16384
           type: string
+        responseBytes:
+          description: Size in bytes of an MCP call's response text. Only the size
+            is kept, never the response.
+          minimum: 0
+          type:
+          - "null"
+          - integer
+        subagent:
+          description: The call was made by a subagent.
+          type: boolean
         summary:
           description: The tool's own description of what it does, when the agent
             supplied one.

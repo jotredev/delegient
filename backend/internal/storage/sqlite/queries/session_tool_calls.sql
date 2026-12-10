@@ -1,6 +1,6 @@
 -- name: UpsertSessionToolCall :exec
-INSERT INTO session_tool_calls (session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO session_tool_calls (session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path, response_bytes, in_subagent)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (session_id, tool_use_id) DO UPDATE SET
     name           = CASE WHEN excluded.name <> '' THEN excluded.name ELSE session_tool_calls.name END,
     mcp_server     = CASE WHEN excluded.mcp_server <> '' THEN excluded.mcp_server ELSE session_tool_calls.mcp_server END,
@@ -11,7 +11,9 @@ ON CONFLICT (session_id, tool_use_id) DO UPDATE SET
     exit_code      = COALESCE(excluded.exit_code, session_tool_calls.exit_code),
     failed         = CASE WHEN excluded.failed <> 0 OR session_tool_calls.failed <> 0 THEN 1 ELSE 0 END,
     started_at     = CASE WHEN excluded.started_at < session_tool_calls.started_at THEN excluded.started_at ELSE session_tool_calls.started_at END,
-    ended_at       = COALESCE(excluded.ended_at, session_tool_calls.ended_at);
+    ended_at       = COALESCE(excluded.ended_at, session_tool_calls.ended_at),
+    response_bytes = COALESCE(excluded.response_bytes, session_tool_calls.response_bytes),
+    in_subagent    = CASE WHEN excluded.in_subagent <> 0 OR session_tool_calls.in_subagent <> 0 THEN 1 ELSE 0 END;
 
 -- name: ListSessionToolCalls :many
 SELECT id, session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path
@@ -40,3 +42,12 @@ WHERE session_id = sqlc.arg(session_id)
   AND (sqlc.arg(use_before) = 0 OR started_at < sqlc.arg(before))
 ORDER BY started_at DESC, id DESC
 LIMIT sqlc.arg(row_limit);
+
+-- name: ListSessionCallsForMCPUsage :many
+-- Every call a session's main agent made, oldest first, with the facts the MCP
+-- usage estimate needs: when it ran, which kind and server, and how big the
+-- response was. No command text, output or path leaves the table.
+SELECT kind, mcp_server, failed, started_at, ended_at, response_bytes, in_subagent
+FROM session_tool_calls
+WHERE session_id = sqlc.arg(session_id)
+ORDER BY started_at, id;

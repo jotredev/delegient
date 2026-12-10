@@ -209,3 +209,100 @@ func TestRecordToolCallKeepsFilePathOnlyForFileTools(t *testing.T) {
 		t.Fatalf("only file tools carry a path: %+v", rec.calls[1])
 	}
 }
+
+func TestRecordToolCallKeepsMCPResponseSizeOnly(t *testing.T) {
+	rec := &captureRecorder{}
+	size, negative := int64(2048), int64(-1)
+	at := time.Date(2026, 12, 10, 12, 0, 0, 0, time.UTC)
+	recordToolCall(context.Background(), rec, "s1", "post-tool-use", "m1", at, &SessionToolCallFacts{
+		Kind: "mcp", Name: "get", MCPServer: "figma", ResponseBytes: &size, Subagent: true, OutputExcerpt: "secret", Command: "secret",
+	})
+	recordToolCall(context.Background(), rec, "s1", "post-tool-use", "m2", at, &SessionToolCallFacts{Kind: "mcp", Name: "get", MCPServer: "figma", ResponseBytes: &negative})
+	recordToolCall(context.Background(), rec, "s1", "post-tool-use", "c1", at, &SessionToolCallFacts{Kind: "command", Command: "ls", ResponseBytes: &size, Subagent: true})
+	if len(rec.calls) != 3 {
+		t.Fatalf("calls = %+v", rec.calls)
+	}
+	m := rec.calls[0]
+	if m.ResponseBytes == nil || *m.ResponseBytes != 2048 || !m.InSubagent || m.OutputExcerpt != "" || m.Command != "" {
+		t.Fatalf("mcp = %+v", m)
+	}
+	if rec.calls[1].ResponseBytes != nil {
+		t.Fatalf("a negative size is dropped: %+v", rec.calls[1])
+	}
+	if rec.calls[2].ResponseBytes != nil || rec.calls[2].InSubagent {
+		t.Fatalf("only MCP calls carry a size: %+v", rec.calls[2])
+	}
+}
+
+type fakeMCPUsage struct {
+	servers []domain.MCPServerUsage
+	mode    domain.SessionMode
+}
+
+func (f *fakeMCPUsage) MCPUsage(_ context.Context, _ domain.SessionID, mode domain.SessionMode) ([]domain.MCPServerUsage, error) {
+	f.mode = mode
+	return f.servers, nil
+}
+
+func mcpUsageRouter(log SessionActivityLog, src MCPUsageSource) http.Handler {
+	r := chi.NewRouter()
+	r.Route("/api/v1", func(r chi.Router) { (&SessionActivityController{Log: log, MCPUsage: src}).Register(r) })
+	return r
+}
+
+func TestSessionMCPUsageEndpoint(t *testing.T) {
+	i := func(v int64) *int64 { return &v }
+	src := &fakeMCPUsage{servers: []domain.MCPServerUsage{
+		{
+			Server: "figma", Uses: 3, SizedCalls: 2, ResponseBytes: 8000, InjectedTokens: 2400, UncachedInput: i(1900), CacheWrite: i(500),
+			CacheRead: i(7200), CostNanos: i(1_500_000), CostKind: domain.UsageCostReported, Basis: domain.MCPBasisMeasuredDelta,
+		},
+		{Server: "linear", Uses: 1},
+	}}
+	h := mcpUsageRouter(&fakeActivityLog{mode: domain.SessionModeTUI, known: true}, src)
+	rec := getJSON(h, "/api/v1/sessions/w1/mcp-usage")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	var got struct {
+		MCPUsage []map[string]any `json:"mcpUsage"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if src.mode != domain.SessionModeTUI || len(got.MCPUsage) != 2 {
+		t.Fatalf("mode %q body %s", src.mode, rec.Body)
+	}
+	figma := got.MCPUsage[0]
+	tokens, _ := figma["tokens"].(map[string]any)
+	if figma["server"] != "figma" || figma["uses"] != float64(3) || figma["bytes"] != float64(8000) || figma["injectedTokens"] != float64(2400) ||
+		figma["costNanos"] != float64(1_500_000) || figma["costKind"] != "reported" || figma["basis"] != "measured_delta" || figma["approximate"] != true ||
+		tokens["uncachedInput"] != float64(1900) || tokens["cacheWrite"] != float64(500) || tokens["cacheRead"] != float64(7200) {
+		t.Fatalf("figma = %v", figma)
+	}
+	// A server with no data has no invented figure: only its uses and the
+	// always-true approximate flag.
+	linear := got.MCPUsage[1]
+	for _, key := range []string{"bytes", "injectedTokens", "tokens", "costNanos", "costKind", "basis", "sizedCalls"} {
+		if _, present := linear[key]; present {
+			t.Fatalf("%s must be absent when unknown: %v", key, linear)
+		}
+	}
+	if linear["uses"] != float64(1) || linear["approximate"] != true {
+		t.Fatalf("linear = %v", linear)
+	}
+}
+
+func TestSessionMCPUsageEmptyUnknownAndNotWired(t *testing.T) {
+	empty := mcpUsageRouter(&fakeActivityLog{mode: domain.SessionModeChat, known: true}, &fakeMCPUsage{})
+	rec := getJSON(empty, "/api/v1/sessions/w1/mcp-usage")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"mcpUsage":[]`) {
+		t.Fatalf("empty = %d %s", rec.Code, rec.Body)
+	}
+	if rec := getJSON(mcpUsageRouter(&fakeActivityLog{known: false}, &fakeMCPUsage{}), "/api/v1/sessions/none/mcp-usage"); rec.Code != http.StatusNotFound {
+		t.Fatalf("unknown session = %d", rec.Code)
+	}
+	if rec := getJSON(mcpUsageRouter(&fakeActivityLog{known: true}, nil), "/api/v1/sessions/w1/mcp-usage"); rec.Code != http.StatusNotImplemented {
+		t.Fatalf("not wired = %d", rec.Code)
+	}
+}

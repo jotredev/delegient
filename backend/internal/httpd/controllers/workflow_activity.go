@@ -39,6 +39,8 @@ type SessionActivityController struct {
 	Prompts DeliveredPromptLog
 	// Events serves GET /sessions/{sessionId}/events; nil refuses it.
 	Events SessionEventSource
+	// MCPUsage serves GET /sessions/{sessionId}/mcp-usage; nil refuses it.
+	MCPUsage MCPUsageSource
 	// Now is the clock; nil uses the system clock.
 	Now func() time.Time
 }
@@ -49,6 +51,7 @@ func (c *SessionActivityController) Register(r chi.Router) {
 	r.Get("/sessions/{sessionId}/servers", c.servers)
 	r.Get("/sessions/{sessionId}/delivered-prompts", c.deliveredPrompts)
 	r.Get("/sessions/{sessionId}/events", c.events)
+	r.Get("/sessions/{sessionId}/mcp-usage", c.mcpUsage)
 }
 
 const (
@@ -190,6 +193,13 @@ func recordToolCall(ctx context.Context, rec ToolCallRecorder, session domain.Se
 	call := domain.ToolCall{
 		SessionID: session, ToolUseID: toolUseID, Kind: f.Kind, Name: clean(f.Name, 256), MCPServer: clean(f.MCPServer, 256),
 		Summary: clean(f.Summary, 512), Failed: f.Failed, ExitCode: f.ExitCode, StartedAt: at,
+	}
+	if f.Kind == domain.ToolCallMCP {
+		// Only the size of an MCP response is kept, never its content.
+		if f.ResponseBytes != nil && *f.ResponseBytes >= 0 {
+			call.ResponseBytes = f.ResponseBytes
+		}
+		call.InSubagent = f.Subagent
 	}
 	if f.Kind == domain.ToolCallTool {
 		call.FilePath = clean(f.FilePath, 4096)

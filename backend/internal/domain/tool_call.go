@@ -42,8 +42,13 @@ type ToolCall struct {
 	OutputExcerpt string
 	ExitCode      *int
 	Failed        bool
-	StartedAt     time.Time
-	EndedAt       *time.Time
+	// ResponseBytes is the size of an MCP call's response text, never the text.
+	// Nil when the agent gave no response.
+	ResponseBytes *int64
+	// InSubagent marks a call a subagent made.
+	InSubagent bool
+	StartedAt  time.Time
+	EndedAt    *time.Time
 }
 
 // ClassifyTool maps a native tool name and its input onto a recorded kind.

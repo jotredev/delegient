@@ -15,6 +15,8 @@ type SessionToolCallFacts struct {
 	OutputExcerpt string `json:"outputExcerpt,omitempty" maxLength:"16384" description:"Head and tail of the command output."`
 	ExitCode      *int   `json:"exitCode,omitempty" description:"Exit code, when the agent reports one."`
 	Failed        bool   `json:"failed,omitempty"`
+	ResponseBytes *int64 `json:"responseBytes,omitempty" minimum:"0" description:"Size in bytes of an MCP call's response text. Only the size is kept, never the response."`
+	Subagent      bool   `json:"subagent,omitempty" description:"The call was made by a subagent."`
 }
 
 // ListSessionToolCallsQuery is the query string of GET

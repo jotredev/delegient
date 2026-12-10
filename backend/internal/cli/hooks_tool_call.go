@@ -22,6 +22,9 @@ type toolCallHookFacts struct {
 	OutputExcerpt string `json:"outputExcerpt,omitempty"`
 	ExitCode      *int   `json:"exitCode,omitempty"`
 	Failed        bool   `json:"failed,omitempty"`
+	// ResponseBytes is the size of an MCP response's text; the text never leaves.
+	ResponseBytes *int64 `json:"responseBytes,omitempty"`
+	Subagent      bool   `json:"subagent,omitempty"`
 }
 
 // hookToolCallFacts builds the tool-call facts of a Claude Code tool-use hook,
@@ -38,6 +41,7 @@ func hookToolCallFacts(event string, payload []byte) *toolCallHookFacts {
 		ToolResponse json.RawMessage `json:"tool_response"`
 		Error        string          `json:"error"`
 		Cwd          string          `json:"cwd"`
+		AgentID      string          `json:"agent_id"`
 	}
 	if json.Unmarshal(normalizeHookPayload(payload), &p) != nil || p.ToolName == "" {
 		return nil
@@ -54,6 +58,12 @@ func hookToolCallFacts(event string, payload []byte) *toolCallHookFacts {
 		return nil
 	}
 	facts := &toolCallHookFacts{Kind: kind, Name: name, MCPServer: server}
+	if kind == domain.ToolCallMCP {
+		facts.Subagent = strings.TrimSpace(p.AgentID) != ""
+		if event == "post-tool-use" {
+			facts.ResponseBytes = mcpResponseBytes(p.ToolResponse)
+		}
+	}
 	if kind != domain.ToolCallCommand {
 		facts.Failed = event == "post-tool-use-failure"
 		return facts
@@ -133,4 +143,40 @@ func truncateRunes(s string, limit int) string {
 		return s
 	}
 	return fmt.Sprintf("%s…", string([]rune(s)[:limit]))
+}
+
+// mcpResponseBytes measures an MCP tool response: the text of its content
+// blocks, or the response itself when it is a plain string. Only the length
+// leaves; nil when the agent sent no response. Images and other non-text blocks
+// are not counted, since their bytes are not what the model reads.
+func mcpResponseBytes(raw json.RawMessage) *int64 {
+	if len(raw) == 0 || string(raw) == "null" {
+		return nil
+	}
+	var text string
+	if json.Unmarshal(raw, &text) == nil {
+		n := int64(len(text))
+		return &n
+	}
+	type block struct {
+		Type string `json:"type"`
+		Text string `json:"text"`
+	}
+	var blocks []block
+	var obj struct {
+		Content []block `json:"content"`
+	}
+	switch {
+	case json.Unmarshal(raw, &blocks) == nil:
+	case json.Unmarshal(raw, &obj) == nil && obj.Content != nil:
+		blocks = obj.Content
+	default:
+		n := int64(len(raw))
+		return &n
+	}
+	var n int64
+	for _, b := range blocks {
+		n += int64(len(b.Text))
+	}
+	return &n
 }
