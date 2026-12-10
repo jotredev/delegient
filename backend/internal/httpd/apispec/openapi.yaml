@@ -11805,6 +11805,51 @@ paths:
       summary: Promote a queued message into the in-flight turn
       tags:
       - conversations
+  /api/v1/sessions/{sessionId}/delivered-prompts:
+    get:
+      operationId: listSessionDeliveredPrompts
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListDeliveredPromptsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the prompts delivered to a session's agent, with who caused each
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/device:
     get:
       operationId: getSessionDevice
@@ -23858,6 +23903,42 @@ components:
       - ok
       - sessionId
       type: object
+    DeliveredPromptResponse:
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        origin:
+          description: Who caused the prompt; empty when it is not known.
+          enum:
+          - ""
+          - delegient
+          - orchestrator
+          - reviewer
+          - person
+          - automation
+          type: string
+        role:
+          description: system is the standing instructions Delegient composed, task
+            the first task, correction any later message.
+          enum:
+          - system
+          - task
+          - correction
+          type: string
+        text:
+          description: The exact text delivered.
+          type: string
+      required:
+      - id
+      - role
+      - origin
+      - text
+      - createdAt
+      type: object
     DequeuePRRequest:
       properties:
         prUrl:
@@ -25026,6 +25107,15 @@ components:
           type: array
       required:
       - cues
+      type: object
+    ListDeliveredPromptsResponse:
+      properties:
+        prompts:
+          items:
+            $ref: '#/components/schemas/DeliveredPromptResponse'
+          type: array
+      required:
+      - prompts
       type: object
     ListDirsResponse:
       properties:

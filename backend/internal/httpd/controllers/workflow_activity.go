@@ -33,12 +33,17 @@ type SessionActivityLog interface {
 
 // SessionActivityController serves GET /sessions/{sessionId}/tool-calls and
 // /servers.
-type SessionActivityController struct{ Log SessionActivityLog }
+type SessionActivityController struct {
+	Log SessionActivityLog
+	// Prompts serves GET /sessions/{sessionId}/delivered-prompts; nil refuses it.
+	Prompts DeliveredPromptLog
+}
 
 // Register mounts the routes on r.
 func (c *SessionActivityController) Register(r chi.Router) {
 	r.Get("/sessions/{sessionId}/tool-calls", c.toolCalls)
 	r.Get("/sessions/{sessionId}/servers", c.servers)
+	r.Get("/sessions/{sessionId}/delivered-prompts", c.deliveredPrompts)
 }
 
 const (

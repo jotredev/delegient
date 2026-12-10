@@ -315,6 +315,7 @@ var shippedMigrations = map[int64]string{
 	20261209194103905: "20261209194103905_session_tool_calls.sql",
 	20261209194105141: "20261209194105141_session_server_runs.sql",
 	20261209235051324: "20261209235051324_workflow_node_brief.sql",
+	20261210000017074: "20261210000017074_session_delivered_prompts.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they

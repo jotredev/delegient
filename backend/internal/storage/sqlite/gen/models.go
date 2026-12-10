@@ -930,6 +930,15 @@ type SessionCommitAttribution struct {
 	PRFooter  sql.NullInt64
 }
 
+type SessionDeliveredPrompt struct {
+	ID        int64
+	SessionID string
+	Role      string
+	Origin    string
+	Text      string
+	CreatedAt time.Time
+}
+
 type SessionFork struct {
 	ForkSessionID   string
 	SourceSessionID string

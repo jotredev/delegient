@@ -347,6 +347,8 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersListSessionToolCallsResponse": "ListSessionToolCallsResponse",
 	"ControllersSessionServerResponse":        "SessionServerResponse",
 	"ControllersListSessionServersResponse":   "ListSessionServersResponse",
+	"ControllersDeliveredPromptResponse":      "DeliveredPromptResponse",
+	"ControllersListDeliveredPromptsResponse": "ListDeliveredPromptsResponse",
 	"ControllersWorkflowPlanIDParam":          "WorkflowPlanIDParam",
 	"ControllersListWorkflowPlansQuery":       "ListWorkflowPlansQuery",
 	"ControllersWorkflowPlanResponse":         "WorkflowPlanResponse",
@@ -5154,6 +5156,7 @@ func workflowOperations() []operation {
 		{method: http.MethodGet, path: "/api/v1/workflow-plans/{planId}", id: "getWorkflowPlan", tag: "workflow", summary: "Get one workflow plan", pathParams: plan, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowPlanResponse{}}}, errs...)},
 		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/tool-calls", id: "listSessionToolCalls", tag: "workflow", summary: "List the commands, skills and MCP calls an agent made in a session", pathParams: []any{controllers.SessionIDParam{}, controllers.ListSessionToolCallsQuery{}}, resps: append([]respUnit{{http.StatusOK, controllers.ListSessionToolCallsResponse{}}}, errs...)},
 		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/servers", id: "listSessionServers", tag: "workflow", summary: "List the servers the daemon started for a session", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.ListSessionServersResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/delivered-prompts", id: "listSessionDeliveredPrompts", tag: "workflow", summary: "List the prompts delivered to a session's agent, with who caused each", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.ListDeliveredPromptsResponse{}}}, errs...)},
 		{method: http.MethodGet, path: "/api/v1/workflow-plans/{planId}/time", id: "getWorkflowPlanTime", tag: "workflow", summary: "Get the time segments and counted time of a workflow plan", pathParams: plan, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowTimeResponse{}}}, errs...)},
 	}
 }
