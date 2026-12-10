@@ -98,32 +98,49 @@ function demoGit(number: number, now: number): Git | undefined {
 	}
 }
 
-/** The brief the orchestrator reported for each demo worker (#44). */
+/** The brief the orchestrator reported for each demo worker (#44 has none: it was not written by sections). */
 function demoBrief(number: number): Brief | undefined {
 	switch (number) {
 		case 41: return {
-			body: "Create the endpoints that start the Google and GitHub sign in and receive the provider's callback.",
+			body: "Crear los endpoints que inician el inicio de sesión con Google y GitHub y reciben la vuelta del proveedor, para que la app pueda autenticar al usuario.",
+			context: "Es la primera pieza del issue #40: #43 usará estos endpoints.",
 			criteria: [
-				{ howChecked: "Contract tests against both providers", status: "met", text: "Both providers return a valid user" },
-				{ howChecked: "Unit test of the error mapping", status: "met", text: "OAuth errors carry a clear message" },
+				{ howChecked: "Tests de contrato contra los dos proveedores", status: "met", text: "Los dos proveedores devuelven un usuario válido" },
+				{ howChecked: "Test unitario de la traducción de errores", status: "met", text: "Los errores de OAuth tienen un mensaje claro" },
+				{ howChecked: "El revisor lo confirmó", status: "met", text: "Incluye sus propios tests" },
 			],
+			delivery: ["Rama: parte de feat/40-login-social", "PR contra feat/40-login-social, no contra main", "No integra nada"],
+			goal: "Crear los endpoints que inician el inicio de sesión con Google y GitHub y reciben la vuelta del proveedor.",
+			mayTouch: ["backend/internal/auth/oauth.go (nuevo)", "`backend/internal/httpd/controllers/auth.go`"],
+			mustNotTouch: ["Cualquier archivo del frontend: la interfaz es de #42"],
 			plannedFiles: ["backend/internal/auth/oauth.go", "backend/internal/httpd/controllers/auth.go"],
 		};
 		case 42: return {
-			body: "Build the sign in screen with the Google and GitHub buttons and their loading and error states.",
+			body: "Construir la pantalla de inicio de sesión con los botones de Google y GitHub, con sus estados de carga y de error.",
+			context: "Usa los endpoints de #41 cuando estén; mientras tanto, un cliente falso.",
 			criteria: [
-				{ howChecked: "Review against DESIGN.md", status: "pending", text: "Buttons follow DESIGN.md" },
-				{ howChecked: "Translation parity test", status: "", text: "Every text goes through the translation system" },
+				{ howChecked: "Revisión contra DESIGN.md", status: "pending", text: "Botones según DESIGN.md" },
+				{ howChecked: "Test de paridad de traducciones", status: "", text: "Textos por el sistema de traducciones" },
+				{ howChecked: "Lo comprobará el revisor cuando haya PR", status: "", text: "Incluye sus propios tests" },
 			],
+			delivery: ["Rama: parte de feat/40-login-social", "PR contra feat/40-login-social, no contra main", "No integra nada"],
+			goal: "Construir la pantalla de inicio de sesión con los botones de Google y GitHub y sus estados de carga y error.",
+			mayTouch: ["frontend/src/renderer/components/SignIn.tsx", "frontend/src/renderer/i18n/es.json"],
+			mustNotTouch: ["Todo el backend: es de #41 y #43"],
 			plannedFiles: ["frontend/src/renderer/components/SignIn.tsx"],
 		};
 		case 43: return {
-			body: "Keep the session safe and renew the token five minutes before it expires.",
+			body: "Guardar la sesión del usuario de forma segura y renovar el token antes de que caduque, para que nadie tenga que volver a iniciar sesión cada hora.",
+			context: "#41 ya está integrado: expone /auth/callback y el tipo Session en backend/internal/auth/oauth.go. Úsalos; no los cambies.",
 			criteria: [
-				{ howChecked: "Unit test with the clock moved forward", status: "met", text: "The token is renewed 5 minutes before it expires" },
-				{ howChecked: "Reviewer rule check: no secrets in plain text", status: "unmet", text: "The stored token is not readable as plain text" },
-				{ howChecked: "go test ./internal/auth/...", status: "pending", text: "Signing out deletes the stored token" },
+				{ howChecked: "Test unitario con el reloj adelantado", status: "met", text: "El token se renueva 5 minutos antes de caducar" },
+				{ howChecked: "Regla del revisor: ningún secreto en texto plano", status: "unmet", text: "El token guardado no se puede leer como texto plano" },
+				{ howChecked: "go test ./internal/auth/...", status: "pending", text: "Cerrar sesión borra el token guardado" },
 			],
+			delivery: ["Rama: parte de feat/40-login-social", "PR contra feat/40-login-social, no contra main", "No integra nada"],
+			goal: "Guardar la sesión de forma segura y renovar el token 5 minutos antes de que caduque.",
+			mayTouch: ["backend/internal/auth/refresh.go (nuevo)", "`backend/internal/auth/session_store.go`", "frontend/src/renderer/lib/auth.ts"],
+			mustNotTouch: ["La pantalla de inicio de sesión: es de #42", "backend/internal/auth/oauth.go: es de #41"],
 			plannedFiles: ["backend/internal/auth/refresh.go", "backend/internal/auth/session_store.go", "frontend/src/renderer/lib/auth.ts"],
 		};
 		default: return undefined;
@@ -202,7 +219,7 @@ function plan(
 			branch: ISSUE_BRANCH,
 			number: 40,
 			sync: { behindDefault: 3, lastSyncedAt: null },
-			title: "Social login with Google and GitHub",
+			title: "Inicio de sesión con Google y GitHub",
 			url: "https://github.com/acme/app/issues/40",
 		},
 		nodes,
@@ -235,18 +252,18 @@ const finalPr = (state: FinalPr["state"]): FinalPr => ({
 });
 
 const LONG_TITLES = [
-	"Endpoints OAuth en el daemon with a deliberately long title that must wrap",
-	"Login buttons with loading and error states for every provider",
-	"Session storage in the system keychain and token refresh before expiry",
-	"Account linking when the email already exists under another provider",
-	"Sign out everywhere and revoke every stored token on the server",
-	"Rate limiting and abuse protection for the callback endpoints",
-	"Audit log of every sign in, sign out and failed attempt",
-	"Settings page to connect and disconnect providers",
-	"Onboarding step that explains what each provider can see",
-	"Telemetry events for the whole login funnel without personal data",
-	"Documentation for the provider setup and local development",
-	"End to end tests for the complete login flow",
+	"Endpoints OAuth en el daemon con un título deliberadamente largo que tiene que partirse en varias líneas",
+	"Botones de inicio de sesión con estados de carga y de error para cada proveedor",
+	"Guardar la sesión en el llavero del sistema y refrescar el token antes de que caduque",
+	"Vincular la cuenta cuando el correo ya existe con otro proveedor",
+	"Cerrar sesión en todos los dispositivos y revocar cada token guardado en el servidor",
+	"Límite de peticiones y protección contra abusos en los endpoints de vuelta",
+	"Registro de auditoría de cada inicio de sesión, cierre de sesión e intento fallido",
+	"Página de ajustes para conectar y desconectar proveedores",
+	"Paso de bienvenida que explica qué puede ver cada proveedor",
+	"Eventos de telemetría de todo el embudo de inicio de sesión sin datos personales",
+	"Documentación de la configuración de proveedores y del desarrollo local",
+	"Tests de extremo a extremo del flujo completo de inicio de sesión",
 ];
 
 export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: string): WorkflowPlan {
@@ -260,10 +277,10 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 				"planning",
 				buildNodes(
 					[
-						{ number: 41, title: "OAuth endpoints in the daemon", state: "queued", reviewer: { state: "waiting_pr", agent: "" } },
-						{ number: 42, title: "Login buttons", state: "queued", reviewer: { state: "waiting_pr", agent: "" } },
-						{ number: 43, title: "Session and token refresh", state: "waiting_deps", dependsOn: [41], reviewer: { state: "waiting_pr", agent: "" } },
-						{ number: 44, title: "End to end tests", state: "waiting_deps", kind: "e2e", dependsOn: [41, 42, 43], reviewer: null },
+						{ number: 41, title: "Endpoints OAuth en el daemon", state: "queued", reviewer: { state: "waiting_pr", agent: "" } },
+						{ number: 42, title: "Botones de inicio de sesión", state: "queued", reviewer: { state: "waiting_pr", agent: "" } },
+						{ number: 43, title: "Guardar sesión y refrescar token", state: "waiting_deps", dependsOn: [41], reviewer: { state: "waiting_pr", agent: "" } },
+						{ number: 44, title: "Tests de extremo a extremo", state: "waiting_deps", kind: "e2e", dependsOn: [41, 42, 43], reviewer: null },
 					],
 					now,
 				),
@@ -276,17 +293,17 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 				"running",
 				buildNodes(
 					[
-						{ number: 41, title: "OAuth endpoints in the daemon", state: "integrated", pr: 56, reviewer: { state: "approved", agent: codex, rounds: ["approved"] } },
-						{ number: 42, title: "Login buttons", state: "working", agent: codex, reviewer: { state: "waiting_pr", agent: "" } },
+						{ number: 41, title: "Endpoints OAuth en el daemon", state: "integrated", pr: 56, reviewer: { state: "approved", agent: codex, rounds: ["approved"] } },
+						{ number: 42, title: "Botones de inicio de sesión", state: "working", agent: codex, reviewer: { state: "waiting_pr", agent: "" } },
 						{
 							number: 43,
-							title: "Session and token refresh",
+							title: "Guardar sesión y refrescar token",
 							state: "fixing",
 							dependsOn: [41],
 							pr: 58,
 							reviewer: { state: "changes_requested", agent: codex, rounds: ["changes_requested"] },
 						},
-						{ number: 44, title: "End to end tests", state: "waiting_deps", kind: "e2e", dependsOn: [41, 42, 43], reviewer: null },
+						{ number: 44, title: "Tests de extremo a extremo", state: "waiting_deps", kind: "e2e", dependsOn: [41, 42, 43], reviewer: null },
 					],
 					now,
 				),
@@ -299,10 +316,10 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 				"integrated",
 				buildNodes(
 					[
-						{ number: 41, title: "OAuth endpoints in the daemon", state: "integrated", pr: 56, reviewer: { state: "approved", agent: codex, rounds: ["approved"] } },
-						{ number: 42, title: "Login buttons", state: "integrated", pr: 57, agent: codex, reviewer: { state: "approved", agent: "claude-code", rounds: ["approved"] } },
-						{ number: 43, title: "Session and token refresh", state: "integrated", dependsOn: [41], pr: 58, reviewer: { state: "approved", agent: codex, rounds: ["changes_requested", "approved"] } },
-						{ number: 44, title: "End to end tests", state: "integrated", kind: "e2e", dependsOn: [41, 42, 43], pr: 59, reviewer: null },
+						{ number: 41, title: "Endpoints OAuth en el daemon", state: "integrated", pr: 56, reviewer: { state: "approved", agent: codex, rounds: ["approved"] } },
+						{ number: 42, title: "Botones de inicio de sesión", state: "integrated", pr: 57, agent: codex, reviewer: { state: "approved", agent: "claude-code", rounds: ["approved"] } },
+						{ number: 43, title: "Guardar sesión y refrescar token", state: "integrated", dependsOn: [41], pr: 58, reviewer: { state: "approved", agent: codex, rounds: ["changes_requested", "approved"] } },
+						{ number: 44, title: "Tests de extremo a extremo", state: "integrated", kind: "e2e", dependsOn: [41, 42, 43], pr: 59, reviewer: null },
 					],
 					now,
 				),

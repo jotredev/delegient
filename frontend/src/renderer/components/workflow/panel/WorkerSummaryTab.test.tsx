@@ -90,7 +90,7 @@ describe("WorkerSummaryTab content", () => {
 	it("shows what the worker was asked and a link to the sub-issue", async () => {
 		const user = userEvent.setup();
 		renderTab(41, { brief: undefined });
-		expect(await screen.findByText(/Implement the OAuth endpoints/)).toBeInTheDocument();
+		expect(await screen.findByText(/Crear los endpoints/)).toBeInTheDocument();
 		expect(screen.getByText("What it was asked")).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Open the sub-issue on GitHub" }));
 		expect(openExternal).toHaveBeenCalledWith("https://github.com/acme/app/issues/41");
@@ -124,19 +124,19 @@ describe("WorkerSummaryTab content", () => {
 describe("WorkerSummaryTab brief", () => {
 	it("shows what it will do, the files it plans to touch and each criterion with its state in words", () => {
 		renderTab(43);
-		expect(screen.getByTestId("workflow-brief-body")).toHaveTextContent("Keep the session safe and renew the token five minutes before it expires.");
+		expect(screen.getByTestId("workflow-brief-body")).toHaveTextContent("Guardar la sesión del usuario de forma segura y renovar el token antes de que caduque, para que nadie tenga que volver a iniciar sesión cada hora.");
 		expect(screen.getByText("backend/internal/auth/session_store.go")).toBeInTheDocument();
 		const rows = within(screen.getByTestId("workflow-criteria")).getAllByRole("listitem");
 		expect(rows.map((row) => row.getAttribute("data-state"))).toEqual(["ok", "no", "wait"]);
 		expect(within(rows[1] as HTMLElement).getByText(/Not met/)).toBeInTheDocument();
-		expect(within(rows[1] as HTMLElement).getByText("How it is checked: Reviewer rule check: no secrets in plain text")).toBeInTheDocument();
+		expect(within(rows[1] as HTMLElement).getByText("How it is checked: Regla del revisor: ningún secreto en texto plano")).toBeInTheDocument();
 		expect(screen.queryByText(/criteria live on GitHub/)).toBeNull();
 	});
 
 	it("treats a criterion the orchestrator has not reported on as pending", () => {
 		renderTab(42);
 		const rows = within(screen.getByTestId("workflow-criteria")).getAllByRole("listitem");
-		expect(rows.map((row) => row.getAttribute("data-state"))).toEqual(["wait", "wait"]);
+		expect(rows.map((row) => row.getAttribute("data-state"))).toEqual(["wait", "wait", "wait"]);
 	});
 });
 

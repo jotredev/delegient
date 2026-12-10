@@ -45,7 +45,7 @@ describe("WorkerPanel", () => {
 	it("shows the number, title, state, worker and reviewer lines", () => {
 		render(wrap(<WorkerPanel {...props()} node={nodeOf(43)} />));
 		expect(screen.getByText("#43 · Worker")).toBeInTheDocument();
-		expect(screen.getByRole("heading", { level: 2, name: "Session and token refresh" })).toBeInTheDocument();
+		expect(screen.getByRole("heading", { level: 2, name: "Guardar sesión y refrescar token" })).toBeInTheDocument();
 		expect(screen.getByText("Fixing")).toBeInTheDocument();
 		const header = screen.getByRole("banner");
 		expect(header).toHaveTextContent("Worker · Claude Code · medium reasoning");

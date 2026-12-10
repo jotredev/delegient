@@ -108,7 +108,7 @@ describe("WorkflowTab selection", () => {
 		fireEvent.click(screen.getByRole("button", { name: "card" }));
 		const panel = screen.getByTestId("workflow-detail-panel");
 		expect(panel).toHaveTextContent("#42 · Worker");
-		expect(panel).toHaveTextContent("Login buttons");
+		expect(panel).toHaveTextContent("Botones de inicio de sesión");
 		expect(screen.getByRole("group", { name: "Worker detail" })).toBeInTheDocument();
 		expect(screen.getByTestId("workflow-map")).toHaveAttribute("data-selection", "worker:node-42");
 	});

@@ -32,7 +32,7 @@ describe("CommitPicker", () => {
 		expect(items).toHaveLength(5);
 		expect(items[0]).toHaveTextContent("All changes");
 		expect(items[1]).toHaveTextContent("e4d2b8a");
-		expect(items[1]).toHaveTextContent("Refresh the token before it expires");
+		expect(items[1]).toHaveTextContent("Renovar el token antes de que caduque");
 		expect(items[4]).toHaveTextContent("Uncommitted");
 		expect(within(items[4] as HTMLElement).getByText(/Files: 2/)).toBeInTheDocument();
 	});
@@ -44,7 +44,7 @@ describe("CommitPicker", () => {
 		await user.click(screen.getByRole("button", { name: "Choose which changes to see" }));
 		await user.click(screen.getAllByRole("menuitemradio")[2] as HTMLElement);
 		expect(onChange).toHaveBeenCalledWith({ kind: "commit", sha: "c90a4f2b17e68d3a05c4b9e2f8d1a7630b5e9c14" });
-		expect(screen.getByRole("button", { name: "Choose which changes to see" })).toHaveTextContent("c90a4f2 Store the session on disk");
+		expect(screen.getByRole("button", { name: "Choose which changes to see" })).toHaveTextContent("c90a4f2 Guardar la sesión en disco");
 	});
 
 	it("leaves out Uncommitted when there is no work in progress", async () => {

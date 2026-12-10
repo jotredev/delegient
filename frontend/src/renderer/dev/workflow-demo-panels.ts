@@ -33,14 +33,14 @@ function hasPr(scenario: WorkflowDemoScenario, number: number): boolean {
 /** Reviewer comments on worker #43's PR: one on a changed line, one on a line the patch does not show. */
 const DEMO_THREADS: NonNullable<DemoPr["threads"]> = [
 	{
-		comments: [{ author: "codex-reviewer", body: "This writes the session token to disk in plain text. Keep it in the system keychain instead.", id: "c-1", isBot: true }],
+		comments: [{ author: "codex-reviewer", body: "Esto escribe el token de la sesión en disco en texto plano. Guárdalo en el llavero del sistema.", id: "c-1", isBot: true }],
 		id: "thread-1",
 		line: 25,
 		path: "backend/internal/auth/session_store.go",
 		resolved: false,
 	},
 	{
-		comments: [{ author: "codex-reviewer", body: "Add a refresh test with the clock moved forward.", id: "c-2", isBot: true }],
+		comments: [{ author: "codex-reviewer", body: "Añade un test de renovación con el reloj adelantado.", id: "c-2", isBot: true }],
 		id: "thread-2",
 		line: 90,
 		path: "backend/internal/auth/session_store.go",
@@ -49,10 +49,10 @@ const DEMO_THREADS: NonNullable<DemoPr["threads"]> = [
 ];
 
 const REQUESTS: Record<number, string> = {
-	41: "Implement the OAuth endpoints in the daemon.\n\nAdd /auth/google and /auth/github with PKCE, store the state in memory for 10 minutes and return a typed error when the provider rejects the code.",
-	42: "Add the Google and GitHub login buttons to the sign in screen, with loading and error states.",
-	43: "Keep the session alive: refresh the token five minutes before it expires and store it in the system keychain.",
-	44: "Write the end to end tests for the whole login flow once the other three sub-issues are integrated.",
+	41: "Crear los endpoints que inician el inicio de sesión con Google y GitHub y reciben la vuelta del proveedor.\n\nAñade /auth/google y /auth/github con PKCE, guarda el estado en memoria 10 minutos y devuelve un error tipado cuando el proveedor rechace el código.",
+	42: "Añadir los botones de Google y GitHub a la pantalla de inicio de sesión, con estados de carga y de error.",
+	43: "Mantener la sesión viva: renovar el token cinco minutos antes de que caduque y guardarlo en el llavero del sistema.",
+	44: "Escribir los tests de extremo a extremo de todo el flujo de inicio de sesión cuando los otros tres sub-issues estén integrados.",
 };
 
 /** The first message the worker conversation received, as the history endpoint would give it. */
@@ -199,20 +199,20 @@ const REFRESH_TEST = addedFile("backend/internal/auth/refresh_test.go", [
 const WORK: Record<number, { commits: CommitSpec[]; uncommitted: FileSpec[] }> = {
 	41: {
 		commits: [
-			{ sha: "9b21d4e7a3c05f1b8d2e6a94c70f3b15de8a2c61", subject: "Add OAuth start and callback endpoints", minutesAgo: 190, files: [addedFile("backend/internal/auth/oauth.go", ["package auth", "", "// StartURL builds the provider redirect for the given state.", "func StartURL(provider, state string) string {", "\treturn providers[provider].authorizeURL + \"?state=\" + state", "}"]), modifiedFile("backend/internal/httpd/controllers/auth.go", 12, "func (c *Controller) Routes() {", ["\tr := c.router"], [], ["\tr.Get(\"/auth/{provider}\", c.start)", "\tr.Get(\"/auth/{provider}/callback\", c.callback)"], ["}"])] },
-			{ sha: "c3d5a10f94be27768a1d0e3c5b9f21a47d86e0b3", subject: "Map provider errors to typed errors", minutesAgo: 150, files: [addedFile("backend/internal/auth/oauth_test.go", ["package auth", "", "func TestProviderErrorMapsToTypedError(t *testing.T) {", "\t// the provider rejected the code", "}"])] },
+			{ sha: "9b21d4e7a3c05f1b8d2e6a94c70f3b15de8a2c61", subject: "Añadir los endpoints de inicio y vuelta de OAuth", minutesAgo: 190, files: [addedFile("backend/internal/auth/oauth.go", ["package auth", "", "// StartURL builds the provider redirect for the given state.", "func StartURL(provider, state string) string {", "\treturn providers[provider].authorizeURL + \"?state=\" + state", "}"]), modifiedFile("backend/internal/httpd/controllers/auth.go", 12, "func (c *Controller) Routes() {", ["\tr := c.router"], [], ["\tr.Get(\"/auth/{provider}\", c.start)", "\tr.Get(\"/auth/{provider}/callback\", c.callback)"], ["}"])] },
+			{ sha: "c3d5a10f94be27768a1d0e3c5b9f21a47d86e0b3", subject: "Traducir los errores del proveedor a errores tipados", minutesAgo: 150, files: [addedFile("backend/internal/auth/oauth_test.go", ["package auth", "", "func TestProviderErrorMapsToTypedError(t *testing.T) {", "\t// the provider rejected the code", "}"])] },
 		],
 		uncommitted: [],
 	},
 	42: {
-		commits: [{ sha: "41ab9f2c80d3e7b5a6914f0c2e8d7a3b95c1f604", subject: "Scaffold the sign in screen", minutesAgo: 70, files: [addedFile("frontend/src/renderer/components/SignIn.tsx", ["export function SignIn() {", "\treturn <div>Sign in</div>;", "}"])] }],
+		commits: [{ sha: "41ab9f2c80d3e7b5a6914f0c2e8d7a3b95c1f604", subject: "Esqueleto de la pantalla de inicio de sesión", minutesAgo: 70, files: [addedFile("frontend/src/renderer/components/SignIn.tsx", ["export function SignIn() {", "\treturn <div>Sign in</div>;", "}"])] }],
 		uncommitted: [modifiedFile("frontend/src/renderer/components/SignIn.tsx", 1, "export function SignIn() {", [], ["\treturn <div>Sign in</div>;"], ["\tconst { t } = useTranslation();", "\treturn <Button>{t(\"auth.google\")}</Button>;"], ["}"])],
 	},
 	43: {
 		commits: [
-			{ sha: "a1f3c9e5d0b7482c6e19f3a8d5c0b2147e9a6f3d", subject: "Add the refresh margin and NeedsRefresh", minutesAgo: 95, files: [REFRESH] },
-			{ sha: "c90a4f2b17e68d3a05c4b9e2f8d1a7630b5e9c14", subject: "Store the session on disk", minutesAgo: 60, files: [SESSION_STORE] },
-			{ sha: "e4d2b8a61f3c97055a2d8e4b0c6f1937a8d5b2e0", subject: "Refresh the token before it expires", minutesAgo: 35, files: [AUTH_TS] },
+			{ sha: "a1f3c9e5d0b7482c6e19f3a8d5c0b2147e9a6f3d", subject: "Añadir el margen de renovación y NeedsRefresh", minutesAgo: 95, files: [REFRESH] },
+			{ sha: "c90a4f2b17e68d3a05c4b9e2f8d1a7630b5e9c14", subject: "Guardar la sesión en disco", minutesAgo: 60, files: [SESSION_STORE] },
+			{ sha: "e4d2b8a61f3c97055a2d8e4b0c6f1937a8d5b2e0", subject: "Renovar el token antes de que caduque", minutesAgo: 35, files: [AUTH_TS] },
 		],
 		uncommitted: [OLD_TOKEN, REFRESH_TEST],
 	},
@@ -309,13 +309,19 @@ type SegmentSpec = { state: string; fromMinutesAgo: number; toMinutesAgo: number
 type Activity = { calls: CallSpec[]; files: FileSpec2[]; prompts: PromptSpec[]; servers: ServerSpec[]; events: EventSpec[]; segments: SegmentSpec[] };
 
 const SYSTEM_RULES =
-	"You are a worker of Delegient. Work only on your sub-issue and open one pull request against the issue branch, never against main.\n\nProject rules (AGENTS.md):\n- Every change comes with tests.\n- No AI attribution in commits or in the pull request.\n- Never write a secret to disk in plain text.\n\nSettings: reasoning medium. Repository: acme/app, default branch main.";
+	"Eres un worker de Delegient. Trabaja solo en tu sub-issue y abre un único pull request contra la rama del issue, nunca contra main.\n\nReglas del proyecto (AGENTS.md):\n- Todo cambio lleva sus tests.\n- Sin atribución a IA en commits ni en el pull request.\n- Nunca escribas un secreto en disco en texto plano.\n\nAjustes: razonamiento medio. Repositorio: acme/app, rama por defecto main.";
+
+const TASKS: Record<number, string> = {
+	41: "Implementa el sub-issue #41 «Endpoints OAuth en el daemon» sobre la rama feat/40-login-social.\n\nAlcance: solo backend. La pantalla de inicio de sesión es de #42; no la toques.\n\nCriterios: los dos proveedores devuelven un usuario válido y los errores de OAuth tienen un mensaje claro. Incluye tests.\n\nEntrega: abre el PR contra feat/40-login-social, no contra main, y no integres nada.",
+	42: "Implementa el sub-issue #42 «Botones de inicio de sesión» sobre la rama feat/40-login-social.\n\nAlcance: solo la interfaz. Usa los endpoints de #41 cuando estén; no toques el backend.\n\nCriterios: botones según DESIGN.md, textos por el sistema de traducciones y tests de cada estado.\n\nEntrega: abre el PR contra feat/40-login-social, no contra main, y no integres nada.",
+	43: "Implementa el sub-issue #43 «Guardar sesión y refrescar token» sobre la rama feat/40-login-social.\n\nContexto: #41 ya está integrado y expone /auth/callback y el tipo Session en backend/internal/auth/oauth.go. Úsalos; no los cambies.\n\nAlcance: refresh.go (nuevo), session_store.go y frontend/src/renderer/lib/auth.ts. No toques la pantalla de inicio de sesión: es de #42.\n\nCriterios: el token se renueva 5 minutos antes de caducar y cerrar sesión borra el token guardado. Incluye tests.\n\nEntrega: abre el PR contra feat/40-login-social, no contra main, y no integres nada.",
+};
 
 const taskPrompt = (number: number, minutesAgo: number): PromptSpec => ({
 	role: "task",
 	origin: "orchestrator",
 	minutesAgo,
-	text: `# Sub-issue #${number}\n\n${REQUESTS[number] ?? ""}\n\n## Delivery\n- Branch: part of feat/40-login-social\n- Open the PR against feat/40-login-social, not main\n- Do not integrate anything`,
+	text: TASKS[number] ?? REQUESTS[number] ?? "",
 });
 
 const GO_TEST_FAIL = "--- FAIL: TestRefreshBeforeExpiry (0.00s)\n    refresh_test.go:14: undefined: NeedsRefresh\n--- FAIL: TestLogoutClearsStore (0.00s)\n    refresh_test.go:27: undefined: Manager.Logout\nFAIL\tdelegient/internal/auth\t0.412s";
@@ -324,8 +330,8 @@ const ACTIVITY: Record<number, Activity> = {
 	41: {
 		calls: [
 			{ kind: "skill", minutesAgo: 199, name: "superpowers:test-driven-development" },
-			{ kind: "mcp", minutesAgo: 196, mcpServer: "context7", name: "query-docs", summary: "golang.org/x/oauth2 docs: PKCE and the code exchange" },
-			{ kind: "command", minutesAgo: 188, command: "go test ./internal/auth/...", seconds: 3, exitCode: 1, output: GO_TEST_FAIL, category: "test", summary: "2 tests fail, as expected: the tests were written before the code." },
+			{ kind: "mcp", minutesAgo: 196, mcpServer: "context7", name: "query-docs", summary: "Documentación de golang.org/x/oauth2: PKCE y el intercambio del código" },
+			{ kind: "command", minutesAgo: 188, command: "go test ./internal/auth/...", seconds: 3, exitCode: 1, output: GO_TEST_FAIL, category: "test", summary: "2 tests en rojo, como se esperaba: escribió los tests antes que el código." },
 			{ kind: "command", minutesAgo: 168, command: "go test ./internal/auth/...", seconds: 4.2, exitCode: 0, output: "ok  \tdelegient/internal/auth\t0.981s", category: "test" },
 			{ kind: "command", minutesAgo: 149, command: "git push origin orchestrator/sub-41/root", seconds: 2, exitCode: 0, category: "git" },
 		],
@@ -356,7 +362,7 @@ const ACTIVITY: Record<number, Activity> = {
 			{ kind: "command", minutesAgo: 55, command: "npm run lint", seconds: 12, exitCode: 0, category: "lint", output: "> lint\n> eslint .\n\n0 problems" },
 			{ kind: "command", minutesAgo: 45, command: "npm run frontend:typecheck", seconds: 38, exitCode: 2, category: "typecheck", output: "src/renderer/components/SignIn.tsx(14,9): error TS2322: Type 'string' is not assignable to type 'number'.", summary: "" },
 			{ kind: "command", minutesAgo: 30, command: "npm run dev:web", open: true, category: "build", output: "  VITE v6.2.0  ready in 812 ms\n  ➜  Local:   http://localhost:5173/" },
-			{ kind: "mcp", minutesAgo: 28, mcpServer: "playwright", name: "browser_navigate", summary: "Opened localhost:5173/sign-in" },
+			{ kind: "mcp", minutesAgo: 28, mcpServer: "playwright", name: "browser_navigate", summary: "Abrió localhost:5173/sign-in" },
 			{ kind: "mcp", minutesAgo: 27, mcpServer: "playwright", name: "browser_take_screenshot", summary: "" },
 			{ kind: "command", minutesAgo: 1, command: "npm run frontend:typecheck", open: true, category: "typecheck" },
 		],
@@ -379,13 +385,13 @@ const ACTIVITY: Record<number, Activity> = {
 	43: {
 		calls: [
 			{ kind: "skill", minutesAgo: 109, name: "superpowers:test-driven-development" },
-			{ kind: "mcp", minutesAgo: 104, mcpServer: "context7", name: "query-docs", summary: "golang.org/x/oauth2: token renewal" },
-			{ kind: "command", minutesAgo: 98, command: "go test ./internal/auth/...", seconds: 3.1, exitCode: 1, category: "test", output: GO_TEST_FAIL, summary: "2 tests fail, as expected: the tests were written before the code." },
+			{ kind: "mcp", minutesAgo: 104, mcpServer: "context7", name: "query-docs", summary: "golang.org/x/oauth2: renovación de tokens" },
+			{ kind: "command", minutesAgo: 98, command: "go test ./internal/auth/...", seconds: 3.1, exitCode: 1, category: "test", output: GO_TEST_FAIL, summary: "2 tests en rojo, como se esperaba: escribió los tests antes que el código." },
 			{ kind: "command", minutesAgo: 90, command: "go test ./internal/auth/...", seconds: 4.2, exitCode: 0, category: "test", output: "ok  \tdelegient/internal/auth\t0.981s" },
 			{ kind: "command", minutesAgo: 50, command: "npm run frontend:typecheck", seconds: 38, exitCode: 0, category: "typecheck", output: "> frontend:typecheck\n> tsgo --noEmit" },
 			{ kind: "command", minutesAgo: 52, command: "npm run dev:web", seconds: 360, exitCode: 0, category: "build", output: "  VITE v6.2.0  ready in 812 ms" },
 			{ kind: "command", minutesAgo: 33, command: "git push origin orchestrator/sub-43/root", seconds: 2, exitCode: 0, category: "git" },
-			{ kind: "mcp", minutesAgo: 18, mcpServer: "context7", name: "query-docs", summary: "zalando/go-keyring: storing a secret" },
+			{ kind: "mcp", minutesAgo: 18, mcpServer: "context7", name: "query-docs", summary: "zalando/go-keyring: guardar un secreto en el llavero" },
 			{ kind: "mcp", minutesAgo: 17, mcpServer: "context7", name: "resolve-library-id", summary: "" },
 			{ kind: "command", minutesAgo: 2, command: "go test ./internal/auth/... -run TestSessionStore", open: true, category: "test" },
 		],
@@ -399,8 +405,8 @@ const ACTIVITY: Record<number, Activity> = {
 		prompts: [
 			{ role: "system", origin: "delegient", minutesAgo: 110, text: SYSTEM_RULES },
 			taskPrompt(43, 110),
-			{ role: "correction", origin: "orchestrator", minutesAgo: 21, text: "The reviewer asked for two changes on your PR:\n\n1. Store the token in the system keychain, not in plain text (session_store.go:25).\n2. Add a refresh test with the clock moved forward.\n\nPush the fixes to the same PR." },
-			{ role: "correction", origin: "person", minutesAgo: 12, text: "Also make sure signing out deletes the stored token." },
+			{ role: "correction", origin: "orchestrator", minutesAgo: 21, text: "Correcciones que pidió el revisor en tu PR:\n\n1. Guardar el token en el llavero del sistema, no en texto plano (session_store.go:25).\n2. Añadir un test de renovación con el reloj adelantado.\n\nSube los cambios al mismo PR #58." },
+			{ role: "correction", origin: "person", minutesAgo: 12, text: "Asegúrate también de que cerrar sesión borra el token guardado." },
 		],
 		servers: [{ command: "npm run dev:web", port: 5173, startedMinutesAgo: 52, stoppedMinutesAgo: 46 }],
 		events: [

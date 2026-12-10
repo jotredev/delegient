@@ -53,8 +53,8 @@ describe("WorkerHistoryTab", () => {
 		expect(list[0]).toBe("It entered the orchestrator's plan");
 		expect(list.indexOf("It received Delegient's rules")).toBeLessThan(list.indexOf("It received its instructions"));
 		expect(list.indexOf("It received its instructions")).toBeLessThan(list.indexOf("superpowers:test-driven-development"));
-		expect(list.indexOf("superpowers:test-driven-development")).toBeLessThan(list.indexOf("Add the refresh margin and NeedsRefresh"));
-		expect(list.indexOf("Add the refresh margin and NeedsRefresh")).toBeLessThan(list.indexOf("Opened PR #58"));
+		expect(list.indexOf("superpowers:test-driven-development")).toBeLessThan(list.indexOf("Añadir el margen de renovación y NeedsRefresh"));
+		expect(list.indexOf("Añadir el margen de renovación y NeedsRefresh")).toBeLessThan(list.indexOf("Opened PR #58"));
 		expect(list.indexOf("Opened PR #58")).toBeLessThan(list.indexOf("Reviewer · Codex requested changes (round 1)"));
 		expect(list.indexOf("Reviewer · Codex requested changes (round 1)")).toBeLessThan(list.indexOf("It received a correction"));
 		expect(new Set(list).size).toBeLessThan(list.length + 1);
@@ -68,7 +68,7 @@ describe("WorkerHistoryTab", () => {
 		for (const type of ["plan", "state", "prompt", "skill", "mcp", "command", "edit", "read", "commit", "review", "ci", "pr"]) expect(types.has(type), type).toBe(true);
 		expect(titles()).toContain("Reviewer · Codex approved (round 1)");
 		expect(titles()).toContain("PR #56 was merged");
-		expect(titles()).toContain("Add OAuth start and callback endpoints");
+		expect(titles()).toContain("Añadir los endpoints de inicio y vuelta de OAuth");
 	});
 
 	it("shows a stopped segment as «Stopped» with the note that it does not count (#42)", async () => {

@@ -87,7 +87,7 @@ describe("WorkerActivityTab", () => {
 		const mcp = screen.getByTestId("mcp-row");
 		expect(mcp).toHaveTextContent("context7");
 		expect(mcp).toHaveTextContent("Uses: 3");
-		expect(mcp).toHaveTextContent("zalando/go-keyring: storing a secret");
+		expect(mcp).toHaveTextContent("zalando/go-keyring: guardar un secreto en el llavero");
 		expect(mcp).toHaveTextContent("resolve-library-id");
 	});
 
@@ -129,7 +129,7 @@ describe("WorkerActivityTab", () => {
 		await openCommands();
 		const rows = await screen.findAllByTestId("command-row");
 		const tests = rows.filter((row) => row.textContent?.includes("go test ./internal/auth/...") && row.getAttribute("data-command-state") !== "running");
-		expect(within(tests[0] as HTMLElement).getByTestId("command-what")).toHaveTextContent("2 tests fail, as expected: the tests were written before the code.");
+		expect(within(tests[0] as HTMLElement).getByTestId("command-what")).toHaveTextContent("2 tests en rojo, como se esperaba: escribió los tests antes que el código.");
 		expect(within(tests[1] as HTMLElement).getByTestId("command-what")).toHaveTextContent("Runs the Go tests");
 	});
 

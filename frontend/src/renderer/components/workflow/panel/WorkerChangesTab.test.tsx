@@ -81,7 +81,7 @@ describe("WorkerChangesTab", () => {
 		show(43);
 		const diffPane = await screen.findByTestId("file-diff");
 		expect(await within(diffPane).findAllByTestId("reviewer-comment")).toHaveLength(2);
-		expect(within(screen.getByTestId("orphan-comments")).getByText(/Add a refresh test/)).toBeInTheDocument();
+		expect(within(screen.getByTestId("orphan-comments")).getByText(/Añade un test de renovación/)).toBeInTheDocument();
 		expect(diffPane.querySelector("[data-comment-line='25']")).not.toBeNull();
 		expect(within(diffPane).getAllByText("Reviewer · Codex · round 1")).toHaveLength(2);
 	});

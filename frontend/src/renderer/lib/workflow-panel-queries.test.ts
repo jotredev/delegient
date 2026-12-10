@@ -66,7 +66,7 @@ describe("fetchWorkerPrs", () => {
 		const prs = await fetchWorkerPrs("worker-41");
 		expect(prs[0]?.ci.checks.length).toBeGreaterThan(0);
 		await expect(fetchWorkerPrs("worker-42")).resolves.toEqual([]);
-		await expect(fetchFirstRequest("worker-41")).resolves.toMatchObject({ text: expect.stringContaining("OAuth") });
+		await expect(fetchFirstRequest("worker-41")).resolves.toMatchObject({ text: expect.stringContaining("endpoints") });
 		expect(scmMock).not.toHaveBeenCalled();
 		expect(getMock).not.toHaveBeenCalled();
 	});

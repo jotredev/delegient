@@ -45,7 +45,7 @@ describe("WorkerGitTab", () => {
 		expect(screen.getByText("Commits on the branch").previousElementSibling).toHaveTextContent("2");
 		expect(screen.getByTestId("git-push-state")).toHaveTextContent("Last push:");
 		expect(screen.getByText("Merged")).toBeInTheDocument();
-		expect(await screen.findByText("Add OAuth start and callback endpoints")).toBeInTheDocument();
+		expect(await screen.findByText("Añadir los endpoints de inicio y vuelta de OAuth")).toBeInTheDocument();
 	});
 
 	it("fails the review condition and says what is missing while changes are requested (#43)", async () => {
