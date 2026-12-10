@@ -566,7 +566,7 @@ const TOOL_FIELDS: ToolField["field"][] = ["id", "kind", "tool_name", "mcp", "co
 
 /**
  * What the daemon declares for the two agents of the demo, as `backend/internal/toolevents/capabilities.go` does:
- * Claude Code reports skills, Codex does not (its rollout has no skill kind), so #42 (Codex) says so in Actividad.
+ * Claude Code records the skill kind, Codex does not (its rollout has none), so #42 (Codex) says so in Actividad.
  */
 export function demoToolCapabilities(): ToolCapabilities[] {
 	const fields = (source: "hook" | "transcript", kind: string): ToolField[] => TOOL_FIELDS.map((field) => ({ field, source, status: "provided", ...(field === "kind" ? { reason: kind } : {}) }));
@@ -575,14 +575,16 @@ export function demoToolCapabilities(): ToolCapabilities[] {
 			agent: "claude-code",
 			fields: fields("hook", "command, mcp, skill, read, edit, search, web and subagent; other tools such as TodoWrite are not recorded"),
 			group: "G1 Claude-shaped hooks",
-			sources: [{ source: "hook", status: "provided" }, { source: "transcript", status: "not_yet", reason: "the session transcript is read for usage, not for tool calls" }, { source: "chat", status: "provided", reason: "ACP: MCP, skill and subagent calls from Claude's own tool name" }],
+			kinds: ["command", "mcp", "read", "edit", "search", "web", "subagent", "skill", "other"],
+			sources: [{ source: "hook", status: "provided", kinds: ["command", "mcp", "read", "edit", "search", "web", "subagent", "skill"] }, { source: "transcript", status: "not_yet", reason: "the session transcript is read for usage, not for tool calls", kinds: [] }, { source: "chat", status: "provided", reason: "ACP: MCP, skill and subagent calls from Claude's own tool name", kinds: ["command", "mcp", "read", "edit", "search", "web", "subagent", "skill", "other"] }],
 			status: "provided",
 		},
 		{
 			agent: "codex",
 			fields: fields("transcript", "command, mcp, edit, read (view_image), web (web search) and subagent; reasoning, messages and sleeps are not recorded"),
 			group: "G2 Codex",
-			sources: [{ source: "hook", status: "not_yet", reason: "the hooks match spawn_agent only" }, { source: "transcript", status: "provided" }, { source: "chat", status: "provided", reason: "app-server: server, tool, exit code and duration as Codex reports them" }],
+			kinds: ["command", "mcp", "read", "edit", "web", "subagent", "other"],
+			sources: [{ source: "hook", status: "not_yet", reason: "the hooks match spawn_agent only", kinds: [] }, { source: "transcript", status: "provided", kinds: ["command", "mcp", "read", "edit", "web", "subagent"] }, { source: "chat", status: "provided", reason: "app-server: server, tool, exit code and duration as Codex reports them", kinds: ["command", "mcp", "edit", "web", "subagent", "other"] }],
 			status: "provided",
 		},
 	];

@@ -51,15 +51,6 @@ const TOPIC_FIELD: Record<Exclude<ToolTopic, "skills">, string> = {
 	timing: "started_at",
 };
 
-/**
- * The daemon declares the kinds of call a harness records only as prose in the `kind` field's reason
- * («command, mcp, skill, read...»). A skill is reported when that list names it. Sentences after the first
- * («An MCP tool, a skill or a subagent is not told apart») say what is NOT recorded, so they are ignored.
- */
-function namesSkill(reason: string): boolean {
-	return /\bskills?\b/i.test(reason.split(".")[0] ?? "") && !/not told apart/i.test(reason);
-}
-
 const rank = (status: ToolSupportStatus) => (status === "not_yet" ? 1 : 0);
 
 /**
@@ -84,15 +75,11 @@ export function toolSupportFor(capabilities: AgentToolCapabilities | undefined, 
 	const field = (name: string) => capabilities.fields.find((candidate) => candidate.field === name);
 	const topics = {} as Record<ToolTopic, TopicSupport>;
 	for (const topic of TOPICS) {
-		if (topic === "skills") {
-			const kind = field("kind");
-			const chat = capabilities.sources.find((source) => source.source === "chat");
-			// A chat session of an agent whose fields come from another source is described by the chat source's own caveat.
-			const text = mode === "chat" && kind?.source !== "chat" && chat?.reason ? chat.reason : (kind?.reason ?? "");
-			const reported = kind?.status === "provided" && namesSkill(text);
-			topics[topic] = reported
-				? REPORTED
-				: { reported: false, status: kind?.status === "provided" ? "not_available" : (kind?.status ?? "not_available"), reason: kind?.status === "provided" ? "" : (kind?.reason ?? "") };
+		if (topic === "skills" || (topic === "mcp" && field("mcp")?.status === "provided")) {
+			// A kind counts only when a source of this session's mode records it: an ACP chat, for one, does not tell MCP calls or skills apart.
+			const kind = topic === "skills" ? "skill" : "mcp";
+			const recorded = sources.some((source) => source.status === "provided" && source.kinds.includes(kind));
+			topics[topic] = recorded ? REPORTED : { reported: false, status: "not_available", reason: "" };
 			continue;
 		}
 		const entry = field(TOPIC_FIELD[topic]);

@@ -10,10 +10,11 @@ const none = (status: "not_yet" | "not_available", reason: string): AgentToolCap
 	agent: "gemini",
 	group: "G4 single-event hooks",
 	status,
+	kinds: [],
 	sources: [
-		{ source: "hook", status, reason },
-		{ source: "transcript", status: "not_yet", reason: "no tool extractor" },
-		{ source: "chat", status: "not_available", reason: "the harness has no chat driver" },
+		{ source: "hook", status, reason, kinds: [] },
+		{ source: "transcript", status: "not_yet", reason: "no tool extractor", kinds: [] },
+		{ source: "chat", status: "not_available", reason: "the harness has no chat driver", kinds: [] },
 	],
 	fields: FIELDS.map((field) => ({ field, status, reason })),
 });
@@ -22,15 +23,16 @@ const acp: AgentToolCapabilities = {
 	agent: "droid",
 	group: "G7 transcript only",
 	status: "provided",
+	kinds: ["command", "read", "edit", "search", "web", "other"],
 	sources: [
-		{ source: "hook", status: "not_available", reason: "lifecycle hooks only" },
-		{ source: "transcript", status: "not_yet", reason: "no tool extractor" },
-		{ source: "chat", status: "provided" },
+		{ source: "hook", status: "not_available", reason: "lifecycle hooks only", kinds: [] },
+		{ source: "transcript", status: "not_yet", reason: "no tool extractor", kinds: [] },
+		{ source: "chat", status: "provided", kinds: ["command", "read", "edit", "search", "web", "other"] },
 	],
 	fields: FIELDS.map((field) =>
 		field === "mcp" || field === "response_bytes" || field === "subagent"
 			? { field, status: "not_available" as const, reason: "ACP does not say it" }
-			: { field, status: "provided" as const, source: "chat" as const, reason: field === "kind" ? "command (execute), read, edit and other, from the ACP tool kind. An MCP tool, a skill or a subagent is not told apart" : "" },
+			: { field, status: "provided" as const, source: "chat" as const },
 	),
 };
 
@@ -90,11 +92,13 @@ describe("toolSupportFor", () => {
 		expect(chat.topics.skills.reported).toBe(false);
 	});
 
-	it("a chat session of Claude Code reads the chat source's caveat for skills", () => {
-		const claudeChat = { ...claude, sources: claude.sources.map((s) => (s.source === "chat" ? { ...s, reason: "ACP: the kind comes from the ACP tool kind; MCP, skill and subagent calls from Claude's own tool name" } : s)) };
-		expect(toolSupportFor(claudeChat, "chat").topics.skills.reported).toBe(true);
-		const codexChat = { ...codex, sources: codex.sources.map((s) => (s.source === "chat" ? { ...s, reason: "app-server: server, tool, exit code and duration as Codex reports them" } : s)) };
-		expect(toolSupportFor(codexChat, "chat").topics.skills.reported).toBe(false);
+	it("skills and MCP calls follow the kinds of the session's own sources", () => {
+		expect(toolSupportFor(claude, "chat").topics.skills.reported).toBe(true);
+		expect(toolSupportFor(codex, "chat").topics.skills.reported).toBe(false);
+		// The daemon says the agent records MCP calls, but only in the terminal: an ACP chat does not tell them apart.
+		const terminalOnlyMcp = { ...acp, sources: acp.sources.map((s) => (s.source === "transcript" ? { ...s, status: "provided" as const, kinds: ["command", "mcp"] } : s)), fields: acp.fields.map((f) => (f.field === "mcp" ? { field: f.field, status: "provided" as const, source: "transcript" as const } : f)) };
+		expect(toolSupportFor(terminalOnlyMcp, "tui").topics.mcp.reported).toBe(true);
+		expect(toolSupportFor(terminalOnlyMcp, "chat").topics.mcp).toEqual({ reported: false, status: "not_available", reason: "" });
 	});
 
 	it("a single missing field is reported per topic, with the daemon's reason", () => {

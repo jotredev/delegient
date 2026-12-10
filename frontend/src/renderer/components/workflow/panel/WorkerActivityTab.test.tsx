@@ -270,7 +270,7 @@ describe("WorkerActivityTab", () => {
 		it("uses the chat source in a chat session: Codex's chat reports no skills either, an ACP agent no MCP", async () => {
 			mode.mockResolvedValue("chat");
 			capabilities.mockResolvedValue([
-				{ agent: "codex", group: "G2 Codex", status: "provided", sources: [{ source: "chat", status: "provided" }], fields: demoToolCapabilities()[1]?.fields ?? [] },
+				{ agent: "codex", group: "G2 Codex", status: "provided", kinds: ["command", "mcp", "edit", "web", "subagent", "other"], sources: [{ source: "chat", status: "provided", kinds: ["command", "mcp", "edit", "web", "subagent", "other"] }], fields: demoToolCapabilities()[1]?.fields ?? [] },
 			]);
 			calls.mockImplementation(empty);
 			servers.mockResolvedValue([]);
