@@ -2,7 +2,7 @@ import { agentLabel } from "@aoagents/product-ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useWorkerEvents, useWorkerPrs, useWorkerSegments, useWorkerServers } from "../../../hooks/useWorkflowPanelData";
+import { useWorkerEvents, useWorkerPrs, useWorkerSegments, useWorkerServers, useWorkerToolSupport } from "../../../hooks/useWorkflowPanelData";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { formatClockTime } from "../../../lib/format-clock";
 import { buildHistoryEvents, type HistoryEvent, type HistoryText, type HistoryType } from "../../../lib/workflow-panel-model";
@@ -110,9 +110,10 @@ function VirtualEvents({ events }: { events: readonly HistoryEvent[] }) {
  * time segments (stopped time reads as «Detenido»), the PR's commits and its servers, and says what
  * Delegient does not keep.
  */
-export function WorkerHistoryTab({ plan, node }: { plan: WorkflowPlan; node: PlanNode }) {
+export function WorkerHistoryTab({ plan, node, agent = node.agent }: { plan: WorkflowPlan; node: PlanNode; agent?: string }) {
 	const { t } = useTranslation();
 	const sessionId = node.workerSessionId;
+	const { support, agentName } = useWorkerToolSupport(agent, sessionId);
 	const events = useWorkerEvents(sessionId, true);
 	const segments = useWorkerSegments(plan.id, node.id, true);
 	const servers = useWorkerServers(sessionId, true);
@@ -140,6 +141,9 @@ export function WorkerHistoryTab({ plan, node }: { plan: WorkflowPlan; node: Pla
 	return (
 		<div data-testid="worker-history">
 			<PanelSection title={<>{title} <span className="font-normal">· {t("workflow.history.count", { count: list.length })}</span></>}>
+				{sessionId && support.reportsNothing ? (
+					<p className="mb-2.5 text-control text-muted-foreground" data-testid="history-not-reported">{t("workflow.history.notReported", { agent: agentName || t("workflow.activity.thisAgent") })}</p>
+				) : null}
 				{list.length === 0 ? (
 					<PanelEmpty>{t("workflow.panel.noData")}</PanelEmpty>
 				) : list.length > VIRTUALIZE_ABOVE ? (

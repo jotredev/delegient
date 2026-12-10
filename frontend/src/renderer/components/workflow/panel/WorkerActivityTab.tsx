@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useWorkerCommands, useSessionMcpUsage, useWorkerEvents, useWorkerServers, useWorkerToolCalls } from "../../../hooks/useWorkflowPanelData";
+import { useWorkerCommands, useSessionMcpUsage, useWorkerEvents, useWorkerServers, useWorkerToolCalls, useWorkerToolSupport } from "../../../hooks/useWorkflowPanelData";
 import { useLiveNow } from "../../../hooks/useLiveClock";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { formatClockTime, formatDurationSeconds } from "../../../lib/format-clock";
@@ -70,11 +70,12 @@ function NowSection({ node, file, command, active }: { node: PlanNode; file: { p
 	);
 }
 
-/** Actividad: right now, then either the tools the agent used or the commands it ran (two sub-views). */
-export function WorkerActivityTab({ node }: { node: PlanNode }) {
+/** Actividad: right now, then either the tools the agent used or the commands it ran (two sub-views). `agent` is the worker's resolved agent id (the node's own may be empty until it runs). */
+export function WorkerActivityTab({ node, agent = node.agent }: { node: PlanNode; agent?: string }) {
 	const { t } = useTranslation();
-	const [sub, setSub] = useState<Sub>("tools");
 	const sessionId = node.workerSessionId;
+	const { support, agentName } = useWorkerToolSupport(agent, sessionId);
+	const [sub, setSub] = useState<Sub>("tools");
 	const active = node.state === "working" || node.state === "fixing";
 	const events = useWorkerEvents(sessionId, true, active ? 5000 : false);
 	const commands = useWorkerCommands(sessionId, true, active ? 5000 : false);
@@ -109,14 +110,16 @@ export function WorkerActivityTab({ node }: { node: PlanNode }) {
 				) : skillCalls.isError || mcpCalls.isError ? (
 					<PanelSection><PanelEmpty>{t("workflow.activity.error")}</PanelEmpty></PanelSection>
 				) : (
-					<ToolsList groups={groups} servers={serverList} usage={mcpUsage.data} />
+					<ToolsList agentName={agentName} groups={groups} servers={serverList} support={support} usage={mcpUsage.data} />
 				)
 			) : commands.isPending ? (
 				<PanelSection><PanelEmpty>{t("workflow.activity.loading")}</PanelEmpty></PanelSection>
 			) : commands.isError ? (
 				<PanelSection><PanelEmpty>{t("workflow.activity.error")}</PanelEmpty></PanelSection>
 			) : chronological.length === 0 ? (
-				<PanelSection title={t("workflow.activity.commandsTitle")}><PanelEmpty className="text-xs">{t("workflow.activity.noCommands")}</PanelEmpty></PanelSection>
+				<PanelSection title={t("workflow.activity.commandsTitle")}>
+					<PanelEmpty className="text-xs">{support.topics.commands.reported ? t("workflow.activity.noCommands") : t("workflow.activity.notReported.commands", { agent: agentName || t("workflow.activity.thisAgent") })}</PanelEmpty>
+				</PanelSection>
 			) : (
 				<PanelSection data-testid="commands-list">
 					{commands.hasNextPage ? (

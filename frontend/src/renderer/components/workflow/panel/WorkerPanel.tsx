@@ -23,13 +23,13 @@ type PlanNode = WorkflowPlan["nodes"][number];
 const role = "font-medium text-foreground";
 
 /** What a worker's tab shows. Tabs other than Resumen arrive in the next milestones. */
-function WorkerTabBody({ tab, plan, node, onSelect }: { tab: WorkerTab; plan: WorkflowPlan; node: PlanNode; onSelect: (selection: WorkflowSelection) => void }) {
+function WorkerTabBody({ tab, plan, node, agent, onSelect }: { tab: WorkerTab; plan: WorkflowPlan; node: PlanNode; agent: string; onSelect: (selection: WorkflowSelection) => void }) {
 	const { t } = useTranslation();
 	if (tab === "summary") return <WorkerSummaryTab node={node} onSelect={onSelect} plan={plan} />;
 	if (tab === "changes") return <WorkerChangesTab node={node} plan={plan} />;
 	if (tab === "instructions") return <WorkerInstructionsTab node={node} />;
-	if (tab === "activity") return <WorkerActivityTab node={node} />;
-	if (tab === "history") return <WorkerHistoryTab node={node} plan={plan} />;
+	if (tab === "activity") return <WorkerActivityTab agent={agent} node={node} />;
+	if (tab === "history") return <WorkerHistoryTab agent={agent} node={node} plan={plan} />;
 	if (tab === "git") return <WorkerGitTab node={node} plan={plan} />;
 	return <p className="mt-3 px-1 text-control text-muted-foreground">{t("workflow.detail.pending")}</p>;
 }
@@ -90,7 +90,7 @@ export function WorkerPanel({ plan, node, layout, onClose, onSelect, onWidth }: 
 			title={node.subIssue.title}
 			width={WIDE_TABS.has(tab) ? "wide" : "default"}
 		>
-			<WorkerTabBody node={node} onSelect={onSelect} plan={plan} tab={tab} />
+			<WorkerTabBody agent={worker.agent} node={node} onSelect={onSelect} plan={plan} tab={tab} />
 		</PanelFrame>
 	);
 }

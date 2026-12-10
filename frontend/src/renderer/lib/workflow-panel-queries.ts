@@ -9,6 +9,7 @@ import {
 } from "../hooks/useSessionWorkspaceFiles";
 import { apiClient } from "./api-client";
 import { apiErrorException } from "./api-error-exception";
+import type { AgentToolCapabilities } from "./agent-tool-support";
 import { IS_DEV } from "./is-dev";
 import type { ChangesData, ChangesSelection, DeliveredPrompt, PrRemoteFile, SessionServer, ToolCall, WorkflowSegment } from "./workflow-panel-model";
 
@@ -201,4 +202,25 @@ export async function fetchWorkflowSegments(planId: string, nodeId: string): Pro
 	const response = await apiClient.GET("/api/v1/workflow-plans/{planId}/time", { params: { path: { planId } } });
 	if (response.error) throw apiErrorException(response.error);
 	return (response.data?.segments ?? []).filter((segment) => segment.nodeId === nodeId);
+}
+
+// ---- What each agent reports about its tools ------------------------------------------------
+
+/** What every agent reports about its tool calls (one read for the whole app; the list is static per daemon build). */
+export async function fetchAgentToolCapabilities(): Promise<AgentToolCapabilities[]> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoToolCapabilities();
+	const response = await apiClient.GET("/api/v1/agents/tool-capabilities");
+	// The route declares no error body; a daemon without it (or a failed read) leaves the panels as they were.
+	if (!response.data) throw new Error("agent tool capabilities unavailable");
+	return response.data.agents;
+}
+
+/** How a session runs, `chat` or `tui`: the source of its tool data depends on it. `undefined` when the daemon does not say. */
+export async function fetchSessionMode(sessionId: string): Promise<"chat" | "tui" | undefined> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoSessionMode(demo.scenario, sessionId);
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}", { params: { path: { sessionId } } });
+	if (response.error) throw apiErrorException(response.error);
+	return response.data?.session.mode;
 }

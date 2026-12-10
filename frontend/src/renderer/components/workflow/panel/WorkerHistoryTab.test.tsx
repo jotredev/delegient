@@ -2,16 +2,18 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
-import { demoEvents, demoSegments, demoServers, demoWorkerPrs } from "../../../dev/workflow-demo-panels";
+import { demoEvents, demoSegments, demoServers, demoToolCapabilities, demoWorkerPrs } from "../../../dev/workflow-demo-panels";
 import { TooltipProvider } from "../../ui/tooltip";
 
-const { events, segments, servers, prs } = vi.hoisted(() => ({ events: vi.fn(), segments: vi.fn(), servers: vi.fn(), prs: vi.fn() }));
+const { events, segments, servers, prs, capabilities, mode } = vi.hoisted(() => ({ events: vi.fn(), segments: vi.fn(), servers: vi.fn(), prs: vi.fn(), capabilities: vi.fn(), mode: vi.fn() }));
 vi.mock("../../../lib/workflow-panel-queries", () => ({
 	SESSION_EVENTS_LIMIT: 500,
 	fetchSessionEvents: events,
 	fetchWorkflowSegments: segments,
 	fetchSessionServers: servers,
 	fetchWorkerPrs: prs,
+	fetchAgentToolCapabilities: capabilities,
+	fetchSessionMode: mode,
 	workflowPanelKeys: {
 		events: (id: string) => ["ev", id],
 		time: (id: string) => ["tm", id],
@@ -43,6 +45,8 @@ beforeEach(() => {
 	segments.mockImplementation(async (_plan: string, node: string) => demoSegments("midflight", node, Date.now()));
 	servers.mockImplementation(async (id: string) => demoServers("midflight", id, Date.now()));
 	prs.mockImplementation(async (id: string) => demoWorkerPrs("midflight", id, Date.now()));
+	capabilities.mockImplementation(async () => demoToolCapabilities());
+	mode.mockResolvedValue("tui");
 });
 
 describe("WorkerHistoryTab", () => {
@@ -146,5 +150,43 @@ describe("WorkerHistoryTab", () => {
 		events.mockRejectedValue(new Error("boom"));
 		show(43);
 		expect(await screen.findByText("Could not load the history.")).toBeInTheDocument();
+	});
+
+	describe("an agent that reports no tools", () => {
+		const silent = () =>
+			demoToolCapabilities().map((entry) => ({
+				...entry,
+				status: "not_yet" as const,
+				sources: entry.sources.map((source) => ({ ...source, status: "not_yet" as const, reason: "no tool extractor yet" })),
+				fields: entry.fields.map((field) => ({ field: field.field, status: "not_yet" as const, reason: "no tool extractor yet" })),
+			}));
+
+		it("says at the top that the history only shows what Delegient sees", async () => {
+			capabilities.mockResolvedValue(silent());
+			show(43);
+			expect(await screen.findByTestId("history-not-reported")).toHaveTextContent("Claude Code does not report the tools it uses: this history only shows what Delegient sees (the plan, the PR, CI and reviews).");
+			await screen.findAllByTestId("history-event");
+		});
+
+		it("says nothing when the agent reports its tools", async () => {
+			show(43);
+			await screen.findAllByTestId("history-event");
+			expect(screen.queryByTestId("history-not-reported")).not.toBeInTheDocument();
+		});
+
+		it("says nothing when the capabilities cannot be read", async () => {
+			capabilities.mockRejectedValue(new Error("404"));
+			show(43);
+			await screen.findAllByTestId("history-event");
+			await vi.waitFor(() => expect(capabilities).toHaveBeenCalled());
+			expect(screen.queryByTestId("history-not-reported")).not.toBeInTheDocument();
+		});
+
+		it("says nothing for a worker that never started (#44)", async () => {
+			capabilities.mockResolvedValue(silent());
+			show(44);
+			await screen.findAllByTestId("history-event");
+			expect(screen.queryByTestId("history-not-reported")).not.toBeInTheDocument();
+		});
 	});
 });

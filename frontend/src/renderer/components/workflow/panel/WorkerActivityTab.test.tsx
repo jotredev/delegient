@@ -3,11 +3,11 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
-import { demoEvents, demoMcpUsage, demoServers, demoSkills, demoToolCalls } from "../../../dev/workflow-demo-panels";
+import { demoEvents, demoMcpUsage, demoServers, demoSkills, demoToolCalls, demoToolCapabilities } from "../../../dev/workflow-demo-panels";
 import type { ToolCall } from "../../../lib/workflow-panel-model";
 import { TooltipProvider } from "../../ui/tooltip";
 
-const { calls, servers, skills, events, usage } = vi.hoisted(() => ({ calls: vi.fn(), servers: vi.fn(), skills: vi.fn(), events: vi.fn(), usage: vi.fn() }));
+const { calls, servers, skills, events, usage, capabilities, mode } = vi.hoisted(() => ({ calls: vi.fn(), servers: vi.fn(), skills: vi.fn(), events: vi.fn(), usage: vi.fn(), capabilities: vi.fn(), mode: vi.fn() }));
 vi.mock("../../../lib/workflow-panel-queries", () => ({
 	TOOL_CALLS_PAGE: 50,
 	fetchToolCalls: calls,
@@ -15,6 +15,8 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	fetchSessionSkills: skills,
 	fetchSessionEvents: events,
 	fetchSessionMcpUsage: usage,
+	fetchAgentToolCapabilities: capabilities,
+	fetchSessionMode: mode,
 	workflowPanelKeys: {
 		toolCalls: (id: string, kind: string) => ["tc", id, kind],
 		servers: (id: string) => ["sv", id],
@@ -46,6 +48,8 @@ beforeEach(() => {
 	skills.mockImplementation(async () => demoSkills());
 	events.mockImplementation(async (id: string) => demoEvents("midflight", id, Date.now()));
 	usage.mockImplementation(async (id: string) => demoMcpUsage("midflight", id));
+	capabilities.mockImplementation(async () => demoToolCapabilities());
+	mode.mockResolvedValue("tui");
 });
 afterEach(() => vi.useRealTimers());
 
@@ -98,9 +102,10 @@ describe("WorkerActivityTab", () => {
 	});
 
 	it("does not invent a description for a skill the catalog does not know", async () => {
-		show(42);
+		skills.mockResolvedValue([{ displayName: "frontend-design", kind: "skill", name: "superpowers:test-driven-development" }]);
+		show(43);
 		const row = await screen.findByTestId("skill-row");
-		expect(row).toHaveTextContent("frontend-design:frontend-design");
+		expect(row).toHaveTextContent("superpowers:test-driven-development");
 		expect(row.querySelector("p")).toBeNull();
 	});
 
@@ -181,6 +186,97 @@ describe("WorkerActivityTab", () => {
 		await openCommands();
 		await screen.findAllByTestId("command-row");
 		expect(calls).not.toHaveBeenCalled();
+	});
+
+	describe("what the agent does not report", () => {
+		const empty = async (id: string, kind: string) => (kind === "command" || kind === "skill" || kind === "mcp" ? [] : demoToolCalls("midflight", id, Date.now(), kind as ToolCall["kind"], undefined, 50));
+		/** Claude Code's declaration with some fields not available, as the daemon states them. */
+		const without = (agent: string, ...missing: string[]) =>
+			demoToolCapabilities().map((entry) =>
+				entry.agent === agent ? { ...entry, fields: entry.fields.map((f) => (missing.includes(f.field) ? { field: f.field, status: "not_available" as const, reason: "no" } : f)) } : entry,
+			);
+
+		it("says Codex does not report skills instead of «None.», and still lists what it did report (#42)", async () => {
+			show(42);
+			expect(await screen.findByText("Codex does not report the skills it loads.")).toBeInTheDocument();
+			expect(screen.getAllByTestId("mcp-row")).toHaveLength(1);
+			expect(screen.queryByText("None.")).not.toBeInTheDocument();
+		});
+
+		it("keeps «None.» for an empty block of an agent that does report it (#43, Claude Code)", async () => {
+			calls.mockImplementation(empty);
+			servers.mockResolvedValue([]);
+			show(43);
+			await screen.findByTestId("tools-list");
+			expect(await screen.findAllByText("None.")).toHaveLength(3);
+			expect(screen.queryByText(/does not report/)).not.toBeInTheDocument();
+		});
+
+		it("says the agent does not report MCPs and servers when it reports neither commands nor MCP calls", async () => {
+			capabilities.mockResolvedValue(without("claude-code", "mcp", "command"));
+			calls.mockImplementation(empty);
+			servers.mockResolvedValue([]);
+			show(43);
+			expect(await screen.findByText("Claude Code does not report the MCPs it uses.")).toBeInTheDocument();
+			expect(screen.getByText("Claude Code does not report the servers it starts.")).toBeInTheDocument();
+			// Skills are still reported, so only that block says «None.».
+			expect(screen.getAllByText("None.")).toHaveLength(1);
+		});
+
+		it("says the commands are not reported when the list is empty and the agent gives none (#42)", async () => {
+			capabilities.mockResolvedValue(without("codex", "command"));
+			calls.mockImplementation(empty);
+			show(42);
+			await screen.findByTestId("activity-now");
+			await openCommands();
+			expect(await screen.findByText("Codex does not report the commands it runs.")).toBeInTheDocument();
+			expect(screen.queryByText("It has not run any command yet.")).not.toBeInTheDocument();
+		});
+
+		it("still lists the commands it has when the agent is not declared to report them", async () => {
+			capabilities.mockResolvedValue(without("codex", "command"));
+			show(42);
+			await screen.findByTestId("activity-now");
+			await openCommands();
+			expect(await screen.findAllByTestId("command-row")).toHaveLength(4);
+			expect(screen.queryByText(/does not report the commands/)).not.toBeInTheDocument();
+		});
+
+		it("shows no MCP numbers when the agent gives no response sizes, and says why once (#43)", async () => {
+			capabilities.mockResolvedValue(without("claude-code", "response_bytes"));
+			show(43);
+			await screen.findAllByTestId("mcp-row");
+			expect(screen.queryByTestId("mcp-metrics")).not.toBeInTheDocument();
+			expect(await screen.findAllByTestId("mcp-usage-not-reported")).toHaveLength(1);
+		});
+
+		it("shows the MCP numbers when the agent reports sizes (#43)", async () => {
+			show(43);
+			expect((await screen.findAllByTestId("mcp-metrics")).length).toBeGreaterThan(0);
+			expect(screen.queryByTestId("mcp-usage-not-reported")).not.toBeInTheDocument();
+		});
+
+		it("behaves as before when the capabilities cannot be read", async () => {
+			capabilities.mockRejectedValue(new Error("404"));
+			calls.mockImplementation(empty);
+			servers.mockResolvedValue([]);
+			show(42);
+			await screen.findByTestId("tools-list");
+			await vi.waitFor(() => expect(capabilities).toHaveBeenCalled());
+			expect(await screen.findAllByText("None.")).toHaveLength(3);
+			expect(screen.queryByText(/does not report/)).not.toBeInTheDocument();
+		});
+
+		it("uses the chat source in a chat session: Codex's chat reports no skills either, an ACP agent no MCP", async () => {
+			mode.mockResolvedValue("chat");
+			capabilities.mockResolvedValue([
+				{ agent: "codex", group: "G2 Codex", status: "provided", sources: [{ source: "chat", status: "provided" }], fields: demoToolCapabilities()[1]?.fields ?? [] },
+			]);
+			calls.mockImplementation(empty);
+			servers.mockResolvedValue([]);
+			show(42);
+			expect(await screen.findByText("Codex does not report the skills it loads.")).toBeInTheDocument();
+		});
 	});
 
 	describe("paging the commands", () => {

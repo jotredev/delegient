@@ -359,7 +359,6 @@ const ACTIVITY: Record<number, Activity> = {
 	},
 	42: {
 		calls: [
-			{ kind: "skill", minutesAgo: 74, name: "frontend-design:frontend-design" },
 			{ kind: "command", minutesAgo: 55, command: "npm run lint", seconds: 12, exitCode: 0, category: "lint", output: "> lint\n> eslint .\n\n0 problems" },
 			{ kind: "command", minutesAgo: 45, command: "npm run frontend:typecheck", seconds: 38, exitCode: 2, category: "typecheck", output: "src/renderer/components/SignIn.tsx(14,9): error TS2322: Type 'string' is not assignable to type 'number'.", summary: "" },
 			{ kind: "command", minutesAgo: 30, command: "npm run dev:web", open: true, category: "build", summary: "Levanta la app en modo desarrollo para probarla en el navegador", output: "  VITE v6.2.0  ready in 812 ms\n  ➜  Local:   http://localhost:5173/" },
@@ -558,4 +557,38 @@ export function demoSegments(scenario: WorkflowDemoScenario, nodeId: string, now
 		subjectId: `worker-${number}`,
 		subjectKind: "worker" as const,
 	}));
+}
+
+type ToolCapabilities = Schemas["AgentToolCapabilities"];
+type ToolField = ToolCapabilities["fields"][number];
+
+const TOOL_FIELDS: ToolField["field"][] = ["id", "kind", "tool_name", "mcp", "command", "output_excerpt", "file_paths", "started_at", "ended_at", "status", "exit_code", "response_bytes", "subagent"];
+
+/**
+ * What the daemon declares for the two agents of the demo, as `backend/internal/toolevents/capabilities.go` does:
+ * Claude Code reports skills, Codex does not (its rollout has no skill kind), so #42 (Codex) says so in Actividad.
+ */
+export function demoToolCapabilities(): ToolCapabilities[] {
+	const fields = (source: "hook" | "transcript", kind: string): ToolField[] => TOOL_FIELDS.map((field) => ({ field, source, status: "provided", ...(field === "kind" ? { reason: kind } : {}) }));
+	return [
+		{
+			agent: "claude-code",
+			fields: fields("hook", "command, mcp, skill, read, edit, search, web and subagent; other tools such as TodoWrite are not recorded"),
+			group: "G1 Claude-shaped hooks",
+			sources: [{ source: "hook", status: "provided" }, { source: "transcript", status: "not_yet", reason: "the session transcript is read for usage, not for tool calls" }, { source: "chat", status: "provided", reason: "ACP: MCP, skill and subagent calls from Claude's own tool name" }],
+			status: "provided",
+		},
+		{
+			agent: "codex",
+			fields: fields("transcript", "command, mcp, edit, read (view_image), web (web search) and subagent; reasoning, messages and sleeps are not recorded"),
+			group: "G2 Codex",
+			sources: [{ source: "hook", status: "not_yet", reason: "the hooks match spawn_agent only" }, { source: "transcript", status: "provided" }, { source: "chat", status: "provided", reason: "app-server: server, tool, exit code and duration as Codex reports them" }],
+			status: "provided",
+		},
+	];
+}
+
+/** Every demo worker runs in the terminal UI. */
+export function demoSessionMode(_scenario: WorkflowDemoScenario, _sessionId: string): "tui" {
+	return "tui";
 }

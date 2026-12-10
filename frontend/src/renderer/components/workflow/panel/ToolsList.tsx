@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import { UNKNOWN_TOOL_SUPPORT, type AgentToolSupport } from "../../../lib/agent-tool-support";
 import { formatClockTime } from "../../../lib/format-clock";
 import { formatTokens, formatUsd } from "../../../lib/usage-format";
 import { cn } from "../../../lib/utils";
@@ -102,15 +103,26 @@ const callLabel = "text-xs tabular-nums text-muted-foreground";
  * knows what it is for), MCP servers with how often and each call's own summary (no invented purpose), and the servers it
  * started. A block with nothing says so.
  */
-export function ToolsList({ groups, servers, usage = NO_USAGE }: { groups: ToolGroups; servers: readonly SessionServer[]; usage?: readonly McpUsage[] }) {
+export function ToolsList({ groups, servers, usage = NO_USAGE, support = UNKNOWN_TOOL_SUPPORT, agentName = "" }: { groups: ToolGroups; servers: readonly SessionServer[]; usage?: readonly McpUsage[]; support?: AgentToolSupport; agentName?: string }) {
 	const { t } = useTranslation();
+	// An empty block says «none» only when the agent would have told us; otherwise it says it does not report that.
+	const who = agentName || t("workflow.activity.thisAgent");
+	const notReported = {
+		skills: t("workflow.activity.notReported.skills", { agent: who }),
+		mcp: t("workflow.activity.notReported.mcp", { agent: who }),
+		servers: t("workflow.activity.notReported.servers", { agent: who }),
+	};
+	const empty = (topic: "skills" | "mcp" | "servers") => (
+		<PanelEmpty className="text-xs">{support.topics[topic].reported ? t(topic === "skills" ? "workflow.activity.noSkills" : "workflow.activity.none") : notReported[topic]}</PanelEmpty>
+	);
+	const showUsage = support.topics.mcpUsage.reported;
 	const mcps = useMemo(() => orderMcps(groups.mcps, usage), [groups.mcps, usage]);
 	const usageOf = useMemo(() => new Map(usage.map((entry) => [entry.server, entry])), [usage]);
 	return (
 		<div data-testid="tools-list">
 			<PanelSection title={<Heading hint={t("workflow.activity.skillsHint")} title={t("workflow.activity.skills")} />}>
 				{groups.skills.length === 0 ? (
-					<PanelEmpty className="text-xs">{t("workflow.activity.noSkills")}</PanelEmpty>
+					empty("skills")
 				) : (
 					<div className="flex flex-col gap-2">
 						{groups.skills.map((skill) => (
@@ -121,12 +133,12 @@ export function ToolsList({ groups, servers, usage = NO_USAGE }: { groups: ToolG
 			</PanelSection>
 			<PanelSection title={<Heading hint={t("workflow.activity.mcpsHint")} title={t("workflow.activity.mcps")} />}>
 				{groups.mcps.length === 0 ? (
-					<PanelEmpty className="text-xs">{t("workflow.activity.none")}</PanelEmpty>
+					empty("mcp")
 				) : (
 					<div className="flex flex-col gap-2">
 						{mcps.map((mcp) => (
 							<Tool aside={t("workflow.activity.uses", { count: mcp.uses })} data-testid="mcp-row" key={mcp.server} name={mcp.server} tag={<Tag kind="mcp">MCP</Tag>}>
-								{usageOf.get(mcp.server) ? <McpMetrics usage={usageOf.get(mcp.server) as McpUsage} /> : null}
+								{showUsage && usageOf.get(mcp.server) ? <McpMetrics usage={usageOf.get(mcp.server) as McpUsage} /> : null}
 								<ul className={callsClass}>
 									{mcp.calls.map((call) => (
 										<li className="text-[13px] [overflow-wrap:anywhere]" key={call.id}>
@@ -136,12 +148,13 @@ export function ToolsList({ groups, servers, usage = NO_USAGE }: { groups: ToolG
 								</ul>
 							</Tool>
 						))}
+						{showUsage ? null : <p className="text-xs text-muted-foreground" data-testid="mcp-usage-not-reported">{t("workflow.activity.notReported.mcpUsage", { agent: who })}</p>}
 					</div>
 				)}
 			</PanelSection>
 			<PanelSection title={<Heading hint={t("workflow.activity.serversHint")} title={t("workflow.activity.servers")} />}>
 				{servers.length === 0 ? (
-					<PanelEmpty className="text-xs">{t("workflow.activity.none")}</PanelEmpty>
+					empty("servers")
 				) : (
 					<div className="flex flex-col gap-2">
 						{servers.map((server) => (

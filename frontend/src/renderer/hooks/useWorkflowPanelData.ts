@@ -1,7 +1,12 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import { useMemo } from "react";
+import { agentLabel } from "@aoagents/product-ui";
+import { AGENT_TOOL_CAPABILITIES_KEY, sessionModeKey, toolSupportFor, UNKNOWN_TOOL_SUPPORT, type AgentToolSupport } from "../lib/agent-tool-support";
 import type { ChangesSelection } from "../lib/workflow-panel-model";
 import {
 	TOOL_CALLS_PAGE,
+	fetchAgentToolCapabilities,
+	fetchSessionMode,
 	fetchDeliveredPrompts,
 	fetchFirstRequest,
 	fetchSessionEvents,
@@ -127,4 +132,21 @@ export function useWorkerEvents(sessionId: string | null, enabled: boolean, refe
 /** The time segments of one node of the plan. */
 export function useWorkerSegments(planId: string | undefined, nodeId: string, enabled: boolean) {
 	return useQuery({ queryKey: [...workflowPanelKeys.time(planId ?? ""), nodeId], queryFn: () => fetchWorkflowSegments(planId as string, nodeId), enabled: enabled && !!planId, ...lazy });
+}
+
+/** What every agent reports about its tools. One app-wide read: it never changes while the daemon runs, and a failure leaves the panels as they were. */
+export function useAgentToolCapabilities() {
+	return useQuery({ queryKey: AGENT_TOOL_CAPABILITIES_KEY, queryFn: () => fetchAgentToolCapabilities(), staleTime: Number.POSITIVE_INFINITY, gcTime: Number.POSITIVE_INFINITY, ...lazy });
+}
+
+/**
+ * Which tool data a worker's agent reports, for the mode its session runs in. While the capabilities load, when the
+ * read fails or when the daemon does not list the agent, everything counts as reported so no tab claims a gap it cannot prove.
+ */
+export function useWorkerToolSupport(agent: string, sessionId: string | null): { support: AgentToolSupport; agentName: string } {
+	const capabilities = useAgentToolCapabilities();
+	const mode = useQuery({ queryKey: sessionModeKey(sessionId ?? ""), queryFn: () => fetchSessionMode(sessionId as string), enabled: !!sessionId && !!agent, staleTime: 300_000, ...lazy });
+	const entry = agent ? capabilities.data?.find((candidate) => candidate.agent === agent) : undefined;
+	const support = useMemo(() => (entry ? toolSupportFor(entry, mode.data) : UNKNOWN_TOOL_SUPPORT), [entry, mode.data]);
+	return { support, agentName: agent ? agentLabel(agent) : "" };
 }
