@@ -98,3 +98,24 @@ export function OpenInMenu({ sessionId, projectId, path, line, deleted }: { sess
 		</div>
 	);
 }
+
+/**
+ * «Abrir en» when there is no local file to open (the worker's worktree is gone and the changes
+ * come from the pull request): a disabled button that says why, and asks the daemon for nothing.
+ */
+export function OpenInUnavailable({ reason }: { reason: string }) {
+	return (
+		<div className="inline-flex shrink-0 items-center rounded-[10px] bg-(--sb-chip)" data-testid="open-in-unavailable">
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<span className="inline-flex">
+						<Button aria-label={reason} disabled size="icon-sm" type="button" variant="quiet">
+							<OpenTargetIcon className="size-icon-md" target={undefined} />
+						</Button>
+					</span>
+				</TooltipTrigger>
+				<TooltipContent>{reason}</TooltipContent>
+			</Tooltip>
+		</div>
+	);
+}

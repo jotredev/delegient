@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import type { ChangesSelection } from "../lib/workflow-panel-model";
-import { fetchFirstRequest, fetchWorkerChanges, fetchWorkerFileDiff, fetchWorkerPrs, workflowPanelKeys } from "../lib/workflow-panel-queries";
+import { fetchFirstRequest, fetchWorkerChanges, fetchWorkerFileDiff, fetchWorkerPrFiles, fetchWorkerPrs, workflowPanelKeys } from "../lib/workflow-panel-queries";
 
 /**
  * Lazy reads of the detail panels. Every hook takes `enabled` (the tab is visible) so a tab nobody
@@ -34,6 +34,18 @@ export function useWorkerChanges(sessionId: string | null, enabled: boolean) {
 		enabled: enabled && !!sessionId,
 		retry: false,
 		refetchOnWindowFocus: false,
+	});
+}
+
+/** The files and patches of a pull request as GitHub reports them, for a worker whose worktree is gone. */
+export function useWorkerPrFiles(sessionId: string | null, pr: { number: number; url: string } | null, enabled: boolean) {
+	return useQuery({
+		queryKey: workflowPanelKeys.prFiles(sessionId ?? "", pr?.number ?? 0),
+		queryFn: () => fetchWorkerPrFiles(sessionId as string, (pr as { number: number }).number, (pr as { url: string }).url),
+		enabled: enabled && !!sessionId && !!pr,
+		retry: false,
+		refetchOnWindowFocus: false,
+		staleTime: 60_000,
 	});
 }
 

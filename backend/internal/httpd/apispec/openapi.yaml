@@ -13831,6 +13831,72 @@ paths:
       summary: List the exact base-to-head changed files for an associated pull request
       tags:
       - sessions
+  /api/v1/sessions/{sessionId}/pr/{prNumber}/remote-files:
+    get:
+      operationId: listSessionPRRemoteFiles
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      - description: Associated pull request number.
+        in: path
+        name: prNumber
+        required: true
+        schema:
+          description: Associated pull request number.
+          minimum: 1
+          type: integer
+      - description: Stable URL of the selected associated pull request.
+        in: query
+        name: sourceUrl
+        schema:
+          description: Stable URL of the selected associated pull request.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListPRRemoteFilesResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+        "503":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Service Unavailable
+      summary: List an associated pull request's changed files and patches as the
+        code host reports them, with no workspace needed
+      tags:
+      - sessions
   /api/v1/sessions/{sessionId}/pr/claim:
     post:
       operationId: claimSessionPR
@@ -25263,6 +25329,22 @@ components:
       - truncated
       - summary
       type: object
+    ListPRRemoteFilesResponse:
+      properties:
+        files:
+          items:
+            $ref: '#/components/schemas/PRRemoteFile'
+          type: array
+        sessionId:
+          type: string
+        truncated:
+          description: True when the pull request has more files than were read.
+          type: boolean
+      required:
+      - sessionId
+      - files
+      - truncated
+      type: object
     ListProjectsResponse:
       properties:
         projects:
@@ -26283,6 +26365,38 @@ components:
       - additions
       - deletions
       - changedFiles
+      type: object
+    PRRemoteFile:
+      properties:
+        additions:
+          type: integer
+        deletions:
+          type: integer
+        patch:
+          description: The file's unified diff with its diff --git header; empty when
+            the host sent none.
+          type: string
+        patchOmitted:
+          description: 'True when the file changed but the host sent no patch: binary
+            files and diffs past the host''s size limits.'
+          type: boolean
+        path:
+          type: string
+        previousPath:
+          type: string
+        status:
+          enum:
+          - added
+          - modified
+          - deleted
+          - renamed
+          type: string
+      required:
+      - path
+      - status
+      - additions
+      - deletions
+      - patch
       type: object
     PRReviewState:
       properties:

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode } from "./workflow-graph";
 import { parseUnifiedDiff } from "./diff-parser";
-import { type ChangesData, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
+import { type ChangesData, chooseChangesSource, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -116,5 +116,29 @@ describe("changes helpers", () => {
 		expect(resolveSelectedPath(files, comments, "gone.go")).toBe("b.go");
 		expect(resolveSelectedPath(files, [], null)).toBe("a.go");
 		expect(resolveSelectedPath([], comments, "a.go")).toBeNull();
+	});
+
+	it("reads from the worktree while it exists, whatever the pull request says", () => {
+		expect(chooseChangesSource(data, { number: 56, url: "https://github.com/acme/app/pull/56" })).toEqual({ kind: "workspace" });
+		expect(chooseChangesSource(data, null)).toEqual({ kind: "workspace" });
+	});
+
+	it("falls back to the pull request when the worktree is gone and the node has one", () => {
+		expect(chooseChangesSource(null, { number: 56, url: "https://github.com/acme/app/pull/56" })).toEqual({ kind: "pr", number: 56, url: "https://github.com/acme/app/pull/56" });
+	});
+
+	it("has nothing to show when the worktree is gone and there is no pull request", () => {
+		expect(chooseChangesSource(null, null)).toEqual({ kind: "none" });
+	});
+
+	it("turns the pull request's files into list rows, keeping the rename source", () => {
+		const rows = prFilesToSummaries([
+			{ path: "a.go", status: "modified", additions: 3, deletions: 1, patch: "@@ -1 +1 @@" },
+			{ path: "b.go", previousPath: "old.go", status: "renamed", additions: 0, deletions: 0, patch: "" },
+		]);
+		expect(rows.map((row) => [row.path, row.previousPath, row.status, row.additions, row.deletions])).toEqual([
+			["a.go", undefined, "modified", 3, 1],
+			["b.go", "old.go", "renamed", 0, 0],
+		]);
 	});
 });

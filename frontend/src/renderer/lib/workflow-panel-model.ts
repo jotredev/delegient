@@ -4,6 +4,7 @@ import type { DiffRow } from "./diff-parser";
 import type { WorkflowNode, WorkflowPlan } from "./workflow-graph";
 
 export type PlanNode = WorkflowNode;
+export type PrRemoteFile = components["schemas"]["PRRemoteFile"];
 export type PrCheck = components["schemas"]["SessionPRCheck"];
 export type SessionPRThread = components["schemas"]["SessionPRThread"];
 
@@ -63,6 +64,32 @@ export function summarizeChecks(checks: readonly PrCheck[]): { passed: number; t
 
 export type ChangesSelection = { kind: "all" } | { kind: "uncommitted" } | { kind: "commit"; sha: string };
 export type ChangesData = { history: WorkspaceHistoryResponse; manifest: WorkspaceFilesResponse };
+/** Where Cambios reads from: the worker's own worktree, or (once it is gone) the pull request on GitHub. */
+export type ChangesSource = { kind: "workspace" } | { kind: "pr"; number: number; url: string } | { kind: "none" };
+
+/**
+ * A worktree that still exists wins. When it is gone (a finished worker whose worktree was removed)
+ * the pull request, if the node has one, is the only place the changes still live; with neither there
+ * is nothing to show.
+ */
+export function chooseChangesSource(workspace: ChangesData | null, pr: { number: number; url: string } | null): ChangesSource {
+	if (workspace) return { kind: "workspace" };
+	return pr ? { kind: "pr", number: pr.number, url: pr.url } : { kind: "none" };
+}
+
+/** The PR's files as the rows the changed-file list shows. */
+export function prFilesToSummaries(files: readonly PrRemoteFile[]): WorkspaceFileSummary[] {
+	return files.map((file) => ({
+		path: file.path,
+		...(file.previousPath ? { previousPath: file.previousPath } : {}),
+		status: file.status,
+		additions: file.additions,
+		deletions: file.deletions,
+		size: file.patch.length,
+		binary: false,
+	}));
+}
+
 export type SelectionTotals = { files: number; additions: number; deletions: number };
 
 const changed = (file: WorkspaceFileSummary) => file.status !== "unmodified";

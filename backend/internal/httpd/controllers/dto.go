@@ -955,6 +955,25 @@ type ListPRFilesResponse struct {
 	Summary          WorkspaceSummary         `json:"summary"`
 }
 
+// PRRemoteFile is one changed file of a pull request as the code host reports it.
+type PRRemoteFile struct {
+	Path         string                         `json:"path"`
+	PreviousPath string                         `json:"previousPath,omitempty"`
+	Status       sessionsvc.WorkspaceFileStatus `json:"status" enum:"added,modified,deleted,renamed"`
+	Additions    int                            `json:"additions"`
+	Deletions    int                            `json:"deletions"`
+	Patch        string                         `json:"patch" description:"The file's unified diff with its diff --git header; empty when the host sent none."`
+	PatchOmitted bool                           `json:"patchOmitted,omitempty" description:"True when the file changed but the host sent no patch: binary files and diffs past the host's size limits."`
+}
+
+// ListPRRemoteFilesResponse is a pull request's changed files and patches read
+// from the code host, so it still answers when the session's workspace is gone.
+type ListPRRemoteFilesResponse struct {
+	SessionID domain.SessionID `json:"sessionId"`
+	Files     []PRRemoteFile   `json:"files"`
+	Truncated bool             `json:"truncated" description:"True when the pull request has more files than were read."`
+}
+
 // WorkspaceFileSections groups a session workspace's changed files by git
 // state: uncommitted (worktree vs HEAD, untracked files included), staged
 // (index vs HEAD), unstaged (worktree vs index), untracked, and committed

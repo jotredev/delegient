@@ -32,11 +32,13 @@ function CommentBox({ comment, reviewerAgent }: { comment: LineComment; reviewer
  * ONE file's patch as a read-only table in the mockup's style, with the reviewer's comments under
  * their exact line. Comments whose line is not in the patch are listed on top, never dropped.
  */
-export function FileDiffPane({ file, patch, deferred, comments, reviewerAgent, headerAction, loading = false }: {
+export function FileDiffPane({ file, patch, deferred, deferredMessage, comments, reviewerAgent, headerAction, loading = false }: {
 	file: WorkspaceFileSummary;
 	patch: string;
 	/** Why the daemon left the patch out (binary, too large…), when it did. */
 	deferred: string | null;
+	/** What to say instead of the editor hint when the patch is left out. */
+	deferredMessage?: string;
 	comments: readonly LineComment[];
 	reviewerAgent: string;
 	headerAction: ReactNode;
@@ -69,7 +71,7 @@ export function FileDiffPane({ file, patch, deferred, comments, reviewerAgent, h
 			) : null}
 			{deferred || rows.length === 0 || rows.length > MAX_ROWS ? (
 				<div className="p-3">
-					<PanelEmpty>{loading ? t("workflow.changes.loading") : deferred || rows.length > MAX_ROWS ? t("workflow.changes.deferred") : t("workflow.changes.noDiff")}</PanelEmpty>
+					<PanelEmpty>{loading ? t("workflow.changes.loading") : deferred || rows.length > MAX_ROWS ? (deferredMessage ?? t("workflow.changes.deferred")) : t("workflow.changes.noDiff")}</PanelEmpty>
 				</div>
 			) : (
 				<div className="scrollbar-none overflow-x-auto rounded-b-[14px]">

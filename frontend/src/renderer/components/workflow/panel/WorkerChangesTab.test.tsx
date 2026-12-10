@@ -3,23 +3,26 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
-import { demoChanges, demoFileDiff, demoWorkerPrs } from "../../../dev/workflow-demo-panels";
+import { demoChanges, demoFileDiff, demoPrFiles, demoWorkerPrs } from "../../../dev/workflow-demo-panels";
 import { TooltipProvider } from "../../ui/tooltip";
 
-const { changes, diff, prs } = vi.hoisted(() => ({ changes: vi.fn(), diff: vi.fn(), prs: vi.fn() }));
+const { changes, diff, prs, prFiles } = vi.hoisted(() => ({ changes: vi.fn(), diff: vi.fn(), prs: vi.fn(), prFiles: vi.fn() }));
 vi.mock("../../../lib/workflow-panel-queries", () => ({
 	fetchWorkerChanges: changes,
 	fetchWorkerFileDiff: diff,
 	fetchWorkerPrs: prs,
+	fetchWorkerPrFiles: prFiles,
 	fetchFirstRequest: vi.fn().mockResolvedValue(null),
 	workflowPanelKeys: {
 		firstRequest: (id: string) => ["fr", id],
 		scm: (id: string) => ["scm", id],
 		changes: (id: string) => ["ch", id],
+		prFiles: (id: string, number: number) => ["pf", id, number],
 		fileDiff: (id: string, selection: { kind: string; sha?: string }, path: string) => ["fd", id, selection.kind, selection.sha ?? "", path],
 	},
 }));
-vi.mock("./OpenInMenu", () => ({
+vi.mock("./OpenInMenu", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./OpenInMenu")>()),
 	OpenInMenu: (props: { path: string; line: number | null; deleted: boolean; sessionId: string }) => (
 		<span data-deleted={String(props.deleted)} data-line={String(props.line)} data-session={props.sessionId} data-testid="open-in" />
 	),
@@ -46,6 +49,7 @@ beforeEach(() => {
 	changes.mockImplementation(async (id: string) => ({ data: demoChanges("midflight", id, Date.now()), demo: false }));
 	diff.mockImplementation(async (id: string, _selection: unknown, path: string) => ({ ...demoFileDiff("midflight", id, path), error: null }));
 	prs.mockImplementation(async (id: string) => demoWorkerPrs("midflight", id, Date.now()));
+	prFiles.mockImplementation(async (id: string) => demoPrFiles("midflight", id));
 });
 
 describe("WorkerChangesTab", () => {
@@ -122,10 +126,11 @@ describe("WorkerChangesTab", () => {
 		expect(screen.getByRole("button", { name: "View the commit on GitHub" })).toBeInTheDocument();
 	});
 
-	it("says the workspace is gone when the daemon cannot find it", async () => {
+	it("says the workspace is gone when the daemon cannot find it and the worker has no pull request", async () => {
 		changes.mockResolvedValue({ data: null, demo: false });
-		show(41);
+		show(42);
 		expect(await screen.findByText("This worker's workspace could not be found.")).toBeInTheDocument();
+		expect(prFiles).not.toHaveBeenCalled();
 	});
 
 	it("says there are no changes yet for a worker that touched nothing", async () => {
@@ -146,5 +151,61 @@ describe("WorkerChangesTab", () => {
 		show(43);
 		await screen.findByTestId("file-diff");
 		expect(screen.getByTestId("open-in")).toHaveAttribute("data-session", "orch");
+	});
+
+	describe("when the workspace is gone and the worker has a pull request", () => {
+		beforeEach(() => {
+			changes.mockResolvedValue({ data: null, demo: false });
+		});
+
+		it("reads the changes from the pull request and says so", async () => {
+			show(41);
+			expect(await screen.findByText("These changes come from PR #56 on GitHub because this worker's workspace no longer exists.")).toBeInTheDocument();
+			expect(prFiles).toHaveBeenCalledWith("worker-41", 56, "https://github.com/acme/app/pull/56");
+			const options = within(await screen.findByRole("listbox", { name: "Changed files" })).getAllByRole("option");
+			expect(options.map((option) => option.getAttribute("data-path"))).toEqual(["backend/internal/auth/oauth.go", "backend/internal/httpd/controllers/auth.go", "backend/internal/auth/oauth_test.go"]);
+			expect(diff).not.toHaveBeenCalled();
+		});
+
+		it("shows the patch GitHub returned for the picked file and has no commit picker", async () => {
+			const user = userEvent.setup();
+			show(41);
+			expect(await screen.findByTestId("file-diff")).toHaveTextContent("StartURL builds the provider redirect");
+			expect(screen.queryByTestId("commit-picker")).not.toBeInTheDocument();
+			expect(screen.queryByText("Uncommitted")).not.toBeInTheDocument();
+			await user.click(screen.getByRole("option", { name: /oauth_test\.go/ }));
+			expect(await screen.findByText("the provider rejected the code", { exact: false })).toBeInTheDocument();
+			expect(prFiles).toHaveBeenCalledTimes(1);
+		});
+
+		it("disables Open in with the reason, and keeps the link to the PR on GitHub", async () => {
+			show(41);
+			await screen.findByTestId("file-diff");
+			expect(screen.queryByTestId("open-in")).not.toBeInTheDocument();
+			expect(within(screen.getByTestId("open-in-unavailable")).getByRole("button", { name: "Cannot open in an editor: this worker's workspace no longer exists." })).toBeDisabled();
+			expect(screen.getByRole("button", { name: "View the PR on GitHub" })).toBeInTheDocument();
+		});
+
+		it("puts the reviewer's comments on their lines as it does for a worktree", async () => {
+			changes.mockResolvedValue({ data: null, demo: false });
+			show(43);
+			const diffPane = await screen.findByTestId("file-diff");
+			expect(await within(diffPane).findAllByTestId("reviewer-comment")).toHaveLength(2);
+			expect(diffPane.querySelector("[data-comment-line='25']")).not.toBeNull();
+		});
+
+		it("says GitHub sent no patch for a file that has none, and warns when the PR has more files", async () => {
+			prFiles.mockResolvedValue({ files: [{ path: "assets/logo.png", status: "modified", additions: 0, deletions: 0, patch: "", patchOmitted: true }], truncated: true });
+			show(41);
+			expect(await screen.findByText("GitHub does not send the diff of this file (it is binary or too large). See it on GitHub.")).toBeInTheDocument();
+			expect(screen.getByText("This PR has more files than are shown here. See the rest on GitHub.")).toBeInTheDocument();
+		});
+
+		it("says it could not read the PR when GitHub fails, and shows no workspace message", async () => {
+			prFiles.mockRejectedValue(new Error("boom"));
+			show(41);
+			expect(await screen.findByText("Could not read the PR's changes from GitHub.")).toBeInTheDocument();
+			expect(screen.queryByText("This worker's workspace could not be found.")).not.toBeInTheDocument();
+		});
 	});
 });

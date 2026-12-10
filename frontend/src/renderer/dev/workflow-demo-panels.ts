@@ -63,12 +63,17 @@ export function demoFirstRequest(scenario: WorkflowDemoScenario, sessionId: stri
 	return text ? { text, at: new Date(now - 100 * 60_000).toISOString() } : null;
 }
 
+/** A merged pull request belongs to a worker that is done: its worktree has been cleaned up. */
+function isMerged(scenario: WorkflowDemoScenario, number: number): boolean {
+	return scenario === "done" || number === 41;
+}
+
 /** The worker's pull request, with the checks the CI runs on it. */
 export function demoWorkerPrs(scenario: WorkflowDemoScenario, sessionId: string, now: number): DemoPr[] {
 	const number = workerNumber(sessionId);
 	if (number === null || !hasPr(scenario, number)) return [];
 	const prNumber = PR_NUMBER[number] as number;
-	const merged = scenario === "done" || number === 41;
+	const merged = isMerged(scenario, number);
 	const url = `https://github.com/acme/app/pull/${prNumber}`;
 	const names = ["backend-tests", "frontend-typecheck", "lint", "build"];
 	return [
@@ -244,6 +249,23 @@ export function demoChanges(scenario: WorkflowDemoScenario, sessionId: string, n
 		truncated: false,
 	};
 	return { history, manifest };
+}
+
+/**
+ * Has the worker's worktree been removed? True for a finished worker (its pull request is merged),
+ * so the Cambios tab shows the fallback that reads the changes from the pull request.
+ */
+export function demoWorkspaceGone(scenario: WorkflowDemoScenario, sessionId: string): boolean {
+	const number = workerNumber(sessionId);
+	return number !== null && hasPr(scenario, number) && isMerged(scenario, number);
+}
+
+/** The pull request's files and patches as GitHub reports them: only what the commits changed, never uncommitted work. */
+export function demoPrFiles(scenario: WorkflowDemoScenario, sessionId: string): { files: Schemas["PRRemoteFile"][]; truncated: boolean } {
+	const seen = new Map<string, FileSpec>();
+	for (const file of workOf(scenario, sessionId).commits.flatMap((commit) => commit.files)) seen.set(file.path, file);
+	const files = [...seen.values()].map((file) => ({ ...counts(file.patch), patch: file.patch, path: file.path, status: file.status as Schemas["PRRemoteFile"]["status"] }));
+	return { files, truncated: false };
 }
 
 /** The patch of one file, as the diffs route answers for exactly one requested path. */

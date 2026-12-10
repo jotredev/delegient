@@ -2,6 +2,7 @@ import type { components } from "../../api/schema";
 import { fetchSessionScmSummary } from "../hooks/useSessionScmSummary";
 import {
 	isMissingWorkspaceError,
+	isWorkspaceNotFoundError,
 	sessionWorkspaceDiffsQueryOptions,
 	sessionWorkspaceFilesQueryOptions,
 	sessionWorkspaceHistoryQueryOptions,
@@ -9,7 +10,7 @@ import {
 import { apiClient } from "./api-client";
 import { apiErrorException } from "./api-error-exception";
 import { IS_DEV } from "./is-dev";
-import type { ChangesData, ChangesSelection } from "./workflow-panel-model";
+import type { ChangesData, ChangesSelection, PrRemoteFile } from "./workflow-panel-model";
 
 export type WorkerPr = components["schemas"]["SessionPRSummary"];
 export type FirstRequest = { text: string; at: string };
@@ -19,6 +20,7 @@ export const workflowPanelKeys = {
 	firstRequest: (sessionId: string) => ["workflow-panel", "first-request", sessionId] as const,
 	scm: (sessionId: string) => ["workflow-panel", "scm", sessionId] as const,
 	changes: (sessionId: string) => ["workflow-panel", "changes", sessionId] as const,
+	prFiles: (sessionId: string, prNumber: number) => ["workflow-panel", "pr-files", sessionId, prNumber] as const,
 	fileDiff: (sessionId: string, selection: ChangesSelection, path: string) =>
 		["workflow-panel", "file-diff", sessionId, selection.kind === "commit" ? selection.sha : selection.kind, path] as const,
 };
@@ -68,7 +70,7 @@ export async function fetchWorkerPrs(sessionId: string): Promise<WorkerPr[]> {
 /** A worker's commits and file manifest. `data` is null when its worktree is gone (the tab says so). */
 export async function fetchWorkerChanges(sessionId: string): Promise<{ data: ChangesData | null; demo: boolean }> {
 	const demo = await demoPanels();
-	if (demo) return { data: demo.panels.demoChanges(demo.scenario, sessionId, Date.now()), demo: true };
+	if (demo) return { data: demo.panels.demoWorkspaceGone(demo.scenario, sessionId) ? null : demo.panels.demoChanges(demo.scenario, sessionId, Date.now()), demo: true };
 	try {
 		const [history, manifest] = await Promise.all([
 			sessionWorkspaceHistoryQueryOptions(sessionId).queryFn(),
@@ -76,9 +78,23 @@ export async function fetchWorkerChanges(sessionId: string): Promise<{ data: Cha
 		]);
 		return { data: { history, manifest }, demo: false };
 	} catch (error) {
-		if (isMissingWorkspaceError(error)) return { data: null, demo: false };
+		// A removed worktree answers SESSION_WORKSPACE_NOT_FOUND; a missing project folder PROJECT_FOLDER_MISSING.
+		if (isMissingWorkspaceError(error) || isWorkspaceNotFoundError(error)) return { data: null, demo: false };
 		throw error;
 	}
+}
+
+export type PrFiles = { files: PrRemoteFile[]; truncated: boolean };
+
+/** A pull request's files and patches as GitHub reports them: no worktree needed, so it works for a finished worker. */
+export async function fetchWorkerPrFiles(sessionId: string, prNumber: number, prUrl: string): Promise<PrFiles> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoPrFiles(demo.scenario, sessionId);
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/pr/{prNumber}/remote-files", {
+		params: { path: { sessionId, prNumber }, query: { sourceUrl: prUrl } },
+	});
+	if (response.error) throw apiErrorException(response.error);
+	return { files: response.data?.files ?? [], truncated: response.data?.truncated ?? false };
 }
 
 export type FileDiff = { patch: string; deferred: string | null; error: string | null };
