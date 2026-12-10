@@ -12,14 +12,19 @@ import (
 )
 
 // Registry maps a harness to its adapter.
+//
+// A harness can have two adapters: one for its terminal source (hook or
+// transcript) and one for its chat driver. They read different payloads, so they
+// are kept apart and the input's Source picks one.
 type Registry struct {
 	mu       sync.RWMutex
 	adapters map[domain.AgentHarness]domain.ToolEventAdapter
+	chat     map[domain.AgentHarness]domain.ToolEventAdapter
 }
 
 // NewRegistry returns an empty registry.
 func NewRegistry() *Registry {
-	return &Registry{adapters: map[domain.AgentHarness]domain.ToolEventAdapter{}}
+	return &Registry{adapters: map[domain.AgentHarness]domain.ToolEventAdapter{}, chat: map[domain.AgentHarness]domain.ToolEventAdapter{}}
 }
 
 // Register adds an adapter under its harness, replacing an earlier one.
@@ -27,6 +32,25 @@ func (r *Registry) Register(a domain.ToolEventAdapter) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.adapters[a.Harness()] = a
+}
+
+// RegisterChat adds a harness's chat adapter, replacing an earlier one.
+func (r *Registry) RegisterChat(a domain.ToolEventAdapter) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.chat[a.Harness()] = a
+}
+
+// LookupChat returns the harness's chat adapter when one is registered and
+// verified.
+func (r *Registry) LookupChat(h domain.AgentHarness) (domain.ToolEventAdapter, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	a, ok := r.chat[h]
+	if !ok || a == nil || !a.Verified() {
+		return nil, false
+	}
+	return a, true
 }
 
 // Lookup returns the harness's adapter when one is registered and verified. A
@@ -41,22 +65,40 @@ func (r *Registry) Lookup(h domain.AgentHarness) (domain.ToolEventAdapter, bool)
 	return a, true
 }
 
+// ChatHarnesses are the harnesses that have a chat driver (ACP, the Codex
+// app-server or the Unreal agent). One chat adapter serves them all.
+var ChatHarnesses = []domain.AgentHarness{
+	domain.HarnessCodex, domain.HarnessClaudeCode, domain.HarnessOpenCode, domain.HarnessOpenCodeV2, domain.HarnessDroid,
+	domain.HarnessGrok, domain.HarnessKimi, domain.HarnessKimchi, domain.HarnessPi, domain.HarnessCursor, domain.HarnessOMP,
+	domain.HarnessQwen, domain.HarnessUnreal, domain.HarnessDeepSeek, domain.HarnessCommandCode, domain.HarnessCopilot,
+	domain.HarnessAgy, domain.HarnessDockerAgent, domain.HarnessHermes,
+}
+
 // Default is the registry of the adapters that ship: Claude Code (hooks), Codex
-// (rollout), OpenCode 2 (session_message rows) and Antigravity (conversation steps). Every other harness records nothing until its adapter is
-// written against payloads captured from the real harness.
+// (rollout), OpenCode 2 (session_message rows) and Antigravity (conversation
+// steps), plus the chat adapter of every harness with a chat driver. Every other
+// harness records nothing until its adapter is written against payloads captured
+// from the real harness.
 func Default() *Registry {
 	r := NewRegistry()
 	r.Register(ClaudeCode{})
 	r.Register(Codex{})
 	r.Register(OpenCode{For: domain.HarnessOpenCodeV2})
 	r.Register(Agy{})
+	for _, h := range ChatHarnesses {
+		r.RegisterChat(Chat{For: h})
+	}
 	return r
 }
 
 // Extract runs the harness's adapter on in. It returns nothing for a harness
 // with no registered, verified adapter.
 func (r *Registry) Extract(h domain.AgentHarness, in domain.ToolEventInput) []domain.ToolEvent {
-	a, ok := r.Lookup(h)
+	lookup := r.Lookup
+	if in.Source == domain.ToolSourceChat {
+		lookup = r.LookupChat
+	}
+	a, ok := lookup(h)
 	if !ok {
 		return nil
 	}

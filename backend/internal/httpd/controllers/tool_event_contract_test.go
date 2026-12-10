@@ -168,18 +168,32 @@ func TestToolCapabilitiesEndpointDeclaresEveryAgent(t *testing.T) {
 	for _, a := range out.Agents {
 		by[a.Agent] = a
 	}
-	claude, codex, grok, stakpak := by["claude-code"], by["codex"], by["grok"], by["stakpak"]
-	if claude.Status != "provided" || codex.Status != "provided" || grok.Status != "not_yet" || stakpak.Status != "not_available" {
-		t.Fatalf("statuses: claude=%s codex=%s grok=%s stakpak=%s", claude.Status, codex.Status, grok.Status, stakpak.Status)
+	claude, codex, grok, cline, stakpak := by["claude-code"], by["codex"], by["grok"], by["cline"], by["stakpak"]
+	if claude.Status != "provided" || codex.Status != "provided" || grok.Status != "provided" || cline.Status != "not_yet" || stakpak.Status != "not_available" {
+		t.Fatalf("statuses: claude=%s codex=%s grok=%s cline=%s stakpak=%s", claude.Status, codex.Status, grok.Status, cline.Status, stakpak.Status)
 	}
 	for _, f := range codex.Fields {
 		if f.Status != "provided" || f.Source != "transcript" {
 			t.Fatalf("codex field %+v must come from the rollout", f)
 		}
 	}
-	for _, f := range grok.Fields {
+	for _, f := range cline.Fields {
 		if f.Status != "not_yet" || f.Reason == "" {
-			t.Fatalf("codex field %+v must say why it is missing", f)
+			t.Fatalf("cline field %+v must say why it is missing", f)
+		}
+	}
+	// Grok has a chat driver only: what it gives comes from chat, and what it
+	// cannot give says why.
+	for _, f := range grok.Fields {
+		switch f.Status {
+		case "provided":
+			if f.Source != "chat" {
+				t.Fatalf("grok field %+v must come from chat", f)
+			}
+		default:
+			if f.Reason == "" {
+				t.Fatalf("grok field %+v must say why it is missing", f)
+			}
 		}
 	}
 	if !strings.Contains(rec.Body.String(), `"fields"`) {

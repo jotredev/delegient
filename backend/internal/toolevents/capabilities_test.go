@@ -27,7 +27,14 @@ func TestEveryHarnessDeclaresItsToolCapabilities(t *testing.T) {
 func TestCapabilitiesAreTruthfulAboutTheRegistry(t *testing.T) {
 	registry := Default()
 	for _, c := range All() {
-		_, registered := registry.Lookup(c.Harness)
+		_, terminal := registry.Lookup(c.Harness)
+		_, chat := registry.LookupChat(c.Harness)
+		registered := terminal || chat
+		for _, s := range c.Sources {
+			if s.Source == domain.ToolSourceChat && (s.Status == SupportProvided) != chat {
+				t.Errorf("%s: chat adapter registered = %v but chat source = %s", c.Harness, chat, s.Status)
+			}
+		}
 		if registered != (c.Status == SupportProvided) {
 			t.Errorf("%s: adapter registered = %v but status = %s", c.Harness, registered, c.Status)
 		}
