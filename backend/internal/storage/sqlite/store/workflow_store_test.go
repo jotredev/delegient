@@ -435,3 +435,45 @@ func TestOnlyOneOpenSegmentPerNode(t *testing.T) {
 		t.Fatalf("reviewer lane is independent: %v", err)
 	}
 }
+
+func TestUpsertWorkflowPlanResendKeepsSegmentsAndBrief(t *testing.T) {
+	s, orch := wfSeed(t)
+	ctx := context.Background()
+	in := wfInput("p1", orch.ID)
+	in.Nodes[0].Brief = &domain.WorkflowNodeBrief{Body: "## Goal\nx", PlannedFiles: []string{"a.go"}}
+	first, err := s.UpsertWorkflowPlan(ctx, in, wfNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := first.Nodes[0].ID
+	if _, err := s.TransitionNodeSegment(ctx, id, "worker", "w1", "working", wfNow, "f1"); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.ListWorkflowSegments(ctx, first.ID)
+	if err != nil || len(before) != 1 {
+		t.Fatalf("segments before = %d, %v", len(before), err)
+	}
+
+	// Resend the plan with a new sub-issue and a changed dependency; the first
+	// node sends no brief, so its stored one stays.
+	again := wfInput("p1", orch.ID)
+	again.Nodes[2].DependsOn = []int{41}
+	again.Nodes = append(again.Nodes, domain.WorkflowNodeInput{Kind: domain.WorkflowNodeWorker, SubIssueNumber: 44, SubIssueTitle: "d", Branch: "feat/44"})
+	second, err := s.UpsertWorkflowPlan(ctx, again, wfNow.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ID != first.ID || second.Nodes[0].ID != id || len(second.Nodes) != 4 {
+		t.Fatalf("plan not updated in place: %+v", second)
+	}
+	after, err := s.ListWorkflowSegments(ctx, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("time segments changed by a resend:\nbefore=%+v\nafter=%+v", before, after)
+	}
+	if b := second.Nodes[0].Brief; b == nil || b.Body != "## Goal\nx" || len(b.PlannedFiles) != 1 {
+		t.Fatalf("stored brief lost on resend: %+v", b)
+	}
+}
