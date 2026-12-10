@@ -168,11 +168,16 @@ func TestToolCapabilitiesEndpointDeclaresEveryAgent(t *testing.T) {
 	for _, a := range out.Agents {
 		by[a.Agent] = a
 	}
-	claude, codex, stakpak := by["claude-code"], by["codex"], by["stakpak"]
-	if claude.Status != "provided" || codex.Status != "not_yet" || stakpak.Status != "not_available" {
-		t.Fatalf("statuses: claude=%s codex=%s stakpak=%s", claude.Status, codex.Status, stakpak.Status)
+	claude, codex, grok, stakpak := by["claude-code"], by["codex"], by["grok"], by["stakpak"]
+	if claude.Status != "provided" || codex.Status != "provided" || grok.Status != "not_yet" || stakpak.Status != "not_available" {
+		t.Fatalf("statuses: claude=%s codex=%s grok=%s stakpak=%s", claude.Status, codex.Status, grok.Status, stakpak.Status)
 	}
 	for _, f := range codex.Fields {
+		if f.Status != "provided" || f.Source != "transcript" {
+			t.Fatalf("codex field %+v must come from the rollout", f)
+		}
+	}
+	for _, f := range grok.Fields {
 		if f.Status != "not_yet" || f.Reason == "" {
 			t.Fatalf("codex field %+v must say why it is missing", f)
 		}

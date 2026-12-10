@@ -140,6 +140,10 @@ type ToolEventInput struct {
 	// Payload is the harness's own JSON for the hook payload, transcript
 	// record or chat event.
 	Payload []byte
+	// Cwd is the workspace root the caller knows when the payload does not
+	// carry one itself (a transcript record states it once, in its header), so
+	// the adapter can make the paths it reports relative. Empty when unknown.
+	Cwd string
 }
 
 // ToolEventAdapter turns one harness's raw tool-call input into ToolEvents. One
