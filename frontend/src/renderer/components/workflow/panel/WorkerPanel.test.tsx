@@ -20,10 +20,13 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	fetchSessionMcpUsage: vi.fn().mockResolvedValue([]),
 	fetchSessionEvents: vi.fn().mockResolvedValue({ currentFile: null, events: [], serverNow: "2026-12-09T12:00:00Z" }),
 	fetchWorkflowSegments: vi.fn().mockResolvedValue([]),
+	fetchWorkflowNodeTime: vi.fn().mockResolvedValue({ perNode: null, segments: [], serverNow: "2026-12-09T12:00:00Z" }),
 	TOOL_CALLS_PAGE: 50,
 	SESSION_EVENTS_LIMIT: 500,
-	workflowPanelKeys: { prompts: (id: string) => ["pr", id], toolCalls: (id: string, k: string) => ["tc", id, k], servers: (id: string) => ["sv", id], skills: (id: string) => ["sk", id], mcpUsage: (id: string) => ["mu", id], events: (id: string) => ["ev", id], time: (id: string) => ["tm", id], firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], prFiles: (id: string, n: number) => ["pf", id, n], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
+	workflowPanelKeys: { prompts: (id: string) => ["pr", id], toolCalls: (id: string, k: string) => ["tc", id, k], servers: (id: string) => ["sv", id], skills: (id: string) => ["sk", id], mcpUsage: (id: string) => ["mu", id], events: (id: string) => ["ev", id], time: (id: string) => ["tm", id], nodeTime: (id: string, n: string) => ["nt", id, n], firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], prFiles: (id: string, n: number) => ["pf", id, n], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
 }));
+
+vi.mock("../../charts/LazyCharts", () => ({ LazyStackedBarChart: () => null, LazyTimelineChart: () => null }));
 
 import { WorkerPanel } from "./WorkerPanel";
 
@@ -78,6 +81,15 @@ describe("WorkerPanel", () => {
 		expect(p.onWidth).toHaveBeenLastCalledWith("wide");
 		await user.click(screen.getByRole("radio", { name: "Git" }));
 		expect(p.onWidth).toHaveBeenLastCalledWith("default");
+	});
+
+	it("opens Time and Usage in their own tabs instead of a placeholder", async () => {
+		const user = userEvent.setup();
+		render(wrap(<WorkerPanel {...props()} node={nodeOf(43)} />));
+		await user.click(screen.getByRole("radio", { name: "Time" }));
+		expect(await screen.findByTestId("worker-time")).toBeInTheDocument();
+		await user.click(screen.getByRole("radio", { name: "Usage" }));
+		expect(await screen.findByTestId("worker-usage")).toBeInTheDocument();
 	});
 
 	it("opens Instructions, Activity and History in their own tabs, and stays at the default width", async () => {

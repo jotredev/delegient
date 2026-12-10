@@ -15,23 +15,25 @@ import { WorkerGitTab } from "./WorkerGitTab";
 import { WorkerHistoryTab } from "./WorkerHistoryTab";
 import { WorkerInstructionsTab } from "./WorkerInstructionsTab";
 import { WorkerSummaryTab } from "./WorkerSummaryTab";
+import { WorkerTimeTab } from "./WorkerTimeTab";
 import { WorkerTabs } from "./WorkerTabs";
+import { WorkerUsageTab } from "./WorkerUsageTab";
 import { WIDE_TABS, type WorkerTab } from "./worker-tabs";
 
 type PlanNode = WorkflowPlan["nodes"][number];
 
 const role = "font-medium text-foreground";
 
-/** What a worker's tab shows. Tabs other than Resumen arrive in the next milestones. */
+/** What a worker's tab shows. */
 function WorkerTabBody({ tab, plan, node, agent, onSelect }: { tab: WorkerTab; plan: WorkflowPlan; node: PlanNode; agent: string; onSelect: (selection: WorkflowSelection) => void }) {
-	const { t } = useTranslation();
 	if (tab === "summary") return <WorkerSummaryTab node={node} onSelect={onSelect} plan={plan} />;
 	if (tab === "changes") return <WorkerChangesTab node={node} plan={plan} />;
 	if (tab === "instructions") return <WorkerInstructionsTab node={node} />;
 	if (tab === "activity") return <WorkerActivityTab agent={agent} node={node} />;
 	if (tab === "history") return <WorkerHistoryTab agent={agent} node={node} plan={plan} />;
 	if (tab === "git") return <WorkerGitTab node={node} plan={plan} />;
-	return <p className="mt-3 px-1 text-control text-muted-foreground">{t("workflow.detail.pending")}</p>;
+	if (tab === "time") return <WorkerTimeTab node={node} plan={plan} />;
+	return <WorkerUsageTab node={node} />;
 }
 
 /**

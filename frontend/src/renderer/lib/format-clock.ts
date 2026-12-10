@@ -53,3 +53,15 @@ export function formatClock(totalSeconds: number, locale = appI18n.language): st
 	if (hours > 0) return [unit(locale, "hour", hours), pad(locale, "minute", minutes), pad(locale, "second", rest)].join(" ");
 	return [unit(locale, "minute", minutes), pad(locale, "second", rest)].join(" ");
 }
+
+const timeOfDay = new Map<string, Intl.DateTimeFormat>();
+
+/** A moment as hours and minutes in the app's language ("14:35"), for chart axes and tooltips. */
+export function formatTimeOfDay(ms: number, locale = appI18n.language): string {
+	let format = timeOfDay.get(locale);
+	if (!format) {
+		format = new Intl.DateTimeFormat(locale, { hour: "2-digit", minute: "2-digit" });
+		timeOfDay.set(locale, format);
+	}
+	return format.format(ms);
+}
