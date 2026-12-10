@@ -79,12 +79,12 @@ describe("WorkerActivityTab", () => {
 		expect(clock.textContent).not.toBe(before);
 	});
 
-	it("lists the skills with their description when the catalog has one, and MCPs by server with how often", async () => {
+	it("lists the skills by name only, and MCPs by server with how often", async () => {
 		show(43);
 		const skillRows = await screen.findAllByTestId("skill-row");
 		expect(skillRows).toHaveLength(1);
 		expect(skillRows[0]).toHaveTextContent("superpowers:test-driven-development");
-		expect(skillRows[0]).toHaveTextContent("Use when implementing any feature or bugfix");
+		expect(skillRows[0]).not.toHaveTextContent("Use when implementing any feature or bugfix");
 		const mcp = screen.getByTestId("mcp-row");
 		expect(mcp).toHaveTextContent("context7");
 		expect(mcp).toHaveTextContent("3 uses");

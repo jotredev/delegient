@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { formatClockTime } from "../../../lib/format-clock";
 import { cn } from "../../../lib/utils";
-import type { SessionSkill } from "../../../lib/workflow-panel-queries";
 import type { SessionServer, ToolGroups } from "../../../lib/workflow-panel-model";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelSection } from "./PanelSection";
@@ -43,11 +42,11 @@ const callClass = "grid grid-cols-[62px_minmax(0,1fr)] gap-2 text-[13px]";
 const callLabel = "text-xs tabular-nums text-muted-foreground";
 
 /**
- * What the agent used, as the mockup's three blocks: skills (with the catalog's description when it has
- * one), MCP servers with how often and each call's own summary (no invented purpose), and the servers it
+ * What the agent used, as the mockup's three blocks: skills by name only (whoever installed a skill
+ * knows what it is for), MCP servers with how often and each call's own summary (no invented purpose), and the servers it
  * started. A block with nothing says so.
  */
-export function ToolsList({ groups, servers, skills }: { groups: ToolGroups; servers: readonly SessionServer[]; skills: readonly SessionSkill[] }) {
+export function ToolsList({ groups, servers }: { groups: ToolGroups; servers: readonly SessionServer[] }) {
 	const { t } = useTranslation();
 	return (
 		<div data-testid="tools-list">
@@ -56,14 +55,9 @@ export function ToolsList({ groups, servers, skills }: { groups: ToolGroups; ser
 					<PanelEmpty className="text-xs">{t("workflow.activity.noSkills")}</PanelEmpty>
 				) : (
 					<div className="flex flex-col gap-2">
-						{groups.skills.map((skill) => {
-							const description = skills.find((candidate) => candidate.name === skill.name)?.description;
-							return (
-								<Tool aside={formatClockTime(skill.firstAt)} data-testid="skill-row" key={skill.name} name={skill.name} tag={<Tag kind="skill">Skill</Tag>}>
-									{description ? <p className="mt-1.5 mb-0 text-[13.5px]">{description}</p> : null}
-								</Tool>
-							);
-						})}
+						{groups.skills.map((skill) => (
+							<Tool aside={formatClockTime(skill.firstAt)} data-testid="skill-row" key={skill.name} name={skill.name} tag={<Tag kind="skill">Skill</Tag>} />
+						))}
 					</div>
 				)}
 			</PanelSection>
