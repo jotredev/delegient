@@ -194,6 +194,75 @@ export function originKey(origin: string): MessageKey | null {
 	return originKeys[origin] ?? null;
 }
 
+/** The sectioned brief of a node, as the orchestrator registered it. */
+export type WorkerBrief = NonNullable<WorkflowPlan["nodes"][number]["brief"]>;
+
+export type BriefRows = {
+	goal: string;
+	context: string;
+	mayTouch: string[];
+	mustNotTouch: string[];
+	criteria: string[];
+	delivery: string[];
+};
+
+const trimmed = (items: readonly string[] | undefined) => (items ?? []).map((item) => item.trim()).filter(Boolean);
+
+/** The six rows of the brief, each empty when the orchestrator sent nothing for it. */
+export function briefRows(brief: WorkerBrief | undefined): BriefRows {
+	return {
+		goal: brief?.goal?.trim() ?? "",
+		context: brief?.context?.trim() ?? "",
+		mayTouch: trimmed(brief?.mayTouch),
+		mustNotTouch: trimmed(brief?.mustNotTouch),
+		criteria: trimmed(brief?.criteria.map((criterion) => criterion.text)),
+		delivery: trimmed(brief?.delivery),
+	};
+}
+
+/** True when the brief carries at least one row, so the tab can show it by sections. */
+export function hasBriefRows(rows: BriefRows): boolean {
+	return Boolean(rows.goal || rows.context || rows.mayTouch.length || rows.mustNotTouch.length || rows.criteria.length || rows.delivery.length);
+}
+
+/** A path item without the one pair of backticks that wraps it whole (it is shown in monospace anyway). */
+export function stripCodeTicks(item: string): string {
+	return /^`[^`]+`$/.test(item) ? item.slice(1, -1) : item;
+}
+
+export type CorrectionList = { intro: string; items: string[]; closing: string };
+
+const listItem = /^\s*(?:\d+[.)]|[-*\u2022])\s+(.*\S)\s*$/;
+
+/**
+ * A correction written as a numbered or bulleted list, split into its lead-in, its items and a closing
+ * remark; null when the text has no list, so the caller renders it as plain markdown.
+ */
+export function parseCorrectionList(text: string): CorrectionList | null {
+	const lines = text.split("\n");
+	const first = lines.findIndex((line) => listItem.test(line));
+	if (first < 0) return null;
+	const intro = lines.slice(0, first).join("\n").trim();
+	const items: string[] = [];
+	const closing: string[] = [];
+	let afterBlank = false;
+	for (const line of lines.slice(first)) {
+		const match = listItem.exec(line);
+		if (match) {
+			items.push(match[1] ?? "");
+			afterBlank = false;
+			closing.length = 0;
+		} else if (!line.trim()) {
+			afterBlank = true;
+		} else if (afterBlank || closing.length > 0) {
+			closing.push(line.trim());
+		} else if (items.length > 0) {
+			items[items.length - 1] = `${items[items.length - 1]} ${line.trim()}`;
+		}
+	}
+	return { intro, items, closing: closing.join(" ") };
+}
+
 // ---- Actividad --------------------------------------------------------------------------
 
 export type ToolCall = components["schemas"]["ToolCallResponse"];

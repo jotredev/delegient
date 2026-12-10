@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode } from "./workflow-graph";
 import { parseUnifiedDiff } from "./diff-parser";
-import { type ChangesData, buildHistoryEvents, chooseChangesSource, commandState, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
+import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -295,5 +295,27 @@ describe("buildHistoryEvents", () => {
 
 	it("ignores a commit without a date and an event without a valid time", () => {
 		expect(buildHistoryEvents({ ...base, commits: [{ sha: "abc", headline: "x", committedAt: null }], events: [event({ id: "bad", at: "nope" })] })).toEqual([]);
+	});
+});
+
+describe("brief rows and corrections", () => {
+	it("keeps only the rows that carry text", () => {
+		const rows = briefRows({ body: "", criteria: [{ text: " A ", howChecked: "x", status: "" }, { text: "", howChecked: "", status: "" }], plannedFiles: ["f.go"], goal: " Meta ", mayTouch: ["", "a.go"] });
+		expect(rows).toEqual({ goal: "Meta", context: "", mayTouch: ["a.go"], mustNotTouch: [], criteria: ["A"], delivery: [] });
+		expect(hasBriefRows(rows)).toBe(true);
+		expect(hasBriefRows(briefRows({ body: "x", criteria: [], plannedFiles: ["f.go"] }))).toBe(false);
+		expect(hasBriefRows(briefRows(undefined))).toBe(false);
+	});
+
+	it("strips one pair of backticks only when they wrap the whole item", () => {
+		expect(stripCodeTicks("`a/b.go`")).toBe("a/b.go");
+		expect(stripCodeTicks("`a` y `b`")).toBe("`a` y `b`");
+		expect(stripCodeTicks("a/b.go")).toBe("a/b.go");
+	});
+
+	it("splits a list correction into lead-in, items and closing remark, and leaves plain text alone", () => {
+		expect(parseCorrectionList("Pidió:\n\n1. Uno\n2) Dos\n   sigue\n\nSube al mismo PR.")).toEqual({ intro: "Pidió:", items: ["Uno", "Dos sigue"], closing: "Sube al mismo PR." });
+		expect(parseCorrectionList("- a\n* b")?.items).toEqual(["a", "b"]);
+		expect(parseCorrectionList("Solo texto, sin lista.")).toBeNull();
 	});
 });

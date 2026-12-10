@@ -18,15 +18,20 @@ import { WorkerInstructionsTab } from "./WorkerInstructionsTab";
 const plan = workflowDemoPlan("midflight", "orch");
 const nodeOf = (n: number) => plan.nodes.find((node) => node.subIssue.number === n) as (typeof plan.nodes)[number];
 
-function show(n: number) {
+type Node = (typeof plan.nodes)[number];
+
+function show(n: number, override?: Partial<Node>) {
 	return render(
 		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 			<TooltipProvider>
-				<WorkerInstructionsTab node={nodeOf(n)} />
+				<WorkerInstructionsTab node={{ ...nodeOf(n), ...override }} />
 			</TooltipProvider>
 		</QueryClientProvider>,
 	);
 }
+
+const rowLabels = () => screen.getAllByTestId("brief-row").map((row) => row.firstElementChild?.textContent);
+const task = (over = {}) => ({ createdAt: "2026-12-09T12:00:00Z", id: 1, origin: "orchestrator", role: "task", text: "Haz la cosa", ...over });
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -34,53 +39,111 @@ beforeEach(() => {
 	first.mockResolvedValue(null);
 });
 
-describe("WorkerInstructionsTab", () => {
-	it("shows the initial task, then the later corrections in order, each with who caused it", async () => {
+describe("WorkerInstructionsTab sections", () => {
+	it("shows the six rows in the mockup's order with the orchestrator's text, and the time of the delivered task", async () => {
 		show(43);
-		const sections = await screen.findAllByTestId("instruction-message");
-		expect(sections).toHaveLength(3);
-		expect(sections[0]).toHaveTextContent(/^Orchestrator → Worker · \S/);
-		expect(sections[0]).toHaveTextContent("Keep the session alive");
-		expect(sections[1]).toHaveTextContent(/^Orchestrator → Worker/);
-		expect(sections[1]).toHaveTextContent("Store the token in the system keychain");
-		expect(sections[2]).toHaveTextContent(/^You → Worker/);
-		expect(sections[2]).toHaveTextContent("Also make sure signing out deletes the stored token.");
-		expect(screen.getByRole("heading", { name: "Initial instructions" })).toBeInTheDocument();
-		expect(screen.getByRole("heading", { name: "Later corrections" })).toBeInTheDocument();
+		await screen.findAllByTestId("brief-row");
+		expect(rowLabels()).toEqual(["Goal", "Context", "May touch", "Must not touch", "Criteria", "Delivery"]);
+		expect(screen.getAllByTestId("sender-line")[0]).toHaveTextContent(/^OOrchestrator→ Worker · \S/);
+		const rows = screen.getAllByTestId("brief-row");
+		expect(rows[0]).toHaveTextContent("Guardar la sesión de forma segura y renovar el token 5 minutos antes de que caduque.");
+		expect(rows[1]).toHaveTextContent("#41 ya está integrado");
+		expect(within(rows[3] as HTMLElement).getAllByRole("listitem")).toHaveLength(2);
+		expect(within(rows[4] as HTMLElement).getAllByRole("listitem").map((li) => li.textContent)).toEqual([
+			"El token se renueva 5 minutos antes de caducar",
+			"El token guardado no se puede leer como texto plano",
+			"Cerrar sesión borra el token guardado",
+		]);
+		expect(rows[4]).not.toHaveTextContent("go test");
+		expect(within(rows[5] as HTMLElement).getAllByRole("listitem")).toHaveLength(3);
+		expect(screen.queryByTestId("instruction-message")).not.toBeInTheDocument();
+	});
+
+	it("shows only the rows the orchestrator wrote, and invents nothing for the rest", async () => {
+		show(41, { brief: { body: "", criteria: [], plannedFiles: ["a.go"], goal: "Hacer A", delivery: ["Abrir el PR"], mayTouch: [], context: "  " } });
+		await screen.findAllByTestId("brief-row");
+		expect(rowLabels()).toEqual(["Goal", "Delivery"]);
+	});
+
+	it("strips one pair of backticks around a whole path and keeps anything else as written", async () => {
+		show(41, { brief: { body: "", criteria: [], plannedFiles: [], mayTouch: ["`backend/a.go`", "`b` y `c`", "backend/d.go (nuevo)"] } });
+		const row = (await screen.findAllByTestId("brief-row"))[0] as HTMLElement;
+		expect(within(row).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["backend/a.go", "`b` y `c`", "backend/d.go (nuevo)"]);
 	});
 
 	it("keeps the exact text behind a disclosure and copies the rules and the task together", async () => {
 		const user = userEvent.setup();
 		show(43);
-		await screen.findByRole("heading", { name: "Initial instructions" });
+		await screen.findAllByTestId("brief-row");
 		expect(screen.queryByTestId("exact-text")).not.toBeInTheDocument();
-		await user.click(screen.getByRole("button", { name: "Exact text it received" }));
+		await user.click(screen.getByRole("button", { name: "See the exact text it received" }));
 		const exact = screen.getByTestId("exact-text");
 		expect(within(exact).getByText("Delegient rules")).toBeInTheDocument();
 		expect(within(exact).getByText("Task")).toBeInTheDocument();
-		expect(exact).toHaveTextContent("Never write a secret to disk in plain text.");
+		expect(exact).toHaveTextContent("Nunca escribas un secreto en disco en texto plano.");
 		await user.click(screen.getByRole("button", { name: "Copy the text" }));
 		const copied = await navigator.clipboard.readText();
-		expect(copied).toContain("Never write a secret to disk in plain text.");
-		expect(copied).toContain("# Sub-issue #43");
-		expect(copied).not.toContain("Also make sure signing out");
+		expect(copied).toContain("Nunca escribas un secreto en disco en texto plano.");
+		expect(copied).toContain("Implementa el sub-issue #43");
+		expect(copied).not.toContain("Asegúrate también");
 	});
 
-	it("claims nobody when the daemon does not know who sent it, and says the card is not stored", async () => {
-		prompts.mockResolvedValue([{ createdAt: "2026-12-09T12:00:00Z", id: 1, origin: "", role: "task", text: "Do the thing" }]);
+	it("claims nobody and shows no time when the daemon knows neither who sent it nor when", async () => {
+		prompts.mockResolvedValue([task({ origin: "", createdAt: "" })]);
+		show(41, { brief: { body: "", criteria: [], plannedFiles: [], goal: "Hacer A" } });
+		const line = await screen.findByTestId("sender-line");
+		expect(line).toHaveTextContent(/^Instructions→ Worker$/);
+	});
+});
+
+describe("WorkerInstructionsTab corrections", () => {
+	it("shows each correction after the brief with who asked, as a numbered list when it is a list", async () => {
 		show(43);
-		const message = await screen.findByTestId("instruction-message");
-		expect(message).toHaveTextContent(/^Instructions → Worker/);
-		expect(screen.getByText("The per-section card is not stored yet: here is the text as is.")).toBeInTheDocument();
+		const corrections = await screen.findAllByTestId("correction");
+		expect(corrections).toHaveLength(2);
+		expect(corrections[0]).toHaveTextContent(/^OOrchestrator→ Worker · \S/);
+		expect(corrections[0]).toHaveTextContent("Corrections requested by: Orchestrator");
+		const items = within(corrections[0] as HTMLElement).getAllByRole("listitem");
+		expect(within(corrections[0] as HTMLElement).getByRole("list").tagName).toBe("OL");
+		expect(items.map((li) => li.textContent)).toEqual([
+			"Guardar el token en el llavero del sistema, no en texto plano (session_store.go:25).",
+			"Añadir un test de renovación con el reloj adelantado.",
+		]);
+		expect(corrections[0]).toHaveTextContent("Sube los cambios al mismo PR #58.");
+		expect(corrections[1]).toHaveTextContent(/^YYou→ Worker/);
+		expect(corrections[1]).toHaveTextContent("Corrections requested by: You");
+		expect(corrections[1]).toHaveTextContent("Asegúrate también de que cerrar sesión borra el token guardado.");
+		expect(within(corrections[1] as HTMLElement).queryByRole("list")).not.toBeInTheDocument();
+	});
+
+	it("never invents a round number and omits the asker line when the origin is unknown", async () => {
+		prompts.mockResolvedValue([task(), task({ id: 2, role: "correction", origin: "", createdAt: "2026-12-09T13:00:00Z", text: "- Uno\n- Dos" })]);
+		show(41);
+		const correction = await screen.findByTestId("correction");
+		expect(correction).not.toHaveTextContent(/round/i);
+		expect(correction).not.toHaveTextContent("requested by");
+		expect(correction).toHaveTextContent(/^Instructions→ Worker/);
+		expect(within(correction).getAllByRole("listitem")).toHaveLength(2);
+	});
+});
+
+describe("WorkerInstructionsTab without sections", () => {
+	it("renders the delivered text as markdown and says the sub-issue was not written by sections", async () => {
+		prompts.mockResolvedValue([task()]);
+		show(41, { brief: undefined });
+		expect(await screen.findByTestId("instruction-message")).toHaveTextContent("Haz la cosa");
+		expect(screen.getByText("This sub-issue was not written by sections: here is the text as is.")).toBeInTheDocument();
+		expect(screen.queryAllByTestId("brief-row")).toHaveLength(0);
+		expect(screen.getByTestId("sender-line")).toHaveTextContent(/^OOrchestrator→ Worker · \S/);
 	});
 
 	it("falls back to the session's first message, saying so, when no prompt was recorded", async () => {
 		prompts.mockResolvedValue([]);
 		first.mockResolvedValue({ text: "The first message", at: "2026-12-09T12:00:00Z" });
-		show(41);
+		show(41, { brief: undefined });
 		expect(await screen.findByTestId("instruction-message")).toHaveTextContent("The first message");
 		expect(screen.getByText("Delegient did not store the exact text of this session: here is its first message.")).toBeInTheDocument();
-		expect(screen.queryByRole("heading", { name: "Later corrections" })).not.toBeInTheDocument();
+		expect(screen.queryByTestId("correction")).not.toBeInTheDocument();
 	});
 
 	it("says it has no instructions yet for a worker that has not been launched, without asking the daemon", async () => {
@@ -89,9 +152,9 @@ describe("WorkerInstructionsTab", () => {
 		expect(prompts).not.toHaveBeenCalled();
 	});
 
-	it("says it has no instructions when nothing was recorded and there is no first message either", async () => {
+	it("says it has no instructions when nothing was recorded and there is no first message or brief", async () => {
 		prompts.mockResolvedValue([]);
-		show(42);
+		show(42, { brief: undefined });
 		expect(await screen.findByText("It has no instructions yet: the orchestrator writes them when it launches it.")).toBeInTheDocument();
 	});
 
