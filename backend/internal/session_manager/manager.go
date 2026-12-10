@@ -1519,6 +1519,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	}
 	promptBytes := len(prompt)
 	systemPromptBytes := len(systemPrompt)
+	m.recordSpawnPrompts(ctx, id, cfg, prompt, systemPrompt)
 	systemPromptFile, err := m.prepareSystemPromptFile(id, cfg.Harness, systemPrompt)
 	if err != nil {
 		m.cleanupArtifactDir(id)
@@ -6299,7 +6300,11 @@ func (m *Manager) StopTUITurn(ctx context.Context, id domain.SessionID) error {
 // retries. Ordinary callers leave it empty; the outbox preserves the key across
 // restart, rollback, and even a second overlapping handoff.
 func (m *Manager) send(ctx context.Context, id domain.SessionID, message, clientMessageID string, options ports.MessageDeliveryOptions) error {
-	return m.sendWithConfirmationStop(ctx, id, message, clientMessageID, options, nil)
+	err := m.sendWithConfirmationStop(ctx, id, message, clientMessageID, options, nil)
+	if err == nil {
+		m.recordDeliveredPrompt(ctx, id, domain.PromptRoleCorrection, m.correctionOrigin(ctx, options), message)
+	}
+	return err
 }
 
 func (m *Manager) sendWithConfirmationStop(

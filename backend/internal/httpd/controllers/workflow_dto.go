@@ -42,6 +42,21 @@ type PutWorkflowSubIssue struct {
 	Title  string `json:"title,omitempty"`
 }
 
+// PutWorkflowCriterion is one acceptance criterion of a submitted sub-issue.
+type PutWorkflowCriterion struct {
+	Text       string `json:"text"`
+	HowChecked string `json:"howChecked,omitempty"`
+	Status     string `json:"status,omitempty" enum:",pending,met,unmet" description:"Result the orchestrator recorded for this criterion; empty when none."`
+}
+
+// PutWorkflowBrief is the sub-issue content of a submitted node. Omitting it
+// keeps the stored brief.
+type PutWorkflowBrief struct {
+	Body         string                 `json:"body,omitempty"`
+	Criteria     []PutWorkflowCriterion `json:"criteria,omitempty"`
+	PlannedFiles []string               `json:"plannedFiles,omitempty"`
+}
+
 // PutWorkflowNode is one node of a submitted plan. Dependencies are sub-issue
 // numbers of other nodes of the same plan.
 type PutWorkflowNode struct {
@@ -50,6 +65,7 @@ type PutWorkflowNode struct {
 	Branch          string              `json:"branch,omitempty"`
 	EstimateSeconds *int64              `json:"estimateSeconds,omitempty"`
 	DependsOn       []int               `json:"dependsOn,omitempty"`
+	Brief           *PutWorkflowBrief   `json:"brief,omitempty"`
 }
 
 // PutWorkflowPlanRequest replaces one plan's definition. Re-submitting keeps

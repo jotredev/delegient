@@ -18,6 +18,66 @@ type FactsSource interface {
 	ListReviewRunsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReviewRun, error)
 }
 
+// commentSource is the optional read of a PR's review comments, used to link
+// review threads to the review pass that posted them.
+type commentSource interface {
+	ListPRComments(ctx context.Context, prURL string) ([]domain.PullRequestComment, error)
+}
+
+// threadsByReview groups thread ids by the GitHub review id of their comments.
+// Comments with no thread or no review id are skipped; ids keep first-seen
+// order without repeats.
+func threadsByReview(comments []domain.PullRequestComment) map[string][]string {
+	out := map[string][]string{}
+	for _, c := range comments {
+		if c.ReviewID == "" || c.ThreadID == "" {
+			continue
+		}
+		dup := false
+		for _, id := range out[c.ReviewID] {
+			if id == c.ThreadID {
+				dup = true
+				break
+			}
+		}
+		if !dup {
+			out[c.ReviewID] = append(out[c.ReviewID], c.ThreadID)
+		}
+	}
+	return out
+}
+
+// prDetailSource is the optional read of one stored PR.
+type prDetailSource interface {
+	GetPR(ctx context.Context, url string) (domain.PullRequest, bool, error)
+}
+
+// FinalPRDetails implements PRDetailsReader from the stored PR row and checks.
+func (r *SnapshotReader) FinalPRDetails(ctx context.Context, pr domain.PRFacts) (PRDetails, bool, error) {
+	src, ok := r.src.(prDetailSource)
+	if !ok {
+		return PRDetails{}, false, nil
+	}
+	row, found, err := src.GetPR(ctx, pr.URL)
+	if err != nil {
+		return PRDetails{}, false, fmt.Errorf("read PR %s: %w", pr.URL, err)
+	}
+	if !found {
+		return PRDetails{}, false, nil
+	}
+	checks, err := r.src.ListChecks(ctx, pr.URL)
+	if err != nil {
+		return PRDetails{}, false, fmt.Errorf("read checks of %s: %w", pr.URL, err)
+	}
+	d := PRDetails{OpenedAt: row.CreatedAtProvider, Checks: checks}
+	if row.ChangedFiles > 0 || row.Additions > 0 || row.Deletions > 0 {
+		d.HasChanges, d.Files, d.Additions, d.Deletions = true, row.ChangedFiles, row.Additions, row.Deletions
+	}
+	return d, true, nil
+}
+
+var _ PRDetailsReader = (*SnapshotReader)(nil)
+
 // SnapshotReader is the FactsReader implementation over a FactsSource.
 type SnapshotReader struct{ src FactsSource }
 
@@ -123,6 +183,15 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode,
 			return Snapshot{}, fmt.Errorf("read checks of %s: %w", sub.URL, err)
 		}
 		snap.Facts.ChecksRan = len(checks) > 0
+	}
+	if hasSub {
+		if cs, ok := r.src.(commentSource); ok {
+			comments, err := cs.ListPRComments(ctx, sub.URL)
+			if err != nil {
+				return Snapshot{}, fmt.Errorf("read comments of %s: %w", sub.URL, err)
+			}
+			snap.ThreadsByReview = threadsByReview(comments)
+		}
 	}
 	review, hasReview, err := r.src.GetReviewBySession(ctx, sess.ID)
 	if err != nil {

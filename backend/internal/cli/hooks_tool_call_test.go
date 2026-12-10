@@ -41,10 +41,11 @@ func TestHookForwardsBashResponseButNotFileBodies(t *testing.T) {
 	if failure.ToolCall == nil || !failure.ToolCall.Failed || failure.ToolCall.OutputExcerpt != "Command failed" {
 		t.Fatalf("failure = %+v", failure.ToolCall)
 	}
-	// File bodies and prompts of other tools never leave the hook.
+	// File bodies and prompts of other tools never leave the hook: a file tool
+	// carries its name and path only.
 	file := sendToolHook(t, "post-tool-use", `{"tool_name":"Write","tool_use_id":"tu4","tool_input":{"file_path":"/a","content":"SECRET BODY"},"tool_response":{"content":"SECRET BODY"}}`)
-	if file.ToolCall != nil {
-		t.Fatalf("Write must not be recorded: %+v", file.ToolCall)
+	if file.ToolCall == nil || file.ToolCall.Kind != "tool" || file.ToolCall.FilePath != "/a" || file.ToolCall.Command != "" || file.ToolCall.OutputExcerpt != "" {
+		t.Fatalf("Write must be recorded by path only: %+v", file.ToolCall)
 	}
 	raw, _ := json.Marshal(file)
 	if strings.Contains(string(raw), "SECRET BODY") {

@@ -119,6 +119,16 @@ surface (`npm run sqlc`, `npm run api`).
   existing event stream. Each reviewer round carries the per-rule results of
   [#31](https://github.com/jotredev/delegient/issues/31); a run recorded before
   rule checks existed reports `ruleChecksAvailable:false`.
+- Workflow panel data
+  ([#44](https://github.com/jotredev/delegient/issues/44), part of
+  [#19](https://github.com/jotredev/delegient/issues/19)): optional, additive
+  fields for the workflow detail panels. Sub-issue brief with per-criterion
+  results; the prompts delivered to each session with their origin; review round
+  harness, model and thread links; worker branch and push facts, issue branch
+  sync and final PR checks; request counts; the reviewer lane of end-to-end
+  nodes and the planned reviewer agent; file reads and edits, a merged session
+  timeline and a fixed command category. Still missing (reported as absent, never
+  invented): reviewer token usage, per-run CI history, MCP and server purpose text.
 - SCM observer (`internal/observe/scm`) wired into the daemon: GitHub and GitLab providers; the GitHub path has
   lazy/non-blocking auth, per-PR polling with ETag guards and semantic diffing,
   feeding PR facts into lifecycle, which sends agent nudges for CI failures,

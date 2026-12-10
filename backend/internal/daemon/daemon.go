@@ -1429,6 +1429,8 @@ func Run(buildVersion string) (retErr error) {
 		PowerChanged:       powerChanged(workflowTracker),
 		ToolCalls:          store,
 		ActivityLog:        sessionActivityLog{store},
+		DeliveredPrompts:   store,
+		SessionEvents:      store,
 		Awake:              awakeSvc,
 		Projects:           projectSvc,
 		ArtifactVersions:   lcStack.ArtifactVersions,

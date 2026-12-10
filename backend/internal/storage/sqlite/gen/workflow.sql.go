@@ -456,6 +456,41 @@ func (q *Queries) ListWorkflowDepsByPlan(ctx context.Context, planID string) ([]
 	return items, nil
 }
 
+const listWorkflowNodeBriefsByPlan = `-- name: ListWorkflowNodeBriefsByPlan :many
+SELECT b.node_id, b.body, b.criteria_json, b.planned_files_json, b.updated_at
+FROM workflow_node_briefs b JOIN workflow_nodes n ON n.id = b.node_id
+WHERE n.plan_id = ?
+`
+
+func (q *Queries) ListWorkflowNodeBriefsByPlan(ctx context.Context, planID string) ([]WorkflowNodeBrief, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkflowNodeBriefsByPlan, planID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkflowNodeBrief{}
+	for rows.Next() {
+		var i WorkflowNodeBrief
+		if err := rows.Scan(
+			&i.NodeID,
+			&i.Body,
+			&i.CriteriaJson,
+			&i.PlannedFilesJson,
+			&i.UpdatedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkflowNodesByPlan = `-- name: ListWorkflowNodesByPlan :many
 SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at
 FROM workflow_nodes WHERE plan_id = ? ORDER BY position, sub_issue_number
@@ -730,6 +765,35 @@ func (q *Queries) UpdateWorkflowPlanDefinition(ctx context.Context, arg UpdateWo
 		arg.EstimateSeconds,
 		arg.UpdatedAt,
 		arg.ID,
+	)
+	return err
+}
+
+const upsertWorkflowNodeBrief = `-- name: UpsertWorkflowNodeBrief :exec
+INSERT INTO workflow_node_briefs (node_id, body, criteria_json, planned_files_json, updated_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (node_id) DO UPDATE SET
+    body = excluded.body,
+    criteria_json = excluded.criteria_json,
+    planned_files_json = excluded.planned_files_json,
+    updated_at = excluded.updated_at
+`
+
+type UpsertWorkflowNodeBriefParams struct {
+	NodeID           string
+	Body             string
+	CriteriaJson     string
+	PlannedFilesJson string
+	UpdatedAt        time.Time
+}
+
+func (q *Queries) UpsertWorkflowNodeBrief(ctx context.Context, arg UpsertWorkflowNodeBriefParams) error {
+	_, err := q.db.ExecContext(ctx, upsertWorkflowNodeBrief,
+		arg.NodeID,
+		arg.Body,
+		arg.CriteriaJson,
+		arg.PlannedFilesJson,
+		arg.UpdatedAt,
 	)
 	return err
 }
