@@ -97,3 +97,19 @@ func TestBuildTaskPrompt_BaseBranchTellsWorkerToIncludeTestsAndNotMerge(t *testi
 		t.Fatalf("a sub-PR must reference its issue, not close it: %q", got)
 	}
 }
+
+func TestOrchestratorPrompt_SubIssueBodyHeadingsAndPlanRegistration(t *testing.T) {
+	got := orchestratorPromptFor(promptProject{ID: "mer", Name: "Mercury", Repo: "https://github.com/o/r", DefaultBranch: "main"})
+	for _, want := range []string{
+		"- One sub-issue per worker, created as a native GitHub sub-issue of the parent. Write its body with exactly these headings, in this order: `## Goal`, `## Context`, `## May touch` (one file or folder per bullet), `## Must not touch` (one per bullet, with the reason), `## Acceptance criteria` (one per bullet, each followed by ` — checked by: <how>`), `## Delivery` (one bullet per thing to hand over). Write the content in the person's language. In a sub-issue that needs another one, write `Depends on #<n>` under Context.\n" +
+			"- After creating the sub-issues and before spawning the first worker, register the plan with `delegient workflow plan put --file <plan.json>`: each sub-issue with its dependencies, agent, model and effort. Register it again whenever it changes (a new sub-issue, a changed dependency), so the person can follow the work in the Workflow view.\n" +
+			"- Launch each worker with `delegient spawn",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("orchestrator prompt missing %q:\n%s", want, got)
+		}
+	}
+	if strings.Contains(got, "each with its scope, the files you expect it to touch") {
+		t.Fatal("the old sub-issue bullet is still present")
+	}
+}

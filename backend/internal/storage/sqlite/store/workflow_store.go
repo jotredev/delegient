@@ -123,11 +123,22 @@ func loadWorkflowPlan(ctx context.Context, q *gen.Queries, row gen.WorkflowPlan)
 	if err != nil {
 		return domain.WorkflowPlan{}, err
 	}
+	plannedRows, err := q.ListWorkflowNodePlannedAgentsByPlan(ctx, row.ID)
+	if err != nil {
+		return domain.WorkflowPlan{}, fmt.Errorf("list workflow planned agents for plan %s: %w", row.ID, err)
+	}
+	planned := make(map[string]gen.WorkflowNodePlannedAgent, len(plannedRows))
+	for _, r := range plannedRows {
+		planned[r.NodeID] = r
+	}
 	position := map[domain.WorkflowNodeID]int{}
 	plan.Nodes = make([]domain.WorkflowNode, 0, len(nodes))
 	for _, n := range nodes {
 		node := workflowNodeFromRow(n)
 		node.Brief = briefs[node.ID]
+		if p, ok := planned[string(node.ID)]; ok {
+			node.PlannedAgent, node.PlannedModel, node.PlannedEffort = p.Agent, p.Model, p.Effort
+		}
 		position[node.ID] = node.Position
 		plan.Nodes = append(plan.Nodes, node)
 	}
@@ -266,6 +277,17 @@ func (s *Store) UpsertWorkflowPlan(ctx context.Context, in domain.WorkflowPlanIn
 		}
 	}
 
+	for _, n := range in.Nodes {
+		if n.PlannedAgent == "" && n.PlannedModel == "" && n.PlannedEffort == "" {
+			continue
+		}
+		if err := q.UpsertWorkflowNodePlannedAgent(ctx, gen.UpsertWorkflowNodePlannedAgentParams{
+			NodeID: ids[n.SubIssueNumber], Agent: n.PlannedAgent, Model: n.PlannedModel, Effort: n.PlannedEffort,
+		}); err != nil {
+			return domain.WorkflowPlan{}, fmt.Errorf("upsert workflow node planned agent: %w", err)
+		}
+	}
+
 	deps, err := q.ListWorkflowDepsByPlan(ctx, row.ID)
 	if err != nil {
 		return domain.WorkflowPlan{}, fmt.Errorf("list workflow deps: %w", err)
@@ -366,6 +388,19 @@ func (s *Store) BindNodeWorker(ctx context.Context, nodeID domain.WorkflowNodeID
 			return false, fmt.Errorf("bind worker %s: unknown session: %w", sessionID, err)
 		}
 		return false, fmt.Errorf("bind worker %s to node %s: %w", sessionID, nodeID, err)
+	}
+	return n > 0, nil
+}
+
+// SetNodeBriefBodyIfEmpty stores a fetched sub-issue body as the node's brief
+// body, only while the node has no body. It keeps any criteria and planned
+// files already stored and reports whether the body was written.
+func (s *Store) SetNodeBriefBodyIfEmpty(ctx context.Context, nodeID domain.WorkflowNodeID, body string, now time.Time) (bool, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	n, err := s.qw.SetWorkflowNodeBriefBodyIfEmpty(ctx, gen.SetWorkflowNodeBriefBodyIfEmptyParams{NodeID: string(nodeID), Body: body, UpdatedAt: now.UTC()})
+	if err != nil {
+		return false, fmt.Errorf("set brief body of node %s: %w", nodeID, err)
 	}
 	return n > 0, nil
 }

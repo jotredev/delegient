@@ -3,6 +3,7 @@ package controllers
 import (
 	"context"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
@@ -113,7 +114,7 @@ func (c *WorkflowController) put(w http.ResponseWriter, r *http.Request) {
 		in.Nodes = append(in.Nodes, workflow.PutNodeInput{
 			Kind: domain.WorkflowNodeKind(n.Kind), SubIssueNumber: n.SubIssue.Number, SubIssueURL: n.SubIssue.URL,
 			SubIssueTitle: n.SubIssue.Title, Branch: n.Branch, EstimateSeconds: n.EstimateSeconds, DependsOn: n.DependsOn,
-			Brief: putBrief(n.Brief),
+			Brief: putBrief(n.Brief), PlannedAgent: strings.TrimSpace(n.Agent), PlannedModel: strings.TrimSpace(n.Model), PlannedEffort: strings.TrimSpace(n.Effort),
 		})
 	}
 	view, err := c.Svc.PutPlan(r.Context(), in)

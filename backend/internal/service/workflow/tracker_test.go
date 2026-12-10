@@ -54,6 +54,26 @@ func newFakeStore(nodes ...domain.WorkflowNode) *fakeStore {
 	}}
 }
 
+func (f *fakeStore) SetNodeBriefBodyIfEmpty(_ context.Context, id domain.WorkflowNodeID, body string, _ time.Time) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.plan.Nodes {
+		n := &f.plan.Nodes[i]
+		if n.ID != id {
+			continue
+		}
+		if n.Brief == nil {
+			n.Brief = &domain.WorkflowNodeBrief{}
+		}
+		if n.Brief.Body != "" {
+			return false, nil
+		}
+		n.Brief.Body = body
+		return true, nil
+	}
+	return false, nil
+}
+
 func (f *fakeStore) node(i int) *domain.WorkflowNode { return &f.plan.Nodes[i] }
 
 func (f *fakeStore) ListActiveWorkflowPlans(context.Context) ([]domain.WorkflowPlan, error) {

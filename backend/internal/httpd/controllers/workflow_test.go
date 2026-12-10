@@ -164,7 +164,7 @@ func TestPutThenGetRoundTrip(t *testing.T) {
 	svc := &fakeWorkflow{plan: samplePlanView()}
 	h := workflowRouter(svc)
 	body := `{"projectId":"p1","orchestratorSessionId":"orch","issue":{"number":19,"url":"u","title":"t","branch":"feat/19"},"defaultBranch":"main","status":"running","estimateSeconds":600,
-	"nodes":[{"kind":"worker","subIssue":{"number":41,"title":"a"},"branch":"feat/41","estimateSeconds":300},{"kind":"worker","subIssue":{"number":42},"dependsOn":[41]}]}`
+	"nodes":[{"kind":"worker","subIssue":{"number":41,"title":"a"},"branch":"feat/41","estimateSeconds":300},{"kind":"worker","subIssue":{"number":42},"dependsOn":[41],"agent":"codex","model":" gpt-5 ","effort":"high"}]}`
 	rec := doWorkflow(t, h, http.MethodPut, "/api/v1/workflow-plans", body)
 	if rec.Code != http.StatusOK {
 		t.Fatalf("put: %d %s", rec.Code, rec.Body)
@@ -176,6 +176,9 @@ func TestPutThenGetRoundTrip(t *testing.T) {
 	}
 	if n := in.Nodes[1]; n.SubIssueNumber != 42 || len(n.DependsOn) != 1 || n.DependsOn[0] != 41 || n.Kind != domain.WorkflowNodeWorker {
 		t.Fatalf("node = %+v", n)
+	}
+	if n := in.Nodes[1]; n.PlannedAgent != "codex" || n.PlannedModel != "gpt-5" || n.PlannedEffort != "high" {
+		t.Fatalf("planned values = %+v", n)
 	}
 	var put map[string]any
 	_ = json.Unmarshal(rec.Body.Bytes(), &put)

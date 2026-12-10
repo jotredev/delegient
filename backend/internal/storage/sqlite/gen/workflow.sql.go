@@ -491,6 +491,40 @@ func (q *Queries) ListWorkflowNodeBriefsByPlan(ctx context.Context, planID strin
 	return items, nil
 }
 
+const listWorkflowNodePlannedAgentsByPlan = `-- name: ListWorkflowNodePlannedAgentsByPlan :many
+SELECT a.node_id, a.agent, a.model, a.effort
+FROM workflow_node_planned_agents a JOIN workflow_nodes n ON n.id = a.node_id
+WHERE n.plan_id = ?
+`
+
+func (q *Queries) ListWorkflowNodePlannedAgentsByPlan(ctx context.Context, planID string) ([]WorkflowNodePlannedAgent, error) {
+	rows, err := q.db.QueryContext(ctx, listWorkflowNodePlannedAgentsByPlan, planID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []WorkflowNodePlannedAgent{}
+	for rows.Next() {
+		var i WorkflowNodePlannedAgent
+		if err := rows.Scan(
+			&i.NodeID,
+			&i.Agent,
+			&i.Model,
+			&i.Effort,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listWorkflowNodesByPlan = `-- name: ListWorkflowNodesByPlan :many
 SELECT id, plan_id, kind, position, sub_issue_number, sub_issue_url, sub_issue_title, branch, worker_session_id, estimate_seconds, fingerprint, created_at, updated_at
 FROM workflow_nodes WHERE plan_id = ? ORDER BY position, sub_issue_number
@@ -658,6 +692,29 @@ func (q *Queries) ListWorkflowSegmentsByPlan(ctx context.Context, planID string)
 	return items, nil
 }
 
+const setWorkflowNodeBriefBodyIfEmpty = `-- name: SetWorkflowNodeBriefBodyIfEmpty :execrows
+INSERT INTO workflow_node_briefs (node_id, body, criteria_json, planned_files_json, updated_at)
+VALUES (?, ?, '[]', '[]', ?)
+ON CONFLICT (node_id) DO UPDATE SET
+    body = excluded.body,
+    updated_at = excluded.updated_at
+WHERE workflow_node_briefs.body = ''
+`
+
+type SetWorkflowNodeBriefBodyIfEmptyParams struct {
+	NodeID    string
+	Body      string
+	UpdatedAt time.Time
+}
+
+func (q *Queries) SetWorkflowNodeBriefBodyIfEmpty(ctx context.Context, arg SetWorkflowNodeBriefBodyIfEmptyParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setWorkflowNodeBriefBodyIfEmpty, arg.NodeID, arg.Body, arg.UpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setWorkflowNodeFingerprint = `-- name: SetWorkflowNodeFingerprint :exec
 UPDATE workflow_nodes SET fingerprint = ?, updated_at = ? WHERE id = ?
 `
@@ -794,6 +851,32 @@ func (q *Queries) UpsertWorkflowNodeBrief(ctx context.Context, arg UpsertWorkflo
 		arg.CriteriaJson,
 		arg.PlannedFilesJson,
 		arg.UpdatedAt,
+	)
+	return err
+}
+
+const upsertWorkflowNodePlannedAgent = `-- name: UpsertWorkflowNodePlannedAgent :exec
+INSERT INTO workflow_node_planned_agents (node_id, agent, model, effort)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (node_id) DO UPDATE SET
+    agent = excluded.agent,
+    model = excluded.model,
+    effort = excluded.effort
+`
+
+type UpsertWorkflowNodePlannedAgentParams struct {
+	NodeID string
+	Agent  string
+	Model  string
+	Effort string
+}
+
+func (q *Queries) UpsertWorkflowNodePlannedAgent(ctx context.Context, arg UpsertWorkflowNodePlannedAgentParams) error {
+	_, err := q.db.ExecContext(ctx, upsertWorkflowNodePlannedAgent,
+		arg.NodeID,
+		arg.Agent,
+		arg.Model,
+		arg.Effort,
 	)
 	return err
 }

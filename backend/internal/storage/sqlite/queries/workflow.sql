@@ -124,3 +124,24 @@ ON CONFLICT (node_id) DO UPDATE SET
 SELECT b.node_id, b.body, b.criteria_json, b.planned_files_json, b.updated_at
 FROM workflow_node_briefs b JOIN workflow_nodes n ON n.id = b.node_id
 WHERE n.plan_id = ?;
+
+-- name: UpsertWorkflowNodePlannedAgent :exec
+INSERT INTO workflow_node_planned_agents (node_id, agent, model, effort)
+VALUES (?, ?, ?, ?)
+ON CONFLICT (node_id) DO UPDATE SET
+    agent = excluded.agent,
+    model = excluded.model,
+    effort = excluded.effort;
+
+-- name: ListWorkflowNodePlannedAgentsByPlan :many
+SELECT a.node_id, a.agent, a.model, a.effort
+FROM workflow_node_planned_agents a JOIN workflow_nodes n ON n.id = a.node_id
+WHERE n.plan_id = ?;
+
+-- name: SetWorkflowNodeBriefBodyIfEmpty :execrows
+INSERT INTO workflow_node_briefs (node_id, body, criteria_json, planned_files_json, updated_at)
+VALUES (?, ?, '[]', '[]', ?)
+ON CONFLICT (node_id) DO UPDATE SET
+    body = excluded.body,
+    updated_at = excluded.updated_at
+WHERE workflow_node_briefs.body = '';

@@ -66,6 +66,12 @@ type PutWorkflowNode struct {
 	EstimateSeconds *int64              `json:"estimateSeconds,omitempty"`
 	DependsOn       []int               `json:"dependsOn,omitempty"`
 	Brief           *PutWorkflowBrief   `json:"brief,omitempty"`
+	// Agent, Model and Effort are what the orchestrator plans for this node.
+	// They show until a worker is bound, then the worker's real values win. An
+	// unknown agent is ignored.
+	Agent  string `json:"agent,omitempty"`
+	Model  string `json:"model,omitempty"`
+	Effort string `json:"effort,omitempty"`
 }
 
 // PutWorkflowPlanRequest replaces one plan's definition. Re-submitting keeps

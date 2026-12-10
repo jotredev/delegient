@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"sync"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -24,14 +26,22 @@ type Deps struct {
 	// Projects reads a project's settings; nil leaves the planned reviewer out.
 	Projects ProjectConfigReader
 	// Git reads branch sync and push facts; nil leaves them out.
-	Git        GitReader
-	Reconciler Reconciler
-	Clock      func() time.Time
+	Git GitReader
+	// IssueBodies reads a node's sub-issue body when the plan sent none; nil
+	// leaves the brief as the orchestrator sent it.
+	IssueBodies IssueBodyReader
+	Reconciler  Reconciler
+	Clock       func() time.Time
 }
 
 // Service reads and writes workflow plans.
 type Service struct {
 	d Deps
+	// bg tracks the background sub-issue body fetches; inflight keeps a node
+	// from being fetched twice at once.
+	bg       sync.WaitGroup
+	mu       sync.Mutex
+	inflight map[domain.WorkflowNodeID]bool
 }
 
 // New returns a Service.
@@ -85,6 +95,12 @@ func (s *Service) PutPlan(ctx context.Context, in PutPlanInput) (PlanView, error
 	if !found || orch.Kind != domain.KindOrchestrator || orch.ProjectID != in.ProjectID {
 		return PlanView{}, invalid("orchestrator session must be an orchestrator of the project")
 	}
+	// An agent that is not a known harness is ignored, never rejected.
+	for i := range in.Nodes {
+		if !domain.AgentHarness(in.Nodes[i].PlannedAgent).IsKnown() {
+			in.Nodes[i].PlannedAgent = ""
+		}
+	}
 	if err := domain.ValidateWorkflowPlanInput(in); err != nil {
 		return PlanView{}, mapStoreError(err)
 	}
@@ -112,5 +128,63 @@ func (s *Service) PutPlan(ctx context.Context, in PutPlanInput) (PlanView, error
 			return PlanView{}, fmt.Errorf("reconcile plan %s: %w", plan.ID, err)
 		}
 	}
+	s.fetchMissingBodies(plan)
 	return s.PlanByID(ctx, plan.ID)
 }
+
+// fetchTimeout bounds one background sub-issue body fetch.
+const fetchTimeout = 30 * time.Second
+
+// fetchMissingBodies reads, in the background, the sub-issue body of every node
+// whose brief has none and stores it as the brief body. A plan write and a plan
+// read never wait for the tracker, and a tracker failure leaves the brief as
+// the orchestrator sent it. An explicit body always wins: the store writes only
+// while the stored body is empty.
+func (s *Service) fetchMissingBodies(plan domain.WorkflowPlan) {
+	if s.d.IssueBodies == nil {
+		return
+	}
+	for _, node := range plan.Nodes {
+		if node.SubIssueNumber <= 0 || (node.Brief != nil && node.Brief.Body != "") {
+			continue
+		}
+		s.mu.Lock()
+		if s.inflight == nil {
+			s.inflight = map[domain.WorkflowNodeID]bool{}
+		}
+		busy := s.inflight[node.ID]
+		s.inflight[node.ID] = true
+		s.mu.Unlock()
+		if busy {
+			continue
+		}
+		s.bg.Add(1)
+		go func(projectID domain.ProjectID, node domain.WorkflowNode) {
+			defer s.bg.Done()
+			defer func() {
+				s.mu.Lock()
+				delete(s.inflight, node.ID)
+				s.mu.Unlock()
+			}()
+			ctx, cancel := context.WithTimeout(context.Background(), fetchTimeout)
+			defer cancel()
+			body, ok := s.d.IssueBodies.IssueBody(ctx, projectID, node.SubIssueNumber)
+			body = limitBriefBody(strings.TrimSpace(domain.SanitizeControlChars(body)))
+			if !ok || body == "" {
+				return
+			}
+			_, _ = s.d.Store.SetNodeBriefBodyIfEmpty(ctx, node.ID, body, s.d.Clock())
+		}(plan.ProjectID, node)
+	}
+}
+
+// limitBriefBody cuts a body to the stored limit on a character boundary.
+func limitBriefBody(body string) string {
+	if len(body) <= domain.MaxBriefBodyBytes {
+		return body
+	}
+	return strings.ToValidUTF8(body[:domain.MaxBriefBodyBytes], "")
+}
+
+// waitBackground waits for the running body fetches; tests use it.
+func (s *Service) waitBackground() { s.bg.Wait() }

@@ -19,6 +19,15 @@ type PlanStore interface {
 	ListWorkflowSegments(ctx context.Context, planID domain.WorkflowPlanID) ([]domain.WorkflowSegment, error)
 	BindNodeWorker(ctx context.Context, nodeID domain.WorkflowNodeID, sessionID domain.SessionID, now time.Time) (bool, error)
 	FindNodeByWorker(ctx context.Context, sessionID domain.SessionID) (domain.WorkflowNode, bool, error)
+	// SetNodeBriefBodyIfEmpty stores a fetched sub-issue body unless the node
+	// already has one; it reports whether it wrote.
+	SetNodeBriefBodyIfEmpty(ctx context.Context, nodeID domain.WorkflowNodeID, body string, now time.Time) (bool, error)
+}
+
+// IssueBodyReader reads a sub-issue's body from the issue tracker. It reports
+// ok=false when it cannot (no tracker, unsupported provider, error).
+type IssueBodyReader interface {
+	IssueBody(ctx context.Context, projectID domain.ProjectID, number int) (string, bool)
 }
 
 // TrackerStore is the persistence the tracker uses.

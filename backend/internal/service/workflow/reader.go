@@ -397,6 +397,8 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 		nv.Agent = string(snap.Session.Harness)
 		nv.Model = snap.Session.Metadata.Model
 		nv.Effort = snap.Session.Metadata.Effort
+	} else if n.WorkerSessionID == "" {
+		nv.Agent, nv.Model, nv.Effort = n.PlannedAgent, n.PlannedModel, n.PlannedEffort
 	}
 	for _, dep := range n.DependsOn {
 		nv.DependsOn = append(nv.DependsOn, string(dep))
@@ -501,9 +503,23 @@ func briefView(b *domain.WorkflowNodeBrief) *BriefView {
 	if b == nil {
 		return nil
 	}
-	v := &BriefView{Body: b.Body, Criteria: make([]CriterionView, 0, len(b.Criteria)), PlannedFiles: append([]string{}, b.PlannedFiles...)}
+	sec := parseBriefSections(b.Body)
+	v := &BriefView{
+		Body: b.Body, Criteria: make([]CriterionView, 0, len(b.Criteria)), PlannedFiles: append([]string{}, b.PlannedFiles...),
+		Goal: sec.Goal, Context: sec.Context, MayTouch: sec.MayTouch, MustNotTouch: sec.MustNotTouch, Delivery: sec.Delivery,
+	}
 	for _, c := range b.Criteria {
 		v.Criteria = append(v.Criteria, CriterionView{Text: c.Text, HowChecked: c.HowChecked, Status: string(c.Status)})
+	}
+	// Criteria and planned files the orchestrator sent explicitly win over the
+	// ones read from the body.
+	if len(v.Criteria) == 0 {
+		for _, c := range sec.Criteria {
+			v.Criteria = append(v.Criteria, CriterionView{Text: c.Text, HowChecked: c.HowChecked})
+		}
+	}
+	if len(v.PlannedFiles) == 0 {
+		v.PlannedFiles = append(v.PlannedFiles, sec.MayTouch...)
 	}
 	return v
 }
