@@ -23,15 +23,15 @@ const call = (over: Partial<ToolCall> = {}): ToolCall => ({
 	...over,
 });
 
-const show = (c: ToolCall, state: Parameters<typeof CommandRow>[0]["state"]) =>
-	render(<TooltipProvider><CommandRow call={c} state={state} /></TooltipProvider>);
+const show = (c: ToolCall, state: Parameters<typeof CommandRow>[0]["state"], serverRunning = false) =>
+	render(<TooltipProvider><CommandRow call={c} serverRunning={serverRunning} state={state} /></TooltipProvider>);
 
 describe("CommandRow", () => {
 	it("says in words how it ended, with the exit code the agent reported", () => {
 		show(call(), "failed");
 		expect(screen.getByText("Failed · exit 1")).toBeInTheDocument();
-		expect(screen.getByText("Tests")).toBeInTheDocument();
-		expect(screen.getByText("3.1s")).toBeInTheDocument();
+		expect(screen.getByTestId("command-row")).toHaveTextContent(/· 3\.1s/);
+		expect(screen.queryByText("Tests")).not.toBeInTheDocument();
 	});
 
 	it("drops the exit code when the agent did not report one", () => {
@@ -43,7 +43,9 @@ describe("CommandRow", () => {
 		const { rerender } = show(call({ endedAt: null, durationMs: null }), "running");
 		expect(screen.getByText("Running")).toBeInTheDocument();
 		rerender(<TooltipProvider><CommandRow call={call({ endedAt: null, durationMs: null })} state="server" /></TooltipProvider>);
-		expect(screen.getByText("Server")).toBeInTheDocument();
+		expect(screen.getByText("Server · off")).toBeInTheDocument();
+		rerender(<TooltipProvider><CommandRow call={call({ endedAt: null, durationMs: null })} serverRunning state="server" /></TooltipProvider>);
+		expect(screen.getByText("Server on")).toBeInTheDocument();
 		rerender(<TooltipProvider><CommandRow call={call({ endedAt: null, durationMs: null })} state="unknown" /></TooltipProvider>);
 		expect(screen.getByText("No result")).toBeInTheDocument();
 	});
@@ -55,6 +57,15 @@ describe("CommandRow", () => {
 		expect(screen.getByTestId("command-what")).toHaveTextContent("Runs the Go tests");
 		rerender(<TooltipProvider><CommandRow call={call({ command: "rm -rf build" })} state="ok" /></TooltipProvider>);
 		expect(screen.queryByTestId("command-what")).not.toBeInTheDocument();
+	});
+
+	it("keeps the copy button inside the command block and the output in the mockup's frame", async () => {
+		const user = userEvent.setup();
+		show(call(), "failed");
+		const copy = screen.getByRole("button", { name: "Copy the command" });
+		expect(copy.closest("div")).toContainElement(screen.getByText("go test ./internal/auth/...", { exact: false }));
+		await user.click(screen.getByRole("button", { name: "Show the output" }));
+		expect(screen.getByText("FAIL delegient/internal/auth").tagName).toBe("PRE");
 	});
 
 	it("keeps the output behind a disclosure, says when it is truncated or empty, and copies the command", async () => {

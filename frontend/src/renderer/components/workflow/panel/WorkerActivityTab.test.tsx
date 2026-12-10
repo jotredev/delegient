@@ -48,7 +48,7 @@ afterEach(() => vi.useRealTimers());
 
 const openCommands = async () => {
 	const user = userEvent.setup();
-	await user.click(screen.getByRole("radio", { name: "Commands it ran" }));
+	await user.click(screen.getByRole("radio", { name: /^Commands it ran/ }));
 	return user;
 };
 
@@ -60,6 +60,7 @@ describe("WorkerActivityTab", () => {
 		expect(await within(now).findByTestId("now-file")).toHaveTextContent("frontend/src/renderer/components/SignIn.tsx");
 		expect(within(now).getByTestId("now-command")).toHaveTextContent("$ npm run frontend:typecheck");
 		expect(within(now).getAllByTestId("elapsed").length).toBeGreaterThan(0);
+		expect(within(now).getByText("Since", { selector: "dt" })).toBeInTheDocument();
 	});
 
 	it("says a worker that is not working does nothing right now, and shows no running clock (#41)", async () => {
@@ -86,7 +87,7 @@ describe("WorkerActivityTab", () => {
 		expect(skillRows[0]).toHaveTextContent("Use when implementing any feature or bugfix");
 		const mcp = screen.getByTestId("mcp-row");
 		expect(mcp).toHaveTextContent("context7");
-		expect(mcp).toHaveTextContent("Uses: 3");
+		expect(mcp).toHaveTextContent("3 uses");
 		expect(mcp).toHaveTextContent("zalando/go-keyring: guardar un secreto en el llavero");
 		expect(mcp).toHaveTextContent("resolve-library-id");
 	});
@@ -103,12 +104,14 @@ describe("WorkerActivityTab", () => {
 		const on = await screen.findByTestId("server-row");
 		expect(on).toHaveTextContent("On");
 		expect(on).toHaveTextContent("http://localhost:5173/");
-		expect(on).toHaveTextContent("→ now");
+		expect(on).toHaveTextContent(/since \d/);
+		expect(on).toHaveTextContent("Time");
 		first.unmount();
 		show(43);
 		const off = await screen.findByTestId("server-row");
 		expect(off).toHaveTextContent("Off");
-		expect(off).not.toHaveTextContent("→ now");
+		expect(off).not.toHaveTextContent("since");
+		expect(off).toHaveTextContent("→");
 	});
 
 	it("lists the commands oldest first with the failed one named, and the running and server ones marked (#42)", async () => {
@@ -119,8 +122,31 @@ describe("WorkerActivityTab", () => {
 		expect(rows.map((row) => row.getAttribute("data-command-state"))).toEqual(["ok", "failed", "server", "running"]);
 		expect(rows[1]).toHaveTextContent("Failed · exit 2");
 		expect(rows[1]).toHaveTextContent("Checks that the TypeScript compiles with no errors");
-		expect(rows[2]).toHaveTextContent("Server");
+		expect(rows[2]).toHaveTextContent("Server on");
 		expect(rows[3]).toHaveTextContent("Running");
+	});
+
+	it("shows a server command whose server was shut down as «Server · off» (#43)", async () => {
+		show(43);
+		await screen.findByTestId("activity-now");
+		await openCommands();
+		const rows = await screen.findAllByTestId("command-row");
+		expect(rows.map((row) => row.getAttribute("data-command-state"))).toEqual(["failed", "ok", "ok", "server", "ok", "running"]);
+		expect(rows[3]).toHaveTextContent("Server · off");
+	});
+
+	it("counts the commands next to the sub-tab and always lists the three tool blocks (#41, #42)", async () => {
+		show(41);
+		await screen.findByTestId("activity-now");
+		expect(await screen.findByTestId("command-count")).toHaveTextContent("3");
+		expect(await screen.findByTestId("tools-list")).toHaveTextContent("None.");
+	});
+
+	it("shows the file being edited and the running command in #43, under one «Since»", async () => {
+		show(43);
+		const now = await screen.findByTestId("activity-now");
+		expect(await within(now).findByTestId("now-file")).toHaveTextContent("backend/internal/auth/session_store.go");
+		expect(within(now).getByTestId("now-command")).toHaveTextContent("$ go test ./internal/auth/... -run TestSessionStore");
 	});
 
 	it("puts the agent's own summary before the family line (#43)", async () => {
@@ -129,13 +155,13 @@ describe("WorkerActivityTab", () => {
 		await openCommands();
 		const rows = await screen.findAllByTestId("command-row");
 		const tests = rows.filter((row) => row.textContent?.includes("go test ./internal/auth/...") && row.getAttribute("data-command-state") !== "running");
-		expect(within(tests[0] as HTMLElement).getByTestId("command-what")).toHaveTextContent("2 tests en rojo, como se esperaba: escribió los tests antes que el código.");
+		expect(within(tests[0] as HTMLElement).getByTestId("command-what")).toHaveTextContent("Corre los tests del paquete de autenticación");
 		expect(within(tests[1] as HTMLElement).getByTestId("command-what")).toHaveTextContent("Runs the Go tests");
 	});
 
 	it("shows the empty states of a worker that never started and asks the daemon for nothing (#44)", async () => {
 		show(44);
-		expect(await screen.findByText("It has not used any tool yet.")).toBeInTheDocument();
+		expect(await screen.findByText("It has not used any tool yet: it has not started.")).toBeInTheDocument();
 		await openCommands();
 		expect(screen.getByText("It has not run any command yet.")).toBeInTheDocument();
 		expect(calls).not.toHaveBeenCalled();

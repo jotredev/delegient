@@ -1,67 +1,70 @@
 import { useTranslation } from "react-i18next";
-import type { MessageKey } from "../../../i18n/messages";
+import { Check, X } from "@/components/app-icons";
 import { formatClockTime, formatDurationMs } from "../../../lib/format-clock";
+import { cn } from "../../../lib/utils";
 import { describeCommand, type CommandState, type ToolCall } from "../../../lib/workflow-panel-model";
-import type { StateView } from "../../../lib/workflow-presentation";
-import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import { CopyButton } from "./CopyButton";
 import { PanelDisclosure } from "./PanelDisclosure";
 
-const stateView: Record<CommandState, Pick<StateView, "tone" | "glyph">> = {
-	ok: { tone: "ready", glyph: "check" },
-	failed: { tone: "failure", glyph: "alert" },
-	running: { tone: "working", glyph: "spinner" },
-	server: { tone: "validating", glyph: "dot" },
-	unknown: { tone: "idle", glyph: "wait" },
-};
+const Spinner = () => <span aria-hidden="true" className="size-3 shrink-0 rounded-full border-2 border-current/30 border-t-current motion-safe:animate-spin" />;
 
-const categoryKeys: Record<string, MessageKey> = {
-	test: "workflow.activity.cmd.category.test",
-	build: "workflow.activity.cmd.category.build",
-	lint: "workflow.activity.cmd.category.lint",
-	typecheck: "workflow.activity.cmd.category.typecheck",
-	install: "workflow.activity.cmd.category.install",
-	git: "workflow.activity.cmd.category.git",
-	github: "workflow.activity.cmd.category.github",
-	search: "workflow.activity.cmd.category.search",
-	read: "workflow.activity.cmd.category.read",
-};
-
-/**
- * One command the agent ran: when, how long, its category and outcome (icon and words), what it does
- * in plain words only when the agent said so or the command is a known family, the command itself
- * with a copy button, and its output behind a disclosure.
- */
-export function CommandRow({ call, state }: { call: ToolCall; state: CommandState }) {
+/** How the command stands, in the mockup's plain inline form: icon and words in the state's colour, no pill. */
+function Status({ state, serverRunning, call }: { state: CommandState; serverRunning: boolean; call: ToolCall }) {
 	const { t } = useTranslation();
-	const known = call.summary ? null : describeCommand(call.command);
-	const what = call.summary || (known ? t(known.key, known.values) : "");
-	const category = categoryKeys[call.category ?? ""];
 	// The exit code only when the agent reported one.
 	const label =
 		state === "running" ? t("workflow.activity.cmd.running")
-		: state === "server" ? t("workflow.activity.cmd.server")
+		: state === "server" ? t(serverRunning ? "workflow.activity.cmd.serverOn" : "workflow.activity.cmd.server")
 		: state === "unknown" ? t("workflow.activity.cmd.noResult")
 		: state === "ok" ? (call.exitCode === null ? t("workflow.activity.cmd.okNoCode") : t("workflow.activity.cmd.ok", { code: call.exitCode }))
 		: call.exitCode === null ? t("workflow.activity.cmd.failedNoCode") : t("workflow.activity.cmd.failed", { code: call.exitCode });
+	const live = state === "running" || (state === "server" && serverRunning);
 	return (
-		<article className="border-t border-(--sb-chip) py-3 text-control first:border-t-0 first:pt-0 last:pb-0" data-command-state={state} data-testid="command-row">
-			<div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-				<time className="text-xs tabular-nums text-muted-foreground" dateTime={call.startedAt}>{formatClockTime(call.startedAt)}</time>
-				{call.durationMs !== null ? <span className="text-xs tabular-nums text-muted-foreground">{formatDurationMs(call.durationMs)}</span> : null}
-				{category ? <span className="rounded-[5px] bg-(--sb-chip) px-1.5 py-px text-[11px] text-muted-foreground">{t(category)}</span> : null}
-				<span className="ml-auto"><WorkflowStatusPill label={label} view={stateView[state]} /></span>
+		<span
+			className={cn(
+				"ml-auto inline-flex items-center gap-[5px] whitespace-nowrap text-xs font-medium text-muted-foreground",
+				state === "ok" && "text-(--sb-green)",
+				state === "failed" && "text-(--sb-coral)",
+				live && "text-(--sb-blue)",
+			)}
+			data-testid="command-status"
+		>
+			{state === "ok" ? <Check aria-hidden="true" className="size-[13px] shrink-0" /> : null}
+			{state === "failed" ? <X aria-hidden="true" className="size-[13px] shrink-0" /> : null}
+			{live ? <Spinner /> : null}
+			{label}
+		</span>
+	);
+}
+
+/**
+ * One command the agent ran, as the mockup's box: when and how long with the outcome (icon and words)
+ * on the right, what it does in plain words only when the agent said so or the command is a known
+ * family, the command with its copy button inside the block, and the output behind a disclosure.
+ */
+export function CommandRow({ call, state, serverRunning = false }: { call: ToolCall; state: CommandState; serverRunning?: boolean }) {
+	const { t } = useTranslation();
+	const known = call.summary ? null : describeCommand(call.command);
+	const what = call.summary || (known ? t(known.key, known.values) : "");
+	return (
+		<article className="rounded-xl bg-(--sb-lane) px-3 py-2.5 text-control" data-command-state={state} data-testid="command-row">
+			<div className="mb-1.5 flex items-center gap-2">
+				<span className="text-xs tabular-nums text-muted-foreground">
+					<time dateTime={call.startedAt}>{formatClockTime(call.startedAt)}</time>
+					{call.durationMs !== null ? ` · ${formatDurationMs(call.durationMs)}` : null}
+				</span>
+				<Status call={call} serverRunning={serverRunning} state={state} />
 			</div>
-			{what ? <p className="mb-1.5" data-testid="command-what">{what}</p> : null}
-			<div className="flex items-start gap-1.5 rounded-[10px] bg-(--sb-lane) py-1 pl-3 pr-1">
-				<code className="min-w-0 flex-1 whitespace-pre-wrap py-1 font-mono text-xs [overflow-wrap:anywhere]"><span aria-hidden="true" className="text-muted-foreground">$ </span>{call.command}</code>
-				<CopyButton label={t("workflow.activity.cmd.copy")} text={call.command} />
+			{what ? <p className="mb-2 text-sm font-medium" data-testid="command-what">{what}</p> : null}
+			<div className="flex items-start gap-2 rounded-lg bg-(--frame) py-2 pr-2 pl-2.5">
+				<code className="min-w-0 flex-1 font-mono text-[12.5px] leading-normal whitespace-pre-wrap [overflow-wrap:anywhere]"><span aria-hidden="true" className="text-(--sb-green) select-none">$ </span>{call.command}</code>
+				<CopyButton className="size-6 rounded-md text-muted-foreground" label={t("workflow.activity.cmd.copy")} text={call.command} />
 			</div>
-			<PanelDisclosure summary={t("workflow.activity.cmd.showOutput")}>
+			<PanelDisclosure className="mt-1.5 text-[12.5px]" summary={t("workflow.activity.cmd.showOutput")} triggerClassName="font-normal">
 				{call.output ? (
-					<pre className="scrollbar-none max-h-64 overflow-y-auto whitespace-pre-wrap rounded-[10px] bg-(--sb-lane) px-3 py-2.5 font-mono text-xs leading-relaxed [overflow-wrap:anywhere]">{call.output}</pre>
+					<pre className="scrollbar-none mt-1.5 max-h-64 overflow-y-auto whitespace-pre-wrap rounded-lg bg-(--frame) px-2.5 py-2 font-mono text-xs leading-[1.55] text-muted-foreground [overflow-wrap:anywhere]">{call.output}</pre>
 				) : (
-					<p className="text-muted-foreground">{t("workflow.activity.cmd.noOutput")}</p>
+					<p className="mt-1.5 text-muted-foreground">{t("workflow.activity.cmd.noOutput")}</p>
 				)}
 				{call.outputTruncated ? <p className="mt-1.5 text-xs text-muted-foreground">{t("workflow.activity.cmd.truncated")}</p> : null}
 			</PanelDisclosure>
