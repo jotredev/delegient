@@ -1009,3 +1009,79 @@ describe("chat path actions", () => {
 		expect(input.launch).toHaveBeenCalledTimes(1);
 	});
 });
+
+describe("open a file at a line", () => {
+	const WT = "/worktrees/ao-1";
+	const file = `${WT}/backend/a.go`;
+
+	it("opens the worktree and jumps to the line with the VS Code family's -g flag", async () => {
+		const input = deps();
+		await createEditorHandoff(input).open({ sessionId: "ao-1", targetId: "vscode", path: "backend/a.go", line: 14 });
+		expect(input.launch).toHaveBeenCalledWith("/bin/code", [WT, "-g", `${file}:14`], WT);
+		expect(input.writePreference).toHaveBeenCalledWith("vscode");
+	});
+
+	it("passes the flag through Launch Services for a macOS app bundle", async () => {
+		const input = deps();
+		await createEditorHandoff(input).open({ sessionId: "ao-1", targetId: "cursor", path: "backend/a.go", line: 14 });
+		expect(input.launch).toHaveBeenCalledWith("/usr/bin/open", ["-n", "-a", "Cursor", "--args", WT, "-g", `${file}:14`], WT);
+	});
+
+	it.each([
+		["zed", "/usr/bin/zed", [WT, `${file}:14`]],
+		["sublime", "/usr/bin/subl", [WT, `${file}:14`]],
+		["goland", "/usr/bin/goland", [WT, "--line", "14", file]],
+		["webstorm", "/usr/bin/webstorm", [WT, "--line", "14", file]],
+	])("builds the %s argv", async (targetId, executable, args) => {
+		const input = deps({ platform: "linux", env: { PATH: "/usr/bin" }, isExecutable: (candidate) => candidate === executable, isDirectory: () => false });
+		await createEditorHandoff(input).open({ sessionId: "ao-1", targetId: targetId as never, path: "backend/a.go", line: 14 });
+		expect(input.launch).toHaveBeenCalledWith(executable, args, WT);
+	});
+
+	it("opens the file without a line when no line is given or the line is not a positive integer", async () => {
+		for (const line of [undefined, 0, -3, 1.5, Number.NaN]) {
+			const input = deps();
+			await createEditorHandoff(input).open({ sessionId: "ao-1", targetId: "vscode", path: "backend/a.go", line });
+			expect(input.launch).toHaveBeenCalledWith("/bin/code", [WT, file], WT);
+		}
+	});
+
+	it("opens a terminal editor on the file without a line", async () => {
+		const input = deps({ isExecutable: (candidate) => candidate === "/bin/nvim" || candidate === "/bin/osascript" });
+		await createEditorHandoff(input).open({ sessionId: "ao-1", targetId: "neovim", path: "backend/a.go", line: 14 });
+		expect(input.launch).toHaveBeenCalledTimes(1);
+		expect(JSON.stringify((input.launch as ReturnType<typeof vi.fn>).mock.calls[0])).not.toContain(":14");
+	});
+
+	it("reveals the file in Finder and opens a terminal in the file's folder", async () => {
+		const input = deps();
+		const handoff = createEditorHandoff(input);
+		await handoff.open({ sessionId: "ao-1", targetId: "file-manager", path: "backend/a.go", line: 14 });
+		await handoff.open({ sessionId: "ao-1", targetId: "terminal", path: "backend/a.go", line: 14 });
+		expect(input.revealPath).toHaveBeenCalledWith(file);
+		expect(input.launch).toHaveBeenCalledWith("/usr/bin/open", ["-a", "Terminal", `${WT}/backend`], `${WT}/backend`);
+	});
+
+	it.each(["../ao-2/x.go", "/etc/passwd", "backend/../../x.go", ""])("refuses a path outside the worktree: %j", async (relative) => {
+		const input = deps();
+		await expect(createEditorHandoff(input).open({ sessionId: "ao-1", targetId: "vscode", path: relative, line: 3 })).rejects.toThrow("That file is not valid.");
+		expect(input.launch).not.toHaveBeenCalled();
+	});
+
+	it("refuses a symlink that resolves outside the worktree", async () => {
+		const input = deps({ realPath: vi.fn(async (candidate: string) => candidate.replace(`${WT}/backend`, "/elsewhere")) });
+		await expect(createEditorHandoff(input).open({ sessionId: "ao-1", targetId: "vscode", path: "backend/a.go", line: 3 })).rejects.toThrow("That file is not valid.");
+		expect(input.launch).not.toHaveBeenCalled();
+	});
+
+	it("says when the file is gone", async () => {
+		const input = deps({ realPath: vi.fn(async (candidate: string) => { if (candidate.endsWith("a.go")) throw new Error("ENOENT"); return candidate; }) });
+		await expect(createEditorHandoff(input).open({ sessionId: "ao-1", targetId: "vscode", path: "backend/a.go" })).rejects.toThrow("That file no longer exists.");
+	});
+
+	it("still opens only the worktree when no path is given", async () => {
+		const input = deps();
+		await createEditorHandoff(input).open({ sessionId: "ao-1", targetId: "vscode" });
+		expect(input.launch).toHaveBeenCalledWith("/bin/code", [WT], WT);
+	});
+});

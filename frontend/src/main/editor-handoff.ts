@@ -27,7 +27,19 @@ type ResolvedCommand = {
 	iconPath?: string;
 	argsForWorkspace: (workspacePath: string) => string[];
 	argsForFile?: (filePath: string) => string[];
+	/** Opens the workspace with one file selected, at `line` when given. Absent for editors with no such flag. */
+	argsForFileAt?: (workspacePath: string, filePath: string, line: number | undefined) => string[];
 };
+
+/** How an editor's CLI jumps to a line: VS Code's `-g file:line`, a plain `file:line`, or JetBrains' `--line n file`. */
+type GotoStyle = "code" | "colon" | "jetbrains";
+
+function gotoArgs(style: GotoStyle, workspacePath: string, filePath: string, line: number | undefined): string[] {
+	if (line === undefined) return [workspacePath, filePath];
+	if (style === "code") return [workspacePath, "-g", `${filePath}:${line}`];
+	if (style === "colon") return [workspacePath, `${filePath}:${line}`];
+	return [workspacePath, "--line", String(line), filePath];
+}
 
 type EditorCandidate = {
 	id: EditorId;
@@ -35,6 +47,7 @@ type EditorCandidate = {
 	commands: string[];
 	/** CLI arguments for file handoff; workspace launches keep their existing behavior. */
 	fileArgs?: string[];
+	goto?: GotoStyle;
 	macApps?: string[];
 	requiresTerminal?: boolean;
 	/**
@@ -52,28 +65,28 @@ const PROGRAM_FILES_X86 = "%ProgramFiles(x86)%";
 const LOCAL_APPDATA_PROGRAMS = "%LOCALAPPDATA%\\Programs";
 
 const EDITOR_CANDIDATES: EditorCandidate[] = [
-	{ id: "cursor", name: "Cursor", commands: ["cursor"], fileArgs: ["--new-window"], macApps: ["Cursor"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Cursor", "resources", "app", "bin"], [PROGRAM_FILES, "Cursor", "bin"]] },
-	{ id: "vscode", name: "VS Code", commands: ["code"], fileArgs: ["--new-window"], macApps: ["Visual Studio Code"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Microsoft VS Code", "bin"], [PROGRAM_FILES, "Microsoft VS Code", "bin"]] },
+	{ id: "cursor", name: "Cursor", commands: ["cursor"], goto: "code", fileArgs: ["--new-window"], macApps: ["Cursor"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Cursor", "resources", "app", "bin"], [PROGRAM_FILES, "Cursor", "bin"]] },
+	{ id: "vscode", name: "VS Code", commands: ["code"], goto: "code", fileArgs: ["--new-window"], macApps: ["Visual Studio Code"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Microsoft VS Code", "bin"], [PROGRAM_FILES, "Microsoft VS Code", "bin"]] },
 	{ id: "neovim", name: "Neovim", commands: ["nvim"], requiresTerminal: true },
-	{ id: "windsurf", name: "Windsurf", commands: ["windsurf"], macApps: ["Windsurf"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Windsurf", "resources", "app", "bin"], [PROGRAM_FILES, "Windsurf", "bin"]] },
-	{ id: "zed", name: "Zed", commands: ["zed"], macApps: ["Zed"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Zed", "bin"]] },
-	{ id: "trae", name: "Trae", commands: ["trae"], macApps: ["Trae"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Trae", "resources", "app", "bin"], [PROGRAM_FILES, "Trae", "bin"]] },
-	{ id: "kiro", name: "Kiro", commands: ["kiro"], macApps: ["Kiro"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Kiro", "bin"]] },
-	{ id: "positron", name: "Positron", commands: ["positron"], macApps: ["Positron"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Positron", "resources", "app", "bin"]] },
-	{ id: "vscodium", name: "VSCodium", commands: ["codium"], macApps: ["VSCodium"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "VSCodium", "resources", "app", "bin"], [PROGRAM_FILES, "VSCodium", "bin"]] },
-	{ id: "vscode-insiders", name: "VS Code Insiders", commands: ["code-insiders"], macApps: ["Visual Studio Code - Insiders"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Microsoft VS Code Insiders", "bin"], [PROGRAM_FILES, "Microsoft VS Code Insiders", "bin"]] },
-	{ id: "sublime", name: "Sublime Text", commands: ["subl"], macApps: ["Sublime Text"], winInstallDirs: [[PROGRAM_FILES, "Sublime Text"], [PROGRAM_FILES, "Sublime Text 3"], [LOCAL_APPDATA_PROGRAMS, "Sublime Text"]] },
-	{ id: "intellij", name: "IntelliJ IDEA", commands: ["idea"], macApps: ["IntelliJ IDEA", "IntelliJ IDEA CE"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "IntelliJ IDEA", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "IntelliJ IDEA", "bin"]] },
-	{ id: "webstorm", name: "WebStorm", commands: ["webstorm"], macApps: ["WebStorm"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "WebStorm", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "WebStorm", "bin"]] },
-	{ id: "pycharm", name: "PyCharm", commands: ["pycharm"], macApps: ["PyCharm", "PyCharm CE"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "PyCharm", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "PyCharm", "bin"]] },
-	{ id: "goland", name: "GoLand", commands: ["goland"], macApps: ["GoLand"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "GoLand", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "GoLand", "bin"]] },
-	{ id: "phpstorm", name: "PhpStorm", commands: ["phpstorm"], macApps: ["PhpStorm"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "PhpStorm", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "PhpStorm", "bin"]] },
-	{ id: "rubymine", name: "RubyMine", commands: ["rubymine"], macApps: ["RubyMine"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "RubyMine", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "RubyMine", "bin"]] },
-	{ id: "clion", name: "CLion", commands: ["clion"], macApps: ["CLion"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "CLion", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "CLion", "bin"]] },
-	{ id: "rider", name: "Rider", commands: ["rider"], macApps: ["Rider"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "Rider", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "Rider", "bin"]] },
-	{ id: "android-studio", name: "Android Studio", commands: ["studio"], macApps: ["Android Studio"], winInstallDirs: [[PROGRAM_FILES, "Android", "Android Studio", "bin"]] },
+	{ id: "windsurf", name: "Windsurf", commands: ["windsurf"], goto: "code", macApps: ["Windsurf"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Windsurf", "resources", "app", "bin"], [PROGRAM_FILES, "Windsurf", "bin"]] },
+	{ id: "zed", name: "Zed", commands: ["zed"], goto: "colon", macApps: ["Zed"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Zed", "bin"]] },
+	{ id: "trae", name: "Trae", commands: ["trae"], goto: "code", macApps: ["Trae"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Trae", "resources", "app", "bin"], [PROGRAM_FILES, "Trae", "bin"]] },
+	{ id: "kiro", name: "Kiro", commands: ["kiro"], goto: "code", macApps: ["Kiro"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Kiro", "bin"]] },
+	{ id: "positron", name: "Positron", commands: ["positron"], goto: "code", macApps: ["Positron"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Positron", "resources", "app", "bin"]] },
+	{ id: "vscodium", name: "VSCodium", commands: ["codium"], goto: "code", macApps: ["VSCodium"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "VSCodium", "resources", "app", "bin"], [PROGRAM_FILES, "VSCodium", "bin"]] },
+	{ id: "vscode-insiders", name: "VS Code Insiders", commands: ["code-insiders"], goto: "code", macApps: ["Visual Studio Code - Insiders"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Microsoft VS Code Insiders", "bin"], [PROGRAM_FILES, "Microsoft VS Code Insiders", "bin"]] },
+	{ id: "sublime", name: "Sublime Text", commands: ["subl"], goto: "colon", macApps: ["Sublime Text"], winInstallDirs: [[PROGRAM_FILES, "Sublime Text"], [PROGRAM_FILES, "Sublime Text 3"], [LOCAL_APPDATA_PROGRAMS, "Sublime Text"]] },
+	{ id: "intellij", name: "IntelliJ IDEA", commands: ["idea"], goto: "jetbrains", macApps: ["IntelliJ IDEA", "IntelliJ IDEA CE"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "IntelliJ IDEA", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "IntelliJ IDEA", "bin"]] },
+	{ id: "webstorm", name: "WebStorm", commands: ["webstorm"], goto: "jetbrains", macApps: ["WebStorm"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "WebStorm", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "WebStorm", "bin"]] },
+	{ id: "pycharm", name: "PyCharm", commands: ["pycharm"], goto: "jetbrains", macApps: ["PyCharm", "PyCharm CE"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "PyCharm", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "PyCharm", "bin"]] },
+	{ id: "goland", name: "GoLand", commands: ["goland"], goto: "jetbrains", macApps: ["GoLand"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "GoLand", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "GoLand", "bin"]] },
+	{ id: "phpstorm", name: "PhpStorm", commands: ["phpstorm"], goto: "jetbrains", macApps: ["PhpStorm"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "PhpStorm", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "PhpStorm", "bin"]] },
+	{ id: "rubymine", name: "RubyMine", commands: ["rubymine"], goto: "jetbrains", macApps: ["RubyMine"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "RubyMine", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "RubyMine", "bin"]] },
+	{ id: "clion", name: "CLion", commands: ["clion"], goto: "jetbrains", macApps: ["CLion"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "CLion", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "CLion", "bin"]] },
+	{ id: "rider", name: "Rider", commands: ["rider"], goto: "jetbrains", macApps: ["Rider"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "Rider", "bin"], [LOCAL_APPDATA_PROGRAMS, "JetBrains", "Rider", "bin"]] },
+	{ id: "android-studio", name: "Android Studio", commands: ["studio"], goto: "jetbrains", macApps: ["Android Studio"], winInstallDirs: [[PROGRAM_FILES, "Android", "Android Studio", "bin"]] },
 	{ id: "fleet", name: "Fleet", commands: ["fleet"], macApps: ["Fleet"], winInstallDirs: [[PROGRAM_FILES, "JetBrains", "Fleet", "bin"]] },
-	{ id: "antigravity", name: "Antigravity IDE", commands: ["antigravity-ide", "antigravity"], macApps: ["Antigravity IDE", "Antigravity"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Antigravity IDE", "bin"], [PROGRAM_FILES, "Antigravity IDE", "bin"]] },
+	{ id: "antigravity", name: "Antigravity IDE", commands: ["antigravity-ide", "antigravity"], goto: "code", macApps: ["Antigravity IDE", "Antigravity"], winInstallDirs: [[LOCAL_APPDATA_PROGRAMS, "Antigravity IDE", "bin"], [PROGRAM_FILES, "Antigravity IDE", "bin"]] },
 ];
 
 const WIN_INSTALL_ROOTS: Record<string, (env: NodeJS.ProcessEnv) => string | undefined> = {
@@ -179,17 +192,18 @@ async function artifactFilePath(
 	realPath: (candidatePath: string) => Promise<string>,
 	artifactDir: string,
 	relativePath: string,
+	label = "artifact",
 ): Promise<string> {
 	if (typeof relativePath !== "string" || !relativePath.trim() || api.isAbsolute(relativePath)) {
-		throw new Error("That artifact is not valid.");
+		throw new Error(`That ${label} is not valid.`);
 	}
 	const filePath = api.resolve(artifactDir, relativePath);
-	if (!isInside(api, artifactDir, filePath)) throw new Error("That artifact is not valid.");
+	if (!isInside(api, artifactDir, filePath)) throw new Error(`That ${label} is not valid.`);
 	const realDir = await realPath(artifactDir);
 	const realFile = await realPath(filePath).catch(() => {
-		throw new Error("That artifact no longer exists.");
+		throw new Error(`That ${label} no longer exists.`);
 	});
-	if (!isInside(api, realDir, realFile)) throw new Error("That artifact is not valid.");
+	if (!isInside(api, realDir, realFile)) throw new Error(`That ${label} is not valid.`);
 	return realFile;
 }
 
@@ -302,6 +316,7 @@ function resolveEditor(
 				iconPath: appPath ?? resolved,
 				argsForFile: (filePath) => [...(candidate.fileArgs ?? []), filePath],
 				argsForWorkspace: (workspacePath) => [workspacePath],
+				...(candidate.goto ? { argsForFileAt: (workspacePath: string, filePath: string, line: number | undefined) => gotoArgs(candidate.goto as GotoStyle, workspacePath, filePath, line) } : {}),
 			};
 		}
 	}
@@ -316,6 +331,7 @@ function resolveEditor(
 				command: resolved, iconPath: resolved,
 				argsForFile: (filePath) => [...(candidate.fileArgs ?? []), filePath],
 				argsForWorkspace: (workspacePath) => [workspacePath],
+				...(candidate.goto ? { argsForFileAt: (workspacePath: string, filePath: string, line: number | undefined) => gotoArgs(candidate.goto as GotoStyle, workspacePath, filePath, line) } : {}),
 			};
 		}
 	}
@@ -330,6 +346,7 @@ function resolveEditor(
 						? ["-n", "-a", appName, "--args", ...candidate.fileArgs, filePath]
 						: ["-a", appName, filePath],
 					argsForWorkspace: (workspacePath) => ["-a", appName, workspacePath],
+					...(candidate.goto ? { argsForFileAt: (workspacePath: string, filePath: string, line: number | undefined) => ["-n", "-a", appName, "--args", ...gotoArgs(candidate.goto as GotoStyle, workspacePath, filePath, line)] } : {}),
 				};
 			}
 		}
@@ -502,13 +519,13 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 		return [...(terminal ? [terminal] : []), ...resolveInstalledTerminals(deps, isExecutable, isDirectory, macApps)];
 	};
 
-	const openTarget = async (target: OpenTarget, resolved: ResolvedCommand | undefined, directory: string, revealPath?: string) => {
+	const openTarget = async (target: OpenTarget, resolved: ResolvedCommand | undefined, directory: string, revealPath?: string, launchArgs?: string[]) => {
 		try {
 			if (target.kind === "file_manager") {
 				await (revealPath ? deps.revealPath(revealPath) : deps.openDirectory(directory));
 			} else {
 				if (!resolved) throw new Error("target command was not resolved");
-				await deps.launch(resolved.command, resolved.argsForWorkspace(directory), directory);
+				await deps.launch(resolved.command, launchArgs ?? resolved.argsForWorkspace(directory), directory);
 			}
 		} catch (error) {
 			deps.logError?.(`failed to open session target ${target.id}`, error);
@@ -662,7 +679,26 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 			}
 			const workspacePath = await deps.resolveWorkspace(sessionId);
 			const resolved = entry?.command;
-			await openTarget(target, resolved, workspacePath);
+			if (input.path !== undefined) {
+				const api = pathAPI(deps.platform);
+				const filePath = await artifactFilePath(api, deps.realPath, workspacePath, input.path, "file");
+				const line = Number.isInteger(input.line) && (input.line as number) >= 1 ? (input.line as number) : undefined;
+				if (target.kind === "file_manager") {
+					await openTarget(target, undefined, workspacePath, filePath);
+				} else if (target.kind === "terminal") {
+					await openTarget(target, resolved, api.dirname(filePath));
+				} else {
+					// Batch shims go through cmd.exe, which expands percent variables even in quotes.
+					const command = resolved?.command ?? "";
+					if (deps.platform === "win32" && /[%!"]/.test(filePath) && (/\.(?:cmd|bat)$/i.test(command) || api.basename(command).toLowerCase() === "cmd.exe")) {
+						throw new Error("That path cannot be passed safely to this editor launcher.");
+					}
+					const args = resolved?.argsForFileAt?.(workspacePath, filePath, line) ?? resolved?.argsForFile?.(filePath);
+					await openTarget(target, resolved, workspacePath, undefined, args);
+				}
+			} else {
+				await openTarget(target, resolved, workspacePath);
+			}
 			if (target.kind === "editor") await deps.writePreference(target.id as EditorId);
 			return target;
 		},

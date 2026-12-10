@@ -57,6 +57,10 @@ export type EditorPreferenceState = {
 export type OpenSessionTargetInput = {
 	sessionId: string;
 	targetId?: OpenTargetId;
+	/** One file of the worktree, relative with forward slashes: editors open it, Finder reveals it, a terminal opens its folder. */
+	path?: string;
+	/** 1-based line to jump to in an editor that supports it; ignored otherwise. */
+	line?: number;
 };
 
 export type OpenSessionTargetResult = OpenTarget;
