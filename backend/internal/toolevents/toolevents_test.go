@@ -133,3 +133,34 @@ func TestClaudeCodeNeverCarriesInputsOrOutputsOfNonCommands(t *testing.T) {
 		}
 	}
 }
+
+// An adapter written without a real sample of its harness's data is registered
+// but never used, and its declaration says why.
+func TestUnverifiedAdaptersAreRegisteredButRecordNothing(t *testing.T) {
+	r := Default()
+	unverified := []domain.AgentHarness{
+		domain.HarnessCursor, domain.HarnessGemini, domain.HarnessCopilot, domain.HarnessOpenCode, domain.HarnessKilocode,
+		domain.HarnessOMP, domain.HarnessPrimeAgent,
+	}
+	caps := map[domain.AgentHarness]Capabilities{}
+	for _, c := range All() {
+		caps[c.Harness] = c
+	}
+	for _, h := range unverified {
+		if _, ok := r.adapters[h]; !ok {
+			t.Errorf("%s has no registered adapter", h)
+		}
+		if _, ok := r.Lookup(h); ok {
+			t.Errorf("%s is used although unverified", h)
+		}
+		found := false
+		for _, s := range caps[h].Sources {
+			if s.Status == SupportNotYet && strings.Contains(s.Reason, reasonAdapterReady) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("%s does not say its adapter is waiting for a real sample: %+v", h, caps[h].Sources)
+		}
+	}
+}

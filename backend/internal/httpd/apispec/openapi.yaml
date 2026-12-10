@@ -19375,6 +19375,13 @@ components:
         group:
           description: The adapter family this agent belongs to.
           type: string
+        kinds:
+          description: The tool-call kinds recorded through any provided source (command,
+            mcp, read, edit, search, web, subagent, skill, other). Empty when no source
+            is provided.
+          items:
+            type: string
+          type: array
         sources:
           items:
             $ref: '#/components/schemas/ToolSourceCapability'
@@ -19390,6 +19397,7 @@ components:
       - agent
       - group
       - status
+      - kinds
       - sources
       - fields
       type: object
@@ -31150,6 +31158,12 @@ components:
       type: object
     ToolSourceCapability:
       properties:
+        kinds:
+          description: The tool-call kinds this source records. Empty unless the source
+            is provided.
+          items:
+            type: string
+          type: array
         reason:
           description: Why it is not provided, or the plan. Empty when provided.
           type: string
@@ -31168,6 +31182,7 @@ components:
       required:
       - source
       - status
+      - kinds
       type: object
     TrackerIntakeConfig:
       properties:

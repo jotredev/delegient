@@ -51,6 +51,10 @@ type SourceSupport struct {
 	Status Support
 	// Reason is empty when provided; otherwise a short why or the plan.
 	Reason string
+	// Kinds are the ToolEvent kinds (domain.ToolCall*) this source records for
+	// the harness. Empty unless the source is provided: a source that is not
+	// yet verified records nothing.
+	Kinds []string
 }
 
 // FieldSupport is whether, and from which source, a harness fills one field.
@@ -90,17 +94,57 @@ const (
 
 type src = SourceSupport
 
-func hookNotYet(reason string) src { return src{domain.ToolSourceHook, SupportNotYet, reason} }
-func hookNone(reason string) src   { return src{domain.ToolSourceHook, SupportNotAvailable, reason} }
+func hookNotYet(reason string) src { return src{domain.ToolSourceHook, SupportNotYet, reason, nil} }
+func hookNone(reason string) src   { return src{domain.ToolSourceHook, SupportNotAvailable, reason, nil} }
 func transcriptNotYet(reason string) src {
-	return src{domain.ToolSourceTranscript, SupportNotYet, reason}
+	return src{domain.ToolSourceTranscript, SupportNotYet, reason, nil}
 }
 func transcriptNone(reason string) src {
-	return src{domain.ToolSourceTranscript, SupportNotAvailable, reason}
+	return src{domain.ToolSourceTranscript, SupportNotAvailable, reason, nil}
 }
-func chatNone(reason string) src { return src{domain.ToolSourceChat, SupportNotAvailable, reason} }
-func chatProvided(caveat ...string) src {
-	return src{Source: domain.ToolSourceChat, Status: SupportProvided, Reason: strings.Join(caveat, "")}
+func chatNone(reason string) src { return src{domain.ToolSourceChat, SupportNotAvailable, reason, nil} }
+func chatProvided(kinds []string, caveat ...string) src {
+	return src{Source: domain.ToolSourceChat, Status: SupportProvided, Reason: strings.Join(caveat, ""), Kinds: kinds}
+}
+
+// Kind sets, as each adapter records them. Only the kinds an adapter really
+// emits are listed.
+var (
+	kindsClaudeHook = []string{domain.ToolCallCommand, domain.ToolCallMCP, domain.ToolCallRead, domain.ToolCallEdit, domain.ToolCallSearch, domain.ToolCallWeb, domain.ToolCallSubagent, domain.ToolCallSkill}
+	kindsCodexRoll  = []string{domain.ToolCallCommand, domain.ToolCallMCP, domain.ToolCallRead, domain.ToolCallEdit, domain.ToolCallWeb, domain.ToolCallSubagent}
+	kindsOpenCodeV2 = []string{domain.ToolCallCommand, domain.ToolCallMCP, domain.ToolCallRead, domain.ToolCallEdit, domain.ToolCallSearch, domain.ToolCallWeb, domain.ToolCallSubagent, domain.ToolCallSkill}
+	kindsAgy        = []string{domain.ToolCallCommand, domain.ToolCallMCP, domain.ToolCallRead, domain.ToolCallEdit, domain.ToolCallSearch, domain.ToolCallWeb, domain.ToolCallSubagent}
+	kindsPi         = []string{domain.ToolCallCommand, domain.ToolCallRead, domain.ToolCallEdit, domain.ToolCallSearch}
+	kindsChatClaude = []string{domain.ToolCallCommand, domain.ToolCallMCP, domain.ToolCallRead, domain.ToolCallEdit, domain.ToolCallSearch, domain.ToolCallWeb, domain.ToolCallSubagent, domain.ToolCallSkill, domain.ToolCallOther}
+	kindsChatCodex  = []string{domain.ToolCallCommand, domain.ToolCallMCP, domain.ToolCallEdit, domain.ToolCallWeb, domain.ToolCallSubagent, domain.ToolCallOther}
+	kindsChatACP    = []string{domain.ToolCallCommand, domain.ToolCallRead, domain.ToolCallEdit, domain.ToolCallSearch, domain.ToolCallWeb, domain.ToolCallOther}
+	kindsChatUnreal = []string{domain.ToolCallCommand, domain.ToolCallOther}
+)
+
+// allKinds is the canonical order of the kinds.
+var allKinds = []string{
+	domain.ToolCallCommand, domain.ToolCallMCP, domain.ToolCallRead, domain.ToolCallEdit, domain.ToolCallSearch,
+	domain.ToolCallWeb, domain.ToolCallSubagent, domain.ToolCallSkill, domain.ToolCallOther,
+}
+
+// Kinds returns the kinds the harness records through any provided source, in
+// canonical order, derived from the sources' declarations.
+func (c Capabilities) Kinds() []string {
+	have := map[string]bool{}
+	for _, s := range c.Sources {
+		if s.Status == SupportProvided {
+			for _, k := range s.Kinds {
+				have[k] = true
+			}
+		}
+	}
+	out := []string{}
+	for _, k := range allKinds {
+		if have[k] {
+			out = append(out, k)
+		}
+	}
+	return out
 }
 
 const (
@@ -132,24 +176,24 @@ var declared = []Capabilities{
 	cap(domain.HarnessAuggie, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
 	cap(domain.HarnessOpenHands, GroupClaudeShape, hookNotYet("the agent supports tool hooks but Delegient installs only session and prompt hooks"), transcriptNotYet("session import exists, no tool extractor")),
 	capChat(domain.HarnessCursor, GroupCursor,
-		hookNotYet("shell and MCP before/after hooks carry command and result under their own field names; needs its own adapter"),
-		transcriptNotYet("cursor store is read for sessions, no tool extractor")),
-	cap(domain.HarnessGemini, GroupSingleEvent, hookNotYet("only AfterTool is installed: no start time and no tool id"), transcriptNotYet("session import exists, no tool extractor"), chatNone(reasonNoChatDriver)),
+		hookNotYet(reasonAdapterReady+": reads postToolUse and postToolUseFailure (call id, tool, command, result, duration); the shell and MCP before/after hooks are skipped because they carry no call id and would record each call twice; an MCP call's server is not named by Cursor"),
+		transcriptNotYet("the agent transcripts name each tool and its input keys but carry no call id, time or result")),
+	cap(domain.HarnessGemini, GroupSingleEvent, hookNotYet(reasonAdapterReady+": reads AfterTool, the only tool hook installed; it has no start time (a call is an instant at the hook's timestamp) and no call id (Delegient derives one from the session, timestamp and tool)"), transcriptNotYet("the chat recording is read for sessions; the local ones hold no tool call, so no tool extractor was written"), chatNone(reasonNoChatDriver)),
 	agyCapabilities(),
 	cap(domain.HarnessOpenInterpreter, GroupSingleEvent, hookNotYet("only post_tool_use is installed: no start time")),
 	cap(domain.HarnessCline, GroupSingleEvent, hookNotYet("only PreToolUse is installed: no result, no end"), transcriptNotYet("task store holds the messages; no tool extractor")),
 	cap(domain.HarnessKiro, GroupSingleEvent, hookNotYet("only preToolUse is installed: no result, no end")),
 	cap(domain.HarnessMemcode, GroupSingleEvent, hookNotYet("only pre_tool_use is installed: no result, no end"), transcriptNotYet("import wire carries tool use ids; no tool extractor")),
-	capChat(domain.HarnessCopilot, GroupSingleEvent, hookNotYet("preToolUse is mapped to permission requests only: no result"), transcriptNotYet("events.jsonl carries tool calls and results; no tool extractor")),
-	capChat(domain.HarnessOpenCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool"), transcriptNotYet("OpenCode 1 keeps tool calls in the part table of opencode.db, which the usage reader already opens for token usage; no OpenCode 1 database was captured to verify a tool parser against")),
+	capChat(domain.HarnessCopilot, GroupSingleEvent, transcriptNotYet(reasonAdapterReady+": reads tool.execution_start and tool.execution_complete from events.jsonl, but no usage source tails that file yet"), hookNotYet("preToolUse is mapped to permission requests only: no result, no call id")),
+	capChat(domain.HarnessOpenCode, GroupPlugin, transcriptNotYet(reasonAdapterReady+": reads the tool parts of the part table of opencode.db; the usage reader would also need a cursor on the part's update time, since a tool part is rewritten in place"), hookNotYet("the plugin forwards only a session activity ping, not the tool")),
 	openCodeV2Capabilities(),
-	cap(domain.HarnessMiMoCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool")),
-	cap(domain.HarnessKilocode, GroupPlugin, hookNotYet("the plugin does not use the tool events"), transcriptNotYet("global SQLite is read for sessions, no tool extractor")),
+	cap(domain.HarnessMiMoCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool; its tool.execute hooks could forward the name, call id, a command and a result size, but no MiMo Code payload was available to write or verify that against")),
+	cap(domain.HarnessKilocode, GroupPlugin, transcriptNotYet(reasonAdapterReady+": reads the tool parts of Kilo Code's global SQLite, which keeps OpenCode's part schema; the usage reader would also need a cursor on the part's update time"), hookNotYet("the plugin does not use the tool events")),
 	capChat(domain.HarnessOMP, GroupPlugin, hookNotYet("the extension forwards tool approvals only"), transcriptNotYet(reasonAdapterReady+": the pi-family reader is wired but only pi's own sessions were available")),
 	piCapabilities(),
 	cap(domain.HarnessPrimeAgent, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet(reasonAdapterReady+": the pi-family reader is wired but only pi's own sessions were available")),
-	cap(domain.HarnessMastraCode, GroupPlugin, hookNotYet("the hook script forwards lifecycle events only; tool events are unverified")),
-	cap(domain.HarnessTau, GroupPlugin, hookNotYet("the extension observes lifecycle only"), transcriptNotYet("history reader exists, no tool extractor")),
+	cap(domain.HarnessMastraCode, GroupPlugin, hookNotYet("the hook script forwards lifecycle events only; Mastra Code's own tool hooks could be added, but no payload from it was available to write or verify an adapter against")),
+	cap(domain.HarnessTau, GroupPlugin, hookNotYet("the extension observes lifecycle only; its tool events were not inspected and no Tau session was available to write or verify an adapter against"), transcriptNotYet("history reader exists, no tool extractor")),
 	capChat(domain.HarnessDroid, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNotYet("sessions/*.jsonl, no tool extractor")),
 	capChat(domain.HarnessQwen, GroupTranscript, hookNotYet("no tool hook installed; the agent is a Gemini fork whose hooks could be added"), transcriptNotYet("chat JSONL, no tool extractor")),
 	cap(domain.HarnessAider, GroupTranscript, hookNone("no hooks"), transcriptNotYet("text history only; tool use is limited to shell commands")),
@@ -196,9 +240,9 @@ func claudeCodeCapabilities() Capabilities {
 	return Capabilities{
 		Harness: domain.HarnessClaudeCode, Group: GroupClaudeShape, Status: SupportProvided,
 		Sources: []SourceSupport{
-			{Source: domain.ToolSourceHook, Status: SupportProvided},
+			{Source: domain.ToolSourceHook, Status: SupportProvided, Kinds: kindsClaudeHook},
 			{Source: domain.ToolSourceTranscript, Status: SupportNotYet, Reason: "the session transcript is read for usage, not for tool calls"},
-			chatProvided(reasonChatClaude),
+			chatProvided(kindsChatClaude, reasonChatClaude),
 		},
 		Fields: []FieldSupport{
 			hook(FieldID, ""),
@@ -226,8 +270,8 @@ func codexCapabilities() Capabilities {
 		Harness: domain.HarnessCodex, Group: GroupCodex, Status: SupportProvided,
 		Sources: []SourceSupport{
 			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "the hooks match spawn_agent only and drive the activity state; tool calls come from the rollout, which carries every tool with real times"},
-			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
-			chatProvided(reasonChatCodex),
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided, Kinds: kindsCodexRoll},
+			chatProvided(kindsChatCodex, reasonChatCodex),
 		},
 		Fields: []FieldSupport{
 			rollout(FieldID, "the item id Codex wrote; a repeated read of the rollout does not duplicate a call"),
@@ -255,8 +299,8 @@ func openCodeV2Capabilities() Capabilities {
 		Harness: domain.HarnessOpenCodeV2, Group: GroupPlugin, Status: SupportProvided,
 		Sources: []SourceSupport{
 			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "the plugin forwards the tool name and id only; the database carries every tool with real times"},
-			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
-			chatProvided(reasonChatACP),
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided, Kinds: kindsOpenCodeV2},
+			chatProvided(kindsChatACP, reasonChatACP),
 		},
 		Fields: []FieldSupport{
 			db(FieldID, "the call id OpenCode wrote; a repeated read of the same row does not duplicate a call"),
@@ -284,8 +328,8 @@ func piCapabilities() Capabilities {
 		Harness: domain.HarnessPi, Group: GroupPlugin, Status: SupportProvided,
 		Sources: []SourceSupport{
 			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "the extension installs no tool events; the session file carries every tool call with its id and times"},
-			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
-			chatProvided(reasonChatACP),
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided, Kinds: kindsPi},
+			chatProvided(kindsChatACP, reasonChatACP),
 		},
 		Fields: []FieldSupport{
 			file(FieldID, "the call id pi wrote, which its result names too; a repeated read of the file does not duplicate a call"),
@@ -313,8 +357,8 @@ func agyCapabilities() Capabilities {
 		Harness: domain.HarnessAgy, Group: GroupSingleEvent, Status: SupportProvided,
 		Sources: []SourceSupport{
 			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "only PostToolUse is installed and it has no start time; the conversation database carries every tool with real times"},
-			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
-			chatProvided(reasonChatACP),
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided, Kinds: kindsAgy},
+			chatProvided(kindsChatACP, reasonChatACP),
 		},
 		Fields: []FieldSupport{
 			db(FieldID, "the call id agy wrote; a repeated read of the same step does not duplicate a call. Two steps of one conversation can reuse an id, then the later one wins"),
@@ -370,7 +414,7 @@ func acpChatFields() []FieldSupport {
 func capChat(h domain.AgentHarness, group string, others ...src) Capabilities {
 	return Capabilities{
 		Harness: h, Group: group, Status: SupportProvided,
-		Sources: append(append([]src{}, others...), chatProvided()),
+		Sources: append(append([]src{}, others...), chatProvided(kindsChatACP)),
 		Fields:  acpChatFields(),
 	}
 }
@@ -383,7 +427,7 @@ func capUnrealChat(h domain.AgentHarness, group string, others ...src) Capabilit
 	}
 	return Capabilities{
 		Harness: h, Group: group, Status: SupportProvided,
-		Sources: append(append([]src{}, others...), chatProvided()),
+		Sources: append(append([]src{}, others...), chatProvided(kindsChatUnreal)),
 		Fields: []FieldSupport{
 			chatField(FieldID, "the id Delegient gave the activity"),
 			chatField(FieldKind, "command for its shell tool and other for every other tool; none is recorded as MCP"),

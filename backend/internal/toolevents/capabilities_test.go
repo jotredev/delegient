@@ -72,3 +72,44 @@ func TestClaudeCodeProvidesEveryField(t *testing.T) {
 	}
 	t.Fatal("claude-code not declared")
 }
+
+func TestKindsFollowTheDeclaredStatus(t *testing.T) {
+	valid := map[string]bool{}
+	for _, k := range allKinds {
+		valid[k] = true
+	}
+	registry := Default()
+	for _, c := range All() {
+		for _, s := range c.Sources {
+			if s.Status != SupportProvided && len(s.Kinds) != 0 {
+				t.Errorf("%s: %s source is %s but lists kinds %v", c.Harness, s.Source, s.Status, s.Kinds)
+			}
+			if s.Status == SupportProvided && len(s.Kinds) == 0 {
+				t.Errorf("%s: %s source is provided but lists no kind", c.Harness, s.Source)
+			}
+			for _, k := range s.Kinds {
+				if !valid[k] {
+					t.Errorf("%s: unknown kind %q", c.Harness, k)
+				}
+			}
+		}
+		kinds := c.Kinds()
+		if c.Status == SupportProvided && len(kinds) == 0 {
+			t.Errorf("%s is provided but lists no kind", c.Harness)
+		}
+		if c.Status != SupportProvided && len(kinds) != 0 {
+			t.Errorf("%s is %s but lists kinds %v", c.Harness, c.Status, kinds)
+		}
+		// An adapter that is registered but unverified lists no kind of its own
+		// terminal source.
+		if _, registered := registry.adapters[c.Harness]; registered {
+			if _, verified := registry.Lookup(c.Harness); !verified {
+				for _, s := range c.Sources {
+					if s.Source != domain.ToolSourceChat && len(s.Kinds) != 0 {
+						t.Errorf("%s: unverified adapter lists %s kinds %v", c.Harness, s.Source, s.Kinds)
+					}
+				}
+			}
+		}
+	}
+}

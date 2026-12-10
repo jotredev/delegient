@@ -75,8 +75,8 @@ var ChatHarnesses = []domain.AgentHarness{
 }
 
 // Default is the registry of the adapters that ship: Claude Code (hooks), Codex
-// (rollout), OpenCode 2 (session_message rows) and Antigravity (conversation
-// steps), plus the chat adapter of every harness with a chat driver. Every other
+// (rollout), OpenCode 2 (session_message rows), Antigravity (conversation
+// steps) and pi (session JSONL), plus the chat adapter of every harness with a chat driver. Every other
 // harness records nothing until its adapter is written against payloads captured
 // from the real harness.
 func Default() *Registry {
@@ -86,9 +86,15 @@ func Default() *Registry {
 	r.Register(OpenCode{For: domain.HarnessOpenCodeV2})
 	r.Register(Agy{})
 	r.Register(Pi{For: domain.HarnessPi})
-	// The pi-family harnesses below read the same records but have no real session
-	// to verify against, so their adapters are registered unverified: ready, and
-	// recording nothing.
+	// The adapters below are written and tested against invented fixtures that
+	// follow each harness's documented or partly observed format, but no real
+	// sample of the harness's own tool data was available. They are registered
+	// unverified: ready, and recording nothing until verified.
+	r.Register(Cursor{})
+	r.Register(Gemini{})
+	r.Register(Copilot{})
+	r.Register(OpenCodeV1{For: domain.HarnessOpenCode})
+	r.Register(OpenCodeV1{For: domain.HarnessKilocode})
 	r.Register(Pi{For: domain.HarnessOMP})
 	r.Register(Pi{For: domain.HarnessPrimeAgent})
 	for _, h := range ChatHarnesses {
