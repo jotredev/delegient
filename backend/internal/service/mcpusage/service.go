@@ -21,7 +21,11 @@ type Service struct{ Source Source }
 const chatCallLimit = 10000
 
 // MCPUsage returns the approximate use of every MCP server a session called.
-// A chat-mode session reports uses only: its activities carry no response size.
+// A chat-mode session is read through the chat adapter, so only calls the
+// protocol names as MCP count. Its response sizes are the driver's own (Claude's
+// ACP adapter and the Codex app-server measure them); a call without one counts
+// as a use but not as tokens. A chat session has no per-response usage here, so
+// the sizes are converted to tokens by size alone: an estimate, never measured.
 func (s *Service) MCPUsage(ctx context.Context, id domain.SessionID, mode domain.SessionMode) ([]domain.MCPServerUsage, error) {
 	if mode == domain.SessionModeChat {
 		chat, err := s.Source.ListChatToolCalls(ctx, id, domain.ToolCallMCP, time.Time{}, chatCallLimit)
@@ -30,7 +34,14 @@ func (s *Service) MCPUsage(ctx context.Context, id domain.SessionID, mode domain
 		}
 		calls := make([]domain.MCPCall, 0, len(chat))
 		for _, c := range chat {
-			calls = append(calls, domain.MCPCall{Kind: domain.ToolCallMCP, Server: c.MCPServer, StartedAt: c.StartedAt})
+			calls = append(calls, domain.MCPCall{
+				Kind: domain.ToolCallMCP, Server: c.MCPServer, Failed: c.Failed, StartedAt: c.StartedAt, EndedAt: c.EndedAt,
+				ResponseBytes: c.ResponseBytes, InSubagent: c.InSubagent,
+			})
+		}
+		// Estimate wants the calls oldest first; the chat list is newest first.
+		for i, j := 0, len(calls)-1; i < j; i, j = i+1, j-1 {
+			calls[i], calls[j] = calls[j], calls[i]
 		}
 		return Estimate(calls, nil), nil
 	}

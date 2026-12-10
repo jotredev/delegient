@@ -232,6 +232,27 @@ func TestServiceChatSessionReportsUsesOnly(t *testing.T) {
 	}
 }
 
+// A chat call the driver sized counts as tokens; one it did not size is a use
+// only, and a failed or subagent call is never sized.
+func TestServiceChatSessionSizesWhatTheDriverMeasured(t *testing.T) {
+	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	end := at.Add(time.Second)
+	n := int64(4000)
+	s := &Service{Source: fakeSource{chat: []domain.ToolCall{
+		{MCPServer: "github", StartedAt: at.Add(time.Minute), EndedAt: &end, ResponseBytes: &n},
+		{MCPServer: "github", StartedAt: at, EndedAt: &end},
+		{MCPServer: "github", StartedAt: at, EndedAt: &end, ResponseBytes: &n, Failed: true},
+	}}}
+	got, err := s.MCPUsage(context.Background(), "s1", domain.SessionModeChat)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("got %+v err %v", got, err)
+	}
+	u := got[0]
+	if u.Uses != 3 || u.SizedCalls != 1 || u.ResponseBytes != 4000 || u.InjectedTokens != domain.MCPResponseTokens(4000) || u.CostNanos != nil {
+		t.Fatalf("usage = %+v", u)
+	}
+}
+
 func TestServiceWithoutMCPCallsIsEmptyNotNil(t *testing.T) {
 	s := &Service{Source: fakeSource{calls: []domain.MCPCall{{Kind: domain.ToolCallCommand}}}}
 	got, err := s.MCPUsage(context.Background(), "s1", domain.SessionModeTUI)

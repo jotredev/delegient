@@ -178,3 +178,29 @@ func TestSessionEventsLimitBeforeAndErrors(t *testing.T) {
 		t.Fatalf("unwired = %d", status)
 	}
 }
+
+// A chat session's reads and edits come from its activities through the chat
+// adapter, not from the terminal tool-call table (which a chat session never
+// writes), and a read is a read whatever name the agent gave the tool.
+func TestSessionEventsChatSessionListsItsFileCalls(t *testing.T) {
+	log := &fakeActivityLog{mode: domain.SessionModeChat, known: true,
+		chatFiles: []domain.ToolCall{
+			{ID: "act-2", Kind: "edit", Name: "edit", FilePath: "src/a.go", StartedAt: evNow.Add(-2 * time.Minute)},
+			{ID: "act-1", Kind: "read", Name: "read", FilePath: "src/b.go", StartedAt: evNow.Add(-3 * time.Minute)},
+		}}
+	src := fakeEventSource{files: []domain.ToolCall{{ID: "9", Kind: "tool", Name: "Edit", FilePath: "wrong-source", StartedAt: evNow.Add(-1 * time.Minute)}}}
+	status, got := getEvents(t, eventsRouter(log, fakePromptLog{}, src), "")
+	if status != http.StatusOK {
+		t.Fatalf("status = %d", status)
+	}
+	var types, paths []string
+	for _, e := range got.Events {
+		types = append(types, e["type"].(string))
+		if p, ok := e["path"].(string); ok {
+			paths = append(paths, p)
+		}
+	}
+	if len(types) != 2 || types[0] != "file_edit" || types[1] != "file_read" || paths[0] != "src/a.go" || paths[1] != "src/b.go" {
+		t.Fatalf("types = %v paths = %v", types, paths)
+	}
+}
