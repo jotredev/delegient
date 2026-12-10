@@ -28,6 +28,7 @@ type SessionActivityLog interface {
 	SessionMode(ctx context.Context, id domain.SessionID) (mode domain.SessionMode, found bool, err error)
 	ListToolCalls(ctx context.Context, id domain.SessionID, kind string, before time.Time, limit int) ([]domain.ToolCall, error)
 	ListChatToolCalls(ctx context.Context, id domain.SessionID, kind string, before time.Time, limit int) ([]domain.ToolCall, error)
+	ListChatFileToolCalls(ctx context.Context, id domain.SessionID, before time.Time, limit int) ([]domain.ToolCall, error)
 	ListServerRuns(ctx context.Context, id domain.SessionID, limit int) ([]domain.ServerRun, error)
 }
 

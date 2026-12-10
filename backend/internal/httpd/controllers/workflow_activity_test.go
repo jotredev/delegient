@@ -19,6 +19,7 @@ type fakeActivityLog struct {
 	known     bool
 	tui       []domain.ToolCall
 	chat      []domain.ToolCall
+	chatFiles []domain.ToolCall
 	runs      []domain.ServerRun
 	lastKind  string
 	lastLimit int
@@ -35,6 +36,9 @@ func (f *fakeActivityLog) ListToolCalls(_ context.Context, _ domain.SessionID, k
 func (f *fakeActivityLog) ListChatToolCalls(_ context.Context, _ domain.SessionID, kind string, before time.Time, limit int) ([]domain.ToolCall, error) {
 	f.lastKind, f.lastLimit, f.lastBeore = kind, limit, before
 	return f.chat, nil
+}
+func (f *fakeActivityLog) ListChatFileToolCalls(context.Context, domain.SessionID, time.Time, int) ([]domain.ToolCall, error) {
+	return f.chatFiles, nil
 }
 func (f *fakeActivityLog) ListServerRuns(context.Context, domain.SessionID, int) ([]domain.ServerRun, error) {
 	return f.runs, nil
