@@ -28,6 +28,7 @@ export const workflowPanelKeys = {
 	mcpUsage: (sessionId: string) => ["workflow-panel", "mcp-usage", sessionId] as const,
 	events: (sessionId: string) => ["workflow-panel", "events", sessionId] as const,
 	time: (planId: string) => ["workflow-panel", "time", planId] as const,
+	nodeTime: (planId: string, nodeId: string) => ["workflow-panel", "time", planId, nodeId, "node"] as const,
 	prFiles: (sessionId: string, prNumber: number) => ["workflow-panel", "pr-files", sessionId, prNumber] as const,
 	fileDiff: (sessionId: string, selection: ChangesSelection, path: string) =>
 		["workflow-panel", "file-diff", sessionId, selection.kind === "commit" ? selection.sha : selection.kind, path] as const,
@@ -193,6 +194,23 @@ export async function fetchSessionEvents(sessionId: string): Promise<SessionEven
 	});
 	if (response.error) throw apiErrorException(response.error);
 	return response.data ?? { currentFile: null, events: [], serverNow: new Date().toISOString() };
+}
+
+export type WorkflowNodeTime = components["schemas"]["WorkflowNodeTime"];
+/** One node's segments and the daemon's own totals for it, as of `serverNow`. */
+export type NodeTime = { segments: WorkflowSegment[]; perNode: WorkflowNodeTime | null; serverNow: string };
+
+/** One node's time: its segments plus what the daemon summed from them (stopped time already left out). */
+export async function fetchWorkflowNodeTime(planId: string, nodeId: string): Promise<NodeTime> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoNodeTime(demo.scenario, nodeId, Date.now());
+	const response = await apiClient.GET("/api/v1/workflow-plans/{planId}/time", { params: { path: { planId } } });
+	if (response.error) throw apiErrorException(response.error);
+	return {
+		perNode: response.data?.perNode.find((entry) => entry.nodeId === nodeId) ?? null,
+		segments: (response.data?.segments ?? []).filter((segment) => segment.nodeId === nodeId),
+		serverNow: response.data?.serverNow ?? new Date().toISOString(),
+	};
 }
 
 /** The plan's time segments. */

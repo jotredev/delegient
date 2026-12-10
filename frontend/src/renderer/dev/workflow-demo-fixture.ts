@@ -9,6 +9,7 @@
  * or launch the dev app already on one with `VITE_WORKFLOW_DEMO=midflight` (localStorage wins).
  */
 import type { components } from "../../api/schema";
+import { demoNodeMetrics } from "./workflow-demo-panels";
 
 type Schemas = components["schemas"];
 export type WorkflowPlan = Schemas["WorkflowPlan"];
@@ -149,6 +150,8 @@ function demoBrief(number: number): Brief | undefined {
 
 function buildNodes(specs: Spec[], now: number): Node[] {
 	const stateOf = new Map(specs.map((s) => [s.number, s.state]));
+	// A plan nobody has started yet has no time or usage to show.
+	const started = specs.some((spec) => spec.state !== "queued" && spec.state !== "waiting_deps");
 	return specs.map((spec, position) => {
 		const reviewer: Reviewer | null = spec.reviewer
 			? {
@@ -162,6 +165,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 		const hasPr = spec.pr !== undefined;
 		const git = spec.state === "waiting_deps" || spec.state === "queued" ? undefined : demoGit(spec.number, now);
 		const brief = demoBrief(spec.number);
+		const metrics = started ? demoNodeMetrics(spec.number, spec.state, now) : null;
 		return {
 			...(git ? { git } : {}),
 			...(brief ? { brief } : {}),
@@ -174,7 +178,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 			})),
 			dependsOn: (spec.dependsOn ?? []).map(nodeId),
 			effort: "medium",
-			estimateSeconds: null,
+			estimateSeconds: metrics?.estimateSeconds ?? null,
 			id: nodeId(spec.number),
 			kind: spec.kind ?? "worker",
 			model: "",
@@ -195,8 +199,8 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 			state: spec.state,
 			stateSince: new Date(now - 8 * 60_000).toISOString(),
 			subIssue: { number: spec.number, title: spec.title, url: `https://github.com/acme/app/issues/${spec.number}` },
-			timing: { elapsedSeconds: 480, overrun: false, reworkSeconds: 0, waitSeconds: 0, workSeconds: 480 },
-			usage,
+			timing: metrics?.timing ?? { elapsedSeconds: 480, overrun: false, reworkSeconds: 0, waitSeconds: 0, workSeconds: 480 },
+			usage: metrics?.usage ?? usage,
 			workerSessionId: spec.state === "waiting_deps" || spec.state === "queued" ? null : `worker-${spec.number}`,
 		};
 	});

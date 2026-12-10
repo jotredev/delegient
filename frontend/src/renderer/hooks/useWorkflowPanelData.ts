@@ -18,6 +18,7 @@ import {
 	fetchWorkerFileDiff,
 	fetchWorkerPrFiles,
 	fetchWorkerPrs,
+	fetchWorkflowNodeTime,
 	fetchWorkflowSegments,
 	workflowPanelKeys,
 	type ToolCallKind,
@@ -132,6 +133,20 @@ export function useWorkerEvents(sessionId: string | null, enabled: boolean, refe
 /** The time segments of one node of the plan. */
 export function useWorkerSegments(planId: string | undefined, nodeId: string, enabled: boolean) {
 	return useQuery({ queryKey: [...workflowPanelKeys.time(planId ?? ""), nodeId], queryFn: () => fetchWorkflowSegments(planId as string, nodeId), enabled: enabled && !!planId, ...lazy });
+}
+
+/** How often a running node's totals are read again, so the base of its live clocks never drifts far from the daemon's. */
+const NODE_TIME_REFRESH_MS = 15_000;
+
+/** One node's segments and the daemon's totals for it. Refetches while a segment is open. */
+export function useWorkerTime(planId: string | undefined, nodeId: string, enabled: boolean) {
+	return useQuery({
+		queryKey: workflowPanelKeys.nodeTime(planId ?? "", nodeId),
+		queryFn: () => fetchWorkflowNodeTime(planId as string, nodeId),
+		enabled: enabled && !!planId,
+		refetchInterval: (query) => (query.state.data?.segments.some((segment) => segment.endedAt === null) ? NODE_TIME_REFRESH_MS : false),
+		...lazy,
+	});
 }
 
 /** What every agent reports about its tools. One app-wide read: it never changes while the daemon runs, and a failure leaves the panels as they were. */

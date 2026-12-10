@@ -19,7 +19,7 @@ vi.mock("./is-dev", () => ({
 	},
 }));
 
-import { fetchDeliveredPrompts, fetchFirstRequest, fetchSessionEvents, fetchSessionServers, fetchSessionSkills, fetchToolCalls, fetchWorkerChanges, fetchWorkerPrFiles, fetchWorkerPrs, fetchWorkflowSegments } from "./workflow-panel-queries";
+import { fetchDeliveredPrompts, fetchFirstRequest, fetchSessionEvents, fetchSessionServers, fetchSessionSkills, fetchToolCalls, fetchWorkerChanges, fetchWorkerPrFiles, fetchWorkerPrs, fetchWorkflowNodeTime, fetchWorkflowSegments } from "./workflow-panel-queries";
 
 beforeEach(() => {
 	getMock.mockReset();
@@ -118,6 +118,14 @@ describe("fetchWorkerPrFiles", () => {
 		await expect(fetchWorkerPrFiles("w", 1, "u")).rejects.toBeTruthy();
 	});
 
+	it("reads one node's segments with the daemon's own totals for it", async () => {
+		const perNode = { elapsedSeconds: 60, nodeId: "node-43", reworkSeconds: 0, waitSeconds: 0, workSeconds: 60 };
+		getMock.mockResolvedValue({ data: { perNode: [{ ...perNode, nodeId: "node-41" }, perNode], segments: [{ id: 1, nodeId: "node-41" }, { id: 2, nodeId: "node-43" }], serverNow: "2026-12-10T10:00:00Z" } });
+		await expect(fetchWorkflowNodeTime("plan-1", "node-43")).resolves.toEqual({ perNode, segments: [{ id: 2, nodeId: "node-43" }], serverNow: "2026-12-10T10:00:00Z" });
+		getMock.mockResolvedValue({ data: { perNode: [], segments: [], serverNow: "t" } });
+		expect((await fetchWorkflowNodeTime("plan-1", "node-9")).perNode).toBeNull();
+	});
+
 	it("uses the demo fixture in dev and never calls the daemon", async () => {
 		isDev.value = true;
 		localStorage.setItem("delegient.dev.workflowDemo", "midflight");
@@ -169,6 +177,9 @@ describe("the Instrucciones, Actividad and Historial reads", () => {
 		expect((await fetchSessionSkills("worker-42")).length).toBeGreaterThan(0);
 		expect((await fetchSessionEvents("worker-42")).currentFile?.path).toContain("SignIn.tsx");
 		expect((await fetchWorkflowSegments("p", "node-42")).some((segment) => segment.state === "stopped")).toBe(true);
+		const time = await fetchWorkflowNodeTime("p", "node-42");
+		expect(time.perNode?.workSeconds).toBe((25 + 20) * 60);
+		expect(time.segments.some((segment) => segment.state === "stopped")).toBe(true);
 		expect(getMock).not.toHaveBeenCalled();
 	});
 });

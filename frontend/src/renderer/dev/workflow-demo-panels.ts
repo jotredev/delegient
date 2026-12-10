@@ -8,6 +8,7 @@
  */
 import type { components } from "../../api/schema";
 import type { WorkspaceFilesResponse, WorkspaceFileSummary, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
+import { segmentClass } from "../lib/workflow-time-model";
 import type { WorkflowDemoScenario } from "./workflow-demo-fixture";
 
 type Schemas = components["schemas"];
@@ -562,6 +563,68 @@ export function demoSegments(scenario: WorkflowDemoScenario, nodeId: string, now
 		subjectId: `worker-${number}`,
 		subjectKind: "worker" as const,
 	}));
+}
+
+/** What the daemon sums from a node's segments: stopped and final states count for nothing, open segments run to `now`. */
+function sumSegments(segments: readonly Schemas["WorkflowSegment"][], now: number): Schemas["WorkflowNodeTime"] & { nodeId: string } {
+	const total = { elapsedSeconds: 0, nodeId: segments[0]?.nodeId ?? "", reworkSeconds: 0, waitSeconds: 0, workSeconds: 0 };
+	for (const segment of segments) {
+		const seconds = Math.max(0, Math.floor(((segment.endedAt ? Date.parse(segment.endedAt) : now) - Date.parse(segment.startedAt)) / 1000));
+		const kind = segmentClass(segment.state);
+		if (kind === "work") {
+			total.workSeconds += seconds;
+			total.elapsedSeconds += seconds;
+			if (segment.state === "fixing") total.reworkSeconds += seconds;
+		} else if (kind === "wait") {
+			total.waitSeconds += seconds;
+			total.elapsedSeconds += seconds;
+		}
+	}
+	return total;
+}
+
+/** One node's segments with the totals the daemon would report for them. */
+export function demoNodeTime(scenario: WorkflowDemoScenario, nodeId: string, now: number): { segments: Schemas["WorkflowSegment"][]; perNode: Schemas["WorkflowNodeTime"] | null; serverNow: string } {
+	const segments = demoSegments(scenario, nodeId, now);
+	return { perNode: segments.length > 0 ? { ...sumSegments(segments, now), nodeId } : null, segments, serverNow: new Date(now).toISOString() };
+}
+
+type NodeMetrics = { timing: Schemas["WorkflowTiming"]; estimateSeconds: number | null; usage: Schemas["WorkflowUsageResponse"] };
+
+const DEMO_ESTIMATE_MINUTES: Record<number, number> = { 41: 45, 42: 50, 43: 45, 44: 30 };
+const NO_USAGE: Schemas["WorkflowUsageResponse"] = { available: false, cacheHitRatio: 0, cacheReadTokens: 0, cacheWriteTokens: 0, costKind: "none", costNanos: 0, outputTokens: 0, uncachedInputTokens: 0 };
+const usageOf = (uncached: number, cacheRead: number, cacheWrite: number, output: number, dollars: number, costKind: "reported" | "calculated"): Schemas["WorkflowUsageResponse"] => ({
+	available: true,
+	cacheHitRatio: cacheRead / (uncached + cacheRead + cacheWrite),
+	cacheReadTokens: cacheRead,
+	cacheWriteTokens: cacheWrite,
+	costKind,
+	costNanos: Math.round(dollars * 1e9),
+	outputTokens: output,
+	uncachedInputTokens: uncached,
+});
+const DEMO_USAGE: Record<number, Schemas["WorkflowUsageResponse"]> = {
+	41: usageOf(96_300, 640_000, 51_200, 22_800, 1.92, "reported"),
+	42: usageOf(120_500, 820_000, 60_300, 31_100, 2.41, "calculated"),
+	43: usageOf(182_400, 1_310_000, 96_500, 41_200, 3.84, "reported"),
+};
+
+/**
+ * The time and usage a demo worker's plan node carries, so the plan fixture and the Tiempo/Consumo tabs agree.
+ * #42 has a «Detenido» gap, #43 runs well past its estimate, #44 has not started. Null for a number the demo does not model.
+ */
+export function demoNodeMetrics(number: number, state: string, now: number): NodeMetrics | null {
+	const specs = ACTIVITY[number]?.segments;
+	if (!specs || (state === "waiting_deps" && number !== 44)) return null;
+	const finished = state === "integrated";
+	const segments = demoSegments(finished ? "done" : "midflight", `node-${number}`, now);
+	const sum = sumSegments(segments, now);
+	const estimate = DEMO_ESTIMATE_MINUTES[number] ?? null;
+	return {
+		estimateSeconds: estimate === null ? null : estimate * 60,
+		timing: { elapsedSeconds: sum.elapsedSeconds, overrun: estimate !== null && sum.workSeconds > estimate * 60 * 2, reworkSeconds: sum.reworkSeconds, waitSeconds: sum.waitSeconds, workSeconds: sum.workSeconds },
+		usage: DEMO_USAGE[number] ?? NO_USAGE,
+	};
 }
 
 type ToolCapabilities = Schemas["AgentToolCapabilities"];

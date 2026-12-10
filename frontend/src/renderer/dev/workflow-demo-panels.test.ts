@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoChanges, demoDeliveredPrompts, demoEvents, demoFileDiff, demoFirstRequest, demoPrFiles, demoSegments, demoServers, demoToolCalls, demoWorkerPrs, demoWorkspaceGone } from "./workflow-demo-panels";
+import { demoNodeMetrics, demoNodeTime, demoChanges, demoDeliveredPrompts, demoEvents, demoFileDiff, demoFirstRequest, demoPrFiles, demoSegments, demoServers, demoToolCalls, demoWorkerPrs, demoWorkspaceGone } from "./workflow-demo-panels";
 import { workflowDemoPlan } from "./workflow-demo-fixture";
 
 describe("workflow demo panels fixture", () => {
@@ -97,5 +97,25 @@ describe("workflow demo panels fixture", () => {
 		expect(new Set(segments.map((s) => s.id)).size).toBe(segments.length);
 		expect(demoSegments("done", "node-42", now).every((s) => s.endedAt !== null)).toBe(true);
 		expect(demoSegments("created", "node-42", now)).toEqual([]);
+	});
+
+	it("gives the demo workers realistic time and usage: a stopped gap on #42, an overrun on #43, nothing yet on #44", () => {
+		const now = Date.now();
+		const forty2 = demoNodeTime("midflight", "node-42", now);
+		expect(forty2.segments.map((segment) => segment.state)).toEqual(["queued", "working", "stopped", "working"]);
+		expect(forty2.perNode?.workSeconds).toBe(45 * 60);
+		const plan = workflowDemoPlan("midflight", "s");
+		const node = (n: number) => plan.nodes.find((candidate) => candidate.subIssue.number === n) as (typeof plan.nodes)[number];
+		expect(node(43).timing.overrun).toBe(true);
+		expect(node(43).timing.reworkSeconds).toBeGreaterThan(0);
+		expect(node(43).usage).toMatchObject({ available: true, costKind: "reported" });
+		expect(node(42).usage.costKind).toBe("calculated");
+		expect(node(44).usage.available).toBe(false);
+		expect(node(44).estimateSeconds).toBe(30 * 60);
+		expect(demoNodeMetrics(99, "working", now)).toBeNull();
+	});
+
+	it("shows no time or usage before a plan has started", () => {
+		for (const node of workflowDemoPlan("created", "s").nodes) expect(node.usage.available).toBe(false);
 	});
 });
