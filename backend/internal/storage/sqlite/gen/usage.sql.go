@@ -1063,6 +1063,81 @@ func (q *Queries) ListLegacyUsageSourceIDs(ctx context.Context) ([]int64, error)
 	return items, nil
 }
 
+const listSessionMainUsageEvents = `-- name: ListSessionMainUsageEvents :many
+SELECT
+    mue.created_at AS created_at,
+    mue.uncached_input_tokens AS uncached_input_tokens,
+    mue.cached_input_tokens AS cache_read_tokens,
+    mue.output_tokens AS output_tokens,
+    CAST(MAX(0, COALESCE(CASE WHEN json_valid(mue.provider_usage_json) THEN
+        CASE mue.provider_id
+            WHEN 'anthropic' THEN COALESCE(
+                json_extract(mue.provider_usage_json, '$.cache_creation_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+            ELSE COALESCE(
+                json_extract(mue.provider_usage_json, '$.last_token_usage.cache_write_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+        END
+    END, 0)) AS INTEGER) AS cache_write_tokens,
+    mue.input_cost_nanos AS input_cost_nanos,
+    mue.cached_input_cost_nanos AS cached_input_cost_nanos,
+    CAST(mue.usage_measurement_kind = 'native_reported' AS INTEGER) AS reported
+FROM model_usage_events mue
+JOIN usage_bindings ub ON ub.id = mue.binding_id
+JOIN usage_sources us ON us.id = mue.usage_source_id
+WHERE ub.session_id = ?1
+  AND us.subagent_id = ''
+  AND mue.created_at IS NOT NULL
+ORDER BY mue.created_at, mue.id
+`
+
+type ListSessionMainUsageEventsRow struct {
+	CreatedAt            sql.NullTime
+	UncachedInputTokens  sql.NullInt64
+	CacheReadTokens      sql.NullInt64
+	OutputTokens         sql.NullInt64
+	CacheWriteTokens     int64
+	InputCostNanos       sql.NullInt64
+	CachedInputCostNanos sql.NullInt64
+	Reported             int64
+}
+
+// A session's model responses from the main agent only (a subagent has its own
+// context), oldest first, for the per-MCP token estimate. A token count the
+// source did not give comes back NULL; a missing cache-write count is read as 0
+// the way SumSessionUsageTotals does.
+func (q *Queries) ListSessionMainUsageEvents(ctx context.Context, sessionID domain.SessionID) ([]ListSessionMainUsageEventsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSessionMainUsageEvents, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSessionMainUsageEventsRow{}
+	for rows.Next() {
+		var i ListSessionMainUsageEventsRow
+		if err := rows.Scan(
+			&i.CreatedAt,
+			&i.UncachedInputTokens,
+			&i.CacheReadTokens,
+			&i.OutputTokens,
+			&i.CacheWriteTokens,
+			&i.InputCostNanos,
+			&i.CachedInputCostNanos,
+			&i.Reported,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUntimedUsageSourceIDs = `-- name: ListUntimedUsageSourceIDs :many
 SELECT DISTINCT usage_source_id
 FROM model_usage_events
