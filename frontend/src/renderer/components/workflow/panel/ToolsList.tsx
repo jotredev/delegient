@@ -56,7 +56,7 @@ export function ToolsList({ groups, servers }: { groups: ToolGroups; servers: re
 				) : (
 					<div className="flex flex-col gap-2">
 						{groups.skills.map((skill) => (
-							<Tool aside={formatClockTime(skill.firstAt)} data-testid="skill-row" key={skill.name} name={skill.name} tag={<Tag kind="skill">Skill</Tag>} />
+							<Tool data-testid="skill-row" key={skill.name} name={skill.name} tag={<Tag kind="skill">Skill</Tag>} />
 						))}
 					</div>
 				)}

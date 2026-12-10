@@ -85,6 +85,7 @@ describe("WorkerActivityTab", () => {
 		expect(skillRows).toHaveLength(1);
 		expect(skillRows[0]).toHaveTextContent("superpowers:test-driven-development");
 		expect(skillRows[0]).not.toHaveTextContent("Use when implementing any feature or bugfix");
+		expect(skillRows[0]).not.toHaveTextContent(/\d{2}:\d{2}/);
 		const mcp = screen.getByTestId("mcp-row");
 		expect(mcp).toHaveTextContent("context7");
 		expect(mcp).toHaveTextContent("3 uses");
