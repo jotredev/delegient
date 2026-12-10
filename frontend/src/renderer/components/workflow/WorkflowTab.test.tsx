@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
+import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../dev/workflow-demo-fixture";
@@ -124,12 +124,12 @@ describe("WorkflowTab selection", () => {
 		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "480px" });
 	});
 
-	it("the close button closes the panel", () => {
+	it("the close button closes the panel after its exit", async () => {
 		withPlan();
 		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
 		fireEvent.click(screen.getByRole("button", { name: "card" }));
 		fireEvent.click(screen.getByRole("button", { name: "Close details" }));
-		expect(screen.queryByTestId("workflow-detail-panel")).toBeNull();
+		await waitFor(() => expect(screen.queryByTestId("workflow-detail-panel")).toBeNull());
 	});
 
 	it("Escape closes the panel and restores focus to the card", async () => {
@@ -138,7 +138,7 @@ describe("WorkflowTab selection", () => {
 		const card = screen.getByRole("button", { name: "card" });
 		fireEvent.click(card);
 		fireEvent.keyDown(screen.getByRole("button", { name: "Close details" }), { key: "Escape" });
-		expect(screen.queryByTestId("workflow-detail-panel")).toBeNull();
+		await waitFor(() => expect(screen.queryByTestId("workflow-detail-panel")).toBeNull());
 		await act(async () => {
 			await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
 		});

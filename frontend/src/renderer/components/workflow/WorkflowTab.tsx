@@ -6,6 +6,7 @@ import type { WorkspaceSession } from "../../types/workspace";
 import { Button } from "../ui/button";
 import { WorkflowDetailPanel, useSelectedNodeTitle } from "./WorkflowDetailPanel";
 import { WorkflowMap, type WorkflowSelection } from "./WorkflowMap";
+import { PanelSlot } from "./panel/PanelSlot";
 import { panelSize } from "./panel/panel-size";
 import type { PanelWidth } from "./panel/PanelFrame";
 
@@ -110,8 +111,8 @@ export function WorkflowTab({ session, onGoToChat }: {
 			<div className="min-h-0 min-w-0">
 				<WorkflowMap agentDefaults={agentDefaults} onGoToChat={onGoToChat} orchestratorAgent={session.provider} onSelect={setSelection} plan={plan} selection={panelOpen ? selection : null} />
 			</div>
-			{panelOpen && selection ? (
-				<div className="min-h-0 min-w-0" data-testid="workflow-panel-slot" style={size}>
+			<PanelSlot layout={beside ? "beside" : "below"} nodeId={selection?.nodeId ?? ""} open={panelOpen} size={size}>
+				{selection ? (
 					<WorkflowDetailPanel
 						layout={beside ? "beside" : "below"}
 						onClose={close}
@@ -120,8 +121,8 @@ export function WorkflowTab({ session, onGoToChat }: {
 						plan={plan}
 						selection={selection}
 					/>
-				</div>
-			) : null}
+				) : null}
+			</PanelSlot>
 		</div>
 	);
 }
