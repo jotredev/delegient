@@ -80,11 +80,11 @@ describe("WorkerInstructionsTab sections", () => {
 		const exact = screen.getByTestId("exact-text");
 		expect(within(exact).getByText("Delegient rules")).toBeInTheDocument();
 		expect(within(exact).getByText("Task")).toBeInTheDocument();
-		expect(exact).toHaveTextContent("Nunca escribas un secreto en disco en texto plano.");
+		expect(exact).toHaveTextContent("Never write a secret to disk in plain text.");
 		const [copyRules, copyTask] = within(exact).getAllByRole("button", { name: "Copy the text" });
 		await user.click(copyRules as HTMLElement);
 		const rules = await navigator.clipboard.readText();
-		expect(rules).toContain("Nunca escribas un secreto en disco en texto plano.");
+		expect(rules).toContain("Never write a secret to disk in plain text.");
 		expect(rules).not.toContain("Implementa el sub-issue #43");
 		await user.click(copyTask as HTMLElement);
 		const copied = await navigator.clipboard.readText();

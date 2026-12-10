@@ -308,8 +308,9 @@ type EventSpec = Omit<SessionEvent, "at" | "id"> & { minutesAgo: number; id: str
 type SegmentSpec = { state: string; fromMinutesAgo: number; toMinutesAgo: number | null };
 type Activity = { calls: CallSpec[]; files: FileSpec2[]; prompts: PromptSpec[]; servers: ServerSpec[]; events: EventSpec[]; segments: SegmentSpec[] };
 
+// Delegient sends its standing rules in English whatever the app language; only the task is in the person's language.
 const SYSTEM_RULES =
-	"Eres un worker de Delegient. Trabaja solo en tu sub-issue y abre un único pull request contra la rama del issue, nunca contra main.\n\nReglas del proyecto (AGENTS.md):\n- Todo cambio lleva sus tests.\n- Sin atribución a IA en commits ni en el pull request.\n- Nunca escribas un secreto en disco en texto plano.\n\nAjustes: razonamiento medio. Repositorio: acme/app, rama por defecto main.";
+	"You are a worker of Delegient. Work only on your sub-issue and open one pull request against the issue branch, never against main.\n\nProject rules (AGENTS.md):\n- Every change comes with tests.\n- No AI attribution in commits or in the pull request.\n- Never write a secret to disk in plain text.\n\nSettings: reasoning medium. Repository: acme/app, default branch main.";
 
 const TASKS: Record<number, string> = {
 	41: "Implementa el sub-issue #41 «Endpoints OAuth en el daemon» sobre la rama feat/40-login-social.\n\nAlcance: solo backend. La pantalla de inicio de sesión es de #42; no la toques.\n\nCriterios: los dos proveedores devuelven un usuario válido y los errores de OAuth tienen un mensaje claro. Incluye tests.\n\nEntrega: abre el PR contra feat/40-login-social, no contra main, y no integres nada.",
