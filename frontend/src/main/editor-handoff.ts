@@ -207,6 +207,13 @@ async function artifactFilePath(
 	return realFile;
 }
 
+// Batch shims and terminal editors go through cmd.exe, which expands percent variables even in quotes.
+function assertSafeForLauncher(platform: Platform, api: typeof path.posix, command: string, target: string): void {
+	if (platform === "win32" && /[%!"]/.test(target) && (/\.(?:cmd|bat)$/i.test(command) || api.basename(command).toLowerCase() === "cmd.exe")) {
+		throw new Error("That path cannot be passed safely to this editor launcher.");
+	}
+}
+
 function executableNames(command: string, platform: Platform, env: NodeJS.ProcessEnv): string[] {
 	if (platform !== "win32" || pathAPI(platform).extname(command)) return [command];
 	const extensions = (env.PATHEXT || ".COM;.EXE;.BAT;.CMD").split(";").filter(Boolean);
@@ -601,9 +608,7 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 			if (!editor) throw new Error("That editor is not installed. Choose another option.");
 			// Batch shims and terminal editors use cmd.exe, which expands percent variables even in quotes.
 			const command = editor.command.command;
-			if (deps.platform === "win32" && /[%!"]/.test(realTarget) && (/\.(?:cmd|bat)$/i.test(command) || api.basename(command).toLowerCase() === "cmd.exe")) {
-				throw new Error("That path cannot be passed safely to this editor launcher.");
-			}
+			assertSafeForLauncher(deps.platform, api, command, realTarget);
 			const cwd = isDirectory(realTarget) ? realTarget : api.dirname(realTarget);
 			await deps.launch(editor.command.command, (editor.command.argsForFile ?? editor.command.argsForWorkspace)(realTarget), cwd);
 		},
@@ -690,9 +695,7 @@ export function createEditorHandoff(deps: EditorHandoffDeps): EditorHandoff {
 				} else {
 					// Batch shims go through cmd.exe, which expands percent variables even in quotes.
 					const command = resolved?.command ?? "";
-					if (deps.platform === "win32" && /[%!"]/.test(filePath) && (/\.(?:cmd|bat)$/i.test(command) || api.basename(command).toLowerCase() === "cmd.exe")) {
-						throw new Error("That path cannot be passed safely to this editor launcher.");
-					}
+					assertSafeForLauncher(deps.platform, api, command, filePath);
 					const args = resolved?.argsForFileAt?.(workspacePath, filePath, line) ?? resolved?.argsForFile?.(filePath);
 					await openTarget(target, resolved, workspacePath, undefined, args);
 				}
