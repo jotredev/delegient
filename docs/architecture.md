@@ -969,6 +969,39 @@ deleting a session never deletes the node), `workflow_node_deps`, and
   head+tail output excerpt only); chat sessions read the same shape from
   `conversation_activities`. `session_server_runs` keeps the history of the
   preview servers the daemon started.
+- **Panel data** (#44). Everything here is optional and additive; unknown means
+  absent or empty, never guessed text.
+  - `workflow_node_briefs` keeps what the orchestrator reported per sub-issue
+    (body, criteria with the result it recorded, planned files); `PUT
+    /workflow-plans` nodes accept an optional `brief`, omitting it keeps the
+    stored one.
+  - `session_delivered_prompts` logs the standing instructions Delegient
+    composed, the task prompt and later corrections, with their origin
+    (`delegient`, `orchestrator`, `reviewer`, `person`, `automation`, or empty when
+    unknown); `GET /sessions/{id}/delivered-prompts`. Spawn records the first two;
+    `Manager.send` records corrections, taking the origin from the send's
+    authorship facts or a `ports.WithMessageOrigin` context value (the review
+    notice sets `reviewer`, daemon-internal nudges set `delegient`).
+    No redactor exists for prompts (the only one is the private `triage`
+    redactor for diagnostics): environment values are never part of a prompt, and
+    prompt text is stored as delivered.
+  - Review rounds add reviewer harness and model, trigger source, the GitHub
+    review id and the ids of the review threads that review posted. Reviewer
+    tokens are not recorded (usage rows reference sessions), so `reviewer.usage`
+    is an explicit unavailable marker.
+  - Worker `git` facts come from the branch state the daemon already observes
+    plus the last "update by push" entry in the remote-tracking reflog;
+    `issue.sync` reads the issue branch against the default branch (commits
+    behind and the last merge of the default branch into it) with read-only git
+    in the orchestrator workspace; the final PR adds opened-at, checks and change
+    size from the stored PR.
+  - `session_tool_calls.file_path` records file reads and edits (`kind` `tool`,
+    path only, relative to the workspace when inside it, never content).
+    `GET /sessions/{id}/events` merges tool calls, file events, delivered prompts,
+    review rounds and PR state/CI changes newest first and names the file being
+    edited when an edit started in the last 10 minutes and has not ended.
+    A command's `category` is a fixed vocabulary derived from its program and
+    subcommand.
 
 ---
 

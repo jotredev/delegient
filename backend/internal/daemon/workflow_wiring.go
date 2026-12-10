@@ -40,6 +40,17 @@ func (w workflowFacts) GetSession(ctx context.Context, id domain.SessionID) (dom
 	return sess, true, nil
 }
 
+// projectConfigs serves a project's configuration to the workflow read model.
+type projectConfigs struct{ store *sqlite.Store }
+
+func (p projectConfigs) ProjectConfig(ctx context.Context, id domain.ProjectID) (domain.ProjectConfig, bool, error) {
+	rec, ok, err := p.store.GetProject(ctx, string(id))
+	if err != nil || !ok {
+		return domain.ProjectConfig{}, false, err
+	}
+	return rec.Config, true, nil
+}
+
 // serverRunRecorder keeps the preview servers' history in SQLite.
 type serverRunRecorder struct{ store *sqlite.Store }
 
@@ -87,6 +98,8 @@ func startWorkflow(ctx context.Context, store *sqlite.Store, sessions sessionRea
 		Store:      store,
 		Facts:      facts,
 		Usage:      store,
+		Projects:   projectConfigs{store: store},
+		Git:        &workflowsvc.ExecGit{},
 		Reconciler: tracker,
 	})
 	if err := tracker.Reconcile(ctx); err != nil {

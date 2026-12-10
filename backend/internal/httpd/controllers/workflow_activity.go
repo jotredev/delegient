@@ -33,12 +33,22 @@ type SessionActivityLog interface {
 
 // SessionActivityController serves GET /sessions/{sessionId}/tool-calls and
 // /servers.
-type SessionActivityController struct{ Log SessionActivityLog }
+type SessionActivityController struct {
+	Log SessionActivityLog
+	// Prompts serves GET /sessions/{sessionId}/delivered-prompts; nil refuses it.
+	Prompts DeliveredPromptLog
+	// Events serves GET /sessions/{sessionId}/events; nil refuses it.
+	Events SessionEventSource
+	// Now is the clock; nil uses the system clock.
+	Now func() time.Time
+}
 
 // Register mounts the routes on r.
 func (c *SessionActivityController) Register(r chi.Router) {
 	r.Get("/sessions/{sessionId}/tool-calls", c.toolCalls)
 	r.Get("/sessions/{sessionId}/servers", c.servers)
+	r.Get("/sessions/{sessionId}/delivered-prompts", c.deliveredPrompts)
+	r.Get("/sessions/{sessionId}/events", c.events)
 }
 
 const (
@@ -110,6 +120,9 @@ func toolCallResponse(c domain.ToolCall) ToolCallResponse {
 		Output: c.OutputExcerpt, OutputTruncated: strings.Contains(c.OutputExcerpt, "[output truncated]"),
 		ExitCode: c.ExitCode, Failed: c.Failed, StartedAt: c.StartedAt, EndedAt: c.EndedAt,
 	}
+	if c.Kind == domain.ToolCallCommand {
+		resp.Category = domain.ClassifyCommand(c.Command)
+	}
 	if c.EndedAt != nil {
 		d := c.EndedAt.Sub(c.StartedAt).Milliseconds()
 		if d < 0 {
@@ -156,6 +169,10 @@ func recordToolCall(ctx context.Context, rec ToolCallRecorder, session domain.Se
 	}
 	switch f.Kind {
 	case domain.ToolCallCommand, domain.ToolCallSkill, domain.ToolCallMCP:
+	case domain.ToolCallTool:
+		if strings.TrimSpace(f.FilePath) == "" {
+			return
+		}
 	default:
 		return
 	}
@@ -173,6 +190,9 @@ func recordToolCall(ctx context.Context, rec ToolCallRecorder, session domain.Se
 	call := domain.ToolCall{
 		SessionID: session, ToolUseID: toolUseID, Kind: f.Kind, Name: clean(f.Name, 256), MCPServer: clean(f.MCPServer, 256),
 		Summary: clean(f.Summary, 512), Failed: f.Failed, ExitCode: f.ExitCode, StartedAt: at,
+	}
+	if f.Kind == domain.ToolCallTool {
+		call.FilePath = clean(f.FilePath, 4096)
 	}
 	if f.Kind == domain.ToolCallCommand {
 		call.Command = domain.CapToolCallCommand(strings.ToValidUTF8(f.Command, ""))

@@ -43,6 +43,13 @@ func (k WorkflowNodeKind) Valid() bool {
 	return k == WorkflowNodeWorker || k == WorkflowNodeSync || k == WorkflowNodeE2E
 }
 
+// RunsWorker reports whether a node of this kind is done by a worker session
+// with a sub-PR and a reviewer. Worker and end-to-end test nodes are; the sync
+// node is not.
+func (k WorkflowNodeKind) RunsWorker() bool {
+	return k == WorkflowNodeWorker || k == WorkflowNodeE2E
+}
+
 // WorkflowPlanStatus is the orchestrator-declared stage of a plan.
 type WorkflowPlanStatus string
 
@@ -102,6 +109,9 @@ type WorkflowNode struct {
 	Fingerprint string
 	// DependsOn lists the node IDs this node waits for, ordered by position.
 	DependsOn []WorkflowNodeID
+	// Brief is what the orchestrator reported about the sub-issue (body,
+	// criteria, planned files); nil when it reported none.
+	Brief     *WorkflowNodeBrief
 	CreatedAt time.Time
 	UpdatedAt time.Time
 }
@@ -131,7 +141,51 @@ type WorkflowNodeInput struct {
 	Branch          string
 	EstimateSeconds *int64
 	DependsOn       []int
+	// Brief replaces the stored brief when non-nil; nil keeps it.
+	Brief *WorkflowNodeBrief
 }
+
+// CriterionStatus is the result the orchestrator recorded for one acceptance
+// criterion. Empty means no result was reported.
+type CriterionStatus string
+
+// Criterion statuses.
+const (
+	CriterionPending CriterionStatus = "pending"
+	CriterionMet     CriterionStatus = "met"
+	CriterionUnmet   CriterionStatus = "unmet"
+)
+
+// Valid reports whether s is empty or a known status.
+func (s CriterionStatus) Valid() bool {
+	switch s {
+	case "", CriterionPending, CriterionMet, CriterionUnmet:
+		return true
+	}
+	return false
+}
+
+// WorkflowCriterion is one acceptance criterion of a sub-issue.
+type WorkflowCriterion struct {
+	Text string `json:"text"`
+	// HowChecked says how the criterion is verified, when the orchestrator said.
+	HowChecked string          `json:"howChecked,omitempty"`
+	Status     CriterionStatus `json:"status,omitempty"`
+}
+
+// WorkflowNodeBrief is the sub-issue content a node carries.
+type WorkflowNodeBrief struct {
+	Body         string
+	Criteria     []WorkflowCriterion
+	PlannedFiles []string
+}
+
+// Limits on a submitted brief.
+const (
+	MaxBriefBodyBytes    = 64 << 10
+	MaxBriefCriteria     = 100
+	MaxBriefPlannedFiles = 500
+)
 
 // ValidateWorkflowPlanInput checks the structural rules of a submitted plan:
 // known kinds and status, non-negative estimates, unique sub-issue numbers,
@@ -159,6 +213,9 @@ func ValidateWorkflowPlanInput(in WorkflowPlanInput) error {
 	index := make(map[int]int, len(in.Nodes))
 	syncNodes := 0
 	for i, n := range in.Nodes {
+		if err := validateBrief(n.Brief); err != nil {
+			return bad("node %d: %v", n.SubIssueNumber, err)
+		}
 		if !n.Kind.Valid() {
 			return bad("node %d has unknown kind %q", n.SubIssueNumber, n.Kind)
 		}
@@ -233,4 +290,28 @@ func ParseIssueNumber(id IssueID) (int, bool) {
 		return 0, false
 	}
 	return n, true
+}
+
+func validateBrief(b *WorkflowNodeBrief) error {
+	if b == nil {
+		return nil
+	}
+	if len(b.Body) > MaxBriefBodyBytes {
+		return fmt.Errorf("brief body over %d bytes", MaxBriefBodyBytes)
+	}
+	if len(b.Criteria) > MaxBriefCriteria {
+		return fmt.Errorf("at most %d criteria", MaxBriefCriteria)
+	}
+	for _, c := range b.Criteria {
+		if strings.TrimSpace(c.Text) == "" {
+			return errors.New("a criterion needs text")
+		}
+		if !c.Status.Valid() {
+			return fmt.Errorf("unknown criterion status %q", c.Status)
+		}
+	}
+	if len(b.PlannedFiles) > MaxBriefPlannedFiles {
+		return fmt.Errorf("at most %d planned files", MaxBriefPlannedFiles)
+	}
+	return nil
 }

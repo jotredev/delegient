@@ -35,6 +35,7 @@ func sessionUsageTotalsFromRow(r gen.SumSessionUsageTotalsRow) domain.SessionUsa
 		kind = domain.UsageCostCalculated
 	}
 	totals := domain.SessionUsageTotals{
+		Requests:            r.Events,
 		UncachedInputTokens: r.UncachedInputTokens,
 		CacheReadTokens:     r.CacheReadTokens,
 		CacheWriteTokens:    r.CacheWriteTokens,

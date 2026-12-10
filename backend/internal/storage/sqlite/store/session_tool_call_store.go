@@ -38,7 +38,7 @@ func (s *Store) UpsertToolCall(ctx context.Context, c domain.ToolCall) error {
 	if err := s.qw.UpsertSessionToolCall(ctx, gen.UpsertSessionToolCallParams{
 		SessionID: string(c.SessionID), ToolUseID: c.ToolUseID, Kind: c.Kind, Name: c.Name, McpServer: c.MCPServer,
 		Summary: c.Summary, Command: c.Command, OutputExcerpt: c.OutputExcerpt, ExitCode: exit, Failed: failed,
-		StartedAt: started.UTC(), EndedAt: wfNullTime(c.EndedAt),
+		StartedAt: started.UTC(), EndedAt: wfNullTime(c.EndedAt), FilePath: c.FilePath,
 	}); err != nil {
 		return fmt.Errorf("upsert tool call %s/%s: %w", c.SessionID, c.ToolUseID, err)
 	}
@@ -60,18 +60,45 @@ func (s *Store) ListToolCalls(ctx context.Context, sessionID domain.SessionID, k
 	}
 	out := make([]domain.ToolCall, 0, len(rows))
 	for _, r := range rows {
-		call := domain.ToolCall{
-			ID: strconv.FormatInt(r.ID, 10), SessionID: domain.SessionID(r.SessionID), ToolUseID: r.ToolUseID, Kind: r.Kind,
-			Name: r.Name, MCPServer: r.McpServer, Summary: r.Summary, Command: r.Command, OutputExcerpt: r.OutputExcerpt,
-			Failed: r.Failed != 0, StartedAt: r.StartedAt.UTC(), EndedAt: timePtr(r.EndedAt),
-		}
-		if r.ExitCode.Valid {
-			code := int(r.ExitCode.Int64)
-			call.ExitCode = &code
-		}
-		out = append(out, call)
+		out = append(out, toolCallFromRow(r.ID, r.SessionID, r.ToolUseID, r.Kind, r.Name, r.McpServer, r.Summary, r.Command, r.OutputExcerpt,
+			r.ExitCode, r.Failed, r.StartedAt, r.EndedAt, r.FilePath))
 	}
 	return out, nil
+}
+
+// ListFileToolCalls returns a session's recorded file reads and edits, newest
+// first. A non-zero before keeps only calls that started earlier.
+func (s *Store) ListFileToolCalls(ctx context.Context, sessionID domain.SessionID, before time.Time, limit int) ([]domain.ToolCall, error) {
+	useBefore := int64(0)
+	if !before.IsZero() {
+		useBefore = 1
+	}
+	rows, err := s.qr.ListSessionFileCalls(ctx, gen.ListSessionFileCallsParams{
+		SessionID: string(sessionID), UseBefore: useBefore, Before: before.UTC(), RowLimit: int64(limit),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("list file tool calls for %s: %w", sessionID, err)
+	}
+	out := make([]domain.ToolCall, 0, len(rows))
+	for _, r := range rows {
+		out = append(out, toolCallFromRow(r.ID, r.SessionID, r.ToolUseID, r.Kind, r.Name, r.McpServer, r.Summary, r.Command, r.OutputExcerpt,
+			r.ExitCode, r.Failed, r.StartedAt, r.EndedAt, r.FilePath))
+	}
+	return out, nil
+}
+
+func toolCallFromRow(id int64, sessionID, toolUseID, kind, name, mcpServer, summary, command, output string,
+	exit sql.NullInt64, failed int64, started time.Time, ended sql.NullTime, filePath string) domain.ToolCall {
+	call := domain.ToolCall{
+		ID: strconv.FormatInt(id, 10), SessionID: domain.SessionID(sessionID), ToolUseID: toolUseID, Kind: kind,
+		Name: name, MCPServer: mcpServer, Summary: summary, Command: command, OutputExcerpt: output, FilePath: filePath,
+		Failed: failed != 0, StartedAt: started.UTC(), EndedAt: timePtr(ended),
+	}
+	if exit.Valid {
+		code := int(exit.Int64)
+		call.ExitCode = &code
+	}
+	return call
 }
 
 // ListChatToolCalls maps a chat-mode session's command and MCP activities onto

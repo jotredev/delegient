@@ -176,3 +176,36 @@ func TestRecordToolCallDropsCommandFieldsForNonCommands(t *testing.T) {
 		t.Fatalf("calls = %+v", rec.calls)
 	}
 }
+
+func TestToolCallResponseCategorizesOnlyCommands(t *testing.T) {
+	cmd := toolCallResponse(domain.ToolCall{ID: "1", Kind: "command", Name: "Bash", Command: "cd backend && go test ./...", Summary: ""})
+	if cmd.Category != "test" || cmd.Summary != "" {
+		t.Fatalf("command = %+v: the category is a fixed word, the agent's own summary stays empty", cmd)
+	}
+	if unknown := toolCallResponse(domain.ToolCall{ID: "2", Kind: "command", Command: "./scripts/custom.sh"}); unknown.Category != "" {
+		t.Fatalf("an unknown command has no category: %+v", unknown)
+	}
+	if skill := toolCallResponse(domain.ToolCall{ID: "3", Kind: "skill", Name: "go", Command: "go test"}); skill.Category != "" {
+		t.Fatalf("only commands are categorized: %+v", skill)
+	}
+}
+
+func TestRecordToolCallKeepsFilePathOnlyForFileTools(t *testing.T) {
+	rec := &captureRecorder{}
+	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	recordToolCall(context.Background(), rec, "s1", "pre-tool-use", "e1", at, &SessionToolCallFacts{
+		Kind: "tool", Name: "Edit", FilePath: "src/a.go", Command: "secret", OutputExcerpt: "secret",
+	})
+	recordToolCall(context.Background(), rec, "s1", "pre-tool-use", "e2", at, &SessionToolCallFacts{Kind: "tool", Name: "Edit"})
+	recordToolCall(context.Background(), rec, "s1", "pre-tool-use", "m1", at, &SessionToolCallFacts{Kind: "mcp", Name: "t", MCPServer: "s", FilePath: "leak"})
+	if len(rec.calls) != 2 {
+		t.Fatalf("a file tool without a path must be dropped: %+v", rec.calls)
+	}
+	edit := rec.calls[0]
+	if edit.Kind != "tool" || edit.Name != "Edit" || edit.FilePath != "src/a.go" || edit.Command != "" || edit.OutputExcerpt != "" || edit.EndedAt != nil {
+		t.Fatalf("edit = %+v", edit)
+	}
+	if rec.calls[1].FilePath != "" {
+		t.Fatalf("only file tools carry a path: %+v", rec.calls[1])
+	}
+}

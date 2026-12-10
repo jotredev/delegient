@@ -34,7 +34,7 @@ func TestSessionUsageTotalsSeparatesCacheBuckets(t *testing.T) {
 
 	got, err := s.SessionUsageTotals(ctx, []domain.SessionID{sess.ID, "other"})
 	mustNoError(t, err)
-	want := domain.SessionUsageTotals{UncachedInputTokens: 100, CacheReadTokens: 40, CacheWriteTokens: 10, OutputTokens: 20, CostNanos: 5_000_000, CostKind: domain.UsageCostReported}
+	want := domain.SessionUsageTotals{Requests: 1, UncachedInputTokens: 100, CacheReadTokens: 40, CacheWriteTokens: 10, OutputTokens: 20, CostNanos: 5_000_000, CostKind: domain.UsageCostReported}
 	if len(got) != 1 || got[sess.ID] != want {
 		t.Fatalf("totals = %+v, want %+v", got, want)
 	}

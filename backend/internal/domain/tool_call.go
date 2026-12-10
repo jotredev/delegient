@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// Tool call kinds. Only the first three are recorded; "tool" is reserved for a
-// name-only record of any other tool.
+// Tool call kinds. "tool" records a file tool call (Read, Edit, ...) by name
+// and path; no other tool is recorded.
 const (
 	ToolCallCommand = "command"
 	ToolCallSkill   = "skill"
@@ -35,6 +35,9 @@ type ToolCall struct {
 	// Summary is the tool's own description when the agent supplied one.
 	Summary string
 	Command string
+	// FilePath is the path a file tool (kind "tool") touched, relative to the
+	// session's workspace when it lies inside it. Never any file content.
+	FilePath string
 	// OutputExcerpt keeps the head and the tail of a command's output.
 	OutputExcerpt string
 	ExitCode      *int
@@ -70,6 +73,48 @@ func ClassifyTool(toolName string, input []byte) (kind, server, name string) {
 	default:
 		return "", "", toolName
 	}
+}
+
+// File actions a file tool call records.
+const (
+	FileActionRead = "read"
+	FileActionEdit = "edit"
+)
+
+// ClassifyFileTool maps a Claude Code file tool and its input onto a file
+// action and the path it touches. ok is false for any other tool and for an
+// input without a path. Only the path leaves the input; never its content.
+func ClassifyFileTool(toolName string, input []byte) (action, path string, ok bool) {
+	var key string
+	switch toolName {
+	case "Read":
+		action, key = FileActionRead, "file_path"
+	case "Edit", "MultiEdit", "Write":
+		action, key = FileActionEdit, "file_path"
+	case "NotebookEdit":
+		action, key = FileActionEdit, "notebook_path"
+	default:
+		return "", "", false
+	}
+	var in map[string]json.RawMessage
+	if json.Unmarshal(input, &in) != nil {
+		return "", "", false
+	}
+	var p string
+	if raw, found := in[key]; !found || json.Unmarshal(raw, &p) != nil || strings.TrimSpace(p) == "" {
+		return "", "", false
+	}
+	return action, strings.TrimSpace(p), true
+}
+
+// RelativeToolPath makes path relative to cwd when it lies inside it; any other
+// path is returned as given.
+func RelativeToolPath(path, cwd string) string {
+	cwd = strings.TrimRight(cwd, "/")
+	if cwd == "" || !strings.HasPrefix(path, cwd+"/") {
+		return path
+	}
+	return strings.TrimPrefix(path, cwd+"/")
 }
 
 // ExcerptHeadTail keeps at most limit bytes of s: the first half and the last

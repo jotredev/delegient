@@ -110,3 +110,17 @@ UPDATE workflow_nodes SET fingerprint = ?, updated_at = ? WHERE id = ?;
 -- name: ListActiveWorkflowPlans :many
 SELECT id, project_id, orchestrator_session_id, issue_number, issue_url, issue_title, issue_branch, default_branch, final_pr_url, status, estimate_seconds, started_at, finished_at, created_at, updated_at
 FROM workflow_plans WHERE status NOT IN ('integrated', 'abandoned') ORDER BY created_at, id;
+
+-- name: UpsertWorkflowNodeBrief :exec
+INSERT INTO workflow_node_briefs (node_id, body, criteria_json, planned_files_json, updated_at)
+VALUES (?, ?, ?, ?, ?)
+ON CONFLICT (node_id) DO UPDATE SET
+    body = excluded.body,
+    criteria_json = excluded.criteria_json,
+    planned_files_json = excluded.planned_files_json,
+    updated_at = excluded.updated_at;
+
+-- name: ListWorkflowNodeBriefsByPlan :many
+SELECT b.node_id, b.body, b.criteria_json, b.planned_files_json, b.updated_at
+FROM workflow_node_briefs b JOIN workflow_nodes n ON n.id = b.node_id
+WHERE n.plan_id = ?;

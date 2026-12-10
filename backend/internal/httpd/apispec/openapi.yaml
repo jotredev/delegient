@@ -11805,6 +11805,51 @@ paths:
       summary: Promote a queued message into the in-flight turn
       tags:
       - conversations
+  /api/v1/sessions/{sessionId}/delivered-prompts:
+    get:
+      operationId: listSessionDeliveredPrompts
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListDeliveredPromptsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List the prompts delivered to a session's agent, with who caused each
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/device:
     get:
       operationId: getSessionDevice
@@ -12385,6 +12430,68 @@ paths:
       summary: Capture the session's device screen as a PNG
       tags:
       - devices
+  /api/v1/sessions/{sessionId}/events:
+    get:
+      operationId: listSessionEvents
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      - description: Page size, default 100.
+        in: query
+        name: limit
+        schema:
+          description: Page size, default 100.
+          maximum: 500
+          minimum: 1
+          type: integer
+      - description: 'RFC 3339 time: only events that happened before it. Pass the
+          oldest at of the previous page.'
+        in: query
+        name: before
+        schema:
+          description: 'RFC 3339 time: only events that happened before it. Pass the
+            oldest at of the previous page.'
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSessionEventsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: 'List a session''s merged timeline: tool calls, file reads and edits,
+        delivered prompts, review rounds and PR changes'
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/exit-agent:
     post:
       operationId: exitAgent
@@ -23707,6 +23814,22 @@ components:
       - createdAt
       - updatedAt
       type: object
+    CurrentFileResponse:
+      properties:
+        action:
+          enum:
+          - edit
+          type: string
+        path:
+          type: string
+        since:
+          format: date-time
+          type: string
+      required:
+      - path
+      - action
+      - since
+      type: object
     DegradedProject:
       properties:
         id:
@@ -23857,6 +23980,42 @@ components:
       required:
       - ok
       - sessionId
+      type: object
+    DeliveredPromptResponse:
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        id:
+          format: int64
+          type: integer
+        origin:
+          description: Who caused the prompt; empty when it is not known.
+          enum:
+          - ""
+          - delegient
+          - orchestrator
+          - reviewer
+          - person
+          - automation
+          type: string
+        role:
+          description: system is the standing instructions Delegient composed, task
+            the first task, correction any later message.
+          enum:
+          - system
+          - task
+          - correction
+          type: string
+        text:
+          description: The exact text delivered.
+          type: string
+      required:
+      - id
+      - role
+      - origin
+      - text
+      - createdAt
       type: object
     DequeuePRRequest:
       properties:
@@ -25027,6 +25186,15 @@ components:
       required:
       - cues
       type: object
+    ListDeliveredPromptsResponse:
+      properties:
+        prompts:
+          items:
+            $ref: '#/components/schemas/DeliveredPromptResponse'
+          type: array
+      required:
+      - prompts
+      type: object
     ListDirsResponse:
       properties:
         entries:
@@ -25155,6 +25323,25 @@ components:
       - reviews
       - runs
       - activeReviewers
+      type: object
+    ListSessionEventsResponse:
+      properties:
+        currentFile:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/CurrentFileResponse'
+            type: object
+        events:
+          items:
+            $ref: '#/components/schemas/SessionEventResponse'
+          type: array
+        serverNow:
+          format: date-time
+          type: string
+      required:
+      - serverNow
+      - events
+      - currentFile
       type: object
     ListSessionMemoryResponse:
       properties:
@@ -26697,6 +26884,37 @@ components:
       required:
       - pat
       type: object
+    PutWorkflowBrief:
+      properties:
+        body:
+          type: string
+        criteria:
+          items:
+            $ref: '#/components/schemas/PutWorkflowCriterion'
+          type: array
+        plannedFiles:
+          items:
+            type: string
+          type: array
+      type: object
+    PutWorkflowCriterion:
+      properties:
+        howChecked:
+          type: string
+        status:
+          description: Result the orchestrator recorded for this criterion; empty
+            when none.
+          enum:
+          - ""
+          - pending
+          - met
+          - unmet
+          type: string
+        text:
+          type: string
+      required:
+      - text
+      type: object
     PutWorkflowIssue:
       properties:
         branch:
@@ -26714,6 +26932,8 @@ components:
       properties:
         branch:
           type: string
+        brief:
+          $ref: '#/components/schemas/PutWorkflowBrief'
         dependsOn:
           items:
             type: integer
@@ -27733,6 +27953,93 @@ components:
             type: object
       required:
       - lease
+      type: object
+    SessionEventResponse:
+      properties:
+        at:
+          format: date-time
+          type: string
+        ci:
+          enum:
+          - ""
+          - unknown
+          - pending
+          - passing
+          - failing
+          type: string
+        command:
+          type: string
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        exitCode:
+          type:
+          - "null"
+          - integer
+        failed:
+          type: boolean
+        id:
+          description: 'Stable id: tool:<n>, file:<n>, prompt:<n>, review:<runId>,
+            pr:<number>:state or pr:<number>:ci.'
+          type: string
+        mcpServer:
+          type: string
+        name:
+          description: Tool, skill or MCP tool name.
+          type: string
+        origin:
+          description: 'For a prompt: who caused it.'
+          type: string
+        path:
+          description: File a read or edit touched.
+          type: string
+        prNumber:
+          type: integer
+        prState:
+          enum:
+          - ""
+          - draft
+          - open
+          - merged
+          - closed
+          type: string
+        prUrl:
+          type: string
+        role:
+          description: 'For a prompt: its role. The text is served by delivered-prompts.'
+          enum:
+          - ""
+          - system
+          - task
+          - correction
+          type: string
+        round:
+          description: 'For a review: its round, counted per reviewer.'
+          type: integer
+        status:
+          type: string
+        targetSha:
+          type: string
+        type:
+          enum:
+          - command
+          - skill
+          - mcp
+          - file_read
+          - file_edit
+          - prompt
+          - review
+          - pr_state
+          - pr_ci
+          type: string
+        verdict:
+          type: string
+      required:
+      - id
+      - type
+      - at
       type: object
     SessionHistoryResponse:
       properties:
@@ -28790,12 +29097,19 @@ components:
           - integer
         failed:
           type: boolean
+        filePath:
+          description: Path a file tool touched, relative to the workspace when inside
+            it.
+          maxLength: 4096
+          type: string
         kind:
-          description: What kind of call this is.
+          description: What kind of call this is. tool is a file read or edit, recorded
+            by name and path only.
           enum:
           - command
           - skill
           - mcp
+          - tool
           type: string
         mcpServer:
           description: MCP server name, for an MCP call.
@@ -30455,6 +30769,19 @@ components:
       type: object
     ToolCallResponse:
       properties:
+        category:
+          enum:
+          - ""
+          - test
+          - build
+          - lint
+          - typecheck
+          - install
+          - git
+          - github
+          - search
+          - read
+          type: string
         command:
           type: string
         durationMs:
@@ -31263,6 +31590,81 @@ components:
       required:
       - status
       type: object
+    WorkflowBrief:
+      properties:
+        body:
+          type: string
+        criteria:
+          items:
+            $ref: '#/components/schemas/WorkflowCriterion'
+          type: array
+        plannedFiles:
+          items:
+            type: string
+          type: array
+      required:
+      - body
+      - criteria
+      - plannedFiles
+      type: object
+    WorkflowChanges:
+      properties:
+        additions:
+          type: integer
+        deletions:
+          type: integer
+        files:
+          type: integer
+      required:
+      - files
+      - additions
+      - deletions
+      type: object
+    WorkflowCheck:
+      properties:
+        commit:
+          type: string
+        conclusion:
+          type: string
+        name:
+          type: string
+        status:
+          enum:
+          - unknown
+          - queued
+          - in_progress
+          - passed
+          - failed
+          - skipped
+          - cancelled
+          type: string
+        url:
+          type: string
+      required:
+      - name
+      - status
+      - conclusion
+      - url
+      - commit
+      type: object
+    WorkflowCriterion:
+      properties:
+        howChecked:
+          type: string
+        status:
+          enum:
+          - ""
+          - pending
+          - met
+          - unmet
+          type: string
+        text:
+          type: string
+      required:
+      - text
+      - howChecked
+      - status
+      type: object
     WorkflowDependency:
       properties:
         integrated:
@@ -31290,6 +31692,12 @@ components:
       type: object
     WorkflowFinalPR:
       properties:
+        changes:
+          $ref: '#/components/schemas/WorkflowChanges'
+        checks:
+          items:
+            $ref: '#/components/schemas/WorkflowCheck'
+          type: array
         ci:
           enum:
           - unknown
@@ -31301,6 +31709,11 @@ components:
           type: string
         number:
           type: integer
+        openedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
         reviewDecision:
           type: string
         state:
@@ -31343,6 +31756,8 @@ components:
           type: string
         number:
           type: integer
+        sync:
+          $ref: '#/components/schemas/WorkflowIssueSync'
         title:
           type: string
         url:
@@ -31352,6 +31767,47 @@ components:
       - url
       - title
       - branch
+      type: object
+    WorkflowIssueSync:
+      properties:
+        behindDefault:
+          type: integer
+        lastSyncedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+      required:
+      - behindDefault
+      - lastSyncedAt
+      type: object
+    WorkflowNodeGit:
+      properties:
+        base:
+          type: string
+        behindBase:
+          type: integer
+        branch:
+          type: string
+        commits:
+          type: integer
+        lastPushedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        remoteBranch:
+          type: string
+        unpushedCommits:
+          type: integer
+      required:
+      - branch
+      - remoteBranch
+      - commits
+      - unpushedCommits
+      - lastPushedAt
+      - base
+      - behindBase
       type: object
     WorkflowNodePR:
       properties:
@@ -31397,6 +31853,8 @@ components:
           type: string
         branch:
           type: string
+        brief:
+          $ref: '#/components/schemas/WorkflowBrief'
         dependencies:
           items:
             $ref: '#/components/schemas/WorkflowDependency'
@@ -31411,6 +31869,8 @@ components:
           type:
           - "null"
           - integer
+        git:
+          $ref: '#/components/schemas/WorkflowNodeGit'
         id:
           type: string
         kind:
@@ -31582,6 +32042,8 @@ components:
       properties:
         agent:
           type: string
+        plannedAgent:
+          type: string
         reviewId:
           type: string
         rounds:
@@ -31597,6 +32059,8 @@ components:
           - approved
           - changes_requested
           type: string
+        usage:
+          $ref: '#/components/schemas/WorkflowUsageResponse'
       required:
       - reviewId
       - agent
@@ -31613,6 +32077,12 @@ components:
         createdAt:
           format: date-time
           type: string
+        githubReviewId:
+          type: string
+        reviewerHarness:
+          type: string
+        reviewerModel:
+          type: string
         round:
           type: integer
         ruleChecks:
@@ -31622,6 +32092,17 @@ components:
         runId:
           type: string
         status:
+          type: string
+        threadIds:
+          items:
+            type: string
+          type: array
+        triggerSource:
+          enum:
+          - ""
+          - manual
+          - agent
+          - auto
           type: string
         verdict:
           enum:
@@ -31816,6 +32297,9 @@ components:
           format: int64
           type: integer
         outputTokens:
+          format: int64
+          type: integer
+        requests:
           format: int64
           type: integer
         uncachedInputTokens:

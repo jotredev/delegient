@@ -343,6 +343,11 @@ type sessionLifecycleMessenger struct {
 }
 
 func (m sessionLifecycleMessenger) Send(ctx context.Context, id domain.SessionID, message string) error {
+	// Daemon-internal sends are Delegient's own unless a subsystem already said
+	// who caused the message (the reviewer's notice does).
+	if ports.MessageOriginFromContext(ctx) == "" {
+		ctx = ports.WithMessageOrigin(ctx, string(domain.PromptOriginDelegient))
+	}
 	if clientMessageID := ports.ClientMessageIDFromContext(ctx); clientMessageID != "" {
 		return m.SendWithClientMessageID(ctx, id, message, clientMessageID)
 	}

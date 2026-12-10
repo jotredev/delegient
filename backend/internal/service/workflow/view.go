@@ -29,6 +29,52 @@ type IssueView struct {
 	URL    string `json:"url"`
 	Title  string `json:"title"`
 	Branch string `json:"branch"`
+	// Sync is how the issue branch stands against the default branch. Absent
+	// when git could not read it.
+	Sync *IssueSyncView `json:"sync,omitempty"`
+}
+
+// IssueSyncView is the issue branch against the default branch.
+type IssueSyncView struct {
+	// BehindDefault is how many default-branch commits the issue branch lacks.
+	BehindDefault int `json:"behindDefault"`
+	// LastSyncedAt is when the default branch was last merged into the issue
+	// branch; null when it never was.
+	LastSyncedAt *time.Time `json:"lastSyncedAt"`
+}
+
+// CheckView is one CI check of a PR.
+type CheckView struct {
+	Name       string `json:"name"`
+	Status     string `json:"status" enum:"unknown,queued,in_progress,passed,failed,skipped,cancelled"`
+	Conclusion string `json:"conclusion"`
+	URL        string `json:"url"`
+	Commit     string `json:"commit"`
+}
+
+// ChangesView is a PR's accumulated change size.
+type ChangesView struct {
+	Files     int `json:"files"`
+	Additions int `json:"additions"`
+	Deletions int `json:"deletions"`
+}
+
+// NodeGitView is a worker's branch and push facts, as the daemon observed them.
+type NodeGitView struct {
+	Branch string `json:"branch"`
+	// RemoteBranch is the remote-tracking branch; empty means never pushed.
+	RemoteBranch string `json:"remoteBranch"`
+	// Commits is how many commits the branch has on top of Base.
+	Commits int `json:"commits"`
+	// UnpushedCommits is how many branch commits are not on RemoteBranch.
+	UnpushedCommits int `json:"unpushedCommits"`
+	// LastPushedAt is when a push last moved the remote branch; null when none
+	// is known.
+	LastPushedAt *time.Time `json:"lastPushedAt"`
+	// Base is the branch Commits and BehindBase count against; empty when the
+	// base is known only as a commit.
+	Base       string `json:"base"`
+	BehindBase int    `json:"behindBase"`
 }
 
 // FinalPRView is the PR from the issue branch into the default branch.
@@ -39,6 +85,12 @@ type FinalPRView struct {
 	CI             string `json:"ci" enum:"unknown,pending,passing,failing"`
 	Mergeability   string `json:"mergeability"`
 	ReviewDecision string `json:"reviewDecision"`
+	// OpenedAt is when the PR was opened on the provider. Absent when unknown.
+	OpenedAt *time.Time `json:"openedAt,omitempty"`
+	// Checks lists the PR's CI checks as last observed. Absent when none.
+	Checks []CheckView `json:"checks,omitempty"`
+	// Changes is the PR's accumulated change size, absent until observed.
+	Changes *ChangesView `json:"changes,omitempty"`
 }
 
 // SubIssueView names a node's sub-issue.
@@ -96,6 +148,17 @@ type RoundView struct {
 	Body       string          `json:"body"`
 	CreatedAt  time.Time       `json:"createdAt"`
 	RuleChecks []RuleCheckView `json:"ruleChecks"`
+	// ReviewerHarness is the agent that ran this pass; ReviewerModel its model,
+	// empty when the harness default was used.
+	ReviewerHarness string `json:"reviewerHarness,omitempty"`
+	ReviewerModel   string `json:"reviewerModel,omitempty"`
+	// TriggerSource says who requested the pass.
+	TriggerSource string `json:"triggerSource,omitempty" enum:",manual,agent,auto"`
+	// GithubReviewID is the GitHub review this pass posted, when it did.
+	GithubReviewID string `json:"githubReviewId,omitempty"`
+	// ThreadIDs are the review threads (SessionPRThread.id) whose comments
+	// belong to this pass's GitHub review.
+	ThreadIDs []string `json:"threadIds,omitempty"`
 }
 
 // ReviewerView is a node's reviewer lane.
@@ -105,6 +168,14 @@ type ReviewerView struct {
 	State               string      `json:"state" enum:"waiting_pr,reviewing,approved,changes_requested"`
 	Rounds              []RoundView `json:"rounds"`
 	RuleChecksAvailable bool        `json:"ruleChecksAvailable"`
+	// Usage is the reviewer's token use. Reviewer sessions are not recorded in
+	// the usage tables, so it is always reported unavailable (never zeros read
+	// as real).
+	Usage *UsageView `json:"usage,omitempty"`
+	// PlannedAgent is the reviewer agent the project will use, shown before the
+	// first review exists (Agent is empty until then). Absent once a reviewer
+	// ran, when auto review is off, or when the agent cannot be known yet.
+	PlannedAgent string `json:"plannedAgent,omitempty"`
 }
 
 // TimingView is the counted time of one node.
@@ -126,6 +197,24 @@ type UsageView struct {
 	CacheHitRatio       float64 `json:"cacheHitRatio"`
 	CostNanos           int64   `json:"costNanos"`
 	CostKind            string  `json:"costKind" enum:"reported,calculated,none"`
+	// Requests is how many model responses (usage events) the session
+	// recorded. Absent when none were.
+	Requests int64 `json:"requests,omitempty"`
+}
+
+// CriterionView is one acceptance criterion of a sub-issue with the result the
+// orchestrator recorded for it. Status is empty when none was reported.
+type CriterionView struct {
+	Text       string `json:"text"`
+	HowChecked string `json:"howChecked"`
+	Status     string `json:"status" enum:",pending,met,unmet"`
+}
+
+// BriefView is what the orchestrator reported about a sub-issue.
+type BriefView struct {
+	Body         string          `json:"body"`
+	Criteria     []CriterionView `json:"criteria"`
+	PlannedFiles []string        `json:"plannedFiles"`
 }
 
 // NodeView is one plan node.
@@ -148,6 +237,12 @@ type NodeView struct {
 	EstimateSeconds *int64           `json:"estimateSeconds"`
 	Timing          TimingView       `json:"timing"`
 	Usage           UsageView        `json:"usage"`
+	// Brief is the sub-issue body, criteria and planned files the orchestrator
+	// reported. Absent until it reports them.
+	Brief *BriefView `json:"brief,omitempty"`
+	// Git is the worker's branch and push facts; absent until the daemon has
+	// observed the worker's branch.
+	Git *NodeGitView `json:"git,omitempty"`
 }
 
 // TotalsView is the issue-level aggregate. Stopped time is in none of it.

@@ -129,8 +129,9 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// workflow_* CDC triggers fire on inserts, deletes and updates of non-timestamp
 	// columns only; their timestamp conditions compare NULL-ness
 	// (started_at, finished_at, ended_at), so a representation-only rewrite of a
-	// timestamp never fires them.
-	const reviewed = "a37be09347401c716f8b0ac31b15bd403a03337688493cec10e4417898917f20"
+	// timestamp never fires them. workflow_node_briefs_cdc_update watches body,
+	// criteria_json and planned_files_json only, never updated_at.
+	const reviewed = "757858970002a5de5748ee906c99e1c65366d9712939874e538e9fe3d8cbcf5b"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}

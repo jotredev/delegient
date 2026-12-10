@@ -81,11 +81,71 @@ func (q *Queries) ListChatToolCallActivities(ctx context.Context, arg ListChatTo
 	return items, nil
 }
 
-const listSessionToolCalls = `-- name: ListSessionToolCalls :many
-SELECT id, session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at
+const listSessionFileCalls = `-- name: ListSessionFileCalls :many
+SELECT id, session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path
 FROM session_tool_calls
 WHERE session_id = ?1
-  AND (?2 = '' OR kind = ?2)
+  AND kind = 'tool'
+  AND (?2 = 0 OR started_at < ?3)
+ORDER BY started_at DESC, id DESC
+LIMIT ?4
+`
+
+type ListSessionFileCallsParams struct {
+	SessionID string
+	UseBefore interface{}
+	Before    time.Time
+	RowLimit  int64
+}
+
+func (q *Queries) ListSessionFileCalls(ctx context.Context, arg ListSessionFileCallsParams) ([]SessionToolCall, error) {
+	rows, err := q.db.QueryContext(ctx, listSessionFileCalls,
+		arg.SessionID,
+		arg.UseBefore,
+		arg.Before,
+		arg.RowLimit,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SessionToolCall{}
+	for rows.Next() {
+		var i SessionToolCall
+		if err := rows.Scan(
+			&i.ID,
+			&i.SessionID,
+			&i.ToolUseID,
+			&i.Kind,
+			&i.Name,
+			&i.McpServer,
+			&i.Summary,
+			&i.Command,
+			&i.OutputExcerpt,
+			&i.ExitCode,
+			&i.Failed,
+			&i.StartedAt,
+			&i.EndedAt,
+			&i.FilePath,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSessionToolCalls = `-- name: ListSessionToolCalls :many
+SELECT id, session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path
+FROM session_tool_calls
+WHERE session_id = ?1
+  AND ((?2 = '' AND kind <> 'tool') OR kind = ?2)
   AND (?3 = 0 OR started_at < ?4)
 ORDER BY started_at DESC, id DESC
 LIMIT ?5
@@ -128,6 +188,7 @@ func (q *Queries) ListSessionToolCalls(ctx context.Context, arg ListSessionToolC
 			&i.Failed,
 			&i.StartedAt,
 			&i.EndedAt,
+			&i.FilePath,
 		); err != nil {
 			return nil, err
 		}
@@ -143,13 +204,14 @@ func (q *Queries) ListSessionToolCalls(ctx context.Context, arg ListSessionToolC
 }
 
 const upsertSessionToolCall = `-- name: UpsertSessionToolCall :exec
-INSERT INTO session_tool_calls (session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO session_tool_calls (session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (session_id, tool_use_id) DO UPDATE SET
     name           = CASE WHEN excluded.name <> '' THEN excluded.name ELSE session_tool_calls.name END,
     mcp_server     = CASE WHEN excluded.mcp_server <> '' THEN excluded.mcp_server ELSE session_tool_calls.mcp_server END,
     summary        = CASE WHEN excluded.summary <> '' THEN excluded.summary ELSE session_tool_calls.summary END,
     command        = CASE WHEN excluded.command <> '' THEN excluded.command ELSE session_tool_calls.command END,
+    file_path      = CASE WHEN excluded.file_path <> '' THEN excluded.file_path ELSE session_tool_calls.file_path END,
     output_excerpt = CASE WHEN excluded.output_excerpt <> '' THEN excluded.output_excerpt ELSE session_tool_calls.output_excerpt END,
     exit_code      = COALESCE(excluded.exit_code, session_tool_calls.exit_code),
     failed         = CASE WHEN excluded.failed <> 0 OR session_tool_calls.failed <> 0 THEN 1 ELSE 0 END,
@@ -170,6 +232,7 @@ type UpsertSessionToolCallParams struct {
 	Failed        int64
 	StartedAt     time.Time
 	EndedAt       sql.NullTime
+	FilePath      string
 }
 
 func (q *Queries) UpsertSessionToolCall(ctx context.Context, arg UpsertSessionToolCallParams) error {
@@ -186,6 +249,7 @@ func (q *Queries) UpsertSessionToolCall(ctx context.Context, arg UpsertSessionTo
 		arg.Failed,
 		arg.StartedAt,
 		arg.EndedAt,
+		arg.FilePath,
 	)
 	return err
 }

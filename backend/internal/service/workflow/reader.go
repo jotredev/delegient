@@ -145,6 +145,7 @@ func prStateName(pr domain.PRFacts) string {
 
 func usageView(t domain.SessionUsageTotals, available bool) UsageView {
 	v := UsageView{
+		Requests:            t.Requests,
 		Available:           available,
 		UncachedInputTokens: t.UncachedInputTokens,
 		CacheReadTokens:     t.CacheReadTokens,
@@ -171,6 +172,7 @@ func sumUsage(nodes []NodeView) UsageView {
 			continue
 		}
 		available = true
+		total.Requests += n.Usage.Requests
 		total.UncachedInputTokens += n.Usage.UncachedInputTokens
 		total.CacheReadTokens += n.Usage.CacheReadTokens
 		total.CacheWriteTokens += n.Usage.CacheWriteTokens
@@ -243,11 +245,17 @@ func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (Plan
 		return PlanView{}, err
 	}
 	view.FinalPR = finalPR
+	view.Issue.Sync = s.issueSync(ctx, plan)
 
+	cfg, hasCfg := s.projectConfig(ctx, plan.ProjectID)
 	var nodesEstimate int64
 	anyEstimate := false
 	for _, n := range plan.Nodes {
 		nv := s.buildNode(n, snaps[n.ID], states, byNode[n.ID], usage, now)
+		nv.Git = s.nodeGit(ctx, snaps[n.ID])
+		if hasCfg && nv.Reviewer != nil {
+			nv.Reviewer.PlannedAgent = plannedReviewer(cfg, plan, snaps[n.ID])
+		}
 		if n.EstimateSeconds != nil {
 			nodesEstimate += *n.EstimateSeconds
 			anyEstimate = true
@@ -278,10 +286,96 @@ func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*Final
 		}
 		return &FinalPRView{URL: plan.FinalPRURL, CI: string(domain.CIUnknown)}, nil
 	}
-	return &FinalPRView{
+	view := &FinalPRView{
 		URL: pr.URL, Number: pr.Number, State: prStateName(pr), CI: string(pr.CI),
 		Mergeability: string(pr.Mergeability), ReviewDecision: string(pr.Review),
-	}, nil
+	}
+	if dr, ok := s.d.Facts.(PRDetailsReader); ok {
+		d, found, err := dr.FinalPRDetails(ctx, pr)
+		if err != nil {
+			return nil, err
+		}
+		if found {
+			if !d.OpenedAt.IsZero() {
+				t := d.OpenedAt.UTC()
+				view.OpenedAt = &t
+			}
+			if d.HasChanges {
+				view.Changes = &ChangesView{Files: d.Files, Additions: d.Additions, Deletions: d.Deletions}
+			}
+			for _, c := range d.Checks {
+				view.Checks = append(view.Checks, CheckView{
+					Name: c.Name, Status: string(c.Status), Conclusion: c.Conclusion, URL: c.URL, Commit: c.CommitHash,
+				})
+			}
+		}
+	}
+	return view, nil
+}
+
+func (s *Service) projectConfig(ctx context.Context, id domain.ProjectID) (domain.ProjectConfig, bool) {
+	if s.d.Projects == nil {
+		return domain.ProjectConfig{}, false
+	}
+	cfg, ok, err := s.d.Projects.ProjectConfig(ctx, id)
+	if err != nil || !ok {
+		return domain.ProjectConfig{}, false
+	}
+	return cfg, true
+}
+
+// plannedReviewer is the reviewer agent the project resolves for a node that
+// has no review yet. It is empty once a reviewer exists, when automatic review
+// is not required for a sub-PR, and when the agent cannot be known: no
+// configured reviewer and no worker agent yet.
+func plannedReviewer(cfg domain.ProjectConfig, plan domain.WorkflowPlan, snap Snapshot) string {
+	if snap.Review != nil || !cfg.AutoReviewRequiredFor(plan.IssueBranch != "") {
+		return ""
+	}
+	if len(cfg.Reviewers) > 0 {
+		return string(cfg.Reviewers[0].Harness)
+	}
+	if snap.Session == nil || snap.Session.Harness == "" {
+		return ""
+	}
+	return string(cfg.ResolveReviewerHarness(snap.Session.Harness))
+}
+
+// issueSync reads the issue branch against the default branch from the
+// orchestrator's workspace. Absent when no git reader is wired or git cannot
+// answer.
+func (s *Service) issueSync(ctx context.Context, plan domain.WorkflowPlan) *IssueSyncView {
+	if s.d.Git == nil || plan.OrchestratorSessionID == "" || plan.IssueBranch == "" || plan.DefaultBranch == "" {
+		return nil
+	}
+	orch, found, err := s.d.Facts.Session(ctx, plan.OrchestratorSessionID)
+	if err != nil || !found || orch.Metadata.WorkspacePath == "" {
+		return nil
+	}
+	res, ok := s.d.Git.IssueSync(ctx, orch.Metadata.WorkspacePath, plan.IssueBranch, plan.DefaultBranch)
+	if !ok {
+		return nil
+	}
+	return &IssueSyncView{BehindDefault: res.BehindDefault, LastSyncedAt: res.LastSyncedAt}
+}
+
+// nodeGit turns the worker's observed branch state into the node's git facts.
+// Absent until the daemon has observed the branch.
+func (s *Service) nodeGit(ctx context.Context, snap Snapshot) *NodeGitView {
+	if snap.Session == nil || snap.Session.BranchState == nil {
+		return nil
+	}
+	b := snap.Session.BranchState
+	v := &NodeGitView{
+		Branch: b.Branch, RemoteBranch: b.RemoteBranch, Commits: b.Commits, UnpushedCommits: b.Unpushed,
+		Base: b.Base, BehindBase: b.Behind,
+	}
+	if s.d.Git != nil && b.RemoteBranch != "" && b.Branch != "" && snap.Session.Metadata.WorkspacePath != "" {
+		if at, ok := s.d.Git.LastPush(ctx, snap.Session.Metadata.WorkspacePath, b.Branch, b.RemoteHead); ok {
+			v.LastPushedAt = &at
+		}
+	}
+	return v
 }
 
 func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
@@ -319,10 +413,11 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 			},
 		}
 	}
-	if n.Kind == domain.WorkflowNodeWorker {
+	if n.Kind.RunsWorker() {
 		rv := s.buildReviewer(snap)
 		nv.Reviewer = &rv
 	}
+	nv.Brief = briefView(n.Brief)
 	agg := domain.AggregateTime(segs, now)
 	nv.Timing = TimingView{
 		WorkSeconds: agg.WorkSeconds, WaitSeconds: agg.WaitSeconds, ReworkSeconds: agg.ReworkSeconds,
@@ -361,7 +456,7 @@ func stateSince(n domain.WorkflowNode, segs []domain.WorkflowSegment) time.Time 
 }
 
 func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
-	rv := ReviewerView{Rounds: []RoundView{}, State: domain.ReviewerWaitingPR}
+	rv := ReviewerView{Rounds: []RoundView{}, State: domain.ReviewerWaitingPR, Usage: &UsageView{CostKind: domain.UsageCostNone}}
 	if snap.Review == nil {
 		return rv
 	}
@@ -373,6 +468,11 @@ func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 		round := RoundView{
 			RunID: run.ID, Round: i + 1, Commit: run.TargetSHA, Status: string(run.Status), Verdict: string(run.Verdict),
 			Body: run.Body, CreatedAt: run.CreatedAt, RuleChecks: make([]RuleCheckView, 0, len(run.RuleChecks)),
+			ReviewerHarness: string(run.Harness), ReviewerModel: run.ReviewerModel, TriggerSource: string(run.TriggerSource),
+			GithubReviewID: run.GithubReviewID,
+		}
+		if run.GithubReviewID != "" {
+			round.ThreadIDs = append([]string(nil), snap.ThreadsByReview[run.GithubReviewID]...)
 		}
 		for _, c := range run.RuleChecks {
 			round.RuleChecks = append(round.RuleChecks, RuleCheckView{
@@ -395,4 +495,15 @@ func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 	}
 	rv.State = domain.DeriveReviewerState(snap.Facts.ReviewRunning, verdict)
 	return rv
+}
+
+func briefView(b *domain.WorkflowNodeBrief) *BriefView {
+	if b == nil {
+		return nil
+	}
+	v := &BriefView{Body: b.Body, Criteria: make([]CriterionView, 0, len(b.Criteria)), PlannedFiles: append([]string{}, b.PlannedFiles...)}
+	for _, c := range b.Criteria {
+		v.Criteria = append(v.Criteria, CriterionView{Text: c.Text, HowChecked: c.HowChecked, Status: string(c.Status)})
+	}
+	return v
 }

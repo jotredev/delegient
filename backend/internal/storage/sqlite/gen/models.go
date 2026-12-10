@@ -930,6 +930,15 @@ type SessionCommitAttribution struct {
 	PRFooter  sql.NullInt64
 }
 
+type SessionDeliveredPrompt struct {
+	ID        int64
+	SessionID string
+	Role      string
+	Origin    string
+	Text      string
+	CreatedAt time.Time
+}
+
 type SessionFork struct {
 	ForkSessionID   string
 	SourceSessionID string
@@ -1054,6 +1063,7 @@ type SessionToolCall struct {
 	Failed        int64
 	StartedAt     time.Time
 	EndedAt       sql.NullTime
+	FilePath      string
 }
 
 type SessionVersionMove struct {
@@ -1234,6 +1244,14 @@ type WorkflowNode struct {
 	Fingerprint     string
 	CreatedAt       time.Time
 	UpdatedAt       time.Time
+}
+
+type WorkflowNodeBrief struct {
+	NodeID           string
+	Body             string
+	CriteriaJson     string
+	PlannedFilesJson string
+	UpdatedAt        time.Time
 }
 
 type WorkflowNodeDep struct {
