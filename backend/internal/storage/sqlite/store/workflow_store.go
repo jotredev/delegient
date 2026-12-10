@@ -123,11 +123,22 @@ func loadWorkflowPlan(ctx context.Context, q *gen.Queries, row gen.WorkflowPlan)
 	if err != nil {
 		return domain.WorkflowPlan{}, err
 	}
+	plannedRows, err := q.ListWorkflowNodePlannedAgentsByPlan(ctx, row.ID)
+	if err != nil {
+		return domain.WorkflowPlan{}, fmt.Errorf("list workflow planned agents for plan %s: %w", row.ID, err)
+	}
+	planned := make(map[string]gen.WorkflowNodePlannedAgent, len(plannedRows))
+	for _, r := range plannedRows {
+		planned[r.NodeID] = r
+	}
 	position := map[domain.WorkflowNodeID]int{}
 	plan.Nodes = make([]domain.WorkflowNode, 0, len(nodes))
 	for _, n := range nodes {
 		node := workflowNodeFromRow(n)
 		node.Brief = briefs[node.ID]
+		if p, ok := planned[string(node.ID)]; ok {
+			node.PlannedAgent, node.PlannedModel, node.PlannedEffort = p.Agent, p.Model, p.Effort
+		}
 		position[node.ID] = node.Position
 		plan.Nodes = append(plan.Nodes, node)
 	}
@@ -263,6 +274,17 @@ func (s *Store) UpsertWorkflowPlan(ctx context.Context, in domain.WorkflowPlanIn
 		}
 		if err := upsertNodeBrief(ctx, q, ids[n.SubIssueNumber], *n.Brief, now); err != nil {
 			return domain.WorkflowPlan{}, err
+		}
+	}
+
+	for _, n := range in.Nodes {
+		if n.PlannedAgent == "" && n.PlannedModel == "" && n.PlannedEffort == "" {
+			continue
+		}
+		if err := q.UpsertWorkflowNodePlannedAgent(ctx, gen.UpsertWorkflowNodePlannedAgentParams{
+			NodeID: ids[n.SubIssueNumber], Agent: n.PlannedAgent, Model: n.PlannedModel, Effort: n.PlannedEffort,
+		}); err != nil {
+			return domain.WorkflowPlan{}, fmt.Errorf("upsert workflow node planned agent: %w", err)
 		}
 	}
 

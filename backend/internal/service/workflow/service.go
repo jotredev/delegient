@@ -85,6 +85,12 @@ func (s *Service) PutPlan(ctx context.Context, in PutPlanInput) (PlanView, error
 	if !found || orch.Kind != domain.KindOrchestrator || orch.ProjectID != in.ProjectID {
 		return PlanView{}, invalid("orchestrator session must be an orchestrator of the project")
 	}
+	// An agent that is not a known harness is ignored, never rejected.
+	for i := range in.Nodes {
+		if !domain.AgentHarness(in.Nodes[i].PlannedAgent).IsKnown() {
+			in.Nodes[i].PlannedAgent = ""
+		}
+	}
 	if err := domain.ValidateWorkflowPlanInput(in); err != nil {
 		return PlanView{}, mapStoreError(err)
 	}

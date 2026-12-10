@@ -9399,12 +9399,15 @@ export interface components {
             url?: string;
         };
         PutWorkflowNode: {
+            agent?: string;
             branch?: string;
             brief?: components["schemas"]["PutWorkflowBrief"];
             dependsOn?: number[];
+            effort?: string;
             estimateSeconds?: null | number;
             /** @enum {string} */
             kind: "worker" | "sync" | "e2e";
+            model?: string;
             subIssue: components["schemas"]["PutWorkflowSubIssue"];
         };
         PutWorkflowPlanRequest: {

@@ -1259,6 +1259,13 @@ type WorkflowNodeDep struct {
 	DependsOnNodeID string
 }
 
+type WorkflowNodePlannedAgent struct {
+	NodeID string
+	Agent  string
+	Model  string
+	Effort string
+}
+
 type WorkflowPlan struct {
 	ID                    string
 	ProjectID             string

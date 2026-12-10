@@ -57,12 +57,15 @@ func newWorkflowPlanPutCommand(ctx *commandContext) *cobra.Command {
 			"    \"status\": \"running\",\n" +
 			"    \"nodes\": [\n" +
 			"      {\"kind\": \"worker\", \"subIssue\": {\"number\": 20, \"url\": \"...\", \"title\": \"...\"}, \"dependsOn\": [],\n" +
+			"       \"agent\": \"claude-code\", \"model\": \"opus\", \"effort\": \"high\",\n" +
 			"       \"brief\": {\"body\": \"<the sub-issue body>\"}},\n" +
 			"      {\"kind\": \"worker\", \"subIssue\": {\"number\": 21, \"url\": \"...\", \"title\": \"...\"}, \"dependsOn\": [20]}\n" +
 			"    ]\n" +
 			"  }\n\n" +
 			"nodes[].brief is optional: body is the sub-issue text, from which the daemon reads its fixed sections " +
 			"(Goal, Context, May touch, Must not touch, Acceptance criteria, Delivery). " +
+			"nodes[].agent, model and effort are what you plan for the node: they show until a worker is bound, then the " +
+			"worker's real values win; an unknown agent is ignored. " +
 			"Optional too: nodes[].branch, estimateSeconds, finalPrUrl, brief.criteria and brief.plannedFiles.",
 		Args: usageArgs(cobra.NoArgs),
 		RunE: func(cmd *cobra.Command, args []string) error {

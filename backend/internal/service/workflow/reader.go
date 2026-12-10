@@ -397,6 +397,8 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 		nv.Agent = string(snap.Session.Harness)
 		nv.Model = snap.Session.Metadata.Model
 		nv.Effort = snap.Session.Metadata.Effort
+	} else if n.WorkerSessionID == "" {
+		nv.Agent, nv.Model, nv.Effort = n.PlannedAgent, n.PlannedModel, n.PlannedEffort
 	}
 	for _, dep := range n.DependsOn {
 		nv.DependsOn = append(nv.DependsOn, string(dep))

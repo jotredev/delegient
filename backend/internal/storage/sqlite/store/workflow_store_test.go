@@ -477,3 +477,38 @@ func TestUpsertWorkflowPlanResendKeepsSegmentsAndBrief(t *testing.T) {
 		t.Fatalf("stored brief lost on resend: %+v", b)
 	}
 }
+
+func TestUpsertWorkflowPlanPlannedAgent(t *testing.T) {
+	s, orch := wfSeed(t)
+	ctx := context.Background()
+	in := wfInput("p1", orch.ID)
+	in.Nodes[0].PlannedAgent, in.Nodes[0].PlannedModel, in.Nodes[0].PlannedEffort = "codex", "gpt-5", "high"
+	first, err := s.UpsertWorkflowPlan(ctx, in, wfNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := first.Nodes[0]; n.PlannedAgent != "codex" || n.PlannedModel != "gpt-5" || n.PlannedEffort != "high" {
+		t.Fatalf("planned values = %+v", n)
+	}
+	if n := first.Nodes[1]; n.PlannedAgent != "" || n.PlannedModel != "" || n.PlannedEffort != "" {
+		t.Fatalf("a node without a plan stays empty: %+v", n)
+	}
+	// A resend that omits them keeps them.
+	kept, err := s.UpsertWorkflowPlan(ctx, wfInput("p1", orch.ID), wfNow.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.Nodes[0].PlannedAgent != "codex" || kept.Nodes[0].PlannedModel != "gpt-5" {
+		t.Fatalf("resend without values must keep them: %+v", kept.Nodes[0])
+	}
+	// A resend that sends them updates them.
+	upd := wfInput("p1", orch.ID)
+	upd.Nodes[0].PlannedAgent, upd.Nodes[0].PlannedModel = "claude-code", "opus"
+	got, err := s.UpsertWorkflowPlan(ctx, upd, wfNow.Add(2*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := got.Nodes[0]; n.PlannedAgent != "claude-code" || n.PlannedModel != "opus" || n.PlannedEffort != "" {
+		t.Fatalf("resend must update: %+v", n)
+	}
+}
