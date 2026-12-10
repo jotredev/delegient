@@ -27044,6 +27044,8 @@ components:
       type: object
     PutWorkflowNode:
       properties:
+        agent:
+          type: string
         branch:
           type: string
         brief:
@@ -27052,6 +27054,8 @@ components:
           items:
             type: integer
           type: array
+        effort:
+          type: string
         estimateSeconds:
           type:
           - "null"
@@ -27061,6 +27065,8 @@ components:
           - worker
           - sync
           - e2e
+          type: string
+        model:
           type: string
         subIssue:
           $ref: '#/components/schemas/PutWorkflowSubIssue'
@@ -31708,9 +31714,25 @@ components:
       properties:
         body:
           type: string
+        context:
+          type: string
         criteria:
           items:
             $ref: '#/components/schemas/WorkflowCriterion'
+          type: array
+        delivery:
+          items:
+            type: string
+          type: array
+        goal:
+          type: string
+        mayTouch:
+          items:
+            type: string
+          type: array
+        mustNotTouch:
+          items:
+            type: string
           type: array
         plannedFiles:
           items:

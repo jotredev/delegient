@@ -435,3 +435,118 @@ func TestOnlyOneOpenSegmentPerNode(t *testing.T) {
 		t.Fatalf("reviewer lane is independent: %v", err)
 	}
 }
+
+func TestUpsertWorkflowPlanResendKeepsSegmentsAndBrief(t *testing.T) {
+	s, orch := wfSeed(t)
+	ctx := context.Background()
+	in := wfInput("p1", orch.ID)
+	in.Nodes[0].Brief = &domain.WorkflowNodeBrief{Body: "## Goal\nx", PlannedFiles: []string{"a.go"}}
+	first, err := s.UpsertWorkflowPlan(ctx, in, wfNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := first.Nodes[0].ID
+	if _, err := s.TransitionNodeSegment(ctx, id, "worker", "w1", "working", wfNow, "f1"); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.ListWorkflowSegments(ctx, first.ID)
+	if err != nil || len(before) != 1 {
+		t.Fatalf("segments before = %d, %v", len(before), err)
+	}
+
+	// Resend the plan with a new sub-issue and a changed dependency; the first
+	// node sends no brief, so its stored one stays.
+	again := wfInput("p1", orch.ID)
+	again.Nodes[2].DependsOn = []int{41}
+	again.Nodes = append(again.Nodes, domain.WorkflowNodeInput{Kind: domain.WorkflowNodeWorker, SubIssueNumber: 44, SubIssueTitle: "d", Branch: "feat/44"})
+	second, err := s.UpsertWorkflowPlan(ctx, again, wfNow.Add(time.Hour))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if second.ID != first.ID || second.Nodes[0].ID != id || len(second.Nodes) != 4 {
+		t.Fatalf("plan not updated in place: %+v", second)
+	}
+	after, err := s.ListWorkflowSegments(ctx, first.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(before, after) {
+		t.Fatalf("time segments changed by a resend:\nbefore=%+v\nafter=%+v", before, after)
+	}
+	if b := second.Nodes[0].Brief; b == nil || b.Body != "## Goal\nx" || len(b.PlannedFiles) != 1 {
+		t.Fatalf("stored brief lost on resend: %+v", b)
+	}
+}
+
+func TestUpsertWorkflowPlanPlannedAgent(t *testing.T) {
+	s, orch := wfSeed(t)
+	ctx := context.Background()
+	in := wfInput("p1", orch.ID)
+	in.Nodes[0].PlannedAgent, in.Nodes[0].PlannedModel, in.Nodes[0].PlannedEffort = "codex", "gpt-5", "high"
+	first, err := s.UpsertWorkflowPlan(ctx, in, wfNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := first.Nodes[0]; n.PlannedAgent != "codex" || n.PlannedModel != "gpt-5" || n.PlannedEffort != "high" {
+		t.Fatalf("planned values = %+v", n)
+	}
+	if n := first.Nodes[1]; n.PlannedAgent != "" || n.PlannedModel != "" || n.PlannedEffort != "" {
+		t.Fatalf("a node without a plan stays empty: %+v", n)
+	}
+	// A resend that omits them keeps them.
+	kept, err := s.UpsertWorkflowPlan(ctx, wfInput("p1", orch.ID), wfNow.Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kept.Nodes[0].PlannedAgent != "codex" || kept.Nodes[0].PlannedModel != "gpt-5" {
+		t.Fatalf("resend without values must keep them: %+v", kept.Nodes[0])
+	}
+	// A resend that sends them updates them.
+	upd := wfInput("p1", orch.ID)
+	upd.Nodes[0].PlannedAgent, upd.Nodes[0].PlannedModel = "claude-code", "opus"
+	got, err := s.UpsertWorkflowPlan(ctx, upd, wfNow.Add(2*time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := got.Nodes[0]; n.PlannedAgent != "claude-code" || n.PlannedModel != "opus" || n.PlannedEffort != "" {
+		t.Fatalf("resend must update: %+v", n)
+	}
+}
+
+func TestSetNodeBriefBodyIfEmpty(t *testing.T) {
+	s, orch := wfSeed(t)
+	ctx := context.Background()
+	in := wfInput("p1", orch.ID)
+	in.Nodes[1].Brief = &domain.WorkflowNodeBrief{Body: "explicit"}
+	in.Nodes[2].Brief = &domain.WorkflowNodeBrief{Criteria: []domain.WorkflowCriterion{{Text: "c"}}, PlannedFiles: []string{"f.go"}}
+	plan, err := s.UpsertWorkflowPlan(ctx, in, wfNow)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// No brief row yet: written.
+	if ok, err := s.SetNodeBriefBodyIfEmpty(ctx, plan.Nodes[0].ID, "fetched", wfNow); err != nil || !ok {
+		t.Fatalf("empty node = %v, %v", ok, err)
+	}
+	// An explicit body is never replaced.
+	if ok, err := s.SetNodeBriefBodyIfEmpty(ctx, plan.Nodes[1].ID, "fetched", wfNow); err != nil || ok {
+		t.Fatalf("explicit body = %v, %v", ok, err)
+	}
+	// A brief with criteria and files but no body gets the body and keeps the rest.
+	if ok, err := s.SetNodeBriefBodyIfEmpty(ctx, plan.Nodes[2].ID, "fetched", wfNow); err != nil || !ok {
+		t.Fatalf("criteria-only brief = %v, %v", ok, err)
+	}
+	got, err := s.GetWorkflowPlan(ctx, plan.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Nodes[0].Brief.Body != "fetched" || got.Nodes[1].Brief.Body != "explicit" {
+		t.Fatalf("bodies = %q, %q", got.Nodes[0].Brief.Body, got.Nodes[1].Brief.Body)
+	}
+	if b := got.Nodes[2].Brief; b.Body != "fetched" || len(b.Criteria) != 1 || len(b.PlannedFiles) != 1 {
+		t.Fatalf("criteria and files must stay: %+v", b)
+	}
+	// Written once: a second fetch is a no-op.
+	if ok, _ := s.SetNodeBriefBodyIfEmpty(ctx, plan.Nodes[0].ID, "again", wfNow); ok {
+		t.Fatal("a stored body must not be replaced")
+	}
+}

@@ -111,9 +111,14 @@ type WorkflowNode struct {
 	DependsOn []WorkflowNodeID
 	// Brief is what the orchestrator reported about the sub-issue (body,
 	// criteria, planned files); nil when it reported none.
-	Brief     *WorkflowNodeBrief
-	CreatedAt time.Time
-	UpdatedAt time.Time
+	Brief *WorkflowNodeBrief
+	// PlannedAgent, PlannedModel and PlannedEffort are what the orchestrator
+	// planned for the node. They are shown only until a worker is bound.
+	PlannedAgent  string
+	PlannedModel  string
+	PlannedEffort string
+	CreatedAt     time.Time
+	UpdatedAt     time.Time
 }
 
 // WorkflowPlanInput is a full replacement of a plan's definition.
@@ -143,6 +148,11 @@ type WorkflowNodeInput struct {
 	DependsOn       []int
 	// Brief replaces the stored brief when non-nil; nil keeps it.
 	Brief *WorkflowNodeBrief
+	// PlannedAgent, PlannedModel and PlannedEffort replace the stored planned
+	// values when any is set; all empty keeps them.
+	PlannedAgent  string
+	PlannedModel  string
+	PlannedEffort string
 }
 
 // CriterionStatus is the result the orchestrator recorded for one acceptance

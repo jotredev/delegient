@@ -215,6 +215,15 @@ type BriefView struct {
 	Body         string          `json:"body"`
 	Criteria     []CriterionView `json:"criteria"`
 	PlannedFiles []string        `json:"plannedFiles"`
+	// Goal, Context, MayTouch, MustNotTouch and Delivery are the fixed
+	// sections of the sub-issue body ("## Goal", "## Context", "## May touch",
+	// "## Must not touch", "## Delivery"). Each is absent when the body does
+	// not have that section; the text is never filled in.
+	Goal         string   `json:"goal,omitempty"`
+	Context      string   `json:"context,omitempty"`
+	MayTouch     []string `json:"mayTouch,omitempty"`
+	MustNotTouch []string `json:"mustNotTouch,omitempty"`
+	Delivery     []string `json:"delivery,omitempty"`
 }
 
 // NodeView is one plan node.
