@@ -13,7 +13,15 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	fetchWorkerChanges: vi.fn().mockResolvedValue({ data: null, demo: false }),
 	fetchWorkerFileDiff: vi.fn().mockResolvedValue({ patch: "", deferred: null, error: null }),
 	fetchWorkerPrFiles: vi.fn().mockResolvedValue({ files: [], truncated: false }),
-	workflowPanelKeys: { firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], prFiles: (id: string, n: number) => ["pf", id, n], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
+	fetchDeliveredPrompts: vi.fn().mockResolvedValue([{ createdAt: "2026-12-09T12:00:00Z", id: 1, origin: "orchestrator", role: "task", text: "The brief" }]),
+	fetchToolCalls: vi.fn().mockResolvedValue([]),
+	fetchSessionServers: vi.fn().mockResolvedValue([]),
+	fetchSessionSkills: vi.fn().mockResolvedValue([]),
+	fetchSessionEvents: vi.fn().mockResolvedValue({ currentFile: null, events: [], serverNow: "2026-12-09T12:00:00Z" }),
+	fetchWorkflowSegments: vi.fn().mockResolvedValue([]),
+	TOOL_CALLS_PAGE: 50,
+	SESSION_EVENTS_LIMIT: 500,
+	workflowPanelKeys: { prompts: (id: string) => ["pr", id], toolCalls: (id: string, k: string) => ["tc", id, k], servers: (id: string) => ["sv", id], skills: (id: string) => ["sk", id], events: (id: string) => ["ev", id], time: (id: string) => ["tm", id], firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], prFiles: (id: string, n: number) => ["pf", id, n], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
 }));
 
 import { WorkerPanel } from "./WorkerPanel";
@@ -68,6 +76,19 @@ describe("WorkerPanel", () => {
 		await user.click(screen.getByRole("radio", { name: "Time" }));
 		expect(p.onWidth).toHaveBeenLastCalledWith("wide");
 		await user.click(screen.getByRole("radio", { name: "Git" }));
+		expect(p.onWidth).toHaveBeenLastCalledWith("default");
+	});
+
+	it("opens Instructions, Activity and History in their own tabs, and stays at the default width", async () => {
+		const user = userEvent.setup();
+		const p = props();
+		render(wrap(<WorkerPanel {...p} node={nodeOf(43)} />));
+		await user.click(screen.getByRole("radio", { name: "Instructions" }));
+		expect(await screen.findByTestId("worker-instructions")).toBeInTheDocument();
+		await user.click(screen.getByRole("radio", { name: "Activity" }));
+		expect(await screen.findByTestId("worker-activity")).toBeInTheDocument();
+		await user.click(screen.getByRole("radio", { name: "History" }));
+		expect(await screen.findByTestId("worker-history")).toBeInTheDocument();
 		expect(p.onWidth).toHaveBeenLastCalledWith("default");
 	});
 

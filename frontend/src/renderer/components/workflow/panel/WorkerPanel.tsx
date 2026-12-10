@@ -12,6 +12,7 @@ import { PanelFrame, type PanelLayout, type PanelWidth } from "./PanelFrame";
 import { WorkerActivityTab } from "./WorkerActivityTab";
 import { WorkerChangesTab } from "./WorkerChangesTab";
 import { WorkerGitTab } from "./WorkerGitTab";
+import { WorkerHistoryTab } from "./WorkerHistoryTab";
 import { WorkerInstructionsTab } from "./WorkerInstructionsTab";
 import { WorkerSummaryTab } from "./WorkerSummaryTab";
 import { WorkerTabs } from "./WorkerTabs";
@@ -28,6 +29,7 @@ function WorkerTabBody({ tab, plan, node, onSelect }: { tab: WorkerTab; plan: Wo
 	if (tab === "changes") return <WorkerChangesTab node={node} plan={plan} />;
 	if (tab === "instructions") return <WorkerInstructionsTab node={node} />;
 	if (tab === "activity") return <WorkerActivityTab node={node} />;
+	if (tab === "history") return <WorkerHistoryTab node={node} plan={plan} />;
 	if (tab === "git") return <WorkerGitTab node={node} plan={plan} />;
 	return <p className="mt-3 px-1 text-control text-muted-foreground">{t("workflow.detail.pending")}</p>;
 }
