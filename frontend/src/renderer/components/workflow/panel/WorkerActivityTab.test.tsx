@@ -91,6 +91,7 @@ describe("WorkerActivityTab", () => {
 		expect(mcp).toHaveTextContent("3 uses");
 		expect(mcp).toHaveTextContent("zalando/go-keyring: guardar un secreto en el llavero");
 		expect(mcp).toHaveTextContent("resolve-library-id");
+		expect(mcp).not.toHaveTextContent(/\d{2}:\d{2}/);
 	});
 
 	it("does not invent a description for a skill the catalog does not know", async () => {

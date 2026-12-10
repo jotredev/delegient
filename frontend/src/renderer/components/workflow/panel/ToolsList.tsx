@@ -70,9 +70,8 @@ export function ToolsList({ groups, servers }: { groups: ToolGroups; servers: re
 							<Tool aside={t("workflow.activity.uses", { count: mcp.uses })} data-testid="mcp-row" key={mcp.server} name={mcp.server} tag={<Tag kind="mcp">MCP</Tag>}>
 								<ul className={callsClass}>
 									{mcp.calls.map((call) => (
-										<li className={callClass} key={call.id}>
-											<span className={callLabel}>{formatClockTime(call.at)}</span>
-											<span className="[overflow-wrap:anywhere]">{call.summary || <span className="font-mono text-xs">{call.name}</span>}</span>
+										<li className="text-[13px] [overflow-wrap:anywhere]" key={call.id}>
+											{call.summary || <span className="font-mono text-xs">{call.name}</span>}
 										</li>
 									))}
 								</ul>
