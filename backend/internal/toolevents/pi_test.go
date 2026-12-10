@@ -12,7 +12,7 @@ import (
 
 // piFixture feeds the invented session in testdata through the pairing, the way
 // the usage reader does, and returns every event in order.
-func piFixture(t *testing.T, calls *PiCalls) []domain.ToolEvent {
+func piFixture(t *testing.T, calls *CallPairs) []domain.ToolEvent {
 	t.Helper()
 	f, err := os.Open("testdata/pi_session_v3.jsonl")
 	if err != nil {

@@ -217,7 +217,7 @@ func usdToNanos(usd float64) (int64, bool) {
 // records nothing). A call and its result are two records that can land in two
 // reads, so the pairing outlives a read; it lives in memory, per source and
 // generation, and is bounded.
-func piToolCalls(source domain.UsageSourceRecord, dialect piDialect) *toolevents.PiCalls {
+func piToolCalls(source domain.UsageSourceRecord, dialect piDialect) *toolevents.CallPairs {
 	if dialect.toolHarness == "" {
 		return nil
 	}
@@ -245,5 +245,5 @@ const maxPiCallSources = 256
 
 var (
 	piCallsMu       sync.Mutex
-	piCallsBySource = map[piCallsKey]*toolevents.PiCalls{}
+	piCallsBySource = map[piCallsKey]*toolevents.CallPairs{}
 )

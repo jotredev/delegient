@@ -144,6 +144,10 @@ type ToolEventInput struct {
 	// carry one itself (a transcript record states it once, in its header), so
 	// the adapter can make the paths it reports relative. Empty when unknown.
 	Cwd string
+	// Call is the event of the call this record completes, for a transcript
+	// whose result record does not name the tool (Copilot): the adapter takes
+	// the kind and what may be kept of the result from it. Nil on a first read.
+	Call *ToolEvent
 }
 
 // ToolEventAdapter turns one harness's raw tool-call input into ToolEvents. One

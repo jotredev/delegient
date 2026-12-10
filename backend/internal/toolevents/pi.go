@@ -6,7 +6,6 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -257,73 +256,16 @@ func parsePiTime(s string) *time.Time {
 	return &t
 }
 
-// PiCalls pairs the two records of a pi tool call across reads of one session
-// file. A result names neither the file a read or edit touched nor the working
-// directory, so the call's own event is remembered by id, bounded and in memory
-// only. A result whose call was not seen (the daemon started in the middle of
-// the file, or restarted between the two records) is dropped for read and edit,
-// where a row without a path would be meaningless, and kept for the rest.
-type PiCalls struct {
-	mu      sync.Mutex
-	cwd     string
-	paths   map[string][]string
-	order   []string
-	adapter Pi
-}
-
-const maxPiPendingCalls = 512
-
-// NewPiCalls returns an empty pairing for one session file.
-func NewPiCalls(adapter Pi) *PiCalls {
-	return &PiCalls{adapter: adapter, paths: map[string][]string{}}
-}
-
-// Events reads one JSONL record of the session file.
-func (c *PiCalls) Events(record []byte) []domain.ToolEvent {
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	var head struct {
-		Type string `json:"type"`
-		Cwd  string `json:"cwd"`
-	}
-	if json.Unmarshal(bytes.TrimPrefix(record, []byte("\xef\xbb\xbf")), &head) != nil {
-		return nil
-	}
-	switch head.Type {
-	case PiSessionEvent:
-		if cwd := strings.TrimSpace(head.Cwd); cwd != "" {
-			c.cwd = cwd
+// NewPiCalls returns the pairing of one pi session file's records.
+func NewPiCalls(adapter Pi) *CallPairs {
+	return NewCallPairs(adapter, PiRecordEvent, func(record []byte) (string, bool) {
+		var head struct {
+			Type string `json:"type"`
+			Cwd  string `json:"cwd"`
 		}
-		return nil
-	case PiRecordEvent:
-	default:
-		return nil
-	}
-	events := c.adapter.Extract(domain.ToolEventInput{
-		Source: domain.ToolSourceTranscript, Event: PiRecordEvent, Payload: record, Cwd: c.cwd,
+		if json.Unmarshal(bytes.TrimPrefix(record, []byte("\xef\xbb\xbf")), &head) != nil || head.Type != PiSessionEvent {
+			return "", false
+		}
+		return strings.TrimSpace(head.Cwd), true
 	})
-	out := events[:0]
-	for _, ev := range events {
-		switch {
-		case ev.Status == domain.ToolStatusRunning:
-			if ev.Kind == domain.ToolCallRead || ev.Kind == domain.ToolCallEdit {
-				if _, seen := c.paths[ev.ID]; !seen {
-					if len(c.order) >= maxPiPendingCalls {
-						delete(c.paths, c.order[0])
-						c.order = c.order[1:]
-					}
-					c.order = append(c.order, ev.ID)
-				}
-				c.paths[ev.ID] = ev.FilePaths
-			}
-		case ev.Kind == domain.ToolCallRead || ev.Kind == domain.ToolCallEdit:
-			paths, ok := c.paths[ev.ID]
-			if !ok {
-				continue
-			}
-			ev.FilePaths = paths
-		}
-		out = append(out, ev)
-	}
-	return out
 }
