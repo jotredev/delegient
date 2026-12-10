@@ -1064,6 +1064,8 @@ type SessionToolCall struct {
 	StartedAt     time.Time
 	EndedAt       sql.NullTime
 	FilePath      string
+	ResponseBytes sql.NullInt64
+	InSubagent    int64
 }
 
 type SessionVersionMove struct {

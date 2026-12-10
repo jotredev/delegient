@@ -67,3 +67,46 @@ func TestHookForwardsSkillAndMCPNamesOnly(t *testing.T) {
 		t.Fatal("MCP inputs and outputs must not be forwarded")
 	}
 }
+
+func TestHookForwardsMCPResponseSizeNotContent(t *testing.T) {
+	text := `{"tool_name":"mcp__figma__get_design","tool_use_id":"m1","tool_input":{"id":"private-in"},` +
+		`"tool_response":[{"type":"text","text":"private-out-1"},{"type":"image","source":{"data":"AAAAAAAAAAAAAAAAAAAA"}},{"type":"text","text":"xy"}]}`
+	post := sendToolHook(t, "post-tool-use", text)
+	if post.ToolCall == nil || post.ToolCall.ResponseBytes == nil || *post.ToolCall.ResponseBytes != int64(len("private-out-1")+len("xy")) {
+		t.Fatalf("post = %+v: only the text blocks are measured", post.ToolCall)
+	}
+	if post.ToolCall.Subagent {
+		t.Fatal("a main-agent call is not a subagent call")
+	}
+	raw, _ := json.Marshal(post)
+	if strings.Contains(string(raw), "private") {
+		t.Fatalf("the response content must never leave the hook: %s", raw)
+	}
+
+	wrapped := sendToolHook(t, "post-tool-use", `{"tool_name":"mcp__db__q","tool_use_id":"m2","agent_id":"sub-1","tool_response":{"content":[{"type":"text","text":"12345"}]}}`)
+	if wrapped.ToolCall == nil || wrapped.ToolCall.ResponseBytes == nil || *wrapped.ToolCall.ResponseBytes != 5 || !wrapped.ToolCall.Subagent {
+		t.Fatalf("wrapped = %+v", wrapped.ToolCall)
+	}
+	plain := sendToolHook(t, "post-tool-use", `{"tool_name":"mcp__db__q","tool_use_id":"m3","tool_response":"abcdef"}`)
+	if plain.ToolCall == nil || plain.ToolCall.ResponseBytes == nil || *plain.ToolCall.ResponseBytes != 6 {
+		t.Fatalf("plain = %+v", plain.ToolCall)
+	}
+}
+
+func TestHookReportsNoMCPResponseSizeWhenThereIsNoResponse(t *testing.T) {
+	pre := sendToolHook(t, "pre-tool-use", `{"tool_name":"mcp__db__q","tool_use_id":"m4","tool_input":{}}`)
+	failed := sendToolHook(t, "post-tool-use-failure", `{"tool_name":"mcp__db__q","tool_use_id":"m5","error":"boom"}`)
+	noResponse := sendToolHook(t, "post-tool-use", `{"tool_name":"mcp__db__q","tool_use_id":"m6"}`)
+	for name, r := range map[string]setActivityAPIRequest{"pre": pre, "failure": failed, "no response": noResponse} {
+		if r.ToolCall == nil || r.ToolCall.ResponseBytes != nil {
+			t.Fatalf("%s: size must be absent, got %+v", name, r.ToolCall)
+		}
+	}
+}
+
+func TestHookDoesNotMeasureOtherToolResponses(t *testing.T) {
+	r := sendToolHook(t, "post-tool-use", `{"tool_name":"Skill","tool_use_id":"s2","tool_input":{"skill":"x"},"tool_response":"private"}`)
+	if r.ToolCall == nil || r.ToolCall.ResponseBytes != nil {
+		t.Fatalf("only MCP responses are measured: %+v", r.ToolCall)
+	}
+}

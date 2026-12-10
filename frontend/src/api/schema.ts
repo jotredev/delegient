@@ -4447,6 +4447,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/mcp-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the approximate tokens and cost each MCP server added to a session */
+        get: operations["getSessionMCPUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/merge-policy": {
         parameters: {
             query?: never;
@@ -8854,6 +8871,40 @@ export interface components {
         LoadPRDetailsRequest: {
             prUrl: string;
         };
+        MCPServerUsageResponse: {
+            /** @description Always true: no agent reports per-tool use, these are Delegient's estimates. */
+            approximate: boolean;
+            /**
+             * @description measured_delta: the growth of the model's reported input around the call. size_estimate: response bytes divided by 4. mixed: both across the server's calls.
+             * @enum {string}
+             */
+            basis?: "" | "measured_delta" | "size_estimate" | "mixed";
+            /** @description Summed response size of the sized calls. Only the size is kept, never the response. */
+            bytes?: null | number;
+            /**
+             * @description reported when every priced response carried provider-reported usage, calculated otherwise.
+             * @enum {string}
+             */
+            costKind?: "" | "reported" | "calculated";
+            /** @description Approximate cost in nano-USD, priced with the usage rates of the model responses that carried the tokens. Absent when any of those has no price. */
+            costNanos?: null | number;
+            /** @description Tokens the responses added to the context. */
+            injectedTokens?: null | number;
+            server: string;
+            /** @description Calls whose response size was recorded; only these feed the figures below. */
+            sizedCalls?: number;
+            tokens?: components["schemas"]["MCPTokensResponse"];
+            /** @description Calls recorded for the server. */
+            uses: number;
+        };
+        MCPTokensResponse: {
+            /** @description Tokens the later model responses re-read from the cache, until the context was compacted. */
+            cacheRead?: null | number;
+            /** @description Tokens of the responses the next model response wrote to the cache. */
+            cacheWrite?: null | number;
+            /** @description Tokens of the responses the next model response billed as plain input. */
+            uncachedInput?: null | number;
+        };
         MarkAllNotificationsReadRequest: {
             /** @description Acknowledge exactly these notifications. Omit to acknowledge every unread notification; paginating clients should send the ids they actually rendered so later pages stay unread. */
             ids?: string[];
@@ -9916,6 +9967,9 @@ export interface components {
             targetMode: "chat" | "tui";
             transition?: components["schemas"]["SessionInterfaceTransition"];
         };
+        SessionMCPUsageResponse: {
+            mcpUsage: components["schemas"]["MCPServerUsageResponse"][];
+        };
         SessionMemoryProcessResponse: {
             command: string;
             /**
@@ -10258,6 +10312,10 @@ export interface components {
             name?: string;
             /** @description Head and tail of the command output. */
             outputExcerpt?: string;
+            /** @description Size in bytes of an MCP call's response text. Only the size is kept, never the response. */
+            responseBytes?: null | number;
+            /** @description The call was made by a subagent. */
+            subagent?: boolean;
             /** @description The tool's own description of what it does, when the agent supplied one. */
             summary?: string;
         };
@@ -27828,6 +27886,65 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getSessionMCPUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionMCPUsageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

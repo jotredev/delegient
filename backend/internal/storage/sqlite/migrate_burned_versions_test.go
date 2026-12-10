@@ -318,6 +318,7 @@ var shippedMigrations = map[int64]string{
 	20261210000017074: "20261210000017074_session_delivered_prompts.sql",
 	20261210001113326: "20261210001113326_session_tool_call_file_path.sql",
 	20261210130333246: "20261210130333246_workflow_node_planned_agent.sql",
+	20261210150608333: "20261210150608333_mcp_response_size.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they

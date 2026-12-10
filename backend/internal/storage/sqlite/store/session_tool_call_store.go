@@ -39,6 +39,7 @@ func (s *Store) UpsertToolCall(ctx context.Context, c domain.ToolCall) error {
 		SessionID: string(c.SessionID), ToolUseID: c.ToolUseID, Kind: c.Kind, Name: c.Name, McpServer: c.MCPServer,
 		Summary: c.Summary, Command: c.Command, OutputExcerpt: c.OutputExcerpt, ExitCode: exit, Failed: failed,
 		StartedAt: started.UTC(), EndedAt: wfNullTime(c.EndedAt), FilePath: c.FilePath,
+		ResponseBytes: nullInt(c.ResponseBytes), InSubagent: boolInt(c.InSubagent),
 	}); err != nil {
 		return fmt.Errorf("upsert tool call %s/%s: %w", c.SessionID, c.ToolUseID, err)
 	}

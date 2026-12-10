@@ -84,6 +84,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/hookprocess"
 	importsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/importer"
 	linkpreviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/linkpreview"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/mcpusage"
 	notificationsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/notification"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/panes"
 	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
@@ -1431,6 +1432,7 @@ func Run(buildVersion string) (retErr error) {
 		ActivityLog:        sessionActivityLog{store},
 		DeliveredPrompts:   store,
 		SessionEvents:      store,
+		MCPUsage:           &mcpusage.Service{Source: store},
 		Awake:              awakeSvc,
 		Projects:           projectSvc,
 		ArtifactVersions:   lcStack.ArtifactVersions,
