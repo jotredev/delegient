@@ -44,7 +44,7 @@ func TestHookForwardsBashResponseButNotFileBodies(t *testing.T) {
 	// File bodies and prompts of other tools never leave the hook: a file tool
 	// carries its name and path only.
 	file := sendToolHook(t, "post-tool-use", `{"tool_name":"Write","tool_use_id":"tu4","tool_input":{"file_path":"/a","content":"SECRET BODY"},"tool_response":{"content":"SECRET BODY"}}`)
-	if file.ToolCall == nil || file.ToolCall.Kind != "tool" || file.ToolCall.FilePath != "/a" || file.ToolCall.Command != "" || file.ToolCall.OutputExcerpt != "" {
+	if file.ToolCall == nil || file.ToolCall.Kind != "edit" || file.ToolCall.FilePath != "/a" || file.ToolCall.Command != "" || file.ToolCall.OutputExcerpt != "" {
 		t.Fatalf("Write must be recorded by path only: %+v", file.ToolCall)
 	}
 	raw, _ := json.Marshal(file)
@@ -108,5 +108,25 @@ func TestHookDoesNotMeasureOtherToolResponses(t *testing.T) {
 	r := sendToolHook(t, "post-tool-use", `{"tool_name":"Skill","tool_use_id":"s2","tool_input":{"skill":"x"},"tool_response":"private"}`)
 	if r.ToolCall == nil || r.ToolCall.ResponseBytes != nil {
 		t.Fatalf("only MCP responses are measured: %+v", r.ToolCall)
+	}
+}
+
+func TestHookRecordsNoToolCallForAHarnessWithoutAnAdapter(t *testing.T) {
+	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
+	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-1")
+	cfg := setConfigEnv(t)
+	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
+	writeRunFileFor(t, cfg, srv)
+	// A Codex spawn hook is reported (it drives subagent tracking) yet records no tool call.
+	payload := `{"session_id":"native-root","tool_name":"spawn_agent","tool_use_id":"call-1","tool_response":"{\"task_name\":\"/root/worker\"}"}`
+	if _, _, err := executeCLI(t, Deps{In: strings.NewReader(payload), ProcessAlive: func(int) bool { return true }}, "hooks", "codex", "post-tool-use"); err != nil {
+		t.Fatal(err)
+	}
+	var request setActivityAPIRequest
+	if err := json.Unmarshal([]byte(capture.body), &request); err != nil {
+		t.Fatal(err)
+	}
+	if request.ToolCall != nil || request.ToolCalls != nil {
+		t.Fatalf("a harness with no tool-event adapter recorded %+v %+v", request.ToolCall, request.ToolCalls)
 	}
 }

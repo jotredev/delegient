@@ -2445,6 +2445,20 @@ paths:
       summary: Refresh the cached local agent adapter catalog
       tags:
       - agents
+  /api/v1/agents/tool-capabilities:
+    get:
+      operationId: listAgentToolCapabilities
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListToolCapabilitiesResponse'
+          description: OK
+      summary: List which tool-call fields each agent reports, from which source,
+        and why a field is missing
+      tags:
+      - agents
   /api/v1/approvals:
     get:
       operationId: listApprovals
@@ -19350,6 +19364,35 @@ components:
       - effectiveReadiness
       - usageCount
       type: object
+    AgentToolCapabilities:
+      properties:
+        agent:
+          type: string
+        fields:
+          items:
+            $ref: '#/components/schemas/ToolFieldCapability'
+          type: array
+        group:
+          description: The adapter family this agent belongs to.
+          type: string
+        sources:
+          items:
+            $ref: '#/components/schemas/ToolSourceCapability'
+          type: array
+        status:
+          description: provided when any source reports tool calls today.
+          enum:
+          - provided
+          - not_yet
+          - not_available
+          type: string
+      required:
+      - agent
+      - group
+      - status
+      - sources
+      - fields
+      type: object
     AgentUpdateAdvisory:
       properties:
         agentId:
@@ -25471,6 +25514,15 @@ components:
       required:
       - shellTerminals
       type: object
+    ListToolCapabilitiesResponse:
+      properties:
+        agents:
+          items:
+            $ref: '#/components/schemas/AgentToolCapabilities'
+          type: array
+      required:
+      - agents
+      type: object
     ListWorkflowPlansResponse:
       properties:
         plans:
@@ -29237,6 +29289,12 @@ components:
           description: Shell command text.
           maxLength: 4096
           type: string
+        endedAt:
+          description: When the agent says the call ended.
+          format: date-time
+          type:
+          - "null"
+          - string
         exitCode:
           description: Exit code, when the agent reports one.
           type:
@@ -29249,21 +29307,34 @@ components:
             it.
           maxLength: 4096
           type: string
+        harness:
+          description: The agent that made the call.
+          type: string
         kind:
-          description: What kind of call this is. tool is a file read or edit, recorded
-            by name and path only.
+          description: What kind of call this is. tool is the legacy kind of a file
+            read or edit, now read or edit; file calls are recorded by name and path
+            only.
           enum:
           - command
           - skill
           - mcp
           - tool
+          - read
+          - edit
+          - search
+          - web
+          - subagent
+          - other
           type: string
         mcpServer:
           description: MCP server name, for an MCP call.
           type: string
+        mcpTool:
+          description: The tool part of an MCP call.
+          type: string
         name:
-          description: 'Tool name: Bash for a command, the skill name, or the MCP
-            tool name.'
+          description: 'Display name: the shell tool for a command, the skill name,
+            the MCP tool name, or the tool''s own name.'
           type: string
         outputExcerpt:
           description: Head and tail of the command output.
@@ -29276,12 +29347,50 @@ components:
           type:
           - "null"
           - integer
+        source:
+          description: Where the event was read from.
+          enum:
+          - ""
+          - hook
+          - transcript
+          - chat
+          type: string
+        startedAt:
+          description: When the agent says the call started; absent when it gives
+            no time, and the daemon stamps the time it received the hook.
+          format: date-time
+          type:
+          - "null"
+          - string
+        status:
+          description: How far the call got.
+          enum:
+          - ""
+          - running
+          - ok
+          - failed
+          - unknown
+          type: string
         subagent:
           description: The call was made by a subagent.
           type: boolean
         summary:
           description: The tool's own description of what it does, when the agent
             supplied one.
+          type: string
+        timeOrigin:
+          description: Whose clock the times come from.
+          enum:
+          - ""
+          - harness
+          - received
+          type: string
+        toolName:
+          description: The tool as the agent named it.
+          type: string
+        toolUseId:
+          description: The agent's id for the call. The hook's own tool use id names
+            the first call; this names each further one.
           type: string
       required:
       - kind
@@ -29391,8 +29500,16 @@ components:
           type: string
         toolCall:
           $ref: '#/components/schemas/SessionToolCallFacts'
-          description: The command, skill or MCP call this tool-use hook reports,
-            kept in the session's recorded tool calls.
+          description: The tool call this tool-use hook reports, kept in the session's
+            recorded tool calls.
+        toolCalls:
+          description: Further tool calls the same hook reports, each with its own
+            toolUseId.
+          items:
+            $ref: '#/components/schemas/SessionToolCallFacts'
+          type:
+          - "null"
+          - array
         toolName:
           description: Native tool name, for tool-use hook events.
           type: string
@@ -30991,6 +31108,66 @@ components:
       - startedAt
       - endedAt
       - durationMs
+      type: object
+    ToolFieldCapability:
+      properties:
+        field:
+          enum:
+          - id
+          - kind
+          - tool_name
+          - mcp
+          - command
+          - output_excerpt
+          - file_paths
+          - started_at
+          - ended_at
+          - status
+          - exit_code
+          - response_bytes
+          - subagent
+          type: string
+        reason:
+          description: A caveat on a provided field, or why it is not provided.
+          type: string
+        source:
+          description: Where a provided field comes from.
+          enum:
+          - ""
+          - hook
+          - transcript
+          - chat
+          type: string
+        status:
+          enum:
+          - provided
+          - not_yet
+          - not_available
+          type: string
+      required:
+      - field
+      - status
+      type: object
+    ToolSourceCapability:
+      properties:
+        reason:
+          description: Why it is not provided, or the plan. Empty when provided.
+          type: string
+        source:
+          enum:
+          - hook
+          - transcript
+          - chat
+          type: string
+        status:
+          enum:
+          - provided
+          - not_yet
+          - not_available
+          type: string
+      required:
+      - source
+      - status
       type: object
     TrackerIntakeConfig:
       properties:

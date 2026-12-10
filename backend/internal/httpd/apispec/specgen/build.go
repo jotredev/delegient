@@ -356,6 +356,10 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersMCPServerUsageResponse":       "MCPServerUsageResponse",
 	"ControllersMCPTokensResponse":            "MCPTokensResponse",
 	"ControllersSessionMCPUsageResponse":      "SessionMCPUsageResponse",
+	"ControllersToolSourceCapability":         "ToolSourceCapability",
+	"ControllersToolFieldCapability":          "ToolFieldCapability",
+	"ControllersAgentToolCapabilities":        "AgentToolCapabilities",
+	"ControllersListToolCapabilitiesResponse": "ListToolCapabilitiesResponse",
 	"ControllersWorkflowPlanIDParam":          "WorkflowPlanIDParam",
 	"ControllersListWorkflowPlansQuery":       "ListWorkflowPlansQuery",
 	"ControllersWorkflowPlanResponse":         "WorkflowPlanResponse",
@@ -5170,6 +5174,7 @@ func workflowOperations() []operation {
 		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/delivered-prompts", id: "listSessionDeliveredPrompts", tag: "workflow", summary: "List the prompts delivered to a session's agent, with who caused each", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.ListDeliveredPromptsResponse{}}}, errs...)},
 		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/events", id: "listSessionEvents", tag: "workflow", summary: "List a session's merged timeline: tool calls, file reads and edits, delivered prompts, review rounds and PR changes", pathParams: []any{controllers.SessionIDParam{}, controllers.ListSessionEventsQuery{}}, resps: append([]respUnit{{http.StatusOK, controllers.ListSessionEventsResponse{}}}, errs...)},
 		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/mcp-usage", id: "getSessionMCPUsage", tag: "workflow", summary: "Get the approximate tokens and cost each MCP server added to a session", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.SessionMCPUsageResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/agents/tool-capabilities", id: "listAgentToolCapabilities", tag: "agents", summary: "List which tool-call fields each agent reports, from which source, and why a field is missing", resps: []respUnit{{http.StatusOK, controllers.ListToolCapabilitiesResponse{}}}},
 		{method: http.MethodGet, path: "/api/v1/workflow-plans/{planId}/time", id: "getWorkflowPlanTime", tag: "workflow", summary: "Get the time segments and counted time of a workflow plan", pathParams: plan, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowTimeResponse{}}}, errs...)},
 	}
 }

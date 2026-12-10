@@ -1,0 +1,61 @@
+// Package toolevents is the seam between each agent harness's own tool-call
+// format and the one ToolEvent contract (domain.ToolEvent): every harness gets
+// an adapter that turns its raw hook payload, transcript record or chat event
+// into ToolEvents, the same idea as an AI SDK normalizing each provider into one
+// response shape. Past the adapter nothing knows which harness produced an event.
+package toolevents
+
+import (
+	"sync"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
+
+// Registry maps a harness to its adapter.
+type Registry struct {
+	mu       sync.RWMutex
+	adapters map[domain.AgentHarness]domain.ToolEventAdapter
+}
+
+// NewRegistry returns an empty registry.
+func NewRegistry() *Registry {
+	return &Registry{adapters: map[domain.AgentHarness]domain.ToolEventAdapter{}}
+}
+
+// Register adds an adapter under its harness, replacing an earlier one.
+func (r *Registry) Register(a domain.ToolEventAdapter) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.adapters[a.Harness()] = a
+}
+
+// Lookup returns the harness's adapter when one is registered and verified. A
+// harness with no usable adapter records no tool calls.
+func (r *Registry) Lookup(h domain.AgentHarness) (domain.ToolEventAdapter, bool) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	a, ok := r.adapters[h]
+	if !ok || a == nil || !a.Verified() {
+		return nil, false
+	}
+	return a, true
+}
+
+// Default is the registry of the adapters that ship. Claude Code is the only
+// one: every other harness records nothing until its adapter is written against
+// payloads captured from the real harness.
+func Default() *Registry {
+	r := NewRegistry()
+	r.Register(ClaudeCode{})
+	return r
+}
+
+// Extract runs the harness's adapter on in. It returns nothing for a harness
+// with no registered, verified adapter.
+func (r *Registry) Extract(h domain.AgentHarness, in domain.ToolEventInput) []domain.ToolEvent {
+	a, ok := r.Lookup(h)
+	if !ok {
+		return nil
+	}
+	return a.Extract(in)
+}

@@ -1,13 +1,14 @@
 package cli
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 )
 
 func TestHookForwardsFilePathButNeverFileContent(t *testing.T) {
 	edit := sendToolHook(t, "pre-tool-use", `{"tool_name":"Edit","tool_use_id":"e1","cwd":"/ws/repo","tool_input":{"file_path":"/ws/repo/src/a.go","old_string":"TOPSECRET","new_string":"x"}}`)
-	if edit.ToolCall == nil || edit.ToolCall.Kind != "tool" || edit.ToolCall.Name != "Edit" || edit.ToolCall.FilePath != "src/a.go" {
+	if edit.ToolCall == nil || edit.ToolCall.Kind != "edit" || edit.ToolCall.Name != "Edit" || edit.ToolCall.FilePath != "src/a.go" {
 		t.Fatalf("edit = %+v", edit.ToolCall)
 	}
 	if edit.ToolCall.Command != "" || edit.ToolCall.OutputExcerpt != "" || edit.ToolCall.Summary != "" {
@@ -29,7 +30,15 @@ func TestHookForwardsFilePathButNeverFileContent(t *testing.T) {
 		t.Fatalf("file content leaked: %s", blob)
 	}
 
-	if none := sendToolHook(t, "pre-tool-use", `{"tool_name":"Grep","tool_use_id":"g1","tool_input":{"pattern":"x"}}`); none.ToolCall != nil {
+	if none := sendToolHook(t, "pre-tool-use", `{"tool_name":"TodoWrite","tool_use_id":"g1","tool_input":{"todos":[]}}`); none.ToolCall != nil {
 		t.Fatalf("an unrelated tool must not be recorded: %+v", none.ToolCall)
+	}
+	// A search is recorded by name, never by its pattern.
+	search := sendToolHook(t, "pre-tool-use", `{"tool_name":"Grep","tool_use_id":"g2","tool_input":{"pattern":"TOPSECRET"}}`)
+	if search.ToolCall == nil || search.ToolCall.Kind != "search" || search.ToolCall.Name != "Grep" {
+		t.Fatalf("search = %+v", search.ToolCall)
+	}
+	if rawSearch, _ := json.Marshal(search); strings.Contains(string(rawSearch), "TOPSECRET") {
+		t.Fatalf("a search pattern leaked: %s", rawSearch)
 	}
 }

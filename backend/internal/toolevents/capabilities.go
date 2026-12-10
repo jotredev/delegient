@@ -1,0 +1,221 @@
+package toolevents
+
+import "github.com/aoagents/agent-orchestrator/backend/internal/domain"
+
+// Support says whether a harness provides something.
+type Support string
+
+const (
+	// SupportProvided: a registered, verified adapter provides it today.
+	SupportProvided Support = "provided"
+	// SupportNotYet: the harness could provide it, but no verified adapter
+	// exists yet. Reason says what is missing or planned.
+	SupportNotYet Support = "not_yet"
+	// SupportNotAvailable: the harness exposes no way to get it. Reason says why.
+	SupportNotAvailable Support = "not_available"
+)
+
+// Field names a field of the tool-event contract.
+type Field string
+
+// Fields lists every field of domain.ToolEvent a harness can report, in the
+// order they are declared.
+const (
+	FieldID            Field = "id"
+	FieldKind          Field = "kind"
+	FieldToolName      Field = "tool_name"
+	FieldMCP           Field = "mcp"
+	FieldCommand       Field = "command"
+	FieldOutputExcerpt Field = "output_excerpt"
+	FieldFilePaths     Field = "file_paths"
+	FieldStartedAt     Field = "started_at"
+	FieldEndedAt       Field = "ended_at"
+	FieldStatus        Field = "status"
+	FieldExitCode      Field = "exit_code"
+	FieldResponseBytes Field = "response_bytes"
+	FieldSubagent      Field = "subagent"
+)
+
+var allFields = []Field{
+	FieldID, FieldKind, FieldToolName, FieldMCP, FieldCommand, FieldOutputExcerpt, FieldFilePaths,
+	FieldStartedAt, FieldEndedAt, FieldStatus, FieldExitCode, FieldResponseBytes, FieldSubagent,
+}
+
+// SourceSupport is what one source (hook, transcript, chat) gives a harness.
+type SourceSupport struct {
+	Source domain.ToolSource
+	Status Support
+	// Reason is empty when provided; otherwise a short why or the plan.
+	Reason string
+}
+
+// FieldSupport is whether, and from which source, a harness fills one field.
+type FieldSupport struct {
+	Field  Field
+	Status Support
+	// Source is where a provided field comes from; empty otherwise.
+	Source domain.ToolSource
+	// Reason is the caveat of a provided field or the why of an unavailable one.
+	Reason string
+}
+
+// Capabilities declares what a harness reports about its tool calls, so the app
+// can say "this agent does not report X" instead of showing nothing.
+type Capabilities struct {
+	Harness domain.AgentHarness
+	// Group is the adapter family from the issue-51 plan (G1..G8).
+	Group string
+	// Status is provided when any source is, else not_yet when any could be,
+	// else not_available.
+	Status  Support
+	Sources []SourceSupport
+	Fields  []FieldSupport
+}
+
+// Group names, from the adapter families of issue #51.
+const (
+	GroupClaudeShape = "G1 Claude-shaped hooks"
+	GroupCodex       = "G2 Codex"
+	GroupCursor      = "G3 Cursor events"
+	GroupSingleEvent = "G4 single-event hooks"
+	GroupPlugin      = "G5 JS plugin or extension"
+	GroupChatOnly    = "G6 ACP chat"
+	GroupTranscript  = "G7 transcript only"
+	GroupNoSource    = "G8 no source"
+)
+
+type src = SourceSupport
+
+func hookNotYet(reason string) src { return src{domain.ToolSourceHook, SupportNotYet, reason} }
+func hookNone(reason string) src   { return src{domain.ToolSourceHook, SupportNotAvailable, reason} }
+func transcriptNotYet(reason string) src {
+	return src{domain.ToolSourceTranscript, SupportNotYet, reason}
+}
+func transcriptNone(reason string) src {
+	return src{domain.ToolSourceTranscript, SupportNotAvailable, reason}
+}
+func chatNotYet(reason string) src { return src{domain.ToolSourceChat, SupportNotYet, reason} }
+
+const (
+	reasonClaudeShape = "Claude-shaped hooks are installed, but no payload from this agent has been captured to verify a parser against"
+	reasonChat        = "chat activities exist but are not yet mapped onto the contract (the ACP classifier is wrong for read, search and fetch tools)"
+	reasonChatNone    = "chat sessions only through ACP; TUI sessions report no tool data"
+)
+
+// declared is every harness's declaration. A harness not listed here has none,
+// which the test over domain.AllHarnesses forbids.
+var declared = []Capabilities{
+	claudeCodeCapabilities(),
+	cap(domain.HarnessCodex, GroupCodex,
+		hookNotYet("hooks only match spawn_agent today; the PostToolUse matcher and payload shapes need a capture from Codex 0.175"),
+		transcriptNotYet("rollout item_completed records carry every tool with real start and end times; the tail extractor is the planned source"),
+		chatNotYet("app-server items map commands, MCP calls and file changes, but web search is classified as a command")),
+	cap(domain.HarnessGrok, GroupClaudeShape, hookNotYet(reasonClaudeShape), transcriptNotYet("usage parser reads the transcript; no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessContinue, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
+	cap(domain.HarnessMiniMaxCode, GroupClaudeShape, hookNotYet(reasonClaudeShape+"; its wrapper also forwards agent_id for child tools")),
+	cap(domain.HarnessKimchi, GroupClaudeShape, hookNotYet(reasonClaudeShape+"; the failure event is spelled PostToolUseFail"), transcriptNotYet("pi-family JSONL, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessKimi, GroupClaudeShape, hookNotYet(reasonClaudeShape), transcriptNotYet("wire.jsonl, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessCommandCode, GroupClaudeShape, hookNotYet(reasonClaudeShape), chatNotYet(reasonChat)),
+	cap(domain.HarnessAuggie, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
+	cap(domain.HarnessOpenHands, GroupClaudeShape, hookNotYet("the agent supports tool hooks but Delegient installs only session and prompt hooks"), transcriptNotYet("session import exists, no tool extractor")),
+	cap(domain.HarnessCursor, GroupCursor,
+		hookNotYet("shell and MCP before/after hooks carry command and result under their own field names; needs its own adapter"),
+		transcriptNotYet("cursor store is read for sessions, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessGemini, GroupSingleEvent, hookNotYet("only AfterTool is installed: no start time and no tool id"), transcriptNotYet("session import exists, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessAgy, GroupSingleEvent, hookNotYet("only PostToolUse is installed: no start time"), transcriptNotYet("usage parser reads the transcript; no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessOpenInterpreter, GroupSingleEvent, hookNotYet("only post_tool_use is installed: no start time")),
+	cap(domain.HarnessCline, GroupSingleEvent, hookNotYet("only PreToolUse is installed: no result, no end"), transcriptNotYet("task store holds the messages; no tool extractor")),
+	cap(domain.HarnessKiro, GroupSingleEvent, hookNotYet("only preToolUse is installed: no result, no end")),
+	cap(domain.HarnessMemcode, GroupSingleEvent, hookNotYet("only pre_tool_use is installed: no result, no end"), transcriptNotYet("import wire carries tool use ids; no tool extractor")),
+	cap(domain.HarnessCopilot, GroupSingleEvent, hookNotYet("preToolUse is mapped to permission requests only: no result"), transcriptNotYet("events.jsonl carries tool calls and results; no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessOpenCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool"), transcriptNotYet("opencode.db is read for sessions, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessOpenCodeV2, GroupPlugin, hookNotYet("the plugin forwards tool name and id only, no input or result"), transcriptNotYet("opencode.db is read for sessions, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessMiMoCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool")),
+	cap(domain.HarnessKilocode, GroupPlugin, hookNotYet("the plugin does not use the tool events"), transcriptNotYet("global SQLite is read for sessions, no tool extractor")),
+	cap(domain.HarnessOMP, GroupPlugin, hookNotYet("the extension forwards tool approvals only"), transcriptNotYet("pi-family JSONL, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessPi, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet("pi session JSONL, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessPrimeAgent, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet("pi-family JSONL, no tool extractor")),
+	cap(domain.HarnessMastraCode, GroupPlugin, hookNotYet("the hook script forwards lifecycle events only; tool events are unverified")),
+	cap(domain.HarnessTau, GroupPlugin, hookNotYet("the extension observes lifecycle only"), transcriptNotYet("history reader exists, no tool extractor")),
+	cap(domain.HarnessDroid, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNotYet("sessions/*.jsonl, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessQwen, GroupTranscript, hookNotYet("no tool hook installed; the agent is a Gemini fork whose hooks could be added"), transcriptNotYet("chat JSONL, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessAider, GroupTranscript, hookNone("no hooks"), transcriptNotYet("text history only; tool use is limited to shell commands")),
+	cap(domain.HarnessCrush, GroupTranscript, hookNone("no tool hooks"), transcriptNotYet("SQLite store, no tool extractor")),
+	cap(domain.HarnessFX, GroupTranscript, hookNone("no hooks"), transcriptNotYet("events log, no tool extractor")),
+	cap(domain.HarnessGoose, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNone("the usage ledger holds tokens only")),
+	cap(domain.HarnessVibe, GroupTranscript, hookNone("session id capture only"), transcriptNotYet("interaction logs, unverified")),
+	cap(domain.HarnessDeepSeek, GroupTranscript, hookNone("no hooks"), transcriptNotYet("history reader exists, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessCodewhale, GroupTranscript, hookNone("lifecycle outbox only"), transcriptNotYet("store and outbox exist; tool events unverified")),
+	cap(domain.HarnessUnreal, GroupChatOnly, hookNone("compiled in; chat only"), chatNotYet(reasonChat)),
+	cap(domain.HarnessStakpak, GroupNoSource, hookNone("the agent has no external hook surface")),
+	cap(domain.HarnessHermes, GroupNoSource, hookNone("the TUI has no native hooks"), chatNotYet("ACP chat only; "+reasonChat)),
+	cap(domain.HarnessDockerAgent, GroupNoSource, hookNone("TUI sessions expose no hooks"), chatNotYet(reasonChat)),
+	cap(domain.HarnessMuse, GroupNoSource, hookNone("tool hooks are deliberately not installed: they would reactivate an idle session")),
+	cap(domain.HarnessAmp, GroupNoSource, hookNone("system-prompt plugin only, no tool events")),
+	cap(domain.HarnessAutohand, GroupNoSource, hookNone("session, prompt, permission and stop hooks only")),
+	cap(domain.HarnessDevin, GroupNoSource, hookNone("session, prompt and stop hooks only")),
+}
+
+// cap builds the declaration of a harness that provides nothing yet: every
+// field takes the status of the harness as a whole and the reason of its best
+// source.
+func cap(h domain.AgentHarness, group string, sources ...src) Capabilities {
+	c := Capabilities{Harness: h, Group: group, Sources: sources, Status: SupportNotAvailable}
+	reason := ""
+	for _, s := range sources {
+		if s.Status == SupportNotYet && c.Status != SupportNotYet {
+			c.Status, reason = SupportNotYet, s.Reason
+		}
+		if c.Status == SupportNotAvailable && reason == "" {
+			reason = s.Reason
+		}
+	}
+	for _, f := range allFields {
+		c.Fields = append(c.Fields, FieldSupport{Field: f, Status: c.Status, Reason: reason})
+	}
+	return c
+}
+
+func claudeCodeCapabilities() Capabilities {
+	hook := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceHook, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessClaudeCode, Group: GroupClaudeShape, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportProvided},
+			{Source: domain.ToolSourceTranscript, Status: SupportNotYet, Reason: "the session transcript is read for usage, not for tool calls"},
+			{Source: domain.ToolSourceChat, Status: SupportNotYet, Reason: reasonChat},
+		},
+		Fields: []FieldSupport{
+			hook(FieldID, ""),
+			hook(FieldKind, "command, mcp, skill, read, edit, search, web and subagent; other tools such as TodoWrite are not recorded"),
+			hook(FieldToolName, ""),
+			hook(FieldMCP, ""),
+			hook(FieldCommand, ""),
+			hook(FieldOutputExcerpt, "commands only"),
+			hook(FieldFilePaths, "one path per read or edit"),
+			hook(FieldStartedAt, "the time Delegient received the hook; Claude Code sends none"),
+			hook(FieldEndedAt, "the time Delegient received the hook; Claude Code sends none"),
+			hook(FieldStatus, ""),
+			hook(FieldExitCode, "when the Bash response reports one"),
+			hook(FieldResponseBytes, "MCP calls only"),
+			hook(FieldSubagent, "known from the hook; recorded for MCP calls only"),
+		},
+	}
+}
+
+// All returns every harness's declaration, in the order of domain.AllHarnesses.
+func All() []Capabilities {
+	by := make(map[domain.AgentHarness]Capabilities, len(declared))
+	for _, c := range declared {
+		by[c.Harness] = c
+	}
+	out := make([]Capabilities, 0, len(domain.AllHarnesses))
+	for _, h := range domain.AllHarnesses {
+		if c, ok := by[h]; ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}
