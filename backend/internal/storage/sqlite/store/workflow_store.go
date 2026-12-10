@@ -392,6 +392,19 @@ func (s *Store) BindNodeWorker(ctx context.Context, nodeID domain.WorkflowNodeID
 	return n > 0, nil
 }
 
+// SetNodeBriefBodyIfEmpty stores a fetched sub-issue body as the node's brief
+// body, only while the node has no body. It keeps any criteria and planned
+// files already stored and reports whether the body was written.
+func (s *Store) SetNodeBriefBodyIfEmpty(ctx context.Context, nodeID domain.WorkflowNodeID, body string, now time.Time) (bool, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	n, err := s.qw.SetWorkflowNodeBriefBodyIfEmpty(ctx, gen.SetWorkflowNodeBriefBodyIfEmptyParams{NodeID: string(nodeID), Body: body, UpdatedAt: now.UTC()})
+	if err != nil {
+		return false, fmt.Errorf("set brief body of node %s: %w", nodeID, err)
+	}
+	return n > 0, nil
+}
+
 // ListActiveNodesForProject returns the nodes of every plan of a project that
 // is not integrated or abandoned.
 func (s *Store) ListActiveNodesForProject(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowNode, error) {

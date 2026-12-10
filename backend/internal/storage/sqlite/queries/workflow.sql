@@ -137,3 +137,11 @@ ON CONFLICT (node_id) DO UPDATE SET
 SELECT a.node_id, a.agent, a.model, a.effort
 FROM workflow_node_planned_agents a JOIN workflow_nodes n ON n.id = a.node_id
 WHERE n.plan_id = ?;
+
+-- name: SetWorkflowNodeBriefBodyIfEmpty :execrows
+INSERT INTO workflow_node_briefs (node_id, body, criteria_json, planned_files_json, updated_at)
+VALUES (?, ?, '[]', '[]', ?)
+ON CONFLICT (node_id) DO UPDATE SET
+    body = excluded.body,
+    updated_at = excluded.updated_at
+WHERE workflow_node_briefs.body = '';

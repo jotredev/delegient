@@ -6875,3 +6875,33 @@ func TestResumeAgentShowsImportVersionMessage(t *testing.T) {
 		t.Fatalf("err = %#v, want SESSION_IMPORT_RESUME_FAILED with the version message", err)
 	}
 }
+
+func TestIssueBodyReadsGitHubIssueBody(t *testing.T) {
+	st := newFakeStore()
+	st.projects["mer"] = domain.ProjectRecord{ID: "mer", RepoOriginURL: "https://github.com/acme/repo.git"}
+	tracker := &fakeTracker{issue: domain.Issue{Body: "## Goal\nx"}}
+	svc := NewWithDeps(Deps{Manager: &fakeCommander{}, Store: st, Tracker: tracker})
+
+	body, ok := svc.IssueBody(context.Background(), "mer", 42)
+	if !ok || body != "## Goal\nx" {
+		t.Fatalf("IssueBody = %q, %v", body, ok)
+	}
+	if len(tracker.ids) != 1 || tracker.ids[0].Native != "acme/repo#42" {
+		t.Fatalf("tracker ids = %+v", tracker.ids)
+	}
+}
+
+func TestIssueBodyIsHarmlessWhenItCannotRead(t *testing.T) {
+	st := newFakeStore()
+	st.projects["mer"] = domain.ProjectRecord{ID: "mer", RepoOriginURL: "https://github.com/acme/repo"}
+	failing := NewWithDeps(Deps{Manager: &fakeCommander{}, Store: st, Tracker: &fakeTracker{err: errors.New("down")}})
+	if _, ok := failing.IssueBody(context.Background(), "mer", 42); ok {
+		t.Fatal("a tracker error must report not ok")
+	}
+	if _, ok := NewWithDeps(Deps{Manager: &fakeCommander{}, Store: st}).IssueBody(context.Background(), "mer", 42); ok {
+		t.Fatal("no tracker must report not ok")
+	}
+	if _, ok := failing.IssueBody(context.Background(), "unknown", 42); ok {
+		t.Fatal("an unknown project must report not ok")
+	}
+}

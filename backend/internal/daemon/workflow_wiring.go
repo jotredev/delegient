@@ -19,6 +19,13 @@ type sessionReader interface {
 	Get(ctx context.Context, id domain.SessionID) (domain.Session, error)
 }
 
+// workflowSessions is the session service as the workflow needs it: the session
+// read model and the sub-issue body read.
+type workflowSessions interface {
+	sessionReader
+	workflowsvc.IssueBodyReader
+}
+
 // workflowFacts feeds the workflow tracker and read model. It embeds the store
 // for the plain reads and overrides GetSession to return the derived session
 // read model (status included) with a found flag.
@@ -91,16 +98,17 @@ func (l sessionActivityLog) SessionMode(ctx context.Context, id domain.SessionID
 // tracker reconciles every active plan once, then follows the CDC broadcaster.
 // stop ends the tracker and must run before the store closes. The tracker is
 // returned for the power reports and the crash recovery at boot.
-func startWorkflow(ctx context.Context, store *sqlite.Store, sessions sessionReader, bcast *cdc.Broadcaster, log *slog.Logger) (*workflowsvc.Service, *workflowsvc.Tracker, func()) {
+func startWorkflow(ctx context.Context, store *sqlite.Store, sessions workflowSessions, bcast *cdc.Broadcaster, log *slog.Logger) (*workflowsvc.Service, *workflowsvc.Tracker, func()) {
 	facts := workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})
 	tracker := workflowsvc.NewTracker(store, facts, time.Now, log)
 	svc := workflowsvc.New(workflowsvc.Deps{
-		Store:      store,
-		Facts:      facts,
-		Usage:      store,
-		Projects:   projectConfigs{store: store},
-		Git:        &workflowsvc.ExecGit{},
-		Reconciler: tracker,
+		Store:       store,
+		Facts:       facts,
+		Usage:       store,
+		Projects:    projectConfigs{store: store},
+		IssueBodies: sessions,
+		Git:         &workflowsvc.ExecGit{},
+		Reconciler:  tracker,
 	})
 	if err := tracker.Reconcile(ctx); err != nil {
 		log.Warn("workflow tracker: initial reconcile failed", "err", err)

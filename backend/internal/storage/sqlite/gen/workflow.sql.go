@@ -692,6 +692,29 @@ func (q *Queries) ListWorkflowSegmentsByPlan(ctx context.Context, planID string)
 	return items, nil
 }
 
+const setWorkflowNodeBriefBodyIfEmpty = `-- name: SetWorkflowNodeBriefBodyIfEmpty :execrows
+INSERT INTO workflow_node_briefs (node_id, body, criteria_json, planned_files_json, updated_at)
+VALUES (?, ?, '[]', '[]', ?)
+ON CONFLICT (node_id) DO UPDATE SET
+    body = excluded.body,
+    updated_at = excluded.updated_at
+WHERE workflow_node_briefs.body = ''
+`
+
+type SetWorkflowNodeBriefBodyIfEmptyParams struct {
+	NodeID    string
+	Body      string
+	UpdatedAt time.Time
+}
+
+func (q *Queries) SetWorkflowNodeBriefBodyIfEmpty(ctx context.Context, arg SetWorkflowNodeBriefBodyIfEmptyParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setWorkflowNodeBriefBodyIfEmpty, arg.NodeID, arg.Body, arg.UpdatedAt)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setWorkflowNodeFingerprint = `-- name: SetWorkflowNodeFingerprint :exec
 UPDATE workflow_nodes SET fingerprint = ?, updated_at = ? WHERE id = ?
 `
