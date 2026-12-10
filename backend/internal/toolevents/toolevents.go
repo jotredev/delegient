@@ -85,6 +85,12 @@ func Default() *Registry {
 	r.Register(Codex{})
 	r.Register(OpenCode{For: domain.HarnessOpenCodeV2})
 	r.Register(Agy{})
+	r.Register(Pi{For: domain.HarnessPi})
+	// The pi-family harnesses below read the same records but have no real session
+	// to verify against, so their adapters are registered unverified: ready, and
+	// recording nothing.
+	r.Register(Pi{For: domain.HarnessOMP})
+	r.Register(Pi{For: domain.HarnessPrimeAgent})
 	for _, h := range ChatHarnesses {
 		r.RegisterChat(Chat{For: h})
 	}

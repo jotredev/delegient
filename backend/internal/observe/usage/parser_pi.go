@@ -8,8 +8,10 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/toolevents"
 )
 
 const (
@@ -21,6 +23,9 @@ const (
 )
 
 type piDialect struct {
+	// toolHarness is the harness whose tool calls the transcript reports through
+	// its tool-event adapter; empty when none is written for the dialect.
+	toolHarness      domain.AgentHarness
 	eventKeyPrefix   string
 	pricingVersion   string
 	sideUsageType    string
@@ -28,13 +33,13 @@ type piDialect struct {
 }
 
 var (
-	piSessionDialect     = piDialect{eventKeyPrefix: "pi", pricingVersion: piPricingVersion}
-	ompSessionDialect    = piDialect{eventKeyPrefix: "omp", pricingVersion: ompPricingVersion, sideUsageType: "model_usage"}
+	piSessionDialect     = piDialect{toolHarness: domain.HarnessPi, eventKeyPrefix: "pi", pricingVersion: piPricingVersion}
+	ompSessionDialect    = piDialect{toolHarness: domain.HarnessOMP, eventKeyPrefix: "omp", pricingVersion: ompPricingVersion, sideUsageType: "model_usage"}
 	kimchiSessionDialect = piDialect{
 		eventKeyPrefix: "kimchi", pricingVersion: kimchiPricingVersion,
 		gatewayProviders: []string{"kimchi", "kimchi-dev"},
 	}
-	primeAgentSessionDialect = piDialect{eventKeyPrefix: "prime-agent", pricingVersion: primeAgentPricingVersion}
+	primeAgentSessionDialect = piDialect{toolHarness: domain.HarnessPrimeAgent, eventKeyPrefix: "prime-agent", pricingVersion: primeAgentPricingVersion}
 )
 
 type piSessionRecord struct {
@@ -87,7 +92,11 @@ func parsePi(source domain.UsageSourceContext, records []jsonlRecord, result *pa
 
 func parsePiFamily(source domain.UsageSourceContext, records []jsonlRecord, dialect piDialect, result *parseResult) {
 	eventsByKey := make(map[string]domain.ModelUsageEvent)
+	calls := piToolCalls(source.Source, dialect)
 	for _, record := range records {
+		if calls != nil {
+			result.ToolEvents = append(result.ToolEvents, calls.Events(record.Data)...)
+		}
 		var native piSessionRecord
 		if err := json.Unmarshal(record.Data, &native); err != nil {
 			recordMalformed(result)
@@ -202,3 +211,39 @@ func usdToNanos(usd float64) (int64, bool) {
 	}
 	return int64(nanos), true
 }
+
+// piToolCalls returns the pairing of the tool calls of one session file, or nil
+// when the dialect's tool adapter is not verified against real sessions (it then
+// records nothing). A call and its result are two records that can land in two
+// reads, so the pairing outlives a read; it lives in memory, per source and
+// generation, and is bounded.
+func piToolCalls(source domain.UsageSourceRecord, dialect piDialect) *toolevents.PiCalls {
+	if dialect.toolHarness == "" {
+		return nil
+	}
+	adapter := toolevents.Pi{For: dialect.toolHarness}
+	if !adapter.Verified() {
+		return nil
+	}
+	key := piCallsKey{source: source.ID, generation: source.Generation}
+	piCallsMu.Lock()
+	defer piCallsMu.Unlock()
+	if calls, ok := piCallsBySource[key]; ok {
+		return calls
+	}
+	if len(piCallsBySource) >= maxPiCallSources {
+		clear(piCallsBySource)
+	}
+	calls := toolevents.NewPiCalls(adapter)
+	piCallsBySource[key] = calls
+	return calls
+}
+
+type piCallsKey struct{ source, generation int64 }
+
+const maxPiCallSources = 256
+
+var (
+	piCallsMu       sync.Mutex
+	piCallsBySource = map[piCallsKey]*toolevents.PiCalls{}
+)

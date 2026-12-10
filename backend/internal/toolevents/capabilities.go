@@ -104,6 +104,10 @@ func chatProvided(caveat ...string) src {
 }
 
 const (
+	// reasonAdapterReady is the reason of a harness whose adapter is written and
+	// registered but not verified: it records nothing until a real sample of the
+	// harness's own data has been checked against it.
+	reasonAdapterReady = "adapter ready, waiting for a real sample to verify"
 	reasonClaudeShape  = "Claude-shaped hooks are installed, but no payload from this agent has been captured to verify a parser against"
 	reasonNoChatDriver = "the harness has no chat driver"
 	// The chat source of a harness that also has a terminal source: the field
@@ -141,9 +145,9 @@ var declared = []Capabilities{
 	openCodeV2Capabilities(),
 	cap(domain.HarnessMiMoCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool")),
 	cap(domain.HarnessKilocode, GroupPlugin, hookNotYet("the plugin does not use the tool events"), transcriptNotYet("global SQLite is read for sessions, no tool extractor")),
-	capChat(domain.HarnessOMP, GroupPlugin, hookNotYet("the extension forwards tool approvals only"), transcriptNotYet("pi-family JSONL, no tool extractor")),
-	capChat(domain.HarnessPi, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet("pi session JSONL, no tool extractor")),
-	cap(domain.HarnessPrimeAgent, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet("pi-family JSONL, no tool extractor")),
+	capChat(domain.HarnessOMP, GroupPlugin, hookNotYet("the extension forwards tool approvals only"), transcriptNotYet(reasonAdapterReady+": the pi-family reader is wired but only pi's own sessions were available")),
+	piCapabilities(),
+	cap(domain.HarnessPrimeAgent, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet(reasonAdapterReady+": the pi-family reader is wired but only pi's own sessions were available")),
 	cap(domain.HarnessMastraCode, GroupPlugin, hookNotYet("the hook script forwards lifecycle events only; tool events are unverified")),
 	cap(domain.HarnessTau, GroupPlugin, hookNotYet("the extension observes lifecycle only"), transcriptNotYet("history reader exists, no tool extractor")),
 	capChat(domain.HarnessDroid, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNotYet("sessions/*.jsonl, no tool extractor")),
@@ -268,6 +272,35 @@ func openCodeV2Capabilities() Capabilities {
 			db(FieldExitCode, "commands only; absent when the call never ran"),
 			db(FieldResponseBytes, "MCP calls only, the text blocks of the result"),
 			db(FieldSubagent, "true for calls read from a child session of the session"),
+		},
+	}
+}
+
+func piCapabilities() Capabilities {
+	file := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessPi, Group: GroupPlugin, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "the extension installs no tool events; the session file carries every tool call with its id and times"},
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
+			chatProvided(reasonChatACP),
+		},
+		Fields: []FieldSupport{
+			file(FieldID, "the call id pi wrote, which its result names too; a repeated read of the file does not duplicate a call"),
+			file(FieldKind, "command (bash), read, edit (edit, write) and search (grep, find, ls); the last three are pi's documented built-ins, not yet seen in a real session; other tools are not recorded"),
+			file(FieldToolName, ""),
+			{Field: FieldMCP, Status: SupportNotYet, Reason: "pi has no built-in MCP client; a tool named mcp__server__tool would be split, but none was seen in a real session"},
+			file(FieldCommand, ""),
+			file(FieldOutputExcerpt, "commands only"),
+			file(FieldFilePaths, "one path per read or edit, taken from the call because the result names none; a result whose call was not seen (the daemon restarted between the two) is not recorded"),
+			file(FieldStartedAt, "the time pi stamped when it saved the model's response that made the call; the tool itself is not stamped when it starts"),
+			file(FieldEndedAt, "the time pi stamped on the tool's result"),
+			file(FieldStatus, "ok or failed from the result's error flag; running until the result is written"),
+			file(FieldExitCode, "commands only, and only for a failed command: pi writes it as the last line of the output, a successful command reports none"),
+			{Field: FieldResponseBytes, Status: SupportNotYet, Reason: "MCP calls only, and pi has no built-in MCP client"},
+			{Field: FieldSubagent, Status: SupportNotAvailable, Reason: "pi runs no subagents and its records mark none"},
 		},
 	}
 }
