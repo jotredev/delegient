@@ -33,7 +33,12 @@ export function subscribeLiveClock(listener: () => void): () => void {
 
 const getSnapshot = () => snapshot;
 
-/** The current time in milliseconds, refreshed once a second while the component is mounted. */
-export function useLiveNow(): number {
-	return useSyncExternalStore(subscribeLiveClock, getSnapshot, getSnapshot);
+const noSubscription = () => () => undefined;
+
+/**
+ * The current time in milliseconds, refreshed once a second while the component is mounted. With `active` false
+ * the hook subscribes to nothing, so a clock that is not running costs no timer and no re-render.
+ */
+export function useLiveNow(active = true): number {
+	return useSyncExternalStore(active ? subscribeLiveClock : noSubscription, getSnapshot, getSnapshot);
 }

@@ -37,3 +37,19 @@ export function formatDurationMs(ms: number, locale = appI18n.language): string 
 	if (value < 10_000) return unit(locale, "second", Math.round(value / 100) / 10);
 	return formatDurationSeconds(value / 1000, locale);
 }
+
+const pad = (locale: string, name: "minute" | "second", value: number) =>
+	new Intl.NumberFormat(locale, { style: "unit", unit: name, unitDisplay: "narrow", minimumIntegerDigits: 2, maximumFractionDigits: 0 }).format(value);
+
+/**
+ * A running clock in the app's language, always at least minutes and seconds and with the smaller units padded
+ * so the width barely moves while it ticks ("2 h 07 min 09 s", "43 min 02 s"). Units come from `Intl`, never from English text.
+ */
+export function formatClock(totalSeconds: number, locale = appI18n.language): string {
+	const seconds = Math.max(0, Math.floor(totalSeconds));
+	const hours = Math.floor(seconds / 3600);
+	const minutes = Math.floor((seconds % 3600) / 60);
+	const rest = seconds % 60;
+	if (hours > 0) return [unit(locale, "hour", hours), pad(locale, "minute", minutes), pad(locale, "second", rest)].join(" ");
+	return [unit(locale, "minute", minutes), pad(locale, "second", rest)].join(" ");
+}

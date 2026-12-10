@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatClockTime, formatDurationMs, formatDurationSeconds } from "./format-clock";
+import { formatClock, formatClockTime, formatDurationMs, formatDurationSeconds } from "./format-clock";
 
 describe("formatClockTime", () => {
 	const local = (hour: number, minute: number, second: number, day = 9) => new Date(2026, 11, day, hour, minute, second);
@@ -31,5 +31,19 @@ describe("durations", () => {
 		expect(formatDurationMs(3140, "en")).toBe("3.1s");
 		expect(formatDurationMs(38_000, "en")).toBe("38s");
 		expect(formatDurationMs(300_000, "en")).toBe("5m 0s");
+	});
+});
+
+describe("formatClock", () => {
+	it("pads the smaller units and always shows minutes and seconds", () => {
+		expect(formatClock(7629, "en")).toBe("2h 07m 09s");
+		expect(formatClock(2582, "en")).toBe("43m 02s");
+		expect(formatClock(0, "en")).toBe("0m 00s");
+		expect(formatClock(-4, "en")).toBe("0m 00s");
+	});
+
+	it("takes its units from the locale", () => {
+		expect(formatClock(7629, "es")).toBe("2h 07min 09s");
+		expect(formatClock(2582.9, "es")).toBe("43min 02s");
 	});
 });
