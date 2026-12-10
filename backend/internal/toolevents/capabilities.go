@@ -106,10 +106,7 @@ const (
 // which the test over domain.AllHarnesses forbids.
 var declared = []Capabilities{
 	claudeCodeCapabilities(),
-	cap(domain.HarnessCodex, GroupCodex,
-		hookNotYet("hooks only match spawn_agent today; the PostToolUse matcher and payload shapes need a capture from Codex 0.175"),
-		transcriptNotYet("rollout item_completed records carry every tool with real start and end times; the tail extractor is the planned source"),
-		chatNotYet("app-server items map commands, MCP calls and file changes, but web search is classified as a command")),
+	codexCapabilities(),
 	cap(domain.HarnessGrok, GroupClaudeShape, hookNotYet(reasonClaudeShape), transcriptNotYet("usage parser reads the transcript; no tool extractor"), chatNotYet(reasonChat)),
 	cap(domain.HarnessContinue, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
 	cap(domain.HarnessMiniMaxCode, GroupClaudeShape, hookNotYet(reasonClaudeShape+"; its wrapper also forwards agent_id for child tools")),
@@ -201,6 +198,35 @@ func claudeCodeCapabilities() Capabilities {
 			hook(FieldExitCode, "when the Bash response reports one"),
 			hook(FieldResponseBytes, "MCP calls only"),
 			hook(FieldSubagent, "known from the hook; recorded for MCP calls only"),
+		},
+	}
+}
+
+func codexCapabilities() Capabilities {
+	rollout := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessCodex, Group: GroupCodex, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "the hooks match spawn_agent only and drive the activity state; tool calls come from the rollout, which carries every tool with real times"},
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
+			{Source: domain.ToolSourceChat, Status: SupportNotYet, Reason: "app-server items map commands, MCP calls and file changes, but web search is classified as a command"},
+		},
+		Fields: []FieldSupport{
+			rollout(FieldID, "the item id Codex wrote; a repeated read of the rollout does not duplicate a call"),
+			rollout(FieldKind, "command, mcp, edit, read (view_image), web (web search) and subagent; reasoning, messages and sleeps are not recorded"),
+			rollout(FieldToolName, "exec_command for a shell command and apply_patch for a patch: the rollout item does not name the tool, so Delegient does"),
+			rollout(FieldMCP, ""),
+			rollout(FieldCommand, "the real command, also when the agent ran it from Codex code mode (the code itself is never kept)"),
+			rollout(FieldOutputExcerpt, "commands only"),
+			rollout(FieldFilePaths, "one row per file of a patch; image views are recorded as reads"),
+			rollout(FieldStartedAt, "the time Codex stamped; only finished calls are written, so a running call is not visible"),
+			rollout(FieldEndedAt, "the time Codex stamped"),
+			rollout(FieldStatus, "ok or failed; a call interrupted before it finished writes no record"),
+			rollout(FieldExitCode, "commands only; absent when Codex gave none"),
+			rollout(FieldResponseBytes, "MCP calls only, the text blocks of the result"),
+			rollout(FieldSubagent, "true for calls read from a subagent's own rollout"),
 		},
 	}
 }
