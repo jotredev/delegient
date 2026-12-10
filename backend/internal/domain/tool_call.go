@@ -15,6 +15,17 @@ const (
 	ToolCallTool    = "tool"
 )
 
+// Tool call kinds added by the tool-event contract (see ToolEvent). A file
+// read or edit used to be recorded as ToolCallTool; rows of that kind stay valid.
+const (
+	ToolCallRead     = "read"
+	ToolCallEdit     = "edit"
+	ToolCallSearch   = "search"
+	ToolCallWeb      = "web"
+	ToolCallSubagent = "subagent"
+	ToolCallOther    = "other"
+)
+
 // Caps on what a tool call record keeps.
 const (
 	// MaxToolCallCommandBytes caps the stored command text.
