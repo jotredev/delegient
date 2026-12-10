@@ -926,6 +926,9 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 	}
 
 	state, hasActivity := activitydispatch.Derive(agent, event, payload)
+	// The tool-event adapters read the hook as the harness sent it; the activity
+	// path below may rename the event for its own bookkeeping.
+	toolHookEvent := event
 	agentSessionID := hookAgentSessionIDForHarness(agent, payload)
 	if agent == "memcode" && event == "session-start" {
 		agentSessionID = os.Getenv("MEMCODE_SESSION_ID")
@@ -1022,7 +1025,7 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 	}
 	// A harness records tool calls through its tool-event adapter, and only once
 	// that adapter is verified against the harness's real payloads.
-	if facts := hookToolCallFacts(domain.AgentHarness(agent), event, payload); len(facts) > 0 {
+	if facts := hookToolCallFacts(domain.AgentHarness(agent), toolHookEvent, payload); len(facts) > 0 {
 		req.ToolCall = &facts[0]
 		if rest := facts[1:]; len(rest) > 0 {
 			req.ToolCalls = &rest
