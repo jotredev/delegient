@@ -11235,7 +11235,12 @@ export interface components {
         };
         WorkflowBrief: {
             body: string;
+            context?: string;
             criteria: components["schemas"]["WorkflowCriterion"][];
+            delivery?: string[];
+            goal?: string;
+            mayTouch?: string[];
+            mustNotTouch?: string[];
             plannedFiles: string[];
         };
         WorkflowChanges: {
