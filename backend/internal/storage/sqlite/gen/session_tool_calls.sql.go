@@ -14,21 +14,24 @@ import (
 )
 
 const listChatToolCallActivities = `-- name: ListChatToolCallActivities :many
-SELECT a.id, a.kind, a.status, a.summary, a.detail_json, a.command_output, a.command_output_truncated, a.created_at, a.updated_at
+SELECT a.id, a.kind, a.status, a.summary, a.detail_json, a.command_output, a.command_output_truncated, a.created_at, a.updated_at,
+       s.harness AS harness, s.workspace_path AS workspace_path
 FROM conversation_activities a
 JOIN conversations c ON c.id = a.conversation_id
+JOIN sessions s ON s.id = ?1
 WHERE (c.session_id = ?1 OR c.current_session_id = ?1)
-  AND a.kind IN ('command', 'mcp_tool')
-  AND (?2 = 0 OR a.created_at < ?3)
+  AND (a.kind IN ('command', 'mcp_tool') OR (?2 = 1 AND a.kind = 'file_change'))
+  AND (?3 = 0 OR a.created_at < ?4)
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT ?4
+LIMIT ?5
 `
 
 type ListChatToolCallActivitiesParams struct {
-	SessionID *domain.SessionID
-	UseBefore interface{}
-	Before    time.Time
-	RowLimit  int64
+	SessionID    domain.SessionID
+	IncludeFiles interface{}
+	UseBefore    interface{}
+	Before       time.Time
+	RowLimit     int64
 }
 
 type ListChatToolCallActivitiesRow struct {
@@ -41,11 +44,19 @@ type ListChatToolCallActivitiesRow struct {
 	CommandOutputTruncated int64
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
+	Harness                domain.AgentHarness
+	WorkspacePath          string
 }
 
+// A chat session's tool activities, newest first: commands and the mcp_tool
+// rows (which hold every tool that is not a command or an edit), plus file
+// changes when the caller wants the edits too. The session's harness and
+// workspace come with the rows: the harness picks the chat adapter and the
+// workspace makes file paths relative.
 func (q *Queries) ListChatToolCallActivities(ctx context.Context, arg ListChatToolCallActivitiesParams) ([]ListChatToolCallActivitiesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listChatToolCallActivities,
 		arg.SessionID,
+		arg.IncludeFiles,
 		arg.UseBefore,
 		arg.Before,
 		arg.RowLimit,
@@ -67,6 +78,8 @@ func (q *Queries) ListChatToolCallActivities(ctx context.Context, arg ListChatTo
 			&i.CommandOutputTruncated,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Harness,
+			&i.WorkspacePath,
 		); err != nil {
 			return nil, err
 		}

@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -172,5 +173,87 @@ func TestServerRunsLifecycle(t *testing.T) {
 	runs, _ = s.ListServerRuns(ctx, sess.ID, 10)
 	if runs[0].StoppedAt == nil || runs[0].ExitReason != "daemon_restart" {
 		t.Fatalf("stale run = %+v", runs[0])
+	}
+}
+
+// ACP puts every tool that is not a command or an edit in an mcp_tool activity.
+// The chat adapter classifies them by the ACP tool kind, so reads, searches and
+// fetches are no longer MCP calls with an empty name.
+func TestListChatToolCallsClassifiesACPActivitiesByToolKind(t *testing.T) {
+	s, session, conversation := conversationFixture(t)
+	ctx := context.Background()
+	at := histClock
+	put := func(i int, id string, kind domain.ActivityKind, status domain.ActivityStatus, detail string) {
+		t.Helper()
+		if err := s.UpsertActivity(ctx, conversation, "", domain.ConversationActivity{
+			ID: id, Kind: kind, Status: status, Summary: "title of " + id, Detail: []byte(detail),
+		}, at.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put(0, "act-read", domain.ActivityKindMCPTool, domain.ActivityStatusCompleted,
+		`{"protocol":"acp","toolKind":"read","locations":[{"path":"/secret/path.go"}],"input":{"file_path":"/secret/path.go"},"output":"SECRET CONTENT"}`)
+	put(1, "act-search", domain.ActivityKindMCPTool, domain.ActivityStatusCompleted, `{"protocol":"acp","toolKind":"search","input":{"pattern":"x"}}`)
+	put(2, "act-fetch", domain.ActivityKindMCPTool, domain.ActivityStatusCompleted, `{"protocol":"acp","toolKind":"fetch","input":{"url":"https://example.test"}}`)
+	put(3, "act-mcp", domain.ActivityKindMCPTool, domain.ActivityStatusCompleted,
+		`{"protocol":"acp","toolKind":"other","providerToolName":"mcp__github__get_issue","outputBytes":321,"output":"{}"}`)
+	put(4, "act-edit", domain.ActivityKindFileChange, domain.ActivityStatusCompleted,
+		`{"protocol":"acp","toolKind":"edit","locations":[{"path":"/work/tree/a.go"}],"files":[{"path":"/work/tree/a.go","patch":"SECRET PATCH"}]}`)
+	put(5, "act-cmd", domain.ActivityKindCommand, domain.ActivityStatusCompleted, `{"protocol":"acp","toolKind":"execute","command":"ls","exitCode":0}`)
+	put(6, "act-think", domain.ActivityKindReasoning, domain.ActivityStatusCompleted, `{"toolKind":"think"}`)
+
+	calls, err := s.ListChatToolCalls(ctx, session, "", time.Time{}, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(calls) != 2 || calls[0].ID != "act-cmd" || calls[1].ID != "act-mcp" {
+		t.Fatalf("calls = %+v", calls)
+	}
+	mcp := calls[1]
+	if mcp.Kind != "mcp" || mcp.MCPServer != "github" || mcp.Name != "get_issue" || mcp.MCPTool != "get_issue" ||
+		mcp.ResponseBytes == nil || *mcp.ResponseBytes != 321 || mcp.Source != "chat" || mcp.Status != "ok" || mcp.TimeOrigin != "received" {
+		t.Fatalf("mcp = %+v", mcp)
+	}
+	if only, _ := s.ListChatToolCalls(ctx, session, "mcp", time.Time{}, 20); len(only) != 1 || only[0].ID != "act-mcp" {
+		t.Fatalf("mcp filter = %+v", only)
+	}
+
+	files, err := s.ListChatFileToolCalls(ctx, session, time.Time{}, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(files) != 2 || files[0].ID != "act-edit" || files[0].Kind != "edit" || files[1].ID != "act-read" || files[1].Kind != "read" || files[1].FilePath != "/secret/path.go" {
+		t.Fatalf("files = %+v", files)
+	}
+	for _, c := range append(calls, files...) {
+		if strings.Contains(fmt.Sprintf("%+v", c), "SECRET") {
+			t.Fatalf("a call carries content: %+v", c)
+		}
+	}
+}
+
+// Reads outnumber MCP calls: a page of MCP calls is not starved by the reads
+// that sit between them.
+func TestListChatToolCallsWidensTheScanPastOtherKinds(t *testing.T) {
+	s, session, conversation := conversationFixture(t)
+	ctx := context.Background()
+	at := histClock
+	if err := s.UpsertActivity(ctx, conversation, "", domain.ConversationActivity{
+		ID: "act-old-mcp", Kind: domain.ActivityKindMCPTool, Status: domain.ActivityStatusCompleted,
+		Detail: []byte(`{"protocol":"acp","providerToolName":"mcp__linear__list","toolKind":"other"}`),
+	}, at); err != nil {
+		t.Fatal(err)
+	}
+	for i := 1; i <= 300; i++ {
+		if err := s.UpsertActivity(ctx, conversation, "", domain.ConversationActivity{
+			ID: fmt.Sprintf("act-read-%03d", i), Kind: domain.ActivityKindMCPTool, Status: domain.ActivityStatusCompleted,
+			Detail: []byte(`{"protocol":"acp","toolKind":"read","locations":[{"path":"/x"}]}`),
+		}, at.Add(time.Duration(i)*time.Second)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	calls, err := s.ListChatToolCalls(ctx, session, "mcp", time.Time{}, 1)
+	if err != nil || len(calls) != 1 || calls[0].ID != "act-old-mcp" {
+		t.Fatalf("calls = %+v err = %v", calls, err)
 	}
 }
