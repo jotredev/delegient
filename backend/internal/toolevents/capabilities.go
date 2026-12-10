@@ -119,7 +119,7 @@ var declared = []Capabilities{
 		hookNotYet("shell and MCP before/after hooks carry command and result under their own field names; needs its own adapter"),
 		transcriptNotYet("cursor store is read for sessions, no tool extractor"), chatNotYet(reasonChat)),
 	cap(domain.HarnessGemini, GroupSingleEvent, hookNotYet("only AfterTool is installed: no start time and no tool id"), transcriptNotYet("session import exists, no tool extractor"), chatNotYet(reasonChat)),
-	cap(domain.HarnessAgy, GroupSingleEvent, hookNotYet("only PostToolUse is installed: no start time"), transcriptNotYet("usage parser reads the transcript; no tool extractor"), chatNotYet(reasonChat)),
+	agyCapabilities(),
 	cap(domain.HarnessOpenInterpreter, GroupSingleEvent, hookNotYet("only post_tool_use is installed: no start time")),
 	cap(domain.HarnessCline, GroupSingleEvent, hookNotYet("only PreToolUse is installed: no result, no end"), transcriptNotYet("task store holds the messages; no tool extractor")),
 	cap(domain.HarnessKiro, GroupSingleEvent, hookNotYet("only preToolUse is installed: no result, no end")),
@@ -256,6 +256,35 @@ func openCodeV2Capabilities() Capabilities {
 			db(FieldExitCode, "commands only; absent when the call never ran"),
 			db(FieldResponseBytes, "MCP calls only, the text blocks of the result"),
 			db(FieldSubagent, "true for calls read from a child session of the session"),
+		},
+	}
+}
+
+func agyCapabilities() Capabilities {
+	db := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessAgy, Group: GroupSingleEvent, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "only PostToolUse is installed and it has no start time; the conversation database carries every tool with real times"},
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
+			{Source: domain.ToolSourceChat, Status: SupportNotYet, Reason: reasonChat},
+		},
+		Fields: []FieldSupport{
+			db(FieldID, "the call id agy wrote; a repeated read of the same step does not duplicate a call. Two steps of one conversation can reuse an id, then the later one wins"),
+			db(FieldKind, "command, mcp, read, edit, search, web and subagent; planning and messaging tools (tasks, steps, timers, messages, questions) are not recorded"),
+			db(FieldToolName, ""),
+			db(FieldMCP, "agy's call_mcp_tool names the server and the tool in its arguments"),
+			db(FieldCommand, ""),
+			db(FieldOutputExcerpt, "commands only; absent for a command run in the background and for a result agy later cleared"),
+			db(FieldFilePaths, "one path per read or edit"),
+			db(FieldStartedAt, "the time agy began to run the call (after any permission wait)"),
+			db(FieldEndedAt, "the time the call reached its final state; a call still running has none"),
+			db(FieldStatus, "ok or failed; running while the call is in flight; unknown when the user cancelled it or agy rejected it as invalid"),
+			db(FieldExitCode, "commands only; absent for a command run in the background, cancelled or failed before it ran"),
+			db(FieldResponseBytes, "MCP calls only, the text agy handed back to the model"),
+			{Field: FieldSubagent, Status: SupportNotYet, Reason: "a step carries no subagent mark; agy appears to run a subagent as its own conversation (its subagent tools take conversation ids), which is not bound to the session, so its calls are not read"},
 		},
 	}
 }
