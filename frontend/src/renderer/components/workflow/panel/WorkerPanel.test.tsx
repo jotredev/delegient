@@ -17,11 +17,12 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	fetchToolCalls: vi.fn().mockResolvedValue([]),
 	fetchSessionServers: vi.fn().mockResolvedValue([]),
 	fetchSessionSkills: vi.fn().mockResolvedValue([]),
+	fetchSessionMcpUsage: vi.fn().mockResolvedValue([]),
 	fetchSessionEvents: vi.fn().mockResolvedValue({ currentFile: null, events: [], serverNow: "2026-12-09T12:00:00Z" }),
 	fetchWorkflowSegments: vi.fn().mockResolvedValue([]),
 	TOOL_CALLS_PAGE: 50,
 	SESSION_EVENTS_LIMIT: 500,
-	workflowPanelKeys: { prompts: (id: string) => ["pr", id], toolCalls: (id: string, k: string) => ["tc", id, k], servers: (id: string) => ["sv", id], skills: (id: string) => ["sk", id], events: (id: string) => ["ev", id], time: (id: string) => ["tm", id], firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], prFiles: (id: string, n: number) => ["pf", id, n], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
+	workflowPanelKeys: { prompts: (id: string) => ["pr", id], toolCalls: (id: string, k: string) => ["tc", id, k], servers: (id: string) => ["sv", id], skills: (id: string) => ["sk", id], mcpUsage: (id: string) => ["mu", id], events: (id: string) => ["ev", id], time: (id: string) => ["tm", id], firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], prFiles: (id: string, n: number) => ["pf", id, n], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
 }));
 
 import { WorkerPanel } from "./WorkerPanel";

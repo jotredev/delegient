@@ -394,6 +394,7 @@ const ACTIVITY: Record<number, Activity> = {
 			{ kind: "command", minutesAgo: 33, command: "git push origin orchestrator/sub-43/root", seconds: 2, exitCode: 0, category: "git", summary: "Sube sus commits a GitHub" },
 			{ kind: "mcp", minutesAgo: 18, mcpServer: "context7", name: "query-docs", summary: "zalando/go-keyring: guardar un secreto en el llavero" },
 			{ kind: "mcp", minutesAgo: 17, mcpServer: "context7", name: "resolve-library-id", summary: "" },
+			{ kind: "mcp", minutesAgo: 12, mcpServer: "linear", name: "get_issue", summary: "Leyó la incidencia #40 con el alcance del login social" },
 			{ kind: "command", minutesAgo: 2, command: "go test ./internal/auth/... -run TestSessionStore", open: true, category: "test" },
 		],
 		files: [
@@ -485,6 +486,20 @@ export function demoServers(scenario: WorkflowDemoScenario, sessionId: string, n
 		stoppedAt: server.stoppedMinutesAgo === undefined ? null : at(now, server.stoppedMinutesAgo),
 		url: `http://localhost:${server.port}/`,
 	}));
+}
+
+/** Approximate per-MCP usage: every variant is visible (measured with cost, size estimate without cost, only uses). */
+export function demoMcpUsage(scenario: WorkflowDemoScenario, sessionId: string): Schemas["MCPServerUsageResponse"][] {
+	const number = workerNumber(sessionId);
+	if (number === null || !activityOf(scenario, sessionId)) return [];
+	if (number === 43) {
+		return [
+			{ approximate: true, basis: "measured_delta", bytes: 8000, costKind: "reported", costNanos: 1_500_000, injectedTokens: 2400, server: "context7", sizedCalls: 2, tokens: { cacheRead: 7200, cacheWrite: 500, uncachedInput: 1900 }, uses: 3 },
+			{ approximate: true, basis: "size_estimate", bytes: 42_000, injectedTokens: 10_500, server: "linear", sizedCalls: 1, tokens: { uncachedInput: 10_500 }, uses: 1 },
+		];
+	}
+	if (number === 42) return [{ approximate: true, server: "playwright", uses: 2 }];
+	return [];
 }
 
 /** The skills the worker's agent can load; only some carry a description, as in the real catalog. */

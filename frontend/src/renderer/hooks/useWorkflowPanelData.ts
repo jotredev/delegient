@@ -5,6 +5,7 @@ import {
 	fetchDeliveredPrompts,
 	fetchFirstRequest,
 	fetchSessionEvents,
+	fetchSessionMcpUsage,
 	fetchSessionServers,
 	fetchSessionSkills,
 	fetchToolCalls,
@@ -111,6 +112,11 @@ export function useWorkerServers(sessionId: string | null, enabled: boolean) {
 
 export function useSessionSkills(sessionId: string | null, enabled: boolean) {
 	return useQuery({ queryKey: workflowPanelKeys.skills(sessionId ?? ""), queryFn: () => fetchSessionSkills(sessionId as string), enabled: enabled && !!sessionId, ...lazy });
+}
+
+/** Approximate per-MCP token use and cost; a failure only hides the numbers, never the MCP rows. */
+export function useSessionMcpUsage(sessionId: string | null, enabled: boolean) {
+	return useQuery({ queryKey: workflowPanelKeys.mcpUsage(sessionId ?? ""), queryFn: () => fetchSessionMcpUsage(sessionId as string), enabled: enabled && !!sessionId, ...lazy });
 }
 
 /** The session's merged timeline; `refetchInterval` keeps «Ahora mismo» fresh while the agent works. */

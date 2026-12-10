@@ -24,6 +24,7 @@ export const workflowPanelKeys = {
 	toolCalls: (sessionId: string, kind: string) => ["workflow-panel", "tool-calls", sessionId, kind] as const,
 	servers: (sessionId: string) => ["workflow-panel", "servers", sessionId] as const,
 	skills: (sessionId: string) => ["workflow-panel", "skills", sessionId] as const,
+	mcpUsage: (sessionId: string) => ["workflow-panel", "mcp-usage", sessionId] as const,
 	events: (sessionId: string) => ["workflow-panel", "events", sessionId] as const,
 	time: (planId: string) => ["workflow-panel", "time", planId] as const,
 	prFiles: (sessionId: string, prNumber: number) => ["workflow-panel", "pr-files", sessionId, prNumber] as const,
@@ -166,6 +167,17 @@ export async function fetchSessionSkills(sessionId: string): Promise<SessionSkil
 	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/conversation/skills", { params: { path: { sessionId } } });
 	if (response.error) throw apiErrorException(response.error);
 	return response.data?.skills ?? [];
+}
+
+export type McpUsage = components["schemas"]["MCPServerUsageResponse"];
+
+/** Approximate tokens and cost each MCP server put into the context, busiest first; empty when none was recorded. */
+export async function fetchSessionMcpUsage(sessionId: string): Promise<McpUsage[]> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoMcpUsage(demo.scenario, sessionId);
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/mcp-usage", { params: { path: { sessionId } } });
+	if (response.error) throw apiErrorException(response.error);
+	return response.data?.mcpUsage ?? [];
 }
 
 export type SessionEvents = components["schemas"]["ListSessionEventsResponse"];

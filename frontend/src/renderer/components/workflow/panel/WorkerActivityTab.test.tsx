@@ -3,22 +3,24 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
-import { demoEvents, demoServers, demoSkills, demoToolCalls } from "../../../dev/workflow-demo-panels";
+import { demoEvents, demoMcpUsage, demoServers, demoSkills, demoToolCalls } from "../../../dev/workflow-demo-panels";
 import type { ToolCall } from "../../../lib/workflow-panel-model";
 import { TooltipProvider } from "../../ui/tooltip";
 
-const { calls, servers, skills, events } = vi.hoisted(() => ({ calls: vi.fn(), servers: vi.fn(), skills: vi.fn(), events: vi.fn() }));
+const { calls, servers, skills, events, usage } = vi.hoisted(() => ({ calls: vi.fn(), servers: vi.fn(), skills: vi.fn(), events: vi.fn(), usage: vi.fn() }));
 vi.mock("../../../lib/workflow-panel-queries", () => ({
 	TOOL_CALLS_PAGE: 50,
 	fetchToolCalls: calls,
 	fetchSessionServers: servers,
 	fetchSessionSkills: skills,
 	fetchSessionEvents: events,
+	fetchSessionMcpUsage: usage,
 	workflowPanelKeys: {
 		toolCalls: (id: string, kind: string) => ["tc", id, kind],
 		servers: (id: string) => ["sv", id],
 		skills: (id: string) => ["sk", id],
 		events: (id: string) => ["ev", id],
+		mcpUsage: (id: string) => ["mu", id],
 	},
 }));
 
@@ -43,6 +45,7 @@ beforeEach(() => {
 	servers.mockImplementation(async (id: string) => demoServers("midflight", id, Date.now()));
 	skills.mockImplementation(async () => demoSkills());
 	events.mockImplementation(async (id: string) => demoEvents("midflight", id, Date.now()));
+	usage.mockImplementation(async (id: string) => demoMcpUsage("midflight", id));
 });
 afterEach(() => vi.useRealTimers());
 
@@ -86,7 +89,7 @@ describe("WorkerActivityTab", () => {
 		expect(skillRows[0]).toHaveTextContent("superpowers:test-driven-development");
 		expect(skillRows[0]).not.toHaveTextContent("Use when implementing any feature or bugfix");
 		expect(skillRows[0]).not.toHaveTextContent(/\d{2}:\d{2}/);
-		const mcp = screen.getByTestId("mcp-row");
+		const mcp = (await screen.findAllByTestId("mcp-row")).find((row) => row.textContent?.includes("context7")) as HTMLElement;
 		expect(mcp).toHaveTextContent("context7");
 		expect(mcp).toHaveTextContent("3 uses");
 		expect(mcp).toHaveTextContent("zalando/go-keyring: guardar un secreto en el llavero");
@@ -215,5 +218,87 @@ describe("WorkerActivityTab", () => {
 		calls.mockRejectedValue(new Error("boom"));
 		show(43);
 		expect(await screen.findByText("Could not load the activity.")).toBeInTheDocument();
+	});
+
+	describe("approximate MCP usage", () => {
+		const rows = async () => {
+			show(43);
+			await screen.findAllByTestId("skill-row");
+			await screen.findAllByTestId("mcp-metrics");
+			return screen.getAllByTestId("mcp-row");
+		};
+
+		it("shows the split tokens and the cost of a measured MCP, labelled approximate", async () => {
+			const row = (await rows()).find((r) => r.textContent?.includes("context7")) as HTMLElement;
+			const metrics = await within(row).findByTestId("mcp-metrics");
+			expect(within(metrics).getByTestId("mcp-metric-uncached")).toHaveTextContent("uncached1.9K");
+			expect(within(metrics).getByTestId("mcp-metric-write")).toHaveTextContent("cache write500");
+			expect(within(metrics).getByTestId("mcp-metric-read")).toHaveTextContent("cache reads7.2K");
+			expect(within(metrics).getByTestId("mcp-metric-injected")).toHaveTextContent("2.4K");
+			expect(within(metrics).getByTestId("mcp-metric-cost")).toHaveTextContent("$0.0015");
+			expect(within(metrics).getByTestId("mcp-approx")).toHaveTextContent("approx.");
+			expect(row).toHaveTextContent("3 uses");
+		});
+
+		it("hides what is absent: no cost for a size estimate and no cache figures it did not report", async () => {
+			const row = (await rows()).find((r) => r.textContent?.includes("linear")) as HTMLElement;
+			const metrics = await within(row).findByTestId("mcp-metrics");
+			expect(within(metrics).queryByTestId("mcp-metric-cost")).not.toBeInTheDocument();
+			expect(within(metrics).queryByTestId("mcp-metric-write")).not.toBeInTheDocument();
+			expect(within(metrics).queryByTestId("mcp-metric-read")).not.toBeInTheDocument();
+			expect(within(metrics).getByTestId("mcp-metric-uncached")).toHaveTextContent("10.5K");
+		});
+
+		it("explains per basis how the numbers were obtained", async () => {
+			const user = userEvent.setup();
+			const all = await rows();
+			const approx = async (name: string) => {
+				const row = all.find((r) => r.textContent?.includes(name)) as HTMLElement;
+				await user.hover(await within(row).findByTestId("mcp-approx"));
+				const tip = (await screen.findAllByText(/^Approximate\./)).at(-1) as HTMLElement;
+				await user.unhover(within(row).getByTestId("mcp-approx"));
+				return tip.textContent;
+			};
+			expect(await approx("context7")).toMatch(/Measured as how much the model's input grew/);
+		});
+
+		it("explains the size estimate and the mixed basis", async () => {
+			usage.mockResolvedValue([
+				{ approximate: true, basis: "size_estimate", injectedTokens: 10, server: "linear", uses: 1 },
+				{ approximate: true, basis: "mixed", injectedTokens: 20, server: "context7", uses: 3 },
+			]);
+			const user = userEvent.setup();
+			const all = await rows();
+			await user.hover(await within(all[0] as HTMLElement).findByTestId("mcp-approx"));
+			expect((await screen.findAllByText(/Estimated from the size of this MCP's responses/)).length).toBeGreaterThan(0);
+			await user.hover(within(all[1] as HTMLElement).getByTestId("mcp-approx"));
+			expect((await screen.findAllByText(/for others it was estimated from the response size/)).length).toBeGreaterThan(0);
+		});
+
+		it("follows the API order, busiest first, and keeps unlisted servers after", async () => {
+			usage.mockResolvedValue([
+				{ approximate: true, server: "linear", uses: 1 },
+				{ approximate: true, server: "context7", uses: 3 },
+			]);
+			show(43);
+			await screen.findAllByTestId("skill-row");
+			await vi.waitFor(() => expect(screen.getAllByTestId("mcp-row")[0]).toHaveTextContent("linear"));
+			expect(screen.getAllByTestId("mcp-row")[1]).toHaveTextContent("context7");
+		});
+
+		it("shows a server with only its uses and no metrics line (#42)", async () => {
+			show(42);
+			const row = await screen.findByTestId("mcp-row");
+			expect(row).toHaveTextContent("2 uses");
+			expect(within(row).queryByTestId("mcp-metrics")).not.toBeInTheDocument();
+		});
+
+		it("keeps the rows when the usage read fails", async () => {
+			usage.mockRejectedValue(new Error("boom"));
+			show(43);
+			expect(await screen.findAllByTestId("mcp-row")).toHaveLength(2);
+			await vi.waitFor(() => expect(usage).toHaveBeenCalled());
+			expect(screen.queryByTestId("mcp-metrics")).not.toBeInTheDocument();
+		});
 	});
 });

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { useWorkerCommands, useWorkerEvents, useWorkerServers, useWorkerToolCalls } from "../../../hooks/useWorkflowPanelData";
+import { useWorkerCommands, useSessionMcpUsage, useWorkerEvents, useWorkerServers, useWorkerToolCalls } from "../../../hooks/useWorkflowPanelData";
 import { useLiveNow } from "../../../hooks/useLiveClock";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { formatClockTime, formatDurationSeconds } from "../../../lib/format-clock";
@@ -81,6 +81,7 @@ export function WorkerActivityTab({ node }: { node: PlanNode }) {
 	const servers = useWorkerServers(sessionId, true);
 	const skillCalls = useWorkerToolCalls(sessionId, "skill", sub === "tools");
 	const mcpCalls = useWorkerToolCalls(sessionId, "mcp", sub === "tools");
+	const mcpUsage = useSessionMcpUsage(sessionId, sub === "tools");
 
 	const serverList = useMemo(() => servers.data ?? [], [servers.data]);
 	const commandCalls = useMemo(() => commands.data?.pages.flat() ?? [], [commands.data]);
@@ -108,7 +109,7 @@ export function WorkerActivityTab({ node }: { node: PlanNode }) {
 				) : skillCalls.isError || mcpCalls.isError ? (
 					<PanelSection><PanelEmpty>{t("workflow.activity.error")}</PanelEmpty></PanelSection>
 				) : (
-					<ToolsList groups={groups} servers={serverList} />
+					<ToolsList groups={groups} servers={serverList} usage={mcpUsage.data} />
 				)
 			) : commands.isPending ? (
 				<PanelSection><PanelEmpty>{t("workflow.activity.loading")}</PanelEmpty></PanelSection>
