@@ -2109,6 +2109,7 @@ func usagePipelineWatchRoots(roots usagesvc.SourceRoots) []string {
 		roots.PrimeAgentSessions,
 		roots.GooseSessions,
 		roots.OpenCodeData,
+		roots.OpenCodeV2Data,
 		roots.KiloData,
 		roots.GrokSessions,
 		roots.DeepSeekSessions,

@@ -25,9 +25,12 @@ const (
 	UsageSourceGooseLedger       UsageSourceKind = "goose_ledger"
 	UsageSourceOpenCodeDB        UsageSourceKind = "opencode_db"
 	UsageSourceKiloDB            UsageSourceKind = "kilo_db"
-	UsageSourceGrokUsage         UsageSourceKind = "grok_usage"
-	UsageSourceDeepSeekSession   UsageSourceKind = "deepseek_session"
-	UsageSourceAgyConversation   UsageSourceKind = "agy_conversation"
+	// UsageSourceOpenCodeV2DB is the session_message / session_v2 schema of
+	// OpenCode 2 databases.
+	UsageSourceOpenCodeV2DB    UsageSourceKind = "opencode_v2_db"
+	UsageSourceGrokUsage       UsageSourceKind = "grok_usage"
+	UsageSourceDeepSeekSession UsageSourceKind = "deepseek_session"
+	UsageSourceAgyConversation UsageSourceKind = "agy_conversation"
 )
 
 // AllUsageSourceKinds lists every certified usage artifact shape.
@@ -43,6 +46,7 @@ var AllUsageSourceKinds = []UsageSourceKind{
 	UsageSourcePrimeAgentSession,
 	UsageSourceGooseLedger,
 	UsageSourceOpenCodeDB,
+	UsageSourceOpenCodeV2DB,
 	UsageSourceKiloDB,
 	UsageSourceGrokUsage,
 	UsageSourceDeepSeekSession,

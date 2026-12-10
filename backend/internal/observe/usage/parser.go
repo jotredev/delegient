@@ -65,6 +65,8 @@ func parseRecordsWithState(
 		parseGoose(source, records, &result)
 	case domain.UsageSourceOpenCodeDB, domain.UsageSourceKiloDB:
 		parseOpenCode(source, records, &result)
+	case domain.UsageSourceOpenCodeV2DB:
+		parseOpenCodeV2(source, records, &result)
 	case domain.UsageSourceGrokUsage:
 		parseGrok(source, records, &result)
 	case domain.UsageSourceDeepSeekSession:
