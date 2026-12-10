@@ -71,7 +71,7 @@ describe("WorkerInstructionsTab sections", () => {
 		expect(within(row).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["backend/a.go", "`b` y `c`", "backend/d.go (nuevo)"]);
 	});
 
-	it("keeps the exact text behind a disclosure and copies the rules and the task together", async () => {
+	it("keeps the exact text behind a disclosure with a copy button inside each block", async () => {
 		const user = userEvent.setup();
 		show(43);
 		await screen.findAllByTestId("brief-row");
@@ -81,9 +81,13 @@ describe("WorkerInstructionsTab sections", () => {
 		expect(within(exact).getByText("Delegient rules")).toBeInTheDocument();
 		expect(within(exact).getByText("Task")).toBeInTheDocument();
 		expect(exact).toHaveTextContent("Nunca escribas un secreto en disco en texto plano.");
-		await user.click(screen.getByRole("button", { name: "Copy the text" }));
+		const [copyRules, copyTask] = within(exact).getAllByRole("button", { name: "Copy the text" });
+		await user.click(copyRules as HTMLElement);
+		const rules = await navigator.clipboard.readText();
+		expect(rules).toContain("Nunca escribas un secreto en disco en texto plano.");
+		expect(rules).not.toContain("Implementa el sub-issue #43");
+		await user.click(copyTask as HTMLElement);
 		const copied = await navigator.clipboard.readText();
-		expect(copied).toContain("Nunca escribas un secreto en disco en texto plano.");
 		expect(copied).toContain("Implementa el sub-issue #43");
 		expect(copied).not.toContain("Asegúrate también");
 	});

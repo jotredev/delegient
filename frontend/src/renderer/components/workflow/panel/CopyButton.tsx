@@ -6,7 +6,7 @@ import { Button } from "../../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 
 /** Copies a text to the clipboard: an icon button with a tooltip and the app's «copiado» toast. */
-export function CopyButton({ text, label }: { text: string; label?: string }) {
+export function CopyButton({ text, label, className }: { text: string; label?: string; className?: string }) {
 	const { t } = useTranslation();
 	const showGlobalToast = useUiStore((state) => state.showGlobalToast);
 	const name = label ?? t("workflow.panel.copy");
@@ -21,7 +21,7 @@ export function CopyButton({ text, label }: { text: string; label?: string }) {
 	return (
 		<Tooltip>
 			<TooltipTrigger asChild>
-				<Button aria-label={name} onClick={() => void copy()} size="icon-xs" type="button" variant="quiet">
+				<Button aria-label={name} className={className} onClick={() => void copy()} size="icon-xs" type="button" variant="quiet">
 					<Copy aria-hidden="true" className="size-icon-sm" />
 				</Button>
 			</TooltipTrigger>

@@ -4,7 +4,7 @@ import { Check, X } from "@/components/app-icons";
 import { useWorkerFirstRequest, useWorkerPrompts } from "../../../hooks/useWorkflowPanelData";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { formatClockTime } from "../../../lib/format-clock";
-import { briefRows, exactInstructionText, hasBriefRows, originKey, parseCorrectionList, splitInstructions, stripCodeTicks, type BriefRows, type DeliveredPrompt, type InstructionSet } from "../../../lib/workflow-panel-model";
+import { briefRows, hasBriefRows, originKey, parseCorrectionList, splitInstructions, stripCodeTicks, type BriefRows, type DeliveredPrompt, type InstructionSet } from "../../../lib/workflow-panel-model";
 import { cn } from "../../../lib/utils";
 import { ChatMarkdown } from "../../chat/ChatMarkdown";
 import { CopyButton } from "./CopyButton";
@@ -83,14 +83,16 @@ function ExactText({ set }: { set: InstructionSet }) {
 	if (parts.length === 0) return null;
 	return (
 		<PanelDisclosure summary={t("workflow.instructions.exact")}>
-			<div className="relative mt-1.5 flex flex-col gap-2.5" data-testid="exact-text">
-				<div className="absolute top-1.5 right-1.5 z-10">
-					<CopyButton label={t("workflow.instructions.copy")} text={exactInstructionText(set)} />
-				</div>
+			<div className="mt-1.5 flex flex-col gap-2.5" data-testid="exact-text">
 				{parts.map(({ prompt, label }) => (
 					<div key={prompt.id}>
 						<p className="mb-1 text-xs font-medium text-muted-foreground">{label}</p>
-						<pre className="scrollbar-none max-h-72 overflow-y-auto whitespace-pre-wrap rounded-[10px] bg-(--sb-lane) py-3 pr-10 pl-3 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere]">{prompt.text}</pre>
+						<div className="relative">
+							<pre className="scrollbar-none max-h-72 overflow-y-auto whitespace-pre-wrap rounded-[10px] bg-(--sb-lane) py-3 pr-10 pl-3 font-mono text-[12.5px] leading-relaxed [overflow-wrap:anywhere]">{prompt.text}</pre>
+							<div className="absolute top-1.5 right-1.5">
+								<CopyButton className="size-7 rounded-[8px] bg-(--sb-chip)" label={t("workflow.instructions.copy")} text={prompt.text} />
+							</div>
+						</div>
 					</div>
 				))}
 			</div>
