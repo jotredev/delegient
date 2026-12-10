@@ -4,12 +4,18 @@ import { mapId } from "../../lib/workflow-graph";
 import { CloseButton } from "../ui/close-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import type { WorkflowSelection } from "./WorkflowMapContext";
+import type { PanelLayout, PanelWidth } from "./panel/PanelFrame";
+import { WorkerPanel } from "./panel/WorkerPanel";
 
 export type WorkflowDetailPanelProps = {
 	plan: WorkflowPlan;
 	selection: NonNullable<WorkflowSelection>;
 	onClose: () => void;
 	onSelect: (selection: WorkflowSelection) => void;
+	/** How the tab lays the panel out; defaults to beside the map. */
+	layout?: PanelLayout;
+	/** Tells the tab whether the open view needs the wide panel. */
+	onWidth?: (width: PanelWidth) => void;
 };
 
 /** Title of the selected node, or null when the plan no longer has it. */
@@ -26,14 +32,25 @@ export function useSelectedNodeTitle(plan: WorkflowPlan, nodeId: string): string
 	return null;
 }
 
-/** #34 replaces the body of this component. Keep the props stable. */
-export function WorkflowDetailPanel({ plan, selection, onClose }: WorkflowDetailPanelProps) {
+const noWidth = () => undefined;
+
+/** The side panel of the selected card: a router over the per-node panels. */
+export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, layout = "beside", onWidth = noWidth }: WorkflowDetailPanelProps) {
+	const worker = plan.nodes.find((node) => selection.nodeId === mapId.worker(node.id));
+	if (worker) {
+		return <WorkerPanel key={worker.id} layout={layout} node={worker} onClose={onClose} onSelect={onSelect} onWidth={onWidth} plan={plan} />;
+	}
+	return <PendingPanel onClose={onClose} plan={plan} selection={selection} />;
+}
+
+/** The other cards (issue, reviewer, final PR, sync, end) get their panels in the next milestones. */
+function PendingPanel({ plan, selection, onClose }: Pick<WorkflowDetailPanelProps, "plan" | "selection" | "onClose">) {
 	const { t } = useTranslation();
 	const title = useSelectedNodeTitle(plan, selection.nodeId);
 	return (
 		<aside
 			aria-label={t("workflow.detail.title")}
-			className="flex min-h-0 flex-col gap-2 overflow-hidden rounded-[18px] bg-(--sb-lane) p-4"
+			className="workflow-map flex min-h-0 flex-col gap-2 overflow-hidden rounded-[18px] bg-(--sb-lane) p-4"
 			data-testid="workflow-detail-panel"
 		>
 			<div className="flex items-start gap-2">

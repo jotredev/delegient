@@ -1,0 +1,147 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
+import { demoFirstRequest, demoWorkerPrs } from "../../../dev/workflow-demo-panels";
+import { TooltipProvider } from "../../ui/tooltip";
+
+const { first, prs, openExternal } = vi.hoisted(() => ({ first: vi.fn(), prs: vi.fn(), openExternal: vi.fn() }));
+vi.mock("../../../lib/workflow-panel-queries", () => ({
+	fetchFirstRequest: first,
+	fetchWorkerPrs: prs,
+	workflowPanelKeys: { firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id] },
+}));
+vi.mock("../../../lib/bridge", () => ({ aoBridge: { app: { openExternal } } }));
+
+import { WorkerSummaryTab } from "./WorkerSummaryTab";
+
+const plan = workflowDemoPlan("midflight", "orch");
+const nodeOf = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as (typeof plan.nodes)[number];
+
+function renderTab(number: number, overrides: Partial<(typeof plan.nodes)[number]> = {}, inPlan = plan) {
+	const onSelect = vi.fn();
+	const node = { ...nodeOf(number), ...overrides };
+	render(
+		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+			<TooltipProvider>
+				<WorkerSummaryTab node={node} onSelect={onSelect} plan={inPlan} />
+			</TooltipProvider>
+		</QueryClientProvider>,
+	);
+	return { onSelect, node };
+}
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	first.mockImplementation(async (id: string) => demoFirstRequest("midflight", id, Date.now()));
+	prs.mockImplementation(async (id: string) => demoWorkerPrs("midflight", id, Date.now()));
+	openExternal.mockResolvedValue(undefined);
+});
+
+describe("WorkerSummaryTab gate", () => {
+	it("answers yes with the integrated sentence for an integrated worker, with every condition met", async () => {
+		renderTab(41);
+		const gate = screen.getByTestId("workflow-gate");
+		expect(within(gate).getByText("Can it be integrated into the issue branch?")).toBeInTheDocument();
+		expect(within(gate).getByText("Integrated into the issue branch")).toBeInTheDocument();
+		expect(within(gate).getByText("It passed the three conditions and the orchestrator integrated it.")).toBeInTheDocument();
+		const rows = within(gate).getAllByRole("listitem");
+		expect(rows.map((row) => row.getAttribute("data-state"))).toEqual(["ok", "ok", "ok"]);
+		expect(await within(gate).findAllByText(/4 of 4 green/)).toHaveLength(2);
+	});
+
+	it("says what is missing while the reviewer has not approved (fixing)", () => {
+		renderTab(43, { pr: { ...(nodeOf(43).pr as NonNullable<(typeof plan.nodes)[number]["pr"]>), integrable: { approved: false, checksRan: true, ci: true, noConflicts: true } } });
+		const gate = screen.getByTestId("workflow-gate");
+		expect(within(gate).getByText("Not yet")).toBeInTheDocument();
+		expect(within(gate).getByText("Missing: reviewer approval.")).toBeInTheDocument();
+		const states = within(gate).getAllByRole("listitem").map((row) => row.getAttribute("data-state"));
+		expect(states).toEqual(["ok", "no", "ok"]);
+		// Colour is never the only signal: every row carries its state in words for assistive tech.
+		expect(within(gate).getByText(/Not met/)).toBeInTheDocument();
+	});
+
+	it("says there is no PR yet, evaluates nothing and shows when the CI starts (working, no PR)", () => {
+		renderTab(42);
+		const gate = screen.getByTestId("workflow-gate");
+		expect(within(gate).getByText("There is no PR yet: it is evaluated when the worker opens it.")).toBeInTheDocument();
+		expect(within(gate).getByText("They start when the worker opens its PR.")).toBeInTheDocument();
+		expect(within(gate).queryAllByRole("listitem")).toHaveLength(0);
+		expect(prs).not.toHaveBeenCalled();
+	});
+
+	it("lists what the CI ran, one check per row, once the disclosure is opened", async () => {
+		const user = userEvent.setup();
+		renderTab(41);
+		const toggle = await screen.findByRole("button", { name: /What the CI checked/ });
+		expect(toggle).toHaveAttribute("aria-expanded", "false");
+		expect(screen.queryByText("backend-tests")).toBeNull();
+		await user.click(toggle);
+		expect(toggle).toHaveAttribute("aria-expanded", "true");
+		expect(screen.getByText("backend-tests")).toBeInTheDocument();
+		expect(screen.getAllByText("Passed")).toHaveLength(4);
+		await user.click(screen.getByRole("button", { name: "Open on GitHub: backend-tests" }));
+		expect(openExternal).toHaveBeenCalledWith(expect.stringContaining("/pull/56"));
+	});
+});
+
+describe("WorkerSummaryTab content", () => {
+	it("shows what the worker was asked and a link to the sub-issue", async () => {
+		const user = userEvent.setup();
+		renderTab(41);
+		expect(await screen.findByText(/Implement the OAuth endpoints/)).toBeInTheDocument();
+		expect(screen.getByText("What it was asked")).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Open the sub-issue on GitHub" }));
+		expect(openExternal).toHaveBeenCalledWith("https://github.com/acme/app/issues/41");
+	});
+
+	it("is honest when the worker has no conversation yet (not started)", async () => {
+		renderTab(44);
+		expect(await screen.findByText(/does not store this sub-issue's description yet/)).toBeInTheDocument();
+		expect(screen.getByText("What it will do")).toBeInTheDocument();
+		expect(first).not.toHaveBeenCalled();
+	});
+
+	it("never invents the criteria: it says they live on GitHub", () => {
+		renderTab(42);
+		expect(screen.getByText("What it must meet")).toBeInTheDocument();
+		expect(screen.getByText("This sub-issue's criteria live on GitHub; Delegient does not store them yet.")).toBeInTheDocument();
+	});
+
+	it("clamps a long request behind a Show all toggle", async () => {
+		const user = userEvent.setup();
+		first.mockResolvedValue({ text: "x".repeat(800), at: "t" });
+		renderTab(42);
+		const toggle = await screen.findByRole("button", { name: "Show all" });
+		expect(screen.getByTestId("workflow-request").className).toContain("line-clamp-6");
+		await user.click(toggle);
+		expect(screen.getByTestId("workflow-request").className).not.toContain("line-clamp-6");
+		expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+	});
+});
+
+describe("WorkerSummaryTab order", () => {
+	it("lists what it waited for and who it unblocks, and opens a worker on click", async () => {
+		const user = userEvent.setup();
+		const { onSelect } = renderTab(41);
+		expect(screen.getByText("Unblocks")).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: /Open #43/ }));
+		expect(onSelect).toHaveBeenCalledWith({ nodeId: "worker:node-43" });
+		expect(screen.getByRole("button", { name: /Open #44/ })).toBeInTheDocument();
+	});
+
+	it("separates the dependency it waited for from the ones it still waits for", () => {
+		renderTab(44);
+		expect(screen.getByText("Waited for")).toBeInTheDocument();
+		expect(screen.getByText("Waits for")).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /Open #41/ })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: /Open #42/ })).toBeInTheDocument();
+	});
+
+	it("says it depends on nobody and blocks nobody", () => {
+		const alone = { ...nodeOf(42), dependsOn: [], dependencies: [] };
+		renderTab(42, alone, { ...plan, nodes: [alone] });
+		expect(screen.getByText("It depends on nobody and blocks nobody.")).toBeInTheDocument();
+	});
+});

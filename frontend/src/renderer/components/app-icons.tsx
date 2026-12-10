@@ -232,6 +232,9 @@ import {
 	Play as LucidePlay,
 	Copy as LucideCopy,
 	Undo2 as LucideUndo2,
+	AlignLeft as LucideAlignLeft,
+	Coins as LucideCoins,
+	MessageSquareText as LucideMessageSquareText,
 	type LucideIcon as LucideComponent,
 } from "lucide-react";
 import { cn } from "../lib/utils";
@@ -282,6 +285,7 @@ function fromLucide(Icon: LucideComponent, name: string): AppIcon {
 }
 
 export const Activity = fromMyna(MynaActivity, "activity");
+export const AlignLeft = fromLucide(LucideAlignLeft, "align-left");
 export const AlertCircle = fromMyna(MynaDangerCircle, "circle-alert");
 export const AlertTriangle = fromMyna(MynaDangerTriangle, "triangle-alert");
 export const Archive = fromMyna(MynaArchive, "archive");
@@ -324,6 +328,7 @@ export const ChevronsUpDown = fromMyna(MynaChevronsUpDown, "chevrons-up-down", "
 export const Circle = fromMyna(MynaCircle, "circle");
 export const CircleAlert = fromMyna(MynaDangerCircle, "circle-alert");
 export const CircleArrowUp = fromMyna(MynaArrowUpCircle, "circle-arrow-up");
+export const Coins = fromLucide(LucideCoins, "coins");
 export const CircleCheck = fromMyna(MynaCheckCircle, "circle-check");
 export const CircleDashed = fromMyna(MynaCircleDashed, "circle-dashed");
 export const CircleHelp = fromMyna(MynaQuestionCircle, "circle-help");
@@ -422,6 +427,7 @@ export const LogIn = fromMyna(MynaLogin, "log-in");
 export const LogOut = fromMyna(MynaLogout, "log-out");
 export const Maximize2 = fromMyna(MynaMaximize, "maximize-2");
 export const MessageSquare = fromMyna(MynaMessage, "message-square", "full");
+export const MessageSquareText = fromLucide(LucideMessageSquareText, "message-square-text");
 export const MessageSquareDiff = fromLucide(LucideMessageSquareDiff, "message-square-diff");
 export const MessageSquareDot = fromMyna(MynaMessageDots, "message-square-dot", "full");
 export const MessageSquarePlus = fromMyna(MynaMessagePlus, "message-square-plus", "full");

@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render as rtlRender, screen } from "@testing-library/react";
 import type { ReactElement } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,6 +14,11 @@ vi.mock("../../hooks/useWorkflowPlanQuery", () => ({
 }));
 vi.mock("../../hooks/useWorkflowAgentDefaults", () => ({
 	useWorkflowAgentDefaults: () => ({}),
+}));
+vi.mock("../../lib/workflow-panel-queries", () => ({
+	fetchFirstRequest: vi.fn().mockResolvedValue(null),
+	fetchWorkerPrs: vi.fn().mockResolvedValue([]),
+	workflowPanelKeys: { firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id] },
 }));
 vi.mock("./WorkflowMap", () => ({
 	WorkflowMap: (props: { onGoToChat: () => void; onSelect: (s: { nodeId: string } | null) => void; selection: { nodeId: string } | null }) => (
@@ -35,7 +41,13 @@ vi.mock("./WorkflowMap", () => ({
 import { WorkflowTab } from "./WorkflowTab";
 
 const session = { id: "sess-orch", kind: "orchestrator" } as unknown as WorkspaceSession;
-const render = (ui: ReactElement) => rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
+const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
+const render = (ui: ReactElement) =>
+	rtlRender(
+		<QueryClientProvider client={client()}>
+			<TooltipProvider>{ui}</TooltipProvider>
+		</QueryClientProvider>,
+	);
 const withPlan = () => {
 	queryState.current = { plan: workflowDemoPlan("midflight", "sess-orch"), isLoading: false, isError: false, refetch: vi.fn() };
 };
@@ -51,7 +63,13 @@ describe("WorkflowTab", () => {
 		expect(screen.getByText("Loading the workflow…")).toBeInTheDocument();
 		expect(screen.queryByTestId("workflow-map")).toBeNull();
 		withPlan();
-		rerender(<TooltipProvider><WorkflowTab session={session} active onGoToChat={vi.fn()} /></TooltipProvider>);
+		rerender(
+			<QueryClientProvider client={client()}>
+				<TooltipProvider>
+					<WorkflowTab session={session} active onGoToChat={vi.fn()} />
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
 		expect(screen.getByTestId("workflow-map")).toBeInTheDocument();
 	});
 
@@ -87,9 +105,21 @@ describe("WorkflowTab selection", () => {
 		expect(screen.queryByTestId("workflow-detail-panel")).toBeNull();
 		fireEvent.click(screen.getByRole("button", { name: "card" }));
 		const panel = screen.getByTestId("workflow-detail-panel");
-		expect(panel).toHaveTextContent("#42 Login buttons");
-		expect(panel).toHaveTextContent("The detail of this step is coming soon.");
+		expect(panel).toHaveTextContent("#42 · Worker");
+		expect(panel).toHaveTextContent("Login buttons");
+		expect(screen.getByRole("group", { name: "Worker detail" })).toBeInTheDocument();
 		expect(screen.getByTestId("workflow-map")).toHaveAttribute("data-selection", "worker:node-42");
+	});
+
+	it("gives the panel 480 px, widens it to 760 px for Changes and narrows it when another node opens", () => {
+		withPlan();
+		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
+		fireEvent.click(screen.getByRole("button", { name: "card" }));
+		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "480px" });
+		fireEvent.click(screen.getByRole("radio", { name: "Changes" }));
+		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "760px" });
+		fireEvent.click(screen.getByRole("radio", { name: "Summary" }));
+		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "480px" });
 	});
 
 	it("the close button closes the panel", () => {
