@@ -31838,6 +31838,8 @@ components:
       properties:
         agent:
           type: string
+        plannedAgent:
+          type: string
         reviewId:
           type: string
         rounds:
@@ -32091,6 +32093,9 @@ components:
           format: int64
           type: integer
         outputTokens:
+          format: int64
+          type: integer
+        requests:
           format: int64
           type: integer
         uncachedInputTokens:

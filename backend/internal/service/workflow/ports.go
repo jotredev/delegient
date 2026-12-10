@@ -41,6 +41,11 @@ type UsageTotalsReader interface {
 	SessionUsageTotals(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]domain.SessionUsageTotals, error)
 }
 
+// ProjectConfigReader reads a project's configuration.
+type ProjectConfigReader interface {
+	ProjectConfig(ctx context.Context, id domain.ProjectID) (domain.ProjectConfig, bool, error)
+}
+
 // PRDetails is what the provider tracking records about a PR beyond the facts
 // the state derivation uses.
 type PRDetails struct {

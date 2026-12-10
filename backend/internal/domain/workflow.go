@@ -43,6 +43,13 @@ func (k WorkflowNodeKind) Valid() bool {
 	return k == WorkflowNodeWorker || k == WorkflowNodeSync || k == WorkflowNodeE2E
 }
 
+// RunsWorker reports whether a node of this kind is done by a worker session
+// with a sub-PR and a reviewer. Worker and end-to-end test nodes are; the sync
+// node is not.
+func (k WorkflowNodeKind) RunsWorker() bool {
+	return k == WorkflowNodeWorker || k == WorkflowNodeE2E
+}
+
 // WorkflowPlanStatus is the orchestrator-declared stage of a plan.
 type WorkflowPlanStatus string
 

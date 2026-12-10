@@ -132,7 +132,7 @@ func (t *Tracker) bindByIssue(ctx context.Context, sessionID domain.SessionID) (
 		return domain.WorkflowNode{}, false, err
 	}
 	for _, n := range nodes {
-		if n.SubIssueNumber != number || n.Kind != domain.WorkflowNodeWorker || n.WorkerSessionID != "" {
+		if n.SubIssueNumber != number || !n.Kind.RunsWorker() || n.WorkerSessionID != "" {
 			continue
 		}
 		bound, err := t.store.BindNodeWorker(ctx, n.ID, sessionID, t.clock())
@@ -178,7 +178,7 @@ func segmentState(snap Snapshot) string {
 }
 
 func (t *Tracker) refreshNode(ctx context.Context, plan domain.WorkflowPlan, node domain.WorkflowNode, workerGone bool) error {
-	if node.Kind != domain.WorkflowNodeWorker && node.WorkerSessionID == "" {
+	if !node.Kind.RunsWorker() && node.WorkerSessionID == "" {
 		return nil
 	}
 	lock := t.planLock(plan.ID)
@@ -266,7 +266,7 @@ func (t *Tracker) syncPlan(ctx context.Context, plan domain.WorkflowPlan, change
 func (t *Tracker) allWorkersIntegrated(ctx context.Context, plan domain.WorkflowPlan) bool {
 	workers := 0
 	for _, n := range plan.Nodes {
-		if n.Kind != domain.WorkflowNodeWorker {
+		if !n.Kind.RunsWorker() {
 			continue
 		}
 		workers++
@@ -311,7 +311,7 @@ func (t *Tracker) ReconcilePlan(ctx context.Context, planID domain.WorkflowPlanI
 		}
 	}
 	for _, node := range plan.Nodes {
-		if node.Kind == domain.WorkflowNodeWorker && node.WorkerSessionID == "" {
+		if node.Kind.RunsWorker() && node.WorkerSessionID == "" {
 			if id, ok, err := t.facts.FindWorkerByIssue(ctx, plan.ProjectID, node.SubIssueNumber); err != nil {
 				return err
 			} else if ok {
@@ -458,7 +458,7 @@ func (t *Tracker) HoldWorkingWorkers(ctx context.Context) ([]domain.SessionID, e
 	var ids []domain.SessionID
 	for _, plan := range plans {
 		for _, node := range plan.Nodes {
-			if node.Kind != domain.WorkflowNodeWorker || node.WorkerSessionID == "" {
+			if !node.Kind.RunsWorker() || node.WorkerSessionID == "" {
 				continue
 			}
 			sess, found, err := t.facts.Session(ctx, node.WorkerSessionID)

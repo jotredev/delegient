@@ -11309,6 +11309,7 @@ export interface components {
         };
         WorkflowReviewerResponse: {
             agent: string;
+            plannedAgent?: string;
             reviewId: string;
             rounds: components["schemas"]["WorkflowRoundResponse"][];
             ruleChecksAvailable: boolean;
@@ -11409,6 +11410,8 @@ export interface components {
             costNanos: number;
             /** Format: int64 */
             outputTokens: number;
+            /** Format: int64 */
+            requests?: number;
             /** Format: int64 */
             uncachedInputTokens: number;
         };

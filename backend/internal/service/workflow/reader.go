@@ -145,6 +145,7 @@ func prStateName(pr domain.PRFacts) string {
 
 func usageView(t domain.SessionUsageTotals, available bool) UsageView {
 	v := UsageView{
+		Requests:            t.Requests,
 		Available:           available,
 		UncachedInputTokens: t.UncachedInputTokens,
 		CacheReadTokens:     t.CacheReadTokens,
@@ -171,6 +172,7 @@ func sumUsage(nodes []NodeView) UsageView {
 			continue
 		}
 		available = true
+		total.Requests += n.Usage.Requests
 		total.UncachedInputTokens += n.Usage.UncachedInputTokens
 		total.CacheReadTokens += n.Usage.CacheReadTokens
 		total.CacheWriteTokens += n.Usage.CacheWriteTokens
@@ -245,11 +247,15 @@ func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (Plan
 	view.FinalPR = finalPR
 	view.Issue.Sync = s.issueSync(ctx, plan)
 
+	cfg, hasCfg := s.projectConfig(ctx, plan.ProjectID)
 	var nodesEstimate int64
 	anyEstimate := false
 	for _, n := range plan.Nodes {
 		nv := s.buildNode(n, snaps[n.ID], states, byNode[n.ID], usage, now)
 		nv.Git = s.nodeGit(ctx, snaps[n.ID])
+		if hasCfg && nv.Reviewer != nil {
+			nv.Reviewer.PlannedAgent = plannedReviewer(cfg, plan, snaps[n.ID])
+		}
 		if n.EstimateSeconds != nil {
 			nodesEstimate += *n.EstimateSeconds
 			anyEstimate = true
@@ -305,6 +311,34 @@ func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*Final
 		}
 	}
 	return view, nil
+}
+
+func (s *Service) projectConfig(ctx context.Context, id domain.ProjectID) (domain.ProjectConfig, bool) {
+	if s.d.Projects == nil {
+		return domain.ProjectConfig{}, false
+	}
+	cfg, ok, err := s.d.Projects.ProjectConfig(ctx, id)
+	if err != nil || !ok {
+		return domain.ProjectConfig{}, false
+	}
+	return cfg, true
+}
+
+// plannedReviewer is the reviewer agent the project resolves for a node that
+// has no review yet. It is empty once a reviewer exists, when automatic review
+// is not required for a sub-PR, and when the agent cannot be known: no
+// configured reviewer and no worker agent yet.
+func plannedReviewer(cfg domain.ProjectConfig, plan domain.WorkflowPlan, snap Snapshot) string {
+	if snap.Review != nil || !cfg.AutoReviewRequiredFor(plan.IssueBranch != "") {
+		return ""
+	}
+	if len(cfg.Reviewers) > 0 {
+		return string(cfg.Reviewers[0].Harness)
+	}
+	if snap.Session == nil || snap.Session.Harness == "" {
+		return ""
+	}
+	return string(cfg.ResolveReviewerHarness(snap.Session.Harness))
 }
 
 // issueSync reads the issue branch against the default branch from the
@@ -379,7 +413,7 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 			},
 		}
 	}
-	if n.Kind == domain.WorkflowNodeWorker {
+	if n.Kind.RunsWorker() {
 		rv := s.buildReviewer(snap)
 		nv.Reviewer = &rv
 	}

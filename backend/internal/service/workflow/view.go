@@ -172,6 +172,10 @@ type ReviewerView struct {
 	// the usage tables, so it is always reported unavailable (never zeros read
 	// as real).
 	Usage *UsageView `json:"usage,omitempty"`
+	// PlannedAgent is the reviewer agent the project will use, shown before the
+	// first review exists (Agent is empty until then). Absent once a reviewer
+	// ran, when auto review is off, or when the agent cannot be known yet.
+	PlannedAgent string `json:"plannedAgent,omitempty"`
 }
 
 // TimingView is the counted time of one node.
@@ -193,6 +197,9 @@ type UsageView struct {
 	CacheHitRatio       float64 `json:"cacheHitRatio"`
 	CostNanos           int64   `json:"costNanos"`
 	CostKind            string  `json:"costKind" enum:"reported,calculated,none"`
+	// Requests is how many model responses (usage events) the session
+	// recorded. Absent when none were.
+	Requests int64 `json:"requests,omitempty"`
 }
 
 // CriterionView is one acceptance criterion of a sub-issue with the result the

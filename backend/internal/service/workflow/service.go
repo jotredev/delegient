@@ -21,6 +21,8 @@ type Deps struct {
 	Store PlanStore
 	Facts FactsReader
 	Usage UsageTotalsReader
+	// Projects reads a project's settings; nil leaves the planned reviewer out.
+	Projects ProjectConfigReader
 	// Git reads branch sync and push facts; nil leaves them out.
 	Git        GitReader
 	Reconciler Reconciler
@@ -91,7 +93,7 @@ func (s *Service) PutPlan(ctx context.Context, in PutPlanInput) (PlanView, error
 		return PlanView{}, mapStoreError(err)
 	}
 	for _, node := range plan.Nodes {
-		if node.Kind != domain.WorkflowNodeWorker || node.WorkerSessionID != "" {
+		if !node.Kind.RunsWorker() || node.WorkerSessionID != "" {
 			continue
 		}
 		id, ok, err := s.d.Facts.FindWorkerByIssue(ctx, plan.ProjectID, node.SubIssueNumber)
