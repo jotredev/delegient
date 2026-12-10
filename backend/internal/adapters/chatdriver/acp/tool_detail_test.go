@@ -372,3 +372,21 @@ func TestACPToolDetailCapsPatchWithLongPath(t *testing.T) {
 		}
 	}
 }
+
+// An MCP call's detail carries the size of its response text, never more of it
+// than the cap keeps; other tools' details stay as they were.
+func TestACPToolDetailRecordsMCPResponseSize(t *testing.T) {
+	tool := &toolState{id: "mcp-1", kind: acpsdk.ToolKindOther, status: acpsdk.ToolCallStatusCompleted,
+		meta:      map[string]any{"claudeCode": map[string]any{"toolName": "mcp__github__get_issue"}},
+		rawOutput: []any{map[string]any{"type": "text", "text": strings.Repeat("a", 100)}, map[string]any{"type": "text", "text": "bc"}}}
+	var detail struct {
+		ProviderToolName string `json:"providerToolName"`
+		OutputBytes      int64  `json:"outputBytes"`
+	}
+	if err := json.Unmarshal((&conversation{}).toolEvent("turn-1", tool, true).Detail, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.ProviderToolName != "mcp__github__get_issue" || detail.OutputBytes != 102 {
+		t.Fatalf("detail = %+v", detail)
+	}
+}
