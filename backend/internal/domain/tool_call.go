@@ -60,6 +60,20 @@ type ToolCall struct {
 	InSubagent bool
 	StartedAt  time.Time
 	EndedAt    *time.Time
+
+	// The fields below are the rest of the tool-event contract. They are empty
+	// on a row recorded before the contract and are not part of any list API.
+	Harness AgentHarness
+	// Source is hook, transcript or chat.
+	Source string
+	// ToolName is the tool as the harness named it; Name is the display name.
+	ToolName string
+	// MCPTool is the tool part of an MCP call; MCPServer is the server part.
+	MCPTool string
+	// Status is running, ok, failed or unknown.
+	Status string
+	// TimeOrigin is harness or received: whose clock StartedAt and EndedAt are.
+	TimeOrigin string
 }
 
 // ClassifyTool maps a native tool name and its input onto a recorded kind.
