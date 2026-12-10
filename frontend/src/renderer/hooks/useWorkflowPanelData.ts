@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { fetchFirstRequest, fetchWorkerPrs, workflowPanelKeys } from "../lib/workflow-panel-queries";
+import type { ChangesSelection } from "../lib/workflow-panel-model";
+import { fetchFirstRequest, fetchWorkerChanges, fetchWorkerFileDiff, fetchWorkerPrs, workflowPanelKeys } from "../lib/workflow-panel-queries";
 
 /**
  * Lazy reads of the detail panels. Every hook takes `enabled` (the tab is visible) so a tab nobody
@@ -22,5 +23,28 @@ export function useWorkerPrs(sessionId: string | null, enabled: boolean) {
 		enabled: enabled && !!sessionId,
 		retry: 1,
 		refetchOnWindowFocus: false,
+	});
+}
+
+/** A worker's commits and file manifest; `data: null` once the worktree is gone. */
+export function useWorkerChanges(sessionId: string | null, enabled: boolean) {
+	return useQuery({
+		queryKey: workflowPanelKeys.changes(sessionId ?? ""),
+		queryFn: () => fetchWorkerChanges(sessionId as string),
+		enabled: enabled && !!sessionId,
+		retry: false,
+		refetchOnWindowFocus: false,
+	});
+}
+
+/** The patch of the one file being looked at; it refetches only when the file or the selection changes. */
+export function useWorkerFileDiff({ sessionId, selection, path, enabled }: { sessionId: string | null; selection: ChangesSelection; path: string | null; enabled: boolean }) {
+	return useQuery({
+		queryKey: workflowPanelKeys.fileDiff(sessionId ?? "", selection, path ?? ""),
+		queryFn: () => fetchWorkerFileDiff(sessionId as string, selection, path as string),
+		enabled: enabled && !!sessionId && !!path,
+		retry: false,
+		refetchOnWindowFocus: false,
+		staleTime: 30_000,
 	});
 }

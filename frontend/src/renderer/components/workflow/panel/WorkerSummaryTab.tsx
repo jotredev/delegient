@@ -3,29 +3,21 @@ import { useTranslation } from "react-i18next";
 import { Check, CircleX, ExternalLink, Hourglass } from "@/components/app-icons";
 import { useWorkerFirstRequest, useWorkerPrs } from "../../../hooks/useWorkflowPanelData";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
-import { aoBridge } from "../../../lib/bridge";
 import type { MessageKey } from "../../../i18n/messages";
 import { mapId } from "../../../lib/workflow-graph";
-import { integrationGate, orderAmongWorkers, summarizeChecks, type GateCondition, type PrCheck } from "../../../lib/workflow-panel-model";
+import { orderAmongWorkers, summarizeChecks, type GateCondition, type PrCheck } from "../../../lib/workflow-panel-model";
 import { toneClass, workerStateView } from "../../../lib/workflow-presentation";
 import { cn } from "../../../lib/utils";
-import { useUiStore } from "../../../stores/ui-store";
-import { Button } from "../../ui/button";
 import { Pressable } from "../../ui/pressable";
 import type { WorkflowSelection } from "../WorkflowMapContext";
 import { ChecklistRow, type ChecklistState } from "./ChecklistRow";
+import { ExternalButton, useOpenExternal } from "./ExternalButton";
+import { conditionKey, useGateText } from "./gate-text";
 import { PanelDisclosure } from "./PanelDisclosure";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelSection } from "./PanelSection";
 
 type PlanNode = WorkflowPlan["nodes"][number];
-
-const conditionKey: Record<GateCondition["id"], MessageKey> = {
-	ci: "workflow.gate.cond.ci",
-	review: "workflow.gate.cond.review",
-	conflicts: "workflow.gate.cond.conflicts",
-	checksRan: "workflow.gate.cond.checksRan",
-};
 
 const checkStatusKey: Record<PrCheck["status"], MessageKey> = {
 	passed: "workflow.ci.status.passed",
@@ -38,26 +30,6 @@ const checkStatusKey: Record<PrCheck["status"], MessageKey> = {
 };
 
 const LONG_REQUEST_CHARS = 420;
-
-function useOpenExternal() {
-	const { t } = useTranslation();
-	const showGlobalToast = useUiStore((state) => state.showGlobalToast);
-	return (url: string) => {
-		aoBridge.app.openExternal(url).catch((error: unknown) => {
-			showGlobalToast(t("workflow.panel.openOnGithub"), error instanceof Error ? error.message : undefined, "error");
-		});
-	};
-}
-
-function ExternalButton({ url, children }: { url: string; children: string }) {
-	const open = useOpenExternal();
-	return (
-		<Button className="gap-1.5" onClick={() => open(url)} size="sm" variant="link">
-			<ExternalLink aria-hidden="true" className="size-3.5" />
-			{children}
-		</Button>
-	);
-}
 
 function CheckStatusIcon({ status }: { status: PrCheck["status"] }) {
 	const className = "mt-0.5 size-3.5 shrink-0";
@@ -98,23 +70,8 @@ function conditionState(condition: GateCondition): ChecklistState {
 
 /** «Can it be integrated into the issue branch?»: the answer, why, the conditions and what the CI ran. */
 function IntegrationGate({ node, checks }: { node: PlanNode; checks: readonly PrCheck[] }) {
-	const { t, i18n } = useTranslation();
-	const gate = integrationGate(node);
-	const integrated = node.state === "integrated";
-	const tone = integrated || gate.verdict === "yes" ? "good" : gate.verdict === "noPr" ? undefined : "bad";
-	const head = integrated
-		? t("workflow.gate.integrated")
-		: t(gate.verdict === "yes" ? "workflow.gate.yes" : gate.verdict === "no" ? "workflow.gate.no" : "workflow.gate.notYet");
-	const missing = new Intl.ListFormat(i18n.language, { style: "long", type: "conjunction" }).format(gate.missing.map((id) => t(conditionKey[id]).toLowerCase()));
-	const why = integrated
-		? t("workflow.gate.why.integrated")
-		: gate.verdict === "noPr"
-			? t("workflow.gate.noPr")
-			: gate.verdict === "yes"
-				? t("workflow.gate.why.ready")
-				: gate.verdict === "no"
-					? t("workflow.gate.why.conflicts")
-					: t("workflow.gate.why.missing", { missing });
+	const { t } = useTranslation();
+	const { gate, head, why, tone } = useGateText(node);
 	const { passed, total } = summarizeChecks(checks);
 	return (
 		<PanelSection data-testid="workflow-gate" title={t("workflow.gate.title.issueBranch")} tone={tone}>
@@ -206,6 +163,7 @@ function OrderGroup({ label, nodes, onSelect }: { label: string; nodes: PlanNode
 export function WorkerSummaryTab({ plan, node, onSelect }: { plan: WorkflowPlan; node: PlanNode; onSelect: (selection: WorkflowSelection) => void }) {
 	const { t } = useTranslation();
 	const sessionId = node.workerSessionId;
+	const brief = node.brief;
 	const prs = useWorkerPrs(node.pr ? sessionId : null, true);
 	const request = useWorkerFirstRequest(sessionId, true);
 	const order = useMemo(() => orderAmongWorkers(plan, node), [plan, node]);
@@ -215,12 +173,26 @@ export function WorkerSummaryTab({ plan, node, onSelect }: { plan: WorkflowPlan;
 	return (
 		<div data-testid="worker-summary">
 			<IntegrationGate checks={checks} node={node} />
-			<PanelSection title={t(request.data ? "workflow.summary.askedOf" : "workflow.summary.willDo")}>
-				{request.data ? (
+			<PanelSection title={t(!brief?.body && request.data ? "workflow.summary.askedOf" : "workflow.summary.willDo")}>
+				{brief?.body ? (
+					<p className="whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid="workflow-brief-body">{brief.body}</p>
+				) : request.data ? (
 					<RequestText text={request.data.text} />
 				) : (
 					<PanelEmpty>{t("workflow.summary.willDoEmpty")}</PanelEmpty>
 				)}
+				{brief && brief.plannedFiles.length > 0 ? (
+					<div className="mt-2.5">
+						<p className="mb-1 text-xs font-medium text-muted-foreground">{t("workflow.summary.plannedFiles")}</p>
+						<ul className="flex flex-col gap-0.5">
+							{brief.plannedFiles.map((path) => (
+								<li className="font-mono text-xs [overflow-wrap:anywhere]" key={path}>
+									{path}
+								</li>
+							))}
+						</ul>
+					</div>
+				) : null}
 				{node.subIssue.url ? (
 					<div className="mt-1.5">
 						<ExternalButton url={node.subIssue.url}>{t("workflow.summary.openSubIssue")}</ExternalButton>
@@ -228,7 +200,24 @@ export function WorkerSummaryTab({ plan, node, onSelect }: { plan: WorkflowPlan;
 				) : null}
 			</PanelSection>
 			<PanelSection title={t("workflow.summary.mustMeet")}>
-				<PanelEmpty>{t("workflow.summary.mustMeetEmpty")}</PanelEmpty>
+				{brief && brief.criteria.length > 0 ? (
+					<>
+						<p className="mb-2.5 text-muted-foreground">{t("workflow.summary.mustMeetIntro")}</p>
+						<ul className="flex flex-col gap-2.5" data-testid="workflow-criteria">
+							{brief.criteria.map((criterion) => (
+								<ChecklistRow
+									key={criterion.text}
+									state={criterion.status === "met" ? "ok" : criterion.status === "unmet" ? "no" : "wait"}
+								>
+									{criterion.text}
+									{criterion.howChecked ? <span className="block text-xs text-muted-foreground">{t("workflow.summary.howChecked", { how: criterion.howChecked })}</span> : null}
+								</ChecklistRow>
+							))}
+						</ul>
+					</>
+				) : (
+					<PanelEmpty>{t("workflow.summary.mustMeetEmpty")}</PanelEmpty>
+				)}
 			</PanelSection>
 			<PanelSection title={t("workflow.summary.order")}>
 				{independent ? (

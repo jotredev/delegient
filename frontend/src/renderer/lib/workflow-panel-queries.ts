@@ -1,8 +1,15 @@
 import type { components } from "../../api/schema";
 import { fetchSessionScmSummary } from "../hooks/useSessionScmSummary";
+import {
+	isMissingWorkspaceError,
+	sessionWorkspaceDiffsQueryOptions,
+	sessionWorkspaceFilesQueryOptions,
+	sessionWorkspaceHistoryQueryOptions,
+} from "../hooks/useSessionWorkspaceFiles";
 import { apiClient } from "./api-client";
 import { apiErrorException } from "./api-error-exception";
 import { IS_DEV } from "./is-dev";
+import type { ChangesData, ChangesSelection } from "./workflow-panel-model";
 
 export type WorkerPr = components["schemas"]["SessionPRSummary"];
 export type FirstRequest = { text: string; at: string };
@@ -11,6 +18,9 @@ export type FirstRequest = { text: string; at: string };
 export const workflowPanelKeys = {
 	firstRequest: (sessionId: string) => ["workflow-panel", "first-request", sessionId] as const,
 	scm: (sessionId: string) => ["workflow-panel", "scm", sessionId] as const,
+	changes: (sessionId: string) => ["workflow-panel", "changes", sessionId] as const,
+	fileDiff: (sessionId: string, selection: ChangesSelection, path: string) =>
+		["workflow-panel", "file-diff", sessionId, selection.kind === "commit" ? selection.sha : selection.kind, path] as const,
 };
 
 /**
@@ -53,4 +63,40 @@ export async function fetchWorkerPrs(sessionId: string): Promise<WorkerPr[]> {
 	const demo = await demoPanels();
 	if (demo) return demo.panels.demoWorkerPrs(demo.scenario, sessionId, Date.now());
 	return (await fetchSessionScmSummary(sessionId)).prs;
+}
+
+/** A worker's commits and file manifest. `data` is null when its worktree is gone (the tab says so). */
+export async function fetchWorkerChanges(sessionId: string): Promise<{ data: ChangesData | null; demo: boolean }> {
+	const demo = await demoPanels();
+	if (demo) return { data: demo.panels.demoChanges(demo.scenario, sessionId, Date.now()), demo: true };
+	try {
+		const [history, manifest] = await Promise.all([
+			sessionWorkspaceHistoryQueryOptions(sessionId).queryFn(),
+			sessionWorkspaceFilesQueryOptions(sessionId).queryFn(),
+		]);
+		return { data: { history, manifest }, demo: false };
+	} catch (error) {
+		if (isMissingWorkspaceError(error)) return { data: null, demo: false };
+		throw error;
+	}
+}
+
+export type FileDiff = { patch: string; deferred: string | null; error: string | null };
+
+/** The patch of exactly ONE file for the chosen selection; never a batch. */
+export async function fetchWorkerFileDiff(sessionId: string, selection: ChangesSelection, path: string): Promise<FileDiff> {
+	const demo = await demoPanels();
+	if (demo) {
+		const diff = demo.panels.demoFileDiff(demo.scenario, sessionId, path);
+		return { ...diff, error: null };
+	}
+	const scope = selection.kind === "all" ? "combined" : selection.kind === "uncommitted" ? "uncommitted" : "committed";
+	const response = await sessionWorkspaceDiffsQueryOptions({
+		paths: [path],
+		scope,
+		sessionId,
+		...(selection.kind === "commit" ? { commitShas: [selection.sha] } : {}),
+	}).queryFn();
+	const group = response.groups[0];
+	return { patch: group?.patch ?? "", deferred: group?.deferred[0]?.reason ?? null, error: group?.errors[0]?.message ?? null };
 }

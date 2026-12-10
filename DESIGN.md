@@ -386,6 +386,8 @@ El panel lateral que abre una tarjeta del mapa (`components/workflow/panel/*`) s
 - **Respuesta de integración tintada.** El bloque «¿Se puede integrar...?» mezcla verde o coral al 9 % con `--sb-card`; nunca depende solo del color: lleva la respuesta en texto y cada condición con icono y texto.
 - **Panel de 480 px** (mín. de 480 px y 45 % del panel), que se ensancha a 760 px (65 %) en Cambios y Tiempo. Debajo de 900 px de ancho se coloca bajo el mapa.
 - **Sin color al pasar el puntero, sin animaciones de entrada y sin franja de resumen**: el panel y su contenido aparecen en su estado final. El único movimiento de pestañas es el deslizamiento del `Segmented`.
+- **Cambios**: selector de commits en una caja `--segmented` de 40 px que abre un menú de filas de dos líneas; lista de archivos con el estado en palabras y `+a −d` en mono tabular; el diff de **un solo archivo** como tabla mono de 12 px sobre una tarjeta `--sb-card` (filas añadidas y borradas con un tinte del 13 % de verde y coral) con los comentarios del revisor como filas planas bajo su línea exacta, sin contorno. «Abrir en» copia el botón del topbar (icono real de la app y menú con Finder, Terminal y editores) y se desactiva con su motivo en un archivo borrado.
+- **Git**: la rama y de dónde sale en mono sobre `--sb-lane`, y dos contadores de 20 px en cajas `--sb-lane` dentro de la tarjeta (la maqueta los usa; son la excepción a «sin teselas de métricas repetidas»).
 - Colores solo desde tokens (`--sb-*`, `--color-*`); tooltip plano compartido; el teclado y los atributos `aria-*` nunca se relajan.
 
 ### Terminal and conversation

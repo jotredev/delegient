@@ -89,7 +89,7 @@ describe("WorkerSummaryTab gate", () => {
 describe("WorkerSummaryTab content", () => {
 	it("shows what the worker was asked and a link to the sub-issue", async () => {
 		const user = userEvent.setup();
-		renderTab(41);
+		renderTab(41, { brief: undefined });
 		expect(await screen.findByText(/Implement the OAuth endpoints/)).toBeInTheDocument();
 		expect(screen.getByText("What it was asked")).toBeInTheDocument();
 		await user.click(screen.getByRole("button", { name: "Open the sub-issue on GitHub" }));
@@ -97,14 +97,14 @@ describe("WorkerSummaryTab content", () => {
 	});
 
 	it("is honest when the worker has no conversation yet (not started)", async () => {
-		renderTab(44);
+		renderTab(44, { brief: undefined });
 		expect(await screen.findByText(/does not store this sub-issue's description yet/)).toBeInTheDocument();
 		expect(screen.getByText("What it will do")).toBeInTheDocument();
 		expect(first).not.toHaveBeenCalled();
 	});
 
 	it("never invents the criteria: it says they live on GitHub", () => {
-		renderTab(42);
+		renderTab(42, { brief: undefined });
 		expect(screen.getByText("What it must meet")).toBeInTheDocument();
 		expect(screen.getByText("This sub-issue's criteria live on GitHub; Delegient does not store them yet.")).toBeInTheDocument();
 	});
@@ -112,12 +112,31 @@ describe("WorkerSummaryTab content", () => {
 	it("clamps a long request behind a Show all toggle", async () => {
 		const user = userEvent.setup();
 		first.mockResolvedValue({ text: "x".repeat(800), at: "t" });
-		renderTab(42);
+		renderTab(42, { brief: undefined });
 		const toggle = await screen.findByRole("button", { name: "Show all" });
 		expect(screen.getByTestId("workflow-request").className).toContain("line-clamp-6");
 		await user.click(toggle);
 		expect(screen.getByTestId("workflow-request").className).not.toContain("line-clamp-6");
 		expect(screen.getByRole("button", { name: "Show less" })).toHaveAttribute("aria-expanded", "true");
+	});
+});
+
+describe("WorkerSummaryTab brief", () => {
+	it("shows what it will do, the files it plans to touch and each criterion with its state in words", () => {
+		renderTab(43);
+		expect(screen.getByTestId("workflow-brief-body")).toHaveTextContent("Keep the session safe and renew the token five minutes before it expires.");
+		expect(screen.getByText("backend/internal/auth/session_store.go")).toBeInTheDocument();
+		const rows = within(screen.getByTestId("workflow-criteria")).getAllByRole("listitem");
+		expect(rows.map((row) => row.getAttribute("data-state"))).toEqual(["ok", "no", "wait"]);
+		expect(within(rows[1] as HTMLElement).getByText(/Not met/)).toBeInTheDocument();
+		expect(within(rows[1] as HTMLElement).getByText("How it is checked: Reviewer rule check: no secrets in plain text")).toBeInTheDocument();
+		expect(screen.queryByText(/criteria live on GitHub/)).toBeNull();
+	});
+
+	it("treats a criterion the orchestrator has not reported on as pending", () => {
+		renderTab(42);
+		const rows = within(screen.getByTestId("workflow-criteria")).getAllByRole("listitem");
+		expect(rows.map((row) => row.getAttribute("data-state"))).toEqual(["wait", "wait"]);
 	});
 });
 

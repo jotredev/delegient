@@ -1,8 +1,11 @@
 import type { components } from "../../api/schema";
+import type { WorkspaceFileSummary, WorkspaceFilesResponse, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
+import type { DiffRow } from "./diff-parser";
 import type { WorkflowNode, WorkflowPlan } from "./workflow-graph";
 
 export type PlanNode = WorkflowNode;
 export type PrCheck = components["schemas"]["SessionPRCheck"];
+export type SessionPRThread = components["schemas"]["SessionPRThread"];
 
 export type GateCondition = { id: "ci" | "review" | "conflicts" | "checksRan"; ok: boolean | null };
 export type IntegrationGate = {
@@ -54,4 +57,69 @@ export function orderAmongWorkers(plan: WorkflowPlan, node: PlanNode): WorkerOrd
 
 export function summarizeChecks(checks: readonly PrCheck[]): { passed: number; total: number } {
 	return { passed: checks.filter((c) => c.status === "passed").length, total: checks.length };
+}
+
+// ---- Cambios ----------------------------------------------------------------------------
+
+export type ChangesSelection = { kind: "all" } | { kind: "uncommitted" } | { kind: "commit"; sha: string };
+export type ChangesData = { history: WorkspaceHistoryResponse; manifest: WorkspaceFilesResponse };
+export type SelectionTotals = { files: number; additions: number; deletions: number };
+
+const changed = (file: WorkspaceFileSummary) => file.status !== "unmodified";
+
+/** The changed files behind a picker choice: every commit and the work in progress, one commit, or only the uncommitted work. */
+export function filesFor(data: ChangesData, selection: ChangesSelection): WorkspaceFileSummary[] {
+	if (selection.kind === "all") return data.manifest.files.filter(changed);
+	if (selection.kind === "uncommitted") return (data.manifest.sections.uncommitted ?? []).filter(changed);
+	return (data.history.commits.find((commit) => commit.sha === selection.sha)?.files ?? []).filter(changed);
+}
+
+export function selectionTotals(files: readonly WorkspaceFileSummary[]): SelectionTotals {
+	return { files: files.length, additions: files.reduce((sum, f) => sum + f.additions, 0), deletions: files.reduce((sum, f) => sum + f.deletions, 0) };
+}
+
+/** The work not in any commit yet, or null when there is none. */
+export function uncommittedSummary(data: ChangesData): SelectionTotals | null {
+	const files = (data.manifest.sections.uncommitted ?? []).filter(changed);
+	return files.length > 0 ? selectionTotals(files) : null;
+}
+
+/** The line an editor should open at: the new-file line of the first change, or the old-file line of a pure deletion. */
+export function firstChangedLine(rows: readonly DiffRow[]): number | null {
+	const row = rows.find((candidate) => candidate.kind === "add" || candidate.kind === "del");
+	if (!row) return null;
+	return row.newNo ?? row.oldNo;
+}
+
+export type LineComment = {
+	id: string;
+	path: string;
+	line: number;
+	author: string;
+	body: string;
+	resolved: boolean;
+	isBot: boolean;
+	/** The review round whose GitHub review posted the thread, when the daemon says so. */
+	round: number | null;
+};
+
+/** The review threads that sit on a file and a line, each with the round it belongs to (`rounds[].threadIds`). */
+export function threadsToLineComments(threads: readonly SessionPRThread[] | undefined, rounds: ReadonlyArray<{ round: number; threadIds?: string[] }>): LineComment[] {
+	const roundOf = new Map<string, number>();
+	for (const round of rounds) for (const id of round.threadIds ?? []) roundOf.set(id, round.round);
+	const out: LineComment[] = [];
+	for (const thread of threads ?? []) {
+		if (!thread.path || !thread.line) continue;
+		const first = thread.comments[0];
+		if (!first) continue;
+		out.push({ id: thread.id, path: thread.path, line: thread.line, author: first.author, body: first.body, resolved: thread.resolved, isBot: first.isBot, round: roundOf.get(thread.id) ?? null });
+	}
+	return out;
+}
+
+/** The file to show: the chosen one while it is still listed, else the first file with a reviewer comment, else the first. */
+export function resolveSelectedPath(files: readonly WorkspaceFileSummary[], comments: readonly LineComment[], selected: string | null): string | null {
+	if (selected && files.some((file) => file.path === selected)) return selected;
+	const commented = files.find((file) => comments.some((comment) => comment.path === file.path));
+	return (commented ?? files[0])?.path ?? null;
 }

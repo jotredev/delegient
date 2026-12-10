@@ -8,7 +8,9 @@ vi.mock("../../hooks/useWorkflowAgentDefaults", () => ({ useWorkflowAgentDefault
 vi.mock("../../lib/workflow-panel-queries", () => ({
 	fetchFirstRequest: vi.fn().mockResolvedValue(null),
 	fetchWorkerPrs: vi.fn().mockResolvedValue([]),
-	workflowPanelKeys: { firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id] },
+	fetchWorkerChanges: vi.fn().mockResolvedValue({ data: null, demo: false }),
+	fetchWorkerFileDiff: vi.fn().mockResolvedValue({ patch: "", deferred: null, error: null }),
+	workflowPanelKeys: { firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
 }));
 
 import { WorkflowDetailPanel } from "./WorkflowDetailPanel";

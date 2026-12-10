@@ -9,6 +9,8 @@ import { formatEffortLabel } from "../../settings/EffortPicker";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import type { WorkflowSelection } from "../WorkflowMapContext";
 import { PanelFrame, type PanelLayout, type PanelWidth } from "./PanelFrame";
+import { WorkerChangesTab } from "./WorkerChangesTab";
+import { WorkerGitTab } from "./WorkerGitTab";
 import { WorkerSummaryTab } from "./WorkerSummaryTab";
 import { WorkerTabs } from "./WorkerTabs";
 import { WIDE_TABS, type WorkerTab } from "./worker-tabs";
@@ -21,6 +23,8 @@ const role = "font-medium text-foreground";
 function WorkerTabBody({ tab, plan, node, onSelect }: { tab: WorkerTab; plan: WorkflowPlan; node: PlanNode; onSelect: (selection: WorkflowSelection) => void }) {
 	const { t } = useTranslation();
 	if (tab === "summary") return <WorkerSummaryTab node={node} onSelect={onSelect} plan={plan} />;
+	if (tab === "changes") return <WorkerChangesTab node={node} plan={plan} />;
+	if (tab === "git") return <WorkerGitTab node={node} plan={plan} />;
 	return <p className="mt-3 px-1 text-control text-muted-foreground">{t("workflow.detail.pending")}</p>;
 }
 

@@ -82,6 +82,54 @@ function round(index: number, verdict: Round["verdict"], now: number): Round {
 	};
 }
 
+type Git = NonNullable<Node["git"]>;
+type Brief = NonNullable<Node["brief"]>;
+
+/** What the daemon observed on each demo worker's branch (#44); #44 never started so it has none. */
+function demoGit(number: number, now: number): Git | undefined {
+	const base = ISSUE_BRANCH;
+	const branch = `orchestrator/sub-${number}/root`;
+	const ago = (minutes: number) => new Date(now - minutes * 60_000).toISOString();
+	switch (number) {
+		case 41: return { base, behindBase: 0, branch, commits: 2, lastPushedAt: ago(140), remoteBranch: `origin/${branch}`, unpushedCommits: 0 };
+		case 42: return { base, behindBase: 2, branch, commits: 1, lastPushedAt: null, remoteBranch: "", unpushedCommits: 1 };
+		case 43: return { base, behindBase: 0, branch, commits: 3, lastPushedAt: ago(30), remoteBranch: `origin/${branch}`, unpushedCommits: 1 };
+		default: return undefined;
+	}
+}
+
+/** The brief the orchestrator reported for each demo worker (#44). */
+function demoBrief(number: number): Brief | undefined {
+	switch (number) {
+		case 41: return {
+			body: "Create the endpoints that start the Google and GitHub sign in and receive the provider's callback.",
+			criteria: [
+				{ howChecked: "Contract tests against both providers", status: "met", text: "Both providers return a valid user" },
+				{ howChecked: "Unit test of the error mapping", status: "met", text: "OAuth errors carry a clear message" },
+			],
+			plannedFiles: ["backend/internal/auth/oauth.go", "backend/internal/httpd/controllers/auth.go"],
+		};
+		case 42: return {
+			body: "Build the sign in screen with the Google and GitHub buttons and their loading and error states.",
+			criteria: [
+				{ howChecked: "Review against DESIGN.md", status: "pending", text: "Buttons follow DESIGN.md" },
+				{ howChecked: "Translation parity test", status: "", text: "Every text goes through the translation system" },
+			],
+			plannedFiles: ["frontend/src/renderer/components/SignIn.tsx"],
+		};
+		case 43: return {
+			body: "Keep the session safe and renew the token five minutes before it expires.",
+			criteria: [
+				{ howChecked: "Unit test with the clock moved forward", status: "met", text: "The token is renewed 5 minutes before it expires" },
+				{ howChecked: "Reviewer rule check: no secrets in plain text", status: "unmet", text: "The stored token is not readable as plain text" },
+				{ howChecked: "go test ./internal/auth/...", status: "pending", text: "Signing out deletes the stored token" },
+			],
+			plannedFiles: ["backend/internal/auth/refresh.go", "backend/internal/auth/session_store.go", "frontend/src/renderer/lib/auth.ts"],
+		};
+		default: return undefined;
+	}
+}
+
 function buildNodes(specs: Spec[], now: number): Node[] {
 	const stateOf = new Map(specs.map((s) => [s.number, s.state]));
 	return specs.map((spec, position) => {
@@ -89,13 +137,17 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 			? {
 					agent: spec.reviewer.agent,
 					reviewId: `review-${spec.number}`,
-					rounds: (spec.reviewer.rounds ?? []).map((verdict, i) => round(i, verdict, now)),
+					rounds: (spec.reviewer.rounds ?? []).map((verdict, i) => ({ ...round(i, verdict, now), ...(spec.number === 43 ? { threadIds: ["thread-1", "thread-2"] } : {}) })),
 					ruleChecksAvailable: true,
 					state: spec.reviewer.state,
 				}
 			: null;
 		const hasPr = spec.pr !== undefined;
+		const git = spec.state === "waiting_deps" || spec.state === "queued" ? undefined : demoGit(spec.number, now);
+		const brief = demoBrief(spec.number);
 		return {
+			...(git ? { git } : {}),
+			...(brief ? { brief } : {}),
 			agent: spec.agent ?? "claude-code",
 			branch: spec.state === "waiting_deps" || spec.state === "queued" ? "" : `orchestrator/sub-${spec.number}/root`,
 			dependencies: (spec.dependsOn ?? []).map((dep) => ({
@@ -149,6 +201,7 @@ function plan(
 		issue: {
 			branch: ISSUE_BRANCH,
 			number: 40,
+			sync: { behindDefault: 3, lastSyncedAt: null },
 			title: "Social login with Google and GitHub",
 			url: "https://github.com/acme/app/issues/40",
 		},

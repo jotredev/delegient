@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoFirstRequest, demoWorkerPrs } from "./workflow-demo-panels";
+import { demoChanges, demoFileDiff, demoFirstRequest, demoWorkerPrs } from "./workflow-demo-panels";
 import { workflowDemoPlan } from "./workflow-demo-fixture";
 
 describe("workflow demo panels fixture", () => {
@@ -17,5 +17,22 @@ describe("workflow demo panels fixture", () => {
 		expect(demoFirstRequest("midflight", "worker-42", 0)?.text).toContain("Google");
 		expect(demoFirstRequest("created", "worker-42", 0)).toBeNull();
 		expect(demoFirstRequest("midflight", "nobody", 0)).toBeNull();
+	});
+
+	it("gives every state of the changes tab to worker #43: commits, uncommitted work, a deleted file and threads", () => {
+		const { history, manifest } = demoChanges("midflight", "worker-43", Date.now());
+		expect(history.commits).toHaveLength(3);
+		expect(manifest.sections.uncommitted?.map((file) => file.status)).toEqual(["deleted", "added"]);
+		expect(manifest.files.map((file) => file.path)).toContain("backend/internal/auth/session_store.go");
+		expect(manifest.summary.files).toBe(manifest.files.length);
+		const threads = demoWorkerPrs("midflight", "worker-43", Date.now())[0]?.threads ?? [];
+		expect(threads.map((thread) => [thread.line, thread.resolved])).toEqual([[25, false], [90, true]]);
+	});
+
+	it("has a patch for every listed file, and none for a worker that never started", () => {
+		const { manifest } = demoChanges("midflight", "worker-43", Date.now());
+		for (const file of manifest.files) expect(demoFileDiff("midflight", "worker-43", file.path).patch).toContain(`+++ b/${file.path}`);
+		expect(demoChanges("created", "worker-44", Date.now()).manifest.files).toEqual([]);
+		expect(demoChanges("midflight", "worker-44", Date.now()).history.commits).toEqual([]);
 	});
 });
