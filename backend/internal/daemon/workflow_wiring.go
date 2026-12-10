@@ -87,6 +87,7 @@ func startWorkflow(ctx context.Context, store *sqlite.Store, sessions sessionRea
 		Store:      store,
 		Facts:      facts,
 		Usage:      store,
+		Git:        &workflowsvc.ExecGit{},
 		Reconciler: tracker,
 	})
 	if err := tracker.Reconcile(ctx); err != nil {

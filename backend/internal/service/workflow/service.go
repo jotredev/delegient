@@ -18,9 +18,11 @@ type Reconciler interface {
 // Deps are the Service's collaborators. Store and Facts are required; the rest
 // are optional.
 type Deps struct {
-	Store      PlanStore
-	Facts      FactsReader
-	Usage      UsageTotalsReader
+	Store PlanStore
+	Facts FactsReader
+	Usage UsageTotalsReader
+	// Git reads branch sync and push facts; nil leaves them out.
+	Git        GitReader
 	Reconciler Reconciler
 	Clock      func() time.Time
 }

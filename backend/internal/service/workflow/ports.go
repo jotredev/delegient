@@ -41,6 +41,25 @@ type UsageTotalsReader interface {
 	SessionUsageTotals(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]domain.SessionUsageTotals, error)
 }
 
+// PRDetails is what the provider tracking records about a PR beyond the facts
+// the state derivation uses.
+type PRDetails struct {
+	// OpenedAt is the provider's creation time; zero when unknown.
+	OpenedAt time.Time
+	Checks   []domain.PullRequestCheck
+	// HasChanges says Files, Additions and Deletions were observed.
+	HasChanges bool
+	Files      int
+	Additions  int
+	Deletions  int
+}
+
+// PRDetailsReader is the optional read of a PR's details. A FactsReader that
+// also implements it fills the final PR's opened-at, checks and changes.
+type PRDetailsReader interface {
+	FinalPRDetails(ctx context.Context, pr domain.PRFacts) (PRDetails, bool, error)
+}
+
 // Snapshot is everything the tracker and the read model know about one node at
 // one moment, read from durable facts.
 type Snapshot struct {
@@ -53,6 +72,9 @@ type Snapshot struct {
 	// quit released its runtime) without the session being archived.
 	Stopped   bool
 	StoppedAt time.Time
+	// ThreadsByReview maps a GitHub review id to the ids of the sub-PR review
+	// threads that have a comment from it, in first-seen order.
+	ThreadsByReview map[string][]string
 }
 
 // State is the derived node state.

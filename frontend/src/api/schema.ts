@@ -11168,6 +11168,19 @@ export interface components {
             criteria: components["schemas"]["WorkflowCriterion"][];
             plannedFiles: string[];
         };
+        WorkflowChanges: {
+            additions: number;
+            deletions: number;
+            files: number;
+        };
+        WorkflowCheck: {
+            commit: string;
+            conclusion: string;
+            name: string;
+            /** @enum {string} */
+            status: "unknown" | "queued" | "in_progress" | "passed" | "failed" | "skipped" | "cancelled";
+            url: string;
+        };
         WorkflowCriterion: {
             howChecked: string;
             /** @enum {string} */
@@ -11181,10 +11194,14 @@ export interface components {
             state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "failed" | "terminated";
         };
         WorkflowFinalPR: {
+            changes?: components["schemas"]["WorkflowChanges"];
+            checks?: components["schemas"]["WorkflowCheck"][];
             /** @enum {string} */
             ci: "unknown" | "pending" | "passing" | "failing";
             mergeability: string;
             number: number;
+            /** Format: date-time */
+            openedAt?: null | string;
             reviewDecision: string;
             /** @enum {string} */
             state: "" | "draft" | "open" | "merged" | "closed";
@@ -11199,8 +11216,24 @@ export interface components {
         WorkflowIssue: {
             branch: string;
             number: number;
+            sync?: components["schemas"]["WorkflowIssueSync"];
             title: string;
             url: string;
+        };
+        WorkflowIssueSync: {
+            behindDefault: number;
+            /** Format: date-time */
+            lastSyncedAt: null | string;
+        };
+        WorkflowNodeGit: {
+            base: string;
+            behindBase: number;
+            branch: string;
+            commits: number;
+            /** Format: date-time */
+            lastPushedAt: null | string;
+            remoteBranch: string;
+            unpushedCommits: number;
         };
         WorkflowNodePR: {
             /** @enum {string} */
@@ -11222,6 +11255,7 @@ export interface components {
             dependsOn: string[];
             effort: string;
             estimateSeconds: null | number;
+            git?: components["schemas"]["WorkflowNodeGit"];
             id: string;
             /** @enum {string} */
             kind: "worker" | "sync" | "e2e";
@@ -11280,16 +11314,23 @@ export interface components {
             ruleChecksAvailable: boolean;
             /** @enum {string} */
             state: "waiting_pr" | "reviewing" | "approved" | "changes_requested";
+            usage?: components["schemas"]["WorkflowUsageResponse"];
         };
         WorkflowRoundResponse: {
             body: string;
             commit: string;
             /** Format: date-time */
             createdAt: string;
+            githubReviewId?: string;
+            reviewerHarness?: string;
+            reviewerModel?: string;
             round: number;
             ruleChecks: components["schemas"]["WorkflowRuleCheckResponse"][];
             runId: string;
             status: string;
+            threadIds?: string[];
+            /** @enum {string} */
+            triggerSource?: "" | "manual" | "agent" | "auto";
             /** @enum {string} */
             verdict: "" | "approved" | "changes_requested";
         };

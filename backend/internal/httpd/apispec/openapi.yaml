@@ -31403,6 +31403,46 @@ components:
       - criteria
       - plannedFiles
       type: object
+    WorkflowChanges:
+      properties:
+        additions:
+          type: integer
+        deletions:
+          type: integer
+        files:
+          type: integer
+      required:
+      - files
+      - additions
+      - deletions
+      type: object
+    WorkflowCheck:
+      properties:
+        commit:
+          type: string
+        conclusion:
+          type: string
+        name:
+          type: string
+        status:
+          enum:
+          - unknown
+          - queued
+          - in_progress
+          - passed
+          - failed
+          - skipped
+          - cancelled
+          type: string
+        url:
+          type: string
+      required:
+      - name
+      - status
+      - conclusion
+      - url
+      - commit
+      type: object
     WorkflowCriterion:
       properties:
         howChecked:
@@ -31448,6 +31488,12 @@ components:
       type: object
     WorkflowFinalPR:
       properties:
+        changes:
+          $ref: '#/components/schemas/WorkflowChanges'
+        checks:
+          items:
+            $ref: '#/components/schemas/WorkflowCheck'
+          type: array
         ci:
           enum:
           - unknown
@@ -31459,6 +31505,11 @@ components:
           type: string
         number:
           type: integer
+        openedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
         reviewDecision:
           type: string
         state:
@@ -31501,6 +31552,8 @@ components:
           type: string
         number:
           type: integer
+        sync:
+          $ref: '#/components/schemas/WorkflowIssueSync'
         title:
           type: string
         url:
@@ -31510,6 +31563,47 @@ components:
       - url
       - title
       - branch
+      type: object
+    WorkflowIssueSync:
+      properties:
+        behindDefault:
+          type: integer
+        lastSyncedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+      required:
+      - behindDefault
+      - lastSyncedAt
+      type: object
+    WorkflowNodeGit:
+      properties:
+        base:
+          type: string
+        behindBase:
+          type: integer
+        branch:
+          type: string
+        commits:
+          type: integer
+        lastPushedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        remoteBranch:
+          type: string
+        unpushedCommits:
+          type: integer
+      required:
+      - branch
+      - remoteBranch
+      - commits
+      - unpushedCommits
+      - lastPushedAt
+      - base
+      - behindBase
       type: object
     WorkflowNodePR:
       properties:
@@ -31571,6 +31665,8 @@ components:
           type:
           - "null"
           - integer
+        git:
+          $ref: '#/components/schemas/WorkflowNodeGit'
         id:
           type: string
         kind:
@@ -31757,6 +31853,8 @@ components:
           - approved
           - changes_requested
           type: string
+        usage:
+          $ref: '#/components/schemas/WorkflowUsageResponse'
       required:
       - reviewId
       - agent
@@ -31773,6 +31871,12 @@ components:
         createdAt:
           format: date-time
           type: string
+        githubReviewId:
+          type: string
+        reviewerHarness:
+          type: string
+        reviewerModel:
+          type: string
         round:
           type: integer
         ruleChecks:
@@ -31782,6 +31886,17 @@ components:
         runId:
           type: string
         status:
+          type: string
+        threadIds:
+          items:
+            type: string
+          type: array
+        triggerSource:
+          enum:
+          - ""
+          - manual
+          - agent
+          - auto
           type: string
         verdict:
           enum:
