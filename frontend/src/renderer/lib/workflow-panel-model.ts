@@ -1,6 +1,8 @@
 import type { components } from "../../api/schema";
 import type { WorkspaceFileSummary, WorkspaceFilesResponse, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
+import type { MessageKey } from "../i18n/messages";
 import type { DiffRow } from "./diff-parser";
+import type { NodeTone } from "./workflow-presentation";
 import type { WorkflowNode, WorkflowPlan } from "./workflow-graph";
 
 export type PlanNode = WorkflowNode;
@@ -149,4 +151,239 @@ export function resolveSelectedPath(files: readonly WorkspaceFileSummary[], comm
 	if (selected && files.some((file) => file.path === selected)) return selected;
 	const commented = files.find((file) => comments.some((comment) => comment.path === file.path));
 	return (commented ?? files[0])?.path ?? null;
+}
+
+// ---- Instrucciones ----------------------------------------------------------------------
+
+export type DeliveredPrompt = components["schemas"]["DeliveredPromptResponse"];
+
+export type InstructionSet = {
+	/** The standing instructions Delegient composed (the project's rules, settings, repository context). */
+	system: DeliveredPrompt[];
+	/** The first task the worker was given. */
+	initial: DeliveredPrompt | null;
+	/** Every later message, oldest first, with who caused it. */
+	corrections: DeliveredPrompt[];
+};
+
+const byDelivery = (a: DeliveredPrompt, b: DeliveredPrompt) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.id - b.id;
+
+/** What a worker was told: the standing rules, the first task and the corrections after it, in delivery order. */
+export function splitInstructions(prompts: readonly DeliveredPrompt[]): InstructionSet {
+	const sorted = [...prompts].sort(byDelivery);
+	const rest = sorted.filter((prompt) => prompt.role !== "system");
+	const initial = rest.find((prompt) => prompt.role === "task") ?? null;
+	return { system: sorted.filter((prompt) => prompt.role === "system"), initial, corrections: rest.filter((prompt) => prompt !== initial) };
+}
+
+/** The initial text as one block, exactly as delivered: the standing rules first, then the task. */
+export function exactInstructionText(set: InstructionSet): string {
+	return [...set.system, ...(set.initial ? [set.initial] : [])].map((prompt) => prompt.text).join("\n\n");
+}
+
+const originKeys: Record<string, MessageKey> = {
+	delegient: "workflow.instructions.origin.delegient",
+	orchestrator: "workflow.instructions.origin.orchestrator",
+	reviewer: "workflow.instructions.origin.reviewer",
+	person: "workflow.instructions.origin.person",
+	automation: "workflow.instructions.origin.automation",
+};
+
+/** Who caused a prompt, as a message key; null while the daemon does not know (the panel then claims nobody). */
+export function originKey(origin: string): MessageKey | null {
+	return originKeys[origin] ?? null;
+}
+
+// ---- Actividad --------------------------------------------------------------------------
+
+export type ToolCall = components["schemas"]["ToolCallResponse"];
+export type SessionServer = components["schemas"]["SessionServerResponse"];
+export type SessionEvent = components["schemas"]["SessionEventResponse"];
+export type WorkflowSegment = components["schemas"]["WorkflowSegment"];
+
+export type SkillUse = { name: string; uses: number; firstAt: string; lastAt: string };
+export type McpCall = { id: string; name: string; summary: string; at: string };
+export type McpUse = { server: string; uses: number; calls: McpCall[] };
+export type ToolGroups = { skills: SkillUse[]; mcps: McpUse[] };
+
+/** Skill and MCP calls folded by what they used: a skill by name, an MCP call by its server, each with how often. */
+export function groupToolCalls(calls: readonly ToolCall[]): ToolGroups {
+	const skills = new Map<string, SkillUse>();
+	const mcps = new Map<string, McpUse>();
+	for (const call of [...calls].sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt))) {
+		if (call.kind === "skill") {
+			const known = skills.get(call.name);
+			skills.set(call.name, known ? { ...known, uses: known.uses + 1, lastAt: call.startedAt } : { name: call.name, uses: 1, firstAt: call.startedAt, lastAt: call.startedAt });
+		} else if (call.kind === "mcp") {
+			const group = mcps.get(call.mcpServer) ?? { server: call.mcpServer, uses: 0, calls: [] };
+			group.uses += 1;
+			group.calls.push({ id: call.id, name: call.name, summary: call.summary, at: call.startedAt });
+			mcps.set(call.mcpServer, group);
+		}
+	}
+	return { skills: [...skills.values()], mcps: [...mcps.values()] };
+}
+
+export type CommandKind = { key: MessageKey; values?: Record<string, string> };
+
+/**
+ * A plain-words line for the well-known command families, from a closed table. Anything it does not
+ * recognise gets no line: the panel never guesses what a command does or how it ended.
+ */
+export function describeCommand(command: string): CommandKind | null {
+	// A leading `cd dir &&`, environment assignments or the `rtk` proxy do not change what the command is.
+	const text = command
+		.trim()
+		.replace(/^cd\s+\S+\s*&&\s*/, "")
+		.replace(/^(?:[A-Z_][A-Z0-9_]*=\S*\s+)+/, "")
+		.replace(/^rtk\s+/, "");
+	if (/^go test\b/.test(text)) return { key: "workflow.activity.cmd.what.goTest" };
+	if (/^git push\b/.test(text)) return { key: "workflow.activity.cmd.what.gitPush" };
+	if (/^git commit\b/.test(text)) return { key: "workflow.activity.cmd.what.gitCommit" };
+	if (/^(?:tsc|tsgo|npx tsc|npx tsgo)\b.*--noEmit\b/.test(text)) return { key: "workflow.activity.cmd.what.typecheck" };
+	const script = /^npm run ([\w:.-]+)/.exec(text)?.[1];
+	if (script) {
+		if (/^(?:frontend:)?typecheck$/.test(script)) return { key: "workflow.activity.cmd.what.typecheck" };
+		if (/^dev(?::|$)/.test(script)) return { key: "workflow.activity.cmd.what.devServer" };
+		return { key: "workflow.activity.cmd.what.npmScript", values: { script } };
+	}
+	return null;
+}
+
+export type CommandState = "running" | "server" | "ok" | "failed" | "unknown";
+
+/**
+ * How a command stands. A call that never reported its end counts as running only while the agent is
+ * working, and as a server when the daemon lists a server started by the same command; anything else
+ * has no result the panel could honestly state.
+ */
+export function commandState(call: ToolCall, servers: readonly SessionServer[], agentActive: boolean): CommandState {
+	if (call.endedAt === null) {
+		if (servers.some((server) => server.command === call.command)) return "server";
+		return agentActive ? "running" : "unknown";
+	}
+	return call.failed ? "failed" : "ok";
+}
+
+/** The command the agent is running right now: the newest call without an end, while the agent is working. */
+export function runningCommand(calls: readonly ToolCall[], servers: readonly SessionServer[], agentActive: boolean): ToolCall | null {
+	if (!agentActive) return null;
+	const open = calls.filter((call) => call.kind === "command" && commandState(call, servers, agentActive) === "running");
+	return open.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))[0] ?? null;
+}
+
+// ---- Historial --------------------------------------------------------------------------
+
+export type HistoryType = "plan" | "prompt" | "command" | "skill" | "mcp" | "server" | "commit" | "pr" | "ci" | "review" | "state" | "read" | "edit";
+export type HistoryText = { key: MessageKey; values?: Record<string, string | number> } | { text: string };
+export type HistoryEvent = { id: string; at: string; type: HistoryType; tone: NodeTone; title: HistoryText; detail?: HistoryText; mono?: boolean; monoDetail?: boolean };
+
+export type HistorySources = {
+	events: readonly SessionEvent[];
+	segments: readonly WorkflowSegment[];
+	nodeId: string;
+	commits: ReadonlyArray<{ sha: string; headline: string; committedAt?: string | null }>;
+	servers: readonly SessionServer[];
+	/** The reviewer's agent as the panel names it. */
+	reviewer: string;
+};
+
+const stateLabelKeys: Record<string, MessageKey> = {
+	waiting_deps: "workflow.state.waitingDeps",
+	queued: "workflow.state.queued",
+	working: "workflow.state.working",
+	waiting_ci: "workflow.state.waitingCi",
+	in_review: "workflow.state.inReview",
+	fixing: "workflow.state.fixing",
+	waiting_human: "workflow.state.waitingHuman",
+	ready_to_integrate: "workflow.state.readyToIntegrate",
+	integrated: "workflow.state.integrated",
+	stopped: "workflow.state.terminated",
+};
+
+/** The label of a time segment's state; null for a state this panel does not know, which then shows as the raw word. */
+export function segmentLabelKey(state: string): MessageKey | null {
+	return stateLabelKeys[state] ?? null;
+}
+
+const segmentTones: Record<string, NodeTone> = {
+	working: "working",
+	fixing: "validating",
+	waiting_ci: "validating",
+	in_review: "in-review",
+	waiting_human: "needs-you",
+	ready_to_integrate: "ready",
+	integrated: "merged",
+};
+
+function fromEvent(event: SessionEvent, reviewer: string): HistoryEvent | null {
+	const base = { id: event.id, at: event.at };
+	switch (event.type) {
+		case "command":
+			return { ...base, type: "command", tone: event.failed ? "failure" : "working", title: { text: event.command ?? event.name ?? "" }, mono: true, ...(event.failed ? { detail: event.exitCode != null ? { key: "workflow.activity.cmd.failed" as MessageKey, values: { code: event.exitCode } } : { key: "workflow.activity.cmd.failedNoCode" as MessageKey } } : {}) };
+		case "skill":
+			return { ...base, type: "skill", tone: "ready", title: { text: event.name ?? "" }, mono: true };
+		case "mcp":
+			return { ...base, type: "mcp", tone: "in-review", title: { text: event.mcpServer || (event.name ?? "") }, mono: true, ...(event.mcpServer && event.name ? { detail: { text: event.name }, monoDetail: true } : {}) };
+		case "file_read":
+			return { ...base, type: "read", tone: "idle", title: { text: event.path ?? "" }, mono: true };
+		case "file_edit":
+			return { ...base, type: "edit", tone: event.failed ? "failure" : "working", title: { text: event.path ?? "" }, mono: true };
+		case "prompt": {
+			const origin = event.origin ? originKey(event.origin) : null;
+			const key: MessageKey = event.role === "system" ? "workflow.history.prompt.system" : event.role === "correction" ? "workflow.history.prompt.correction" : "workflow.history.prompt.task";
+			return { ...base, type: "prompt", tone: "working", title: { key }, ...(origin ? { detail: { key: origin } } : {}) };
+		}
+		case "review": {
+			const key: MessageKey = event.verdict === "approved" ? "workflow.history.review.approved" : event.verdict === "changes_requested" ? "workflow.history.review.changes" : "workflow.history.review.other";
+			const tone: NodeTone = event.verdict === "approved" ? "ready" : event.verdict === "changes_requested" ? "failure" : "in-review";
+			return { ...base, type: "review", tone, title: { key, values: { agent: reviewer, round: event.round ?? 0 } } };
+		}
+		case "pr_state": {
+			const state = event.prState || "open";
+			const key: MessageKey = state === "merged" ? "workflow.history.pr.merged" : state === "closed" ? "workflow.history.pr.closed" : state === "draft" ? "workflow.history.pr.draft" : "workflow.history.pr.open";
+			return { ...base, type: "pr", tone: state === "merged" ? "merged" : state === "closed" ? "idle" : "working", title: { key, values: { number: event.prNumber ?? 0 } } };
+		}
+		case "pr_ci": {
+			if (event.ci !== "passing" && event.ci !== "failing" && event.ci !== "pending") return null;
+			const key: MessageKey = event.ci === "passing" ? "workflow.history.ci.passing" : event.ci === "failing" ? "workflow.history.ci.failing" : "workflow.history.ci.pending";
+			return { ...base, type: "ci", tone: event.ci === "passing" ? "ready" : event.ci === "failing" ? "failure" : "validating", title: { key, values: { number: event.prNumber ?? 0 } } };
+		}
+		default:
+			return null;
+	}
+}
+
+/**
+ * Every source of the worker's story as one list, oldest first: the daemon's merged timeline
+ * (commands, skills, MCP calls, file reads and edits, prompts, review rounds, PR and CI changes),
+ * the node's time segments (a stopped one reads as «Detenido»), the PR's commits and the servers it
+ * switched on and off. Ids dedupe, so refetching a source never repeats an event.
+ */
+export function buildHistoryEvents(sources: HistorySources): HistoryEvent[] {
+	const out = new Map<string, HistoryEvent>();
+	const add = (event: HistoryEvent | null) => {
+		if (event && !Number.isNaN(Date.parse(event.at))) out.set(event.id, event);
+	};
+	for (const event of sources.events) add(fromEvent(event, sources.reviewer));
+	const segments = sources.segments.filter((segment) => segment.nodeId === sources.nodeId && segment.subjectKind === "worker").sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
+	segments.forEach((segment, index) => {
+		const key = segmentLabelKey(segment.state);
+		const title: HistoryText = key ? { key } : { text: segment.state };
+		if (index === 0) add({ id: `plan:${segment.id}`, at: segment.startedAt, type: "plan", tone: "idle", title: { key: "workflow.history.planned" } });
+		add({
+			id: `segment:${segment.id}`,
+			at: segment.startedAt,
+			type: "state",
+			tone: segmentTones[segment.state] ?? "idle",
+			title,
+			...(segment.state === "stopped" ? { detail: { key: "workflow.history.stoppedNote" as MessageKey } } : {}),
+		});
+	});
+	for (const commit of sources.commits) add(commit.committedAt ? { id: `commit:${commit.sha}`, at: commit.committedAt, type: "commit", tone: "working", title: { text: commit.headline }, detail: { text: commit.sha.slice(0, 7) }, monoDetail: true } : null);
+	for (const server of sources.servers) {
+		add({ id: `server:${server.id}:on`, at: server.startedAt, type: "server", tone: "validating", title: { key: "workflow.history.server.on" }, detail: { text: server.command }, monoDetail: true });
+		if (server.stoppedAt) add({ id: `server:${server.id}:off`, at: server.stoppedAt, type: "server", tone: "idle", title: { key: "workflow.history.server.off" }, detail: { text: server.command }, monoDetail: true });
+	}
+	return [...out.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id));
 }

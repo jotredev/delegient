@@ -10,7 +10,7 @@ import {
 import { apiClient } from "./api-client";
 import { apiErrorException } from "./api-error-exception";
 import { IS_DEV } from "./is-dev";
-import type { ChangesData, ChangesSelection, PrRemoteFile } from "./workflow-panel-model";
+import type { ChangesData, ChangesSelection, DeliveredPrompt, PrRemoteFile, SessionServer, ToolCall, WorkflowSegment } from "./workflow-panel-model";
 
 export type WorkerPr = components["schemas"]["SessionPRSummary"];
 export type FirstRequest = { text: string; at: string };
@@ -20,6 +20,12 @@ export const workflowPanelKeys = {
 	firstRequest: (sessionId: string) => ["workflow-panel", "first-request", sessionId] as const,
 	scm: (sessionId: string) => ["workflow-panel", "scm", sessionId] as const,
 	changes: (sessionId: string) => ["workflow-panel", "changes", sessionId] as const,
+	prompts: (sessionId: string) => ["workflow-panel", "prompts", sessionId] as const,
+	toolCalls: (sessionId: string, kind: string) => ["workflow-panel", "tool-calls", sessionId, kind] as const,
+	servers: (sessionId: string) => ["workflow-panel", "servers", sessionId] as const,
+	skills: (sessionId: string) => ["workflow-panel", "skills", sessionId] as const,
+	events: (sessionId: string) => ["workflow-panel", "events", sessionId] as const,
+	time: (planId: string) => ["workflow-panel", "time", planId] as const,
 	prFiles: (sessionId: string, prNumber: number) => ["workflow-panel", "pr-files", sessionId, prNumber] as const,
 	fileDiff: (sessionId: string, selection: ChangesSelection, path: string) =>
 		["workflow-panel", "file-diff", sessionId, selection.kind === "commit" ? selection.sha : selection.kind, path] as const,
@@ -115,4 +121,72 @@ export async function fetchWorkerFileDiff(sessionId: string, selection: ChangesS
 	}).queryFn();
 	const group = response.groups[0];
 	return { patch: group?.patch ?? "", deferred: group?.deferred[0]?.reason ?? null, error: group?.errors[0]?.message ?? null };
+}
+
+// ---- Instrucciones, Actividad and Historial ----------------------------------------------
+
+/** What Delegient delivered to a session's agent, with who caused each message. */
+export async function fetchDeliveredPrompts(sessionId: string): Promise<DeliveredPrompt[]> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoDeliveredPrompts(demo.scenario, sessionId, Date.now());
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/delivered-prompts", { params: { path: { sessionId } } });
+	if (response.error) throw apiErrorException(response.error);
+	return response.data?.prompts ?? [];
+}
+
+export type ToolCallKind = "command" | "skill" | "mcp";
+export const TOOL_CALLS_PAGE = 50;
+
+/** One page of a session's tool calls of one kind, newest first; `before` is the oldest `startedAt` of the previous page. */
+export async function fetchToolCalls(sessionId: string, kind: ToolCallKind, before?: string, limit = TOOL_CALLS_PAGE): Promise<ToolCall[]> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoToolCalls(demo.scenario, sessionId, Date.now(), kind, before, limit);
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/tool-calls", {
+		params: { path: { sessionId }, query: { kind, limit, ...(before ? { before } : {}) } },
+	});
+	if (response.error) throw apiErrorException(response.error);
+	return response.data?.toolCalls ?? [];
+}
+
+/** The servers the agent started. */
+export async function fetchSessionServers(sessionId: string): Promise<SessionServer[]> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoServers(demo.scenario, sessionId, Date.now());
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/servers", { params: { path: { sessionId } } });
+	if (response.error) throw apiErrorException(response.error);
+	return response.data?.servers ?? [];
+}
+
+export type SessionSkill = components["schemas"]["ConversationSkillResponse"];
+
+/** The skills a session can load, with their descriptions. */
+export async function fetchSessionSkills(sessionId: string): Promise<SessionSkill[]> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoSkills();
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/conversation/skills", { params: { path: { sessionId } } });
+	if (response.error) throw apiErrorException(response.error);
+	return response.data?.skills ?? [];
+}
+
+export type SessionEvents = components["schemas"]["ListSessionEventsResponse"];
+export const SESSION_EVENTS_LIMIT = 500;
+
+/** The session's merged timeline (newest first) and the file it is editing right now. */
+export async function fetchSessionEvents(sessionId: string): Promise<SessionEvents> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoEvents(demo.scenario, sessionId, Date.now());
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/events", {
+		params: { path: { sessionId }, query: { limit: SESSION_EVENTS_LIMIT } },
+	});
+	if (response.error) throw apiErrorException(response.error);
+	return response.data ?? { currentFile: null, events: [], serverNow: new Date().toISOString() };
+}
+
+/** The plan's time segments. */
+export async function fetchWorkflowSegments(planId: string, nodeId: string): Promise<WorkflowSegment[]> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoSegments(demo.scenario, nodeId, Date.now());
+	const response = await apiClient.GET("/api/v1/workflow-plans/{planId}/time", { params: { path: { planId } } });
+	if (response.error) throw apiErrorException(response.error);
+	return (response.data?.segments ?? []).filter((segment) => segment.nodeId === nodeId);
 }

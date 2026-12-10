@@ -19,7 +19,7 @@ vi.mock("./is-dev", () => ({
 	},
 }));
 
-import { fetchFirstRequest, fetchWorkerChanges, fetchWorkerPrFiles, fetchWorkerPrs } from "./workflow-panel-queries";
+import { fetchDeliveredPrompts, fetchFirstRequest, fetchSessionEvents, fetchSessionServers, fetchSessionSkills, fetchToolCalls, fetchWorkerChanges, fetchWorkerPrFiles, fetchWorkerPrs, fetchWorkflowSegments } from "./workflow-panel-queries";
 
 beforeEach(() => {
 	getMock.mockReset();
@@ -123,6 +123,52 @@ describe("fetchWorkerPrFiles", () => {
 		localStorage.setItem("delegient.dev.workflowDemo", "midflight");
 		const result = await fetchWorkerPrFiles("worker-41", 56, "u");
 		expect(result.files.map((file) => file.path)).toContain("backend/internal/auth/oauth.go");
+		expect(getMock).not.toHaveBeenCalled();
+	});
+});
+
+describe("the Instrucciones, Actividad and Historial reads", () => {
+	it("reads the prompts delivered to a session, and throws the daemon's error", async () => {
+		getMock.mockResolvedValueOnce({ data: { prompts: [{ id: 1, role: "task", text: "x" }] } });
+		await expect(fetchDeliveredPrompts("worker-43")).resolves.toEqual([{ id: 1, role: "task", text: "x" }]);
+		expect(getMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/delivered-prompts", { params: { path: { sessionId: "worker-43" } } });
+		getMock.mockResolvedValueOnce({ error: { message: "boom" } });
+		await expect(fetchDeliveredPrompts("worker-43")).rejects.toBeTruthy();
+	});
+
+	it("pages tool calls by kind and cursor, leaving the cursor out of the first page", async () => {
+		getMock.mockResolvedValue({ data: { toolCalls: [{ id: "c" }] } });
+		await fetchToolCalls("worker-43", "command");
+		expect(getMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/tool-calls", { params: { path: { sessionId: "worker-43" }, query: { kind: "command", limit: 50 } } });
+		await fetchToolCalls("worker-43", "skill", "2026-12-09T12:00:00Z", 200);
+		expect(getMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/tool-calls", { params: { path: { sessionId: "worker-43" }, query: { kind: "skill", limit: 200, before: "2026-12-09T12:00:00Z" } } });
+	});
+
+	it("reads servers, the skill catalog and the merged timeline", async () => {
+		getMock.mockResolvedValueOnce({ data: { servers: [{ id: 1 }] } });
+		await expect(fetchSessionServers("w")).resolves.toEqual([{ id: 1 }]);
+		getMock.mockResolvedValueOnce({ data: { skills: [{ name: "tdd" }] } });
+		await expect(fetchSessionSkills("w")).resolves.toEqual([{ name: "tdd" }]);
+		getMock.mockResolvedValueOnce({ data: { currentFile: null, events: [{ id: "e" }], serverNow: "t" } });
+		await expect(fetchSessionEvents("w")).resolves.toMatchObject({ events: [{ id: "e" }] });
+		expect(getMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/events", { params: { path: { sessionId: "w" }, query: { limit: 500 } } });
+	});
+
+	it("keeps only the node's segments from the plan's time", async () => {
+		getMock.mockResolvedValue({ data: { segments: [{ id: 1, nodeId: "node-41" }, { id: 2, nodeId: "node-43" }] } });
+		await expect(fetchWorkflowSegments("plan-1", "node-43")).resolves.toEqual([{ id: 2, nodeId: "node-43" }]);
+		expect(getMock).toHaveBeenLastCalledWith("/api/v1/workflow-plans/{planId}/time", { params: { path: { planId: "plan-1" } } });
+	});
+
+	it("uses the demo fixture in dev and never calls the daemon", async () => {
+		isDev.value = true;
+		localStorage.setItem("delegient.dev.workflowDemo", "midflight");
+		expect((await fetchDeliveredPrompts("worker-43")).map((p) => p.role)).toEqual(["system", "task", "correction", "correction"]);
+		expect((await fetchToolCalls("worker-43", "mcp")).length).toBeGreaterThan(0);
+		expect((await fetchSessionServers("worker-42"))[0]?.running).toBe(true);
+		expect((await fetchSessionSkills("worker-42")).length).toBeGreaterThan(0);
+		expect((await fetchSessionEvents("worker-42")).currentFile?.path).toContain("SignIn.tsx");
+		expect((await fetchWorkflowSegments("p", "node-42")).some((segment) => segment.state === "stopped")).toBe(true);
 		expect(getMock).not.toHaveBeenCalled();
 	});
 });

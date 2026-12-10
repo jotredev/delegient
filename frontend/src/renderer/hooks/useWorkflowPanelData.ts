@@ -1,6 +1,21 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import type { ChangesSelection } from "../lib/workflow-panel-model";
-import { fetchFirstRequest, fetchWorkerChanges, fetchWorkerFileDiff, fetchWorkerPrFiles, fetchWorkerPrs, workflowPanelKeys } from "../lib/workflow-panel-queries";
+import {
+	TOOL_CALLS_PAGE,
+	fetchDeliveredPrompts,
+	fetchFirstRequest,
+	fetchSessionEvents,
+	fetchSessionServers,
+	fetchSessionSkills,
+	fetchToolCalls,
+	fetchWorkerChanges,
+	fetchWorkerFileDiff,
+	fetchWorkerPrFiles,
+	fetchWorkerPrs,
+	fetchWorkflowSegments,
+	workflowPanelKeys,
+	type ToolCallKind,
+} from "../lib/workflow-panel-queries";
 
 /**
  * Lazy reads of the detail panels. Every hook takes `enabled` (the tab is visible) so a tab nobody
@@ -59,4 +74,51 @@ export function useWorkerFileDiff({ sessionId, selection, path, enabled }: { ses
 		refetchOnWindowFocus: false,
 		staleTime: 30_000,
 	});
+}
+
+const lazy = { retry: false, refetchOnWindowFocus: false } as const;
+
+/** What was delivered to the worker's agent: the standing rules, the task and every correction. */
+export function useWorkerPrompts(sessionId: string | null, enabled: boolean) {
+	return useQuery({ queryKey: workflowPanelKeys.prompts(sessionId ?? ""), queryFn: () => fetchDeliveredPrompts(sessionId as string), enabled: enabled && !!sessionId, ...lazy });
+}
+
+/** Skill or MCP calls of a session in one read (a page of 200, newest first). */
+export function useWorkerToolCalls(sessionId: string | null, kind: "skill" | "mcp", enabled: boolean) {
+	return useQuery({ queryKey: workflowPanelKeys.toolCalls(sessionId ?? "", kind), queryFn: () => fetchToolCalls(sessionId as string, kind, undefined, 200), enabled: enabled && !!sessionId, ...lazy });
+}
+
+/**
+ * The commands a session ran, newest first, a page at a time; the oldest `startedAt` of a full page is the next cursor.
+ * `refetchInterval` keeps a running command honest while the agent works.
+ */
+export function useWorkerCommands(sessionId: string | null, enabled: boolean, refetchInterval: number | false = false) {
+	const kind: ToolCallKind = "command";
+	return useInfiniteQuery({
+		queryKey: workflowPanelKeys.toolCalls(sessionId ?? "", kind),
+		queryFn: ({ pageParam }) => fetchToolCalls(sessionId as string, kind, pageParam),
+		initialPageParam: undefined as string | undefined,
+		getNextPageParam: (page) => (page.length >= TOOL_CALLS_PAGE ? page[page.length - 1]?.startedAt : undefined),
+		enabled: enabled && !!sessionId,
+		refetchInterval,
+		...lazy,
+	});
+}
+
+export function useWorkerServers(sessionId: string | null, enabled: boolean) {
+	return useQuery({ queryKey: workflowPanelKeys.servers(sessionId ?? ""), queryFn: () => fetchSessionServers(sessionId as string), enabled: enabled && !!sessionId, ...lazy });
+}
+
+export function useSessionSkills(sessionId: string | null, enabled: boolean) {
+	return useQuery({ queryKey: workflowPanelKeys.skills(sessionId ?? ""), queryFn: () => fetchSessionSkills(sessionId as string), enabled: enabled && !!sessionId, ...lazy });
+}
+
+/** The session's merged timeline; `refetchInterval` keeps «Ahora mismo» fresh while the agent works. */
+export function useWorkerEvents(sessionId: string | null, enabled: boolean, refetchInterval: number | false = false) {
+	return useQuery({ queryKey: workflowPanelKeys.events(sessionId ?? ""), queryFn: () => fetchSessionEvents(sessionId as string), enabled: enabled && !!sessionId, refetchInterval, ...lazy });
+}
+
+/** The time segments of one node of the plan. */
+export function useWorkerSegments(planId: string | undefined, nodeId: string, enabled: boolean) {
+	return useQuery({ queryKey: [...workflowPanelKeys.time(planId ?? ""), nodeId], queryFn: () => fetchWorkflowSegments(planId as string, nodeId), enabled: enabled && !!planId, ...lazy });
 }

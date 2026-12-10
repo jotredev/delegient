@@ -274,3 +274,266 @@ export function demoFileDiff(scenario: WorkflowDemoScenario, sessionId: string, 
 	const file = [...commits.flatMap((commit) => commit.files), ...uncommitted].find((candidate) => candidate.path === path);
 	return { patch: file?.patch ?? "", deferred: null };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Instrucciones, Actividad and Historial: what each demo worker was told and did, as the daemon's
+// delivered-prompts, tool-calls, servers and events routes would answer, plus the time segments.
+// ---------------------------------------------------------------------------------------------
+
+type ToolCall = Schemas["ToolCallResponse"];
+type SessionEvent = Schemas["SessionEventResponse"];
+type Prompt = Schemas["DeliveredPromptResponse"];
+type Server = Schemas["SessionServerResponse"];
+
+const at = (now: number, minutesAgo: number) => new Date(now - minutesAgo * 60_000).toISOString();
+
+type CallSpec = {
+	kind: ToolCall["kind"];
+	minutesAgo: number;
+	name?: string;
+	mcpServer?: string;
+	command?: string;
+	summary?: string;
+	seconds?: number;
+	/** The call never reported an end (a running command or a server). */
+	open?: boolean;
+	exitCode?: number;
+	output?: string;
+	category?: ToolCall["category"];
+};
+type FileSpec2 = { path: string; minutesAgo: number; action: "read" | "edit"; open?: boolean };
+type PromptSpec = { role: Prompt["role"]; origin: Prompt["origin"]; minutesAgo: number; text: string };
+type ServerSpec = { command: string; port: number; startedMinutesAgo: number; stoppedMinutesAgo?: number };
+type EventSpec = Omit<SessionEvent, "at" | "id"> & { minutesAgo: number; id: string };
+type SegmentSpec = { state: string; fromMinutesAgo: number; toMinutesAgo: number | null };
+type Activity = { calls: CallSpec[]; files: FileSpec2[]; prompts: PromptSpec[]; servers: ServerSpec[]; events: EventSpec[]; segments: SegmentSpec[] };
+
+const SYSTEM_RULES =
+	"You are a worker of Delegient. Work only on your sub-issue and open one pull request against the issue branch, never against main.\n\nProject rules (AGENTS.md):\n- Every change comes with tests.\n- No AI attribution in commits or in the pull request.\n- Never write a secret to disk in plain text.\n\nSettings: reasoning medium. Repository: acme/app, default branch main.";
+
+const taskPrompt = (number: number, minutesAgo: number): PromptSpec => ({
+	role: "task",
+	origin: "orchestrator",
+	minutesAgo,
+	text: `# Sub-issue #${number}\n\n${REQUESTS[number] ?? ""}\n\n## Delivery\n- Branch: part of feat/40-login-social\n- Open the PR against feat/40-login-social, not main\n- Do not integrate anything`,
+});
+
+const GO_TEST_FAIL = "--- FAIL: TestRefreshBeforeExpiry (0.00s)\n    refresh_test.go:14: undefined: NeedsRefresh\n--- FAIL: TestLogoutClearsStore (0.00s)\n    refresh_test.go:27: undefined: Manager.Logout\nFAIL\tdelegient/internal/auth\t0.412s";
+
+const ACTIVITY: Record<number, Activity> = {
+	41: {
+		calls: [
+			{ kind: "skill", minutesAgo: 199, name: "superpowers:test-driven-development" },
+			{ kind: "mcp", minutesAgo: 196, mcpServer: "context7", name: "query-docs", summary: "golang.org/x/oauth2 docs: PKCE and the code exchange" },
+			{ kind: "command", minutesAgo: 188, command: "go test ./internal/auth/...", seconds: 3, exitCode: 1, output: GO_TEST_FAIL, category: "test", summary: "2 tests fail, as expected: the tests were written before the code." },
+			{ kind: "command", minutesAgo: 168, command: "go test ./internal/auth/...", seconds: 4.2, exitCode: 0, output: "ok  \tdelegient/internal/auth\t0.981s", category: "test" },
+			{ kind: "command", minutesAgo: 149, command: "git push origin orchestrator/sub-41/root", seconds: 2, exitCode: 0, category: "git" },
+		],
+		files: [
+			{ path: "backend/internal/auth/session.go", minutesAgo: 197, action: "read" },
+			{ path: "backend/internal/auth/oauth_test.go", minutesAgo: 192, action: "edit" },
+			{ path: "backend/internal/auth/oauth.go", minutesAgo: 185, action: "edit" },
+		],
+		prompts: [{ role: "system", origin: "delegient", minutesAgo: 200, text: SYSTEM_RULES }, taskPrompt(41, 200)],
+		servers: [],
+		events: [
+			{ id: "pr:56:ci", type: "pr_ci", prNumber: 56, ci: "passing", minutesAgo: 140 },
+			{ id: "review:run-41-1", type: "review", round: 1, verdict: "approved", status: "completed", minutesAgo: 130 },
+			{ id: "pr:56:state", type: "pr_state", prNumber: 56, prState: "merged", minutesAgo: 120 },
+		],
+		segments: [
+			{ state: "queued", fromMinutesAgo: 205, toMinutesAgo: 200 },
+			{ state: "working", fromMinutesAgo: 200, toMinutesAgo: 148 },
+			{ state: "waiting_ci", fromMinutesAgo: 148, toMinutesAgo: 138 },
+			{ state: "in_review", fromMinutesAgo: 138, toMinutesAgo: 122 },
+			{ state: "ready_to_integrate", fromMinutesAgo: 122, toMinutesAgo: 120 },
+			{ state: "integrated", fromMinutesAgo: 120, toMinutesAgo: 119 },
+		],
+	},
+	42: {
+		calls: [
+			{ kind: "skill", minutesAgo: 74, name: "frontend-design:frontend-design" },
+			{ kind: "command", minutesAgo: 55, command: "npm run lint", seconds: 12, exitCode: 0, category: "lint", output: "> lint\n> eslint .\n\n0 problems" },
+			{ kind: "command", minutesAgo: 45, command: "npm run frontend:typecheck", seconds: 38, exitCode: 2, category: "typecheck", output: "src/renderer/components/SignIn.tsx(14,9): error TS2322: Type 'string' is not assignable to type 'number'.", summary: "" },
+			{ kind: "command", minutesAgo: 30, command: "npm run dev:web", open: true, category: "build", output: "  VITE v6.2.0  ready in 812 ms\n  ➜  Local:   http://localhost:5173/" },
+			{ kind: "mcp", minutesAgo: 28, mcpServer: "playwright", name: "browser_navigate", summary: "Opened localhost:5173/sign-in" },
+			{ kind: "mcp", minutesAgo: 27, mcpServer: "playwright", name: "browser_take_screenshot", summary: "" },
+			{ kind: "command", minutesAgo: 1, command: "npm run frontend:typecheck", open: true, category: "typecheck" },
+		],
+		files: [
+			{ path: "DESIGN.md", minutesAgo: 73, action: "read" },
+			{ path: "frontend/src/renderer/components/ui/button.tsx", minutesAgo: 72, action: "read" },
+			{ path: "frontend/src/renderer/components/SignIn.tsx", minutesAgo: 68, action: "edit" },
+			{ path: "frontend/src/renderer/components/SignIn.tsx", minutesAgo: 0.4, action: "edit", open: true },
+		],
+		prompts: [{ role: "system", origin: "delegient", minutesAgo: 75, text: SYSTEM_RULES }, taskPrompt(42, 75)],
+		servers: [{ command: "npm run dev:web", port: 5173, startedMinutesAgo: 30 }],
+		events: [],
+		segments: [
+			{ state: "queued", fromMinutesAgo: 78, toMinutesAgo: 75 },
+			{ state: "working", fromMinutesAgo: 75, toMinutesAgo: 50 },
+			{ state: "stopped", fromMinutesAgo: 50, toMinutesAgo: 20 },
+			{ state: "working", fromMinutesAgo: 20, toMinutesAgo: null },
+		],
+	},
+	43: {
+		calls: [
+			{ kind: "skill", minutesAgo: 109, name: "superpowers:test-driven-development" },
+			{ kind: "mcp", minutesAgo: 104, mcpServer: "context7", name: "query-docs", summary: "golang.org/x/oauth2: token renewal" },
+			{ kind: "command", minutesAgo: 98, command: "go test ./internal/auth/...", seconds: 3.1, exitCode: 1, category: "test", output: GO_TEST_FAIL, summary: "2 tests fail, as expected: the tests were written before the code." },
+			{ kind: "command", minutesAgo: 90, command: "go test ./internal/auth/...", seconds: 4.2, exitCode: 0, category: "test", output: "ok  \tdelegient/internal/auth\t0.981s" },
+			{ kind: "command", minutesAgo: 50, command: "npm run frontend:typecheck", seconds: 38, exitCode: 0, category: "typecheck", output: "> frontend:typecheck\n> tsgo --noEmit" },
+			{ kind: "command", minutesAgo: 52, command: "npm run dev:web", seconds: 360, exitCode: 0, category: "build", output: "  VITE v6.2.0  ready in 812 ms" },
+			{ kind: "command", minutesAgo: 33, command: "git push origin orchestrator/sub-43/root", seconds: 2, exitCode: 0, category: "git" },
+			{ kind: "mcp", minutesAgo: 18, mcpServer: "context7", name: "query-docs", summary: "zalando/go-keyring: storing a secret" },
+			{ kind: "mcp", minutesAgo: 17, mcpServer: "context7", name: "resolve-library-id", summary: "" },
+			{ kind: "command", minutesAgo: 2, command: "go test ./internal/auth/... -run TestSessionStore", open: true, category: "test" },
+		],
+		files: [
+			{ path: "backend/internal/auth/oauth.go", minutesAgo: 108, action: "read" },
+			{ path: "backend/internal/auth/refresh_test.go", minutesAgo: 101, action: "edit" },
+			{ path: "backend/internal/auth/refresh.go", minutesAgo: 94, action: "edit" },
+			{ path: "backend/internal/auth/session_store.go", minutesAgo: 66, action: "edit" },
+			{ path: "backend/internal/auth/session_store.go", minutesAgo: 14, action: "edit" },
+		],
+		prompts: [
+			{ role: "system", origin: "delegient", minutesAgo: 110, text: SYSTEM_RULES },
+			taskPrompt(43, 110),
+			{ role: "correction", origin: "orchestrator", minutesAgo: 21, text: "The reviewer asked for two changes on your PR:\n\n1. Store the token in the system keychain, not in plain text (session_store.go:25).\n2. Add a refresh test with the clock moved forward.\n\nPush the fixes to the same PR." },
+			{ role: "correction", origin: "person", minutesAgo: 12, text: "Also make sure signing out deletes the stored token." },
+		],
+		servers: [{ command: "npm run dev:web", port: 5173, startedMinutesAgo: 52, stoppedMinutesAgo: 46 }],
+		events: [
+			{ id: "pr:58:state", type: "pr_state", prNumber: 58, prState: "open", minutesAgo: 32 },
+			{ id: "pr:58:ci", type: "pr_ci", prNumber: 58, ci: "passing", minutesAgo: 28 },
+			{ id: "review:run-43-1", type: "review", round: 1, verdict: "changes_requested", status: "completed", minutesAgo: 22 },
+		],
+		segments: [
+			{ state: "waiting_deps", fromMinutesAgo: 115, toMinutesAgo: 110 },
+			{ state: "working", fromMinutesAgo: 110, toMinutesAgo: 33 },
+			{ state: "waiting_ci", fromMinutesAgo: 33, toMinutesAgo: 28 },
+			{ state: "in_review", fromMinutesAgo: 28, toMinutesAgo: 22 },
+			{ state: "fixing", fromMinutesAgo: 22, toMinutesAgo: null },
+		],
+	},
+	44: { calls: [], files: [], prompts: [], servers: [], events: [], segments: [{ state: "waiting_deps", fromMinutesAgo: 205, toMinutesAgo: null }] },
+};
+
+function activityOf(scenario: WorkflowDemoScenario, sessionId: string): Activity | null {
+	const number = workerNumber(sessionId);
+	if (number === null || scenario === "created") return null;
+	return ACTIVITY[number] ?? null;
+}
+
+const callId = (number: number, index: number) => `call-${number}-${index}`;
+
+function toToolCall(spec: CallSpec, id: string, now: number): ToolCall {
+	const startedMs = now - spec.minutesAgo * 60_000;
+	const ended = spec.open ? null : new Date(startedMs + (spec.seconds ?? 1) * 1000).toISOString();
+	const command = spec.kind === "command";
+	return {
+		category: spec.category ?? "",
+		command: spec.command ?? "",
+		durationMs: spec.open ? null : Math.round((spec.seconds ?? 1) * 1000),
+		endedAt: ended,
+		exitCode: spec.open ? null : (spec.exitCode ?? null),
+		failed: !spec.open && (spec.exitCode ?? 0) !== 0,
+		id,
+		kind: spec.kind,
+		mcpServer: spec.mcpServer ?? "",
+		name: spec.name ?? (command ? "Bash" : ""),
+		output: spec.output ?? "",
+		outputTruncated: spec.output === GO_TEST_FAIL && spec.minutesAgo === 98,
+		startedAt: new Date(startedMs).toISOString(),
+		summary: spec.summary ?? "",
+	};
+}
+
+/** The prompts delivered to a worker's agent: Delegient's standing rules, the task and later corrections. */
+export function demoDeliveredPrompts(scenario: WorkflowDemoScenario, sessionId: string, now: number): Prompt[] {
+	const activity = activityOf(scenario, sessionId);
+	return (activity?.prompts ?? []).map((prompt, index) => ({ createdAt: at(now, prompt.minutesAgo), id: index + 1, origin: prompt.origin, role: prompt.role, text: prompt.text }));
+}
+
+/** A page of tool calls of one kind, newest first, as the route pages them (`before` is exclusive). */
+export function demoToolCalls(scenario: WorkflowDemoScenario, sessionId: string, now: number, kind: ToolCall["kind"], before: string | undefined, limit: number): ToolCall[] {
+	const number = workerNumber(sessionId);
+	const activity = activityOf(scenario, sessionId);
+	if (number === null || !activity) return [];
+	return activity.calls
+		.map((spec, index) => toToolCall(spec, callId(number, index), now))
+		.filter((call) => call.kind === kind && (before === undefined || Date.parse(call.startedAt) < Date.parse(before)))
+		.sort((a, b) => Date.parse(b.startedAt) - Date.parse(a.startedAt))
+		.slice(0, limit);
+}
+
+export function demoServers(scenario: WorkflowDemoScenario, sessionId: string, now: number): Server[] {
+	const activity = activityOf(scenario, sessionId);
+	return (activity?.servers ?? []).map((server, index) => ({
+		command: server.command,
+		id: index + 1,
+		port: server.port,
+		running: server.stoppedMinutesAgo === undefined,
+		startedAt: at(now, server.startedMinutesAgo),
+		stoppedAt: server.stoppedMinutesAgo === undefined ? null : at(now, server.stoppedMinutesAgo),
+		url: `http://localhost:${server.port}/`,
+	}));
+}
+
+/** The skills the worker's agent can load; only some carry a description, as in the real catalog. */
+export function demoSkills(): Schemas["ConversationSkillResponse"][] {
+	return [
+		{ description: "Use when implementing any feature or bugfix, before writing implementation code.", displayName: "Test-driven development", kind: "skill", name: "superpowers:test-driven-development" },
+		{ displayName: "frontend-design", kind: "skill", name: "frontend-design:frontend-design" },
+	];
+}
+
+/** The merged timeline, newest first, and the file being edited right now. */
+export function demoEvents(scenario: WorkflowDemoScenario, sessionId: string, now: number): Schemas["ListSessionEventsResponse"] {
+	const number = workerNumber(sessionId);
+	const activity = activityOf(scenario, sessionId);
+	if (number === null || !activity) return { currentFile: null, events: [], serverNow: new Date(now).toISOString() };
+	const events: SessionEvent[] = [];
+	activity.calls.forEach((spec, index) => {
+		const call = toToolCall(spec, callId(number, index), now);
+		events.push({
+			at: call.startedAt,
+			command: call.command || undefined,
+			endedAt: call.endedAt,
+			exitCode: call.exitCode,
+			failed: call.failed,
+			id: `tool:${call.id}`,
+			mcpServer: call.mcpServer || undefined,
+			name: call.name,
+			type: call.kind,
+		});
+	});
+	activity.files.forEach((file, index) => {
+		const startedMs = now - file.minutesAgo * 60_000;
+		events.push({ at: new Date(startedMs).toISOString(), endedAt: file.open ? null : new Date(startedMs + 4000).toISOString(), id: `file:${number}-${index}`, name: file.action === "read" ? "Read" : "Edit", path: file.path, type: file.action === "read" ? "file_read" : "file_edit" });
+	});
+	activity.prompts.forEach((prompt, index) => events.push({ at: at(now, prompt.minutesAgo), id: `prompt:${index + 1}`, origin: prompt.origin, role: prompt.role, type: "prompt" }));
+	for (const { minutesAgo, ...event } of activity.events) events.push({ ...event, at: at(now, minutesAgo) });
+	events.sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || b.id.localeCompare(a.id));
+	const editing = activity.files.find((file) => file.open);
+	return {
+		currentFile: editing ? { action: "edit", path: editing.path, since: at(now, editing.minutesAgo) } : null,
+		events,
+		serverNow: new Date(now).toISOString(),
+	};
+}
+
+/** The time segments of one node; in a finished plan every segment is closed. */
+export function demoSegments(scenario: WorkflowDemoScenario, nodeId: string, now: number): Schemas["WorkflowSegment"][] {
+	const number = Number(/^node-(\d+)$/.exec(nodeId)?.[1]);
+	const activity = scenario === "created" || !Number.isFinite(number) ? null : (ACTIVITY[number] ?? null);
+	return (activity?.segments ?? []).map((segment, index) => ({
+		endedAt: segment.toMinutesAgo === null ? (scenario === "done" ? at(now, 0) : null) : at(now, segment.toMinutesAgo),
+		id: number * 100 + index,
+		nodeId,
+		startedAt: at(now, segment.fromMinutesAgo),
+		state: segment.state,
+		subjectId: `worker-${number}`,
+		subjectKind: "worker" as const,
+	}));
+}

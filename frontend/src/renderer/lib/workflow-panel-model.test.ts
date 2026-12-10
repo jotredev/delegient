@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode } from "./workflow-graph";
 import { parseUnifiedDiff } from "./diff-parser";
-import { type ChangesData, chooseChangesSource, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
+import { type ChangesData, buildHistoryEvents, chooseChangesSource, commandState, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -140,5 +140,160 @@ describe("changes helpers", () => {
 			["a.go", undefined, "modified", 3, 1],
 			["b.go", "old.go", "renamed", 0, 0],
 		]);
+	});
+});
+
+const prompt = (id: number, role: "system" | "task" | "correction", createdAt: string, origin: "" | "delegient" | "orchestrator" | "reviewer" | "person" | "automation" = "", text = `text ${id}`) => ({ createdAt, id, origin, role, text });
+
+describe("splitInstructions", () => {
+	it("separates the standing rules, the first task and the corrections, in delivery order", () => {
+		const set = splitInstructions([
+			prompt(4, "correction", "2026-12-09T12:30:00Z", "person"),
+			prompt(2, "task", "2026-12-09T12:00:01Z", "orchestrator"),
+			prompt(1, "system", "2026-12-09T12:00:00Z", "delegient"),
+			prompt(3, "correction", "2026-12-09T12:10:00Z", "reviewer"),
+		]);
+		expect(set.system.map((p) => p.id)).toEqual([1]);
+		expect(set.initial?.id).toBe(2);
+		expect(set.corrections.map((p) => [p.id, p.origin])).toEqual([[3, "reviewer"], [4, "person"]]);
+	});
+
+	it("treats a second task as a correction and finds no initial text without a task", () => {
+		expect(splitInstructions([prompt(1, "task", "2026-12-09T12:00:00Z"), prompt(2, "task", "2026-12-09T12:05:00Z")]).corrections.map((p) => p.id)).toEqual([2]);
+		expect(splitInstructions([prompt(1, "system", "2026-12-09T12:00:00Z")]).initial).toBeNull();
+		expect(splitInstructions([])).toEqual({ system: [], initial: null, corrections: [] });
+	});
+
+	it("joins the standing rules and the task exactly as delivered, without the corrections", () => {
+		const set = splitInstructions([prompt(1, "system", "2026-12-09T12:00:00Z", "delegient", "RULES"), prompt(2, "task", "2026-12-09T12:00:01Z", "orchestrator", "TASK"), prompt(3, "correction", "2026-12-09T12:10:00Z", "person", "FIX")]);
+		expect(exactInstructionText(set)).toBe("RULES\n\nTASK");
+	});
+
+	it("names an origin only when the daemon knows it", () => {
+		expect(originKey("orchestrator")).toBe("workflow.instructions.origin.orchestrator");
+		expect(originKey("")).toBeNull();
+		expect(originKey("somebody new")).toBeNull();
+	});
+});
+
+describe("describeCommand", () => {
+	it.each([
+		["go test ./internal/auth/...", "workflow.activity.cmd.what.goTest", undefined],
+		["npm run frontend:typecheck", "workflow.activity.cmd.what.typecheck", undefined],
+		["npm run typecheck", "workflow.activity.cmd.what.typecheck", undefined],
+		["npx tsc --noEmit -p frontend", "workflow.activity.cmd.what.typecheck", undefined],
+		["npm run dev:web", "workflow.activity.cmd.what.devServer", undefined],
+		["npm run dev", "workflow.activity.cmd.what.devServer", undefined],
+		["npm run lint", "workflow.activity.cmd.what.npmScript", { script: "lint" }],
+		["git push origin orchestrator/sub-41/root", "workflow.activity.cmd.what.gitPush", undefined],
+		["git commit -m 'feat: x'", "workflow.activity.cmd.what.gitCommit", undefined],
+		["cd frontend && npm run lint", "workflow.activity.cmd.what.npmScript", { script: "lint" }],
+		["CI=1 rtk go test ./...", "workflow.activity.cmd.what.goTest", undefined],
+	])("explains %s", (command, key, values) => {
+		expect(describeCommand(command)).toEqual(values ? { key, values } : { key });
+	});
+
+	it("says nothing about a command it does not know", () => {
+		expect(describeCommand("rm -rf build")).toBeNull();
+		expect(describeCommand("npm install left-pad")).toBeNull();
+		expect(describeCommand("make test")).toBeNull();
+	});
+});
+
+const call = (over: Partial<ToolCall>): ToolCall => ({ category: "", command: "", durationMs: null, endedAt: null, exitCode: null, failed: false, id: "c", kind: "command", mcpServer: "", name: "Bash", output: "", outputTruncated: false, startedAt: "2026-12-09T12:00:00Z", summary: "", ...over });
+const server = (over: Partial<SessionServer>): SessionServer => ({ command: "npm run dev:web", id: 1, port: 5173, running: true, startedAt: "2026-12-09T12:00:00Z", stoppedAt: null, url: "http://localhost:5173/", ...over });
+
+describe("groupToolCalls", () => {
+	it("folds skills by name and MCP calls by server with how often each was used", () => {
+		const groups = groupToolCalls([
+			call({ id: "1", kind: "skill", name: "tdd", startedAt: "2026-12-09T12:03:00Z" }),
+			call({ id: "2", kind: "mcp", mcpServer: "context7", name: "query-docs", summary: "oauth2", startedAt: "2026-12-09T12:05:00Z" }),
+			call({ id: "3", kind: "skill", name: "tdd", startedAt: "2026-12-09T12:01:00Z" }),
+			call({ id: "4", kind: "mcp", mcpServer: "playwright", name: "navigate", startedAt: "2026-12-09T12:06:00Z" }),
+			call({ id: "5", kind: "mcp", mcpServer: "context7", name: "resolve", startedAt: "2026-12-09T12:04:00Z" }),
+			call({ id: "6", kind: "command", command: "ls" }),
+		]);
+		expect(groups.skills).toEqual([{ name: "tdd", uses: 2, firstAt: "2026-12-09T12:01:00Z", lastAt: "2026-12-09T12:03:00Z" }]);
+		expect(groups.mcps.map((m) => [m.server, m.uses, m.calls.map((c) => c.id)])).toEqual([["context7", 2, ["5", "2"]], ["playwright", 1, ["4"]]]);
+	});
+});
+
+describe("commandState", () => {
+	it("is running only while the agent works, a server when the daemon lists it, and unknown otherwise", () => {
+		const open = call({ command: "npm run frontend:typecheck" });
+		expect(commandState(open, [], true)).toBe("running");
+		expect(commandState(open, [], false)).toBe("unknown");
+		expect(commandState(call({ command: "npm run dev:web" }), [server({})], true)).toBe("server");
+		expect(commandState(call({ command: "npm run dev:web" }), [server({})], false)).toBe("server");
+	});
+
+	it("reads the outcome of a call that ended", () => {
+		expect(commandState(call({ endedAt: "2026-12-09T12:00:05Z" }), [], false)).toBe("ok");
+		expect(commandState(call({ endedAt: "2026-12-09T12:00:05Z", failed: true, exitCode: 2 }), [], true)).toBe("failed");
+	});
+
+	it("picks the newest running command and none while the agent is not working", () => {
+		const calls = [call({ id: "old", command: "a", startedAt: "2026-12-09T12:00:00Z" }), call({ id: "new", command: "b", startedAt: "2026-12-09T12:05:00Z" }), call({ id: "done", endedAt: "2026-12-09T12:06:00Z", startedAt: "2026-12-09T12:06:00Z" })];
+		expect(runningCommand(calls, [], true)?.id).toBe("new");
+		expect(runningCommand(calls, [], false)).toBeNull();
+	});
+});
+
+describe("buildHistoryEvents", () => {
+	const base = { nodeId: "node-43", commits: [], servers: [], reviewer: "Codex", events: [], segments: [] };
+	const event = (over: Partial<SessionEvent>): SessionEvent => ({ at: "2026-12-09T12:00:00Z", id: "e", type: "command", ...over });
+	const segment = (id: number, state: string, startedAt: string, nodeId = "node-43"): WorkflowSegment => ({ endedAt: null, id, nodeId, startedAt, state, subjectId: "worker-43", subjectKind: "worker" });
+
+	it("merges the five sources oldest first, with no repeats", () => {
+		const list = buildHistoryEvents({
+			...base,
+			events: [
+				event({ id: "tool:2", at: "2026-12-09T12:10:00Z", command: "go test ./...", failed: true, exitCode: 1 }),
+				event({ id: "review:r1", at: "2026-12-09T12:40:00Z", type: "review", round: 1, verdict: "changes_requested" }),
+				event({ id: "tool:1", at: "2026-12-09T12:05:00Z", type: "skill", name: "tdd" }),
+			],
+			segments: [segment(1, "queued", "2026-12-09T11:59:00Z"), segment(2, "working", "2026-12-09T12:00:00Z")],
+			commits: [{ sha: "a1f3c9e5d0", headline: "Add refresh", committedAt: "2026-12-09T12:20:00Z" }],
+			servers: [server({ id: 7, startedAt: "2026-12-09T12:12:00Z", stoppedAt: "2026-12-09T12:18:00Z" })],
+		});
+		expect(list.map((e) => e.id)).toEqual(["plan:1", "segment:1", "segment:2", "tool:1", "tool:2", "server:7:on", "server:7:off", "commit:a1f3c9e5d0", "review:r1"]);
+		expect(new Set(list.map((e) => e.id)).size).toBe(list.length);
+		expect(list.find((e) => e.id === "tool:2")?.detail).toEqual({ key: "workflow.activity.cmd.failed", values: { code: 1 } });
+		expect(list.find((e) => e.id === "review:r1")?.title).toEqual({ key: "workflow.history.review.changes", values: { agent: "Codex", round: 1 } });
+		expect(list.find((e) => e.id === "commit:a1f3c9e5d0")?.detail).toEqual({ text: "a1f3c9e" });
+	});
+
+	it("shows a stopped segment as «Detenido» with the note that it does not count", () => {
+		const stopped = buildHistoryEvents({ ...base, segments: [segment(1, "working", "2026-12-09T12:00:00Z"), segment(2, "stopped", "2026-12-09T12:30:00Z")] }).find((e) => e.id === "segment:2");
+		expect(stopped?.title).toEqual({ key: "workflow.state.terminated" });
+		expect(stopped?.detail).toEqual({ key: "workflow.history.stoppedNote" });
+		expect(stopped?.tone).toBe("idle");
+	});
+
+	it("keeps only this node's worker segments and names an unknown state by its own word", () => {
+		const list = buildHistoryEvents({ ...base, segments: [segment(1, "working", "2026-12-09T12:00:00Z", "node-41"), segment(2, "mystery", "2026-12-09T12:01:00Z")] });
+		expect(list.map((e) => e.id)).toEqual(["plan:2", "segment:2"]);
+		expect(list[1]?.title).toEqual({ text: "mystery" });
+		expect(segmentLabelKey("mystery")).toBeNull();
+	});
+
+	it("reads who caused a prompt, and skips CI changes that say nothing", () => {
+		const list = buildHistoryEvents({
+			...base,
+			events: [
+				event({ id: "prompt:3", type: "prompt", role: "correction", origin: "reviewer" }),
+				event({ id: "pr:58:ci", type: "pr_ci", ci: "unknown", prNumber: 58 }),
+				event({ id: "pr:58:ci2", type: "pr_ci", ci: "failing", prNumber: 58 }),
+				event({ id: "file:1", type: "file_read", path: "a.go" }),
+				event({ id: "file:2", type: "file_edit", path: "b.go" }),
+			],
+		});
+		expect(list.map((e) => e.id).sort()).toEqual(["file:1", "file:2", "pr:58:ci2", "prompt:3"]);
+		expect(list.find((e) => e.id === "prompt:3")).toMatchObject({ title: { key: "workflow.history.prompt.correction" }, detail: { key: "workflow.instructions.origin.reviewer" } });
+		expect(list.find((e) => e.id === "pr:58:ci2")?.tone).toBe("failure");
+	});
+
+	it("ignores a commit without a date and an event without a valid time", () => {
+		expect(buildHistoryEvents({ ...base, commits: [{ sha: "abc", headline: "x", committedAt: null }], events: [event({ id: "bad", at: "nope" })] })).toEqual([]);
 	});
 });
