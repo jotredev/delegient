@@ -9,6 +9,7 @@ import { formatEffortLabel } from "../../settings/EffortPicker";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import type { WorkflowSelection } from "../WorkflowMapContext";
 import { PanelFrame, type PanelLayout, type PanelWidth } from "./PanelFrame";
+import { WorkerActivityTab } from "./WorkerActivityTab";
 import { WorkerChangesTab } from "./WorkerChangesTab";
 import { WorkerGitTab } from "./WorkerGitTab";
 import { WorkerInstructionsTab } from "./WorkerInstructionsTab";
@@ -26,6 +27,7 @@ function WorkerTabBody({ tab, plan, node, onSelect }: { tab: WorkerTab; plan: Wo
 	if (tab === "summary") return <WorkerSummaryTab node={node} onSelect={onSelect} plan={plan} />;
 	if (tab === "changes") return <WorkerChangesTab node={node} plan={plan} />;
 	if (tab === "instructions") return <WorkerInstructionsTab node={node} />;
+	if (tab === "activity") return <WorkerActivityTab node={node} />;
 	if (tab === "git") return <WorkerGitTab node={node} plan={plan} />;
 	return <p className="mt-3 px-1 text-control text-muted-foreground">{t("workflow.detail.pending")}</p>;
 }

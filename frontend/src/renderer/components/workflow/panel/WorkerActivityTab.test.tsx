@@ -1,0 +1,191 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { act, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
+import { demoEvents, demoServers, demoSkills, demoToolCalls } from "../../../dev/workflow-demo-panels";
+import type { ToolCall } from "../../../lib/workflow-panel-model";
+import { TooltipProvider } from "../../ui/tooltip";
+
+const { calls, servers, skills, events } = vi.hoisted(() => ({ calls: vi.fn(), servers: vi.fn(), skills: vi.fn(), events: vi.fn() }));
+vi.mock("../../../lib/workflow-panel-queries", () => ({
+	TOOL_CALLS_PAGE: 50,
+	fetchToolCalls: calls,
+	fetchSessionServers: servers,
+	fetchSessionSkills: skills,
+	fetchSessionEvents: events,
+	workflowPanelKeys: {
+		toolCalls: (id: string, kind: string) => ["tc", id, kind],
+		servers: (id: string) => ["sv", id],
+		skills: (id: string) => ["sk", id],
+		events: (id: string) => ["ev", id],
+	},
+}));
+
+import { WorkerActivityTab } from "./WorkerActivityTab";
+
+const plan = workflowDemoPlan("midflight", "orch");
+const nodeOf = (n: number) => plan.nodes.find((node) => node.subIssue.number === n) as (typeof plan.nodes)[number];
+
+function show(n: number) {
+	return render(
+		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+			<TooltipProvider>
+				<WorkerActivityTab node={nodeOf(n)} />
+			</TooltipProvider>
+		</QueryClientProvider>,
+	);
+}
+
+beforeEach(() => {
+	vi.clearAllMocks();
+	calls.mockImplementation(async (id: string, kind: ToolCall["kind"], before?: string, limit = 50) => demoToolCalls("midflight", id, Date.now(), kind, before, limit));
+	servers.mockImplementation(async (id: string) => demoServers("midflight", id, Date.now()));
+	skills.mockImplementation(async () => demoSkills());
+	events.mockImplementation(async (id: string) => demoEvents("midflight", id, Date.now()));
+});
+afterEach(() => vi.useRealTimers());
+
+const openCommands = async () => {
+	const user = userEvent.setup();
+	await user.click(screen.getByRole("radio", { name: "Commands it ran" }));
+	return user;
+};
+
+describe("WorkerActivityTab", () => {
+	it("shows right now what a working agent is editing and running (#42)", async () => {
+		show(42);
+		const now = await screen.findByTestId("activity-now");
+		expect(now).toHaveTextContent("Working");
+		expect(await within(now).findByTestId("now-file")).toHaveTextContent("frontend/src/renderer/components/SignIn.tsx");
+		expect(within(now).getByTestId("now-command")).toHaveTextContent("$ npm run frontend:typecheck");
+		expect(within(now).getAllByTestId("elapsed").length).toBeGreaterThan(0);
+	});
+
+	it("says a worker that is not working does nothing right now, and shows no running clock (#41)", async () => {
+		show(41);
+		const now = await screen.findByTestId("activity-now");
+		expect(within(now).getByText("It is doing nothing right now.")).toBeInTheDocument();
+		expect(within(now).queryByTestId("elapsed")).not.toBeInTheDocument();
+	});
+
+	it("ticks the elapsed clock every second", async () => {
+		vi.useFakeTimers({ shouldAdvanceTime: true });
+		show(42);
+		const clock = (await screen.findAllByTestId("elapsed"))[0] as HTMLElement;
+		const before = clock.textContent;
+		await act(async () => void vi.advanceTimersByTime(65_000));
+		expect(clock.textContent).not.toBe(before);
+	});
+
+	it("lists the skills with their description when the catalog has one, and MCPs by server with how often", async () => {
+		show(43);
+		const skillRows = await screen.findAllByTestId("skill-row");
+		expect(skillRows).toHaveLength(1);
+		expect(skillRows[0]).toHaveTextContent("superpowers:test-driven-development");
+		expect(skillRows[0]).toHaveTextContent("Use when implementing any feature or bugfix");
+		const mcp = screen.getByTestId("mcp-row");
+		expect(mcp).toHaveTextContent("context7");
+		expect(mcp).toHaveTextContent("Uses: 3");
+		expect(mcp).toHaveTextContent("zalando/go-keyring: storing a secret");
+		expect(mcp).toHaveTextContent("resolve-library-id");
+	});
+
+	it("does not invent a description for a skill the catalog does not know", async () => {
+		show(42);
+		const row = await screen.findByTestId("skill-row");
+		expect(row).toHaveTextContent("frontend-design:frontend-design");
+		expect(row.querySelector("p")).toBeNull();
+	});
+
+	it("shows servers on and off with their address and hours (#42 on, #43 off)", async () => {
+		const first = show(42);
+		const on = await screen.findByTestId("server-row");
+		expect(on).toHaveTextContent("On");
+		expect(on).toHaveTextContent("http://localhost:5173/");
+		expect(on).toHaveTextContent("→ now");
+		first.unmount();
+		show(43);
+		const off = await screen.findByTestId("server-row");
+		expect(off).toHaveTextContent("Off");
+		expect(off).not.toHaveTextContent("→ now");
+	});
+
+	it("lists the commands oldest first with the failed one named, and the running and server ones marked (#42)", async () => {
+		show(42);
+		await screen.findByTestId("activity-now");
+		await openCommands();
+		const rows = await screen.findAllByTestId("command-row");
+		expect(rows.map((row) => row.getAttribute("data-command-state"))).toEqual(["ok", "failed", "server", "running"]);
+		expect(rows[1]).toHaveTextContent("Failed · exit 2");
+		expect(rows[1]).toHaveTextContent("Checks that the TypeScript compiles with no errors");
+		expect(rows[2]).toHaveTextContent("Server");
+		expect(rows[3]).toHaveTextContent("Running");
+	});
+
+	it("puts the agent's own summary before the family line (#43)", async () => {
+		show(43);
+		await screen.findByTestId("activity-now");
+		await openCommands();
+		const rows = await screen.findAllByTestId("command-row");
+		const tests = rows.filter((row) => row.textContent?.includes("go test ./internal/auth/...") && row.getAttribute("data-command-state") !== "running");
+		expect(within(tests[0] as HTMLElement).getByTestId("command-what")).toHaveTextContent("2 tests fail, as expected: the tests were written before the code.");
+		expect(within(tests[1] as HTMLElement).getByTestId("command-what")).toHaveTextContent("Runs the Go tests");
+	});
+
+	it("shows the empty states of a worker that never started and asks the daemon for nothing (#44)", async () => {
+		show(44);
+		expect(await screen.findByText("It has not used any tool yet.")).toBeInTheDocument();
+		await openCommands();
+		expect(screen.getByText("It has not run any command yet.")).toBeInTheDocument();
+		expect(calls).not.toHaveBeenCalled();
+		expect(events).not.toHaveBeenCalled();
+	});
+
+	it("asks for the tools only while that view is open", async () => {
+		show(43);
+		await screen.findAllByTestId("skill-row");
+		expect(calls.mock.calls.map((c) => c[1]).sort()).toEqual(["command", "mcp", "skill"]);
+		calls.mockClear();
+		await openCommands();
+		await screen.findAllByTestId("command-row");
+		expect(calls).not.toHaveBeenCalled();
+	});
+
+	describe("paging the commands", () => {
+		const page = (count: number, startMinute: number): ToolCall[] =>
+			Array.from({ length: count }, (_, i) => ({
+				category: "", command: `cmd-${startMinute}-${i}`, durationMs: 1000, endedAt: "2026-12-09T12:00:00Z", exitCode: 0, failed: false,
+				id: `p${startMinute}-${i}`, kind: "command" as const, mcpServer: "", name: "Bash", output: "", outputTruncated: false,
+				startedAt: new Date(Date.UTC(2026, 11, 9, 12, 0, 0) - (startMinute + i) * 1000).toISOString(), summary: "",
+			}));
+
+		it("offers more only after a full page and asks for older ones from the oldest start", async () => {
+			const first = page(50, 0);
+			calls.mockImplementation(async (_id: string, kind: string, before?: string) => (kind !== "command" ? [] : before ? page(3, 100) : first));
+			show(43);
+			await screen.findByTestId("activity-now");
+			const user = await openCommands();
+			expect(await screen.findAllByTestId("command-row")).toHaveLength(50);
+			await user.click(screen.getByRole("button", { name: "Show more" }));
+			await vi.waitFor(() => expect(screen.getAllByTestId("command-row")).toHaveLength(53));
+			expect(calls).toHaveBeenCalledWith("worker-43", "command", first[49]?.startedAt);
+			expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+		});
+
+		it("offers nothing more for a short page", async () => {
+			calls.mockImplementation(async (_id: string, kind: string) => (kind === "command" ? page(10, 0) : []));
+			show(43);
+			await screen.findByTestId("activity-now");
+			await openCommands();
+			expect(await screen.findAllByTestId("command-row")).toHaveLength(10);
+			expect(screen.queryByRole("button", { name: "Show more" })).not.toBeInTheDocument();
+		});
+	});
+
+	it("says it could not load the activity when a read fails", async () => {
+		calls.mockRejectedValue(new Error("boom"));
+		show(43);
+		expect(await screen.findByText("Could not load the activity.")).toBeInTheDocument();
+	});
+});

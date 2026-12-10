@@ -1,0 +1,128 @@
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { useSessionSkills, useWorkerCommands, useWorkerEvents, useWorkerServers, useWorkerToolCalls } from "../../../hooks/useWorkflowPanelData";
+import { useLiveNow } from "../../../hooks/useLiveClock";
+import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
+import { formatClockTime, formatDurationSeconds } from "../../../lib/format-clock";
+import { commandState, groupToolCalls, runningCommand } from "../../../lib/workflow-panel-model";
+import { workerStateView } from "../../../lib/workflow-presentation";
+import { Button } from "../../ui/button";
+import { Segmented, SegmentedItem } from "../../ui/segmented";
+import { WorkflowStatusPill } from "../WorkflowStatusPill";
+import { CommandRow } from "./CommandRow";
+import { PanelEmpty } from "./PanelEmpty";
+import { PanelSection } from "./PanelSection";
+import { ToolsList } from "./ToolsList";
+
+type PlanNode = WorkflowPlan["nodes"][number];
+type Sub = "tools" | "commands";
+
+/** How long something has been going on, from the shared one-second clock. Mounted only while the agent works. */
+function Elapsed({ since }: { since: string }) {
+	const { t } = useTranslation();
+	const now = useLiveNow();
+	const seconds = Math.max(0, (now - Date.parse(since)) / 1000);
+	return <span className="tabular-nums" data-testid="elapsed">{t("workflow.activity.elapsed", { duration: formatDurationSeconds(seconds) })}</span>;
+}
+
+const lineClass = "grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-control";
+
+/**
+ * «Ahora mismo»: the node's state and since when, the file the agent is editing and the command it is
+ * running, each only when the daemon knows it. A worker that is not working says it does nothing.
+ */
+function NowSection({ node, file, command, active }: { node: PlanNode; file: { path: string; since: string } | null; command: { text: string; since: string } | null; active: boolean }) {
+	const { t } = useTranslation();
+	const view = workerStateView(node.state);
+	return (
+		<PanelSection data-testid="activity-now" title={t("workflow.activity.now")}>
+			<div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+				<WorkflowStatusPill label={t(view.labelKey)} view={view} />
+				<span className="text-control text-muted-foreground">{t("workflow.activity.since", { time: formatClockTime(node.stateSince) })}</span>
+				{active ? <Elapsed since={node.stateSince} /> : null}
+			</div>
+			{file || command ? (
+				<dl className={`${lineClass} mt-2.5`}>
+					{file ? (
+						<>
+							<dt className="text-muted-foreground">{t("workflow.activity.currentFile")}</dt>
+							<dd className="font-mono text-xs [overflow-wrap:anywhere]" data-testid="now-file">{file.path}</dd>
+						</>
+					) : null}
+					{command ? (
+						<>
+							<dt className="text-muted-foreground">{t("workflow.activity.currentCommand")}</dt>
+							<dd data-testid="now-command">
+								<span className="font-mono text-xs [overflow-wrap:anywhere]">$ {command.text}</span>
+								<span className="block text-xs text-muted-foreground">
+									{t("workflow.activity.since", { time: formatClockTime(command.since) })} · <Elapsed since={command.since} />
+								</span>
+							</dd>
+						</>
+					) : null}
+				</dl>
+			) : !active ? (
+				<p className="mt-2 text-control text-muted-foreground">{t("workflow.activity.nowIdle")}</p>
+			) : null}
+		</PanelSection>
+	);
+}
+
+/** Actividad: right now, then either the tools the agent used or the commands it ran (two sub-views). */
+export function WorkerActivityTab({ node }: { node: PlanNode }) {
+	const { t } = useTranslation();
+	const [sub, setSub] = useState<Sub>("tools");
+	const sessionId = node.workerSessionId;
+	const active = node.state === "working" || node.state === "fixing";
+	const events = useWorkerEvents(sessionId, true, active ? 5000 : false);
+	const commands = useWorkerCommands(sessionId, true, active ? 5000 : false);
+	const servers = useWorkerServers(sessionId, true);
+	const skillCalls = useWorkerToolCalls(sessionId, "skill", sub === "tools");
+	const mcpCalls = useWorkerToolCalls(sessionId, "mcp", sub === "tools");
+	const skillCatalog = useSessionSkills(sessionId, sub === "tools");
+
+	const serverList = useMemo(() => servers.data ?? [], [servers.data]);
+	const commandCalls = useMemo(() => commands.data?.pages.flat() ?? [], [commands.data]);
+	const running = runningCommand(commandCalls, serverList, active);
+	const groups = useMemo(() => groupToolCalls([...(skillCalls.data ?? []), ...(mcpCalls.data ?? [])]), [skillCalls.data, mcpCalls.data]);
+	const chronological = useMemo(() => [...commandCalls].reverse(), [commandCalls]);
+	const file = events.data?.currentFile && active ? { path: events.data.currentFile.path, since: events.data.currentFile.since } : null;
+
+	return (
+		<div data-testid="worker-activity">
+			<NowSection active={active} command={running ? { text: running.command, since: running.startedAt } : null} file={file} node={node} />
+			<Segmented aria-label={t("workflow.activity.subLabel")} className="mt-2.5" display="full" onValueChange={(next) => setSub(next === "commands" ? "commands" : "tools")} value={sub}>
+				<SegmentedItem value="tools">{t("workflow.activity.sub.tools")}</SegmentedItem>
+				<SegmentedItem value="commands">{t("workflow.activity.sub.commands")}</SegmentedItem>
+			</Segmented>
+			{!sessionId ? (
+				<PanelSection><PanelEmpty>{t(sub === "tools" ? "workflow.activity.noTools" : "workflow.activity.noCommands")}</PanelEmpty></PanelSection>
+			) : sub === "tools" ? (
+				skillCalls.isPending || mcpCalls.isPending || servers.isPending ? (
+					<PanelSection><PanelEmpty>{t("workflow.activity.loading")}</PanelEmpty></PanelSection>
+				) : skillCalls.isError || mcpCalls.isError ? (
+					<PanelSection><PanelEmpty>{t("workflow.activity.error")}</PanelEmpty></PanelSection>
+				) : (
+					<ToolsList groups={groups} servers={serverList} skills={skillCatalog.data ?? []} />
+				)
+			) : commands.isPending ? (
+				<PanelSection><PanelEmpty>{t("workflow.activity.loading")}</PanelEmpty></PanelSection>
+			) : commands.isError ? (
+				<PanelSection><PanelEmpty>{t("workflow.activity.error")}</PanelEmpty></PanelSection>
+			) : chronological.length === 0 ? (
+				<PanelSection><PanelEmpty>{t("workflow.activity.noCommands")}</PanelEmpty></PanelSection>
+			) : (
+				<PanelSection data-testid="commands-list">
+					{commands.hasNextPage ? (
+						<Button className="mb-2.5" disabled={commands.isFetchingNextPage} onClick={() => void commands.fetchNextPage()} size="sm" type="button" variant="secondary">
+							{t("workflow.activity.loadMore")}
+						</Button>
+					) : null}
+					{chronological.map((call) => (
+						<CommandRow call={call} key={call.id} state={commandState(call, serverList, active)} />
+					))}
+				</PanelSection>
+			)}
+		</div>
+	);
+}
