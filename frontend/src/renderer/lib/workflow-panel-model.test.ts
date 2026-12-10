@@ -256,7 +256,7 @@ describe("buildHistoryEvents", () => {
 			commits: [{ sha: "a1f3c9e5d0", headline: "Add refresh", committedAt: "2026-12-09T12:20:00Z" }],
 			servers: [server({ id: 7, startedAt: "2026-12-09T12:12:00Z", stoppedAt: "2026-12-09T12:18:00Z" })],
 		});
-		expect(list.map((e) => e.id)).toEqual(["plan:1", "segment:1", "segment:2", "tool:1", "tool:2", "server:7:on", "server:7:off", "commit:a1f3c9e5d0", "review:r1"]);
+		expect(list.map((e) => e.id)).toEqual(["plan:1", "tool:1", "tool:2", "server:7:on", "server:7:off", "commit:a1f3c9e5d0", "review:r1"]);
 		expect(new Set(list.map((e) => e.id)).size).toBe(list.length);
 		expect(list.find((e) => e.id === "tool:2")?.detail).toEqual({ key: "workflow.activity.cmd.failed", values: { code: 1 } });
 		expect(list.find((e) => e.id === "review:r1")?.title).toEqual({ key: "workflow.history.review.changes", values: { agent: "Codex", round: 1 } });
@@ -267,13 +267,17 @@ describe("buildHistoryEvents", () => {
 		const stopped = buildHistoryEvents({ ...base, segments: [segment(1, "working", "2026-12-09T12:00:00Z"), segment(2, "stopped", "2026-12-09T12:30:00Z")] }).find((e) => e.id === "segment:2");
 		expect(stopped?.title).toEqual({ key: "workflow.state.terminated" });
 		expect(stopped?.detail).toEqual({ key: "workflow.history.stoppedNote" });
-		expect(stopped?.tone).toBe("idle");
+		expect(stopped?.type).toBe("state");
 	});
 
-	it("keeps only this node's worker segments and names an unknown state by its own word", () => {
+	it("shows no row for the states the PR, CI and review rows already tell, and a merged PR as an integration", () => {
+		const list = buildHistoryEvents({ ...base, events: [event({ id: "pr:56", type: "pr_state", prState: "merged", prNumber: 56 })], segments: [segment(1, "working", "2026-12-09T12:00:00Z"), segment(2, "in_review", "2026-12-09T12:10:00Z")] });
+		expect(list.map((e) => `${e.id}:${e.type}`)).toEqual(["plan:1:plan", "pr:56:integration"]);
+	});
+
+	it("keeps only this node's worker segments", () => {
 		const list = buildHistoryEvents({ ...base, segments: [segment(1, "working", "2026-12-09T12:00:00Z", "node-41"), segment(2, "mystery", "2026-12-09T12:01:00Z")] });
-		expect(list.map((e) => e.id)).toEqual(["plan:2", "segment:2"]);
-		expect(list[1]?.title).toEqual({ text: "mystery" });
+		expect(list.map((e) => e.id)).toEqual(["plan:2"]);
 		expect(segmentLabelKey("mystery")).toBeNull();
 	});
 
@@ -290,7 +294,7 @@ describe("buildHistoryEvents", () => {
 		});
 		expect(list.map((e) => e.id).sort()).toEqual(["file:1", "file:2", "pr:58:ci2", "prompt:3"]);
 		expect(list.find((e) => e.id === "prompt:3")).toMatchObject({ title: { key: "workflow.history.prompt.correction" }, detail: { key: "workflow.instructions.origin.reviewer" } });
-		expect(list.find((e) => e.id === "pr:58:ci2")?.tone).toBe("failure");
+		expect(list.find((e) => e.id === "pr:58:ci2")?.failed).toBe(true);
 	});
 
 	it("ignores a commit without a date and an event without a valid time", () => {

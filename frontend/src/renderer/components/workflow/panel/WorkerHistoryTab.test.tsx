@@ -35,7 +35,7 @@ function show(n: number) {
 	);
 }
 
-const titles = () => screen.getAllByTestId("history-event").map((row) => row.querySelector("p")?.textContent ?? "");
+const titles = () => screen.getAllByTestId("history-event").map((row) => row.querySelector("p")?.textContent?.replace(/^\$ /, "") ?? "");
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -65,7 +65,7 @@ describe("WorkerHistoryTab", () => {
 		await screen.findAllByTestId("history-event");
 		const rows = screen.getAllByTestId("history-event");
 		const types = new Set(rows.map((row) => row.getAttribute("data-event-type")));
-		for (const type of ["plan", "state", "prompt", "skill", "mcp", "command", "edit", "read", "commit", "review", "ci", "pr"]) expect(types.has(type), type).toBe(true);
+		for (const type of ["plan", "prompt", "skill", "mcp", "command", "edit", "read", "commit", "review", "ci", "integration"]) expect(types.has(type), type).toBe(true);
 		expect(titles()).toContain("Reviewer · Codex approved (round 1)");
 		expect(titles()).toContain("PR #56 was merged");
 		expect(titles()).toContain("Añadir los endpoints de inicio y vuelta de OAuth");
@@ -91,13 +91,13 @@ describe("WorkerHistoryTab", () => {
 		show(43);
 		await screen.findAllByTestId("history-event");
 		expect(screen.getByTestId("history-partial")).toHaveTextContent("File reads and edits only show up from when Delegient started recording them");
-		expect(screen.getByText(/Events: \d+/)).toBeInTheDocument();
+		expect(screen.getByText(/· \d+ events/)).toBeInTheDocument();
 	});
 
 	it("shows only the plan entry of a worker that never started, asking for no session data (#44)", async () => {
 		show(44);
 		await screen.findAllByTestId("history-event");
-		expect(titles()).toEqual(["It entered the orchestrator's plan", "Waiting"]);
+		expect(titles()).toEqual(["It entered the orchestrator's plan"]);
 		expect(events).not.toHaveBeenCalled();
 		expect(servers).not.toHaveBeenCalled();
 	});

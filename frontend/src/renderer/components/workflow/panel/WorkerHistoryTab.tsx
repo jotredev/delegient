@@ -1,13 +1,12 @@
 import { agentLabel } from "@aoagents/product-ui";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorkerEvents, useWorkerPrs, useWorkerSegments, useWorkerServers } from "../../../hooks/useWorkflowPanelData";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { formatClockTime } from "../../../lib/format-clock";
-import { buildHistoryEvents, type HistoryEvent, type HistoryText } from "../../../lib/workflow-panel-model";
+import { buildHistoryEvents, type HistoryEvent, type HistoryText, type HistoryType } from "../../../lib/workflow-panel-model";
 import { SESSION_EVENTS_LIMIT } from "../../../lib/workflow-panel-queries";
-import { toneClass } from "../../../lib/workflow-presentation";
 import { cn } from "../../../lib/utils";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelSection } from "./PanelSection";
@@ -16,31 +15,58 @@ type PlanNode = WorkflowPlan["nodes"][number];
 
 /** Past this many events the list renders only the rows on screen. */
 const VIRTUALIZE_ABOVE = 200;
-const ESTIMATED_ROW = 62;
+const ESTIMATED_ROW = 70;
 
 function useText() {
 	const { t } = useTranslation();
 	return (text: HistoryText) => ("key" in text ? t(text.key, text.values) : text.text);
 }
 
-/** One moment: time, a toned dot and the type in words, then what happened (and a detail). */
+/** The colour of each kind of moment, as the mockup sets it (a failure turns coral). */
+const TYPE_COLOR: Record<HistoryType, string> = {
+	plan: "var(--color-muted-foreground)",
+	prompt: "var(--color-foreground)",
+	command: "var(--sb-blue)",
+	skill: "var(--sb-green)",
+	mcp: "var(--sb-purple)",
+	server: "var(--sb-amber)",
+	commit: "var(--color-foreground)",
+	pr: "var(--sb-blue)",
+	integration: "var(--sb-purple)",
+	ci: "var(--sb-green)",
+	review: "var(--sb-coral)",
+	state: "var(--color-muted-foreground)",
+	read: "var(--color-muted-foreground)",
+	edit: "var(--sb-blue)",
+};
+
+/** One moment on the rail: a ringed dot, the kind in words and the time on one line, then what happened and a detail. */
 function HistoryRow({ event }: { event: HistoryEvent }) {
 	const { t } = useTranslation();
 	const text = useText();
+	const color = event.failed ? "var(--sb-coral)" : TYPE_COLOR[event.type];
 	return (
-		<li className={cn("grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-3 py-2", toneClass(event.tone))} data-event-type={event.type} data-testid="history-event">
-			<time className="pt-px text-xs tabular-nums text-muted-foreground" dateTime={event.at}>{formatClockTime(event.at)}</time>
-			<div className="min-w-0 text-control">
-				<span className="flex items-center gap-1.5 text-xs font-medium text-(--wf-tone)">
-					<span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />
-					{t(`workflow.history.type.${event.type}`)}
-				</span>
-				<p className={cn("[overflow-wrap:anywhere]", event.mono && "font-mono text-xs")}>{text(event.title)}</p>
-				{event.detail ? <p className={cn("text-xs text-muted-foreground [overflow-wrap:anywhere]", event.monoDetail && "font-mono")}>{text(event.detail)}</p> : null}
+		<li className="relative pb-3.5" data-event-type={event.type} data-testid="history-event" style={{ "--wf-event": color } as CSSProperties}>
+			<span aria-hidden="true" className="absolute -left-[18px] top-[5px] size-2.5 rounded-full border-2 border-(--wf-event) bg-(--sb-card)" />
+			<div className="flex items-center gap-2">
+				<span className="text-[11.5px] font-medium text-(--wf-event)">{t(`workflow.history.type.${event.type}`)}</span>
+				<time className="ml-auto text-xs tabular-nums text-muted-foreground" dateTime={event.at}>{formatClockTime(event.at)}</time>
 			</div>
+			<p className="mt-0.5 text-sm [overflow-wrap:anywhere]">
+				{event.type === "command" ? (
+					<span className="inline-block rounded-md bg-(--sb-lane) px-[7px] py-0.5 font-mono text-xs"><span aria-hidden="true" className="select-none text-(--sb-green)">$ </span>{text(event.title)}</span>
+				) : event.mono ? (
+					<span className="font-mono text-xs">{text(event.title)}</span>
+				) : (
+					text(event.title)
+				)}
+			</p>
+			{event.detail ? <p className={cn("mt-0.5 text-control text-muted-foreground [overflow-wrap:anywhere]", event.monoDetail && "font-mono")}>{text(event.detail)}</p> : null}
 		</li>
 	);
 }
+
+const RAIL = "relative pl-[18px] before:absolute before:bottom-1.5 before:left-1 before:top-1.5 before:w-[1.5px] before:bg-(--sb-chip) before:content-['']";
 
 /** The long timeline: only the rows near the viewport are in the DOM. The panel's own pane is the scroller. */
 function VirtualEvents({ events }: { events: readonly HistoryEvent[] }) {
@@ -62,10 +88,10 @@ function VirtualEvents({ events }: { events: readonly HistoryEvent[] }) {
 		scrollMargin: margin,
 	});
 	return (
-		<ol className="relative" data-testid="history-virtual" ref={listRef} style={{ height: virtualizer.getTotalSize() }}>
+		<ol className={RAIL} data-testid="history-virtual" ref={listRef} style={{ height: virtualizer.getTotalSize() }}>
 			{virtualizer.getVirtualItems().map((item) => (
 				<div
-					className="absolute left-0 top-0 w-full"
+					className="absolute left-[18px] right-0 top-0"
 					data-index={item.index}
 					key={item.key}
 					ref={virtualizer.measureElement}
@@ -113,13 +139,13 @@ export function WorkerHistoryTab({ plan, node }: { plan: WorkflowPlan; node: Pla
 	const truncated = (events.data?.events.length ?? 0) >= SESSION_EVENTS_LIMIT;
 	return (
 		<div data-testid="worker-history">
-			<PanelSection title={`${title} · ${t("workflow.history.count", { count: list.length })}`}>
+			<PanelSection title={<>{title} <span className="font-normal">· {t("workflow.history.count", { count: list.length })}</span></>}>
 				{list.length === 0 ? (
 					<PanelEmpty>{t("workflow.panel.noData")}</PanelEmpty>
 				) : list.length > VIRTUALIZE_ABOVE ? (
 					<VirtualEvents events={list} />
 				) : (
-					<ol className="flex flex-col divide-y divide-(--sb-chip)">
+					<ol className={cn(RAIL, "[&>li:last-child]:pb-0")}>
 						{list.map((event) => (
 							<HistoryRow event={event} key={event.id} />
 						))}

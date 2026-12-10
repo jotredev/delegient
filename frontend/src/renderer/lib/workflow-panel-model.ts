@@ -2,7 +2,6 @@ import type { components } from "../../api/schema";
 import type { WorkspaceFileSummary, WorkspaceFilesResponse, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
 import type { MessageKey } from "../i18n/messages";
 import type { DiffRow } from "./diff-parser";
-import type { NodeTone } from "./workflow-presentation";
 import type { WorkflowNode, WorkflowPlan } from "./workflow-graph";
 
 export type PlanNode = WorkflowNode;
@@ -343,9 +342,9 @@ export function runningCommand(calls: readonly ToolCall[], servers: readonly Ses
 
 // ---- Historial --------------------------------------------------------------------------
 
-export type HistoryType = "plan" | "prompt" | "command" | "skill" | "mcp" | "server" | "commit" | "pr" | "ci" | "review" | "state" | "read" | "edit";
+export type HistoryType = "plan" | "prompt" | "command" | "skill" | "mcp" | "server" | "commit" | "pr" | "integration" | "ci" | "review" | "state" | "read" | "edit";
 export type HistoryText = { key: MessageKey; values?: Record<string, string | number> } | { text: string };
-export type HistoryEvent = { id: string; at: string; type: HistoryType; tone: NodeTone; title: HistoryText; detail?: HistoryText; mono?: boolean; monoDetail?: boolean };
+export type HistoryEvent = { id: string; at: string; type: HistoryType; failed?: boolean; title: HistoryText; detail?: HistoryText; mono?: boolean; monoDetail?: boolean };
 
 export type HistorySources = {
 	events: readonly SessionEvent[];
@@ -375,48 +374,37 @@ export function segmentLabelKey(state: string): MessageKey | null {
 	return stateLabelKeys[state] ?? null;
 }
 
-const segmentTones: Record<string, NodeTone> = {
-	working: "working",
-	fixing: "validating",
-	waiting_ci: "validating",
-	in_review: "in-review",
-	waiting_human: "needs-you",
-	ready_to_integrate: "ready",
-	integrated: "merged",
-};
-
 function fromEvent(event: SessionEvent, reviewer: string): HistoryEvent | null {
 	const base = { id: event.id, at: event.at };
 	switch (event.type) {
 		case "command":
-			return { ...base, type: "command", tone: event.failed ? "failure" : "working", title: { text: event.command ?? event.name ?? "" }, mono: true, ...(event.failed ? { detail: event.exitCode != null ? { key: "workflow.activity.cmd.failed" as MessageKey, values: { code: event.exitCode } } : { key: "workflow.activity.cmd.failedNoCode" as MessageKey } } : {}) };
+			return { ...base, type: "command", ...(event.failed ? { failed: true } : {}), title: { text: event.command ?? event.name ?? "" }, mono: true, ...(event.failed ? { detail: event.exitCode != null ? { key: "workflow.activity.cmd.failed" as MessageKey, values: { code: event.exitCode } } : { key: "workflow.activity.cmd.failedNoCode" as MessageKey } } : {}) };
 		case "skill":
-			return { ...base, type: "skill", tone: "ready", title: { text: event.name ?? "" }, mono: true };
+			return { ...base, type: "skill", title: { text: event.name ?? "" }, mono: true };
 		case "mcp":
-			return { ...base, type: "mcp", tone: "in-review", title: { text: event.mcpServer || (event.name ?? "") }, mono: true, ...(event.mcpServer && event.name ? { detail: { text: event.name }, monoDetail: true } : {}) };
+			return { ...base, type: "mcp", title: { text: event.mcpServer || (event.name ?? "") }, mono: true, ...(event.mcpServer && event.name ? { detail: { text: event.name }, monoDetail: true } : {}) };
 		case "file_read":
-			return { ...base, type: "read", tone: "idle", title: { text: event.path ?? "" }, mono: true };
+			return { ...base, type: "read", title: { text: event.path ?? "" }, mono: true };
 		case "file_edit":
-			return { ...base, type: "edit", tone: event.failed ? "failure" : "working", title: { text: event.path ?? "" }, mono: true };
+			return { ...base, type: "edit", ...(event.failed ? { failed: true } : {}), title: { text: event.path ?? "" }, mono: true };
 		case "prompt": {
 			const origin = event.origin ? originKey(event.origin) : null;
 			const key: MessageKey = event.role === "system" ? "workflow.history.prompt.system" : event.role === "correction" ? "workflow.history.prompt.correction" : "workflow.history.prompt.task";
-			return { ...base, type: "prompt", tone: "working", title: { key }, ...(origin ? { detail: { key: origin } } : {}) };
+			return { ...base, type: "prompt", title: { key }, ...(origin ? { detail: { key: origin } } : {}) };
 		}
 		case "review": {
 			const key: MessageKey = event.verdict === "approved" ? "workflow.history.review.approved" : event.verdict === "changes_requested" ? "workflow.history.review.changes" : "workflow.history.review.other";
-			const tone: NodeTone = event.verdict === "approved" ? "ready" : event.verdict === "changes_requested" ? "failure" : "in-review";
-			return { ...base, type: "review", tone, title: { key, values: { agent: reviewer, round: event.round ?? 0 } } };
+			return { ...base, type: "review", title: { key, values: { agent: reviewer, round: event.round ?? 0 } } };
 		}
 		case "pr_state": {
 			const state = event.prState || "open";
 			const key: MessageKey = state === "merged" ? "workflow.history.pr.merged" : state === "closed" ? "workflow.history.pr.closed" : state === "draft" ? "workflow.history.pr.draft" : "workflow.history.pr.open";
-			return { ...base, type: "pr", tone: state === "merged" ? "merged" : state === "closed" ? "idle" : "working", title: { key, values: { number: event.prNumber ?? 0 } } };
+			return { ...base, type: state === "merged" ? "integration" : "pr", title: { key, values: { number: event.prNumber ?? 0 } } };
 		}
 		case "pr_ci": {
 			if (event.ci !== "passing" && event.ci !== "failing" && event.ci !== "pending") return null;
 			const key: MessageKey = event.ci === "passing" ? "workflow.history.ci.passing" : event.ci === "failing" ? "workflow.history.ci.failing" : "workflow.history.ci.pending";
-			return { ...base, type: "ci", tone: event.ci === "passing" ? "ready" : event.ci === "failing" ? "failure" : "validating", title: { key, values: { number: event.prNumber ?? 0 } } };
+			return { ...base, type: "ci", ...(event.ci === "failing" ? { failed: true } : {}), title: { key, values: { number: event.prNumber ?? 0 } } };
 		}
 		default:
 			return null;
@@ -426,7 +414,7 @@ function fromEvent(event: SessionEvent, reviewer: string): HistoryEvent | null {
 /**
  * Every source of the worker's story as one list, oldest first: the daemon's merged timeline
  * (commands, skills, MCP calls, file reads and edits, prompts, review rounds, PR and CI changes),
- * the node's time segments (a stopped one reads as «Detenido»), the PR's commits and the servers it
+ * the node's stopped time («Detenido»), the PR's commits and the servers it
  * switched on and off. Ids dedupe, so refetching a source never repeats an event.
  */
 export function buildHistoryEvents(sources: HistorySources): HistoryEvent[] {
@@ -437,22 +425,14 @@ export function buildHistoryEvents(sources: HistorySources): HistoryEvent[] {
 	for (const event of sources.events) add(fromEvent(event, sources.reviewer));
 	const segments = sources.segments.filter((segment) => segment.nodeId === sources.nodeId && segment.subjectKind === "worker").sort((a, b) => Date.parse(a.startedAt) - Date.parse(b.startedAt));
 	segments.forEach((segment, index) => {
-		const key = segmentLabelKey(segment.state);
-		const title: HistoryText = key ? { key } : { text: segment.state };
-		if (index === 0) add({ id: `plan:${segment.id}`, at: segment.startedAt, type: "plan", tone: "idle", title: { key: "workflow.history.planned" } });
-		add({
-			id: `segment:${segment.id}`,
-			at: segment.startedAt,
-			type: "state",
-			tone: segmentTones[segment.state] ?? "idle",
-			title,
-			...(segment.state === "stopped" ? { detail: { key: "workflow.history.stoppedNote" as MessageKey } } : {}),
-		});
+		if (index === 0) add({ id: `plan:${segment.id}`, at: segment.startedAt, type: "plan", title: { key: "workflow.history.planned" } });
+		// The other states repeat what the PR, CI and review rows already say; only stopped time is its own moment.
+		if (segment.state === "stopped") add({ id: `segment:${segment.id}`, at: segment.startedAt, type: "state", title: { key: "workflow.state.terminated" }, detail: { key: "workflow.history.stoppedNote" } });
 	});
-	for (const commit of sources.commits) add(commit.committedAt ? { id: `commit:${commit.sha}`, at: commit.committedAt, type: "commit", tone: "working", title: { text: commit.headline }, detail: { text: commit.sha.slice(0, 7) }, monoDetail: true } : null);
+	for (const commit of sources.commits) add(commit.committedAt ? { id: `commit:${commit.sha}`, at: commit.committedAt, type: "commit", title: { text: commit.headline }, detail: { text: commit.sha.slice(0, 7) }, monoDetail: true } : null);
 	for (const server of sources.servers) {
-		add({ id: `server:${server.id}:on`, at: server.startedAt, type: "server", tone: "validating", title: { key: "workflow.history.server.on" }, detail: { text: server.command }, monoDetail: true });
-		if (server.stoppedAt) add({ id: `server:${server.id}:off`, at: server.stoppedAt, type: "server", tone: "idle", title: { key: "workflow.history.server.off" }, detail: { text: server.command }, monoDetail: true });
+		add({ id: `server:${server.id}:on`, at: server.startedAt, type: "server", title: { key: "workflow.history.server.on" }, detail: { text: server.command }, monoDetail: true });
+		if (server.stoppedAt) add({ id: `server:${server.id}:off`, at: server.stoppedAt, type: "server", title: { key: "workflow.history.server.off" }, detail: { text: server.command }, monoDetail: true });
 	}
 	return [...out.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id));
 }
