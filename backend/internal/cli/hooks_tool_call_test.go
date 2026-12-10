@@ -111,13 +111,14 @@ func TestHookDoesNotMeasureOtherToolResponses(t *testing.T) {
 	}
 }
 
-func TestHookRecordsNoToolCallForAHarnessWithoutAnAdapter(t *testing.T) {
+func TestCodexHookReportsNoToolCallBecauseTheRolloutIsItsSource(t *testing.T) {
 	t.Setenv("DELEGIENT_SESSION_ID", "qa-1")
 	t.Setenv("DELEGIENT_RUNTIME_LAUNCH_ID", "launch-1")
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
-	// A Codex spawn hook is reported (it drives subagent tracking) yet records no tool call.
+	// A Codex spawn hook is reported (it drives subagent tracking) yet records no
+	// tool call: the Codex adapter reads rollouts, so a hook never duplicates them.
 	payload := `{"session_id":"native-root","tool_name":"spawn_agent","tool_use_id":"call-1","tool_response":"{\"task_name\":\"/root/worker\"}"}`
 	if _, _, err := executeCLI(t, Deps{In: strings.NewReader(payload), ProcessAlive: func(int) bool { return true }}, "hooks", "codex", "post-tool-use"); err != nil {
 		t.Fatal(err)
