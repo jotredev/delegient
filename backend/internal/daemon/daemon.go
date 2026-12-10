@@ -1155,7 +1155,9 @@ func Run(buildVersion string) (retErr error) {
 		if usagePricing != nil {
 			usageCollector.OnRouteResolved(usagePricing.RepairLegacyAttribution)
 		}
-		ingestorConfig := usagepipeline.IngestorConfig{}
+		// The usage ingestor also reads the tool calls a Codex rollout reports,
+		// so Codex workers record them without a hook process per call.
+		ingestorConfig := usagepipeline.IngestorConfig{ToolCalls: store}
 		if usagePricing != nil {
 			ingestorConfig.Pricing = usagePricing.Manager()
 			ingestorConfig.OnPricingError = func(err error) {
@@ -2107,6 +2109,7 @@ func usagePipelineWatchRoots(roots usagesvc.SourceRoots) []string {
 		roots.PrimeAgentSessions,
 		roots.GooseSessions,
 		roots.OpenCodeData,
+		roots.OpenCodeV2Data,
 		roots.KiloData,
 		roots.GrokSessions,
 		roots.DeepSeekSessions,

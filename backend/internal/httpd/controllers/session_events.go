@@ -139,7 +139,12 @@ func (c *SessionActivityController) events(w http.ResponseWriter, r *http.Reques
 	for _, call := range calls {
 		events = append(events, toolCallEvent(call))
 	}
-	files, err := c.Events.ListFileToolCalls(ctx, id, before, limit)
+	var files []domain.ToolCall
+	if mode == domain.SessionModeChat {
+		files, err = c.Log.ListChatFileToolCalls(ctx, id, before, limit)
+	} else {
+		files, err = c.Events.ListFileToolCalls(ctx, id, before, limit)
+	}
 	if err != nil {
 		envelope.WriteError(w, r, err)
 		return
@@ -203,7 +208,7 @@ func toolCallEvent(c domain.ToolCall) SessionEventResponse {
 
 func fileCallEvent(c domain.ToolCall) SessionEventResponse {
 	typ := "file_edit"
-	if c.Name == "Read" {
+	if c.Name == "Read" || c.Kind == domain.ToolCallRead {
 		typ = "file_read"
 	}
 	return SessionEventResponse{
@@ -256,7 +261,7 @@ func currentFile(calls []domain.ToolCall, now time.Time) *CurrentFileResponse {
 		return nil
 	}
 	c := calls[0]
-	if c.Name == "Read" || c.EndedAt != nil || c.FilePath == "" || now.Sub(c.StartedAt) > currentFileWindow {
+	if c.Name == "Read" || c.Kind == domain.ToolCallRead || c.EndedAt != nil || c.FilePath == "" || now.Sub(c.StartedAt) > currentFileWindow {
 		return nil
 	}
 	return &CurrentFileResponse{Path: c.FilePath, Action: "edit", Since: c.StartedAt}

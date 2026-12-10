@@ -1,17 +1,16 @@
 package cli
 
 import (
-	"encoding/json"
-	"fmt"
-	"strings"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/toolevents"
 )
 
-// toolCallHookFacts mirrors the daemon's SessionToolCallFacts: what a tool-use
-// hook reports about a command, skill or MCP call. Only a shell command's text
-// and a head+tail excerpt of its response are carried; no other tool's input or
-// output ever leaves the hook.
+// toolCallHookFacts mirrors the daemon's SessionToolCallFacts: one domain.ToolEvent
+// as a tool-use hook reports it. Only a shell command's text and a head+tail
+// excerpt of its response are carried; no other tool's input or output ever
+// leaves the hook (the adapter that built the event enforces it).
 type toolCallHookFacts struct {
 	Kind          string `json:"kind"`
 	Name          string `json:"name"`
@@ -22,161 +21,45 @@ type toolCallHookFacts struct {
 	OutputExcerpt string `json:"outputExcerpt,omitempty"`
 	ExitCode      *int   `json:"exitCode,omitempty"`
 	Failed        bool   `json:"failed,omitempty"`
-	// ResponseBytes is the size of an MCP response's text; the text never leaves.
+	// ResponseBytes is the size of a tool response's text; the text never leaves.
 	ResponseBytes *int64 `json:"responseBytes,omitempty"`
 	Subagent      bool   `json:"subagent,omitempty"`
+	// The fields below carry the rest of the tool-event contract.
+	ToolUseID  string     `json:"toolUseId,omitempty"`
+	Harness    string     `json:"harness,omitempty"`
+	Source     string     `json:"source,omitempty"`
+	ToolName   string     `json:"toolName,omitempty"`
+	MCPTool    string     `json:"mcpTool,omitempty"`
+	Status     string     `json:"status,omitempty"`
+	StartedAt  *time.Time `json:"startedAt,omitempty"`
+	EndedAt    *time.Time `json:"endedAt,omitempty"`
+	TimeOrigin string     `json:"timeOrigin,omitempty"`
 }
 
-// hookToolCallFacts builds the tool-call facts of a Claude Code tool-use hook,
-// or nil when the event or tool is not one that is recorded.
-func hookToolCallFacts(event string, payload []byte) *toolCallHookFacts {
-	switch event {
-	case "pre-tool-use", "post-tool-use", "post-tool-use-failure":
-	default:
+// toolEventRegistry holds the harness adapters hooks use to record tool calls.
+var toolEventRegistry = toolevents.Default()
+
+// hookToolCallFacts turns a tool-use hook into the tool-call facts to report,
+// through the harness's tool-event adapter. A harness with no registered,
+// verified adapter records nothing.
+func hookToolCallFacts(harness domain.AgentHarness, event string, payload []byte) []toolCallHookFacts {
+	events := toolEventRegistry.Extract(harness, domain.ToolEventInput{Source: domain.ToolSourceHook, Event: event, Payload: payload})
+	if len(events) == 0 {
 		return nil
 	}
-	var p struct {
-		ToolName     string          `json:"tool_name"`
-		ToolInput    json.RawMessage `json:"tool_input"`
-		ToolResponse json.RawMessage `json:"tool_response"`
-		Error        string          `json:"error"`
-		Cwd          string          `json:"cwd"`
-		AgentID      string          `json:"agent_id"`
+	out := make([]toolCallHookFacts, 0, len(events))
+	for _, e := range events {
+		out = append(out, toolCallFactsOf(e))
 	}
-	if json.Unmarshal(normalizeHookPayload(payload), &p) != nil || p.ToolName == "" {
-		return nil
-	}
-	kind, server, name := domain.ClassifyTool(p.ToolName, p.ToolInput)
-	if kind == "" {
-		// A file tool records its name and path only, never its content.
-		if _, path, ok := domain.ClassifyFileTool(p.ToolName, p.ToolInput); ok {
-			return &toolCallHookFacts{
-				Kind: domain.ToolCallTool, Name: p.ToolName, FilePath: domain.RelativeToolPath(path, p.Cwd),
-				Failed: event == "post-tool-use-failure",
-			}
-		}
-		return nil
-	}
-	facts := &toolCallHookFacts{Kind: kind, Name: name, MCPServer: server}
-	if kind == domain.ToolCallMCP {
-		facts.Subagent = strings.TrimSpace(p.AgentID) != ""
-		if event == "post-tool-use" {
-			facts.ResponseBytes = mcpResponseBytes(p.ToolResponse)
-		}
-	}
-	if kind != domain.ToolCallCommand {
-		facts.Failed = event == "post-tool-use-failure"
-		return facts
-	}
-	var input struct {
-		Command     json.RawMessage `json:"command"`
-		Description string          `json:"description"`
-	}
-	_ = json.Unmarshal(p.ToolInput, &input)
-	facts.Command = domain.CapToolCallCommand(commandText(input.Command))
-	facts.Summary = truncateRunes(strings.TrimSpace(input.Description), 512)
-	switch event {
-	case "post-tool-use":
-		out, code := bashResponse(p.ToolResponse)
-		facts.OutputExcerpt = domain.ExcerptHeadTail(out, domain.MaxToolCallOutputBytes)
-		facts.ExitCode = code
-		facts.Failed = code != nil && *code != 0
-	case "post-tool-use-failure":
-		facts.Failed = true
-		facts.OutputExcerpt = domain.ExcerptHeadTail(strings.TrimSpace(p.Error), domain.MaxToolCallOutputBytes)
-	}
-	return facts
+	return out
 }
 
-// commandText renders a command given as a string or an argv array.
-func commandText(raw json.RawMessage) string {
-	var text string
-	if json.Unmarshal(raw, &text) == nil {
-		return text
+func toolCallFactsOf(e domain.ToolEvent) toolCallHookFacts {
+	return toolCallHookFacts{
+		Kind: e.Kind, Name: e.DisplayName(), MCPServer: e.MCPServer, Summary: e.Summary, Command: e.Command,
+		FilePath: e.FilePath(), OutputExcerpt: e.OutputExcerpt, ExitCode: e.ExitCode, Failed: e.Failed(),
+		ResponseBytes: e.ResponseBytes, Subagent: e.Subagent,
+		ToolUseID: e.ID, Harness: string(e.Harness), Source: string(e.Source), ToolName: e.ToolName, MCPTool: e.MCPTool,
+		Status: string(e.Status), StartedAt: e.StartedAt, EndedAt: e.EndedAt, TimeOrigin: string(e.TimeOrigin),
 	}
-	var argv []string
-	if json.Unmarshal(raw, &argv) == nil {
-		return strings.Join(argv, " ")
-	}
-	return ""
-}
-
-// bashResponse reads a Bash tool response: a plain string, or an object with
-// stdout and stderr and, when the agent reports one, an exit code.
-func bashResponse(raw json.RawMessage) (string, *int) {
-	if len(raw) == 0 {
-		return "", nil
-	}
-	var text string
-	if json.Unmarshal(raw, &text) == nil {
-		return text, nil
-	}
-	var obj map[string]json.RawMessage
-	if json.Unmarshal(raw, &obj) != nil {
-		return "", nil
-	}
-	str := func(key string) string {
-		var s string
-		_ = json.Unmarshal(obj[key], &s)
-		return s
-	}
-	out := str("stdout")
-	if errText := str("stderr"); errText != "" {
-		if out != "" {
-			out += "\n"
-		}
-		out += errText
-	}
-	var code *int
-	for _, key := range []string{"exit_code", "exitCode", "return_code", "returnCode"} {
-		var n int
-		if raw, ok := obj[key]; ok && json.Unmarshal(raw, &n) == nil {
-			code = &n
-			break
-		}
-	}
-	return out, code
-}
-
-func truncateRunes(s string, limit int) string {
-	if len([]rune(s)) <= limit {
-		return s
-	}
-	return fmt.Sprintf("%s…", string([]rune(s)[:limit]))
-}
-
-// mcpResponseBytes measures an MCP tool response: the text of its content
-// blocks, or the response itself when it is a plain string. Only the length
-// leaves; nil when the agent sent no response. Images and other non-text blocks
-// are not counted, since their bytes are not what the model reads.
-func mcpResponseBytes(raw json.RawMessage) *int64 {
-	if len(raw) == 0 || string(raw) == "null" {
-		return nil
-	}
-	var text string
-	if json.Unmarshal(raw, &text) == nil {
-		n := int64(len(text))
-		return &n
-	}
-	type block struct {
-		Type string `json:"type"`
-		Text string `json:"text"`
-	}
-	var blocks []block
-	var obj struct {
-		Content []block `json:"content"`
-	}
-	switch {
-	case json.Unmarshal(raw, &blocks) == nil:
-	case json.Unmarshal(raw, &obj) == nil && obj.Content != nil:
-		blocks = obj.Content
-	default:
-		n := int64(len(raw))
-		return &n
-	}
-	var n int64
-	for _, b := range blocks {
-		n += int64(len(b.Text))
-	}
-	return &n
 }

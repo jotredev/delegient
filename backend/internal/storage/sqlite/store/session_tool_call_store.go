@@ -10,6 +10,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/gen"
+	"github.com/aoagents/agent-orchestrator/backend/internal/toolevents"
 )
 
 // UpsertToolCall records one tool call. A PreToolUse hook opens the row; the
@@ -40,6 +41,8 @@ func (s *Store) UpsertToolCall(ctx context.Context, c domain.ToolCall) error {
 		Summary: c.Summary, Command: c.Command, OutputExcerpt: c.OutputExcerpt, ExitCode: exit, Failed: failed,
 		StartedAt: started.UTC(), EndedAt: wfNullTime(c.EndedAt), FilePath: c.FilePath,
 		ResponseBytes: nullInt(c.ResponseBytes), InSubagent: boolInt(c.InSubagent),
+		Harness: nullString(string(c.Harness)), Source: nullString(c.Source), ToolName: nullString(c.ToolName),
+		McpTool: nullString(c.MCPTool), Status: nullString(c.Status), TimeOrigin: nullString(c.TimeOrigin),
 	}); err != nil {
 		return fmt.Errorf("upsert tool call %s/%s: %w", c.SessionID, c.ToolUseID, err)
 	}
@@ -102,60 +105,109 @@ func toolCallFromRow(id int64, sessionID, toolUseID, kind, name, mcpServer, summ
 	return call
 }
 
-// ListChatToolCalls maps a chat-mode session's command and MCP activities onto
-// tool calls, read-only, newest first. Skills are not observable in chat mode.
+// chatToolEvents is the registry whose chat adapters turn a chat session's
+// activities into tool events, the same contract the terminal adapters write.
+var chatToolEvents = toolevents.Default()
+
+const (
+	// chatActivityScanMin is how many activities a chat query reads at first;
+	// most are not the kind the caller asked for (reads outnumber MCP calls), so
+	// the scan widens until the page is full or the activities run out.
+	chatActivityScanMin = 200
+	chatActivityScanMax = 20000
+)
+
+// ListChatToolCalls returns a chat-mode session's command, MCP and skill calls,
+// read-only, newest first. Each stored activity goes through the harness's chat
+// adapter, so a call has the kind the protocol gave it: an ACP read, search or
+// fetch is no longer an MCP call. kind "" lists commands, skills and MCP calls
+// like ListToolCalls.
 func (s *Store) ListChatToolCalls(ctx context.Context, sessionID domain.SessionID, kind string, before time.Time, limit int) ([]domain.ToolCall, error) {
-	if kind == domain.ToolCallSkill {
+	return s.listChatCalls(ctx, sessionID, false, before, limit, func(c domain.ToolCall) bool {
+		if kind == "" {
+			return c.Kind == domain.ToolCallCommand || c.Kind == domain.ToolCallSkill || c.Kind == domain.ToolCallMCP
+		}
+		return c.Kind == kind
+	})
+}
+
+// ListChatFileToolCalls returns a chat-mode session's file reads and edits,
+// newest first, the chat counterpart of ListFileToolCalls. Only paths leave the
+// activities, never a patch or a file's text.
+func (s *Store) ListChatFileToolCalls(ctx context.Context, sessionID domain.SessionID, before time.Time, limit int) ([]domain.ToolCall, error) {
+	return s.listChatCalls(ctx, sessionID, true, before, limit, func(c domain.ToolCall) bool {
+		return (c.Kind == domain.ToolCallRead || c.Kind == domain.ToolCallEdit) && c.FilePath != ""
+	})
+}
+
+func (s *Store) listChatCalls(ctx context.Context, sessionID domain.SessionID, files bool, before time.Time, limit int, keep func(domain.ToolCall) bool) ([]domain.ToolCall, error) {
+	if limit <= 0 {
 		return []domain.ToolCall{}, nil
 	}
 	useBefore := int64(0)
 	if !before.IsZero() {
 		useBefore = 1
 	}
-	id := sessionID
-	rows, err := s.qr.ListChatToolCallActivities(ctx, gen.ListChatToolCallActivitiesParams{
-		SessionID: &id, UseBefore: useBefore, Before: before.UTC(), RowLimit: int64(limit),
-	})
-	if err != nil {
-		return nil, fmt.Errorf("list chat tool calls for %s: %w", sessionID, err)
+	includeFiles := int64(0)
+	if files {
+		includeFiles = 1
 	}
-	out := make([]domain.ToolCall, 0, len(rows))
-	for _, r := range rows {
-		call := domain.ToolCall{
-			ID: r.ID, SessionID: sessionID, ToolUseID: r.ID, Summary: r.Summary, StartedAt: r.CreatedAt.UTC(),
-			Failed: r.Status == domain.ActivityStatusFailed,
+	out := []domain.ToolCall{}
+	for scan := max(limit*4, chatActivityScanMin); ; scan *= 4 {
+		rows, err := s.qr.ListChatToolCallActivities(ctx, gen.ListChatToolCallActivitiesParams{
+			SessionID: sessionID, IncludeFiles: includeFiles, UseBefore: useBefore, Before: before.UTC(), RowLimit: int64(scan),
+		})
+		if err != nil {
+			return nil, fmt.Errorf("list chat tool calls for %s: %w", sessionID, err)
 		}
-		if r.Status != domain.ActivityStatusRunning {
-			ended := r.UpdatedAt.UTC()
+		out = out[:0]
+		for _, r := range rows {
+			for _, call := range chatToolCallsOfRow(sessionID, r) {
+				if keep(call) {
+					out = append(out, call)
+				}
+			}
+			if len(out) >= limit {
+				return out[:limit], nil
+			}
+		}
+		if len(rows) < scan || scan >= chatActivityScanMax {
+			return out, nil
+		}
+	}
+}
+
+// chatToolCallsOfRow turns one stored activity into its tool calls through the
+// chat adapter of the session's harness. Only what the contract allows reaches
+// the call: names, a command's text and output excerpt, paths, status, times
+// and a response size. The summary the driver wrote is kept for commands and
+// MCP calls, as the API always showed it.
+func chatToolCallsOfRow(sessionID domain.SessionID, r gen.ListChatToolCallActivitiesRow) []domain.ToolCall {
+	events := chatToolEvents.Extract(r.Harness, toolevents.ChatInput(toolevents.ChatActivity{
+		ID: r.ID, Kind: string(r.Kind), Status: string(r.Status), Detail: json.RawMessage(r.DetailJson),
+		CommandOutput: r.CommandOutput, StartedAt: r.CreatedAt, UpdatedAt: r.UpdatedAt,
+	}, r.WorkspacePath))
+	out := make([]domain.ToolCall, 0, len(events))
+	for _, e := range events {
+		call := domain.ToolCall{
+			ID: e.ID, SessionID: sessionID, ToolUseID: e.ID, Kind: e.Kind, Name: e.DisplayName(), MCPServer: e.MCPServer,
+			Command: domain.CapToolCallCommand(e.Command), OutputExcerpt: domain.ExcerptHeadTail(e.OutputExcerpt, domain.MaxToolCallOutputBytes),
+			ExitCode: e.ExitCode, Failed: e.Failed(), ResponseBytes: e.ResponseBytes, InSubagent: e.Subagent,
+			FilePath: e.FilePath(), StartedAt: r.CreatedAt.UTC(),
+			Harness: e.Harness, Source: string(e.Source), ToolName: e.ToolName, MCPTool: e.MCPTool,
+			Status: string(e.Status), TimeOrigin: string(e.TimeOrigin),
+		}
+		if e.StartedAt != nil {
+			call.StartedAt = e.StartedAt.UTC()
+		}
+		if e.EndedAt != nil {
+			ended := e.EndedAt.UTC()
 			call.EndedAt = &ended
 		}
-		var detail struct {
-			Command  string `json:"command"`
-			Output   string `json:"output"`
-			ExitCode *int   `json:"exitCode"`
-			Server   string `json:"server"`
-			ToolName string `json:"toolName"`
+		if e.Kind == domain.ToolCallCommand || e.Kind == domain.ToolCallMCP {
+			call.Summary = r.Summary
 		}
-		if r.DetailJson != "" {
-			_ = json.Unmarshal([]byte(r.DetailJson), &detail)
-		}
-		switch r.Kind {
-		case domain.ActivityKindCommand:
-			call.Kind, call.Name, call.Command, call.ExitCode = domain.ToolCallCommand, "command", detail.Command, detail.ExitCode
-			output := r.CommandOutput
-			if output == "" {
-				output = detail.Output
-			}
-			call.OutputExcerpt = output
-		case domain.ActivityKindMCPTool:
-			call.Kind, call.Name, call.MCPServer = domain.ToolCallMCP, detail.ToolName, detail.Server
-		}
-		if kind != "" && call.Kind != kind {
-			continue
-		}
-		call.Command = domain.CapToolCallCommand(call.Command)
-		call.OutputExcerpt = domain.ExcerptHeadTail(call.OutputExcerpt, domain.MaxToolCallOutputBytes)
 		out = append(out, call)
 	}
-	return out, nil
+	return out
 }

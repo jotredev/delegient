@@ -28,6 +28,7 @@ type SessionActivityLog interface {
 	SessionMode(ctx context.Context, id domain.SessionID) (mode domain.SessionMode, found bool, err error)
 	ListToolCalls(ctx context.Context, id domain.SessionID, kind string, before time.Time, limit int) ([]domain.ToolCall, error)
 	ListChatToolCalls(ctx context.Context, id domain.SessionID, kind string, before time.Time, limit int) ([]domain.ToolCall, error)
+	ListChatFileToolCalls(ctx context.Context, id domain.SessionID, before time.Time, limit int) ([]domain.ToolCall, error)
 	ListServerRuns(ctx context.Context, id domain.SessionID, limit int) ([]domain.ServerRun, error)
 }
 
@@ -52,6 +53,7 @@ func (c *SessionActivityController) Register(r chi.Router) {
 	r.Get("/sessions/{sessionId}/delivered-prompts", c.deliveredPrompts)
 	r.Get("/sessions/{sessionId}/events", c.events)
 	r.Get("/sessions/{sessionId}/mcp-usage", c.mcpUsage)
+	r.Get("/agents/tool-capabilities", c.toolCapabilities)
 }
 
 const (
@@ -164,6 +166,19 @@ func (c *SessionActivityController) servers(w http.ResponseWriter, r *http.Reque
 	envelope.WriteJSON(w, http.StatusOK, ListSessionServersResponse{Servers: out})
 }
 
+// recordToolCalls stores the tool calls a hook reported: the first under the
+// signal's tool use id, each further one under its own.
+func recordToolCalls(ctx context.Context, rec ToolCallRecorder, session domain.SessionID, event, toolUseID string, observedAt time.Time, first *SessionToolCallFacts, more *[]SessionToolCallFacts) {
+	recordToolCall(ctx, rec, session, event, toolUseID, observedAt, first)
+	if more == nil {
+		return
+	}
+	for i := range *more {
+		f := (*more)[i]
+		recordToolCall(ctx, rec, session, event, capActivityMeta(domain.SanitizeControlChars(strings.TrimSpace(f.ToolUseID))), observedAt, &f)
+	}
+}
+
 // recordToolCall stores a tool call a hook reported. Failures are logged, never
 // returned: recording must not fail the activity signal that carried it.
 func recordToolCall(ctx context.Context, rec ToolCallRecorder, session domain.SessionID, event, toolUseID string, observedAt time.Time, f *SessionToolCallFacts) {
@@ -171,8 +186,9 @@ func recordToolCall(ctx context.Context, rec ToolCallRecorder, session domain.Se
 		return
 	}
 	switch f.Kind {
-	case domain.ToolCallCommand, domain.ToolCallSkill, domain.ToolCallMCP:
-	case domain.ToolCallTool:
+	case domain.ToolCallCommand, domain.ToolCallSkill, domain.ToolCallMCP,
+		domain.ToolCallSearch, domain.ToolCallWeb, domain.ToolCallSubagent, domain.ToolCallOther:
+	case domain.ToolCallTool, domain.ToolCallRead, domain.ToolCallEdit:
 		if strings.TrimSpace(f.FilePath) == "" {
 			return
 		}
@@ -192,7 +208,38 @@ func recordToolCall(ctx context.Context, rec ToolCallRecorder, session domain.Se
 	}
 	call := domain.ToolCall{
 		SessionID: session, ToolUseID: toolUseID, Kind: f.Kind, Name: clean(f.Name, 256), MCPServer: clean(f.MCPServer, 256),
-		Summary: clean(f.Summary, 512), Failed: f.Failed, ExitCode: f.ExitCode, StartedAt: at,
+		Summary: clean(f.Summary, 512), Failed: f.Failed, ExitCode: f.ExitCode, StartedAt: at, TimeOrigin: string(domain.ToolTimeReceived),
+		ToolName: clean(f.ToolName, 256), MCPTool: clean(f.MCPTool, 256),
+	}
+	if h := domain.AgentHarness(clean(f.Harness, 64)); h.IsKnown() {
+		call.Harness = h
+	}
+	switch domain.ToolSource(f.Source) {
+	case domain.ToolSourceHook, domain.ToolSourceTranscript, domain.ToolSourceChat:
+		call.Source = f.Source
+	}
+	// The harness's own times win when it gave them; otherwise the receive time.
+	if f.StartedAt != nil && !f.StartedAt.IsZero() {
+		call.StartedAt = f.StartedAt.UTC()
+		call.TimeOrigin = string(domain.ToolTimeHarness)
+	}
+	if f.EndedAt != nil && !f.EndedAt.IsZero() {
+		ended := f.EndedAt.UTC()
+		call.EndedAt = &ended
+		call.TimeOrigin = string(domain.ToolTimeHarness)
+	}
+	switch domain.ToolStatus(f.Status) {
+	case domain.ToolStatusRunning, domain.ToolStatusOK, domain.ToolStatusFailed, domain.ToolStatusUnknown:
+		call.Status = f.Status
+	default:
+		switch {
+		case f.Failed:
+			call.Status = string(domain.ToolStatusFailed)
+		case event == "pre-tool-use":
+			call.Status = string(domain.ToolStatusRunning)
+		default:
+			call.Status = string(domain.ToolStatusOK)
+		}
 	}
 	if f.Kind == domain.ToolCallMCP {
 		// Only the size of an MCP response is kept, never its content.
@@ -201,14 +248,15 @@ func recordToolCall(ctx context.Context, rec ToolCallRecorder, session domain.Se
 		}
 		call.InSubagent = f.Subagent
 	}
-	if f.Kind == domain.ToolCallTool {
+	switch f.Kind {
+	case domain.ToolCallTool, domain.ToolCallRead, domain.ToolCallEdit:
 		call.FilePath = clean(f.FilePath, 4096)
 	}
 	if f.Kind == domain.ToolCallCommand {
 		call.Command = domain.CapToolCallCommand(strings.ToValidUTF8(f.Command, ""))
 		call.OutputExcerpt = domain.ExcerptHeadTail(strings.ToValidUTF8(f.OutputExcerpt, ""), domain.MaxToolCallOutputBytes)
 	}
-	if event != "pre-tool-use" {
+	if call.EndedAt == nil && event != "pre-tool-use" {
 		call.EndedAt = &at
 	}
 	if err := rec.UpsertToolCall(ctx, call); err != nil {

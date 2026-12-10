@@ -1,9 +1,12 @@
 package usage
 
 import (
+	"bytes"
 	"context"
 	"database/sql"
 	"encoding/json"
+	"log/slog"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -11,6 +14,7 @@ import (
 	"google.golang.org/protobuf/encoding/protowire"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/toolevents"
 )
 
 const (
@@ -33,6 +37,12 @@ const (
 	agyUsageThinkingOutput = 9
 	agyUsageResponseID     = 11
 	agyModelLearnRows      = 8
+	agyStepTypeResponse    = 15
+	// A tool step whose result is larger than this is read without it: only
+	// background commands carry results of that size, and the call is still
+	// recorded.
+	agyMaxToolPayloadBytes = 1 << 20
+	agyMaxToolStepsPerRead = 20000
 )
 
 var agyKnownModels = map[uint64]string{
@@ -121,21 +131,133 @@ func readAgyGenerations(ctx context.Context, db *sql.DB, _ string, after int64, 
 	if len(records) == 0 {
 		return records, nil
 	}
-	return stampAgyCalls(ctx, db, records)
-}
-
-func stampAgyCalls(ctx context.Context, db *sql.DB, records []jsonlRecord) ([]jsonlRecord, error) {
-	rows, err := db.QueryContext(ctx, `SELECT metadata FROM steps WHERE metadata IS NOT NULL`)
+	records, steps, err := stampAgyCalls(ctx, db, records)
 	if err != nil {
 		return nil, err
+	}
+	// Tool calls are recorded on the side of usage: a database whose steps cannot
+	// be read as tool calls still yields its token counts.
+	tools, err := readAgyToolSteps(ctx, db, records, steps, after)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		slog.Default().Warn("read agy tool steps failed", "err", err)
+		return records, nil
+	}
+	return append(records, tools...), nil
+}
+
+// agyStepIndex maps the response id of each model-response step to the step's
+// index, and lists those indexes in order.
+type agyStepIndex struct {
+	byResponse map[string]int64
+	responses  []int64
+}
+
+// readAgyToolSteps returns one record per tool call the conversation made since
+// the previous read. The steps table has no cursor of its own, so the usage
+// cursor stands in for it: the tools a response asked for sit between its step
+// and the next response's, and they are final once the next response exists.
+// A read therefore starts at the response before its first new one, which also
+// re-reads the calls that were still running when the previous read ended. The
+// records carry the last usage row's offset, so they never move the cursor, and
+// each is keyed by agy's call id, so reading a call twice is harmless.
+func readAgyToolSteps(ctx context.Context, db *sql.DB, records []jsonlRecord, steps agyStepIndex, after int64) ([]jsonlRecord, error) {
+	if len(records) == 0 {
+		return nil, nil
+	}
+	var from int64
+	if after > 0 {
+		for _, record := range records {
+			var call agyCallRecord
+			if string(record.Data) == `{}` || json.Unmarshal(record.Data, &call) != nil {
+				continue
+			}
+			first, ok := steps.byResponse[call.ResponseID]
+			if !ok {
+				continue
+			}
+			for _, idx := range steps.responses {
+				if idx >= first {
+					break
+				}
+				from = idx
+			}
+			break
+		}
+	}
+	dir := agyWorkspace(ctx, db)
+	offset := records[len(records)-1].Offset
+	rows, err := db.QueryContext(ctx, `
+SELECT metadata, CASE WHEN length(step_payload) <= ? THEN step_payload END
+FROM steps WHERE step_type = ? AND idx >= ? AND metadata IS NOT NULL ORDER BY idx LIMIT ?`,
+		agyMaxToolPayloadBytes, toolevents.AgyToolStepType, from, agyMaxToolStepsPerRead)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var tools []jsonlRecord
+	for rows.Next() {
+		var metadata, payload []byte
+		if err := rows.Scan(&metadata, &payload); err != nil {
+			return nil, err
+		}
+		step, ok := toolevents.DecodeAgyStep(metadata, payload)
+		if !ok {
+			continue
+		}
+		step.Dir = dir
+		encoded, err := json.Marshal(struct {
+			Tool toolevents.AgyStep `json:"tool"`
+		}{step})
+		if err != nil {
+			return nil, err
+		}
+		tools = append(tools, jsonlRecord{Data: encoded, Offset: offset})
+	}
+	return tools, rows.Err()
+}
+
+// agyWorkspace is the folder the conversation ran in: the first workspace URI of
+// the trajectory metadata (field 1, entry field 1). It is "" when unknown.
+func agyWorkspace(ctx context.Context, db *sql.DB) string {
+	var blob []byte
+	if err := db.QueryRowContext(ctx, `SELECT data FROM trajectory_metadata_blob LIMIT 1`).Scan(&blob); err != nil {
+		return ""
+	}
+	workspace, ok := protoFirstBytes(blob, 1)
+	if !ok {
+		return ""
+	}
+	uri, ok := protoFirstBytes(workspace, 1)
+	if !ok {
+		return ""
+	}
+	parsed, err := url.Parse(string(uri))
+	if err != nil || parsed.Scheme != "file" {
+		return ""
+	}
+	return parsed.Path
+}
+
+func stampAgyCalls(ctx context.Context, db *sql.DB, records []jsonlRecord) ([]jsonlRecord, agyStepIndex, error) {
+	steps := agyStepIndex{byResponse: make(map[string]int64)}
+	rows, err := db.QueryContext(ctx, `SELECT idx, step_type, metadata FROM steps WHERE metadata IS NOT NULL ORDER BY idx`)
+	if err != nil {
+		return nil, steps, err
 	}
 	defer func() { _ = rows.Close() }()
 	times := make(map[string]int64)
 	var latest int64
 	for rows.Next() {
+		var idx, stepType int64
 		var metadata []byte
-		if err := rows.Scan(&metadata); err != nil {
-			return nil, err
+		if err := rows.Scan(&idx, &stepType, &metadata); err != nil {
+			return nil, steps, err
+		}
+		if stepType == agyStepTypeResponse {
+			steps.responses = append(steps.responses, idx)
 		}
 		at, ok := agyTimestamp(metadata, agyStepCompletedAt)
 		if !ok {
@@ -151,10 +273,13 @@ func stampAgyCalls(ctx context.Context, db *sql.DB, records []jsonlRecord) ([]js
 		}
 		if responseID, ok := protoFirstBytes(usage, agyUsageResponseID); ok && len(responseID) > 0 {
 			times[string(responseID)] = at
+			if stepType == agyStepTypeResponse {
+				steps.byResponse[string(responseID)] = idx
+			}
 		}
 	}
 	if err := rows.Err(); err != nil {
-		return nil, err
+		return nil, steps, err
 	}
 	calls := make([]*agyCallRecord, len(records))
 	var last int64
@@ -191,11 +316,11 @@ func stampAgyCalls(ctx context.Context, db *sql.DB, records []jsonlRecord) ([]js
 		}
 		encoded, err := json.Marshal(call)
 		if err != nil {
-			return nil, err
+			return nil, steps, err
 		}
 		records[index].Data = encoded
 	}
-	return records, nil
+	return records, steps, nil
 }
 
 func agyTimestamp(message []byte, number protowire.Number) (int64, bool) {
@@ -349,6 +474,10 @@ func decodeAgyUsage(usage []byte) (agyCallRecord, bool) {
 func parseAgy(source domain.UsageSourceContext, records []jsonlRecord, result *parseResult) {
 	rowOffset, rowCall := int64(-1), 0
 	for _, record := range records {
+		if bytes.HasPrefix(record.Data, agyToolRecordPrefix) {
+			parseAgyToolStep(record.Data, result)
+			continue
+		}
 		if record.Offset == rowOffset {
 			rowCall++
 		} else {
@@ -411,6 +540,23 @@ func parseAgy(source domain.UsageSourceContext, records []jsonlRecord, result *p
 			SourceEventKey:        stableSourceEventKey("agy", source.NativeRootID, key),
 		})
 	}
+}
+
+var agyToolRecordPrefix = []byte(`{"tool":`)
+
+// parseAgyToolStep reads the tool call of one tool record. The reader already
+// reduced the step to names, times, a command, a path and sizes.
+func parseAgyToolStep(data []byte, result *parseResult) {
+	var record struct {
+		Tool json.RawMessage `json:"tool"`
+	}
+	if json.Unmarshal(data, &record) != nil {
+		recordMalformed(result)
+		return
+	}
+	result.ToolEvents = append(result.ToolEvents, toolevents.Agy{}.Extract(domain.ToolEventInput{
+		Source: domain.ToolSourceTranscript, Event: toolevents.AgyStepEvent, Payload: record.Tool,
+	})...)
 }
 
 func agyCatalogModel(name string) string {

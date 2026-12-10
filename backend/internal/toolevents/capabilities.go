@@ -1,0 +1,385 @@
+package toolevents
+
+import (
+	"strings"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
+
+// Support says whether a harness provides something.
+type Support string
+
+const (
+	// SupportProvided: a registered, verified adapter provides it today.
+	SupportProvided Support = "provided"
+	// SupportNotYet: the harness could provide it, but no verified adapter
+	// exists yet. Reason says what is missing or planned.
+	SupportNotYet Support = "not_yet"
+	// SupportNotAvailable: the harness exposes no way to get it. Reason says why.
+	SupportNotAvailable Support = "not_available"
+)
+
+// Field names a field of the tool-event contract.
+type Field string
+
+// Fields lists every field of domain.ToolEvent a harness can report, in the
+// order they are declared.
+const (
+	FieldID            Field = "id"
+	FieldKind          Field = "kind"
+	FieldToolName      Field = "tool_name"
+	FieldMCP           Field = "mcp"
+	FieldCommand       Field = "command"
+	FieldOutputExcerpt Field = "output_excerpt"
+	FieldFilePaths     Field = "file_paths"
+	FieldStartedAt     Field = "started_at"
+	FieldEndedAt       Field = "ended_at"
+	FieldStatus        Field = "status"
+	FieldExitCode      Field = "exit_code"
+	FieldResponseBytes Field = "response_bytes"
+	FieldSubagent      Field = "subagent"
+)
+
+var allFields = []Field{
+	FieldID, FieldKind, FieldToolName, FieldMCP, FieldCommand, FieldOutputExcerpt, FieldFilePaths,
+	FieldStartedAt, FieldEndedAt, FieldStatus, FieldExitCode, FieldResponseBytes, FieldSubagent,
+}
+
+// SourceSupport is what one source (hook, transcript, chat) gives a harness.
+type SourceSupport struct {
+	Source domain.ToolSource
+	Status Support
+	// Reason is empty when provided; otherwise a short why or the plan.
+	Reason string
+}
+
+// FieldSupport is whether, and from which source, a harness fills one field.
+type FieldSupport struct {
+	Field  Field
+	Status Support
+	// Source is where a provided field comes from; empty otherwise.
+	Source domain.ToolSource
+	// Reason is the caveat of a provided field or the why of an unavailable one.
+	Reason string
+}
+
+// Capabilities declares what a harness reports about its tool calls, so the app
+// can say "this agent does not report X" instead of showing nothing.
+type Capabilities struct {
+	Harness domain.AgentHarness
+	// Group is the adapter family from the issue-51 plan (G1..G8).
+	Group string
+	// Status is provided when any source is, else not_yet when any could be,
+	// else not_available.
+	Status  Support
+	Sources []SourceSupport
+	Fields  []FieldSupport
+}
+
+// Group names, from the adapter families of issue #51.
+const (
+	GroupClaudeShape = "G1 Claude-shaped hooks"
+	GroupCodex       = "G2 Codex"
+	GroupCursor      = "G3 Cursor events"
+	GroupSingleEvent = "G4 single-event hooks"
+	GroupPlugin      = "G5 JS plugin or extension"
+	GroupChatOnly    = "G6 ACP chat"
+	GroupTranscript  = "G7 transcript only"
+	GroupNoSource    = "G8 no source"
+)
+
+type src = SourceSupport
+
+func hookNotYet(reason string) src { return src{domain.ToolSourceHook, SupportNotYet, reason} }
+func hookNone(reason string) src   { return src{domain.ToolSourceHook, SupportNotAvailable, reason} }
+func transcriptNotYet(reason string) src {
+	return src{domain.ToolSourceTranscript, SupportNotYet, reason}
+}
+func transcriptNone(reason string) src {
+	return src{domain.ToolSourceTranscript, SupportNotAvailable, reason}
+}
+func chatNone(reason string) src { return src{domain.ToolSourceChat, SupportNotAvailable, reason} }
+func chatProvided(caveat ...string) src {
+	return src{Source: domain.ToolSourceChat, Status: SupportProvided, Reason: strings.Join(caveat, "")}
+}
+
+const (
+	reasonClaudeShape  = "Claude-shaped hooks are installed, but no payload from this agent has been captured to verify a parser against"
+	reasonNoChatDriver = "the harness has no chat driver"
+	// The chat source of a harness that also has a terminal source: the field
+	// list shows the terminal source, which is richer; these are the chat caveats.
+	reasonChatClaude = "ACP: the kind comes from the ACP tool kind; MCP, skill and subagent calls from Claude's own tool name (mcp__server__tool, Skill, Task); the subagent flag from its parent marker; an exit code only when the terminal reports one; times are when Delegient received the update"
+	reasonChatCodex  = "app-server: server, tool, exit code and duration as Codex reports them, plus the size of an MCP result; web search is recorded as web; times are when Delegient received the item, the end is the start plus Codex's duration"
+	reasonChatACP    = "ACP: kinds from the ACP tool kind (command, read, edit, search, web, other); an MCP tool, skill or subagent is not told apart; an exit code only when the agent reports one; times are when Delegient received the update"
+	reasonChatNone   = "chat sessions only through ACP; TUI sessions report no tool data"
+)
+
+// declared is every harness's declaration. A harness not listed here has none,
+// which the test over domain.AllHarnesses forbids.
+var declared = []Capabilities{
+	claudeCodeCapabilities(),
+	codexCapabilities(),
+	capChat(domain.HarnessGrok, GroupClaudeShape, hookNotYet(reasonClaudeShape), transcriptNotYet("usage parser reads the transcript; no tool extractor")),
+	cap(domain.HarnessContinue, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
+	cap(domain.HarnessMiniMaxCode, GroupClaudeShape, hookNotYet(reasonClaudeShape+"; its wrapper also forwards agent_id for child tools")),
+	capChat(domain.HarnessKimchi, GroupClaudeShape, hookNotYet(reasonClaudeShape+"; the failure event is spelled PostToolUseFail"), transcriptNotYet("pi-family JSONL, no tool extractor")),
+	capChat(domain.HarnessKimi, GroupClaudeShape, hookNotYet(reasonClaudeShape), transcriptNotYet("wire.jsonl, no tool extractor")),
+	capChat(domain.HarnessCommandCode, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
+	cap(domain.HarnessAuggie, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
+	cap(domain.HarnessOpenHands, GroupClaudeShape, hookNotYet("the agent supports tool hooks but Delegient installs only session and prompt hooks"), transcriptNotYet("session import exists, no tool extractor")),
+	capChat(domain.HarnessCursor, GroupCursor,
+		hookNotYet("shell and MCP before/after hooks carry command and result under their own field names; needs its own adapter"),
+		transcriptNotYet("cursor store is read for sessions, no tool extractor")),
+	cap(domain.HarnessGemini, GroupSingleEvent, hookNotYet("only AfterTool is installed: no start time and no tool id"), transcriptNotYet("session import exists, no tool extractor"), chatNone(reasonNoChatDriver)),
+	agyCapabilities(),
+	cap(domain.HarnessOpenInterpreter, GroupSingleEvent, hookNotYet("only post_tool_use is installed: no start time")),
+	cap(domain.HarnessCline, GroupSingleEvent, hookNotYet("only PreToolUse is installed: no result, no end"), transcriptNotYet("task store holds the messages; no tool extractor")),
+	cap(domain.HarnessKiro, GroupSingleEvent, hookNotYet("only preToolUse is installed: no result, no end")),
+	cap(domain.HarnessMemcode, GroupSingleEvent, hookNotYet("only pre_tool_use is installed: no result, no end"), transcriptNotYet("import wire carries tool use ids; no tool extractor")),
+	capChat(domain.HarnessCopilot, GroupSingleEvent, hookNotYet("preToolUse is mapped to permission requests only: no result"), transcriptNotYet("events.jsonl carries tool calls and results; no tool extractor")),
+	capChat(domain.HarnessOpenCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool"), transcriptNotYet("OpenCode 1 keeps tool calls in the part table of opencode.db, which the usage reader already opens for token usage; no OpenCode 1 database was captured to verify a tool parser against")),
+	openCodeV2Capabilities(),
+	cap(domain.HarnessMiMoCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool")),
+	cap(domain.HarnessKilocode, GroupPlugin, hookNotYet("the plugin does not use the tool events"), transcriptNotYet("global SQLite is read for sessions, no tool extractor")),
+	capChat(domain.HarnessOMP, GroupPlugin, hookNotYet("the extension forwards tool approvals only"), transcriptNotYet("pi-family JSONL, no tool extractor")),
+	capChat(domain.HarnessPi, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet("pi session JSONL, no tool extractor")),
+	cap(domain.HarnessPrimeAgent, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet("pi-family JSONL, no tool extractor")),
+	cap(domain.HarnessMastraCode, GroupPlugin, hookNotYet("the hook script forwards lifecycle events only; tool events are unverified")),
+	cap(domain.HarnessTau, GroupPlugin, hookNotYet("the extension observes lifecycle only"), transcriptNotYet("history reader exists, no tool extractor")),
+	capChat(domain.HarnessDroid, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNotYet("sessions/*.jsonl, no tool extractor")),
+	capChat(domain.HarnessQwen, GroupTranscript, hookNotYet("no tool hook installed; the agent is a Gemini fork whose hooks could be added"), transcriptNotYet("chat JSONL, no tool extractor")),
+	cap(domain.HarnessAider, GroupTranscript, hookNone("no hooks"), transcriptNotYet("text history only; tool use is limited to shell commands")),
+	cap(domain.HarnessCrush, GroupTranscript, hookNone("no tool hooks"), transcriptNotYet("SQLite store, no tool extractor")),
+	cap(domain.HarnessFX, GroupTranscript, hookNone("no hooks"), transcriptNotYet("events log, no tool extractor")),
+	cap(domain.HarnessGoose, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNone("the usage ledger holds tokens only")),
+	cap(domain.HarnessVibe, GroupTranscript, hookNone("session id capture only"), transcriptNotYet("interaction logs, unverified")),
+	capChat(domain.HarnessDeepSeek, GroupTranscript, hookNone("no hooks"), transcriptNotYet("history reader exists, no tool extractor")),
+	cap(domain.HarnessCodewhale, GroupTranscript, hookNone("lifecycle outbox only"), transcriptNotYet("store and outbox exist; tool events unverified")),
+	capUnrealChat(domain.HarnessUnreal, GroupChatOnly, hookNone("compiled in; chat only")),
+	cap(domain.HarnessStakpak, GroupNoSource, hookNone("the agent has no external hook surface")),
+	capChat(domain.HarnessHermes, GroupNoSource, hookNone("the TUI has no native hooks")),
+	capChat(domain.HarnessDockerAgent, GroupNoSource, hookNone("TUI sessions expose no hooks")),
+	cap(domain.HarnessMuse, GroupNoSource, hookNone("tool hooks are deliberately not installed: they would reactivate an idle session")),
+	cap(domain.HarnessAmp, GroupNoSource, hookNone("system-prompt plugin only, no tool events")),
+	cap(domain.HarnessAutohand, GroupNoSource, hookNone("session, prompt, permission and stop hooks only")),
+	cap(domain.HarnessDevin, GroupNoSource, hookNone("session, prompt and stop hooks only")),
+}
+
+// cap builds the declaration of a harness that provides nothing yet: every
+// field takes the status of the harness as a whole and the reason of its best
+// source.
+func cap(h domain.AgentHarness, group string, sources ...src) Capabilities {
+	c := Capabilities{Harness: h, Group: group, Sources: sources, Status: SupportNotAvailable}
+	reason := ""
+	for _, s := range sources {
+		if s.Status == SupportNotYet && c.Status != SupportNotYet {
+			c.Status, reason = SupportNotYet, s.Reason
+		}
+		if c.Status == SupportNotAvailable && reason == "" {
+			reason = s.Reason
+		}
+	}
+	for _, f := range allFields {
+		c.Fields = append(c.Fields, FieldSupport{Field: f, Status: c.Status, Reason: reason})
+	}
+	return c
+}
+
+func claudeCodeCapabilities() Capabilities {
+	hook := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceHook, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessClaudeCode, Group: GroupClaudeShape, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportProvided},
+			{Source: domain.ToolSourceTranscript, Status: SupportNotYet, Reason: "the session transcript is read for usage, not for tool calls"},
+			chatProvided(reasonChatClaude),
+		},
+		Fields: []FieldSupport{
+			hook(FieldID, ""),
+			hook(FieldKind, "command, mcp, skill, read, edit, search, web and subagent; other tools such as TodoWrite are not recorded"),
+			hook(FieldToolName, ""),
+			hook(FieldMCP, ""),
+			hook(FieldCommand, ""),
+			hook(FieldOutputExcerpt, "commands only"),
+			hook(FieldFilePaths, "one path per read or edit"),
+			hook(FieldStartedAt, "the time Delegient received the hook; Claude Code sends none"),
+			hook(FieldEndedAt, "the time Delegient received the hook; Claude Code sends none"),
+			hook(FieldStatus, ""),
+			hook(FieldExitCode, "when the Bash response reports one"),
+			hook(FieldResponseBytes, "MCP calls only"),
+			hook(FieldSubagent, "known from the hook; recorded for MCP calls only"),
+		},
+	}
+}
+
+func codexCapabilities() Capabilities {
+	rollout := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessCodex, Group: GroupCodex, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "the hooks match spawn_agent only and drive the activity state; tool calls come from the rollout, which carries every tool with real times"},
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
+			chatProvided(reasonChatCodex),
+		},
+		Fields: []FieldSupport{
+			rollout(FieldID, "the item id Codex wrote; a repeated read of the rollout does not duplicate a call"),
+			rollout(FieldKind, "command, mcp, edit, read (view_image), web (web search) and subagent; reasoning, messages and sleeps are not recorded"),
+			rollout(FieldToolName, "exec_command for a shell command and apply_patch for a patch: the rollout item does not name the tool, so Delegient does"),
+			rollout(FieldMCP, ""),
+			rollout(FieldCommand, "the real command, also when the agent ran it from Codex code mode (the code itself is never kept)"),
+			rollout(FieldOutputExcerpt, "commands only"),
+			rollout(FieldFilePaths, "one row per file of a patch; image views are recorded as reads"),
+			rollout(FieldStartedAt, "the time Codex stamped; only finished calls are written, so a running call is not visible"),
+			rollout(FieldEndedAt, "the time Codex stamped"),
+			rollout(FieldStatus, "ok or failed; a call interrupted before it finished writes no record"),
+			rollout(FieldExitCode, "commands only; absent when Codex gave none"),
+			rollout(FieldResponseBytes, "MCP calls only, the text blocks of the result"),
+			rollout(FieldSubagent, "true for calls read from a subagent's own rollout"),
+		},
+	}
+}
+
+func openCodeV2Capabilities() Capabilities {
+	db := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessOpenCodeV2, Group: GroupPlugin, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "the plugin forwards the tool name and id only; the database carries every tool with real times"},
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
+			chatProvided(reasonChatACP),
+		},
+		Fields: []FieldSupport{
+			db(FieldID, "the call id OpenCode wrote; a repeated read of the same row does not duplicate a call"),
+			db(FieldKind, "command, mcp, read, edit, search, web, skill and subagent; names other than shell, read, write, glob and grep are mapped from OpenCode's documented tool names, not yet seen in a captured database; other tools (todo list, questions) are not recorded"),
+			db(FieldToolName, ""),
+			db(FieldMCP, "OpenCode names an MCP tool <server>_<tool>; the first underscore is taken as the boundary, so a server name with an underscore splits wrongly"),
+			db(FieldCommand, ""),
+			db(FieldOutputExcerpt, "commands only"),
+			db(FieldFilePaths, "one path per read or edit; a patch that names its files only inside its text is not recorded"),
+			db(FieldStartedAt, "the time OpenCode ran the call"),
+			db(FieldEndedAt, "the time OpenCode stamped; a call still running has none"),
+			db(FieldStatus, "ok or failed; running while the call is in flight; unknown when the response ended with the call unfinished"),
+			db(FieldExitCode, "commands only; absent when the call never ran"),
+			db(FieldResponseBytes, "MCP calls only, the text blocks of the result"),
+			db(FieldSubagent, "true for calls read from a child session of the session"),
+		},
+	}
+}
+
+func agyCapabilities() Capabilities {
+	db := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessAgy, Group: GroupSingleEvent, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "only PostToolUse is installed and it has no start time; the conversation database carries every tool with real times"},
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
+			chatProvided(reasonChatACP),
+		},
+		Fields: []FieldSupport{
+			db(FieldID, "the call id agy wrote; a repeated read of the same step does not duplicate a call. Two steps of one conversation can reuse an id, then the later one wins"),
+			db(FieldKind, "command, mcp, read, edit, search, web and subagent; planning and messaging tools (tasks, steps, timers, messages, questions) are not recorded"),
+			db(FieldToolName, ""),
+			db(FieldMCP, "agy's call_mcp_tool names the server and the tool in its arguments"),
+			db(FieldCommand, ""),
+			db(FieldOutputExcerpt, "commands only; absent for a command run in the background and for a result agy later cleared"),
+			db(FieldFilePaths, "one path per read or edit"),
+			db(FieldStartedAt, "the time agy began to run the call (after any permission wait)"),
+			db(FieldEndedAt, "the time the call reached its final state; a call still running has none"),
+			db(FieldStatus, "ok or failed; running while the call is in flight; unknown when the user cancelled it or agy rejected it as invalid"),
+			db(FieldExitCode, "commands only; absent for a command run in the background, cancelled or failed before it ran"),
+			db(FieldResponseBytes, "MCP calls only, the text agy handed back to the model"),
+			{Field: FieldSubagent, Status: SupportNotYet, Reason: "a step carries no subagent mark; agy appears to run a subagent as its own conversation (its subagent tools take conversation ids), which is not bound to the session, so its calls are not read"},
+		},
+	}
+}
+
+// chatField builds a field the chat source provides.
+func chatField(f Field, reason string) FieldSupport {
+	return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceChat, Reason: reason}
+}
+
+// chatFieldNone builds a field the chat source cannot provide.
+func chatFieldNone(f Field, reason string) FieldSupport {
+	return FieldSupport{Field: f, Status: SupportNotAvailable, Reason: reason}
+}
+
+// acpChatFields declares what an ACP chat driver gives, for an agent that is not
+// Claude's: the protocol's tool kind, locations, status and the raw input and
+// output the driver reduces to a command, an excerpt and a size.
+func acpChatFields() []FieldSupport {
+	return []FieldSupport{
+		chatField(FieldID, "the id Delegient gave the activity, stable across updates of one call"),
+		chatField(FieldKind, "command (execute), read, edit (edit, delete, move), search, web (fetch) and other, from the ACP tool kind; reasoning (think) is not a call. An MCP tool, a skill or a subagent is not told apart: this agent's ACP updates carry no marker for them, so they are recorded as other and never guessed"),
+		chatField(FieldToolName, "the ACP tool kind (execute, read, search...); the agent's own tool name is not sent"),
+		chatFieldNone(FieldMCP, "ACP does not say that a tool belongs to an MCP server; only Claude's ACP adapter names its tools mcp__server__tool"),
+		chatField(FieldCommand, "the command the agent sent in the tool input (command or cmd); empty when the agent sends it in another shape"),
+		chatField(FieldOutputExcerpt, "commands only; the output the agent sent, head and tail"),
+		chatField(FieldFilePaths, "the locations the agent reports for a read or an edit, one row per path; an agent that sends none records the call without a path"),
+		chatField(FieldStartedAt, "the time Delegient received the call's first update; ACP carries no timestamps"),
+		chatField(FieldEndedAt, "the time Delegient received the call's last update; a running call has none"),
+		chatField(FieldStatus, "ok or failed from the ACP status; running while in flight; unknown when the call was cancelled or recovered after a restart"),
+		chatField(FieldExitCode, "commands only, and only when the agent reports one (a terminal exit or OpenCode's shell metadata); many agents send none"),
+		chatFieldNone(FieldResponseBytes, "MCP calls are not identified for this agent, and the size is recorded for MCP calls only"),
+		chatFieldNone(FieldSubagent, "this agent's ACP updates carry no subagent marker"),
+	}
+}
+
+// capChat declares a harness whose only provided source is its chat driver. The
+// other sources are as declared; every field comes from chat.
+func capChat(h domain.AgentHarness, group string, others ...src) Capabilities {
+	return Capabilities{
+		Harness: h, Group: group, Status: SupportProvided,
+		Sources: append(append([]src{}, others...), chatProvided()),
+		Fields:  acpChatFields(),
+	}
+}
+
+// capUnrealChat declares the Unreal agent, whose chat driver is compiled in and
+// reports its own tools: a shell command and the rest by name.
+func capUnrealChat(h domain.AgentHarness, group string, others ...src) Capabilities {
+	none := func(f Field) FieldSupport {
+		return chatFieldNone(f, "the Unreal agent's tool events do not carry it")
+	}
+	return Capabilities{
+		Harness: h, Group: group, Status: SupportProvided,
+		Sources: append(append([]src{}, others...), chatProvided()),
+		Fields: []FieldSupport{
+			chatField(FieldID, "the id Delegient gave the activity"),
+			chatField(FieldKind, "command for its shell tool and other for every other tool; none is recorded as MCP"),
+			chatField(FieldToolName, "the agent's own tool name"),
+			none(FieldMCP),
+			{Field: FieldCommand, Status: SupportNotYet, Reason: "the tool arguments arrive as a JSON string that is not read yet"},
+			none(FieldOutputExcerpt),
+			none(FieldFilePaths),
+			chatField(FieldStartedAt, "the time Delegient received the call"),
+			chatField(FieldEndedAt, "the time Delegient received the call's result"),
+			chatField(FieldStatus, "ok or failed from the tool's own error"),
+			none(FieldExitCode),
+			none(FieldResponseBytes),
+			none(FieldSubagent),
+		},
+	}
+}
+
+// All returns every harness's declaration, in the order of domain.AllHarnesses.
+func All() []Capabilities {
+	by := make(map[domain.AgentHarness]Capabilities, len(declared))
+	for _, c := range declared {
+		by[c.Harness] = c
+	}
+	out := make([]Capabilities, 0, len(domain.AllHarnesses))
+	for _, h := range domain.AllHarnesses {
+		if c, ok := by[h]; ok {
+			out = append(out, c)
+		}
+	}
+	return out
+}

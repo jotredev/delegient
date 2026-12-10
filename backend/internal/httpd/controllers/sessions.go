@@ -2786,7 +2786,7 @@ func (c *SessionsController) activity(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	recordToolCall(r.Context(), c.ToolCalls, sessionID(r), sig.Event, sig.ToolUseID, in.ObservedAt, in.ToolCall)
+	recordToolCalls(r.Context(), c.ToolCalls, sessionID(r), sig.Event, sig.ToolUseID, in.ObservedAt, in.ToolCall, in.ToolCalls)
 	if c.Usage != nil {
 		usageSignal := usagesvc.HookSignal{
 			Event:           sig.Event,

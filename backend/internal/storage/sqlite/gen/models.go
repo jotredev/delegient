@@ -1066,6 +1066,12 @@ type SessionToolCall struct {
 	FilePath      string
 	ResponseBytes sql.NullInt64
 	InSubagent    int64
+	Harness       sql.NullString
+	Source        sql.NullString
+	ToolName      sql.NullString
+	McpTool       sql.NullString
+	Status        sql.NullString
+	TimeOrigin    sql.NullString
 }
 
 type SessionVersionMove struct {

@@ -2,12 +2,12 @@ package controllers
 
 import "time"
 
-// SessionToolCallFacts is the command, skill or MCP call a tool-use hook
-// reports. It carries a shell command's text and output excerpt only; no other
-// tool's input or output.
+// SessionToolCallFacts is one tool call a tool-use hook reports, in the shape of
+// the tool-event contract (domain.ToolEvent). It carries a shell command's text
+// and output excerpt only; no other tool's input or output.
 type SessionToolCallFacts struct {
-	Kind          string `json:"kind" enum:"command,skill,mcp,tool" description:"What kind of call this is. tool is a file read or edit, recorded by name and path only."`
-	Name          string `json:"name,omitempty" description:"Tool name: Bash for a command, the skill name, or the MCP tool name."`
+	Kind          string `json:"kind" enum:"command,skill,mcp,tool,read,edit,search,web,subagent,other" description:"What kind of call this is. tool is the legacy kind of a file read or edit, now read or edit; file calls are recorded by name and path only."`
+	Name          string `json:"name,omitempty" description:"Display name: the shell tool for a command, the skill name, the MCP tool name, or the tool's own name."`
 	MCPServer     string `json:"mcpServer,omitempty" description:"MCP server name, for an MCP call."`
 	Summary       string `json:"summary,omitempty" description:"The tool's own description of what it does, when the agent supplied one."`
 	Command       string `json:"command,omitempty" maxLength:"4096" description:"Shell command text."`
@@ -17,6 +17,16 @@ type SessionToolCallFacts struct {
 	Failed        bool   `json:"failed,omitempty"`
 	ResponseBytes *int64 `json:"responseBytes,omitempty" minimum:"0" description:"Size in bytes of an MCP call's response text. Only the size is kept, never the response."`
 	Subagent      bool   `json:"subagent,omitempty" description:"The call was made by a subagent."`
+
+	ToolUseID  string     `json:"toolUseId,omitempty" description:"The agent's id for the call. The hook's own tool use id names the first call; this names each further one."`
+	Harness    string     `json:"harness,omitempty" description:"The agent that made the call."`
+	Source     string     `json:"source,omitempty" enum:",hook,transcript,chat" description:"Where the event was read from."`
+	ToolName   string     `json:"toolName,omitempty" description:"The tool as the agent named it."`
+	MCPTool    string     `json:"mcpTool,omitempty" description:"The tool part of an MCP call."`
+	Status     string     `json:"status,omitempty" enum:",running,ok,failed,unknown" description:"How far the call got."`
+	StartedAt  *time.Time `json:"startedAt,omitempty" description:"When the agent says the call started; absent when it gives no time, and the daemon stamps the time it received the hook."`
+	EndedAt    *time.Time `json:"endedAt,omitempty" description:"When the agent says the call ended."`
+	TimeOrigin string     `json:"timeOrigin,omitempty" enum:",harness,received" description:"Whose clock the times come from."`
 }
 
 // ListSessionToolCallsQuery is the query string of GET

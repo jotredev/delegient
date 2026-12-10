@@ -945,6 +945,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/tool-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List which tool-call fields each agent reports, from which source, and why a field is missing */
+        get: operations["listAgentToolCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals": {
         parameters: {
             query?: never;
@@ -6482,6 +6499,18 @@ export interface components {
             lastUsedAt?: null | string;
             usageCount: number;
         };
+        AgentToolCapabilities: {
+            agent: string;
+            fields: components["schemas"]["ToolFieldCapability"][];
+            /** @description The adapter family this agent belongs to. */
+            group: string;
+            sources: components["schemas"]["ToolSourceCapability"][];
+            /**
+             * @description provided when any source reports tool calls today.
+             * @enum {string}
+             */
+            status: "provided" | "not_yet" | "not_available";
+        };
         AgentUpdateAdvisory: {
             agentId: string;
             binaryPath?: string;
@@ -8856,6 +8885,9 @@ export interface components {
         ListShellTerminalsResponse: {
             shellTerminals: components["schemas"]["ShellTerminalResponse"][];
         };
+        ListToolCapabilitiesResponse: {
+            agents: components["schemas"]["AgentToolCapabilities"][];
+        };
         ListWorkflowPlansResponse: {
             plans: components["schemas"]["WorkflowPlan"][];
         };
@@ -10331,28 +10363,61 @@ export interface components {
         SessionToolCallFacts: {
             /** @description Shell command text. */
             command?: string;
+            /**
+             * Format: date-time
+             * @description When the agent says the call ended.
+             */
+            endedAt?: null | string;
             /** @description Exit code, when the agent reports one. */
             exitCode?: null | number;
             failed?: boolean;
             /** @description Path a file tool touched, relative to the workspace when inside it. */
             filePath?: string;
+            /** @description The agent that made the call. */
+            harness?: string;
             /**
-             * @description What kind of call this is. tool is a file read or edit, recorded by name and path only.
+             * @description What kind of call this is. tool is the legacy kind of a file read or edit, now read or edit; file calls are recorded by name and path only.
              * @enum {string}
              */
-            kind: "command" | "skill" | "mcp" | "tool";
+            kind: "command" | "skill" | "mcp" | "tool" | "read" | "edit" | "search" | "web" | "subagent" | "other";
             /** @description MCP server name, for an MCP call. */
             mcpServer?: string;
-            /** @description Tool name: Bash for a command, the skill name, or the MCP tool name. */
+            /** @description The tool part of an MCP call. */
+            mcpTool?: string;
+            /** @description Display name: the shell tool for a command, the skill name, the MCP tool name, or the tool's own name. */
             name?: string;
             /** @description Head and tail of the command output. */
             outputExcerpt?: string;
             /** @description Size in bytes of an MCP call's response text. Only the size is kept, never the response. */
             responseBytes?: null | number;
+            /**
+             * @description Where the event was read from.
+             * @enum {string}
+             */
+            source?: "" | "hook" | "transcript" | "chat";
+            /**
+             * Format: date-time
+             * @description When the agent says the call started; absent when it gives no time, and the daemon stamps the time it received the hook.
+             */
+            startedAt?: null | string;
+            /**
+             * @description How far the call got.
+             * @enum {string}
+             */
+            status?: "" | "running" | "ok" | "failed" | "unknown";
             /** @description The call was made by a subagent. */
             subagent?: boolean;
             /** @description The tool's own description of what it does, when the agent supplied one. */
             summary?: string;
+            /**
+             * @description Whose clock the times come from.
+             * @enum {string}
+             */
+            timeOrigin?: "" | "harness" | "received";
+            /** @description The tool as the agent named it. */
+            toolName?: string;
+            /** @description The agent's id for the call. The hook's own tool use id names the first call; this names each further one. */
+            toolUseId?: string;
         };
         SessionWait: {
             /** @enum {string} */
@@ -10405,8 +10470,10 @@ export interface components {
             subagentId?: string;
             /** @description Delegient prompt-hook context correlation UUID, when supported. */
             submissionId?: string;
-            /** @description The command, skill or MCP call this tool-use hook reports, kept in the session's recorded tool calls. */
+            /** @description The tool call this tool-use hook reports, kept in the session's recorded tool calls. */
             toolCall?: components["schemas"]["SessionToolCallFacts"];
+            /** @description Further tool calls the same hook reports, each with its own toolUseId. */
+            toolCalls?: null | components["schemas"]["SessionToolCallFacts"][];
             /** @description Native tool name, for tool-use hook events. */
             toolName?: string;
             /** @description Native tool-use id, for tool-use hook events. */
@@ -11039,6 +11106,27 @@ export interface components {
             /** Format: date-time */
             startedAt: string;
             summary: string;
+        };
+        ToolFieldCapability: {
+            /** @enum {string} */
+            field: "id" | "kind" | "tool_name" | "mcp" | "command" | "output_excerpt" | "file_paths" | "started_at" | "ended_at" | "status" | "exit_code" | "response_bytes" | "subagent";
+            /** @description A caveat on a provided field, or why it is not provided. */
+            reason?: string;
+            /**
+             * @description Where a provided field comes from.
+             * @enum {string}
+             */
+            source?: "" | "hook" | "transcript" | "chat";
+            /** @enum {string} */
+            status: "provided" | "not_yet" | "not_available";
+        };
+        ToolSourceCapability: {
+            /** @description Why it is not provided, or the plan. Empty when provided. */
+            reason?: string;
+            /** @enum {string} */
+            source: "hook" | "transcript" | "chat";
+            /** @enum {string} */
+            status: "provided" | "not_yet" | "not_available";
         };
         TrackerIntakeConfig: {
             assignee?: string;
@@ -14926,6 +15014,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listAgentToolCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListToolCapabilitiesResponse"];
                 };
             };
         };

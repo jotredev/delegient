@@ -14,21 +14,24 @@ import (
 )
 
 const listChatToolCallActivities = `-- name: ListChatToolCallActivities :many
-SELECT a.id, a.kind, a.status, a.summary, a.detail_json, a.command_output, a.command_output_truncated, a.created_at, a.updated_at
+SELECT a.id, a.kind, a.status, a.summary, a.detail_json, a.command_output, a.command_output_truncated, a.created_at, a.updated_at,
+       s.harness AS harness, s.workspace_path AS workspace_path
 FROM conversation_activities a
 JOIN conversations c ON c.id = a.conversation_id
+JOIN sessions s ON s.id = ?1
 WHERE (c.session_id = ?1 OR c.current_session_id = ?1)
-  AND a.kind IN ('command', 'mcp_tool')
-  AND (?2 = 0 OR a.created_at < ?3)
+  AND (a.kind IN ('command', 'mcp_tool') OR (?2 = 1 AND a.kind = 'file_change'))
+  AND (?3 = 0 OR a.created_at < ?4)
 ORDER BY a.created_at DESC, a.id DESC
-LIMIT ?4
+LIMIT ?5
 `
 
 type ListChatToolCallActivitiesParams struct {
-	SessionID *domain.SessionID
-	UseBefore interface{}
-	Before    time.Time
-	RowLimit  int64
+	SessionID    domain.SessionID
+	IncludeFiles interface{}
+	UseBefore    interface{}
+	Before       time.Time
+	RowLimit     int64
 }
 
 type ListChatToolCallActivitiesRow struct {
@@ -41,11 +44,19 @@ type ListChatToolCallActivitiesRow struct {
 	CommandOutputTruncated int64
 	CreatedAt              time.Time
 	UpdatedAt              time.Time
+	Harness                domain.AgentHarness
+	WorkspacePath          string
 }
 
+// A chat session's tool activities, newest first: commands and the mcp_tool
+// rows (which hold every tool that is not a command or an edit), plus file
+// changes when the caller wants the edits too. The session's harness and
+// workspace come with the rows: the harness picks the chat adapter and the
+// workspace makes file paths relative.
 func (q *Queries) ListChatToolCallActivities(ctx context.Context, arg ListChatToolCallActivitiesParams) ([]ListChatToolCallActivitiesRow, error) {
 	rows, err := q.db.QueryContext(ctx, listChatToolCallActivities,
 		arg.SessionID,
+		arg.IncludeFiles,
 		arg.UseBefore,
 		arg.Before,
 		arg.RowLimit,
@@ -67,6 +78,8 @@ func (q *Queries) ListChatToolCallActivities(ctx context.Context, arg ListChatTo
 			&i.CommandOutputTruncated,
 			&i.CreatedAt,
 			&i.UpdatedAt,
+			&i.Harness,
+			&i.WorkspacePath,
 		); err != nil {
 			return nil, err
 		}
@@ -85,6 +98,7 @@ const listSessionCallsForMCPUsage = `-- name: ListSessionCallsForMCPUsage :many
 SELECT kind, mcp_server, failed, started_at, ended_at, response_bytes, in_subagent
 FROM session_tool_calls
 WHERE session_id = ?1
+  AND kind = 'mcp'
 ORDER BY started_at, id
 `
 
@@ -98,7 +112,7 @@ type ListSessionCallsForMCPUsageRow struct {
 	InSubagent    int64
 }
 
-// Every call a session's main agent made, oldest first, with the facts the MCP
+// Every MCP call a session made, oldest first, with the facts the MCP
 // usage estimate needs: when it ran, which kind and server, and how big the
 // response was. No command text, output or path leaves the table.
 func (q *Queries) ListSessionCallsForMCPUsage(ctx context.Context, sessionID string) ([]ListSessionCallsForMCPUsageRow, error) {
@@ -136,7 +150,7 @@ const listSessionFileCalls = `-- name: ListSessionFileCalls :many
 SELECT id, session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path
 FROM session_tool_calls
 WHERE session_id = ?1
-  AND kind = 'tool'
+  AND kind IN ('tool', 'read', 'edit')
   AND (?2 = 0 OR started_at < ?3)
 ORDER BY started_at DESC, id DESC
 LIMIT ?4
@@ -213,7 +227,7 @@ const listSessionToolCalls = `-- name: ListSessionToolCalls :many
 SELECT id, session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path
 FROM session_tool_calls
 WHERE session_id = ?1
-  AND ((?2 = '' AND kind <> 'tool') OR kind = ?2)
+  AND ((?2 = '' AND kind IN ('command', 'skill', 'mcp')) OR kind = ?2)
   AND (?3 = 0 OR started_at < ?4)
 ORDER BY started_at DESC, id DESC
 LIMIT ?5
@@ -289,8 +303,8 @@ func (q *Queries) ListSessionToolCalls(ctx context.Context, arg ListSessionToolC
 }
 
 const upsertSessionToolCall = `-- name: UpsertSessionToolCall :exec
-INSERT INTO session_tool_calls (session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path, response_bytes, in_subagent)
-VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+INSERT INTO session_tool_calls (session_id, tool_use_id, kind, name, mcp_server, summary, command, output_excerpt, exit_code, failed, started_at, ended_at, file_path, response_bytes, in_subagent, harness, source, tool_name, mcp_tool, status, time_origin)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON CONFLICT (session_id, tool_use_id) DO UPDATE SET
     name           = CASE WHEN excluded.name <> '' THEN excluded.name ELSE session_tool_calls.name END,
     mcp_server     = CASE WHEN excluded.mcp_server <> '' THEN excluded.mcp_server ELSE session_tool_calls.mcp_server END,
@@ -303,7 +317,19 @@ ON CONFLICT (session_id, tool_use_id) DO UPDATE SET
     started_at     = CASE WHEN excluded.started_at < session_tool_calls.started_at THEN excluded.started_at ELSE session_tool_calls.started_at END,
     ended_at       = COALESCE(excluded.ended_at, session_tool_calls.ended_at),
     response_bytes = COALESCE(excluded.response_bytes, session_tool_calls.response_bytes),
-    in_subagent    = CASE WHEN excluded.in_subagent <> 0 OR session_tool_calls.in_subagent <> 0 THEN 1 ELSE 0 END
+    in_subagent    = CASE WHEN excluded.in_subagent <> 0 OR session_tool_calls.in_subagent <> 0 THEN 1 ELSE 0 END,
+    harness        = COALESCE(excluded.harness, session_tool_calls.harness),
+    source         = COALESCE(excluded.source, session_tool_calls.source),
+    tool_name      = COALESCE(excluded.tool_name, session_tool_calls.tool_name),
+    mcp_tool       = COALESCE(excluded.mcp_tool, session_tool_calls.mcp_tool),
+    -- A failure stays a failure; an end (ok) replaces running.
+    status         = CASE
+                         WHEN excluded.status = 'failed' OR session_tool_calls.status = 'failed' THEN 'failed'
+                         WHEN excluded.status = 'ok' OR session_tool_calls.status = 'ok' THEN 'ok'
+                         ELSE COALESCE(excluded.status, session_tool_calls.status)
+                     END,
+    -- The time origin follows the clock the earliest start came from.
+    time_origin    = CASE WHEN excluded.started_at < session_tool_calls.started_at THEN COALESCE(excluded.time_origin, session_tool_calls.time_origin) ELSE COALESCE(session_tool_calls.time_origin, excluded.time_origin) END
 `
 
 type UpsertSessionToolCallParams struct {
@@ -322,6 +348,12 @@ type UpsertSessionToolCallParams struct {
 	FilePath      string
 	ResponseBytes sql.NullInt64
 	InSubagent    int64
+	Harness       sql.NullString
+	Source        sql.NullString
+	ToolName      sql.NullString
+	McpTool       sql.NullString
+	Status        sql.NullString
+	TimeOrigin    sql.NullString
 }
 
 func (q *Queries) UpsertSessionToolCall(ctx context.Context, arg UpsertSessionToolCallParams) error {
@@ -341,6 +373,12 @@ func (q *Queries) UpsertSessionToolCall(ctx context.Context, arg UpsertSessionTo
 		arg.FilePath,
 		arg.ResponseBytes,
 		arg.InSubagent,
+		arg.Harness,
+		arg.Source,
+		arg.ToolName,
+		arg.McpTool,
+		arg.Status,
+		arg.TimeOrigin,
 	)
 	return err
 }
