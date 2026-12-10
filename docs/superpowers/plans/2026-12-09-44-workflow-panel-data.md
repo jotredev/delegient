@@ -18,6 +18,13 @@
 | G8 | Only real sources: an MCP server's own description if the agent reports one; no catalog text is invented. Documented. | docs |
 | G5 | Not needed unless the client cannot resolve a worktree-relative path; `GET /sessions/{id}/workspace/resolve` exists. Not done. | n/a |
 
+## As built
+
+- G1, G2, G6 (round metadata, thread link), G7, G9 (request counts, e2e lane, planned reviewer agent), G4 (file events, merged timeline, current file) and G3 (fixed command category) are done.
+- G2 corrections: recorded in `Manager.send`; origin comes from the send's authorship facts or a `ports.WithMessageOrigin` context value (the review notice sets `reviewer`, daemon-internal nudges set `delegient`). Chat-mode semantic sends and queued interface-transition messages are not recorded yet.
+- G9: no turn counter exists that is not trimmed (terminal turns are capped), so the panel gets `usage.requests` (model responses recorded). Worker duration is `timing.workSeconds`, already in the contract.
+- Not done, by design: reviewer token usage (not recorded anywhere, reported as an unavailable marker), per-run CI history (the SCM observer keeps only the latest check set per PR), MCP server and server purpose text (the hooks carry only the tool name and no source has a description), G5 (`workspace/resolve` suffices).
+
 ## Tests
 
 One test per new field next to the code it changes (store round trip, reader view, controller JSON, hook parsing, spawn recording). Verification: `go build ./...`, `go vet ./...`, tests of touched packages and `./internal/storage/...`, `npm run frontend:typecheck`.
