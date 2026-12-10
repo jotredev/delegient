@@ -117,7 +117,8 @@ func TestHookRecordsNoToolCallForAHarnessWithoutAnAdapter(t *testing.T) {
 	cfg := setConfigEnv(t)
 	srv, capture := activityServer(t, http.StatusOK, `{"ok":true}`)
 	writeRunFileFor(t, cfg, srv)
-	payload := `{"tool_name":"Bash","tool_use_id":"tu1","tool_input":{"command":"ls"}}`
+	// A Codex spawn hook is reported (it drives subagent tracking) yet records no tool call.
+	payload := `{"session_id":"native-root","tool_name":"spawn_agent","tool_use_id":"call-1","tool_response":"{\"task_name\":\"/root/worker\"}"}`
 	if _, _, err := executeCLI(t, Deps{In: strings.NewReader(payload), ProcessAlive: func(int) bool { return true }}, "hooks", "codex", "post-tool-use"); err != nil {
 		t.Fatal(err)
 	}
