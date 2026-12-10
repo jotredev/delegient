@@ -105,10 +105,18 @@ func legacyToolCallViewOf(f *toolCallHookFacts) *legacyToolCallView {
 	return v
 }
 
+func claudeToolCallFacts(event, payload string) *toolCallHookFacts {
+	facts := hookToolCallFacts(domain.HarnessClaudeCode, event, []byte(payload))
+	if len(facts) == 0 {
+		return nil
+	}
+	return &facts[0]
+}
+
 func TestHookToolCallFactsMatchTheGoldenOfThePreAdapterParser(t *testing.T) {
 	got := map[string]*legacyToolCallView{}
 	for _, tc := range toolCallGoldenCases {
-		got[tc.name] = legacyToolCallViewOf(hookToolCallFacts(tc.event, []byte(tc.payload)))
+		got[tc.name] = legacyToolCallViewOf(claudeToolCallFacts(tc.event, tc.payload))
 	}
 	path := filepath.Join("testdata", "tool_call_facts_golden.json")
 	if *updateToolCallGolden {
