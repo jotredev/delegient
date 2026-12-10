@@ -52,7 +52,9 @@ type APIDeps struct {
 	// ActivityLog serves a session's recorded tool calls and servers.
 	ActivityLog controllers.SessionActivityLog
 	// DeliveredPrompts serves the prompts delivered to a session's agent.
-	DeliveredPrompts   controllers.DeliveredPromptLog
+	DeliveredPrompts controllers.DeliveredPromptLog
+	// SessionEvents serves a session's merged timeline.
+	SessionEvents      controllers.SessionEventSource
 	DesktopWorkspaces  controllers.DesktopWorkspaceService
 	Activity           controllers.ActivityRecorder
 	PRRefresh          controllers.PRRefresher
@@ -272,7 +274,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		},
 		automations:   &controllers.AutomationsController{Svc: deps.Automations},
 		workflow:      &controllers.WorkflowController{Svc: deps.Workflow},
-		activityLog:   &controllers.SessionActivityController{Log: deps.ActivityLog, Prompts: deps.DeliveredPrompts},
+		activityLog:   &controllers.SessionActivityController{Log: deps.ActivityLog, Prompts: deps.DeliveredPrompts, Events: deps.SessionEvents},
 		desktop:       &controllers.DesktopWorkspaceController{Svc: deps.DesktopWorkspaces},
 		usage:         &controllers.UsageController{Svc: deps.UsageSummary, Log: loggerOrDefault(log), Memory: deps.SessionMemory, Steps: deps.SessionSteps, Pressure: memoryPressure(deps.SessionMemory), Report: deps.UsageReport, LimitHistory: deps.UsageLimitHistory, LimitHistorySetting: deps.UsageLimitSetting, Prices: deps.UsagePrices},
 		prs:           &controllers.PRsController{Svc: deps.PRs},

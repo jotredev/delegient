@@ -4309,6 +4309,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a session's merged timeline: tool calls, file reads and edits, delivered prompts, review rounds and PR changes */
+        get: operations["listSessionEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/exit-agent": {
         parameters: {
             query?: never;
@@ -8208,6 +8225,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        CurrentFileResponse: {
+            /** @enum {string} */
+            action: "edit";
+            path: string;
+            /** Format: date-time */
+            since: string;
+        };
         DegradedProject: {
             id: string;
             /** @enum {string} */
@@ -8757,6 +8781,12 @@ export interface components {
             reviewerSurface?: components["schemas"]["DomainReviewerSurface"];
             reviews: components["schemas"]["PRReviewState"][];
             runs: components["schemas"]["ReviewRun"][];
+        };
+        ListSessionEventsResponse: {
+            currentFile: null | components["schemas"]["CurrentFileResponse"];
+            events: components["schemas"]["SessionEventResponse"][];
+            /** Format: date-time */
+            serverNow: string;
         };
         ListSessionMemoryResponse: {
             app?: components["schemas"]["AppMemoryResponse"];
@@ -9773,6 +9803,42 @@ export interface components {
         SessionDeviceResponse: {
             lease: null | components["schemas"]["DeviceLease"];
         };
+        SessionEventResponse: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            ci?: "" | "unknown" | "pending" | "passing" | "failing";
+            command?: string;
+            /** Format: date-time */
+            endedAt?: null | string;
+            exitCode?: null | number;
+            failed?: boolean;
+            /** @description Stable id: tool:<n>, file:<n>, prompt:<n>, review:<runId>, pr:<number>:state or pr:<number>:ci. */
+            id: string;
+            mcpServer?: string;
+            /** @description Tool, skill or MCP tool name. */
+            name?: string;
+            /** @description For a prompt: who caused it. */
+            origin?: string;
+            /** @description File a read or edit touched. */
+            path?: string;
+            prNumber?: number;
+            /** @enum {string} */
+            prState?: "" | "draft" | "open" | "merged" | "closed";
+            prUrl?: string;
+            /**
+             * @description For a prompt: its role. The text is served by delivered-prompts.
+             * @enum {string}
+             */
+            role?: "" | "system" | "task" | "correction";
+            /** @description For a review: its round, counted per reviewer. */
+            round?: number;
+            status?: string;
+            targetSha?: string;
+            /** @enum {string} */
+            type: "command" | "skill" | "mcp" | "file_read" | "file_edit" | "prompt" | "review" | "pr_state" | "pr_ci";
+            verdict?: string;
+        };
         SessionHistoryResponse: {
             offset: number;
             total: number;
@@ -10176,11 +10242,13 @@ export interface components {
             /** @description Exit code, when the agent reports one. */
             exitCode?: null | number;
             failed?: boolean;
+            /** @description Path a file tool touched, relative to the workspace when inside it. */
+            filePath?: string;
             /**
-             * @description What kind of call this is.
+             * @description What kind of call this is. tool is a file read or edit, recorded by name and path only.
              * @enum {string}
              */
-            kind: "command" | "skill" | "mcp";
+            kind: "command" | "skill" | "mcp" | "tool";
             /** @description MCP server name, for an MCP call. */
             mcpServer?: string;
             /** @description Tool name: Bash for a command, the skill name, or the MCP tool name. */
@@ -10857,6 +10925,8 @@ export interface components {
             shells: components["schemas"]["TerminalShellResponse"][];
         };
         ToolCallResponse: {
+            /** @enum {string} */
+            category?: "" | "test" | "build" | "lint" | "typecheck" | "install" | "git" | "github" | "search" | "read";
             command: string;
             durationMs: null | number;
             /** Format: date-time */
@@ -27154,6 +27224,70 @@ export interface operations {
             };
             /** @description Service Unavailable */
             503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listSessionEvents: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 100. */
+                limit?: number;
+                /** @description RFC 3339 time: only events that happened before it. Pass the oldest at of the previous page. */
+                before?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSessionEventsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };

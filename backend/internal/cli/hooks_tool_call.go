@@ -18,6 +18,7 @@ type toolCallHookFacts struct {
 	MCPServer     string `json:"mcpServer,omitempty"`
 	Summary       string `json:"summary,omitempty"`
 	Command       string `json:"command,omitempty"`
+	FilePath      string `json:"filePath,omitempty"`
 	OutputExcerpt string `json:"outputExcerpt,omitempty"`
 	ExitCode      *int   `json:"exitCode,omitempty"`
 	Failed        bool   `json:"failed,omitempty"`
@@ -36,12 +37,20 @@ func hookToolCallFacts(event string, payload []byte) *toolCallHookFacts {
 		ToolInput    json.RawMessage `json:"tool_input"`
 		ToolResponse json.RawMessage `json:"tool_response"`
 		Error        string          `json:"error"`
+		Cwd          string          `json:"cwd"`
 	}
 	if json.Unmarshal(normalizeHookPayload(payload), &p) != nil || p.ToolName == "" {
 		return nil
 	}
 	kind, server, name := domain.ClassifyTool(p.ToolName, p.ToolInput)
 	if kind == "" {
+		// A file tool records its name and path only, never its content.
+		if _, path, ok := domain.ClassifyFileTool(p.ToolName, p.ToolInput); ok {
+			return &toolCallHookFacts{
+				Kind: domain.ToolCallTool, Name: p.ToolName, FilePath: domain.RelativeToolPath(path, p.Cwd),
+				Failed: event == "post-tool-use-failure",
+			}
+		}
 		return nil
 	}
 	facts := &toolCallHookFacts{Kind: kind, Name: name, MCPServer: server}

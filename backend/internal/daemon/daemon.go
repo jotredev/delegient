@@ -1430,6 +1430,7 @@ func Run(buildVersion string) (retErr error) {
 		ToolCalls:          store,
 		ActivityLog:        sessionActivityLog{store},
 		DeliveredPrompts:   store,
+		SessionEvents:      store,
 		Awake:              awakeSvc,
 		Projects:           projectSvc,
 		ArtifactVersions:   lcStack.ArtifactVersions,

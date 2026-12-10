@@ -6,11 +6,12 @@ import "time"
 // reports. It carries a shell command's text and output excerpt only; no other
 // tool's input or output.
 type SessionToolCallFacts struct {
-	Kind          string `json:"kind" enum:"command,skill,mcp" description:"What kind of call this is."`
+	Kind          string `json:"kind" enum:"command,skill,mcp,tool" description:"What kind of call this is. tool is a file read or edit, recorded by name and path only."`
 	Name          string `json:"name,omitempty" description:"Tool name: Bash for a command, the skill name, or the MCP tool name."`
 	MCPServer     string `json:"mcpServer,omitempty" description:"MCP server name, for an MCP call."`
 	Summary       string `json:"summary,omitempty" description:"The tool's own description of what it does, when the agent supplied one."`
 	Command       string `json:"command,omitempty" maxLength:"4096" description:"Shell command text."`
+	FilePath      string `json:"filePath,omitempty" maxLength:"4096" description:"Path a file tool touched, relative to the workspace when inside it."`
 	OutputExcerpt string `json:"outputExcerpt,omitempty" maxLength:"16384" description:"Head and tail of the command output."`
 	ExitCode      *int   `json:"exitCode,omitempty" description:"Exit code, when the agent reports one."`
 	Failed        bool   `json:"failed,omitempty"`
@@ -39,6 +40,9 @@ type ToolCallResponse struct {
 	StartedAt       time.Time  `json:"startedAt"`
 	EndedAt         *time.Time `json:"endedAt"`
 	DurationMs      *int64     `json:"durationMs"`
+	// Category says what a shell command does, in a fixed vocabulary, for the
+	// commands the agent gave no description. Empty when no rule matches.
+	Category string `json:"category,omitempty" enum:",test,build,lint,typecheck,install,git,github,search,read"`
 }
 
 // ListSessionToolCallsResponse lists tool calls, newest first.

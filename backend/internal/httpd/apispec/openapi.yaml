@@ -12430,6 +12430,68 @@ paths:
       summary: Capture the session's device screen as a PNG
       tags:
       - devices
+  /api/v1/sessions/{sessionId}/events:
+    get:
+      operationId: listSessionEvents
+      parameters:
+      - description: Session identifier, e.g. project-1.
+        in: path
+        name: sessionId
+        required: true
+        schema:
+          description: Session identifier, e.g. project-1.
+          type: string
+      - description: Page size, default 100.
+        in: query
+        name: limit
+        schema:
+          description: Page size, default 100.
+          maximum: 500
+          minimum: 1
+          type: integer
+      - description: 'RFC 3339 time: only events that happened before it. Pass the
+          oldest at of the previous page.'
+        in: query
+        name: before
+        schema:
+          description: 'RFC 3339 time: only events that happened before it. Pass the
+            oldest at of the previous page.'
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ListSessionEventsResponse'
+          description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: 'List a session''s merged timeline: tool calls, file reads and edits,
+        delivered prompts, review rounds and PR changes'
+      tags:
+      - workflow
   /api/v1/sessions/{sessionId}/exit-agent:
     post:
       operationId: exitAgent
@@ -23752,6 +23814,22 @@ components:
       - createdAt
       - updatedAt
       type: object
+    CurrentFileResponse:
+      properties:
+        action:
+          enum:
+          - edit
+          type: string
+        path:
+          type: string
+        since:
+          format: date-time
+          type: string
+      required:
+      - path
+      - action
+      - since
+      type: object
     DegradedProject:
       properties:
         id:
@@ -25245,6 +25323,25 @@ components:
       - reviews
       - runs
       - activeReviewers
+      type: object
+    ListSessionEventsResponse:
+      properties:
+        currentFile:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/CurrentFileResponse'
+            type: object
+        events:
+          items:
+            $ref: '#/components/schemas/SessionEventResponse'
+          type: array
+        serverNow:
+          format: date-time
+          type: string
+      required:
+      - serverNow
+      - events
+      - currentFile
       type: object
     ListSessionMemoryResponse:
       properties:
@@ -27857,6 +27954,93 @@ components:
       required:
       - lease
       type: object
+    SessionEventResponse:
+      properties:
+        at:
+          format: date-time
+          type: string
+        ci:
+          enum:
+          - ""
+          - unknown
+          - pending
+          - passing
+          - failing
+          type: string
+        command:
+          type: string
+        endedAt:
+          format: date-time
+          type:
+          - "null"
+          - string
+        exitCode:
+          type:
+          - "null"
+          - integer
+        failed:
+          type: boolean
+        id:
+          description: 'Stable id: tool:<n>, file:<n>, prompt:<n>, review:<runId>,
+            pr:<number>:state or pr:<number>:ci.'
+          type: string
+        mcpServer:
+          type: string
+        name:
+          description: Tool, skill or MCP tool name.
+          type: string
+        origin:
+          description: 'For a prompt: who caused it.'
+          type: string
+        path:
+          description: File a read or edit touched.
+          type: string
+        prNumber:
+          type: integer
+        prState:
+          enum:
+          - ""
+          - draft
+          - open
+          - merged
+          - closed
+          type: string
+        prUrl:
+          type: string
+        role:
+          description: 'For a prompt: its role. The text is served by delivered-prompts.'
+          enum:
+          - ""
+          - system
+          - task
+          - correction
+          type: string
+        round:
+          description: 'For a review: its round, counted per reviewer.'
+          type: integer
+        status:
+          type: string
+        targetSha:
+          type: string
+        type:
+          enum:
+          - command
+          - skill
+          - mcp
+          - file_read
+          - file_edit
+          - prompt
+          - review
+          - pr_state
+          - pr_ci
+          type: string
+        verdict:
+          type: string
+      required:
+      - id
+      - type
+      - at
+      type: object
     SessionHistoryResponse:
       properties:
         offset:
@@ -28913,12 +29097,19 @@ components:
           - integer
         failed:
           type: boolean
+        filePath:
+          description: Path a file tool touched, relative to the workspace when inside
+            it.
+          maxLength: 4096
+          type: string
         kind:
-          description: What kind of call this is.
+          description: What kind of call this is. tool is a file read or edit, recorded
+            by name and path only.
           enum:
           - command
           - skill
           - mcp
+          - tool
           type: string
         mcpServer:
           description: MCP server name, for an MCP call.
@@ -30578,6 +30769,19 @@ components:
       type: object
     ToolCallResponse:
       properties:
+        category:
+          enum:
+          - ""
+          - test
+          - build
+          - lint
+          - typecheck
+          - install
+          - git
+          - github
+          - search
+          - read
+          type: string
         command:
           type: string
         durationMs:

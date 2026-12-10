@@ -1063,6 +1063,7 @@ type SessionToolCall struct {
 	Failed        int64
 	StartedAt     time.Time
 	EndedAt       sql.NullTime
+	FilePath      string
 }
 
 type SessionVersionMove struct {
