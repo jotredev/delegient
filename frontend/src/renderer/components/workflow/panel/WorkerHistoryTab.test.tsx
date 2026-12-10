@@ -91,10 +91,10 @@ describe("WorkerHistoryTab", () => {
 		expect(failed).toHaveTextContent("Failed · exit 1");
 	});
 
-	it("always says what Delegient does not keep, and counts the events", async () => {
+	it("counts the events and adds no note about what Delegient does not keep", async () => {
 		show(43);
 		await screen.findAllByTestId("history-event");
-		expect(screen.getByTestId("history-partial")).toHaveTextContent("File reads and edits only show up from when Delegient started recording them");
+		expect(screen.queryByTestId("history-partial")).not.toBeInTheDocument();
 		expect(screen.getByText(/· \d+ events/)).toBeInTheDocument();
 	});
 
@@ -106,14 +106,13 @@ describe("WorkerHistoryTab", () => {
 		expect(servers).not.toHaveBeenCalled();
 	});
 
-	it("says there is no data yet when nothing happened, with the note still visible", async () => {
+	it("says there is no data yet when nothing happened", async () => {
 		segments.mockResolvedValue([]);
 		servers.mockResolvedValue([]);
 		prs.mockResolvedValue([]);
 		events.mockResolvedValue({ currentFile: null, events: [], serverNow: new Date().toISOString() });
 		show(43);
 		expect(await screen.findByText("No data yet.")).toBeInTheDocument();
-		expect(screen.getByTestId("history-partial")).toBeInTheDocument();
 	});
 
 	it("warns when the timeline was cut at the page limit", async () => {

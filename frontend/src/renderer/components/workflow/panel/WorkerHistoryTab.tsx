@@ -107,8 +107,7 @@ function VirtualEvents({ events }: { events: readonly HistoryEvent[] }) {
 /**
  * Historial: everything the worker did, oldest first. It merges the daemon's timeline (commands,
  * skills, MCP calls, file reads and edits, prompts, review rounds, PR and CI changes) with the node's
- * time segments (stopped time reads as «Detenido»), the PR's commits and its servers, and says what
- * Delegient does not keep.
+ * time segments (stopped time reads as «Detenido»), the PR's commits and its servers.
  */
 export function WorkerHistoryTab({ plan, node, agent = node.agent }: { plan: WorkflowPlan; node: PlanNode; agent?: string }) {
 	const { t } = useTranslation();
@@ -156,7 +155,6 @@ export function WorkerHistoryTab({ plan, node, agent = node.agent }: { plan: Wor
 					</ol>
 				)}
 				{truncated ? <p className="mt-2.5 text-control text-muted-foreground">{t("workflow.history.truncated", { count: SESSION_EVENTS_LIMIT })}</p> : null}
-				<p className="mt-2.5 text-control text-muted-foreground" data-testid="history-partial">{t("workflow.history.partial")}</p>
 			</PanelSection>
 		</div>
 	);

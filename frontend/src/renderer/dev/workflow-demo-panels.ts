@@ -398,6 +398,11 @@ const ACTIVITY: Record<number, Activity> = {
 		],
 		files: [
 			{ path: "backend/internal/auth/oauth.go", minutesAgo: 108, action: "read" },
+			{ path: "backend/internal/auth/session.go", minutesAgo: 107.5, action: "read" },
+			{ path: "frontend/src/renderer/lib/auth.ts", minutesAgo: 107, action: "read" },
+			{ path: "backend/internal/auth/token.go", minutesAgo: 106.5, action: "read" },
+			{ path: "backend/internal/auth/oauth_test.go", minutesAgo: 106, action: "read" },
+			{ path: "backend/internal/config/config.go", minutesAgo: 105.5, action: "read" },
 			{ path: "backend/internal/auth/refresh_test.go", minutesAgo: 101, action: "edit" },
 			{ path: "backend/internal/auth/refresh.go", minutesAgo: 94, action: "edit" },
 			{ path: "backend/internal/auth/session_store.go", minutesAgo: 66, action: "edit" },

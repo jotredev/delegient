@@ -297,6 +297,28 @@ describe("buildHistoryEvents", () => {
 		expect(list.find((e) => e.id === "pr:58:ci2")?.failed).toBe(true);
 	});
 
+	it("folds back-to-back reads into one row with the first names, and keeps a lone read as it is", () => {
+		const read = (id: string, path: string, minute: number) => event({ id, type: "file_read", path, at: `2026-12-09T12:0${minute}:00Z` });
+		const list = buildHistoryEvents({
+			...base,
+			events: [read("r1", "internal/auth/oauth.go", 1), read("r2", "internal/auth/session.go", 2), read("r3", "frontend/auth.ts", 3), read("r4", "internal/auth/oauth.go", 4), read("r5", "README.md", 5), event({ id: "e1", type: "file_edit", path: "b.go", at: "2026-12-09T12:06:00Z" }), read("r6", "c.go", 7)],
+		});
+		expect(list.map((e) => e.id)).toEqual(["reads:r1", "e1", "r6"]);
+		expect(list[0]).toMatchObject({ at: "2026-12-09T12:01:00Z", type: "read", title: { key: "workflow.history.readGroup", values: { count: 4 } }, detail: { text: "oauth.go, session.go, auth.ts…" } });
+		const sameFile = buildHistoryEvents({ ...base, events: [read("x1", "a.go", 1), read("x2", "a.go", 2)] });
+		expect(sameFile.map((e) => e.id)).toEqual(["x1"]);
+	});
+
+	it("folds back-to-back commits into «N commits» with the first and last hash", () => {
+		const commit = (sha: string, minute: number) => ({ sha, headline: `h ${sha}`, committedAt: `2026-12-09T12:${minute}:00Z` });
+		const four = buildHistoryEvents({ ...base, commits: [commit("e41b0a2aa", 10), commit("3f9c1d8bb", 11), commit("b27e6a0cc", 12), commit("9b21d4edd", 13)] });
+		expect(four).toEqual([{ id: "commits:commit:e41b0a2aa", at: "2026-12-09T12:10:00Z", type: "commit", title: { key: "workflow.history.commitGroup", values: { count: 4 } }, detail: { text: "e41b0a2 … 9b21d4e" }, monoDetail: true }]);
+		const two = buildHistoryEvents({ ...base, commits: [commit("a1f3c9e00", 10), commit("5d2e7b100", 11)] });
+		expect(two[0]?.detail).toEqual({ text: "a1f3c9e, 5d2e7b1" });
+		const split = buildHistoryEvents({ ...base, commits: [commit("a1f3c9e00", 10), commit("5d2e7b100", 30)], servers: [server({ id: 1, startedAt: "2026-12-09T12:20:00Z", stoppedAt: null })] });
+		expect(split.map((e) => e.id)).toEqual(["commit:a1f3c9e00", "server:1:on", "commit:5d2e7b100"]);
+	});
+
 	it("ignores a commit without a date and an event without a valid time", () => {
 		expect(buildHistoryEvents({ ...base, commits: [{ sha: "abc", headline: "x", committedAt: null }], events: [event({ id: "bad", at: "nope" })] })).toEqual([]);
 	});

@@ -1,6 +1,6 @@
 import type { components } from "../../api/schema";
 import type { WorkspaceFileSummary, WorkspaceFilesResponse, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
-import type { MessageKey } from "../i18n/messages";
+import type { MessageKey, PluralMessageKey } from "../i18n/messages";
 import type { DiffRow } from "./diff-parser";
 import type { WorkflowNode, WorkflowPlan } from "./workflow-graph";
 
@@ -343,7 +343,7 @@ export function runningCommand(calls: readonly ToolCall[], servers: readonly Ses
 // ---- Historial --------------------------------------------------------------------------
 
 export type HistoryType = "plan" | "prompt" | "command" | "skill" | "mcp" | "server" | "commit" | "pr" | "integration" | "ci" | "review" | "state" | "read" | "edit";
-export type HistoryText = { key: MessageKey; values?: Record<string, string | number> } | { text: string };
+export type HistoryText = { key: MessageKey | PluralMessageKey; values?: Record<string, string | number> } | { text: string };
 export type HistoryEvent = { id: string; at: string; type: HistoryType; failed?: boolean; title: HistoryText; detail?: HistoryText; mono?: boolean; monoDetail?: boolean };
 
 export type HistorySources = {
@@ -415,7 +415,8 @@ function fromEvent(event: SessionEvent, reviewer: string): HistoryEvent | null {
  * Every source of the worker's story as one list, oldest first: the daemon's merged timeline
  * (commands, skills, MCP calls, file reads and edits, prompts, review rounds, PR and CI changes),
  * the node's stopped time («Detenido»), the PR's commits and the servers it
- * switched on and off. Ids dedupe, so refetching a source never repeats an event.
+ * switched on and off. Ids dedupe, so refetching a source never repeats an event; back-to-back reads
+ * and commits fold into one row each.
  */
 export function buildHistoryEvents(sources: HistorySources): HistoryEvent[] {
 	const out = new Map<string, HistoryEvent>();
@@ -434,5 +435,42 @@ export function buildHistoryEvents(sources: HistorySources): HistoryEvent[] {
 		add({ id: `server:${server.id}:on`, at: server.startedAt, type: "server", title: { key: "workflow.history.server.on" }, detail: { text: server.command }, monoDetail: true });
 		if (server.stoppedAt) add({ id: `server:${server.id}:off`, at: server.stoppedAt, type: "server", title: { key: "workflow.history.server.off" }, detail: { text: server.command }, monoDetail: true });
 	}
-	return [...out.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id));
+	return groupRuns([...out.values()].sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || a.id.localeCompare(b.id)));
+}
+
+const READ_NAMES_SHOWN = 3;
+const baseName = (path: string) => path.split(/[\\/]/).filter(Boolean).pop() ?? path;
+
+/** True when a row joins the run before it: a read after a read, a commit after a commit. */
+const groupable = (event: HistoryEvent) => (event.type === "read" && !event.failed && "text" in event.title) || (event.type === "commit" && event.id.startsWith("commit:"));
+
+/**
+ * Collapses back-to-back reads into «Read 6 files» (the first names below) and back-to-back commits
+ * into «4 commits» (first and last hash below), as the mockup draws them. A lone row, or a run that
+ * reads one file again and again, stays as it was.
+ */
+function groupRuns(events: HistoryEvent[]): HistoryEvent[] {
+	const out: HistoryEvent[] = [];
+	for (let start = 0; start < events.length; ) {
+		const first = events[start] as HistoryEvent;
+		let end = start + 1;
+		if (groupable(first)) while (end < events.length && events[end]?.type === first.type && groupable(events[end] as HistoryEvent)) end++;
+		const run = events.slice(start, end);
+		start = end;
+		if (first.type === "read") {
+			const names = [...new Set(run.map((event) => ("text" in event.title ? event.title.text : "")))];
+			if (names.length < 2) {
+				out.push(first);
+				continue;
+			}
+			const shown = names.slice(0, READ_NAMES_SHOWN).map(baseName).join(", ");
+			out.push({ id: `reads:${first.id}`, at: first.at, type: "read", title: { key: "workflow.history.readGroup", values: { count: names.length } }, detail: { text: names.length > READ_NAMES_SHOWN ? `${shown}…` : shown }, monoDetail: true });
+		} else if (first.type === "commit" && run.length > 1) {
+			const hashes = run.map((event) => (event.detail && "text" in event.detail ? event.detail.text : ""));
+			out.push({ id: `commits:${first.id}`, at: first.at, type: "commit", title: { key: "workflow.history.commitGroup", values: { count: run.length } }, detail: { text: hashes.length > 2 ? `${hashes[0]} … ${hashes[hashes.length - 1]}` : hashes.join(", ") }, monoDetail: true });
+		} else {
+			out.push(...run);
+		}
+	}
+	return out;
 }
