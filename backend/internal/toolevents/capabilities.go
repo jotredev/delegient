@@ -125,8 +125,8 @@ var declared = []Capabilities{
 	cap(domain.HarnessKiro, GroupSingleEvent, hookNotYet("only preToolUse is installed: no result, no end")),
 	cap(domain.HarnessMemcode, GroupSingleEvent, hookNotYet("only pre_tool_use is installed: no result, no end"), transcriptNotYet("import wire carries tool use ids; no tool extractor")),
 	cap(domain.HarnessCopilot, GroupSingleEvent, hookNotYet("preToolUse is mapped to permission requests only: no result"), transcriptNotYet("events.jsonl carries tool calls and results; no tool extractor"), chatNotYet(reasonChat)),
-	cap(domain.HarnessOpenCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool"), transcriptNotYet("opencode.db is read for sessions, no tool extractor"), chatNotYet(reasonChat)),
-	cap(domain.HarnessOpenCodeV2, GroupPlugin, hookNotYet("the plugin forwards tool name and id only, no input or result"), transcriptNotYet("opencode.db is read for sessions, no tool extractor"), chatNotYet(reasonChat)),
+	cap(domain.HarnessOpenCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool"), transcriptNotYet("OpenCode 1 keeps tool calls in the part table of opencode.db, which the usage reader already opens for token usage; no OpenCode 1 database was captured to verify a tool parser against"), chatNotYet(reasonChat)),
+	openCodeV2Capabilities(),
 	cap(domain.HarnessMiMoCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool")),
 	cap(domain.HarnessKilocode, GroupPlugin, hookNotYet("the plugin does not use the tool events"), transcriptNotYet("global SQLite is read for sessions, no tool extractor")),
 	cap(domain.HarnessOMP, GroupPlugin, hookNotYet("the extension forwards tool approvals only"), transcriptNotYet("pi-family JSONL, no tool extractor"), chatNotYet(reasonChat)),
@@ -227,6 +227,35 @@ func codexCapabilities() Capabilities {
 			rollout(FieldExitCode, "commands only; absent when Codex gave none"),
 			rollout(FieldResponseBytes, "MCP calls only, the text blocks of the result"),
 			rollout(FieldSubagent, "true for calls read from a subagent's own rollout"),
+		},
+	}
+}
+
+func openCodeV2Capabilities() Capabilities {
+	db := func(f Field, reason string) FieldSupport {
+		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
+	}
+	return Capabilities{
+		Harness: domain.HarnessOpenCodeV2, Group: GroupPlugin, Status: SupportProvided,
+		Sources: []SourceSupport{
+			{Source: domain.ToolSourceHook, Status: SupportNotYet, Reason: "the plugin forwards the tool name and id only; the database carries every tool with real times"},
+			{Source: domain.ToolSourceTranscript, Status: SupportProvided},
+			{Source: domain.ToolSourceChat, Status: SupportNotYet, Reason: reasonChat},
+		},
+		Fields: []FieldSupport{
+			db(FieldID, "the call id OpenCode wrote; a repeated read of the same row does not duplicate a call"),
+			db(FieldKind, "command, mcp, read, edit, search, web, skill and subagent; names other than shell, read, write, glob and grep are mapped from OpenCode's documented tool names, not yet seen in a captured database; other tools (todo list, questions) are not recorded"),
+			db(FieldToolName, ""),
+			db(FieldMCP, "OpenCode names an MCP tool <server>_<tool>; the first underscore is taken as the boundary, so a server name with an underscore splits wrongly"),
+			db(FieldCommand, ""),
+			db(FieldOutputExcerpt, "commands only"),
+			db(FieldFilePaths, "one path per read or edit; a patch that names its files only inside its text is not recorded"),
+			db(FieldStartedAt, "the time OpenCode ran the call"),
+			db(FieldEndedAt, "the time OpenCode stamped; a call still running has none"),
+			db(FieldStatus, "ok or failed; running while the call is in flight; unknown when the response ended with the call unfinished"),
+			db(FieldExitCode, "commands only; absent when the call never ran"),
+			db(FieldResponseBytes, "MCP calls only, the text blocks of the result"),
+			db(FieldSubagent, "true for calls read from a child session of the session"),
 		},
 	}
 }

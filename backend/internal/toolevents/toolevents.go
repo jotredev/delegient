@@ -41,13 +41,14 @@ func (r *Registry) Lookup(h domain.AgentHarness) (domain.ToolEventAdapter, bool)
 	return a, true
 }
 
-// Default is the registry of the adapters that ship: Claude Code (hooks) and
-// Codex (rollout). Every other harness records nothing until its adapter is
+// Default is the registry of the adapters that ship: Claude Code (hooks), Codex
+// (rollout) and OpenCode 2 (session_message rows). Every other harness records nothing until its adapter is
 // written against payloads captured from the real harness.
 func Default() *Registry {
 	r := NewRegistry()
 	r.Register(ClaudeCode{})
 	r.Register(Codex{})
+	r.Register(OpenCode{For: domain.HarnessOpenCodeV2})
 	return r
 }
 

@@ -40,11 +40,11 @@ func TestRegistryUsesOnlyRegisteredVerifiedAdapters(t *testing.T) {
 	}
 }
 
-func TestDefaultRegistryShipsClaudeCodeAndCodex(t *testing.T) {
+func TestDefaultRegistryShipsTheVerifiedAdapters(t *testing.T) {
 	r := Default()
 	for _, h := range domain.AllHarnesses {
 		_, ok := r.Lookup(h)
-		if want := h == domain.HarnessClaudeCode || h == domain.HarnessCodex; ok != want {
+		if want := h == domain.HarnessClaudeCode || h == domain.HarnessCodex || h == domain.HarnessOpenCodeV2; ok != want {
 			t.Errorf("%s: adapter registered = %v, want %v", h, ok, want)
 		}
 	}
