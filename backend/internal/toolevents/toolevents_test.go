@@ -44,7 +44,7 @@ func TestDefaultRegistryShipsTheVerifiedAdapters(t *testing.T) {
 	r := Default()
 	for _, h := range domain.AllHarnesses {
 		_, ok := r.Lookup(h)
-		if want := h == domain.HarnessClaudeCode || h == domain.HarnessCodex || h == domain.HarnessOpenCodeV2; ok != want {
+		if want := h == domain.HarnessClaudeCode || h == domain.HarnessCodex || h == domain.HarnessOpenCodeV2 || h == domain.HarnessAgy; ok != want {
 			t.Errorf("%s: adapter registered = %v, want %v", h, ok, want)
 		}
 	}
