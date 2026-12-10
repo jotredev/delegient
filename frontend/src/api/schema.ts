@@ -6504,6 +6504,8 @@ export interface components {
             fields: components["schemas"]["ToolFieldCapability"][];
             /** @description The adapter family this agent belongs to. */
             group: string;
+            /** @description The tool-call kinds recorded through any provided source (command, mcp, read, edit, search, web, subagent, skill, other). Empty when no source is provided. */
+            kinds: string[];
             sources: components["schemas"]["ToolSourceCapability"][];
             /**
              * @description provided when any source reports tool calls today.
@@ -11121,6 +11123,8 @@ export interface components {
             status: "provided" | "not_yet" | "not_available";
         };
         ToolSourceCapability: {
+            /** @description The tool-call kinds this source records. Empty unless the source is provided. */
+            kinds: string[];
             /** @description Why it is not provided, or the plan. Empty when provided. */
             reason?: string;
             /** @enum {string} */
