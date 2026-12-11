@@ -70,13 +70,34 @@ type Spec = {
 
 const nodeId = (n: number) => `node-${n}`;
 
+type RuleCheck = Round["ruleChecks"][number];
+
+/** The project rules the demo reviewer checks, one by one, with the file each comes from. */
+const DEMO_RULES: Array<Pick<RuleCheck, "id" | "text" | "source" | "sourceLine">> = [
+	{ id: "rule-tests", source: "AGENTS.md", sourceLine: 12, text: "Cada cambio incluye sus tests" },
+	{ id: "rule-attribution", source: "AGENTS.md", sourceLine: 27, text: "Sin atribución de IA en commits ni en el PR" },
+	{ id: "rule-secrets", source: "AGENTS.md", sourceLine: 41, text: "Ningún secreto se guarda en texto plano" },
+	{ id: "rule-i18n", source: "CLAUDE.md", sourceLine: 9, text: "Todo texto visible pasa por el sistema de traducciones" },
+];
+
+const ROUND_TEXT: Record<string, string> = {
+	approved: "Los endpoints cumplen el contrato de los dos proveedores y los errores de OAuth tienen un mensaje claro. Los tests cubren el camino feliz y el rechazo del código.",
+	changes_requested: "El token de la sesión se escribe en disco en texto plano.\n\n- Guárdalo en el llavero del sistema.\n- Añade un test de renovación con el reloj adelantado.",
+};
+
+/** One review round. A round that asked for changes fails the secrets rule; an approving round meets all of them. */
 function round(index: number, verdict: Round["verdict"], now: number): Round {
 	return {
-		body: "",
+		body: ROUND_TEXT[verdict] ?? "",
 		commit: ["9b21d4e", "a1f3c9e", "c90a4f2"][index] ?? "0000000",
-		createdAt: new Date(now - 3_600_000).toISOString(),
+		createdAt: new Date(now - (3 - index) * 3_600_000 / 2).toISOString(),
+		reviewerHarness: "codex",
+		reviewerModel: "gpt-5-codex",
 		round: index + 1,
-		ruleChecks: [],
+		ruleChecks:
+			verdict === ""
+				? DEMO_RULES.map((rule) => ({ ...rule, kind: "project" as const, status: "pending" as const }))
+				: DEMO_RULES.map((rule) => ({ ...rule, kind: "project" as const, status: verdict === "changes_requested" && rule.id === "rule-secrets" ? ("failed" as const) : ("passed" as const) })),
 		runId: `run-${index + 1}`,
 		status: verdict === "" ? "running" : "completed",
 		verdict,

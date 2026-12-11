@@ -2,7 +2,7 @@ import type { components } from "../../api/schema";
 import type { WorkspaceFileSummary, WorkspaceFilesResponse, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
 import type { MessageKey, PluralMessageKey } from "../i18n/messages";
 import type { DiffRow } from "./diff-parser";
-import type { WorkflowNode, WorkflowPlan } from "./workflow-graph";
+import type { WorkflowNode, WorkflowPlan, WorkflowReviewer } from "./workflow-graph";
 
 export type PlanNode = WorkflowNode;
 export type PrRemoteFile = components["schemas"]["PRRemoteFile"];
@@ -473,4 +473,104 @@ function groupRuns(events: HistoryEvent[]): HistoryEvent[] {
 		}
 	}
 	return out;
+}
+
+// ---- Revisor, Issue and PR final --------------------------------------------------------------------
+
+export type ReviewerRound = WorkflowReviewer["rounds"][number];
+export type RuleCheck = ReviewerRound["ruleChecks"][number];
+
+export type RoundVerdict = "approved" | "changes_requested" | "running" | "none";
+
+/**
+ * What a round said. The daemon's verdict is only `approved` or `changes_requested`; any other value is
+ * «no verdict», except on the round the reviewer is working on right now (`running`).
+ */
+export function roundVerdict(round: Pick<ReviewerRound, "verdict">, running: boolean): RoundVerdict {
+	if (round.verdict === "approved" || round.verdict === "changes_requested") return round.verdict;
+	return running ? "running" : "none";
+}
+
+/** The newest round, or null before the first review. */
+export function lastRound(reviewer: Pick<WorkflowReviewer, "rounds">): ReviewerRound | null {
+	return reviewer.rounds.reduce<ReviewerRound | null>((latest, round) => (latest === null || round.round > latest.round ? round : latest), null);
+}
+
+/** «What happens next» for a reviewer, from its own state and whether its worker is already integrated. */
+export function reviewerNextKey(state: WorkflowReviewer["state"], integrated: boolean): MessageKey {
+	switch (state) {
+		case "waiting_pr": return "workflow.reviewer.next.waiting_pr";
+		case "reviewing": return "workflow.reviewer.next.reviewing";
+		case "approved": return integrated ? "workflow.reviewer.next.integrated" : "workflow.reviewer.next.approved";
+		case "changes_requested": return "workflow.reviewer.next.changes_requested";
+	}
+}
+
+/**
+ * The project rules the reviewer checked, from the last round. `unavailable` when the review predates the rules,
+ * `pending` while there is nothing to list yet or a rule is still open, `done` once every listed rule has an answer.
+ */
+export function ruleChecksOf(reviewer: Pick<WorkflowReviewer, "rounds" | "ruleChecksAvailable">): { intro: "unavailable" | "pending" | "done"; checks: RuleCheck[] } {
+	if (!reviewer.ruleChecksAvailable) return { intro: "unavailable", checks: [] };
+	const checks = lastRound(reviewer)?.ruleChecks ?? [];
+	return { intro: checks.length === 0 || checks.some((check) => check.status === "pending") ? "pending" : "done", checks };
+}
+
+const WORKING_STATES: ReadonlySet<PlanNode["state"]> = new Set(["working", "fixing", "waiting_ci", "in_review", "waiting_human", "ready_to_integrate"]);
+const WAITING_STATES: ReadonlySet<PlanNode["state"]> = new Set(["queued", "waiting_deps"]);
+
+/** The nodes that are sub-issues of the plan (a sync node is not one). */
+export function subIssueNodes(plan: WorkflowPlan): PlanNode[] {
+	return plan.nodes.filter((node) => node.kind !== "sync");
+}
+
+/** How many sub-issues are done, in progress or still waiting: the «1 integrated · 2 working · 1 waiting» line. */
+export function issueTally(plan: WorkflowPlan): { total: number; integrated: number; working: number; waiting: number } {
+	const nodes = subIssueNodes(plan);
+	return {
+		total: nodes.length,
+		integrated: nodes.filter((node) => node.state === "integrated").length,
+		working: nodes.filter((node) => WORKING_STATES.has(node.state)).length,
+		waiting: nodes.filter((node) => WAITING_STATES.has(node.state)).length,
+	};
+}
+
+/** The orchestrator's estimate for the whole issue: the sum of the workers' estimates, only when EVERY worker has one. */
+export function estimateTotal(plan: WorkflowPlan): number | null {
+	const nodes = subIssueNodes(plan);
+	if (nodes.length === 0 || nodes.some((node) => node.estimateSeconds === null)) return null;
+	return nodes.reduce((sum, node) => sum + (node.estimateSeconds ?? 0), 0);
+}
+
+export type FinalPrChecklist = {
+	subIssues: { done: number; total: number; ok: boolean };
+	/** `null` while the CI has not run (or the PR is not open). */
+	ci: boolean | null;
+	conflicts: boolean | null;
+	/** `null` when the daemon does not say how far the issue branch is from main. */
+	upToDate: { ok: boolean; behind: number } | null;
+	/** Always the person's: pending until the PR is merged. */
+	yourReview: boolean | null;
+	verdict: "yes" | "notYet";
+};
+
+/** «Can it be integrated into main?» from the daemon's facts only; whatever it does not say stays `null`, never green. */
+export function finalPrChecklist(plan: WorkflowPlan): FinalPrChecklist {
+	const nodes = subIssueNodes(plan);
+	const done = nodes.filter((node) => node.state === "integrated").length;
+	const pr = plan.finalPr;
+	const ci = !pr || pr.ci === "unknown" || pr.ci === "pending" ? null : pr.ci === "passing";
+	const conflicts = !pr || !pr.mergeability ? null : pr.mergeability === "conflicting" ? false : pr.mergeability === "mergeable" || pr.mergeability === "merged" ? true : null;
+	const behind = plan.issue.sync?.behindDefault;
+	const upToDate = behind === undefined ? null : { behind, ok: behind === 0 };
+	const subIssues = { done, ok: nodes.length > 0 && done === nodes.length, total: nodes.length };
+	const merged = pr?.state === "merged";
+	return {
+		ci,
+		conflicts,
+		subIssues,
+		upToDate,
+		verdict: subIssues.ok && ci === true && conflicts !== false ? "yes" : "notYet",
+		yourReview: merged ? true : null,
+	};
 }

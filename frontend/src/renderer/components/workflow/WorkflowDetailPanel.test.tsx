@@ -34,6 +34,12 @@ describe("WorkflowDetailPanel router", () => {
 		expect(screen.getByText("#41 · Worker")).toBeInTheDocument();
 	});
 
+	it("routes a reviewer card to the reviewer panel", () => {
+		renderPanel("reviewer:node-43");
+		expect(screen.getByTestId("reviewer-panel")).toBeInTheDocument();
+		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Review of #43");
+	});
+
 	it("keeps the placeholder for the cards whose panels arrive later", () => {
 		renderPanel("final");
 		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("The detail of this step is coming soon.");
