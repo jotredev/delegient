@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoNodeMetrics, demoNodeTime, demoChanges, demoDeliveredPrompts, demoEvents, demoFileDiff, demoFirstRequest, demoPrFiles, demoSegments, demoServers, demoToolCalls, demoWorkerPrs, demoWorkspaceGone } from "./workflow-demo-panels";
+import { demoNodeMetrics, demoOrchestratorPrompts, demoPlanTime, demoPlanTotals, demoSessionView, demoNodeTime, demoChanges, demoDeliveredPrompts, demoEvents, demoFileDiff, demoFirstRequest, demoPrFiles, demoSegments, demoServers, demoToolCalls, demoWorkerPrs, demoWorkspaceGone } from "./workflow-demo-panels";
 import { workflowDemoPlan } from "./workflow-demo-fixture";
 
 describe("workflow demo panels fixture", () => {
@@ -16,7 +16,8 @@ describe("workflow demo panels fixture", () => {
 	it("gives a started worker its first request and a worker that never ran none", () => {
 		expect(demoFirstRequest("midflight", "worker-42", 0)?.text).toContain("Google");
 		expect(demoFirstRequest("created", "worker-42", 0)).toBeNull();
-		expect(demoFirstRequest("midflight", "nobody", 0)).toBeNull();
+		expect(demoFirstRequest("created", "orch", 0)).toBeNull();
+	expect(demoFirstRequest("midflight", "orch", 0)?.text).toContain("iniciar sesión con Google y con GitHub");
 	});
 
 	it("gives every state of the changes tab to worker #43: commits, uncommitted work, a deleted file and threads", () => {
@@ -117,5 +118,37 @@ describe("workflow demo panels fixture", () => {
 
 	it("shows no time or usage before a plan has started", () => {
 		for (const node of workflowDemoPlan("created", "s").nodes) expect(node.usage.available).toBe(false);
+	});
+});
+
+describe("workflow demo panels fixture: orchestrator, plan time and reviewer rounds", () => {
+	it("gives the orchestrator its standing rules, the person's request and one later message, in order", () => {
+		const prompts = demoOrchestratorPrompts("midflight", Date.now());
+		expect(prompts.map((prompt) => [prompt.role, prompt.origin])).toEqual([["system", "delegient"], ["task", "person"], ["correction", "person"]]);
+		expect(demoOrchestratorPrompts("created", Date.now())).toEqual([]);
+		expect(demoDeliveredPrompts("midflight", "orch", Date.now())).toHaveLength(3);
+	});
+
+	it("reports an agent line for the orchestrator and none for a worker", () => {
+		expect(demoSessionView("midflight", "orch")).toEqual({ effort: "high", harness: "claude-code", model: "claude-opus-5-5" });
+		expect(demoSessionView("midflight", "worker-41")).toBeNull();
+	});
+
+	it("totals the plan's time from the nodes: stopped time is in nobody's sum", () => {
+		const now = Date.now();
+		const time = demoPlanTime("midflight", now);
+		expect(time.perNode.map((node) => node.nodeId)).toEqual(["node-41", "node-42", "node-43", "node-44"]);
+		expect(time.totals.agentWorkSeconds).toBe(time.perNode.reduce((sum, node) => sum + node.workSeconds, 0));
+		expect(time.totals).toEqual(demoPlanTotals("midflight", now));
+		expect(time.totals.estimateSeconds).toBe(170 * 60);
+		expect(demoPlanTime("created", now).segments).toEqual([]);
+		expect(demoPlanTotals("created", now).estimateSeconds).toBeNull();
+	});
+
+	it("gives the reviewer rounds a text, a model and the project rules, one failing on the round that asked for changes", () => {
+		const plan = workflowDemoPlan("done", "orch");
+		const rounds = (plan.nodes.find((node) => node.subIssue.number === 43)?.reviewer?.rounds ?? []).map((round) => [round.verdict, round.ruleChecks.filter((rule) => rule.status === "failed").length]);
+		expect(rounds).toEqual([["changes_requested", 1], ["approved", 0]]);
+		expect(plan.nodes[0]?.reviewer?.rounds[0]?.reviewerModel).toBe("gpt-5-codex");
 	});
 });

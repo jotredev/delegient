@@ -9,8 +9,10 @@ vi.mock("../../lib/workflow-panel-queries", () => ({
 	fetchFirstRequest: vi.fn().mockResolvedValue(null),
 	fetchWorkerPrs: vi.fn().mockResolvedValue([]),
 	fetchWorkerChanges: vi.fn().mockResolvedValue({ data: null, demo: false }),
+	fetchDeliveredPrompts: vi.fn().mockResolvedValue([]),
+	fetchSessionView: vi.fn().mockResolvedValue(null),
 	fetchWorkerFileDiff: vi.fn().mockResolvedValue({ patch: "", deferred: null, error: null }),
-	workflowPanelKeys: { firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
+	workflowPanelKeys: { prompts: (id: string) => ["pr", id], sessionView: (id: string) => ["sv", id], firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
 }));
 
 import { WorkflowDetailPanel } from "./WorkflowDetailPanel";
@@ -38,6 +40,18 @@ describe("WorkflowDetailPanel router", () => {
 		renderPanel("reviewer:node-43");
 		expect(screen.getByTestId("reviewer-panel")).toBeInTheDocument();
 		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Review of #43");
+	});
+
+	it("routes the issue card to the issue panel and opens Instructions for the request section", () => {
+		render(
+			<QueryClientProvider client={new QueryClient()}>
+				<TooltipProvider>
+					<WorkflowDetailPanel onClose={vi.fn()} onSelect={vi.fn()} plan={plan} selection={{ nodeId: "issue", section: "request" }} />
+				</TooltipProvider>
+			</QueryClientProvider>,
+		);
+		expect(screen.getByRole("group", { name: "Issue detail" })).toBeInTheDocument();
+		expect(screen.getByRole("radio", { name: "Instructions" })).toHaveAttribute("aria-checked", "true");
 	});
 
 	it("keeps the placeholder for the cards whose panels arrive later", () => {

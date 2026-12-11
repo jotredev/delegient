@@ -9,7 +9,7 @@
  * or launch the dev app already on one with `VITE_WORKFLOW_DEMO=midflight` (localStorage wins).
  */
 import type { components } from "../../api/schema";
-import { demoNodeMetrics } from "./workflow-demo-panels";
+import { DEMO_PLAN_STARTED_MINUTES_AGO, demoNodeMetrics, demoPlanTotals } from "./workflow-demo-panels";
 
 type Schemas = components["schemas"];
 export type WorkflowPlan = Schemas["WorkflowPlan"];
@@ -233,6 +233,7 @@ function plan(
 	status: WorkflowPlan["status"],
 	nodes: Node[],
 	finalPr: FinalPr | null,
+	scenario: WorkflowDemoScenario,
 ): WorkflowPlan {
 	return {
 		defaultBranch: "main",
@@ -251,18 +252,9 @@ function plan(
 		orchestratorSessionId: sessionId,
 		projectId: "demo-project",
 		serverNow: new Date(now).toISOString(),
-		startedAt: status === "planning" ? null : new Date(now - 2 * 3_600_000).toISOString(),
+		startedAt: status === "planning" ? null : new Date(now - DEMO_PLAN_STARTED_MINUTES_AGO * 60_000).toISOString(),
 		status,
-		totals: {
-			agentWorkSeconds: 0,
-			estimateSeconds: null,
-			issueElapsedSeconds: 7200,
-			overrun: false,
-			parallelFactor: 1,
-			reworkSeconds: 0,
-			usage,
-			waitSeconds: 0,
-		},
+		totals: demoPlanTotals(scenario, now),
 		updatedAt: new Date(now).toISOString(),
 	};
 }
@@ -310,6 +302,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 					now,
 				),
 				null,
+				"created",
 			);
 		case "midflight":
 			return plan(
@@ -333,6 +326,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 					now,
 				),
 				finalPr("draft"),
+				"midflight",
 			);
 		case "done":
 			return plan(
@@ -349,6 +343,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 					now,
 				),
 				finalPr("merged"),
+				"done",
 			);
 		case "long": {
 			const states: NodeState[] = [
@@ -370,7 +365,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 								agent: i % 2 === 0 ? codex : "claude-code",
 							},
 			}));
-			return plan(sessionId, now, "running", buildNodes(specs, now), finalPr("draft"));
+			return plan(sessionId, now, "running", buildNodes(specs, now), finalPr("draft"), "long");
 		}
 	}
 }

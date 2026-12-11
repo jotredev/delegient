@@ -29,6 +29,8 @@ export const workflowPanelKeys = {
 	events: (sessionId: string) => ["workflow-panel", "events", sessionId] as const,
 	time: (planId: string) => ["workflow-panel", "time", planId] as const,
 	nodeTime: (planId: string, nodeId: string) => ["workflow-panel", "time", planId, nodeId, "node"] as const,
+	planTime: (planId: string) => ["workflow-panel", "time", planId, "plan"] as const,
+	sessionView: (sessionId: string) => ["workflow-panel", "session-view", sessionId] as const,
 	prFiles: (sessionId: string, prNumber: number) => ["workflow-panel", "pr-files", sessionId, prNumber] as const,
 	fileDiff: (sessionId: string, selection: ChangesSelection, path: string) =>
 		["workflow-panel", "file-diff", sessionId, selection.kind === "commit" ? selection.sha : selection.kind, path] as const,
@@ -211,6 +213,30 @@ export async function fetchWorkflowNodeTime(planId: string, nodeId: string): Pro
 		segments: (response.data?.segments ?? []).filter((segment) => segment.nodeId === nodeId),
 		serverNow: response.data?.serverNow ?? new Date().toISOString(),
 	};
+}
+
+export type PlanTime = components["schemas"]["WorkflowTimeResponse"];
+
+/** The whole plan's time: every node's segments, the daemon's per-node sums and its totals (stopped time already left out). */
+export async function fetchWorkflowPlanTime(planId: string): Promise<PlanTime> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoPlanTime(demo.scenario, Date.now());
+	const response = await apiClient.GET("/api/v1/workflow-plans/{planId}/time", { params: { path: { planId } } });
+	if (response.error) throw apiErrorException(response.error);
+	if (!response.data) throw new Error("workflow time unavailable");
+	return response.data;
+}
+
+/** What an agent session runs on, as the daemon reports it: empty strings for whatever it does not know. */
+export type SessionView = { harness: string; model: string; effort: string };
+
+export async function fetchSessionView(sessionId: string): Promise<SessionView | null> {
+	const demo = await demoPanels();
+	if (demo) return demo.panels.demoSessionView(demo.scenario, sessionId);
+	const response = await apiClient.GET("/api/v1/sessions/{sessionId}", { params: { path: { sessionId } } });
+	if (response.error) throw apiErrorException(response.error);
+	const session = response.data?.session;
+	return session ? { effort: session.effort ?? "", harness: session.harness ?? session.roleAgent ?? "", model: session.model ?? "" } : null;
 }
 
 /** The plan's time segments. */

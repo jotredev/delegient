@@ -59,7 +59,8 @@ const REQUESTS: Record<number, string> = {
 /** The first message the worker conversation received, as the history endpoint would give it. */
 export function demoFirstRequest(scenario: WorkflowDemoScenario, sessionId: string, now: number): { text: string; at: string } | null {
 	const number = workerNumber(sessionId);
-	if (number === null || scenario === "created") return null;
+	if (number === null) return scenario === "created" ? null : { text: PERSON_REQUESTS[0] as string, at: new Date(now - 212 * 60_000).toISOString() };
+	if (scenario === "created") return null;
 	const text = REQUESTS[number];
 	return text ? { text, at: new Date(now - 100 * 60_000).toISOString() } : null;
 }
@@ -462,8 +463,28 @@ function toToolCall(spec: CallSpec, id: string, now: number): ToolCall {
 	};
 }
 
+// Delegient composes the orchestrator's standing rules in English too; the person's messages are in their own language.
+const ORCHESTRATOR_RULES =
+	"You are the orchestrator of the project. You do not write code: you plan and coordinate workers.\n\n1. Open a parent issue and its issue branch, and open the final pull request against main as a draft.\n2. Split the work into native sub-issues, one per worker.\n3. Every sub-pull request passes CI and its reviewer before you integrate it into the issue branch. Never integrate into main.\n\nProject rules (AGENTS.md):\n- Every change comes with tests.\n- No AI attribution in commits or in the pull request.\n\nSettings: up to 4 workers at a time. Repository: acme/app, default branch main.";
+
+const PERSON_REQUESTS = [
+	"Quiero que los usuarios puedan iniciar sesión con Google y con GitHub. La sesión tiene que guardarse y renovarse sola, sin pedir otra vez el inicio de sesión cada hora.",
+	"Los tests de extremo a extremo déjalos para el final, cuando todo lo demás esté integrado.",
+];
+
+/** What the orchestrator session was told: Delegient's rules, the person's request and, once it is running, a later message. */
+export function demoOrchestratorPrompts(scenario: WorkflowDemoScenario, now: number): Prompt[] {
+	if (scenario === "created") return [];
+	const base: Prompt[] = [
+		{ createdAt: at(now, 212), id: 1, origin: "delegient", role: "system", text: ORCHESTRATOR_RULES },
+		{ createdAt: at(now, 212), id: 2, origin: "person", role: "task", text: PERSON_REQUESTS[0] as string },
+	];
+	return [...base, { createdAt: at(now, 170), id: 3, origin: "person", role: "correction", text: PERSON_REQUESTS[1] as string }];
+}
+
 /** The prompts delivered to a worker's agent: Delegient's standing rules, the task and later corrections. */
 export function demoDeliveredPrompts(scenario: WorkflowDemoScenario, sessionId: string, now: number): Prompt[] {
+	if (workerNumber(sessionId) === null) return demoOrchestratorPrompts(scenario, now);
 	const activity = activityOf(scenario, sessionId);
 	return (activity?.prompts ?? []).map((prompt, index) => ({ createdAt: at(now, prompt.minutesAgo), id: index + 1, origin: prompt.origin, role: prompt.role, text: prompt.text }));
 }
@@ -587,6 +608,55 @@ function sumSegments(segments: readonly Schemas["WorkflowSegment"][], now: numbe
 export function demoNodeTime(scenario: WorkflowDemoScenario, nodeId: string, now: number): { segments: Schemas["WorkflowSegment"][]; perNode: Schemas["WorkflowNodeTime"] | null; serverNow: string } {
 	const segments = demoSegments(scenario, nodeId, now);
 	return { perNode: segments.length > 0 ? { ...sumSegments(segments, now), nodeId } : null, segments, serverNow: new Date(now).toISOString() };
+}
+
+/** When the demo plan was planned, in minutes before now: a little before its first worker started. */
+export const DEMO_PLAN_STARTED_MINUTES_AGO = 210;
+const DEMO_PLAN_FINISHED_MINUTES_AGO = 1;
+const DEMO_NODE_NUMBERS = [41, 42, 43, 44];
+
+const sumUsage = (list: Schemas["WorkflowUsageResponse"][]): Schemas["WorkflowUsageResponse"] => {
+	const total = list.reduce(
+		(sum, usage) => ({ cache: sum.cache + usage.cacheReadTokens, write: sum.write + usage.cacheWriteTokens, uncached: sum.uncached + usage.uncachedInputTokens, output: sum.output + usage.outputTokens, nanos: sum.nanos + usage.costNanos }),
+		{ cache: 0, write: 0, uncached: 0, output: 0, nanos: 0 },
+	);
+	return { available: list.length > 0, cacheHitRatio: total.cache / Math.max(1, total.cache + total.write + total.uncached), cacheReadTokens: total.cache, cacheWriteTokens: total.write, costKind: list.length > 0 ? "reported" : "none", costNanos: total.nanos, outputTokens: total.output, uncachedInputTokens: total.uncached };
+};
+
+/** What the daemon would total for the whole demo plan: the sums of its nodes' time, the estimate only when every node has one. */
+export function demoPlanTotals(scenario: WorkflowDemoScenario, now: number): Schemas["WorkflowTotals"] {
+	const started = scenario === "midflight" || scenario === "done";
+	const sums = started ? DEMO_NODE_NUMBERS.map((number) => sumSegments(demoSegments(scenario, `node-${number}`, now), now)) : [];
+	const work = sums.reduce((sum, node) => sum + node.workSeconds, 0);
+	const elapsed = started ? ((scenario === "done" ? DEMO_PLAN_STARTED_MINUTES_AGO - DEMO_PLAN_FINISHED_MINUTES_AGO : DEMO_PLAN_STARTED_MINUTES_AGO) * 60) : 0;
+	const estimate = started ? DEMO_NODE_NUMBERS.reduce((sum, number) => sum + (DEMO_ESTIMATE_MINUTES[number] ?? 0) * 60, 0) : null;
+	return {
+		agentWorkSeconds: work,
+		estimateSeconds: estimate,
+		issueElapsedSeconds: elapsed,
+		overrun: estimate !== null && work > estimate * 2,
+		parallelFactor: elapsed > 0 ? work / elapsed : 1,
+		reworkSeconds: sums.reduce((sum, node) => sum + node.reworkSeconds, 0),
+		usage: sumUsage(started ? Object.values(DEMO_USAGE) : []),
+		waitSeconds: sums.reduce((sum, node) => sum + node.waitSeconds, 0),
+	};
+}
+
+/** The whole plan's time as `GET /workflow-plans/{id}/time` answers it: every node's segments, sums and the totals. */
+export function demoPlanTime(scenario: WorkflowDemoScenario, now: number): Schemas["WorkflowTimeResponse"] {
+	const started = scenario === "midflight" || scenario === "done";
+	const ids = started ? DEMO_NODE_NUMBERS.map((number) => `node-${number}`) : [];
+	const segments = ids.flatMap((id) => demoSegments(scenario, id, now));
+	const perNode = ids.flatMap((id) => {
+		const own = segments.filter((segment) => segment.nodeId === id);
+		return own.length > 0 ? [{ ...sumSegments(own, now), nodeId: id }] : [];
+	});
+	return { perNode, segments, serverNow: new Date(now).toISOString(), totals: demoPlanTotals(scenario, now) };
+}
+
+/** The orchestrator session's agent line; a worker session reports none (its node carries its own). */
+export function demoSessionView(_scenario: WorkflowDemoScenario, sessionId: string): { harness: string; model: string; effort: string } | null {
+	return workerNumber(sessionId) === null ? { effort: "high", harness: "claude-code", model: "claude-opus-5-5" } : null;
 }
 
 type NodeMetrics = { timing: Schemas["WorkflowTiming"]; estimateSeconds: number | null; usage: Schemas["WorkflowUsageResponse"] };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode, WorkflowReviewer } from "./workflow-graph";
-import { lastRound, reviewerNextKey, roundVerdict, ruleChecksOf } from "./workflow-panel-model";
+import { estimateTotal, issueTally, lastRound, reviewerNextKey, roundVerdict, ruleChecksOf, subIssueNodes } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -53,5 +53,28 @@ describe("ruleChecksOf", () => {
 		const round = reviewer.rounds[0] as (typeof reviewer.rounds)[number];
 		const open = { ...reviewer, rounds: [{ ...round, ruleChecks: round.ruleChecks.map((rule, index) => (index === 0 ? { ...rule, status: "pending" as const } : rule)) }] };
 		expect(ruleChecksOf(open).intro).toBe("pending");
+	});
+});
+
+describe("issueTally and subIssueNodes", () => {
+	it("counts integrated, working and waiting sub-issues (a fixing worker is working)", () => {
+		expect(issueTally(plan)).toEqual({ integrated: 1, total: 4, waiting: 1, working: 2 });
+	});
+
+	it("leaves a sync node out of the sub-issues", () => {
+		const withSync = { ...plan, nodes: [...plan.nodes, { ...node(41), id: "node-sync", kind: "sync" as const }] };
+		expect(subIssueNodes(withSync)).toHaveLength(4);
+		expect(issueTally(withSync).total).toBe(4);
+	});
+});
+
+describe("estimateTotal", () => {
+	it("sums the estimates when every sub-issue has one", () => {
+		expect(estimateTotal(plan)).toBe((45 + 50 + 45 + 30) * 60);
+	});
+
+	it("is null when any worker has none, never a partial sum", () => {
+		expect(estimateTotal({ ...plan, nodes: plan.nodes.map((n, i) => (i === 3 ? { ...n, estimateSeconds: null } : n)) })).toBeNull();
+		expect(estimateTotal({ ...plan, nodes: [] })).toBeNull();
 	});
 });

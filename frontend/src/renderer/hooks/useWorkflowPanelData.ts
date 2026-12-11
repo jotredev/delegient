@@ -18,7 +18,9 @@ import {
 	fetchWorkerFileDiff,
 	fetchWorkerPrFiles,
 	fetchWorkerPrs,
+	fetchSessionView,
 	fetchWorkflowNodeTime,
+	fetchWorkflowPlanTime,
 	fetchWorkflowSegments,
 	workflowPanelKeys,
 	type ToolCallKind,
@@ -147,6 +149,22 @@ export function useWorkerTime(planId: string | undefined, nodeId: string, enable
 		refetchInterval: (query) => (query.state.data?.segments.some((segment) => segment.endedAt === null) ? NODE_TIME_REFRESH_MS : false),
 		...lazy,
 	});
+}
+
+/** The whole plan's time: every node's segments and the daemon's sums. Refetches while any segment is open. */
+export function useWorkflowPlanTime(planId: string | undefined, enabled: boolean) {
+	return useQuery({
+		queryKey: workflowPanelKeys.planTime(planId ?? ""),
+		queryFn: () => fetchWorkflowPlanTime(planId as string),
+		enabled: enabled && !!planId,
+		refetchInterval: (query) => (query.state.data?.segments.some((segment) => segment.endedAt === null) ? NODE_TIME_REFRESH_MS : false),
+		...lazy,
+	});
+}
+
+/** What a session runs on (agent, model, reasoning): the orchestrator's line in the issue panel. */
+export function useSessionView(sessionId: string | null, enabled = true) {
+	return useQuery({ queryKey: workflowPanelKeys.sessionView(sessionId ?? ""), queryFn: () => fetchSessionView(sessionId as string), enabled: enabled && !!sessionId, staleTime: 60_000, ...lazy });
 }
 
 /** What every agent reports about its tools. One app-wide read: it never changes while the daemon runs, and a failure leaves the panels as they were. */
