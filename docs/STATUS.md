@@ -253,9 +253,24 @@ surface (`npm run sqlc`, `npm run api`).
   issue's plan (issue, workers, reviewers, final PR, sync with main, end point) drawn
   live from the workflow-plan API, with dependency waiting inside worker cards,
   hover/focus highlighting, the reviewer return line, pulses on working lines, the
-  orchestrator actions menu, zoom controls and keyboard navigation. Selecting a node
-  opens a placeholder detail panel; the real detail panels are still pending
-  ([#34](https://github.com/jotredev/delegient/issues/34)).
+  orchestrator actions menu, zoom controls and keyboard navigation.
+- Workflow detail panels
+  ([#34](https://github.com/jotredev/delegient/issues/34), part of
+  [#19](https://github.com/jotredev/delegient/issues/19)), on the feature branch
+  `feat/34-workflow-panels` and not yet merged: selecting a node opens a panel of one fixed
+  width (min of 640 px and 55 % of the pane) for the worker (8 tabs), reviewer, issue
+  (4 tabs), final PR, sync with main and end point. It sits beside the map from 900 px,
+  under it from 700 px and is a sheet with a Back button below 700 px. Tabs read their data
+  lazily; the time tabs draw a lazy-loaded ECharts Gantt next to a table, with a shared 1 s live
+  clock and stopped time shown as a dashed gap that is never counted. Where the daemon has no
+  field the panel shows an honest empty state instead of inventing text. The data gaps it was
+  designed around, each tracked as a daemon follow-up (see Workflow panel data above for what
+  has landed): G1 sub-issue content in the plan; G2 persisted delivered prompts and the origin
+  of corrections; G3 command explanation when the agent gave none; G4 activity events and CI
+  history; G5 open-at-line path resolution; G6 review round metadata on threads and reviewer
+  usage; G7 git and sync facts (last push, behind-count, final PR checks); G8 catalog text for
+  MCP servers and started servers; G9 usage detail (turns, duration) and the reviewer lane of
+  end-to-end nodes.
 
 ### Mobile (Expo + React Native)
 
