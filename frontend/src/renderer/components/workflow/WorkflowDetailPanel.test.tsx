@@ -54,8 +54,16 @@ describe("WorkflowDetailPanel router", () => {
 		expect(screen.getByRole("radio", { name: "Instructions" })).toHaveAttribute("aria-checked", "true");
 	});
 
-	it("keeps the placeholder for the cards whose panels arrive later", () => {
-		renderPanel("sync");
+	it("routes the final PR, the sync and the end point to their panels", () => {
+		for (const [nodeId, testId] of [["final", "final-pr-panel"], ["sync", "sync-panel"], ["end", "end-panel"]] as const) {
+			const { unmount } = renderPanel(nodeId);
+			expect(screen.getByTestId(testId)).toBeInTheDocument();
+			unmount();
+		}
+	});
+
+	it("keeps the placeholder for a card the plan no longer has", () => {
+		renderPanel("reviewer:gone");
 		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("The detail of this step is coming soon.");
 		expect(screen.queryByRole("group", { name: "Worker detail" })).toBeNull();
 	});

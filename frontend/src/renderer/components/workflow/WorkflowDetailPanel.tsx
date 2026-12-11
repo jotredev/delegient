@@ -5,9 +5,11 @@ import { CloseButton } from "../ui/close-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import type { WorkflowSelection } from "./WorkflowMapContext";
 import type { PanelLayout, PanelWidth } from "./panel/PanelFrame";
+import { EndPanel } from "./panel/EndPanel";
 import { FinalPrPanel } from "./panel/FinalPrPanel";
 import { IssuePanel } from "./panel/IssuePanel";
 import { ReviewerPanel } from "./panel/ReviewerPanel";
+import { SyncPanel } from "./panel/SyncPanel";
 import { WorkerPanel } from "./panel/WorkerPanel";
 
 export type WorkflowDetailPanelProps = {
@@ -43,6 +45,8 @@ export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, layout
 		return <IssuePanel layout={layout} nonce={selection} onClose={onClose} onSelect={onSelect} onWidth={onWidth} plan={plan} section={selection.section} />;
 	}
 	if (selection.nodeId === mapId.final) return <FinalPrPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
+	if (selection.nodeId === mapId.sync) return <SyncPanel layout={layout} onClose={onClose} plan={plan} />;
+	if (selection.nodeId === mapId.end) return <EndPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
 	const worker = plan.nodes.find((node) => selection.nodeId === mapId.worker(node.id));
 	if (worker) {
 		return <WorkerPanel key={worker.id} layout={layout} node={worker} onClose={onClose} onSelect={onSelect} onWidth={onWidth} plan={plan} />;
@@ -54,7 +58,7 @@ export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, layout
 	return <PendingPanel onClose={onClose} plan={plan} selection={selection} />;
 }
 
-/** The other cards (issue, reviewer, final PR, sync, end) get their panels in the next milestones. */
+/** A card the plan no longer has (the tab drops such a selection at once): a title and the old placeholder, never a blank panel. */
 function PendingPanel({ plan, selection, onClose }: Pick<WorkflowDetailPanelProps, "plan" | "selection" | "onClose">) {
 	const { t } = useTranslation();
 	const title = useSelectedNodeTitle(plan, selection.nodeId);
