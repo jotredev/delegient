@@ -2796,6 +2796,7 @@
 	"workflow.time.live": "실시간",
 	"workflow.time.stoppedNotCounted": "중지됨 · 포함되지 않음",
 	"workflow.time.stoppedShort": "포함되지 않음",
+	"workflow.time.stoppedLegend": "중지됨: Delegient가 닫혀 있었거나 컴퓨터가 잠자기 상태 또는 꺼져 있어 에이전트가 실행되지 않았습니다. 어떤 합계에도 포함되지 않습니다.",
 	"workflow.time.notStarted": "작업: 아직 시작하지 않았습니다",
 	"workflow.time.queuedWaiting": "대기열 · 계속 기다리는 중",
 	"workflow.time.depsWaiting": "다른 워커를 기다리는 중",

@@ -3212,6 +3212,7 @@
 	"workflow.time.live": "canlı",
 	"workflow.time.stoppedNotCounted": "Durduruldu · sayılmaz",
 	"workflow.time.stoppedShort": "sayılmaz",
+	"workflow.time.stoppedLegend": "Durduruldu: Delegient kapalı ya da bilgisayar uykuda veya kapalı olduğu için ajan çalışmıyordu. Hiçbir toplama eklenmez.",
 	"workflow.time.notStarted": "çalışma: henüz başlamadı",
 	"workflow.time.queuedWaiting": "kuyrukta · beklemeye devam ediyor",
 	"workflow.time.depsWaiting": "diğer worker'ları bekliyor",

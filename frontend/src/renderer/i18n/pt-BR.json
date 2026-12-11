@@ -2839,6 +2839,7 @@
 	"workflow.time.live": "ao vivo",
 	"workflow.time.stoppedNotCounted": "Parado · não conta",
 	"workflow.time.stoppedShort": "não conta",
+	"workflow.time.stoppedLegend": "Parado: o agente não estava rodando porque o Delegient estava fechado ou o computador em repouso ou desligado. Não entra em nenhum total.",
 	"workflow.time.notStarted": "de trabalho: ainda não começou",
 	"workflow.time.queuedWaiting": "na fila · continua esperando",
 	"workflow.time.depsWaiting": "esperando outros workers",

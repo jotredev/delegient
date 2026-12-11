@@ -2796,6 +2796,7 @@
 	"workflow.time.live": "ライブ",
 	"workflow.time.stoppedNotCounted": "停止中 · 含まれません",
 	"workflow.time.stoppedShort": "含まれません",
+	"workflow.time.stoppedLegend": "停止中：Delegient が閉じていたか、コンピューターがスリープ中または電源オフだったため、エージェントは動いていませんでした。どの合計にも含まれません。",
 	"workflow.time.notStarted": "作業: まだ開始していません",
 	"workflow.time.queuedWaiting": "待機中 · 引き続き待っています",
 	"workflow.time.depsWaiting": "他のワーカーを待っています",

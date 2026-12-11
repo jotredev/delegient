@@ -2839,6 +2839,7 @@
 	"workflow.time.live": "en direct",
 	"workflow.time.stoppedNotCounted": "Arrêté · ne compte pas",
 	"workflow.time.stoppedShort": "ne compte pas",
+	"workflow.time.stoppedLegend": "Arrêté : l'agent ne tournait pas, car Delegient était fermé ou l'ordinateur en veille ou éteint. Ce temps n'entre dans aucun total.",
 	"workflow.time.notStarted": "de travail : il n'a pas encore commencé",
 	"workflow.time.queuedWaiting": "en file d'attente · attend toujours",
 	"workflow.time.depsWaiting": "attend d'autres workers",

@@ -200,6 +200,7 @@ function TimeBreakdown({ segments, since }: { segments: readonly WorkflowSegment
 					</li>
 				) : null}
 			</ul>
+			{stopped ? <p className="mt-2 text-xs text-muted-foreground" data-testid="breakdown-stopped-legend">{t("workflow.time.stoppedLegend")}</p> : null}
 		</PanelSection>
 	);
 }

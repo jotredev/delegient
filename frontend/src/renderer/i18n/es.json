@@ -2839,6 +2839,7 @@
 	"workflow.time.live": "en vivo",
 	"workflow.time.stoppedNotCounted": "Detenido · no cuenta",
 	"workflow.time.stoppedShort": "no cuenta",
+	"workflow.time.stoppedLegend": "Detenido: el agente no corría porque Delegient estaba cerrado o el equipo dormido o apagado. No se suma a ningún total.",
 	"workflow.time.notStarted": "de trabajo: todavía no ha empezado",
 	"workflow.time.queuedWaiting": "en cola · sigue esperando",
 	"workflow.time.depsWaiting": "esperando a otros workers",

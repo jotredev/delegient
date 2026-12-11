@@ -2796,6 +2796,7 @@
 	"workflow.time.live": "live",
 	"workflow.time.stoppedNotCounted": "Gestoppt · zählt nicht",
 	"workflow.time.stoppedShort": "zählt nicht",
+	"workflow.time.stoppedLegend": "Gestoppt: Der Agent lief nicht, weil Delegient geschlossen war oder der Computer im Ruhezustand oder aus war. Zählt zu keiner Summe.",
 	"workflow.time.notStarted": "Arbeit: noch nicht gestartet",
 	"workflow.time.queuedWaiting": "in der Warteschlange · wartet weiter",
 	"workflow.time.depsWaiting": "wartet auf andere Worker",

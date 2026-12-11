@@ -3256,6 +3256,7 @@
 	"workflow.time.live": "в реальном времени",
 	"workflow.time.stoppedNotCounted": "Остановлен · не учитывается",
 	"workflow.time.stoppedShort": "не учитывается",
+	"workflow.time.stoppedLegend": "Остановлен: агент не работал, потому что Delegient был закрыт или компьютер был в спящем режиме или выключен. Не входит ни в один итог.",
 	"workflow.time.notStarted": "работы: ещё не начал",
 	"workflow.time.queuedWaiting": "в очереди · всё ещё ждёт",
 	"workflow.time.depsWaiting": "ждёт других воркеров",

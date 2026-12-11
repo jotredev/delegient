@@ -61,6 +61,7 @@ describe("WorkerTimeTab", () => {
 		const stopped = await screen.findByTestId("breakdown-stopped");
 		expect(stopped).toHaveTextContent("Stopped · does not count");
 		expect(stopped).toHaveTextContent("30m 0s");
+		expect(screen.getByTestId("breakdown-stopped-legend")).toHaveTextContent("Delegient was closed or the computer was asleep or off");
 		const rows = screen.getAllByTestId("breakdown-row");
 		const shares = rows.map((row) => /(\d+) %/.exec(row.textContent ?? "")?.[1]).map(Number);
 		expect(shares.reduce((sum, n) => sum + n, 0)).toBe(100);
@@ -88,6 +89,7 @@ describe("WorkerTimeTab", () => {
 		expect(screen.getByTestId("work-clock").textContent).toMatch(/^52m 00s$/);
 		expect(screen.getByTestId("estimate-diff")).toHaveTextContent("+7m 0s over the estimate");
 		expect(screen.queryByTestId("time-overrun")).toBeNull();
+		expect(screen.queryByTestId("breakdown-stopped-legend")).toBeNull();
 	});
 
 	it("warns about an overrun with the formatted durations and shows the rework (#43)", async () => {

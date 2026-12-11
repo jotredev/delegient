@@ -2780,6 +2780,7 @@
 	"workflow.time.live": "实时",
 	"workflow.time.stoppedNotCounted": "已停止 · 不计入",
 	"workflow.time.stoppedShort": "不计入",
+	"workflow.time.stoppedLegend": "已停止：Delegient 已关闭，或电脑处于睡眠或关机状态，代理没有运行。不计入任何合计。",
 	"workflow.time.notStarted": "工作：尚未开始",
 	"workflow.time.queuedWaiting": "排队中 · 仍在等待",
 	"workflow.time.depsWaiting": "正在等待其他 worker",
