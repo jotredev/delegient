@@ -55,7 +55,7 @@ describe("WorkflowDetailPanel router", () => {
 	});
 
 	it("keeps the placeholder for the cards whose panels arrive later", () => {
-		renderPanel("final");
+		renderPanel("sync");
 		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("The detail of this step is coming soon.");
 		expect(screen.queryByRole("group", { name: "Worker detail" })).toBeNull();
 	});

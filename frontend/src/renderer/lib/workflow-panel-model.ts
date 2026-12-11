@@ -549,7 +549,7 @@ export type FinalPrChecklist = {
 	conflicts: boolean | null;
 	/** `null` when the daemon does not say how far the issue branch is from main. */
 	upToDate: { ok: boolean; behind: number } | null;
-	/** Always the person's: pending until the PR is merged. */
+	/** The person's own review: `null` until GitHub says approved (or the PR is merged), `false` when changes were requested. */
 	yourReview: boolean | null;
 	verdict: "yes" | "notYet";
 };
@@ -564,13 +564,14 @@ export function finalPrChecklist(plan: WorkflowPlan): FinalPrChecklist {
 	const behind = plan.issue.sync?.behindDefault;
 	const upToDate = behind === undefined ? null : { behind, ok: behind === 0 };
 	const subIssues = { done, ok: nodes.length > 0 && done === nodes.length, total: nodes.length };
-	const merged = pr?.state === "merged";
+	const decision = pr?.reviewDecision.toLowerCase() ?? "";
+	const yourReview = pr?.state === "merged" || decision === "approved" ? true : decision === "changes_requested" ? false : null;
 	return {
 		ci,
 		conflicts,
 		subIssues,
 		upToDate,
 		verdict: subIssues.ok && ci === true && conflicts !== false ? "yes" : "notYet",
-		yourReview: merged ? true : null,
+		yourReview,
 	};
 }

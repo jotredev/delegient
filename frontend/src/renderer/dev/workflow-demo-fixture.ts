@@ -244,7 +244,7 @@ function plan(
 		issue: {
 			branch: ISSUE_BRANCH,
 			number: 40,
-			sync: { behindDefault: 3, lastSyncedAt: null },
+			sync: status === "integrated" ? { behindDefault: 0, lastSyncedAt: new Date(now - 90 * 60_000).toISOString() } : { behindDefault: 3, lastSyncedAt: null },
 			title: "Inicio de sesión con Google y GitHub",
 			url: "https://github.com/acme/app/issues/40",
 		},
@@ -259,14 +259,22 @@ function plan(
 	};
 }
 
-const finalPr = (state: FinalPr["state"]): FinalPr => ({
-	ci: state === "merged" ? "passing" : "pending",
-	mergeability: state === "merged" ? "merged" : "mergeable",
-	number: 55,
-	reviewDecision: "",
-	state,
-	url: "https://github.com/acme/app/pull/55",
-});
+/** The final pull request: with only #41 in, three files and its CI on the issue branch already green. */
+const finalPr = (state: FinalPr["state"], now: number): FinalPr => {
+	const merged = state === "merged";
+	const url = "https://github.com/acme/app/pull/55";
+	return {
+		changes: merged ? { additions: 1184, deletions: 96, files: 14 } : { additions: 312, deletions: 9, files: 3 },
+		checks: ["backend-tests", "frontend-typecheck", "lint", "build"].map((name) => ({ commit: "53df4c0", conclusion: "success", name, status: "passed" as const, url: `${url}/checks` })),
+		ci: "passing",
+		mergeability: merged ? "merged" : "mergeable",
+		number: 55,
+		openedAt: new Date(now - (DEMO_PLAN_STARTED_MINUTES_AGO - 2) * 60_000).toISOString(),
+		reviewDecision: merged ? "approved" : "",
+		state,
+		url,
+	};
+};
 
 const LONG_TITLES = [
 	"Endpoints OAuth en el daemon con un título deliberadamente largo que tiene que partirse en varias líneas",
@@ -325,7 +333,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 					],
 					now,
 				),
-				finalPr("draft"),
+				finalPr("draft", now),
 				"midflight",
 			);
 		case "done":
@@ -342,7 +350,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 					],
 					now,
 				),
-				finalPr("merged"),
+				finalPr("merged", now),
 				"done",
 			);
 		case "long": {
@@ -365,7 +373,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 								agent: i % 2 === 0 ? codex : "claude-code",
 							},
 			}));
-			return plan(sessionId, now, "running", buildNodes(specs, now), finalPr("draft"), "long");
+			return plan(sessionId, now, "running", buildNodes(specs, now), finalPr("draft", now), "long");
 		}
 	}
 }

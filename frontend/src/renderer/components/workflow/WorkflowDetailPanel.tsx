@@ -5,6 +5,7 @@ import { CloseButton } from "../ui/close-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import type { WorkflowSelection } from "./WorkflowMapContext";
 import type { PanelLayout, PanelWidth } from "./panel/PanelFrame";
+import { FinalPrPanel } from "./panel/FinalPrPanel";
 import { IssuePanel } from "./panel/IssuePanel";
 import { ReviewerPanel } from "./panel/ReviewerPanel";
 import { WorkerPanel } from "./panel/WorkerPanel";
@@ -41,6 +42,7 @@ export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, layout
 	if (selection.nodeId === mapId.issue) {
 		return <IssuePanel layout={layout} nonce={selection} onClose={onClose} onSelect={onSelect} onWidth={onWidth} plan={plan} section={selection.section} />;
 	}
+	if (selection.nodeId === mapId.final) return <FinalPrPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
 	const worker = plan.nodes.find((node) => selection.nodeId === mapId.worker(node.id));
 	if (worker) {
 		return <WorkerPanel key={worker.id} layout={layout} node={worker} onClose={onClose} onSelect={onSelect} onWidth={onWidth} plan={plan} />;

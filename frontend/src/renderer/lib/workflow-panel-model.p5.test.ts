@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode, WorkflowReviewer } from "./workflow-graph";
-import { estimateTotal, issueTally, lastRound, reviewerNextKey, roundVerdict, ruleChecksOf, subIssueNodes } from "./workflow-panel-model";
+import { estimateTotal, finalPrChecklist, issueTally, lastRound, reviewerNextKey, roundVerdict, ruleChecksOf, subIssueNodes } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -76,5 +76,38 @@ describe("estimateTotal", () => {
 	it("is null when any worker has none, never a partial sum", () => {
 		expect(estimateTotal({ ...plan, nodes: plan.nodes.map((n, i) => (i === 3 ? { ...n, estimateSeconds: null } : n)) })).toBeNull();
 		expect(estimateTotal({ ...plan, nodes: [] })).toBeNull();
+	});
+});
+
+describe("finalPrChecklist", () => {
+	it("is «not yet» with one of four sub-issues in, and counts them", () => {
+		const list = finalPrChecklist(plan);
+		expect(list.subIssues).toEqual({ done: 1, ok: false, total: 4 });
+		expect(list.verdict).toBe("notYet");
+		expect(list.ci).toBe(true);
+		expect(list.conflicts).toBe(true);
+		expect(list.upToDate).toEqual({ behind: 3, ok: false });
+		expect(list.yourReview).toBeNull();
+	});
+
+	it("is «yes» once everything is in, the CI passes and nothing conflicts", () => {
+		const done = workflowDemoPlan("done", "orch");
+		expect(finalPrChecklist(done).verdict).toBe("yes");
+		expect(finalPrChecklist(done).yourReview).toBe(true);
+	});
+
+	it("leaves a fact the daemon does not report as null, never true", () => {
+		const list = finalPrChecklist({ ...plan, finalPr: null, issue: { ...plan.issue, sync: undefined } });
+		expect([list.ci, list.conflicts, list.upToDate, list.yourReview]).toEqual([null, null, null, null]);
+		expect(list.verdict).toBe("notYet");
+	});
+
+	it("reads a pending CI as null and a failing one as false, and blocks on conflicts", () => {
+		const pr = plan.finalPr as NonNullable<typeof plan.finalPr>;
+		expect(finalPrChecklist({ ...plan, finalPr: { ...pr, ci: "pending" } }).ci).toBeNull();
+		expect(finalPrChecklist({ ...plan, finalPr: { ...pr, ci: "failing" } }).ci).toBe(false);
+		const allIn = { ...plan, nodes: plan.nodes.map((n) => ({ ...n, state: "integrated" as const })) };
+		expect(finalPrChecklist({ ...allIn, finalPr: { ...pr, mergeability: "conflicting" } }).verdict).toBe("notYet");
+		expect(finalPrChecklist({ ...allIn, finalPr: { ...pr, reviewDecision: "CHANGES_REQUESTED" } }).yourReview).toBe(false);
 	});
 });

@@ -39,7 +39,7 @@ function CheckStatusIcon({ status }: { status: PrCheck["status"] }) {
 }
 
 /** The checks the CI ran, one per row: name, outcome in words and a link to GitHub. */
-function CheckList({ checks }: { checks: readonly PrCheck[] }) {
+export function CheckList({ checks }: { checks: readonly PrCheck[] }) {
 	const { t } = useTranslation();
 	const open = useOpenExternal();
 	return (
