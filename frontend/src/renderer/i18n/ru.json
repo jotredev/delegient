@@ -2929,6 +2929,7 @@
 	"workflow.empty": "Оркестратор ещё не запланировал подзадачи.",
 	"workflow.detail.title": "Детали",
 	"workflow.detail.close": "Закрыть детали",
+	"workflow.detail.back": "Назад к карте",
 	"workflow.detail.pending": "Детали этого шага скоро появятся.",
 	"workflow.role.orchestrator": "Оркестратор",
 	"workflow.role.worker": "Воркер",

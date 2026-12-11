@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render as rtlRender, screen, waitFor } from "@testing-library/react";
 import type { ReactElement } from "react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../dev/workflow-demo-fixture";
 import type { WorkflowPlanQuery } from "../../hooks/useWorkflowPlanQuery";
 import type { WorkspaceSession } from "../../types/workspace";
@@ -54,7 +54,26 @@ const withPlan = () => {
 	queryState.current = { plan: workflowDemoPlan("midflight", "sess-orch"), isLoading: false, isError: false, refetch: vi.fn() };
 };
 
+/** A ResizeObserver stub the tests drive by hand: `setPane` reports a pane size to every observer. */
+const observers: Array<(entries: unknown[]) => void> = [];
+const setPane = (width: number, height = 800) =>
+	act(() => {
+		for (const callback of observers) callback([{ contentRect: { width, height } }]);
+	});
+
 beforeEach(() => {
+	observers.length = 0;
+	vi.stubGlobal(
+		"ResizeObserver",
+		class {
+			constructor(callback: (entries: unknown[]) => void) {
+				observers.push(callback);
+			}
+			observe() {}
+			disconnect() {}
+			unobserve() {}
+		},
+	);
 	queryState.current = { plan: null, isLoading: false, isError: false, refetch: vi.fn() };
 });
 
@@ -157,5 +176,77 @@ describe("WorkflowTab selection", () => {
 		withPlan();
 		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
 		expect(screen.getByTestId("workflow-tab")).toHaveAttribute("data-panel-layout", "beside");
+	});
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("WorkflowTab layouts", () => {
+	const open = () => {
+		withPlan();
+		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
+		fireEvent.click(screen.getByRole("button", { name: "card" }));
+	};
+
+	it.each([
+		[1100, "beside"],
+		[899, "below"],
+		[700, "below"],
+		[699, "sheet"],
+		[360, "sheet"],
+	])("a %i px pane uses the %s layout", (width, layout) => {
+		open();
+		setPane(width);
+		expect(screen.getByTestId("workflow-tab")).toHaveAttribute("data-panel-layout", layout);
+		expect(screen.getByTestId("workflow-detail-panel")).toHaveAttribute("data-panel-layout", layout);
+	});
+
+	it("beside and below have no Back button", () => {
+		open();
+		setPane(800);
+		expect(screen.queryByRole("button", { name: "Back to the map" })).toBeNull();
+	});
+
+	it("the sheet covers the map pane, keeps the map mounted and puts Back first, focused", () => {
+		open();
+		setPane(500);
+		const back = screen.getByRole("button", { name: "Back to the map" });
+		expect(screen.getByTestId("workflow-map")).toBeInTheDocument();
+		expect(back).toHaveFocus();
+		const slot = screen.getByTestId("workflow-panel-slot");
+		expect(slot).not.toHaveStyle({ width: "640px" });
+		const focusables = Array.from(slot.querySelectorAll<HTMLElement>("button, [tabindex='0']"));
+		expect(focusables[0]).toBe(back);
+	});
+
+	it("Back closes the sheet and returns focus to the card", async () => {
+		open();
+		setPane(500);
+		fireEvent.click(screen.getByRole("button", { name: "Back to the map" }));
+		await waitFor(() => expect(screen.queryByTestId("workflow-detail-panel")).toBeNull());
+		await act(async () => {
+			await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
+		});
+		expect(document.activeElement).toBe(screen.getByRole("button", { name: "card" }));
+	});
+
+	it("Escape goes back from the sheet", async () => {
+		open();
+		setPane(500);
+		fireEvent.keyDown(screen.getByRole("button", { name: "Back to the map" }), { key: "Escape" });
+		await waitFor(() => expect(screen.queryByTestId("workflow-detail-panel")).toBeNull());
+	});
+
+	it("keeps all eight worker tabs and the Back button reachable in a 360 px sheet", () => {
+		open();
+		setPane(360);
+		expect(screen.getAllByRole("radio")).toHaveLength(8);
+		expect(screen.getByRole("button", { name: "Back to the map" })).toBeInTheDocument();
+	});
+
+	it("the panel clips its own overflow so the page never scrolls sideways", () => {
+		open();
+		setPane(360);
+		expect(screen.getByTestId("workflow-detail-panel").className).toContain("overflow-hidden");
 	});
 });

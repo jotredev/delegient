@@ -2516,6 +2516,7 @@
 	"workflow.empty": "L'orchestrateur n'a pas encore planifié de sous-issues.",
 	"workflow.detail.title": "Détails",
 	"workflow.detail.close": "Fermer les détails",
+	"workflow.detail.back": "Retour à la carte",
 	"workflow.detail.pending": "Le détail de cette étape arrive bientôt.",
 	"workflow.role.orchestrator": "Orchestrateur",
 	"workflow.role.worker": "Worker",

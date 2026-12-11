@@ -2893,6 +2893,7 @@
 	"workflow.empty": "The orchestrator has not planned any sub-issues yet.",
 	"workflow.detail.title": "Details",
 	"workflow.detail.close": "Close details",
+	"workflow.detail.back": "Back to the map",
 	"workflow.detail.pending": "The detail of this step is coming soon.",
 	"workflow.role.orchestrator": "Orchestrator",
 	"workflow.role.worker": "Worker",

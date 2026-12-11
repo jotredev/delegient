@@ -2461,6 +2461,7 @@
 	"workflow.empty": "编排器尚未规划任何子议题。",
 	"workflow.detail.title": "详情",
 	"workflow.detail.close": "关闭详情",
+	"workflow.detail.back": "返回地图",
 	"workflow.detail.pending": "此步骤的详情即将推出。",
 	"workflow.role.orchestrator": "编排器",
 	"workflow.role.worker": "Worker",

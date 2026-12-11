@@ -2477,6 +2477,7 @@
 	"workflow.empty": "オーケストレーターはまだサブ Issue を計画していません。",
 	"workflow.detail.title": "詳細",
 	"workflow.detail.close": "詳細を閉じる",
+	"workflow.detail.back": "マップに戻る",
 	"workflow.detail.pending": "このステップの詳細は近日公開予定です。",
 	"workflow.role.orchestrator": "オーケストレーター",
 	"workflow.role.worker": "ワーカー",
