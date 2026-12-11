@@ -1,5 +1,9 @@
 import type { TimelineItemSpec, TimelineRowSpec } from "./charts/timeline-option";
-import type { WorkflowSegment } from "./workflow-panel-model";
+import type { components } from "../../api/schema";
+import { estimateTotal, subIssueNodes, type PlanNode, type WorkflowSegment } from "./workflow-panel-model";
+import type { WorkflowPlan } from "./workflow-graph";
+
+type PlanTime = components["schemas"]["WorkflowTimeResponse"];
 
 /**
  * How the daemon counts a node's time (`backend/internal/domain/workflow_state.go`): the agent is working in
@@ -91,4 +95,57 @@ export function segmentsToTimeline(segments: readonly WorkflowSegment[], nodeId:
 		live: open !== null && segmentClass(open.state) !== "stopped" && segmentClass(open.state) !== "other",
 		rows: states.map((state) => ({ id: state, label: labelOf(state) })),
 	};
+}
+
+/**
+ * The work clock of one worker row: the daemon's seconds and how fast they run now. With the plan's time read it follows the
+ * open segment (so a stopped worker stands still, like in its own Tiempo tab); before that it follows the node's state.
+ * `since` is the moment the base was true.
+ */
+export function workClock(node: PlanNode, time: Pick<PlanTime, "segments" | "perNode" | "serverNow"> | undefined, fallbackSince: number): { base: number; rate: 0 | 1; since: number } {
+	const own = time ? workerSegments(time.segments, node.id) : [];
+	if (!time || own.length === 0) {
+		return { base: node.timing.workSeconds, rate: node.state === "working" || node.state === "fixing" ? 1 : 0, since: fallbackSince };
+	}
+	return { base: time.perNode.find((entry) => entry.nodeId === node.id)?.workSeconds ?? node.timing.workSeconds, rate: liveRates(own).work, since: Date.parse(time.serverNow) };
+}
+
+/** One chart row per sub-issue («#41 · Claude Code») with every worker segment on it; reviewer segments are left out. */
+export function workersToTimeline(plan: WorkflowPlan, segments: readonly WorkflowSegment[], labelOf: (state: string) => string, rowLabelOf: (node: PlanNode) => string): { rows: TimelineRowSpec[]; items: TimelineItemSpec[]; live: boolean } {
+	const nodes = subIssueNodes(plan);
+	const rows = nodes.map((node) => ({ id: node.id, label: rowLabelOf(node) }));
+	const items: TimelineItemSpec[] = [];
+	let live = false;
+	for (const node of nodes) {
+		const own = workerSegments(segments, node.id);
+		const open = openSegment(own);
+		if (open && segmentClass(open.state) !== "stopped" && segmentClass(open.state) !== "other") live = true;
+		for (const segment of own) {
+			items.push({
+				color: segmentColor(segment.state),
+				end: segment.endedAt === null ? null : Date.parse(segment.endedAt),
+				id: String(segment.id),
+				label: labelOf(segment.state),
+				rowId: node.id,
+				start: Date.parse(segment.startedAt),
+				...(segment.state === "stopped" ? { stopped: true } : {}),
+			});
+		}
+	}
+	return { items, live, rows };
+}
+
+export type IssueTimeRow = { nodeId: string; work: number; wait: number; estimate: number | null; /** The node has no time yet (it has not started). */ idle: boolean };
+export type IssueTimeTotal = { work: number; wait: number; estimate: number | null };
+
+/**
+ * The «Por worker» table: each sub-issue's work and waits as the daemon summed them (stopped time already out), and the
+ * total row straight from the plan's totals. The estimate total exists only when EVERY sub-issue has an estimate.
+ */
+export function issueTimeRows(plan: WorkflowPlan, time: Pick<PlanTime, "perNode" | "totals">): { rows: IssueTimeRow[]; total: IssueTimeTotal } {
+	const rows = subIssueNodes(plan).map((node) => {
+		const entry = time.perNode.find((candidate) => candidate.nodeId === node.id);
+		return { estimate: node.estimateSeconds, idle: entry === undefined, nodeId: node.id, wait: entry?.waitSeconds ?? 0, work: entry?.workSeconds ?? 0 };
+	});
+	return { rows, total: { estimate: estimateTotal(plan), wait: time.totals.waitSeconds, work: time.totals.agentWorkSeconds } };
 }

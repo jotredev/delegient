@@ -3,7 +3,7 @@ import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
-import { demoDeliveredPrompts, demoFirstRequest, demoSessionView } from "../../../dev/workflow-demo-panels";
+import { demoDeliveredPrompts, demoFirstRequest, demoPlanTime, demoSessionView } from "../../../dev/workflow-demo-panels";
 import { TooltipProvider } from "../../ui/tooltip";
 
 const { prompts, first, session } = vi.hoisted(() => ({ prompts: vi.fn(), first: vi.fn(), session: vi.fn() }));
@@ -12,10 +12,13 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	fetchDeliveredPrompts: prompts,
 	fetchFirstRequest: first,
 	fetchSessionView: session,
-	workflowPanelKeys: { prompts: (id: string) => ["pr", id], firstRequest: (id: string) => ["fr", id], sessionView: (id: string) => ["sv", id] },
+	fetchWorkflowPlanTime: vi.fn(async () => demoPlanTime("midflight", Date.now())),
+	workflowPanelKeys: { planTime: (id: string) => ["pt", id], prompts: (id: string) => ["pr", id], firstRequest: (id: string) => ["fr", id], sessionView: (id: string) => ["sv", id] },
 }));
 
 import { IssuePanel } from "./IssuePanel";
+
+vi.mock("../../charts/LazyCharts", () => ({ LazyTimelineChart: () => null, LazyStackedBarChart: () => null }));
 
 const basePlan = workflowDemoPlan("midflight", "orch");
 type Plan = typeof basePlan;

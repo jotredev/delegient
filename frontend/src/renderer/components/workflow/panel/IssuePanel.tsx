@@ -12,12 +12,12 @@ import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import type { WorkflowSelection } from "../WorkflowMapContext";
 import { IssueInstructionsTab } from "./IssueInstructionsTab";
 import { IssueSummaryTab } from "./IssueSummaryTab";
+import { IssueTimeTab } from "./IssueTimeTab";
+import { IssueWorkersTab } from "./IssueWorkersTab";
 import { IssueTabs } from "./IssueTabs";
 import { ISSUE_TABS, WIDE_ISSUE_TABS, type IssueTab } from "./issue-tabs";
 import { LiveDuration } from "./LiveDuration";
-import { PanelEmpty } from "./PanelEmpty";
 import { PanelFrame, type PanelLayout, type PanelWidth } from "./PanelFrame";
-import { PanelSection } from "./PanelSection";
 
 export { ISSUE_TABS, type IssueTab };
 
@@ -25,16 +25,12 @@ const role = "font-medium text-foreground";
 /** The clock runs only while the plan is being worked on; once it waits for the person or is over it stands still. */
 const RUNNING: ReadonlySet<WorkflowPlan["status"]> = new Set(["running", "syncing"]);
 
-/** What an issue tab shows. Workers and Tiempo arrive with the next change. */
+/** What an issue tab shows. */
 function IssueTabBody({ tab, plan, focusRequest, focusKey, onFocused, onSelect }: { tab: IssueTab; plan: WorkflowPlan; focusRequest: boolean; focusKey: unknown; onFocused: () => void; onSelect: (selection: WorkflowSelection) => void }) {
-	const { t } = useTranslation();
 	if (tab === "summary") return <IssueSummaryTab onSelect={onSelect} plan={plan} />;
 	if (tab === "instructions") return <IssueInstructionsTab focusKey={focusKey} focusRequest={focusRequest} onFocused={onFocused} plan={plan} />;
-	return (
-		<PanelSection>
-			<PanelEmpty>{t("workflow.detail.pending")}</PanelEmpty>
-		</PanelSection>
-	);
+	if (tab === "workers") return <IssueWorkersTab onSelect={onSelect} plan={plan} />;
+	return <IssueTimeTab onSelect={onSelect} plan={plan} />;
 }
 
 /**
