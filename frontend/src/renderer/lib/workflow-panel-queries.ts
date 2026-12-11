@@ -1,3 +1,4 @@
+import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 import type { components } from "../../api/schema";
 import { fetchSessionScmSummary } from "../hooks/useSessionScmSummary";
 import {
@@ -223,7 +224,7 @@ export async function fetchWorkflowPlanTime(planId: string): Promise<PlanTime> {
 	if (demo) return demo.panels.demoPlanTime(demo.scenario, Date.now());
 	const response = await apiClient.GET("/api/v1/workflow-plans/{planId}/time", { params: { path: { planId } } });
 	if (response.error) throw apiErrorException(response.error);
-	if (!response.data) throw new Error("workflow time unavailable");
+	if (!response.data) throw new AoError("WORKFLOW_TIME_UNAVAILABLE", "workflow time unavailable");
 	return response.data;
 }
 
@@ -256,7 +257,7 @@ export async function fetchAgentToolCapabilities(): Promise<AgentToolCapabilitie
 	if (demo) return demo.panels.demoToolCapabilities();
 	const response = await apiClient.GET("/api/v1/agents/tool-capabilities");
 	// The route declares no error body; a daemon without it (or a failed read) leaves the panels as they were.
-	if (!response.data) throw new Error("agent tool capabilities unavailable");
+	if (!response.data) throw new AoError("TOOL_CAPABILITIES_UNAVAILABLE", "agent tool capabilities unavailable");
 	return response.data.agents;
 }
 
