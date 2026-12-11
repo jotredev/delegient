@@ -38,7 +38,7 @@ function Wrapper({ nodeId, open = true }: { nodeId: string; open?: boolean }) {
 	return (
 		<QueryClientProvider client={new QueryClient()}>
 			<TooltipProvider>
-				<PanelSlot layout="beside" nodeId={nodeId} open={open} size={{ width: 480 }}>
+				<PanelSlot layout="beside" open={open} size={{ width: 640 }}>
 					<WorkflowDetailPanel onClose={vi.fn()} onSelect={vi.fn()} plan={plan} selection={{ nodeId }} />
 				</PanelSlot>
 			</TooltipProvider>

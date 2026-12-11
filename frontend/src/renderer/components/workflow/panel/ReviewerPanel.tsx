@@ -86,7 +86,7 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 	const eyebrow = t("workflow.reviewer.title", { number: node.subIssue.number });
 	if (!reviewer) {
 		return (
-			<PanelFrame eyebrow={eyebrow} layout={layout} onClose={onClose} title={t("workflow.reviewer.title", { number: node.subIssue.number })} width="default">
+			<PanelFrame eyebrow={eyebrow} layout={layout} onClose={onClose} title={t("workflow.reviewer.title", { number: node.subIssue.number })}>
 				<PanelSection><PanelEmpty>{t("workflow.reviewer.none")}</PanelEmpty></PanelSection>
 			</PanelFrame>
 		);
@@ -132,7 +132,6 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 			}
 			onClose={onClose}
 			title={node.subIssue.title}
-			width="default"
 		>
 			<div data-testid="reviewer-panel">
 				<PanelSection title={t("workflow.reviewer.what")}>

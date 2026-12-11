@@ -8,7 +8,6 @@ import { WorkflowDetailPanel, useSelectedNodeTitle } from "./WorkflowDetailPanel
 import { WorkflowMap, type WorkflowSelection } from "./WorkflowMap";
 import { PanelSlot } from "./panel/PanelSlot";
 import { panelSize } from "./panel/panel-size";
-import type { PanelWidth } from "./panel/PanelFrame";
 
 export const WORKFLOW_TAB_KEY = "workflow";
 
@@ -29,8 +28,6 @@ export function WorkflowTab({ session, onGoToChat }: {
 	const rootRef = useRef<HTMLDivElement>(null);
 	const [beside, setBeside] = useState(true);
 	const [pane, setPane] = useState({ width: 0, height: 0 });
-	// Which node asked for the wide panel: a selection of another node starts narrow again.
-	const [wide, setWide] = useState<{ nodeId: string; wide: boolean } | null>(null);
 
 	useEffect(() => {
 		const el = rootRef.current;
@@ -44,16 +41,6 @@ export function WorkflowTab({ session, onGoToChat }: {
 		observer.observe(el);
 		return () => observer.disconnect();
 	}, [plan !== null]);
-
-	const selectedId = selection?.nodeId;
-	const onPanelWidth = useCallback(
-		(width: PanelWidth) => {
-			if (!selectedId) return;
-			const next = width === "wide";
-			setWide((current) => (current?.nodeId === selectedId && current.wide === next ? current : { nodeId: selectedId, wide: next }));
-		},
-		[selectedId],
-	);
 
 	// A selection of a node the plan no longer has is dropped.
 	const selectedTitle = useSelectedNodeTitle(plan ?? EMPTY_PLAN_FOR_TITLES, selection?.nodeId ?? "");
@@ -88,8 +75,7 @@ export function WorkflowTab({ session, onGoToChat }: {
 	}
 
 	const panelOpen = selection !== null && selectedTitle !== null;
-	const panelWide = wide !== null && wide.nodeId === selection?.nodeId && wide.wide;
-	const size = panelSize({ pane, beside, wide: panelWide });
+	const size = panelSize({ pane, beside });
 	return (
 		<div
 			className={beside ? "relative grid size-full grid-cols-[minmax(0,1fr)_auto] gap-2 bg-background p-2" : "relative grid size-full grid-rows-[minmax(0,1fr)_auto] gap-2 bg-background p-2"}
@@ -111,13 +97,12 @@ export function WorkflowTab({ session, onGoToChat }: {
 			<div className="min-h-0 min-w-0">
 				<WorkflowMap agentDefaults={agentDefaults} onGoToChat={onGoToChat} orchestratorAgent={session.provider} onSelect={setSelection} plan={plan} selection={panelOpen ? selection : null} />
 			</div>
-			<PanelSlot layout={beside ? "beside" : "below"} nodeId={selection?.nodeId ?? ""} open={panelOpen} size={size}>
+			<PanelSlot layout={beside ? "beside" : "below"} open={panelOpen} size={size}>
 				{selection ? (
 					<WorkflowDetailPanel
 						layout={beside ? "beside" : "below"}
 						onClose={close}
 						onSelect={setSelection}
-						onWidth={onPanelWidth}
 						plan={plan}
 						selection={selection}
 					/>

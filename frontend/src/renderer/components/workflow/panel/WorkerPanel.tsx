@@ -1,5 +1,5 @@
 import { agentLabel } from "@aoagents/product-ui";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorkflowAgentDefaults } from "../../../hooks/useWorkflowAgentDefaults";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
@@ -8,7 +8,7 @@ import { reviewerStateView, workerStateView } from "../../../lib/workflow-presen
 import { formatEffortLabel } from "../../settings/EffortPicker";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import type { WorkflowSelection } from "../WorkflowMapContext";
-import { PanelFrame, type PanelLayout, type PanelWidth } from "./PanelFrame";
+import { PanelFrame, type PanelLayout } from "./PanelFrame";
 import { WorkerActivityTab } from "./WorkerActivityTab";
 import { WorkerChangesTab } from "./WorkerChangesTab";
 import { WorkerGitTab } from "./WorkerGitTab";
@@ -18,7 +18,7 @@ import { WorkerSummaryTab } from "./WorkerSummaryTab";
 import { WorkerTimeTab } from "./WorkerTimeTab";
 import { WorkerTabs } from "./WorkerTabs";
 import { WorkerUsageTab } from "./WorkerUsageTab";
-import { WIDE_TABS, type WorkerTab } from "./worker-tabs";
+import type { WorkerTab } from "./worker-tabs";
 
 type PlanNode = WorkflowPlan["nodes"][number];
 
@@ -40,18 +40,16 @@ function WorkerTabBody({ tab, plan, node, agent, onSelect }: { tab: WorkerTab; p
  * The panel of a worker card: header, the eight-tab bar and the open tab. The parent mounts it
  * with `key={node.id}`, so each node starts on Resumen and a plan refetch keeps the open tab.
  */
-export function WorkerPanel({ plan, node, layout, onClose, onSelect, onWidth }: {
+export function WorkerPanel({ plan, node, layout, onClose, onSelect }: {
 	plan: WorkflowPlan;
 	node: PlanNode;
 	layout: PanelLayout;
 	onClose: () => void;
 	onSelect: (selection: WorkflowSelection) => void;
-	onWidth: (width: PanelWidth) => void;
 }) {
 	const { t } = useTranslation();
 	const [tab, setTab] = useState<WorkerTab>("summary");
 	const agentDefaults = useWorkflowAgentDefaults(plan.projectId);
-	useEffect(() => onWidth(WIDE_TABS.has(tab) ? "wide" : "default"), [tab, onWidth]);
 
 	const view = workerStateView(node.state);
 	const worker = resolveAgentLine({ agent: node.agent, model: node.model, effort: node.effort }, agentDefaults.worker);
@@ -90,7 +88,6 @@ export function WorkerPanel({ plan, node, layout, onClose, onSelect, onWidth }: 
 			onClose={onClose}
 			tabs={<WorkerTabs onValueChange={setTab} value={tab} />}
 			title={node.subIssue.title}
-			width={WIDE_TABS.has(tab) ? "wide" : "default"}
 		>
 			<WorkerTabBody agent={worker.agent} node={node} onSelect={onSelect} plan={plan} tab={tab} />
 		</PanelFrame>

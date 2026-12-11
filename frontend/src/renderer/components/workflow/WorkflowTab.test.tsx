@@ -113,15 +113,15 @@ describe("WorkflowTab selection", () => {
 		expect(screen.getByTestId("workflow-map")).toHaveAttribute("data-selection", "worker:node-42");
 	});
 
-	it("gives the panel 480 px, widens it to 760 px for Changes and narrows it when another node opens", () => {
+	it("gives the panel 640 px on every tab", () => {
 		withPlan();
 		render(<WorkflowTab session={session} active onGoToChat={vi.fn()} />);
 		fireEvent.click(screen.getByRole("button", { name: "card" }));
-		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "480px" });
+		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "640px" });
 		fireEvent.click(screen.getByRole("radio", { name: "Changes" }));
-		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "760px" });
+		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "640px" });
 		fireEvent.click(screen.getByRole("radio", { name: "Summary" }));
-		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "480px" });
+		expect(screen.getByTestId("workflow-panel-slot")).toHaveStyle({ width: "640px" });
 	});
 
 	it("the close button closes the panel after its exit", async () => {

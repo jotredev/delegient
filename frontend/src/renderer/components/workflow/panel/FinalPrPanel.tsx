@@ -116,7 +116,6 @@ export function FinalPrPanel({ plan, layout = "beside", onClose, onSelect }: {
 			}
 			onClose={onClose}
 			title={t("workflow.finalPr.heading", { branch })}
-			width="default"
 		>
 			<div data-testid="final-pr-panel">
 				{pr === null ? (

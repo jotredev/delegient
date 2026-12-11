@@ -4,9 +4,6 @@ import type { MessageKey } from "../../../i18n/messages";
 export const WORKER_TABS = ["summary", "changes", "instructions", "activity", "history", "git", "time", "usage"] as const;
 export type WorkerTab = (typeof WORKER_TABS)[number];
 
-/** Cambios and Tiempo need room: the panel widens while one of them is open. */
-export const WIDE_TABS: ReadonlySet<WorkerTab> = new Set<WorkerTab>(["changes", "time"]);
-
 export const workerTabIcon: Record<WorkerTab, AppIcon> = {
 	summary: AlignLeft,
 	changes: FilePlus,

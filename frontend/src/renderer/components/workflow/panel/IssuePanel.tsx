@@ -15,9 +15,9 @@ import { IssueSummaryTab } from "./IssueSummaryTab";
 import { IssueTimeTab } from "./IssueTimeTab";
 import { IssueWorkersTab } from "./IssueWorkersTab";
 import { IssueTabs } from "./IssueTabs";
-import { ISSUE_TABS, WIDE_ISSUE_TABS, type IssueTab } from "./issue-tabs";
+import { ISSUE_TABS, type IssueTab } from "./issue-tabs";
 import { LiveDuration } from "./LiveDuration";
-import { PanelFrame, type PanelLayout, type PanelWidth } from "./PanelFrame";
+import { PanelFrame, type PanelLayout } from "./PanelFrame";
 
 export { ISSUE_TABS, type IssueTab };
 
@@ -38,14 +38,13 @@ function IssueTabBody({ tab, plan, focusRequest, focusKey, onFocused, onSelect }
  * four tabs. `section: "request"` (from «Ver lo que le pediste») opens Instrucciones with «Lo que pediste» focused.
  * `nonce` changes on every selection, so asking again while the panel is already open focuses it again.
  */
-export function IssuePanel({ plan, section, nonce, layout = "beside", onClose, onSelect, onWidth }: {
+export function IssuePanel({ plan, section, nonce, layout = "beside", onClose, onSelect }: {
 	plan: WorkflowPlan;
 	section?: "request";
 	nonce?: unknown;
 	layout?: PanelLayout;
 	onClose: () => void;
 	onSelect: (selection: WorkflowSelection) => void;
-	onWidth: (width: PanelWidth) => void;
 }) {
 	const { t } = useTranslation();
 	const [tab, setTab] = useState<IssueTab>(section === "request" ? "instructions" : "summary");
@@ -55,7 +54,6 @@ export function IssuePanel({ plan, section, nonce, layout = "beside", onClose, o
 		setTab("instructions");
 		setFocusRequest(true);
 	}, [section, nonce]);
-	useEffect(() => onWidth(WIDE_ISSUE_TABS.has(tab) ? "wide" : "default"), [tab, onWidth]);
 
 	const defaults = useWorkflowAgentDefaults(plan.projectId);
 	const session = useSessionView(plan.orchestratorSessionId);
@@ -100,7 +98,6 @@ export function IssuePanel({ plan, section, nonce, layout = "beside", onClose, o
 			onClose={onClose}
 			tabs={<IssueTabs onValueChange={setTab} value={tab} />}
 			title={plan.issue.title}
-			width={WIDE_ISSUE_TABS.has(tab) ? "wide" : "default"}
 		>
 			<IssueTabBody focusKey={nonce} focusRequest={focusRequest} onFocused={() => setFocusRequest(false)} onSelect={onSelect} plan={plan} tab={tab} />
 		</PanelFrame>

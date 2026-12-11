@@ -4,7 +4,7 @@ import { mapId } from "../../lib/workflow-graph";
 import { CloseButton } from "../ui/close-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import type { WorkflowSelection } from "./WorkflowMapContext";
-import type { PanelLayout, PanelWidth } from "./panel/PanelFrame";
+import type { PanelLayout } from "./panel/PanelFrame";
 import { EndPanel } from "./panel/EndPanel";
 import { FinalPrPanel } from "./panel/FinalPrPanel";
 import { IssuePanel } from "./panel/IssuePanel";
@@ -19,8 +19,6 @@ export type WorkflowDetailPanelProps = {
 	onSelect: (selection: WorkflowSelection) => void;
 	/** How the tab lays the panel out; defaults to beside the map. */
 	layout?: PanelLayout;
-	/** Tells the tab whether the open view needs the wide panel. */
-	onWidth?: (width: PanelWidth) => void;
 };
 
 /** Title of the selected node, or null when the plan no longer has it. */
@@ -37,19 +35,17 @@ export function useSelectedNodeTitle(plan: WorkflowPlan, nodeId: string): string
 	return null;
 }
 
-const noWidth = () => undefined;
-
 /** The side panel of the selected card: a router over the per-node panels. */
-export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, layout = "beside", onWidth = noWidth }: WorkflowDetailPanelProps) {
+export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, layout = "beside" }: WorkflowDetailPanelProps) {
 	if (selection.nodeId === mapId.issue) {
-		return <IssuePanel layout={layout} nonce={selection} onClose={onClose} onSelect={onSelect} onWidth={onWidth} plan={plan} section={selection.section} />;
+		return <IssuePanel layout={layout} nonce={selection} onClose={onClose} onSelect={onSelect} plan={plan} section={selection.section} />;
 	}
 	if (selection.nodeId === mapId.final) return <FinalPrPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
 	if (selection.nodeId === mapId.sync) return <SyncPanel layout={layout} onClose={onClose} plan={plan} />;
 	if (selection.nodeId === mapId.end) return <EndPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
 	const worker = plan.nodes.find((node) => selection.nodeId === mapId.worker(node.id));
 	if (worker) {
-		return <WorkerPanel key={worker.id} layout={layout} node={worker} onClose={onClose} onSelect={onSelect} onWidth={onWidth} plan={plan} />;
+		return <WorkerPanel key={worker.id} layout={layout} node={worker} onClose={onClose} onSelect={onSelect} plan={plan} />;
 	}
 	const reviewed = plan.nodes.find((node) => selection.nodeId === mapId.reviewer(node.id));
 	if (reviewed) {

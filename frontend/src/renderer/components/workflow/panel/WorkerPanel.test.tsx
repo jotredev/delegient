@@ -41,7 +41,7 @@ function wrap(children: ReactNode) {
 	);
 }
 
-const props = () => ({ plan, layout: "beside" as const, onClose: vi.fn(), onSelect: vi.fn(), onWidth: vi.fn() });
+const props = () => ({ plan, layout: "beside" as const, onClose: vi.fn(), onSelect: vi.fn() });
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -61,26 +61,12 @@ describe("WorkerPanel", () => {
 		expect(screen.getByRole("banner")).not.toHaveTextContent("Reviewer");
 	});
 
-	it("starts on Summary, asks for the default width, and closes", async () => {
+	it("starts on Summary and closes", async () => {
 		const p = props();
 		render(wrap(<WorkerPanel {...p} node={nodeOf(41)} />));
 		expect(screen.getByRole("radio", { name: "Summary" })).toHaveAttribute("aria-checked", "true");
-		expect(p.onWidth).toHaveBeenLastCalledWith("default");
 		await userEvent.setup().click(screen.getByRole("button", { name: "Close details" }));
 		expect(p.onClose).toHaveBeenCalled();
-	});
-
-	it("widens for Changes and Time and narrows back for the others", async () => {
-		const user = userEvent.setup();
-		const p = props();
-		render(wrap(<WorkerPanel {...p} node={nodeOf(41)} />));
-		await user.click(screen.getByRole("radio", { name: "Changes" }));
-		expect(p.onWidth).toHaveBeenLastCalledWith("wide");
-		expect(screen.getByTestId("workflow-detail-panel")).toHaveAttribute("data-panel-width", "wide");
-		await user.click(screen.getByRole("radio", { name: "Time" }));
-		expect(p.onWidth).toHaveBeenLastCalledWith("wide");
-		await user.click(screen.getByRole("radio", { name: "Git" }));
-		expect(p.onWidth).toHaveBeenLastCalledWith("default");
 	});
 
 	it("opens Time and Usage in their own tabs instead of a placeholder", async () => {
@@ -92,7 +78,7 @@ describe("WorkerPanel", () => {
 		expect(await screen.findByTestId("worker-usage")).toBeInTheDocument();
 	});
 
-	it("opens Instructions, Activity and History in their own tabs, and stays at the default width", async () => {
+	it("opens Instructions, Activity and History in their own tabs", async () => {
 		const user = userEvent.setup();
 		const p = props();
 		render(wrap(<WorkerPanel {...p} node={nodeOf(43)} />));
@@ -102,7 +88,6 @@ describe("WorkerPanel", () => {
 		expect(await screen.findByTestId("worker-activity")).toBeInTheDocument();
 		await user.click(screen.getByRole("radio", { name: "History" }));
 		expect(await screen.findByTestId("worker-history")).toBeInTheDocument();
-		expect(p.onWidth).toHaveBeenLastCalledWith("default");
 	});
 
 	it("keeps the open tab when the plan refetches the same node", async () => {

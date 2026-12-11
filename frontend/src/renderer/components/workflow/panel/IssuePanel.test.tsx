@@ -23,8 +23,8 @@ vi.mock("../../charts/LazyCharts", () => ({ LazyTimelineChart: () => null, LazyS
 const basePlan = workflowDemoPlan("midflight", "orch");
 type Plan = typeof basePlan;
 
-function show(plan: Plan = basePlan, extra: { section?: "request"; onSelect?: () => void; onWidth?: () => void } = {}) {
-	const props = { onClose: vi.fn(), onSelect: vi.fn(), onWidth: vi.fn(), ...extra };
+function show(plan: Plan = basePlan, extra: { section?: "request"; onSelect?: () => void } = {}) {
+	const props = { onClose: vi.fn(), onSelect: vi.fn(), ...extra };
 	const view = render(
 		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
 			<TooltipProvider>
@@ -92,14 +92,6 @@ describe("IssuePanel", () => {
 		await screen.findByTestId("issue-tally");
 		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Orchestrator");
 		expect(screen.getByTestId("workflow-detail-panel")).not.toHaveTextContent("claude-opus-5-5");
-	});
-
-	it("asks for the wide panel only on Tiempo", async () => {
-		const user = userEvent.setup();
-		const { onWidth } = show();
-		expect(onWidth).toHaveBeenLastCalledWith("default");
-		await user.click(screen.getByRole("radio", { name: "Time" }));
-		expect(onWidth).toHaveBeenLastCalledWith("wide");
 	});
 });
 

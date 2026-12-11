@@ -37,7 +37,6 @@ export function SyncPanel({ plan, layout = "beside", onClose }: { plan: Workflow
 			meta={<span>{t("workflow.sync.note")}</span>}
 			onClose={onClose}
 			title={t("workflow.sync.title")}
-			width="default"
 		>
 			<div data-testid="sync-panel">
 				<PanelSection title={t("workflow.sync.what")}>

@@ -7,7 +7,6 @@ import { CloseButton } from "../../ui/close-button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 import { PANEL_MOTION } from "./panel-motion";
 
-export type PanelWidth = "default" | "wide";
 export type PanelLayout = "beside" | "below" | "sheet";
 
 /**
@@ -18,13 +17,12 @@ export type PanelLayout = "beside" | "below" | "sheet";
  * never replays it, and reduced motion skips it. The slot's own slide lives in `PanelSlot`.
  * `.workflow-map` brings the board's `--sb-*` palette to this subtree.
  */
-export function PanelFrame({ title, eyebrow, chips, meta, tabs, width, layout, onClose, children }: {
+export function PanelFrame({ title, eyebrow, chips, meta, tabs, layout, onClose, children }: {
 	title: ReactNode;
 	eyebrow?: ReactNode;
 	chips?: ReactNode;
 	meta?: ReactNode;
 	tabs?: ReactNode;
-	width: PanelWidth;
 	layout: PanelLayout;
 	onClose: () => void;
 	children: ReactNode;
@@ -50,7 +48,6 @@ export function PanelFrame({ title, eyebrow, chips, meta, tabs, width, layout, o
 			aria-label={t("workflow.detail.title")}
 			className={cn("workflow-map flex size-full min-h-0 min-w-0 flex-col overflow-hidden rounded-[18px] bg-(--sb-lane)")}
 			data-panel-layout={layout}
-			data-panel-width={width}
 			data-testid="workflow-detail-panel"
 		>
 			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-6 pt-4" data-panel-scroll="" ref={scrollRef}>

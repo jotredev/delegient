@@ -42,7 +42,6 @@ export function EndPanel({ plan, layout = "beside", onClose, onSelect }: {
 			meta={<span>{done ? t("workflow.end.panel.done", { time: plan.finishedAt ? formatTimeCompact(plan.finishedAt, { now: Date.parse(plan.serverNow) }) : "" }) : t("workflow.end.panel.pending")}</span>}
 			onClose={onClose}
 			title={t("workflow.end.heading", { branch })}
-			width="default"
 		>
 			<div data-testid="end-panel">
 				<PanelSection>

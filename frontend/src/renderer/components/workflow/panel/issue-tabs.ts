@@ -4,9 +4,6 @@ import type { MessageKey } from "../../../i18n/messages";
 export const ISSUE_TABS = ["summary", "instructions", "workers", "time"] as const;
 export type IssueTab = (typeof ISSUE_TABS)[number];
 
-/** Tiempo needs room for its timeline: the panel widens while it is open. */
-export const WIDE_ISSUE_TABS: ReadonlySet<IssueTab> = new Set<IssueTab>(["time"]);
-
 export const issueTabIcon: Record<IssueTab, AppIcon> = {
 	summary: AlignLeft,
 	instructions: MessageSquareText,
