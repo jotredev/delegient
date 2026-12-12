@@ -124,7 +124,7 @@ func TestReviewQueueCarriesRulesToTasks(t *testing.T) {
 	if len(queue) != 1 || len(queue[0].Rules) != 1 || queue[0].Rules[0].ID != "AGENTS.md:3" {
 		t.Fatalf("queue = %+v", queue)
 	}
-	spec := reviewLaunchSpec(liveWorker(), domain.ReviewerClaudeCode, domain.AgentConfig{}, domain.ReviewRun{ID: "run-1", RuleChecks: rules}, queue, 0, "", "")
+	spec := reviewLaunchSpec(liveWorker(), domain.ReviewerClaudeCode, domain.AgentConfig{}, domain.ReviewRun{ID: "run-1", RuleChecks: rules}, queue, "", "")
 	if len(spec.Rules) != 1 {
 		t.Fatalf("spec rules = %+v", spec.Rules)
 	}
