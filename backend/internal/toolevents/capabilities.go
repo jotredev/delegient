@@ -10,12 +10,12 @@ import (
 type Support string
 
 const (
-	// SupportProvided: a registered, verified adapter provides it today.
+	// SupportProvided means a registered, verified adapter provides it today.
 	SupportProvided Support = "provided"
-	// SupportNotYet: the harness could provide it, but no verified adapter
+	// SupportNotYet means the harness could provide it, but no verified adapter
 	// exists yet. Reason says what is missing or planned.
 	SupportNotYet Support = "not_yet"
-	// SupportNotAvailable: the harness exposes no way to get it. Reason says why.
+	// SupportNotAvailable means the harness exposes no way to get it. Reason says why.
 	SupportNotAvailable Support = "not_available"
 )
 
@@ -168,55 +168,55 @@ var declared = []Capabilities{
 	claudeCodeCapabilities(),
 	codexCapabilities(),
 	capChat(domain.HarnessGrok, GroupClaudeShape, hookNotYet(reasonClaudeShape), transcriptNotYet("usage parser reads the transcript; no tool extractor")),
-	cap(domain.HarnessContinue, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
-	cap(domain.HarnessMiniMaxCode, GroupClaudeShape, hookNotYet(reasonClaudeShape+"; its wrapper also forwards agent_id for child tools")),
+	capsOf(domain.HarnessContinue, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
+	capsOf(domain.HarnessMiniMaxCode, GroupClaudeShape, hookNotYet(reasonClaudeShape+"; its wrapper also forwards agent_id for child tools")),
 	capChat(domain.HarnessKimchi, GroupClaudeShape, hookNotYet(reasonClaudeShape+"; the failure event is spelled PostToolUseFail"), transcriptNotYet("pi-family JSONL, no tool extractor")),
 	capChat(domain.HarnessKimi, GroupClaudeShape, hookNotYet(reasonClaudeShape), transcriptNotYet("wire.jsonl, no tool extractor")),
 	capChat(domain.HarnessCommandCode, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
-	cap(domain.HarnessAuggie, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
-	cap(domain.HarnessOpenHands, GroupClaudeShape, hookNotYet("the agent supports tool hooks but Delegient installs only session and prompt hooks"), transcriptNotYet("session import exists, no tool extractor")),
+	capsOf(domain.HarnessAuggie, GroupClaudeShape, hookNotYet(reasonClaudeShape)),
+	capsOf(domain.HarnessOpenHands, GroupClaudeShape, hookNotYet("the agent supports tool hooks but Delegient installs only session and prompt hooks"), transcriptNotYet("session import exists, no tool extractor")),
 	capChat(domain.HarnessCursor, GroupCursor,
 		hookNotYet(reasonAdapterReady+": reads postToolUse and postToolUseFailure (call id, tool, command, result, duration); the shell and MCP before/after hooks are skipped because they carry no call id and would record each call twice; an MCP call's server is not named by Cursor"),
 		transcriptNotYet("the agent transcripts name each tool and its input keys but carry no call id, time or result")),
-	cap(domain.HarnessGemini, GroupSingleEvent, hookNotYet(reasonAdapterReady+": reads AfterTool, the only tool hook installed; it has no start time (a call is an instant at the hook's timestamp) and no call id (Delegient derives one from the session, timestamp and tool)"), transcriptNotYet("the chat recording is read for sessions; the local ones hold no tool call, so no tool extractor was written"), chatNone(reasonNoChatDriver)),
+	capsOf(domain.HarnessGemini, GroupSingleEvent, hookNotYet(reasonAdapterReady+": reads AfterTool, the only tool hook installed; it has no start time (a call is an instant at the hook's timestamp) and no call id (Delegient derives one from the session, timestamp and tool)"), transcriptNotYet("the chat recording is read for sessions; the local ones hold no tool call, so no tool extractor was written"), chatNone(reasonNoChatDriver)),
 	agyCapabilities(),
-	cap(domain.HarnessOpenInterpreter, GroupSingleEvent, hookNotYet("only post_tool_use is installed: no start time")),
-	cap(domain.HarnessCline, GroupSingleEvent, hookNotYet("only PreToolUse is installed: no result, no end"), transcriptNotYet("task store holds the messages; no tool extractor")),
-	cap(domain.HarnessKiro, GroupSingleEvent, hookNotYet("only preToolUse is installed: no result, no end")),
-	cap(domain.HarnessMemcode, GroupSingleEvent, hookNotYet("only pre_tool_use is installed: no result, no end"), transcriptNotYet("import wire carries tool use ids; no tool extractor")),
+	capsOf(domain.HarnessOpenInterpreter, GroupSingleEvent, hookNotYet("only post_tool_use is installed: no start time")),
+	capsOf(domain.HarnessCline, GroupSingleEvent, hookNotYet("only PreToolUse is installed: no result, no end"), transcriptNotYet("task store holds the messages; no tool extractor")),
+	capsOf(domain.HarnessKiro, GroupSingleEvent, hookNotYet("only preToolUse is installed: no result, no end")),
+	capsOf(domain.HarnessMemcode, GroupSingleEvent, hookNotYet("only pre_tool_use is installed: no result, no end"), transcriptNotYet("import wire carries tool use ids; no tool extractor")),
 	capChat(domain.HarnessCopilot, GroupSingleEvent, transcriptNotYet(reasonAdapterReady+": reads tool.execution_start and tool.execution_complete from events.jsonl, but no usage source tails that file yet"), hookNotYet("preToolUse is mapped to permission requests only: no result, no call id")),
 	capChat(domain.HarnessOpenCode, GroupPlugin, transcriptNotYet(reasonAdapterReady+": reads the tool parts of the part table of opencode.db; the usage reader would also need a cursor on the part's update time, since a tool part is rewritten in place"), hookNotYet("the plugin forwards only a session activity ping, not the tool")),
 	openCodeV2Capabilities(),
-	cap(domain.HarnessMiMoCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool; its tool.execute hooks could forward the name, call id, a command and a result size, but no MiMo Code payload was available to write or verify that against")),
-	cap(domain.HarnessKilocode, GroupPlugin, transcriptNotYet(reasonAdapterReady+": reads the tool parts of Kilo Code's global SQLite, which keeps OpenCode's part schema; the usage reader would also need a cursor on the part's update time"), hookNotYet("the plugin does not use the tool events")),
+	capsOf(domain.HarnessMiMoCode, GroupPlugin, hookNotYet("the plugin forwards only a session activity ping, not the tool; its tool.execute hooks could forward the name, call id, a command and a result size, but no MiMo Code payload was available to write or verify that against")),
+	capsOf(domain.HarnessKilocode, GroupPlugin, transcriptNotYet(reasonAdapterReady+": reads the tool parts of Kilo Code's global SQLite, which keeps OpenCode's part schema; the usage reader would also need a cursor on the part's update time"), hookNotYet("the plugin does not use the tool events")),
 	capChat(domain.HarnessOMP, GroupPlugin, hookNotYet("the extension forwards tool approvals only"), transcriptNotYet(reasonAdapterReady+": the pi-family reader is wired but only pi's own sessions were available")),
 	piCapabilities(),
-	cap(domain.HarnessPrimeAgent, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet(reasonAdapterReady+": the pi-family reader is wired but only pi's own sessions were available")),
-	cap(domain.HarnessMastraCode, GroupPlugin, hookNotYet("the hook script forwards lifecycle events only; Mastra Code's own tool hooks could be added, but no payload from it was available to write or verify an adapter against")),
-	cap(domain.HarnessTau, GroupPlugin, hookNotYet("the extension observes lifecycle only; its tool events were not inspected and no Tau session was available to write or verify an adapter against"), transcriptNotYet("history reader exists, no tool extractor")),
+	capsOf(domain.HarnessPrimeAgent, GroupPlugin, hookNotYet("the extension installs no tool events"), transcriptNotYet(reasonAdapterReady+": the pi-family reader is wired but only pi's own sessions were available")),
+	capsOf(domain.HarnessMastraCode, GroupPlugin, hookNotYet("the hook script forwards lifecycle events only; Mastra Code's own tool hooks could be added, but no payload from it was available to write or verify an adapter against")),
+	capsOf(domain.HarnessTau, GroupPlugin, hookNotYet("the extension observes lifecycle only; its tool events were not inspected and no Tau session was available to write or verify an adapter against"), transcriptNotYet("history reader exists, no tool extractor")),
 	capChat(domain.HarnessDroid, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNotYet("sessions/*.jsonl, no tool extractor")),
 	capChat(domain.HarnessQwen, GroupTranscript, hookNotYet("no tool hook installed; the agent is a Gemini fork whose hooks could be added"), transcriptNotYet("chat JSONL, no tool extractor")),
-	cap(domain.HarnessAider, GroupTranscript, hookNone("no hooks"), transcriptNotYet("text history only; tool use is limited to shell commands")),
-	cap(domain.HarnessCrush, GroupTranscript, hookNone("no tool hooks"), transcriptNotYet("SQLite store, no tool extractor")),
-	cap(domain.HarnessFX, GroupTranscript, hookNone("no hooks"), transcriptNotYet("events log, no tool extractor")),
-	cap(domain.HarnessGoose, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNone("the usage ledger holds tokens only")),
-	cap(domain.HarnessVibe, GroupTranscript, hookNone("session id capture only"), transcriptNotYet("interaction logs, unverified")),
+	capsOf(domain.HarnessAider, GroupTranscript, hookNone("no hooks"), transcriptNotYet("text history only; tool use is limited to shell commands")),
+	capsOf(domain.HarnessCrush, GroupTranscript, hookNone("no tool hooks"), transcriptNotYet("SQLite store, no tool extractor")),
+	capsOf(domain.HarnessFX, GroupTranscript, hookNone("no hooks"), transcriptNotYet("events log, no tool extractor")),
+	capsOf(domain.HarnessGoose, GroupTranscript, hookNone("lifecycle hooks only"), transcriptNone("the usage ledger holds tokens only")),
+	capsOf(domain.HarnessVibe, GroupTranscript, hookNone("session id capture only"), transcriptNotYet("interaction logs, unverified")),
 	capChat(domain.HarnessDeepSeek, GroupTranscript, hookNone("no hooks"), transcriptNotYet("history reader exists, no tool extractor")),
-	cap(domain.HarnessCodewhale, GroupTranscript, hookNone("lifecycle outbox only"), transcriptNotYet("store and outbox exist; tool events unverified")),
+	capsOf(domain.HarnessCodewhale, GroupTranscript, hookNone("lifecycle outbox only"), transcriptNotYet("store and outbox exist; tool events unverified")),
 	capUnrealChat(domain.HarnessUnreal, GroupChatOnly, hookNone("compiled in; chat only")),
-	cap(domain.HarnessStakpak, GroupNoSource, hookNone("the agent has no external hook surface")),
+	capsOf(domain.HarnessStakpak, GroupNoSource, hookNone("the agent has no external hook surface")),
 	capChat(domain.HarnessHermes, GroupNoSource, hookNone("the TUI has no native hooks")),
 	capChat(domain.HarnessDockerAgent, GroupNoSource, hookNone("TUI sessions expose no hooks")),
-	cap(domain.HarnessMuse, GroupNoSource, hookNone("tool hooks are deliberately not installed: they would reactivate an idle session")),
-	cap(domain.HarnessAmp, GroupNoSource, hookNone("system-prompt plugin only, no tool events")),
-	cap(domain.HarnessAutohand, GroupNoSource, hookNone("session, prompt, permission and stop hooks only")),
-	cap(domain.HarnessDevin, GroupNoSource, hookNone("session, prompt and stop hooks only")),
+	capsOf(domain.HarnessMuse, GroupNoSource, hookNone("tool hooks are deliberately not installed: they would reactivate an idle session")),
+	capsOf(domain.HarnessAmp, GroupNoSource, hookNone("system-prompt plugin only, no tool events")),
+	capsOf(domain.HarnessAutohand, GroupNoSource, hookNone("session, prompt, permission and stop hooks only")),
+	capsOf(domain.HarnessDevin, GroupNoSource, hookNone("session, prompt and stop hooks only")),
 }
 
-// cap builds the declaration of a harness that provides nothing yet: every
+// capsOf builds the declaration of a harness that provides nothing yet: every
 // field takes the status of the harness as a whole and the reason of its best
 // source.
-func cap(h domain.AgentHarness, group string, sources ...src) Capabilities {
+func capsOf(h domain.AgentHarness, group string, sources ...src) Capabilities {
 	c := Capabilities{Harness: h, Group: group, Sources: sources, Status: SupportNotAvailable}
 	reason := ""
 	for _, s := range sources {
@@ -262,7 +262,7 @@ func claudeCodeCapabilities() Capabilities {
 	}
 }
 
-func codexCapabilities() Capabilities {
+func codexCapabilities() Capabilities { //nolint:dupl // per-harness field tables share one shape by design; each line is a distinct field
 	rollout := func(f Field, reason string) FieldSupport {
 		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
 	}
@@ -291,7 +291,7 @@ func codexCapabilities() Capabilities {
 	}
 }
 
-func openCodeV2Capabilities() Capabilities {
+func openCodeV2Capabilities() Capabilities { //nolint:dupl // per-harness field tables share one shape by design; each line is a distinct field
 	db := func(f Field, reason string) FieldSupport {
 		return FieldSupport{Field: f, Status: SupportProvided, Source: domain.ToolSourceTranscript, Reason: reason}
 	}

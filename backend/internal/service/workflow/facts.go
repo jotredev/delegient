@@ -47,6 +47,14 @@ func threadsByReview(comments []domain.PullRequestComment) map[string][]string {
 	return out
 }
 
+// SnapshotReader is the FactsReader implementation over a FactsSource.
+type SnapshotReader struct{ src FactsSource }
+
+// NewSnapshotReader returns a FactsReader reading from src.
+func NewSnapshotReader(src FactsSource) *SnapshotReader { return &SnapshotReader{src: src} }
+
+var _ FactsReader = (*SnapshotReader)(nil)
+
 // prDetailSource is the optional read of one stored PR.
 type prDetailSource interface {
 	GetPR(ctx context.Context, url string) (domain.PullRequest, bool, error)
@@ -77,14 +85,6 @@ func (r *SnapshotReader) FinalPRDetails(ctx context.Context, pr domain.PRFacts) 
 }
 
 var _ PRDetailsReader = (*SnapshotReader)(nil)
-
-// SnapshotReader is the FactsReader implementation over a FactsSource.
-type SnapshotReader struct{ src FactsSource }
-
-// NewSnapshotReader returns a FactsReader reading from src.
-func NewSnapshotReader(src FactsSource) *SnapshotReader { return &SnapshotReader{src: src} }
-
-var _ FactsReader = (*SnapshotReader)(nil)
 
 // Session implements FactsReader.
 func (r *SnapshotReader) Session(ctx context.Context, id domain.SessionID) (domain.Session, bool, error) {

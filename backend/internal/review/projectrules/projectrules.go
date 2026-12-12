@@ -14,6 +14,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
 // RuleFiles are the repo-relative files rules are read from, in rule order.
@@ -209,7 +210,7 @@ func touchesUI(paths []string) bool {
 // the rules it is reviewed against.
 func GitReader(workspacePath string) ReadFunc {
 	return func(ctx context.Context, ref, path string) ([]byte, bool, error) {
-		cmd := exec.CommandContext(ctx, "git", "-C", workspacePath, "show", ref+":"+path)
+		cmd := process.CommandContext(ctx, "git", "-C", workspacePath, "show", ref+":"+path)
 		var stdout, stderr bytes.Buffer
 		cmd.Stdout, cmd.Stderr = &stdout, &stderr
 		if err := cmd.Run(); err != nil {
@@ -222,7 +223,7 @@ func GitReader(workspacePath string) ReadFunc {
 				(strings.Contains(msg, "exists on disk, but not in") || strings.Contains(msg, "does not exist in")) {
 				// Git words an unknown full-length sha like a missing path, so
 				// confirm the ref resolves before treating the file as absent.
-				check := exec.CommandContext(ctx, "git", "-C", workspacePath, "cat-file", "-e", ref+"^{commit}")
+				check := process.CommandContext(ctx, "git", "-C", workspacePath, "cat-file", "-e", ref+"^{commit}")
 				if check.Run() == nil {
 					return nil, false, nil
 				}
@@ -255,7 +256,7 @@ func changedPaths(ctx context.Context, workspacePath, baseRef, headRef string) (
 	if strings.TrimSpace(headRef) == "" {
 		return nil, errors.New("pull request has no head commit")
 	}
-	cmd := exec.CommandContext(ctx, "git", "-C", workspacePath, "diff", "--name-only", "-z", baseRef+"..."+headRef, "--")
+	cmd := process.CommandContext(ctx, "git", "-C", workspacePath, "diff", "--name-only", "-z", baseRef+"..."+headRef, "--")
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
 	if err := cmd.Run(); err != nil {

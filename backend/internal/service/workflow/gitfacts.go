@@ -3,11 +3,12 @@ package workflow
 import (
 	"bytes"
 	"context"
-	"os/exec"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/process"
 )
 
 // IssueSync is how the issue branch stands against the default branch.
@@ -51,7 +52,7 @@ func (g *ExecGit) run(ctx context.Context, dir string, args ...string) (string, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, gitCommandTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
+	cmd := process.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 	cmd.Env = append(cmd.Environ(), "GIT_OPTIONAL_LOCKS=0")
 	var out bytes.Buffer
 	cmd.Stdout = &out
@@ -87,11 +88,11 @@ func (g *ExecGit) LastPush(ctx context.Context, dir, branch, remoteHead string) 
 		if !ok || !strings.HasPrefix(subject, "update by push") {
 			continue
 		}
-		open, close := strings.Index(sel, "@{"), strings.LastIndex(sel, "}")
-		if open < 0 || close <= open {
+		start, end := strings.Index(sel, "@{"), strings.LastIndex(sel, "}")
+		if start < 0 || end <= start {
 			continue
 		}
-		t, err := time.Parse(time.RFC3339, sel[open+2:close])
+		t, err := time.Parse(time.RFC3339, sel[start+2:end])
 		if err != nil {
 			continue
 		}
