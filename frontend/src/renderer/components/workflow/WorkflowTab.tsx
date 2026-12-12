@@ -1,3 +1,4 @@
+import { ArrowLeft } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorkflowAgentDefaults } from "../../hooks/useWorkflowAgentDefaults";
@@ -6,11 +7,21 @@ import type { WorkspaceSession } from "../../types/workspace";
 import { Button } from "../ui/button";
 import { WorkflowDetailPanel, useSelectedNodeTitle } from "./WorkflowDetailPanel";
 import { WorkflowMap, type WorkflowSelection } from "./WorkflowMap";
+import type { PanelLayout } from "./panel/PanelFrame";
+import { PanelSlot } from "./panel/PanelSlot";
+import { panelSize } from "./panel/panel-size";
 
 export const WORKFLOW_TAB_KEY = "workflow";
 
 const messageClass = "flex size-full items-center justify-center gap-3 bg-background text-control text-passive";
 const PANEL_BESIDE_PX = 900;
+const PANEL_SHEET_PX = 700;
+
+/** Beside the map from 900 px, under it from 700 px, a sheet over the pane below that. Unmeasured counts as beside. */
+function layoutFor(width: number): PanelLayout {
+	if (width <= 0 || width >= PANEL_BESIDE_PX) return "beside";
+	return width >= PANEL_SHEET_PX ? "below" : "sheet";
+}
 
 /** The body of the Workflow tab: query states, then the map and, beside it, the detail panel. */
 export function WorkflowTab({ session, onGoToChat }: {
@@ -24,14 +35,15 @@ export function WorkflowTab({ session, onGoToChat }: {
 	const agentDefaults = useWorkflowAgentDefaults(plan?.projectId);
 	const [selection, setSelection] = useState<WorkflowSelection>(null);
 	const rootRef = useRef<HTMLDivElement>(null);
-	const [beside, setBeside] = useState(true);
+	const [pane, setPane] = useState({ width: 0, height: 0 });
 
 	useEffect(() => {
 		const el = rootRef.current;
 		if (!el || typeof ResizeObserver === "undefined") return;
 		const observer = new ResizeObserver((entries) => {
 			const entry = entries[entries.length - 1];
-			if (entry) setBeside(entry.contentRect.width >= PANEL_BESIDE_PX);
+			if (!entry) return;
+			setPane({ width: entry.contentRect.width, height: entry.contentRect.height });
 		});
 		observer.observe(el);
 		return () => observer.disconnect();
@@ -70,10 +82,12 @@ export function WorkflowTab({ session, onGoToChat }: {
 	}
 
 	const panelOpen = selection !== null && selectedTitle !== null;
+	const layout = layoutFor(pane.width);
+	const size = panelSize({ pane, layout });
 	return (
 		<div
-			className={beside ? "relative grid size-full grid-cols-[minmax(0,1fr)_auto] gap-2 bg-background p-2" : "relative grid size-full grid-rows-[minmax(0,1fr)_auto] gap-2 bg-background p-2"}
-			data-panel-layout={beside ? "beside" : "below"}
+			className={layout === "beside" ? "relative grid size-full grid-cols-[minmax(0,1fr)_auto] gap-2 bg-background p-2" : "relative grid size-full grid-rows-[minmax(0,1fr)_auto] gap-2 bg-background p-2"}
+			data-panel-layout={layout}
 			data-testid="workflow-tab"
 			onKeyDown={(event) => {
 				if (event.key === "Escape" && panelOpen) {
@@ -91,12 +105,34 @@ export function WorkflowTab({ session, onGoToChat }: {
 			<div className="min-h-0 min-w-0">
 				<WorkflowMap agentDefaults={agentDefaults} onGoToChat={onGoToChat} orchestratorAgent={session.provider} onSelect={setSelection} plan={plan} selection={panelOpen ? selection : null} />
 			</div>
-			{panelOpen && selection ? (
-				<div className={beside ? "h-full w-[360px] min-h-0" : "h-64 min-h-0"}>
-					<WorkflowDetailPanel onClose={close} onSelect={setSelection} plan={plan} selection={selection} />
-				</div>
-			) : null}
+			<PanelSlot layout={layout} open={panelOpen} size={size}>
+				{selection ? (
+					<div className="flex size-full min-h-0 flex-col gap-1">
+						{layout === "sheet" ? <SheetBack onBack={close} /> : null}
+						<div className="min-h-0 flex-1">
+							<WorkflowDetailPanel
+								layout={layout}
+								onClose={close}
+								onSelect={setSelection}
+								plan={plan}
+								selection={selection}
+							/>
+						</div>
+					</div>
+				) : null}
+			</PanelSlot>
 		</div>
+	);
+}
+
+/** The sheet's way back to the map: the first focusable element, focused when the sheet opens. */
+function SheetBack({ onBack }: { onBack: () => void }) {
+	const { t } = useTranslation();
+	return (
+		<Button autoFocus className="self-start" onClick={onBack} size="sm" variant="quiet">
+			<ArrowLeft aria-hidden="true" />
+			{t("workflow.detail.back")}
+		</Button>
 	);
 }
 

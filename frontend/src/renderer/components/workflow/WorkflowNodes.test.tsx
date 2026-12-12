@@ -61,7 +61,7 @@ describe("worker and reviewer cards", () => {
 		renderNode(WorkerNode, mid(), mapId.worker("node-43"));
 		expect(screen.getByText("Fixing")).toBeInTheDocument();
 		expect(screen.getByText("#43")).toBeInTheDocument();
-		expect(screen.getByText("Session and token refresh")).toBeInTheDocument();
+		expect(screen.getByText("Guardar sesión y refrescar token")).toBeInTheDocument();
 		expect(screen.getByText("orchestrator/sub-43/root")).toBeInTheDocument();
 		expect(screen.getByText("PR #58")).toBeInTheDocument();
 	});
@@ -121,7 +121,7 @@ describe("worker and reviewer cards", () => {
 	it("card names itself for assistive tech and opens on click", () => {
 		const select = vi.fn();
 		renderNode(WorkerNode, mid(), mapId.worker("node-42"), { select });
-		const button = screen.getByRole("button", { name: "#42 Login buttons, Working" });
+		const button = screen.getByRole("button", { name: "#42 Botones de inicio de sesión, Working" });
 		fireEvent.click(button);
 		expect(select).toHaveBeenCalledWith({ nodeId: mapId.worker("node-42") });
 	});
@@ -150,7 +150,7 @@ describe("worker and reviewer cards", () => {
 		expect(setHoveredId).toHaveBeenLastCalledWith(id);
 		fireEvent.pointerLeave(card);
 		expect(setHoveredId).toHaveBeenLastCalledWith(null);
-		fireEvent.focus(within(card).getByRole("button", { name: /Login buttons/ }));
+		fireEvent.focus(within(card).getByRole("button", { name: /Botones de inicio de sesión/ }));
 		expect(setHoveredId).toHaveBeenLastCalledWith(id);
 	});
 });
@@ -231,7 +231,7 @@ describe("issue, final PR, sync and end nodes", () => {
 	it("issue card shows issue number, title and plan status", () => {
 		renderNode(IssueNode, mid(), "issue");
 		expect(screen.getByText("#40")).toBeInTheDocument();
-		expect(screen.getByText("Social login with Google and GitHub")).toBeInTheDocument();
+		expect(screen.getByText("Inicio de sesión con Google y GitHub")).toBeInTheDocument();
 		expect(screen.getByText("In progress")).toBeInTheDocument();
 		expect(screen.getByText("Orchestrator")).toBeInTheDocument();
 		expect(screen.getByText("feat/40-login-social")).toBeInTheDocument();

@@ -32,7 +32,7 @@ async function loadPlan(sessionId: string): Promise<WorkflowPlan | null> {
 	// branch and the fixture chunk disappear (a re-exported constant like IS_DEV alone is not folded).
 	if (import.meta.env.DEV && IS_DEV) {
 		const fixture = await import("../dev/workflow-demo-fixture");
-		const scenario = fixture.workflowDemoScenarioFromStorage();
+		const scenario = fixture.workflowDemoScenario();
 		if (scenario) return fixture.workflowDemoPlan(scenario, sessionId);
 	}
 	return fetchSessionWorkflowPlan(sessionId);

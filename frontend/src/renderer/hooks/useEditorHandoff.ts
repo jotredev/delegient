@@ -185,14 +185,17 @@ export type OpenSessionTargetMutationInput = {
 	sessionId: string;
 	projectId: string;
 	targetId?: OpenTargetId;
+	/** One worktree file (relative, forward slashes) and the line to jump to. */
+	path?: string;
+	line?: number;
 };
 
 export function useOpenSessionTarget() {
 	const queryClient = useQueryClient();
 	return useMutation({
-		mutationFn: async ({ sessionId, targetId }: OpenSessionTargetMutationInput) => {
+		mutationFn: async ({ sessionId, targetId, path, line }: OpenSessionTargetMutationInput) => {
 			try {
-				return await aoBridge.editorHandoff.open({ sessionId, ...(targetId ? { targetId } : {}) });
+				return await aoBridge.editorHandoff.open({ sessionId, ...(targetId ? { targetId } : {}), ...(path !== undefined ? { path } : {}), ...(line !== undefined ? { line } : {}) });
 			} catch (error) {
 				// Normalize here, once, so every consumer of this mutation gets the
 				// reason rather than the IPC wrapper. Callers render error.message

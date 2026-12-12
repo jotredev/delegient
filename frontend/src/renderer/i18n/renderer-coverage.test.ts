@@ -38,6 +38,8 @@ const approvedLiterals: Record<string, readonly string[]> = {
 	"components/RemoteDirectoryPicker.tsx": ["/home/you/code"],
 	"components/SessionInspector.tsx": ["PR #"],
 	"components/Sidebar.tsx": ["Delegient", "daemon"],
+	// The kind labels of a tool box: names of the agent's own concepts, the same in every language.
+	"components/workflow/panel/ToolsList.tsx": ["Skill", "MCP"],
 	"components/TitlebarNav.tsx": ["Delegient"],
 	"components/WindowTitlebar.tsx": [
 		"Alt+F4",

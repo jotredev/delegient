@@ -130,6 +130,7 @@ type SessionService interface {
 	GetWorkspaceFileAtCommit(ctx context.Context, id domain.SessionID, path, commitSHA string) (sessionsvc.WorkspaceFileDetail, error)
 	UpdateWorkspaceFile(ctx context.Context, id domain.SessionID, input sessionsvc.UpdateWorkspaceFileInput) (sessionsvc.WorkspaceFileDetail, error)
 	ListPRFiles(ctx context.Context, id domain.SessionID, number int, sourceURL string) (sessionsvc.PRFiles, error)
+	ListPRRemoteFiles(ctx context.Context, id domain.SessionID, number int, sourceURL string) (sessionsvc.PRRemoteFiles, error)
 	GetPRFile(ctx context.Context, id domain.SessionID, number int, sourceURL, path string, previousPath *string) (sessionsvc.WorkspaceFileDetail, error)
 	GetPRFileAtCommit(ctx context.Context, id domain.SessionID, number int, sourceURL, path, commitSHA string) (sessionsvc.WorkspaceFileDetail, error)
 	GetPRFileRevision(ctx context.Context, id domain.SessionID, number int, sourceURL, path string, side sessionsvc.WorkspaceFileBlobSide) (sessionsvc.WorkspaceFileRevision, error)
@@ -274,6 +275,7 @@ func (c *SessionsController) Register(r chi.Router) {
 	r.Get("/sessions/{sessionId}/workspace/resolve", c.resolveWorkspacePath)
 	r.Get("/sessions/{sessionId}/workspace/tree", c.listWorkspaceTree)
 	r.Get("/sessions/{sessionId}/pr/{prNumber}/files", c.listPRFiles)
+	r.Get("/sessions/{sessionId}/pr/{prNumber}/remote-files", c.listPRRemoteFiles)
 	r.Get("/sessions/{sessionId}/pr/{prNumber}/file", c.getPRFile)
 	r.Get("/sessions/{sessionId}/pr/{prNumber}/file/revision", c.getPRFileRevision)
 	r.Get("/sessions/{sessionId}/pr", c.listPRs)
@@ -1460,6 +1462,24 @@ func (c *SessionsController) listPRFiles(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	envelope.WriteJSON(w, http.StatusOK, prFilesResponse(files))
+}
+
+func (c *SessionsController) listPRRemoteFiles(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "GET", "/api/v1/sessions/{sessionId}/pr/{prNumber}/remote-files")
+		return
+	}
+	number, err := strconv.Atoi(chi.URLParam(r, "prNumber"))
+	if err != nil || number <= 0 {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "INVALID_PR_NUMBER", "prNumber must be a positive integer", nil)
+		return
+	}
+	files, err := c.Svc.ListPRRemoteFiles(r.Context(), sessionID(r), number, strings.TrimSpace(r.URL.Query().Get("sourceUrl")))
+	if err != nil {
+		writeSessionPRError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, prRemoteFilesResponse(files))
 }
 
 func (c *SessionsController) getPRFile(w http.ResponseWriter, r *http.Request) {
@@ -3479,6 +3499,22 @@ func prFilesResponse(files sessionsvc.PRFiles) ListPRFilesResponse {
 		Truncated:        files.Truncated,
 		Summary:          WorkspaceSummary(files.Summary),
 	}
+}
+
+func prRemoteFilesResponse(files sessionsvc.PRRemoteFiles) ListPRRemoteFilesResponse {
+	out := make([]PRRemoteFile, 0, len(files.Files))
+	for _, file := range files.Files {
+		out = append(out, PRRemoteFile{
+			Path:         file.Path,
+			PreviousPath: file.PreviousPath,
+			Status:       file.Status,
+			Additions:    file.Additions,
+			Deletions:    file.Deletions,
+			Patch:        file.Patch,
+			PatchOmitted: file.PatchOmitted,
+		})
+	}
+	return ListPRRemoteFilesResponse{SessionID: files.SessionID, Files: out, Truncated: files.Truncated}
 }
 
 func workspaceFileSummaryResponse(file sessionsvc.WorkspaceFileSummary) WorkspaceFileSummary {
