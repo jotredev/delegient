@@ -82,25 +82,26 @@ func TestQuitResumeSetMarksOnlyWorkingPlanWorkersAndTheirOrchestrator(t *testing
 	}
 }
 
+// StopAgentsForQuit stops live sessions in parallel and the shared fakes are not
+// goroutine-safe, so this keeps one live session; quitResumeSet's own test
+// covers the orchestrator and the worker outside the plan.
 func TestStopAgentsForQuitMarksWorkingPlanSessions(t *testing.T) {
 	manager, base, runtime, _ := newManager()
 	store := &memQuitResume{fakeStore: base, plans: []domain.WorkflowPlan{plan("mer-orch", "mer-1")}}
 	manager.store = store
-	for _, r := range []domain.SessionRecord{
-		rec("mer-orch", domain.KindOrchestrator, "mer", domain.ActivityIdle),
-		rec("mer-1", domain.KindWorker, "mer", domain.ActivityActive),
-		rec("mer-solo", domain.KindWorker, "mer", domain.ActivityActive),
-	} {
-		r.Harness = domain.HarnessCodex
-		r.Metadata = domain.SessionMetadata{WorkspacePath: "/ws/" + string(r.ID), Branch: "ao/" + string(r.ID), RuntimeHandleID: "tmux-" + string(r.ID), RuntimeLaunchID: "l"}
-		base.sessions[r.ID] = r
-	}
-	runtime.aliveByHandle = map[string]bool{"tmux-mer-orch": true, "tmux-mer-1": true, "tmux-mer-solo": true}
+	r := rec("mer-1", domain.KindWorker, "mer", domain.ActivityActive)
+	r.Harness = domain.HarnessCodex
+	r.Metadata = domain.SessionMetadata{WorkspacePath: "/ws/mer-1", Branch: "ao/mer-1", RuntimeHandleID: "tmux-mer-1", RuntimeLaunchID: "l"}
+	base.sessions[r.ID] = r
+	runtime.aliveByHandle = map[string]bool{"tmux-mer-1": true}
 	if err := manager.StopAgentsForQuit(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if !store.marks["mer-1"] || !store.marks["mer-orch"] || len(store.marks) != 2 {
+	if !store.marks["mer-1"] || len(store.marks) != 1 {
 		t.Fatalf("marks = %v", store.marks)
+	}
+	if runtime.destroyed != 1 {
+		t.Fatalf("the working session was not stopped: destroyed=%d", runtime.destroyed)
 	}
 }
 
