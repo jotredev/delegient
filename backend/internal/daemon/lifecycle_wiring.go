@@ -31,6 +31,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/observe/reaper"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	reviewcore "github.com/aoagents/agent-orchestrator/backend/internal/review"
+	"github.com/aoagents/agent-orchestrator/backend/internal/review/projectrules"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 	reviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/review"
 	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
@@ -297,6 +298,8 @@ type sessionLifecycle interface {
 	WaitBackgroundWorkers(ctx context.Context) error
 	WaitAgentSwitchWorkers(ctx context.Context) error
 	StopAgentsForQuit(ctx context.Context) error
+	MarkCrashedPlanWorkers(ctx context.Context, working []domain.SessionID)
+	ResumeQuitStoppedSessions(ctx context.Context) ([]domain.SessionID, error)
 	Kill(ctx context.Context, id domain.SessionID) (bool, error)
 	StopTUITurn(ctx context.Context, id domain.SessionID) error
 	Send(ctx context.Context, id domain.SessionID, message string, attachment *ports.SpawnAttachment) error
@@ -340,6 +343,11 @@ type sessionLifecycleMessenger struct {
 }
 
 func (m sessionLifecycleMessenger) Send(ctx context.Context, id domain.SessionID, message string) error {
+	// Daemon-internal sends are Delegient's own unless a subsystem already said
+	// who caused the message (the reviewer's notice does).
+	if ports.MessageOriginFromContext(ctx) == "" {
+		ctx = ports.WithMessageOrigin(ctx, string(domain.PromptOriginDelegient))
+	}
 	if clientMessageID := ports.ClientMessageIDFromContext(ctx); clientMessageID != "" {
 		return m.SendWithClientMessageID(ctx, id, message, clientMessageID)
 	}
@@ -467,6 +475,10 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		Sessions:   store,
 		PRs:        store,
 		Projects:   store,
+		// Lets automatic review tell sub-PRs into an issue branch from PRs
+		// into the default branch.
+		DefaultBranch: newPRGuard(store, nil).DefaultBranch,
+		Rules:         projectrules.NewWorkspaceLoader(),
 		Launcher: reviewcore.NewLauncher(reviewers, runtime, cfg.DataDir,
 			reviewcore.WithRunFilePath(cfg.RunFilePath),
 			reviewcore.WithAgentAuth(reviewerAgentAuth{readiness: agentReadiness}),

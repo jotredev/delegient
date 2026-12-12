@@ -110,6 +110,25 @@ surface (`npm run sqlc`, `npm run api`).
   acknowledgement API. The desktop presents one newest-first feed; opening it
   acknowledges loaded unread items. It has clear-one/clear-all controls, not
   separate Unread/All tabs or per-item mark-read buttons.
+- Workflow plan data for the orchestrator "Flujo de trabajo" view
+  ([#32](https://github.com/jotredev/delegient/issues/32), part of
+  [#19](https://github.com/jotredev/delegient/issues/19)): durable plans, nodes,
+  dependencies and time segments; a tracker that derives node state and records
+  segments from change events; `/workflow-plans*` read and write routes; per-session
+  tool calls (commands, skills, MCP) and server history; live updates over the
+  existing event stream. Each reviewer round carries the per-rule results of
+  [#31](https://github.com/jotredev/delegient/issues/31); a run recorded before
+  rule checks existed reports `ruleChecksAvailable:false`.
+- Workflow panel data
+  ([#44](https://github.com/jotredev/delegient/issues/44), part of
+  [#19](https://github.com/jotredev/delegient/issues/19)): optional, additive
+  fields for the workflow detail panels. Sub-issue brief with per-criterion
+  results; the prompts delivered to each session with their origin; review round
+  harness, model and thread links; worker branch and push facts, issue branch
+  sync and final PR checks; request counts; the reviewer lane of end-to-end
+  nodes and the planned reviewer agent; file reads and edits, a merged session
+  timeline and a fixed command category. Still missing (reported as absent, never
+  invented): reviewer token usage, per-run CI history, MCP and server purpose text.
 - SCM observer (`internal/observe/scm`) wired into the daemon: GitHub and GitLab providers; the GitHub path has
   lazy/non-blocking auth, per-PR polling with ETag guards and semantic diffing,
   feeding PR facts into lifecycle, which sends agent nudges for CI failures,
@@ -228,6 +247,30 @@ surface (`npm run sqlc`, `npm run api`).
   read history, and Electron app toasts while the app is running. The desktop
   presents a newest-first feed. Opening the feed acknowledges loaded unread
   items, and clear-one and clear-all controls remove notifications.
+- Workflow tab of an orchestrator session
+  ([#33](https://github.com/jotredev/delegient/issues/33), part of
+  [#19](https://github.com/jotredev/delegient/issues/19)): a pannable node map of the
+  issue's plan (issue, workers, reviewers, final PR, sync with main, end point) drawn
+  live from the workflow-plan API, with dependency waiting inside worker cards,
+  hover/focus highlighting, the reviewer return line, pulses on working lines, the
+  orchestrator actions menu, zoom controls and keyboard navigation.
+- Workflow detail panels
+  ([#34](https://github.com/jotredev/delegient/issues/34), part of
+  [#19](https://github.com/jotredev/delegient/issues/19)), on the feature branch
+  `feat/34-workflow-panels` and not yet merged: selecting a node opens a panel of one fixed
+  width (min of 640 px and 55 % of the pane) for the worker (8 tabs), reviewer, issue
+  (4 tabs), final PR, sync with main and end point. It sits beside the map from 900 px,
+  under it from 700 px and is a sheet with a Back button below 700 px. Tabs read their data
+  lazily; the time tabs draw a lazy-loaded ECharts Gantt next to a table, with a shared 1 s live
+  clock and stopped time shown as a dashed gap that is never counted. Where the daemon has no
+  field the panel shows an honest empty state instead of inventing text. The data gaps it was
+  designed around, each tracked as a daemon follow-up (see Workflow panel data above for what
+  has landed): G1 sub-issue content in the plan; G2 persisted delivered prompts and the origin
+  of corrections; G3 command explanation when the agent gave none; G4 activity events and CI
+  history; G5 open-at-line path resolution; G6 review round metadata on threads and reviewer
+  usage; G7 git and sync facts (last push, behind-count, final PR checks); G8 catalog text for
+  MCP servers and started servers; G9 usage detail (turns, duration) and the reviewer lane of
+  end-to-end nodes.
 
 ### Mobile (Expo + React Native)
 

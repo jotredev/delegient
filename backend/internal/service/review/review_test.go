@@ -28,6 +28,7 @@ type fakeStore struct {
 	autoInjectSets          []bool
 
 	updateCalls       int
+	ruleWrites        int
 	activityUpdates   int
 	resolvedThreadIDs []string
 }

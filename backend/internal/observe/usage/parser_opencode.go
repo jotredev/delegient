@@ -111,46 +111,60 @@ func parseOpenCode(source domain.UsageSourceContext, records []jsonlRecord, resu
 		if step.Type != openCodeStepFinish {
 			continue
 		}
-		model := firstNonEmpty(row.ModelID)
-		if model == "" || strings.TrimSpace(row.PartID) == "" || step.Tokens == nil {
-			recordMalformed(result)
-			continue
-		}
-		usage := step.Tokens
-		input, okInput := sumNonNegative(usage.Input, usage.Cache.Read, usage.Cache.Write)
-		output, okOutput := sumNonNegative(usage.Output, usage.Reasoning)
-		if !okInput || !okOutput {
-			recordMalformed(result)
-			continue
-		}
-		if input == 0 && output == 0 {
-			continue
-		}
-		provider := strings.TrimSpace(row.ProviderID)
-		providerID := routedUsageProvider(provider)
-		tokens, ok := normalizeRoutedUsage(providerID, usage.Input, usage.Cache.Read, usage.Cache.Write, output)
-		if !ok {
-			recordMalformed(result)
-			continue
-		}
-		billingProvider := canonicalBillingProvider(provider)
-		event := domain.ModelUsageEvent{
-			ProviderID:            providerID,
-			BillingProviderID:     billingProvider,
-			BillingProviderSource: domain.ObservedBillingProviderSource(billingProvider),
-			ModelID:               model,
-			MeasurementKind:       domain.UsageMeasurementNativeReported,
-			Tokens:                tokens,
-			ProviderUsageJSON:     providerUsageWithCacheWrite(row.Step, &usage.Cache.Write, nil),
-			SourceEventKey:        stableSourceEventKey(keyPrefix, source.NativeRootID, row.PartID),
-			Costs: openCodeReportedCosts(step.Cost, pricingVersion,
-				slices.Contains(openCodeGatewayProviders, billingProvider)),
-		}
-		if row.TimeCreated > 0 {
-			event.CreatedAt = time.UnixMilli(row.TimeCreated).UTC()
-		}
-		result.addEvent(eventsByKey, event)
+		addOpenCodeUsage(source, keyPrefix, pricingVersion, row, step, row.TimeCreated, eventsByKey, result)
 	}
+}
+
+// addOpenCodeUsage turns one finished model step into a usage event. createdMs
+// is when the usage belongs on the timeline.
+func addOpenCodeUsage(
+	source domain.UsageSourceContext,
+	keyPrefix, pricingVersion string,
+	row openCodeStepRow,
+	step openCodeStepFinishPart,
+	createdMs int64,
+	eventsByKey map[string]domain.ModelUsageEvent,
+	result *parseResult,
+) {
+	model := firstNonEmpty(row.ModelID)
+	if model == "" || strings.TrimSpace(row.PartID) == "" || step.Tokens == nil {
+		recordMalformed(result)
+		return
+	}
+	usage := step.Tokens
+	input, okInput := sumNonNegative(usage.Input, usage.Cache.Read, usage.Cache.Write)
+	output, okOutput := sumNonNegative(usage.Output, usage.Reasoning)
+	if !okInput || !okOutput {
+		recordMalformed(result)
+		return
+	}
+	if input == 0 && output == 0 {
+		return
+	}
+	provider := strings.TrimSpace(row.ProviderID)
+	providerID := routedUsageProvider(provider)
+	tokens, ok := normalizeRoutedUsage(providerID, usage.Input, usage.Cache.Read, usage.Cache.Write, output)
+	if !ok {
+		recordMalformed(result)
+		return
+	}
+	billingProvider := canonicalBillingProvider(provider)
+	event := domain.ModelUsageEvent{
+		ProviderID:            providerID,
+		BillingProviderID:     billingProvider,
+		BillingProviderSource: domain.ObservedBillingProviderSource(billingProvider),
+		ModelID:               model,
+		MeasurementKind:       domain.UsageMeasurementNativeReported,
+		Tokens:                tokens,
+		ProviderUsageJSON:     providerUsageWithCacheWrite(row.Step, &usage.Cache.Write, nil),
+		SourceEventKey:        stableSourceEventKey(keyPrefix, source.NativeRootID, row.PartID),
+		Costs: openCodeReportedCosts(step.Cost, pricingVersion,
+			slices.Contains(openCodeGatewayProviders, billingProvider)),
+	}
+	if createdMs > 0 {
+		event.CreatedAt = time.UnixMilli(createdMs).UTC()
+	}
+	result.addEvent(eventsByKey, event)
 }
 
 func openCodeReportedCosts(cost *float64, pricingVersion string, ownGateway bool) domain.UsageEventCosts {

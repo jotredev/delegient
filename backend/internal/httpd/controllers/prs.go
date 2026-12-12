@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -25,6 +26,8 @@ type PRsController struct {
 // Register mounts the PR action routes on the supplied router.
 func (c *PRsController) Register(r chi.Router) {
 	r.Post("/prs/{id}/merge", c.merge)
+	r.Post("/prs/{id}/merge-sub", c.mergeSub)
+	r.Post("/prs/{id}/sync", c.sync)
 	r.Post("/prs/{id}/dequeue", c.dequeue)
 	r.Post("/prs/{id}/resolve-comments", c.resolveComments)
 	r.Post("/prs/{id}/state", c.changeState)
@@ -220,6 +223,69 @@ func (c *PRsController) merge(w http.ResponseWriter, r *http.Request) {
 		StateChangedAt: res.StateChangedAt,
 		Queue:          newSessionPRMergeQueueEntryFromDomain(res.Queue),
 	})
+}
+
+// mergeSub merges an orchestrator's sub-PR into its issue branch with a merge
+// commit, under the service's strict conditions.
+func (c *PRsController) mergeSub(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/prs/{id}/merge-sub")
+		return
+	}
+	prID, in, ok := decodePRPinRequest(w, r)
+	if !ok {
+		return
+	}
+	res, err := c.Svc.MergeSubPR(r.Context(), prsvc.SubPRMergeRequest{PRID: prID, PRURL: in.PRURL, ExpectedHeadSHA: in.ExpectedHeadSHA})
+	if err != nil {
+		writePRError(w, r, err)
+		return
+	}
+	envelope.WriteJSON(w, http.StatusOK, MergePRResponse{
+		OK:             true,
+		PRNumber:       res.PRNumber,
+		Method:         res.Method,
+		State:          res.State,
+		StateChangedAt: res.StateChangedAt,
+	})
+}
+
+// sync merges the default branch into a final PR's issue branch.
+func (c *PRsController) sync(w http.ResponseWriter, r *http.Request) {
+	if c.Svc == nil {
+		apispec.NotImplemented(w, r, "POST", "/api/v1/prs/{id}/sync")
+		return
+	}
+	prID, in, ok := decodePRPinRequest(w, r)
+	if !ok {
+		return
+	}
+	if err := c.Svc.SyncBranch(r.Context(), prsvc.SyncBranchRequest{PRID: prID, PRURL: in.PRURL, ExpectedHeadSHA: in.ExpectedHeadSHA}); err != nil {
+		writePRError(w, r, err)
+		return
+	}
+	n, _ := strconv.Atoi(prID)
+	envelope.WriteJSON(w, http.StatusOK, SyncPRResponse{OK: true, PRNumber: n})
+}
+
+// decodePRPinRequest reads the {prUrl, expectedHeadSha} body shared by the
+// sub-PR merge and the sync routes, writing the 400 itself when it is invalid.
+func decodePRPinRequest(w http.ResponseWriter, r *http.Request) (string, PRPinRequest, bool) {
+	prID := chi.URLParam(r, "id")
+	if !prIDPattern.MatchString(prID) {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "INVALID_PR", "Invalid PR number", nil)
+		return "", PRPinRequest{}, false
+	}
+	var in PRPinRequest
+	if err := decodeJSON(r, &in); err != nil {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "INVALID_JSON", "Invalid JSON body", nil)
+		return "", PRPinRequest{}, false
+	}
+	if strings.TrimSpace(in.PRURL) == "" || strings.TrimSpace(in.ExpectedHeadSHA) == "" {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "INVALID_PR", "PR URL and expected head SHA are required", nil)
+		return "", PRPinRequest{}, false
+	}
+	return prID, in, true
 }
 
 // dequeue removes a PR from its base branch's merge queue.
@@ -444,6 +510,24 @@ func writePRError(w http.ResponseWriter, r *http.Request, err error) {
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "PR_HEAD_CHANGED", "PR head changed; refresh before merging", nil)
 	case errors.Is(err, prsvc.ErrPRPreconditions):
 		envelope.WriteAPIError(w, r, http.StatusUnprocessableEntity, "unprocessable", "PR_PRECONDITIONS_UNMET", "PR merge preconditions are not met", nil)
+	case errors.Is(err, prsvc.ErrPRDefaultBranchForbidden):
+		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "ORCHESTRATOR_DEFAULT_BRANCH_FORBIDDEN", "Orchestrators never merge into the default branch; a person merges the final PR", nil)
+	case errors.Is(err, prsvc.ErrSubPRNotOrchestrator):
+		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "SUB_PR_NOT_ORCHESTRATOR", "Only the orchestrator session of the PR's project can do this", nil)
+	case errors.Is(err, prsvc.ErrSubPRAutoMergeOff):
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SUB_PR_AUTO_MERGE_OFF", "Automatic sub-PR merge is off for this project; a person merges sub-PRs", nil)
+	case errors.Is(err, prsvc.ErrSubPRNoChecks):
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SUB_PR_NO_CHECKS", "No check ran on this sub-PR, so it is not merged automatically; tell the person", nil)
+	case errors.Is(err, prsvc.ErrSubPRNotReady):
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SUB_PR_NOT_READY", "Sub-PR needs passed CI, reviewer approval of its head and no conflicts", nil)
+	case errors.Is(err, prsvc.ErrSubPRBaseNotIssueBranch):
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "SUB_PR_BASE_NOT_ISSUE_BRANCH", "This PR does not target an issue branch", nil)
+	case errors.Is(err, prsvc.ErrSyncConflicts):
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SYNC_CONFLICTS", "Syncing with the default branch hit conflicts; a sync worker must resolve them", nil)
+	case errors.Is(err, prsvc.ErrSyncSubPRsPending):
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SYNC_SUBPRS_PENDING", "Open sub-PRs still target the issue branch; merge them first", nil)
+	case errors.Is(err, prsvc.ErrSyncNotFinalPR):
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "SYNC_NOT_FINAL_PR", "Only a PR that targets the default branch can be synced", nil)
 	case errors.Is(err, prsvc.ErrNothingToResolve):
 		envelope.WriteAPIError(w, r, http.StatusUnprocessableEntity, "unprocessable", "NOTHING_TO_RESOLVE", "No unresolved review threads to resolve", nil)
 	default:

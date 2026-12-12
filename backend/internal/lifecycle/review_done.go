@@ -136,7 +136,7 @@ func (m *Manager) DeliverReviewDoneNotices(ctx context.Context, id domain.Sessio
 		if err != nil || !ready {
 			return err
 		}
-		sendCtx := ctx
+		sendCtx := ports.WithMessageOrigin(ctx, string(domain.PromptOriginReviewer))
 		if isChat {
 			sendCtx = ports.WithClientMessageID(ctx, reviewNoticeClientID(run, run.WorkerNoticeAttempts))
 		}

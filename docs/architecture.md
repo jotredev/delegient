@@ -303,6 +303,22 @@ unconfirmed attempt are carried into the retry, and still killed if a new
 launch takes over the reviewer. Suspend gaps
 are kept for a pending stop's grace as they are for active runs.
 
+Each review run also carries the project rules it is checked against. When a
+run is created the engine reads `AGENTS.md` and `CLAUDE.md` (always) and
+`DESIGN.md` (only when the PR changes `frontend/src/renderer/**`,
+`frontend/src/styles/**` or `packages/product-ui/**`) from the PR's base
+commit with `git show`, so a worker cannot weaken a rule in its own branch,
+and appends the built-in `delegient:tests` rule ("the worker delivered the tests
+for its part"). Each rule is stored as a `pending` row in `review_rule_check`
+and listed with its id in the reviewer prompt. A rule file that is absent is
+skipped; any other read failure aborts the trigger instead of reviewing without
+rules. `delegient review submit` takes one `--rule <id>=<passed|failed>` per
+rule, and the daemon rejects a submission that omits one. A failed rule records
+the verdict as `changes_requested` (never `approved`) and lists the failed rules
+in the stored body. The per-rule result is exposed as `ruleChecks` on every
+review run in `GET /sessions/{id}/reviews`; runs created before rule checks
+existed return an empty list and are submitted without rule enforcement.
+
 ### 4. Change data capture
 
 All durable changes flow through a CDC pipeline:
@@ -726,6 +742,28 @@ flowchart TD
 
 ```
 
+### Orchestrator issue flow and merge guard
+
+The orchestrator prompt (`orchestratorSystemPrompt`) holds the judgment: when to
+open a parent issue, one sub-issue per worker, the issue branch, the draft final
+PR, dependencies, and closing with a `Closes` line for every sub-issue. The
+daemon holds the safety, so it holds even if the prompt is ignored:
+
+- `service/pr.ActionService` resolves the calling session (`X-AO-Caller-Session`)
+  and, for an orchestrator, refuses any merge into the project's resolved git
+  default branch (`ErrPRDefaultBranchForbidden`, failing closed when the branch
+  or project cannot be resolved).
+- `MergeSubPR` (`delegient pr merge-sub`) merges with a merge commit only when
+  the PR targets an issue branch, CI ran and passed at the exact head, AO's
+  reviewer approved that head, and there are no conflicts. When no check ran,
+  it returns `ErrSubPRNoChecks` and a person merges.
+- `SyncBranch` (`delegient pr sync`) merges the default branch into the issue
+  branch through the provider's update-branch call, never by rebase, and
+  refuses while ready sub-PRs still target the issue branch.
+- When the desktop app quits, workers that were working (with their project's
+  orchestrator) are recorded in `session_quit_resume`; the next boot resumes
+  them through the ordinary agent resume and tells the orchestrator which ones.
+
 ### Feedback routing flow
 
 ```mermaid
@@ -888,6 +926,82 @@ flowchart LR
     Watermark -->|resume position| Poller
 
 ```
+
+### Workflow plans
+
+An orchestrator's plan for a parent issue is durable daemon state, so the
+"Flujo de trabajo" view only draws it. Tables (migration
+`20261209191815794_workflow_plan.sql`): `workflow_plans`, `workflow_nodes`
+(one per sub-issue, with the bound worker session; `ON DELETE SET NULL`, so
+deleting a session never deletes the node), `workflow_node_deps`, and
+`workflow_time_segments`. The reviewer relation is a join on
+`review.session_id = workflow_nodes.worker_session_id`, not a column.
+
+- **No stored display status.** A node's state (`waiting_deps`, `queued`,
+  `working`, `waiting_ci`, `in_review`, `fixing`, `waiting_human`,
+  `ready_to_integrate`, `integrated`, `failed`, `terminated`) is derived at read
+  time from the session, its PRs, checks and review runs
+  (`domain.DeriveNodeState`). `workflow_nodes.fingerprint` is only a change
+  detector. `workflow_time_segments` is an append-only log of observed state
+  transitions, because history cannot be re-derived; it is never read as the
+  current status.
+- **Tracker** (`internal/service/workflow`): subscribes to the CDC broadcaster,
+  re-derives the affected node and writes a segment only when the node's
+  fingerprint changed, so a streaming worker produces no writes. It binds a new
+  worker session to the node of its issue number, reconciles every active plan at
+  daemon start, and falls back to a full reconcile if its queue overflows.
+- **Time.** Work is `working` plus `fixing` (rework is the `fixing` part), waits
+  are the other live states. A `stopped` segment (agents stopped by a full quit)
+  is drawn but excluded from every total; a planned update keeps agents running
+  and counts normally. A worker is flagged when its work time reaches
+  `domain.OverrunFactor` (2x) its estimate.
+- **Live updates.** Triggers on the workflow tables append `change_log` rows of
+  type `session_updated` with payload `{"kind":"workflow_plan","planId",
+  "projectId","issueNumber"}` (the row's `session_id` is the orchestrator), the
+  same way `kind:"model_catalog"` does, so no event-type CHECK changes. The
+  frontend refetches the `["workflow-plan"]` queries on it.
+- **API** (`/api/v1`): `GET /sessions/{id}/workflow-plan`, `GET
+  /workflow-plans`, `PUT /workflow-plans`, `GET /workflow-plans/{id}`, `GET
+  /workflow-plans/{id}/time`, `GET /sessions/{id}/tool-calls`, `GET
+  /sessions/{id}/servers`.
+- **Activity records.** TUI sessions record commands, skills and MCP calls from
+  Claude Code tool-use hooks in `session_tool_calls` (command text and a capped
+  head+tail output excerpt only); chat sessions read the same shape from
+  `conversation_activities`. `session_server_runs` keeps the history of the
+  preview servers the daemon started.
+- **Panel data** (#44). Everything here is optional and additive; unknown means
+  absent or empty, never guessed text.
+  - `workflow_node_briefs` keeps what the orchestrator reported per sub-issue
+    (body, criteria with the result it recorded, planned files); `PUT
+    /workflow-plans` nodes accept an optional `brief`, omitting it keeps the
+    stored one.
+  - `session_delivered_prompts` logs the standing instructions Delegient
+    composed, the task prompt and later corrections, with their origin
+    (`delegient`, `orchestrator`, `reviewer`, `person`, `automation`, or empty when
+    unknown); `GET /sessions/{id}/delivered-prompts`. Spawn records the first two;
+    `Manager.send` records corrections, taking the origin from the send's
+    authorship facts or a `ports.WithMessageOrigin` context value (the review
+    notice sets `reviewer`, daemon-internal nudges set `delegient`).
+    No redactor exists for prompts (the only one is the private `triage`
+    redactor for diagnostics): environment values are never part of a prompt, and
+    prompt text is stored as delivered.
+  - Review rounds add reviewer harness and model, trigger source, the GitHub
+    review id and the ids of the review threads that review posted. Reviewer
+    tokens are not recorded (usage rows reference sessions), so `reviewer.usage`
+    is an explicit unavailable marker.
+  - Worker `git` facts come from the branch state the daemon already observes
+    plus the last "update by push" entry in the remote-tracking reflog;
+    `issue.sync` reads the issue branch against the default branch (commits
+    behind and the last merge of the default branch into it) with read-only git
+    in the orchestrator workspace; the final PR adds opened-at, checks and change
+    size from the stored PR.
+  - `session_tool_calls.file_path` records file reads and edits (`kind` `tool`,
+    path only, relative to the workspace when inside it, never content).
+    `GET /sessions/{id}/events` merges tool calls, file events, delivered prompts,
+    review rounds and PR state/CI changes newest first and names the file being
+    edited when an edit started in the last 10 minutes and has not ended.
+    A command's `category` is a fixed vocabulary derived from its program and
+    subcommand.
 
 ---
 

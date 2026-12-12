@@ -45,6 +45,8 @@ func newPRCommand(ctx *commandContext) *cobra.Command {
 		Short: "Manage pull requests",
 	}
 	cmd.AddCommand(newPRMergeCommand(ctx))
+	cmd.AddCommand(newPRMergeSubCommand(ctx))
+	cmd.AddCommand(newPRSyncCommand(ctx))
 	cmd.AddCommand(newPRResolveCommentsCommand(ctx))
 	return cmd
 }

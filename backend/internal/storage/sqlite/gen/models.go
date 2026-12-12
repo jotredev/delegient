@@ -743,6 +743,17 @@ type Review struct {
 	IsArchived             bool
 }
 
+type ReviewRuleCheck struct {
+	RunID      string
+	Position   int64
+	RuleID     string
+	Kind       string
+	Source     string
+	SourceLine int64
+	Text       string
+	Status     string
+}
+
 type ReviewRun struct {
 	ID                      string
 	ReviewID                string
@@ -919,6 +930,15 @@ type SessionCommitAttribution struct {
 	PRFooter  sql.NullInt64
 }
 
+type SessionDeliveredPrompt struct {
+	ID        int64
+	SessionID string
+	Role      string
+	Origin    string
+	Text      string
+	CreatedAt time.Time
+}
+
 type SessionFork struct {
 	ForkSessionID   string
 	SourceSessionID string
@@ -981,6 +1001,10 @@ type SessionNumFloor struct {
 	MaxNum   int64
 }
 
+type SessionQuitResume struct {
+	SessionID string
+}
+
 type SessionSearchDeleted struct {
 	SessionID string
 }
@@ -988,6 +1012,17 @@ type SessionSearchDeleted struct {
 type SessionSearchOwner struct {
 	ID    int64
 	Token string
+}
+
+type SessionServerRun struct {
+	ID         int64
+	SessionID  string
+	Port       int64
+	URL        string
+	Command    string
+	StartedAt  time.Time
+	StoppedAt  sql.NullTime
+	ExitReason string
 }
 
 type SessionTelemetry struct {
@@ -1012,6 +1047,31 @@ type SessionTerminalTurn struct {
 	AgentResponse   string
 	RequestedAt     time.Time
 	RespondedAt     sql.NullTime
+}
+
+type SessionToolCall struct {
+	ID            int64
+	SessionID     string
+	ToolUseID     string
+	Kind          string
+	Name          string
+	McpServer     string
+	Summary       string
+	Command       string
+	OutputExcerpt string
+	ExitCode      sql.NullInt64
+	Failed        int64
+	StartedAt     time.Time
+	EndedAt       sql.NullTime
+	FilePath      string
+	ResponseBytes sql.NullInt64
+	InSubagent    int64
+	Harness       sql.NullString
+	Source        sql.NullString
+	ToolName      sql.NullString
+	McpTool       sql.NullString
+	Status        sql.NullString
+	TimeOrigin    sql.NullString
 }
 
 type SessionVersionMove struct {
@@ -1176,6 +1236,71 @@ type UsageSource struct {
 
 type UsageTierRepair struct {
 	UsageSourceID int64
+}
+
+type WorkflowNode struct {
+	ID              string
+	PlanID          string
+	Kind            string
+	Position        int64
+	SubIssueNumber  int64
+	SubIssueURL     string
+	SubIssueTitle   string
+	Branch          string
+	WorkerSessionID sql.NullString
+	EstimateSeconds sql.NullInt64
+	Fingerprint     string
+	CreatedAt       time.Time
+	UpdatedAt       time.Time
+}
+
+type WorkflowNodeBrief struct {
+	NodeID           string
+	Body             string
+	CriteriaJson     string
+	PlannedFilesJson string
+	UpdatedAt        time.Time
+}
+
+type WorkflowNodeDep struct {
+	NodeID          string
+	DependsOnNodeID string
+}
+
+type WorkflowNodePlannedAgent struct {
+	NodeID string
+	Agent  string
+	Model  string
+	Effort string
+}
+
+type WorkflowPlan struct {
+	ID                    string
+	ProjectID             string
+	OrchestratorSessionID sql.NullString
+	IssueNumber           int64
+	IssueURL              string
+	IssueTitle            string
+	IssueBranch           string
+	DefaultBranch         string
+	FinalPRURL            string
+	Status                string
+	EstimateSeconds       sql.NullInt64
+	StartedAt             sql.NullTime
+	FinishedAt            sql.NullTime
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+}
+
+type WorkflowTimeSegment struct {
+	ID          int64
+	PlanID      string
+	NodeID      string
+	SubjectKind string
+	SubjectID   string
+	State       string
+	StartedAt   time.Time
+	EndedAt     sql.NullTime
 }
 
 type WorkspaceRepo struct {

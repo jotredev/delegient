@@ -33,6 +33,8 @@ interface MotionState {
 	// When the current slide ends (performance.now() ms); a resize before then retargets it instead of snapping.
 	slidingUntil: number;
 	reducedMotion: boolean;
+	// Width of the root when the options were last placed; see the observer's first report.
+	paintedWidth: number;
 }
 
 // Everything measured from the DOM at a given moment.
@@ -54,8 +56,21 @@ function measure(root: HTMLElement, display: "reveal" | "full"): Measure | null 
 	return { items, active, widths };
 }
 
-/** Sets values at once: a zero-length animation, so reduced motion and first paints share the same path. */
+/**
+ * Writes the values into the element's style right now. `animate(..., { duration: 0 })` only lands on
+ * the next frame, so a measure taken straight after it (the background reads the chosen option's
+ * width) would see the old widths and leave the background misplaced. The zero-length animation
+ * still runs afterwards so motion keeps tracking the same values for the next slide.
+ */
 function set(element: Element, values: Record<string, number>) {
+	const { style } = element as HTMLElement;
+	if (style) {
+		const { x, y, width, height, opacity } = values;
+		if (width !== undefined) style.width = `${width}px`;
+		if (height !== undefined) style.height = `${height}px`;
+		if (opacity !== undefined) style.opacity = String(opacity);
+		if (x !== undefined || y !== undefined) style.transform = `translate${y === undefined ? "X" : ""}(${x ?? 0}px${y === undefined ? "" : `, ${y}px`})`;
+	}
 	animate(element, values, { duration: 0 });
 }
 
@@ -157,6 +172,7 @@ export function useSegmentedMotion({ rootRef, indicatorRef, value, display, axis
 		controls: [],
 		slidingUntil: 0,
 		reducedMotion,
+		paintedWidth: -1,
 	});
 
 	React.useLayoutEffect(() => {
@@ -173,6 +189,7 @@ export function useSegmentedMotion({ rootRef, indicatorRef, value, display, axis
 			return undefined;
 		}
 		const measured = measure(root, display);
+		current.paintedWidth = root.clientWidth;
 		if (!measured && current.hidden) {
 			// A fade interrupted by the previous run can leave the background half transparent.
 			set(indicator, { opacity: 0 });
@@ -206,9 +223,10 @@ export function useSegmentedMotion({ rootRef, indicatorRef, value, display, axis
 		}
 		let first = true;
 		const observer = new ResizeObserver(() => {
+			// The initial report only repeats what was just painted, unless the width settled in between.
 			if (first) {
 				first = false;
-				return;
+				if (root.clientWidth === state.current.paintedWidth) return;
 			}
 			const latest = state.current;
 			const measured = measure(root, latest.display);

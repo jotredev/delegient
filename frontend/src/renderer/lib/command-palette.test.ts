@@ -344,6 +344,7 @@ const reviewRun = (prNumber: number): ReviewRun => ({
 	id: `run-${prNumber}`,
 	prUrl: `https://github.com/o/r/pull/${prNumber}`,
 	reviewId: `review-${prNumber}`,
+	ruleChecks: [],
 	sessionId: "w-pr",
 	status: "completed",
 	targetSha: "sha",

@@ -147,6 +147,8 @@ import { OPEN_SESSION_DEEP_LINK_CHANNEL, normalizeSessionDeepLink } from "./shar
 import { createTrayController, type TrayController } from "./main/tray";
 import { createTrayLifecycle, isTrayEnabled } from "./main/tray-lifecycle";
 import { createDesktopQuitController } from "./main/desktop-quit";
+import { createPowerReporter } from "./main/power-report";
+import { confirmQuitWithWorkers, quitWorkersCopy, type QuitPlanFacts, type QuitSessionFacts } from "./main/quit-workers";
 import { requestDesktopShutdown } from "./main/desktop-shutdown";
 import { createQuitConfirmController } from "./main/quit-confirm";
 import {
@@ -3292,6 +3294,50 @@ function scheduleDaemonAutoRestart(
 	}, plan.delayMs);
 }
 
+let quitConfirmationOpen = false;
+
+/**
+ * "Quit Delegient Completely" from the tray. Quitting stops every agent, so with
+ * orchestrated workers still working it asks first; Cancel keeps the app open.
+ * Update restarts, the version floor and a system shutdown quit without asking.
+ */
+async function confirmedQuitCompletely(): Promise<void> {
+	if (quitConfirmationOpen) return;
+	quitConfirmationOpen = true;
+	try {
+		const runFile = runFilePath();
+		const locale = (runFile ? await readUiSettings(path.dirname(runFile)) : DEFAULT_UI_SETTINGS).locale;
+		const proceed = await confirmQuitWithWorkers({
+			readSessions: async () => {
+				if (daemonStatus.state !== "ready" || !daemonStatus.port) return null;
+				const response = await fetch(`http://127.0.0.1:${daemonStatus.port}/api/v1/sessions?active=true`, { signal: AbortSignal.timeout(2000) });
+				if (!response.ok) return null;
+				const body = (await response.json()) as { sessions?: QuitSessionFacts[] };
+				return body.sessions ?? null;
+			},
+			readPlans: async (projectIds) => {
+				if (daemonStatus.state !== "ready" || !daemonStatus.port) return null;
+				const plans: QuitPlanFacts[] = [];
+				for (const projectId of projectIds) {
+					const response = await fetch(`http://127.0.0.1:${daemonStatus.port}/api/v1/workflow-plans?projectId=${encodeURIComponent(projectId)}`, { signal: AbortSignal.timeout(2000) });
+					if (!response.ok) return null;
+					const body = (await response.json()) as { plans?: QuitPlanFacts[] };
+					plans.push(...(body.plans ?? []));
+				}
+				return plans;
+			},
+			copyFor: (working) => quitWorkersCopy(locale, working),
+			showMessageBox: (options) => {
+				const parent = mainWindow;
+				return parent && !parent.isDestroyed() ? dialog.showMessageBox(parent, options) : dialog.showMessageBox(options);
+			},
+		});
+		if (proceed) desktopQuit.quitCompletely();
+	} finally {
+		quitConfirmationOpen = false;
+	}
+}
+
 async function shutdownDaemonForDesktopQuit(): Promise<void> {
 	const accepted = await requestDesktopShutdown({
 		keepAlive: keepDaemonAlive(process.env),
@@ -5070,8 +5116,27 @@ app.whenReady().then(async () => {
 	void purgeRootCachesOnce(session.defaultSession, app.getPath("userData")).catch((error: unknown) => {
 		console.warn("browser storage: root cache purge failed; retrying next launch:", error);
 	});
-	powerMonitor.on("suspend", () => recordUpdateDiagnostic("power-suspend"));
-	powerMonitor.on("resume", () => recordUpdateDiagnostic("power-resume"));
+	// Sleep is stopped time, not worked time: the daemon records it on the workflow plans.
+	const powerReporter = createPowerReporter({
+		now: () => new Date(),
+		post: async (body) => {
+			if (daemonStatus.state !== "ready" || !daemonStatus.port) return;
+			await fetch(`http://127.0.0.1:${daemonStatus.port}/power`, {
+				method: "POST",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(body),
+				signal: AbortSignal.timeout(2000),
+			});
+		},
+	});
+	powerMonitor.on("suspend", () => {
+		recordUpdateDiagnostic("power-suspend");
+		void powerReporter.suspend();
+	});
+	powerMonitor.on("resume", () => {
+		recordUpdateDiagnostic("power-resume");
+		void powerReporter.resume();
+	});
 	// Nothing says when secure storage comes back (a keychain unlocked, say), so
 	// a Cloud sign-in waiting on it is checked again when the person returns.
 	if (CLOUD_ON) {
@@ -5195,7 +5260,7 @@ app.whenReady().then(async () => {
 		trayController = createTrayController({
 			focusWindow: focusMainWindow,
 			openSession: trayLifecycle.openSession,
-			quitCompletely: desktopQuit.quitCompletely,
+			quitCompletely: () => void confirmedQuitCompletely(),
 			locale: initialUiSettings.locale,
 		});
 	}

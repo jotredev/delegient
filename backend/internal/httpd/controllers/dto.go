@@ -955,6 +955,25 @@ type ListPRFilesResponse struct {
 	Summary          WorkspaceSummary         `json:"summary"`
 }
 
+// PRRemoteFile is one changed file of a pull request as the code host reports it.
+type PRRemoteFile struct {
+	Path         string                         `json:"path"`
+	PreviousPath string                         `json:"previousPath,omitempty"`
+	Status       sessionsvc.WorkspaceFileStatus `json:"status" enum:"added,modified,deleted,renamed"`
+	Additions    int                            `json:"additions"`
+	Deletions    int                            `json:"deletions"`
+	Patch        string                         `json:"patch" description:"The file's unified diff with its diff --git header; empty when the host sent none."`
+	PatchOmitted bool                           `json:"patchOmitted,omitempty" description:"True when the file changed but the host sent no patch: binary files and diffs past the host's size limits."`
+}
+
+// ListPRRemoteFilesResponse is a pull request's changed files and patches read
+// from the code host, so it still answers when the session's workspace is gone.
+type ListPRRemoteFilesResponse struct {
+	SessionID domain.SessionID `json:"sessionId"`
+	Files     []PRRemoteFile   `json:"files"`
+	Truncated bool             `json:"truncated" description:"True when the pull request has more files than were read."`
+}
+
 // WorkspaceFileSections groups a session workspace's changed files by git
 // state: uncommitted (worktree vs HEAD, untracked files included), staged
 // (index vs HEAD), unstaged (worktree vs index), untracked, and committed
@@ -2069,6 +2088,8 @@ type SetActivityRequest struct {
 	ProcessID                    int                                 `json:"processId,omitempty" minimum:"0" description:"Process id of the provider process that fired the hook (Claude's CLAUDE_PID)."`
 	Usage                        *UsageHookMetadata                  `json:"usage,omitempty" description:"Provider transcript metadata used by the local usage pipeline."`
 	PRMayHaveChanged             bool                                `json:"prMayHaveChanged,omitempty" description:"The finished tool call probably changed the session's pull request (gh pr merge, git push), so Delegient re-reads it early."`
+	ToolCall                     *SessionToolCallFacts               `json:"toolCall,omitempty" description:"The tool call this tool-use hook reports, kept in the session's recorded tool calls."`
+	ToolCalls                    *[]SessionToolCallFacts             `json:"toolCalls,omitempty" description:"Further tool calls the same hook reports, each with its own toolUseId."`
 }
 
 // UsageHookMetadata is the transcript metadata carried by supported Claude
@@ -3182,6 +3203,19 @@ type MergePRResponse struct {
 	State          domain.PRState            `json:"state" enum:"merged,open"`
 	StateChangedAt time.Time                 `json:"stateChangedAt"`
 	Queue          *SessionPRMergeQueueEntry `json:"queue,omitempty"`
+}
+
+// PRPinRequest is the body of POST /api/v1/prs/{id}/merge-sub and
+// POST /api/v1/prs/{id}/sync: the PR, pinned to the head the caller saw.
+type PRPinRequest struct {
+	PRURL           string `json:"prUrl" minLength:"1"`
+	ExpectedHeadSHA string `json:"expectedHeadSha" minLength:"40"`
+}
+
+// SyncPRResponse is the body of POST /api/v1/prs/{id}/sync (200).
+type SyncPRResponse struct {
+	OK       bool `json:"ok"`
+	PRNumber int  `json:"prNumber"`
 }
 
 // DequeuePRRequest is the body of POST /api/v1/prs/{id}/dequeue.

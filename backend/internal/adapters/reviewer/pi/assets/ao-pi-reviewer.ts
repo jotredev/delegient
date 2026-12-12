@@ -183,8 +183,8 @@ export default function (pi: ExtensionAPI) {
 	pi.registerTool({
 		name: "ao_review_submit",
 		label: "Submit Delegient review",
-		description: "Submit structured results for run ids in Delegient's exact active review manifest. The worker session is fixed by Delegient.",
-		parameters: Type.Object({ reviews: Type.Array(Type.Object({ runId: Type.String(), verdict: Type.Union([Type.Literal("approved"), Type.Literal("changes_requested")]), githubReviewId: Type.Optional(Type.String()), body: Type.String() }), { minItems: 1 }) }),
+		description: "Submit structured results for run ids in Delegient's exact active review manifest. The worker session is fixed by Delegient. When the task lists project rules, pass ruleChecks with one passed or failed entry for every listed rule id.",
+		parameters: Type.Object({ reviews: Type.Array(Type.Object({ runId: Type.String(), verdict: Type.Union([Type.Literal("approved"), Type.Literal("changes_requested")]), githubReviewId: Type.Optional(Type.String()), body: Type.String(), ruleChecks: Type.Optional(Type.Array(Type.Object({ ruleId: Type.String(), status: Type.Union([Type.Literal("passed"), Type.Literal("failed")]) }))) }), { minItems: 1 }) }),
 		async execute(_id, params, signal) {
 			let dir = "";
 			try {

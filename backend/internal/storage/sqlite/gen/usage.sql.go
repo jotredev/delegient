@@ -8,6 +8,7 @@ package gen
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -1062,6 +1063,81 @@ func (q *Queries) ListLegacyUsageSourceIDs(ctx context.Context) ([]int64, error)
 	return items, nil
 }
 
+const listSessionMainUsageEvents = `-- name: ListSessionMainUsageEvents :many
+SELECT
+    mue.created_at AS created_at,
+    mue.uncached_input_tokens AS uncached_input_tokens,
+    mue.cached_input_tokens AS cache_read_tokens,
+    mue.output_tokens AS output_tokens,
+    CAST(MAX(0, COALESCE(CASE WHEN json_valid(mue.provider_usage_json) THEN
+        CASE mue.provider_id
+            WHEN 'anthropic' THEN COALESCE(
+                json_extract(mue.provider_usage_json, '$.cache_creation_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+            ELSE COALESCE(
+                json_extract(mue.provider_usage_json, '$.last_token_usage.cache_write_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+        END
+    END, 0)) AS INTEGER) AS cache_write_tokens,
+    mue.input_cost_nanos AS input_cost_nanos,
+    mue.cached_input_cost_nanos AS cached_input_cost_nanos,
+    CAST(mue.usage_measurement_kind = 'native_reported' AS INTEGER) AS reported
+FROM model_usage_events mue
+JOIN usage_bindings ub ON ub.id = mue.binding_id
+JOIN usage_sources us ON us.id = mue.usage_source_id
+WHERE ub.session_id = ?1
+  AND us.subagent_id = ''
+  AND mue.created_at IS NOT NULL
+ORDER BY mue.created_at, mue.id
+`
+
+type ListSessionMainUsageEventsRow struct {
+	CreatedAt            sql.NullTime
+	UncachedInputTokens  sql.NullInt64
+	CacheReadTokens      sql.NullInt64
+	OutputTokens         sql.NullInt64
+	CacheWriteTokens     int64
+	InputCostNanos       sql.NullInt64
+	CachedInputCostNanos sql.NullInt64
+	Reported             int64
+}
+
+// A session's model responses from the main agent only (a subagent has its own
+// context), oldest first, for the per-MCP token estimate. A token count the
+// source did not give comes back NULL; a missing cache-write count is read as 0
+// the way SumSessionUsageTotals does.
+func (q *Queries) ListSessionMainUsageEvents(ctx context.Context, sessionID domain.SessionID) ([]ListSessionMainUsageEventsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listSessionMainUsageEvents, sessionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSessionMainUsageEventsRow{}
+	for rows.Next() {
+		var i ListSessionMainUsageEventsRow
+		if err := rows.Scan(
+			&i.CreatedAt,
+			&i.UncachedInputTokens,
+			&i.CacheReadTokens,
+			&i.OutputTokens,
+			&i.CacheWriteTokens,
+			&i.InputCostNanos,
+			&i.CachedInputCostNanos,
+			&i.Reported,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listUntimedUsageSourceIDs = `-- name: ListUntimedUsageSourceIDs :many
 SELECT DISTINCT usage_source_id
 FROM model_usage_events
@@ -1957,6 +2033,87 @@ func (q *Queries) SetUntimedUsageEventTime(ctx context.Context, arg SetUntimedUs
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const sumSessionUsageTotals = `-- name: SumSessionUsageTotals :many
+SELECT
+    ub.session_id AS session_id,
+    CAST(COALESCE(SUM(COALESCE(mue.uncached_input_tokens, 0)), 0) AS INTEGER) AS uncached_input_tokens,
+    CAST(COALESCE(SUM(COALESCE(mue.cached_input_tokens, 0)), 0) AS INTEGER) AS cache_read_tokens,
+    CAST(COALESCE(SUM(MAX(0, COALESCE(CASE WHEN json_valid(mue.provider_usage_json) THEN
+        CASE mue.provider_id
+            WHEN 'anthropic' THEN COALESCE(
+                json_extract(mue.provider_usage_json, '$.cache_creation_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+            ELSE COALESCE(
+                json_extract(mue.provider_usage_json, '$.last_token_usage.cache_write_input_tokens'),
+                json_extract(mue.provider_usage_json, '$.ao_derived_cache_write_input_tokens'))
+        END
+    END, 0))), 0) AS INTEGER) AS cache_write_tokens,
+    CAST(COALESCE(SUM(COALESCE(mue.output_tokens, 0)), 0) AS INTEGER) AS output_tokens,
+    CAST(COALESCE(SUM(mue.estimated_cost_nanos), 0) AS INTEGER) AS cost_nanos,
+    CAST(COUNT(mue.estimated_cost_nanos) AS INTEGER) AS priced_events,
+    CAST(COUNT(*) AS INTEGER) AS events,
+    CAST(COALESCE(SUM(CASE WHEN mue.usage_measurement_kind = 'native_reported' THEN 1 ELSE 0 END), 0) AS INTEGER) AS reported_events
+FROM model_usage_events mue
+JOIN usage_bindings ub ON ub.id = mue.binding_id
+WHERE ub.session_id IN (/*SLICE:session_ids*/?)
+GROUP BY ub.session_id
+`
+
+type SumSessionUsageTotalsRow struct {
+	SessionID           domain.SessionID
+	UncachedInputTokens int64
+	CacheReadTokens     int64
+	CacheWriteTokens    int64
+	OutputTokens        int64
+	CostNanos           int64
+	PricedEvents        int64
+	Events              int64
+	ReportedEvents      int64
+}
+
+func (q *Queries) SumSessionUsageTotals(ctx context.Context, sessionIds []domain.SessionID) ([]SumSessionUsageTotalsRow, error) {
+	query := sumSessionUsageTotals
+	var queryParams []interface{}
+	if len(sessionIds) > 0 {
+		for _, v := range sessionIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", strings.Repeat(",?", len(sessionIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:session_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []SumSessionUsageTotalsRow{}
+	for rows.Next() {
+		var i SumSessionUsageTotalsRow
+		if err := rows.Scan(
+			&i.SessionID,
+			&i.UncachedInputTokens,
+			&i.CacheReadTokens,
+			&i.CacheWriteTokens,
+			&i.OutputTokens,
+			&i.CostNanos,
+			&i.PricedEvents,
+			&i.Events,
+			&i.ReportedEvents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const touchUsageBinding = `-- name: TouchUsageBinding :exec

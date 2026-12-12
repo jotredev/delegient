@@ -1,6 +1,10 @@
 package domain
 
-import "testing"
+import (
+	"encoding/json"
+	"strings"
+	"testing"
+)
 
 func TestProjectConfigValidate(t *testing.T) {
 	tests := []struct {
@@ -224,5 +228,78 @@ func TestProjectConfigIsZero(t *testing.T) {
 	tTrue := true
 	if (ProjectConfig{TerminateOnPRMerge: &tTrue}).IsZero() {
 		t.Fatal("config with terminateOnPrMerge enabled should not be zero")
+	}
+}
+
+func TestAutoMergeSubPRsEnabled(t *testing.T) {
+	on, off := true, false
+	cases := []struct {
+		name string
+		cfg  ProjectConfig
+		want bool
+	}{
+		{"unset defaults to on", ProjectConfig{}, true},
+		{"explicit true", ProjectConfig{AutoMergeSubPRs: &on}, true},
+		{"explicit false", ProjectConfig{AutoMergeSubPRs: &off}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.cfg.AutoMergeSubPRsEnabled(); got != tc.want {
+				t.Fatalf("AutoMergeSubPRsEnabled() = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAutoReviewRequiredFor(t *testing.T) {
+	on, off := true, false
+	cases := []struct {
+		name        string
+		cfg         ProjectConfig
+		issueBranch bool
+		want        bool
+	}{
+		{"direct task, review off, setting default", ProjectConfig{}, false, false},
+		{"direct task keeps its own autoReview", ProjectConfig{AutoReview: true}, false, true},
+		{"sub-PR, review off, setting on by default", ProjectConfig{}, true, true},
+		{"sub-PR, review off, setting explicit on", ProjectConfig{AutoMergeSubPRs: &on}, true, true},
+		{"sub-PR, review off, setting off", ProjectConfig{AutoMergeSubPRs: &off}, true, false},
+		{"sub-PR, review on, setting off", ProjectConfig{AutoReview: true, AutoMergeSubPRs: &off}, true, true},
+		{"non-issue target never forced even with setting on", ProjectConfig{AutoMergeSubPRs: &on}, false, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := tc.cfg.AutoReviewRequiredFor(tc.issueBranch); got != tc.want {
+				t.Fatalf("AutoReviewRequiredFor(%v) = %v, want %v", tc.issueBranch, got, tc.want)
+			}
+		})
+	}
+}
+
+func TestAutoMergeSubPRsJSONKey(t *testing.T) {
+	off := false
+	data, err := json.Marshal(ProjectConfig{AutoMergeSubPRs: &off})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(data), `"autoMergeSubPrs":false`) {
+		t.Fatalf("marshal = %s", data)
+	}
+	data, err = json.Marshal(ProjectConfig{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(data), "autoMergeSubPrs") {
+		t.Fatalf("unset field must be omitted, got %s", data)
+	}
+	var got ProjectConfig
+	if err := json.Unmarshal([]byte(`{"autoMergeSubPrs":false}`), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.AutoMergeSubPRs == nil || *got.AutoMergeSubPRs {
+		t.Fatalf("unmarshal lost explicit false: %+v", got.AutoMergeSubPRs)
+	}
+	if (ProjectConfig{AutoMergeSubPRs: &off}).IsZero() {
+		t.Fatal("explicit false must count as a configured setting (not zero)")
 	}
 }

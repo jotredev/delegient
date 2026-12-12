@@ -195,6 +195,8 @@ type ReviewTask struct {
 	RunID     string
 	PRURL     string
 	TargetSHA string
+	// Rules are the project rules the reviewer checks for this run.
+	Rules []domain.ReviewRuleCheck
 }
 
 // ReviewCommandSpec is how to launch a reviewer: the argv, any extra env, and

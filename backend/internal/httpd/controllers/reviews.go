@@ -81,12 +81,19 @@ type KillReviewResponse struct {
 	Runs             []domain.ReviewRun         `json:"runs"`
 }
 
+// SubmitRuleCheck is the reviewer's result for one project rule.
+type SubmitRuleCheck struct {
+	RuleID string `json:"ruleId" description:"Id of a project rule listed in the review task."`
+	Status string `json:"status" description:"passed or failed."`
+}
+
 // SubmitReviewItem is one review result in a batched submit request.
 type SubmitReviewItem struct {
-	RunID          string `json:"runId" description:"Review run id being completed."`
-	Verdict        string `json:"verdict" description:"Review verdict: approved or changes_requested."`
-	Body           string `json:"body,omitempty" description:"Review body recorded by Delegient. Required for changes_requested."`
-	GithubReviewID string `json:"githubReviewId,omitempty" description:"Id of the GitHub PR review the reviewer posted, if any."`
+	RunID          string            `json:"runId" description:"Review run id being completed."`
+	Verdict        string            `json:"verdict" description:"Review verdict: approved or changes_requested."`
+	Body           string            `json:"body,omitempty" description:"Review body recorded by Delegient. Required for changes_requested."`
+	GithubReviewID string            `json:"githubReviewId,omitempty" description:"Id of the GitHub PR review the reviewer posted, if any."`
+	RuleChecks     []SubmitRuleCheck `json:"ruleChecks,omitempty" description:"Passed or failed for every project rule listed in the review task. A failed rule turns an approval into changes_requested."`
 }
 
 // SubmitReviewInput is the body of POST /api/v1/sessions/{sessionId}/reviews/submit.
@@ -95,6 +102,7 @@ type SubmitReviewInput struct {
 	Verdict        string             `json:"verdict,omitempty" description:"Review verdict: approved or changes_requested."`
 	Body           string             `json:"body,omitempty" description:"Review body recorded by Delegient. Required for changes_requested."`
 	GithubReviewID string             `json:"githubReviewId,omitempty" description:"Id of the GitHub PR review the reviewer posted, if any."`
+	RuleChecks     []SubmitRuleCheck  `json:"ruleChecks,omitempty" description:"Passed or failed for every project rule listed in the review task. A failed rule turns an approval into changes_requested."`
 	Reviews        []SubmitReviewItem `json:"reviews,omitempty" description:"Batched review results recorded by one reviewer CLI command."`
 }
 
@@ -408,6 +416,7 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 				Verdict:        domain.ReviewVerdict(item.Verdict),
 				Body:           item.Body,
 				GithubReviewID: item.GithubReviewID,
+				RuleResults:    ruleResults(item.RuleChecks),
 			})
 		}
 	} else {
@@ -416,6 +425,7 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 			Verdict:        domain.ReviewVerdict(in.Verdict),
 			Body:           in.Body,
 			GithubReviewID: in.GithubReviewID,
+			RuleResults:    ruleResults(in.RuleChecks),
 		})
 	}
 	runs, err := c.Svc.SubmitMany(r.Context(), sessionID(r), reviews)
@@ -428,6 +438,19 @@ func (c *ReviewsController) submit(w http.ResponseWriter, r *http.Request) {
 		first = runs[0]
 	}
 	envelope.WriteJSON(w, http.StatusOK, ReviewRunResponse{Review: first, Reviews: runs})
+}
+
+// ruleResults maps wire rule checks to service results. An invalid status is
+// passed through and rejected by the service as REVIEW_INVALID.
+func ruleResults(checks []SubmitRuleCheck) []domain.ReviewRuleResult {
+	if len(checks) == 0 {
+		return nil
+	}
+	out := make([]domain.ReviewRuleResult, 0, len(checks))
+	for _, c := range checks {
+		out = append(out, domain.ReviewRuleResult{RuleID: c.RuleID, Status: domain.ReviewRuleStatus(c.Status)})
+	}
+	return out
 }
 
 func writeReviewError(w http.ResponseWriter, r *http.Request, err error) {

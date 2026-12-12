@@ -309,6 +309,9 @@ func (s *ActionService) MergeStack(ctx context.Context, request StackMergeReques
 	if !inStack || !stack.Open {
 		return StackMergeResult{}, ErrPRHeadChanged
 	}
+	if err := s.guardOrchestratorTarget(ctx, tracked.URL, stack.BaseBranch); err != nil {
+		return StackMergeResult{}, err
+	}
 	layers, target, err := layersToLand(stack, tracked.Number, request.ExpectedHeads)
 	if err != nil {
 		return StackMergeResult{}, err

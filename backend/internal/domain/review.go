@@ -124,6 +124,10 @@ type ReviewRun struct {
 	FirstActivityAt   *time.Time `json:"firstActivityAt,omitempty"`
 	CancelRequestedAt *time.Time `json:"cancelRequestedAt,omitempty"`
 	EndedAt           *time.Time `json:"endedAt,omitempty"`
+	// RuleChecks are the project rules handed to the reviewer for this pass and
+	// the per-rule outcome, ordered by position. Always non-nil on store reads;
+	// empty for runs created before rule checks existed.
+	RuleChecks []ReviewRuleCheck `json:"ruleChecks"`
 }
 
 // ReviewWorkerNotice is the delivery state of a pass's "review done" message.
@@ -313,6 +317,81 @@ const (
 	VerdictApproved         = contract.AOReviewVerdictApproved
 	VerdictChangesRequested = contract.AOReviewVerdictChangesRequested
 )
+
+// ErrInvalidReviewRule is returned when a rule result names a rule that was not
+// handed to the review run.
+var ErrInvalidReviewRule = errors.New("domain: unknown review rule id")
+
+// ReviewRuleStatus is the outcome of one project rule for one review run.
+type ReviewRuleStatus string
+
+// Review rule statuses.
+const (
+	ReviewRuleStatusPending ReviewRuleStatus = "pending"
+	ReviewRuleStatusPassed  ReviewRuleStatus = "passed"
+	ReviewRuleStatusFailed  ReviewRuleStatus = "failed"
+)
+
+// Valid reports whether the status can be reported by a reviewer. Pending is
+// the initial state and is not reportable.
+func (s ReviewRuleStatus) Valid() bool {
+	return s == ReviewRuleStatusPassed || s == ReviewRuleStatusFailed
+}
+
+// ReviewRuleKind says where a rule comes from.
+type ReviewRuleKind string
+
+// Review rule kinds.
+const (
+	ReviewRuleKindProject ReviewRuleKind = "project"
+	ReviewRuleKindBuiltin ReviewRuleKind = "builtin"
+)
+
+// BuiltinTestsRuleID is the id of the built-in "tests delivered" rule.
+const BuiltinTestsRuleID = "delegient:tests"
+
+// ReviewRuleCheck is one project rule handed to a review run and its outcome.
+type ReviewRuleCheck struct {
+	// ID is stable per run: "AGENTS.md:57", or "delegient:tests".
+	ID   string         `json:"id"`
+	Kind ReviewRuleKind `json:"kind" enum:"project,builtin"`
+	// Source is the repo-relative file, or "delegient" for built-in rules.
+	Source string `json:"source"`
+	// SourceLine is the 1-based line where the rule starts; 0 for built-in rules.
+	SourceLine int              `json:"sourceLine,omitempty"`
+	Text       string           `json:"text"`
+	Status     ReviewRuleStatus `json:"status" enum:"pending,passed,failed"`
+}
+
+// ReviewRuleResult is a reviewer-reported outcome for one rule.
+type ReviewRuleResult struct {
+	RuleID string
+	Status ReviewRuleStatus
+}
+
+// FailedRules returns the rules that failed, in position order.
+func (r ReviewRun) FailedRules() []ReviewRuleCheck {
+	var out []ReviewRuleCheck
+	for _, c := range r.RuleChecks {
+		if c.Status == ReviewRuleStatusFailed {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// RulesAllPassed is true only when rules were recorded and every one passed.
+func (r ReviewRun) RulesAllPassed() bool {
+	if len(r.RuleChecks) == 0 {
+		return false
+	}
+	for _, c := range r.RuleChecks {
+		if c.Status != ReviewRuleStatusPassed {
+			return false
+		}
+	}
+	return true
+}
 
 // CurrentHeadReviewRun is one AO review pass recorded against a PR's current
 // head commit, reduced to the fields a derived read model needs.

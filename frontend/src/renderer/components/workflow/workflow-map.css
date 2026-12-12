@@ -1,0 +1,173 @@
+@import "@xyflow/react/dist/base.css";
+
+/*
+ * The workflow map reuses the board's palette (`--sb-*`, scoped to `.workflow-map`
+ * in sessions-board.css): lane canvas, clean 14px cards, tinted pills. Nothing here
+ * is a literal colour; light and dark come from those tokens.
+ */
+.workflow-map {
+	--wf-purple-bg: color-mix(in srgb, var(--sb-purple) 14%, transparent);
+	/*
+	 * Line and dot strength of the approved mockup, as the app's foreground over the lane:
+	 * the app's hairline borders are far too faint for lines.
+	 */
+	--wf-edge: color-mix(in srgb, var(--color-foreground) 25%, var(--sb-lane));
+	--wf-strong: color-mix(in srgb, var(--color-foreground) 35%, var(--sb-lane));
+}
+
+.workflow-map .react-flow {
+	--xy-background-color: var(--sb-lane);
+	--xy-background-pattern-dots-color-default: color-mix(in srgb, var(--color-foreground) 8%, transparent);
+	background: var(--sb-lane);
+}
+
+.workflow-map .react-flow__pane {
+	cursor: grab;
+}
+
+.workflow-map .react-flow__pane.dragging {
+	cursor: grabbing;
+}
+
+.workflow-map .react-flow__node {
+	cursor: default;
+}
+
+/* Status tones: the pill, the dependency chips and the progress bar read the same pair. */
+.wf-tone-working,
+.wf-tone-validating {
+	--wf-tone: var(--sb-blue);
+	--wf-tone-bg: var(--sb-blue-bg);
+}
+.wf-tone-in-review {
+	--wf-tone: var(--sb-violet);
+	--wf-tone-bg: var(--sb-violet-bg);
+}
+.wf-tone-needs-you {
+	--wf-tone: var(--sb-amber);
+	--wf-tone-bg: var(--sb-amber-bg);
+}
+.wf-tone-ready {
+	--wf-tone: var(--sb-green);
+	--wf-tone-bg: var(--sb-green-bg);
+}
+.wf-tone-merged {
+	--wf-tone: var(--sb-purple);
+	--wf-tone-bg: var(--wf-purple-bg);
+}
+.wf-tone-failure {
+	--wf-tone: var(--sb-coral);
+	--wf-tone-bg: var(--sb-coral-bg);
+}
+.wf-tone-idle {
+	--wf-tone: var(--color-muted-foreground);
+	--wf-tone-bg: var(--sb-chip);
+}
+
+.wf-pill {
+	color: var(--wf-tone);
+	background: var(--wf-tone-bg);
+}
+
+/* Cards: the board's clean card. No hover colour, no entrance animation; hover only dims unrelated nodes. */
+.wf-card {
+	background: var(--sb-card);
+	box-shadow: 0 0 0 1px transparent;
+}
+.wf-card[data-ghost="true"] {
+	background: color-mix(in srgb, var(--sb-card) 55%, transparent);
+}
+.wf-card[data-selected="true"] {
+	box-shadow: 0 0 0 1.5px var(--wf-strong);
+}
+.wf-dim {
+	transition: opacity var(--duration-fast, 120ms) ease;
+}
+.wf-dim[data-dimmed="true"]:not([data-selected="true"]) {
+	opacity: 0.4;
+}
+
+/* Dotted handles at both ends of every line. */
+.wf-handle.react-flow__handle {
+	width: 8px;
+	height: 8px;
+	min-width: 0;
+	min-height: 0;
+	border-radius: 50%;
+	background: var(--sb-lane);
+	border: 1.5px solid var(--wf-strong);
+	pointer-events: none;
+}
+.wf-handle.react-flow__handle[data-tone="return"] {
+	border-color: var(--sb-coral);
+}
+.workflow-map[data-orientation="vertical"] .wf-handle.react-flow__handle {
+	opacity: 0;
+}
+
+/* Edges never take the pointer; they only dim. */
+.workflow-map .react-flow__edge {
+	pointer-events: none;
+}
+.wf-edge {
+	transition: opacity var(--duration-fast, 120ms) ease;
+}
+.wf-edge[data-dimmed="true"] {
+	opacity: 0.15;
+}
+
+/* The return line's label: the mockup's coral pill on the lane. Never takes the pointer. */
+.wf-return-label {
+	color: var(--sb-coral);
+	background: color-mix(in srgb, var(--sb-coral) 16%, var(--sb-lane));
+}
+
+/* Pulses: 7px dots moved by Web Animations over transform only (see WorkflowPulses). */
+.wf-pulse {
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 7px;
+	height: 7px;
+	margin: -3.5px 0 0 -3.5px;
+	border-radius: 50%;
+	pointer-events: none;
+	will-change: transform;
+	transition: opacity var(--duration-fast, 120ms) ease;
+}
+.wf-pulse[data-tone="working"] {
+	background: var(--sb-blue);
+}
+.wf-pulse[data-tone="return"] {
+	background: var(--sb-coral);
+}
+.wf-pulse[data-dimmed="true"] {
+	opacity: 0.15;
+}
+
+/* Indeterminate progress bar of working cards: the board's, on transform only. */
+.wf-progress > i {
+	animation: wf-progress-slide 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+@keyframes wf-progress-slide {
+	0% {
+		transform: translateX(-100%);
+	}
+	55% {
+		transform: translateX(160%);
+	}
+	100% {
+		transform: translateX(260%);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.wf-dim,
+	.wf-edge,
+	.wf-pulse {
+		transition: none;
+	}
+	.wf-progress > i {
+		animation: none;
+	}
+}

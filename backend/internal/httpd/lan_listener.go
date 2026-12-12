@@ -79,6 +79,7 @@ func NewLANManager(handler http.Handler, state *authState, defaultPort int, log 
 var lanControlBlockedPrefixes = []string{
 	"/api/v1/awake",
 	"/shutdown",
+	"/power",
 	"/internal/",
 	"/api/v1/mobile",
 	"/api/v1/dev",

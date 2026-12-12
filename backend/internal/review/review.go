@@ -22,6 +22,7 @@ import (
 	kiroagent "github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/kiro"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	"github.com/aoagents/agent-orchestrator/backend/internal/review/projectrules"
 )
 
 // ErrInvalid and ErrNotFound let the transport layer map failures to 422/404.
@@ -101,8 +102,18 @@ type Projects interface {
 	GetProject(ctx stdctx.Context, id string) (domain.ProjectRecord, bool, error)
 }
 
+// RuleLoader reads the project rules that apply to a PR from the worker's
+// workspace at the PR's base commit. headRef lets it tell which files the PR
+// changes, so rules for interface files apply only to interface changes.
+type RuleLoader interface {
+	Load(ctx stdctx.Context, workspacePath, baseRef, headRef string) ([]domain.ReviewRuleCheck, error)
+}
+
 // Deps wires the engine.
 type Deps struct {
+	// Rules loads project rules per review run. Nil leaves only the built-in
+	// rules.
+	Rules RuleLoader
 	// HarnessUse, when set, is held across each reviewer launch.
 	HarnessUse HarnessUseGate
 	Store      Store
@@ -110,6 +121,10 @@ type Deps struct {
 	PRs        PRs
 	Projects   Projects
 	Launcher   Launcher
+	// DefaultBranch resolves a project's default branch so automatic review can
+	// tell sub-PRs into an issue branch from PRs into the default branch. Nil
+	// means unknown, which keeps sub-PR review off for sessions with it disabled.
+	DefaultBranch DefaultBranchResolver
 	// ChatRecoveryDone gates operations that could mistake a recovering reviewer for an exited one.
 	ChatRecoveryDone <-chan struct{}
 	// RunLifecycle sets the review runs' time limits; zero fields take
@@ -128,14 +143,16 @@ type Deps struct {
 
 // Engine is the core code-review engine.
 type Engine struct {
-	harnessUse HarnessUseGate
-	store      Store
-	sessions   Sessions
-	prs        PRs
-	projects   Projects
-	launcher   Launcher
-	clock      func() time.Time
-	newID      func() string
+	harnessUse    HarnessUseGate
+	store         Store
+	sessions      Sessions
+	prs           PRs
+	projects      Projects
+	launcher      Launcher
+	defaultBranch DefaultBranchResolver
+	rules         RuleLoader
+	clock         func() time.Time
+	newID         func() string
 
 	chatRecoveryDone <-chan struct{}
 
@@ -161,15 +178,17 @@ func New(d Deps) *Engine {
 		newID = uuid.NewString
 	}
 	e := &Engine{
-		store:        d.Store,
-		harnessUse:   d.HarnessUse,
-		sessions:     d.Sessions,
-		prs:          d.PRs,
-		projects:     d.Projects,
-		launcher:     d.Launcher,
-		clock:        clock,
-		newID:        newID,
-		triggerLocks: make(map[domain.SessionID]*sync.Mutex),
+		store:         d.Store,
+		harnessUse:    d.HarnessUse,
+		sessions:      d.Sessions,
+		prs:           d.PRs,
+		projects:      d.Projects,
+		defaultBranch: d.DefaultBranch,
+		launcher:      d.Launcher,
+		rules:         d.Rules,
+		clock:         clock,
+		newID:         newID,
+		triggerLocks:  make(map[domain.SessionID]*sync.Mutex),
 
 		chatRecoveryDone: d.ChatRecoveryDone,
 		runs:             newRunLifecycleState(d.RunLifecycle, clock(), d.AwaitBootPass),
@@ -377,9 +396,30 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 			}
 		}
 	}
+	var (
+		scopeAuto   bool
+		autoProject domain.ProjectRecord
+	)
 	if source == domain.ReviewTriggerAuto {
 		if reason := autoReviewSessionReason(worker, e.clock()); reason != "" {
 			return TriggerResult{SkipReason: reason}, nil
+		}
+		if !worker.AutoReviewEnabled {
+			// The session's own switch is off: only sub-PRs into an issue
+			// branch stay in scope, because the project requires their review.
+			scopeAuto = true
+			project, _, err := e.projects.GetProject(ctx, string(worker.ProjectID))
+			if err != nil {
+				return TriggerResult{}, err
+			}
+			autoProject = project
+			tracked, err := e.prs.ListPRsBySession(ctx, workerID)
+			if err != nil {
+				return TriggerResult{}, err
+			}
+			if len(AutoReviewScope(ctx, worker, autoProject, tracked, e.defaultBranch)) == 0 {
+				return TriggerResult{SkipReason: "disabled"}, nil
+			}
 		}
 	}
 	if worker.IsTerminated {
@@ -401,6 +441,9 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	noOpenPR := ""
 	if strings.TrimSpace(opts.PRURL) == "" && !hasOpenPR(prs) {
 		noOpenPR = noTrackedPRMessage(worker, opts.BranchPRLookupFoundNone)
+	}
+	if scopeAuto {
+		prs = AutoReviewScope(ctx, worker, autoProject, prs, e.defaultBranch)
 	}
 	if want := strings.TrimSpace(opts.PRURL); want != "" {
 		// A targeted pass reviews only the named PR, matched by API or web URL.
@@ -607,6 +650,10 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		if batchID == "" {
 			batchID = e.newID()
 		}
+		ruleChecks, err := e.loadRuleChecks(ctx, worker, reviewState.PRURL)
+		if err != nil {
+			return TriggerResult{}, err
+		}
 		run := domain.ReviewRun{
 			ID:                 e.newID(),
 			ReviewID:           reviewRow.ID,
@@ -624,6 +671,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 			// trigger-time value also makes a running pass truthful in the API.
 			AutoInjectReview: worker.AutoInjectReview,
 			ReviewerModel:    runModel,
+			RuleChecks:       ruleChecks,
 		}
 		if err := e.store.InsertReviewRun(ctx, run); err != nil {
 			if errors.Is(err, domain.ErrDuplicateReviewRun) {
@@ -909,8 +957,6 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 
 func autoReviewSessionReason(worker domain.SessionRecord, now time.Time) string {
 	switch {
-	case !worker.AutoReviewEnabled:
-		return "disabled"
 	case worker.Kind != domain.KindWorker:
 		return "not_worker"
 	case worker.IsTerminated:
@@ -1572,9 +1618,43 @@ func reviewLaunchSpec(
 		PreviousRuns:    nil,
 		PRURL:           run.PRURL,
 		TargetSHA:       run.TargetSHA,
+		Rules:           run.RuleChecks,
 		ReviewQueue:     queue,
 		ReviewIndex:     index,
 	}
+}
+
+// loadRuleChecks returns the pending rule checks for a new run: the project
+// rules read at the PR's base commit (so a worker cannot weaken them in its own
+// branch) followed by the built-in rules. A failure aborts the trigger rather
+// than silently reviewing without rules.
+func (e *Engine) loadRuleChecks(ctx stdctx.Context, worker domain.SessionRecord, prURL string) ([]domain.ReviewRuleCheck, error) {
+	if e.rules == nil {
+		return projectrules.Builtin(), nil
+	}
+	prs, err := e.prs.ListPRsBySession(ctx, worker.ID)
+	if err != nil {
+		return nil, fmt.Errorf("load project rules for %s: %w", prURL, err)
+	}
+	var pr domain.PullRequest
+	for _, candidate := range prs {
+		if candidate.URL == prURL {
+			pr = candidate
+			break
+		}
+	}
+	baseRef := strings.TrimSpace(pr.BaseSHA)
+	if baseRef == "" && strings.TrimSpace(pr.TargetBranch) != "" {
+		baseRef = "origin/" + strings.TrimSpace(pr.TargetBranch)
+	}
+	if baseRef == "" {
+		return nil, fmt.Errorf("load project rules for %s: the pull request has no base commit or target branch", prURL)
+	}
+	rules, err := e.rules.Load(ctx, worker.Metadata.WorkspacePath, baseRef, pr.HeadSHA)
+	if err != nil {
+		return nil, fmt.Errorf("load project rules for %s: %w", prURL, err)
+	}
+	return rules, nil
 }
 
 func reviewQueue(runs []domain.ReviewRun) []ports.ReviewTask {
@@ -1584,6 +1664,7 @@ func reviewQueue(runs []domain.ReviewRun) []ports.ReviewTask {
 			RunID:     run.ID,
 			PRURL:     run.PRURL,
 			TargetSHA: run.TargetSHA,
+			Rules:     run.RuleChecks,
 		})
 	}
 	return queue

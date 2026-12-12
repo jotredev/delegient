@@ -38,4 +38,28 @@ var (
 	// ErrAttachmentsForbidden is a comment with files on a PR whose repository
 	// the signed-in account cannot write to, where the files would be stored.
 	ErrAttachmentsForbidden = errors.New("pr: no write access for attachments")
+	// ErrPRDefaultBranchForbidden is an orchestrator asking to merge into the
+	// project's default branch, which only a person may do.
+	ErrPRDefaultBranchForbidden = errors.New("pr: orchestrators never merge into the default branch")
+	// ErrSubPRNotOrchestrator is a sub-PR merge from a session that is not the
+	// orchestrator of the PR's project.
+	ErrSubPRNotOrchestrator = errors.New("pr: only an orchestrator session may merge a sub-PR")
+	// ErrSubPRAutoMergeOff is a sub-PR merge in a project that keeps sub-PR
+	// integration manual.
+	ErrSubPRAutoMergeOff = errors.New("pr: automatic sub-PR merge is off for this project")
+	// ErrSubPRNoChecks is a sub-PR on which no check ran: a person must merge it.
+	ErrSubPRNoChecks = errors.New("pr: no check ran on this sub-PR; a person must merge it")
+	// ErrSubPRNotReady is a sub-PR missing a passed CI, a reviewer approval at
+	// its head, or a clean merge.
+	ErrSubPRNotReady = errors.New("pr: sub-PR needs CI passed, reviewer approval and no conflicts")
+	// ErrSubPRBaseNotIssueBranch is a PR that does not go from a branch into an
+	// issue branch.
+	ErrSubPRBaseNotIssueBranch = errors.New("pr: target is not an issue branch")
+	// ErrSyncConflicts is a default-branch sync that hit conflicts.
+	ErrSyncConflicts = errors.New("pr: syncing with the default branch hit conflicts; a sync worker must resolve them")
+	// ErrSyncSubPRsPending is a sync asked while open sub-PRs still target the
+	// issue branch.
+	ErrSyncSubPRsPending = errors.New("pr: open sub-PRs target the issue branch; merge them first")
+	// ErrSyncNotFinalPR is a sync of a PR whose target is not the default branch.
+	ErrSyncNotFinalPR = errors.New("pr: only a PR whose target is the default branch can be synced")
 )

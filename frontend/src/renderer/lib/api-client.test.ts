@@ -47,6 +47,18 @@ describe("remote daemon reporting fetch", () => {
 		expect(captureMock).not.toHaveBeenCalled();
 	});
 
+	it("keeps the expected no-workflow-plan 404 out of Sentry and still reports other 404s on that route", async () => {
+		const fetchMock = vi.spyOn(globalThis, "fetch");
+		const url = "http://127.0.0.1:4123/api/v1/sessions/s1/workflow-plan";
+		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: "WORKFLOW_PLAN_NOT_FOUND", message: "none" }), { status: 404 }));
+		await reportingFetch(new Request(url));
+		expect(sentryCaptureMock).not.toHaveBeenCalled();
+		expect(captureMock).not.toHaveBeenCalled();
+		fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({ code: "SESSION_NOT_FOUND", message: "gone" }), { status: 404 }));
+		await reportingFetch(new Request(url));
+		expect(sentryCaptureMock).toHaveBeenCalledTimes(1);
+	});
+
 	it("preserves cancellation without reporting an error", async () => {
 		const error = new DOMException("cancelled", "AbortError");
 		vi.spyOn(globalThis, "fetch").mockRejectedValue(error);

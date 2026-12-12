@@ -139,6 +139,9 @@ type projectConfig struct {
 	// The auto-fix defaults for new sessions round-trip so a CLI edit keeps them.
 	AutoInjectCI     *bool `json:"autoInjectCI,omitempty"`
 	AutoInjectReview *bool `json:"autoInjectReview,omitempty"`
+	// AutoMergeSubPRs must round-trip so a CLI edit of another field never
+	// resets the orchestrator sub-PR integration choice.
+	AutoMergeSubPRs *bool `json:"autoMergeSubPrs,omitempty"`
 	// WorkersRequestReview must round-trip through set-config so a CLI edit
 	// of another field never silently turns it off.
 	WorkersRequestReview bool             `json:"workersRequestReview,omitempty"`

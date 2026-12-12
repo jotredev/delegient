@@ -27,7 +27,7 @@ func openCodeFamilyDBName(name, app string) bool {
 	return ok && openCodeChannelPattern.MatchString(channel)
 }
 
-func discoverOpenCodeFamilyDB(ctx context.Context, root, app, nativeID string) (string, error) {
+func discoverOpenCodeFamilyDB(ctx context.Context, root, app, table, nativeID string) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -56,14 +56,16 @@ func discoverOpenCodeFamilyDB(ctx context.Context, root, app, nativeID string) (
 		if info, err := os.Stat(path); err != nil || !info.Mode().IsRegular() {
 			continue
 		}
-		if openCodeDBListsSession(ctx, path, nativeID) {
+		if openCodeDBListsSession(ctx, path, table, nativeID) {
 			return path, nil
 		}
 	}
 	return "", nil
 }
 
-func openCodeDBListsSession(ctx context.Context, path, nativeID string) bool {
+// openCodeDBListsSession reports whether the database lists nativeID in table: the
+// session table of OpenCode 1 and Kilo, session_v2 for OpenCode 2.
+func openCodeDBListsSession(ctx context.Context, path, table, nativeID string) bool {
 	dsn := "file:" + (&url.URL{Path: filepath.ToSlash(path)}).EscapedPath() +
 		"?mode=ro&_pragma=busy_timeout(1000)&_pragma=query_only(1)"
 	db, err := sql.Open("sqlite", dsn)
@@ -73,6 +75,6 @@ func openCodeDBListsSession(ctx context.Context, path, nativeID string) bool {
 	defer func() { _ = db.Close() }()
 	db.SetMaxOpenConns(1)
 	var found int
-	err = db.QueryRowContext(ctx, `SELECT 1 FROM session WHERE id = ? LIMIT 1`, nativeID).Scan(&found)
+	err = db.QueryRowContext(ctx, `SELECT 1 FROM `+table+` WHERE id = ? LIMIT 1`, nativeID).Scan(&found)
 	return err == nil
 }

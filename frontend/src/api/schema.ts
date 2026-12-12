@@ -945,6 +945,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/agents/tool-capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List which tool-call fields each agent reports, from which source, and why a field is missing */
+        get: operations["listAgentToolCapabilities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals": {
         parameters: {
             query?: never;
@@ -2629,6 +2646,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/prs/{id}/merge-sub": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge an orchestrator's sub-PR into its issue branch with a merge commit, only when CI passed, the reviewer approved and there are no conflicts */
+        post: operations["mergeSubPR"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/prs/{id}/resolve-comments": {
         parameters: {
             query?: never;
@@ -2692,6 +2726,23 @@ export interface paths {
         put?: never;
         /** Close, reopen, mark ready, or convert a pull request to draft */
         post: operations["changePRState"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/prs/{id}/sync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Merge the default branch into a final pull request's issue branch (never rebase) */
+        post: operations["syncPRBranch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4105,6 +4156,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/delivered-prompts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the prompts delivered to a session's agent, with who caused each */
+        get: operations["listSessionDeliveredPrompts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/device": {
         parameters: {
             query?: never;
@@ -4258,6 +4326,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a session's merged timeline: tool calls, file reads and edits, delivered prompts, review rounds and PR changes */
+        get: operations["listSessionEvents"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/exit-agent": {
         parameters: {
             query?: never;
@@ -4373,6 +4458,23 @@ export interface paths {
         put?: never;
         /** Mark a session terminated and tear down runtime/workspace resources */
         post: operations["killSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/mcp-usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the approximate tokens and cost each MCP server added to a session */
+        get: operations["getSessionMCPUsage"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -4611,6 +4713,23 @@ export interface paths {
         };
         /** List the exact base-to-head changed files for an associated pull request */
         get: operations["listSessionPRFiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/pr/{prNumber}/remote-files": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List an associated pull request's changed files and patches as the code host reports them, with no workspace needed */
+        get: operations["listSessionPRRemoteFiles"];
         put?: never;
         post?: never;
         delete?: never;
@@ -5053,6 +5172,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{sessionId}/servers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the servers the daemon started for a session */
+        get: operations["listSessionServers"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{sessionId}/stop-turn": {
         parameters: {
             query?: never;
@@ -5064,6 +5200,40 @@ export interface paths {
         put?: never;
         /** Stop an active turn without ending the session */
         post: operations["stopSessionTurn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/tool-calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List the commands, skills and MCP calls an agent made in a session */
+        get: operations["listSessionToolCalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{sessionId}/workflow-plan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the workflow plan an orchestrator session owns, or the plan a worker session belongs to */
+        get: operations["getSessionWorkflowPlan"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5922,6 +6092,58 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/workflow-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's workflow plans */
+        get: operations["listWorkflowPlans"];
+        /** Create or replace an orchestrator's workflow plan */
+        put: operations["putWorkflowPlan"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflow-plans/{planId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get one workflow plan */
+        get: operations["getWorkflowPlan"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/workflow-plans/{planId}/time": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get the time segments and counted time of a workflow plan */
+        get: operations["getWorkflowPlanTime"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -6276,6 +6498,20 @@ export interface components {
             /** Format: date-time */
             lastUsedAt?: null | string;
             usageCount: number;
+        };
+        AgentToolCapabilities: {
+            agent: string;
+            fields: components["schemas"]["ToolFieldCapability"][];
+            /** @description The adapter family this agent belongs to. */
+            group: string;
+            /** @description The tool-call kinds recorded through any provided source (command, mcp, read, edit, search, web, subagent, skill, other). Empty when no source is provided. */
+            kinds: string[];
+            sources: components["schemas"]["ToolSourceCapability"][];
+            /**
+             * @description provided when any source reports tool calls today.
+             * @enum {string}
+             */
+            status: "provided" | "not_yet" | "not_available";
         };
         AgentUpdateAdvisory: {
             agentId: string;
@@ -8054,6 +8290,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        CurrentFileResponse: {
+            /** @enum {string} */
+            action: "edit";
+            path: string;
+            /** Format: date-time */
+            since: string;
+        };
         DegradedProject: {
             id: string;
             /** @enum {string} */
@@ -8091,6 +8334,24 @@ export interface components {
         DeleteSessionResponse: {
             ok: boolean;
             sessionId: string;
+        };
+        DeliveredPromptResponse: {
+            /** Format: date-time */
+            createdAt: string;
+            /** Format: int64 */
+            id: number;
+            /**
+             * @description Who caused the prompt; empty when it is not known.
+             * @enum {string}
+             */
+            origin: "" | "delegient" | "orchestrator" | "reviewer" | "person" | "automation";
+            /**
+             * @description system is the standing instructions Delegient composed, task the first task, correction any later message.
+             * @enum {string}
+             */
+            role: "system" | "task" | "correction";
+            /** @description The exact text delivered. */
+            text: string;
         };
         DequeuePRRequest: {
             prUrl: string;
@@ -8539,6 +8800,9 @@ export interface components {
         ListCuesResponse: {
             cues: components["schemas"]["CueResponse"][];
         };
+        ListDeliveredPromptsResponse: {
+            prompts: components["schemas"]["DeliveredPromptResponse"][];
+        };
         ListDirsResponse: {
             /** @description Subdirectories, excluding dotted names. */
             entries: components["schemas"]["FSEntry"][];
@@ -8564,6 +8828,12 @@ export interface components {
             summary: components["schemas"]["WorkspaceSummary"];
             truncated: boolean;
         };
+        ListPRRemoteFilesResponse: {
+            files: components["schemas"]["PRRemoteFile"][];
+            sessionId: string;
+            /** @description True when the pull request has more files than were read. */
+            truncated: boolean;
+        };
         ListProjectsResponse: {
             projects: components["schemas"]["ProjectSummary"][];
         };
@@ -8583,6 +8853,12 @@ export interface components {
             reviews: components["schemas"]["PRReviewState"][];
             runs: components["schemas"]["ReviewRun"][];
         };
+        ListSessionEventsResponse: {
+            currentFile: null | components["schemas"]["CurrentFileResponse"];
+            events: components["schemas"]["SessionEventResponse"][];
+            /** Format: date-time */
+            serverNow: string;
+        };
         ListSessionMemoryResponse: {
             app?: components["schemas"]["AppMemoryResponse"];
             sessions: components["schemas"]["SessionMemoryResponse"][];
@@ -8592,6 +8868,12 @@ export interface components {
             linkedPrs: components["schemas"]["SessionPRReference"][];
             prs: components["schemas"]["SessionPRSummary"][];
             sessionId: string;
+        };
+        ListSessionServersResponse: {
+            servers: components["schemas"]["SessionServerResponse"][];
+        };
+        ListSessionToolCallsResponse: {
+            toolCalls: components["schemas"]["ToolCallResponse"][];
         };
         ListSessionsResponse: {
             archived?: components["schemas"]["SessionArchiveSummary"];
@@ -8604,6 +8886,12 @@ export interface components {
         };
         ListShellTerminalsResponse: {
             shellTerminals: components["schemas"]["ShellTerminalResponse"][];
+        };
+        ListToolCapabilitiesResponse: {
+            agents: components["schemas"]["AgentToolCapabilities"][];
+        };
+        ListWorkflowPlansResponse: {
+            plans: components["schemas"]["WorkflowPlan"][];
         };
         ListWorkspaceFilePathsResponse: {
             paths: string[];
@@ -8639,6 +8927,40 @@ export interface components {
         };
         LoadPRDetailsRequest: {
             prUrl: string;
+        };
+        MCPServerUsageResponse: {
+            /** @description Always true: no agent reports per-tool use, these are Delegient's estimates. */
+            approximate: boolean;
+            /**
+             * @description measured_delta: the growth of the model's reported input around the call. size_estimate: response bytes divided by 4. mixed: both across the server's calls.
+             * @enum {string}
+             */
+            basis?: "" | "measured_delta" | "size_estimate" | "mixed";
+            /** @description Summed response size of the sized calls. Only the size is kept, never the response. */
+            bytes?: null | number;
+            /**
+             * @description reported when every priced response carried provider-reported usage, calculated otherwise.
+             * @enum {string}
+             */
+            costKind?: "" | "reported" | "calculated";
+            /** @description Approximate cost in nano-USD, priced with the usage rates of the model responses that carried the tokens. Absent when any of those has no price. */
+            costNanos?: null | number;
+            /** @description Tokens the responses added to the context. */
+            injectedTokens?: null | number;
+            server: string;
+            /** @description Calls whose response size was recorded; only these feed the figures below. */
+            sizedCalls?: number;
+            tokens?: components["schemas"]["MCPTokensResponse"];
+            /** @description Calls recorded for the server. */
+            uses: number;
+        };
+        MCPTokensResponse: {
+            /** @description Tokens the later model responses re-read from the cache, until the context was compacted. */
+            cacheRead?: null | number;
+            /** @description Tokens of the responses the next model response wrote to the cache. */
+            cacheWrite?: null | number;
+            /** @description Tokens of the responses the next model response billed as plain input. */
+            uncachedInput?: null | number;
         };
         MarkAllNotificationsReadRequest: {
             /** @description Acknowledge exactly these notifications. Omit to acknowledge every unread notification; paginating clients should send the ids they actually rendered so later pages stay unread. */
@@ -8907,6 +9229,10 @@ export interface components {
             data: string;
             name: string;
         };
+        PRPinRequest: {
+            expectedHeadSha: string;
+            prUrl: string;
+        };
         PRPreviewResponse: {
             additions: number;
             author?: string;
@@ -8925,6 +9251,18 @@ export interface components {
             targetBranch?: string;
             title: string;
             url: string;
+        };
+        PRRemoteFile: {
+            additions: number;
+            deletions: number;
+            /** @description The file's unified diff with its diff --git header; empty when the host sent none. */
+            patch: string;
+            /** @description True when the file changed but the host sent no patch: binary files and diffs past the host's size limits. */
+            patchOmitted?: boolean;
+            path: string;
+            previousPath?: string;
+            /** @enum {string} */
+            status: "added" | "modified" | "deleted" | "renamed";
         };
         PRReviewState: {
             latestRun?: components["schemas"]["ReviewRun"];
@@ -9037,6 +9375,7 @@ export interface components {
             attribution?: components["schemas"]["AttributionConfig"];
             autoInjectCI?: null | boolean;
             autoInjectReview?: null | boolean;
+            autoMergeSubPrs?: null | boolean;
             autoReview?: boolean;
             canonicalRepoURL?: string;
             containerReap?: components["schemas"]["ContainerReapConfig"];
@@ -9158,6 +9497,54 @@ export interface components {
             pat: string;
             refreshToken?: string;
             refreshTokenExpiresIn?: number;
+        };
+        PutWorkflowBrief: {
+            body?: string;
+            criteria?: components["schemas"]["PutWorkflowCriterion"][];
+            plannedFiles?: string[];
+        };
+        PutWorkflowCriterion: {
+            howChecked?: string;
+            /**
+             * @description Result the orchestrator recorded for this criterion; empty when none.
+             * @enum {string}
+             */
+            status?: "" | "pending" | "met" | "unmet";
+            text: string;
+        };
+        PutWorkflowIssue: {
+            branch?: string;
+            number: number;
+            title?: string;
+            url?: string;
+        };
+        PutWorkflowNode: {
+            agent?: string;
+            branch?: string;
+            brief?: components["schemas"]["PutWorkflowBrief"];
+            dependsOn?: number[];
+            effort?: string;
+            estimateSeconds?: null | number;
+            /** @enum {string} */
+            kind: "worker" | "sync" | "e2e";
+            model?: string;
+            subIssue: components["schemas"]["PutWorkflowSubIssue"];
+        };
+        PutWorkflowPlanRequest: {
+            defaultBranch?: string;
+            estimateSeconds?: null | number;
+            finalPrUrl?: string;
+            issue: components["schemas"]["PutWorkflowIssue"];
+            nodes: components["schemas"]["PutWorkflowNode"][];
+            orchestratorSessionId: string;
+            projectId: string;
+            /** @enum {string} */
+            status?: "planning" | "running" | "syncing" | "ready" | "integrated" | "abandoned";
+        };
+        PutWorkflowSubIssue: {
+            number: number;
+            title?: string;
+            url?: string;
         };
         RecordAgentSignInResponse: {
             releasedKey?: string;
@@ -9357,6 +9744,16 @@ export interface components {
             state?: "queued" | "running" | "completed" | "recovered" | "interrupted" | "failed";
             turnId?: string;
         };
+        ReviewRuleCheck: {
+            id: string;
+            /** @enum {string} */
+            kind: "project" | "builtin";
+            source: string;
+            sourceLine?: number;
+            /** @enum {string} */
+            status: "pending" | "passed" | "failed";
+            text: string;
+        };
         ReviewRun: {
             autoInjectReview: boolean;
             batchId: string;
@@ -9382,6 +9779,7 @@ export interface components {
             launchingAt?: null | string;
             prUrl: string;
             reviewId: string;
+            ruleChecks: components["schemas"]["ReviewRuleCheck"][];
             sessionId: string;
             /** Format: date-time */
             startedAt?: null | string;
@@ -9528,6 +9926,42 @@ export interface components {
         SessionDeviceResponse: {
             lease: null | components["schemas"]["DeviceLease"];
         };
+        SessionEventResponse: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            ci?: "" | "unknown" | "pending" | "passing" | "failing";
+            command?: string;
+            /** Format: date-time */
+            endedAt?: null | string;
+            exitCode?: null | number;
+            failed?: boolean;
+            /** @description Stable id: tool:<n>, file:<n>, prompt:<n>, review:<runId>, pr:<number>:state or pr:<number>:ci. */
+            id: string;
+            mcpServer?: string;
+            /** @description Tool, skill or MCP tool name. */
+            name?: string;
+            /** @description For a prompt: who caused it. */
+            origin?: string;
+            /** @description File a read or edit touched. */
+            path?: string;
+            prNumber?: number;
+            /** @enum {string} */
+            prState?: "" | "draft" | "open" | "merged" | "closed";
+            prUrl?: string;
+            /**
+             * @description For a prompt: its role. The text is served by delivered-prompts.
+             * @enum {string}
+             */
+            role?: "" | "system" | "task" | "correction";
+            /** @description For a review: its round, counted per reviewer. */
+            round?: number;
+            status?: string;
+            targetSha?: string;
+            /** @enum {string} */
+            type: "command" | "skill" | "mcp" | "file_read" | "file_edit" | "prompt" | "review" | "pr_state" | "pr_ci";
+            verdict?: string;
+        };
         SessionHistoryResponse: {
             offset: number;
             total: number;
@@ -9601,6 +10035,9 @@ export interface components {
             /** @enum {string} */
             targetMode: "chat" | "tui";
             transition?: components["schemas"]["SessionInterfaceTransition"];
+        };
+        SessionMCPUsageResponse: {
+            mcpUsage: components["schemas"]["MCPServerUsageResponse"][];
         };
         SessionMemoryProcessResponse: {
             command: string;
@@ -9894,6 +10331,18 @@ export interface components {
             snippet: string;
             title?: string;
         };
+        SessionServerResponse: {
+            command: string;
+            /** Format: int64 */
+            id: number;
+            port: number;
+            running: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            /** Format: date-time */
+            stoppedAt: null | string;
+            url: string;
+        };
         SessionStaleBinary: {
             /** Format: date-time */
             since: string;
@@ -9912,6 +10361,65 @@ export interface components {
             /** Format: date-time */
             startedAt: string;
             tool: string;
+        };
+        SessionToolCallFacts: {
+            /** @description Shell command text. */
+            command?: string;
+            /**
+             * Format: date-time
+             * @description When the agent says the call ended.
+             */
+            endedAt?: null | string;
+            /** @description Exit code, when the agent reports one. */
+            exitCode?: null | number;
+            failed?: boolean;
+            /** @description Path a file tool touched, relative to the workspace when inside it. */
+            filePath?: string;
+            /** @description The agent that made the call. */
+            harness?: string;
+            /**
+             * @description What kind of call this is. tool is the legacy kind of a file read or edit, now read or edit; file calls are recorded by name and path only.
+             * @enum {string}
+             */
+            kind: "command" | "skill" | "mcp" | "tool" | "read" | "edit" | "search" | "web" | "subagent" | "other";
+            /** @description MCP server name, for an MCP call. */
+            mcpServer?: string;
+            /** @description The tool part of an MCP call. */
+            mcpTool?: string;
+            /** @description Display name: the shell tool for a command, the skill name, the MCP tool name, or the tool's own name. */
+            name?: string;
+            /** @description Head and tail of the command output. */
+            outputExcerpt?: string;
+            /** @description Size in bytes of an MCP call's response text. Only the size is kept, never the response. */
+            responseBytes?: null | number;
+            /**
+             * @description Where the event was read from.
+             * @enum {string}
+             */
+            source?: "" | "hook" | "transcript" | "chat";
+            /**
+             * Format: date-time
+             * @description When the agent says the call started; absent when it gives no time, and the daemon stamps the time it received the hook.
+             */
+            startedAt?: null | string;
+            /**
+             * @description How far the call got.
+             * @enum {string}
+             */
+            status?: "" | "running" | "ok" | "failed" | "unknown";
+            /** @description The call was made by a subagent. */
+            subagent?: boolean;
+            /** @description The tool's own description of what it does, when the agent supplied one. */
+            summary?: string;
+            /**
+             * @description Whose clock the times come from.
+             * @enum {string}
+             */
+            timeOrigin?: "" | "harness" | "received";
+            /** @description The tool as the agent named it. */
+            toolName?: string;
+            /** @description The agent's id for the call. The hook's own tool use id names the first call; this names each further one. */
+            toolUseId?: string;
         };
         SessionWait: {
             /** @enum {string} */
@@ -9964,6 +10472,10 @@ export interface components {
             subagentId?: string;
             /** @description Delegient prompt-hook context correlation UUID, when supported. */
             submissionId?: string;
+            /** @description The tool call this tool-use hook reports, kept in the session's recorded tool calls. */
+            toolCall?: components["schemas"]["SessionToolCallFacts"];
+            /** @description Further tool calls the same hook reports, each with its own toolUseId. */
+            toolCalls?: null | components["schemas"]["SessionToolCallFacts"][];
             /** @description Native tool name, for tool-use hook events. */
             toolName?: string;
             /** @description Native tool-use id, for tool-use hook events. */
@@ -10468,6 +10980,8 @@ export interface components {
             githubReviewId?: string;
             /** @description Batched review results recorded by one reviewer CLI command. */
             reviews?: components["schemas"]["SubmitReviewItem"][];
+            /** @description Passed or failed for every project rule listed in the review task. A failed rule turns an approval into changes_requested. */
+            ruleChecks?: components["schemas"]["SubmitRuleCheck"][];
             /** @description Review run id being completed. */
             runId?: string;
             /** @description Review verdict: approved or changes_requested. */
@@ -10478,10 +10992,18 @@ export interface components {
             body?: string;
             /** @description Id of the GitHub PR review the reviewer posted, if any. */
             githubReviewId?: string;
+            /** @description Passed or failed for every project rule listed in the review task. A failed rule turns an approval into changes_requested. */
+            ruleChecks?: components["schemas"]["SubmitRuleCheck"][];
             /** @description Review run id being completed. */
             runId: string;
             /** @description Review verdict: approved or changes_requested. */
             verdict: string;
+        };
+        SubmitRuleCheck: {
+            /** @description Id of a project rule listed in the review task. */
+            ruleId: string;
+            /** @description passed or failed. */
+            status: string;
         };
         SwitchSessionAgentAccountRequest: {
             accountId: string;
@@ -10490,6 +11012,10 @@ export interface components {
         SyncArtifactVersionsRequest: {
             /** @description Artifact-directory-relative file path, as listed in the session's artifactFiles. */
             path: string;
+        };
+        SyncPRResponse: {
+            ok: boolean;
+            prNumber: number;
         };
         SystemMemoryResponse: {
             /** @description What the kernel would hand out without swapping (MemAvailable). */
@@ -10562,6 +11088,49 @@ export interface components {
             default: components["schemas"]["TerminalShellResponse"];
             /** @description Installed shells, one per real binary. */
             shells: components["schemas"]["TerminalShellResponse"][];
+        };
+        ToolCallResponse: {
+            /** @enum {string} */
+            category?: "" | "test" | "build" | "lint" | "typecheck" | "install" | "git" | "github" | "search" | "read";
+            command: string;
+            durationMs: null | number;
+            /** Format: date-time */
+            endedAt: null | string;
+            exitCode: null | number;
+            failed: boolean;
+            id: string;
+            /** @enum {string} */
+            kind: "command" | "skill" | "mcp";
+            mcpServer: string;
+            name: string;
+            output: string;
+            outputTruncated: boolean;
+            /** Format: date-time */
+            startedAt: string;
+            summary: string;
+        };
+        ToolFieldCapability: {
+            /** @enum {string} */
+            field: "id" | "kind" | "tool_name" | "mcp" | "command" | "output_excerpt" | "file_paths" | "started_at" | "ended_at" | "status" | "exit_code" | "response_bytes" | "subagent";
+            /** @description A caveat on a provided field, or why it is not provided. */
+            reason?: string;
+            /**
+             * @description Where a provided field comes from.
+             * @enum {string}
+             */
+            source?: "" | "hook" | "transcript" | "chat";
+            /** @enum {string} */
+            status: "provided" | "not_yet" | "not_available";
+        };
+        ToolSourceCapability: {
+            /** @description The tool-call kinds this source records. Empty unless the source is provided. */
+            kinds: string[];
+            /** @description Why it is not provided, or the plan. Empty when provided. */
+            reason?: string;
+            /** @enum {string} */
+            source: "hook" | "transcript" | "chat";
+            /** @enum {string} */
+            status: "provided" | "not_yet" | "not_available";
         };
         TrackerIntakeConfig: {
             assignee?: string;
@@ -10851,6 +11420,263 @@ export interface components {
             account?: components["schemas"]["AgentAccountResponse"];
             /** @enum {string} */
             status: "waiting" | "complete" | "duplicate" | "mismatch" | "not_subscription";
+        };
+        WorkflowBrief: {
+            body: string;
+            context?: string;
+            criteria: components["schemas"]["WorkflowCriterion"][];
+            delivery?: string[];
+            goal?: string;
+            mayTouch?: string[];
+            mustNotTouch?: string[];
+            plannedFiles: string[];
+        };
+        WorkflowChanges: {
+            additions: number;
+            deletions: number;
+            files: number;
+        };
+        WorkflowCheck: {
+            commit: string;
+            conclusion: string;
+            name: string;
+            /** @enum {string} */
+            status: "unknown" | "queued" | "in_progress" | "passed" | "failed" | "skipped" | "cancelled";
+            url: string;
+        };
+        WorkflowCriterion: {
+            howChecked: string;
+            /** @enum {string} */
+            status: "" | "pending" | "met" | "unmet";
+            text: string;
+        };
+        WorkflowDependency: {
+            integrated: boolean;
+            nodeId: string;
+            /** @enum {string} */
+            state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "failed" | "terminated";
+        };
+        WorkflowFinalPR: {
+            changes?: components["schemas"]["WorkflowChanges"];
+            checks?: components["schemas"]["WorkflowCheck"][];
+            /** @enum {string} */
+            ci: "unknown" | "pending" | "passing" | "failing";
+            mergeability: string;
+            number: number;
+            /** Format: date-time */
+            openedAt?: null | string;
+            reviewDecision: string;
+            /** @enum {string} */
+            state: "" | "draft" | "open" | "merged" | "closed";
+            url: string;
+        };
+        WorkflowIntegrable: {
+            approved: boolean;
+            checksRan: boolean;
+            ci: boolean;
+            noConflicts: boolean;
+        };
+        WorkflowIssue: {
+            branch: string;
+            number: number;
+            sync?: components["schemas"]["WorkflowIssueSync"];
+            title: string;
+            url: string;
+        };
+        WorkflowIssueSync: {
+            behindDefault: number;
+            /** Format: date-time */
+            lastSyncedAt: null | string;
+        };
+        WorkflowNodeGit: {
+            base: string;
+            behindBase: number;
+            branch: string;
+            commits: number;
+            /** Format: date-time */
+            lastPushedAt: null | string;
+            remoteBranch: string;
+            unpushedCommits: number;
+        };
+        WorkflowNodePR: {
+            /** @enum {string} */
+            ci: "unknown" | "pending" | "passing" | "failing";
+            integrable: components["schemas"]["WorkflowIntegrable"];
+            mergeability: string;
+            number: number;
+            reviewDecision: string;
+            /** @enum {string} */
+            state: "draft" | "open" | "merged" | "closed";
+            targetBranch: string;
+            url: string;
+        };
+        WorkflowNodeResponse: {
+            agent: string;
+            branch: string;
+            brief?: components["schemas"]["WorkflowBrief"];
+            dependencies: components["schemas"]["WorkflowDependency"][];
+            dependsOn: string[];
+            effort: string;
+            estimateSeconds: null | number;
+            git?: components["schemas"]["WorkflowNodeGit"];
+            id: string;
+            /** @enum {string} */
+            kind: "worker" | "sync" | "e2e";
+            model: string;
+            position: number;
+            pr: null | components["schemas"]["WorkflowNodePR"];
+            reviewer: null | components["schemas"]["WorkflowReviewerResponse"];
+            /** @enum {string} */
+            state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "failed" | "terminated";
+            /** Format: date-time */
+            stateSince: string;
+            subIssue: components["schemas"]["WorkflowSubIssue"];
+            timing: components["schemas"]["WorkflowTiming"];
+            usage: components["schemas"]["WorkflowUsageResponse"];
+            workerSessionId: null | string;
+        };
+        WorkflowNodeTime: {
+            /** Format: int64 */
+            elapsedSeconds: number;
+            nodeId: string;
+            /** Format: int64 */
+            reworkSeconds: number;
+            /** Format: int64 */
+            waitSeconds: number;
+            /** Format: int64 */
+            workSeconds: number;
+        };
+        WorkflowPlan: {
+            defaultBranch: string;
+            estimateSeconds: null | number;
+            finalPr: null | components["schemas"]["WorkflowFinalPR"];
+            /** Format: date-time */
+            finishedAt: null | string;
+            id: string;
+            issue: components["schemas"]["WorkflowIssue"];
+            nodes: components["schemas"]["WorkflowNodeResponse"][];
+            orchestratorSessionId: string;
+            projectId: string;
+            /** Format: date-time */
+            serverNow: string;
+            /** Format: date-time */
+            startedAt: null | string;
+            /** @enum {string} */
+            status: "planning" | "running" | "syncing" | "ready" | "integrated" | "abandoned";
+            totals: components["schemas"]["WorkflowTotals"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
+        WorkflowPlanResponse: {
+            plan: components["schemas"]["WorkflowPlan"];
+        };
+        WorkflowReviewerResponse: {
+            agent: string;
+            plannedAgent?: string;
+            reviewId: string;
+            rounds: components["schemas"]["WorkflowRoundResponse"][];
+            ruleChecksAvailable: boolean;
+            /** @enum {string} */
+            state: "waiting_pr" | "reviewing" | "approved" | "changes_requested";
+            usage?: components["schemas"]["WorkflowUsageResponse"];
+        };
+        WorkflowRoundResponse: {
+            body: string;
+            commit: string;
+            /** Format: date-time */
+            createdAt: string;
+            githubReviewId?: string;
+            reviewerHarness?: string;
+            reviewerModel?: string;
+            round: number;
+            ruleChecks: components["schemas"]["WorkflowRuleCheckResponse"][];
+            runId: string;
+            status: string;
+            threadIds?: string[];
+            /** @enum {string} */
+            triggerSource?: "" | "manual" | "agent" | "auto";
+            /** @enum {string} */
+            verdict: "" | "approved" | "changes_requested";
+        };
+        WorkflowRuleCheckResponse: {
+            id: string;
+            /** @enum {string} */
+            kind: "project" | "builtin";
+            source: string;
+            sourceLine: number;
+            /** @enum {string} */
+            status: "pending" | "passed" | "failed";
+            text: string;
+        };
+        WorkflowSegment: {
+            /** Format: date-time */
+            endedAt: null | string;
+            /** Format: int64 */
+            id: number;
+            nodeId: string;
+            /** Format: date-time */
+            startedAt: string;
+            state: string;
+            subjectId: string;
+            /** @enum {string} */
+            subjectKind: "worker" | "reviewer";
+        };
+        WorkflowSubIssue: {
+            number: number;
+            title: string;
+            url: string;
+        };
+        WorkflowTimeResponse: {
+            perNode: components["schemas"]["WorkflowNodeTime"][];
+            segments: components["schemas"]["WorkflowSegment"][];
+            /** Format: date-time */
+            serverNow: string;
+            totals: components["schemas"]["WorkflowTotals"];
+        };
+        WorkflowTiming: {
+            /** Format: int64 */
+            elapsedSeconds: number;
+            overrun: boolean;
+            /** Format: int64 */
+            reworkSeconds: number;
+            /** Format: int64 */
+            waitSeconds: number;
+            /** Format: int64 */
+            workSeconds: number;
+        };
+        WorkflowTotals: {
+            /** Format: int64 */
+            agentWorkSeconds: number;
+            estimateSeconds: null | number;
+            /** Format: int64 */
+            issueElapsedSeconds: number;
+            overrun: boolean;
+            /** Format: double */
+            parallelFactor: number;
+            /** Format: int64 */
+            reworkSeconds: number;
+            usage: components["schemas"]["WorkflowUsageResponse"];
+            /** Format: int64 */
+            waitSeconds: number;
+        };
+        WorkflowUsageResponse: {
+            available: boolean;
+            /** Format: double */
+            cacheHitRatio: number;
+            /** Format: int64 */
+            cacheReadTokens: number;
+            /** Format: int64 */
+            cacheWriteTokens: number;
+            /** @enum {string} */
+            costKind: "reported" | "calculated" | "none";
+            /** Format: int64 */
+            costNanos: number;
+            /** Format: int64 */
+            outputTokens: number;
+            /** Format: int64 */
+            requests?: number;
+            /** Format: int64 */
+            uncachedInputTokens: number;
         };
         WorkspaceBranchResponse: {
             checkedOut: boolean;
@@ -14192,6 +15018,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listAgentToolCapabilities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListToolCapabilitiesResponse"];
                 };
             };
         };
@@ -20026,6 +20872,87 @@ export interface operations {
             };
         };
     };
+    mergeSubPR: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PR number. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PRPinRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MergePRResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     resolveComments: {
         parameters: {
             query?: never;
@@ -20300,6 +21227,87 @@ export interface operations {
             };
             /** @description Not Found */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Unprocessable Entity */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    syncPRBranch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description PR number. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PRPinRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SyncPRResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Forbidden */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -25671,6 +26679,65 @@ export interface operations {
             };
         };
     };
+    listSessionDeliveredPrompts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListDeliveredPromptsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     getSessionDevice: {
         parameters: {
             query?: never;
@@ -26379,6 +27446,70 @@ export interface operations {
             };
         };
     };
+    listSessionEvents: {
+        parameters: {
+            query?: {
+                /** @description Page size, default 100. */
+                limit?: number;
+                /** @description RFC 3339 time: only events that happened before it. Pass the oldest at of the previous page. */
+                before?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSessionEventsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     exitAgent: {
         parameters: {
             query?: never;
@@ -26902,6 +28033,65 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getSessionMCPUsage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SessionMCPUsageResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -27939,6 +29129,79 @@ export interface operations {
             };
             /** @description Internal Server Error */
             500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listSessionPRRemoteFiles: {
+        parameters: {
+            query?: {
+                /** @description Stable URL of the selected associated pull request. */
+                sourceUrl?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+                /** @description Associated pull request number. */
+                prNumber: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListPRRemoteFilesResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -29952,6 +31215,65 @@ export interface operations {
             };
         };
     };
+    listSessionServers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSessionServersResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
     stopSessionTurn: {
         parameters: {
             query?: never;
@@ -29982,6 +31304,131 @@ export interface operations {
             };
             /** @description Conflict */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listSessionToolCalls: {
+        parameters: {
+            query?: {
+                /** @description Only calls of this kind. */
+                kind?: "command" | "skill" | "mcp";
+                /** @description Page size, default 50. */
+                limit?: number;
+                /** @description RFC 3339 time: only calls that started before it. Pass the oldest startedAt of the previous page. */
+                before?: string;
+            };
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListSessionToolCallsResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getSessionWorkflowPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Session identifier, e.g. project-1. */
+                sessionId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPlanResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -32879,6 +34326,252 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ListSessionMemoryResponse"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listWorkflowPlans: {
+        parameters: {
+            query?: {
+                /** @description Project whose workflow plans to list. */
+                projectId?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ListWorkflowPlansResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    putWorkflowPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PutWorkflowPlanRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPlanResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getWorkflowPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workflow plan identifier. */
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowPlanResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    getWorkflowPlanTime: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Workflow plan identifier. */
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkflowTimeResponse"];
+                };
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Internal Server Error */

@@ -84,6 +84,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/hookprocess"
 	importsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/importer"
 	linkpreviewsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/linkpreview"
+	"github.com/aoagents/agent-orchestrator/backend/internal/service/mcpusage"
 	notificationsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/notification"
 	"github.com/aoagents/agent-orchestrator/backend/internal/service/panes"
 	prsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/pr"
@@ -403,6 +404,7 @@ func Run(buildVersion string) (retErr error) {
 	// through the CDC change_log -- only session-state events do.
 	runtimeAdapter := runtimeselect.New(log, cfg.RunFilePath)
 	managedPreview := previewserver.New(log, cfg.DataDir)
+	wireServerHistory(ctx, store, managedPreview, log)
 	termMgr := terminal.NewManager(runtimeAdapter, cdcPipe.Broadcaster, log)
 	// Agents split the desktop window's panes through this relay; the window
 	// links to it over the terminal mux (ch "panes").
@@ -1153,7 +1155,9 @@ func Run(buildVersion string) (retErr error) {
 		if usagePricing != nil {
 			usageCollector.OnRouteResolved(usagePricing.RepairLegacyAttribution)
 		}
-		ingestorConfig := usagepipeline.IngestorConfig{}
+		// The usage ingestor also reads the tool calls a Codex rollout reports,
+		// so Codex workers record them without a hook process per call.
+		ingestorConfig := usagepipeline.IngestorConfig{ToolCalls: store}
 		if usagePricing != nil {
 			ingestorConfig.Pricing = usagePricing.Manager()
 			ingestorConfig.OnPricingError = func(err error) {
@@ -1227,7 +1231,12 @@ func Run(buildVersion string) (retErr error) {
 	}
 	prMerger := newMultiSCMMerger(cfg.GitLab, log)
 	if prReader != nil && prMerger != nil {
+		guard := newPRGuard(store, nil)
 		prActions = prsvc.NewActionService(prsvc.ActionDeps{
+			Callers:       guard,
+			Projects:      guard,
+			Verdicts:      guard,
+			Updater:       prReader,
 			Store:         store,
 			Merger:        prMerger,
 			Reader:        prReader,
@@ -1278,7 +1287,7 @@ func Run(buildVersion string) (retErr error) {
 	agentSvc.WarmCodexAccounts()
 	automationSvc, automationDone := startAutomations(ctx, store, sessionSvc, chatSvc, telemetrySink, log)
 	lcStack.automationDone = automationDone
-	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log})
+	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log, DefaultBranch: newPRGuard(store, nil).DefaultBranch})
 	lcStack.autoReviewDone = autoReview.Start(ctx)
 	lcStack.reviewDoneDone = lcStack.LCM.StartReviewDoneSweep(ctx, 0)
 	// Push-device registry: persisted phones that receive OS push notifications.
@@ -1415,8 +1424,17 @@ func Run(buildVersion string) (retErr error) {
 	// Devices are a Developer mode preview: the desktop turns them on through
 	// PUT /devices/availability, and only then do new sessions hear of them.
 	sessMgr.SetDevicesOffered(deviceSvc.Offered)
+	workflowSvc, workflowTracker, stopWorkflow := startWorkflow(ctx, store, sessionSvc, cdcPipe.Broadcaster, log)
+	defer stopWorkflow()
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		SessionForks:       sessionForkSvc,
+		Workflow:           workflowSvc,
+		PowerChanged:       powerChanged(workflowTracker),
+		ToolCalls:          store,
+		ActivityLog:        sessionActivityLog{store},
+		DeliveredPrompts:   store,
+		SessionEvents:      store,
+		MCPUsage:           &mcpusage.Service{Source: store},
 		Awake:              awakeSvc,
 		Projects:           projectSvc,
 		ArtifactVersions:   lcStack.ArtifactVersions,
@@ -1644,6 +1662,13 @@ func Run(buildVersion string) (retErr error) {
 					log.Warn("reviewer chat recovery deferred", "err", reconcileErr)
 				}
 			}()
+			// Plan workers that were working when the daemon last ran: after an
+			// unexpected exit their agents are gone. They are held as stopped
+			// from their last activity until the resume below.
+			crashCandidates, holdErr := workflowTracker.HoldWorkingWorkers(ctx)
+			if holdErr != nil {
+				log.Warn("could not read the plan workers that were working", "err", holdErr)
+			}
 			if reconcileErr := sessMgr.ReconcileBackground(ctx); reconcileErr != nil {
 				log.Error("background session reconciliation on boot failed", "err", reconcileErr)
 			}
@@ -1655,6 +1680,15 @@ func Run(buildVersion string) (retErr error) {
 				sentryobs.CaptureBackground(ctx, reconcileErr, "lifecycle", "reconcile", map[string]string{"reason": "runtime"})
 			}
 			restore.done(stepRuntime)
+			// Workers the last quit (or an unexpected exit) stopped mid-work come
+			// back, and their orchestrator is told which ones.
+			sessMgr.MarkCrashedPlanWorkers(ctx, crashCandidates)
+			if resumed, resumeErr := sessMgr.ResumeQuitStoppedSessions(ctx); resumeErr != nil && ctx.Err() == nil {
+				log.Warn("resuming sessions stopped by the last quit failed", "err", resumeErr)
+			} else if len(resumed) > 0 {
+				log.Info("resumed workers stopped by the last quit", "count", len(resumed))
+			}
+			workflowTracker.ReleaseHeld(ctx, crashCandidates)
 			// A restore cut short by shutdown is not a startup measurement.
 			if ctx.Err() == nil {
 				emitStartupSteps(telemetrySink, daemonStartupReconciledEvent, restore, daemonReconcileTotal)
@@ -2075,6 +2109,7 @@ func usagePipelineWatchRoots(roots usagesvc.SourceRoots) []string {
 		roots.PrimeAgentSessions,
 		roots.GooseSessions,
 		roots.OpenCodeData,
+		roots.OpenCodeV2Data,
 		roots.KiloData,
 		roots.GrokSessions,
 		roots.DeepSeekSessions,

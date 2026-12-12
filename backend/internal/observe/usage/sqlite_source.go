@@ -24,6 +24,7 @@ var sqliteUsageReaders = map[domain.UsageSourceKind]sqliteUsageReader{
 	domain.UsageSourceGooseLedger:     readGooseLedgerRows,
 	domain.UsageSourceOpenCodeDB:      readOpenCodeSteps,
 	domain.UsageSourceKiloDB:          readOpenCodeSteps,
+	domain.UsageSourceOpenCodeV2DB:    readOpenCodeV2Messages,
 	domain.UsageSourceAgyConversation: readAgyGenerations,
 }
 

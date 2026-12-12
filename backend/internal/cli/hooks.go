@@ -83,6 +83,11 @@ type setActivityAPIRequest struct {
 	// PRMayHaveChanged reports a finished shell command that probably changed
 	// the session's PR (gh pr merge, git push), so the daemon re-reads it early.
 	PRMayHaveChanged bool `json:"prMayHaveChanged,omitempty"`
+	// ToolCall is the first tool call a tool-use hook reports, for the session's
+	// recorded tool calls; ToolCalls carries any further ones the same hook
+	// reports (each with its own toolUseId).
+	ToolCall  *toolCallHookFacts   `json:"toolCall,omitempty"`
+	ToolCalls *[]toolCallHookFacts `json:"toolCalls,omitempty"`
 }
 
 type usageHookMetadata struct {
@@ -921,6 +926,9 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 	}
 
 	state, hasActivity := activitydispatch.Derive(agent, event, payload)
+	// The tool-event adapters read the hook as the harness sent it; the activity
+	// path below may rename the event for its own bookkeeping.
+	toolHookEvent := event
 	agentSessionID := hookAgentSessionIDForHarness(agent, payload)
 	if agent == "memcode" && event == "session-start" {
 		agentSessionID = os.Getenv("MEMCODE_SESSION_ID")
@@ -1014,6 +1022,14 @@ func (c *commandContext) runHook(ctx context.Context, agent, event string) error
 	}
 	if hasActivity {
 		req.State = string(state)
+	}
+	// A harness records tool calls through its tool-event adapter, and only once
+	// that adapter is verified against the harness's real payloads.
+	if facts := hookToolCallFacts(domain.AgentHarness(agent), toolHookEvent, payload); len(facts) > 0 {
+		req.ToolCall = &facts[0]
+		if rest := facts[1:]; len(rest) > 0 {
+			req.ToolCalls = &rest
+		}
 	}
 	if domain.AgentHarness(agent) == domain.HarnessClaudeCode {
 		// Claude exports its process kind to hook children. It lets the daemon

@@ -92,6 +92,9 @@ import { sessionBrowserUnavailable } from "../lib/artifact-preview";
 import { SessionBrowserPopOut } from "./SessionBrowserPopOut";
 import { SessionInspector } from "./SessionInspector";
 import { PRTabChip, PRTabPane } from "./PRTabPane";
+import { useSessionWorkflowPlanQuery } from "../hooks/useWorkflowPlanQuery";
+import { WORKFLOW_TAB_KEY, WorkflowTab } from "./workflow/WorkflowTab";
+import { WorkflowTabChip } from "./workflow/WorkflowTabChip";
 import { activatePRTab, closePRTab, deactivatePRTab, prTabKey, prTabUrl, usePRTabs, type PRTabsState } from "../lib/pr-tabs";
 import { usePRViewEnabled } from "../lib/pr-view";
 import { sessionPRDisplaySummaries } from "../lib/pr-display";
@@ -745,6 +748,18 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const prTabState = usePRTabs(uiSessionId);
 	const prTabs = prView ? prTabState : NO_PR_TABS;
 	const activePRUrl = prTabs.active ?? undefined;
+	// An orchestrator with a workflow plan gets a Workflow tab beside its chat. It
+	// exists only while the daemon has a plan (404 means none yet) and is not closable.
+	const workflowTabEligible = Boolean(session && isOrchestratorSession(session) && !session.cloud && !hostId);
+	const workflowPlan = useSessionWorkflowPlanQuery(session?.id, workflowTabEligible).plan;
+	const workflowTabPlan = workflowTabEligible ? workflowPlan : null;
+	const [workflowActiveBySession, setWorkflowActiveBySession] = useState<Record<string, boolean>>({});
+	const workflowActive = Boolean(workflowTabPlan) && workflowActiveBySession[uiSessionId] === true;
+	const setWorkflowActive = useCallback(
+		(active: boolean) =>
+			setWorkflowActiveBySession((current) => (Boolean(current[uiSessionId]) === active ? current : { ...current, [uiSessionId]: active })),
+		[uiSessionId],
+	);
 	// A PR that left the session (moved to another session) takes its tab with it.
 	// The PRs are the ones the inspector shows, its summary as well as the
 	// session's facts, so a PR the summary found first keeps the tab it opened.
@@ -1063,6 +1078,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		const openFileKeys = fileTabs.openPaths.map((path) => `file:${path}`);
 		const openShellKeys = shellTerminals.map((shell) => shell.handleId);
 		const available = [
+			...(workflowTabPlan ? [WORKFLOW_TAB_KEY] : []),
 			...(reviewerTerminal ? [`reviewer:${reviewerTerminal.handleId}`] : []),
 			...(!reviewerTerminal && reviewerChat ? [`reviewer-chat:${reviewerChat.reviewId}`] : []),
 			...prTabs.open.map(prTabKey),
@@ -1077,8 +1093,10 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		for (const key of available) {
 			if (!resolved.includes(key)) resolved.push(key);
 		}
+		// The Workflow tab always leads the workspace tabs.
+		if (workflowTabPlan) return [WORKFLOW_TAB_KEY, ...resolved.filter((key) => key !== WORKFLOW_TAB_KEY)];
 		return resolved;
-	}, [auxiliaryTabOrder, fileTabs.openPaths, prTabs.open, reviewerChat, reviewerTerminal, shellTerminals]);
+	}, [auxiliaryTabOrder, fileTabs.openPaths, prTabs.open, reviewerChat, reviewerTerminal, shellTerminals, workflowTabPlan]);
 	useEffect(() => {
 		setAuxiliaryTabOrderBySession((current) => {
 			const storedOrder = current[uiSessionId] ?? [];
@@ -1109,7 +1127,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	// A Cloud session shows one file view at a time, so its files are never split.
 	// A PR's tab covers the whole center area, so it is never split either.
 	const splittableKeys = useMemo(
-		() => new Set([SESSION_TAB_KEY, ...resolvedAuxiliaryTabOrder.filter((key) => !prTabUrl(key) && !(session?.cloud && key.startsWith("file:")))]),
+		() => new Set([SESSION_TAB_KEY, ...resolvedAuxiliaryTabOrder.filter((key) => key !== WORKFLOW_TAB_KEY && !prTabUrl(key) && !(session?.cloud && key.startsWith("file:")))]),
 		[resolvedAuxiliaryTabOrder, session?.cloud],
 	);
 	// Until the shell list loads, an absent shell is unknown rather than closed.
@@ -1165,7 +1183,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					: SESSION_TAB_KEY;
 	const shownGroup = groupContaining(groups, selectedTabKey);
 	const singleAuxiliaryTabOrder = useMemo(
-		() => resolvedAuxiliaryTabOrder.filter((key) => !groupedKeySet.has(key)),
+		() => resolvedAuxiliaryTabOrder.filter((key) => !groupedKeySet.has(key) && key !== WORKFLOW_TAB_KEY),
 		[groupedKeySet, resolvedAuxiliaryTabOrder],
 	);
 	// Strip order: a group stands where its first member stood, or first when
@@ -1236,6 +1254,20 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 
 	const activateAuxiliaryTab = useCallback(
 		(key?: string) => {
+			if (key === WORKFLOW_TAB_KEY) {
+				// Like a PR's tab, it covers the center area: let go of whatever else was selected.
+				deactivatePRTab(uiSessionId);
+				setReviewerChatId(null);
+				setActiveShellTerminal(null);
+				setTerminalTarget({ kind: "worker" });
+				setFileTabsBySession((current) => ({
+					...current,
+					[uiSessionId]: activateSessionFile(current[uiSessionId] ?? EMPTY_SESSION_FILE_TABS, null),
+				}));
+				setWorkflowActive(true);
+				return;
+			}
+			setWorkflowActive(false);
 			const prUrl = prTabUrl(key);
 			if (prUrl) {
 				setReviewerChatId(null);
@@ -1307,7 +1339,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				[uiSessionId]: activateSessionFile(current[uiSessionId] ?? EMPTY_SESSION_FILE_TABS, null),
 			}));
 		},
-		[reviewerChat, reviewerTerminal, sessionId, shellTerminals, setActiveShellTerminal, uiSessionId],
+		[reviewerChat, reviewerTerminal, sessionId, shellTerminals, setActiveShellTerminal, setWorkflowActive, uiSessionId],
 	);
 	const adjacentAuxiliaryTab = useCallback(
 		(closingKey: string) => {
@@ -1381,6 +1413,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const selectSessionTerminal = useCallback(() => {
 		// Bringing any tab forward puts an open PR description away.
 		deactivatePRTab(uiSessionId);
+		setWorkflowActive(false);
 		setActiveShellTerminal(null);
 		setTerminalTarget({ kind: "worker" });
 		setReviewerChatId(null);
@@ -1388,7 +1421,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			...current,
 			[uiSessionId]: activateSessionFile(current[uiSessionId] ?? EMPTY_SESSION_FILE_TABS, null),
 		}));
-	}, [setActiveShellTerminal, uiSessionId]);
+	}, [setActiveShellTerminal, setWorkflowActive, uiSessionId]);
 	// "Ask in chat" from a file tab brings the session's Chat surface forward.
 	useEffect(() => subscribeChatReveal(uiSessionId, selectSessionTerminal), [selectSessionTerminal, uiSessionId]);
 	const selectReviewerTerminal = useCallback((target: ReviewerTerminalTarget) => {
@@ -1746,6 +1779,19 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	}, [activateAuxiliaryTab, activePRUrl, adjacentAuxiliaryTab, removeAuxiliaryTab, uiSessionId]);
 	const workspaceTabs = useMemo(
 		() => [
+			...(workflowTabPlan
+				? [{
+					key: WORKFLOW_TAB_KEY,
+					content: (
+						<WorkflowTabChip
+							active={workflowActive}
+							issueNumber={workflowTabPlan.issue.number}
+							onActivate={() => activateAuxiliaryTab(WORKFLOW_TAB_KEY)}
+						/>
+					),
+					onSelect: () => activateAuxiliaryTab(WORKFLOW_TAB_KEY),
+				}]
+				: []),
 			...prTabs.open.map((url) => ({
 				key: prTabKey(url),
 				content: (
@@ -1763,8 +1809,12 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			})),
 			...centerFileTabs,
 		],
-		[activateAuxiliaryTab, activePRUrl, centerFileTabs, closeCenterPR, hostId, prTabs.open, session],
+		[activateAuxiliaryTab, activePRUrl, centerFileTabs, closeCenterPR, hostId, prTabs.open, session, workflowActive, workflowTabPlan],
 	);
+	// Anything else brought to the front (a PR, a file, a shell, a reviewer chat) takes the view from the Workflow tab.
+	useEffect(() => {
+		if (activePRUrl || fileTabs.activePath || reviewerChatId || activeShellTerminalHandleId || terminalTarget.kind !== "worker") setWorkflowActive(false);
+	}, [activePRUrl, activeShellTerminalHandleId, fileTabs.activePath, reviewerChatId, setWorkflowActive, terminalTarget.kind]);
 	// Opening a PR's tab from the card puts the file tab in front away, and
 	// lets go of a selected shell, which would take the view back when it changes.
 	useEffect(() => {
@@ -1780,7 +1830,9 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	// A group without the session's tab is selected like a workspace tab. With
 	// it, the session surface is on screen and stays the selected tab there. A
 	// PR's tab is never in a group.
-	const activeWorkspaceTabKey = activePRUrl
+	const activeWorkspaceTabKey = workflowActive
+		? WORKFLOW_TAB_KEY
+		: activePRUrl
 		? prTabKey(activePRUrl)
 		: mainActiveFilePath
 			? `file:${mainActiveFilePath}`
@@ -1886,7 +1938,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				!shellTerminals.some((shell) => shell.handleId === activeShellTerminalHandleId))) &&
 		!mainReviewerChatId &&
 		!mainActiveFilePath &&
-		!activePRUrl;
+		!activePRUrl &&
+		!workflowActive;
 
 	// Routes the selection to a tab; a grouped tab brings its group with it.
 	const selectTab = useCallback(
@@ -2015,7 +2068,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		showChatSurface &&
 		!session?.cloud &&
 		chatTargetKind === "worker" &&
-		!(mainActiveFilePath || mainReviewerChatId || sessionPaneHidden || activePRUrl);
+		!(mainActiveFilePath || mainReviewerChatId || sessionPaneHidden || activePRUrl || workflowActive);
 	const paneCreateMux = useMemo(
 		() => (remoteBase ? () => createTerminalMux(muxUrlFromApiBase(remoteBase)) : undefined),
 		[remoteBase],
@@ -3072,9 +3125,9 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 							<TabSplitMenuContext.Provider value={splitTabMenu}>
 							<SessionTabAgentMenuContext.Provider value={sessionTabAgentMenu}>
 							<div
-								className={cn("min-h-0 min-w-0 overflow-hidden", (mainActiveFilePath || mainReviewerChatId || sessionPaneHidden || activePRUrl) && "invisible pointer-events-none")}
+								className={cn("min-h-0 min-w-0 overflow-hidden", (mainActiveFilePath || mainReviewerChatId || sessionPaneHidden || activePRUrl || workflowActive) && "invisible pointer-events-none")}
 								data-split-pane={SESSION_TAB_KEY}
-								inert={mainActiveFilePath || mainReviewerChatId || sessionPaneHidden || activePRUrl ? true : undefined}
+								inert={mainActiveFilePath || mainReviewerChatId || sessionPaneHidden || activePRUrl || workflowActive ? true : undefined}
 								style={paneStyle(SESSION_TAB_KEY)}
 							>
 							{/* Every Cloud Chat target stays on the Cloud surface: the local one
@@ -3387,6 +3440,15 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 									/>
 								</div>
 							)) : null}
+							{/* Like a PR's tab, the Workflow tab stays mounted behind the others, so the map keeps its viewport and selection. */}
+							{workflowTabPlan && session ? (
+								<div
+									className={cn("absolute inset-0 z-10", !workflowActive && "invisible pointer-events-none [content-visibility:hidden]")}
+									inert={!workflowActive ? true : undefined}
+								>
+									<WorkflowTab active={workflowActive} onGoToChat={selectSessionTerminal} session={session} />
+								</div>
+							) : null}
 							{shownGroup && shownLayout
 								? findJunctions(shownLayout.dividers).map(({ row, column }) => (
 									<SplitJunction
