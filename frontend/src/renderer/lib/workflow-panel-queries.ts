@@ -25,7 +25,6 @@ export const workflowPanelKeys = {
 	prompts: (sessionId: string) => ["workflow-panel", "prompts", sessionId] as const,
 	toolCalls: (sessionId: string, kind: string) => ["workflow-panel", "tool-calls", sessionId, kind] as const,
 	servers: (sessionId: string) => ["workflow-panel", "servers", sessionId] as const,
-	skills: (sessionId: string) => ["workflow-panel", "skills", sessionId] as const,
 	mcpUsage: (sessionId: string) => ["workflow-panel", "mcp-usage", sessionId] as const,
 	events: (sessionId: string) => ["workflow-panel", "events", sessionId] as const,
 	time: (planId: string) => ["workflow-panel", "time", planId] as const,
@@ -161,17 +160,6 @@ export async function fetchSessionServers(sessionId: string): Promise<SessionSer
 	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/servers", { params: { path: { sessionId } } });
 	if (response.error) throw apiErrorException(response.error);
 	return response.data?.servers ?? [];
-}
-
-export type SessionSkill = components["schemas"]["ConversationSkillResponse"];
-
-/** The skills a session can load, with their descriptions. */
-export async function fetchSessionSkills(sessionId: string): Promise<SessionSkill[]> {
-	const demo = await demoPanels();
-	if (demo) return demo.panels.demoSkills();
-	const response = await apiClient.GET("/api/v1/sessions/{sessionId}/conversation/skills", { params: { path: { sessionId } } });
-	if (response.error) throw apiErrorException(response.error);
-	return response.data?.skills ?? [];
 }
 
 export type McpUsage = components["schemas"]["MCPServerUsageResponse"];

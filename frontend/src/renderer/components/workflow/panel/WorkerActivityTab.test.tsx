@@ -3,16 +3,15 @@ import { act, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
-import { demoEvents, demoMcpUsage, demoServers, demoSkills, demoToolCalls, demoToolCapabilities } from "../../../dev/workflow-demo-panels";
+import { demoEvents, demoMcpUsage, demoServers, demoToolCalls, demoToolCapabilities } from "../../../dev/workflow-demo-panels";
 import type { ToolCall } from "../../../lib/workflow-panel-model";
 import { TooltipProvider } from "../../ui/tooltip";
 
-const { calls, servers, skills, events, usage, capabilities, mode } = vi.hoisted(() => ({ calls: vi.fn(), servers: vi.fn(), skills: vi.fn(), events: vi.fn(), usage: vi.fn(), capabilities: vi.fn(), mode: vi.fn() }));
+const { calls, servers, events, usage, capabilities, mode } = vi.hoisted(() => ({ calls: vi.fn(), servers: vi.fn(), events: vi.fn(), usage: vi.fn(), capabilities: vi.fn(), mode: vi.fn() }));
 vi.mock("../../../lib/workflow-panel-queries", () => ({
 	TOOL_CALLS_PAGE: 50,
 	fetchToolCalls: calls,
 	fetchSessionServers: servers,
-	fetchSessionSkills: skills,
 	fetchSessionEvents: events,
 	fetchSessionMcpUsage: usage,
 	fetchAgentToolCapabilities: capabilities,
@@ -20,7 +19,6 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	workflowPanelKeys: {
 		toolCalls: (id: string, kind: string) => ["tc", id, kind],
 		servers: (id: string) => ["sv", id],
-		skills: (id: string) => ["sk", id],
 		events: (id: string) => ["ev", id],
 		mcpUsage: (id: string) => ["mu", id],
 	},
@@ -45,7 +43,6 @@ beforeEach(() => {
 	vi.clearAllMocks();
 	calls.mockImplementation(async (id: string, kind: ToolCall["kind"], before?: string, limit = 50) => demoToolCalls("midflight", id, Date.now(), kind, before, limit));
 	servers.mockImplementation(async (id: string) => demoServers("midflight", id, Date.now()));
-	skills.mockImplementation(async () => demoSkills());
 	events.mockImplementation(async (id: string) => demoEvents("midflight", id, Date.now()));
 	usage.mockImplementation(async (id: string) => demoMcpUsage("midflight", id));
 	capabilities.mockImplementation(async () => demoToolCapabilities());
@@ -99,14 +96,6 @@ describe("WorkerActivityTab", () => {
 		expect(mcp).toHaveTextContent("zalando/go-keyring: guardar un secreto en el llavero");
 		expect(mcp).toHaveTextContent("resolve-library-id");
 		expect(mcp).not.toHaveTextContent(/\d{2}:\d{2}/);
-	});
-
-	it("does not invent a description for a skill the catalog does not know", async () => {
-		skills.mockResolvedValue([{ displayName: "frontend-design", kind: "skill", name: "superpowers:test-driven-development" }]);
-		show(43);
-		const row = await screen.findByTestId("skill-row");
-		expect(row).toHaveTextContent("superpowers:test-driven-development");
-		expect(row.querySelector("p")).toBeNull();
 	});
 
 	it("shows servers on and off with their address and hours (#42 on, #43 off)", async () => {

@@ -19,7 +19,7 @@ vi.mock("./is-dev", () => ({
 	},
 }));
 
-import { fetchDeliveredPrompts, fetchFirstRequest, fetchSessionEvents, fetchSessionServers, fetchSessionSkills, fetchToolCalls, fetchWorkerChanges, fetchWorkerPrFiles, fetchWorkerPrs, fetchWorkflowNodeTime, fetchWorkflowSegments } from "./workflow-panel-queries";
+import { fetchDeliveredPrompts, fetchFirstRequest, fetchSessionEvents, fetchSessionServers, fetchToolCalls, fetchWorkerChanges, fetchWorkerPrFiles, fetchWorkerPrs, fetchWorkflowNodeTime, fetchWorkflowSegments } from "./workflow-panel-queries";
 
 beforeEach(() => {
 	getMock.mockReset();
@@ -152,11 +152,9 @@ describe("the Instrucciones, Actividad and Historial reads", () => {
 		expect(getMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/tool-calls", { params: { path: { sessionId: "worker-43" }, query: { kind: "skill", limit: 200, before: "2026-12-09T12:00:00Z" } } });
 	});
 
-	it("reads servers, the skill catalog and the merged timeline", async () => {
+	it("reads servers and the merged timeline", async () => {
 		getMock.mockResolvedValueOnce({ data: { servers: [{ id: 1 }] } });
 		await expect(fetchSessionServers("w")).resolves.toEqual([{ id: 1 }]);
-		getMock.mockResolvedValueOnce({ data: { skills: [{ name: "tdd" }] } });
-		await expect(fetchSessionSkills("w")).resolves.toEqual([{ name: "tdd" }]);
 		getMock.mockResolvedValueOnce({ data: { currentFile: null, events: [{ id: "e" }], serverNow: "t" } });
 		await expect(fetchSessionEvents("w")).resolves.toMatchObject({ events: [{ id: "e" }] });
 		expect(getMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/events", { params: { path: { sessionId: "w" }, query: { limit: 500 } } });
@@ -174,7 +172,6 @@ describe("the Instrucciones, Actividad and Historial reads", () => {
 		expect((await fetchDeliveredPrompts("worker-43")).map((p) => p.role)).toEqual(["system", "task", "correction", "correction"]);
 		expect((await fetchToolCalls("worker-43", "mcp")).length).toBeGreaterThan(0);
 		expect((await fetchSessionServers("worker-42"))[0]?.running).toBe(true);
-		expect((await fetchSessionSkills("worker-42")).length).toBeGreaterThan(0);
 		expect((await fetchSessionEvents("worker-42")).currentFile?.path).toContain("SignIn.tsx");
 		expect((await fetchWorkflowSegments("p", "node-42")).some((segment) => segment.state === "stopped")).toBe(true);
 		const time = await fetchWorkflowNodeTime("p", "node-42");

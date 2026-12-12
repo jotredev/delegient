@@ -528,14 +528,6 @@ export function demoMcpUsage(scenario: WorkflowDemoScenario, sessionId: string):
 	return [];
 }
 
-/** The skills the worker's agent can load; only some carry a description, as in the real catalog. */
-export function demoSkills(): Schemas["ConversationSkillResponse"][] {
-	return [
-		{ description: "Use when implementing any feature or bugfix, before writing implementation code.", displayName: "Test-driven development", kind: "skill", name: "superpowers:test-driven-development" },
-		{ displayName: "frontend-design", kind: "skill", name: "frontend-design:frontend-design" },
-	];
-}
-
 /** The merged timeline, newest first, and the file being edited right now. */
 export function demoEvents(scenario: WorkflowDemoScenario, sessionId: string, now: number): Schemas["ListSessionEventsResponse"] {
 	const number = workerNumber(sessionId);

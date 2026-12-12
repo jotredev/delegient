@@ -12,7 +12,6 @@ import {
 	fetchSessionEvents,
 	fetchSessionMcpUsage,
 	fetchSessionServers,
-	fetchSessionSkills,
 	fetchToolCalls,
 	fetchWorkerChanges,
 	fetchWorkerFileDiff,
@@ -116,10 +115,6 @@ export function useWorkerCommands(sessionId: string | null, enabled: boolean, re
 
 export function useWorkerServers(sessionId: string | null, enabled: boolean) {
 	return useQuery({ queryKey: workflowPanelKeys.servers(sessionId ?? ""), queryFn: () => fetchSessionServers(sessionId as string), enabled: enabled && !!sessionId, ...lazy });
-}
-
-export function useSessionSkills(sessionId: string | null, enabled: boolean) {
-	return useQuery({ queryKey: workflowPanelKeys.skills(sessionId ?? ""), queryFn: () => fetchSessionSkills(sessionId as string), enabled: enabled && !!sessionId, ...lazy });
 }
 
 /** Approximate per-MCP token use and cost; a failure only hides the numbers, never the MCP rows. */
