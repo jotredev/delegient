@@ -30,30 +30,36 @@ for (const mode of ["light", "dark"]) {
 		}
 		await expect(button).toHaveCSS("transition-property", /gap/);
 		await expect(button).toHaveCSS("transition-property", /padding-inline/);
+		// Ghost-family buttons hover with the --list-row-hover pill painted on the
+		// button itself (DESIGN.md, Buttons).
+		const fill = (locator: typeof button) => locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+		// Any color with zero alpha, whatever notation the browser serializes it in.
+		const isClear = async (locator: typeof button) => /^rgba\(0, 0, 0, 0\)$|\/ 0\)$/.test(await fill(locator));
 		const run = actions.getByRole("button", { name: "Run a cue", exact: true });
 		await run.hover();
 		await expect(page.getByRole("menu")).toBeVisible();
-		const hoverFill = await run.evaluate((element) => getComputedStyle(element, "::before").backgroundColor);
 		const expectedHover = await run.evaluate((element) => {
 			const reference = document.createElement("span");
-			reference.style.backgroundColor = "var(--color-interactive-hover)";
+			reference.style.backgroundColor = "var(--list-row-hover)";
 			element.append(reference);
 			const color = getComputedStyle(reference).backgroundColor;
 			reference.remove();
 			return color;
 		});
-		expect(hoverFill).toBe(expectedHover);
+		await expect.poll(() => fill(run)).toBe(expectedHover);
 		await page.getByRole("menu").hover();
-		expect(await run.evaluate((element) => getComputedStyle(element, "::before").opacity)).toBe("0");
+		await expect.poll(() => isClear(run)).toBe(true);
 		await page.keyboard.press("Escape");
 		const editor = actions.getByRole("button", { name: "Open in Cursor", exact: true });
 		const editorGroup = editor.locator("../..");
 		await editor.click();
 		await page.mouse.move(0, 0);
-		await expect.poll(() => editorGroup.evaluate((element) => getComputedStyle(element, "::before").opacity)).toBe("0");
+		await expect.poll(() => isClear(editor)).toBe(true);
+		await expect.poll(() => isClear(editorGroup)).toBe(true);
 		await page.keyboard.press("Tab");
-		await expect(actions.getByRole("button", { name: "Open workspace options" })).toBeFocused();
-		await expect.poll(() => editorGroup.evaluate((element) => getComputedStyle(element, "::before").opacity)).toBe("1");
+		const options = actions.getByRole("button", { name: "Open workspace options" });
+		await expect(options).toBeFocused();
+		await expect.poll(() => isClear(options)).toBe(false);
 		await button.evaluate((element) => {
 			const clone = element.cloneNode(true) as HTMLButtonElement;
 			clone.disabled = true;
@@ -65,13 +71,15 @@ for (const mode of ["light", "dark"]) {
 		await expect(disabled).toHaveCSS("pointer-events", "auto");
 		await expect(disabled).toHaveCSS("opacity", "0.35");
 		await disabled.hover();
-		expect(await disabled.evaluate((element) => getComputedStyle(element, "::before").display)).toBe("none");
+		await expect.poll(() => isClear(disabled)).toBe(true);
 	});
 }
 
+// Desktop ships one color style: a style saved by an older build is ignored and
+// the filled action keeps the Delegient text color.
 for (const mode of ["light", "dark"]) {
 	for (const palette of ["vercel", "gruvbox", "orchestrate"]) {
-		test(`@P0 filled topbar actions retain ${palette} text colors in ${mode} mode`, async ({ page }) => {
+		test(`@P0 filled topbar actions keep their text color with a stored ${palette} style in ${mode} mode`, async ({ page }) => {
 			await page.setViewportSize({ width: 1800, height: 900 });
 			await installFakeAgent(page, { projectId: "topbar-palette" });
 			await page.addInitScript(({ mode, palette }) => {
@@ -84,10 +92,10 @@ for (const mode of ["light", "dark"]) {
 			const action = page.locator(".center-panel-shell--floating-topbar .workspace-topbar-actions").getByRole("button", { name: "New task", exact: true });
 			await expect(action).toBeEnabled({ timeout: 20_000 });
 			await expect(page.locator("html")).toHaveAttribute("data-theme", mode);
-			if (palette !== "orchestrate") await expect(page.locator("html")).toHaveAttribute("data-style-theme", palette);
+			await expect(page.locator("html")).not.toHaveAttribute("data-style-theme", /.*/);
 			const expected = await action.evaluate((element) => {
 				const reference = document.createElement("span");
-				reference.style.color = "var(--primary-foreground)";
+				reference.style.color = "var(--foreground)";
 				element.append(reference);
 				const color = getComputedStyle(reference).color;
 				reference.remove();

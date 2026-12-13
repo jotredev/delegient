@@ -98,7 +98,8 @@ for (const type of ["image", "video", "audio"] as const) {
 					&& mediaBox.x + mediaBox.width <= paneBox.x + paneBox.width
 					&& mediaBox.y + mediaBox.height <= paneBox.y + paneBox.height
 					&& Math.abs(mediaBox.y + mediaBox.height / 2 - paneBox.y - paneBox.height / 2) < 24
-					&& (type === "audio" || (mediaBox.width > paneBox.width * 0.9 && mediaBox.height > paneBox.height * 0.8));
+					// The 32px control rows of the current design leave a narrow video about 79% of the pane height.
+					&& (type === "audio" || (mediaBox.width > paneBox.width * 0.9 && mediaBox.height > paneBox.height * 0.75));
 			}).toBe(true);
 			if (type !== "audio") await expect(media).toHaveCSS("object-fit", "contain");
 			expect(await pane.evaluate((element) => element.scrollHeight <= element.clientHeight)).toBe(true);
