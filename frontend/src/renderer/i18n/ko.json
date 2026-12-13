@@ -2658,6 +2658,7 @@
 	"workflow.instructions.origin.delegient": "Delegient",
 	"workflow.instructions.origin.orchestrator": "오케스트레이터",
 	"workflow.instructions.origin.reviewer": "리뷰어",
+	"workflow.instructions.origin.reviewerRound": "리뷰어 · {{round}}차",
 	"workflow.instructions.origin.person": "나",
 	"workflow.instructions.origin.automation": "자동화",
 	"workflow.instructions.exact": "받은 정확한 텍스트 보기",

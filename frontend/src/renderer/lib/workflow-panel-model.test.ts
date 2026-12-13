@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode } from "./workflow-graph";
 import { parseUnifiedDiff } from "./diff-parser";
-import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
+import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, correctionAsker, type DeliveredPrompt, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -173,6 +173,15 @@ describe("splitInstructions", () => {
 		expect(originKey("orchestrator")).toBe("workflow.instructions.origin.orchestrator");
 		expect(originKey("")).toBeNull();
 		expect(originKey("somebody new")).toBeNull();
+	});
+
+	it("adds the review round only to a reviewer's correction that carries one", () => {
+		const correction = (origin: DeliveredPrompt["origin"], reviewRound?: number | null): DeliveredPrompt => ({ createdAt: "2026-12-13T12:00:00Z", id: 1, origin, role: "correction", text: "x", reviewRound });
+		expect(correctionAsker(correction("reviewer", 2))).toEqual({ key: "workflow.instructions.origin.reviewerRound", round: 2 });
+		expect(correctionAsker(correction("reviewer"))).toEqual({ key: "workflow.instructions.origin.reviewer" });
+		expect(correctionAsker(correction("reviewer", null))).toEqual({ key: "workflow.instructions.origin.reviewer" });
+		expect(correctionAsker(correction("orchestrator", 3))).toEqual({ key: "workflow.instructions.origin.orchestrator" });
+		expect(correctionAsker(correction("", 2))).toBeNull();
 	});
 });
 

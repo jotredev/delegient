@@ -4,7 +4,7 @@ import { Check, X } from "@/components/app-icons";
 import { useWorkerFirstRequest, useWorkerPrompts } from "../../../hooks/useWorkflowPanelData";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { formatClockTime } from "../../../lib/format-clock";
-import { briefRows, hasBriefRows, originKey, parseCorrectionList, splitInstructions, stripCodeTicks, type BriefRows, type DeliveredPrompt, type InstructionSet } from "../../../lib/workflow-panel-model";
+import { briefRows, correctionAsker, hasBriefRows, originKey, parseCorrectionList, splitInstructions, stripCodeTicks, type BriefRows, type DeliveredPrompt, type InstructionSet } from "../../../lib/workflow-panel-model";
 import { cn } from "../../../lib/utils";
 import { ChatMarkdown } from "../../chat/ChatMarkdown";
 import { CopyButton } from "./CopyButton";
@@ -103,12 +103,12 @@ function ExactText({ set }: { set: InstructionSet }) {
 /** One correction: who asked, the numbered items when the text is a list, otherwise the text as markdown. */
 function Correction({ prompt }: { prompt: DeliveredPrompt }) {
 	const { t } = useTranslation();
-	const key = originKey(prompt.origin);
+	const asker = correctionAsker(prompt);
 	const list = parseCorrectionList(prompt.text);
 	return (
 		<PanelSection className="bg-[color-mix(in_srgb,var(--sb-coral)_7%,var(--sb-card))]" data-testid="correction">
 			<SenderLine createdAt={prompt.createdAt} origin={prompt.origin} />
-			{key ? <p className="mb-2 text-control text-muted-foreground">{t("workflow.instructions.correctionsBy", { origin: t(key) })}</p> : null}
+			{asker ? <p className="mb-2 text-control text-muted-foreground">{t("workflow.instructions.correctionsBy", { origin: t(asker.key, { round: asker.round }) })}</p> : null}
 			{list ? (
 				<>
 					{list.intro ? <ChatMarkdown className="mb-2 text-sm" safeOrigin text={list.intro} /> : null}

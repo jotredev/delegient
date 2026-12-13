@@ -3074,6 +3074,7 @@
 	"workflow.instructions.origin.delegient": "Delegient",
 	"workflow.instructions.origin.orchestrator": "Orkestratör",
 	"workflow.instructions.origin.reviewer": "Gözden geçiren",
+	"workflow.instructions.origin.reviewerRound": "Gözden geçiren · tur {{round}}",
 	"workflow.instructions.origin.person": "Sen",
 	"workflow.instructions.origin.automation": "Otomasyon",
 	"workflow.instructions.exact": "Aldığı metnin aynısını gör",

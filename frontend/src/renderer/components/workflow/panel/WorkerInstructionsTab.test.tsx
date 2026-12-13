@@ -120,6 +120,20 @@ describe("WorkerInstructionsTab corrections", () => {
 		expect(within(corrections[1] as HTMLElement).queryByRole("list")).not.toBeInTheDocument();
 	});
 
+	it("names the review round of a reviewer's correction, and only the reviewer when the round is not known", async () => {
+		prompts.mockResolvedValue([
+			task(),
+			task({ id: 2, role: "correction", origin: "reviewer", reviewRound: 2, createdAt: "2026-12-09T13:00:00Z", text: "Corrige el test." }),
+			task({ id: 3, role: "correction", origin: "reviewer", createdAt: "2026-12-09T14:00:00Z", text: "Corrige otra cosa." }),
+		]);
+		show(41);
+		const corrections = await screen.findAllByTestId("correction");
+		expect(corrections).toHaveLength(2);
+		expect(corrections[0]).toHaveTextContent("Corrections requested by: Reviewer · round 2");
+		expect(corrections[1]).toHaveTextContent("Corrections requested by: Reviewer");
+		expect(corrections[1]).not.toHaveTextContent("round");
+	});
+
 	it("never invents a round number and omits the asker line when the origin is unknown", async () => {
 		prompts.mockResolvedValue([task(), task({ id: 2, role: "correction", origin: "", createdAt: "2026-12-09T13:00:00Z", text: "- Uno\n- Dos" })]);
 		show(41);

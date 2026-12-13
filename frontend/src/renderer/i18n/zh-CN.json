@@ -2642,6 +2642,7 @@
 	"workflow.instructions.origin.delegient": "Delegient",
 	"workflow.instructions.origin.orchestrator": "编排器",
 	"workflow.instructions.origin.reviewer": "评审者",
+	"workflow.instructions.origin.reviewerRound": "评审者 · 第 {{round}} 轮",
 	"workflow.instructions.origin.person": "你",
 	"workflow.instructions.origin.automation": "自动化",
 	"workflow.instructions.exact": "查看收到的原文",

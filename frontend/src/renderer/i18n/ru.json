@@ -3110,6 +3110,7 @@
 	"workflow.instructions.origin.delegient": "Delegient",
 	"workflow.instructions.origin.orchestrator": "Оркестратор",
 	"workflow.instructions.origin.reviewer": "Ревьюер",
+	"workflow.instructions.origin.reviewerRound": "Ревьюер · раунд {{round}}",
 	"workflow.instructions.origin.person": "Вы",
 	"workflow.instructions.origin.automation": "Автоматизация",
 	"workflow.instructions.exact": "Показать точный полученный текст",

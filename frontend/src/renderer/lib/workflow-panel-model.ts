@@ -193,6 +193,17 @@ export function originKey(origin: string): MessageKey | null {
 	return originKeys[origin] ?? null;
 }
 
+/**
+ * Who asked for a correction, as a message key; a reviewer's correction delivered with its review round also
+ * names that round. Null while the daemon does not know who asked. A missing round is never inferred.
+ */
+export function correctionAsker(prompt: DeliveredPrompt): { key: MessageKey; round?: number } | null {
+	const key = originKey(prompt.origin);
+	if (!key) return null;
+	const round = prompt.origin === "reviewer" ? prompt.reviewRound : null;
+	return round && round > 0 ? { key: "workflow.instructions.origin.reviewerRound", round } : { key };
+}
+
 /** The sectioned brief of a node, as the orchestrator registered it. */
 export type WorkerBrief = NonNullable<WorkflowPlan["nodes"][number]["brief"]>;
 
