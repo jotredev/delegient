@@ -8345,6 +8345,8 @@ export interface components {
              * @enum {string}
              */
             origin: "" | "delegient" | "orchestrator" | "reviewer" | "person" | "automation";
+            /** @description The round of the review that asked for this reviewer correction, numbered as the workflow panels number rounds. Absent for every other prompt and for corrections delivered before rounds were recorded. */
+            reviewRound?: null | number;
             /**
              * @description system is the standing instructions Delegient composed, task the first task, correction any later message.
              * @enum {string}

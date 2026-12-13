@@ -96,3 +96,36 @@ func TestCorrectionOriginOnlyFromKnownFacts(t *testing.T) {
 		}
 	}
 }
+
+func TestRecordCorrectionKeepsTheReviewRoundOnlyForTheReviewer(t *testing.T) {
+	store := &promptLogStore{sessions: map[domain.SessionID]domain.SessionRecord{"orch": {ID: "orch", Kind: domain.KindOrchestrator}}}
+	m := promptLogManager(store)
+	ctx := context.Background()
+	reviewer := ports.WithMessageOrigin(ctx, string(domain.PromptOriginReviewer))
+
+	m.recordCorrection(ports.WithMessageReviewRound(reviewer, 2), "w1", ports.MessageDeliveryOptions{}, "round two")
+	m.recordCorrection(reviewer, "w1", ports.MessageDeliveryOptions{}, "no round named")
+	m.recordCorrection(ports.WithMessageReviewRound(reviewer, 0), "w1", ports.MessageDeliveryOptions{}, "round zero")
+	m.recordCorrection(ports.WithMessageReviewRound(ctx, 3), "w1", ports.MessageDeliveryOptions{SenderSessionID: "orch"}, "orchestrator")
+	m.recordCorrection(ports.WithMessageReviewRound(ctx, 3), "w1", ports.MessageDeliveryOptions{AuthoredByUser: true}, "person")
+
+	want := []struct {
+		origin domain.DeliveredPromptOrigin
+		round  int
+	}{
+		{domain.PromptOriginReviewer, 2},
+		{domain.PromptOriginReviewer, 0},
+		{domain.PromptOriginReviewer, 0},
+		{domain.PromptOriginOrchestrator, 0},
+		{domain.PromptOriginPerson, 0},
+	}
+	if len(store.prompts) != len(want) {
+		t.Fatalf("recorded %+v", store.prompts)
+	}
+	for i, w := range want {
+		got := store.prompts[i]
+		if got.Role != domain.PromptRoleCorrection || got.Origin != w.origin || got.ReviewRound != w.round {
+			t.Fatalf("prompt %d = %+v, want origin %q round %d", i, got, w.origin, w.round)
+		}
+	}
+}

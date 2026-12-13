@@ -65,3 +65,32 @@ func TestDeliveredPromptsUnknownSession404AndNotWired501(t *testing.T) {
 		t.Fatalf("unwired = %d", rec.Code)
 	}
 }
+
+func TestDeliveredPromptsEndpointServesTheReviewRoundOnlyWhenKnown(t *testing.T) {
+	at := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	prompts := fakePromptLog{prompts: []domain.DeliveredPrompt{
+		{ID: 1, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginReviewer, Text: "round two", CreatedAt: at, ReviewRound: 2},
+		{ID: 2, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginReviewer, Text: "before rounds", CreatedAt: at},
+		{ID: 3, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginOrchestrator, Text: "orchestrator", CreatedAt: at},
+	}}
+	h := promptsRouter(&fakeActivityLog{mode: domain.SessionModeTUI, known: true}, prompts)
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/api/v1/sessions/w1/delivered-prompts", nil))
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+	}
+	var got struct {
+		Prompts []map[string]any `json:"prompts"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if len(got.Prompts) != 3 || got.Prompts[0]["reviewRound"] != float64(2) {
+		t.Fatalf("prompts = %v", got.Prompts)
+	}
+	for _, p := range got.Prompts[1:] {
+		if _, has := p["reviewRound"]; has {
+			t.Fatalf("a prompt without a round carries one: %v", p)
+		}
+	}
+}

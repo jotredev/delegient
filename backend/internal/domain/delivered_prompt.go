@@ -70,6 +70,10 @@ type DeliveredPrompt struct {
 	Origin    DeliveredPromptOrigin
 	Text      string
 	CreatedAt time.Time
+	// ReviewRound is the round of the review run behind a reviewer's
+	// correction, numbered as the workflow panels number rounds. 0 means none:
+	// any other origin, or a correction delivered before rounds were recorded.
+	ReviewRound int
 }
 
 // CapDeliveredPrompt trims text to MaxDeliveredPromptBytes on a rune boundary.

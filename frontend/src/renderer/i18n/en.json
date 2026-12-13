@@ -3074,6 +3074,7 @@
 	"workflow.instructions.origin.delegient": "Delegient",
 	"workflow.instructions.origin.orchestrator": "Orchestrator",
 	"workflow.instructions.origin.reviewer": "Reviewer",
+	"workflow.instructions.origin.reviewerRound": "Reviewer · round {{round}}",
 	"workflow.instructions.origin.person": "You",
 	"workflow.instructions.origin.automation": "Automation",
 	"workflow.instructions.exact": "See the exact text it received",

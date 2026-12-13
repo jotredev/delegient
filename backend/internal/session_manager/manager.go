@@ -6302,7 +6302,7 @@ func (m *Manager) StopTUITurn(ctx context.Context, id domain.SessionID) error {
 func (m *Manager) send(ctx context.Context, id domain.SessionID, message, clientMessageID string, options ports.MessageDeliveryOptions) error {
 	err := m.sendWithConfirmationStop(ctx, id, message, clientMessageID, options, nil)
 	if err == nil {
-		m.recordDeliveredPrompt(ctx, id, domain.PromptRoleCorrection, m.correctionOrigin(ctx, options), message)
+		m.recordCorrection(ctx, id, options, message)
 	}
 	return err
 }
