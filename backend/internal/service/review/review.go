@@ -983,7 +983,7 @@ func (s *Service) submitOne(ctx context.Context, workerID domain.SessionID, revi
 		if len(run.RuleChecks) > 0 {
 			recorded, err := s.store.RecordReviewRuleResults(ctx, run.ID, review.RuleResults)
 			if errors.Is(err, domain.ErrInvalidReviewRule) {
-				return domain.ReviewRun{}, fmt.Errorf("%w: %v", ErrInvalid, err)
+				return domain.ReviewRun{}, fmt.Errorf("%w: %w", ErrInvalid, err)
 			}
 			if err != nil {
 				return domain.ReviewRun{}, err

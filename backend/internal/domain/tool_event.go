@@ -17,6 +17,7 @@ const (
 // ToolStatus is how far a tool call got, as far as the source tells.
 type ToolStatus string
 
+// Tool call statuses: still running, finished well, finished with a failure.
 const (
 	ToolStatusRunning ToolStatus = "running"
 	ToolStatusOK      ToolStatus = "ok"
@@ -29,9 +30,9 @@ const (
 type ToolTimeOrigin string
 
 const (
-	// ToolTimeHarness: the harness stamped the call itself.
+	// ToolTimeHarness means the harness stamped the call itself.
 	ToolTimeHarness ToolTimeOrigin = "harness"
-	// ToolTimeReceived: the harness gave no time; the daemon stamps the moment
+	// ToolTimeReceived means the harness gave no time; the daemon stamps the moment
 	// it received the event, so a duration is only as precise as hook latency.
 	ToolTimeReceived ToolTimeOrigin = "received"
 )

@@ -24,7 +24,7 @@ Depends on #20
 - frontend/ — lo hace #34
 
 ## Acceptance criteria
-- El comando envía el plan — checked by: test del CLI
+- El CLI envía el plan — checked by: test del CLI
 - Los errores se muestran — checked by: test con 400
 
 ## Delivery
@@ -46,7 +46,7 @@ func TestParseBriefSections(t *testing.T) {
 			MayTouch:     []string{"backend/internal/cli/workflow.go", "backend/internal/cli/"},
 			MustNotTouch: []string{"frontend/ — lo hace #34"},
 			Criteria: []sectionCriterion{
-				{"El comando envía el plan", "test del CLI"},
+				{"El CLI envía el plan", "test del CLI"},
 				{"Los errores se muestran", "test con 400"},
 			},
 			Delivery: []string{"PR a la rama del issue", "Descripción en español"},
@@ -93,7 +93,7 @@ func TestBriefViewReadsSectionsFromBody(t *testing.T) {
 	if v.Goal != "Registrar el plan." || len(v.MustNotTouch) != 1 || len(v.Delivery) != 2 {
 		t.Fatalf("sections = %+v", v)
 	}
-	if len(v.Criteria) != 2 || v.Criteria[0].Text != "El comando envía el plan" || v.Criteria[0].HowChecked != "test del CLI" || v.Criteria[0].Status != "" {
+	if len(v.Criteria) != 2 || v.Criteria[0].Text != "El CLI envía el plan" || v.Criteria[0].HowChecked != "test del CLI" || v.Criteria[0].Status != "" {
 		t.Fatalf("criteria = %+v", v.Criteria)
 	}
 	if !reflect.DeepEqual(v.PlannedFiles, v.MayTouch) || len(v.PlannedFiles) != 2 {

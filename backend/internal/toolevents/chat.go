@@ -187,11 +187,11 @@ func chatClassify(ev *domain.ToolEvent, a ChatActivity, d chatDetail) bool {
 	// Codex spawn tool name themselves).
 	if name := strings.TrimSpace(d.ProviderToolName); name != "" {
 		ev.ToolName = name
-		switch kind, server, tool := domain.ClassifyTool(name, d.Input); {
-		case kind == domain.ToolCallMCP:
+		switch kind, server, tool := domain.ClassifyTool(name, d.Input); kind {
+		case domain.ToolCallMCP:
 			ev.Kind, ev.MCPServer, ev.MCPTool = kind, server, tool
 			return true
-		case kind == domain.ToolCallSkill:
+		case domain.ToolCallSkill:
 			ev.Kind, ev.SkillName = kind, chatSkillName(d.Input)
 			return true
 		}

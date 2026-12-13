@@ -79,7 +79,8 @@ func ClosesLine(parent int, subs []int) string {
 		}
 	}
 	sort.Ints(rest)
-	parts := []string{fmt.Sprintf("#%d", parent)}
+	parts := make([]string, 0, 1+len(rest))
+	parts = append(parts, fmt.Sprintf("#%d", parent))
 	for _, n := range rest {
 		parts = append(parts, fmt.Sprintf("#%d", n))
 	}

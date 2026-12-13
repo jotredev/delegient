@@ -133,7 +133,7 @@ func bulletItems(block []string) []string {
 			open = false
 			continue
 		}
-		if m := bulletRe.FindStringSubmatch(line); m != nil && len(m[1]) < 4 {
+		if m := bulletRe.FindStringSubmatch(line); len(m) > 2 && len(m[1]) < 4 {
 			items = append(items, checkRe.ReplaceAllString(strings.TrimSpace(m[2]), ""))
 			open = true
 			continue

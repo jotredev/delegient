@@ -18,12 +18,12 @@ func TestPlannedAgentShowsUntilWorkerIsBound(t *testing.T) {
 		bound,
 		domain.WorkflowNode{ID: "c", SubIssueNumber: 3},
 	)}
-	real := sessionSnap(domain.StatusWorking, domain.ActivityActive, func(s *Snapshot) {
+	live := sessionSnap(domain.StatusWorking, domain.ActivityActive, func(s *Snapshot) {
 		s.Session.Harness = "claude-code"
 		s.Session.Metadata.Model = "opus"
 		s.Session.Metadata.Effort = "max"
 	})
-	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": {}, "b": real, "c": {}}}
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": {}, "b": live, "c": {}}}
 	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
 	if err != nil {
 		t.Fatal(err)
