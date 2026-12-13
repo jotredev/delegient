@@ -931,12 +931,13 @@ type SessionCommitAttribution struct {
 }
 
 type SessionDeliveredPrompt struct {
-	ID        int64
-	SessionID string
-	Role      string
-	Origin    string
-	Text      string
-	CreatedAt time.Time
+	ID          int64
+	SessionID   string
+	Role        string
+	Origin      string
+	Text        string
+	CreatedAt   time.Time
+	ReviewRound sql.NullInt64
 }
 
 type SessionFork struct {

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"fmt"
 	"strings"
 	"time"
@@ -22,9 +23,13 @@ func (s *Store) RecordDeliveredPrompt(ctx context.Context, p domain.DeliveredPro
 	if !p.Origin.Valid() {
 		return fmt.Errorf("record delivered prompt: unknown origin %q", p.Origin)
 	}
+	if p.ReviewRound < 0 || (p.ReviewRound > 0 && p.Origin != domain.PromptOriginReviewer) {
+		return fmt.Errorf("record delivered prompt: review round %d needs a reviewer correction", p.ReviewRound)
+	}
 	if strings.TrimSpace(p.Text) == "" {
 		return nil
 	}
+	round := sql.NullInt64{Int64: int64(p.ReviewRound), Valid: p.ReviewRound > 0}
 	at := p.CreatedAt
 	if at.IsZero() {
 		at = time.Now()
@@ -33,7 +38,7 @@ func (s *Store) RecordDeliveredPrompt(ctx context.Context, p domain.DeliveredPro
 	defer s.writeMu.Unlock()
 	if err := s.qw.InsertSessionDeliveredPrompt(ctx, gen.InsertSessionDeliveredPromptParams{
 		SessionID: string(p.SessionID), Role: string(p.Role), Origin: string(p.Origin),
-		Text: domain.CapDeliveredPrompt(p.Text), CreatedAt: at.UTC(),
+		Text: domain.CapDeliveredPrompt(p.Text), CreatedAt: at.UTC(), ReviewRound: round,
 	}); err != nil {
 		return fmt.Errorf("record delivered prompt for %s: %w", p.SessionID, err)
 	}
@@ -51,6 +56,7 @@ func (s *Store) ListDeliveredPrompts(ctx context.Context, id domain.SessionID) (
 		out = append(out, domain.DeliveredPrompt{
 			ID: r.ID, SessionID: domain.SessionID(r.SessionID), Role: domain.DeliveredPromptRole(r.Role),
 			Origin: domain.DeliveredPromptOrigin(r.Origin), Text: r.Text, CreatedAt: r.CreatedAt.UTC(),
+			ReviewRound: int(r.ReviewRound.Int64),
 		})
 	}
 	return out, nil

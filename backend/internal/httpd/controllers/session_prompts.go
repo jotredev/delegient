@@ -24,6 +24,8 @@ type DeliveredPromptResponse struct {
 	Origin    string    `json:"origin" enum:",delegient,orchestrator,reviewer,person,automation" description:"Who caused the prompt; empty when it is not known."`
 	Text      string    `json:"text" description:"The exact text delivered."`
 	CreatedAt time.Time `json:"createdAt"`
+	// ReviewRound is set only on a reviewer's correction delivered with its round.
+	ReviewRound *int `json:"reviewRound,omitempty" minimum:"1" description:"The round of the review that asked for this reviewer correction, numbered as the workflow panels number rounds. Absent for every other prompt and for corrections delivered before rounds were recorded."`
 }
 
 // ListDeliveredPromptsResponse lists a session's delivered prompts, oldest first.
@@ -51,7 +53,12 @@ func (c *SessionActivityController) deliveredPrompts(w http.ResponseWriter, r *h
 	}
 	out := make([]DeliveredPromptResponse, 0, len(prompts))
 	for _, p := range prompts {
-		out = append(out, DeliveredPromptResponse{ID: p.ID, Role: string(p.Role), Origin: string(p.Origin), Text: p.Text, CreatedAt: p.CreatedAt})
+		item := DeliveredPromptResponse{ID: p.ID, Role: string(p.Role), Origin: string(p.Origin), Text: p.Text, CreatedAt: p.CreatedAt}
+		if p.ReviewRound > 0 {
+			round := p.ReviewRound
+			item.ReviewRound = &round
+		}
+		out = append(out, item)
 	}
 	envelope.WriteJSON(w, http.StatusOK, ListDeliveredPromptsResponse{Prompts: out})
 }

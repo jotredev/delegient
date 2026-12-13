@@ -7,20 +7,22 @@ package gen
 
 import (
 	"context"
+	"database/sql"
 	"time"
 )
 
 const insertSessionDeliveredPrompt = `-- name: InsertSessionDeliveredPrompt :exec
-INSERT INTO session_delivered_prompts (session_id, role, origin, text, created_at)
-VALUES (?, ?, ?, ?, ?)
+INSERT INTO session_delivered_prompts (session_id, role, origin, text, created_at, review_round)
+VALUES (?, ?, ?, ?, ?, ?)
 `
 
 type InsertSessionDeliveredPromptParams struct {
-	SessionID string
-	Role      string
-	Origin    string
-	Text      string
-	CreatedAt time.Time
+	SessionID   string
+	Role        string
+	Origin      string
+	Text        string
+	CreatedAt   time.Time
+	ReviewRound sql.NullInt64
 }
 
 func (q *Queries) InsertSessionDeliveredPrompt(ctx context.Context, arg InsertSessionDeliveredPromptParams) error {
@@ -30,12 +32,13 @@ func (q *Queries) InsertSessionDeliveredPrompt(ctx context.Context, arg InsertSe
 		arg.Origin,
 		arg.Text,
 		arg.CreatedAt,
+		arg.ReviewRound,
 	)
 	return err
 }
 
 const listSessionDeliveredPrompts = `-- name: ListSessionDeliveredPrompts :many
-SELECT id, session_id, role, origin, text, created_at
+SELECT id, session_id, role, origin, text, created_at, review_round
 FROM session_delivered_prompts WHERE session_id = ? ORDER BY id
 `
 
@@ -55,6 +58,7 @@ func (q *Queries) ListSessionDeliveredPrompts(ctx context.Context, sessionID str
 			&i.Origin,
 			&i.Text,
 			&i.CreatedAt,
+			&i.ReviewRound,
 		); err != nil {
 			return nil, err
 		}

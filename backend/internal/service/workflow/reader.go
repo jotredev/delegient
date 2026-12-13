@@ -3,7 +3,6 @@ package workflow
 import (
 	"context"
 	"errors"
-	"sort"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -464,8 +463,7 @@ func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 	}
 	rv.ReviewID = snap.Review.ID
 	rv.Agent = string(snap.Review.Harness)
-	ordered := append([]domain.ReviewRun(nil), snap.Runs...)
-	sort.SliceStable(ordered, func(i, j int) bool { return ordered[i].CreatedAt.Before(ordered[j].CreatedAt) })
+	ordered := domain.OrderReviewRounds(snap.Runs)
 	for i, run := range ordered {
 		round := RoundView{
 			RunID: run.ID, Round: i + 1, Commit: run.TargetSHA, Status: string(run.Status), Verdict: string(run.Verdict),

@@ -24161,6 +24161,14 @@ components:
           - person
           - automation
           type: string
+        reviewRound:
+          description: The round of the review that asked for this reviewer correction,
+            numbered as the workflow panels number rounds. Absent for every other
+            prompt and for corrections delivered before rounds were recorded.
+          minimum: 1
+          type:
+          - "null"
+          - integer
         role:
           description: system is the standing instructions Delegient composed, task
             the first task, correction any later message.

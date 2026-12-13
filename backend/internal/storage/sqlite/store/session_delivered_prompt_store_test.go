@@ -58,3 +58,43 @@ func TestDeliveredPromptRejectsBadRoleAndCaps(t *testing.T) {
 		t.Fatalf("cap not applied: %d", len(got[0].Text))
 	}
 }
+
+func TestDeliveredPromptKeepsTheReviewRoundOfAReviewerCorrection(t *testing.T) {
+	ctx := context.Background()
+	s, orch := wfSeed(t)
+	at := time.Date(2026, 12, 13, 12, 0, 0, 0, time.UTC)
+	for i, p := range []domain.DeliveredPrompt{
+		{SessionID: orch.ID, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginReviewer, Text: "round two", ReviewRound: 2},
+		{SessionID: orch.ID, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginReviewer, Text: "no round known"},
+		{SessionID: orch.ID, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginOrchestrator, Text: "orchestrator"},
+	} {
+		p.CreatedAt = at.Add(time.Duration(i) * time.Minute)
+		if err := s.RecordDeliveredPrompt(ctx, p); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.ListDeliveredPrompts(ctx, orch.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || got[0].ReviewRound != 2 || got[1].ReviewRound != 0 || got[2].ReviewRound != 0 {
+		t.Fatalf("prompts = %+v", got)
+	}
+}
+
+func TestDeliveredPromptRejectsARoundOutsideAReviewerCorrection(t *testing.T) {
+	ctx := context.Background()
+	s, orch := wfSeed(t)
+	for _, p := range []domain.DeliveredPrompt{
+		{SessionID: orch.ID, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginOrchestrator, Text: "x", ReviewRound: 1},
+		{SessionID: orch.ID, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginPerson, Text: "x", ReviewRound: 1},
+		{SessionID: orch.ID, Role: domain.PromptRoleCorrection, Origin: domain.PromptOriginReviewer, Text: "x", ReviewRound: -1},
+	} {
+		if err := s.RecordDeliveredPrompt(ctx, p); err == nil {
+			t.Fatalf("accepted %+v", p)
+		}
+	}
+	if got, _ := s.ListDeliveredPrompts(ctx, orch.ID); len(got) != 0 {
+		t.Fatalf("stored = %+v", got)
+	}
+}
