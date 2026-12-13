@@ -5,6 +5,30 @@ import { defineConfig } from "@playwright/test";
 // suite silently runs against ITS renderer — which is built for Electron and
 // fails in confusing, unrelated ways. Set DELEGIENT_E2E_PORT to run alongside one.
 const port = Number(process.env.DELEGIENT_E2E_PORT ?? 5173);
+// Cloud is off unless the renderer is built with it on, so the Cloud specs get
+// a second renderer with the flag set; every other spec keeps Cloud off.
+const cloudPort = port + 1;
+const cloudSpecs = /cloud-review-persistence\.spec\.ts$/;
+const perfProduction = process.env.DELEGIENT_PERF_PRODUCTION === "1";
+
+const rendererServer = {
+	// dev:web serves the renderer alone (VITE_NO_ELECTRON=1) — no Electron child to
+	// launch, which is all the browser-based e2e suite needs.
+	command: perfProduction
+		? "node scripts/performance-web.mjs"
+		: `npm run dev:web -- --port ${port} --host 127.0.0.1`,
+	// Demo-page tests use English accessible names irrespective of the app default.
+	env: { VITE_DEV_WEB_LOCALE: "en" },
+	port,
+	reuseExistingServer: !process.env.CI,
+};
+
+const cloudServer = {
+	command: `npm run dev:web -- --port ${cloudPort} --host 127.0.0.1`,
+	env: { VITE_DEV_WEB_LOCALE: "en", VITE_DELEGIENT_CLOUD: "on", VITE_WORKOS_CLIENT_ID: "e2e-fixture" },
+	port: cloudPort,
+	reuseExistingServer: !process.env.CI,
+};
 
 export default defineConfig({
 	testDir: "e2e",
@@ -13,15 +37,11 @@ export default defineConfig({
 	use: {
 		baseURL: `http://127.0.0.1:${port}`,
 	},
-	webServer: {
-		// dev:web serves the renderer alone (VITE_NO_ELECTRON=1) — no Electron child to
-		// launch, which is all the browser-based e2e suite needs.
-		command: process.env.DELEGIENT_PERF_PRODUCTION === "1"
-			? "node scripts/performance-web.mjs"
-			: `npm run dev:web -- --port ${port} --host 127.0.0.1`,
-		// Demo-page tests use English accessible names irrespective of the app default.
-		env: { VITE_DEV_WEB_LOCALE: "en" },
-		port,
-		reuseExistingServer: !process.env.CI,
-	},
+	projects: perfProduction
+		? [{ name: "renderer" }]
+		: [
+			{ name: "renderer", testIgnore: cloudSpecs },
+			{ name: "cloud", testMatch: cloudSpecs, use: { baseURL: `http://127.0.0.1:${cloudPort}` } },
+		],
+	webServer: perfProduction ? rendererServer : [rendererServer, cloudServer],
 });

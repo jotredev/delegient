@@ -399,8 +399,8 @@
 	 * must clear its border (--size-center-panel-inline-inset) instead of
 	 * straddling it. */
 	--size-titlebar-cluster-left-linux-panel: calc(var(--size-center-panel-inline-inset) + 10px);
-	/* TitlebarNav cluster: 3 × --size-control-md buttons + 2 × 4px flex gaps. */
-	--size-titlebar-cluster-width: calc(3 * var(--size-control-md) + 2 * 4px);
+	/* TitlebarNav cluster: 3 × 32px `icon-sm` buttons (`size-8`) + 2 × 4px flex gaps. */
+	--size-titlebar-cluster-width: calc(3 * 32px + 2 * 4px);
 	/* Breathing room between the last arrow and the adjacent in-panel title. */
 	--size-titlebar-content-gap: 12px;
 	/* Clears fixed TitlebarNav (cluster-left + toggle/arrows) when the sidebar is off-canvas. */
