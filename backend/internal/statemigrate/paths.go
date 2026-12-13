@@ -13,6 +13,8 @@ import (
 	"strings"
 )
 
+// LegacyPathsMigrationMarker is the file, under the data directory, whose
+// presence records that the legacy path rewrite already ran.
 const LegacyPathsMigrationMarker = ".legacy-paths-migrated-v1"
 
 // stateJSONFiles is the complete allowlist of app-owned JSON state files
@@ -71,7 +73,7 @@ func MigrateLegacyPathsOnce(ctx context.Context, db *sql.DB, dataDir string, sta
 		return fmt.Errorf("create state path migration marker: %w", err)
 	}
 	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
+	defer func() { _ = os.Remove(tmpName) }()
 	if _, err := tmp.WriteString("v1\n"); err != nil {
 		_ = tmp.Close()
 		return fmt.Errorf("write state path migration marker: %w", err)
@@ -87,51 +89,21 @@ func MigrateLegacyPathsOnce(ctx context.Context, db *sql.DB, dataDir string, sta
 
 func databaseHasLegacyPaths(ctx context.Context, db *sql.DB, oldRoot string) (bool, error) {
 	oldPrefix := filepath.Clean(oldRoot) + string(os.PathSeparator)
-	tables, err := db.QueryContext(ctx, `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL`)
+	tables, err := listRewritableTables(ctx, db)
 	if err != nil {
 		return false, fmt.Errorf("list SQLite tables for path detection: %w", err)
 	}
-	type tableInfo struct{ name, ddl string }
-	var found []tableInfo
-	for tables.Next() {
-		var table tableInfo
-		if err := tables.Scan(&table.name, &table.ddl); err != nil {
-			_ = tables.Close()
-			return false, err
-		}
-		if !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(table.ddl)), "CREATE VIRTUAL TABLE") {
-			found = append(found, table)
-		}
-	}
-	if err := tables.Close(); err != nil {
-		return false, err
-	}
-	for _, table := range found {
-		columns, err := db.QueryContext(ctx, `PRAGMA table_info(`+quoteIdentifier(table.name)+`)`)
+	for _, table := range tables {
+		columns, err := listTableColumns(ctx, db, table)
 		if err != nil {
 			return false, err
 		}
-		type columnInfo struct{ name, dataType string }
-		var infos []columnInfo
-		for columns.Next() {
-			var cid, notNull, primaryKey int
-			var name, dataType string
-			var defaultValue any
-			if err := columns.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
-				_ = columns.Close()
-				return false, err
-			}
-			infos = append(infos, columnInfo{name, dataType})
-		}
-		if err := columns.Close(); err != nil {
-			return false, err
-		}
-		for _, column := range infos {
+		for _, column := range columns {
 			if !isTextAffinity(column.dataType) {
 				continue
 			}
 			var exists int
-			query := `SELECT EXISTS(SELECT 1 FROM ` + quoteIdentifier(table.name) + ` WHERE instr(` + quoteIdentifier(column.name) + `, ?) > 0)`
+			query := `SELECT EXISTS(SELECT 1 FROM ` + quoteIdentifier(table) + ` WHERE instr(` + quoteIdentifier(column.name) + `, ?) > 0)`
 			if err := db.QueryRowContext(ctx, query, oldPrefix).Scan(&exists); err != nil {
 				return false, err
 			}
@@ -149,26 +121,38 @@ func persistedWorktreePaths(ctx context.Context, db *sql.DB) ([]string, error) {
 		`SELECT workspace_path FROM sessions WHERE workspace_path <> ''`,
 		`SELECT worktree_path FROM session_worktrees WHERE worktree_path <> ''`,
 	} {
-		rows, err := db.QueryContext(ctx, query)
+		found, err := queryPaths(ctx, db, query)
 		if err != nil {
-			if strings.Contains(strings.ToLower(err.Error()), "no such table") || strings.Contains(strings.ToLower(err.Error()), "no such column") {
-				continue
-			}
-			return nil, fmt.Errorf("list persisted worktree paths: %w", err)
-		}
-		for rows.Next() {
-			var path string
-			if err := rows.Scan(&path); err != nil {
-				_ = rows.Close()
-				return nil, err
-			}
-			paths = append(paths, path)
-		}
-		if err := rows.Close(); err != nil {
 			return nil, err
 		}
+		paths = append(paths, found...)
 	}
 	return paths, nil
+}
+
+// queryPaths reads one string column; a table or column the current schema
+// does not have yields no paths.
+func queryPaths(ctx context.Context, db *sql.DB, query string) ([]string, error) {
+	rows, err := db.QueryContext(ctx, query)
+	if err != nil {
+		if strings.Contains(strings.ToLower(err.Error()), "no such table") || strings.Contains(strings.ToLower(err.Error()), "no such column") {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("list persisted worktree paths: %w", err)
+	}
+	defer func() { _ = rows.Close() }()
+	var paths []string
+	for rows.Next() {
+		var path string
+		if err := rows.Scan(&path); err != nil {
+			return nil, err
+		}
+		paths = append(paths, path)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return paths, rows.Close()
 }
 
 func stateFilesHaveLegacyPaths(roots []string, oldRoot string) (bool, error) {
@@ -283,50 +267,25 @@ func RewriteDatabasePaths(ctx context.Context, db *sql.DB, oldRoot, newRoot stri
 	}
 	defer func() { _ = tx.Rollback() }()
 
-	rows, err := tx.QueryContext(ctx, `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL`)
+	tables, err := listRewritableTables(ctx, tx)
 	if err != nil {
 		return fmt.Errorf("list SQLite tables for path rewrite: %w", err)
 	}
-	type tableInfo struct{ name, ddl string }
-	var tables []tableInfo
-	for rows.Next() {
-		var table tableInfo
-		if err := rows.Scan(&table.name, &table.ddl); err != nil {
-			_ = rows.Close()
-			return fmt.Errorf("read SQLite table for path rewrite: %w", err)
-		}
-		if !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(table.ddl)), "CREATE VIRTUAL TABLE") {
-			tables = append(tables, table)
-		}
-	}
-	if err := rows.Close(); err != nil {
-		return fmt.Errorf("close SQLite table list: %w", err)
-	}
 	for _, table := range tables {
-		columns, err := tx.QueryContext(ctx, `PRAGMA table_info(`+quoteIdentifier(table.name)+`)`)
+		columns, err := listTableColumns(ctx, tx, table)
 		if err != nil {
-			return fmt.Errorf("inspect SQLite table %q: %w", table.name, err)
+			return fmt.Errorf("inspect SQLite table %q: %w", table, err)
 		}
-		for columns.Next() {
-			var cid int
-			var name, dataType string
-			var notNull, primaryKey int
-			var defaultValue any
-			if err := columns.Scan(&cid, &name, &dataType, &notNull, &defaultValue, &primaryKey); err != nil {
-				_ = columns.Close()
-				return fmt.Errorf("inspect SQLite column in %q: %w", table.name, err)
-			}
-			if !isTextAffinity(dataType) {
+		for _, column := range columns {
+			if !isTextAffinity(column.dataType) {
 				continue
 			}
-			query := `UPDATE ` + quoteIdentifier(table.name) + ` SET ` + quoteIdentifier(name) + ` = replace(` + quoteIdentifier(name) + `, ?, ?) WHERE instr(` + quoteIdentifier(name) + `, ?) > 0`
+			name := quoteIdentifier(column.name)
+			// Identifiers come from sqlite_master and are quoted; the values are bound parameters.
+			query := `UPDATE ` + quoteIdentifier(table) + ` SET ` + name + ` = replace(` + name + `, ?, ?) WHERE instr(` + name + `, ?) > 0` //nolint:gosec // G202: see the comment above.
 			if _, err := tx.ExecContext(ctx, query, oldPrefix, newRoot+string(os.PathSeparator), oldPrefix); err != nil {
-				_ = columns.Close()
-				return fmt.Errorf("rewrite SQLite paths in %s.%s: %w", table.name, name, err)
+				return fmt.Errorf("rewrite SQLite paths in %s.%s: %w", table, column.name, err)
 			}
-		}
-		if err := columns.Close(); err != nil {
-			return fmt.Errorf("close SQLite columns for %q: %w", table.name, err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
@@ -424,6 +383,59 @@ func rewritePrefix(value, oldRoot, newRoot string) string {
 	return value
 }
 
+// queryer is satisfied by both *sql.DB and *sql.Tx.
+type queryer interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+}
+
+type columnInfo struct{ name, dataType string }
+
+// listRewritableTables returns the names of the ordinary (non-virtual) tables.
+func listRewritableTables(ctx context.Context, q queryer) ([]string, error) {
+	rows, err := q.QueryContext(ctx, `SELECT name, sql FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql IS NOT NULL`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var tables []string
+	for rows.Next() {
+		var name, ddl string
+		if err := rows.Scan(&name, &ddl); err != nil {
+			return nil, err
+		}
+		if !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(ddl)), "CREATE VIRTUAL TABLE") {
+			tables = append(tables, name)
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return tables, rows.Close()
+}
+
+// listTableColumns returns every column of table with its declared type.
+func listTableColumns(ctx context.Context, q queryer, table string) ([]columnInfo, error) {
+	rows, err := q.QueryContext(ctx, `PRAGMA table_info(`+quoteIdentifier(table)+`)`)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = rows.Close() }()
+	var columns []columnInfo
+	for rows.Next() {
+		var cid, notNull, primaryKey int
+		var column columnInfo
+		var defaultValue any
+		if err := rows.Scan(&cid, &column.name, &column.dataType, &notNull, &defaultValue, &primaryKey); err != nil {
+			return nil, err
+		}
+		columns = append(columns, column)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return columns, rows.Close()
+}
+
 func isTextAffinity(dataType string) bool {
 	dataType = strings.ToUpper(dataType)
 	return strings.Contains(dataType, "CHAR") || strings.Contains(dataType, "TEXT") || strings.Contains(dataType, "CLOB")
@@ -443,7 +455,7 @@ func atomicWrite(path string, contents []byte) error {
 		return err
 	}
 	tmpName := tmp.Name()
-	defer os.Remove(tmpName)
+	defer func() { _ = os.Remove(tmpName) }()
 	if err := tmp.Chmod(info.Mode().Perm()); err != nil {
 		_ = tmp.Close()
 		return err
