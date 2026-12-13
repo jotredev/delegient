@@ -800,7 +800,7 @@ export function WorkspaceReviewPane({
 														className="flex min-w-0 shrink items-baseline gap-1.5 text-[length:var(--font-size-base)] focus-visible:underline"
 														title={file.path}
 													>
-														<span className="min-w-0 truncate font-medium text-foreground">{file.path.slice(file.path.lastIndexOf("/") + 1)}</span>
+														<span className="max-w-full shrink-0 truncate font-medium text-foreground">{file.path.slice(file.path.lastIndexOf("/") + 1)}</span>
 														{file.path.includes("/") ? <span className="min-w-0 shrink-[4] truncate text-caption text-muted-foreground @max-[28rem]/review:hidden">{file.path.slice(0, file.path.lastIndexOf("/") + 1)}</span> : null}
 													</Pressable>
 													<span className="flex shrink-0 items-baseline gap-2.5 text-xs tabular-nums">

@@ -8645,6 +8645,14 @@ html:not([data-new-desktop-ui], [data-window-translucent="true"]) .center-panel-
 	}
 }
 
+/* The Browser rail keeps its geometry, but its tabs start at the same left edge
+ * as the tonal panels' tabs, so switching views does not move them. Only the
+ * tab list moves: the address field keeps centering in the row. */
+html:not([data-new-desktop-ui], [data-window-translucent="true"]) .center-panel-shell--session.center-panel-shell--floating-topbar
+	.session-split > [data-slot="inspector-container"][data-workspace-mode="browser"] .session-inspector__topbar > .session-inspector__tablist {
+	padding-left: var(--space-3);
+}
+
 /* The context ring drew at 20px (17.5px of ink) beside 14px icons, so it
  * looked heavy and crowded the model logo. At 16px its ink is 14px, the same as
  * the row's icons, and it sits centred in its 28px slot. */
