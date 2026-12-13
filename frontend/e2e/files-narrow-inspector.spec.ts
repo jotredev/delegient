@@ -72,9 +72,18 @@ async function filterIsBelowTabs(page: Page) {
 }
 
 async function expectFileNameUntruncated(page: Page) {
-	const name = page.getByRole("button", { name: `Collapse ${filePath}` }).locator("span").last();
+	// The row shows the file name first and its folder after it.
+	const name = page.getByRole("button", { name: `Collapse ${filePath}` }).locator("span").first();
 	await expect(name).toHaveText("lifecycle.go");
 	await expect.poll(() => name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+}
+
+// At the rail's floor the direct actions keep their 28px targets, so a long
+// file name may truncate there; it still leads the row and stays visible.
+async function expectFileNameLeads(page: Page) {
+	const name = page.getByRole("button", { name: `Collapse ${filePath}` }).locator("span").first();
+	await expect(name).toHaveText("lifecycle.go");
+	await expect(name).toBeVisible();
 }
 
 async function expectNarrowLayout(page: Page) {
@@ -90,7 +99,7 @@ async function expectNarrowLayout(page: Page) {
   const action=await inspector.getByRole("button",{name:label}).boundingBox();
   expect(action).not.toBeNull();expect(action!.x+action!.width).toBeLessThanOrEqual(rail!.x+rail!.width+1);
  }
-	await expectFileNameUntruncated(page);
+	await expectFileNameLeads(page);
 }
 
 test("@P0 files filter and review rows stay clear of each other in a narrow inspector", async ({ page }) => {

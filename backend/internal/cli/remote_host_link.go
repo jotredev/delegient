@@ -49,7 +49,7 @@ type accountHostDirectory struct {
 
 func remoteHostCloudBase(cloudEnabled bool, controlPlaneURL string) (string, error) {
 	if !cloudEnabled || strings.TrimSpace(controlPlaneURL) == "" {
-		return "", errors.New("Delegient Cloud is not available on this machine; enable it with DELEGIENT_CLOUD_OFFERING=on and configure DELEGIENT_CLOUD_CONTROL_PLANE_URL")
+		return "", errors.New("the Delegient Cloud is not available on this machine; enable it with DELEGIENT_CLOUD_OFFERING=on and configure DELEGIENT_CLOUD_CONTROL_PLANE_URL")
 	}
 	return strings.TrimRight(strings.TrimSpace(controlPlaneURL), "/"), nil
 }

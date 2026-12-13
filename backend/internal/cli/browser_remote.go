@@ -17,7 +17,7 @@ import (
 
 const (
 	envAgentBrowserURL   = "DELEGIENT_AGENT_BROWSER_URL"
-	envAgentBrowserToken = "DELEGIENT_AGENT_BROWSER_TOKEN"
+	envAgentBrowserToken = "DELEGIENT_AGENT_BROWSER_TOKEN" //nolint:gosec // G101: an environment variable name, not a credential.
 	remoteBrowserTimeout = 2 * time.Minute
 	// remoteBrowserMaxResponseBytes bounds one command response. The service
 	// itself allows 64 MiB per file; base64 inflates that by 4/3 (~85.4 MiB),

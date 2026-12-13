@@ -34,7 +34,7 @@ func path(dataDir string) string { return filepath.Join(dataDir, filename) }
 // Load returns a fresh copy of the credentials stored for this AO device.
 func Load(dataDir string) (map[string]string, error) {
 	if dataDir == "" {
-		return nil, errors.New("Delegient data directory is empty")
+		return nil, errors.New("the Delegient data directory is empty")
 	}
 	file := path(dataDir)
 	info, err := os.Lstat(file)
@@ -182,7 +182,7 @@ func loadDevice(dataDir string) (map[string]bool, error) {
 
 func loadNames(dataDir, listFile string) (map[string]bool, error) {
 	if dataDir == "" {
-		return nil, errors.New("Delegient data directory is empty")
+		return nil, errors.New("the Delegient data directory is empty")
 	}
 	file := filepath.Join(dataDir, listFile)
 	info, err := os.Lstat(file)

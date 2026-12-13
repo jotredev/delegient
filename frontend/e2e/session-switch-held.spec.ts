@@ -161,7 +161,10 @@ async function recordShown(page: Page) {
 		state.__heldShown = [];
 		state.__heldStop = false;
 		const tick = () => {
-			const text = document.querySelector('[role="log"][aria-label="Conversation"]')?.textContent ?? "";
+			// A session kept mounted behind the current one is not painted: sample
+			// only the visible conversation.
+			const log = [...document.querySelectorAll('[role="log"][aria-label="Conversation"]')].find((element) => element.checkVisibility());
+			const text = log?.textContent ?? "";
 			state.__heldShown.push(titles.find((title) => text.includes(`Answer from ${title} 0.`)) ?? "none");
 			if (!state.__heldStop) requestAnimationFrame(tick);
 		};
@@ -292,6 +295,9 @@ test("renderer: a quick trip through the board never shows the earlier session a
 	const stop = await recordShown(page);
 
 	await page.goto("/#/projects/fake-proj");
+	// The sidebar row can be clicked before the board paints; wait for the board
+	// so the trip really passes through it.
+	await expect(page.getByTestId("board")).toBeVisible();
 	await page.getByRole("button", { name: `Open ${sessions[2].title}`, exact: true }).click();
 	await expectShowing(page, sessions[2]);
 

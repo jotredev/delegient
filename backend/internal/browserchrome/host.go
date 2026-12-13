@@ -130,7 +130,7 @@ func RunHost(ctx context.Context, in io.Reader, out io.Writer, opts HostOptions)
 			message = "Another Chrome profile is already connected to Delegient"
 		}
 		_ = writer.write(hostFrame{Type: "error", Code: code, Message: message})
-		return fmt.Errorf("Delegient rejected the host: %s", code)
+		return fmt.Errorf("the Delegient host was rejected: %s", code)
 	}
 	if err := writer.write(hostFrame{Type: "ready", Protocol: HostProtocol}); err != nil {
 		return err
