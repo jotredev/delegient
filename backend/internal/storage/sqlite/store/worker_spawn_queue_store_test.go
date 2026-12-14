@@ -10,12 +10,13 @@ import (
 )
 
 func fullQueuedRequest() domain.QueuedSpawnRequest {
+	yes := true
 	return domain.QueuedSpawnRequest{
 		IssueID: "12", ParentSessionID: "p1-1", TrackerProvider: domain.TrackerProvider("github"), Harness: domain.AgentHarness("codex"),
 		Branch: "feat/12-x", BaseBranch: "feat/9-parent", Prompt: "build it", DisplayName: "Build it",
 		Model: "gpt-5", Effort: "high", AccountID: "acct", AutoCompactWindow: "500k",
 		Mode: domain.SessionMode("chat"), ApprovalMode: domain.PermissionMode("auto"), RequestedOutput: domain.RequestedOutput("artifact"),
-		DisplayNameExplicit: true, TerminateOnPRMerge: true, EffortOverride: true, FastMode: true, Async: true,
+		DisplayNameExplicit: true, TerminateOnPRMerge: &yes, EffortOverride: true, FastMode: true, Async: true,
 	}
 }
 

@@ -9549,6 +9549,31 @@ export interface components {
             title?: string;
             url?: string;
         };
+        QueuedSpawn: {
+            /** @description Workers of the project holding a place now. */
+            active: number;
+            /** Format: date-time */
+            createdAt: string;
+            displayName?: string;
+            /** Format: int64 */
+            id: number;
+            /** @description The sub-issue it will work on; omitted when the spawn names no issue. */
+            issueNumber?: number;
+            /** @description The project's worker limit; null when unlimited. */
+            limit: null | number;
+            /** @description 1-based place in the project's queue. */
+            position: number;
+            projectId: string;
+            /** @enum {string} */
+            reason: "capacity" | "dependencies";
+            /** @description The session that asked for it, usually an orchestrator. */
+            requestedBy?: string;
+            /** @description Sub-issue numbers it still waits for when reason is dependencies. */
+            waitingOn: number[];
+        };
+        QueuedSpawnResponse: {
+            queued: components["schemas"]["QueuedSpawn"];
+        };
         RecordAgentSignInResponse: {
             releasedKey?: string;
         };
@@ -10861,6 +10886,8 @@ export interface components {
             terminateOnPrMerge?: null | boolean;
             /** @enum {string} */
             trackerProvider?: "github" | "gitlab";
+            /** @enum {string} */
+            whenFull?: "queue";
         };
         SpawnSessionResponse: {
             promptBytes: number;
@@ -22681,6 +22708,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SpawnSessionResponse"];
+                };
+            };
+            /** @description Accepted */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["QueuedSpawnResponse"];
                 };
             };
             /** @description Bad Request */

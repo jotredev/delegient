@@ -44,6 +44,9 @@ type APIDeps struct {
 	Automations      controllers.AutomationService
 	// Workflow serves the workflow plan routes. Nil refuses them.
 	Workflow controllers.WorkflowService
+	// SpawnQueue admits worker spawns against each project's worker limit. Nil
+	// starts every spawn at once.
+	SpawnQueue controllers.SpawnAdmission
 	// PowerChanged receives the desktop's sleep and wake reports on POST /power.
 	// Nil leaves the route unmounted.
 	PowerChanged func(ctx context.Context, suspended bool, at time.Time) error
@@ -257,6 +260,7 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		sessionForks: &controllers.SessionForksController{Svc: deps.SessionForks},
 		sessions: &controllers.SessionsController{
 			Svc:                      deps.Sessions,
+			Queue:                    deps.SpawnQueue,
 			Projects:                 deps.Projects,
 			Activity:                 deps.Activity,
 			PRRefresh:                deps.PRRefresh,

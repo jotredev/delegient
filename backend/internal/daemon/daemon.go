@@ -1426,9 +1426,11 @@ func Run(buildVersion string) (retErr error) {
 	sessMgr.SetDevicesOffered(deviceSvc.Offered)
 	workflowSvc, workflowTracker, stopWorkflow := startWorkflow(ctx, store, sessionSvc, cdcPipe.Broadcaster, log)
 	defer stopWorkflow()
+	workerQueue := newWorkerQueue(store, sessionSvc, log)
 	srv, err := httpd.NewWithDeps(cfg, log, termMgr, httpd.APIDeps{
 		SessionForks:       sessionForkSvc,
 		Workflow:           workflowSvc,
+		SpawnQueue:         workerQueue,
 		PowerChanged:       powerChanged(workflowTracker),
 		ToolCalls:          store,
 		ActivityLog:        sessionActivityLog{store},

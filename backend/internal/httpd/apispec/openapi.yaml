@@ -8361,6 +8361,12 @@ paths:
               schema:
                 $ref: '#/components/schemas/SpawnSessionResponse'
           description: Created
+        "202":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QueuedSpawnResponse'
+          description: Accepted
         "400":
           content:
             application/json:
@@ -27324,6 +27330,63 @@ components:
       required:
       - number
       type: object
+    QueuedSpawn:
+      properties:
+        active:
+          description: Workers of the project holding a place now.
+          type: integer
+        createdAt:
+          format: date-time
+          type: string
+        displayName:
+          type: string
+        id:
+          format: int64
+          type: integer
+        issueNumber:
+          description: The sub-issue it will work on; omitted when the spawn names
+            no issue.
+          type: integer
+        limit:
+          description: The project's worker limit; null when unlimited.
+          type:
+          - "null"
+          - integer
+        position:
+          description: 1-based place in the project's queue.
+          type: integer
+        projectId:
+          type: string
+        reason:
+          enum:
+          - capacity
+          - dependencies
+          type: string
+        requestedBy:
+          description: The session that asked for it, usually an orchestrator.
+          type: string
+        waitingOn:
+          description: Sub-issue numbers it still waits for when reason is dependencies.
+          items:
+            type: integer
+          type: array
+      required:
+      - id
+      - projectId
+      - reason
+      - waitingOn
+      - position
+      - createdAt
+      - active
+      - limit
+      type: object
+    QueuedSpawnResponse:
+      properties:
+        queued:
+          $ref: '#/components/schemas/QueuedSpawn'
+      required:
+      - queued
+      type: object
     RecordAgentSignInResponse:
       properties:
         releasedKey:
@@ -30617,6 +30680,10 @@ components:
           enum:
           - github
           - gitlab
+          type: string
+        whenFull:
+          enum:
+          - queue
           type: string
       type: object
     SpawnSessionResponse:

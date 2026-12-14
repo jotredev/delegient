@@ -10,6 +10,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
 	"github.com/aoagents/agent-orchestrator/backend/internal/previewserver"
+	workerqueue "github.com/aoagents/agent-orchestrator/backend/internal/service/workerqueue"
 	workflowsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/workflow"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 )
@@ -127,4 +128,36 @@ func powerChanged(tracker *workflowsvc.Tracker) func(context.Context, bool, time
 		}
 		return tracker.Resume(ctx)
 	}
+}
+
+// workflowDependencies answers the worker queue from the project's workflow
+// plans, with the same rule as a node's waiting_deps state.
+type workflowDependencies struct {
+	plans interface {
+		ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
+	}
+	reader *workflowsvc.SnapshotReader
+}
+
+func (d workflowDependencies) WaitingOn(ctx context.Context, projectID domain.ProjectID, issueNumber int) ([]int, bool, error) {
+	plans, err := d.plans.ListWorkflowPlans(ctx, projectID)
+	if err != nil {
+		return nil, false, err
+	}
+	return d.reader.WaitingOn(ctx, plans, issueNumber)
+}
+
+type queueSessions interface {
+	workerqueue.Sessions
+	workflowSessions
+}
+
+func newWorkerQueue(store *sqlite.Store, sessions queueSessions, log *slog.Logger) *workerqueue.Service {
+	return workerqueue.New(workerqueue.Deps{
+		Store:        store,
+		Sessions:     sessions,
+		Projects:     projectConfigs{store: store},
+		Dependencies: workflowDependencies{plans: store, reader: workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})},
+		Log:          log,
+	})
 }

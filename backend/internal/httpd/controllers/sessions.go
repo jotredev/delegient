@@ -201,7 +201,10 @@ type UsageHookRecorder interface {
 // SessionsController owns the session routes. Nil keeps routes registered but
 // returns OpenAPI-backed 501s.
 type SessionsController struct {
-	Svc      SessionService
+	Svc SessionService
+	// Queue admits worker spawns against the project's worker limit. Nil
+	// starts every spawn at once.
+	Queue    SpawnAdmission
 	Projects interface {
 		Get(context.Context, domain.ProjectID) (projectsvc.GetResult, error)
 	}
@@ -402,10 +405,26 @@ func (c *SessionsController) spawn(w http.ResponseWriter, r *http.Request) {
 	if in.Kind == "" {
 		in.Kind = domain.KindWorker
 	}
+	if in.WhenFull != "" && in.WhenFull != spawnWhenFullQueue {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_WHEN_FULL", "whenFull must be \"queue\" or omitted", nil)
+		return
+	}
 	attachments, attachErr := decodeSpawnAttachments(in.Attachments)
 	if attachErr != nil {
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", attachErr.code, attachErr.message, nil)
 		return
+	}
+	if c.Queue != nil {
+		ticket, err := c.Queue.Admit(r.Context(), spawnAdmitInput(in, displayName, len(attachments) > 0))
+		if err != nil {
+			envelope.WriteError(w, r, err)
+			return
+		}
+		if ticket.Queued {
+			envelope.WriteJSON(w, http.StatusAccepted, QueuedSpawnResponse{Queued: queuedSpawnView(ticket.Entry, ticket.Position, ticket.Capacity)})
+			return
+		}
+		defer ticket.Release()
 	}
 	requestHash := ""
 	if in.ClientRequestID != "" {

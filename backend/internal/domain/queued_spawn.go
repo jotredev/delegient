@@ -41,7 +41,7 @@ type QueuedSpawnRequest struct {
 	ApprovalMode        PermissionMode  `json:"approvalMode,omitempty"`
 	RequestedOutput     RequestedOutput `json:"requestedOutput,omitempty"`
 	DisplayNameExplicit bool            `json:"displayNameExplicit,omitempty"`
-	TerminateOnPRMerge  bool            `json:"terminateOnPrMerge,omitempty"`
+	TerminateOnPRMerge  *bool           `json:"terminateOnPrMerge,omitempty"`
 	EffortOverride      bool            `json:"effortOverride,omitempty"`
 	FastMode            bool            `json:"fastMode,omitempty"`
 	Async               bool            `json:"async,omitempty"`
