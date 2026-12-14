@@ -26,7 +26,7 @@ func TestOrchestratorPrompt_IssueFlowSectionForGitHubProject(t *testing.T) {
 		"tests of its own part",
 		"end-to-end",
 		"Depends on #<n>",
-		"start it only after",
+		"waits in the queue until the PR it depends on is merged",
 		"delegient pr merge-sub",
 		"merge commit",
 		"never merge into `main`",
