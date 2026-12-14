@@ -19,6 +19,12 @@ type SpawnAdmission interface {
 	Admit(ctx context.Context, in workerqueue.AdmitInput) (workerqueue.Ticket, error)
 }
 
+// WorkerQueue is the daemon's worker queue as the HTTP layer sees it.
+type WorkerQueue interface {
+	SpawnAdmission
+	Nudge(projectID domain.ProjectID)
+}
+
 // QueuedSpawnView is a worker spawn waiting in a project's queue.
 type QueuedSpawnView struct {
 	ID          int64     `json:"id"`

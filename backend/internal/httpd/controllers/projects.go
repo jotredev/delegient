@@ -22,6 +22,15 @@ import (
 // projectsvc.Manager; nil keeps routes registered but returns OpenAPI-backed 501s.
 type ProjectsController struct {
 	Mgr projectsvc.Manager
+	// Queue re-evaluates a project's worker queue after its settings change, so
+	// a raised worker limit starts waiting tasks at once. Nil skips it.
+	Queue interface{ Nudge(domain.ProjectID) }
+}
+
+func (c *ProjectsController) nudgeQueue(id domain.ProjectID) {
+	if c.Queue != nil {
+		c.Queue.Nudge(id)
+	}
 }
 
 // Register mounts the project routes on the supplied router.
@@ -252,6 +261,7 @@ func (c *ProjectsController) updateSettings(w http.ResponseWriter, r *http.Reque
 		envelope.WriteError(w, r, err)
 		return
 	}
+	c.nudgeQueue(projectID(r))
 	envelope.WriteJSON(w, http.StatusOK, ProjectResponse{Project: p})
 }
 
@@ -270,6 +280,7 @@ func (c *ProjectsController) setConfig(w http.ResponseWriter, r *http.Request) {
 		envelope.WriteError(w, r, err)
 		return
 	}
+	c.nudgeQueue(projectID(r))
 	envelope.WriteJSON(w, http.StatusOK, ProjectResponse{Project: p})
 }
 

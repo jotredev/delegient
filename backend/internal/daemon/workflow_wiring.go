@@ -99,7 +99,7 @@ func (l sessionActivityLog) SessionMode(ctx context.Context, id domain.SessionID
 // tracker reconciles every active plan once, then follows the CDC broadcaster.
 // stop ends the tracker and must run before the store closes. The tracker is
 // returned for the power reports and the crash recovery at boot.
-func startWorkflow(ctx context.Context, store *sqlite.Store, sessions workflowSessions, bcast *cdc.Broadcaster, log *slog.Logger) (*workflowsvc.Service, *workflowsvc.Tracker, func()) {
+func startWorkflow(ctx context.Context, store *sqlite.Store, sessions workflowSessions, queue workflowsvc.QueueHook, bcast *cdc.Broadcaster, log *slog.Logger) (*workflowsvc.Service, *workflowsvc.Tracker, func()) {
 	facts := workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})
 	tracker := workflowsvc.NewTracker(store, facts, time.Now, log)
 	svc := workflowsvc.New(workflowsvc.Deps{
@@ -110,6 +110,7 @@ func startWorkflow(ctx context.Context, store *sqlite.Store, sessions workflowSe
 		IssueBodies: sessions,
 		Git:         &workflowsvc.ExecGit{},
 		Reconciler:  tracker,
+		Queue:       queue,
 	})
 	if err := tracker.Reconcile(ctx); err != nil {
 		log.Warn("workflow tracker: initial reconcile failed", "err", err)
@@ -156,8 +157,20 @@ func newWorkerQueue(store *sqlite.Store, sessions queueSessions, log *slog.Logge
 	return workerqueue.New(workerqueue.Deps{
 		Store:        store,
 		Sessions:     sessions,
-		Projects:     projectConfigs{store: store},
+		Projects:     queueProjects{store: store},
 		Dependencies: workflowDependencies{plans: store, reader: workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})},
 		Log:          log,
 	})
+}
+
+// queueProjects reads a project's settings for the worker queue. An archived
+// project counts as gone, so its queue is dropped instead of started.
+type queueProjects struct{ store *sqlite.Store }
+
+func (p queueProjects) ProjectConfig(ctx context.Context, id domain.ProjectID) (domain.ProjectConfig, bool, error) {
+	rec, ok, err := p.store.GetProject(ctx, string(id))
+	if err != nil || !ok || !rec.ArchivedAt.IsZero() {
+		return domain.ProjectConfig{}, false, err
+	}
+	return rec.Config, true, nil
 }
