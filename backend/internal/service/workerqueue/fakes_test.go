@@ -19,7 +19,9 @@ type memStore struct {
 	entries map[domain.QueuedSpawnID]domain.QueuedSpawn
 }
 
-func newMemStore() *memStore { return &memStore{entries: map[domain.QueuedSpawnID]domain.QueuedSpawn{}} }
+func newMemStore() *memStore {
+	return &memStore{entries: map[domain.QueuedSpawnID]domain.QueuedSpawn{}}
+}
 
 func (m *memStore) EnqueueSpawn(_ context.Context, q domain.QueuedSpawn) (domain.QueuedSpawn, error) {
 	m.mu.Lock()
