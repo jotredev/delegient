@@ -39,6 +39,28 @@ type reviewNoticeStore interface {
 	RecordReviewRunNoticeFailure(ctx context.Context, id, sendErr string, at time.Time) (bool, error)
 }
 
+// reviewRoundStore lists a worker's review runs, so a notice can name the
+// round of the run it reports. Stores without it deliver notices with no round.
+type reviewRoundStore interface {
+	ListReviewRunsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReviewRun, error)
+}
+
+// reviewRound returns the round of run within its review, numbered as the
+// workflow panels number rounds, or 0 when it cannot be read; a round is never
+// guessed.
+func (m *Manager) reviewRound(ctx context.Context, run domain.ReviewRun) int {
+	store, ok := m.store.(reviewRoundStore)
+	if !ok || run.ReviewID == "" {
+		return 0
+	}
+	runs, err := store.ListReviewRunsBySession(ctx, run.SessionID)
+	if err != nil {
+		slog.Default().WarnContext(ctx, "lifecycle: review round unavailable for notice", "session", run.SessionID, "run", run.ID, "err", err)
+		return 0
+	}
+	return domain.ReviewRoundOf(runs, run.ReviewID, run.ID)
+}
+
 // reviewNoticeChatStore reads the Chat turn behind a notice or feedback
 // delivery attempt. A relay into a sleeping Chat session is queued and delivered by a
 // background wake, so a successful send there does not yet mean the worker
@@ -136,9 +158,12 @@ func (m *Manager) DeliverReviewDoneNotices(ctx context.Context, id domain.Sessio
 		if err != nil || !ready {
 			return err
 		}
-		sendCtx := ctx
+		sendCtx := ports.WithMessageOrigin(ctx, string(domain.PromptOriginReviewer))
+		if round := m.reviewRound(ctx, run); round > 0 {
+			sendCtx = ports.WithMessageReviewRound(sendCtx, round)
+		}
 		if isChat {
-			sendCtx = ports.WithClientMessageID(ctx, reviewNoticeClientID(run, run.WorkerNoticeAttempts))
+			sendCtx = ports.WithClientMessageID(sendCtx, reviewNoticeClientID(run, run.WorkerNoticeAttempts))
 		}
 		outcome, err := m.guard.Nudge(sendCtx, id, msg)
 		if errors.Is(err, ports.ErrDeliveryUnconfirmed) {

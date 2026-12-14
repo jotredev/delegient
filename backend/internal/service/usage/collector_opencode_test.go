@@ -43,6 +43,72 @@ func TestDefaultSourceRootsResolvesOpenCodeAndKiloData(t *testing.T) {
 	}
 }
 
+func TestDefaultSourceRootsResolvesOpenCodeV2Data(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("CODEX_HOME", "")
+	t.Setenv("XDG_DATA_HOME", "")
+	got, err := DefaultSourceRoots(context.Background(), "")
+	mustNoError(t, err)
+	if want := filepath.Join(home, ".local", "share", "opencode-v2-home", "opencode"); got.OpenCodeV2Data != want {
+		t.Fatalf("OpenCode 2 data root = %q, want %q", got.OpenCodeV2Data, want)
+	}
+	dataHome := t.TempDir()
+	t.Setenv("XDG_DATA_HOME", dataHome)
+	got, err = DefaultSourceRoots(context.Background(), "")
+	mustNoError(t, err)
+	if want := filepath.Join(dataHome, "opencode-v2-home", "opencode"); got.OpenCodeV2Data != want {
+		t.Fatalf("OpenCode 2 data root = %q, want %q", got.OpenCodeV2Data, want)
+	}
+	// A data home that already is the isolated one is not nested again.
+	t.Setenv("XDG_DATA_HOME", filepath.Join(dataHome, "opencode-v2-home"))
+	got, err = DefaultSourceRoots(context.Background(), "")
+	mustNoError(t, err)
+	if want := filepath.Join(dataHome, "opencode-v2-home", "opencode"); got.OpenCodeV2Data != want {
+		t.Fatalf("OpenCode 2 data root = %q, want %q", got.OpenCodeV2Data, want)
+	}
+}
+
+func TestCollectorBindsOpenCodeV2OnlyToItsOwnSchemaAndRoot(t *testing.T) {
+	const nativeID = "ses_1fd2e72e8ffeUicgn3R3RsfdYt"
+	store := collectorTestStore(t)
+	session := collectorTestSession(t, store, domain.HarnessOpenCodeV2, nativeID, false)
+	v2Root, v1Root := t.TempDir(), t.TempDir()
+	path := filepath.Join(v2Root, "opencode.db")
+	db, err := sql.Open("sqlite", "file:"+path)
+	mustNoError(t, err)
+	_, err = db.Exec(`CREATE TABLE session_v2 (id TEXT PRIMARY KEY); INSERT INTO session_v2 (id) VALUES (?)`, nativeID)
+	mustNoError(t, err)
+	mustNoError(t, db.Close())
+	if !SupportedHarness(domain.HarnessOpenCodeV2) {
+		t.Fatal("OpenCode 2 usage is not reported as supported")
+	}
+	collector := NewCollector(store, SourceRoots{OpenCodeData: v1Root, OpenCodeV2Data: v2Root}, nil)
+	mustNoError(t, collector.RecordHook(context.Background(), session.ID, HookSignal{
+		Harness: domain.HarnessOpenCodeV2, Event: "session-start", NativeSessionID: nativeID,
+	}))
+	bindings, err := store.ListUsageBindingsForSession(context.Background(), session.ID)
+	if err != nil || len(bindings) != 1 {
+		t.Fatalf("bindings=%+v err=%v", bindings, err)
+	}
+	sources, err := store.ListUsageSourcesForBinding(context.Background(), bindings[0].ID)
+	if err != nil || len(sources) != 1 || sources[0].Kind != domain.UsageSourceOpenCodeV2DB || sources[0].ArtifactPath != canonicalUsagePath(t, path) {
+		t.Fatalf("sources=%+v err=%v", sources, err)
+	}
+	// OpenCode 1 does not take the OpenCode 2 database, nor the reverse.
+	got, err := discoverOpenCodeFamilyDB(context.Background(), v2Root, openCodeApp, "session", nativeID)
+	if err != nil || got != "" {
+		t.Fatalf("OpenCode 1 found %q (%v) in an OpenCode 2 database", got, err)
+	}
+	resolved, _, _, err := collector.validateSourcePath(context.Background(), domain.HarnessOpenCode, "", path)
+	if err == nil {
+		openCode := domain.UsageBindingRecord{Harness: domain.HarnessOpenCode, NativeRootID: nativeID}
+		if err := validateSourceAttribution(context.Background(), openCode, domain.UsageSourceOpenCodeV2DB, nativeID, "", resolved, ""); err == nil {
+			t.Fatal("OpenCode 1 accepted an OpenCode 2 source")
+		}
+	}
+}
+
 func TestCollectorRegistersOpenCodeFamilyDatabaseForNativeSession(t *testing.T) {
 	const nativeID = "ses_1fd2e72e8ffeUicgn3R3RsfdYt"
 	tests := []struct {
@@ -135,11 +201,11 @@ func TestCollectorFindsTheReleaseChannelDatabaseHoldingTheSession(t *testing.T) 
 	writeOpenCodeSessionDB(t, rc, nativeID)
 	writeOpenCodeSessionDB(t, filepath.Join(root, "session-export.db"), nativeID)
 
-	got, err := discoverOpenCodeFamilyDB(context.Background(), root, kiloApp, nativeID)
+	got, err := discoverOpenCodeFamilyDB(context.Background(), root, kiloApp, "session", nativeID)
 	if err != nil || got != rc {
 		t.Fatalf("discovered %q, %v; want %q", got, err, rc)
 	}
-	if got, err := discoverOpenCodeFamilyDB(context.Background(), root, kiloApp, "ses_missing"); err != nil || got != "" {
+	if got, err := discoverOpenCodeFamilyDB(context.Background(), root, kiloApp, "session", "ses_missing"); err != nil || got != "" {
 		t.Fatalf("session no database lists = %q, %v; want none yet", got, err)
 	}
 	for name, want := range map[string]bool{

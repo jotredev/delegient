@@ -306,8 +306,40 @@ Both flags are required. The URL identifies the repository, and the daemon
 rejects the request if the tracked or provider head has changed. A rejected
 head must be reviewed again before retrying with a new SHA.
 
-PR actions are available through `delegient pr merge` and
-`delegient pr resolve-comments`. Review actions are available through `delegient review ls`,
+### Orchestrator issue flow
+
+An orchestrator opens the parent issue, its sub-issues, the issue branch and the
+draft final PR with `gh`; there is no separate command to create them. Two
+commands are guarded by the daemon and only an orchestrator session may run them
+(the CLI sends `DELEGIENT_SESSION_ID` as the caller):
+
+```bash
+# Merge a worker's sub-PR into its issue branch with a merge commit.
+delegient pr merge-sub 51 --url https://github.com/acme/widgets/pull/51 --expected-head-sha <sha>
+
+# Merge the default branch into the issue branch of the final PR (never a rebase).
+delegient pr sync 50 --url https://github.com/acme/widgets/pull/50 --expected-head-sha <sha>
+```
+
+`merge-sub` merges only when CI ran and passed at that exact head, AO's reviewer
+approved that head, and the PR has no conflicts. It never merges into the
+default branch (an orchestrator calling `delegient pr merge` on a PR that
+targets it gets `ORCHESTRATOR_DEFAULT_BRANCH_FORBIDDEN` too). Error codes:
+
+| Code | Status | Meaning |
+|---|---|---|
+| `ORCHESTRATOR_DEFAULT_BRANCH_FORBIDDEN` | 403 | The PR targets the project's default branch. |
+| `SUB_PR_NOT_ORCHESTRATOR` | 403 | The caller is not the orchestrator of the PR's project. |
+| `SUB_PR_AUTO_MERGE_OFF` | 409 | The project merges sub-PRs by hand. |
+| `SUB_PR_NO_CHECKS` | 409 | No check ran on the sub-PR; a person merges it. |
+| `SUB_PR_NOT_READY` | 409 | CI not passed, head not approved, or conflicts. |
+| `SUB_PR_BASE_NOT_ISSUE_BRANCH` | 400 | The PR does not go from a branch into an issue branch. |
+| `SYNC_CONFLICTS` | 409 | The sync hit conflicts; a sync worker resolves them. |
+| `SYNC_SUBPRS_PENDING` | 409 | Ready sub-PRs still target the issue branch; merge them first. |
+| `SYNC_NOT_FINAL_PR` | 400 | The PR does not target the default branch. |
+
+PR actions are available through `delegient pr merge`, `delegient pr merge-sub`,
+`delegient pr sync` and `delegient pr resolve-comments`. Review actions are available through `delegient review ls`,
 `delegient review trigger` (also `execute` and `restart`), `delegient review cancel` (also
 `stop`), and `delegient review submit`.
 

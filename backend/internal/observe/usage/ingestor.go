@@ -46,6 +46,9 @@ type IngestorConfig struct {
 	// RequestAttributionRepair asks for a legacy repair pass. See
 	// notifyLateRouteEvidence for the one window it closes.
 	RequestAttributionRepair func()
+	// ToolCalls receives the tool calls a transcript reports (Codex rollouts).
+	// Nil records none.
+	ToolCalls ToolCallSink
 }
 
 // IngestResult tells the coordinator whether another immediate chunk, source
@@ -72,6 +75,7 @@ type Ingestor struct {
 	pricing          *pricing.Manager
 	onPricingError   func(error)
 	requestRepair    func()
+	toolCalls        ToolCallSink
 	openTranscript   func(string) (*os.File, error)
 	afterRead        func()
 }
@@ -106,6 +110,7 @@ func NewIngestor(store ingestorStore, cfg IngestorConfig) *Ingestor {
 		pricing:          cfg.Pricing,
 		onPricingError:   cfg.OnPricingError,
 		requestRepair:    cfg.RequestAttributionRepair,
+		toolCalls:        cfg.ToolCalls,
 		openTranscript:   os.Open,
 	}
 }
@@ -339,6 +344,9 @@ func (i *Ingestor) applyParsedChunk(
 	result *IngestResult,
 	now time.Time,
 ) (done bool, err error) {
+	// Tool calls go in before the cursor moves: they are keyed by the harness's
+	// call id, so a chunk read again after a failed apply writes the same rows.
+	i.recordToolCalls(ctx, source.SessionID, parsed.ToolEvents)
 	apply := func() error {
 		return i.store.ApplyUsageChunk(
 			ctx,

@@ -50,6 +50,19 @@ type reviewRun struct {
 	WorkerNoticeAttemptedAt *time.Time `json:"workerNoticeAttemptedAt,omitempty"`
 	FailureReason           string     `json:"failureReason,omitempty"`
 	CancelledBy             string     `json:"cancelledBy,omitempty"`
+	// RuleChecks mirrors domain.ReviewRun.RuleChecks: the project rules handed
+	// to the reviewer and their per-rule result.
+	RuleChecks []reviewRuleCheck `json:"ruleChecks"`
+}
+
+// reviewRuleCheck mirrors domain.ReviewRuleCheck.
+type reviewRuleCheck struct {
+	ID         string `json:"id"`
+	Kind       string `json:"kind"`
+	Source     string `json:"source"`
+	SourceLine int    `json:"sourceLine,omitempty"`
+	Text       string `json:"text"`
+	Status     string `json:"status"`
 }
 
 type reviewState struct {
@@ -103,12 +116,19 @@ type reviewRunResponse struct {
 	ReviewerHandleID string      `json:"reviewerHandleId"`
 }
 
+// submitRuleCheck mirrors controllers.SubmitRuleCheck.
+type submitRuleCheck struct {
+	RuleID string `json:"ruleId"`
+	Status string `json:"status"`
+}
+
 // submitReviewItem mirrors controllers.SubmitReviewItem.
 type submitReviewItem struct {
-	RunID          string `json:"runId"`
-	Verdict        string `json:"verdict"`
-	Body           string `json:"body,omitempty"`
-	GithubReviewID string `json:"githubReviewId,omitempty"`
+	RunID          string            `json:"runId"`
+	Verdict        string            `json:"verdict"`
+	Body           string            `json:"body,omitempty"`
+	GithubReviewID string            `json:"githubReviewId,omitempty"`
+	RuleChecks     []submitRuleCheck `json:"ruleChecks,omitempty"`
 }
 
 // submitReviewRequest mirrors controllers.SubmitReviewInput.
@@ -117,6 +137,7 @@ type submitReviewRequest struct {
 	Verdict        string             `json:"verdict,omitempty"`
 	Body           string             `json:"body,omitempty"`
 	GithubReviewID string             `json:"githubReviewId,omitempty"`
+	RuleChecks     []submitRuleCheck  `json:"ruleChecks,omitempty"`
 	Reviews        []submitReviewItem `json:"reviews,omitempty"`
 }
 
@@ -127,6 +148,7 @@ type reviewSubmitOptions struct {
 	body     string
 	reviewID string
 	reviews  string
+	rules    []string
 }
 
 type reviewSessionOptions struct {
@@ -256,6 +278,7 @@ func newReviewSubmitCommand(ctx *commandContext) *cobra.Command {
 	cmd.Flags().StringVar(&opts.verdict, "verdict", "", "Review verdict: approved or changes_requested (required)")
 	cmd.Flags().StringVar(&opts.body, "body", "", "Review body: a path to a Markdown file, or - to read from stdin (so nothing is written into the worktree)")
 	cmd.Flags().StringVar(&opts.reviewID, "review-id", "", "Id of the GitHub PR review just posted (the .id from the gh api POST that created the review)")
+	cmd.Flags().StringArrayVar(&opts.rules, "rule", nil, "Result for one project rule listed in the review task, as <rule-id>=<passed|failed>; pass it once per listed rule")
 	cmd.Flags().StringVar(&opts.reviews, "reviews", "", "JSON review results array or object: a path, or - to read from stdin")
 	return cmd
 }
@@ -268,7 +291,14 @@ func (c *commandContext) submitReview(cmd *cobra.Command, args []string, opts re
 	if session == "" {
 		return usageError{errors.New("usage: worker session id is required (positional or --session)")}
 	}
+	ruleChecks, err := parseRuleFlags(opts.rules)
+	if err != nil {
+		return err
+	}
 	if strings.TrimSpace(opts.reviews) != "" {
+		if len(ruleChecks) > 0 {
+			return usageError{errors.New("usage: --rule cannot be combined with --reviews; put ruleChecks in each review item instead")}
+		}
 		return c.submitReviewBatch(cmd, session, opts)
 	}
 	runID := strings.TrimSpace(opts.runID)
@@ -298,7 +328,7 @@ func (c *commandContext) submitReview(cmd *cobra.Command, args []string, opts re
 	reviewID := strings.TrimSpace(opts.reviewID)
 	path := "sessions/" + url.PathEscape(session) + "/reviews/submit"
 	var res reviewRunResponse
-	if err := c.postReviewJSON(cmd.Context(), path, submitReviewRequest{RunID: runID, Verdict: verdict, Body: body, GithubReviewID: reviewID}, &res); err != nil {
+	if err := c.postReviewJSON(cmd.Context(), path, submitReviewRequest{RunID: runID, Verdict: verdict, Body: body, GithubReviewID: reviewID, RuleChecks: ruleChecks}, &res); err != nil {
 		return err
 	}
 	// A submit response always carries the recorded run's ID and verdict; a
@@ -307,8 +337,39 @@ func (c *commandContext) submitReview(cmd *cobra.Command, args []string, opts re
 	if strings.TrimSpace(res.Review.ID) == "" || strings.TrimSpace(res.Review.Verdict) == "" {
 		return fmt.Errorf("daemon returned empty review result for %s", session)
 	}
-	_, err := fmt.Fprintf(cmd.OutOrStdout(), "recorded %s review for %s\n", res.Review.Verdict, session)
+	suffix := ""
+	if res.Review.Verdict != verdict {
+		if failed := failedRuleCount(res.Review.RuleChecks); failed > 0 {
+			suffix = fmt.Sprintf(" (%d rule(s) failed; recorded as %s)", failed, res.Review.Verdict)
+		}
+	}
+	_, err = fmt.Fprintf(cmd.OutOrStdout(), "recorded %s review for %s%s\n", res.Review.Verdict, session, suffix)
 	return err
+}
+
+// parseRuleFlags turns repeated --rule <id>=<passed|failed> values into rule
+// checks. Rule ids never contain "=", so the first "=" splits id from status.
+func parseRuleFlags(values []string) ([]submitRuleCheck, error) {
+	var out []submitRuleCheck
+	for _, raw := range values {
+		id, status, ok := strings.Cut(strings.TrimSpace(raw), "=")
+		id, status = strings.TrimSpace(id), strings.TrimSpace(status)
+		if !ok || id == "" || (status != "passed" && status != "failed") {
+			return nil, usageError{fmt.Errorf("usage: --rule %q must be <rule-id>=<passed|failed>", raw)}
+		}
+		out = append(out, submitRuleCheck{RuleID: id, Status: status})
+	}
+	return out, nil
+}
+
+func failedRuleCount(checks []reviewRuleCheck) int {
+	n := 0
+	for _, c := range checks {
+		if c.Status == "failed" {
+			n++
+		}
+	}
+	return n
 }
 
 func (c *commandContext) submitReviewBatch(cmd *cobra.Command, session string, opts reviewSubmitOptions) error {

@@ -1,0 +1,55 @@
+import type { MessageKey } from "../i18n/messages";
+import type { WorkflowNode, WorkflowPlan, WorkflowReviewer } from "./workflow-graph";
+
+export type NodeTone = "working" | "needs-you" | "validating" | "in-review" | "ready" | "merged" | "failure" | "idle";
+/** The glyph in front of a status label, as in the board's pills. */
+export type StateGlyph = "dot" | "spinner" | "merge" | "queue" | "check" | "alert" | "wait" | "pr" | "sync";
+export type StateView = { tone: NodeTone; labelKey: MessageKey; spinning: boolean; glyph: StateGlyph };
+
+const view = (tone: NodeTone, labelKey: MessageKey, glyph: StateGlyph): StateView => ({
+	tone,
+	labelKey,
+	glyph,
+	spinning: glyph === "spinner",
+});
+
+export function workerStateView(state: WorkflowNode["state"]): StateView {
+	switch (state) {
+		case "waiting_deps": return view("idle", "workflow.state.waitingDeps", "queue");
+		case "queued": return view("idle", "workflow.state.queued", "queue");
+		case "working": return view("working", "workflow.state.working", "spinner");
+		case "waiting_ci": return view("validating", "workflow.state.waitingCi", "dot");
+		case "in_review": return view("in-review", "workflow.state.inReview", "dot");
+		case "fixing": return view("validating", "workflow.state.fixing", "spinner");
+		case "waiting_human": return view("needs-you", "workflow.state.waitingHuman", "alert");
+		case "ready_to_integrate": return view("ready", "workflow.state.readyToIntegrate", "check");
+		case "integrated": return view("merged", "workflow.state.integrated", "merge");
+		case "failed": return view("failure", "workflow.state.failed", "alert");
+		case "terminated": return view("idle", "workflow.state.terminated", "queue");
+	}
+}
+
+export function reviewerStateView(state: WorkflowReviewer["state"]): StateView {
+	switch (state) {
+		case "waiting_pr": return view("idle", "workflow.reviewer.waitingPr", "wait");
+		case "reviewing": return view("validating", "workflow.reviewer.reviewing", "spinner");
+		case "approved": return view("ready", "workflow.reviewer.approved", "check");
+		case "changes_requested": return view("failure", "workflow.reviewer.changesRequested", "alert");
+	}
+}
+
+export function planStatusView(status: WorkflowPlan["status"]): StateView {
+	switch (status) {
+		case "planning": return view("idle", "workflow.plan.planning", "dot");
+		case "running": return view("working", "workflow.plan.running", "dot");
+		case "syncing": return view("working", "workflow.plan.syncing", "spinner");
+		case "ready": return view("ready", "workflow.plan.ready", "check");
+		case "integrated": return view("merged", "workflow.plan.integrated", "merge");
+		case "abandoned": return view("idle", "workflow.plan.abandoned", "queue");
+	}
+}
+
+/** Tone classes live in workflow-map.css and read the board's tokens (`--sb-*`). */
+export function toneClass(tone: NodeTone): string {
+	return `wf-tone-${tone}`;
+}

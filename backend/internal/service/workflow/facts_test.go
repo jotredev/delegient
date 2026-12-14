@@ -1,0 +1,141 @@
+package workflow
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
+
+type srcFake struct {
+	sessions map[domain.SessionID]domain.Session
+	prs      map[domain.SessionID][]domain.PRFacts
+	checks   map[string][]domain.PullRequestCheck
+	review   map[domain.SessionID]domain.Review
+	runs     map[domain.SessionID][]domain.ReviewRun
+	records  []domain.SessionRecord
+}
+
+func (s *srcFake) GetSession(_ context.Context, id domain.SessionID) (domain.Session, bool, error) {
+	v, ok := s.sessions[id]
+	return v, ok, nil
+}
+func (s *srcFake) ListSessions(context.Context, domain.ProjectID) ([]domain.SessionRecord, error) {
+	return s.records, nil
+}
+func (s *srcFake) ListPRFactsForSession(_ context.Context, id domain.SessionID) ([]domain.PRFacts, error) {
+	return s.prs[id], nil
+}
+func (s *srcFake) ListChecks(_ context.Context, url string) ([]domain.PullRequestCheck, error) {
+	return s.checks[url], nil
+}
+func (s *srcFake) GetReviewBySession(_ context.Context, id domain.SessionID) (domain.Review, bool, error) {
+	v, ok := s.review[id]
+	return v, ok, nil
+}
+func (s *srcFake) ListReviewRunsBySession(_ context.Context, id domain.SessionID) ([]domain.ReviewRun, error) {
+	return s.runs[id], nil
+}
+
+func workerSession(id domain.SessionID, status domain.SessionStatus) domain.Session {
+	s := domain.Session{Status: status}
+	s.ID, s.Kind = id, domain.KindWorker
+	return s
+}
+
+func TestSnapshotDependenciesAndStaleChangesRequest(t *testing.T) {
+	plan := domain.WorkflowPlan{IssueBranch: "feat/19", Nodes: []domain.WorkflowNode{
+		{ID: "a", WorkerSessionID: "wa"},
+		{ID: "b", WorkerSessionID: "wb", DependsOn: []domain.WorkflowNodeID{"a"}},
+	}}
+	src := &srcFake{
+		sessions: map[domain.SessionID]domain.Session{"wa": workerSession("wa", domain.StatusMerged), "wb": workerSession("wb", domain.StatusReviewPending)},
+		prs: map[domain.SessionID][]domain.PRFacts{
+			"wa": {{URL: "pa", TargetBranch: "feat/19", Merged: true}},
+			"wb": {{URL: "pb", TargetBranch: "feat/19", HeadSHA: "new", CI: domain.CIPassing}},
+		},
+		checks: map[string][]domain.PullRequestCheck{"pb": {{Name: "ci"}}},
+		review: map[domain.SessionID]domain.Review{"wb": {ID: "rev"}},
+		runs: map[domain.SessionID][]domain.ReviewRun{"wb": {
+			{ID: "r2", ReviewID: "rev", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested, TargetSHA: "old"},
+			{ID: "other", ReviewID: "other-reviewer", Status: domain.ReviewRunRunning},
+		}},
+	}
+	snap, err := NewSnapshotReader(src).Snapshot(context.Background(), plan.Nodes[1], plan, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !snap.Facts.DepsIntegrated || !snap.Facts.ChecksRan {
+		t.Fatalf("facts = %+v", snap.Facts)
+	}
+	if snap.Facts.ChangesRequested {
+		t.Fatal("a changes request on an older commit is stale until the next review")
+	}
+	if snap.Facts.ReviewRunning || len(snap.Runs) != 1 {
+		t.Fatalf("only the node's reviewer runs count: running=%v runs=%d", snap.Facts.ReviewRunning, len(snap.Runs))
+	}
+	if got := snap.State(); got != domain.NodeInReview {
+		t.Fatalf("state = %s", got)
+	}
+	// Dependency not merged yet.
+	src.prs["wa"] = []domain.PRFacts{{URL: "pa", TargetBranch: "main", Merged: true}}
+	snap, _ = NewSnapshotReader(src).Snapshot(context.Background(), plan.Nodes[1], plan, false)
+	if snap.Facts.DepsIntegrated {
+		t.Fatal("a merge into another branch is not integration")
+	}
+}
+
+func TestSnapshotStoppedKeepsDerivedState(t *testing.T) {
+	released := workerSession("w1", domain.StatusExited)
+	released.Activity.State = domain.ActivityExited
+	released.Activity.LastActivityAt = t0
+	released.Metadata.RuntimeLaunchID = "L1"
+	released.Metadata.RuntimeReleasedLaunchID = "L1"
+	src := &srcFake{sessions: map[domain.SessionID]domain.Session{"w1": released}}
+	node := domain.WorkflowNode{ID: "a", WorkerSessionID: "w1"}
+	snap, err := NewSnapshotReader(src).Snapshot(context.Background(), node, domain.WorkflowPlan{IssueBranch: "feat/19"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !snap.Stopped || !snap.StoppedAt.Equal(t0) {
+		t.Fatalf("stopped = %v at %v", snap.Stopped, snap.StoppedAt)
+	}
+	if got := snap.State(); got != domain.NodeWorking {
+		t.Fatalf("a stopped agent must not read as failed, got %s", got)
+	}
+	// A crash (exited without a release) is a failure.
+	crashed := workerSession("w1", domain.StatusExited)
+	crashed.Activity.State = domain.ActivityExited
+	src.sessions["w1"] = crashed
+	snap, _ = NewSnapshotReader(src).Snapshot(context.Background(), node, domain.WorkflowPlan{IssueBranch: "feat/19"}, false)
+	if snap.Stopped || snap.State() != domain.NodeFailed {
+		t.Fatalf("crash: stopped=%v state=%s", snap.Stopped, snap.State())
+	}
+}
+
+func TestSnapshotDeletedWorkerRowIsTerminated(t *testing.T) {
+	src := &srcFake{sessions: map[domain.SessionID]domain.Session{}}
+	node := domain.WorkflowNode{ID: "a", WorkerSessionID: "gone"}
+	snap, err := NewSnapshotReader(src).Snapshot(context.Background(), node, domain.WorkflowPlan{}, false)
+	if err != nil || snap.State() != domain.NodeTerminated {
+		t.Fatalf("state = %s err=%v", snap.State(), err)
+	}
+}
+
+func TestFindWorkerByIssuePrefersNewestLiveWorker(t *testing.T) {
+	rec := func(id string, issue domain.IssueID, term bool, age time.Duration) domain.SessionRecord {
+		return domain.SessionRecord{ID: domain.SessionID(id), Kind: domain.KindWorker, IssueID: issue, IsTerminated: term, CreatedAt: t0.Add(age)}
+	}
+	src := &srcFake{records: []domain.SessionRecord{
+		rec("old", "#41", false, 0), rec("new", "https://github.com/o/r/issues/41", false, time.Hour),
+		rec("dead", "41", true, 2*time.Hour), rec("other", "#42", false, 3*time.Hour),
+	}}
+	id, ok, err := NewSnapshotReader(src).FindWorkerByIssue(context.Background(), "p1", 41)
+	if err != nil || !ok || id != "new" {
+		t.Fatalf("got %q %v %v", id, ok, err)
+	}
+	if _, ok, _ := NewSnapshotReader(src).FindWorkerByIssue(context.Background(), "p1", 99); ok {
+		t.Fatal("no worker for issue 99")
+	}
+}

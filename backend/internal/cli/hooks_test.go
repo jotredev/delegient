@@ -234,6 +234,8 @@ func assertActivityRequest(t *testing.T, got, want setActivityAPIRequest) {
 		t.Fatal("hook omitted the agent that sent it")
 	}
 	got.Harness = ""
+	// Recorded tool calls are pointers and have their own tests (hooks_tool_call_test.go).
+	got.ToolCall = nil
 	if got != want {
 		t.Fatalf("body = %+v, want %+v", got, want)
 	}

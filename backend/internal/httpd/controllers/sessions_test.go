@@ -48,6 +48,8 @@ import (
 )
 
 type fakeSessionService struct {
+	prRemoteFiles         sessionsvc.PRRemoteFiles
+	prRemoteFilesErr      error
 	artifactsRegistered   []string
 	artifactsWorkingDir   string
 	artifactsUnregistered []string
@@ -715,6 +717,18 @@ func (f *fakeSessionService) ListPRFiles(_ context.Context, id domain.SessionID,
 		return f.prFiles, nil
 	}
 	return sessionsvc.PRFiles{SessionID: id}, nil
+}
+
+func (f *fakeSessionService) ListPRRemoteFiles(_ context.Context, id domain.SessionID, _ int, _ string) (sessionsvc.PRRemoteFiles, error) {
+	if f.prRemoteFilesErr != nil {
+		return sessionsvc.PRRemoteFiles{}, f.prRemoteFilesErr
+	}
+	if _, ok := f.sessions[id]; !ok {
+		return sessionsvc.PRRemoteFiles{}, apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+	}
+	files := f.prRemoteFiles
+	files.SessionID = id
+	return files, nil
 }
 
 func (f *fakeSessionService) GetPRFile(_ context.Context, id domain.SessionID, _ int, _ string, path string, _ *string) (sessionsvc.WorkspaceFileDetail, error) {
@@ -4527,6 +4541,52 @@ func TestSessionsAPI_ListPRFiles(t *testing.T) {
 	if !got.CommitsTruncated {
 		t.Fatal("commitsTruncated = false, want the service's truncated commit list flagged")
 	}
+}
+
+func TestSessionsAPI_ListPRRemoteFiles(t *testing.T) {
+	svc := newFakeSessionService()
+	svc.prRemoteFiles = sessionsvc.PRRemoteFiles{
+		Files: []sessionsvc.PRRemoteFile{
+			{Path: "README.md", Status: sessionsvc.WorkspaceFileModified, Additions: 1, Deletions: 1, Patch: "diff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -1 +1 @@\n-a\n+b"},
+			{Path: "logo.png", Status: sessionsvc.WorkspaceFileModified, PatchOmitted: true},
+		},
+		Truncated: true,
+	}
+	srv := newSessionTestServer(t, svc)
+	body, status, _ := doRequest(t, srv, "GET", "/api/v1/sessions/ao-1/pr/42/remote-files", "")
+	if status != http.StatusOK {
+		t.Fatalf("GET PR remote files = %d, want 200; body=%s", status, body)
+	}
+	var got controllers.ListPRRemoteFilesResponse
+	if err := json.Unmarshal(body, &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.SessionID != "ao-1" || !got.Truncated || len(got.Files) != 2 {
+		t.Fatalf("response = %+v", got)
+	}
+	if got.Files[0].Path != "README.md" || got.Files[0].Patch == "" || got.Files[0].Additions != 1 {
+		t.Fatalf("first file = %+v", got.Files[0])
+	}
+	if !got.Files[1].PatchOmitted || got.Files[1].Patch != "" {
+		t.Fatalf("second file = %+v, want an omitted patch", got.Files[1])
+	}
+}
+
+func TestSessionsAPI_ListPRRemoteFilesErrors(t *testing.T) {
+	svc := newFakeSessionService()
+	srv := newSessionTestServer(t, svc)
+	_, status, _ := doRequest(t, srv, "GET", "/api/v1/sessions/ao-1/pr/nope/remote-files", "")
+	if status != http.StatusBadRequest {
+		t.Fatalf("invalid number = %d, want 400", status)
+	}
+	body, status, _ := doRequest(t, srv, "GET", "/api/v1/sessions/missing/pr/42/remote-files", "")
+	assertErrorCode(t, body, status, http.StatusNotFound, "SESSION_NOT_FOUND")
+	svc.prRemoteFilesErr = sessionsvc.ErrPRNotFound
+	body, status, _ = doRequest(t, srv, "GET", "/api/v1/sessions/ao-1/pr/42/remote-files", "")
+	assertErrorCode(t, body, status, http.StatusNotFound, "PR_NOT_FOUND")
+	svc.prRemoteFilesErr = sessionsvc.ErrSCMUnavailable
+	body, status, _ = doRequest(t, srv, "GET", "/api/v1/sessions/ao-1/pr/42/remote-files", "")
+	assertErrorCode(t, body, status, http.StatusServiceUnavailable, "SCM_UNAVAILABLE")
 }
 
 func TestSessionsAPI_GetPRFileAtCommit(t *testing.T) {

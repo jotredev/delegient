@@ -44,6 +44,20 @@ type fakePRService struct {
 	dequeueResult prsvc.DequeueResult
 	dequeueErr    error
 	dequeueCalls  []string
+	subMergeErr   error
+	subMergeReq   prsvc.SubPRMergeRequest
+	syncErr       error
+	syncReq       prsvc.SyncBranchRequest
+}
+
+func (f *fakePRService) MergeSubPR(_ context.Context, request prsvc.SubPRMergeRequest) (prsvc.MergeResult, error) {
+	f.subMergeReq = request
+	return prsvc.MergeResult{PRNumber: 42, Method: "merge", State: domain.PRStateMerged}, f.subMergeErr
+}
+
+func (f *fakePRService) SyncBranch(_ context.Context, request prsvc.SyncBranchRequest) error {
+	f.syncReq = request
+	return f.syncErr
 }
 
 func (f *fakePRService) Dequeue(_ context.Context, prID, prURL string) (prsvc.DequeueResult, error) {

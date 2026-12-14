@@ -340,6 +340,59 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersListAutomationsResponse":                   "ListAutomationsResponse",
 	"ControllersAutomationRunResponse":                     "AutomationRunResponse",
 	"ControllersListAutomationRunsResponse":                "ListAutomationRunsResponse",
+	// httpd/controllers and service/workflow: workflow plan API
+	"ControllersSessionToolCallFacts":         "SessionToolCallFacts",
+	"ControllersListSessionToolCallsQuery":    "ListSessionToolCallsQuery",
+	"ControllersToolCallResponse":             "ToolCallResponse",
+	"ControllersListSessionToolCallsResponse": "ListSessionToolCallsResponse",
+	"ControllersSessionServerResponse":        "SessionServerResponse",
+	"ControllersListSessionServersResponse":   "ListSessionServersResponse",
+	"ControllersDeliveredPromptResponse":      "DeliveredPromptResponse",
+	"ControllersListSessionEventsQuery":       "ListSessionEventsQuery",
+	"ControllersSessionEventResponse":         "SessionEventResponse",
+	"ControllersCurrentFileResponse":          "CurrentFileResponse",
+	"ControllersListSessionEventsResponse":    "ListSessionEventsResponse",
+	"ControllersListDeliveredPromptsResponse": "ListDeliveredPromptsResponse",
+	"ControllersMCPServerUsageResponse":       "MCPServerUsageResponse",
+	"ControllersMCPTokensResponse":            "MCPTokensResponse",
+	"ControllersSessionMCPUsageResponse":      "SessionMCPUsageResponse",
+	"ControllersToolSourceCapability":         "ToolSourceCapability",
+	"ControllersToolFieldCapability":          "ToolFieldCapability",
+	"ControllersAgentToolCapabilities":        "AgentToolCapabilities",
+	"ControllersListToolCapabilitiesResponse": "ListToolCapabilitiesResponse",
+	"ControllersWorkflowPlanIDParam":          "WorkflowPlanIDParam",
+	"ControllersListWorkflowPlansQuery":       "ListWorkflowPlansQuery",
+	"ControllersWorkflowPlanResponse":         "WorkflowPlanResponse",
+	"ControllersListWorkflowPlansResponse":    "ListWorkflowPlansResponse",
+	"ControllersPutWorkflowIssue":             "PutWorkflowIssue",
+	"ControllersPutWorkflowSubIssue":          "PutWorkflowSubIssue",
+	"ControllersPutWorkflowNode":              "PutWorkflowNode",
+	"ControllersPutWorkflowBrief":             "PutWorkflowBrief",
+	"ControllersPutWorkflowCriterion":         "PutWorkflowCriterion",
+	"WorkflowBriefView":                       "WorkflowBrief",
+	"WorkflowIssueSyncView":                   "WorkflowIssueSync",
+	"WorkflowCheckView":                       "WorkflowCheck",
+	"WorkflowChangesView":                     "WorkflowChanges",
+	"WorkflowNodeGitView":                     "WorkflowNodeGit",
+	"WorkflowCriterionView":                   "WorkflowCriterion",
+	"ControllersPutWorkflowPlanRequest":       "PutWorkflowPlanRequest",
+	"WorkflowPlanView":                        "WorkflowPlan",
+	"WorkflowIssueView":                       "WorkflowIssue",
+	"WorkflowFinalPRView":                     "WorkflowFinalPR",
+	"WorkflowSubIssueView":                    "WorkflowSubIssue",
+	"WorkflowDependencyView":                  "WorkflowDependency",
+	"WorkflowIntegrableView":                  "WorkflowIntegrable",
+	"WorkflowNodePRView":                      "WorkflowNodePR",
+	"WorkflowRuleCheckView":                   "WorkflowRuleCheckResponse",
+	"WorkflowRoundView":                       "WorkflowRoundResponse",
+	"WorkflowReviewerView":                    "WorkflowReviewerResponse",
+	"WorkflowTimingView":                      "WorkflowTiming",
+	"WorkflowUsageView":                       "WorkflowUsageResponse",
+	"WorkflowNodeView":                        "WorkflowNodeResponse",
+	"WorkflowTotalsView":                      "WorkflowTotals",
+	"WorkflowSegmentView":                     "WorkflowSegment",
+	"WorkflowNodeTimeView":                    "WorkflowNodeTime",
+	"WorkflowTimeView":                        "WorkflowTimeResponse",
 	// httpd/envelope
 	"EnvelopeAPIError": "APIError",
 	// observe/ownership
@@ -485,6 +538,8 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersWorkspaceBranchesResponse":                "WorkspaceBranchesResponse",
 	"ControllersWorkspaceBranchResponse":                  "WorkspaceBranchResponse",
 	"ControllersListPRFilesResponse":                      "ListPRFilesResponse",
+	"ControllersListPRRemoteFilesResponse":                "ListPRRemoteFilesResponse",
+	"ControllersPRRemoteFile":                             "PRRemoteFile",
 	"ControllersWorkspaceFileSummary":                     "WorkspaceFileSummary",
 	"ControllersWorkspaceFileSections":                    "WorkspaceFileSections",
 	"ControllersWorkspaceCommitSummary":                   "WorkspaceCommitSummary",
@@ -712,6 +767,8 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersMergePRStackRequest":        "MergePRStackRequest",
 	"ControllersMergePRStackResponse":       "MergePRStackResponse",
 	"ControllersMergePRResponse":            "MergePRResponse",
+	"ControllersPRPinRequest":               "PRPinRequest",
+	"ControllersSyncPRResponse":             "SyncPRResponse",
 	"ControllersDequeuePRRequest":           "DequeuePRRequest",
 	"ControllersDequeuePRResponse":          "DequeuePRResponse",
 	"ControllersResolveCommentsRequest":     "ResolveCommentsRequest",
@@ -731,8 +788,10 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersRestoreReviewResponse": "RestoreReviewResponse",
 	"ControllersSubmitReviewItem":      "SubmitReviewItem",
 	"ControllersSubmitReviewInput":     "SubmitReviewInput",
+	"ControllersSubmitRuleCheck":       "SubmitRuleCheck",
 	// domain review entities
 	"DomainReviewRun":                  "ReviewRun",
+	"DomainReviewRuleCheck":            "ReviewRuleCheck",
 	"ReviewPRReviewState":              "PRReviewState",
 	"SessionimportCandidate":           "SessionImportCandidate",
 	"SessionimportPreview":             "SessionImportPreview",
@@ -922,6 +981,7 @@ func operations() []operation {
 	ops = append(ops, projectOperations()...)
 	ops = append(ops, sessionOperations()...)
 	ops = append(ops, automationOperations()...)
+	ops = append(ops, workflowOperations()...)
 	ops = append(ops, prOperations()...)
 	ops = append(ops, reviewOperations()...)
 	ops = append(ops, notificationOperations()...)
@@ -4236,6 +4296,19 @@ func sessionOperations() []operation {
 			},
 		},
 		{
+			method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/pr/{prNumber}/remote-files", id: "listSessionPRRemoteFiles", tag: "sessions",
+			summary:    "List an associated pull request's changed files and patches as the code host reports them, with no workspace needed",
+			pathParams: []any{controllers.SessionIDParam{}, controllers.PRNumberParam{}, controllers.PRFilesQuery{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ListPRRemoteFilesResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+				{http.StatusServiceUnavailable, envelope.APIError{}},
+			},
+		},
+		{
 			method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/pr/{prNumber}/file", id: "getSessionPRFile", tag: "sessions",
 			summary:    "Read one file from an associated pull request base-to-head diff",
 			pathParams: []any{controllers.SessionIDParam{}, controllers.PRNumberParam{}, controllers.PRFileQuery{}},
@@ -4906,6 +4979,36 @@ func prOperations() []operation {
 			},
 		},
 		{
+			method: http.MethodPost, path: "/api/v1/prs/{id}/merge-sub", id: "mergeSubPR", tag: "prs",
+			summary:    "Merge an orchestrator's sub-PR into its issue branch with a merge commit, only when CI passed, the reviewer approved and there are no conflicts",
+			pathParams: []any{controllers.PRIDParam{}},
+			reqBody:    controllers.PRPinRequest{},
+			resps: []respUnit{
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusOK, controllers.MergePRResponse{}},
+				{http.StatusForbidden, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusConflict, envelope.APIError{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPost, path: "/api/v1/prs/{id}/sync", id: "syncPRBranch", tag: "prs",
+			summary:    "Merge the default branch into a final pull request's issue branch (never rebase)",
+			pathParams: []any{controllers.PRIDParam{}},
+			reqBody:    controllers.PRPinRequest{},
+			resps: []respUnit{
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusOK, controllers.SyncPRResponse{}},
+				{http.StatusForbidden, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusConflict, envelope.APIError{}},
+				{http.StatusUnprocessableEntity, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
 			method: http.MethodPost, path: "/api/v1/prs/{id}/dequeue", id: "dequeuePR", tag: "prs",
 			summary:    "Remove a pull request from its base branch's merge queue",
 			pathParams: []any{controllers.PRIDParam{}},
@@ -5063,5 +5166,30 @@ func awakeOperations() []operation {
 		common(http.MethodPost, "/api/v1/awake/recover", "recoverAwake", nil, nil),
 		common(http.MethodDelete, "/api/v1/awake/history", "clearAwakeHistory", nil, nil),
 		common(http.MethodPost, "/api/v1/awake/downloads", "awakeDownloads", controllers.AwakeDownloadsRequest{}, nil),
+	}
+}
+
+func workflowOperations() []operation {
+	session := []any{controllers.SessionIDParam{}}
+	plan := []any{controllers.WorkflowPlanIDParam{}}
+	errs := []respUnit{
+		{http.StatusBadRequest, envelope.APIError{}},
+		{http.StatusNotFound, envelope.APIError{}},
+		{http.StatusInternalServerError, envelope.APIError{}},
+		{http.StatusNotImplemented, envelope.APIError{}},
+	}
+	putErrs := append([]respUnit{{http.StatusConflict, envelope.APIError{}}}, errs...)
+	return []operation{
+		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/workflow-plan", id: "getSessionWorkflowPlan", tag: "workflow", summary: "Get the workflow plan an orchestrator session owns, or the plan a worker session belongs to", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowPlanResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/workflow-plans", id: "listWorkflowPlans", tag: "workflow", summary: "List a project's workflow plans", pathParams: []any{controllers.ListWorkflowPlansQuery{}}, resps: append([]respUnit{{http.StatusOK, controllers.ListWorkflowPlansResponse{}}}, errs...)},
+		{method: http.MethodPut, path: "/api/v1/workflow-plans", id: "putWorkflowPlan", tag: "workflow", summary: "Create or replace an orchestrator's workflow plan", reqBody: controllers.PutWorkflowPlanRequest{}, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowPlanResponse{}}}, putErrs...)},
+		{method: http.MethodGet, path: "/api/v1/workflow-plans/{planId}", id: "getWorkflowPlan", tag: "workflow", summary: "Get one workflow plan", pathParams: plan, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowPlanResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/tool-calls", id: "listSessionToolCalls", tag: "workflow", summary: "List the commands, skills and MCP calls an agent made in a session", pathParams: []any{controllers.SessionIDParam{}, controllers.ListSessionToolCallsQuery{}}, resps: append([]respUnit{{http.StatusOK, controllers.ListSessionToolCallsResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/servers", id: "listSessionServers", tag: "workflow", summary: "List the servers the daemon started for a session", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.ListSessionServersResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/delivered-prompts", id: "listSessionDeliveredPrompts", tag: "workflow", summary: "List the prompts delivered to a session's agent, with who caused each", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.ListDeliveredPromptsResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/events", id: "listSessionEvents", tag: "workflow", summary: "List a session's merged timeline: tool calls, file reads and edits, delivered prompts, review rounds and PR changes", pathParams: []any{controllers.SessionIDParam{}, controllers.ListSessionEventsQuery{}}, resps: append([]respUnit{{http.StatusOK, controllers.ListSessionEventsResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/sessions/{sessionId}/mcp-usage", id: "getSessionMCPUsage", tag: "workflow", summary: "Get the approximate tokens and cost each MCP server added to a session", pathParams: session, resps: append([]respUnit{{http.StatusOK, controllers.SessionMCPUsageResponse{}}}, errs...)},
+		{method: http.MethodGet, path: "/api/v1/agents/tool-capabilities", id: "listAgentToolCapabilities", tag: "agents", summary: "List which tool-call fields each agent reports, from which source, and why a field is missing", resps: []respUnit{{http.StatusOK, controllers.ListToolCapabilitiesResponse{}}}},
+		{method: http.MethodGet, path: "/api/v1/workflow-plans/{planId}/time", id: "getWorkflowPlanTime", tag: "workflow", summary: "Get the time segments and counted time of a workflow plan", pathParams: plan, resps: append([]respUnit{{http.StatusOK, controllers.WorkflowTimeResponse{}}}, errs...)},
 	}
 }

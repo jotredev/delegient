@@ -244,3 +244,25 @@ func truncateIssueBody(body string, limit int) string {
 	}
 	return string(runes[:limit]) + fmt.Sprintf("\n\n[Issue body truncated to %d characters.]", limit)
 }
+
+// IssueBody reads the body of a GitHub issue of a project from the tracker, the
+// way a spawn reads the issue it is given. It reports ok=false when no tracker
+// is wired, the project is not on GitHub, or the tracker fails.
+func (s *Service) IssueBody(ctx context.Context, projectID domain.ProjectID, number int) (string, bool) {
+	if s.tracker == nil || s.store == nil || number <= 0 {
+		return "", false
+	}
+	project, ok, err := s.store.GetProject(ctx, string(projectID))
+	if err != nil || !ok {
+		return "", false
+	}
+	id, ok := s.trackerIDForIssue(ports.SpawnConfig{IssueID: domain.IssueID(strconv.Itoa(number)), TrackerProvider: domain.TrackerProviderGitHub}, project)
+	if !ok || id.Provider != domain.TrackerProviderGitHub {
+		return "", false
+	}
+	issue, err := s.tracker.Get(ctx, id)
+	if err != nil {
+		return "", false
+	}
+	return issue.Body, true
+}

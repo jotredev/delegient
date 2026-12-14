@@ -2456,6 +2456,7 @@ function cloudReviewRun(run: CloudCpAOReviewRun, harness: string): ReviewRunFact
 		id: run.id,
 		prUrl: run.pullRequestUrl,
 		reviewId: run.reviewId,
+		ruleChecks: [],
 		sessionId: run.sessionId,
 		status: cloudReviewRunStatus(run.status),
 		targetSha: run.targetSha,

@@ -15,6 +15,7 @@ import { sessionReviewsQueryKey } from "./session-reviews";
 import { sessionUsageQueryRoot } from "../hooks/useSessionUsageSummaries";
 import { backgroundTasksQueryRoot } from "../hooks/useBackgroundTasks";
 import { editorHandoffQueryKey, editorHandoffQueryRoot } from "../hooks/useEditorHandoff";
+import { workflowPlanQueryRoot } from "./workflow-plan";
 import { shellTerminalsQueryKey, shellTerminalsQueryKeyForHost } from "../hooks/useShellTerminals";
 import { baseUrlForHost, connectedHosts, subscribeConnectedHosts } from "./host-clients";
 import { probeRemoteSse } from "./remote-sse-probe";
@@ -80,6 +81,9 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 			const pendingInterfaceTransitionSessions = new Set<string>();
 			const pendingEditorHandoffSessions = new Set<string>();
 			const pendingModelCatalogScopes = new Map<string, { agentId: string; projectId: string }>();
+			// A workflow plan changed (daemon CDC kind "workflow_plan"); one refetch of
+			// the plan and time queries covers a whole burst.
+			let workflowPlanInvalidationPending = false;
 			let workspaceInvalidationPending = false;
 			let backgroundMembershipInvalidationPending = false;
 			let allConversationsInvalidationPending = false;
@@ -389,6 +393,10 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					invalidate(["agent-models", scope.agentId]);
 				}
 				pendingModelCatalogScopes.clear();
+				if (workflowPlanInvalidationPending) {
+					invalidate(workflowPlanQueryRoot);
+					workflowPlanInvalidationPending = false;
+				}
 			};
 			// A busy stream must not postpone visible updates until traffic
 			// stops, and the first event after a quiet period must not wait out
@@ -432,6 +440,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				if (disposed) return;
 				let conversationOnly = false;
 				let modelCatalogOnly = false;
+				let workflowPlanOnly = false;
 				let idOnlySessionUpdate = false;
 				if (event === undefined || event.type === "session_created" || event.type === "session_deleted") backgroundMembershipInvalidationPending = true;
 				if (event === undefined) {
@@ -469,6 +478,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 										kind?: unknown;
 										agentId?: unknown;
 										projectId?: unknown;
+										planId?: unknown;
 								  })
 								: undefined;
 						// A shell's program title changed; only the shell list shows it.
@@ -486,6 +496,12 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 							decoded.sessionId
 						) {
 							pendingReviewSessions.add(decoded.sessionId);
+						}
+						// Plan changes name the orchestrator session, but they do not touch its
+						// conversation or the workspace list: refetch only the plan queries.
+						if (payload?.kind === "workflow_plan" && typeof payload.planId === "string") {
+							workflowPlanInvalidationPending = true;
+							workflowPlanOnly = true;
 						}
 						if (payload?.kind === "model_catalog" && typeof payload.agentId === "string" && typeof payload.projectId === "string") {
 							pendingModelCatalogScopes.set(`${payload.agentId}\0${payload.projectId}`, {
@@ -521,6 +537,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						}
 						if (
 							decoded.type === "session_updated" &&
+							!workflowPlanOnly &&
 							typeof decoded.sessionId === "string" &&
 							decoded.sessionId &&
 							typeof payload?.conversationId !== "string" &&
@@ -553,7 +570,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					}
 				}
 				if (idOnlySessionUpdate) queueIdOnlyWorkspaceRefresh();
-				else if (!conversationOnly && !modelCatalogOnly) workspaceInvalidationPending = true;
+				else if (!conversationOnly && !modelCatalogOnly && !workflowPlanOnly) workspaceInvalidationPending = true;
 				scheduleFlush();
 			};
 
@@ -710,6 +727,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				pendingReviewSessions.clear();
 				pendingInterfaceTransitionSessions.clear();
 				pendingModelCatalogScopes.clear();
+				workflowPlanInvalidationPending = false;
 				refreshes.clear();
 				if (retryTimer) clearTimeout(retryTimer);
 				clearInterval(stallWatch);

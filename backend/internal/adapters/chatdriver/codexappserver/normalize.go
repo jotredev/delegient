@@ -12,6 +12,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/commanddetail"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	"github.com/aoagents/agent-orchestrator/backend/internal/toolevents"
 )
 
 // Translation from Codex app-server notifications into AO's provider-neutral
@@ -1268,6 +1269,11 @@ func activityDetail(it threadItem) []byte {
 	}
 	if len(it.Result) > 0 && !isJSONNull(it.Result) {
 		detail["result"] = commanddetail.TruncatedJSON(it.Result)
+		if n := toolevents.TextResponseBytes(it.Result); n != nil {
+			// The size of the result's text, whatever the cap above kept: the
+			// tool-call log and the MCP usage estimate read this number.
+			detail["resultBytes"] = *n
+		}
 	}
 	if it.Error != nil && it.Error.Message != "" {
 		detail["error"] = it.Error.Message

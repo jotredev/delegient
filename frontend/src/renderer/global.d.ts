@@ -14,6 +14,8 @@ declare global {
 		readonly VITE_DELEGIENT_GIT_DIRTY?: string;
 		/** "on", "off" or "" (unset); see src/shared/teams-flag.ts. */
 		readonly VITE_DELEGIENT_TEAMS?: string;
+		/** DEV only: the workflow demo scenario to start on ("created", "midflight", "done" or "long"). */
+		readonly VITE_WORKFLOW_DEMO?: string;
 	}
 }
 

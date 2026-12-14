@@ -492,3 +492,20 @@ func TestContextPositionReadsLastNotTotal(t *testing.T) {
 		t.Error("a non-usage notification was read as a context position")
 	}
 }
+
+// An MCP call's detail carries the size of its result's text, whatever the
+// payload cap kept, so the tool-call log can report it without the result.
+func TestNormalizeMCPToolCallRecordsResultSize(t *testing.T) {
+	ev := normalizeOne(t, "item/completed", `{"turnId":"t","item":{"id":"i","type":"mcpToolCall","server":"probe","tool":"slow_echo","status":"completed","arguments":{"text":"x"},"result":{"content":[{"type":"text","text":"hello"},{"type":"text","text":"abc"}]}}}`)
+	var detail struct {
+		Server      string `json:"server"`
+		ToolName    string `json:"toolName"`
+		ResultBytes int64  `json:"resultBytes"`
+	}
+	if err := json.Unmarshal(ev.Detail, &detail); err != nil {
+		t.Fatal(err)
+	}
+	if detail.Server != "probe" || detail.ToolName != "slow_echo" || detail.ResultBytes != 8 {
+		t.Fatalf("detail = %s", ev.Detail)
+	}
+}

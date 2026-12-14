@@ -513,6 +513,86 @@ func (q *Queries) GetPRLastNudgeSignature(ctx context.Context, url string) (stri
 	return last_nudge_signature, err
 }
 
+const listOpenPRsTargetingBranch = `-- name: ListOpenPRsTargetingBranch :many
+SELECT url, session_id, number, pr_state, review_decision, ci_state, mergeability, updated_at, provider, host, repo, source_branch, target_branch, head_sha, title, additions, deletions, changed_files, author, base_sha, merge_commit_sha, is_draft, is_merged, is_closed, provider_state, provider_mergeable, provider_merge_state_status, html_url, created_at_provider, updated_at_provider, merged_at_provider, closed_at_provider, metadata_hash, ci_hash, review_hash, observed_at, ci_observed_at, review_observed_at, last_nudge_signature, state_changed_at, auto_inject_ci, provider_id, author_avatar_url, review_partial, head_from_fork, head_is_default_branch, merge_queue_required, merge_queue_entry FROM pr
+WHERE target_branch = ? AND pr_state NOT IN ('merged', 'closed')
+ORDER BY number
+`
+
+// Open PRs (draft or not) whose base is the given branch; sub-PRs of an issue
+// branch are the PRs that target it.
+func (q *Queries) ListOpenPRsTargetingBranch(ctx context.Context, targetBranch string) ([]PR, error) {
+	rows, err := q.db.QueryContext(ctx, listOpenPRsTargetingBranch, targetBranch)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []PR{}
+	for rows.Next() {
+		var i PR
+		if err := rows.Scan(
+			&i.URL,
+			&i.SessionID,
+			&i.Number,
+			&i.PRState,
+			&i.ReviewDecision,
+			&i.CIState,
+			&i.Mergeability,
+			&i.UpdatedAt,
+			&i.Provider,
+			&i.Host,
+			&i.Repo,
+			&i.SourceBranch,
+			&i.TargetBranch,
+			&i.HeadSha,
+			&i.Title,
+			&i.Additions,
+			&i.Deletions,
+			&i.ChangedFiles,
+			&i.Author,
+			&i.BaseSha,
+			&i.MergeCommitSha,
+			&i.IsDraft,
+			&i.IsMerged,
+			&i.IsClosed,
+			&i.ProviderState,
+			&i.ProviderMergeable,
+			&i.ProviderMergeStateStatus,
+			&i.HtmlURL,
+			&i.CreatedAtProvider,
+			&i.UpdatedAtProvider,
+			&i.MergedAtProvider,
+			&i.ClosedAtProvider,
+			&i.MetadataHash,
+			&i.CIHash,
+			&i.ReviewHash,
+			&i.ObservedAt,
+			&i.CIObservedAt,
+			&i.ReviewObservedAt,
+			&i.LastNudgeSignature,
+			&i.StateChangedAt,
+			&i.AutoInjectCI,
+			&i.ProviderID,
+			&i.AuthorAvatarURL,
+			&i.ReviewPartial,
+			&i.HeadFromFork,
+			&i.HeadIsDefaultBranch,
+			&i.MergeQueueRequired,
+			&i.MergeQueueEntry,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPRFactsBySession = `-- name: ListPRFactsBySession :many
 WITH current_pr AS (
     SELECT url, head_sha

@@ -69,6 +69,21 @@ type SCMMerger interface {
 	MergePullRequest(ctx context.Context, request SCMMergeRequest) (SCMMergeResult, error)
 }
 
+// SCMBranchUpdateRequest asks the provider to bring a PR's head branch up to
+// date with its base. ExpectedHeadSHA is the compare-and-swap guard.
+type SCMBranchUpdateRequest struct {
+	PR              SCMPRRef
+	ExpectedHeadSHA string
+}
+
+// SCMBranchUpdater merges a PR's base branch into its head branch.
+type SCMBranchUpdater interface {
+	// UpdatePullRequestBranch merges the PR's base branch into its head branch.
+	// It never rebases. A conflict returns ErrSCMNotMergeable; a head that moved
+	// returns ErrSCMHeadChanged.
+	UpdatePullRequestBranch(ctx context.Context, request SCMBranchUpdateRequest) error
+}
+
 // SCMEnqueueRequest adds PR to its base branch's merge queue. ExpectedHeadSHA
 // is the same compare-and-swap guard SCMMergeRequest carries. NodeID is the
 // provider's opaque PR id when AO already knows it.

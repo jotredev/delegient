@@ -17,6 +17,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/chatdriver/persistenthost"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	"github.com/aoagents/agent-orchestrator/backend/internal/toolevents"
 )
 
 // AO deliberately advertises neither client-side filesystem nor terminal
@@ -996,8 +997,10 @@ func (c *conversation) mergeToolUpdate(update *acpsdk.SessionToolCallUpdate) *to
 
 func (c *conversation) toolEvent(turnID string, tool *toolState, completed bool) ports.ChatEvent {
 	output := toolOutputText(withoutImageData(tool.rawOutput))
+	outputBytes := rawOutputBytes(tool.rawOutput)
 	if tool.terminalOutput != "" {
 		output = tool.terminalOutput
+		outputBytes = int64(len(output))
 	}
 	activityKind := activityKindFromTool(tool.kind)
 	// The detail is rewritten on every tool update and carried by every snapshot,
@@ -1067,6 +1070,12 @@ func (c *conversation) toolEvent(turnID string, tool *toolState, completed bool)
 	}
 	if claude := nestedMap(tool.meta, "claudeCode"); claude != nil {
 		copyDetail(detailMap, claude, "toolName", "providerToolName")
+		if name, _ := detailMap["providerToolName"].(string); strings.HasPrefix(name, "mcp__") && outputBytes > 0 {
+			// The size of an MCP call's response text, before the cap above. Only the
+			// number: the tool-call log and the MCP usage estimate read it. Other tools
+			// keep the detail exactly as it was.
+			detailMap["outputBytes"] = outputBytes
+		}
 		if parentID, ok := claude["parentToolUseId"].(string); ok && parentID != "" {
 			detailMap["parentProviderItemId"] = c.providerItemID(parentID)
 		}
@@ -1274,6 +1283,24 @@ func withoutImageData(value any) any {
 		return out
 	}
 	return value
+}
+
+// rawOutputBytes is the size of the text a tool returned: the text blocks of
+// rawOutput, or its string, or its JSON when it has another shape. Zero when the
+// tool returned nothing. Images are not counted: their bytes are not what the
+// model reads.
+func rawOutputBytes(raw any) int64 {
+	if raw == nil {
+		return 0
+	}
+	encoded, err := json.Marshal(withoutImageData(raw))
+	if err != nil {
+		return 0
+	}
+	if n := toolevents.TextResponseBytes(encoded); n != nil {
+		return *n
+	}
+	return 0
 }
 
 // toolOutputText translates ACP's provider-defined rawOutput into AO's neutral
@@ -1555,6 +1582,12 @@ func number(value any) (float64, bool) {
 	}
 }
 
+// activityKindFromTool picks the timeline row a tool call renders as. It is a
+// rendering choice, not a classification: every tool that is not a command, an
+// edit or reasoning shares the mcp_tool row, which renders the tool's content, so
+// a read, a search and a fetch land there too. The row's detail keeps the ACP
+// toolKind, and the tool-call log (toolevents.Chat) classifies from that, never
+// from this kind: an mcp_tool row is not an MCP call.
 func activityKindFromTool(kind acpsdk.ToolKind) domain.ActivityKind {
 	switch kind {
 	case acpsdk.ToolKindExecute:

@@ -238,7 +238,13 @@ func (s *Store) InsertReviewRun(ctx context.Context, r domain.ReviewRun) error {
 	if r.TriggerSource == "" {
 		r.TriggerSource = domain.ReviewTriggerManual
 	}
-	err := s.qw.InsertReviewRun(ctx, gen.InsertReviewRunParams{
+	tx, err := s.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.txQueries(tx)
+	err = q.InsertReviewRun(ctx, gen.InsertReviewRunParams{
 		ID:                 r.ID,
 		ReviewID:           r.ReviewID,
 		SessionID:          r.SessionID,
@@ -259,7 +265,23 @@ func (s *Store) InsertReviewRun(ctx context.Context, r domain.ReviewRun) error {
 	if isSQLiteUnique(err) {
 		return fmt.Errorf("insert review run for session %s pr %s sha %s: %w", r.SessionID, r.PRURL, r.TargetSHA, domain.ErrDuplicateReviewRun)
 	}
-	return err
+	if err != nil {
+		return err
+	}
+	for i, c := range r.RuleChecks {
+		if err := q.InsertReviewRuleCheck(ctx, gen.InsertReviewRuleCheckParams{
+			RunID:      r.ID,
+			Position:   int64(i),
+			RuleID:     c.ID,
+			Kind:       string(c.Kind),
+			Source:     c.Source,
+			SourceLine: int64(c.SourceLine),
+			Text:       c.Text,
+		}); err != nil {
+			return fmt.Errorf("insert review rule check %s for run %s: %w", c.ID, r.ID, err)
+		}
+	}
+	return tx.Commit()
 }
 
 // TransitionReviewRun moves one run to `to` only while it is still in one of
@@ -451,7 +473,7 @@ func (s *Store) GetReviewRun(ctx context.Context, id string) (domain.ReviewRun, 
 	if err != nil {
 		return domain.ReviewRun{}, false, fmt.Errorf("get review run %s: %w", id, err)
 	}
-	return reviewRunFromRow(row), true, nil
+	return s.withRuleChecks(ctx, reviewRunFromRow(row))
 }
 
 // GetReviewRunBySessionPRAndSHA returns the most recent review pass for a
@@ -466,7 +488,7 @@ func (s *Store) GetReviewRunBySessionPRAndSHA(ctx context.Context, id domain.Ses
 	if err != nil {
 		return domain.ReviewRun{}, false, fmt.Errorf("get review run for session %s pr %s sha %s: %w", id, prURL, targetSHA, err)
 	}
-	return reviewRunFromRow(row), true, nil
+	return s.withRuleChecks(ctx, reviewRunFromRow(row))
 }
 
 // GetReviewRunBySessionPRSHAAndHarness returns the most recent review pass for
@@ -479,7 +501,7 @@ func (s *Store) GetReviewRunBySessionPRSHAAndHarness(ctx context.Context, id dom
 	if err != nil {
 		return domain.ReviewRun{}, false, fmt.Errorf("get review run for session %s pr %s sha %s harness %s: %w", id, prURL, targetSHA, harness, err)
 	}
-	return reviewRunFromRow(row), true, nil
+	return s.withRuleChecks(ctx, reviewRunFromRow(row))
 }
 
 // ListReviewRunsBySession returns all review passes for a worker session, newest first.
@@ -492,7 +514,7 @@ func (s *Store) ListReviewRunsBySession(ctx context.Context, id domain.SessionID
 	for _, row := range rows {
 		out = append(out, reviewRunFromRow(row))
 	}
-	return out, nil
+	return s.attachRuleChecks(ctx, out)
 }
 
 // ListActiveReviewRunsBySession returns a worker's queued, launching, running
@@ -506,7 +528,7 @@ func (s *Store) ListActiveReviewRunsBySession(ctx context.Context, id domain.Ses
 	for _, row := range rows {
 		out = append(out, reviewRunFromRow(row))
 	}
-	return out, nil
+	return s.attachRuleChecks(ctx, out)
 }
 
 // ListActiveReviewRuns returns every active review pass across the daemon,
@@ -520,7 +542,7 @@ func (s *Store) ListActiveReviewRuns(ctx context.Context) ([]domain.ReviewRun, e
 	for _, row := range rows {
 		out = append(out, reviewRunFromRow(row))
 	}
-	return out, nil
+	return s.attachRuleChecks(ctx, out)
 }
 
 // ListReviewRunsByBatch returns all passes in one trigger-created batch, oldest first.
@@ -533,7 +555,7 @@ func (s *Store) ListReviewRunsByBatch(ctx context.Context, id domain.SessionID, 
 	for _, row := range rows {
 		out = append(out, reviewRunFromRow(row))
 	}
-	return out, nil
+	return s.attachRuleChecks(ctx, out)
 }
 
 // ListPendingReviewRunNotices returns a worker's final review passes that
@@ -547,7 +569,7 @@ func (s *Store) ListPendingReviewRunNotices(ctx context.Context, id domain.Sessi
 	for _, row := range rows {
 		out = append(out, reviewRunFromRow(row))
 	}
-	return out, nil
+	return s.attachRuleChecks(ctx, out)
 }
 
 // ListSessionsWithPendingReviewRunNotices returns every worker that is still
@@ -811,4 +833,93 @@ func (s *Store) ArchiveReviewsBySession(ctx context.Context, workerID domain.Ses
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	return s.qw.ArchiveReviewsBySession(ctx, gen.ArchiveReviewsBySessionParams{SessionID: workerID, UpdatedAt: now})
+}
+
+// withRuleChecks loads the rule checks of one run read by a single-row getter.
+func (s *Store) withRuleChecks(ctx context.Context, run domain.ReviewRun) (domain.ReviewRun, bool, error) {
+	rows, err := s.qr.ListReviewRuleChecksByRun(ctx, run.ID)
+	if err != nil {
+		return domain.ReviewRun{}, false, fmt.Errorf("list rule checks for review run %s: %w", run.ID, err)
+	}
+	run.RuleChecks = make([]domain.ReviewRuleCheck, 0, len(rows))
+	for _, row := range rows {
+		run.RuleChecks = append(run.RuleChecks, ruleCheckFromRow(row.RuleID, row.Kind, row.Source, row.SourceLine, row.Text, row.Status))
+	}
+	return run, true, nil
+}
+
+// attachRuleChecks fills RuleChecks on every run with one query per distinct
+// session. Runs with no rule rows (created before rule checks existed) get an
+// empty, non-nil slice.
+func (s *Store) attachRuleChecks(ctx context.Context, runs []domain.ReviewRun) ([]domain.ReviewRun, error) {
+	byRun := map[string][]domain.ReviewRuleCheck{}
+	loaded := map[domain.SessionID]bool{}
+	for _, run := range runs {
+		if loaded[run.SessionID] {
+			continue
+		}
+		loaded[run.SessionID] = true
+		rows, err := s.qr.ListReviewRuleChecksBySession(ctx, run.SessionID)
+		if err != nil {
+			return nil, fmt.Errorf("list rule checks for session %s: %w", run.SessionID, err)
+		}
+		for _, row := range rows {
+			byRun[row.RunID] = append(byRun[row.RunID], ruleCheckFromRow(row.RuleID, row.Kind, row.Source, row.SourceLine, row.Text, row.Status))
+		}
+	}
+	for i := range runs {
+		checks := byRun[runs[i].ID]
+		if checks == nil {
+			checks = []domain.ReviewRuleCheck{}
+		}
+		runs[i].RuleChecks = checks
+	}
+	return runs, nil
+}
+
+func ruleCheckFromRow(ruleID, kind, source string, line int64, text, status string) domain.ReviewRuleCheck {
+	return domain.ReviewRuleCheck{
+		ID:         ruleID,
+		Kind:       domain.ReviewRuleKind(kind),
+		Source:     source,
+		SourceLine: int(line),
+		Text:       text,
+		Status:     domain.ReviewRuleStatus(status),
+	}
+}
+
+// RecordReviewRuleResults settles the listed rules of a run in one transaction.
+// It writes only while the run is launching or running and reports false
+// otherwise. An unknown rule id aborts the whole write with
+// domain.ErrInvalidReviewRule.
+func (s *Store) RecordReviewRuleResults(ctx context.Context, runID string, results []domain.ReviewRuleResult) (bool, error) {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.txQueries(tx)
+	for _, r := range results {
+		n, err := q.UpdateReviewRuleCheckStatus(ctx, gen.UpdateReviewRuleCheckStatusParams{Status: string(r.Status), RunID: runID, RuleID: r.RuleID})
+		if err != nil {
+			return false, fmt.Errorf("update rule check %s for review run %s: %w", r.RuleID, runID, err)
+		}
+		if n == 0 {
+			// Either the run is no longer answerable or the rule id is unknown.
+			var known int
+			if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM review_rule_check WHERE run_id = ? AND rule_id = ?`, runID, r.RuleID).Scan(&known); err != nil {
+				return false, fmt.Errorf("check rule %s for review run %s: %w", r.RuleID, runID, err)
+			}
+			if known == 0 {
+				return false, fmt.Errorf("review run %s rule %q: %w", runID, r.RuleID, domain.ErrInvalidReviewRule)
+			}
+			return false, nil
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return false, err
+	}
+	return true, nil
 }

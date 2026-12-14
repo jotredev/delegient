@@ -371,3 +371,24 @@ JOIN conversation_messages ON conversation_messages.conversation_id = conversati
 JOIN conversation_turns ON conversation_turns.id = conversation_messages.turn_id
 WHERE conversations.current_session_id = sqlc.arg(session_id)
 LIMIT 1;
+
+-- name: InsertReviewRuleCheck :exec
+INSERT INTO review_rule_check (run_id, position, rule_id, kind, source, source_line, text, status)
+VALUES (?, ?, ?, ?, ?, ?, ?, 'pending');
+
+-- name: ListReviewRuleChecksByRun :many
+SELECT run_id, position, rule_id, kind, source, source_line, text, status
+FROM review_rule_check WHERE run_id = ? ORDER BY position ASC;
+
+-- name: ListReviewRuleChecksBySession :many
+SELECT c.run_id, c.position, c.rule_id, c.kind, c.source, c.source_line, c.text, c.status
+FROM review_rule_check c
+JOIN review_run r ON r.id = c.run_id
+WHERE r.session_id = ?
+ORDER BY c.run_id ASC, c.position ASC;
+
+-- name: UpdateReviewRuleCheckStatus :execrows
+-- Settles one rule, but only while the run can still be answered.
+UPDATE review_rule_check SET status = sqlc.arg(status)
+WHERE run_id = sqlc.arg(run_id) AND rule_id = sqlc.arg(rule_id)
+  AND EXISTS (SELECT 1 FROM review_run WHERE id = sqlc.arg(run_id) AND status IN ('launching', 'running'));

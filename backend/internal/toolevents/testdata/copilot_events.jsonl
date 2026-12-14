@@ -1,0 +1,14 @@
+{"type":"session.start","id":"e0","timestamp":"2026-10-01T10:00:00.000Z","data":{"sessionId":"s1","context":{"cwd":"/repo"}}}
+{"type":"user.message","id":"e1","timestamp":"2026-10-01T10:00:01.000Z","data":{"content":"invented request"}}
+{"type":"tool.execution_start","id":"e2","timestamp":"2026-10-01T10:00:05.000Z","data":{"toolCallId":"tc-bash","toolName":"bash","arguments":{"command":"go test ./...","description":"Run tests"}}}
+{"type":"tool.execution_complete","id":"e3","timestamp":"2026-10-01T10:00:07.500Z","data":{"toolCallId":"tc-bash","success":true,"result":{"content":"ok  app 0.4s"}}}
+{"type":"tool.execution_start","id":"e4","timestamp":"2026-10-01T10:00:08.000Z","data":{"toolCallId":"tc-view","toolName":"view","arguments":{"path":"/repo/main.go"}}}
+{"type":"tool.execution_complete","id":"e5","timestamp":"2026-10-01T10:00:08.200Z","data":{"toolCallId":"tc-view","success":true,"result":{"content":"INVENTED FILE CONTENT"}}}
+{"type":"tool.execution_start","id":"e6","timestamp":"2026-10-01T10:00:09.000Z","data":{"toolCallId":"tc-edit","toolName":"edit","arguments":{"path":"/repo/main.go","old_str":"INVENTED OLD","new_str":"INVENTED NEW"}}}
+{"type":"tool.execution_complete","id":"e7","timestamp":"2026-10-01T10:00:09.100Z","data":{"toolCallId":"tc-edit","success":false,"error":{"message":"no match","code":"failed"}}}
+{"type":"tool.execution_start","id":"e8","timestamp":"2026-10-01T10:00:10.000Z","data":{"toolCallId":"tc-mcp","toolName":"github-create_issue","mcpServerName":"github","mcpToolName":"create_issue","arguments":{"title":"INVENTED TITLE"}}}
+{"type":"tool.execution_complete","id":"e9","timestamp":"2026-10-01T10:00:11.000Z","data":{"toolCallId":"tc-mcp","success":true,"result":{"content":"INVENTED RESULT 123"}}}
+{"type":"tool.execution_start","id":"e10","timestamp":"2026-10-01T10:00:12.000Z","data":{"toolCallId":"tc-sub","toolName":"bash","parentToolCallId":"tc-task","arguments":{"command":"ls"}}}
+{"type":"tool.execution_start","id":"e11","timestamp":"2026-10-01T10:00:13.000Z","data":{"toolCallId":"tc-intent","toolName":"report_intent","arguments":{"intent":"INVENTED INTENT"}}}
+{"type":"tool.execution_complete","id":"e12","timestamp":"2026-10-01T10:00:13.100Z","data":{"toolCallId":"tc-intent","success":true,"result":{"content":"x"}}}
+{"type":"tool.execution_complete","id":"e13","timestamp":"2026-10-01T10:00:14.100Z","data":{"toolCallId":"tc-orphan","success":true,"result":{"content":"x"}}}

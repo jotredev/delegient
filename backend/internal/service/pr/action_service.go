@@ -118,6 +118,13 @@ type ActionDeps struct {
 	Queuer ports.SCMMergeQueuer
 	// QueueWriter records queue changes; when nil, MergeWriter is used if it can.
 	QueueWriter MergeQueueWriter
+	// Callers, Projects and Verdicts back the orchestrator merge guard and the
+	// sub-PR actions (MergeSubPR, SyncBranch). The daemon always wires them.
+	Callers  CallerResolver
+	Projects ProjectLookup
+	Verdicts ReviewVerdictReader
+	// Updater merges a PR's base branch into its head branch (never rebases).
+	Updater ports.SCMBranchUpdater
 }
 
 // ActionService validates current pull request state before applying mutations.
@@ -146,6 +153,10 @@ type ActionService struct {
 	headChecks    ports.SCMHeadChecksReader
 	queuer        ports.SCMMergeQueuer
 	queueWriter   MergeQueueWriter
+	callers       CallerResolver
+	projects      ProjectLookup
+	verdicts      ReviewVerdictReader
+	updater       ports.SCMBranchUpdater
 }
 
 var _ ActionManager = (*ActionService)(nil)
@@ -200,6 +211,10 @@ func NewActionService(deps ActionDeps) *ActionService {
 		details:       details,
 		queuer:        deps.Queuer,
 		queueWriter:   queueWriter,
+		callers:       deps.Callers,
+		projects:      deps.Projects,
+		verdicts:      deps.Verdicts,
+		updater:       deps.Updater,
 	}
 }
 
@@ -234,6 +249,9 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 	}
 	if !ok || tracked.Number != prNumber {
 		return MergeResult{}, ErrPRNotFound
+	}
+	if err := s.guardOrchestratorTarget(ctx, tracked.URL, tracked.TargetBranch); err != nil {
+		return MergeResult{}, err
 	}
 	if tracked.Draft || tracked.Merged || tracked.Closed {
 		return MergeResult{}, ErrPRNotMergeable
@@ -272,18 +290,7 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 
 	out, err := s.merger.MergePullRequest(ctx, ports.SCMMergeRequest{PR: ref, ExpectedHeadSHA: expectedHead, Method: method})
 	if err != nil {
-		switch {
-		case errors.Is(err, ports.ErrSCMUnsupported):
-			return MergeResult{}, fmt.Errorf("%w: %w", ErrUnsupported, err)
-		case errors.Is(err, ports.ErrSCMNotFound):
-			return MergeResult{}, fmt.Errorf("%w: %w", ErrPRNotFound, err)
-		case errors.Is(err, ports.ErrSCMHeadChanged):
-			return MergeResult{}, fmt.Errorf("%w: %w", ErrPRHeadChanged, err)
-		case errors.Is(err, ports.ErrSCMNotMergeable):
-			return MergeResult{}, fmt.Errorf("%w: %w", ErrPRNotMergeable, err)
-		default:
-			return MergeResult{}, fmt.Errorf("merge pull request: %w", err)
-		}
+		return MergeResult{}, mapMergeError(err)
 	}
 	mergedAt := s.clock().UTC()
 	s.recordMerge(ctx, tracked, fresh, out.MergeCommitSHA, mergedAt)
@@ -294,6 +301,22 @@ func (s *ActionService) Merge(ctx context.Context, request MergeRequest) (MergeR
 		MergeCommitSHA: out.MergeCommitSHA,
 		StateChangedAt: mergedAt,
 	}, nil
+}
+
+// mapMergeError translates a provider merge failure into the service's errors.
+func mapMergeError(err error) error {
+	switch {
+	case errors.Is(err, ports.ErrSCMUnsupported):
+		return fmt.Errorf("%w: %w", ErrUnsupported, err)
+	case errors.Is(err, ports.ErrSCMNotFound):
+		return fmt.Errorf("%w: %w", ErrPRNotFound, err)
+	case errors.Is(err, ports.ErrSCMHeadChanged):
+		return fmt.Errorf("%w: %w", ErrPRHeadChanged, err)
+	case errors.Is(err, ports.ErrSCMNotMergeable):
+		return fmt.Errorf("%w: %w", ErrPRNotMergeable, err)
+	default:
+		return fmt.Errorf("merge pull request: %w", err)
+	}
 }
 
 // enqueue adds a PR that passed the merge guard to its base branch's merge

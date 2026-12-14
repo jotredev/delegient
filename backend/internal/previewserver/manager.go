@@ -123,7 +123,25 @@ type serverRun struct {
 	done      chan struct{}
 	logs      *lineBuffer
 	stopping  bool
+	// recordID is the history row Recorder.ServerStarted returned; 0 when the
+	// run is not recorded. Written once before the wait goroutine starts.
+	recordID int64
 }
+
+// Recorder keeps a durable history of the servers the manager starts. Both
+// calls are best effort: an error is logged and never fails the start or stop.
+type Recorder interface {
+	ServerStarted(ctx context.Context, run domain.ServerRun) (id int64, err error)
+	ServerStopped(ctx context.Context, id int64, at time.Time, reason string) error
+}
+
+// Server stop reasons passed to Recorder.ServerStopped.
+const (
+	// ServerStopReasonStopped is a stop AO requested.
+	ServerStopReasonStopped = "stopped"
+	// ServerStopReasonExited is a server that ended on its own or failed to start.
+	ServerStopReasonExited = "exited"
+)
 
 type sessionOperation struct {
 	mu   sync.Mutex
@@ -162,6 +180,22 @@ type Manager struct {
 
 	onExitMu sync.Mutex
 	onExit   OnExitFunc
+
+	recorderMu sync.Mutex
+	recorder   Recorder
+}
+
+// SetRecorder installs the history recorder. Pass nil to clear.
+func (m *Manager) SetRecorder(r Recorder) {
+	m.recorderMu.Lock()
+	m.recorder = r
+	m.recorderMu.Unlock()
+}
+
+func (m *Manager) recorderOrNil() Recorder {
+	m.recorderMu.Lock()
+	defer m.recorderMu.Unlock()
+	return m.recorder
 }
 
 // New creates a managed preview-server supervisor.
@@ -323,6 +357,17 @@ func (m *Manager) Start(
 	m.runs[sessionID] = run
 	m.persistProcessesLocked()
 	m.mu.Unlock()
+	if rec := m.recorderOrNil(); rec != nil {
+		commandLine := agentlaunch.RedactValues(strings.TrimSpace(executable+" "+strings.Join(args, " ")), projectEnv)
+		id, err := rec.ServerStarted(context.WithoutCancel(ctx), domain.ServerRun{
+			SessionID: sessionID, Port: port, URL: targetURL, Command: commandLine, StartedAt: run.status.StartedAt,
+		})
+		if err != nil {
+			m.log.Warn("record preview server start", "session", sessionID, "err", err)
+		} else {
+			run.recordID = id
+		}
+	}
 	// Pass the request-scoped context into the wait goroutine so OnExit
 	// callbacks (issue #4500) inherit a context the gosec G118 check accepts.
 	// The wait goroutine detaches cancellation with context.WithoutCancel so a
@@ -523,9 +568,15 @@ func (m *Manager) waitForExit(ctx context.Context, sessionID domain.SessionID, r
 	// left behind are leaked rather than group-killed on a number that may
 	// already belong to something else (issue #3475).
 	crashed := false
+	stopReason := ServerStopReasonExited
 	m.mu.Lock()
 	if m.runs[sessionID] == run {
 		run.cmd = nil
+		if run.stopping {
+			if run.status.State != StateFailed {
+				stopReason = ServerStopReasonStopped
+			}
+		}
 		if run.stopping {
 			if run.status.State != StateFailed {
 				run.status.State = StateStopped
@@ -544,6 +595,11 @@ func (m *Manager) waitForExit(ctx context.Context, sessionID domain.SessionID, r
 	m.persistProcessesLocked()
 	m.mu.Unlock()
 	close(run.done)
+	if rec := m.recorderOrNil(); rec != nil && run.recordID != 0 {
+		if err := rec.ServerStopped(context.WithoutCancel(ctx), run.recordID, time.Now().UTC(), stopReason); err != nil {
+			m.log.Warn("record preview server stop", "session", sessionID, "err", err)
+		}
+	}
 	if crashed {
 		// Snapshot the failed status under the lock and notify the registered
 		// listener (e.g. the daemon's session service) so the Browser panel

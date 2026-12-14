@@ -293,6 +293,7 @@ func TestLANManagerBlocksLoopbackOnlyControlRoutes(t *testing.T) {
 		"/api/v1/awake/low-power/revoke",
 		"/api/v1/awake/browser",
 		"/shutdown",
+		"/power",
 		"/internal/telemetry/cli-invoked",
 		"/api/v1/mobile/status",
 		"/api/v1/mobile/keep-awake",

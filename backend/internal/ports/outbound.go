@@ -92,6 +92,37 @@ func ClientMessageIDFromContext(ctx context.Context) string {
 	return id
 }
 
+type messageOriginKey struct{}
+
+// WithMessageOrigin tags the message a caller sends with who caused it
+// ("reviewer", "delegient", ...), so the daemon can log the prompt's origin.
+// Callers that cannot say leave it unset; the origin is then unknown.
+func WithMessageOrigin(ctx context.Context, origin string) context.Context {
+	return context.WithValue(ctx, messageOriginKey{}, origin)
+}
+
+// MessageOriginFromContext returns the origin set by WithMessageOrigin, or "".
+func MessageOriginFromContext(ctx context.Context) string {
+	o, _ := ctx.Value(messageOriginKey{}).(string)
+	return o
+}
+
+type messageReviewRoundKey struct{}
+
+// WithMessageReviewRound tags a reviewer's correction with the round of the
+// review run behind it, so the daemon can log it with the prompt. Only a
+// reviewer's message carries a round; the daemon ignores it on any other.
+func WithMessageReviewRound(ctx context.Context, round int) context.Context {
+	return context.WithValue(ctx, messageReviewRoundKey{}, round)
+}
+
+// MessageReviewRoundFromContext returns the round set by
+// WithMessageReviewRound, or 0 when none was set or it is not positive.
+func MessageReviewRoundFromContext(ctx context.Context) int {
+	round, _ := ctx.Value(messageReviewRoundKey{}).(int)
+	return max(round, 0)
+}
+
 // ErrDeliveryUnconfirmed is returned by an AgentMessenger that wrote the
 // message to the agent but could not confirm the agent accepted it. The
 // message is not lost; callers must not resend it as if it never arrived.

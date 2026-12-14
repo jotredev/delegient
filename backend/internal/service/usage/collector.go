@@ -71,18 +71,22 @@ type HookSignal struct {
 // SourceRoots are the provider-owned directories from which AO may read usage
 // transcripts.
 type SourceRoots struct {
-	ClaudeProjects      string
-	CodexSessions       string
-	CodexArchived       string
-	KimiHome            string
-	PiSessions          string
-	PiAgentSessions     string
-	QwenUsage           string
-	OMPSessions         string
-	KimchiSessions      string
-	PrimeAgentSessions  string
-	GooseSessions       string
-	OpenCodeData        string
+	ClaudeProjects     string
+	CodexSessions      string
+	CodexArchived      string
+	KimiHome           string
+	PiSessions         string
+	PiAgentSessions    string
+	QwenUsage          string
+	OMPSessions        string
+	KimchiSessions     string
+	PrimeAgentSessions string
+	GooseSessions      string
+	OpenCodeData       string
+	// OpenCodeV2Data is the folder of OpenCode 2's own opencode.db: Delegient
+	// runs OpenCode 2 with an isolated data home so it never shares a database
+	// with OpenCode 1.
+	OpenCodeV2Data      string
 	KiloData            string
 	GrokSessions        string
 	DeepSeekSessions    string
@@ -132,6 +136,7 @@ func DefaultSourceRoots(ctx context.Context, dataDir string) (SourceRoots, error
 		PrimeAgentSessions:  filepath.Join(dataDir, "agent-runtime", "prime-agent", "sessions"),
 		GooseSessions:       filepath.Join(gooseDataDir(home), "sessions"),
 		OpenCodeData:        openCodeFamilyDataDir(home, "OPENCODE_DATA_DIR", "opencode"),
+		OpenCodeV2Data:      openCodeV2DataDir(home),
 		KiloData:            openCodeFamilyDataDir(home, "KILO_DATA_DIR", "kilo"),
 		GrokSessions:        filepath.Join(grokHome(home), "sessions"),
 		DeepSeekSessions:    filepath.Join(deepseekHome(home), "sessions"),
@@ -158,6 +163,22 @@ func gooseDataDir(home string) string {
 }
 
 const gooseSessionsDBName = "sessions.db"
+
+// openCodeV2DataDir is where OpenCode 2's database lives: Delegient launches it
+// with XDG_DATA_HOME=<data home>/opencode-v2-home, so the folder is
+// <data home>/opencode-v2-home/opencode.
+func openCodeV2DataDir(home string) string {
+	dataHome := filepath.Join(home, ".local", "share")
+	if xdg := strings.TrimSpace(os.Getenv("XDG_DATA_HOME")); xdg != "" && filepath.IsAbs(xdg) {
+		dataHome = xdg
+	}
+	if filepath.Base(dataHome) != openCodeV2HomeDirName {
+		dataHome = filepath.Join(dataHome, openCodeV2HomeDirName)
+	}
+	return filepath.Join(dataHome, "opencode")
+}
+
+const openCodeV2HomeDirName = "opencode-v2-home"
 
 func openCodeFamilyDataDir(home, dataDirEnv, app string) string {
 	if dataDir := strings.TrimSpace(os.Getenv(dataDirEnv)); dataDir != "" && filepath.IsAbs(dataDir) {
@@ -2547,7 +2568,7 @@ func (c *Collector) validateSourcePath(ctx context.Context, harness domain.Agent
 	}
 	wantExt, whole, pinnedIdentity := ".jsonl", false, ""
 	switch harness {
-	case domain.HarnessGoose, domain.HarnessOpenCode, domain.HarnessKilocode, domain.HarnessAgy:
+	case domain.HarnessGoose, domain.HarnessOpenCode, domain.HarnessOpenCodeV2, domain.HarnessKilocode, domain.HarnessAgy:
 		wantExt, whole = ".db", true
 	case domain.HarnessGrok:
 		wantExt, whole, pinnedIdentity = ".json", true, grokSnapshotIdentity
@@ -2685,6 +2706,11 @@ func validateSourceAttribution(
 			subagentID != "" || !openCodeFamilyDBName(filepath.Base(resolved), openCodeApp) {
 			return rejected()
 		}
+	case domain.UsageSourceOpenCodeV2DB:
+		if binding.Harness != domain.HarnessOpenCodeV2 || nativeSessionID != binding.NativeRootID ||
+			subagentID != "" || !openCodeFamilyDBName(filepath.Base(resolved), openCodeApp) {
+			return rejected()
+		}
 	case domain.UsageSourceAgyConversation:
 		if binding.Harness != domain.HarnessAgy || nativeSessionID != binding.NativeRootID ||
 			subagentID != "" || filepath.Base(resolved) != nativeSessionID+".db" {
@@ -2759,6 +2785,8 @@ func (c *Collector) allowedRoots(harness domain.AgentHarness) []string {
 		return []string{c.roots.GooseSessions}
 	case domain.HarnessOpenCode:
 		return []string{c.roots.OpenCodeData}
+	case domain.HarnessOpenCodeV2:
+		return []string{c.roots.OpenCodeV2Data}
 	case domain.HarnessKilocode:
 		return []string{c.roots.KiloData}
 	case domain.HarnessAgy:
@@ -2794,6 +2822,8 @@ func sourceKindForHarness(harness domain.AgentHarness) (domain.UsageSourceKind, 
 		return domain.UsageSourceGooseLedger, true
 	case domain.HarnessOpenCode:
 		return domain.UsageSourceOpenCodeDB, true
+	case domain.HarnessOpenCodeV2:
+		return domain.UsageSourceOpenCodeV2DB, true
 	case domain.HarnessKilocode:
 		return domain.UsageSourceKiloDB, true
 	case domain.HarnessGrok:
@@ -2870,9 +2900,11 @@ func (c *Collector) discoverPath(ctx context.Context, harness domain.AgentHarnes
 	case domain.HarnessGoose:
 		return discoverDatabasePath(ctx, c.roots.GooseSessions, gooseSessionsDBName)
 	case domain.HarnessOpenCode:
-		return discoverOpenCodeFamilyDB(ctx, c.roots.OpenCodeData, openCodeApp, nativeID)
+		return discoverOpenCodeFamilyDB(ctx, c.roots.OpenCodeData, openCodeApp, "session", nativeID)
+	case domain.HarnessOpenCodeV2:
+		return discoverOpenCodeFamilyDB(ctx, c.roots.OpenCodeV2Data, openCodeApp, "session_v2", nativeID)
 	case domain.HarnessKilocode:
-		return discoverOpenCodeFamilyDB(ctx, c.roots.KiloData, kiloApp, nativeID)
+		return discoverOpenCodeFamilyDB(ctx, c.roots.KiloData, kiloApp, "session", nativeID)
 	case domain.HarnessGrok:
 		patterns = []string{filepath.Join(c.roots.GrokSessions, "*", nativeID, grokUsageFileName)}
 	case domain.HarnessAgy:

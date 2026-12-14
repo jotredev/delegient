@@ -10,11 +10,14 @@ import (
 )
 
 // StopAgentsForQuit releases processes without terminating sessions or removing worktrees.
+// Workers that were working, and their project's orchestrator, are marked first
+// so the next boot resumes them (see ResumeQuitStoppedSessions).
 func (m *Manager) StopAgentsForQuit(ctx context.Context) error {
 	records, err := m.store.ListAllSessions(ctx)
 	if err != nil {
 		return fmt.Errorf("stop agents for quit: %w", err)
 	}
+	m.markQuitResume(ctx, records)
 	errs := make(chan error, len(records))
 	var workers sync.WaitGroup
 	for _, rec := range records {

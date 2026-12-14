@@ -15,6 +15,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/pricing"
+	"github.com/aoagents/agent-orchestrator/backend/internal/toolevents"
 )
 
 type jsonlRecord struct {
@@ -23,7 +24,11 @@ type jsonlRecord struct {
 }
 
 type parseResult struct {
-	Events                 []domain.ModelUsageEvent
+	Events []domain.ModelUsageEvent
+	// ToolEvents are the tool calls the chunk's records reported, for a harness
+	// whose transcript carries them (Codex). They are recorded alongside the
+	// usage events and never change the cursor.
+	ToolEvents             []domain.ToolEvent
 	Cursor                 domain.SourceCursorState
 	newCodexChild          bool
 	pendingCodexSpawnCalls int
@@ -60,6 +65,8 @@ func parseRecordsWithState(
 		parseGoose(source, records, &result)
 	case domain.UsageSourceOpenCodeDB, domain.UsageSourceKiloDB:
 		parseOpenCode(source, records, &result)
+	case domain.UsageSourceOpenCodeV2DB:
+		parseOpenCodeV2(source, records, &result)
 	case domain.UsageSourceGrokUsage:
 		parseGrok(source, records, &result)
 	case domain.UsageSourceDeepSeekSession:
@@ -159,6 +166,10 @@ type codexParserStateV1 struct {
 	LegacyProvider string           `json:"provider,omitempty"` // see claudeParserStateV1
 
 	ServiceTier string `json:"service_tier,omitempty"`
+
+	// Cwd is the workspace the rollout runs in (session_meta, then each
+	// turn_context), kept so the paths of a tool call can be made relative.
+	Cwd string `json:"cwd,omitempty"`
 
 	NativeSessionID     string   `json:"native_session_id,omitempty"`
 	DirectParentID      string   `json:"direct_parent_id,omitempty"`
@@ -460,24 +471,46 @@ func parseCodex(source domain.UsageSourceContext, records []jsonlRecord, state *
 		case "session_meta":
 			var payload struct {
 				ModelProvider string `json:"model_provider"`
+				Cwd           string `json:"cwd"`
 			}
 			if json.Unmarshal(envelope.Payload, &payload) == nil {
 				state.Provider = firstNonEmpty(payload.ModelProvider, state.Provider)
+				state.Cwd = firstNonEmpty(payload.Cwd, state.Cwd)
 			}
 		case "turn_context":
 			var payload struct {
 				Model string `json:"model"`
+				Cwd   string `json:"cwd"`
 			}
 			if json.Unmarshal(envelope.Payload, &payload) == nil {
 				state.ModelID = firstNonEmpty(payload.Model, state.ModelID)
+				state.Cwd = firstNonEmpty(payload.Cwd, state.Cwd)
 			}
 		case "event_msg":
 			parseCodexEvent(source, envelope, state, result)
+			parseCodexToolEvents(source, record.Data, state, result)
 		case "response_item":
 			parseCodexResponseItem(envelope.Payload, state, result)
 		}
 	}
 }
+
+// parseCodexToolEvents reads the tool call an item_completed record reports.
+// A call a subagent made lands in the subagent's own rollout, so every event of
+// such a source is flagged.
+func parseCodexToolEvents(source domain.UsageSourceContext, data []byte, state *codexParserStateV1, result *parseResult) {
+	events := codexToolEvents.Extract(domain.ToolEventInput{
+		Source: domain.ToolSourceTranscript, Event: codexEnvelopeEventMsg, Payload: data, Cwd: state.Cwd,
+	})
+	for i := range events {
+		events[i].Subagent = source.Source.SubagentID != ""
+	}
+	result.ToolEvents = append(result.ToolEvents, events...)
+}
+
+var codexToolEvents = toolevents.Codex{}
+
+const codexEnvelopeEventMsg = "event_msg"
 
 func parseCodexResponseItem(raw json.RawMessage, state *codexParserStateV1, result *parseResult) {
 	var payload struct {

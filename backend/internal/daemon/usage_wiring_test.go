@@ -36,6 +36,7 @@ func TestUsagePipelineWatchRootsIncludesKimiWrites(t *testing.T) {
 		KimchiSessions:      t.TempDir(),
 		GooseSessions:       t.TempDir(),
 		OpenCodeData:        t.TempDir(),
+		OpenCodeV2Data:      t.TempDir(),
 		KiloData:            t.TempDir(),
 		PrimeAgentSessions:  t.TempDir(),
 		GrokSessions:        t.TempDir(),

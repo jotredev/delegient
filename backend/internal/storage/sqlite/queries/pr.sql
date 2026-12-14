@@ -233,6 +233,13 @@ SELECT * FROM pr
 WHERE pr.session_id = ?
 ORDER BY updated_at DESC;
 
+-- name: ListOpenPRsTargetingBranch :many
+-- Open PRs (draft or not) whose base is the given branch; sub-PRs of an issue
+-- branch are the PRs that target it.
+SELECT * FROM pr
+WHERE target_branch = ? AND pr_state NOT IN ('merged', 'closed')
+ORDER BY number;
+
 -- name: GetPRLastNudgeSignature :one
 SELECT last_nudge_signature FROM pr WHERE url = ?;
 

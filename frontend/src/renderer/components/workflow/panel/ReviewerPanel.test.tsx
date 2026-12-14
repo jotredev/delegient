@@ -1,0 +1,97 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { describe, expect, it, vi } from "vitest";
+import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
+import { TooltipProvider } from "../../ui/tooltip";
+
+vi.mock("../../../hooks/useWorkflowAgentDefaults", () => ({ useWorkflowAgentDefaults: () => ({}) }));
+
+import { ReviewerPanel } from "./ReviewerPanel";
+
+const plan = workflowDemoPlan("midflight", "orch");
+const nodeOf = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as (typeof plan.nodes)[number];
+type Node = (typeof plan.nodes)[number];
+
+function show(node: Node, onSelect = vi.fn()) {
+	render(
+		<QueryClientProvider client={new QueryClient()}>
+			<TooltipProvider>
+				<ReviewerPanel layout="beside" node={node} onClose={vi.fn()} onSelect={onSelect} plan={plan} />
+			</TooltipProvider>
+		</QueryClientProvider>,
+	);
+	return onSelect;
+}
+
+const rule = (text: string) => screen.getByText(text).closest("li") as HTMLElement;
+
+describe("ReviewerPanel", () => {
+	it("shows an approved review: who reviews whom, the round, and every rule met", () => {
+		show(nodeOf(41));
+		const panel = screen.getByTestId("workflow-detail-panel");
+		expect(panel).toHaveTextContent("Review of #41");
+		expect(panel).toHaveTextContent("Reviewer · Codex");
+		expect(panel).toHaveTextContent("gpt-5-codex");
+		expect(panel).toHaveTextContent("Reviews Worker · Claude Code");
+		const rounds = within(screen.getByTestId("reviewer-rounds")).getAllByRole("listitem");
+		expect(rounds).toHaveLength(1);
+		expect(rounds[0]).toHaveTextContent("Round 1 · 9b21d4e");
+		expect(rounds[0]).toHaveTextContent("Approved");
+		expect(rounds[0]).toHaveTextContent("Los endpoints cumplen el contrato");
+		expect(screen.getByTestId("rules-intro")).toHaveTextContent("It checked them one by one");
+		const rules = within(screen.getByTestId("reviewer-rules")).getAllByRole("listitem");
+		expect(rules).toHaveLength(4);
+		expect(rules.every((row) => row.getAttribute("data-state") === "ok")).toBe(true);
+		expect(rules[0]).toHaveTextContent("AGENTS.md · line 12");
+		expect(screen.getByTestId("reviewer-next")).toHaveTextContent("Approved and already integrated");
+	});
+
+	it("shows the round that asked for changes, one failing rule and what happens next (#43)", () => {
+		show(nodeOf(43));
+		expect(screen.getByTestId("reviewer-rounds")).toHaveTextContent("Asked for changes");
+		expect(screen.getByTestId("reviewer-rounds")).toHaveTextContent("llavero del sistema");
+		expect(screen.getByTestId("reviewer-next")).toHaveTextContent("they go back to the worker");
+		const failed = rule("Ningún secreto se guarda en texto plano");
+		expect(failed).toHaveAttribute("data-state", "no");
+		expect(failed).toHaveTextContent("Not met");
+		expect(within(screen.getByTestId("reviewer-rules")).getAllByRole("listitem").filter((row) => row.getAttribute("data-state") === "no")).toHaveLength(1);
+	});
+
+	it("says it waits for the PR and lists no rules before any round (#42)", () => {
+		show(nodeOf(42));
+		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("It has not reviewed anything yet");
+		expect(screen.queryByTestId("reviewer-rounds")).toBeNull();
+		expect(screen.queryByTestId("reviewer-rules")).toBeNull();
+		expect(screen.getByTestId("rules-intro")).toHaveTextContent("It will check them one by one when the worker opens its PR.");
+		expect(screen.getByTestId("reviewer-next")).toHaveTextContent("as soon as the worker opens it");
+	});
+
+	it("explains a review that predates the project rules without calling it a failure", () => {
+		const node = nodeOf(41);
+		show({ ...node, reviewer: { ...(node.reviewer as NonNullable<Node["reviewer"]>), ruleChecksAvailable: false } });
+		expect(screen.getByTestId("rules-intro")).toHaveTextContent("predates project rules");
+		expect(screen.queryByTestId("reviewer-rules")).toBeNull();
+		expect(screen.queryByText("Not met")).toBeNull();
+	});
+
+	it("reads any verdict the daemon does not know as «No verdict»", () => {
+		const node = nodeOf(41);
+		const reviewer = node.reviewer as NonNullable<Node["reviewer"]>;
+		show({ ...node, reviewer: { ...reviewer, state: "waiting_pr", rounds: [{ ...(reviewer.rounds[0] as (typeof reviewer.rounds)[number]), verdict: "" }] } });
+		expect(screen.getByTestId("reviewer-rounds")).toHaveTextContent("No verdict");
+	});
+
+	it("selects the worker from the chip in the header", async () => {
+		const onSelect = show(nodeOf(43));
+		await userEvent.click(screen.getByRole("button", { name: /Open #43/ }));
+		expect(onSelect).toHaveBeenCalledWith({ nodeId: "worker:node-43" });
+	});
+
+	it("shows the sub-issue's criteria the reviewer judges, with their state in words", () => {
+		show(nodeOf(43));
+		const criteria = within(screen.getByTestId("reviewer-criteria")).getAllByRole("listitem");
+		expect(criteria).toHaveLength(3);
+		expect(criteria[1]).toHaveAttribute("data-state", "no");
+	});
+});

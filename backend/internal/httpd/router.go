@@ -33,6 +33,9 @@ import (
 type ControlDeps struct {
 	RequestShutdown      func()
 	RequestAgentShutdown func(appRunID string) bool
+	// PowerChanged records that the Mac went to sleep (suspended) or woke up.
+	// at is the sleep time when the desktop knows it, else zero.
+	PowerChanged func(ctx context.Context, suspended bool, at time.Time) error
 	// IPv6Loopback reports that the daemon also serves [::1] at its port; the
 	// health probes carry it as ipv6Loopback.
 	IPv6Loopback bool
@@ -83,6 +86,7 @@ func NewRouterWithControl(cfg config.Config, log *slog.Logger, termMgr *terminal
 	mountHealth(r, cfg, control.IPv6Loopback)
 	mountTerminalMux(r, termMgr, log, cfg.AllowedOrigins)
 	mountControl(r, control)
+	mountPower(r, control)
 	mountTelemetry(r, cfg, deps.Telemetry)
 	mountUsageFlush(r, deps.UsageFlush)
 	mountTelemetryIdentity(r, deps.TelemetryIdentity)

@@ -1,6 +1,7 @@
 import { StrictMode, useEffect, type ReactNode } from "react";
 import type { ChatFileReference, FileAnnotationResolution } from "../../shared/chat-file-reference";
 import { noPRDetails } from "../lib/pr-display";
+import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import { queryShown } from "../lib/dom-selectors";
 import type { SessionPRSummary } from "../hooks/useSessionScmSummary";
 import { sessionUiKey } from "../lib/hosts";
@@ -236,6 +237,28 @@ vi.mock("../lib/api-client", () => ({
 	},
 	apiErrorCode: (error: { code?: string }) => error.code,
 	apiErrorMessage: (_error: unknown, fallback: string) => fallback,
+}));
+
+const { workflowPlanState } = vi.hoisted(() => ({
+	workflowPlanState: { plan: null as null | import("../dev/workflow-demo-fixture").WorkflowPlan },
+}));
+vi.mock("../hooks/useWorkflowPlanQuery", () => ({
+	useSessionWorkflowPlanQuery: () => ({
+		plan: workflowPlanState.plan,
+		isLoading: false,
+		isError: false,
+		refetch: () => undefined,
+	}),
+}));
+vi.mock("./workflow/WorkflowTab", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./workflow/WorkflowTab")>()),
+	WorkflowTab: ({ active, onGoToChat }: { active: boolean; onGoToChat: () => void }) => (
+		<div data-active={active ? "true" : "false"} data-testid="workflow-tab">
+			<button onClick={onGoToChat} type="button">
+				workflow go to chat
+			</button>
+		</div>
+	),
 }));
 
 const { workspaces, workspaceQueryState, shellTerminalsState } = vi.hoisted(() => {
@@ -7243,5 +7266,70 @@ describe("SessionView", () => {
 		workerSession("sess-1").previewRevision = 1;
 		rerender(<SessionView sessionId="sess-1" />);
 		expect(browserUnseen("sess-1")).toBe(false);
+	});
+});
+
+describe("SessionView workflow tab", () => {
+	beforeEach(() => {
+		workflowPlanState.plan = null;
+	});
+
+	function plan(sessionId: string) {
+		return workflowDemoPlan("midflight", sessionId);
+	}
+
+	it("orchestrator with a plan shows the Workflow tab", () => {
+		workflowPlanState.plan = plan("sess-orch");
+		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
+		expect(screen.getByRole("tab", { name: "Workflow of issue #40" })).toBeInTheDocument();
+		expect(screen.getByTestId("workflow-tab")).toBeInTheDocument();
+	});
+
+	it("orchestrator without a plan (404) shows no tab", () => {
+		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
+		expect(screen.queryByRole("tab", { name: /Workflow/ })).toBeNull();
+		expect(screen.queryByTestId("workflow-tab")).toBeNull();
+	});
+
+	it("worker session never shows the tab", () => {
+		workflowPlanState.plan = plan("sess-1");
+		render(<SessionView projectId="proj-1" sessionId="sess-1" />);
+		expect(screen.queryByRole("tab", { name: /Workflow/ })).toBeNull();
+		expect(screen.queryByTestId("workflow-tab")).toBeNull();
+	});
+
+	it("selecting the tab shows the map and hides the chat", () => {
+		workflowPlanState.plan = plan("sess-orch");
+		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
+		expect(screen.getByTestId("workflow-tab").parentElement).toHaveClass("invisible");
+		fireEvent.click(screen.getByRole("tab", { name: "Workflow of issue #40" }));
+		expect(screen.getByTestId("workflow-tab").parentElement).not.toHaveClass("invisible");
+		expect(screen.getByTestId("workflow-tab")).toHaveAttribute("data-active", "true");
+		expect(screen.getByRole("tab", { name: "Workflow of issue #40" })).toHaveAttribute("aria-selected", "true");
+	});
+
+	it("selecting the chat tab returns to it and keeps the map mounted", () => {
+		workflowPlanState.plan = plan("sess-orch");
+		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
+		const pane = screen.getByTestId("workflow-tab");
+		fireEvent.click(screen.getByRole("tab", { name: "Workflow of issue #40" }));
+		fireEvent.click(screen.getByRole("button", { name: "select agent tab" }));
+		expect(screen.getByTestId("workflow-tab")).toBe(pane);
+		expect(pane.parentElement).toHaveClass("invisible");
+		expect(screen.getByRole("tab", { name: "Workflow of issue #40" })).toHaveAttribute("aria-selected", "false");
+	});
+
+	it("the map's go to chat returns to the chat", () => {
+		workflowPlanState.plan = plan("sess-orch");
+		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
+		fireEvent.click(screen.getByRole("tab", { name: "Workflow of issue #40" }));
+		fireEvent.click(screen.getByRole("button", { name: "workflow go to chat" }));
+		expect(screen.getByTestId("workflow-tab").parentElement).toHaveClass("invisible");
+	});
+
+	it("is the first tab, ahead of the other auxiliary tabs", () => {
+		workflowPlanState.plan = plan("sess-orch");
+		render(<SessionView projectId="proj-1" sessionId="sess-orch" />);
+		expect(screen.getByTestId("auxiliary-tab-order-tui-sess-orch")).toHaveTextContent(/^workflow/);
 	});
 });
