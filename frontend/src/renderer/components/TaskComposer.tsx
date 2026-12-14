@@ -74,6 +74,7 @@ import { CODER_PROVIDER, projectSandboxProvider } from "../lib/cloud-offering";
 import { type EffortAvailability } from "./settings/EffortPicker";
 import { COMPOSER_MENU_WIDTH, TaskEffortPicker, TaskModelPicker } from "./TaskModelControls";
 import { useModelTuning } from "./settings/ModelTuningControls";
+import { spawnedSession } from "../lib/spawn-response";
 import {
 	readTaskComposerPreferences,
 	rememberTaskComposerPreference,
@@ -519,9 +520,10 @@ export function useTaskLaunch({ projectId, hostId }: {
 			if (error) {
 				throw new TaskCreateError(apiErrorMessage(error, t("newTask.unableToStart")), apiErrorCode(error), error.details);
 			}
-			if (!data?.session.id) throw new Error(t("newTask.noSession"));
+			const session = spawnedSession(data);
+			if (!session?.id) throw new Error(t("newTask.noSession"));
 			void captureRendererEvent("ao.tasks.created", { scope: "standalone" });
-			return data.session.id;
+			return session.id;
 			} catch (err) {
 				void captureRendererEvent("ao.tasks.create_failed", { scope: "standalone" });
 				throw err instanceof Error ? err : new Error(t("newTask.unableToStart"));

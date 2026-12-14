@@ -13,6 +13,7 @@ import { useAgentReadinessQuery } from "./useAgentReadinessQuery";
 import { useCloudCp } from "./useCloudCp";
 import { useSettings } from "./useSettings";
 import { cloudSessionsQueryKey, workspaceQueryKey } from "./useWorkspaceQuery";
+import { spawnedSession } from "../lib/spawn-response";
 
 type Harness = components["schemas"]["SpawnSessionRequest"]["harness"];
 type ProjectAgents = { agent?: string; config?: { worker?: { agent?: string } } };
@@ -82,10 +83,11 @@ export function useCreateArtifactSession() {
 					refusedStatus = response?.status;
 					throw apiErrorException(error, t("artifacts.createError"));
 				}
-				if (!data?.session.id) throw new Error(t("artifacts.createError"));
+				const session = spawnedSession(data);
+				if (!session?.id) throw new Error(t("artifacts.createError"));
 				void captureRendererEvent("ao.artifacts.session_started", { scope });
 				await queryClient.invalidateQueries({ queryKey: workspaceQueryKey });
-				navigateToSession(projectId, data.session.id);
+				navigateToSession(projectId, session.id);
 			} catch (error) {
 				void captureRendererEvent("ao.artifacts.session_start_failed", { scope, ...startFailure(error, refusedStatus) });
 				useUiStore

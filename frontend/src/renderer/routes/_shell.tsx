@@ -120,6 +120,7 @@ import { recordManualWorkerOpen, recordSessionSurface } from "../lib/session-man
 import { markLaunchUsable } from "../lib/launch-telemetry";
 import { useSessionOpenTiming } from "../lib/performance-telemetry";
 import { uiUsage } from "../lib/ui-usage-telemetry";
+import { spawnedSession } from "../lib/spawn-response";
 
 const SHELL_LOADER_STALE_MS = 2_000;
 // The agent update notice checks every installed harness, and on a daemon that
@@ -874,7 +875,8 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 					async: true,
 				},
 			});
-			if (spawnError || !spawnData?.session?.id) {
+			const spawnedOrchestrator = spawnedSession(spawnData);
+			if (spawnError || !spawnedOrchestrator?.id) {
 				const message = spawnError
 					? apiErrorMessage(spawnError, `Failed to spawn orchestrator (${spawnResponse.status})`)
 					: `Failed to spawn orchestrator (${spawnResponse.status})`;
@@ -884,12 +886,12 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				project_id: workspace.id,
 				source,
 			});
-			const sessionId = spawnData.session.id;
+			const sessionId = spawnedOrchestrator.id;
 			// Publish before navigating so Chat does not wait for a list refresh.
 			await queryClient.cancelQueries({ queryKey: workspaceQueryKey });
 			queryClient.setQueryData<WorkspaceSummary[]>(workspaceQueryKey, (current = []) =>
 				current.map((item) => item.id === workspace.id
-					? { ...item, sessions: [toWorkspaceSession(spawnData.session, { id: workspace.id, name: workspace.name }), ...item.sessions.filter((session) => session.id !== sessionId)] }
+					? { ...item, sessions: [toWorkspaceSession(spawnedOrchestrator, { id: workspace.id, name: workspace.name }), ...item.sessions.filter((session) => session.id !== sessionId)] }
 					: item),
 			);
 			// Follow the new orchestrator only if the user is still waiting on

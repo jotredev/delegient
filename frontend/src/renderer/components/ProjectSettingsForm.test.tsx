@@ -1248,6 +1248,63 @@ describe("ProjectSettingsForm", () => {
 		});
 	});
 
+	describe("worker limit", () => {
+		const label = "Workers at once";
+		const base = {
+			id: "proj-1",
+			name: "Project One",
+			kind: "single_repo",
+			path: "/repo/project-one",
+			repo: "git@github.com:acme/project-one.git",
+			defaultBranch: "main",
+		};
+
+		it("shows 5 when the project sets none and does not store the default", async () => {
+			mockProject({ ...base, config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
+			renderSettings("proj-1", undefined, "agents");
+			const trigger = await screen.findByRole("button", { name: label });
+			expect(trigger).toHaveTextContent("5");
+			expect(screen.getByText("Only work that can run in parallel counts: a task that depends on another waits until that one is merged.")).toBeInTheDocument();
+			await userEvent.click(trigger);
+			expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["1", "3", "5", "10", "20", "Unlimited"]);
+			await userEvent.click(screen.getByRole("menuitem", { name: "3" }));
+			await userEvent.click(screen.getByRole("button", { name: label }));
+			await userEvent.click(screen.getByRole("menuitem", { name: "5" }));
+			submitSettings();
+			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+			expect(putMock.mock.calls[0]?.[1]?.body.config.maxParallelWorkers).toBeUndefined();
+		});
+
+		it("saves 0 for unlimited", async () => {
+			mockProject({ ...base, config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
+			renderSettings("proj-1", undefined, "agents");
+			await userEvent.click(await screen.findByRole("button", { name: label }));
+			await userEvent.click(screen.getByRole("menuitem", { name: "Unlimited" }));
+			submitSettings();
+			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+			expect(putMock.mock.calls[0]?.[1]?.body.config.maxParallelWorkers).toBe(0);
+		});
+
+		it("saves the chosen limit and loads a stored one", async () => {
+			mockProject({ ...base, config: { maxParallelWorkers: 10, worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
+			renderSettings("proj-1", undefined, "agents");
+			const trigger = await screen.findByRole("button", { name: label });
+			expect(trigger).toHaveTextContent("10");
+			await userEvent.click(trigger);
+			await userEvent.click(screen.getByRole("menuitem", { name: "3" }));
+			submitSettings();
+			await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
+			expect(putMock.mock.calls[0]?.[1]?.body.config.maxParallelWorkers).toBe(3);
+		});
+
+		it("is hidden for scratch projects", async () => {
+			mockProject({ id: "proj-s", name: "Scratch", kind: "scratch", path: "/scratch", config: { worker: { agent: "codex" }, orchestrator: { agent: "claude-code" } } });
+			renderSettings("proj-s", undefined, "agents");
+			await screen.findAllByText("Codex");
+			expect(screen.queryByRole("button", { name: label })).not.toBeInTheDocument();
+		});
+	});
+
 	it("hides the attribution switches while the beta is off", async () => {
 		mockProject({
 			id: "proj-1",
