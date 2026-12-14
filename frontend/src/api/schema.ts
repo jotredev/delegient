@@ -9385,6 +9385,7 @@ export interface components {
             env?: {
                 [key: string]: string;
             };
+            maxParallelWorkers?: null | number;
             orchestrator?: components["schemas"]["RoleOverride"];
             orchestratorRules?: string;
             orchestratorRulesFile?: string;

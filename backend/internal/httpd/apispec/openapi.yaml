@@ -26908,6 +26908,10 @@ components:
           additionalProperties:
             type: string
           type: object
+        maxParallelWorkers:
+          type:
+          - "null"
+          - integer
         orchestrator:
           $ref: '#/components/schemas/RoleOverride'
         orchestratorRules:
