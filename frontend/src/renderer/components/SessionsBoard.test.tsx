@@ -26,6 +26,7 @@ const {
 	postMock,
 	getMock,
 	patchMock,
+	deleteMock,
 	workspaceQueryMock,
 	cloudProjectsMock,
 	spawnCloudOrchestratorMock,
@@ -54,6 +55,7 @@ const {
 		postMock: vi.fn(),
 		getMock: vi.fn(),
 		patchMock: vi.fn(),
+		deleteMock: vi.fn(),
 		workspaceQueryMock: vi.fn(),
 		cloudProjectsMock: vi.fn((): { id: string; config?: object }[] | undefined => undefined),
 		spawnCloudOrchestratorMock: vi.fn(),
@@ -120,7 +122,7 @@ vi.mock("../hooks/useSessionMemory", async (importOriginal) => {
 });
 
 vi.mock("../lib/api-client", () => ({
-	apiClient: { GET: (...args: unknown[]) => getMock(...args), POST: (...args: unknown[]) => postMock(...args), PATCH: (...args: unknown[]) => patchMock(...args) },
+	apiClient: { GET: (...args: unknown[]) => getMock(...args), POST: (...args: unknown[]) => postMock(...args), PATCH: (...args: unknown[]) => patchMock(...args), DELETE: (...args: unknown[]) => deleteMock(...args) },
 	apiErrorCode: (error: unknown) => (error as { code?: string } | null)?.code,
 	apiErrorMessage: (_error: unknown, fallback: string) => fallback,
 	getApiBaseUrl: () => "http://127.0.0.1:3001",
@@ -522,6 +524,25 @@ describe("SessionsBoard", () => {
 		const issue = await screen.findByRole("link", { name: /^Issue:/ });
 		expect(issue).toHaveAttribute("href", url);
 		expect(issue).toHaveAttribute("target", "_blank");
+	});
+
+	it("shows the workers against the project's limit and the tasks waiting in its queue", async () => {
+		deleteMock.mockReset().mockResolvedValue({ response: { status: 204 } });
+		getMock.mockImplementation(async (path: string) => path === "/api/v1/projects/{id}/worker-queue"
+			? { data: { active: 3, limit: 5, entries: [{ id: 7, projectId: "p1", issueNumber: 12, displayName: "Panels", reason: "dependencies", waitingOn: [4], position: 1, createdAt: "2026-12-14T09:00:00Z", active: 3, limit: 5 }] } }
+			: { data: { status: "ok", project: { repo: "git@github.com:acme/demo.git" } } });
+		workspaceQueryMock.mockReturnValue({
+			data: [workspaceWithSessions([boardSession({ id: "w1", title: "Running task", status: "working" })])],
+			isSuccess: true, isError: false,
+		});
+		renderBoard("p1");
+		expect(await screen.findByText("3 of 5 active workers")).toBeInTheDocument();
+		const waiting = screen.getByRole("region", { name: "Waiting" });
+		expect(waiting).toHaveTextContent("#12");
+		expect(waiting).toHaveTextContent("Waiting for #4");
+		await userEvent.click(within(waiting).getByRole("button", { name: "Remove from queue" }));
+		await waitFor(() => expect(deleteMock).toHaveBeenCalledWith("/api/v1/projects/{id}/worker-queue/{entryId}", { params: { path: { id: "p1", entryId: 7 } } }));
+		getMock.mockReset();
 	});
 
 	it.each(["42", "#42", "https://example.com/acme/demo/issues/42"])("leaves %s unlinked on the board", async (issueId) => {

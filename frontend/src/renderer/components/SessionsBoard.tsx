@@ -75,6 +75,8 @@ import { agentLabel } from "../lib/agent-options";
 import { formatTimeCompact } from "../lib/format-time";
 import { sessionBranchPresentation } from "../lib/session-branch";
 import { recordManualWorkerOpen } from "../lib/session-management-telemetry";
+import { useRemoveQueuedSpawn, useWorkerQueue } from "../hooks/useWorkerQueue";
+import { WaitingTasks } from "./board/WaitingTasks";
 import {
 	BoardSessionCardAdapter,
 	sessionsBoardLabels,
@@ -118,6 +120,11 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	// never reads this machine's cloud settings (as useCloudCp below).
 	const localCloudBoard = !hostId && workspace?.kind === CLOUD_PROJECT_KIND;
 	const cloudProjects = useCloudProjectsQuery({ enabled: localCloudBoard });
+	// A cloud project's workers run in the control plane, which has no worker queue.
+	const workerQueue = useWorkerQueue(projectId && !localCloudBoard ? projectId : undefined, hostId);
+	const removeQueued = useRemoveQueuedSpawn(projectId, hostId);
+	const workerLimit = workerQueue.data?.limit ?? null;
+	const waitingEntries = workerQueue.data?.entries ?? [];
 	const offering = useCloudOffering(localCloudBoard);
 	const cloudProject = cloudProjects.data?.find((candidate) => candidate.id === projectId);
 	const startsInPlace = localCloudBoard && cloudProject !== undefined &&
@@ -552,7 +559,9 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 									<div className="sb-summary">
 										<span className="sb-summary-live">
 											<span className="sb-live-dot" aria-hidden="true" />
-											{t("board.header.activeWorkers", { count: boardSessions.length })}
+											{workerLimit !== null && workerQueue.data
+												? t("board.header.activeOfLimit", { active: workerQueue.data.active, limit: workerLimit })
+												: t("board.header.activeWorkers", { count: boardSessions.length })}
 										</span>
 										{attentionCount > 0 ? (
 											<>
@@ -604,6 +613,11 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 										) : null,
 									)}
 								</div>
+							</div>
+						) : null}
+						{waitingEntries.length > 0 ? (
+							<div className="sb-waiting-wrap">
+								<WaitingTasks entries={waitingEntries} onRemove={(id) => removeQueued.mutate(id)} />
 							</div>
 						) : null}
 

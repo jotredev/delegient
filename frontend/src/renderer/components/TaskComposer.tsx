@@ -74,7 +74,8 @@ import { CODER_PROVIDER, projectSandboxProvider } from "../lib/cloud-offering";
 import { type EffortAvailability } from "./settings/EffortPicker";
 import { COMPOSER_MENU_WIDTH, TaskEffortPicker, TaskModelPicker } from "./TaskModelControls";
 import { useModelTuning } from "./settings/ModelTuningControls";
-import { spawnedSession } from "../lib/spawn-response";
+import { queuedSpawn, spawnedSession, type QueuedSpawn } from "../lib/spawn-response";
+import { fetchWorkerQueue } from "../hooks/useWorkerQueue";
 import {
 	readTaskComposerPreferences,
 	rememberTaskComposerPreference,
@@ -1427,6 +1428,42 @@ export function useTaskLaunch({ projectId, hostId }: {
 			setIsSubmitting(false);
 		}
 	};
+	// The project's workers fill its limit: the page asks whether a task waits in the
+	// queue. Cloud and standalone tasks have no worker queue; a failed read never blocks a start.
+	const checkWorkerLimit = async (): Promise<{ active: number; limit: number } | null> => {
+		if (!projectId || isStandalone || isCloudProject) return null;
+		try {
+			const queue = await fetchWorkerQueue(projectId, hostId);
+			return queue.limit !== null && queue.active >= queue.limit ? { active: queue.active, limit: queue.limit } : null;
+		} catch {
+			return null;
+		}
+	};
+	// Puts a task in the project's worker queue instead of starting it. A place that
+	// freed meanwhile starts it at once, and its session comes back instead.
+	const queue = async (brief: string, { replay }: { replay: LaunchReplay }): Promise<{ sessionId?: string; queued?: QueuedSpawn }> => {
+		if (!projectId) throw new Error(t("newTask.unableToStart"));
+		const { data, error: apiError } = await (hostId ? clientForHost(hostId) : apiClient).POST("/api/v1/sessions", {
+			body: {
+				projectId,
+				kind: "worker",
+				whenFull: "queue",
+				prompt: brief,
+				displayName: sessionNameFromBrief(brief) || undefined,
+				...(replay.agent ? { harness: replay.agent as components["schemas"]["SpawnSessionRequest"]["harness"] } : {}),
+				...(replay.model ? { model: replay.model } : {}),
+				...(replay.effort ? { effort: replay.effort } : {}),
+				...(replay.mode ? { mode: replay.mode } : {}),
+				...(replay.approvalMode ? { approvalMode: replay.approvalMode } : {}),
+				...(replay.accountId ? { accountId: replay.accountId } : {}),
+				...(replay.fastMode ? { fastMode: true } : {}),
+				...(replay.autoCompactWindow ? { autoCompactWindow: replay.autoCompactWindow } : {}),
+				...(branchOverride ? { branch: branchOverride } : {}),
+			},
+		});
+		if (apiError) throw new TaskCreateError(apiErrorMessage(apiError, t("newTask.unableToStart")), apiErrorCode(apiError), apiError.details);
+		return { sessionId: spawnedSession(data)?.id, queued: queuedSpawn(data) };
+	};
 	// The interface a plain submit asks for; a TUI-only agent cannot open Chat.
 	const submitMode: TaskLaunchOptions["interfaceMode"] = isChatOnlyAgent(selectedAgent) ? "chat" : requiresTuiFallback ? "tui" : undefined;
 	const launchFallback = (brief: string, clientRequestId?: string, files?: FileAttachmentPayload[]) =>
@@ -1555,6 +1592,8 @@ export function useTaskLaunch({ projectId, hostId }: {
 	return {
 		launch,
 		launchFallback,
+		checkWorkerLimit,
+		queue,
 		// What a plain send would request right now, to save alongside a send.
 		launchSnapshot: (): LaunchReplay => ({
 			agent: selectedAgent || undefined,

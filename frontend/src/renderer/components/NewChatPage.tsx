@@ -14,7 +14,8 @@ import { PLAN_REFUSAL_CODES } from "../lib/cloud-cp/client";
 import { dropReportPrompt, sessionNameFromBrief } from "../lib/report-problem";
 import { chatDraftScopeKey, newChatDraftScope, readChatSessionDraft, writeChatAttachments, writeChatComposerText } from "../lib/chat-drafts";
 import { labelForHost } from "../lib/host-clients";
-import { sessionNavigateTarget } from "../lib/navigate-to-session";
+import { projectNavigateTarget, sessionNavigateTarget } from "../lib/navigate-to-session";
+import { WorkerLimitDialog } from "./WorkerLimitDialog";
 import { openComposerModelPicker, toggleComposerDictation } from "../lib/composer-shortcuts";
 import { useSessionShortcut } from "../hooks/useAppShortcut";
 import { CLOUD_PROJECT_KIND, CLOUD_STANDALONE_WORKSPACE_ID, isScratchpadWorkspace, STANDALONE_WORKSPACE_ID } from "../types/workspace";
@@ -105,6 +106,12 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 	const composerRef = useRef<ChatComposerHandle | null>(null);
 	// The settings bar the brief was sent with, held still until the session takes over.
 	const [launched, setLaunched] = useState<LaunchSettings>();
+	// The question asked when the project's workers fill its limit: queue the task or start it anyway.
+	const [limitAsk, setLimitAsk] = useState<{ active: number; limit: number; canQueue: boolean; answer: (choice: "queue" | "start" | "cancel") => void }>();
+	const askWorkerLimit = (full: { active: number; limit: number }, canQueue: boolean) =>
+		new Promise<"queue" | "start" | "cancel">((resolve) => {
+			setLimitAsk({ ...full, canQueue, answer: (choice) => { setLimitAsk(undefined); resolve(choice); } });
+		});
 	// A failed fallback start has no composer send to report it, so the page does.
 	const [fallbackFailed, setFallbackFailed] = useState(false);
 	// A load error a send already reported in the composer.
@@ -372,6 +379,30 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 			const launch = taskRef.current;
 			const settings = saved?.settings ?? barRef.current;
 			const replay = saved?.replay ?? launch.launchSnapshot();
+			// A first send past the project's worker limit asks whether it waits in the
+			// queue; a retry already went through that question.
+			const full = saved ? null : await launch.checkWorkerLimit();
+			if (full) {
+				const choice = await askWorkerLimit(full, !attachments?.length);
+				if (choice === "cancel") throw Object.assign(new Error(t("workerLimit.cancelled")), { name: "TaskCreateError", code: "TASK_LIMIT_CANCELLED" });
+				if (choice === "queue") {
+					const outcome = await launch.queue(settings.ultracode ? withUltracode(text) : text, { replay });
+					if (outcome.queued) {
+						resolveLaunch(clientMessageId);
+						setEcho(undefined);
+						setLaunched(undefined);
+						useUiStore.getState().showGlobalToast(t("workerLimit.queued", { position: outcome.queued.position }), undefined, "success");
+						void navigate(projectNavigateTarget(target.projectId, target.hostId));
+						return;
+					}
+					if (outcome.sessionId) {
+						resolveLaunch(clientMessageId);
+						await openSession(outcome.sessionId, brief, settings, replay.mode ?? launch.effectiveInterface, target);
+						return;
+					}
+					throw new Error(t("newTask.noSession"));
+				}
+			}
 			setLaunched(settings);
 			writePendingLaunch(hostKey, { clientMessageId, projectId: target.projectId, replay, settings });
 			// Ultracode is the one saved with the send, so a retry asks for it as the first try did.
@@ -629,6 +660,15 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 					</>
 				)}
 				draftNotice={notice}
+			/>
+			<WorkerLimitDialog
+				open={limitAsk !== undefined}
+				active={limitAsk?.active ?? 0}
+				limit={limitAsk?.limit ?? 0}
+				canQueue={limitAsk?.canQueue ?? false}
+				onQueue={() => limitAsk?.answer("queue")}
+				onStart={() => limitAsk?.answer("start")}
+				onCancel={() => limitAsk?.answer("cancel")}
 			/>
 		</div>
 	);

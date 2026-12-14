@@ -4383,6 +4383,48 @@ describe("useTaskLaunch agent choices", () => {
 	});
 });
 
+describe("useTaskLaunch worker limit", () => {
+	let task!: ReturnType<typeof useTaskLaunch>;
+	function Probe({ projectId = "proj-1" }: { projectId?: string }) {
+		task = useTaskLaunch({ projectId });
+		return null;
+	}
+
+	it("reports a full project and lets a full one through when the read fails", async () => {
+		h.get.mockImplementation(async (path: string) => path === "/api/v1/projects/{id}/worker-queue"
+			? { data: { active: 5, limit: 5, entries: [] } }
+			: { data: { status: "ok", project: { agent: "claude-code", config: {} } } });
+		render(<Wrap><Probe /></Wrap>);
+		await waitFor(() => expect(task).toBeDefined());
+		await expect(task.checkWorkerLimit()).resolves.toEqual({ active: 5, limit: 5 });
+		h.get.mockImplementation(async (path: string) => path === "/api/v1/projects/{id}/worker-queue"
+			? { data: { active: 2, limit: 5, entries: [] } }
+			: { data: { status: "ok", project: { agent: "claude-code", config: {} } } });
+		await expect(task.checkWorkerLimit()).resolves.toBeNull();
+		h.get.mockImplementation(async (path: string) => path === "/api/v1/projects/{id}/worker-queue"
+			? { error: { message: "down" } }
+			: { data: { status: "ok", project: { agent: "claude-code", config: {} } } });
+		await expect(task.checkWorkerLimit()).resolves.toBeNull();
+	});
+
+	it("queues the task with what the send would start with", async () => {
+		h.get.mockResolvedValue({ data: { status: "ok", project: { agent: "claude-code", config: {} } } });
+		h.post.mockImplementation(async (path: string) => path === "/api/v1/sessions"
+			? { data: { queued: { id: 7, projectId: "proj-1", reason: "capacity", waitingOn: [], position: 2, createdAt: "2026-12-14T09:00:00Z", active: 5, limit: 5 } } }
+			: { data: {} });
+		render(<Wrap><Probe /></Wrap>);
+		await waitFor(() => expect(task).toBeDefined());
+		const outcome = await task.queue("Fix the build", { replay: { agent: "codex", model: "gpt-6", effort: "high", approvalMode: "auto", mode: "chat" } });
+		expect(outcome.queued?.position).toBe(2);
+		expect(outcome.sessionId).toBeUndefined();
+		const call = h.post.mock.calls.find(([path]) => path === "/api/v1/sessions");
+		expect(call?.[1]?.body).toEqual(expect.objectContaining({
+			projectId: "proj-1", kind: "worker", whenFull: "queue", prompt: "Fix the build",
+			harness: "codex", model: "gpt-6", effort: "high", approvalMode: "auto", mode: "chat",
+		}));
+	});
+});
+
 describe("useTaskLaunch Cloud start on send", () => {
 	beforeEach(() => {
 		h.cloudProjects.length = 0;
