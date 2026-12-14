@@ -13,6 +13,8 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	workflowPanelKeys: { firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id] },
 }));
 vi.mock("../../../lib/bridge", () => ({ aoBridge: { app: { openExternal } } }));
+const workerQueue = vi.hoisted(() => ({ entries: [] as unknown[] }));
+vi.mock("../../../hooks/useWorkerQueue", () => ({ useWorkerQueue: () => ({ data: { active: 5, limit: 5, entries: workerQueue.entries } }) }));
 
 import { WorkerSummaryTab } from "./WorkerSummaryTab";
 
@@ -162,5 +164,33 @@ describe("WorkerSummaryTab order", () => {
 		const alone = { ...nodeOf(42), dependsOn: [], dependencies: [] };
 		renderTab(42, alone, { ...plan, nodes: [alone] });
 		expect(screen.getByText("It depends on nobody and blocks nobody.")).toBeInTheDocument();
+	});
+});
+
+describe("a worker waiting in the queue", () => {
+	const created = workflowDemoPlan("created", "orch");
+	const node41 = () => created.nodes.find((n) => n.subIssue.number === 41) as (typeof created.nodes)[number];
+	beforeEach(() => { workerQueue.entries = []; });
+
+	it("says why it waits, its place and what it starts with", () => {
+		workerQueue.entries = [{ id: 7, projectId: "p", issueNumber: 41, reason: "capacity", waitingOn: [], position: 2, createdAt: "2026-12-14T09:00:00Z", active: 5, limit: 5, planned: { agent: "codex", model: "gpt-6", effort: "high" } }];
+		render(
+			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+				<TooltipProvider><WorkerSummaryTab node={node41()} onSelect={vi.fn()} plan={created} /></TooltipProvider>
+			</QueryClientProvider>,
+		);
+		const section = screen.getByRole("region", { name: "In the queue" });
+		expect(section).toHaveTextContent("No free place (5 of 5)");
+		expect(section).toHaveTextContent("Place 2 in the queue");
+		expect(section).toHaveTextContent("Starts with Codex · gpt-6 · high");
+	});
+
+	it("shows no queue section for a worker that is not queued", () => {
+		render(
+			<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+				<TooltipProvider><WorkerSummaryTab node={node41()} onSelect={vi.fn()} plan={created} /></TooltipProvider>
+			</QueryClientProvider>,
+		);
+		expect(screen.queryByRole("region", { name: "In the queue" })).not.toBeInTheDocument();
 	});
 });

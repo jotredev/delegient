@@ -11,6 +11,7 @@ import { CopyButton } from "./CopyButton";
 import { PanelDisclosure } from "./PanelDisclosure";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelSection } from "./PanelSection";
+import { useQueuedEntry } from "./QueuedWorkerSection";
 
 type PlanNode = WorkflowPlan["nodes"][number];
 
@@ -132,7 +133,7 @@ function Correction({ prompt }: { prompt: DeliveredPrompt }) {
  * orchestrator wrote it. Without any section, the text Delegient delivered is shown as read-only
  * markdown and says so. Corrections come from the delivered prompts, with who caused each.
  */
-export function WorkerInstructionsTab({ node }: { node: PlanNode }) {
+export function WorkerInstructionsTab({ node, projectId }: { node: PlanNode; projectId?: string }) {
 	const { t } = useTranslation();
 	const sessionId = node.workerSessionId;
 	const prompts = useWorkerPrompts(sessionId, true);
@@ -146,8 +147,21 @@ export function WorkerInstructionsTab({ node }: { node: PlanNode }) {
 	}, [recorded, prompts.data, request.data]);
 	const rows = useMemo(() => briefRows(node.brief), [node.brief]);
 	const sectioned = hasBriefRows(rows);
+	const queued = useQueuedEntry(projectId, node);
 
 	const title = t("workflow.tab.instructions");
+	if (!sessionId && queued?.promptPreview) {
+		// A queued worker: what the plan asked of it, and the text it receives when it starts.
+		const willReceive = t("workflow.instructions.willReceive");
+		return (
+			<div data-testid="worker-instructions">
+				{sectioned ? <PanelSection><BriefSections rows={rows} /></PanelSection> : null}
+				<PanelSection aria-label={willReceive} title={willReceive}>
+					<ChatMarkdown className="text-sm" safeOrigin text={queued.promptPreview} />
+				</PanelSection>
+			</div>
+		);
+	}
 	if (!sessionId) return <PanelSection title={title}><PanelEmpty>{t("workflow.instructions.notStarted")}</PanelEmpty></PanelSection>;
 	if (prompts.isPending || (prompts.isSuccess && !recorded && request.isPending)) return <PanelSection title={title}><PanelEmpty>{t("workflow.instructions.loading")}</PanelEmpty></PanelSection>;
 	if (prompts.isError) return <PanelSection title={title}><PanelEmpty>{t("workflow.instructions.error")}</PanelEmpty></PanelSection>;

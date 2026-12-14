@@ -2,6 +2,7 @@ import type { NodeProps } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
+import { queuedEntryFor } from "../../lib/workflow-panel-model";
 import { workerStateView } from "../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../lib/workflow-agent";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
@@ -12,13 +13,16 @@ import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
-	const { orientation, now, select, agentDefaults, tabStopId } = useWorkflowMap();
+	const { orientation, now, select, agentDefaults, tabStopId, queue } = useWorkflowMap();
 	if (data.kind !== "worker") return null;
 	const { node, waitingOn, returned } = data;
 	const view = workerStateView(node.state);
 	const started = node.state !== "waiting_deps" && node.state !== "queued";
 	const isE2E = node.kind === "e2e";
 	const live = node.state === "working" || node.state === "fixing";
+	// A dependency wait already shows in its chips; only a missing place is said here.
+	const queued = queuedEntryFor(node, queue);
+	const noPlace = queued?.reason === "capacity" && queued.limit !== null ? queued : null;
 	return (
 		<WorkflowNodeShell
 			body={
@@ -36,6 +40,7 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 							{isE2E ? <RefChip>{t("workflow.worker.onlyTests")}</RefChip> : null}
 						</RefChips>
 					) : null}
+					{noPlace ? <div className="text-xs text-muted-foreground">{t("workflow.queue.capacity", { active: noPlace.active, limit: noPlace.limit })}</div> : null}
 					<WorkflowDependencyWait chips={waitingOn} onOpen={(mapId) => select({ nodeId: mapId })} tabbable={tabStopId === id} />
 					{returned ? <div className="text-xs text-(--sb-coral)">{t("workflow.worker.changesRequested")}</div> : null}
 					{live ? (

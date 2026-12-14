@@ -16,6 +16,7 @@ import { conditionKey, useGateText } from "./gate-text";
 import { PanelDisclosure } from "./PanelDisclosure";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelSection } from "./PanelSection";
+import { QueuedWorkerSection, useQueuedEntry } from "./QueuedWorkerSection";
 
 type PlanNode = WorkflowPlan["nodes"][number];
 
@@ -170,8 +171,10 @@ export function WorkerSummaryTab({ plan, node, onSelect }: { plan: WorkflowPlan;
 	const pr = prs.data?.find((candidate) => candidate.number === node.pr?.number) ?? prs.data?.[0];
 	const checks = pr?.ci.checks ?? [];
 	const independent = order.waitedFor.length + order.waitsFor.length + order.unblocks.length === 0;
+	const queued = useQueuedEntry(plan.projectId, node);
 	return (
 		<div data-testid="worker-summary">
+			{queued ? <QueuedWorkerSection entry={queued} /> : null}
 			<IntegrationGate checks={checks} node={node} />
 			<PanelSection title={t(!brief?.body && request.data ? "workflow.summary.askedOf" : "workflow.summary.willDo")}>
 				{brief?.body ? (

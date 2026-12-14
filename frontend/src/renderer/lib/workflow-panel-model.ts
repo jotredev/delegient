@@ -2,6 +2,7 @@ import type { components } from "../../api/schema";
 import type { WorkspaceFileSummary, WorkspaceFilesResponse, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
 import type { MessageKey, PluralMessageKey } from "../i18n/messages";
 import type { DiffRow } from "./diff-parser";
+import type { QueuedSpawn } from "./spawn-response";
 import type { WorkflowNode, WorkflowPlan, WorkflowReviewer } from "./workflow-graph";
 
 export type PlanNode = WorkflowNode;
@@ -585,4 +586,10 @@ export function finalPrChecklist(plan: WorkflowPlan): FinalPrChecklist {
 		verdict: subIssues.ok && ci === true && conflicts !== false ? "yes" : "notYet",
 		yourReview,
 	};
+}
+
+/** The project's queued entry for a node's sub-issue, while the node has no worker yet. */
+export function queuedEntryFor(node: PlanNode, entries: readonly QueuedSpawn[]): QueuedSpawn | null {
+	if (node.workerSessionId) return null;
+	return entries.find((entry) => entry.issueNumber !== undefined && entry.issueNumber === node.subIssue.number) ?? null;
 }

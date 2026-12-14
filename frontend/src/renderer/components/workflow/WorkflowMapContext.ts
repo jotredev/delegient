@@ -1,5 +1,6 @@
 import type { Node } from "@xyflow/react";
 import { createContext, useContext } from "react";
+import type { QueuedSpawn } from "../../lib/spawn-response";
 import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
 import type { MapNodeData, MapOrientation } from "../../lib/workflow-graph";
 
@@ -27,6 +28,8 @@ export type WorkflowMapContextValue = {
 	orchestratorAgent: string;
 	/** The one card that is a Tab stop (arrow keys move between cards); chips and menus follow it. */
 	tabStopId: string;
+	/** The project's tasks waiting in the worker queue, matched to cards by sub-issue. */
+	queue: QueuedSpawn[];
 };
 
 const noop = () => undefined;
@@ -44,6 +47,7 @@ export const WorkflowMapContext = createContext<WorkflowMapContextValue>({
 	agentDefaults: {},
 	orchestratorAgent: "",
 	tabStopId: "",
+	queue: [],
 });
 
 export function useWorkflowMap(): WorkflowMapContextValue {

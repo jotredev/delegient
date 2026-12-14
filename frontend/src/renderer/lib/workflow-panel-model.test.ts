@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode } from "./workflow-graph";
 import { parseUnifiedDiff } from "./diff-parser";
-import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, correctionAsker, type DeliveredPrompt, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary } from "./workflow-panel-model";
+import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, correctionAsker, type DeliveredPrompt, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary, queuedEntryFor } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -352,5 +352,18 @@ describe("brief rows and corrections", () => {
 		expect(parseCorrectionList("Pidió:\n\n1. Uno\n2) Dos\n   sigue\n\nSube al mismo PR.")).toEqual({ intro: "Pidió:", items: ["Uno", "Dos sigue"], closing: "Sube al mismo PR." });
 		expect(parseCorrectionList("- a\n* b")?.items).toEqual(["a", "b"]);
 		expect(parseCorrectionList("Solo texto, sin lista.")).toBeNull();
+	});
+});
+
+describe("queuedEntryFor", () => {
+	const entry = (issueNumber: number | undefined) => ({ id: 7, projectId: "p", issueNumber, reason: "capacity" as const, waitingOn: [], position: 1, createdAt: "2026-12-14T09:00:00Z", active: 5, limit: 5 });
+
+	it("finds the queued entry of a node by its sub-issue while it has no worker", () => {
+		expect(queuedEntryFor({ subIssue: { number: 41 }, workerSessionId: null } as never, [entry(40), entry(41)])?.issueNumber).toBe(41);
+	});
+
+	it("finds none once the node has a worker, or for another sub-issue", () => {
+		expect(queuedEntryFor({ subIssue: { number: 41 }, workerSessionId: "w-41" } as never, [entry(41)])).toBeNull();
+		expect(queuedEntryFor({ subIssue: { number: 42 }, workerSessionId: null } as never, [entry(41), entry(undefined)])).toBeNull();
 	});
 });

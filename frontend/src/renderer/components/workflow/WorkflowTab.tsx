@@ -10,6 +10,7 @@ import { WorkflowMap, type WorkflowSelection } from "./WorkflowMap";
 import type { PanelLayout } from "./panel/PanelFrame";
 import { PanelSlot } from "./panel/PanelSlot";
 import { panelSize } from "./panel/panel-size";
+import { useWorkerQueue } from "../../hooks/useWorkerQueue";
 
 export const WORKFLOW_TAB_KEY = "workflow";
 
@@ -33,6 +34,7 @@ export function WorkflowTab({ session, onGoToChat }: {
 	const { t } = useTranslation();
 	const { plan, isLoading, isError, refetch } = useSessionWorkflowPlanQuery(session.id);
 	const agentDefaults = useWorkflowAgentDefaults(plan?.projectId);
+	const workerQueue = useWorkerQueue(plan?.projectId);
 	const [selection, setSelection] = useState<WorkflowSelection>(null);
 	const rootRef = useRef<HTMLDivElement>(null);
 	const [pane, setPane] = useState({ width: 0, height: 0 });
@@ -103,7 +105,7 @@ export function WorkflowTab({ session, onGoToChat }: {
 				</p>
 			) : null}
 			<div className="min-h-0 min-w-0">
-				<WorkflowMap agentDefaults={agentDefaults} onGoToChat={onGoToChat} orchestratorAgent={session.provider} onSelect={setSelection} plan={plan} selection={panelOpen ? selection : null} />
+				<WorkflowMap agentDefaults={agentDefaults} queue={workerQueue.data?.entries} onGoToChat={onGoToChat} orchestratorAgent={session.provider} onSelect={setSelection} plan={plan} selection={panelOpen ? selection : null} />
 			</div>
 			<PanelSlot layout={layout} open={panelOpen} size={size}>
 				{selection ? (

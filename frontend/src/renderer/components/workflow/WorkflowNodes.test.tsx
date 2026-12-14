@@ -27,6 +27,7 @@ const base: WorkflowMapContextValue = {
 	agentDefaults: {},
 	orchestratorAgent: "",
 	tabStopId: "",
+	queue: [],
 };
 
 function renderNode(
@@ -50,6 +51,8 @@ function renderNode(
 }
 
 const mid = () => workflowDemoPlan("midflight", "s1");
+
+const queuedEntry = (issueNumber: number, over: Record<string, unknown> = {}) => ({ id: 7, projectId: "p", issueNumber, reason: "capacity", waitingOn: [], position: 1, createdAt: "2026-12-14T09:00:00Z", active: 5, limit: 5, ...over });
 
 beforeEach(() => {
 	installReactFlowDomMocks();
@@ -281,5 +284,15 @@ describe("issue, final PR, sync and end nodes", () => {
 	it("end node text changes when the plan is integrated", () => {
 		renderNode(EndNode, workflowDemoPlan("done", "s1"), "end");
 		expect(screen.getByRole("button", { name: "Merged into main" })).toBeInTheDocument();
+	});
+
+	it("says a queued worker waits for a free place", () => {
+		renderNode(WorkerNode, workflowDemoPlan("created", "s1"), mapId.worker("node-41"), { queue: [queuedEntry(41)] as never });
+		expect(screen.getByText("No free place (5 of 5)")).toBeInTheDocument();
+	});
+
+	it("says nothing about the queue for a worker that is not in it", () => {
+		renderNode(WorkerNode, workflowDemoPlan("created", "s1"), mapId.worker("node-41"), { queue: [] });
+		expect(screen.queryByText(/No free place/)).not.toBeInTheDocument();
 	});
 });
