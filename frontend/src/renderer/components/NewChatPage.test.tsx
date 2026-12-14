@@ -247,7 +247,7 @@ describe("NewChatPage", () => {
 			expect(dialog).toHaveTextContent("5 of 5 workers are running in this project.");
 			await userEvent.click(screen.getByRole("button", { name: "Queue it" }));
 			await act(async () => { await sent; });
-			expect(h.queue).toHaveBeenCalledWith("Fix the build", { replay: { agent: "codex", model: "gpt-6", effort: "high", approvalMode: undefined, mode: undefined } });
+			expect(h.queue).toHaveBeenCalledWith("Fix the build", { replay: { agent: "codex", model: "gpt-6", effort: "high", approvalMode: undefined, mode: undefined }, clientRequestId: "cid-1" });
 			expect(h.launch).not.toHaveBeenCalled();
 			await waitFor(() => expect(h.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId", params: { projectId: "proj-1" } }));
 			expect(useUiStore.getState().globalToast?.title).toBe("Task queued in place 2. It starts on its own when a place frees.");

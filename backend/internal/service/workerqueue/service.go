@@ -42,14 +42,22 @@ type Dependencies interface {
 	WaitingOn(ctx context.Context, projectID domain.ProjectID, issueNumber int) (waitingOn []int, inPlan bool, err error)
 }
 
+// ClientRequests finds the session a client request id already started.
+type ClientRequests interface {
+	GetSessionByClientRequestID(ctx context.Context, id string) (domain.SessionRecord, bool, error)
+}
+
 // Deps wires a Service.
 type Deps struct {
 	Store        Store
 	Sessions     Sessions
 	Projects     ProjectConfigs
 	Dependencies Dependencies
-	Clock        func() time.Time
-	Log          *slog.Logger
+	// ClientRequests lets a retry of a request that already started a session
+	// through to Spawn, which replays it. Nil skips the check.
+	ClientRequests ClientRequests
+	Clock          func() time.Time
+	Log            *slog.Logger
 }
 
 // Service admits spawns against a project's worker limit and starts queued
@@ -60,6 +68,9 @@ type Service struct {
 	mu       sync.Mutex
 	locks    map[domain.ProjectID]*sync.Mutex
 	reserved map[domain.ProjectID]int
+	// starting holds the entries whose start is in flight: they stay in the
+	// store until it succeeds or fails for good, so a stop never loses them.
+	starting map[domain.QueuedSpawnID]bool
 	nudge    chan domain.ProjectID
 }
 
@@ -71,7 +82,7 @@ func New(d Deps) *Service {
 	if d.Log == nil {
 		d.Log = slog.Default()
 	}
-	return &Service{d: d, locks: map[domain.ProjectID]*sync.Mutex{}, reserved: map[domain.ProjectID]int{}, nudge: make(chan domain.ProjectID, 64)}
+	return &Service{d: d, locks: map[domain.ProjectID]*sync.Mutex{}, reserved: map[domain.ProjectID]int{}, starting: map[domain.QueuedSpawnID]bool{}, nudge: make(chan domain.ProjectID, 64)}
 }
 
 // AdmitInput is one spawn request seen by admission.
@@ -113,10 +124,13 @@ func (s *Service) Admit(ctx context.Context, in AdmitInput) (Ticket, error) {
 	if !fromOrchestrator && !in.WantsQueue {
 		return Ticket{Release: noRelease}, nil
 	}
+	if replayed, err := s.alreadyStarted(ctx, in.Request.ClientRequestID); err != nil || replayed {
+		return Ticket{Release: noRelease}, err
+	}
 	unlock := s.lockProject(in.ProjectID)
 	defer unlock()
 
-	if existing, ok, err := s.d.Store.FindQueuedSpawnByIssue(ctx, in.ProjectID, in.IssueNumber); err != nil {
+	if existing, ok, err := s.findExisting(ctx, in); err != nil {
 		return Ticket{}, err
 	} else if ok {
 		return s.queuedTicket(ctx, existing)
@@ -254,5 +268,52 @@ func (s *Service) reserve(projectID domain.ProjectID) func() {
 			}
 			s.mu.Unlock()
 		})
+	}
+}
+
+// alreadyStarted reports whether a client request id already started a
+// session: its retry goes to Spawn, which replays that session.
+func (s *Service) alreadyStarted(ctx context.Context, clientRequestID string) (bool, error) {
+	if clientRequestID == "" || s.d.ClientRequests == nil {
+		return false, nil
+	}
+	_, found, err := s.d.ClientRequests.GetSessionByClientRequestID(ctx, clientRequestID)
+	return found, err
+}
+
+// findExisting returns the entry already queued for the same sub-issue or the
+// same client request, so a repeated request never queues twice.
+func (s *Service) findExisting(ctx context.Context, in AdmitInput) (domain.QueuedSpawn, bool, error) {
+	if existing, ok, err := s.d.Store.FindQueuedSpawnByIssue(ctx, in.ProjectID, in.IssueNumber); err != nil || ok {
+		return existing, ok, err
+	}
+	if in.Request.ClientRequestID == "" {
+		return domain.QueuedSpawn{}, false, nil
+	}
+	entries, err := s.d.Store.ListQueuedSpawns(ctx, in.ProjectID)
+	if err != nil {
+		return domain.QueuedSpawn{}, false, err
+	}
+	for _, e := range entries {
+		if e.Request.ClientRequestID == in.Request.ClientRequestID {
+			return e, true, nil
+		}
+	}
+	return domain.QueuedSpawn{}, false, nil
+}
+
+func (s *Service) isStarting(id domain.QueuedSpawnID) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.starting[id]
+}
+
+func (s *Service) setStarting(id domain.QueuedSpawnID, on bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if on {
+		s.starting[id] = true
+	} else {
+		delete(s.starting, id)
 	}
 }

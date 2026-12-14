@@ -4414,12 +4414,12 @@ describe("useTaskLaunch worker limit", () => {
 			: { data: {} });
 		render(<Wrap><Probe /></Wrap>);
 		await waitFor(() => expect(task).toBeDefined());
-		const outcome = await task.queue("Fix the build", { replay: { agent: "codex", model: "gpt-6", effort: "high", approvalMode: "auto", mode: "chat" } });
+		const outcome = await task.queue("Fix the build", { replay: { agent: "codex", model: "gpt-6", effort: "high", approvalMode: "auto", mode: "chat" }, clientRequestId: "cid-1" });
 		expect(outcome.queued?.position).toBe(2);
 		expect(outcome.sessionId).toBeUndefined();
 		const call = h.post.mock.calls.find(([path]) => path === "/api/v1/sessions");
 		expect(call?.[1]?.body).toEqual(expect.objectContaining({
-			projectId: "proj-1", kind: "worker", whenFull: "queue", prompt: "Fix the build",
+			projectId: "proj-1", kind: "worker", whenFull: "queue", prompt: "Fix the build", clientRequestId: "cid-1",
 			harness: "codex", model: "gpt-6", effort: "high", approvalMode: "auto", mode: "chat",
 		}));
 	});

@@ -36,6 +36,11 @@ func removedNotice(e domain.QueuedSpawn) string {
 // while it is live, else to the project's newest live orchestrator. With none,
 // the notice stays in the log only.
 func (s *Service) tellOrchestrator(ctx context.Context, e domain.QueuedSpawn, text string) {
+	if e.Request.ParentSessionID == "" {
+		// The person queued it from the app; no orchestrator asked for it.
+		s.d.Log.Info("worker queue: a task the user queued", "project", e.ProjectID, "notice", text)
+		return
+	}
 	orchestrators, err := s.orchestrators(ctx, e.ProjectID)
 	if err != nil {
 		s.d.Log.Warn("worker queue: list orchestrators for a notice", "project", e.ProjectID, "err", err)

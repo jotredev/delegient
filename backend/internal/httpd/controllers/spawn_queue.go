@@ -85,7 +85,7 @@ type QueuedSpawnResponse struct {
 	Queued QueuedSpawnView `json:"queued"`
 }
 
-func spawnAdmitInput(in SpawnSessionRequest, displayName string, hasAttachments bool) workerqueue.AdmitInput {
+func spawnAdmitInput(in SpawnSessionRequest, displayName, requestHash string, hasAttachments bool) workerqueue.AdmitInput {
 	issue, _ := domain.ParseIssueNumber(in.IssueID)
 	return workerqueue.AdmitInput{
 		ProjectID:       in.ProjectID,
@@ -101,6 +101,7 @@ func spawnAdmitInput(in SpawnSessionRequest, displayName string, hasAttachments 
 			Mode: in.Mode, ApprovalMode: in.ApprovalMode, RequestedOutput: in.RequestedOutput,
 			DisplayNameExplicit: in.DisplayNameExplicit && displayName != "", TerminateOnPRMerge: in.TerminateOnPRMerge,
 			EffortOverride: strings.TrimSpace(in.Effort) != "", FastMode: in.FastMode, Async: in.Async && in.ProjectID != "",
+			ClientRequestID: in.ClientRequestID, ClientRequestHash: requestHash,
 		},
 	}
 }

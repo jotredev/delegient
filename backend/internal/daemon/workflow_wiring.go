@@ -155,11 +155,12 @@ type queueSessions interface {
 
 func newWorkerQueue(store *sqlite.Store, sessions queueSessions, log *slog.Logger) *workerqueue.Service {
 	return workerqueue.New(workerqueue.Deps{
-		Store:        store,
-		Sessions:     sessions,
-		Projects:     queueProjects{store: store},
-		Dependencies: workflowDependencies{plans: store, reader: workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})},
-		Log:          log,
+		Store:          store,
+		Sessions:       sessions,
+		Projects:       queueProjects{store: store},
+		ClientRequests: store,
+		Dependencies:   workflowDependencies{plans: store, reader: workflowsvc.NewSnapshotReader(workflowFacts{Store: store, sessions: sessions})},
+		Log:            log,
 	})
 }
 

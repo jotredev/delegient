@@ -84,9 +84,12 @@ func TestSpawnWithAPlaceStartsAndReleasesTheReservation(t *testing.T) {
 	svc := &spawnOnlySessions{}
 	queue := &fakeAdmission{}
 	c := &SessionsController{Svc: svc, Queue: queue}
-	rec, _ := postSpawn(t, c, `{"projectId":"p","whenFull":"queue","prompt":"go"}`)
+	rec, _ := postSpawn(t, c, `{"projectId":"p","whenFull":"queue","prompt":"go","clientRequestId":"cid-1"}`)
 	if rec.Code != http.StatusCreated || svc.spawned != 1 || !queue.released || !queue.got.WantsQueue {
 		t.Fatalf("status=%d spawned=%d released=%t wants=%t", rec.Code, svc.spawned, queue.released, queue.got.WantsQueue)
+	}
+	if queue.got.Request.ClientRequestID != "cid-1" || queue.got.Request.ClientRequestHash == "" {
+		t.Fatalf("admission lost the client request: %+v", queue.got.Request)
 	}
 }
 

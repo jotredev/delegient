@@ -1442,7 +1442,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 	};
 	// Puts a task in the project's worker queue instead of starting it. A place that
 	// freed meanwhile starts it at once, and its session comes back instead.
-	const queue = async (brief: string, { replay }: { replay: LaunchReplay }): Promise<{ sessionId?: string; queued?: QueuedSpawn }> => {
+	const queue = async (brief: string, { replay, clientRequestId }: { replay: LaunchReplay; clientRequestId?: string }): Promise<{ sessionId?: string; queued?: QueuedSpawn }> => {
 		if (!projectId) throw new AoError("TASK_QUEUE_NO_PROJECT", t("newTask.unableToStart"));
 		const { data, error: apiError } = await (hostId ? clientForHost(hostId) : apiClient).POST("/api/v1/sessions", {
 			body: {
@@ -1450,6 +1450,8 @@ export function useTaskLaunch({ projectId, hostId }: {
 				kind: "worker",
 				whenFull: "queue",
 				prompt: brief,
+				// A retry of the same send never queues the task twice.
+				...(clientRequestId ? { clientRequestId } : {}),
 				displayName: sessionNameFromBrief(brief) || undefined,
 				...(replay.agent ? { harness: replay.agent as components["schemas"]["SpawnSessionRequest"]["harness"] } : {}),
 				...(replay.model ? { model: replay.model } : {}),

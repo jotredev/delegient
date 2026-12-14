@@ -2,6 +2,7 @@ package workerqueue
 
 import (
 	"context"
+	"errors"
 	"slices"
 	"sync"
 	"time"
@@ -126,6 +127,9 @@ func (s *Service) claimReady(ctx context.Context, projectID domain.ProjectID) ([
 	reserved := s.reservedFor(projectID)
 	var out []claimed
 	for _, e := range entries {
+		if s.isStarting(e.ID) {
+			continue
+		}
 		reason, waiting := domain.QueueReason(""), []int(nil)
 		if e.IssueNumber > 0 && isOrchestratorIn(orchestrators, e.Request.ParentSessionID) {
 			w, inPlan, err := s.d.Dependencies.WaitingOn(ctx, projectID, e.IssueNumber)
@@ -147,13 +151,8 @@ func (s *Service) claimReady(ctx context.Context, projectID domain.ProjectID) ([
 			}
 			continue
 		}
-		deleted, err := s.d.Store.DeleteQueuedSpawn(ctx, e.ID)
-		if err != nil {
-			return out, err
-		}
-		if !deleted {
-			continue
-		}
+		// The entry stays stored while it starts; only its outcome removes it.
+		s.setStarting(e.ID, true)
 		out = append(out, claimed{entry: e, release: s.reserve(projectID)})
 		reserved++
 	}
@@ -171,7 +170,16 @@ func (s *Service) dropAll(ctx context.Context, projectID domain.ProjectID, entri
 
 func (s *Service) start(ctx context.Context, c claimed) {
 	defer c.release()
+	defer s.setStarting(c.entry.ID, false)
 	sess, _, _, err := s.d.Sessions.Spawn(ctx, toSpawnConfig(c.entry))
+	if err != nil && (errors.Is(err, context.Canceled) || ctx.Err() != nil) {
+		// The daemon is stopping: the task stays queued for its next run.
+		s.d.Log.Info("worker queue: queued spawn cut short; it stays queued", "project", c.entry.ProjectID, "issue", c.entry.IssueNumber, "err", err)
+		return
+	}
+	if _, delErr := s.d.Store.DeleteQueuedSpawn(context.WithoutCancel(ctx), c.entry.ID); delErr != nil {
+		s.d.Log.Warn("worker queue: remove a started entry", "project", c.entry.ProjectID, "entry", c.entry.ID, "err", delErr)
+	}
 	if err != nil {
 		s.d.Log.Warn("worker queue: queued spawn failed to start", "project", c.entry.ProjectID, "issue", c.entry.IssueNumber, "err", err)
 		s.tellOrchestrator(ctx, c.entry, failedNotice(c.entry, err))
@@ -231,5 +239,6 @@ func toSpawnConfig(e domain.QueuedSpawn) ports.SpawnConfig {
 		Prompt: r.Prompt, RequestedOutput: r.RequestedOutput, DisplayName: r.DisplayName, DisplayNameExplicit: r.DisplayNameExplicit,
 		TerminateOnPRMerge: r.TerminateOnPRMerge, AgentConfig: ports.AgentConfig{Model: r.Model, Effort: r.Effort, Permissions: r.ApprovalMode},
 		EffortOverride: r.EffortOverride, AgentAccountID: r.AccountID, Async: r.Async, FastMode: r.FastMode, AutoCompactWindow: r.AutoCompactWindow,
+		ClientRequestID: r.ClientRequestID, ClientRequestHash: r.ClientRequestHash,
 	}
 }

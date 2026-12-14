@@ -414,8 +414,15 @@ func (c *SessionsController) spawn(w http.ResponseWriter, r *http.Request) {
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", attachErr.code, attachErr.message, nil)
 		return
 	}
+	requestHash := ""
+	if in.ClientRequestID != "" {
+		keyless := in
+		keyless.ClientRequestID = ""
+		keyless.Attachments = nil
+		requestHash = clientRequestFingerprint("session", keyless, attachments)
+	}
 	if c.Queue != nil {
-		ticket, err := c.Queue.Admit(r.Context(), spawnAdmitInput(in, displayName, len(attachments) > 0))
+		ticket, err := c.Queue.Admit(r.Context(), spawnAdmitInput(in, displayName, requestHash, len(attachments) > 0))
 		if err != nil {
 			envelope.WriteError(w, r, err)
 			return
@@ -425,13 +432,6 @@ func (c *SessionsController) spawn(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		defer ticket.Release()
-	}
-	requestHash := ""
-	if in.ClientRequestID != "" {
-		keyless := in
-		keyless.ClientRequestID = ""
-		keyless.Attachments = nil
-		requestHash = clientRequestFingerprint("session", keyless, attachments)
 	}
 	// A standalone worker has no project to start in the background.
 	async := in.Async && in.ProjectID != ""

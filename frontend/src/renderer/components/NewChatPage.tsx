@@ -387,7 +387,7 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 				const choice = await askWorkerLimit(full, !attachments?.length);
 				if (choice === "cancel") throw new AoError("TASK_LIMIT_CANCELLED", t("workerLimit.cancelled"));
 				if (choice === "queue") {
-					const outcome = await launch.queue(settings.ultracode ? withUltracode(text) : text, { replay });
+					const outcome = await launch.queue(settings.ultracode ? withUltracode(text) : text, { replay, clientRequestId: clientMessageId });
 					if (outcome.queued) {
 						resolveLaunch(clientMessageId);
 						setEcho(undefined);

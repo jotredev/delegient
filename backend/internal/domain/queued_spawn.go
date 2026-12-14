@@ -45,6 +45,10 @@ type QueuedSpawnRequest struct {
 	EffortOverride      bool            `json:"effortOverride,omitempty"`
 	FastMode            bool            `json:"fastMode,omitempty"`
 	Async               bool            `json:"async,omitempty"`
+	// ClientRequestID and ClientRequestHash keep a retried request from
+	// queuing twice, and let a retry after the start replay its session.
+	ClientRequestID   string `json:"clientRequestId,omitempty"`
+	ClientRequestHash string `json:"clientRequestHash,omitempty"`
 }
 
 // QueuedSpawn is one worker spawn waiting for a place or for its dependencies.
