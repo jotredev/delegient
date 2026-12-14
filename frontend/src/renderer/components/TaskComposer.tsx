@@ -76,6 +76,7 @@ import { COMPOSER_MENU_WIDTH, TaskEffortPicker, TaskModelPicker } from "./TaskMo
 import { useModelTuning } from "./settings/ModelTuningControls";
 import { queuedSpawn, spawnedSession, type QueuedSpawn } from "../lib/spawn-response";
 import { fetchWorkerQueue } from "../hooks/useWorkerQueue";
+import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 import {
 	readTaskComposerPreferences,
 	rememberTaskComposerPreference,
@@ -1442,7 +1443,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 	// Puts a task in the project's worker queue instead of starting it. A place that
 	// freed meanwhile starts it at once, and its session comes back instead.
 	const queue = async (brief: string, { replay }: { replay: LaunchReplay }): Promise<{ sessionId?: string; queued?: QueuedSpawn }> => {
-		if (!projectId) throw new Error(t("newTask.unableToStart"));
+		if (!projectId) throw new AoError("TASK_QUEUE_NO_PROJECT", t("newTask.unableToStart"));
 		const { data, error: apiError } = await (hostId ? clientForHost(hostId) : apiClient).POST("/api/v1/sessions", {
 			body: {
 				projectId,

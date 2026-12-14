@@ -50,6 +50,7 @@ import { accountLetters } from "../lib/account-identity";
 import { Button } from "./ui/button";
 import { cn } from "../lib/utils";
 import { MAX_CLOUD_CP_BINARY_BYTES } from "../../shared/cloud-binary";
+import { AoError } from "../../../../packages/shared/telemetry/ao-error";
 
 /**
  * New task as a chat that has no session yet. The first send creates the
@@ -384,7 +385,7 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 			const full = saved ? null : await launch.checkWorkerLimit();
 			if (full) {
 				const choice = await askWorkerLimit(full, !attachments?.length);
-				if (choice === "cancel") throw Object.assign(new Error(t("workerLimit.cancelled")), { name: "TaskCreateError", code: "TASK_LIMIT_CANCELLED" });
+				if (choice === "cancel") throw new AoError("TASK_LIMIT_CANCELLED", t("workerLimit.cancelled"));
 				if (choice === "queue") {
 					const outcome = await launch.queue(settings.ultracode ? withUltracode(text) : text, { replay });
 					if (outcome.queued) {
@@ -400,7 +401,7 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 						await openSession(outcome.sessionId, brief, settings, replay.mode ?? launch.effectiveInterface, target);
 						return;
 					}
-					throw new Error(t("newTask.noSession"));
+					throw new AoError("TASK_QUEUE_NO_ANSWER", t("newTask.noSession"));
 				}
 			}
 			setLaunched(settings);
