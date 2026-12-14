@@ -80,9 +80,12 @@ type spawnedSession struct {
 }
 
 type spawnResult struct {
-	Session           spawnedSession `json:"session"`
-	PromptBytes       int            `json:"promptBytes,omitempty"`
-	SystemPromptBytes int            `json:"systemPromptBytes,omitempty"`
+	Session spawnedSession `json:"session"`
+	// Queued is set when the project's worker limit or the plan's dependencies
+	// hold the spawn in the queue (202); there is no session yet.
+	Queued            *queuedSpawn `json:"queued,omitempty"`
+	PromptBytes       int          `json:"promptBytes,omitempty"`
+	SystemPromptBytes int          `json:"systemPromptBytes,omitempty"`
 }
 
 func newSpawnCommand(ctx *commandContext) *cobra.Command {
@@ -208,6 +211,12 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 			if err := ctx.postSetupJSON(cmd.Context(), "sessions", req, &res); err != nil {
 				return err
 			}
+			if res.Queued != nil {
+				if opts.claimPR != "" {
+					return fmt.Errorf("the task is queued (entry %d), so --claim-pr cannot apply to it; remove it with `delegient spawn queue remove %d` and spawn again when a place frees", res.Queued.ID, res.Queued.ID)
+				}
+				return writeQueuedSpawn(cmd.OutOrStdout(), *res.Queued)
+			}
 			if strings.TrimSpace(res.Session.ID) == "" {
 				return fmt.Errorf("daemon returned empty session id for spawn")
 			}
@@ -291,6 +300,7 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 	f.BoolVar(&opts.noTakeover, "no-takeover", false, "Refuse if another active session owns the claimed PR (requires --claim-pr)")
 	f.BoolVar(&opts.review, "review", false, "Claim the PR to review it, not work on it: start with automatic CI and review-comment fixing and native auto-review off; implies --no-takeover (requires --claim-pr)")
 	f.BoolVar(&opts.skipAgentCheck, "skip-agent-check", false, "Skip CLI readiness warnings (the daemon still validates launch readiness)")
+	cmd.AddCommand(newSpawnQueueCommand(ctx))
 	return cmd
 }
 

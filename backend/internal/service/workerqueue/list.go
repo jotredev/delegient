@@ -1,0 +1,85 @@
+package workerqueue
+
+import (
+	"context"
+	"errors"
+	"fmt"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
+)
+
+// ErrEntryNotFound means the project has no queued entry with that id.
+var ErrEntryNotFound = errors.New("queued worker spawn not found")
+
+// QueueEntry is a queued spawn with its place in the queue and what it would
+// start with now.
+type QueueEntry struct {
+	domain.QueuedSpawn
+	Position int
+	Preview  sessionmanager.WorkerStartPreview
+}
+
+// QueueView is a project's worker places and its queue, oldest first.
+type QueueView struct {
+	Capacity Capacity
+	Entries  []QueueEntry
+}
+
+// List returns the project's places and queued spawns.
+func (s *Service) List(ctx context.Context, projectID domain.ProjectID) (QueueView, error) {
+	cfg, _, err := s.d.Projects.ProjectConfig(ctx, projectID)
+	if err != nil {
+		return QueueView{}, err
+	}
+	capacity, err := s.Capacity(ctx, projectID)
+	if err != nil {
+		return QueueView{}, err
+	}
+	entries, err := s.d.Store.ListQueuedSpawns(ctx, projectID)
+	if err != nil {
+		return QueueView{}, err
+	}
+	view := QueueView{Capacity: capacity, Entries: make([]QueueEntry, 0, len(entries))}
+	for i, e := range entries {
+		view.Entries = append(view.Entries, QueueEntry{QueuedSpawn: e, Position: i + 1, Preview: sessionmanager.PreviewWorkerStart(toSpawnConfig(e), cfg)})
+	}
+	return view, nil
+}
+
+// Remove takes an entry off the project's queue. When the user removes it, the
+// orchestrator that asked for it is told not to spawn it again.
+func (s *Service) Remove(ctx context.Context, projectID domain.ProjectID, id domain.QueuedSpawnID, byUser bool) error {
+	unlock := s.lockProject(projectID)
+	entries, err := s.d.Store.ListQueuedSpawns(ctx, projectID)
+	if err != nil {
+		unlock()
+		return err
+	}
+	var entry domain.QueuedSpawn
+	found := false
+	for _, e := range entries {
+		if e.ID == id {
+			entry, found = e, true
+			break
+		}
+	}
+	if !found {
+		unlock()
+		return fmt.Errorf("%w: %d in %s", ErrEntryNotFound, id, projectID)
+	}
+	deleted, err := s.d.Store.DeleteQueuedSpawn(ctx, id)
+	unlock()
+	if err != nil {
+		return err
+	}
+	if !deleted {
+		return fmt.Errorf("%w: %d in %s", ErrEntryNotFound, id, projectID)
+	}
+	s.d.Log.Info("worker queue: entry removed", "project", projectID, "issue", entry.IssueNumber, "byUser", byUser)
+	if byUser {
+		s.tellOrchestrator(ctx, entry, removedNotice(entry))
+	}
+	s.Nudge(projectID)
+	return nil
+}

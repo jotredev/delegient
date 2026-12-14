@@ -2441,6 +2441,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{id}/worker-queue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List a project's worker places and the worker spawns waiting in its queue */
+        get: operations["listWorkerQueue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{id}/worker-queue/{entryId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Remove a worker spawn from a project's queue */
+        delete: operations["removeQueuedWorker"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{projectId}/cues": {
         parameters: {
             query?: never;
@@ -9306,6 +9340,11 @@ export interface components {
             open: boolean;
             url: string;
         };
+        PlannedStart: {
+            agent?: string;
+            effort?: string;
+            model?: string;
+        };
         PostPRCommentRequest: {
             attachments?: components["schemas"]["PRCommentAttachment"][];
             body: string;
@@ -9561,9 +9600,13 @@ export interface components {
             issueNumber?: number;
             /** @description The project's worker limit; null when unlimited. */
             limit: null | number;
+            /** @description The agent, model and effort it would start with now. */
+            planned?: components["schemas"]["PlannedStart"];
             /** @description 1-based place in the project's queue. */
             position: number;
             projectId: string;
+            /** @description The task prompt the worker receives when it starts, built now; the issue context fetched at start is not in it. */
+            promptPreview?: string;
             /** @enum {string} */
             reason: "capacity" | "dependencies";
             /** @description The session that asked for it, usually an orchestrator. */
@@ -11450,6 +11493,12 @@ export interface components {
             account?: components["schemas"]["AgentAccountResponse"];
             /** @enum {string} */
             status: "waiting" | "complete" | "duplicate" | "mismatch" | "not_subscription";
+        };
+        WorkerQueue: {
+            active: number;
+            entries: components["schemas"]["QueuedSpawn"][];
+            /** @description The project's worker limit; null when unlimited. */
+            limit: null | number;
         };
         WorkflowBrief: {
             body: string;
@@ -20124,6 +20173,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PrepareTaskResponse"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    listWorkerQueue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Project identifier (registry key). */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WorkerQueue"];
+                };
+            };
+            /** @description Internal Server Error */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+            /** @description Not Implemented */
+            501: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
+                };
+            };
+        };
+    };
+    removeQueuedWorker: {
+        parameters: {
+            query?: {
+                /** @description The session removing it. Omitted means the user, and the orchestrator that asked for it is told. */
+                by?: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+                entryId: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No Content */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad Request */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["APIError"];
                 };
             };
             /** @description Not Found */

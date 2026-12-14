@@ -6258,6 +6258,93 @@ paths:
       summary: Speculatively create the next task's worktree
       tags:
       - projects
+  /api/v1/projects/{id}/worker-queue:
+    get:
+      operationId: listWorkerQueue
+      parameters:
+      - description: Project identifier (registry key).
+        in: path
+        name: id
+        required: true
+        schema:
+          description: Project identifier (registry key).
+          type: string
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkerQueue'
+          description: OK
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: List a project's worker places and the worker spawns waiting in its
+        queue
+      tags:
+      - projects
+  /api/v1/projects/{id}/worker-queue/{entryId}:
+    delete:
+      operationId: removeQueuedWorker
+      parameters:
+      - description: The session removing it. Omitted means the user, and the orchestrator
+          that asked for it is told.
+        in: query
+        name: by
+        schema:
+          description: The session removing it. Omitted means the user, and the orchestrator
+            that asked for it is told.
+          type: string
+      - in: path
+        name: id
+        required: true
+        schema:
+          type: string
+      - in: path
+        name: entryId
+        required: true
+        schema:
+          format: int64
+          type: integer
+      responses:
+        "204":
+          description: No Content
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Bad Request
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Found
+        "500":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Internal Server Error
+        "501":
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIError'
+          description: Not Implemented
+      summary: Remove a worker spawn from a project's queue
+      tags:
+      - projects
   /api/v1/projects/{projectId}/cues:
     get:
       operationId: listProjectCues
@@ -26714,6 +26801,15 @@ components:
       - open
       - layers
       type: object
+    PlannedStart:
+      properties:
+        agent:
+          type: string
+        effort:
+          type: string
+        model:
+          type: string
+      type: object
     PostPRCommentRequest:
       properties:
         attachments:
@@ -27352,10 +27448,17 @@ components:
           type:
           - "null"
           - integer
+        planned:
+          $ref: '#/components/schemas/PlannedStart'
+          description: The agent, model and effort it would start with now.
         position:
           description: 1-based place in the project's queue.
           type: integer
         projectId:
+          type: string
+        promptPreview:
+          description: The task prompt the worker receives when it starts, built now;
+            the issue context fetched at start is not in it.
           type: string
         reason:
           enum:
@@ -32131,6 +32234,24 @@ components:
           type: string
       required:
       - status
+      type: object
+    WorkerQueue:
+      properties:
+        active:
+          type: integer
+        entries:
+          items:
+            $ref: '#/components/schemas/QueuedSpawn'
+          type: array
+        limit:
+          description: The project's worker limit; null when unlimited.
+          type:
+          - "null"
+          - integer
+      required:
+      - active
+      - limit
+      - entries
       type: object
     WorkflowBrief:
       properties:

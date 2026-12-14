@@ -2,7 +2,6 @@ package httpd
 
 import (
 	"context"
-	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -636,7 +635,7 @@ func spawnAdmission(q controllers.WorkerQueue) controllers.SpawnAdmission {
 	return q
 }
 
-func projectsQueue(q controllers.WorkerQueue) interface{ Nudge(domain.ProjectID) } {
+func projectsQueue(q controllers.WorkerQueue) controllers.ProjectQueue {
 	if q == nil {
 		return nil
 	}

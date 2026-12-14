@@ -25,7 +25,10 @@ func (settingsOnlyProjects) UpdateSettings(context.Context, domain.ProjectID, pr
 	return projectsvc.Project{}, nil
 }
 
-type nudgeSpy struct{ projects []domain.ProjectID }
+type nudgeSpy struct {
+	ProjectQueue
+	projects []domain.ProjectID
+}
 
 func (n *nudgeSpy) Nudge(p domain.ProjectID) { n.projects = append(n.projects, p) }
 
