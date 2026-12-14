@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
 type sessionPromptRole string
@@ -23,6 +25,23 @@ type promptProject struct {
 	// WorkersRequestReview is the project's opt-in for workers to request an
 	// AO review of their own PR when it is ready.
 	WorkersRequestReview bool
+	// WorkerLimit is how many workers the project runs at once; 0 means the
+	// default. WorkerLimitUnlimited means it sets no limit.
+	WorkerLimit          int
+	WorkerLimitUnlimited bool
+}
+
+// workerLimitRule tells the orchestrator how many workers run at once and that
+// the daemon queues what does not fit or still waits on a dependency.
+func workerLimitRule(project promptProject) string {
+	if project.WorkerLimitUnlimited {
+		return "- There is no limit on workers at once in this project. Spawn every sub-issue once the plan is registered. A dependent sub-issue waits in the queue until the PR it depends on is merged into the issue branch, so it starts from that code."
+	}
+	limit := project.WorkerLimit
+	if limit <= 0 {
+		limit = domain.DefaultMaxParallelWorkers
+	}
+	return fmt.Sprintf("- Independent sub-issues run in parallel, up to %d workers at once in this project. A worker keeps its place until its sub-PR is merged into the issue branch. Spawn every sub-issue once the plan is registered: past the limit, `delegient spawn` queues the task and Delegient starts it when a place frees, and tells you. A dependent sub-issue also waits in the queue until the PR it depends on is merged into the issue branch, so it starts from that code.", limit)
 }
 
 type taskPromptConfig struct {
@@ -334,7 +353,7 @@ func issueFlowPrompt(project promptProject) string {
 		defQuoted = def
 	}
 	text := issueFlowTemplate
-	for _, r := range [][2]string{{"{{DEFAULT}}", defQuoted}, {"{{DEFAULT_NAME}}", def}, {"{{PROJECT}}", project.ID}} {
+	for _, r := range [][2]string{{"{{PARALLEL}}", workerLimitRule(project)}, {"{{DEFAULT}}", defQuoted}, {"{{DEFAULT_NAME}}", def}, {"{{PROJECT}}", project.ID}} {
 		text = strings.ReplaceAll(text, r[0], r[1])
 	}
 	return text
@@ -361,7 +380,7 @@ Everything you execute is tracked in GitHub as a parent issue with one sub-issue
 - After creating the sub-issues and before spawning the first worker, register the plan with ` + "`delegient workflow plan put --file <plan.json>`" + `: each sub-issue with its dependencies, agent, model and effort. Register it again whenever it changes (a new sub-issue, a changed dependency), so the person can follow the work in the Workflow view.
 - Launch each worker with ` + "`delegient spawn --project {{PROJECT}} --name \"<label>\" --issue <sub-issue> --base <issue-branch>`" + `. Its branch starts from the issue branch and its PR goes to the issue branch, never to {{DEFAULT}}.
 - Every worker includes the tests of its own part, and its reviewer rejects the PR without them. Use a separate test worker only for end-to-end tests: a sub-issue of the parent that you start when the pieces it tests are merged into the issue branch.
-- Independent sub-issues run in parallel, within the project's worker limit. A dependent one waits: start it only after the PR it depends on is merged into the issue branch, so it starts from that code.
+{{PARALLEL}}
 
 ### Integrating a sub-PR
 

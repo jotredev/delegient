@@ -18,6 +18,8 @@ const h = vi.hoisted(() => ({
 	navigate: vi.fn(),
 	launch: vi.fn(),
 	launchFallback: vi.fn(),
+	checkWorkerLimit: vi.fn(),
+	queue: vi.fn(),
 	chooseTurnSettings: vi.fn(),
 	fallbackAction: undefined as string | undefined,
 	isCloudProject: false,
@@ -67,6 +69,8 @@ vi.mock("./TaskComposer", () => ({
 	useTaskLaunch: () => ({
 		launch: h.launch,
 		launchFallback: h.launchFallback,
+		checkWorkerLimit: h.checkWorkerLimit,
+		queue: h.queue,
 		fallbackAction: h.fallbackAction,
 		fallbackLabel: "Create as Terminal UI",
 		error: h.error,
@@ -120,6 +124,8 @@ beforeEach(() => {
 	h.navigate.mockReset();
 	h.launch.mockReset();
 	h.launchFallback.mockReset();
+	h.checkWorkerLimit.mockReset().mockResolvedValue(null);
+	h.queue.mockReset();
 	h.chooseTurnSettings.mockReset();
 	h.fallbackAction = undefined;
 	h.isCloudProject = false;
@@ -226,6 +232,59 @@ describe("NewChatPage", () => {
 			params: { projectId: "proj-1", sessionId: "sess-1" },
 			replace: true,
 		}));
+	});
+
+	describe("past the project's worker limit", () => {
+		const full = { active: 5, limit: 5 };
+
+		it("asks first, and queues the task without starting it", async () => {
+			h.checkWorkerLimit.mockResolvedValue(full);
+			h.queue.mockResolvedValue({ queued: { id: 7, projectId: "proj-1", reason: "capacity", waitingOn: [], position: 2, createdAt: "2026-12-14T09:00:00Z", active: 5, limit: 5 } });
+			renderPage();
+			let sent!: Promise<unknown>;
+			act(() => { sent = Promise.resolve(h.workspace?.onSend?.("Fix the build", undefined, "cid-1")); });
+			const dialog = await screen.findByRole("dialog", { name: "Worker limit reached" });
+			expect(dialog).toHaveTextContent("5 of 5 workers are running in this project.");
+			await userEvent.click(screen.getByRole("button", { name: "Queue it" }));
+			await act(async () => { await sent; });
+			expect(h.queue).toHaveBeenCalledWith("Fix the build", { replay: { agent: "codex", model: "gpt-6", effort: "high", approvalMode: undefined, mode: undefined }, clientRequestId: "cid-1" });
+			expect(h.launch).not.toHaveBeenCalled();
+			await waitFor(() => expect(h.navigate).toHaveBeenCalledWith({ to: "/projects/$projectId", params: { projectId: "proj-1" } }));
+			expect(useUiStore.getState().globalToast?.title).toBe("Task queued in place 2. It starts on its own when a place frees.");
+		});
+
+		it("starts the task anyway when asked", async () => {
+			h.checkWorkerLimit.mockResolvedValue(full);
+			h.launch.mockResolvedValue("sess-1");
+			renderPage();
+			let sent!: Promise<unknown>;
+			act(() => { sent = Promise.resolve(h.workspace?.onSend?.("Fix the build", undefined, "cid-1")); });
+			await userEvent.click(await screen.findByRole("button", { name: "Start anyway" }));
+			await act(async () => { await sent; });
+			expect(h.launch).toHaveBeenCalledWith("Fix the build", expect.objectContaining({ clientRequestId: "cid-1" }));
+			expect(h.queue).not.toHaveBeenCalled();
+		});
+
+		it("starts nothing when the question is dismissed", async () => {
+			h.checkWorkerLimit.mockResolvedValue(full);
+			renderPage();
+			let sent!: Promise<unknown>;
+			act(() => { sent = Promise.resolve(h.workspace?.onSend?.("Fix the build", undefined, "cid-1")).catch((error: Error) => error); });
+			await screen.findByRole("dialog", { name: "Worker limit reached" });
+			await userEvent.keyboard("{Escape}");
+			const error = await sent;
+			expect((error as Error).message).toBe("The task was not started.");
+			expect(h.launch).not.toHaveBeenCalled();
+			expect(h.queue).not.toHaveBeenCalled();
+		});
+
+		it("does not ask when there is a place", async () => {
+			h.launch.mockResolvedValue("sess-1");
+			renderPage();
+			await act(async () => { await h.workspace?.onSend?.("Fix the build", undefined, "cid-1"); });
+			expect(screen.queryByRole("dialog", { name: "Worker limit reached" })).not.toBeInTheDocument();
+			expect(h.launch).toHaveBeenCalled();
+		});
 	});
 
 	it("hands a follow-up typed while the session is created to the session's composer", async () => {

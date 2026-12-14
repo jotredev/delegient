@@ -160,6 +160,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		autoReview: config.autoReview ?? false,
 		workersRequestReview: config.workersRequestReview ?? false,
 		autoMergeSubPRs: config.autoMergeSubPrs ?? true,
+		maxParallelWorkers: config.maxParallelWorkers == null ? "5" : String(config.maxParallelWorkers),
 		attributionCommitTrailer: !config.attribution?.disableCommitTrailer,
 		attributionPRFooter: !config.attribution?.disablePRFooter,
 		intakeEnabled: intake.enabled ?? false,
@@ -248,6 +249,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 					workersRequestReview: values.workersRequestReview || undefined,
 					// On is the default, so only an explicit off is stored.
 					autoMergeSubPrs: values.autoMergeSubPRs === false ? false : undefined,
+					maxParallelWorkers: workerLimitToSave(config.maxParallelWorkers, values.maxParallelWorkers),
 					// Opt-outs: an unset field means on, so only a switched-off part is stored.
 					attribution: blankToUndefined({
 						disableCommitTrailer: values.attributionCommitTrailer === false || undefined,
@@ -290,7 +292,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		}
 	};
 	return <ProjectSettingsEditor refreshOrchestratorDefaults initialValues={initialValues} section={section} disabled={!hostConnected}
-		capabilities={{ workflow: !isScratchProject, sessionPrefix: !isScratchProject, sessionPrefixPlaceholder: "orchestrator", intake: intakeVisible, reviewer: !isScratchProject, requiredAgents: true, workersRequestReview: !isScratchProject, autoMergeSubPRs: !isScratchProject, attribution: !isScratchProject && !hostId && !!settings?.commitAttribution }}
+		capabilities={{ workflow: !isScratchProject, sessionPrefix: !isScratchProject, sessionPrefixPlaceholder: "orchestrator", intake: intakeVisible, reviewer: !isScratchProject, requiredAgents: true, workersRequestReview: !isScratchProject, autoMergeSubPRs: !isScratchProject, workerLimit: !isScratchProject, attribution: !isScratchProject && !hostId && !!settings?.commitAttribution }}
 		details={[{ label: t("settings.project.path"), value: project.path, href: hostId ? undefined : `file://${encodeURI(project.path)}` }, { label: t("settings.project.repo"), value: project.repo || "—", href: project.repo ? repositoryHref(project.repo) : undefined }]}
 		workspaceRepos={project.kind === "workspace" ? project.workspaceRepos ?? [] : undefined} repository={project.repo}
 		modelScope={() => ""} defaultReviewer={(draft) => WORKER_DEFAULT_REVIEWERS[draft.workerAgent] ?? "claude-code"}
@@ -365,4 +367,12 @@ function buildRoleAgentConfig(
 	if (permissions) next.permissions = permissions as components["schemas"]["AgentConfig"]["permissions"];
 	else delete next.permissions;
 	return Object.keys(next).length > 0 ? next : undefined;
+}
+
+/** The worker limit to store: a project that sets none keeps none while it stays at the default 5. */
+function workerLimitToSave(stored: number | null | undefined, chosen: string | undefined): number | undefined {
+	if (chosen === undefined) return stored ?? undefined;
+	const limit = Number(chosen);
+	if (stored == null && limit === 5) return undefined;
+	return limit;
 }

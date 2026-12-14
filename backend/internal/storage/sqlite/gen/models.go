@@ -1239,6 +1239,16 @@ type UsageTierRepair struct {
 	UsageSourceID int64
 }
 
+type WorkerSpawnQueue struct {
+	ID            int64
+	ProjectID     string
+	IssueNumber   int64
+	RequestJson   string
+	Reason        string
+	WaitingOnJson string
+	CreatedAt     time.Time
+}
+
 type WorkflowNode struct {
 	ID              string
 	PlanID          string

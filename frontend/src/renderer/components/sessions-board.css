@@ -60,6 +60,12 @@
 	flex: none;
 }
 
+/* The tasks waiting in the project's worker queue, under the header and aligned with it. */
+.sb-waiting-wrap {
+	flex: none;
+	padding: 0 14px 8px;
+}
+
 .sb-header-row {
 	display: flex;
 	align-items: center;

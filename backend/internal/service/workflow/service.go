@@ -31,7 +31,15 @@ type Deps struct {
 	// leaves the brief as the orchestrator sent it.
 	IssueBodies IssueBodyReader
 	Reconciler  Reconciler
-	Clock       func() time.Time
+	// Queue hears that a project's plan changed, so the worker queue drops the
+	// entries of sub-issues that left it and re-evaluates. Nil skips it.
+	Queue QueueHook
+	Clock func() time.Time
+}
+
+// QueueHook is told which sub-issues a re-registered plan no longer has.
+type QueueHook interface {
+	PlanChanged(ctx context.Context, projectID domain.ProjectID, removedIssues []int)
 }
 
 // Service reads and writes workflow plans.
@@ -104,6 +112,10 @@ func (s *Service) PutPlan(ctx context.Context, in PutPlanInput) (PlanView, error
 	if err := domain.ValidateWorkflowPlanInput(in); err != nil {
 		return PlanView{}, mapStoreError(err)
 	}
+	removed, err := s.removedSubIssues(ctx, in)
+	if err != nil {
+		return PlanView{}, err
+	}
 	plan, err := s.d.Store.UpsertWorkflowPlan(ctx, in, s.d.Clock())
 	if err != nil {
 		return PlanView{}, mapStoreError(err)
@@ -129,7 +141,36 @@ func (s *Service) PutPlan(ctx context.Context, in PutPlanInput) (PlanView, error
 		}
 	}
 	s.fetchMissingBodies(plan)
+	if s.d.Queue != nil {
+		s.d.Queue.PlanChanged(ctx, plan.ProjectID, removed)
+	}
 	return s.PlanByID(ctx, plan.ID)
+}
+
+// removedSubIssues lists the sub-issues of the orchestrator's current plan
+// that the new one drops. A first plan drops none.
+func (s *Service) removedSubIssues(ctx context.Context, in PutPlanInput) ([]int, error) {
+	if s.d.Queue == nil {
+		return nil, nil
+	}
+	prev, err := s.d.Store.GetWorkflowPlanByOrchestrator(ctx, in.OrchestratorSessionID)
+	if errors.Is(err, domain.ErrWorkflowPlanNotFound) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	kept := make(map[int]bool, len(in.Nodes))
+	for _, n := range in.Nodes {
+		kept[n.SubIssueNumber] = true
+	}
+	var removed []int
+	for _, n := range prev.Nodes {
+		if n.SubIssueNumber > 0 && !kept[n.SubIssueNumber] {
+			removed = append(removed, n.SubIssueNumber)
+		}
+	}
+	return removed, nil
 }
 
 // fetchTimeout bounds one background sub-issue body fetch.

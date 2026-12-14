@@ -57,7 +57,7 @@ describe("workflow map theme rules", () => {
 					<WorkflowMapContext.Provider
 						value={{
 							selection: null, select: () => undefined, hoveredId: null, setHoveredId: () => undefined, related: null,
-							orientation: "horizontal", goToChat: () => undefined, now: Date.now(), railX: 0, agentDefaults: {}, orchestratorAgent: "", tabStopId: "",
+							orientation: "horizontal", goToChat: () => undefined, now: Date.now(), railX: 0, agentDefaults: {}, orchestratorAgent: "", tabStopId: "", queue: [],
 						}}
 					>
 						<WorkerNode {...({ data: node.data, id: node.id } as unknown as NodeProps<FlowNode>)} />

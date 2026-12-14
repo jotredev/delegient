@@ -321,6 +321,7 @@ var shippedMigrations = map[int64]string{
 	20261210150608333: "20261210150608333_mcp_response_size.sql",
 	20261210154937411: "20261210154937411_tool_event_contract.sql",
 	20261213203024793: "20261213203024793_delivered_prompt_review_round.sql",
+	20261214151023721: "20261214151023721_worker_spawn_queue.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they

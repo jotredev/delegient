@@ -242,23 +242,68 @@ func (r *SnapshotReader) depsIntegrated(ctx context.Context, node domain.Workflo
 	}
 	for _, depID := range node.DependsOn {
 		dep, ok := byID[depID]
-		if !ok || dep.WorkerSessionID == "" {
+		if !ok {
 			return false, nil
 		}
-		prs, err := r.src.ListPRFactsForSession(ctx, dep.WorkerSessionID)
-		if err != nil {
-			return false, fmt.Errorf("read PRs of dependency %s: %w", dep.WorkerSessionID, err)
-		}
-		merged := false
-		for _, pr := range prs {
-			if pr.Merged && plan.IssueBranch != "" && pr.TargetBranch == plan.IssueBranch {
-				merged = true
-				break
-			}
-		}
-		if !merged {
-			return false, nil
+		merged, err := r.mergedIntoIssueBranch(ctx, dep, plan)
+		if err != nil || !merged {
+			return false, err
 		}
 	}
 	return true, nil
+}
+
+// mergedIntoIssueBranch reports whether a node's worker has a PR merged into
+// the plan's issue branch. A node without a worker has none.
+func (r *SnapshotReader) mergedIntoIssueBranch(ctx context.Context, node domain.WorkflowNode, plan domain.WorkflowPlan) (bool, error) {
+	if node.WorkerSessionID == "" || plan.IssueBranch == "" {
+		return false, nil
+	}
+	prs, err := r.src.ListPRFactsForSession(ctx, node.WorkerSessionID)
+	if err != nil {
+		return false, fmt.Errorf("read PRs of dependency %s: %w", node.WorkerSessionID, err)
+	}
+	for _, pr := range prs {
+		if pr.Merged && pr.TargetBranch == plan.IssueBranch {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// WaitingOn finds the node of a sub-issue in the active plans and returns the
+// sub-issue numbers of its dependencies not merged into the issue branch yet,
+// by the same rule as the node's waiting_deps state. inPlan is false when no
+// active plan has the sub-issue; finished and abandoned plans gate nothing.
+func (r *SnapshotReader) WaitingOn(ctx context.Context, plans []domain.WorkflowPlan, issueNumber int) (waitingOn []int, inPlan bool, err error) {
+	for _, plan := range plans {
+		if plan.Status == domain.WorkflowPlanIntegrated || plan.Status == domain.WorkflowPlanAbandoned {
+			continue
+		}
+		byID := make(map[domain.WorkflowNodeID]domain.WorkflowNode, len(plan.Nodes))
+		var node domain.WorkflowNode
+		found := false
+		for _, n := range plan.Nodes {
+			byID[n.ID] = n
+			if !found && issueNumber > 0 && n.SubIssueNumber == issueNumber {
+				node, found = n, true
+			}
+		}
+		if !found {
+			continue
+		}
+		waitingOn = []int{}
+		for _, depID := range node.DependsOn {
+			dep := byID[depID]
+			merged, err := r.mergedIntoIssueBranch(ctx, dep, plan)
+			if err != nil {
+				return nil, true, err
+			}
+			if !merged {
+				waitingOn = append(waitingOn, dep.SubIssueNumber)
+			}
+		}
+		return waitingOn, true, nil
+	}
+	return nil, false, nil
 }

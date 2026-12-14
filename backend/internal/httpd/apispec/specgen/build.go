@@ -431,6 +431,11 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersSessionArchiveSummary":                    "SessionArchiveSummary",
 	"ControllersSpawnSessionRequest":                      "SpawnSessionRequest",
 	"ControllersSpawnSessionResponse":                     "SpawnSessionResponse",
+	"ControllersQueuedSpawnResponse":                      "QueuedSpawnResponse",
+	"ControllersQueuedSpawnView":                          "QueuedSpawn",
+	"ControllersPlannedStartView":                         "PlannedStart",
+	"ControllersWorkerQueueView":                          "WorkerQueue",
+	"ControllersWorkerQueueEntryParams":                   "WorkerQueueEntryParams",
 	"ControllersSessionResponse":                          "SessionResponse",
 	"ControllersSessionArtifactView":                      "SessionArtifact",
 	"ControllersSessionPreviewResponse":                   "SessionPreviewResponse",
@@ -3803,6 +3808,28 @@ func projectOperations() []operation {
 			},
 		},
 		{
+			method: http.MethodGet, path: "/api/v1/projects/{id}/worker-queue", id: "listWorkerQueue", tag: "projects",
+			summary:    "List a project's worker places and the worker spawns waiting in its queue",
+			pathParams: []any{controllers.ProjectIDParam{}},
+			resps: []respUnit{
+				{http.StatusOK, controllers.WorkerQueueView{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodDelete, path: "/api/v1/projects/{id}/worker-queue/{entryId}", id: "removeQueuedWorker", tag: "projects",
+			summary:    "Remove a worker spawn from a project's queue",
+			pathParams: []any{controllers.WorkerQueueEntryParams{}},
+			resps: []respUnit{
+				{http.StatusNoContent, nil},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
 			method: http.MethodPatch, path: "/api/v1/projects/{id}/permissions", id: "setProjectPermissions", tag: "projects",
 			summary:    "Remember project permissions for future sessions",
 			pathParams: []any{controllers.ProjectIDParam{}},
@@ -3857,6 +3884,7 @@ func sessionOperations() []operation {
 			reqBody: controllers.SpawnSessionRequest{},
 			resps: []respUnit{
 				{http.StatusCreated, controllers.SpawnSessionResponse{}},
+				{http.StatusAccepted, controllers.QueuedSpawnResponse{}},
 				{http.StatusBadRequest, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
 				{http.StatusInternalServerError, envelope.APIError{}},

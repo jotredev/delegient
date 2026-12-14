@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { ProjectSettingsSaveState, ProjectSettingsSection as SettingsSection } from "./ProjectSettingsForm";
 import { deriveRepoHost, deriveRepoPath, IntakeFields, intakeNeedsRule } from "./IntakeFields";
 import { ProductExternalLink } from "./ProductExternalLink";
-import { AgentModelField, ProjectAttributionToggles, ProjectAutoMergeSubPRsToggle, ProjectAutoReviewToggle, ProjectCoAuthorCommitsToggle, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
+import { AgentModelField, ProjectAttributionToggles, ProjectAutoMergeSubPRsToggle, ProjectAutoReviewToggle, ProjectCoAuthorCommitsToggle, ProjectWorkerLimitField, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
 import { Button } from "./ui/button";
 
@@ -34,6 +34,8 @@ export type ProjectSettingsDraft = {
 	workersRequestReview?: boolean;
 	/** Local-only: the orchestrator merges worker sub-PRs into the issue branch itself. On unless false. */
 	autoMergeSubPRs?: boolean;
+	/** Local-only: workers at once, "1" to "20", or "0" for unlimited; "5" when the project sets none. */
+	maxParallelWorkers?: string;
 	/** Cloud-only: agent commits name the AO GitHub App as a co-author. */
 	coAuthorCommits?: boolean;
 	/** Local-only, Orchestrator attribution beta: add the Co-authored-by trailer to commits. */
@@ -65,6 +67,7 @@ type Capabilities = {
 	requiredAgents: boolean;
 	workersRequestReview?: boolean;
 	autoMergeSubPRs?: boolean;
+	workerLimit?: boolean;
 	coAuthorCommits?: boolean;
 	/** Shown while the Orchestrator attribution beta is on (Settings, Advanced). */
 	attribution?: boolean;
@@ -310,6 +313,7 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 							{capabilities.runtimeDefaults && agent === "cursor" && <SettingsOptionMenu aria-label={t(`settings.models.${role}Mode`)} value={draft[fields.mode]} triggerClassName="w-fit" options={[{ value: "", label: t("settings.cloudProject.agentMode") }, { value: "plan", label: t("settings.cloudProject.plan") }, { value: "ask", label: t("settings.cloudProject.ask") }]} onChange={(value) => updateConfig(fields.mode, value)} />}
 						</div></div></ProjectSettingsRow>)}
 						{settingRow(`${role}-permissions`, [fields.permissions], <ProjectSettingsRow label={t("settings.project.approval")}><div className="min-w-0"><ProjectRolePermissions role={role} agent={agent} value={draft[fields.permissions]} runtimeDefaults={capabilities.runtimeDefaults} onChange={updatePermissions} /></div></ProjectSettingsRow>)}
+						{role === "worker" && capabilities.workerLimit && settingRow("workerLimit", ["maxParallelWorkers"], <ProjectWorkerLimitField value={draft.maxParallelWorkers ?? "5"} onChange={(maxParallelWorkers) => patch({ maxParallelWorkers })} />)}
 						{role === "orchestrator" && capabilities.autoMergeSubPRs && settingRow("autoMergeSubPRs", ["autoMergeSubPRs"], <ProjectAutoMergeSubPRsToggle checked={draft.autoMergeSubPRs ?? true} onCheckedChange={(autoMergeSubPRs) => patch({ autoMergeSubPRs })} />)}
 					</ProjectSettingsSection>;
 				})}

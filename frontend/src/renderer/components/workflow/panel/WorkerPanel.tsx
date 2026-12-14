@@ -28,7 +28,7 @@ const role = "font-medium text-foreground";
 function WorkerTabBody({ tab, plan, node, agent, onSelect }: { tab: WorkerTab; plan: WorkflowPlan; node: PlanNode; agent: string; onSelect: (selection: WorkflowSelection) => void }) {
 	if (tab === "summary") return <WorkerSummaryTab node={node} onSelect={onSelect} plan={plan} />;
 	if (tab === "changes") return <WorkerChangesTab node={node} plan={plan} />;
-	if (tab === "instructions") return <WorkerInstructionsTab node={node} />;
+	if (tab === "instructions") return <WorkerInstructionsTab node={node} projectId={plan.projectId} />;
 	if (tab === "activity") return <WorkerActivityTab agent={agent} node={node} />;
 	if (tab === "history") return <WorkerHistoryTab agent={agent} node={node} plan={plan} />;
 	if (tab === "git") return <WorkerGitTab node={node} plan={plan} />;

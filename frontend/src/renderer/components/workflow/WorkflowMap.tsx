@@ -29,6 +29,9 @@ import { WorkflowControls } from "./WorkflowControls";
 import { WorkflowEdge, type FlowEdge } from "./WorkflowEdge";
 import { WorkflowMapContext, type FlowNode, type WorkflowMapContextValue, type WorkflowSelection } from "./WorkflowMapContext";
 import "./workflow-map.css";
+import type { QueuedSpawn } from "../../lib/spawn-response";
+
+const NO_QUEUE: QueuedSpawn[] = [];
 
 export type { WorkflowSelection } from "./WorkflowMapContext";
 export type WorkflowMapProps = {
@@ -38,6 +41,8 @@ export type WorkflowMapProps = {
 	onGoToChat: () => void;
 	/** The project's configured agents, shown in card footers until a node reports its own. */
 	agentDefaults?: WorkflowAgentDefaults;
+	/** The project's tasks waiting in the worker queue. */
+	queue?: QueuedSpawn[];
 	orchestratorAgent?: string;
 };
 
@@ -101,7 +106,7 @@ function useClock(): number {
 	return now;
 }
 
-function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults = NO_DEFAULTS, orchestratorAgent = "" }: WorkflowMapProps) {
+function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults = NO_DEFAULTS, orchestratorAgent = "", queue = NO_QUEUE }: WorkflowMapProps) {
 	const { t } = useTranslation();
 	const paneRef = useRef<HTMLDivElement>(null);
 	const paneSize = usePaneSize(paneRef);
@@ -239,8 +244,8 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 
 	const related = useMemo(() => (hoveredId ? relatedNodeIds(graph, hoveredId) : null), [graph, hoveredId]);
 	const context = useMemo<WorkflowMapContextValue>(
-		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId }),
-		[selection, onSelect, hoveredId, related, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId],
+		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue }),
+		[selection, onSelect, hoveredId, related, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue],
 	);
 
 	const ready = laidOutKey !== null;

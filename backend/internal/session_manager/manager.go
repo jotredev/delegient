@@ -7170,6 +7170,7 @@ func promptProjectContext(projectID domain.ProjectID, project domain.ProjectReco
 	if strings.TrimSpace(id) == "" {
 		id = string(projectID)
 	}
+	limit, unlimited := project.Config.WorkerLimit()
 	return promptProject{
 		ID:            id,
 		Name:          project.DisplayName,
@@ -7178,6 +7179,8 @@ func promptProjectContext(projectID domain.ProjectID, project domain.ProjectReco
 		Path:          project.Path,
 
 		WorkersRequestReview: cfg.WorkersRequestReview,
+		WorkerLimit:          limit,
+		WorkerLimitUnlimited: unlimited,
 	}
 }
 

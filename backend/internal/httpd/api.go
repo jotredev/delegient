@@ -44,6 +44,9 @@ type APIDeps struct {
 	Automations      controllers.AutomationService
 	// Workflow serves the workflow plan routes. Nil refuses them.
 	Workflow controllers.WorkflowService
+	// SpawnQueue admits worker spawns against each project's worker limit. Nil
+	// starts every spawn at once.
+	SpawnQueue controllers.WorkerQueue
 	// PowerChanged receives the desktop's sleep and wake reports on POST /power.
 	// Nil leaves the route unmounted.
 	PowerChanged func(ctx context.Context, suspended bool, at time.Time) error
@@ -252,11 +255,13 @@ func newAPIWithLogger(cfg config.Config, deps APIDeps, log *slog.Logger) *API {
 		codexAccounts: &controllers.CodexAccountsController{Svc: deps.CodexAccounts},
 		agentAccounts: newAgentAccountsController(deps),
 		projects: &controllers.ProjectsController{
-			Mgr: deps.Projects,
+			Mgr:   deps.Projects,
+			Queue: projectsQueue(deps.SpawnQueue),
 		},
 		sessionForks: &controllers.SessionForksController{Svc: deps.SessionForks},
 		sessions: &controllers.SessionsController{
 			Svc:                      deps.Sessions,
+			Queue:                    spawnAdmission(deps.SpawnQueue),
 			Projects:                 deps.Projects,
 			Activity:                 deps.Activity,
 			PRRefresh:                deps.PRRefresh,
@@ -619,4 +624,20 @@ func deviceCommandRoute(req *http.Request) bool {
 		return true
 	}
 	return false
+}
+
+// spawnAdmission keeps a nil queue a nil interface, so the controller starts
+// every spawn at once.
+func spawnAdmission(q controllers.WorkerQueue) controllers.SpawnAdmission {
+	if q == nil {
+		return nil
+	}
+	return q
+}
+
+func projectsQueue(q controllers.WorkerQueue) controllers.ProjectQueue {
+	if q == nil {
+		return nil
+	}
+	return q
 }

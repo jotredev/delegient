@@ -13,6 +13,9 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	workflowPanelKeys: { prompts: (id: string) => ["pr", id], firstRequest: (id: string) => ["fr", id] },
 }));
 
+const workerQueue = vi.hoisted(() => ({ entries: [] as unknown[] }));
+vi.mock("../../../hooks/useWorkerQueue", () => ({ useWorkerQueue: () => ({ data: { active: 5, limit: 5, entries: workerQueue.entries } }) }));
+
 import { WorkerInstructionsTab } from "./WorkerInstructionsTab";
 
 const plan = workflowDemoPlan("midflight", "orch");
@@ -180,5 +183,28 @@ describe("WorkerInstructionsTab without sections", () => {
 		prompts.mockRejectedValue(new Error("boom"));
 		show(43);
 		expect(await screen.findByText("Could not load the instructions.")).toBeInTheDocument();
+	});
+});
+
+describe("a worker waiting in the queue", () => {
+	const created = workflowDemoPlan("created", "orch");
+	const node41 = () => ({ ...(created.nodes.find((n) => n.subIssue.number === 41) as (typeof created.nodes)[number]), brief: undefined });
+	beforeEach(() => { workerQueue.entries = []; });
+	const renderQueued = () => render(
+		<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+			<TooltipProvider><WorkerInstructionsTab node={node41()} projectId="p" /></TooltipProvider>
+		</QueryClientProvider>,
+	);
+
+	it("shows what it will receive when it starts", () => {
+		workerQueue.entries = [{ id: 7, projectId: "p", issueNumber: 41, reason: "capacity", waitingOn: [], position: 1, createdAt: "2026-12-14T09:00:00Z", active: 5, limit: 5, promptPreview: "Build the OAuth endpoints" }];
+		renderQueued();
+		expect(screen.getByRole("region", { name: "What it will receive when it starts" })).toHaveTextContent("Build the OAuth endpoints");
+		expect(screen.queryByText("It has no instructions yet: the orchestrator writes them when it launches it.")).not.toBeInTheDocument();
+	});
+
+	it("still says it has no instructions when it is not queued", () => {
+		renderQueued();
+		expect(screen.getByText("It has no instructions yet: the orchestrator writes them when it launches it.")).toBeInTheDocument();
 	});
 });

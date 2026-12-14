@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 )
 
@@ -105,6 +106,12 @@ type ProjectConfig struct {
 	// While on, automatic review is mandatory for those sub-PRs even when AutoReview
 	// is off for direct tasks (see AutoReviewRequiredFor).
 	AutoMergeSubPRs *bool `json:"autoMergeSubPrs,omitempty"`
+
+	// MaxParallelWorkers caps how many workers of the project hold a place at
+	// once. Nil means DefaultMaxParallelWorkers and 0 means unlimited; any other
+	// value must be in AllowedMaxParallelWorkers. The daemon queues orchestrator
+	// spawns past it (see WorkerLimit).
+	MaxParallelWorkers *int `json:"maxParallelWorkers,omitempty"`
 
 	// WorkersRequestReview changes what worker sessions are told about AO's
 	// native reviewer. When set, a worker requests an AO review of its own PR
@@ -210,6 +217,24 @@ func (c ProjectConfig) AutoMergeSubPRsEnabled() bool {
 	return c.AutoMergeSubPRs == nil || *c.AutoMergeSubPRs
 }
 
+// DefaultMaxParallelWorkers is the worker limit of a project that sets none.
+const DefaultMaxParallelWorkers = 5
+
+// AllowedMaxParallelWorkers lists the values MaxParallelWorkers accepts; 0 is
+// unlimited.
+var AllowedMaxParallelWorkers = []int{0, 1, 3, 5, 10, 20}
+
+// WorkerLimit reports how many workers may hold a place at once, or unlimited.
+func (c ProjectConfig) WorkerLimit() (limit int, unlimited bool) {
+	if c.MaxParallelWorkers == nil {
+		return DefaultMaxParallelWorkers, false
+	}
+	if *c.MaxParallelWorkers == 0 {
+		return 0, true
+	}
+	return *c.MaxParallelWorkers, false
+}
+
 // AutoReviewRequiredFor reports whether automatic review must run for a PR.
 // targetIsIssueBranch must be true only when the PR's base is an orchestrator
 // issue branch. Automatic review is then mandatory while AutoMergeSubPRs is on,
@@ -284,6 +309,9 @@ func (c ProjectConfig) Validate() error {
 	}
 	if err := validateNameComponent("sessionPrefix", c.SessionPrefix); err != nil {
 		return err
+	}
+	if c.MaxParallelWorkers != nil && !slices.Contains(AllowedMaxParallelWorkers, *c.MaxParallelWorkers) {
+		return fmt.Errorf("maxParallelWorkers: %d is not one of 1, 3, 5, 10, 20 or 0 (unlimited)", *c.MaxParallelWorkers)
 	}
 	seenEnv := make(map[string]bool, len(c.Env))
 	for key, value := range c.Env {

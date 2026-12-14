@@ -750,6 +750,12 @@ type SpawnSessionRequest struct {
 	FastMode          bool   `json:"fastMode,omitempty"`
 	AutoCompactWindow string `json:"autoCompactWindow,omitempty" enum:"200k,500k,1m,off"`
 
+	// WhenFull "queue" asks to wait in the project's queue when its worker limit
+	// is reached, answered with 202 and the queued entry. Omitted starts the
+	// worker even past the limit, unless an orchestrator asked for it: those
+	// always wait.
+	WhenFull string `json:"whenFull,omitempty" enum:"queue"`
+
 	// RequestedOutput asks for a specific deliverable. artifact tells the worker to
 	// write a file in its artifact directory instead of opening a PR. Omitted is
 	// the ordinary task flow.
