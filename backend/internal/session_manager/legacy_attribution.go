@@ -42,13 +42,28 @@ func (m *Manager) CleanupLegacyAttribution(ctx context.Context) error {
 			var loadErr error
 			project, loadErr = m.loadProject(ctx, rec.ProjectID)
 			if loadErr != nil {
+				// Still check the root worktree, but the child repositories of a
+				// workspace project are unknown, so the hooks dir must stay.
 				m.logger.Warn("legacy attribution: load project", "session", rec.ID, "project", rec.ProjectID, "error", loadErr)
+				failed = append(failed, loadErr)
+				project = domain.ProjectRecord{}
+			} else {
+				projects[rec.ProjectID] = project
+			}
+		}
+		worktrees, listErr := m.sessionGitWorktrees(ctx, project, root)
+		if listErr != nil {
+			m.logger.Warn("legacy attribution: list worktrees", "session", rec.ID, "error", listErr)
+			failed = append(failed, listErr)
+		}
+		for _, wt := range worktrees {
+			configured, err := attribution.ConfiguredFor(ctx, wt, hooksDir)
+			if err != nil {
+				m.logger.Warn("legacy attribution: check worktree", "session", rec.ID, "worktree", wt, "error", err)
+				failed = append(failed, err)
 				continue
 			}
-			projects[rec.ProjectID] = project
-		}
-		for _, wt := range m.sessionGitWorktrees(ctx, project, root) {
-			if !attribution.ConfiguredFor(ctx, wt, hooksDir) {
+			if !configured {
 				continue
 			}
 			if err := attribution.RemoveFromWorktree(ctx, wt); err != nil {
@@ -70,18 +85,17 @@ func (m *Manager) CleanupLegacyAttribution(ctx context.Context) error {
 // the workspace itself, plus each child repository's worktree for a workspace
 // project. Only linked worktrees (a .git file, not a directory) are listed, so
 // a person's own checkout is never touched.
-func (m *Manager) sessionGitWorktrees(ctx context.Context, project domain.ProjectRecord, root string) []string {
+func (m *Manager) sessionGitWorktrees(ctx context.Context, project domain.ProjectRecord, root string) ([]string, error) {
 	var out []string
 	if isLinkedWorktree(root) {
 		out = append(out, root)
 	}
 	if project.Kind.WithDefault() != domain.ProjectKindWorkspace {
-		return out
+		return out, nil
 	}
 	repos, err := m.store.ListWorkspaceRepos(ctx, project.ID)
 	if err != nil {
-		m.logger.Warn("attribution: list workspace repos", "project", project.ID, "error", err)
-		return out
+		return out, fmt.Errorf("list workspace repos of %s: %w", project.ID, err)
 	}
 	for _, repo := range repos {
 		child := filepath.Join(root, filepath.FromSlash(repo.RelativePath))
@@ -89,7 +103,7 @@ func (m *Manager) sessionGitWorktrees(ctx context.Context, project domain.Projec
 			out = append(out, child)
 		}
 	}
-	return out
+	return out, nil
 }
 
 func isLinkedWorktree(dir string) bool {

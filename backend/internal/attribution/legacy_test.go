@@ -60,16 +60,27 @@ func TestConfiguredFor(t *testing.T) {
 	ctx := context.Background()
 	base := filepath.Join(t.TempDir(), "git-hooks")
 	wt := worktreeOf(t)
-	if ConfiguredFor(ctx, wt, base) {
-		t.Fatal("fresh worktree reported as configured")
+	if ok, err := ConfiguredFor(ctx, wt, base); err != nil || ok {
+		t.Fatalf("fresh worktree: configured=%v err=%v, want false, nil", ok, err)
 	}
 	gitIn(t, wt, "config", "--worktree", "core.hooksPath", "/other")
-	if ConfiguredFor(ctx, wt, base) {
-		t.Fatal("worktree with an unrelated hooksPath reported as configured")
+	if ok, err := ConfiguredFor(ctx, wt, base); err != nil || ok {
+		t.Fatalf("unrelated hooksPath: configured=%v err=%v, want false, nil", ok, err)
 	}
 	gitIn(t, wt, "config", "--worktree", "core.hooksPath", filepath.Join(base, "abc"))
-	if !ConfiguredFor(ctx, wt, base) {
-		t.Fatal("worktree pointing into the hooks dir not reported as configured")
+	if ok, err := ConfiguredFor(ctx, wt, base); err != nil || !ok {
+		t.Fatalf("hooks dir hooksPath: configured=%v err=%v, want true, nil", ok, err)
+	}
+}
+
+func TestConfiguredForReportsGitFailure(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git not installed")
+	}
+	notARepo := filepath.Join(t.TempDir(), "missing")
+	ok, err := ConfiguredFor(context.Background(), notARepo, filepath.Join(t.TempDir(), "git-hooks"))
+	if err == nil || ok {
+		t.Fatalf("configured=%v err=%v, want false and an error", ok, err)
 	}
 }
 

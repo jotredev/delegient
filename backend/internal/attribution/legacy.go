@@ -71,10 +71,21 @@ func RemoveFromWorktree(ctx context.Context, worktree string) error {
 }
 
 // ConfiguredFor reports whether the worktree's hooks point into base
-// (HooksDir), that is, whether the retired setup ran there.
-func ConfiguredFor(ctx context.Context, worktree, base string) bool {
+// (HooksDir), that is, whether the retired setup ran there. A worktree with no
+// worktree-scoped hooksPath is not configured; any other git failure is
+// returned, since the worktree could not be checked.
+func ConfiguredFor(ctx context.Context, worktree, base string) (bool, error) {
 	current, err := worktreeGit(ctx, worktree)("config", "--worktree", "--get", "core.hooksPath")
-	return err == nil && current != "" && within(base, current)
+	if err != nil {
+		// `git config --get` exits 1 for a key that is not set (5 is for
+		// --unset); git failing to run at all exits with something else.
+		var exitErr interface{ ExitCode() int }
+		if errors.As(err, &exitErr) && exitErr.ExitCode() == 1 && current == "" {
+			return false, nil
+		}
+		return false, fmt.Errorf("attribution: read core.hooksPath: %s: %w", current, err)
+	}
+	return current != "" && within(base, current), nil
 }
 
 // isMissingKey reports git config's exit status 5: the key was not set.

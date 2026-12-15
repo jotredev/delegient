@@ -34,6 +34,7 @@ func legacyWorktreeValue(t *testing.T, wt, key string) string {
 
 type legacyFixture struct {
 	m        *Manager
+	st       *fakeStore
 	dataDir  string
 	hooksDir string
 	worktree string
@@ -75,7 +76,7 @@ func newLegacyFixture(t *testing.T, worktreeConfig map[string]string) legacyFixt
 	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: main, Config: testRoleAgents()}
 	st.sessions["mer-1"] = domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Metadata: domain.SessionMetadata{WorkspacePath: wt}}
 	m := New(Deps{Runtime: &fakeRuntime{}, Agents: singleAgent{agent: &recordingAgent{}}, Workspace: &fakeWorkspace{}, Store: st, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, DataDir: dataDir, LookPath: func(string) (string, error) { return "/bin/true", nil }})
-	return legacyFixture{m: m, dataDir: dataDir, hooksDir: hooksDir, worktree: wt}
+	return legacyFixture{m: m, st: st, dataDir: dataDir, hooksDir: hooksDir, worktree: wt}
 }
 
 func TestCleanupLegacyAttributionRestoresWorktree(t *testing.T) {
@@ -143,5 +144,33 @@ func TestCleanupLegacyAttributionNoHooksDirRunsNoGit(t *testing.T) {
 	m := New(Deps{Runtime: &fakeRuntime{}, Agents: singleAgent{agent: &recordingAgent{}}, Workspace: &fakeWorkspace{}, Store: st, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, DataDir: t.TempDir(), LookPath: func(string) (string, error) { return "/bin/true", nil }})
 	if err := m.CleanupLegacyAttribution(ctx); err != nil {
 		t.Fatalf("no git-hooks dir must return nil without listing sessions: %v", err)
+	}
+}
+
+func TestCleanupLegacyAttributionKeepsHooksDirWhenProjectCannotLoad(t *testing.T) {
+	f := newLegacyFixture(t, map[string]string{"core.hooksPath": "$HOOKS", "orchestrator.coauthor": "x"})
+	f.st.getProjectErr = errors.New("project lookup failed")
+	if err := f.m.CleanupLegacyAttribution(ctx); err == nil {
+		t.Fatal("expected an error when a session's project cannot be loaded")
+	}
+	if v := legacyWorktreeValue(t, f.worktree, "core.hooksPath"); v != "" {
+		t.Fatalf("root worktree must still be reset, core.hooksPath = %q", v)
+	}
+	if _, err := os.Stat(f.hooksDir); err != nil {
+		t.Fatalf("git-hooks dir must survive: %v", err)
+	}
+}
+
+func TestCleanupLegacyAttributionKeepsHooksDirWhenReposCannotBeListed(t *testing.T) {
+	f := newLegacyFixture(t, map[string]string{"core.hooksPath": "$HOOKS"})
+	proj := f.st.projects["mer"]
+	proj.Kind = domain.ProjectKindWorkspace
+	f.st.projects["mer"] = proj
+	f.st.workspaceRepoErr = errors.New("list repos failed")
+	if err := f.m.CleanupLegacyAttribution(ctx); err == nil {
+		t.Fatal("expected an error when workspace repos cannot be listed")
+	}
+	if _, err := os.Stat(f.hooksDir); err != nil {
+		t.Fatalf("git-hooks dir must survive: %v", err)
 	}
 }
