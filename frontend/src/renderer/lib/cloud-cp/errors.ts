@@ -53,3 +53,13 @@ export class CloudCpAuthError extends CloudCpError {
 		this.name = "CloudCpAuthError";
 	}
 }
+
+/**
+ * A control plane that predates the co-author setting rejects it as an unknown
+ * one, with exactly this answer. Any other failure, even one that names the
+ * setting, is a failure and is reported as one.
+ */
+export function isCoAuthorCommitsUnsupported(error: unknown): boolean {
+	return error instanceof CloudCpError && error.status === 422 && error.code === "validation_error" &&
+		error.message === "unsupported or null config.coAuthorCommits";
+}

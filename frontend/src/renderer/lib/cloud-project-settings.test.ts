@@ -12,7 +12,7 @@ describe("cloud project settings draft", () => {
 		const before = cloudProjectSettingsDraft(project({}));
 		expect(before.worker.agent).toBe("claude-code");
 		expect(before.orchestrator.agent).toBe("claude-code");
-		expect(cloudProjectSettingsPatch(before, cloudProjectSettingsDraft(project({})))).toEqual({});
+		expect(cloudProjectSettingsPatch(before, cloudProjectSettingsDraft(project({})))).toEqual({ config: { coAuthorCommits: false } });
 	});
 
 	it("sends workers-request-review and the whole issue intake rule when they change", () => {
@@ -20,14 +20,15 @@ describe("cloud project settings draft", () => {
 		expect(before.intake).toEqual({ enabled: false, repo: "", assignee: "octo" });
 		const after = { ...before, workersRequestReview: true, intake: { ...before.intake, enabled: true, repo: " acme/app " } };
 		expect(cloudProjectSettingsPatch(before, after)).toEqual({
-			config: { workersRequestReview: true, trackerIntake: { enabled: true, repo: "acme/app", assignee: "octo" } },
+			config: { workersRequestReview: true, trackerIntake: { enabled: true, repo: "acme/app", assignee: "octo" }, coAuthorCommits: false },
 		});
 	});
 
-	it("names the App a commit co-author unless the project turned it off, and sends only a change", () => {
-		const before = cloudProjectSettingsDraft(project({}));
-		expect(before.coAuthorCommits).toBe(true);
-		expect(cloudProjectSettingsDraft(project({ coAuthorCommits: false })).coAuthorCommits).toBe(false);
-		expect(cloudProjectSettingsPatch(before, { ...before, coAuthorCommits: false })).toEqual({ config: { coAuthorCommits: false } });
+	it("always asks the cloud for no co-author", () => {
+		const before = cloudProjectSettingsDraft(project({ coAuthorCommits: true }));
+		expect(cloudProjectSettingsPatch(before, before)).toEqual({ config: { coAuthorCommits: false } });
+		const changed = cloudProjectSettingsPatch(before, { ...before, workersRequestReview: true });
+		expect(changed).toEqual({ config: { workersRequestReview: true, coAuthorCommits: false } });
+		expect(cloudProjectSettingsPatch(cloudProjectSettingsDraft(project({ coAuthorCommits: false })), before).config?.coAuthorCommits).toBe(false);
 	});
 });

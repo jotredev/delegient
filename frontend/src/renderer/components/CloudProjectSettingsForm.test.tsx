@@ -124,7 +124,7 @@ describe("Cloud project settings", () => {
 		expect(screen.getByRole("button", { name: approval })).toBeEnabled();
 		const expectedPatch = (config: { model: string; effort: string; permissions: string }) => {
 			const agentConfig = { ...config, mode: "" };
-			return { config: role === "reviewer" ? { reviewers: [{ harness: agent, agentConfig }] } : { [role]: { agent, agentConfig } } };
+			return { config: { ...(role === "reviewer" ? { reviewers: [{ harness: agent, agentConfig }] } : { [role]: { agent, agentConfig } }), coAuthorCommits: false } };
 		};
 		await choose(approval, "Bypass permissions");
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", expectedPatch({ model: "", effort: "high", permissions: "bypass-permissions" })));
@@ -157,7 +157,7 @@ describe("Cloud project settings", () => {
 		expect(mocks.patch).not.toHaveBeenCalled();
 		await choose("Worker agent", "Codex");
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", {
-			config: { worker: { agent: "codex", agentConfig: { model: "", mode: "", effort: "", permissions: "" } } },
+			config: { worker: { agent: "codex", agentConfig: { model: "", mode: "", effort: "", permissions: "" } }, coAuthorCommits: false },
 		}));
 	});
 
@@ -270,7 +270,7 @@ describe("Cloud project settings", () => {
 		expect(screen.getByRole("button", { name: "Reviewer Effort" })).toHaveTextContent("Max");
 		await choose("Reviewer approval", "Bypass permissions");
 		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", {
-			config: { reviewers: [{ harness: "codex", agentConfig: { model: "worker-model", mode: "", effort: "max", permissions: "bypass-permissions" } }] },
+			config: { reviewers: [{ harness: "codex", agentConfig: { model: "worker-model", mode: "", effort: "max", permissions: "bypass-permissions" } }], coAuthorCommits: false },
 		}));
 	});
 
@@ -282,7 +282,7 @@ describe("Cloud project settings", () => {
 		const prefix = screen.getByRole("textbox", { name: "Session prefix" });
 		await userEvent.clear(prefix);
 		await userEvent.type(prefix, "review");
-		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { sessionPrefix: "review" } }));
+		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { sessionPrefix: "review", coAuthorCommits: false } }));
 		expect(project.config.coder).toEqual({ templateId: "preserve" });
 		view.unmount();
 		mount("general");
@@ -300,7 +300,7 @@ describe("Cloud project settings", () => {
 		const name = screen.getByRole("textbox", { name: "Project name" });
 		await userEvent.clear(name);
 		await userEvent.type(name, "New name");
-		await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith("org", "project", { displayName: "New name" }));
+		await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith("org", "project", { displayName: "New name", config: { coAuthorCommits: false } }));
 		// The control plane runs issue intake, so its rule shows as on local projects.
 		expect(screen.getByRole("switch", { name: "Enable issue intake" })).toBeChecked();
 		expect(screen.getByText("legacy")).toBeInTheDocument();
@@ -324,7 +324,7 @@ describe("Cloud project settings", () => {
 		const name = screen.getByRole("textbox", { name: "Project name" });
 		await userEvent.clear(name);
 		await userEvent.type(name, "Renamed");
-		await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith("org", "project", { displayName: "Renamed" }));
+		await waitFor(() => expect(mocks.patch).toHaveBeenCalledWith("org", "project", { displayName: "Renamed", config: { coAuthorCommits: false } }));
 		await waitFor(() => expect(client.getQueryState(listKey)?.isInvalidated).toBe(true));
 	});
 
@@ -333,7 +333,7 @@ describe("Cloud project settings", () => {
 		const autoReview = await screen.findByRole("switch", { name: "Auto review PRs" });
 		expect(autoReview).not.toBeChecked();
 		await userEvent.click(autoReview);
-		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { autoReview: true } }));
+		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { autoReview: true, coAuthorCommits: false } }));
 		view.unmount();
 		mount("general");
 		expect(await screen.findByRole("switch", { name: "Auto review PRs" })).toBeChecked();
@@ -414,38 +414,31 @@ describe("Cloud project settings", () => {
 	it("turns on workers requesting review through the settings patch", async () => {
 		mount("general");
 		await userEvent.click(await screen.findByRole("switch", { name: "Workers request a built-in review" }));
-		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { workersRequestReview: true } }));
+		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { workersRequestReview: true, coAuthorCommits: false } }));
 	});
 
-	it("turns off naming Delegient a commit co-author through the settings patch", async () => {
+	it("has no co-author switch", async () => {
 		mount("general");
-		const toggle = await screen.findByRole("switch", { name: "Add Delegient as a commit co-author" });
-		expect(toggle).toBeChecked();
-		// The page is read by admins too, for every session's commits: it promises nothing about who "you" are.
-		expect(screen.getByText("When enabled, commits the agents make in this project list the Delegient GitHub App as a co-author. The commit author does not change.")).toBeInTheDocument();
-		await userEvent.click(toggle);
-		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { coAuthorCommits: false } }));
+		await screen.findByRole("switch", { name: "Workers request a built-in review" });
+		expect(screen.queryByRole("switch", { name: "Add Delegient as a commit co-author" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("switch", { name: /co-author/i })).not.toBeInTheDocument();
 	});
 
-	it("puts the co-author switch back on when the control plane does not support it yet", async () => {
+	it("retries without coAuthorCommits when the server rejects it, without a toast", async () => {
 		// A control plane from before the setting rejects it as unknown.
 		mocks.patch.mockRejectedValueOnce(new CloudCpError("unsupported or null config.coAuthorCommits", { status: 422, code: "validation_error" }));
 		useUiStore.setState({ globalToast: null, globalToasts: [] });
 		mount("general");
-		const toggle = await screen.findByRole("switch", { name: "Add Delegient as a commit co-author" });
-		await userEvent.click(toggle);
-		await waitFor(() => expect(useUiStore.getState().globalToast).toMatchObject({
-			title: "This Cloud control plane does not support the co-author setting yet, so it stays on.", tone: "error",
-		}));
-		await waitFor(() => expect(toggle).toBeChecked());
-		// Nothing else changed, so nothing else is sent, and the next edit does not resend the setting.
-		expect(mocks.patch).toHaveBeenCalledTimes(1);
-		await userEvent.click(screen.getByRole("switch", { name: "Workers request a built-in review" }));
-		await waitFor(() => expect(mocks.patch).toHaveBeenLastCalledWith("org", "project", { config: { workersRequestReview: true } }));
+		await userEvent.click(await screen.findByRole("switch", { name: "Workers request a built-in review" }));
+		await waitFor(() => expect(mocks.patch).toHaveBeenCalledTimes(2));
+		expect(mocks.patch).toHaveBeenNthCalledWith(1, "org", "project", { config: { workersRequestReview: true, coAuthorCommits: false } });
+		expect(mocks.patch).toHaveBeenNthCalledWith(2, "org", "project", { config: { workersRequestReview: true } });
+		expect(useUiStore.getState().globalToast).toBeNull();
+		expect(useUiStore.getState().globalToasts).toEqual([]);
 	});
 
-	// Only an older control plane's exact rejection of the unknown setting puts
-	// the switch back; any other failure, even one naming the setting, is a
+	// Only an older control plane's exact rejection of the unknown setting is
+	// retried without it; any other failure, even one naming the setting, is a
 	// failure to save.
 	it.each([
 		["an outage", new CloudCpError("Cloud is unavailable", { status: 503, code: "unavailable" })],
@@ -454,19 +447,18 @@ describe("Cloud project settings", () => {
 		["the older rejection with another status", new CloudCpError("unsupported or null config.coAuthorCommits", { status: 400, code: "validation_error" })],
 		["the older rejection with another code", new CloudCpError("unsupported or null config.coAuthorCommits", { status: 422, code: "invalid_request" })],
 		["the older message without a control plane answer", new Error("unsupported or null config.coAuthorCommits")],
-	])("still reports %s when saving the co-author setting", async (_name, failure) => {
+	])("still reports %s when saving", async (_name, failure) => {
 		mocks.patch.mockRejectedValueOnce(failure);
 		useUiStore.setState({ globalToast: null, globalToasts: [] });
 		const onSaveState = vi.fn();
 		mount("general", onSaveState);
-		const toggle = await screen.findByRole("switch", { name: "Add Delegient as a commit co-author" });
-		await userEvent.click(toggle);
+		await userEvent.click(await screen.findByRole("switch", { name: "Workers request a built-in review" }));
 		await waitFor(() => expect(onSaveState).toHaveBeenLastCalledWith(expect.objectContaining({ phase: "failed", error: failure.message })));
-		expect(toggle).not.toBeChecked();
 		expect(mocks.patch).toHaveBeenCalledTimes(1);
 		expect(useUiStore.getState().globalToast).toBeNull();
 	});
 });
+
 
 describe("Cloud project Coder template", () => {
 	const renderCoder = (config: CloudCpProject["config"] = {}) => render(<QueryClientProvider client={new QueryClient()}><CloudProjectCoderSettings project={{ ...project, config }} /></QueryClientProvider>);

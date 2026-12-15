@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next";
 import type { ProjectSettingsSaveState, ProjectSettingsSection as SettingsSection } from "./ProjectSettingsForm";
 import { deriveRepoHost, deriveRepoPath, IntakeFields, intakeNeedsRule } from "./IntakeFields";
 import { ProductExternalLink } from "./ProductExternalLink";
-import { AgentModelField, ProjectAttributionToggles, ProjectAutoMergeSubPRsToggle, ProjectAutoReviewToggle, ProjectCoAuthorCommitsToggle, ProjectWorkerLimitField, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
+import { AgentModelField, ProjectAutoMergeSubPRsToggle, ProjectAutoReviewToggle, ProjectWorkerLimitField, ProjectWorkersRequestReviewToggle } from "./settings/ProjectAgentRoleControls";
 import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
 import { Button } from "./ui/button";
 
@@ -36,12 +36,6 @@ export type ProjectSettingsDraft = {
 	autoMergeSubPRs?: boolean;
 	/** Local-only: workers at once, "1" to "20", or "0" for unlimited; "5" when the project sets none. */
 	maxParallelWorkers?: string;
-	/** Cloud-only: agent commits name the AO GitHub App as a co-author. */
-	coAuthorCommits?: boolean;
-	/** Local-only, Orchestrator attribution beta: add the Co-authored-by trailer to commits. */
-	attributionCommitTrailer?: boolean;
-	/** Local-only, Orchestrator attribution beta: end PR bodies with the Orchestrator line. */
-	attributionPRFooter?: boolean;
 	intakeEnabled: boolean;
 	intakeRepo: string;
 	intakeAssignee: string;
@@ -68,9 +62,6 @@ type Capabilities = {
 	workersRequestReview?: boolean;
 	autoMergeSubPRs?: boolean;
 	workerLimit?: boolean;
-	coAuthorCommits?: boolean;
-	/** Shown while the Orchestrator attribution beta is on (Settings, Advanced). */
-	attribution?: boolean;
 	nameLimit?: number;
 	requiredBranch?: boolean;
 	/** Cloud defaults and tuning belong to its runtime, rather than the local catalog. */
@@ -264,11 +255,7 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 					<ProjectSettingsSection title={t("settings.project.pullRequests")} grouped>
 						{settingRow("autoReview", ["autoReview"], <ProjectAutoReviewToggle description={autoReviewDescription} checked={draft.autoReview} onCheckedChange={(autoReview) => patch({ autoReview })} />)}
 						{capabilities.workersRequestReview && settingRow("workersRequestReview", ["workersRequestReview"], <ProjectWorkersRequestReviewToggle checked={draft.workersRequestReview ?? false} onCheckedChange={(workersRequestReview) => patch({ workersRequestReview })} />)}
-						{capabilities.coAuthorCommits && settingRow("coAuthorCommits", ["coAuthorCommits"], <ProjectCoAuthorCommitsToggle checked={draft.coAuthorCommits ?? true} onCheckedChange={(coAuthorCommits) => patch({ coAuthorCommits })} />)}
 					</ProjectSettingsSection>
-					{capabilities.attribution && <ProjectSettingsSection title={t("settings.project.attribution")} grouped>
-						{settingRow("attribution", ["attributionCommitTrailer", "attributionPRFooter"], <ProjectAttributionToggles commitTrailer={draft.attributionCommitTrailer ?? true} prFooter={draft.attributionPRFooter ?? true} onChange={patch} />)}
-					</ProjectSettingsSection>}
 				</>}
 				{generalExtra}
 			</> : <>

@@ -411,9 +411,28 @@ describe("cloud control-plane session lifecycle", () => {
 			body: JSON.stringify({
 				githubRepositoryId: "42",
 				displayName: "widgets",
-				config: { worker: { agent: "codex" } },
+				config: { worker: { agent: "codex" }, coAuthorCommits: false },
 			}),
 		}));
+	});
+
+	it("asks every project create for no co-author, and repeats it without when the control plane predates the setting", async () => {
+		const responses: Array<[number, unknown]> = [
+			[422, { error: "unsupported or null config.coAuthorCommits", code: "validation_error" }],
+			[201, { project: { id: "project-1" } }],
+		];
+		const fetchMock = vi.fn(async () => {
+			const [status, body] = responses.shift() ?? [500, {}];
+			return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
+		});
+		const client = createCloudCpClient({ baseUrl: "https://cloud.example.test", getToken: async () => "token", fetchImpl: fetchMock as typeof fetch });
+
+		await client.createProject("org-1", { displayName: "P", repositoryUrl: "https://github.com/acme/p", defaultBranch: "main" }, { idempotencyKey: "k1" });
+
+		const calls = fetchMock.mock.calls as unknown as Array<[string, RequestInit]>;
+		expect(JSON.parse(calls[0]?.[1].body as string).config).toEqual({ coAuthorCommits: false });
+		expect(JSON.parse(calls[1]?.[1].body as string).config).toBeUndefined();
+		expect(new Headers(calls[1]?.[1].headers).get("Idempotency-Key")).toBe("k1-without-co-author");
 	});
 
 	it("creates a repository for a local folder and a workspace project from it", async () => {
