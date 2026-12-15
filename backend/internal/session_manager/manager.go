@@ -4455,7 +4455,7 @@ func (m *Manager) relaunchSessionWithPolicyAndGeneration(ctx context.Context, op
 	if !ok {
 		return RestoreResult{}, relaunchFailed("agent adapter", fmt.Errorf("%s %s: no agent adapter for harness %q", operation, rec.ID, rec.Harness))
 	}
-	systemPrompt, err := m.buildSystemPrompt(ctx, rec.Kind, rec.ProjectID, rec.ID, rec.RequestedOutput, false)
+	systemPrompt, err := m.buildSystemPromptWithTaskType(ctx, rec.Kind, rec.ProjectID, rec.ID, rec.RequestedOutput, false, taskTypePromptInput{Type: rec.TaskType})
 	if err != nil {
 		return RestoreResult{}, relaunchFailed("system prompt", fmt.Errorf("%s %s: system prompt: %w", operation, rec.ID, err))
 	}
@@ -7287,7 +7287,8 @@ func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, session
 		// original here; restores read it from the lineage.
 		ctx = withForkOrigin(ctx, cfg.Fork.SourceSessionID, cfg.Fork.SourceTitle, cfg.Fork.SourceWorkspace, cfg.Fork.SeedDir != "")
 	}
-	systemPrompt, err = m.buildSystemPrompt(ctx, cfg.Kind, cfg.ProjectID, sessionID, cfg.RequestedOutput, domain.NormalizeSessionMode(cfg.RequestedMode) == domain.SessionModeChat)
+	taskType := taskTypePromptInput{Type: cfg.TaskType, Auto: cfg.TaskType == "" && taskNamingApplies(cfg)}
+	systemPrompt, err = m.buildSystemPromptWithTaskType(ctx, cfg.Kind, cfg.ProjectID, sessionID, cfg.RequestedOutput, domain.NormalizeSessionMode(cfg.RequestedMode) == domain.SessionModeChat, taskType)
 	if err != nil {
 		return "", "", err
 	}
@@ -7302,6 +7303,12 @@ func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, session
 // agent runs as a chat session, the only mode with the html tools and delegient render.
 // requestedOutput is the deliverable requested at spawn.
 func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind, projectID domain.ProjectID, sessionID domain.SessionID, requestedOutput domain.RequestedOutput, chat bool) (string, error) {
+	return m.buildSystemPromptWithTaskType(ctx, kind, projectID, sessionID, requestedOutput, chat, taskTypePromptInput{})
+}
+
+// buildSystemPromptWithTaskType is buildSystemPrompt with the task type the
+// session was spawned with, or its automatic variant when naming will pick one.
+func (m *Manager) buildSystemPromptWithTaskType(ctx context.Context, kind domain.SessionKind, projectID domain.ProjectID, sessionID domain.SessionID, requestedOutput domain.RequestedOutput, chat bool, taskType taskTypePromptInput) (string, error) {
 	project, err := m.loadProject(ctx, projectID)
 	if err != nil {
 		return "", err
@@ -7376,6 +7383,11 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 	}
 	if projectID != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, noAIAttributionPrompt)
+		if kind == domain.KindWorker && project.Kind.WithDefault() != domain.ProjectKindScratch {
+			if section := taskType.section(); section != "" {
+				cfg.AdditionalSections = append(cfg.AdditionalSections, section)
+			}
+		}
 	}
 	if artifactPrompt := strings.TrimSpace(m.artifactPrompt(sessionID, chat)); artifactPrompt != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, artifactPrompt)
