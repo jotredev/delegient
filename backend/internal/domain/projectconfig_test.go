@@ -303,3 +303,23 @@ func TestAutoMergeSubPRsJSONKey(t *testing.T) {
 		t.Fatal("explicit false must count as a configured setting (not zero)")
 	}
 }
+
+// TestProjectConfigIgnoresLegacyAttribution checks that configs stored while
+// the attribution beta existed still load, and that the retired key is not
+// written back.
+func TestProjectConfigIgnoresLegacyAttribution(t *testing.T) {
+	var cfg ProjectConfig
+	if err := json.Unmarshal([]byte(`{"attribution":{"disableCommitTrailer":true}}`), &cfg); err != nil {
+		t.Fatalf("unmarshal legacy config: %v", err)
+	}
+	if err := cfg.Validate(); err != nil {
+		t.Fatalf("Validate: %v", err)
+	}
+	out, err := json.Marshal(cfg)
+	if err != nil {
+		t.Fatalf("marshal: %v", err)
+	}
+	if strings.Contains(string(out), "attribution") {
+		t.Fatalf("re-marshalled config still carries attribution: %s", out)
+	}
+}

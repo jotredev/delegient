@@ -905,10 +905,6 @@ func Run(buildVersion string) (retErr error) {
 		return nil
 	})
 	sessMgr.SetImportArchiveRefresher(sessionImportSvc)
-	// The Orchestrator attribution beta credits Orchestrator on new sessions'
-	// commits and PRs. Wired before tracker intake starts, so a session its
-	// first poll spawns already sees the setting.
-	sessMgr.SetCommitAttributionEnabled(settingsSvc.CommitAttributionEnabled)
 	sessMgr.SetSkillSharingEnabled(settingsSvc.SkillSharingEnabled)
 	lifecycleMessenger.Bind(sessionLifecycleMessenger{sessMgr})
 	lcStack.LCM.SetCompletionTerminator(sessMgr)
@@ -1284,6 +1280,11 @@ func Run(buildVersion string) (retErr error) {
 		return fmt.Errorf("reconcile sessions on boot: %w", reconcileErr)
 	}
 	steps.done(stepStartupReconcile)
+	go func() {
+		if err := sessMgr.CleanupLegacyAttribution(ctx); err != nil {
+			log.Warn("legacy attribution cleanup", "err", err)
+		}
+	}()
 	agentSvc.WarmCodexAccounts()
 	automationSvc, automationDone := startAutomations(ctx, store, sessionSvc, chatSvc, telemetrySink, log)
 	lcStack.automationDone = automationDone

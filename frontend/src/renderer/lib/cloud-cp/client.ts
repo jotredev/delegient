@@ -7,7 +7,7 @@
 // `CloudCpError` carrying the status and the control plane's envelope fields.
 // No retries in v0: callers own retry policy.
 
-import { CloudCpAuthError, CloudCpError } from "./errors";
+import { CloudCpAuthError, CloudCpError, isCoAuthorCommitsUnsupported } from "./errors";
 import { createSseFrameParser } from "./sse";
 import type {
 	CloudCpArtifactShareView,
@@ -978,6 +978,24 @@ function withoutProjectLayout(body: CloudCpProjectSettingsRequest): CloudCpProje
 	return { ...body, config: config as CloudCpProjectSettingsRequest["config"] };
 }
 
+/**
+ * A project is created asking for no co-author. A control plane that predates
+ * the setting rejects it as unknown; the create is then repeated without it,
+ * under its own idempotency key because the request body differs.
+ */
+async function createWithoutCoAuthor<B extends { config?: Record<string, unknown> }, T>(
+	body: B,
+	idempotencyKey: string,
+	send: (body: B, idempotencyKey: string) => Promise<T>,
+): Promise<T> {
+	try {
+		return await send({ ...body, config: { ...body.config, coAuthorCommits: false } }, idempotencyKey);
+	} catch (error) {
+		if (!isCoAuthorCommitsUnsupported(error)) throw error;
+		return await send(body, `${idempotencyKey}-without-co-author`);
+	}
+}
+
 export function createCloudCpClient(options: CloudCpClientOptions): CloudCpClient {
 	const { baseUrl, getToken, onForbidden, onPlanRefused } = options;
 	// Wrap the default so the global fetch is never invoked detached from its
@@ -1144,11 +1162,8 @@ export function createCloudCpClient(options: CloudCpClientOptions): CloudCpClien
 				signal: o?.signal,
 			}),
 		createProject: (orgId, body, o) =>
-			requestJson("POST", `/orgs/${seg(orgId)}/projects`, {
-				body,
-				signal: o?.signal,
-				idempotencyKey: o?.idempotencyKey ?? newIdempotencyKey(),
-			}),
+			createWithoutCoAuthor(body, o?.idempotencyKey ?? newIdempotencyKey(), (sent, idempotencyKey) =>
+				requestJson("POST", `/orgs/${seg(orgId)}/projects`, { body: sent, signal: o?.signal, idempotencyKey })),
 		updateProject: (orgId, projectId, body, o) =>
 			requestJson("PATCH", `/orgs/${seg(orgId)}/projects/${seg(projectId)}`, {
 				body,
@@ -1692,11 +1707,8 @@ export function createCloudCpClient(options: CloudCpClientOptions): CloudCpClien
 				signal: o?.signal,
 			}),
 		createGitHubProject: (orgId, body, o) =>
-			requestJson("POST", `/orgs/${seg(orgId)}/github/projects`, {
-				body,
-				signal: o?.signal,
-				idempotencyKey: o?.idempotencyKey ?? newIdempotencyKey(),
-			}),
+			createWithoutCoAuthor(body, o?.idempotencyKey ?? newIdempotencyKey(), (sent, idempotencyKey) =>
+				requestJson("POST", `/orgs/${seg(orgId)}/github/projects`, { body: sent, signal: o?.signal, idempotencyKey })),
 		createGitHubRepository: (orgId, body, o) =>
 			requestJson("POST", `/orgs/${seg(orgId)}/github/repositories`, {
 				// The control plane refuses a description over its limit.
@@ -1704,11 +1716,8 @@ export function createCloudCpClient(options: CloudCpClientOptions): CloudCpClien
 				signal: o?.signal,
 			}),
 		createStandaloneProject: (orgId, body, o) =>
-			requestJson("POST", `/orgs/${seg(orgId)}/projects/standalone`, {
-				body,
-				signal: o?.signal,
-				idempotencyKey: o?.idempotencyKey ?? newIdempotencyKey(),
-			}),
+			createWithoutCoAuthor(body, o?.idempotencyKey ?? newIdempotencyKey(), (sent, idempotencyKey) =>
+				requestJson("POST", `/orgs/${seg(orgId)}/projects/standalone`, { body: sent, signal: o?.signal, idempotencyKey })),
 		createStandaloneAgent: (orgId, body, o) =>
 			requestJson("POST", `/orgs/${seg(orgId)}/standalone-agents`, {
 				body,

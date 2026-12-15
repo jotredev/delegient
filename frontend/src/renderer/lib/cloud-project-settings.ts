@@ -15,8 +15,6 @@ export type CloudProjectSettingsDraft = {
 	reviewer: CloudProjectRoleDraft;
 	autoReview: boolean;
 	workersRequestReview: boolean;
-	/** Agent commits name the AO GitHub App as a co-author; on unless turned off. */
-	coAuthorCommits: boolean;
 	intake: { enabled: boolean; repo: string; assignee: string };
 };
 
@@ -53,12 +51,11 @@ export function cloudProjectSettingsDraft(project: CloudCpProject): CloudProject
 		// Like local projects, automatic review is off until the project enables it.
 		autoReview: config.autoReview ?? false,
 		workersRequestReview: config.workersRequestReview ?? false,
-		coAuthorCommits: config.coAuthorCommits ?? true,
 		intake: { enabled: intake.enabled ?? false, repo: intake.repo ?? "", assignee: intake.assignee ?? "" },
 	};
 }
 
-// Send only changed fields. The control plane preserves every omitted setting.
+// Send only changed fields, plus the fixed no-co-author setting. The control plane preserves every other omitted setting.
 export function cloudProjectSettingsPatch(before: CloudProjectSettingsDraft, after: CloudProjectSettingsDraft): CloudCpProjectSettingsRequest {
 	const patch: CloudCpProjectSettingsRequest = {};
 	if (before.displayName !== after.displayName) patch.displayName = after.displayName.trim();
@@ -75,11 +72,12 @@ export function cloudProjectSettingsPatch(before: CloudProjectSettingsDraft, aft
 	}
 	if (before.autoReview !== after.autoReview) config.autoReview = after.autoReview;
 	if (before.workersRequestReview !== after.workersRequestReview) config.workersRequestReview = after.workersRequestReview;
-	if (before.coAuthorCommits !== after.coAuthorCommits) config.coAuthorCommits = after.coAuthorCommits;
+	// Cloud projects never ask for a co-author: sent on every save, so a project that still has it on is turned off.
+	config.coAuthorCommits = false;
 	// The rule is sent whole, so the control plane stores exactly what the page shows.
 	if (JSON.stringify(before.intake) !== JSON.stringify(after.intake)) {
 		config.trackerIntake = { enabled: after.intake.enabled, repo: after.intake.repo.trim(), assignee: after.intake.assignee.trim() };
 	}
-	if (Object.keys(config).length > 0) patch.config = config;
+	patch.config = config;
 	return patch;
 }

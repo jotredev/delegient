@@ -380,10 +380,6 @@ type Store interface {
 	// config into the launch command. ok=false means the project is unknown.
 	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
 	ListWorkspaceRepos(ctx context.Context, projectID string) ([]domain.WorkspaceRepoRecord, error)
-	SetSessionCommitAttribution(ctx context.Context, id domain.SessionID, coAuthor string) error
-	SessionCommitAttribution(ctx context.Context, id domain.SessionID) (string, error)
-	SetSessionPRFooter(ctx context.Context, id domain.SessionID, footer bool) error
-	SessionPRFooter(ctx context.Context, id domain.SessionID) (footer, recorded bool, err error)
 	CreateSession(ctx context.Context, rec domain.SessionRecord) (domain.SessionRecord, error)
 	CreateAutomationSession(ctx context.Context, rec domain.SessionRecord) (domain.SessionRecord, bool, error)
 	CreateClientRequestSession(ctx context.Context, rec domain.SessionRecord) (domain.SessionRecord, bool, error)
@@ -627,9 +623,6 @@ type Manager struct {
 	// user opted in; nil is off.
 	devicesMu      sync.Mutex
 	devicesOffered func() bool
-	// commitAttribution reports the Orchestrator attribution beta; nil is off.
-	commitAttributionMu sync.Mutex
-	commitAttribution   func(context.Context) bool
 	// skillSharing reports the skill sharing setting; nil is off.
 	skillSharingMu sync.Mutex
 	skillSharing   func(context.Context) bool
@@ -1496,9 +1489,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnArtifactDir, err)
 		}
 	}
-	// spawnTexts also decides attribution for this spawn; the spawn carries
-	// that decision to its workspace setup.
-	prompt, systemPrompt, spawnAttr, err := m.spawnTexts(ctx, cfg, id)
+	prompt, systemPrompt, err := m.spawnTexts(ctx, cfg, id)
 	if cfg.Transfer != nil {
 		// The resumed conversation already holds the task; the prompt is a note about the move.
 		prompt = cfg.Prompt
@@ -1610,7 +1601,6 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	// from disk) so the opening prompt is complete before the files land.
 	if asyncChat {
 		started, promptBytes, systemPromptBytes, err := m.beginAsyncChatSpawn(ctx, asyncChatSpawn{
-			attribution:       spawnAttr,
 			cfg:               cfg,
 			project:           project,
 			projectKind:       projectKind,
@@ -1674,7 +1664,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	// .worktreeinclude names, then run any post-create commands (e.g.
 	// `pnpm install`) before the agent launches.
 	provisioned := BeginSpawnStep(ctx, SpawnStepSetup)
-	err = m.provisionSpawnWorkspace(ctx, project, id, ws.Path, spawnAttr)
+	err = m.provisionWorkspace(ctx, project, ws.Path)
 	provisioned(err)
 	if err != nil {
 		m.rollbackSeedSpawnWorkspace(ctx, rec, ws, workspaceProject, false, false)
@@ -5567,7 +5557,7 @@ func (m *Manager) restoreAllSession(ctx context.Context, rec domain.SessionRecor
 	}
 	if recreated {
 		m.restoreForkStartingFiles(ctx, project, rec, ws.Path)
-		if err := m.provisionWorkspaceWith(ctx, project, rec.ID, ws.Path, attributionRecorded, ""); err != nil {
+		if err := m.provisionWorkspace(ctx, project, ws.Path); err != nil {
 			m.logger.Error("restore-all: setup recreated workspace failed", "sessionID", rec.ID, "error", err)
 			captureBackgroundFault(ctx, err, "boot_restore", "restore_workspace")
 			return
@@ -5660,7 +5650,7 @@ func (m *Manager) restoreSessionWorkspace(ctx context.Context, project domain.Pr
 		}
 		if recreated {
 			m.restoreForkStartingFiles(ctx, project, rec, ws.Path)
-			if err := m.provisionRecreatedWorkspace(ctx, project, rec.ID, ws.Path); err != nil {
+			if err := m.provisionRecreatedWorkspace(ctx, project, ws.Path); err != nil {
 				return ports.WorkspaceInfo{}, fmt.Errorf("setup recreated workspace: %w", err)
 			}
 		}
@@ -5692,7 +5682,7 @@ func (m *Manager) restoreSessionWorkspace(ctx context.Context, project domain.Pr
 		return ports.WorkspaceInfo{}, fmt.Errorf("restore attachments: %w", err)
 	}
 	if recreated {
-		if err := m.provisionRecreatedWorkspace(ctx, project, rec.ID, ws.Path); err != nil {
+		if err := m.provisionRecreatedWorkspace(ctx, project, ws.Path); err != nil {
 			return ports.WorkspaceInfo{}, fmt.Errorf("setup recreated workspace: %w", err)
 		}
 	}
@@ -5703,10 +5693,10 @@ func (m *Manager) restoreSessionWorkspace(ctx context.Context, project domain.Pr
 // worktree was reclaimed. Only such a restore runs Setup, so only it extends
 // a REST restore's budget, from now, by the Setup steps' limits; any other
 // restore keeps the request's ordinary budget.
-func (m *Manager) provisionRecreatedWorkspace(ctx context.Context, project domain.ProjectRecord, sessionID domain.SessionID, workspacePath string) error {
+func (m *Manager) provisionRecreatedWorkspace(ctx context.Context, project domain.ProjectRecord, workspacePath string) error {
 	ctx, cancel := ports.ExtendSpawnRequestBudget(ctx, postCreateBudget(0, project.Config.PostCreate))
 	defer cancel()
-	return m.provisionWorkspaceWith(ctx, project, sessionID, workspacePath, attributionRecorded, "")
+	return m.provisionWorkspace(ctx, project, workspacePath)
 }
 
 func workspacePathMissing(path string) (bool, error) {
@@ -7277,26 +7267,23 @@ func appendAttachmentReferences(prompt string, refs []string) string {
 // promptless spawn delivers no user prompt at all: the agent simply lands at an
 // empty input box rather than receiving an auto-generated kickoff turn.
 func (m *Manager) buildSpawnTexts(ctx context.Context, cfg ports.SpawnConfig, sessionID domain.SessionID) (prompt, systemPrompt string, err error) {
-	prompt, systemPrompt, _, err = m.spawnTexts(ctx, cfg, sessionID)
+	prompt, systemPrompt, err = m.spawnTexts(ctx, cfg, sessionID)
 	return prompt, systemPrompt, err
 }
 
-// spawnTexts is buildSpawnTexts that also returns the spawn's attribution
-// decision, made before the first prompt asks for the footer.
-func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, sessionID domain.SessionID) (prompt, systemPrompt string, attr spawnAttribution, err error) {
+// spawnTexts builds the spawn's user-facing prompt and system prompt.
+func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, sessionID domain.SessionID) (prompt, systemPrompt string, err error) {
 	prompt = buildPrompt(cfg)
 	if cfg.Fork != nil {
 		// The lineage row is written after spawn returns, so name the
 		// original here; restores read it from the lineage.
 		ctx = withForkOrigin(ctx, cfg.Fork.SourceSessionID, cfg.Fork.SourceTitle, cfg.Fork.SourceWorkspace, cfg.Fork.SeedDir != "")
 	}
-	// Decide attribution once, before the first prompt asks for the footer.
-	attr = m.recordSpawnAttribution(ctx, cfg.ProjectID, sessionID)
 	systemPrompt, err = m.buildSystemPrompt(ctx, cfg.Kind, cfg.ProjectID, sessionID, cfg.RequestedOutput, domain.NormalizeSessionMode(cfg.RequestedMode) == domain.SessionModeChat)
 	if err != nil {
-		return "", "", spawnAttribution{}, err
+		return "", "", err
 	}
-	return prompt, systemPrompt, attr, nil
+	return prompt, systemPrompt, nil
 }
 
 // buildSystemPrompt derives the standing instructions for a session of the
@@ -7379,8 +7366,8 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 	if privacy := macPrivacyPromptFor(chat, desktopOwnedDaemon()); privacy != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, privacy)
 	}
-	if projectID != "" && m.sessionPRFooter(ctx, project, sessionID) {
-		cfg.AdditionalSections = append(cfg.AdditionalSections, prAttributionPrompt())
+	if projectID != "" {
+		cfg.AdditionalSections = append(cfg.AdditionalSections, noAIAttributionPrompt)
 	}
 	if artifactPrompt := strings.TrimSpace(m.artifactPrompt(sessionID, chat)); artifactPrompt != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, artifactPrompt)
@@ -8033,31 +8020,7 @@ func HookPATH(executable func() (string, error), getenv func(string) string, pro
 // so the explicit project setting wins over the repository's file. Any step
 // failing aborts the spawn so a half-provisioned workspace never launches an
 // agent.
-func (m *Manager) provisionWorkspace(ctx context.Context, project domain.ProjectRecord, sessionID domain.SessionID, workspacePath string) error {
-	return m.provisionWorkspaceWith(ctx, project, sessionID, workspacePath, attributionFromSettings, "")
-}
-
-// provisionSpawnWorkspace sets up a spawn's workspace with the attribution
-// decision the spawn made before its first prompt, or decides now when it
-// made none.
-func (m *Manager) provisionSpawnWorkspace(ctx context.Context, project domain.ProjectRecord, sessionID domain.SessionID, workspacePath string, attr spawnAttribution) error {
-	if !attr.decided {
-		return m.provisionWorkspace(ctx, project, sessionID, workspacePath)
-	}
-	return m.provisionWorkspaceWith(ctx, project, sessionID, workspacePath, attributionDecided, attr.coAuthor)
-}
-
-// provisionWorkspaceWith is provisionWorkspace with the attribution choice
-// made explicit: a recreated worktree of an existing session keeps the choice
-// that session started with.
-func (m *Manager) provisionWorkspaceWith(ctx context.Context, project domain.ProjectRecord, sessionID domain.SessionID, workspacePath string, choice attributionChoice, decided string) error {
-	// Before post-create commands, so commits they make are credited too.
-	var coAuthor string
-	if choice == attributionDecided {
-		coAuthor = m.configureAttribution(ctx, project, workspacePath, decided)
-	} else {
-		coAuthor = m.applyCommitAttribution(ctx, project, sessionID, workspacePath, choice)
-	}
+func (m *Manager) provisionWorkspace(ctx context.Context, project domain.ProjectRecord, workspacePath string) error {
 	if err := applySymlinks(project.Path, workspacePath, project.Config.Symlinks); err != nil {
 		return err
 	}
@@ -8075,8 +8038,6 @@ func (m *Manager) provisionWorkspaceWith(ctx context.Context, project domain.Pro
 	if err := runPostCreate(ctx, workspacePath, project.Path, project.Config.PostCreate, project.Config.Env, aoEnv); err != nil {
 		return err
 	}
-	// Setup may have installed a repository hook that needs a dispatcher.
-	m.refreshAttributionHooks(ctx, project, workspacePath, coAuthor)
 	return nil
 }
 

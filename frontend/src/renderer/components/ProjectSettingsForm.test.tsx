@@ -10,7 +10,7 @@ function render(ui: ReactElement) {
 	return rtlRender(<TooltipProvider>{ui}</TooltipProvider>);
 }
 
-const { getMock, putMock, postMock, navigateMock, closeSettingsMock, openGlobalSettingsMock, setOrchestratorReplacementErrorMock, captureOrchestratorReplacementFailureMock, ensureAgentReadinessMock, trackerIntakeGate, commitAttributionGate, modelVisibilityGate, applySelectionMock } = vi.hoisted(() => ({
+const { getMock, putMock, postMock, navigateMock, closeSettingsMock, openGlobalSettingsMock, setOrchestratorReplacementErrorMock, captureOrchestratorReplacementFailureMock, ensureAgentReadinessMock, trackerIntakeGate, modelVisibilityGate, applySelectionMock } = vi.hoisted(() => ({
 	applySelectionMock: vi.fn(),
 	getMock: vi.fn(),
 	putMock: vi.fn(),
@@ -22,7 +22,6 @@ const { getMock, putMock, postMock, navigateMock, closeSettingsMock, openGlobalS
 	captureOrchestratorReplacementFailureMock: vi.fn(),
 	ensureAgentReadinessMock: vi.fn(),
 	trackerIntakeGate: { enabled: true },
-	commitAttributionGate: { enabled: false },
 	modelVisibilityGate: { disabledModels: [] as string[] },
 }));
 
@@ -55,7 +54,7 @@ vi.mock("../lib/orchestrator-replacement-telemetry", () => ({
 }));
 
 vi.mock("../hooks/useSettings", () => ({
-	useSettings: () => ({ settings: { trackerIntakeEnabled: trackerIntakeGate.enabled, commitAttribution: commitAttributionGate.enabled, harnessDefaults: { codex: { disabledModels: modelVisibilityGate.disabledModels } } }, isLoading: false, error: undefined }),
+	useSettings: () => ({ settings: { trackerIntakeEnabled: trackerIntakeGate.enabled, harnessDefaults: { codex: { disabledModels: modelVisibilityGate.disabledModels } } }, isLoading: false, error: undefined }),
 }));
 
 vi.mock("../lib/api-client", () => ({
@@ -203,7 +202,6 @@ beforeEach(() => {
 	captureOrchestratorReplacementFailureMock.mockReset();
 	ensureAgentReadinessMock.mockReset();
 	trackerIntakeGate.enabled = true;
-	commitAttributionGate.enabled = false;
 	modelVisibilityGate.disabledModels = [];
 	putMock.mockResolvedValue({ data: { project: {} }, error: undefined });
 	postMock.mockResolvedValue({
@@ -1305,7 +1303,7 @@ describe("ProjectSettingsForm", () => {
 		});
 	});
 
-	it("hides the attribution switches while the beta is off", async () => {
+	it("has no attribution section", async () => {
 		mockProject({
 			id: "proj-1",
 			name: "Project One",
@@ -1319,51 +1317,9 @@ describe("ProjectSettingsForm", () => {
 		await screen.findByRole("switch", { name: "Workers request a built-in review" });
 		expect(screen.queryByRole("switch", { name: "Credit Delegient on commits" })).toBeNull();
 		expect(screen.queryByRole("switch", { name: "Sign PRs" })).toBeNull();
-	});
-
-	it("shows attribution on by default and saves only the parts turned off", async () => {
-		commitAttributionGate.enabled = true;
-		mockProject({
-			id: "proj-1",
-			name: "Project One",
-			kind: "single_repo",
-			path: "/repo/project-one",
-			repo: "git@github.com:acme/project-one.git",
-			defaultBranch: "main",
-			config: { worker: { agent: "agent-a" }, orchestrator: { agent: "agent-b" } },
-		});
-		renderSettings("proj-1", undefined, "general");
-		const trailer = await screen.findByRole("switch", { name: "Credit Delegient on commits" });
-		const footer = screen.getByRole("switch", { name: "Sign PRs" });
-		expect(trailer).toBeChecked();
-		expect(footer).toBeChecked();
-
-		await userEvent.click(trailer);
 		submitSettings();
 		await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-		expect(putMock.mock.calls[0]?.[1]?.body.config.attribution).toEqual({ disableCommitTrailer: true });
-	});
-
-	it("loads a turned-off PR footer and clears the opt-out when turned back on", async () => {
-		commitAttributionGate.enabled = true;
-		mockProject({
-			id: "proj-1",
-			name: "Project One",
-			kind: "single_repo",
-			path: "/repo/project-one",
-			repo: "git@github.com:acme/project-one.git",
-			defaultBranch: "main",
-			config: { worker: { agent: "agent-a" }, orchestrator: { agent: "agent-b" }, attribution: { disablePRFooter: true } },
-		});
-		renderSettings("proj-1", undefined, "general");
-		const footer = await screen.findByRole("switch", { name: "Sign PRs" });
-		expect(footer).not.toBeChecked();
-		expect(screen.getByRole("switch", { name: "Credit Delegient on commits" })).toBeChecked();
-
-		await userEvent.click(footer);
-		submitSettings();
-		await waitFor(() => expect(putMock).toHaveBeenCalledTimes(1));
-		expect(putMock.mock.calls[0]?.[1]?.body.config.attribution).toBeUndefined();
+		expect(putMock.mock.calls[0]?.[1]?.body.config).not.toHaveProperty("attribution");
 	});
 
 	// With no reviewer configured the daemon reviews with the default worker

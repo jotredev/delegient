@@ -5,12 +5,11 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { Settings } from "../../hooks/useSettings";
 import { useUiStore } from "../../stores/ui-store";
 
-const { settingsMock, updateRetentionMock, updateCommitAttributionMock, updateSkillSharingMock, skillSharingError } = vi.hoisted(() => ({
+const { settingsMock, updateRetentionMock, updateSkillSharingMock, skillSharingError } = vi.hoisted(() => ({
 	updateSkillSharingMock: vi.fn(),
 	skillSharingError: { current: undefined as string | undefined },
 	settingsMock: vi.fn(),
 	updateRetentionMock: vi.fn(),
-	updateCommitAttributionMock: vi.fn(),
 }));
 
 const idle = { update: vi.fn(), saving: false, error: undefined };
@@ -20,7 +19,6 @@ vi.mock("../../hooks/useSettings", () => ({
 	useUpdateVersionRefresh: () => idle,
 	useUpdateSessionRetention: () => ({ update: updateRetentionMock, saving: false, error: undefined }),
 	useUpdateSkillSharing: () => ({ update: updateSkillSharingMock, saving: false, error: skillSharingError.current }),
-	useUpdateCommitAttribution: () => ({ update: updateCommitAttributionMock, saving: false, error: undefined }),
 }));
 
 vi.mock("../../hooks/useEditorHandoff", () => ({
@@ -151,23 +149,12 @@ describe("archived session retention", () => {
 	});
 });
 
-describe("Delegient attribution beta switch", () => {
-	it("only appears in Developer Mode", () => {
+describe("Delegient attribution", () => {
+	it("has no attribution switch, in or out of Developer mode", () => {
 		settingsMock.mockReturnValue(settings({}));
-		useUiStore.setState({ developerMode: false });
-		renderSection();
-		expect(screen.queryByRole("switch", { name: "Delegient attribution (beta)" })).not.toBeInTheDocument();
-	});
-
-	it("reflects the daemon setting and saves a change to it", async () => {
-		updateCommitAttributionMock.mockReset();
-		settingsMock.mockReturnValue(settings({ commitAttribution: false }));
 		useUiStore.setState({ developerMode: true });
 		renderSection();
-		const toggle = screen.getByRole("switch", { name: "Delegient attribution (beta)" });
-		expect(toggle).not.toBeChecked();
-		await userEvent.click(toggle);
-		expect(updateCommitAttributionMock).toHaveBeenCalledWith(true);
+		expect(screen.queryByRole("switch", { name: /attribution/i })).not.toBeInTheDocument();
 	});
 });
 
