@@ -6908,8 +6908,8 @@ func TestIssueBodyIsHarmlessWhenItCannotRead(t *testing.T) {
 
 type taskTypeCommander2 struct {
 	*fakeCommander
-	err error
-	got domain.TaskType
+	err  error
+	got  domain.TaskType
 	kept sessionmanager.BranchKeptReason
 }
 

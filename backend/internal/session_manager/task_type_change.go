@@ -24,13 +24,13 @@ type ChangeTaskTypeResult struct {
 type BranchKeptReason string
 
 const (
-	// BranchKeptPushed: the branch is already pushed, and renaming it would split the remote.
+	// BranchKeptPushed means the branch is already pushed, and renaming it would split the remote.
 	BranchKeptPushed BranchKeptReason = "pushed"
-	// BranchKeptManual: the person or agent chose the branch, not Delegient.
+	// BranchKeptManual means the person or agent chose the branch, not Delegient.
 	BranchKeptManual BranchKeptReason = "manual"
-	// BranchKeptUnchanged: the branch already carries the type's prefix.
+	// BranchKeptUnchanged means the branch already carries the type's prefix.
 	BranchKeptUnchanged BranchKeptReason = "unchanged"
-	// BranchKeptPending: naming is still running and will read the new type.
+	// BranchKeptPending means naming is still running and will read the new type.
 	BranchKeptPending BranchKeptReason = "pending"
 )
 

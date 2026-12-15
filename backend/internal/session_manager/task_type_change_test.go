@@ -163,7 +163,7 @@ func TestChangeTaskTypeDuringNamingRenameWins(t *testing.T) {
 	typed := st.sessions[rec.ID]
 	typed.TaskType, typed.BranchNaming = domain.TaskTypeFeat, true
 	st.sessions[rec.ID] = typed
-	real := m.workspace.(ports.WorkspaceTaskNamer)
+	git := m.workspace.(ports.WorkspaceTaskNamer)
 	done := make(chan error, 1)
 	m.workspace = hookNamer{Workspace: ws, rename: func(ctx context.Context, info ports.WorkspaceProjectInfo, branch string) (ports.WorkspaceProjectInfo, error) {
 		go func() {
@@ -171,7 +171,7 @@ func TestChangeTaskTypeDuringNamingRenameWins(t *testing.T) {
 			done <- err
 		}()
 		time.Sleep(150 * time.Millisecond)
-		return real.RenameTaskBranch(ctx, info, branch)
+		return git.RenameTaskBranch(ctx, info, branch)
 	}}
 	m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login", Type: domain.TaskTypeFeat}), func() {})
 	if err := <-done; err != nil {
