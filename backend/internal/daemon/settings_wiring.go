@@ -33,7 +33,6 @@ func (s settingsStore) GetAppSettings(ctx context.Context) (settingssvc.Snapshot
 		HarnessDefaults:      row.HarnessDefaults,
 		VersionRefresh:       row.VersionRefresh,
 		ComputerUse:          row.ComputerUse,
-		CommitAttribution:    row.CommitAttribution,
 		SkillSharing:         row.SkillSharing,
 		SessionRetentionDays: row.SessionRetentionDays,
 		AccountHandoff:       row.AccountHandoff,
@@ -55,10 +54,6 @@ func (s settingsStore) SetVersionRefresh(ctx context.Context, enabled bool, now 
 
 func (s settingsStore) SetComputerUse(ctx context.Context, enabled bool, now time.Time) error {
 	return s.store.SetComputerUse(ctx, enabled, now)
-}
-
-func (s settingsStore) SetCommitAttribution(ctx context.Context, enabled bool, now time.Time) error {
-	return s.store.SetCommitAttribution(ctx, enabled, now)
 }
 
 func (s settingsStore) SetSkillSharing(ctx context.Context, enabled bool, now time.Time) error {
