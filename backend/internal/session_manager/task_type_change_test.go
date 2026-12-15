@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -141,6 +142,61 @@ func TestChangeTaskTypeRejections(t *testing.T) {
 	}
 }
 
+// lockedStore makes the fake store safe for the tests that drive it from
+// several goroutines. fakeStore itself is not built for concurrent use.
+type lockedStore struct {
+	*fakeStore
+	mu sync.Mutex
+}
+
+func (l *lockedStore) GetSession(ctx context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fakeStore.GetSession(ctx, id)
+}
+
+func (l *lockedStore) SetSessionTaskType(ctx context.Context, id domain.SessionID, t domain.TaskType, at time.Time) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fakeStore.SetSessionTaskType(ctx, id, t, at)
+}
+
+func (l *lockedStore) SetSessionTaskTypeIfUnset(ctx context.Context, id domain.SessionID, t domain.TaskType, at time.Time) (bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fakeStore.SetSessionTaskTypeIfUnset(ctx, id, t, at)
+}
+
+func (l *lockedStore) SetSessionTaskBranch(ctx context.Context, id domain.SessionID, expected, branch string, repos map[string]string, now time.Time) (bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fakeStore.SetSessionTaskBranch(ctx, id, expected, branch, repos, now)
+}
+
+func (l *lockedStore) UpdateSession(ctx context.Context, rec domain.SessionRecord) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fakeStore.UpdateSession(ctx, rec)
+}
+
+func (l *lockedStore) SetSessionBranchNaming(ctx context.Context, id domain.SessionID, naming bool) error {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fakeStore.SetSessionBranchNaming(ctx, id, naming)
+}
+
+func (l *lockedStore) RenameSessionIfDisplayName(ctx context.Context, id domain.SessionID, current, name string, at time.Time) (bool, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fakeStore.RenameSessionIfDisplayName(ctx, id, current, name, at)
+}
+
+func (l *lockedStore) ListSessionWorktrees(ctx context.Context, id domain.SessionID) ([]domain.SessionWorktreeRecord, error) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.fakeStore.ListSessionWorktrees(ctx, id)
+}
+
 // hookNamer lets a test act while a rename holds the project gate, or fail it.
 type hookNamer struct {
 	ports.Workspace
@@ -164,13 +220,18 @@ func TestChangeTaskTypeDuringNamingRenameWins(t *testing.T) {
 	typed.TaskType, typed.BranchNaming = domain.TaskTypeFeat, true
 	st.sessions[rec.ID] = typed
 	git := m.workspace.(ports.WorkspaceTaskNamer)
+	m.store = &lockedStore{fakeStore: st}
 	done := make(chan error, 1)
+	var once sync.Once
 	m.workspace = hookNamer{Workspace: ws, rename: func(ctx context.Context, info ports.WorkspaceProjectInfo, branch string) (ports.WorkspaceProjectInfo, error) {
-		go func() {
-			_, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeFix)
-			done <- err
-		}()
-		time.Sleep(150 * time.Millisecond)
+		// Only the naming rename starts the person's change; the change's own rename must not.
+		once.Do(func() {
+			go func() {
+				_, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeFix)
+				done <- err
+			}()
+			time.Sleep(150 * time.Millisecond)
+		})
 		return git.RenameTaskBranch(ctx, info, branch)
 	}}
 	m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login", Type: domain.TaskTypeFeat}), func() {})
@@ -202,6 +263,7 @@ func TestChangeTaskTypeRenameFailureIsNotAnError(t *testing.T) {
 // an error: each reads the row under the gate.
 func TestChangeTaskTypeConcurrentChangesAgree(t *testing.T) {
 	m, st, _, rec := namedTypedTask(t, domain.TaskTypeFeat, "login")
+	m.store = &lockedStore{fakeStore: st}
 	errs := make(chan error, 2)
 	for _, tt := range []domain.TaskType{domain.TaskTypeFix, domain.TaskTypeDocs} {
 		go func() {
