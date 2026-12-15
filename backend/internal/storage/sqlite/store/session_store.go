@@ -187,6 +187,10 @@ func (s *Store) SetSessionTaskBranch(ctx context.Context, id domain.SessionID, e
 		rows, err = q.SetSessionTaskBranch(ctx, gen.SetSessionTaskBranchParams{
 			ID: id, ExpectedBranch: expectedBranch, Branch: branch, UpdatedAt: now,
 		})
+		if err == nil && rows > 0 && branch != expectedBranch {
+			// Remember the replaced name so a stale full-row write cannot restore it.
+			err = q.RecordSupersededBranch(ctx, gen.RecordSupersededBranchParams{SessionID: string(id), Branch: expectedBranch})
+		}
 		for repo, repoBranch := range repoBranches {
 			if err != nil || rows == 0 {
 				return err
@@ -1625,6 +1629,7 @@ func recordToUpdate(rec domain.SessionRecord) gen.UpdateSessionParams {
 		PinnedAt:                         timePtrToNullTime(rec.PinnedAt),
 		TemporaryBranch:                  rec.Metadata.Branch,
 		Branch:                           rec.Metadata.Branch,
+		Branch_2:                         rec.Metadata.Branch,
 		WorkspacePath:                    rec.Metadata.WorkspacePath,
 		WorkspaceRepoPath:                rec.Metadata.WorkspaceRepoPath,
 		DiffBaseSha:                      rec.Metadata.DiffBaseSHA,

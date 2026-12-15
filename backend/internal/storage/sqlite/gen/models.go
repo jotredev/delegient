@@ -1020,6 +1020,11 @@ type SessionServerRun struct {
 	ExitReason string
 }
 
+type SessionSupersededBranch struct {
+	SessionID string
+	Branch    string
+}
+
 type SessionTelemetry struct {
 	SessionID         string
 	CreatedBy         string

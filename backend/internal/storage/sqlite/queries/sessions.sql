@@ -42,11 +42,14 @@ UPDATE sessions SET client_request_committed = 1 WHERE id = ? AND client_request
 
 -- name: UpdateSession :exec
 -- The title has narrow writers only, and a renamed task's temporary branch is
--- never written back, so a write from an older read cannot undo either.
+-- never written back, nor is any name a later rename replaced, so a write from
+-- an older read cannot undo either.
 UPDATE sessions SET
     issue_id = ?, kind = ?, harness = ?, reviewer_harness = ?, reviewer_agent_config = ?, auto_review_enabled = ?,
     activity_state = ?, activity_last_at = ?, first_signal_at = ?, is_terminated = ?,
-    branch = CASE WHEN temporary_branch <> '' AND temporary_branch = ? THEN branch ELSE ? END, workspace_path = ?, workspace_repo_path = ?, diff_base_sha = ?, diff_base_ref = ?, runtime_handle_id = ?,
+    branch = CASE WHEN (temporary_branch <> '' AND temporary_branch = ?)
+        OR EXISTS (SELECT 1 FROM session_superseded_branches sb WHERE sb.session_id = sessions.id AND sb.branch = ?)
+        THEN branch ELSE ? END, workspace_path = ?, workspace_repo_path = ?, diff_base_sha = ?, diff_base_ref = ?, runtime_handle_id = ?,
     runtime_launch_id = ?, agent_session_id = ?, agent_session_id_launch_id = ?, native_identity_observed_at = ?, prompt = ?,
     latest_user_prompt = ?, latest_user_prompt_at = ?, latest_assistant_update = ?, latest_assistant_update_at = ?,
     conversation_checkpoint_state = ?, conversation_checkpoint_generation = ?, conversation_checkpoint_native_id = ?,
@@ -561,6 +564,11 @@ UPDATE sessions SET
     branch_naming = FALSE,
     updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id) AND branch = sqlc.arg(expected_branch);
+
+-- name: RecordSupersededBranch :exec
+-- A rename past the first one replaced this name; see UpdateSession.
+INSERT OR IGNORE INTO session_superseded_branches (session_id, branch)
+VALUES (sqlc.arg(session_id), sqlc.arg(branch));
 
 -- name: SetSessionBranchNaming :exec
 -- Narrow: whether a task's generated branch name is still on the way.

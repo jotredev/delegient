@@ -1772,6 +1772,22 @@ func (q *Queries) RecordSessionLatestUserPrompt(ctx context.Context, arg RecordS
 	return result.RowsAffected()
 }
 
+const recordSupersededBranch = `-- name: RecordSupersededBranch :exec
+INSERT OR IGNORE INTO session_superseded_branches (session_id, branch)
+VALUES (?1, ?2)
+`
+
+type RecordSupersededBranchParams struct {
+	SessionID string
+	Branch    string
+}
+
+// A rename past the first one replaced this name; see UpdateSession.
+func (q *Queries) RecordSupersededBranch(ctx context.Context, arg RecordSupersededBranchParams) error {
+	_, err := q.db.ExecContext(ctx, recordSupersededBranch, arg.SessionID, arg.Branch)
+	return err
+}
+
 const renameSession = `-- name: RenameSession :execrows
 UPDATE sessions SET display_name = ?, display_name_explicit = 1, updated_at = ? WHERE id = ?
 `
@@ -2470,7 +2486,9 @@ const updateSession = `-- name: UpdateSession :exec
 UPDATE sessions SET
     issue_id = ?, kind = ?, harness = ?, reviewer_harness = ?, reviewer_agent_config = ?, auto_review_enabled = ?,
     activity_state = ?, activity_last_at = ?, first_signal_at = ?, is_terminated = ?,
-    branch = CASE WHEN temporary_branch <> '' AND temporary_branch = ? THEN branch ELSE ? END, workspace_path = ?, workspace_repo_path = ?, diff_base_sha = ?, diff_base_ref = ?, runtime_handle_id = ?,
+    branch = CASE WHEN (temporary_branch <> '' AND temporary_branch = ?)
+        OR EXISTS (SELECT 1 FROM session_superseded_branches sb WHERE sb.session_id = sessions.id AND sb.branch = ?)
+        THEN branch ELSE ? END, workspace_path = ?, workspace_repo_path = ?, diff_base_sha = ?, diff_base_ref = ?, runtime_handle_id = ?,
     runtime_launch_id = ?, agent_session_id = ?, agent_session_id_launch_id = ?, native_identity_observed_at = ?, prompt = ?,
     latest_user_prompt = ?, latest_user_prompt_at = ?, latest_assistant_update = ?, latest_assistant_update_at = ?,
     conversation_checkpoint_state = ?, conversation_checkpoint_generation = ?, conversation_checkpoint_native_id = ?,
@@ -2497,6 +2515,7 @@ type UpdateSessionParams struct {
 	IsTerminated                     bool
 	TemporaryBranch                  string
 	Branch                           string
+	Branch_2                         string
 	WorkspacePath                    string
 	WorkspaceRepoPath                string
 	DiffBaseSha                      string
@@ -2537,7 +2556,8 @@ type UpdateSessionParams struct {
 }
 
 // The title has narrow writers only, and a renamed task's temporary branch is
-// never written back, so a write from an older read cannot undo either.
+// never written back, nor is any name a later rename replaced, so a write from
+// an older read cannot undo either.
 func (q *Queries) UpdateSession(ctx context.Context, arg UpdateSessionParams) error {
 	_, err := q.db.ExecContext(ctx, updateSession,
 		arg.IssueID,
@@ -2552,6 +2572,7 @@ func (q *Queries) UpdateSession(ctx context.Context, arg UpdateSessionParams) er
 		arg.IsTerminated,
 		arg.TemporaryBranch,
 		arg.Branch,
+		arg.Branch_2,
 		arg.WorkspacePath,
 		arg.WorkspaceRepoPath,
 		arg.DiffBaseSha,

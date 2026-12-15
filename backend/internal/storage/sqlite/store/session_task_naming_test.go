@@ -2,6 +2,7 @@ package store_test
 
 import (
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -174,5 +175,51 @@ func TestSetSessionTaskBranchKeepsFirstTemporaryBranch(t *testing.T) {
 	got, _, _ := s.GetSession(t.Context(), created.ID)
 	if got.Metadata.Branch != "fix/login" || got.TemporaryBranch != "ao/mer-1/root" {
 		t.Fatalf("branch=%q temporary=%q", got.Metadata.Branch, got.TemporaryBranch)
+	}
+}
+
+// A write from a record read between two renames must not put the first
+// generated name back on the row.
+func TestUpdateSessionKeepsBranchAfterSecondRename(t *testing.T) {
+	s := newTestStore(t)
+	seedProject(t, s, "mer")
+	rec := sampleRecord("mer")
+	rec.Metadata.Branch = "ao/mer-1/root"
+	created, err := s.CreateSession(t.Context(), rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.SetSessionTaskBranch(t.Context(), created.ID, "ao/mer-1/root", "feat/login", nil, created.UpdatedAt); err != nil || !ok {
+		t.Fatalf("first rename = %v, %v", ok, err)
+	}
+	between, _, _ := s.GetSession(t.Context(), created.ID)
+	if ok, err := s.SetSessionTaskBranch(t.Context(), created.ID, "feat/login", "fix/login", nil, created.UpdatedAt); err != nil || !ok {
+		t.Fatalf("second rename = %v, %v", ok, err)
+	}
+	between.Metadata.Model = "stale write"
+	if err := s.UpdateSession(t.Context(), between); err != nil {
+		t.Fatal(err)
+	}
+	got, _, _ := s.GetSession(t.Context(), created.ID)
+	if got.Metadata.Branch != "fix/login" || got.Metadata.Model != "stale write" {
+		t.Fatalf("after a stale write branch=%q model=%q", got.Metadata.Branch, got.Metadata.Model)
+	}
+}
+
+// Changing only the task type publishes a session change.
+func TestTaskTypeOnlyChangePublishesSessionEvent(t *testing.T) {
+	s := newTestStore(t)
+	seedProject(t, s, "mer")
+	created, err := s.CreateSession(t.Context(), sampleRecord("mer"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	seq, _ := s.LatestSeq(t.Context())
+	if err := s.SetSessionTaskType(t.Context(), created.ID, domain.TaskTypeFix, created.UpdatedAt.Add(time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	events, err := s.EventsAfter(t.Context(), seq, 10)
+	if err != nil || len(events) != 1 {
+		t.Fatalf("events = %+v, %v", events, err)
 	}
 }
