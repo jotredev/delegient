@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
@@ -41,8 +42,7 @@ func (w *Workspace) RenameTaskBranch(ctx context.Context, info ports.WorkspacePr
 			refsByRepo[i] = append(refsByRepo[i], ref)
 		}
 	}
-	namespace := strings.TrimSuffix(branch, "/root")
-	root := branch[len(namespace):]
+	namespace, root := splitTaskBranch(branch)
 candidates:
 	for suffix := 1; suffix <= 100; suffix++ {
 		candidate := namespace
@@ -51,7 +51,7 @@ candidates:
 		}
 		// The generated name is the temporary one; a workspace project's
 		// temporary branch is the bare namespace.
-		if candidate == strings.TrimSuffix(info.Root.Branch, "/root") {
+		if candidate == taskBranchNamespace(info.Root.Branch) {
 			return info, nil
 		}
 		for _, refs := range refsByRepo {
@@ -68,6 +68,25 @@ candidates:
 		return renamed, err
 	}
 	return info, fmt.Errorf("gitworktree: no unused task branch for %q", branch)
+}
+
+// splitTaskBranch splits a generated branch into its collision namespace and
+// its "/root" leaf. Only a session branch ("orchestrator/..." or legacy "ao/...")
+// has the leaf; a typed name such as "fix/login" is the namespace as a whole, so
+// "-2" lands on the whole name and a slug that is literally "root" stays intact.
+func splitTaskBranch(branch string) (namespace, root string) {
+	for _, prefix := range domain.SessionBranchPrefixes {
+		if strings.HasPrefix(branch, prefix+"/") {
+			namespace = strings.TrimSuffix(branch, "/root")
+			return namespace, branch[len(namespace):]
+		}
+	}
+	return branch, ""
+}
+
+func taskBranchNamespace(branch string) string {
+	namespace, _ := splitTaskBranch(branch)
+	return namespace
 }
 
 // RevertTaskBranch puts back the branches original held before a rename the

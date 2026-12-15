@@ -1058,6 +1058,20 @@ func TestMatchSession_RenamedTaskKeepsTemporaryNamespace(t *testing.T) {
 	}
 }
 
+func TestObserverLinksTypedBranchPR(t *testing.T) {
+	typed := sessionRepo{session: domain.SessionRecord{ID: "p-1", TemporaryBranch: "orchestrator/p-1/root"}, branch: "fix/login"}
+	other := sessionRepo{session: domain.SessionRecord{ID: "p-2"}, branch: "fix/login-2"}
+	for _, source := range []string{"fix/login", "fix/login/stack"} {
+		got, ok := matchSession([]sessionRepo{other, typed}, source)
+		if !ok || got.session.ID != "p-1" {
+			t.Fatalf("PR head %q matched %q, %v; want p-1", source, got.session.ID, ok)
+		}
+	}
+	if got, ok := matchSession([]sessionRepo{other, typed}, "fix/login-2"); !ok || got.session.ID != "p-2" {
+		t.Fatalf("collision-suffixed head matched %q, %v; want p-2", got.session.ID, ok)
+	}
+}
+
 func TestMatchSession_PrefersExactBranchOverNamespaceMatch(t *testing.T) {
 	exact := sessionRepo{session: domain.SessionRecord{ID: "exact"}, branch: "ao/p-1"}
 	namespace := sessionRepo{session: domain.SessionRecord{ID: "namespace"}, branch: "ao/p-1/root"}

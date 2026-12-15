@@ -240,7 +240,13 @@ func (m *Manager) renameTaskBranch(namer ports.WorkspaceTaskNamer, rec domain.Se
 	if project != nil {
 		info = *project
 	}
-	held, err := namer.RenameTaskBranch(ctx, info, aoBranch(generatedBranchNamespace(m.dataDir), slug, "root"))
+	// The type is read from the row now, so a type the person changed while
+	// naming ran wins over the model's guess. Untyped sessions keep the old name.
+	target := aoBranch(generatedBranchNamespace(m.dataDir), slug, "root")
+	if current.TaskType != "" {
+		target = typedTaskBranch(current.TaskType, slug)
+	}
+	held, err := namer.RenameTaskBranch(ctx, info, target)
 	if err == nil && held.Root.Branch != ws.Branch {
 		recordErr := m.recordTaskBranch(ctx, rec.ID, ws.Branch, held)
 		if recordErr == nil {

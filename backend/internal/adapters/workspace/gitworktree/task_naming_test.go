@@ -327,3 +327,74 @@ func BenchmarkRenameTaskBranch(b *testing.B) {
 		}
 	}
 }
+
+func newSingleTypedTask(t *testing.T) (string, string, *Workspace, ports.WorkspaceInfo) {
+	t.Helper()
+	git := requireGit(t)
+	tmp := t.TempDir()
+	repo := setupOriginClone(t, git, tmp)
+	ws, err := New(Options{Binary: git, ManagedRoot: filepath.Join(tmp, "managed"), RepoResolver: StaticRepoResolver{"proj": repo}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	root, err := ws.Create(context.Background(), ports.WorkspaceConfig{ProjectID: "proj", SessionID: "proj-1", Branch: "orchestrator/proj-1/root", BaseBranch: "main"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return git, repo, ws, root
+}
+
+func TestRenameTaskBranchToTypedName(t *testing.T) {
+	git, repo, ws, root := newSingleTypedTask(t)
+	info, err := ws.RenameTaskBranch(context.Background(), ports.WorkspaceProjectInfo{Root: root}, "fix/login")
+	if err != nil || info.Root.Branch != "fix/login" || info.Root.Path != root.Path {
+		t.Fatalf("typed rename = %+v, %v", info, err)
+	}
+	requireBranchesMatchGit(t, git, info)
+	if out, err := exec.Command(git, "-C", repo, "show-ref", "--verify", "--quiet", "refs/heads/orchestrator/proj-1/root").CombinedOutput(); err == nil {
+		t.Fatalf("temporary branch remains: %s", out)
+	}
+	// A slug that is literally "root" keeps its whole name.
+	_, _, ws2, root2 := newSingleTypedTask(t)
+	info, err = ws2.RenameTaskBranch(context.Background(), ports.WorkspaceProjectInfo{Root: root2}, "fix/root")
+	if err != nil || info.Root.Branch != "fix/root" {
+		t.Fatalf("root slug rename = %+v, %v", info, err)
+	}
+}
+
+func TestRenameTaskBranchTypedWorkspace(t *testing.T) {
+	git, ws, info := newTwoRepoTask(t)
+	got, err := ws.RenameTaskBranch(context.Background(), info, "fix/login")
+	if err != nil || got.Root.Branch != "fix/login" {
+		t.Fatalf("typed workspace rename = %+v, %v", got, err)
+	}
+	for _, wt := range got.Worktrees {
+		if wt.Branch != "fix/login" {
+			t.Fatalf("%s branch = %q", wt.RepoName, wt.Branch)
+		}
+	}
+	requireBranchesMatchGit(t, git, got)
+}
+
+func TestRenameTaskBranchSkipsRemoteTypedName(t *testing.T) {
+	git, repo, ws, root := newSingleTypedTask(t)
+	runGit(t, git, repo, "update-ref", "refs/remotes/origin/fix/login", gitOutput(t, git, repo, "rev-parse", "main"))
+	// A name that would be a parent of an existing ref is also skipped.
+	runGit(t, git, repo, "branch", "fix/login-2/child")
+	info, err := ws.RenameTaskBranch(context.Background(), ports.WorkspaceProjectInfo{Root: root}, "fix/login")
+	if err != nil || info.Root.Branch != "fix/login-3" {
+		t.Fatalf("typed rename past remote = %+v, %v", info, err)
+	}
+}
+
+func TestRenameTaskBranchTypedRefusesPushed(t *testing.T) {
+	git, repo, ws, root := newSingleTypedTask(t)
+	runGit(t, git, repo, "update-ref", "refs/remotes/origin/orchestrator/proj-1/root", gitOutput(t, git, repo, "rev-parse", "main"))
+	info, err := ws.RenameTaskBranch(context.Background(), ports.WorkspaceProjectInfo{Root: root}, "fix/login")
+	if err == nil || info.Root.Branch != "orchestrator/proj-1/root" {
+		t.Fatalf("pushed rename = %+v, %v", info, err)
+	}
+	if got := gitOutput(t, git, root.Path, "branch", "--show-current"); got != "orchestrator/proj-1/root" {
+		t.Fatalf("branch moved to %q", got)
+	}
+}

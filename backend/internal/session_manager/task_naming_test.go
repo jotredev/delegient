@@ -144,7 +144,7 @@ func TestTaskNamingAfterAgentLaunch(t *testing.T) {
 					t.Fatal(err)
 				}
 				actual := st.sessions[rec.ID]
-				if actual.Metadata.Branch != "orchestrator/fix-login-redirect/root" || actual.Metadata.WorkspacePath != launched.Metadata.WorkspacePath || actual.DisplayName != "Fix login redirect" {
+				if actual.Metadata.Branch != "feat/fix-login-redirect" || actual.Metadata.WorkspacePath != launched.Metadata.WorkspacePath || actual.DisplayName != "Fix login redirect" {
 					t.Fatalf("named session = %+v", actual)
 				}
 				if got := strings.TrimSpace(runManagerGit(t, actual.Metadata.WorkspacePath, "branch", "--show-current")); got != actual.Metadata.Branch {
@@ -184,7 +184,7 @@ func TestTaskNamingAfterLatePreparedWorkspace(t *testing.T) {
 		fn()
 	}
 	actual := st.sessions[rec.ID]
-	if actual.ProvisionState != domain.SessionProvisionReady || actual.Metadata.Branch != "orchestrator/fix-login-redirect/root" || filepath.Base(actual.Metadata.WorkspacePath) != string(rec.ID) {
+	if actual.ProvisionState != domain.SessionProvisionReady || actual.Metadata.Branch != "feat/fix-login-redirect" || filepath.Base(actual.Metadata.WorkspacePath) != string(rec.ID) {
 		t.Fatalf("state=%s error=%q branch=%s path=%s", actual.ProvisionState, actual.ProvisionError, actual.Metadata.Branch, actual.Metadata.WorkspacePath)
 	}
 }
@@ -217,7 +217,7 @@ func TestTaskNamingFallbackAndManualTitle(t *testing.T) {
 			if slug == "" {
 				slug = "fix-login-redirect"
 			}
-			if actual := st.sessions[rec.ID]; actual.Metadata.Branch != "orchestrator/"+slug+"/root" || actual.DisplayName != "My manual title" {
+			if actual := st.sessions[rec.ID]; actual.Metadata.Branch != "feat/"+slug || actual.DisplayName != "My manual title" {
 				t.Fatalf("fallback = %+v", actual)
 			}
 		})
@@ -381,7 +381,7 @@ func TestTaskNamingBranchNamingFlag(t *testing.T) {
 		t.Fatal("naming did not hide the temporary branch")
 	}
 	m.nameTaskBranchLater(context.Background(), rec, root, nil, taskName, cancel)
-	if actual := st.sessions[rec.ID]; actual.BranchNaming || actual.Metadata.Branch != "orchestrator/fix-login/root" {
+	if actual := st.sessions[rec.ID]; actual.BranchNaming || actual.Metadata.Branch != "feat/fix-login" {
 		t.Fatalf("after the rename = %+v", actual)
 	}
 	_, cancel = m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
@@ -574,7 +574,7 @@ func TestTaskNamingRenamesEveryRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	actual := st.sessions[rec.ID]
-	if actual.Metadata.Branch != "orchestrator/fix-login-redirect/root" || filepath.Base(actual.Metadata.WorkspacePath) != string(rec.ID) {
+	if actual.Metadata.Branch != "feat/fix-login-redirect" || filepath.Base(actual.Metadata.WorkspacePath) != string(rec.ID) {
 		t.Fatalf("named session = %+v", actual)
 	}
 	if rows := st.worktrees[rec.ID]; len(rows) != 2 {
@@ -776,5 +776,66 @@ func TestAutoNamingPromptText(t *testing.T) {
 	want := strings.Replace(taskNamingSystemPrompt, oldShape, newShape, 1) + " " + approved
 	if taskNamingAutoTypeSystemPrompt != want {
 		t.Fatalf("auto prompt differs:\n got %q\nwant %q", taskNamingAutoTypeSystemPrompt, want)
+	}
+}
+
+func TestTaskNamingRenamesToTypedBranch(t *testing.T) {
+	t.Run("picked type", func(t *testing.T) {
+		m, st, ws, _ := newGitTaskPreparationManager(t)
+		rec, root := launchedTaskSession(t, m, st, ws)
+		rec.TaskType = domain.TaskTypeFix
+		st.sessions[rec.ID] = rec
+		m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Title: "Fix login", Slug: "login"}), func() {})
+		actual := st.sessions[rec.ID]
+		if actual.Metadata.Branch != "fix/login" {
+			t.Fatalf("recorded branch = %q, want fix/login", actual.Metadata.Branch)
+		}
+		if got := strings.TrimSpace(runManagerGit(t, root.Path, "branch", "--show-current")); got != "fix/login" {
+			t.Fatalf("checked out branch = %q", got)
+		}
+	})
+	t.Run("automatic type is stored before the rename", func(t *testing.T) {
+		m, st, ws, _ := newGitTaskPreparationManager(t)
+		rec, root := launchedTaskSession(t, m, st, ws)
+		m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login", Type: domain.TaskTypeFix}), func() {})
+		if got := st.sessions[rec.ID].Metadata.Branch; got != "fix/login" {
+			t.Fatalf("recorded branch = %q, want fix/login", got)
+		}
+	})
+	t.Run("a type changed meanwhile wins over the model", func(t *testing.T) {
+		m, st, ws, _ := newGitTaskPreparationManager(t)
+		rec, root := launchedTaskSession(t, m, st, ws)
+		rec.TaskType = domain.TaskTypeDocs
+		st.sessions[rec.ID] = rec
+		m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login", Type: domain.TaskTypeFix}), func() {})
+		if got := st.sessions[rec.ID].Metadata.Branch; got != "docs/login" {
+			t.Fatalf("recorded branch = %q, want docs/login", got)
+		}
+	})
+	t.Run("a taken name gets a suffix on the whole name", func(t *testing.T) {
+		m, st, ws, repo := newGitTaskPreparationManager(t)
+		rec, root := launchedTaskSession(t, m, st, ws)
+		rec.TaskType = domain.TaskTypeFix
+		st.sessions[rec.ID] = rec
+		runManagerGit(t, repo, "branch", "fix/login")
+		m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login"}), func() {})
+		if got := st.sessions[rec.ID].Metadata.Branch; got != "fix/login-2" {
+			t.Fatalf("recorded branch = %q, want fix/login-2", got)
+		}
+	})
+}
+
+// A branch the person wrote is never renamed, whatever the type.
+func TestExplicitBranchNeverTyped(t *testing.T) {
+	cfg := asyncChatSpawnConfig("Fix login redirect")
+	cfg.NameFromPrompt, cfg.Branch, cfg.TaskType = true, "my/branch", domain.TaskTypeFix
+	if taskNamingApplies(cfg) {
+		t.Fatal("naming applies to a user-written branch")
+	}
+	m, _, _ := newChatManager(&taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`})
+	wait, cancel := m.startTaskNaming(cfg, domain.SessionRecord{ID: "mer-1"}, domain.ProjectConfig{})
+	defer cancel()
+	if wait != nil {
+		t.Fatal("naming started for a user-written branch")
 	}
 }

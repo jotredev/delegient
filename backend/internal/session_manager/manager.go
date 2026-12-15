@@ -7106,6 +7106,12 @@ func aoBranch(namespace string, parts ...string) string {
 	return strings.Join(all, "/")
 }
 
+// typedTaskBranch is a task's branch once it has a type: "<type>/<slug>", with
+// no "orchestrator/" prefix, namespace or "/root" leaf.
+func typedTaskBranch(t domain.TaskType, slug string) string {
+	return string(t) + "/" + slug
+}
+
 func generatedBranchNamespace(dataDir string) string {
 	if isDefaultDevDataDir(dataDir) {
 		return "dev"
