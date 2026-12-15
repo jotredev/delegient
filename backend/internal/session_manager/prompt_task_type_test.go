@@ -71,7 +71,7 @@ func TestWorkerPromptNoTaskTypeSection(t *testing.T) {
 	}
 	t.Run("standalone", func(t *testing.T) {
 		m := taskTypePromptManager(t, "")
-		sp, err := m.buildSystemPromptWithTaskType(context.Background(), domain.KindWorker, "", "mer-1", "", false, taskTypePromptInput{Type: domain.TaskTypeFix, Auto: true})
+		sp, err := m.buildSystemPrompt(context.Background(), domain.KindWorker, "", "mer-1", "", false, taskTypePromptInput{Type: domain.TaskTypeFix, Auto: true})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -84,18 +84,30 @@ func TestWorkerPromptNoTaskTypeSection(t *testing.T) {
 func TestRestoredSessionGetsKnownTypePrompt(t *testing.T) {
 	m := taskTypePromptManager(t, "")
 	docs := taskTypePromptInput{Type: domain.TaskTypeDocs}
-	sp, err := m.buildSystemPromptWithTaskType(context.Background(), domain.KindWorker, "mer", "mer-1", "", false, docs)
+	sp, err := m.buildSystemPrompt(context.Background(), domain.KindWorker, "mer", "mer-1", "", false, docs)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if !strings.Contains(sp, "- This is a `docs` task. Use `docs` as the conventional commit type (`docs(scope): …`)") {
 		t.Fatalf("missing docs text:\n%s", sp)
 	}
-	legacy, err := m.buildSystemPromptWithTaskType(context.Background(), domain.KindWorker, "mer", "mer-1", "", false, taskTypePromptInput{})
+	legacy, err := m.buildSystemPrompt(context.Background(), domain.KindWorker, "mer", "mer-1", "", false, taskTypePromptInput{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if strings.Contains(legacy, "## Task type") {
 		t.Fatal("legacy untyped session must get no section")
+	}
+}
+
+func TestInterfaceSwitchPreflightKeepsTaskTypeSection(t *testing.T) {
+	m, store, _, _, _ := newTransitionManager(t, domain.SessionModeChat)
+	rec := store.sessions["session-1"]
+	rec.Kind, rec.TaskType = domain.KindWorker, domain.TaskTypeFix
+	rec.Metadata.WorkspacePath = t.TempDir()
+	agent := &deepseekPreflightAgent{}
+	_ = m.preflightTerminalLaunch(context.Background(), agent, rec, store.projects["proj"], "native-1", map[string]string{})
+	if !strings.Contains(agent.seen.SystemPrompt, knownFixTaskTypeText) {
+		t.Fatalf("interface switch dropped the task type section:\n%s", agent.seen.SystemPrompt)
 	}
 }

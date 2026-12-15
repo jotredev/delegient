@@ -27,7 +27,7 @@ func TestBuildSystemPromptCarriesNoAttributionRule(t *testing.T) {
 			st := newFakeStore()
 			st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: t.TempDir(), Config: testRoleAgents()}
 			m := New(Deps{Runtime: &fakeRuntime{}, Agents: singleAgent{agent: &recordingAgent{}}, Workspace: &fakeWorkspace{}, Store: st, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, LookPath: func(string) (string, error) { return "/bin/true", nil }})
-			prompt, err := m.buildSystemPrompt(ctx, tc.kind, "mer", "mer-1", "", tc.chat)
+			prompt, err := m.buildSystemPrompt(ctx, tc.kind, "mer", "mer-1", "", tc.chat, taskTypePromptInput{})
 			if err != nil {
 				t.Fatal(err)
 			}
