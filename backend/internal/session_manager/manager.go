@@ -7379,8 +7379,8 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 	if privacy := macPrivacyPromptFor(chat, desktopOwnedDaemon()); privacy != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, privacy)
 	}
-	if projectID != "" && m.sessionPRFooter(ctx, project, sessionID) {
-		cfg.AdditionalSections = append(cfg.AdditionalSections, prAttributionPrompt())
+	if projectID != "" {
+		cfg.AdditionalSections = append(cfg.AdditionalSections, noAIAttributionPrompt)
 	}
 	if artifactPrompt := strings.TrimSpace(m.artifactPrompt(sessionID, chat)); artifactPrompt != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, artifactPrompt)
