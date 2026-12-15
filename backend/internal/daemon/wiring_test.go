@@ -1008,6 +1008,8 @@ func (f *fakeSessionLifecycle) ReconcileStartupSafety(_ context.Context) error {
 	return f.reconcileErr
 }
 
+func (f *fakeSessionLifecycle) CleanupLegacyAttribution(context.Context) error { return nil }
+
 func (f *fakeSessionLifecycle) ReconnectAwakeAgent(context.Context, domain.AwakeAgentTarget) error {
 	return nil
 }
