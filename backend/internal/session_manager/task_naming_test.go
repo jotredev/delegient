@@ -640,3 +640,141 @@ func TestRetryRecreatesMissingWorktree(t *testing.T) {
 		t.Fatalf("retry checklist = %+v", actual.ProvisionSteps)
 	}
 }
+
+// namedSessionType runs the naming call and its background apply step for a
+// session that starts with startType, and returns the stored type.
+func namedSessionType(t *testing.T, launcher *taskNamingLauncher, cfg ports.SpawnConfig, startType domain.TaskType) domain.TaskType {
+	t.Helper()
+	m, st, _ := newChatManager(launcher)
+	m.dataDir = t.TempDir()
+	m.runBackground = func(work func()) { work() }
+	m.dataDir = t.TempDir()
+	rec := domain.SessionRecord{ID: "mer-1", Harness: cfg.Harness, ProjectID: "mer", Kind: domain.KindWorker, DisplayName: "Provisional", TaskType: startType}
+	st.sessions[rec.ID] = rec
+	cfg.NameFromPrompt = true
+	wait, cancel := m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
+	m.nameTaskBranchLater(context.Background(), rec, ports.WorkspaceInfo{}, nil, wait, cancel)
+	if err := m.WaitBackgroundWorkers(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return st.sessions[rec.ID].TaskType
+}
+
+func TestAutoTypeIsStored(t *testing.T) {
+	launcher := &taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`}
+	if got := namedSessionType(t, launcher, asyncChatSpawnConfig("Fix login redirect"), ""); got != domain.TaskTypeFix {
+		t.Fatalf("type = %q, want fix", got)
+	}
+	if len(launcher.backgroundPrompts) != 1 {
+		t.Fatalf("naming calls = %d", len(launcher.backgroundPrompts))
+	}
+}
+
+func TestAutoTypeFallsBackToFeat(t *testing.T) {
+	for name, result := range map[string]string{
+		"missing":  `{"title":"Fix login","slug":"login"}`,
+		"invalid":  `{"title":"Fix login","slug":"login","type":"bug"}`,
+		"bad json": `not json`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			launcher := &taskNamingLauncher{result: result}
+			if got := namedSessionType(t, launcher, asyncChatSpawnConfig("Fix login redirect"), ""); got != domain.TaskTypeFeat {
+				t.Fatalf("type = %q, want feat", got)
+			}
+		})
+	}
+	t.Run("error", func(t *testing.T) {
+		launcher := &taskNamingLauncher{err: errors.New("boom")}
+		if got := namedSessionType(t, launcher, asyncChatSpawnConfig("Fix login redirect"), ""); got != domain.TaskTypeFeat {
+			t.Fatalf("type = %q, want feat", got)
+		}
+	})
+	t.Run("no runner", func(t *testing.T) {
+		m, st, _ := newChatManager(&recordingLauncher{})
+		m.runBackground = func(work func()) { work() }
+		m.dataDir = t.TempDir()
+		rec := domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, DisplayName: "Provisional"}
+		st.sessions[rec.ID] = rec
+		cfg := asyncChatSpawnConfig("Fix login redirect")
+		cfg.NameFromPrompt = true
+		wait, cancel := m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
+		m.nameTaskBranchLater(context.Background(), rec, ports.WorkspaceInfo{}, nil, wait, cancel)
+		if err := m.WaitBackgroundWorkers(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := st.sessions[rec.ID].TaskType; got != domain.TaskTypeFeat {
+			t.Fatalf("type = %q, want feat", got)
+		}
+	})
+	t.Run("no free slot", func(t *testing.T) {
+		launcher := &taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`}
+		m, st, _ := newChatManager(launcher)
+		m.runBackground = func(work func()) { work() }
+		m.dataDir = t.TempDir()
+		m.taskNamingSlots = make(chan struct{}, 1)
+		m.taskNamingSlots <- struct{}{}
+		rec := domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, DisplayName: "Provisional"}
+		st.sessions[rec.ID] = rec
+		cfg := asyncChatSpawnConfig("Fix login redirect")
+		cfg.NameFromPrompt = true
+		wait, cancel := m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
+		m.nameTaskBranchLater(context.Background(), rec, ports.WorkspaceInfo{}, nil, wait, cancel)
+		if err := m.WaitBackgroundWorkers(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := st.sessions[rec.ID].TaskType; got != domain.TaskTypeFeat {
+			t.Fatalf("type = %q, want feat", got)
+		}
+	})
+}
+
+// A type set while the naming call ran, such as the person changing it, wins.
+func TestAutoTypeDoesNotOverwriteLaterType(t *testing.T) {
+	launcher := &taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`}
+	m, st, _ := newChatManager(launcher)
+	m.runBackground = func(work func()) { work() }
+	m.dataDir = t.TempDir()
+	rec := domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, DisplayName: "Provisional"}
+	st.sessions[rec.ID] = rec
+	launcher.onNaming = func() {
+		changed := st.sessions[rec.ID]
+		changed.TaskType = domain.TaskTypeDocs
+		st.sessions[rec.ID] = changed
+	}
+	cfg := asyncChatSpawnConfig("Fix login redirect")
+	cfg.NameFromPrompt = true
+	wait, cancel := m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
+	m.nameTaskBranchLater(context.Background(), rec, ports.WorkspaceInfo{}, nil, wait, cancel)
+	if err := m.WaitBackgroundWorkers(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.sessions[rec.ID].TaskType; got != domain.TaskTypeDocs {
+		t.Fatalf("type = %q, want docs", got)
+	}
+}
+
+func TestPickedTypeKeepsNamingPrompt(t *testing.T) {
+	// Even a model that answers with a type cannot change a picked one.
+	launcher := &taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`}
+	cfg := asyncChatSpawnConfig("Fix login redirect")
+	cfg.TaskType = domain.TaskTypeDocs
+	if got := namedSessionType(t, launcher, cfg, domain.TaskTypeDocs); got != domain.TaskTypeDocs {
+		t.Fatalf("type = %q, want docs", got)
+	}
+	if len(launcher.background) != 1 {
+		t.Fatalf("naming calls = %d", len(launcher.background))
+	}
+	if got := launcher.background[0].SystemPrompt; got != taskNamingSystemPrompt {
+		t.Fatalf("system prompt = %q, want the unchanged naming prompt", got)
+	}
+}
+
+func TestAutoNamingPromptText(t *testing.T) {
+	const approved = `For the type, pick exactly one of feat, fix, refactor, docs, chore, test: fix for a bug or broken behaviour, feat for new behaviour, refactor for restructuring without a behaviour change, docs for documentation only, chore for tooling, dependencies or maintenance, test for tests only. When unsure, use feat.`
+	const oldShape = `{"title":"concise task title, at most 100 characters","slug":"short-task"}`
+	const newShape = `{"title":"concise task title, at most 100 characters","slug":"short-task","type":"feat"}`
+	want := strings.Replace(taskNamingSystemPrompt, oldShape, newShape, 1) + " " + approved
+	if taskNamingAutoTypeSystemPrompt != want {
+		t.Fatalf("auto prompt differs:\n got %q\nwant %q", taskNamingAutoTypeSystemPrompt, want)
+	}
+}
