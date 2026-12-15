@@ -3694,6 +3694,20 @@ describe("Sidebar", () => {
 		await waitFor(() => expect(screen.queryByTestId("board-session-card")).not.toBeInTheDocument());
 	});
 
+	it("names the task type in a hovered row's preview, and adds nothing to the row itself", async () => {
+		const user = userEvent.setup();
+		renderSidebar({
+			workspaces: [{ ...workspace, sessions: [{ ...session, id: "proj-1-typed", title: "typed task", taskType: "fix" }] }],
+		});
+
+		resetSessionPreviewWarmth();
+		const row = screen.getByLabelText("Open typed task");
+		// A row carries no badge for the type; the label stays out of its text.
+		expect(row).not.toHaveTextContent("Bug");
+		await user.hover(row);
+		expect(within(screen.getByTestId("board-session-card")).getByTestId("session-task-type")).toHaveTextContent("Bug");
+	});
+
 	it("replaces the preview straight away when the pointer moves to another row", async () => {
 		const user = userEvent.setup();
 		renderSidebar({

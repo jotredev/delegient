@@ -2528,6 +2528,98 @@ describe("SessionsBoard search", () => {
 	});
 });
 
+describe("task types on the board", () => {
+	function typedBoard() {
+		workspaceQueryMock.mockReturnValue({
+			data: [workspaceWithSessions([
+				boardSession({ id: "t-fix-a", title: "Login redirect", status: "needs_input", displayStatus: "Needs input", taskType: "fix", branch: "fix/login-redirect" }),
+				boardSession({ id: "t-fix-b", title: "Menu scroll", status: "working", taskType: "fix", branch: "fix/menu-scroll" }),
+				boardSession({ id: "t-feat", title: "Theme picker", status: "working", taskType: "feat", branch: "feat/theme-picker" }),
+				boardSession({ id: "t-none", title: "Untyped chore", status: "working" }),
+			])],
+			isError: false,
+			isSuccess: true,
+		});
+	}
+	const cardTitles = () => screen.getAllByTestId("board-session-card").map((card) => card.textContent ?? "");
+
+	it("names a typed card's type as quiet text on its top line, and nothing when untyped", () => {
+		typedBoard();
+		renderBoard("p1");
+		const labels = screen.getAllByTestId("session-task-type");
+		expect(labels.map((label) => label.textContent).sort()).toEqual(["Bug", "Bug", "Feature"]);
+		const untyped = screen.getByText("Untyped chore").closest("[data-testid='board-session-card']") as HTMLElement;
+		expect(within(untyped).queryByTestId("session-task-type")).toBeNull();
+		const typed = screen.getByText("Theme picker").closest("[data-testid='board-session-card']") as HTMLElement;
+		expect(within(typed).getByTestId("session-task-type").closest("[data-board-card-top]")).not.toBeNull();
+	});
+
+	it("filters Kanban and List by type, combines with the quick filter, and hides untyped sessions", async () => {
+		const user = userEvent.setup();
+		typedBoard();
+		renderBoard("p1");
+		expect(screen.getAllByTestId("board-session-card")).toHaveLength(4);
+		const trigger = screen.getByRole("button", { name: "Type: All types" });
+		expect(trigger).toHaveTextContent("All types");
+
+		await user.click(trigger);
+		await user.click(await screen.findByRole("menuitem", { name: "Bug" }));
+		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(2));
+		expect(cardTitles().join(" ")).not.toMatch(/Theme picker|Untyped chore/);
+
+		await user.click(screen.getByRole("radio", { name: /^Your turn/ }));
+		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(1));
+		expect(screen.getByText("Login redirect")).toBeInTheDocument();
+
+		await user.click(screen.getByRole("radio", { name: "List" }));
+		expect(await screen.findAllByTestId("board-list-row")).toHaveLength(1);
+
+		await user.click(screen.getByRole("radio", { name: /^All/ }));
+		await waitFor(() => expect(screen.getAllByTestId("board-list-row")).toHaveLength(2));
+		await user.click(screen.getByRole("button", { name: "Type: Bug" }));
+		await user.click(await screen.findByRole("menuitem", { name: "All types" }));
+		await waitFor(() => expect(screen.getAllByTestId("board-list-row")).toHaveLength(4));
+	});
+
+	it("changes a card's type from a submenu and says when the branch stayed", async () => {
+		const user = userEvent.setup();
+		typedBoard();
+		patchMock.mockResolvedValue({
+			data: { branchRenamed: false, session: { id: "t-feat", taskType: "docs", branch: "feat/theme-picker" } },
+			response: { status: 200 },
+		});
+		useUiStore.setState({ globalToast: null });
+		renderBoard("p1");
+
+		fireEvent.contextMenu(await screen.findByText("Theme picker"));
+		await user.click(await screen.findByRole("menuitem", { name: "Change type" }));
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Docs" }));
+
+		await waitFor(() => expect(patchMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/task-type", {
+			params: { path: { sessionId: "t-feat" } },
+			body: { taskType: "docs" },
+		}));
+		await waitFor(() => expect(useUiStore.getState().globalToast?.title).toBe("The type changed; the branch stays as it is because it is already pushed."));
+	});
+
+	it("shows no toast when the branch was renamed", async () => {
+		const user = userEvent.setup();
+		typedBoard();
+		patchMock.mockResolvedValue({
+			data: { branchRenamed: true, session: { id: "t-feat", taskType: "docs", branch: "docs/theme-picker" } },
+			response: { status: 200 },
+		});
+		useUiStore.setState({ globalToast: null });
+		renderBoard("p1");
+
+		fireEvent.contextMenu(await screen.findByText("Theme picker"));
+		await user.click(await screen.findByRole("menuitem", { name: "Change type" }));
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Docs" }));
+		await waitFor(() => expect(patchMock).toHaveBeenCalled());
+		expect(useUiStore.getState().globalToast).toBeNull();
+	});
+});
+
 /** p1 ("radic") and p2 ("other"), each with one archived worker. */
 function twoProjectsWithArchives(): WorkspaceSummary[] {
 	return [

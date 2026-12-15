@@ -41,6 +41,7 @@ const h = vi.hoisted(() => ({
 	offering: { ready: false, loaded: false, org: undefined as { id: string } | undefined, features: [] as string[], maxAttachmentBytes: undefined as number | undefined },
 	workspaces: [] as Array<Record<string, unknown>>,
 	preparedSessionId: "",
+	taskType: undefined as { value?: string; onChange: (value?: string) => void; disabled?: boolean } | undefined,
 	autoCompact: undefined as { value?: "200k" | "1m" | "off"; beforeStart?: boolean; onChange: (value?: "200k" | "1m" | "off") => void } | undefined,
 }));
 
@@ -83,6 +84,7 @@ vi.mock("./TaskComposer", () => ({
 		canSubmit: h.canSubmit,
 		catalogProjectId: "proj-1",
 		launchSnapshot: () => ({ ...h.replay }),
+		taskType: h.taskType,
 		effectiveInterface: "chat",
 		refreshModels: async () => undefined,
 		notePreparationUsed: () => undefined,
@@ -128,6 +130,7 @@ beforeEach(() => {
 	h.queue.mockReset();
 	h.chooseTurnSettings.mockReset();
 	h.fallbackAction = undefined;
+	h.taskType = undefined;
 	h.isCloudProject = false;
 	h.error = undefined;
 	h.status = undefined;
@@ -166,6 +169,32 @@ describe("NewChatPage", () => {
 		expect(h.navigate).toHaveBeenLastCalledWith({ to: "/new", search: { project: undefined, host: undefined }, replace: true });
 		page.showProject("agent-1");
 		expect(h.navigate).toHaveBeenLastCalledWith({ to: "/new", search: { project: CLOUD_STANDALONE_WORKSPACE_ID, host: undefined }, replace: true });
+	});
+
+	it("offers a task type beside the project, defaulting to Automatic, and hands the pick to the launch", async () => {
+		const user = userEvent.setup();
+		const onChange = vi.fn();
+		h.taskType = { value: undefined, onChange };
+		renderPage();
+		const tray = h.workspace?.composerTray;
+		cleanup();
+		render(<QueryClientProvider client={new QueryClient()}>{tray}</QueryClientProvider>);
+		const picker = screen.getByRole("button", { name: "Type: Automatic" });
+		await user.click(picker);
+		expect((await screen.findAllByRole("menuitem")).map((item) => item.textContent)).toEqual(["Automatic", "Feature", "Bug", "Refactor", "Docs", "Chore", "Test"]);
+		await user.click(screen.getByRole("menuitem", { name: "Bug" }));
+		expect(onChange).toHaveBeenCalledWith("fix");
+		await user.click(screen.getByRole("button", { name: "Type: Automatic" }));
+		await user.click(screen.getByRole("menuitem", { name: "Automatic" }));
+		expect(onChange).toHaveBeenLastCalledWith(undefined);
+	});
+
+	it("offers no task type where the task has no project", () => {
+		renderPage();
+		const tray = h.workspace?.composerTray;
+		cleanup();
+		render(<QueryClientProvider client={new QueryClient()}>{tray}</QueryClientProvider>);
+		expect(screen.queryByRole("button", { name: /^Type:/ })).toBeNull();
 	});
 
 	it("offers Retry beside a model notice only when reading the list again can clear it", () => {

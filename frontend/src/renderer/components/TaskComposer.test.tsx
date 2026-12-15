@@ -5142,3 +5142,57 @@ describe("Chat launch permission discovery recovery", () => {
 		expect(delegate.mock.calls[1][0].body.mode).toBe("tui");
 	});
 });
+
+describe("useTaskLaunch task type", () => {
+	function TypeHarness({ projectId = "proj-1", replayType }: { projectId?: string; replayType?: "docs" }) {
+		const launch = useTaskLaunch({ projectId });
+		return (
+			<>
+				<p data-testid="offered">{launch.taskType ? `offered:${launch.taskType.value ?? "auto"}` : "hidden"}</p>
+				<button type="button" onClick={() => launch.taskType?.onChange("fix")}>pick fix</button>
+				<button type="button" onClick={() => launch.taskType?.onChange(undefined)}>pick auto</button>
+				<button type="button" disabled={!launch.canSubmit} onClick={() => void launch.launch("Fix the menu", replayType ? { replay: { ...launch.launchSnapshot(), taskType: replayType } } : undefined).catch(() => undefined)}>go</button>
+				<p data-testid="snapshot">{launch.launchSnapshot().taskType ?? "none"}</p>
+			</>
+		);
+	}
+
+	async function renderReady(props?: Parameters<typeof TypeHarness>[0]) {
+		h.agentCatalog = { agents: [agentReadiness("codex", "Codex")] };
+		h.post.mockResolvedValue({ data: { workerId: "worker-1" } });
+		render(<Wrap><TypeHarness {...props} /></Wrap>);
+		await waitFor(() => expect(screen.getByRole("button", { name: "go" })).toBeEnabled());
+	}
+
+	it("sends the picked type with the task, and no type on Automatic", async () => {
+		await renderReady();
+		expect(screen.getByTestId("offered")).toHaveTextContent("offered:auto");
+		fireEvent.click(screen.getByRole("button", { name: "go" }));
+		await waitFor(() => expect(delegated()).toHaveLength(1));
+		expect(delegated()[0]).not.toHaveProperty("taskType");
+
+		fireEvent.click(screen.getByRole("button", { name: "pick fix" }));
+		expect(screen.getByTestId("snapshot")).toHaveTextContent("fix");
+		fireEvent.click(screen.getByRole("button", { name: "go" }));
+		await waitFor(() => expect(delegated()).toHaveLength(2));
+		expect(delegated()[1]).toHaveProperty("taskType", "fix");
+
+		fireEvent.click(screen.getByRole("button", { name: "pick auto" }));
+		fireEvent.click(screen.getByRole("button", { name: "go" }));
+		await waitFor(() => expect(delegated()).toHaveLength(3));
+		expect(delegated()[2]).not.toHaveProperty("taskType");
+	});
+
+	it("sends a replayed send's type, as the queue and a retry do", async () => {
+		await renderReady({ replayType: "docs" });
+		fireEvent.click(screen.getByRole("button", { name: "go" }));
+		await waitFor(() => expect(delegated()).toHaveLength(1));
+		expect(delegated()[0]).toHaveProperty("taskType", "docs");
+	});
+
+	it("offers no type for a task without a project", async () => {
+		h.agentCatalog = { agents: [agentReadiness("codex", "Codex")] };
+		render(<Wrap><TypeHarness projectId="__standalone__" /></Wrap>);
+		expect(screen.getByTestId("offered")).toHaveTextContent("hidden");
+	});
+});

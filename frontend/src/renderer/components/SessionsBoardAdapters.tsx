@@ -30,6 +30,7 @@ import { formatTimeCompact } from "../lib/format-time";
 import { prBrowserUrl, sessionPRDisplaySummaries } from "../lib/pr-display";
 import { sessionPRMix } from "../lib/session-pr-mix";
 import { agentLabel } from "../lib/agent-options";
+import { taskTypeLabel } from "../lib/task-type";
 import type { SessionArtifact, WorkspaceSession } from "../types/workspace";
 import { sessionDeliverables, trackerIssueLink } from "../types/workspace";
 import { formatCPU, formatMemory, type SessionMemoryReading } from "../hooks/useSessionMemory";
@@ -451,6 +452,7 @@ function DesktopSessionCard({
 			}))}
 			renderAvatar={(provider) => <AgentAvatar provider={provider} />}
 			tag={session.cloud?.requestedBy ? <SessionOwnerTag session={session} /> : undefined}
+			typeLabel={taskTypeLabel((key) => t(key), session.taskType)}
 			session={
 				hideTerminatedStatus
 					? hideTerminatedCardStatus(toBoardSessionPresentation(session, issue))
@@ -482,6 +484,7 @@ function DesktopSessionCard({
 				</ContextMenuTrigger>
 				<ContextMenuContent className="w-48">
 					<SessionContextMenuItems
+						changeType
 						onArchive={showTerminate ? () => {
 							clearTerminateSessionState(queryClient, session.id, session.hostId);
 							setConfirmOpen(true);

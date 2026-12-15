@@ -49,6 +49,7 @@ import { cloudDefaultModel, cloudModelLabel, isConcreteModelID, isModelSelectabl
 import { collapseModelVariants, findModelVariant, listsModelVariants, pickModelVariant } from "../lib/model-variants";
 import { autoCompactKind, ToggleRow } from "./chat/AgentSwitchPicker";
 import { fallbackEffort } from "../lib/effort";
+import type { TaskType } from "../lib/task-type";
 import {
 	buildRankedAgentOptions,
 	DEFAULT_AGENT_PRIORITY_RANK,
@@ -102,6 +103,8 @@ type CreateTaskInput = {
 	accountId?: string;
 	attachments?: FileAttachmentPayload[];
 	taskPreparation?: string;
+	/** The picked task type; absent on Automatic, where the daemon picks one from the prompt. */
+	taskType?: TaskType;
 	/** A local Chat task's starting Fast mode and auto-compaction. */
 	fastMode?: boolean;
 	autoCompactWindow?: TurnSettings["autoCompactWindow"];
@@ -225,6 +228,7 @@ export type TaskLaunchOptions = {
 
 /** The agent, model and permission parts of a create request, saved so a retry can repeat them exactly. */
 export type LaunchReplay = {
+	taskType?: TaskType;
 	agent?: string;
 	model?: string;
 	effort?: string;
@@ -259,6 +263,8 @@ export function useTaskLaunch({ projectId, hostId }: {
 	const [effort, setEffort] = useState("");
 	const [agent, setAgent] = useState("");
 	const [agentTouched, setAgentTouched] = useState(false);
+	// What the task is; unset is Automatic, and the daemon picks one from the prompt.
+	const [taskType, setTaskType] = useState<TaskType>();
 	const [modelTouched, setModelTouched] = useState(false);
 	const [effortTouched, setEffortTouched] = useState(false);
 	// Only a permission the user picks is sent; otherwise the project's own applies.
@@ -320,6 +326,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 	// Coder projects keep their own New Task dialog and start-up untouched.
 	const isCoderCloudProject = isCloudProject && !isCloudStandalone && projectSandboxProvider(cloudProject?.config, cloudOffering) === CODER_PROVIDER;
 	const isStandalone = projectId === STANDALONE_WORKSPACE_ID;
+	const taskTypeOffered = Boolean(projectId) && !isStandalone && !isCloudProject;
 	const preferenceContext = hostId ? `${hostId}:${projectId ?? ""}` : projectId ?? "";
 	const persistedPreferences = useMemo(
 		() => readTaskComposerPreferences(preferenceContext),
@@ -461,6 +468,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 						...(input.accountId ? { accountId: input.accountId } : {}),
 						...(wireAttachments ? { attachments: wireAttachments } : {}),
 						...(input.taskPreparation ? { taskPreparation: input.taskPreparation } : {}),
+						...(input.taskType ? { taskType: input.taskType } : {}),
 						...(input.fastMode ? { fastMode: true } : {}),
 						...(input.autoCompactWindow ? { autoCompactWindow: input.autoCompactWindow } : {}),
 					},
@@ -1302,10 +1310,12 @@ export function useTaskLaunch({ projectId, hostId }: {
 			// One that resolved while the checks above ran is claimed too.
 			submittedPreparation = heldPreparation || taskPreparationRef.current;
 			launchingPreparationRef.current = submittedPreparation;
+			const requestedTaskType = replay ? replay.taskType : taskType;
 			const request: CreateTaskInput = {
 				projectId,
 				brief,
 				...(branchOverride && !isCloudProject && !isStandalone ? { branch: branchOverride } : {}),
+				...(taskTypeOffered && requestedTaskType ? { taskType: requestedTaskType } : {}),
 				...(replay ? {
 					agent: replay.agent as CreateTaskInput["agent"],
 					model: replay.model,
@@ -1461,6 +1471,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 				...(replay.accountId ? { accountId: replay.accountId } : {}),
 				...(replay.fastMode ? { fastMode: true } : {}),
 				...(replay.autoCompactWindow ? { autoCompactWindow: replay.autoCompactWindow } : {}),
+				...(replay.taskType ? { taskType: replay.taskType } : {}),
 				...(branchOverride ? { branch: branchOverride } : {}),
 			},
 		});
@@ -1599,6 +1610,7 @@ export function useTaskLaunch({ projectId, hostId }: {
 		queue,
 		// What a plain send would request right now, to save alongside a send.
 		launchSnapshot: (): LaunchReplay => ({
+			...(taskTypeOffered && taskType ? { taskType } : {}),
 			agent: selectedAgent || undefined,
 			model: requestedModel,
 			effort: requestedEffort,
@@ -1608,6 +1620,9 @@ export function useTaskLaunch({ projectId, hostId }: {
 			fastMode: requestedFast,
 			autoCompactWindow: requestedAutoCompact,
 		}),
+		// Only a task in a local or remote project has a type to pick: the daemon
+		// names its branch after it. Cloud and scratchpad tasks have none.
+		taskType: taskTypeOffered ? { value: taskType, onChange: setTaskType, disabled: isSubmitting } : undefined,
 		account: accountProvider && !isCloudProject ? {
 			provider: accountProvider,
 			value: accountId,
