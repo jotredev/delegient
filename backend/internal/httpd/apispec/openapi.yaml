@@ -24174,6 +24174,15 @@ components:
           type: string
         taskPreparation:
           type: string
+        taskType:
+          enum:
+          - feat
+          - fix
+          - refactor
+          - docs
+          - chore
+          - test
+          type: string
       required:
       - projectId
       - brief
@@ -30730,6 +30739,15 @@ components:
         requestedOutput:
           enum:
           - artifact
+          type: string
+        taskType:
+          enum:
+          - feat
+          - fix
+          - refactor
+          - docs
+          - chore
+          - test
           type: string
         terminateOnPrMerge:
           type:

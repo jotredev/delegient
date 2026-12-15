@@ -80,6 +80,9 @@ type SpawnConfig struct {
 	// task flow; artifact adds an artifact-delivery section to the worker prompt.
 	RequestedOutput domain.RequestedOutput
 
+	// TaskType is the kind of work the task does. Empty when the caller gave none.
+	TaskType domain.TaskType
+
 	// DisplayName is the user-facing sidebar label. Empty falls back to the
 	// session id in the read model (e.g. orchestrator sessions).
 	DisplayName string

@@ -7028,6 +7028,7 @@ func seedRecordWithDefault(cfg ports.SpawnConfig, projectConfig domain.ProjectCo
 			RoleAgent:   roleOverride(cfg.Kind, projectConfig).Harness,
 		},
 		RequestedOutput:    cfg.RequestedOutput,
+		TaskType:           cfg.TaskType,
 		OutputType:         domain.SessionOutputNone,
 		TerminateOnPRMerge: resolveTerminateOnPRMerge(cfg, projectConfig, defaultPolicy),
 		AutoReviewEnabled:  projectConfig.AutoReview,

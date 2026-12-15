@@ -6045,3 +6045,42 @@ func TestSessionsAPI_PreviewArtifactNamesResolvedPath(t *testing.T) {
 		}
 	}
 }
+
+func TestDelegateTaskRejectsUnknownTaskType(t *testing.T) {
+	svc := newFakeSessionService()
+	srv := newSessionTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "POST", "/api/v1/orchestrators/delegate", `{"projectId":"ao","brief":"Fix it","taskType":"bugfix"}`)
+	assertErrorCode(t, body, status, http.StatusBadRequest, "INVALID_TASK_TYPE")
+	if svc.delegationInput.ProjectID != "" {
+		t.Fatalf("rejected request reached the service: %#v", svc.delegationInput)
+	}
+}
+
+func TestDelegateTaskPassesTaskType(t *testing.T) {
+	svc := newFakeSessionService()
+	srv := newSessionTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "POST", "/api/v1/orchestrators/delegate", `{"projectId":"ao","brief":"Fix it","taskType":"fix"}`)
+	if status != http.StatusAccepted {
+		t.Fatalf("delegate = %d, want 202; body=%s", status, body)
+	}
+	if svc.delegationInput.TaskType != domain.TaskTypeFix {
+		t.Fatalf("TaskType = %q, want fix", svc.delegationInput.TaskType)
+	}
+}
+
+func TestSpawnSessionPassesTaskType(t *testing.T) {
+	svc := newFakeSessionService()
+	srv := newSessionTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "POST", "/api/v1/sessions", `{"projectId":"ao","kind":"worker","harness":"codex","taskType":"refactor"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d, want 201; body=%s", status, body)
+	}
+	if svc.lastSpawn.TaskType != domain.TaskTypeRefactor {
+		t.Fatalf("TaskType = %q, want refactor", svc.lastSpawn.TaskType)
+	}
+	body, status, _ = doRequest(t, srv, "POST", "/api/v1/sessions", `{"projectId":"ao","kind":"worker","harness":"codex","taskType":"nope"}`)
+	assertErrorCode(t, body, status, http.StatusBadRequest, "INVALID_TASK_TYPE")
+}

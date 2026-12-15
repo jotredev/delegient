@@ -33,6 +33,7 @@ type DelegateTaskInput struct {
 	BaseBranch        string
 	RequestedAgent    domain.AgentHarness
 	Branch            string
+	TaskType          domain.TaskType
 	Model             string
 	Effort            *string
 	ApprovalMode      domain.PermissionMode
@@ -108,6 +109,7 @@ func (s *Service) DelegateTask(ctx context.Context, in DelegateTaskInput) (Deleg
 		Harness:           in.RequestedAgent,
 		BaseBranch:        in.BaseBranch,
 		Branch:            in.Branch,
+		TaskType:          in.TaskType,
 		RequireNewBranch:  in.Branch != "",
 		Prompt:            prompt,
 		DisplayName:       delegatedTaskDisplayName(in.Brief),

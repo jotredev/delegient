@@ -761,6 +761,10 @@ type SpawnSessionRequest struct {
 	// the ordinary task flow.
 	RequestedOutput domain.RequestedOutput `json:"requestedOutput,omitempty" enum:"artifact"`
 
+	// TaskType is the kind of work the task does. It names the generated branch
+	// and the commit type. Omitted lets Delegient pick it from the prompt.
+	TaskType domain.TaskType `json:"taskType,omitempty" enum:"feat,fix,refactor,docs,chore,test"`
+
 	// DisplayName is the sidebar label for the session, capped at 100 characters.
 	// `delegient spawn --name` always sets it; other clients (e.g. the desktop new-task
 	// dialog) may omit it and fall back to the session id in the read model.
@@ -1632,6 +1636,9 @@ type DelegateTaskRequest struct {
 	// TaskPreparation is the opaque worktree token returned while the New Task
 	// dialog is open. Missing or expired tokens fall back to normal creation.
 	TaskPreparation string `json:"taskPreparation,omitempty"`
+	// TaskType is the kind of work the task does. It names the generated branch
+	// and the commit type. Omitted lets Delegient pick it from the brief.
+	TaskType domain.TaskType `json:"taskType,omitempty" enum:"feat,fix,refactor,docs,chore,test"`
 }
 
 // PrepareTaskResponse returns the opaque token for a speculative task workspace.

@@ -13740,3 +13740,20 @@ func TestAOSkillPointerNamesDeviceGuideOnlyWhenOffered(t *testing.T) {
 		}
 	}
 }
+
+func TestSpawnRecordsTaskType(t *testing.T) {
+	m, st, _, ws := newManager()
+	repo := newManagerGitRepo(t)
+	cfg := testRoleAgents()
+	cfg.DefaultBranch = "main"
+	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: repo, Config: cfg}
+	ws.path = repo
+
+	rec, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, TaskType: domain.TaskTypeFix})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.TaskType != domain.TaskTypeFix {
+		t.Fatalf("spawned TaskType = %q, want fix", rec.TaskType)
+	}
+}

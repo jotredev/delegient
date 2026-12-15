@@ -417,3 +417,16 @@ func TestSpawnNamesImplicitWorkerBranchesFromEveryEntryPoint(t *testing.T) {
 		})
 	}
 }
+
+func TestDelegateTaskCarriesTaskTypeToSpawn(t *testing.T) {
+	st := newFakeStore()
+	st.projects["ao"] = domain.ProjectRecord{ID: "ao"}
+	cmd := &fakeCommander{}
+	_, err := (&Service{store: st, manager: cmd}).DelegateTask(context.Background(), DelegateTaskInput{ProjectID: "ao", Brief: "Fix login redirect", TaskType: domain.TaskTypeFix})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cmd.spawnedCfg.TaskType != domain.TaskTypeFix {
+		t.Fatalf("spawn config task type = %q, want fix", cmd.spawnedCfg.TaskType)
+	}
+}

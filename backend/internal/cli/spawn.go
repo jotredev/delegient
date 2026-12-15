@@ -14,6 +14,8 @@ import (
 
 	"github.com/spf13/cobra"
 	"github.com/spf13/pflag"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
 // maxDisplayNameLen caps the sidebar label set by `--name`. Mirrored by the
@@ -33,6 +35,7 @@ type spawnOptions struct {
 	name            string
 	model           string
 	output          string
+	taskType        string
 	effort          string
 	permission      string
 	account         string
@@ -61,6 +64,7 @@ type spawnRequest struct {
 	ApprovalMode        string `json:"approvalMode,omitempty"`
 	AccountID           string `json:"accountId,omitempty"`
 	RequestedOutput     string `json:"requestedOutput,omitempty"`
+	TaskType            string `json:"taskType,omitempty"`
 	DisplayName         string `json:"displayName"`
 	DisplayNameExplicit bool   `json:"displayNameExplicit,omitempty"`
 	TerminateOnPRMerge  *bool  `json:"terminateOnPrMerge,omitempty"`
@@ -128,6 +132,14 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 			}
 			if opts.output != "" && opts.kind == "orchestrator" {
 				return usageError{fmt.Errorf("--output is supported for worker sessions only")}
+			}
+			var taskType domain.TaskType
+			if strings.TrimSpace(opts.taskType) != "" {
+				parsed, err := domain.ParseTaskType(opts.taskType)
+				if err != nil {
+					return usageError{err}
+				}
+				taskType = parsed
 			}
 			if opts.standalone {
 				if opts.kind == "orchestrator" {
@@ -203,6 +215,7 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 				ApprovalMode:        strings.TrimSpace(opts.permission),
 				AccountID:           strings.TrimSpace(opts.account),
 				RequestedOutput:     opts.output,
+				TaskType:            string(taskType),
 				DisplayName:         name,
 				DisplayNameExplicit: true,
 				Async:               !opts.standalone,
@@ -290,6 +303,7 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 	f.StringVar(&opts.prompt, "prompt", "", "Initial prompt for the agent")
 	f.StringVar(&opts.model, "model", "", "Agent model override for this session only (e.g. sonnet, gpt-5.6-sol); overrides project/role config without changing it")
 	f.StringVar(&opts.output, "output", "", "Deliverable for the session: artifact asks the agent to write a file in its artifact directory instead of opening a PR (default: ordinary task)")
+	f.StringVar(&opts.taskType, "type", "", "Task type: feat, fix, refactor, docs, chore or test. Names the generated branch (fix/<name>) and the commit type (default: Delegient picks it from the prompt)")
 	f.StringVar(&opts.account, "account", "", "Claude Code or Codex account id to start on, from delegient account ls; empty uses the agent's default account")
 	f.StringVar(&opts.effort, "effort", "", "Reasoning effort override for this session only (e.g. low, medium, high); empty defers to the agent/model default")
 	f.StringVar(&opts.permission, "permission", "", "Permission mode for this session only: default, accept-edits, auto, or bypass-permissions; a same-project parent cannot exceed the project's role setting, and an orchestrator cannot exceed its own mode when the project sets none")

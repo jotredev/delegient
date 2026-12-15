@@ -8340,6 +8340,8 @@ export interface components {
             model?: string;
             projectId: string;
             taskPreparation?: string;
+            /** @enum {string} */
+            taskType?: "feat" | "fix" | "refactor" | "docs" | "chore" | "test";
         };
         DelegateTaskResponse: {
             ok: boolean;
@@ -10904,6 +10906,8 @@ export interface components {
             prompt?: string;
             /** @enum {string} */
             requestedOutput?: "artifact";
+            /** @enum {string} */
+            taskType?: "feat" | "fix" | "refactor" | "docs" | "chore" | "test";
             terminateOnPrMerge?: null | boolean;
             /** @enum {string} */
             trackerProvider?: "github" | "gitlab";
