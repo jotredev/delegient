@@ -2330,6 +2330,24 @@ func (q *Queries) SetSessionTaskType(ctx context.Context, arg SetSessionTaskType
 	return err
 }
 
+const setSessionTaskTypeIfUnset = `-- name: SetSessionTaskTypeIfUnset :execrows
+UPDATE sessions SET task_type = ?1, updated_at = ?2 WHERE id = ?3 AND task_type IS NULL
+`
+
+type SetSessionTaskTypeIfUnsetParams struct {
+	TaskType  *domain.TaskType
+	UpdatedAt time.Time
+	ID        domain.SessionID
+}
+
+func (q *Queries) SetSessionTaskTypeIfUnset(ctx context.Context, arg SetSessionTaskTypeIfUnsetParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setSessionTaskTypeIfUnset, arg.TaskType, arg.UpdatedAt, arg.ID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const setSessionTerminateOnPRMerge = `-- name: SetSessionTerminateOnPRMerge :execrows
 UPDATE sessions SET terminate_on_pr_merge = ?, updated_at = ? WHERE id = ?
 `

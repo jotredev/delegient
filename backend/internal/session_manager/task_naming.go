@@ -194,19 +194,14 @@ func (m *Manager) nameTaskBranchLater(ctx context.Context, rec domain.SessionRec
 	})
 }
 
-// applyAutoTaskType stores the automatic type unless the session already has
-// one: a type set meanwhile, such as the person changing it, wins.
+// applyAutoTaskType stores the automatic type only while the session has none: a type set meanwhile, such as the person changing it, wins.
 func (m *Manager) applyAutoTaskType(id domain.SessionID, t domain.TaskType) {
 	if t == "" {
 		return
 	}
 	ctx, done := context.WithTimeout(context.WithoutCancel(m.backgroundContext), taskNamingWriteTimeout)
 	defer done()
-	current, found, err := m.store.GetSession(ctx, id)
-	if err == nil && found && current.TaskType == "" {
-		err = m.store.SetSessionTaskType(ctx, id, t, m.clock())
-	}
-	if err != nil {
+	if _, err := m.store.SetSessionTaskTypeIfUnset(ctx, id, t, m.clock()); err != nil {
 		m.logger.Warn("task naming: record task type", "sessionID", id, "error", err)
 	}
 }

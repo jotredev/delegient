@@ -52,3 +52,26 @@ func TestSessionTaskTypeRoundTrip(t *testing.T) {
 		t.Fatalf("list task types = %v", seen)
 	}
 }
+
+func TestSetSessionTaskTypeIfUnset(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	seedProject(t, s, "p1")
+	created, err := s.CreateSession(ctx, sampleRecord("p1"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.SetSessionTaskTypeIfUnset(ctx, created.ID, domain.TaskTypeFix, time.Now().UTC()); err != nil || !ok {
+		t.Fatalf("first set = %t err=%v, want true", ok, err)
+	}
+	if ok, err := s.SetSessionTaskTypeIfUnset(ctx, created.ID, domain.TaskTypeDocs, time.Now().UTC()); err != nil || ok {
+		t.Fatalf("second set = %t err=%v, want false", ok, err)
+	}
+	got, _, err := s.GetSession(ctx, created.ID)
+	if err != nil || got.TaskType != domain.TaskTypeFix {
+		t.Fatalf("type = %q err=%v, want fix", got.TaskType, err)
+	}
+	if _, err := s.SetSessionTaskTypeIfUnset(ctx, created.ID, "bug", time.Now().UTC()); err == nil {
+		t.Fatal("unknown type accepted")
+	}
+}

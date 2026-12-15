@@ -188,14 +188,14 @@ func (f *fakeStore) RenameSessionIfDisplayName(_ context.Context, id domain.Sess
 	return true, nil
 }
 
-func (f *fakeStore) SetSessionTaskType(_ context.Context, id domain.SessionID, t domain.TaskType, at time.Time) error {
+func (f *fakeStore) SetSessionTaskTypeIfUnset(_ context.Context, id domain.SessionID, t domain.TaskType, at time.Time) (bool, error) {
 	rec, ok := f.sessions[id]
-	if !ok {
-		return nil
+	if !ok || rec.TaskType != "" {
+		return false, nil
 	}
 	rec.TaskType, rec.UpdatedAt = t, at
 	f.sessions[id] = rec
-	return nil
+	return true, nil
 }
 
 func (f *fakeStore) UpdateSession(_ context.Context, rec domain.SessionRecord) error {

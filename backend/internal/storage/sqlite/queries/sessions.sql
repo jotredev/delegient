@@ -525,6 +525,9 @@ UPDATE sessions SET reviewer_harness = ?, reviewer_agent_config = ?, updated_at 
 -- name: SetSessionTaskType :exec
 UPDATE sessions SET task_type = sqlc.narg(task_type), updated_at = sqlc.arg(updated_at) WHERE id = sqlc.arg(id);
 
+-- name: SetSessionTaskTypeIfUnset :execrows
+UPDATE sessions SET task_type = sqlc.arg(task_type), updated_at = sqlc.arg(updated_at) WHERE id = sqlc.arg(id) AND task_type IS NULL;
+
 -- name: SetSessionAutoReview :execrows
 UPDATE sessions SET auto_review_enabled = ?, updated_at = ? WHERE id = ?;
 

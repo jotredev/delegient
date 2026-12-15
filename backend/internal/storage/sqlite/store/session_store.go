@@ -983,6 +983,25 @@ func (s *Store) SetSessionTaskType(ctx context.Context, id domain.SessionID, t d
 	return nil
 }
 
+// SetSessionTaskTypeIfUnset records the task type only while the session has
+// none, so a type set meanwhile wins. It reports whether it wrote.
+func (s *Store) SetSessionTaskTypeIfUnset(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) (bool, error) {
+	if t == "" || !t.Valid() {
+		return false, fmt.Errorf("set task type for %s: unknown task type %q", id, t)
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	rows, err := s.qw.SetSessionTaskTypeIfUnset(ctx, gen.SetSessionTaskTypeIfUnsetParams{
+		TaskType:  taskTypeColumn(t),
+		UpdatedAt: now,
+		ID:        id,
+	})
+	if err != nil {
+		return false, fmt.Errorf("set task type for %s: %w", id, err)
+	}
+	return rows > 0, nil
+}
+
 // SetSessionAutoReview persists the daemon-side review automation toggle.
 func (s *Store) SetSessionAutoReview(ctx context.Context, id domain.SessionID, enabled bool, updatedAt time.Time) (bool, error) {
 	s.writeMu.Lock()
