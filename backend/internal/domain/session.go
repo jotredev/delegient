@@ -495,7 +495,9 @@ type SessionRecord struct {
 	// RequestedOutput is the deliverable requested at spawn. It is fixed after
 	// insertion so restore and agent switching rebuild the same worker prompt.
 	RequestedOutput RequestedOutput `json:"requestedOutput,omitempty" enum:"artifact"`
-	Metadata        SessionMetadata `json:"-"`
+	// TaskType is the kind of work the task does. Empty when none was chosen.
+	TaskType TaskType        `json:"taskType,omitempty" enum:"feat,fix,refactor,docs,chore,test"`
+	Metadata SessionMetadata `json:"-"`
 	// CleanupGeneration is a monotonic counter bumped each time the session is
 	// un-terminated (spawn/restore). The terminal-resource reconciler stamps its
 	// durable cleanup facts with the generation they were written for so a

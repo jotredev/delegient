@@ -321,6 +321,7 @@ func (s *Store) PromoteTaskPreparation(ctx context.Context, id domain.SessionID,
 		Effort:              rec.Metadata.Effort,
 		SessionPermissions:  string(rec.Metadata.Permissions),
 		RequestedOutput:     string(rec.RequestedOutput),
+		TaskType:            taskTypeColumn(rec.TaskType),
 		CreatedAt:           rec.CreatedAt,
 		UpdatedAt:           rec.UpdatedAt,
 		AutoInjectReview:    rec.AutoInjectReview,
@@ -950,6 +951,38 @@ func (s *Store) SetSessionReviewerConfig(
 	return rows > 0, nil
 }
 
+// taskTypeColumn stores an untyped task as NULL so the column's CHECK holds.
+func taskTypeColumn(t domain.TaskType) *domain.TaskType {
+	if t == "" {
+		return nil
+	}
+	return &t
+}
+
+func taskTypeFromColumn(t *domain.TaskType) domain.TaskType {
+	if t == nil {
+		return ""
+	}
+	return *t
+}
+
+// SetSessionTaskType records the task type of one session; empty clears it.
+func (s *Store) SetSessionTaskType(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) error {
+	if !t.Valid() {
+		return fmt.Errorf("set task type for %s: unknown task type %q", id, t)
+	}
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if err := s.qw.SetSessionTaskType(ctx, gen.SetSessionTaskTypeParams{
+		TaskType:  taskTypeColumn(t),
+		UpdatedAt: now,
+		ID:        id,
+	}); err != nil {
+		return fmt.Errorf("set task type for %s: %w", id, err)
+	}
+	return nil
+}
+
 // SetSessionAutoReview persists the daemon-side review automation toggle.
 func (s *Store) SetSessionAutoReview(ctx context.Context, id domain.SessionID, enabled bool, updatedAt time.Time) (bool, error) {
 	s.writeMu.Lock()
@@ -1407,6 +1440,7 @@ func rowToRecord(row gen.GetSessionRow) domain.SessionRecord {
 			RoleAgent:                        domain.AgentHarness(row.RoleAgent),
 		},
 		RequestedOutput:   domain.RequestedOutput(row.RequestedOutput),
+		TaskType:          taskTypeFromColumn(row.TaskType),
 		CleanupGeneration: row.CleanupGeneration,
 		CreatedAt:         row.CreatedAt,
 		UpdatedAt:         row.UpdatedAt,
@@ -1538,6 +1572,7 @@ func recordToInsert(rec domain.SessionRecord, num int64) gen.InsertSessionParams
 		Effort:                           rec.Metadata.Effort,
 		SessionPermissions:               string(rec.Metadata.Permissions),
 		RequestedOutput:                  string(rec.RequestedOutput),
+		TaskType:                         taskTypeColumn(rec.TaskType),
 		CreatedAt:                        rec.CreatedAt,
 		UpdatedAt:                        rec.UpdatedAt,
 		ProvisionState:                   rec.ProvisionState.WithDefault(),

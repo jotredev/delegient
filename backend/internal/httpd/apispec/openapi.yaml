@@ -22810,6 +22810,15 @@ components:
           - ready
           - unavailable
           type: string
+        taskType:
+          enum:
+          - feat
+          - fix
+          - refactor
+          - docs
+          - chore
+          - test
+          type: string
         terminalGeneration:
           type: string
         terminalHandleId:
