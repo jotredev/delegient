@@ -230,3 +230,20 @@ func TestDispatchDropsTheQueueOfAProjectThatIsGone(t *testing.T) {
 		t.Fatalf("queue=%d spawned=%d messages=%d", queueLen(t, h), h.sessions.spawnCount(), len(h.sessions.messages()))
 	}
 }
+
+func TestDispatchStartsAQueuedTaskWithItsTaskType(t *testing.T) {
+	h := newHarness(1, 1)
+	in := fromOrchestrator(12)
+	in.Request.TaskType = domain.TaskTypeFix
+	if ticket := admit(t, h, in); !ticket.Queued {
+		t.Fatal("expected the spawn to wait")
+	}
+	h.sessions.setStatus("p-a1", domain.StatusMerged)
+	dispatch(t, h)
+	if h.sessions.spawnCount() != 1 {
+		t.Fatalf("spawned=%d, want 1", h.sessions.spawnCount())
+	}
+	if got := h.sessions.spawned[0].TaskType; got != domain.TaskTypeFix {
+		t.Fatalf("SpawnConfig.TaskType = %q, want fix", got)
+	}
+}

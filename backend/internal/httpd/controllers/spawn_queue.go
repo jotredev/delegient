@@ -98,7 +98,7 @@ func spawnAdmitInput(in SpawnSessionRequest, displayName, requestHash string, ha
 			IssueID: in.IssueID, ParentSessionID: in.ParentSessionID, TrackerProvider: in.TrackerProvider, Harness: in.Harness,
 			Branch: in.Branch, BaseBranch: strings.TrimSpace(in.BaseBranch), Prompt: in.Prompt, DisplayName: displayName,
 			Model: in.Model, Effort: in.Effort, AccountID: strings.TrimSpace(in.AccountID), AutoCompactWindow: in.AutoCompactWindow,
-			Mode: in.Mode, ApprovalMode: in.ApprovalMode, RequestedOutput: in.RequestedOutput,
+			Mode: in.Mode, ApprovalMode: in.ApprovalMode, RequestedOutput: in.RequestedOutput, TaskType: in.TaskType,
 			DisplayNameExplicit: in.DisplayNameExplicit && displayName != "", TerminateOnPRMerge: in.TerminateOnPRMerge,
 			EffortOverride: strings.TrimSpace(in.Effort) != "", FastMode: in.FastMode, Async: in.Async && in.ProjectID != "",
 			ClientRequestID: in.ClientRequestID, ClientRequestHash: requestHash,

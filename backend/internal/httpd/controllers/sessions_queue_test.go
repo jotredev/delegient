@@ -99,3 +99,15 @@ func TestSpawnRejectsAnUnknownWhenFull(t *testing.T) {
 		t.Fatalf("status = %d", rec.Code)
 	}
 }
+
+func TestSpawnAdmissionKeepsTheTaskType(t *testing.T) {
+	queue := &fakeAdmission{ticket: workerqueue.Ticket{Queued: true, Entry: domain.QueuedSpawn{ID: 8, ProjectID: "p", WaitingOn: []int{}}}}
+	c := &SessionsController{Svc: &spawnOnlySessions{}, Queue: queue}
+	rec, _ := postSpawn(t, c, `{"projectId":"p","whenFull":"queue","prompt":"go","taskType":"fix"}`)
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("status = %d body=%s", rec.Code, rec.Body)
+	}
+	if queue.got.Request.TaskType != domain.TaskTypeFix {
+		t.Fatalf("queued request task type = %q, want fix", queue.got.Request.TaskType)
+	}
+}

@@ -236,7 +236,7 @@ func toSpawnConfig(e domain.QueuedSpawn) ports.SpawnConfig {
 	return ports.SpawnConfig{
 		ProjectID: e.ProjectID, IssueID: r.IssueID, ParentSessionID: r.ParentSessionID, TrackerProvider: r.TrackerProvider,
 		Kind: domain.KindWorker, Harness: r.Harness, Branch: r.Branch, BaseBranch: r.BaseBranch, RequestedMode: r.Mode,
-		Prompt: r.Prompt, RequestedOutput: r.RequestedOutput, DisplayName: r.DisplayName, DisplayNameExplicit: r.DisplayNameExplicit,
+		Prompt: r.Prompt, RequestedOutput: r.RequestedOutput, TaskType: r.TaskType, DisplayName: r.DisplayName, DisplayNameExplicit: r.DisplayNameExplicit,
 		TerminateOnPRMerge: r.TerminateOnPRMerge, AgentConfig: ports.AgentConfig{Model: r.Model, Effort: r.Effort, Permissions: r.ApprovalMode},
 		EffortOverride: r.EffortOverride, AgentAccountID: r.AccountID, Async: r.Async, FastMode: r.FastMode, AutoCompactWindow: r.AutoCompactWindow,
 		ClientRequestID: r.ClientRequestID, ClientRequestHash: r.ClientRequestHash,
