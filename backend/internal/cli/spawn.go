@@ -140,6 +140,9 @@ func newSpawnCommand(ctx *commandContext) *cobra.Command {
 					return usageError{err}
 				}
 				taskType = parsed
+				if opts.kind == "orchestrator" {
+					return usageError{fmt.Errorf("TASK_TYPE_NOT_APPLICABLE: --type is supported for worker sessions only")}
+				}
 			}
 			if opts.standalone {
 				if opts.kind == "orchestrator" {

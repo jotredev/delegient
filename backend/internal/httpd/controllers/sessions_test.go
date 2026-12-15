@@ -48,6 +48,7 @@ import (
 )
 
 type fakeSessionService struct {
+	taskTypeKept          string
 	prRemoteFiles         sessionsvc.PRRemoteFiles
 	prRemoteFilesErr      error
 	artifactsRegistered   []string
@@ -371,7 +372,7 @@ func (f *fakeSessionService) ChangeTaskType(_ context.Context, id domain.Session
 	}
 	s.TaskType = domain.TaskType(taskType)
 	f.sessions[id] = s
-	return sessionsvc.ChangeTaskTypeOutcome{Session: s, BranchRenamed: true}, nil
+	return sessionsvc.ChangeTaskTypeOutcome{Session: s, BranchRenamed: f.taskTypeKept == "", BranchKept: f.taskTypeKept}, nil
 }
 
 func (f *fakeSessionService) SetAutoInjectReview(_ context.Context, id domain.SessionID, autoInject bool) (domain.Session, error) {
@@ -5143,6 +5144,17 @@ func TestSessionsAPI_RenameValidation(t *testing.T) {
 	assertErrorCode(t, body, status, http.StatusBadRequest, "INVALID_JSON")
 }
 
+func TestPatchTaskTypeReportsBranchKept(t *testing.T) {
+	svc := newFakeSessionService()
+	svc.sessions["ao-1"] = domain.Session{ID: "ao-1", Kind: domain.KindWorker}
+	svc.taskTypeKept = "pushed"
+	srv := newSessionTestServer(t, svc)
+	body, status, _ := doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1/task-type", `{"taskType":"fix"}`)
+	if status != http.StatusOK || !strings.Contains(string(body), `"branchKept":"pushed"`) || !strings.Contains(string(body), `"branchRenamed":false`) {
+		t.Fatalf("status=%d body=%s", status, body)
+	}
+}
+
 func TestPatchTaskTypeRejectsInvalid(t *testing.T) {
 	svc := newFakeSessionService()
 	svc.sessions["ao-1"] = domain.Session{ID: "ao-1", Kind: domain.KindWorker}
@@ -6119,4 +6131,6 @@ func TestSpawnSessionPassesTaskType(t *testing.T) {
 	}
 	body, status, _ = doRequest(t, srv, "POST", "/api/v1/sessions", `{"projectId":"ao","kind":"worker","harness":"codex","taskType":"nope"}`)
 	assertErrorCode(t, body, status, http.StatusBadRequest, "INVALID_TASK_TYPE")
+	body, status, _ = doRequest(t, srv, "POST", "/api/v1/sessions", `{"projectId":"ao","kind":"orchestrator","harness":"codex","taskType":"fix"}`)
+	assertErrorCode(t, body, status, http.StatusBadRequest, "TASK_TYPE_NOT_APPLICABLE")
 }

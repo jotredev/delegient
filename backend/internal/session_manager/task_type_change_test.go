@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -137,5 +138,118 @@ func TestChangeTaskTypeRejections(t *testing.T) {
 	st.sessions[rec.ID] = orch
 	if _, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeFix); !errors.Is(err, ErrTaskTypeNotApplicable) {
 		t.Fatalf("orchestrator err = %v", err)
+	}
+}
+
+// hookNamer lets a test act while a rename holds the project gate, or fail it.
+type hookNamer struct {
+	ports.Workspace
+	rename func(ctx context.Context, info ports.WorkspaceProjectInfo, branch string) (ports.WorkspaceProjectInfo, error)
+}
+
+func (h hookNamer) RenameTaskBranch(ctx context.Context, info ports.WorkspaceProjectInfo, branch string) (ports.WorkspaceProjectInfo, error) {
+	return h.rename(ctx, info, branch)
+}
+
+func (h hookNamer) RevertTaskBranch(ctx context.Context, renamed, original ports.WorkspaceProjectInfo) (ports.WorkspaceProjectInfo, error) {
+	return h.Workspace.(ports.WorkspaceTaskNamer).RevertTaskBranch(ctx, renamed, original)
+}
+
+// The person changes the type while naming has read the old type and renames
+// under the project gate: the change waits for the gate, then renames again.
+func TestChangeTaskTypeDuringNamingRenameWins(t *testing.T) {
+	m, st, ws, _ := newGitTaskPreparationManager(t)
+	rec, root := launchedTaskSession(t, m, st, ws)
+	typed := st.sessions[rec.ID]
+	typed.TaskType, typed.BranchNaming = domain.TaskTypeFeat, true
+	st.sessions[rec.ID] = typed
+	real := m.workspace.(ports.WorkspaceTaskNamer)
+	done := make(chan error, 1)
+	m.workspace = hookNamer{Workspace: ws, rename: func(ctx context.Context, info ports.WorkspaceProjectInfo, branch string) (ports.WorkspaceProjectInfo, error) {
+		go func() {
+			_, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeFix)
+			done <- err
+		}()
+		time.Sleep(150 * time.Millisecond)
+		return real.RenameTaskBranch(ctx, info, branch)
+	}}
+	m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login", Type: domain.TaskTypeFeat}), func() {})
+	if err := <-done; err != nil {
+		t.Fatal(err)
+	}
+	if actual := st.sessions[rec.ID]; actual.TaskType != domain.TaskTypeFix || actual.Metadata.Branch != "fix/login" {
+		t.Fatalf("session after both = %+v", actual)
+	}
+}
+
+// A rename that fails for a reason other than a pushed branch still reports
+// success: the type is stored and the branch keeps its name.
+func TestChangeTaskTypeRenameFailureIsNotAnError(t *testing.T) {
+	m, st, _, rec := namedTypedTask(t, domain.TaskTypeFeat, "login")
+	m.workspace = hookNamer{Workspace: m.workspace, rename: func(_ context.Context, info ports.WorkspaceProjectInfo, _ string) (ports.WorkspaceProjectInfo, error) {
+		return info, errors.New("git exploded")
+	}}
+	res, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeFix)
+	if err != nil || res.BranchRenamed {
+		t.Fatalf("change = %+v, %v", res, err)
+	}
+	if actual := st.sessions[rec.ID]; actual.TaskType != domain.TaskTypeFix || actual.Metadata.Branch != "feat/login" {
+		t.Fatalf("session after change = %+v", actual)
+	}
+}
+
+// Two changes at once never end with a branch that disagrees with the type or
+// an error: each reads the row under the gate.
+func TestChangeTaskTypeConcurrentChangesAgree(t *testing.T) {
+	m, st, _, rec := namedTypedTask(t, domain.TaskTypeFeat, "login")
+	errs := make(chan error, 2)
+	for _, tt := range []domain.TaskType{domain.TaskTypeFix, domain.TaskTypeDocs} {
+		go func() {
+			_, err := m.ChangeTaskType(context.Background(), rec.ID, tt)
+			errs <- err
+		}()
+	}
+	for range 2 {
+		if err := <-errs; err != nil {
+			t.Fatal(err)
+		}
+	}
+	if actual := st.sessions[rec.ID]; !strings.HasPrefix(actual.Metadata.Branch, string(actual.TaskType)+"/") {
+		t.Fatalf("branch %q disagrees with type %q", actual.Metadata.Branch, actual.TaskType)
+	}
+}
+
+func TestChangeTaskTypeReportsWhyBranchKept(t *testing.T) {
+	m, st, repo, rec := namedTypedTask(t, domain.TaskTypeFeat, "login")
+	if res, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeFeat); err != nil || res.BranchKept != BranchKeptUnchanged {
+		t.Fatalf("same type = %+v, %v", res, err)
+	}
+	cur := st.sessions[rec.ID]
+	cur.BranchNaming = true
+	st.sessions[rec.ID] = cur
+	if res, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeFix); err != nil || res.BranchKept != BranchKeptPending {
+		t.Fatalf("pending = %+v, %v", res, err)
+	}
+	cur.BranchNaming = false
+	st.sessions[rec.ID] = cur
+	runManagerGit(t, repo, "update-ref", "refs/remotes/origin/feat/login", strings.TrimSpace(runManagerGit(t, repo, "rev-parse", "main")))
+	if res, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeDocs); err != nil || res.BranchKept != BranchKeptPushed {
+		t.Fatalf("pushed = %+v, %v", res, err)
+	}
+	cur.Metadata.Branch = "mine"
+	st.sessions[rec.ID] = cur
+	if res, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeTest); err != nil || res.BranchKept != BranchKeptManual {
+		t.Fatalf("manual = %+v, %v", res, err)
+	}
+}
+
+func TestChangeTaskTypeRejectsProjectlessWorker(t *testing.T) {
+	m, st, ws, _ := newGitTaskPreparationManager(t)
+	rec, _ := launchedTaskSession(t, m, st, ws)
+	cur := st.sessions[rec.ID]
+	cur.ProjectID = ""
+	st.sessions[rec.ID] = cur
+	if _, err := m.ChangeTaskType(context.Background(), rec.ID, domain.TaskTypeFix); !errors.Is(err, ErrTaskTypeNotApplicable) {
+		t.Fatalf("projectless err = %v", err)
 	}
 }

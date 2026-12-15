@@ -20839,6 +20839,14 @@ components:
       type: object
     ChangeTaskTypeResponse:
       properties:
+        branchKept:
+          enum:
+          - pushed
+          - manual
+          - unchanged
+          - pending
+          - none
+          type: string
         branchRenamed:
           type: boolean
         session:

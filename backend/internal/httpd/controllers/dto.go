@@ -1385,6 +1385,11 @@ type ChangeTaskTypeResponse struct {
 	// BranchRenamed is true when the task's generated branch moved to the new
 	// type. A branch someone chose, or one already pushed, keeps its name.
 	BranchRenamed bool `json:"branchRenamed"`
+	// BranchKept says why the branch kept its name when it did not move:
+	// pushed (already on the remote), manual (not named by Delegient),
+	// unchanged (already has the type prefix) or pending (naming still runs).
+	// Omitted, or none, when the branch moved or the task has no branch.
+	BranchKept string `json:"branchKept,omitempty" enum:"pushed,manual,unchanged,pending,none"`
 }
 
 // SetSessionMergePolicyResponse is the body of PATCH /api/v1/sessions/{sessionId}/merge-policy.

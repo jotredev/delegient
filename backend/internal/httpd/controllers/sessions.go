@@ -395,6 +395,10 @@ func (c *SessionsController) spawn(w http.ResponseWriter, r *http.Request) {
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "INVALID_TASK_TYPE", "taskType must be one of feat, fix, refactor, docs, chore, test or omitted", nil)
 		return
 	}
+	if in.TaskType != "" && in.Kind == domain.KindOrchestrator {
+		envelope.WriteAPIError(w, r, http.StatusBadRequest, "validation", "TASK_TYPE_NOT_APPLICABLE", "Only worker sessions have a task type", nil)
+		return
+	}
 	if len(in.Prompt) > maxPromptLen {
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "PROMPT_TOO_LONG", "Prompt must be 100 KiB or fewer", nil)
 		return
@@ -2246,7 +2250,7 @@ func (c *SessionsController) changeTaskType(w http.ResponseWriter, r *http.Reque
 		envelope.WriteError(w, r, err)
 		return
 	}
-	envelope.WriteJSON(w, http.StatusOK, ChangeTaskTypeResponse{Session: sessionView(r, out.Session), BranchRenamed: out.BranchRenamed})
+	envelope.WriteJSON(w, http.StatusOK, ChangeTaskTypeResponse{Session: sessionView(r, out.Session), BranchRenamed: out.BranchRenamed, BranchKept: out.BranchKept})
 }
 
 func (c *SessionsController) setMergePolicy(w http.ResponseWriter, r *http.Request) {

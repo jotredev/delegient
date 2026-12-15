@@ -137,6 +137,8 @@ type taskTypeCommander interface {
 type ChangeTaskTypeOutcome struct {
 	Session       domain.Session
 	BranchRenamed bool
+	// BranchKept is why the branch kept its name; empty when it moved or there is none.
+	BranchKept string
 }
 
 // taskPreparationRenewer keeps a held task preparation alive while the new
@@ -1681,7 +1683,7 @@ func (s *Service) ChangeTaskType(ctx context.Context, id domain.SessionID, taskT
 	if err != nil {
 		return ChangeTaskTypeOutcome{}, err
 	}
-	return ChangeTaskTypeOutcome{Session: sess, BranchRenamed: res.BranchRenamed}, nil
+	return ChangeTaskTypeOutcome{Session: sess, BranchRenamed: res.BranchRenamed, BranchKept: string(res.BranchKept)}, nil
 }
 
 // SetPreview persists the browser preview URL for a session and returns the
@@ -2174,7 +2176,7 @@ func mapSessionError(err error) error {
 	case errors.Is(err, sessionmanager.ErrNotFound):
 		return apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
 	case errors.Is(err, sessionmanager.ErrTaskTypeNotApplicable):
-		return apierr.Invalid("TASK_TYPE_NOT_APPLICABLE", "Only worker sessions have a task type", nil)
+		return apierr.Invalid("TASK_TYPE_NOT_APPLICABLE", "Only worker sessions of a project have a task type", nil)
 	case errors.Is(err, sessionmanager.ErrInvalidTaskType):
 		return apierr.Invalid("INVALID_TASK_TYPE", "Unknown task type", nil)
 	case errors.Is(err, ErrPRNotOpen):

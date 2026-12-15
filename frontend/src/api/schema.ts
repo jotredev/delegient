@@ -7050,6 +7050,8 @@ export interface components {
             taskType: "feat" | "fix" | "refactor" | "docs" | "chore" | "test";
         };
         ChangeTaskTypeResponse: {
+            /** @enum {string} */
+            branchKept?: "pushed" | "manual" | "unchanged" | "pending" | "none";
             branchRenamed: boolean;
             session: components["schemas"]["ControllersSessionView"];
         };

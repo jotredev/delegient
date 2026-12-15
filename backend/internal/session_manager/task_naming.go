@@ -223,6 +223,12 @@ func (m *Manager) renameTaskBranch(namer ports.WorkspaceTaskNamer, rec domain.Se
 		gate.Lock()
 	}
 	defer gate.Unlock()
+	return m.renameTaskBranchLocked(namer, rec, ws, project, slug)
+}
+
+// renameTaskBranchLocked is renameTaskBranch for a caller already holding the
+// project's gate.
+func (m *Manager) renameTaskBranchLocked(namer ports.WorkspaceTaskNamer, rec domain.SessionRecord, ws ports.WorkspaceInfo, project *ports.WorkspaceProjectInfo, slug string) (string, error) {
 	if err := m.backgroundContext.Err(); err != nil {
 		return ws.Branch, err
 	}

@@ -6910,11 +6910,12 @@ type taskTypeCommander2 struct {
 	*fakeCommander
 	err error
 	got domain.TaskType
+	kept sessionmanager.BranchKeptReason
 }
 
 func (f *taskTypeCommander2) ChangeTaskType(_ context.Context, _ domain.SessionID, t domain.TaskType) (sessionmanager.ChangeTaskTypeResult, error) {
 	f.got = t
-	return sessionmanager.ChangeTaskTypeResult{BranchRenamed: f.err == nil}, f.err
+	return sessionmanager.ChangeTaskTypeResult{BranchRenamed: f.err == nil, BranchKept: f.kept}, f.err
 }
 
 func TestChangeTaskTypeServicePassthrough(t *testing.T) {
@@ -6928,6 +6929,10 @@ func TestChangeTaskTypeServicePassthrough(t *testing.T) {
 	}
 	if _, err := svc.ChangeTaskType(context.Background(), "mer-1", ""); err == nil || !strings.Contains(err.Error(), "task type") {
 		t.Fatalf("empty type err = %v", err)
+	}
+	cmd.kept = sessionmanager.BranchKeptPushed
+	if out, err := svc.ChangeTaskType(context.Background(), "mer-1", "fix"); err != nil || out.BranchKept != "pushed" {
+		t.Fatalf("kept outcome = %+v, %v", out, err)
 	}
 	cmd.err = sessionmanager.ErrTaskTypeNotApplicable
 	if _, err := svc.ChangeTaskType(context.Background(), "mer-1", "fix"); err == nil || !strings.Contains(err.Error(), "worker") {

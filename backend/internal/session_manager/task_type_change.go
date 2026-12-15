@@ -15,7 +15,24 @@ import (
 type ChangeTaskTypeResult struct {
 	// BranchRenamed is true when the task's branch moved to the new type.
 	BranchRenamed bool
+	// BranchKept says why the branch kept its name; empty when it moved or the
+	// session has no branch to move.
+	BranchKept BranchKeptReason
 }
+
+// BranchKeptReason says why a task type change left the branch name alone.
+type BranchKeptReason string
+
+const (
+	// BranchKeptPushed: the branch is already pushed, and renaming it would split the remote.
+	BranchKeptPushed BranchKeptReason = "pushed"
+	// BranchKeptManual: the person or agent chose the branch, not Delegient.
+	BranchKeptManual BranchKeptReason = "manual"
+	// BranchKeptUnchanged: the branch already carries the type's prefix.
+	BranchKeptUnchanged BranchKeptReason = "unchanged"
+	// BranchKeptPending: naming is still running and will read the new type.
+	BranchKeptPending BranchKeptReason = "pending"
+)
 
 // ChangeTaskType stores a worker's new task type. While naming is still on the
 // way it stores only: the pending rename reads the type from the row. Otherwise
@@ -32,39 +49,60 @@ func (m *Manager) ChangeTaskType(ctx context.Context, id domain.SessionID, t dom
 	if !found {
 		return ChangeTaskTypeResult{}, fmt.Errorf("change task type %s: %w", id, ErrNotFound)
 	}
-	if rec.Kind != domain.KindWorker {
+	if rec.Kind != domain.KindWorker || rec.ProjectID == "" {
 		return ChangeTaskTypeResult{}, fmt.Errorf("change task type %s: %w", id, ErrTaskTypeNotApplicable)
+	}
+	// The project gate orders this change against naming and other renames. The
+	// row is read again under it, so what is stored and renamed is current.
+	gate := m.workspaceGate(rec.ProjectID)
+	gate.Lock()
+	defer gate.Unlock()
+	rec, found, err = m.store.GetSession(ctx, id)
+	if err != nil {
+		return ChangeTaskTypeResult{}, fmt.Errorf("change task type %s: %w", id, err)
+	}
+	if !found {
+		return ChangeTaskTypeResult{}, fmt.Errorf("change task type %s: %w", id, ErrNotFound)
 	}
 	if err := m.store.SetSessionTaskType(ctx, id, t, m.clock()); err != nil {
 		return ChangeTaskTypeResult{}, fmt.Errorf("change task type %s: %w", id, err)
 	}
-	if rec.IsTerminated || rec.BranchNaming || rec.Metadata.WorkspacePath == "" {
+	// From here the type is stored: nothing about the branch fails the change.
+	if rec.IsTerminated || rec.Metadata.WorkspacePath == "" || rec.Metadata.Branch == "" {
 		return ChangeTaskTypeResult{}, nil
+	}
+	if rec.BranchNaming {
+		return ChangeTaskTypeResult{BranchKept: BranchKeptPending}, nil
 	}
 	namer, ok := m.workspace.(ports.WorkspaceTaskNamer)
 	if !ok {
 		return ChangeTaskTypeResult{}, nil
 	}
 	slug, ok := m.generatedTaskSlug(rec)
-	if !ok || strings.HasPrefix(rec.Metadata.Branch, string(t)+"/") {
-		return ChangeTaskTypeResult{}, nil
+	if !ok {
+		return ChangeTaskTypeResult{BranchKept: BranchKeptManual}, nil
+	}
+	if strings.HasPrefix(rec.Metadata.Branch, string(t)+"/") {
+		return ChangeTaskTypeResult{BranchKept: BranchKeptUnchanged}, nil
 	}
 	var project *ports.WorkspaceProjectInfo
 	rows, isProject, err := m.workspaceProjectRows(ctx, rec)
 	if err != nil {
-		return ChangeTaskTypeResult{}, fmt.Errorf("change task type %s: %w", id, err)
+		m.logger.Warn("task type change: read workspace rows, keeping the branch", "sessionID", id, "error", err)
+		return ChangeTaskTypeResult{}, nil
 	}
 	if isProject {
 		project = &ports.WorkspaceProjectInfo{Root: workspaceInfo(rec), Worktrees: rows}
 	}
-	branch, err := m.renameTaskBranch(namer, rec, workspaceInfo(rec), project, slug)
+	branch, err := m.renameTaskBranchLocked(namer, rec, workspaceInfo(rec), project, slug)
 	if errors.Is(err, ports.ErrTaskBranchPushed) {
 		// A pushed branch keeps its name: renaming it would split the remote.
 		m.logger.Info("task type change: branch is pushed, keeping its name", "sessionID", id, "branch", rec.Metadata.Branch)
-		return ChangeTaskTypeResult{}, nil
+		return ChangeTaskTypeResult{BranchKept: BranchKeptPushed}, nil
 	}
 	if err != nil {
-		return ChangeTaskTypeResult{}, fmt.Errorf("change task type %s: rename branch: %w", id, err)
+		m.logger.Warn("task type change: branch not renamed", "sessionID", id, "branch", rec.Metadata.Branch, "error", err)
+		return ChangeTaskTypeResult{}, nil
 	}
 	return ChangeTaskTypeResult{BranchRenamed: branch != rec.Metadata.Branch}, nil
 }

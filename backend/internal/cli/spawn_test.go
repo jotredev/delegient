@@ -1483,3 +1483,10 @@ func TestSpawnCommandRejectsUnknownType(t *testing.T) {
 		t.Fatalf("err=%v exit=%d, want unknown task type usage error", err, ExitCode(err))
 	}
 }
+
+func TestSpawnCommandRejectsTypeForOrchestrator(t *testing.T) {
+	_, _, err := executeCLI(t, Deps{}, "spawn", "--project", "demo", "--name", "orch", "--kind", "orchestrator", "--type", "fix")
+	if err == nil || ExitCode(err) != 2 || !strings.Contains(err.Error(), "TASK_TYPE_NOT_APPLICABLE") {
+		t.Fatalf("err=%v exit=%d, want TASK_TYPE_NOT_APPLICABLE usage error", err, ExitCode(err))
+	}
+}
