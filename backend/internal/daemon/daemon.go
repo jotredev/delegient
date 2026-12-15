@@ -905,10 +905,6 @@ func Run(buildVersion string) (retErr error) {
 		return nil
 	})
 	sessMgr.SetImportArchiveRefresher(sessionImportSvc)
-	// The Orchestrator attribution beta credits Orchestrator on new sessions'
-	// commits and PRs. Wired before tracker intake starts, so a session its
-	// first poll spawns already sees the setting.
-	sessMgr.SetCommitAttributionEnabled(settingsSvc.CommitAttributionEnabled)
 	sessMgr.SetSkillSharingEnabled(settingsSvc.SkillSharingEnabled)
 	lifecycleMessenger.Bind(sessionLifecycleMessenger{sessMgr})
 	lcStack.LCM.SetCompletionTerminator(sessMgr)

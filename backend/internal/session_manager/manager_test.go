@@ -78,11 +78,7 @@ type fakeStore struct {
 	conversations                      map[domain.SessionID]domain.ConversationRecord
 	workspaceRepo                      map[string][]domain.WorkspaceRepoRecord
 	workspaceRepoErr                   error
-	workspaceRepoErrOnce               bool  // fail only the next lookup
-	commitAttributionErr               error // fails trailer writes
-	commitAttributionMu                sync.Mutex
-	commitAttribution                  map[domain.SessionID]string
-	prFooter                           map[domain.SessionID]bool
+	workspaceRepoErrOnce               bool // fail only the next lookup
 	num                                int
 	deleteErr                          error
 	upsertWTErr                        error
@@ -134,38 +130,6 @@ func (f *fakeStore) ListWorkspaceRepos(_ context.Context, projectID string) ([]d
 		return nil, err
 	}
 	return f.workspaceRepo[projectID], nil
-}
-func (f *fakeStore) SetSessionCommitAttribution(_ context.Context, id domain.SessionID, coAuthor string) error {
-	f.commitAttributionMu.Lock()
-	defer f.commitAttributionMu.Unlock()
-	if f.commitAttributionErr != nil {
-		return f.commitAttributionErr
-	}
-	if f.commitAttribution == nil {
-		f.commitAttribution = map[domain.SessionID]string{}
-	}
-	f.commitAttribution[id] = coAuthor
-	return nil
-}
-func (f *fakeStore) SessionCommitAttribution(_ context.Context, id domain.SessionID) (string, error) {
-	f.commitAttributionMu.Lock()
-	defer f.commitAttributionMu.Unlock()
-	return f.commitAttribution[id], nil
-}
-func (f *fakeStore) SetSessionPRFooter(_ context.Context, id domain.SessionID, footer bool) error {
-	f.commitAttributionMu.Lock()
-	defer f.commitAttributionMu.Unlock()
-	if f.prFooter == nil {
-		f.prFooter = map[domain.SessionID]bool{}
-	}
-	f.prFooter[id] = footer
-	return nil
-}
-func (f *fakeStore) SessionPRFooter(_ context.Context, id domain.SessionID) (footer, recorded bool, err error) {
-	f.commitAttributionMu.Lock()
-	defer f.commitAttributionMu.Unlock()
-	footer, recorded = f.prFooter[id]
-	return footer, recorded, nil
 }
 
 func (f *fakeStore) CreateSession(_ context.Context, rec domain.SessionRecord) (domain.SessionRecord, error) {
