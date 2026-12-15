@@ -2585,7 +2585,7 @@ describe("task types on the board", () => {
 		const user = userEvent.setup();
 		typedBoard();
 		patchMock.mockResolvedValue({
-			data: { branchRenamed: false, session: { id: "t-feat", taskType: "docs", branch: "feat/theme-picker" } },
+			data: { branchRenamed: false, branchKept: "pushed", session: { id: "t-feat", taskType: "docs", branch: "feat/theme-picker" } },
 			response: { status: 200 },
 		});
 		useUiStore.setState({ globalToast: null });
@@ -2600,6 +2600,51 @@ describe("task types on the board", () => {
 			body: { taskType: "docs" },
 		}));
 		await waitFor(() => expect(useUiStore.getState().globalToast?.title).toBe("The type changed; the branch stays as it is because it is already pushed."));
+	});
+
+	it("says nothing when the branch stayed for a reason other than being pushed", async () => {
+		const user = userEvent.setup();
+		typedBoard();
+		useUiStore.setState({ globalToast: null });
+		renderBoard("p1");
+		for (const branchKept of ["manual", "unchanged", "pending", "none"]) {
+			patchMock.mockResolvedValueOnce({
+				data: { branchRenamed: false, branchKept, session: { id: "t-feat", taskType: "docs", branch: "feat/theme-picker" } },
+				response: { status: 200 },
+			});
+			patchMock.mockClear();
+			fireEvent.contextMenu(await screen.findByText("Theme picker"));
+			await user.click(await screen.findByRole("menuitem", { name: "Change type" }));
+			fireEvent.click(await screen.findByRole("menuitem", { name: "Docs" }));
+			await waitFor(() => expect(patchMock).toHaveBeenCalled());
+			expect(useUiStore.getState().globalToast).toBeNull();
+		}
+	});
+
+	it("toasts a generic message, not the raw API message, when the change fails", async () => {
+		const user = userEvent.setup();
+		typedBoard();
+		patchMock.mockResolvedValue({ error: { error: { code: "X", message: "raw 500 detail" } }, response: { status: 500 } });
+		useUiStore.setState({ globalToast: null });
+		renderBoard("p1");
+		fireEvent.contextMenu(await screen.findByText("Theme picker"));
+		await user.click(await screen.findByRole("menuitem", { name: "Change type" }));
+		fireEvent.click(await screen.findByRole("menuitem", { name: "Docs" }));
+		await waitFor(() => expect(useUiStore.getState().globalToast?.title).toBe("Couldn't change the type."));
+	});
+
+	it("offers no type change for a session without a project", async () => {
+		workspaceQueryMock.mockReturnValue({
+			data: [workspaceWithSessions([
+				boardSession({ id: "t-solo", title: "Solo chat", status: "working", taskType: "fix", workspaceId: "__standalone__" }),
+			])],
+			isError: false,
+			isSuccess: true,
+		});
+		renderBoard("p1");
+		fireEvent.contextMenu(await screen.findByText("Solo chat"));
+		expect((await screen.findAllByRole("menuitem")).length).toBeGreaterThan(0);
+		expect(screen.queryByRole("menuitem", { name: "Change type" })).toBeNull();
 	});
 
 	it("shows no toast when the branch was renamed", async () => {

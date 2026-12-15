@@ -496,6 +496,7 @@
 	"taskType.auto": "Automatic",
 	"taskType.label": "Type",
 	"taskType.branchKept": "The type changed; the branch stays as it is because it is already pushed.",
+	"taskType.changeFailed": "Couldn't change the type.",
 	"taskType.feat": "Feature",
 	"taskType.fix": "Bug",
 	"taskType.refactor": "Refactor",

@@ -496,6 +496,7 @@
 	"taskType.auto": "Otomatik",
 	"taskType.label": "Tür",
 	"taskType.branchKept": "Tür değişti; dal zaten gönderildiği için olduğu gibi kalıyor.",
+	"taskType.changeFailed": "Tür değiştirilemedi.",
 	"taskType.feat": "Feature",
 	"taskType.fix": "Bug",
 	"taskType.refactor": "Refactor",

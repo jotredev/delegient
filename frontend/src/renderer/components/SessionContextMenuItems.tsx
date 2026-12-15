@@ -17,7 +17,7 @@ import { changeTaskType } from "../lib/change-task-type";
 import { sessionBranchPresentation } from "../lib/session-branch";
 import { TASK_TYPES, taskTypeLabel } from "../lib/task-type";
 import { useUiStore } from "../stores/ui-store";
-import { isOrchestratorSession, primaryPR, sessionIsActive, type WorkspaceSession } from "../types/workspace";
+import { isOrchestratorSession, primaryPR, sessionIsActive, STANDALONE_WORKSPACE_ID, type WorkspaceSession } from "../types/workspace";
 import { MenuEntries, type MenuEntry } from "./menu-model";
 import { OpenTargetIcon } from "./OpenTargetIcon";
 import { useForkSessionFromMenu, useSessionForkOptions } from "./SessionForkControls";
@@ -139,7 +139,7 @@ export function useSessionMenuEntries(session: WorkspaceSession | undefined, { o
 			},
 		);
 	}
-	if (changeType && !session.cloud && !isOrchestratorSession(session)) {
+	if (changeType && !session.cloud && !isOrchestratorSession(session) && session.workspaceId !== STANDALONE_WORKSPACE_ID) {
 		entries.push({
 			kind: "submenu",
 			id: "session-change-type",

@@ -490,6 +490,7 @@
 	"taskType.auto": "Автоматически",
 	"taskType.label": "Тип",
 	"taskType.branchKept": "Тип изменён; ветка остаётся как есть, потому что она уже отправлена.",
+	"taskType.changeFailed": "Не удалось изменить тип.",
 	"taskType.feat": "Feature",
 	"taskType.fix": "Bug",
 	"taskType.refactor": "Refactor",

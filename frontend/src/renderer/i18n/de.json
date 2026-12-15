@@ -534,6 +534,7 @@
 	"taskType.auto": "Automatisch",
 	"taskType.label": "Typ",
 	"taskType.branchKept": "Der Typ wurde geändert; der Branch bleibt unverändert, weil er bereits gepusht ist.",
+	"taskType.changeFailed": "Der Typ konnte nicht geändert werden.",
 	"taskType.feat": "Feature",
 	"taskType.fix": "Bug",
 	"taskType.refactor": "Refactor",

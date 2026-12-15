@@ -535,6 +535,7 @@
 	"taskType.auto": "Automático",
 	"taskType.label": "Tipo",
 	"taskType.branchKept": "El tipo cambió; la rama se queda como está porque ya está subida.",
+	"taskType.changeFailed": "No se pudo cambiar el tipo.",
 	"taskType.feat": "Feature",
 	"taskType.fix": "Bug",
 	"taskType.refactor": "Refactor",

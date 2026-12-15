@@ -534,6 +534,7 @@
 	"taskType.auto": "自动",
 	"taskType.label": "类型",
 	"taskType.branchKept": "类型已更改；分支已推送，因此保持不变。",
+	"taskType.changeFailed": "无法更改类型。",
 	"taskType.feat": "Feature",
 	"taskType.fix": "Bug",
 	"taskType.refactor": "Refactor",

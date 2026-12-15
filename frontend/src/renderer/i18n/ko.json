@@ -534,6 +534,7 @@
 	"taskType.auto": "자동",
 	"taskType.label": "유형",
 	"taskType.branchKept": "유형이 변경되었습니다. 브랜치는 이미 푸시되어 그대로 유지됩니다.",
+	"taskType.changeFailed": "유형을 변경하지 못했습니다.",
 	"taskType.feat": "Feature",
 	"taskType.fix": "Bug",
 	"taskType.refactor": "Refactor",

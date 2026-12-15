@@ -534,6 +534,7 @@
 	"taskType.auto": "自動",
 	"taskType.label": "タイプ",
 	"taskType.branchKept": "タイプを変更しました。ブランチはすでにプッシュ済みのため、そのままです。",
+	"taskType.changeFailed": "タイプを変更できませんでした。",
 	"taskType.feat": "Feature",
 	"taskType.fix": "Bug",
 	"taskType.refactor": "Refactor",
