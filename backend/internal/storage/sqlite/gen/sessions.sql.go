@@ -2284,7 +2284,7 @@ func (q *Queries) SetSessionRuntimeReleased(ctx context.Context, arg SetSessionR
 const setSessionTaskBranch = `-- name: SetSessionTaskBranch :execrows
 UPDATE sessions SET
     branch = ?1,
-    temporary_branch = CASE WHEN ?1 <> ?2
+    temporary_branch = CASE WHEN ?1 <> ?2 AND temporary_branch = ''
         THEN ?2 ELSE temporary_branch END,
     branch_naming = FALSE,
     updated_at = ?3
@@ -2300,8 +2300,8 @@ type SetSessionTaskBranchParams struct {
 
 // Background task naming renames only the branch; the checkout never moves.
 // It applies only while the row still carries the temporary branch it renamed,
-// keeps that branch once replaced so no later write restores it, and ends
-// branch naming.
+// keeps the first branch it replaced (a later rename never overwrites it) so no
+// later write restores it, and ends branch naming.
 func (q *Queries) SetSessionTaskBranch(ctx context.Context, arg SetSessionTaskBranchParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setSessionTaskBranch,
 		arg.Branch,

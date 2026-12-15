@@ -34,7 +34,7 @@ func (w *Workspace) RenameTaskBranch(ctx context.Context, info ports.WorkspacePr
 		for _, ref := range strings.Fields(string(out)) {
 			if remote, pushed := strings.CutPrefix(ref, "refs/remotes/"); pushed {
 				if _, ref, _ = strings.Cut(remote, "/"); ref == repo.Branch {
-					return info, fmt.Errorf("gitworktree: temporary task branch %s is already pushed", ref)
+					return info, fmt.Errorf("gitworktree: task branch %s: %w", ref, ports.ErrTaskBranchPushed)
 				}
 			} else {
 				ref = strings.TrimPrefix(ref, "refs/heads/")

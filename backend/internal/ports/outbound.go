@@ -657,6 +657,10 @@ func (e *WorkspaceNotARepoError) Unwrap() []error {
 	return []error{ErrWorkspaceNotARepo, e.Err}
 }
 
+// ErrTaskBranchPushed is returned by RenameTaskBranch when the task branch is
+// already on a remote: renaming it would make a plain push name a new branch.
+var ErrTaskBranchPushed = errors.New("task branch is already pushed")
+
 // WorkspaceTaskNamer renames a launched task's temporary branch. The checkout
 // never moves, so the returned info differs only in branch names, and on error
 // it still describes the branches Git holds, which may differ per repository.

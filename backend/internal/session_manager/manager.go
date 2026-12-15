@@ -42,7 +42,11 @@ import (
 // Sentinel errors returned by the Session Manager; callers match them with
 // errors.Is.
 var (
-	ErrNotFound                      = errors.New("session: not found")
+	ErrNotFound = errors.New("session: not found")
+	// ErrTaskTypeNotApplicable refuses a task type on a session that is not a worker.
+	ErrTaskTypeNotApplicable = errors.New("session: task type applies to worker sessions only")
+	// ErrInvalidTaskType refuses a task type outside the known set.
+	ErrInvalidTaskType               = errors.New("session: unknown task type")
 	ErrSemanticAcceptanceUnsupported = errors.New("session: semantic message acceptance unsupported")
 	ErrNotRestorable                 = errors.New("session: not restorable (not terminal)")
 	ErrTerminated                    = errors.New("session: terminated")
@@ -389,6 +393,7 @@ type Store interface {
 	UpdateSessionModel(ctx context.Context, id domain.SessionID, model string) (bool, error)
 	UpdateSessionEffort(ctx context.Context, id domain.SessionID, effort string) (bool, error)
 	RenameSessionIfDisplayName(ctx context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error)
+	SetSessionTaskType(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) error
 	SetSessionTaskTypeIfUnset(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) (bool, error)
 	// UpdateSessionArtifactOutput is the only write that changes artifact_dir
 	// and session_output_type on an existing row; UpdateSession leaves them

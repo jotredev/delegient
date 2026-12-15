@@ -361,6 +361,19 @@ func (f *fakeSessionService) SetTerminateOnPRMerge(_ context.Context, id domain.
 	return s, nil
 }
 
+func (f *fakeSessionService) ChangeTaskType(_ context.Context, id domain.SessionID, taskType string) (sessionsvc.ChangeTaskTypeOutcome, error) {
+	s, ok := f.sessions[id]
+	if !ok {
+		return sessionsvc.ChangeTaskTypeOutcome{}, apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+	}
+	if s.Kind != domain.KindWorker {
+		return sessionsvc.ChangeTaskTypeOutcome{}, apierr.Invalid("TASK_TYPE_NOT_APPLICABLE", "Only worker sessions have a task type", nil)
+	}
+	s.TaskType = domain.TaskType(taskType)
+	f.sessions[id] = s
+	return sessionsvc.ChangeTaskTypeOutcome{Session: s, BranchRenamed: true}, nil
+}
+
 func (f *fakeSessionService) SetAutoInjectReview(_ context.Context, id domain.SessionID, autoInject bool) (domain.Session, error) {
 	s, ok := f.sessions[id]
 	if !ok {
@@ -5128,6 +5141,29 @@ func TestSessionsAPI_RenameValidation(t *testing.T) {
 
 	body, status, _ = doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1", `{`)
 	assertErrorCode(t, body, status, http.StatusBadRequest, "INVALID_JSON")
+}
+
+func TestPatchTaskTypeRejectsInvalid(t *testing.T) {
+	svc := newFakeSessionService()
+	svc.sessions["ao-1"] = domain.Session{ID: "ao-1", Kind: domain.KindWorker}
+	svc.sessions["orch-1"] = domain.Session{ID: "orch-1", Kind: domain.KindOrchestrator}
+	srv := newSessionTestServer(t, svc)
+
+	for _, body := range []string{`{"taskType":""}`, `{"taskType":"bogus"}`, `{}`} {
+		got, status, _ := doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1/task-type", body)
+		assertErrorCode(t, got, status, http.StatusBadRequest, "INVALID_TASK_TYPE")
+	}
+	got, status, _ := doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1/task-type", `{`)
+	assertErrorCode(t, got, status, http.StatusBadRequest, "INVALID_JSON")
+	got, status, _ = doRequest(t, srv, "PATCH", "/api/v1/sessions/orch-1/task-type", `{"taskType":"fix"}`)
+	assertErrorCode(t, got, status, http.StatusBadRequest, "TASK_TYPE_NOT_APPLICABLE")
+	got, status, _ = doRequest(t, srv, "PATCH", "/api/v1/sessions/missing-1/task-type", `{"taskType":"fix"}`)
+	assertErrorCode(t, got, status, http.StatusNotFound, "SESSION_NOT_FOUND")
+
+	got, status, _ = doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1/task-type", `{"taskType":"fix"}`)
+	if status != http.StatusOK || !strings.Contains(string(got), `"branchRenamed":true`) || !strings.Contains(string(got), `"taskType":"fix"`) {
+		t.Fatalf("change = %d %s", status, got)
+	}
 }
 
 func TestSessionsAPI_ListOrchestratorsOnly(t *testing.T) {

@@ -1374,6 +1374,19 @@ type RenameSessionResponse struct {
 	DisplayName string           `json:"displayName"`
 }
 
+// ChangeTaskTypeRequest is the body of PATCH /api/v1/sessions/{sessionId}/task-type.
+type ChangeTaskTypeRequest struct {
+	TaskType domain.TaskType `json:"taskType" enum:"feat,fix,refactor,docs,chore,test"`
+}
+
+// ChangeTaskTypeResponse is the body of PATCH /api/v1/sessions/{sessionId}/task-type.
+type ChangeTaskTypeResponse struct {
+	Session SessionView `json:"session"`
+	// BranchRenamed is true when the task's generated branch moved to the new
+	// type. A branch someone chose, or one already pushed, keeps its name.
+	BranchRenamed bool `json:"branchRenamed"`
+}
+
 // SetSessionMergePolicyResponse is the body of PATCH /api/v1/sessions/{sessionId}/merge-policy.
 type SetSessionMergePolicyResponse struct {
 	OK                 bool             `json:"ok"`

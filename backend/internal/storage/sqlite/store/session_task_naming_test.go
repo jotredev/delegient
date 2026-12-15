@@ -154,3 +154,25 @@ func TestTaskRenameSurvivesStaleRowWrites(t *testing.T) {
 		t.Fatal("a restart left branch naming on")
 	}
 }
+
+// A second rename (a task type change) keeps the first temporary branch, so
+// PR attribution under it survives.
+func TestSetSessionTaskBranchKeepsFirstTemporaryBranch(t *testing.T) {
+	s := newTestStore(t)
+	seedProject(t, s, "mer")
+	rec := sampleRecord("mer")
+	rec.Metadata.Branch = "ao/mer-1/root"
+	created, err := s.CreateSession(t.Context(), rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range [][2]string{{"ao/mer-1/root", "feat/login"}, {"feat/login", "fix/login"}} {
+		if ok, err := s.SetSessionTaskBranch(t.Context(), created.ID, step[0], step[1], nil, created.UpdatedAt); err != nil || !ok {
+			t.Fatalf("rename to %s = %v, %v", step[1], ok, err)
+		}
+	}
+	got, _, _ := s.GetSession(t.Context(), created.ID)
+	if got.Metadata.Branch != "fix/login" || got.TemporaryBranch != "ao/mer-1/root" {
+		t.Fatalf("branch=%q temporary=%q", got.Metadata.Branch, got.TemporaryBranch)
+	}
+}

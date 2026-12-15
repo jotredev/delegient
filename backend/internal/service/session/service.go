@@ -127,6 +127,18 @@ type exitAgentCommander interface {
 	ExitAgent(context.Context, domain.SessionID) (domain.SessionRecord, error)
 }
 
+// taskTypeCommander keeps the task type change optional for focused service
+// fakes while production delegates to Session Manager.
+type taskTypeCommander interface {
+	ChangeTaskType(context.Context, domain.SessionID, domain.TaskType) (sessionmanager.ChangeTaskTypeResult, error)
+}
+
+// ChangeTaskTypeOutcome is the refreshed session and whether its branch moved.
+type ChangeTaskTypeOutcome struct {
+	Session       domain.Session
+	BranchRenamed bool
+}
+
 // taskPreparationRenewer keeps a held task preparation alive while the new
 // chat page uses its worktree. Optional so focused service fakes need not
 // implement it.
@@ -1650,6 +1662,28 @@ func (s *Service) Rename(ctx context.Context, id domain.SessionID, displayName s
 	return nil
 }
 
+// ChangeTaskType sets a worker's task type and returns the refreshed session.
+// The manager renames a Delegient-generated, unpushed branch to match.
+func (s *Service) ChangeTaskType(ctx context.Context, id domain.SessionID, taskType string) (ChangeTaskTypeOutcome, error) {
+	t, err := domain.ParseTaskType(taskType)
+	if err != nil {
+		return ChangeTaskTypeOutcome{}, apierr.Invalid("INVALID_TASK_TYPE", err.Error(), nil)
+	}
+	manager, ok := s.manager.(taskTypeCommander)
+	if !ok {
+		return ChangeTaskTypeOutcome{}, apierr.Conflict("TASK_TYPE_UNSUPPORTED", "This build cannot change a task's type", nil)
+	}
+	res, err := manager.ChangeTaskType(ctx, id, t)
+	if err != nil {
+		return ChangeTaskTypeOutcome{}, toAPIError(err)
+	}
+	sess, err := s.Get(ctx, id)
+	if err != nil {
+		return ChangeTaskTypeOutcome{}, err
+	}
+	return ChangeTaskTypeOutcome{Session: sess, BranchRenamed: res.BranchRenamed}, nil
+}
+
 // SetPreview persists the browser preview URL for a session and returns the
 // refreshed read model. The URL is taken verbatim from the caller (the
 // controller resolves it, either an explicit target or an autodetected entry).
@@ -2139,6 +2173,10 @@ func mapSessionError(err error) error {
 		return nil
 	case errors.Is(err, sessionmanager.ErrNotFound):
 		return apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+	case errors.Is(err, sessionmanager.ErrTaskTypeNotApplicable):
+		return apierr.Invalid("TASK_TYPE_NOT_APPLICABLE", "Only worker sessions have a task type", nil)
+	case errors.Is(err, sessionmanager.ErrInvalidTaskType):
+		return apierr.Invalid("INVALID_TASK_TYPE", "Unknown task type", nil)
 	case errors.Is(err, ErrPRNotOpen):
 		return apierr.Conflict("PR_NOT_OPEN", "PR is not open", nil)
 	case errors.Is(err, ports.ErrAgentAccountUnknown):

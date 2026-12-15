@@ -188,6 +188,16 @@ func (f *fakeStore) RenameSessionIfDisplayName(_ context.Context, id domain.Sess
 	return true, nil
 }
 
+func (f *fakeStore) SetSessionTaskType(_ context.Context, id domain.SessionID, t domain.TaskType, at time.Time) error {
+	rec, ok := f.sessions[id]
+	if !ok {
+		return nil
+	}
+	rec.TaskType, rec.UpdatedAt = t, at
+	f.sessions[id] = rec
+	return nil
+}
+
 func (f *fakeStore) SetSessionTaskTypeIfUnset(_ context.Context, id domain.SessionID, t domain.TaskType, at time.Time) (bool, error) {
 	rec, ok := f.sessions[id]
 	if !ok || rec.TaskType != "" {
@@ -302,7 +312,7 @@ func (f *fakeStore) SetSessionTaskBranch(_ context.Context, id domain.SessionID,
 	if !ok || rec.Metadata.Branch != expectedBranch {
 		return false, nil
 	}
-	if branch != expectedBranch {
+	if branch != expectedBranch && rec.TemporaryBranch == "" {
 		rec.TemporaryBranch = expectedBranch
 	}
 	rec.Metadata.Branch, rec.BranchNaming = branch, false
