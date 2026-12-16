@@ -1572,17 +1572,27 @@ function ChatWorkspaceContent({
 		else releaseCarriedArtifactComments(carried);
 		if (outcome !== "unknown" && messageId) carriedByMessage.current.delete(messageId);
 	}, []);
-	const handleComposerSend = useCallback(
-		async (text: string, attachments?: Parameters<NonNullable<typeof onSend>>[1], clientMessageId?: string, retainedContent?: number[], excerpts?: ChatDraftExcerptReference[], fileReferences?: ChatFileReference[], displayText?: string, mentions?: ComposerMention[]) => {
-			if (queueEdit) {
+	const sendWithRoute = useStableCallback(
+		async (
+			capturedQueueEdit: typeof queueEdit,
+			text: string,
+			attachments?: Parameters<NonNullable<typeof onSend>>[1],
+			clientMessageId?: string,
+			retainedContent?: number[],
+			excerpts?: ChatDraftExcerptReference[],
+			fileReferences?: ChatFileReference[],
+			displayText?: string,
+			mentions?: ComposerMention[],
+		) => {
+			if (capturedQueueEdit) {
 				if (!onEditQueuedTurn) {
 					throw new Error("chat.draft.queueUnavailable");
 				}
-				if (!queueEdit.clientMessageId && !queuedMessages.some((entry) => entry.turnId === queueEdit.turnId)) {
+				if (!capturedQueueEdit.clientMessageId && !queuedMessages.some((entry) => entry.turnId === capturedQueueEdit.turnId)) {
 					throw new Error("chat.draft.queueMissing");
 				}
 				const currentEdit = queueEditRef.current;
-				if (!currentEdit || currentEdit.turnId !== queueEdit.turnId || currentEdit.ownerId !== queueEdit.ownerId) {
+				if (!currentEdit || currentEdit.turnId !== capturedQueueEdit.turnId || currentEdit.ownerId !== capturedQueueEdit.ownerId) {
 					throw new Error("chat.draft.queueReplaced");
 				}
 				const prepared = updateQueueDraft({
@@ -1593,12 +1603,12 @@ function ChatWorkspaceContent({
 				}, currentEdit.revision);
 				if (!prepared.ok || !prepared.draft.queuedEdit) throw new Error("chat.draft.queuePrepareFailed");
 				try {
-					await onEditQueuedTurn(queueEdit.turnId, text, {
+					await onEditQueuedTurn(capturedQueueEdit.turnId, text, {
 						clientMessageId: prepared.draft.queuedEdit.clientMessageId,
 						...(attachments?.length ? { attachments } : {}),
 						...(mentions?.length ? { mentions } : {}),
-						retainedContent: queueEdit.attachments === undefined ? undefined : retainedContent,
-						expectedRevision: queueEdit.expectedRevision,
+						retainedContent: capturedQueueEdit.attachments === undefined ? undefined : retainedContent,
+						expectedRevision: capturedQueueEdit.expectedRevision,
 					});
 				} catch (error) {
 					// These outcomes follow the daemon's atomic receipt lookup, so even
@@ -1618,7 +1628,7 @@ function ChatWorkspaceContent({
 					}
 					throw error;
 				}
-				if (queueEditRef.current?.ownerId === queueEdit.ownerId) {
+				if (queueEditRef.current?.ownerId === capturedQueueEdit.ownerId) {
 					if (!updateQueueDraft(undefined, prepared.draft.queuedEdit.revision).ok) throw new Error("chat.draft.queueClearFailed");
 				}
 				return;
@@ -1644,9 +1654,24 @@ function ChatWorkspaceContent({
 			if (sent !== SENT_OUTSIDE_TRANSCRIPT) setComposerSends((count) => count + 1);
 			return sent;
 		},
-		[carryComments, draftScope, onEditQueuedTurn, onSend, nativeImages, queueEdit, queuedMessages, settleCarried, snapshot.sessionId, updateQueueDraft],
+	);
+	// Capture queueEdit when the send closure is bound so opening a queued edit during
+	// async attachment preparation cannot redirect an ordinary send into that edit.
+	const handleComposerSend = useCallback(
+		(
+			text: string,
+			attachments?: Parameters<NonNullable<typeof onSend>>[1],
+			clientMessageId?: string,
+			retainedContent?: number[],
+			excerpts?: ChatDraftExcerptReference[],
+			fileReferences?: ChatFileReference[],
+			displayText?: string,
+			mentions?: ComposerMention[],
+		) => sendWithRoute(queueEdit, text, attachments, clientMessageId, retainedContent, excerpts, fileReferences, displayText, mentions),
+		[queueEdit, sendWithRoute],
 	);
 	const stableInterrupt = useStableCallback(onInterrupt);
+	const stableContinueTurn = useStableCallback(onContinueTurn);
 	const stableSteer = useStableCallback(onSteer);
 	const beginQueuedEdit = useCallback(
 		(turnId: string, text: string) => {
@@ -1743,7 +1768,7 @@ function ChatWorkspaceContent({
 		},
 		[carryComments, latestSequence, settleCarried, stableSteer, steerEchoTarget, steerSessionId],
 	);
-	const acceptedClientMessageIds = useMemo(
+	const acceptedClientMessageIdsNow = useMemo(
 		() =>
 			new Set(
 				snapshot.items.flatMap((item) => {
@@ -1761,6 +1786,7 @@ function ChatWorkspaceContent({
 			),
 		[snapshot.items],
 	);
+	const acceptedClientMessageIds = useStableSet(acceptedClientMessageIdsNow);
 	// Tell the tour once the chat holds something this composer sent, whether
 	// its answer came back, was lost and recovered, or it went in as a steer.
 	// A send the chat never shows (a refused steer, a bare /btw) doesn't count.
@@ -2020,7 +2046,7 @@ function ChatWorkspaceContent({
 	const nearQuota = useStableValue(nearQuotaWindow(snapshot.rateLimits));
 	// The running agent's limit; a pending switch names another agent, so the sign steps aside.
 	const runningQuota = agentSwitch?.pending ? undefined : nearQuota;
-	const quotaSign = runningQuota ? <QuotaSign quota={runningQuota} /> : null;
+	const quotaSign = useMemo(() => (runningQuota ? <QuotaSign quota={runningQuota} /> : null), [runningQuota]);
 	// A reroute describes the model it was recorded against; once the user picks a
 	// different model it no longer says anything about the next turn.
 	const currentModelReroute =
@@ -2109,6 +2135,44 @@ function ChatWorkspaceContent({
 			stableSettings,
 			compactsAt,
 		],
+	);
+	const canPlanMode = can(snapshot, "plan_mode");
+	const composerSettingsSlot = useMemo(
+		() =>
+			draftSettings ?? (
+				<>
+					{/* Normally right of the model control; with no settings bar, beside the ring. */}
+					{composerSettings ? null : quotaSign}
+					<QuotaStatus quota={runningQuota} />
+					{/* Shown so the chat reads as itself, but nothing runs its picks until it is restored. */}
+					{terminated && composerSettings ? <div inert className="contents">{composerSettings}</div> : composerSettings}
+					{/* After the model control, as in Orca: model, ring, then dictation and send. */}
+					{agentSwitch && composerSettings ? null : <ContextMeter usage={stableUsage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} expandContext={meterExpand} />}
+				</>
+			),
+		[draftSettings, agentSwitch, stableUsage, compactsAt, meterCompact, meterCompactBlocked, meterExpand, composerSettings, quotaSign, runningQuota, terminated],
+	);
+	const composerAddMenuItems = useMemo(
+		() =>
+			agentSwitch && !terminated ? (
+				<ComposerModeItems
+					configOptions={configOptions ?? []}
+					settings={stableSettings}
+					nativePlan={canPlanMode}
+					onChange={newWorkDisabled ? undefined : onChooseSettings}
+					onChangeConfigOption={newWorkDisabled ? undefined : onChooseConfigOption}
+					disabled={configOptionPending || controllerTransitioning}
+				/>
+			) : undefined,
+		[agentSwitch, terminated, configOptions, stableSettings, canPlanMode, newWorkDisabled, onChooseSettings, onChooseConfigOption, configOptionPending, controllerTransitioning],
+	);
+	const composerTrayBand = useMemo(
+		() => (chatLogin.band ? <ChatLoginBand {...chatLogin.band} /> : undefined),
+		[chatLogin.band],
+	);
+	const composerContextChip = useMemo(
+		() => (artifactComments ? <ArtifactCommentsChip {...artifactComments} /> : undefined),
+		[artifactComments],
 	);
 	const composerApproval = useMemo(
 		() =>
@@ -2687,8 +2751,8 @@ function ChatWorkspaceContent({
 										<p className="py-3 text-sm text-muted-foreground" role="status">{t("sessionImport.terminalArchive")}</p>
 									) : <ChatComposer
 										notice={composerNotice}
-										trayBand={chatLogin.band ? <ChatLoginBand {...chatLogin.band} /> : undefined}
-										contextChip={artifactComments ? <ArtifactCommentsChip {...artifactComments} /> : undefined}
+										trayBand={composerTrayBand}
+										contextChip={composerContextChip}
 										onSelectAnnotation={navigateToAnnotation}
 										focusRef={composerFocusRef}
 										key={`${draftScopeKey}:${draftPersistenceAvailable ? "saved" : "memory"}:${queueEdit ? `${queueEdit.turnId}:${queueEdit.ownerId ?? queueEdit.expectedRevision ?? "legacy"}` : "composer"}`}
@@ -2723,27 +2787,10 @@ function ChatWorkspaceContent({
 										onQueuedRetainedAttachmentsChange={changeQueuedRetainedAttachments}
 										onInterrupt={turn && !newWorkDisabled && !openingStarting && !accountMoveQueues ? stableInterrupt : undefined}
 										stopping={stoppingTurn}
-										onContinue={canContinue && !queueEdit && !openingStarting ? onContinueTurn : undefined}
+										onContinue={canContinue && !queueEdit && !openingStarting ? stableContinueTurn : undefined}
 										commandError={queueDraftError ?? (queueEdit && !queueEdit.clientMessageId && !queuedMessages.some((entry) => entry.turnId === queueEdit.turnId) ? "chat.draft.queueMissing" : commandError)}
-										settings={draftSettings ?? <>
-											{/* Normally right of the model control; with no settings bar, beside the ring. */}
-											{composerSettings ? null : quotaSign}
-											<QuotaStatus quota={runningQuota} />
-											{/* Shown so the chat reads as itself, but nothing runs its picks until it is restored. */}
-											{terminated && composerSettings ? <div inert className="contents">{composerSettings}</div> : composerSettings}
-											{/* After the model control, as in Orca: model, ring, then dictation and send. */}
-											{agentSwitch && composerSettings ? null : <ContextMeter usage={snapshot.usage} compactsAt={compactsAt} onCompact={meterCompact} compactBlockedReason={meterCompactBlocked} expandContext={meterExpand} />}
-										</>}
-										addMenuItems={agentSwitch && !terminated ? (
-											<ComposerModeItems
-												configOptions={configOptions ?? []}
-												settings={stableSettings}
-												nativePlan={can(snapshot, "plan_mode")}
-												onChange={newWorkDisabled ? undefined : onChooseSettings}
-												onChangeConfigOption={newWorkDisabled ? undefined : onChooseConfigOption}
-												disabled={configOptionPending || controllerTransitioning}
-											/>
-										) : undefined}
+										settings={composerSettingsSlot}
+										addMenuItems={composerAddMenuItems}
 										busy={busy}
 										willQueue={Boolean(turn) || sentTurnPending || startupQueues || accountMoveQueues}
 										queuePlaceholder={
@@ -3901,6 +3948,52 @@ export function Timeline({
 		if (node && node.scrollHeight - node.scrollTop - node.clientHeight <= 2) setPinnedNow(true);
 	}, [find.open, setPinnedNow]);
 	const [activityDisclosureOverrides, setActivityDisclosureOverrides] = useState<Record<string, boolean>>({});
+	const turnDisclosureCacheRef = useRef(new Map<string, Readonly<Record<string, boolean>>>());
+	const disclosureOverrideEntries = useMemo(
+		() => Object.entries(activityDisclosureOverrides),
+		[activityDisclosureOverrides],
+	);
+	// A turn gets only the overrides that belong to it, so opening a fold elsewhere
+	// does not hand every other turn a new object.
+	const disclosureOverridesForTurn = (turn: TimelineGroup): Readonly<Record<string, boolean>> => {
+		if (disclosureOverrideEntries.length === 0) return EMPTY_DISCLOSURE_OVERRIDES;
+		const prefix = `${turn.key}:`;
+		let itemPrefixes: Set<string> | undefined;
+		let matched: Record<string, boolean> | undefined;
+		let count = 0;
+		for (const [key, value] of disclosureOverrideEntries) {
+			let belongs = key === turn.key || key.startsWith(prefix);
+			if (!belongs && workerUpdates) {
+				if (!itemPrefixes) {
+					itemPrefixes = new Set(turn.items.map(itemKey));
+				}
+				const base = key.endsWith(":reports")
+					? key.slice(0, -":reports".length)
+					: key.endsWith(":waiting")
+						? key.slice(0, -":waiting".length)
+						: key;
+				belongs = itemPrefixes.has(base);
+			}
+			if (belongs) {
+				matched ??= {};
+				matched[key] = value;
+				count++;
+			}
+		}
+		if (!matched || count === 0) {
+			turnDisclosureCacheRef.current.delete(turn.key);
+			return EMPTY_DISCLOSURE_OVERRIDES;
+		}
+		const prev = turnDisclosureCacheRef.current.get(turn.key);
+		if (prev) {
+			const prevKeys = Object.keys(prev);
+			if (prevKeys.length === count && prevKeys.every((k) => prev[k] === matched![k])) {
+				return prev;
+			}
+		}
+		turnDisclosureCacheRef.current.set(turn.key, matched);
+		return matched;
+	};
 	const onActivityDisclosureChange = useCallback((key: string, open: boolean) => {
 		setActivityDisclosureOverrides((current) => ({ ...current, [key]: open }));
 	}, []);
@@ -4806,10 +4899,33 @@ export function Timeline({
 	// The brief that started this chat reads as working from the moment it was
 	// sent, through the agent connecting, until its turn settles.
 	const openingPending = Boolean(openingStartedAt) && !openingTurnSettled(snapshot, controllerStopped);
-	const batchedReports = useMemo(
-		() => workerUpdates ? placeBatchedReports(snapshot.batchedDeliveries ?? [], snapshot.items) : NO_BATCHED_REPORTS,
-		[snapshot.batchedDeliveries, snapshot.items, workerUpdates],
-	);
+	const prevBatchedReports = useRef<BatchedReports>(NO_BATCHED_REPORTS);
+	const batchedReports = useMemo(() => {
+		const next = workerUpdates ? placeBatchedReports(snapshot.batchedDeliveries ?? [], snapshot.items) : NO_BATCHED_REPORTS;
+		const prev = prevBatchedReports.current;
+		if (prev === next) return prev;
+		if (prev.moved.size === next.moved.size && prev.under.size === next.under.size) {
+			let same = true;
+			for (const id of prev.moved) {
+				if (!next.moved.has(id)) {
+					same = false;
+					break;
+				}
+			}
+			if (same) {
+				for (const [id, list] of prev.under) {
+					const nextList = next.under.get(id);
+					if (!nextList || nextList.length !== list.length || nextList.some((u, i) => u !== list[i])) {
+						same = false;
+						break;
+					}
+				}
+			}
+			if (same) return prev;
+		}
+		prevBatchedReports.current = next;
+		return next;
+	}, [snapshot.batchedDeliveries, snapshot.items, workerUpdates]);
 	const workerUpdateIndex = useWorkerUpdateIndex(workerUpdates ? snapshot.items : undefined);
 	const endedSpawns = useEndedSpawns(workerUpdates ? snapshot.items : undefined);
 	const runKeys = useRef<ReadonlyMap<string, string>>(new Map());
@@ -6255,7 +6371,7 @@ export function Timeline({
 									workerUpdates={workerUpdates}
 									startup={turn.key === startupGroupKey ? rowStartup : undefined}
 									onSelectAnnotation={selectAnnotation}
-									activityDisclosureOverrides={activityDisclosureOverrides}
+									activityDisclosureOverrides={disclosureOverridesForTurn(turn)}
 									onActivityDisclosureChange={onActivityDisclosureChange}
 									sessionId={snapshot.sessionId}
 									apiBaseUrl={apiBaseUrl}
@@ -6266,7 +6382,7 @@ export function Timeline({
 									onOpenArtifact={onOpenArtifact ? openArtifact : undefined}
 									retry={retry}
 									onEditHumanMessage={canEditHumanMessage ? editHumanMessage : undefined}
-									messageEdit={messageEdit}
+									messageEdit={turnEditing(turn, messageEdit) ? messageEdit : undefined}
 									onStartMessageEdit={stableStartMessageEdit}
 									onUpdateMessageEdit={updateMessageEdit}
 									onCancelMessageEdit={cancelMessageEdit}
@@ -6893,6 +7009,9 @@ const TurnGroup = memo(function TurnGroup({
 			/>
 		);
 	};
+	const handleTurnRollback = useCallback(() => {
+		if (group.turnId) onRollback(group.turnId);
+	}, [onRollback, group.turnId]);
 	const renderSingleRun = (run: TimelineRun, beforeActions?: ReactNode) => (
 		<TimelineItem
 			key={run.key}
@@ -6928,7 +7047,7 @@ const TurnGroup = memo(function TurnGroup({
 			live={group.live}
 			onRollback={
 				canRollback && !endsWithOutcome && run.items[0]?.id === copyableMessageId
-					? () => onRollback(group.turnId as string)
+					? handleTurnRollback
 					: undefined
 			}
 			rollbackDisabled={rollbackDisabled}
@@ -7144,7 +7263,7 @@ const TurnGroup = memo(function TurnGroup({
 			{!copyableMessageId && !group.live && !endsWithOutcome && (canRollback || compactionRetry) ? (
 				<TurnActions
 					retry={compactionRetry}
-					onRollback={canRollback ? () => onRollback(group.turnId as string) : undefined}
+					onRollback={canRollback ? handleTurnRollback : undefined}
 					rollbackDisabled={rollbackDisabled}
 				/>
 			) : null}
@@ -7162,7 +7281,7 @@ const TurnGroup = memo(function TurnGroup({
 					usageLimit={group.outcome.usageLimit}
 					retry={group.outcome.state === "failed" ? retry : undefined}
 					copyText={copyableMessage?.text}
-					onRollback={canRollback ? () => onRollback(group.turnId as string) : undefined}
+					onRollback={canRollback ? handleTurnRollback : undefined}
 					rollbackDisabled={rollbackDisabled}
 					timestamp={copyableMessage?.createdAt}
 				/>
@@ -7181,7 +7300,7 @@ function TurnLiveStatus({ blocked }: { blocked?: boolean }) {
 	);
 }
 
-function TimelineItem({
+const TimelineItem = memo(function TimelineItem({
 	item,
 	harness,
 	sessionId,
@@ -7388,7 +7507,7 @@ function TimelineItem({
 		return plan ? <TurnPlan plan={plan} /> : <ActivityRow activity={item} />;
 	}
 	return <ActivityRow activity={item} />;
-}
+});
 
 /* -------------------------------------------------------------------------- */
 /* identity                                                                    */
@@ -7399,6 +7518,7 @@ function TimelineItem({
  * sender's `clientMessageId` and the daemon row echoes it back, so swapping one for the
  * other keeps the same React node instead of unmounting and replaying the entrance.
  */
+const EMPTY_DISCLOSURE_OVERRIDES: Readonly<Record<string, boolean>> = Object.freeze({});
 const itemKey = (item: ConversationItem): string =>
 	item.kind === "message" && item.role === "user" && item.clientMessageId
 		? `client:${item.clientMessageId}`

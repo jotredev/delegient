@@ -1653,7 +1653,7 @@ function AutomationExpandButton({ expanded, onClick }: { expanded: boolean; onCl
 }
 
 /** The agent's prose. Streaming is represented by text arriving in place. */
-export function AssistantMessage({
+export const AssistantMessage = memo(function AssistantMessage({
 	message,
 	showCopy = false,
 	live = false,
@@ -1717,7 +1717,7 @@ export function AssistantMessage({
 			) : null}
 		</div>
 	);
-}
+});
 
 
 /**
@@ -2015,7 +2015,7 @@ function DeliveryNote({ state }: { state: DeliveryState }) {
  * kind this build does not recognize still renders as a generic row — dropping it
  * would hide work the agent really did.
  */
-export function ActivityRow({
+export const ActivityRow = memo(function ActivityRow({
 	activity,
 	repeats,
 }: {
@@ -2063,7 +2063,15 @@ export function ActivityRow({
 			{content}
 		</ActivityTransition>
 	);
-}
+}, (prev, next) => {
+	if (prev.activity !== next.activity) return false;
+	if (prev.repeats === next.repeats) return true;
+	if (!prev.repeats || !next.repeats || prev.repeats.length !== next.repeats.length) return false;
+	for (let i = 0; i < prev.repeats.length; i++) {
+		if (prev.repeats[i] !== next.repeats[i]) return false;
+	}
+	return true;
+});
 
 export function ActivityTransition({
 	value,
