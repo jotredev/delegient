@@ -15,7 +15,7 @@ vi.mock("../lib/cloud-session", () => ({ useCloudSession: () => ({ status: accou
 vi.mock("./useSettings", () => ({ useSettings: () => ({ settings: { cloudEnabled: true, cloudControlPlaneUrl: "" } }) }));
 
 import { baseUrlForHost, connectedHosts } from "../lib/host-clients";
-import { requestRemoteHostCheck, requestRemoteHostsRefresh, retryDelayMs, useRemoteHosts } from "./useRemoteHosts";
+import { keepUnchangedHosts, requestRemoteHostCheck, requestRemoteHostsRefresh, retryDelayMs, useRemoteHosts, type RemoteHost } from "./useRemoteHosts";
 import { savedRemoteHosts } from "../lib/saved-remote-hosts";
 
 beforeEach(() => {
@@ -323,6 +323,18 @@ it("does not replace a newer proxy when an old offline retry finishes late", asy
 	expect(baseUrlForHost("box-a")).toBe("http://127.0.0.1:4001");
 	expect(remotes.disconnect).toHaveBeenCalledWith(oldUrl);
 	expect(remotes.disconnect).not.toHaveBeenCalledWith(newUrl);
+});
+
+it("keeps the host list when a retry leaves every host as it was", () => {
+	const offline: RemoteHost = { hostId: "box-a", label: "Box A", url: "http://a", status: "offline" };
+	const connected: RemoteHost = { hostId: "box-b", label: "Box B", url: "http://b", status: "connected" };
+	const previous = [offline, connected];
+	expect(keepUnchangedHosts(previous, [{ ...offline }, { ...connected }])).toBe(previous);
+	const next = keepUnchangedHosts(previous, [{ ...offline, status: "connected" }, { ...connected }]);
+	expect(next).not.toBe(previous);
+	expect(next[0]).toEqual({ ...offline, status: "connected" });
+	expect(next[1]).toBe(connected);
+	expect(keepUnchangedHosts(previous, [{ ...offline }])).toEqual([offline]);
 });
 
 it("rereads the saved hosts when the saved list changes", async () => {

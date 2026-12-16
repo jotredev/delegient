@@ -29,6 +29,7 @@ import { AgentAvatar } from "./AgentAvatar";
 import { SplitCloseFocusedContext, SplitHiddenTabKeysContext } from "./split-pane-context";
 import { agentLabel } from "../lib/agent-options";
 import { useCloudAgentSwitch } from "../hooks/useCloudAgentSwitch";
+import { useLatestCallback } from "../hooks/useStable";
 import { SessionTabAgentMenuContext, SessionTabMenuButton, TabSplitMenuContext, type SessionTabAgentMenu, type TabMenuSpec, type TabSplitActions } from "./TabContextMenu";
 import { useSplitPanesEnabled } from "../lib/split-panes";
 import { MainViewVisibleContext, useMainViewVisible } from "../lib/main-view-visibility";
@@ -695,7 +696,13 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	const autoResumeFailed = autoResume.variables === sessionId && autoResume.isError;
 	const remoteConnection = useRef({ key: "", base: remoteBase, at: 0 });
 	const refetchRemoteSession = remoteSessionQuery.refetch;
-	const remoteReadAt = Math.max(remoteSessionQuery.dataUpdatedAt, remoteSessionQuery.errorUpdatedAt);
+	// Read only for a remote session. For a local one this is the local
+	// workspace list, disabled here but still told of every refetch: reading
+	// these fields re-rendered the whole session view as each one started and
+	// ended, several times a second while agents work.
+	const remoteReadAt = hostId ? Math.max(remoteSessionQuery.dataUpdatedAt, remoteSessionQuery.errorUpdatedAt) : 0;
+	const remoteSessionFetching = hostId ? remoteSessionQuery.isFetching : false;
+	const remoteSessionFailed = hostId ? remoteSessionQuery.isError : false;
 	useEffect(() => {
 		if (openedSession.current.key !== uiSessionId) openedSession.current = { key: uiSessionId, checked: false };
 		if (hostId && (remoteConnection.current.key !== uiSessionId || remoteConnection.current.base !== remoteBase)) {
@@ -706,10 +713,10 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				else void refetchRemoteSession({ cancelRefetch: false });
 			}
 		}
-		if (usesPreviewWorkspaceData || session?.cloud || !session || (hostId ? hostUnreachable || remoteSessionQuery.isFetching || remoteReadAt < remoteConnection.current.at : daemonStatus.state !== "ready") ||
+		if (usesPreviewWorkspaceData || session?.cloud || !session || (hostId ? hostUnreachable || remoteSessionFetching || remoteReadAt < remoteConnection.current.at : daemonStatus.state !== "ready") ||
 			(session.statusReadiness && session.statusReadiness !== "ready") || openedSession.current.checked) return;
 		if (!session.needsResume && !sessionAgentExited(session)) {
-			if (hostId && remoteSessionQuery.isError) return;
+			if (remoteSessionFailed) return;
 			openedSession.current.checked = true;
 			return;
 		}
@@ -720,7 +727,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		const resuming = resumeOnOpen(session.id);
 		resuming.catch(() => {});
 		if (session.needsResume) trackImportFirstOpen(session.provider, resuming);
-	}, [canResume, daemonStatus.state, hostId, importBlock.block, importBlock.checking, hostUnreachable, queryClient, refetchRemoteSession, remoteBase, remoteReadAt, remoteSessionQuery.isError, remoteSessionQuery.isFetching, resumeOnOpen, session, uiSessionId]);
+	}, [canResume, daemonStatus.state, hostId, importBlock.block, importBlock.checking, hostUnreachable, queryClient, refetchRemoteSession, remoteBase, remoteReadAt, remoteSessionFailed, remoteSessionFetching, resumeOnOpen, session, uiSessionId]);
 	useEffect(() => () => {
 		openedSession.current = { key: "", checked: true };
 	}, []);
@@ -2669,7 +2676,10 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		[handleOpenArtifact, hostId, queryClient, refreshWorkspaces, session?.artifactFiles, sessionId],
 	);
 
-	const revealResolvedWorkspaceFile = useCallback(
+	// Only links and review actions call this, never a render: a permanent
+	// identity keeps the memoized inspector and chat links from redrawing each
+	// time SessionView does.
+	const revealResolvedWorkspaceFile = useLatestCallback(
 		async (rawPath: string, options?: FileOpenOptions) => {
 			const reference = normalizeWorkspaceFileReference(rawPath);
 			if (!isAbsoluteFileReference(reference)) {
@@ -2690,7 +2700,6 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			// so, rather than a workspace file that happens to share its name.
 			openCenterFile(reference, options);
 		},
-		[fetchWorkspaceFiles, hostId, openCenterFile, revealResolvedArtifact, sessionId],
 	);
 
 	const handleOpenFiles = useCallback(() => {
