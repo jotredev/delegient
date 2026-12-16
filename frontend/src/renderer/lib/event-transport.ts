@@ -29,10 +29,10 @@ export type EventTransport = {
 
 const INVALIDATE_WINDOW_MS = 150;
 // A session_updated that carries only the session id comes from usage
-// bookkeeping (rarely an agent switch, cleanup fact or reported PR) and cannot
-// say whether the board changed. During long agent runs these arrive faster than
-// the window above and refetched the whole workspace every window for hours
-// (#6763), so they refresh it at most once per this interval.
+// bookkeeping (rarely an agent switch or cleanup fact, or a PR report from an
+// older daemon) and cannot say whether the board changed. During long agent runs
+// these arrive faster than the window above and refetched the whole workspace
+// every window for hours (#6763), so they refresh it at most once per this interval.
 const ID_ONLY_WORKSPACE_REFRESH_MS = 5_000;
 // The daemon writes a heartbeat frame every 10 s (backend/internal/httpd/events.go).
 // A stream that goes this long without any frame has stopped delivering, whatever
