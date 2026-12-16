@@ -478,6 +478,8 @@ export const BrowserPanelView = memo(function BrowserPanelView({
 	// A popped-out panel is portaled outside #root; the popout flag covers that
 	// case, so this one marks only a live page docked inside the shell.
 	useDocumentFlag("data-browser-native-live", Boolean(navState.url) && !poppedOut);
+	// Any mounted panel with a live page, popped out or not (styles.css tints the hole).
+	useDocumentFlag("data-browser-live-page", Boolean(navState.url));
 	const [urlCopied, setUrlCopied] = useState(false);
 	const [historySuggestions, setHistorySuggestions] = useState<Array<{ url: string; title?: string }>>([]);
 	const historyMenuId = useId();

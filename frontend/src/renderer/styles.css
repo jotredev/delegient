@@ -400,7 +400,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	backdrop-filter: none;
 }
 
-body:has(.diagnostics-dialog-overlay) #root {
+html[data-diagnostics-overlay-open] #root {
 	filter: blur(var(--blur-overlay));
 }
 
@@ -850,17 +850,20 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
  * ends one gap before New terminal, the same space a tab leaves before a
  * separator. It is the reorder group's last tab, or the session tab when that
  * group is empty; its frame sits inside the tab's context-menu trigger. */
-.center-panel-shell--tab-pills :is([data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child, [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child)) [data-terminal-tab-frame] {
+.center-panel-shell--tab-pills [data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child [data-terminal-tab-frame],
+.center-panel-shell--tab-pills [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child) [data-terminal-tab-frame] {
 	margin-inline-end: var(--floating-tab-gap);
 }
 
-.center-panel-shell--tab-pills :is([data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child, [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child)) [data-terminal-tab-frame]::after {
+.center-panel-shell--tab-pills [data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child [data-terminal-tab-frame]::after,
+.center-panel-shell--tab-pills [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child) [data-terminal-tab-frame]::after {
 	content: none;
 }
 
 /* With nothing after the strip (orchestrators have no New terminal), the last
  * tab ends at its pill. */
-.center-panel-shell--tab-pills [data-testid="session-terminal-region"]:not(:has(> [data-testid="session-tab-strip-action"])) :is([data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child, [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child)) [data-terminal-tab-frame] {
+.center-panel-shell--tab-pills [data-testid="session-terminal-region"]:not(:has(> [data-testid="session-tab-strip-action"])) [data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child [data-terminal-tab-frame],
+.center-panel-shell--tab-pills [data-testid="session-terminal-region"]:not(:has(> [data-testid="session-tab-strip-action"])) [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child) [data-terminal-tab-frame] {
 	margin-inline-end: 0;
 }
 
@@ -2231,11 +2234,13 @@ textarea,
 /* Only with motion allowed: under reduced motion the title keeps its static
    fade and never slides. */
 @media (prefers-reduced-motion: no-preference) {
-	.group\/session-row:is(:hover, :has(:focus-visible)) .session-title[data-overflow] {
+	.group\/session-row:hover .session-title[data-overflow],
+	.group\/session-row:has(:focus-visible) .session-title[data-overflow] {
 		animation: session-title-fade var(--marquee-duration) var(--session-title-ease) var(--marquee-delay) infinite alternate both;
 	}
 
-	.group\/session-row:is(:hover, :has(:focus-visible)) .session-title[data-overflow] .session-title-track {
+	.group\/session-row:hover .session-title[data-overflow] .session-title-track,
+	.group\/session-row:has(:focus-visible) .session-title[data-overflow] .session-title-track {
 		animation: session-title-scroll var(--marquee-duration) var(--session-title-ease) var(--marquee-delay) infinite alternate both;
 	}
 }
@@ -3089,7 +3094,11 @@ body.is-resizing-x .session-split[data-workspace-resizing="true"] [data-slot="in
 		color: var(--color-foreground);
 	}
 
-	.group\/session-row:hover [data-session-action-buttons],
+	.group\/session-row:hover [data-session-action-buttons] {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
 	.group\/scratchpad:hover [data-scratchpad-archive-action] {
 		scale: 1;
 		opacity: 1;
@@ -6987,7 +6996,7 @@ html[data-window-translucent="true"] .app-shell-root::before {
 @property --browser-hole-w { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --browser-hole-h { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
-html[data-window-translucent="true"][data-browser-hole="true"]:has(.browser-panel[data-browser-native-page="live"]) .app-shell-root::before {
+html[data-window-translucent="true"][data-browser-hole="true"][data-browser-live-page] .app-shell-root::before {
 	--browser-hole-x: inherit;
 	--browser-hole-y: inherit;
 	--browser-hole-w: inherit;
@@ -7004,7 +7013,7 @@ html[data-window-translucent="true"][data-browser-hole="true"]:has(.browser-pane
  * window it takes the chrome treatment (clear canvases, the one 70% tint) back
  * from the floating-surface rule above, and the shell under it is hidden so
  * the desktop blur shows through instead of the app. */
-html[data-window-translucent="true"]:has(.first-run-onboarding:not([data-aside])) .app-shell-root {
+html[data-window-translucent="true"][data-first-run-onboarding] .app-shell-root {
 	visibility: hidden;
 }
 

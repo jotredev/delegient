@@ -41,6 +41,66 @@ function sourceFiles(directory: string): string[] {
 	});
 }
 
+/**
+ * Selectors that start at <html> or <body> and put a `:has()` in the same
+ * compound (`html[data-x]:has(.y) .z`). Such a rule makes every DOM change
+ * anywhere re-check the root. Parses balanced parens, brackets and quotes so
+ * `:has()` inside an attribute value or a descendant part does not count.
+ */
+function findRootHasSelectors(css: string): string[] {
+	const matches: string[] = [];
+	const rootRe = /(?:^|[},;\s])(html|body)(?=[:.[#\s>+~,{]|$)/gm;
+	for (const match of css.matchAll(rootRe)) {
+		const start = match.index! + match[0].length - match[1]!.length;
+		let i = start + match[1]!.length;
+		let parenDepth = 0;
+		let bracketDepth = 0;
+		while (i < css.length) {
+			const ch = css[i]!;
+			if (ch === '"' || ch === "'") {
+				i++;
+				while (i < css.length && css[i] !== ch) {
+					if (css[i] === "\\") i++;
+					i++;
+				}
+				i++;
+				continue;
+			}
+			if (ch === "[") {
+				bracketDepth++;
+				i++;
+				continue;
+			}
+			if (ch === "]" && bracketDepth > 0) {
+				bracketDepth--;
+				i++;
+				continue;
+			}
+			if (bracketDepth > 0) {
+				i++;
+				continue;
+			}
+			if (css.startsWith(":has(", i)) {
+				matches.push(css.slice(start, i + 5));
+				break;
+			}
+			if (ch === "(") {
+				parenDepth++;
+				i++;
+				continue;
+			}
+			if (ch === ")" && parenDepth > 0) {
+				parenDepth--;
+				i++;
+				continue;
+			}
+			if (parenDepth === 0 && /[\s>+~,{};]/.test(ch)) break;
+			i++;
+		}
+	}
+	return matches;
+}
+
 describe("style invalidation", () => {
 	it("uses no Tailwind variant that restyles the whole app on DOM changes", () => {
 		const offenders = ROOTS.flatMap(sourceFiles).flatMap((file) => {
@@ -48,6 +108,27 @@ describe("style invalidation", () => {
 			return FORBIDDEN.flatMap((pattern) => [...source.matchAll(pattern)].map((match) => `${path.relative(process.cwd(), file)}: ${match[0]}`));
 		});
 		expect(offenders).toEqual([]);
+	});
+
+	it("uses no root-level :has() or :is(...:has()) selectors in styles.css", () => {
+		const css = readFileSync(path.resolve(process.cwd(), "src/renderer/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+		const isWithHas = [...css.matchAll(/:is\([^)]*:has\(/gm)].map((m) => m[0].trim());
+		expect(findRootHasSelectors(css)).toEqual([]);
+		expect(isWithHas).toEqual([]);
+	});
+
+	it("uses no html:has() or body:has() arbitrary variant in components", () => {
+		const offenders = ROOTS.flatMap(sourceFiles)
+			.filter((file) => !/\.test\.[tj]sx?$/.test(file))
+			.flatMap((file) => [...readFileSync(file, "utf8").matchAll(/\[(?:html|body)(?:\[[^\]]*\])*:has\(/g)].map((m) => `${path.relative(process.cwd(), file)}: ${m[0]}`));
+		expect(offenders).toEqual([]);
+	});
+
+	it("finds a root :has() but not a descendant one", () => {
+		expect(findRootHasSelectors('html[data-a="b"]:has(.x) .y { }')).toEqual(['html[data-a="b"]:has(']);
+		expect(findRootHasSelectors("body:has(.x) #root { }")).toEqual(["body:has("]);
+		expect(findRootHasSelectors("html[data-a] .y:has(.x) { }")).toEqual([]);
+		expect(findRootHasSelectors('html[data-a=":has("] .y { }')).toEqual([]);
 	});
 
 	it("catches the forms it is meant to catch", () => {

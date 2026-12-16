@@ -503,6 +503,7 @@ function ShellLayout() {
 	const setActiveShellTerminal = useUiStore((state) => state.setActiveShellTerminal);
 	// Single subscription for sidebar clearance + drag strip (macOS no-ops inside the hook).
 	const isFullScreen = useWindowFullScreen();
+	useDocumentFlag("data-native-fullscreen", isFullScreen);
 	// Body-level popout portals sit outside #root; they read the platform here.
 	useDocumentFlag("data-shell-windows", isWindows);
 	useDocumentFlag("data-shell-linux", isLinux);

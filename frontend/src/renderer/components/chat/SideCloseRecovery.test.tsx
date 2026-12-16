@@ -376,3 +376,27 @@ it("clears only the preflight warning when fresh hydration restores a usable sid
  getState.mockResolvedValue(summary([], 1, "ready", "replacement-daemon")); await act(async () => vi.advanceTimersByTimeAsync(2001));
  expect(hook.result.current.error).toBe("Operation failed");
 });
+
+it("stops polling the side list while the window is hidden and refreshes once it is shown again", async () => {
+ let hidden = false;
+ Object.defineProperty(document, "hidden", { configurable: true, get: () => hidden });
+ vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+ try {
+  renderHook(() => useIndependentSideChats("session", [], [], async () => [], false));
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  const polls = () => getState.mock.calls.length;
+  await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+  const visible = polls();
+  expect(visible).toBeGreaterThan(1);
+
+  hidden = true;
+  await act(async () => { await vi.advanceTimersByTimeAsync(6000); });
+  expect(polls()).toBe(visible);
+
+  hidden = false;
+  await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+  expect(polls()).toBeGreaterThan(visible);
+ } finally {
+  delete (document as { hidden?: boolean }).hidden;
+ }
+});

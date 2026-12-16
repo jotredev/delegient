@@ -24,19 +24,37 @@ export type SessionArchiveChoice = { deleteArtifacts: boolean };
 // artifacts" box. Checking it turns Confirm destructive, since the delete
 // cannot be undone and a restored session comes back without the files. It
 // says how many are published: their links stop working with the files.
-export function SessionArchiveDialog({
-	onConfirm,
-	onOpenChange,
-	open,
-	session,
-	trigger,
-}: {
+export function SessionArchiveDialog(props: {
 	onConfirm: (choice: SessionArchiveChoice) => void;
 	onOpenChange: (open: boolean) => void;
 	open: boolean;
 	session?: WorkspaceSession;
 	/** Omitted when a shortcut, not a visible control, opens the confirm. */
 	trigger?: ReactElement;
+}) {
+	// The modal and its artifact lookups mount on the first open, not with every
+	// session row. `trigger` stays at a fixed place in the tree so its DOM node is
+	// never remounted, which would break the focus restore on close.
+	const [mounted, setMounted] = useState(props.open);
+	if (props.open && !mounted) setMounted(true);
+	return (
+		<>
+			{props.trigger}
+			{mounted ? <SessionArchiveDialogModal {...props} /> : null}
+		</>
+	);
+}
+
+function SessionArchiveDialogModal({
+	onConfirm,
+	onOpenChange,
+	open,
+	session,
+}: {
+	onConfirm: (choice: SessionArchiveChoice) => void;
+	onOpenChange: (open: boolean) => void;
+	open: boolean;
+	session?: WorkspaceSession;
 }) {
 	const { t } = useTranslation();
 	const checkboxId = useId();
@@ -57,41 +75,38 @@ export function SessionArchiveDialog({
 	const published = sessionPublishedCheck(session);
 	const deleting = artifactCount > 0 && deleteArtifacts;
 	return (
-		<>
-			{trigger}
-			<ConfirmDialog
-				cancelLabel={t("common.no")}
-				confirmAriaLabel={t("archive.confirmAria")}
-				confirmLabel={t("confirm.confirm")}
-				description={body}
-				destructive={deleting}
-				onConfirm={() => onConfirm({ deleteArtifacts: deleting })}
-				onOpenChange={onOpenChange}
-				open={open}
-				title={t("archive.dialog")}
-			>
-				{artifactCount > 0 ? (
-					<div className="flex items-start gap-2">
-						<Checkbox
-							id={checkboxId}
-							className="mt-0.5"
-							checked={deleteArtifacts}
-							onCheckedChange={(next) => setDeleteArtifacts(next === true)}
-						/>
-						<div className="min-w-0 text-control leading-5">
-							<label htmlFor={checkboxId} className="text-foreground">
-								{t("archive.deleteArtifacts", { count: artifactCount })}
-							</label>
-							<p className="text-settings-muted">
-								{t("archive.deleteArtifactsHint", { count: artifactCount })}
-								{otherFiles ? ` ${t("archive.deleteArtifactsFiles")}` : null}
-								{session?.hostId ? <HostPublishedNote session={session} /> : published.lookup.length > 0 ? <LookedUpPublishedNote check={published} /> : <PublishedNote count={published.known} />}
-							</p>
-						</div>
+		<ConfirmDialog
+			cancelLabel={t("common.no")}
+			confirmAriaLabel={t("archive.confirmAria")}
+			confirmLabel={t("confirm.confirm")}
+			description={body}
+			destructive={deleting}
+			onConfirm={() => onConfirm({ deleteArtifacts: deleting })}
+			onOpenChange={onOpenChange}
+			open={open}
+			title={t("archive.dialog")}
+		>
+			{artifactCount > 0 ? (
+				<div className="flex items-start gap-2">
+					<Checkbox
+						id={checkboxId}
+						className="mt-0.5"
+						checked={deleteArtifacts}
+						onCheckedChange={(next) => setDeleteArtifacts(next === true)}
+					/>
+					<div className="min-w-0 text-control leading-5">
+						<label htmlFor={checkboxId} className="text-foreground">
+							{t("archive.deleteArtifacts", { count: artifactCount })}
+						</label>
+						<p className="text-settings-muted">
+							{t("archive.deleteArtifactsHint", { count: artifactCount })}
+							{otherFiles ? ` ${t("archive.deleteArtifactsFiles")}` : null}
+							{session?.hostId ? <HostPublishedNote session={session} /> : published.lookup.length > 0 ? <LookedUpPublishedNote check={published} /> : <PublishedNote count={published.known} />}
+						</p>
 					</div>
-				) : null}
-			</ConfirmDialog>
-		</>
+				</div>
+			) : null}
+		</ConfirmDialog>
 	);
 }
 

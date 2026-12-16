@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FocusEvent, type PointerEvent } from "react";
 
-// The first preview eases in as soon as the pointer enters its row. Sweeping
-// across rows swaps previews at once. For COOL_DOWN_MS after the last one
-// closes, scrolling the list under a still pointer keeps previewing.
+// A brief pointer-intent delay before the preview mounts, so sweeping the
+// pointer across rows paints CSS :hover on the first frame instead of mounting
+// and unmounting a hover card for every row crossed.
+const OPEN_DELAY_MS = 140;
+const WARM_OPEN_DELAY_MS = 50;
+// For COOL_DOWN_MS after the last preview closes, re-entering a row uses the
+// shorter warm delay and scrolling the list under a still pointer keeps
+// previewing.
 const COOL_DOWN_MS = 300;
 // Time to cross the gap from the row to its card (or back) without closing it.
 const LEAVE_GRACE_MS = 60;
@@ -124,7 +129,7 @@ function claimFromRadix(event: PointerEvent) {
 // Rows resolve under a still pointer while the list scrolls: the browser only
 // sends pointerenter once the mouse moves, so the scroll handler looks up the
 // row under the last pointer position itself.
-type RowController = { request: () => void; leave: () => void };
+type RowController = { request: (immediate?: boolean) => void; leave: () => void };
 const rowControllers = new WeakMap<Element, RowController>();
 let hoveredRow: Element | undefined;
 let lastPointer: { x: number; y: number } | undefined;
@@ -179,8 +184,8 @@ function isFromRow(event: FocusEvent | PointerEvent) {
 
 /**
  * Open state for one row's hover preview. The row owns its pointer and focus
- * events through `triggerProps`; the preview opens as soon as the pointer
- * enters the row.
+ * events through `triggerProps`; the preview opens once the pointer has rested
+ * on the row for OPEN_DELAY_MS (WARM_OPEN_DELAY_MS while previews are warm).
  *
  * The card itself is hoverable (its PR links are clickable), so a showing
  * preview survives a short LEAVE_GRACE_MS off the row and stays open while the
@@ -198,10 +203,12 @@ export function useSessionPreviewHover(suppressed: boolean) {
 		animation: "enter",
 	});
 	const openRef = useRef(false);
+	const openTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const leaveTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 	const cardRef = useRef<HTMLElement | null>(null);
 
 	const hide = useCallback(() => {
+		clearTimeout(openTimerRef.current);
 		clearTimeout(leaveTimerRef.current);
 		if (aim?.owner === hide) endAim();
 		if (activeHide === hide) activeHide = undefined;
@@ -213,6 +220,7 @@ export function useSessionPreviewHover(suppressed: boolean) {
 
 	const show = useCallback(
 		(animation: SessionPreviewAnimation) => {
+			clearTimeout(openTimerRef.current);
 			if (activeHide && activeHide !== hide) activeHide();
 			activeHide = hide;
 			openRef.current = true;
@@ -222,16 +230,27 @@ export function useSessionPreviewHover(suppressed: boolean) {
 		[hide],
 	);
 
-	const request = useCallback(() => {
-		clearTimeout(leaveTimerRef.current);
-		if (aim?.owner === hide) endAim();
-		if (openRef.current) return;
-		show(warm ? "none" : "enter");
-	}, [hide, show]);
+	const request = useCallback(
+		(immediate = false) => {
+			clearTimeout(leaveTimerRef.current);
+			clearTimeout(openTimerRef.current);
+			if (aim?.owner === hide) endAim();
+			if (openRef.current) return;
+			if (immediate) {
+				show(warm ? "none" : "enter");
+				return;
+			}
+			const delay = warm || activeHide ? WARM_OPEN_DELAY_MS : OPEN_DELAY_MS;
+			openTimerRef.current = setTimeout(() => show(warm ? "none" : "enter"), delay);
+		},
+		[hide, show],
+	);
 
-	// Off the row or off the card: a showing preview closes after the grace
-	// unless the pointer reaches the other half (row or card) first.
+	// Off the row or off the card: cancel a pending open; a showing preview
+	// closes after the grace unless the pointer reaches the other half (row or
+	// card) first.
 	const leave = useCallback(() => {
+		clearTimeout(openTimerRef.current);
 		if (!openRef.current) return;
 		clearTimeout(leaveTimerRef.current);
 		leaveTimerRef.current = setTimeout(hide, LEAVE_GRACE_MS);
@@ -255,8 +274,8 @@ export function useSessionPreviewHover(suppressed: boolean) {
 			const release = () => {
 				endAim();
 				const next = hoveredRow ? rowControllers.get(hoveredRow) : undefined;
-				// Another row under the pointer takes over at once, as in a sweep.
-				if (next && next.request !== request) next.request();
+				// Another row under the pointer takes over at once after the aim ends.
+				if (next && next.request !== request) next.request(true);
 				else leave();
 			};
 			aim = {
@@ -299,7 +318,7 @@ export function useSessionPreviewHover(suppressed: boolean) {
 			// nowhere is the archive confirm handing it back on close: with the pointer
 			// elsewhere, nothing would ever close the card.
 			onFocus: (event: FocusEvent) => {
-				if (isFromRow(event) && event.relatedTarget) request();
+				if (isFromRow(event) && event.relatedTarget) request(true);
 			},
 			onPointerEnter: (event: PointerEvent) => {
 				claimFromRadix(event);

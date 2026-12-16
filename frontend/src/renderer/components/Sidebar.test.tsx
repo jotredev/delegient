@@ -1732,11 +1732,11 @@ describe("Sidebar", () => {
 			"right-1",
 			"gap-0.5",
 			"opacity-0",
-			"scale-[0.8]",
 			"focus-visible-in-session-row:pointer-events-auto",
-			"focus-visible-in-session-row:scale-100",
 			"focus-visible-in-session-row:opacity-100",
 		);
+		// No per-row transform layer for a button that only snaps in.
+		expect(actionButtons).not.toHaveClass("scale-[0.8]", "focus-visible-in-session-row:scale-100");
 		// Hover shows them at once, with no transition.
 		expect(actionButtons?.className).not.toMatch(/\btransition/);
 		expect(actionButtons).toHaveAttribute("data-session-action-buttons", "");
@@ -3674,8 +3674,8 @@ describe("Sidebar", () => {
 		resetSessionPreviewWarmth();
 		expect(screen.queryByTestId("board-session-card")).not.toBeInTheDocument();
 		await user.hover(screen.getByLabelText("Open preview task"));
-		// The preview opens on hover, with no wait.
-		const card = screen.getByTestId("board-session-card");
+		// The preview opens after the brief hover-intent delay.
+		const card = await screen.findByTestId("board-session-card");
 		expect(card).toHaveTextContent("preview task");
 		expect(within(card).getByTestId("session-status")).toHaveTextContent("Blocked");
 		// Attention is in the status pill, and the card itself is passive.
@@ -3705,7 +3705,7 @@ describe("Sidebar", () => {
 		// A row carries no badge for the type; the label stays out of its text.
 		expect(row).not.toHaveTextContent("Bug");
 		await user.hover(row);
-		expect(within(screen.getByTestId("board-session-card")).getByTestId("session-task-type")).toHaveTextContent("Bug");
+		expect(within(await screen.findByTestId("board-session-card")).getByTestId("session-task-type")).toHaveTextContent("Bug");
 	});
 
 	it("replaces the preview straight away when the pointer moves to another row", async () => {
@@ -3810,7 +3810,7 @@ describe("Sidebar", () => {
 
 		await new Promise((resolve) => setTimeout(resolve, 400));
 		await user.hover(row);
-		const card = screen.getByTestId("board-session-card");
+		const card = await screen.findByTestId("board-session-card");
 		expect(card.closest('[data-slot="hover-card-content"]')).toHaveClass("animate-in");
 	});
 
