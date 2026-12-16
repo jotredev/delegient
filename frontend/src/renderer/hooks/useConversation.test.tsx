@@ -2253,7 +2253,7 @@ describe("opening a local chat it has cached", () => {
 		},
 		error: undefined,
 	});
-	const mount = (queryClient: QueryClient) => renderHook(() => useConversation("ao-1"), {
+	const mount = (queryClient: QueryClient, sessionId = "ao-1") => renderHook(() => useConversation(sessionId), {
 		wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
 	});
 
@@ -2363,7 +2363,7 @@ describe("opening a local chat it has cached", () => {
 		const message = (id: string, turnId: string, sequence: number, role: "user" | "assistant", text: string) =>
 			({ id, turnId, sequence, revision: 1, role, origin: role === "user" ? "human" : "provider", text, createdAt: "" });
 		const live = {
-			conversationId: "conv-1", sessionId: "ao-1", harness: "codex", mode: "chat", controller: "ready", settings: {},
+			conversationId: "conv-1", sessionId: "s-1", harness: "codex", mode: "chat", controller: "ready", settings: {},
 			latestSequence: 4, oldestSequence: 1, hasMoreBefore: true,
 			turns: [turn("t1", "completed", 1), turn("t2", "completed", 2)],
 			messages: [message("m1", "t1", 1, "user", "hi"), message("r1", "t1", 2, "assistant", "hello"), message("m2", "t2", 3, "user", "work"), message("r2", "t2", 4, "assistant", "done")],
@@ -2379,10 +2379,10 @@ describe("opening a local chat it has cached", () => {
 			.mockResolvedValueOnce({ data: tail, error: undefined })
 			.mockRejectedValue(new Error("re-paged the whole chat"));
 		postMock.mockResolvedValue({ data: { duplicate: false, state: "running", turnId: "t3" }, error: undefined });
-		const view = mount(queryClient);
+		const view = mount(queryClient, "s-1");
 		await waitFor(() => expect(view.result.current.snapshot?.latestSequence).toBe(4));
 		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-		const commands = renderHook(() => useConversationCommands("ao-1"), {
+		const commands = renderHook(() => useConversationCommands("s-1"), {
 			wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
 		});
 
@@ -2393,7 +2393,7 @@ describe("opening a local chat it has cached", () => {
 		expect(getMock.mock.calls[1][1]).toMatchObject({ params: { query: { afterSequence: 2, limit: 30 } } });
 		// The live page keeps its oldest rows: nothing above the view is dropped and remounted.
 		expect(view.result.current.snapshot).toMatchObject({ oldestSequence: 1, hasMoreBefore: true });
-		expect(invalidate).not.toHaveBeenCalledWith({ queryKey: conversationQueryKey("ao-1") });
+		expect(invalidate).not.toHaveBeenCalledWith({ queryKey: conversationQueryKey("s-1") });
 		commands.unmount();
 		view.unmount();
 	});
@@ -2406,7 +2406,7 @@ describe("opening a local chat it has cached", () => {
 		const message = (id: string, turnId: string, sequence: number, role: "user" | "assistant", text: string) =>
 			({ id, turnId, sequence, revision: 1, role, origin: role === "user" ? "human" : "provider", text, createdAt: "" });
 		const live = {
-			conversationId: "conv-1", sessionId: "ao-1", harness: "codex", mode: "chat", controller: "ready", settings: {},
+			conversationId: "conv-1", sessionId: "s-1", harness: "codex", mode: "chat", controller: "ready", settings: {},
 			latestSequence: 6, oldestSequence: 3, hasMoreBefore: true,
 			turns: [turn("t1", "completed", 1), turn("t2", "completed", 2)],
 			messages: [message("m1", "t1", 3, "user", "hi"), message("r1", "t1", 4, "assistant", "hello"), message("m2", "t2", 5, "user", "work"), message("r2", "t2", 6, "assistant", "done")],
@@ -2423,10 +2423,10 @@ describe("opening a local chat it has cached", () => {
 			return Promise.resolve({ data: live, error: undefined });
 		});
 		postMock.mockResolvedValue({ data: { duplicate: false, state: "running", turnId: "t3" }, error: undefined });
-		const view = mount(queryClient);
+		const view = mount(queryClient, "s-1");
 		await waitFor(() => expect(view.result.current.snapshot?.latestSequence).toBe(6));
 		const invalidate = vi.spyOn(queryClient, "invalidateQueries");
-		const commands = renderHook(() => useConversationCommands("ao-1"), {
+		const commands = renderHook(() => useConversationCommands("s-1"), {
 			wrapper: ({ children }: { children: ReactNode }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>,
 		});
 
@@ -2440,7 +2440,7 @@ describe("opening a local chat it has cached", () => {
 			await sent;
 		});
 
-		await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: conversationQueryKey("ao-1") }));
+		await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: conversationQueryKey("s-1") }));
 		olderRead.resolve({ data: olderPage, error: undefined });
 		commands.unmount();
 		view.unmount();
