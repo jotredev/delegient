@@ -1,4 +1,4 @@
-import type { QueryClient, QueryKey } from "@tanstack/react-query";
+import { hashKey, type QueryCacheNotifyEvent, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { aoBridge } from "./bridge";
 import { eventStreamBaseUrl, getApiBaseUrl, hasTrustedApiBaseUrl, subscribeApiBaseUrl } from "./api-client";
 import { setEventsConnectionState } from "./events-connection";
@@ -6,6 +6,7 @@ import { computeSseRetryDelayMs } from "./sse-backoff";
 import { workspaceQueryKey } from "../hooks/useWorkspaceQuery";
 import { keptArtifactsQueryKey } from "../hooks/useKeptArtifacts";
 import { sessionScmSummaryQueryKey } from "../hooks/useSessionScmSummary";
+import type { WorkspaceSummary } from "../types/workspace";
 import { conversationQueryKey, conversationQueryRoot, conversationSettled, forgetRemoteConversationRereads, refreshLocalConversationTail, refreshRemoteConversationOnce } from "../hooks/useConversation";
 import {
 	reviewerConversationQueryKey,
@@ -61,6 +62,20 @@ const CDC_EVENT_TYPES = [
 	"review_run_updated",
 ] as const;
 
+const workspaceQueryHash = hashKey(workspaceQueryKey);
+
+/** The projects and sessions a workspace list names, to notice one leaving. */
+function listedWorkspaceIds(data: unknown): { projects: Set<string>; sessions: Set<string> } | undefined {
+	if (!Array.isArray(data)) return undefined;
+	const projects = new Set<string>();
+	const sessions = new Set<string>();
+	for (const project of data as WorkspaceSummary[]) {
+		projects.add(project.id);
+		for (const session of project.sessions ?? []) sessions.add(session.id);
+	}
+	return { projects, sessions };
+}
+
 /**
  * Wires live server state into the TanStack Query cache. Three sources feed it:
  *   - daemon lifecycle over Electron IPC (coming up/down changes session availability)
@@ -85,6 +100,13 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 			// the plan and time queries covers a whole burst.
 			let workflowPlanInvalidationPending = false;
 			let workspaceInvalidationPending = false;
+			// Each board card has its own PR summary query, so an event refreshes only
+			// the summaries of the sessions it names.
+			const pendingPRSummarySessions = new Set<string>();
+			// An event that names no session, a malformed one, or a lifecycle refresh
+			// (whose gap may hide anything) refreshes every summary and what deleted
+			// sessions kept.
+			let allPRSummariesInvalidationPending = false;
 			let backgroundMembershipInvalidationPending = false;
 			let allConversationsInvalidationPending = false;
 			let allEditorHandoffsInvalidationPending = false;
@@ -346,13 +368,20 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				}
 				if (workspaceInvalidationPending) {
 					invalidate(workspaceQueryKey);
-					// A deleted session or removed project changes what is kept.
-					invalidate(keptArtifactsQueryKey);
-					invalidate(sessionScmSummaryQueryKey());
 					invalidate(sessionUsageQueryRoot);
 					workspaceInvalidationPending = false;
 					lastWorkspaceRefreshAt = Date.now();
 					idOnlyWorkspaceRefreshPending = false;
+					if (allPRSummariesInvalidationPending) {
+						invalidate(sessionScmSummaryQueryKey());
+						invalidate(keptArtifactsQueryKey);
+						allPRSummariesInvalidationPending = false;
+					} else {
+						for (const sessionId of pendingPRSummarySessions) {
+							invalidate(sessionScmSummaryQueryKey(sessionId));
+						}
+					}
+					pendingPRSummarySessions.clear();
 				}
 				if (allEventScopedCachesInvalidationPending) {
 					invalidate(["session-reviews"]);
@@ -442,6 +471,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				let modelCatalogOnly = false;
 				let workflowPlanOnly = false;
 				let idOnlySessionUpdate = false;
+				// The sessions whose PR summaries this event can change; none means all.
+				const prSummarySessions: string[] = [];
 				if (event === undefined || event.type === "session_created" || event.type === "session_deleted") backgroundMembershipInvalidationPending = true;
 				if (event === undefined) {
 					// A lifecycle refresh -- reconnect, daemon status change, base-URL change --
@@ -479,8 +510,15 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 										agentId?: unknown;
 										projectId?: unknown;
 										planId?: unknown;
+										fromSession?: unknown;
+										toSession?: unknown;
 								  })
 								: undefined;
+						if (typeof decoded.sessionId === "string" && decoded.sessionId) prSummarySessions.push(decoded.sessionId);
+						// A PR moved between sessions changes both of their summaries.
+						for (const sessionId of [payload?.fromSession, payload?.toSession]) {
+							if (typeof sessionId === "string" && sessionId) prSummarySessions.push(sessionId);
+						}
 						// A shell's program title changed; only the shell list shows it.
 						if (typeof payload?.shellTerminalHandleId === "string") {
 							void queryClient.invalidateQueries({ queryKey: shellTerminalsQueryKey });
@@ -569,10 +607,34 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						// cannot target a conversation cache precisely.
 					}
 				}
-				if (idOnlySessionUpdate) queueIdOnlyWorkspaceRefresh();
-				else if (!conversationOnly && !modelCatalogOnly && !workflowPlanOnly) workspaceInvalidationPending = true;
+				if (!conversationOnly && !modelCatalogOnly && !workflowPlanOnly) {
+					// An id-only update (usage bookkeeping, or an older daemon's PR report)
+					// waits for the workspace schedule; its named summary rides along.
+					if (idOnlySessionUpdate) queueIdOnlyWorkspaceRefresh();
+					else workspaceInvalidationPending = true;
+					if (prSummarySessions.length === 0) allPRSummariesInvalidationPending = true;
+					for (const sessionId of prSummarySessions) pendingPRSummarySessions.add(sessionId);
+				}
 				scheduleFlush();
 			};
+
+			// Kept artifacts change when a session or project leaves the list, or a
+			// removed project is added back, and none of these has a CDC event of its
+			// own, so watch the list itself, whatever refetched it. A project that
+			// leaves takes its sessions' PR summaries too.
+			let listed = listedWorkspaceIds(queryClient.getQueryData(workspaceQueryKey));
+			const removeWorkspaceWatch = queryClient.getQueryCache().subscribe((cacheEvent: QueryCacheNotifyEvent) => {
+				if (disposed || cacheEvent.type !== "updated" || cacheEvent.action.type !== "success") return;
+				if (cacheEvent.query.queryHash !== workspaceQueryHash) return;
+				const previous = listed;
+				listed = listedWorkspaceIds(cacheEvent.query.state.data);
+				if (!previous || !listed) return;
+				const next = listed;
+				const projectLeft = [...previous.projects].some((id) => !next.projects.has(id));
+				const projectArrived = [...next.projects].some((id) => !previous.projects.has(id));
+				if (projectLeft) invalidate(sessionScmSummaryQueryKey());
+				if (projectLeft || projectArrived || [...previous.sessions].some((id) => !next.sessions.has(id))) invalidate(keptArtifactsQueryKey);
+			});
 
 			// Consecutive scheduled rebuilds since the stream last opened. Paces
 			// the retry so a daemon that keeps refusing the stream is not
@@ -727,6 +789,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				pendingReviewSessions.clear();
 				pendingInterfaceTransitionSessions.clear();
 				pendingModelCatalogScopes.clear();
+				pendingPRSummarySessions.clear();
+				removeWorkspaceWatch();
 				workflowPlanInvalidationPending = false;
 				refreshes.clear();
 				if (retryTimer) clearTimeout(retryTimer);
