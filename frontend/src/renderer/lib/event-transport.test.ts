@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { InfiniteQueryObserver, QueryClient, QueryObserver } from "@tanstack/react-query";
+import { InfiniteQueryObserver, notifyManager, QueryClient, QueryObserver } from "@tanstack/react-query";
 import { computeSseRetryDelayMs } from "./sse-backoff";
 
 const {
@@ -53,6 +53,7 @@ import { createEventTransport, EVENT_STREAM_STALL_MS } from "./event-transport";
 import { interfaceTransitionRefetchInterval } from "../hooks/useSessionInterfaceTransition";
 import { getEventsConnectionState, setEventsConnectionState } from "./events-connection";
 import { conversationQueryKey, conversationQueryOptions } from "../hooks/useConversation";
+import { shellTerminalsQueryKey } from "../hooks/useShellTerminals";
 
 class EventSourceStub {
 	static instances: EventSourceStub[] = [];
@@ -1720,5 +1721,119 @@ describe("board PR summaries and kept artifacts", () => {
 			disconnect();
 			client.clear();
 		}
+	});
+
+	it("coalesces a burst of shell title events into one trailing invalidation", async () => {
+		vi.useFakeTimers();
+		try {
+			const client = fakeQueryClient();
+			const disconnect = createEventTransport(client).connect();
+			const cdc = cdcSources()[0];
+			await vi.advanceTimersByTimeAsync(1_000);
+			vi.mocked(client.invalidateQueries).mockClear();
+			const title = JSON.stringify({ type: "session_updated", sessionId: "s1", payload: { shellTerminalHandleId: "h1" } });
+			for (let i = 0; i < 10; i += 1) cdc.emit("session_updated", title);
+			const shellRefreshes = () =>
+				vi.mocked(client.invalidateQueries).mock.calls.filter(([filters]) => (filters as { queryKey: unknown[] }).queryKey[0] === shellTerminalsQueryKey[0]);
+			// The first event flushes on the leading edge; the other nine wait for one trailing flush.
+			expect(shellRefreshes()).toHaveLength(1);
+			await vi.advanceTimersByTimeAsync(200);
+			expect(shellRefreshes()).toHaveLength(2);
+			expect(client.invalidateQueries).not.toHaveBeenCalledWith({ queryKey: ["workspaces"] }, { cancelRefetch: false });
+			disconnect();
+		} finally { vi.useRealTimers(); }
+	});
+
+	it("coalesces a burst of remote CDC events on the leading and trailing window", async () => {
+		vi.useFakeTimers();
+		try {
+			connectedHostsMock.mockReturnValue(["box-a"]);
+			baseUrlForHostMock.mockReturnValue("http://127.0.0.1:4000/box-a");
+			const client = fakeQueryClient();
+			const disconnect = createEventTransport(client).connect();
+			const remote = EventSourceStub.instances.find((source) => source.url.includes("/box-a/"))!;
+			remote.emit("cursor", "0");
+			await vi.advanceTimersByTimeAsync(1_000);
+			vi.mocked(client.invalidateQueries).mockClear();
+			const listRefreshes = () =>
+				vi.mocked(client.invalidateQueries).mock.calls.filter(([filters]) => JSON.stringify(filters) === JSON.stringify({ queryKey: ["remote-workspaces", "box-a"] }));
+			for (let i = 0; i < 10; i += 1) remote.emit("pr_updated", JSON.stringify({ sessionId: "same", payload: { id: "pr-1" } }));
+			expect(listRefreshes()).toHaveLength(1);
+			await vi.advanceTimersByTimeAsync(200);
+			expect(listRefreshes()).toHaveLength(2);
+			await vi.advanceTimersByTimeAsync(5_000);
+			expect(listRefreshes()).toHaveLength(2);
+			disconnect();
+		} finally { vi.useRealTimers(); }
+	});
+
+	it("runs a local flush and a remote refresh inside one notify batch", async () => {
+		vi.useFakeTimers();
+		let depth = 0;
+		const original = notifyManager.batch.bind(notifyManager);
+		const batch = vi.spyOn(notifyManager, "batch").mockImplementation((callback) => {
+			depth += 1;
+			try { return original(callback); } finally { depth -= 1; }
+		});
+		try {
+			connectedHostsMock.mockReturnValue(["box-a"]);
+			baseUrlForHostMock.mockReturnValue("http://127.0.0.1:4000/box-a");
+			const client = fakeQueryClient();
+			const outside: unknown[] = [];
+			vi.mocked(client.invalidateQueries).mockImplementation(((filters: unknown) => {
+				if (depth === 0) outside.push(filters);
+				return Promise.resolve();
+			}) as never);
+			const disconnect = createEventTransport(client).connect();
+			const remote = EventSourceStub.instances.find((source) => source.url.includes("/box-a/"))!;
+			remote.emit("cursor", "0");
+			cdcSources()[0].emit("pr_updated", JSON.stringify({ sessionId: "s1", payload: { id: "pr-1" } }));
+			// Only the synchronous work is judged: a catch-up after a settled fetch re-enters later.
+			expect(outside).toEqual([]);
+			await vi.advanceTimersByTimeAsync(1_000);
+			outside.length = 0;
+			remote.emit("pr_updated", JSON.stringify({ sessionId: "s1", payload: { id: "pr-1" } }));
+			expect(batch).toHaveBeenCalled();
+			expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["workspaces"] }, { cancelRefetch: false });
+			expect(client.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["remote-workspaces", "box-a"] }, { cancelRefetch: false });
+			expect(outside).toEqual([]);
+			disconnect();
+		} finally {
+			batch.mockRestore();
+			vi.useRealTimers();
+		}
+	});
+
+	it("leaves no pending remote timer when a host disconnects or the transport is torn down", async () => {
+		vi.useFakeTimers();
+		try {
+			connectedHostsMock.mockReturnValue(["box-a", "box-b"]);
+			baseUrlForHostMock.mockImplementation((hostId: string) => `http://127.0.0.1:4000/${hostId}`);
+			const client = fakeQueryClient();
+			const disconnect = createEventTransport(client).connect();
+			const remoteA = EventSourceStub.instances.find((source) => source.url.includes("/box-a/"))!;
+			const remoteB = EventSourceStub.instances.find((source) => source.url.includes("/box-b/"))!;
+			remoteA.emit("cursor", "0");
+			remoteB.emit("cursor", "0");
+			await vi.advanceTimersByTimeAsync(1_000);
+			const pr = JSON.stringify({ sessionId: "same", payload: { id: "pr-1" } });
+			for (const remote of [remoteA, remoteB]) {
+				remote.emit("pr_updated", pr);
+				remote.emit("pr_updated", pr); // arms the trailing timer
+			}
+			const refreshesOf = (hostId: string) =>
+				vi.mocked(client.invalidateQueries).mock.calls.filter(([filters]) => JSON.stringify(filters) === JSON.stringify({ queryKey: ["remote-workspaces", hostId] })).length;
+			const before = refreshesOf("box-a");
+			// box-a leaves; its trailing refresh must not fire.
+			connectedHostsMock.mockReturnValue(["box-b"]);
+			(subscribeConnectedHostsMock.mock.calls[0][0] as () => void)();
+			await vi.advanceTimersByTimeAsync(200);
+			expect(refreshesOf("box-a")).toBe(before);
+			disconnect();
+			const afterTeardown = vi.mocked(client.invalidateQueries).mock.calls.length;
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(vi.mocked(client.invalidateQueries).mock.calls.length).toBe(afterTeardown);
+			expect(vi.getTimerCount()).toBe(0);
+		} finally { vi.useRealTimers(); }
 	});
 });

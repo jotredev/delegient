@@ -1,4 +1,4 @@
-import { hashKey, type QueryCacheNotifyEvent, type QueryClient, type QueryKey } from "@tanstack/react-query";
+import { hashKey, notifyManager, type QueryCacheNotifyEvent, type QueryClient, type QueryKey } from "@tanstack/react-query";
 import { aoBridge } from "./bridge";
 import { eventStreamBaseUrl, getApiBaseUrl, hasTrustedApiBaseUrl, subscribeApiBaseUrl } from "./api-client";
 import { setEventsConnectionState } from "./events-connection";
@@ -108,6 +108,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 			// sessions kept.
 			let allPRSummariesInvalidationPending = false;
 			let backgroundMembershipInvalidationPending = false;
+			// A shell's program title changed; a burst shares one shell-list refetch.
+			let shellTerminalsInvalidationPending = false;
 			let allConversationsInvalidationPending = false;
 			let allEditorHandoffsInvalidationPending = false;
 			// Reviews, interface transitions and model catalogs are otherwise only
@@ -149,10 +151,14 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				close?: () => void;
 				pollTimer?: ReturnType<typeof setInterval>;
 				lastRefreshAt: number;
+				// When a CDC burst last refreshed this host, apart from lastRefreshAt
+				// (which also counts polls and id-only refreshes).
+				lastEventFlushAt: number;
 				idOnlyTimer?: ReturnType<typeof setTimeout>;
 				// Stream failures since it last delivered a frame, and the pending reopen.
 				failures: number;
 				reopenTimer?: ReturnType<typeof setTimeout>;
+				flushTimer?: ReturnType<typeof setTimeout>;
 			};
 			const remoteSources = new Map<string, RemoteConnection>();
 			// Only a chat someone is looking at is read over the tunnel. A closed one
@@ -232,21 +238,49 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 			};
 			const refreshRemote = (hostId: string, reconnect = false) => {
 				const connection = remoteSources.get(hostId);
-				if (connection) connection.lastRefreshAt = Date.now();
-				invalidate(["remote-workspaces", hostId]);
-				invalidate(["project", hostId]);
-				invalidate(["project-config", hostId]);
-				// A reconnect may follow a host restart, which settles stranded rows.
-				if (reconnect) forgetRemoteConversationRereads(queryClient, hostId);
-				if (reconnect) invalidate(["remote-conversation", hostId]);
-				if (reconnect) invalidate(["reviewer-conversation", hostId]);
-				invalidate(["session-scm-summary", hostId]);
-				invalidate(["session-reviews", hostId]);
-				invalidate(["session-usage", hostId]);
-				invalidate(["session-usage", "detail", hostId]);
-				invalidate(["session-interface-transition", hostId]);
-				invalidate(["agent-readiness", hostId]);
-				invalidate(["agent-models", hostId]);
+				if (connection) {
+					connection.lastRefreshAt = Date.now();
+					// This refresh covers any burst still waiting on its trailing flush.
+					if (connection.flushTimer !== undefined) {
+						clearTimeout(connection.flushTimer);
+						connection.flushTimer = undefined;
+					}
+				}
+				notifyManager.batch(() => {
+					invalidate(["remote-workspaces", hostId]);
+					invalidate(["project", hostId]);
+					invalidate(["project-config", hostId]);
+					// A reconnect may follow a host restart, which settles stranded rows.
+					if (reconnect) forgetRemoteConversationRereads(queryClient, hostId);
+					if (reconnect) invalidate(["remote-conversation", hostId]);
+					if (reconnect) invalidate(["reviewer-conversation", hostId]);
+					invalidate(["session-scm-summary", hostId]);
+					invalidate(["session-reviews", hostId]);
+					invalidate(["session-usage", hostId]);
+					invalidate(["session-usage", "detail", hostId]);
+					invalidate(["session-interface-transition", hostId]);
+					invalidate(["agent-readiness", hostId]);
+					invalidate(["agent-models", hostId]);
+				});
+			};
+			// Coalesce bursts of remote CDC events with the same leading/trailing
+			// window used for local daemon invalidations. A backward clock step
+			// flushes at once rather than waiting out a negative remainder.
+			const scheduleRemoteRefresh = (hostId: string, connection: RemoteConnection) => {
+				if (connection.flushTimer !== undefined) return;
+				const sinceLast = Date.now() - connection.lastEventFlushAt;
+				if (sinceLast < 0 || sinceLast >= INVALIDATE_WINDOW_MS) {
+					connection.lastEventFlushAt = Date.now();
+					refreshRemote(hostId);
+					return;
+				}
+				connection.flushTimer = setTimeout(() => {
+					connection.flushTimer = undefined;
+					if (!disposed && remoteSources.get(hostId) === connection) {
+						connection.lastEventFlushAt = Date.now();
+						refreshRemote(hostId);
+					}
+				}, INVALIDATE_WINDOW_MS - sinceLast);
 			};
 			// While the stream is down, poll what the stream would have refreshed.
 			const pollRemote = (hostId: string) => {
@@ -272,7 +306,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 				const base = baseUrlForHost(hostId);
 				if (!base) return;
 				if (remoteSources.get(hostId)?.base === base) return;
-				const connection: RemoteConnection = { base, lastRefreshAt: Number.NEGATIVE_INFINITY, failures: 0 };
+				const connection: RemoteConnection = { base, lastRefreshAt: Number.NEGATIVE_INFINITY, lastEventFlushAt: Number.NEGATIVE_INFINITY, failures: 0 };
 				remoteSources.set(hostId, connection);
 				refreshRemote(hostId, true);
 				connection.pollTimer = setInterval(() => pollRemote(hostId), 2_000);
@@ -315,7 +349,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						}
 						if (conversationOnly) return;
 						if (idOnlySessionUpdate) refreshRemoteForIdOnlyUpdate(hostId, connection);
-						else refreshRemote(hostId);
+						else scheduleRemoteRefresh(hostId, connection);
 					},
 					() => {
 						if (remoteSources.get(hostId) !== connection) return;
@@ -349,6 +383,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					connection.close?.();
 					if (connection.pollTimer !== undefined) clearInterval(connection.pollTimer);
 					if (connection.idOnlyTimer !== undefined) clearTimeout(connection.idOnlyTimer);
+					if (connection.flushTimer !== undefined) clearTimeout(connection.flushTimer);
+					if (connection.reopenTimer !== undefined) clearTimeout(connection.reopenTimer);
 					remoteSources.delete(hostId);
 				}
 				for (const hostId of active) connectRemote(hostId);
@@ -357,75 +393,81 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 			// it immediately without waiting out a full window.
 			let lastFlushAt = Number.NEGATIVE_INFINITY;
 			const flushPending = () => {
-				if (allConversationsInvalidationPending) {
-					invalidate(conversationQueryRoot);
-					invalidate(reviewerConversationQueryRoot);
-					allConversationsInvalidationPending = false;
-				}
-				if (backgroundMembershipInvalidationPending) {
-					invalidate(backgroundTasksQueryRoot);
-					backgroundMembershipInvalidationPending = false;
-				}
-				if (workspaceInvalidationPending) {
-					invalidate(workspaceQueryKey);
-					invalidate(sessionUsageQueryRoot);
-					workspaceInvalidationPending = false;
-					lastWorkspaceRefreshAt = Date.now();
-					idOnlyWorkspaceRefreshPending = false;
-					if (allPRSummariesInvalidationPending) {
-						invalidate(sessionScmSummaryQueryKey());
-						invalidate(keptArtifactsQueryKey);
-						allPRSummariesInvalidationPending = false;
-					} else {
-						for (const sessionId of pendingPRSummarySessions) {
-							invalidate(sessionScmSummaryQueryKey(sessionId));
+				notifyManager.batch(() => {
+					if (allConversationsInvalidationPending) {
+						invalidate(conversationQueryRoot);
+						invalidate(reviewerConversationQueryRoot);
+						allConversationsInvalidationPending = false;
+					}
+					if (shellTerminalsInvalidationPending) {
+						invalidate(shellTerminalsQueryKey);
+						shellTerminalsInvalidationPending = false;
+					}
+					if (backgroundMembershipInvalidationPending) {
+						invalidate(backgroundTasksQueryRoot);
+						backgroundMembershipInvalidationPending = false;
+					}
+					if (workspaceInvalidationPending) {
+						invalidate(workspaceQueryKey);
+						invalidate(sessionUsageQueryRoot);
+						workspaceInvalidationPending = false;
+						lastWorkspaceRefreshAt = Date.now();
+						idOnlyWorkspaceRefreshPending = false;
+						if (allPRSummariesInvalidationPending) {
+							invalidate(sessionScmSummaryQueryKey());
+							invalidate(keptArtifactsQueryKey);
+							allPRSummariesInvalidationPending = false;
+						} else {
+							for (const sessionId of pendingPRSummarySessions) {
+								invalidate(sessionScmSummaryQueryKey(sessionId));
+							}
 						}
+						pendingPRSummarySessions.clear();
 					}
-					pendingPRSummarySessions.clear();
-				}
-				if (allEventScopedCachesInvalidationPending) {
-					invalidate(["session-reviews"]);
-					invalidate(["session-interface-transition"]);
-					invalidate(["agent-models"]);
-					allEventScopedCachesInvalidationPending = false;
-				}
-				if (allEditorHandoffsInvalidationPending) {
-					invalidate(editorHandoffQueryRoot);
-					allEditorHandoffsInvalidationPending = false;
-					pendingEditorHandoffSessions.clear();
-				} else {
-					for (const sessionId of pendingEditorHandoffSessions) {
-						invalidate(editorHandoffQueryKey(sessionId));
+					if (allEventScopedCachesInvalidationPending) {
+						invalidate(["session-reviews"]);
+						invalidate(["session-interface-transition"]);
+						invalidate(["agent-models"]);
+						allEventScopedCachesInvalidationPending = false;
 					}
-					pendingEditorHandoffSessions.clear();
-				}
-				for (const sessionId of pendingConversationSessions) {
-					refreshLocalChat(sessionId);
-				}
-				pendingConversationSessions.clear();
-				for (const sessionId of pendingReviewSessions) {
-					invalidate(sessionReviewsQueryKey(sessionId));
-				}
-				pendingReviewSessions.clear();
-				for (const reviewId of pendingReviewerConversations) {
-					invalidate(reviewerConversationQueryKey(reviewId));
-				}
-				pendingReviewerConversations.clear();
-				for (const sessionId of pendingInterfaceTransitionSessions) {
-					invalidate(["session-interface-transition", sessionId]);
-				}
-				pendingInterfaceTransitionSessions.clear();
-				for (const scope of pendingModelCatalogScopes.values()) {
-					// Catalogs are device-wide: pickers key them by agent, not by the
-					// project the event names, so refresh every view of this agent
-					// (pickers and Settings) together.
-					invalidate(["agent-models", scope.agentId]);
-				}
-				pendingModelCatalogScopes.clear();
-				if (workflowPlanInvalidationPending) {
-					invalidate(workflowPlanQueryRoot);
-					workflowPlanInvalidationPending = false;
-				}
+					if (allEditorHandoffsInvalidationPending) {
+						invalidate(editorHandoffQueryRoot);
+						allEditorHandoffsInvalidationPending = false;
+						pendingEditorHandoffSessions.clear();
+					} else {
+						for (const sessionId of pendingEditorHandoffSessions) {
+							invalidate(editorHandoffQueryKey(sessionId));
+						}
+						pendingEditorHandoffSessions.clear();
+					}
+					for (const sessionId of pendingConversationSessions) {
+						refreshLocalChat(sessionId);
+					}
+					pendingConversationSessions.clear();
+					for (const sessionId of pendingReviewSessions) {
+						invalidate(sessionReviewsQueryKey(sessionId));
+					}
+					pendingReviewSessions.clear();
+					for (const reviewId of pendingReviewerConversations) {
+						invalidate(reviewerConversationQueryKey(reviewId));
+					}
+					pendingReviewerConversations.clear();
+					for (const sessionId of pendingInterfaceTransitionSessions) {
+						invalidate(["session-interface-transition", sessionId]);
+					}
+					pendingInterfaceTransitionSessions.clear();
+					for (const scope of pendingModelCatalogScopes.values()) {
+						// Catalogs are device-wide: pickers key them by agent, not by the
+						// project the event names, so refresh every view of this agent
+						// (pickers and Settings) together.
+						invalidate(["agent-models", scope.agentId]);
+					}
+					pendingModelCatalogScopes.clear();
+					if (workflowPlanInvalidationPending) {
+						invalidate(workflowPlanQueryRoot);
+						workflowPlanInvalidationPending = false;
+					}
+				});
 			};
 			// A busy stream must not postpone visible updates until traffic
 			// stops, and the first event after a quiet period must not wait out
@@ -521,7 +563,7 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 						}
 						// A shell's program title changed; only the shell list shows it.
 						if (typeof payload?.shellTerminalHandleId === "string") {
-							void queryClient.invalidateQueries({ queryKey: shellTerminalsQueryKey });
+							shellTerminalsInvalidationPending = true;
 							conversationOnly = true;
 						}
 						// A review run can start or finish without this window asking for
@@ -803,6 +845,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 					connection.close?.();
 					if (connection.pollTimer !== undefined) clearInterval(connection.pollTimer);
 					if (connection.idOnlyTimer !== undefined) clearTimeout(connection.idOnlyTimer);
+					if (connection.flushTimer !== undefined) clearTimeout(connection.flushTimer);
+					if (connection.reopenTimer !== undefined) clearTimeout(connection.reopenTimer);
 				}
 				remoteSources.clear();
 				stopPersistingRemoteCache();
