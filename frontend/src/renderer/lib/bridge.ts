@@ -99,6 +99,17 @@ export const aoBridge: AoBridge =
 			onMaximized: () => () => undefined,
 			isFullScreen: async () => false,
 			onFullScreen: () => () => undefined,
+			isFocused: async () => document.hasFocus(),
+			onFocused: (listener: (focused: boolean) => void) => {
+				const onFocus = () => listener(true);
+				const onBlur = () => listener(false);
+				window.addEventListener("focus", onFocus);
+				window.addEventListener("blur", onBlur);
+				return () => {
+					window.removeEventListener("focus", onFocus);
+					window.removeEventListener("blur", onBlur);
+				};
+			},
 		},
 		theme: {
 			set: async () => undefined,

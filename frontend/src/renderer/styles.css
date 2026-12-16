@@ -8951,3 +8951,44 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
 		}
 	}
 }
+
+/* Pause all animations while the window is hidden, minimized or covered, and
+ * pause the continuous decorative infinite ones while it is not focused, so
+ * Chromium's compositor and the OS window server stop waking every frame. The
+ * attributes are set by installWindowActivity (lib/window-activity.ts). While
+ * the window is focused and visible none of this applies. One-shot entrances
+ * and transitions are left running when merely unfocused. */
+html[data-window-hidden="true"] *,
+html[data-window-hidden="true"] *::before,
+html[data-window-hidden="true"] *::after {
+	animation-play-state: paused !important;
+}
+
+html[data-window-inactive="true"] :is(
+	.multi-step-loader__dot,
+	.chat-working-shimmer,
+	.chat-working-sweep,
+	.chat-working-sweep > span,
+	.sidebar-working-shimmer,
+	.sidebar-working-shimmer > span,
+	.chat-lattice-dot[data-trail-step],
+	.link-favicon-shimmer,
+	.ao-install-progress__bar,
+	.chat-composer-startup-shimmer,
+	.ultra-text,
+	.animate-pulse,
+	.animate-spin,
+	.animate-bounce,
+	.animate-ping,
+	.animate-status-pulse,
+	.session-title[data-overflow],
+	.session-title[data-overflow] .session-title-track
+),
+html[data-window-inactive="true"] .animate-attention-card-pulse::before {
+	animation-play-state: paused !important;
+}
+
+/* Its first animation is the one-shot entrance; only the shimmer pauses. */
+html[data-window-inactive="true"] .multi-step-loader__shimmer {
+	animation-play-state: running, paused !important;
+}
