@@ -123,6 +123,12 @@ sql:
             go_type:
               import: "github.com/aoagents/agent-orchestrator/backend/internal/domain"
               type: "ReviewerHarness"
+          # Nullable: sessions made before task types, and untyped tasks, carry NULL.
+          - column: "sessions.task_type"
+            go_type:
+              import: "github.com/aoagents/agent-orchestrator/backend/internal/domain"
+              type: "TaskType"
+              pointer: true
           - column: "sessions.auto_review_enabled"
             go_type: "bool"
           - column: "session_cleanup_facts.report_only"

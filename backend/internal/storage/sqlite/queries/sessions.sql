@@ -20,7 +20,7 @@ INSERT INTO sessions (
     preview_url, preview_revision, terminate_on_pr_merge, cleanup_generation, browser_capability_verifier,
     artifact_dir, session_output_type,
     session_mode, provider_conversation_id, controller_generation, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     created_at, updated_at, is_pinned, pinned_at, auto_inject_review, auto_inject_ci,
     provision_state, provision_error, is_task_preparation, automation_run_id, automation_launch_completed,
     client_request_id, client_request_hash, import_source, display_name_explicit, role_agent
@@ -31,7 +31,7 @@ INSERT INTO sessions (
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?
 );
 
 -- name: GetClientRequestSession :one
@@ -42,11 +42,14 @@ UPDATE sessions SET client_request_committed = 1 WHERE id = ? AND client_request
 
 -- name: UpdateSession :exec
 -- The title has narrow writers only, and a renamed task's temporary branch is
--- never written back, so a write from an older read cannot undo either.
+-- never written back, nor is any name a later rename replaced, so a write from
+-- an older read cannot undo either.
 UPDATE sessions SET
     issue_id = ?, kind = ?, harness = ?, reviewer_harness = ?, reviewer_agent_config = ?, auto_review_enabled = ?,
     activity_state = ?, activity_last_at = ?, first_signal_at = ?, is_terminated = ?,
-    branch = CASE WHEN temporary_branch <> '' AND temporary_branch = ? THEN branch ELSE ? END, workspace_path = ?, workspace_repo_path = ?, diff_base_sha = ?, diff_base_ref = ?, runtime_handle_id = ?,
+    branch = CASE WHEN (temporary_branch <> '' AND temporary_branch = ?)
+        OR EXISTS (SELECT 1 FROM session_superseded_branches sb WHERE sb.session_id = sessions.id AND sb.branch = ?)
+        THEN branch ELSE ? END, workspace_path = ?, workspace_repo_path = ?, diff_base_sha = ?, diff_base_ref = ?, runtime_handle_id = ?,
     runtime_launch_id = ?, agent_session_id = ?, agent_session_id_launch_id = ?, native_identity_observed_at = ?, prompt = ?,
     latest_user_prompt = ?, latest_user_prompt_at = ?, latest_assistant_update = ?, latest_assistant_update_at = ?,
     conversation_checkpoint_state = ?, conversation_checkpoint_generation = ?, conversation_checkpoint_native_id = ?,
@@ -306,7 +309,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
@@ -328,7 +331,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
@@ -350,7 +353,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
@@ -372,7 +375,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
@@ -454,6 +457,7 @@ UPDATE sessions SET
     effort = sqlc.arg(effort),
     session_permissions = sqlc.arg(session_permissions),
     requested_output = sqlc.arg(requested_output),
+    task_type = sqlc.arg(task_type),
     created_at = sqlc.arg(created_at),
     updated_at = sqlc.arg(updated_at),
     auto_inject_review = sqlc.arg(auto_inject_review),
@@ -521,6 +525,12 @@ UPDATE sessions SET is_pinned = ?, pinned_at = ?, updated_at = ? WHERE id = ?;
 -- name: SetSessionReviewerConfig :execrows
 UPDATE sessions SET reviewer_harness = ?, reviewer_agent_config = ?, updated_at = ? WHERE id = ?;
 
+-- name: SetSessionTaskType :exec
+UPDATE sessions SET task_type = sqlc.narg(task_type), updated_at = sqlc.arg(updated_at) WHERE id = sqlc.arg(id);
+
+-- name: SetSessionTaskTypeIfUnset :execrows
+UPDATE sessions SET task_type = sqlc.arg(task_type), updated_at = sqlc.arg(updated_at) WHERE id = sqlc.arg(id) AND task_type IS NULL;
+
 -- name: SetSessionAutoReview :execrows
 UPDATE sessions SET auto_review_enabled = ?, updated_at = ? WHERE id = ?;
 
@@ -545,15 +555,20 @@ WHERE id = sqlc.arg(id)
 -- name: SetSessionTaskBranch :execrows
 -- Background task naming renames only the branch; the checkout never moves.
 -- It applies only while the row still carries the temporary branch it renamed,
--- keeps that branch once replaced so no later write restores it, and ends
--- branch naming.
+-- keeps the first branch it replaced (a later rename never overwrites it) so no
+-- later write restores it, and ends branch naming.
 UPDATE sessions SET
     branch = sqlc.arg(branch),
-    temporary_branch = CASE WHEN sqlc.arg(branch) <> sqlc.arg(expected_branch)
+    temporary_branch = CASE WHEN sqlc.arg(branch) <> sqlc.arg(expected_branch) AND temporary_branch = ''
         THEN sqlc.arg(expected_branch) ELSE temporary_branch END,
     branch_naming = FALSE,
     updated_at = sqlc.arg(updated_at)
 WHERE id = sqlc.arg(id) AND branch = sqlc.arg(expected_branch);
+
+-- name: RecordSupersededBranch :exec
+-- A rename past the first one replaced this name; see UpdateSession.
+INSERT OR IGNORE INTO session_superseded_branches (session_id, branch)
+VALUES (sqlc.arg(session_id), sqlc.arg(branch));
 
 -- name: SetSessionBranchNaming :exec
 -- Narrow: whether a task's generated branch name is still on the way.

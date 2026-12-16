@@ -1058,6 +1058,20 @@ func TestMatchSession_RenamedTaskKeepsTemporaryNamespace(t *testing.T) {
 	}
 }
 
+func TestObserverLinksTypedBranchPR(t *testing.T) {
+	typed := sessionRepo{session: domain.SessionRecord{ID: "p-1", TemporaryBranch: "orchestrator/p-1/root"}, branch: "fix/login"}
+	other := sessionRepo{session: domain.SessionRecord{ID: "p-2"}, branch: "fix/login-2"}
+	for _, source := range []string{"fix/login", "fix/login/stack"} {
+		got, ok := matchSession([]sessionRepo{other, typed}, source)
+		if !ok || got.session.ID != "p-1" {
+			t.Fatalf("PR head %q matched %q, %v; want p-1", source, got.session.ID, ok)
+		}
+	}
+	if got, ok := matchSession([]sessionRepo{other, typed}, "fix/login-2"); !ok || got.session.ID != "p-2" {
+		t.Fatalf("collision-suffixed head matched %q, %v; want p-2", got.session.ID, ok)
+	}
+}
+
 func TestMatchSession_PrefersExactBranchOverNamespaceMatch(t *testing.T) {
 	exact := sessionRepo{session: domain.SessionRecord{ID: "exact"}, branch: "ao/p-1"}
 	namespace := sessionRepo{session: domain.SessionRecord{ID: "namespace"}, branch: "ao/p-1/root"}
@@ -1125,6 +1139,73 @@ func TestPoll_DiscoversWorkspaceChildRepoPR(t *testing.T) {
 	}
 	if len(lc.observed) != 1 {
 		t.Fatalf("lifecycle observations = %d, want 1", len(lc.observed))
+	}
+}
+
+func TestPoll_LinksTypedBranchPROnWorkspaceProject(t *testing.T) {
+	store := testStoreWithSession()
+	store.sessions[0].Metadata.Branch = "fix/login"
+	store.sessions[0].TemporaryBranch = "orchestrator/p-1/root"
+	store.projects["p"] = domain.ProjectRecord{
+		ID:            "p",
+		RepoOriginURL: "https://github.com/o/r.git",
+		Kind:          domain.ProjectKindWorkspace,
+	}
+	store.workspaceRepos = map[string][]domain.WorkspaceRepoRecord{
+		"p": {{ProjectID: "p", Name: "api", RelativePath: "api", RepoOriginURL: "https://github.com/o/api.git"}},
+	}
+	prObs := testObs(12)
+	prObs.Repo = "o/api"
+	prObs.PR.URL = "https://github.com/o/api/pull/12"
+	prObs.PR.HTMLURL = "https://github.com/o/api/pull/12"
+	prObs.PR.Number = 12
+	prObs.PR.SourceBranch = "fix/login"
+	prObs.PR.TargetBranch = "main"
+	prObs.PR.HeadSHA = "api-sha"
+	prObs.CI.HeadSHA = "api-sha"
+	provider := &fakeProvider{
+		repoGuards: map[string]ports.SCMGuardResult{
+			prKey(testRepo, 0):    {ETag: "root-v2"},
+			prKey(testAPIRepo, 0): {ETag: "api-v2"},
+		},
+		openPRs: map[string][]ports.SCMPRObservation{
+			prKey(testAPIRepo, 0): {
+				{URL: "https://github.com/o/api/pull/12", Number: 12, SourceBranch: "fix/login", HeadRepo: "o/api", TargetBranch: "main", HeadSHA: "api-sha"},
+			},
+		},
+		observations: map[string]ports.SCMObservation{prKey(testAPIRepo, 12): prObs},
+	}
+	lc := &fakeLifecycle{}
+	obs := newTestObserver(store, provider, lc, time.Unix(1, 0).UTC())
+	if err := obs.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(provider.fetchBatches) != 1 || len(provider.fetchBatches[0]) != 1 {
+		t.Fatalf("child repo PR not refreshed: %#v", provider.fetchBatches)
+	}
+	ref := provider.fetchBatches[0][0]
+	if ref.Repo.Repo != "o/api" || ref.Number != 12 {
+		t.Fatalf("fetched ref = %#v, want o/api#12", ref)
+	}
+	if len(store.writes) == 0 {
+		t.Fatal("expected child repo PR write")
+	}
+	if got := store.writes[0].pr.Repo; got != "o/api" {
+		t.Fatalf("persisted repo = %q, want o/api", got)
+	}
+	if got := store.writes[0].pr.SessionID; got != "p-1" {
+		t.Fatalf("session id = %q, want p-1", got)
+	}
+	if len(lc.observed) != 1 {
+		t.Fatalf("lifecycle observations = %d, want 1", len(lc.observed))
+	}
+	// Hyphen siblings are only claimed for the legacy session-ID branches.
+	workspaceRow := sessionRepo{session: domain.SessionRecord{ID: "p-1", TemporaryBranch: "orchestrator/p-1/root"}, branch: "fix/login", workspace: true}
+	if got, ok := matchSession([]sessionRepo{workspaceRow}, "fix/login-2"); ok {
+		t.Fatalf("workspace row claimed hyphen sibling fix/login-2 as %q", got.session.ID)
+	}
+	if got, ok := matchSession([]sessionRepo{workspaceRow}, "fix/login/stack"); !ok || got.session.ID != "p-1" {
+		t.Fatalf("workspace row lost slash sibling: %q, %v", got.session.ID, ok)
 	}
 }
 

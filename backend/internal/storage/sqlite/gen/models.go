@@ -874,6 +874,7 @@ type Session struct {
 	MovedTo                          string
 	MoveConversationPlaced           int64
 	MoveStarted                      string
+	TaskType                         *domain.TaskType
 }
 
 type SessionAgentAccount struct {
@@ -1017,6 +1018,11 @@ type SessionServerRun struct {
 	StartedAt  time.Time
 	StoppedAt  sql.NullTime
 	ExitReason string
+}
+
+type SessionSupersededBranch struct {
+	SessionID string
+	Branch    string
 }
 
 type SessionTelemetry struct {

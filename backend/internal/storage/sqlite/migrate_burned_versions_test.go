@@ -323,6 +323,9 @@ var shippedMigrations = map[int64]string{
 	20261213203024793: "20261213203024793_delivered_prompt_review_round.sql",
 	20261214151023721: "20261214151023721_worker_spawn_queue.sql",
 	20261215132717387: "20261215132717387_drop_commit_attribution.sql",
+	20261215181255831: "20261215181255831_session_task_type.sql",
+	20261215192609595: "20261215192609595_session_task_type_cdc.sql",
+	20261215192610742: "20261215192610742_session_superseded_branches.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they

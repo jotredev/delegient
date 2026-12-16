@@ -473,6 +473,8 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"ControllersSetSessionDeviceQualityRequest":           "SetSessionDeviceQualityRequest",
 	"ControllersBrowserCommandRequest":                    "BrowserCommandRequest",
 	"ControllersBrowserCommandResponse":                   "BrowserCommandResponse",
+	"ControllersChangeTaskTypeRequest":                    "ChangeTaskTypeRequest",
+	"ControllersChangeTaskTypeResponse":                   "ChangeTaskTypeResponse",
 	"ControllersSetSessionMergePolicyRequest":             "SetSessionMergePolicyRequest",
 	"ControllersSetSessionMergePolicyResponse":            "SetSessionMergePolicyResponse",
 	"ControllersSetSessionAutoInjectReviewRequest":        "SetSessionAutoInjectReviewRequest",
@@ -4559,6 +4561,19 @@ func sessionOperations() []operation {
 			reqBody:    controllers.RenameSessionRequest{},
 			resps: []respUnit{
 				{http.StatusOK, controllers.RenameSessionResponse{}},
+				{http.StatusBadRequest, envelope.APIError{}},
+				{http.StatusNotFound, envelope.APIError{}},
+				{http.StatusInternalServerError, envelope.APIError{}},
+				{http.StatusNotImplemented, envelope.APIError{}},
+			},
+		},
+		{
+			method: http.MethodPatch, path: "/api/v1/sessions/{sessionId}/task-type", id: "changeSessionTaskType", tag: "sessions",
+			summary:    "Change a worker session's task type, renaming its generated branch when safe",
+			pathParams: []any{controllers.SessionIDParam{}},
+			reqBody:    controllers.ChangeTaskTypeRequest{},
+			resps: []respUnit{
+				{http.StatusOK, controllers.ChangeTaskTypeResponse{}},
 				{http.StatusBadRequest, envelope.APIError{}},
 				{http.StatusNotFound, envelope.APIError{}},
 				{http.StatusInternalServerError, envelope.APIError{}},

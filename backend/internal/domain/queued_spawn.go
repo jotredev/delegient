@@ -40,6 +40,7 @@ type QueuedSpawnRequest struct {
 	Mode                SessionMode     `json:"mode,omitempty"`
 	ApprovalMode        PermissionMode  `json:"approvalMode,omitempty"`
 	RequestedOutput     RequestedOutput `json:"requestedOutput,omitempty"`
+	TaskType            TaskType        `json:"taskType,omitempty"`
 	DisplayNameExplicit bool            `json:"displayNameExplicit,omitempty"`
 	TerminateOnPRMerge  *bool           `json:"terminateOnPrMerge,omitempty"`
 	EffortOverride      bool            `json:"effortOverride,omitempty"`

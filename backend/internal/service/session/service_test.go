@@ -6905,3 +6905,37 @@ func TestIssueBodyIsHarmlessWhenItCannotRead(t *testing.T) {
 		t.Fatal("an unknown project must report not ok")
 	}
 }
+
+type taskTypeCommander2 struct {
+	*fakeCommander
+	err  error
+	got  domain.TaskType
+	kept sessionmanager.BranchKeptReason
+}
+
+func (f *taskTypeCommander2) ChangeTaskType(_ context.Context, _ domain.SessionID, t domain.TaskType) (sessionmanager.ChangeTaskTypeResult, error) {
+	f.got = t
+	return sessionmanager.ChangeTaskTypeResult{BranchRenamed: f.err == nil, BranchKept: f.kept}, f.err
+}
+
+func TestChangeTaskTypeServicePassthrough(t *testing.T) {
+	st := newFakeStore()
+	st.sessions["mer-1"] = domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, TaskType: domain.TaskTypeFix}
+	cmd := &taskTypeCommander2{fakeCommander: &fakeCommander{}}
+	svc := &Service{store: st, manager: cmd}
+	out, err := svc.ChangeTaskType(context.Background(), "mer-1", " Fix ")
+	if err != nil || !out.BranchRenamed || cmd.got != domain.TaskTypeFix || out.Session.TaskType != domain.TaskTypeFix {
+		t.Fatalf("outcome = %+v, %v, manager saw %q", out, err, cmd.got)
+	}
+	if _, err := svc.ChangeTaskType(context.Background(), "mer-1", ""); err == nil || !strings.Contains(err.Error(), "task type") {
+		t.Fatalf("empty type err = %v", err)
+	}
+	cmd.kept = sessionmanager.BranchKeptPushed
+	if out, err := svc.ChangeTaskType(context.Background(), "mer-1", "fix"); err != nil || out.BranchKept != "pushed" {
+		t.Fatalf("kept outcome = %+v, %v", out, err)
+	}
+	cmd.err = sessionmanager.ErrTaskTypeNotApplicable
+	if _, err := svc.ChangeTaskType(context.Background(), "mer-1", "fix"); err == nil || !strings.Contains(err.Error(), "worker") {
+		t.Fatalf("non-worker err = %v", err)
+	}
+}

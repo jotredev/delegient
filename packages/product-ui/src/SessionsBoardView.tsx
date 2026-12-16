@@ -288,6 +288,8 @@ export type SessionCardViewProps = {
 	session: BoardSessionPresentation;
 	/** A short label above the title, such as whose session this is. */
 	tag?: ReactNode;
+	/** The task's type (Bug, Feature...), as quiet text beside the status; absent for an untyped task. */
+	typeLabel?: string;
 	translate?: ProductUITranslator;
 	usage?: BoardUsagePresentation;
 };
@@ -314,6 +316,7 @@ export function SessionCardView({
 	selected,
 	session,
 	tag,
+	typeLabel,
 	still = false,
 	translate,
 	usage,
@@ -334,6 +337,13 @@ export function SessionCardView({
 
 	const listSelection = selected !== undefined;
 	const statusLabel = <BoardSessionStatusLabel compact={compact} still={still} status={status} />;
+	// The type reads as part of the top line, after the state: no colour of its own.
+	const typeText = typeLabel ? (
+		<>
+			<span aria-hidden="true" className="shrink-0 text-border-strong">·</span>
+			<span className="min-w-0 shrink-0 truncate text-2xs text-muted-foreground" data-testid="session-task-type">{typeLabel}</span>
+		</>
+	) : null;
 	const metrics = (
 		<>
 			{resource ? (
@@ -475,6 +485,7 @@ export function SessionCardView({
 							    only the time and metrics keep their full width. */}
 							<div className="flex min-w-0 max-w-[70%] items-center justify-end gap-2 whitespace-nowrap">
 								{statusLabel}
+								{typeText}
 								<div className="flex shrink-0 items-center gap-2">{metrics}</div>
 							</div>
 						</div>
@@ -500,7 +511,7 @@ export function SessionCardView({
 				<div className="flex min-w-0 flex-col gap-2.5 px-3.5 py-3.5" data-board-card-layout="">
 					{/* Block 1: Status pill on the left, time + hover arrow + hover actions on the right */}
 					<div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5" data-board-card-top="">
-						<div className="flex min-w-0 flex-1 items-center">{statusLabel}</div>
+						<div className="flex min-w-0 flex-1 items-center gap-1.5">{statusLabel}{typeText}</div>
 						<div className="relative ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap text-2xs text-muted-foreground">
 							<span className={cn("inline-flex items-center gap-1.5", (overlay || action) && "transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0")}>
 								{metrics}

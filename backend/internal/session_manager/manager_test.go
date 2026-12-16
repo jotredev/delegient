@@ -188,6 +188,26 @@ func (f *fakeStore) RenameSessionIfDisplayName(_ context.Context, id domain.Sess
 	return true, nil
 }
 
+func (f *fakeStore) SetSessionTaskType(_ context.Context, id domain.SessionID, t domain.TaskType, at time.Time) error {
+	rec, ok := f.sessions[id]
+	if !ok {
+		return nil
+	}
+	rec.TaskType, rec.UpdatedAt = t, at
+	f.sessions[id] = rec
+	return nil
+}
+
+func (f *fakeStore) SetSessionTaskTypeIfUnset(_ context.Context, id domain.SessionID, t domain.TaskType, at time.Time) (bool, error) {
+	rec, ok := f.sessions[id]
+	if !ok || rec.TaskType != "" {
+		return false, nil
+	}
+	rec.TaskType, rec.UpdatedAt = t, at
+	f.sessions[id] = rec
+	return true, nil
+}
+
 func (f *fakeStore) UpdateSession(_ context.Context, rec domain.SessionRecord) error {
 	if f.updateSessionErr != nil {
 		return f.updateSessionErr
@@ -292,7 +312,7 @@ func (f *fakeStore) SetSessionTaskBranch(_ context.Context, id domain.SessionID,
 	if !ok || rec.Metadata.Branch != expectedBranch {
 		return false, nil
 	}
-	if branch != expectedBranch {
+	if branch != expectedBranch && rec.TemporaryBranch == "" {
 		rec.TemporaryBranch = expectedBranch
 	}
 	rec.Metadata.Branch, rec.BranchNaming = branch, false
@@ -7386,7 +7406,7 @@ func TestSystemPrompt_AppendsConfidentialityGuard(t *testing.T) {
 			lookPath := func(string) (string, error) { return "/bin/true", nil }
 			m := New(Deps{Runtime: &fakeRuntime{}, Agents: singleAgent{agent: &recordingAgent{}}, Workspace: &fakeWorkspace{}, Store: st, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, LookPath: lookPath})
 
-			sp, err := m.buildSystemPrompt(ctx, tc.kind, "mer", "mer-1", "", false)
+			sp, err := m.buildSystemPrompt(ctx, tc.kind, "mer", "mer-1", "", false, taskTypePromptInput{})
 			if err != nil {
 				t.Fatalf("buildSystemPrompt: %v", err)
 			}
@@ -7439,7 +7459,7 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 		LookPath:  lookPath,
 	})
 
-	sp, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", "mer-7", "", false)
+	sp, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", "mer-7", "", false, taskTypePromptInput{})
 	if err != nil {
 		t.Fatalf("buildSystemPrompt: %v", err)
 	}
@@ -7479,7 +7499,7 @@ func TestSystemPrompt_AppendsArtifactGuidance(t *testing.T) {
 	if strings.Contains(sp, "html_render") {
 		t.Fatalf("terminal session prompt names html_render:\n%s", sp)
 	}
-	chatPrompt, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", "mer-7", "", true)
+	chatPrompt, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", "mer-7", "", true, taskTypePromptInput{})
 	if err != nil {
 		t.Fatalf("buildSystemPrompt chat: %v", err)
 	}
@@ -7513,7 +7533,7 @@ func TestSystemPrompt_OrchestratorGetsArtifactGuidance(t *testing.T) {
 	m := New(Deps{Runtime: &fakeRuntime{}, Agents: singleAgent{agent: &recordingAgent{}}, Workspace: &fakeWorkspace{}, Store: st, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, DataDir: t.TempDir(), LookPath: lookPath})
 
 	for _, chat := range []bool{false, true} {
-		sp, err := m.buildSystemPrompt(ctx, domain.KindOrchestrator, "mer", "mer-orchestrator-2", "", chat)
+		sp, err := m.buildSystemPrompt(ctx, domain.KindOrchestrator, "mer", "mer-orchestrator-2", "", chat, taskTypePromptInput{})
 		if err != nil {
 			t.Fatalf("buildSystemPrompt chat=%v: %v", chat, err)
 		}
@@ -7548,7 +7568,7 @@ func TestSystemPrompt_ArtifactRequestedOutput(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			sp, err := m.buildSystemPrompt(ctx, tc.kind, tc.projectID, "mer-7", tc.requestedOutput, tc.chat)
+			sp, err := m.buildSystemPrompt(ctx, tc.kind, tc.projectID, "mer-7", tc.requestedOutput, tc.chat, taskTypePromptInput{})
 			if err != nil {
 				t.Fatalf("buildSystemPrompt: %v", err)
 			}
@@ -7575,7 +7595,7 @@ func TestSystemPrompt_ArtifactRequestedOutputWithoutArtifactDir(t *testing.T) {
 	// No DataDir: artifactPrompt has no directory to name.
 	m := New(Deps{Runtime: &fakeRuntime{}, Agents: singleAgent{agent: &recordingAgent{}}, Workspace: &fakeWorkspace{}, Store: st, Messenger: &fakeMessenger{}, Lifecycle: &fakeLCM{store: st}, LookPath: lookPath})
 
-	sp, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", "mer-7", domain.RequestedOutputArtifact, false)
+	sp, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", "mer-7", domain.RequestedOutputArtifact, false, taskTypePromptInput{})
 	if err != nil {
 		t.Fatalf("buildSystemPrompt: %v", err)
 	}
@@ -13738,5 +13758,22 @@ func TestAOSkillPointerNamesDeviceGuideOnlyWhenOffered(t *testing.T) {
 		if !strings.Contains(pointer, want) {
 			t.Fatalf("device section missing %q:\n%s", want, pointer)
 		}
+	}
+}
+
+func TestSpawnRecordsTaskType(t *testing.T) {
+	m, st, _, ws := newManager()
+	repo := newManagerGitRepo(t)
+	cfg := testRoleAgents()
+	cfg.DefaultBranch = "main"
+	st.projects["mer"] = domain.ProjectRecord{ID: "mer", Path: repo, Config: cfg}
+	ws.path = repo
+
+	rec, _, _, err := m.Spawn(ctx, ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, TaskType: domain.TaskTypeFix})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rec.TaskType != domain.TaskTypeFix {
+		t.Fatalf("spawned TaskType = %q, want fix", rec.TaskType)
 	}
 }

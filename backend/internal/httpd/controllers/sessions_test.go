@@ -48,6 +48,7 @@ import (
 )
 
 type fakeSessionService struct {
+	taskTypeKept          string
 	prRemoteFiles         sessionsvc.PRRemoteFiles
 	prRemoteFilesErr      error
 	artifactsRegistered   []string
@@ -359,6 +360,19 @@ func (f *fakeSessionService) SetTerminateOnPRMerge(_ context.Context, id domain.
 	s.TerminateOnPRMerge = terminate
 	f.sessions[id] = s
 	return s, nil
+}
+
+func (f *fakeSessionService) ChangeTaskType(_ context.Context, id domain.SessionID, taskType string) (sessionsvc.ChangeTaskTypeOutcome, error) {
+	s, ok := f.sessions[id]
+	if !ok {
+		return sessionsvc.ChangeTaskTypeOutcome{}, apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
+	}
+	if s.Kind != domain.KindWorker {
+		return sessionsvc.ChangeTaskTypeOutcome{}, apierr.Invalid("TASK_TYPE_NOT_APPLICABLE", "Only worker sessions have a task type", nil)
+	}
+	s.TaskType = domain.TaskType(taskType)
+	f.sessions[id] = s
+	return sessionsvc.ChangeTaskTypeOutcome{Session: s, BranchRenamed: f.taskTypeKept == "", BranchKept: f.taskTypeKept}, nil
 }
 
 func (f *fakeSessionService) SetAutoInjectReview(_ context.Context, id domain.SessionID, autoInject bool) (domain.Session, error) {
@@ -5130,6 +5144,40 @@ func TestSessionsAPI_RenameValidation(t *testing.T) {
 	assertErrorCode(t, body, status, http.StatusBadRequest, "INVALID_JSON")
 }
 
+func TestPatchTaskTypeReportsBranchKept(t *testing.T) {
+	svc := newFakeSessionService()
+	svc.sessions["ao-1"] = domain.Session{ID: "ao-1", Kind: domain.KindWorker}
+	svc.taskTypeKept = "pushed"
+	srv := newSessionTestServer(t, svc)
+	body, status, _ := doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1/task-type", `{"taskType":"fix"}`)
+	if status != http.StatusOK || !strings.Contains(string(body), `"branchKept":"pushed"`) || !strings.Contains(string(body), `"branchRenamed":false`) {
+		t.Fatalf("status=%d body=%s", status, body)
+	}
+}
+
+func TestPatchTaskTypeRejectsInvalid(t *testing.T) {
+	svc := newFakeSessionService()
+	svc.sessions["ao-1"] = domain.Session{ID: "ao-1", Kind: domain.KindWorker}
+	svc.sessions["orch-1"] = domain.Session{ID: "orch-1", Kind: domain.KindOrchestrator}
+	srv := newSessionTestServer(t, svc)
+
+	for _, body := range []string{`{"taskType":""}`, `{"taskType":"bogus"}`, `{}`} {
+		got, status, _ := doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1/task-type", body)
+		assertErrorCode(t, got, status, http.StatusBadRequest, "INVALID_TASK_TYPE")
+	}
+	got, status, _ := doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1/task-type", `{`)
+	assertErrorCode(t, got, status, http.StatusBadRequest, "INVALID_JSON")
+	got, status, _ = doRequest(t, srv, "PATCH", "/api/v1/sessions/orch-1/task-type", `{"taskType":"fix"}`)
+	assertErrorCode(t, got, status, http.StatusBadRequest, "TASK_TYPE_NOT_APPLICABLE")
+	got, status, _ = doRequest(t, srv, "PATCH", "/api/v1/sessions/missing-1/task-type", `{"taskType":"fix"}`)
+	assertErrorCode(t, got, status, http.StatusNotFound, "SESSION_NOT_FOUND")
+
+	got, status, _ = doRequest(t, srv, "PATCH", "/api/v1/sessions/ao-1/task-type", `{"taskType":"fix"}`)
+	if status != http.StatusOK || !strings.Contains(string(got), `"branchRenamed":true`) || !strings.Contains(string(got), `"taskType":"fix"`) {
+		t.Fatalf("change = %d %s", status, got)
+	}
+}
+
 func TestSessionsAPI_ListOrchestratorsOnly(t *testing.T) {
 	svc := newFakeSessionService()
 	now := time.Now().UTC()
@@ -6044,4 +6092,45 @@ func TestSessionsAPI_PreviewArtifactNamesResolvedPath(t *testing.T) {
 			t.Fatalf("%s: status %d, %s = %q, want %q", tc.path, status, previewutil.ResolvedPathHeader, headers.Get(previewutil.ResolvedPathHeader), tc.want)
 		}
 	}
+}
+
+func TestDelegateTaskRejectsUnknownTaskType(t *testing.T) {
+	svc := newFakeSessionService()
+	srv := newSessionTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "POST", "/api/v1/orchestrators/delegate", `{"projectId":"ao","brief":"Fix it","taskType":"bugfix"}`)
+	assertErrorCode(t, body, status, http.StatusBadRequest, "INVALID_TASK_TYPE")
+	if svc.delegationInput.ProjectID != "" {
+		t.Fatalf("rejected request reached the service: %#v", svc.delegationInput)
+	}
+}
+
+func TestDelegateTaskPassesTaskType(t *testing.T) {
+	svc := newFakeSessionService()
+	srv := newSessionTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "POST", "/api/v1/orchestrators/delegate", `{"projectId":"ao","brief":"Fix it","taskType":"fix"}`)
+	if status != http.StatusAccepted {
+		t.Fatalf("delegate = %d, want 202; body=%s", status, body)
+	}
+	if svc.delegationInput.TaskType != domain.TaskTypeFix {
+		t.Fatalf("TaskType = %q, want fix", svc.delegationInput.TaskType)
+	}
+}
+
+func TestSpawnSessionPassesTaskType(t *testing.T) {
+	svc := newFakeSessionService()
+	srv := newSessionTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "POST", "/api/v1/sessions", `{"projectId":"ao","kind":"worker","harness":"codex","taskType":"refactor"}`)
+	if status != http.StatusCreated {
+		t.Fatalf("status = %d, want 201; body=%s", status, body)
+	}
+	if svc.lastSpawn.TaskType != domain.TaskTypeRefactor {
+		t.Fatalf("TaskType = %q, want refactor", svc.lastSpawn.TaskType)
+	}
+	body, status, _ = doRequest(t, srv, "POST", "/api/v1/sessions", `{"projectId":"ao","kind":"worker","harness":"codex","taskType":"nope"}`)
+	assertErrorCode(t, body, status, http.StatusBadRequest, "INVALID_TASK_TYPE")
+	body, status, _ = doRequest(t, srv, "POST", "/api/v1/sessions", `{"projectId":"ao","kind":"orchestrator","harness":"codex","taskType":"fix"}`)
+	assertErrorCode(t, body, status, http.StatusBadRequest, "TASK_TYPE_NOT_APPLICABLE")
 }

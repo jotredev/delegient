@@ -2,7 +2,7 @@ import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { apiErrorException } from "../lib/api-error-exception";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useRouter } from "@tanstack/react-router";
-import { Cloud, Folder, Plus, Smartphone, StickyNote } from "@/components/app-icons";
+import { Cloud, Folder, Plus, Smartphone, StickyNote, Tag } from "@/components/app-icons";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useRemoteWorkspaces, useWorkspaceQuery, workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
@@ -35,7 +35,8 @@ import { sessionUiKey } from "../lib/hosts";
 import { startingConversationSnapshot } from "./chat/OrchestratorStartingChat";
 import { LaunchSettingsBar, rememberLaunchSettings, rememberOpeningStart, type LaunchSettings } from "./chat/LaunchSettingsBar";
 import { hasProviderPermissionMode, partitionConfigOptions, TRIGGER_CLASS, TurnSettingsBar, withUltracode } from "./chat/TurnSettingsBar";
-import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
+import { SettingsOptionMenu, type SettingsOption } from "./settings/SettingsOptionMenu";
+import { TASK_TYPES, type TaskType } from "../lib/task-type";
 import { fetchDevices, isPhone, mobileDevicesQueryKey } from "./settings/MobileDevicesSection";
 import { sidebarOccupiesLayout, useUiStore } from "../stores/ui-store";
 import { useSidebarChromeClearanceRef } from "../hooks/useSidebarChromeGeometry";
@@ -621,6 +622,7 @@ export function NewChatPage({ projectId, hostId, report }: { projectId: string; 
 				composerTray={
 					<>
 						<NewChatProjectPicker projectId={projectId} hostId={hostId} disabled={frozen || report} onChange={(project) => void navigate({ to: "/new", search: { project, host: hostId }, replace: true })} />
+						{task.taskType ? <TaskTypePicker value={task.taskType.value} onChange={task.taskType.onChange} disabled={frozen || task.taskType.disabled} /> : null}
 						{hostId ? null : <MobileConnected />}
 					</>
 				}
@@ -878,6 +880,37 @@ function NewChatProjectPicker({ projectId, hostId, disabled, onChange }: { proje
 					<ProjectIcon projectId={option.value} cloud={cloudProjectIds.has(option.value)} className="size-icon-sm" />
 					<span className="min-w-0 truncate">{option.label}</span>
 				</>
+			)}
+		/>
+	);
+}
+
+/** The task's type, in the tray beside the project; Automatic lets the daemon pick it from the prompt. */
+function TaskTypePicker({ value, onChange, disabled }: { value?: TaskType; onChange: (value?: TaskType) => void; disabled?: boolean }) {
+	const { t } = useTranslation();
+	const options: SettingsOption<TaskType | "auto">[] = [
+		{ value: "auto", label: t("taskType.auto") },
+		...TASK_TYPES.map((type) => ({ value: type, label: t(`taskType.${type}`) })),
+	];
+	const label = options.find((option) => option.value === (value ?? "auto"))?.label ?? "";
+	return (
+		<SettingsOptionMenu
+			aria-label={`${t("taskType.label")}: ${label}`}
+			value={value ?? "auto"}
+			options={options}
+			onChange={(next) => onChange(next === "auto" ? undefined : next)}
+			disabled={disabled}
+			menuAlign="start"
+			menuClassName="w-48"
+			triggerVariant="ghost"
+			triggerClassName={cn(TRIGGER_CLASS, "w-fit shrink-0")}
+			showCaret={false}
+			menuItemClassName="gap-2! [&_svg]:text-current!"
+			renderTrigger={() => (
+				<span className="inline-flex min-w-0 items-center gap-1.5">
+					<Tag aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+					<span className="min-w-0 truncate">{label}</span>
+				</span>
 			)}
 		/>
 	);

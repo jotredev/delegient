@@ -70,6 +70,8 @@ import { useDiagnosticsEnabled, usePressureState, useSessionMemory } from "../ho
 import { AppMemoryIndicator, toSessionFacts } from "./SessionMemoryPanel";
 import { Button } from "./ui/button";
 import { Segmented, SegmentedItem } from "./ui/segmented";
+import { SettingsOptionMenu } from "./settings/SettingsOptionMenu";
+import { TASK_TYPES, type TaskType } from "../lib/task-type";
 import { AgentAvatar } from "./AgentAvatar";
 import { agentLabel } from "../lib/agent-options";
 import { formatTimeCompact } from "../lib/format-time";
@@ -218,12 +220,14 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	// starts unfiltered (the local project route keeps this component mounted).
 	const [searchQuery, setSearchQuery] = useState("");
 	const [quickFilter, setQuickFilter] = useState<"all" | "attention" | "prs">("all");
+	const [typeFilter, setTypeFilter] = useState<TaskType | "all">("all");
 	const [boardViewMode, setBoardViewMode] = useState<"kanban" | "list">("kanban");
 	const [searchScope, setSearchScope] = useState(scopeKey);
 	if (searchScope !== scopeKey) {
 		setSearchScope(scopeKey);
 		setSearchQuery("");
 		setQuickFilter("all");
+		setTypeFilter("all");
 	}
 	// Typing narrows on a deferred render; clearing (or a new scope) restores
 	// the whole board at once instead of one render with the old query.
@@ -248,16 +252,22 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		[boardSessions],
 	);
 	const visibleBoardSessions = useMemo(() => {
+		// An untyped session shows only under every type.
+		const ofType = typeFilter === "all" ? searchMatchedSessions : searchMatchedSessions.filter((s) => s.taskType === typeFilter);
 		if (quickFilter === "attention") {
-			return searchMatchedSessions.filter((s) => boardSessionNeedsAttention(toBoardSessionPresentation(s)));
+			return ofType.filter((s) => boardSessionNeedsAttention(toBoardSessionPresentation(s)));
 		}
 		if (quickFilter === "prs") {
-			return searchMatchedSessions.filter((s) => (s.prs?.length ?? 0) > 0);
+			return ofType.filter((s) => (s.prs?.length ?? 0) > 0);
 		}
-		return searchMatchedSessions;
-	}, [quickFilter, searchMatchedSessions]);
+		return ofType;
+	}, [quickFilter, searchMatchedSessions, typeFilter]);
+	const typeFilterOptions = [
+		{ value: "all" as const, label: t("board.filter.allTypes") },
+		...TASK_TYPES.map((type) => ({ value: type, label: t(`taskType.${type}`) })),
+	];
 	const searchMissed = searching && boardSessions.length > 0 && searchMatchedSessions.length === 0;
-	const filterMissed = !searchMissed && quickFilter !== "all" && boardSessions.length > 0 && visibleBoardSessions.length === 0;
+	const filterMissed = !searchMissed && (quickFilter !== "all" || typeFilter !== "all") && boardSessions.length > 0 && visibleBoardSessions.length === 0;
 	const deliveryCounts = useMemo(() => {
 		const counts = new Map<string, number>();
 		for (const session of visibleBoardSessions) {
@@ -594,6 +604,15 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 												{t("board.filter.prs")} <span className="tabular-nums text-muted-foreground">{withPrCount}</span>
 											</SegmentedItem>
 										</Segmented>
+										{/* Seven choices, so a menu rather than a Segmented (two to five). */}
+										<SettingsOptionMenu
+											aria-label={`${t("board.filter.type")}: ${typeFilterOptions.find((option) => option.value === typeFilter)?.label ?? ""}`}
+											value={typeFilter}
+											options={typeFilterOptions}
+											onChange={setTypeFilter}
+											menuAlign="start"
+											triggerClassName="h-10 w-auto shrink-0"
+										/>
 										<Segmented
 											aria-label={t("board.view.label")}
 											className="w-auto shrink-0"
@@ -634,13 +653,13 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 									data-testid="board-filter-empty"
 								>
 									<p className="text-sm font-medium text-foreground">{t("board.filter.empty")}</p>
-									<Button type="button" variant="quiet" size="sm" onClick={() => setQuickFilter("all")}>
+									<Button type="button" variant="quiet" size="sm" onClick={() => { setQuickFilter("all"); setTypeFilter("all"); }}>
 										{t("board.filter.showAll")}
 									</Button>
 								</motion.div>
 							) : boardViewMode === "list" ? (
 								<motion.div
-									key={`list-${quickFilter}`}
+									key={`list-${quickFilter}-${typeFilter}`}
 									initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
 									animate={{ opacity: 1, y: 0 }}
 									exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
@@ -691,7 +710,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 								</motion.div>
 							) : (
 								<motion.div
-									key={`kanban-${quickFilter}`}
+									key={`kanban-${quickFilter}-${typeFilter}`}
 									initial={prefersReducedMotion ? false : { opacity: 0, y: 6 }}
 									animate={{ opacity: 1, y: 0 }}
 									exit={prefersReducedMotion ? undefined : { opacity: 0 }}
@@ -700,7 +719,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 								>
 									<SessionsBoardGridView
 										columns={columns}
-										emptyColumnLabel={quickFilter !== "all" ? t("board.column.empty") : undefined}
+										emptyColumnLabel={quickFilter !== "all" || typeFilter !== "all" ? t("board.column.empty") : undefined}
 										key={scopeKey}
 										labels={boardLabels}
 										renderSessionCard={(session) => (

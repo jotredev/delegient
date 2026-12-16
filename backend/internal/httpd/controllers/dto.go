@@ -761,6 +761,10 @@ type SpawnSessionRequest struct {
 	// the ordinary task flow.
 	RequestedOutput domain.RequestedOutput `json:"requestedOutput,omitempty" enum:"artifact"`
 
+	// TaskType is the kind of work the task does. It names the generated branch
+	// and the commit type. Omitted lets Delegient pick it from the prompt.
+	TaskType domain.TaskType `json:"taskType,omitempty" enum:"feat,fix,refactor,docs,chore,test"`
+
 	// DisplayName is the sidebar label for the session, capped at 100 characters.
 	// `delegient spawn --name` always sets it; other clients (e.g. the desktop new-task
 	// dialog) may omit it and fall back to the session id in the read model.
@@ -1370,6 +1374,24 @@ type RenameSessionResponse struct {
 	DisplayName string           `json:"displayName"`
 }
 
+// ChangeTaskTypeRequest is the body of PATCH /api/v1/sessions/{sessionId}/task-type.
+type ChangeTaskTypeRequest struct {
+	TaskType domain.TaskType `json:"taskType" enum:"feat,fix,refactor,docs,chore,test"`
+}
+
+// ChangeTaskTypeResponse is the body of PATCH /api/v1/sessions/{sessionId}/task-type.
+type ChangeTaskTypeResponse struct {
+	Session SessionView `json:"session"`
+	// BranchRenamed is true when the task's generated branch moved to the new
+	// type. A branch someone chose, or one already pushed, keeps its name.
+	BranchRenamed bool `json:"branchRenamed"`
+	// BranchKept says why the branch kept its name when it did not move:
+	// pushed (already on the remote), manual (not named by Delegient),
+	// unchanged (already has the type prefix) or pending (naming still runs).
+	// Omitted, or none, when the branch moved or the task has no branch.
+	BranchKept string `json:"branchKept,omitempty" enum:"pushed,manual,unchanged,pending,none"`
+}
+
 // SetSessionMergePolicyResponse is the body of PATCH /api/v1/sessions/{sessionId}/merge-policy.
 type SetSessionMergePolicyResponse struct {
 	OK                 bool             `json:"ok"`
@@ -1632,6 +1654,9 @@ type DelegateTaskRequest struct {
 	// TaskPreparation is the opaque worktree token returned while the New Task
 	// dialog is open. Missing or expired tokens fall back to normal creation.
 	TaskPreparation string `json:"taskPreparation,omitempty"`
+	// TaskType is the kind of work the task does. It names the generated branch
+	// and the commit type. Omitted lets Delegient pick it from the brief.
+	TaskType domain.TaskType `json:"taskType,omitempty" enum:"feat,fix,refactor,docs,chore,test"`
 }
 
 // PrepareTaskResponse returns the opaque token for a speculative task workspace.

@@ -144,7 +144,7 @@ func TestTaskNamingAfterAgentLaunch(t *testing.T) {
 					t.Fatal(err)
 				}
 				actual := st.sessions[rec.ID]
-				if actual.Metadata.Branch != "orchestrator/fix-login-redirect/root" || actual.Metadata.WorkspacePath != launched.Metadata.WorkspacePath || actual.DisplayName != "Fix login redirect" {
+				if actual.Metadata.Branch != "feat/fix-login-redirect" || actual.Metadata.WorkspacePath != launched.Metadata.WorkspacePath || actual.DisplayName != "Fix login redirect" {
 					t.Fatalf("named session = %+v", actual)
 				}
 				if got := strings.TrimSpace(runManagerGit(t, actual.Metadata.WorkspacePath, "branch", "--show-current")); got != actual.Metadata.Branch {
@@ -184,7 +184,7 @@ func TestTaskNamingAfterLatePreparedWorkspace(t *testing.T) {
 		fn()
 	}
 	actual := st.sessions[rec.ID]
-	if actual.ProvisionState != domain.SessionProvisionReady || actual.Metadata.Branch != "orchestrator/fix-login-redirect/root" || filepath.Base(actual.Metadata.WorkspacePath) != string(rec.ID) {
+	if actual.ProvisionState != domain.SessionProvisionReady || actual.Metadata.Branch != "feat/fix-login-redirect" || filepath.Base(actual.Metadata.WorkspacePath) != string(rec.ID) {
 		t.Fatalf("state=%s error=%q branch=%s path=%s", actual.ProvisionState, actual.ProvisionError, actual.Metadata.Branch, actual.Metadata.WorkspacePath)
 	}
 }
@@ -217,7 +217,7 @@ func TestTaskNamingFallbackAndManualTitle(t *testing.T) {
 			if slug == "" {
 				slug = "fix-login-redirect"
 			}
-			if actual := st.sessions[rec.ID]; actual.Metadata.Branch != "orchestrator/"+slug+"/root" || actual.DisplayName != "My manual title" {
+			if actual := st.sessions[rec.ID]; actual.Metadata.Branch != "feat/"+slug || actual.DisplayName != "My manual title" {
 				t.Fatalf("fallback = %+v", actual)
 			}
 		})
@@ -381,7 +381,7 @@ func TestTaskNamingBranchNamingFlag(t *testing.T) {
 		t.Fatal("naming did not hide the temporary branch")
 	}
 	m.nameTaskBranchLater(context.Background(), rec, root, nil, taskName, cancel)
-	if actual := st.sessions[rec.ID]; actual.BranchNaming || actual.Metadata.Branch != "orchestrator/fix-login/root" {
+	if actual := st.sessions[rec.ID]; actual.BranchNaming || actual.Metadata.Branch != "feat/fix-login" {
 		t.Fatalf("after the rename = %+v", actual)
 	}
 	_, cancel = m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
@@ -574,7 +574,7 @@ func TestTaskNamingRenamesEveryRepository(t *testing.T) {
 		t.Fatal(err)
 	}
 	actual := st.sessions[rec.ID]
-	if actual.Metadata.Branch != "orchestrator/fix-login-redirect/root" || filepath.Base(actual.Metadata.WorkspacePath) != string(rec.ID) {
+	if actual.Metadata.Branch != "feat/fix-login-redirect" || filepath.Base(actual.Metadata.WorkspacePath) != string(rec.ID) {
 		t.Fatalf("named session = %+v", actual)
 	}
 	if rows := st.worktrees[rec.ID]; len(rows) != 2 {
@@ -638,5 +638,204 @@ func TestRetryRecreatesMissingWorktree(t *testing.T) {
 		return step.ID == domain.SessionProvisionStepWorktree && step.Status == domain.SessionProvisionStepDone
 	}) {
 		t.Fatalf("retry checklist = %+v", actual.ProvisionSteps)
+	}
+}
+
+// namedSessionType runs the naming call and its background apply step for a
+// session that starts with startType, and returns the stored type.
+func namedSessionType(t *testing.T, launcher *taskNamingLauncher, cfg ports.SpawnConfig, startType domain.TaskType) domain.TaskType {
+	t.Helper()
+	m, st, _ := newChatManager(launcher)
+	m.dataDir = t.TempDir()
+	m.runBackground = func(work func()) { work() }
+	m.dataDir = t.TempDir()
+	rec := domain.SessionRecord{ID: "mer-1", Harness: cfg.Harness, ProjectID: "mer", Kind: domain.KindWorker, DisplayName: "Provisional", TaskType: startType}
+	st.sessions[rec.ID] = rec
+	cfg.NameFromPrompt = true
+	wait, cancel := m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
+	m.nameTaskBranchLater(context.Background(), rec, ports.WorkspaceInfo{}, nil, wait, cancel)
+	if err := m.WaitBackgroundWorkers(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	return st.sessions[rec.ID].TaskType
+}
+
+func TestAutoTypeIsStored(t *testing.T) {
+	launcher := &taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`}
+	if got := namedSessionType(t, launcher, asyncChatSpawnConfig("Fix login redirect"), ""); got != domain.TaskTypeFix {
+		t.Fatalf("type = %q, want fix", got)
+	}
+	if len(launcher.backgroundPrompts) != 1 {
+		t.Fatalf("naming calls = %d", len(launcher.backgroundPrompts))
+	}
+}
+
+func TestAutoTypeFallsBackToFeat(t *testing.T) {
+	for name, result := range map[string]string{
+		"missing":  `{"title":"Fix login","slug":"login"}`,
+		"invalid":  `{"title":"Fix login","slug":"login","type":"bug"}`,
+		"bad json": `not json`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			launcher := &taskNamingLauncher{result: result}
+			if got := namedSessionType(t, launcher, asyncChatSpawnConfig("Fix login redirect"), ""); got != domain.TaskTypeFeat {
+				t.Fatalf("type = %q, want feat", got)
+			}
+		})
+	}
+	t.Run("error", func(t *testing.T) {
+		launcher := &taskNamingLauncher{err: errors.New("boom")}
+		if got := namedSessionType(t, launcher, asyncChatSpawnConfig("Fix login redirect"), ""); got != domain.TaskTypeFeat {
+			t.Fatalf("type = %q, want feat", got)
+		}
+	})
+	t.Run("no runner", func(t *testing.T) {
+		m, st, _ := newChatManager(&recordingLauncher{})
+		m.runBackground = func(work func()) { work() }
+		m.dataDir = t.TempDir()
+		rec := domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, DisplayName: "Provisional"}
+		st.sessions[rec.ID] = rec
+		cfg := asyncChatSpawnConfig("Fix login redirect")
+		cfg.NameFromPrompt = true
+		wait, cancel := m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
+		m.nameTaskBranchLater(context.Background(), rec, ports.WorkspaceInfo{}, nil, wait, cancel)
+		if err := m.WaitBackgroundWorkers(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := st.sessions[rec.ID].TaskType; got != domain.TaskTypeFeat {
+			t.Fatalf("type = %q, want feat", got)
+		}
+	})
+	t.Run("no free slot", func(t *testing.T) {
+		launcher := &taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`}
+		m, st, _ := newChatManager(launcher)
+		m.runBackground = func(work func()) { work() }
+		m.dataDir = t.TempDir()
+		m.taskNamingSlots = make(chan struct{}, 1)
+		m.taskNamingSlots <- struct{}{}
+		rec := domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, DisplayName: "Provisional"}
+		st.sessions[rec.ID] = rec
+		cfg := asyncChatSpawnConfig("Fix login redirect")
+		cfg.NameFromPrompt = true
+		wait, cancel := m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
+		m.nameTaskBranchLater(context.Background(), rec, ports.WorkspaceInfo{}, nil, wait, cancel)
+		if err := m.WaitBackgroundWorkers(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		if got := st.sessions[rec.ID].TaskType; got != domain.TaskTypeFeat {
+			t.Fatalf("type = %q, want feat", got)
+		}
+	})
+}
+
+// A type set while the naming call ran, such as the person changing it, wins.
+func TestAutoTypeDoesNotOverwriteLaterType(t *testing.T) {
+	launcher := &taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`}
+	m, st, _ := newChatManager(launcher)
+	m.runBackground = func(work func()) { work() }
+	m.dataDir = t.TempDir()
+	rec := domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindWorker, DisplayName: "Provisional"}
+	st.sessions[rec.ID] = rec
+	launcher.onNaming = func() {
+		changed := st.sessions[rec.ID]
+		changed.TaskType = domain.TaskTypeDocs
+		st.sessions[rec.ID] = changed
+	}
+	cfg := asyncChatSpawnConfig("Fix login redirect")
+	cfg.NameFromPrompt = true
+	wait, cancel := m.startTaskNaming(cfg, rec, st.projects["mer"].Config)
+	m.nameTaskBranchLater(context.Background(), rec, ports.WorkspaceInfo{}, nil, wait, cancel)
+	if err := m.WaitBackgroundWorkers(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := st.sessions[rec.ID].TaskType; got != domain.TaskTypeDocs {
+		t.Fatalf("type = %q, want docs", got)
+	}
+}
+
+func TestPickedTypeKeepsNamingPrompt(t *testing.T) {
+	// Even a model that answers with a type cannot change a picked one.
+	launcher := &taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`}
+	cfg := asyncChatSpawnConfig("Fix login redirect")
+	cfg.TaskType = domain.TaskTypeDocs
+	if got := namedSessionType(t, launcher, cfg, domain.TaskTypeDocs); got != domain.TaskTypeDocs {
+		t.Fatalf("type = %q, want docs", got)
+	}
+	if len(launcher.background) != 1 {
+		t.Fatalf("naming calls = %d", len(launcher.background))
+	}
+	if got := launcher.background[0].SystemPrompt; got != taskNamingSystemPrompt {
+		t.Fatalf("system prompt = %q, want the unchanged naming prompt", got)
+	}
+}
+
+func TestAutoNamingPromptText(t *testing.T) {
+	const approved = `For the type, pick exactly one of feat, fix, refactor, docs, chore, test: fix for a bug or broken behaviour, feat for new behaviour, refactor for restructuring without a behaviour change, docs for documentation only, chore for tooling, dependencies or maintenance, test for tests only. When unsure, use feat.`
+	const oldShape = `{"title":"concise task title, at most 100 characters","slug":"short-task"}`
+	const newShape = `{"title":"concise task title, at most 100 characters","slug":"short-task","type":"feat"}`
+	want := strings.Replace(taskNamingSystemPrompt, oldShape, newShape, 1) + " " + approved
+	if taskNamingAutoTypeSystemPrompt != want {
+		t.Fatalf("auto prompt differs:\n got %q\nwant %q", taskNamingAutoTypeSystemPrompt, want)
+	}
+}
+
+func TestTaskNamingRenamesToTypedBranch(t *testing.T) {
+	t.Run("picked type", func(t *testing.T) {
+		m, st, ws, _ := newGitTaskPreparationManager(t)
+		rec, root := launchedTaskSession(t, m, st, ws)
+		rec.TaskType = domain.TaskTypeFix
+		st.sessions[rec.ID] = rec
+		m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Title: "Fix login", Slug: "login"}), func() {})
+		actual := st.sessions[rec.ID]
+		if actual.Metadata.Branch != "fix/login" {
+			t.Fatalf("recorded branch = %q, want fix/login", actual.Metadata.Branch)
+		}
+		if got := strings.TrimSpace(runManagerGit(t, root.Path, "branch", "--show-current")); got != "fix/login" {
+			t.Fatalf("checked out branch = %q", got)
+		}
+	})
+	t.Run("automatic type is stored before the rename", func(t *testing.T) {
+		m, st, ws, _ := newGitTaskPreparationManager(t)
+		rec, root := launchedTaskSession(t, m, st, ws)
+		m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login", Type: domain.TaskTypeFix}), func() {})
+		if got := st.sessions[rec.ID].Metadata.Branch; got != "fix/login" {
+			t.Fatalf("recorded branch = %q, want fix/login", got)
+		}
+	})
+	t.Run("a type changed meanwhile wins over the model", func(t *testing.T) {
+		m, st, ws, _ := newGitTaskPreparationManager(t)
+		rec, root := launchedTaskSession(t, m, st, ws)
+		rec.TaskType = domain.TaskTypeDocs
+		st.sessions[rec.ID] = rec
+		m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login", Type: domain.TaskTypeFix}), func() {})
+		if got := st.sessions[rec.ID].Metadata.Branch; got != "docs/login" {
+			t.Fatalf("recorded branch = %q, want docs/login", got)
+		}
+	})
+	t.Run("a taken name gets a suffix on the whole name", func(t *testing.T) {
+		m, st, ws, repo := newGitTaskPreparationManager(t)
+		rec, root := launchedTaskSession(t, m, st, ws)
+		rec.TaskType = domain.TaskTypeFix
+		st.sessions[rec.ID] = rec
+		runManagerGit(t, repo, "branch", "fix/login")
+		m.nameTaskBranchLater(context.Background(), rec, root, nil, nameNow(generatedTaskName{Slug: "login"}), func() {})
+		if got := st.sessions[rec.ID].Metadata.Branch; got != "fix/login-2" {
+			t.Fatalf("recorded branch = %q, want fix/login-2", got)
+		}
+	})
+}
+
+// A branch the person wrote is never renamed, whatever the type.
+func TestExplicitBranchNeverTyped(t *testing.T) {
+	cfg := asyncChatSpawnConfig("Fix login redirect")
+	cfg.NameFromPrompt, cfg.Branch, cfg.TaskType = true, "my/branch", domain.TaskTypeFix
+	if taskNamingApplies(cfg) {
+		t.Fatal("naming applies to a user-written branch")
+	}
+	m, _, _ := newChatManager(&taskNamingLauncher{result: `{"title":"Fix login","slug":"login","type":"fix"}`})
+	wait, cancel := m.startTaskNaming(cfg, domain.SessionRecord{ID: "mer-1"}, domain.ProjectConfig{})
+	defer cancel()
+	if wait != nil {
+		t.Fatal("naming started for a user-written branch")
 	}
 }

@@ -1,7 +1,7 @@
 import { useCallback, useRef } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import { Archive, Cloud, Code2, Copy, ExternalLink, GitBranch, GitFork, Laptop, Pencil, Pin, PinOff, Play } from "@/components/app-icons";
+import { Archive, Cloud, Code2, Copy, ExternalLink, GitBranch, GitFork, Laptop, Pencil, Pin, PinOff, Play, Tag } from "@/components/app-icons";
 import type { OpenTarget } from "../../shared/editor-handoff";
 import { resumeAgentOnOpen, useCanResumeAgent } from "../hooks/useCanResumeAgent";
 import { useIsCloudSessionCreator } from "../hooks/useCloudAgentSwitch";
@@ -13,9 +13,11 @@ import { usePinSession, useUnpinSession } from "../hooks/usePinSession";
 import { workspaceQueryKeyForHost } from "../hooks/useWorkspaceQuery";
 import { aoBridge } from "../lib/bridge";
 import { CLOUD_BRANCH_FEATURE } from "../lib/move-session";
+import { changeTaskType } from "../lib/change-task-type";
 import { sessionBranchPresentation } from "../lib/session-branch";
+import { TASK_TYPES, taskTypeLabel } from "../lib/task-type";
 import { useUiStore } from "../stores/ui-store";
-import { isOrchestratorSession, primaryPR, sessionIsActive, type WorkspaceSession } from "../types/workspace";
+import { isOrchestratorSession, primaryPR, sessionIsActive, STANDALONE_WORKSPACE_ID, type WorkspaceSession } from "../types/workspace";
 import { MenuEntries, type MenuEntry } from "./menu-model";
 import { OpenTargetIcon } from "./OpenTargetIcon";
 import { useForkSessionFromMenu, useSessionForkOptions } from "./SessionForkControls";
@@ -42,6 +44,8 @@ export type SessionMenuOptions = {
 	onRename?: () => void;
 	/** Key hint for the rename row, where a focused trigger takes one. */
 	renameShortcut?: string;
+	/** Offer "Change type" for a worker on this computer or a host; the board's card menu. */
+	changeType?: boolean;
 };
 
 /**
@@ -50,7 +54,7 @@ export type SessionMenuOptions = {
  * Radix mounts only while open, so the lookups run on demand rather than once
  * per sidebar row. An absent session yields no entries.
  */
-export function useSessionMenuEntries(session: WorkspaceSession | undefined, { onArchive, onRename, renameShortcut }: SessionMenuOptions = {}): MenuEntry[] {
+export function useSessionMenuEntries(session: WorkspaceSession | undefined, { onArchive, onRename, renameShortcut, changeType }: SessionMenuOptions = {}): MenuEntry[] {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	const showGlobalToast = useUiStore((state) => state.showGlobalToast);
@@ -134,6 +138,21 @@ export function useSessionMenuEntries(session: WorkspaceSession | undefined, { o
 				accelerator: "p",
 			},
 		);
+	}
+	if (changeType && !session.cloud && !isOrchestratorSession(session) && session.workspaceId !== STANDALONE_WORKSPACE_ID) {
+		entries.push({
+			kind: "submenu",
+			id: "session-change-type",
+			icon: <Tag aria-hidden="true" />,
+			label: t("board.card.changeType"),
+			items: TASK_TYPES.map((type) => ({
+				kind: "item" as const,
+				id: `session-type-${type}`,
+				label: taskTypeLabel((key) => t(key), type) ?? type,
+				disabled: session.taskType === type,
+				onSelect: () => void changeTaskType(queryClient, session, type),
+			})),
+		});
 	}
 	if (canResume) {
 		entries.push({ kind: "item", id: "session-resume", icon: <Play aria-hidden="true" />, label: t("command.resumeAgent"), onSelect: resume });

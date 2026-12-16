@@ -42,7 +42,11 @@ import (
 // Sentinel errors returned by the Session Manager; callers match them with
 // errors.Is.
 var (
-	ErrNotFound                      = errors.New("session: not found")
+	ErrNotFound = errors.New("session: not found")
+	// ErrTaskTypeNotApplicable refuses a task type on a session that is not a worker.
+	ErrTaskTypeNotApplicable = errors.New("session: task type applies to worker sessions only")
+	// ErrInvalidTaskType refuses a task type outside the known set.
+	ErrInvalidTaskType               = errors.New("session: unknown task type")
 	ErrSemanticAcceptanceUnsupported = errors.New("session: semantic message acceptance unsupported")
 	ErrNotRestorable                 = errors.New("session: not restorable (not terminal)")
 	ErrTerminated                    = errors.New("session: terminated")
@@ -389,6 +393,8 @@ type Store interface {
 	UpdateSessionModel(ctx context.Context, id domain.SessionID, model string) (bool, error)
 	UpdateSessionEffort(ctx context.Context, id domain.SessionID, effort string) (bool, error)
 	RenameSessionIfDisplayName(ctx context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error)
+	SetSessionTaskType(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) error
+	SetSessionTaskTypeIfUnset(ctx context.Context, id domain.SessionID, t domain.TaskType, now time.Time) (bool, error)
 	// UpdateSessionArtifactOutput is the only write that changes artifact_dir
 	// and session_output_type on an existing row; UpdateSession leaves them
 	// untouched so a stale full-row write cannot revert a reconcile.
@@ -4454,7 +4460,7 @@ func (m *Manager) relaunchSessionWithPolicyAndGeneration(ctx context.Context, op
 	if !ok {
 		return RestoreResult{}, relaunchFailed("agent adapter", fmt.Errorf("%s %s: no agent adapter for harness %q", operation, rec.ID, rec.Harness))
 	}
-	systemPrompt, err := m.buildSystemPrompt(ctx, rec.Kind, rec.ProjectID, rec.ID, rec.RequestedOutput, false)
+	systemPrompt, err := m.buildSystemPrompt(ctx, rec.Kind, rec.ProjectID, rec.ID, rec.RequestedOutput, false, taskTypePromptInput{Type: rec.TaskType})
 	if err != nil {
 		return RestoreResult{}, relaunchFailed("system prompt", fmt.Errorf("%s %s: system prompt: %w", operation, rec.ID, err))
 	}
@@ -7028,6 +7034,7 @@ func seedRecordWithDefault(cfg ports.SpawnConfig, projectConfig domain.ProjectCo
 			RoleAgent:   roleOverride(cfg.Kind, projectConfig).Harness,
 		},
 		RequestedOutput:    cfg.RequestedOutput,
+		TaskType:           cfg.TaskType,
 		OutputType:         domain.SessionOutputNone,
 		TerminateOnPRMerge: resolveTerminateOnPRMerge(cfg, projectConfig, defaultPolicy),
 		AutoReviewEnabled:  projectConfig.AutoReview,
@@ -7102,6 +7109,12 @@ func aoBranch(namespace string, parts ...string) string {
 	}
 	all = append(all, parts...)
 	return strings.Join(all, "/")
+}
+
+// typedTaskBranch is a task's branch once it has a type: "<type>/<slug>", with
+// no "orchestrator/" prefix, namespace or "/root" leaf.
+func typedTaskBranch(t domain.TaskType, slug string) string {
+	return string(t) + "/" + slug
 }
 
 func generatedBranchNamespace(dataDir string) string {
@@ -7279,7 +7292,8 @@ func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, session
 		// original here; restores read it from the lineage.
 		ctx = withForkOrigin(ctx, cfg.Fork.SourceSessionID, cfg.Fork.SourceTitle, cfg.Fork.SourceWorkspace, cfg.Fork.SeedDir != "")
 	}
-	systemPrompt, err = m.buildSystemPrompt(ctx, cfg.Kind, cfg.ProjectID, sessionID, cfg.RequestedOutput, domain.NormalizeSessionMode(cfg.RequestedMode) == domain.SessionModeChat)
+	taskType := taskTypePromptInput{Type: cfg.TaskType, Auto: cfg.TaskType == "" && taskNamingApplies(cfg)}
+	systemPrompt, err = m.buildSystemPrompt(ctx, cfg.Kind, cfg.ProjectID, sessionID, cfg.RequestedOutput, domain.NormalizeSessionMode(cfg.RequestedMode) == domain.SessionModeChat, taskType)
 	if err != nil {
 		return "", "", err
 	}
@@ -7293,7 +7307,7 @@ func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, session
 // buildSystemPrompt assembles the standing instructions. chat says whether the
 // agent runs as a chat session, the only mode with the html tools and delegient render.
 // requestedOutput is the deliverable requested at spawn.
-func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind, projectID domain.ProjectID, sessionID domain.SessionID, requestedOutput domain.RequestedOutput, chat bool) (string, error) {
+func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind, projectID domain.ProjectID, sessionID domain.SessionID, requestedOutput domain.RequestedOutput, chat bool, taskType taskTypePromptInput) (string, error) {
 	project, err := m.loadProject(ctx, projectID)
 	if err != nil {
 		return "", err
@@ -7368,6 +7382,11 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 	}
 	if projectID != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, noAIAttributionPrompt)
+		if kind == domain.KindWorker && project.Kind.WithDefault() != domain.ProjectKindScratch {
+			if section := taskType.section(); section != "" {
+				cfg.AdditionalSections = append(cfg.AdditionalSections, section)
+			}
+		}
 	}
 	if artifactPrompt := strings.TrimSpace(m.artifactPrompt(sessionID, chat)); artifactPrompt != "" {
 		cfg.AdditionalSections = append(cfg.AdditionalSections, artifactPrompt)

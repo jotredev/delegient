@@ -261,7 +261,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
@@ -330,6 +330,7 @@ type GetSessionRow struct {
 	Effort                           string
 	SessionPermissions               string
 	RequestedOutput                  string
+	TaskType                         *domain.TaskType
 	ProvisionState                   domain.SessionProvisionState
 	ProvisionError                   string
 	ProvisionSteps                   string
@@ -420,6 +421,7 @@ func (q *Queries) GetSession(ctx context.Context, id domain.SessionID) (GetSessi
 		&i.Effort,
 		&i.SessionPermissions,
 		&i.RequestedOutput,
+		&i.TaskType,
 		&i.ProvisionState,
 		&i.ProvisionError,
 		&i.ProvisionSteps,
@@ -463,7 +465,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
@@ -532,6 +534,7 @@ type GetSessionByAutomationRunIDRow struct {
 	Effort                           string
 	SessionPermissions               string
 	RequestedOutput                  string
+	TaskType                         *domain.TaskType
 	ProvisionState                   domain.SessionProvisionState
 	ProvisionError                   string
 	ProvisionSteps                   string
@@ -622,6 +625,7 @@ func (q *Queries) GetSessionByAutomationRunID(ctx context.Context, automationRun
 		&i.Effort,
 		&i.SessionPermissions,
 		&i.RequestedOutput,
+		&i.TaskType,
 		&i.ProvisionState,
 		&i.ProvisionError,
 		&i.ProvisionSteps,
@@ -675,7 +679,7 @@ INSERT INTO sessions (
     preview_url, preview_revision, terminate_on_pr_merge, cleanup_generation, browser_capability_verifier,
     artifact_dir, session_output_type,
     session_mode, provider_conversation_id, controller_generation, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     created_at, updated_at, is_pinned, pinned_at, auto_inject_review, auto_inject_ci,
     provision_state, provision_error, is_task_preparation, automation_run_id, automation_launch_completed,
     client_request_id, client_request_hash, import_source, display_name_explicit, role_agent
@@ -686,7 +690,7 @@ INSERT INTO sessions (
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?
 )
 `
 
@@ -741,6 +745,7 @@ type InsertSessionParams struct {
 	Effort                           string
 	SessionPermissions               string
 	RequestedOutput                  string
+	TaskType                         *domain.TaskType
 	CreatedAt                        time.Time
 	UpdatedAt                        time.Time
 	IsPinned                         bool
@@ -811,6 +816,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 		arg.Effort,
 		arg.SessionPermissions,
 		arg.RequestedOutput,
+		arg.TaskType,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.IsPinned,
@@ -845,7 +851,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
@@ -914,6 +920,7 @@ type ListAllSessionsRow struct {
 	Effort                           string
 	SessionPermissions               string
 	RequestedOutput                  string
+	TaskType                         *domain.TaskType
 	ProvisionState                   domain.SessionProvisionState
 	ProvisionError                   string
 	ProvisionSteps                   string
@@ -1010,6 +1017,7 @@ func (q *Queries) ListAllSessions(ctx context.Context) ([]ListAllSessionsRow, er
 			&i.Effort,
 			&i.SessionPermissions,
 			&i.RequestedOutput,
+			&i.TaskType,
 			&i.ProvisionState,
 			&i.ProvisionError,
 			&i.ProvisionSteps,
@@ -1198,7 +1206,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     conversation_checkpoint_state, conversation_checkpoint_generation, conversation_checkpoint_native_id,
     conversation_checkpoint_unsettled, conversation_checkpoint_turn_id, native_checkpoint_evidence,
     native_transcript_path, auto_inject_review, auto_inject_ci, auto_review_enabled, model, effort, session_permissions,
-    requested_output,
+    requested_output, task_type,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
@@ -1267,6 +1275,7 @@ type ListSessionsByProjectRow struct {
 	Effort                           string
 	SessionPermissions               string
 	RequestedOutput                  string
+	TaskType                         *domain.TaskType
 	ProvisionState                   domain.SessionProvisionState
 	ProvisionError                   string
 	ProvisionSteps                   string
@@ -1363,6 +1372,7 @@ func (q *Queries) ListSessionsByProject(ctx context.Context, projectID *domain.P
 			&i.Effort,
 			&i.SessionPermissions,
 			&i.RequestedOutput,
+			&i.TaskType,
 			&i.ProvisionState,
 			&i.ProvisionError,
 			&i.ProvisionSteps,
@@ -1627,17 +1637,18 @@ UPDATE sessions SET
     effort = ?11,
     session_permissions = ?12,
     requested_output = ?13,
-    created_at = ?14,
-    updated_at = ?15,
-    auto_inject_review = ?16,
-    auto_inject_ci = ?17,
-    terminate_on_pr_merge = ?18,
-    provision_state = ?19,
+    task_type = ?14,
+    created_at = ?15,
+    updated_at = ?16,
+    auto_inject_review = ?17,
+    auto_inject_ci = ?18,
+    terminate_on_pr_merge = ?19,
+    provision_state = ?20,
     provision_error = '',
-    client_request_id = ?20,
-    client_request_hash = ?21,
+    client_request_id = ?21,
+    client_request_hash = ?22,
     is_task_preparation = 0
-WHERE id = ?22 AND is_task_preparation = 1
+WHERE id = ?23 AND is_task_preparation = 1
 `
 
 type PromoteTaskPreparationParams struct {
@@ -1654,6 +1665,7 @@ type PromoteTaskPreparationParams struct {
 	Effort              string
 	SessionPermissions  string
 	RequestedOutput     string
+	TaskType            *domain.TaskType
 	CreatedAt           time.Time
 	UpdatedAt           time.Time
 	AutoInjectReview    bool
@@ -1682,6 +1694,7 @@ func (q *Queries) PromoteTaskPreparation(ctx context.Context, arg PromoteTaskPre
 		arg.Effort,
 		arg.SessionPermissions,
 		arg.RequestedOutput,
+		arg.TaskType,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.AutoInjectReview,
@@ -1757,6 +1770,22 @@ func (q *Queries) RecordSessionLatestUserPrompt(ctx context.Context, arg RecordS
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const recordSupersededBranch = `-- name: RecordSupersededBranch :exec
+INSERT OR IGNORE INTO session_superseded_branches (session_id, branch)
+VALUES (?1, ?2)
+`
+
+type RecordSupersededBranchParams struct {
+	SessionID string
+	Branch    string
+}
+
+// A rename past the first one replaced this name; see UpdateSession.
+func (q *Queries) RecordSupersededBranch(ctx context.Context, arg RecordSupersededBranchParams) error {
+	_, err := q.db.ExecContext(ctx, recordSupersededBranch, arg.SessionID, arg.Branch)
+	return err
 }
 
 const renameSession = `-- name: RenameSession :execrows
@@ -2271,7 +2300,7 @@ func (q *Queries) SetSessionRuntimeReleased(ctx context.Context, arg SetSessionR
 const setSessionTaskBranch = `-- name: SetSessionTaskBranch :execrows
 UPDATE sessions SET
     branch = ?1,
-    temporary_branch = CASE WHEN ?1 <> ?2
+    temporary_branch = CASE WHEN ?1 <> ?2 AND temporary_branch = ''
         THEN ?2 ELSE temporary_branch END,
     branch_naming = FALSE,
     updated_at = ?3
@@ -2287,8 +2316,8 @@ type SetSessionTaskBranchParams struct {
 
 // Background task naming renames only the branch; the checkout never moves.
 // It applies only while the row still carries the temporary branch it renamed,
-// keeps that branch once replaced so no later write restores it, and ends
-// branch naming.
+// keeps the first branch it replaced (a later rename never overwrites it) so no
+// later write restores it, and ends branch naming.
 func (q *Queries) SetSessionTaskBranch(ctx context.Context, arg SetSessionTaskBranchParams) (int64, error) {
 	result, err := q.db.ExecContext(ctx, setSessionTaskBranch,
 		arg.Branch,
@@ -2296,6 +2325,39 @@ func (q *Queries) SetSessionTaskBranch(ctx context.Context, arg SetSessionTaskBr
 		arg.UpdatedAt,
 		arg.ID,
 	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
+const setSessionTaskType = `-- name: SetSessionTaskType :exec
+UPDATE sessions SET task_type = ?1, updated_at = ?2 WHERE id = ?3
+`
+
+type SetSessionTaskTypeParams struct {
+	TaskType  *domain.TaskType
+	UpdatedAt time.Time
+	ID        domain.SessionID
+}
+
+func (q *Queries) SetSessionTaskType(ctx context.Context, arg SetSessionTaskTypeParams) error {
+	_, err := q.db.ExecContext(ctx, setSessionTaskType, arg.TaskType, arg.UpdatedAt, arg.ID)
+	return err
+}
+
+const setSessionTaskTypeIfUnset = `-- name: SetSessionTaskTypeIfUnset :execrows
+UPDATE sessions SET task_type = ?1, updated_at = ?2 WHERE id = ?3 AND task_type IS NULL
+`
+
+type SetSessionTaskTypeIfUnsetParams struct {
+	TaskType  *domain.TaskType
+	UpdatedAt time.Time
+	ID        domain.SessionID
+}
+
+func (q *Queries) SetSessionTaskTypeIfUnset(ctx context.Context, arg SetSessionTaskTypeIfUnsetParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, setSessionTaskTypeIfUnset, arg.TaskType, arg.UpdatedAt, arg.ID)
 	if err != nil {
 		return 0, err
 	}
@@ -2424,7 +2486,9 @@ const updateSession = `-- name: UpdateSession :exec
 UPDATE sessions SET
     issue_id = ?, kind = ?, harness = ?, reviewer_harness = ?, reviewer_agent_config = ?, auto_review_enabled = ?,
     activity_state = ?, activity_last_at = ?, first_signal_at = ?, is_terminated = ?,
-    branch = CASE WHEN temporary_branch <> '' AND temporary_branch = ? THEN branch ELSE ? END, workspace_path = ?, workspace_repo_path = ?, diff_base_sha = ?, diff_base_ref = ?, runtime_handle_id = ?,
+    branch = CASE WHEN (temporary_branch <> '' AND temporary_branch = ?)
+        OR EXISTS (SELECT 1 FROM session_superseded_branches sb WHERE sb.session_id = sessions.id AND sb.branch = ?)
+        THEN branch ELSE ? END, workspace_path = ?, workspace_repo_path = ?, diff_base_sha = ?, diff_base_ref = ?, runtime_handle_id = ?,
     runtime_launch_id = ?, agent_session_id = ?, agent_session_id_launch_id = ?, native_identity_observed_at = ?, prompt = ?,
     latest_user_prompt = ?, latest_user_prompt_at = ?, latest_assistant_update = ?, latest_assistant_update_at = ?,
     conversation_checkpoint_state = ?, conversation_checkpoint_generation = ?, conversation_checkpoint_native_id = ?,
@@ -2451,6 +2515,7 @@ type UpdateSessionParams struct {
 	IsTerminated                     bool
 	TemporaryBranch                  string
 	Branch                           string
+	Branch_2                         string
 	WorkspacePath                    string
 	WorkspaceRepoPath                string
 	DiffBaseSha                      string
@@ -2491,7 +2556,8 @@ type UpdateSessionParams struct {
 }
 
 // The title has narrow writers only, and a renamed task's temporary branch is
-// never written back, so a write from an older read cannot undo either.
+// never written back, nor is any name a later rename replaced, so a write from
+// an older read cannot undo either.
 func (q *Queries) UpdateSession(ctx context.Context, arg UpdateSessionParams) error {
 	_, err := q.db.ExecContext(ctx, updateSession,
 		arg.IssueID,
@@ -2506,6 +2572,7 @@ func (q *Queries) UpdateSession(ctx context.Context, arg UpdateSessionParams) er
 		arg.IsTerminated,
 		arg.TemporaryBranch,
 		arg.Branch,
+		arg.Branch_2,
 		arg.WorkspacePath,
 		arg.WorkspaceRepoPath,
 		arg.DiffBaseSha,
