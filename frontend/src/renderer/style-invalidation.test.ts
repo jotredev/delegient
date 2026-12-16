@@ -12,6 +12,8 @@ import { describe, expect, it } from "vitest";
  *   :is() turns every ancestor into a :has() anchor. Use the focus-visible-in-*
  *   variants in styles.css, or a plain arbitrary variant such as
  *   `[.x:has(...)>&]`.
+ * - has-focus-visible: and has-[:focus-visible]: are the same :has() anchor on one
+ *   element. Use the focus-visible-within: variant in styles.css.
  * - group-last, group-first, group-odd, ... and in-[...] with a structural
  *   pseudo-class: `:last-child` on any ancestor, so adding a node to <body>
  *   restyles the whole document. Match the one ancestor with child
@@ -30,6 +32,8 @@ const STRUCTURAL = "has|first|last|only|odd|even|empty|nth";
 const FORBIDDEN = [
 	new RegExp(`\\b(?:group|peer)-(?:${STRUCTURAL})(?:-[\\w-]*\\[[^\\s"'\`]*?\\]|-[\\w-]+)?(?:/[\\w-]+)?:[\\w[!-]`, "g"),
 	/\bin-\[[^\s"'`\]]*(?::has\(|:first|:last|:only|:nth|:empty)[^\s"'`]*\]:[\w[!-]/g,
+	// has-focus-visible / has-[:focus-visible]: compile to `X:has(:focus-visible)`; use focus-visible-within:.
+	/\bhas-(?:focus-visible|\[:focus-visible\]):[\w[!-]/g,
 ];
 
 function sourceFiles(directory: string): string[] {
@@ -177,6 +181,9 @@ describe("style invalidation", () => {
 		expect(hits("group\u002dnth-last-of-type-2:block")).toBe(true);
 		expect(hits("peer\u002dfirst-of-type:mt-0")).toBe(true);
 		expect(hits("in-\u005btr:first-child]:pt-3")).toBe(true);
+		expect(hits("has\u002dfocus-visible:outline-2")).toBe(true);
+		expect(hits("has\u002d\u005b:focus-visible]:ring-2")).toBe(true);
+		expect(hits("focus-visible-within:ring-2")).toBe(false);
 		expect(hits("focus-visible-in-session-row:opacity-100")).toBe(false);
 		expect(hits("[:last-child>*>&]:pb-0")).toBe(false);
 		expect(hits("group-hover/session-row:opacity-100")).toBe(false);

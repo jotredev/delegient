@@ -643,7 +643,7 @@ function FormField({
 							<label
 								key={option.value}
 								className={cn(
-									"group relative flex min-w-0 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40",
+									"group relative flex min-w-0 cursor-pointer items-start gap-3 rounded-lg px-2 py-2 transition-colors focus-visible-within:ring-2 focus-visible-within:ring-ring/40",
 									checked ? "bg-logo-accent/[0.1]" : "hover:bg-interactive-hover",
 								)}
 							>
@@ -764,7 +764,7 @@ function FormField({
 			<>
 				{/* The field itself is borderless here and global CSS strips rings from
 				    the focused element, so the row carries focus like a choice row does. */}
-				<div className="mx-2 mt-0.5 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1 has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-ring/40">
+				<div className="mx-2 mt-0.5 flex min-w-0 items-center gap-3 rounded-lg px-2 py-1 focus-visible-within:ring-2 focus-visible-within:ring-ring/40">
 					<span aria-hidden="true" className="grid size-[18px] shrink-0 place-items-center rounded-[5px] border text-[10px] font-medium leading-none tabular-nums transition-colors border-border-strong text-muted-foreground">
 						0
 					</span>

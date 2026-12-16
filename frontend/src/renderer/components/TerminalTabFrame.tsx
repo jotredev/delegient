@@ -129,7 +129,7 @@ export function TerminalTabFrame({
 				// Focus rings are off app-wide, so keyboard focus shows as the hover wash.
 				active
 					? "bg-overlay text-foreground"
-					: "text-passive hover:bg-raised hover:text-foreground has-[:focus-visible]:bg-raised has-[:focus-visible]:text-foreground in-data-dragging:bg-raised in-data-dragging:text-foreground",
+					: "text-passive hover:bg-raised hover:text-foreground focus-visible-within:bg-raised focus-visible-within:text-foreground in-data-dragging:bg-raised in-data-dragging:text-foreground",
 			)}
 			data-active={active || undefined}
 			data-pill-animated={pillGroup ? "" : undefined}

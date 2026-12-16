@@ -384,7 +384,7 @@ export function MediaSlider({ className, disabled, label, max, onChange, seconda
 	return (
 		<div
 			className={cn(
-				"relative flex h-4 items-center rounded-sm hover:[--slider-thumb:1] has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring has-focus-visible:[--slider-thumb:1]",
+				"relative flex h-4 items-center rounded-sm hover:[--slider-thumb:1] focus-visible-within:outline-2 focus-visible-within:outline-offset-2 focus-visible-within:outline-ring focus-visible-within:[--slider-thumb:1]",
 				disabled && "opacity-50",
 				className,
 			)}
