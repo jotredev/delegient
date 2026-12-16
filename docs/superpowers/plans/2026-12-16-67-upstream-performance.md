@@ -147,7 +147,7 @@ Tasks run in series (shared `styles.css`, `ChatWorkspace.tsx`, `useSessionPrevie
 
 ### Task 8: Sidebar hover and document flags (AO #9492, `87a9bd2ad`)
 
-**Files:** `styles.css`, `components/Sidebar.tsx`, `hooks/useSessionPreviewHover.ts`, `components/SessionArchiveDialog.tsx`, the side-chats component (`IndependentSideChats`, path as found; skip if absent), `src/main/browser-view-host.ts`, the components that own the replaced `html:has()`/`body:has()` rules; tests `style-invalidation.test.ts`, `Sidebar.test.tsx`, `useSessionPreviewHover.test.tsx`.
+**Files:** `styles.css`, `components/Sidebar.tsx`, `hooks/useSessionPreviewHover.ts`, `components/SessionArchiveDialog.tsx`, `components/chat/IndependentSideChats.tsx`, `src/main/browser-view-host.ts`, the components that own the replaced `html:has()`/`body:has()` rules; tests `style-invalidation.test.ts`, `Sidebar.test.tsx`, `useSessionPreviewHover.test.tsx`.
 
 **Interfaces:**
 - Produces: `useDocumentFlag(name: string, on: boolean): void` setting `data-<name>` on `<html>`; hover intent 140 ms cold / 50 ms warm; `SessionRowMutationsContext` provided once by `Sidebar`; hidden idle non-audible non-localhost browser tabs frozen after 60 s.
