@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { aoBridge } from "./bridge";
 import { installWindowActivity } from "./window-activity";
 
 function setHidden(value: boolean) {
@@ -57,6 +58,14 @@ describe("installWindowActivity", () => {
 		dispose();
 		dispose = undefined;
 		expect(off).toHaveBeenCalled();
+	});
+
+	it("keeps the web fallback bridge active even when the page reports no focus", async () => {
+		vi.spyOn(document, "hasFocus").mockReturnValue(false);
+		dispose = installWindowActivity(document, window, aoBridge.window);
+		await Promise.resolve();
+		window.dispatchEvent(new Event("blur"));
+		expect(root.dataset.windowInactive).toBeUndefined();
 	});
 
 	it("removes both attributes when disposed", () => {

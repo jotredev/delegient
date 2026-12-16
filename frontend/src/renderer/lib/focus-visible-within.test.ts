@@ -99,4 +99,21 @@ describe("focus-visible-within", () => {
 		action.focus();
 		expect(row.hasAttribute(FOCUS_VISIBLE_WITHIN)).toBe(false);
 	});
+
+	it("marks a wrapper inserted around a middle ancestor on the next sync", () => {
+		vi.useFakeTimers();
+		const { row, actions, action } = build();
+		focusVisible(true);
+		install();
+		action.focus();
+		// Re-parenting makes jsdom drop focus, so pin it: only the ancestor chain changes.
+		vi.spyOn(document, "activeElement", "get").mockReturnValue(action);
+		const wrapper = document.createElement("section");
+		row.insertBefore(wrapper, actions);
+		wrapper.append(actions);
+		vi.advanceTimersByTime(250);
+		expect(wrapper.hasAttribute(FOCUS_VISIBLE_WITHIN)).toBe(true);
+		expect(actions.hasAttribute(FOCUS_VISIBLE_WITHIN)).toBe(true);
+		expect(row.hasAttribute(FOCUS_VISIBLE_WITHIN)).toBe(true);
+	});
 });

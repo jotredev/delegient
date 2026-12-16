@@ -23,6 +23,14 @@ function keyboardFocused(doc: Document): Element | null {
 	}
 }
 
+function sameChain(from: Element, marked: Element[], root: Document): boolean {
+	let index = 0;
+	for (let element = from.parentElement; element && element !== root.body && element !== root.documentElement; element = element.parentElement) {
+		if (marked[index++] !== element) return false;
+	}
+	return index === marked.length;
+}
+
 /** Starts keeping the attribute in step with focus in `root`; the returned function stops and clears it. */
 export function installFocusVisibleWithin(root: Document = document): () => void {
 	let focused: Element | null = null;
@@ -41,8 +49,8 @@ export function installFocusVisibleWithin(root: Document = document): () => void
 
 	const sync = () => {
 		const next = keyboardFocused(root);
-		// Same element under the same parent: nothing to change.
-		if (next && next === focused && next.parentElement === marked[0]) return;
+		// Same element under the same chain of ancestors: nothing to change.
+		if (next && next === focused && sameChain(next, marked, root)) return;
 		clear();
 		if (!next) return;
 		focused = next;

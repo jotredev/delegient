@@ -99,17 +99,9 @@ export const aoBridge: AoBridge =
 			onMaximized: () => () => undefined,
 			isFullScreen: async () => false,
 			onFullScreen: () => () => undefined,
-			isFocused: async () => document.hasFocus(),
-			onFocused: (listener: (focused: boolean) => void) => {
-				const onFocus = () => listener(true);
-				const onBlur = () => listener(false);
-				window.addEventListener("focus", onFocus);
-				window.addEventListener("blur", onBlur);
-				return () => {
-					window.removeEventListener("focus", onFocus);
-					window.removeEventListener("blur", onBlur);
-				};
-			},
+			// Headless and Playwright pages report no focus; the web fallback never marks the window inactive.
+			isFocused: async () => true,
+			onFocused: () => () => undefined,
 		},
 		theme: {
 			set: async () => undefined,

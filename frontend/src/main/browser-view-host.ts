@@ -1229,7 +1229,6 @@ export function createBrowserViewHost(
     if (attachedHere) {
       try {
         debug.attach?.("1.3");
-        entry.debuggerClaimed = false;
         entry.debuggerAttachedByLifecycle = true;
       } catch {
         return;
