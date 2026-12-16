@@ -5870,8 +5870,8 @@ html[data-shell-linux] body > .files-popout-overlay {
 
 /* In flow, but still the positioning box for the filter's search icon. It
    keeps its width while focused: widening would push the pickers aside. */
-.files-popout-titlebar:has(> .files-popout-titlebar__start) > label,
-.files-popout-titlebar:has(> .files-popout-titlebar__start) > label:focus-within {
+.files-popout-titlebar:has(> .files-popout-titlebar__start) > .files-popout-titlebar__filter,
+.files-popout-titlebar:has(> .files-popout-titlebar__start) > .files-popout-titlebar__filter:focus-within {
 	position: relative;
 	left: auto;
 	order: 1;
@@ -6299,8 +6299,11 @@ html[data-shell-linux] body > .files-popout-overlay {
 	display: none;
 }
 
-/* With its close gone, the title does not fade out under it. */
-.browser-panel__tab-strip:has(> .browser-panel__tab:nth-child(8)) > .browser-panel__tab:not(:has([data-active])) [data-terminal-tab-frame] > button {
+/* With its close gone, the title does not fade out under it. The title is
+ * matched by its attribute, not as `button`: a bare tag after a `:has()` makes
+ * Chromium restyle every button under any changed node, which is the whole
+ * chat on each streamed row. */
+.browser-panel__tab-strip:has(> .browser-panel__tab:nth-child(8)) > .browser-panel__tab:not(:has([data-active])) [data-terminal-tab-frame] > [data-terminal-tab-select] {
 	mask-image: none;
 }
 
@@ -8295,9 +8298,19 @@ html[data-new-desktop-ui] [role="menu"] :is([role="menuitem"], [role="menuitemch
  * start on one edge and the letter keys carry the scanning. A submenu's
  * chevron (pushed right with ml-auto) stays, and so does an app's logo
  * ("Open in" and its apps), which names the row faster than its word. A
- * menu that lists apps keeps every row's icon, so "Copy path" lines up. */
-html[data-new-desktop-ui] [role="menu"]:not(:has(> [role="menuitem"]:not([aria-haspopup]) > .open-target-icon)) .action-menu-item > svg:not(.ml-auto, .open-target-icon) {
-	display: none;
+ * menu that lists apps keeps every row's icon, so "Copy path" lines up.
+ *
+ * The menu decides and its rows read the answer through a style query. A
+ * `:has()` on the menu with the icon as the matched element makes Chromium
+ * restyle every svg under any changed node, the whole chat on each streamed row. */
+html[data-new-desktop-ui] [role="menu"]:not(:has(> [role="menuitem"]:not([aria-haspopup]) > .open-target-icon)) {
+	--action-menu-icons: none;
+}
+
+@container style(--action-menu-icons: none) {
+	html[data-new-desktop-ui] [role="menu"] .action-menu-item > svg:not(.ml-auto, .open-target-icon) {
+		display: none;
+	}
 }
 
 /* Stay Awake's switch row wraps its icon in a span, which the rule above
