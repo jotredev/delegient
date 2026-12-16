@@ -326,6 +326,7 @@ var shippedMigrations = map[int64]string{
 	20261215181255831: "20261215181255831_session_task_type.sql",
 	20261215192609595: "20261215192609595_session_task_type_cdc.sql",
 	20261215192610742: "20261215192610742_session_superseded_branches.sql",
+	20261216203033574: "20261216203033574_pr_summary_cdc.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they

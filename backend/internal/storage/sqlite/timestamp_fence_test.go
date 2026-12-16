@@ -120,6 +120,10 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// review_run_worker_notice_pending only fires on status updates. Timestamp
 	// repair preserves notice state (TestTimestampRepairPreservesReviewDoneNotices).
 	// pr_cdc_update also watches the merge queue columns, which repair never writes.
+	// PR update triggers ignore timestamp values. Repair preserves the NULL
+	// status of review_observed_at and never inserts or deletes rows in the
+	// PR, details, review or comment tables.
+	// pr_checks_cdc_update also compares url, which repair never writes.
 	// sessions_cdc_update also watches role_agent and task_type, which repair never writes.
 	// telemetry_lifetime_work_sessions_* fire on INSERT and on
 	// is_task_preparation updates; repair does neither.
@@ -131,7 +135,7 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// (started_at, finished_at, ended_at), so a representation-only rewrite of a
 	// timestamp never fires them. workflow_node_briefs_cdc_update watches body,
 	// criteria_json and planned_files_json only, never updated_at.
-	const reviewed = "b67d29a8af197ea4249572f20ad13ffc5248c6851f1055981c813f602fc2db3e"
+	const reviewed = "4d7453a12c8989a97b532c457fcf97f5ea924e22210912478bf4eea9524c62a1"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}
