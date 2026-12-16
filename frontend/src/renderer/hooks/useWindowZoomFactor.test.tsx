@@ -16,7 +16,7 @@ describe("macOS window zoom chrome", () => {
 		const { result, unmount } = renderHook(useWindowZoomFactor);
 		zoom = 0.75;
 		act(() => window.dispatchEvent(new Event("resize")));
-		await waitFor(() => expect(result.current).toBe(0.75));
+		await waitFor(() => expect(result.current).toBe(0.75), { timeout: 1000 });
 		expect(document.documentElement.style.getPropertyValue("--ao-window-zoom")).toBe("0.75");
 		expect(document.documentElement.style.getPropertyValue("--size-topbar-primary")).toBe("36px");
 		unmount();
@@ -36,5 +36,26 @@ describe("macOS window zoom chrome", () => {
 		act(() => publish(1.25));
 		await act(async () => resolve(1));
 		expect(result.current).toBe(1.25);
+	});
+
+	it("refreshes the zoom factor once after a burst of resize events", async () => {
+		vi.useFakeTimers();
+		try {
+			const getZoomFactor = vi.spyOn(aoBridge.window, "getZoomFactor").mockResolvedValue(1);
+			vi.spyOn(aoBridge.window, "onZoomFactor").mockReturnValue(() => undefined);
+			renderHook(useWindowZoomFactor);
+			expect(getZoomFactor).toHaveBeenCalledTimes(1);
+			for (let i = 0; i < 20; i++) {
+				act(() => window.dispatchEvent(new Event("resize")));
+				vi.advanceTimersByTime(10);
+			}
+			expect(getZoomFactor).toHaveBeenCalledTimes(1);
+			await act(async () => {
+				vi.advanceTimersByTime(200);
+			});
+			expect(getZoomFactor).toHaveBeenCalledTimes(2);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 });

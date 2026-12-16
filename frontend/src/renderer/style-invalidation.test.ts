@@ -165,4 +165,9 @@ describe("style invalidation", () => {
 		expect(hits("in-data-dragging:opacity-0")).toBe(false);
 		expect(hits("has-[[data-state=open]]:opacity-100")).toBe(false);
 	});
+
+	it("paint-contains expanded sidebar section scrollers so resizes skip their rows", () => {
+		const css = readFileSync(path.resolve(process.cwd(), "src/renderer/styles.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+		expect(css).toMatch(/\[data-slot="sidebar"\]\[data-state="expanded"\] \[data-sidebar-section-scroller\]\s*\{[^}]*contain:\s*layout style paint;/);
+	});
 });

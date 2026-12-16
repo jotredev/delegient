@@ -63,6 +63,28 @@ describe("TitlebarNav", () => {
 		window.removeEventListener("resize", onResize);
 	});
 
+	it("fits the brand on fullscreen or zoom changes but not on every window resize", () => {
+		const sidebar = document.createElement("div");
+		sidebar.setAttribute("data-slot", "sidebar-container");
+		document.body.appendChild(sidebar);
+		const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect");
+		try {
+			const { container, rerender } = render(<TitlebarNav />);
+			const brand = container.querySelector<HTMLElement>('[data-slot="titlebar-brand"] span, [data-sidebar-brand]');
+			expect(brand).not.toBeNull();
+			const fits = () => rect.mock.contexts.filter((el) => el === brand).length;
+			const initial = fits();
+			expect(initial).toBeGreaterThan(0);
+			for (let i = 0; i < 5; i++) window.dispatchEvent(new Event("resize"));
+			expect(fits()).toBe(initial);
+			rerender(<TooltipProvider><TitlebarNav isFullScreen /></TooltipProvider>);
+			expect(fits()).toBeGreaterThan(initial);
+		} finally {
+			rect.mockRestore();
+			sidebar.remove();
+		}
+	});
+
 	it("exposes the sidebar's expanded state on the fixed toggle", () => {
 		render(<TitlebarNav />);
 		const toggle = screen.getByRole("button", { name: "Collapse sidebar" });

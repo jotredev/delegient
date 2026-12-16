@@ -1061,6 +1061,26 @@ describe("ChatWorkspace timeline", () => {
 		}
 	});
 
+	it("re-checks minimap crowding on a width change but not on a height-only resize", () => {
+		const observers = captureResizeObservers();
+		try {
+			render(<ChatWorkspace snapshot={chatFixtureLongHistory(8)} />);
+			const log = screen.getByRole("log");
+			const track = screen.getByTestId("chat-conversation-minimap");
+			const trackRect = vi.spyOn(track, "getBoundingClientRect");
+			act(() => observers.resize(log, 768, 800));
+			const afterFirst = trackRect.mock.calls.length;
+			expect(afterFirst).toBeGreaterThan(0);
+			act(() => observers.resize(log, 768, 640));
+			act(() => observers.resize(log, 768, 500));
+			expect(trackRect.mock.calls.length).toBe(afterFirst);
+			act(() => observers.resize(log, 700, 500));
+			expect(trackRect.mock.calls.length).toBeGreaterThan(afterFirst);
+		} finally {
+			observers.restore();
+		}
+	});
+
 	it("shows a local human echo until the matching durable turn arrives", () => {
 		const snapshot = idleSnapshot(chatFixtureEmpty);
 		const localEchos = [

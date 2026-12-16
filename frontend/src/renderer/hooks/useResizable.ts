@@ -147,7 +147,10 @@ export function useResizable({
 				frame = null;
 				// A drag owns the width until it ends.
 				if (activeDragCleanupRef.current) return;
-				const next = Math.min(maxValue(), Math.max(minValue(), preferredWidthRef.current));
+				// Only ever grows the sidebar, so skip the max read unless it must.
+				const desired = Math.max(minValue(), preferredWidthRef.current);
+				if (desired <= widthRef.current + 0.5) return;
+				const next = Math.min(maxValue(), desired);
 				if (next > widthRef.current + 0.5) apply(next);
 			});
 		};

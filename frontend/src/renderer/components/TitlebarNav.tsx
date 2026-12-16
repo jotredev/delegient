@@ -121,25 +121,30 @@ export function TitlebarNav({
     if (!showBrand) return;
     const sidebar = document.querySelector<HTMLElement>('[data-slot="sidebar-container"]');
     if (!sidebar) return;
+    let lastSidebarWidth = -1;
     const fit = () => {
       const brand = brandRef.current;
       if (!brand) return;
       // Layout width, not its painted right edge: the sidebar may still be sliding
       // in from off-canvas when this runs, and the slide leaves offsetWidth alone.
-      const available = sidebar.offsetWidth - brand.getBoundingClientRect().left - 12;
+      const sidebarWidth = sidebar.offsetWidth;
+      if (sidebarWidth === lastSidebarWidth) return;
+      lastSidebarWidth = sidebarWidth;
+      const available = sidebarWidth - brand.getBoundingClientRect().left - 12;
       setBrandMaxWidth(Math.max(24, Math.floor(available)));
     };
     // Interface v2 lets the observer's report on attach do the first fit, so
     // there is no forced layout inside the toggle's task.
     if (!newDesktopUi) fit();
+    // No window resize listener: a sidebar width change reaches the observer, and
+    // fullscreen or zoom (which move the brand without resizing the sidebar)
+    // re-run this effect, which starts from a fresh width.
     const observer = new ResizeObserver(fit);
     observer.observe(sidebar);
-    window.addEventListener("resize", fit);
     return () => {
       observer.disconnect();
-      window.removeEventListener("resize", fit);
     };
-  }, [showBrand, newDesktopUi]);
+  }, [showBrand, newDesktopUi, isFullScreen, zoomFactor]);
 
   return (
     <div

@@ -3370,6 +3370,48 @@ describe("Sidebar", () => {
 		}
 	});
 
+	it("reuses the measured brand floor across viewport resizes until the chrome changes", async () => {
+		const brand = document.createElement("span");
+		brand.setAttribute("data-sidebar-brand", "");
+		const label = document.createElement("span");
+		label.setAttribute("data-brand-label", "");
+		brand.append(label);
+		document.body.append(brand);
+		brand.getBoundingClientRect = () => ({ width: 130 }) as DOMRect;
+		const labelRect = vi.fn(() => ({ left: 60 }) as DOMRect);
+		label.getBoundingClientRect = labelRect;
+		Object.defineProperty(label, "scrollWidth", { value: 100 });
+		const originalWidth = window.innerWidth;
+		const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		try {
+			renderSidebar();
+			// The first resize measures; later ones with a new viewport size reuse it.
+			window.innerWidth = originalWidth + 10;
+			window.dispatchEvent(new Event("resize"));
+			await frame();
+			const measured = labelRect.mock.calls.length;
+			expect(measured).toBeGreaterThan(0);
+			window.innerWidth = originalWidth + 20;
+			window.dispatchEvent(new Event("resize"));
+			await frame();
+			window.innerWidth = originalWidth + 30;
+			window.dispatchEvent(new Event("resize"));
+			await frame();
+			expect(labelRect.mock.calls.length).toBe(measured);
+
+			// A zoom change moves the label, so the next resize measures again.
+			document.documentElement.style.setProperty("--ao-window-zoom", "1.25");
+			window.innerWidth = originalWidth + 40;
+			window.dispatchEvent(new Event("resize"));
+			await frame();
+			expect(labelRect.mock.calls.length).toBeGreaterThan(measured);
+		} finally {
+			window.innerWidth = originalWidth;
+			document.documentElement.style.removeProperty("--ao-window-zoom");
+			brand.remove();
+		}
+	});
+
 	it("shows a quiet dot when idle, the spinner while working, and markers once the agent stops", () => {
 		renderSidebar({
 			workspaces: [

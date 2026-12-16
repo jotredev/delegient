@@ -7,7 +7,7 @@ import { SideCloseController } from "./main/side-close-controller";
 import { SideLaunchRecovery } from "./main/side-launch-recovery";
 import { launchTriageInTerminal } from "./main/triage-launch";
 import { initializeDesktopLog } from "./main/desktop-log";
-import { syncMacWindowButtons } from "./main/window-chrome";
+import { createResizeChromeSync, createZoomSender, syncMacWindowButtons } from "./main/window-chrome";
 import { MAC_INTERFACE_V2_EDGE_EXTRA, MAC_TRAFFIC_LIGHT_ROW_HEIGHT, MAC_WINDOW_BUTTON_X, MAC_WINDOW_BUTTON_RADIUS } from "./shared/window-chrome";
 import { finishUpdateQuit } from "./main/update-quit";
 import { acknowledgeMacUpdateRestart } from "./main/mac-update-progress";
@@ -1568,16 +1568,22 @@ async function createWindowInternal(): Promise<void> {
 		});
 	}
 
-	// Resizes fire per frame, so they only push what changed; show, restore,
-	// reload and zoom re-apply the native background in full.
+	// Resizes fire per frame, so a drag debounces the native chrome sync and
+	// flushes it once the resize settles, skipping unchanged zoom factors; show,
+	// restore, reload and zoom re-apply the native background in full.
+	const sendZoomFactor = createZoomSender(shellWebContents);
 	const syncWindowChrome = (force = true) => {
+		resizeChromeSync.cancel();
 		if (!mainWindow || shellWebContents.isDestroyed()) return;
 		syncNativeWindowBackground(force);
 		if (process.platform === "darwin") syncMacWindowButtons(mainWindow, shellWebContents, macWindowEdgeExtra);
-		shellWebContents.send("window:zoom", shellWebContents.getZoomFactor());
+		sendZoomFactor(force);
 	};
-	// Resize/zoom and fullscreen exit can reset AppKit's button placement.
-	mainWindow.on("resize", () => syncWindowChrome(false));
+	const resizeChromeSync = createResizeChromeSync(syncWindowChrome, 120);
+	// Resize settle, zoom, and fullscreen exit can reset AppKit's button placement.
+	mainWindow.on("resize", resizeChromeSync.schedule);
+	mainWindow.on("resized", resizeChromeSync.flush);
+	mainWindow.on("closed", resizeChromeSync.cancel);
 	mainWindow.on("show", () => syncWindowChrome());
 	mainWindow.on("restore", () => syncWindowChrome());
 	shellWebContents.on("did-finish-load", () => syncWindowChrome());

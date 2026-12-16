@@ -3155,6 +3155,14 @@ html.sidebar-reordering * {
 	opacity: 1;
 }
 
+/* Expanded sidebar section scrollers already clip to their scrollport and hold
+ * no fixed-position descendants (menus and cards render in portals); paint
+ * containment lets Chromium skip re-layerizing the masked rows when the center
+ * panel or window resizes. */
+[data-slot="sidebar"][data-state="expanded"] [data-sidebar-section-scroller] {
+	contain: layout style paint;
+}
+
 @media (prefers-reduced-motion: reduce) {
 	.ao-startup-checklist__row {
 		animation: none;
