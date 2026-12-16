@@ -2135,6 +2135,9 @@ describe("ChatWorkspace timeline", () => {
 			screen.queryAllByRole("button", { name: /^Read README\.md/ }).find((button) => button !== screen.queryByTestId("live-working-row"));
 		expect(task()).toHaveTextContent(/^Reading README\.md$/);
 		expect(shimmer()).not.toBeNull();
+		// The band runs as a masked copy moved by transform, not as a painted gradient.
+		expect(shimmer()).toHaveClass("chat-working-shimmer--swept");
+		expect(task().querySelector(".chat-working-sweep [data-text]")).toHaveAttribute("data-text", "Reading README.md");
 		expect(listRow()).toBeUndefined();
 
 		// Done within a blink, it still stays beside the loader for a moment, saying
@@ -2142,6 +2145,7 @@ describe("ChatWorkspace timeline", () => {
 		view.rerender(<ChatWorkspace snapshot={snapshot("completed", 1)} />);
 		expect(task()).toHaveTextContent(/^Read README\.md$/);
 		expect(shimmer()).toBeNull();
+		expect(task().querySelector(".chat-working-sweep")).toBeNull();
 		expect(listRow()).toBeUndefined();
 
 		// ...then moves up into the list, and the live row goes back to Thinking.

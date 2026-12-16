@@ -39,6 +39,7 @@ import {
 	Info,
 	Loader2,
 	MoreVertical,
+	SpinningIcon,
 } from "@/components/app-icons";
 import { InfoRow, InfoRowLabelButton, InfoRowLink } from "./InspectorInfoRow";
 import type { components } from "../../api/schema";
@@ -3017,7 +3018,7 @@ function ReviewStatusLine({
 		].filter(Boolean);
 		return (
 			<p className={lineClass} role="status">
-				<Loader2 aria-hidden="true" className="size-icon-xs shrink-0 animate-spin text-working" />
+				<SpinningIcon aria-hidden="true" className="size-icon-xs shrink-0 animate-spin text-working" icon={Loader2} />
 				<span className="min-w-0 truncate text-foreground">{label}</span>
 				{facts.length > 0 ? <span className="shrink-0 tabular-nums text-passive">{facts.join(" · ")}</span> : null}
 			</p>

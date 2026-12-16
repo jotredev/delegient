@@ -16,7 +16,7 @@
 
 import { memo, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ChevronRight, Loader2 } from "@/components/app-icons";
+import { ChevronRight, Loader2, SpinningIcon } from "@/components/app-icons";
 import { cn } from "../../lib/utils";
 import { Pressable } from "../ui/pressable";
 import { ActivityRow, ActivityTransition, RevealedChatActivity } from "./ChatTimelineItems";
@@ -135,7 +135,7 @@ export const ActivityRun = memo(function ActivityRun({
 					</span>
 				) : null}
 				{running ? (
-					<Loader2 aria-hidden="true" className="size-3 animate-spin text-muted-foreground/60" />
+					<SpinningIcon aria-hidden="true" className="size-3 animate-spin text-muted-foreground/60" icon={Loader2} />
 				) : null}
 				{/* Always visible: the line has to read as openable, or a reader who
 				    wants the detail has no reason to think it is there. */}
@@ -485,7 +485,7 @@ function NestedAgentRun({ nodes }: { nodes: ActivityNode[] }) {
 			>
 				<span className="font-medium text-foreground/80">Subagent</span>
 				<span>{count} {count === 1 ? "step" : "steps"}</span>
-				{running ? <Loader2 aria-hidden="true" className="size-3 animate-spin" /> : null}
+				{running ? <SpinningIcon aria-hidden="true" className="size-3 animate-spin" icon={Loader2} /> : null}
 				<ChevronRight aria-hidden="true" className={cn("size-3 transition-transform", open && "rotate-90")} />
 			</Pressable>
 			<AnimatePresence initial={false}>

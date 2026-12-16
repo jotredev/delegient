@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 import { LatticeLoader } from "./LatticeLoader";
@@ -25,11 +27,15 @@ describe("LatticeLoader", () => {
 			"9", "8", "7", "6",
 		]);
 
-		// Each step starts a twelfth of a lap after the one before, all already
-		// under way when the lattice mounts.
-		const delays = [0, 1, 2, 3, 7, 11, 15, 14, 13, 12, 8, 4].map((cell) =>
-			Number.parseInt(dots[cell]!.style.animationDelay, 10),
-		);
-		expect(delays).toEqual([-1200, -1100, -1000, -900, -800, -700, -600, -500, -400, -300, -200, -100]);
+		// Each step's twelfth-of-a-lap offset is in its own keyframes, not in a delay.
+		for (const dot of dots) expect(dot.style.animationDelay).toBe("");
+	});
+
+	it("has keyframes and a selector for every trail step in styles.css", () => {
+		const css = readFileSync(path.resolve(process.cwd(), "src/renderer/styles.css"), "utf8");
+		for (let step = 0; step < 12; step++) {
+			expect(css).toContain(`@keyframes chat-lattice-trail-${step} {`);
+			expect(css).toContain(`.chat-lattice-dot[data-trail-step="${step}"] { animation-name: chat-lattice-trail-${step}; }`);
+		}
 	});
 });
