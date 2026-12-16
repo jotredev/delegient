@@ -101,6 +101,11 @@ function findRootHasSelectors(css: string): string[] {
 	return matches;
 }
 
+// `X:has(...:hover)` invalidates X's subtree on every pointer hover change.
+function findHasHover(css: string): string[] {
+	return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/:has\([^)]*:hover[^)]*\)/g)].map((match) => match[0].trim());
+}
+
 describe("style invalidation", () => {
 	it("uses no Tailwind variant that restyles the whole app on DOM changes", () => {
 		const offenders = ROOTS.flatMap(sourceFiles).flatMap((file) => {
@@ -115,6 +120,18 @@ describe("style invalidation", () => {
 		const isWithHas = [...css.matchAll(/:is\([^)]*:has\(/gm)].map((m) => m[0].trim());
 		expect(findRootHasSelectors(css)).toEqual([]);
 		expect(isWithHas).toEqual([]);
+	});
+
+	it("uses no :has(...:hover) selector in styles.css", () => {
+		const css = readFileSync(path.resolve(process.cwd(), "src/renderer/styles.css"), "utf8");
+		expect(findHasHover(css)).toEqual([]);
+	});
+
+	it("finds a :has(...:hover) selector", () => {
+		expect(findHasHover(".a:has(.x:hover) .b { }")).toEqual([":has(.x:hover)"]);
+		expect(findHasHover(".a:has(:hover) { }")).toEqual([":has(:hover)"]);
+		expect(findHasHover(".a:hover:has(.x) { }")).toEqual([]);
+		expect(findHasHover("/* .a:has(.x:hover) */ .b { }")).toEqual([]);
 	});
 
 	it("uses no html:has() or body:has() arbitrary variant in components", () => {
