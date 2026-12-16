@@ -15,11 +15,13 @@
  * group-has-*: Tailwind compiles that to `:is(:where(.group):has(...) *)`, and a
  * :has() inside :is() makes Chromium restyle the whole app on every DOM change
  * anywhere (about 30 ms per streamed chat line, tooltip or session switch).
- * Same elements, same specificity, written as a plain descendant selector.
+ * Never `X:has(:focus-visible) …` either: lib/focus-visible-within.ts marks the
+ * focused element's ancestors with [data-focus-visible-within], which matches
+ * the same elements without a :has() anchor.
  */
-@custom-variant focus-visible-in-group (:where(.group):has(:focus-visible) &);
-@custom-variant focus-visible-in-session-row (:where(.group\/session-row):has(:focus-visible) &);
-@custom-variant focus-visible-in-scratchpad (:where(.group\/scratchpad):has(:focus-visible) &);
+@custom-variant focus-visible-in-group (:where(.group)[data-focus-visible-within] &);
+@custom-variant focus-visible-in-session-row (:where(.group\/session-row)[data-focus-visible-within] &);
+@custom-variant focus-visible-in-scratchpad (:where(.group\/scratchpad)[data-focus-visible-within] &);
 
 @custom-media --layout-narrow (width <= 680px); /* --breakpoint-layout-narrow */
 
@@ -868,7 +870,7 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
 }
 
 :is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]:hover::before,
-:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]:has(:focus-visible)::before {
+:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-focus-visible-within]::before {
 	inset: 0;
 	/* The sidebar's row tones: the bar sits on the same frame, so tabs and links read alike. */
 	background-color: var(--sidebar-row-hover);
@@ -2235,12 +2237,12 @@ textarea,
    fade and never slides. */
 @media (prefers-reduced-motion: no-preference) {
 	.group\/session-row:hover .session-title[data-overflow],
-	.group\/session-row:has(:focus-visible) .session-title[data-overflow] {
+	.group\/session-row[data-focus-visible-within] .session-title[data-overflow] {
 		animation: session-title-fade var(--marquee-duration) var(--session-title-ease) var(--marquee-delay) infinite alternate both;
 	}
 
 	.group\/session-row:hover .session-title[data-overflow] .session-title-track,
-	.group\/session-row:has(:focus-visible) .session-title[data-overflow] .session-title-track {
+	.group\/session-row[data-focus-visible-within] .session-title[data-overflow] .session-title-track {
 		animation: session-title-scroll var(--marquee-duration) var(--session-title-ease) var(--marquee-delay) infinite alternate both;
 	}
 }
@@ -3051,14 +3053,14 @@ body.is-resizing-x .session-split[data-workspace-resizing="true"] [data-slot="in
    Project folder toggle + trailing actions live outside the nav-row host but
    inside data-project-drag-row — light that project's pill from there too. */
 .group\/nav-row:focus-visible [data-nav-row-highlight-idle],
-.group\/nav-row:has(:focus-visible) [data-nav-row-highlight-idle],
-[data-project-drag-row]:has(:focus-visible) [data-nav-row-highlight-idle] {
+.group\/nav-row[data-focus-visible-within] [data-nav-row-highlight-idle],
+[data-project-drag-row][data-focus-visible-within] [data-nav-row-highlight-idle] {
 	opacity: 1;
 }
 
 /* Project label/icon go foreground whenever the project's pill is lit, including
    when the pointer or keyboard focus is on a trailing action outside the nav button. */
-[data-project-drag-row]:has(:focus-visible) :is([data-project-label], [data-project-folder-visual]) {
+[data-project-drag-row][data-focus-visible-within] :is([data-project-label], [data-project-folder-visual]) {
 	color: var(--color-foreground);
 }
 

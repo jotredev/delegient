@@ -106,6 +106,12 @@ function findHasHover(css: string): string[] {
 	return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/:has\([^)]*:hover[^)]*\)/g)].map((match) => match[0].trim());
 }
 
+// `X:has(:focus-visible)` makes every DOM change re-check X; lib/focus-visible-within.ts
+// keeps `[data-focus-visible-within]` on the focused element's ancestors instead.
+function findHasFocusVisible(css: string): string[] {
+	return [...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/:has\(\s*:focus-visible\s*\)/g)].map((match) => match[0]);
+}
+
 describe("style invalidation", () => {
 	it("uses no Tailwind variant that restyles the whole app on DOM changes", () => {
 		const offenders = ROOTS.flatMap(sourceFiles).flatMap((file) => {
@@ -125,6 +131,18 @@ describe("style invalidation", () => {
 	it("uses no :has(...:hover) selector in styles.css", () => {
 		const css = readFileSync(path.resolve(process.cwd(), "src/renderer/styles.css"), "utf8");
 		expect(findHasHover(css)).toEqual([]);
+	});
+
+	it("uses no :has(:focus-visible) selector in styles.css", () => {
+		const css = readFileSync(path.resolve(process.cwd(), "src/renderer/styles.css"), "utf8");
+		expect(findHasFocusVisible(css)).toEqual([]);
+	});
+
+	it("finds a :has(:focus-visible) selector", () => {
+		expect(findHasFocusVisible(".a:has(:focus-visible) .b { }")).toEqual([":has(:focus-visible)"]);
+		expect(findHasFocusVisible("@custom-variant x (:where(.g):has( :focus-visible ) &);")).toEqual([":has( :focus-visible )"]);
+		expect(findHasFocusVisible(".a[data-focus-visible-within] .b { }")).toEqual([]);
+		expect(findHasFocusVisible("/* .a:has(:focus-visible) */ .b { }")).toEqual([]);
 	});
 
 	it("finds a :has(...:hover) selector", () => {
