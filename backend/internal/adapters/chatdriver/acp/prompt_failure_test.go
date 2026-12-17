@@ -524,3 +524,95 @@ func TestClaudeUsageLimitResetFromRateLimitEvents(t *testing.T) {
 		})
 	}
 }
+
+// A provider-made -32603 (not SDK-synthesized: more than the lone "error"
+// field) whose data mentions "context canceled" is a real failure.
+func TestFinishPromptKeepsProviderInternalErrorFailed(t *testing.T) {
+	err := &acpsdk.RequestError{
+		Code:    -32603,
+		Message: "Internal error",
+		Data:    map[string]any{"error": "context canceled", "detail": "provider crashed"},
+	}
+	conv := &conversation{
+		activeTurn: "turn-1",
+		events:     make(chan ports.ChatEvent, 16),
+		log:        slog.New(slog.DiscardHandler),
+	}
+	conv.finishPrompt("turn-1", acpsdk.PromptResponse{}, err)
+	close(conv.events)
+	var completed *ports.ChatEvent
+	for event := range conv.events {
+		if event.Kind == ports.ChatEventTurnCompleted {
+			ev := event
+			completed = &ev
+		}
+	}
+	if completed == nil {
+		t.Fatal("missing TurnCompleted event")
+	}
+	if completed.TurnState != domain.TurnStateFailed {
+		t.Fatalf("TurnState = %q, want failed", completed.TurnState)
+	}
+}
+
+func TestFinishPromptClassifiesCancelledRequestAsInterrupted(t *testing.T) {
+	for _, tc := range []struct {
+		name      string
+		err       error
+		wantState domain.TurnState
+		wantErr   bool
+	}{
+		{
+			name:      "context canceled",
+			err:       context.Canceled,
+			wantState: domain.TurnStateInterrupted,
+		},
+		{
+			name:      "sdk request cancelled with context canceled",
+			err:       acpsdk.NewRequestCancelled(map[string]any{"error": "context canceled"}),
+			wantState: domain.TurnStateInterrupted,
+		},
+		{
+			name:      "agent request cancelled -32800",
+			err:       &acpsdk.RequestError{Code: -32800, Message: "Request cancelled"},
+			wantState: domain.TurnStateInterrupted,
+		},
+		{
+			name:      "sdk internal error with context canceled",
+			err:       acpsdk.NewInternalError(map[string]any{"error": "context canceled"}),
+			wantState: domain.TurnStateInterrupted,
+		},
+		{
+			name:      "real internal error stays failed",
+			err:       acpsdk.NewInternalError(map[string]any{"error": "provider crashed"}),
+			wantState: domain.TurnStateFailed,
+			wantErr:   true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			conv := &conversation{
+				activeTurn: "turn-1",
+				events:     make(chan ports.ChatEvent, 16),
+				log:        slog.New(slog.DiscardHandler),
+			}
+			conv.finishPrompt("turn-1", acpsdk.PromptResponse{}, tc.err)
+			close(conv.events)
+			var completed *ports.ChatEvent
+			for event := range conv.events {
+				if event.Kind == ports.ChatEventTurnCompleted {
+					ev := event
+					completed = &ev
+				}
+			}
+			if completed == nil {
+				t.Fatal("missing TurnCompleted event")
+			}
+			if completed.TurnState != tc.wantState {
+				t.Fatalf("TurnState = %q, want %q (err=%v)", completed.TurnState, tc.wantState, completed.Err)
+			}
+			if (completed.Err != nil) != tc.wantErr {
+				t.Fatalf("Err = %v, wantErr = %v", completed.Err, tc.wantErr)
+			}
+		})
+	}
+}

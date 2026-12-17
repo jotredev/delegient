@@ -831,6 +831,23 @@ SET state = 'failed',
     completed_at = ?
 WHERE handled_by_session_id = ? AND state IN ('queued', 'running');
 
+-- Explicit desktop quit interrupts in-flight turns (including reserved queued
+-- turns whose provider delivery may already be in flight, so their prompt stays
+-- visible) and cancels unpromoted queued turns cleanly. Queued turns of a session
+-- with an active draining account transition are left queued for it to settle.
+-- name: InterruptStoppedControllerTurns :exec
+UPDATE conversation_turns
+SET state = CASE WHEN state = 'queued' AND promotion_started_at IS NULL THEN 'cancelled' ELSE 'interrupted' END,
+    error_message = '',
+    completed_at = sqlc.arg(completed_at)
+WHERE handled_by_session_id = sqlc.arg(handled_by_session_id)
+  AND (state = 'running' OR (state = 'queued' AND NOT EXISTS (
+      SELECT 1 FROM session_interface_transitions AS move
+      WHERE move.session_id = conversation_turns.handled_by_session_id
+        AND move.target_account_id <> ''
+        AND move.policy = 'drain'
+        AND move.phase NOT IN ('completed', 'failed', 'cancelled', 'recovery_required'))));
+
 -- Reviewer Chat has its own controller generation on review, separate from
 -- the worker session. Settle only turns owned by that review conversation.
 -- name: FailOrphanedReviewActivities :exec

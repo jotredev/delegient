@@ -2,9 +2,11 @@ package store_test
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"sync"
@@ -14,6 +16,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/sqlitetest"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
 )
 
@@ -1897,6 +1900,133 @@ func TestCleanupOwnedControllerWorkIsGenerationFenced(t *testing.T) {
 		t.Fatalf("owned CleanupOwnedControllerWork: owned=%v err=%v", owned, err)
 	}
 	assertCleanupState(domain.TurnStateFailed, domain.ActivityStatusFailed)
+}
+
+func TestCleanupOwnedControllerWorkForQuitIsGenerationFenced(t *testing.T) {
+	s, session, conversation := conversationFixture(t)
+	ctx := context.Background()
+	created, err := s.AppendUserMessage(ctx, conversation, session, "gen-1", domain.ConversationMessage{
+		ID: "quit-running-msg", Text: "running on quit", Origin: domain.MessageOriginHuman,
+		ClientMessageID: "quit-running-client",
+	}, "quit-running-turn", histClock)
+	if err != nil || !created {
+		t.Fatalf("AppendUserMessage(running): created=%v err=%v", created, err)
+	}
+	if err := s.BindTurnToProvider(ctx, "quit-running-turn", "quit-provider-turn", histClock); err != nil {
+		t.Fatalf("BindTurnToProvider: %v", err)
+	}
+	created, err = s.AppendUserMessage(ctx, conversation, session, "gen-1", domain.ConversationMessage{
+		ID: "quit-queued-msg", Text: "queued on quit", Origin: domain.MessageOriginHuman,
+		ClientMessageID: "quit-queued-client",
+	}, "quit-queued-turn", histClock.Add(time.Second))
+	if err != nil || !created {
+		t.Fatalf("AppendUserMessage(queued): created=%v err=%v", created, err)
+	}
+	created, err = s.AppendUserMessage(ctx, conversation, session, "gen-1", domain.ConversationMessage{
+		ID: "quit-reserved-msg", Text: "reserved steer on quit", Origin: domain.MessageOriginHuman,
+		ClientMessageID: "quit-reserved-client",
+	}, "quit-reserved-turn", histClock.Add(2*time.Second))
+	if err != nil || !created {
+		t.Fatalf("AppendUserMessage(reserved): created=%v err=%v", created, err)
+	}
+	if _, err := s.ReserveQueuedTurnForPromotion(ctx, conversation, "quit-reserved-turn", histClock.Add(3*time.Second)); err != nil {
+		t.Fatalf("ReserveQueuedTurnForPromotion: %v", err)
+	}
+
+	owned, err := s.CleanupOwnedControllerWorkForQuit(
+		ctx, session, conversation, "stale-generation", histClock.Add(time.Minute))
+	if err != nil || owned {
+		t.Fatalf("stale CleanupOwnedControllerWorkForQuit: owned=%v err=%v", owned, err)
+	}
+
+	owned, err = s.CleanupOwnedControllerWorkForQuit(
+		ctx, session, conversation, "gen-1", histClock.Add(2*time.Minute))
+	if err != nil || !owned {
+		t.Fatalf("owned CleanupOwnedControllerWorkForQuit: owned=%v err=%v", owned, err)
+	}
+
+	snapshot, err := s.LoadConversationSnapshot(ctx, conversation)
+	if err != nil {
+		t.Fatalf("LoadConversationSnapshot: %v", err)
+	}
+	turns := make(map[string]domain.ConversationTurn, len(snapshot.Turns))
+	for _, turn := range snapshot.Turns {
+		turns[turn.ID] = turn
+	}
+	if got := turns["quit-running-turn"]; got.State != domain.TurnStateInterrupted || got.ErrorMessage != "" {
+		t.Errorf("running turn = (%q, %q), want (%q, \"\")", got.State, got.ErrorMessage, domain.TurnStateInterrupted)
+	}
+	if got := turns["quit-queued-turn"]; got.State != domain.TurnStateCancelled || got.ErrorMessage != "" {
+		t.Errorf("queued turn = (%q, %q), want (%q, \"\")", got.State, got.ErrorMessage, domain.TurnStateCancelled)
+	}
+	if got := turns["quit-reserved-turn"]; got.State != domain.TurnStateInterrupted || got.ErrorMessage != "" {
+		t.Errorf("reserved turn = (%q, %q), want (%q, \"\")", got.State, got.ErrorMessage, domain.TurnStateInterrupted)
+	}
+}
+
+func TestCleanupOwnedControllerWorkForQuitLeavesDrainHeldQueue(t *testing.T) {
+	ctx := context.Background()
+	dataDir := t.TempDir()
+	s := sqlitetest.MustOpenAt(t, dataDir)
+	seedProject(t, s, "hist")
+	rec := sampleRecord("hist")
+	rec.Mode = domain.SessionModeChat
+	created, err := s.CreateSession(ctx, rec)
+	if err != nil {
+		t.Fatalf("create session: %v", err)
+	}
+	session := created.ID
+	conversation, err := s.CreateConversation(ctx, "conv-1", domain.ConversationScopeSession, "hist", session, histClock)
+	if err != nil {
+		t.Fatalf("create conversation: %v", err)
+	}
+	if err := s.ClaimChatControllerGeneration(ctx, session, "gen-1"); err != nil {
+		t.Fatalf("claim controller generation: %v", err)
+	}
+	if ok, err := s.AppendUserMessage(ctx, conversation.ID, session, "gen-1", domain.ConversationMessage{
+		ID: "drain-running-msg", Text: "running", Origin: domain.MessageOriginHuman, ClientMessageID: "drain-running-client",
+	}, "drain-running-turn", histClock); err != nil || !ok {
+		t.Fatalf("AppendUserMessage(running): created=%v err=%v", ok, err)
+	}
+	if err := s.BindTurnToProvider(ctx, "drain-running-turn", "drain-provider-turn", histClock); err != nil {
+		t.Fatalf("BindTurnToProvider: %v", err)
+	}
+	if ok, err := s.AppendUserMessage(ctx, conversation.ID, session, "gen-1", domain.ConversationMessage{
+		ID: "drain-queued-msg", Text: "held for the account move", Origin: domain.MessageOriginHuman, ClientMessageID: "drain-queued-client",
+	}, "drain-queued-turn", histClock.Add(time.Second)); err != nil || !ok {
+		t.Fatalf("AppendUserMessage(queued): created=%v err=%v", ok, err)
+	}
+
+	raw, err := sql.Open("sqlite", "file:"+filepath.Join(dataDir, "delegient.db")+failureStorePragmas)
+	if err != nil {
+		t.Fatalf("open raw db: %v", err)
+	}
+	t.Cleanup(func() { _ = raw.Close() })
+	if _, err := raw.ExecContext(ctx, `INSERT INTO session_interface_transitions
+		(id, session_id, source_mode, target_mode, policy, phase, source_account_id, target_account_id, created_at, updated_at)
+		VALUES ('drain-move', ?, 'chat', 'chat', 'drain', 'draining', 'acct-a', 'acct-b', ?, ?)`,
+		string(session), histClock, histClock); err != nil {
+		t.Fatalf("seed drain transition: %v", err)
+	}
+
+	owned, err := s.CleanupOwnedControllerWorkForQuit(ctx, session, conversation.ID, "gen-1", histClock.Add(time.Minute))
+	if err != nil || !owned {
+		t.Fatalf("CleanupOwnedControllerWorkForQuit: owned=%v err=%v", owned, err)
+	}
+	snapshot, err := s.LoadConversationSnapshot(ctx, conversation.ID)
+	if err != nil {
+		t.Fatalf("LoadConversationSnapshot: %v", err)
+	}
+	turns := make(map[string]domain.ConversationTurn, len(snapshot.Turns))
+	for _, turn := range snapshot.Turns {
+		turns[turn.ID] = turn
+	}
+	if got := turns["drain-running-turn"]; got.State != domain.TurnStateInterrupted {
+		t.Errorf("running turn state = %q, want %q", got.State, domain.TurnStateInterrupted)
+	}
+	if got := turns["drain-queued-turn"]; got.State != domain.TurnStateQueued {
+		t.Errorf("drain-held queued turn state = %q, want %q", got.State, domain.TurnStateQueued)
+	}
 }
 
 func TestSettleOrphanedTurnsFailsTurnlessCompaction(t *testing.T) {
