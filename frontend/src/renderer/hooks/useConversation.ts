@@ -2014,17 +2014,20 @@ export function useConversationCommands(
 				stopRequestedRef.current = key;
 				setStopRequestedKey(key);
 			}
-			interrupt.mutate({ targetSessionId: sessionId, turnId: activeTurnId }, {
-				// Nothing was stopping: the turn had not started, or it already ended.
-				// The refetch shows which, and Stop stays usable if it is still there.
-				onSuccess: (stopped) => {
+			// Settled through the promise, not per-call callbacks: those are skipped
+			// while this chat is hidden, which would leave Stop locked.
+			// Nothing was stopping when it resolves false: the turn had not started, or
+			// it already ended. The refetch shows which, and Stop stays usable if it is
+			// still there. A rejection means the Stop did not land, so the turn is still
+			// the user's to stop.
+			void interrupt.mutateAsync({ targetSessionId: sessionId, turnId: activeTurnId }).then(
+				(stopped) => {
 					if (key && !stopped) releaseStop(key);
 				},
-				// The Stop did not land, so the turn is still the user's to stop.
-				onError: () => {
+				() => {
 					if (key) releaseStop(key);
 				},
-			});
+			);
 		},
 		/** Stop landed for the running turn, which the agent is still winding down. */
 		stoppingTurn,
