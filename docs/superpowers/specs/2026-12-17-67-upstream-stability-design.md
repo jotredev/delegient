@@ -90,7 +90,9 @@ Source: `f14497655`.
 
 Backend (PR 1):
 - ACP driver: a prompt that ends with code `-32800`, or with an SDK-made internal error
-  whose data says `context canceled`, is **interrupted**, not failed.
+  whose data says `context canceled`, is **interrupted**, not failed. Delegient lacks
+  the `-32800` half: it came in AO #9468 (`ed403eff5`, 58 lines), which #9502 builds on,
+  so it is ported together with this part.
 - Chat service: `TerminateAll` (explicit desktop quit) marks each owner controller as
   quitting; a quitting controller settles its owned work with a new store method
   `CleanupOwnedControllerWorkForQuit`: running turns become `interrupted`, queued turns
