@@ -32,7 +32,8 @@ func TestPromptRequestCancelledSettlesInterrupted(t *testing.T) {
 					t.Fatalf("unexpected error event: %v", event.Err)
 				}
 				if event.Kind == ports.ChatEventTurnCompleted {
-					completed = &event
+					ev := event
+					completed = &ev
 				}
 			}
 			if completed == nil {
