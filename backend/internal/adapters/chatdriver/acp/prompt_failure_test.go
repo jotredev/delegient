@@ -524,3 +524,33 @@ func TestClaudeUsageLimitResetFromRateLimitEvents(t *testing.T) {
 		})
 	}
 }
+
+// A provider-made -32603 (not SDK-synthesized: more than the lone "error"
+// field) whose data mentions "context canceled" is a real failure.
+func TestFinishPromptKeepsProviderInternalErrorFailed(t *testing.T) {
+	err := &acpsdk.RequestError{
+		Code:    -32603,
+		Message: "Internal error",
+		Data:    map[string]any{"error": "context canceled", "detail": "provider crashed"},
+	}
+	conv := &conversation{
+		activeTurn: "turn-1",
+		events:     make(chan ports.ChatEvent, 16),
+		log:        slog.New(slog.DiscardHandler),
+	}
+	conv.finishPrompt("turn-1", acpsdk.PromptResponse{}, err)
+	close(conv.events)
+	var completed *ports.ChatEvent
+	for event := range conv.events {
+		if event.Kind == ports.ChatEventTurnCompleted {
+			ev := event
+			completed = &ev
+		}
+	}
+	if completed == nil {
+		t.Fatal("missing TurnCompleted event")
+	}
+	if completed.TurnState != domain.TurnStateFailed {
+		t.Fatalf("TurnState = %q, want failed", completed.TurnState)
+	}
+}
