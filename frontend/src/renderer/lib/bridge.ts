@@ -99,6 +99,9 @@ export const aoBridge: AoBridge =
 			onMaximized: () => () => undefined,
 			isFullScreen: async () => false,
 			onFullScreen: () => () => undefined,
+			// Headless and Playwright pages report no focus; the web fallback never marks the window inactive.
+			isFocused: async () => true,
+			onFocused: () => () => undefined,
 		},
 		theme: {
 			set: async () => undefined,

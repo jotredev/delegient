@@ -193,7 +193,7 @@ function ShellLayoutWithSettings() {
 	const { cloudEnabled } = useCloudGate();
 	return (
 		<SettingsProvider>
-			<ShellLayout />
+			<MemoShellLayout />
 			{/* Outside ShellLayout, so an open prompt survives the startup readiness swap. */}
 			<ExitFeedbackPrompt />
 			{/* Outside ShellLayout, so links it holds survive every route and the
@@ -503,6 +503,7 @@ function ShellLayout() {
 	const setActiveShellTerminal = useUiStore((state) => state.setActiveShellTerminal);
 	// Single subscription for sidebar clearance + drag strip (macOS no-ops inside the hook).
 	const isFullScreen = useWindowFullScreen();
+	useDocumentFlag("data-native-fullscreen", isFullScreen);
 	// Body-level popout portals sit outside #root; they read the platform here.
 	useDocumentFlag("data-shell-windows", isWindows);
 	useDocumentFlag("data-shell-linux", isLinux);
@@ -1927,6 +1928,13 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 		</ShellProvider>
 	);
 }
+
+/**
+ * ShellLayout takes no props and reads everything through its own hooks, so a re-render of
+ * its parent (a cloud-gate or route change) has nothing new to give it. The memo keeps
+ * the whole shell from redrawing for them.
+ */
+const MemoShellLayout = memo(ShellLayout);
 
 /** Retries the last step of moves that failed after their session started elsewhere. */
 function UnfinishedMoves() {

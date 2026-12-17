@@ -1061,6 +1061,26 @@ describe("ChatWorkspace timeline", () => {
 		}
 	});
 
+	it("re-checks minimap crowding on a width change but not on a height-only resize", () => {
+		const observers = captureResizeObservers();
+		try {
+			render(<ChatWorkspace snapshot={chatFixtureLongHistory(8)} />);
+			const log = screen.getByRole("log");
+			const track = screen.getByTestId("chat-conversation-minimap");
+			const trackRect = vi.spyOn(track, "getBoundingClientRect");
+			act(() => observers.resize(log, 768, 800));
+			const afterFirst = trackRect.mock.calls.length;
+			expect(afterFirst).toBeGreaterThan(0);
+			act(() => observers.resize(log, 768, 640));
+			act(() => observers.resize(log, 768, 500));
+			expect(trackRect.mock.calls.length).toBe(afterFirst);
+			act(() => observers.resize(log, 700, 500));
+			expect(trackRect.mock.calls.length).toBeGreaterThan(afterFirst);
+		} finally {
+			observers.restore();
+		}
+	});
+
 	it("shows a local human echo until the matching durable turn arrives", () => {
 		const snapshot = idleSnapshot(chatFixtureEmpty);
 		const localEchos = [
@@ -2115,6 +2135,9 @@ describe("ChatWorkspace timeline", () => {
 			screen.queryAllByRole("button", { name: /^Read README\.md/ }).find((button) => button !== screen.queryByTestId("live-working-row"));
 		expect(task()).toHaveTextContent(/^Reading README\.md$/);
 		expect(shimmer()).not.toBeNull();
+		// The band runs as a masked copy moved by transform, not as a painted gradient.
+		expect(shimmer()).toHaveClass("chat-working-shimmer--swept");
+		expect(task().querySelector(".chat-working-sweep [data-text]")).toHaveAttribute("data-text", "Reading README.md");
 		expect(listRow()).toBeUndefined();
 
 		// Done within a blink, it still stays beside the loader for a moment, saying
@@ -2122,6 +2145,7 @@ describe("ChatWorkspace timeline", () => {
 		view.rerender(<ChatWorkspace snapshot={snapshot("completed", 1)} />);
 		expect(task()).toHaveTextContent(/^Read README\.md$/);
 		expect(shimmer()).toBeNull();
+		expect(task().querySelector(".chat-working-sweep")).toBeNull();
 		expect(listRow()).toBeUndefined();
 
 		// ...then moves up into the list, and the live row goes back to Thinking.

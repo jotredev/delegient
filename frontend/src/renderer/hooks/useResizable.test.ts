@@ -116,6 +116,29 @@ describe("useResizable", () => {
 		expect(widthVar()).toBe("900px");
 	});
 
+	it("does not read the max on a window resize that has nothing to grow", async () => {
+		const maxFn = vi.fn(() => 2000);
+		renderHook(() =>
+			useResizable({
+				cssVar: "--test-resizable-w",
+				storageKey: "test-resizable-w",
+				defaultWidth: 240,
+				min: () => 200,
+				max: maxFn,
+				edge: "left",
+				reclampOnWindowResize: true,
+			}),
+		);
+		expect(widthVar()).toBe("240px");
+		maxFn.mockClear();
+		act(() => {
+			window.dispatchEvent(new Event("resize"));
+		});
+		await new Promise((resolve) => window.requestAnimationFrame(resolve));
+		expect(maxFn).not.toHaveBeenCalled();
+		expect(widthVar()).toBe("240px");
+	});
+
 	it("leaves the width to an active drag when the window resizes", async () => {
 		const { result } = renderHook(() =>
 			useResizable({

@@ -15,11 +15,15 @@
  * group-has-*: Tailwind compiles that to `:is(:where(.group):has(...) *)`, and a
  * :has() inside :is() makes Chromium restyle the whole app on every DOM change
  * anywhere (about 30 ms per streamed chat line, tooltip or session switch).
- * Same elements, same specificity, written as a plain descendant selector.
+ * Never `X:has(:focus-visible) …` either: lib/focus-visible-within.ts marks the
+ * focused element's ancestors with [data-focus-visible-within], which matches
+ * the same elements without a :has() anchor.
  */
-@custom-variant focus-visible-in-group (:where(.group):has(:focus-visible) &);
-@custom-variant focus-visible-in-session-row (:where(.group\/session-row):has(:focus-visible) &);
-@custom-variant focus-visible-in-scratchpad (:where(.group\/scratchpad):has(:focus-visible) &);
+@custom-variant focus-visible-in-group (:where(.group)[data-focus-visible-within] &);
+@custom-variant focus-visible-in-session-row (:where(.group\/session-row)[data-focus-visible-within] &);
+@custom-variant focus-visible-in-scratchpad (:where(.group\/scratchpad)[data-focus-visible-within] &);
+/* The element itself holds the keyboard focus inside it: the has-[:focus-visible] it replaces. */
+@custom-variant focus-visible-within (&[data-focus-visible-within]);
 
 @custom-media --layout-narrow (width <= 680px); /* --breakpoint-layout-narrow */
 
@@ -400,7 +404,7 @@ html[data-window-translucent="true"]::view-transition-old(root) {
 	backdrop-filter: none;
 }
 
-body:has(.diagnostics-dialog-overlay) #root {
+html[data-diagnostics-overlay-open] #root {
 	filter: blur(var(--blur-overlay));
 }
 
@@ -850,22 +854,25 @@ html[data-ao-platform="darwin"] .settings-dialog-body :is(button, a, input, sele
  * ends one gap before New terminal, the same space a tab leaves before a
  * separator. It is the reorder group's last tab, or the session tab when that
  * group is empty; its frame sits inside the tab's context-menu trigger. */
-.center-panel-shell--tab-pills :is([data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child, [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child)) [data-terminal-tab-frame] {
+.center-panel-shell--tab-pills [data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child [data-terminal-tab-frame],
+.center-panel-shell--tab-pills [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child) [data-terminal-tab-frame] {
 	margin-inline-end: var(--floating-tab-gap);
 }
 
-.center-panel-shell--tab-pills :is([data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child, [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child)) [data-terminal-tab-frame]::after {
+.center-panel-shell--tab-pills [data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child [data-terminal-tab-frame]::after,
+.center-panel-shell--tab-pills [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child) [data-terminal-tab-frame]::after {
 	content: none;
 }
 
 /* With nothing after the strip (orchestrators have no New terminal), the last
  * tab ends at its pill. */
-.center-panel-shell--tab-pills [data-testid="session-terminal-region"]:not(:has(> [data-testid="session-tab-strip-action"])) :is([data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child, [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child)) [data-terminal-tab-frame] {
+.center-panel-shell--tab-pills [data-testid="session-terminal-region"]:not(:has(> [data-testid="session-tab-strip-action"])) [data-tab-scroll-region] > div > div:last-child > [data-terminal-tab-key]:last-child [data-terminal-tab-frame],
+.center-panel-shell--tab-pills [data-testid="session-terminal-region"]:not(:has(> [data-testid="session-tab-strip-action"])) [data-tab-scroll-region] > div > [data-terminal-tab-key]:has(+ div:empty:last-child) [data-terminal-tab-frame] {
 	margin-inline-end: 0;
 }
 
 :is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]:hover::before,
-:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame]:has(:focus-visible)::before {
+:is(.center-panel-shell--tab-pills, .browser-popout-overlay--tab-pills) [data-terminal-tab-frame][data-focus-visible-within]::before {
 	inset: 0;
 	/* The sidebar's row tones: the bar sits on the same frame, so tabs and links read alike. */
 	background-color: var(--sidebar-row-hover);
@@ -2145,6 +2152,74 @@ textarea,
 	will-change: transform;
 }
 
+/* The live chat label's shimmer, on the compositor (WorkingSweep.tsx). The label
+   keeps .chat-working-shimmer for its meaning but paints plain muted text; a masked copy
+   of the words (::before from data-text, so not in the DOM text) carries the band and
+   moves with transforms while its inner span cancels the move, as the sidebar's does.
+   Same geometry as the gradient above: the band box is 2.5 label widths, and
+   background-position -10%..110% of that box moves it from +0.15 to -1.65 widths,
+   i.e. 6% to -66% of its own width. The painted gradient repainted every frame: about
+   15% of a core and a main-thread frame per vsync for as long as an agent works. */
+.chat-working-shimmer.chat-working-shimmer--swept {
+	background: none;
+	color: var(--color-muted-foreground);
+	animation: none;
+	will-change: auto;
+}
+
+.chat-working-sweep-host {
+	position: relative;
+}
+
+.chat-working-sweep {
+	position: absolute;
+	inset-block: 0;
+	left: 0;
+	/* 2.5 label widths, as background-size: 250% was (WorkingSweep measures the label). */
+	width: calc(2.5 * var(--sweep-label-w, 100%));
+	pointer-events: none;
+	user-select: none;
+	color: var(--color-foreground);
+	mask-image: linear-gradient(100deg, transparent 35%, rgb(0 0 0 / calc(var(--working-shimmer) * 100%)) 50%, transparent 65%);
+	mask-repeat: no-repeat;
+	mask-size: 100% 100%;
+	animation: chat-working-sweep 2.4s ease-in-out infinite;
+}
+
+.chat-working-sweep > span {
+	display: block;
+	animation: chat-working-sweep-counter 2.4s ease-in-out infinite;
+}
+
+.chat-working-sweep > span > span {
+	display: block;
+	/* The host's width, so the copy truncates where the label does. */
+	width: var(--sweep-host-w, 40%);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chat-working-sweep > span > span::before {
+	content: attr(data-text) / "";
+}
+
+@keyframes chat-working-sweep {
+	from { transform: translateX(6%); }
+	to { transform: translateX(-66%); }
+}
+
+@keyframes chat-working-sweep-counter {
+	from { transform: translateX(-6%); }
+	to { transform: translateX(66%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.chat-working-sweep {
+		display: none;
+	}
+}
+
 /* The same sweep for sidebar rows, where several run at once while a chat is typed in.
    A masked copy of the title moves with transforms (the inner span cancels the move), so
    the sweep runs on the compositor instead of repainting each title every frame. The band
@@ -2231,11 +2306,13 @@ textarea,
 /* Only with motion allowed: under reduced motion the title keeps its static
    fade and never slides. */
 @media (prefers-reduced-motion: no-preference) {
-	.group\/session-row:is(:hover, :has(:focus-visible)) .session-title[data-overflow] {
+	.group\/session-row:hover .session-title[data-overflow],
+	.group\/session-row[data-focus-visible-within] .session-title[data-overflow] {
 		animation: session-title-fade var(--marquee-duration) var(--session-title-ease) var(--marquee-delay) infinite alternate both;
 	}
 
-	.group\/session-row:is(:hover, :has(:focus-visible)) .session-title[data-overflow] .session-title-track {
+	.group\/session-row:hover .session-title[data-overflow] .session-title-track,
+	.group\/session-row[data-focus-visible-within] .session-title[data-overflow] .session-title-track {
 		animation: session-title-scroll var(--marquee-duration) var(--session-title-ease) var(--marquee-delay) infinite alternate both;
 	}
 }
@@ -2506,7 +2583,7 @@ html[data-new-desktop-ui] .chat-tree.chat-tree-updates {
    dots on a 3.5px pitch, 13px across. It starts at the left edge of the step
    icons' 12px slot (STEP_MARK_SLOT_CLASS in ChatTimelineItems.tsx), so every dot
    lands on whole device pixels on a 2x display. The outer twelve share one beat,
-   staggered inline. */
+   each offset by its own keyframes. */
 .chat-lattice {
 	display: grid;
 	grid-template-columns: repeat(4, 2.5px);
@@ -2520,16 +2597,125 @@ html[data-new-desktop-ui] .chat-tree.chat-tree-updates {
 	opacity: 0.1;
 }
 
+/* Each outer dot plays one beat (0.2 -> 1 by 12%, holds to 22%, back to 0.2 by 40%),
+   a twelfth of a lap behind the dot before it. The offset lives in each dot's own
+   keyframes, not in a negative animation-delay: twelve out-of-phase composited
+   animations made Chromium run about 80 main-thread style passes a second, while
+   twelve that start together cost the same as one. Generated with the shared beat
+   shifted by step/12 and its eased segments split exactly where they cross 0%, so
+   every frame matches the delayed version. */
 .chat-lattice-dot[data-trail-step] {
 	opacity: 0.2;
-	animation: chat-lattice-trail 1200ms cubic-bezier(0.65, 0, 0.35, 1) infinite;
+	animation: chat-lattice-trail-0 1200ms cubic-bezier(0.65, 0, 0.35, 1) infinite;
 }
 
-@keyframes chat-lattice-trail {
-	0%, 100% { opacity: 0.2; }
-	12%, 22% { opacity: 1; }
+@keyframes chat-lattice-trail-0 {
+	0% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	12% { opacity: 1; }
+	22% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
 	40% { opacity: 0.2; }
+	100% { opacity: 0.2; }
 }
+.chat-lattice-dot[data-trail-step="0"] { animation-name: chat-lattice-trail-0; }
+@keyframes chat-lattice-trail-1 {
+	0% { opacity: 0.2; }
+	8.3333% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	20.3333% { opacity: 1; }
+	30.3333% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	48.3333% { opacity: 0.2; }
+	100% { opacity: 0.2; }
+}
+.chat-lattice-dot[data-trail-step="1"] { animation-name: chat-lattice-trail-1; }
+@keyframes chat-lattice-trail-2 {
+	0% { opacity: 0.2; }
+	16.6667% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	28.6667% { opacity: 1; }
+	38.6667% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	56.6667% { opacity: 0.2; }
+	100% { opacity: 0.2; }
+}
+.chat-lattice-dot[data-trail-step="2"] { animation-name: chat-lattice-trail-2; }
+@keyframes chat-lattice-trail-3 {
+	0% { opacity: 0.2; }
+	25% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	37% { opacity: 1; }
+	47% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	65% { opacity: 0.2; }
+	100% { opacity: 0.2; }
+}
+.chat-lattice-dot[data-trail-step="3"] { animation-name: chat-lattice-trail-3; }
+@keyframes chat-lattice-trail-4 {
+	0% { opacity: 0.2; }
+	33.3333% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	45.3333% { opacity: 1; }
+	55.3333% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	73.3333% { opacity: 0.2; }
+	100% { opacity: 0.2; }
+}
+.chat-lattice-dot[data-trail-step="4"] { animation-name: chat-lattice-trail-4; }
+@keyframes chat-lattice-trail-5 {
+	0% { opacity: 0.2; }
+	41.6667% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	53.6667% { opacity: 1; }
+	63.6667% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	81.6667% { opacity: 0.2; }
+	100% { opacity: 0.2; }
+}
+.chat-lattice-dot[data-trail-step="5"] { animation-name: chat-lattice-trail-5; }
+@keyframes chat-lattice-trail-6 {
+	0% { opacity: 0.2; }
+	50% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	62% { opacity: 1; }
+	72% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	90% { opacity: 0.2; }
+	100% { opacity: 0.2; }
+}
+.chat-lattice-dot[data-trail-step="6"] { animation-name: chat-lattice-trail-6; }
+@keyframes chat-lattice-trail-7 {
+	0% { opacity: 0.2; }
+	58.3333% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	70.3333% { opacity: 1; }
+	80.3333% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	98.3333% { opacity: 0.2; }
+	100% { opacity: 0.2; }
+}
+.chat-lattice-dot[data-trail-step="7"] { animation-name: chat-lattice-trail-7; }
+@keyframes chat-lattice-trail-8 {
+	0% { opacity: 0.36056; animation-timing-function: cubic-bezier(0.20246, 0.58756, 0.49507, 1); }
+	6.6667% { opacity: 0.2; }
+	66.6667% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	78.6667% { opacity: 1; }
+	88.6667% { opacity: 1; animation-timing-function: cubic-bezier(0.73533, 0, 0.70516, 0.63475); }
+	100% { opacity: 0.36056; }
+}
+.chat-lattice-dot[data-trail-step="8"] { animation-name: chat-lattice-trail-8; }
+@keyframes chat-lattice-trail-9 {
+	0% { opacity: 0.97812; animation-timing-function: cubic-bezier(0.51999, 0.16499, 0.29706, 1); }
+	15% { opacity: 0.2; }
+	75% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	87% { opacity: 1; }
+	97% { opacity: 1; animation-timing-function: cubic-bezier(0.3853, 0, 0.71497, 0.35684); }
+	100% { opacity: 0.97812; }
+}
+.chat-lattice-dot[data-trail-step="9"] { animation-name: chat-lattice-trail-9; }
+@keyframes chat-lattice-trail-10 {
+	0% { opacity: 1; }
+	5.3333% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	23.3333% { opacity: 0.2; }
+	83.3333% { opacity: 0.2; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	95.3333% { opacity: 1; }
+	100% { opacity: 1; }
+}
+.chat-lattice-dot[data-trail-step="10"] { animation-name: chat-lattice-trail-10; }
+@keyframes chat-lattice-trail-11 {
+	0% { opacity: 0.90565; animation-timing-function: cubic-bezier(0.23146, 0.61115, 0.54443, 1); }
+	3.6667% { opacity: 1; }
+	13.6667% { opacity: 1; animation-timing-function: cubic-bezier(0.65, 0, 0.35, 1); }
+	31.6667% { opacity: 0.2; }
+	91.6667% { opacity: 0.2; animation-timing-function: cubic-bezier(0.73555, 0, 0.62629, 0.70013); }
+	100% { opacity: 0.90565; }
+}
+.chat-lattice-dot[data-trail-step="11"] { animation-name: chat-lattice-trail-11; }
 
 @media (prefers-reduced-motion: reduce) {
 	.chat-lattice-dot[data-trail-step] {
@@ -3046,14 +3232,14 @@ body.is-resizing-x .session-split[data-workspace-resizing="true"] [data-slot="in
    Project folder toggle + trailing actions live outside the nav-row host but
    inside data-project-drag-row — light that project's pill from there too. */
 .group\/nav-row:focus-visible [data-nav-row-highlight-idle],
-.group\/nav-row:has(:focus-visible) [data-nav-row-highlight-idle],
-[data-project-drag-row]:has(:focus-visible) [data-nav-row-highlight-idle] {
+.group\/nav-row[data-focus-visible-within] [data-nav-row-highlight-idle],
+[data-project-drag-row][data-focus-visible-within] [data-nav-row-highlight-idle] {
 	opacity: 1;
 }
 
 /* Project label/icon go foreground whenever the project's pill is lit, including
    when the pointer or keyboard focus is on a trailing action outside the nav button. */
-[data-project-drag-row]:has(:focus-visible) :is([data-project-label], [data-project-folder-visual]) {
+[data-project-drag-row][data-focus-visible-within] :is([data-project-label], [data-project-folder-visual]) {
 	color: var(--color-foreground);
 }
 
@@ -3089,7 +3275,11 @@ body.is-resizing-x .session-split[data-workspace-resizing="true"] [data-slot="in
 		color: var(--color-foreground);
 	}
 
-	.group\/session-row:hover [data-session-action-buttons],
+	.group\/session-row:hover [data-session-action-buttons] {
+		opacity: 1;
+		pointer-events: auto;
+	}
+
 	.group\/scratchpad:hover [data-scratchpad-archive-action] {
 		scale: 1;
 		opacity: 1;
@@ -3144,6 +3334,14 @@ html.sidebar-reordering * {
 }
 [data-slot="sidebar-container"][data-expanded-chrome="visible"] .sidebar-expanded-chrome {
 	opacity: 1;
+}
+
+/* Expanded sidebar section scrollers already clip to their scrollport and hold
+ * no fixed-position descendants (menus and cards render in portals); paint
+ * containment lets Chromium skip re-layerizing the masked rows when the center
+ * panel or window resizes. */
+[data-slot="sidebar"][data-state="expanded"] [data-sidebar-section-scroller] {
+	contain: layout style paint;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -5870,8 +6068,8 @@ html[data-shell-linux] body > .files-popout-overlay {
 
 /* In flow, but still the positioning box for the filter's search icon. It
    keeps its width while focused: widening would push the pickers aside. */
-.files-popout-titlebar:has(> .files-popout-titlebar__start) > label,
-.files-popout-titlebar:has(> .files-popout-titlebar__start) > label:focus-within {
+.files-popout-titlebar:has(> .files-popout-titlebar__start) > .files-popout-titlebar__filter,
+.files-popout-titlebar:has(> .files-popout-titlebar__start) > .files-popout-titlebar__filter:focus-within {
 	position: relative;
 	left: auto;
 	order: 1;
@@ -6299,8 +6497,11 @@ html[data-shell-linux] body > .files-popout-overlay {
 	display: none;
 }
 
-/* With its close gone, the title does not fade out under it. */
-.browser-panel__tab-strip:has(> .browser-panel__tab:nth-child(8)) > .browser-panel__tab:not(:has([data-active])) [data-terminal-tab-frame] > button {
+/* With its close gone, the title does not fade out under it. The title is
+ * matched by its attribute, not as `button`: a bare tag after a `:has()` makes
+ * Chromium restyle every button under any changed node, which is the whole
+ * chat on each streamed row. */
+.browser-panel__tab-strip:has(> .browser-panel__tab:nth-child(8)) > .browser-panel__tab:not(:has([data-active])) [data-terminal-tab-frame] > [data-terminal-tab-select] {
 	mask-image: none;
 }
 
@@ -6984,7 +7185,7 @@ html[data-window-translucent="true"] .app-shell-root::before {
 @property --browser-hole-w { syntax: "<length>"; inherits: false; initial-value: 0px; }
 @property --browser-hole-h { syntax: "<length>"; inherits: false; initial-value: 0px; }
 
-html[data-window-translucent="true"][data-browser-hole="true"]:has(.browser-panel[data-browser-native-page="live"]) .app-shell-root::before {
+html[data-window-translucent="true"][data-browser-hole="true"][data-browser-live-page] .app-shell-root::before {
 	--browser-hole-x: inherit;
 	--browser-hole-y: inherit;
 	--browser-hole-w: inherit;
@@ -7001,7 +7202,7 @@ html[data-window-translucent="true"][data-browser-hole="true"]:has(.browser-pane
  * window it takes the chrome treatment (clear canvases, the one 70% tint) back
  * from the floating-surface rule above, and the shell under it is hidden so
  * the desktop blur shows through instead of the app. */
-html[data-window-translucent="true"]:has(.first-run-onboarding:not([data-aside])) .app-shell-root {
+html[data-window-translucent="true"][data-first-run-onboarding] .app-shell-root {
 	visibility: hidden;
 }
 
@@ -8295,9 +8496,19 @@ html[data-new-desktop-ui] [role="menu"] :is([role="menuitem"], [role="menuitemch
  * start on one edge and the letter keys carry the scanning. A submenu's
  * chevron (pushed right with ml-auto) stays, and so does an app's logo
  * ("Open in" and its apps), which names the row faster than its word. A
- * menu that lists apps keeps every row's icon, so "Copy path" lines up. */
-html[data-new-desktop-ui] [role="menu"]:not(:has(> [role="menuitem"]:not([aria-haspopup]) > .open-target-icon)) .action-menu-item > svg:not(.ml-auto, .open-target-icon) {
-	display: none;
+ * menu that lists apps keeps every row's icon, so "Copy path" lines up.
+ *
+ * The menu decides and its rows read the answer through a style query. A
+ * `:has()` on the menu with the icon as the matched element makes Chromium
+ * restyle every svg under any changed node, the whole chat on each streamed row. */
+html[data-new-desktop-ui] [role="menu"]:not(:has(> [role="menuitem"]:not([aria-haspopup]) > .open-target-icon)) {
+	--action-menu-icons: none;
+}
+
+@container style(--action-menu-icons: none) {
+	html[data-new-desktop-ui] [role="menu"] .action-menu-item > svg:not(.ml-auto, .open-target-icon) {
+		display: none;
+	}
 }
 
 /* Stay Awake's switch row wraps its icon in a span, which the rule above
@@ -8739,4 +8950,45 @@ svg.icon:not(.size-5, .size-6, .size-7, .size-8, .size-9, .size-10, .size-12, .s
 			transition-duration: 0ms;
 		}
 	}
+}
+
+/* Pause all animations while the window is hidden, minimized or covered, and
+ * pause the continuous decorative infinite ones while it is not focused, so
+ * Chromium's compositor and the OS window server stop waking every frame. The
+ * attributes are set by installWindowActivity (lib/window-activity.ts). While
+ * the window is focused and visible none of this applies. One-shot entrances
+ * and transitions are left running when merely unfocused. */
+html[data-window-hidden="true"] *,
+html[data-window-hidden="true"] *::before,
+html[data-window-hidden="true"] *::after {
+	animation-play-state: paused !important;
+}
+
+html[data-window-inactive="true"] :is(
+	.multi-step-loader__dot,
+	.chat-working-shimmer,
+	.chat-working-sweep,
+	.chat-working-sweep > span,
+	.sidebar-working-shimmer,
+	.sidebar-working-shimmer > span,
+	.chat-lattice-dot[data-trail-step],
+	.link-favicon-shimmer,
+	.ao-install-progress__bar,
+	.chat-composer-startup-shimmer,
+	.ultra-text,
+	.animate-pulse,
+	.animate-spin,
+	.animate-bounce,
+	.animate-ping,
+	.animate-status-pulse,
+	.session-title[data-overflow],
+	.session-title[data-overflow] .session-title-track
+),
+html[data-window-inactive="true"] .animate-attention-card-pulse::before {
+	animation-play-state: paused !important;
+}
+
+/* Its first animation is the one-shot entrance; only the shimmer pauses. */
+html[data-window-inactive="true"] .multi-step-loader__shimmer {
+	animation-play-state: running, paused !important;
 }

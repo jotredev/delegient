@@ -1,4 +1,4 @@
-import { Check, ChevronRight, Circle, Clock, Loader2, X } from "@/components/app-icons";
+import { Check, ChevronRight, Circle, Clock, Loader2, SpinningIcon, X } from "@/components/app-icons";
 import { type CSSProperties, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
@@ -51,7 +51,7 @@ function displayStatus(step: ScriptRunStep, run: ScriptRun): ScriptRunStep["stat
 }
 
 function StepIcon({ status }: { status: ReturnType<typeof displayStatus> }) {
-	if (status === "running") return <Loader2 aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-status-working" />;
+	if (status === "running") return <SpinningIcon aria-hidden="true" className="size-3.5 shrink-0 animate-spin text-status-working" icon={Loader2} />;
 	if (status === "succeeded") return <Check aria-hidden="true" className="size-3.5 shrink-0 text-success" />;
 	if (status === "failed" || status === "timed_out") return <X aria-hidden="true" className="size-3.5 shrink-0 text-error" />;
 	return <Circle aria-hidden="true" className="size-3 shrink-0 text-passive" />;

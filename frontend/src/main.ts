@@ -7,7 +7,7 @@ import { SideCloseController } from "./main/side-close-controller";
 import { SideLaunchRecovery } from "./main/side-launch-recovery";
 import { launchTriageInTerminal } from "./main/triage-launch";
 import { initializeDesktopLog } from "./main/desktop-log";
-import { syncMacWindowButtons } from "./main/window-chrome";
+import { createResizeChromeSync, createZoomSender, syncMacWindowButtons } from "./main/window-chrome";
 import { MAC_INTERFACE_V2_EDGE_EXTRA, MAC_TRAFFIC_LIGHT_ROW_HEIGHT, MAC_WINDOW_BUTTON_X, MAC_WINDOW_BUTTON_RADIUS } from "./shared/window-chrome";
 import { finishUpdateQuit } from "./main/update-quit";
 import { acknowledgeMacUpdateRestart } from "./main/mac-update-progress";
@@ -62,6 +62,7 @@ import { clearMainSentryCache, initMainSentry, sanitizeRendererCapture, setMainS
 import { cloudPlan } from "./shared/cloud-plan";
 import { TelemetryPolicyAuthority, resolveDesktopDataDir } from "./main/telemetry-policy-file";
 import { DesktopTelemetryController } from "./main/desktop-telemetry-controller";
+import { createPendingRetryTimer } from "./main/pending-retry-timer";
 import { TelemetryIdentityController } from "./main/telemetry-identity";
 import { readUpdateSettings, type UpdateSettings, type UpdateStatus } from "./main/update-settings";
 import { readKeybindingOverrides, writeKeybindingOverrides } from "./main/keybinding-settings";
@@ -996,11 +997,19 @@ function rememberSideLaunchState(state: { appRunId: string; sides: unknown[]; nu
 	sideCloseController.reconcile(coverage);
 }
 
+function mainWindowVisible(): boolean {
+	return Boolean(mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible() && !mainWindow.isMinimized());
+}
+
 function armSideStateBackstop(): void {
 	if (sideStateTimer) return;
 	sideStateTimer = setInterval(() => {
-		if (sideLaunchRecovery.status === "ready" || sideCloseController.hasPending()) sideLaunchRecovery.captureCloseInBackground();
+		// A hidden window changes no side chat, so its idle capture waits; a pending close recovery still runs.
+		const pending = sideCloseController.hasPending();
+		if (!pending && !mainWindowVisible()) return;
+		if (sideLaunchRecovery.status === "ready" || pending) sideLaunchRecovery.captureCloseInBackground();
 	}, SIDE_STATE_BACKSTOP_MS);
+	sideStateTimer.unref?.();
 }
 
 const sideLaunchRecovery = new SideLaunchRecovery({
@@ -1568,16 +1577,22 @@ async function createWindowInternal(): Promise<void> {
 		});
 	}
 
-	// Resizes fire per frame, so they only push what changed; show, restore,
-	// reload and zoom re-apply the native background in full.
+	// Resizes fire per frame, so a drag debounces the native chrome sync and
+	// flushes it once the resize settles, skipping unchanged zoom factors; show,
+	// restore, reload and zoom re-apply the native background in full.
+	const sendZoomFactor = createZoomSender(shellWebContents);
 	const syncWindowChrome = (force = true) => {
+		resizeChromeSync.cancel();
 		if (!mainWindow || shellWebContents.isDestroyed()) return;
 		syncNativeWindowBackground(force);
 		if (process.platform === "darwin") syncMacWindowButtons(mainWindow, shellWebContents, macWindowEdgeExtra);
-		shellWebContents.send("window:zoom", shellWebContents.getZoomFactor());
+		sendZoomFactor(force);
 	};
-	// Resize/zoom and fullscreen exit can reset AppKit's button placement.
-	mainWindow.on("resize", () => syncWindowChrome(false));
+	const resizeChromeSync = createResizeChromeSync(syncWindowChrome, 120);
+	// Resize settle, zoom, and fullscreen exit can reset AppKit's button placement.
+	mainWindow.on("resize", resizeChromeSync.schedule);
+	mainWindow.on("resized", resizeChromeSync.flush);
+	mainWindow.on("closed", resizeChromeSync.cancel);
 	mainWindow.on("show", () => syncWindowChrome());
 	mainWindow.on("restore", () => syncWindowChrome());
 	shellWebContents.on("did-finish-load", () => syncWindowChrome());
@@ -1601,7 +1616,15 @@ async function createWindowInternal(): Promise<void> {
 	});
 	mainWindow.on("maximize", pushMaximized);
 	mainWindow.on("unmaximize", pushMaximized);
+	// The renderer pauses decorative animation while the window itself (not just
+	// the page, which loses focus to the embedded browser view) is unfocused.
+	const pushFocused = () => {
+		if (!mainWindow || mainWindow.isDestroyed()) return;
+		getShellWebContents()?.send("window:focused", mainWindow.isFocused());
+	};
+	mainWindow.on("focus", pushFocused);
 	mainWindow.on("blur", () => {
+		pushFocused();
 		keybindingRecordingActive = false;
 		// Leaving the app (switching apps, hiding, minimizing) finishes dictation.
 		dictation.stop();
@@ -3720,6 +3743,7 @@ ipcMain.handle("window:getZoomFactor", () => {
 });
 ipcMain.handle("window:isFullScreen", () => mainWindow?.isFullScreen() ?? false);
 ipcMain.handle("window:isMaximized", () => mainWindow?.isMaximized() ?? false);
+ipcMain.handle("window:isFocused", () => mainWindow?.isFocused() ?? true);
 
 // Drive Electron's nativeTheme from the app's theme preference so embedded
 // preview WebContentsViews (which follow prefers-color-scheme) flip in step with
@@ -5145,6 +5169,13 @@ app.whenReady().then(async () => {
 	}
 	void refreshGitHubOwners();
 	const authority = new TelemetryPolicyAuthority({ dataDir: desktopDataDir, packagedDefault: app.isPackaged, platform: process.platform });
+	// The cleanup retry only ticks while one is pending; each broadcast of the
+	// policy view arms or clears it.
+	const telemetryRetryTimer = createPendingRetryTimer({
+		intervalMs: 1_000,
+		isPending: () => telemetryPolicyRetryable(policyController.snapshot()),
+		retry: () => { void policyController.retryPendingCleanup(); },
+	});
 	const policyController = new DesktopTelemetryController({
 		authority,
 		environmentAllowsEvents: rendererTelemetryEnabled(process.env, app.isPackaged),
@@ -5152,6 +5183,7 @@ app.whenReady().then(async () => {
 		clearTransportCache: () => clearMainSentryCache(app.getPath("userData")),
 		clearRendererQueues: clearRendererTelemetryQueues,
 		broadcast: (view) => {
+			telemetryRetryTimer.sync(telemetryPolicyRetryable(view));
 			for (const shellContents of trustedShellWebContents.values()) if (!shellContents.isDestroyed()) shellContents.send(TELEMETRY_POLICY_CHANGED_CHANNEL, view);
 		},
 	});
@@ -5161,7 +5193,7 @@ app.whenReady().then(async () => {
 	// Handled main failures (including any held from before this point) go
 	// through the same consent check as renderer captures.
 	setMainErrorSink((capture) => { policyController.captureMain(capture); });
-	setInterval(() => { if (telemetryPolicyRetryable(policyController.snapshot())) void policyController.retryPendingCleanup(); }, 1_000).unref();
+	telemetryRetryTimer.sync(telemetryPolicyRetryable(policyController.snapshot()));
 	// Capture install provenance BEFORE relocation. moveToApplicationsFolder()
 	// relaunches from /Applications WITHOUT forwarding our --installed-via arg, and
 	// code past a successful move never runs in this instance, so a post-move-only

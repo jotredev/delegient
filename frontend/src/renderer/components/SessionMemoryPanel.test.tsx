@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { toKanbanColumn } from "@aoagents/product-ui";
@@ -189,6 +189,17 @@ describe("AppMemoryIndicator", () => {
 		const button = screen.getByTestId("app-memory-indicator");
 		expect(button).toHaveTextContent("4.0 GB");
 		expect(button).toHaveAttribute("data-memory-state", "unknown");
+	});
+
+	it("publishes a document flag, instead of a body :has(), while the window is open", async () => {
+		appMemoryMock.mockReturnValue(appReading(20, 0, 2, 40, 160));
+		renderButton();
+		expect(document.documentElement).not.toHaveAttribute("data-diagnostics-overlay-open");
+		await userEvent.click(screen.getByTestId("app-memory-indicator"));
+		await screen.findByTestId("session-memory-table");
+		expect(document.documentElement).toHaveAttribute("data-diagnostics-overlay-open");
+		await userEvent.keyboard("{Escape}");
+		await waitFor(() => expect(document.documentElement).not.toHaveAttribute("data-diagnostics-overlay-open"));
 	});
 
 	it("opens a window: stacked bar, rows largest first with no actions, Delegient pinned last", async () => {

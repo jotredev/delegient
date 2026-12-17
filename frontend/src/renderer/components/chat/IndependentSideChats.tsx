@@ -864,8 +864,16 @@ export function useIndependentSideChats(
 		});
 		void refreshCloseState();
 		void refreshList();
-		const timer = window.setInterval(() => { void refreshCloseState(); void refreshList(); }, 2000);
-		return () => { unsubscribe(); window.clearInterval(timer); };
+		// A hidden window has nobody to show the result to: skip the poll, and catch
+		// up once it is shown again.
+		const poll = () => {
+			if (document.hidden) return;
+			void refreshCloseState();
+			void refreshList();
+		};
+		const timer = window.setInterval(poll, 2000);
+		document.addEventListener("visibilitychange", poll);
+		return () => { unsubscribe(); window.clearInterval(timer); document.removeEventListener("visibilitychange", poll); };
 	}, [enabled, sessionId, creationScope, refreshCloseState, refreshList, reconcileCloseSummary]);
 
 	useEffect(() => {
@@ -939,10 +947,16 @@ export function useIndependentSideChats(
 			stream.addEventListener("changed", refreshSafely);
 			stream.addEventListener("snapshot", refreshSafely);
 		}
-		const timer = window.setInterval(refreshSafely, stream ? 3000 : 500);
+		const pollSnapshot = () => {
+			if (document.hidden) return;
+			refreshSafely();
+		};
+		const timer = window.setInterval(pollSnapshot, stream ? 3000 : 500);
+		document.addEventListener("visibilitychange", pollSnapshot);
 		return () => {
 			alive = false;
 			window.clearInterval(timer);
+			document.removeEventListener("visibilitychange", pollSnapshot);
 			stream?.close();
 		};
 	}, [sessionId, activeId, baseUrl, snapshotRefreshKey, enabled, closeRevision, operationCurrent, creationScope]);

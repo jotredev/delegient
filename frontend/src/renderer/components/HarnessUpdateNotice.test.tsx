@@ -141,6 +141,28 @@ describe("startup harness update notice", () => {
 		}
 	});
 
+	it("measures the notice once per frame when the window resizes in a burst", async () => {
+		const originalRect = HTMLElement.prototype.getBoundingClientRect;
+		let noticeReads = 0;
+		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+			if (this.classList.contains("harness-update-notice")) {
+				noticeReads += 1;
+				return new DOMRect(948, 60, 320, 100);
+			}
+			return originalRect.call(this);
+		});
+		mountNotice();
+		await screen.findByRole("region", { name: "Agent updates available" });
+		await act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)); });
+		const before = noticeReads;
+		await act(async () => {
+			for (let i = 0; i < 20; i++) window.dispatchEvent(new Event("resize"));
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+			await new Promise((resolve) => requestAnimationFrame(resolve));
+		});
+		expect(noticeReads - before).toBe(1);
+	});
+
 	it("slides below a top bar laid across the panel's top edge, and back up when it goes", async () => {
 		const originalRect = HTMLElement.prototype.getBoundingClientRect;
 		vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {

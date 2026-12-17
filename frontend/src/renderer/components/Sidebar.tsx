@@ -41,6 +41,7 @@ import {
 	Search,
 	Settings,
 	Smartphone,
+	SpinningIcon,
 	Trash2,
 	TriangleAlert,
 	User,
@@ -48,7 +49,9 @@ import {
 	MessagesSquare,
 } from "@/components/app-icons";
 import {
+	createContext,
 	useCallback,
+	useContext,
 	useEffect,
 	useLayoutEffect,
 	memo,
@@ -377,11 +380,41 @@ const SIDEBAR_BRAND_TRAILING_GAP = 12;
  *  (the traffic-light reserve is divided by the zoom factor) and native
  *  fullscreen (no reserve). The label alone fits in less than the footer's
  *  Settings row needs, so never go below SIDEBAR_MIN_WIDTH. */
-function sidebarMinWidth(): number {
+type SidebarMinWidthCache = { key: string; brand: HTMLElement; value: number; viewportWidth: number; viewportHeight: number };
+
+/** Everything that moves the brand label without the viewport changing size. */
+function sidebarMinWidthKey(brand: HTMLElement): string {
+	const root = document.documentElement;
+	const shellFullscreen = document.querySelector(".app-shell-root")?.classList.contains("native-fullscreen") ? "1" : "0";
+	const navClass = brand.closest('[data-slot="titlebar-nav"]')?.className ?? "";
+	const brandHidden = brand.closest('[data-slot="titlebar-brand"]')?.getAttribute("aria-hidden") ?? "";
+	return `${root.style.getPropertyValue("--ao-window-zoom")}|${root.dataset.nativeFullscreen ?? ""}|${shellFullscreen}|${root.dataset.newDesktopUi ?? ""}|${navClass}|${brandHidden}`;
+}
+
+function measureSidebarMinWidth(cacheRef: { current: SidebarMinWidthCache | null }): number {
+	const viewportWidth = window.innerWidth;
+	const viewportHeight = window.innerHeight;
+	// A window drag re-clamps on every frame. While the viewport is the only thing
+	// that changed, the label has not moved, so reuse the last measurement instead
+	// of forcing layout. Same-size calls (drags, nudges) always measure.
+	const cached = cacheRef.current;
+	if (
+		cached &&
+		cached.brand.isConnected &&
+		(cached.viewportWidth !== viewportWidth || cached.viewportHeight !== viewportHeight) &&
+		cached.key === sidebarMinWidthKey(cached.brand)
+	) {
+		cached.viewportWidth = viewportWidth;
+		cached.viewportHeight = viewportHeight;
+		return cached.value;
+	}
 	const brand = Array.from(document.querySelectorAll<HTMLElement>("[data-sidebar-brand]")).find(
 		(el) => el.getBoundingClientRect().width > 0,
 	);
-	if (!brand) return SIDEBAR_MIN_WIDTH;
+	if (!brand) {
+		cacheRef.current = null;
+		return SIDEBAR_MIN_WIDTH;
+	}
 	// Measure the label's natural width (its scrollWidth), not its painted width:
 	// the titlebar clips the label to the sidebar, so the painted width would
 	// shrink the floor to whatever the sidebar already is. Without a separate
@@ -392,7 +425,9 @@ function sidebarMinWidth(): number {
 	const fit = label
 		? Math.ceil(label.getBoundingClientRect().left + label.scrollWidth + SIDEBAR_BRAND_TRAILING_GAP + 1)
 		: Math.ceil(brand.getBoundingClientRect().left + brand.scrollWidth + SIDEBAR_BRAND_TRAILING_GAP);
-	return Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, fit));
+	const value = Math.min(SIDEBAR_MAX_WIDTH, Math.max(SIDEBAR_MIN_WIDTH, fit));
+	cacheRef.current = { key: sidebarMinWidthKey(brand), brand, value, viewportWidth, viewportHeight };
+	return value;
 }
 /** Initial item count shown in expanded sections; Show more/less toggles the remainder.
  *  Collapsed icon rail always shows the full list so projects stay reachable. */
@@ -679,8 +714,9 @@ function SessionActivityGlyph({ state, ...rest }: {
 } & Record<`data-${string}`, string | undefined>) {
 	if (state === "working") {
 		return (
-			<LoaderCircle
+			<SpinningIcon
 				className="-mx-0.5 size-3 animate-spin text-status-working motion-reduce:animate-none"
+				icon={LoaderCircle}
 				{...rest}
 			/>
 		);
@@ -792,6 +828,19 @@ export {
 // _shell owns the persistent open state. Collapsed sidebars move fully off-canvas.
 // Memoized: the shell re-renders several times per route change, and each
 // sidebar render reaches every project row's presence wrapper and footer.
+/**
+ * The mutations every session row's actions share. One `useMutation` each,
+ * owned by Sidebar, in place of one set per row.
+ */
+type SessionRowMutations = {
+	pinSession: (session: WorkspaceSession) => void;
+	unpinSession: (session: WorkspaceSession) => void;
+	terminateSession: (session: WorkspaceSession & { deleteArtifacts?: boolean }, onKilled?: (session: WorkspaceSession) => void) => void;
+	killingSessionId: string | null;
+};
+
+const SessionRowMutationsContext = createContext<SessionRowMutations | null>(null);
+
 export const Sidebar = memo(function Sidebar({
 	underTopbar = true,
 	topbarOffset = "toolbar",
@@ -874,6 +923,35 @@ export const Sidebar = memo(function Sidebar({
 	// An empty/missing store intentionally means all projects start collapsed.
 	const [expandedIds, setExpandedIds] = useState<ReadonlySet<string>>(() => readExpandedProjectIds());
 	const [collapsedRemoteProjects, setCollapsedRemoteProjects] = useState<ReadonlySet<string>>(() => new Set());
+	// Remote rows get handlers with a permanent identity, so a row redraws only
+	// when its own project or its host's slice of the selection changes. Built
+	// inline, they made every remote row and its sessions redraw on each sidebar
+	// render.
+	const openRemoteProject = useLatestCallback(onOpenRemoteProject);
+	const openRemoteOrchestrator = useLatestCallback(onOpenRemoteOrchestrator);
+	const configureRemoteProject = useLatestCallback(onConfigureRemoteProject);
+	const removeRemoteProject = useLatestCallback(onRemoveRemoteProject);
+	const toggleRemoteProject = useCallback((projectKey: string) => setCollapsedRemoteProjects((previous) => {
+		const next = new Set(previous);
+		next.has(projectKey) ? next.delete(projectKey) : next.add(projectKey);
+		return next;
+	}), []);
+	const renderRemoteProject = useCallback((host: RemoteHost, workspace: WorkspaceSummary) => (
+		<RemoteProjectItem
+			key={sessionUiKey(workspace.id, host.hostId)}
+			hostId={host.hostId}
+			hostLabel={host.label}
+			workspace={workspace}
+			selection={selection}
+			expanded={!collapsedRemoteProjects.has(sessionUiKey(workspace.id, host.hostId))}
+			navigate={remoteNavigate}
+			onOpenProject={openRemoteProject}
+			onOpenOrchestrator={openRemoteOrchestrator}
+			onConfigureProject={configureRemoteProject}
+			onRemoveProject={removeRemoteProject}
+			onToggle={toggleRemoteProject}
+		/>
+	), [collapsedRemoteProjects, configureRemoteProject, openRemoteOrchestrator, openRemoteProject, remoteNavigate, removeRemoteProject, selection, toggleRemoteProject]);
 	const [dismissedInitialActiveProjectIds, setDismissedInitialActiveProjectIds] = useState<ReadonlySet<string>>(
 		() => new Set(),
 	);
@@ -1006,6 +1084,8 @@ export const Sidebar = memo(function Sidebar({
 			resizeAuxiliaryTargetRef?.current ?? null,
 		];
 	}, [resizeAuxiliaryTargetRef]);
+	const sidebarMinWidthCacheRef = useRef<SidebarMinWidthCache | null>(null);
+	const getSidebarMinWidth = useCallback(() => measureSidebarMinWidth(sidebarMinWidthCacheRef), []);
 	const {
 		onPointerDown: onResizePointerDown,
 		onCollapsedPointerDown: onCollapsedResizePointerDown,
@@ -1015,7 +1095,7 @@ export const Sidebar = memo(function Sidebar({
 		getCssTargets: getResizeTargets,
 		storageKey: "ao-sidebar-w",
 		defaultWidth: SIDEBAR_DEFAULT_WIDTH,
-		min: sidebarMinWidth,
+		min: getSidebarMinWidth,
 		max: SIDEBAR_MAX_WIDTH,
 		edge: "right",
 		reclampOnWindowResize: true,
@@ -1157,8 +1237,36 @@ export const Sidebar = memo(function Sidebar({
 		handleProjectDragEnd();
 	}, [handleProjectDragEnd, projectIds, setProjectOrder]);
 
+	const { mutate: pinSessionMutate } = usePinSession();
+	const { mutate: unpinSessionMutate } = useUnpinSession();
+	// Optimistic: each row navigates and drops as soon as its kill starts
+	// (onMutate), not after the daemon round-trip. Keyed by session so two kills
+	// started together each reach their own row's callback.
+	const pendingOnKilledRef = useRef(new Map<string, (session: WorkspaceSession) => void>());
+	const { mutate: terminateSessionMutate, isPending: isTerminating, variables: terminatingSession } = useTerminateSession({
+		onOptimistic: (killed) => {
+			const onKilled = pendingOnKilledRef.current.get(killed.id);
+			pendingOnKilledRef.current.delete(killed.id);
+			onKilled?.(killed);
+		},
+	});
+	const killingSessionId = isTerminating ? (terminatingSession?.id ?? null) : null;
+	const sessionRowMutations = useMemo<SessionRowMutations>(
+		() => ({
+			pinSession: pinSessionMutate,
+			unpinSession: unpinSessionMutate,
+			terminateSession: (target, onKilled) => {
+				if (onKilled) pendingOnKilledRef.current.set(target.id, onKilled);
+				terminateSessionMutate(target);
+			},
+			killingSessionId,
+		}),
+		[killingSessionId, pinSessionMutate, terminateSessionMutate, unpinSessionMutate],
+	);
+
 	return (
 		// Pinned sidebars start below shell chrome.
+		<SessionRowMutationsContext.Provider value={sessionRowMutations}>
 		<SidebarRoot
 			collapsible={collapsible}
 			resizeScopeRef={resizeScopeRef}
@@ -1362,39 +1470,7 @@ export const Sidebar = memo(function Sidebar({
 											hosts={remoteHosts}
 											workspaces={remoteWorkspaces}
 											failedHostIds={remoteFailedHostIds}
-											renderProject={(host, workspace) => {
-												const hostId = host.hostId;
-												const projectKey = sessionUiKey(workspace.id, hostId);
-												const scopedSelection: Selection = {
-													...selection,
-													activeProjectId: selection.activeRemoteHostId === hostId ? selection.activeRemoteProjectId : undefined,
-													activeSessionId: selection.activeRemoteHostId === hostId ? selection.activeRemoteSessionId : undefined,
-												goProject: (projectId) => { onOpenRemoteProject(hostId, projectId); return undefined; },
-													goSession: (projectId, sessionId) => { void remoteNavigate(sessionNavigateTarget(projectId, sessionId, hostId)); },
-													goSettings: (projectId) => onConfigureRemoteProject(hostId, projectId),
-												};
-												return <ProjectItem
-													key={projectKey}
-													workspace={workspace}
-													hostLabel={host.label}
-													expanded={!collapsedRemoteProjects.has(projectKey)}
-													selection={scopedSelection}
-													isDragged={false}
-													projectDragInProgress={false}
-													consumeDragClick={() => false}
-													onToggle={() => setCollapsedRemoteProjects((previous) => {
-														const next = new Set(previous);
-														next.has(projectKey) ? next.delete(projectKey) : next.add(projectKey);
-														return next;
-													})}
-													onRemoveProject={(projectId) => onRemoveRemoteProject(hostId, projectId)}
-													onOpenOrchestrator={() => onOpenRemoteOrchestrator(hostId, workspace.id)}
-													onProjectDragStart={() => undefined}
-													onProjectDragEnd={() => undefined}
-													onProjectDragOver={() => undefined}
-													onProjectDrop={() => undefined}
-												/>;
-											}}
+											renderProject={renderRemoteProject}
 											onRetry={onRetryRemoteHosts}
 										/>
 										{isIconRail && <CreateProjectListItem />}
@@ -1602,6 +1678,7 @@ export const Sidebar = memo(function Sidebar({
 				onPointerDown={onCollapsedResizePointerDown}
 			/>
 		</SidebarRoot>
+		</SessionRowMutationsContext.Provider>
 	);
 });
 
@@ -1656,6 +1733,82 @@ function projectItemPropsEqual(previous: ProjectItemProps, next: ProjectItemProp
 function LazyMenuEntries({ build }: { build: () => MenuEntry[] }) {
 	return <MenuEntries entries={build()} />;
 }
+
+const noDragClick = () => false;
+const noProjectDrag = () => undefined;
+
+type RemoteProjectItemProps = {
+	hostId: string;
+	hostLabel: string;
+	workspace: WorkspaceSummary;
+	selection: Selection;
+	expanded: boolean;
+	navigate: ReturnType<typeof useNavigate>;
+	onOpenProject: (hostId: string, projectId: string) => void;
+	onOpenOrchestrator: (hostId: string, projectId: string) => void;
+	onConfigureProject: (hostId: string, projectId: string) => void;
+	onRemoveProject: (hostId: string, projectId: string) => void;
+	onToggle: (projectKey: string) => void;
+};
+
+/** A remote host's project row: the shared row, scoped to that host. */
+const RemoteProjectItem = memo(function RemoteProjectItem({
+	hostId,
+	hostLabel,
+	workspace,
+	selection,
+	expanded,
+	navigate,
+	onOpenProject,
+	onOpenOrchestrator,
+	onConfigureProject,
+	onRemoveProject,
+	onToggle,
+}: RemoteProjectItemProps) {
+	const projectKey = sessionUiKey(workspace.id, hostId);
+	const workspaceId = workspace.id;
+	const goProject = useCallback((projectId: string) => { onOpenProject(hostId, projectId); return undefined; }, [hostId, onOpenProject]);
+	const goSession = useCallback((projectId: string, sessionId: string) => { void navigate(sessionNavigateTarget(projectId, sessionId, hostId)); }, [hostId, navigate]);
+	const goSettings = useCallback((projectId: string) => onConfigureProject(hostId, projectId), [hostId, onConfigureProject]);
+	const scopedSelection = useMemo((): Selection => ({
+		...selection,
+		activeProjectId: selection.activeRemoteHostId === hostId ? selection.activeRemoteProjectId : undefined,
+		activeSessionId: selection.activeRemoteHostId === hostId ? selection.activeRemoteSessionId : undefined,
+		goProject,
+		goSession,
+		goSettings,
+	}), [goProject, goSession, goSettings, hostId, selection]);
+	const toggle = useCallback(() => onToggle(projectKey), [onToggle, projectKey]);
+	const removeProject = useCallback((projectId: string) => onRemoveProject(hostId, projectId), [hostId, onRemoveProject]);
+	const openOrchestrator = useCallback(() => onOpenOrchestrator(hostId, workspaceId), [hostId, onOpenOrchestrator, workspaceId]);
+	return <ProjectItem
+		workspace={workspace}
+		isDragged={false}
+		projectDragInProgress={false}
+		hostLabel={hostLabel}
+		expanded={expanded}
+		selection={scopedSelection}
+		consumeDragClick={noDragClick}
+		onToggle={toggle}
+		onRemoveProject={removeProject}
+		onOpenOrchestrator={openOrchestrator}
+		onProjectDragStart={noProjectDrag}
+		onProjectDragEnd={noProjectDrag}
+		onProjectDragOver={noProjectDrag}
+		onProjectDrop={noProjectDrag}
+	/>;
+}, (previous, next) => {
+	// The route selection object changes on every navigation; this row only
+	// needs to redraw when its own host's slice of it does.
+	for (const key of Object.keys(next) as (keyof RemoteProjectItemProps)[]) {
+		if (key !== "selection" && !Object.is(previous[key], next[key])) return false;
+	}
+	const a = previous.selection;
+	const b = next.selection;
+	const scoped = (selection: Selection) => selection.activeRemoteHostId === next.hostId
+		? `${selection.activeRemoteProjectId ?? ""}\u0000${selection.activeRemoteSessionId ?? ""}` : "";
+	return a.goHome === b.goHome && scoped(a) === scoped(b);
+});
 
 const ProjectItem = memo(function ProjectItem({
 	workspace,
@@ -1721,8 +1874,6 @@ const ProjectItem = memo(function ProjectItem({
 	// user (the question mark replaces the icon), then one whose agent is working, then a
 	// finished turn the user has not opened (both a corner dot on the icon, like
 	// the orchestrator button's).
-	const readAt = useSessionReadStore((state) => state.readAt);
-	const readBaseline = useSessionReadStore((state) => state.baseline);
 	const markRead = useSessionReadStore((state) => state.markRead);
 	const openSessionId = selection.activeSessionId;
 	const viewedSession = visibleSessions.find((session) => session.id === openSessionId);
@@ -1733,17 +1884,23 @@ const ProjectItem = memo(function ProjectItem({
 		const updated = Date.parse(viewedSession.updatedAt);
 		if (Number.isFinite(updated)) markRead(sessionReadKey(viewedSession), updated);
 	}, [markRead, viewedSession]);
-	const projectActivity = useMemo(() => {
-		if (projectNeedsInput) return "input" as const;
-		const indicators = visibleSessions.map((session) => getSessionRowIndicator(session));
-		if (indicators.includes("working")) return "working" as const;
-		const read = { readAt, baseline: readBaseline };
+	const sessionIndicators = useMemo(() => visibleSessions.map((session) => getSessionRowIndicator(session)), [visibleSessions]);
+	const projectWorking = !projectNeedsInput && sessionIndicators.includes("working");
+	// Selected from the store, so a read mark re-renders this project only when
+	// its own unread answer flips, not on every mark anywhere in the sidebar.
+	const projectHasUnread = useSessionReadStore((state) => {
+		if (projectNeedsInput || projectWorking) return false;
 		return visibleSessions.some(
-			(session, index) => session.id !== openSessionId && indicators[index] === null && isSessionUnread(session, read),
-		)
-			? ("unread" as const)
-			: null;
-	}, [openSessionId, projectNeedsInput, readAt, readBaseline, visibleSessions]);
+			(session, index) => session.id !== openSessionId && sessionIndicators[index] === null && isSessionUnread(session, state),
+		);
+	});
+	const projectActivity = projectNeedsInput
+		? ("input" as const)
+		: projectWorking
+			? ("working" as const)
+			: projectHasUnread
+				? ("unread" as const)
+				: null;
 	const [sessionOrder, setSessionOrder] = useGroupOrder(visibleSessions);
 	// Pinned sessions lead the project's own list; the rest float attention
 	// until the user drags an order of their own.
@@ -3124,17 +3281,19 @@ const SessionRow = memo(function SessionRow({
 			</ContextMenuTrigger>
 			{/* The board card, still: hovering a row previews the session without opening
 			    it, and the pointer can move onto the card to use its PR links. */}
-			<HoverCardContent
-				align="center"
-				animation={preview.animation}
-				className="w-[19rem] max-w-(--radix-hover-card-content-available-width) shadow-(--shadow-flyout) duration-200 ease-out motion-reduce:animate-none"
-				collisionPadding={8}
-				side="right"
-				sideOffset={12}
-				{...preview.contentProps}
-			>
-				<SessionPreviewCardAdapter session={session} />
-			</HoverCardContent>
+			{preview.open ? (
+				<HoverCardContent
+					align="center"
+					animation={preview.animation}
+					className="w-[19rem] max-w-(--radix-hover-card-content-available-width) shadow-(--shadow-flyout) duration-200 ease-out motion-reduce:animate-none"
+					collisionPadding={8}
+					side="right"
+					sideOffset={12}
+					{...preview.contentProps}
+				>
+					<SessionPreviewCardAdapter session={session} />
+				</HoverCardContent>
+			) : null}
 			</HoverCard>
 			<ContextMenuContent className="w-48">
 				{/* Archiving is the owner workspace's; a guest's archive would always be refused. */}
@@ -3175,17 +3334,8 @@ const SessionActions = memo(function SessionActions({
 	onKilled?: (session: WorkspaceSession) => void;
 }) {
 	const { t } = useTranslation();
-	const { mutate: pinSession } = usePinSession();
-	const { mutate: unpinSession } = useUnpinSession();
-	// Optimistic: navigate + drop the row as soon as kill starts (onMutate),
-	// not after the daemon round-trip.
-	const onKilledRef = useRef(onKilled);
-	onKilledRef.current = onKilled;
-	const { mutate: terminateSession, isPending: isKilling } = useTerminateSession({
-		onOptimistic: (killed) => {
-			onKilledRef.current?.(killed);
-		},
-	});
+	const mutations = useContext(SessionRowMutationsContext);
+	const isKilling = mutations?.killingSessionId === session.id;
 
 	// The row used to archive on the bare click while the session page asked
 	// first; both surfaces now open the same confirm before anything moves.
@@ -3196,7 +3346,7 @@ const SessionActions = memo(function SessionActions({
 
 	const confirmArchive = ({ deleteArtifacts }: SessionArchiveChoice) => {
 		onArchiveOpenChange(false);
-		terminateSession({ ...session, deleteArtifacts });
+		mutations?.terminateSession({ ...session, deleteArtifacts }, onKilled);
 	};
 
 	const pinned = session.isPinned === true;
@@ -3209,7 +3359,7 @@ const SessionActions = memo(function SessionActions({
 			className={SESSION_ACTION_CLASS}
 			onClick={(event) => {
 				event.stopPropagation();
-				pinned ? unpinSession(session) : pinSession(session);
+				pinned ? mutations?.unpinSession(session) : mutations?.pinSession(session);
 			}}
 			type="button"
 		>
@@ -3226,11 +3376,11 @@ const SessionActions = memo(function SessionActions({
 		>
 			<div
 				className={cn(
-					/* 1.3 — pin/kill appear on hover at once: scale and opacity snap */
+					/* 1.3 — pin/kill appear on hover at once: opacity snaps, with no transform layer per row */
 					ROW_ACTIONS_CLASS,
-					"origin-center scale-[0.8] opacity-0",
+					"opacity-0",
 					!isDragging &&
-						"focus-visible-in-session-row:pointer-events-auto focus-visible-in-session-row:scale-100 focus-visible-in-session-row:opacity-100",
+						"focus-visible-in-session-row:pointer-events-auto focus-visible-in-session-row:opacity-100",
 				)}
 				data-session-action-buttons=""
 			>

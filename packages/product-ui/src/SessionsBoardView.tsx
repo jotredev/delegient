@@ -681,7 +681,7 @@ export function BoardSessionStatusLabel({ status, compact = false, still = false
 				data-testid="session-status"
 			>
 				{spinning ? (
-					<LoaderCircleIcon aria-hidden="true" className="size-icon-2xs shrink-0 animate-spin motion-reduce:animate-none" />
+					<span aria-hidden="true" className="block size-icon-2xs shrink-0 animate-spin align-middle motion-reduce:animate-none"><LoaderCircleIcon className="size-full" /></span>
 				) : !compact ? (
 					<span
 						aria-hidden="true"

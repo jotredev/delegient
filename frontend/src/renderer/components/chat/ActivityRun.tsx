@@ -14,9 +14,9 @@
  * Only a call that failed shows without being asked for, under the line that folds it.
  */
 
-import { useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { memo, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
-import { ChevronRight, Loader2 } from "@/components/app-icons";
+import { ChevronRight, Loader2, SpinningIcon } from "@/components/app-icons";
 import { cn } from "../../lib/utils";
 import { Pressable } from "../ui/pressable";
 import { ActivityRow, ActivityTransition, RevealedChatActivity } from "./ChatTimelineItems";
@@ -31,7 +31,7 @@ import { aoActionName, isFailedSpawn, mergeFailedSpawns, summarizeAOActions } fr
 import { activityCommandStep, activityToolStep, isExploratoryTool, type CommandStep } from "./activity-step";
 import { fileChangeFiles, type ConversationActivity } from "../../types/conversation";
 
-export function ActivityRun({
+export const ActivityRun = memo(function ActivityRun({
 	activities: recorded,
 	disclosureKey,
 	disclosureOverrides,
@@ -135,7 +135,7 @@ export function ActivityRun({
 					</span>
 				) : null}
 				{running ? (
-					<Loader2 aria-hidden="true" className="size-3 animate-spin text-muted-foreground/60" />
+					<SpinningIcon aria-hidden="true" className="size-3 animate-spin text-muted-foreground/60" icon={Loader2} />
 				) : null}
 				{/* Always visible: the line has to read as openable, or a reader who
 				    wants the detail has no reason to think it is there. */}
@@ -177,7 +177,20 @@ export function ActivityRun({
 			<FailedCalls activities={activities} folded={!open} />
 		</motion.div>
 	);
-}
+}, (prev, next) => {
+	if (
+		prev.disclosureKey !== next.disclosureKey ||
+		prev.disclosureOverrides !== next.disclosureOverrides ||
+		prev.onDisclosureChange !== next.onDisclosureChange ||
+		prev.activities.length !== next.activities.length
+	) {
+		return false;
+	}
+	for (let i = 0; i < prev.activities.length; i++) {
+		if (prev.activities[i] !== next.activities[i]) return false;
+	}
+	return true;
+});
 
 /**
  * The calls that failed, kept on screen while the disclosure holding them is folded.
@@ -472,7 +485,7 @@ function NestedAgentRun({ nodes }: { nodes: ActivityNode[] }) {
 			>
 				<span className="font-medium text-foreground/80">Subagent</span>
 				<span>{count} {count === 1 ? "step" : "steps"}</span>
-				{running ? <Loader2 aria-hidden="true" className="size-3 animate-spin" /> : null}
+				{running ? <SpinningIcon aria-hidden="true" className="size-3 animate-spin" icon={Loader2} /> : null}
 				<ChevronRight aria-hidden="true" className={cn("size-3 transition-transform", open && "rotate-90")} />
 			</Pressable>
 			<AnimatePresence initial={false}>

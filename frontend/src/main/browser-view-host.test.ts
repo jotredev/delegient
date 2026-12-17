@@ -1274,6 +1274,7 @@ function setupTabHost(
 			executeJavaScript: ReturnType<typeof vi.fn>;
 			setBackgroundThrottling: ReturnType<typeof vi.fn>;
 			setAudible: (audible: boolean) => void;
+			debugger: { attach: () => void; detach: () => void; isAttached: () => boolean };
 				session: {
 					fetch: ReturnType<typeof vi.fn>;
 					setPermissionCheckHandler: ReturnType<typeof vi.fn>;
@@ -7983,5 +7984,77 @@ describe("remote session partitions", () => {
 		expect(sessionBrowserPartition(profile, "h_box/1")).not.toBe(sessionBrowserPartition(profile, "h_box_1"));
 		expect(sessionBrowserPartition(profile)).toBe(browserProfilePartition(profile));
 		expect(sessionBrowserPartition(null, "h_box")).not.toContain("-host-");
+	});
+});
+
+describe("hidden browser tab freezing", () => {
+	const panelRect = { x: 300, y: 40, width: 480, height: 520 };
+	const hiddenRect = { x: 0, y: 0, width: 0, height: 0 };
+	const lifecycle = (commands: Array<{ method: string; params?: Record<string, unknown> }>) =>
+		commands.filter(({ method }) => method === "Page.setWebLifecycleState").map(({ params }) => params?.state);
+
+	const withFakeTimers = async (run: () => Promise<void>) => {
+		vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"], shouldAdvanceTime: true });
+		try {
+			await run();
+		} finally {
+			vi.useRealTimers();
+		}
+	};
+
+	it("freezes a hidden idle page after 60 seconds and wakes it when the panel is shown", async () => {
+		await withFakeTimers(async () => {
+			const { debuggerCommands, emit, invoke, views } = setupTabHost();
+			const { viewId } = (await invoke("browser:ensure", "sess-1")) as BrowserNavState;
+			await invoke("browser:navigate", { viewId, url: "https://example.com/" });
+			emit("browser:setBounds", { viewId, revision: 101, rect: hiddenRect, visible: false });
+
+			await vi.advanceTimersByTimeAsync(59_000);
+			expect(lifecycle(debuggerCommands)).toEqual([]);
+			await vi.advanceTimersByTimeAsync(1_000);
+			expect(lifecycle(debuggerCommands)).toEqual(["frozen"]);
+			// The attachment made only for the freeze does not stay.
+			expect(views[0]!.webContents.debugger.isAttached()).toBe(false);
+
+			emit("browser:setBounds", { viewId, revision: 102, rect: panelRect, visible: true });
+			await vi.advanceTimersByTimeAsync(0);
+			expect(lifecycle(debuggerCommands)).toEqual(["frozen", "active"]);
+		});
+	});
+
+	it("never freezes a localhost page or an audible one", async () => {
+		await withFakeTimers(async () => {
+			const { debuggerCommands, emit, invoke, views } = setupTabHost();
+			const { viewId } = (await invoke("browser:ensure", "sess-1")) as BrowserNavState;
+			await invoke("browser:navigate", { viewId, url: "http://localhost:3000/" });
+			emit("browser:setBounds", { viewId, revision: 101, rect: hiddenRect, visible: false });
+			await vi.advanceTimersByTimeAsync(120_000);
+			expect(lifecycle(debuggerCommands)).toEqual([]);
+
+			await invoke("browser:navigate", { viewId, url: "https://example.com/" });
+			views[0]!.webContents.setAudible(true);
+			await vi.advanceTimersByTimeAsync(120_000);
+			expect(lifecycle(debuggerCommands)).toEqual([]);
+		});
+	});
+
+	it("does not freeze a page whose debugger another feature holds, or one shown before the 60 seconds pass", async () => {
+		await withFakeTimers(async () => {
+			const { debuggerCommands, emit, invoke, views } = setupTabHost();
+			const { viewId } = (await invoke("browser:ensure", "sess-1")) as BrowserNavState;
+			await invoke("browser:navigate", { viewId, url: "https://example.com/" });
+			emit("browser:setBounds", { viewId, revision: 101, rect: hiddenRect, visible: false });
+			views[0]!.webContents.debugger.attach();
+			await vi.advanceTimersByTimeAsync(60_000);
+			expect(lifecycle(debuggerCommands)).toEqual([]);
+			views[0]!.webContents.debugger.detach();
+
+			emit("browser:setBounds", { viewId, revision: 102, rect: panelRect, visible: true });
+			emit("browser:setBounds", { viewId, revision: 103, rect: hiddenRect, visible: false });
+			await vi.advanceTimersByTimeAsync(30_000);
+			emit("browser:setBounds", { viewId, revision: 104, rect: panelRect, visible: true });
+			await vi.advanceTimersByTimeAsync(120_000);
+			expect(lifecycle(debuggerCommands)).toEqual([]);
+		});
 	});
 });

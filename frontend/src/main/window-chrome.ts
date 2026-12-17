@@ -18,3 +18,50 @@ export function syncMacWindowButtons(
 	if (current?.x === x && current.y === y) return;
 	window.setWindowButtonPosition({ x, y });
 }
+
+/**
+ * Sends `window:zoom` to the shell only when the factor differs from the last
+ * one sent, unless forced (show, restore, reload).
+ */
+export function createZoomSender(
+	shell: Pick<WebContents, "isDestroyed" | "getZoomFactor" | "send">,
+): (force: boolean) => void {
+	let lastSent: number | null = null;
+	return (force) => {
+		if (shell.isDestroyed()) return;
+		const zoom = shell.getZoomFactor();
+		if (!force && zoom === lastSent) return;
+		lastSent = zoom;
+		shell.send("window:zoom", zoom);
+	};
+}
+
+/**
+ * Debounces the native chrome sync that follows window resizes. A drag fires
+ * `resize` per frame, so `schedule` waits for the drag to pause; `flush` runs
+ * the sync now (the resize settled); `cancel` drops a pending one (window closed).
+ */
+export function createResizeChromeSync(
+	sync: (force: boolean) => void,
+	delayMs = 120,
+): { schedule: () => void; flush: () => void; cancel: () => void } {
+	let timer: ReturnType<typeof setTimeout> | null = null;
+	const cancel = () => {
+		if (timer) clearTimeout(timer);
+		timer = null;
+	};
+	return {
+		schedule: () => {
+			cancel();
+			timer = setTimeout(() => {
+				timer = null;
+				sync(false);
+			}, delayMs);
+		},
+		flush: () => {
+			cancel();
+			sync(false);
+		},
+		cancel,
+	};
+}

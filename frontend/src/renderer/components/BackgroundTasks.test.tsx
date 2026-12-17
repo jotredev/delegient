@@ -1,9 +1,9 @@
-import { act, render, screen, within } from "@testing-library/react";
+import { act, render, renderHook, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { WorkspaceSession } from "../types/workspace";
 import type { BackgroundTask, BackgroundTaskReading } from "../hooks/useBackgroundTasks";
-import { BackgroundTasksBadge, ComposerBackgroundTasks, SessionBackgroundTasks, formatElapsed, resetStopsInFlightForTest } from "./BackgroundTasks";
+import { BackgroundTasksBadge, ComposerBackgroundTasks, SessionBackgroundTasks, formatElapsed, resetStopsInFlightForTest, useNow } from "./BackgroundTasks";
 import { failedTaskKey, useUiStore } from "../stores/ui-store";
 
 const { queryMock, mutateMock } = vi.hoisted(() => ({ queryMock: vi.fn(), mutateMock: vi.fn() }));
@@ -269,6 +269,30 @@ describe("composer tab", () => {
 			act(() => { vi.advanceTimersByTime(10_000); });
 			expect(screen.getByRole("button", { name: "Stop Dev server" })).toBeEnabled();
 		} finally { vi.useRealTimers(); }
+	});
+});
+
+describe("elapsed time while the window is hidden", () => {
+	const setHidden = (value: boolean) => {
+		Object.defineProperty(document, "hidden", { configurable: true, get: () => value });
+		document.dispatchEvent(new Event("visibilitychange"));
+	};
+
+	it("skips the one-second tick while hidden and catches up the moment the window shows", () => {
+		vi.useFakeTimers();
+		try {
+			const tasks = [shell("shell", "Dev server", { startedAt: ago(5_000) })];
+			const { result } = renderHook(() => useNow(tasks));
+			const start = result.current;
+			act(() => { setHidden(true); });
+			act(() => { vi.advanceTimersByTime(20_000); });
+			expect(result.current).toBe(start);
+			act(() => { setHidden(false); });
+			expect(result.current - start).toBe(20_000);
+		} finally {
+			setHidden(false);
+			vi.useRealTimers();
+		}
 	});
 });
 

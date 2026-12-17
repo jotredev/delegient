@@ -95,4 +95,51 @@ describe("useTitleMarquee", () => {
 		expect(observed).not.toContain(box);
 		expect(observed).not.toContain(text);
 	});
+
+	describe("while a title is being resized", () => {
+		beforeEach(() => vi.useFakeTimers());
+		afterEach(() => vi.useRealTimers());
+
+		it("applies a new distance only once the resizing settles", () => {
+			const { getByTestId } = render(<Title />);
+			const box = getByTestId("box");
+			const text = getByTestId("text");
+			fire([entry(box, 132), entry(text, 292)]);
+			fire([entry(box, 122)]);
+			fire([entry(box, 112)]);
+			expect(box.style.getPropertyValue("--marquee-distance")).toBe("160px");
+
+			act(() => vi.advanceTimersByTime(150));
+			expect(box.style.getPropertyValue("--marquee-distance")).toBe("180px");
+		});
+
+		it("keeps the title as it is when a resize ends where it started", () => {
+			const { getByTestId } = render(<Title />);
+			const box = getByTestId("box");
+			fire([entry(box, 132), entry(getByTestId("text"), 292)]);
+			fire([entry(box, 112)]);
+			fire([entry(box, 132)]);
+			act(() => vi.advanceTimersByTime(150));
+			expect(box.style.getPropertyValue("--marquee-distance")).toBe("160px");
+		});
+
+		it("starts and stops the marquee at once", () => {
+			const { getByTestId } = render(<Title />);
+			const box = getByTestId("box");
+			fire([entry(box, 132), entry(getByTestId("text"), 292)]);
+			expect(box).toHaveAttribute("data-overflow");
+			fire([entry(box, 320)]);
+			expect(box).not.toHaveAttribute("data-overflow");
+		});
+
+		it("drops a pending update when the title goes away", () => {
+			const { getByTestId, unmount } = render(<Title />);
+			const box = getByTestId("box");
+			fire([entry(box, 132), entry(getByTestId("text"), 292)]);
+			fire([entry(box, 112)]);
+			unmount();
+			act(() => vi.advanceTimersByTime(150));
+			expect(box.style.getPropertyValue("--marquee-distance")).toBe("160px");
+		});
+	});
 });

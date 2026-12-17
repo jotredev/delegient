@@ -146,6 +146,39 @@ describe("createWindowComposition", () => {
 		}
 	});
 
+	it("skips setBounds and setVisible when the content bounds did not change", () => {
+		const { composition, emitBoundsChanged, setBounds, view } = setup();
+		const setBoundsMock = view.setBounds as ReturnType<typeof vi.fn>;
+		const setVisibleMock = view.setVisible as ReturnType<typeof vi.fn>;
+		expect(setBoundsMock).toHaveBeenCalledTimes(1);
+		expect(setVisibleMock).toHaveBeenCalledTimes(1);
+
+		emitBoundsChanged();
+		composition.resize();
+		expect(setBoundsMock).toHaveBeenCalledTimes(1);
+		expect(setVisibleMock).toHaveBeenCalledTimes(1);
+
+		setBounds({ x: 0, y: 0, width: 1000, height: 640 });
+		emitBoundsChanged();
+		expect(setBoundsMock).toHaveBeenCalledTimes(2);
+		expect(setBoundsMock).toHaveBeenLastCalledWith({ x: 0, y: 0, width: 1000, height: 640 });
+		expect(setVisibleMock).toHaveBeenCalledTimes(1);
+	});
+
+	it("does not reapply bounds after a repaint nudge restored them", () => {
+		vi.useFakeTimers();
+		try {
+			const { composition, emitBoundsChanged, view } = setup("darwin");
+			composition.setOverlayOpen(true);
+			vi.runAllTimers();
+			(view.setBounds as ReturnType<typeof vi.fn>).mockClear();
+			emitBoundsChanged();
+			expect(view.setBounds).not.toHaveBeenCalled();
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("resizes and disposes the explicit shell without recreating it", () => {
 		const { bounds, close, composition, emitBoundsChanged, removeChildView, removeListener, setBounds, view } = setup();
 

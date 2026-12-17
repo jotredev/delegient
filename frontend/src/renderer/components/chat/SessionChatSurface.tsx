@@ -302,7 +302,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	// A switch refused inside a send; the separate switch request keeps its own.
 	const [sendSwitchError, setSendSwitchError] = useState<unknown>();
 	const switchError = providerSwitch.error ?? sendSwitchError;
-	const clearSwitchError = () => { setSendSwitchError(undefined); providerSwitch.reset(); };
+	const clearSwitchError = useCallback(() => { setSendSwitchError(undefined); providerSwitch.reset(); }, [providerSwitch.reset]);
 	const currentHarness = snapshot?.harness;
 	const pendingSwitch = currentHarness && chosenSwitch?.harness !== currentHarness ? chosenSwitch : undefined;
 	// Catalogs are cached by session; a switch made elsewhere (another window or device)
@@ -706,6 +706,34 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 	// fade): they played when it was on screen.
 	const surfaceRef = useRef<HTMLDivElement>(null);
 	useQuietReveal(surfaceRef);
+	const composerNotice = useMemo(
+		() => (
+			<><SessionBackgroundTasks session={session} hostId={hostId} onOpenTask={openBackgroundTask} />{interfaceSwitch?.errorNotice ?? (switchError ? (
+				<ComposerErrorNotice
+					title={t("agentSwitch.couldNotSwitch")}
+					message={apiErrorMessage(switchError)}
+					onDismiss={clearSwitchError}
+				/>
+			) : accountSwitch.error ? (
+				<ComposerErrorNotice
+					title={t("settings.agentAccounts.switchFailed")}
+					message={accountSwitch.error}
+					onDismiss={accountSwitch.clearError}
+				/>
+			) : undefined)}</>
+		),
+		[
+			session,
+			hostId,
+			openBackgroundTask,
+			interfaceSwitch?.errorNotice,
+			switchError,
+			clearSwitchError,
+			accountSwitch.error,
+			accountSwitch.clearError,
+			t,
+		],
+	);
 
 	if (isLoading && !renderShellFallback && !optimisticChat && !savedSnapshot) {
 		return (
@@ -908,19 +936,7 @@ export const SessionChatSurface = memo(function SessionChatSurface({
 				}}
 				commandError={commands.error}
 				agentSwitch={agentSwitch}
-				composerNotice={<><SessionBackgroundTasks session={session} hostId={hostId} onOpenTask={openBackgroundTask} />{interfaceSwitch?.errorNotice ?? (switchError ? (
-					<ComposerErrorNotice
-						title={t("agentSwitch.couldNotSwitch")}
-						message={apiErrorMessage(switchError)}
-						onDismiss={clearSwitchError}
-					/>
-				) : accountSwitch.error ? (
-					<ComposerErrorNotice
-						title={t("settings.agentAccounts.switchFailed")}
-						message={accountSwitch.error}
-						onDismiss={accountSwitch.clearError}
-					/>
-				) : undefined)}</>}
+				composerNotice={composerNotice}
 				onDecide={commands.resolve}
 				onResolveInput={commands.resolveInput}
 				onInterrupt={commands.interrupt}

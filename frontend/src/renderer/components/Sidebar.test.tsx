@@ -1732,11 +1732,11 @@ describe("Sidebar", () => {
 			"right-1",
 			"gap-0.5",
 			"opacity-0",
-			"scale-[0.8]",
 			"focus-visible-in-session-row:pointer-events-auto",
-			"focus-visible-in-session-row:scale-100",
 			"focus-visible-in-session-row:opacity-100",
 		);
+		// No per-row transform layer for a button that only snaps in.
+		expect(actionButtons).not.toHaveClass("scale-[0.8]", "focus-visible-in-session-row:scale-100");
 		// Hover shows them at once, with no transition.
 		expect(actionButtons?.className).not.toMatch(/\btransition/);
 		expect(actionButtons).toHaveAttribute("data-session-action-buttons", "");
@@ -3370,6 +3370,48 @@ describe("Sidebar", () => {
 		}
 	});
 
+	it("reuses the measured brand floor across viewport resizes until the chrome changes", async () => {
+		const brand = document.createElement("span");
+		brand.setAttribute("data-sidebar-brand", "");
+		const label = document.createElement("span");
+		label.setAttribute("data-brand-label", "");
+		brand.append(label);
+		document.body.append(brand);
+		brand.getBoundingClientRect = () => ({ width: 130 }) as DOMRect;
+		const labelRect = vi.fn(() => ({ left: 60 }) as DOMRect);
+		label.getBoundingClientRect = labelRect;
+		Object.defineProperty(label, "scrollWidth", { value: 100 });
+		const originalWidth = window.innerWidth;
+		const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+		try {
+			renderSidebar();
+			// The first resize measures; later ones with a new viewport size reuse it.
+			window.innerWidth = originalWidth + 10;
+			window.dispatchEvent(new Event("resize"));
+			await frame();
+			const measured = labelRect.mock.calls.length;
+			expect(measured).toBeGreaterThan(0);
+			window.innerWidth = originalWidth + 20;
+			window.dispatchEvent(new Event("resize"));
+			await frame();
+			window.innerWidth = originalWidth + 30;
+			window.dispatchEvent(new Event("resize"));
+			await frame();
+			expect(labelRect.mock.calls.length).toBe(measured);
+
+			// A zoom change moves the label, so the next resize measures again.
+			document.documentElement.style.setProperty("--ao-window-zoom", "1.25");
+			window.innerWidth = originalWidth + 40;
+			window.dispatchEvent(new Event("resize"));
+			await frame();
+			expect(labelRect.mock.calls.length).toBeGreaterThan(measured);
+		} finally {
+			window.innerWidth = originalWidth;
+			document.documentElement.style.removeProperty("--ao-window-zoom");
+			brand.remove();
+		}
+	});
+
 	it("shows a quiet dot when idle, the spinner while working, and markers once the agent stops", () => {
 		renderSidebar({
 			workspaces: [
@@ -3674,8 +3716,8 @@ describe("Sidebar", () => {
 		resetSessionPreviewWarmth();
 		expect(screen.queryByTestId("board-session-card")).not.toBeInTheDocument();
 		await user.hover(screen.getByLabelText("Open preview task"));
-		// The preview opens on hover, with no wait.
-		const card = screen.getByTestId("board-session-card");
+		// The preview opens after the brief hover-intent delay.
+		const card = await screen.findByTestId("board-session-card");
 		expect(card).toHaveTextContent("preview task");
 		expect(within(card).getByTestId("session-status")).toHaveTextContent("Blocked");
 		// Attention is in the status pill, and the card itself is passive.
@@ -3705,7 +3747,7 @@ describe("Sidebar", () => {
 		// A row carries no badge for the type; the label stays out of its text.
 		expect(row).not.toHaveTextContent("Bug");
 		await user.hover(row);
-		expect(within(screen.getByTestId("board-session-card")).getByTestId("session-task-type")).toHaveTextContent("Bug");
+		expect(within(await screen.findByTestId("board-session-card")).getByTestId("session-task-type")).toHaveTextContent("Bug");
 	});
 
 	it("replaces the preview straight away when the pointer moves to another row", async () => {
@@ -3810,7 +3852,7 @@ describe("Sidebar", () => {
 
 		await new Promise((resolve) => setTimeout(resolve, 400));
 		await user.hover(row);
-		const card = screen.getByTestId("board-session-card");
+		const card = await screen.findByTestId("board-session-card");
 		expect(card.closest('[data-slot="hover-card-content"]')).toHaveClass("animate-in");
 	});
 

@@ -76,3 +76,14 @@ test("counts artifacts as the lists show them, and says the delete takes their o
 	expect(screen.getByRole("checkbox", { name: "Delete 2 artifacts" })).toBeInTheDocument();
 	expect(screen.getByText(/The other files in their folder are deleted too\./)).toBeInTheDocument();
 });
+
+test("keeps its trigger's DOM node when the confirm opens, so focus can return to it", () => {
+	const props = { onOpenChange: vi.fn(), onConfirm: vi.fn(), session: cloudSession, trigger: <button type="button">Archive</button> };
+	const { rerender } = render(withQueries(<SessionArchiveDialog {...props} open={false} />));
+	const trigger = screen.getByRole("button", { name: "Archive" });
+	expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+
+	rerender(withQueries(<SessionArchiveDialog {...props} open />));
+	expect(screen.getByRole("dialog", { name: "Are you sure you want to archive this session?" })).toBeInTheDocument();
+	expect(screen.getByRole("button", { name: "Archive", hidden: true })).toBe(trigger);
+});

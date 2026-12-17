@@ -129,7 +129,7 @@ export function TerminalTabFrame({
 				// Focus rings are off app-wide, so keyboard focus shows as the hover wash.
 				active
 					? "bg-overlay text-foreground"
-					: "text-passive hover:bg-raised hover:text-foreground has-[:focus-visible]:bg-raised has-[:focus-visible]:text-foreground in-data-dragging:bg-raised in-data-dragging:text-foreground",
+					: "text-passive hover:bg-raised hover:text-foreground focus-visible-within:bg-raised focus-visible-within:text-foreground in-data-dragging:bg-raised in-data-dragging:text-foreground",
 			)}
 			data-active={active || undefined}
 			data-pill-animated={pillGroup ? "" : undefined}
@@ -168,6 +168,7 @@ export function TerminalTabFrame({
 					ref={buttonRef}
 					// On the select button only: the rename field and the action slot are not a selection.
 					data-telemetry-id="tab.select"
+					data-terminal-tab-select=""
 					className={cn(
 						"inline-flex h-full min-w-0 flex-1 cursor-pointer items-center gap-2 text-control leading-none in-data-dragging:cursor-grabbing!",
 						slotted ? "pl-2 pr-1.5" : "px-2",

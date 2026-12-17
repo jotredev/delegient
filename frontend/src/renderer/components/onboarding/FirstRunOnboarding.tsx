@@ -18,6 +18,7 @@ import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import type { MessageKey } from "../../i18n";
 import { useAgentAuthPlans, useStartAgentAuth } from "../../hooks/useAgentAuth";
+import { useDocumentFlag } from "../../hooks/useElementFlag";
 import {
 	type AgentReadiness,
 	agentReadinessQueryKey,
@@ -292,6 +293,8 @@ function OnboardingFlow({ runKind, onFinish, onStepChange }: { runKind: Onboardi
 	const cloudStepEnabled = cloudBuildEnabled() && (cloudGate.cloudEnabled || cloudGate.loading);
 	// Settings open over the app (a harness's installers, from Your tools).
 	const settingsAside = useUiStore((state) => state.settingsModal?.scope === "global");
+	// Published for styles.css: the shell under a full-window onboarding is hidden.
+	useDocumentFlag("data-first-run-onboarding", !settingsAside);
 	const [step, setStepState] = useState<Step>(() => {
 		const stored = readStoredStep();
 		return !cloudBuildEnabled() && stored === "signin" ? "welcome" : stored;
