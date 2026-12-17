@@ -2010,8 +2010,31 @@ func (s *Store) CleanupOwnedControllerWork(
 	conversationID, generation string,
 	now time.Time,
 ) (owned bool, err error) {
+	return s.cleanupOwnedControllerWorkWithMode(ctx, session, conversationID, generation, now, false)
+}
+
+// CleanupOwnedControllerWorkForQuit settles owned work during an explicit
+// desktop quit: running turns are marked interrupted and unpromoted queued
+// turns are cancelled cleanly instead of failing with a controller-ended
+// error. It keeps the generation fence of CleanupOwnedControllerWork.
+func (s *Store) CleanupOwnedControllerWorkForQuit(
+	ctx context.Context,
+	session domain.SessionID,
+	conversationID, generation string,
+	now time.Time,
+) (owned bool, err error) {
+	return s.cleanupOwnedControllerWorkWithMode(ctx, session, conversationID, generation, now, true)
+}
+
+func (s *Store) cleanupOwnedControllerWorkWithMode(
+	ctx context.Context,
+	session domain.SessionID,
+	conversationID, generation string,
+	now time.Time,
+	interruptOnQuit bool,
+) (owned bool, err error) {
 	if q, ok := ctx.Value(conversationProjectionTxKey{}).(*gen.Queries); ok && q != nil {
-		return cleanupOwnedControllerWork(ctx, q, session, conversationID, generation, now)
+		return cleanupOwnedControllerWork(ctx, q, session, conversationID, generation, now, interruptOnQuit)
 	}
 
 	s.writeMu.Lock()
@@ -2020,7 +2043,7 @@ func (s *Store) CleanupOwnedControllerWork(
 	err = s.inTx(ctx, "clean up owned Chat controller work", func(q *gen.Queries) error {
 		var cleanupErr error
 		owned, cleanupErr = cleanupOwnedControllerWork(
-			ctx, q, session, conversationID, generation, now)
+			ctx, q, session, conversationID, generation, now, interruptOnQuit)
 		return cleanupErr
 	})
 	return owned, err
@@ -2032,6 +2055,7 @@ func cleanupOwnedControllerWork(
 	session domain.SessionID,
 	conversationID, generation string,
 	now time.Time,
+	interruptOnQuit bool,
 ) (bool, error) {
 	owner, err := q.GetSession(ctx, session)
 	if err != nil {
@@ -2046,7 +2070,15 @@ func cleanupOwnedControllerWork(
 		}); err != nil {
 		return false, fmt.Errorf("settle orphaned activities for %s: %w", session, err)
 	}
-	if err := q.SettleOrphanedConversationTurns(ctx,
+	if interruptOnQuit {
+		if err := q.InterruptStoppedControllerTurns(ctx,
+			gen.InterruptStoppedControllerTurnsParams{
+				CompletedAt:        sql.NullTime{Time: now, Valid: true},
+				HandledBySessionID: session,
+			}); err != nil {
+			return false, fmt.Errorf("interrupt stopped turns for %s: %w", session, err)
+		}
+	} else if err := q.SettleOrphanedConversationTurns(ctx,
 		gen.SettleOrphanedConversationTurnsParams{
 			CompletedAt:        sql.NullTime{Time: now, Valid: true},
 			HandledBySessionID: session,
