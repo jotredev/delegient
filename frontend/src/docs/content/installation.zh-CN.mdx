@@ -48,7 +48,7 @@ brew install --cask agent-orchestrator
 ```
 
 <span id="where-ao-is" />
-<span id="where-the-ao-command-is" />
+<span id="where-the-delegient-command-is" />
 ## `delegient` 命令在哪里
 
 桌面应用自带 `delegient` CLI。日常使用桌面应用不需要它，但脚本和编程代理会用它来操作 Delegient。
@@ -83,7 +83,7 @@ alias delegient='"/Applications/Delegient.app/Contents/Resources/daemon/delegien
 Delegient 使用你电脑上已经安装并登录的编程代理。**Settings → Agents** 会显示每个受支持代理的就绪状态，并为支持的代理提供 **Install** 和 **Login**。Unreal Agent 是一个例外：它是内置的、仅用于 Chat 的代理，有自己的平台和权限限制。请参阅[代理目录](/plugins/agents)。
 
 <span id="set-up-ao" />
-<span id="set-up-orchestrator" />
+<span id="set-up-delegient" />
 ## 设置 Delegient
 
 <Steps>
@@ -162,7 +162,7 @@ gh auth status
 </details>
 
 <span id="where-ao-stores-data" />
-<span id="where-orchestrator-stores-data" />
+<span id="where-delegient-stores-data" />
 ## Delegient 的数据存放位置
 
 Delegient 的所有应用状态默认都存放在 `~/.delegient` 下，包括守护进程数据库、运行文件（run file）、托管的工作树、Electron 浏览器数据和移动端配对配置。高级安装可以用 `DELEGIENT_DATA_DIR` 和 `DELEGIENT_RUN_FILE` 覆盖守护进程的路径。
