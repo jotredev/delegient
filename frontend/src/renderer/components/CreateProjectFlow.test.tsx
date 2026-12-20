@@ -749,6 +749,22 @@ describe("CreateProjectFlow clone batch", () => {
 		expect(onCreateProject).toHaveBeenCalledTimes(1);
 	});
 
+	it("shows the repository list, not the old summary, after closing a summary with Escape-style close", async () => {
+		const user = userEvent.setup();
+		mockBatchApi((path) => path === "/repo/one"
+			? projectValidation(path, { nextStep: "prepare_git", root: { requiredActions: ["git_commit"], hasCommit: false } })
+			: projectValidation(path));
+		renderChooseFlow({ onCreateProject: vi.fn().mockResolvedValue(undefined) });
+		await openSource(user, "Clone a repo");
+		await user.click(await screen.findByRole("button", { name: "Clone several" }));
+		expect(await screen.findByTestId("batch-summary")).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Close clone" }));
+		await waitFor(() => expect(screen.queryByTestId("clone-dialog")).not.toBeInTheDocument());
+		await openSource(user, "Clone a repo");
+		expect(await screen.findByRole("button", { name: "Clone several" })).toBeInTheDocument();
+		expect(screen.queryByTestId("batch-summary")).not.toBeInTheDocument();
+	});
+
 	it("creates batch projects without tracker intake when intake is enabled", async () => {
 		const user = userEvent.setup();
 		settingsMocks.trackerIntakeEnabled = true;

@@ -337,6 +337,7 @@ export function CreateProjectFlow({
 		setValidationScan(null);
 		resetProjectImportState();
 		if (source === "clone") {
+			setCloneBatchOutcomes(null);
 			setCloneDetails(initialCloneDetails(hostId));
 			setCloneSelection(null);
 			if (firstRunClone) setCloneDialogOpen(true);
@@ -741,6 +742,7 @@ export function CreateProjectFlow({
 	};
 
 	const finishCloneDialog = () => {
+		setCloneBatchOutcomes(null);
 		setError(null);
 		setCloneDialogOpen(false);
 		setCloneSelection(null);
@@ -805,6 +807,7 @@ export function CreateProjectFlow({
 
 	const leaveCloneDialog = async (back: boolean) => {
 		if (!(await abandonPreparedClone())) return;
+		setCloneBatchOutcomes(null);
 		setError(null);
 		setCloneDialogOpen(false);
 		setCloneSelection(null);
