@@ -515,7 +515,7 @@ export default function CloneRepositoryDialog({
 								<Label htmlFor="cloneDestination" className="text-[13px] font-semibold text-[var(--color-text-import-title)]">
 									{t("createProject.cloneDestination")}
 								</Label>
-								<div data-field="field" className="flex h-control-form items-center overflow-hidden rounded-md border border-transparent bg-[var(--color-bg-import-card)] text-[13px] text-foreground">
+								<div data-field="field" className="flex h-control-form items-center gap-1 overflow-hidden rounded-(--radius-control) border border-transparent bg-[var(--color-bg-import-card)] pr-1.5 text-[13px] text-foreground">
 									<div className="relative min-w-0 flex-1">
 										<Folder className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-[var(--color-text-import-muted)]" aria-hidden="true" />
 										<Input
@@ -536,8 +536,8 @@ export default function CloneRepositoryDialog({
 									<Button
 										aria-label={t("createProject.cloneChooseDestination")}
 										variant="ghost"
-										size="none"
-										className="h-full rounded-none border-0 border-l border-border/60 px-4"
+										size="sm"
+										className="shrink-0"
 										disabled={disabled || choosingDestination}
 										type="button"
 										onClick={() => void chooseDestination()}

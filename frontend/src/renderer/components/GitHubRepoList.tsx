@@ -172,7 +172,7 @@ export function GitHubRepoList({
 					<p className="px-3 py-3 text-center text-xs text-muted-foreground">{t("createProject.repoList.empty")}</p>
 				) : null}
 			</div>
-			<div className="flex items-center gap-2">
+			<div className="flex items-center gap-1 rounded-(--radius-control) bg-(--piece) pr-1.5">
 				<Input
 					aria-label={t("createProject.repoList.pastePlaceholder")}
 					placeholder={t("createProject.repoList.pastePlaceholder")}
@@ -184,9 +184,9 @@ export function GitHubRepoList({
 						event.preventDefault();
 						addPasted();
 					}}
-					className="font-mono text-[13px]"
+					className="bg-transparent font-mono text-[13px]"
 				/>
-				<Button type="button" variant="secondary" disabled={disabled || !pastedValid} onClick={addPasted}>
+				<Button type="button" variant="ghost" size="sm" className="shrink-0" disabled={disabled || !pastedValid} onClick={addPasted}>
 					{t("createProject.repoList.add")}
 				</Button>
 			</div>
