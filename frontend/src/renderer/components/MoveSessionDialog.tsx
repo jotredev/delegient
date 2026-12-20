@@ -567,7 +567,7 @@ function MoveHereDialogBody({ session, orgId, onClose }: { session: WorkspaceSes
 	// Try again moves into it instead of cloning or choosing again.
 	const cloned = useRef<string | undefined>(savedHere?.projectId);
 	// The folder the New project flow last cloned into, as it defaults to.
-	const cloneParent = useRef(window.localStorage.getItem(LAST_CLONE_DESTINATION_KEY) || "~/ao/projects").current;
+	const cloneParent = useRef(window.localStorage.getItem(LAST_CLONE_DESTINATION_KEY) || "~/delegient/projects").current;
 
 	const repositoryUrl = cloudProjects.data?.find((project) => project.id === session.workspaceId)?.repositoryUrl ?? "";
 	const repo = repoKey(repositoryUrl);

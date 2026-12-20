@@ -749,7 +749,7 @@ describe("CreateProjectFlow droppedPath", () => {
 		const { rerender } = render(<CreateProjectFlow mode="choose" {...noop} openSignal={0} />);
 		rerender(<CreateProjectFlow mode="choose" {...noop} openSignal={1} />);
 		await user.click(await screen.findByRole("button", { name: "Clone a repo" }));
-			expect(await screen.findByTestId("clone-dialog")).toHaveAttribute("data-destination", saved ?? "~/ao/projects");
+			expect(await screen.findByTestId("clone-dialog")).toHaveAttribute("data-destination", saved ?? "~/delegient/projects");
 		window.localStorage.removeItem("ao.clone.lastDestinationParent");
 	});
 

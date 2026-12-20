@@ -275,7 +275,7 @@ function RemoteSection({ project }: { project: NewLocalProject }) {
 	);
 }
 
-/** Where a clone or a new project goes: ~/ao/projects, or where the last one went, unless another is chosen. */
+/** Where a clone or a new project goes: ~/delegient/projects, or where the last one went, unless another is chosen. */
 function DestinationSection({ project }: { project: NewLocalProject }) {
 	const t = useTheme();
 	const shown = displayPath(project.destinationParent, project.home);
