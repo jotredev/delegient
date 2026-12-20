@@ -41,15 +41,17 @@ export function useClonedRepositories(enabled: boolean): ReadonlySet<string> {
 			},
 		})),
 	});
-	return useMemo(() => {
-		if (!enabled) return none;
-		const keys = new Set<string>();
-		for (const query of details) {
-			const project = query.data;
-			if (!project || project.kind !== "single_repo" || !("repo" in project)) continue;
-			const key = repositoryKey(project.canonicalRepo || project.repo || "");
-			if (key) keys.add(key);
-		}
-		return keys;
-	}, [details, enabled]);
+	// useQueries returns a new array every render, so key the Set on its contents.
+	const joined = enabled
+		? details
+				.flatMap((query) => {
+					const project = query.data;
+					if (!project || project.kind !== "single_repo" || !("repo" in project)) return [];
+					const key = repositoryKey(project.canonicalRepo || project.repo || "");
+					return key ? [key] : [];
+				})
+				.sort()
+				.join("\n")
+		: "";
+	return useMemo(() => (joined ? new Set(joined.split("\n")) : none), [joined]);
 }

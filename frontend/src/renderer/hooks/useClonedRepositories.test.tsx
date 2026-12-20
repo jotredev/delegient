@@ -43,10 +43,22 @@ describe("useClonedRepositories", () => {
 		expect([...result.current].sort()).toEqual(["acme/app", "me/tool"]);
 	});
 
-	it("does nothing when disabled", () => {
+	it("keeps the same Set while the contents are unchanged", async () => {
+		mockApi();
+		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		const { result, rerender } = renderHook(() => useClonedRepositories(true), { wrapper: wrapper(client) });
+		await waitFor(() => expect(result.current.size).toBe(2));
+		const first = result.current;
+		rerender();
+		rerender();
+		expect(result.current).toBe(first);
+	});
+
+	it("does nothing when disabled", async () => {
 		const spy = mockApi();
 		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
 		const { result } = renderHook(() => useClonedRepositories(false), { wrapper: wrapper(client) });
+		await new Promise((resolve) => setTimeout(resolve, 20));
 		expect(result.current.size).toBe(0);
 		expect(spy).not.toHaveBeenCalled();
 	});
