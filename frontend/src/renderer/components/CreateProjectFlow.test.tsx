@@ -273,8 +273,14 @@ vi.mock("./CreateProjectAgentSheet", async (importOriginal) => ({
 // Probe stand-in: the real dialog needs its own form state and validation.
 // These tests only care whether the clone flow is on screen and that the
 // droppedPath guard leaves it alone, so a thin stub keeps the suite focused.
-vi.mock("./CloneRepositoryDialog", () => ({
-	default: ({ disabled, error, firstRun, open, onBack, onChange, onClose, onContinue, onOpenLocalFolder, onStartStandaloneAgent, onChatsImported, onUseExisting, progress, value }: {
+vi.mock("./CloneRepositoryDialog", async (importOriginal) => ({
+	...(await importOriginal<typeof import("./CloneRepositoryDialog")>()),
+	default: ({ batch, batchOutcomes, disabled, error, firstRun, open, onBack, onCancelBatch, onChange, onClose, onCloseSummary, onContinue, onContinueBatch, onOpenLocalFolder, onStartStandaloneAgent, onChatsImported, onUseExisting, progress, value }: {
+		batch?: { index: number; total: number; repo: { url: string } } | null;
+		batchOutcomes?: Array<{ repo: { url: string }; status: string; reason?: string; path?: string | null; message?: string }> | null;
+		onCancelBatch?: () => void;
+		onCloseSummary?: () => void;
+		onContinueBatch?: (repos: Array<{ url: string; fullName: string | null }>, destinationParent: string) => void;
 		disabled?: boolean;
 		error?: string | null;
 		firstRun?: boolean;
@@ -291,8 +297,26 @@ vi.mock("./CloneRepositoryDialog", () => ({
 		value: { remoteUrl: string; destinationParent: string };
 	}) =>
 		open ? (
-			<div data-testid="clone-dialog" data-destination={value.destinationParent} data-progress={progress?.phase ?? ""}>
+			<div data-testid="clone-dialog" data-disabled={disabled ? "true" : "false"} data-destination={value.destinationParent} data-progress={progress?.phase ?? ""}>
 				{error ? <span>{error}</span> : null}
+				{batch ? <span data-testid="batch-progress">{`${batch.index}/${batch.total} ${batch.repo.url}`}</span> : null}
+				{batch ? <button type="button" onClick={onCancelBatch}>Cancel batch</button> : null}
+				{batchOutcomes ? (
+					<ul data-testid="batch-summary">
+						{batchOutcomes.map((outcome) => (
+							<li key={outcome.repo.url}>{`${outcome.repo.url} ${outcome.status} ${outcome.reason ?? ""} ${outcome.path ?? ""} ${outcome.message ?? ""}`}</li>
+						))}
+					</ul>
+				) : null}
+				{batchOutcomes ? <button type="button" onClick={onCloseSummary}>Close summary</button> : null}
+				{onContinueBatch ? (
+					<button type="button" onClick={() => onContinueBatch([
+						{ url: "https://github.com/acme/one.git", fullName: "acme/one" },
+						{ url: "https://github.com/acme/two.git", fullName: "acme/two" },
+					], "/repo")}>
+						Clone several
+					</button>
+				) : null}
 				<input
 					aria-label="Clone URL"
 					value={value.remoteUrl}
@@ -310,6 +334,11 @@ vi.mock("./CloneRepositoryDialog", () => ({
 			</div>
 		) : null,
 }));
+
+vi.mock("../hooks/useClonedRepositories", () => {
+	const none = new Set<string>();
+	return { useClonedRepositories: () => none };
+});
 
 /** A clone/prepare/stream reply that sends these events, then ends. */
 function cloneStream(...events: Record<string, unknown>[]) {
@@ -633,6 +662,125 @@ describe("CreateProjectFlow remote host", () => {
 			signal: expect.any(AbortSignal),
 		});
 		expect(apiMocks.POST).not.toHaveBeenCalled();
+	});
+});
+
+describe("CreateProjectFlow clone batch", () => {
+	const ONE = "https://github.com/acme/one.git";
+	const TWO = "https://github.com/acme/two.git";
+
+	function mockBatchApi(validate: (path: string) => unknown = (path) => projectValidation(path)) {
+		apiMocks.POST.mockImplementation(async (path: string, init?: { body?: { remoteUrl?: string; path?: string } }) => {
+			if (path === "/api/v1/projects/clone/prepare") {
+				const name = init?.body?.remoteUrl === ONE ? "one" : "two";
+				return { data: { path: `/repo/${name}`, remoteUrl: init?.body?.remoteUrl, preparationId: `prep-${name}` } };
+			}
+			if (path === "/api/v1/imports/validate") return { data: validate(init?.body?.path ?? "") };
+			return {};
+		});
+	}
+
+	it("clones several repositories into separate projects", async () => {
+		const user = userEvent.setup();
+		const onCreateProject = vi.fn().mockResolvedValue(undefined);
+		mockBatchApi();
+		renderChooseFlow({ onCreateProject });
+		await openSource(user, "Clone a repo");
+		await user.click(await screen.findByRole("button", { name: "Clone several" }));
+		await waitFor(() => expect(onCreateProject).toHaveBeenCalledTimes(2));
+		expect(onCreateProject).toHaveBeenNthCalledWith(1, { path: "/repo/one", clonePreparationId: "prep-one", ...PROJECT_AGENTS });
+		expect(onCreateProject).toHaveBeenNthCalledWith(2, { path: "/repo/two", clonePreparationId: "prep-two", ...PROJECT_AGENTS });
+		await waitFor(() => expect(screen.queryByTestId("clone-dialog")).not.toBeInTheDocument());
+		expect(window.localStorage.getItem("ao.clone.lastDestinationParent")).toBe("/repo");
+	});
+
+	it("keeps the dialog disabled while a batch runs", async () => {
+		const user = userEvent.setup();
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => { release = resolve; });
+		const onCreateProject = vi.fn(async () => { await gate; });
+		mockBatchApi();
+		renderChooseFlow({ onCreateProject });
+		await openSource(user, "Clone a repo");
+		await user.click(await screen.findByRole("button", { name: "Clone several" }));
+		expect(await screen.findByTestId("batch-progress")).toHaveTextContent(`1/2 ${ONE}`);
+		expect(screen.getByTestId("clone-dialog")).toHaveAttribute("data-disabled", "true");
+		release();
+		await waitFor(() => expect(screen.queryByTestId("clone-dialog")).not.toBeInTheDocument());
+	});
+
+	it("reports a repository that needs Git preparation and keeps going", async () => {
+		const user = userEvent.setup();
+		const onCreateProject = vi.fn().mockResolvedValue(undefined);
+		mockBatchApi((path) => path === "/repo/one"
+			? projectValidation(path, { nextStep: "prepare_git", root: { requiredActions: ["git_commit"], hasCommit: false } })
+			: projectValidation(path));
+		renderChooseFlow({ onCreateProject });
+		await openSource(user, "Clone a repo");
+		await user.click(await screen.findByRole("button", { name: "Clone several" }));
+		const summary = await screen.findByTestId("batch-summary");
+		expect(summary).toHaveTextContent(`${ONE} needs_attention`);
+		expect(summary).toHaveTextContent("/repo/one");
+		expect(summary).toHaveTextContent(`${TWO} created`);
+		expect(onCreateProject).toHaveBeenCalledTimes(1);
+		expect(onCreateProject).toHaveBeenCalledWith({ path: "/repo/two", clonePreparationId: "prep-two", ...PROJECT_AGENTS });
+		expect(apiMocks.POST).toHaveBeenCalledWith("/api/v1/projects/clone/cleanup", {
+			body: { path: "/repo/one", preparationId: "prep-one", keepCheckout: true },
+		});
+		await user.click(screen.getByRole("button", { name: "Close summary" }));
+		await waitFor(() => expect(screen.queryByTestId("clone-dialog")).not.toBeInTheDocument());
+	});
+
+	it("cancel keeps created projects and skips the rest", async () => {
+		const user = userEvent.setup();
+		let release!: () => void;
+		const gate = new Promise<void>((resolve) => { release = resolve; });
+		const onCreateProject = vi.fn(async () => { await gate; });
+		mockBatchApi();
+		renderChooseFlow({ onCreateProject });
+		await openSource(user, "Clone a repo");
+		await user.click(await screen.findByRole("button", { name: "Clone several" }));
+		await waitFor(() => expect(onCreateProject).toHaveBeenCalledTimes(1));
+		await user.click(screen.getByRole("button", { name: "Cancel batch" }));
+		release();
+		const summary = await screen.findByTestId("batch-summary");
+		expect(summary).toHaveTextContent(`${ONE} created`);
+		expect(summary).toHaveTextContent(`${TWO} skipped cancelled`);
+		expect(onCreateProject).toHaveBeenCalledTimes(1);
+	});
+
+	it("shows the repository list, not the old summary, after closing a summary with Escape-style close", async () => {
+		const user = userEvent.setup();
+		mockBatchApi((path) => path === "/repo/one"
+			? projectValidation(path, { nextStep: "prepare_git", root: { requiredActions: ["git_commit"], hasCommit: false } })
+			: projectValidation(path));
+		renderChooseFlow({ onCreateProject: vi.fn().mockResolvedValue(undefined) });
+		await openSource(user, "Clone a repo");
+		await user.click(await screen.findByRole("button", { name: "Clone several" }));
+		expect(await screen.findByTestId("batch-summary")).toBeInTheDocument();
+		await user.click(screen.getByRole("button", { name: "Close clone" }));
+		await waitFor(() => expect(screen.queryByTestId("clone-dialog")).not.toBeInTheDocument());
+		await openSource(user, "Clone a repo");
+		expect(await screen.findByRole("button", { name: "Clone several" })).toBeInTheDocument();
+		expect(screen.queryByTestId("batch-summary")).not.toBeInTheDocument();
+	});
+
+	it("creates batch projects without tracker intake when intake is enabled", async () => {
+		const user = userEvent.setup();
+		settingsMocks.trackerIntakeEnabled = true;
+		const onCreateProject = vi.fn().mockResolvedValue(undefined);
+		mockBatchApi();
+		renderChooseFlow({ onCreateProject });
+		await openSource(user, "Clone a repo");
+		await user.click(await screen.findByRole("button", { name: "Clone several" }));
+		await waitFor(() => expect(onCreateProject).toHaveBeenCalledTimes(2));
+		for (const [input] of onCreateProject.mock.calls) expect(input).not.toHaveProperty("trackerIntake");
+		expect(screen.queryByTestId("agent-sheet")).not.toBeInTheDocument();
+	});
+
+	it("does not offer the batch to the first run dialog", async () => {
+		renderChooseFlow({ firstRunClone: true, initialOpen: true } as never);
+		expect(screen.queryByRole("button", { name: "Clone several" })).not.toBeInTheDocument();
 	});
 });
 

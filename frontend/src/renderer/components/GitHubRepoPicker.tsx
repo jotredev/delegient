@@ -34,6 +34,26 @@ export function preloadGitHubRepos(): Promise<Repo[]> {
 	return ownRepoRequest;
 }
 
+/** Like `preloadGitHubRepos` but rejects when `gh` fails, so callers can show an error and retry. */
+export function loadGitHubRepos(): Promise<Repo[]> {
+	const request = (ownRepoRequest ??= aoBridge.app.listGitHubRepos("").then((rows) => {
+		if (rows.length === 0) ownRepoRequest = null;
+		preloadAvatars(rows);
+		return rows;
+	}));
+	request.catch(() => {
+		if (ownRepoRequest === request) ownRepoRequest = null;
+	});
+	return request;
+}
+
+export type { Repo as GitHubRepo };
+
+/** Test-only: forgets the cached own-repository request. */
+export function resetGitHubReposCacheForTests() {
+	ownRepoRequest = null;
+}
+
 const MAX_ROWS = 12;
 
 export function GitHubRepoPicker({

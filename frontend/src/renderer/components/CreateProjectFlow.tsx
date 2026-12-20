@@ -72,6 +72,9 @@ import { CreateProjectAgentSheet, type CreateProjectSetup } from "./CreateProjec
 import { RemoteDirectoryPicker } from "./RemoteDirectoryPicker";
 import { GitHubSetupPanel, WithGitHubState } from "./FirstRunSteps";
 import { GitHubIcon } from "./GitHubIcon";
+import { runCloneBatch, type CloneBatchOutcome, type CloneBatchStepResult } from "../lib/clone-batch";
+import { useClonedRepositories } from "../hooks/useClonedRepositories";
+import type { SelectedRepo } from "./GitHubRepoList";
 import CloneRepositoryDialog, { type CloneRepositoryDetails, type CloneRepositorySelection } from "./CloneRepositoryDialog";
 import { PathRow } from "./PathRow";
 import { Button } from "./ui/button";
@@ -211,6 +214,12 @@ export function CreateProjectFlow({
 	const [cloneProgress, setCloneProgress] = useState<CloneProgress | null>(null);
 	const [cloneRegistrationFailed, setCloneRegistrationFailed] = useState(false);
 	const preparedClone = usePreparedClone(hostId);
+	const [cloneBatch, setCloneBatch] = useState<{ index: number; total: number; repo: SelectedRepo } | null>(null);
+	const [cloneBatchOutcomes, setCloneBatchOutcomes] = useState<CloneBatchOutcome[] | null>(null);
+	const [isBatchCloning, setIsBatchCloning] = useState(false);
+	const batchController = useRef<AbortController | null>(null);
+	const clonedRepos = useClonedRepositories(cloneDialogOpen && !hostId && !firstRunClone);
+	useEffect(() => () => batchController.current?.abort(), []);
 	const [remoteBrowse, setRemoteBrowse] = useState<RemoteBrowseRequest | null>(null);
 	const folderPickerOpen = activeView === "folder";
 	const [childTransitioning, setChildTransitioning] = useState(false);
@@ -250,7 +259,7 @@ export function CreateProjectFlow({
 	const hasModePicker = mode === "choose";
 	const projectImportOpen = projectImportStep !== null && projectValidation !== null;
 	const folderDialogOpen = folderPickerOpen && validationScan !== null;
-	const isBusy = isChoosingPath || isCreating || isInitializing || isPreparingGit || preparedClone.isCleaning;
+	const isBusy = isChoosingPath || isCreating || isInitializing || isPreparingGit || isBatchCloning || preparedClone.isCleaning;
 	// Refresh agent checks while the flow is open so the project starts on the
 	// best agent this machine (or host) has right now, not a stale snapshot.
 	const loadAgentDefaults = useProjectAgentDefaults(
@@ -328,6 +337,7 @@ export function CreateProjectFlow({
 		setValidationScan(null);
 		resetProjectImportState();
 		if (source === "clone") {
+			setCloneBatchOutcomes(null);
 			setCloneDetails(initialCloneDetails(hostId));
 			setCloneSelection(null);
 			if (firstRunClone) setCloneDialogOpen(true);
@@ -524,6 +534,20 @@ export function CreateProjectFlow({
 		void selectSource(sourceSignal.source);
 	}, [sourceSignal]);
 
+	// A daemon that is restarting answers with a network error or
+	// SERVICE_UNAVAILABLE; retry briefly before giving up.
+	const createWithRetry = async (input: CreateProjectInput) => {
+		for (let attempt = 0; ; attempt++) {
+			try {
+				await onCreateProject(input);
+				return;
+			} catch (err: unknown) {
+				if (attempt === 2 || !(err instanceof TypeError || apiErrorCode(err) === "SERVICE_UNAVAILABLE")) throw err;
+				await new Promise((resolve) => window.setTimeout(resolve, (attempt + 1) * 1000));
+			}
+		}
+	};
+
 	const createProject = async (setup: CreateProjectSetup) => {
 		if (!selectedPath || isCreating || isInitializing) return;
 		setError(null);
@@ -534,15 +558,7 @@ export function CreateProjectFlow({
 			if (cloneSelection) {
 				const prepared = preparedClone.current();
 				if (!prepared) throw new Error(t("createProject.couldNotAdd"));
-				for (let attempt = 0; ; attempt++) {
-					try {
-						await onCreateProject({ path: selectedPath, clonePreparationId: prepared.preparationId, ...selection });
-						break;
-					} catch (err: unknown) {
-						if (attempt === 2 || !(err instanceof TypeError || apiErrorCode(err) === "SERVICE_UNAVAILABLE")) throw err;
-						await new Promise((resolve) => window.setTimeout(resolve, (attempt + 1) * 1000));
-					}
-				}
+				await createWithRetry({ path: selectedPath, clonePreparationId: prepared.preparationId, ...selection });
 				setSelectedPath(null);
 				setCloneSelection(null);
 				preparedClone.complete();
@@ -684,6 +700,100 @@ export function CreateProjectFlow({
 		}
 	};
 
+	// One repository of a batch: clone, validate, and create its project with
+	// the default agents and no tracker intake. A checkout that cannot become a
+	// project yet is kept on disk and reported instead of stopping the batch.
+	const cloneRepositoryStep = async (repo: SelectedRepo, destinationParent: string): Promise<CloneBatchStepResult> => {
+		let clonedPath: string | null = null;
+		const keepCheckout = async () => {
+			try {
+				await preparedClone.cleanup();
+			} catch {
+				// The checkout stays on disk either way; the summary names its folder.
+			}
+		};
+		try {
+			const data = await preparedClone.prepare(repo.url, destinationParent, setCloneProgress);
+			clonedPath = data.path;
+			setCloneActivity("validating");
+			const validation = await validateImportFolder(data.path, "project", hostId);
+			if (!validation.isValid || validation.nextStep === "error" || validation.nextStep === "prepare_git") {
+				await keepCheckout();
+				return { status: "needs_attention", path: data.path, message: importValidationMessage(validation) };
+			}
+			await createWithRetry({ path: data.path, clonePreparationId: data.preparationId, ...(await loadAgentDefaults()) });
+			preparedClone.complete();
+			return { status: "created" };
+		} catch (err) {
+			if (clonedPath) {
+				await keepCheckout();
+				return { status: "needs_attention", path: clonedPath, message: apiErrorMessage(err, t("createProject.couldNotAdd")) };
+			}
+			return {
+				status: "needs_attention",
+				path: null,
+				message: err instanceof DOMException && err.name === "AbortError"
+					? t("createProject.cloneCancelled")
+					: apiErrorCode(err) === "GIT_CLONE_TIMED_OUT"
+						? t("createProject.cloneTimedOut")
+						: safeProjectCreationError(apiErrorMessage(err), t("createProject.cloneFailedGuidance", { defaultValue: "Could not clone this repository. Check the URL, your Git credentials, and your network connection." })),
+			};
+		}
+	};
+
+	const finishCloneDialog = () => {
+		setCloneBatchOutcomes(null);
+		setError(null);
+		setCloneDialogOpen(false);
+		setCloneSelection(null);
+		setCloneDetails(initialCloneDetails(hostId));
+	};
+
+	const continueBatch = async (repos: SelectedRepo[], destinationParent: string) => {
+		if (hostId || firstRunClone || isBatchCloning) return;
+		if (preparedClone.current() && !(await abandonPreparedClone())) return;
+		try {
+			window.localStorage.setItem(LAST_CLONE_DESTINATION_KEY, destinationParent);
+		} catch {
+			// Remembering the folder is optional.
+		}
+		const controller = new AbortController();
+		batchController.current = controller;
+		setError(null);
+		setCloneBatchOutcomes(null);
+		setIsBatchCloning(true);
+		useUiStore.getState().setProjectCreationPending(true);
+		try {
+			const outcomes = await runCloneBatch(repos, (repo) => cloneRepositoryStep(repo, destinationParent), {
+				signal: controller.signal,
+				onProgress: (index, total, repo) => {
+					setCloneActivity("cloning");
+					setCloneProgress(null);
+					setCloneBatch({ index, total, repo });
+				},
+			});
+			if (outcomes.every((outcome) => outcome.status === "created")) finishCloneDialog();
+			else setCloneBatchOutcomes(outcomes);
+		} finally {
+			batchController.current = null;
+			useUiStore.getState().setProjectCreationPending(false);
+			setCloneBatch(null);
+			setCloneActivity(null);
+			setCloneProgress(null);
+			setIsBatchCloning(false);
+		}
+	};
+
+	const cancelBatch = () => {
+		batchController.current?.abort();
+		preparedClone.cancel();
+	};
+
+	const closeBatchSummary = () => {
+		setCloneBatchOutcomes(null);
+		finishCloneDialog();
+	};
+
 	const reopenSourcePicker = async () => {
 		if (!(await abandonPreparedClone())) return;
 		setCloneSelection(null);
@@ -697,6 +807,7 @@ export function CreateProjectFlow({
 
 	const leaveCloneDialog = async (back: boolean) => {
 		if (!(await abandonPreparedClone())) return;
+		setCloneBatchOutcomes(null);
 		setError(null);
 		setCloneDialogOpen(false);
 		setCloneSelection(null);
@@ -926,6 +1037,12 @@ export function CreateProjectFlow({
 								void chooseDirectory("single_repo", path, true);
 							}}
 							onCancel={preparedClone.cancel}
+							clonedRepos={clonedRepos}
+							onContinueBatch={firstRunClone || hostId ? undefined : (repos, destinationParent) => void continueBatch(repos, destinationParent)}
+							batch={cloneBatch}
+							batchOutcomes={cloneBatchOutcomes}
+							onCancelBatch={cancelBatch}
+							onCloseSummary={closeBatchSummary}
 							activity={cloneActivity}
 							progress={cloneProgress}
 							onContinue={(next) => void prepareClone(next)}

@@ -1,6 +1,7 @@
 import { parseSharedArtifactLink } from "../../packages/shared/artifacts/shared-artifact-link";
 import { openSharedArtifact, SHARED_ARTIFACT_VIEWER_ORIGINS } from "./main/shared-artifact-window";
 import { installDevRendererFraming } from "./main/dev-frame-ancestors";
+import { listGitHubRepos } from "./main/github-repos";
 import type { SideCloseRequest, SideCloseState } from "./shared/side-close";
 import { SideCloseRecovery, type SideSnapshotCoverage } from "./main/side-close";
 import { SideCloseController } from "./main/side-close-controller";
@@ -4258,43 +4259,6 @@ async function refreshGitHubOwners(): Promise<GitHubOwner[]> {
 	}
 }
 
-type GitHubRepoSummary = { fullName: string; description: string; isPrivate: boolean; url: string; avatarUrl: string };
-
-type GitHubRepoRow = { fullName?: string; full_name?: string; description?: string | null; isPrivate?: boolean; private?: boolean; url?: string; html_url?: string; owner?: { login?: string } };
-
-// Repositories the signed-in `gh` account can access. An empty query lists
-// everything it can reach (its own, collaborations and organization repos) by
-// recent push; a query searches every repository the account is allowed to see.
-// `gh repo list` is not used for the empty query: it only lists the signed-in
-// user's own repositories and leaves organization repositories out.
-async function listGitHubRepos(query: string): Promise<GitHubRepoSummary[]> {
-	await ensureShellEnv();
-	const term = query.trim().slice(0, 100);
-	const args = term
-		// `--` keeps a query that starts with "-" (a GitHub exclusion qualifier) from being read as a gh flag.
-		? ["search", "repos", "--limit", "30", "--json", "fullName,description,isPrivate,url,owner", "--", term]
-		: ["api", "user/repos?per_page=100&sort=pushed&affiliation=owner,collaborator,organization_member"];
-	try {
-		const { stdout } = await execFileAsync("gh", args, { env: daemonEnv(), timeout: 15000, maxBuffer: 8 * 1024 * 1024 });
-		const rows = JSON.parse(stdout) as GitHubRepoRow[];
-		return rows.flatMap((row) => {
-			const fullName = row.fullName ?? row.full_name;
-			// `gh api user/repos` rows set `url` to the REST API URL, which git cannot clone.
-			const url = row.html_url ?? row.url;
-			if (!fullName || !url) return [];
-			return [{
-				fullName,
-				description: row.description ?? "",
-				isPrivate: (row.isPrivate ?? row.private) === true,
-				url,
-				avatarUrl: `https://github.com/${encodeURIComponent(row.owner?.login ?? fullName.split("/")[0] ?? "")}.png?size=40`,
-			}];
-		});
-	} catch {
-		return [];
-	}
-}
-
 ipcMain.handle("app:findArtifactIssues", async (_event, repo: string, query: string) => {
 	await ensureShellEnv();
 	return findArtifactIssues(repo, query, daemonEnv());
@@ -4303,7 +4267,13 @@ ipcMain.handle("app:publishIssueArtifact", async (_event, input: GitHubIssueArti
 	await ensureShellEnv();
 	return publishIssueArtifact(input, daemonEnv());
 });
-ipcMain.handle("app:listGitHubRepos", (_event, query: unknown) => listGitHubRepos(typeof query === "string" ? query : ""));
+ipcMain.handle("app:listGitHubRepos", async (_event, query: unknown) => {
+	await ensureShellEnv();
+	return listGitHubRepos(typeof query === "string" ? query : "", async (args) => {
+		const { stdout } = await execFileAsync("gh", args, { env: daemonEnv(), timeout: 30000, maxBuffer: 16 * 1024 * 1024 });
+		return stdout;
+	});
+});
 ipcMain.handle("app:getCachedGitHubOwners", () => cachedGitHubOwners);
 ipcMain.handle("app:refreshGitHubOwners", () => refreshGitHubOwners());
 ipcMain.handle("app:checkGitHubRepositoryAvailability", async (_event, input: { owner: string; name: string }) => {
