@@ -12,10 +12,12 @@ it("draws the Delegient mark with the helmet and baton of the desktop logo", () 
 });
 
 it("keeps every dot and the earpiece of the desktop logo", () => {
-	for (const m of logo.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)) {
+	const dots = [...logo.matchAll(/<circle(?: data-logo-part="[\w-]+")? cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)];
+	expect(dots).toHaveLength(6);
+	for (const m of dots) {
 		expect(DELEGIENT_BODY).toContain(`<circle cx="${m[1]}" cy="${m[2]}" r="${m[3]}"`);
 	}
-	expect(logo).toContain('<rect x="16.6" y="8.8" width="2.4" height="4.4" rx="1"');
+	expect(logo).toMatch(/<rect(?: data-logo-part="[\w-]+")? x="16\.6" y="8\.8" width="2\.4" height="4\.4" rx="1"/);
 	expect(DELEGIENT_BODY).toContain('<rect x="16.6" y="8.8" width="2.4" height="4.4" rx="1"');
 });
 
