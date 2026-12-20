@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { GitHubRepoList, type SelectedRepo } from "./GitHubRepoList";
+import { resetGitHubReposCacheForTests } from "./GitHubRepoPicker";
 
 type Repo = { fullName: string; description: string; isPrivate: boolean; url: string; avatarUrl: string };
 
@@ -15,8 +16,6 @@ function repo(fullName: string): Repo {
 	};
 }
 
-// The own-repository list is cached at module level once a load succeeds, so
-// every case after the failure case shares this list.
 const own = [repo("Acme/App"), repo("me/tool"), repo("other/lib")];
 let listGitHubRepos: ReturnType<typeof vi.fn>;
 
@@ -36,6 +35,7 @@ function Harness({ clonedRepos = new Set<string>(), onChange }: { clonedRepos?: 
 
 describe("GitHubRepoList", () => {
 	beforeEach(() => {
+		resetGitHubReposCacheForTests();
 		listGitHubRepos = vi.fn(async () => own);
 		window.ao!.app.listGitHubRepos = listGitHubRepos as never;
 	});
@@ -49,6 +49,20 @@ describe("GitHubRepoList", () => {
 		fireEvent.click(screen.getByRole("button", { name: "Retry" }));
 		expect(await screen.findByText("Acme/App")).toBeInTheDocument();
 		expect(screen.queryByText("Couldn't load your repositories.")).not.toBeInTheDocument();
+	});
+
+	it("says there are no repositories, not that loading failed, for an empty account", async () => {
+		listGitHubRepos.mockResolvedValue([]);
+		render(<Harness onChange={vi.fn()} />);
+		expect(await screen.findByText("No repositories found")).toBeInTheDocument();
+		expect(screen.queryByText("Couldn't load your repositories.")).not.toBeInTheDocument();
+	});
+
+	it("shows every repository of a large account", async () => {
+		listGitHubRepos.mockResolvedValue(Array.from({ length: 120 }, (_, i) => repo(`big/repo-${i}`)));
+		render(<Harness onChange={vi.fn()} />);
+		expect(await screen.findByText("big/repo-119")).toBeInTheDocument();
+		expect(screen.getAllByRole("checkbox")).toHaveLength(120);
 	});
 
 	it("checks several repositories", async () => {

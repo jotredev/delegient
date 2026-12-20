@@ -49,6 +49,11 @@ export function loadGitHubRepos(): Promise<Repo[]> {
 
 export type { Repo as GitHubRepo };
 
+/** Test-only: forgets the cached own-repository request. */
+export function resetGitHubReposCacheForTests() {
+	ownRepoRequest = null;
+}
+
 const MAX_ROWS = 12;
 
 export function GitHubRepoPicker({

@@ -11,7 +11,7 @@ import { Input } from "./ui/input";
 export type SelectedRepo = { url: string; fullName: string | null };
 
 const URL_PATTERN = /^(https?:\/\/|git@|ssh:\/\/)\S+$/;
-const MAX_ROWS = 50;
+const MAX_REMOTE_ROWS = 30;
 
 function sameRepo(a: { url: string }, b: { url: string }) {
 	if (a.url === b.url) return true;
@@ -82,7 +82,7 @@ export function GitHubRepoList({
 		const needle = term.toLowerCase();
 		const mine = (own ?? []).filter((r) => !needle || r.fullName.toLowerCase().includes(needle) || r.description.toLowerCase().includes(needle));
 		const seen = new Set(mine.map((r) => r.fullName.toLowerCase()));
-		return [...mine, ...remote.filter((r) => !seen.has(r.fullName.toLowerCase()))].slice(0, MAX_ROWS);
+		return [...mine, ...remote.filter((r) => !seen.has(r.fullName.toLowerCase())).slice(0, MAX_REMOTE_ROWS)];
 	}, [own, remote, term]);
 
 	const loading = !failed && (own === null || searching);
@@ -141,7 +141,7 @@ export function GitHubRepoList({
 					</div>
 				) : null}
 				{!loading && !failed && rows.length === 0 ? (
-					<p className="px-3 py-3 text-center text-xs text-muted-foreground">{t(term ? "createProject.repoList.empty" : "firstRun.signInHint")}</p>
+					<p className="px-3 py-3 text-center text-xs text-muted-foreground">{t("createProject.repoList.empty")}</p>
 				) : null}
 			</div>
 			<div className="flex items-center gap-2">
