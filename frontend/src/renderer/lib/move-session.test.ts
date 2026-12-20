@@ -873,10 +873,10 @@ describe("moveSessionHere", () => {
 	});
 
 	describe("when no project here has the repository", () => {
-		const clone = { remoteUrl: "https://github.com/acme/app", destinationParent: "~/ao/projects", repoKey: "github.com/acme/app" };
+		const clone = { remoteUrl: "https://github.com/acme/app", destinationParent: "~/delegient/projects", repoKey: "github.com/acme/app" };
 		const { projectId: _unused, ...rest } = input;
 		const cloneInput = { ...rest, clone };
-		const exists = { error: { code: "CLONE_DESTINATION_EXISTS", message: "exists", details: { path: "/Users/me/ao/projects/app" } } };
+		const exists = { error: { code: "CLONE_DESTINATION_EXISTS", message: "exists", details: { path: "/Users/me/delegient/projects/app" } } };
 		const imported = ok({ session: { id: "local-9" } });
 
 		it("clones it before anything in Cloud stops, then moves into the new project", async () => {
@@ -889,7 +889,7 @@ describe("moveSessionHere", () => {
 			expect(result).toMatchObject({ projectId: "app", sessionId: "local-9" });
 			expect(steps).toEqual(["clone", "stop", "import", "complete"]);
 			expect(onCloned).toHaveBeenCalledWith("app");
-			expect((local.POST as ReturnType<typeof vi.fn>).mock.calls[0][1].body).toEqual({ remoteUrl: clone.remoteUrl, destinationParent: "~/ao/projects" });
+			expect((local.POST as ReturnType<typeof vi.fn>).mock.calls[0][1].body).toEqual({ remoteUrl: clone.remoteUrl, destinationParent: "~/delegient/projects" });
 			expect((local.POST as ReturnType<typeof vi.fn>).mock.calls[1][1].body.projectId).toBe("app");
 		});
 
@@ -902,7 +902,7 @@ describe("moveSessionHere", () => {
 			}, calls) as unknown as MoveHereDeps["daemon"];
 			const result = await moveSessionHere(cloneInput, { daemon: local, cloud: cloudFake() });
 			expect(result.projectId).toBe("app-2");
-			expect((local.POST as ReturnType<typeof vi.fn>).mock.calls[1][1].body).toEqual({ path: "/Users/me/ao/projects/app" });
+			expect((local.POST as ReturnType<typeof vi.fn>).mock.calls[1][1].body).toEqual({ path: "/Users/me/delegient/projects/app" });
 		});
 
 		it("removes and refuses a folder there that holds another repository, leaving Cloud as it was", async () => {
@@ -914,7 +914,7 @@ describe("moveSessionHere", () => {
 				"/api/v1/projects/{id}": ok(),
 			}, calls) as unknown as MoveHereDeps["daemon"];
 			const error = await moveSessionHere(cloneInput, { daemon: local, cloud: cp }).catch((e: unknown) => e);
-			expect(error).toMatchObject({ step: "clone", rolledBack: true, message: "/Users/me/ao/projects/app holds another repository. Move or rename it, then try again." });
+			expect(error).toMatchObject({ step: "clone", rolledBack: true, message: "/Users/me/delegient/projects/app holds another repository. Move or rename it, then try again." });
 			expect(calls).toEqual(["/api/v1/projects/clone", "/api/v1/projects", "/api/v1/projects/{id}"]);
 			expect(cp.exportSessionMove).not.toHaveBeenCalled();
 		});
@@ -926,7 +926,7 @@ describe("moveSessionHere", () => {
 				"/api/v1/projects": fail("PATH_ALREADY_REGISTERED", "A project at this path is already registered"),
 			}, []) as unknown as MoveHereDeps["daemon"];
 			const error = await moveSessionHere(cloneInput, { daemon: local, cloud: cp }).catch((e: unknown) => e);
-			expect(error).toMatchObject({ step: "clone", message: "/Users/me/ao/projects/app holds another repository. Move or rename it, then try again." });
+			expect(error).toMatchObject({ step: "clone", message: "/Users/me/delegient/projects/app holds another repository. Move or rename it, then try again." });
 			expect(cp.exportSessionMove).not.toHaveBeenCalled();
 		});
 

@@ -81,8 +81,8 @@ describe("names and paths", () => {
 	});
 
 	it("previews where a clone lands", () => {
-		expect(clonePathPreview("https://github.com/acme/widgets", "~/ao/projects/")).toBe("~/ao/projects/widgets");
-		expect(clonePathPreview("", "~/ao/projects")).toBeUndefined();
+		expect(clonePathPreview("https://github.com/acme/widgets", "~/delegient/projects/")).toBe("~/delegient/projects/widgets");
+		expect(clonePathPreview("", "~/delegient/projects")).toBeUndefined();
 	});
 
 	it("names a folder by its last segment", () => {
@@ -158,15 +158,15 @@ describe("new projects", () => {
 	});
 
 	it("joins with the parent's own separator", () => {
-		expect(joinPath("~/ao/projects/", "app")).toBe("~/ao/projects/app");
+		expect(joinPath("~/delegient/projects/", "app")).toBe("~/delegient/projects/app");
 		expect(joinPath("C:\\code", "app")).toBe("C:\\code\\app");
 	});
 
 	it("needs a name that makes a folder, and sends the typed name", () => {
 		expect(canCreateLocalProject(draft({ source: "new", name: "..." }))).toBe(false);
 		expect(canCreateLocalProject(draft({ source: "new", name: "app" }))).toBe(true);
-		expect(localProjectRequest(draft({ source: "new", name: "My App" }))).toEqual({ source: "new", input: { path: "~/ao/projects/My-App", name: "My App" } });
-		expect(newProjectPathPreview("My App", "~/ao/projects")).toBe("~/ao/projects/My-App");
+		expect(localProjectRequest(draft({ source: "new", name: "My App" }))).toEqual({ source: "new", input: { path: "~/delegient/projects/My-App", name: "My App" } });
+		expect(newProjectPathPreview("My App", "~/delegient/projects")).toBe("~/delegient/projects/My-App");
 	});
 
 	it("knows an old machine by its strict decoder or a missing route", () => {
@@ -201,7 +201,7 @@ describe("the desktop's import routes", () => {
 
 	it("prepares a clone, and removes one that is abandoned", async () => {
 		vi.mocked(apiRequest).mockImplementation(async (_cfg, path) => json(path === "/api/v1/projects/clone/prepare" ? { path: "/h/x", remoteUrl: "u", preparationId: "p1" } : {}));
-		await expect(prepareClone(cfg, { remoteUrl: "https://x/y.git", destinationParent: "~/ao/projects" })).resolves.toEqual({ path: "/h/x", preparationId: "p1" });
+		await expect(prepareClone(cfg, { remoteUrl: "https://x/y.git", destinationParent: "~/delegient/projects" })).resolves.toEqual({ path: "/h/x", preparationId: "p1" });
 		await cleanupClone(cfg, { path: "/h/x", preparationId: "p1" });
 		expect(vi.mocked(apiRequest).mock.calls.map(([, path]) => path)).toEqual(["/api/v1/projects/clone/prepare", "/api/v1/projects/clone/cleanup"]);
 	});

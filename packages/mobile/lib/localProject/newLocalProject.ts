@@ -10,7 +10,7 @@ import type { DirectoryEntry } from "./api";
 export type LocalProjectSource = "folder" | "clone" | "new";
 
 /** Where clones and new projects land unless another folder is chosen; the desktop's default too. */
-export const DEFAULT_CLONE_PARENT = "~/ao/projects";
+export const DEFAULT_CLONE_PARENT = "~/delegient/projects";
 
 /** The daemon's limit on a project's display name. */
 export const LOCAL_PROJECT_NAME_MAX = 100;

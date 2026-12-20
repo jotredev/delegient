@@ -4171,7 +4171,7 @@ ipcMain.handle("app:chooseDirectory", async (_event, input?: string | { title?: 
 	const defaultPath = typeof input === "object" && input !== null && typeof input.defaultPath === "string"
 		? input.defaultPath.trim()
 		: "";
-	return chooseDirectory(title?.trim() || "Choose a git repository", defaultPath === "~/ao/projects" ? path.join(os.homedir(), "ao", "projects") : undefined);
+	return chooseDirectory(title?.trim() || "Choose a git repository", defaultPath === "~/delegient/projects" ? path.join(os.homedir(), "delegient", "projects") : undefined);
 });
 ipcMain.handle("app:checkGitRepository", async (_event, remoteUrl: string) => {
 	await ensureShellEnv();

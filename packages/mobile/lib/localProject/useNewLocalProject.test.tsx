@@ -286,24 +286,24 @@ describe("useNewLocalProject", () => {
 		await act_(() => project().chooseSource("clone"));
 		await act_(() => project().setRemoteUrl("https://github.com/acme/sample.git"));
 		await act_(() => project().create());
-		expect(fixtures.prepareClone).toHaveBeenCalledWith(expect.anything(), { remoteUrl: "https://github.com/acme/sample.git", destinationParent: "~/ao/projects" });
-		expect(fixtures.validateImport).toHaveBeenCalledWith(expect.anything(), "~/ao/projects/sample");
-		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/ao/projects/sample", clonePreparationId: "prep-1" });
+		expect(fixtures.prepareClone).toHaveBeenCalledWith(expect.anything(), { remoteUrl: "https://github.com/acme/sample.git", destinationParent: "~/delegient/projects" });
+		expect(fixtures.validateImport).toHaveBeenCalledWith(expect.anything(), "~/delegient/projects/sample");
+		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/delegient/projects/sample", clonePreparationId: "prep-1" });
 		expect(fixtures.cleanupClone).not.toHaveBeenCalled();
-		expect(fixtures.remembered).toEqual([{ hostId: "studio", place: { destination: "~/ao/projects" } }]);
+		expect(fixtures.remembered).toEqual([{ hostId: "studio", place: { destination: "~/delegient/projects" } }]);
 	});
 
 	it("removes a clone the desktop wouldn't accept", async () => {
 		fixtures.prepareClone.mockImplementation(async () => {
-			fixtures.repos.set("~/ao/projects/sample", { isRepo: true, hasCommit: true, hasOrigin: true, blocking: ["DETACHED_HEAD"] });
-			return { path: "~/ao/projects/sample", preparationId: "prep-1" };
+			fixtures.repos.set("~/delegient/projects/sample", { isRepo: true, hasCommit: true, hasOrigin: true, blocking: ["DETACHED_HEAD"] });
+			return { path: "~/delegient/projects/sample", preparationId: "prep-1" };
 		});
 		await mount();
 		await act_(() => project().chooseSource("clone"));
 		await act_(() => project().setRemoteUrl("https://github.com/acme/sample.git"));
 		await act_(() => project().create());
 		expect(project().error).toMatch(/detached HEAD/);
-		expect(fixtures.cleanupClone).toHaveBeenCalledWith(expect.anything(), { path: "~/ao/projects/sample", preparationId: "prep-1" });
+		expect(fixtures.cleanupClone).toHaveBeenCalledWith(expect.anything(), { path: "~/delegient/projects/sample", preparationId: "prep-1" });
 		expect(fixtures.addFolderProject).not.toHaveBeenCalled();
 	});
 
@@ -313,9 +313,9 @@ describe("useNewLocalProject", () => {
 		expect(project().setupActions).toEqual(["git_init", "git_commit", "create_remote_repository"]);
 		await act_(() => project().setName(" My App "));
 		await act_(() => project().create());
-		expect(fixtures.initializeFolder).toHaveBeenCalledWith(expect.anything(), "~/ao/projects/My-App", { create: true, createId: "create-1" });
+		expect(fixtures.initializeFolder).toHaveBeenCalledWith(expect.anything(), "~/delegient/projects/My-App", { create: true, createId: "create-1" });
 		expect(fixtures.prepareImportGit.mock.calls.map(([, input]) => (input as { approvedActions: ImportAction[] }).approvedActions[0])).toEqual(["create_remote_repository"]);
-		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/ao/projects/My-App", name: "My App" });
+		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/delegient/projects/My-App", name: "My App" });
 		expect(onCreated).toHaveBeenCalledWith("studio", "My-App");
 	});
 
@@ -417,13 +417,13 @@ describe("useNewLocalProject", () => {
 		await act_(() => renderer?.update(<Probe />));
 		await act_(() => project().create());
 		expect(fixtures.cleanupClone).toHaveBeenCalledTimes(2);
-		expect(fixtures.cleanupClone).toHaveBeenLastCalledWith(expect.objectContaining({ hostId: "studio" }), { path: "~/ao/projects/one", preparationId: "prep-~/ao/projects/one" });
-		expect(fixtures.prepareClone).toHaveBeenLastCalledWith(expect.anything(), { remoteUrl: "https://x/two", destinationParent: "~/ao/projects" });
+		expect(fixtures.cleanupClone).toHaveBeenLastCalledWith(expect.objectContaining({ hostId: "studio" }), { path: "~/delegient/projects/one", preparationId: "prep-~/delegient/projects/one" });
+		expect(fixtures.prepareClone).toHaveBeenLastCalledWith(expect.anything(), { remoteUrl: "https://x/two", destinationParent: "~/delegient/projects" });
 	});
 
 	it("removes a clone that finishes after the machine changed, on the machine that made it", async () => {
 		let finish!: () => void;
-		fixtures.prepareClone.mockImplementation(() => new Promise((resolve) => { finish = () => resolve({ path: "~/ao/projects/sample", preparationId: "prep-1" }); }));
+		fixtures.prepareClone.mockImplementation(() => new Promise((resolve) => { finish = () => resolve({ path: "~/delegient/projects/sample", preparationId: "prep-1" }); }));
 		await mount();
 		await act_(() => project().chooseSource("clone"));
 		await act_(() => project().setRemoteUrl("https://x/sample"));
@@ -435,7 +435,7 @@ describe("useNewLocalProject", () => {
 		await act_(() => renderer?.update(<Probe />));
 		await act_(async () => { finish(); await pending; });
 		expect(project().hostId).toBe("mac");
-		expect(fixtures.cleanupClone).toHaveBeenCalledWith(expect.objectContaining({ hostId: "studio" }), { path: "~/ao/projects/sample", preparationId: "prep-1" });
+		expect(fixtures.cleanupClone).toHaveBeenCalledWith(expect.objectContaining({ hostId: "studio" }), { path: "~/delegient/projects/sample", preparationId: "prep-1" });
 		expect(fixtures.addFolderProject).not.toHaveBeenCalled();
 	});
 
@@ -494,7 +494,7 @@ describe("useNewLocalProject", () => {
 		await act_(async () => { removed(); await pending; });
 		expect(fixtures.cleanupClone).toHaveBeenCalledTimes(1);
 		expect(fixtures.prepareClone).toHaveBeenCalledTimes(2);
-		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/ao/projects/sample-2", clonePreparationId: "prep-2" });
+		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/delegient/projects/sample-2", clonePreparationId: "prep-2" });
 	});
 
 	it("keeps the source and the URL a create was asked for while it runs", async () => {
@@ -542,10 +542,10 @@ describe("useNewLocalProject", () => {
 		await act_(() => project().changeFolder("destination"));
 		await act_(() => project().choose(`${HOME}/code`));
 		expect(project().browseTarget).toBeNull();
-		expect(project().destinationParent).toBe("~/ao/projects");
+		expect(project().destinationParent).toBe("~/delegient/projects");
 		await act_(async () => { cloned(); await pending; });
 		expect(fixtures.cleanupClone).not.toHaveBeenCalled();
-		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/ao/projects/sample", clonePreparationId: "prep-1" });
+		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/delegient/projects/sample", clonePreparationId: "prep-1" });
 		expect(onCreated).toHaveBeenCalledWith("studio", "sample");
 	});
 
@@ -578,7 +578,7 @@ describe("useNewLocalProject", () => {
 		expect(project().canCreate).toBe(false);
 	});
 
-	it("retries the push for a new project under ~/ao/projects, whose path the daemon reports expanded", async () => {
+	it("retries the push for a new project under ~/delegient/projects, whose path the daemon reports expanded", async () => {
 		fixtures.expandHome = true;
 		fixtures.failPushOnce = true;
 		await mount();
@@ -592,7 +592,7 @@ describe("useNewLocalProject", () => {
 		expect(project().canCreate).toBe(true);
 		await act_(() => project().create());
 		expect(fixtures.githubSent).toHaveLength(2);
-		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/ao/projects/My-App", name: "My App" });
+		expect(fixtures.addFolderProject).toHaveBeenCalledWith(expect.anything(), { path: "~/delegient/projects/My-App", name: "My App" });
 		expect(onCreated).toHaveBeenCalledWith("studio", "My-App");
 	});
 });

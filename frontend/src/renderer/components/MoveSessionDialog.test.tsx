@@ -533,7 +533,7 @@ describe("moving a Cloud session to this computer", () => {
 		};
 		renderHere();
 		const user = userEvent.setup();
-		expect(await screen.findByText("New clone in ~/ao/projects")).toBeTruthy();
+		expect(await screen.findByText("New clone in ~/delegient/projects")).toBeTruthy();
 		await user.click(screen.getByRole("button", { name: "Move to this computer" }));
 		await waitFor(() => expect(navigate).toHaveBeenCalledWith("app-new", "local-9"));
 		expect(cloud.exportSessionMove).toHaveBeenCalled();
@@ -576,7 +576,7 @@ describe("moving a Cloud session to this computer", () => {
 		const user = userEvent.setup();
 		await user.click(await screen.findByRole("button", { name: "Move to this computer" }));
 		expect(await screen.findByText("Delegient needs a repository with at least one commit.")).toBeTruthy();
-		expect(screen.getByText("Clone acme/app into ~/ao/projects")).toBeTruthy();
+		expect(screen.getByText("Clone acme/app into ~/delegient/projects")).toBeTruthy();
 		expect(screen.getByText("Nothing moved. The session stays in Delegient Cloud as it was.")).toBeTruthy();
 		expect(cloud.exportSessionMove).not.toHaveBeenCalled();
 	});

@@ -22,7 +22,7 @@ workspace can be created. The reported failure crossed precisely that boundary.
 
 ## Changes in PR #5126
 
-- Clone destinations can be typed and default to `~/ao/projects` without a
+- Clone destinations can be typed and default to `~/delegient/projects` without a
   saved selection. A separate button opens the native picker at that folder,
   creating it if needed; the picker permits folder creation. Existing user
   selections remain respected, and cloning creates missing destination parents.

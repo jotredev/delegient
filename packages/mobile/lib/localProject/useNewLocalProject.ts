@@ -380,7 +380,7 @@ export function useNewLocalProject({ onCreated }: {
 				if (failed.action === "create_remote_repository" && sending.githubRepository
 					&& validation.root.hasOrigin && validation.root.requiredActions.includes("create_remote_repository") && mounted.current) {
 					// The path as this form named it, as targetPath does: the daemon's is
-					// absolute (`~` expanded) and would never match `~/ao/projects/…`.
+					// absolute (`~` expanded) and would never match `~/delegient/projects/…`.
 					setResume({ hostId: on, path: target, request: { remoteUrl: sending.remoteUrl, githubRepository: sending.githubRepository } });
 				}
 				throw new Error(preparationFailureMessage(failed));

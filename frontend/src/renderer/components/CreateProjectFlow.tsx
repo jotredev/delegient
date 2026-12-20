@@ -128,7 +128,7 @@ function initialCloneDetails(hostId?: string): CloneRepositoryDetails {
 	return {
 		remoteUrl: "",
 		destinationParent: hostId ? "" :
-			typeof window === "undefined" ? "~/ao/projects" : (window.localStorage.getItem(LAST_CLONE_DESTINATION_KEY) || "~/ao/projects"),
+			typeof window === "undefined" ? "~/delegient/projects" : (window.localStorage.getItem(LAST_CLONE_DESTINATION_KEY) || "~/delegient/projects"),
 	};
 }
 

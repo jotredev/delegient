@@ -2123,7 +2123,7 @@ describe("Sidebar", () => {
 			"git@github.com:acme/web-app.git",
 		);
 		await user.click(screen.getByRole("button", { name: "Choose where to clone the repository" }));
-		expect(window.ao!.app.chooseDirectory).toHaveBeenCalledWith({ title: "Choose where to clone the repository", defaultPath: "~/ao/projects" });
+		expect(window.ao!.app.chooseDirectory).toHaveBeenCalledWith({ title: "Choose where to clone the repository", defaultPath: "~/delegient/projects" });
 		await waitFor(() => expect(screen.getByRole("button", { name: "Continue" })).toBeEnabled());
 		await user.click(screen.getByRole("button", { name: "Continue" }));
 
