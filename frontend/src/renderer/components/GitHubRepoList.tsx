@@ -1,4 +1,4 @@
-import { Lock, LoaderCircle } from "@/components/app-icons";
+import { Link2, Lock, LoaderCircle } from "@/components/app-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { aoBridge } from "../lib/bridge";
@@ -85,6 +85,11 @@ export function GitHubRepoList({
 		return [...mine, ...remote.filter((r) => !seen.has(r.fullName.toLowerCase())).slice(0, MAX_REMOTE_ROWS)];
 	}, [own, remote, term]);
 
+	const extraRows = useMemo(
+		() => selected.filter((entry) => !rows.some((row) => sameRepo(entry, row))),
+		[rows, selected],
+	);
+
 	const loading = !failed && (own === null || searching);
 	const pastedUrl = pasted.trim();
 	const pastedValid = URL_PATTERN.test(pastedUrl);
@@ -93,6 +98,8 @@ export function GitHubRepoList({
 		const next = selected.filter((entry) => !sameRepo(entry, repo));
 		onChange(checked ? [...next, { url: repo.url, fullName: repo.fullName }] : next);
 	};
+
+	const uncheck = (entry: SelectedRepo) => onChange(selected.filter((item) => item !== entry));
 
 	const addPasted = () => {
 		if (!pastedValid) return;
@@ -110,9 +117,27 @@ export function GitHubRepoList({
 				value={query}
 				disabled={disabled}
 				onChange={(event) => setQuery(event.target.value)}
+				onKeyDown={(event) => {
+					if (event.key === "Enter") event.preventDefault();
+				}}
 				className="bg-[var(--color-bg-import-card)] text-[13px]"
 			/>
 			<div role="group" aria-label={t("createProject.repoList.label")} className="max-h-56 overflow-y-auto rounded-md bg-[var(--color-bg-import-card)] py-1">
+				{extraRows.map((entry) => {
+					const label = entry.fullName ?? entry.url;
+					const avatarOwner = entry.fullName ? entry.fullName.split("/")[0] : null;
+					return (
+						<label key={`selected:${entry.url}`} className="flex min-h-8 cursor-pointer items-center gap-2 px-3 text-[13px] hover:bg-foreground/5">
+							<Checkbox aria-label={label} checked disabled={disabled} onCheckedChange={() => uncheck(entry)} />
+							{avatarOwner ? (
+								<img alt="" className="size-icon-base shrink-0 rounded-full" decoding="async" draggable={false} src={`https://github.com/${avatarOwner}.png?size=40`} referrerPolicy="no-referrer" />
+							) : (
+								<Link2 className="size-icon-base shrink-0 text-muted-foreground" aria-hidden="true" />
+							)}
+							<span className="min-w-0 flex-1 truncate">{label}</span>
+						</label>
+					);
+				})}
 				{rows.map((repo) => {
 					const alreadyProject = clonedRepos.has(repositoryKey(repo.fullName) ?? "");
 					const checked = !alreadyProject && selected.some((entry) => sameRepo(entry, repo));
@@ -127,7 +152,7 @@ export function GitHubRepoList({
 					);
 				})}
 				{loading ? (
-					<p className="flex items-center justify-center gap-2 px-3 py-3 text-xs text-muted-foreground">
+					<p role="status" className="flex items-center justify-center gap-2 px-3 py-3 text-xs text-muted-foreground">
 						<LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
 						{t("createProject.repoList.loading")}
 					</p>

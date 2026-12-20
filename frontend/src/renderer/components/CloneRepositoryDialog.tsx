@@ -446,9 +446,13 @@ export default function CloneRepositoryDialog({
 
 							<div className="space-y-2">
 								<div className="relative">
-									<Label htmlFor={listMode || listPending ? undefined : "cloneRepositoryUrl"} className="text-[13px] font-semibold text-[var(--color-text-import-title)]">
-										{listMode ? t("createProject.repoList.label") : showRepoPicker ? t("firstRun.pickRepo") : t("createProject.cloneRepositoryUrl")}
-									</Label>
+									{listMode ? (
+										<span className="block text-[13px] font-semibold text-[var(--color-text-import-title)]">{t("createProject.repoList.label")}</span>
+									) : (
+										<Label htmlFor={listPending ? undefined : "cloneRepositoryUrl"} className="text-[13px] font-semibold text-[var(--color-text-import-title)]">
+											{showRepoPicker ? t("firstRun.pickRepo") : t("createProject.cloneRepositoryUrl")}
+										</Label>
+									)}
 									<AnimatePresence initial={false}>
 										{inlineRepositoryError ? (
 											<motion.p

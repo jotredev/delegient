@@ -83,7 +83,7 @@ describe("GitHubRepoList", () => {
 		await screen.findByText("Acme/App");
 		fireEvent.click(screen.getByRole("checkbox", { name: "Acme/App" }));
 		fireEvent.change(screen.getByPlaceholderText("Search your repositories"), { target: { value: "tool" } });
-		await waitFor(() => expect(screen.queryByText("Acme/App")).not.toBeInTheDocument());
+		await waitFor(() => expect(screen.queryByRole("checkbox", { name: "other/lib" })).not.toBeInTheDocument());
 		fireEvent.click(screen.getByRole("checkbox", { name: "me/tool" }));
 		expect(onChange).toHaveBeenLastCalledWith([
 			{ url: "https://github.com/Acme/App", fullName: "Acme/App" },
@@ -112,5 +112,34 @@ describe("GitHubRepoList", () => {
 		fireEvent.change(input, { target: { value: "https://gitlab.com/a/b.git" } });
 		fireEvent.keyDown(input, { key: "Enter" });
 		expect(onChange).not.toHaveBeenCalled();
+	});
+
+	it("shows a pasted URL as a checked row that can be unchecked", async () => {
+		const onChange = vi.fn();
+		render(<Harness onChange={onChange} />);
+		await screen.findByText("Acme/App");
+		const input = screen.getByPlaceholderText("Or paste a repository URL");
+		fireEvent.change(input, { target: { value: "https://gitlab.com/a/b.git" } });
+		fireEvent.keyDown(input, { key: "Enter" });
+		const box = screen.getByRole("checkbox", { name: "https://gitlab.com/a/b.git" });
+		expect(box).toBeChecked();
+		fireEvent.click(box);
+		expect(onChange).toHaveBeenLastCalledWith([]);
+		expect(screen.queryByRole("checkbox", { name: "https://gitlab.com/a/b.git" })).not.toBeInTheDocument();
+	});
+
+	it("keeps a checked repository visible after the search no longer lists it", async () => {
+		render(<Harness onChange={vi.fn()} />);
+		await screen.findByText("Acme/App");
+		fireEvent.click(screen.getByRole("checkbox", { name: "Acme/App" }));
+		fireEvent.change(screen.getByPlaceholderText("Search your repositories"), { target: { value: "tool" } });
+		await waitFor(() => expect(screen.getAllByRole("checkbox")).toHaveLength(2));
+		expect(screen.getByRole("checkbox", { name: "Acme/App" })).toBeChecked();
+	});
+
+	it("does not submit the form when Enter is pressed in the search field", async () => {
+		render(<Harness onChange={vi.fn()} />);
+		await screen.findByText("Acme/App");
+		expect(fireEvent.keyDown(screen.getByPlaceholderText("Search your repositories"), { key: "Enter" })).toBe(false);
 	});
 });
