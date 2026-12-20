@@ -6993,5 +6993,14 @@
 	"workflow.end.seeFinalPrDone": "Tout est passé par la <go>PR finale #{{number}}</go>.",
 	"workflow.end.whatHappens": "Ce qui se passe à l'intégration",
 	"workflow.end.refs": "La PR finale fait référence à {{list}}",
-	"workflow.end.dot": "Ce point devient violet et l'issue est terminée"
+	"workflow.end.dot": "Ce point devient violet et l'issue est terminée",
+	"createProject.repoList.search": "Rechercher dans vos dépôts",
+	"createProject.repoList.label": "Dépôts",
+	"createProject.repoList.loading": "Chargement des dépôts",
+	"createProject.repoList.empty": "Aucun dépôt trouvé",
+	"createProject.repoList.error": "Impossible de charger vos dépôts.",
+	"createProject.repoList.retry": "Réessayer",
+	"createProject.repoList.alreadyProject": "Déjà un projet",
+	"createProject.repoList.pastePlaceholder": "Ou collez l'URL d'un dépôt",
+	"createProject.repoList.add": "Ajouter"
 }

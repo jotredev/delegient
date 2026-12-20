@@ -6993,5 +6993,14 @@
 	"workflow.end.seeFinalPrDone": "Todo pasó por el <go>PR final #{{number}}</go>.",
 	"workflow.end.whatHappens": "Qué pasa al integrarlo",
 	"workflow.end.refs": "El PR final hace referencia a {{list}}",
-	"workflow.end.dot": "Este punto se pone morado y el issue queda terminado"
+	"workflow.end.dot": "Este punto se pone morado y el issue queda terminado",
+	"createProject.repoList.search": "Busca en tus repositorios",
+	"createProject.repoList.label": "Repositorios",
+	"createProject.repoList.loading": "Cargando repositorios",
+	"createProject.repoList.empty": "No se encontraron repositorios",
+	"createProject.repoList.error": "No se pudieron cargar tus repositorios.",
+	"createProject.repoList.retry": "Reintentar",
+	"createProject.repoList.alreadyProject": "Ya es un proyecto",
+	"createProject.repoList.pastePlaceholder": "O pega la URL de un repositorio",
+	"createProject.repoList.add": "Añadir"
 }

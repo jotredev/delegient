@@ -6771,5 +6771,14 @@
 	"workflow.end.seeFinalPrDone": "所有内容都经由<go>最终 PR #{{number}}</go>合并。",
 	"workflow.end.whatHappens": "合并后会发生什么",
 	"workflow.end.refs": "最终 PR 引用了 {{list}}",
-	"workflow.end.dot": "这个点会变成紫色，issue 即告完成"
+	"workflow.end.dot": "这个点会变成紫色，issue 即告完成",
+	"createProject.repoList.search": "搜索你的仓库",
+	"createProject.repoList.label": "仓库",
+	"createProject.repoList.loading": "正在加载仓库",
+	"createProject.repoList.empty": "未找到仓库",
+	"createProject.repoList.error": "无法加载你的仓库。",
+	"createProject.repoList.retry": "重试",
+	"createProject.repoList.alreadyProject": "已是项目",
+	"createProject.repoList.pastePlaceholder": "或粘贴仓库 URL",
+	"createProject.repoList.add": "添加"
 }

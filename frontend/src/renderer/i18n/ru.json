@@ -7186,5 +7186,14 @@
 	"workflow.end.seeFinalPrDone": "Всё прошло через <go>финальный PR #{{number}}</go>.",
 	"workflow.end.whatHappens": "Что происходит при слиянии",
 	"workflow.end.refs": "Финальный PR ссылается на {{list}}",
-	"workflow.end.dot": "Эта точка становится фиолетовой, и задача завершена"
+	"workflow.end.dot": "Эта точка становится фиолетовой, и задача завершена",
+	"createProject.repoList.search": "Поиск по вашим репозиториям",
+	"createProject.repoList.label": "Репозитории",
+	"createProject.repoList.loading": "Загрузка репозиториев",
+	"createProject.repoList.empty": "Репозитории не найдены",
+	"createProject.repoList.error": "Не удалось загрузить ваши репозитории.",
+	"createProject.repoList.retry": "Повторить",
+	"createProject.repoList.alreadyProject": "Уже проект",
+	"createProject.repoList.pastePlaceholder": "Или вставьте URL репозитория",
+	"createProject.repoList.add": "Добавить"
 }

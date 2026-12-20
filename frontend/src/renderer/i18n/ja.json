@@ -6789,5 +6789,14 @@
 	"workflow.end.seeFinalPrDone": "すべて<go>最終 PR #{{number}}</go>を経由しました。",
 	"workflow.end.whatHappens": "統合されるとどうなるか",
 	"workflow.end.refs": "最終 PR は {{list}} を参照しています",
-	"workflow.end.dot": "この点が紫色になり、issue は完了します"
+	"workflow.end.dot": "この点が紫色になり、issue は完了します",
+	"createProject.repoList.search": "リポジトリを検索",
+	"createProject.repoList.label": "リポジトリ",
+	"createProject.repoList.loading": "リポジトリを読み込み中",
+	"createProject.repoList.empty": "リポジトリが見つかりません",
+	"createProject.repoList.error": "リポジトリを読み込めませんでした。",
+	"createProject.repoList.retry": "再試行",
+	"createProject.repoList.alreadyProject": "すでにプロジェクトです",
+	"createProject.repoList.pastePlaceholder": "またはリポジトリの URL を貼り付け",
+	"createProject.repoList.add": "追加"
 }

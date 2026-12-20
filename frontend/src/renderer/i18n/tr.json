@@ -6769,5 +6769,14 @@
 	"workflow.end.seeFinalPrDone": "Her şey <go>son PR #{{number}}</go> üzerinden geçti.",
 	"workflow.end.whatHappens": "Entegre edilince ne olur",
 	"workflow.end.refs": "Son PR şunlara atıfta bulunur: {{list}}",
-	"workflow.end.dot": "Bu nokta mora döner ve issue tamamlanır"
+	"workflow.end.dot": "Bu nokta mora döner ve issue tamamlanır",
+	"createProject.repoList.search": "Depolarınızda arayın",
+	"createProject.repoList.label": "Depolar",
+	"createProject.repoList.loading": "Depolar yükleniyor",
+	"createProject.repoList.empty": "Depo bulunamadı",
+	"createProject.repoList.error": "Depolarınız yüklenemedi.",
+	"createProject.repoList.retry": "Yeniden dene",
+	"createProject.repoList.alreadyProject": "Zaten bir proje",
+	"createProject.repoList.pastePlaceholder": "Veya bir depo URL'si yapıştırın",
+	"createProject.repoList.add": "Ekle"
 }
