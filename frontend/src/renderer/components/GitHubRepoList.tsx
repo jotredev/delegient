@@ -1,4 +1,4 @@
-import { Link2, Lock, LoaderCircle } from "@/components/app-icons";
+import { Link2, Lock, LoaderCircle, Search } from "@/components/app-icons";
 import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { aoBridge } from "../lib/bridge";
@@ -111,23 +111,26 @@ export function GitHubRepoList({
 
 	return (
 		<div className="flex flex-col gap-2">
-			<Input
-				aria-label={t("createProject.repoList.search")}
-				placeholder={t("createProject.repoList.search")}
-				value={query}
-				disabled={disabled}
-				onChange={(event) => setQuery(event.target.value)}
-				onKeyDown={(event) => {
-					if (event.key === "Enter") event.preventDefault();
-				}}
-				className="bg-[var(--color-bg-import-card)] text-[13px]"
-			/>
-			<div role="group" aria-label={t("createProject.repoList.label")} className="max-h-56 overflow-y-auto rounded-md bg-[var(--color-bg-import-card)] py-1">
+			<label className="search-field focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring">
+				<Search aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+				<input
+					aria-label={t("createProject.repoList.search")}
+					placeholder={t("createProject.repoList.search")}
+					value={query}
+					disabled={disabled}
+					onChange={(event) => setQuery(event.target.value)}
+					onKeyDown={(event) => {
+						if (event.key === "Enter") event.preventDefault();
+					}}
+					className="min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50"
+				/>
+			</label>
+			<div role="group" aria-label={t("createProject.repoList.label")} className="list-surface max-h-56 overflow-y-auto bg-(--piece)">
 				{extraRows.map((entry) => {
 					const label = entry.fullName ?? entry.url;
 					const avatarOwner = entry.fullName ? entry.fullName.split("/")[0] : null;
 					return (
-						<label key={`selected:${entry.url}`} className="flex min-h-8 cursor-pointer items-center gap-2 px-3 text-[13px] hover:bg-foreground/5">
+						<label key={`selected:${entry.url}`} className="list-row min-h-9 cursor-pointer bg-(--list-row-active) text-[13px] transition-colors">
 							<Checkbox aria-label={label} checked disabled={disabled} onCheckedChange={() => uncheck(entry)} />
 							{avatarOwner ? (
 								<img alt="" className="size-icon-base shrink-0 rounded-full" decoding="async" draggable={false} src={`https://github.com/${avatarOwner}.png?size=40`} referrerPolicy="no-referrer" />
@@ -142,7 +145,7 @@ export function GitHubRepoList({
 					const alreadyProject = clonedRepos.has(repositoryKey(repo.fullName) ?? "");
 					const checked = !alreadyProject && selected.some((entry) => sameRepo(entry, repo));
 					return (
-						<label key={repo.fullName} className={`flex min-h-8 items-center gap-2 px-3 text-[13px] ${alreadyProject ? "opacity-60" : "cursor-pointer hover:bg-foreground/5"}`}>
+						<label key={repo.fullName} className={`list-row min-h-9 text-[13px] transition-colors ${alreadyProject ? "opacity-60" : "cursor-pointer hover:bg-(--list-row-hover)"} ${checked ? "bg-(--list-row-active)" : ""}`}>
 							<Checkbox aria-label={repo.fullName} checked={checked} disabled={disabled || alreadyProject} onCheckedChange={(value) => toggle(repo, value === true)} />
 							<img alt="" className="size-icon-base shrink-0 rounded-full" decoding="async" draggable={false} src={repo.avatarUrl} referrerPolicy="no-referrer" />
 							<span className="min-w-0 flex-1 truncate">{repo.fullName}</span>
@@ -181,7 +184,7 @@ export function GitHubRepoList({
 						event.preventDefault();
 						addPasted();
 					}}
-					className="bg-[var(--color-bg-import-card)] font-mono text-[13px]"
+					className="font-mono text-[13px]"
 				/>
 				<Button type="button" variant="secondary" disabled={disabled || !pastedValid} onClick={addPasted}>
 					{t("createProject.repoList.add")}
