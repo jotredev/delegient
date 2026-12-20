@@ -46,7 +46,7 @@ export function useClonedRepositories(enabled: boolean): ReadonlySet<string> {
 		const keys = new Set<string>();
 		for (const query of details) {
 			const project = query.data;
-			if (!project || project.kind !== "single_repo") continue;
+			if (!project || project.kind !== "single_repo" || !("repo" in project)) continue;
 			const key = repositoryKey(project.canonicalRepo || project.repo || "");
 			if (key) keys.add(key);
 		}
