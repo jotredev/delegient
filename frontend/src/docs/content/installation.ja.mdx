@@ -48,7 +48,7 @@ brew install --cask agent-orchestrator
 ```
 
 <span id="where-ao-is" />
-<span id="where-the-ao-command-is" />
+<span id="where-the-delegient-command-is" />
 ## `delegient` コマンドの場所
 
 デスクトップアプリには `delegient` CLI が同梱されています。通常のデスクトップでの利用には必要ありませんが、スクリプトやコーディングエージェントが Delegient を操作するときに使います。
@@ -83,7 +83,7 @@ cask を使わずに、macOS または `.deb`・`.rpm` でインストールし�
 Delegient は、コンピューターにすでにインストールされ、サインイン済みのコーディングエージェントを使います。**Settings → Agents** には、対応エージェントごとの準備状況が表示され、対応しているエージェントでは **Install** と **Login** を使えます。Unreal Agent は例外で、Chat 専用の組み込みエージェントです。対応プラットフォームと権限には独自の制限があります。[エージェント一覧](/plugins/agents)を参照してください。
 
 <span id="set-up-ao" />
-<span id="set-up-orchestrator" />
+<span id="set-up-delegient" />
 ## Delegient をセットアップする
 
 <Steps>
@@ -162,7 +162,7 @@ Chat に対応しているかどうかは、ハーネスとそのインストー
 </details>
 
 <span id="where-ao-stores-data" />
-<span id="where-orchestrator-stores-data" />
+<span id="where-delegient-stores-data" />
 ## Delegient のデータの保存場所
 
 Delegient のアプリケーションの状態は、既定ですべて `~/.delegient` に保存されます。デーモンのデータベース、実行ファイル（run file）、管理対象のワークツリー、Electron のブラウザデータ、モバイルのペアリング設定も含まれます。高度な構成では、`DELEGIENT_DATA_DIR` と `DELEGIENT_RUN_FILE` でデーモンのパスを変更できます。
