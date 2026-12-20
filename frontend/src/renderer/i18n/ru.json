@@ -7195,5 +7195,19 @@
 	"createProject.repoList.retry": "Повторить",
 	"createProject.repoList.alreadyProject": "Уже проект",
 	"createProject.repoList.pastePlaceholder": "Или вставьте URL репозитория",
-	"createProject.repoList.add": "Добавить"
+	"createProject.repoList.add": "Добавить",
+	"createProject.cloneBatch_one": "Клонировать {{count}} репозиторий",
+	"createProject.cloneBatch_few": "Клонировать {{count}} репозитория",
+	"createProject.cloneBatch_many": "Клонировать {{count}} репозиториев",
+	"createProject.cloneBatch_other": "Клонировать {{count}} репозитория",
+	"createProject.cloneBatchProgress": "Клонирование {{index}} из {{total}}: {{name}}",
+	"createProject.cloneBatchSetupNotice": "Подключите GitHub, чтобы выбирать из своих репозиториев, или вставьте URL ниже.",
+	"createProject.cloneBatchSetupAction": "Настроить GitHub",
+	"createProject.cloneBatchSetupBack": "Назад к клонированию",
+	"createProject.cloneSummaryCreated": "Созданы",
+	"createProject.cloneSummaryNotCreated": "Не созданы",
+	"createProject.cloneSummarySameFolder": "Другой выбранный репозиторий использует то же имя папки",
+	"createProject.cloneSummaryCancelled": "Отменено до начала",
+	"createProject.cloneSummaryFolder": "Папка: {{path}}",
+	"createProject.cloneSummaryClose": "Закрыть"
 }

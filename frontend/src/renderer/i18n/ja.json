@@ -6798,5 +6798,17 @@
 	"createProject.repoList.retry": "再試行",
 	"createProject.repoList.alreadyProject": "すでにプロジェクトです",
 	"createProject.repoList.pastePlaceholder": "またはリポジトリの URL を貼り付け",
-	"createProject.repoList.add": "追加"
+	"createProject.repoList.add": "追加",
+	"createProject.cloneBatch_one": "{{count}} 件のリポジトリをクローン",
+	"createProject.cloneBatch_other": "{{count}} 件のリポジトリをクローン",
+	"createProject.cloneBatchProgress": "{{total}} 件中 {{index}} 件目をクローン中: {{name}}",
+	"createProject.cloneBatchSetupNotice": "GitHub を接続して自分のリポジトリから選ぶか、下に URL を貼り付けてください。",
+	"createProject.cloneBatchSetupAction": "GitHub を設定",
+	"createProject.cloneBatchSetupBack": "クローンに戻る",
+	"createProject.cloneSummaryCreated": "作成済み",
+	"createProject.cloneSummaryNotCreated": "未作成",
+	"createProject.cloneSummarySameFolder": "選択した別のリポジトリが同じフォルダー名を使っています",
+	"createProject.cloneSummaryCancelled": "開始前にキャンセルされました",
+	"createProject.cloneSummaryFolder": "フォルダー: {{path}}",
+	"createProject.cloneSummaryClose": "閉じる"
 }

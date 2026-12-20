@@ -6778,5 +6778,17 @@
 	"createProject.repoList.retry": "Yeniden dene",
 	"createProject.repoList.alreadyProject": "Zaten bir proje",
 	"createProject.repoList.pastePlaceholder": "Veya bir depo URL'si yapıştırın",
-	"createProject.repoList.add": "Ekle"
+	"createProject.repoList.add": "Ekle",
+	"createProject.cloneBatch_one": "{{count}} depoyu klonla",
+	"createProject.cloneBatch_other": "{{count}} depoyu klonla",
+	"createProject.cloneBatchProgress": "{{total}} depodan {{index}}. klonlanıyor: {{name}}",
+	"createProject.cloneBatchSetupNotice": "Depolarınız arasından seçmek için GitHub'ı bağlayın veya aşağıya bir URL yapıştırın.",
+	"createProject.cloneBatchSetupAction": "GitHub'ı kur",
+	"createProject.cloneBatchSetupBack": "Klonlamaya dön",
+	"createProject.cloneSummaryCreated": "Oluşturuldu",
+	"createProject.cloneSummaryNotCreated": "Oluşturulmadı",
+	"createProject.cloneSummarySameFolder": "Seçili başka bir depo aynı klasör adını kullanıyor",
+	"createProject.cloneSummaryCancelled": "Başlamadan iptal edildi",
+	"createProject.cloneSummaryFolder": "Klasör: {{path}}",
+	"createProject.cloneSummaryClose": "Kapat"
 }

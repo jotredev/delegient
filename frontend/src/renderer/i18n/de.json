@@ -6798,5 +6798,17 @@
 	"createProject.repoList.retry": "Erneut versuchen",
 	"createProject.repoList.alreadyProject": "Bereits ein Projekt",
 	"createProject.repoList.pastePlaceholder": "Oder eine Repository-URL einfügen",
-	"createProject.repoList.add": "Hinzufügen"
+	"createProject.repoList.add": "Hinzufügen",
+	"createProject.cloneBatch_one": "{{count}} Repository klonen",
+	"createProject.cloneBatch_other": "{{count}} Repositories klonen",
+	"createProject.cloneBatchProgress": "Klone {{index}} von {{total}}: {{name}}",
+	"createProject.cloneBatchSetupNotice": "Verbinde GitHub, um aus deinen Repositories zu wählen, oder füge unten eine URL ein.",
+	"createProject.cloneBatchSetupAction": "GitHub einrichten",
+	"createProject.cloneBatchSetupBack": "Zurück zum Klonen",
+	"createProject.cloneSummaryCreated": "Erstellt",
+	"createProject.cloneSummaryNotCreated": "Nicht erstellt",
+	"createProject.cloneSummarySameFolder": "Ein anderes ausgewähltes Repository verwendet denselben Ordnernamen",
+	"createProject.cloneSummaryCancelled": "Abgebrochen, bevor es begann",
+	"createProject.cloneSummaryFolder": "Ordner: {{path}}",
+	"createProject.cloneSummaryClose": "Schließen"
 }

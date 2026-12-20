@@ -10,7 +10,9 @@ import type { MessageKey } from "../i18n/messages";
 import { apiErrorMessage } from "../lib/api-client";
 import { aoBridge } from "../lib/bridge";
 import { isMacPlatform, isWindowsPlatform } from "../lib/platform";
-import { AnimatedStepBody, FirstRunGitHubStep, type GitHubState, FirstRunImport, FirstRunSources, FirstRunWelcome, NO_GITHUB_STATE, WithGitHubState, WithImportOffer } from "./FirstRunSteps";
+import type { CloneBatchOutcome } from "../lib/clone-batch";
+import { AnimatedStepBody, FirstRunGitHubStep, type GitHubState, FirstRunImport, FirstRunSources, FirstRunWelcome, GitHubSetupPanel, NO_GITHUB_STATE, WithGitHubState, WithImportOffer } from "./FirstRunSteps";
+import { GitHubRepoList, type SelectedRepo } from "./GitHubRepoList";
 import { GitHubRepoPicker } from "./GitHubRepoPicker";
 import { Button } from "./ui/button";
 import { CloseButton } from "./ui/close-button";
@@ -33,6 +35,8 @@ type DestinationCheck =
 	| { kind: "ready"; key: string; destination: CloneDestination }
 	| { kind: "error"; key: string; message: string };
 
+const NO_CLONED_REPOS: ReadonlySet<string> = new Set();
+
 export const LAST_CLONE_DESTINATION_KEY = "ao.clone.lastDestinationParent";
 
 export default function CloneRepositoryDialog({
@@ -41,6 +45,12 @@ export default function CloneRepositoryDialog({
 	onStartStandaloneAgent,
 	onChatsImported,
 	cloning = false,
+	clonedRepos = NO_CLONED_REPOS,
+	onContinueBatch,
+	batch = null,
+	batchOutcomes = null,
+	onCancelBatch,
+	onCloseSummary,
 	disabled,
 	error,
 	onBack,
@@ -66,6 +76,16 @@ export default function CloneRepositoryDialog({
 	/** Set when first run may offer the import step; runs once the import finished. */
 	onChatsImported?: () => void;
 	cloning?: boolean;
+	/** Lowercase owner/name of repositories that are already projects. */
+	clonedRepos?: ReadonlySet<string>;
+	/** Set (outside first run and remote) to pick repositories from a list and clone several. */
+	onContinueBatch?: (repos: SelectedRepo[], destinationParent: string) => void;
+	/** Progress while a batch runs. */
+	batch?: { index: number; total: number; repo: SelectedRepo } | null;
+	/** Results once a batch finished with anything not created. */
+	batchOutcomes?: CloneBatchOutcome[] | null;
+	onCancelBatch?: () => void;
+	onCloseSummary?: () => void;
 	disabled: boolean;
 	error: string | null;
 	onBack: () => void;
@@ -104,6 +124,9 @@ export default function CloneRepositoryDialog({
 	// Back from the project step returns to the import step only if it was shown.
 	const [importOffered, setImportOffered] = useState(false);
 	const [destinationPickerError, setDestinationPickerError] = useState<string | null>(null);
+	const batchMode = !firstRun && !remote && Boolean(onContinueBatch);
+	const [selected, setSelected] = useState<SelectedRepo[]>([]);
+	const [setupOpen, setSetupOpen] = useState(false);
 	const repositoryName = repositoryNameFromGitUrl(value.remoteUrl);
 	const repositoryAvatar = repositoryAvatarFromGitUrl(value.remoteUrl);
 	const hasRemoteUrl = value.remoteUrl.trim().length > 0;
@@ -246,10 +269,35 @@ export default function CloneRepositoryDialog({
 		}
 	};
 
-	const submit = (event: FormEvent<HTMLFormElement>) => {
+	// One selected repository flows through the single-clone checks as its URL;
+	// none or several leave the URL empty.
+	const changeSelection = (next: SelectedRepo[]) => {
+		setSelected(next);
+		const remoteUrl = next.length === 1 ? next[0]!.url : "";
+		if (remoteUrl !== value.remoteUrl) onChange({ ...value, remoteUrl });
+	};
+
+	const submit = (event: FormEvent<HTMLFormElement>, listSelection: readonly SelectedRepo[] | null) => {
 		event.preventDefault();
 		setSubmitted(true);
-		if (!canContinue) {
+		const several = listSelection !== null && listSelection.length > 1;
+		if (several) {
+			if (!hasDestination || disabled || choosingDestination) {
+				if (!hasDestination) {
+					triggerShake();
+					onError?.(t("createProject.cloneDestinationRequired"));
+				}
+				return;
+			}
+			try {
+				window.localStorage.setItem(LAST_CLONE_DESTINATION_KEY, value.destinationParent.trim());
+			} catch {
+				// Remembering the folder is optional.
+			}
+			onContinueBatch?.([...listSelection], value.destinationParent.trim());
+			return;
+		}
+		if (!canContinue || (listSelection !== null && listSelection.length !== 1)) {
 			if (!hasDestination) {
 				const message = t("createProject.cloneDestinationRequired");
 				triggerShake();
@@ -280,6 +328,12 @@ export default function CloneRepositoryDialog({
 					{(() => {
 						const render = (gh: GitHubState) => {
 						const showRepoPicker = firstRun && gh.hasGitHub;
+						const listMode = batchMode && gh.hasGitHub;
+						const listPending = batchMode && !gh.known;
+						const several = listMode && selected.length > 1;
+						const continueEnabled = several
+							? hasDestination && !disabled && !choosingDestination
+							: canContinue && (!listMode || selected.length === 1);
 						// Setup is offered only once the user reaches something git-related.
 						const gate = (run: () => void) => {
 							if (gh.needsSetup) setFirstRunStep("github");
@@ -338,7 +392,24 @@ export default function CloneRepositoryDialog({
 							onStartStandaloneAgent={onStartStandaloneAgent}
 						/>
 					) : null}
-					{!firstRun || firstRunStep === "clone" ? <>
+					{batchMode && batch ? (
+						<BatchProgress batch={batch} activity={activity} elapsed={elapsed} progress={progress} onCancel={onCancelBatch} />
+					) : batchMode && batchOutcomes ? (
+						<BatchSummary outcomes={batchOutcomes} onClose={onCloseSummary} />
+					) : batchMode && setupOpen ? (
+						<div>
+							<div className="flex items-center gap-3 px-4 pt-3">
+								<Button type="button" variant="secondary" size="icon" aria-label={t("createProject.cloneBatchSetupBack")} onClick={() => setSetupOpen(false)}>
+									<ChevronLeft className="size-4" aria-hidden="true" />
+								</Button>
+								<Dialog.Title className="min-w-0 flex-1 text-[18px] text-balance font-semibold text-[var(--color-text-import-title)]">{t("createProject.connectGitHub")}</Dialog.Title>
+								<Dialog.Description className="sr-only">{t("createProject.cloneBatchSetupNotice")}</Dialog.Description>
+							</div>
+							<div className="px-4 pb-4 pt-4">
+								<GitHubSetupPanel onReady={() => setSetupOpen(false)} />
+							</div>
+						</div>
+					) : !firstRun || firstRunStep === "clone" ? <>
 					<div className="relative flex shrink-0 items-center gap-3 px-4 pt-3">
 						<Button
 							type="button"
@@ -365,7 +436,7 @@ export default function CloneRepositoryDialog({
 						/>
 					</div>
 
-					<form className="min-h-0 overflow-y-auto" onSubmit={submit}>
+					<form className="min-h-0 overflow-y-auto" onSubmit={(event) => submit(event, listMode ? selected : null)}>
 						<div className="space-y-4 px-4 pb-1 pt-4">
 							{parentError || destinationPickerError ? (
 								<div className="rounded-lg border border-destructive/40 bg-destructive/10 px-4 py-3 text-pretty text-[12px] leading-5 text-destructive" role="alert">
@@ -375,8 +446,8 @@ export default function CloneRepositoryDialog({
 
 							<div className="space-y-2">
 								<div className="relative">
-									<Label htmlFor="cloneRepositoryUrl" className="text-[13px] font-semibold text-[var(--color-text-import-title)]">
-										{showRepoPicker ? t("firstRun.pickRepo") : t("createProject.cloneRepositoryUrl")}
+									<Label htmlFor={listMode || listPending ? undefined : "cloneRepositoryUrl"} className="text-[13px] font-semibold text-[var(--color-text-import-title)]">
+										{listMode ? t("createProject.repoList.label") : showRepoPicker ? t("firstRun.pickRepo") : t("createProject.cloneRepositoryUrl")}
 									</Label>
 									<AnimatePresence initial={false}>
 										{inlineRepositoryError ? (
@@ -395,7 +466,20 @@ export default function CloneRepositoryDialog({
 										) : null}
 									</AnimatePresence>
 								</div>
-								{showRepoPicker ? (
+								{batchMode && gh.needsSetup ? (
+									<div className="flex items-center justify-between gap-3 rounded-md bg-[var(--color-bg-import-card)] px-3 py-2 text-[12px] leading-5 text-muted-foreground">
+										<p className="min-w-0 text-pretty">{t("createProject.cloneBatchSetupNotice")}</p>
+										<Button type="button" variant="secondary" size="xs" disabled={disabled} onClick={() => setSetupOpen(true)}>{t("createProject.cloneBatchSetupAction")}</Button>
+									</div>
+								) : null}
+								{listMode ? (
+									<GitHubRepoList clonedRepos={clonedRepos} disabled={disabled} selected={selected} onChange={changeSelection} />
+								) : listPending ? (
+									<p className="flex items-center justify-center gap-2 py-3 text-xs text-muted-foreground" role="status">
+										<LoaderCircle className="size-3.5 animate-spin" aria-hidden="true" />
+										{t("createProject.repoList.loading")}
+									</p>
+								) : showRepoPicker ? (
 									<GitHubRepoPicker disabled={disabled} value={value.remoteUrl} onChange={(remoteUrl) => onChange({ ...value, remoteUrl })} />
 								) : <div className="relative">
 									<Input
@@ -489,8 +573,8 @@ export default function CloneRepositoryDialog({
 						<div className="flex shrink-0 justify-end gap-2 px-4 pb-4 pt-3">
 							<div className="flex items-center justify-end gap-3">
 								{activity === "cloning" ? <Button type="button" variant="secondary" onClick={onCancel}>{t("createProject.cloneCancel")}</Button> : null}
-								<Button type="submit" variant="primary" disabled={!canContinue}>
-									{cloning && !activity ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{t("createProject.cloning")}</> : t(activity ? "createProject.cloneWorking" : error ? "createProject.retry" : "createProject.cloneContinue")}
+								<Button type="submit" variant="primary" disabled={!continueEnabled}>
+									{several ? t("createProject.cloneBatch", { count: selected.length }) : cloning && !activity ? <><LoaderCircle className="size-4 animate-spin" aria-hidden="true" />{t("createProject.cloning")}</> : t(activity ? "createProject.cloneWorking" : error ? "createProject.retry" : "createProject.cloneContinue")}
 								</Button>
 							</div>
 						</div>
@@ -499,11 +583,95 @@ export default function CloneRepositoryDialog({
 						</>);
 						return firstRun ? <AnimatedStepBody>{stepContent}</AnimatedStepBody> : stepContent;
 						};
-						return firstRun ? <WithGitHubState>{render}</WithGitHubState> : render(NO_GITHUB_STATE);
+						return firstRun || batchMode ? <WithGitHubState>{render}</WithGitHubState> : render(NO_GITHUB_STATE);
 					})()}
 				</Dialog.Content>
 			</Dialog.Portal>
 		</Dialog.Root>
+	);
+}
+
+function BatchHeader() {
+	const { t } = useTranslation();
+	return (
+		<div className="px-4 pt-3">
+			<Dialog.Title className="text-[18px] text-balance font-semibold text-[var(--color-text-import-title)]">{t("createProject.cloneTitle")}</Dialog.Title>
+			<Dialog.Description className="sr-only">{t("createProject.cloneDescription")}</Dialog.Description>
+		</div>
+	);
+}
+
+function BatchProgress({
+	activity,
+	batch,
+	elapsed,
+	onCancel,
+	progress,
+}: {
+	activity: "cloning" | "validating" | null;
+	batch: { index: number; total: number; repo: SelectedRepo };
+	elapsed: number;
+	onCancel?: () => void;
+	progress: CloneProgress | null;
+}) {
+	const { t } = useTranslation();
+	const name = batch.repo.fullName ?? repositoryNameFromGitUrl(batch.repo.url) ?? batch.repo.url;
+	return (
+		<div>
+			<BatchHeader />
+			<p className="px-4 pt-4 text-[13px] font-semibold text-[var(--color-text-import-title)]" role="status">
+				{t("createProject.cloneBatchProgress", { index: batch.index, total: batch.total, name })}
+			</p>
+			{activity ? <CloneActivityRow activity={activity} elapsed={elapsed} progress={progress} /> : null}
+			<div className="flex justify-end px-4 pb-4 pt-3">
+				<Button type="button" variant="secondary" onClick={onCancel}>{t("createProject.cloneCancel")}</Button>
+			</div>
+		</div>
+	);
+}
+
+function BatchSummary({ onClose, outcomes }: { onClose?: () => void; outcomes: CloneBatchOutcome[] }) {
+	const { t } = useTranslation();
+	const label = (outcome: CloneBatchOutcome) => outcome.repo.fullName ?? repositoryNameFromGitUrl(outcome.repo.url) ?? outcome.repo.url;
+	const created = outcomes.filter((outcome) => outcome.status === "created");
+	const others = outcomes.filter((outcome) => outcome.status !== "created");
+	return (
+		<div>
+			<BatchHeader />
+			<div className="max-h-72 space-y-4 overflow-y-auto px-4 pt-4">
+				{created.length > 0 ? (
+					<section aria-label={t("createProject.cloneSummaryCreated")} className="space-y-1">
+						<h3 className="text-[13px] font-semibold text-[var(--color-text-import-title)]">{t("createProject.cloneSummaryCreated")}</h3>
+						<ul className="space-y-1 text-[13px]">
+							{created.map((outcome) => <li key={outcome.repo.url} className="truncate">{label(outcome)}</li>)}
+						</ul>
+					</section>
+				) : null}
+				{others.length > 0 ? (
+					<section aria-label={t("createProject.cloneSummaryNotCreated")} className="space-y-2">
+						<h3 className="text-[13px] font-semibold text-[var(--color-text-import-title)]">{t("createProject.cloneSummaryNotCreated")}</h3>
+						<ul className="space-y-2 text-[13px]">
+							{others.map((outcome) => (
+								<li key={outcome.repo.url} className="space-y-0.5">
+									<p className="truncate font-medium">{label(outcome)}</p>
+									<p className="text-pretty text-[12px] leading-5 text-muted-foreground">
+										{outcome.status === "needs_attention"
+											? outcome.message
+											: t(outcome.reason === "same_folder" ? "createProject.cloneSummarySameFolder" : "createProject.cloneSummaryCancelled")}
+									</p>
+									{outcome.status === "needs_attention" && outcome.path ? (
+										<p className="break-all font-mono text-[12px] leading-5 text-muted-foreground">{t("createProject.cloneSummaryFolder", { path: outcome.path })}</p>
+									) : null}
+								</li>
+							))}
+						</ul>
+					</section>
+				) : null}
+			</div>
+			<div className="flex justify-end px-4 pb-4 pt-3">
+				<Button type="button" variant="primary" onClick={onClose}>{t("createProject.cloneSummaryClose")}</Button>
+			</div>
+		</div>
 	);
 }
 
