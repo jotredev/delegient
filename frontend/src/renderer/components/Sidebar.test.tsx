@@ -226,6 +226,17 @@ vi.mock("../lib/bridge", async (importOriginal) => {
 	};
 });
 
+// The clone dialog lists GitHub repositories when the GitHub CLI is signed in;
+// these tests clone by URL, so GitHub reads as not set up.
+vi.mock("../hooks/useSystemRequirementsGate", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../hooks/useSystemRequirementsGate")>()),
+	useSystemRequirementsGate: () => ({
+		query: { isSuccess: true, isError: false },
+		requirements: [{ id: "gh", satisfied: false }],
+	}),
+	useGitHubAuthRequirement: () => ({ isSuccess: true, isError: false, data: { satisfied: false } }),
+}));
+
 vi.mock("../hooks/useSettings", () => ({
 	useSettings: () => ({ settings: { trackerIntakeEnabled: true }, isLoading: false, error: undefined }),
 }));
