@@ -158,7 +158,7 @@ func TestApplySymlinksBlocksEnvFilesAndFoldersHoldingThem(t *testing.T) {
 
 func TestEnvVariableNames(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	writeTestFile(t, path, "\ufeff# comment\n\nA=1\nexport B=\"two words\"\n\texport C=\"quoted # not a comment\"\nD='single value'\nE=\nF=abc123==\nG=\"closed \\\" here\" # note\nT='tab'\t# tab comment\n_H1=https://host:8080/p/a.b-c@d%2B,e\n")
+	writeTestFile(t, path, "\ufeff# comment\n\nA=1\nexport B=\"two words\"\n\texport C=\"quoted # not a comment\"\nD='single value'\nE=\nF=abc123==\nG=\"closed here: ok\" # note\nT='tab'\t# tab comment\n_H1=https://host:8080/p/a.b-c@d%2B,e\n")
 	names, err := envVariableNames(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -435,6 +435,11 @@ var undelimitableEnvFiles = map[string]string{
 	"parameter expansion with a nested quote":            "export TOKEN=\"${TOKEN:-\"\nYWJjZA==\n# end\"}\"\n",
 	"parameter expansion on one line":                    "A=\"${HOME}\"\n",
 	"variable in doubles":                                "A=\"$HOME/x\"\n",
+	"command substitution in doubles, one line":          "A=\"$(cmd)\"\n",
+	"escaped quote inside doubles":                       "A=\"x\\\"y\"\n",
+	"backslash inside doubles":                           "A=\"C:\\\\dir\"\n",
+	"escaped dollar inside doubles":                      "A=\"cost \\$5\"\n",
+	"second double quote before the end":                 "A=\"x\"y\"\n",
 	"hash glued to the closing quote and a continuation": "export TOKEN=\"prefix\"#\\\nYWJjZA==\n",
 	"hash glued to a single quote":                       "A='x'#c\n",
 	"letters after the closing quote then a comment":     "A=\"x\"y # c\n",
@@ -868,6 +873,15 @@ func TestEnvVariableNamesAcceptsAQuotedValueFollowedByASeparatedComment(t *testi
 	writeTestFile(t, path, "export TOKEN=\"prefix\" # a comment that ends with a backslash \\\nNEXT='x'\t#\tcomment\nLAST=\"y\"   # c\n")
 	names, err := envVariableNames(context.Background(), path)
 	if err != nil || strings.Join(names, ",") != "TOKEN,NEXT,LAST" {
+		t.Fatalf("names = %v, err = %v", names, err)
+	}
+}
+
+func TestEnvVariableNamesAcceptsTheWholeGrammar(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".envrc")
+	writeTestFile(t, path, "UNQUOTED=abc123==\nDOUBLE=\"two words, with: punctuation! and 'single' quotes\"\nSINGLE='raw $HOME `x` \\ \"d\"'\nEMPTY=\nSPACED=\"v\" # comment\nTABBED='v'\t# comment\nexport EXPORTED=\"ok\"\n")
+	names, err := envVariableNames(context.Background(), path)
+	if err != nil || strings.Join(names, ",") != "UNQUOTED,DOUBLE,SINGLE,EMPTY,SPACED,TABBED,EXPORTED" {
 		t.Fatalf("names = %v, err = %v", names, err)
 	}
 }

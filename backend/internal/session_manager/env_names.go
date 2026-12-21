@@ -272,7 +272,8 @@ var errUndelimitableValue = errors.New("a line cannot be read safely as NAME=val
 // (letters, digits and _ . / : @ % + , = -); anything else, including a space,
 // a parenthesis, "$", a quote, a backtick, a backslash, "<", ";", "&", "|", a
 // brace or "#", is refused. A quoted value must open and close its quote on
-// the same line, and a double-quoted one may not hold "$" or a backtick. Only
+// the same line, and a double-quoted one may not hold "$", a backtick or a
+// backslash. Only
 // a space or tab then "#" may follow the closing quote (a comment).
 func singleLineValue(value string) bool {
 	value = strings.TrimSpace(value)
@@ -286,8 +287,9 @@ func singleLineValue(value string) bool {
 		}
 		inner := value[1 : 1+end]
 		// In double quotes "$" starts expansions ($(..), ${..:-"..."}) that can
-		// hide quotes and newlines, so it and the backtick are refused.
-		if q == '"' && strings.ContainsAny(inner, "$`") {
+		// hide quotes and newlines, and a backslash escapes the closing quote,
+		// so none of them, nor the backtick, is accepted.
+		if q == '"' && strings.ContainsAny(inner, "$`\\") {
 			return false
 		}
 		// A "#" glued to the closing quote belongs to the value, so only a
@@ -307,20 +309,11 @@ func singleLineValue(value string) bool {
 	return true
 }
 
-// closingQuote returns the index in text of the quote that closes a value
-// opened with q (a backslash escapes the next character inside double quotes),
-// or -1 when the line never closes it.
+// closingQuote returns the index in text of the first quote q, which closes a
+// value opened with q, or -1 when the line never closes it. No escape is
+// honoured: a double-quoted value with a backslash is refused by the caller.
 func closingQuote(text string, q byte) int {
-	for i := 0; i < len(text); i++ {
-		if text[i] == '\\' && q == '"' {
-			i++
-			continue
-		}
-		if text[i] == q {
-			return i
-		}
-	}
-	return -1
+	return strings.IndexByte(text, q)
 }
 
 func validEnvName(name string) bool {
