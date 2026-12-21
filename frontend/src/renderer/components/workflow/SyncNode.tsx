@@ -1,7 +1,7 @@
 import type { NodeProps } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
-import { workerStateView, type StateView } from "../../lib/workflow-presentation";
+import { type StateView, workerPillView } from "../../lib/workflow-presentation";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
 import { BranchRow, CardTitle, handlesFor, LetterAvatar, WorkflowNodeShell } from "./WorkflowNodeShell";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
@@ -15,7 +15,7 @@ export function SyncNode({ id, data }: NodeProps<FlowNode>) {
 	let label: string;
 	let view: Pick<StateView, "tone" | "glyph">;
 	if (node) {
-		const real = workerStateView(node.state);
+		const real = workerPillView(node);
 		label = t(real.labelKey);
 		view = real;
 	} else if (plan.status === "syncing") {

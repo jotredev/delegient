@@ -42,9 +42,9 @@ describe("IssueWorkersTab", () => {
 		expect(row(41)).toHaveTextContent("Integrated");
 		expect(row(41)).toHaveTextContent("Worker · Claude Code");
 		expect(row(41)).toHaveTextContent("Reviewer · Codex: Approved");
-		expect(row(43)).toHaveTextContent("Reviewer · Codex: Asked for changes");
+		expect(row(43)).toHaveTextContent("Reviewer · Codex: Requested changes");
 		expect(row(42)).toHaveTextContent("Worker · Codex");
-		expect(row(42)).toHaveTextContent("Reviewer: Waits for the PR");
+		expect(row(42)).toHaveTextContent("Reviewer: No PR yet");
 	});
 
 	it("leaves out the reviewer of an e2e sub-issue, and says «queued» instead of a clock for one that has not started", () => {

@@ -6,7 +6,7 @@ import type { MessageKey } from "../../../i18n/messages";
 import { formatClockTime } from "../../../lib/format-clock";
 import { mapId } from "../../../lib/workflow-graph";
 import { lastRound, reviewerNextKey, roundVerdict, ruleChecksOf, type RoundVerdict, type RuleCheck } from "../../../lib/workflow-panel-model";
-import { reviewerStateView, toneClass, workerStateView, type StateView } from "../../../lib/workflow-presentation";
+import { type StateView, reviewerPillView, toneClass, workerPillView } from "../../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../../lib/workflow-agent";
 import { cn } from "../../../lib/utils";
 import { ChatMarkdown } from "../../chat/ChatMarkdown";
@@ -91,11 +91,11 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 			</PanelFrame>
 		);
 	}
-	const view = reviewerStateView(reviewer.state);
+	const view = reviewerPillView(reviewer);
 	const latest = lastRound(reviewer);
 	const spec = resolveAgentLine({ agent: reviewer.agent || reviewer.plannedAgent || "", model: latest?.reviewerModel ?? "", effort: "" }, defaults.reviewer);
 	const worker = resolveAgentLine({ agent: node.agent, model: "", effort: "" }, defaults.worker);
-	const workerView = workerStateView(node.state);
+	const workerView = workerPillView(node);
 	const rules = ruleChecksOf(reviewer);
 	const criteria = node.brief?.criteria ?? [];
 	const rounds = [...reviewer.rounds].sort((a, b) => a.round - b.round);

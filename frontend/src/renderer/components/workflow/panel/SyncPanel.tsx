@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { formatClockTime } from "../../../lib/format-clock";
-import { workerStateView, type StateView } from "../../../lib/workflow-presentation";
+import { type StateView, workerPillView } from "../../../lib/workflow-presentation";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import { PanelFrame, type PanelLayout } from "./PanelFrame";
 import { PanelSection } from "./PanelSection";
@@ -18,7 +18,7 @@ export function SyncPanel({ plan, layout = "beside", onClose }: { plan: Workflow
 	let label: string;
 	let view: Pick<StateView, "tone" | "glyph">;
 	if (node) {
-		const real = workerStateView(node.state);
+		const real = workerPillView(node);
 		label = t(real.labelKey);
 		view = real;
 	} else if (plan.status === "syncing") {
