@@ -212,7 +212,7 @@ func physicalPath(ctx context.Context, p string, budget *int) (string, error) {
 // is a strict allow-list that fails closed: a file gives names only when every
 // line that is not blank or a comment is a one-line assignment
 // ("NAME=value" or "export NAME=value") whose value is either unquoted, with no
-// quote, backtick, trailing backslash, "$'", "$\"", "$(" or "<<" in it, or
+// quote, backtick, parenthesis, trailing backslash or "<<" in it, or
 // wrapped in single or double quotes that open and close on that line. One line
 // outside that shape (a multi-line value, a continuation, a heredoc, a stray
 // token) gives errUndelimitableValue and no names at all, so a value can never
@@ -283,7 +283,8 @@ func singleLineValue(value string) bool {
 		rest := strings.TrimSpace(value[1+end+1:])
 		return rest == "" || strings.HasPrefix(rest, "#")
 	}
-	if strings.ContainsAny(value, "\"'`") || strings.Contains(value, "$(") || strings.Contains(value, "<<") {
+	// Parentheses open arrays and substitutions that continue on later lines.
+	if strings.ContainsAny(value, "\"'`()") || strings.Contains(value, "<<") {
 		return false
 	}
 	return !strings.HasSuffix(value, "\\")
