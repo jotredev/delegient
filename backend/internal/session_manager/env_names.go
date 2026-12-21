@@ -175,7 +175,8 @@ func physicalPath(ctx context.Context, p string, budget *int) (string, error) {
 				current = next
 				continue
 			}
-			if *budget--; *budget < 0 {
+			*budget--
+			if *budget < 0 {
 				return "", errors.New("too many levels of symbolic links")
 			}
 			target, err := os.Readlink(next)
