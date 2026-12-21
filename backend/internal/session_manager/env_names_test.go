@@ -435,6 +435,10 @@ var undelimitableEnvFiles = map[string]string{
 	"hash glued to the closing quote and a continuation": "export TOKEN=\"prefix\"#\\\nYWJjZA==\n",
 	"hash glued to a single quote":                       "A='x'#c\n",
 	"letters after the closing quote then a comment":     "A=\"x\"y # c\n",
+	"single quote, hash glued, continuation":             "export TOKEN='prefix'#\\\nYWJjZA==\n",
+	"backslash right after the closing quote":            "A=\"x\"\\\nYWJjZA==\n",
+	"backslash after a space after the closing quote":    "A=\"x\" \\\nYWJjZA==\n",
+	"hash glued to a double quote, no continuation":      "A=\"x\"#c\n",
 	"heredoc":                        "TEXT=$(cat <<EOF\nSENTINEL_INNER_LINE==\nEOF\n)\n",
 	"continuation":                   "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n",
 	"continuation then quote":        "export KEY=\\\n\"start\nSENTINEL_INNER_LINE==\nend\"\nLAST=1\n",
@@ -853,5 +857,14 @@ func TestCopyWorktreeIncludeBlocksEnvFilesNamedInCapitals(t *testing.T) {
 	}
 	if got := strings.Join(uniqueSorted(blocked), ","); got != ".ENV,apps/.Env.Production" {
 		t.Fatalf("blocked = %s", got)
+	}
+}
+
+func TestEnvVariableNamesAcceptsAQuotedValueFollowedByASeparatedComment(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".envrc")
+	writeTestFile(t, path, "export TOKEN=\"prefix\" # a comment that ends with a backslash \\\nNEXT='x'\t#\tcomment\nLAST=\"y\"   # c\n")
+	names, err := envVariableNames(context.Background(), path)
+	if err != nil || strings.Join(names, ",") != "TOKEN,NEXT,LAST" {
+		t.Fatalf("names = %v, err = %v", names, err)
 	}
 }
