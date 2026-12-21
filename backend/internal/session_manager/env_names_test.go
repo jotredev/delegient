@@ -158,7 +158,7 @@ func TestApplySymlinksBlocksEnvFilesAndFoldersHoldingThem(t *testing.T) {
 
 func TestEnvVariableNames(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	writeTestFile(t, path, "\ufeff# comment\n\nA=1\nexport B=two words\n\texport C=\"quoted # not a comment\"\nD='single'\nE=\nF=value # trailing comment\nG=\"closed \\\" here\" # note\n_H1=ok\n")
+	writeTestFile(t, path, "\ufeff# comment\n\nA=1\nexport B=\"two words\"\n\texport C=\"quoted # not a comment\"\nD='single value'\nE=\nF=abc123==\nG=\"closed \\\" here\" # note\n_H1=https://host:8080/p/a.b-c@d%2B,e\n")
 	names, err := envVariableNames(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
@@ -417,6 +417,21 @@ var undelimitableEnvFiles = map[string]string{
 	"array opened, closed on the last element": "TOKENS=(\nYWJjZA==)\n",
 	"array on one line":                        "ARR=(one two)\n",
 	"array opened with a value":                "ARR=(one\nSENTINEL_INNER_LINE==)\n",
+	"space in an unquoted value":               "A=b c\n",
+	"dollar":                                   "A=$HOME\n",
+	"semicolon":                                "A=a;b\n",
+	"ampersand":                                "A=a&b\n",
+	"pipe":                                     "A=a|b\n",
+	"redirect":                                 "A=a>b\n",
+	"glob":                                     "A=*\n",
+	"question mark":                            "A=a?b\n",
+	"tilde":                                    "A=~/x\n",
+	"hash inside":                              "A=a#b\n",
+	"braces":                                   "A={x}\n",
+	"brackets":                                 "A=[x]\n",
+	"unquoted trailing comment":                "A=b # c\n",
+	"command substitution in doubles":          "A=\"a $(cmd) b\"\n",
+	"backtick in doubles":                      "A=\"a `cmd` b\"\n",
 	"heredoc":                                  "TEXT=$(cat <<EOF\nSENTINEL_INNER_LINE==\nEOF\n)\n",
 	"continuation":                             "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n",
 	"continuation then quote":                  "export KEY=\\\n\"start\nSENTINEL_INNER_LINE==\nend\"\nLAST=1\n",
@@ -776,5 +791,64 @@ func TestApplySymlinksBlocksADifferentCaseOfAnEnvFile(t *testing.T) {
 	}
 	if insensitive && len(blocked) == 0 {
 		t.Fatal("the volume maps .ENV to .env but nothing was blocked")
+	}
+}
+
+// These files really are named in capitals, so the result does not depend on
+// whether the volume tells cases apart.
+func TestApplySymlinksBlocksEnvFilesNamedInCapitals(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	project := t.TempDir()
+	workspace := t.TempDir()
+	writeTestFile(t, filepath.Join(project, ".ENV"), "ROOT="+sentinelRoot+"\n")
+	writeTestFile(t, filepath.Join(project, "other", ".Env.Local"), "LOCAL="+sentinelLocal+"\n")
+	writeTestFile(t, filepath.Join(project, "config", "ok.txt"), "ok")
+	writeTestFile(t, filepath.Join(project, "plain", "ok.txt"), "ok")
+	if err := os.Symlink(filepath.Join("..", ".ENV"), filepath.Join(project, "config", "local.conf")); err != nil {
+		t.Fatal(err)
+	}
+	blocked, err := applySymlinks(context.Background(), project, workspace, []string{".ENV", "other", "config", "plain"}, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{".ENV", "other", "config"} {
+		if _, statErr := os.Lstat(filepath.Join(workspace, rel)); !os.IsNotExist(statErr) {
+			t.Errorf("%s was linked: %v", rel, statErr)
+		}
+	}
+	if info, statErr := os.Lstat(filepath.Join(workspace, "plain")); statErr != nil || info.Mode()&os.ModeSymlink == 0 {
+		t.Fatalf("plain was not linked: %v, %v", info, statErr)
+	}
+	if got := strings.Join(uniqueSorted(blocked), ","); got != ".ENV,config/local.conf,other/.Env.Local" {
+		t.Fatalf("blocked = %s", got)
+	}
+}
+
+func TestCopyWorktreeIncludeBlocksEnvFilesNamedInCapitals(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".gitignore"), ".ENV\napps/.Env.Production\napp.settings\n")
+	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".ENV\napps/.Env.Production\napp.settings\n")
+	runManagerGit(t, project, "add", ".gitignore", ".worktreeinclude")
+	runManagerGit(t, project, "commit", "-m", "include")
+	writeTestFile(t, filepath.Join(project, ".ENV"), "ROOT="+sentinelRoot+"\n")
+	writeTestFile(t, filepath.Join(project, "apps", ".Env.Production"), "PROD="+sentinelLocal+"\n")
+	writeTestFile(t, filepath.Join(project, "app.settings"), "plain="+sentinelOther)
+	workspace, adapter := newIncludedWorktree(t, project)
+	blocked, err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{".ENV", "apps/.Env.Production"} {
+		if _, statErr := os.Lstat(filepath.Join(workspace, filepath.FromSlash(rel))); !os.IsNotExist(statErr) {
+			t.Errorf("%s was copied: %v", rel, statErr)
+		}
+	}
+	if got, readErr := os.ReadFile(filepath.Join(workspace, "app.settings")); readErr != nil || string(got) != "plain="+sentinelOther {
+		t.Fatalf("other included file = %q, %v", got, readErr)
+	}
+	if got := strings.Join(uniqueSorted(blocked), ","); got != ".ENV,apps/.Env.Production" {
+		t.Fatalf("blocked = %s", got)
 	}
 }

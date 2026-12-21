@@ -211,9 +211,9 @@ func physicalPath(ctx context.Context, p string, budget *int) (string, error) {
 // envVariableNames reads a .env* file and returns its variable names only. It
 // is a strict allow-list that fails closed: a file gives names only when every
 // line that is not blank or a comment is a one-line assignment
-// ("NAME=value" or "export NAME=value") whose value is either unquoted, with no
-// quote, backtick, parenthesis, trailing backslash or "<<" in it, or
-// wrapped in single or double quotes that open and close on that line. One line
+// ("NAME=value" or "export NAME=value") whose value is either unquoted and made
+// only of safe characters (see singleLineValue), or wrapped in single or double
+// quotes that open and close on that line. One line
 // outside that shape (a multi-line value, a continuation, a heredoc, a stray
 // token) gives errUndelimitableValue and no names at all, so a value can never
 // be read as a name. Anything but a regular file is refused without being opened.
@@ -267,9 +267,12 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 // losing names beats leaking a value.
 var errUndelimitableValue = errors.New("a line cannot be read safely as NAME=value")
 
-// singleLineValue reports whether value is a complete one-line value: quoted
-// with a quote that closes on the same line, or unquoted with nothing that
-// could continue or hide it.
+// singleLineValue reports whether value is a complete one-line value. An
+// unquoted value is checked against an allow-list of characters
+// (letters, digits and _ . / : @ % + , = -); anything else, including a space,
+// a parenthesis, "$", a quote, a backtick, a backslash, "<", ";", "&", "|", a
+// brace or "#", is refused. A quoted value must open and close its quote on
+// the same line, and a double-quoted one may not hold "$(" or a backtick.
 func singleLineValue(value string) bool {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -280,14 +283,20 @@ func singleLineValue(value string) bool {
 		if end < 0 {
 			return false
 		}
+		inner := value[1 : 1+end]
+		if q == '"' && (strings.Contains(inner, "$(") || strings.Contains(inner, "`")) {
+			return false
+		}
 		rest := strings.TrimSpace(value[1+end+1:])
 		return rest == "" || strings.HasPrefix(rest, "#")
 	}
-	// Parentheses open arrays and substitutions that continue on later lines.
-	if strings.ContainsAny(value, "\"'`()") || strings.Contains(value, "<<") {
-		return false
+	for _, r := range value {
+		allowed := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || strings.ContainsRune("_./:@%+,=-", r)
+		if !allowed {
+			return false
+		}
 	}
-	return !strings.HasSuffix(value, "\\")
+	return true
 }
 
 // closingQuote returns the index in text of the quote that closes a value
