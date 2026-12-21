@@ -163,9 +163,12 @@ type RoundView struct {
 
 // ReviewerView is a node's reviewer lane.
 type ReviewerView struct {
-	ReviewID            string      `json:"reviewId"`
-	Agent               string      `json:"agent"`
-	State               string      `json:"state" enum:"waiting_pr,reviewing,approved,changes_requested"`
+	ReviewID string `json:"reviewId"`
+	Agent    string `json:"agent"`
+	State    string `json:"state" enum:"waiting_pr,reviewing,approved,changes_requested"`
+	// Status is the session's derived reviewer status, the one value every
+	// surface shows. State above only drives time segments.
+	Status              string      `json:"status" enum:"no_pr,scheduled,reviewing,approved,changes_requested,cancelled,retrying,failed"`
 	Rounds              []RoundView `json:"rounds"`
 	RuleChecksAvailable bool        `json:"ruleChecksAvailable"`
 	// Usage is the reviewer's token use. Reviewer sessions are not recorded in
@@ -228,13 +231,17 @@ type BriefView struct {
 
 // NodeView is one plan node.
 type NodeView struct {
-	ID              string           `json:"id"`
-	Kind            string           `json:"kind" enum:"worker,sync,e2e"`
-	Position        int              `json:"position"`
-	SubIssue        SubIssueView     `json:"subIssue"`
-	Branch          string           `json:"branch"`
-	State           string           `json:"state" enum:"waiting_deps,queued,working,waiting_ci,in_review,fixing,waiting_human,ready_to_integrate,integrated,failed,terminated"`
-	StateSince      time.Time        `json:"stateSince"`
+	ID         string       `json:"id"`
+	Kind       string       `json:"kind" enum:"worker,sync,e2e"`
+	Position   int          `json:"position"`
+	SubIssue   SubIssueView `json:"subIssue"`
+	Branch     string       `json:"branch"`
+	State      string       `json:"state" enum:"waiting_deps,queued,working,waiting_ci,in_review,fixing,waiting_human,ready_to_integrate,integrated,failed,terminated"`
+	StateSince time.Time    `json:"stateSince"`
+	// DisplayStatus is the worker session's derived status, the one value every
+	// surface shows. Empty when the node has no session. State above only
+	// drives time segments.
+	DisplayStatus   string           `json:"displayStatus"`
 	WorkerSessionID *string          `json:"workerSessionId"`
 	Agent           string           `json:"agent"`
 	Model           string           `json:"model"`

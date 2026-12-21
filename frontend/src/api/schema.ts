@@ -11603,6 +11603,7 @@ export interface components {
             brief?: components["schemas"]["WorkflowBrief"];
             dependencies: components["schemas"]["WorkflowDependency"][];
             dependsOn: string[];
+            displayStatus: string;
             effort: string;
             estimateSeconds: null | number;
             git?: components["schemas"]["WorkflowNodeGit"];
@@ -11665,6 +11666,8 @@ export interface components {
             ruleChecksAvailable: boolean;
             /** @enum {string} */
             state: "waiting_pr" | "reviewing" | "approved" | "changes_requested";
+            /** @enum {string} */
+            status: "no_pr" | "scheduled" | "reviewing" | "approved" | "changes_requested" | "cancelled" | "retrying" | "failed";
             usage?: components["schemas"]["WorkflowUsageResponse"];
         };
         WorkflowRoundResponse: {

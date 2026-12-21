@@ -393,6 +393,7 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 		nv.WorkerSessionID = &id
 	}
 	if snap.Session != nil {
+		nv.DisplayStatus = string(snap.Session.DisplayStatus)
 		nv.Agent = string(snap.Session.Harness)
 		nv.Model = snap.Session.Metadata.Model
 		nv.Effort = snap.Session.Metadata.Effort
@@ -457,7 +458,10 @@ func stateSince(n domain.WorkflowNode, segs []domain.WorkflowSegment) time.Time 
 }
 
 func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
-	rv := ReviewerView{Rounds: []RoundView{}, State: domain.ReviewerWaitingPR, Usage: &UsageView{CostKind: domain.UsageCostNone}}
+	rv := ReviewerView{Rounds: []RoundView{}, State: domain.ReviewerWaitingPR, Status: "no_pr", Usage: &UsageView{CostKind: domain.UsageCostNone}}
+	if snap.Session != nil && snap.Session.ReviewerStatus != "" {
+		rv.Status = string(snap.Session.ReviewerStatus)
+	}
 	if snap.Review == nil {
 		return rv
 	}

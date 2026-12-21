@@ -32604,6 +32604,8 @@ components:
           items:
             type: string
           type: array
+        displayStatus:
+          type: string
         effort:
           type: string
         estimateSeconds:
@@ -32669,6 +32671,7 @@ components:
       - branch
       - state
       - stateSince
+      - displayStatus
       - workerSessionId
       - agent
       - model
@@ -32800,12 +32803,24 @@ components:
           - approved
           - changes_requested
           type: string
+        status:
+          enum:
+          - no_pr
+          - scheduled
+          - reviewing
+          - approved
+          - changes_requested
+          - cancelled
+          - retrying
+          - failed
+          type: string
         usage:
           $ref: '#/components/schemas/WorkflowUsageResponse'
       required:
       - reviewId
       - agent
       - state
+      - status
       - rounds
       - ruleChecksAvailable
       type: object
