@@ -240,6 +240,16 @@ reintentando» is only used when an automatic retry will really happen.
 3. Patch each surface's rules to agree. Rejected: that is how today's drift
    happened; nothing keeps them aligned.
 
+## Bug in scope: the coral return line is not drawn
+
+When a reviewer asks for changes, the worker and reviewer cards gain the
+`ret-in` / `ret-out` handles (`WorkflowNodeShell.tsx`) only at that moment.
+React Flow measures a node's handles once, and nothing calls
+`useUpdateNodeInternals`, so the return edge and its label are not drawn (the
+two coral handle dots are visible, the line is not). Fix: tell the map to
+re-measure a node when its handles change, with a test where the changes
+request arrives after the map is already shown.
+
 ## Visual design (decided with mockups before it is built)
 
 - The status pill of workflow cards (e.g. «⌛ Espera el PR»).
