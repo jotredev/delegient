@@ -19,6 +19,7 @@ import {
 	type KanbanColumnView,
 	type ProductUITranslator,
 	type SessionStatusView,
+	type StatusTone,
 	type SessionTimelinePillStatus,
 	type SessionTimelinePillView,
 } from "@aoagents/product-ui";
@@ -65,6 +66,19 @@ export type SessionStatusDotView = {
 	needsInput?: true;
 };
 
+// Dot colour per tone of the shared presentation table. Coral (failure) matches
+// the board pill; idle states stay grey.
+const STATUS_TONE_DOT_CLASS: Record<StatusTone, string> = {
+	working: "bg-status-working",
+	"needs-you": "bg-status-needs-you",
+	validating: "bg-status-validating",
+	"in-review": "bg-status-in-review",
+	ready: "bg-status-ready",
+	merged: "bg-status-merged",
+	failure: "bg-status-needs-you",
+	idle: "bg-status-idle",
+};
+
 // The session dot carries two independent signals. Colour matches the card on
 // the board: the lane the session sits in (building, validating, in review,
 // ready; a merged PR is purple), which survives a running agent — `status` is
@@ -95,6 +109,16 @@ export function getSessionStatusDotView(
 	}
 	if (sectionStatus === "exited") return dot("bg-passive");
 	if (sessionNeedsInput(session)) return { ...dot("bg-status-needs-you"), needsInput: true };
+
+	// The same table row the board pill reads, so the dot and the pill never differ.
+	const presentation = getDisplayStatusPresentation(session.displayStatus);
+	if (presentation) {
+		if (session.displayStatus === "Terminated") {
+			return { className: getKanbanColumnView("archive", t).dotClassName, breathe: false };
+		}
+		// A merged PR is done: the dot holds still even if the agent keeps running.
+		return { className: STATUS_TONE_DOT_CLASS[presentation.tone], breathe: presentation.tone === "merged" ? false : breathe };
+	}
 	if (sessionNeedsAttentionDot(session)) return dot("bg-status-needs-you");
 
 	const column = toKanbanColumn(session.kanbanColumn, sectionStatus);
@@ -220,8 +244,6 @@ export function sessionNeedsInput(session: {
 // the table's failure tone. A daemon too old to send a status falls back to the
 // coarse status zone.
 function sessionNeedsAttentionDot(session: { displayStatus?: string; status: SessionStatus }): boolean {
-	const presentation = getDisplayStatusPresentation(session.displayStatus);
-	if (presentation) return presentation.tone === "failure" && session.displayStatus !== "Exited";
 	return attentionZone(session.status) === "action";
 }
 

@@ -105,6 +105,7 @@ function compactPRStatus(
 	pr: ReturnType<typeof sessionPRDisplaySummaries>[number],
 	t: TFunction,
 	displayStatus?: string,
+	governing = false,
 ): { label: string; tone: PRDisplayTone } {
 	const primary = prCardPresentation(pr).primary;
 	if (pr.state === "merged" || pr.state === "closed" || pr.state === "draft") return primary;
@@ -121,9 +122,10 @@ function compactPRStatus(
 		|| pr.review.decision === "changes_requested"
 		|| pr.review.decision === "review_required"
 		|| pr.review.hasUnresolvedHumanComments;
-	// A blocked PR is coloured by the session's derived status (the same table
-	// the sidebar and board read), so the chip never disagrees with the pill above.
-	const presentation = getDisplayStatusPresentation(displayStatus);
+	// The session status speaks for one PR. Only when that PR is unambiguous (the
+	// session's single live PR) does its chip take the status tone; with several
+	// live PRs each chip keeps the tone of its own facts and never contradicts.
+	const presentation = governing ? getDisplayStatusPresentation(displayStatus) : undefined;
 	const tone = (presentation && PR_TONE_FOR_STATUS_TONE[presentation.tone]) || primary.tone;
 	return blocked
 		? { label: t("pr.merge.blocked"), tone }
@@ -134,6 +136,7 @@ function SessionCardBody({ session, detail }: { session: WorkspaceSession; detai
 	const { t } = useTranslation();
 	const prs = useMemo(() => sessionPRDisplaySummaries(session), [session]);
 	const { visible: visiblePRs, hiddenCount: hiddenPRCount } = useMemo(() => limitBoardPullRequests(prs), [prs]);
+	const liveCount = prs.filter((pr) => pr.state === "open" || pr.state === "draft").length;
 	const status = session.statusReadiness === "unavailable"
 		? t("session.statusUnavailable")
 		: session.needsResume && !session.isTerminated
@@ -164,7 +167,7 @@ function SessionCardBody({ session, detail }: { session: WorkspaceSession; detai
 					<p className="sr-only">{t("pr.count", { count: prs.length })}</p>
 					<div className="space-y-1">
 						{visiblePRs.map((pr) => {
-							const status = compactPRStatus(pr, t, session.displayStatus);
+							const status = compactPRStatus(pr, t, session.displayStatus, liveCount === 1 && (pr.state === "open" || pr.state === "draft"));
 							const tone = prToneClasses[status.tone];
 							return (
 								<div key={`${pr.url}-${pr.number}`} className="flex min-h-5 items-center gap-1.5 text-xs">

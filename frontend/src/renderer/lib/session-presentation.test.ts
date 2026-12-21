@@ -302,8 +302,9 @@ describe("session presentation", () => {
 		for (const displayStatus of ["Blocked", "Needs input", "CI failing", "Merge conflicts", "Changes requested"]) {
 			expect(needsYou({ status: "working", displayStatus }).className).toBe("bg-status-needs-you");
 		}
-		// A calm display phrase keeps the lane tone.
-		expect(needsYou({ status: "working", displayStatus: "Awaiting review" }).className).toBe("bg-status-in-review");
+		// A calm display phrase reads its idle tone from the table, not the lane.
+		expect(needsYou({ status: "working", displayStatus: "Awaiting review" }).className).toBe("bg-status-idle");
+		expect(needsYou({ status: "working", displayStatus: "Your review" }).className).toBe("bg-status-in-review");
 	});
 
 	it("prefers SCM state over runtime status for the dot tone", () => {
@@ -380,7 +381,7 @@ describe("session presentation", () => {
 		expect(getSessionStatusDotView(session)).toEqual({ className: "bg-status-ready", breathe: false });
 	});
 
-	it.each(["Working", "", undefined])("falls back to SCM state for the phrase %s", (displayStatus) => {
+	it.each(["", undefined])("falls back to SCM state for the phrase %s", (displayStatus) => {
 		const session = sessionWith({
 			status: "working",
 			scmStatus: "mergeable",
@@ -389,6 +390,17 @@ describe("session presentation", () => {
 		});
 
 		expect(getSessionStatusDotView(session)).toEqual({ className: "bg-status-ready", breathe: true });
+	});
+
+	it("paints the Working phrase blue, as the pill is, even when SCM says mergeable", () => {
+		const session = sessionWith({
+			status: "working",
+			scmStatus: "mergeable",
+			displayStatus: "Working",
+			activity: { state: "active", lastActivityAt: "" },
+		});
+
+		expect(getSessionStatusDotView(session)).toEqual({ className: "bg-status-working", breathe: true });
 	});
 
 	it("uses a blinking blue dot when an idle-section session starts working", () => {
@@ -496,5 +508,20 @@ describe("session presentation", () => {
 			expect(getSessionRowMarker(failing)).toBe("attention");
 			expect(getBoardSessionStatusView(failing)).toMatchObject({ tone: "coral", needsAttention: false });
 		});
+
+		// Blocked/Needs input swap the dot for a question mark, Terminated and
+		// Closed without merge keep their archive/exited dot; every other status
+		// must paint the dot in the same tone as the board pill.
+		it.each(DISPLAY_STATUSES.filter((status) => !["Blocked", "Needs input", "Terminated", "Closed without merge"].includes(status)))(
+			"paints the %s dot in the board pill's tone",
+			(displayStatus) => {
+				const session = sessionWith({ status: "idle", kanbanColumn: "validating", displayStatus });
+				const pillClass = getBoardSessionStatusView(session).className;
+				const expected = pillClass === "text-success" ? "bg-status-ready"
+					: pillClass === "text-muted-foreground" ? "bg-status-idle"
+						: pillClass.replace("text-", "bg-");
+				expect(getSessionStatusDotView(session).className).toBe(expected);
+			},
+		);
 	});
 });
