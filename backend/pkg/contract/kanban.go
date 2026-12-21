@@ -537,6 +537,12 @@ func deriveWorkerStatus(
 	if status, ok := workerNeedsAttention(session, now, noSignalGrace); ok {
 		return status
 	}
+	// The review-related statuses are read from the reviewer's own derived
+	// status for this PR, so the worker line can never name a review state the
+	// reviewer line does not (for example «Review cancelled» beside an
+	// approving reviewer).
+	reviewer := deriveReviewerStatus(pr.ReviewRun)
+	changesRequested := reviewer == ReviewerChangesRequested || pr.ExternalReview.ChangesRequested
 	if session.Activity == ActivityActive {
 		switch {
 		case pr.CI == CIFailing && session.AutoInjectCI:
@@ -554,25 +560,25 @@ func deriveWorkerStatus(
 	switch {
 	case pr.Draft:
 		return DisplayDraft
-	case changesRequestedOn(pr):
+	case changesRequested:
 		return DisplayChangesRequested
 	case pr.CI == CIFailing:
 		return DisplayCIFailing
 	case pr.Mergeability == MergeConflicting:
 		return DisplayMergeConflicts
-	case pr.ReviewRun.Failed && !pr.ReviewRun.Outcome && pr.ReviewRun.RetryExhausted:
+	case reviewer == ReviewerFailed:
 		return DisplayReviewFailed
 	case pr.ExternalReview.Comments && !pr.ReviewRun.Outcome:
 		return DisplayCommented
 	// A person's review is owed only when nothing will run it for them: auto
 	// review is off, checks have finished, and no verdict exists on this head.
-	case ciFinished && !session.AutoReview && noVerdict && !pr.ReviewRun.Running:
+	case ciFinished && !session.AutoReview && noVerdict && reviewer != ReviewerReviewing:
 		return DisplayYourReview
-	case pr.ReviewRun.Running:
+	case reviewer == ReviewerReviewing:
 		return DisplayReviewing
-	case pr.ReviewRun.Cancelled:
+	case reviewer == ReviewerCancelled:
 		return DisplayReviewCancelled
-	case pr.ReviewRun.Failed && !pr.ReviewRun.Outcome:
+	case reviewer == ReviewerRetrying:
 		return DisplayRetryingReview
 	case waitsOnStackParent(pr) && !parentOwned:
 		return DisplayWaitingOnBasePR

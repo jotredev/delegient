@@ -103,7 +103,7 @@ func TestDeriveKanbanPresentationAOChangesRequestedNeedsActiveWorker(t *testing.
 		{name: "idle worker without auto fix requests changes", activity: contract.ActivityIdle, want: contract.DisplayChangesRequested},
 		{name: "active worker with auto fix addresses comments", activity: contract.ActivityActive, autoFix: true, want: contract.DisplayAddressingComments},
 		{name: "active worker without auto fix addresses comments", activity: contract.ActivityActive, want: contract.DisplayAddressingComments},
-		{name: "changes requested outranks a second pass still running", activity: contract.ActivityIdle, autoFix: true, running: true, want: contract.DisplayChangesRequested},
+		{name: "a second pass still running reads as reviewing, like the reviewer", activity: contract.ActivityIdle, autoFix: true, running: true, want: contract.DisplayReviewing},
 		{name: "changes requested outranks failing CI", activity: contract.ActivityIdle, autoFix: true, ci: contract.CIFailing, want: contract.DisplayChangesRequested},
 		{name: "blocked worker still needs attention", activity: contract.ActivityBlocked, autoFix: true, want: contract.DisplayBlocked},
 		{name: "waiting worker still needs input", activity: contract.ActivityWaitingInput, autoFix: true, want: contract.DisplayNeedsInput},
@@ -977,6 +977,12 @@ func unifiedCases() []unifiedCase {
 			p.ReviewRun = run(func(r *contract.KanbanReviewRunFacts) { r.Approved, r.Outcome = true, true })
 		}), wantStatus: contract.DisplayApproved, wantReviewer: contract.ReviewerApproved},
 		{name: "awaiting review", session: auto, prs: open(func(*contract.KanbanPRFacts) {}), wantStatus: contract.DisplayAwaitingReview, wantReviewer: contract.ReviewerScheduled},
+		// An approved verdict with a later cancelled run on the same head: the
+		// reviewer reads approved, so the worker must not read cancelled.
+		{name: "approved then cancelled on the same head", session: auto, prs: open(func(p *contract.KanbanPRFacts) {
+			p.Mergeability = contract.MergeMergeable
+			p.ReviewRun = run(func(r *contract.KanbanReviewRunFacts) { r.Approved, r.Outcome, r.Cancelled = true, true, true })
+		}), wantStatus: contract.DisplayMergeable, wantReviewer: contract.ReviewerApproved},
 		// Review Focus 1: two live PRs, both lines come from the same governing PR.
 		{name: "two live prs speak from the same one", session: auto, prs: []contract.KanbanPRFacts{
 			{URL: "pr/ok", CI: contract.CIPassing, Mergeability: contract.MergeMergeable, UpdatedAt: newer, ReviewRun: run(func(r *contract.KanbanReviewRunFacts) { r.Approved, r.Outcome = true, true })},
@@ -1050,6 +1056,49 @@ func TestReviewingInvariant(t *testing.T) {
 		}
 		if (got.ReviewerStatus == contract.ReviewerNoPR) == live {
 			t.Errorf("%s: reviewer %q but live pr = %v", tc.name, got.ReviewerStatus, live)
+		}
+	}
+}
+
+// TestWorkerReviewStatusesFollowTheReviewer pins the iff pairs between the
+// worker's review-related statuses and the reviewer status of the same PR.
+// The reverse direction only holds when nothing higher in the worker
+// precedence (a draft, a failing CI, an active worker...) speaks first.
+func TestWorkerReviewStatusesFollowTheReviewer(t *testing.T) {
+	t.Parallel()
+	pairs := []struct {
+		status   contract.DisplayStatus
+		reviewer contract.ReviewerStatus
+	}{
+		{contract.DisplayReviewing, contract.ReviewerReviewing},
+		{contract.DisplayReviewCancelled, contract.ReviewerCancelled},
+		{contract.DisplayRetryingReview, contract.ReviewerRetrying},
+		{contract.DisplayReviewFailed, contract.ReviewerFailed},
+		{contract.DisplayChangesRequested, contract.ReviewerChangesRequested},
+	}
+	outranks := map[contract.DisplayStatus]bool{
+		contract.DisplayTerminated: true, contract.DisplayMerged: true, contract.DisplayClosed: true,
+		contract.DisplayBlocked: true, contract.DisplayNeedsInput: true, contract.DisplayExited: true,
+		contract.DisplayNoSignal: true, contract.DisplayWorking: true, contract.DisplayFixingCI: true,
+		contract.DisplayAddressingComments: true, contract.DisplayDraft: true, contract.DisplayCIFailing: true,
+		contract.DisplayMergeConflicts: true, contract.DisplayChangesRequested: true, contract.DisplayReviewFailed: true,
+		contract.DisplayCommented: true, contract.DisplayYourReview: true,
+	}
+	for _, tc := range unifiedCases() {
+		got := contract.DeriveKanbanPresentation(tc.session, tc.prs, time.Unix(3600, 0), testGrace)
+		external := false
+		for _, pr := range tc.prs {
+			external = external || pr.ExternalReview.ChangesRequested
+		}
+		for _, pair := range pairs {
+			if got.DisplayStatus == pair.status && got.ReviewerStatus != pair.reviewer && !(pair.status == contract.DisplayChangesRequested && external) {
+				t.Errorf("%s: worker %q with reviewer %q, want reviewer %q", tc.name, got.DisplayStatus, got.ReviewerStatus, pair.reviewer)
+			}
+			// pair.reviewer speaks for the worker unless a higher rule
+			// (excluding the pair's own status) did.
+			if got.ReviewerStatus == pair.reviewer && got.DisplayStatus != pair.status && !outranks[got.DisplayStatus] && got.DisplayStatus != contract.DisplayWaitingOnBasePR && pair.status != contract.DisplayChangesRequested && pair.status != contract.DisplayReviewFailed {
+				t.Errorf("%s: reviewer %q but worker %q, want %q", tc.name, got.ReviewerStatus, got.DisplayStatus, pair.status)
+			}
 		}
 	}
 }

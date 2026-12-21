@@ -12,6 +12,8 @@ export type WaitingChip = {
 	mapId: string;
 	number: number;
 	state: WorkflowNode["state"];
+	/** The dependency node's derived status, the same one its own card prints. Empty when it has no session. */
+	displayStatus: string;
 	integrated: boolean;
 };
 
@@ -66,6 +68,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 	const workers = sorted.filter((n) => n.kind !== "sync");
 	const syncNode = sorted.find((n) => n.kind === "sync") ?? null;
 	const numberOf = new Map(plan.nodes.map((n) => [n.id, n.subIssue.number]));
+	const byId = new Map(plan.nodes.map((n) => [n.id, n]));
 	const planIntegrated = plan.status === "integrated";
 
 	const nodes: MapNode[] = [{ id: mapId.issue, type: "issue", data: { kind: "issue", plan }, position: { x: 0, y: 0 } }];
@@ -100,6 +103,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 					mapId: mapId.worker(dep.nodeId),
 					number: numberOf.get(dep.nodeId) ?? 0,
 					state: dep.state,
+					displayStatus: byId.get(dep.nodeId)?.displayStatus ?? "",
 					integrated: dep.integrated,
 				})),
 			},
