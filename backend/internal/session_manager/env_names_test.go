@@ -158,12 +158,12 @@ func TestApplySymlinksBlocksEnvFilesAndFoldersHoldingThem(t *testing.T) {
 
 func TestEnvVariableNames(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	writeTestFile(t, path, "\ufeff# comment\n\nA=1\nexport B=\"two words\"\n\texport C=\"quoted # not a comment\"\nD='single value'\nE=\nF=abc123==\nG=\"closed \\\" here\" # note\n_H1=https://host:8080/p/a.b-c@d%2B,e\n")
+	writeTestFile(t, path, "\ufeff# comment\n\nA=1\nexport B=\"two words\"\n\texport C=\"quoted # not a comment\"\nD='single value'\nE=\nF=abc123==\nG=\"closed \\\" here\" # note\nT='tab'\t# tab comment\n_H1=https://host:8080/p/a.b-c@d%2B,e\n")
 	names, err := envVariableNames(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := strings.Join(names, ","), "A,B,C,D,E,F,G,_H1"; got != want {
+	if got, want := strings.Join(names, ","), "A,B,C,D,E,F,G,T,_H1"; got != want {
 		t.Fatalf("names = %s, want %s", got, want)
 	}
 }
@@ -432,18 +432,21 @@ var undelimitableEnvFiles = map[string]string{
 	"unquoted trailing comment":                "A=b # c\n",
 	"command substitution in doubles":          "A=\"a $(cmd) b\"\n",
 	"backtick in doubles":                      "A=\"a `cmd` b\"\n",
-	"heredoc":                                  "TEXT=$(cat <<EOF\nSENTINEL_INNER_LINE==\nEOF\n)\n",
-	"continuation":                             "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n",
-	"continuation then quote":                  "export KEY=\\\n\"start\nSENTINEL_INNER_LINE==\nend\"\nLAST=1\n",
-	"even backslashes":                         "PATHISH=C:\\\\\nLAST=1\n",
-	"stray token":                              "ghp_abc123tokenvalue\n",
-	"line without equals":                      "BARE\n",
-	"spaces around equals":                     "C = 3\n",
-	"name with a dot":                          "D.E=1\n",
-	"rejected name opens a quote":              "bad name=\"start\nSENTINEL_INNER_LINE==\nend\"\nAFTER=1\n",
-	"quote that never closes":                  "KEY=\"start\nAFTER=1\n",
-	"text after the closing quote":             "KEY=\"a\"b\n",
-	"quote inside an unquoted value":           "KEY=a\"b\n",
+	"hash glued to the closing quote and a continuation": "export TOKEN=\"prefix\"#\\\nYWJjZA==\n",
+	"hash glued to a single quote":                       "A='x'#c\n",
+	"letters after the closing quote then a comment":     "A=\"x\"y # c\n",
+	"heredoc":                        "TEXT=$(cat <<EOF\nSENTINEL_INNER_LINE==\nEOF\n)\n",
+	"continuation":                   "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n",
+	"continuation then quote":        "export KEY=\\\n\"start\nSENTINEL_INNER_LINE==\nend\"\nLAST=1\n",
+	"even backslashes":               "PATHISH=C:\\\\\nLAST=1\n",
+	"stray token":                    "ghp_abc123tokenvalue\n",
+	"line without equals":            "BARE\n",
+	"spaces around equals":           "C = 3\n",
+	"name with a dot":                "D.E=1\n",
+	"rejected name opens a quote":    "bad name=\"start\nSENTINEL_INNER_LINE==\nend\"\nAFTER=1\n",
+	"quote that never closes":        "KEY=\"start\nAFTER=1\n",
+	"text after the closing quote":   "KEY=\"a\"b\n",
+	"quote inside an unquoted value": "KEY=a\"b\n",
 }
 
 func TestEnvVariableNamesListsNothingWhenAnyLineIsOutsideTheStrictShape(t *testing.T) {

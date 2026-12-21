@@ -272,7 +272,8 @@ var errUndelimitableValue = errors.New("a line cannot be read safely as NAME=val
 // (letters, digits and _ . / : @ % + , = -); anything else, including a space,
 // a parenthesis, "$", a quote, a backtick, a backslash, "<", ";", "&", "|", a
 // brace or "#", is refused. A quoted value must open and close its quote on
-// the same line, and a double-quoted one may not hold "$(" or a backtick.
+// the same line, and a double-quoted one may not hold "$(" or a backtick. Only
+// a space or tab then "#" may follow the closing quote (a comment).
 func singleLineValue(value string) bool {
 	value = strings.TrimSpace(value)
 	if value == "" {
@@ -287,8 +288,13 @@ func singleLineValue(value string) bool {
 		if q == '"' && (strings.Contains(inner, "$(") || strings.Contains(inner, "`")) {
 			return false
 		}
-		rest := strings.TrimSpace(value[1+end+1:])
-		return rest == "" || strings.HasPrefix(rest, "#")
+		// A "#" glued to the closing quote belongs to the value, so only a
+		// space or tab in front of it starts a comment.
+		rest := value[1+end+1:]
+		if rest == "" {
+			return true
+		}
+		return (rest[0] == ' ' || rest[0] == '\t') && strings.HasPrefix(strings.TrimSpace(rest), "#")
 	}
 	for _, r := range value {
 		allowed := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || strings.ContainsRune("_./:@%+,=-", r)
