@@ -8040,13 +8040,20 @@ func HookPATH(executable func() (string, error), getenv func(string) string, pro
 // failing aborts the spawn so a half-provisioned workspace never launches an
 // agent.
 func (m *Manager) provisionWorkspace(ctx context.Context, project domain.ProjectRecord, workspacePath string) error {
-	if err := applySymlinks(project.Path, workspacePath, project.Config.Symlinks); err != nil {
+	blocked, err := applySymlinks(project.Path, workspacePath, project.Config.Symlinks, m.logger)
+	if err != nil {
 		return err
 	}
 	if project.Kind.WithDefault() != domain.ProjectKindScratch {
-		if err := copyWorktreeInclude(ctx, project, workspacePath, m.workspace); err != nil {
+		included, err := copyWorktreeInclude(ctx, project, workspacePath, m.workspace, m.logger)
+		if err != nil {
 			return err
 		}
+		blocked = append(blocked, included...)
+	}
+	// .env* files are never shared with the worker: it gets only the names.
+	if err := writeEnvNames(ctx, project, workspacePath, m.workspace, blocked); err != nil {
+		return err
 	}
 	var aoEnv map[string]string
 	if m.takeForkWorkspace(workspacePath) {
@@ -8065,7 +8072,11 @@ func (m *Manager) provisionWorkspace(ctx context.Context, project domain.Project
 // .env); a real link failure aborts. Paths must be repo-relative with no
 // parent traversal (no leading "/", no ".." segment) — a bad path is refused
 // up front so a project config cannot escape the project or workspace tree.
-func applySymlinks(projectPath, workspacePath string, symlinks []string) error {
+// An entry that is a .env* file, or a folder holding one, is never linked: it
+// is logged without values and the .env* paths are returned so the worker can
+// be given their variable names instead.
+func applySymlinks(projectPath, workspacePath string, symlinks []string, logger *slog.Logger) ([]string, error) {
+	var blocked []string
 	for _, rel := range symlinks {
 		rel = strings.TrimSpace(rel)
 		if rel == "" {
@@ -8073,24 +8084,29 @@ func applySymlinks(projectPath, workspacePath string, symlinks []string) error {
 		}
 		clean, err := safeRelPath(rel)
 		if err != nil {
-			return fmt.Errorf("symlink %q: %w", rel, err)
+			return blocked, fmt.Errorf("symlink %q: %w", rel, err)
 		}
 		source := filepath.Join(projectPath, clean)
 		if _, err := os.Stat(source); err != nil {
 			continue
 		}
+		if envFiles := envFilesUnder(projectPath, clean); len(envFiles) > 0 {
+			blocked = append(blocked, envFiles...)
+			warnEnvBlocked(logger, "symlinks", filepath.ToSlash(clean))
+			continue
+		}
 		target := filepath.Join(workspacePath, clean)
 		if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
-			return fmt.Errorf("symlink %q: %w", rel, err)
+			return blocked, fmt.Errorf("symlink %q: %w", rel, err)
 		}
 		if _, err := os.Lstat(target); err == nil {
 			continue
 		}
 		if err := os.Symlink(source, target); err != nil {
-			return fmt.Errorf("symlink %q: %w", rel, err)
+			return blocked, fmt.Errorf("symlink %q: %w", rel, err)
 		}
 	}
-	return nil
+	return blocked, nil
 }
 
 // safeRelPath confines rel to a repo-relative path: no absolute paths and no
