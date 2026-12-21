@@ -446,11 +446,26 @@ func TestEnvVariableNamesListsNothingWhenAValueCannotBeDelimited(t *testing.T) {
 	}
 }
 
-func TestEnvVariableNamesSkipsBackslashContinuations(t *testing.T) {
+func TestEnvVariableNamesListsNothingAfterABackslashContinuation(t *testing.T) {
+	cases := map[string]string{
+		"plain continuation":      "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n",
+		"continuation then quote": "export KEY=\\\n\"start\nSENTINEL_INNER_LINE==\nend\"\nLAST=1\n",
+	}
+	for name, content := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), ".envrc")
+			writeTestFile(t, path, "BEFORE=1\n"+content)
+			names, err := envVariableNames(context.Background(), path)
+			if !errors.Is(err, errUndelimitableValue) || len(names) != 0 {
+				t.Fatalf("names = %v, err = %v", names, err)
+			}
+		})
+	}
+	// An even run of backslashes is a literal backslash, not a continuation.
 	path := filepath.Join(t.TempDir(), ".env")
-	writeTestFile(t, path, "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n")
+	writeTestFile(t, path, "PATHISH=C:\\\\\nLAST=1\n")
 	names, err := envVariableNames(context.Background(), path)
-	if err != nil || strings.Join(names, ",") != "CONT,LAST" {
+	if err != nil || strings.Join(names, ",") != "PATHISH,LAST" {
 		t.Fatalf("names = %v, err = %v", names, err)
 	}
 }

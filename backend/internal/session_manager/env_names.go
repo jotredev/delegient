@@ -145,7 +145,6 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 	// open is the multi-line value still open; its lines hold values only, so
 	// they are skipped until it closes.
 	var open valueState
-	continued := false
 	first := true
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
@@ -165,11 +164,6 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 			}
 			continue
 		}
-		if continued {
-			// The previous line ended with a backslash: this is its value.
-			continued = endsWithBackslash(line)
-			continue
-		}
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
@@ -184,11 +178,12 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 		// An open value is tracked even when the name is rejected, so the
 		// rest of a multi-line value is never read as names.
 		value = strings.TrimSpace(value)
-		if undelimitableValue(value) {
+		// A trailing backslash continues the value on the next line, where it
+		// may open a quote or a construct this reader cannot follow.
+		if undelimitableValue(value) || endsWithBackslash(value) {
 			return nil, errUndelimitableValue
 		}
 		open = openValue(value)
-		continued = open.quote == 0 && endsWithBackslash(value)
 		if name = strings.TrimSpace(name); validEnvName(name) {
 			names = append(names, name)
 		}
@@ -197,7 +192,8 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 }
 
 // errUndelimitableValue means a value uses shell syntax whose end cannot be
-// found safely line by line ($'..', $"..", $(..), (..), heredocs). The file is
+// found safely line by line ($'..', $"..", $(..), (..), heredocs, a backslash
+// continuation). The file is
 // then listed with its header only: losing names beats leaking a value.
 var errUndelimitableValue = errors.New("a value cannot be delimited safely")
 
