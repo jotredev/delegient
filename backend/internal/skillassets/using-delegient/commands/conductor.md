@@ -48,7 +48,7 @@ In `<root>`, write each `'` as `''`. The useful columns are `setup_script`, `arc
 
 A run action is a table with `command`, optional `args`, `options.cwd`, `hide`, and `available_in`. Append each of `args` to the command, shell-quoted. When `options.cwd` is set and is not `.`, put `cd -- <cwd> &&` before the command, with `<cwd>` shell-quoted. Skip an action with `hide = true`, and one whose `available_in` does not include `"local"`.
 
-Do not add a step that copies `.env*` files (any file whose name starts with `.env`, including `.envrc`). Delegient never passes those files, or their values, to a worker, and you must not read them. The variable names are in `.delegient/env-names.txt` in the worker's copy. Tell the user that `.env*` files are not carried over, and that values they want the agent to have must go in project environment (`--env KEY=VALUE`), which the agent can see, so no secrets.
+Do not add a step that copies `.env*` files (any file whose name starts with `.env`, ignoring case, including `.envrc`). Delegient never passes those files, or their values, to a worker, and you must not read them. The variable names are in `.delegient/env-names.txt` in the worker's copy. Tell the user that `.env*` files are not carried over, and that values they want the agent to have must go in project environment (`--env KEY=VALUE`), which the agent can see, so no secrets.
 
 ## 4. Replace Conductor variables
 

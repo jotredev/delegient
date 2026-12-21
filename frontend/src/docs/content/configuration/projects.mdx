@@ -109,7 +109,9 @@ If you explicitly request Chat from an unsupported harness, spawning fails. An i
 
 Use `env`, `symlinks`, and `postCreate` for repeatable workspace setup. A failing `postCreate` command prevents the agent from starting, so keep setup commands deterministic. Symlink restrictions are described in [Configuration fields](#configuration-fields).
 
-Delegient never copies or links `.env*` files (any file whose name starts with `.env`, in any folder, including `.envrc`) into a session workspace, whether through `.worktreeinclude` or `symlinks`, so the agent never receives their values. Instead, Delegient writes `.delegient/env-names.txt` in the session workspace. It has a `# <path>` header for each source file and one variable name per line, with no values, and Git ignores it. Agents can read the names there but never the values.
+Delegient never copies or links `.env*` files (any file whose name starts with `.env`, ignoring case, in any folder, including `.envrc`) into a session workspace, whether through `.worktreeinclude` or `symlinks`, so the agent never receives their values. Instead, Delegient writes `.delegient/env-names.txt` in the session workspace. It has a `# <path>` header for each source file and one variable name per line, with no values, and Git ignores it. A file's names are listed only when every line of it is a one-line `NAME=value`; otherwise the file appears with its header and no names. Agents can read the names there but never the values.
+
+A `symlinks` entry is not linked if it is a `.env*` file, a folder that contains one, or a link chain that passes through one. Delegient skips a folder it cannot inspect and logs a warning. If your branch already has a `.delegient` file or an `env-names.txt` that Delegient did not write, Delegient leaves it alone and the session fails to prepare with a conflict; move it and retry.
 
 Anything you put in the `env` field is different: Delegient passes those variables, with their values, to the agent's environment, so the agent can see all of it. Do not put secrets in `env`.
 
