@@ -6,7 +6,9 @@ import {
 	getAgentActivityView as getPortableAgentActivityView,
 	getAttentionZoneView as getPortableAttentionZoneView,
 	getAttentionZoneViewForZone as getPortableAttentionZoneViewForZone,
+	displayStatusPresentation,
 	getDisplayStatusPresentation,
+	reviewerStatusPresentation,
 	getKanbanColumnView as getPortableKanbanColumnView,
 	getSessionStatusView as getPortableSessionStatusView,
 	getSessionTimelinePillView as getPortableSessionTimelinePillView,
@@ -19,6 +21,7 @@ import {
 	type KanbanColumnView,
 	type ProductUITranslator,
 	type SessionStatusView,
+	type StatusPresentation,
 	type StatusTone,
 	type SessionTimelinePillStatus,
 	type SessionTimelinePillView,
@@ -285,8 +288,11 @@ export {
 	attentionZoneOrder,
 	boardAttentionZoneOrder,
 	boardKanbanColumnOrder,
+	displayStatusPresentation,
+	getDisplayStatusPresentation,
 	isAgentActivityWorking,
 	isSessionIdle,
+	reviewerStatusPresentation,
 };
 export type {
 	AgentActivityView,
@@ -296,4 +302,5 @@ export type {
 	SessionStatusView,
 	SessionTimelinePillStatus,
 	SessionTimelinePillView,
+	StatusPresentation,
 };

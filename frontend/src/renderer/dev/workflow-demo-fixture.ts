@@ -68,6 +68,24 @@ type Spec = {
 	pr?: number;
 };
 
+/** The status the daemon derives for a worker with a session; nodes without one carry none. */
+const DEMO_DISPLAY_STATUS: Record<NodeState, string> = {
+	waiting_deps: "",
+	queued: "",
+	working: "Working",
+	waiting_ci: "Checking",
+	in_review: "Reviewing",
+	fixing: "Addressing comments",
+	waiting_human: "Needs input",
+	ready_to_integrate: "Mergeable",
+	integrated: "",
+	failed: "Exited",
+	terminated: "",
+};
+
+const demoReviewerStatus = (state: Reviewer["state"], hasPr: boolean): Reviewer["status"] =>
+	state === "waiting_pr" ? (hasPr ? "scheduled" : "no_pr") : state;
+
 const nodeId = (n: number) => `node-${n}`;
 
 type RuleCheck = Round["ruleChecks"][number];
@@ -181,6 +199,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 					rounds: (spec.reviewer.rounds ?? []).map((verdict, i) => ({ ...round(i, verdict, now), ...(spec.number === 43 ? { threadIds: ["thread-1", "thread-2"] } : {}) })),
 					ruleChecksAvailable: true,
 					state: spec.reviewer.state,
+					status: demoReviewerStatus(spec.reviewer.state, spec.pr !== undefined),
 				}
 			: null;
 		const hasPr = spec.pr !== undefined;
@@ -198,6 +217,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 				state: stateOf.get(dep) ?? "waiting_deps",
 			})),
 			dependsOn: (spec.dependsOn ?? []).map(nodeId),
+			displayStatus: DEMO_DISPLAY_STATUS[spec.state],
 			effort: "medium",
 			estimateSeconds: metrics?.estimateSeconds ?? null,
 			id: nodeId(spec.number),

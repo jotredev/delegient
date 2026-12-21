@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { isReturned } from "./workflow-presentation";
 
 export type WorkflowPlan = components["schemas"]["WorkflowPlan"];
 export type MapOrientation = "horizontal" | "vertical";
@@ -52,6 +53,7 @@ const SYNTHESIZED_REVIEWER: WorkflowReviewer = {
 	rounds: [],
 	ruleChecksAvailable: false,
 	state: "waiting_pr",
+	status: "no_pr",
 };
 
 function compareNodes(a: WorkflowNode, b: WorkflowNode): number {
@@ -81,8 +83,8 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 		const workerId = mapId.worker(node.id);
 		const reviewerId = mapId.reviewer(node.id);
 		const reviewer = node.reviewer ?? SYNTHESIZED_REVIEWER;
-		const returned = reviewer.state === "changes_requested" && (node.state === "fixing" || node.state === "working");
-		const working = node.state === "working";
+		const returned = isReturned(node, reviewer);
+		const working = node.displayStatus === "Working";
 
 		nodes.push({
 			id: workerId,
@@ -117,7 +119,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 		edge(`review:${node.id}`, workerId, reviewerId, vertical ? "out-spine" : "out", "in", {
 			kind: "review",
 			integrated: node.state === "integrated",
-			pulse: reviewer.state === "reviewing" ? "working" : "none",
+			pulse: reviewer.status === "reviewing" ? "working" : "none",
 		});
 		edge(`merge:${node.id}`, reviewerId, mapId.final, vertical ? "out-rail" : "out", vertical ? "in-rail" : "in", {
 			kind: "merge",
