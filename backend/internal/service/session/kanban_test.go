@@ -639,3 +639,33 @@ func TestKanbanFactsCarryHumanPromptAndSettleTimes(t *testing.T) {
 		}
 	}
 }
+
+// With different verdicts on one head, worker and reviewer both follow the
+// latest verdict by creation time.
+func TestToContractKanbanPRFactsFollowsTheLatestVerdict(t *testing.T) {
+	base := time.Unix(1000, 0)
+	pr := []domain.PRFacts{{URL: "pr1", HeadSHA: "head1", CI: domain.CIPassing}}
+	changes := domain.CurrentHeadReviewRun{PRURL: "pr1", Harness: "claude-code", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested, ID: "a"}
+	approved := domain.CurrentHeadReviewRun{PRURL: "pr1", Harness: "codex", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, ID: "b"}
+	for _, tc := range []struct {
+		name         string
+		older, newer domain.CurrentHeadReviewRun
+		wantStatus   contract.DisplayStatus
+		wantReviewer contract.ReviewerStatus
+	}{
+		{"approved after changes requested", changes, approved, contract.DisplayApproved, contract.ReviewerApproved},
+		{"changes requested after approved", approved, changes, contract.DisplayChangesRequested, contract.ReviewerChangesRequested},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.older.CreatedAt, tc.newer.CreatedAt = base, base.Add(time.Minute)
+			got := contract.DeriveKanbanPresentation(
+				contract.KanbanSessionFacts{AutoReview: true},
+				toContractKanbanPRFacts(pr, []domain.CurrentHeadReviewRun{tc.newer, tc.older}),
+				base.Add(time.Hour), time.Minute,
+			)
+			if got.DisplayStatus != tc.wantStatus || got.ReviewerStatus != tc.wantReviewer {
+				t.Fatalf("presentation = %+v, want %s/%s", got, tc.wantStatus, tc.wantReviewer)
+			}
+		})
+	}
+}
