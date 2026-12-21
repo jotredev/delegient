@@ -1100,17 +1100,17 @@ func TestApplySymlinks(t *testing.T) {
 	}
 	project := t.TempDir()
 	workspace := t.TempDir()
-	if err := os.WriteFile(filepath.Join(project, ".env"), []byte("X=1"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(project, "shared.cfg"), []byte("X=1"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
 	// A present source is linked; a missing source is skipped, not an error.
-	if err := applySymlinks(project, workspace, []string{".env", "missing.txt"}); err != nil {
+	if _, err := applySymlinks(context.Background(), project, workspace, []string{"shared.cfg", "missing.txt"}, nil); err != nil {
 		t.Fatalf("applySymlinks: %v", err)
 	}
-	target := filepath.Join(workspace, ".env")
+	target := filepath.Join(workspace, "shared.cfg")
 	if data, err := os.ReadFile(target); err != nil || string(data) != "X=1" {
-		t.Fatalf("symlinked .env = %q err=%v", data, err)
+		t.Fatalf("symlinked file = %q err=%v", data, err)
 	}
 	if _, err := os.Lstat(filepath.Join(workspace, "missing.txt")); !os.IsNotExist(err) {
 		t.Fatal("missing source should not have been linked")
@@ -1124,7 +1124,7 @@ func TestApplySymlinksRejectsParentTraversal(t *testing.T) {
 	// before any stat/link runs, so a project config cannot link in arbitrary
 	// host files.
 	for _, bad := range []string{"../escape", "/etc/passwd", "a/../../b", ".."} {
-		if err := applySymlinks(project, workspace, []string{bad}); err == nil {
+		if _, err := applySymlinks(context.Background(), project, workspace, []string{bad}, nil); err == nil {
 			t.Fatalf("applySymlinks(%q) accepted an unsafe path", bad)
 		}
 	}
