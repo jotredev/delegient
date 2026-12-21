@@ -42,17 +42,13 @@ In `<root>`, write each `'` as `''`. The useful columns are `setup_script`, `arc
 | `[scripts.run.<name>]` actions | a command Cue named `<name>` for each action; see below |
 | `environment_variables.<KEY>` and `environment_variables.local.<KEY>` | project environment: `--env KEY=VALUE` |
 | `prompts.general`, `custom_prompt_general` | agent rules: `--agent-rules` |
-| `.worktreeinclude` | nothing; Delegient copies the files it names into each new worktree itself |
-| `file_include_globs`, else `.env*`, when the repository has no `.worktreeinclude` | a Setup step that copies those ignored files; see below |
+| `.worktreeinclude` | nothing; Delegient copies the ignored files it names, except `.env*`, into each new worktree itself |
+| `file_include_globs`, else `.env*`, when the repository has no `.worktreeinclude` | nothing for `.env*`; see below |
 | `environment_variables.cloud`, `git.*`, `run_mode`, `run_script_mode`, other `prompts.*` and `custom_prompt_*` | nothing; list them as skipped |
 
 A run action is a table with `command`, optional `args`, `options.cwd`, `hide`, and `available_in`. Append each of `args` to the command, shell-quoted. When `options.cwd` is set and is not `.`, put `cd -- <cwd> &&` before the command, with `<cwd>` shell-quoted. Skip an action with `hide = true`, and one whose `available_in` does not include `"local"`.
 
-To copy ignored files, put this step before the setup script, so the script finds `.env` when it runs. Pass one `:(glob)` pathspec for each pattern. Prefix `**/` to a pattern that has no `/`, and use `:(exclude,glob)` for a pattern that starts with `!`.
-
-```sh
-git -C "$DELEGIENT_SOURCE_TREE_PATH" ls-files -z --others --ignored --exclude-standard -- ':(glob)**/.env*' | xargs -0 sh -c 'for f; do [ -e "$f" ] || { mkdir -p "$(dirname "$f")" && cp -pR "$DELEGIENT_SOURCE_TREE_PATH/$f" "$f"; }; done' sh
-```
+Do not add a step that copies `.env*` files (any file whose name starts with `.env`, including `.envrc`). Delegient never passes those files, or their values, to a worker, and you must not read them. The variable names are in `.delegient/env-names.txt` in the worker's copy. Tell the user that `.env*` files are not carried over, and that values they want the agent to have must go in project environment (`--env KEY=VALUE`), which the agent can see, so no secrets.
 
 ## 4. Replace Conductor variables
 
