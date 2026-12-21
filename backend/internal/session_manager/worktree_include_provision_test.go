@@ -15,14 +15,14 @@ func TestProvisionWorkspaceWorktreeIncludeBeforeSetup(t *testing.T) {
 		t.Skip("Setup command uses a POSIX shell")
 	}
 	project := newManagerGitRepo(t)
-	writeTestFile(t, filepath.Join(project, ".gitignore"), ".env\n")
-	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env\n")
-	writeTestFile(t, filepath.Join(project, ".env"), "local configuration\n")
+	writeTestFile(t, filepath.Join(project, ".gitignore"), "app.settings\n")
+	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), "app.settings\n")
+	writeTestFile(t, filepath.Join(project, "app.settings"), "local configuration\n")
 	runManagerGit(t, project, "add", ".gitignore", ".worktreeinclude")
 	runManagerGit(t, project, "commit", "-m", "include local configuration")
 	workspace, adapter := newIncludedWorktree(t, project)
 	record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{
-		PostCreate: []string{"test -f .env && test ! -L .env && cp .env setup-read"},
+		PostCreate: []string{"test -f app.settings && test ! -L app.settings && cp app.settings setup-read"},
 	}}
 	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, workspace); err != nil {
 		t.Fatal(err)
@@ -30,8 +30,8 @@ func TestProvisionWorkspaceWorktreeIncludeBeforeSetup(t *testing.T) {
 	if got, err := os.ReadFile(filepath.Join(workspace, "setup-read")); err != nil || string(got) != "local configuration\n" {
 		t.Fatalf("Setup read = %q, %v", got, err)
 	}
-	writeTestFile(t, filepath.Join(workspace, ".env"), "session edit\n")
-	if got, err := os.ReadFile(filepath.Join(project, ".env")); err != nil || string(got) != "local configuration\n" {
+	writeTestFile(t, filepath.Join(workspace, "app.settings"), "session edit\n")
+	if got, err := os.ReadFile(filepath.Join(project, "app.settings")); err != nil || string(got) != "local configuration\n" {
 		t.Fatalf("source changed after session edit: %q, %v", got, err)
 	}
 }
