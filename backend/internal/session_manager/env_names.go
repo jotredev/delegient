@@ -44,6 +44,16 @@ func collectEnvFiles(ctx context.Context, p, rel string, visited map[string]bool
 		return err
 	}
 	named := isEnvFileName(filepath.Base(p))
+	// EvalSymlinks hides the names a chain of links passes through, so each
+	// hop is checked: local.conf -> .env.local -> secrets/local.conf is blocked.
+	viaEnv, chainErr := linkChainPassesThroughEnv(p)
+	if chainErr != nil {
+		return fmt.Errorf("inspect %s: %w", rel, chainErr)
+	}
+	if viaEnv {
+		*found = append(*found, rel)
+		return nil
+	}
 	resolved, err := filepath.EvalSymlinks(p)
 	if err == nil {
 		var info os.FileInfo
@@ -78,10 +88,46 @@ func collectEnvFiles(ctx context.Context, p, rel string, visited map[string]bool
 	return fmt.Errorf("inspect %s: %w", rel, err)
 }
 
+// maxLinkHops bounds how many links one path may chain; more is treated as a
+// loop and refused.
+const maxLinkHops = 40
+
+// linkChainPassesThroughEnv follows p one link at a time and reports whether
+// any target on the way is named .env*. A path that is not a link, or a link
+// whose next hop does not exist, ends the chain without error.
+func linkChainPassesThroughEnv(p string) (bool, error) {
+	current := p
+	for range maxLinkHops {
+		info, err := os.Lstat(current)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return false, nil
+			}
+			return false, err
+		}
+		if info.Mode()&fs.ModeSymlink == 0 {
+			return false, nil
+		}
+		target, err := os.Readlink(current)
+		if err != nil {
+			return false, err
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(filepath.Dir(current), target)
+		}
+		if isEnvFileName(filepath.Base(target)) {
+			return true, nil
+		}
+		current = target
+	}
+	return false, errors.New("too many levels of symbolic links")
+}
+
 // envVariableNames reads a .env* file and returns its variable names only.
 // It accepts KEY=value and export KEY=value lines; comments, blank lines, lines
 // without "=" and the lines of a multi-line quoted value are skipped so no
-// value can leak. Anything but a regular file is refused without being opened.
+// value can leak. A value whose end cannot be found safely (see
+// errUndelimitableValue) makes it return no names at all. Anything but a regular file is refused without being opened.
 func envVariableNames(ctx context.Context, p string) ([]string, error) {
 	info, err := os.Stat(p)
 	if err != nil {
@@ -96,9 +142,10 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 	}
 	defer func() { _ = f.Close() }()
 	var names []string
-	// quote is the quote of a multi-line value still open; its lines hold
-	// values only, so they are skipped until the closing quote.
-	var quote byte
+	// open is the multi-line value still open; its lines hold values only, so
+	// they are skipped until it closes.
+	var open valueState
+	continued := false
 	first := true
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
@@ -112,10 +159,15 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 			first = false
 		}
 		line := strings.TrimSpace(text)
-		if quote != 0 {
-			if closesQuote(line, quote) {
-				quote = 0
+		if open.quote != 0 {
+			if closesQuote(line, open.quote, open.escapes) {
+				open = valueState{}
 			}
+			continue
+		}
+		if continued {
+			// The previous line ended with a backslash: this is its value.
+			continued = endsWithBackslash(line)
 			continue
 		}
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -129,12 +181,14 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 		if !ok {
 			continue
 		}
-		// An open quote is tracked even when the name is rejected, so the
+		// An open value is tracked even when the name is rejected, so the
 		// rest of a multi-line value is never read as names.
 		value = strings.TrimSpace(value)
-		if value != "" && strings.ContainsRune("\"'`", rune(value[0])) && !closesQuote(value[1:], value[0]) {
-			quote = value[0]
+		if undelimitableValue(value) {
+			return nil, errUndelimitableValue
 		}
+		open = openValue(value)
+		continued = open.quote == 0 && endsWithBackslash(value)
 		if name = strings.TrimSpace(name); validEnvName(name) {
 			names = append(names, name)
 		}
@@ -142,10 +196,51 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 	return names, scanner.Err()
 }
 
-// closesQuote reports whether text holds the unescaped closing quote q.
-func closesQuote(text string, q byte) bool {
+// errUndelimitableValue means a value uses shell syntax whose end cannot be
+// found safely line by line ($'..', $"..", $(..), (..), heredocs). The file is
+// then listed with its header only: losing names beats leaking a value.
+var errUndelimitableValue = errors.New("a value cannot be delimited safely")
+
+func undelimitableValue(value string) bool {
+	return strings.HasPrefix(value, "$'") || strings.HasPrefix(value, "$\"") ||
+		strings.HasPrefix(value, "$(") || strings.HasPrefix(value, "(") ||
+		strings.Contains(value, "<<")
+}
+
+// valueState describes a multi-line value that a line leaves open: a quote
+// (single, double or backtick) not closed on the same line.
+type valueState struct {
+	quote   byte
+	escapes bool
+}
+
+// openValue reports what the value of one assignment leaves open.
+func openValue(value string) valueState {
+	if value == "" {
+		return valueState{}
+	}
+	switch value[0] {
+	case '"':
+		if !closesQuote(value[1:], '"', true) {
+			return valueState{quote: '"', escapes: true}
+		}
+	case '\'':
+		if !closesQuote(value[1:], '\'', false) {
+			return valueState{quote: '\''}
+		}
+	case '`':
+		if !closesQuote(value[1:], '`', false) {
+			return valueState{quote: '`'}
+		}
+	}
+	return valueState{}
+}
+
+// closesQuote reports whether text holds the closing quote q, skipping a
+// backslash-escaped character when escapes is set.
+func closesQuote(text string, q byte, escapes bool) bool {
 	for i := 0; i < len(text); i++ {
-		if text[i] == '\\' && q == '"' {
+		if text[i] == '\\' && escapes {
 			i++
 			continue
 		}
@@ -154,6 +249,16 @@ func closesQuote(text string, q byte) bool {
 		}
 	}
 	return false
+}
+
+// endsWithBackslash reports whether a line ends in an odd run of backslashes,
+// which continues the value on the next line.
+func endsWithBackslash(line string) bool {
+	n := 0
+	for i := len(line) - 1; i >= 0 && line[i] == '\\'; i-- {
+		n++
+	}
+	return n%2 == 1
 }
 
 func validEnvName(name string) bool {
@@ -173,8 +278,9 @@ func validEnvName(name string) bool {
 // writeEnvNames gives the worker the variable names of the blocked .env*
 // files, never their values, in .delegient/env-names.txt. The file is kept out
 // of Git and only created when something was blocked. It is published inside
-// the workspace root without following or truncating anything that already
-// sits at the target, so a link planted by the branch cannot redirect it.
+// the workspace root without following, truncating or deleting anything the
+// branch keeps at the target, so a link planted by the branch cannot redirect
+// it and a tracked file is never lost.
 func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspacePath string, workspace ports.Workspace, blocked []string, logger *slog.Logger) error {
 	blocked = uniqueSorted(blocked)
 	if len(blocked) == 0 {
@@ -216,9 +322,8 @@ func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspaceP
 		return fmt.Errorf(".env names: %w", err)
 	}
 	defer func() { _ = root.Close() }()
-	// Git refuses to look through a link, so one the branch planted at the
-	// folder goes first (the link itself, never its destination).
-	if err := prepareEnvNamesFolder(root); err != nil {
+	// Git refuses to look through a link, so the folder is checked first.
+	if err := prepareEnvNamesFolder(ctx, root); err != nil {
 		return err
 	}
 	// A rule in the branch's .gitignore can re-include the file.
@@ -229,18 +334,25 @@ func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspaceP
 	if !strings.Contains(string(ignored), envNamesFile) {
 		return fmt.Errorf(".env names: the session does not ignore %s; remove the rule that re-includes it, then try again", envNamesFile)
 	}
-	return publishEnvNames(root, out.String())
+	return publishEnvNames(ctx, root, out.String())
 }
 
-// prepareEnvNamesFolder makes .delegient a real folder inside root. A link or
-// file the branch left there is removed itself, never followed.
-func prepareEnvNamesFolder(root *os.Root) error {
+// errEnvNamesConflict is returned when the branch already has something of its
+// own where the names file or its folder must go. It is never removed.
+var errEnvNamesConflict = errors.New("the path is already used by the branch")
+
+// prepareEnvNamesFolder makes .delegient a real folder inside root. A file or
+// link the branch keeps there is left alone and reported as a conflict.
+func prepareEnvNamesFolder(ctx context.Context, root *os.Root) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	dir := path.Dir(envNamesFile)
-	if info, err := root.Lstat(dir); err == nil && !info.IsDir() {
-		if err := root.Remove(dir); err != nil {
-			return fmt.Errorf(".env names: %w", err)
-		}
-	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+	info, err := root.Lstat(dir)
+	switch {
+	case err == nil && !info.IsDir():
+		return fmt.Errorf(".env names: %s: %w; move it so the names file can be created", dir, errEnvNamesConflict)
+	case err != nil && !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf(".env names: %w", err)
 	}
 	if err := root.MkdirAll(dir, 0o750); err != nil {
@@ -249,15 +361,23 @@ func prepareEnvNamesFolder(root *os.Root) error {
 	return nil
 }
 
-// publishEnvNames creates .delegient/env-names.txt inside root. A link or file
-// the branch left at the target is removed itself (never its destination) and
-// the file is created exclusively.
-func publishEnvNames(root *os.Root, content string) error {
-	if _, err := root.Lstat(envNamesFile); err == nil {
+// publishEnvNames creates .delegient/env-names.txt inside root, exclusively. An
+// earlier regular copy of this file (an ignored, untracked leftover from a
+// previous provisioning) is replaced; a link or anything else the branch put
+// there is a conflict and is never touched.
+func publishEnvNames(ctx context.Context, root *os.Root, content string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	info, err := root.Lstat(envNamesFile)
+	switch {
+	case err == nil && info.Mode().IsRegular():
 		if err := root.Remove(envNamesFile); err != nil {
 			return fmt.Errorf(".env names: %w", err)
 		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	case err == nil:
+		return fmt.Errorf(".env names: %s: %w; move it so the names file can be created", envNamesFile, errEnvNamesConflict)
+	case !errors.Is(err, fs.ErrNotExist):
 		return fmt.Errorf(".env names: %w", err)
 	}
 	f, err := root.OpenFile(envNamesFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)

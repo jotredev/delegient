@@ -293,34 +293,215 @@ func TestWriteEnvNamesNeverWritesThroughALinkTheBranchPlanted(t *testing.T) {
 			outside := t.TempDir()
 			victim := filepath.Join(outside, "victim.txt")
 			writeTestFile(t, victim, "keep me")
+			link := filepath.Join(workspace, ".delegient", "env-names.txt")
 			if layout == "file link" {
 				if err := os.MkdirAll(filepath.Join(workspace, ".delegient"), 0o750); err != nil {
-					t.Fatal(err)
-				}
-				if err := os.Symlink(victim, filepath.Join(workspace, ".delegient", "env-names.txt")); err != nil {
 					t.Fatal(err)
 				}
 			} else {
 				writeTestFile(t, filepath.Join(outside, "env-names.txt"), "keep me")
 				victim = filepath.Join(outside, "env-names.txt")
-				if err := os.Symlink(outside, filepath.Join(workspace, ".delegient")); err != nil {
-					t.Fatal(err)
-				}
+				link = filepath.Join(workspace, ".delegient")
 			}
-			if err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, []string{".env"}, nil); err != nil {
+			target := victim
+			if layout == "folder link" {
+				target = outside
+			}
+			if err := os.Symlink(target, link); err != nil {
 				t.Fatal(err)
 			}
-			if got, err := os.ReadFile(victim); err != nil || string(got) != "keep me" {
-				t.Fatalf("outside file changed: %q, %v", got, err)
+			err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, []string{".env"}, nil)
+			if !errors.Is(err, errEnvNamesConflict) {
+				t.Fatalf("a planted link was not reported as a conflict: %v", err)
 			}
-			got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
-			if err != nil || !strings.Contains(string(got), "# .env\nKEY\n") {
-				t.Fatalf("names file = %q, %v", got, err)
+			if got, readErr := os.ReadFile(victim); readErr != nil || string(got) != "keep me" {
+				t.Fatalf("outside file changed: %q, %v", got, readErr)
 			}
-			if info, err := os.Lstat(filepath.Join(workspace, ".delegient")); err != nil || !info.IsDir() {
-				t.Fatalf(".delegient is not a real folder: %v, %v", info, err)
+			if info, statErr := os.Lstat(link); statErr != nil || info.Mode()&os.ModeSymlink == 0 {
+				t.Fatalf("the branch's link was removed: %v, %v", info, statErr)
 			}
 		})
+	}
+}
+
+func TestWriteEnvNamesKeepsAFileTheBranchOwns(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".env"), "KEY=1\n")
+	workspace, adapter := newIncludedWorktree(t, project)
+	writeTestFile(t, filepath.Join(workspace, ".delegient"), "versioned by the branch")
+	err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, []string{".env"}, nil)
+	if !errors.Is(err, errEnvNamesConflict) {
+		t.Fatalf("a file at .delegient was not reported as a conflict: %v", err)
+	}
+	if got, readErr := os.ReadFile(filepath.Join(workspace, ".delegient")); readErr != nil || string(got) != "versioned by the branch" {
+		t.Fatalf("the branch's file changed: %q, %v", got, readErr)
+	}
+}
+
+func TestWriteEnvNamesReplacesItsOwnEarlierCopyOnResume(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".env"), "FIRST=1\n")
+	workspace, adapter := newIncludedWorktree(t, project)
+	record := domain.ProjectRecord{Path: project}
+	if err := writeEnvNames(context.Background(), record, workspace, adapter, []string{".env"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, filepath.Join(project, ".env"), "SECOND=1\n")
+	if err := writeEnvNames(context.Background(), record, workspace, adapter, []string{".env"}, nil); err != nil {
+		t.Fatalf("provisioning again failed: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+	if err != nil || !strings.Contains(string(got), "SECOND") || strings.Contains(string(got), "FIRST") {
+		t.Fatalf("names file = %q, %v", got, err)
+	}
+}
+
+func TestWriteEnvNamesDoesNotTouchTheWorkspaceWhenCancelled(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".env"), "KEY=1\n")
+	workspace, adapter := newIncludedWorktree(t, project)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := writeEnvNames(ctx, domain.ProjectRecord{Path: project}, workspace, adapter, []string{".env"}, nil); err == nil {
+		t.Fatal("a cancelled write succeeded")
+	}
+	if _, err := os.Lstat(filepath.Join(workspace, ".delegient")); !os.IsNotExist(err) {
+		t.Fatalf("the workspace was modified after cancellation: %v", err)
+	}
+	root, err := os.OpenRoot(workspace)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = root.Close() }()
+	if err := prepareEnvNamesFolder(ctx, root); err == nil {
+		t.Error("prepareEnvNamesFolder ignored a cancelled context")
+	}
+	if err := publishEnvNames(ctx, root, "x"); err == nil {
+		t.Error("publishEnvNames ignored a cancelled context")
+	}
+}
+
+func TestApplySymlinksBlocksAChainOfLinksThroughAnEnvFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	project := t.TempDir()
+	workspace := t.TempDir()
+	writeTestFile(t, filepath.Join(project, "secrets", "local.conf"), "TOKEN="+sentinelLocal+"\n")
+	writeTestFile(t, filepath.Join(project, "config", "ok.txt"), "ok")
+	for link, target := range map[string]string{
+		".env.local":                          filepath.Join("secrets", "local.conf"),
+		filepath.Join("config", "local.conf"): filepath.Join("..", ".env.local"),
+	} {
+		if err := os.Symlink(target, filepath.Join(project, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	blocked, err := applySymlinks(context.Background(), project, workspace, []string{"config"}, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, statErr := os.Lstat(filepath.Join(workspace, "config")); !os.IsNotExist(statErr) {
+		t.Fatalf("a folder reaching a .env* through a chain of links was linked: %v", statErr)
+	}
+	if strings.Join(blocked, ",") != "config/local.conf" {
+		t.Fatalf("blocked = %v", blocked)
+	}
+}
+
+func TestLinkChainLoopIsRefused(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	dir := t.TempDir()
+	if err := os.Symlink("b", filepath.Join(dir, "a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("a", filepath.Join(dir, "b")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := linkChainPassesThroughEnv(filepath.Join(dir, "a")); err == nil {
+		t.Fatal("a loop of links was not refused")
+	}
+}
+
+func TestEnvVariableNamesListsNothingWhenAValueCannotBeDelimited(t *testing.T) {
+	cases := map[string]string{
+		"ansi-c quote":  "export KEY=$'start\nSENTINEL_INNER_LINE==\nend'\nAFTER=1\n",
+		"escaped quote": "export ESC=$'it\\'s\nSENTINEL_INNER_LINE==\nend'\n",
+		"locale quote":  "KEY=$\"start\nSENTINEL_INNER_LINE==\nend\"\n",
+		"substitution":  "SUB=$(\nSENTINEL_INNER_LINE==\n)\n",
+		"subshell":      "ARR=(\nSENTINEL_INNER_LINE==\n)\n",
+		"heredoc":       "TEXT=$(cat <<EOF\nSENTINEL_INNER_LINE==\nEOF\n)\n",
+	}
+	for name, content := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), ".envrc")
+			writeTestFile(t, path, "BEFORE=1\n"+content)
+			names, err := envVariableNames(context.Background(), path)
+			if !errors.Is(err, errUndelimitableValue) || len(names) != 0 {
+				t.Fatalf("names = %v, err = %v", names, err)
+			}
+		})
+	}
+}
+
+func TestEnvVariableNamesSkipsBackslashContinuations(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	writeTestFile(t, path, "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n")
+	names, err := envVariableNames(context.Background(), path)
+	if err != nil || strings.Join(names, ",") != "CONT,LAST" {
+		t.Fatalf("names = %v, err = %v", names, err)
+	}
+}
+
+func TestWriteEnvNamesListsOnlyTheHeaderForAnUndelimitableFile(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".envrc"), "export KEY=$'start\nSENTINEL_INNER_LINE==\nend'\n")
+	workspace, adapter := newIncludedWorktree(t, project)
+	if err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, []string{".envrc"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+	if err != nil || !strings.Contains(string(got), "# .envrc\n") || strings.Contains(string(got), "SENTINEL") || strings.Contains(string(got), "KEY") {
+		t.Fatalf("names file = %q, %v", got, err)
+	}
+}
+
+func TestWriteEnvNamesKeepsWhatARestoreBroughtBack(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".env"), "KEY=1\n")
+	// A versioned .delegient file, as a branch can carry it.
+	writeTestFile(t, filepath.Join(project, ".delegient"), "versioned content")
+	runManagerGit(t, project, "add", ".delegient")
+	runManagerGit(t, project, "commit", "-m", "version .delegient")
+	workspace, adapter := newIncludedWorktree(t, project)
+	err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, []string{".env"}, nil)
+	if !errors.Is(err, errEnvNamesConflict) {
+		t.Fatalf("a versioned .delegient was not reported as a conflict: %v", err)
+	}
+	if got, readErr := os.ReadFile(filepath.Join(workspace, ".delegient")); readErr != nil || string(got) != "versioned content" {
+		t.Fatalf("versioned file changed: %q, %v", got, readErr)
+	}
+	if out := runManagerGit(t, workspace, "status", "--porcelain"); strings.TrimSpace(out) != "" {
+		t.Fatalf("the worktree has changes a commit could pick up: %q", out)
+	}
+
+}
+
+func TestWriteEnvNamesKeepsContentARestoreRecoveredInsideDelegient(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".env"), "KEY=1\n")
+	workspace, adapter := newIncludedWorktree(t, project)
+	writeTestFile(t, filepath.Join(workspace, ".delegient", "recovered.txt"), "recovered by ApplyPreserved")
+	if err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, []string{".env"}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "recovered.txt")); err != nil || string(got) != "recovered by ApplyPreserved" {
+		t.Fatalf("restored content changed: %q, %v", got, err)
+	}
+	if got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt")); err != nil || !strings.Contains(string(got), "# .env\nKEY\n") {
+		t.Fatalf("names file = %q, %v", got, err)
 	}
 }
 
