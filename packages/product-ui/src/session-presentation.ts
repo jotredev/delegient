@@ -2,6 +2,7 @@ import { isDisplayStatus, isKanbanColumn } from "./session-models";
 import type {
 	DisplayStatus,
 	KanbanColumn,
+	ReviewerStatus,
 	SessionActivity,
 	SessionActivityState,
 	SessionStatus,
@@ -16,7 +17,8 @@ export type SessionPresentationMessageKey =
 	| `zone.${AttentionZone}`
 	| `column.${KanbanColumn}`
 	| `timeline.${SessionTimelinePillStatus}`
-	| (typeof displayStatusLabelKeys)[DisplayStatus];
+	| (typeof displayStatusLabelKeys)[DisplayStatus]
+	| `reviewerStatus.${string}`;
 
 export type ProductUITranslator = (
 	key: SessionPresentationMessageKey,
@@ -55,15 +57,11 @@ const englishLabels: Record<SessionPresentationMessageKey, string> = {
 	"zone.done": "Terminated",
 	"column.building": "Building",
 	"column.validating": "Validating",
-	// Deliberate: this lane is the review-feedback loop, not a queue of PRs
-	// awaiting a first human review. It is the fallthrough of
-	// derivePRKanbanColumn, so a card lands here whenever the PR is in its
-	// review cycle and no AO loop is turning it -- awaiting review, carrying
-	// feedback someone has to answer, or holding a failing check someone has to
-	// decide about. The next turn is a person's, but the loop is the same one
-	// "validating" holds while AO turns it. The enum stays needs_review, so
-	// different wording later is one string per locale.
-	"column.needs_review": "In review",
+	// This lane holds only what is the person's to act on: a review that is
+	// theirs, a reviewer that did not finish, or comments to answer. The daemon
+	// derives the column; the enum stays needs_review, so wording is one string
+	// per locale.
+	"column.needs_review": "Your turn",
 	"column.ready": "Ready",
 	"column.archive": "Archive",
 	"timeline.no_signal": "No Signal",
@@ -79,7 +77,8 @@ const englishLabels: Record<SessionPresentationMessageKey, string> = {
 	"displayStatus.idle": "Idle",
 	"displayStatus.fixingCiFailures": "Fixing CI failures",
 	"displayStatus.addressingComments": "Addressing comments",
-	"displayStatus.reviewScheduled": "Review scheduled",
+	"displayStatus.checking": "Checking",
+	"displayStatus.yourReview": "Your review",
 	"displayStatus.reviewing": "Reviewing",
 	"displayStatus.retryingReview": "Retrying review",
 	"displayStatus.draft": "Draft",
@@ -96,6 +95,14 @@ const englishLabels: Record<SessionPresentationMessageKey, string> = {
 	"displayStatus.merged": "Merged",
 	"displayStatus.closedWithoutMerge": "Closed without merge",
 	"displayStatus.terminated": "Terminated",
+	"reviewerStatus.noPr": "No PR yet",
+	"reviewerStatus.scheduled": "Scheduled",
+	"reviewerStatus.reviewing": "Reviewing",
+	"reviewerStatus.approved": "Approved",
+	"reviewerStatus.changesRequested": "Requested changes",
+	"reviewerStatus.cancelled": "Cancelled",
+	"reviewerStatus.retrying": "Didn't finish · retrying",
+	"reviewerStatus.failed": "Didn't finish · needs attention",
 };
 
 /**
@@ -113,11 +120,12 @@ export const displayStatusLabelKeys: Record<DisplayStatus, `displayStatus.${stri
 	Idle: "displayStatus.idle",
 	"Fixing CI failures": "displayStatus.fixingCiFailures",
 	"Addressing comments": "displayStatus.addressingComments",
-	"Review scheduled": "displayStatus.reviewScheduled",
 	Reviewing: "displayStatus.reviewing",
 	"Retrying review": "displayStatus.retryingReview",
 	Draft: "displayStatus.draft",
+	Checking: "displayStatus.checking",
 	"Awaiting review": "displayStatus.awaitingReview",
+	"Your review": "displayStatus.yourReview",
 	"Review failed": "displayStatus.reviewFailed",
 	"Review cancelled": "displayStatus.reviewCancelled",
 	"CI failing": "displayStatus.ciFailing",
@@ -148,6 +156,119 @@ export function getDisplayStatusLabel(
 }
 
 export const defaultProductUITranslator: ProductUITranslator = (key) => englishLabels[key];
+
+/**
+ * The one presentation table every surface reads (sidebar row, board pill,
+ * hover card). The daemon derives the status; this only says how to draw it.
+ * `needsYou` is the person's turn: it is the only reason a status earns amber
+ * or a pulse. Coral (`failure`) marks something broken that AO or the author
+ * still has to fix.
+ */
+export type StatusTone =
+	| "working"
+	| "needs-you"
+	| "validating"
+	| "in-review"
+	| "ready"
+	| "merged"
+	| "failure"
+	| "idle";
+
+export type StatusGlyph = "spinner" | "question" | "alert" | "pr" | "merge" | "dot";
+
+export type StatusPresentation = {
+	labelKey: SessionPresentationMessageKey;
+	tone: StatusTone;
+	glyph: StatusGlyph;
+	spinning: boolean;
+	needsYou: boolean;
+};
+
+function status(
+	labelKey: SessionPresentationMessageKey,
+	tone: StatusTone,
+	glyph: StatusGlyph,
+	needsYouFlag = false,
+): StatusPresentation {
+	return { labelKey, tone, glyph, spinning: glyph === "spinner", needsYou: needsYouFlag };
+}
+
+export const displayStatusPresentation: Record<DisplayStatus, StatusPresentation> = {
+	Working: status("displayStatus.working", "working", "spinner"),
+	Blocked: status("displayStatus.blocked", "in-review", "question", true),
+	"Needs input": status("displayStatus.needsInput", "in-review", "question", true),
+	"Fixing CI failures": status("displayStatus.fixingCiFailures", "working", "spinner"),
+	"Addressing comments": status("displayStatus.addressingComments", "working", "spinner"),
+	Draft: status("displayStatus.draft", "idle", "dot"),
+	Idle: status("displayStatus.idle", "idle", "dot"),
+	Interrupted: status("displayStatus.interrupted", "idle", "dot"),
+	"No signal": status("displayStatus.noSignal", "idle", "dot"),
+	Exited: status("displayStatus.exited", "failure", "dot"),
+	Checking: status("displayStatus.checking", "validating", "dot"),
+	"Awaiting review": status("displayStatus.awaitingReview", "idle", "dot"),
+	Reviewing: status("displayStatus.reviewing", "validating", "spinner"),
+	"Changes requested": status("displayStatus.changesRequested", "failure", "alert"),
+	"CI failing": status("displayStatus.ciFailing", "failure", "alert"),
+	"Merge conflicts": status("displayStatus.mergeConflicts", "failure", "alert"),
+	"Review cancelled": status("displayStatus.reviewCancelled", "idle", "dot"),
+	"Retrying review": status("displayStatus.retryingReview", "idle", "dot"),
+	"Waiting on base PR": status("displayStatus.waitingOnBasePR", "idle", "dot"),
+	"Your review": status("displayStatus.yourReview", "in-review", "alert", true),
+	"Review failed": status("displayStatus.reviewFailed", "in-review", "alert", true),
+	Commented: status("displayStatus.commented", "in-review", "alert", true),
+	Mergeable: status("displayStatus.mergeable", "ready", "pr"),
+	Approved: status("displayStatus.approved", "ready", "pr"),
+	Merged: status("displayStatus.merged", "merged", "merge"),
+	"Closed without merge": status("displayStatus.closedWithoutMerge", "idle", "dot"),
+	Terminated: status("displayStatus.terminated", "idle", "dot"),
+};
+
+export const reviewerStatusPresentation: Record<ReviewerStatus, StatusPresentation> = {
+	no_pr: status("reviewerStatus.noPr", "idle", "dot"),
+	scheduled: status("reviewerStatus.scheduled", "idle", "dot"),
+	reviewing: status("reviewerStatus.reviewing", "validating", "spinner"),
+	approved: status("reviewerStatus.approved", "ready", "dot"),
+	changes_requested: status("reviewerStatus.changesRequested", "failure", "dot"),
+	cancelled: status("reviewerStatus.cancelled", "idle", "dot"),
+	retrying: status("reviewerStatus.retrying", "idle", "dot"),
+	failed: status("reviewerStatus.failed", "in-review", "alert"),
+};
+
+/** True when the person has to act: the only states that earn amber or a pulse. */
+export function needsYou(status: DisplayStatus): boolean {
+	return displayStatusPresentation[status].needsYou;
+}
+
+/**
+ * Whether it is the person's turn on a session. Reads the table when the
+ * daemon sent a status; only a daemon too old to send one falls back to the
+ * coarse status. Terminated sessions and recovery overlays never ask for it.
+ */
+export function sessionNeedsYou(session: {
+	activity?: SessionActivity | null;
+	displayStatus?: string;
+	isTerminated?: boolean;
+	status: SessionStatus;
+	statusPresentation?: unknown;
+}): boolean {
+	if (session.statusPresentation || session.isTerminated || session.status === "terminated") return false;
+	if (session.displayStatus !== undefined) {
+		return isDisplayStatus(session.displayStatus) && needsYou(session.displayStatus);
+	}
+	return (
+		session.activity?.state === "blocked" ||
+		session.activity?.state === "waiting_input" ||
+		session.status === "needs_input" ||
+		session.status === "commented"
+	);
+}
+
+/** The presentation for a daemon phrase, or undefined for one this build does not know. */
+export function getDisplayStatusPresentation(displayStatus: string | undefined): StatusPresentation | undefined {
+	return displayStatus !== undefined && isDisplayStatus(displayStatus)
+		? displayStatusPresentation[displayStatus]
+		: undefined;
+}
 
 export type AgentActivityView = {
 	state: SessionActivityState;

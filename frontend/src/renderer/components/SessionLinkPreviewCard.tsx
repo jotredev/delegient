@@ -1,4 +1,4 @@
-import { limitBoardPullRequests } from "@aoagents/product-ui";
+import { getDisplayStatusLabel, getDisplayStatusPresentation, limitBoardPullRequests, type StatusTone } from "@aoagents/product-ui";
 import { BrowserIcon } from "./icons";
 import { mediaCrossOrigin } from "../lib/file-media";
 import { useMemo, useState } from "react";
@@ -21,6 +21,7 @@ import { prCanMerge, prCardPresentation, prMergeRoute, sessionPRDisplaySummaries
 import { useSessionLinkSource } from "../lib/use-session-link-navigation";
 import { isInlineArtifactUrl } from "../../shared/agent-page-url";
 import { LOCAL_HOST } from "../lib/hosts";
+import type { MessageKey } from "../i18n";
 import type { SessionArtifact, WorkspaceSession } from "../types/workspace";
 import { AgentAvatar } from "./AgentAvatar";
 import { HoverCardContent, useHoverCardDismiss } from "./ui/hover-card";
@@ -93,9 +94,17 @@ function statusDot(session: WorkspaceSession) {
 	return cn("size-1.5 shrink-0 rounded-full", dot.className, dot.breathe && "animate-status-pulse");
 }
 
+// The PR chip tones that the shared presentation table's tones draw as.
+const PR_TONE_FOR_STATUS_TONE: Partial<Record<StatusTone, PRDisplayTone>> = {
+	"needs-you": "warning",
+	"in-review": "review",
+	failure: "warning",
+};
+
 function compactPRStatus(
 	pr: ReturnType<typeof sessionPRDisplaySummaries>[number],
 	t: TFunction,
+	displayStatus?: string,
 ): { label: string; tone: PRDisplayTone } {
 	const primary = prCardPresentation(pr).primary;
 	if (pr.state === "merged" || pr.state === "closed" || pr.state === "draft") return primary;
@@ -112,8 +121,12 @@ function compactPRStatus(
 		|| pr.review.decision === "changes_requested"
 		|| pr.review.decision === "review_required"
 		|| pr.review.hasUnresolvedHumanComments;
+	// A blocked PR is coloured by the session's derived status (the same table
+	// the sidebar and board read), so the chip never disagrees with the pill above.
+	const presentation = getDisplayStatusPresentation(displayStatus);
+	const tone = (presentation && PR_TONE_FOR_STATUS_TONE[presentation.tone]) || primary.tone;
 	return blocked
-		? { label: t("pr.merge.blocked"), tone: primary.tone }
+		? { label: t("pr.merge.blocked"), tone }
 		: { label: t("pr.card.open"), tone: "neutral" };
 }
 
@@ -125,7 +138,9 @@ function SessionCardBody({ session, detail }: { session: WorkspaceSession; detai
 		? t("session.statusUnavailable")
 		: session.needsResume && !session.isTerminated
 			? t("session.importedNotOpened")
-			: session.displayStatus || getSessionStatusView(session.status, t).label;
+			: session.displayStatus
+				? getDisplayStatusLabel(session.displayStatus, (key, values) => t(key as MessageKey, values))
+				: getSessionStatusView(session.status, t).label;
 	return (
 		<div className="space-y-1.5" role="status" aria-label={`${session.title}, ${status}`}>
 			<div className="flex min-w-0 items-start gap-2">
@@ -149,7 +164,7 @@ function SessionCardBody({ session, detail }: { session: WorkspaceSession; detai
 					<p className="sr-only">{t("pr.count", { count: prs.length })}</p>
 					<div className="space-y-1">
 						{visiblePRs.map((pr) => {
-							const status = compactPRStatus(pr, t);
+							const status = compactPRStatus(pr, t, session.displayStatus);
 							const tone = prToneClasses[status.tone];
 							return (
 								<div key={`${pr.url}-${pr.number}`} className="flex min-h-5 items-center gap-1.5 text-xs">

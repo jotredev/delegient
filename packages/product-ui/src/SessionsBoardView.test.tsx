@@ -106,7 +106,7 @@ describe("SessionsBoardView", () => {
 		expect(within(screen.getByRole("region", { name: "Ready sessions" })).getByTestId("card-ready")).toBeInTheDocument();
 		// Empty lanes still render, so the four-column grid never collapses.
 		expect(screen.getByRole("region", { name: "Validating sessions" })).toBeInTheDocument();
-		expect(screen.getByRole("region", { name: "In review sessions" })).toBeInTheDocument();
+		expect(screen.getByRole("region", { name: "Your turn sessions" })).toBeInTheDocument();
 		expect(screen.getByTestId("board-horizontal-scroll")).toHaveClass("board-horizontal-scrollbar");
 	});
 
@@ -168,7 +168,7 @@ describe("SessionsBoardView", () => {
 					{
 						...baseSession,
 						id: "older-attention",
-						displayStatus: "Changes requested",
+						displayStatus: "Your review",
 						kanbanColumn: "needs_review",
 						status: "idle",
 						title: "older attention",
@@ -178,7 +178,7 @@ describe("SessionsBoardView", () => {
 			/>,
 		);
 
-		const lane = screen.getByRole("region", { name: "In review sessions" });
+		const lane = screen.getByRole("region", { name: "Your turn sessions" });
 		expect(
 			within(lane)
 				.getAllByTestId(/^card-/)
@@ -189,11 +189,9 @@ describe("SessionsBoardView", () => {
 	it.each([
 		{ displayStatus: "Blocked", status: "idle" as const },
 		{ displayStatus: "Needs input", status: "idle" as const },
-		{ displayStatus: "CI failing", status: "idle" as const },
-		{ displayStatus: "Merge conflicts", status: "idle" as const },
-		{ displayStatus: "Changes requested", status: "idle" as const },
-		{ displayStatus: undefined, status: "ci_failed" as const },
-		{ displayStatus: undefined, status: "changes_requested" as const },
+		{ displayStatus: "Your review", status: "idle" as const },
+		{ displayStatus: "Review failed", status: "idle" as const },
+		{ displayStatus: "Commented", status: "idle" as const },
 	] as const)(
 		"gives %s cards the persistent orange attention treatment",
 		({ displayStatus, status }) => {
@@ -895,7 +893,8 @@ describe("SessionsBoardView", () => {
 		const label = screen.getByText("Fixing CI failures");
 		const status = label.parentElement;
 		expect(status).toHaveAttribute("data-kanban-column", "validating");
-		expect(status).toHaveClass("text-status-validating");
+		// The pill reads the shared presentation table, not the lane colour.
+		expect(status).toHaveClass("text-status-working");
 		expect(status).not.toHaveClass("rounded-sm", "border");
 		expect(status?.style.getPropertyValue("--session-status-tone")).toBe("");
 		expect(status?.querySelector(".rounded-full")).toBeNull();

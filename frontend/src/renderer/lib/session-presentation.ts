@@ -6,6 +6,7 @@ import {
 	getAgentActivityView as getPortableAgentActivityView,
 	getAttentionZoneView as getPortableAttentionZoneView,
 	getAttentionZoneViewForZone as getPortableAttentionZoneViewForZone,
+	getDisplayStatusPresentation,
 	getKanbanColumnView as getPortableKanbanColumnView,
 	getSessionStatusView as getPortableSessionStatusView,
 	getSessionTimelinePillView as getPortableSessionTimelinePillView,
@@ -94,7 +95,7 @@ export function getSessionStatusDotView(
 	}
 	if (sectionStatus === "exited") return dot("bg-passive");
 	if (sessionNeedsInput(session)) return { ...dot("bg-status-needs-you"), needsInput: true };
-	if (sessionNeedsYou(session)) return dot("bg-status-needs-you");
+	if (sessionNeedsAttentionDot(session)) return dot("bg-status-needs-you");
 
 	const column = toKanbanColumn(session.kanbanColumn, sectionStatus);
 	// The card paints a merged PR purple inside the Ready lane; the dot follows.
@@ -121,10 +122,12 @@ export function getSessionStatusDotView(
 export type SessionRowMarker = "input" | "attention" | "ready" | "review" | "merged";
 
 /**
- * What a sidebar row says about its session, if anything, from the daemon's
- * display status (with a fallback to the status for an older daemon). Idle,
- * exited, draft, AO's active review and closed sessions get no marker: they need
- * nothing from the user, and the hover card has the detail.
+ * What a sidebar row says about its session, if anything. The daemon's display
+ * status picks a row of the shared presentation table (the same one the board
+ * pill and hover card read); the glyph and tone there decide the marker. Only a
+ * daemon too old to send a status falls back to the coarse status and lane.
+ * Idle, exited, draft, AO's active review and closed sessions get no marker:
+ * they need nothing from the user, and the hover card has the detail.
  */
 export function getSessionRowMarker(session: {
 	activity?: SessionActivity | null;
@@ -134,30 +137,32 @@ export function getSessionRowMarker(session: {
 	status: SessionStatus;
 }): SessionRowMarker | null {
 	const sectionStatus: SessionStatus = session.scmStatus ?? session.status;
-	const display = session.displayStatus;
-	if (display === "Terminated" || sectionStatus === "terminated" || display === "Closed without merge") return null;
-
+	if (sectionStatus === "terminated" || session.displayStatus === "Terminated" || session.displayStatus === "Closed without merge") return null;
 	if (sessionNeedsInput(session)) return "input";
-	if (display === "CI failing" || display === "Merge conflicts" || display === "Changes requested") return "attention";
-	if (!display && (session.status === "ci_failed" || session.status === "changes_requested")) {
-		return "attention";
+
+	const presentation = getDisplayStatusPresentation(session.displayStatus);
+	if (presentation) {
+		switch (presentation.glyph) {
+			case "question":
+				return "input";
+			case "alert":
+				return presentation.tone === "failure" ? "attention" : "review";
+			case "pr":
+				return "ready";
+			case "merge":
+				return "merged";
+			default:
+				return null;
+		}
 	}
 
+	if (session.status === "ci_failed" || session.status === "changes_requested") return "attention";
 	switch (toKanbanColumn(session.kanbanColumn, sectionStatus)) {
 		case "needs_review":
-			// The review lane is the person's turn, short of the red states above.
-			// A draft is still the author's, and a PR waiting on its stack parent
-			// is waiting on another PR, so both stay quiet.
-			if (display === "Waiting on base PR") return null;
-			return (display ? display === "Draft" : sectionStatus === "draft") ? null : "review";
-		case "validating":
-			// AO's own review loop needs nothing from the user unless it failed.
-			return display === "Review failed" ? "review" : null;
+			return sectionStatus === "draft" ? null : "review";
 		case "ready":
-			if (display ? display === "Merged" : sectionStatus === "merged") return "merged";
-			return (display ? display === "Mergeable" || display === "Approved" : sectionStatus === "mergeable" || sectionStatus === "approved")
-				? "ready"
-				: null;
+			if (sectionStatus === "merged") return "merged";
+			return sectionStatus === "mergeable" || sectionStatus === "approved" ? "ready" : null;
 		default:
 			return null;
 	}
@@ -166,7 +171,8 @@ export function getSessionRowMarker(session: {
 /**
  * A sidebar row spins while its agent works, from the moment it is set up.
  * Working wins over any PR state: the agent may already be on its next PR, and
- * the hover card has the PR detail.
+ * the hover card has the PR detail. A working-tone status in the shared table
+ * (Working, Fixing CI failures, Addressing comments) spins too.
  */
 export function isSessionRowWorking(session: {
 	activity?: SessionActivity | null;
@@ -174,7 +180,11 @@ export function isSessionRowWorking(session: {
 	provisionState?: string;
 }): boolean {
 	if (session.displayStatus === "Terminated") return false;
-	return session.provisionState === "provisioning" || isAgentActivityWorking(session.activity);
+	return (
+		session.provisionState === "provisioning" ||
+		isAgentActivityWorking(session.activity) ||
+		getDisplayStatusPresentation(session.displayStatus)?.tone === "working"
+	);
 }
 
 /**
@@ -188,38 +198,31 @@ export function getSessionRowIndicator(
 	return isSessionRowWorking(session) ? "working" : getSessionRowMarker(session);
 }
 
-// The agent has stopped and is waiting on the user (a question or a decision).
+// The agent has stopped and is waiting on the user (a question or a decision):
+// the table's question glyph (Blocked, Needs input).
 export function sessionNeedsInput(session: {
 	activity?: SessionActivity | null;
 	displayStatus?: string;
 	status: SessionStatus;
 }): boolean {
-	return (
+	// A live prompt on the agent still outranks whatever phrase the PR says.
+	if (
 		session.status === "needs_input" ||
 		session.activity?.state === "waiting_input" ||
-		session.activity?.state === "blocked" ||
-		session.displayStatus === "Blocked" ||
-		session.displayStatus === "Needs input"
-	);
+		session.activity?.state === "blocked"
+	) {
+		return true;
+	}
+	return getDisplayStatusPresentation(session.displayStatus)?.glyph === "question";
 }
 
-// Mirrors the board card's needs-attention check; waiting on input is handled
-// before this by sessionNeedsInput.
-function sessionNeedsYou(session: {
-	displayStatus?: string;
-	status: SessionStatus;
-}): boolean {
-	switch (session.displayStatus) {
-		case "CI failing":
-		case "Merge conflicts":
-		case "Changes requested":
-			return true;
-		case undefined:
-			// A daemon too old to send `displayStatus`: the card falls back to the zone.
-			return attentionZone(session.status) === "action";
-		default:
-			return false;
-	}
+// Failures keep the coral dot even though the person is not the one to act:
+// the table's failure tone. A daemon too old to send a status falls back to the
+// coarse status zone.
+function sessionNeedsAttentionDot(session: { displayStatus?: string; status: SessionStatus }): boolean {
+	const presentation = getDisplayStatusPresentation(session.displayStatus);
+	if (presentation) return presentation.tone === "failure" && session.displayStatus !== "Exited";
+	return attentionZone(session.status) === "action";
 }
 
 export function getKanbanColumnView(
