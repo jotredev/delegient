@@ -436,6 +436,10 @@ func TestProvisionWorkspaceWritesNoNamesWithoutProtection(t *testing.T) {
 			if err == nil {
 				t.Fatal("provisioning succeeded without a way to keep the names file out of Git")
 			}
+			// The failure must come from writeEnvNames, not from an earlier step.
+			if !strings.Contains(err.Error(), ".env names:") {
+				t.Fatalf("provisioning failed before writeEnvNames: %v", err)
+			}
 			if _, statErr := os.Lstat(filepath.Join(workspace, ".delegient", "env-names.txt")); !os.IsNotExist(statErr) {
 				t.Fatalf("names file written: %v", statErr)
 			}
