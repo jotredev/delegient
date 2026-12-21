@@ -90,6 +90,8 @@ frontend/cloudflared/
 .agents/
 !.agents/
 .agents/*
+!.agents/rules/
+!.agents/rules/**
 !.agents/skills/
 .agents/skills/*
 !.agents/skills/delegient-desktop-dev/
