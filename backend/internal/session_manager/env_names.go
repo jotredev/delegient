@@ -21,6 +21,10 @@ import (
 // .env* files Delegient refused to copy or link. It never holds values.
 const envNamesFile = ".delegient/env-names.txt"
 
+// envNamesHeader is the first line of every names file Delegient writes; it
+// is how a later run recognises its own earlier copy.
+const envNamesHeader = "# Variable names only. Delegient never copies or links .env* files, and never writes their values."
+
 // isEnvFileName reports whether a file name is a .env* file (.env, .env.local,
 // .envrc, ...). The match is on the base name, in any folder.
 func isEnvFileName(name string) bool {
@@ -46,7 +50,7 @@ func collectEnvFiles(ctx context.Context, p, rel string, visited map[string]bool
 	named := isEnvFileName(filepath.Base(p))
 	// EvalSymlinks hides the names a chain of links passes through, so each
 	// hop is checked: local.conf -> .env.local -> secrets/local.conf is blocked.
-	viaEnv, chainErr := linkChainPassesThroughEnv(p)
+	viaEnv, chainErr := linkChainPassesThroughEnv(ctx, p)
 	if chainErr != nil {
 		return fmt.Errorf("inspect %s: %w", rel, chainErr)
 	}
@@ -93,12 +97,25 @@ func collectEnvFiles(ctx context.Context, p, rel string, visited map[string]bool
 const maxLinkHops = 40
 
 // linkChainPassesThroughEnv follows p one link at a time and reports whether
-// any target on the way is named .env*. A path that is not a link, or a link
-// whose next hop does not exist, ends the chain without error.
-func linkChainPassesThroughEnv(p string) (bool, error) {
+// any target on the way is named .env*. Every hop is resolved from the real
+// directory that holds the link, with the parent folders resolved first, never
+// by cleaning a path that still contains links. A path that is not a link, or a
+// link whose next hop does not exist, ends the chain without error.
+func linkChainPassesThroughEnv(ctx context.Context, p string) (bool, error) {
 	current := p
 	for range maxLinkHops {
-		info, err := os.Lstat(current)
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		budget := maxLinkHops
+		physical, err := physicalPath(ctx, current, &budget)
+		if err != nil {
+			if errors.Is(err, fs.ErrNotExist) {
+				return false, nil
+			}
+			return false, err
+		}
+		info, err := os.Lstat(physical)
 		if err != nil {
 			if errors.Is(err, fs.ErrNotExist) {
 				return false, nil
@@ -108,26 +125,93 @@ func linkChainPassesThroughEnv(p string) (bool, error) {
 		if info.Mode()&fs.ModeSymlink == 0 {
 			return false, nil
 		}
-		target, err := os.Readlink(current)
+		target, err := os.Readlink(physical)
 		if err != nil {
 			return false, err
-		}
-		if !filepath.IsAbs(target) {
-			target = filepath.Join(filepath.Dir(current), target)
 		}
 		if isEnvFileName(filepath.Base(target)) {
 			return true, nil
 		}
-		current = target
+		if filepath.IsAbs(target) {
+			current = target
+		} else {
+			// Not cleaned: ".." must be applied after the links before it.
+			current = filepath.Dir(physical) + string(filepath.Separator) + target
+		}
 	}
 	return false, errors.New("too many levels of symbolic links")
 }
 
-// envVariableNames reads a .env* file and returns its variable names only.
-// It accepts KEY=value and export KEY=value lines; comments, blank lines, lines
-// without "=" and the lines of a multi-line quoted value are skipped so no
-// value can leak. A value whose end cannot be found safely (see
-// errUndelimitableValue) makes it return no names at all. Anything but a regular file is refused without being opened.
+// physicalPath resolves every folder in front of the last element of an
+// absolute path, one component at a time, so ".." always applies to the real
+// parent. The last element is returned as is (it may itself be a link).
+func physicalPath(ctx context.Context, p string, budget *int) (string, error) {
+	sep := string(filepath.Separator)
+	for {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
+		volume := filepath.VolumeName(p)
+		parts := strings.FieldsFunc(p[len(volume):], func(r rune) bool { return r == filepath.Separator })
+		current := volume + sep
+		if len(parts) == 0 {
+			return current, nil
+		}
+		restart := false
+		for i, part := range parts[:len(parts)-1] {
+			switch part {
+			case ".":
+				continue
+			case "..":
+				current = filepath.Dir(current)
+				continue
+			}
+			next := filepath.Join(current, part)
+			info, err := os.Lstat(next)
+			if err != nil {
+				return "", err
+			}
+			if info.Mode()&fs.ModeSymlink == 0 {
+				current = next
+				continue
+			}
+			if *budget--; *budget < 0 {
+				return "", errors.New("too many levels of symbolic links")
+			}
+			target, err := os.Readlink(next)
+			if err != nil {
+				return "", err
+			}
+			if !filepath.IsAbs(target) {
+				target = current + sep + target
+			}
+			p = target + sep + strings.Join(parts[i+1:], sep)
+			restart = true
+			break
+		}
+		if restart {
+			continue
+		}
+		switch last := parts[len(parts)-1]; last {
+		case ".":
+			return current, nil
+		case "..":
+			return filepath.Dir(current), nil
+		default:
+			return filepath.Join(current, last), nil
+		}
+	}
+}
+
+// envVariableNames reads a .env* file and returns its variable names only. It
+// is a strict allow-list that fails closed: a file gives names only when every
+// line that is not blank or a comment is a one-line assignment
+// ("NAME=value" or "export NAME=value") whose value is either unquoted, with no
+// quote, backtick, trailing backslash, "$'", "$\"", "$(" or "<<" in it, or
+// wrapped in single or double quotes that open and close on that line. One line
+// outside that shape (a multi-line value, a continuation, a heredoc, a stray
+// token) gives errUndelimitableValue and no names at all, so a value can never
+// be read as a name. Anything but a regular file is refused without being opened.
 func envVariableNames(ctx context.Context, p string) ([]string, error) {
 	info, err := os.Stat(p)
 	if err != nil {
@@ -142,9 +226,6 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 	}
 	defer func() { _ = f.Close() }()
 	var names []string
-	// open is the multi-line value still open; its lines hold values only, so
-	// they are skipped until it closes.
-	var open valueState
 	first := true
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
@@ -158,103 +239,65 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 			first = false
 		}
 		line := strings.TrimSpace(text)
-		if open.quote != 0 {
-			if closesQuote(line, open.quote, open.escapes) {
-				open = valueState{}
-			}
-			continue
-		}
 		if line == "" || strings.HasPrefix(line, "#") {
 			continue
 		}
 		if rest, ok := strings.CutPrefix(line, "export"); ok && rest != "" && (rest[0] == ' ' || rest[0] == '\t') {
-			line = strings.TrimSpace(rest)
+			line = strings.TrimLeft(rest, " \t")
 		}
-		// A line without "=" is a stray value (a raw token), never a name.
 		name, value, ok := strings.Cut(line, "=")
-		if !ok {
-			continue
-		}
-		// An open value is tracked even when the name is rejected, so the
-		// rest of a multi-line value is never read as names.
-		value = strings.TrimSpace(value)
-		// A trailing backslash continues the value on the next line, where it
-		// may open a quote or a construct this reader cannot follow.
-		if undelimitableValue(value) || endsWithBackslash(value) {
+		if !ok || !validEnvName(name) || !singleLineValue(value) {
 			return nil, errUndelimitableValue
 		}
-		open = openValue(value)
-		if name = strings.TrimSpace(name); validEnvName(name) {
-			names = append(names, name)
-		}
+		names = append(names, name)
 	}
-	return names, scanner.Err()
+	if err := scanner.Err(); err != nil {
+		return nil, err
+	}
+	return names, nil
 }
 
-// errUndelimitableValue means a value uses shell syntax whose end cannot be
-// found safely line by line ($'..', $"..", $(..), (..), heredocs, a backslash
-// continuation). The file is
-// then listed with its header only: losing names beats leaking a value.
-var errUndelimitableValue = errors.New("a value cannot be delimited safely")
+// errUndelimitableValue means a line is outside the strict shape
+// envVariableNames accepts. The file is then listed with its header only:
+// losing names beats leaking a value.
+var errUndelimitableValue = errors.New("a line cannot be read safely as NAME=value")
 
-func undelimitableValue(value string) bool {
-	return strings.HasPrefix(value, "$'") || strings.HasPrefix(value, "$\"") ||
-		strings.HasPrefix(value, "$(") || strings.HasPrefix(value, "(") ||
-		strings.Contains(value, "<<")
-}
-
-// valueState describes a multi-line value that a line leaves open: a quote
-// (single, double or backtick) not closed on the same line.
-type valueState struct {
-	quote   byte
-	escapes bool
-}
-
-// openValue reports what the value of one assignment leaves open.
-func openValue(value string) valueState {
+// singleLineValue reports whether value is a complete one-line value: quoted
+// with a quote that closes on the same line, or unquoted with nothing that
+// could continue or hide it.
+func singleLineValue(value string) bool {
+	value = strings.TrimSpace(value)
 	if value == "" {
-		return valueState{}
+		return true
 	}
-	switch value[0] {
-	case '"':
-		if !closesQuote(value[1:], '"', true) {
-			return valueState{quote: '"', escapes: true}
+	if q := value[0]; q == '"' || q == '\'' {
+		end := closingQuote(value[1:], q)
+		if end < 0 {
+			return false
 		}
-	case '\'':
-		if !closesQuote(value[1:], '\'', false) {
-			return valueState{quote: '\''}
-		}
-	case '`':
-		if !closesQuote(value[1:], '`', false) {
-			return valueState{quote: '`'}
-		}
+		rest := strings.TrimSpace(value[1+end+1:])
+		return rest == "" || strings.HasPrefix(rest, "#")
 	}
-	return valueState{}
+	if strings.ContainsAny(value, "\"'`") || strings.Contains(value, "$(") || strings.Contains(value, "<<") {
+		return false
+	}
+	return !strings.HasSuffix(value, "\\")
 }
 
-// closesQuote reports whether text holds the closing quote q, skipping a
-// backslash-escaped character when escapes is set.
-func closesQuote(text string, q byte, escapes bool) bool {
+// closingQuote returns the index in text of the quote that closes a value
+// opened with q (a backslash escapes the next character inside double quotes),
+// or -1 when the line never closes it.
+func closingQuote(text string, q byte) int {
 	for i := 0; i < len(text); i++ {
-		if text[i] == '\\' && escapes {
+		if text[i] == '\\' && q == '"' {
 			i++
 			continue
 		}
 		if text[i] == q {
-			return true
+			return i
 		}
 	}
-	return false
-}
-
-// endsWithBackslash reports whether a line ends in an odd run of backslashes,
-// which continues the value on the next line.
-func endsWithBackslash(line string) bool {
-	n := 0
-	for i := len(line) - 1; i >= 0 && line[i] == '\\'; i-- {
-		n++
-	}
-	return n%2 == 1
+	return -1
 }
 
 func validEnvName(name string) bool {
@@ -264,7 +307,7 @@ func validEnvName(name string) bool {
 	for i, r := range name {
 		letter := r == '_' || (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z')
 		digit := r >= '0' && r <= '9'
-		if !letter && (!digit || i == 0) && (i == 0 || (r != '.' && r != '-')) {
+		if !letter && (!digit || i == 0) {
 			return false
 		}
 	}
@@ -289,7 +332,7 @@ func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspaceP
 		logger = slog.Default()
 	}
 	var out strings.Builder
-	out.WriteString("# Variable names only. Delegient never copies or links .env* files, and never writes their values.\n")
+	out.WriteString(envNamesHeader + "\n")
 	for _, rel := range blocked {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -368,6 +411,13 @@ func publishEnvNames(ctx context.Context, root *os.Root, content string) error {
 	info, err := root.Lstat(envNamesFile)
 	switch {
 	case err == nil && info.Mode().IsRegular():
+		own, ownErr := isEnvNamesListing(ctx, root)
+		if ownErr != nil {
+			return fmt.Errorf(".env names: %w", ownErr)
+		}
+		if !own {
+			return fmt.Errorf(".env names: %s: %w (it is not a listing Delegient wrote); move it so the names file can be created", envNamesFile, errEnvNamesConflict)
+		}
 		if err := root.Remove(envNamesFile); err != nil {
 			return fmt.Errorf(".env names: %w", err)
 		}
@@ -388,6 +438,40 @@ func publishEnvNames(ctx context.Context, root *os.Root, content string) error {
 		return fmt.Errorf(".env names: %w", err)
 	}
 	return nil
+}
+
+// isEnvNamesListing reports whether the file at envNamesFile is a listing
+// Delegient wrote: its header on the first line, then only blank lines,
+// "# <path>" headers and variable names.
+func isEnvNamesListing(ctx context.Context, root *os.Root) (bool, error) {
+	f, err := root.Open(envNamesFile)
+	if err != nil {
+		return false, err
+	}
+	defer func() { _ = f.Close() }()
+	scanner := bufio.NewScanner(f)
+	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
+	first := true
+	for scanner.Scan() {
+		if err := ctx.Err(); err != nil {
+			return false, err
+		}
+		line := scanner.Text()
+		if first {
+			if line != envNamesHeader {
+				return false, nil
+			}
+			first = false
+			continue
+		}
+		if line != "" && !strings.HasPrefix(line, "# ") && !validEnvName(line) {
+			return false, nil
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return false, err
+	}
+	return !first, nil
 }
 
 func uniqueSorted(items []string) []string {

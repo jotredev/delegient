@@ -33,7 +33,7 @@ func TestProvisionWorkspaceBlocksEnvFilesAndWritesNames(t *testing.T) {
 	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env*\napps/web/.env\nother.settings\n")
 	runManagerGit(t, project, "add", ".gitignore", ".worktreeinclude")
 	runManagerGit(t, project, "commit", "-m", "include")
-	writeTestFile(t, filepath.Join(project, ".env"), "# main\nexport API_KEY="+sentinelRoot+"\n\nDB_URL = \""+sentinelRoot+"\"\n")
+	writeTestFile(t, filepath.Join(project, ".env"), "# main\nexport API_KEY="+sentinelRoot+"\n\nDB_URL=\""+sentinelRoot+"\"\n")
 	writeTestFile(t, filepath.Join(project, ".env.local"), "LOCAL_TOKEN="+sentinelLocal+"\n")
 	writeTestFile(t, filepath.Join(project, "apps", "web", ".env"), "WEB_SECRET="+sentinelWeb+"\n# comment "+"\n")
 	writeTestFile(t, filepath.Join(project, "other.settings"), "plain="+sentinelOther)
@@ -158,14 +158,12 @@ func TestApplySymlinksBlocksEnvFilesAndFoldersHoldingThem(t *testing.T) {
 
 func TestEnvVariableNames(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
-	writeTestFile(t, path, "# comment\n\nA=1\nexport B=two words\n  C = 3\nexported=1\nBARE\nnot valid=1\n9X=1\nD.E-F=1\n"+
-		"PRIVATE_KEY=\"-----BEGIN RSA "+"PRIVATE KEY-----\nMIIEowIBAAKCAQEAx4\nabc==\n-----END RSA "+"PRIVATE KEY-----\"\nAFTER_KEY=1\n"+
-		"SINGLE='one\nline_two\nend'\nAFTER_SINGLE=1\nQUOTED=\"closed \\\" here\"\nAFTER_QUOTED=1\nghp_abc123tokenvalue\nsk-proj-abc\n")
+	writeTestFile(t, path, "\ufeff# comment\n\nA=1\nexport B=two words\n\texport C=\"quoted # not a comment\"\nD='single'\nE=\nF=value # trailing comment\nG=\"closed \\\" here\" # note\n_H1=ok\n")
 	names, err := envVariableNames(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got, want := strings.Join(names, ","), "A,B,C,exported,D.E-F,PRIVATE_KEY,AFTER_KEY,SINGLE,AFTER_SINGLE,QUOTED,AFTER_QUOTED"; got != want {
+	if got, want := strings.Join(names, ","), "A,B,C,D,E,F,G,_H1"; got != want {
 		t.Fatalf("names = %s, want %s", got, want)
 	}
 }
@@ -244,27 +242,6 @@ func TestWriteEnvNamesKeepsUnreadableBlockedPathsWithoutFailing(t *testing.T) {
 	}
 	if strings.Contains(string(got), sentinelLocal) {
 		t.Errorf("env-names.txt contains a value: %q", got)
-	}
-}
-
-func TestEnvVariableNamesKeepsQuoteStateWhenTheNameIsRejected(t *testing.T) {
-	path := filepath.Join(t.TempDir(), ".env")
-	// A UTF-8 BOM, then a multi-line value whose inner lines look like names.
-	writeTestFile(t, path, "\ufeffPRIVATE_KEY=\"start\nSENTINEL_INNER_LINE\nend\"\nAFTER=1\n")
-	names, err := envVariableNames(context.Background(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(names, ","); got != "PRIVATE_KEY,AFTER" {
-		t.Fatalf("names = %s", got)
-	}
-	writeTestFile(t, path, "bad name=\"start\nSENTINEL_INNER_LINE\nend\"\nAFTER=1\n")
-	names, err = envVariableNames(context.Background(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if got := strings.Join(names, ","); got != "AFTER" {
-		t.Fatalf("names with a rejected name = %s", got)
 	}
 }
 
@@ -420,23 +397,42 @@ func TestLinkChainLoopIsRefused(t *testing.T) {
 	if err := os.Symlink("a", filepath.Join(dir, "b")); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := linkChainPassesThroughEnv(filepath.Join(dir, "a")); err == nil {
+	if _, err := linkChainPassesThroughEnv(context.Background(), filepath.Join(dir, "a")); err == nil {
 		t.Fatal("a loop of links was not refused")
 	}
 }
 
-func TestEnvVariableNamesListsNothingWhenAValueCannotBeDelimited(t *testing.T) {
-	cases := map[string]string{
-		"ansi-c quote":  "export KEY=$'start\nSENTINEL_INNER_LINE==\nend'\nAFTER=1\n",
-		"escaped quote": "export ESC=$'it\\'s\nSENTINEL_INNER_LINE==\nend'\n",
-		"locale quote":  "KEY=$\"start\nSENTINEL_INNER_LINE==\nend\"\n",
-		"substitution":  "SUB=$(\nSENTINEL_INNER_LINE==\n)\n",
-		"subshell":      "ARR=(\nSENTINEL_INNER_LINE==\n)\n",
-		"heredoc":       "TEXT=$(cat <<EOF\nSENTINEL_INNER_LINE==\nEOF\n)\n",
-	}
-	for name, content := range cases {
+// Every shape the reviews found, plus the strict-reader rules: one bad line
+// leaves the whole file with zero names.
+var undelimitableEnvFiles = map[string]string{
+	"BOM then multi-line double quote": "\ufeffPRIVATE_KEY=\"start\nabc123==\nend\"\nAFTER=1\n",
+	"multi-line double quote":          "KEY=\"start\nSENTINEL_INNER_LINE==\nend\"\n",
+	"multi-line single quote":          "KEY='start\nSENTINEL_INNER_LINE==\nend'\n",
+	"backtick":                         "KEY=`start\nSENTINEL_INNER_LINE==\nend`\n",
+	"ansi-c quote":                     "export KEY=$'start\nSENTINEL_INNER_LINE==\nend'\nAFTER=1\n",
+	"escaped ansi-c quote":             "export ESC=$'it\\'s\nSENTINEL_INNER_LINE==\nend'\n",
+	"locale quote":                     "KEY=$\"start\nSENTINEL_INNER_LINE==\nend\"\n",
+	"substitution":                     "SUB=$(\nSENTINEL_INNER_LINE==\n)\n",
+	"subshell":                         "ARR=(\nSENTINEL_INNER_LINE==\n)\n",
+	"heredoc":                          "TEXT=$(cat <<EOF\nSENTINEL_INNER_LINE==\nEOF\n)\n",
+	"continuation":                     "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n",
+	"continuation then quote":          "export KEY=\\\n\"start\nSENTINEL_INNER_LINE==\nend\"\nLAST=1\n",
+	"even backslashes":                 "PATHISH=C:\\\\\nLAST=1\n",
+	"stray token":                      "ghp_abc123tokenvalue\n",
+	"line without equals":              "BARE\n",
+	"spaces around equals":             "C = 3\n",
+	"name with a dot":                  "D.E=1\n",
+	"rejected name opens a quote":      "bad name=\"start\nSENTINEL_INNER_LINE==\nend\"\nAFTER=1\n",
+	"quote that never closes":          "KEY=\"start\nAFTER=1\n",
+	"text after the closing quote":     "KEY=\"a\"b\n",
+	"quote inside an unquoted value":   "KEY=a\"b\n",
+}
+
+func TestEnvVariableNamesListsNothingWhenAnyLineIsOutsideTheStrictShape(t *testing.T) {
+	for name, content := range undelimitableEnvFiles {
 		t.Run(name, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), ".envrc")
+			// A good line first: it must not be listed either.
 			writeTestFile(t, path, "BEFORE=1\n"+content)
 			names, err := envVariableNames(context.Background(), path)
 			if !errors.Is(err, errUndelimitableValue) || len(names) != 0 {
@@ -446,27 +442,30 @@ func TestEnvVariableNamesListsNothingWhenAValueCannotBeDelimited(t *testing.T) {
 	}
 }
 
-func TestEnvVariableNamesListsNothingAfterABackslashContinuation(t *testing.T) {
-	cases := map[string]string{
-		"plain continuation":      "CONT=abc\\\nSENTINEL_INNER_LINE==1\nLAST=1\n",
-		"continuation then quote": "export KEY=\\\n\"start\nSENTINEL_INNER_LINE==\nend\"\nLAST=1\n",
-	}
-	for name, content := range cases {
+func TestProvisionWorkspaceNeverWritesAValueOfAnUndelimitableEnvFile(t *testing.T) {
+	for name, content := range undelimitableEnvFiles {
 		t.Run(name, func(t *testing.T) {
-			path := filepath.Join(t.TempDir(), ".envrc")
-			writeTestFile(t, path, "BEFORE=1\n"+content)
-			names, err := envVariableNames(context.Background(), path)
-			if !errors.Is(err, errUndelimitableValue) || len(names) != 0 {
-				t.Fatalf("names = %v, err = %v", names, err)
+			project := newManagerGitRepo(t)
+			writeTestFile(t, filepath.Join(project, ".gitignore"), ".env*\n")
+			writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env*\n")
+			runManagerGit(t, project, "add", ".gitignore", ".worktreeinclude")
+			runManagerGit(t, project, "commit", "-m", "include env")
+			writeTestFile(t, filepath.Join(project, ".envrc"), content)
+			workspace, adapter := newIncludedWorktree(t, project)
+			if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, workspace); err != nil {
+				t.Fatal(err)
+			}
+			got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := envNamesHeader + "\n\n# .envrc\n"; string(got) != want {
+				t.Fatalf("names file = %q, want only the header %q", got, want)
+			}
+			if _, err := os.Lstat(filepath.Join(workspace, ".envrc")); !os.IsNotExist(err) {
+				t.Fatalf(".envrc reached the workspace: %v", err)
 			}
 		})
-	}
-	// An even run of backslashes is a literal backslash, not a continuation.
-	path := filepath.Join(t.TempDir(), ".env")
-	writeTestFile(t, path, "PATHISH=C:\\\\\nLAST=1\n")
-	names, err := envVariableNames(context.Background(), path)
-	if err != nil || strings.Join(names, ",") != "PATHISH,LAST" {
-		t.Fatalf("names = %v, err = %v", names, err)
 	}
 }
 
@@ -640,5 +639,94 @@ func TestProvisionWorkspaceWritesNoNamesWithoutProtection(t *testing.T) {
 				t.Fatalf("names file written: %v", statErr)
 			}
 		})
+	}
+}
+
+func TestApplySymlinksResolvesEachHopFromTheRealDirectoryOfTheLink(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	project := t.TempDir()
+	workspace := t.TempDir()
+	writeTestFile(t, filepath.Join(project, "real", "secret.txt"), "TOKEN="+sentinelLocal+"\n")
+	writeTestFile(t, filepath.Join(project, "real", "config", "ok.txt"), "ok")
+	// The exact chain from the review: config -> real/config, whose local.conf
+	// -> ../alias -> .env.local -> secret.txt. A path cleaned before the links
+	// are followed would look for "alias" at the project root and miss it.
+	for link, target := range map[string]string{
+		"config": filepath.Join("real", "config"),
+		filepath.Join("real", "config", "local.conf"): filepath.Join("..", "alias"),
+		filepath.Join("real", "alias"):                ".env.local",
+		filepath.Join("real", ".env.local"):           "secret.txt",
+	} {
+		if err := os.Symlink(target, filepath.Join(project, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	blocked, err := applySymlinks(context.Background(), project, workspace, []string{"config"}, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, statErr := os.Lstat(filepath.Join(workspace, "config")); !os.IsNotExist(statErr) {
+		t.Fatalf("config was linked and exposes the value of .env.local: %v", statErr)
+	}
+	if len(blocked) != 1 || !strings.HasSuffix(blocked[0], "local.conf") {
+		t.Fatalf("blocked = %v", blocked)
+	}
+}
+
+func TestLinkChainDoesNotMistakeAnUnrelatedAliasForTheTarget(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	project := t.TempDir()
+	writeTestFile(t, filepath.Join(project, "real", "alias"), "plain")
+	writeTestFile(t, filepath.Join(project, "real", "config", "ok.txt"), "ok")
+	if err := os.Symlink(filepath.Join("real", "config"), filepath.Join(project, "config")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join("..", "alias"), filepath.Join(project, "real", "config", "local.conf")); err != nil {
+		t.Fatal(err)
+	}
+	found, err := envFilesUnder(context.Background(), project, "config")
+	if err != nil || len(found) != 0 {
+		t.Fatalf("found = %v, err = %v", found, err)
+	}
+}
+
+func TestLinkChainStopsWhenCancelled(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	dir := t.TempDir()
+	if err := os.Symlink("b", filepath.Join(dir, "a")); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink("c", filepath.Join(dir, "b")); err != nil {
+		t.Fatal(err)
+	}
+	writeTestFile(t, filepath.Join(dir, "c"), "x")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := linkChainPassesThroughEnv(ctx, filepath.Join(dir, "a")); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+}
+
+func TestProvisionWorkspaceKeepsAListingThatDelegientDidNotWrite(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".gitignore"), ".env*\n.delegient/env-names.txt\n")
+	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env*\n.delegient/env-names.txt\n")
+	runManagerGit(t, project, "add", ".gitignore", ".worktreeinclude")
+	runManagerGit(t, project, "commit", "-m", "include both")
+	writeTestFile(t, filepath.Join(project, ".env"), "KEY=1\n")
+	writeTestFile(t, filepath.Join(project, ".delegient", "env-names.txt"), "my own notes, not a Delegient listing\n")
+	workspace, adapter := newIncludedWorktree(t, project)
+	err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, workspace)
+	if !errors.Is(err, errEnvNamesConflict) {
+		t.Fatalf("a foreign listing was not reported as a conflict: %v", err)
+	}
+	if got, readErr := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt")); readErr != nil || string(got) != "my own notes, not a Delegient listing\n" {
+		t.Fatalf("the foreign file changed: %q, %v", got, readErr)
 	}
 }
