@@ -1,4 +1,5 @@
 import type { DashboardSession } from "./api";
+import { getDisplayStatusPresentation } from "../../product-ui/src/session-presentation";
 import { kanbanColumnOf } from "./agentsView";
 
 /**
@@ -9,7 +10,8 @@ import { kanbanColumnOf } from "./agentsView";
  *
  *  - "attention", red alert: needs you now (input, blocked, CI failing, merge
  *    conflicts, changes requested)
- *  - "review", orange alert: a person's review is next
+ *  - "review", amber alert: it is the person's turn (their review, a reviewer
+ *    that did not finish, comments to answer), per the shared status table
  *  - "ready", green pull request: ready to merge
  *  - "merged", dimmed purple merge: landed, nothing left to do
  */
@@ -47,20 +49,22 @@ export function workerRowMarker(session: MarkerSession): WorkerRowMarker | null 
 	if (display === "CI failing" || display === "Merge conflicts" || display === "Changes requested") return "attention";
 	if (!display && (status === "ci_failed" || status === "changes_requested")) return "attention";
 
+	// The shared status table decides: a status that needs the person (their
+	// review, a reviewer that did not finish, comments to answer) is the amber mark.
+	const presentation = getDisplayStatusPresentation(display);
+	if (presentation) {
+		if (presentation.needsYou) return "review";
+		if (display === "Mergeable" || display === "Approved") return "ready";
+		return display === "Merged" ? "merged" : null;
+	}
+
+	// A daemon too old to send a display status: fall back to its board column.
 	switch (kanbanColumnOf(session)) {
 		case "needs_review":
-			// A draft is still the author's, and a PR waiting on its stack parent is
-			// waiting on another PR, so both stay quiet.
-			if (display === "Waiting on base PR") return null;
-			return (display ? display === "Draft" : status === "draft") ? null : "review";
-		case "validating":
-			// AO's own review loop needs nothing from the user unless it failed.
-			return display === "Review failed" ? "review" : null;
+			return status === "draft" ? null : "review";
 		case "ready":
-			if (display ? display === "Merged" : status === "merged") return "merged";
-			return (display ? display === "Mergeable" || display === "Approved" : status === "mergeable" || status === "approved")
-				? "ready"
-				: null;
+			if (status === "merged") return "merged";
+			return status === "mergeable" || status === "approved" ? "ready" : null;
 		default:
 			return null;
 	}
