@@ -3,6 +3,7 @@ package sessionmanager
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 const (
@@ -356,5 +358,87 @@ func TestApplySymlinksSkipsAFolderItCannotInspect(t *testing.T) {
 	}
 	if !strings.Contains(logs.String(), "config") {
 		t.Errorf("no warning for the skipped folder: %s", logs.String())
+	}
+}
+
+// failingExcludeWorkspace is a workspace whose AddExclude always fails; every
+// other method would panic on the nil embedded interface.
+type failingExcludeWorkspace struct{ ports.Workspace }
+
+func (failingExcludeWorkspace) AddExclude(context.Context, ports.WorkspaceInfo, ...string) error {
+	return errors.New("exclude unavailable")
+}
+
+func newEnvOnlyProject(t *testing.T) string {
+	t.Helper()
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".gitignore"), ".env*\n")
+	runManagerGit(t, project, "add", ".gitignore")
+	runManagerGit(t, project, "commit", "-m", "ignore env")
+	writeTestFile(t, filepath.Join(project, ".env"), "ONLY_LINK="+sentinelRoot+"\n")
+	return project
+}
+
+func TestProvisionWorkspaceListsNamesWhenOnlySymlinksBlock(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	project := newEnvOnlyProject(t) // no .worktreeinclude: only the symlinks entry names .env
+	workspace, adapter := newIncludedWorktree(t, project)
+	record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{".env"}}}
+	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, workspace); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(workspace, ".env")); !os.IsNotExist(err) {
+		t.Fatalf(".env reached the workspace: %v", err)
+	}
+	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+	if err != nil || !strings.Contains(string(got), "# .env\nONLY_LINK\n") || strings.Contains(string(got), sentinelRoot) {
+		t.Fatalf("names file = %q, %v", got, err)
+	}
+}
+
+func TestProvisionWorkspaceListsAPathBlockedByBothRoutesOnce(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	project := newEnvOnlyProject(t)
+	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env\n")
+	runManagerGit(t, project, "add", ".worktreeinclude")
+	runManagerGit(t, project, "commit", "-m", "include env")
+	workspace, adapter := newIncludedWorktree(t, project)
+	record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{".env"}}}
+	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, workspace); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := strings.Count(string(got), "# .env\n"); n != 1 {
+		t.Fatalf("path listed %d times: %q", n, got)
+	}
+}
+
+func TestProvisionWorkspaceWritesNoNamesWithoutProtection(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	for name, workspaceAdapter := range map[string]ports.Workspace{
+		"no adapter":       nil,
+		"AddExclude fails": failingExcludeWorkspace{},
+	} {
+		t.Run(name, func(t *testing.T) {
+			project := newEnvOnlyProject(t)
+			workspace := newIncludeWorkspace(t, project)
+			record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{".env"}}}
+			err := (&Manager{workspace: workspaceAdapter}).provisionWorkspace(context.Background(), record, workspace)
+			if err == nil {
+				t.Fatal("provisioning succeeded without a way to keep the names file out of Git")
+			}
+			if _, statErr := os.Lstat(filepath.Join(workspace, ".delegient", "env-names.txt")); !os.IsNotExist(statErr) {
+				t.Fatalf("names file written: %v", statErr)
+			}
+		})
 	}
 }
