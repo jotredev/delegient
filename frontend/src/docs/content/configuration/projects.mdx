@@ -44,7 +44,7 @@ delegient project rm <project-id>
 | `workersRequestReview` | When `true`, new workers request an Delegient review of their own PR once it is ready, and again after each fix. When unset, workers ask the user or orchestrator before starting one. |
 | `defaultBranch` | Base branch for new Git worktrees. Defaults to `auto`. |
 | `sessionPrefix` | Prefix for generated session identifiers. |
-| `env` | Extra environment variables passed to agent runtimes. |
+| `env` | Extra environment variables passed, with their values, to agent runtimes. The agent can see everything you put here, so do not put secrets in `env`. |
 | `symlinks` | Repository-relative paths linked into each session workspace. |
 | `postCreate` | Shell commands Delegient runs after creating a workspace. A step whose first line is `# ao-timeout: <N>m` runs for at most N minutes (1 to 120). |
 | `preRemove` | Shell commands Delegient runs before permanently removing a managed Git worktree. A step may set its own time limit the same way. |
@@ -109,14 +109,19 @@ If you explicitly request Chat from an unsupported harness, spawning fails. An i
 
 Use `env`, `symlinks`, and `postCreate` for repeatable workspace setup. A failing `postCreate` command prevents the agent from starting, so keep setup commands deterministic. Symlink restrictions are described in [Configuration fields](#configuration-fields).
 
-Git projects also honor a `.worktreeinclude` file at the repository root, the same file Claude Code and the Codex app read. It uses `.gitignore` syntax. Each new session workspace gets its own copy of every file that matches it and that Git ignores, such as `.env`, so tracked files are never duplicated. Delegient reads the file from your source checkout, so it works even when `.worktreeinclude` itself is not committed. Copying runs after `symlinks` and before `postCreate`: a path listed in `symlinks` stays a link, existing workspace files are not overwritten, and symlinks in the source checkout are skipped.
+Delegient never copies or links `.env*` files (any file whose name starts with `.env`, ignoring case, in any folder, including `.envrc`) into a session workspace, whether through `.worktreeinclude` or `symlinks`, so the agent never receives their values. When `.worktreeinclude` or `symlinks` matches a `.env*` file, Delegient skips it and writes `.delegient/env-names.txt` in the session workspace instead. If neither matches one, the file is not created and the session has no `.env*` names. When it exists, it has a `# <path>` header for each source file and one variable name per line, with no values, and Git ignores it. A file's names are listed only when every line of it is a one-line `NAME=value`; otherwise the file appears with its header and no names. Agents can read the names there but never the values.
+
+A `symlinks` entry is not linked if it is a `.env*` file, a folder that contains one, or a link chain that passes through one. Delegient skips a folder it cannot inspect and logs a warning. If your branch already has a `.delegient` file or an `env-names.txt` that Delegient did not write, Delegient leaves it alone and the session fails to prepare with a conflict; move it and retry.
+
+Anything you put in the `env` field is different: Delegient passes those variables, with their values, to the agent's environment, so the agent can see all of it. Do not put secrets in `env`.
+
+Git projects also honor a `.worktreeinclude` file at the repository root, the same file Claude Code and the Codex app read. It uses `.gitignore` syntax. Each new session workspace gets its own copy of every file that matches it and that Git ignores, so tracked files are never duplicated, except that `.env*` files are skipped. Delegient reads the file from your source checkout, so it works even when `.worktreeinclude` itself is not committed. Copying runs after `symlinks` and before `postCreate`: a path listed in `symlinks` stays a link, existing workspace files are not overwritten, and symlinks in the source checkout are skipped.
 
 Files that the session branch does not ignore are skipped. Add those paths to that branch's `.gitignore` if they are needed for setup. Temporary copies stay excluded from Git even if Delegient stops during copying.
 
 ```text
-.env
-.env.local
-config/secrets.json
+config/local-settings.json
+certs/dev.pem
 ```
 
 Open **Project Settings → Scripts** to edit the **Setup** and **Cleanup** steps. Switching tabs keeps your edits. **Save changes** saves both lists. The scripts run automatically at their workspace lifecycle events.
@@ -129,11 +134,11 @@ Cleanup steps use `preRemove`. They run in order after processes stop and before
 
 Use `agentRules` or `agentRulesFile` for worker instructions and `orchestratorRules` or `orchestratorRulesFile` for supervision instructions. If both fields for a role are set, Delegient combines the inline rules and file contents. Rules files are read when a session starts, so an edit applies to sessions started after it.
 
-For example, these fields link local setup files, install dependencies, and load worker rules. This is a configuration fragment; keep any other existing fields when applying it:
+For example, these fields link a local cache directory, install dependencies, and load worker rules. This is a configuration fragment; keep any other existing fields when applying it:
 
 ```json
 {
-  "symlinks": [".env"],
+  "symlinks": ["node_modules/.cache"],
   "postCreate": ["npm ci"],
   "agentRulesFile": "AGENTS.md"
 }
@@ -225,7 +230,7 @@ Keep the harness installed and signed in. Recovery may restore the session, work
 
 **The project does not appear in the dashboard.** Add it in the desktop app or run `delegient project add --path /absolute/path/to/repo`. `delegient start` opens the app; it does not register a repository. If the repository moved, remove and re-add it or relink it instead of editing `storageKey` manually.
 
-**The agent starts without environment variables.** List `.env` in the repository's `.worktreeinclude` to copy it into each session, or add it to `symlinks` to share one live file across sessions. Delegient copies nothing into worktrees unless one of these names the file.
+**The agent starts without my `.env` values.** This is intended: Delegient never copies or links `.env*` files into a session, so the agent cannot read their values. When `.worktreeinclude` or `symlinks` matched a `.env*` file, its variable names are in `.delegient/env-names.txt`; otherwise that file does not exist. If the agent needs a non-secret value, set it in the project `env` field, which the agent can see. Do not put secrets there.
 
 **Setup fails before the agent starts.** Check `postCreate`. A failing command stops the session before the agent launches.
 
