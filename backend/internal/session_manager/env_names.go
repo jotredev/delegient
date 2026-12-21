@@ -26,9 +26,13 @@ const envNamesFile = ".delegient/env-names.txt"
 const envNamesHeader = "# Variable names only. Delegient never copies or links .env* files, and never writes their values."
 
 // isEnvFileName reports whether a file name is a .env* file (.env, .env.local,
-// .envrc, ...). The match is on the base name, in any folder.
+// .envrc, ...). The match is on the base name, in any folder, and ignores
+// case: on a volume that does not tell cases apart (macOS and Windows by
+// default) ".ENV" opens the same file as ".env", and the name asked for is
+// the one a path keeps.
 func isEnvFileName(name string) bool {
-	return strings.HasPrefix(name, ".env")
+	const prefix = ".env"
+	return len(name) >= len(prefix) && strings.EqualFold(name[:len(prefix)], prefix)
 }
 
 // envFilesUnder returns the project-relative paths of every .env* file at or

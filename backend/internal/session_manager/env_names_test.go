@@ -730,3 +730,48 @@ func TestProvisionWorkspaceKeepsAListingThatDelegientDidNotWrite(t *testing.T) {
 		t.Fatalf("the foreign file changed: %q, %v", got, readErr)
 	}
 }
+
+func TestIsEnvFileNameIgnoresCase(t *testing.T) {
+	for _, name := range []string{".env", ".ENV", ".Env.local", ".ENVRC", ".eNv.production", ".env"} {
+		if !isEnvFileName(name) {
+			t.Errorf("%q is not recognised as a .env* file", name)
+		}
+	}
+	for _, name := range []string{"env", "envrc", ".en", ".e", "", "my.env", "app.settings"} {
+		if isEnvFileName(name) {
+			t.Errorf("%q was recognised as a .env* file", name)
+		}
+	}
+}
+
+// On a volume that does not tell cases apart (the macOS default) ".ENV" opens
+// the real ".env"; on one that does, it simply does not exist. Either way the
+// values must not be linked.
+func TestApplySymlinksBlocksADifferentCaseOfAnEnvFile(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	project := t.TempDir()
+	workspace := t.TempDir()
+	writeTestFile(t, filepath.Join(project, ".env"), "ROOT="+sentinelRoot+"\n")
+	writeTestFile(t, filepath.Join(project, "config", "ok.txt"), "ok")
+	if err := os.Symlink(filepath.Join("..", ".ENV"), filepath.Join(project, "config", "local.conf")); err != nil {
+		t.Fatal(err)
+	}
+	insensitive := false
+	if _, err := os.Stat(filepath.Join(project, ".ENV")); err == nil {
+		insensitive = true
+	}
+	blocked, err := applySymlinks(context.Background(), project, workspace, []string{".ENV", "config"}, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rel := range []string{".ENV", ".env", "config"} {
+		if _, statErr := os.Lstat(filepath.Join(workspace, rel)); !os.IsNotExist(statErr) {
+			t.Errorf("%s was linked (case-insensitive volume: %v): %v", rel, insensitive, statErr)
+		}
+	}
+	if insensitive && len(blocked) == 0 {
+		t.Fatal("the volume maps .ENV to .env but nothing was blocked")
+	}
+}
