@@ -1091,7 +1091,7 @@ func TestWorkerReviewStatusesFollowTheReviewer(t *testing.T) {
 			external = external || pr.ExternalReview.ChangesRequested
 		}
 		for _, pair := range pairs {
-			if got.DisplayStatus == pair.status && got.ReviewerStatus != pair.reviewer && !(pair.status == contract.DisplayChangesRequested && external) {
+			if got.DisplayStatus == pair.status && got.ReviewerStatus != pair.reviewer && (pair.status != contract.DisplayChangesRequested || !external) {
 				t.Errorf("%s: worker %q with reviewer %q, want reviewer %q", tc.name, got.DisplayStatus, got.ReviewerStatus, pair.reviewer)
 			}
 			// pair.reviewer speaks for the worker unless a higher rule
