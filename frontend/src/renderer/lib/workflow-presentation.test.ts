@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import en from "../i18n/en.json";
 import {
+	isReturned,
 	planStatusView,
+	reviewerPillView,
+	workerPillView,
 	reviewerStateView,
 	toneClass,
 	workerStateView,
@@ -54,5 +57,31 @@ describe("workflow presentation", () => {
 	it("gives every tone a data-tone class without literal colours", () => {
 		const tones: NodeTone[] = ["working", "needs-you", "validating", "in-review", "ready", "merged", "failure", "idle"];
 		for (const tone of tones) expect(toneClass(tone)).toMatch(/^wf-tone-/);
+	});
+});
+
+describe("map pills", () => {
+	it("a worker with a session reads its derived status; one without falls back to its timing state", () => {
+		expect(workerPillView({ state: "working", displayStatus: "Checking" }).labelKey).toBe("displayStatus.checking");
+		expect(workerPillView({ state: "working", displayStatus: "Checking" }).tone).toBe("validating");
+		expect(workerPillView({ state: "queued", displayStatus: "" })).toEqual(workerStateView("queued"));
+		expect(workerPillView({ state: "integrated", displayStatus: "" })).toEqual(workerStateView("integrated"));
+	});
+
+	it("every reviewer status has a pill with a label key present in en.json", () => {
+		for (const status of ["no_pr", "scheduled", "reviewing", "approved", "changes_requested", "cancelled", "retrying", "failed"] as const) {
+			expect(Object.keys(en)).toContain(reviewerPillView({ status }).labelKey);
+		}
+		expect(reviewerPillView({ status: "scheduled" }).tone).toBe("idle");
+		expect(reviewerPillView({ status: "reviewing" }).spinning).toBe(true);
+		expect(reviewerPillView({ status: "changes_requested" }).tone).toBe("failure");
+	});
+
+	it("the return line needs changes requested and a worker already on them", () => {
+		expect(isReturned({ displayStatus: "Addressing comments" }, { status: "changes_requested" })).toBe(true);
+		expect(isReturned({ displayStatus: "Fixing CI failures" }, { status: "changes_requested" })).toBe(true);
+		expect(isReturned({ displayStatus: "Working" }, { status: "changes_requested" })).toBe(true);
+		expect(isReturned({ displayStatus: "Changes requested" }, { status: "changes_requested" })).toBe(false);
+		expect(isReturned({ displayStatus: "Addressing comments" }, { status: "reviewing" })).toBe(false);
 	});
 });

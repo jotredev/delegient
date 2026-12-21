@@ -131,6 +131,29 @@ describe("SessionLinkPreviewCard", () => {
 		expect(container.innerHTML).not.toContain("text-[");
 	});
 
+	it("colours only the single live PR from the session status, and never recolours one of several", () => {
+		const chipClass = (label: string) => screen.getByText("PR #" + label).parentElement?.lastElementChild?.className ?? "";
+
+		// Two live PRs: each chip keeps the tone of its own facts, whatever the session status says.
+		const two = session({ displayStatus: "Your review", prs: [pr(1, { ci: "failing" }), pr(2, { review: "review_required" })] });
+		mocks.source.mockReturnValue(source({ workspaces: [workspace(two)] }));
+		const view = render(<SessionLinkPreviewCard href="ao://sessions/project-a/worker-367" />);
+		const own = [chipClass("1"), chipClass("2")];
+		view.unmount();
+		const neutralStatus = session({ displayStatus: "Implementing", prs: two.prs });
+		mocks.source.mockReturnValue(source({ workspaces: [workspace(neutralStatus)] }));
+		const baseline = render(<SessionLinkPreviewCard href="ao://sessions/project-a/worker-367" />);
+		expect(own).toEqual([chipClass("1"), chipClass("2")]);
+		expect(own[0]).not.toContain("text-status-in-review");
+		baseline.unmount();
+
+		// One live PR: its chip reads the status tone (amber for "Your review").
+		const one = session({ displayStatus: "Your review", prs: [pr(1, { ci: "failing" })] });
+		mocks.source.mockReturnValue(source({ workspaces: [workspace(one)] }));
+		render(<SessionLinkPreviewCard href="ao://sessions/project-a/worker-367" />);
+		expect(chipClass("1")).toContain("text-status-in-review");
+	});
+
 	it("shows a terminated session like any other session, with no resume button", async () => {
 		mocks.source.mockReturnValue(source({ workspaces: [workspace(session({ isTerminated: true, status: "terminated", prs: [pr(1)] }))] }));
 		const onOpen = vi.fn();

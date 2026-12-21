@@ -1,8 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen } from "@testing-library/react";
+import { ReactFlowProvider, type NodeProps } from "@xyflow/react";
+import { render, screen, within } from "@testing-library/react";
+import type { ComponentType } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../dev/workflow-demo-fixture";
+import { buildWorkflowGraph } from "../../lib/workflow-graph";
+import { installReactFlowDomMocks } from "../../test/react-flow-test-utils";
 import { TooltipProvider } from "../ui/tooltip";
+import { ReviewerNode } from "./ReviewerNode";
+import { WorkerNode } from "./WorkerNode";
+import { WorkflowMapContext, type FlowNode } from "./WorkflowMapContext";
 
 vi.mock("../../hooks/useWorkflowAgentDefaults", () => ({ useWorkflowAgentDefaults: () => ({}) }));
 vi.mock("../../lib/workflow-panel-queries", () => ({
@@ -66,5 +73,46 @@ describe("WorkflowDetailPanel router", () => {
 		renderPanel("reviewer:gone");
 		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("The detail of this step is coming soon.");
 		expect(screen.queryByRole("group", { name: "Worker detail" })).toBeNull();
+	});
+});
+
+describe("card and panel agree", () => {
+	const context = {
+		selection: null, select: vi.fn(), hoveredId: null, setHoveredId: vi.fn(), related: null, orientation: "horizontal" as const,
+		goToChat: vi.fn(), now: Date.now(), railX: 0, agentDefaults: {}, orchestratorAgent: "", tabStopId: "", queue: [],
+	};
+
+	function cardPill(Component: ComponentType<NodeProps<FlowNode>>, id: string): string {
+		installReactFlowDomMocks();
+		const node = buildWorkflowGraph(plan, "horizontal").nodes.find((n) => n.id === id);
+		const props = { id, data: node?.data, type: node?.type, selected: false } as unknown as NodeProps<FlowNode>;
+		const { container, unmount } = render(
+			<TooltipProvider>
+				<ReactFlowProvider>
+					<WorkflowMapContext.Provider value={context}>
+						<Component {...props} />
+					</WorkflowMapContext.Provider>
+				</ReactFlowProvider>
+			</TooltipProvider>,
+		);
+		const text = container.querySelector("[data-workflow-status]")?.textContent ?? "";
+		unmount();
+		return text;
+	}
+
+	it("a worker card and its panel show the same status", () => {
+		const card = cardPill(WorkerNode, "worker:node-43");
+		expect(card).toBe("Addressing comments");
+		renderPanel("worker:node-43");
+		const panel = screen.getByTestId("workflow-detail-panel");
+		expect(within(panel).getAllByText(card).length).toBeGreaterThan(0);
+	});
+
+	it("a reviewer card and its panel show the same status", () => {
+		const card = cardPill(ReviewerNode, "reviewer:node-43");
+		expect(card).toBe("Requested changes");
+		renderPanel("reviewer:node-43");
+		const panel = screen.getByTestId("workflow-detail-panel");
+		expect(within(panel).getAllByText(card).length).toBeGreaterThan(0);
 	});
 });

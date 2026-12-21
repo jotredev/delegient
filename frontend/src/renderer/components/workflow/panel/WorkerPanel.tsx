@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useWorkflowAgentDefaults } from "../../../hooks/useWorkflowAgentDefaults";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { resolveAgentLine } from "../../../lib/workflow-agent";
-import { reviewerStateView, workerStateView } from "../../../lib/workflow-presentation";
+import { reviewerPillView, workerPillView } from "../../../lib/workflow-presentation";
 import { formatEffortLabel } from "../../settings/EffortPicker";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import type { WorkflowSelection } from "../WorkflowMapContext";
@@ -51,11 +51,11 @@ export function WorkerPanel({ plan, node, layout, onClose, onSelect }: {
 	const [tab, setTab] = useState<WorkerTab>("summary");
 	const agentDefaults = useWorkflowAgentDefaults(plan.projectId);
 
-	const view = workerStateView(node.state);
+	const view = workerPillView(node);
 	const worker = resolveAgentLine({ agent: node.agent, model: node.model, effort: node.effort }, agentDefaults.worker);
 	const effort = worker.effort ? t("workflow.footer.reasoning", { level: formatEffortLabel(worker.effort, t).toLowerCase() }) : "";
 	const reviewer = node.reviewer;
-	const reviewerView = reviewer ? reviewerStateView(reviewer.state) : null;
+	const reviewerView = reviewer ? reviewerPillView(reviewer) : null;
 	const reviewerAgent = reviewer ? resolveAgentLine({ agent: reviewer.agent, model: "", effort: "" }, agentDefaults.reviewer).agent : "";
 	return (
 		<PanelFrame

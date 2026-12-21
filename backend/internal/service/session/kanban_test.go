@@ -44,13 +44,13 @@ func TestSessionListDerivesKanbanColumn(t *testing.T) {
 			want:   domain.KanbanValidating,
 		},
 		{
-			name:   "a finished pass with auto review off hands over to a person",
+			name:   "a pass that approved the head is ready even with auto review off",
 			record: domain.SessionRecord{ID: "mer-1", ProjectID: "mer"},
 			pr:     &domain.PRFacts{URL: "pr1", HeadSHA: "head1"},
 			runs: []domain.CurrentHeadReviewRun{
 				{PRURL: "pr1", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved},
 			},
-			want: domain.KanbanNeedsReview,
+			want: domain.KanbanReady,
 		},
 		{
 			name:   "auto review keeps a changes-requested head validating, even without auto-inject",
@@ -82,13 +82,13 @@ func TestSessionListDerivesKanbanColumn(t *testing.T) {
 			want: domain.KanbanReady,
 		},
 		{
-			name:   "a mergeable pr stacked on an open pr waits in review",
+			name:   "an approved pr stacked on an open pr waits on its base",
 			record: domain.SessionRecord{ID: "mer-1", ProjectID: "mer"},
 			pr: &domain.PRFacts{
 				URL: "pr1", HeadSHA: "head1", Mergeability: domain.MergeMergeable,
-				CI: domain.CIPassing, StackParent: 8277,
+				CI: domain.CIPassing, StackParent: 8277, Review: domain.ReviewApproved, ExternalApproved: true,
 			},
-			want: domain.KanbanNeedsReview,
+			want: domain.KanbanValidating,
 		},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
@@ -218,7 +218,7 @@ func TestSessionListDerivesDisplayStatus(t *testing.T) {
 	}
 }
 
-func TestSessionKanbanExternalChangesStayPersonOwned(t *testing.T) {
+func TestSessionKanbanExternalChangesAreAddressedByTheActiveWorker(t *testing.T) {
 	st := newFakeStore()
 	st.sessions["mer-1"] = domain.SessionRecord{
 		ID: "mer-1", ProjectID: "mer", AutoInjectReview: true,
@@ -232,8 +232,8 @@ func TestSessionKanbanExternalChangesStayPersonOwned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.KanbanColumn != domain.KanbanNeedsReview {
-		t.Fatalf("kanban column = %q, want %q", got.KanbanColumn, domain.KanbanNeedsReview)
+	if got.KanbanColumn != domain.KanbanBuilding {
+		t.Fatalf("kanban column = %q, want %q", got.KanbanColumn, domain.KanbanBuilding)
 	}
 	if got.DisplayStatus != contract.DisplayAddressingComments {
 		t.Fatalf("display status = %q, want %q", got.DisplayStatus, contract.DisplayAddressingComments)
@@ -297,8 +297,8 @@ func TestSessionGetInfersArtifactOutputAndValidatingKanban(t *testing.T) {
 	if got.OutputType != domain.SessionOutputArtifact {
 		t.Fatalf("outputType = %q, want %q", got.OutputType, domain.SessionOutputArtifact)
 	}
-	if got.KanbanColumn != domain.KanbanValidating {
-		t.Fatalf("kanban column = %q, want %q", got.KanbanColumn, domain.KanbanValidating)
+	if got.KanbanColumn != domain.KanbanBuilding {
+		t.Fatalf("kanban column = %q, want %q", got.KanbanColumn, domain.KanbanBuilding)
 	}
 	if got.DisplayStatus != contract.DisplayWorking {
 		t.Fatalf("display status = %q, want %q", got.DisplayStatus, contract.DisplayWorking)
@@ -363,11 +363,11 @@ func TestSessionGetUsesLatestCurrentHeadRunPerHarness(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.KanbanColumn != domain.KanbanNeedsReview {
-		t.Fatalf("kanban column = %q, want %q after approved rerun on same head", got.KanbanColumn, domain.KanbanNeedsReview)
+	if got.KanbanColumn != domain.KanbanReady {
+		t.Fatalf("kanban column = %q, want %q after approved rerun on same head", got.KanbanColumn, domain.KanbanReady)
 	}
-	if got.DisplayStatus != contract.DisplayAwaitingReview {
-		t.Fatalf("display status = %q, want %q after approved rerun on same head", got.DisplayStatus, contract.DisplayAwaitingReview)
+	if got.DisplayStatus != contract.DisplayApproved || got.ReviewerStatus != contract.ReviewerApproved {
+		t.Fatalf("status = %q/%q, want %q/%q after approved rerun on same head", got.DisplayStatus, got.ReviewerStatus, contract.DisplayApproved, contract.ReviewerApproved)
 	}
 }
 
@@ -418,8 +418,8 @@ func TestSessionGetCountsFailedAutoReviewPassesOnTheCurrentHead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.KanbanColumn != domain.KanbanValidating || got.DisplayStatus != contract.DisplayRetryingReview {
-		t.Fatalf("after one failure = %q/%q, want %q/%q", got.KanbanColumn, got.DisplayStatus, domain.KanbanValidating, contract.DisplayRetryingReview)
+	if got.KanbanColumn != domain.KanbanValidating || got.DisplayStatus != contract.DisplayRetryingReview || got.ReviewerStatus != contract.ReviewerRetrying {
+		t.Fatalf("after one failure = %q/%q/%q, want %q/%q/%q", got.KanbanColumn, got.DisplayStatus, got.ReviewerStatus, domain.KanbanValidating, contract.DisplayRetryingReview, contract.ReviewerRetrying)
 	}
 
 	for i := 2; i <= domain.AutoReviewFailedRetryLimit; i++ {
@@ -429,8 +429,8 @@ func TestSessionGetCountsFailedAutoReviewPassesOnTheCurrentHead(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.KanbanColumn != domain.KanbanValidating || got.DisplayStatus != contract.DisplayReviewFailed {
-		t.Fatalf("at the retry limit = %q/%q, want %q/%q", got.KanbanColumn, got.DisplayStatus, domain.KanbanValidating, contract.DisplayReviewFailed)
+	if got.KanbanColumn != domain.KanbanNeedsReview || got.DisplayStatus != contract.DisplayReviewFailed || got.ReviewerStatus != contract.ReviewerFailed {
+		t.Fatalf("at the retry limit = %q/%q/%q, want %q/%q/%q", got.KanbanColumn, got.DisplayStatus, got.ReviewerStatus, domain.KanbanNeedsReview, contract.DisplayReviewFailed, contract.ReviewerFailed)
 	}
 }
 
@@ -443,22 +443,23 @@ func TestSessionGetDoesNotPromiseARetryAutoReviewWillNotRun(t *testing.T) {
 		earlierStatus  domain.ReviewRunStatus
 		earlierVerdict domain.ReviewVerdict
 		wantDisplay    contract.DisplayStatus
+		wantColumn     domain.KanbanColumn
 	}{
 		{
 			name: "cancelled pass before a failed rerun", earlierHarness: "claude-code",
-			earlierStatus: domain.ReviewRunCancelled, wantDisplay: contract.DisplayReviewFailed,
+			earlierStatus: domain.ReviewRunCancelled, wantDisplay: contract.DisplayReviewFailed, wantColumn: domain.KanbanNeedsReview,
 		},
 		{
 			name: "approved pass before a failed rerun", earlierHarness: "claude-code",
-			earlierStatus: domain.ReviewRunCompleted, earlierVerdict: domain.VerdictApproved, wantDisplay: contract.DisplayReviewFailed,
+			earlierStatus: domain.ReviewRunCompleted, earlierVerdict: domain.VerdictApproved, wantDisplay: contract.DisplayReviewFailed, wantColumn: domain.KanbanNeedsReview,
 		},
 		{
 			name: "changes requested before a failed rerun", earlierHarness: "claude-code",
-			earlierStatus: domain.ReviewRunCompleted, earlierVerdict: domain.VerdictChangesRequested, wantDisplay: contract.DisplayReviewFailed,
+			earlierStatus: domain.ReviewRunCompleted, earlierVerdict: domain.VerdictChangesRequested, wantDisplay: contract.DisplayReviewFailed, wantColumn: domain.KanbanNeedsReview,
 		},
 		{
 			name: "another harness cancelled does not stop this one", earlierHarness: "codex",
-			earlierStatus: domain.ReviewRunCancelled, wantDisplay: contract.DisplayRetryingReview,
+			earlierStatus: domain.ReviewRunCancelled, wantDisplay: contract.DisplayReviewCancelled, wantColumn: domain.KanbanValidating,
 		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -503,8 +504,8 @@ func TestSessionGetDoesNotPromiseARetryAutoReviewWillNotRun(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if got.KanbanColumn != domain.KanbanValidating || got.DisplayStatus != tc.wantDisplay {
-				t.Fatalf("presentation = %q/%q, want %q/%q", got.KanbanColumn, got.DisplayStatus, domain.KanbanValidating, tc.wantDisplay)
+			if got.KanbanColumn != tc.wantColumn || got.DisplayStatus != tc.wantDisplay {
+				t.Fatalf("presentation = %q/%q, want %q/%q", got.KanbanColumn, got.DisplayStatus, tc.wantColumn, tc.wantDisplay)
 			}
 		})
 	}
@@ -636,5 +637,35 @@ func TestKanbanFactsCarryHumanPromptAndSettleTimes(t *testing.T) {
 		if !pr.SettledAt.Equal(want) {
 			t.Fatalf("%s SettledAt = %v, want %v (from StateChangedAt, never UpdatedAt)", pr.URL, pr.SettledAt, want)
 		}
+	}
+}
+
+// With different verdicts on one head, worker and reviewer both follow the
+// latest verdict by creation time.
+func TestToContractKanbanPRFactsFollowsTheLatestVerdict(t *testing.T) {
+	base := time.Unix(1000, 0)
+	pr := []domain.PRFacts{{URL: "pr1", HeadSHA: "head1", CI: domain.CIPassing}}
+	changes := domain.CurrentHeadReviewRun{PRURL: "pr1", Harness: "claude-code", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested, ID: "a"}
+	approved := domain.CurrentHeadReviewRun{PRURL: "pr1", Harness: "codex", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, ID: "b"}
+	for _, tc := range []struct {
+		name         string
+		older, newer domain.CurrentHeadReviewRun
+		wantStatus   contract.DisplayStatus
+		wantReviewer contract.ReviewerStatus
+	}{
+		{"approved after changes requested", changes, approved, contract.DisplayApproved, contract.ReviewerApproved},
+		{"changes requested after approved", approved, changes, contract.DisplayChangesRequested, contract.ReviewerChangesRequested},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tc.older.CreatedAt, tc.newer.CreatedAt = base, base.Add(time.Minute)
+			got := contract.DeriveKanbanPresentation(
+				contract.KanbanSessionFacts{AutoReview: true},
+				toContractKanbanPRFacts(pr, []domain.CurrentHeadReviewRun{tc.newer, tc.older}),
+				base.Add(time.Hour), time.Minute,
+			)
+			if got.DisplayStatus != tc.wantStatus || got.ReviewerStatus != tc.wantReviewer {
+				t.Fatalf("presentation = %+v, want %s/%s", got, tc.wantStatus, tc.wantReviewer)
+			}
+		})
 	}
 }

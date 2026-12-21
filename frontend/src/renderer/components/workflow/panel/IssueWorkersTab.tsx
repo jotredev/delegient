@@ -4,7 +4,7 @@ import { useWorkflowPlanTime } from "../../../hooks/useWorkflowPanelData";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { mapId } from "../../../lib/workflow-graph";
 import { subIssueNodes } from "../../../lib/workflow-panel-model";
-import { reviewerStateView, toneClass, workerStateView } from "../../../lib/workflow-presentation";
+import { reviewerPillView, toneClass, workerPillView } from "../../../lib/workflow-presentation";
 import { workClock } from "../../../lib/workflow-time-model";
 import { Pressable } from "../../ui/pressable";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
@@ -18,11 +18,11 @@ const role = "font-medium text-foreground";
 
 function WorkerRow({ node, time, fallbackSince, onOpen }: { node: PlanNode; time: ReturnType<typeof useWorkflowPlanTime>["data"]; fallbackSince: number; onOpen: () => void }) {
 	const { t } = useTranslation();
-	const view = workerStateView(node.state);
+	const view = workerPillView(node);
 	const clock = workClock(node, time, fallbackSince);
 	const notStarted = node.state === "queued" || node.state === "waiting_deps";
 	const reviewer = node.reviewer;
-	const reviewerView = reviewer ? reviewerStateView(reviewer.state) : null;
+	const reviewerView = reviewer ? reviewerPillView(reviewer) : null;
 	const reviewerAgent = reviewer ? reviewer.agent || reviewer.plannedAgent || "" : "";
 	return (
 		<li className="border-t border-(--sb-chip) first:border-t-0">

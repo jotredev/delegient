@@ -1,5 +1,5 @@
-import { Handle, Position } from "@xyflow/react";
-import type { CSSProperties, ReactNode } from "react";
+import { Handle, Position, useUpdateNodeInternals } from "@xyflow/react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import type { MapNodeKind, MapOrientation } from "../../lib/workflow-graph";
 import { NODE_WIDTH } from "../../lib/workflow-layout";
@@ -101,6 +101,16 @@ export function NodeHandles({ handles }: { handles: readonly HandleSpec[] }) {
  */
 export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer, action, compact, ghost, className }: NodeShellProps) {
 	const { selected, dimmed, open, hoverProps, tabIndex } = useNodeInteraction(id);
+	// React Flow measures a node's handles once. The return handles appear only when changes are
+	// requested, so ask it to measure again whenever the set of handles changes.
+	// The hook returns a new function on every render, so the effect reads the latest through a ref.
+	const updateNodeInternals = useUpdateNodeInternals();
+	const updateRef = useRef(updateNodeInternals);
+	updateRef.current = updateNodeInternals;
+	const handleKey = handles.map((handle) => handle.id).join("|");
+	useEffect(() => {
+		updateRef.current(id);
+	}, [handleKey, id]);
 	return (
 		<div
 			className={cn("wf-card wf-dim pointer-events-auto relative rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}

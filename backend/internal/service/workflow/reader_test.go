@@ -397,3 +397,48 @@ func TestPutPlanBindsAlreadyRunningWorkers(t *testing.T) {
 		t.Fatalf("view = %+v", view)
 	}
 }
+
+func TestNodeViewUsesSessionStatus(t *testing.T) {
+	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1", Kind: domain.WorkflowNodeWorker})}
+	snap := sessionSnap(domain.StatusReviewPending, domain.ActivityIdle, func(s *Snapshot) { s.Session.DisplayStatus = "Checking" })
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Nodes[0].DisplayStatus; got != "Checking" {
+		t.Fatalf("displayStatus = %q, want Checking", got)
+	}
+}
+
+func TestNodeViewWithoutSessionHasNoStatus(t *testing.T) {
+	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", Kind: domain.WorkflowNodeWorker})}
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": {Facts: domain.NodeFacts{IssueBranch: "feat/19"}}}}
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Nodes[0].DisplayStatus; got != "" {
+		t.Fatalf("displayStatus = %q, want empty", got)
+	}
+	if got := view.Nodes[0].Reviewer.Status; got != "no_pr" {
+		t.Fatalf("reviewer status = %q, want no_pr", got)
+	}
+}
+
+func TestReviewerViewUsesSessionReviewerStatus(t *testing.T) {
+	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1", Kind: domain.WorkflowNodeWorker})}
+	snap := sessionSnap(domain.StatusReviewPending, domain.ActivityIdle, func(s *Snapshot) {
+		s.Session.ReviewerStatus = "scheduled"
+		s.Facts.PRs = []domain.PRFacts{{URL: "pr", Number: 7, TargetBranch: "feat/19"}}
+	})
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rv := view.Nodes[0].Reviewer
+	if rv == nil || rv.Status != "scheduled" {
+		t.Fatalf("reviewer = %+v, want status scheduled", rv)
+	}
+}

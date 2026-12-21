@@ -1,4 +1,5 @@
 import type { MessageKey } from "../i18n/messages";
+import { getDisplayStatusPresentation, reviewerStatusPresentation, type StatusPresentation } from "./session-presentation";
 import type { WorkflowNode, WorkflowPlan, WorkflowReviewer } from "./workflow-graph";
 
 export type NodeTone = "working" | "needs-you" | "validating" | "in-review" | "ready" | "merged" | "failure" | "idle";
@@ -52,4 +53,44 @@ export function planStatusView(status: WorkflowPlan["status"]): StateView {
 /** Tone classes live in workflow-map.css and read the board's tokens (`--sb-*`). */
 export function toneClass(tone: NodeTone): string {
 	return `wf-tone-${tone}`;
+}
+
+const GLYPH_FOR: Record<StatusPresentation["glyph"], StateGlyph> = {
+	spinner: "spinner",
+	question: "alert",
+	alert: "alert",
+	pr: "check",
+	merge: "merge",
+	dot: "dot",
+};
+
+function fromPresentation(presentation: StatusPresentation): StateView {
+	return {
+		tone: presentation.tone,
+		labelKey: presentation.labelKey as MessageKey,
+		glyph: GLYPH_FOR[presentation.glyph],
+		spinning: presentation.spinning,
+	};
+}
+
+/**
+ * The worker pill on the map. A node with a session reads the same derived status as the
+ * sidebar and the board; only a node without one (queued, waiting on dependencies,
+ * integrated, terminated) falls back to its timing state.
+ */
+export function workerPillView(node: Pick<WorkflowNode, "state" | "displayStatus">): StateView {
+	const presentation = getDisplayStatusPresentation(node.displayStatus || undefined);
+	return presentation ? fromPresentation(presentation) : workerStateView(node.state);
+}
+
+/** The reviewer pill on the map: the daemon's derived reviewer status, never the timing state. */
+export function reviewerPillView(reviewer: Pick<WorkflowReviewer, "status">): StateView {
+	return fromPresentation(reviewerStatusPresentation[reviewer.status]);
+}
+
+const RETURNED_WORKER_STATUSES: ReadonlySet<string> = new Set(["Addressing comments", "Fixing CI failures", "Working"]);
+
+/** The reviewer asked for changes and the worker is already on them: the map draws the return line. */
+export function isReturned(node: Pick<WorkflowNode, "displayStatus">, reviewer: Pick<WorkflowReviewer, "status">): boolean {
+	return reviewer.status === "changes_requested" && RETURNED_WORKER_STATUSES.has(node.displayStatus);
 }

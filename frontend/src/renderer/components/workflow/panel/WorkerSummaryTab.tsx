@@ -6,7 +6,7 @@ import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import type { MessageKey } from "../../../i18n/messages";
 import { mapId } from "../../../lib/workflow-graph";
 import { orderAmongWorkers, summarizeChecks, type GateCondition, type PrCheck } from "../../../lib/workflow-panel-model";
-import { toneClass, workerStateView } from "../../../lib/workflow-presentation";
+import { toneClass, workerPillView } from "../../../lib/workflow-presentation";
 import { cn } from "../../../lib/utils";
 import { Pressable } from "../../ui/pressable";
 import type { WorkflowSelection } from "../WorkflowMapContext";
@@ -130,7 +130,7 @@ function RequestText({ text }: { text: string }) {
 
 function OrderChip({ node, onOpen }: { node: PlanNode; onOpen: () => void }) {
 	const { t } = useTranslation();
-	const view = workerStateView(node.state);
+	const view = workerPillView(node);
 	const integrated = node.state === "integrated";
 	return (
 		<Pressable

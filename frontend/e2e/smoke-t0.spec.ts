@@ -162,10 +162,10 @@ test("renderer: board renders all status columns @T0 @BRD", async ({ page }) => 
 	await page.goto("/#/projects/ao-demo");
 	const columns = page.getByTestId("board-column");
 	await expect(columns).toHaveCount(4);
-	// Left→right delivery flow: building → validating → in review → ready.
+	// Left→right delivery flow: building → validating → your turn → ready.
 	await expect(columns.nth(0)).toContainText("Building");
 	await expect(columns.nth(1)).toContainText("Validating");
-	await expect(columns.nth(2)).toContainText("In review");
+	await expect(columns.nth(2)).toContainText("Your turn");
 	await expect(columns.nth(3)).toContainText("Ready");
 });
 

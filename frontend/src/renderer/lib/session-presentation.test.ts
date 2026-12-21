@@ -11,7 +11,63 @@ import {
 	isAgentActivityWorking,
 	isSessionIdle,
 } from "./session-presentation";
+import {
+	DISPLAY_STATUSES,
+	REVIEWER_STATUSES,
+	displayStatusPresentation,
+	getBoardSessionStatusView,
+	getDisplayStatusLabel,
+	getKanbanColumnView as getPortableKanbanColumnView,
+	needsYou,
+	reviewerStatusPresentation,
+	type ProductUITranslator,
+} from "@aoagents/product-ui";
+import es from "../i18n/es.json";
 import type { WorkspaceSession } from "../types/workspace";
+
+const esCatalog = es as unknown as Record<string, string>;
+const esTranslator: ProductUITranslator = (key) => esCatalog[key] ?? key;
+
+const PINNED_ES_DISPLAY: Record<(typeof DISPLAY_STATUSES)[number], string> = {
+	Working: "Trabajando",
+	Blocked: "Te necesita",
+	"Needs input": "Te necesita",
+	"Fixing CI failures": "Corrigiendo",
+	"Addressing comments": "Corrigiendo",
+	Draft: "Borrador",
+	Idle: "Inactivo",
+	Interrupted: "Interrumpido",
+	"No signal": "Sin señal",
+	Exited: "Falló",
+	Checking: "Comprobando",
+	"Awaiting review": "Esperando revisión",
+	Reviewing: "En revisión",
+	"Changes requested": "Cambios pedidos",
+	"CI failing": "CI fallando",
+	"Merge conflicts": "Conflictos",
+	"Review cancelled": "Revisión cancelada",
+	"Retrying review": "El revisor no terminó · reintentando",
+	"Waiting on base PR": "Esperando el PR base",
+	"Your review": "Te toca revisar",
+	"Review failed": "El revisor no terminó · necesita atención",
+	Commented: "Comentado",
+	Mergeable: "Listo para integrar",
+	Approved: "Listo para integrar",
+	Merged: "Integrado",
+	"Closed without merge": "Cerrado sin integrar",
+	Terminated: "Terminado",
+};
+
+const PINNED_ES_REVIEWER: Record<(typeof REVIEWER_STATUSES)[number], string> = {
+	no_pr: "Sin PR todavía",
+	scheduled: "Programada",
+	reviewing: "Revisando",
+	approved: "Aprobó",
+	changes_requested: "Pidió cambios",
+	cancelled: "Cancelada",
+	retrying: "No terminó · reintentando",
+	failed: "No terminó · necesita atención",
+};
 
 function sessionWith(overrides: Partial<WorkspaceSession>): WorkspaceSession {
 	return {
@@ -100,7 +156,10 @@ describe("session presentation", () => {
 	it.each([
 		["Draft", null],
 		["Waiting on base PR", null],
-		["Awaiting review", "review"],
+		["Awaiting review", null],
+		["Your review", "review"],
+		["Commented", "review"],
+		["Review failed", "review"],
 		["Merge conflicts", "attention"],
 	] as const)("maps in-review sessions with %s to marker %s", (displayStatus, marker) => {
 		expect(getSessionRowMarker(sessionWith({
@@ -114,7 +173,8 @@ describe("session presentation", () => {
 	it.each([
 		["Review cancelled", null],
 		["Review failed", "review"],
-		["Review scheduled", null],
+		["Checking", null],
+		["Retrying review", null],
 		["Reviewing", null],
 	] as const)("maps validating sessions with %s to marker %s", (displayStatus, marker) => {
 		expect(getSessionRowMarker(sessionWith({
@@ -242,8 +302,9 @@ describe("session presentation", () => {
 		for (const displayStatus of ["Blocked", "Needs input", "CI failing", "Merge conflicts", "Changes requested"]) {
 			expect(needsYou({ status: "working", displayStatus }).className).toBe("bg-status-needs-you");
 		}
-		// A calm display phrase keeps the lane tone.
-		expect(needsYou({ status: "working", displayStatus: "Awaiting review" }).className).toBe("bg-status-in-review");
+		// A calm display phrase reads its idle tone from the table, not the lane.
+		expect(needsYou({ status: "working", displayStatus: "Awaiting review" }).className).toBe("bg-status-idle");
+		expect(needsYou({ status: "working", displayStatus: "Your review" }).className).toBe("bg-status-in-review");
 	});
 
 	it("prefers SCM state over runtime status for the dot tone", () => {
@@ -320,7 +381,7 @@ describe("session presentation", () => {
 		expect(getSessionStatusDotView(session)).toEqual({ className: "bg-status-ready", breathe: false });
 	});
 
-	it.each(["Working", "", undefined])("falls back to SCM state for the phrase %s", (displayStatus) => {
+	it.each(["", undefined])("falls back to SCM state for the phrase %s", (displayStatus) => {
 		const session = sessionWith({
 			status: "working",
 			scmStatus: "mergeable",
@@ -329,6 +390,17 @@ describe("session presentation", () => {
 		});
 
 		expect(getSessionStatusDotView(session)).toEqual({ className: "bg-status-ready", breathe: true });
+	});
+
+	it("paints the Working phrase blue, as the pill is, even when SCM says mergeable", () => {
+		const session = sessionWith({
+			status: "working",
+			scmStatus: "mergeable",
+			displayStatus: "Working",
+			activity: { state: "active", lastActivityAt: "" },
+		});
+
+		expect(getSessionStatusDotView(session)).toEqual({ className: "bg-status-working", breathe: true });
 	});
 
 	it("uses a blinking blue dot when an idle-section session starts working", () => {
@@ -400,5 +472,56 @@ describe("session presentation", () => {
 		["changes_requested", "Changes Requested", "var(--color-status-needs-you)"],
 	] as const)("centralizes the %s timeline pill", (status, label, tone) => {
 		expect(getSessionTimelinePillView(status)).toMatchObject({ label, tone, breathe: false });
+	});
+
+	describe("one presentation table", () => {
+		it.each(DISPLAY_STATUSES)("labels %s in Spanish exactly as pinned", (status) => {
+			expect(getDisplayStatusLabel(status, esTranslator)).toBe(PINNED_ES_DISPLAY[status]);
+			expect(displayStatusPresentation[status]).toBeDefined();
+		});
+
+		it.each(REVIEWER_STATUSES)("labels reviewer status %s in Spanish exactly as pinned", (status) => {
+			expect(esTranslator(reviewerStatusPresentation[status].labelKey)).toBe(PINNED_ES_REVIEWER[status]);
+		});
+
+		it("flags needsYou for exactly the states that are the person's turn", () => {
+			expect(DISPLAY_STATUSES.filter(needsYou).sort()).toEqual(
+				["Blocked", "Commented", "Needs input", "Review failed", "Your review"],
+			);
+		});
+
+		it("names the needs_review column «Tu turno»", () => {
+			expect(getPortableKanbanColumnView("needs_review", esTranslator).label).toBe("Tu turno");
+		});
+
+		it("draws Review failed the same in the sidebar marker and the board pill", () => {
+			const failed = sessionWith({ status: "commented", kanbanColumn: "needs_review", displayStatus: "Review failed" });
+			expect(getSessionRowMarker(failed)).toBe("review");
+			const pill = getBoardSessionStatusView(failed);
+			expect(pill).toMatchObject({ tone: "amber", needsAttention: true, spinning: false });
+			expect(pill.className).toBe("text-status-in-review");
+			expect(displayStatusPresentation["Review failed"]).toMatchObject({ tone: "in-review", glyph: "alert" });
+		});
+
+		it("draws CI failing coral and not as the person's turn on both surfaces", () => {
+			const failing = sessionWith({ status: "ci_failed", kanbanColumn: "validating", displayStatus: "CI failing" });
+			expect(getSessionRowMarker(failing)).toBe("attention");
+			expect(getBoardSessionStatusView(failing)).toMatchObject({ tone: "coral", needsAttention: false });
+		});
+
+		// Blocked/Needs input swap the dot for a question mark, Terminated and
+		// Closed without merge keep their archive/exited dot; every other status
+		// must paint the dot in the same tone as the board pill.
+		it.each(DISPLAY_STATUSES.filter((status) => !["Blocked", "Needs input", "Terminated", "Closed without merge"].includes(status)))(
+			"paints the %s dot in the board pill's tone",
+			(displayStatus) => {
+				const session = sessionWith({ status: "idle", kanbanColumn: "validating", displayStatus });
+				const pillClass = getBoardSessionStatusView(session).className;
+				const expected = pillClass === "text-success" ? "bg-status-ready"
+					: pillClass === "text-muted-foreground" ? "bg-status-idle"
+						: pillClass.replace("text-", "bg-");
+				expect(getSessionStatusDotView(session).className).toBe(expected);
+			},
+		);
 	});
 });

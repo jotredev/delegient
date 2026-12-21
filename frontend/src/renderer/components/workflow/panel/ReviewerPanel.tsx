@@ -6,7 +6,7 @@ import type { MessageKey } from "../../../i18n/messages";
 import { formatClockTime } from "../../../lib/format-clock";
 import { mapId } from "../../../lib/workflow-graph";
 import { lastRound, reviewerNextKey, roundVerdict, ruleChecksOf, type RoundVerdict, type RuleCheck } from "../../../lib/workflow-panel-model";
-import { reviewerStateView, toneClass, workerStateView, type StateView } from "../../../lib/workflow-presentation";
+import { type StateView, reviewerPillView, toneClass, workerPillView } from "../../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../../lib/workflow-agent";
 import { cn } from "../../../lib/utils";
 import { ChatMarkdown } from "../../chat/ChatMarkdown";
@@ -91,11 +91,11 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 			</PanelFrame>
 		);
 	}
-	const view = reviewerStateView(reviewer.state);
+	const view = reviewerPillView(reviewer);
 	const latest = lastRound(reviewer);
 	const spec = resolveAgentLine({ agent: reviewer.agent || reviewer.plannedAgent || "", model: latest?.reviewerModel ?? "", effort: "" }, defaults.reviewer);
 	const worker = resolveAgentLine({ agent: node.agent, model: "", effort: "" }, defaults.worker);
-	const workerView = workerStateView(node.state);
+	const workerView = workerPillView(node);
 	const rules = ruleChecksOf(reviewer);
 	const criteria = node.brief?.criteria ?? [];
 	const rounds = [...reviewer.rounds].sort((a, b) => a.round - b.round);
@@ -157,13 +157,13 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 					) : (
 						<ol className="flex flex-col" data-testid="reviewer-rounds">
 							{rounds.map((round) => (
-								<Round key={round.runId || round.round} model={round.reviewerModel ?? ""} round={round} running={reviewer.state === "reviewing" && round.round === latest?.round} />
+								<Round key={round.runId || round.round} model={round.reviewerModel ?? ""} round={round} running={reviewer.status === "reviewing" && round.round === latest?.round} />
 							))}
 						</ol>
 					)}
 				</PanelSection>
 				<PanelSection title={t("workflow.reviewer.next")}>
-					<p data-testid="reviewer-next">{t(reviewerNextKey(reviewer.state, node.state === "integrated"))}</p>
+					<p data-testid="reviewer-next">{t(reviewerNextKey(reviewer.status, node.state === "integrated"))}</p>
 				</PanelSection>
 				<PanelSection title={t("workflow.reviewer.rules")}>
 					<p className="mb-2.5 text-control text-muted-foreground" data-testid="rules-intro">

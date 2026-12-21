@@ -113,6 +113,31 @@ afterEach(() => {
 });
 
 describe("WorkflowMap", () => {
+	it("ReturnLineAppearsWhenChangesArriveLater", async () => {
+		const base = workflowDemoPlan("midflight", "s1");
+		const plain = {
+			...base,
+			nodes: base.nodes.map((n) =>
+				n.subIssue.number === 43
+					? { ...n, displayStatus: "Working", reviewer: n.reviewer ? { ...n.reviewer, state: "reviewing" as const, status: "reviewing" as const } : n.reviewer }
+					: n,
+			),
+		};
+		const { container, rerenderPlan } = renderMap(plain);
+		await settle();
+		expect(container.querySelector("[data-workflow-return-label]")).toBeNull();
+		rerenderPlan({
+			...plain,
+			nodes: plain.nodes.map((n) =>
+				n.subIssue.number === 43
+					? { ...n, displayStatus: "Addressing comments", reviewer: n.reviewer ? { ...n.reviewer, state: "changes_requested" as const, status: "changes_requested" as const } : n.reviewer }
+					: n,
+			),
+		});
+		await settle();
+		expect(container.querySelector("[data-workflow-return-label]")).not.toBeNull();
+	});
+
 	it("renders one node per map node from a plan", async () => {
 		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
 		await settle();

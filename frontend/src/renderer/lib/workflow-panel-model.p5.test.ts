@@ -28,7 +28,11 @@ describe("lastRound and reviewerNextKey", () => {
 	});
 
 	it("maps each reviewer state to its sentence, and an integrated worker to the past tense", () => {
-		expect(reviewerNextKey("waiting_pr", false)).toBe("workflow.reviewer.next.waiting_pr");
+		expect(reviewerNextKey("no_pr", false)).toBe("workflow.reviewer.next.waiting_pr");
+		expect(reviewerNextKey("scheduled", false)).toBe("workflow.reviewer.next.scheduled");
+		expect(reviewerNextKey("cancelled", false)).toBe("workflow.reviewer.next.cancelled");
+		expect(reviewerNextKey("retrying", false)).toBe("workflow.reviewer.next.retrying");
+		expect(reviewerNextKey("failed", false)).toBe("workflow.reviewer.next.failed");
 		expect(reviewerNextKey("reviewing", false)).toBe("workflow.reviewer.next.reviewing");
 		expect(reviewerNextKey("approved", false)).toBe("workflow.reviewer.next.approved");
 		expect(reviewerNextKey("approved", true)).toBe("workflow.reviewer.next.integrated");

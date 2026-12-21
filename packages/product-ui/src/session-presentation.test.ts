@@ -11,7 +11,44 @@ import {
 	isAgentActivityWorking,
 	isSessionIdle,
 } from "./session-presentation";
-import { DISPLAY_STATUSES } from "./session-models";
+import { DISPLAY_STATUSES, REVIEWER_STATUSES } from "./session-models";
+import {
+	displayStatusPresentation,
+	needsYou,
+	reviewerStatusPresentation,
+} from "./session-presentation";
+
+// The pinned es catalog (frontend/src/renderer/i18n/es.json) is checked in the
+// renderer coverage test; here the table itself is pinned.
+const PINNED_DISPLAY: Record<string, [tone: string, glyph: string, needsYou: boolean]> = {
+	Working: ["working", "spinner", false],
+	Blocked: ["in-review", "question", true],
+	"Needs input": ["in-review", "question", true],
+	"Fixing CI failures": ["working", "spinner", false],
+	"Addressing comments": ["working", "spinner", false],
+	Draft: ["idle", "dot", false],
+	Idle: ["idle", "dot", false],
+	Interrupted: ["idle", "dot", false],
+	"No signal": ["idle", "dot", false],
+	Exited: ["failure", "dot", false],
+	Checking: ["validating", "dot", false],
+	"Awaiting review": ["idle", "dot", false],
+	Reviewing: ["validating", "spinner", false],
+	"Changes requested": ["failure", "alert", false],
+	"CI failing": ["failure", "alert", false],
+	"Merge conflicts": ["failure", "alert", false],
+	"Review cancelled": ["idle", "dot", false],
+	"Retrying review": ["idle", "dot", false],
+	"Waiting on base PR": ["idle", "dot", false],
+	"Your review": ["in-review", "alert", true],
+	"Review failed": ["in-review", "alert", true],
+	Commented: ["in-review", "alert", true],
+	Mergeable: ["ready", "pr", false],
+	Approved: ["ready", "pr", false],
+	Merged: ["merged", "merge", false],
+	"Closed without merge": ["idle", "dot", false],
+	Terminated: ["idle", "dot", false],
+};
 
 describe("session presentation", () => {
 	it.each([
@@ -77,7 +114,7 @@ describe("session presentation", () => {
 	it.each([
 		["building", "Building", "bg-status-working"],
 		["validating", "Validating", "bg-status-validating"],
-		["needs_review", "In review", "bg-status-in-review"],
+		["needs_review", "Your turn", "bg-status-in-review"],
 		["ready", "Ready", "bg-status-ready"],
 		["archive", "Archive", "bg-status-terminated"],
 	] as const)("gives the %s column its own label and palette", (column, label, dotClassName) => {
@@ -148,5 +185,29 @@ describe("session presentation", () => {
 			tone: "var(--color-status-exited)",
 			breathe: false,
 		});
+	});
+
+	it("has a presentation for every display status and reviewer status", () => {
+		expect(Object.keys(displayStatusPresentation).sort()).toEqual([...DISPLAY_STATUSES].sort());
+		expect(Object.keys(reviewerStatusPresentation).sort()).toEqual([...REVIEWER_STATUSES].sort());
+		for (const status of DISPLAY_STATUSES) {
+			const { tone, glyph, needsYou: asks, spinning } = displayStatusPresentation[status];
+			expect([tone, glyph, asks]).toEqual(PINNED_DISPLAY[status]);
+			expect(spinning).toBe(glyph === "spinner");
+		}
+	});
+
+	it("flags needsYou for exactly Blocked, Needs input, Your review, Review failed and Commented", () => {
+		expect(DISPLAY_STATUSES.filter(needsYou).sort()).toEqual(
+			["Blocked", "Commented", "Needs input", "Review failed", "Your review"],
+		);
+	});
+
+	it("reads the reviewer table: failed asks for attention, cancelled and retrying stay quiet", () => {
+		expect(reviewerStatusPresentation.failed).toMatchObject({ tone: "in-review", glyph: "alert" });
+		expect(reviewerStatusPresentation.reviewing).toMatchObject({ tone: "validating", spinning: true });
+		expect(reviewerStatusPresentation.changes_requested.tone).toBe("failure");
+		expect(reviewerStatusPresentation.cancelled.tone).toBe("idle");
+		expect(reviewerStatusPresentation.retrying.tone).toBe("idle");
 	});
 });

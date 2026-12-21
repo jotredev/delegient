@@ -1,7 +1,7 @@
 import type { NodeProps } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import { resolveAgentLine } from "../../lib/workflow-agent";
-import { reviewerStateView } from "../../lib/workflow-presentation";
+import { isReturned, reviewerPillView } from "../../lib/workflow-presentation";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
 import { CardTitle, handlesFor, WorkflowNodeShell } from "./WorkflowNodeShell";
@@ -14,9 +14,9 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const { orientation, agentDefaults } = useWorkflowMap();
 	if (data.kind !== "reviewer") return null;
 	const { node, reviewer } = data;
-	const view = reviewerStateView(reviewer.state);
+	const view = reviewerPillView(reviewer);
 	const last = reviewer.rounds[reviewer.rounds.length - 1];
-	const returned = reviewer.state === "changes_requested" && (node.state === "fixing" || node.state === "working");
+	const returned = isReturned(node, reviewer);
 	return (
 		<WorkflowNodeShell
 			body={

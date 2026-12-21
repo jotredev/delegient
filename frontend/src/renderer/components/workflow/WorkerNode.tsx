@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
 import { queuedEntryFor } from "../../lib/workflow-panel-model";
-import { workerStateView } from "../../lib/workflow-presentation";
+import { workerPillView } from "../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../lib/workflow-agent";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { WorkflowDependencyWait } from "./WorkflowDependencyWait";
@@ -16,10 +16,10 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 	const { orientation, now, select, agentDefaults, tabStopId, queue } = useWorkflowMap();
 	if (data.kind !== "worker") return null;
 	const { node, waitingOn, returned } = data;
-	const view = workerStateView(node.state);
+	const view = workerPillView(node);
 	const started = node.state !== "waiting_deps" && node.state !== "queued";
 	const isE2E = node.kind === "e2e";
-	const live = node.state === "working" || node.state === "fixing";
+	const live = view.tone === "working";
 	// A dependency wait already shows in its chips; only a missing place is said here.
 	const queued = queuedEntryFor(node, queue);
 	const noPlace = queued?.reason === "capacity" && queued.limit !== null ? queued : null;

@@ -62,7 +62,7 @@ beforeEach(() => {
 describe("worker and reviewer cards", () => {
 	it("worker card shows state, number, title, branch and PR chip", () => {
 		renderNode(WorkerNode, mid(), mapId.worker("node-43"));
-		expect(screen.getByText("Fixing")).toBeInTheDocument();
+		expect(screen.getByText("Addressing comments")).toBeInTheDocument();
 		expect(screen.getByText("#43")).toBeInTheDocument();
 		expect(screen.getByText("Guardar sesión y refrescar token")).toBeInTheDocument();
 		expect(screen.getByText("orchestrator/sub-43/root")).toBeInTheDocument();
@@ -94,6 +94,24 @@ describe("worker and reviewer cards", () => {
 		expect(screen.getByText("Its reviewer asked for changes")).toBeInTheDocument();
 	});
 
+	it("worker pill reads the derived display status, not the timing state", () => {
+		const plan = mid();
+		const worker = { ...plan.nodes.find((n) => n.subIssue.number === 42)!, state: "working" as const, displayStatus: "Checking" };
+		renderNode(WorkerNode, { ...plan, nodes: plan.nodes.map((n) => (n.id === worker.id ? worker : n)) }, mapId.worker("node-42"));
+		expect(screen.getByText("Checking")).toBeInTheDocument();
+		expect(screen.queryByText("Working")).toBeNull();
+	});
+
+	it("scheduled reviewer says so and never says it waits for the PR", () => {
+		const plan = mid();
+		const nodes = plan.nodes.map((n) =>
+			n.subIssue.number === 42 && n.reviewer ? { ...n, reviewer: { ...n.reviewer, state: "waiting_pr" as const, status: "scheduled" as const } } : n,
+		);
+		renderNode(ReviewerNode, { ...plan, nodes }, mapId.reviewer("node-42"));
+		expect(screen.getByText("Scheduled")).toBeInTheDocument();
+		expect(screen.queryByText("Waits for the PR")).toBeNull();
+	});
+
 	it("reviewer card shows round and commit of the last round", () => {
 		renderNode(ReviewerNode, mid(), mapId.reviewer("node-41"));
 		expect(screen.getByText("Approved")).toBeInTheDocument();
@@ -104,7 +122,7 @@ describe("worker and reviewer cards", () => {
 	it("reviewer without rounds says it starts on PR", () => {
 		renderNode(ReviewerNode, mid(), mapId.reviewer("node-42"));
 		expect(screen.getByText("Starts when the PR opens")).toBeInTheDocument();
-		expect(screen.getByText("Waits for the PR")).toBeInTheDocument();
+		expect(screen.getByText("No PR yet")).toBeInTheDocument();
 	});
 
 	it("reviewer pips reflect each round verdict", () => {
