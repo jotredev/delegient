@@ -13,12 +13,12 @@ import (
 
 func TestCopyWorktreeInclude(t *testing.T) {
 	project := newManagerGitRepo(t)
-	writeTestFile(t, filepath.Join(project, ".gitignore"), ".env\n*.local\nsecrets/\nnot-included\n")
+	writeTestFile(t, filepath.Join(project, ".gitignore"), "app.settings\n*.local\nsecrets/\nnot-included\n")
 	runManagerGit(t, project, "add", ".gitignore")
 	runManagerGit(t, project, "commit", "-m", "ignore")
-	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env\n*.local\nsecrets/*\n!secrets/skip.txt\nREADME.md\nuntracked.txt\n")
+	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), "app.settings\n*.local\nsecrets/*\n!secrets/skip.txt\nREADME.md\nuntracked.txt\n")
 
-	writeTestFile(t, filepath.Join(project, ".env"), "X=1")
+	writeTestFile(t, filepath.Join(project, "app.settings"), "X=1")
 	writeTestFile(t, filepath.Join(project, "a.local"), "project")
 	writeTestFile(t, filepath.Join(project, "secrets", "key.txt"), "key")
 	if err := os.Chmod(filepath.Join(project, "secrets", "key.txt"), 0o600); err != nil {
@@ -29,7 +29,7 @@ func TestCopyWorktreeInclude(t *testing.T) {
 	writeTestFile(t, filepath.Join(project, "untracked.txt"), "u")
 	writeTestFile(t, filepath.Join(project, "README.md"), "project edit\n")
 	if runtime.GOOS != "windows" {
-		if err := os.Symlink(filepath.Join(project, ".env"), filepath.Join(project, "link.local")); err != nil {
+		if err := os.Symlink(filepath.Join(project, "app.settings"), filepath.Join(project, "link.local")); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -37,12 +37,12 @@ func TestCopyWorktreeInclude(t *testing.T) {
 	workspace, adapter := newIncludedWorktree(t, project)
 	writeTestFile(t, filepath.Join(workspace, "a.local"), "keep")
 
-	if err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter); err != nil {
+	if _, err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, nil); err != nil {
 		t.Fatalf("copyWorktreeInclude: %v", err)
 	}
 
 	want := map[string]string{
-		".env":                              "X=1",
+		"app.settings":                      "X=1",
 		"a.local":                           "keep",
 		filepath.Join("secrets", "key.txt"): "key",
 		"README.md":                         "hello\n",
@@ -89,7 +89,7 @@ func TestCopyWorktreeIncludeSkipsFilesTheWorkspaceDoesNotIgnore(t *testing.T) {
 		t.Fatalf("source does not ignore the file: %q", out)
 	}
 
-	if err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: project}, workspace, nil); err != nil {
+	if _, err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: project}, workspace, nil, nil); err != nil {
 		t.Fatalf("copyWorktreeInclude: %v", err)
 	}
 	if _, err := os.Lstat(filepath.Join(workspace, "source-only.settings")); !os.IsNotExist(err) {
@@ -99,7 +99,7 @@ func TestCopyWorktreeIncludeSkipsFilesTheWorkspaceDoesNotIgnore(t *testing.T) {
 
 func TestCopyWorktreeIncludeWithoutIncludeFileIsNoop(t *testing.T) {
 	// Not a Git repository: without a .worktreeinclude, Git is never run.
-	if err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: t.TempDir()}, t.TempDir(), nil); err != nil {
+	if _, err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: t.TempDir()}, t.TempDir(), nil, nil); err != nil {
 		t.Fatalf("copyWorktreeInclude: %v", err)
 	}
 }
@@ -109,22 +109,22 @@ func TestProvisionWorkspaceSymlinkWinsOverWorktreeInclude(t *testing.T) {
 		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
 	}
 	project := newManagerGitRepo(t)
-	writeTestFile(t, filepath.Join(project, ".gitignore"), ".env\n")
+	writeTestFile(t, filepath.Join(project, ".gitignore"), "app.settings\n")
 	runManagerGit(t, project, "add", ".gitignore")
 	runManagerGit(t, project, "commit", "-m", "ignore")
-	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env\n")
-	writeTestFile(t, filepath.Join(project, ".env"), "X=1")
+	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), "app.settings\n")
+	writeTestFile(t, filepath.Join(project, "app.settings"), "X=1")
 	workspace := t.TempDir()
 
-	record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{".env"}}}
+	record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{"app.settings"}}}
 	if err := (&Manager{}).provisionWorkspace(context.Background(), record, workspace); err != nil {
 		t.Fatalf("provisionWorkspace: %v", err)
 	}
-	info, err := os.Lstat(filepath.Join(workspace, ".env"))
+	info, err := os.Lstat(filepath.Join(workspace, "app.settings"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if info.Mode()&os.ModeSymlink == 0 {
-		t.Fatalf(".env mode = %v, want the configured symlink", info.Mode())
+		t.Fatalf("app.settings mode = %v, want the configured symlink", info.Mode())
 	}
 }
