@@ -5,8 +5,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -29,52 +31,66 @@ func isEnvFileName(name string) bool {
 // below rel, a path that exists under projectPath. Symbolic links are
 // followed, including links nested inside a folder, so a folder that would
 // expose a .env* through a link is reported too. The link itself is returned
-// for a nested link; a cycle is visited once.
-func envFilesUnder(projectPath, rel string) []string {
+// for a nested link; a cycle is visited once. An error means the folder could
+// not be inspected, so the caller must not treat it as free of .env* files.
+func envFilesUnder(ctx context.Context, projectPath, rel string) ([]string, error) {
 	var found []string
-	collectEnvFiles(filepath.Join(projectPath, rel), filepath.ToSlash(rel), map[string]bool{}, &found)
-	return found
+	err := collectEnvFiles(ctx, filepath.Join(projectPath, rel), filepath.ToSlash(rel), map[string]bool{}, &found)
+	return found, err
 }
 
-func collectEnvFiles(path, rel string, visited map[string]bool, found *[]string) {
-	named := isEnvFileName(filepath.Base(path))
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		// A broken link named .env* is still blocked.
+func collectEnvFiles(ctx context.Context, p, rel string, visited map[string]bool, found *[]string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	named := isEnvFileName(filepath.Base(p))
+	resolved, err := filepath.EvalSymlinks(p)
+	if err == nil {
+		var info os.FileInfo
+		if info, err = os.Stat(resolved); err == nil {
+			if named || (!info.IsDir() && isEnvFileName(filepath.Base(resolved))) {
+				*found = append(*found, rel)
+				return nil
+			}
+			if !info.IsDir() || visited[resolved] {
+				return nil
+			}
+			visited[resolved] = true
+			entries, readErr := os.ReadDir(resolved)
+			if readErr != nil {
+				return fmt.Errorf("inspect %s: %w", rel, readErr)
+			}
+			for _, entry := range entries {
+				if err := collectEnvFiles(ctx, filepath.Join(p, entry.Name()), rel+"/"+entry.Name(), visited, found); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}
+	// A broken link is harmless unless it is named .env*, which stays blocked.
+	if errors.Is(err, fs.ErrNotExist) {
 		if named {
 			*found = append(*found, rel)
 		}
-		return
+		return nil
 	}
-	info, err := os.Stat(resolved)
-	if err != nil {
-		if named {
-			*found = append(*found, rel)
-		}
-		return
-	}
-	if named || (!info.IsDir() && isEnvFileName(filepath.Base(resolved))) {
-		*found = append(*found, rel)
-		return
-	}
-	if !info.IsDir() || visited[resolved] {
-		return
-	}
-	visited[resolved] = true
-	entries, err := os.ReadDir(resolved)
-	if err != nil {
-		return
-	}
-	for _, entry := range entries {
-		collectEnvFiles(filepath.Join(path, entry.Name()), rel+"/"+entry.Name(), visited, found)
-	}
+	return fmt.Errorf("inspect %s: %w", rel, err)
 }
 
 // envVariableNames reads a .env* file and returns its variable names only.
-// It accepts KEY=value, export KEY=value, comments and blank lines; any line
-// that does not start with a valid name is dropped so no value can leak.
-func envVariableNames(path string) ([]string, error) {
-	f, err := os.Open(path)
+// It accepts KEY=value and export KEY=value lines; comments, blank lines, lines
+// without "=" and the lines of a multi-line quoted value are skipped so no
+// value can leak. Anything but a regular file is refused without being opened.
+func envVariableNames(ctx context.Context, p string) ([]string, error) {
+	info, err := os.Stat(p)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	f, err := os.Open(p)
 	if err != nil {
 		return nil, err
 	}
@@ -83,10 +99,19 @@ func envVariableNames(path string) ([]string, error) {
 	// quote is the quote of a multi-line value still open; its lines hold
 	// values only, so they are skipped until the closing quote.
 	var quote byte
+	first := true
 	scanner := bufio.NewScanner(f)
 	scanner.Buffer(make([]byte, 0, 64*1024), 1024*1024)
 	for scanner.Scan() {
-		line := strings.TrimSpace(scanner.Text())
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		text := scanner.Text()
+		if first {
+			text = strings.TrimPrefix(text, "\ufeff")
+			first = false
+		}
+		line := strings.TrimSpace(text)
 		if quote != 0 {
 			if closesQuote(line, quote) {
 				quote = 0
@@ -101,14 +126,17 @@ func envVariableNames(path string) ([]string, error) {
 		}
 		// A line without "=" is a stray value (a raw token), never a name.
 		name, value, ok := strings.Cut(line, "=")
-		name = strings.TrimSpace(name)
-		if !ok || !validEnvName(name) {
+		if !ok {
 			continue
 		}
-		names = append(names, name)
+		// An open quote is tracked even when the name is rejected, so the
+		// rest of a multi-line value is never read as names.
 		value = strings.TrimSpace(value)
 		if value != "" && strings.ContainsRune("\"'`", rune(value[0])) && !closesQuote(value[1:], value[0]) {
 			quote = value[0]
+		}
+		if name = strings.TrimSpace(name); validEnvName(name) {
+			names = append(names, name)
 		}
 	}
 	return names, scanner.Err()
@@ -144,7 +172,9 @@ func validEnvName(name string) bool {
 
 // writeEnvNames gives the worker the variable names of the blocked .env*
 // files, never their values, in .delegient/env-names.txt. The file is kept out
-// of Git and only created when something was blocked.
+// of Git and only created when something was blocked. It is published inside
+// the workspace root without following or truncating anything that already
+// sits at the target, so a link planted by the branch cannot redirect it.
 func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspacePath string, workspace ports.Workspace, blocked []string, logger *slog.Logger) error {
 	blocked = uniqueSorted(blocked)
 	if len(blocked) == 0 {
@@ -153,16 +183,22 @@ func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspaceP
 	if workspace == nil {
 		return errors.New(".env names: workspace file protection is unavailable")
 	}
+	if logger == nil {
+		logger = slog.Default()
+	}
 	var out strings.Builder
 	out.WriteString("# Variable names only. Delegient never copies or links .env* files, and never writes their values.\n")
 	for _, rel := range blocked {
-		names, err := envVariableNames(filepath.Join(project.Path, filepath.FromSlash(rel)))
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		names, err := envVariableNames(ctx, filepath.Join(project.Path, filepath.FromSlash(rel)))
 		if err != nil {
-			// An unreadable blocked path (broken link, folder) stays blocked;
-			// the worker only sees its header.
-			if logger == nil {
-				logger = slog.Default()
+			if ctxErr := ctx.Err(); ctxErr != nil {
+				return ctxErr
 			}
+			// An unreadable blocked path (broken link, folder, pipe) stays
+			// blocked; the worker only sees its header.
 			logger.Warn("cannot read names of a blocked .env* path; listing it without names", "path", rel)
 			names = nil
 		}
@@ -175,11 +211,64 @@ func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspaceP
 	if err := workspace.AddExclude(ctx, info, "/"+envNamesFile); err != nil {
 		return fmt.Errorf(".env names: keep the file out of Git: %w", err)
 	}
-	target := filepath.Join(workspacePath, filepath.FromSlash(envNamesFile))
-	if err := os.MkdirAll(filepath.Dir(target), 0o750); err != nil {
+	root, err := os.OpenRoot(workspacePath)
+	if err != nil {
 		return fmt.Errorf(".env names: %w", err)
 	}
-	if err := os.WriteFile(target, []byte(out.String()), 0o600); err != nil {
+	defer func() { _ = root.Close() }()
+	// Git refuses to look through a link, so one the branch planted at the
+	// folder goes first (the link itself, never its destination).
+	if err := prepareEnvNamesFolder(root); err != nil {
+		return err
+	}
+	// A rule in the branch's .gitignore can re-include the file.
+	ignored, err := worktreeIncludeGit(ctx, workspacePath, []byte(envNamesFile+"\x00"), "check-ignore", "-z", "--stdin")
+	if err != nil {
+		return fmt.Errorf(".env names: %w", err)
+	}
+	if !strings.Contains(string(ignored), envNamesFile) {
+		return fmt.Errorf(".env names: the session does not ignore %s; remove the rule that re-includes it, then try again", envNamesFile)
+	}
+	return publishEnvNames(root, out.String())
+}
+
+// prepareEnvNamesFolder makes .delegient a real folder inside root. A link or
+// file the branch left there is removed itself, never followed.
+func prepareEnvNamesFolder(root *os.Root) error {
+	dir := path.Dir(envNamesFile)
+	if info, err := root.Lstat(dir); err == nil && !info.IsDir() {
+		if err := root.Remove(dir); err != nil {
+			return fmt.Errorf(".env names: %w", err)
+		}
+	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf(".env names: %w", err)
+	}
+	if err := root.MkdirAll(dir, 0o750); err != nil {
+		return fmt.Errorf(".env names: %w", err)
+	}
+	return nil
+}
+
+// publishEnvNames creates .delegient/env-names.txt inside root. A link or file
+// the branch left at the target is removed itself (never its destination) and
+// the file is created exclusively.
+func publishEnvNames(root *os.Root, content string) error {
+	if _, err := root.Lstat(envNamesFile); err == nil {
+		if err := root.Remove(envNamesFile); err != nil {
+			return fmt.Errorf(".env names: %w", err)
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf(".env names: %w", err)
+	}
+	f, err := root.OpenFile(envNamesFile, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
+	if err != nil {
+		return fmt.Errorf(".env names: %w", err)
+	}
+	if _, err := f.WriteString(content); err != nil {
+		_ = f.Close()
+		return fmt.Errorf(".env names: %w", err)
+	}
+	if err := f.Close(); err != nil {
 		return fmt.Errorf(".env names: %w", err)
 	}
 	return nil
@@ -198,9 +287,9 @@ func uniqueSorted(items []string) []string {
 	return out
 }
 
-func warnEnvBlocked(logger *slog.Logger, via, path string) {
+func warnEnvBlocked(logger *slog.Logger, via, blockedPath string) {
 	if logger == nil {
 		logger = slog.Default()
 	}
-	logger.Warn("not sharing .env* file with the worker; it only gets variable names", "via", via, "path", path)
+	logger.Warn("not sharing .env* file with the worker; it only gets variable names", "via", via, "path", blockedPath)
 }

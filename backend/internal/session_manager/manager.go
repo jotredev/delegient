@@ -8040,7 +8040,7 @@ func HookPATH(executable func() (string, error), getenv func(string) string, pro
 // failing aborts the spawn so a half-provisioned workspace never launches an
 // agent.
 func (m *Manager) provisionWorkspace(ctx context.Context, project domain.ProjectRecord, workspacePath string) error {
-	blocked, err := applySymlinks(project.Path, workspacePath, project.Config.Symlinks, m.logger)
+	blocked, err := applySymlinks(ctx, project.Path, workspacePath, project.Config.Symlinks, m.logger)
 	if err != nil {
 		return err
 	}
@@ -8075,7 +8075,10 @@ func (m *Manager) provisionWorkspace(ctx context.Context, project domain.Project
 // An entry that is a .env* file, or a folder holding one, is never linked: it
 // is logged without values and the .env* paths are returned so the worker can
 // be given their variable names instead.
-func applySymlinks(projectPath, workspacePath string, symlinks []string, logger *slog.Logger) ([]string, error) {
+func applySymlinks(ctx context.Context, projectPath, workspacePath string, symlinks []string, logger *slog.Logger) ([]string, error) {
+	if logger == nil {
+		logger = slog.Default()
+	}
 	var blocked []string
 	for _, rel := range symlinks {
 		rel = strings.TrimSpace(rel)
@@ -8090,7 +8093,17 @@ func applySymlinks(projectPath, workspacePath string, symlinks []string, logger 
 		if _, err := os.Stat(source); err != nil {
 			continue
 		}
-		if envFiles := envFilesUnder(projectPath, clean); len(envFiles) > 0 {
+		envFiles, inspectErr := envFilesUnder(ctx, projectPath, clean)
+		if err := ctx.Err(); err != nil {
+			return blocked, err
+		}
+		if inspectErr != nil {
+			// A .env* cannot be ruled out, so the link is not made.
+			blocked = append(blocked, envFiles...)
+			logger.Warn("not linking a symlinks entry: it could not be checked for .env* files", "path", filepath.ToSlash(clean), "error", inspectErr)
+			continue
+		}
+		if len(envFiles) > 0 {
 			blocked = append(blocked, envFiles...)
 			warnEnvBlocked(logger, "symlinks", filepath.ToSlash(clean))
 			continue

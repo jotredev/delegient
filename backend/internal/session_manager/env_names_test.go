@@ -128,7 +128,7 @@ func TestApplySymlinksBlocksEnvFilesAndFoldersHoldingThem(t *testing.T) {
 	writeTestFile(t, filepath.Join(project, "shared", "cache.txt"), "ok")
 
 	var logs bytes.Buffer
-	blocked, err := applySymlinks(project, workspace, []string{".env", "config", "shared"}, slog.New(slog.NewTextHandler(&logs, nil)))
+	blocked, err := applySymlinks(context.Background(), project, workspace, []string{".env", "config", "shared"}, slog.New(slog.NewTextHandler(&logs, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -159,7 +159,7 @@ func TestEnvVariableNames(t *testing.T) {
 	writeTestFile(t, path, "# comment\n\nA=1\nexport B=two words\n  C = 3\nexported=1\nBARE\nnot valid=1\n9X=1\nD.E-F=1\n"+
 		"PRIVATE_KEY=\"-----BEGIN RSA "+"PRIVATE KEY-----\nMIIEowIBAAKCAQEAx4\nabc==\n-----END RSA "+"PRIVATE KEY-----\"\nAFTER_KEY=1\n"+
 		"SINGLE='one\nline_two\nend'\nAFTER_SINGLE=1\nQUOTED=\"closed \\\" here\"\nAFTER_QUOTED=1\nghp_abc123tokenvalue\nsk-proj-abc\n")
-	names, err := envVariableNames(path)
+	names, err := envVariableNames(context.Background(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -194,7 +194,7 @@ func TestApplySymlinksBlocksEnvFilesReachedThroughNestedLinks(t *testing.T) {
 		}
 	}
 
-	blocked, err := applySymlinks(project, workspace, []string{"viaDir", "viaFile", "cycle", "brokenDir", "plain"}, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
+	blocked, err := applySymlinks(context.Background(), project, workspace, []string{"viaDir", "viaFile", "cycle", "brokenDir", "plain"}, slog.New(slog.NewTextHandler(&bytes.Buffer{}, nil)))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,5 +242,119 @@ func TestWriteEnvNamesKeepsUnreadableBlockedPathsWithoutFailing(t *testing.T) {
 	}
 	if strings.Contains(string(got), sentinelLocal) {
 		t.Errorf("env-names.txt contains a value: %q", got)
+	}
+}
+
+func TestEnvVariableNamesKeepsQuoteStateWhenTheNameIsRejected(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	// A UTF-8 BOM, then a multi-line value whose inner lines look like names.
+	writeTestFile(t, path, "\ufeffPRIVATE_KEY=\"start\nSENTINEL_INNER_LINE\nend\"\nAFTER=1\n")
+	names, err := envVariableNames(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(names, ","); got != "PRIVATE_KEY,AFTER" {
+		t.Fatalf("names = %s", got)
+	}
+	writeTestFile(t, path, "bad name=\"start\nSENTINEL_INNER_LINE\nend\"\nAFTER=1\n")
+	names, err = envVariableNames(context.Background(), path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Join(names, ","); got != "AFTER" {
+		t.Fatalf("names with a rejected name = %s", got)
+	}
+}
+
+func TestEnvVariableNamesStopsWhenCancelled(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	writeTestFile(t, path, "A=1\n")
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := envVariableNames(ctx, path); err == nil {
+		t.Fatal("a cancelled read succeeded")
+	}
+	if _, err := envFilesUnder(ctx, t.TempDir(), "."); err == nil {
+		t.Fatal("a cancelled walk succeeded")
+	}
+}
+
+func TestWriteEnvNamesNeverWritesThroughALinkTheBranchPlanted(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	for _, layout := range []string{"file link", "folder link"} {
+		t.Run(layout, func(t *testing.T) {
+			project := newManagerGitRepo(t)
+			writeTestFile(t, filepath.Join(project, ".env"), "KEY="+sentinelRoot+"\n")
+			workspace, adapter := newIncludedWorktree(t, project)
+			outside := t.TempDir()
+			victim := filepath.Join(outside, "victim.txt")
+			writeTestFile(t, victim, "keep me")
+			if layout == "file link" {
+				if err := os.MkdirAll(filepath.Join(workspace, ".delegient"), 0o750); err != nil {
+					t.Fatal(err)
+				}
+				if err := os.Symlink(victim, filepath.Join(workspace, ".delegient", "env-names.txt")); err != nil {
+					t.Fatal(err)
+				}
+			} else {
+				writeTestFile(t, filepath.Join(outside, "env-names.txt"), "keep me")
+				victim = filepath.Join(outside, "env-names.txt")
+				if err := os.Symlink(outside, filepath.Join(workspace, ".delegient")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, []string{".env"}, nil); err != nil {
+				t.Fatal(err)
+			}
+			if got, err := os.ReadFile(victim); err != nil || string(got) != "keep me" {
+				t.Fatalf("outside file changed: %q, %v", got, err)
+			}
+			got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+			if err != nil || !strings.Contains(string(got), "# .env\nKEY\n") {
+				t.Fatalf("names file = %q, %v", got, err)
+			}
+			if info, err := os.Lstat(filepath.Join(workspace, ".delegient")); err != nil || !info.IsDir() {
+				t.Fatalf(".delegient is not a real folder: %v, %v", info, err)
+			}
+		})
+	}
+}
+
+func TestWriteEnvNamesRefusesWhenTheBranchReIncludesTheFile(t *testing.T) {
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".env"), "KEY=1\n")
+	workspace, adapter := newIncludedWorktree(t, project)
+	writeTestFile(t, filepath.Join(workspace, ".gitignore"), "!/.delegient/env-names.txt\n")
+	err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, []string{".env"}, nil)
+	if err == nil {
+		t.Fatal("the names file was published although Git does not ignore it")
+	}
+	if _, statErr := os.Lstat(filepath.Join(workspace, ".delegient", "env-names.txt")); !os.IsNotExist(statErr) {
+		t.Fatalf("names file exists: %v", statErr)
+	}
+}
+
+func TestApplySymlinksSkipsAFolderItCannotInspect(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+		t.Skip("needs POSIX permissions and a non-root user")
+	}
+	project := t.TempDir()
+	workspace := t.TempDir()
+	writeTestFile(t, filepath.Join(project, "config", "app.json"), "{}")
+	if err := os.Chmod(filepath.Join(project, "config"), 0o111); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(filepath.Join(project, "config"), 0o750) })
+	var logs bytes.Buffer
+	if _, err := applySymlinks(context.Background(), project, workspace, []string{"config"}, slog.New(slog.NewTextHandler(&logs, nil))); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Lstat(filepath.Join(workspace, "config")); !os.IsNotExist(err) {
+		t.Fatalf("a folder that could not be inspected was linked: %v", err)
+	}
+	if !strings.Contains(logs.String(), "config") {
+		t.Errorf("no warning for the skipped folder: %s", logs.String())
 	}
 }

@@ -1105,7 +1105,7 @@ func TestApplySymlinks(t *testing.T) {
 	}
 
 	// A present source is linked; a missing source is skipped, not an error.
-	if _, err := applySymlinks(project, workspace, []string{"shared.cfg", "missing.txt"}, nil); err != nil {
+	if _, err := applySymlinks(context.Background(), project, workspace, []string{"shared.cfg", "missing.txt"}, nil); err != nil {
 		t.Fatalf("applySymlinks: %v", err)
 	}
 	target := filepath.Join(workspace, "shared.cfg")
@@ -1124,7 +1124,7 @@ func TestApplySymlinksRejectsParentTraversal(t *testing.T) {
 	// before any stat/link runs, so a project config cannot link in arbitrary
 	// host files.
 	for _, bad := range []string{"../escape", "/etc/passwd", "a/../../b", ".."} {
-		if _, err := applySymlinks(project, workspace, []string{bad}, nil); err == nil {
+		if _, err := applySymlinks(context.Background(), project, workspace, []string{bad}, nil); err == nil {
 			t.Fatalf("applySymlinks(%q) accepted an unsafe path", bad)
 		}
 	}
