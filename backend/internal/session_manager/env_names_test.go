@@ -64,13 +64,16 @@ func TestProvisionWorkspaceBlocksEnvFilesAndWritesNames(t *testing.T) {
 	}
 
 	// No value of any source .env* file may appear anywhere in the copy or logs.
-	_ = filepath.WalkDir(workspace, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || strings.Contains(path, string(filepath.Separator)+".git"+string(filepath.Separator)) || d.Name() == ".git" {
+	walkErr := filepath.WalkDir(workspace, func(path string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.IsDir() || d.Name() == ".git" {
 			return nil
 		}
-		data, readErr := os.ReadFile(path)
-		if readErr != nil {
-			return nil
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return err
 		}
 		for _, s := range sentinels() {
 			if bytes.Contains(data, []byte(s)) {
@@ -79,6 +82,9 @@ func TestProvisionWorkspaceBlocksEnvFilesAndWritesNames(t *testing.T) {
 		}
 		return nil
 	})
+	if walkErr != nil {
+		t.Fatal(walkErr)
+	}
 	for _, s := range sentinels() {
 		if strings.Contains(logs.String(), s) {
 			t.Errorf("log contains a .env* value: %s", logs.String())
