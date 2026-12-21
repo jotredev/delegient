@@ -76,7 +76,7 @@ The agent reads `.conductor/settings.toml`, `.conductor/settings.local.toml`, `c
 | `environment_variables` and `environment_variables.local` | project **Environment** variables |
 | `prompts.general` | agent rules |
 | `.worktreeinclude` | nothing to convert: Delegient reads it itself (see [Setup and rules](/configuration/projects#setup-and-rules)) |
-| `file_include_globs`, or the default `.env*`, without a `.worktreeinclude` | nothing: Delegient never copies `.env*` files into a worker. The variable names are in `.delegient/env-names.txt`; put non-secret values in project **Environment** variables, which the agent can see |
+| `file_include_globs`, or the default `.env*`, without a `.worktreeinclude` | nothing: Delegient never copies `.env*` files into a worker. If a `.worktreeinclude` or `symlinks` entry matched a `.env*` file, its variable names are in `.delegient/env-names.txt`; put non-secret values in project **Environment** variables, which the agent can see |
 
 Delegient does not set the `CONDUCTOR_*` variables, so the agent rewrites each command that uses one. For example, `$CONDUCTOR_WORKSPACE_PATH` becomes `$DELEGIENT_WORKTREE_PATH` in a Setup step. Check the result in **Project settings → Scripts**, **Environment**, and **Cues**.
 

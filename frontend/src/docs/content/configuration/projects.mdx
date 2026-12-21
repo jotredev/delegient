@@ -109,7 +109,7 @@ If you explicitly request Chat from an unsupported harness, spawning fails. An i
 
 Use `env`, `symlinks`, and `postCreate` for repeatable workspace setup. A failing `postCreate` command prevents the agent from starting, so keep setup commands deterministic. Symlink restrictions are described in [Configuration fields](#configuration-fields).
 
-Delegient never copies or links `.env*` files (any file whose name starts with `.env`, ignoring case, in any folder, including `.envrc`) into a session workspace, whether through `.worktreeinclude` or `symlinks`, so the agent never receives their values. Instead, Delegient writes `.delegient/env-names.txt` in the session workspace. It has a `# <path>` header for each source file and one variable name per line, with no values, and Git ignores it. A file's names are listed only when every line of it is a one-line `NAME=value`; otherwise the file appears with its header and no names. Agents can read the names there but never the values.
+Delegient never copies or links `.env*` files (any file whose name starts with `.env`, ignoring case, in any folder, including `.envrc`) into a session workspace, whether through `.worktreeinclude` or `symlinks`, so the agent never receives their values. When `.worktreeinclude` or `symlinks` matches a `.env*` file, Delegient skips it and writes `.delegient/env-names.txt` in the session workspace instead. If neither matches one, the file is not created and the session has no `.env*` names. When it exists, it has a `# <path>` header for each source file and one variable name per line, with no values, and Git ignores it. A file's names are listed only when every line of it is a one-line `NAME=value`; otherwise the file appears with its header and no names. Agents can read the names there but never the values.
 
 A `symlinks` entry is not linked if it is a `.env*` file, a folder that contains one, or a link chain that passes through one. Delegient skips a folder it cannot inspect and logs a warning. If your branch already has a `.delegient` file or an `env-names.txt` that Delegient did not write, Delegient leaves it alone and the session fails to prepare with a conflict; move it and retry.
 
@@ -230,7 +230,7 @@ Keep the harness installed and signed in. Recovery may restore the session, work
 
 **The project does not appear in the dashboard.** Add it in the desktop app or run `delegient project add --path /absolute/path/to/repo`. `delegient start` opens the app; it does not register a repository. If the repository moved, remove and re-add it or relink it instead of editing `storageKey` manually.
 
-**The agent starts without my `.env` values.** This is intended: Delegient never copies or links `.env*` files into a session, so the agent cannot read their values. The variable names are in `.delegient/env-names.txt`. If the agent needs a non-secret value, set it in the project `env` field, which the agent can see. Do not put secrets there.
+**The agent starts without my `.env` values.** This is intended: Delegient never copies or links `.env*` files into a session, so the agent cannot read their values. When `.worktreeinclude` or `symlinks` matched a `.env*` file, its variable names are in `.delegient/env-names.txt`; otherwise that file does not exist. If the agent needs a non-secret value, set it in the project `env` field, which the agent can see. Do not put secrets there.
 
 **Setup fails before the agent starts.** Check `postCreate`. A failing command stops the session before the agent launches.
 

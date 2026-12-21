@@ -8,7 +8,10 @@ sees the variable **names**.
 
 - Delegient does not copy or link `.env*` files into a worker's workspace, whether
   through `.worktreeinclude` or `symlinks`.
-- Delegient writes `.delegient/env-names.txt` in the worker's copy. It has one
+- When `.worktreeinclude` or `symlinks` matches a `.env*` file, Delegient skips it and
+  writes `.delegient/env-names.txt` in the worker's copy. If neither matches one, the
+  file does not exist and the worker has no `.env*` names to read; a `.env*` file Git
+  ignores is not in the worker's copy anyway. The file has one
   `# <path>` header per source file and one variable name per line, with no values.
   The file is kept out of Git. Names are listed only when every line of the source
   file is a one-line `NAME=value` (optionally with `export`); otherwise that file
@@ -20,8 +23,8 @@ sees the variable **names**.
   did not write, Delegient leaves it alone and workspace preparation fails with a
   conflict. Move that file first.
 - Do not open, print, `cat`, `grep`, copy, or link a `.env*` file to learn a value.
-  Do not paste one into a prompt, a commit, a PR, or a log. Read
-  `.delegient/env-names.txt` for the names instead.
+  Do not paste one into a prompt, a commit, a PR, or a log. If
+  `.delegient/env-names.txt` exists, read it for the names instead.
 - Do not add `.env*` paths to setup scripts or Conductor-migration steps that copy
   them into a workspace.
 
