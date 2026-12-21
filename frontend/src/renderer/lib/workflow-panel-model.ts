@@ -508,13 +508,17 @@ export function lastRound(reviewer: Pick<WorkflowReviewer, "rounds">): ReviewerR
 	return reviewer.rounds.reduce<ReviewerRound | null>((latest, round) => (latest === null || round.round > latest.round ? round : latest), null);
 }
 
-/** «What happens next» for a reviewer, from its own state and whether its worker is already integrated. */
-export function reviewerNextKey(state: WorkflowReviewer["state"], integrated: boolean): MessageKey {
-	switch (state) {
-		case "waiting_pr": return "workflow.reviewer.next.waiting_pr";
+/** «What happens next» for a reviewer, from its derived status and whether its worker is already integrated. */
+export function reviewerNextKey(status: WorkflowReviewer["status"], integrated: boolean): MessageKey {
+	switch (status) {
+		case "no_pr": return "workflow.reviewer.next.waiting_pr";
+		case "scheduled": return "workflow.reviewer.next.scheduled";
 		case "reviewing": return "workflow.reviewer.next.reviewing";
 		case "approved": return integrated ? "workflow.reviewer.next.integrated" : "workflow.reviewer.next.approved";
 		case "changes_requested": return "workflow.reviewer.next.changes_requested";
+		case "cancelled": return "workflow.reviewer.next.cancelled";
+		case "retrying": return "workflow.reviewer.next.retrying";
+		case "failed": return "workflow.reviewer.next.failed";
 	}
 }
 

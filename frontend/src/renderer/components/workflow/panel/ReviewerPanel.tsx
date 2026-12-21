@@ -157,13 +157,13 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 					) : (
 						<ol className="flex flex-col" data-testid="reviewer-rounds">
 							{rounds.map((round) => (
-								<Round key={round.runId || round.round} model={round.reviewerModel ?? ""} round={round} running={reviewer.state === "reviewing" && round.round === latest?.round} />
+								<Round key={round.runId || round.round} model={round.reviewerModel ?? ""} round={round} running={reviewer.status === "reviewing" && round.round === latest?.round} />
 							))}
 						</ol>
 					)}
 				</PanelSection>
 				<PanelSection title={t("workflow.reviewer.next")}>
-					<p data-testid="reviewer-next">{t(reviewerNextKey(reviewer.state, node.state === "integrated"))}</p>
+					<p data-testid="reviewer-next">{t(reviewerNextKey(reviewer.status, node.state === "integrated"))}</p>
 				</PanelSection>
 				<PanelSection title={t("workflow.reviewer.rules")}>
 					<p className="mb-2.5 text-control text-muted-foreground" data-testid="rules-intro">

@@ -67,6 +67,21 @@ describe("ReviewerPanel", () => {
 		expect(screen.getByTestId("reviewer-next")).toHaveTextContent("as soon as the worker opens it");
 	});
 
+	it("keys the next sentence on the derived status, not the timing state", () => {
+		const node = nodeOf(41);
+		const reviewer = node.reviewer as NonNullable<Node["reviewer"]>;
+		show({ ...node, reviewer: { ...reviewer, state: "waiting_pr", status: "scheduled" } });
+		expect(screen.getByTestId("reviewer-next")).toHaveTextContent("The review is scheduled");
+		expect(screen.getByTestId("reviewer-next")).not.toHaveTextContent("as soon as the worker opens it");
+	});
+
+	it("says a retrying reviewer is trying again", () => {
+		const node = nodeOf(41);
+		const reviewer = node.reviewer as NonNullable<Node["reviewer"]>;
+		show({ ...node, reviewer: { ...reviewer, state: "waiting_pr", status: "retrying" } });
+		expect(screen.getByTestId("reviewer-next")).toHaveTextContent("trying again on its own");
+	});
+
 	it("explains a review that predates the project rules without calling it a failure", () => {
 		const node = nodeOf(41);
 		show({ ...node, reviewer: { ...(node.reviewer as NonNullable<Node["reviewer"]>), ruleChecksAvailable: false } });
