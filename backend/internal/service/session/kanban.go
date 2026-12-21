@@ -59,6 +59,7 @@ func toContractKanbanPRFacts(prs []domain.PRFacts, runs []domain.CurrentHeadRevi
 		facts.Running = facts.Running || run.Status.IsActive()
 		facts.ChangesRequested = facts.ChangesRequested || run.Verdict == domain.VerdictChangesRequested
 		facts.Outcome = facts.Outcome || run.Verdict.Valid()
+		facts.Approved = facts.Approved || run.Verdict == domain.VerdictApproved
 		facts.Failed = facts.Failed || run.Status == domain.ReviewRunFailed
 		facts.Cancelled = facts.Cancelled || run.Status == domain.ReviewRunCancelled
 		facts.RetryExhausted = facts.RetryExhausted ||

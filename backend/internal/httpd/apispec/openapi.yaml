@@ -22715,11 +22715,12 @@ components:
           - Idle
           - Fixing CI failures
           - Addressing comments
-          - Review scheduled
+          - Checking
           - Reviewing
           - Retrying review
           - Draft
           - Awaiting review
+          - Your review
           - Review failed
           - Review cancelled
           - CI failing
@@ -22854,6 +22855,17 @@ components:
           - cline
           - autohand
           type: string
+        reviewerStatus:
+          enum:
+          - no_pr
+          - scheduled
+          - reviewing
+          - approved
+          - changes_requested
+          - cancelled
+          - retrying
+          - failed
+          type: string
         roleAgent:
           type: string
         scmStatus:
@@ -22949,6 +22961,7 @@ components:
       - status
       - kanbanColumn
       - displayStatus
+      - reviewerStatus
       - lastEventAt
       - prs
       type: object

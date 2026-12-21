@@ -79,6 +79,8 @@ type KanbanReviewRunFacts struct {
 	Failed bool
 	// Cancelled reports that a pass for the current head was cancelled.
 	Cancelled bool
+	// Approved reports that a pass for the current head approved it.
+	Approved bool
 	// RetryExhausted reports that auto review will not try a failed pass again
 	// on this commit: it reached its retry limit, or an earlier pass on the
 	// head was cancelled or returned a verdict.
@@ -294,14 +296,13 @@ func prNeedsFixing(pr KanbanPRFacts) bool {
 	return mergeBlockedByPR(pr) || changesRequestedOn(pr)
 }
 
-// DisplayStatus is the short phrase shown inside a session's Kanban column. It
-// answers what is happening right now in the column the session already sits
-// in, so it changes with CI, review runs, activity, and approvals while the
-// column stays put. Values are already renderable: clients print them as-is.
+// DisplayStatus is the one derived status of a session: the short phrase every
+// surface prints as-is. The Kanban column is a grouping of it (KanbanColumnFor),
+// never an input, so the two cannot disagree.
 type DisplayStatus string
 
-// DisplayStatus values shown on AO session cards. The worker phrases (Working,
-// Blocked, Needs input, Exited, No signal) can appear in any live column.
+// DisplayStatus values shown on AO session cards, grouped by the column
+// KanbanColumnFor places them in.
 const (
 	// Worker.
 	DisplayWorking     DisplayStatus = "Working"
@@ -314,12 +315,13 @@ const (
 	// Validating.
 	DisplayFixingCI           DisplayStatus = "Fixing CI failures"
 	DisplayAddressingComments DisplayStatus = "Addressing comments"
-	DisplayReviewScheduled    DisplayStatus = "Review scheduled"
+	DisplayChecking           DisplayStatus = "Checking"
 	DisplayReviewing          DisplayStatus = "Reviewing"
 	DisplayRetryingReview     DisplayStatus = "Retrying review"
 	DisplayDraft              DisplayStatus = "Draft"
 	// In review.
 	DisplayAwaitingReview   DisplayStatus = "Awaiting review"
+	DisplayYourReview       DisplayStatus = "Your review"
 	DisplayReviewFailed     DisplayStatus = "Review failed"
 	DisplayReviewCancelled  DisplayStatus = "Review cancelled"
 	DisplayCIFailing        DisplayStatus = "CI failing"
@@ -338,22 +340,68 @@ const (
 	DisplayTerminated DisplayStatus = "Terminated"
 )
 
-// KanbanPresentation is a session's derived board presentation: the column it
-// belongs to and the display status derived inside that column.
+// ReviewerStatus is the derived state of AO's own reviewer on the PR that
+// governs a session. It is the single source for what the reviewer is doing,
+// so no surface infers it from the worker's status. Never persisted.
+type ReviewerStatus string
+
+// ReviewerStatus values.
+const (
+	// ReviewerNoPR means the session has no live PR to review yet.
+	ReviewerNoPR ReviewerStatus = "no_pr"
+	// ReviewerScheduled means a live PR exists and nothing has run on its
+	// current head yet.
+	ReviewerScheduled ReviewerStatus = "scheduled"
+	// ReviewerReviewing means a pass on the current head is in flight.
+	ReviewerReviewing ReviewerStatus = "reviewing"
+	// ReviewerApproved means the latest pass on the current head approved.
+	ReviewerApproved ReviewerStatus = "approved"
+	// ReviewerChangesRequested means a pass on the current head asked for
+	// changes.
+	ReviewerChangesRequested ReviewerStatus = "changes_requested"
+	// ReviewerCancelled means a pass on the current head was cancelled.
+	ReviewerCancelled ReviewerStatus = "cancelled"
+	// ReviewerRetrying means a pass failed and auto review will try again.
+	ReviewerRetrying ReviewerStatus = "retrying"
+	// ReviewerFailed means a pass failed and no further retry will happen.
+	ReviewerFailed ReviewerStatus = "failed"
+)
+
+// KanbanPresentation is a session's derived board presentation: the status
+// shown for the session, the column that status belongs to, and the reviewer's
+// own status on the same governing PR.
 type KanbanPresentation struct {
-	Column        KanbanColumn
-	DisplayStatus DisplayStatus
+	Column         KanbanColumn
+	DisplayStatus  DisplayStatus
+	ReviewerStatus ReviewerStatus
 }
 
-// DeriveKanbanPresentation derives a session's board placement and the phrase
-// shown on its card, in that order. The column is chosen first from lifecycle
-// facts; the display status is then derived from the facts that column cares
-// about, so a session never shows a phrase belonging to a stage it is not in.
+// KanbanColumnFor is the only place a status becomes a column: the column is
+// a grouping of the status, never an input to it.
+func KanbanColumnFor(status DisplayStatus) KanbanColumn {
+	switch status {
+	case DisplayTerminated:
+		return KanbanArchive
+	case DisplayMerged, DisplayClosed, DisplayMergeable, DisplayApproved:
+		return KanbanReady
+	case DisplayYourReview, DisplayReviewFailed, DisplayCommented:
+		return KanbanNeedsReview
+	case DisplayChecking, DisplayAwaitingReview, DisplayReviewing, DisplayChangesRequested,
+		DisplayCIFailing, DisplayMergeConflicts, DisplayReviewCancelled,
+		DisplayRetryingReview, DisplayWaitingOnBasePR:
+		return KanbanValidating
+	default:
+		return KanbanBuilding
+	}
+}
+
+// DeriveKanbanPresentation derives, in one pass, the status shown for a
+// session, the column that status belongs to, and the reviewer's status.
 //
-// With several PRs the column is picked per PR and the least ready live PR
-// wins; its facts are the ones the display status reads. A merged or closed
-// PR therefore cannot speak for a session that still has live work, and one
-// mergeable PR cannot speak for a session whose other PRs are still in review.
+// With several PRs the governing PR is picked by ranking each PR's placement
+// (the least ready live PR wins); both statuses are then derived from that same
+// PR, so the worker and reviewer lines can never describe different PRs. A
+// merged or closed PR cannot speak for a session that still has live work.
 // Within a stack the session owns, the parent speaks: a child waiting only on
 // it is ranked on its own and, tied, yields to the parent.
 func DeriveKanbanPresentation(
@@ -362,25 +410,46 @@ func DeriveKanbanPresentation(
 	now time.Time,
 	noSignalGrace time.Duration,
 ) KanbanPresentation {
-	if session.IsTerminated {
-		return KanbanPresentation{Column: KanbanArchive, DisplayStatus: DisplayTerminated}
+	present := func(status DisplayStatus, reviewer ReviewerStatus) KanbanPresentation {
+		return KanbanPresentation{Column: KanbanColumnFor(status), DisplayStatus: status, ReviewerStatus: reviewer}
 	}
-	if len(prs) == 0 && session.HasArtifactOutput {
-		return KanbanPresentation{
-			Column:        KanbanValidating,
-			DisplayStatus: artifactDisplayStatus(session, now, noSignalGrace),
+	pool := liveKanbanPRs(prs)
+	owned := make(map[kanbanPRKey]bool, len(pool))
+	for _, pr := range pool {
+		if pr.Number > 0 {
+			owned[kanbanPRKeyOf(pr, pr.Number)] = true
 		}
+	}
+	// The governing PR is chosen by the placement rules; the status is derived
+	// from it afterwards, so placement only decides which PR speaks.
+	var (
+		governing    KanbanPRFacts
+		hasGoverning bool
+	)
+	if len(pool) > 0 {
+		placement := KanbanColumn("")
+		for _, pr := range pool {
+			candidate := placeSessionPR(session, pr, owned)
+			if !hasGoverning || outranksKanban(candidate, pr, placement, governing) {
+				placement, governing, hasGoverning = candidate, pr, true
+			}
+		}
+	}
+	reviewer := ReviewerNoPR
+	if hasGoverning {
+		reviewer = deriveReviewerStatus(governing.ReviewRun)
+	}
+
+	if session.IsTerminated {
+		return present(DisplayTerminated, reviewer)
 	}
 	if len(prs) == 0 {
-		return KanbanPresentation{
-			Column:        KanbanBuilding,
-			DisplayStatus: buildingDisplayStatus(session, now, noSignalGrace),
+		if session.HasArtifactOutput {
+			return present(artifactDisplayStatus(session, now, noSignalGrace), reviewer)
 		}
+		return present(buildingDisplayStatus(session, now, noSignalGrace), reviewer)
 	}
-	// A terminal PR must not hide a live one still moving through either loop;
-	// merged/closed placements count only once nothing is live.
-	pool := liveKanbanPRs(prs)
-	if len(pool) == 0 {
+	if !hasGoverning {
 		// Prompted again after every PR landed: the session is building its
 		// next change, so it reads as building rather than done. Its merged
 		// and closed PRs stay on the card as history. HasArtifactOutput is
@@ -388,31 +457,45 @@ func DeriveKanbanPresentation(
 		// written an artifact, not that the resumed work did, so honouring it
 		// would park every resumed session with older files in Validating.
 		if resumedAfterPRsSettled(session, prs) {
-			return KanbanPresentation{
-				Column:        KanbanBuilding,
-				DisplayStatus: buildingDisplayStatus(session, now, noSignalGrace),
-			}
+			return present(buildingDisplayStatus(session, now, noSignalGrace), reviewer)
 		}
-		pool = prs
+		// A terminal PR speaks only once nothing is live.
+		governing = settledGoverningPR(prs)
 	}
-	owned := make(map[kanbanPRKey]bool, len(pool))
-	for _, pr := range pool {
-		if pr.Number > 0 {
-			owned[kanbanPRKeyOf(pr, pr.Number)] = true
-		}
-	}
+	parentOwned := governing.StackParent > 0 && owned[kanbanPRKeyOf(governing, governing.StackParent)]
+	return present(deriveWorkerStatus(session, governing, parentOwned, now, noSignalGrace), reviewer)
+}
 
-	column := KanbanColumn("")
-	var chosen KanbanPRFacts
-	for _, pr := range pool {
-		candidate := placeSessionPR(session, pr, owned)
-		if column == "" || outranksKanban(candidate, pr, column, chosen) {
-			column, chosen = candidate, pr
+// settledGoverningPR picks which merged or closed PR speaks when none is live,
+// using the same ordering as live PRs.
+func settledGoverningPR(prs []KanbanPRFacts) KanbanPRFacts {
+	chosen := prs[0]
+	for _, pr := range prs[1:] {
+		if outranksKanban(KanbanReady, pr, KanbanReady, chosen) {
+			chosen = pr
 		}
 	}
-	return KanbanPresentation{
-		Column:        column,
-		DisplayStatus: displayStatusInColumn(column, session, chosen, now, noSignalGrace),
+	return chosen
+}
+
+// deriveReviewerStatus reads AO's own reviewer from the governing PR's
+// current-head review facts. The caller guarantees the PR is live.
+func deriveReviewerStatus(run KanbanReviewRunFacts) ReviewerStatus {
+	switch {
+	case run.Running:
+		return ReviewerReviewing
+	case run.Approved:
+		return ReviewerApproved
+	case run.ChangesRequested:
+		return ReviewerChangesRequested
+	case run.Cancelled:
+		return ReviewerCancelled
+	case run.Failed && !run.RetryExhausted:
+		return ReviewerRetrying
+	case run.Failed:
+		return ReviewerFailed
+	default:
+		return ReviewerScheduled
 	}
 }
 
@@ -432,28 +515,82 @@ func resumedAfterPRsSettled(session KanbanSessionFacts, prs []KanbanPRFacts) boo
 	return true
 }
 
-func displayStatusInColumn(
-	column KanbanColumn,
+// deriveWorkerStatus is the one ordered derivation of a session's status over
+// its governing PR's current-head facts; the first matching line wins. What
+// happened to the PR (merged, closed) comes first, then a worker that cannot
+// continue, then work the worker is doing now, then the PR's own state from
+// the most urgent problem down to the quiet states. parentOwned says the PR's
+// stack parent belongs to this session, so the parent speaks for the stack.
+func deriveWorkerStatus(
 	session KanbanSessionFacts,
 	pr KanbanPRFacts,
+	parentOwned bool,
 	now time.Time,
 	noSignalGrace time.Duration,
 ) DisplayStatus {
-	switch column {
-	case KanbanValidating:
-		return validatingDisplayStatus(session, pr, now, noSignalGrace)
-	case KanbanNeedsReview:
-		return inReviewDisplayStatus(session, pr, now, noSignalGrace)
-	case KanbanReady:
-		return readyDisplayStatus(session, pr, now, noSignalGrace)
+	switch {
+	case pr.Merged:
+		return DisplayMerged
+	case pr.Closed:
+		return DisplayClosed
+	}
+	if status, ok := workerNeedsAttention(session, now, noSignalGrace); ok {
+		return status
+	}
+	if session.Activity == ActivityActive {
+		switch {
+		case pr.CI == CIFailing && session.AutoInjectCI:
+			return DisplayFixingCI
+		case changesRequestedOn(pr):
+			return DisplayAddressingComments
+		case pr.ExternalReview.Comments && session.AutoInjectReview:
+			return DisplayAddressingComments
+		default:
+			return DisplayWorking
+		}
+	}
+	ciFinished := pr.CI != CIPending
+	noVerdict := !pr.ReviewRun.Outcome && !pr.ExternalReview.Approved && !pr.ExternalReview.ChangesRequested
+	switch {
+	case pr.Draft:
+		return DisplayDraft
+	case changesRequestedOn(pr):
+		return DisplayChangesRequested
+	case pr.CI == CIFailing:
+		return DisplayCIFailing
+	case pr.Mergeability == MergeConflicting:
+		return DisplayMergeConflicts
+	case pr.ReviewRun.Failed && !pr.ReviewRun.Outcome && pr.ReviewRun.RetryExhausted:
+		return DisplayReviewFailed
+	case pr.ExternalReview.Comments && !pr.ReviewRun.Outcome:
+		return DisplayCommented
+	// A person's review is owed only when nothing will run it for them: auto
+	// review is off, checks have finished, and no verdict exists on this head.
+	case ciFinished && !session.AutoReview && noVerdict && !pr.ReviewRun.Running:
+		return DisplayYourReview
+	case pr.ReviewRun.Running:
+		return DisplayReviewing
+	case pr.ReviewRun.Cancelled:
+		return DisplayReviewCancelled
+	case pr.ReviewRun.Failed && !pr.ReviewRun.Outcome:
+		return DisplayRetryingReview
+	case waitsOnStackParent(pr) && !parentOwned:
+		return DisplayWaitingOnBasePR
+	case !ciFinished:
+		return DisplayChecking
+	case externallyApproved(pr) || approvedByAO(pr):
+		if pr.Mergeability == MergeMergeable {
+			return DisplayMergeable
+		}
+		return DisplayApproved
 	default:
-		return buildingDisplayStatus(session, now, noSignalGrace)
+		return DisplayAwaitingReview
 	}
 }
 
 // workerNeedsAttention reports a worker that cannot carry on by itself: it is
 // blocked, asked a question, exited, or never reported. That outranks whatever
-// the column would otherwise say about the PR.
+// the PR would otherwise say.
 func workerNeedsAttention(session KanbanSessionFacts, now time.Time, noSignalGrace time.Duration) (DisplayStatus, bool) {
 	switch {
 	case session.Activity == ActivityBlocked:
@@ -494,43 +631,6 @@ func noPRDisplayStatus(session KanbanSessionFacts, now time.Time, noSignalGrace 
 	return settled
 }
 
-// validatingDisplayStatus reports the AO-driven loop turning the PR. A worker
-// that needs a person outranks the loop it was running, and the work AO is
-// doing outranks the review pass that asked for it. "Addressing comments" and
-// "Fixing CI" mean the worker is busy on them right now, so an idle worker
-// reads as the outcome it is sitting on even after AO delivered the feedback.
-func validatingDisplayStatus(session KanbanSessionFacts, pr KanbanPRFacts, now time.Time, noSignalGrace time.Duration) DisplayStatus {
-	if status, ok := workerNeedsAttention(session, now, noSignalGrace); ok {
-		return status
-	}
-	active := session.Activity == ActivityActive
-	switch {
-	case pr.CI == CIFailing && session.AutoInjectCI && active:
-		return DisplayFixingCI
-	case changesRequestedOn(pr) && active:
-		return DisplayAddressingComments
-	case pr.ReviewRun.Running:
-		return DisplayReviewing
-	case active:
-		return DisplayWorking
-	case pr.CI == CIFailing:
-		return DisplayCIFailing
-	case pr.ReviewRun.ChangesRequested:
-		return DisplayChangesRequested
-	case pr.Draft:
-		return DisplayDraft
-	case pr.ReviewRun.Failed && !pr.ReviewRun.Outcome:
-		if pr.ReviewRun.RetryExhausted {
-			return DisplayReviewFailed
-		}
-		return DisplayRetryingReview
-	case pr.ReviewRun.Cancelled:
-		return DisplayReviewCancelled
-	default:
-		return DisplayReviewScheduled
-	}
-}
-
 // interruptedWhileIdle reports a worker the person stopped mid-turn. Without
 // it, an idle worker with nothing delivered reads as if it had finished and
 // was waiting on its own PR or review.
@@ -538,70 +638,8 @@ func interruptedWhileIdle(session KanbanSessionFacts) bool {
 	return session.Interrupted && session.Activity == ActivityIdle
 }
 
-// inReviewDisplayStatus reports the review-feedback loop from the person's
-// side: what is waiting on them. A worker that needs a person, or one that is
-// working right now, outranks it; crediting AO's auto-fix loops requires the
-// worker to actually be active, so a stale flag on an idle worker falls
-// through to the plain CI/review-facts reading below.
-func inReviewDisplayStatus(session KanbanSessionFacts, pr KanbanPRFacts, now time.Time, noSignalGrace time.Duration) DisplayStatus {
-	if status, ok := workerNeedsAttention(session, now, noSignalGrace); ok {
-		return status
-	}
-	active := session.Activity == ActivityActive
-	switch {
-	case pr.CI == CIFailing && session.AutoInjectCI && active:
-		return DisplayFixingCI
-	case changesRequestedOn(pr) && active:
-		return DisplayAddressingComments
-	case pr.ExternalReview.Comments && session.AutoInjectReview && active:
-		return DisplayAddressingComments
-	case active:
-		return DisplayWorking
-	case pr.CI == CIFailing:
-		return DisplayCIFailing
-	case pr.Mergeability == MergeConflicting:
-		return DisplayMergeConflicts
-	case changesRequestedOn(pr):
-		return DisplayChangesRequested
-	case pr.ExternalReview.Comments:
-		return DisplayCommented
-	case pr.ReviewRun.Failed && !pr.ReviewRun.Outcome:
-		return DisplayReviewFailed
-	case pr.ReviewRun.Cancelled:
-		return DisplayReviewCancelled
-	// In review only because of its stack: on its own it would be ready.
-	case waitsOnStackParent(pr) && prKanbanColumnOnItsOwn(session, pr) == KanbanReady:
-		return DisplayWaitingOnBasePR
-	default:
-		return DisplayAwaitingReview
-	}
-}
-
 // changesRequestedOn reports whether anyone asked the worker for changes on the
 // PR, whether that was AO's own pass or a person.
 func changesRequestedOn(pr KanbanPRFacts) bool {
 	return pr.ReviewRun.ChangesRequested || pr.ExternalReview.ChangesRequested
-}
-
-// readyDisplayStatus reports how the PR landed, or what is left between an
-// approval and the merge button. Merged and closed come first: they are what
-// happened to the PR, and nothing the worker does now can override them.
-func readyDisplayStatus(session KanbanSessionFacts, pr KanbanPRFacts, now time.Time, noSignalGrace time.Duration) DisplayStatus {
-	switch {
-	case pr.Merged:
-		return DisplayMerged
-	case pr.Closed:
-		return DisplayClosed
-	}
-	if status, ok := workerNeedsAttention(session, now, noSignalGrace); ok {
-		return status
-	}
-	switch {
-	case session.Activity == ActivityActive:
-		return DisplayWorking
-	case pr.Mergeability == MergeMergeable:
-		return DisplayMergeable
-	default:
-		return DisplayApproved
-	}
 }
