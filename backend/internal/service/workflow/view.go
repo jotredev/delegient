@@ -168,6 +168,14 @@ type RoundView struct {
 	ThreadIDs []string `json:"threadIds,omitempty"`
 }
 
+// ReviewerFailureView is the newest failed reviewer pass of a node.
+type ReviewerFailureView struct {
+	// Reason is the run's failure reason; empty when none was recorded.
+	Reason string `json:"reason" enum:",preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed"`
+	// At is when the pass ended, or when it was created if it never recorded an end.
+	At time.Time `json:"at"`
+}
+
 // ReviewerView is a node's reviewer lane.
 type ReviewerView struct {
 	ReviewID string `json:"reviewId"`
@@ -186,6 +194,10 @@ type ReviewerView struct {
 	// first review exists (Agent is empty until then). Absent once a reviewer
 	// ran, when auto review is off, or when the agent cannot be known yet.
 	PlannedAgent string `json:"plannedAgent,omitempty"`
+	// FailedAttempts counts the failed passes since the last pass with a verdict.
+	FailedAttempts int `json:"failedAttempts"`
+	// LastFailure is the newest of those failed passes. Absent when there are none.
+	LastFailure *ReviewerFailureView `json:"lastFailure,omitempty"`
 }
 
 // TimingView is the counted time of one node.

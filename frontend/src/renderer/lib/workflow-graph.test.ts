@@ -51,7 +51,7 @@ describe("buildWorkflowGraph", () => {
 		expect(reviewer?.data).toMatchObject({
 			kind: "reviewer",
 			synthesized: true,
-			reviewer: { reviewId: "", agent: "", rounds: [], ruleChecksAvailable: false, state: "waiting_pr", status: "no_pr" },
+			reviewer: { reviewId: "", agent: "", rounds: [], ruleChecksAvailable: false, failedAttempts: 0, state: "waiting_pr", status: "no_pr" },
 		});
 	});
 
@@ -93,7 +93,7 @@ describe("buildWorkflowGraph", () => {
 		const base = workflowDemoPlan("midflight", "s1");
 		const plan = withNode(base, 42, {
 			state: "in_review",
-			reviewer: { agent: "codex", reviewId: "r", rounds: [], ruleChecksAvailable: true, state: "reviewing", status: "reviewing" },
+			reviewer: { agent: "codex", reviewId: "r", rounds: [], ruleChecksAvailable: true, failedAttempts: 0, state: "reviewing", status: "reviewing" },
 		});
 		const graph = buildWorkflowGraph(plan, "horizontal");
 		expect(edge(graph.edges, mapId.worker("node-42"), mapId.reviewer("node-42"))?.data.pulse).toBe("working");

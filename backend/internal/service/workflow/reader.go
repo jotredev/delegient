@@ -492,11 +492,23 @@ func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 	if n := len(ordered); n > 0 {
 		rv.RuleChecksAvailable = len(ordered[n-1].RuleChecks) > 0
 	}
+	// snap.Runs is newest first: the failing streak ends at the first verdict.
 	verdict := domain.VerdictNone
 	for _, run := range snap.Runs {
 		if run.Verdict != domain.VerdictNone {
 			verdict = run.Verdict
 			break
+		}
+		if run.Status != domain.ReviewRunFailed {
+			continue
+		}
+		rv.FailedAttempts++
+		if rv.LastFailure == nil {
+			at := run.CreatedAt
+			if run.EndedAt != nil {
+				at = *run.EndedAt
+			}
+			rv.LastFailure = &ReviewerFailureView{Reason: string(run.FailureReason), At: at}
 		}
 	}
 	rv.State = domain.DeriveReviewerState(snap.Facts.ReviewRunning, verdict)

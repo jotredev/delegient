@@ -385,6 +385,7 @@ var schemaNames = map[string]string{ //nolint:gosec // Public OpenAPI type names
 	"WorkflowRuleCheckView":                   "WorkflowRuleCheckResponse",
 	"WorkflowRoundView":                       "WorkflowRoundResponse",
 	"WorkflowReviewerView":                    "WorkflowReviewerResponse",
+	"WorkflowReviewerFailureView":             "WorkflowReviewerFailureResponse",
 	"WorkflowTimingView":                      "WorkflowTiming",
 	"WorkflowUsageView":                       "WorkflowUsageResponse",
 	"WorkflowNodeView":                        "WorkflowNodeResponse",

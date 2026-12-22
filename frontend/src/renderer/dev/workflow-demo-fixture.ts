@@ -200,6 +200,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 					reviewId: `review-${spec.number}`,
 					rounds: (spec.reviewer.rounds ?? []).map((verdict, i) => ({ ...round(i, verdict, now), ...(spec.number === 43 ? { threadIds: ["thread-1", "thread-2"] } : {}) })),
 					ruleChecksAvailable: true,
+					failedAttempts: 0,
 					state: spec.reviewer.state,
 					status: demoReviewerStatus(spec.reviewer.state, spec.pr !== undefined),
 				}

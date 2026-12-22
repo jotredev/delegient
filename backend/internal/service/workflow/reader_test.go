@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -503,4 +504,82 @@ func orchWithActivity(act domain.ActivityState) domain.Session {
 	s.ID = "orch"
 	s.Activity.State = act
 	return s
+}
+
+func TestBuildReviewerReportsTheFailingStreak(t *testing.T) {
+	failed := func(min int, reason domain.ReviewFailureReason) domain.ReviewRun {
+		ended := t0.Add(time.Duration(min)*time.Minute + time.Second)
+		return domain.ReviewRun{Status: domain.ReviewRunFailed, FailureReason: reason, CreatedAt: t0.Add(time.Duration(min) * time.Minute), EndedAt: &ended}
+	}
+	verdicted := func(min int, verdict domain.ReviewVerdict) domain.ReviewRun {
+		return domain.ReviewRun{Status: domain.ReviewRunCompleted, Verdict: verdict, CreatedAt: t0.Add(time.Duration(min) * time.Minute)}
+	}
+	unended := failed(1, domain.ReviewFailureNone)
+	unended.EndedAt = nil
+
+	// Runs are newest first, as the store returns them.
+	tests := []struct {
+		name  string
+		runs  []domain.ReviewRun
+		count int
+		last  *ReviewerFailureView
+	}{
+		{name: "no runs"},
+		{
+			name: "three failed",
+			runs: []domain.ReviewRun{
+				failed(3, domain.ReviewFailureTurnEndedWithoutSubmit),
+				failed(2, domain.ReviewFailureTimedOut),
+				failed(1, domain.ReviewFailureLaunchFailed),
+			},
+			count: 3,
+			last:  &ReviewerFailureView{Reason: "turn_ended_without_submit", At: t0.Add(3*time.Minute + time.Second)},
+		},
+		{
+			name: "only after the newest verdict",
+			runs: []domain.ReviewRun{
+				failed(4, domain.ReviewFailureTimedOut),
+				failed(3, domain.ReviewFailureProcessExited),
+				verdicted(2, domain.VerdictApproved),
+				failed(1, domain.ReviewFailureLaunchFailed),
+			},
+			count: 2,
+			last:  &ReviewerFailureView{Reason: "timed_out", At: t0.Add(4*time.Minute + time.Second)},
+		},
+		{
+			name: "a verdict resets the streak",
+			runs: []domain.ReviewRun{
+				verdicted(3, domain.VerdictChangesRequested),
+				failed(2, domain.ReviewFailureTimedOut),
+				failed(1, domain.ReviewFailureTimedOut),
+			},
+		},
+		{
+			name: "running and cancelled are not failures",
+			runs: []domain.ReviewRun{
+				{Status: domain.ReviewRunRunning, CreatedAt: t0.Add(3 * time.Minute)},
+				{Status: domain.ReviewRunCancelled, CreatedAt: t0.Add(2 * time.Minute)},
+				failed(1, domain.ReviewFailureNeverStarted),
+			},
+			count: 1,
+			last:  &ReviewerFailureView{Reason: "never_started", At: t0.Add(time.Minute + time.Second)},
+		},
+		{
+			name:  "unended run without a reason uses its creation time",
+			runs:  []domain.ReviewRun{unended},
+			count: 1,
+			last:  &ReviewerFailureView{At: t0.Add(time.Minute)},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rv := (&Service{}).buildReviewer(Snapshot{Review: &domain.Review{ID: "rev"}, Runs: tt.runs})
+			if rv.FailedAttempts != tt.count {
+				t.Fatalf("failed attempts = %d, want %d", rv.FailedAttempts, tt.count)
+			}
+			if !reflect.DeepEqual(rv.LastFailure, tt.last) {
+				t.Fatalf("last failure = %+v, want %+v", rv.LastFailure, tt.last)
+			}
+		})
+	}
 }
