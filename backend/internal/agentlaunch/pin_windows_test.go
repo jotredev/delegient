@@ -44,7 +44,7 @@ func TestSharedWindowsInstallSelectsOnlyCanonicalAO(t *testing.T) {
 	}
 	env := map[string]string{"PATH": path}
 	AugmentRuntimePATHForLaunchBinary(context.Background(), env, []string{filepath.Join(agent, "agent.exe")}, exec.LookPath, PinnedDir(executable, dataDir))
-	cmd := exec.CommandContext(context.Background(), os.Getenv("ComSpec"), "/d", "/c", "call ao -test.run=^TestSharedWindowsInstallSelectsOnlyCanonicalAO$ & node -test.run=^TestSharedWindowsInstallSelectsOnlyCanonicalAO$")
+	cmd := exec.CommandContext(context.Background(), os.Getenv("ComSpec"), "/d", "/c", "call delegient -test.run=^TestSharedWindowsInstallSelectsOnlyCanonicalAO$ & node -test.run=^TestSharedWindowsInstallSelectsOnlyCanonicalAO$")
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
 		if !strings.EqualFold(key, "PATH") {
@@ -61,7 +61,7 @@ func TestSharedWindowsInstallSelectsOnlyCanonicalAO(t *testing.T) {
 	if err != nil {
 		t.Fatal("Windows regression requires Git Bash: ", err)
 	}
-	bashCmd := exec.CommandContext(context.Background(), bash, "--noprofile", "--norc", "-c", "ao -test.run=^TestSharedWindowsInstallSelectsOnlyCanonicalAO$")
+	bashCmd := exec.CommandContext(context.Background(), bash, "--noprofile", "--norc", "-c", "delegient -test.run=^TestSharedWindowsInstallSelectsOnlyCanonicalAO$")
 	bashCmd.Env = cmd.Env
 	bashCmd.Dir = t.TempDir()
 	bashOutput, err := bashCmd.CombinedOutput()
@@ -111,7 +111,7 @@ func TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems(t *testing.T) {
 	if err != nil {
 		t.Fatal("Windows regression requires Git Bash: ", err)
 	}
-	cmd := exec.CommandContext(context.Background(), bash, "--noprofile", "--norc", "-c", "ao -test.run=^TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems$")
+	cmd := exec.CommandContext(context.Background(), bash, "--noprofile", "--norc", "-c", "delegient -test.run=^TestWindowsAOExecutableFallsBackToCopyAcrossFilesystems$")
 	for _, entry := range os.Environ() {
 		key, _, _ := strings.Cut(entry, "=")
 		if !strings.EqualFold(key, "PATH") {
