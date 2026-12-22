@@ -71,6 +71,7 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 			handles={handlesFor("worker", orientation, { returnHandle: returned ? "in" : undefined })}
 			id={id}
 			kind="worker"
+			needsYou={view.tone === "needs-you"}
 			label={`#${node.subIssue.number} ${node.subIssue.title}, ${t(view.labelKey)}`}
 			top={
 				<>

@@ -19,6 +19,7 @@ const ctx: WorkflowMapContextValue = {
 	hoveredId: null,
 	setHoveredId: () => undefined,
 	related: null,
+	focus: null,
 	orientation: "horizontal",
 	goToChat: () => undefined,
 	now: 0,
@@ -75,6 +76,14 @@ describe("WorkflowEdge", () => {
 	it("edges are dimmed when the hovered node is unrelated", () => {
 		expect(edge(plain("plan"), { hoveredId: "zzz" })).toHaveAttribute("data-dimmed", "true");
 		expect(edge(plain("plan"), { hoveredId: "a" })).not.toHaveAttribute("data-dimmed");
+	});
+
+	it("with focus on, an edge touching no active card dims lighter; hover wins over focus", () => {
+		const focus = new Set(["x"]);
+		expect(edge(plain("plan"), { focus })).toHaveAttribute("data-dimmed", "focus");
+		expect(edge(plain("plan"), { focus: new Set(["a"]) })).not.toHaveAttribute("data-dimmed");
+		expect(edge(plain("plan"), { focus, hoveredId: "zzz" })).toHaveAttribute("data-dimmed", "true");
+		expect(edge(plain("plan"), { focus, hoveredId: "a" })).not.toHaveAttribute("data-dimmed");
 	});
 
 	it("the return edge shows its label with the worker number, and the label takes no pointer events", () => {

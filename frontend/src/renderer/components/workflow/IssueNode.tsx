@@ -46,6 +46,7 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 			handles={handlesFor("issue", orientation)}
 			id={id}
 			kind="issue"
+			needsYou={view.tone === "needs-you"}
 			label={`#${plan.issue.number} ${plan.issue.title}, ${t(view.labelKey)}`}
 			top={
 				<>

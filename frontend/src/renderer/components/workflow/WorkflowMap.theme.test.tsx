@@ -37,6 +37,12 @@ describe("workflow map theme rules", () => {
 		expect(block).toMatch(/\.wf-progress > i[^}]*animation:\s*none/);
 	});
 
+	it("dims focus lighter than hover, marks needs-you cards in amber, and the selection ring wins", () => {
+		expect(css).toMatch(/\.wf-dim\[data-dimmed="focus"\]:not\(\[data-selected="true"\]\)\s*\{[^}]*opacity:\s*0\.55/);
+		expect(css).toMatch(/\.wf-edge\[data-dimmed="focus"\]\s*\{[^}]*opacity:\s*0\.35/);
+		expect(css).toMatch(/\.wf-card\[data-needs-you="true"\]:not\(\[data-selected="true"\]\)\s*\{[^}]*var\(--sb-amber\)/);
+	});
+
 	it("never adds scrolling containers", () => {
 		expect(css).not.toMatch(/overflow(-[xy])?:\s*(scroll|auto)/);
 	});
@@ -56,7 +62,7 @@ describe("workflow map theme rules", () => {
 				<ReactFlowProvider>
 					<WorkflowMapContext.Provider
 						value={{
-							selection: null, select: () => undefined, hoveredId: null, setHoveredId: () => undefined, related: null,
+							selection: null, select: () => undefined, hoveredId: null, setHoveredId: () => undefined, related: null, focus: null,
 							orientation: "horizontal", goToChat: () => undefined, now: Date.now(), railX: 0, agentDefaults: {}, orchestratorAgent: "", tabStopId: "", queue: [],
 						}}
 					>

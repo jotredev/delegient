@@ -84,8 +84,8 @@ function nodePosition(container: HTMLElement, id: string) {
 	return position(wrapper);
 }
 
-function renderMap(plan: WorkflowPlan) {
-	const props = { selection: null, onSelect: vi.fn(), onGoToChat: vi.fn() };
+function renderMap(plan: WorkflowPlan, selection: { nodeId: string } | null = null) {
+	const props = { selection, onSelect: vi.fn(), onGoToChat: vi.fn() };
 	const tree = (p: WorkflowPlan) => (
 		<TooltipProvider>
 			<div style={{ width: 1000, height: 600 }}>
@@ -217,6 +217,35 @@ describe("WorkflowMap", () => {
 		expect(card("worker:node-42")).toHaveAttribute("data-dimmed", "true");
 		expect(container.querySelector('[data-edge-id="plan:node-42"]')).toHaveAttribute("data-dimmed", "true");
 		fireEvent.pointerLeave(card("worker:node-43"));
+		// Leaving restores the focus dimming, not a clean map.
+		expect(container.querySelectorAll('[data-dimmed="true"]')).toHaveLength(0);
+		expect(card("worker:node-41")).toHaveAttribute("data-dimmed", "focus");
+	});
+
+	it("while work runs, only the working cards are lit and the rest read data-dimmed=focus; edges between idle cards dim lighter", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		const card = (id: string) => container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement;
+		expect(card("worker:node-42")).not.toHaveAttribute("data-dimmed");
+		expect(card("worker:node-43")).not.toHaveAttribute("data-dimmed");
+		expect(card("worker:node-41")).toHaveAttribute("data-dimmed", "focus");
+		expect(card("final")).toHaveAttribute("data-dimmed", "focus");
+		expect(card("end")).toHaveAttribute("data-dimmed", "focus");
+		expect(container.querySelector('[data-edge-id="merge:node-41"]')).toHaveAttribute("data-dimmed", "focus");
+		expect(container.querySelector('[data-edge-id="plan:node-42"]')).not.toHaveAttribute("data-dimmed");
+	});
+
+	it("a selected card is never focus-dimmed", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"), { nodeId: "worker:node-41" });
+		await settle();
+		const card = (id: string) => container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement;
+		expect(card("worker:node-41")).toHaveAttribute("data-selected", "true");
+		expect(card("worker:node-41")).not.toHaveAttribute("data-dimmed");
+	});
+
+	it("a finished plan dims nothing", async () => {
+		const { container } = renderMap(workflowDemoPlan("done", "s1"));
+		await settle();
 		expect(container.querySelectorAll("[data-dimmed]")).toHaveLength(0);
 	});
 

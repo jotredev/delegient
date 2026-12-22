@@ -51,17 +51,21 @@ export type NodeShellProps = {
 	action?: ReactNode;
 	compact?: boolean;
 	ghost?: boolean;
+	/** The pill says the card waits on the person: an amber 1 px mark. */
+	needsYou?: boolean;
 	className?: string;
 };
 
 /** Shared hover, focus and selection wiring of every node, card or circle. */
 export function useNodeInteraction(id: string) {
-	const { selection, select, related, setHoveredId, tabStopId } = useWorkflowMap();
+	const { selection, select, related, focus, setHoveredId, tabStopId } = useWorkflowMap();
 	const selected = selection?.nodeId === id;
-	const dimmed = related !== null && !related.has(id) && !selected;
+	// Hover wins over focus; a selected card is never dimmed.
+	const hoverDimmed = related !== null && !related.has(id) && !selected;
+	const focusDimmed = related === null && focus !== null && !focus.has(id) && !selected;
 	return {
 		selected,
-		dimmed,
+		dimmed: hoverDimmed ? ("true" as const) : focusDimmed ? ("focus" as const) : undefined,
 		open: () => select({ nodeId: id }),
 		tabIndex: tabStopId === id ? 0 : -1,
 		hoverProps: {
@@ -99,7 +103,7 @@ export function NodeHandles({ handles }: { handles: readonly HandleSpec[] }) {
  * middle, who at the bottom. The card is a div with one stretched invisible button so
  * inner controls (chips, menu) are never nested inside a button.
  */
-export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer, action, compact, ghost, className }: NodeShellProps) {
+export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer, action, compact, ghost, needsYou, className }: NodeShellProps) {
 	const { selected, dimmed, open, hoverProps, tabIndex } = useNodeInteraction(id);
 	// React Flow measures a node's handles once. The return handles appear only when changes are
 	// requested, so ask it to measure again whenever the set of handles changes.
@@ -114,8 +118,9 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 	return (
 		<div
 			className={cn("wf-card wf-dim pointer-events-auto relative rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
-			data-dimmed={dimmed ? "true" : undefined}
+			data-dimmed={dimmed}
 			data-ghost={ghost ? "true" : undefined}
+			data-needs-you={needsYou ? "true" : undefined}
 			data-selected={selected ? "true" : undefined}
 			data-workflow-node={id}
 			style={{ width: NODE_WIDTH[kind] }}

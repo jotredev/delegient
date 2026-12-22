@@ -20,6 +20,7 @@ const base: WorkflowMapContextValue = {
 	hoveredId: null,
 	setHoveredId: vi.fn(),
 	related: null,
+	focus: null,
 	orientation: "horizontal",
 	goToChat: vi.fn(),
 	now: Date.now(),
@@ -125,6 +126,37 @@ describe("worker and reviewer cards", () => {
 		renderNode(IssueNode, plan, mapId.issue);
 		expect(screen.queryByText("Waiting for your answer")).toBeNull();
 		expect(screen.getByText("In progress")).toBeInTheDocument();
+	});
+
+	it("a card whose pill needs the person carries data-needs-you; others do not", () => {
+		const plan = mid();
+		const { unmount } = renderNode(IssueNode, { ...plan, orchestratorWaiting: true }, mapId.issue);
+		expect(document.querySelector('[data-workflow-node="issue"]')).toHaveAttribute("data-needs-you", "true");
+		unmount();
+		renderNode(IssueNode, plan, mapId.issue);
+		expect(document.querySelector('[data-workflow-node="issue"]')).not.toHaveAttribute("data-needs-you");
+	});
+
+	it("a worker waiting on the person is marked", () => {
+		const plan = mid();
+		const worker = { ...plan.nodes.find((n) => n.id === "node-42")!, state: "waiting_human" as const, displayStatus: "" };
+		renderNode(WorkerNode, { ...plan, nodes: plan.nodes.map((n) => (n.id === worker.id ? worker : n)) }, mapId.worker("node-42"));
+		expect(document.querySelector('[data-workflow-node="worker:node-42"]')).toHaveAttribute("data-needs-you", "true");
+	});
+
+	it("focus dims a card outside it with the focus value, hover wins, selection and focus members stay lit", () => {
+		const focus = new Set([mapId.worker("node-42")]);
+		const { unmount } = renderNode(WorkerNode, mid(), mapId.worker("node-43"), { focus });
+		expect(document.querySelector('[data-workflow-node="worker:node-43"]')).toHaveAttribute("data-dimmed", "focus");
+		unmount();
+		const lit = renderNode(WorkerNode, mid(), mapId.worker("node-42"), { focus });
+		expect(lit.container.querySelector("[data-workflow-node]")).not.toHaveAttribute("data-dimmed");
+		lit.unmount();
+		const selected = renderNode(WorkerNode, mid(), mapId.worker("node-43"), { focus, selection: { nodeId: mapId.worker("node-43") } });
+		expect(selected.container.querySelector("[data-workflow-node]")).not.toHaveAttribute("data-dimmed");
+		selected.unmount();
+		const hover = renderNode(WorkerNode, mid(), mapId.worker("node-43"), { focus, related: new Set(["other"]) });
+		expect(hover.container.querySelector("[data-workflow-node]")).toHaveAttribute("data-dimmed", "true");
 	});
 
 	it("worker pill reads the derived display status, not the timing state", () => {

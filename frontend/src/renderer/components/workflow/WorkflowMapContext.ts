@@ -16,6 +16,8 @@ export type WorkflowMapContextValue = {
 	setHoveredId: (id: string | null) => void;
 	/** The hovered node's neighbourhood (see `relatedNodeIds`); null when nothing is hovered. */
 	related: Set<string> | null;
+	/** The cards at work or waiting on the person (see `activeNodeIds`); null when none, so nothing is dimmed. */
+	focus: Set<string> | null;
 	orientation: MapOrientation;
 	goToChat: () => void;
 	/** Shared clock, refreshed every 30 s, so every card's "time in state" agrees. */
@@ -40,6 +42,7 @@ export const WorkflowMapContext = createContext<WorkflowMapContextValue>({
 	hoveredId: null,
 	setHoveredId: noop,
 	related: null,
+	focus: null,
 	orientation: "horizontal",
 	goToChat: noop,
 	now: 0,

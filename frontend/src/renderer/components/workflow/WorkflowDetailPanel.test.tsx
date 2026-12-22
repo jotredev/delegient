@@ -78,7 +78,7 @@ describe("WorkflowDetailPanel router", () => {
 
 describe("card and panel agree", () => {
 	const context = {
-		selection: null, select: vi.fn(), hoveredId: null, setHoveredId: vi.fn(), related: null, orientation: "horizontal" as const,
+		selection: null, select: vi.fn(), hoveredId: null, setHoveredId: vi.fn(), related: null, focus: null, orientation: "horizontal" as const,
 		goToChat: vi.fn(), now: Date.now(), railX: 0, agentDefaults: {}, orchestratorAgent: "", tabStopId: "", queue: [],
 	};
 
