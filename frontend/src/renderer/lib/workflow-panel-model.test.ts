@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode } from "./workflow-graph";
 import { parseUnifiedDiff } from "./diff-parser";
-import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, correctionAsker, type DeliveredPrompt, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary, queuedEntryFor } from "./workflow-panel-model";
+import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, correctionAsker, type DeliveredPrompt, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary, queuedEntryFor, reviewerFailureView } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -365,5 +365,28 @@ describe("queuedEntryFor", () => {
 	it("finds none once the node has a worker, or for another sub-issue", () => {
 		expect(queuedEntryFor({ subIssue: { number: 41 }, workerSessionId: "w-41" } as never, [entry(41)])).toBeNull();
 		expect(queuedEntryFor({ subIssue: { number: 42 }, workerSessionId: null } as never, [entry(41), entry(undefined)])).toBeNull();
+	});
+});
+
+describe("reviewerFailureView", () => {
+	const at = "2026-12-22T10:00:00Z";
+	// The daemon's enum, plus whatever a newer daemon might send.
+	const reviewer = (failedAttempts: number, reason = "timed_out") => ({ failedAttempts, lastFailure: { reason: reason as "timed_out", at } });
+
+	it("is null without a failed attempt", () => {
+		expect(reviewerFailureView({ failedAttempts: 0 })).toBeNull();
+		expect(reviewerFailureView(reviewer(0))).toBeNull();
+	});
+
+	it.each(["preflight_failed", "launch_failed", "never_started", "exited_during_launch", "turn_ended_without_submit", "process_exited", "timed_out", "daemon_restarted", "cancel_unconfirmed"])("names the known reason %s", (reason) => {
+		expect(reviewerFailureView(reviewer(3, reason))).toEqual({ attempts: 3, reasonKey: `workflow.reviewer.failure.reason.${reason}`, at });
+	});
+
+	it.each(["", "something_new"])("reads %j as unknown", (reason) => {
+		expect(reviewerFailureView(reviewer(1, reason))?.reasonKey).toBe("workflow.reviewer.failure.reason.unknown");
+	});
+
+	it("reads a streak without a last failure as unknown", () => {
+		expect(reviewerFailureView({ failedAttempts: 2 })).toEqual({ attempts: 2, reasonKey: "workflow.reviewer.failure.reason.unknown", at: "" });
 	});
 });

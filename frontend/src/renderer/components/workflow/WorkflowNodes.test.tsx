@@ -200,6 +200,12 @@ describe("worker and reviewer cards", () => {
 		expect(screen.getByText("No PR yet")).toBeInTheDocument();
 	});
 
+	it("a reviewer that failed without a verdict counts its attempts instead of waiting for the PR", () => {
+		renderNode(ReviewerNode, workflowDemoPlan("midflight", "s1", { failedReviewer: true }), mapId.reviewer("node-45"));
+		expect(screen.getByText("9 attempts without a verdict")).toBeInTheDocument();
+		expect(screen.queryByText("Starts when the PR opens")).toBeNull();
+	});
+
 	it("reviewer pips reflect each round verdict", () => {
 		renderNode(ReviewerNode, workflowDemoPlan("done", "s1"), mapId.reviewer("node-43"));
 		const pips = [...document.querySelectorAll("[data-workflow-pip]")];

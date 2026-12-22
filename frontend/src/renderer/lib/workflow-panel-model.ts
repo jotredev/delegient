@@ -523,6 +523,29 @@ export function reviewerNextKey(status: WorkflowReviewer["status"], integrated: 
 	}
 }
 
+const REVIEWER_FAILURE_REASONS: ReadonlySet<string> = new Set([
+	"preflight_failed",
+	"launch_failed",
+	"never_started",
+	"exited_during_launch",
+	"turn_ended_without_submit",
+	"process_exited",
+	"timed_out",
+	"daemon_restarted",
+	"cancel_unconfirmed",
+]);
+
+/** The reviewer's failing streak since its last verdict, or null when there is none. An unrecognized reason reads as unknown. */
+export function reviewerFailureView(reviewer: Pick<WorkflowReviewer, "failedAttempts" | "lastFailure">): { attempts: number; reasonKey: MessageKey; at: string } | null {
+	if (!(reviewer.failedAttempts > 0)) return null;
+	const reason = reviewer.lastFailure?.reason ?? "";
+	return {
+		attempts: reviewer.failedAttempts,
+		reasonKey: `workflow.reviewer.failure.reason.${REVIEWER_FAILURE_REASONS.has(reason) ? reason : "unknown"}` as MessageKey,
+		at: reviewer.lastFailure?.at ?? "",
+	};
+}
+
 /**
  * The project rules the reviewer checked, from the last round. `unavailable` when the review predates the rules,
  * `pending` while there is nothing to list yet or a rule is still open, `done` once every listed rule has an answer.

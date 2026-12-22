@@ -27,6 +27,13 @@ describe("workflow demo fixture", () => {
 		expect(plan.nodes.find((n) => n.subIssue.number === 44)?.state).toBe("waiting_deps");
 	});
 
+	it("adds #45, whose reviewer gave up, to midflight only when asked", () => {
+		expect(workflowDemoPlan("midflight", "s1").nodes.map((n) => n.subIssue.number)).not.toContain(45);
+		const n45 = workflowDemoPlan("midflight", "s1", { failedReviewer: true }).nodes.find((n) => n.subIssue.number === 45);
+		expect(n45?.displayStatus).toBe("Review failed");
+		expect(n45?.reviewer).toMatchObject({ status: "failed", rounds: [], failedAttempts: 9, lastFailure: { reason: "turn_ended_without_submit" } });
+	});
+
 	it("done has finalPr merged and status integrated", () => {
 		const plan = workflowDemoPlan("done", "s1");
 		expect(plan.status).toBe("integrated");
