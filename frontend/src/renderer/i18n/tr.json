@@ -2953,6 +2953,7 @@
 	"workflow.reviewer.pip.approved": "Tur {{round}}: onaylandı",
 	"workflow.reviewer.pip.changes": "Tur {{round}}: değişiklik istendi",
 	"workflow.reviewer.pip.pending": "Tur {{round}}: beklemede",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "#{{number}} incelemesi",
 	"workflow.worker.noPr": "Henüz PR yok",
 	"workflow.worker.pendingReport": "Orkestratöre ihtiyacı var: {{note}}",

@@ -2511,6 +2511,7 @@
 	"workflow.reviewer.pip.approved": "第 {{round}} 轮：已批准",
 	"workflow.reviewer.pip.changes": "第 {{round}} 轮：请求修改",
 	"workflow.reviewer.pip.pending": "第 {{round}} 轮：待定",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "#{{number}} 的评审",
 	"workflow.worker.noPr": "还没有 PR",
 	"workflow.worker.pendingReport": "需要编排器处理：{{note}}",

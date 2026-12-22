@@ -36,7 +36,7 @@ export function EndPanel({ plan, layout = "beside", onClose, onSelect }: {
 	);
 	return (
 		<PanelFrame
-			chips={<WorkflowStatusPill label={t(done ? "workflow.end.done" : "workflow.end.pending")} view={done ? { tone: "merged", glyph: "merge" } : { tone: "idle", glyph: "queue" }} />}
+			chips={<WorkflowStatusPill label={t(done ? "workflow.end.done" : "workflow.end.pending")} view={done ? { tone: "merged", glyph: "merge" } : { tone: "idle", glyph: "dot" }} />}
 			eyebrow={t("workflow.end.finalLabel")}
 			layout={layout}
 			meta={<span>{done ? t("workflow.end.panel.done", { time: plan.finishedAt ? formatTimeCompact(plan.finishedAt, { now: Date.parse(plan.serverNow) }) : "" }) : t("workflow.end.panel.pending")}</span>}

@@ -164,6 +164,26 @@ describe("worker and reviewer cards", () => {
 		expect(pips.map((p) => p.getAttribute("data-workflow-pip"))).toEqual(["changes_requested", "approved"]);
 		expect(pips[0]).toHaveAttribute("title", "Round 1: asked for changes");
 		expect(pips[1]).toHaveAttribute("title", "Round 2: approved");
+		expect(pips[1]).toHaveAttribute("aria-label", "Round 2: approved");
+	});
+
+	it("a reviewer with 9 rounds stays one line: 4 chips and a +5 summary", () => {
+		const plan = mid();
+		const rounds = Array.from({ length: 9 }, (_, i) => ({ round: i + 1, commit: `c${i}`, verdict: i % 2 ? "approved" : "changes_requested" }));
+		const nodes = plan.nodes.map((n) => (n.subIssue.number === 41 && n.reviewer ? { ...n, reviewer: { ...n.reviewer, rounds } } : n));
+		renderNode(ReviewerNode, { ...plan, nodes } as never, mapId.reviewer("node-41"));
+		const chips = [...document.querySelectorAll("[data-workflow-pip]")];
+		expect(chips).toHaveLength(4);
+		expect(chips.map((c) => c.textContent)).toEqual(["6", "7", "8", "9"]);
+		expect(chips[3]).toHaveAttribute("aria-label", "Round 9: asked for changes");
+		expect(screen.getByText("+5")).toBeInTheDocument();
+	});
+
+	it("a pending round reads as a muted chip", () => {
+		const plan = mid();
+		const nodes = plan.nodes.map((n) => (n.subIssue.number === 41 && n.reviewer ? { ...n, reviewer: { ...n.reviewer, rounds: [{ round: 1, commit: "abc", verdict: "" }] } } : n));
+		renderNode(ReviewerNode, { ...plan, nodes } as never, mapId.reviewer("node-41"));
+		expect(document.querySelector("[data-workflow-pip='pending']")).toHaveAttribute("aria-label", "Round 1: pending");
 	});
 
 	it("empty agent falls back to the bare role", () => {

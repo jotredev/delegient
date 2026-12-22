@@ -5,6 +5,7 @@ import { isReturned, reviewerPillView } from "../../lib/workflow-presentation";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
 import { CardTitle, handlesFor, WorkflowNodeShell } from "./WorkflowNodeShell";
+import { WorkflowRounds } from "./WorkflowRounds";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 const SHORT_COMMIT = 7;
@@ -31,33 +32,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 							t("workflow.reviewer.startsOnPr")
 						)}
 					</div>
-					{reviewer.rounds.length > 0 ? (
-						<div className="mt-0.5 flex items-center gap-[5px] text-xs text-muted-foreground">
-							<span className="mr-0.5">{t("workflow.reviewer.rounds")}</span>
-							{reviewer.rounds.map((round) => {
-								const title =
-									round.verdict === "approved"
-										? t("workflow.reviewer.pip.approved", { round: round.round })
-										: round.verdict === "changes_requested"
-											? t("workflow.reviewer.pip.changes", { round: round.round })
-											: t("workflow.reviewer.pip.pending", { round: round.round });
-								return (
-									<i
-										className={
-											round.verdict === "approved"
-												? "size-2 rounded-full border-[1.5px] border-(--sb-green) bg-(--sb-green)"
-												: round.verdict === "changes_requested"
-													? "size-2 rounded-full border-[1.5px] border-(--sb-coral) bg-(--sb-coral)"
-													: "size-2 rounded-full border-[1.5px] border-(--wf-strong)"
-										}
-										data-workflow-pip={round.verdict || "pending"}
-										key={round.round}
-										title={title}
-									/>
-								);
-							})}
-						</div>
-					) : null}
+					<WorkflowRounds rounds={reviewer.rounds} />
 				</>
 			}
 			compact

@@ -23,7 +23,7 @@ export function SyncNode({ id, data }: NodeProps<FlowNode>) {
 		view = { tone: "working", glyph: "spinner" };
 	} else {
 		label = t("workflow.sync.idle");
-		view = { tone: "idle", glyph: "sync" };
+		view = { tone: "idle", glyph: "dot" };
 	}
 	const title = t("workflow.sync.title");
 	return (

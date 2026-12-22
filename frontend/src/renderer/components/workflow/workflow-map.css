@@ -68,6 +68,10 @@
 	color: var(--wf-tone);
 	background: var(--wf-tone-bg);
 }
+/* Idle pills carry no tint: only meaningful states are coloured. */
+.wf-pill.wf-tone-idle {
+	background: transparent;
+}
 
 /* Cards: the board's clean card. No hover colour, no entrance animation; hover only dims unrelated nodes. */
 .wf-card {

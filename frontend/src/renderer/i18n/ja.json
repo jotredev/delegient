@@ -2527,6 +2527,7 @@
 	"workflow.reviewer.pip.approved": "ラウンド {{round}}: 承認",
 	"workflow.reviewer.pip.changes": "ラウンド {{round}}: 変更を依頼",
 	"workflow.reviewer.pip.pending": "ラウンド {{round}}: 保留",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "#{{number}} のレビュー",
 	"workflow.worker.noPr": "PR はまだありません",
 	"workflow.worker.pendingReport": "オーケストレーターの対応が必要: {{note}}",

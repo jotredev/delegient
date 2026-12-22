@@ -2989,6 +2989,7 @@
 	"workflow.reviewer.pip.approved": "Раунд {{round}}: одобрено",
 	"workflow.reviewer.pip.changes": "Раунд {{round}}: запрошены изменения",
 	"workflow.reviewer.pip.pending": "Раунд {{round}}: ожидает",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "Ревью #{{number}}",
 	"workflow.worker.noPr": "PR ещё нет",
 	"workflow.worker.pendingReport": "Нужен оркестратор: {{note}}",
