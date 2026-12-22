@@ -259,8 +259,17 @@ func TestPendingWorkerReportShowsNeedsOrchestrator(t *testing.T) {
 		ID: "mer-3", ProjectID: "mer",
 		Activity: domain.Activity{State: domain.ActivityIdle},
 	}
+	// The person answered in the worker's own chat: a human prompt, not an
+	// orchestrator interaction.
+	humanAnswered := domain.SessionRecord{
+		ID: "mer-4", ProjectID: "mer",
+		Activity: domain.Activity{State: domain.ActivityIdle},
+	}
+	humanAnswered.Metadata.LatestUserPromptAt = reportAt.Add(time.Minute)
+	st.sessions["mer-4"] = humanAnswered
 	st.latestReports = map[domain.SessionID]domain.ReportRecord{
 		"mer-1": {SessionID: "mer-1", State: domain.ReportNeedsInput, Note: "which branch?\nmore", CreatedAt: reportAt},
+		"mer-4": {SessionID: "mer-4", State: domain.ReportStuck, Note: "stuck", CreatedAt: reportAt},
 		"mer-2": {SessionID: "mer-2", State: domain.ReportNeedsInput, Note: "which branch?", CreatedAt: reportAt},
 		"mer-3": {SessionID: "mer-3", State: domain.ReportDone, Note: "all done", CreatedAt: reportAt},
 	}
@@ -286,6 +295,8 @@ func TestPendingWorkerReportShowsNeedsOrchestrator(t *testing.T) {
 		case "mer-2":
 			check(sess, false, "Idle")
 		case "mer-3":
+			check(sess, false, "Idle")
+		case "mer-4":
 			check(sess, false, "Idle")
 		}
 	}

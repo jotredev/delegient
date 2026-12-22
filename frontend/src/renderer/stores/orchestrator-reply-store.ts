@@ -149,7 +149,8 @@ export function useOrchestratorReplyState({ projectId, hostId, orchestrator, vie
 	}, [key, replyAt, seenAt, viewing]);
 	if (!orchestrator || viewing) return null;
 	// Waiting on the person outranks a reply they have not seen, which outranks working.
-	if (activityState === "waiting_input") return "waiting";
+	// A terminated orchestrator can keep a stale waiting_input; nothing can answer it.
+	if (activityState === "waiting_input" && orchestrator.isTerminated !== true) return "waiting";
 	if (working && (!quiet || lastUserAt > handledAt)) return "working";
 	return replyAt > seenAt ? "unread" : null;
 }

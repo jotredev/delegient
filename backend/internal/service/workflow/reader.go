@@ -535,5 +535,6 @@ func (s *Service) orchestratorWaiting(ctx context.Context, plan domain.WorkflowP
 		return false
 	}
 	orch, found, err := s.d.Facts.Session(ctx, plan.OrchestratorSessionID)
-	return err == nil && found && orch.Activity.State == domain.ActivityWaitingInput
+	// A terminated orchestrator can keep a stale waiting_input; nothing can answer it.
+	return err == nil && found && !orch.IsTerminated && orch.Activity.State == domain.ActivityWaitingInput
 }

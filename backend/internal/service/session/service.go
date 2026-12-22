@@ -2140,8 +2140,14 @@ func (s *Service) toSessionWithFacts(ctx context.Context, rec domain.SessionReco
 	// classification rather than a value that can differ read to read.
 	var pendingReport *domain.PendingReport
 	if latestReport != nil {
+		// Answered by the orchestrator (an interaction) or by the person typing
+		// in the worker's chat (a human prompt, which is not an interaction).
 		var interactionAt *time.Time
-		if at := rec.Metadata.LatestInteractionAt; !at.IsZero() {
+		at := rec.Metadata.LatestInteractionAt
+		if rec.Metadata.LatestUserPromptAt.After(at) {
+			at = rec.Metadata.LatestUserPromptAt
+		}
+		if !at.IsZero() {
 			interactionAt = &at
 		}
 		if domain.IsReportPending(*latestReport, interactionAt, rec.IsTerminated) {

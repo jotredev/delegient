@@ -465,6 +465,12 @@ func TestNodeViewCarriesPendingReport(t *testing.T) {
 	}
 }
 
+func terminatedOrchWaiting() domain.Session {
+	s := orchWithActivity(domain.ActivityWaitingInput)
+	s.IsTerminated = true
+	return s
+}
+
 func TestPlanOrchestratorWaitingFollowsOrchestratorActivity(t *testing.T) {
 	cases := []struct {
 		name     string
@@ -475,6 +481,7 @@ func TestPlanOrchestratorWaitingFollowsOrchestratorActivity(t *testing.T) {
 		{"idle", map[domain.SessionID]domain.Session{"orch": orchWithActivity(domain.ActivityIdle)}, false},
 		{"active", map[domain.SessionID]domain.Session{"orch": orchWithActivity(domain.ActivityActive)}, false},
 		{"missing", nil, false},
+		{"terminated", map[domain.SessionID]domain.Session{"orch": terminatedOrchWaiting()}, false},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
