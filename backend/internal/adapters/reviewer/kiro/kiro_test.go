@@ -172,9 +172,12 @@ func TestReviewMessageAndCancelUseInteractiveTUI(t *testing.T) {
 func TestSubmitPolicy(t *testing.T) {
 	patterns := shellAllowedCommands(ports.ReviewInvocation{WorkerSessionID: "w1"})
 	for command, want := range map[string]bool{
-		"printf '%s' 'e30=' | base64 --decode | gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id'": true,
-		"printf '%s' 'b2s=' | base64 -D | delegient review submit --session w1 --run r --verdict approved --body -":  true,
-		"printf '%s' 'e30=' | base64 --decode | delegient review submit --session w1 --reviews -":                    false,
+		"printf '%s' 'e30=' | base64 --decode | gh api --method POST repos/o/r/pulls/1/reviews --input - --jq '.id'":                                                                                          true,
+		"printf '%s' 'b2s=' | base64 -D | delegient review submit --session w1 --run r --verdict approved --body -":                                                                                           true,
+		"printf '%s' 'e30=' | base64 --decode | delegient review submit --session w1 --reviews -":                                                                                                             false,
+		"printf '%s' 'b2s=' | base64 --decode | delegient review submit --session w1 --run r --verdict changes_requested --review-id 9 --rule 'AGENTS.md:57=passed' --rule 'delegient:tests=failed' --body -": true,
+		"printf '%s' 'b2s=' | base64 --decode | delegient review submit --session w1 --run r --verdict approved --rule 'AGENTS.md:57=maybe' --body -":                                                         false,
+		"printf '%s' 'b2s=' | base64 --decode | delegient review submit --session w2 --run r --verdict approved --rule 'AGENTS.md:57=passed' --body -":                                                        false,
 	} {
 		allowed := false
 		for _, pattern := range patterns {
