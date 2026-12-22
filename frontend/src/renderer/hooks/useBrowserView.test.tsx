@@ -1490,6 +1490,11 @@ describe("useBrowserView", () => {
 			})),
 		);
 
+		// The hook re-sends the geometry once the layout settles (a 280 ms timer). Let that land
+		// first, or on a slow runner it fires after the clear and reads as a park.
+		await act(async () => {
+			await new Promise((resolve) => setTimeout(resolve, 320));
+		});
 		bridge.setBounds.mockClear();
 		const dialog = document.createElement("div");
 		dialog.setAttribute("role", "dialog");
