@@ -18,7 +18,8 @@ import { getSessionRowMarker } from "../../lib/session-presentation";
 import { isSessionLink, remarkPlainReferences } from "../../lib/session-links";
 import { cn } from "../../lib/utils";
 import { isSteer, type BatchedDelivery, type ConversationItem } from "../../types/conversation";
-import type { WorkspaceSession } from "../../types/workspace";
+import type { MessageKey } from "../../i18n/messages";
+import type { WorkspaceSession, WorkspaceSummary } from "../../types/workspace";
 import { ArtifactPathCode, ChatMarkdown, SessionLabelLink, useChatLinkWorkspaces } from "./ChatMarkdown";
 import { formatMessageTimestamp, formatTime, humanVisibleText, QueuedNote, ResponseSpinner, stripSteerSenderPrefix } from "./ChatTimelineItems";
 import { AgentAvatar } from "../AgentAvatar";
@@ -52,10 +53,11 @@ const VIA_PREFIX = /^\[via ([^\]#\n]{1,60}?)(?: #[^\]\n]*)?\]\s*/;
 const TITLE_UPDATE = /^(?:AO|DELEGIENT) TASK TITLE UPDATE/;
 const RENAME_COMMAND = /\bdelegient'?\s+session\s+rename\s+\S+\s+(["'])(.+?)\1/;
 
-const STATES: Record<string, { label: string; attention?: boolean }> = {
-	needs_input: { label: "needs you", attention: true },
-	stuck: { label: "stuck", attention: true },
-	done: { label: "done" },
+const STATES: Record<string, { label: MessageKey; attention?: boolean }> = {
+	needs_input: { label: "chat.reports.state.needsInput", attention: true },
+	stuck: { label: "chat.reports.state.stuck", attention: true },
+	done: { label: "chat.reports.state.done" },
+	checkpoint: { label: "chat.reports.state.checkpoint" },
 };
 
 function decode(value: string): string {
@@ -288,8 +290,38 @@ function isCurrent(index: WorkerUpdateIndex | null, update: WorkerUpdate): boole
 	return !index || index.latestKeys.has(update.key);
 }
 
-export function needsYouNow(index: WorkerUpdateIndex | null, update: WorkerUpdate): boolean {
-	return Boolean(update.state && STATES[update.state]?.attention && isCurrent(index, update));
+const NO_PENDING_SESSIONS: ReadonlySet<string> = new Set();
+
+/** The workers whose latest report is still unanswered, as the daemon derives it onto their session. */
+export function pendingReportSessions(workspaces: readonly Pick<WorkspaceSummary, "sessions">[]): ReadonlySet<string> {
+	const pending = new Set<string>();
+	for (const workspace of workspaces) {
+		for (const session of workspace.sessions) {
+			if (session.pendingReport) pending.add(session.id);
+		}
+	}
+	return pending.size === 0 ? NO_PENDING_SESSIONS : pending;
+}
+
+/** The same set until a worker's report is answered or a new one is pending, since the session list changes with every session event. */
+export function usePendingReportSessions(): ReadonlySet<string> {
+	const workspaces = useChatLinkWorkspaces();
+	const previous = useRef(NO_PENDING_SESSIONS);
+	return useMemo(() => {
+		const next = pendingReportSessions(workspaces);
+		return previous.current = sameSet(previous.current, next) ? previous.current : next;
+	}, [workspaces]);
+}
+
+/**
+ * A report still waits on an answer: it asks for help, it is the worker's newest,
+ * and the worker's session still carries it as pending. An answered report keeps
+ * its row in the history without the attention styling. `pending` null means the
+ * sessions are not known here, so the report counts until a newer one replaces it.
+ */
+export function pendingNow(index: WorkerUpdateIndex | null, update: WorkerUpdate, pending: ReadonlySet<string> | null): boolean {
+	if (!update.state || !STATES[update.state]?.attention || !isCurrent(index, update)) return false;
+	return !pending || (update.sessionId !== undefined && pending.has(update.sessionId));
 }
 
 const plain = (text: string) =>
@@ -366,13 +398,15 @@ function AgentProse({ text, muted, className }: { text: string; muted?: boolean;
 }
 
 function WorkerUpdateRow({ update, initiallyOpen = false }: { update: WorkerUpdate; initiallyOpen?: boolean }) {
+	const { t } = useTranslation();
 	const [open, setOpen] = useState(initiallyOpen);
 	const session = useWorkerSession(update.sessionId, update.projectId);
 	const index = useContext(WorkerUpdateIndexContext);
 	const { text, artifacts } = splitArtifacts(update.body);
 	const { headline, detail } = splitHeadline(text);
+	const pending = usePendingReportSessions();
 	const state = update.state ? STATES[update.state] : undefined;
-	const attention = needsYouNow(index, update);
+	const attention = pendingNow(index, update, pending);
 	// An older message names its sender only by session id; the session supplies its project and title.
 	const href = sessionHref({ sessionId: update.sessionId, projectId: update.projectId ?? session?.workspaceId });
 	const name = <span className="block truncate">{update.name === update.sessionId ? session?.title || update.name : update.name}</span>;
@@ -397,7 +431,7 @@ function WorkerUpdateRow({ update, initiallyOpen = false }: { update: WorkerUpda
 					className="flex h-full min-w-0 flex-1 items-center gap-2 rounded"
 				>
 					{state ? (
-						<span className={cn("shrink-0", attention && "font-medium text-status-needs-you")}>{state.label}</span>
+						<span className={cn("shrink-0", attention && "font-medium text-status-needs-you")}>{t(state.label)}</span>
 					) : null}
 					<span className="min-w-0 flex-1 truncate transition-colors group-hover:text-foreground">{headline}</span>
 					<span className="shrink-0 tabular-nums">{formatTime(update.createdAt)}</span>
@@ -456,7 +490,8 @@ export function ReportsLine({ updates, open, onOpenChange }: {
 }) {
 	const { t } = useTranslation();
 	const index = useContext(WorkerUpdateIndexContext);
-	const needsYou = updates.filter((update) => needsYouNow(index, update)).length;
+	const pending = usePendingReportSessions();
+	const pendingCount = updates.filter((update) => pendingNow(index, update, pending)).length;
 	// One logo per sender, however many reports it sent.
 	const senders = [...new Map(updates.map((update) => [update.sessionId ?? update.key, update])).values()];
 	return (
@@ -474,8 +509,8 @@ export function ReportsLine({ updates, open, onOpenChange }: {
 					{senders.length > 3 ? <span className="ml-1 leading-none text-muted-foreground">...</span> : null}
 				</span>
 				<span className="truncate">{t("chat.reports.count", { count: updates.length })}</span>
-				{needsYou > 0 ? (
-					<span className="shrink-0 font-medium text-status-needs-you">· {t("chat.reports.needsYou", { count: needsYou })}</span>
+				{pendingCount > 0 ? (
+					<span className="shrink-0 font-medium text-status-needs-you">· {t("chat.reports.pending", { count: pendingCount })}</span>
 				) : null}
 				<ChevronRight aria-hidden="true" className={cn("size-3.5 shrink-0 transition-transform motion-reduce:transition-none", open && "rotate-90")} />
 			</Pressable>
@@ -494,7 +529,8 @@ const STATE_TALLIES = TALLY_ORDER.slice(0, 4);
 function pastState(t: TFunction, state: string | undefined): string | undefined {
 	if (state === "needs_input") return t("chat.background.neededYou");
 	if (state === "stuck") return t("chat.background.wasStuck");
-	return state && (STATES[state]?.label ?? state.replaceAll("_", " "));
+	const known = state ? STATES[state] : undefined;
+	return state && (known ? t(known.label) : state.replaceAll("_", " "));
 }
 
 export function BackgroundUpdates({ turns, tally, failed = false, waiting = false, open, onOpenChange, children }: {
@@ -585,7 +621,8 @@ export function BackgroundTurnRow({ items, open, onOpenChange, children }: {
 	const { t } = useTranslation();
 	const lead = items[0];
 	const updates = lead ? workerUpdatesOf(lead) : [];
-	const top = updates.find((update) => update.state && STATES[update.state]?.attention) ?? updates[0];
+	const pending = usePendingReportSessions();
+	const top = updates.find((update) => update.state && STATES[update.state]?.attention && pending.has(update.sessionId ?? "")) ?? updates[0];
 	const senders = [...new Set(updates.map(senderOf))];
 	const session = useWorkerSession(top?.sessionId, top?.projectId);
 	const title = top ? undefined : renamedTitle(items);
@@ -883,40 +920,40 @@ export function SpawnedAgents({ spawns }: { spawns: readonly SpawnedWorker[] }) 
 type SpawnGlyph = "loader" | "alert" | "review" | "ready" | "merged" | "exited" | "terminated" | "quiet";
 type WaitingState = { label: string; glyph: SpawnGlyph };
 
-const PR_STATES = {
-	review: { label: "In review", glyph: "review" },
-	ready: { label: "Ready to merge", glyph: "ready" },
-	merged: { label: "Merged", glyph: "merged" },
-} as const satisfies Record<string, WaitingState>;
+const prStates = (t: TFunction) => ({
+	review: { label: t("zone.pending"), glyph: "review" },
+	ready: { label: t("zone.merge"), glyph: "ready" },
+	merged: { label: t("displayStatus.merged"), glyph: "merged" },
+}) as const satisfies Record<string, WaitingState>;
 
 /** The PR state a session's sidebar row shows, once a PR decides it. */
-function prState(session: WorkspaceSession): WaitingState | undefined {
+function prState(session: WorkspaceSession, t: TFunction): WaitingState | undefined {
 	const marker = getSessionRowMarker(session);
 	// Failing CI, conflicts or requested changes: the sidebar's red alert.
-	if (marker === "attention") return { label: session.displayStatus ?? "Needs attention", glyph: "alert" };
+	if (marker === "attention") return { label: session.displayStatus ?? t("chat.reports.waiting.needsAttention"), glyph: "alert" };
 	// A session waiting on its person outranks its PR, as it does in the sidebar.
-	if (marker === "input") return { label: "Needs input", glyph: "alert" };
-	return marker ? PR_STATES[marker] : undefined;
+	if (marker === "input") return { label: t("displayStatus.needsInput"), glyph: "alert" };
+	return marker ? prStates(t)[marker] : undefined;
 }
 
 /** Where a worker that has not answered yet is now, read from its session's durable facts. */
-function waitingState(session: WorkspaceSession | undefined): WaitingState {
+function waitingState(session: WorkspaceSession | undefined, t: TFunction): WaitingState {
 	// A terminated session can't answer, whatever activity it last reported.
-	if (session?.isTerminated || session?.status === "terminated") return { label: "Terminated", glyph: "terminated" };
+	if (session?.isTerminated || session?.status === "terminated") return { label: t("displayStatus.terminated"), glyph: "terminated" };
 	if (session?.status === "needs_input" || session?.activity?.state === "waiting_input" || session?.activity?.state === "blocked") {
-		return { label: "Needs input", glyph: "alert" };
+		return { label: t("displayStatus.needsInput"), glyph: "alert" };
 	}
-	if (session?.provisionState === "provisioning") return { label: "Starting", glyph: "loader" };
-	if (session?.provisionState === "failed") return { label: "Start failed", glyph: "alert" };
-	if (session?.activity?.state === "exited" || session?.status === "exited") return { label: "Exited", glyph: "exited" };
-	if (session?.statusReadiness === "checking") return { label: "Checking", glyph: "quiet" };
+	if (session?.provisionState === "provisioning") return { label: t("chat.subagent.line.starting"), glyph: "loader" };
+	if (session?.provisionState === "failed") return { label: t("chat.reports.waiting.startFailed"), glyph: "alert" };
+	if (session?.activity?.state === "exited" || session?.status === "exited") return { label: t("displayStatus.exited"), glyph: "exited" };
+	if (session?.statusReadiness === "checking") return { label: t("displayStatus.checking"), glyph: "quiet" };
 	if (!session || session.statusReadiness === "unavailable"
 		|| session.activity?.state === "unknown" || session.status === "unknown" || session.status === "no_signal") {
-		return { label: "Status unavailable", glyph: "quiet" };
+		return { label: t("chat.reports.waiting.unavailable"), glyph: "quiet" };
 	}
-	if (session.activity?.state === "idle" || session.status === "idle") return prState(session) ?? { label: "Idle", glyph: "quiet" };
-	if (session.activity?.state === "active" || session.status === "working") return { label: "Working", glyph: "loader" };
-	return prState(session) ?? { label: "Status unavailable", glyph: "quiet" };
+	if (session.activity?.state === "idle" || session.status === "idle") return prState(session, t) ?? { label: t("displayStatus.idle"), glyph: "quiet" };
+	if (session.activity?.state === "active" || session.status === "working") return { label: t("displayStatus.working"), glyph: "loader" };
+	return prState(session, t) ?? { label: t("chat.reports.waiting.unavailable"), glyph: "quiet" };
 }
 
 const PR_GLYPH_TONE: Partial<Record<SpawnGlyph, string>> = {
@@ -954,7 +991,8 @@ const SPAWN_LINK_CLASS = "group flex min-w-0 items-center gap-1.5 rounded-sm foc
 function SpawnedAgentRow({ spawn }: { spawn: SpawnedWorker }) {
 	const { sessionId } = spawn;
 	const session = useWorkerSession(sessionId);
-	const state = waitingState(session);
+	const { t } = useTranslation();
+	const state = waitingState(session, t);
 	// Before the session list has the worker, or once it is deleted, its spawn record names it.
 	const name = session?.title || spawn.displayName || sessionId;
 	const provider = session?.provider ?? spawn.harness;

@@ -200,6 +200,8 @@ export type WorkspaceSession = {
 	 * {@link status} already produced.
 	 */
 	displayStatus?: string;
+	/** The worker's latest report while it still waits on an answer; absent once answered. */
+	pendingReport?: { state: string; note: string; createdAt: string };
 	statusReadiness?: "checking" | "ready" | "unavailable";
 	/**
 	 * How far this session's start-up got. A Chat spawn answers as soon as the

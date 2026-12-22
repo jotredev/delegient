@@ -7,9 +7,9 @@ import { OrchestratorIcon } from "./icons";
 // The ring cuts the dot out of the surface the button sits on. On a filled
 // button the dot takes the label colour, since the accent is the fill.
 const SURFACE = {
-	sidebar: { ring: "ring-sidebar", unread: "bg-primary", working: "bg-muted-foreground" },
-	topbar: { ring: "ring-background", unread: "bg-primary", working: "bg-muted-foreground" },
-	filled: { ring: "ring-accent-strong", unread: "bg-accent-foreground", working: "bg-accent-foreground/60" },
+	sidebar: { ring: "ring-sidebar", unread: "bg-primary", working: "bg-muted-foreground", waiting: "bg-status-in-review" },
+	topbar: { ring: "ring-background", unread: "bg-primary", working: "bg-muted-foreground", waiting: "bg-status-in-review" },
+	filled: { ring: "ring-accent-strong", unread: "bg-accent-foreground", working: "bg-accent-foreground/60", waiting: "bg-status-in-review" },
 } as const;
 
 /**
@@ -41,7 +41,7 @@ export function ReplyBadge({ reply, surface, ...rest }: {
 			className={cn(
 				"pointer-events-none absolute -right-0.5 -top-0.5 size-1.5 rounded-full ring-2",
 				tone.ring,
-				reply === "unread" ? tone.unread : cn(tone.working, "animate-status-pulse motion-reduce:animate-none"),
+				reply === "waiting" ? tone.waiting : reply === "unread" ? tone.unread : cn(tone.working, "animate-status-pulse motion-reduce:animate-none"),
 			)}
 			{...rest}
 		/>
@@ -50,6 +50,7 @@ export function ReplyBadge({ reply, surface, ...rest }: {
 
 /** Appended to the button's label so the dot is never the only signal. */
 export function orchestratorReplyLabel(label: string, reply: OrchestratorReplyState, t: TFunction): string {
+	if (reply === "waiting") return `${label} · ${t("shell.orchestratorWaiting")}`;
 	if (reply === "unread") return `${label} · ${t("shell.orchestratorNewReply")}`;
 	if (reply === "working") return `${label} · ${t("shell.orchestratorWorking")}`;
 	return label;
