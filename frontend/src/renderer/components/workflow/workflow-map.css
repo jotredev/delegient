@@ -39,9 +39,10 @@
 	--wf-tone: var(--sb-blue);
 	--wf-tone-bg: var(--sb-blue-bg);
 }
+/* Amber, like the app's status table: a question for the person or a review that is theirs. */
 .wf-tone-in-review {
-	--wf-tone: var(--sb-violet);
-	--wf-tone-bg: var(--sb-violet-bg);
+	--wf-tone: var(--sb-amber);
+	--wf-tone-bg: var(--sb-amber-bg);
 }
 .wf-tone-needs-you {
 	--wf-tone: var(--sb-amber);

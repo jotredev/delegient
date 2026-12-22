@@ -5,13 +5,15 @@ import type { WorkflowNode, WorkflowPlan, WorkflowReviewer } from "./workflow-gr
 export type NodeTone = "working" | "needs-you" | "validating" | "in-review" | "ready" | "merged" | "failure" | "idle";
 /** The glyph in front of a status label, as in the board's pills. */
 export type StateGlyph = "dot" | "spinner" | "merge" | "check" | "alert" | "question" | "pr";
-export type StateView = { tone: NodeTone; labelKey: MessageKey; spinning: boolean; glyph: StateGlyph };
+/** `needsYou`: the person has to act (the shared presentation's flag; local views: the needs-you tone). */
+export type StateView = { tone: NodeTone; labelKey: MessageKey; spinning: boolean; glyph: StateGlyph; needsYou: boolean };
 
 const view = (tone: NodeTone, labelKey: MessageKey, glyph: StateGlyph): StateView => ({
 	tone,
 	labelKey,
 	glyph,
 	spinning: glyph === "spinner",
+	needsYou: tone === "needs-you",
 });
 
 export function workerStateView(state: WorkflowNode["state"]): StateView {
@@ -78,6 +80,7 @@ function fromPresentation(presentation: StatusPresentation): StateView {
 		labelKey: presentation.labelKey as MessageKey,
 		glyph: GLYPH_FOR[presentation.glyph],
 		spinning: presentation.spinning,
+		needsYou: presentation.needsYou,
 	};
 }
 

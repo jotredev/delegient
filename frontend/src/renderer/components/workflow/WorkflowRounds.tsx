@@ -3,7 +3,8 @@ import { useTranslation } from "react-i18next";
 import { cn } from "../../lib/utils";
 import type { WorkflowReviewer } from "../../lib/workflow-graph";
 
-const MAX_SHOWN = 4;
+// The reviewer card is narrow: the label, a +N and three chips fit on one line.
+const MAX_SHOWN = 3;
 
 type Round = WorkflowReviewer["rounds"][number];
 
@@ -27,7 +28,7 @@ export function WorkflowRounds({ rounds }: { rounds: readonly Round[] }) {
 					<span
 						aria-label={label}
 						className={cn(
-							"inline-flex h-4 items-center gap-0.5 rounded-full px-1.5 text-[11px] font-medium tabular-nums",
+							"inline-flex h-4 items-center gap-px rounded-full px-1 text-[11px] font-medium tabular-nums",
 							round.verdict === "approved" ? "wf-pill wf-tone-ready" : round.verdict === "changes_requested" ? "wf-pill wf-tone-failure" : "bg-(--sb-chip)",
 						)}
 						data-workflow-pip={round.verdict || "pending"}
@@ -36,8 +37,8 @@ export function WorkflowRounds({ rounds }: { rounds: readonly Round[] }) {
 						title={label}
 					>
 						{round.round}
-						{round.verdict === "approved" ? <Check aria-hidden="true" className="size-3" /> : null}
-						{round.verdict === "changes_requested" ? <CircleAlert aria-hidden="true" className="size-3" /> : null}
+						{round.verdict === "approved" ? <Check aria-hidden="true" className="size-2.5" /> : null}
+						{round.verdict === "changes_requested" ? <CircleAlert aria-hidden="true" className="size-2.5" /> : null}
 					</span>
 				);
 			})}

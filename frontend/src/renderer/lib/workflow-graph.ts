@@ -185,9 +185,9 @@ export function activeNodeIds(graph: WorkflowGraph): Set<string> | null {
 		else if (data.kind === "issue") view = issuePillView(data.plan);
 		else if (data.kind === "sync") {
 			if (data.node) view = workerPillView(data.node);
-			else if (data.plan.status === "syncing") view = { tone: "working", labelKey: "workflow.sync.syncing", glyph: "spinner", spinning: true };
+			else if (data.plan.status === "syncing") view = { tone: "working", labelKey: "workflow.sync.syncing", glyph: "spinner", spinning: true, needsYou: false };
 		}
-		if (view && (view.spinning || view.tone === "needs-you")) active.add(node.id);
+		if (view && (view.spinning || view.needsYou)) active.add(node.id);
 	}
 	return active.size > 0 ? active : null;
 }

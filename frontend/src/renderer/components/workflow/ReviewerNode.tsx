@@ -47,7 +47,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 			handles={handlesFor("reviewer", orientation, { returnHandle: returned ? "out" : undefined })}
 			id={id}
 			kind="reviewer"
-			needsYou={view.tone === "needs-you"}
+			needsYou={view.needsYou}
 			label={`${t("workflow.reviewer.title", { number: node.subIssue.number })}, ${t(view.labelKey)}`}
 			top={<WorkflowStatusPill label={t(view.labelKey)} view={view} />}
 		/>
