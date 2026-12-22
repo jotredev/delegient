@@ -699,14 +699,18 @@ vi.mock("./SessionFileExplorer", () => ({
 					<button type="button" onClick={() => onOpenFile("src/App.tsx", { editing: true, mode: "file" })}>
 						edit src/App.tsx in center
 					</button>
+					<button type="button" onClick={() => onOpenFile("src/App.tsx", { mode: "diff", sessionId: "worker-1" })}>
+						open worker src/App.tsx
+					</button>
 				</>
 			) : null}
 		</div>
 	},
 }));
 vi.mock("./SessionFileWorkspace", () => ({
-	SessionFileWorkspace: ({ active, annotation, initialEditing, initialLine, initialMode, initialRequestKey, onInitialLineConsumed, path, previousPath, scope, split }: {
-		annotation: {
+	SessionFileWorkspace: ({ active, annotation, initialEditing, initialLine, initialMode, initialRequestKey, onInitialLineConsumed, path, previousPath, scope, sessionId, split }: {
+		sessionId: string;
+		annotation?: {
 			begin: (target: { path: string; scope: string; side: string; surface: string }) => void;
 			draftFor: (target: { path: string }) => string;
 			setDraft: (target: { path: string }, draft: string) => void;
@@ -724,11 +728,11 @@ vi.mock("./SessionFileWorkspace", () => ({
 		split: boolean;
 	}) => {
 		return (
-			<div data-active={String(active)} data-main-view-visible={String(useMainViewVisible())} data-previous-path={previousPath} data-editing={String(Boolean(initialEditing))} data-line={initialLine} data-mode={initialMode} data-request-key={initialRequestKey} data-split={String(split)} data-testid="session-file-workspace">
+			<div data-active={String(active)} data-main-view-visible={String(useMainViewVisible())} data-previous-path={previousPath} data-editing={String(Boolean(initialEditing))} data-line={initialLine} data-mode={initialMode} data-request-key={initialRequestKey} data-split={String(split)} data-session-id={sessionId} data-host-annotation={String(Boolean(annotation))} data-testid="session-file-workspace">
 				{path}
 				{initialLine != null ? <button onClick={() => onInitialLineConsumed?.(path, initialRequestKey ?? 0)} type="button">consume initial line</button> : null}
-				<button onClick={() => annotation.begin({ path, scope: scope ?? "combined", side: "file", surface: "focused" })} type="button">header feedback</button>
-				{annotation.targets.map((target) => <input aria-label="feedback draft" key={target.path} onChange={(event) => annotation.setDraft(target, event.target.value)} value={annotation.draftFor(target)} />)}
+				<button onClick={() => annotation?.begin({ path, scope: scope ?? "combined", side: "file", surface: "focused" })} type="button">header feedback</button>
+				{annotation?.targets.map((target) => <input aria-label="feedback draft" key={target.path} onChange={(event) => annotation.setDraft(target, event.target.value)} value={annotation.draftFor(target)} />)}
 			</div>
 		);
 	},
@@ -3318,6 +3322,25 @@ describe("SessionView", () => {
 		view.rerender(<SessionView sessionId="sess-1" />);
 
 		expect(await screen.findByTestId("session-file-workspace")).toHaveAttribute("data-request-key", requestKey);
+	});
+
+	it("keeps another session's file beside the own file of the same path", async () => {
+		workerSession("sess-1").mode = "chat";
+		act(() => useUiStore.getState().setInspectorOpen("sess-1", true));
+		render(<SessionView sessionId="sess-1" />);
+
+		fireEvent.click(screen.getByRole("button", { name: "open files" }));
+		fireEvent.click(screen.getByRole("button", { name: "select src/App.tsx" }));
+		fireEvent.click(screen.getByRole("button", { name: "open worker src/App.tsx" }));
+
+		const panes = await screen.findAllByTestId("session-file-workspace");
+		expect(panes).toHaveLength(2);
+		expect(panes[0]).toHaveAttribute("data-session-id", "sess-1");
+		expect(panes[0]).toHaveAttribute("data-host-annotation", "true");
+		expect(panes[1]).toHaveAttribute("data-session-id", "worker-1");
+		expect(panes[1]).toHaveAttribute("data-host-annotation", "false");
+		expect(panes[1]).toHaveTextContent("src/App.tsx");
+		expect(panes[1]?.closest("[inert]")).toBeNull();
 	});
 
 	it("does not replay a consumed chat line request after session navigation", async () => {

@@ -194,7 +194,7 @@ import {
 	inspectorMaxWidthCss,
 } from "../lib/inspector-width";
 
-type CenterFileOpenRequest = { path?: string; source?: FileOpenOptions["source"]; annotationRange?: FileOpenOptions["annotationRange"]; previousPath?: string; commitSha?: string; editing: boolean; key: number; line?: number; mode: FileViewMode; scope?: FileOpenOptions["scope"] };
+type CenterFileOpenRequest = { path?: string; source?: FileOpenOptions["source"]; annotationRange?: FileOpenOptions["annotationRange"]; previousPath?: string; commitSha?: string; editing: boolean; key: number; line?: number; mode: FileViewMode; scope?: FileOpenOptions["scope"]; sessionId?: string };
 const EMPTY_AUXILIARY_TAB_ORDER: string[] = [];
 // Centre-file open requests take keys from this process-wide counter, not a
 // per-mount one: the display mode remembered for a request (ui-store) outlives a
@@ -1476,7 +1476,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		(path: string, options?: FileOpenOptions) => {
 			const filePath = path;
 			// Live paths retain their existing identities; snapshots coexist with them.
-			path = sessionFileTabKey(path, options?.source);
+			const foreignSessionId = options?.sessionId && options.sessionId !== sessionId ? options.sessionId : undefined;
+			path = sessionFileTabKey(path, options?.source, foreignSessionId);
 			deactivatePRTab(uiSessionId);
 			setReviewerChatId(null);
 			setActiveShellTerminal(null);
@@ -1491,6 +1492,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 						...sessionRequests,
 						[path]: {
 							path: filePath,
+							sessionId: foreignSessionId,
 							source: options?.source,
  annotationRange: options?.annotationRange ? {...options.annotationRange,requestKey:key}:undefined,
 							previousPath: options?.previousPath,
@@ -1509,7 +1511,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				[uiSessionId]: openSessionFile(current[uiSessionId] ?? EMPTY_SESSION_FILE_TABS, path),
 			}));
 		},
-		[setActiveShellTerminal, uiSessionId, dirtyFiles],
+		[setActiveShellTerminal, sessionId, uiSessionId, dirtyFiles],
 	);
 
 	const markCenterFileEditingConsumed = useCallback((path: string, requestKey: number) => {
@@ -1783,7 +1785,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					file: {
 						path: centerFileRequestsBySession[uiSessionId]?.[path]?.path ?? path,
 						remote: Boolean(hostId || session?.cloud),
-						sessionId,
+						sessionId: centerFileRequestsBySession[uiSessionId]?.[path]?.sessionId ?? sessionId,
 						source: centerFileRequestsBySession[uiSessionId]?.[path]?.source,
 					},
 				} satisfies TabMenuSpec,
@@ -2218,7 +2220,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				return { ...base, kind: "session", session, canArchive };
 			}
 			if (filePath) {
-				return { ...base, kind: "file", file: { path: request?.path ?? filePath, remote: Boolean(hostId || session?.cloud), sessionId, source: request?.source } };
+				return { ...base, kind: "file", file: { path: request?.path ?? filePath, remote: Boolean(hostId || session?.cloud), sessionId: request?.sessionId ?? sessionId, source: request?.source } };
 			}
 			return { ...base, kind: "plain" };
 		};
@@ -3391,7 +3393,9 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 														hostId={hostId}
 														source={request?.source} annotationRange={request?.annotationRange}
 														previousPath={request?.previousPath}
-														annotation={fileAnnotation}
+														// The view's comments go to its own session; another
+														// session's file sends them there.
+														annotation={request?.sessionId ? undefined : fileAnnotation}
 														commitSha={request?.commitSha}
 														initialEditing={Boolean(request?.editing && !consumedCenterEditingRequestsRef.current.has(token))}
 														initialLine={request?.line != null && !consumedCenterLineRequestsRef.current.has(token) ? request.line : undefined}
@@ -3401,7 +3405,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 														onInitialEditingConsumed={markCenterFileEditingConsumed}
 														onInitialLineConsumed={markCenterFileLineConsumed}
 														path={request?.path ?? fileKey}
-														sessionId={sessionId}
+														sessionId={request?.sessionId ?? sessionId}
 														split={filesSplit}
 														scope={request?.scope}
 													/>
