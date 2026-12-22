@@ -138,7 +138,10 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 			<div className={cn("pointer-events-none relative flex flex-col", compact ? "gap-2" : "gap-2.5")}>
 				{top || action ? (
 					<div className="flex items-center gap-2">
-						{top}
+						{/* A cut pill takes the pointer, so its click has to open the card from here. */}
+						<div className="flex min-w-0 flex-1 items-center gap-2" onClick={open}>
+							{top}
+						</div>
 						{action ? <span className="pointer-events-auto relative z-10">{action}</span> : null}
 					</div>
 				) : null}
