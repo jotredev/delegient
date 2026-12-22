@@ -245,6 +245,7 @@ func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (Plan
 	}
 	view.FinalPR = finalPR
 	view.Issue.Sync = s.issueSync(ctx, plan)
+	view.OrchestratorWaiting = s.orchestratorWaiting(ctx, plan)
 
 	cfg, hasCfg := s.projectConfig(ctx, plan.ProjectID)
 	var nodesEstimate int64
@@ -394,6 +395,7 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 	}
 	if snap.Session != nil {
 		nv.DisplayStatus = string(snap.Session.DisplayStatus)
+		nv.PendingReport = snap.Session.PendingReport
 		nv.Agent = string(snap.Session.Harness)
 		nv.Model = snap.Session.Metadata.Model
 		nv.Effort = snap.Session.Metadata.Effort
@@ -524,4 +526,14 @@ func briefView(b *domain.WorkflowNodeBrief) *BriefView {
 		v.PlannedFiles = append(v.PlannedFiles, sec.MayTouch...)
 	}
 	return v
+}
+
+// orchestratorWaiting reports whether the orchestrator session has an open
+// question or permission request. False when it cannot be loaded.
+func (s *Service) orchestratorWaiting(ctx context.Context, plan domain.WorkflowPlan) bool {
+	if plan.OrchestratorSessionID == "" {
+		return false
+	}
+	orch, found, err := s.d.Facts.Session(ctx, plan.OrchestratorSessionID)
+	return err == nil && found && orch.Activity.State == domain.ActivityWaitingInput
 }

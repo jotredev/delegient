@@ -270,6 +270,7 @@ function plan(
 		},
 		nodes,
 		orchestratorSessionId: sessionId,
+		orchestratorWaiting: false,
 		projectId: "demo-project",
 		serverNow: new Date(now).toISOString(),
 		startedAt: status === "planning" ? null : new Date(now - DEMO_PLAN_STARTED_MINUTES_AGO * 60_000).toISOString(),

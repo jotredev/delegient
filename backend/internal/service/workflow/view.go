@@ -1,6 +1,10 @@
 package workflow
 
-import "time"
+import (
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
 
 // The view types mirror the frozen public contract of the workflow plan API.
 // They carry enums and numbers only, never user-facing prose.
@@ -20,7 +24,10 @@ type PlanView struct {
 	ServerNow             time.Time    `json:"serverNow"`
 	UpdatedAt             time.Time    `json:"updatedAt"`
 	Nodes                 []NodeView   `json:"nodes"`
-	Totals                TotalsView   `json:"totals"`
+	// OrchestratorWaiting is true while the orchestrator session has an open
+	// question or permission request for the person.
+	OrchestratorWaiting bool       `json:"orchestratorWaiting"`
+	Totals              TotalsView `json:"totals"`
 }
 
 // IssueView names the parent issue.
@@ -241,18 +248,21 @@ type NodeView struct {
 	// DisplayStatus is the worker session's derived status, the one value every
 	// surface shows. Empty when the node has no session. State above only
 	// drives time segments.
-	DisplayStatus   string           `json:"displayStatus"`
-	WorkerSessionID *string          `json:"workerSessionId"`
-	Agent           string           `json:"agent"`
-	Model           string           `json:"model"`
-	Effort          string           `json:"effort"`
-	DependsOn       []string         `json:"dependsOn"`
-	Dependencies    []DependencyView `json:"dependencies"`
-	PR              *NodePRView      `json:"pr"`
-	Reviewer        *ReviewerView    `json:"reviewer"`
-	EstimateSeconds *int64           `json:"estimateSeconds"`
-	Timing          TimingView       `json:"timing"`
-	Usage           UsageView        `json:"usage"`
+	DisplayStatus   string  `json:"displayStatus"`
+	WorkerSessionID *string `json:"workerSessionId"`
+	// PendingReport is the worker's latest report while it still waits on an
+	// answer from the orchestrator. Absent otherwise.
+	PendingReport   *domain.PendingReport `json:"pendingReport,omitempty"`
+	Agent           string                `json:"agent"`
+	Model           string                `json:"model"`
+	Effort          string                `json:"effort"`
+	DependsOn       []string              `json:"dependsOn"`
+	Dependencies    []DependencyView      `json:"dependencies"`
+	PR              *NodePRView           `json:"pr"`
+	Reviewer        *ReviewerView         `json:"reviewer"`
+	EstimateSeconds *int64                `json:"estimateSeconds"`
+	Timing          TimingView            `json:"timing"`
+	Usage           UsageView             `json:"usage"`
 	// Brief is the sub-issue body, criteria and planned files the orchestrator
 	// reported. Absent until it reports them.
 	Brief *BriefView `json:"brief,omitempty"`

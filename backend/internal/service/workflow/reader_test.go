@@ -442,3 +442,58 @@ func TestReviewerViewUsesSessionReviewerStatus(t *testing.T) {
 		t.Fatalf("reviewer = %+v, want status scheduled", rv)
 	}
 }
+
+func TestNodeViewCarriesPendingReport(t *testing.T) {
+	st := &planStore{fakeStore: newFakeStore(
+		domain.WorkflowNode{ID: "a", WorkerSessionID: "w1", Kind: domain.WorkflowNodeWorker},
+		domain.WorkflowNode{ID: "b", WorkerSessionID: "w2", Kind: domain.WorkflowNodeWorker},
+	)}
+	withReport := sessionSnap(domain.StatusWorking, domain.ActivityIdle, func(s *Snapshot) {
+		s.Session.PendingReport = &domain.PendingReport{State: domain.ReportNeedsInput, Note: "which schema?"}
+	})
+	without := sessionSnap(domain.StatusWorking, domain.ActivityIdle, nil)
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": withReport, "b": without}}
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Nodes[0].PendingReport; got == nil || got.Note != "which schema?" || got.State != domain.ReportNeedsInput {
+		t.Fatalf("pendingReport = %+v", got)
+	}
+	if view.Nodes[1].PendingReport != nil {
+		t.Fatalf("pendingReport = %+v, want nil", view.Nodes[1].PendingReport)
+	}
+}
+
+func TestPlanOrchestratorWaitingFollowsOrchestratorActivity(t *testing.T) {
+	cases := []struct {
+		name     string
+		sessions map[domain.SessionID]domain.Session
+		want     bool
+	}{
+		{"waiting input", map[domain.SessionID]domain.Session{"orch": orchWithActivity(domain.ActivityWaitingInput)}, true},
+		{"idle", map[domain.SessionID]domain.Session{"orch": orchWithActivity(domain.ActivityIdle)}, false},
+		{"active", map[domain.SessionID]domain.Session{"orch": orchWithActivity(domain.ActivityActive)}, false},
+		{"missing", nil, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", Kind: domain.WorkflowNodeWorker})}
+			ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": {}}, sessions: c.sessions}
+			view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if view.OrchestratorWaiting != c.want {
+				t.Fatalf("orchestratorWaiting = %v, want %v", view.OrchestratorWaiting, c.want)
+			}
+		})
+	}
+}
+
+func orchWithActivity(act domain.ActivityState) domain.Session {
+	var s domain.Session
+	s.ID = "orch"
+	s.Activity.State = act
+	return s
+}
