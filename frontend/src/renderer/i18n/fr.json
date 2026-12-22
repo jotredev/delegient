@@ -2566,6 +2566,7 @@
 	"workflow.reviewer.pip.approved": "Tour {{round}} : approuvé",
 	"workflow.reviewer.pip.changes": "Tour {{round}} : changements demandés",
 	"workflow.reviewer.pip.pending": "Tour {{round}} : en attente",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "Relecture de #{{number}}",
 	"workflow.worker.noPr": "Pas encore de PR",
 	"workflow.worker.pendingReport": "A besoin de l'orchestrateur : {{note}}",

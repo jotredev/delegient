@@ -61,6 +61,29 @@ describe("workflow presentation", () => {
 	});
 });
 
+describe("pill glyphs follow the status glyph rules", () => {
+	it("timing fallbacks use dot, question, pr, alert, merge, spinner only", () => {
+		const glyph = (state: (typeof workerStates)[number]) => workerStateView(state).glyph;
+		expect(["waiting_deps", "queued", "terminated", "waiting_ci", "in_review"].map((s) => glyph(s as never))).toEqual(Array(5).fill("dot"));
+		expect(glyph("waiting_human")).toBe("question");
+		expect(glyph("ready_to_integrate")).toBe("pr");
+		expect(glyph("failed")).toBe("alert");
+		expect(glyph("integrated")).toBe("merge");
+		expect(glyph("working")).toBe("spinner");
+		expect(reviewerStateView("waiting_pr").glyph).toBe("dot");
+		expect(planStatusView("abandoned").glyph).toBe("dot");
+		expect(planStatusView("ready").glyph).toBe("pr");
+	});
+
+	it("the board's question and pr glyphs reach the pill; an approved reviewer shows a check", () => {
+		expect(workerPillView({ state: "working", displayStatus: "Mergeable" }).glyph).toBe("pr");
+		expect(workerPillView({ state: "working", displayStatus: "Your review" }).glyph).toBe("alert");
+		expect(reviewerPillView({ status: "approved" }).glyph).toBe("check");
+		expect(reviewerPillView({ status: "changes_requested" }).glyph).toBe("alert");
+		expect(reviewerPillView({ status: "scheduled" }).glyph).toBe("dot");
+	});
+});
+
 describe("map pills", () => {
 	it("a worker with a session reads its derived status; one without falls back to its timing state", () => {
 		expect(workerPillView({ state: "working", displayStatus: "Checking" }).labelKey).toBe("displayStatus.checking");
@@ -70,7 +93,7 @@ describe("map pills", () => {
 	});
 
 	it("the issue pill is the needs-you view while the orchestrator waits, else the plan status", () => {
-		expect(issuePillView({ status: "running", orchestratorWaiting: true })).toMatchObject({ tone: "needs-you", labelKey: "workflow.plan.waitingForYou", glyph: "alert" });
+		expect(issuePillView({ status: "running", orchestratorWaiting: true })).toMatchObject({ tone: "needs-you", labelKey: "workflow.plan.waitingForYou", glyph: "question" });
 		expect(issuePillView({ status: "running", orchestratorWaiting: false })).toEqual(planStatusView("running"));
 		expect(Object.keys(en)).toContain("workflow.plan.waitingForYou");
 	});

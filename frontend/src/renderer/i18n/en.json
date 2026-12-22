@@ -2953,6 +2953,7 @@
 	"workflow.reviewer.pip.approved": "Round {{round}}: approved",
 	"workflow.reviewer.pip.changes": "Round {{round}}: asked for changes",
 	"workflow.reviewer.pip.pending": "Round {{round}}: pending",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "Review of #{{number}}",
 	"workflow.worker.noPr": "No PR yet",
 	"workflow.worker.pendingReport": "Needs the orchestrator: {{note}}",

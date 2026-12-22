@@ -2527,6 +2527,7 @@
 	"workflow.reviewer.pip.approved": "Runde {{round}}: genehmigt",
 	"workflow.reviewer.pip.changes": "Runde {{round}}: Änderungen angefordert",
 	"workflow.reviewer.pip.pending": "Runde {{round}}: offen",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "Review von #{{number}}",
 	"workflow.worker.noPr": "Noch kein PR",
 	"workflow.worker.pendingReport": "Braucht den Orchestrator: {{note}}",

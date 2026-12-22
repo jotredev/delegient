@@ -26,7 +26,7 @@ export function SyncPanel({ plan, layout = "beside", onClose }: { plan: Workflow
 		view = { tone: "working", glyph: "spinner" };
 	} else {
 		label = t("workflow.sync.idle");
-		view = { tone: "idle", glyph: "sync" };
+		view = { tone: "idle", glyph: "dot" };
 	}
 	const sync = plan.issue.sync;
 	return (

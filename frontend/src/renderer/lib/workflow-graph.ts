@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema";
-import { isReturned } from "./workflow-presentation";
+import { isReturned, issuePillView, reviewerPillView, workerPillView, type StateView } from "./workflow-presentation";
 
 export type WorkflowPlan = components["schemas"]["WorkflowPlan"];
 export type MapOrientation = "horizontal" | "vertical";
@@ -168,4 +168,26 @@ export function relatedNodeIds(graph: WorkflowGraph, id: string): Set<string> {
 		}
 	}
 	return related;
+}
+
+/**
+ * The cards at work: workers, reviewers, the issue, and sync whose pill is spinning or waits on the
+ * person. While any exist, the map lights them and dims the rest. Null when nothing is active, so
+ * a finished or idle plan is never dimmed. The final PR never counts: its states are not work.
+ */
+export function activeNodeIds(graph: WorkflowGraph): Set<string> | null {
+	const active = new Set<string>();
+	for (const node of graph.nodes) {
+		const data = node.data;
+		let view: StateView | null = null;
+		if (data.kind === "worker") view = workerPillView(data.node);
+		else if (data.kind === "reviewer") view = reviewerPillView(data.reviewer);
+		else if (data.kind === "issue") view = issuePillView(data.plan);
+		else if (data.kind === "sync") {
+			if (data.node) view = workerPillView(data.node);
+			else if (data.plan.status === "syncing") view = { tone: "working", labelKey: "workflow.sync.syncing", glyph: "spinner", spinning: true, needsYou: false };
+		}
+		if (view && (view.spinning || view.needsYou)) active.add(node.id);
+	}
+	return active.size > 0 ? active : null;
 }

@@ -1,4 +1,4 @@
-import { Check, CircleAlert, GitMerge, GitPullRequest, Hourglass, RefreshCw, Clock } from "@/components/app-icons";
+import { Check, CircleAlert, GitMerge, GitPullRequest } from "@/components/app-icons";
 import { cn } from "../../lib/utils";
 import { toneClass, type StateGlyph, type StateView } from "../../lib/workflow-presentation";
 
@@ -12,18 +12,18 @@ function Glyph({ glyph }: { glyph: StateGlyph }) {
 			return <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-current" />;
 		case "merge":
 			return <GitMerge aria-hidden="true" className={iconClass} />;
-		case "queue":
-			return <Clock aria-hidden="true" className={iconClass} />;
 		case "check":
 			return <Check aria-hidden="true" className={iconClass} />;
 		case "alert":
 			return <CircleAlert aria-hidden="true" className={iconClass} />;
-		case "wait":
-			return <Hourglass aria-hidden="true" className={iconClass} />;
+		case "question":
+			return (
+				<span aria-hidden="true" className="w-3 shrink-0 text-center text-[13px] font-bold leading-none">
+					?
+				</span>
+			);
 		case "pr":
 			return <GitPullRequest aria-hidden="true" className={iconClass} />;
-		case "sync":
-			return <RefreshCw aria-hidden="true" className={iconClass} />;
 	}
 }
 

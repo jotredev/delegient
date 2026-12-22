@@ -2566,6 +2566,7 @@
 	"workflow.reviewer.pip.approved": "Rodada {{round}}: aprovado",
 	"workflow.reviewer.pip.changes": "Rodada {{round}}: pediu mudanças",
 	"workflow.reviewer.pip.pending": "Rodada {{round}}: pendente",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "Revisão de #{{number}}",
 	"workflow.worker.noPr": "Ainda sem PR",
 	"workflow.worker.pendingReport": "Precisa do orquestrador: {{note}}",

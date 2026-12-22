@@ -15,7 +15,7 @@ const RETURN = "var(--sb-coral)";
 /** One connection: a plain path, dotted handles at both ends (drawn by the cards), no arrowheads. */
 export function WorkflowEdge({ id, source, target, sourceX, sourceY, targetX, targetY, data }: EdgeProps<FlowEdge>) {
 	const { t } = useTranslation();
-	const { orientation, railX, hoveredId } = useWorkflowMap();
+	const { orientation, railX, hoveredId, focus } = useWorkflowMap();
 	const pathRef = useRef<SVGPathElement>(null);
 	if (!data) return null;
 	const a = { x: sourceX, y: sourceY };
@@ -35,13 +35,15 @@ export function WorkflowEdge({ id, source, target, sourceX, sourceY, targetX, ta
 	const width = data.kind === "return" ? 1.75 : merged ? 2 : 1.5;
 	// Merge lines are dashed until the worker is integrated; the return line is always dashed.
 	const dashed = data.kind === "return" || (data.kind === "merge" && !data.integrated);
-	const dimmed = hoveredId !== null && source !== hoveredId && target !== hoveredId;
+	const hoverDimmed = hoveredId !== null && source !== hoveredId && target !== hoveredId;
+	const focusDimmed = hoveredId === null && focus !== null && !focus.has(source) && !focus.has(target);
+	const dimmed = hoverDimmed ? ("true" as const) : focusDimmed ? ("focus" as const) : undefined;
 	return (
 		<>
 			<path
 				className="wf-edge"
 				d={d}
-				data-dimmed={dimmed ? "true" : undefined}
+				data-dimmed={dimmed}
 				data-edge-id={id}
 				data-edge-kind={data.kind}
 				fill="none"
@@ -54,7 +56,7 @@ export function WorkflowEdge({ id, source, target, sourceX, sourceY, targetX, ta
 				<EdgeLabelRenderer>
 					<div
 						className="wf-return-label wf-edge pointer-events-none absolute left-0 top-0 inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-[3px] text-xs font-medium"
-						data-dimmed={dimmed ? "true" : undefined}
+						data-dimmed={dimmed}
 						data-workflow-return-label=""
 						style={{ transform: `translate(-50%, -50%) translate(${loop.label.x}px, ${loop.label.y}px)` }}
 					>

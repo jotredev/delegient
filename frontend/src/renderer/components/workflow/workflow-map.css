@@ -39,9 +39,10 @@
 	--wf-tone: var(--sb-blue);
 	--wf-tone-bg: var(--sb-blue-bg);
 }
+/* Amber, like the app's status table: a question for the person or a review that is theirs. */
 .wf-tone-in-review {
-	--wf-tone: var(--sb-violet);
-	--wf-tone-bg: var(--sb-violet-bg);
+	--wf-tone: var(--sb-amber);
+	--wf-tone-bg: var(--sb-amber-bg);
 }
 .wf-tone-needs-you {
 	--wf-tone: var(--sb-amber);
@@ -68,6 +69,10 @@
 	color: var(--wf-tone);
 	background: var(--wf-tone-bg);
 }
+/* Idle pills carry no tint: only meaningful states are coloured. */
+.wf-pill.wf-tone-idle {
+	background: transparent;
+}
 
 /* Cards: the board's clean card. No hover colour, no entrance animation; hover only dims unrelated nodes. */
 .wf-card {
@@ -85,6 +90,14 @@
 }
 .wf-dim[data-dimmed="true"]:not([data-selected="true"]) {
 	opacity: 0.4;
+}
+/* Idle focus: while work is running, the cards not at work recede. Hover (above) wins on top. */
+.wf-dim[data-dimmed="focus"]:not([data-selected="true"]) {
+	opacity: 0.55;
+}
+/* A card that waits on the person carries a 1 px amber mark; the selection ring wins. */
+.wf-card[data-needs-you="true"]:not([data-selected="true"]) {
+	box-shadow: 0 0 0 1px color-mix(in srgb, var(--sb-amber) 60%, transparent);
 }
 
 /* Dotted handles at both ends of every line. */
@@ -115,6 +128,9 @@
 .wf-edge[data-dimmed="true"] {
 	opacity: 0.15;
 }
+.wf-edge[data-dimmed="focus"] {
+	opacity: 0.35;
+}
 
 /* The return line's label: the mockup's coral pill on the lane. Never takes the pointer. */
 .wf-return-label {
@@ -143,6 +159,9 @@
 }
 .wf-pulse[data-dimmed="true"] {
 	opacity: 0.15;
+}
+.wf-pulse[data-dimmed="focus"] {
+	opacity: 0.35;
 }
 
 /* Indeterminate progress bar of working cards: the board's, on transform only. */

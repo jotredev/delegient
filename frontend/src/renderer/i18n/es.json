@@ -2566,6 +2566,7 @@
 	"workflow.reviewer.pip.approved": "Ronda {{round}}: aprobado",
 	"workflow.reviewer.pip.changes": "Ronda {{round}}: pidió cambios",
 	"workflow.reviewer.pip.pending": "Ronda {{round}}: pendiente",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "Revisión de #{{number}}",
 	"workflow.worker.noPr": "Sin PR todavía",
 	"workflow.worker.pendingReport": "Necesita al orquestador: {{note}}",

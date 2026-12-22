@@ -2527,6 +2527,7 @@
 	"workflow.reviewer.pip.approved": "라운드 {{round}}: 승인",
 	"workflow.reviewer.pip.changes": "라운드 {{round}}: 변경 요청",
 	"workflow.reviewer.pip.pending": "라운드 {{round}}: 대기",
+	"workflow.reviewer.moreRounds": "+{{count}}",
 	"workflow.reviewer.title": "#{{number}} 리뷰",
 	"workflow.worker.noPr": "아직 PR 없음",
 	"workflow.worker.pendingReport": "오케스트레이터가 필요함: {{note}}",

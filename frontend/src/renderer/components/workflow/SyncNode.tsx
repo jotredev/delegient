@@ -13,17 +13,17 @@ export function SyncNode({ id, data }: NodeProps<FlowNode>) {
 	const { plan, node } = data;
 	// A real sync node shows its own worker state; the ghost says idle, or syncing while the plan syncs.
 	let label: string;
-	let view: Pick<StateView, "tone" | "glyph">;
+	let view: Pick<StateView, "tone" | "glyph" | "needsYou">;
 	if (node) {
 		const real = workerPillView(node);
 		label = t(real.labelKey);
 		view = real;
 	} else if (plan.status === "syncing") {
 		label = t("workflow.sync.syncing");
-		view = { tone: "working", glyph: "spinner" };
+		view = { tone: "working", glyph: "spinner", needsYou: false };
 	} else {
 		label = t("workflow.sync.idle");
-		view = { tone: "idle", glyph: "sync" };
+		view = { tone: "idle", glyph: "dot", needsYou: false };
 	}
 	const title = t("workflow.sync.title");
 	return (
@@ -48,6 +48,7 @@ export function SyncNode({ id, data }: NodeProps<FlowNode>) {
 			id={id}
 			kind="sync"
 			label={`${title}, ${label}`}
+			needsYou={view.needsYou}
 			top={<WorkflowStatusPill glyph={view.glyph} label={label} view={view} />}
 		/>
 	);
