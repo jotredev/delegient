@@ -18,7 +18,8 @@
  * re-plans.
  */
 
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createContext, memo, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import { ChevronDown, ListChecks } from "@/components/app-icons";
 import { cn } from "../../lib/utils";
@@ -32,14 +33,21 @@ const STEP_LABEL: Record<PlanStepStatus, string> = {
 	completed: "done",
 };
 
+/** The conversation holds an open question or approval for the person. */
+export const WaitingOnYouContext = createContext(false);
+
 export const TurnPlan = memo(function TurnPlan({
 	plan,
 	live,
+	waitingOnYou,
 }: {
 	plan: ConversationPlan;
 	/** The turn is still running, so the plan can still change. */
 	live?: boolean;
+	/** The agent waits on the person's answer, so its in-progress step says so instead of its own text. */
+	waitingOnYou?: boolean;
 }) {
+	const { t } = useTranslation();
 	const reducedMotion = useReducedMotion();
 	const done = plan.steps.filter((step) => step.status === "completed").length;
 	const allDone = plan.steps.length > 0 && done === plan.steps.length;
@@ -96,7 +104,8 @@ export const TurnPlan = memo(function TurnPlan({
 	if (plan.steps.length === 0) return null;
 	const total = plan.steps.length;
 	// Folded, the header still says where the agent is.
-	const currentStep = !expanded && !allDone ? plan.steps[activeStep]?.text : undefined;
+	const stepText = (index: number) => (waitingOnYou && plan.steps[index]?.status === "in_progress" ? t("chat.plan.waitingForYou") : plan.steps[index]?.text);
+	const currentStep = !expanded && !allDone ? stepText(activeStep) : undefined;
 
 	return (
 		<section
@@ -177,7 +186,7 @@ export const TurnPlan = memo(function TurnPlan({
 												step.status === "pending" && "text-muted-foreground",
 											)}
 										>
-											{step.text}
+											{stepText(index)}
 										</span>
 									</li>
 								))}

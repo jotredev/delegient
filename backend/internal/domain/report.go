@@ -78,6 +78,39 @@ func (s ReportState) Valid() bool {
 	}
 }
 
+// PendingReportNoteRunes bounds the note shown for a pending report.
+const PendingReportNoteRunes = 140
+
+// PendingReport is a worker's latest report that still waits on an answer from
+// the orchestrator or the person. It is derived on read, never stored.
+type PendingReport struct {
+	State     ReportState `json:"state" enum:"needs_input,stuck"`
+	Note      string      `json:"note"`
+	CreatedAt time.Time   `json:"createdAt"`
+}
+
+// IsReportPending reports whether r, the session's latest report, still waits
+// on an answer: it asks for input or says the worker is stuck, the session is
+// still alive, and nothing was sent to the worker after it (a newer report
+// replaces older ones, so callers pass only the latest).
+func IsReportPending(r ReportRecord, latestInteractionAt *time.Time, terminated bool) bool {
+	if terminated || (r.State != ReportNeedsInput && r.State != ReportStuck) {
+		return false
+	}
+	return latestInteractionAt == nil || latestInteractionAt.IsZero() || !latestInteractionAt.After(r.CreatedAt)
+}
+
+// NewPendingReport is the display shape of a pending report: its state and the
+// first line of its note, trimmed and bounded.
+func NewPendingReport(r ReportRecord) PendingReport {
+	note, _, _ := strings.Cut(strings.TrimSpace(r.Note), "\n")
+	note = strings.TrimSpace(note)
+	if runes := []rune(note); len(runes) > PendingReportNoteRunes {
+		note = string(runes[:PendingReportNoteRunes])
+	}
+	return PendingReport{State: r.State, Note: note, CreatedAt: r.CreatedAt}
+}
+
 // ReportOutputKind identifies a durable output reference attached to a report.
 type ReportOutputKind string
 

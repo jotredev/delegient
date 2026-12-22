@@ -66,6 +66,8 @@ type Spec = {
 	dependsOn?: number[];
 	reviewer?: { state: Reviewer["state"]; agent: string; rounds?: Round["verdict"][] } | null;
 	pr?: number;
+	/** A report the orchestrator has not answered yet (the pill keeps the derived status: an active worker still reads «Working»). */
+	pendingReport?: { state: "needs_input" | "stuck"; note: string };
 };
 
 /** The status the daemon derives for a worker with a session; nodes without one carry none. */
@@ -223,6 +225,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 			id: nodeId(spec.number),
 			kind: spec.kind ?? "worker",
 			model: "",
+			...(spec.pendingReport ? { pendingReport: { ...spec.pendingReport, createdAt: new Date(now - 4 * 60_000).toISOString() } } : {}),
 			position,
 			pr: hasPr
 				? {
@@ -270,6 +273,7 @@ function plan(
 		},
 		nodes,
 		orchestratorSessionId: sessionId,
+		orchestratorWaiting: false,
 		projectId: "demo-project",
 		serverNow: new Date(now).toISOString(),
 		startedAt: status === "planning" ? null : new Date(now - DEMO_PLAN_STARTED_MINUTES_AGO * 60_000).toISOString(),

@@ -65,6 +65,16 @@ describe("issueTally and subIssueNodes", () => {
 		expect(issueTally(plan)).toEqual({ integrated: 1, total: 4, waiting: 1, working: 2 });
 	});
 
+	it("counts from the derived status: a grey «Needs orchestrator» worker is working, not waiting", () => {
+		const tallied = { ...plan, nodes: plan.nodes.map((n) => (n.subIssue.number === 44 ? { ...n, displayStatus: "Needs orchestrator" } : n)) };
+		expect(issueTally(tallied)).toEqual({ integrated: 1, total: 4, waiting: 0, working: 3 });
+	});
+
+	it("a timing state that the display status contradicts follows the display status", () => {
+		const tallied = { ...plan, nodes: plan.nodes.map((n) => (n.subIssue.number === 42 ? { ...n, state: "working" as const, displayStatus: "Merged" } : n)) };
+		expect(issueTally(tallied).integrated).toBe(2);
+	});
+
 	it("leaves a sync node out of the sub-issues", () => {
 		const withSync = { ...plan, nodes: [...plan.nodes, { ...node(41), id: "node-sync", kind: "sync" as const }] };
 		expect(subIssueNodes(withSync)).toHaveLength(4);

@@ -9,6 +9,7 @@ import (
 
 func deriveKanbanPresentation(
 	rec domain.SessionRecord,
+	pendingReport bool,
 	prs []domain.PRFacts,
 	runs []domain.CurrentHeadReviewRun,
 	interrupted bool,
@@ -16,7 +17,7 @@ func deriveKanbanPresentation(
 	signalCapable bool,
 ) contract.KanbanPresentation {
 	return contract.DeriveKanbanPresentation(
-		toContractKanbanSessionFacts(rec, interrupted, signalCapable),
+		toContractKanbanSessionFacts(rec, interrupted, signalCapable, pendingReport),
 		toContractKanbanPRFacts(prs, runs),
 		now,
 		noSignalGrace,
@@ -27,10 +28,11 @@ func deriveKanbanPresentation(
 // lifecycle.Manager.ReconcileSessionOutputType maintains, as the source of
 // truth for artifact-output placement rather than re-scanning the artifact
 // directory on every Kanban derivation.
-func toContractKanbanSessionFacts(rec domain.SessionRecord, interrupted, signalCapable bool) contract.KanbanSessionFacts {
+func toContractKanbanSessionFacts(rec domain.SessionRecord, interrupted, signalCapable, pendingReport bool) contract.KanbanSessionFacts {
 	return contract.KanbanSessionFacts{
 		SessionFacts:      toContractSessionFacts(rec, signalCapable),
 		Interrupted:       interrupted,
+		PendingReport:     pendingReport,
 		HasArtifactOutput: rec.OutputType.HasArtifact(),
 		AutoReview:        rec.AutoReviewEnabled,
 		AutoInjectReview:  rec.AutoInjectReview,

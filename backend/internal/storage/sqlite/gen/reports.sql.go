@@ -507,6 +507,66 @@ func (q *Queries) IncrementUnacknowledgedReportBatch(ctx context.Context, arg In
 	return items, nil
 }
 
+const latestReportsBySessions = `-- name: LatestReportsBySessions :many
+WITH wanted_session AS (
+    SELECT CAST(j.value AS TEXT) AS session_id
+    FROM json_each(?) AS j
+)
+SELECT reports.id, reports.session_id, reports.project_id, reports.state, reports.note, reports.message, reports.created_at, reports.delivery_state, reports.available_at, reports.settlement_deadline, reports.repeat_count, reports.claim_token, reports.claimed_at, reports.delivery_attempts, reports.acknowledged_at, reports.last_error, reports.delivery_batch_id, reports.unacknowledged_attempts FROM reports
+WHERE reports.id IN (
+    SELECT (
+        SELECT r.id FROM reports AS r
+        WHERE r.session_id = wanted_session.session_id
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT 1
+    ) FROM wanted_session
+)
+`
+
+// Newest report of each session in the batch (JSON array of session ids), the
+// one that decides whether a worker's report still waits on an answer.
+func (q *Queries) LatestReportsBySessions(ctx context.Context, jsonEach interface{}) ([]Report, error) {
+	rows, err := q.db.QueryContext(ctx, latestReportsBySessions, jsonEach)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Report{}
+	for rows.Next() {
+		var i Report
+		if err := rows.Scan(
+			&i.ID,
+			&i.SessionID,
+			&i.ProjectID,
+			&i.State,
+			&i.Note,
+			&i.Message,
+			&i.CreatedAt,
+			&i.DeliveryState,
+			&i.AvailableAt,
+			&i.SettlementDeadline,
+			&i.RepeatCount,
+			&i.ClaimToken,
+			&i.ClaimedAt,
+			&i.DeliveryAttempts,
+			&i.AcknowledgedAt,
+			&i.LastError,
+			&i.DeliveryBatchID,
+			&i.UnacknowledgedAttempts,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listPendingReportSchedule = `-- name: ListPendingReportSchedule :many
 SELECT id, session_id, project_id, state, note, message, created_at, delivery_state, available_at, settlement_deadline, repeat_count, claim_token, claimed_at, delivery_attempts, acknowledged_at, last_error, delivery_batch_id, unacknowledged_attempts FROM reports
 WHERE delivery_state = 'pending'

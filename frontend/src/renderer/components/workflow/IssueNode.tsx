@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
 import { resolveAgentLine } from "../../lib/workflow-agent";
-import { planStatusView } from "../../lib/workflow-presentation";
+import { issuePillView } from "../../lib/workflow-presentation";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { WorkflowIssueMenu } from "./WorkflowIssueMenu";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
@@ -15,7 +15,7 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 	const { orientation, now, agentDefaults, orchestratorAgent, goToChat, select, tabStopId } = useWorkflowMap();
 	if (data.kind !== "issue") return null;
 	const { plan } = data;
-	const view = planStatusView(plan.status);
+	const view = issuePillView(plan);
 	return (
 		<WorkflowNodeShell
 			action={

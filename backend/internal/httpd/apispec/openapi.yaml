@@ -22728,6 +22728,7 @@ components:
           - Commented
           - Changes requested
           - Waiting on base PR
+          - Needs orchestrator
           - Mergeable
           - Approved
           - Merged
@@ -22796,6 +22797,8 @@ components:
           - artifact
           - pr_artifact
           type: string
+        pendingReport:
+          $ref: '#/components/schemas/DomainPendingReport'
         pinnedAt:
           format: date-time
           type:
@@ -24612,6 +24615,23 @@ components:
       required:
       - turnId
       - deliveredWithTurnId
+      type: object
+    DomainPendingReport:
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        note:
+          type: string
+        state:
+          enum:
+          - needs_input
+          - stuck
+          type: string
+      required:
+      - state
+      - note
+      - createdAt
       type: object
     DomainReviewerConfig:
       properties:
@@ -32624,6 +32644,8 @@ components:
           type: string
         model:
           type: string
+        pendingReport:
+          $ref: '#/components/schemas/DomainPendingReport'
         position:
           type: integer
         pr:
@@ -32735,6 +32757,8 @@ components:
           type: array
         orchestratorSessionId:
           type: string
+        orchestratorWaiting:
+          type: boolean
         projectId:
           type: string
         serverNow:
@@ -32773,6 +32797,7 @@ components:
       - serverNow
       - updatedAt
       - nodes
+      - orchestratorWaiting
       - totals
       type: object
     WorkflowPlanResponse:

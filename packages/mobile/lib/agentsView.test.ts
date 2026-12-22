@@ -47,6 +47,12 @@ describe("kanbanColumnOf", () => {
 });
 
 describe("boardZoneOf", () => {
+	it("takes needs-you from the daemon's derived display status", () => {
+		expect(boardZoneOf(session({ displayStatus: "Your review", kanbanColumn: "needs_review" }))).toBe("needs_you");
+		expect(boardZoneOf(session({ displayStatus: "Review failed", kanbanColumn: "needs_review" }))).toBe("needs_you");
+		expect(boardZoneOf(session({ displayStatus: "Needs orchestrator", status: "needs_input", kanbanColumn: "building" }))).toBe("building");
+	});
+
 	// The one deliberate deviation from desktop. A worker blocked on a reply has
 	// no PR, so desktop files it under Building with every other running agent.
 	// That is right for a pipeline and wrong for a phone.

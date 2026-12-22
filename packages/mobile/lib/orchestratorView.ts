@@ -233,8 +233,8 @@ export function projectRowChips(row: OrchestratorProjectRow): ProjectRowChip[] {
 	if (orchestratorState(row.link) !== "running") return [];
 
 	const zones = zoneCounts(row.workers);
-	const needsYou = (zones.respond ?? 0) + (zones.action ?? 0);
-	const failing = zones.review ?? 0;
+	const needsYou = row.workers.filter((worker) => boardZoneOf(worker) === "needs_you").length;
+	const failing = row.workers.filter((worker) => attentionOf(worker) === "review" && boardZoneOf(worker) !== "needs_you").length;
 	const ready = readyPullRequests(row.workers);
 	const working = zones.working ?? 0;
 

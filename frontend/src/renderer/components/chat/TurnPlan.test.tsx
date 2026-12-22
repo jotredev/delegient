@@ -239,6 +239,19 @@ describe("TurnPlan scroll window", () => {
 		expect(scrollTo).toHaveBeenLastCalledWith({ top: 104, behavior: "smooth" });
 	});
 
+	it("shows the in-progress step as waiting for the person's answer while the agent waits on them", () => {
+		render(<TurnPlan plan={plan} live waitingOnYou />);
+		expect(screen.getByText("Waiting for your answer")).toBeInTheDocument();
+		expect(screen.queryByText("Run the backend tests", { selector: "span" })).not.toBeInTheDocument();
+		expect(screen.getByText("Add the snapshot endpoint")).toBeInTheDocument();
+	});
+
+	it("keeps each step's own text when the agent is not waiting on the person", () => {
+		render(<TurnPlan plan={plan} live />);
+		expect(screen.getByText("Run the backend tests", { selector: "span" })).toBeInTheDocument();
+		expect(screen.queryByText("Waiting for your answer")).not.toBeInTheDocument();
+	});
+
 	it("leaves a plan that fits alone", () => {
 		const scrollTo = stubLayout(3);
 		const { container } = render(<TurnPlan plan={plan} live />);

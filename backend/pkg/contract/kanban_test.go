@@ -1102,3 +1102,74 @@ func TestWorkerReviewStatusesFollowTheReviewer(t *testing.T) {
 		}
 	}
 }
+
+func pendingAt(activity contract.ActivityState) contract.KanbanSessionFacts {
+	session := sessionAt(activity)
+	session.PendingReport = true
+	return session
+}
+
+func TestDeriveKanbanPresentationPendingReportNoPR(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(3600, 0)
+	tests := []struct {
+		name    string
+		session contract.KanbanSessionFacts
+		want    contract.DisplayStatus
+	}{
+		{"idle worker with a pending report needs the orchestrator", pendingAt(contract.ActivityIdle), contract.DisplayNeedsOrchestrator},
+		{"active worker keeps working", pendingAt(contract.ActivityActive), contract.DisplayWorking},
+		{"worker waiting on the person needs input", pendingAt(contract.ActivityWaitingInput), contract.DisplayNeedsInput},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := contract.DeriveKanbanPresentation(tc.session, nil, now, testGrace)
+			if got.Column != contract.KanbanBuilding || got.DisplayStatus != tc.want {
+				t.Fatalf("presentation = %+v, want building/%q", got, tc.want)
+			}
+		})
+	}
+	artifact := pendingAt(contract.ActivityIdle)
+	artifact.HasArtifactOutput = true
+	if got := contract.DeriveKanbanPresentation(artifact, nil, now, testGrace); got.DisplayStatus != contract.DisplayNeedsOrchestrator {
+		t.Fatalf("artifact session status = %q, want Needs orchestrator", got.DisplayStatus)
+	}
+}
+
+func TestDeriveKanbanPresentationPendingReportWithPR(t *testing.T) {
+	t.Parallel()
+	now := time.Unix(3600, 0)
+	open := contract.KanbanPRFacts{URL: "u", Number: 1, CI: contract.CIPassing}
+	failing := open
+	failing.CI = contract.CIFailing
+	changes := open
+	changes.ReviewRun = contract.KanbanReviewRunFacts{Present: true, Outcome: true, ChangesRequested: true}
+	merged := open
+	merged.Merged = true
+	tests := []struct {
+		name    string
+		session contract.KanbanSessionFacts
+		pr      contract.KanbanPRFacts
+		want    contract.DisplayStatus
+	}{
+		{"open PR with passing CI", pendingAt(contract.ActivityIdle), open, contract.DisplayNeedsOrchestrator},
+		{"beats CI failing", pendingAt(contract.ActivityIdle), failing, contract.DisplayNeedsOrchestrator},
+		{"beats changes requested", pendingAt(contract.ActivityIdle), changes, contract.DisplayNeedsOrchestrator},
+		{"active worker keeps working", pendingAt(contract.ActivityActive), open, contract.DisplayWorking},
+		{"waiting on the person needs input", pendingAt(contract.ActivityWaitingInput), open, contract.DisplayNeedsInput},
+		{"merged stays merged", pendingAt(contract.ActivityIdle), merged, contract.DisplayMerged},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Parallel()
+			got := contract.DeriveKanbanPresentation(tc.session, []contract.KanbanPRFacts{tc.pr}, now, testGrace)
+			if got.DisplayStatus != tc.want {
+				t.Fatalf("status = %q, want %q", got.DisplayStatus, tc.want)
+			}
+		})
+	}
+	if got := contract.KanbanColumnFor(contract.DisplayNeedsOrchestrator); got != contract.KanbanBuilding {
+		t.Fatalf("column = %q, want building", got)
+	}
+}

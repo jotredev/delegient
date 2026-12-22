@@ -7817,7 +7817,7 @@ export interface components {
             createdAt: string;
             displayName?: string;
             /** @enum {string} */
-            displayStatus: "Working" | "Blocked" | "Needs input" | "Exited" | "No signal" | "Interrupted" | "Idle" | "Fixing CI failures" | "Addressing comments" | "Checking" | "Reviewing" | "Retrying review" | "Draft" | "Awaiting review" | "Your review" | "Review failed" | "Review cancelled" | "CI failing" | "Merge conflicts" | "Commented" | "Changes requested" | "Waiting on base PR" | "Mergeable" | "Approved" | "Merged" | "Closed without merge" | "Terminated";
+            displayStatus: "Working" | "Blocked" | "Needs input" | "Exited" | "No signal" | "Interrupted" | "Idle" | "Fixing CI failures" | "Addressing comments" | "Checking" | "Reviewing" | "Retrying review" | "Draft" | "Awaiting review" | "Your review" | "Review failed" | "Review cancelled" | "CI failing" | "Merge conflicts" | "Commented" | "Changes requested" | "Waiting on base PR" | "Needs orchestrator" | "Mergeable" | "Approved" | "Merged" | "Closed without merge" | "Terminated";
             effort?: string;
             harness?: string;
             /** Format: date-time */
@@ -7844,6 +7844,7 @@ export interface components {
             needsResume: boolean;
             /** @enum {string} */
             outputType: "none" | "pr" | "artifact" | "pr_artifact";
+            pendingReport?: components["schemas"]["DomainPendingReport"];
             /** Format: date-time */
             pinnedAt?: null | string;
             /** Format: int64 */
@@ -8502,6 +8503,13 @@ export interface components {
             deliveredWithTurnId: string;
             steerActivityId?: string;
             turnId: string;
+        };
+        DomainPendingReport: {
+            /** Format: date-time */
+            createdAt: string;
+            note: string;
+            /** @enum {string} */
+            state: "needs_input" | "stuck";
         };
         DomainReviewerConfig: {
             agentConfig?: components["schemas"]["AgentConfig"];
@@ -11611,6 +11619,7 @@ export interface components {
             /** @enum {string} */
             kind: "worker" | "sync" | "e2e";
             model: string;
+            pendingReport?: components["schemas"]["DomainPendingReport"];
             position: number;
             pr: null | components["schemas"]["WorkflowNodePR"];
             reviewer: null | components["schemas"]["WorkflowReviewerResponse"];
@@ -11644,6 +11653,7 @@ export interface components {
             issue: components["schemas"]["WorkflowIssue"];
             nodes: components["schemas"]["WorkflowNodeResponse"][];
             orchestratorSessionId: string;
+            orchestratorWaiting: boolean;
             projectId: string;
             /** Format: date-time */
             serverNow: string;

@@ -10,6 +10,7 @@ import type { DashboardPR, DashboardSession, KanbanColumn } from "./api";
 import { compareArchived } from "./archive/archiveOrder";
 import { relativeTime } from "./notificationView";
 import { prLifecycle, type PRLifecycle, type Tone } from "./prView";
+import { getDisplayStatusPresentation } from "../../product-ui/src/session-presentation";
 import { attentionOf, sessionTitle } from "./sessionStatus";
 import { statusVisual, type Theme } from "./theme";
 
@@ -40,7 +41,12 @@ export type BoardZone = "needs_you" | "needs_review" | "ready" | "building" | "v
 const AGENT_BLOCKED = new Set(["needs_input", "stuck", "errored"]);
 
 export function agentBlocked(session: Pick<DashboardSession, "status" | "displayStatus">): boolean {
-	return AGENT_BLOCKED.has(session.status ?? "") || session.displayStatus === "Blocked" || session.displayStatus === "Needs input";
+	// The daemon's derived status is the single source for "your turn": it is what
+	// makes Your review / Review failed count and Needs orchestrator not. Status
+	// strings only decide for a daemon too old to send one (and for orchestrators).
+	const presentation = getDisplayStatusPresentation(session.displayStatus ?? undefined);
+	if (presentation) return presentation.needsYou;
+	return AGENT_BLOCKED.has(session.status ?? "");
 }
 
 /**

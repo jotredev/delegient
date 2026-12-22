@@ -57,6 +57,9 @@ type KanbanSessionFacts struct {
 	// changes such as PR polls, CI results, previews and artifact writes never
 	// move it. Zero when unknown.
 	HumanPromptAt time.Time
+	// PendingReport reports that the worker's latest report asks for input or
+	// says it is stuck and nothing has answered it yet.
+	PendingReport bool
 }
 
 // KanbanReviewRunFacts summarize AO's own review passes against one PR's
@@ -312,6 +315,9 @@ const (
 	DisplayNoSignal    DisplayStatus = "No signal"
 	DisplayInterrupted DisplayStatus = "Interrupted"
 	DisplayIdle        DisplayStatus = "Idle"
+	// DisplayNeedsOrchestrator is an idle worker whose report still waits on
+	// the orchestrator. The person does not act, so it is not a needs-you state.
+	DisplayNeedsOrchestrator DisplayStatus = "Needs orchestrator"
 	// Validating.
 	DisplayFixingCI           DisplayStatus = "Fixing CI failures"
 	DisplayAddressingComments DisplayStatus = "Addressing comments"
@@ -555,6 +561,11 @@ func deriveWorkerStatus(
 			return DisplayWorking
 		}
 	}
+	// An open report outranks every PR state: the worker asked and nothing
+	// answered, so the next move is the orchestrator's.
+	if session.PendingReport {
+		return DisplayNeedsOrchestrator
+	}
 	ciFinished := pr.CI != CIPending
 	noVerdict := !pr.ReviewRun.Outcome && !pr.ExternalReview.Approved && !pr.ExternalReview.ChangesRequested
 	switch {
@@ -630,6 +641,9 @@ func noPRDisplayStatus(session KanbanSessionFacts, now time.Time, noSignalGrace 
 	}
 	if status, ok := workerNeedsAttention(session, now, noSignalGrace); ok {
 		return status
+	}
+	if session.PendingReport {
+		return DisplayNeedsOrchestrator
 	}
 	if interruptedWhileIdle(session) {
 		return DisplayInterrupted

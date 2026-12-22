@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import en from "../i18n/en.json";
 import {
 	isReturned,
+	issuePillView,
 	planStatusView,
 	reviewerPillView,
 	workerPillView,
@@ -66,6 +67,12 @@ describe("map pills", () => {
 		expect(workerPillView({ state: "working", displayStatus: "Checking" }).tone).toBe("validating");
 		expect(workerPillView({ state: "queued", displayStatus: "" })).toEqual(workerStateView("queued"));
 		expect(workerPillView({ state: "integrated", displayStatus: "" })).toEqual(workerStateView("integrated"));
+	});
+
+	it("the issue pill is the needs-you view while the orchestrator waits, else the plan status", () => {
+		expect(issuePillView({ status: "running", orchestratorWaiting: true })).toMatchObject({ tone: "needs-you", labelKey: "workflow.plan.waitingForYou", glyph: "alert" });
+		expect(issuePillView({ status: "running", orchestratorWaiting: false })).toEqual(planStatusView("running"));
+		expect(Object.keys(en)).toContain("workflow.plan.waitingForYou");
 	});
 
 	it("every reviewer status has a pill with a label key present in en.json", () => {

@@ -36,7 +36,7 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 				<span className="inline-flex" style={style}>
 					<Button type="button" size={header ? "sm" : "default"}
 						data-telemetry-id="topbar.open_orchestrator"
-						aria-label={orchestratorReplyLabel(activity ? t("shell.orchestratorWithActivity", { activity }) : actionLabel, activity && orchestratorReply === "working" ? null : orchestratorReply, t)}
+						aria-label={orchestratorReplyLabel(activity ? t("shell.orchestratorWithActivity", { activity }) : actionLabel, activity && (orchestratorReply === "working" || orchestratorReply === "waiting") ? null : orchestratorReply, t)}
 						aria-busy={busy}
 						data-priority={header ? "secondary" : undefined}
 						disabled={busy}
