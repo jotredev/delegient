@@ -17,6 +17,7 @@ import { CHECKED_OUT_BRANCH, buildReviewTarget, isLegacyManifest } from "../../l
 import type { FileAnnotationModel } from "../WorkspaceDiffView";
 import { TooltipProvider } from "../ui/tooltip";
 import { WorkspaceReviewPane } from "./WorkspaceReviewPane";
+import { buildStaticReview } from "./static-review";
 
 const { getMock, postMock, scrollToMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn(), scrollToMock: vi.fn() }));
 
@@ -1106,5 +1107,53 @@ describe("WorkspaceReviewPane", () => {
 		expect(await screen.findByRole("checkbox", { name: "Mark src/App.tsx as viewed" })).not.toBeChecked();
 		rerender(pane(commitTarget(data, "a".repeat(40))));
 		expect(await screen.findByRole("checkbox", { name: "Mark src/App.tsx as not viewed" })).toBeChecked();
+	});
+});
+
+describe("WorkspaceReviewPane reviewer comments and static patches", () => {
+	const comment = (id: string, line: number, body: string) => ({ id, path: "src/App.tsx", line, author: "bot", body, resolved: false, isBot: true, round: 1 });
+	const files = [{ path: "src/App.tsx", previousPath: undefined, status: "modified" as const, additions: 1, deletions: 1, patch: "@@ -1 +1 @@\n-a\n+src/App.tsx" }];
+
+	beforeEach(() => {
+		window.localStorage.clear();
+		getMock.mockReset();
+		postMock.mockReset();
+	});
+
+	it("shows comments on their line, lists the ones outside the hunks under the header, and counts them", async () => {
+		const review = buildStaticReview(files, "pr-1");
+		// The mocked parser's hunk covers new lines 1 to 4.
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...review} filter="" reviewerAgent="Codex" reviewerComments={[comment("in", 2, "Inside the hunk"), comment("out", 40, "Far below")]} sessionId="sess-1" split={false} />);
+		const inside = await screen.findByText("Inside the hunk");
+		expect(inside.closest("[data-annotation-line]")).toHaveAttribute("data-annotation-line", "2");
+		expect(screen.getByTestId("orphan-comments")).toHaveTextContent("Far below");
+		expect(screen.getByTestId("orphan-comments")).not.toHaveTextContent("Inside the hunk");
+		expect(screen.getByText("Comments: 2")).toBeInTheDocument();
+	});
+
+	it("renders the given patches without reading the workspace", async () => {
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" sessionId="sess-1" split={false} />);
+		expect(await screen.findByTestId("review-patch")).toHaveTextContent("+src/App.tsx");
+		expect(postMock).not.toHaveBeenCalled();
+		expect(getMock).not.toHaveBeenCalled();
+	});
+
+	it("says when a file has no patch, and keeps its comments", async () => {
+		const review = buildStaticReview([{ ...files[0], patch: "", patchOmitted: true }], "pr-1");
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...review} filter="" reviewerComments={[comment("c", 2, "Still here")]} sessionId="sess-1" split={false} />);
+		expect(await screen.findByText(/GitHub does not send the diff of this file/)).toBeInTheDocument();
+		expect(screen.getByTestId("orphan-comments")).toHaveTextContent("Still here");
+		expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+	});
+
+	it("disables the actions that need a local file, with the reason", async () => {
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" localFilesUnavailableReason="No local file" sessionId="sess-1" split={false} />);
+		const edit = await screen.findByRole("button", { name: "Edit file" });
+		for (const name of ["Edit file", "Open full file", "Open diff in center"]) {
+			expect(screen.getByRole("button", { name })).toBeDisabled();
+		}
+		await userEvent.hover(edit.parentElement as HTMLElement);
+		expect((await screen.findAllByText("No local file")).length).toBeGreaterThan(0);
+		for (const button of screen.getAllByRole("button", { name: "Add feedback" })) expect(button).toBeEnabled();
 	});
 });

@@ -13,6 +13,7 @@ import type { TreeNode } from "../hooks/useSessionWorkspaceTree";
 
 const { getMock, postMock, hostAGetMock, hostBGetMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn(), hostAGetMock: vi.fn(), hostBGetMock: vi.fn() }));
 
+import { buildStaticReview } from "./diffs/static-review";
 vi.mock("../lib/api-client", () => ({
 	apiClient: { GET: getMock, POST: postMock },
 	getApiBaseUrl: () => "",
@@ -80,9 +81,11 @@ vi.mock("./FileContentPane", () => ({
 }));
 
 vi.mock("./diffs/WorkspaceReviewPane", () => ({
-	WorkspaceReviewPane: ({ canOpenInCenter = true, collapseRequest, filter, onAllCollapsedChange, onBrowseAll, onOpenFile, scrollRequest, target }: { canOpenInCenter?: boolean; collapseRequest?: { expand: boolean; key: number }; filter: string; onAllCollapsedChange?: (allCollapsed: boolean) => void; onBrowseAll?: () => void; onOpenFile?: (path: string, options?: { editing?: boolean; mode?: "diff" | "file" | "rendered" }) => void; scrollRequest?: { path: string; key: number }; target: ReviewTarget }) => (
+	WorkspaceReviewPane: ({ reviewerComments, reviewerAgent, staticPatches, localFilesUnavailableReason, canOpenInCenter = true, collapseRequest, filter, onAllCollapsedChange, onBrowseAll, onOpenFile, scrollRequest, target }: { reviewerComments?: readonly { id: string }[]; reviewerAgent?: string; staticPatches?: ReadonlyMap<string, string | null>; localFilesUnavailableReason?: string; canOpenInCenter?: boolean; collapseRequest?: { expand: boolean; key: number }; filter: string; onAllCollapsedChange?: (allCollapsed: boolean) => void; onBrowseAll?: () => void; onOpenFile?: (path: string, options?: { editing?: boolean; mode?: "diff" | "file" | "rendered" }) => void; scrollRequest?: { path: string; key: number }; target: ReviewTarget }) => (
 		<div data-testid="review-pane">
 			<span data-testid="review-filter">{filter}</span>
+			<span data-testid="review-comments">{[reviewerAgent, ...(reviewerComments ?? []).map((comment) => comment.id), localFilesUnavailableReason].filter(Boolean).join(" ")}</span>
+			<span data-testid="review-static">{Array.from(staticPatches?.keys() ?? []).join(" ")}</span>
 			<span data-testid="review-scroll">{scrollRequest ? `${scrollRequest.path}:${scrollRequest.key}` : ""}</span>
 			<span data-state={target.state} data-testid="review-target">{target.key}</span>
 			<span data-testid="review-collapse">{collapseRequest ? `${collapseRequest.expand ? "expand" : "collapse"}:${collapseRequest.key}` : ""}</span>
@@ -132,6 +135,23 @@ describe("SessionFileExplorer", () => {
 	it("waits for a starting session's worktree instead of reading it and showing an error", () => {
 		renderWithQuery(<SessionFileExplorer sessionId="starting-session" workspacePending />);
 		expect(screen.getByText("Setting up this session's workspace…")).toBeTruthy();
+		expect(getMock).not.toHaveBeenCalled();
+	});
+
+	it("hands the reviewer's comments to the review", async () => {
+		renderWithQuery(<SessionFileExplorer sessionId="sess-1" reviewerAgent="Codex" reviewerComments={[{ id: "c1", path: "src/App.tsx", line: 1, author: "bot", body: "b", resolved: false, isBot: true, round: null }]} />);
+		expect(await screen.findByTestId("review-comments")).toHaveTextContent("Codex c1");
+	});
+
+	it("reviews static patches with its view controls and reads no worktree", async () => {
+		const review = buildStaticReview([{ path: "src/App.tsx", status: "modified", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+a" }], "pr-1");
+		renderWithQuery(<SessionFileExplorer localFilesUnavailableReason="No local file" sessionId="sess-1" staticReview={review} />);
+		expect(screen.getByTestId("review-static")).toHaveTextContent("src/App.tsx");
+		expect(screen.getByTestId("review-comments")).toHaveTextContent("No local file");
+		await userEvent.click(screen.getByRole("button", { name: "Collapse all files" }));
+		expect(screen.getByTestId("review-collapse")).toHaveTextContent("collapse:1");
+		await userEvent.type(screen.getByRole("textbox"), "App");
+		expect(screen.getByTestId("review-filter")).toHaveTextContent("App");
 		expect(getMock).not.toHaveBeenCalled();
 	});
 

@@ -4,29 +4,11 @@ import type { WorkspaceFileSummary } from "../../../hooks/useSessionWorkspaceFil
 import { useParsedDiff } from "../../../hooks/useParsedDiff";
 import { cn } from "../../../lib/utils";
 import type { LineComment } from "../../../lib/workflow-panel-model";
+import { ReviewerCommentBox } from "../../diffs/ReviewerComment";
 import { FileStatusChip } from "./ChangedFileList";
 import { PanelEmpty } from "./PanelEmpty";
 
 const MAX_ROWS = 4000;
-
-/** A reviewer's comment: who, which round when known, resolved or not, and the text. Flat, no outline. */
-function CommentBox({ comment, reviewerAgent }: { comment: LineComment; reviewerAgent: string }) {
-	const { t } = useTranslation();
-	const who = comment.round === null
-		? t("workflow.changes.reviewerComment", { agent: reviewerAgent })
-		: t("workflow.changes.reviewerCommentRound", { agent: reviewerAgent, round: comment.round });
-	return (
-		<div className="rounded-[10px] bg-(--sb-card) px-3 py-2.5 font-sans text-[13px] leading-normal whitespace-normal" data-testid="reviewer-comment">
-			<div className="mb-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-				<b className="font-medium">{who}</b>
-				<span className={cn("rounded-[5px] px-1.5 py-px text-[11px] font-medium", comment.resolved ? "bg-(--sb-green-bg) text-(--sb-green)" : "bg-(--sb-coral-bg) text-(--sb-coral)")}>
-					{t(comment.resolved ? "workflow.changes.commentResolved" : "workflow.changes.commentOpen")}
-				</span>
-			</div>
-			<p className="[overflow-wrap:anywhere]">{comment.body}</p>
-		</div>
-	);
-}
 
 /**
  * ONE file's patch as a read-only table in the mockup's style, with the reviewer's comments under
@@ -65,7 +47,7 @@ export function FileDiffPane({ file, patch, deferred, deferredMessage, comments,
 				<div className="flex flex-col gap-2 border-b border-(--sb-chip) bg-(--sb-lane) p-2.5" data-testid="orphan-comments">
 					<p className="text-xs text-muted-foreground">{t("workflow.changes.otherComments")}</p>
 					{orphans.map((comment) => (
-						<CommentBox comment={comment} key={comment.id} reviewerAgent={reviewerAgent} />
+						<ReviewerCommentBox comment={comment} key={comment.id} reviewerAgent={reviewerAgent} />
 					))}
 				</div>
 			) : null}
@@ -105,7 +87,7 @@ export function FileDiffPane({ file, patch, deferred, deferredMessage, comments,
 											<td className="bg-(--sb-lane) px-2.5 py-2" colSpan={3}>
 												<div className="flex flex-col gap-2">
 													{(byLine.get(row.newNo) ?? []).map((comment) => (
-														<CommentBox comment={comment} key={comment.id} reviewerAgent={reviewerAgent} />
+														<ReviewerCommentBox comment={comment} key={comment.id} reviewerAgent={reviewerAgent} />
 													))}
 												</div>
 											</td>
