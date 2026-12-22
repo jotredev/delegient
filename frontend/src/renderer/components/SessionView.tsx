@@ -2367,7 +2367,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				// Selection can still name the placeholder; the agent types into the
 				// selected terminal, so point it at the real one.
 				selectTabRef.current(confirmed);
-			} else if (tab.startsWith("file:")) {
+			} else if (tab.startsWith("file:") && !splittableKeys.has(tab)) {
+				// An open tab is split as it is: its key may not be a path (another session's file).
 				const registration = paneRegistrationRef.current;
 				const path = await resolvePaneFile(tab.slice("file:".length));
 				if (anchor === `file:${path}`) throw new PaneCommandError("INVALID_PANE_COMMAND", "A tab cannot be split beside itself.");

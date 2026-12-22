@@ -13,6 +13,7 @@ import { activatePRTab, deactivatePRTab, openPRTab, resetPRTabs } from "../lib/p
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { SessionView } from "./SessionView";
+import { sessionFileTabKey } from "../lib/session-file-tabs";
 import { appShortcutBus } from "../test/app-shortcut-bus";
 import { useFilesTopbarHost } from "./files-topbar-host";
 import { SessionTopbarProvider } from "./SessionTopbarPortal";
@@ -125,6 +126,14 @@ const routeBlockerState = vi.hoisted(() => ({
 		| undefined,
 }));
 
+const paneHandlers = vi.hoisted(() => new Map<string, import("../lib/pane-relay").PaneCommandHandler>());
+vi.mock("../lib/pane-relay", async (importOriginal) => ({
+	...(await importOriginal<typeof import("../lib/pane-relay")>()),
+	registerPaneSession: (sessionId: string, handler: import("../lib/pane-relay").PaneCommandHandler) => {
+		paneHandlers.set(sessionId, handler);
+		return () => paneHandlers.delete(sessionId);
+	},
+}));
 vi.mock("@tanstack/react-router", () => ({
 	useNavigate: () => navigateMock,
 	useBlocker: (options: NonNullable<typeof routeBlockerState.options>) => {
@@ -3341,6 +3350,26 @@ describe("SessionView", () => {
 		expect(panes[1]).toHaveAttribute("data-host-annotation", "false");
 		expect(panes[1]).toHaveTextContent("src/App.tsx");
 		expect(panes[1]?.closest("[inert]")).toBeNull();
+	});
+
+	it("splits another session's open file tab as it is for `delegient pane split`", async () => {
+		act(() => useUiStore.setState({ developerMode: true, splitPanes: true }));
+		workerSession("sess-1").mode = "chat";
+		act(() => useUiStore.getState().setInspectorOpen("sess-1", true));
+		render(<SessionView sessionId="sess-1" />);
+
+		fireEvent.click(screen.getByRole("button", { name: "open files" }));
+		fireEvent.click(screen.getByRole("button", { name: "open worker src/App.tsx" }));
+		await screen.findByTestId("session-file-workspace");
+		const run = paneHandlers.get("sess-1")!;
+		const key = `file:${sessionFileTabKey("src/App.tsx", undefined, "worker-1")}`;
+
+		await act(async () => { await run({ action: "split", tab: key, beside: "session" }); });
+
+		const pane = screen.getByTestId("session-file-workspace");
+		expect(pane).toHaveTextContent("src/App.tsx");
+		expect(pane).not.toHaveTextContent("worker-1");
+		expect(pane).toHaveAttribute("data-session-id", "worker-1");
 	});
 
 	it("does not replay a consumed chat line request after session navigation", async () => {

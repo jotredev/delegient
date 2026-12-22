@@ -2628,6 +2628,8 @@
 	"workflow.changes.commentResolved": "해결됨",
 	"workflow.changes.commentOpen": "미해결",
 	"workflow.changes.otherComments": "이 파일의 다른 댓글(이 보기에 없는 줄)",
+	"workflow.changes.commentsElsewhere_one": "이 보기에 표시되지 않는 파일에 리뷰어 댓글이 1개 있습니다",
+	"workflow.changes.commentsElsewhere_other": "이 보기에 표시되지 않는 파일에 리뷰어 댓글이 {{count}}개 있습니다",
 	"workflow.changes.viewCommit": "GitHub에서 커밋 보기",
 	"workflow.changes.noComments": "댓글을 달 수 없습니다. 이 워커의 작업 공간이 더 이상 없어 댓글을 처리할 수 없습니다.",
 	"workflow.changes.noLocalFiles": "로컬 파일이 없습니다. 이 워커의 작업 공간이 더 이상 없습니다.",

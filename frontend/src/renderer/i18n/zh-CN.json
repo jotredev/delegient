@@ -2612,6 +2612,8 @@
 	"workflow.changes.commentResolved": "已解决",
 	"workflow.changes.commentOpen": "未解决",
 	"workflow.changes.otherComments": "此文件的其他评论(位于此视图未显示的行)",
+	"workflow.changes.commentsElsewhere_one": "有 1 条审查者评论位于此视图未显示的文件中",
+	"workflow.changes.commentsElsewhere_other": "有 {{count}} 条审查者评论位于此视图未显示的文件中",
 	"workflow.changes.viewCommit": "在 GitHub 上查看提交",
 	"workflow.changes.noComments": "无法评论:这个 worker 的工作区已不存在,因此无法处理评论。",
 	"workflow.changes.noLocalFiles": "没有本地文件:这个 worker 的工作区已不存在。",

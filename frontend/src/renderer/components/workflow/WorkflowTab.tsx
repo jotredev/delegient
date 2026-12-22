@@ -6,6 +6,7 @@ import { useSessionWorkflowPlanQuery } from "../../hooks/useWorkflowPlanQuery";
 import type { WorkspaceSession } from "../../types/workspace";
 import type { FileOpenOptions } from "../FileContentPane";
 import { Button } from "../ui/button";
+import { WorkflowActiveContext } from "./WorkflowActiveContext";
 import { WorkflowDetailPanel, useSelectedNodeTitle } from "./WorkflowDetailPanel";
 import { WorkflowMap, type WorkflowSelection } from "./WorkflowMap";
 import type { PanelLayout } from "./panel/PanelFrame";
@@ -26,7 +27,7 @@ function layoutFor(width: number): PanelLayout {
 }
 
 /** The body of the Workflow tab: query states, then the map and, beside it, the detail panel. */
-export function WorkflowTab({ session, onGoToChat, onOpenFile }: {
+export function WorkflowTab({ session, active, onGoToChat, onOpenFile }: {
 	session: WorkspaceSession;
 	/** The tab stays mounted behind others; the parent hides it. */
 	active: boolean;
@@ -115,14 +116,16 @@ export function WorkflowTab({ session, onGoToChat, onOpenFile }: {
 					<div className="flex size-full min-h-0 flex-col gap-1">
 						{layout === "sheet" ? <SheetBack onBack={close} /> : null}
 						<div className="min-h-0 flex-1">
-							<WorkflowDetailPanel
-								layout={layout}
-								onClose={close}
-								onOpenFile={onOpenFile}
-								onSelect={setSelection}
-								plan={plan}
-								selection={selection}
-							/>
+							<WorkflowActiveContext.Provider value={active}>
+								<WorkflowDetailPanel
+									layout={layout}
+									onClose={close}
+									onOpenFile={onOpenFile}
+									onSelect={setSelection}
+									plan={plan}
+									selection={selection}
+								/>
+							</WorkflowActiveContext.Provider>
 						</div>
 					</div>
 				) : null}

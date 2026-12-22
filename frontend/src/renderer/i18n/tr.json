@@ -3054,6 +3054,8 @@
 	"workflow.changes.commentResolved": "Çözüldü",
 	"workflow.changes.commentOpen": "Çözülmedi",
 	"workflow.changes.otherComments": "Bu dosyadaki diğer yorumlar (bu görünümde olmayan satırlarda)",
+	"workflow.changes.commentsElsewhere_one": "İnceleyicinin 1 yorumu bu görünümde gösterilmeyen bir dosyada",
+	"workflow.changes.commentsElsewhere_other": "İnceleyicinin {{count}} yorumu bu görünümde gösterilmeyen dosyalarda",
 	"workflow.changes.viewCommit": "Commit'i GitHub'da gör",
 	"workflow.changes.noComments": "Yorum yapılamaz: bu worker'ın çalışma alanı artık yok, bu yüzden yorumlara yanıt veremez.",
 	"workflow.changes.noLocalFiles": "Yerel dosya yok: bu worker'ın çalışma alanı artık yok.",

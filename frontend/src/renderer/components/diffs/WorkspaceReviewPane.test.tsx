@@ -1131,6 +1131,32 @@ describe("WorkspaceReviewPane reviewer comments and static patches", () => {
 		expect(screen.getByText("Comments: 2")).toBeInTheDocument();
 	});
 
+	it("lists every comment under the header when the review's line numbers are not the comments'", async () => {
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" reviewerCommentPlacement="header" reviewerComments={[comment("in", 2, "Inside the hunk"), comment("out", 40, "Far below")]} sessionId="sess-1" split={false} />);
+		const listed = await screen.findByTestId("orphan-comments");
+		expect(listed).toHaveTextContent("Inside the hunk");
+		expect(listed).toHaveTextContent("Far below");
+		expect(screen.getByText("Inside the hunk").closest("[data-annotation-line]")).toHaveAttribute("data-annotation-line", "0");
+	});
+
+	it("says how many comments are on files the review does not list", async () => {
+		const elsewhere = [{ ...comment("a", 2, "Elsewhere"), path: "src/Other.tsx" }, { ...comment("b", 3, "Also elsewhere"), path: "src/Third.tsx" }];
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" reviewerComments={[comment("in", 2, "Here"), ...elsewhere]} sessionId="sess-1" split={false} />);
+		expect(await screen.findByText("2 reviewer comments are on files this view does not show")).toBeInTheDocument();
+		expect(screen.queryByText("Elsewhere")).not.toBeInTheDocument();
+	});
+
+	it("closes the file comment popover while the host is hidden, keeping it open otherwise", async () => {
+		const model: FileAnnotationModel = { ...annotation(), targets: [{ path: "src/App.tsx", side: "file", scope: "combined", surface: "review" }] };
+		const pane = (active?: boolean) => <QueryClientProvider client={client}><TooltipProvider><WorkspaceReviewPane active={active} annotation={model} {...review} filter="" sessionId="sess-1" split={false} /></TooltipProvider></QueryClientProvider>;
+		const client = new QueryClient();
+		const review = buildStaticReview(files, "pr-1");
+		const view = render(pane());
+		expect(await screen.findByRole("dialog", { name: "Add feedback" })).toBeInTheDocument();
+		view.rerender(pane(false));
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add feedback" })).not.toBeInTheDocument());
+	});
+
 	it("renders the given patches without reading the workspace", async () => {
 		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" sessionId="sess-1" split={false} />);
 		expect(await screen.findByTestId("review-patch")).toHaveTextContent("+src/App.tsx");

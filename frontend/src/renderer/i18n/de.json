@@ -2628,6 +2628,8 @@
 	"workflow.changes.commentResolved": "Gelöst",
 	"workflow.changes.commentOpen": "Ungelöst",
 	"workflow.changes.otherComments": "Weitere Kommentare zu dieser Datei (zu Zeilen, die diese Ansicht nicht zeigt)",
+	"workflow.changes.commentsElsewhere_one": "1 Kommentar des Prüfers steht in einer Datei, die diese Ansicht nicht zeigt",
+	"workflow.changes.commentsElsewhere_other": "{{count}} Kommentare des Prüfers stehen in Dateien, die diese Ansicht nicht zeigt",
 	"workflow.changes.viewCommit": "Commit auf GitHub ansehen",
 	"workflow.changes.noComments": "Kommentieren nicht möglich: Der Arbeitsbereich dieses Workers existiert nicht mehr, daher kann er Kommentare nicht umsetzen.",
 	"workflow.changes.noLocalFiles": "Keine lokalen Dateien: Der Arbeitsbereich dieses Workers existiert nicht mehr.",

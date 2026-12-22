@@ -77,6 +77,8 @@ type SessionFileExplorerProps = {
 	/** The reviewer's line comments, shown inline in the Changes review. */
 	reviewerComments?: readonly LineComment[];
 	reviewerAgent?: string;
+	/** False while the host is hidden but still mounted: the review's floating surfaces close. */
+	active?: boolean;
 	/** Review these patches instead of the worktree; see buildStaticReview. Only the Changes review shows. */
 	staticReview?: StaticReview;
 	/** Set when there are no local files: the actions that need one show disabled with this reason. */
@@ -109,6 +111,7 @@ function SessionFileExplorerContent({
 	split: controlledSplit,
 	reviewerComments,
 	reviewerAgent,
+	active,
 	localFilesUnavailableReason,
 }: Omit<SessionFileExplorerProps, "workspacePending">) {
 	const { t } = useTranslation();
@@ -165,6 +168,9 @@ function SessionFileExplorerContent({
 		() => (filesData ? buildChangedOnlyTree(filesData.files) : []),
 		[filesData],
 	);
+	// The reviewer's line numbers are the pull request head's: they belong to lines only in the
+	// checked-out branch's all-commits view. Another branch or PR is not what was reviewed.
+	const atReviewedHead = review.target.changes.kind === "commits" && review.target.changes.shas.length === 0;
 	const hasChanges = filesData ? hasReviewableChanges(filesData) : false;
 	const showChanges = changedOnly && (!filesData || hasChanges || onOtherBranch);
  const source = review.target.source ?? WORKSPACE_SOURCE;
@@ -352,8 +358,10 @@ function SessionFileExplorerContent({
 			collapseRequest={collapseRequest}
 			onAllCollapsedChange={setReviewAllCollapsed}
 			scrollRequest={reviewScrollRequest}
-			reviewerComments={reviewerComments}
+			reviewerComments={onOtherBranch ? undefined : reviewerComments}
 			reviewerAgent={reviewerAgent}
+			reviewerCommentPlacement={atReviewedHead ? "inline" : "header"}
+			active={active}
 			localFilesUnavailableReason={localFilesUnavailableReason}
 		/>
 	);
@@ -586,6 +594,7 @@ function StaticReviewExplorer({
 	onSplitChange,
 	reviewerComments,
 	reviewerAgent,
+	active,
 	localFilesUnavailableReason,
 	commentsUnavailableReason,
 }: Omit<SessionFileExplorerProps, "workspacePending"> & { staticReview: StaticReview }) {
@@ -620,6 +629,7 @@ function StaticReviewExplorer({
 			</header>
 			<div className="min-h-0 flex-1">
 				<WorkspaceReviewPane
+					active={active}
 					annotation={annotation}
 					collapseRequest={collapseRequest}
 					commentsUnavailableReason={commentsUnavailableReason}

@@ -3054,6 +3054,8 @@
 	"workflow.changes.commentResolved": "Resolved",
 	"workflow.changes.commentOpen": "Unresolved",
 	"workflow.changes.otherComments": "Other comments on this file (on lines this view does not show)",
+	"workflow.changes.commentsElsewhere_one": "1 reviewer comment is on a file this view does not show",
+	"workflow.changes.commentsElsewhere_other": "{{count}} reviewer comments are on files this view does not show",
 	"workflow.changes.viewCommit": "View the commit on GitHub",
 	"workflow.changes.noComments": "Cannot comment: this worker's workspace no longer exists, so it cannot act on comments.",
 	"workflow.changes.noLocalFiles": "No local files: this worker's workspace no longer exists.",

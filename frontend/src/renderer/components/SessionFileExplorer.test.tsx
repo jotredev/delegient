@@ -81,10 +81,11 @@ vi.mock("./FileContentPane", () => ({
 }));
 
 vi.mock("./diffs/WorkspaceReviewPane", () => ({
-	WorkspaceReviewPane: ({ reviewerComments, reviewerAgent, staticPatches, localFilesUnavailableReason, canOpenInCenter = true, collapseRequest, filter, onAllCollapsedChange, onBrowseAll, onOpenFile, scrollRequest, target }: { reviewerComments?: readonly { id: string }[]; reviewerAgent?: string; staticPatches?: ReadonlyMap<string, string | null>; localFilesUnavailableReason?: string; canOpenInCenter?: boolean; collapseRequest?: { expand: boolean; key: number }; filter: string; onAllCollapsedChange?: (allCollapsed: boolean) => void; onBrowseAll?: () => void; onOpenFile?: (path: string, options?: { editing?: boolean; mode?: "diff" | "file" | "rendered" }) => void; scrollRequest?: { path: string; key: number }; target: ReviewTarget }) => (
+	WorkspaceReviewPane: ({ reviewerComments, reviewerAgent, reviewerCommentPlacement, staticPatches, localFilesUnavailableReason, canOpenInCenter = true, collapseRequest, filter, onAllCollapsedChange, onBrowseAll, onOpenFile, scrollRequest, target }: { reviewerComments?: readonly { id: string }[]; reviewerAgent?: string; reviewerCommentPlacement?: "inline" | "header"; staticPatches?: ReadonlyMap<string, string | null>; localFilesUnavailableReason?: string; canOpenInCenter?: boolean; collapseRequest?: { expand: boolean; key: number }; filter: string; onAllCollapsedChange?: (allCollapsed: boolean) => void; onBrowseAll?: () => void; onOpenFile?: (path: string, options?: { editing?: boolean; mode?: "diff" | "file" | "rendered" }) => void; scrollRequest?: { path: string; key: number }; target: ReviewTarget }) => (
 		<div data-testid="review-pane">
 			<span data-testid="review-filter">{filter}</span>
 			<span data-testid="review-comments">{[reviewerAgent, ...(reviewerComments ?? []).map((comment) => comment.id), localFilesUnavailableReason].filter(Boolean).join(" ")}</span>
+			<span data-testid="review-placement">{reviewerCommentPlacement}</span>
 			<span data-testid="review-static">{Array.from(staticPatches?.keys() ?? []).join(" ")}</span>
 			<span data-testid="review-scroll">{scrollRequest ? `${scrollRequest.path}:${scrollRequest.key}` : ""}</span>
 			<span data-state={target.state} data-testid="review-target">{target.key}</span>
@@ -642,6 +643,28 @@ describe("SessionFileExplorer review pickers", () => {
 	const selectionRequests = () => postMock.mock.calls.filter(([path]) => String(path).endsWith("/workspace/history/selection"));
 
 	beforeEach(() => routeReads());
+
+	const reviewerComments = [{ id: "c1", path: "src/App.tsx", line: 1, author: "bot", body: "b", resolved: false, isBot: true, round: null }];
+
+	it.each([
+		["all commits", { kind: "commits" as const, shas: [] }, "inline"],
+		["uncommitted", { kind: "uncommitted" as const }, "header"],
+		["one commit", { kind: "commits" as const, shas: [SHA("e")] }, "header"],
+	])("places the reviewer's comments for %s", async (_name, changes, placement) => {
+		const sessionId = `sess-placement-${_name}`;
+		useUiStore.getState().setFilesSelection(sessionId, { branch: { kind: "checked_out" }, changes });
+		renderWithQuery(<SessionFileExplorer reviewerComments={reviewerComments} sessionId={sessionId} />);
+		await waitFor(() => expect(screen.getByTestId("review-placement")).toHaveTextContent(placement));
+		expect(screen.getByTestId("review-comments")).toHaveTextContent("c1");
+	});
+
+	it("shows no reviewer comments on another branch", async () => {
+		const sessionId = "sess-placement-branch";
+		useUiStore.getState().setFilesSelection(sessionId, { branch: { kind: "branch", name: "main" }, changes: null });
+		renderWithQuery(<SessionFileExplorer reviewerComments={reviewerComments} sessionId={sessionId} />);
+		await waitFor(() => expect(screen.getByTestId("review-target")).toHaveTextContent("branch:main"));
+		expect(screen.getByTestId("review-comments")).not.toHaveTextContent("c1");
+	});
 
 	it("shows Changes and Branch dropdowns side by side instead of the Workspace button", async () => {
 		renderWithQuery(<SessionFileExplorer sessionId="sess-pickers" />);

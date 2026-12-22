@@ -193,6 +193,8 @@ export function WorkspaceReviewPane({
 	scrollRequest,
 	reviewerComments,
 	reviewerAgent,
+	reviewerCommentPlacement = "inline",
+	active = true,
 	staticPatches,
 	localFilesUnavailableReason,
 	commentsUnavailableReason,
@@ -224,10 +226,17 @@ export function WorkspaceReviewPane({
 	onAllCollapsedChange?: (allCollapsed: boolean) => void;
 	/** From the changed-files rail: bring this file's diff into view; a new key asks again. */
 	scrollRequest?: { path: string; key: number };
-	/** The reviewer's line comments (new side), shown under their lines; those outside the hunks go under the file header. */
+	/** The reviewer's line comments (new side), numbered against the pull request's head; see reviewerCommentPlacement. */
 	reviewerComments?: readonly LineComment[];
 	/** Who wrote them, as shown on each comment. */
 	reviewerAgent?: string;
+	/**
+	 * "inline" shows each comment under its line, with those outside the hunks under the file header;
+	 * "header" lists them all under the header, for a review whose line numbers aren't the comments'.
+	 */
+	reviewerCommentPlacement?: "inline" | "header";
+	/** False while the host is hidden but still mounted: floating surfaces close. */
+	active?: boolean;
 	/**
 	 * Static mode: the patches by file path (null = none to show), for a target with no worktree
 	 * behind it. Nothing is read from the workspace. See buildStaticReview.
@@ -248,6 +257,11 @@ export function WorkspaceReviewPane({
 		for (const comment of reviewerComments ?? []) result.set(comment.path, [...(result.get(comment.path) ?? []), comment]);
 		return result;
 	}, [reviewerComments]);
+	// The comments under a file's header instead of on their lines.
+	const headerComments = useCallback(
+		(comments: readonly LineComment[], fileDiff: FileDiffMetadata) => reviewerCommentPlacement === "header" ? comments : outsideHunks(comments, fileDiff),
+		[reviewerCommentPlacement],
+	);
 	const queryClient = useQueryClient();
 	const resolvedTheme = useUiStore((state) => state.resolvedTheme);
 	const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(() => new Set());
@@ -482,7 +496,7 @@ export function WorkspaceReviewPane({
 				const activeTargets = fileTargets.filter((target) => target.side !== "file" && target.line != null);
 				const id = itemId(file.path);
 				const comments = commentsByPath.get(file.path) ?? [];
-				const outside = outsideHunks(comments, fileDiff);
+				const outside = headerComments(comments, fileDiff);
 				// Pierre's line 0 sits above the first hunk, on the side the file has.
 				const headerSide = fileDiff.type === "deleted" ? "deletions" as const : "additions" as const;
 				const annotationLines = new Map<string, { lineNumber: number; side: "deletions" | "additions" }>();
@@ -496,7 +510,7 @@ export function WorkspaceReviewPane({
 				}
 				// Each set of open boxes gets its own revision, so opening or closing
 				// one among several still changes the item's version.
-				const annotationKey = activeTargets.map(fileAnnotationKey).join("\n") + (comments.length > 0 ? JSON.stringify([reviewerAgent, comments]) : "");
+				const annotationKey = activeTargets.map(fileAnnotationKey).join("\n") + (comments.length > 0 ? JSON.stringify([reviewerAgent, reviewerCommentPlacement, comments]) : "");
 				const lastRevision = annotationRevisionsRef.current.get(id);
 				const annotationRevision = lastRevision?.key === annotationKey ? lastRevision.revision : (lastRevision?.revision ?? 0) + 1;
 				annotationRevisionsRef.current.set(id, { key: annotationKey, revision: annotationRevision });
@@ -519,7 +533,7 @@ export function WorkspaceReviewPane({
 				return [item];
 			});
 		},
-		[annotation.targets, collapsedPaths, commentsByPath, endOfFileContents, endOfFileFiles, files, metadataByPath, reviewSelectionKey, reviewerAgent],
+		[annotation.targets, collapsedPaths, commentsByPath, endOfFileContents, endOfFileFiles, files, headerComments, metadataByPath, reviewSelectionKey, reviewerAgent, reviewerCommentPlacement],
 	);
 
 	const beginLineAnnotation = useCallback((itemId: string, lineNumber: number, side: "deletions" | "additions") => {
@@ -674,6 +688,9 @@ export function WorkspaceReviewPane({
 		if (refMoved) invalidateWorkspaceViews(queryClient, sessionId, hostId);
 	}, [hostId, queryClient, refMoved, sessionId]);
 
+	// Comments whose file the picked changes don't list would otherwise vanish without a word.
+	const listedPaths = new Set(allFiles.map((file) => file.path));
+	const unlistedComments = filesKnown ? (reviewerComments ?? []).filter((comment) => !listedPaths.has(comment.path)).length : 0;
 	const fallbackFiles = files.filter((file) => file.binary || !metadataByPath.has(file.path));
 	// Keep non-text rows in Pierre's measured scroll content, including reviews
 	// with no text items. Its ResizeObserver tracks late image loads and collapse.
@@ -765,6 +782,11 @@ export function WorkspaceReviewPane({
 				</PanelMessage>
 			) : (
 				<>
+			{unlistedComments > 0 ? (
+				<p className="shrink-0 border-b border-border px-3 py-1 text-2xs text-muted-foreground" role="status">
+					{t("workflow.changes.commentsElsewhere", { count: unlistedComments })}
+				</p>
+			) : null}
 			{pageCount > 1 ? (
 				<nav aria-label={t("files.reviewPages")} className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2 text-xs">
 					<Button disabled={pageIndex === 0} onClick={() => setPage({ key: pageKey, index: pageIndex - 1 })} size="sm" type="button" variant="secondary">{t("files.previousPage")}</Button>
@@ -821,9 +843,9 @@ export function WorkspaceReviewPane({
 							const side = "side" in line ? line.side : undefined;
 							const comments = (path ? commentsByPath.get(path) : undefined) ?? [];
 							if (line.lineNumber === 0) {
-								return item.type === "diff" ? <OutsideComments comments={outsideHunks(comments, item.fileDiff)} reviewerAgent={agentName} /> : null;
+								return item.type === "diff" ? <OutsideComments comments={headerComments(comments, item.fileDiff)} reviewerAgent={agentName} /> : null;
 							}
-							const onLine = side === "additions" ? comments.filter((comment) => comment.line === line.lineNumber) : [];
+							const onLine = reviewerCommentPlacement === "inline" && side === "additions" ? comments.filter((comment) => comment.line === line.lineNumber) : [];
 							const target = annotation.targets.find((open) => open.surface !== "focused" && open.path === path && open.side !== "file" && open.line === line.lineNumber && (open.side === "old" ? "deletions" : "additions") === side);
 							if (onLine.length === 0) return target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null;
 							return (
@@ -855,7 +877,7 @@ export function WorkspaceReviewPane({
 							const fileAnnotationTarget = annotation.targets.find((target) => target.surface !== "focused" && target.path === file.path && target.side === "file");
 							const fileAnnotationActive = fileAnnotationTarget != null;
 							return (
-								<Popover onOpenChange={(open) => { if (!open && fileAnnotationTarget) annotation.cancel(fileAnnotationTarget); }} open={fileAnnotationActive}>
+								<Popover onOpenChange={(open) => { if (!open && fileAnnotationTarget) annotation.cancel(fileAnnotationTarget); }} open={fileAnnotationActive && active}>
 									{/* Lets a code selection in this file's surface find its item. */}
 									<div className="relative bg-background" data-review-item-id={item.id}>
 										{/* The whole row toggles the file (the chevron just rotates);

@@ -1,5 +1,5 @@
 import { agentLabel } from "@aoagents/product-ui";
-import { useMemo, type ReactNode } from "react";
+import { useContext, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { useWorkerChanges, useWorkerPrFiles, useWorkerPrs } from "../../../hooks/useWorkflowPanelData";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
@@ -9,6 +9,7 @@ import { chooseChangesSource, threadsToLineComments, type LineComment } from "..
 import { buildStaticReview } from "../../diffs/static-review";
 import type { FileOpenOptions } from "../../FileContentPane";
 import { SessionFileExplorer } from "../../SessionFileExplorer";
+import { WorkflowActiveContext } from "../WorkflowActiveContext";
 import { ExternalButton } from "./ExternalButton";
 import { OpenInMenu, OpenInUnavailable } from "./OpenInMenu";
 import { PanelEmpty } from "./PanelEmpty";
@@ -36,6 +37,7 @@ function PrChangesView({ sessionId, pr, demo = false, comments, reviewerAgent }:
 	reviewerAgent: string;
 }) {
 	const { t } = useTranslation();
+	const active = useContext(WorkflowActiveContext);
 	const query = useWorkerPrFiles(sessionId, pr, true);
 	const remote = query.data?.files;
 	const review = useMemo(() => buildStaticReview(remote ?? [], `pr-${pr.number}`), [remote, pr.number]);
@@ -58,6 +60,7 @@ function PrChangesView({ sessionId, pr, demo = false, comments, reviewerAgent }:
 			{review.target.files?.length ? (
 				<ExplorerCard>
 					<SessionFileExplorer
+						active={active}
 						commentsUnavailableReason={t("workflow.changes.noComments")}
 						localFilesUnavailableReason={t("workflow.changes.noLocalFiles")}
 						reviewerAgent={reviewerAgent}
@@ -84,6 +87,7 @@ function WorktreeChangesView({ plan, node, sessionId, baseBranch, comments, revi
 	onOpenFile?: OpenFile;
 }) {
 	const { t } = useTranslation();
+	const active = useContext(WorkflowActiveContext);
 	const workspaces = useWorkspaceQuery({ includeCloud: false }).data;
 	const projectKind = filesProjectKind({ workspaceId: plan.projectId, kind: "worker" }, workspaces?.find((workspace) => workspace.id === plan.projectId)?.kind);
 	return (
@@ -94,6 +98,7 @@ function WorktreeChangesView({ plan, node, sessionId, baseBranch, comments, revi
 			</div>
 			<ExplorerCard>
 				<SessionFileExplorer
+					active={active}
 					checkedOutBranch={node.branch || undefined}
 					onOpenFile={onOpenFile ? (path, options) => onOpenFile(path, { ...options, sessionId }) : undefined}
 					projectKind={projectKind}

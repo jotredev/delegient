@@ -2628,6 +2628,8 @@
 	"workflow.changes.commentResolved": "解決済み",
 	"workflow.changes.commentOpen": "未解決",
 	"workflow.changes.otherComments": "このファイルへのその他のコメント(この表示にない行)",
+	"workflow.changes.commentsElsewhere_one": "このビューに表示されないファイルに、レビュアーのコメントが1件あります",
+	"workflow.changes.commentsElsewhere_other": "このビューに表示されないファイルに、レビュアーのコメントが{{count}}件あります",
 	"workflow.changes.viewCommit": "GitHub でコミットを見る",
 	"workflow.changes.noComments": "コメントできません。このワーカーの作業スペースはもう存在しないため、コメントに対応できません。",
 	"workflow.changes.noLocalFiles": "ローカルファイルがありません。このワーカーの作業スペースはもう存在しません。",
