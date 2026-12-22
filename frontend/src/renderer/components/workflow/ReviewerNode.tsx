@@ -1,6 +1,7 @@
 import type { NodeProps } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import { resolveAgentLine } from "../../lib/workflow-agent";
+import { reviewerFailureView } from "../../lib/workflow-panel-model";
 import { isReturned, reviewerPillView } from "../../lib/workflow-presentation";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
@@ -18,6 +19,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const view = reviewerPillView(reviewer);
 	const last = reviewer.rounds[reviewer.rounds.length - 1];
 	const returned = isReturned(node, reviewer);
+	const failure = reviewerFailureView(reviewer);
 	return (
 		<WorkflowNodeShell
 			body={
@@ -28,6 +30,8 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 							<span className="tabular-nums">
 								{t("workflow.reviewer.roundCommit", { round: last.round, commit: last.commit.slice(0, SHORT_COMMIT) })}
 							</span>
+						) : failure ? (
+							t("workflow.reviewer.attemptsNoVerdict", { count: failure.attempts })
 						) : (
 							t("workflow.reviewer.startsOnPr")
 						)}

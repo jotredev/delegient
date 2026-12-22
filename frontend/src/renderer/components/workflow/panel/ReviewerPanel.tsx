@@ -4,8 +4,9 @@ import { useWorkflowAgentDefaults } from "../../../hooks/useWorkflowAgentDefault
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import type { MessageKey } from "../../../i18n/messages";
 import { formatClockTime } from "../../../lib/format-clock";
+import { formatTimeCompact } from "../../../lib/format-time";
 import { mapId } from "../../../lib/workflow-graph";
-import { lastRound, reviewerNextKey, roundVerdict, ruleChecksOf, type RoundVerdict, type RuleCheck } from "../../../lib/workflow-panel-model";
+import { lastRound, reviewerFailureView, reviewerNextKey, roundVerdict, ruleChecksOf, type RoundVerdict, type RuleCheck } from "../../../lib/workflow-panel-model";
 import { type StateView, reviewerPillView, toneClass, workerPillView } from "../../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../../lib/workflow-agent";
 import { cn } from "../../../lib/utils";
@@ -18,6 +19,7 @@ import { ExternalButton } from "./ExternalButton";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelFrame, type PanelLayout } from "./PanelFrame";
 import { PanelSection } from "./PanelSection";
+import { ReviewerFailureActions } from "./ReviewerFailureActions";
 
 type PlanNode = WorkflowPlan["nodes"][number];
 
@@ -97,6 +99,9 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 	const worker = resolveAgentLine({ agent: node.agent, model: "", effort: "" }, defaults.worker);
 	const workerView = workerPillView(node);
 	const rules = ruleChecksOf(reviewer);
+	const failure = reviewerFailureView(reviewer);
+	// Rounds are only the runs that reached a verdict, so none plus a failing streak means it never decided anything.
+	const noVerdict = reviewer.rounds.length === 0 && failure !== null;
 	const criteria = node.brief?.criteria ?? [];
 	const rounds = [...reviewer.rounds].sort((a, b) => a.round - b.round);
 	return (
@@ -134,6 +139,16 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 			title={node.subIssue.title}
 		>
 			<div data-testid="reviewer-panel">
+				{failure ? (
+					<PanelSection title={t("workflow.reviewer.failure.title")}>
+						<p data-testid="reviewer-failure">{t("workflow.reviewer.failure.summary", { count: failure.attempts, reason: t(failure.reasonKey) })}</p>
+					</PanelSection>
+				) : null}
+				{reviewer.status === "failed" && node.workerSessionId ? (
+					<PanelSection title={t("workflow.reviewer.actions.title")}>
+						<ReviewerFailureActions currentHarness={reviewer.agent || reviewer.plannedAgent || ""} projectId={plan.projectId} workerSessionId={node.workerSessionId} />
+					</PanelSection>
+				) : null}
 				<PanelSection title={t("workflow.reviewer.what")}>
 					<p>{t("workflow.reviewer.whatBody")}</p>
 					{criteria.length > 0 ? (
@@ -153,7 +168,11 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 				</PanelSection>
 				<PanelSection title={t("workflow.reviewer.roundsTitle")}>
 					{rounds.length === 0 ? (
-						<PanelEmpty>{t("workflow.reviewer.noRounds")}</PanelEmpty>
+						<PanelEmpty>
+							{noVerdict && failure
+								? t("workflow.reviewer.failedRounds", { count: failure.attempts, time: formatTimeCompact(failure.at) })
+								: t("workflow.reviewer.noRounds")}
+						</PanelEmpty>
 					) : (
 						<ol className="flex flex-col" data-testid="reviewer-rounds">
 							{rounds.map((round) => (
@@ -162,12 +181,14 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 						</ol>
 					)}
 				</PanelSection>
-				<PanelSection title={t("workflow.reviewer.next")}>
-					<p data-testid="reviewer-next">{t(reviewerNextKey(reviewer.status, node.state === "integrated"))}</p>
-				</PanelSection>
+				{failure && reviewer.status === "failed" ? null : (
+					<PanelSection title={t("workflow.reviewer.next")}>
+						<p data-testid="reviewer-next">{t(reviewerNextKey(reviewer.status, node.state === "integrated"))}</p>
+					</PanelSection>
+				)}
 				<PanelSection title={t("workflow.reviewer.rules")}>
 					<p className="mb-2.5 text-control text-muted-foreground" data-testid="rules-intro">
-						{t(rules.intro === "unavailable" ? "workflow.reviewer.rulesUnavailable" : rules.intro === "pending" ? "workflow.reviewer.rulesPending" : "workflow.reviewer.rulesDone")}
+						{t(noVerdict ? "workflow.reviewer.rulesNoVerdict" : rules.intro === "unavailable" ? "workflow.reviewer.rulesUnavailable" : rules.intro === "pending" ? "workflow.reviewer.rulesPending" : "workflow.reviewer.rulesDone")}
 					</p>
 					{rules.checks.length > 0 ? (
 						<ul className="flex flex-col gap-2.5" data-testid="reviewer-rules">

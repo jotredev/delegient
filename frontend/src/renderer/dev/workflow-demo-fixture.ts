@@ -64,8 +64,10 @@ type Spec = {
 	kind?: Node["kind"];
 	agent?: string;
 	dependsOn?: number[];
-	reviewer?: { state: Reviewer["state"]; agent: string; rounds?: Round["verdict"][] } | null;
+	reviewer?: { state: Reviewer["state"]; agent: string; rounds?: Round["verdict"][]; failure?: { attempts: number; reason: NonNullable<Reviewer["lastFailure"]>["reason"]; minutesAgo: number } } | null;
 	pr?: number;
+	/** Replaces the status derived from `state`. */
+	displayStatus?: string;
 	/** A report the orchestrator has not answered yet (the pill keeps the derived status: an active worker still reads «Working»). */
 	pendingReport?: { state: "needs_input" | "stuck"; note: string };
 };
@@ -200,8 +202,10 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 					reviewId: `review-${spec.number}`,
 					rounds: (spec.reviewer.rounds ?? []).map((verdict, i) => ({ ...round(i, verdict, now), ...(spec.number === 43 ? { threadIds: ["thread-1", "thread-2"] } : {}) })),
 					ruleChecksAvailable: true,
+					failedAttempts: spec.reviewer.failure?.attempts ?? 0,
+					...(spec.reviewer.failure ? { lastFailure: { reason: spec.reviewer.failure.reason, at: new Date(now - spec.reviewer.failure.minutesAgo * 60_000).toISOString() } } : {}),
 					state: spec.reviewer.state,
-					status: demoReviewerStatus(spec.reviewer.state, spec.pr !== undefined),
+					status: spec.reviewer.failure ? "failed" : demoReviewerStatus(spec.reviewer.state, spec.pr !== undefined),
 				}
 			: null;
 		const hasPr = spec.pr !== undefined;
@@ -219,7 +223,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 				state: stateOf.get(dep) ?? "waiting_deps",
 			})),
 			dependsOn: (spec.dependsOn ?? []).map(nodeId),
-			displayStatus: DEMO_DISPLAY_STATUS[spec.state],
+			displayStatus: spec.displayStatus ?? DEMO_DISPLAY_STATUS[spec.state],
 			effort: "medium",
 			estimateSeconds: metrics?.estimateSeconds ?? null,
 			id: nodeId(spec.number),
@@ -315,7 +319,12 @@ const LONG_TITLES = [
 	"Tests de extremo a extremo del flujo completo de inicio de sesión",
 ];
 
-export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: string): WorkflowPlan {
+export function workflowDemoPlan(
+	scenario: WorkflowDemoScenario,
+	sessionId: string,
+	/** `failedReviewer` adds #45, a sub-issue whose reviewer gave up, to `midflight`; the dev app asks for it. */
+	{ failedReviewer = false }: { failedReviewer?: boolean } = {},
+): WorkflowPlan {
 	const now = Date.now();
 	const codex = "codex";
 	switch (scenario) {
@@ -354,6 +363,18 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 							reviewer: { state: "changes_requested", agent: codex, rounds: ["changes_requested"] },
 						},
 						{ number: 44, title: "Tests de extremo a extremo", state: "waiting_deps", kind: "e2e", dependsOn: [41, 42, 43], reviewer: null },
+						...(failedReviewer
+							? [
+									{
+										number: 45,
+										title: "Cerrar sesión desde el menú",
+										state: "in_review" as const,
+										pr: 59,
+										displayStatus: "Review failed",
+										reviewer: { state: "waiting_pr" as const, agent: codex, failure: { attempts: 9, reason: "turn_ended_without_submit" as const, minutesAgo: 12 } },
+									},
+								]
+							: []),
 					],
 					now,
 				),

@@ -79,6 +79,7 @@ import { SessionChatSurface } from "./chat/SessionChatSurface";
 import { CHAT_EVENTS_SAFETY_POLL_MS, CloudSessionChatSurface } from "./chat/CloudSessionChatSurface";
 import { useCloudOpening } from "../lib/cloud-opening";
 import { ReviewerChatSurface } from "./chat/ReviewerChatSurface";
+import { takeReviewerTabRequest, useReviewerTabRequestStore } from "../stores/reviewer-tab-request";
 import { CloudReviewerChatSurface } from "./chat/CloudReviewerChatSurface";
 import { SessionInspectorRail, initialInspectorSize, inspectorSizing, sizingGeometryEqual, INSPECTOR_SPRING_MS, INSPECTOR_SPRING_EASING, type InspectorSizing } from "./SessionInspectorRail";
 import { SessionFileExplorer } from "./SessionFileExplorer";
@@ -1451,6 +1452,17 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			[uiSessionId]: activateSessionFile(current[uiSessionId] ?? EMPTY_SESSION_FILE_TABS, null),
 		}));
 	}, [setActiveShellTerminal, uiSessionId]);
+	// «Open conversation» elsewhere (the workflow map) asks for the reviewer tab.
+	// Wait for the reviews read to settle; a session with no reviewer tab drops the ask.
+	const reviewerTabRequested = useReviewerTabRequestStore((state) => state.sessionId === sessionId);
+	const reviewsSettling = session?.cloud ? cloudReviewerQuery.isFetching : reviewerQuery.isFetching;
+	useEffect(() => {
+		if (!reviewerTabRequested || !session) return;
+		if (!reviewerChat && !reviewerTerminal && reviewsSettling) return;
+		if (!takeReviewerTabRequest(sessionId)) return;
+		if (reviewerChat) selectReviewerChat(reviewerChat.reviewId);
+		else if (reviewerTerminal) selectReviewerTerminal(reviewerTerminal);
+	}, [reviewerChat, reviewerTabRequested, reviewerTerminal, reviewsSettling, selectReviewerChat, selectReviewerTerminal, session, sessionId]);
 	// Reveal the requested transcript before it scrolls to the palette hit.
 	const chatFocusRequest = useUiStore((state) => {
 		const request = state.chatMessageFocusRequest;

@@ -51,7 +51,7 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 			top={
 				<>
 					<WorkflowStatusPill label={t(view.labelKey)} view={view} />
-					<span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+					<span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
 						{plan.startedAt ? formatTimeCompact(plan.startedAt, { now }) : null}
 					</span>
 				</>

@@ -77,7 +77,7 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 				<>
 					<WorkflowStatusPill label={t(view.labelKey)} view={view} />
 					{started ? (
-						<span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">{formatTimeCompact(node.stateSince, { now })}</span>
+						<span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{formatTimeCompact(node.stateSince, { now })}</span>
 					) : null}
 				</>
 			}

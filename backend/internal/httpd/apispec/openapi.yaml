@@ -32807,10 +32807,36 @@ components:
       required:
       - plan
       type: object
+    WorkflowReviewerFailureResponse:
+      properties:
+        at:
+          format: date-time
+          type: string
+        reason:
+          enum:
+          - ""
+          - preflight_failed
+          - launch_failed
+          - never_started
+          - exited_during_launch
+          - turn_ended_without_submit
+          - process_exited
+          - timed_out
+          - daemon_restarted
+          - cancel_unconfirmed
+          type: string
+      required:
+      - reason
+      - at
+      type: object
     WorkflowReviewerResponse:
       properties:
         agent:
           type: string
+        failedAttempts:
+          type: integer
+        lastFailure:
+          $ref: '#/components/schemas/WorkflowReviewerFailureResponse'
         plannedAgent:
           type: string
         reviewId:
@@ -32848,6 +32874,7 @@ components:
       - status
       - rounds
       - ruleChecksAvailable
+      - failedAttempts
       type: object
     WorkflowRoundResponse:
       properties:

@@ -54,6 +54,7 @@ const SYNTHESIZED_REVIEWER: WorkflowReviewer = {
 	agent: "",
 	rounds: [],
 	ruleChecksAvailable: false,
+	failedAttempts: 0,
 	state: "waiting_pr",
 	status: "no_pr",
 };

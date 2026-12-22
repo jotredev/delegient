@@ -6,10 +6,13 @@ import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
 import { TooltipProvider } from "../../ui/tooltip";
 
 vi.mock("../../../hooks/useWorkflowAgentDefaults", () => ({ useWorkflowAgentDefaults: () => ({}) }));
+vi.mock("./ReviewerFailureActions", () => ({
+	ReviewerFailureActions: (props: { workerSessionId: string }) => <div data-testid="failure-actions">{props.workerSessionId}</div>,
+}));
 
 import { ReviewerPanel } from "./ReviewerPanel";
 
-const plan = workflowDemoPlan("midflight", "orch");
+const plan = workflowDemoPlan("midflight", "orch", { failedReviewer: true });
 const nodeOf = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as (typeof plan.nodes)[number];
 type Node = (typeof plan.nodes)[number];
 
@@ -108,5 +111,44 @@ describe("ReviewerPanel", () => {
 		const criteria = within(screen.getByTestId("reviewer-criteria")).getAllByRole("listitem");
 		expect(criteria).toHaveLength(3);
 		expect(criteria[1]).toHaveAttribute("data-state", "no");
+	});
+
+	it("says what happened when the reviewer failed, instead of promising a next step", () => {
+		show(nodeOf(45));
+		const panel = screen.getByTestId("workflow-detail-panel");
+		expect(within(panel).getByText("What happened")).toBeInTheDocument();
+		expect(screen.getByTestId("reviewer-failure")).toHaveTextContent("9 attempts without a verdict. Last reason: it finished without recording its verdict.");
+		expect(panel).toHaveTextContent("9 failed attempts (the last one 12m ago)");
+		expect(panel).not.toHaveTextContent("It has not reviewed anything yet");
+		expect(screen.getByTestId("rules-intro")).toHaveTextContent("It did not record a verdict, so no rule was checked.");
+		expect(screen.queryByTestId("reviewer-next")).toBeNull();
+		expect(within(panel).queryByText("What happens next")).toBeNull();
+	});
+
+	it("keeps the next step while the reviewer retries on its own", () => {
+		const node = nodeOf(45);
+		show({ ...node, reviewer: node.reviewer && { ...node.reviewer, status: "retrying", failedAttempts: 1 } });
+		expect(screen.getByTestId("reviewer-failure")).toHaveTextContent("1 attempt without a verdict.");
+		expect(screen.getByTestId("reviewer-next")).toBeInTheDocument();
+	});
+
+	it("shows no failure block for a reviewer with a verdict and no failed attempt", () => {
+		show(nodeOf(41));
+		expect(screen.queryByTestId("reviewer-failure")).toBeNull();
+		expect(screen.getByTestId("reviewer-next")).toBeInTheDocument();
+	});
+
+	it("offers what to do only for a failed reviewer with a worker session", () => {
+		show(nodeOf(45));
+		expect(screen.getByText("What you can do")).toBeInTheDocument();
+		expect(screen.getByTestId("failure-actions")).toHaveTextContent(nodeOf(45).workerSessionId as string);
+	});
+
+	it("offers nothing to do while the reviewer retries on its own or without a worker session", () => {
+		const node = nodeOf(45);
+		show({ ...node, reviewer: node.reviewer && { ...node.reviewer, status: "retrying" } });
+		show({ ...node, workerSessionId: null });
+		expect(screen.queryByTestId("failure-actions")).toBeNull();
+		expect(screen.queryByText("What you can do")).toBeNull();
 	});
 });

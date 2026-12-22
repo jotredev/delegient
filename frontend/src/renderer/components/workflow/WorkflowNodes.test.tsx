@@ -200,6 +200,12 @@ describe("worker and reviewer cards", () => {
 		expect(screen.getByText("No PR yet")).toBeInTheDocument();
 	});
 
+	it("a reviewer that failed without a verdict counts its attempts instead of waiting for the PR", () => {
+		renderNode(ReviewerNode, workflowDemoPlan("midflight", "s1", { failedReviewer: true }), mapId.reviewer("node-45"));
+		expect(screen.getByText("9 attempts without a verdict")).toBeInTheDocument();
+		expect(screen.queryByText("Starts when the PR opens")).toBeNull();
+	});
+
 	it("reviewer pips reflect each round verdict", () => {
 		renderNode(ReviewerNode, workflowDemoPlan("done", "s1"), mapId.reviewer("node-43"));
 		const pips = [...document.querySelectorAll("[data-workflow-pip]")];
@@ -414,5 +420,44 @@ describe("issue, final PR, sync and end nodes", () => {
 	it("says nothing about the queue for a worker that is not in it", () => {
 		renderNode(WorkerNode, workflowDemoPlan("created", "s1"), mapId.worker("node-41"), { queue: [] });
 		expect(screen.queryByText(/No free place/)).not.toBeInTheDocument();
+	});
+});
+
+describe("status pills stay inside their card", () => {
+	const pill = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-workflow-status]")!;
+	const label = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-workflow-status-label]")!;
+
+	it.each([
+		["worker", WorkerNode, mapId.worker("node-42")],
+		["reviewer", ReviewerNode, mapId.reviewer("node-42")],
+	] as const)("the %s card's pill can shrink and ellipsizes its label", (_kind, Component, id) => {
+		const { container } = renderNode(Component, mid(), id);
+		expect(pill(container)).toHaveClass("min-w-0", "max-w-full");
+		expect(label(container)).toHaveClass("min-w-0", "truncate");
+		expect(pill(container).parentElement).toHaveClass("min-w-0", "flex-1");
+	});
+
+	it("the time next to the pill never shrinks under it", () => {
+		const { container } = renderNode(WorkerNode, mid(), mapId.worker("node-42"));
+		expect(pill(container).nextElementSibling).toHaveClass("shrink-0", "whitespace-nowrap");
+	});
+
+	it("a cut label shows in full in a tooltip, and a click on it still opens the card", async () => {
+		const scroll = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(300);
+		const select = vi.fn();
+		const { container } = renderNode(WorkerNode, mid(), mapId.worker("node-43"), { select });
+		fireEvent.focus(pill(container));
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Addressing comments");
+		expect(pill(container)).toHaveClass("pointer-events-auto");
+		fireEvent.click(pill(container));
+		expect(select).toHaveBeenCalledWith({ nodeId: mapId.worker("node-43") });
+		scroll.mockRestore();
+	});
+
+	it("a label that fits gets no tooltip", () => {
+		const { container } = renderNode(WorkerNode, mid(), mapId.worker("node-43"));
+		fireEvent.focus(pill(container));
+		expect(screen.queryByRole("tooltip")).toBeNull();
+		expect(pill(container)).not.toHaveClass("pointer-events-auto");
 	});
 });

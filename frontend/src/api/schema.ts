@@ -11668,8 +11668,16 @@ export interface components {
         WorkflowPlanResponse: {
             plan: components["schemas"]["WorkflowPlan"];
         };
+        WorkflowReviewerFailureResponse: {
+            /** Format: date-time */
+            at: string;
+            /** @enum {string} */
+            reason: "" | "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed";
+        };
         WorkflowReviewerResponse: {
             agent: string;
+            failedAttempts: number;
+            lastFailure?: components["schemas"]["WorkflowReviewerFailureResponse"];
             plannedAgent?: string;
             reviewId: string;
             rounds: components["schemas"]["WorkflowRoundResponse"][];
