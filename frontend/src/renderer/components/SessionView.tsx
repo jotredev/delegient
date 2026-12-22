@@ -3471,7 +3471,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 									className={cn("absolute inset-0 z-10", !workflowActive && "invisible pointer-events-none [content-visibility:hidden]")}
 									inert={!workflowActive ? true : undefined}
 								>
-									<WorkflowTab active={workflowActive} onGoToChat={selectSessionTerminal} session={session} />
+									<WorkflowTab active={workflowActive} onGoToChat={selectSessionTerminal} onOpenFile={openCenterFile} session={session} />
 								</div>
 							) : null}
 							{shownGroup && shownLayout

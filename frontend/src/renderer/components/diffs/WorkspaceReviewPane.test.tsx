@@ -1156,4 +1156,9 @@ describe("WorkspaceReviewPane reviewer comments and static patches", () => {
 		expect((await screen.findAllByText("No local file")).length).toBeGreaterThan(0);
 		for (const button of screen.getAllByRole("button", { name: "Add feedback" })) expect(button).toBeEnabled();
 	});
+
+	it("disables commenting, with the reason, when nobody can receive it", async () => {
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} commentsUnavailableReason="Nobody reads this" filter="" sessionId="sess-1" split={false} />);
+		for (const button of await screen.findAllByRole("button", { name: "Add feedback" })) expect(button).toBeDisabled();
+	});
 });

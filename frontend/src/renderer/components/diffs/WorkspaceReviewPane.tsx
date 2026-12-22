@@ -195,6 +195,7 @@ export function WorkspaceReviewPane({
 	reviewerAgent,
 	staticPatches,
 	localFilesUnavailableReason,
+	commentsUnavailableReason,
 }: {
 	annotation: FileAnnotationModel;
 	/** What to review: the Files header's branch and changes. */
@@ -234,6 +235,8 @@ export function WorkspaceReviewPane({
 	staticPatches?: ReadonlyMap<string, string | null>;
 	/** Set when there are no local files: the actions that need one show disabled with this reason. */
 	localFilesUnavailableReason?: string;
+	/** Set when a comment can't reach the agent: commenting shows disabled with this reason. */
+	commentsUnavailableReason?: string;
 }) {
 	const { t } = useTranslation();
 	const isStatic = staticPatches !== undefined;
@@ -792,7 +795,7 @@ export function WorkspaceReviewPane({
 							collapsedContextThreshold: 8,
 							diffIndicators: "classic",
 							diffStyle: split ? "split" : "unified",
-							enableGutterUtility: true,
+							enableGutterUtility: !commentsUnavailableReason,
 							expansionLineCount: 20,
 							hunkSeparators: "line-info",
 							lineDiffType: "word-alt",
@@ -830,7 +833,7 @@ export function WorkspaceReviewPane({
 								</div>
 							);
 						}}
-						renderGutterUtility={(getHoveredLine, item) => (
+						renderGutterUtility={commentsUnavailableReason ? undefined : (getHoveredLine, item) => (
 							<LineFeedbackButtonControl
 								gutter
 								label={t("files.addFeedback")}
@@ -910,9 +913,13 @@ export function WorkspaceReviewPane({
 														) : null}
 															</>
 														)}
+														{commentsUnavailableReason ? (
+															<UnavailableAction className="@max-[28rem]/review:hidden" label={t("files.addFeedback")} reason={commentsUnavailableReason}><MessageSquarePlus aria-hidden="true" className="size-icon-sm" /></UnavailableAction>
+														) : (
 														<HeaderActionTooltip label={t("files.addFeedback")}>
 															<Button aria-label={t("files.addFeedback")} aria-pressed={fileAnnotationActive} className="@max-[28rem]/review:hidden" onClick={() => annotation.begin({ path: file.path, previousPath: file.previousPath, side: "file", scope, surface: "review", workspaceVersion, fileFingerprint: file.fileFingerprint })} size="icon-xs" type="button" variant="quiet"><MessageSquarePlus aria-hidden="true" className="size-icon-sm" /></Button>
 														</HeaderActionTooltip>
+														)}
 													</div>
 													<DropdownMenu>
 														<HeaderActionTooltip label={t("files.moreFileActions")}>
@@ -943,10 +950,20 @@ export function WorkspaceReviewPane({
 															) : null}
 
 
+															{commentsUnavailableReason ? (
+																<DropdownMenuItem className="gap-2" disabled>
+																	<MessageSquarePlus aria-hidden="true" className="size-icon-sm text-passive" />
+																	<span className="flex flex-col">
+																		{t("files.addFeedback")}
+																		<span className="text-caption text-muted-foreground">{commentsUnavailableReason}</span>
+																	</span>
+																</DropdownMenuItem>
+															) : (
 															<DropdownMenuItem className="gap-2" onSelect={() => { fileMenuHandoffRef.current = true; annotation.begin({ path: file.path, previousPath: file.previousPath, side: "file", scope, surface: "review", workspaceVersion, fileFingerprint: file.fileFingerprint }); }}>
 																<MessageSquarePlus aria-hidden="true" className="size-icon-sm text-passive" />
 																{t("files.addFeedback")}
 															</DropdownMenuItem>
+															)}
 														</DropdownMenuContent>
 													</DropdownMenu>
 													<HeaderActionTooltip label={isViewed ? t("files.markUnviewed", { file: file.path }) : t("files.markViewed", { file: file.path })}>

@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { useWorkflowAgentDefaults } from "../../hooks/useWorkflowAgentDefaults";
 import { useSessionWorkflowPlanQuery } from "../../hooks/useWorkflowPlanQuery";
 import type { WorkspaceSession } from "../../types/workspace";
+import type { FileOpenOptions } from "../FileContentPane";
 import { Button } from "../ui/button";
 import { WorkflowDetailPanel, useSelectedNodeTitle } from "./WorkflowDetailPanel";
 import { WorkflowMap, type WorkflowSelection } from "./WorkflowMap";
@@ -25,11 +26,13 @@ function layoutFor(width: number): PanelLayout {
 }
 
 /** The body of the Workflow tab: query states, then the map and, beside it, the detail panel. */
-export function WorkflowTab({ session, onGoToChat }: {
+export function WorkflowTab({ session, onGoToChat, onOpenFile }: {
 	session: WorkspaceSession;
 	/** The tab stays mounted behind others; the parent hides it. */
 	active: boolean;
 	onGoToChat: () => void;
+	/** Opens a worker's file in a centre tab beside this one. */
+	onOpenFile?: (path: string, options?: FileOpenOptions) => void;
 }) {
 	const { t } = useTranslation();
 	const { plan, isLoading, isError, refetch } = useSessionWorkflowPlanQuery(session.id);
@@ -115,6 +118,7 @@ export function WorkflowTab({ session, onGoToChat }: {
 							<WorkflowDetailPanel
 								layout={layout}
 								onClose={close}
+								onOpenFile={onOpenFile}
 								onSelect={setSelection}
 								plan={plan}
 								selection={selection}

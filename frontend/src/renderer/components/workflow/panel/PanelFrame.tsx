@@ -17,13 +17,15 @@ export type PanelLayout = "beside" | "below" | "sheet";
  * never replays it, and reduced motion skips it. The slot's own slide lives in `PanelSlot`.
  * `.workflow-map` brings the board's `--sb-*` palette to this subtree.
  */
-export function PanelFrame({ title, eyebrow, chips, meta, tabs, layout, onClose, children }: {
+export function PanelFrame({ title, eyebrow, chips, meta, tabs, layout, fill = false, onClose, children }: {
 	title: ReactNode;
 	eyebrow?: ReactNode;
 	chips?: ReactNode;
 	meta?: ReactNode;
 	tabs?: ReactNode;
 	layout: PanelLayout;
+	/** The body takes the panel's remaining height and scrolls itself (the pane scrolls only when too short for it). */
+	fill?: boolean;
 	onClose: () => void;
 	children: ReactNode;
 }) {
@@ -50,8 +52,8 @@ export function PanelFrame({ title, eyebrow, chips, meta, tabs, layout, onClose,
 			data-panel-layout={layout}
 			data-testid="workflow-detail-panel"
 		>
-			<div className="scrollbar-none min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pb-6 pt-4" data-panel-scroll="" ref={scrollRef}>
-				<header className="flex flex-col gap-2 px-1 pb-1.5">
+			<div className={cn("scrollbar-none min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-4 pt-4", fill ? "flex flex-col pb-4" : "pb-6")} data-panel-scroll="" ref={scrollRef}>
+				<header className="flex shrink-0 flex-col gap-2 px-1 pb-1.5">
 					<div className="flex items-center gap-2">
 						<span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">{eyebrow}</span>
 						<Tooltip>
@@ -65,8 +67,8 @@ export function PanelFrame({ title, eyebrow, chips, meta, tabs, layout, onClose,
 					{chips ? <div className="flex flex-wrap items-center gap-2">{chips}</div> : null}
 					{meta ? <div className="flex flex-col gap-0.5 text-control text-muted-foreground">{meta}</div> : null}
 				</header>
-				{tabs}
-				{children}
+				{tabs ? <div className="shrink-0">{tabs}</div> : null}
+				{fill ? <div className="flex min-h-0 flex-[1_0_20rem] flex-col">{children}</div> : children}
 			</div>
 		</aside>
 	);

@@ -1,7 +1,6 @@
 import type { components } from "../../api/schema";
 import type { WorkspaceFileSummary, WorkspaceFilesResponse, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
 import type { MessageKey, PluralMessageKey } from "../i18n/messages";
-import type { DiffRow } from "./diff-parser";
 import type { QueuedSpawn } from "./spawn-response";
 import type { WorkflowNode, WorkflowPlan, WorkflowReviewer } from "./workflow-graph";
 import { workerPillView } from "./workflow-presentation";
@@ -65,7 +64,6 @@ export function summarizeChecks(checks: readonly PrCheck[]): { passed: number; t
 
 // ---- Cambios ----------------------------------------------------------------------------
 
-export type ChangesSelection = { kind: "all" } | { kind: "uncommitted" } | { kind: "commit"; sha: string };
 export type ChangesData = { history: WorkspaceHistoryResponse; manifest: WorkspaceFilesResponse };
 /** Where Cambios reads from: the worker's own worktree, or (once it is gone) the pull request on GitHub. */
 export type ChangesSource = { kind: "workspace" } | { kind: "pr"; number: number; url: string } | { kind: "none" };
@@ -97,13 +95,6 @@ export type SelectionTotals = { files: number; additions: number; deletions: num
 
 const changed = (file: WorkspaceFileSummary) => file.status !== "unmodified";
 
-/** The changed files behind a picker choice: every commit and the work in progress, one commit, or only the uncommitted work. */
-export function filesFor(data: ChangesData, selection: ChangesSelection): WorkspaceFileSummary[] {
-	if (selection.kind === "all") return data.manifest.files.filter(changed);
-	if (selection.kind === "uncommitted") return (data.manifest.sections.uncommitted ?? []).filter(changed);
-	return (data.history.commits.find((commit) => commit.sha === selection.sha)?.files ?? []).filter(changed);
-}
-
 export function selectionTotals(files: readonly WorkspaceFileSummary[]): SelectionTotals {
 	return { files: files.length, additions: files.reduce((sum, f) => sum + f.additions, 0), deletions: files.reduce((sum, f) => sum + f.deletions, 0) };
 }
@@ -112,13 +103,6 @@ export function selectionTotals(files: readonly WorkspaceFileSummary[]): Selecti
 export function uncommittedSummary(data: ChangesData): SelectionTotals | null {
 	const files = (data.manifest.sections.uncommitted ?? []).filter(changed);
 	return files.length > 0 ? selectionTotals(files) : null;
-}
-
-/** The line an editor should open at: the new-file line of the first change, or the old-file line of a pure deletion. */
-export function firstChangedLine(rows: readonly DiffRow[]): number | null {
-	const row = rows.find((candidate) => candidate.kind === "add" || candidate.kind === "del");
-	if (!row) return null;
-	return row.newNo ?? row.oldNo;
 }
 
 export type LineComment = {
@@ -145,13 +129,6 @@ export function threadsToLineComments(threads: readonly SessionPRThread[] | unde
 		out.push({ id: thread.id, path: thread.path, line: thread.line, author: first.author, body: first.body, resolved: thread.resolved, isBot: first.isBot, round: roundOf.get(thread.id) ?? null });
 	}
 	return out;
-}
-
-/** The file to show: the chosen one while it is still listed, else the first file with a reviewer comment, else the first. */
-export function resolveSelectedPath(files: readonly WorkspaceFileSummary[], comments: readonly LineComment[], selected: string | null): string | null {
-	if (selected && files.some((file) => file.path === selected)) return selected;
-	const commented = files.find((file) => comments.some((comment) => comment.path === file.path));
-	return (commented ?? files[0])?.path ?? null;
 }
 
 // ---- Instrucciones ----------------------------------------------------------------------

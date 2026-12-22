@@ -11,6 +11,7 @@ import { IssuePanel } from "./panel/IssuePanel";
 import { ReviewerPanel } from "./panel/ReviewerPanel";
 import { SyncPanel } from "./panel/SyncPanel";
 import { WorkerPanel } from "./panel/WorkerPanel";
+import type { FileOpenOptions } from "../FileContentPane";
 
 export type WorkflowDetailPanelProps = {
 	plan: WorkflowPlan;
@@ -19,6 +20,8 @@ export type WorkflowDetailPanelProps = {
 	onSelect: (selection: WorkflowSelection) => void;
 	/** How the tab lays the panel out; defaults to beside the map. */
 	layout?: PanelLayout;
+	/** Opens a worker's file in a centre tab. */
+	onOpenFile?: (path: string, options?: FileOpenOptions) => void;
 };
 
 /** Title of the selected node, or null when the plan no longer has it. */
@@ -36,7 +39,7 @@ export function useSelectedNodeTitle(plan: WorkflowPlan, nodeId: string): string
 }
 
 /** The side panel of the selected card: a router over the per-node panels. */
-export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, layout = "beside" }: WorkflowDetailPanelProps) {
+export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, onOpenFile, layout = "beside" }: WorkflowDetailPanelProps) {
 	if (selection.nodeId === mapId.issue) {
 		return <IssuePanel layout={layout} nonce={selection} onClose={onClose} onSelect={onSelect} plan={plan} section={selection.section} />;
 	}
@@ -45,7 +48,7 @@ export function WorkflowDetailPanel({ plan, selection, onClose, onSelect, layout
 	if (selection.nodeId === mapId.end) return <EndPanel layout={layout} onClose={onClose} onSelect={onSelect} plan={plan} />;
 	const worker = plan.nodes.find((node) => selection.nodeId === mapId.worker(node.id));
 	if (worker) {
-		return <WorkerPanel key={worker.id} layout={layout} node={worker} onClose={onClose} onSelect={onSelect} plan={plan} />;
+		return <WorkerPanel key={worker.id} layout={layout} node={worker} onClose={onClose} onOpenFile={onOpenFile} onSelect={onSelect} plan={plan} />;
 	}
 	const reviewed = plan.nodes.find((node) => selection.nodeId === mapId.reviewer(node.id));
 	if (reviewed) {
