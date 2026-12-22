@@ -43,7 +43,8 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 					{noPlace ? <div className="text-xs text-muted-foreground">{t("workflow.queue.capacity", { active: noPlace.active, limit: noPlace.limit })}</div> : null}
 					<WorkflowDependencyWait chips={waitingOn} onOpen={(mapId) => select({ nodeId: mapId })} tabbable={tabStopId === id} />
 					{returned ? <div className="text-xs text-(--sb-coral)">{t("workflow.worker.changesRequested")}</div> : null}
-					{node.pendingReport ? (
+					{/* Only while the worker waits on the orchestrator: an active worker already moved on. */}
+					{node.pendingReport && node.displayStatus === "Needs orchestrator" ? (
 						<div
 							className="truncate text-xs text-muted-foreground"
 							data-workflow-pending-report=""

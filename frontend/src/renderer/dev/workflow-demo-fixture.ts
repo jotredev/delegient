@@ -344,7 +344,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 				buildNodes(
 					[
 						{ number: 41, title: "Endpoints OAuth en el daemon", state: "integrated", pr: 56, reviewer: { state: "approved", agent: codex, rounds: ["approved"] } },
-						{ number: 42, title: "Botones de inicio de sesión", state: "working", agent: codex, pendingReport: { state: "needs_input", note: "¿Usamos el botón oficial de GitHub o uno propio?" }, reviewer: { state: "waiting_pr", agent: "" } },
+						{ number: 42, title: "Botones de inicio de sesión", state: "working", agent: codex, reviewer: { state: "waiting_pr", agent: "" } },
 						{
 							number: 43,
 							title: "Guardar sesión y refrescar token",
