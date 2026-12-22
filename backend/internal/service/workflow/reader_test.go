@@ -507,12 +507,12 @@ func orchWithActivity(act domain.ActivityState) domain.Session {
 }
 
 func TestBuildReviewerReportsTheFailingStreak(t *testing.T) {
-	failed := func(min int, reason domain.ReviewFailureReason) domain.ReviewRun {
-		ended := t0.Add(time.Duration(min)*time.Minute + time.Second)
-		return domain.ReviewRun{Status: domain.ReviewRunFailed, FailureReason: reason, CreatedAt: t0.Add(time.Duration(min) * time.Minute), EndedAt: &ended}
+	failed := func(minute int, reason domain.ReviewFailureReason) domain.ReviewRun {
+		ended := t0.Add(time.Duration(minute)*time.Minute + time.Second)
+		return domain.ReviewRun{Status: domain.ReviewRunFailed, FailureReason: reason, CreatedAt: t0.Add(time.Duration(minute) * time.Minute), EndedAt: &ended}
 	}
-	verdicted := func(min int, verdict domain.ReviewVerdict) domain.ReviewRun {
-		return domain.ReviewRun{Status: domain.ReviewRunCompleted, Verdict: verdict, CreatedAt: t0.Add(time.Duration(min) * time.Minute)}
+	verdicted := func(minute int, verdict domain.ReviewVerdict) domain.ReviewRun {
+		return domain.ReviewRun{Status: domain.ReviewRunCompleted, Verdict: verdict, CreatedAt: t0.Add(time.Duration(minute) * time.Minute)}
 	}
 	unended := failed(1, domain.ReviewFailureNone)
 	unended.EndedAt = nil
