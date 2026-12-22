@@ -86,6 +86,7 @@ type fakeStore struct {
 	commentsErr         error
 	reviewRuns          map[domain.SessionID][]domain.CurrentHeadReviewRun
 	interrupted         map[domain.SessionID]bool
+	latestReports       map[domain.SessionID]domain.ReportRecord
 	listPRFactsCalls    int
 	listReviewRunsCalls int
 	num                 int
@@ -239,6 +240,65 @@ func TestInterruptedChatSessionShowsInterruptedOnTheBoard(t *testing.T) {
 	if err != nil || sess.DisplayStatus != "Interrupted" {
 		t.Fatalf("get displayStatus = %q, %v; want Interrupted", sess.DisplayStatus, err)
 	}
+}
+
+func TestPendingWorkerReportShowsNeedsOrchestrator(t *testing.T) {
+	reportAt := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	st := newFakeStore()
+	st.sessions["mer-1"] = domain.SessionRecord{
+		ID: "mer-1", ProjectID: "mer",
+		Activity: domain.Activity{State: domain.ActivityIdle},
+	}
+	answered := domain.SessionRecord{
+		ID: "mer-2", ProjectID: "mer",
+		Activity: domain.Activity{State: domain.ActivityIdle},
+	}
+	answered.Metadata.LatestInteractionAt = reportAt.Add(time.Minute)
+	st.sessions["mer-2"] = answered
+	st.sessions["mer-3"] = domain.SessionRecord{
+		ID: "mer-3", ProjectID: "mer",
+		Activity: domain.Activity{State: domain.ActivityIdle},
+	}
+	st.latestReports = map[domain.SessionID]domain.ReportRecord{
+		"mer-1": {SessionID: "mer-1", State: domain.ReportNeedsInput, Note: "which branch?\nmore", CreatedAt: reportAt},
+		"mer-2": {SessionID: "mer-2", State: domain.ReportNeedsInput, Note: "which branch?", CreatedAt: reportAt},
+		"mer-3": {SessionID: "mer-3", State: domain.ReportDone, Note: "all done", CreatedAt: reportAt},
+	}
+	svc := &Service{store: st}
+
+	check := func(sess domain.Session, pending bool, status domain.DisplayStatus) {
+		t.Helper()
+		if (sess.PendingReport != nil) != pending || sess.DisplayStatus != status {
+			t.Fatalf("%s: pending=%+v status=%q, want pending=%v status=%q", sess.ID, sess.PendingReport, sess.DisplayStatus, pending, status)
+		}
+	}
+	list, err := svc.List(context.Background(), ListFilter{ProjectID: "mer"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sess := range list {
+		switch sess.ID {
+		case "mer-1":
+			check(sess, true, "Needs orchestrator")
+			if sess.PendingReport.State != domain.ReportNeedsInput || sess.PendingReport.Note != "which branch?" || !sess.PendingReport.CreatedAt.Equal(reportAt) {
+				t.Fatalf("pending report = %+v", sess.PendingReport)
+			}
+		case "mer-2":
+			check(sess, false, "Idle")
+		case "mer-3":
+			check(sess, false, "Idle")
+		}
+	}
+	got, err := svc.Get(context.Background(), "mer-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(got, true, "Needs orchestrator")
+	got, err = svc.Get(context.Background(), "mer-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	check(got, false, "Idle")
 }
 
 func TestTaskPreparationsStayOutOfSessionReads(t *testing.T) {
@@ -667,6 +727,16 @@ func (f *fakeStore) ListInterruptedSessions(_ context.Context, ids []domain.Sess
 	for _, id := range ids {
 		if f.interrupted[id] {
 			out[id] = true
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeStore) LatestReportsForSessions(_ context.Context, ids []domain.SessionID) (map[domain.SessionID]domain.ReportRecord, error) {
+	out := make(map[domain.SessionID]domain.ReportRecord, len(ids))
+	for _, id := range ids {
+		if rep, ok := f.latestReports[id]; ok {
+			out[id] = rep
 		}
 	}
 	return out, nil
@@ -6067,7 +6137,7 @@ func TestToSessionWithFactsRemapsTransferredAliasReviewRuns(t *testing.T) {
 		CreatedAt: rec.UpdatedAt,
 	}}
 
-	sess, err := (&Service{store: st, clock: func() time.Time { return rec.UpdatedAt.Add(2 * time.Minute) }}).toSessionWithFacts(context.Background(), rec, st.prFacts[rec.ID], st.reviewRuns[rec.ID], false, nil, domain.SessionCleanupRecord{})
+	sess, err := (&Service{store: st, clock: func() time.Time { return rec.UpdatedAt.Add(2 * time.Minute) }}).toSessionWithFacts(context.Background(), rec, st.prFacts[rec.ID], st.reviewRuns[rec.ID], false, nil, nil, domain.SessionCleanupRecord{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -6125,7 +6195,7 @@ func TestToSessionWithFactsCanonicalAliasRunSupersedesOlderAliasRun(t *testing.T
 		},
 	}
 
-	sess, err := (&Service{store: st, clock: func() time.Time { return rec.UpdatedAt.Add(2 * time.Minute) }}).toSessionWithFacts(context.Background(), rec, st.prFacts[rec.ID], st.reviewRuns[rec.ID], false, nil, domain.SessionCleanupRecord{})
+	sess, err := (&Service{store: st, clock: func() time.Time { return rec.UpdatedAt.Add(2 * time.Minute) }}).toSessionWithFacts(context.Background(), rec, st.prFacts[rec.ID], st.reviewRuns[rec.ID], false, nil, nil, domain.SessionCleanupRecord{})
 	if err != nil {
 		t.Fatal(err)
 	}
