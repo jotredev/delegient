@@ -94,6 +94,27 @@ describe("worker and reviewer cards", () => {
 		expect(screen.getByText("Its reviewer asked for changes")).toBeInTheDocument();
 	});
 
+	it("worker with a pending report shows the note in a single titled line, one without shows nothing", () => {
+		const { container, unmount } = renderNode(WorkerNode, mid(), mapId.worker("node-42"));
+		const line = container.querySelector("[data-workflow-pending-report]");
+		expect(line).toHaveTextContent("Needs the orchestrator: ¿Usamos el botón oficial de GitHub o uno propio?");
+		expect(line).toHaveAttribute("title", "Needs the orchestrator: ¿Usamos el botón oficial de GitHub o uno propio?");
+		unmount();
+		const other = renderNode(WorkerNode, mid(), mapId.worker("node-43"));
+		expect(other.container.querySelector("[data-workflow-pending-report]")).toBeNull();
+	});
+
+	it("issue node says it waits for your answer while the orchestrator asks, and its plan status otherwise", () => {
+		const plan = mid();
+		const { unmount } = renderNode(IssueNode, { ...plan, orchestratorWaiting: true }, mapId.issue);
+		expect(screen.getByText("Waiting for your answer")).toBeInTheDocument();
+		expect(document.querySelector(".wf-tone-needs-you")).not.toBeNull();
+		unmount();
+		renderNode(IssueNode, plan, mapId.issue);
+		expect(screen.queryByText("Waiting for your answer")).toBeNull();
+		expect(screen.getByText("In progress")).toBeInTheDocument();
+	});
+
 	it("worker pill reads the derived display status, not the timing state", () => {
 		const plan = mid();
 		const worker = { ...plan.nodes.find((n) => n.subIssue.number === 42)!, state: "working" as const, displayStatus: "Checking" };

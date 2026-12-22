@@ -43,6 +43,15 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 					{noPlace ? <div className="text-xs text-muted-foreground">{t("workflow.queue.capacity", { active: noPlace.active, limit: noPlace.limit })}</div> : null}
 					<WorkflowDependencyWait chips={waitingOn} onOpen={(mapId) => select({ nodeId: mapId })} tabbable={tabStopId === id} />
 					{returned ? <div className="text-xs text-(--sb-coral)">{t("workflow.worker.changesRequested")}</div> : null}
+					{node.pendingReport ? (
+						<div
+							className="truncate text-xs text-muted-foreground"
+							data-workflow-pending-report=""
+							title={t("workflow.worker.pendingReport", { note: node.pendingReport.note })}
+						>
+							{t("workflow.worker.pendingReport", { note: node.pendingReport.note })}
+						</div>
+					) : null}
 					{live ? (
 						<div aria-hidden="true" className="wf-progress relative mt-1 h-[3px] overflow-hidden rounded-full bg-(--sb-chip)">
 							<i className="absolute inset-y-0 left-0 w-[42%] rounded-full bg-(--sb-blue)" />

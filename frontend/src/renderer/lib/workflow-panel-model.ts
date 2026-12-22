@@ -4,6 +4,7 @@ import type { MessageKey, PluralMessageKey } from "../i18n/messages";
 import type { DiffRow } from "./diff-parser";
 import type { QueuedSpawn } from "./spawn-response";
 import type { WorkflowNode, WorkflowPlan, WorkflowReviewer } from "./workflow-graph";
+import { workerPillView } from "./workflow-presentation";
 
 export type PlanNode = WorkflowNode;
 export type PrRemoteFile = components["schemas"]["PRRemoteFile"];
@@ -532,7 +533,6 @@ export function ruleChecksOf(reviewer: Pick<WorkflowReviewer, "rounds" | "ruleCh
 	return { intro: checks.length === 0 || checks.some((check) => check.status === "pending") ? "pending" : "done", checks };
 }
 
-const WORKING_STATES: ReadonlySet<PlanNode["state"]> = new Set(["working", "fixing", "waiting_ci", "in_review", "waiting_human", "ready_to_integrate"]);
 const WAITING_STATES: ReadonlySet<PlanNode["state"]> = new Set(["queued", "waiting_deps"]);
 
 /** The nodes that are sub-issues of the plan (a sync node is not one). */
@@ -540,15 +540,27 @@ export function subIssueNodes(plan: WorkflowPlan): PlanNode[] {
 	return plan.nodes.filter((node) => node.kind !== "sync");
 }
 
-/** How many sub-issues are done, in progress or still waiting: the «1 integrated · 2 working · 1 waiting» line. */
+/**
+ * How many sub-issues are done, in progress or still waiting: the «1 integrated · 2 working · 1 waiting» line.
+ * Counted from the derived status the pill shows (`workerPillView`), not the timing state: a worker with a
+ * live session is working even when its status is grey (e.g. «Needs orchestrator»); only a node without a
+ * session that is queued or waits on dependencies is waiting. Failed and terminated nodes count in none.
+ */
 export function issueTally(plan: WorkflowPlan): { total: number; integrated: number; working: number; waiting: number } {
 	const nodes = subIssueNodes(plan);
-	return {
-		total: nodes.length,
-		integrated: nodes.filter((node) => node.state === "integrated").length,
-		working: nodes.filter((node) => WORKING_STATES.has(node.state)).length,
-		waiting: nodes.filter((node) => WAITING_STATES.has(node.state)).length,
-	};
+	let integrated = 0;
+	let working = 0;
+	let waiting = 0;
+	for (const node of nodes) {
+		const { tone } = workerPillView(node);
+		if (tone === "merged") integrated++;
+		else if (tone === "failure") continue;
+		else if (tone === "idle") {
+			if (node.displayStatus) working++;
+			else if (WAITING_STATES.has(node.state)) waiting++;
+		} else working++;
+	}
+	return { total: nodes.length, integrated, working, waiting };
 }
 
 /** The orchestrator's estimate for the whole issue: the sum of the workers' estimates, only when EVERY worker has one. */

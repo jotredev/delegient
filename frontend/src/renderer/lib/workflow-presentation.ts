@@ -50,6 +50,15 @@ export function planStatusView(status: WorkflowPlan["status"]): StateView {
 	}
 }
 
+/**
+ * The issue card's pill: the orchestrator waiting on the person's answer wins over the plan
+ * status; otherwise the plan status. Needs-you tone with the alert glyph (the amber question
+ * mark of DESIGN.md has no separate pill glyph, the board's "needs you" pill uses this one).
+ */
+export function issuePillView(plan: Pick<WorkflowPlan, "status" | "orchestratorWaiting">): StateView {
+	return plan.orchestratorWaiting ? view("needs-you", "workflow.plan.waitingForYou", "alert") : planStatusView(plan.status);
+}
+
 /** Tone classes live in workflow-map.css and read the board's tokens (`--sb-*`). */
 export function toneClass(tone: NodeTone): string {
 	return `wf-tone-${tone}`;

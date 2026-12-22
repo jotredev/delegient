@@ -66,6 +66,8 @@ type Spec = {
 	dependsOn?: number[];
 	reviewer?: { state: Reviewer["state"]; agent: string; rounds?: Round["verdict"][] } | null;
 	pr?: number;
+	/** A report the orchestrator has not answered yet (the pill keeps the derived status: an active worker still reads «Working»). */
+	pendingReport?: { state: "needs_input" | "stuck"; note: string };
 };
 
 /** The status the daemon derives for a worker with a session; nodes without one carry none. */
@@ -223,6 +225,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 			id: nodeId(spec.number),
 			kind: spec.kind ?? "worker",
 			model: "",
+			...(spec.pendingReport ? { pendingReport: { ...spec.pendingReport, createdAt: new Date(now - 4 * 60_000).toISOString() } } : {}),
 			position,
 			pr: hasPr
 				? {
@@ -341,7 +344,7 @@ export function workflowDemoPlan(scenario: WorkflowDemoScenario, sessionId: stri
 				buildNodes(
 					[
 						{ number: 41, title: "Endpoints OAuth en el daemon", state: "integrated", pr: 56, reviewer: { state: "approved", agent: codex, rounds: ["approved"] } },
-						{ number: 42, title: "Botones de inicio de sesión", state: "working", agent: codex, reviewer: { state: "waiting_pr", agent: "" } },
+						{ number: 42, title: "Botones de inicio de sesión", state: "working", agent: codex, pendingReport: { state: "needs_input", note: "¿Usamos el botón oficial de GitHub o uno propio?" }, reviewer: { state: "waiting_pr", agent: "" } },
 						{
 							number: 43,
 							title: "Guardar sesión y refrescar token",
