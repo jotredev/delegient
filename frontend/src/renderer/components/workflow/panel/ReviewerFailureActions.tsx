@@ -40,10 +40,11 @@ export function ReviewerFailureActions({ workerSessionId, hostId, projectId, cur
 		fallbackAgents: [],
 	}).sort((a, b) => a.priorityRank - b.priorityRank || a.label.localeCompare(b.label));
 
-	const trigger = async () => {
+	// Retry names the reviewer that failed; after a switch the worker's new reviewer is already selected.
+	const trigger = async (harness?: ReviewerHarnessId) => {
 		const { error } = await clientForSessionHost(hostId).POST("/api/v1/sessions/{sessionId}/reviews/trigger", {
 			params: { path },
-			body: { rerun: true },
+			body: { ...(harness ? { harness } : {}), rerun: true },
 		});
 		if (error) throw apiErrorException(error, t("inspector.unableStartReview"));
 	};
@@ -51,7 +52,7 @@ export function ReviewerFailureActions({ workerSessionId, hostId, projectId, cur
 		void queryClient.invalidateQueries({ queryKey: workflowPlanQueryRoot });
 		void queryClient.invalidateQueries({ queryKey: reviewsKey });
 	};
-	const retry = useMutation({ mutationFn: trigger, onSettled: refresh });
+	const retry = useMutation({ mutationFn: () => trigger(KNOWN_REVIEWER_HARNESS_IDS.has(currentHarness) ? (currentHarness as ReviewerHarnessId) : undefined), onSettled: refresh });
 	const switchReviewer = useMutation({
 		// The worker's view holds its reviewer tab while a switch is in flight.
 		mutationKey: [...reviewsKey, "switch-reviewer"],

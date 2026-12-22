@@ -53,11 +53,11 @@ describe("ReviewerFailureActions", () => {
 		agentsState.data = { agents: [agent("codex", "Codex"), agent("claude-code", "Claude Code"), agent("aider", "Aider", "not_installed")] };
 	});
 
-	it("retries with a rerun on the worker's trigger endpoint and refreshes the plan", async () => {
+	it("retries the reviewer that failed with a rerun on the worker's trigger endpoint and refreshes the plan", async () => {
 		const invalidate = show();
 		await userEvent.click(retry());
 		expect(postMock).toHaveBeenCalledTimes(1);
-		expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/reviews/trigger", { ...path, body: { rerun: true } });
+		expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/reviews/trigger", { ...path, body: { harness: "codex", rerun: true } });
 		await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["workflow-plan"] }));
 		expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session-reviews", "worker-1"] });
 	});

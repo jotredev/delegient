@@ -371,10 +371,10 @@ describe("queuedEntryFor", () => {
 describe("reviewerFailureView", () => {
 	const at = "2026-12-22T10:00:00Z";
 	// The daemon's enum, plus whatever a newer daemon might send.
-	const reviewer = (failedAttempts: number, reason = "timed_out") => ({ failedAttempts, lastFailure: { reason: reason as "timed_out", at } });
+	const reviewer = (failedAttempts: number, reason = "timed_out") => ({ status: "failed" as const, failedAttempts, lastFailure: { reason: reason as "timed_out", at } });
 
 	it("is null without a failed attempt", () => {
-		expect(reviewerFailureView({ failedAttempts: 0 })).toBeNull();
+		expect(reviewerFailureView({ status: "failed", failedAttempts: 0 })).toBeNull();
 		expect(reviewerFailureView(reviewer(0))).toBeNull();
 	});
 
@@ -386,7 +386,11 @@ describe("reviewerFailureView", () => {
 		expect(reviewerFailureView(reviewer(1, reason))?.reasonKey).toBe("workflow.reviewer.failure.reason.unknown");
 	});
 
+	it.each(["reviewing", "scheduled", "approved", "changes_requested", "no_pr", "cancelled"] as const)("hides an old streak while the reviewer is %s", (status) => {
+		expect(reviewerFailureView({ ...reviewer(9), status })).toBeNull();
+	});
+
 	it("reads a streak without a last failure as unknown", () => {
-		expect(reviewerFailureView({ failedAttempts: 2 })).toEqual({ attempts: 2, reasonKey: "workflow.reviewer.failure.reason.unknown", at: "" });
+		expect(reviewerFailureView({ status: "retrying", failedAttempts: 2 })).toEqual({ attempts: 2, reasonKey: "workflow.reviewer.failure.reason.unknown", at: "" });
 	});
 });

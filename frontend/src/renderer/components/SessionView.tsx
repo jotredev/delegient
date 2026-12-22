@@ -1459,7 +1459,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 	useEffect(() => {
 		if (!reviewerTabRequested || !session) return;
 		if (!reviewerChat && !reviewerTerminal && reviewsSettling) return;
-		takeReviewerTabRequest(sessionId);
+		if (!takeReviewerTabRequest(sessionId)) return;
 		if (reviewerChat) selectReviewerChat(reviewerChat.reviewId);
 		else if (reviewerTerminal) selectReviewerTerminal(reviewerTerminal);
 	}, [reviewerChat, reviewerTabRequested, reviewerTerminal, reviewsSettling, selectReviewerChat, selectReviewerTerminal, session, sessionId]);

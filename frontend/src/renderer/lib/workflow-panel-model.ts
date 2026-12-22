@@ -535,8 +535,13 @@ const REVIEWER_FAILURE_REASONS: ReadonlySet<string> = new Set([
 	"cancel_unconfirmed",
 ]);
 
-/** The reviewer's failing streak since its last verdict, or null when there is none. An unrecognized reason reads as unknown. */
-export function reviewerFailureView(reviewer: Pick<WorkflowReviewer, "failedAttempts" | "lastFailure">): { attempts: number; reasonKey: MessageKey; at: string } | null {
+/**
+ * The reviewer's failing streak since its last verdict, or null when there is none. Only a reviewer that is
+ * failed or retrying reports it: once a new pass is scheduled or running, the old streak is history. An
+ * unrecognized reason reads as unknown.
+ */
+export function reviewerFailureView(reviewer: Pick<WorkflowReviewer, "status" | "failedAttempts" | "lastFailure">): { attempts: number; reasonKey: MessageKey; at: string } | null {
+	if (reviewer.status !== "failed" && reviewer.status !== "retrying") return null;
 	if (!(reviewer.failedAttempts > 0)) return null;
 	const reason = reviewer.lastFailure?.reason ?? "";
 	return {

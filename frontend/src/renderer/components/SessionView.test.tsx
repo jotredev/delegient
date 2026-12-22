@@ -33,7 +33,7 @@ import { CloudCpError } from "../lib/cloud-cp/errors";
 import { useFileAttachments, type FileAttachment } from "../hooks/useFileAttachments";
 import { forgetSharedSessions, rememberSharedSessions } from "../lib/shared-session-memory";
 import { useMainViewVisible } from "../lib/main-view-visibility";
-import { requestReviewerTab, takeReviewerTabRequest, useReviewerTabRequestStore } from "../stores/reviewer-tab-request";
+import { REVIEWER_TAB_REQUEST_TTL_MS, requestReviewerTab, takeReviewerTabRequest, useReviewerTabRequestStore } from "../stores/reviewer-tab-request";
 
 const navigateMock = vi.hoisted(() => vi.fn());
 const annotationOpen = vi.hoisted(() => ({ current: undefined as import("../../shared/chat-file-reference").OpenFileAnnotation | undefined }));
@@ -3226,6 +3226,18 @@ describe("SessionView", () => {
 		act(() => requestReviewerTab("sess-1"));
 		expect(await screen.findByTestId("reviewer-chat-surface")).toHaveTextContent("review-1");
 		expect(takeReviewerTabRequest("sess-1")).toBe(false);
+	});
+
+	it("ignores an expired reviewer tab request on a later visit", async () => {
+		const view = render(<SessionView sessionId="sess-1" />);
+		act(() => view.client.setQueryData(["session-reviews", "sess-1"], {
+			reviewerHandleId: "review-chat:review-1",
+			reviewerSurface: { mode: "chat", reviewId: "review-1", harness: "codex" },
+			reviews: [], runs: [],
+		}));
+		act(() => useReviewerTabRequestStore.setState({ sessionId: "sess-1", requestedAt: Date.now() - REVIEWER_TAB_REQUEST_TTL_MS - 1 }));
+		await waitFor(() => expect(useReviewerTabRequestStore.getState().sessionId).toBeNull());
+		expect(screen.queryByTestId("reviewer-chat-surface")).not.toBeInTheDocument();
 	});
 
 	it("drops a reviewer tab request when the session has no reviewer tab", async () => {
