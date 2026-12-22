@@ -800,7 +800,7 @@ export function FileAnnotationComposer({ annotation, target }: { annotation: Fil
 	return (
 		<div className="p-2 font-sans">
 			<form
-				className="rounded-(--radius-group) bg-group px-3 py-2.5"
+				className="rounded-(--radius-group) bg-(--group) px-3 py-2.5"
 				onSubmit={(event) => {
 					event.preventDefault();
 					submit();

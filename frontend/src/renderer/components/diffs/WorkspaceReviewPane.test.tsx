@@ -898,7 +898,11 @@ describe("WorkspaceReviewPane", () => {
 		// A popover under the header, portaled above the list (so a later file's
 		// header can't cover it), not a row inside one diff column.
 		// (jsdom boxes are zero-sized, so Radix's hideWhenDetached hides it from role queries.)
-		expect(composer.closest('[role="dialog"]')).toHaveAttribute("aria-label", "Add feedback");
+		const popover = composer.closest('[role="dialog"]');
+		expect(popover).toHaveAttribute("aria-label", "Add feedback");
+		// The popover keeps its opaque flyout surface, with the box flat inside it.
+		expect(popover).toHaveClass("bg-(--flyout)", "shadow-(--shadow-flyout)", "rounded-(--radius-group)", "[&_form]:bg-transparent");
+		expect(popover).not.toHaveClass("bg-transparent");
 		expect(composer.closest("[data-annotation-line]")).toBeNull();
 		expect(screen.getByTestId("code-view").querySelector("[data-annotation-line]")).toBeNull();
 	});
