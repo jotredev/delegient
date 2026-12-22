@@ -3597,6 +3597,7 @@
 	"displayStatus.working": "En cours",
 	"displayStatus.blocked": "Bloqué",
 	"displayStatus.needsInput": "Réponse requise",
+	"displayStatus.needsOrchestrator": "Nécessite l'orchestrateur",
 	"displayStatus.exited": "Terminé",
 	"displayStatus.noSignal": "Aucun signal",
 	"displayStatus.interrupted": "Interrompu",

@@ -4150,6 +4150,7 @@
 	"displayStatus.working": "В работе",
 	"displayStatus.blocked": "Заблокировано",
 	"displayStatus.needsInput": "Требуется ввод",
+	"displayStatus.needsOrchestrator": "Нужен оркестратор",
 	"displayStatus.exited": "Завершено",
 	"displayStatus.noSignal": "Нет сигнала",
 	"displayStatus.interrupted": "Прервано",

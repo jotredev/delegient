@@ -3531,6 +3531,7 @@
 	"displayStatus.working": "작업 중",
 	"displayStatus.blocked": "차단됨",
 	"displayStatus.needsInput": "입력 필요",
+	"displayStatus.needsOrchestrator": "오케스트레이터 필요",
 	"displayStatus.exited": "종료됨",
 	"displayStatus.noSignal": "신호 없음",
 	"displayStatus.interrupted": "중단됨",

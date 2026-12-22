@@ -3531,6 +3531,7 @@
 	"displayStatus.working": "In Arbeit",
 	"displayStatus.blocked": "Blockiert",
 	"displayStatus.needsInput": "Eingabe erforderlich",
+	"displayStatus.needsOrchestrator": "Braucht den Orchestrator",
 	"displayStatus.exited": "Beendet",
 	"displayStatus.noSignal": "Kein Signal",
 	"displayStatus.interrupted": "Unterbrochen",

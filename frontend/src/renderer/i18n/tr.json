@@ -4056,6 +4056,7 @@
 	"displayStatus.working": "Çalışıyor",
 	"displayStatus.blocked": "Engellendi",
 	"displayStatus.needsInput": "Yanıt bekliyor",
+	"displayStatus.needsOrchestrator": "Orkestratör gerekiyor",
 	"displayStatus.exited": "Sona erdi",
 	"displayStatus.noSignal": "Sinyal yok",
 	"displayStatus.interrupted": "Kesintiye uğradı",

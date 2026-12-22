@@ -24,6 +24,7 @@ const PINNED_DISPLAY: Record<string, [tone: string, glyph: string, needsYou: boo
 	Working: ["working", "spinner", false],
 	Blocked: ["in-review", "question", true],
 	"Needs input": ["in-review", "question", true],
+	"Needs orchestrator": ["idle", "dot", false],
 	"Fixing CI failures": ["working", "spinner", false],
 	"Addressing comments": ["working", "spinner", false],
 	Draft: ["idle", "dot", false],
