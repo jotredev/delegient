@@ -21,6 +21,12 @@ describe("staticPatchFor", () => {
 		expect(parse({ status: "renamed", path: "src/new name.ts", previousPath: "src/old name.ts" })).toMatchObject([{ name: "src/new name.ts", prevName: "src/old name.ts", type: "rename-changed" }]);
 	});
 
+	it("uses a patch that already carries its file headers as it comes", () => {
+		const headed = "diff --git a/src/a.ts b/src/a.ts\n--- a/src/a.ts\n+++ b/src/a.ts\n@@ -1 +1 @@\n-a\n+b";
+		expect(staticPatchFor(file({ patch: headed }))).toBe(`${headed}\n`);
+		expect(parse({ patch: headed })).toMatchObject([{ name: "src/a.ts", type: "change" }]);
+	});
+
 	it("has no patch when GitHub left it out", () => {
 		expect(staticPatchFor(file({ patchOmitted: true }))).toBeNull();
 		expect(staticPatchFor(file({ patch: "" }))).toBeNull();

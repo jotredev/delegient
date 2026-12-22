@@ -12,6 +12,8 @@ export type StaticReview = {
 /** GitHub's patch is hunks only, so this adds the file headers a patch parser needs. Null when there is no patch. */
 export function staticPatchFor(file: PrRemoteFile): string | null {
 	if (file.patchOmitted || !file.patch) return null;
+	// A patch that already carries its file headers is used as it comes.
+	if (file.patch.startsWith("diff --git ")) return file.patch.endsWith("\n") ? file.patch : `${file.patch}\n`;
 	const from = file.previousPath || file.path;
 	// Git ends a ---/+++ name holding a space with a tab, so it isn't read as a timestamp.
 	const name = (prefix: string, path: string) => `${prefix}/${path}${path.includes(" ") ? "\t" : ""}`;
