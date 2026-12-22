@@ -11,7 +11,6 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	fetchFirstRequest: vi.fn().mockResolvedValue(null),
 	fetchWorkerPrs: vi.fn().mockResolvedValue([]),
 	fetchWorkerChanges: vi.fn().mockResolvedValue({ data: null, demo: false }),
-	fetchWorkerFileDiff: vi.fn().mockResolvedValue({ patch: "", deferred: null, error: null }),
 	fetchWorkerPrFiles: vi.fn().mockResolvedValue({ files: [], truncated: false }),
 	fetchDeliveredPrompts: vi.fn().mockResolvedValue([{ createdAt: "2026-12-09T12:00:00Z", id: 1, origin: "orchestrator", role: "task", text: "The brief" }]),
 	fetchToolCalls: vi.fn().mockResolvedValue([]),
@@ -22,9 +21,10 @@ vi.mock("../../../lib/workflow-panel-queries", () => ({
 	fetchWorkflowNodeTime: vi.fn().mockResolvedValue({ perNode: null, segments: [], serverNow: "2026-12-09T12:00:00Z" }),
 	TOOL_CALLS_PAGE: 50,
 	SESSION_EVENTS_LIMIT: 500,
-	workflowPanelKeys: { prompts: (id: string) => ["pr", id], toolCalls: (id: string, k: string) => ["tc", id, k], servers: (id: string) => ["sv", id], mcpUsage: (id: string) => ["mu", id], events: (id: string) => ["ev", id], time: (id: string) => ["tm", id], nodeTime: (id: string, n: string) => ["nt", id, n], firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], prFiles: (id: string, n: number) => ["pf", id, n], fileDiff: (id: string, _s: unknown, path: string) => ["fd", id, path] },
+	workflowPanelKeys: { prompts: (id: string) => ["pr", id], toolCalls: (id: string, k: string) => ["tc", id, k], servers: (id: string) => ["sv", id], mcpUsage: (id: string) => ["mu", id], events: (id: string) => ["ev", id], time: (id: string) => ["tm", id], nodeTime: (id: string, n: string) => ["nt", id, n], firstRequest: (id: string) => ["fr", id], scm: (id: string) => ["scm", id], changes: (id: string) => ["ch", id], prFiles: (id: string, n: number) => ["pf", id, n] },
 }));
 
+vi.mock("./WorkerChangesTab", () => ({ WorkerChangesTab: ({ onOpenFile }: { onOpenFile?: (path: string) => void }) => <button onClick={() => onOpenFile?.("a.go")} type="button">open a.go</button> }));
 vi.mock("../../charts/LazyCharts", () => ({ LazyStackedBarChart: () => null, LazyTimelineChart: () => null }));
 
 import { WorkerPanel } from "./WorkerPanel";
@@ -66,6 +66,15 @@ describe("WorkerPanel", () => {
 		expect(screen.getByRole("radio", { name: "Summary" })).toHaveAttribute("aria-checked", "true");
 		await userEvent.setup().click(screen.getByRole("button", { name: "Close details" }));
 		expect(p.onClose).toHaveBeenCalled();
+	});
+
+	it("hands the Changes tab the centre file opener", async () => {
+		const user = userEvent.setup();
+		const onOpenFile = vi.fn();
+		render(wrap(<WorkerPanel {...props()} node={nodeOf(43)} onOpenFile={onOpenFile} />));
+		await user.click(screen.getByRole("radio", { name: "Changes" }));
+		await user.click(screen.getByRole("button", { name: "open a.go" }));
+		expect(onOpenFile).toHaveBeenCalledWith("a.go");
 	});
 
 	it("opens Time and Usage in their own tabs instead of a placeholder", async () => {

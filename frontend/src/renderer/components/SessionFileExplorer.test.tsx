@@ -13,6 +13,7 @@ import type { TreeNode } from "../hooks/useSessionWorkspaceTree";
 
 const { getMock, postMock, hostAGetMock, hostBGetMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn(), hostAGetMock: vi.fn(), hostBGetMock: vi.fn() }));
 
+import { buildStaticReview } from "./diffs/static-review";
 vi.mock("../lib/api-client", () => ({
 	apiClient: { GET: getMock, POST: postMock },
 	getApiBaseUrl: () => "",
@@ -80,9 +81,12 @@ vi.mock("./FileContentPane", () => ({
 }));
 
 vi.mock("./diffs/WorkspaceReviewPane", () => ({
-	WorkspaceReviewPane: ({ canOpenInCenter = true, collapseRequest, filter, onAllCollapsedChange, onBrowseAll, onOpenFile, scrollRequest, target }: { canOpenInCenter?: boolean; collapseRequest?: { expand: boolean; key: number }; filter: string; onAllCollapsedChange?: (allCollapsed: boolean) => void; onBrowseAll?: () => void; onOpenFile?: (path: string, options?: { editing?: boolean; mode?: "diff" | "file" | "rendered" }) => void; scrollRequest?: { path: string; key: number }; target: ReviewTarget }) => (
+	WorkspaceReviewPane: ({ reviewerComments, reviewerAgent, reviewerCommentPlacement, staticPatches, localFilesUnavailableReason, canOpenInCenter = true, collapseRequest, filter, onAllCollapsedChange, onBrowseAll, onOpenFile, scrollRequest, target }: { reviewerComments?: readonly { id: string }[]; reviewerAgent?: string; reviewerCommentPlacement?: "inline" | "header"; staticPatches?: ReadonlyMap<string, string | null>; localFilesUnavailableReason?: string; canOpenInCenter?: boolean; collapseRequest?: { expand: boolean; key: number }; filter: string; onAllCollapsedChange?: (allCollapsed: boolean) => void; onBrowseAll?: () => void; onOpenFile?: (path: string, options?: { editing?: boolean; mode?: "diff" | "file" | "rendered" }) => void; scrollRequest?: { path: string; key: number }; target: ReviewTarget }) => (
 		<div data-testid="review-pane">
 			<span data-testid="review-filter">{filter}</span>
+			<span data-testid="review-comments">{[reviewerAgent, ...(reviewerComments ?? []).map((comment) => comment.id), localFilesUnavailableReason].filter(Boolean).join(" ")}</span>
+			<span data-testid="review-placement">{reviewerCommentPlacement}</span>
+			<span data-testid="review-static">{Array.from(staticPatches?.keys() ?? []).join(" ")}</span>
 			<span data-testid="review-scroll">{scrollRequest ? `${scrollRequest.path}:${scrollRequest.key}` : ""}</span>
 			<span data-state={target.state} data-testid="review-target">{target.key}</span>
 			<span data-testid="review-collapse">{collapseRequest ? `${collapseRequest.expand ? "expand" : "collapse"}:${collapseRequest.key}` : ""}</span>
@@ -133,6 +137,35 @@ describe("SessionFileExplorer", () => {
 		renderWithQuery(<SessionFileExplorer sessionId="starting-session" workspacePending />);
 		expect(screen.getByText("Setting up this session's workspace…")).toBeTruthy();
 		expect(getMock).not.toHaveBeenCalled();
+	});
+
+	it("hands the reviewer's comments to the review", async () => {
+		renderWithQuery(<SessionFileExplorer sessionId="sess-1" reviewerAgent="Codex" reviewerComments={[{ id: "c1", path: "src/App.tsx", line: 1, author: "bot", body: "b", resolved: false, isBot: true, round: null }]} />);
+		expect(await screen.findByTestId("review-comments")).toHaveTextContent("Codex c1");
+	});
+
+	it("reviews static patches with its view controls and reads no worktree", async () => {
+		const review = buildStaticReview([{ path: "src/App.tsx", status: "modified", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+a" }], "pr-1");
+		renderWithQuery(<SessionFileExplorer localFilesUnavailableReason="No local file" sessionId="sess-1" staticReview={review} />);
+		expect(screen.getByTestId("review-static")).toHaveTextContent("src/App.tsx");
+		expect(screen.getByTestId("review-comments")).toHaveTextContent("No local file");
+		await userEvent.click(screen.getByRole("button", { name: "Collapse all files" }));
+		expect(screen.getByTestId("review-collapse")).toHaveTextContent("collapse:1");
+		await userEvent.type(screen.getByRole("textbox"), "App");
+		expect(screen.getByTestId("review-filter")).toHaveTextContent("App");
+		expect(getMock).not.toHaveBeenCalled();
+	});
+
+	it("keeps the Changes / All files switch in a static review, with All files disabled and saying why", async () => {
+		const review = buildStaticReview([{ path: "src/App.tsx", status: "modified", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+a" }], "pr-1");
+		renderWithQuery(<SessionFileExplorer localFilesUnavailableReason="No local file" sessionId="sess-1" staticReview={review} />);
+		expect(screen.getByRole("tab", { name: "Changes" })).toHaveAttribute("aria-selected", "true");
+		const allFiles = screen.getByRole("tab", { name: "Files" });
+		expect(allFiles).toHaveAttribute("aria-disabled", "true");
+		await userEvent.hover(allFiles);
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("No local file");
+		await userEvent.click(allFiles);
+		expect(allFiles).toHaveAttribute("aria-selected", "false");
 	});
 
 	it("warms the exact file query on hover so opening it needs no second request", async () => {
@@ -610,6 +643,28 @@ describe("SessionFileExplorer review pickers", () => {
 	const selectionRequests = () => postMock.mock.calls.filter(([path]) => String(path).endsWith("/workspace/history/selection"));
 
 	beforeEach(() => routeReads());
+
+	const reviewerComments = [{ id: "c1", path: "src/App.tsx", line: 1, author: "bot", body: "b", resolved: false, isBot: true, round: null }];
+
+	it.each([
+		["all commits", { kind: "commits" as const, shas: [] }, "inline"],
+		["uncommitted", { kind: "uncommitted" as const }, "header"],
+		["one commit", { kind: "commits" as const, shas: [SHA("e")] }, "header"],
+	])("places the reviewer's comments for %s", async (_name, changes, placement) => {
+		const sessionId = `sess-placement-${_name}`;
+		useUiStore.getState().setFilesSelection(sessionId, { branch: { kind: "checked_out" }, changes });
+		renderWithQuery(<SessionFileExplorer reviewerComments={reviewerComments} sessionId={sessionId} />);
+		await waitFor(() => expect(screen.getByTestId("review-placement")).toHaveTextContent(placement));
+		expect(screen.getByTestId("review-comments")).toHaveTextContent("c1");
+	});
+
+	it("shows no reviewer comments on another branch", async () => {
+		const sessionId = "sess-placement-branch";
+		useUiStore.getState().setFilesSelection(sessionId, { branch: { kind: "branch", name: "main" }, changes: null });
+		renderWithQuery(<SessionFileExplorer reviewerComments={reviewerComments} sessionId={sessionId} />);
+		await waitFor(() => expect(screen.getByTestId("review-target")).toHaveTextContent("branch:main"));
+		expect(screen.getByTestId("review-comments")).not.toHaveTextContent("c1");
+	});
 
 	it("shows Changes and Branch dropdowns side by side instead of the Workspace button", async () => {
 		renderWithQuery(<SessionFileExplorer sessionId="sess-pickers" />);

@@ -29,7 +29,8 @@ export function SessionFileWorkspace({
 	split,
 	scope = "combined",
 }: {
-	annotation: FileAnnotationModel;
+	/** The host view's comments; absent, comments go to `sessionId`. */
+	annotation?: FileAnnotationModel;
 	active?: boolean;
 	/** Changes when a pane header is pressed, to move keyboard focus into this file. */
 	focusRequest?: number;
@@ -51,7 +52,7 @@ export function SessionFileWorkspace({
 	split: boolean;
 	scope?: WorkspaceDiffScope;
 }) {
-	const snapshotAnnotation = useFileAnnotation(sessionId, {
+	const ownAnnotation = useFileAnnotation(sessionId, {
 		hostId,
 		source: source?.kind === "snapshot" ? snapshotAnnotationSource(source) : "Workspace",
 	});
@@ -125,7 +126,7 @@ export function SessionFileWorkspace({
 					active={active}
 					source={source}
 					previousPath={previousPath}
-					annotation={source?.kind === "snapshot" ? snapshotAnnotation : annotation}
+					annotation={source?.kind === "snapshot" ? ownAnnotation : (annotation ?? ownAnnotation)}
 					commitSha={commitSha}
 					hostId={hostId}
 					rememberDisplayMode

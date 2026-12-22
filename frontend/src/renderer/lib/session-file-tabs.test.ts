@@ -46,3 +46,13 @@ it("keeps the workspace and different revisions of one path in separate tabs", a
 	expect(tabs.openPaths).toEqual([path, snapshot, newer]);
 	expect(closeSessionFile(tabs, newer).activePath).toBe(snapshot);
 });
+
+it("keeps another session's file apart from the own file of the same path", async () => {
+	const { sessionFileTabKey } = await import("./session-file-tabs");
+	const path = "src/App.tsx";
+	const worker = sessionFileTabKey(path, undefined, "worker-1");
+	expect(worker).not.toBe(sessionFileTabKey(path));
+	expect(sessionFileTabKey(path, undefined, "worker-2")).not.toBe(worker);
+	const tabs = openSessionFile(openSessionFile(EMPTY_SESSION_FILE_TABS, path), worker);
+	expect(tabs.openPaths).toEqual([path, worker]);
+});

@@ -42,6 +42,9 @@ import { FileTree, FileTreeSkeleton } from "./FileTree";
 import { FileContentPane, type FileOpenOptions, type FileViewMode } from "./FileContentPane";
 import { PanelMessage, RetryButton } from "./WorkspaceDiffView";
 import { WorkspaceReviewPane } from "./diffs/WorkspaceReviewPane";
+import type { StaticReview } from "./diffs/static-review";
+import { CHECKED_OUT_BRANCH } from "../lib/files-review-selection";
+import type { LineComment } from "../lib/workflow-panel-model";
 import { ReviewChangesMenu } from "./diffs/ReviewChangesMenu";
 import { ReviewBranchMenu } from "./diffs/ReviewBranchMenu";
 import { markFileViewerPerformance } from "../lib/file-viewer-performance";
@@ -71,6 +74,17 @@ type SessionFileExplorerProps = {
 	split?: boolean;
 	/** The session's worktree is still being made, so there is nothing to read yet. */
 	workspacePending?: boolean;
+	/** The reviewer's line comments, shown inline in the Changes review. */
+	reviewerComments?: readonly LineComment[];
+	reviewerAgent?: string;
+	/** False while the host is hidden but still mounted: the review's floating surfaces close. */
+	active?: boolean;
+	/** Review these patches instead of the worktree; see buildStaticReview. Only the Changes review shows. */
+	staticReview?: StaticReview;
+	/** Set when there are no local files: the actions that need one show disabled with this reason. */
+	localFilesUnavailableReason?: string;
+	/** Static review only: set when a comment can't reach the agent; commenting shows disabled with this reason. */
+	commentsUnavailableReason?: string;
 };
 
 /**
@@ -81,6 +95,7 @@ type SessionFileExplorerProps = {
 export function SessionFileExplorer({ workspacePending = false, ...props }: SessionFileExplorerProps) {
 	const { t } = useTranslation();
 	if (workspacePending) return <PanelMessage>{t("files.workspacePending")}</PanelMessage>;
+	if (props.staticReview) return <StaticReviewExplorer {...props} staticReview={props.staticReview} />;
 	return <SessionFileExplorerContent {...props} />;
 }
 
@@ -94,6 +109,10 @@ function SessionFileExplorerContent({
 	projectKind,
 	checkedOutBranch,
 	split: controlledSplit,
+	reviewerComments,
+	reviewerAgent,
+	active,
+	localFilesUnavailableReason,
 }: Omit<SessionFileExplorerProps, "workspacePending">) {
 	const { t } = useTranslation();
 	const [filter, setFilter] = useState("");
@@ -149,6 +168,9 @@ function SessionFileExplorerContent({
 		() => (filesData ? buildChangedOnlyTree(filesData.files) : []),
 		[filesData],
 	);
+	// The reviewer's line numbers are the pull request head's: they belong to lines only in the
+	// checked-out branch's all-commits view. Another branch or PR is not what was reviewed.
+	const atReviewedHead = review.target.changes.kind === "commits" && review.target.changes.shas.length === 0;
 	const hasChanges = filesData ? hasReviewableChanges(filesData) : false;
 	const showChanges = changedOnly && (!filesData || hasChanges || onOtherBranch);
  const source = review.target.source ?? WORKSPACE_SOURCE;
@@ -283,39 +305,8 @@ function SessionFileExplorerContent({
 
 	const viewMenu = (
 		<>
-			{showLayout ? (
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							aria-label={split ? t("files.unifiedDiff") : t("files.splitDiff")}
-							aria-pressed={split}
-							onClick={() => setLayout(!split)}
-							size="icon-sm"
-							type="button"
-							variant="ghost"
-						>
-							{split ? <Columns2 aria-hidden="true" className="size-icon-base" /> : <Rows3 aria-hidden="true" className="size-icon-base" />}
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent side="bottom">{split ? t("files.unifiedDiff") : t("files.splitDiff")}</TooltipContent>
-				</Tooltip>
-			) : null}
-			{showCollapse ? (
-				<Tooltip>
-					<TooltipTrigger asChild>
-						<Button
-							aria-label={t(reviewAllCollapsed ? "files.expandAll" : "files.collapseAll")}
-							onClick={() => setCollapseRequest((current) => ({ expand: reviewAllCollapsed, key: (current?.key ?? 0) + 1 }))}
-							size="icon-sm"
-							type="button"
-							variant="ghost"
-						>
-							{reviewAllCollapsed ? <ListChevronsUpDown aria-hidden="true" className="size-icon-base" /> : <ListChevronsDownUp aria-hidden="true" className="size-icon-base" />}
-						</Button>
-					</TooltipTrigger>
-					<TooltipContent side="bottom">{t(reviewAllCollapsed ? "files.expandAll" : "files.collapseAll")}</TooltipContent>
-				</Tooltip>
-			) : null}
+			{showLayout ? <LayoutToggle onChange={setLayout} split={split} /> : null}
+			{showCollapse ? <CollapseToggle allCollapsed={reviewAllCollapsed} onRequest={setCollapseRequest} /> : null}
 		</>
 	);
 
@@ -367,6 +358,11 @@ function SessionFileExplorerContent({
 			collapseRequest={collapseRequest}
 			onAllCollapsedChange={setReviewAllCollapsed}
 			scrollRequest={reviewScrollRequest}
+			reviewerComments={onOtherBranch ? undefined : reviewerComments}
+			reviewerAgent={reviewerAgent}
+			reviewerCommentPlacement={atReviewedHead ? "inline" : "header"}
+			active={active}
+			localFilesUnavailableReason={localFilesUnavailableReason}
 		/>
 	);
 
@@ -390,42 +386,12 @@ function SessionFileExplorerContent({
 		<>
 			{viewMenu}
 			{hasViewTabs ? (
-				<div aria-label={t("files.viewMode")} className="files-view-tabs flex shrink-0 items-center gap-0.5 rounded-(--radius-control) bg-segmented p-0.5" role="tablist">
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								aria-label={t("files.reviewChanges")}
-								aria-selected={showChanges} data-active={showChanges} role="tab"
-								className="files-view-tab"
-								onClick={() => handleViewChange(true)}
-								size="icon-sm"
-								type="button"
-								variant="quiet"
-							>
-								<GitCompareArrows aria-hidden="true" className="size-icon-base" />
-								<span aria-hidden="true" className="files-view-tab__label">{t("files.reviewChanges")}</span>
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent side="bottom">{t("files.reviewChanges")}</TooltipContent>
-					</Tooltip>
-					<Tooltip>
-						<TooltipTrigger asChild>
-							<Button
-								aria-label={allFilesTabLabel}
-								aria-selected={!showChanges} data-active={!showChanges} role="tab"
-								className="files-view-tab"
-								onClick={() => (!showChanges && splitView ? setTreeOpen((open) => !open) : handleViewChange(false))}
-								size="icon-sm"
-								type="button"
-								variant="quiet"
-							>
-								<Folders aria-hidden="true" className="size-icon-base" />
-								<span aria-hidden="true" className="files-view-tab__label">{t("files.allFiles")}</span>
-							</Button>
-						</TooltipTrigger>
-						<TooltipContent side="bottom">{allFilesTabLabel}</TooltipContent>
-					</Tooltip>
-				</div>
+				<ViewTabs
+					allFilesLabel={allFilesTabLabel}
+					onAllFiles={() => (!showChanges && splitView ? setTreeOpen((open) => !open) : handleViewChange(false))}
+					onChanges={() => handleViewChange(true)}
+					showChanges={showChanges}
+				/>
 			) : null}
 			{showTreeToggle ? (
 				<Tooltip>
@@ -571,6 +537,165 @@ function SessionFileExplorerContent({
 				/>
 			)}
 		</section>
+	);
+}
+
+function LayoutToggle({ split, onChange }: { split: boolean; onChange: (split: boolean) => void }) {
+	const { t } = useTranslation();
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<Button
+					aria-label={split ? t("files.unifiedDiff") : t("files.splitDiff")}
+					aria-pressed={split}
+					onClick={() => onChange(!split)}
+					size="icon-sm"
+					type="button"
+					variant="ghost"
+				>
+					{split ? <Columns2 aria-hidden="true" className="size-icon-base" /> : <Rows3 aria-hidden="true" className="size-icon-base" />}
+				</Button>
+			</TooltipTrigger>
+			<TooltipContent side="bottom">{split ? t("files.unifiedDiff") : t("files.splitDiff")}</TooltipContent>
+		</Tooltip>
+	);
+}
+
+function CollapseToggle({ allCollapsed, onRequest }: {
+	allCollapsed: boolean;
+	onRequest: (update: (current: { expand: boolean; key: number } | undefined) => { expand: boolean; key: number }) => void;
+}) {
+	const { t } = useTranslation();
+	const label = t(allCollapsed ? "files.expandAll" : "files.collapseAll");
+	return (
+		<Tooltip>
+			<TooltipTrigger asChild>
+				<Button
+					aria-label={label}
+					onClick={() => onRequest((current) => ({ expand: allCollapsed, key: (current?.key ?? 0) + 1 }))}
+					size="icon-sm"
+					type="button"
+					variant="ghost"
+				>
+					{allCollapsed ? <ListChevronsUpDown aria-hidden="true" className="size-icon-base" /> : <ListChevronsDownUp aria-hidden="true" className="size-icon-base" />}
+				</Button>
+			</TooltipTrigger>
+			<TooltipContent side="bottom">{label}</TooltipContent>
+		</Tooltip>
+	);
+}
+
+/** The Changes review over patches already in hand: its filter and view controls, and nothing that reads a worktree. */
+function StaticReviewExplorer({
+	staticReview,
+	sessionId,
+	hostId,
+	split: controlledSplit,
+	onSplitChange,
+	reviewerComments,
+	reviewerAgent,
+	active,
+	localFilesUnavailableReason,
+	commentsUnavailableReason,
+}: Omit<SessionFileExplorerProps, "workspacePending"> & { staticReview: StaticReview }) {
+	const { t } = useTranslation();
+	const [filter, setFilter] = useState("");
+	const [internalSplit, setInternalSplit] = useState(() => window.localStorage.getItem("ao.files.diffStyle") === "split");
+	const split = controlledSplit ?? internalSplit;
+	const [allCollapsed, setAllCollapsed] = useState(false);
+	const [collapseRequest, setCollapseRequest] = useState<{ expand: boolean; key: number }>();
+	const annotation = useFileAnnotation(sessionId, { hostId, source: annotationSource(CHECKED_OUT_BRANCH) });
+	const setLayout = (next: boolean) => {
+		if (controlledSplit === undefined) {
+			setInternalSplit(next);
+			window.localStorage.setItem("ao.files.diffStyle", next ? "split" : "unified");
+		}
+		onSplitChange?.(next);
+	};
+	return (
+		<section className="relative flex h-full min-h-0 flex-col bg-background text-foreground" aria-label={t("files.sessionFiles")}>
+			<header className="@container/files-header shrink-0 px-2.5 pb-2 pt-1.5">
+				<div className="files-toolbar flex min-w-0 items-center gap-1">
+					<label className="relative min-w-0 flex-1">
+						<Search aria-hidden="true" className="pointer-events-none absolute start-2.5 top-1/2 size-icon-sm -translate-y-1/2 text-passive" />
+						<Input aria-label={t("files.explorer.filter")} className="inspector-field-input ps-8" onChange={(event) => setFilter(event.target.value)} placeholder={t("files.explorer.filterPlaceholder")} value={filter} />
+					</label>
+					<div className="files-toolbar__controls ms-auto flex shrink-0 items-center justify-end gap-1">
+						<LayoutToggle onChange={setLayout} split={split} />
+						<CollapseToggle allCollapsed={allCollapsed} onRequest={setCollapseRequest} />
+						<ViewTabs allFilesLabel={t("files.allFiles")} allFilesUnavailableReason={localFilesUnavailableReason} showChanges />
+					</div>
+				</div>
+			</header>
+			<div className="min-h-0 flex-1">
+				<WorkspaceReviewPane
+					active={active}
+					annotation={annotation}
+					collapseRequest={collapseRequest}
+					commentsUnavailableReason={commentsUnavailableReason}
+					filter={filter}
+					hostId={hostId}
+					localFilesUnavailableReason={localFilesUnavailableReason}
+					onAllCollapsedChange={setAllCollapsed}
+					reviewerAgent={reviewerAgent}
+					reviewerComments={reviewerComments}
+					sessionId={sessionId}
+					split={split}
+					staticPatches={staticReview.staticPatches}
+					target={staticReview.target}
+				/>
+			</div>
+		</section>
+	);
+}
+
+/** The Changes / All files switch. All files stays reachable but inert, with the reason as its tooltip, when there are no local files. */
+function ViewTabs({ showChanges, allFilesLabel, allFilesUnavailableReason, onChanges, onAllFiles }: {
+	showChanges: boolean;
+	allFilesLabel: string;
+	allFilesUnavailableReason?: string;
+	onChanges?: () => void;
+	onAllFiles?: () => void;
+}) {
+	const { t } = useTranslation();
+	return (
+		<div aria-label={t("files.viewMode")} className="files-view-tabs flex shrink-0 items-center gap-0.5 rounded-(--radius-control) bg-segmented p-0.5" role="tablist">
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<Button
+						aria-label={t("files.reviewChanges")}
+						aria-selected={showChanges} data-active={showChanges} role="tab"
+						className="files-view-tab"
+						onClick={onChanges}
+						size="icon-sm"
+						type="button"
+						variant="quiet"
+					>
+						<GitCompareArrows aria-hidden="true" className="size-icon-base" />
+						<span aria-hidden="true" className="files-view-tab__label">{t("files.reviewChanges")}</span>
+					</Button>
+				</TooltipTrigger>
+				<TooltipContent side="bottom">{t("files.reviewChanges")}</TooltipContent>
+			</Tooltip>
+			<Tooltip>
+				<TooltipTrigger asChild>
+					<Button
+						aria-disabled={allFilesUnavailableReason ? true : undefined}
+						aria-label={allFilesLabel}
+						aria-selected={!showChanges} data-active={!showChanges} role="tab"
+						className="files-view-tab aria-disabled:cursor-default aria-disabled:opacity-50"
+						onClick={allFilesUnavailableReason ? undefined : onAllFiles}
+						size="icon-sm"
+						type="button"
+						variant="quiet"
+					>
+						<Folders aria-hidden="true" className="size-icon-base" />
+						<span aria-hidden="true" className="files-view-tab__label">{t("files.allFiles")}</span>
+					</Button>
+				</TooltipTrigger>
+				<TooltipContent side="bottom">{allFilesUnavailableReason ?? allFilesLabel}</TooltipContent>
+			</Tooltip>
+		</div>
 	);
 }
 

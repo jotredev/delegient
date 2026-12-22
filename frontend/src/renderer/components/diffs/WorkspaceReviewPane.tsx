@@ -39,6 +39,9 @@ import { ImageDiffView, isWorkspaceImagePath } from "../ImageDiffView";
 import { REVIEW_CONTEXT_LINES, diffContentVersion, endsAtLastHunk, hydratedCopy, patchIdentity, stableFileDiff } from "./trailingContext";
 import { SelectionAskButton } from "./SelectionAskButton";
 import { codeReference, useCodeSelection } from "./useCodeSelection";
+import type { LineComment } from "../../lib/workflow-panel-model";
+import { ReviewerCommentBox } from "./ReviewerComment";
+import { patchHash } from "./static-review";
 import { usePersistentGutterUtility } from "./usePersistentGutterUtility";
 
 const parsedPatchCache = new Map<string, { patch: string; files: FileDiffMetadata[] }>();
@@ -188,6 +191,13 @@ export function WorkspaceReviewPane({
 	collapseRequest,
 	onAllCollapsedChange,
 	scrollRequest,
+	reviewerComments,
+	reviewerAgent,
+	reviewerCommentPlacement = "inline",
+	active = true,
+	staticPatches,
+	localFilesUnavailableReason,
+	commentsUnavailableReason,
 }: {
 	annotation: FileAnnotationModel;
 	/** What to review: the Files header's branch and changes. */
@@ -216,8 +226,42 @@ export function WorkspaceReviewPane({
 	onAllCollapsedChange?: (allCollapsed: boolean) => void;
 	/** From the changed-files rail: bring this file's diff into view; a new key asks again. */
 	scrollRequest?: { path: string; key: number };
+	/** The reviewer's line comments (new side), numbered against the pull request's head; see reviewerCommentPlacement. */
+	reviewerComments?: readonly LineComment[];
+	/** Who wrote them, as shown on each comment. */
+	reviewerAgent?: string;
+	/**
+	 * "inline" shows each comment under its line, with those outside the hunks under the file header;
+	 * "header" lists them all under the header, for a review whose line numbers aren't the comments'.
+	 */
+	reviewerCommentPlacement?: "inline" | "header";
+	/** False while the host is hidden but still mounted: floating surfaces close. */
+	active?: boolean;
+	/**
+	 * Static mode: the patches by file path (null = none to show), for a target with no worktree
+	 * behind it. Nothing is read from the workspace. See buildStaticReview.
+	 */
+	staticPatches?: ReadonlyMap<string, string | null>;
+	/** Set when there are no local files: the actions that need one show disabled with this reason. */
+	localFilesUnavailableReason?: string;
+	/** Set when a comment can't reach the agent: commenting shows disabled with this reason. */
+	commentsUnavailableReason?: string;
 }) {
 	const { t } = useTranslation();
+	const isStatic = staticPatches !== undefined;
+	// A static patch is already in hand, so there is nothing to defer.
+	const deferredByDefault = useCallback((file: WorkspaceFileSummary) => !isStatic && isDeferredByDefault(file), [isStatic]);
+	const agentName = reviewerAgent || t("workflow.role.reviewer");
+	const commentsByPath = useMemo(() => {
+		const result = new Map<string, LineComment[]>();
+		for (const comment of reviewerComments ?? []) result.set(comment.path, [...(result.get(comment.path) ?? []), comment]);
+		return result;
+	}, [reviewerComments]);
+	// The comments under a file's header instead of on their lines.
+	const headerComments = useCallback(
+		(comments: readonly LineComment[], fileDiff: FileDiffMetadata) => reviewerCommentPlacement === "header" ? comments : outsideHunks(comments, fileDiff),
+		[reviewerCommentPlacement],
+	);
 	const queryClient = useQueryClient();
 	const resolvedTheme = useUiStore((state) => state.resolvedTheme);
 	const [collapsedPaths, setCollapsedPaths] = useState<Set<string>>(() => new Set());
@@ -276,7 +320,7 @@ export function WorkspaceReviewPane({
 	// expand/collapse, loaded deferred diffs, and progressive batch progress.
 	useEffect(() => {
 		const savedViewed = readViewedRecords(viewedStorageKey(viewedSessionKey, reviewSelectionKey));
-		setCollapsedPaths(new Set(allFiles.filter((file) => isDeferredByDefault(file) || isViewedRecord(file, savedViewed)).map((file) => file.path)));
+		setCollapsedPaths(new Set(allFiles.filter((file) => deferredByDefault(file) || isViewedRecord(file, savedViewed)).map((file) => file.path)));
 		setLoadedDeferredPaths(new Set());
 		setActiveBatchCount(WORKSPACE_REVIEW_INITIAL_BATCHES);
 		setPendingScrollPath(null);
@@ -284,11 +328,11 @@ export function WorkspaceReviewPane({
 	}, [workspaceVersion, reviewSelectionKey, filesKnown, viewedSessionKey]);
 
 	// Opening a deferred file must not change the regular batches' query keys.
-	const regularBatches = useMemo(() => chunked(files.filter((file) => !isDeferredByDefault(file)).map((file) => file.path), WORKSPACE_REVIEW_BATCH_SIZE), [files]);
+	const regularBatches = useMemo(() => (isStatic ? [] : chunked(files.filter((file) => !isDeferredByDefault(file)).map((file) => file.path), WORKSPACE_REVIEW_BATCH_SIZE)), [files, isStatic]);
 	const batches = useMemo(() => [
 		...regularBatches,
-		...Array.from(loadedDeferredPaths).filter((path) => files.some((file) => file.path === path && isDeferredByDefault(file))).map((path) => [path]),
-	], [files, loadedDeferredPaths, regularBatches]);
+		...Array.from(loadedDeferredPaths).filter((path) => files.some((file) => file.path === path && deferredByDefault(file))).map((path) => [path]),
+	], [deferredByDefault, files, loadedDeferredPaths, regularBatches]);
 	const patchQueries = useQueries({
 		queries: batches.map((paths, index) => ({
 			...sessionWorkspaceDiffsQueryOptions({
@@ -315,7 +359,21 @@ export function WorkspaceReviewPane({
 		}
 	}, [activeBatchCount, regularBatches.length, patchQueries]);
 
-	const { metadataByPath, endOfFilePaths } = useMemo(() => {
+	const staticMetadata = useMemo(() => {
+		const result = new Map<string, FileDiffMetadata>();
+		for (const [path, patch] of staticPatches ?? []) {
+			if (!patch) continue;
+			try {
+				const metadata = parsePatchFiles(patch, `static:${patchHash(patch)}`, true).flatMap((entry) => entry.files)[0];
+				if (metadata) result.set(path, metadata);
+			} catch {
+				// The file keeps its "no patch" row.
+			}
+		}
+		return result;
+	}, [staticPatches]);
+
+	const { metadataByPath: queriedMetadata, endOfFilePaths } = useMemo(() => {
 		const result = new Map<string, FileDiffMetadata>();
 		const endOfFile = new Set<string>();
 		for (const query of patchQueries) {
@@ -335,6 +393,7 @@ export function WorkspaceReviewPane({
 		}
 		return { metadataByPath: result, endOfFilePaths: endOfFile };
 	}, [patchQueries, scope, selectionKey]);
+	const metadataByPath = isStatic ? staticMetadata : queriedMetadata;
 	const serverDeferredByPath = useMemo(() => {
 		const result = new Map<string, string>();
 		for (const query of patchQueries) {
@@ -361,7 +420,8 @@ export function WorkspaceReviewPane({
 	// Highlighted code gets an "Ask in chat" button (or Cmd/Ctrl+L) while the
 	// session has a Chat composer; each file's header carries its item id.
 	const askInChat = useAskInChat(sessionId, hostId);
-	const captureSource = fileReferenceSource(target.source, target.sha);
+	// A static review has no workspace copy for a chat reference to point at.
+	const captureSource = isStatic ? undefined : fileReferenceSource(target.source, target.sha);
 	const codeSelection = useCodeSelection(reviewRef, (selection) => {
 		// Pierre portals the custom header into this host's light DOM; the selected
 		// code is in its shadow root. Search this host to keep the file lookup local.
@@ -435,25 +495,35 @@ export function WorkspaceReviewPane({
 				const fileAnnotationActive = fileTargets.some((target) => target.side === "file");
 				const activeTargets = fileTargets.filter((target) => target.side !== "file" && target.line != null);
 				const id = itemId(file.path);
+				const comments = commentsByPath.get(file.path) ?? [];
+				const outside = headerComments(comments, fileDiff);
+				// Pierre's line 0 sits above the first hunk, on the side the file has.
+				const headerSide = fileDiff.type === "deleted" ? "deletions" as const : "additions" as const;
+				const annotationLines = new Map<string, { lineNumber: number; side: "deletions" | "additions" }>();
+				if (outside.length > 0) annotationLines.set(`${headerSide}:0`, { lineNumber: 0, side: headerSide });
+				for (const comment of comments) {
+					if (!outside.includes(comment)) annotationLines.set(`additions:${comment.line}`, { lineNumber: comment.line, side: "additions" });
+				}
+				for (const target of activeTargets) {
+					const side = target.side === "old" ? "deletions" as const : "additions" as const;
+					annotationLines.set(`${side}:${target.line}`, { lineNumber: target.line as number, side });
+				}
 				// Each set of open boxes gets its own revision, so opening or closing
 				// one among several still changes the item's version.
-				const annotationKey = activeTargets.map(fileAnnotationKey).join("\n");
+				const annotationKey = activeTargets.map(fileAnnotationKey).join("\n") + (comments.length > 0 ? JSON.stringify([reviewerAgent, reviewerCommentPlacement, comments]) : "");
 				const lastRevision = annotationRevisionsRef.current.get(id);
 				const annotationRevision = lastRevision?.key === annotationKey ? lastRevision.revision : (lastRevision?.revision ?? 0) + 1;
 				annotationRevisionsRef.current.set(id, { key: annotationKey, revision: annotationRevision });
 				const version = (diffContentVersion(fileDiff) * 4 + (collapsed ? 1 : 0) + (fileAnnotationActive ? 2 : 0)) * ANNOTATION_REVISION_SPAN + (annotationRevision % ANNOTATION_REVISION_SPAN);
 				const previous = publishedItemsRef.current.get(id);
-				if (previous?.type === "diff" && activeTargets.length === 0 && !fileAnnotationActive && previous.annotations == null && previous.fileDiff === fileDiff && previous.version === version && previous.collapsed === collapsed) return [previous];
+				if (previous?.type === "diff" && activeTargets.length === 0 && !fileAnnotationActive && previous.fileDiff === fileDiff && previous.version === version && previous.collapsed === collapsed) return [previous];
 				const item: CodeViewItem<"feedback"> = {
 					id,
 					type: "diff",
 					fileDiff,
 					collapsed,
-					annotations: activeTargets.length > 0 ? activeTargets.map((target) => ({
-						lineNumber: target.line as number,
-						side: target.side === "old" ? "deletions" : "additions",
-						metadata: "feedback",
-					})) : undefined,
+					// One entry per line: a composer and a reviewer comment on it share the slot.
+					annotations: annotationLines.size > 0 ? Array.from(annotationLines.values(), (line) => ({ ...line, metadata: "feedback" as const })) : undefined,
 					// CodeView only re-reads an item when its version changes: the content
 					// part lets changed or newly hydrated diffs through, the low bits carry
 					// the collapsed/annotation state.
@@ -463,7 +533,7 @@ export function WorkspaceReviewPane({
 				return [item];
 			});
 		},
-		[annotation.targets, collapsedPaths, endOfFileContents, endOfFileFiles, files, metadataByPath, reviewSelectionKey],
+		[annotation.targets, collapsedPaths, commentsByPath, endOfFileContents, endOfFileFiles, files, headerComments, metadataByPath, reviewSelectionKey, reviewerAgent, reviewerCommentPlacement],
 	);
 
 	const beginLineAnnotation = useCallback((itemId: string, lineNumber: number, side: "deletions" | "additions") => {
@@ -486,7 +556,7 @@ export function WorkspaceReviewPane({
 		const path = file.path;
 		// An explicit expansion opts deferred files into loading, just like
 		// Expand all. Keep that choice when the file is collapsed again.
-		if (collapsedPaths.has(path) && isDeferredByDefault(file) && !loadedDeferredPaths.has(path)) {
+		if (collapsedPaths.has(path) && deferredByDefault(file) && !loadedDeferredPaths.has(path)) {
 			setLoadedDeferredPaths((current) => current.has(path) ? current : new Set(current).add(path));
 			setPendingScrollPath(path);
 		}
@@ -496,7 +566,7 @@ export function WorkspaceReviewPane({
 			else next.add(path);
 			return next;
 		});
-	}, [collapsedPaths, loadedDeferredPaths]);
+	}, [collapsedPaths, deferredByDefault, loadedDeferredPaths]);
 	const collapsePath = useCallback((path: string) => {
 		setCollapsedPaths((current) => {
 			if (current.has(path)) return current;
@@ -519,7 +589,7 @@ export function WorkspaceReviewPane({
 	const expandAll = useCallback(() => {
 		setLoadedDeferredPaths((current) => {
 			const next = new Set(current);
-			for (const file of files) if (isDeferredByDefault(file)) next.add(file.path);
+			for (const file of files) if (deferredByDefault(file)) next.add(file.path);
 			return next;
 		});
 		setCollapsedPaths((current) => {
@@ -527,7 +597,7 @@ export function WorkspaceReviewPane({
 			for (const file of files) next.delete(file.path);
 			return next;
 		});
-	}, [files]);
+	}, [deferredByDefault, files]);
 	const allFilesCollapsed = files.length > 0 && files.every((file) => collapsedPaths.has(file.path));
 	useEffect(() => {
 		onAllCollapsedChange?.(allFilesCollapsed);
@@ -555,7 +625,7 @@ export function WorkspaceReviewPane({
 		if (fileIndex < 0) return;
 		const file = filteredFiles[fileIndex];
 		setPage({ key: pageKey, index: Math.floor(fileIndex / WORKSPACE_REVIEW_PAGE_SIZE) });
-		if (isDeferredByDefault(file)) setLoadedDeferredPaths((current) => (current.has(path) ? current : new Set(current).add(path)));
+		if (deferredByDefault(file)) setLoadedDeferredPaths((current) => (current.has(path) ? current : new Set(current).add(path)));
 		setCollapsedPaths((current) => {
 			if (!current.has(path)) return current;
 			const next = new Set(current);
@@ -563,7 +633,7 @@ export function WorkspaceReviewPane({
 			return next;
 		});
 		setPendingScrollPath(path);
-	}, [filteredFiles, pageKey, scrollRequest]);
+	}, [deferredByDefault, filteredFiles, pageKey, scrollRequest]);
 	useEffect(() => {
 		if (!pendingScrollPath) return;
 		const id = `${reviewSelectionKey}:${pendingScrollPath}`;
@@ -618,6 +688,9 @@ export function WorkspaceReviewPane({
 		if (refMoved) invalidateWorkspaceViews(queryClient, sessionId, hostId);
 	}, [hostId, queryClient, refMoved, sessionId]);
 
+	// Comments whose file the picked changes don't list would otherwise vanish without a word.
+	const listedPaths = new Set(allFiles.map((file) => file.path));
+	const unlistedComments = filesKnown ? (reviewerComments ?? []).filter((comment) => !listedPaths.has(comment.path)).length : 0;
 	const fallbackFiles = files.filter((file) => file.binary || !metadataByPath.has(file.path));
 	// Keep non-text rows in Pierre's measured scroll content, including reviews
 	// with no text items. Its ResizeObserver tracks late image loads and collapse.
@@ -625,10 +698,11 @@ export function WorkspaceReviewPane({
 		<>
 			{fallbackFiles.map((file) => {
 				const collapsed = collapsedPaths.has(file.path);
-				const deferred = isDeferredByDefault(file) && !loadedDeferredPaths.has(file.path);
+				const deferred = deferredByDefault(file) && !loadedDeferredPaths.has(file.path);
+				const comments = commentsByPath.get(file.path) ?? [];
 				const serverDeferredReason = serverDeferredByPath.get(file.path);
 				const pending = pendingDiffPaths.has(file.path);
-				const unavailable = !file.binary && !deferred && !serverDeferredReason && !pending;
+				const unavailable = !isStatic && !file.binary && !deferred && !serverDeferredReason && !pending;
 				const image = file.binary && !target.source && target.openable && isWorkspaceImagePath(file.path);
 				const isViewed = viewed.has(file.path);
 				return (
@@ -644,8 +718,11 @@ export function WorkspaceReviewPane({
 								<WorkspaceEntryIcon className="size-icon-xl" kind="file" name={file.path.split("/").pop() ?? file.path} />
 								<span className="truncate font-medium" title={file.path}>{file.path}</span>
 								<span className={cn("shrink-0 text-xs font-semibold", statusTone[file.status])}>{statusLabel[file.status]}</span>
+								<CommentCount count={comments.length} />
 							</Pressable>
-							{onOpenFile ? (
+							{localFilesUnavailableReason ? (
+								<UnavailableAction className="shrink-0" label={t("files.openFullFileGeneric")} reason={localFilesUnavailableReason}><FileCode2 aria-hidden="true" className="size-icon-sm" /></UnavailableAction>
+							) : onOpenFile ? (
 								<HeaderActionTooltip label={t("files.openFullFileGeneric")}>
 									<Button aria-label={t("files.openFullFileGeneric")} className="shrink-0" disabled={!target.openable} onClick={() => onOpenFile(file.path, { ...fileOpenContext, mode: "file" })} size="icon-xs" type="button" variant="quiet"><FileCode2 aria-hidden="true" className="size-icon-sm" /></Button>
 								</HeaderActionTooltip>
@@ -661,12 +738,13 @@ export function WorkspaceReviewPane({
 								</span>
 							</HeaderActionTooltip>
 						</div>
+						{!collapsed && comments.length > 0 ? <OutsideComments comments={comments} reviewerAgent={agentName} /> : null}
 						{!collapsed ? (
 							<div className={cn("min-w-0", !image && "p-3")}>
 								{image ? (
 									<ImageDiffView path={file.path} sessionId={sessionId} hostId={hostId} split={split} status={file.status} version={workspaceVersion ?? ""} />
 								) : (
-									<p className="text-caption text-muted-foreground">{file.binary ? t("files.binaryUnavailable") : deferred ? t("files.deferredDiff") : serverDeferredReason ? t("files.diffUnavailableReason", { reason: serverDeferredReason }) : pending ? t("files.loadingDiff") : t("files.diffUnavailable")}</p>
+									<p className="text-caption text-muted-foreground">{isStatic ? t("workflow.changes.prNoPatch") : file.binary ? t("files.binaryUnavailable") : deferred ? t("files.deferredDiff") : serverDeferredReason ? t("files.diffUnavailableReason", { reason: serverDeferredReason }) : pending ? t("files.loadingDiff") : t("files.diffUnavailable")}</p>
 								)}
 								{deferred ? <Button onClick={() => setLoadedDeferredPaths((current) => new Set(current).add(file.path))} size="sm" type="button" variant="secondary">{t("files.loadDiff")}</Button> : null}
 								{unavailable ? <RetryButton onClick={retryAll} /> : null}
@@ -704,6 +782,11 @@ export function WorkspaceReviewPane({
 				</PanelMessage>
 			) : (
 				<>
+			{unlistedComments > 0 ? (
+				<p className="shrink-0 border-b border-border px-3 py-1 text-2xs text-muted-foreground" role="status">
+					{t("workflow.changes.commentsElsewhere", { count: unlistedComments })}
+				</p>
+			) : null}
 			{pageCount > 1 ? (
 				<nav aria-label={t("files.reviewPages")} className="flex shrink-0 items-center justify-between gap-2 border-b border-border px-3 py-2 text-xs">
 					<Button disabled={pageIndex === 0} onClick={() => setPage({ key: pageKey, index: pageIndex - 1 })} size="sm" type="button" variant="secondary">{t("files.previousPage")}</Button>
@@ -734,7 +817,7 @@ export function WorkspaceReviewPane({
 							collapsedContextThreshold: 8,
 							diffIndicators: "classic",
 							diffStyle: split ? "split" : "unified",
-							enableGutterUtility: true,
+							enableGutterUtility: !commentsUnavailableReason,
 							expansionLineCount: 20,
 							hunkSeparators: "line-info",
 							lineDiffType: "word-alt",
@@ -743,7 +826,7 @@ export function WorkspaceReviewPane({
 							// (44px) reserves the difference and pushes the header down by 8px.
 							itemMetrics: REVIEW_CODE_VIEW_METRICS,
 							lineHoverHighlight: "line",
-							loadDiffFiles,
+							loadDiffFiles: isStatic ? undefined : loadDiffFiles,
 							maxLineDiffLength: 400,
 							onPostRender: gutterHover.restoreAfterRender,
 							overflow: "wrap",
@@ -758,10 +841,21 @@ export function WorkspaceReviewPane({
 						renderAnnotation={(line, _file, item) => {
 							const path = summaryById.get(item.id)?.path;
 							const side = "side" in line ? line.side : undefined;
+							const comments = (path ? commentsByPath.get(path) : undefined) ?? [];
+							if (line.lineNumber === 0) {
+								return item.type === "diff" ? <OutsideComments comments={headerComments(comments, item.fileDiff)} reviewerAgent={agentName} /> : null;
+							}
+							const onLine = reviewerCommentPlacement === "inline" && side === "additions" ? comments.filter((comment) => comment.line === line.lineNumber) : [];
 							const target = annotation.targets.find((open) => open.surface !== "focused" && open.path === path && open.side !== "file" && open.line === line.lineNumber && (open.side === "old" ? "deletions" : "additions") === side);
-							return target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null;
+							if (onLine.length === 0) return target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null;
+							return (
+								<div className="flex flex-col gap-2 p-2">
+									{onLine.map((comment) => <ReviewerCommentBox comment={comment} key={comment.id} reviewerAgent={agentName} />)}
+									{target ? <FileAnnotationComposer annotation={annotation} target={target} /> : null}
+								</div>
+							);
 						}}
-						renderGutterUtility={(getHoveredLine, item) => (
+						renderGutterUtility={commentsUnavailableReason ? undefined : (getHoveredLine, item) => (
 							<LineFeedbackButtonControl
 								gutter
 								label={t("files.addFeedback")}
@@ -783,7 +877,7 @@ export function WorkspaceReviewPane({
 							const fileAnnotationTarget = annotation.targets.find((target) => target.surface !== "focused" && target.path === file.path && target.side === "file");
 							const fileAnnotationActive = fileAnnotationTarget != null;
 							return (
-								<Popover onOpenChange={(open) => { if (!open && fileAnnotationTarget) annotation.cancel(fileAnnotationTarget); }} open={fileAnnotationActive}>
+								<Popover onOpenChange={(open) => { if (!open && fileAnnotationTarget) annotation.cancel(fileAnnotationTarget); }} open={fileAnnotationActive && active}>
 									{/* Lets a code selection in this file's surface find its item. */}
 									<div className="relative bg-background" data-review-item-id={item.id}>
 										{/* The whole row toggles the file (the chevron just rotates);
@@ -806,6 +900,7 @@ export function WorkspaceReviewPane({
 													<span className="flex shrink-0 items-baseline gap-2.5 text-xs tabular-nums">
 														<span className={cn("font-semibold", statusTone[file.status])}>{statusLabel[file.status]}</span>
 														<ChangeCounts additions={file.additions ?? 0} deletions={file.deletions ?? 0} className="@max-[25rem]/review:hidden" />
+														<CommentCount count={commentsByPath.get(file.path)?.length ?? 0} />
 													</span>
 												</div>
 												{/* Same 4px gap as the inspector tab buttons. In a narrow pane the
@@ -814,6 +909,14 @@ export function WorkspaceReviewPane({
 												    room; the row's own gap still separates it from the stats. */}
 												<div className="ml-auto flex shrink-0 items-center gap-1 pl-2 @max-[28rem]/review:pl-0" onClick={(event) => event.stopPropagation()}>
 													<div className="flex items-center gap-1">
+														{localFilesUnavailableReason ? (
+															<>
+																<UnavailableAction className="@max-[28rem]/review:hidden" label={t("files.editFile")} reason={localFilesUnavailableReason}><Pencil aria-hidden="true" className="size-icon-sm" /></UnavailableAction>
+																<UnavailableAction label={t("files.openFullFileGeneric")} reason={localFilesUnavailableReason}><FileCode2 aria-hidden="true" className="size-icon-sm" /></UnavailableAction>
+																<UnavailableAction label={t("files.openDiffInCenter")} reason={localFilesUnavailableReason}><VscodeGoToFileIcon aria-hidden="true" className="size-icon-sm" /></UnavailableAction>
+															</>
+														) : (
+															<>
               {onOpenFile && target.source?.kind === "snapshot" ? <HeaderActionTooltip label={t("files.readOnlySnapshot")}><span className="@max-[28rem]/review:hidden" tabIndex={0}><Button aria-label={t("files.editFile")} disabled size="icon-xs" type="button" variant="quiet"><Pencil aria-hidden="true" className="size-icon-sm"/></Button></span></HeaderActionTooltip> : null}
 														{onOpenFile && !target.source && file.editable && file.fileFingerprint ? (
 															<HeaderActionTooltip label={t("files.editFile")}>
@@ -830,9 +933,15 @@ export function WorkspaceReviewPane({
 																<Button aria-label={t("files.openDiffInCenter")} disabled={!target.openable} onClick={() => onOpenFile(file.path, { ...fileOpenContext, mode: "diff", center:true })} size="icon-xs" type="button" variant="quiet"><VscodeGoToFileIcon aria-hidden="true" className="size-icon-sm" /></Button>
 															</HeaderActionTooltip>
 														) : null}
+															</>
+														)}
+														{commentsUnavailableReason ? (
+															<UnavailableAction className="@max-[28rem]/review:hidden" label={t("files.addFeedback")} reason={commentsUnavailableReason}><MessageSquarePlus aria-hidden="true" className="size-icon-sm" /></UnavailableAction>
+														) : (
 														<HeaderActionTooltip label={t("files.addFeedback")}>
 															<Button aria-label={t("files.addFeedback")} aria-pressed={fileAnnotationActive} className="@max-[28rem]/review:hidden" onClick={() => annotation.begin({ path: file.path, previousPath: file.previousPath, side: "file", scope, surface: "review", workspaceVersion, fileFingerprint: file.fileFingerprint })} size="icon-xs" type="button" variant="quiet"><MessageSquarePlus aria-hidden="true" className="size-icon-sm" /></Button>
 														</HeaderActionTooltip>
+														)}
 													</div>
 													<DropdownMenu>
 														<HeaderActionTooltip label={t("files.moreFileActions")}>
@@ -847,7 +956,15 @@ export function WorkspaceReviewPane({
 																fileMenuHandoffRef.current = false;
 															}}
 														>
-															{onOpenFile && !target.source && file.editable && file.fileFingerprint ? (
+															{localFilesUnavailableReason ? (
+																<DropdownMenuItem className="gap-2" disabled>
+																	<Pencil aria-hidden="true" className="size-icon-sm text-passive" />
+																	<span className="flex flex-col">
+																		{t("files.editFile")}
+																		<span className="text-caption text-muted-foreground">{localFilesUnavailableReason}</span>
+																	</span>
+																</DropdownMenuItem>
+															) : onOpenFile && !target.source && file.editable && file.fileFingerprint ? (
 																<DropdownMenuItem className="gap-2" onSelect={() => { fileMenuHandoffRef.current = true; onOpenFile?.(file.path, { editing: true, mode: "file", scope }); }}>
 																	<Pencil aria-hidden="true" className="size-icon-sm text-passive" />
 																	{t("files.editFile")}
@@ -855,10 +972,20 @@ export function WorkspaceReviewPane({
 															) : null}
 
 
+															{commentsUnavailableReason ? (
+																<DropdownMenuItem className="gap-2" disabled>
+																	<MessageSquarePlus aria-hidden="true" className="size-icon-sm text-passive" />
+																	<span className="flex flex-col">
+																		{t("files.addFeedback")}
+																		<span className="text-caption text-muted-foreground">{commentsUnavailableReason}</span>
+																	</span>
+																</DropdownMenuItem>
+															) : (
 															<DropdownMenuItem className="gap-2" onSelect={() => { fileMenuHandoffRef.current = true; annotation.begin({ path: file.path, previousPath: file.previousPath, side: "file", scope, surface: "review", workspaceVersion, fileFingerprint: file.fileFingerprint }); }}>
 																<MessageSquarePlus aria-hidden="true" className="size-icon-sm text-passive" />
 																{t("files.addFeedback")}
 															</DropdownMenuItem>
+															)}
 														</DropdownMenuContent>
 													</DropdownMenu>
 													<HeaderActionTooltip label={isViewed ? t("files.markUnviewed", { file: file.path }) : t("files.markViewed", { file: file.path })}>
@@ -885,7 +1012,8 @@ export function WorkspaceReviewPane({
 									<PopoverContent
 										align="end"
 										aria-label={t("files.addFeedback")}
-										className="w-[min(32rem,var(--radix-popover-trigger-width))] rounded-2xl border-0 bg-transparent p-0"
+										// The popover is the surface; the box inside paints none of its own.
+										className="w-[min(32rem,var(--radix-popover-trigger-width))] p-0 shadow-(--shadow-flyout) [&_form]:bg-transparent"
 										hideWhenDetached
 										onInteractOutside={(event) => event.preventDefault()}
 										onOpenAutoFocus={(event) => event.preventDefault()}
@@ -906,6 +1034,38 @@ export function WorkspaceReviewPane({
 			)}
 			<FileAnnotationSendBar annotation={annotation} surface="review" />
 		</div>
+	);
+}
+
+/** The comments on lines no hunk shows, kept under the file's header so none is lost. */
+function outsideHunks(comments: readonly LineComment[], fileDiff: FileDiffMetadata) {
+	return comments.filter((comment) => !fileDiff.hunks.some((hunk) => comment.line >= hunk.additionStart && comment.line < hunk.additionStart + hunk.additionCount));
+}
+
+function OutsideComments({ comments, reviewerAgent }: { comments: readonly LineComment[]; reviewerAgent: string }) {
+	const { t } = useTranslation();
+	return (
+		<div className="flex flex-col gap-2 p-2.5 font-sans whitespace-normal" data-testid="orphan-comments">
+			<p className="text-xs text-muted-foreground">{t("workflow.changes.otherComments")}</p>
+			{comments.map((comment) => <ReviewerCommentBox comment={comment} key={comment.id} reviewerAgent={reviewerAgent} />)}
+		</div>
+	);
+}
+
+function CommentCount({ count }: { count: number }) {
+	const { t } = useTranslation();
+	if (count === 0) return null;
+	return <span className="shrink-0 text-xs whitespace-nowrap text-(--sb-coral,var(--color-destructive))">{t("workflow.changes.comments", { count })}</span>;
+}
+
+/** An action that needs a local file, shown disabled. The span takes the hover a disabled button can't. */
+function UnavailableAction({ children, className, label, reason }: { children: ReactElement; className?: string; label: string; reason: string }) {
+	return (
+		<HeaderActionTooltip label={reason}>
+			<span className={className} tabIndex={0}>
+				<Button aria-label={label} disabled size="icon-xs" type="button" variant="quiet">{children}</Button>
+			</span>
+		</HeaderActionTooltip>
 	);
 }
 
