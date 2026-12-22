@@ -19,6 +19,7 @@ import { ExternalButton } from "./ExternalButton";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelFrame, type PanelLayout } from "./PanelFrame";
 import { PanelSection } from "./PanelSection";
+import { ReviewerFailureActions } from "./ReviewerFailureActions";
 
 type PlanNode = WorkflowPlan["nodes"][number];
 
@@ -141,6 +142,11 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 				{failure ? (
 					<PanelSection title={t("workflow.reviewer.failure.title")}>
 						<p data-testid="reviewer-failure">{t("workflow.reviewer.failure.summary", { count: failure.attempts, reason: t(failure.reasonKey) })}</p>
+					</PanelSection>
+				) : null}
+				{reviewer.status === "failed" && node.workerSessionId ? (
+					<PanelSection title={t("workflow.reviewer.actions.title")}>
+						<ReviewerFailureActions currentHarness={reviewer.agent || reviewer.plannedAgent || ""} projectId={plan.projectId} workerSessionId={node.workerSessionId} />
 					</PanelSection>
 				) : null}
 				<PanelSection title={t("workflow.reviewer.what")}>

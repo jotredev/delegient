@@ -6,6 +6,9 @@ import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
 import { TooltipProvider } from "../../ui/tooltip";
 
 vi.mock("../../../hooks/useWorkflowAgentDefaults", () => ({ useWorkflowAgentDefaults: () => ({}) }));
+vi.mock("./ReviewerFailureActions", () => ({
+	ReviewerFailureActions: (props: { workerSessionId: string }) => <div data-testid="failure-actions">{props.workerSessionId}</div>,
+}));
 
 import { ReviewerPanel } from "./ReviewerPanel";
 
@@ -133,5 +136,19 @@ describe("ReviewerPanel", () => {
 		show(nodeOf(41));
 		expect(screen.queryByTestId("reviewer-failure")).toBeNull();
 		expect(screen.getByTestId("reviewer-next")).toBeInTheDocument();
+	});
+
+	it("offers what to do only for a failed reviewer with a worker session", () => {
+		show(nodeOf(45));
+		expect(screen.getByText("What you can do")).toBeInTheDocument();
+		expect(screen.getByTestId("failure-actions")).toHaveTextContent(nodeOf(45).workerSessionId as string);
+	});
+
+	it("offers nothing to do while the reviewer retries on its own or without a worker session", () => {
+		const node = nodeOf(45);
+		show({ ...node, reviewer: node.reviewer && { ...node.reviewer, status: "retrying" } });
+		show({ ...node, workerSessionId: null });
+		expect(screen.queryByTestId("failure-actions")).toBeNull();
+		expect(screen.queryByText("What you can do")).toBeNull();
 	});
 });
