@@ -623,7 +623,6 @@ function StaticReviewExplorer({
 					<div className="files-toolbar__controls ms-auto flex shrink-0 items-center justify-end gap-1">
 						<LayoutToggle onChange={setLayout} split={split} />
 						<CollapseToggle allCollapsed={allCollapsed} onRequest={setCollapseRequest} />
-						<ViewTabs allFilesLabel={t("files.allFiles")} allFilesUnavailableReason={localFilesUnavailableReason} showChanges />
 					</div>
 				</div>
 			</header>
@@ -649,11 +648,10 @@ function StaticReviewExplorer({
 	);
 }
 
-/** The Changes / All files switch. All files stays reachable but inert, with the reason as its tooltip, when there are no local files. */
-function ViewTabs({ showChanges, allFilesLabel, allFilesUnavailableReason, onChanges, onAllFiles }: {
+/** The Changes / All files switch. */
+function ViewTabs({ showChanges, allFilesLabel, onChanges, onAllFiles }: {
 	showChanges: boolean;
 	allFilesLabel: string;
-	allFilesUnavailableReason?: string;
 	onChanges?: () => void;
 	onAllFiles?: () => void;
 }) {
@@ -680,11 +678,10 @@ function ViewTabs({ showChanges, allFilesLabel, allFilesUnavailableReason, onCha
 			<Tooltip>
 				<TooltipTrigger asChild>
 					<Button
-						aria-disabled={allFilesUnavailableReason ? true : undefined}
 						aria-label={allFilesLabel}
 						aria-selected={!showChanges} data-active={!showChanges} role="tab"
-						className="files-view-tab aria-disabled:cursor-default aria-disabled:opacity-50"
-						onClick={allFilesUnavailableReason ? undefined : onAllFiles}
+						className="files-view-tab"
+						onClick={onAllFiles}
 						size="icon-sm"
 						type="button"
 						variant="quiet"
@@ -693,7 +690,7 @@ function ViewTabs({ showChanges, allFilesLabel, allFilesUnavailableReason, onCha
 						<span aria-hidden="true" className="files-view-tab__label">{t("files.allFiles")}</span>
 					</Button>
 				</TooltipTrigger>
-				<TooltipContent side="bottom">{allFilesUnavailableReason ?? allFilesLabel}</TooltipContent>
+				<TooltipContent side="bottom">{allFilesLabel}</TooltipContent>
 			</Tooltip>
 		</div>
 	);

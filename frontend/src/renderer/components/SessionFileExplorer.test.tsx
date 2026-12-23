@@ -156,16 +156,11 @@ describe("SessionFileExplorer", () => {
 		expect(getMock).not.toHaveBeenCalled();
 	});
 
-	it("keeps the Changes / All files switch in a static review, with All files disabled and saying why", async () => {
+	it("shows no Changes / All files switch in a static review, since there are no local files to browse", () => {
 		const review = buildStaticReview([{ path: "src/App.tsx", status: "modified", additions: 1, deletions: 0, patch: "@@ -0,0 +1 @@\n+a" }], "pr-1");
 		renderWithQuery(<SessionFileExplorer localFilesUnavailableReason="No local file" sessionId="sess-1" staticReview={review} />);
-		expect(screen.getByRole("tab", { name: "Changes" })).toHaveAttribute("aria-selected", "true");
-		const allFiles = screen.getByRole("tab", { name: "Files" });
-		expect(allFiles).toHaveAttribute("aria-disabled", "true");
-		await userEvent.hover(allFiles);
-		expect(await screen.findByRole("tooltip")).toHaveTextContent("No local file");
-		await userEvent.click(allFiles);
-		expect(allFiles).toHaveAttribute("aria-selected", "false");
+		expect(screen.queryByRole("tablist", { name: "File view" })).not.toBeInTheDocument();
+		expect(screen.queryByRole("tab", { name: "Files" })).not.toBeInTheDocument();
 	});
 
 	it("warms the exact file query on hover so opening it needs no second request", async () => {
