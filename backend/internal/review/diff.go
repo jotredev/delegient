@@ -408,7 +408,21 @@ func reviewDiffText(diffs []reviewDiff) string {
 				list = "git diff --name-status --no-renames"
 				unknown = " If the list shows any file whose name starts with .env as deleted, any added file may be its rename: do not read any added file, and do not approve."
 			}
-			fmt.Fprintf(&b, "- run %[1]s (%[2]s): Delegient could NOT generate the diff (%[3]s). There is no diff file. Never request the diff of the whole range, because it would print .env* values. Read the base commit from the PR metadata, list the changed files with `%[5]s <base-sha>...%[4]s`, then read one file at a time, skipping every file whose name starts with .env: `git diff <base-sha>...%[4]s -- <path>` or `git show %[4]s:<path>`. A file renamed from a .env* name is NOT REVIEWED: do not read it.%[6]s If you cannot do all of this, do not approve. Say in your summary that the complete diff could not be verified.\n", d.RunID, d.PRURL, d.Err, d.Head, list, unknown)
+			// Each side is read as one exact blob. A path given to git diff also
+			// selects everything under it, which can be a .env* file.
+			base := d.MergeBase
+			if base == "" {
+				base = "<base-sha>"
+			}
+			withheld := ""
+			if len(d.Omitted) > 0 {
+				names := make([]string, len(d.Omitted))
+				for i, name := range d.Omitted {
+					names[i] = fmt.Sprintf("%q", name)
+				}
+				withheld = " Withheld paths, never read either side of them: " + strings.Join(names, ", ") + "."
+			}
+			fmt.Fprintf(&b, "- run %[1]s (%[2]s): Delegient could NOT generate the diff (%[3]s). There is no diff file. Never request the diff of the whole range, because it would print .env* values. Read the base commit from the PR metadata and list the changed files with `%[5]s <base-sha>...%[4]s`. Then read one file at a time, only as an exact blob: `git show %[4]s:<path>` for an added file or the new side, `git show %[8]s:<path>` for a deleted file or the old side. Never use `git diff` with a path: it also selects everything under that path. Never read a file whose name starts with .env, and a file renamed from such a name is NOT REVIEWED: do not read it.%[7]s%[6]s A folder listing or a failed read does not verify a file. If you cannot verify every other changed file, do not approve. Say in your summary that the complete diff could not be verified.\n", d.RunID, d.PRURL, d.Err, d.Head, list, unknown, withheld, base)
 		} else {
 			written = true
 			fmt.Fprintf(&b, "- run %s (%s): `%s` (%d lines, %s...%s)\n", d.RunID, d.PRURL, filepath.ToSlash(d.Path), d.Lines, d.MergeBase, d.Head)

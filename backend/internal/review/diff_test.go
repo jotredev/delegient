@@ -479,7 +479,8 @@ func TestWriteReviewDiffFailureKeepsTheRenamesItFound(t *testing.T) {
 	head := r.commit("head")
 	// The diff file cannot be created, which happens after the files are listed.
 	after := writeReviewDiff(context.Background(), r.dir, []string{base}, head, filepath.Join(t.TempDir(), "missing", "diff.patch"))
-	if after.Err == "" || !after.Classified || !slices.Equal(after.Unreviewed, []string{`".env" -> "settings.txt"`}) {
+	if after.Err == "" || !after.Classified || !slices.Equal(after.Unreviewed, []string{`".env" -> "settings.txt"`}) ||
+		after.MergeBase != base || !slices.Equal(after.Omitted, []string{".env", "settings.txt"}) {
 		t.Errorf("failure after listing = %+v", after)
 	}
 	before := writeReviewDiff(context.Background(), r.dir, []string{"no-such-base"}, head, filepath.Join(t.TempDir(), "diff.patch"))

@@ -90,3 +90,33 @@ func TestReviewPromptBlocksApprovalWhenAFailedDiffHasAnUnreviewedFile(t *testing
 		t.Errorf("prompt has text for another case:\n%s", prompt)
 	}
 }
+
+// A path given to git diff also selects everything under it, so a file replaced
+// by a folder would print the .env* file now inside it.
+func TestReviewPromptWithoutDiffReadsOnlyExactBlobs(t *testing.T) {
+	for name, tt := range map[string]struct {
+		diff reviewDiff
+		want []string
+	}{
+		"files were listed": {
+			diff: reviewDiff{MergeBase: "mmm", Classified: true, Omitted: []string{"config/.env"}},
+			want: []string{"git show mmm:<path>", "git show aaa:<path>", "Withheld paths, never read either side of them: \"config/.env\""},
+		},
+		"nothing was listed": {
+			want: []string{"git show <base-sha>:<path>", "git show aaa:<path>"},
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tt.diff.RunID, tt.diff.PRURL, tt.diff.Head, tt.diff.Err = "run-1", "u", "aaa", "git diff failed"
+			text := reviewDiffText([]reviewDiff{tt.diff})
+			for _, want := range append(tt.want, "Never use `git diff` with a path", "If you cannot verify every other changed file, do not approve") {
+				if !strings.Contains(text, want) {
+					t.Errorf("task lacks %q:\n%s", want, text)
+				}
+			}
+			if strings.Contains(text, "-- <path>") {
+				t.Errorf("task suggests reading by pathspec:\n%s", text)
+			}
+		})
+	}
+}
