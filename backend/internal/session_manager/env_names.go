@@ -416,8 +416,9 @@ func validEnvName(name string) bool {
 }
 
 // oneLine keeps a path on its header line: a line break in a name would leave a
-// line that isEnvNamesListing does not recognise.
-var oneLine = strings.NewReplacer("\n", `\n`, "\r", `\r`)
+// line that isEnvNamesListing does not recognise. The backslash is escaped too,
+// so two different paths never share a header.
+var oneLine = strings.NewReplacer(`\`, `\\`, "\n", `\n`, "\r", `\r`)
 
 // writeEnvNames gives the worker the variable names of the blocked .env*
 // files, never their values, in .delegient/env-names.txt. The file is kept out

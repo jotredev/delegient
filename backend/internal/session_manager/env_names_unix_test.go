@@ -39,12 +39,13 @@ func TestWriteEnvNamesDoesNotBlockOnANamedPipe(t *testing.T) {
 }
 
 // A line break in a folder name must not split the path header, or the next
-// provisioning no longer recognises the file as its own listing.
+// provisioning no longer recognises the file as its own listing. A folder named
+// with a literal backslash and "n" must keep a header of its own.
 func TestWriteEnvNamesEscapesLineBreaksInAPath(t *testing.T) {
 	project := newManagerGitRepo(t)
-	blocked := []string{"a\nb/.env", "c\rd/.env"}
-	for _, rel := range blocked {
-		writeTestFile(t, filepath.Join(project, rel), "KEY=1\n")
+	blocked := []string{"a\nb/.env", `a\nb/.env`, "c\rd/.env"}
+	for i, key := range []string{"BROKEN", "LITERAL", "RETURN"} {
+		writeTestFile(t, filepath.Join(project, blocked[i]), key+"=1\n")
 	}
 	workspace, adapter := newIncludedWorktree(t, project)
 	for range 2 {
@@ -53,7 +54,7 @@ func TestWriteEnvNamesEscapesLineBreaksInAPath(t *testing.T) {
 		}
 	}
 	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
-	want := envNamesHeader + "\n\n# a\\nb/.env\nKEY\n\n# c\\rd/.env\nKEY\n"
+	want := envNamesHeader + "\n\n# a\\nb/.env\nBROKEN\n\n# a\\\\nb/.env\nLITERAL\n\n# c\\rd/.env\nRETURN\n"
 	if err != nil || string(got) != want {
 		t.Fatalf("names file = %q, %v; want %q", got, err, want)
 	}
