@@ -813,14 +813,15 @@ func (c *commandContext) emitComputerUsePermissionNotice(agent, event, sessionID
 }
 
 const reviewerPermissionDenyMessage = "Delegient headless reviewer: no human can answer permission prompts. " +
-	"Use only the allowlisted read commands (git diff/log/show/status, gh pr view/diff/checks, Read, Grep, Glob) " +
+	"Use only Read, Grep, Glob and single read commands (git diff/log/show/status, gh pr view/diff/checks, " +
+	"optionally prefixed with rtk; no pipes, redirections, chaining, --output, --jq or .env paths) " +
 	"and the exact submit commands from the review task, fed by a quoted <<'" + ports.ReviewSubmitHeredocDelimiter + "' heredoc " +
 	"or, in a read-only sandbox, by `printf '%s' '<text>' | ...`."
 
 // reviewerPermissionDecision answers a Claude Code reviewer's PermissionRequest:
-// allow the exact submit shapes (claudecode.ReviewerSubmitCommandAllowed, which
-// checks the captured session against DELEGIENT_REVIEW_WORKER_SESSION_ID), deny
-// everything else so the session degrades into a denial the model can route
+// allow the exact submit and read shapes (claudecode.ReviewerShellCommandAllowed: the two
+// publish commands, checked against DELEGIENT_REVIEW_WORKER_SESSION_ID, or one read
+// command), deny everything else so the session degrades into a denial the model can route
 // around instead of an unanswered prompt.
 func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePermissionHookOutput {
 	var p struct {
@@ -834,7 +835,7 @@ func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePe
 	out.HookSpecificOutput.HookEventName = "PermissionRequest"
 	out.HookSpecificOutput.Decision.Behavior = "deny"
 	out.HookSpecificOutput.Decision.Message = reviewerPermissionDenyMessage
-	if p.ToolName != "Bash" || !claudecode.ReviewerSubmitCommandAllowed(p.ToolInput.Command, workerSessionID) {
+	if p.ToolName != "Bash" || !claudecode.ReviewerShellCommandAllowed(p.ToolInput.Command, workerSessionID) {
 		return out
 	}
 	out.HookSpecificOutput.Decision.Behavior = "allow"

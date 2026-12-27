@@ -16,7 +16,7 @@ import (
 // commands it needs (gh pr view/diff/checks to read PR metadata, and printf to
 // pipe review JSON into the downstream commands without writing a worktree
 // file). Every other call reaches AO, which answers it with
-// ReviewerSubmitCommandAllowed (the PermissionRequest hook for a terminal pane,
+// ReviewerShellCommandAllowed (the PermissionRequest hook for a terminal pane,
 // the ACP permission policy for a Chat) so the reviewer never stalls. Claude
 // Code ≥ 2.1.257 also prompts on Bash commands its analyzer cannot verify
 // statically even when an allow rule matches.
@@ -77,8 +77,8 @@ const reviewerSubmitCommand = `(?:` + ports.ReviewPostCommandPattern +
 var reviewerSubmitPipe = regexp.MustCompile(`^printf '%s' ` + reviewerSubmitJSONLiteral + ` \| ` + reviewerSubmitCommand + `$`)
 var reviewerSubmitHeredoc = regexp.MustCompile(`^` + reviewerSubmitCommand + ` <<'` + ports.ReviewSubmitHeredocDelimiter + `'\n(?P<body>(?s:.*\n)?)` + ports.ReviewSubmitHeredocDelimiter + `\n?$`)
 
-// ReviewerSubmitCommandAllowed validates the whole shell command for both a
-// reviewer pane and Chat. A missing worker id indicates a broken launch.
+// ReviewerSubmitCommandAllowed validates the whole shell command of one of the
+// two publish commands. A missing worker id indicates a broken launch.
 func ReviewerSubmitCommandAllowed(command, workerSessionID string) bool {
 	if workerSessionID == "" {
 		return false
