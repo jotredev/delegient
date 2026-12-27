@@ -49,7 +49,21 @@ In `<root>`, write each `'` as `''`. The useful columns are `setup_script`, `arc
 
 A run action is a table with `command`, optional `args`, `options.cwd`, `hide`, and `available_in`. Append each of `args` to the command, shell-quoted. When `options.cwd` is set and is not `.`, put `cd -- <cwd> &&` before the command, with `<cwd>` shell-quoted. Skip an action with `hide = true`, and one whose `available_in` does not include `"local"`.
 
-Without a `.worktreeinclude`, Delegient copies no files, so a setup script that needs a file from custom `file_include_globs`, such as `config/local-settings.json`, would fail. Show the user the patterns that name other files and, once they approve, write them to `.worktreeinclude` in `<root>`, one per line. It uses `.gitignore` syntax, so keep `!` exclusions. Delegient reads it from `<root>`, even uncommitted, and copies the matching files that Git ignores before the Setup steps run. Leave out patterns that only name `.env*` files. A broader pattern that also matches one is safe to keep: Delegient still skips the `.env*` files.
+Without a `.worktreeinclude`, Delegient copies no files, so a setup script that needs a file from custom `file_include_globs`, such as `config/local-settings.json`, would fail. Show the user the patterns that name other files and, once they approve, write them to `.worktreeinclude` in `<root>`, one per line. It uses `.gitignore` syntax. Delegient reads it from `<root>`, even uncommitted, and copies the matching files that Git ignores before the Setup steps run. Leave out patterns that only name `.env*` files. A broader pattern that also matches one is safe to keep: Delegient still skips the `.env*` files.
+
+Do not copy `!` exclusions as they are. Git ignores a negation when a parent folder of the file is already matched, so `config/**` with `!config/private/token.json` still copies `token.json`. Write a folder pattern such as `config/` as `config/**`, and before the exclusion add a `!` line for each matched parent folder, from the outermost in:
+
+```text
+config/**
+!config/private/
+!config/private/token.json
+```
+
+Before asking for approval, put the proposed lines in a temporary file and list what they match. Check that no excluded path is listed, and show the user the list:
+
+```sh
+git -C "<root>" ls-files --others --ignored --exclude-from=<temporary file>
+```
 
 Do not add a step that copies `.env*` files (any file whose name starts with `.env`, ignoring case, including `.envrc`). Delegient never passes those files, or their values, to a worker, and you must not read them. When `.worktreeinclude` or `symlinks` matched a `.env*` file, its variable names are in `.delegient/env-names.txt` in the worker's copy; otherwise that file does not exist. Tell the user that `.env*` files are not carried over, and that values they want the agent to have must go in project environment (`--env KEY=VALUE`), which the agent can see, so no secrets.
 
