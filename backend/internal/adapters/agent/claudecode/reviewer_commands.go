@@ -253,7 +253,7 @@ var (
 		"--oneline", "--no-merges", "--merges", "--first-parent", "--reverse", "--all", "--graph",
 		"--decorate", "--no-decorate", "--follow", "--left-right",
 	}
-	gitDiffPatterns = []*regexp.Regexp{regexp.MustCompile(`^-U[0-9]+$`)}
+	gitDiffPatterns = []*regexp.Regexp{regexp.MustCompile(`^-U\d+$`)}
 	gitDiffValues   = map[string]func(string) bool{
 		"--unified":     matches(`[0-9]+`),
 		"--diff-filter": matches(`[ACDMRTUXBacdmrtuxb*]+`),
@@ -274,7 +274,7 @@ var (
 	gitHistory = readCommandSpec{
 		flags:    slices.Concat(gitDiffFlags, gitHistoryFlags),
 		values:   gitHistoryValues,
-		patterns: append([]*regexp.Regexp{regexp.MustCompile(`^-n?[0-9]+$`)}, gitDiffPatterns...),
+		patterns: append([]*regexp.Regexp{regexp.MustCompile(`^-n?\d+$`)}, gitDiffPatterns...),
 		operand:  gitOperand,
 	}
 )

@@ -174,19 +174,19 @@ func (d *reviewDiff) write(ctx context.Context, repo string, bases []string, pat
 		_ = os.Remove(tmp.Name()) // a no-op once renamed
 	}()
 	out := &lineCounter{w: tmp}
-	fmt.Fprintf(out, "# Delegient review diff\n# pull request head: %s\n# merge base: %s\n", head, d.MergeBase)
+	_, _ = fmt.Fprintf(out, "# Delegient review diff\n# pull request head: %s\n# merge base: %s\n", head, d.MergeBase)
 	for _, name := range d.Omitted {
-		fmt.Fprintf(out, "# content withheld (.env* file): %q\n", name)
+		_, _ = fmt.Fprintf(out, "# content withheld (.env* file): %q\n", name)
 	}
 	for _, name := range d.Binary {
-		fmt.Fprintf(out, "# binary file, content not shown: %q\n", name)
+		_, _ = fmt.Fprintf(out, "# binary file, content not shown: %q\n", name)
 	}
 	args := append([]string{"diff-tree", "-r", "-p", "--no-commit-id", "--no-ext-diff", "--no-textconv", "--no-color",
 		"--find-renames", "--src-prefix=a/", "--dst-prefix=b/", d.MergeBase, head}, pathspec...)
 	if err := git.run(ctx, out, args...); err != nil {
 		return errors.New("git diff failed")
 	}
-	fmt.Fprintln(out, diffEndMarker)
+	_, _ = fmt.Fprintln(out, diffEndMarker)
 	if out.err != nil {
 		return errors.New("could not write the diff file")
 	}
