@@ -39,6 +39,9 @@ type reviewDiff struct {
 	Omitted []string
 	// Unreviewed are .env* files renamed to a normal name, as "old" -> "new".
 	Unreviewed []string
+	// Classified says the changed files were listed, so Omitted and Unreviewed
+	// are known even when writing the file failed afterwards.
+	Classified bool
 	// Binary are changed files git shows no text for.
 	Binary []string
 	Err    string
@@ -158,7 +161,7 @@ func (d *reviewDiff) write(ctx context.Context, repo string, bases []string, pat
 		return errors.New("the merge base and the queued commit do not differ")
 	}
 	plan := planDiff(changes)
-	d.Omitted, d.Unreviewed = plan.omitted, plan.unreviewed
+	d.Omitted, d.Unreviewed, d.Classified = plan.omitted, plan.unreviewed, true
 	binary, err := git.binary(ctx, d.MergeBase, head)
 	if err != nil {
 		return errors.New("git could not list the changed files")
@@ -219,12 +222,9 @@ func (g diffGit) run(ctx context.Context, stdout io.Writer, args ...string) erro
 	full := append([]string{"-C", g.repo, "-c", "core.fsmonitor=false", "-c", "core.attributesFile=" + os.DevNull, "-c", "core.quotePath=true"}, args...)
 	cmd := aoprocess.CommandContext(ctx, "git", full...)
 	cmd.Env = slices.DeleteFunc(os.Environ(), func(kv string) bool {
-		name, _, _ := strings.Cut(kv, "=")
-		switch strings.ToUpper(name) {
-		case "GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY", "GIT_EXTERNAL_DIFF", "GIT_DIFF_OPTS", "GIT_ATTR_SOURCE":
-			return true
-		}
-		return false
+		// Any inherited GIT_ variable can change which repository is read or how
+		// arguments are understood. Only the ones set below apply.
+		return strings.HasPrefix(strings.ToUpper(kv), "GIT_")
 	})
 	// No lazy fetch and no transport at all: fetching a partial clone's missing
 	// object would run the repository's configured programs.
@@ -401,11 +401,18 @@ func reviewDiffText(diffs []reviewDiff) string {
 	written, unreviewed := false, false
 	for _, d := range diffs {
 		if d.Err != "" {
-			fmt.Fprintf(&b, "- run %[1]s (%[2]s): Delegient could NOT generate the diff (%[3]s). There is no diff file. Never request the diff of the whole range, because it would print .env* values. Read the base commit from the PR metadata, list the changed files with `git diff --name-status <base-sha>...%[4]s`, then read one file at a time, skipping every file whose name starts with .env: `git diff <base-sha>...%[4]s -- <path>` or `git show %[4]s:<path>`. A file renamed from a .env* name is NOT REVIEWED: do not read it. If you cannot do all of this, do not approve. Say in your summary that the complete diff could not be verified.\n", d.RunID, d.PRURL, d.Err, d.Head)
-			continue
+			list, unknown := "git diff --name-status", ""
+			if !d.Classified {
+				// Git's own rename detection is stricter than Delegient's, so it
+				// cannot be trusted to show where a .env* file went.
+				list = "git diff --name-status --no-renames"
+				unknown = " If the list shows any file whose name starts with .env as deleted, any added file may be its rename: do not read any added file, and do not approve."
+			}
+			fmt.Fprintf(&b, "- run %[1]s (%[2]s): Delegient could NOT generate the diff (%[3]s). There is no diff file. Never request the diff of the whole range, because it would print .env* values. Read the base commit from the PR metadata, list the changed files with `%[5]s <base-sha>...%[4]s`, then read one file at a time, skipping every file whose name starts with .env: `git diff <base-sha>...%[4]s -- <path>` or `git show %[4]s:<path>`. A file renamed from a .env* name is NOT REVIEWED: do not read it.%[6]s If you cannot do all of this, do not approve. Say in your summary that the complete diff could not be verified.\n", d.RunID, d.PRURL, d.Err, d.Head, list, unknown)
+		} else {
+			written = true
+			fmt.Fprintf(&b, "- run %s (%s): `%s` (%d lines, %s...%s)\n", d.RunID, d.PRURL, filepath.ToSlash(d.Path), d.Lines, d.MergeBase, d.Head)
 		}
-		written = true
-		fmt.Fprintf(&b, "- run %s (%s): `%s` (%d lines, %s...%s)\n", d.RunID, d.PRURL, filepath.ToSlash(d.Path), d.Lines, d.MergeBase, d.Head)
 		for _, rename := range d.Unreviewed {
 			unreviewed = true
 			fmt.Fprintf(&b, "  - NOT REVIEWED: %s\n", rename)

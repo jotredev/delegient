@@ -200,17 +200,17 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 	return true
 }
 
-// namesEnvFile reports whether a word names a .env* file: the last component of
-// a path, or of the path after a revision, on either side of a range. Folders do
-// not count, but a word that could be either, such as .envs, is taken as a file.
-// A colon may end a revision or belong to the name, so the name is checked from
-// its start and after each colon. No other character ends it: git allows them
-// all in a file name. See .agents/rules/no-env-values.md.
+// namesEnvFile reports whether a word could name a .env* file: in either side of
+// a range, the text after the last slash has .env at its start or after : = ( or
+// a comma. Those may separate a revision or an option from the name, or belong to
+// it, so in doubt the word is rejected. Folders do not count, but a word that
+// could be either, such as .envs, is taken as a file. See
+// .agents/rules/no-env-values.md.
 func namesEnvFile(word string) bool {
 	for _, side := range strings.Split(strings.ReplaceAll(word, "...", ".."), "..") {
 		name := strings.ToLower(path.Base(path.Clean(strings.ReplaceAll(side, `\`, "/"))))
-		for found := true; found; _, name, found = strings.Cut(name, ":") {
-			if strings.HasPrefix(name, ".env") {
+		for i := range len(name) {
+			if strings.HasPrefix(name[i:], ".env") && (i == 0 || strings.IndexByte(":=(,", name[i-1]) >= 0) {
 				return true
 			}
 		}

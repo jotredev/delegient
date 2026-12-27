@@ -446,3 +446,44 @@ func TestPrepareInvocationWritesOneDiffPerQueuedTask(t *testing.T) {
 		t.Fatalf("task does not report the missing diff:\n%s", task)
 	}
 }
+
+func TestWriteReviewDiffIgnoresInheritedGitEnvironment(t *testing.T) {
+	r := newDiffRepo(t)
+	r.write(".env", "TOKEN=old-secret\n")
+	r.write("main.go", "package main\n")
+	base := r.commit("base")
+	r.write(".env", "TOKEN=new-secret\n")
+	r.write("main.go", "package main // changed\n")
+	head := r.commit("head")
+	for _, name := range []string{"GIT_LITERAL_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_CONFIG_COUNT"} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(name, "1")
+			path := filepath.Join(t.TempDir(), "diff.patch")
+			got := writeReviewDiff(context.Background(), r.dir, []string{base}, head, path)
+			data, err := os.ReadFile(path)
+			if got.Err != "" || err != nil {
+				t.Fatalf("writeReviewDiff: %q %v", got.Err, err)
+			}
+			if !strings.Contains(string(data), "+package main // changed") || strings.Contains(string(data), "secret") {
+				t.Errorf("diff file:\n%s", data)
+			}
+		})
+	}
+}
+
+func TestWriteReviewDiffFailureKeepsTheRenamesItFound(t *testing.T) {
+	r := newDiffRepo(t)
+	r.write(".env", "A=1\nB=2\nC=3\n")
+	base := r.commit("base")
+	r.git("mv", ".env", "settings.txt")
+	head := r.commit("head")
+	// The diff file cannot be created, which happens after the files are listed.
+	after := writeReviewDiff(context.Background(), r.dir, []string{base}, head, filepath.Join(t.TempDir(), "missing", "diff.patch"))
+	if after.Err == "" || !after.Classified || !slices.Equal(after.Unreviewed, []string{`".env" -> "settings.txt"`}) {
+		t.Errorf("failure after listing = %+v", after)
+	}
+	before := writeReviewDiff(context.Background(), r.dir, []string{"no-such-base"}, head, filepath.Join(t.TempDir(), "diff.patch"))
+	if before.Err == "" || before.Classified {
+		t.Errorf("failure before listing = %+v", before)
+	}
+}

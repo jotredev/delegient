@@ -47,7 +47,9 @@ func TestReviewPromptStatesAMissingDiff(t *testing.T) {
 	for _, want := range []string{
 		"run run-1 (u): Delegient could NOT generate the diff (the base commit is not in this repository)",
 		"Never request the diff of the whole range",
-		"git diff --name-status <base-sha>...aaa",
+		"git diff --name-status --no-renames <base-sha>...aaa",
+		"any added file may be its rename",
+		"do not approve",
 		"one file at a time",
 		"Say in your summary",
 	} {
@@ -70,5 +72,21 @@ func TestReviewPromptForbidsApprovingAnUnreviewedFile(t *testing.T) {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("prompt lacks %q:\n%s", want, prompt)
 		}
+	}
+}
+
+func TestReviewPromptBlocksApprovalWhenAFailedDiffHasAnUnreviewedFile(t *testing.T) {
+	const renamed = `".env" -> "settings.txt"`
+	prompt, _ := reviewTexts(LaunchSpec{
+		Harness: domain.ReviewerClaudeCode, WorkerID: "w-1", RunID: "run-1", PRURL: "u", TargetSHA: "aaa",
+		Diffs: []reviewDiff{{RunID: "run-1", PRURL: "u", Head: "aaa", Err: "could not write the diff file", Classified: true, Unreviewed: []string{renamed}}},
+	})
+	for _, want := range []string{"could NOT generate", "NOT REVIEWED: " + renamed, "You cannot approve", "changes_requested", "git diff --name-status <base-sha>...aaa"} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt lacks %q:\n%s", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, "may be its rename") || strings.Contains(prompt, diffEndMarker) {
+		t.Errorf("prompt has text for another case:\n%s", prompt)
 	}
 }
