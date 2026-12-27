@@ -191,6 +191,9 @@ type ReviewInvocation struct {
 	// Prompt carries only a short reference to this file so the instructions do
 	// not enter the shared terminal stream.
 	TaskPromptFile string
+	// DiffFiles are the diff files written for the queued tasks, for adapters
+	// whose agent only sees files named at launch.
+	DiffFiles []string
 	// TaskPromptRoot is the stable AO-owned directory containing task prompt
 	// files for this reviewer. Adapters use it when a long-lived reviewer needs
 	// permission to read request-scoped task files created after launch.

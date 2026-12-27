@@ -114,11 +114,12 @@ func TestReviewCommandLaunchesReadOnlyOffBypass(t *testing.T) {
 		}
 	}
 	// A blanket Bash(gh:*) rule would admit merges and arbitrary API
-	// mutations without a prompt; only the read subcommands are allowed and the
-	// review POST goes through the PermissionRequest hook (#4810).
-	for _, allowed := range []string{"Bash(gh pr view:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)"} {
-		if !contains(agent.got.AllowedTools, allowed) {
-			t.Fatalf("allowlist missing %q: %#v", allowed, agent.got.AllowedTools)
+	// mutations without a prompt. A narrower prefix rule would still approve
+	// any option after it, so the read commands and the review POST all go
+	// through the matcher (#4810, #112).
+	for _, denied := range []string{"Bash(gh pr view:*)", "Bash(gh pr diff:*)", "Bash(gh pr checks:*)", "Bash(git status:*)"} {
+		if contains(agent.got.AllowedTools, denied) {
+			t.Fatalf("allowlist admits %q without the matcher: %#v", denied, agent.got.AllowedTools)
 		}
 	}
 	for _, tool := range agent.got.AllowedTools {

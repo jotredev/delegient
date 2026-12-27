@@ -107,9 +107,11 @@ type LaunchSpec struct {
 	TargetSHA              string
 	// Rules are the project rules the reviewer checks for this run; queued
 	// runs carry theirs on ReviewQueue.
-	Rules         []domain.ReviewRuleCheck
-	ReviewQueue   []ports.ReviewTask
-	ReviewIndex   int
+	Rules       []domain.ReviewRuleCheck
+	ReviewQueue []ports.ReviewTask
+	ReviewIndex int
+	// Diffs are the diff files written for this launch's queued tasks.
+	Diffs         []reviewDiff
 	InterfaceMode domain.ReviewerInterfaceMode
 	// DeferInitialMessage starts the reviewer without dispatching its review
 	// prompt. The engine uses this while replacing a live reviewer so the old
@@ -185,6 +187,7 @@ type agentLauncher struct {
 	auth       agentAuthResolver
 	executable func() (string, error)
 	chat       ReviewerChatController
+	prs        PullRequestLister
 	forceStop  forceStopHooks
 	stops      forceStopState
 	// pending holds review tasks still waiting for their reviewer to become
@@ -380,6 +383,7 @@ func (l *agentLauncher) invocation(spec LaunchSpec) ports.ReviewInvocation {
 		RunFilePath:     l.runFile,
 		Prompt:          prompt,
 		SystemPrompt:    systemPrompt,
+		DiffFiles:       diffFiles(spec.Diffs),
 	}
 }
 
@@ -412,7 +416,6 @@ func (l *agentLauncher) prepareInvocation(ctx context.Context, spec LaunchSpec) 
 	if err := ctx.Err(); err != nil {
 		return ports.ReviewInvocation{}, err
 	}
-	inv := l.invocation(spec)
 	if strings.TrimSpace(l.dataDir) == "" {
 		return ports.ReviewInvocation{}, fmt.Errorf("reviewer prompt data directory is required")
 	}
@@ -427,6 +430,11 @@ func (l *agentLauncher) prepareInvocation(ctx context.Context, spec LaunchSpec) 
 	if err := ctx.Err(); err != nil {
 		return ports.ReviewInvocation{}, err
 	}
+	spec.Diffs = l.writeDiffs(ctx, spec, requestDir)
+	if err := ctx.Err(); err != nil {
+		return ports.ReviewInvocation{}, err
+	}
+	inv := l.invocation(spec)
 	taskPath := filepath.Join(requestDir, "task.md")
 	if err := os.WriteFile(taskPath, []byte(strings.TrimRight(inv.Prompt, "\n")+"\n"), 0o600); err != nil {
 		return ports.ReviewInvocation{}, fmt.Errorf("write reviewer task prompt: %w", err)

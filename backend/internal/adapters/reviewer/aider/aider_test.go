@@ -40,3 +40,18 @@ func TestReviewCommandPropagatesBinaryResolutionFailure(t *testing.T) {
 		t.Fatalf("err = %v, want %v", err, want)
 	}
 }
+
+func TestReviewCommandLoadsDiffFilesAsReadOnlyContext(t *testing.T) {
+	r := &Reviewer{resolveBinary: func(context.Context) (string, error) { return "/opt/aider", nil }}
+	spec, err := r.ReviewCommand(context.Background(), ports.ReviewInvocation{
+		SystemPromptFile: "/ao/system.md", TaskPromptFile: "/ao/task.md",
+		DiffFiles: []string{"/ao/diff-1.patch", "/ao/diff-2.patch"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"--read", "/ao/system.md", "--read", "/ao/task.md", "--read", "/ao/diff-1.patch", "--read", "/ao/diff-2.patch"}
+	if got := spec.Argv[len(spec.Argv)-len(want):]; !slices.Equal(got, want) {
+		t.Fatalf("argv = %#v, want it to end with %#v", spec.Argv, want)
+	}
+}
