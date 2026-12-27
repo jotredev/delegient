@@ -1,10 +1,12 @@
 import type { NodeProps } from "@xyflow/react";
 import { useTranslation } from "react-i18next";
 import { resolveAgentLine } from "../../lib/workflow-agent";
-import { reviewerStateView } from "../../lib/workflow-presentation";
+import { reviewerFailureView } from "../../lib/workflow-panel-model";
+import { isReturned, reviewerPillView } from "../../lib/workflow-presentation";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
 import { CardTitle, handlesFor, WorkflowNodeShell } from "./WorkflowNodeShell";
+import { WorkflowRounds } from "./WorkflowRounds";
 import { WorkflowStatusPill } from "./WorkflowStatusPill";
 
 const SHORT_COMMIT = 7;
@@ -14,9 +16,10 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const { orientation, agentDefaults } = useWorkflowMap();
 	if (data.kind !== "reviewer") return null;
 	const { node, reviewer } = data;
-	const view = reviewerStateView(reviewer.state);
+	const view = reviewerPillView(reviewer);
 	const last = reviewer.rounds[reviewer.rounds.length - 1];
-	const returned = reviewer.state === "changes_requested" && (node.state === "fixing" || node.state === "working");
+	const returned = isReturned(node, reviewer);
+	const failure = reviewerFailureView(reviewer);
 	return (
 		<WorkflowNodeShell
 			body={
@@ -27,37 +30,13 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 							<span className="tabular-nums">
 								{t("workflow.reviewer.roundCommit", { round: last.round, commit: last.commit.slice(0, SHORT_COMMIT) })}
 							</span>
+						) : failure ? (
+							t("workflow.reviewer.attemptsNoVerdict", { count: failure.attempts })
 						) : (
 							t("workflow.reviewer.startsOnPr")
 						)}
 					</div>
-					{reviewer.rounds.length > 0 ? (
-						<div className="mt-0.5 flex items-center gap-[5px] text-xs text-muted-foreground">
-							<span className="mr-0.5">{t("workflow.reviewer.rounds")}</span>
-							{reviewer.rounds.map((round) => {
-								const title =
-									round.verdict === "approved"
-										? t("workflow.reviewer.pip.approved", { round: round.round })
-										: round.verdict === "changes_requested"
-											? t("workflow.reviewer.pip.changes", { round: round.round })
-											: t("workflow.reviewer.pip.pending", { round: round.round });
-								return (
-									<i
-										className={
-											round.verdict === "approved"
-												? "size-2 rounded-full border-[1.5px] border-(--sb-green) bg-(--sb-green)"
-												: round.verdict === "changes_requested"
-													? "size-2 rounded-full border-[1.5px] border-(--sb-coral) bg-(--sb-coral)"
-													: "size-2 rounded-full border-[1.5px] border-(--wf-strong)"
-										}
-										data-workflow-pip={round.verdict || "pending"}
-										key={round.round}
-										title={title}
-									/>
-								);
-							})}
-						</div>
-					) : null}
+					<WorkflowRounds rounds={reviewer.rounds} />
 				</>
 			}
 			compact
@@ -72,6 +51,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 			handles={handlesFor("reviewer", orientation, { returnHandle: returned ? "out" : undefined })}
 			id={id}
 			kind="reviewer"
+			needsYou={view.needsYou}
 			label={`${t("workflow.reviewer.title", { number: node.subIssue.number })}, ${t(view.labelKey)}`}
 			top={<WorkflowStatusPill label={t(view.labelKey)} view={view} />}
 		/>

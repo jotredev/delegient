@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -395,5 +396,190 @@ func TestPutPlanBindsAlreadyRunningWorkers(t *testing.T) {
 	}
 	if view.ID != "plan1" {
 		t.Fatalf("view = %+v", view)
+	}
+}
+
+func TestNodeViewUsesSessionStatus(t *testing.T) {
+	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1", Kind: domain.WorkflowNodeWorker})}
+	snap := sessionSnap(domain.StatusReviewPending, domain.ActivityIdle, func(s *Snapshot) { s.Session.DisplayStatus = "Checking" })
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Nodes[0].DisplayStatus; got != "Checking" {
+		t.Fatalf("displayStatus = %q, want Checking", got)
+	}
+}
+
+func TestNodeViewWithoutSessionHasNoStatus(t *testing.T) {
+	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", Kind: domain.WorkflowNodeWorker})}
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": {Facts: domain.NodeFacts{IssueBranch: "feat/19"}}}}
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Nodes[0].DisplayStatus; got != "" {
+		t.Fatalf("displayStatus = %q, want empty", got)
+	}
+	if got := view.Nodes[0].Reviewer.Status; got != "no_pr" {
+		t.Fatalf("reviewer status = %q, want no_pr", got)
+	}
+}
+
+func TestReviewerViewUsesSessionReviewerStatus(t *testing.T) {
+	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1", Kind: domain.WorkflowNodeWorker})}
+	snap := sessionSnap(domain.StatusReviewPending, domain.ActivityIdle, func(s *Snapshot) {
+		s.Session.ReviewerStatus = "scheduled"
+		s.Facts.PRs = []domain.PRFacts{{URL: "pr", Number: 7, TargetBranch: "feat/19"}}
+	})
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rv := view.Nodes[0].Reviewer
+	if rv == nil || rv.Status != "scheduled" {
+		t.Fatalf("reviewer = %+v, want status scheduled", rv)
+	}
+}
+
+func TestNodeViewCarriesPendingReport(t *testing.T) {
+	st := &planStore{fakeStore: newFakeStore(
+		domain.WorkflowNode{ID: "a", WorkerSessionID: "w1", Kind: domain.WorkflowNodeWorker},
+		domain.WorkflowNode{ID: "b", WorkerSessionID: "w2", Kind: domain.WorkflowNodeWorker},
+	)}
+	withReport := sessionSnap(domain.StatusWorking, domain.ActivityIdle, func(s *Snapshot) {
+		s.Session.PendingReport = &domain.PendingReport{State: domain.ReportNeedsInput, Note: "which schema?"}
+	})
+	without := sessionSnap(domain.StatusWorking, domain.ActivityIdle, nil)
+	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": withReport, "b": without}}
+	view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := view.Nodes[0].PendingReport; got == nil || got.Note != "which schema?" || got.State != domain.ReportNeedsInput {
+		t.Fatalf("pendingReport = %+v", got)
+	}
+	if view.Nodes[1].PendingReport != nil {
+		t.Fatalf("pendingReport = %+v, want nil", view.Nodes[1].PendingReport)
+	}
+}
+
+func terminatedOrchWaiting() domain.Session {
+	s := orchWithActivity(domain.ActivityWaitingInput)
+	s.IsTerminated = true
+	return s
+}
+
+func TestPlanOrchestratorWaitingFollowsOrchestratorActivity(t *testing.T) {
+	cases := []struct {
+		name     string
+		sessions map[domain.SessionID]domain.Session
+		want     bool
+	}{
+		{"waiting input", map[domain.SessionID]domain.Session{"orch": orchWithActivity(domain.ActivityWaitingInput)}, true},
+		{"idle", map[domain.SessionID]domain.Session{"orch": orchWithActivity(domain.ActivityIdle)}, false},
+		{"active", map[domain.SessionID]domain.Session{"orch": orchWithActivity(domain.ActivityActive)}, false},
+		{"missing", nil, false},
+		{"terminated", map[domain.SessionID]domain.Session{"orch": terminatedOrchWaiting()}, false},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", Kind: domain.WorkflowNodeWorker})}
+			ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": {}}, sessions: c.sessions}
+			view, err := newService(st, ff, nil).PlanByID(context.Background(), "plan1")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if view.OrchestratorWaiting != c.want {
+				t.Fatalf("orchestratorWaiting = %v, want %v", view.OrchestratorWaiting, c.want)
+			}
+		})
+	}
+}
+
+func orchWithActivity(act domain.ActivityState) domain.Session {
+	var s domain.Session
+	s.ID = "orch"
+	s.Activity.State = act
+	return s
+}
+
+func TestBuildReviewerReportsTheFailingStreak(t *testing.T) {
+	failed := func(minute int, reason domain.ReviewFailureReason) domain.ReviewRun {
+		ended := t0.Add(time.Duration(minute)*time.Minute + time.Second)
+		return domain.ReviewRun{Status: domain.ReviewRunFailed, FailureReason: reason, CreatedAt: t0.Add(time.Duration(minute) * time.Minute), EndedAt: &ended}
+	}
+	verdicted := func(minute int, verdict domain.ReviewVerdict) domain.ReviewRun {
+		return domain.ReviewRun{Status: domain.ReviewRunCompleted, Verdict: verdict, CreatedAt: t0.Add(time.Duration(minute) * time.Minute)}
+	}
+	unended := failed(1, domain.ReviewFailureNone)
+	unended.EndedAt = nil
+
+	// Runs are newest first, as the store returns them.
+	tests := []struct {
+		name  string
+		runs  []domain.ReviewRun
+		count int
+		last  *ReviewerFailureView
+	}{
+		{name: "no runs"},
+		{
+			name: "three failed",
+			runs: []domain.ReviewRun{
+				failed(3, domain.ReviewFailureTurnEndedWithoutSubmit),
+				failed(2, domain.ReviewFailureTimedOut),
+				failed(1, domain.ReviewFailureLaunchFailed),
+			},
+			count: 3,
+			last:  &ReviewerFailureView{Reason: "turn_ended_without_submit", At: t0.Add(3*time.Minute + time.Second)},
+		},
+		{
+			name: "only after the newest verdict",
+			runs: []domain.ReviewRun{
+				failed(4, domain.ReviewFailureTimedOut),
+				failed(3, domain.ReviewFailureProcessExited),
+				verdicted(2, domain.VerdictApproved),
+				failed(1, domain.ReviewFailureLaunchFailed),
+			},
+			count: 2,
+			last:  &ReviewerFailureView{Reason: "timed_out", At: t0.Add(4*time.Minute + time.Second)},
+		},
+		{
+			name: "a verdict resets the streak",
+			runs: []domain.ReviewRun{
+				verdicted(3, domain.VerdictChangesRequested),
+				failed(2, domain.ReviewFailureTimedOut),
+				failed(1, domain.ReviewFailureTimedOut),
+			},
+		},
+		{
+			name: "running and cancelled are not failures",
+			runs: []domain.ReviewRun{
+				{Status: domain.ReviewRunRunning, CreatedAt: t0.Add(3 * time.Minute)},
+				{Status: domain.ReviewRunCancelled, CreatedAt: t0.Add(2 * time.Minute)},
+				failed(1, domain.ReviewFailureNeverStarted),
+			},
+			count: 1,
+			last:  &ReviewerFailureView{Reason: "never_started", At: t0.Add(time.Minute + time.Second)},
+		},
+		{
+			name:  "unended run without a reason uses its creation time",
+			runs:  []domain.ReviewRun{unended},
+			count: 1,
+			last:  &ReviewerFailureView{At: t0.Add(time.Minute)},
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			rv := (&Service{}).buildReviewer(Snapshot{Review: &domain.Review{ID: "rev"}, Runs: tt.runs})
+			if rv.FailedAttempts != tt.count {
+				t.Fatalf("failed attempts = %d, want %d", rv.FailedAttempts, tt.count)
+			}
+			if !reflect.DeepEqual(rv.LastFailure, tt.last) {
+				t.Fatalf("last failure = %+v, want %+v", rv.LastFailure, tt.last)
+			}
+		})
 	}
 }

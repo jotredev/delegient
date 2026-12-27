@@ -461,3 +461,48 @@ func (d *retryBudgetDelivery) Submit(context.Context, domain.SessionID, string, 
 	return d.err
 }
 func (*retryBudgetDelivery) Interrupt(context.Context, domain.SessionID) error { return nil }
+
+func TestReportStoreLatestReportsForSessionsReturnsNewestPerSession(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	seedProject(t, s, "ao")
+	first, err := s.CreateSession(ctx, sampleRecord("ao"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.CreateSession(ctx, sampleRecord("ao"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	silent, err := s.CreateSession(ctx, sampleRecord("ao"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	for _, rec := range []domain.ReportRecord{
+		{ID: "rpt_a1", SessionID: first.ID, State: domain.ReportNeedsInput, Note: "old", CreatedAt: now.Add(-time.Hour)},
+		{ID: "rpt_a2", SessionID: first.ID, State: domain.ReportDone, Note: "new", CreatedAt: now},
+		{ID: "rpt_b1", SessionID: second.ID, State: domain.ReportStuck, Note: "stuck", CreatedAt: now},
+	} {
+		rec.ProjectID = "ao"
+		rec.DeliveryState = domain.ReportPending
+		rec.AvailableAt = now
+		rec.RepeatCount = 1
+		if rec.State == domain.ReportDone {
+			rec.SettlementDeadline = now
+		}
+		if _, err := s.CreateReport(ctx, rec); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.LatestReportsForSessions(ctx, []domain.SessionID{first.ID, second.ID, silent.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 2 || got[first.ID].ID != "rpt_a2" || got[second.ID].ID != "rpt_b1" || got[second.ID].State != domain.ReportStuck {
+		t.Fatalf("latest reports = %+v", got)
+	}
+	if empty, err := s.LatestReportsForSessions(ctx, nil); err != nil || len(empty) != 0 {
+		t.Fatalf("empty batch = %+v, %v", empty, err)
+	}
+}

@@ -3,8 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 import { SessionFileWorkspace } from "./SessionFileWorkspace";
 import type { FileAnnotationModel } from "./WorkspaceDiffView";
 
+const { postMock } = vi.hoisted(() => ({ postMock: vi.fn(async () => ({})) }));
+vi.mock("../lib/host-clients", () => ({ clientForSessionHost: () => ({ POST: postMock }) }));
+
 vi.mock("./FileContentPane", () => ({
-	FileContentPane: ({ initialEditing, initialLine, initialMode, initialRequestKey, onContentReady, onDirtyChange, onInitialLineConsumed, rememberDisplayMode, split }: { initialEditing?: boolean; initialLine?: number; initialMode?: string; initialRequestKey?: number; onContentReady?: () => void; onDirtyChange?: (dirty: boolean) => void; onInitialLineConsumed?: (requestKey: number) => void; rememberDisplayMode?: boolean; split: boolean }) => <div data-editing={String(Boolean(initialEditing))} data-line={initialLine} data-mode={initialMode} data-request-key={initialRequestKey} data-split={String(split)} data-remember-mode={String(Boolean(rememberDisplayMode))} data-testid="file-content"><button onClick={() => onDirtyChange?.(true)} type="button">mark dirty</button><button onClick={onContentReady} type="button">content ready</button><button onClick={() => onInitialLineConsumed?.(initialRequestKey ?? 0)} type="button">consume line</button></div>,
+	FileContentPane: ({ annotation, initialEditing, initialLine, initialMode, initialRequestKey, onContentReady, onDirtyChange, onInitialLineConsumed, rememberDisplayMode, split }: { annotation: FileAnnotationModel; initialEditing?: boolean; initialLine?: number; initialMode?: string; initialRequestKey?: number; onContentReady?: () => void; onDirtyChange?: (dirty: boolean) => void; onInitialLineConsumed?: (requestKey: number) => void; rememberDisplayMode?: boolean; split: boolean }) => <div data-editing={String(Boolean(initialEditing))} data-line={initialLine} data-mode={initialMode} data-request-key={initialRequestKey} data-split={String(split)} data-remember-mode={String(Boolean(rememberDisplayMode))} data-testid="file-content"><button onClick={() => onDirtyChange?.(true)} type="button">mark dirty</button><button onClick={onContentReady} type="button">content ready</button><button onClick={() => onInitialLineConsumed?.(initialRequestKey ?? 0)} type="button">consume line</button><button onClick={() => { const target = { path: "src/App.tsx", side: "file", surface: "focused" } as const; annotation.begin(target); void annotation.submit(target, "fix this"); }} type="button">send comment</button></div>,
 }));
 
 const annotation: FileAnnotationModel = {
@@ -27,6 +30,13 @@ describe("SessionFileWorkspace", () => {
 		expect(screen.getByTestId("file-content")).toHaveAttribute("data-mode", "file");
 		// Centre tabs remember the display mode picked in the toolbar.
 		expect(screen.getByTestId("file-content")).toHaveAttribute("data-remember-mode", "true");
+	});
+
+	it("sends comments to its own session when no host comments are given", async () => {
+		render(<SessionFileWorkspace path="src/App.tsx" sessionId="worker-1" split={false} />);
+
+		fireEvent.click(screen.getByRole("button", { name: "send comment" }));
+		await waitFor(() => expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/send", expect.objectContaining({ params: { path: { sessionId: "worker-1" } } })));
 	});
 
 	it("leaves whole-file feedback rendering to the focused file pane", () => {

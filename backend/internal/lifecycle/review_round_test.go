@@ -42,7 +42,7 @@ func reviewRounds(base time.Time) []domain.ReviewRun {
 	earlier.ReviewID, earlier.CreatedAt, earlier.WorkerNotice = "rev-old", base.Add(-time.Hour), domain.ReviewWorkerNoticeSent
 	first := doneRun("run-1", domain.ReviewRunCompleted, domain.VerdictChangesRequested, "", "")
 	first.ReviewID, first.CreatedAt, first.WorkerNotice = "rev", base, domain.ReviewWorkerNoticeSent
-	second := doneRun("run-2", domain.ReviewRunFailed, domain.VerdictNone, "", "reviewer exited before submitting a result")
+	second := doneRun("run-2", domain.ReviewRunCompleted, domain.VerdictChangesRequested, "", "")
 	second.ReviewID, second.CreatedAt = "rev", base.Add(time.Hour)
 	return []domain.ReviewRun{second, earlier, first}
 }

@@ -28,7 +28,11 @@ describe("lastRound and reviewerNextKey", () => {
 	});
 
 	it("maps each reviewer state to its sentence, and an integrated worker to the past tense", () => {
-		expect(reviewerNextKey("waiting_pr", false)).toBe("workflow.reviewer.next.waiting_pr");
+		expect(reviewerNextKey("no_pr", false)).toBe("workflow.reviewer.next.waiting_pr");
+		expect(reviewerNextKey("scheduled", false)).toBe("workflow.reviewer.next.scheduled");
+		expect(reviewerNextKey("cancelled", false)).toBe("workflow.reviewer.next.cancelled");
+		expect(reviewerNextKey("retrying", false)).toBe("workflow.reviewer.next.retrying");
+		expect(reviewerNextKey("failed", false)).toBe("workflow.reviewer.next.failed");
 		expect(reviewerNextKey("reviewing", false)).toBe("workflow.reviewer.next.reviewing");
 		expect(reviewerNextKey("approved", false)).toBe("workflow.reviewer.next.approved");
 		expect(reviewerNextKey("approved", true)).toBe("workflow.reviewer.next.integrated");
@@ -59,6 +63,16 @@ describe("ruleChecksOf", () => {
 describe("issueTally and subIssueNodes", () => {
 	it("counts integrated, working and waiting sub-issues (a fixing worker is working)", () => {
 		expect(issueTally(plan)).toEqual({ integrated: 1, total: 4, waiting: 1, working: 2 });
+	});
+
+	it("counts from the derived status: a grey «Needs orchestrator» worker is working, not waiting", () => {
+		const tallied = { ...plan, nodes: plan.nodes.map((n) => (n.subIssue.number === 44 ? { ...n, displayStatus: "Needs orchestrator" } : n)) };
+		expect(issueTally(tallied)).toEqual({ integrated: 1, total: 4, waiting: 0, working: 3 });
+	});
+
+	it("a timing state that the display status contradicts follows the display status", () => {
+		const tallied = { ...plan, nodes: plan.nodes.map((n) => (n.subIssue.number === 42 ? { ...n, state: "working" as const, displayStatus: "Merged" } : n)) };
+		expect(issueTally(tallied).integrated).toBe(2);
 	});
 
 	it("leaves a sync node out of the sub-issues", () => {

@@ -12,7 +12,7 @@ import {
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useTranslation } from "react-i18next";
 import type { WorkflowPlan } from "../../hooks/useWorkflowPlanQuery";
-import { buildWorkflowGraph, mapId, relatedNodeIds, type MapOrientation } from "../../lib/workflow-graph";
+import { buildWorkflowGraph, activeNodeIds, mapId, relatedNodeIds, type MapOrientation } from "../../lib/workflow-graph";
 import { nextNodeInDirection, type NavDirection } from "../../lib/workflow-keynav";
 import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
 import { computeFitViewport } from "../../lib/workflow-fit";
@@ -243,9 +243,10 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	};
 
 	const related = useMemo(() => (hoveredId ? relatedNodeIds(graph, hoveredId) : null), [graph, hoveredId]);
+	const focus = useMemo(() => activeNodeIds(graph), [graph]);
 	const context = useMemo<WorkflowMapContextValue>(
-		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue }),
-		[selection, onSelect, hoveredId, related, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue],
+		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue }),
+		[selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue],
 	);
 
 	const ready = laidOutKey !== null;

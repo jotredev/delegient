@@ -238,6 +238,14 @@ describe("ReviewDiffBody", () => {
 		await waitFor(() => expect(textarea).toHaveFocus());
 	});
 
+	it("paints an opaque group surface, so code under an inline box doesn't show through", () => {
+		const model = noopAnnotation();
+		model.targets = [{ path: "src/App.tsx", side: "new", line: 12, surface: "review" }];
+		render(<FileAnnotationComposer annotation={model} target={model.targets[0]} />);
+
+		expect(screen.getByRole("textbox").closest("form")).toHaveClass("bg-(--group)");
+	});
+
 	it("keeps typing local to the box; ⌘/Ctrl+Enter sends, as its hint says, and plain Enter doesn't", () => {
 		const model = noopAnnotation();
 		model.targets = [{ path: "src/App.tsx", side: "file", surface: "review" }];

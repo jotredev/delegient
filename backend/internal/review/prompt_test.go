@@ -1,9 +1,11 @@
 package review
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
@@ -105,6 +107,45 @@ func TestSingleLineSubmitExamples(t *testing.T) {
 			}
 			if strings.Contains(cmd, " | base64 --decode | ") != (harness == domain.ReviewerKiro || harness == domain.ReviewerOpenCodeV2) {
 				t.Errorf("%s unexpected encoding in %q", harness, cmd)
+			}
+		}
+	}
+}
+
+// The submit command the prompt dictates, filled in the way the prompt says,
+// must be one the reviewer's permission rules admit, with and without project
+// rules, so the prompt and the permissions cannot drift apart again (#93).
+func TestSubmitExampleIsAllowedByReviewerPermissions(t *testing.T) {
+	rulesText := reviewRulesText(LaunchSpec{RunID: "run-1", Rules: []domain.ReviewRuleCheck{{ID: "AGENTS.md:57", Source: "AGENTS.md", Text: "x"}}})
+	example := regexp.MustCompile(`for example --rule ('[^']*')`).FindStringSubmatch(rulesText)
+	if example == nil {
+		t.Fatalf("rules text has no quoted --rule example:\n%s", rulesText)
+	}
+	fill := strings.NewReplacer(
+		"<run-id>", "run-1",
+		"<approved|changes_requested>", "changes_requested",
+		"<id-from-step-1>", "42",
+		"<rule-id>=<passed|failed> ...", example[1]+" --rule 'delegient:tests=failed'",
+		"<your full review markdown>", "Looks good.",
+		"<base64 of review Markdown>", "TG9va3MgZ29vZC4=",
+	)
+	args := regexp.MustCompile(`delegient review submit --session worker-1 ` + ports.ReviewRunArgsPattern + `(?: <<|$)`)
+	placeholder := regexp.MustCompile(`<[a-z]`)
+	for _, withRules := range []bool{false, true} {
+		for _, harness := range []domain.ReviewerHarness{domain.ReviewerClaudeCode, domain.ReviewerKiro} {
+			_, record, _ := reviewSubmitExamples(LaunchSpec{Harness: harness, WorkerID: "worker-1"}, withRules)
+			command := fill.Replace(record)
+			if placeholder.MatchString(command) {
+				t.Fatalf("%s (rules=%v): unfilled placeholder in %q", harness, withRules, command)
+			}
+			if strings.Contains(command, "--rule") != withRules {
+				t.Fatalf("%s (rules=%v): unexpected --rule in %q", harness, withRules, command)
+			}
+			if !args.MatchString(command) {
+				t.Errorf("%s (rules=%v): submit arguments not admitted: %q", harness, withRules, command)
+			}
+			if harness == domain.ReviewerClaudeCode && !claudecode.ReviewerSubmitCommandAllowed(command, "worker-1") {
+				t.Errorf("claude-code (rules=%v): submit command not admitted: %q", withRules, command)
 			}
 		}
 	}

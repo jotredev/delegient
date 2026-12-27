@@ -10,10 +10,10 @@ import { useNavigate } from "@tanstack/react-router";
 import {
 	BoardSessionStatusLabel,
 	SessionsBoardGridView,
-	boardSessionNeedsAttention,
 	chipTone,
 	getBoardSessionStatusView,
 	largestSession,
+	sessionNeedsYou,
 	toKanbanColumn,
 	type ChipTone,
 } from "@aoagents/product-ui";
@@ -240,7 +240,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 	const searching = boardSearchTokens(deferredSearchQuery).length > 0;
 	const searchMatchedSessions = filterBoardSessions(boardSessions, deferredSearchQuery);
 	const attentionCount = useMemo(
-		() => boardSessions.filter((s) => boardSessionNeedsAttention(toBoardSessionPresentation(s))).length,
+		() => boardSessions.filter((s) => sessionNeedsYou(toBoardSessionPresentation(s))).length,
 		[boardSessions],
 	);
 	const withPrCount = useMemo(
@@ -255,7 +255,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		// An untyped session shows only under every type.
 		const ofType = typeFilter === "all" ? searchMatchedSessions : searchMatchedSessions.filter((s) => s.taskType === typeFilter);
 		if (quickFilter === "attention") {
-			return ofType.filter((s) => boardSessionNeedsAttention(toBoardSessionPresentation(s)));
+			return ofType.filter((s) => sessionNeedsYou(toBoardSessionPresentation(s)));
 		}
 		if (quickFilter === "prs") {
 			return ofType.filter((s) => (s.prs?.length ?? 0) > 0);

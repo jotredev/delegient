@@ -11,7 +11,6 @@ vi.mock("../hooks/useSessionWorkspaceFiles", () => ({
 	isWorkspaceNotFoundError: (error: { code?: string }) => error.code === "SESSION_WORKSPACE_NOT_FOUND",
 	sessionWorkspaceHistoryQueryOptions: () => ({ queryFn: historyMock }),
 	sessionWorkspaceFilesQueryOptions: () => ({ queryFn: filesMock }),
-	sessionWorkspaceDiffsQueryOptions: vi.fn(),
 }));
 vi.mock("./is-dev", () => ({
 	get IS_DEV() {

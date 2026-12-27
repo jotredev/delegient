@@ -5,7 +5,7 @@ import { useLiveNow } from "../../../hooks/useLiveClock";
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import { formatClockTime, formatDurationSeconds } from "../../../lib/format-clock";
 import { commandState, groupToolCalls, runningCommand } from "../../../lib/workflow-panel-model";
-import { workerStateView } from "../../../lib/workflow-presentation";
+import { workerPillView } from "../../../lib/workflow-presentation";
 import { Button } from "../../ui/button";
 import { Segmented, SegmentedItem } from "../../ui/segmented";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
@@ -35,7 +35,7 @@ const labelClass = "mt-2 text-xs text-muted-foreground first:mt-0";
  */
 function NowSection({ node, file, command, active }: { node: PlanNode; file: { path: string; since: string } | null; command: { text: string; since: string } | null; active: boolean }) {
 	const { t } = useTranslation();
-	const view = workerStateView(node.state);
+	const view = workerPillView(node);
 	const since = command?.since ?? file?.since;
 	return (
 		<PanelSection data-testid="activity-now" title={t("workflow.activity.now")}>

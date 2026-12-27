@@ -1,6 +1,10 @@
 package workflow
 
-import "time"
+import (
+	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+)
 
 // The view types mirror the frozen public contract of the workflow plan API.
 // They carry enums and numbers only, never user-facing prose.
@@ -20,7 +24,10 @@ type PlanView struct {
 	ServerNow             time.Time    `json:"serverNow"`
 	UpdatedAt             time.Time    `json:"updatedAt"`
 	Nodes                 []NodeView   `json:"nodes"`
-	Totals                TotalsView   `json:"totals"`
+	// OrchestratorWaiting is true while the orchestrator session has an open
+	// question or permission request for the person.
+	OrchestratorWaiting bool       `json:"orchestratorWaiting"`
+	Totals              TotalsView `json:"totals"`
 }
 
 // IssueView names the parent issue.
@@ -161,11 +168,22 @@ type RoundView struct {
 	ThreadIDs []string `json:"threadIds,omitempty"`
 }
 
+// ReviewerFailureView is the newest failed reviewer pass of a node.
+type ReviewerFailureView struct {
+	// Reason is the run's failure reason; empty when none was recorded.
+	Reason string `json:"reason" enum:",preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed"`
+	// At is when the pass ended, or when it was created if it never recorded an end.
+	At time.Time `json:"at"`
+}
+
 // ReviewerView is a node's reviewer lane.
 type ReviewerView struct {
-	ReviewID            string      `json:"reviewId"`
-	Agent               string      `json:"agent"`
-	State               string      `json:"state" enum:"waiting_pr,reviewing,approved,changes_requested"`
+	ReviewID string `json:"reviewId"`
+	Agent    string `json:"agent"`
+	State    string `json:"state" enum:"waiting_pr,reviewing,approved,changes_requested"`
+	// Status is the session's derived reviewer status, the one value every
+	// surface shows. State above only drives time segments.
+	Status              string      `json:"status" enum:"no_pr,scheduled,reviewing,approved,changes_requested,cancelled,retrying,failed"`
 	Rounds              []RoundView `json:"rounds"`
 	RuleChecksAvailable bool        `json:"ruleChecksAvailable"`
 	// Usage is the reviewer's token use. Reviewer sessions are not recorded in
@@ -176,6 +194,10 @@ type ReviewerView struct {
 	// first review exists (Agent is empty until then). Absent once a reviewer
 	// ran, when auto review is off, or when the agent cannot be known yet.
 	PlannedAgent string `json:"plannedAgent,omitempty"`
+	// FailedAttempts counts the failed passes since the last pass with a verdict.
+	FailedAttempts int `json:"failedAttempts"`
+	// LastFailure is the newest of those failed passes. Absent when there are none.
+	LastFailure *ReviewerFailureView `json:"lastFailure,omitempty"`
 }
 
 // TimingView is the counted time of one node.
@@ -228,24 +250,31 @@ type BriefView struct {
 
 // NodeView is one plan node.
 type NodeView struct {
-	ID              string           `json:"id"`
-	Kind            string           `json:"kind" enum:"worker,sync,e2e"`
-	Position        int              `json:"position"`
-	SubIssue        SubIssueView     `json:"subIssue"`
-	Branch          string           `json:"branch"`
-	State           string           `json:"state" enum:"waiting_deps,queued,working,waiting_ci,in_review,fixing,waiting_human,ready_to_integrate,integrated,failed,terminated"`
-	StateSince      time.Time        `json:"stateSince"`
-	WorkerSessionID *string          `json:"workerSessionId"`
-	Agent           string           `json:"agent"`
-	Model           string           `json:"model"`
-	Effort          string           `json:"effort"`
-	DependsOn       []string         `json:"dependsOn"`
-	Dependencies    []DependencyView `json:"dependencies"`
-	PR              *NodePRView      `json:"pr"`
-	Reviewer        *ReviewerView    `json:"reviewer"`
-	EstimateSeconds *int64           `json:"estimateSeconds"`
-	Timing          TimingView       `json:"timing"`
-	Usage           UsageView        `json:"usage"`
+	ID         string       `json:"id"`
+	Kind       string       `json:"kind" enum:"worker,sync,e2e"`
+	Position   int          `json:"position"`
+	SubIssue   SubIssueView `json:"subIssue"`
+	Branch     string       `json:"branch"`
+	State      string       `json:"state" enum:"waiting_deps,queued,working,waiting_ci,in_review,fixing,waiting_human,ready_to_integrate,integrated,failed,terminated"`
+	StateSince time.Time    `json:"stateSince"`
+	// DisplayStatus is the worker session's derived status, the one value every
+	// surface shows. Empty when the node has no session. State above only
+	// drives time segments.
+	DisplayStatus   string  `json:"displayStatus"`
+	WorkerSessionID *string `json:"workerSessionId"`
+	// PendingReport is the worker's latest report while it still waits on an
+	// answer from the orchestrator. Absent otherwise.
+	PendingReport   *domain.PendingReport `json:"pendingReport,omitempty"`
+	Agent           string                `json:"agent"`
+	Model           string                `json:"model"`
+	Effort          string                `json:"effort"`
+	DependsOn       []string              `json:"dependsOn"`
+	Dependencies    []DependencyView      `json:"dependencies"`
+	PR              *NodePRView           `json:"pr"`
+	Reviewer        *ReviewerView         `json:"reviewer"`
+	EstimateSeconds *int64                `json:"estimateSeconds"`
+	Timing          TimingView            `json:"timing"`
+	Usage           UsageView             `json:"usage"`
 	// Brief is the sub-issue body, criteria and planned files the orchestrator
 	// reported. Absent until it reports them.
 	Brief *BriefView `json:"brief,omitempty"`

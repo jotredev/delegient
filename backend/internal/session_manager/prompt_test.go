@@ -119,12 +119,22 @@ func TestBuildSystemPrompt_OrchestratorRequiresConfirmationAndAOOnlyDelegation(t
 		"ao://sessions/{project-id}/{session-id}/artifacts/{path}",
 		"Use stable project and session IDs",
 		"operating-system deep links",
+		askHumanBullet,
 	} {
 		if !strings.Contains(got, want) {
 			t.Fatalf("orchestrator prompt missing %q:\n%s", want, got)
 		}
 	}
+	worker := buildSystemPromptText(systemPromptConfig{
+		Role:    sessionPromptRoleWorker,
+		Project: promptProject{ID: "mer", Name: "Mercury"},
+	})
+	if strings.Contains(worker, askHumanBullet) {
+		t.Fatalf("worker prompt must not carry the orchestrator question rule:\n%s", worker)
+	}
 }
+
+const askHumanBullet = "- When you need a decision or an answer from the human, ask it with your agent's question tool (for example AskUserQuestion) and wait for the answer. Never end a turn with a plain-text question: Delegient shows the person \"waiting for your answer\" only while that tool is open."
 
 func TestBuildSystemPrompt_WorkerHandlesTaskSourcesAndProviderPRRules(t *testing.T) {
 	got := buildSystemPromptText(systemPromptConfig{

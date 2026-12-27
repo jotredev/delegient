@@ -14,14 +14,16 @@ import {
 	MessageSquareIcon,
 } from "./icons";
 import {
-	attentionZone,
 	defaultProductUITranslator,
 	getDisplayStatusLabel,
+	getDisplayStatusPresentation,
 	getKanbanColumnView,
 	getSessionStatusView,
+	sessionNeedsYou,
 	toKanbanColumn,
 	type KanbanColumnView,
 	type ProductUITranslator,
+	type StatusTone,
 } from "./session-presentation";
 import type { KanbanColumn, SessionActivity, SessionStatus } from "./session-models";
 import { branchTopic } from "./formatting";
@@ -85,18 +87,6 @@ export type BoardSessionStatusPresentation = {
 };
 
 export type BoardPullRequestState = "closed" | "open" | "draft" | "merged";
-
-// Display statuses that mean work is still turning, and so earn the spinning
-// loader beside the card's status label: the review the PR is waiting on, or an
-// AO-driven loop working the PR. Settled phrases ("Mergeable", "Approved",
-// "Merged") are deliberately absent — see #4725 and #5081.
-const IN_PROGRESS_DISPLAY_STATUSES = new Set<string>([
-	"Working",
-	"Fixing CI failures",
-	"Addressing comments",
-	"Reviewing",
-	"Retrying review",
-]);
 
 export type BoardReviewerPresentation = {
 	id: string;
@@ -203,8 +193,7 @@ function BoardColumnView<TSession extends BoardSessionPresentation>({
 	sessions: TSession[];
 }) {
 	const ordered = [...sessions].sort((left, right) => {
-		const attentionPriority =
-			Number(boardSessionNeedsAttention(right)) - Number(boardSessionNeedsAttention(left));
+		const attentionPriority = Number(sessionNeedsYou(right)) - Number(sessionNeedsYou(left));
 		return attentionPriority || right.updatedAt.localeCompare(left.updatedAt);
 	});
 	return (
@@ -591,36 +580,33 @@ export function SessionCardView({
 	);
 }
 
-export function boardSessionNeedsAttention(session: BoardSessionPresentation): boolean {
-	if (session.statusPresentation || session.isTerminated || session.status === "terminated") return false;
-	switch (session.displayStatus) {
-		case "Blocked":
-		case "Needs input":
-		case "CI failing":
-		case "Merge conflicts":
-		case "Changes requested":
-		case "Awaiting review":
-		case "Review failed":
-		case "Commented":
-			return true;
-		case undefined:
-			if (session.activity?.state === "blocked" || session.activity?.state === "waiting_input") return true;
-			if (session.status === "needs_input" || session.status === "ci_failed" || session.status === "changes_requested" || session.status === "commented") return true;
-			return (!session.statusReadiness || session.statusReadiness === "ready") && attentionZone(session.status) === "action";
-		default:
-			return false;
-	}
-}
+const BOARD_TONE: Record<StatusTone, string> = {
+	working: "blue",
+	"needs-you": "coral",
+	validating: "violet",
+	"in-review": "amber",
+	ready: "green",
+	merged: "violet",
+	failure: "coral",
+	idle: "neutral",
+};
 
-const SETTLED_DISPLAY_STATUSES = new Set([
-	"Exited", "Terminated", "Closed without merge", "Waiting on base PR", "Mergeable", "Approved", "Merged",
-]);
+const BOARD_TONE_CLASS: Record<StatusTone, string> = {
+	working: "text-status-working",
+	"needs-you": "text-status-needs-you",
+	validating: "text-status-validating",
+	"in-review": "text-status-in-review",
+	ready: "text-success",
+	merged: "text-status-merged",
+	failure: "text-status-needs-you",
+	idle: "text-muted-foreground",
+};
 
 export function getBoardSessionStatusView(
 	session: BoardSessionPresentation,
 	translate: ProductUITranslator = defaultProductUITranslator,
 ) {
-	const needsAttention = boardSessionNeedsAttention(session);
+	const needsAttention = sessionNeedsYou(session);
 	const { displayStatus, status, statusPresentation, statusReadiness } = session;
 	const column = getKanbanColumnView(toKanbanColumn(session.kanbanColumn, status), translate);
 	const phrase = displayStatus
@@ -628,21 +614,26 @@ export function getBoardSessionStatusView(
 			: session.activity?.state === "blocked" ? "Blocked"
 				: session.activity?.state === "waiting_input" ? "Needs input"
 					: undefined);
+	const presentation = getDisplayStatusPresentation(phrase);
 	const verification = statusReadiness === "checking" ? translate("session.statusChecking")
 		: statusReadiness === "unavailable" ? translate("session.statusUnavailable") : undefined;
 
 	// Recovery verifies the agent. Keep persisted requests for input and PR states
 	// visible alongside it, while withholding unconfirmed runtime activity.
 	const showKnownStatus = !statusPresentation && (
-		needsAttention || session.isTerminated || status === "terminated" || (phrase && SETTLED_DISPLAY_STATUSES.has(phrase))
+		needsAttention || session.isTerminated || status === "terminated"
+		|| presentation?.tone === "ready" || presentation?.tone === "merged" || presentation?.tone === "failure"
+		|| phrase === "Closed without merge" || phrase === "Terminated" || phrase === "Waiting on base PR"
 	);
 	const withheld = verification !== undefined && !showKnownStatus;
-	const merged = phrase === "Merged";
-	const mergeable = phrase ? phrase === "Mergeable" : status === "mergeable";
-	const correction = phrase === "CI failing" || phrase === "Merge conflicts" || phrase === "Changes requested"
-		|| (!phrase && (status === "ci_failed" || status === "changes_requested"));
-	const stopped = phrase === "Blocked" || phrase === "Exited" || phrase === "Closed without merge";
-	const laneTone = { building: "blue", validating: "violet", needs_review: "amber", ready: "green", archive: "neutral" } as const;
+	// A daemon too old to send a phrase: the coarse status picks the tone.
+	const legacyTone: StatusTone | undefined = presentation ? undefined
+		: status === "mergeable" ? "ready"
+			: status === "merged" ? "merged"
+				: status === "ci_failed" || status === "changes_requested" ? "failure"
+					: needsAttention ? "in-review"
+						: undefined;
+	const tone = presentation?.tone ?? legacyTone;
 
 	return {
 		label: withheld
@@ -653,14 +644,13 @@ export function getBoardSessionStatusView(
 		verification: withheld ? undefined : verification,
 		needsAttention,
 		column: statusPresentation ? undefined : column.column,
-		tone: withheld ? "neutral" : correction || stopped ? "coral" : merged ? "violet"
-			: needsAttention ? "amber" : mergeable ? "green" : laneTone[column.column],
-		className: withheld ? "text-muted-foreground" : phrase === "Closed without merge" ? "text-status-exited"
-			: merged ? "text-status-merged" : mergeable ? "text-success" : needsAttention ? "text-status-needs-you"
+		tone: withheld ? "neutral" : tone ? BOARD_TONE[tone] : { building: "blue", validating: "violet", needs_review: "amber", ready: "green", archive: "neutral" }[column.column],
+		className: withheld ? "text-muted-foreground"
+			: tone && !statusPresentation ? BOARD_TONE_CLASS[tone]
 				: (statusPresentation?.className ?? column.titleClassName),
 		spinning: withheld ? statusReadiness === "checking"
 			: !verification && !needsAttention && (displayStatus
-				? IN_PROGRESS_DISPLAY_STATUSES.has(displayStatus)
+				? (getDisplayStatusPresentation(displayStatus)?.spinning ?? false)
 				: status === "working" || status === "review_pending"),
 	};
 }

@@ -120,8 +120,15 @@ const ReviewEndpointPattern = `repos/[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+/pulls/\d+/r
 // ReviewPostCommandPattern matches a GitHub review POST with its body on stdin.
 const ReviewPostCommandPattern = `gh api --method POST ` + ReviewEndpointPattern + ` --input - --jq '[.]id'`
 
-// ReviewRunArgsPattern matches the arguments for recording one review from stdin.
-const ReviewRunArgsPattern = `--run [A-Za-z0-9_.:-]+ --verdict (?:approved|changes_requested)(?: --review-id [0-9]+)? --body -`
+// ReviewRuleFlagPattern matches one project-rule result exactly as the review
+// prompt dictates it: the whole `<rule-id>=<passed|failed>` in single quotes.
+// Rule ids are a rule file path and line (AGENTS.md:57) or a built-in id
+// (delegient:tests), so the id admits no quote, space, `=`, or shell syntax.
+const ReviewRuleFlagPattern = `--rule '[A-Za-z0-9_./:-]+=(?:passed|failed)'`
+
+// ReviewRunArgsPattern matches the arguments for recording one review from
+// stdin, in the order the review prompt gives them.
+const ReviewRunArgsPattern = `--run [A-Za-z0-9_.:-]+ --verdict (?:approved|changes_requested)(?: --review-id [0-9]+)?(?: ` + ReviewRuleFlagPattern + `)* --body -`
 
 // ReviewInvocation describes one review pass for a reviewer to act on. All ids
 // the reviewer needs are passed explicitly here (and embedded in the prompt /

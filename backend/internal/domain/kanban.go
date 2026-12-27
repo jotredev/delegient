@@ -23,3 +23,6 @@ type DisplayStatus = contract.DisplayStatus
 // KanbanPresentation is a session's derived board presentation: its column plus
 // the display status derived inside that column.
 type KanbanPresentation = contract.KanbanPresentation
+
+// ReviewerStatus is the derived state of AO's reviewer on the governing PR.
+type ReviewerStatus = contract.ReviewerStatus

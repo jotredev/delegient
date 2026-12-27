@@ -1172,6 +1172,9 @@ func TestTelemetryOptedOutFailsClosed(t *testing.T) {
 	if telemetryOptedOut(t.TempDir()) {
 		t.Fatal("a marker known to be absent is not an opt-out")
 	}
+	if telemetryOptedOut(filepath.Join(t.TempDir(), "not-created-yet")) {
+		t.Fatal("a data dir that does not exist yet (fresh install) holds no opt-out")
+	}
 }
 
 func TestApplyProcessEnvKeepsEmptyValues(t *testing.T) {

@@ -245,6 +245,7 @@ func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (Plan
 	}
 	view.FinalPR = finalPR
 	view.Issue.Sync = s.issueSync(ctx, plan)
+	view.OrchestratorWaiting = s.orchestratorWaiting(ctx, plan)
 
 	cfg, hasCfg := s.projectConfig(ctx, plan.ProjectID)
 	var nodesEstimate int64
@@ -393,6 +394,8 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 		nv.WorkerSessionID = &id
 	}
 	if snap.Session != nil {
+		nv.DisplayStatus = string(snap.Session.DisplayStatus)
+		nv.PendingReport = snap.Session.PendingReport
 		nv.Agent = string(snap.Session.Harness)
 		nv.Model = snap.Session.Metadata.Model
 		nv.Effort = snap.Session.Metadata.Effort
@@ -457,7 +460,10 @@ func stateSince(n domain.WorkflowNode, segs []domain.WorkflowSegment) time.Time 
 }
 
 func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
-	rv := ReviewerView{Rounds: []RoundView{}, State: domain.ReviewerWaitingPR, Usage: &UsageView{CostKind: domain.UsageCostNone}}
+	rv := ReviewerView{Rounds: []RoundView{}, State: domain.ReviewerWaitingPR, Status: "no_pr", Usage: &UsageView{CostKind: domain.UsageCostNone}}
+	if snap.Session != nil && snap.Session.ReviewerStatus != "" {
+		rv.Status = string(snap.Session.ReviewerStatus)
+	}
 	if snap.Review == nil {
 		return rv
 	}
@@ -486,11 +492,23 @@ func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 	if n := len(ordered); n > 0 {
 		rv.RuleChecksAvailable = len(ordered[n-1].RuleChecks) > 0
 	}
+	// snap.Runs is newest first: the failing streak ends at the first verdict.
 	verdict := domain.VerdictNone
 	for _, run := range snap.Runs {
 		if run.Verdict != domain.VerdictNone {
 			verdict = run.Verdict
 			break
+		}
+		if run.Status != domain.ReviewRunFailed {
+			continue
+		}
+		rv.FailedAttempts++
+		if rv.LastFailure == nil {
+			at := run.CreatedAt
+			if run.EndedAt != nil {
+				at = *run.EndedAt
+			}
+			rv.LastFailure = &ReviewerFailureView{Reason: string(run.FailureReason), At: at}
 		}
 	}
 	rv.State = domain.DeriveReviewerState(snap.Facts.ReviewRunning, verdict)
@@ -520,4 +538,15 @@ func briefView(b *domain.WorkflowNodeBrief) *BriefView {
 		v.PlannedFiles = append(v.PlannedFiles, sec.MayTouch...)
 	}
 	return v
+}
+
+// orchestratorWaiting reports whether the orchestrator session has an open
+// question or permission request. False when it cannot be loaded.
+func (s *Service) orchestratorWaiting(ctx context.Context, plan domain.WorkflowPlan) bool {
+	if plan.OrchestratorSessionID == "" {
+		return false
+	}
+	orch, found, err := s.d.Facts.Session(ctx, plan.OrchestratorSessionID)
+	// A terminated orchestrator can keep a stale waiting_input; nothing can answer it.
+	return err == nil && found && !orch.IsTerminated && orch.Activity.State == domain.ActivityWaitingInput
 }

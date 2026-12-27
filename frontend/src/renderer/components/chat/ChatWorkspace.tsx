@@ -181,7 +181,8 @@ import {
 	BackgroundTurnRow,
 	BackgroundUpdates,
 	BackgroundWorkerRow,
-	needsYouNow,
+	pendingNow,
+	usePendingReportSessions,
 	piggybackedUpdates,
 	senderOf,
 	FromAgent,
@@ -236,7 +237,7 @@ import { OpenSubagentContext, SubagentTeam } from "./SubagentTeam";
 import { isSubagentLaunch, partitionSubagentSteps, readSubagent, type SubagentRef } from "./subagent-team";
 import { aoActionName, isFailedSpawn, isOrdinaryActivity, mergeFailedSpawns } from "./activity-action";
 import { isFailedCall } from "./activity-command";
-import { TurnPlan } from "./TurnPlan";
+import { TurnPlan, WaitingOnYouContext } from "./TurnPlan";
 import { ComposerModeItems, TurnSettingsBar, type ApprovalModeLimits } from "./TurnSettingsBar";
 import { ElicitationDock, ElicitationHistory } from "./ElicitationDock";
 import { ChatLoginBand, type ChatLoginBandProps } from "./ChatLoginBand";
@@ -4327,6 +4328,10 @@ export function Timeline({
 	// accessibility/interaction boundary imperative instead.
 	const minimapCrowdedRef = useRef(false);
 	const turn = activeTurn(snapshot, { controllerStopped });
+	const waitingOnYou = useMemo(
+		() => Boolean(latestPendingInteraction(snapshot.items, "user_input", turn) || latestPendingInteraction(snapshot.items, "approval", turn)),
+		[snapshot.items, turn],
+	);
 	// The daemon refuses a retry while any turn is open, settled on screen or not.
 	const durableTurn = activeTurn(snapshot);
 	const [scrollbar, setScrollbar] = useState({
@@ -4935,6 +4940,7 @@ export function Timeline({
 	}, [snapshot.batchedDeliveries, snapshot.items, workerUpdates]);
 	const workerUpdateIndex = useWorkerUpdateIndex(workerUpdates ? snapshot.items : undefined);
 	const endedSpawns = useEndedSpawns(workerUpdates ? snapshot.items : undefined);
+	const pendingReports = usePendingReportSessions();
 	const runKeys = useRef<ReadonlyMap<string, string>>(new Map());
 	const developerMode = useUiStore((state) => state.developerMode);
 	const grouped = useMemo(() => {
@@ -4974,10 +4980,10 @@ export function Timeline({
 		const cleaned = spawned.size === 0 || !placed.some((group) => group.items.some(repeats)) ? placed : placed
 			.map((group) => group.items.some(repeats) ? { ...group, items: group.items.filter((item) => !repeats(item)) } : group)
 			.filter((group) => group.live || group.items.length > 0);
-		const folded = foldBackground(cleaned, workerUpdateIndex, endedSpawns, new Set(snapshot.turns.map((turn) => turn.id)), runKeys.current, batchedReports.under, find.gapBeforeSequence, queued);
+		const folded = foldBackground(cleaned, workerUpdateIndex, endedSpawns, new Set(snapshot.turns.map((turn) => turn.id)), runKeys.current, batchedReports.under, pendingReports, find.gapBeforeSequence, queued);
 		runKeys.current = new Map(folded.flatMap((group) => group.folded ? group.folded.members.map((member) => [member.key, group.key] as const) : []));
 		return folded;
-	}, [batchedReports, controllerStopped, developerMode, endedSpawns, find.gapBeforeSequence, openingPending, openingStartedAt, openingStartupLabel, openingTurnId, pendingTurnLabel, queued, snapshot, timelineItems, workerUpdateIndex, workerUpdates]);
+	}, [batchedReports, controllerStopped, developerMode, endedSpawns, find.gapBeforeSequence, openingPending, openingStartedAt, openingStartupLabel, openingTurnId, pendingReports, pendingTurnLabel, queued, snapshot, timelineItems, workerUpdateIndex, workerUpdates]);
 	const groups = useStableList(grouped, groupKey, sameGroup);
 	// Read from every group, not the mounted ones: the timeline is virtualized, and the
 	// panel lists a child whose turn has scrolled far out of view.
@@ -6438,6 +6444,7 @@ export function Timeline({
 							>
 								{group.key === findGapGroupKey ? <div role="note" className="py-3 text-center text-caption text-muted-foreground">{t("chat.find.gap")}</div> : null}
 								<WorkerUpdateIndexContext.Provider value={workerUpdateIndex}>
+								<WaitingOnYouContext.Provider value={waitingOnYou}>
 								<EndedSpawnsContext.Provider value={endedSpawns}>
 								<BatchedReportsContext.Provider value={batchedReports}>
 								<LatestForkTurnContext.Provider value={latestForkTurnId}>
@@ -6452,6 +6459,7 @@ export function Timeline({
 								</LatestForkTurnContext.Provider>
 								</BatchedReportsContext.Provider>
 								</EndedSpawnsContext.Provider>
+								</WaitingOnYouContext.Provider>
 								</WorkerUpdateIndexContext.Provider>
 							</div>
 						);
@@ -6850,6 +6858,7 @@ const TurnGroup = memo(function TurnGroup({
 	const hostId = useContext(ChatHostId);
 	const batched = useContext(BatchedReportsContext);
 	const updateIndex = useContext(WorkerUpdateIndexContext);
+	const pendingReports = usePendingReportSessions();
 	const endedSpawns = useContext(EndedSpawnsContext);
 	const { t } = useTranslation();
 	const reducedMotion = useReducedMotion();
@@ -7097,7 +7106,7 @@ const TurnGroup = memo(function TurnGroup({
 		if (namedTitle) return <TaskNamedLine key={run.key} title={namedTitle} />;
 		// Reports delivered with a human message or steer draw only where a worker still needs the user.
 		const waiting = (item.kind === "message" ? item.role === "user" : isSteer(item))
-			? [...piggybackedUpdates(item), ...(batched?.under.get(item.id) ?? [])].filter((update) => needsYouNow(updateIndex, update))
+			? [...piggybackedUpdates(item), ...(batched?.under.get(item.id) ?? [])].filter((update) => pendingNow(updateIndex, update, pendingReports))
 			: [];
 		if (waiting.length === 0) return renderRun(run);
 		return [renderRun(run), reportsLine(`${run.key}:waiting`, waiting)];
@@ -7248,7 +7257,7 @@ const TurnGroup = memo(function TurnGroup({
 			    itself off and a file list that grows both change while the reader
 			    watches, and at the end of a turn neither pushes anything the reader is
 			    already looking at. */}
-			{group.plan ? <TurnPlan plan={group.plan} live={group.live} /> : null}
+			{group.plan ? <ContextualTurnPlan plan={group.plan} live={group.live} /> : null}
 			{/* Changed-files review is a settled result, not live activity. Keep it
 			    below the completed assistant response and its bottom action row. */}
 			{(group.diff || group.artifacts?.length) && group.outcome?.state === "completed" && copyableMessageId ? (
@@ -7511,7 +7520,7 @@ const TimelineItem = memo(function TimelineItem({
 	// the row carries it. AO cannot tell when such work stops, so its step never spins.
 	if (item.activityKind === "plan") {
 		const plan = activityPlan(item);
-		return plan ? <TurnPlan plan={plan} /> : <ActivityRow activity={item} />;
+		return plan ? <ContextualTurnPlan plan={plan} /> : <ActivityRow activity={item} />;
 	}
 	return <ActivityRow activity={item} />;
 });
@@ -7692,6 +7701,12 @@ function revealKeys(group: TimelineGroup, holds: (item: ConversationItem) => boo
 	return [`${member.key}:line`, `${member.key}:worker`, `${member.key}:open`, ...inside];
 }
 
+/** A live turn's plan, with its in-progress step handed over to the person while the conversation waits on them. */
+function ContextualTurnPlan({ plan, live }: { plan: ConversationPlan; live?: boolean }) {
+	const waiting = useContext(WaitingOnYouContext);
+	return <TurnPlan plan={plan} live={live} waitingOnYou={Boolean(live) && waiting} />;
+}
+
 const isAccountFailure = (group: TimelineGroup) => Boolean(group.outcome && accountFailure(group.outcome));
 
 const LOOSE_ACTIONS: Readonly<Record<string, "started" | "stopped">> = { "session.spawned": "started", "session.terminated": "stopped" };
@@ -7712,7 +7727,7 @@ function bannerOf(group: TimelineGroup): TimelineGroup | undefined {
 	return last && isAccountFailure(last) ? last : undefined;
 }
 
-function foldBackground(groups: readonly TimelineGroup[], index: WorkerUpdateIndex | null, endedSpawns: ReadonlySet<string>, known: ReadonlySet<string>, prior: ReadonlyMap<string, string>, carried: ReadonlyMap<string, readonly WorkerUpdate[]>, gap?: number, queued?: ReadonlySet<string>): TimelineGroup[] {
+function foldBackground(groups: readonly TimelineGroup[], index: WorkerUpdateIndex | null, endedSpawns: ReadonlySet<string>, known: ReadonlySet<string>, prior: ReadonlyMap<string, string>, carried: ReadonlyMap<string, readonly WorkerUpdate[]>, pending: ReadonlySet<string>, gap?: number, queued?: ReadonlySet<string>): TimelineGroup[] {
 	const out: TimelineGroup[] = [];
 	const used = new Set<string>();
 	const held: TimelineGroup[] = [];
@@ -7750,7 +7765,7 @@ function foldBackground(groups: readonly TimelineGroup[], index: WorkerUpdateInd
 		// that ended before it answered keeps it until the next turn, since that line is where
 		// the chat says so, and then lets the turn go.
 		const spawnWaiting = waitingSpawns(group.items.flatMap((item) => spawnedWorker(item) ?? []), spawnedSessionIds(group.items), index, endedSpawns).length > 0;
-		const judged = outcome && !teamWorking && !spawnWaiting ? turnStanding(group.items, outcome, index, carried) : "yours";
+		const judged = outcome && !teamWorking && !spawnWaiting ? turnStanding(group.items, outcome, index, carried, pending) : "yours";
 		const standing = !group.turnId || !queued?.has(group.turnId) ? judged : judged === "background" ? "waiting" : "yours";
 		if (standing !== "background" && standing !== "waiting" && standing !== "failed") {
 			close();

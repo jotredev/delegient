@@ -1,8 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode } from "./workflow-graph";
-import { parseUnifiedDiff } from "./diff-parser";
-import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, correctionAsker, type DeliveredPrompt, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, filesFor, firstChangedLine, integrationGate, orderAmongWorkers, prFilesToSummaries, resolveSelectedPath, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary, queuedEntryFor } from "./workflow-panel-model";
+import { type ChangesData, briefRows, hasBriefRows, parseCorrectionList, stripCodeTicks, buildHistoryEvents, chooseChangesSource, commandState, correctionAsker, type DeliveredPrompt, describeCommand, exactInstructionText, groupToolCalls, originKey, runningCommand, segmentLabelKey, splitInstructions, type SessionEvent, type SessionServer, type ToolCall, type WorkflowSegment, integrationGate, orderAmongWorkers, prFilesToSummaries, selectionTotals, summarizeChecks, threadsToLineComments, unblockedBy, uncommittedSummary, queuedEntryFor, reviewerFailureView } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -81,25 +80,10 @@ describe("changes helpers", () => {
 		manifest: { commits: [], files: [file("a.go", "added", 5), file("b.go", "modified", 2, 1), file("c.go"), file("same.go", "unmodified")], sections: { committed: [], staged: [], unstaged: [], untracked: [], uncommitted: [file("c.go"), file("old.go", "deleted", 0, 9)] }, sessionId: "w", summary: { additions: 8, deletions: 1, files: 3 }, truncated: false },
 	} as unknown as ChangesData;
 
-	it("lists the files of each selection and drops unmodified ones", () => {
-		expect(filesFor(data, { kind: "all" }).map((f) => f.path)).toEqual(["a.go", "b.go", "c.go"]);
-		expect(filesFor(data, { kind: "commit", sha: "s1" }).map((f) => f.path)).toEqual(["a.go", "b.go"]);
-		expect(filesFor(data, { kind: "uncommitted" }).map((f) => f.path)).toEqual(["c.go", "old.go"]);
-		expect(filesFor(data, { kind: "commit", sha: "gone" })).toEqual([]);
-	});
-
 	it("totals the files of a selection", () => {
-		expect(selectionTotals(filesFor(data, { kind: "commit", sha: "s1" }))).toEqual({ files: 2, additions: 7, deletions: 1 });
+		expect(selectionTotals(data.history.commits[0]?.files ?? [])).toEqual({ files: 2, additions: 7, deletions: 1 });
 		expect(uncommittedSummary(data)).toEqual({ files: 2, additions: 1, deletions: 9 });
 		expect(uncommittedSummary({ ...data, manifest: { ...data.manifest, sections: { ...data.manifest.sections, uncommitted: [] } } })).toBeNull();
-	});
-
-	it("finds the first changed line: the new line of an addition, the old line of a pure deletion", () => {
-		const added = parseUnifiedDiff("@@ -12,3 +12,4 @@\n ctx\n ctx\n+new\n ctx");
-		expect(firstChangedLine(added)).toBe(14);
-		expect(firstChangedLine(parseUnifiedDiff("@@ -0,0 +1,2 @@\n+a\n+b"))).toBe(1);
-		expect(firstChangedLine(parseUnifiedDiff("@@ -5,2 +4,1 @@\n ctx\n-gone"))).toBe(6);
-		expect(firstChangedLine([])).toBeNull();
 	});
 
 	it("keeps only the threads that sit on a file and line, with the round they belong to", () => {
@@ -107,15 +91,6 @@ describe("changes helpers", () => {
 		const comments = threadsToLineComments([thread("t1", "a.go", 3), thread("t2", "a.go", 9), thread("t3"), thread("t4", "a.go")], [{ round: 2, threadIds: ["t2"] }, { round: 1, threadIds: ["t1"] }]);
 		expect(comments.map((c) => [c.id, c.path, c.line, c.resolved, c.round])).toEqual([["t1", "a.go", 3, false, 1], ["t2", "a.go", 9, true, 2]]);
 		expect(threadsToLineComments(undefined, [])).toEqual([]);
-	});
-
-	it("keeps a valid selection and otherwise picks the first file with a comment, else the first file", () => {
-		const files = [file("a.go"), file("b.go"), file("c.go")];
-		const comments = [{ id: "t", path: "b.go", line: 1, author: "x", body: "y", resolved: false, isBot: false, round: null }];
-		expect(resolveSelectedPath(files, comments, "c.go")).toBe("c.go");
-		expect(resolveSelectedPath(files, comments, "gone.go")).toBe("b.go");
-		expect(resolveSelectedPath(files, [], null)).toBe("a.go");
-		expect(resolveSelectedPath([], comments, "a.go")).toBeNull();
 	});
 
 	it("reads from the worktree while it exists, whatever the pull request says", () => {
@@ -365,5 +340,32 @@ describe("queuedEntryFor", () => {
 	it("finds none once the node has a worker, or for another sub-issue", () => {
 		expect(queuedEntryFor({ subIssue: { number: 41 }, workerSessionId: "w-41" } as never, [entry(41)])).toBeNull();
 		expect(queuedEntryFor({ subIssue: { number: 42 }, workerSessionId: null } as never, [entry(41), entry(undefined)])).toBeNull();
+	});
+});
+
+describe("reviewerFailureView", () => {
+	const at = "2026-12-22T10:00:00Z";
+	// The daemon's enum, plus whatever a newer daemon might send.
+	const reviewer = (failedAttempts: number, reason = "timed_out") => ({ status: "failed" as const, failedAttempts, lastFailure: { reason: reason as "timed_out", at } });
+
+	it("is null without a failed attempt", () => {
+		expect(reviewerFailureView({ status: "failed", failedAttempts: 0 })).toBeNull();
+		expect(reviewerFailureView(reviewer(0))).toBeNull();
+	});
+
+	it.each(["preflight_failed", "launch_failed", "never_started", "exited_during_launch", "turn_ended_without_submit", "process_exited", "timed_out", "daemon_restarted", "cancel_unconfirmed"])("names the known reason %s", (reason) => {
+		expect(reviewerFailureView(reviewer(3, reason))).toEqual({ attempts: 3, reasonKey: `workflow.reviewer.failure.reason.${reason}`, at });
+	});
+
+	it.each(["", "something_new"])("reads %j as unknown", (reason) => {
+		expect(reviewerFailureView(reviewer(1, reason))?.reasonKey).toBe("workflow.reviewer.failure.reason.unknown");
+	});
+
+	it.each(["reviewing", "scheduled", "approved", "changes_requested", "no_pr", "cancelled"] as const)("hides an old streak while the reviewer is %s", (status) => {
+		expect(reviewerFailureView({ ...reviewer(9), status })).toBeNull();
+	});
+
+	it("reads a streak without a last failure as unknown", () => {
+		expect(reviewerFailureView({ status: "retrying", failedAttempts: 2 })).toEqual({ attempts: 2, reasonKey: "workflow.reviewer.failure.reason.unknown", at: "" });
 	});
 });

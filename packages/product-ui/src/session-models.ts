@@ -58,17 +58,19 @@ export const DISPLAY_STATUSES = [
 	"Working",
 	"Blocked",
 	"Needs input",
+	"Needs orchestrator",
 	"Exited",
 	"No signal",
 	"Interrupted",
 	"Idle",
 	"Fixing CI failures",
 	"Addressing comments",
-	"Review scheduled",
 	"Reviewing",
 	"Retrying review",
 	"Draft",
+	"Checking",
 	"Awaiting review",
+	"Your review",
 	"Review failed",
 	"Review cancelled",
 	"CI failing",
@@ -92,6 +94,20 @@ export const DISPLAY_STATUSES = [
  * English text unconditionally.
  */
 export type DisplayStatus = (typeof DISPLAY_STATUSES)[number];
+
+export const REVIEWER_STATUSES = [
+	"no_pr",
+	"scheduled",
+	"reviewing",
+	"approved",
+	"changes_requested",
+	"cancelled",
+	"retrying",
+	"failed",
+] as const;
+
+/** The reviewer's own state, derived by the daemon beside the worker's {@link DisplayStatus}. */
+export type ReviewerStatus = (typeof REVIEWER_STATUSES)[number];
 
 export function isDisplayStatus(value: string): value is DisplayStatus {
 	return DISPLAY_STATUSES.some((status) => status === value);

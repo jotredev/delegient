@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { workflowDemoPlan, type WorkflowPlan } from "../dev/workflow-demo-fixture";
-import { buildWorkflowGraph, mapId, relatedNodeIds, type MapEdge } from "./workflow-graph";
+import { activeNodeIds, buildWorkflowGraph, mapId, relatedNodeIds, type MapEdge } from "./workflow-graph";
 
 const edge = (edges: MapEdge[], source: string, target: string) => edges.find((e) => e.source === source && e.target === target);
 
@@ -51,7 +51,7 @@ describe("buildWorkflowGraph", () => {
 		expect(reviewer?.data).toMatchObject({
 			kind: "reviewer",
 			synthesized: true,
-			reviewer: { reviewId: "", agent: "", rounds: [], ruleChecksAvailable: false, state: "waiting_pr" },
+			reviewer: { reviewId: "", agent: "", rounds: [], ruleChecksAvailable: false, failedAttempts: 0, state: "waiting_pr", status: "no_pr" },
 		});
 	});
 
@@ -93,7 +93,7 @@ describe("buildWorkflowGraph", () => {
 		const base = workflowDemoPlan("midflight", "s1");
 		const plan = withNode(base, 42, {
 			state: "in_review",
-			reviewer: { agent: "codex", reviewId: "r", rounds: [], ruleChecksAvailable: true, state: "reviewing" },
+			reviewer: { agent: "codex", reviewId: "r", rounds: [], ruleChecksAvailable: true, failedAttempts: 0, state: "reviewing", status: "reviewing" },
 		});
 		const graph = buildWorkflowGraph(plan, "horizontal");
 		expect(edge(graph.edges, mapId.worker("node-42"), mapId.reviewer("node-42"))?.data.pulse).toBe("working");
@@ -155,5 +155,22 @@ describe("buildWorkflowGraph", () => {
 	it("is stable: same input, deep-equal output", () => {
 		const plan = workflowDemoPlan("midflight", "s1");
 		expect(buildWorkflowGraph(plan, "horizontal")).toEqual(buildWorkflowGraph(plan, "horizontal"));
+	});
+});
+
+describe("activeNodeIds", () => {
+	it("lists the cards at work and null when nothing is active", () => {
+		const graph = (scenario: "created" | "midflight" | "done") => buildWorkflowGraph(workflowDemoPlan(scenario, "s1"), "horizontal");
+		expect([...(activeNodeIds(graph("midflight")) ?? [])].sort()).toEqual(["worker:node-42", "worker:node-43"]);
+		expect(activeNodeIds(graph("created"))).toBeNull();
+		expect(activeNodeIds(graph("done"))).toBeNull();
+	});
+
+	it("counts a plan that is syncing through the sync ghost, and an orchestrator waiting on the person", () => {
+		const base = workflowDemoPlan("done", "s1");
+		const syncing = buildWorkflowGraph({ ...base, status: "syncing" }, "horizontal");
+		expect(activeNodeIds(syncing)?.has("sync")).toBe(true);
+		const waiting = buildWorkflowGraph({ ...base, orchestratorWaiting: true }, "horizontal");
+		expect(activeNodeIds(waiting)?.has("issue")).toBe(true);
 	});
 });

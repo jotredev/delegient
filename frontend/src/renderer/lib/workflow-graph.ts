@@ -1,4 +1,5 @@
 import type { components } from "../../api/schema";
+import { isReturned, issuePillView, reviewerPillView, workerPillView, type StateView } from "./workflow-presentation";
 
 export type WorkflowPlan = components["schemas"]["WorkflowPlan"];
 export type MapOrientation = "horizontal" | "vertical";
@@ -11,6 +12,8 @@ export type WaitingChip = {
 	mapId: string;
 	number: number;
 	state: WorkflowNode["state"];
+	/** The dependency node's derived status, the same one its own card prints. Empty when it has no session. */
+	displayStatus: string;
 	integrated: boolean;
 };
 
@@ -51,7 +54,9 @@ const SYNTHESIZED_REVIEWER: WorkflowReviewer = {
 	agent: "",
 	rounds: [],
 	ruleChecksAvailable: false,
+	failedAttempts: 0,
 	state: "waiting_pr",
+	status: "no_pr",
 };
 
 function compareNodes(a: WorkflowNode, b: WorkflowNode): number {
@@ -64,6 +69,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 	const workers = sorted.filter((n) => n.kind !== "sync");
 	const syncNode = sorted.find((n) => n.kind === "sync") ?? null;
 	const numberOf = new Map(plan.nodes.map((n) => [n.id, n.subIssue.number]));
+	const byId = new Map(plan.nodes.map((n) => [n.id, n]));
 	const planIntegrated = plan.status === "integrated";
 
 	const nodes: MapNode[] = [{ id: mapId.issue, type: "issue", data: { kind: "issue", plan }, position: { x: 0, y: 0 } }];
@@ -81,8 +87,8 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 		const workerId = mapId.worker(node.id);
 		const reviewerId = mapId.reviewer(node.id);
 		const reviewer = node.reviewer ?? SYNTHESIZED_REVIEWER;
-		const returned = reviewer.state === "changes_requested" && (node.state === "fixing" || node.state === "working");
-		const working = node.state === "working";
+		const returned = isReturned(node, reviewer);
+		const working = node.displayStatus === "Working";
 
 		nodes.push({
 			id: workerId,
@@ -98,6 +104,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 					mapId: mapId.worker(dep.nodeId),
 					number: numberOf.get(dep.nodeId) ?? 0,
 					state: dep.state,
+					displayStatus: byId.get(dep.nodeId)?.displayStatus ?? "",
 					integrated: dep.integrated,
 				})),
 			},
@@ -117,7 +124,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 		edge(`review:${node.id}`, workerId, reviewerId, vertical ? "out-spine" : "out", "in", {
 			kind: "review",
 			integrated: node.state === "integrated",
-			pulse: reviewer.state === "reviewing" ? "working" : "none",
+			pulse: reviewer.status === "reviewing" ? "working" : "none",
 		});
 		edge(`merge:${node.id}`, reviewerId, mapId.final, vertical ? "out-rail" : "out", vertical ? "in-rail" : "in", {
 			kind: "merge",
@@ -162,4 +169,26 @@ export function relatedNodeIds(graph: WorkflowGraph, id: string): Set<string> {
 		}
 	}
 	return related;
+}
+
+/**
+ * The cards at work: workers, reviewers, the issue, and sync whose pill is spinning or waits on the
+ * person. While any exist, the map lights them and dims the rest. Null when nothing is active, so
+ * a finished or idle plan is never dimmed. The final PR never counts: its states are not work.
+ */
+export function activeNodeIds(graph: WorkflowGraph): Set<string> | null {
+	const active = new Set<string>();
+	for (const node of graph.nodes) {
+		const data = node.data;
+		let view: StateView | null = null;
+		if (data.kind === "worker") view = workerPillView(data.node);
+		else if (data.kind === "reviewer") view = reviewerPillView(data.reviewer);
+		else if (data.kind === "issue") view = issuePillView(data.plan);
+		else if (data.kind === "sync") {
+			if (data.node) view = workerPillView(data.node);
+			else if (data.plan.status === "syncing") view = { tone: "working", labelKey: "workflow.sync.syncing", glyph: "spinner", spinning: true, needsYou: false };
+		}
+		if (view && (view.spinning || view.needsYou)) active.add(node.id);
+	}
+	return active.size > 0 ? active : null;
 }

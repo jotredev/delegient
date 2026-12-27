@@ -42,7 +42,9 @@ describe("plan", () => {
 	it("renders the turn's plan as one checklist", () => {
 		render(<ChatWorkspace snapshot={chatFixture} />);
 		expect(screen.getByRole("region", { name: "Agent plan" })).toBeInTheDocument();
-		expect(screen.getByText("Run the backend tests")).toBeInTheDocument();
+		// The fixture's turn holds an open request for the person, so the step in progress hands over to them.
+		expect(screen.getByText("Waiting for your answer")).toBeInTheDocument();
+		expect(screen.getByText("Add the snapshot endpoint")).toBeInTheDocument();
 	});
 
 	// The daemon writes the plan twice — on the turn and as a row — from one event. Both

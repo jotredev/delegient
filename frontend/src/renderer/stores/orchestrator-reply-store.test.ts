@@ -51,6 +51,21 @@ describe("useOrchestratorReplyState", () => {
 		expect(hook.result.current).toBe("unread");
 	});
 
+	it("shows waiting while the orchestrator waits on the person, ahead of an unread reply", () => {
+		act(() => useOrchestratorReplyStore.setState({ replyAt: { ":project-a": Date.parse("2026-11-08T10:00:00Z") }, seenAt: {}, handledAt: {} }));
+		const hook = setup(orchestrator("waiting_input", "2026-11-08T10:00:05Z", "orch-1", "tui"));
+		expect(hook.result.current).toBe("waiting");
+		hook.rerender({ orchestrator: orchestrator("idle", "2026-11-08T10:00:10Z", "orch-1", "tui"), viewing: false, projectId: "project-a" });
+		expect(hook.result.current).toBe("unread");
+	});
+
+	it("never says waiting for a terminated orchestrator that kept a stale waiting_input", () => {
+		act(() => useOrchestratorReplyStore.setState({ replyAt: {}, seenAt: {}, handledAt: {} }));
+		const ended = { ...orchestrator("waiting_input", "2026-11-08T10:00:05Z", "orch-1", "tui"), isTerminated: true } as WorkspaceSession;
+		const hook = setup(ended);
+		expect(hook.result.current).not.toBe("waiting");
+	});
+
 	it("ignores idle resets that no observed turn preceded", () => {
 		const hook = setup(orchestrator("idle", "2026-11-08T10:00:00Z"));
 		hook.rerender({ orchestrator: orchestrator("idle", "2026-11-08T11:00:00Z"), viewing: false, projectId: "project-a" });
@@ -417,6 +432,8 @@ describe("useOrchestratorReplyState", () => {
 		fetchRecentConversation.mockResolvedValue(workerTurn("Noted."));
 		const hook = afterYourReply();
 		hook.rerender({ orchestrator: orchestrator("waiting_input", "2026-11-08T10:05:30Z"), viewing: false, projectId: "project-a" });
+		expect(hook.result.current).toBe("waiting");
+		hook.rerender({ orchestrator: orchestrator("idle", "2026-11-08T10:06:00Z"), viewing: false, projectId: "project-a" });
 		expect(hook.result.current).toBe("unread");
 		expect(fetchRecentConversation).not.toHaveBeenCalled();
 	});

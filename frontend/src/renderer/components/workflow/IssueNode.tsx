@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
 import { resolveAgentLine } from "../../lib/workflow-agent";
-import { planStatusView } from "../../lib/workflow-presentation";
+import { issuePillView } from "../../lib/workflow-presentation";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { WorkflowIssueMenu } from "./WorkflowIssueMenu";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
@@ -15,7 +15,7 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 	const { orientation, now, agentDefaults, orchestratorAgent, goToChat, select, tabStopId } = useWorkflowMap();
 	if (data.kind !== "issue") return null;
 	const { plan } = data;
-	const view = planStatusView(plan.status);
+	const view = issuePillView(plan);
 	return (
 		<WorkflowNodeShell
 			action={
@@ -46,11 +46,12 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 			handles={handlesFor("issue", orientation)}
 			id={id}
 			kind="issue"
+			needsYou={view.needsYou}
 			label={`#${plan.issue.number} ${plan.issue.title}, ${t(view.labelKey)}`}
 			top={
 				<>
 					<WorkflowStatusPill label={t(view.labelKey)} view={view} />
-					<span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">
+					<span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">
 						{plan.startedAt ? formatTimeCompact(plan.startedAt, { now }) : null}
 					</span>
 				</>

@@ -682,7 +682,17 @@ func telemetryOptedOut(dataDir string) bool {
 	_, err := os.Stat(filepath.Join(dataDir, telemetryadapter.OptOutFile))
 	// Only a marker known to be absent means "not opted out"; a permission or
 	// I/O error fails closed.
-	return !errors.Is(err, fs.ErrNotExist)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return true
+	}
+	// Windows reports a path under a regular file as missing, where Unix says
+	// "not a directory". The marker is known to be absent only when the data
+	// directory is a directory, or does not exist yet (a fresh install).
+	info, dirErr := os.Stat(dataDir)
+	if errors.Is(dirErr, fs.ErrNotExist) {
+		return false
+	}
+	return dirErr != nil || !info.IsDir()
 }
 
 // serveEnv builds the daemon's environment from the caller's. It leaves the

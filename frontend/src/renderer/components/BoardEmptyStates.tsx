@@ -96,7 +96,7 @@ export function ProjectBoardEmpty({
 		const actionLabel = orchestrator ? t("shell.openOrchestrator") : t("shell.spawnOrchestrator");
 		const orchestratorAriaLabel = orchestratorReplyLabel(
 			activity ? t("shell.orchestratorWithActivity", { activity }) : actionLabel,
-			activity && orchestratorReply === "working" ? null : orchestratorReply,
+			activity && (orchestratorReply === "working" || orchestratorReply === "waiting") ? null : orchestratorReply,
 			t,
 		);
 

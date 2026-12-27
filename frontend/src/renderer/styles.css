@@ -4383,6 +4383,8 @@ html[data-window-translucent="true"] :is(.queue-dock, .queue-dock-toggle, .queue
 	pointer-events: auto;
 	cursor: not-allowed;
 	opacity: var(--opacity-control-disabled);
+	/* Hover stays reachable for the cursor, but a disabled control never paints the hover pill. */
+	background-color: transparent;
 }
 
 .workspace-topbar-actions .group\/button:disabled::before {

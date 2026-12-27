@@ -9,6 +9,7 @@ import (
 
 func deriveKanbanPresentation(
 	rec domain.SessionRecord,
+	pendingReport bool,
 	prs []domain.PRFacts,
 	runs []domain.CurrentHeadReviewRun,
 	interrupted bool,
@@ -16,7 +17,7 @@ func deriveKanbanPresentation(
 	signalCapable bool,
 ) contract.KanbanPresentation {
 	return contract.DeriveKanbanPresentation(
-		toContractKanbanSessionFacts(rec, interrupted, signalCapable),
+		toContractKanbanSessionFacts(rec, interrupted, signalCapable, pendingReport),
 		toContractKanbanPRFacts(prs, runs),
 		now,
 		noSignalGrace,
@@ -27,10 +28,11 @@ func deriveKanbanPresentation(
 // lifecycle.Manager.ReconcileSessionOutputType maintains, as the source of
 // truth for artifact-output placement rather than re-scanning the artifact
 // directory on every Kanban derivation.
-func toContractKanbanSessionFacts(rec domain.SessionRecord, interrupted, signalCapable bool) contract.KanbanSessionFacts {
+func toContractKanbanSessionFacts(rec domain.SessionRecord, interrupted, signalCapable, pendingReport bool) contract.KanbanSessionFacts {
 	return contract.KanbanSessionFacts{
 		SessionFacts:      toContractSessionFacts(rec, signalCapable),
 		Interrupted:       interrupted,
+		PendingReport:     pendingReport,
 		HasArtifactOutput: rec.OutputType.HasArtifact(),
 		AutoReview:        rec.AutoReviewEnabled,
 		AutoInjectReview:  rec.AutoInjectReview,
@@ -53,17 +55,31 @@ func prSettledAt(pr domain.PRFacts) time.Time {
 
 func toContractKanbanPRFacts(prs []domain.PRFacts, runs []domain.CurrentHeadReviewRun) []contract.KanbanPRFacts {
 	byPR := make(map[string]contract.KanbanReviewRunFacts, len(runs))
+	latestVerdict := make(map[string]domain.CurrentHeadReviewRun, len(runs))
 	for _, run := range runs {
 		facts := byPR[run.PRURL]
 		facts.Present = true
 		facts.Running = facts.Running || run.Status.IsActive()
-		facts.ChangesRequested = facts.ChangesRequested || run.Verdict == domain.VerdictChangesRequested
 		facts.Outcome = facts.Outcome || run.Verdict.Valid()
 		facts.Failed = facts.Failed || run.Status == domain.ReviewRunFailed
 		facts.Cancelled = facts.Cancelled || run.Status == domain.ReviewRunCancelled
 		facts.RetryExhausted = facts.RetryExhausted ||
 			(run.Status == domain.ReviewRunFailed && (run.AutoRetryBlocked || run.FailedAutoRuns >= domain.AutoReviewFailedRetryLimit))
 		byPR[run.PRURL] = facts
+		// The verdict is the latest one on the head, so worker and reviewer
+		// status never disagree when passes returned different verdicts.
+		if run.Verdict.Valid() {
+			prior, ok := latestVerdict[run.PRURL]
+			if !ok || run.CreatedAt.After(prior.CreatedAt) || (run.CreatedAt.Equal(prior.CreatedAt) && run.ID > prior.ID) {
+				latestVerdict[run.PRURL] = run
+			}
+		}
+	}
+	for url, run := range latestVerdict {
+		facts := byPR[url]
+		facts.ChangesRequested = run.Verdict == domain.VerdictChangesRequested
+		facts.Approved = run.Verdict == domain.VerdictApproved
+		byPR[url] = facts
 	}
 
 	out := make([]contract.KanbanPRFacts, len(prs))

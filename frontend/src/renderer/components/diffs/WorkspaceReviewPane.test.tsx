@@ -17,6 +17,7 @@ import { CHECKED_OUT_BRANCH, buildReviewTarget, isLegacyManifest } from "../../l
 import type { FileAnnotationModel } from "../WorkspaceDiffView";
 import { TooltipProvider } from "../ui/tooltip";
 import { WorkspaceReviewPane } from "./WorkspaceReviewPane";
+import { buildStaticReview } from "./static-review";
 
 const { getMock, postMock, scrollToMock } = vi.hoisted(() => ({ getMock: vi.fn(), postMock: vi.fn(), scrollToMock: vi.fn() }));
 
@@ -898,7 +899,11 @@ describe("WorkspaceReviewPane", () => {
 		// A popover under the header, portaled above the list (so a later file's
 		// header can't cover it), not a row inside one diff column.
 		// (jsdom boxes are zero-sized, so Radix's hideWhenDetached hides it from role queries.)
-		expect(composer.closest('[role="dialog"]')).toHaveAttribute("aria-label", "Add feedback");
+		const popover = composer.closest('[role="dialog"]');
+		expect(popover).toHaveAttribute("aria-label", "Add feedback");
+		// The popover keeps its opaque flyout surface, with the box flat inside it.
+		expect(popover).toHaveClass("bg-(--flyout)", "shadow-(--shadow-flyout)", "rounded-(--radius-group)", "[&_form]:bg-transparent");
+		expect(popover).not.toHaveClass("bg-transparent");
 		expect(composer.closest("[data-annotation-line]")).toBeNull();
 		expect(screen.getByTestId("code-view").querySelector("[data-annotation-line]")).toBeNull();
 	});
@@ -1102,5 +1107,84 @@ describe("WorkspaceReviewPane", () => {
 		expect(await screen.findByRole("checkbox", { name: "Mark src/App.tsx as viewed" })).not.toBeChecked();
 		rerender(pane(commitTarget(data, "a".repeat(40))));
 		expect(await screen.findByRole("checkbox", { name: "Mark src/App.tsx as not viewed" })).toBeChecked();
+	});
+});
+
+describe("WorkspaceReviewPane reviewer comments and static patches", () => {
+	const comment = (id: string, line: number, body: string) => ({ id, path: "src/App.tsx", line, author: "bot", body, resolved: false, isBot: true, round: 1 });
+	const files = [{ path: "src/App.tsx", previousPath: undefined, status: "modified" as const, additions: 1, deletions: 1, patch: "@@ -1 +1 @@\n-a\n+src/App.tsx" }];
+
+	beforeEach(() => {
+		window.localStorage.clear();
+		getMock.mockReset();
+		postMock.mockReset();
+	});
+
+	it("shows comments on their line, lists the ones outside the hunks under the header, and counts them", async () => {
+		const review = buildStaticReview(files, "pr-1");
+		// The mocked parser's hunk covers new lines 1 to 4.
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...review} filter="" reviewerAgent="Codex" reviewerComments={[comment("in", 2, "Inside the hunk"), comment("out", 40, "Far below")]} sessionId="sess-1" split={false} />);
+		const inside = await screen.findByText("Inside the hunk");
+		expect(inside.closest("[data-annotation-line]")).toHaveAttribute("data-annotation-line", "2");
+		expect(screen.getByTestId("orphan-comments")).toHaveTextContent("Far below");
+		expect(screen.getByTestId("orphan-comments")).not.toHaveTextContent("Inside the hunk");
+		expect(screen.getByText("Comments: 2")).toBeInTheDocument();
+	});
+
+	it("lists every comment under the header when the review's line numbers are not the comments'", async () => {
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" reviewerCommentPlacement="header" reviewerComments={[comment("in", 2, "Inside the hunk"), comment("out", 40, "Far below")]} sessionId="sess-1" split={false} />);
+		const listed = await screen.findByTestId("orphan-comments");
+		expect(listed).toHaveTextContent("Inside the hunk");
+		expect(listed).toHaveTextContent("Far below");
+		expect(screen.getByText("Inside the hunk").closest("[data-annotation-line]")).toHaveAttribute("data-annotation-line", "0");
+	});
+
+	it("says how many comments are on files the review does not list", async () => {
+		const elsewhere = [{ ...comment("a", 2, "Elsewhere"), path: "src/Other.tsx" }, { ...comment("b", 3, "Also elsewhere"), path: "src/Third.tsx" }];
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" reviewerComments={[comment("in", 2, "Here"), ...elsewhere]} sessionId="sess-1" split={false} />);
+		expect(await screen.findByText("2 reviewer comments are on files this view does not show")).toBeInTheDocument();
+		expect(screen.queryByText("Elsewhere")).not.toBeInTheDocument();
+	});
+
+	it("closes the file comment popover while the host is hidden, keeping it open otherwise", async () => {
+		const model: FileAnnotationModel = { ...annotation(), targets: [{ path: "src/App.tsx", side: "file", scope: "combined", surface: "review" }] };
+		const pane = (active?: boolean) => <QueryClientProvider client={client}><TooltipProvider><WorkspaceReviewPane active={active} annotation={model} {...review} filter="" sessionId="sess-1" split={false} /></TooltipProvider></QueryClientProvider>;
+		const client = new QueryClient();
+		const review = buildStaticReview(files, "pr-1");
+		const view = render(pane());
+		expect(await screen.findByRole("dialog", { name: "Add feedback" })).toBeInTheDocument();
+		view.rerender(pane(false));
+		await waitFor(() => expect(screen.queryByRole("dialog", { name: "Add feedback" })).not.toBeInTheDocument());
+	});
+
+	it("renders the given patches without reading the workspace", async () => {
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" sessionId="sess-1" split={false} />);
+		expect(await screen.findByTestId("review-patch")).toHaveTextContent("+src/App.tsx");
+		expect(postMock).not.toHaveBeenCalled();
+		expect(getMock).not.toHaveBeenCalled();
+	});
+
+	it("says when a file has no patch, and keeps its comments", async () => {
+		const review = buildStaticReview([{ ...files[0], patch: "", patchOmitted: true }], "pr-1");
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...review} filter="" reviewerComments={[comment("c", 2, "Still here")]} sessionId="sess-1" split={false} />);
+		expect(await screen.findByText(/GitHub does not send the diff of this file/)).toBeInTheDocument();
+		expect(screen.getByTestId("orphan-comments")).toHaveTextContent("Still here");
+		expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+	});
+
+	it("disables the actions that need a local file, with the reason", async () => {
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} filter="" localFilesUnavailableReason="No local file" sessionId="sess-1" split={false} />);
+		const edit = await screen.findByRole("button", { name: "Edit file" });
+		for (const name of ["Edit file", "Open full file", "Open diff in center"]) {
+			expect(screen.getByRole("button", { name })).toBeDisabled();
+		}
+		await userEvent.hover(edit.parentElement as HTMLElement);
+		expect((await screen.findAllByText("No local file")).length).toBeGreaterThan(0);
+		for (const button of screen.getAllByRole("button", { name: "Add feedback" })) expect(button).toBeEnabled();
+	});
+
+	it("disables commenting, with the reason, when nobody can receive it", async () => {
+		renderWithQuery(<WorkspaceReviewPane annotation={annotation()} {...buildStaticReview(files, "pr-1")} commentsUnavailableReason="Nobody reads this" filter="" sessionId="sess-1" split={false} />);
+		for (const button of await screen.findAllByRole("button", { name: "Add feedback" })) expect(button).toBeDisabled();
 	});
 });

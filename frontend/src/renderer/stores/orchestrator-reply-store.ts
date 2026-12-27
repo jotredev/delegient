@@ -85,10 +85,11 @@ function settledTurnsStandOut(id: string, sessionId: string, hostId: string | un
 	return check;
 }
 
-export type OrchestratorReplyState = "working" | "unread" | null;
+export type OrchestratorReplyState = "waiting" | "working" | "unread" | null;
 
 /**
- * What a project's orchestrator buttons should signal: a reply the user has not
+ * What a project's orchestrator buttons should signal: a question it waits on
+ * the person to answer, a reply the user has not
  * seen, or a turn in progress. A reply is the orchestrator's activity settling
  * from working back to idle or waiting for input, observed live from the
  * streamed workspace. Resets to idle on restore or resume never count, and tool
@@ -147,6 +148,9 @@ export function useOrchestratorReplyState({ projectId, hostId, orchestrator, vie
 		if (viewing && key && replyAt > seenAt) useOrchestratorReplyStore.getState().markSeen(key, replyAt);
 	}, [key, replyAt, seenAt, viewing]);
 	if (!orchestrator || viewing) return null;
+	// Waiting on the person outranks a reply they have not seen, which outranks working.
+	// A terminated orchestrator can keep a stale waiting_input; nothing can answer it.
+	if (activityState === "waiting_input" && orchestrator.isTerminated !== true) return "waiting";
 	if (working && (!quiet || lastUserAt > handledAt)) return "working";
 	return replyAt > seenAt ? "unread" : null;
 }

@@ -412,26 +412,26 @@ describe("SessionsBoard", () => {
 				boardSession({ ...unverified, id: "input", title: "Decide retry policy", status: "needs_input", displayStatus: "Needs input" }),
 				boardSession({ ...unverified, id: "blocked", title: "Fix scroll", status: "idle", displayStatus: "Blocked" }),
 				boardSession({ ...unverified, id: "conflict", title: "Migrate pool", status: "approved", displayStatus: "Merge conflicts", kanbanColumn: "needs_review" }),
-				boardSession({ ...unverified, id: "review", title: "Check contrast", status: "review_pending", displayStatus: "Awaiting review", kanbanColumn: "needs_review" }),
+				boardSession({ ...unverified, id: "review", title: "Check contrast", status: "review_pending", displayStatus: "Your review", kanbanColumn: "needs_review" }),
 				boardSession({ ...unverified, id: "working", title: "Other task", status: "working", displayStatus: "Working" }),
 			])],
 			isSuccess: true, isError: false,
 		});
 		renderBoard("p1");
 
-		const statuses = ["Needs input", "Blocked", "Merge conflicts", "Awaiting review"];
+		const statuses = ["Needs input", "Blocked", "Merge conflicts", "Your review"];
 		for (const status of statuses) expect(screen.getByText(status)).toBeInTheDocument();
 		expect(screen.queryByText("Working")).not.toBeInTheDocument();
 		expect(screen.getAllByText("Unable to verify")).toHaveLength(5);
 
-		await userEvent.click(screen.getByRole("radio", { name: "Your turn 4" }));
-		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(4));
+		await userEvent.click(screen.getByRole("radio", { name: "Your turn 3" }));
+		await waitFor(() => expect(screen.getAllByTestId("board-session-card")).toHaveLength(3));
 		expect(screen.queryByText("Other task")).not.toBeInTheDocument();
 
 		await userEvent.click(screen.getByRole("radio", { name: "List" }));
-		expect(await screen.findAllByTestId("board-list-row")).toHaveLength(4);
-		for (const status of statuses) expect(screen.getByText(status)).toBeInTheDocument();
-		expect(screen.getAllByText("Unable to verify")).toHaveLength(4);
+		expect(await screen.findAllByTestId("board-list-row")).toHaveLength(3);
+		for (const status of ["Needs input", "Blocked", "Your review"]) expect(screen.getByText(status)).toBeInTheDocument();
+		expect(screen.getAllByText("Unable to verify")).toHaveLength(3);
 	});
 
 	it("shows what a session costs the machine on its card", () => {
@@ -808,7 +808,7 @@ describe("SessionsBoard", () => {
 		expect(status.querySelector(".animate-spin")).toBeNull();
 	});
 
-	it("keeps the loader on a Retrying review card", () => {
+	it("keeps a Retrying review card quiet: the reviewer is waiting, nothing is spinning", () => {
 		workspaceQueryMock.mockReturnValue({
 			data: [
 				workspaceWithSessions([
@@ -830,7 +830,8 @@ describe("SessionsBoard", () => {
 		const card = screen.getByText("review-pending-card-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 		const status = within(card).getByTestId("session-status");
 		expect(status).toHaveTextContent("Retrying review");
-		expect(status.querySelector(".animate-spin")).not.toBeNull();
+		expect(status.querySelector(".animate-spin")).toBeNull();
+		expect(status).toHaveClass("text-muted-foreground");
 	});
 
 	// The loader follows the phrase: a working agent gets the "Working" phrase
@@ -886,7 +887,7 @@ describe("SessionsBoard", () => {
 		expect(status.querySelector(".animate-spin")).toBeNull();
 	});
 
-	it("paints Closed without merge red while keeping merged status purple", () => {
+	it("paints Closed without merge idle while keeping merged status purple", () => {
 		workspaceQueryMock.mockReturnValue({
 			data: [
 				workspaceWithSessions([
@@ -907,7 +908,7 @@ describe("SessionsBoard", () => {
 		const card = screen.getByText("closed-without-merge-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 		const status = within(card).getByTestId("session-status");
 		expect(status).toHaveTextContent("Closed without merge");
-		expect(status).toHaveClass("text-status-exited");
+		expect(status).toHaveClass("text-muted-foreground");
 		expect(status).not.toHaveClass("text-status-ready", "text-status-merged");
 	});
 
@@ -1873,7 +1874,7 @@ describe("SessionsBoard", () => {
 		const lane = (label: string) => screen.getByLabelText(label);
 		expect(within(lane("Building sessions")).getByText("building worker")).toBeInTheDocument();
 		expect(within(lane("Validating sessions")).getByText("validating worker")).toBeInTheDocument();
-		expect(within(lane("In review sessions")).getByText("in review worker")).toBeInTheDocument();
+		expect(within(lane("Your turn sessions")).getByText("in review worker")).toBeInTheDocument();
 		expect(within(lane("Ready sessions")).queryByText("in review worker")).toBeNull();
 	});
 
@@ -1900,22 +1901,21 @@ describe("SessionsBoard", () => {
 		expect(screen.queryByText("CI failed")).not.toBeInTheDocument();
 	});
 
-	it("highlights every user-attention status while leaving ordinary cards neutral", () => {
-		const attentionStatuses = [
-			"ci_failed",
-			"changes_requested",
-		] as const;
+	it("highlights every status that is the person's turn while leaving ordinary cards neutral", () => {
+		const attentionStatuses = ["Blocked", "Needs input", "Your review", "Review failed", "Commented"] as const;
 		workspaceQueryMock.mockReturnValue({
 			data: [
 				workspaceWithSessions([
-					...attentionStatuses.map((status) =>
+					...attentionStatuses.map((displayStatus) =>
 						boardSession({
-							id: `s-${status}`,
-							kanbanColumn: "building",
-							status,
-							title: `${status} worker`,
+							id: `s-${displayStatus}`,
+							kanbanColumn: "needs_review",
+							status: "idle",
+							displayStatus,
+							title: `${displayStatus} worker`,
 						}),
 					),
+					boardSession({ id: "s-ci", title: "ci worker", status: "ci_failed", kanbanColumn: "validating", displayStatus: "CI failing" }),
 					boardSession({ id: "s-idle", title: "idle worker", status: "idle" }),
 				]),
 			],
@@ -1935,6 +1935,11 @@ describe("SessionsBoard", () => {
 				"bg-[color-mix(in_srgb,var(--color-status-needs-you)_8%,var(--color-surface))]",
 			);
 		}
+
+		// CI failing is coral text, but the loop is turning it: not the person's turn.
+		expect(screen.getByText("ci worker").closest('[data-testid="board-session-card"]')).not.toHaveClass(
+			"animate-attention-card-pulse",
+		);
 
 		const ordinaryCard = screen
 			.getByText("idle worker")
@@ -1956,7 +1961,7 @@ describe("SessionsBoard", () => {
 			data: [
 				workspaceWithSessions([
 					legacy("s-ready", "legacy ready worker", "mergeable"),
-					legacy("s-action", "legacy action worker", "changes_requested"),
+					legacy("s-action", "legacy action worker", "commented"),
 					legacy("s-review", "legacy review worker", "review_pending"),
 					legacy("s-working", "legacy working worker", "working"),
 				]),
@@ -1970,7 +1975,7 @@ describe("SessionsBoard", () => {
 		const lane = (label: string) => screen.getByLabelText(label);
 		expect(within(lane("Building sessions")).getByText("legacy working worker")).toBeInTheDocument();
 		expect(within(lane("Validating sessions")).getByText("legacy review worker")).toBeInTheDocument();
-		expect(within(lane("In review sessions")).getByText("legacy action worker")).toBeInTheDocument();
+		expect(within(lane("Your turn sessions")).getByText("legacy action worker")).toBeInTheDocument();
 		expect(within(lane("Ready sessions")).getByText("legacy ready worker")).toBeInTheDocument();
 	});
 

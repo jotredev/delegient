@@ -18,7 +18,7 @@ export function WorkflowPulses({ pathRef, d, tone, count, durationMs, dimmed }: 
 	tone: "working" | "return";
 	count?: number;
 	durationMs?: number;
-	dimmed?: boolean;
+	dimmed?: "true" | "focus";
 }) {
 	const reduceMotion = useReducedMotion();
 	const total = count ?? (tone === "return" ? 2 : 1);
@@ -44,7 +44,7 @@ export function WorkflowPulses({ pathRef, d, tone, count, durationMs, dimmed }: 
 			{Array.from({ length: total }, (_, i) => (
 				<div
 					className="wf-pulse"
-					data-dimmed={dimmed ? "true" : undefined}
+					data-dimmed={dimmed}
 					data-tone={tone}
 					data-workflow-pulse={tone}
 					key={i}

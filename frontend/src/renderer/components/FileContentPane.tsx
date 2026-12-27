@@ -59,7 +59,7 @@ import { VscodeGoToFileIcon } from "./icons/VscodeGoToFileIcon";
 import { isMermaidPath, isSvgPath } from "../lib/image-files";
 
 export type FileViewMode = FileDisplayMode;
-export type FileOpenOptions = { annotationRange?: FileAnnotationRange; source?: FilesSource; previousPath?: string; center?: boolean; commitSha?: string; editing?: boolean; line?: number; mode?: FileViewMode; scope?: WorkspaceDiffScope };
+export type FileOpenOptions = { annotationRange?: FileAnnotationRange; source?: FilesSource; previousPath?: string; center?: boolean; commitSha?: string; editing?: boolean; line?: number; mode?: FileViewMode; scope?: WorkspaceDiffScope; /** The session whose workspace holds the file, when not the one on screen. */ sessionId?: string };
 
 const DEFAULT_FILES_SOURCE: FilesSource = { kind: "workspace" };
 

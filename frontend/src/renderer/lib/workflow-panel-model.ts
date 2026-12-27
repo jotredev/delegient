@@ -1,9 +1,9 @@
 import type { components } from "../../api/schema";
 import type { WorkspaceFileSummary, WorkspaceFilesResponse, WorkspaceHistoryResponse } from "../hooks/useSessionWorkspaceFiles";
 import type { MessageKey, PluralMessageKey } from "../i18n/messages";
-import type { DiffRow } from "./diff-parser";
 import type { QueuedSpawn } from "./spawn-response";
 import type { WorkflowNode, WorkflowPlan, WorkflowReviewer } from "./workflow-graph";
+import { workerPillView } from "./workflow-presentation";
 
 export type PlanNode = WorkflowNode;
 export type PrRemoteFile = components["schemas"]["PRRemoteFile"];
@@ -64,7 +64,6 @@ export function summarizeChecks(checks: readonly PrCheck[]): { passed: number; t
 
 // ---- Cambios ----------------------------------------------------------------------------
 
-export type ChangesSelection = { kind: "all" } | { kind: "uncommitted" } | { kind: "commit"; sha: string };
 export type ChangesData = { history: WorkspaceHistoryResponse; manifest: WorkspaceFilesResponse };
 /** Where Cambios reads from: the worker's own worktree, or (once it is gone) the pull request on GitHub. */
 export type ChangesSource = { kind: "workspace" } | { kind: "pr"; number: number; url: string } | { kind: "none" };
@@ -96,13 +95,6 @@ export type SelectionTotals = { files: number; additions: number; deletions: num
 
 const changed = (file: WorkspaceFileSummary) => file.status !== "unmodified";
 
-/** The changed files behind a picker choice: every commit and the work in progress, one commit, or only the uncommitted work. */
-export function filesFor(data: ChangesData, selection: ChangesSelection): WorkspaceFileSummary[] {
-	if (selection.kind === "all") return data.manifest.files.filter(changed);
-	if (selection.kind === "uncommitted") return (data.manifest.sections.uncommitted ?? []).filter(changed);
-	return (data.history.commits.find((commit) => commit.sha === selection.sha)?.files ?? []).filter(changed);
-}
-
 export function selectionTotals(files: readonly WorkspaceFileSummary[]): SelectionTotals {
 	return { files: files.length, additions: files.reduce((sum, f) => sum + f.additions, 0), deletions: files.reduce((sum, f) => sum + f.deletions, 0) };
 }
@@ -111,13 +103,6 @@ export function selectionTotals(files: readonly WorkspaceFileSummary[]): Selecti
 export function uncommittedSummary(data: ChangesData): SelectionTotals | null {
 	const files = (data.manifest.sections.uncommitted ?? []).filter(changed);
 	return files.length > 0 ? selectionTotals(files) : null;
-}
-
-/** The line an editor should open at: the new-file line of the first change, or the old-file line of a pure deletion. */
-export function firstChangedLine(rows: readonly DiffRow[]): number | null {
-	const row = rows.find((candidate) => candidate.kind === "add" || candidate.kind === "del");
-	if (!row) return null;
-	return row.newNo ?? row.oldNo;
 }
 
 export type LineComment = {
@@ -144,13 +129,6 @@ export function threadsToLineComments(threads: readonly SessionPRThread[] | unde
 		out.push({ id: thread.id, path: thread.path, line: thread.line, author: first.author, body: first.body, resolved: thread.resolved, isBot: first.isBot, round: roundOf.get(thread.id) ?? null });
 	}
 	return out;
-}
-
-/** The file to show: the chosen one while it is still listed, else the first file with a reviewer comment, else the first. */
-export function resolveSelectedPath(files: readonly WorkspaceFileSummary[], comments: readonly LineComment[], selected: string | null): string | null {
-	if (selected && files.some((file) => file.path === selected)) return selected;
-	const commented = files.find((file) => comments.some((comment) => comment.path === file.path));
-	return (commented ?? files[0])?.path ?? null;
 }
 
 // ---- Instrucciones ----------------------------------------------------------------------
@@ -508,14 +486,46 @@ export function lastRound(reviewer: Pick<WorkflowReviewer, "rounds">): ReviewerR
 	return reviewer.rounds.reduce<ReviewerRound | null>((latest, round) => (latest === null || round.round > latest.round ? round : latest), null);
 }
 
-/** «What happens next» for a reviewer, from its own state and whether its worker is already integrated. */
-export function reviewerNextKey(state: WorkflowReviewer["state"], integrated: boolean): MessageKey {
-	switch (state) {
-		case "waiting_pr": return "workflow.reviewer.next.waiting_pr";
+/** «What happens next» for a reviewer, from its derived status and whether its worker is already integrated. */
+export function reviewerNextKey(status: WorkflowReviewer["status"], integrated: boolean): MessageKey {
+	switch (status) {
+		case "no_pr": return "workflow.reviewer.next.waiting_pr";
+		case "scheduled": return "workflow.reviewer.next.scheduled";
 		case "reviewing": return "workflow.reviewer.next.reviewing";
 		case "approved": return integrated ? "workflow.reviewer.next.integrated" : "workflow.reviewer.next.approved";
 		case "changes_requested": return "workflow.reviewer.next.changes_requested";
+		case "cancelled": return "workflow.reviewer.next.cancelled";
+		case "retrying": return "workflow.reviewer.next.retrying";
+		case "failed": return "workflow.reviewer.next.failed";
 	}
+}
+
+const REVIEWER_FAILURE_REASONS: ReadonlySet<string> = new Set([
+	"preflight_failed",
+	"launch_failed",
+	"never_started",
+	"exited_during_launch",
+	"turn_ended_without_submit",
+	"process_exited",
+	"timed_out",
+	"daemon_restarted",
+	"cancel_unconfirmed",
+]);
+
+/**
+ * The reviewer's failing streak since its last verdict, or null when there is none. Only a reviewer that is
+ * failed or retrying reports it: once a new pass is scheduled or running, the old streak is history. An
+ * unrecognized reason reads as unknown.
+ */
+export function reviewerFailureView(reviewer: Pick<WorkflowReviewer, "status" | "failedAttempts" | "lastFailure">): { attempts: number; reasonKey: MessageKey; at: string } | null {
+	if (reviewer.status !== "failed" && reviewer.status !== "retrying") return null;
+	if (!(reviewer.failedAttempts > 0)) return null;
+	const reason = reviewer.lastFailure?.reason ?? "";
+	return {
+		attempts: reviewer.failedAttempts,
+		reasonKey: `workflow.reviewer.failure.reason.${REVIEWER_FAILURE_REASONS.has(reason) ? reason : "unknown"}` as MessageKey,
+		at: reviewer.lastFailure?.at ?? "",
+	};
 }
 
 /**
@@ -528,7 +538,6 @@ export function ruleChecksOf(reviewer: Pick<WorkflowReviewer, "rounds" | "ruleCh
 	return { intro: checks.length === 0 || checks.some((check) => check.status === "pending") ? "pending" : "done", checks };
 }
 
-const WORKING_STATES: ReadonlySet<PlanNode["state"]> = new Set(["working", "fixing", "waiting_ci", "in_review", "waiting_human", "ready_to_integrate"]);
 const WAITING_STATES: ReadonlySet<PlanNode["state"]> = new Set(["queued", "waiting_deps"]);
 
 /** The nodes that are sub-issues of the plan (a sync node is not one). */
@@ -536,15 +545,27 @@ export function subIssueNodes(plan: WorkflowPlan): PlanNode[] {
 	return plan.nodes.filter((node) => node.kind !== "sync");
 }
 
-/** How many sub-issues are done, in progress or still waiting: the «1 integrated · 2 working · 1 waiting» line. */
+/**
+ * How many sub-issues are done, in progress or still waiting: the «1 integrated · 2 working · 1 waiting» line.
+ * Counted from the derived status the pill shows (`workerPillView`), not the timing state: a worker with a
+ * live session is working even when its status is grey (e.g. «Needs orchestrator»); only a node without a
+ * session that is queued or waits on dependencies is waiting. Failed and terminated nodes count in none.
+ */
 export function issueTally(plan: WorkflowPlan): { total: number; integrated: number; working: number; waiting: number } {
 	const nodes = subIssueNodes(plan);
-	return {
-		total: nodes.length,
-		integrated: nodes.filter((node) => node.state === "integrated").length,
-		working: nodes.filter((node) => WORKING_STATES.has(node.state)).length,
-		waiting: nodes.filter((node) => WAITING_STATES.has(node.state)).length,
-	};
+	let integrated = 0;
+	let working = 0;
+	let waiting = 0;
+	for (const node of nodes) {
+		const { tone } = workerPillView(node);
+		if (tone === "merged") integrated++;
+		else if (tone === "failure") continue;
+		else if (tone === "idle") {
+			if (node.displayStatus) working++;
+			else if (WAITING_STATES.has(node.state)) waiting++;
+		} else working++;
+	}
+	return { total: nodes.length, integrated, working, waiting };
 }
 
 /** The orchestrator's estimate for the whole issue: the sum of the workers' estimates, only when EVERY worker has one. */

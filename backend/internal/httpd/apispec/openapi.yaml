@@ -22715,11 +22715,12 @@ components:
           - Idle
           - Fixing CI failures
           - Addressing comments
-          - Review scheduled
+          - Checking
           - Reviewing
           - Retrying review
           - Draft
           - Awaiting review
+          - Your review
           - Review failed
           - Review cancelled
           - CI failing
@@ -22727,6 +22728,7 @@ components:
           - Commented
           - Changes requested
           - Waiting on base PR
+          - Needs orchestrator
           - Mergeable
           - Approved
           - Merged
@@ -22795,6 +22797,8 @@ components:
           - artifact
           - pr_artifact
           type: string
+        pendingReport:
+          $ref: '#/components/schemas/DomainPendingReport'
         pinnedAt:
           format: date-time
           type:
@@ -22853,6 +22857,17 @@ components:
           - auggie
           - cline
           - autohand
+          type: string
+        reviewerStatus:
+          enum:
+          - no_pr
+          - scheduled
+          - reviewing
+          - approved
+          - changes_requested
+          - cancelled
+          - retrying
+          - failed
           type: string
         roleAgent:
           type: string
@@ -22949,6 +22964,7 @@ components:
       - status
       - kanbanColumn
       - displayStatus
+      - reviewerStatus
       - lastEventAt
       - prs
       type: object
@@ -24599,6 +24615,23 @@ components:
       required:
       - turnId
       - deliveredWithTurnId
+      type: object
+    DomainPendingReport:
+      properties:
+        createdAt:
+          format: date-time
+          type: string
+        note:
+          type: string
+        state:
+          enum:
+          - needs_input
+          - stuck
+          type: string
+      required:
+      - state
+      - note
+      - createdAt
       type: object
     DomainReviewerConfig:
       properties:
@@ -32591,6 +32624,8 @@ components:
           items:
             type: string
           type: array
+        displayStatus:
+          type: string
         effort:
           type: string
         estimateSeconds:
@@ -32609,6 +32644,8 @@ components:
           type: string
         model:
           type: string
+        pendingReport:
+          $ref: '#/components/schemas/DomainPendingReport'
         position:
           type: integer
         pr:
@@ -32656,6 +32693,7 @@ components:
       - branch
       - state
       - stateSince
+      - displayStatus
       - workerSessionId
       - agent
       - model
@@ -32719,6 +32757,8 @@ components:
           type: array
         orchestratorSessionId:
           type: string
+        orchestratorWaiting:
+          type: boolean
         projectId:
           type: string
         serverNow:
@@ -32757,6 +32797,7 @@ components:
       - serverNow
       - updatedAt
       - nodes
+      - orchestratorWaiting
       - totals
       type: object
     WorkflowPlanResponse:
@@ -32766,10 +32807,36 @@ components:
       required:
       - plan
       type: object
+    WorkflowReviewerFailureResponse:
+      properties:
+        at:
+          format: date-time
+          type: string
+        reason:
+          enum:
+          - ""
+          - preflight_failed
+          - launch_failed
+          - never_started
+          - exited_during_launch
+          - turn_ended_without_submit
+          - process_exited
+          - timed_out
+          - daemon_restarted
+          - cancel_unconfirmed
+          type: string
+      required:
+      - reason
+      - at
+      type: object
     WorkflowReviewerResponse:
       properties:
         agent:
           type: string
+        failedAttempts:
+          type: integer
+        lastFailure:
+          $ref: '#/components/schemas/WorkflowReviewerFailureResponse'
         plannedAgent:
           type: string
         reviewId:
@@ -32787,14 +32854,27 @@ components:
           - approved
           - changes_requested
           type: string
+        status:
+          enum:
+          - no_pr
+          - scheduled
+          - reviewing
+          - approved
+          - changes_requested
+          - cancelled
+          - retrying
+          - failed
+          type: string
         usage:
           $ref: '#/components/schemas/WorkflowUsageResponse'
       required:
       - reviewId
       - agent
       - state
+      - status
       - rounds
       - ruleChecksAvailable
+      - failedAttempts
       type: object
     WorkflowRoundResponse:
       properties:

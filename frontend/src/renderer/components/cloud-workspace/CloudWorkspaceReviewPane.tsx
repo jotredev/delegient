@@ -270,7 +270,7 @@ export function CloudWorkspaceReviewPane({
 					<PopoverContent
 						align="end"
 						aria-label={t("files.addFeedback")}
-						className="w-[min(32rem,var(--radix-popover-trigger-width))] rounded-2xl border-0 bg-transparent p-0"
+						className="w-[min(32rem,var(--radix-popover-trigger-width))] p-0 shadow-(--shadow-flyout) [&_form]:bg-transparent"
 						hideWhenDetached
 						onInteractOutside={(event) => event.preventDefault()}
 						onOpenAutoFocus={(event) => event.preventDefault()}

@@ -20,6 +20,7 @@ const base: WorkflowMapContextValue = {
 	hoveredId: null,
 	setHoveredId: vi.fn(),
 	related: null,
+	focus: null,
 	orientation: "horizontal",
 	goToChat: vi.fn(),
 	now: Date.now(),
@@ -62,7 +63,7 @@ beforeEach(() => {
 describe("worker and reviewer cards", () => {
 	it("worker card shows state, number, title, branch and PR chip", () => {
 		renderNode(WorkerNode, mid(), mapId.worker("node-43"));
-		expect(screen.getByText("Fixing")).toBeInTheDocument();
+		expect(screen.getByText("Addressing comments")).toBeInTheDocument();
 		expect(screen.getByText("#43")).toBeInTheDocument();
 		expect(screen.getByText("Guardar sesión y refrescar token")).toBeInTheDocument();
 		expect(screen.getByText("orchestrator/sub-43/root")).toBeInTheDocument();
@@ -94,6 +95,98 @@ describe("worker and reviewer cards", () => {
 		expect(screen.getByText("Its reviewer asked for changes")).toBeInTheDocument();
 	});
 
+	it("worker waiting on the orchestrator shows its pending report in a single titled line", () => {
+		const plan = mid();
+		const node = plan.nodes.find((n) => n.id === "node-42")!;
+		node.displayStatus = "Needs orchestrator";
+		node.pendingReport = { state: "needs_input", note: "¿Usamos el botón oficial de GitHub o uno propio?", createdAt: new Date(0).toISOString() };
+		const { container, unmount } = renderNode(WorkerNode, plan, mapId.worker("node-42"));
+		const line = container.querySelector("[data-workflow-pending-report]");
+		expect(line).toHaveTextContent("Needs the orchestrator: ¿Usamos el botón oficial de GitHub o uno propio?");
+		expect(line).toHaveAttribute("title", "Needs the orchestrator: ¿Usamos el botón oficial de GitHub o uno propio?");
+		unmount();
+		const other = renderNode(WorkerNode, mid(), mapId.worker("node-43"));
+		expect(other.container.querySelector("[data-workflow-pending-report]")).toBeNull();
+	});
+
+	it("a working worker hides an old pending report, so the card never contradicts its status", () => {
+		const plan = mid();
+		const node = plan.nodes.find((n) => n.id === "node-42")!;
+		node.pendingReport = { state: "needs_input", note: "old question", createdAt: new Date(0).toISOString() };
+		const { container } = renderNode(WorkerNode, plan, mapId.worker("node-42"));
+		expect(container.querySelector("[data-workflow-pending-report]")).toBeNull();
+	});
+
+	it("issue node says it waits for your answer while the orchestrator asks, and its plan status otherwise", () => {
+		const plan = mid();
+		const { unmount } = renderNode(IssueNode, { ...plan, orchestratorWaiting: true }, mapId.issue);
+		expect(screen.getByText("Waiting for your answer")).toBeInTheDocument();
+		expect(document.querySelector(".wf-tone-needs-you")).not.toBeNull();
+		unmount();
+		renderNode(IssueNode, plan, mapId.issue);
+		expect(screen.queryByText("Waiting for your answer")).toBeNull();
+		expect(screen.getByText("In progress")).toBeInTheDocument();
+	});
+
+	it("a card whose pill needs the person carries data-needs-you; others do not", () => {
+		const plan = mid();
+		const { unmount } = renderNode(IssueNode, { ...plan, orchestratorWaiting: true }, mapId.issue);
+		expect(document.querySelector('[data-workflow-node="issue"]')).toHaveAttribute("data-needs-you", "true");
+		unmount();
+		renderNode(IssueNode, plan, mapId.issue);
+		expect(document.querySelector('[data-workflow-node="issue"]')).not.toHaveAttribute("data-needs-you");
+	});
+
+	it("a worker waiting on the person is marked", () => {
+		const plan = mid();
+		const worker = { ...plan.nodes.find((n) => n.id === "node-42")!, state: "waiting_human" as const, displayStatus: "" };
+		renderNode(WorkerNode, { ...plan, nodes: plan.nodes.map((n) => (n.id === worker.id ? worker : n)) }, mapId.worker("node-42"));
+		expect(document.querySelector('[data-workflow-node="worker:node-42"]')).toHaveAttribute("data-needs-you", "true");
+	});
+
+	it("a worker whose derived status needs the person (Needs input, Your review) is marked", () => {
+		for (const displayStatus of ["Needs input", "Your review"]) {
+			const plan = mid();
+			const worker = { ...plan.nodes.find((n) => n.id === "node-43")!, displayStatus };
+			const { unmount } = renderNode(WorkerNode, { ...plan, nodes: plan.nodes.map((n) => (n.id === worker.id ? worker : n)) }, mapId.worker("node-43"));
+			expect(document.querySelector('[data-workflow-node="worker:node-43"]')).toHaveAttribute("data-needs-you", "true");
+			unmount();
+		}
+	});
+
+	it("focus dims a card outside it with the focus value, hover wins, selection and focus members stay lit", () => {
+		const focus = new Set([mapId.worker("node-42")]);
+		const { unmount } = renderNode(WorkerNode, mid(), mapId.worker("node-43"), { focus });
+		expect(document.querySelector('[data-workflow-node="worker:node-43"]')).toHaveAttribute("data-dimmed", "focus");
+		unmount();
+		const lit = renderNode(WorkerNode, mid(), mapId.worker("node-42"), { focus });
+		expect(lit.container.querySelector("[data-workflow-node]")).not.toHaveAttribute("data-dimmed");
+		lit.unmount();
+		const selected = renderNode(WorkerNode, mid(), mapId.worker("node-43"), { focus, selection: { nodeId: mapId.worker("node-43") } });
+		expect(selected.container.querySelector("[data-workflow-node]")).not.toHaveAttribute("data-dimmed");
+		selected.unmount();
+		const hover = renderNode(WorkerNode, mid(), mapId.worker("node-43"), { focus, related: new Set(["other"]) });
+		expect(hover.container.querySelector("[data-workflow-node]")).toHaveAttribute("data-dimmed", "true");
+	});
+
+	it("worker pill reads the derived display status, not the timing state", () => {
+		const plan = mid();
+		const worker = { ...plan.nodes.find((n) => n.subIssue.number === 42)!, state: "working" as const, displayStatus: "Checking" };
+		renderNode(WorkerNode, { ...plan, nodes: plan.nodes.map((n) => (n.id === worker.id ? worker : n)) }, mapId.worker("node-42"));
+		expect(screen.getByText("Checking")).toBeInTheDocument();
+		expect(screen.queryByText("Working")).toBeNull();
+	});
+
+	it("scheduled reviewer says so and never says it waits for the PR", () => {
+		const plan = mid();
+		const nodes = plan.nodes.map((n) =>
+			n.subIssue.number === 42 && n.reviewer ? { ...n, reviewer: { ...n.reviewer, state: "waiting_pr" as const, status: "scheduled" as const } } : n,
+		);
+		renderNode(ReviewerNode, { ...plan, nodes }, mapId.reviewer("node-42"));
+		expect(screen.getByText("Scheduled")).toBeInTheDocument();
+		expect(screen.queryByText("Waits for the PR")).toBeNull();
+	});
+
 	it("reviewer card shows round and commit of the last round", () => {
 		renderNode(ReviewerNode, mid(), mapId.reviewer("node-41"));
 		expect(screen.getByText("Approved")).toBeInTheDocument();
@@ -104,7 +197,13 @@ describe("worker and reviewer cards", () => {
 	it("reviewer without rounds says it starts on PR", () => {
 		renderNode(ReviewerNode, mid(), mapId.reviewer("node-42"));
 		expect(screen.getByText("Starts when the PR opens")).toBeInTheDocument();
-		expect(screen.getByText("Waits for the PR")).toBeInTheDocument();
+		expect(screen.getByText("No PR yet")).toBeInTheDocument();
+	});
+
+	it("a reviewer that failed without a verdict counts its attempts instead of waiting for the PR", () => {
+		renderNode(ReviewerNode, workflowDemoPlan("midflight", "s1", { failedReviewer: true }), mapId.reviewer("node-45"));
+		expect(screen.getByText("9 attempts without a verdict")).toBeInTheDocument();
+		expect(screen.queryByText("Starts when the PR opens")).toBeNull();
 	});
 
 	it("reviewer pips reflect each round verdict", () => {
@@ -113,6 +212,26 @@ describe("worker and reviewer cards", () => {
 		expect(pips.map((p) => p.getAttribute("data-workflow-pip"))).toEqual(["changes_requested", "approved"]);
 		expect(pips[0]).toHaveAttribute("title", "Round 1: asked for changes");
 		expect(pips[1]).toHaveAttribute("title", "Round 2: approved");
+		expect(pips[1]).toHaveAttribute("aria-label", "Round 2: approved");
+	});
+
+	it("a reviewer with 9 rounds stays one line: 3 chips and a +6 summary", () => {
+		const plan = mid();
+		const rounds = Array.from({ length: 9 }, (_, i) => ({ round: i + 1, commit: `c${i}`, verdict: i % 2 ? "approved" : "changes_requested" }));
+		const nodes = plan.nodes.map((n) => (n.subIssue.number === 41 && n.reviewer ? { ...n, reviewer: { ...n.reviewer, rounds } } : n));
+		renderNode(ReviewerNode, { ...plan, nodes } as never, mapId.reviewer("node-41"));
+		const chips = [...document.querySelectorAll("[data-workflow-pip]")];
+		expect(chips).toHaveLength(3);
+		expect(chips.map((c) => c.textContent)).toEqual(["7", "8", "9"]);
+		expect(chips[2]).toHaveAttribute("aria-label", "Round 9: asked for changes");
+		expect(screen.getByText("+6")).toBeInTheDocument();
+	});
+
+	it("a pending round reads as a muted chip", () => {
+		const plan = mid();
+		const nodes = plan.nodes.map((n) => (n.subIssue.number === 41 && n.reviewer ? { ...n, reviewer: { ...n.reviewer, rounds: [{ round: 1, commit: "abc", verdict: "" }] } } : n));
+		renderNode(ReviewerNode, { ...plan, nodes } as never, mapId.reviewer("node-41"));
+		expect(document.querySelector("[data-workflow-pip='pending']")).toHaveAttribute("aria-label", "Round 1: pending");
 	});
 
 	it("empty agent falls back to the bare role", () => {
@@ -275,6 +394,13 @@ describe("issue, final PR, sync and end nodes", () => {
 		expect(screen.getByText("Working")).toBeInTheDocument();
 	});
 
+	it("a real sync node waiting on the person carries the needs-you mark", () => {
+		const plan = mid();
+		const sync = { ...plan.nodes[0], id: "node-sync", kind: "sync" as const, position: 99, state: "waiting_human" as const, displayStatus: "Needs input", reviewer: null, dependsOn: [], dependencies: [] };
+		renderNode(SyncNode, { ...plan, nodes: [...plan.nodes, sync] }, "sync");
+		expect(document.querySelector('[data-workflow-node="sync"]')).toHaveAttribute("data-needs-you", "true");
+	});
+
 	it("end node is a circle labelled main with an accessible name", () => {
 		renderNode(EndNode, mid(), "end");
 		expect(screen.getByText("main")).toBeInTheDocument();
@@ -294,5 +420,44 @@ describe("issue, final PR, sync and end nodes", () => {
 	it("says nothing about the queue for a worker that is not in it", () => {
 		renderNode(WorkerNode, workflowDemoPlan("created", "s1"), mapId.worker("node-41"), { queue: [] });
 		expect(screen.queryByText(/No free place/)).not.toBeInTheDocument();
+	});
+});
+
+describe("status pills stay inside their card", () => {
+	const pill = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-workflow-status]")!;
+	const label = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-workflow-status-label]")!;
+
+	it.each([
+		["worker", WorkerNode, mapId.worker("node-42")],
+		["reviewer", ReviewerNode, mapId.reviewer("node-42")],
+	] as const)("the %s card's pill can shrink and ellipsizes its label", (_kind, Component, id) => {
+		const { container } = renderNode(Component, mid(), id);
+		expect(pill(container)).toHaveClass("min-w-0", "max-w-full");
+		expect(label(container)).toHaveClass("min-w-0", "truncate");
+		expect(pill(container).parentElement).toHaveClass("min-w-0", "flex-1");
+	});
+
+	it("the time next to the pill never shrinks under it", () => {
+		const { container } = renderNode(WorkerNode, mid(), mapId.worker("node-42"));
+		expect(pill(container).nextElementSibling).toHaveClass("shrink-0", "whitespace-nowrap");
+	});
+
+	it("a cut label shows in full in a tooltip, and a click on it still opens the card", async () => {
+		const scroll = vi.spyOn(HTMLElement.prototype, "scrollWidth", "get").mockReturnValue(300);
+		const select = vi.fn();
+		const { container } = renderNode(WorkerNode, mid(), mapId.worker("node-43"), { select });
+		fireEvent.focus(pill(container));
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Addressing comments");
+		expect(pill(container)).toHaveClass("pointer-events-auto");
+		fireEvent.click(pill(container));
+		expect(select).toHaveBeenCalledWith({ nodeId: mapId.worker("node-43") });
+		scroll.mockRestore();
+	});
+
+	it("a label that fits gets no tooltip", () => {
+		const { container } = renderNode(WorkerNode, mid(), mapId.worker("node-43"));
+		fireEvent.focus(pill(container));
+		expect(screen.queryByRole("tooltip")).toBeNull();
+		expect(pill(container)).not.toHaveClass("pointer-events-auto");
 	});
 });

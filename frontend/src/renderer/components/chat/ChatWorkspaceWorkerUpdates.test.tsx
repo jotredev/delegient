@@ -413,11 +413,11 @@ describe("orchestrator worker updates", () => {
 			kind: "message", id: "t1-human", turnId: "t1", sequence: 10, revision: 0, role: "user", origin: "human",
 			streaming: false, createdAt: at(1), text: `How is it going?\n\n<ao-worker-reports>\n${envelope}\n</ao-worker-reports>`,
 		};
-		renderOrchestrator([human, reply("t1", 2, "Both moved.")]);
+		renderOrchestrator([human, reply("t1", 2, "Both moved.")], vi.fn(), pendingWorkers("proj-286"));
 
 		expect(screen.getByText("How is it going?")).toBeInTheDocument();
 		const line = screen.getByTestId("worker-reports");
-		expect(line).toHaveTextContent("1 needs you");
+		expect(line).toHaveTextContent("1 pending");
 		await userEvent.click(within(line).getByRole("button"));
 		expect(screen.getAllByTestId("worker-update")).toHaveLength(1);
 		expect(screen.getByText("iOS pages")).toBeInTheDocument();
@@ -473,9 +473,9 @@ describe("orchestrator worker updates", () => {
 			...chatFixtureEmpty, latestSequence: 22, items,
 			turns: [{ id: "run", state: "completed", providerTurnId: "provider-run", requestedAt: at(1), completedAt: at(2) }],
 			batchedDeliveries: [{ turnId: "t-report", deliveredWithTurnId: "run", steerActivityId: "steer-1" }],
-		});
+		}, pendingWorkers("proj-286"));
 
-		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 needs you");
+		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 pending");
 	});
 
 	it("draws one logo per sender on the reports line", () => {
@@ -519,9 +519,18 @@ function orchestratorView() {
 	);
 }
 
-function renderSnapshot(value: ConversationSnapshot) {
+/** Workers whose latest report is still unanswered, as the daemon marks their sessions. */
+const pendingWorkers = (...ids: string[]) => [{
+	id: "proj", name: "proj", path: "/tmp/proj",
+	sessions: ids.map((id) => ({
+		id, workspaceId: "proj", title: id, provider: "codex", kind: "worker", status: "idle", prs: [],
+		pendingReport: { state: "needs_input", note: "Tunnel or loopback?", createdAt: new Date(0).toISOString() },
+	})),
+}] as unknown as WorkspaceSummary[];
+
+function renderSnapshot(value: ConversationSnapshot, workspaces: WorkspaceSummary[] = []) {
 	const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-	queryClient.setQueryData(workspaceQueryKey, []);
+	queryClient.setQueryData(workspaceQueryKey, workspaces);
 	render(
 		<QueryClientProvider client={queryClient}>
 			<TooltipProvider>
@@ -565,12 +574,38 @@ describe("background turns in the orchestrator chat", () => {
 		expect(within(rows[0]!).getByText("Noted.")).toBeInTheDocument();
 	});
 
+	it("folds a needs-input report the orchestrator already answered, with no pending count or attention style", async () => {
+		const answered = pendingWorkers("proj-286");
+		delete (answered[0]!.sessions[0] as { pendingReport?: unknown }).pendingReport;
+		renderOrchestrator([
+			report("t1", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
+			reply("t1", 2, "Noted."),
+		], vi.fn(), answered);
+		expect(screen.queryByTestId("worker-reports")).not.toBeInTheDocument();
+		expect(screen.queryByText(/pending/)).not.toBeInTheDocument();
+		const line = screen.getByTestId("background-updates");
+		await userEvent.click(within(line).getByRole("button", { name: /^1 background update/ }));
+		const row = within(line).getByTestId("background-turn");
+		expect(row).toHaveTextContent("asked for help");
+	});
+
+	it("labels a pending report from the catalog and styles it as attention", async () => {
+		renderOrchestrator([
+			report("t1", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
+			reply("t1", 2, "Noted."),
+		], vi.fn(), pendingWorkers("proj-286"));
+		const line = screen.getByTestId("worker-reports");
+		await userEvent.click(within(line).getByRole("button"));
+		const label = within(screen.getByTestId("worker-update")).getByText("needs the orchestrator");
+		expect(label).toHaveClass("text-status-needs-you");
+	});
+
 	it("keeps a report that still needs the user in view, and folds it once that worker moves on", () => {
 		renderOrchestrator([
 			report("t1", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
 			reply("t1", 2, "Noted."),
-		]);
-		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 needs you");
+		], vi.fn(), pendingWorkers("proj-286"));
+		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 pending");
 		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
 	});
 
@@ -904,9 +939,9 @@ describe("background turns in the orchestrator chat", () => {
 			report("t1", 1, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
 			report("t3", 3, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
 		]);
-		renderSnapshot({ ...base, turns: base.turns.map((turn) => ({ ...turn, state: "failed", errorMessage: "You've hit your usage limit." })) });
+		renderSnapshot({ ...base, turns: base.turns.map((turn) => ({ ...turn, state: "failed", errorMessage: "You've hit your usage limit." })) }, pendingWorkers("proj-286"));
 		expect(screen.queryByRole("button", { name: /failed the same way/ })).not.toBeInTheDocument();
-		expect(screen.getByText(/1 needs you/)).toBeInTheDocument();
+		expect(screen.getByText(/1 pending/)).toBeInTheDocument();
 	});
 
 	it("keeps a failed turn whose reply asks the user out of the merged failures", () => {
@@ -1003,7 +1038,7 @@ describe("background turns in the orchestrator chat", () => {
 			...chatFixtureEmpty, latestSequence: 22, items,
 			turns: [{ id: "run", state: "completed", providerTurnId: "provider-run", requestedAt: at(1), completedAt: at(2) }],
 			batchedDeliveries: [{ turnId: "t-report", deliveredWithTurnId: "run", steerActivityId: "steer-1" }],
-		});
+		}, pendingWorkers("proj-286"));
 		expect(screen.queryByTestId("background-updates")).not.toBeInTheDocument();
 	});
 
@@ -1243,9 +1278,9 @@ describe("agent messages around the user's turns", () => {
 			human("h", 1, "Ship the shop changes."),
 			report("a1", 2, "[done] [Menus](ao://sessions/proj/proj-285)\nMenus render."),
 			report("a2", 3, "[needs_input] [iOS pages](ao://sessions/proj/proj-286)\nTunnel or loopback?"),
-		], { h: "running", a1: "queued", a2: "queued" }));
+		], { h: "running", a1: "queued", a2: "queued" }), pendingWorkers("proj-286"));
 		expect(lines()).toEqual(["1 update waiting · 1 done"]);
-		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 needs you");
+		expect(screen.getByTestId("worker-reports")).toHaveTextContent("1 pending");
 	});
 
 	it("keeps a worker turn that carried a review result in view", () => {

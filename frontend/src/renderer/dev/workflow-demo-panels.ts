@@ -270,13 +270,6 @@ export function demoPrFiles(scenario: WorkflowDemoScenario, sessionId: string): 
 	return { files, truncated: false };
 }
 
-/** The patch of one file, as the diffs route answers for exactly one requested path. */
-export function demoFileDiff(scenario: WorkflowDemoScenario, sessionId: string, path: string): { patch: string; deferred: string | null } {
-	const { commits, uncommitted } = workOf(scenario, sessionId);
-	const file = [...commits.flatMap((commit) => commit.files), ...uncommitted].find((candidate) => candidate.path === path);
-	return { patch: file?.patch ?? "", deferred: null };
-}
-
 // ---------------------------------------------------------------------------------------------
 // Instrucciones, Actividad and Historial: what each demo worker was told and did, as the daemon's
 // delivered-prompts, tool-calls, servers and events routes would answer, plus the time segments.

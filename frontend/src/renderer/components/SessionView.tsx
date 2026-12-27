@@ -79,6 +79,7 @@ import { SessionChatSurface } from "./chat/SessionChatSurface";
 import { CHAT_EVENTS_SAFETY_POLL_MS, CloudSessionChatSurface } from "./chat/CloudSessionChatSurface";
 import { useCloudOpening } from "../lib/cloud-opening";
 import { ReviewerChatSurface } from "./chat/ReviewerChatSurface";
+import { takeReviewerTabRequest, useReviewerTabRequestStore } from "../stores/reviewer-tab-request";
 import { CloudReviewerChatSurface } from "./chat/CloudReviewerChatSurface";
 import { SessionInspectorRail, initialInspectorSize, inspectorSizing, sizingGeometryEqual, INSPECTOR_SPRING_MS, INSPECTOR_SPRING_EASING, type InspectorSizing } from "./SessionInspectorRail";
 import { SessionFileExplorer } from "./SessionFileExplorer";
@@ -193,7 +194,7 @@ import {
 	inspectorMaxWidthCss,
 } from "../lib/inspector-width";
 
-type CenterFileOpenRequest = { path?: string; source?: FileOpenOptions["source"]; annotationRange?: FileOpenOptions["annotationRange"]; previousPath?: string; commitSha?: string; editing: boolean; key: number; line?: number; mode: FileViewMode; scope?: FileOpenOptions["scope"] };
+type CenterFileOpenRequest = { path?: string; source?: FileOpenOptions["source"]; annotationRange?: FileOpenOptions["annotationRange"]; previousPath?: string; commitSha?: string; editing: boolean; key: number; line?: number; mode: FileViewMode; scope?: FileOpenOptions["scope"]; sessionId?: string };
 const EMPTY_AUXILIARY_TAB_ORDER: string[] = [];
 // Centre-file open requests take keys from this process-wide counter, not a
 // per-mount one: the display mode remembered for a request (ui-store) outlives a
@@ -1451,6 +1452,17 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 			[uiSessionId]: activateSessionFile(current[uiSessionId] ?? EMPTY_SESSION_FILE_TABS, null),
 		}));
 	}, [setActiveShellTerminal, uiSessionId]);
+	// «Open conversation» elsewhere (the workflow map) asks for the reviewer tab.
+	// Wait for the reviews read to settle; a session with no reviewer tab drops the ask.
+	const reviewerTabRequested = useReviewerTabRequestStore((state) => state.sessionId === sessionId);
+	const reviewsSettling = session?.cloud ? cloudReviewerQuery.isFetching : reviewerQuery.isFetching;
+	useEffect(() => {
+		if (!reviewerTabRequested || !session) return;
+		if (!reviewerChat && !reviewerTerminal && reviewsSettling) return;
+		if (!takeReviewerTabRequest(sessionId)) return;
+		if (reviewerChat) selectReviewerChat(reviewerChat.reviewId);
+		else if (reviewerTerminal) selectReviewerTerminal(reviewerTerminal);
+	}, [reviewerChat, reviewerTabRequested, reviewerTerminal, reviewsSettling, selectReviewerChat, selectReviewerTerminal, session, sessionId]);
 	// Reveal the requested transcript before it scrolls to the palette hit.
 	const chatFocusRequest = useUiStore((state) => {
 		const request = state.chatMessageFocusRequest;
@@ -1464,7 +1476,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 		(path: string, options?: FileOpenOptions) => {
 			const filePath = path;
 			// Live paths retain their existing identities; snapshots coexist with them.
-			path = sessionFileTabKey(path, options?.source);
+			const foreignSessionId = options?.sessionId && options.sessionId !== sessionId ? options.sessionId : undefined;
+			path = sessionFileTabKey(path, options?.source, foreignSessionId);
 			deactivatePRTab(uiSessionId);
 			setReviewerChatId(null);
 			setActiveShellTerminal(null);
@@ -1479,6 +1492,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 						...sessionRequests,
 						[path]: {
 							path: filePath,
+							sessionId: foreignSessionId,
 							source: options?.source,
  annotationRange: options?.annotationRange ? {...options.annotationRange,requestKey:key}:undefined,
 							previousPath: options?.previousPath,
@@ -1497,7 +1511,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				[uiSessionId]: openSessionFile(current[uiSessionId] ?? EMPTY_SESSION_FILE_TABS, path),
 			}));
 		},
-		[setActiveShellTerminal, uiSessionId, dirtyFiles],
+		[setActiveShellTerminal, sessionId, uiSessionId, dirtyFiles],
 	);
 
 	const markCenterFileEditingConsumed = useCallback((path: string, requestKey: number) => {
@@ -1771,7 +1785,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 					file: {
 						path: centerFileRequestsBySession[uiSessionId]?.[path]?.path ?? path,
 						remote: Boolean(hostId || session?.cloud),
-						sessionId,
+						sessionId: centerFileRequestsBySession[uiSessionId]?.[path]?.sessionId ?? sessionId,
 						source: centerFileRequestsBySession[uiSessionId]?.[path]?.source,
 					},
 				} satisfies TabMenuSpec,
@@ -2206,7 +2220,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				return { ...base, kind: "session", session, canArchive };
 			}
 			if (filePath) {
-				return { ...base, kind: "file", file: { path: request?.path ?? filePath, remote: Boolean(hostId || session?.cloud), sessionId, source: request?.source } };
+				return { ...base, kind: "file", file: { path: request?.path ?? filePath, remote: Boolean(hostId || session?.cloud), sessionId: request?.sessionId ?? sessionId, source: request?.source } };
 			}
 			return { ...base, kind: "plain" };
 		};
@@ -2353,7 +2367,8 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 				// Selection can still name the placeholder; the agent types into the
 				// selected terminal, so point it at the real one.
 				selectTabRef.current(confirmed);
-			} else if (tab.startsWith("file:")) {
+			} else if (tab.startsWith("file:") && !splittableKeys.has(tab)) {
+				// An open tab is split as it is: its key may not be a path (another session's file).
 				const registration = paneRegistrationRef.current;
 				const path = await resolvePaneFile(tab.slice("file:".length));
 				if (anchor === `file:${path}`) throw new PaneCommandError("INVALID_PANE_COMMAND", "A tab cannot be split beside itself.");
@@ -3379,7 +3394,9 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 														hostId={hostId}
 														source={request?.source} annotationRange={request?.annotationRange}
 														previousPath={request?.previousPath}
-														annotation={fileAnnotation}
+														// The view's comments go to its own session; another
+														// session's file sends them there.
+														annotation={request?.sessionId ? undefined : fileAnnotation}
 														commitSha={request?.commitSha}
 														initialEditing={Boolean(request?.editing && !consumedCenterEditingRequestsRef.current.has(token))}
 														initialLine={request?.line != null && !consumedCenterLineRequestsRef.current.has(token) ? request.line : undefined}
@@ -3389,7 +3406,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 														onInitialEditingConsumed={markCenterFileEditingConsumed}
 														onInitialLineConsumed={markCenterFileLineConsumed}
 														path={request?.path ?? fileKey}
-														sessionId={sessionId}
+														sessionId={request?.sessionId ?? sessionId}
 														split={filesSplit}
 														scope={request?.scope}
 													/>
@@ -3455,7 +3472,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 									className={cn("absolute inset-0 z-10", !workflowActive && "invisible pointer-events-none [content-visibility:hidden]")}
 									inert={!workflowActive ? true : undefined}
 								>
-									<WorkflowTab active={workflowActive} onGoToChat={selectSessionTerminal} session={session} />
+									<WorkflowTab active={workflowActive} onGoToChat={selectSessionTerminal} onOpenFile={openCenterFile} session={session} />
 								</div>
 							) : null}
 							{shownGroup && shownLayout

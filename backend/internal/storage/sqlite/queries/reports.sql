@@ -19,6 +19,23 @@ SELECT * FROM report_outputs WHERE report_id = ? ORDER BY position;
 -- name: ListReportsBySession :many
 SELECT * FROM reports WHERE session_id = ? ORDER BY created_at, id;
 
+-- Newest report of each session in the batch (JSON array of session ids), the
+-- one that decides whether a worker's report still waits on an answer.
+-- name: LatestReportsBySessions :many
+WITH wanted_session AS (
+    SELECT CAST(j.value AS TEXT) AS session_id
+    FROM json_each(?) AS j
+)
+SELECT reports.* FROM reports
+WHERE reports.id IN (
+    SELECT (
+        SELECT r.id FROM reports AS r
+        WHERE r.session_id = wanted_session.session_id
+        ORDER BY r.created_at DESC, r.id DESC
+        LIMIT 1
+    ) FROM wanted_session
+);
+
 -- name: ListReportedPRURLs :many
 SELECT o.reference FROM report_outputs o
 JOIN reports r ON r.id = o.report_id

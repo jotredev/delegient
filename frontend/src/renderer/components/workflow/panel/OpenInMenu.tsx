@@ -10,11 +10,12 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../../ui/tooltip";
 
 /**
  * «Abrir en»: the topbar's editor button (main button with the preferred editor's real app icon,
- * chevron with Finder, Terminal and every installed editor) but for ONE file at a line. A deleted
+ * chevron with Finder, Terminal and every installed editor) but for a session's worktree, or for ONE
+ * file of it at a line. A deleted
  * file has nothing to open, so both buttons are disabled with the reason as their tooltip.
  * ⌘O stays with the topbar.
  */
-export function OpenInMenu({ sessionId, projectId, path, line, deleted }: { sessionId: string; projectId: string; path: string; line: number | null; deleted: boolean }) {
+export function OpenInMenu({ sessionId, projectId, path, line = null, deleted = false }: { sessionId: string; projectId: string; path?: string; line?: number | null; deleted?: boolean }) {
 	const { t } = useTranslation();
 	const stateQuery = useEditorHandoffState(sessionId);
 	const open = useOpenSessionTarget();
@@ -34,12 +35,13 @@ export function OpenInMenu({ sessionId, projectId, path, line, deleted }: { sess
 	const launch = (targetId?: OpenTargetId) => {
 		const target = targetId ? targets.find((entry) => entry.id === targetId) : preferred;
 		open
-			.mutateAsync({ sessionId, projectId, ...(targetId ? { targetId } : {}), path, ...(line !== null ? { line } : {}) })
+			.mutateAsync({ sessionId, projectId, ...(targetId ? { targetId } : {}), ...(path ? { path } : {}), ...(line !== null ? { line } : {}) })
 			.catch((error: unknown) => {
 				showGlobalToast(t("workflow.open.failed"), `${target?.name ?? ""} ${error instanceof Error ? error.message : ""}`.trim(), "error");
 			});
 	};
 	const copyPath = async () => {
+		if (!path) return;
 		try {
 			await navigator.clipboard.writeText(path);
 			showGlobalToast(t("terminal.copiedToClipboard"), undefined, { tone: "success", placement: "bottom-center", dedupeKey: "path-copied" });
@@ -89,10 +91,12 @@ export function OpenInMenu({ sessionId, projectId, path, line, deleted }: { sess
 							{target.name}
 						</DropdownMenuItem>
 					))}
-					<DropdownMenuItem onSelect={() => void copyPath()}>
-						<Copy aria-hidden="true" className="size-icon-sm" />
-						{t("editor.copyPath")}
-					</DropdownMenuItem>
+					{path ? (
+						<DropdownMenuItem onSelect={() => void copyPath()}>
+							<Copy aria-hidden="true" className="size-icon-sm" />
+							{t("editor.copyPath")}
+						</DropdownMenuItem>
+					) : null}
 				</DropdownMenuContent>
 			</DropdownMenu>
 		</div>

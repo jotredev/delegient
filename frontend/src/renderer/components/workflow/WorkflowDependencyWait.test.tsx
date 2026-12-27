@@ -4,11 +4,12 @@ import type { WaitingChip } from "../../lib/workflow-graph";
 import { TooltipProvider } from "../ui/tooltip";
 import { WorkflowDependencyWait } from "./WorkflowDependencyWait";
 
-const chip = (number: number, state: WaitingChip["state"], integrated = false): WaitingChip => ({
+const chip = (number: number, state: WaitingChip["state"], integrated = false, displayStatus = ""): WaitingChip => ({
 	nodeId: `node-${number}`,
 	mapId: `worker:node-${number}`,
 	number,
 	state,
+	displayStatus,
 	integrated,
 });
 
@@ -35,6 +36,11 @@ describe("WorkflowDependencyWait", () => {
 		expect(screen.getByRole("button", { name: /Open #41/ })).toHaveTextContent("#41 integrated");
 		expect(screen.getByRole("button", { name: /Open #42/ })).toHaveTextContent("#42 working");
 		expect(screen.getByRole("button", { name: /Open #43/ })).toHaveTextContent("#43 fixing");
+	});
+
+	it("a chip prints the derived status its worker card prints, not the timing state", () => {
+		render(ui([chip(44, "in_review", false, "Awaiting review")]));
+		expect(screen.getByRole("button", { name: /Open #44/ })).toHaveTextContent("#44 awaiting review");
 	});
 
 	it("all integrated renders the started-after line", () => {

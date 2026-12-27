@@ -71,6 +71,9 @@ for (const mode of ["light", "dark"]) {
 		await expect(disabled).toHaveCSS("pointer-events", "auto");
 		await expect(disabled).toHaveCSS("opacity", "0.35");
 		await disabled.hover();
+		// Check after the 120 ms background transition: read at its start, the fill is still
+		// clear even when the hover would paint it.
+		await page.waitForTimeout(300);
 		await expect.poll(() => isClear(disabled)).toBe(true);
 	});
 }

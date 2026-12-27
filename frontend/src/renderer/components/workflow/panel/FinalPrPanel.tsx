@@ -4,7 +4,7 @@ import type { MessageKey } from "../../../i18n/messages";
 import { formatClockTime } from "../../../lib/format-clock";
 import { mapId } from "../../../lib/workflow-graph";
 import { finalPrChecklist, subIssueNodes, summarizeChecks } from "../../../lib/workflow-panel-model";
-import { workerStateView, type StateView } from "../../../lib/workflow-presentation";
+import { type StateView, workerPillView } from "../../../lib/workflow-presentation";
 import { cn } from "../../../lib/utils";
 import { Pressable } from "../../ui/pressable";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
@@ -42,7 +42,7 @@ function Stat({ value, label, className }: { value: string; label: string; class
 function SubIssueRow({ node, onOpen }: { node: WorkflowPlan["nodes"][number]; onOpen: () => void }) {
 	const { t } = useTranslation();
 	const done = node.state === "integrated";
-	const view = workerStateView(node.state);
+	const view = workerPillView(node);
 	return (
 		<Pressable
 			aria-label={`${t("workflow.summary.openWorker", { number: node.subIssue.number })}, ${node.subIssue.title}`}

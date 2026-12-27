@@ -4,7 +4,7 @@ import type { MessageKey } from "../../../i18n/messages";
 import { formatDurationSeconds } from "../../../lib/format-clock";
 import { mapId } from "../../../lib/workflow-graph";
 import { estimateTotal, issueTally, subIssueNodes } from "../../../lib/workflow-panel-model";
-import { workerStateView } from "../../../lib/workflow-presentation";
+import { workerPillView } from "../../../lib/workflow-presentation";
 import { cn } from "../../../lib/utils";
 import { Pressable } from "../../ui/pressable";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
@@ -24,7 +24,7 @@ const statusSentence: Record<WorkflowPlan["status"], MessageKey> = {
 
 function SubIssueRow({ node, onOpen }: { node: PlanNode; onOpen: () => void }) {
 	const { t } = useTranslation();
-	const view = workerStateView(node.state);
+	const view = workerPillView(node);
 	return (
 		<li className="border-t border-(--sb-chip) first:border-t-0">
 			<Pressable

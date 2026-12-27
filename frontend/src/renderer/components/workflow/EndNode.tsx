@@ -16,7 +16,7 @@ export function EndNode({ id, data }: NodeProps<FlowNode>) {
 	return (
 		<div
 			className={cn("wf-dim pointer-events-auto relative grid size-[52px] place-items-center rounded-full", done ? "text-(--sb-purple)" : "text-muted-foreground")}
-			data-dimmed={dimmed ? "true" : undefined}
+			data-dimmed={dimmed}
 			data-selected={selected ? "true" : undefined}
 			data-workflow-node={id}
 			style={{ boxShadow: `inset 0 0 0 2px ${selected ? "var(--color-foreground)" : done ? "var(--sb-purple)" : "var(--wf-strong)"}` }}

@@ -2,7 +2,6 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useMemo } from "react";
 import { agentLabel } from "@aoagents/product-ui";
 import { AGENT_TOOL_CAPABILITIES_KEY, sessionModeKey, toolSupportFor, UNKNOWN_TOOL_SUPPORT, type AgentToolSupport } from "../lib/agent-tool-support";
-import type { ChangesSelection } from "../lib/workflow-panel-model";
 import {
 	TOOL_CALLS_PAGE,
 	fetchAgentToolCapabilities,
@@ -14,7 +13,6 @@ import {
 	fetchSessionServers,
 	fetchToolCalls,
 	fetchWorkerChanges,
-	fetchWorkerFileDiff,
 	fetchWorkerPrFiles,
 	fetchWorkerPrs,
 	fetchSessionView,
@@ -69,18 +67,6 @@ export function useWorkerPrFiles(sessionId: string | null, pr: { number: number;
 		retry: false,
 		refetchOnWindowFocus: false,
 		staleTime: 60_000,
-	});
-}
-
-/** The patch of the one file being looked at; it refetches only when the file or the selection changes. */
-export function useWorkerFileDiff({ sessionId, selection, path, enabled }: { sessionId: string | null; selection: ChangesSelection; path: string | null; enabled: boolean }) {
-	return useQuery({
-		queryKey: workflowPanelKeys.fileDiff(sessionId ?? "", selection, path ?? ""),
-		queryFn: () => fetchWorkerFileDiff(sessionId as string, selection, path as string),
-		enabled: enabled && !!sessionId && !!path,
-		retry: false,
-		refetchOnWindowFocus: false,
-		staleTime: 30_000,
 	});
 }
 

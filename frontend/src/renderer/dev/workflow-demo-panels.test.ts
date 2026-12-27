@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { demoNodeMetrics, demoOrchestratorPrompts, demoPlanTime, demoPlanTotals, demoSessionView, demoNodeTime, demoChanges, demoDeliveredPrompts, demoEvents, demoFileDiff, demoFirstRequest, demoPrFiles, demoSegments, demoServers, demoToolCalls, demoWorkerPrs, demoWorkspaceGone } from "./workflow-demo-panels";
+import { demoNodeMetrics, demoOrchestratorPrompts, demoPlanTime, demoPlanTotals, demoSessionView, demoNodeTime, demoChanges, demoDeliveredPrompts, demoEvents, demoFirstRequest, demoPrFiles, demoSegments, demoServers, demoToolCalls, demoWorkerPrs, demoWorkspaceGone } from "./workflow-demo-panels";
 import { workflowDemoPlan } from "./workflow-demo-fixture";
 
 describe("workflow demo panels fixture", () => {
@@ -30,9 +30,7 @@ describe("workflow demo panels fixture", () => {
 		expect(threads.map((thread) => [thread.line, thread.resolved])).toEqual([[25, false], [90, true]]);
 	});
 
-	it("has a patch for every listed file, and none for a worker that never started", () => {
-		const { manifest } = demoChanges("midflight", "worker-43", Date.now());
-		for (const file of manifest.files) expect(demoFileDiff("midflight", "worker-43", file.path).patch).toContain(`+++ b/${file.path}`);
+	it("lists no file and no commit for a worker that never started", () => {
 		expect(demoChanges("created", "worker-44", Date.now()).manifest.files).toEqual([]);
 		expect(demoChanges("midflight", "worker-44", Date.now()).history.commits).toEqual([]);
 	});

@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { GitBranch } from "@/components/app-icons";
 import { formatTimeCompact } from "../../lib/format-time";
 import { queuedEntryFor } from "../../lib/workflow-panel-model";
-import { workerStateView } from "../../lib/workflow-presentation";
+import { workerPillView } from "../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../lib/workflow-agent";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { WorkflowDependencyWait } from "./WorkflowDependencyWait";
@@ -16,10 +16,10 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 	const { orientation, now, select, agentDefaults, tabStopId, queue } = useWorkflowMap();
 	if (data.kind !== "worker") return null;
 	const { node, waitingOn, returned } = data;
-	const view = workerStateView(node.state);
+	const view = workerPillView(node);
 	const started = node.state !== "waiting_deps" && node.state !== "queued";
 	const isE2E = node.kind === "e2e";
-	const live = node.state === "working" || node.state === "fixing";
+	const live = view.tone === "working";
 	// A dependency wait already shows in its chips; only a missing place is said here.
 	const queued = queuedEntryFor(node, queue);
 	const noPlace = queued?.reason === "capacity" && queued.limit !== null ? queued : null;
@@ -43,6 +43,16 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 					{noPlace ? <div className="text-xs text-muted-foreground">{t("workflow.queue.capacity", { active: noPlace.active, limit: noPlace.limit })}</div> : null}
 					<WorkflowDependencyWait chips={waitingOn} onOpen={(mapId) => select({ nodeId: mapId })} tabbable={tabStopId === id} />
 					{returned ? <div className="text-xs text-(--sb-coral)">{t("workflow.worker.changesRequested")}</div> : null}
+					{/* Only while the worker waits on the orchestrator: an active worker already moved on. */}
+					{node.pendingReport && node.displayStatus === "Needs orchestrator" ? (
+						<div
+							className="truncate text-xs text-muted-foreground"
+							data-workflow-pending-report=""
+							title={t("workflow.worker.pendingReport", { note: node.pendingReport.note })}
+						>
+							{t("workflow.worker.pendingReport", { note: node.pendingReport.note })}
+						</div>
+					) : null}
 					{live ? (
 						<div aria-hidden="true" className="wf-progress relative mt-1 h-[3px] overflow-hidden rounded-full bg-(--sb-chip)">
 							<i className="absolute inset-y-0 left-0 w-[42%] rounded-full bg-(--sb-blue)" />
@@ -61,12 +71,13 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 			handles={handlesFor("worker", orientation, { returnHandle: returned ? "in" : undefined })}
 			id={id}
 			kind="worker"
+			needsYou={view.needsYou}
 			label={`#${node.subIssue.number} ${node.subIssue.title}, ${t(view.labelKey)}`}
 			top={
 				<>
 					<WorkflowStatusPill label={t(view.labelKey)} view={view} />
 					{started ? (
-						<span className="ml-auto whitespace-nowrap text-xs tabular-nums text-muted-foreground">{formatTimeCompact(node.stateSince, { now })}</span>
+						<span className="ml-auto shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{formatTimeCompact(node.stateSince, { now })}</span>
 					) : null}
 				</>
 			}

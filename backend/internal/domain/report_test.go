@@ -88,3 +88,45 @@ func TestIsCoordinationMessage(t *testing.T) {
 		}
 	}
 }
+
+func TestIsReportPending(t *testing.T) {
+	base := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	at := func(d time.Duration) *time.Time { v := base.Add(d); return &v }
+	tests := []struct {
+		name        string
+		state       ReportState
+		interaction *time.Time
+		terminated  bool
+		want        bool
+	}{
+		{"needs_input with no interaction", ReportNeedsInput, nil, false, true},
+		{"stuck with no interaction", ReportStuck, nil, false, true},
+		{"done is never pending", ReportDone, nil, false, false},
+		{"checkpoint is never pending", ReportCheckpoint, nil, false, false},
+		{"interaction after the report answers it", ReportNeedsInput, at(time.Minute), false, false},
+		{"interaction before the report leaves it pending", ReportNeedsInput, at(-time.Minute), false, true},
+		{"interaction at the same instant does not answer it", ReportStuck, at(0), false, true},
+		{"zero interaction time is no interaction", ReportNeedsInput, &time.Time{}, false, true},
+		{"terminated session has nothing pending", ReportNeedsInput, nil, true, false},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := ReportRecord{State: tc.state, CreatedAt: base}
+			if got := IsReportPending(rec, tc.interaction, tc.terminated); got != tc.want {
+				t.Fatalf("IsReportPending = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
+func TestNewPendingReportKeepsFirstLineTrimmed(t *testing.T) {
+	created := time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	got := NewPendingReport(ReportRecord{State: ReportStuck, Note: "  which branch?  \nsecond line", CreatedAt: created})
+	if got.State != ReportStuck || got.Note != "which branch?" || !got.CreatedAt.Equal(created) {
+		t.Fatalf("pending = %+v", got)
+	}
+	long := NewPendingReport(ReportRecord{State: ReportNeedsInput, Note: strings.Repeat("é", 200)})
+	if n := len([]rune(long.Note)); n != 140 {
+		t.Fatalf("note runes = %d, want 140", n)
+	}
+}

@@ -33,7 +33,7 @@ async function loadPlan(sessionId: string): Promise<WorkflowPlan | null> {
 	if (import.meta.env.DEV && IS_DEV) {
 		const fixture = await import("../dev/workflow-demo-fixture");
 		const scenario = fixture.workflowDemoScenario();
-		if (scenario) return fixture.workflowDemoPlan(scenario, sessionId);
+		if (scenario) return fixture.workflowDemoPlan(scenario, sessionId, { failedReviewer: true });
 	}
 	return fetchSessionWorkflowPlan(sessionId);
 }

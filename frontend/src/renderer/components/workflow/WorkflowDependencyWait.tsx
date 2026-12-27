@@ -2,12 +2,12 @@ import { useTranslation } from "react-i18next";
 import { Check } from "@/components/app-icons";
 import { cn } from "../../lib/utils";
 import type { WaitingChip } from "../../lib/workflow-graph";
-import { toneClass, workerStateView } from "../../lib/workflow-presentation";
+import { toneClass, workerPillView } from "../../lib/workflow-presentation";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 function DependencyChip({ chip, onOpen, tabbable }: { chip: WaitingChip; onOpen: (mapId: string) => void; tabbable: boolean }) {
 	const { t } = useTranslation();
-	const view = workerStateView(chip.state);
+	const view = workerPillView({ state: chip.state, displayStatus: chip.displayStatus });
 	const tone = chip.integrated ? "merged" : view.tone;
 	const word = chip.integrated ? t("workflow.wait.chipIntegrated") : t(view.labelKey).toLowerCase();
 	const tip = t(chip.integrated ? "workflow.wait.chipTipDone" : "workflow.wait.chipTipPending", { number: chip.number });
