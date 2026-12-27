@@ -28,7 +28,7 @@ func TestCopyWorktreeIncludeRejectsEscapingDestination(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(workspace, "config")); err != nil {
 		t.Fatal(err)
 	}
-	if err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter); err == nil {
+	if _, err := copyWorktreeInclude(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, nil); err == nil {
 		t.Error("copy through an escaping directory symlink succeeded")
 	}
 	if _, err := os.Lstat(filepath.Join(outside, "secrets.json")); !os.IsNotExist(err) {

@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -25,19 +26,20 @@ import (
 // gitignored, so tracked files and ordinary untracked work are never
 // duplicated. Existing workspace files and anything but regular files are
 // left alone.
-func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, workspacePath string, workspace ports.Workspace) error {
+func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, workspacePath string, workspace ports.Workspace, logger *slog.Logger) ([]string, error) {
+	var blocked []string
 	projectPath := project.Path
 	includeFile := filepath.Join(projectPath, ".worktreeinclude")
 	if _, err := os.Lstat(includeFile); errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return blocked, nil
 	}
 	matched, err := worktreeIncludeGit(ctx, projectPath, nil, "ls-files", "-z", "--others", "--ignored", "--exclude-from="+includeFile)
 	if err != nil || len(matched) == 0 {
-		return err
+		return blocked, err
 	}
 	ignored, err := worktreeIncludeGit(ctx, projectPath, matched, "check-ignore", "-z", "--stdin")
 	if err != nil {
-		return err
+		return blocked, err
 	}
 	// Configured directory symlinks can point back into the project. Keep
 	// their existing files; only missing paths are checked and copied.
@@ -48,7 +50,13 @@ func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, work
 		}
 		clean, err := safeRelPath(rel)
 		if err != nil {
-			return fmt.Errorf(".worktreeinclude %q: %w", rel, err)
+			return blocked, fmt.Errorf(".worktreeinclude %q: %w", rel, err)
+		}
+		// .env* files are never copied; the worker gets only their names.
+		if isEnvFileName(filepath.Base(clean)) {
+			blocked = append(blocked, filepath.ToSlash(clean))
+			warnEnvBlocked(logger, ".worktreeinclude", filepath.ToSlash(clean))
+			continue
 		}
 		if _, err := os.Lstat(filepath.Join(workspacePath, clean)); err == nil {
 			continue
@@ -56,23 +64,23 @@ func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, work
 		missing = append(missing, rel)
 	}
 	if len(missing) == 0 {
-		return nil
+		return blocked, nil
 	}
 	// The workspace's revision can lack the source checkout's ignore rule (an
 	// uncommitted .gitignore edit, an older base), and a copy it does not
 	// ignore would be committed by the agent's next `git add -A`.
 	ignoredHere, err := worktreeIncludeGit(ctx, workspacePath, []byte(strings.Join(missing, "\x00")), "check-ignore", "-z", "--stdin")
 	if err != nil || len(ignoredHere) == 0 {
-		return err
+		return blocked, err
 	}
 	source, err := os.OpenRoot(projectPath)
 	if err != nil {
-		return err
+		return blocked, err
 	}
 	defer func() { _ = source.Close() }()
 	target, err := os.OpenRoot(workspacePath)
 	if err != nil {
-		return err
+		return blocked, err
 	}
 	defer func() { _ = target.Close() }()
 	type includedCopy struct{ rel, temporary string }
@@ -83,15 +91,15 @@ func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, work
 			continue
 		}
 		if err := ctx.Err(); err != nil {
-			return err
+			return blocked, err
 		}
 		clean, err := safeRelPath(rel)
 		if err != nil {
-			return fmt.Errorf(".worktreeinclude %q: %w", rel, err)
+			return blocked, fmt.Errorf(".worktreeinclude %q: %w", rel, err)
 		}
 		info, err := source.Lstat(clean)
 		if err != nil {
-			return fmt.Errorf(".worktreeinclude %q: %w", clean, err)
+			return blocked, fmt.Errorf(".worktreeinclude %q: %w", clean, err)
 		}
 		if !info.Mode().IsRegular() {
 			continue
@@ -101,19 +109,19 @@ func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, work
 		gitPaths = append(gitPaths, filepath.ToSlash(clean), filepath.ToSlash(filepath.Join(filepath.Dir(clean), tmp)))
 	}
 	if len(copies) == 0 {
-		return nil
+		return blocked, nil
 	}
 	if workspace == nil {
-		return errors.New(".worktreeinclude: workspace file protection is unavailable")
+		return blocked, errors.New(".worktreeinclude: workspace file protection is unavailable")
 	}
 	// A stopped daemon cannot remove its temporary copies. Keep them out of
 	// Git even when the worktree is resumed without provisioning again.
 	if err := workspace.AddExclude(ctx, ports.WorkspaceInfo{ProjectID: domain.ProjectID(project.ID), Path: workspacePath}, ".delegient-include-*"); err != nil {
-		return fmt.Errorf(".worktreeinclude: protect temporary copies: %w", err)
+		return blocked, fmt.Errorf(".worktreeinclude: protect temporary copies: %w", err)
 	}
 	protected, err := worktreeIncludeGit(ctx, workspacePath, []byte(strings.Join(gitPaths, "\x00")+"\x00"), "check-ignore", "-z", "--stdin")
 	if err != nil {
-		return err
+		return blocked, err
 	}
 	ignoredPaths := make(map[string]bool)
 	for _, path := range strings.Split(string(protected), "\x00") {
@@ -121,15 +129,15 @@ func copyWorktreeInclude(ctx context.Context, project domain.ProjectRecord, work
 	}
 	for _, path := range gitPaths {
 		if !ignoredPaths[path] {
-			return fmt.Errorf(".worktreeinclude %q: the session does not ignore this path; add it to the branch's .gitignore, then try again", path)
+			return blocked, fmt.Errorf(".worktreeinclude %q: the session does not ignore this path; add it to the branch's .gitignore, then try again", path)
 		}
 	}
 	for _, item := range copies {
 		if err := copyNewRegularFile(ctx, source, target, item.rel, item.temporary); err != nil {
-			return fmt.Errorf(".worktreeinclude %q: %w", item.rel, err)
+			return blocked, fmt.Errorf(".worktreeinclude %q: %w", item.rel, err)
 		}
 	}
-	return nil
+	return blocked, nil
 }
 
 func worktreeIncludeGit(ctx context.Context, projectPath string, stdin []byte, args ...string) ([]byte, error) {
