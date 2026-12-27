@@ -222,7 +222,7 @@ func physicalPath(ctx context.Context, p string, budget *int) (string, error) {
 // token) gives errUndelimitableValue and no names at all, so a value can never
 // be read as a name. Anything but a regular file is refused without being opened.
 func envVariableNames(ctx context.Context, projectPath, rel string) ([]string, error) {
-	f, err := openInProject(projectPath, rel)
+	f, err := openInProject(ctx, projectPath, rel)
 	if err != nil {
 		return nil, err
 	}
@@ -248,7 +248,10 @@ func envVariableNames(ctx context.Context, projectPath, rel string) ([]string, e
 			line = strings.TrimLeft(rest, " \t")
 		}
 		name, value, ok := strings.Cut(line, "=")
-		if !ok || !validEnvName(name) || !singleLineValue(value) || looksLikeBase64(name, value) {
+		// An empty assignment of a name with lower case may really be a bare
+		// base64 line ending in one "=", such as a 32-byte key.
+		emptyMixedCase := strings.TrimSpace(value) == "" && name != strings.ToUpper(name)
+		if !ok || !validEnvName(name) || !singleLineValue(value) || emptyMixedCase {
 			return nil, errUndelimitableValue
 		}
 		names = append(names, name)
@@ -263,7 +266,10 @@ func envVariableNames(ctx context.Context, projectPath, rel string) ([]string, e
 // resolved first, because os.Root refuses every absolute link, including one
 // that stays inside the project; the resolved path is then opened through the
 // root, so a file outside it cannot be reached even if a link changes meanwhile.
-func openInProject(projectPath, rel string) (*os.File, error) {
+func openInProject(ctx context.Context, projectPath, rel string) (*os.File, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	realProject, err := filepath.EvalSymlinks(projectPath)
 	if err != nil {
 		return nil, err
@@ -272,7 +278,7 @@ func openInProject(projectPath, rel string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	inside, err := pathInProject(realProject, resolved)
+	inside, err := pathInProject(ctx, realProject, resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -288,14 +294,10 @@ func openInProject(projectPath, rel string) (*os.File, error) {
 	if !info.Mode().IsRegular() {
 		return nil, errors.New("not a regular file")
 	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	return root.Open(inside)
-}
-
-// looksLikeBase64 reports whether an empty assignment may really be a bare
-// base64 line ending in one "=", such as a 32-byte key. Only a conventional
-// name (no lower case) is trusted with an empty, unquoted value.
-func looksLikeBase64(name, value string) bool {
-	return strings.TrimSpace(value) == "" && name != strings.ToUpper(name)
 }
 
 // pathInProject returns resolved relative to the project folder. EvalSymlinks
@@ -303,7 +305,7 @@ func looksLikeBase64(name, value string) bool {
 // inside the project can look outside it; the project folder is then searched
 // for among the target's ancestors by identity. A target that is really outside
 // keeps its ".." path, which os.Root refuses.
-func pathInProject(realProject, resolved string) (string, error) {
+func pathInProject(ctx context.Context, realProject, resolved string) (string, error) {
 	inside, err := filepath.Rel(realProject, resolved)
 	if err == nil && filepath.IsLocal(inside) {
 		return inside, nil
@@ -313,6 +315,9 @@ func pathInProject(realProject, resolved string) (string, error) {
 		return "", statErr
 	}
 	for dir := filepath.Dir(resolved); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		if err := ctx.Err(); err != nil {
+			return "", err
+		}
 		info, statErr := os.Stat(dir)
 		if statErr != nil {
 			return "", statErr

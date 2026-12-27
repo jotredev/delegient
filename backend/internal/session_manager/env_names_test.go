@@ -1035,3 +1035,13 @@ func TestEnvVariableNamesReadsATargetThatSpellsTheProjectInAnotherCase(t *testin
 		t.Fatalf("names = %v, err = %v", names, err)
 	}
 }
+
+// A cancelled provisioning stops before the path is resolved, so a path that
+// cannot be resolved reports the cancellation, not the file system error.
+func TestEnvVariableNamesResolvesNothingWhenCancelled(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := envVariableNames(ctx, t.TempDir(), "missing"); !errors.Is(err, context.Canceled) {
+		t.Fatalf("err = %v, want context.Canceled", err)
+	}
+}
