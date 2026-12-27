@@ -27,17 +27,17 @@ func reviewerReadCommandAllowed(command string) bool {
 	if !ok {
 		return false
 	}
-	if len(words) > 0 && words[0] == "rtk" {
+	if len(words) > 0 && words[0].text == "rtk" {
 		words = words[1:]
 	}
 	var spec readCommandSpec
-	var args []string
+	var args []shellWord
 	switch {
-	case len(words) >= 2 && words[0] == "git":
-		spec, ok = gitReadCommands[words[1]]
+	case len(words) >= 2 && words[0].text == "git":
+		spec, ok = gitReadCommands[words[1].text]
 		args = words[2:]
-	case len(words) >= 3 && words[0] == "gh" && words[1] == "pr":
-		spec, ok = ghReadCommands[words[2]]
+	case len(words) >= 3 && words[0].text == "gh" && words[1].text == "pr":
+		spec, ok = ghReadCommands[words[2].text]
 		args = words[3:]
 	default:
 		return false
@@ -50,12 +50,29 @@ func reviewerReadCommandAllowed(command string) bool {
 // restricted by position below.
 const shellSafeUnquoted = "_-./:=,@+^~%"
 
+// shellWord is one word as the shell would pass it.
+type shellWord struct {
+	text string
+	// quotedFrom is the offset in text from which the rest of the word came
+	// from one single-quoted string, or -1 when it did not.
+	quotedFrom int
+}
+
 // splitReviewerCommand splits one simple command into words. It fails on any
 // construct whose meaning is not literal: operators, redirections, expansions,
 // globs, comments, escapes, control characters and unterminated quotes.
-func splitReviewerCommand(command string) ([]string, bool) {
-	var words []string
+func splitReviewerCommand(command string) ([]shellWord, bool) {
+	var words []shellWord
 	var word strings.Builder
+	quotedFrom, closedAt := -1, -1
+	end := func() {
+		if closedAt != word.Len() {
+			quotedFrom = -1
+		}
+		words = append(words, shellWord{word.String(), quotedFrom})
+		word.Reset()
+		quotedFrom, closedAt = -1, -1
+	}
 	inWord := false
 	var quote rune
 	var previous rune // last unquoted rune of the current word
@@ -66,6 +83,9 @@ func splitReviewerCommand(command string) ([]string, bool) {
 		switch {
 		case quote != 0:
 			if r == quote {
+				if quote == '\'' {
+					closedAt = word.Len()
+				}
 				quote = 0
 				continue
 			}
@@ -75,11 +95,13 @@ func splitReviewerCommand(command string) ([]string, bool) {
 			word.WriteRune(r)
 		case r == ' ':
 			if inWord {
-				words = append(words, word.String())
-				word.Reset()
+				end()
 				inWord, previous = false, 0
 			}
 		case r == '\'' || r == '"':
+			if r == '\'' {
+				quotedFrom = word.Len()
+			}
 			quote, inWord, previous = r, true, r
 		default:
 			alphanumeric := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
@@ -103,7 +125,7 @@ func splitReviewerCommand(command string) ([]string, bool) {
 		return nil, false
 	}
 	if inWord {
-		words = append(words, word.String())
+		end()
 	}
 	return words, true
 }
@@ -114,6 +136,8 @@ type readCommandSpec struct {
 	flags []string
 	// values take a value, as --name=value or as the next word.
 	values map[string]func(string) bool
+	// quoted take a value that must be one single-quoted string.
+	quoted map[string]func(string) bool
 	// patterns are whole words with a number built in, such as -U10.
 	patterns []*regexp.Regexp
 	// operand validates a word that is not an option.
@@ -121,10 +145,10 @@ type readCommandSpec struct {
 	maxOperands int // 0 means no limit
 }
 
-func (s readCommandSpec) allows(args []string) bool {
+func (s readCommandSpec) allows(args []shellWord) bool {
 	operands, optionsEnded := 0, false
 	for i := 0; i < len(args); i++ {
-		arg := args[i]
+		arg := args[i].text
 		if envFilePath.MatchString(arg) {
 			return false
 		}
@@ -147,18 +171,26 @@ func (s readCommandSpec) allows(args []string) bool {
 			name, value, inline = strings.Cut(arg, "=")
 		}
 		valid, known := s.values[name]
+		mustQuote := false
 		if !known {
-			return false
+			valid, mustQuote = s.quoted[name]
+			if !mustQuote {
+				return false
+			}
 		}
+		valueStart := len(name) + 1 // past "=" in the inline form
 		if !inline {
 			i++
 			if i == len(args) {
 				return false
 			}
-			value = args[i]
+			value, valueStart = args[i].text, 0
 			if strings.HasPrefix(value, "-") || envFilePath.MatchString(value) {
 				return false
 			}
+		}
+		if mustQuote && (args[i].quotedFrom < 0 || args[i].quotedFrom > valueStart) {
+			return false
 		}
 		if !valid(value) {
 			return false
@@ -274,14 +306,25 @@ var ghRepository = matches(`[A-Za-z0-9][A-Za-z0-9_-]*/[A-Za-z0-9_.-]+`)
 
 var ghJSONFields = matches(`[A-Za-z]+(,[A-Za-z]+)*`)
 
-// --jq and --template are absent on purpose: jq's env builtin prints the
-// reviewer's environment.
+// jqEnvironment matches what reads outside the JSON gh fetched: env and $ENV
+// print the reviewer's environment, and the module words load files.
+var jqEnvironment = regexp.MustCompile(`(?i)(^|[^A-Za-z0-9_])(env|import|include|modulemeta)($|[^A-Za-z0-9_])`)
+
+// jqExpression is literal text to the shell, since it must be single-quoted.
+func jqExpression(value string) bool { return value != "" && !jqEnvironment.MatchString(value) }
+
+// --template is absent on purpose, as are --web and --watch: the last would
+// leave the reviewer waiting.
 func ghCommand(flags []string, extra map[string]func(string) bool) readCommandSpec {
 	values := map[string]func(string) bool{"-R": ghRepository, "--repo": ghRepository}
 	for name, valid := range extra {
 		values[name] = valid
 	}
-	return readCommandSpec{flags: flags, values: values, operand: ghPullRequest, maxOperands: 1}
+	spec := readCommandSpec{flags: flags, values: values, operand: ghPullRequest, maxOperands: 1}
+	if _, json := values["--json"]; json {
+		spec.quoted = map[string]func(string) bool{"--jq": jqExpression}
+	}
+	return spec
 }
 
 var ghReadCommands = map[string]readCommandSpec{

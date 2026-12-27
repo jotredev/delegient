@@ -814,7 +814,7 @@ func (c *commandContext) emitComputerUsePermissionNotice(agent, event, sessionID
 
 const reviewerPermissionDenyMessage = "Delegient headless reviewer: no human can answer permission prompts. " +
 	"Use only Read, Grep, Glob and single read commands (git diff/log/show/status, gh pr view/diff/checks, " +
-	"optionally prefixed with rtk; no pipes, redirections, chaining, --output, --jq or .env paths) " +
+	"optionally prefixed with rtk; no pipes, redirections, chaining, --output, --web, --watch or .env paths; --jq only single-quoted) " +
 	"and the exact submit commands from the review task, fed by a quoted <<'" + ports.ReviewSubmitHeredocDelimiter + "' heredoc " +
 	"or, in a read-only sandbox, by `printf '%s' '<text>' | ...`."
 
