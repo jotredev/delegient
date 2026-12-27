@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -176,7 +177,7 @@ func (d *reviewDiff) write(ctx context.Context, repo string, bases []string, pat
 	out := &lineCounter{w: tmp}
 	_, _ = fmt.Fprintf(out, "# Delegient review diff\n# pull request head: %s\n# merge base: %s\n", head, d.MergeBase)
 	for _, name := range d.Omitted {
-		_, _ = fmt.Fprintf(out, "# content withheld (.env* file): %q\n", name)
+		_, _ = fmt.Fprintf(out, "# content withheld (.env* values): %q\n", name)
 	}
 	for _, name := range d.Binary {
 		_, _ = fmt.Fprintf(out, "# binary file, content not shown: %q\n", name)
@@ -246,10 +247,10 @@ func isEnvFile(path string) bool {
 
 // changes reports whether anything changed and which changed paths must be
 // withheld: .env* files, what was renamed or copied from or into one, and any
-// file with the same content as one. Both sides of a rename are withheld,
-// since excluding only one would print the other in full.
+// file with the same content or a same assignment line as one. Both sides of a
+// rename are withheld, since excluding only one would print the other in full.
 func (g diffGit) changes(ctx context.Context, base, head string) (changed bool, omitted []string, err error) {
-	envBlobs := map[string]bool{}
+	envBlobs, envPaths := map[string]bool{}, map[string]bool{}
 	for _, tree := range []string{base, head} {
 		var out bytes.Buffer
 		if err := g.run(ctx, &out, "ls-tree", "-r", "-z", "--full-tree", tree); err != nil {
@@ -257,50 +258,195 @@ func (g diffGit) changes(ctx context.Context, base, head string) (changed bool, 
 		}
 		for _, entry := range strings.Split(out.String(), "\x00") {
 			meta, path, ok := strings.Cut(entry, "\t")
-			if fields := strings.Fields(meta); ok && len(fields) == 3 && isEnvFile(path) {
-				envBlobs[fields[2]] = true
+			if fields := strings.Fields(meta); ok && len(fields) == 3 && fields[1] == "blob" && isEnvFile(path) {
+				envBlobs[fields[2]], envPaths[path] = true, true
 			}
 		}
 	}
-	var out bytes.Buffer
-	// A low similarity bar and no limit, so an edited rename is still paired.
-	if err := g.run(ctx, &out, "diff-tree", "-r", "-z", "--raw", "--no-abbrev", "--no-commit-id", "-M20%", "-C20%", "-l0", base, head); err != nil {
+	records, err := g.raw(ctx, base, head)
+	if err != nil {
 		return false, nil, err
 	}
-	tokens := strings.Split(strings.TrimSuffix(out.String(), "\x00"), "\x00")
 	withheld := map[string]bool{}
+	var added []string
+	for _, r := range records {
+		if r.status != 'M' && r.status != 'D' && r.status != 'T' {
+			added = append(added, r.dest)
+		}
+		fromEnv := isEnvFile(r.source) || envBlobs[r.oldBlob]
+		toEnv := isEnvFile(r.dest) || envBlobs[r.newBlob]
+		switch {
+		case fromEnv || (toEnv && r.status == 'R'):
+			withheld[r.source], withheld[r.dest] = true, true
+		case toEnv:
+			withheld[r.dest] = true
+		}
+	}
+	copies, err := g.envCopies(ctx, base, head, slices.Sorted(maps.Keys(envPaths)), added)
+	if err != nil {
+		return false, nil, err
+	}
+	for _, path := range copies {
+		withheld[path] = true
+	}
+	lines, err := g.envLines(ctx, envBlobs)
+	if err != nil {
+		return false, nil, err
+	}
+	for _, r := range records {
+		if len(lines) == 0 || (withheld[r.source] && withheld[r.dest]) {
+			continue
+		}
+		repeats, err := g.repeats(ctx, lines, r)
+		if err != nil {
+			return false, nil, err
+		}
+		if repeats {
+			withheld[r.source], withheld[r.dest] = true, true
+		}
+	}
+	return len(records) > 0, slices.Sorted(maps.Keys(withheld)), nil
+}
+
+// rawChange is one entry of git's raw diff.
+type rawChange struct {
+	oldMode, newMode string
+	oldBlob, newBlob string
+	status           byte
+	source, dest     string
+}
+
+// raw lists the changes between two trees. A low similarity bar and no limit,
+// so an edited rename or copy is still paired.
+func (g diffGit) raw(ctx context.Context, base, head string, extra ...string) ([]rawChange, error) {
+	var out bytes.Buffer
+	args := append([]string{"diff-tree", "-r", "-z", "--raw", "--no-abbrev", "--no-commit-id", "-M20%", "-C20%", "-l0", base, head}, extra...)
+	if err := g.run(ctx, &out, args...); err != nil {
+		return nil, err
+	}
+	tokens := strings.Split(strings.TrimSuffix(out.String(), "\x00"), "\x00")
+	var changes []rawChange
 	for i := 0; i < len(tokens) && tokens[i] != ""; {
 		// ":oldmode newmode oldblob newblob status", then one or two paths.
 		fields := strings.Fields(tokens[i])
 		if len(fields) != 5 || i+1 >= len(tokens) {
-			return false, nil, errors.New("unexpected git output")
+			return nil, errors.New("unexpected git output")
 		}
-		changed = true
-		oldBlob, newBlob, status := fields[2], fields[3], fields[4][0]
-		source := tokens[i+1]
-		dest := source
+		r := rawChange{oldMode: strings.TrimPrefix(fields[0], ":"), newMode: fields[1], oldBlob: fields[2], newBlob: fields[3],
+			status: fields[4][0], source: tokens[i+1], dest: tokens[i+1]}
 		i += 2
-		if status == 'R' || status == 'C' {
+		if r.status == 'R' || r.status == 'C' {
 			if i >= len(tokens) {
-				return false, nil, errors.New("unexpected git output")
+				return nil, errors.New("unexpected git output")
 			}
-			dest = tokens[i]
+			r.dest = tokens[i]
 			i++
 		}
-		fromEnv := isEnvFile(source) || envBlobs[oldBlob]
-		toEnv := isEnvFile(dest) || envBlobs[newBlob]
-		switch {
-		case fromEnv || (toEnv && status == 'R'):
-			withheld[source], withheld[dest] = true, true
-		case toEnv:
-			withheld[dest] = true
+		changes = append(changes, r)
+	}
+	return changes, nil
+}
+
+// envCopies returns the new files that are copies of a .env* file, changed or
+// not. Only new files and .env* files are compared, so no other source can win
+// the pairing and unchanged .env* files are cheap to include.
+func (g diffGit) envCopies(ctx context.Context, base, head string, envPaths, added []string) ([]string, error) {
+	if len(envPaths) == 0 {
+		return nil, nil
+	}
+	var copies []string
+	// In batches, to stay under the command line limit.
+	for batch := range slices.Chunk(added, 200) {
+		extra := []string{"--find-copies-harder", "--"}
+		for _, path := range slices.Concat(envPaths, batch) {
+			extra = append(extra, ":(top,literal)"+path)
+		}
+		records, err := g.raw(ctx, base, head, extra...)
+		if err != nil {
+			return nil, err
+		}
+		for _, r := range records {
+			if (r.status == 'C' || r.status == 'R') && isEnvFile(r.source) {
+				copies = append(copies, r.dest)
+			}
 		}
 	}
-	for path := range withheld {
-		omitted = append(omitted, path)
+	return copies, nil
+}
+
+// minSecretLength keeps short settings such as PORT=3000 from withholding code.
+const minSecretLength = 8
+
+// assignment is a line as compared between .env* files and other files.
+func assignment(line string) string {
+	return strings.TrimPrefix(strings.TrimSpace(line), "export ")
+}
+
+// envLines collects the assignment lines of every .env* file.
+func (g diffGit) envLines(ctx context.Context, blobs map[string]bool) (map[string]bool, error) {
+	lines := map[string]bool{}
+	for blob := range blobs {
+		var out bytes.Buffer
+		if err := g.run(ctx, &out, "cat-file", "blob", blob); err != nil {
+			return nil, err
+		}
+		for _, line := range strings.Split(out.String(), "\n") {
+			line = assignment(line)
+			_, value, ok := strings.Cut(line, "=")
+			if ok && !strings.HasPrefix(line, "#") && len(strings.Trim(value, ` "'`)) >= minSecretLength {
+				lines[line] = true
+			}
+		}
 	}
-	slices.Sort(omitted)
-	return changed, omitted, nil
+	return lines, nil
+}
+
+// repeats reports whether either side of a change holds one of lines, which
+// catches what similarity cannot pair: values pasted into an existing file, or
+// copied from a .env* file that is itself new.
+func (g diffGit) repeats(ctx context.Context, lines map[string]bool, r rawChange) (bool, error) {
+	for _, side := range [][2]string{{r.oldMode, r.oldBlob}, {r.newMode, r.newBlob}} {
+		// Only files: a missing side has mode 000000, a submodule 160000.
+		if !strings.HasPrefix(side[0], "10") && !strings.HasPrefix(side[0], "12") {
+			continue
+		}
+		matcher := &lineMatcher{lines: lines}
+		if err := g.run(ctx, matcher, "cat-file", "blob", side[1]); err != nil {
+			return false, err
+		}
+		matcher.match()
+		if matcher.found {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+// lineMatcher looks for known lines in a stream, without holding the stream.
+type lineMatcher struct {
+	lines map[string]bool
+	line  []byte
+	found bool
+}
+
+// maxMatchedLine bounds the buffer; the rest of a longer line is ignored.
+const maxMatchedLine = 64 << 10
+
+func (m *lineMatcher) Write(p []byte) (int, error) {
+	for rest := p; len(rest) > 0; {
+		part, after, newline := bytes.Cut(rest, []byte{'\n'})
+		m.line = append(m.line, part[:min(len(part), maxMatchedLine-len(m.line))]...)
+		if newline {
+			m.match()
+		}
+		rest = after
+	}
+	return len(p), nil
+}
+
+func (m *lineMatcher) match() {
+	m.found = m.found || m.lines[assignment(string(m.line))]
+	m.line = m.line[:0]
 }
 
 func (g diffGit) binary(ctx context.Context, base, head string, pathspec []string) ([]string, error) {

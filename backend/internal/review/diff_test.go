@@ -184,7 +184,7 @@ func TestWriteReviewDiffWithholdsEnvFiles(t *testing.T) {
 		t.Fatalf("an .env value reached the diff file:\n%s", text)
 	}
 	for _, name := range []string{".env", "config/.Env.local", "renamed/.ENV.prod", "renamed/settings.txt", "copied/plain.txt", ".envrc", "moved-in.txt", ".env.d/keys"} {
-		if !strings.Contains(text, `# content withheld (.env* file): "`+name+`"`) {
+		if !strings.Contains(text, `# content withheld (.env* values): "`+name+`"`) {
 			t.Errorf("diff file does not name %s; omitted=%v", name, got.Omitted)
 		}
 	}
@@ -205,6 +205,60 @@ func TestWriteReviewDiffWithholdsCopyOfUnchangedEnvFile(t *testing.T) {
 	text, _ := r.diff(base, head)
 	if strings.Contains(text, "unchanged-secret") || !strings.Contains(text, `"notes.txt"`) {
 		t.Fatalf("unexpected diff file:\n%s", text)
+	}
+}
+
+// Edited copies of a .env* file: git's default copy detection does not look at
+// unchanged sources, and never pairs two new files or a file that already
+// existed.
+func TestWriteReviewDiffWithholdsEditedEnvCopies(t *testing.T) {
+	const secrets = "TOKEN=s3cr3t-token-value\nexport API_KEY=\"s3cr3t-api-key\"\nDB=s3cr3t-db-url\n"
+	// Too short to be matched line by line: only copy detection finds these.
+	const short = "A=zq1\nB=zq2\nC=zq3\nD=zq4\nE=zq5\nF=zq6\n"
+	for _, tt := range []struct {
+		name          string
+		before, after map[string]string
+		leak          []string
+	}{
+		{"unchanged source, line added",
+			map[string]string{"config/.env": secrets},
+			map[string]string{"settings.txt": secrets + "# copied\n"}, []string{"s3cr3t"}},
+		{"unchanged source, short values",
+			map[string]string{"config/.env": short},
+			map[string]string{"settings.txt": short + "# copied\n"}, []string{"zq1", "zq6"}},
+		{"new source",
+			nil,
+			map[string]string{".env": secrets, "settings.txt": "# copied\n" + secrets}, []string{"s3cr3t"}},
+		{"pasted into an existing file",
+			map[string]string{".env": secrets, "notes.md": "notes\n"},
+			map[string]string{"notes.md": "notes\n  API_KEY=\"s3cr3t-api-key\"\r\n"}, []string{"s3cr3t"}},
+		{"removed from an existing file",
+			map[string]string{".env": secrets, "notes.md": "notes\n" + secrets},
+			map[string]string{"notes.md": "notes\n"}, []string{"s3cr3t"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := newDiffRepo(t)
+			r.write("code.go", "package a\n")
+			for name, content := range tt.before {
+				r.write(name, content)
+			}
+			base := r.commit("base")
+			for name, content := range tt.after {
+				r.write(name, content)
+			}
+			r.write("code.go", "package b\n")
+			head := r.commit("change")
+
+			text, _ := r.diff(base, head)
+			for _, value := range tt.leak {
+				if strings.Contains(text, value) {
+					t.Fatalf("an .env value reached the diff file:\n%s", text)
+				}
+			}
+			if !strings.Contains(text, "+package b") {
+				t.Fatalf("diff lacks the code change:\n%s", text)
+			}
+		})
 	}
 }
 
