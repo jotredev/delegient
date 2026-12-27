@@ -159,7 +159,7 @@ func TestApplySymlinksBlocksEnvFilesAndFoldersHoldingThem(t *testing.T) {
 func TestEnvVariableNames(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".env")
 	writeTestFile(t, path, "\ufeff# comment\n\nA=1\nexport B=\"two words\"\n\texport C=\"quoted # not a comment\"\nD='single value'\nE=\nF=abc123==\nG=\"closed here: ok\" # note\nT='tab'\t# tab comment\n_H1=https://host:8080/p/a.b-c@d%2B,e\n")
-	names, err := envVariableNames(context.Background(), path)
+	names, err := envVariableNames(context.Background(), filepath.Dir(path), filepath.Base(path))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -250,7 +250,7 @@ func TestEnvVariableNamesStopsWhenCancelled(t *testing.T) {
 	writeTestFile(t, path, "A=1\n")
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := envVariableNames(ctx, path); err == nil {
+	if _, err := envVariableNames(ctx, filepath.Dir(path), filepath.Base(path)); err == nil {
 		t.Fatal("a cancelled read succeeded")
 	}
 	if _, err := envFilesUnder(ctx, t.TempDir(), "."); err == nil {
@@ -459,6 +459,15 @@ var undelimitableEnvFiles = map[string]string{
 	"quote that never closes":        "KEY=\"start\nAFTER=1\n",
 	"text after the closing quote":   "KEY=\"a\"b\n",
 	"quote inside an unquoted value": "KEY=a\"b\n",
+	// python-dotenv reads \' as an escaped quote, so the value goes on.
+	"escaped single quote over three lines": "TOKEN='inicio\\'\nYWJjZA==\n# fin'\n",
+	"backslash at the start of singles":     "A='\\x'\n",
+	"backslash in the middle of singles":    "A='x\\y'\n",
+	"backslash at the end of singles":       "A='x\\'\n",
+	"backslash in singles then a comment":   "export A='x\\' # c\nYWJjZA==\n",
+	"bare base64 token":                     "YWJjZA==\n",
+	"unquoted value starting with equals":   "A==x\n",
+	"spaces before a leading equals":        "A= =x\n",
 }
 
 func TestEnvVariableNamesListsNothingWhenAnyLineIsOutsideTheStrictShape(t *testing.T) {
@@ -467,7 +476,7 @@ func TestEnvVariableNamesListsNothingWhenAnyLineIsOutsideTheStrictShape(t *testi
 			path := filepath.Join(t.TempDir(), ".envrc")
 			// A good line first: it must not be listed either.
 			writeTestFile(t, path, "BEFORE=1\n"+content)
-			names, err := envVariableNames(context.Background(), path)
+			names, err := envVariableNames(context.Background(), filepath.Dir(path), filepath.Base(path))
 			if !errors.Is(err, errUndelimitableValue) || len(names) != 0 {
 				t.Fatalf("names = %v, err = %v", names, err)
 			}
@@ -871,7 +880,7 @@ func TestCopyWorktreeIncludeBlocksEnvFilesNamedInCapitals(t *testing.T) {
 func TestEnvVariableNamesAcceptsAQuotedValueFollowedByASeparatedComment(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".envrc")
 	writeTestFile(t, path, "export TOKEN=\"prefix\" # a comment that ends with a backslash \\\nNEXT='x'\t#\tcomment\nLAST=\"y\"   # c\n")
-	names, err := envVariableNames(context.Background(), path)
+	names, err := envVariableNames(context.Background(), filepath.Dir(path), filepath.Base(path))
 	if err != nil || strings.Join(names, ",") != "TOKEN,NEXT,LAST" {
 		t.Fatalf("names = %v, err = %v", names, err)
 	}
@@ -879,9 +888,114 @@ func TestEnvVariableNamesAcceptsAQuotedValueFollowedByASeparatedComment(t *testi
 
 func TestEnvVariableNamesAcceptsTheWholeGrammar(t *testing.T) {
 	path := filepath.Join(t.TempDir(), ".envrc")
-	writeTestFile(t, path, "UNQUOTED=abc123==\nDOUBLE=\"two words, with: punctuation! and 'single' quotes\"\nSINGLE='raw $HOME `x` \\ \"d\"'\nEMPTY=\nSPACED=\"v\" # comment\nTABBED='v'\t# comment\nexport EXPORTED=\"ok\"\n")
-	names, err := envVariableNames(context.Background(), path)
+	writeTestFile(t, path, "UNQUOTED=abc123==\nDOUBLE=\"two words, with: punctuation! and 'single' quotes\"\nSINGLE='raw $HOME `x` \"d\"'\nEMPTY=\nSPACED=\"v\" # comment\nTABBED='v'\t# comment\nexport EXPORTED=\"ok\"\n")
+	names, err := envVariableNames(context.Background(), filepath.Dir(path), filepath.Base(path))
 	if err != nil || strings.Join(names, ",") != "UNQUOTED,DOUBLE,SINGLE,EMPTY,SPACED,TABBED,EXPORTED" {
 		t.Fatalf("names = %v, err = %v", names, err)
+	}
+}
+
+func TestEnvVariableNamesKeepsAValueThatEndsWithEquals(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	writeTestFile(t, path, "KEY=abc123==\nQUOTED=\"=x\"\n")
+	names, err := envVariableNames(context.Background(), filepath.Dir(path), filepath.Base(path))
+	if err != nil || strings.Join(names, ",") != "KEY,QUOTED" {
+		t.Fatalf("names = %v, err = %v", names, err)
+	}
+}
+
+func TestProvisionWorkspaceNeverOpensAnEnvLinkThatLeavesTheProject(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	project := newManagerGitRepo(t)
+	writeTestFile(t, filepath.Join(project, ".gitignore"), ".env*\nsecrets/\n")
+	writeTestFile(t, filepath.Join(project, ".worktreeinclude"), ".env*\n")
+	runManagerGit(t, project, "add", ".gitignore", ".worktreeinclude")
+	runManagerGit(t, project, "commit", "-m", "include env")
+	outside := filepath.Join(t.TempDir(), "outside.conf")
+	writeTestFile(t, outside, "OUTSIDE_NAME="+sentinelLocal+"\n")
+	writeTestFile(t, filepath.Join(project, "secrets", "inside.conf"), "INSIDE_NAME="+sentinelRoot+"\n")
+	relOutside, err := filepath.Rel(project, outside)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for link, target := range map[string]string{
+		".env.local":    outside,
+		".env.relative": relOutside,
+		// Links that stay inside the project are still read, absolute or not.
+		".env.inside":   filepath.Join(project, "secrets", "inside.conf"),
+		".env.shortcut": filepath.Join("secrets", "inside.conf"),
+	} {
+		if err := os.Symlink(target, filepath.Join(project, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	workspace, adapter := newIncludedWorktree(t, project)
+	if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), domain.ProjectRecord{Path: project}, workspace); err != nil {
+		t.Fatal(err)
+	}
+	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := envNamesHeader + "\n\n# .env.inside\nINSIDE_NAME\n\n# .env.local\n\n# .env.relative\n\n# .env.shortcut\nINSIDE_NAME\n"
+	if string(got) != want {
+		t.Fatalf("names file = %q, want %q", got, want)
+	}
+}
+
+func TestSymlinksWalkFoldersNamedLikeEnvFiles(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	for name, tc := range map[string]struct {
+		file, listing string
+		links         bool
+	}{
+		"holding an env file": {file: ".env.local", listing: "\n\n# config/.envs/.env.local\nDEEP_NAME\n"},
+		"holding plain files": {file: "app.conf"},
+		// The walk visits the folder once, under the first name it meets.
+		"env file behind links to the folder":    {file: ".env.local", links: true, listing: "\n\n# config/.env.alias/.env.local\nDEEP_NAME\n"},
+		"plain files behind links to the folder": {file: "app.conf", links: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			project := newManagerGitRepo(t)
+			writeTestFile(t, filepath.Join(project, "config", ".envs", tc.file), "DEEP_NAME=1\n")
+			if tc.links {
+				// A link to such a folder, and a chain through that link, are
+				// folders too.
+				for link, target := range map[string]string{
+					filepath.Join("config", ".env.alias"): ".envs",
+					filepath.Join("config", "alias"):      ".env.alias",
+				} {
+					if err := os.Symlink(target, filepath.Join(project, link)); err != nil {
+						t.Fatal(err)
+					}
+				}
+			}
+			workspace, adapter := newIncludedWorktree(t, project)
+			record := domain.ProjectRecord{Path: project, Config: domain.ProjectConfig{Symlinks: []string{"config"}}}
+			if err := (&Manager{workspace: adapter}).provisionWorkspace(context.Background(), record, workspace); err != nil {
+				t.Fatal(err)
+			}
+			info, linkErr := os.Lstat(filepath.Join(workspace, "config"))
+			got, namesErr := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+			if tc.listing == "" {
+				if linkErr != nil || info.Mode()&os.ModeSymlink == 0 {
+					t.Fatalf("config was not linked: %v, %v", info, linkErr)
+				}
+				if !os.IsNotExist(namesErr) {
+					t.Fatalf("names file created: %q, %v", got, namesErr)
+				}
+				return
+			}
+			if !os.IsNotExist(linkErr) {
+				t.Fatalf("config was linked: %v", linkErr)
+			}
+			if want := envNamesHeader + tc.listing; namesErr != nil || string(got) != want {
+				t.Fatalf("names file = %q, %v; want %q", got, namesErr, want)
+			}
+		})
 	}
 }

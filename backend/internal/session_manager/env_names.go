@@ -39,8 +39,10 @@ func isEnvFileName(name string) bool {
 // below rel, a path that exists under projectPath. Symbolic links are
 // followed, including links nested inside a folder, so a folder that would
 // expose a .env* through a link is reported too. The link itself is returned
-// for a nested link; a cycle is visited once. An error means the folder could
-// not be inspected, so the caller must not treat it as free of .env* files.
+// for a nested link; a cycle is visited once. The .env* name counts for files
+// and links to files only: a folder is walked whatever its name. An error means
+// the folder could not be inspected, so the caller must not treat it as free of
+// .env* files.
 func envFilesUnder(ctx context.Context, projectPath, rel string) ([]string, error) {
 	var found []string
 	err := collectEnvFiles(ctx, filepath.Join(projectPath, rel), filepath.ToSlash(rel), map[string]bool{}, &found)
@@ -58,42 +60,43 @@ func collectEnvFiles(ctx context.Context, p, rel string, visited map[string]bool
 	if chainErr != nil {
 		return fmt.Errorf("inspect %s: %w", rel, chainErr)
 	}
-	if viaEnv {
-		*found = append(*found, rel)
-		return nil
-	}
 	resolved, err := filepath.EvalSymlinks(p)
+	var info os.FileInfo
 	if err == nil {
-		var info os.FileInfo
-		if info, err = os.Stat(resolved); err == nil {
-			if named || (!info.IsDir() && isEnvFileName(filepath.Base(resolved))) {
-				*found = append(*found, rel)
-				return nil
-			}
-			if !info.IsDir() || visited[resolved] {
-				return nil
-			}
-			visited[resolved] = true
-			entries, readErr := os.ReadDir(resolved)
-			if readErr != nil {
-				return fmt.Errorf("inspect %s: %w", rel, readErr)
-			}
-			for _, entry := range entries {
-				if err := collectEnvFiles(ctx, filepath.Join(p, entry.Name()), rel+"/"+entry.Name(), visited, found); err != nil {
-					return err
-				}
-			}
+		info, err = os.Stat(resolved)
+	}
+	if err != nil {
+		// A broken link is harmless unless it is, or passes through, a .env*
+		// name, which stays blocked.
+		if viaEnv || (named && errors.Is(err, fs.ErrNotExist)) {
+			*found = append(*found, rel)
 			return nil
 		}
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		return fmt.Errorf("inspect %s: %w", rel, err)
 	}
-	// A broken link is harmless unless it is named .env*, which stays blocked.
-	if errors.Is(err, fs.ErrNotExist) {
-		if named {
+	if !info.IsDir() {
+		if named || viaEnv || isEnvFileName(filepath.Base(resolved)) {
 			*found = append(*found, rel)
 		}
 		return nil
 	}
-	return fmt.Errorf("inspect %s: %w", rel, err)
+	if visited[resolved] {
+		return nil
+	}
+	visited[resolved] = true
+	entries, err := os.ReadDir(resolved)
+	if err != nil {
+		return fmt.Errorf("inspect %s: %w", rel, err)
+	}
+	for _, entry := range entries {
+		if err := collectEnvFiles(ctx, filepath.Join(p, entry.Name()), rel+"/"+entry.Name(), visited, found); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // maxLinkHops bounds how many links one path may chain; more is treated as a
@@ -208,8 +211,9 @@ func physicalPath(ctx context.Context, p string, budget *int) (string, error) {
 	}
 }
 
-// envVariableNames reads a .env* file and returns its variable names only. It
-// is a strict allow-list that fails closed: a file gives names only when every
+// envVariableNames reads the .env* file at rel under projectPath and returns
+// its variable names only. A file whose real location is outside the project is
+// never opened. It is a strict allow-list that fails closed: a file gives names only when every
 // line that is not blank or a comment is a one-line assignment
 // ("NAME=value" or "export NAME=value") whose value is either unquoted and made
 // only of safe characters (see singleLineValue), or wrapped in single or double
@@ -217,15 +221,8 @@ func physicalPath(ctx context.Context, p string, budget *int) (string, error) {
 // outside that shape (a multi-line value, a continuation, a heredoc, a stray
 // token) gives errUndelimitableValue and no names at all, so a value can never
 // be read as a name. Anything but a regular file is refused without being opened.
-func envVariableNames(ctx context.Context, p string) ([]string, error) {
-	info, err := os.Stat(p)
-	if err != nil {
-		return nil, err
-	}
-	if !info.Mode().IsRegular() {
-		return nil, errors.New("not a regular file")
-	}
-	f, err := os.Open(p)
+func envVariableNames(ctx context.Context, projectPath, rel string) ([]string, error) {
+	f, err := openInProject(projectPath, rel)
 	if err != nil {
 		return nil, err
 	}
@@ -262,6 +259,38 @@ func envVariableNames(ctx context.Context, p string) ([]string, error) {
 	return names, nil
 }
 
+// openInProject opens the regular file at rel under projectPath. Links are
+// resolved first, because os.Root refuses every absolute link, including one
+// that stays inside the project; the resolved path is then opened through the
+// root, so a file outside it cannot be reached even if a link changes meanwhile.
+func openInProject(projectPath, rel string) (*os.File, error) {
+	realProject, err := filepath.EvalSymlinks(projectPath)
+	if err != nil {
+		return nil, err
+	}
+	resolved, err := filepath.EvalSymlinks(filepath.Join(projectPath, filepath.FromSlash(rel)))
+	if err != nil {
+		return nil, err
+	}
+	inside, err := filepath.Rel(realProject, resolved)
+	if err != nil {
+		return nil, err
+	}
+	root, err := os.OpenRoot(realProject)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = root.Close() }()
+	info, err := root.Stat(inside)
+	if err != nil {
+		return nil, err
+	}
+	if !info.Mode().IsRegular() {
+		return nil, errors.New("not a regular file")
+	}
+	return root.Open(inside)
+}
+
 // errUndelimitableValue means a line is outside the strict shape
 // envVariableNames accepts. The file is then listed with its header only:
 // losing names beats leaking a value.
@@ -269,11 +298,12 @@ var errUndelimitableValue = errors.New("a line cannot be read safely as NAME=val
 
 // singleLineValue reports whether value is a complete one-line value. An
 // unquoted value is checked against an allow-list of characters
-// (letters, digits and _ . / : @ % + , = -); anything else, including a space,
+// (letters, digits and _ . / : @ % + , = -) and may not start with "=", which
+// is how a bare base64 line ("YWJjZA==") looks; anything else, including a space,
 // a parenthesis, "$", a quote, a backtick, a backslash, "<", ";", "&", "|", a
 // brace or "#", is refused. A quoted value must open and close its quote on
-// the same line, and a double-quoted one may not hold "$", a backtick or a
-// backslash. Only
+// the same line and may not hold a backslash; a double-quoted one may not hold
+// "$" or a backtick either. Only
 // a space or tab then "#" may follow the closing quote (a comment).
 func singleLineValue(value string) bool {
 	value = strings.TrimSpace(value)
@@ -287,9 +317,10 @@ func singleLineValue(value string) bool {
 		}
 		inner := value[1 : 1+end]
 		// In double quotes "$" starts expansions ($(..), ${..:-"..."}) that can
-		// hide quotes and newlines, and a backslash escapes the closing quote,
-		// so none of them, nor the backtick, is accepted.
-		if q == '"' && strings.ContainsAny(inner, "$`\\") {
+		// hide quotes and newlines, so neither it nor the backtick is accepted.
+		// A backslash escapes the closing quote, in single quotes too
+		// (python-dotenv), so it is refused in both.
+		if strings.ContainsRune(inner, '\\') || (q == '"' && strings.ContainsAny(inner, "$`")) {
 			return false
 		}
 		// A "#" glued to the closing quote belongs to the value, so only a
@@ -299,6 +330,9 @@ func singleLineValue(value string) bool {
 			return true
 		}
 		return (rest[0] == ' ' || rest[0] == '\t') && strings.HasPrefix(strings.TrimSpace(rest), "#")
+	}
+	if value[0] == '=' {
+		return false
 	}
 	for _, r := range value {
 		allowed := (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') || (r >= '0' && r <= '9') || strings.ContainsRune("_./:@%+,=-", r)
@@ -311,7 +345,7 @@ func singleLineValue(value string) bool {
 
 // closingQuote returns the index in text of the first quote q, which closes a
 // value opened with q, or -1 when the line never closes it. No escape is
-// honoured: a double-quoted value with a backslash is refused by the caller.
+// honoured: a quoted value with a backslash is refused by the caller.
 func closingQuote(text string, q byte) int {
 	return strings.IndexByte(text, q)
 }
@@ -353,13 +387,13 @@ func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspaceP
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		names, err := envVariableNames(ctx, filepath.Join(project.Path, filepath.FromSlash(rel)))
+		names, err := envVariableNames(ctx, project.Path, rel)
 		if err != nil {
 			if ctxErr := ctx.Err(); ctxErr != nil {
 				return ctxErr
 			}
-			// An unreadable blocked path (broken link, folder, pipe) stays
-			// blocked; the worker only sees its header.
+			// An unreadable blocked path (broken link, folder, pipe, target
+			// outside the project) stays blocked; the worker only sees its header.
 			logger.Warn("cannot read names of a blocked .env* path; listing it without names", "path", rel)
 			names = nil
 		}
