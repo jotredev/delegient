@@ -248,7 +248,7 @@ func envVariableNames(ctx context.Context, projectPath, rel string) ([]string, e
 			line = strings.TrimLeft(rest, " \t")
 		}
 		name, value, ok := strings.Cut(line, "=")
-		if !ok || !validEnvName(name) || !singleLineValue(value) {
+		if !ok || !validEnvName(name) || !singleLineValue(value) || looksLikeBase64(name, value) {
 			return nil, errUndelimitableValue
 		}
 		names = append(names, name)
@@ -272,7 +272,7 @@ func openInProject(projectPath, rel string) (*os.File, error) {
 	if err != nil {
 		return nil, err
 	}
-	inside, err := filepath.Rel(realProject, resolved)
+	inside, err := pathInProject(realProject, resolved)
 	if err != nil {
 		return nil, err
 	}
@@ -289,6 +289,39 @@ func openInProject(projectPath, rel string) (*os.File, error) {
 		return nil, errors.New("not a regular file")
 	}
 	return root.Open(inside)
+}
+
+// looksLikeBase64 reports whether an empty assignment may really be a bare
+// base64 line ending in one "=", such as a 32-byte key. Only a conventional
+// name (no lower case) is trusted with an empty, unquoted value.
+func looksLikeBase64(name, value string) bool {
+	return strings.TrimSpace(value) == "" && name != strings.ToUpper(name)
+}
+
+// pathInProject returns resolved relative to the project folder. EvalSymlinks
+// keeps the spelling a link used, so on a volume that ignores case a target
+// inside the project can look outside it; the project folder is then searched
+// for among the target's ancestors by identity. A target that is really outside
+// keeps its ".." path, which os.Root refuses.
+func pathInProject(realProject, resolved string) (string, error) {
+	inside, err := filepath.Rel(realProject, resolved)
+	if err == nil && filepath.IsLocal(inside) {
+		return inside, nil
+	}
+	project, statErr := os.Stat(realProject)
+	if statErr != nil {
+		return "", statErr
+	}
+	for dir := filepath.Dir(resolved); dir != filepath.Dir(dir); dir = filepath.Dir(dir) {
+		info, statErr := os.Stat(dir)
+		if statErr != nil {
+			return "", statErr
+		}
+		if os.SameFile(project, info) {
+			return filepath.Rel(dir, resolved)
+		}
+	}
+	return inside, err
 }
 
 // errUndelimitableValue means a line is outside the strict shape

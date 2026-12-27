@@ -468,6 +468,11 @@ var undelimitableEnvFiles = map[string]string{
 	"bare base64 token":                     "YWJjZA==\n",
 	"unquoted value starting with equals":   "A==x\n",
 	"spaces before a leading equals":        "A= =x\n",
+	// A base64 key of 32 bytes ends in one "=" and looks like an empty
+	// assignment of a mixed-case name.
+	"bare base64 key with one equals":    "q7ZkP2mXvT9bLcR4nYhG6sWdJ8aFeU3oKiB5tMxHzQy=\n",
+	"exported empty lowercase name":      "export token=\n",
+	"empty lowercase name and a comment": "token= # c\n",
 }
 
 func TestEnvVariableNamesListsNothingWhenAnyLineIsOutsideTheStrictShape(t *testing.T) {
@@ -997,5 +1002,36 @@ func TestSymlinksWalkFoldersNamedLikeEnvFiles(t *testing.T) {
 				t.Fatalf("names file = %q, %v; want %q", got, namesErr, want)
 			}
 		})
+	}
+}
+
+func TestEnvVariableNamesAllowsEmptyValuesOnlyForConventionalNames(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	writeTestFile(t, path, "EMPTY=\nexport _X2=\nlower=x\nquoted=\"\"\nsingle='' # c\n")
+	names, err := envVariableNames(context.Background(), filepath.Dir(path), filepath.Base(path))
+	if err != nil || strings.Join(names, ",") != "EMPTY,_X2,lower,quoted,single" {
+		t.Fatalf("names = %v, err = %v", names, err)
+	}
+}
+
+// On a volume that does not tell cases apart, a link may spell the project
+// folder differently. Its target is still inside the project.
+func TestEnvVariableNamesReadsATargetThatSpellsTheProjectInAnotherCase(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Windows symlink creation requires a host privilege outside this unit test")
+	}
+	dir := t.TempDir()
+	project := filepath.Join(dir, "Repo")
+	writeTestFile(t, filepath.Join(project, "secrets", "inside.conf"), "INSIDE_NAME=1\n")
+	other := filepath.Join(dir, "repo")
+	if _, err := os.Stat(other); err != nil {
+		t.Skip("the volume tells cases apart")
+	}
+	if err := os.Symlink(filepath.Join(other, "secrets", "inside.conf"), filepath.Join(project, ".env.local")); err != nil {
+		t.Fatal(err)
+	}
+	names, err := envVariableNames(context.Background(), project, ".env.local")
+	if err != nil || strings.Join(names, ",") != "INSIDE_NAME" {
+		t.Fatalf("names = %v, err = %v", names, err)
 	}
 }
