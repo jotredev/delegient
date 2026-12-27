@@ -100,10 +100,10 @@ func TestReviewPromptWithoutDiffReadsOnlyExactBlobs(t *testing.T) {
 	}{
 		"files were listed": {
 			diff: reviewDiff{MergeBase: "mmm", Classified: true, Omitted: []string{"config/.env"}},
-			want: []string{"git show mmm:<path>", "git show aaa:<path>", "Withheld paths, never read either side of them: \"config/.env\""},
+			want: []string{"git show mmm:<path>", "added or modified", "git show aaa:<path>", "Withheld paths, never read either side of them: \"config/.env\""},
 		},
 		"nothing was listed": {
-			want: []string{"git show <base-sha>:<path>", "git show aaa:<path>"},
+			want: []string{"git show <merge-base>:<path>", "git show aaa:<path>", "not the tip of the base", "If you cannot determine it, do not approve"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -488,3 +488,24 @@ func TestWriteReviewDiffFailureKeepsTheRenamesItFound(t *testing.T) {
 		t.Errorf("failure before listing = %+v", before)
 	}
 }
+
+func TestReviewDiffTextWhenAFileBecameAFolderWithAnEnvFile(t *testing.T) {
+	r := newDiffRepo(t)
+	r.write("config", "plain\n")
+	base := r.commit("base")
+	r.git("rm", "-q", "config")
+	r.write("config/.env", "TOKEN=secret\n")
+	head := r.commit("head")
+	// The diff file cannot be created, which happens after the files are listed.
+	diff := writeReviewDiff(context.Background(), r.dir, []string{base}, head, filepath.Join(t.TempDir(), "missing", "diff.patch"))
+	diff.RunID, diff.PRURL = "run-1", "u"
+	text := reviewDiffText([]reviewDiff{diff})
+	for _, want := range []string{"git show " + base + ":<path>", "git show " + head + ":<path>", `never read either side of them: "config/.env"`} {
+		if !strings.Contains(text, want) {
+			t.Errorf("task lacks %q:\n%s", want, text)
+		}
+	}
+	if strings.Contains(text, "-- <path>") {
+		t.Errorf("task suggests reading by pathspec:\n%s", text)
+	}
+}
