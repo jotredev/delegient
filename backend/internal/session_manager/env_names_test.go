@@ -1045,3 +1045,41 @@ func TestEnvVariableNamesResolvesNothingWhenCancelled(t *testing.T) {
 		t.Fatalf("err = %v, want context.Canceled", err)
 	}
 }
+
+// python-dotenv also ends a line at a lone "\r", so what reads here as one
+// comment line can open a quoted value that the next lines belong to. A file
+// holding anything that two readers may split or decode differently gives no
+// names at all, comments included.
+func TestEnvVariableNamesRefusesAFileThatReadersSplitDifferently(t *testing.T) {
+	for label, content := range map[string]string{
+		"lone carriage return":          "# nota\rTOKEN='inicio\nDATO_PRIVADO=x\n# fin'\n",
+		"doubled carriage return":       "A=1\r\r\nB=2\n",
+		"control character":             "# nota\x0c\nA=1\n",
+		"NUL byte":                      "A=1\n# \x00\n",
+		"delete character":              "A=1\n# \x7f\n",
+		"next line character":           "A=1\n# \u0085\n",
+		"unicode line separator":        "A=1\n# nota\u2028B=2\n",
+		"unicode paragraph separator":   "A=1\n# nota\u2029B=2\n",
+		"invalid UTF-8":                 "A=1\n# \xff\n",
+		"invalid UTF-8 in a value":      "A='\xc3'\n",
+		"control character after names": "A=1\nB=2\n\x1b\n",
+	} {
+		t.Run(label, func(t *testing.T) {
+			path := filepath.Join(t.TempDir(), ".env")
+			writeTestFile(t, path, content)
+			names, err := envVariableNames(context.Background(), filepath.Dir(path), filepath.Base(path))
+			if !errors.Is(err, errUndelimitableValue) || len(names) != 0 {
+				t.Fatalf("names = %v, err = %v", names, err)
+			}
+		})
+	}
+}
+
+func TestEnvVariableNamesKeepsCRLFTheBOMAndAccentedComments(t *testing.T) {
+	path := filepath.Join(t.TempDir(), ".env")
+	writeTestFile(t, path, "\ufeff# configuración ñandú\r\n\r\nA=1\r\n\t# señal\t€\r\nB='á'\r\nC=3\r")
+	names, err := envVariableNames(context.Background(), filepath.Dir(path), filepath.Base(path))
+	if err != nil || strings.Join(names, ",") != "A,B,C" {
+		t.Fatalf("names = %v, err = %v", names, err)
+	}
+}

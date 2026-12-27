@@ -37,3 +37,24 @@ func TestWriteEnvNamesDoesNotBlockOnANamedPipe(t *testing.T) {
 		t.Fatalf("names file = %q, %v", got, err)
 	}
 }
+
+// A line break in a folder name must not split the path header, or the next
+// provisioning no longer recognises the file as its own listing.
+func TestWriteEnvNamesEscapesLineBreaksInAPath(t *testing.T) {
+	project := newManagerGitRepo(t)
+	blocked := []string{"a\nb/.env", "c\rd/.env"}
+	for _, rel := range blocked {
+		writeTestFile(t, filepath.Join(project, rel), "KEY=1\n")
+	}
+	workspace, adapter := newIncludedWorktree(t, project)
+	for range 2 {
+		if err := writeEnvNames(context.Background(), domain.ProjectRecord{Path: project}, workspace, adapter, blocked, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := os.ReadFile(filepath.Join(workspace, ".delegient", "env-names.txt"))
+	want := envNamesHeader + "\n\n# a\\nb/.env\nKEY\n\n# c\\rd/.env\nKEY\n"
+	if err != nil || string(got) != want {
+		t.Fatalf("names file = %q, %v; want %q", got, err, want)
+	}
+}
