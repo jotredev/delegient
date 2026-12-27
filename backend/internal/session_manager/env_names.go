@@ -12,6 +12,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -214,7 +216,8 @@ func physicalPath(ctx context.Context, p string, budget *int) (string, error) {
 // envVariableNames reads the .env* file at rel under projectPath and returns
 // its variable names only. A file whose real location is outside the project is
 // never opened. It is a strict allow-list that fails closed: a file gives names only when every
-// line that is not blank or a comment is a one-line assignment
+// line, comments included, is valid UTF-8 with no control character but the tab
+// and no U+2028 or U+2029, and every line that is not blank or a comment is a one-line assignment
 // ("NAME=value" or "export NAME=value") whose value is either unquoted and made
 // only of safe characters (see singleLineValue), or wrapped in single or double
 // quotes that open and close on that line. One line
@@ -239,6 +242,14 @@ func envVariableNames(ctx context.Context, projectPath, rel string) ([]string, e
 		if first {
 			text = strings.TrimPrefix(text, "\ufeff")
 			first = false
+		}
+		// Checked before comments are skipped: readers of .env files disagree on
+		// these (python-dotenv ends a line at a lone "\r"), so a comment here can
+		// hide the start of a quoted value.
+		if !utf8.ValidString(text) || strings.ContainsFunc(text, func(r rune) bool {
+			return r != '\t' && (unicode.IsControl(r) || r == '\u2028' || r == '\u2029')
+		}) {
+			return nil, errUndelimitableValue
 		}
 		line := strings.TrimSpace(text)
 		if line == "" || strings.HasPrefix(line, "#") {
@@ -349,7 +360,9 @@ func singleLineValue(value string) bool {
 		return true
 	}
 	if q := value[0]; q == '"' || q == '\'' {
-		end := closingQuote(value[1:], q)
+		// No escape is honoured when looking for the closing quote: a quoted
+		// value with a backslash is refused below.
+		end := strings.IndexByte(value[1:], q)
 		if end < 0 {
 			return false
 		}
@@ -381,13 +394,6 @@ func singleLineValue(value string) bool {
 	return true
 }
 
-// closingQuote returns the index in text of the first quote q, which closes a
-// value opened with q, or -1 when the line never closes it. No escape is
-// honoured: a quoted value with a backslash is refused by the caller.
-func closingQuote(text string, q byte) int {
-	return strings.IndexByte(text, q)
-}
-
 func validEnvName(name string) bool {
 	if name == "" {
 		return false
@@ -401,6 +407,11 @@ func validEnvName(name string) bool {
 	}
 	return true
 }
+
+// oneLine keeps a path on its header line: a line break in a name would leave a
+// line that isEnvNamesListing does not recognise. The backslash is escaped too,
+// so two different paths never share a header.
+var oneLine = strings.NewReplacer(`\`, `\\`, "\n", `\n`, "\r", `\r`)
 
 // writeEnvNames gives the worker the variable names of the blocked .env*
 // files, never their values, in .delegient/env-names.txt. The file is kept out
@@ -435,7 +446,7 @@ func writeEnvNames(ctx context.Context, project domain.ProjectRecord, workspaceP
 			logger.Warn("cannot read names of a blocked .env* path; listing it without names", "path", rel)
 			names = nil
 		}
-		fmt.Fprintf(&out, "\n# %s\n", rel)
+		fmt.Fprintf(&out, "\n# %s\n", oneLine.Replace(rel))
 		for _, name := range names {
 			out.WriteString(name + "\n")
 		}
