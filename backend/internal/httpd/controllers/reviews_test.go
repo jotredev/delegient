@@ -565,3 +565,14 @@ func TestReviewsListIncludesEveryActiveReviewer(t *testing.T) {
 		t.Fatalf("body = %s, want an empty activeReviewers array, never null", body)
 	}
 }
+
+func TestReviewListExposesDeniedCommands(t *testing.T) {
+	run := domain.ReviewRun{ID: "run-1", Status: domain.ReviewRunFailed, DeniedCommandCount: 3, DeniedCommands: []string{"git push", "curl"}}
+	svc := &fakeReviewService{list: reviewcore.SessionReviews{Runs: []domain.ReviewRun{run}}}
+	srv := newReviewTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "GET", "/api/v1/sessions/mer-1/reviews", "")
+	if status != http.StatusOK || !strings.Contains(string(body), `"deniedCommandCount":3`) || !strings.Contains(string(body), `"deniedCommands":["git push","curl"]`) {
+		t.Fatalf("status=%d body=%s", status, body)
+	}
+}

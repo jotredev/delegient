@@ -23,7 +23,7 @@ func TestReviewerPermissionPolicyReadCommands(t *testing.T) {
 			if tt.Allowed {
 				want = "allow"
 			}
-			got, handled := reviewerPermissionPolicy("proj-7")(ports.PermissionModeAuto, request)
+			got, handled := reviewerPermissionPolicy("proj-7", nil)(ports.PermissionModeAuto, request)
 			if !handled || got != want {
 				t.Fatalf("policy for %q = (%q, %v), want (%q, true)", tt.Command, got, handled, want)
 			}

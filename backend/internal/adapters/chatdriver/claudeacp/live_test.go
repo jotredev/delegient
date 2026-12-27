@@ -55,7 +55,7 @@ func TestLiveClaudeACP(t *testing.T) {
 		t.Skip("set DELEGIENT_LIVE_CLAUDE_ACP=1 to run against the local Claude Code account")
 	}
 
-	driver := New(claudecode.New(), nil, nil)
+	driver := New(claudecode.New(), nil, nil, nil)
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	if _, err := driver.Probe(ctx); err != nil {
@@ -131,7 +131,7 @@ func TestLiveClaudeACPReadOnlyRejectsWrites(t *testing.T) {
 	git(ctx, "commit", "-q", "-m", "init")
 	head := git(ctx, "rev-parse", "HEAD")
 
-	driver := New(claudecode.New(), nil, nil)
+	driver := New(claudecode.New(), nil, nil, nil)
 	dataDir := t.TempDir()
 	t.Cleanup(func() { _ = persistenthost.Shutdown(context.Background(), dataDir, "live-claude-readonly") })
 	conversation, err := driver.Start(ctx, ports.ChatStartConfig{
@@ -208,7 +208,7 @@ func TestLiveClaudeBackgroundTaskNaming(t *testing.T) {
 		t.Skip("set DELEGIENT_LIVE_CLAUDE_ACP=1 to run against the local Claude Code account")
 	}
 	service := chatsvc.New(chatsvc.Options{
-		Drivers: backgroundNamingRegistry{New(claudecode.New(), nil, nil)}, NewID: uuid.NewString,
+		Drivers: backgroundNamingRegistry{New(claudecode.New(), nil, nil, nil)}, NewID: uuid.NewString,
 	})
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()

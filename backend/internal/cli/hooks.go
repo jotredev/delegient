@@ -1173,6 +1173,13 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 	if domain.AgentHarness(agent) == domain.HarnessClaudeCode && event == "permission-request" {
 		// Answered here, so the reviewer never parks in blocked (#4810).
 		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("DELEGIENT_REVIEW_WORKER_SESSION_ID")))
+		if out.HookSpecificOutput.Decision.Behavior == "deny" {
+			// Before the answer: the reviewer cannot end its turn until this
+			// hook exits, so the denial is on disk before the pass can end.
+			if err := recordReviewDenial(c.deps.Now(), reviewSessionID, payload); err != nil {
+				c.reportHookFailure(agent, event, reviewSessionID, fmt.Errorf("record denied command: %w", err))
+			}
+		}
 		if err := json.NewEncoder(c.deps.Out).Encode(out); err != nil {
 			c.reportHookFailure(agent, event, reviewSessionID, fmt.Errorf("write permission response: %w", err))
 		}
@@ -1200,6 +1207,38 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 		c.reportHookFailure(agent, event, reviewSessionID, err)
 	}
 	return nil
+}
+
+// recordReviewDenial appends the closed-list label of a denied call to the
+// review's denial file, which the daemon consumes before it changes a pass. It
+// is a local write: the hook waits for no one.
+func recordReviewDenial(at time.Time, reviewSessionID string, payload []byte) error {
+	var p struct {
+		ToolName  string `json:"tool_name"`
+		ToolInput struct {
+			Command string `json:"command"`
+		} `json:"tool_input"`
+	}
+	_ = json.Unmarshal(payload, &p)
+	dataDir := strings.TrimSpace(os.Getenv("DELEGIENT_DATA_DIR"))
+	if dataDir == "" {
+		return errors.New("DELEGIENT_DATA_DIR is not set")
+	}
+	launchID := validLaunchID(os.Getenv("DELEGIENT_RUNTIME_LAUNCH_ID"))
+	if launchID == "" {
+		launchID = validLaunchID(hookLaunchID(payload))
+	}
+	line := domain.ReviewDenial{At: at, LaunchID: launchID, Label: domain.ReviewDeniedLabel(p.ToolName, p.ToolInput.Command)}.Line()
+	path := domain.ReviewDenialPath(dataDir, reviewSessionID)
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // reviewSessionID is bounded by sessionIDPattern.
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(line)
+	return errors.Join(err, file.Close())
 }
 
 // Aider's notification callback is synchronous and inherits the interactive

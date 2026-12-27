@@ -9,7 +9,7 @@ import (
 )
 
 func TestOpenInterpreterChatIsUnsupported(t *testing.T) {
-	registry := Build(nil, nil)
+	registry := Build(nil, nil, nil)
 	if registry.SupportsChat(domain.HarnessOpenInterpreter) {
 		t.Fatal("Open Interpreter exposed in Chat before its ACP mode is qualified")
 	}

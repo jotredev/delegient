@@ -28101,6 +28101,12 @@ components:
           type:
           - "null"
           - string
+        deniedCommandCount:
+          type: integer
+        deniedCommands:
+          items:
+            type: string
+          type: array
         endedAt:
           format: date-time
           type:
@@ -28201,6 +28207,7 @@ components:
       - githubReviewId
       - createdAt
       - autoInjectReview
+      - deniedCommandCount
       - ruleChecks
       type: object
     ReviewRunResponse:
@@ -32812,6 +32819,12 @@ components:
         at:
           format: date-time
           type: string
+        deniedCommandCount:
+          type: integer
+        deniedCommands:
+          items:
+            type: string
+          type: array
         reason:
           enum:
           - ""
@@ -32828,6 +32841,7 @@ components:
       required:
       - reason
       - at
+      - deniedCommandCount
       type: object
     WorkflowReviewerResponse:
       properties:
@@ -32885,6 +32899,12 @@ components:
         createdAt:
           format: date-time
           type: string
+        deniedCommandCount:
+          type: integer
+        deniedCommands:
+          items:
+            type: string
+          type: array
         githubReviewId:
           type: string
         reviewerHarness:
@@ -32927,6 +32947,7 @@ components:
       - body
       - createdAt
       - ruleChecks
+      - deniedCommandCount
       type: object
     WorkflowRuleCheckResponse:
       properties:

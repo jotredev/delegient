@@ -475,7 +475,9 @@ func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 			RunID: run.ID, Round: i + 1, Commit: run.TargetSHA, Status: string(run.Status), Verdict: string(run.Verdict),
 			Body: run.Body, CreatedAt: run.CreatedAt, RuleChecks: make([]RuleCheckView, 0, len(run.RuleChecks)),
 			ReviewerHarness: string(run.Harness), ReviewerModel: run.ReviewerModel, TriggerSource: string(run.TriggerSource),
-			GithubReviewID: run.GithubReviewID,
+			GithubReviewID:     run.GithubReviewID,
+			DeniedCommandCount: run.DeniedCommandCount,
+			DeniedCommands:     append([]string(nil), run.DeniedCommands...),
 		}
 		if run.GithubReviewID != "" {
 			round.ThreadIDs = append([]string(nil), snap.ThreadsByReview[run.GithubReviewID]...)
@@ -508,7 +510,8 @@ func (s *Service) buildReviewer(snap Snapshot) ReviewerView {
 			if run.EndedAt != nil {
 				at = *run.EndedAt
 			}
-			rv.LastFailure = &ReviewerFailureView{Reason: string(run.FailureReason), At: at}
+			rv.LastFailure = &ReviewerFailureView{Reason: string(run.FailureReason), At: at,
+				DeniedCommandCount: run.DeniedCommandCount, DeniedCommands: append([]string(nil), run.DeniedCommands...)}
 		}
 	}
 	rv.State = domain.DeriveReviewerState(snap.Facts.ReviewRunning, verdict)

@@ -31,6 +31,7 @@ type Store struct {
 	qw                    *gen.Queries // bound to the single writer connection
 	qr                    *gen.Queries // bound to the reader pool
 	writeMu               *contextMutex
+	denials               *reviewDenials
 	usageTelemetryAllowed func() bool
 	// The session search index lives in its own file, search.db
 	// (storage/sqlite/search_db.go), and is optional: nothing outside search
@@ -127,6 +128,8 @@ type contextMutex struct {
 	acquired time.Time
 	slowHold time.Duration
 	onSlow   atomic.Pointer[func(caller string, held time.Duration)]
+	// acquiredHook runs under the lock before its holder does anything else.
+	acquiredHook func()
 }
 
 func newContextMutex() *contextMutex {
@@ -137,7 +140,14 @@ func newContextMutex() *contextMutex {
 
 func (m *contextMutex) Lock() {
 	<-m.token
+	m.took()
+}
+
+func (m *contextMutex) took() {
 	m.acquired = time.Now()
+	if m.acquiredHook != nil {
+		m.acquiredHook()
+	}
 }
 
 func (m *contextMutex) LockContext(ctx context.Context) error {
@@ -152,7 +162,7 @@ func (m *contextMutex) LockContext(ctx context.Context) error {
 			m.token <- struct{}{}
 			return err
 		}
-		m.acquired = time.Now()
+		m.took()
 		return nil
 	}
 }
@@ -218,13 +228,16 @@ func (s *Store) conversationReader(ctx context.Context) *gen.Queries {
 
 // NewStore wraps an opened writer + reader *sql.DB (see Open) as a Store.
 func NewStore(writeDB, readDB *sql.DB) *Store {
-	return &Store{
+	s := &Store{
 		writeDB: writeDB,
 		readDB:  readDB,
 		qw:      gen.New(utcTimes{writeDB}),
 		qr:      gen.New(utcTimes{readDB}),
 		writeMu: newContextMutex(),
+		denials: &reviewDenials{},
 	}
+	s.writeMu.acquiredHook = s.drainReviewDenials
+	return s
 }
 
 // RewriteLegacyPaths migrates old paths in SQLite and app-owned state files.
@@ -256,6 +269,12 @@ func (s *Store) StartTimestampRepair(repair func(context.Context) error) {
 func (s *Store) Close() error {
 	if s.stopTimestampRepair != nil {
 		s.stopTimestampRepair()
+	}
+	// Denials still queued are written before the database closes.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if s.writeMu.LockContext(ctx) == nil {
+		s.writeMu.Unlock()
 	}
 	err := s.writeDB.Close()
 	if e := s.readDB.Close(); e != nil && err == nil {

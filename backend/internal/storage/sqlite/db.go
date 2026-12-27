@@ -20,6 +20,7 @@ import (
 
 	"github.com/pressly/goose/v3"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	sqlitestore "github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
 
 	// modernc.org/sqlite is the pure-Go (CGO-free) SQLite driver — chosen so the
@@ -226,6 +227,7 @@ func openWithTimestampOptions(dataDir string, opts timestampOpenOptions) (*Store
 		_ = writeDB.Close()
 		return nil, err
 	}
+	store.SetReviewDenialDir(domain.ReviewDenialDir(dataDir))
 	store.StartTimestampRepair(func(ctx context.Context) error {
 		if opts.repairDone != nil {
 			defer close(opts.repairDone)

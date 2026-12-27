@@ -473,7 +473,7 @@ func Run(buildVersion string) (retErr error) {
 		}
 		agentSvc.InvalidateAgentAuthentication(string(domain.HarnessClaudeCode))
 		agentSvc.RecheckAgent(string(domain.HarnessClaudeCode))
-	})
+	}, store.QueueReviewDenial)
 
 	// Daemon-owned preferences. The store's type is field-compatible with the
 	// service's, adapted here so neither package imports the other. Offering

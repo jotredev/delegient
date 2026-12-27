@@ -408,6 +408,15 @@ func (s *Store) MarkReviewRunsFirstActivity(ctx context.Context, reviewID, launc
 	})
 }
 
+// reviewDeniedLabels reads a stored label list; it is never nil.
+func reviewDeniedLabels(stored string) []string {
+	labels := []string{}
+	if err := json.Unmarshal([]byte(stored), &labels); err != nil || labels == nil {
+		return []string{}
+	}
+	return labels
+}
+
 type reviewRunPatchSQL struct {
 	verdict            string
 	body               sql.NullString
@@ -734,6 +743,8 @@ func reviewRunFromRow(r gen.ReviewRun) domain.ReviewRun {
 	}
 	return domain.ReviewRun{
 		FailureReason:           r.FailureReason,
+		DeniedCommandCount:      int(r.DeniedCommandCount),
+		DeniedCommands:          reviewDeniedLabels(r.DeniedCommands),
 		CancelledBy:             r.CancelledBy,
 		LaunchID:                r.LaunchID,
 		LaunchingAt:             nullTimeToTimePtr(r.LaunchingAt),

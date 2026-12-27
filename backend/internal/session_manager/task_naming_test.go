@@ -35,7 +35,7 @@ func (l *taskNamingLauncher) DrainChatQueue(ctx context.Context, id domain.Sessi
 }
 
 func TestTaskNamingAllShippedAgents(t *testing.T) {
-	drivers := chatregistry.Build(nil, nil)
+	drivers := chatregistry.Build(nil, nil, nil)
 	for _, agent := range agentregistry.Harnessed() {
 		t.Run(string(agent.Harness), func(t *testing.T) {
 			launcher := &taskNamingLauncher{result: `{"title":"Fix login redirect","slug":"login-redirect"}`}
