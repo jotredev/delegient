@@ -103,7 +103,7 @@ func TestReviewPromptWithoutDiffReadsOnlyExactBlobs(t *testing.T) {
 			want: []string{"git show mmm:<path>", "added or modified", "git show aaa:<path>", "Withheld paths, never read either side of them: \"config/.env\""},
 		},
 		"nothing was listed": {
-			want: []string{"git show <merge-base>:<path>", "git show aaa:<path>", "not the tip of the base", "If you cannot determine it, do not approve"},
+			want: []string{"git show <merge-base>:<path>", "git show aaa:<path>", "the common ancestor of the pull request's base and the queued commit, not the tip of the base", "do not read the old side and do not approve"},
 		},
 	} {
 		t.Run(name, func(t *testing.T) {

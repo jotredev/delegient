@@ -413,7 +413,7 @@ func reviewDiffText(diffs []reviewDiff) string {
 			base, find := d.MergeBase, ""
 			if base == "" {
 				base = "<merge-base>"
-				find = " <merge-base> is the merge base of the pull request's base and the queued commit, not the tip of the base. If you cannot determine it, do not approve."
+				find = " <merge-base> is the common ancestor of the pull request's base and the queued commit, not the tip of the base; if you cannot determine it, do not read the old side and do not approve."
 			}
 			withheld := ""
 			if len(d.Omitted) > 0 {
