@@ -383,6 +383,7 @@ func (l *agentLauncher) invocation(spec LaunchSpec) ports.ReviewInvocation {
 		RunFilePath:     l.runFile,
 		Prompt:          prompt,
 		SystemPrompt:    systemPrompt,
+		DiffFiles:       diffFiles(spec.Diffs),
 	}
 }
 

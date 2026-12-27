@@ -32,6 +32,11 @@ func TestReviewPromptPointsEachPullRequestAtItsDiffFile(t *testing.T) {
 			t.Errorf("prompt lacks %q:\n%s", want, prompt)
 		}
 	}
+	for _, unwanted := range []string{"Read tool", "NOT REVIEWED", "could NOT"} {
+		if strings.Contains(prompt, unwanted) {
+			t.Errorf("prompt has %q:\n%s", unwanted, prompt)
+		}
+	}
 }
 
 func TestReviewPromptStatesAMissingDiff(t *testing.T) {
@@ -41,9 +46,27 @@ func TestReviewPromptStatesAMissingDiff(t *testing.T) {
 	})
 	for _, want := range []string{
 		"run run-1 (u): Delegient could NOT generate the diff (the base commit is not in this repository)",
-		"Do not treat any terminal output as the complete diff",
-		"say in your summary",
+		"Never request the diff of the whole range",
+		"git diff --name-status <base-sha>...aaa",
+		"one file at a time",
+		"Say in your summary",
 	} {
+		if !strings.Contains(prompt, want) {
+			t.Errorf("prompt lacks %q:\n%s", want, prompt)
+		}
+	}
+	if strings.Contains(prompt, diffEndMarker) {
+		t.Errorf("prompt asks to read a diff file that does not exist:\n%s", prompt)
+	}
+}
+
+func TestReviewPromptForbidsApprovingAnUnreviewedFile(t *testing.T) {
+	const renamed = `".env" -> "settings.txt"`
+	prompt, _ := reviewTexts(LaunchSpec{
+		Harness: domain.ReviewerClaudeCode, WorkerID: "w-1", RunID: "run-1", PRURL: "u", TargetSHA: "aaa",
+		Diffs: []reviewDiff{{RunID: "run-1", PRURL: "u", Head: "aaa", MergeBase: "m", Path: "/d.patch", Lines: 4, Unreviewed: []string{renamed}}},
+	})
+	for _, want := range []string{"NOT REVIEWED: " + renamed, "You cannot approve", "changes_requested", "a person"} {
 		if !strings.Contains(prompt, want) {
 			t.Errorf("prompt lacks %q:\n%s", want, prompt)
 		}

@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 
@@ -155,27 +156,25 @@ func TestWriteReviewDiffNamesBinaryFiles(t *testing.T) {
 	}
 }
 
+// Files are withheld by name, as .agents/rules/no-env-values.md says, and both
+// sides of a rename that touches such a name.
 func TestWriteReviewDiffWithholdsEnvFiles(t *testing.T) {
 	const secret = "s3cr3t-value-must-not-appear"
 	body := func(name string) string {
-		return "A=1\nB=2\nC=3\nD=4\nTOKEN=" + secret + "-" + name + "\n"
+		return name + "1\n" + name + "2\n" + name + "3\n" + name + "4\nTOKEN=" + secret + "-" + name + "\n"
 	}
 	r := newDiffRepo(t)
 	r.write(".env", body("root"))
 	r.write("config/.Env.local", body("nested"))
 	r.write("renamed/.ENV.prod", body("renamed"))
-	r.write("copied/.env.shared", body("copied"))
-	r.write("moved-in.txt", "x\ny\nz\nTOKEN="+secret+"-moved-in\n")
+	r.write("moved-in.txt", body("movedin"))
 	r.write("code.go", "package a\n")
 	base := r.commit("base")
-	r.write(".env", body("root-changed"))
-	r.write("config/.Env.local", body("nested-changed"))
+	r.write(".env", body("rootchanged"))
+	r.write("config/.Env.local", body("nestedchanged"))
 	r.git("mv", "renamed/.ENV.prod", "renamed/settings.txt")
 	r.write("renamed/settings.txt", body("renamed")+"E=5\n")
-	r.write("copied/plain.txt", body("copied"))
-	r.git("mv", "moved-in.txt", "sub.envs.txt")
-	r.git("mv", "sub.envs.txt", ".envrc")
-	r.write(".env.d/keys", body("dir"))
+	r.git("mv", "moved-in.txt", ".envrc")
 	r.write("code.go", "package b\n")
 	head := r.commit("change")
 
@@ -183,58 +182,42 @@ func TestWriteReviewDiffWithholdsEnvFiles(t *testing.T) {
 	if strings.Contains(text, secret) {
 		t.Fatalf("an .env value reached the diff file:\n%s", text)
 	}
-	for _, name := range []string{".env", "config/.Env.local", "renamed/.ENV.prod", "renamed/settings.txt", "copied/plain.txt", ".envrc", "moved-in.txt", ".env.d/keys"} {
-		if !strings.Contains(text, `# content withheld (.env* values): "`+name+`"`) {
+	for _, name := range []string{".env", "config/.Env.local", "renamed/.ENV.prod", "renamed/settings.txt", ".envrc", "moved-in.txt"} {
+		if !strings.Contains(text, `# content withheld (.env*): "`+name+`"`) {
 			t.Errorf("diff file does not name %s; omitted=%v", name, got.Omitted)
 		}
+	}
+	const unreviewed = `"renamed/.ENV.prod" -> "renamed/settings.txt"`
+	if len(got.Unreviewed) != 1 || got.Unreviewed[0] != unreviewed || !strings.Contains(text, "# NOT REVIEWED (.env* file renamed to a normal name): "+unreviewed) {
+		t.Errorf("Unreviewed = %v\n%s", got.Unreviewed, text)
+	}
+	if !strings.Contains(text, `# renamed to a .env* name: "moved-in.txt" -> ".envrc"`) {
+		t.Errorf("diff file does not report the rename into .envrc:\n%s", text)
 	}
 	if !strings.Contains(text, "+package b") {
 		t.Fatalf("diff lacks the code change:\n%s", text)
 	}
 }
 
-// An exact copy of a .env* file that did not itself change: git pairs it with
-// nothing, so only its content identifies it.
-func TestWriteReviewDiffWithholdsCopyOfUnchangedEnvFile(t *testing.T) {
-	r := newDiffRepo(t)
-	r.write("app/.env", "TOKEN=unchanged-secret\n")
-	base := r.commit("base")
-	r.write("notes.txt", "TOKEN=unchanged-secret\n")
-	head := r.commit("copy")
-
-	text, _ := r.diff(base, head)
-	if strings.Contains(text, "unchanged-secret") || !strings.Contains(text, `"notes.txt"`) {
-		t.Fatalf("unexpected diff file:\n%s", text)
-	}
-}
-
-// Edited copies of a .env* file: git's default copy detection does not look at
-// unchanged sources, and never pairs two new files or a file that already
-// existed.
-func TestWriteReviewDiffWithholdsEditedEnvCopies(t *testing.T) {
-	const secrets = "TOKEN=s3cr3t-token-value\nexport API_KEY=\"s3cr3t-api-key\"\nDB=s3cr3t-db-url\n"
-	// Too short to be matched line by line: only copy detection finds these.
-	const short = "A=zq1\nB=zq2\nC=zq3\nD=zq4\nE=zq5\nF=zq6\n"
+// Nothing but the name of a file hides it: not its folder, not content it
+// shares with a .env* file, not resembling one.
+func TestWriteReviewDiffShowsFilesNotNamedEnv(t *testing.T) {
+	const values = "TOKEN=placeholder-value-1\nURL=placeholder-value-2\n"
 	for _, tt := range []struct {
 		name          string
 		before, after map[string]string
-		leak          []string
+		want          string
 	}{
-		{"unchanged source, line added",
-			map[string]string{"config/.env": secrets},
-			map[string]string{"settings.txt": secrets + "# copied\n"}, []string{"s3cr3t"}},
-		{"unchanged source, short values",
-			map[string]string{"config/.env": short},
-			map[string]string{"settings.txt": short + "# copied\n"}, []string{"zq1", "zq6"}},
-		{"new source",
-			nil,
-			map[string]string{".env": secrets, "settings.txt": "# copied\n" + secrets}, []string{"s3cr3t"}},
-		{"pasted into an existing file",
-			map[string]string{".env": secrets, "notes.md": "notes\n"},
-			map[string]string{"notes.md": "notes\n  API_KEY=\"s3cr3t-api-key\"\r\n"}, []string{"s3cr3t"}},
-		{"removed from an existing file",
-			map[string]string{".env": secrets, "notes.md": "notes\n" + secrets},
-			map[string]string{"notes.md": "notes\n"}, []string{"s3cr3t"}},
+		{"folder named .envs", nil, map[string]string{".envs/main.go": "package hidden\n"}, "+package hidden"},
+		{"folder named .env.d", nil, map[string]string{"a/.env.d/keys.go": "package keys\n"}, "+package keys"},
+		{"twin of a new example file", nil,
+			map[string]string{".env.example": "package twin\n", "twin.go": "package twin\n"}, "+++ b/twin.go\n@@ -0,0 +1 @@\n+package twin"},
+		{"empty file shared with an empty example", map[string]string{".env.example": "", "__init__.py": ""},
+			map[string]string{"__init__.py": "import os\n"}, "+import os"},
+		{"edited copy of an unchanged .env", map[string]string{"config/.env": values},
+			map[string]string{"settings.txt": values + "# copied\n"}, "+# copied"},
+		{"line also present in a .env", map[string]string{".env": values, "notes.md": "notes\n"},
+			map[string]string{"notes.md": "notes\nTOKEN=placeholder-value-1\n"}, "+TOKEN=placeholder-value-1"},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			r := newDiffRepo(t)
@@ -246,19 +229,77 @@ func TestWriteReviewDiffWithholdsEditedEnvCopies(t *testing.T) {
 			for name, content := range tt.after {
 				r.write(name, content)
 			}
-			r.write("code.go", "package b\n")
 			head := r.commit("change")
 
-			text, _ := r.diff(base, head)
-			for _, value := range tt.leak {
-				if strings.Contains(text, value) {
-					t.Fatalf("an .env value reached the diff file:\n%s", text)
-				}
-			}
-			if !strings.Contains(text, "+package b") {
-				t.Fatalf("diff lacks the code change:\n%s", text)
+			text, got := r.diff(base, head)
+			if !strings.Contains(text, tt.want) || len(got.Unreviewed) != 0 {
+				t.Fatalf("diff file lacks %q (unreviewed %v):\n%s", tt.want, got.Unreviewed, text)
 			}
 		})
+	}
+}
+
+// A literal exclude pathspec also matches everything under that path, so a
+// .env file replaced by a folder must not take the folder's files with it.
+func TestWriteReviewDiffEnvFileReplacedByFolder(t *testing.T) {
+	r := newDiffRepo(t)
+	r.write(".env", "TOKEN=replaced-file-secret\n")
+	base := r.commit("base")
+	r.git("rm", "-q", ".env")
+	r.write(".env/main.go", "package visible\n\nfunc run() {}\n")
+	r.write(".env/.env.local", "TOKEN=nested-secret\n")
+	head := r.commit("change")
+
+	text, _ := r.diff(base, head)
+	if !strings.Contains(text, "+package visible") || strings.Contains(text, "secret") {
+		t.Fatalf("unexpected diff file:\n%s", text)
+	}
+}
+
+func TestWriteReviewDiffIgnoresReplaceRefs(t *testing.T) {
+	r := newDiffRepo(t)
+	r.write("a.txt", "one\n")
+	base := r.commit("base")
+	r.write("a.txt", "what the pull request changes\n")
+	head := r.commit("head")
+	r.git("switch", "-q", "-c", "other", base)
+	r.write("a.txt", "what a replace ref claims\n")
+	r.git("replace", head, r.commit("other"))
+
+	text, _ := r.diff(base, head)
+	if !strings.Contains(text, "+what the pull request changes") || strings.Contains(text, "replace ref claims") {
+		t.Fatalf("a replace ref altered the diff:\n%s", text)
+	}
+}
+
+func TestWriteReviewDiffPartialCloneFailsWithoutFetching(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell script")
+	}
+	source := newDiffRepo(t)
+	source.write("a.txt", "one\n")
+	base := source.commit("base")
+	source.write("a.txt", "two\n")
+	head := source.commit("head")
+	source.git("config", "uploadpack.allowFilter", "true")
+	clone := diffRepo{t: t, dir: t.TempDir()}
+	clone.git("clone", "-q", "--filter=blob:none", "--no-checkout", "file://"+filepath.ToSlash(source.dir), ".")
+	marker := filepath.Join(t.TempDir(), "transport-ran")
+	script := filepath.Join(t.TempDir(), "upload-pack.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\necho ran >> '"+marker+"'\nexec git-upload-pack \"$@\"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	clone.git("config", "remote.origin.uploadpack", script)
+
+	path := filepath.Join(t.TempDir(), "diff.patch")
+	got := writeReviewDiff(context.Background(), clone.dir, []string{base}, head, path)
+	if got.Err == "" {
+		t.Fatalf("diff = %+v, want a failure for the missing objects", got)
+	}
+	for _, name := range []string{marker, path} {
+		if _, err := os.Stat(name); !os.IsNotExist(err) {
+			t.Fatalf("%s exists (stat err %v)", name, err)
+		}
 	}
 }
 
@@ -384,6 +425,10 @@ func TestPrepareInvocationWritesOneDiffPerQueuedTask(t *testing.T) {
 		t.Fatal(err)
 	}
 	dir := filepath.Dir(inv.TaskPromptFile)
+	wantFiles := []string{filepath.Join(dir, "diff-run-1.patch"), filepath.Join(dir, "diff-run-2.patch")}
+	if !slices.Equal(inv.DiffFiles, wantFiles) {
+		t.Fatalf("DiffFiles = %v, want %v", inv.DiffFiles, wantFiles)
+	}
 	for run, want := range map[string]string{"run-1": "+first change", "run-2": "+second change"} {
 		path := filepath.Join(dir, "diff-"+run+".patch")
 		data, err := os.ReadFile(path)

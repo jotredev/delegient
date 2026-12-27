@@ -1,6 +1,7 @@
 package claudecode
 
 import (
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -149,7 +150,7 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 	operands, optionsEnded := 0, false
 	for i := 0; i < len(args); i++ {
 		arg := args[i].text
-		if envFilePath.MatchString(arg) {
+		if namesEnvFile(arg) {
 			return false
 		}
 		if !optionsEnded && arg == "--" {
@@ -185,7 +186,7 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 				return false
 			}
 			value, valueStart = args[i].text, 0
-			if strings.HasPrefix(value, "-") || envFilePath.MatchString(value) {
+			if strings.HasPrefix(value, "-") || namesEnvFile(value) {
 				return false
 			}
 		}
@@ -199,9 +200,20 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 	return true
 }
 
-// envFilePath matches a .env* name at the start of any path or revision part.
+// namesEnvFile reports whether a word names a .env* file: the last component of
+// a path, or of the path after a revision, on either side of a range. Folders do
+// not count, but a word that could be either, such as .envs, is taken as a file.
 // See .agents/rules/no-env-values.md.
-var envFilePath = regexp.MustCompile(`(?i)(^|[/\\:=(,])\.env`)
+func namesEnvFile(word string) bool {
+	for _, side := range strings.Split(strings.ReplaceAll(word, "...", ".."), "..") {
+		name := path.Clean(strings.ReplaceAll(side, `\`, "/"))
+		name = name[strings.LastIndexAny(name, "/:=(,")+1:]
+		if strings.HasPrefix(strings.ToLower(name), ".env") {
+			return true
+		}
+	}
+	return false
+}
 
 var windowsDrive = regexp.MustCompile(`^[A-Za-z]:`)
 
