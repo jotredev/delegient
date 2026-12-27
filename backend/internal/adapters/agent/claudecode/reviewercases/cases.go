@@ -133,6 +133,13 @@ var rejected = [][2]string{
 	{"env blob in a symmetric range", "git diff HEAD:a.go...HEAD:.env"},
 	{"envrc", "git log -p -- .envrc"},
 	{"env at revision", "git show HEAD:.env"},
+	// Git allows these characters in a file name, so none of them ends it.
+	{"env name with a comma", "git show HEAD:config/.env.prod,backup"},
+	{"env name with an equals sign", "git show HEAD:config/.env=backup"},
+	{"env name with a parenthesis", "git show 'HEAD:config/.env(backup)'"},
+	{"env name with a colon", "git show HEAD:config/.env:backup"},
+	{"env root name with a colon", "git show HEAD:.env:backup"},
+	{"env path with a comma", "git diff main...topic -- config/.env,backup"},
 	{"env in index", "git show :.env"},
 	{"env dot slash", "git show HEAD:./.Env"},
 	{"env quoted", "git show 'HEAD:.env'"},
