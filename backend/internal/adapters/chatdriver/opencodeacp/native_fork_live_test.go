@@ -28,7 +28,7 @@ func TestLiveNativeACPForks(t *testing.T) {
 		t.Skip("set DELEGIENT_LIVE_NATIVE_FORKS=1 to verify installed authenticated ACP providers")
 	}
 	drivers := []ports.ChatDriver{
-		claudeacp.New(claudecode.New(), nil, nil),
+		claudeacp.New(claudecode.New(), nil, nil, nil),
 		New(opencode.New(), nil),
 		kimiacp.New(kimi.New(), nil),
 		ompacp.New(omp.New(), nil),

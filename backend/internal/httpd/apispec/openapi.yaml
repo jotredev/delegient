@@ -28101,6 +28101,12 @@ components:
           type:
           - "null"
           - string
+        deniedCommandCount:
+          type: integer
+        deniedCommands:
+          items:
+            type: string
+          type: array
         endedAt:
           format: date-time
           type:
@@ -32812,6 +32818,12 @@ components:
         at:
           format: date-time
           type: string
+        deniedCommandCount:
+          type: integer
+        deniedCommands:
+          items:
+            type: string
+          type: array
         reason:
           enum:
           - ""
@@ -32885,6 +32897,12 @@ components:
         createdAt:
           format: date-time
           type: string
+        deniedCommandCount:
+          type: integer
+        deniedCommands:
+          items:
+            type: string
+          type: array
         githubReviewId:
           type: string
         reviewerHarness:

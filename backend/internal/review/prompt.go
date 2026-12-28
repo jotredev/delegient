@@ -24,11 +24,10 @@ func reviewTexts(spec LaunchSpec) (prompt, systemPrompt string) {
 	rulesText := reviewRulesText(spec)
 	post, record, rules := reviewSubmitExamples(spec, rulesText != "")
 	prompt = fmt.Sprintf(`Review the requested implementation pull request(s) owned by worker session %[1]s.
-%[2]s
-
+%[2]s%[7]s
 Complete every review task in the queue autonomously. Do not ask the user whether to continue to the next PR, and do not stop after the first PR unless the provider or checkout is genuinely unusable for every queued task.
 
-For each task, use its queued head commit as the review target. Read PR metadata to identify the base commit, then use `+"`git diff <base-sha>...<head-commit-from-queue>`"+` to compare the PR's merge base with that target. Read source and tests at the target commit with `+"`git show`"+`. The worker may change the checkout while you review: do not substitute the working tree, local HEAD, or a newer PR head for the queued commit. Inspect relevant callers, callees, and repository guidance before drawing conclusions.
+For each task, use its queued head commit as the review target. Delegient writes the diff from the PR's merge base to that commit into a file for each run, listed below with how to read it. Read source and tests at the target commit with `+"`git show`"+`, one command at a time with no pipes, redirections, or chaining. To read one file, put the commit and path in single quotes and end with `+"`--`"+`: `+"`git show '<commit>:<path>' --`"+`. The worker may change the checkout while you review: do not substitute the working tree, local HEAD, or a newer PR head for the queued commit. Inspect relevant callers, callees, and repository guidance before drawing conclusions.
 
 Do these steps in order for each PR:
 1. Post a separate review on the pull request and capture its id in one call. Use the command below to attach inline comments and return the created GitHub review ID.
@@ -58,7 +57,7 @@ Do these steps in order for each PR:
 %[6]s
 If step 2 reports that the run was superseded, skip it without retrying and continue with the next queued PR.
 Do not retry a failing submit command more than twice. If step 1 still fails, go on to step 2 without --review-id. If step 2 still fails, stop and report the command's error output in your final message instead of trying again.`,
-		spec.WorkerID, queueText, post, record, rules, rulesText)
+		spec.WorkerID, queueText, post, record, rules, rulesText, reviewDiffText(spec.Diffs))
 	return prompt, systemPrompt
 }
 

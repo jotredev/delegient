@@ -295,3 +295,23 @@ describe("orchestrator defaults refreshed from Chat", () => {
 		await waitFor(() => expect(save).toHaveBeenCalledWith(expect.objectContaining({ orchestratorAgent: "goose", orchestratorModel: "", workerAgent: "codex" }), expect.any(Object)));
 	});
 });
+
+describe.each([false, true])("reviewer permissions notice, Cloud=%s", (cloud) => {
+	const notice = "This setting does not apply to the Claude Code reviewer.";
+
+	it("warns only when the reviewer is Claude Code", () => {
+		setup(cloud, undefined, { ...initialValues, reviewerHarness: "claude-code" }, "agents");
+		const row = screen.getByTestId("setting-reviewer-permissions");
+		expect(row).toHaveTextContent(notice);
+		expect(screen.getAllByText(notice)).toHaveLength(1);
+		// The amber is under 4.5:1 as text on white, so it only colors the icon.
+		const text = screen.getByText(notice).closest("p")!;
+		expect(text).toHaveClass("text-foreground");
+		expect(text.querySelector("svg")).toHaveClass("text-warning");
+	});
+
+	it("does not warn for another reviewer", () => {
+		setup(cloud, undefined, { ...initialValues, reviewerHarness: "codex" }, "agents");
+		expect(screen.queryByText(notice)).toBeNull();
+	});
+});

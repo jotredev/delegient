@@ -1,6 +1,6 @@
 import { useMutation } from "@tanstack/react-query";
 import { MAX_PROJECT_DISPLAY_NAME_LEN, ProjectSettingsFormView, ProjectSettingsInputRow, ProjectSettingsRow, ProjectSettingsSection, ProjectSettingsValueRow } from "@aoagents/product-ui";
-import { Pencil } from "@/components/app-icons";
+import { Pencil, TriangleAlert } from "@/components/app-icons";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { ProjectSettingsSaveState, ProjectSettingsSection as SettingsSection } from "./ProjectSettingsForm";
@@ -299,7 +299,10 @@ export function ProjectSettingsEditor({ initialValues, section, capabilities, de
 							onModelChange={(value) => updateConfig(fields.model, value)} onModeChange={(value) => updateConfig(fields.mode, value)} onEffortChange={(value) => updateConfig(fields.effort, value)} onValidityChange={(valid) => setValidity((current) => current[role] === valid ? current : { ...current, [role]: valid })} />
 							{capabilities.runtimeDefaults && agent === "cursor" && <SettingsOptionMenu aria-label={t(`settings.models.${role}Mode`)} value={draft[fields.mode]} triggerClassName="w-fit" options={[{ value: "", label: t("settings.cloudProject.agentMode") }, { value: "plan", label: t("settings.cloudProject.plan") }, { value: "ask", label: t("settings.cloudProject.ask") }]} onChange={(value) => updateConfig(fields.mode, value)} />}
 						</div></div></ProjectSettingsRow>)}
-						{settingRow(`${role}-permissions`, [fields.permissions], <ProjectSettingsRow label={t("settings.project.approval")}><div className="min-w-0"><ProjectRolePermissions role={role} agent={agent} value={draft[fields.permissions]} runtimeDefaults={capabilities.runtimeDefaults} onChange={updatePermissions} /></div></ProjectSettingsRow>)}
+						{settingRow(`${role}-permissions`, [fields.permissions], <ProjectSettingsRow label={t("settings.project.approval")} className="flex-wrap items-start justify-end gap-y-1.5 [&>:first-child]:mr-auto [&>:first-child]:min-h-control-md [&>:last-child]:contents"><div className="min-w-0"><ProjectRolePermissions role={role} agent={agent} value={draft[fields.permissions]} runtimeDefaults={capabilities.runtimeDefaults} onChange={updatePermissions} /></div>
+							{/* The Claude Code reviewer forces its own permission mode; the pick is still saved. */}
+							{role === "reviewer" && agent === "claude-code" ? <p className="flex basis-full items-center gap-1.5 text-xs text-foreground" role="status"><TriangleAlert className="shrink-0 text-warning" aria-hidden="true" />{t("settings.project.reviewerPermissionsIgnored")}</p> : null}
+						</ProjectSettingsRow>)}
 						{role === "worker" && capabilities.workerLimit && settingRow("workerLimit", ["maxParallelWorkers"], <ProjectWorkerLimitField value={draft.maxParallelWorkers ?? "5"} onChange={(maxParallelWorkers) => patch({ maxParallelWorkers })} />)}
 						{role === "orchestrator" && capabilities.autoMergeSubPRs && settingRow("autoMergeSubPRs", ["autoMergeSubPRs"], <ProjectAutoMergeSubPRsToggle checked={draft.autoMergeSubPRs ?? true} onCheckedChange={(autoMergeSubPRs) => patch({ autoMergeSubPRs })} />)}
 					</ProjectSettingsSection>;

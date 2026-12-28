@@ -270,7 +270,7 @@ func (q *Queries) GetReviewBySessionAndHarness(ctx context.Context, arg GetRevie
 }
 
 const getReviewRun = `-- name: GetReviewRun :one
-SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id
+SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id, denied_command_count, denied_commands
 FROM review_run WHERE id = ?
 `
 
@@ -307,12 +307,14 @@ func (q *Queries) GetReviewRun(ctx context.Context, id string) (ReviewRun, error
 		&i.CancelRequestedAt,
 		&i.EndedAt,
 		&i.RequesterSessionID,
+		&i.DeniedCommandCount,
+		&i.DeniedCommands,
 	)
 	return i, err
 }
 
 const getReviewRunBySessionPRAndSHA = `-- name: GetReviewRunBySessionPRAndSHA :one
-SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id
+SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id, denied_command_count, denied_commands
 FROM review_run WHERE session_id = ? AND pr_url = ? AND target_sha = ? ORDER BY created_at DESC LIMIT 1
 `
 
@@ -355,12 +357,14 @@ func (q *Queries) GetReviewRunBySessionPRAndSHA(ctx context.Context, arg GetRevi
 		&i.CancelRequestedAt,
 		&i.EndedAt,
 		&i.RequesterSessionID,
+		&i.DeniedCommandCount,
+		&i.DeniedCommands,
 	)
 	return i, err
 }
 
 const getReviewRunBySessionPRSHAAndHarness = `-- name: GetReviewRunBySessionPRSHAAndHarness :one
-SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id
+SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id, denied_command_count, denied_commands
 FROM review_run WHERE session_id = ? AND pr_url = ? AND target_sha = ? AND harness = ? ORDER BY created_at DESC LIMIT 1
 `
 
@@ -409,6 +413,8 @@ func (q *Queries) GetReviewRunBySessionPRSHAAndHarness(ctx context.Context, arg 
 		&i.CancelRequestedAt,
 		&i.EndedAt,
 		&i.RequesterSessionID,
+		&i.DeniedCommandCount,
+		&i.DeniedCommands,
 	)
 	return i, err
 }
@@ -488,7 +494,7 @@ func (q *Queries) InsertReviewRun(ctx context.Context, arg InsertReviewRunParams
 }
 
 const listActiveReviewRuns = `-- name: ListActiveReviewRuns :many
-SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id
+SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id, denied_command_count, denied_commands
 FROM review_run WHERE status IN ('queued', 'launching', 'running', 'cancelling') ORDER BY created_at ASC, id ASC
 `
 
@@ -532,6 +538,8 @@ func (q *Queries) ListActiveReviewRuns(ctx context.Context) ([]ReviewRun, error)
 			&i.CancelRequestedAt,
 			&i.EndedAt,
 			&i.RequesterSessionID,
+			&i.DeniedCommandCount,
+			&i.DeniedCommands,
 		); err != nil {
 			return nil, err
 		}
@@ -547,7 +555,7 @@ func (q *Queries) ListActiveReviewRuns(ctx context.Context) ([]ReviewRun, error)
 }
 
 const listActiveReviewRunsBySession = `-- name: ListActiveReviewRunsBySession :many
-SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id
+SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id, denied_command_count, denied_commands
 FROM review_run WHERE session_id = ? AND status IN ('queued', 'launching', 'running', 'cancelling') ORDER BY created_at DESC
 `
 
@@ -590,6 +598,8 @@ func (q *Queries) ListActiveReviewRunsBySession(ctx context.Context, sessionID d
 			&i.CancelRequestedAt,
 			&i.EndedAt,
 			&i.RequesterSessionID,
+			&i.DeniedCommandCount,
+			&i.DeniedCommands,
 		); err != nil {
 			return nil, err
 		}
@@ -861,7 +871,7 @@ func (q *Queries) ListLiveReviewerHandles(ctx context.Context) ([]ListLiveReview
 }
 
 const listPendingReviewRunNoticesBySession = `-- name: ListPendingReviewRunNoticesBySession :many
-SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id
+SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id, denied_command_count, denied_commands
 FROM review_run WHERE requester_session_id = ?1 AND worker_notice = 'pending'
   AND worker_notice_attempts < ?2
 ORDER BY created_at ASC, id ASC
@@ -914,6 +924,8 @@ func (q *Queries) ListPendingReviewRunNoticesBySession(ctx context.Context, arg 
 			&i.CancelRequestedAt,
 			&i.EndedAt,
 			&i.RequesterSessionID,
+			&i.DeniedCommandCount,
+			&i.DeniedCommands,
 		); err != nil {
 			return nil, err
 		}
@@ -979,6 +991,52 @@ func (q *Queries) ListRecoverableChatReviews(ctx context.Context) ([]ListRecover
 			&i.CreatedAt,
 			&i.UpdatedAt,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReviewChatTurnsForDenials = `-- name: ListReviewChatTurnsForDenials :many
+SELECT turn.requested_at, turn.completed_at, message.client_message_id
+FROM conversation_turns AS turn
+JOIN review ON review.id = turn.handled_by_review_id
+LEFT JOIN conversation_messages AS message
+    ON message.turn_id = turn.id AND message.conversation_id = turn.conversation_id
+    AND message.role = 'user' AND message.origin = 'daemon'
+    AND message.client_message_id LIKE 'review-batch:%'
+WHERE turn.handled_by_review_id = ?
+  AND turn.controller_generation != '' AND turn.controller_generation = review.controller_generation
+  AND (turn.state IN ('queued', 'running') OR turn.completed_at IS NOT NULL)
+ORDER BY turn.requested_at, turn.id
+`
+
+type ListReviewChatTurnsForDenialsRow struct {
+	RequestedAt     time.Time
+	CompletedAt     sql.NullTime
+	ClientMessageID sql.NullString
+}
+
+// The turns of a reviewer Chat's current controller in dispatch order, each with
+// the batch it delivers, if any. The one executing at a given time is the first
+// that had not ended by then; those after it are still queued.
+func (q *Queries) ListReviewChatTurnsForDenials(ctx context.Context, handledByReviewID sql.NullString) ([]ListReviewChatTurnsForDenialsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReviewChatTurnsForDenials, handledByReviewID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReviewChatTurnsForDenialsRow{}
+	for rows.Next() {
+		var i ListReviewChatTurnsForDenialsRow
+		if err := rows.Scan(&i.RequestedAt, &i.CompletedAt, &i.ClientMessageID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1069,8 +1127,55 @@ func (q *Queries) ListReviewRuleChecksBySession(ctx context.Context, sessionID d
 	return items, nil
 }
 
+const listReviewRunsAcceptingDenials = `-- name: ListReviewRunsAcceptingDenials :many
+SELECT id, batch_id, launch_id, launching_at, created_at, status, started_at FROM review_run
+WHERE review_id = ? AND status IN ('launching', 'running')
+ORDER BY created_at, id
+`
+
+type ListReviewRunsAcceptingDenialsRow struct {
+	ID          string
+	BatchID     string
+	LaunchID    string
+	LaunchingAt sql.NullTime
+	CreatedAt   time.Time
+	Status      domain.ReviewRunStatus
+	StartedAt   sql.NullTime
+}
+
+func (q *Queries) ListReviewRunsAcceptingDenials(ctx context.Context, reviewID string) ([]ListReviewRunsAcceptingDenialsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReviewRunsAcceptingDenials, reviewID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReviewRunsAcceptingDenialsRow{}
+	for rows.Next() {
+		var i ListReviewRunsAcceptingDenialsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.BatchID,
+			&i.LaunchID,
+			&i.LaunchingAt,
+			&i.CreatedAt,
+			&i.Status,
+			&i.StartedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReviewRunsByBatch = `-- name: ListReviewRunsByBatch :many
-SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id
+SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id, denied_command_count, denied_commands
 FROM review_run WHERE session_id = ? AND batch_id = ? ORDER BY created_at ASC, id ASC
 `
 
@@ -1118,6 +1223,8 @@ func (q *Queries) ListReviewRunsByBatch(ctx context.Context, arg ListReviewRunsB
 			&i.CancelRequestedAt,
 			&i.EndedAt,
 			&i.RequesterSessionID,
+			&i.DeniedCommandCount,
+			&i.DeniedCommands,
 		); err != nil {
 			return nil, err
 		}
@@ -1133,7 +1240,7 @@ func (q *Queries) ListReviewRunsByBatch(ctx context.Context, arg ListReviewRunsB
 }
 
 const listReviewRunsBySession = `-- name: ListReviewRunsBySession :many
-SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id
+SELECT id, review_id, session_id, harness, pr_url, target_sha, status, verdict, body, created_at, github_review_id, delivered_at, batch_id, auto_inject_review, trigger_source, reviewer_model, worker_notice, worker_notice_attempts, worker_notice_error, worker_notice_attempted_at, failure_reason, cancelled_by, launch_id, launching_at, started_at, first_activity_at, cancel_requested_at, ended_at, requester_session_id, denied_command_count, denied_commands
 FROM review_run WHERE session_id = ? ORDER BY created_at DESC
 `
 
@@ -1176,6 +1283,8 @@ func (q *Queries) ListReviewRunsBySession(ctx context.Context, sessionID domain.
 			&i.CancelRequestedAt,
 			&i.EndedAt,
 			&i.RequesterSessionID,
+			&i.DeniedCommandCount,
+			&i.DeniedCommands,
 		); err != nil {
 			return nil, err
 		}
@@ -1339,6 +1448,32 @@ func (q *Queries) RecordReviewChatControllerError(ctx context.Context, arg Recor
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const recordReviewDenial = `-- name: RecordReviewDenial :exec
+UPDATE review_run SET
+    denied_command_count = denied_command_count + 1,
+    denied_commands = CASE
+        WHEN EXISTS (SELECT 1 FROM json_each(review_run.denied_commands) WHERE json_each.value = CAST(?1 AS TEXT))
+            OR json_array_length(denied_commands) >= CAST(?2 AS INTEGER)
+        THEN denied_commands
+        ELSE json_insert(denied_commands, '$[#]', CAST(?1 AS TEXT))
+    END
+WHERE id IN (SELECT CAST(value AS TEXT) FROM json_each(CAST(?3 AS TEXT)))
+`
+
+type RecordReviewDenialParams struct {
+	Label     string
+	MaxLabels int64
+	Ids       string
+}
+
+// Counts one command denied to a reviewer on each of the passes, and keeps its
+// label if it is new and the bounded list has room. One statement, so a cancelled
+// caller never leaves it on only some of them.
+func (q *Queries) RecordReviewDenial(ctx context.Context, arg RecordReviewDenialParams) error {
+	_, err := q.db.ExecContext(ctx, recordReviewDenial, arg.Label, arg.MaxLabels, arg.Ids)
+	return err
 }
 
 const recordReviewRunNoticeFailure = `-- name: RecordReviewRunNoticeFailure :execrows

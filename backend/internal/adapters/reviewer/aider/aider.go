@@ -49,6 +49,10 @@ func (r *Reviewer) ReviewCommand(ctx context.Context, inv ports.ReviewInvocation
 	if inv.TaskPromptFile != "" {
 		argv = append(argv, "--read", inv.TaskPromptFile)
 	}
+	// Ask mode has no file tool, so the diffs must be in context from launch.
+	for _, file := range inv.DiffFiles {
+		argv = append(argv, "--read", file)
+	}
 	message := ""
 	if inv.TaskPromptFile != "" {
 		message = "Follow the Delegient reviewer role and review task loaded as read-only context."

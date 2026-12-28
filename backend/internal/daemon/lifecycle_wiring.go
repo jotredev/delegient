@@ -483,6 +483,8 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		Rules:         projectrules.NewWorkspaceLoader(),
 		Launcher: reviewcore.NewLauncher(reviewers, runtime, cfg.DataDir,
 			reviewcore.WithRunFilePath(cfg.RunFilePath),
+			// The launcher reads each PR's base to write its diff file.
+			reviewcore.WithPullRequests(store),
 			reviewcore.WithAgentAuth(reviewerAgentAuth{readiness: agentReadiness}),
 			reviewcore.WithReviewerChat(reviewerChat)),
 

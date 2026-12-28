@@ -783,6 +783,8 @@ type ReviewRun struct {
 	CancelRequestedAt       sql.NullTime
 	EndedAt                 sql.NullTime
 	RequesterSessionID      domain.SessionID
+	DeniedCommandCount      int64
+	DeniedCommands          string
 }
 
 type Session struct {

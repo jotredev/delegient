@@ -31,6 +31,7 @@ type Store struct {
 	qw                    *gen.Queries // bound to the single writer connection
 	qr                    *gen.Queries // bound to the reader pool
 	writeMu               *contextMutex
+	denials               *reviewDenials
 	usageTelemetryAllowed func() bool
 	// The session search index lives in its own file, search.db
 	// (storage/sqlite/search_db.go), and is optional: nothing outside search
@@ -224,6 +225,7 @@ func NewStore(writeDB, readDB *sql.DB) *Store {
 		qw:      gen.New(utcTimes{writeDB}),
 		qr:      gen.New(utcTimes{readDB}),
 		writeMu: newContextMutex(),
+		denials: &reviewDenials{},
 	}
 }
 
@@ -256,6 +258,13 @@ func (s *Store) StartTimestampRepair(repair func(context.Context) error) {
 func (s *Store) Close() error {
 	if s.stopTimestampRepair != nil {
 		s.stopTimestampRepair()
+	}
+	// Denials still queued are written before the database closes.
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	if s.writeMu.LockContext(ctx) == nil {
+		s.drainReviewDenials(ctx)
+		s.writeMu.Unlock()
 	}
 	err := s.writeDB.Close()
 	if e := s.readDB.Close(); e != nil && err == nil {

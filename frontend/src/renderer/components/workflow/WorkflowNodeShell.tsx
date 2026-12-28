@@ -43,6 +43,8 @@ export type NodeShellProps = {
 	kind: MapNodeKind;
 	/** Accessible name of the card's overlay button. */
 	label: string;
+	/** Id of card text that the overlay button reads after its name. */
+	describedBy?: string;
 	handles: readonly HandleSpec[];
 	top?: ReactNode;
 	body?: ReactNode;
@@ -103,7 +105,7 @@ export function NodeHandles({ handles }: { handles: readonly HandleSpec[] }) {
  * middle, who at the bottom. The card is a div with one stretched invisible button so
  * inner controls (chips, menu) are never nested inside a button.
  */
-export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer, action, compact, ghost, needsYou, className }: NodeShellProps) {
+export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer, action, compact, ghost, needsYou, className, describedBy }: NodeShellProps) {
 	const { selected, dimmed, open, hoverProps, tabIndex } = useNodeInteraction(id);
 	// React Flow measures a node's handles once. The return handles appear only when changes are
 	// requested, so ask it to measure again whenever the set of handles changes.
@@ -127,6 +129,7 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 			{...hoverProps}
 		>
 			<button
+				aria-describedby={describedBy}
 				aria-label={label}
 				aria-pressed={selected}
 				className="absolute inset-0 z-0 cursor-pointer rounded-[14px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"

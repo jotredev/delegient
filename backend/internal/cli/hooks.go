@@ -813,14 +813,15 @@ func (c *commandContext) emitComputerUsePermissionNotice(agent, event, sessionID
 }
 
 const reviewerPermissionDenyMessage = "Delegient headless reviewer: no human can answer permission prompts. " +
-	"Use only the allowlisted read commands (git diff/log/show/status, gh pr view/diff/checks, Read, Grep, Glob) " +
+	"Use only Read, Grep, Glob and single read commands (git diff/log/show/status, gh pr view/diff/checks, " +
+	"optionally prefixed with rtk; no pipes, redirections, chaining, --output, --web, --watch or .env paths; --jq only single-quoted) " +
 	"and the exact submit commands from the review task, fed by a quoted <<'" + ports.ReviewSubmitHeredocDelimiter + "' heredoc " +
 	"or, in a read-only sandbox, by `printf '%s' '<text>' | ...`."
 
 // reviewerPermissionDecision answers a Claude Code reviewer's PermissionRequest:
-// allow the exact submit shapes (claudecode.ReviewerSubmitCommandAllowed, which
-// checks the captured session against DELEGIENT_REVIEW_WORKER_SESSION_ID), deny
-// everything else so the session degrades into a denial the model can route
+// allow the exact submit and read shapes (claudecode.ReviewerShellCommandAllowed: the two
+// publish commands, checked against DELEGIENT_REVIEW_WORKER_SESSION_ID, or one read
+// command), deny everything else so the session degrades into a denial the model can route
 // around instead of an unanswered prompt.
 func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePermissionHookOutput {
 	var p struct {
@@ -834,7 +835,7 @@ func reviewerPermissionDecision(payload []byte, workerSessionID string) claudePe
 	out.HookSpecificOutput.HookEventName = "PermissionRequest"
 	out.HookSpecificOutput.Decision.Behavior = "deny"
 	out.HookSpecificOutput.Decision.Message = reviewerPermissionDenyMessage
-	if p.ToolName != "Bash" || !claudecode.ReviewerSubmitCommandAllowed(p.ToolInput.Command, workerSessionID) {
+	if p.ToolName != "Bash" || !claudecode.ReviewerShellCommandAllowed(p.ToolInput.Command, workerSessionID) {
 		return out
 	}
 	out.HookSpecificOutput.Decision.Behavior = "allow"
@@ -1170,8 +1171,20 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 		}
 	}
 	if domain.AgentHarness(agent) == domain.HarnessClaudeCode && event == "permission-request" {
+		// A reviewer Chat answers and records its own requests; a decision
+		// here would race that answer and count the denial twice.
+		if os.Getenv(claudecode.ReviewerChatEnv) == claudecode.ReviewerChatMarker(reviewSessionID, strings.TrimSpace(os.Getenv("DELEGIENT_RUNTIME_LAUNCH_ID"))) {
+			return nil
+		}
 		// Answered here, so the reviewer never parks in blocked (#4810).
 		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("DELEGIENT_REVIEW_WORKER_SESSION_ID")))
+		if out.HookSpecificOutput.Decision.Behavior == "deny" {
+			// Before the answer: the reviewer cannot end its turn until this
+			// hook exits, so the denial is on disk before the pass can end.
+			if err := recordReviewDenial(ctx, c.deps.Now(), reviewSessionID, payload); err != nil {
+				c.reportHookFailure(agent, event, reviewSessionID, fmt.Errorf("record denied command: %w", err))
+			}
+		}
 		if err := json.NewEncoder(c.deps.Out).Encode(out); err != nil {
 			c.reportHookFailure(agent, event, reviewSessionID, fmt.Errorf("write permission response: %w", err))
 		}
@@ -1199,6 +1212,49 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 		c.reportHookFailure(agent, event, reviewSessionID, err)
 	}
 	return nil
+}
+
+// recordReviewDenial appends the closed-list label of a denied call to the
+// review's denial file, which the daemon consumes before it changes a pass. It
+// is a local write: the hook waits for no one.
+func recordReviewDenial(ctx context.Context, at time.Time, reviewSessionID string, payload []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	var p struct {
+		ToolName  string `json:"tool_name"`
+		ToolInput struct {
+			Command string `json:"command"`
+		} `json:"tool_input"`
+	}
+	_ = json.Unmarshal(payload, &p)
+	dataDir := strings.TrimSpace(os.Getenv("DELEGIENT_DATA_DIR"))
+	if dataDir == "" {
+		return errors.New("DELEGIENT_DATA_DIR is not set")
+	}
+	launchID := validLaunchID(os.Getenv("DELEGIENT_RUNTIME_LAUNCH_ID"))
+	if launchID == "" {
+		launchID = validLaunchID(hookLaunchID(payload))
+	}
+	line := domain.ReviewDenial{At: at, LaunchID: launchID, Label: domain.ReviewDeniedLabel(p.ToolName, p.ToolInput.Command)}.Line()
+	dir := domain.ReviewDenialDir(dataDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	const temporary = ".tmp-"
+	file, err := os.CreateTemp(dir, temporary+"*")
+	if err != nil {
+		return err
+	}
+	_, err = file.WriteString(line)
+	if err = errors.Join(err, file.Close()); err == nil {
+		unique := strings.TrimPrefix(filepath.Base(file.Name()), temporary)
+		err = os.Rename(file.Name(), filepath.Join(dir, domain.ReviewDenialFileName(reviewSessionID, unique)))
+	}
+	if err != nil {
+		_ = os.Remove(file.Name())
+	}
+	return err
 }
 
 // Aider's notification callback is synchronous and inherits the interactive

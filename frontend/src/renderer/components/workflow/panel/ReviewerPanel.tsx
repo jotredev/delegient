@@ -12,6 +12,7 @@ import { resolveAgentLine } from "../../../lib/workflow-agent";
 import { cn } from "../../../lib/utils";
 import { ChatMarkdown } from "../../chat/ChatMarkdown";
 import { Pressable } from "../../ui/pressable";
+import { ReviewerDenials } from "../ReviewerDenials";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import type { WorkflowSelection } from "../WorkflowMapContext";
 import { ChecklistRow, type ChecklistState } from "./ChecklistRow";
@@ -142,6 +143,7 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 				{failure ? (
 					<PanelSection title={t("workflow.reviewer.failure.title")}>
 						<p data-testid="reviewer-failure">{t("workflow.reviewer.failure.summary", { count: failure.attempts, reason: t(failure.reasonKey) })}</p>
+						{failure.denied ? <ReviewerDenials className="mt-1.5" denied={failure.denied} /> : null}
 					</PanelSection>
 				) : null}
 				{reviewer.status === "failed" && node.workerSessionId ? (

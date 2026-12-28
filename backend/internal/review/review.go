@@ -9,10 +9,12 @@
 package review
 
 import (
+	"cmp"
 	stdctx "context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -713,6 +715,11 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		return TriggerResult{Run: firstReusableRun(reviews), ReviewerHandleID: legacyReviewerHandle(reviewRow), Created: false, Reviews: reviews, Runs: runs, ReviewerSurface: reviewerSurface(reviewRow)}, nil
 	}
 
+	// A reviewer that was denied commands and never reached a verdict remembers
+	// the denials and barely tries again, so its retry starts a new conversation.
+	deniedRetry := retryAfterDenials(reviewRunsForHarness(runs, harness))
+	// A replaced Chat must give up its controller before the new one claims it.
+	replacingChat := (hasConfigOverride || deniedRetry) && selectedMode == domain.ReviewerInterfaceChat
 	failRunsWithContext := func(settleCtx stdctx.Context, reason domain.ReviewFailureReason, err error) error {
 		if failErr := e.failRuns(settleCtx, created, reason, err); failErr != nil {
 			err = errors.Join(err, failErr)
@@ -750,7 +757,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 				previousReview.ControllerGeneration = ""
 				previousReview.ReviewerActivityState = domain.ActivityExited
 			}
-			if previousReview.IsArchived || modeChanging || (hasConfigOverride && selectedMode == domain.ReviewerInterfaceChat) {
+			if previousReview.IsArchived || modeChanging || replacingChat {
 				if ok, rollbackErr := e.store.RestoreReviewLaunchState(rollbackCtx, previousReview, rollbackNow); rollbackErr != nil {
 					cause = errors.Join(cause, fmt.Errorf("restore previous reviewer surface: %w", rollbackErr))
 				} else if !ok {
@@ -768,11 +775,16 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		return failRunsWithContext(rollbackCtx, domain.ReviewFailureLaunchFailed, cause)
 	}
 
+	// Restarted batches go oldest first, the order their denied commands are
+	// attributed in, rather than the order of their PRs.
+	slices.SortFunc(restarted, func(a, b domain.ReviewRun) int {
+		return cmp.Or(a.CreatedAt.Compare(b.CreatedAt), strings.Compare(a.ID, b.ID))
+	})
 	queueRuns := append([]domain.ReviewRun{}, restarted...)
 	queueRuns = append(queueRuns, created...)
 	queue := reviewQueue(queueRuns)
 	launchRun := queueRuns[0]
-	freshReviewer := hasConfigOverride || (modelChanged && !keepServingReviewer)
+	freshReviewer := hasConfigOverride || deniedRetry || (modelChanged && !keepServingReviewer)
 	launchAgentSessionID := reviewRow.AgentSessionID
 	if freshReviewer || selectedMode == domain.ReviewerInterfaceChat {
 		launchAgentSessionID = ""
@@ -804,7 +816,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		}
 		// A review owns one Chat controller. Stop it while its durable fence
 		// still belongs to it before a config replacement claims a new epoch.
-		if hasConfigOverride && !modeChanging && selectedMode == domain.ReviewerInterfaceChat {
+		if replacingChat && !modeChanging {
 			if err := e.stopReviewChatWork(ctx, reviewRow); err != nil {
 				return TriggerResult{}, failRuns(domain.ReviewFailureLaunchFailed, err)
 			}
@@ -818,6 +830,14 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		reviewRow, err = e.upsertReview(ctx, worker, harness, reviewRow.ReviewerHandleID, launchAgentSessionID, launchID, "", now)
 		if err != nil {
 			return TriggerResult{}, rollbackReplacement(err)
+		}
+		if deniedRetry {
+			// Cleared before the launch, so the new reviewer's own report of its
+			// id is not wiped afterwards.
+			if _, err := e.store.UpdateReviewAgentSessionID(ctx, reviewRow.ID, ""); err != nil {
+				return TriggerResult{}, rollbackReplacement(err)
+			}
+			reviewRow.AgentSessionID = ""
 		}
 		if reviewRow.IsArchived {
 			// Chat must be active before its controller can claim ownership. Only
@@ -839,7 +859,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		launchSpec.ProjectEnv = projectEnv
 		launchSpec.InterfaceMode = selectedMode
 		launchSpec.DeferInitialMessage = deferInitialMessage
-		if selectedMode == domain.ReviewerInterfaceChat && !hasConfigOverride {
+		if selectedMode == domain.ReviewerInterfaceChat && !replacingChat {
 			launchSpec.ProviderConversationID = reviewRow.ProviderConversationID
 		}
 		launch, err := e.launcher.Spawn(ctx, launchSpec)
@@ -875,7 +895,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 			return TriggerResult{}, failRuns(domain.ReviewFailureLaunchFailed, err)
 		}
 	}
-	if freshReviewer && persistedAgentSessionID == "" && reviewRow.ID != "" {
+	if freshReviewer && !deniedRetry && persistedAgentSessionID == "" && reviewRow.ID != "" {
 		if _, err := e.store.UpdateReviewAgentSessionID(ctx, reviewRow.ID, ""); err != nil {
 			if previousReview.IsArchived || modeChanging {
 				return TriggerResult{}, rollbackReplacement(err)
@@ -1150,6 +1170,62 @@ func launchedModel(runs []domain.ReviewRun, harness domain.ReviewerHarness, laun
 		return "", false
 	}
 	return strings.TrimSpace(first.ReviewerModel), true
+}
+
+// retryAfterDenials reports whether the last pass a reviewer worked on failed,
+// and its batch, or its launch since the last successful batch there, was denied
+// commands on a failed pass. runs are one
+// reviewer's passes. A pass that never reached it (a failed launch) says nothing
+// about its conversation, so the one before still counts.
+func retryAfterDenials(runs []domain.ReviewRun) bool {
+	var last *domain.ReviewRun
+	for i := range runs {
+		run := &runs[i]
+		if run.StartedAt == nil && run.DeniedCommandCount == 0 {
+			continue
+		}
+		if last == nil || run.CreatedAt.After(last.CreatedAt) {
+			last = run
+		}
+	}
+	if last == nil {
+		return false
+	}
+	sameBatch := func(run domain.ReviewRun) bool {
+		return run.ID == last.ID || (last.BatchID != "" && run.BatchID == last.BatchID)
+	}
+	if !slices.ContainsFunc(runs, func(run domain.ReviewRun) bool {
+		return sameBatch(run) && run.Status == domain.ReviewRunFailed
+	}) {
+		return false
+	}
+	// One conversation serves every batch of a launch, so the denials may be
+	// counted on another of them, but not on one before a successful batch: the
+	// reviewer got past those.
+	since := lastSuccessfulBatch(runs, last.LaunchID)
+	return slices.ContainsFunc(runs, func(run domain.ReviewRun) bool {
+		sameLaunch := last.LaunchID != "" && run.LaunchID == last.LaunchID && run.CreatedAt.After(since)
+		return (sameBatch(run) || sameLaunch) && run.Status == domain.ReviewRunFailed && run.DeniedCommandCount > 0
+	})
+}
+
+// lastSuccessfulBatch is when the newest batch of launchID with a completed pass
+// and no failed one was created, or zero when there is none.
+func lastSuccessfulBatch(runs []domain.ReviewRun, launchID string) time.Time {
+	batch := func(run domain.ReviewRun) string { return cmp.Or(run.BatchID, run.ID) }
+	failed := map[string]bool{}
+	for _, run := range runs {
+		if run.Status == domain.ReviewRunFailed {
+			failed[batch(run)] = true
+		}
+	}
+	var newest time.Time
+	for _, run := range runs {
+		if run.LaunchID == launchID && run.Status == domain.ReviewRunCompleted && !failed[batch(run)] && run.CreatedAt.After(newest) {
+			newest = run.CreatedAt
+		}
+	}
+	return newest
 }
 
 func reviewerPaneReusable(reviewRow domain.Review, hadRunningReviewer bool) bool {
