@@ -1173,3 +1173,27 @@ func TestDeriveKanbanPresentationPendingReportWithPR(t *testing.T) {
 		t.Fatalf("column = %q, want building", got)
 	}
 }
+
+// A PR keeps its review after it lands: the reviewer line must not fall back to
+// «no PR» once the last PR is merged (issue #107).
+func TestSettledPRKeepsItsReview(t *testing.T) {
+	t.Parallel()
+	approved := contract.KanbanReviewRunFacts{Present: true, Outcome: true, Approved: true}
+	for _, tc := range []struct {
+		name    string
+		session contract.KanbanSessionFacts
+		run     contract.KanbanReviewRunFacts
+		want    contract.ReviewerStatus
+	}{
+		{name: "merged", run: approved, want: contract.ReviewerApproved},
+		{name: "merged, worker still active", session: contract.KanbanSessionFacts{SessionFacts: contract.SessionFacts{Activity: contract.ActivityActive}}, run: approved, want: contract.ReviewerApproved},
+		{name: "merged, session terminated", session: contract.KanbanSessionFacts{SessionFacts: contract.SessionFacts{IsTerminated: true}}, run: approved, want: contract.ReviewerApproved},
+		{name: "merged without a review", want: contract.ReviewerNoPR},
+	} {
+		prs := []contract.KanbanPRFacts{{URL: "pr/1", Merged: true, ReviewRun: tc.run}}
+		got := contract.DeriveKanbanPresentation(tc.session, prs, time.Unix(3600, 0), testGrace)
+		if got.ReviewerStatus != tc.want {
+			t.Errorf("%s: reviewer = %q, want %q", tc.name, got.ReviewerStatus, tc.want)
+		}
+	}
+}
