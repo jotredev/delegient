@@ -450,10 +450,11 @@ func TestChatDenialFollowsTheBatchesSharingItsTurn(t *testing.T) {
 	conversation := chatPass(t, s, rec, now)
 	add := func(id string, age time.Duration) {
 		t.Helper()
-		if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: id, ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, BatchID: "batch-" + id, PRURL: "https://example/pr/" + id, TargetSHA: "sha1", Status: domain.ReviewRunRunning, CreatedAt: now.Add(age)}); err != nil {
+		if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: id, ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, BatchID: "batch-" + id, PRURL: "https://example/pr/" + id, TargetSHA: "sha1", Status: domain.ReviewRunRunning, CreatedAt: now.Add(age - time.Second)}); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// Both are launched before the turn is requested, as a replacement does.
 	add("run-b", time.Millisecond)   // delivered by run-1's turn
 	add("run-c", 2*time.Millisecond) // queued on a turn of its own
 	if ok, err := s.AppendReviewUserMessage(ctx, conversation.ID, rec.ID, "rev-1", "generation", domain.ConversationMessage{ID: "mc", ClientMessageID: "review-batch:batch-run-c", Text: "Review", Origin: domain.MessageOriginDaemon}, "turn-c", now.Add(time.Second)); err != nil || !ok {
@@ -471,5 +472,28 @@ func TestChatDenialFollowsTheBatchesSharingItsTurn(t *testing.T) {
 		if run, _, err := s.GetReviewRun(ctx, id); err != nil || run.DeniedCommandCount != want {
 			t.Errorf("%s = %d %q, want %d (err=%v)", id, run.DeniedCommandCount, run.DeniedCommands, want, err)
 		}
+	}
+}
+
+// A new head marks its batch launching before the Chat has a turn for it, so
+// the executing turn cannot be delivering it.
+func TestChatDenialSkipsABatchLaunchedAfterTheExecutingTurn(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	rec := denialFixture(t, s)
+	now := time.Now().UTC()
+	chatPass(t, s, rec, now)
+	if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: "run-b", ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, BatchID: "batch-b", PRURL: "https://example/pr/run-b", TargetSHA: "sha1", Status: domain.ReviewRunQueued, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	launched := time.Now().UTC()
+	move(t, s, "run-b", domain.ReviewRunQueued, domain.ReviewRunLaunching, domain.ReviewRunPatch{LaunchingAt: &launched})
+	move(t, s, "run-1", domain.ReviewRunRunning, domain.ReviewRunSuperseded, domain.ReviewRunPatch{})
+
+	s.QueueReviewDenial("rev-1", "", "git push")
+	move(t, s, "run-b", domain.ReviewRunLaunching, domain.ReviewRunFailed, domain.ReviewRunPatch{})
+
+	if run, _, err := s.GetReviewRun(ctx, "run-b"); err != nil || run.DeniedCommandCount != 0 {
+		t.Fatalf("run-b = %d %q, want none (err=%v)", run.DeniedCommandCount, run.DeniedCommands, err)
 	}
 }

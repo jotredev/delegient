@@ -402,7 +402,7 @@ ORDER BY created_at, id;
 -- The turns of a reviewer Chat's current controller in dispatch order, each with
 -- the batch it delivers, if any. The one executing at a given time is the first
 -- that had not ended by then; those after it are still queued.
-SELECT turn.completed_at, message.client_message_id
+SELECT turn.requested_at, turn.completed_at, message.client_message_id
 FROM conversation_turns AS turn
 JOIN review ON review.id = turn.handled_by_review_id
 LEFT JOIN conversation_messages AS message

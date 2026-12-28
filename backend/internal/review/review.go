@@ -1173,7 +1173,8 @@ func launchedModel(runs []domain.ReviewRun, harness domain.ReviewerHarness, laun
 }
 
 // retryAfterDenials reports whether the last pass a reviewer worked on failed,
-// and its batch or its launch was denied commands on a failed pass. runs are one
+// and its batch, or its launch since the last successful batch there, was denied
+// commands on a failed pass. runs are one
 // reviewer's passes. A pass that never reached it (a failed launch) says nothing
 // about its conversation, so the one before still counts.
 func retryAfterDenials(runs []domain.ReviewRun) bool {
@@ -1199,11 +1200,32 @@ func retryAfterDenials(runs []domain.ReviewRun) bool {
 		return false
 	}
 	// One conversation serves every batch of a launch, so the denials may be
-	// counted on another of them.
+	// counted on another of them, but not on one before a successful batch: the
+	// reviewer got past those.
+	since := lastSuccessfulBatch(runs, last.LaunchID)
 	return slices.ContainsFunc(runs, func(run domain.ReviewRun) bool {
-		sameLaunch := last.LaunchID != "" && run.LaunchID == last.LaunchID
+		sameLaunch := last.LaunchID != "" && run.LaunchID == last.LaunchID && run.CreatedAt.After(since)
 		return (sameBatch(run) || sameLaunch) && run.Status == domain.ReviewRunFailed && run.DeniedCommandCount > 0
 	})
+}
+
+// lastSuccessfulBatch is when the newest batch of launchID with a completed pass
+// and no failed one was created, or zero when there is none.
+func lastSuccessfulBatch(runs []domain.ReviewRun, launchID string) time.Time {
+	batch := func(run domain.ReviewRun) string { return cmp.Or(run.BatchID, run.ID) }
+	failed := map[string]bool{}
+	for _, run := range runs {
+		if run.Status == domain.ReviewRunFailed {
+			failed[batch(run)] = true
+		}
+	}
+	var newest time.Time
+	for _, run := range runs {
+		if run.LaunchID == launchID && run.Status == domain.ReviewRunCompleted && !failed[batch(run)] && run.CreatedAt.After(newest) {
+			newest = run.CreatedAt
+		}
+	}
+	return newest
 }
 
 func reviewerPaneReusable(reviewRow domain.Review, hadRunningReviewer bool) bool {

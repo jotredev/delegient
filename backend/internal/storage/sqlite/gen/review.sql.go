@@ -1005,7 +1005,7 @@ func (q *Queries) ListRecoverableChatReviews(ctx context.Context) ([]ListRecover
 }
 
 const listReviewChatTurnsForDenials = `-- name: ListReviewChatTurnsForDenials :many
-SELECT turn.completed_at, message.client_message_id
+SELECT turn.requested_at, turn.completed_at, message.client_message_id
 FROM conversation_turns AS turn
 JOIN review ON review.id = turn.handled_by_review_id
 LEFT JOIN conversation_messages AS message
@@ -1019,6 +1019,7 @@ ORDER BY turn.requested_at, turn.id
 `
 
 type ListReviewChatTurnsForDenialsRow struct {
+	RequestedAt     time.Time
 	CompletedAt     sql.NullTime
 	ClientMessageID sql.NullString
 }
@@ -1035,7 +1036,7 @@ func (q *Queries) ListReviewChatTurnsForDenials(ctx context.Context, handledByRe
 	items := []ListReviewChatTurnsForDenialsRow{}
 	for rows.Next() {
 		var i ListReviewChatTurnsForDenialsRow
-		if err := rows.Scan(&i.CompletedAt, &i.ClientMessageID); err != nil {
+		if err := rows.Scan(&i.RequestedAt, &i.CompletedAt, &i.ClientMessageID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

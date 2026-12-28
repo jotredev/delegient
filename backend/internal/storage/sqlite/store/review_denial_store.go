@@ -112,17 +112,20 @@ func (s *Store) requeueReviewDenials(rest []pendingReviewDenial) {
 // works through its batches oldest first, so only the oldest one still active
 // counts; a run without a batch is its own. A Chat one counts the batch of its
 // executing turn. That turn may also deliver later batches that have no turn of
-// their own, so once its batch is done the oldest of those counts.
+// their own, so once its batch is done the oldest of those counts, unless it was
+// launched after the turn was requested and so cannot be in it.
 func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) error {
 	chat := d.file == ""
 	var turns []gen.ListReviewChatTurnsForDenialsRow
+	var turn gen.ListReviewChatTurnsForDenialsRow
 	batch := ""
 	if chat {
 		var err error
 		if turns, err = s.qw.ListReviewChatTurnsForDenials(ctx, sql.NullString{String: d.reviewID, Valid: true}); err != nil {
 			return err
 		}
-		if batch = executingReviewBatch(turns, d.At); batch == "" {
+		turn = executingReviewTurn(turns, d.At)
+		if batch = turn.ClientMessageID.String; batch == "" {
 			return nil
 		}
 	}
@@ -130,12 +133,15 @@ func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) erro
 	if err != nil {
 		return err
 	}
+	launched := func(run gen.ListReviewRunsAcceptingDenialsRow) time.Time {
+		if run.LaunchingAt.Valid {
+			return run.LaunchingAt.Time
+		}
+		return run.CreatedAt
+	}
 	// Oldest first, as the query returns them.
 	accepting := slices.DeleteFunc(runs, func(run gen.ListReviewRunsAcceptingDenialsRow) bool {
-		since := run.CreatedAt
-		if run.LaunchingAt.Valid {
-			since = run.LaunchingAt.Time
-		}
+		since := launched(run)
 		return (d.LaunchID != "" && run.LaunchID != d.LaunchID) || d.At.Before(since)
 	})
 	if chat {
@@ -145,7 +151,7 @@ func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) erro
 			return s.recordReviewDenial(ctx, own, d.Label)
 		}
 		accepting = slices.DeleteFunc(accepting, func(run gen.ListReviewRunsAcceptingDenialsRow) bool {
-			return slices.ContainsFunc(turns, func(turn gen.ListReviewChatTurnsForDenialsRow) bool {
+			return launched(run).After(turn.RequestedAt) || slices.ContainsFunc(turns, func(turn gen.ListReviewChatTurnsForDenialsRow) bool {
 				return turn.ClientMessageID.String == "review-batch:"+run.BatchID
 			})
 		})
@@ -180,15 +186,15 @@ func (s *Store) recordReviewDenial(ctx context.Context, ids []string, label stri
 	})
 }
 
-// executingReviewBatch is the batch message id of the turn the reviewer Chat was
-// executing at at, or empty when that turn delivered none.
-func executingReviewBatch(turns []gen.ListReviewChatTurnsForDenialsRow, at time.Time) string {
+// executingReviewTurn is the turn the reviewer Chat was executing at at, or the
+// zero row, which delivers no batch, when there was none.
+func executingReviewTurn(turns []gen.ListReviewChatTurnsForDenialsRow, at time.Time) gen.ListReviewChatTurnsForDenialsRow {
 	for _, turn := range turns {
 		if !turn.CompletedAt.Valid || !turn.CompletedAt.Time.Before(at) {
-			return turn.ClientMessageID.String
+			return turn
 		}
 	}
-	return ""
+	return gen.ListReviewChatTurnsForDenialsRow{}
 }
 
 // readReviewDenialFiles reads the published denial files. They stay until their

@@ -61,6 +61,7 @@ func TestTriggerStartsFreshConversationAfterFailedPassWithDenials(t *testing.T) 
 			"latest pass":               {deniedFailure()},
 			"the retry never launched":  {deniedFailure(), {Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureLaunchFailed}},
 			"older batch of the launch": {onLaunch("l", inBatch("a", deniedFailure())), onLaunch("l", inBatch("b", silentFailure))},
+			"mixed batch then silence":  {onLaunch("l", inBatch("a", approved)), onLaunch("l", inBatch("a", deniedFailure())), onLaunch("l", inBatch("b", silentFailure))},
 			"sibling listed first":      {inBatch("b", deniedFailure()), inBatch("b", approved)},
 			"sibling listed last":       {inBatch("b", approved), inBatch("b", deniedFailure())},
 		} {
@@ -88,12 +89,13 @@ func TestTriggerStartsFreshConversationAfterFailedPassWithDenials(t *testing.T) 
 func TestTriggerKeepsConversationAfterAnyOtherResult(t *testing.T) {
 	for _, mode := range bothReviewerModes {
 		for name, runs := range map[string][]domain.ReviewRun{
-			"verdict despite denials":   {{Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, DeniedCommandCount: 3}},
-			"failure without denials":   {{Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit}},
-			"cancelled with denials":    {{Status: domain.ReviewRunCancelled, DeniedCommandCount: 1}},
-			"newer successful batch":    {inBatch("a", deniedFailure()), inBatch("b", approved)},
-			"launch ended in verdict":   {onLaunch("l", inBatch("a", deniedFailure())), onLaunch("l", inBatch("b", approved))},
-			"denials on another launch": {onLaunch("l1", inBatch("a", deniedFailure())), onLaunch("l2", inBatch("b", silentFailure))},
+			"verdict despite denials":             {{Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, DeniedCommandCount: 3}},
+			"failure without denials":             {{Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit}},
+			"cancelled with denials":              {{Status: domain.ReviewRunCancelled, DeniedCommandCount: 1}},
+			"newer successful batch":              {inBatch("a", deniedFailure()), inBatch("b", approved)},
+			"launch ended in verdict":             {onLaunch("l", inBatch("a", deniedFailure())), onLaunch("l", inBatch("b", approved))},
+			"verdict between denials and failure": {onLaunch("l", inBatch("a", deniedFailure())), onLaunch("l", inBatch("b", approved)), onLaunch("l", inBatch("c", silentFailure))},
+			"denials on another launch":           {onLaunch("l1", inBatch("a", deniedFailure())), onLaunch("l2", inBatch("b", silentFailure))},
 		} {
 			t.Run(string(mode)+"/"+name, func(t *testing.T) {
 				_, launcher, eng := deniedRetryFixture(mode, runs...)
