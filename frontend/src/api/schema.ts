@@ -9856,7 +9856,7 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             deliveredAt?: null | string;
-            deniedCommandCount: number;
+            deniedCommandCount?: number;
             deniedCommands?: string[];
             /** Format: date-time */
             endedAt?: null | string;
@@ -11673,7 +11673,7 @@ export interface components {
         WorkflowReviewerFailureResponse: {
             /** Format: date-time */
             at: string;
-            deniedCommandCount: number;
+            deniedCommandCount?: number;
             deniedCommands?: string[];
             /** @enum {string} */
             reason: "" | "preflight_failed" | "launch_failed" | "never_started" | "exited_during_launch" | "turn_ended_without_submit" | "process_exited" | "timed_out" | "daemon_restarted" | "cancel_unconfirmed";
@@ -11697,7 +11697,7 @@ export interface components {
             commit: string;
             /** Format: date-time */
             createdAt: string;
-            deniedCommandCount: number;
+            deniedCommandCount?: number;
             deniedCommands?: string[];
             githubReviewId?: string;
             reviewerHarness?: string;

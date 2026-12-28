@@ -1804,7 +1804,7 @@ func (s *Store) SettleTurnWithFailureCode(
 		// Inside a projection the transaction holds the only write connection;
 		// projectProviderEvent drained before opening it.
 		if _, projecting := ctx.Value(conversationProjectionTxKey{}).(*gen.Queries); !projecting {
-			s.drainReviewDenials()
+			s.drainReviewDenials(ctx)
 		}
 		if err := q.FailUnsubmittedReviewBatchForChatTurn(ctx, gen.FailUnsubmittedReviewBatchForChatTurnParams{
 			EndedAt: sql.NullTime{Time: now, Valid: true},
@@ -3781,7 +3781,7 @@ func (s *Store) projectProviderEvent(
 	defer s.writeMu.Unlock()
 	// A reviewer's turn ending can fail its pass, so its denials go first.
 	if reviewID != "" && method == string(ports.ChatEventTurnCompleted) {
-		s.drainReviewDenials()
+		s.drainReviewDenials(ctx)
 	}
 
 	tx, err := s.writeDB.BeginTx(ctx, nil)

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -63,13 +64,13 @@ func fail(t *testing.T, s *sqlite.Store, id string) domain.ReviewRun {
 func TestQueuedReviewDenialsAreStoredBeforeThePassEnds(t *testing.T) {
 	s := newTestStore(t)
 	rec := denialFixture(t, s)
-	startPass(t, s, rec.ID, "run-1", "launch-1")
+	chatPass(t, s, rec, time.Now().UTC())
 
-	s.QueueReviewDenial("rev-1", "git push")
-	s.QueueReviewDenial("rev-1", "git push s3cr3t")
+	s.QueueReviewDenial("rev-1", "", "git push")
+	s.QueueReviewDenial("rev-1", "", "git push s3cr3t")
 	labels := []string{"git log", "git add", "git fetch", "git tag", "git rm", "git mv", "git init", "git grep", "git stash", "git reset", "git clean", "git merge", "git pull", "git rebase"}
 	for i := range 200 {
-		s.QueueReviewDenial("rev-1", labels[i%len(labels)])
+		s.QueueReviewDenial("rev-1", "", labels[i%len(labels)])
 	}
 	got := fail(t, s, "run-1")
 
@@ -90,7 +91,7 @@ func TestLateReviewDenialIsNotAddedToAnotherPass(t *testing.T) {
 	startPass(t, s, rec.ID, "run-1", "launch-1")
 	fail(t, s, "run-1")
 
-	s.QueueReviewDenial("rev-1", "curl") // arrives with no pass active
+	s.QueueReviewDenial("rev-1", "", "curl") // arrives with no pass active
 	startPass(t, s, rec.ID, "run-2", "launch-1")
 	if got := fail(t, s, "run-2"); got.DeniedCommandCount != 0 || got.DeniedCommands == nil || len(got.DeniedCommands) != 0 {
 		t.Fatalf("next pass = %d %#v, want none", got.DeniedCommandCount, got.DeniedCommands)
@@ -113,19 +114,17 @@ func TestSpooledReviewDenialsAreStoredBeforeThePassEnds(t *testing.T) {
 	before := time.Now().Add(-time.Hour)
 	startPass(t, s, rec.ID, "run-1", "launch-1")
 
-	path := domain.ReviewDenialPath(dir, "rev-1")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	lines := ""
-	for _, d := range []domain.ReviewDenial{
+	for i, d := range []domain.ReviewDenial{
 		{At: before, LaunchID: "launch-1", Label: "wget"}, // from before this pass
 		{At: time.Now(), LaunchID: "old-launch", Label: "curl"},
 		{At: time.Now(), LaunchID: "launch-1", Label: "git push"},
 	} {
-		lines += d.Line()
+		publish(t, dir, "rev-1", strconv.Itoa(i), d.Line())
 	}
-	if err := os.WriteFile(path, []byte(lines+"garbage\n"), 0o600); err != nil {
+	publish(t, dir, "rev-1", "junk", "garbage\n")
+	// A hook still writing: not published, so neither read nor removed.
+	partial := filepath.Join(domain.ReviewDenialDir(dir), ".tmp-9")
+	if err := os.WriteFile(partial, []byte(domain.ReviewDenial{At: time.Now(), LaunchID: "launch-1", Label: "rm"}.Line()), 0o600); err != nil {
 		t.Fatal(err)
 	}
 
@@ -133,8 +132,8 @@ func TestSpooledReviewDenialsAreStoredBeforeThePassEnds(t *testing.T) {
 	if got.DeniedCommandCount != 1 || !slices.Equal(got.DeniedCommands, []string{"git push"}) {
 		t.Fatalf("run = %d %q, want only this pass's git push", got.DeniedCommandCount, got.DeniedCommands)
 	}
-	if left, _ := os.ReadDir(filepath.Dir(path)); len(left) != 0 {
-		t.Fatalf("spool not consumed: %v", left)
+	if left, _ := os.ReadDir(domain.ReviewDenialDir(dir)); len(left) != 1 || left[0].Name() != ".tmp-9" {
+		t.Fatalf("spool after drain: %v", left)
 	}
 }
 
@@ -149,7 +148,7 @@ func chatPass(t *testing.T, s *sqlite.Store, rec domain.SessionRecord, now time.
 	if ok, err := s.ClaimReviewChatController(ctx, "rev-1", "provider", "generation", now); err != nil || !ok {
 		t.Fatalf("claim: %v %v", ok, err)
 	}
-	if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: "run-1", ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, BatchID: "batch-1", Status: domain.ReviewRunRunning, CreatedAt: now}); err != nil {
+	if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: "run-1", ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, BatchID: "batch-1", PRURL: "https://example/pr/run-1", TargetSHA: "sha1", Status: domain.ReviewRunRunning, CreatedAt: now}); err != nil {
 		t.Fatal(err)
 	}
 	if ok, err := s.AppendReviewUserMessage(ctx, conversation.ID, rec.ID, "rev-1", "generation", domain.ConversationMessage{ID: "m", ClientMessageID: "review-batch:batch-1", Text: "Review", Origin: domain.MessageOriginDaemon}, "turn", now); err != nil || !ok {
@@ -167,10 +166,10 @@ func TestEndingAPassStoresTheDenialJustBeforeIt(t *testing.T) {
 	ctx := context.Background()
 	running := []domain.ReviewRunStatus{domain.ReviewRunRunning}
 	failed := domain.ReviewRunPatch{FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit}
-	terminal := func(end func(*sqlite.Store, domain.SessionID) error) func(*testing.T, *sqlite.Store, domain.SessionRecord) {
+	transition := func(end func(*sqlite.Store, domain.SessionID) error) func(*testing.T, *sqlite.Store, domain.SessionRecord) {
 		return func(t *testing.T, s *sqlite.Store, rec domain.SessionRecord) {
-			startPass(t, s, rec.ID, "run-1", "launch-1")
-			s.QueueReviewDenial("rev-1", "git push")
+			chatPass(t, s, rec, time.Now().UTC())
+			s.QueueReviewDenial("rev-1", "", "git push")
 			if err := end(s, rec.ID); err != nil {
 				t.Fatal(err)
 			}
@@ -178,24 +177,23 @@ func TestEndingAPassStoresTheDenialJustBeforeIt(t *testing.T) {
 	}
 	chat := func(end func(*sqlite.Store, domain.SessionRecord, domain.ConversationRecord, time.Time) error) func(*testing.T, *sqlite.Store, domain.SessionRecord) {
 		return func(t *testing.T, s *sqlite.Store, rec domain.SessionRecord) {
-			now := time.Now().UTC().Truncate(time.Second)
-			conversation := chatPass(t, s, rec, now)
-			s.QueueReviewDenial("rev-1", "git push")
-			if err := end(s, rec, conversation, now.Add(time.Second)); err != nil {
+			conversation := chatPass(t, s, rec, time.Now().UTC())
+			s.QueueReviewDenial("rev-1", "", "git push")
+			if err := end(s, rec, conversation, time.Now().UTC()); err != nil {
 				t.Fatal(err)
 			}
 		}
 	}
 	for name, run := range map[string]func(*testing.T, *sqlite.Store, domain.SessionRecord){
-		"one run": terminal(func(s *sqlite.Store, _ domain.SessionID) error {
+		"one run": transition(func(s *sqlite.Store, _ domain.SessionID) error {
 			_, err := s.TransitionReviewRun(ctx, "run-1", running, domain.ReviewRunFailed, failed)
 			return err
 		}),
-		"by session": terminal(func(s *sqlite.Store, session domain.SessionID) error {
+		"by session": transition(func(s *sqlite.Store, session domain.SessionID) error {
 			_, err := s.TransitionReviewRunsBySession(ctx, session, nil, running, domain.ReviewRunFailed, failed)
 			return err
 		}),
-		"older head": terminal(func(s *sqlite.Store, session domain.SessionID) error {
+		"older head": transition(func(s *sqlite.Store, session domain.SessionID) error {
 			_, err := s.TransitionReviewRunsForOlderSHA(ctx, session, "https://example/pr/run-1", "sha2", running, domain.ReviewRunFailed, failed)
 			return err
 		}),
@@ -232,16 +230,9 @@ func TestOtherWritesLeaveReviewDenialsPending(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	rec := denialFixture(t, s)
-	startPass(t, s, rec.ID, "run-1", "launch-1")
-	s.QueueReviewDenial("rev-1", "git push")
-	path := domain.ReviewDenialPath(dir, "rev-1")
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	line := domain.ReviewDenial{At: time.Now(), LaunchID: "launch-1", Label: "curl"}.Line()
-	if err := os.WriteFile(path, []byte(line), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	chatPass(t, s, rec, time.Now().UTC())
+	s.QueueReviewDenial("rev-1", "", "git push")
+	path := publish(t, dir, "rev-1", "1", domain.ReviewDenial{At: time.Now(), Label: "curl"}.Line())
 
 	// An ordinary Chat turn takes the same settle path as a reviewer's.
 	now := time.Now().UTC()
@@ -280,8 +271,8 @@ func TestCloseStoresQueuedReviewDenials(t *testing.T) {
 		t.Fatal(err)
 	}
 	rec := denialFixture(t, s)
-	startPass(t, s, rec.ID, "run-1", "launch-1")
-	s.QueueReviewDenial("rev-1", "git push")
+	chatPass(t, s, rec, time.Now().UTC())
+	s.QueueReviewDenial("rev-1", "", "git push")
 	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
@@ -292,5 +283,72 @@ func TestCloseStoresQueuedReviewDenials(t *testing.T) {
 	t.Cleanup(func() { _ = reopened.Close() })
 	if run, _, err := reopened.GetReviewRun(context.Background(), "run-1"); err != nil || run.DeniedCommandCount != 1 {
 		t.Fatalf("after close = %d denials, err=%v", run.DeniedCommandCount, err)
+	}
+}
+
+// publish writes a terminal denial file the way the reviewer hook leaves it.
+func publish(t *testing.T, dataDir, reviewID, unique, content string) string {
+	t.Helper()
+	path := filepath.Join(domain.ReviewDenialDir(dataDir), domain.ReviewDenialFileName(reviewID, unique))
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// A batch queued behind the executing turn is already marked running, and a
+// replaced controller can still report while its successor launches.
+func TestChatDenialCountsOnlyForTheExecutingTurnOfItsLaunch(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	rec := denialFixture(t, s)
+	now := time.Now().UTC()
+	conversation := chatPass(t, s, rec, now)
+	if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: "run-2", ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, BatchID: "batch-2", PRURL: "https://example/pr/run-2", TargetSHA: "sha1", Status: domain.ReviewRunRunning, CreatedAt: now}); err != nil {
+		t.Fatal(err)
+	}
+	if ok, err := s.AppendReviewUserMessage(ctx, conversation.ID, rec.ID, "rev-1", "generation", domain.ConversationMessage{ID: "m2", ClientMessageID: "review-batch:batch-2", Text: "Review", Origin: domain.MessageOriginDaemon}, "turn-2", now.Add(time.Millisecond)); err != nil || !ok {
+		t.Fatalf("append: %v %v", ok, err)
+	}
+	for _, id := range []string{"run-1", "run-2"} {
+		move(t, s, id, domain.ReviewRunRunning, domain.ReviewRunRunning, domain.ReviewRunPatch{LaunchID: "launch-2"})
+	}
+
+	s.QueueReviewDenial("rev-1", "launch-1", "curl") // the replaced controller
+	s.QueueReviewDenial("rev-1", "launch-2", "git push")
+
+	if _, err := s.TransitionReviewRunsBySession(ctx, rec.ID, nil, []domain.ReviewRunStatus{domain.ReviewRunRunning}, domain.ReviewRunFailed, domain.ReviewRunPatch{}); err != nil {
+		t.Fatal(err)
+	}
+	for id, want := range map[string][]string{"run-1": {"git push"}, "run-2": {}} {
+		if run, _, err := s.GetReviewRun(ctx, id); err != nil || !slices.Equal(run.DeniedCommands, want) || run.DeniedCommandCount != len(want) {
+			t.Errorf("%s = %d %q, want %q (err=%v)", id, run.DeniedCommandCount, run.DeniedCommands, want, err)
+		}
+	}
+}
+
+// A caller that gives up while draining leaves the denials for the next one.
+func TestCancelledWriteKeepsReviewDenialsPending(t *testing.T) {
+	dir := t.TempDir()
+	s, err := sqlite.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	rec := denialFixture(t, s)
+	chatPass(t, s, rec, time.Now().UTC())
+	s.QueueReviewDenial("rev-1", "", "git push")
+	publish(t, dir, "rev-1", "1", domain.ReviewDenial{At: time.Now(), Label: "curl"}.Line())
+
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err := s.TransitionReviewRun(ctx, "run-1", []domain.ReviewRunStatus{domain.ReviewRunRunning}, domain.ReviewRunFailed, domain.ReviewRunPatch{}); err == nil {
+		t.Fatal("want the cancelled write to fail")
+	}
+	if got := fail(t, s, "run-1"); got.DeniedCommandCount != 2 {
+		t.Fatalf("denials = %d, want both kept", got.DeniedCommandCount)
 	}
 }

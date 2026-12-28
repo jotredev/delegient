@@ -394,12 +394,29 @@ WHERE run_id = sqlc.arg(run_id) AND rule_id = sqlc.arg(rule_id)
   AND EXISTS (SELECT 1 FROM review_run WHERE id = sqlc.arg(run_id) AND status IN ('launching', 'running'));
 
 -- name: ListReviewRunsAcceptingDenials :many
-SELECT id, launch_id, launching_at, created_at FROM review_run
+SELECT id, batch_id, launch_id, launching_at, created_at FROM review_run
 WHERE review_id = ? AND status IN ('launching', 'running');
 
+-- name: ListReviewChatTurnsForDenials :many
+-- The turns of a reviewer Chat's current controller in dispatch order, each with
+-- the batch it delivers, if any. The one executing at a given time is the first
+-- that had not ended by then; those after it are still queued.
+SELECT turn.completed_at, message.client_message_id
+FROM conversation_turns AS turn
+JOIN review ON review.id = turn.handled_by_review_id
+LEFT JOIN conversation_messages AS message
+    ON message.turn_id = turn.id AND message.conversation_id = turn.conversation_id
+    AND message.role = 'user' AND message.origin = 'daemon'
+    AND message.client_message_id LIKE 'review-batch:%'
+WHERE turn.handled_by_review_id = ?
+  AND turn.controller_generation != '' AND turn.controller_generation = review.controller_generation
+  AND (turn.state IN ('queued', 'running') OR turn.completed_at IS NOT NULL)
+ORDER BY turn.requested_at, turn.id;
+
 -- name: RecordReviewDenial :exec
--- Counts one command denied to a reviewer on a pass, and keeps its label if it
--- is new and the bounded list has room.
+-- Counts one command denied to a reviewer on each of the passes, and keeps its
+-- label if it is new and the bounded list has room. One statement, so a cancelled
+-- caller never leaves it on only some of them.
 UPDATE review_run SET
     denied_command_count = denied_command_count + 1,
     denied_commands = CASE
@@ -408,4 +425,4 @@ UPDATE review_run SET
         THEN denied_commands
         ELSE json_insert(denied_commands, '$[#]', CAST(sqlc.arg(label) AS TEXT))
     END
-WHERE id = sqlc.arg(id);
+WHERE id IN (SELECT CAST(value AS TEXT) FROM json_each(CAST(sqlc.arg(ids) AS TEXT)));

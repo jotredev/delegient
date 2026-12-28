@@ -98,15 +98,29 @@ type ReviewDenial struct {
 	Label    string
 }
 
-// ReviewDenialDir holds the denial files of dataDir.
+// ReviewDenialDir holds the published denial files of dataDir.
 func ReviewDenialDir(dataDir string) string { return filepath.Join(dataDir, "review-denials") }
 
-// ReviewDenialPath is the file of one review's denials.
-func ReviewDenialPath(dataDir, reviewID string) string {
-	return filepath.Join(ReviewDenialDir(dataDir), reviewID)
+const reviewDenialSuffix = ".denial"
+
+// ReviewDenialFileName names one published denial of a review. A file is written
+// under another name and renamed to this once complete, so a reader never sees
+// part of it. unique must not contain a dot.
+func ReviewDenialFileName(reviewID, unique string) string {
+	return reviewID + "." + unique + reviewDenialSuffix
 }
 
-// Line is the denial as one line of its file.
+// ReviewDenialReviewID reports the review of a published denial file.
+func ReviewDenialReviewID(name string) (string, bool) {
+	rest, ok := strings.CutSuffix(name, reviewDenialSuffix)
+	dot := strings.LastIndex(rest, ".")
+	if !ok || dot <= 0 {
+		return "", false
+	}
+	return rest[:dot], true
+}
+
+// Line is the denial as the content of its file.
 func (d ReviewDenial) Line() string {
 	launch := d.LaunchID
 	if launch == "" {

@@ -1004,6 +1004,51 @@ func (q *Queries) ListRecoverableChatReviews(ctx context.Context) ([]ListRecover
 	return items, nil
 }
 
+const listReviewChatTurnsForDenials = `-- name: ListReviewChatTurnsForDenials :many
+SELECT turn.completed_at, message.client_message_id
+FROM conversation_turns AS turn
+JOIN review ON review.id = turn.handled_by_review_id
+LEFT JOIN conversation_messages AS message
+    ON message.turn_id = turn.id AND message.conversation_id = turn.conversation_id
+    AND message.role = 'user' AND message.origin = 'daemon'
+    AND message.client_message_id LIKE 'review-batch:%'
+WHERE turn.handled_by_review_id = ?
+  AND turn.controller_generation != '' AND turn.controller_generation = review.controller_generation
+  AND (turn.state IN ('queued', 'running') OR turn.completed_at IS NOT NULL)
+ORDER BY turn.requested_at, turn.id
+`
+
+type ListReviewChatTurnsForDenialsRow struct {
+	CompletedAt     sql.NullTime
+	ClientMessageID sql.NullString
+}
+
+// The turns of a reviewer Chat's current controller in dispatch order, each with
+// the batch it delivers, if any. The one executing at a given time is the first
+// that had not ended by then; those after it are still queued.
+func (q *Queries) ListReviewChatTurnsForDenials(ctx context.Context, handledByReviewID sql.NullString) ([]ListReviewChatTurnsForDenialsRow, error) {
+	rows, err := q.db.QueryContext(ctx, listReviewChatTurnsForDenials, handledByReviewID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListReviewChatTurnsForDenialsRow{}
+	for rows.Next() {
+		var i ListReviewChatTurnsForDenialsRow
+		if err := rows.Scan(&i.CompletedAt, &i.ClientMessageID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listReviewRuleChecksByRun = `-- name: ListReviewRuleChecksByRun :many
 SELECT run_id, position, rule_id, kind, source, source_line, text, status
 FROM review_rule_check WHERE run_id = ? ORDER BY position ASC
@@ -1082,12 +1127,13 @@ func (q *Queries) ListReviewRuleChecksBySession(ctx context.Context, sessionID d
 }
 
 const listReviewRunsAcceptingDenials = `-- name: ListReviewRunsAcceptingDenials :many
-SELECT id, launch_id, launching_at, created_at FROM review_run
+SELECT id, batch_id, launch_id, launching_at, created_at FROM review_run
 WHERE review_id = ? AND status IN ('launching', 'running')
 `
 
 type ListReviewRunsAcceptingDenialsRow struct {
 	ID          string
+	BatchID     string
 	LaunchID    string
 	LaunchingAt sql.NullTime
 	CreatedAt   time.Time
@@ -1104,6 +1150,7 @@ func (q *Queries) ListReviewRunsAcceptingDenials(ctx context.Context, reviewID s
 		var i ListReviewRunsAcceptingDenialsRow
 		if err := rows.Scan(
 			&i.ID,
+			&i.BatchID,
 			&i.LaunchID,
 			&i.LaunchingAt,
 			&i.CreatedAt,
@@ -1406,19 +1453,20 @@ UPDATE review_run SET
         THEN denied_commands
         ELSE json_insert(denied_commands, '$[#]', CAST(?1 AS TEXT))
     END
-WHERE id = ?3
+WHERE id IN (SELECT CAST(value AS TEXT) FROM json_each(CAST(?3 AS TEXT)))
 `
 
 type RecordReviewDenialParams struct {
 	Label     string
 	MaxLabels int64
-	ID        string
+	Ids       string
 }
 
-// Counts one command denied to a reviewer on a pass, and keeps its label if it
-// is new and the bounded list has room.
+// Counts one command denied to a reviewer on each of the passes, and keeps its
+// label if it is new and the bounded list has room. One statement, so a cancelled
+// caller never leaves it on only some of them.
 func (q *Queries) RecordReviewDenial(ctx context.Context, arg RecordReviewDenialParams) error {
-	_, err := q.db.ExecContext(ctx, recordReviewDenial, arg.Label, arg.MaxLabels, arg.ID)
+	_, err := q.db.ExecContext(ctx, recordReviewDenial, arg.Label, arg.MaxLabels, arg.Ids)
 	return err
 }
 

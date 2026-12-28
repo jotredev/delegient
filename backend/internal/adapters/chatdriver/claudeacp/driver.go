@@ -89,10 +89,10 @@ type claudeLaunchAuthenticator interface {
 // New constructs the Claude Code ACP driver over the existing Claude agent
 // plugin. The plugin remains the canonical discovery/auth implementation for
 // both Chat and TUI modes.
-// onReviewerDenied, which may be nil, receives the review id and closed-list
-// label of each tool call a reviewer Chat is denied. It runs on the reviewer's
+// onReviewerDenied, which may be nil, receives the review id, the launch id and
+// the closed-list label of each tool call a reviewer Chat is denied. It runs on the reviewer's
 // answer path, so it must not block.
-func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func(), onReviewerDenied func(reviewID, label string)) ports.ChatDriver {
+func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func(), onReviewerDenied func(reviewID, launchID, label string)) ports.ChatDriver {
 	aliases := newClaudeAliasCatalog()
 	return &checkpointDriver{plugin: plugin, ChatDriver: acpdriver.New(acpdriver.Config{
 		Harness:     domain.HarnessClaudeCode,
@@ -200,10 +200,11 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func(), onReviewe
 // in place of a human. Not "auto": its classifier approves shell commands no
 // rule names. Not "dontAsk": it would also refuse the review POST, and newer
 // adapters drop it from their mode list.
-func claudeReadOnlySession(cfg acpdriver.LaunchConfig, record func(reviewID, label string)) acpdriver.ReadOnlySession {
+func claudeReadOnlySession(cfg acpdriver.LaunchConfig, record func(reviewID, launchID, label string)) acpdriver.ReadOnlySession {
 	var denied func(label string)
 	if reviewID := strings.TrimSpace(cfg.Env["DELEGIENT_REVIEW_SESSION_ID"]); reviewID != "" && record != nil {
-		denied = func(label string) { record(reviewID, label) }
+		launchID := strings.TrimSpace(cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"])
+		denied = func(label string) { record(reviewID, launchID, label) }
 	}
 	return acpdriver.ReadOnlySession{
 		Mode:             "default",

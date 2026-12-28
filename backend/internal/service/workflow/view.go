@@ -168,7 +168,7 @@ type RoundView struct {
 	ThreadIDs []string `json:"threadIds,omitempty"`
 	// DeniedCommandCount is how many tool calls the reviewer was denied during
 	// the pass; DeniedCommands their distinct labels.
-	DeniedCommandCount int      `json:"deniedCommandCount"`
+	DeniedCommandCount int      `json:"deniedCommandCount,omitempty"`
 	DeniedCommands     []string `json:"deniedCommands,omitempty"`
 }
 
@@ -180,7 +180,7 @@ type ReviewerFailureView struct {
 	At time.Time `json:"at"`
 	// DeniedCommandCount is how many tool calls the reviewer was denied during
 	// the pass; DeniedCommands their distinct labels.
-	DeniedCommandCount int      `json:"deniedCommandCount"`
+	DeniedCommandCount int      `json:"deniedCommandCount,omitempty"`
 	DeniedCommands     []string `json:"deniedCommands,omitempty"`
 }
 

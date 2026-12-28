@@ -39,7 +39,15 @@ func TestHooks_ReviewerDenialIsOnDiskWhenTheHookAnswers(t *testing.T) {
 		t.Fatalf("push = %q", got)
 	}
 
-	data, err := os.ReadFile(domain.ReviewDenialPath(dir, "review-7"))
+	// Published as one complete file; nothing half-written is left beside it.
+	entries, err := os.ReadDir(domain.ReviewDenialDir(dir))
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("denial files = %v, err=%v", entries, err)
+	}
+	if id, ok := domain.ReviewDenialReviewID(entries[0].Name()); !ok || id != "review-7" {
+		t.Fatalf("denial file %q is not published for review-7", entries[0].Name())
+	}
+	data, err := os.ReadFile(filepath.Join(domain.ReviewDenialDir(dir), entries[0].Name()))
 	if err != nil {
 		t.Fatal(err)
 	}

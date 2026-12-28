@@ -25,7 +25,7 @@ func TestDenialsOnlyReplaceTheReviewerWhenThePassHasNoVerdict(t *testing.T) {
 			dir := t.TempDir()
 			s.store.SetReviewDenialDir(dir)
 			denial := domain.ReviewDenial{At: *s.now, LaunchID: review.ReviewerLaunchID, Label: "git push"}
-			if err := os.WriteFile(filepath.Join(dir, review.ID), []byte(denial.Line()), 0o600); err != nil {
+			if err := os.WriteFile(filepath.Join(dir, domain.ReviewDenialFileName(review.ID, "1")), []byte(denial.Line()), 0o600); err != nil {
 				t.Fatal(err)
 			}
 			if verdict {

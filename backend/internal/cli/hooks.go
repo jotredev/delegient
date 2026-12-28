@@ -1229,16 +1229,24 @@ func recordReviewDenial(at time.Time, reviewSessionID string, payload []byte) er
 		launchID = validLaunchID(hookLaunchID(payload))
 	}
 	line := domain.ReviewDenial{At: at, LaunchID: launchID, Label: domain.ReviewDeniedLabel(p.ToolName, p.ToolInput.Command)}.Line()
-	path := domain.ReviewDenialPath(dataDir, reviewSessionID)
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	dir := domain.ReviewDenialDir(dataDir)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
-	file, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // reviewSessionID is bounded by sessionIDPattern.
+	const temporary = ".tmp-"
+	file, err := os.CreateTemp(dir, temporary+"*")
 	if err != nil {
 		return err
 	}
 	_, err = file.WriteString(line)
-	return errors.Join(err, file.Close())
+	if err = errors.Join(err, file.Close()); err == nil {
+		unique := strings.TrimPrefix(filepath.Base(file.Name()), temporary)
+		err = os.Rename(file.Name(), filepath.Join(dir, domain.ReviewDenialFileName(reviewSessionID, unique)))
+	}
+	if err != nil {
+		_ = os.Remove(file.Name())
+	}
+	return err
 }
 
 // Aider's notification callback is synchronous and inherits the interactive

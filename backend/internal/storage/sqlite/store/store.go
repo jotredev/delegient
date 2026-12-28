@@ -263,7 +263,7 @@ func (s *Store) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if s.writeMu.LockContext(ctx) == nil {
-		s.drainReviewDenials()
+		s.drainReviewDenials(ctx)
 		s.writeMu.Unlock()
 	}
 	err := s.writeDB.Close()

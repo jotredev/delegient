@@ -11,7 +11,7 @@ func TestQueueReviewDenialDoesNotWaitForTheWriter(t *testing.T) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	done := make(chan struct{})
-	go func() { s.QueueReviewDenial("rev-1", "git push"); close(done) }()
+	go func() { s.QueueReviewDenial("rev-1", "", "git push"); close(done) }()
 	select {
 	case <-done:
 	case <-time.After(5 * time.Second):

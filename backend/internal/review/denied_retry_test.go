@@ -22,7 +22,10 @@ func deniedRetryFixture(mode domain.ReviewerInterfaceMode, runs ...domain.Review
 		run.ID, run.ReviewID, run.SessionID, run.Harness = "old-"+string(rune('a'+i)), "rev-1", "mer-1", domain.ReviewerClaudeCode
 		run.PRURL, run.TargetSHA, run.CreatedAt = "https://github.com/o/r/pull/1", "sha0", started
 		if run.FailureReason != domain.ReviewFailureLaunchFailed {
-			run.BatchID, run.StartedAt = "batch-"+run.ID, &started
+			run.StartedAt = &started
+			if run.BatchID == "" {
+				run.BatchID = "batch-" + run.ID
+			}
 		}
 	}
 	store := &fakeStore{review: &row, reviews: map[domain.ReviewerHarness]domain.Review{row.Harness: row}, runs: runs}
@@ -30,9 +33,17 @@ func deniedRetryFixture(mode domain.ReviewerInterfaceMode, runs ...domain.Review
 	return store, launcher, newEngineForTest(store, fakeSessions{rec: liveWorker(), ok: true}, prAt("sha1"), fakeProjects{}, launcher)
 }
 
+// inBatch puts run in a named batch.
+func inBatch(batch string, run domain.ReviewRun) domain.ReviewRun {
+	run.BatchID = batch
+	return run
+}
+
 func deniedFailure() domain.ReviewRun {
 	return domain.ReviewRun{Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit, DeniedCommandCount: 2, DeniedCommands: []string{"git push"}}
 }
+
+var approved = domain.ReviewRun{Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved}
 
 var bothReviewerModes = []domain.ReviewerInterfaceMode{domain.ReviewerInterfaceTUI, domain.ReviewerInterfaceChat}
 
@@ -41,6 +52,8 @@ func TestTriggerStartsFreshConversationAfterFailedPassWithDenials(t *testing.T) 
 		for name, runs := range map[string][]domain.ReviewRun{
 			"latest pass":              {deniedFailure()},
 			"the retry never launched": {deniedFailure(), {Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureLaunchFailed}},
+			"sibling listed first":     {inBatch("b", deniedFailure()), inBatch("b", approved)},
+			"sibling listed last":      {inBatch("b", approved), inBatch("b", deniedFailure())},
 		} {
 			t.Run(string(mode)+"/"+name, func(t *testing.T) {
 				_, launcher, eng := deniedRetryFixture(mode, runs...)
@@ -65,13 +78,14 @@ func TestTriggerStartsFreshConversationAfterFailedPassWithDenials(t *testing.T) 
 
 func TestTriggerKeepsConversationAfterAnyOtherResult(t *testing.T) {
 	for _, mode := range bothReviewerModes {
-		for name, run := range map[string]domain.ReviewRun{
-			"verdict despite denials": {Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, DeniedCommandCount: 3},
-			"failure without denials": {Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit},
-			"cancelled with denials":  {Status: domain.ReviewRunCancelled, DeniedCommandCount: 1},
+		for name, runs := range map[string][]domain.ReviewRun{
+			"verdict despite denials": {{Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, DeniedCommandCount: 3}},
+			"failure without denials": {{Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit}},
+			"cancelled with denials":  {{Status: domain.ReviewRunCancelled, DeniedCommandCount: 1}},
+			"newer successful batch":  {inBatch("a", deniedFailure()), inBatch("b", approved)},
 		} {
 			t.Run(string(mode)+"/"+name, func(t *testing.T) {
-				_, launcher, eng := deniedRetryFixture(mode, run)
+				_, launcher, eng := deniedRetryFixture(mode, runs...)
 				if _, err := trigger(context.Background(), eng, "mer-1", "", domain.AgentConfig{}); err != nil {
 					t.Fatal(err)
 				}

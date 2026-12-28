@@ -576,3 +576,12 @@ func TestReviewListExposesDeniedCommands(t *testing.T) {
 		t.Fatalf("status=%d body=%s", status, body)
 	}
 }
+
+// Callers written before the count build a pass without it.
+func TestReviewListOmitsZeroDeniedCount(t *testing.T) {
+	svc := &fakeReviewService{list: reviewcore.SessionReviews{Runs: []domain.ReviewRun{{ID: "run-1"}}}}
+	body, status, _ := doRequest(t, newReviewTestServer(t, svc), "GET", "/api/v1/sessions/mer-1/reviews", "")
+	if status != http.StatusOK || strings.Contains(string(body), "deniedCommand") {
+		t.Fatalf("status=%d body=%s", status, body)
+	}
+}

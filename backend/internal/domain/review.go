@@ -117,7 +117,7 @@ type ReviewRun struct {
 	// DeniedCommandCount is how many tool calls the reviewer was denied while
 	// working on this pass, and DeniedCommands the distinct labels of those
 	// calls (see ReviewDeniedLabel), at most MaxReviewDeniedLabels.
-	DeniedCommandCount int      `json:"deniedCommandCount"`
+	DeniedCommandCount int      `json:"deniedCommandCount,omitempty"`
 	DeniedCommands     []string `json:"deniedCommands,omitempty"`
 	// CancelledBy is set only on cancelled runs.
 	CancelledBy ReviewCancelledBy `json:"cancelledBy,omitempty" enum:"user,worker_lifecycle"`

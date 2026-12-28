@@ -28207,7 +28207,6 @@ components:
       - githubReviewId
       - createdAt
       - autoInjectReview
-      - deniedCommandCount
       - ruleChecks
       type: object
     ReviewRunResponse:
@@ -32841,7 +32840,6 @@ components:
       required:
       - reason
       - at
-      - deniedCommandCount
       type: object
     WorkflowReviewerResponse:
       properties:
@@ -32947,7 +32945,6 @@ components:
       - body
       - createdAt
       - ruleChecks
-      - deniedCommandCount
       type: object
     WorkflowRuleCheckResponse:
       properties:

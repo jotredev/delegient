@@ -88,7 +88,7 @@ func New(drivers ...ports.ChatDriver) *Registry {
 // Every other harness stays TUI-only until the same is true of it. The driver
 // reuses the harness's existing agent plugin for binary resolution and auth, so
 // registration adds no second answer to "is this agent installed and logged in".
-func Build(log *slog.Logger, onClaudeAuthRejected func(), onClaudeReviewerDenied func(reviewID, label string)) *Registry {
+func Build(log *slog.Logger, onClaudeAuthRejected func(), onClaudeReviewerDenied func(reviewID, launchID, label string)) *Registry {
 	r := New()
 	r.plugins = make(map[domain.AgentHarness]ports.AgentBinaryResolutionInvalidator)
 	add := func(driver ports.ChatDriver, plugin any) {

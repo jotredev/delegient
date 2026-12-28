@@ -2,11 +2,15 @@ package store
 
 import (
 	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
+	"slices"
 	"sync"
 	"time"
 
@@ -21,35 +25,38 @@ import (
 
 const (
 	// maxQueuedReviewDenials bounds the memory a reviewer can fill between two
-	// writes, and maxReviewDenialFile what is read from one denial file.
+	// drains, and maxReviewDenialFile what is read from one denial file.
 	maxQueuedReviewDenials = 4096
-	maxReviewDenialFile    = 1 << 20
+	maxReviewDenialFile    = 1 << 10
 )
 
-type queuedReviewDenial struct {
+type pendingReviewDenial struct {
 	reviewID string
 	domain.ReviewDenial
+	// file is the terminal hook's record, removed once stored. A Chat denial has
+	// none and is held in memory.
+	file string
 }
 
 type reviewDenials struct {
 	mu     sync.Mutex
-	queued []queuedReviewDenial
-	// dir holds the files terminal reviewer hooks append to; empty for a store
+	queued []pendingReviewDenial
+	// dir holds the files terminal reviewer hooks publish; empty for a store
 	// that was not opened on a data directory.
 	dir string
 }
 
-// QueueReviewDenial notes a tool call the reviewer of reviewID was just denied.
-// It never waits for the database.
-func (s *Store) QueueReviewDenial(reviewID, label string) {
+// QueueReviewDenial notes a tool call the reviewer Chat of reviewID, launched as
+// launchID, was just denied. It never waits for the database.
+func (s *Store) QueueReviewDenial(reviewID, launchID, label string) {
 	s.denials.mu.Lock()
 	defer s.denials.mu.Unlock()
 	if len(s.denials.queued) >= maxQueuedReviewDenials {
 		return
 	}
-	s.denials.queued = append(s.denials.queued, queuedReviewDenial{
+	s.denials.queued = append(s.denials.queued, pendingReviewDenial{
 		reviewID:     reviewID,
-		ReviewDenial: domain.ReviewDenial{At: time.Now(), Label: domain.NormalizeReviewDeniedLabel(label)},
+		ReviewDenial: domain.ReviewDenial{At: time.Now(), LaunchID: launchID, Label: domain.NormalizeReviewDeniedLabel(label)},
 	})
 }
 
@@ -57,79 +64,142 @@ func (s *Store) QueueReviewDenial(reviewID, label string) {
 func (s *Store) SetReviewDenialDir(dir string) { s.denials.dir = dir }
 
 // drainReviewDenials writes every pending denial. The caller holds writeMu. It
-// is best-effort: a denial that cannot be written is logged and dropped.
-func (s *Store) drainReviewDenials() {
+// is best-effort: a denial that cannot be written is logged and dropped, except
+// that once ctx is done the rest stay pending.
+func (s *Store) drainReviewDenials(ctx context.Context) {
 	s.denials.mu.Lock()
 	pending := s.denials.queued
 	s.denials.queued = nil
 	s.denials.mu.Unlock()
-	pending = append(pending, takeReviewDenialFiles(s.denials.dir)...)
-	for _, d := range pending {
-		if err := s.addReviewDenial(context.Background(), d); err != nil {
+	pending = append(pending, readReviewDenialFiles(ctx, s.denials.dir)...)
+	// Labels are kept in the order the calls were denied.
+	slices.SortStableFunc(pending, func(a, b pendingReviewDenial) int { return a.At.Compare(b.At) })
+	for i, d := range pending {
+		err := ctx.Err()
+		if err == nil {
+			err = s.addReviewDenial(ctx, d)
+		}
+		if err != nil && ctx.Err() != nil {
+			s.requeueReviewDenials(pending[i:])
+			return
+		}
+		if err != nil {
 			slog.Warn("record denied reviewer command", "review", d.reviewID, "label", d.Label, "error", err)
+		}
+		if d.file != "" {
+			_ = os.Remove(d.file)
 		}
 	}
 }
 
+// requeueReviewDenials puts the queued ones of rest back ahead of newer ones.
+// Those read from a file are still on disk.
+func (s *Store) requeueReviewDenials(rest []pendingReviewDenial) {
+	var queued []pendingReviewDenial
+	for _, d := range rest {
+		if d.file == "" {
+			queued = append(queued, d)
+		}
+	}
+	s.denials.mu.Lock()
+	defer s.denials.mu.Unlock()
+	queued = append(queued, s.denials.queued...)
+	s.denials.queued = queued[:min(len(queued), maxQueuedReviewDenials)]
+}
+
 // addReviewDenial counts d on the passes its reviewer was working on when it
-// happened. One that matches none came late and is dropped.
-func (s *Store) addReviewDenial(ctx context.Context, d queuedReviewDenial) error {
+// happened. One that matches none came late and is dropped. A terminal reviewer
+// is given its whole batch at once; a Chat one works through queued batches, so
+// only the batch of its executing turn counts.
+func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) error {
+	chat := d.file == ""
+	batch := ""
+	if chat {
+		var err error
+		if batch, err = s.executingReviewBatch(ctx, d.reviewID, d.At); err != nil || batch == "" {
+			return err
+		}
+	}
 	runs, err := s.qw.ListReviewRunsAcceptingDenials(ctx, d.reviewID)
 	if err != nil {
 		return err
 	}
+	var ids []string
 	for _, run := range runs {
 		since := run.CreatedAt
 		if run.LaunchingAt.Valid {
 			since = run.LaunchingAt.Time
 		}
-		if (d.LaunchID != "" && run.LaunchID != d.LaunchID) || d.At.Before(since) {
+		if (d.LaunchID != "" && run.LaunchID != d.LaunchID) || d.At.Before(since) || (chat && "review-batch:"+run.BatchID != batch) {
 			continue
 		}
-		if err := s.qw.RecordReviewDenial(ctx, gen.RecordReviewDenialParams{
-			Label: d.Label, MaxLabels: domain.MaxReviewDeniedLabels, ID: run.ID,
-		}); err != nil {
-			return err
-		}
+		ids = append(ids, run.ID)
 	}
-	return nil
+	if len(ids) == 0 {
+		return nil
+	}
+	encoded, err := json.Marshal(ids)
+	if err != nil {
+		return err
+	}
+	return s.qw.RecordReviewDenial(ctx, gen.RecordReviewDenialParams{
+		Label: d.Label, MaxLabels: domain.MaxReviewDeniedLabels, Ids: string(encoded),
+	})
 }
 
-// takeReviewDenialFiles reads and removes the denial files. Each is renamed
-// first, so a hook writing meanwhile starts a new one.
-func takeReviewDenialFiles(dir string) []queuedReviewDenial {
-	if dir == "" {
+// executingReviewBatch is the batch message id of the turn the reviewer Chat was
+// executing at at, or empty when that turn delivered none.
+func (s *Store) executingReviewBatch(ctx context.Context, reviewID string, at time.Time) (string, error) {
+	turns, err := s.qw.ListReviewChatTurnsForDenials(ctx, sql.NullString{String: reviewID, Valid: true})
+	if err != nil {
+		return "", err
+	}
+	for _, turn := range turns {
+		if !turn.CompletedAt.Valid || !turn.CompletedAt.Time.Before(at) {
+			return turn.ClientMessageID.String, nil
+		}
+	}
+	return "", nil
+}
+
+// readReviewDenialFiles reads the published denial files. They stay until their
+// denial is stored.
+func readReviewDenialFiles(ctx context.Context, dir string) []pendingReviewDenial {
+	if dir == "" || ctx.Err() != nil {
 		return nil
 	}
 	entries, err := os.ReadDir(dir)
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("list denied reviewer commands", "error", err)
+		}
 		return nil
 	}
-	const taken = ".taken"
-	var out []queuedReviewDenial
+	var out []pendingReviewDenial
 	for _, entry := range entries {
-		reviewID := strings.TrimSuffix(entry.Name(), taken)
-		path := filepath.Join(dir, reviewID+taken)
-		if reviewID == entry.Name() {
-			if err := os.Rename(filepath.Join(dir, reviewID), path); err != nil {
-				continue
-			}
+		if ctx.Err() != nil {
+			break
 		}
+		reviewID, ok := domain.ReviewDenialReviewID(entry.Name())
+		if !ok {
+			continue
+		}
+		path := filepath.Join(dir, entry.Name())
 		file, err := os.Open(path) //nolint:gosec // a name listed from AO's own data dir.
 		if err != nil {
 			continue
 		}
 		data, err := io.ReadAll(io.LimitReader(file, maxReviewDenialFile))
 		_ = file.Close()
-		_ = os.Remove(path)
 		if err != nil {
 			continue
 		}
-		for _, line := range strings.Split(string(data), "\n") {
-			if d, ok := domain.ParseReviewDenial(line); ok {
-				out = append(out, queuedReviewDenial{reviewID: reviewID, ReviewDenial: d})
-			}
+		d, ok := domain.ParseReviewDenial(string(data))
+		if !ok {
+			_ = os.Remove(path)
+			continue
 		}
+		out = append(out, pendingReviewDenial{reviewID: reviewID, ReviewDenial: d, file: path})
 	}
 	return out
 }
