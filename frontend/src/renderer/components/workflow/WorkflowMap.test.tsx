@@ -174,6 +174,28 @@ describe("WorkflowMap", () => {
 		expect(new Set(ys).size).toBe(ids.length);
 	});
 
+	it("stretches both cards of a row to one height without growing on the next measure", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		await settle();
+		const height = (id: string) => (container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement).style.minHeight;
+		expect(height("worker:node-41")).toBe("120px");
+		expect(height("reviewer:node-41")).toBe("120px");
+		expect(height("issue")).toBe("");
+		expect(nodePosition(container, "worker:node-41").y).toBe(nodePosition(container, "reviewer:node-41").y);
+	});
+
+	it("never fits to a hidden pane, and fits the layout of the pane's own orientation", async () => {
+		paneWidth = 0;
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		expect(setViewportSpy).not.toHaveBeenCalled();
+		paneWidth = 1000;
+		await settle();
+		expect((container.querySelector("[data-workflow-map-pane]") as HTMLElement).dataset.orientation).toBe("horizontal");
+		expect(setViewportSpy).toHaveBeenCalledTimes(1);
+	});
+
 	it("does not refit when the plan refetches with the same structure", async () => {
 		const plan = workflowDemoPlan("midflight", "s1");
 		const { rerenderPlan } = renderMap(plan);

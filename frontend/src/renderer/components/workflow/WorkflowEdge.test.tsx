@@ -105,6 +105,13 @@ describe("WorkflowEdge", () => {
 		expect(document.querySelectorAll("[data-workflow-pulse='return']")).toHaveLength(2);
 	});
 
+	it("runs plan and merge lines along their bus, merge drawn from the final PR end", () => {
+		const bus = { plan: 20, merge: 80 };
+		expect(edge(plain("plan"), { bus }).getAttribute("d")).toBe("M0 10 H20 V50 H100");
+		expect(edge(plain("merge"), { bus }).getAttribute("d")).toBe("M100 50 H80 V10 H0");
+		expect(edge(plain("review"), { bus }).getAttribute("d")).toBe("M0 10 C50 10 50 50 100 50");
+	});
+
 	it("uses the rail path in vertical orientation", () => {
 		const path = edge(plain("merge"), { orientation: "vertical" });
 		expect(path.getAttribute("d")).toBe("M0 10 H292 Q300 10 300 18 V42 Q300 50 292 50 H100");

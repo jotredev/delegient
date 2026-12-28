@@ -12,6 +12,10 @@ export const NODE_WIDTH: Record<MapNodeKind, number> = {
 	end: 52,
 };
 export const COLUMN_GAP = 34;
+/** Wider gap that holds a bus: issue to workers, and reviewers to the final PR. */
+export const BUS_GAP = 48;
+/** How far below a card's top its side lines meet it, level with the status pill. */
+export const LINK_Y = 24;
 export const ROW_GAP = 16;
 export const RETURN_ROW_GAP = 62;
 export const VERTICAL_GAP = 18;
@@ -23,7 +27,16 @@ const FALLBACK_HEIGHT = 100;
 const VERTICAL_X = { issue: 8, worker: 36, reviewer: 64, final: 36, sync: 36, end: 36 } as const;
 const RAIL_OFFSET = 8;
 
-export type LayoutResult = { positions: Record<string, Point>; bounds: Size; railX: number };
+/** x of the vertical line in the gap left of the workers (plan) and left of the final PR (merge). */
+export type Buses = { plan: number; merge: number };
+export type LayoutResult = {
+	positions: Record<string, Point>;
+	bounds: Size;
+	railX: number;
+	/** Height each worker and reviewer is stretched to, so a row's two cards match. Horizontal only. */
+	heights: Record<string, number>;
+	bus: Buses;
+};
 
 function sizeOf(sizes: Record<string, Size>, id: string, kind: MapNodeKind): Size {
 	return sizes[id] ?? { width: NODE_WIDTH[kind], height: FALLBACK_HEIGHT };
@@ -40,72 +53,66 @@ export function layoutWorkflow(
 
 function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): LayoutResult {
 	const positions: Record<string, Point> = {};
+	const heights: Record<string, number> = {};
 	const byKind = (kind: MapNodeKind) => graph.nodes.filter((n) => n.type === kind);
 	const columnWidth = (kind: MapNodeKind) => {
 		const nodes = byKind(kind);
 		return nodes.length === 0 ? 0 : Math.max(...nodes.map((n) => sizeOf(sizes, n.id, kind).width));
 	};
 
-	// Worker stack: workers in graph order, taller gap under one whose reviewer sends it back.
-	// A row is as tall as the taller of the worker and its reviewer, the two centred on each other.
-	const workers = byKind("worker");
-	let cursor = 0;
-	const workerTop: Record<string, number> = {};
-	const rowBottom: Record<string, number> = {};
-	let lastGap = 0;
-	workers.forEach((node, index) => {
-		const { height } = sizeOf(sizes, node.id, "worker");
-		const reviewerId = node.data.kind === "worker" ? mapId.reviewer(node.data.node.id) : "";
-		const rowHeight = graph.nodes.some((n) => n.id === reviewerId) ? Math.max(height, sizeOf(sizes, reviewerId, "reviewer").height) : height;
-		workerTop[node.id] = cursor + (rowHeight - height) / 2;
-		rowBottom[node.id] = cursor + rowHeight;
-		const returned = node.data.kind === "worker" && node.data.returned;
-		lastGap = returned ? RETURN_ROW_GAP : ROW_GAP;
-		cursor += rowHeight + (index < workers.length - 1 ? lastGap : 0);
-	});
-	const stackHeight = cursor;
-	const centreY = stackHeight / 2;
-
 	// Columns left to right.
 	const columns: MapNodeKind[] = ["issue", "worker", "reviewer", "final", "sync", "end"];
 	const columnX: Partial<Record<MapNodeKind, number>> = {};
+	const bus: Buses = { plan: 0, merge: 0 };
 	let x = PAD;
+	let right = PAD;
 	for (const kind of columns) {
 		if (byKind(kind).length === 0) continue;
-		columnX[kind] = x;
-		x += columnWidth(kind) + COLUMN_GAP;
-	}
-	const right = x - COLUMN_GAP;
-
-	for (const node of graph.nodes) {
-		const { height } = sizeOf(sizes, node.id, node.type);
-		let y: number;
-		if (node.type === "worker") {
-			y = workerTop[node.id];
-		} else if (node.type === "reviewer") {
-			const workerId = node.data.kind === "reviewer" ? mapId.worker(node.data.node.id) : "";
-			const worker = sizeOf(sizes, workerId, "worker");
-			y = (workerTop[workerId] ?? 0) + worker.height / 2 - height / 2;
-		} else {
-			y = centreY - height / 2;
+		if (kind === "worker") {
+			bus.plan = right + BUS_GAP / 2;
+			x = right + BUS_GAP;
+		} else if (kind === "final" && byKind("reviewer").length > 0) {
+			bus.merge = right + BUS_GAP / 2;
+			x = right + BUS_GAP;
 		}
-		positions[node.id] = { x: columnX[node.type] ?? PAD, y };
+		columnX[kind] = x;
+		right = x + columnWidth(kind);
+		x = right + COLUMN_GAP;
 	}
 
-	// Anything centred above the stack (a tall single card) shifts the whole map down.
-	const minY = Math.min(0, ...Object.values(positions).map((p) => p.y));
-	let bottom = 0;
+	// One row per worker, in graph order: worker and reviewer share the top and the height of the
+	// taller one. A taller gap under a row whose reviewer sends the work back holds the return line.
+	const workers = byKind("worker");
+	let top = PAD;
+	let bottom = PAD;
+	for (const node of workers) {
+		if (node.data.kind !== "worker") continue;
+		const reviewerId = mapId.reviewer(node.data.node.id);
+		const hasReviewer = graph.nodes.some((n) => n.id === reviewerId);
+		const height = Math.max(
+			sizeOf(sizes, node.id, "worker").height,
+			hasReviewer ? sizeOf(sizes, reviewerId, "reviewer").height : 0,
+		);
+		positions[node.id] = { x: columnX.worker ?? PAD, y: top };
+		heights[node.id] = height;
+		if (hasReviewer) {
+			positions[reviewerId] = { x: columnX.reviewer ?? PAD, y: top };
+			heights[reviewerId] = height;
+		}
+		const returned = node.data.returned;
+		bottom = top + height + (returned ? RETURN_ROW_GAP : 0);
+		top += height + (returned ? RETURN_ROW_GAP : ROW_GAP);
+	}
+
+	// The single cards stand level with the first row, so the map reads from its top edge.
 	for (const node of graph.nodes) {
-		const p = positions[node.id];
-		p.y += PAD - minY;
-		bottom = Math.max(bottom, p.y + sizeOf(sizes, node.id, node.type).height);
+		if (node.type === "worker" || node.type === "reviewer") continue;
+		// The end circle has its line at its middle; lift it so that line stays straight.
+		const y = node.type === "end" ? PAD + LINK_Y - NODE_WIDTH.end / 2 : PAD;
+		positions[node.id] = { x: columnX[node.type] ?? PAD, y };
+		bottom = Math.max(bottom, y + sizeOf(sizes, node.id, node.type).height);
 	}
-	const lastWorker = workers[workers.length - 1];
-	if (lastWorker && lastWorker.data.kind === "worker" && lastWorker.data.returned) {
-		// `rowBottom` is in stack coordinates; the worker's own shift gives the padding added since.
-		bottom = Math.max(bottom, rowBottom[lastWorker.id] + positions[lastWorker.id].y - workerTop[lastWorker.id] + RETURN_ROW_GAP);
-	}
-	return { positions, bounds: { width: right + PAD, height: bottom + PAD }, railX: right + RAIL_OFFSET };
+	return { positions, bounds: { width: right + PAD, height: bottom + PAD }, railX: right + RAIL_OFFSET, heights, bus };
 }
 
 function layoutVertical(graph: WorkflowGraph, sizes: Record<string, Size>): LayoutResult {
@@ -120,7 +127,7 @@ function layoutVertical(graph: WorkflowGraph, sizes: Record<string, Size>): Layo
 		maxRight = Math.max(maxRight, x + size.width);
 	}
 	const railX = maxRight + RAIL_OFFSET;
-	return { positions, bounds: { width: railX + PAD, height: y - VERTICAL_GAP + PAD }, railX };
+	return { positions, bounds: { width: railX + PAD, height: y - VERTICAL_GAP + PAD }, railX, heights: {}, bus: { plan: 0, merge: 0 } };
 }
 
 /** Changes only when the node ids or their measured sizes change, never with node data. */

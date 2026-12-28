@@ -11,6 +11,11 @@ export function curvePath(a: Point, b: Point): string {
 	return `M${a.x} ${a.y} C${mid} ${a.y} ${mid} ${b.y} ${b.x} ${b.y}`;
 }
 
+/** Horizontal bus: level out of `a`, along the shared vertical line at `busX`, level into `b`. */
+export function busPath(a: Point, b: Point, busX: number): string {
+	return `M${a.x} ${a.y} H${busX} V${b.y} H${b.x}`;
+}
+
 /** Vertical plan/review/tail edge: down the card's left spine, then right into the target. */
 export function spinePath(a: Point, b: Point): string {
 	if (b.x >= a.x + CORNER) {

@@ -373,6 +373,9 @@ La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como
 - **Atribución de React Flow oculta** (licencia MIT).
 - **Tooltip plano compartido** en los controles de icono. No se usa el tooltip invertido con flecha de la maqueta.
 - **Ajuste a la vista** con mínimos de 0,8 en horizontal y 0,6 en vertical. Si el mapa no cabe, se ancla arriba a la izquierda para que la primera tarjeta se vea entera y el resto se recorre arrastrando.
+- **Una fila por sub-issue** (horizontal): worker y revisor alineados arriba y con la misma altura, la de la tarjeta más alta. Issue, PR final, sincronización y punto final se alinean con la primera fila.
+- **Líneas en bus** (horizontal): las conexiones salen de los lados a 24 px del borde superior. Del issue a los workers y de los revisores al PR final van por una línea vertical recta en el centro del hueco entre columnas, con tramos horizontales cortos. La de worker a revisor es corta y recta. La integrada se pinta encima de las demás.
+- **Pestaña oculta**: un panel sin tamaño no ajusta ni cambia la orientación del mapa.
 - **La tarjeta de sincronización siempre se ve**: fantasma cuando el daemon no tiene un nodo de sincronización.
 - **Pulsos con Web Animations sobre `transform`** en las líneas de los workers que trabajan y en la de retorno. No se muestran con movimiento reducido.
 - **Marca ámbar en las tarjetas que necesitan a la persona**: un anillo de 1 px en `--sb-amber`. Si la tarjeta está seleccionada, manda el anillo de selección.

@@ -37,6 +37,8 @@ export type MapEdge = {
 	targetHandle: string;
 	type: "workflow";
 	data: MapEdgeData;
+	/** Lines of a bus overlap: the integrated ones are drawn over the rest. */
+	zIndex?: number;
 };
 export type WorkflowGraph = { nodes: MapNode[]; edges: MapEdge[] };
 
@@ -81,7 +83,7 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 		sourceHandle: string,
 		targetHandle: string,
 		data: MapEdgeData,
-	) => edges.push({ id, source, target, sourceHandle, targetHandle, type: "workflow", data });
+	) => edges.push({ id, source, target, sourceHandle, targetHandle, type: "workflow", data, zIndex: data.integrated ? 1 : 0 });
 
 	for (const node of workers) {
 		const workerId = mapId.worker(node.id);

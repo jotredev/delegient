@@ -1,7 +1,7 @@
 import { EdgeLabelRenderer, type Edge, type EdgeProps } from "@xyflow/react";
 import { useRef } from "react";
 import { useTranslation } from "react-i18next";
-import { curvePath, railPath, returnPath, spinePath } from "../../lib/workflow-edge-paths";
+import { busPath, curvePath, railPath, returnPath, spinePath } from "../../lib/workflow-edge-paths";
 import type { MapEdgeData } from "../../lib/workflow-graph";
 import { useWorkflowMap } from "./WorkflowMapContext";
 import { WorkflowPulses } from "./WorkflowPulses";
@@ -15,20 +15,19 @@ const RETURN = "var(--sb-coral)";
 /** One connection: a plain path, dotted handles at both ends (drawn by the cards), no arrowheads. */
 export function WorkflowEdge({ id, source, target, sourceX, sourceY, targetX, targetY, data }: EdgeProps<FlowEdge>) {
 	const { t } = useTranslation();
-	const { orientation, railX, hoveredId, focus } = useWorkflowMap();
+	const { orientation, railX, bus, hoveredId, focus } = useWorkflowMap();
 	const pathRef = useRef<SVGPathElement>(null);
 	if (!data) return null;
 	const a = { x: sourceX, y: sourceY };
 	const b = { x: targetX, y: targetY };
 	const loop = data.kind === "return" ? returnPath(a, b) : null;
-	const d =
-		loop
-			? loop.d
-			: orientation === "horizontal"
-				? curvePath(a, b)
-				: data.kind === "merge"
-					? railPath(a, b, railX)
-					: spinePath(a, b);
+	let d: string;
+	if (loop) d = loop.d;
+	else if (orientation === "vertical") d = data.kind === "merge" ? railPath(a, b, railX) : spinePath(a, b);
+	else if (bus && data.kind === "plan") d = busPath(a, b, bus.plan);
+	// Drawn from the shared end, so the dashes of the overlapping merge lines stay in step.
+	else if (bus && data.kind === "merge") d = busPath(b, a, bus.merge);
+	else d = curvePath(a, b);
 
 	const merged = data.kind === "merge" || data.kind === "review" || data.kind === "tail" ? data.integrated : false;
 	const stroke = data.kind === "return" ? RETURN : merged ? MERGED : NEUTRAL;
