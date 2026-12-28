@@ -32616,6 +32616,8 @@ components:
       type: object
     WorkflowNodeResponse:
       properties:
+        activeAfterIntegration:
+          type: boolean
         agent:
           type: string
         branch:

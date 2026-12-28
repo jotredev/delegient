@@ -11608,6 +11608,7 @@ export interface components {
             url: string;
         };
         WorkflowNodeResponse: {
+            activeAfterIntegration?: boolean;
             agent: string;
             branch: string;
             brief?: components["schemas"]["WorkflowBrief"];
