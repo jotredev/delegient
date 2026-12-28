@@ -123,22 +123,25 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 	}, [handleKey, id]);
 	const { rowHeights, reportHeight } = useWorkflowMap();
 	const contentRef = useRef<HTMLDivElement>(null);
-	// The content layer keeps its natural height inside a stretched card: measuring it, and not the
-	// card, keeps the imposed row height out of the next layout.
+	const footerRef = useRef<HTMLDivElement>(null);
+	// The content and footer layers keep their natural height inside a stretched card (the footer
+	// only moves to the bottom): measuring them, and not the card, keeps the imposed row height out
+	// of the next layout.
 	useLayoutEffect(() => {
 		const content = contentRef.current;
 		if (!content || !reportHeight) return;
 		// offsetTop is the card's padding, the same above and below.
-		const measure = () => reportHeight(id, content.offsetTop * 2 + content.offsetHeight);
+		const measure = () => reportHeight(id, content.offsetTop * 2 + content.offsetHeight + (footerRef.current?.offsetHeight ?? 0));
 		measure();
 		if (typeof ResizeObserver === "undefined") return;
 		const observer = new ResizeObserver(measure);
 		observer.observe(content);
+		if (footerRef.current) observer.observe(footerRef.current);
 		return () => observer.disconnect();
 	}, [id, reportHeight]);
 	return (
 		<div
-			className={cn("wf-card wf-dim pointer-events-auto relative rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
+			className={cn("wf-card wf-dim pointer-events-auto relative flex flex-col rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
 			data-dimmed={dimmed}
 			data-ghost={ghost ? "true" : undefined}
 			data-needs-you={needsYou ? "true" : undefined}
@@ -168,8 +171,12 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 					</div>
 				) : null}
 				{body ? <div className="flex flex-col gap-1">{body}</div> : null}
-				{footer ? <div className="flex items-center gap-2 text-xs text-muted-foreground">{footer}</div> : null}
 			</div>
+			{footer ? (
+				<div className={cn("pointer-events-none relative mt-auto flex items-center gap-2 text-xs text-muted-foreground", compact ? "pt-2" : "pt-2.5")} ref={footerRef}>
+					{footer}
+				</div>
+			) : null}
 		</div>
 	);
 }

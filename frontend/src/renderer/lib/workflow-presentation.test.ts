@@ -8,6 +8,7 @@ import {
 	workerPillView,
 	reviewerStateView,
 	toneClass,
+	workerNextStep,
 	workerStateView,
 	type NodeTone,
 } from "./workflow-presentation";
@@ -113,5 +114,82 @@ describe("map pills", () => {
 		expect(isReturned({ displayStatus: "Working" }, { status: "changes_requested" })).toBe(true);
 		expect(isReturned({ displayStatus: "Changes requested" }, { status: "changes_requested" })).toBe(false);
 		expect(isReturned({ displayStatus: "Addressing comments" }, { status: "reviewing" })).toBe(false);
+	});
+});
+
+describe("workerNextStep", () => {
+	const rounds = [{ round: 3, commit: "a", verdict: "changes_requested" }, { round: 4, commit: "b", verdict: "" }];
+	const reviewer = { status: "changes_requested", rounds } as never;
+	const node = (displayStatus: string, over: Record<string, unknown> = {}) => ({ state: "working" as const, displayStatus, activeAfterIntegration: false, pr: null, ...over }) as never as Parameters<typeof workerNextStep>[0];
+
+	it.each([
+		["Addressing comments", "fixRound"],
+		["Changes requested", "fixRound"],
+		["Working", "fixRound"],
+		["Fixing CI failures", "fixCi"],
+		["CI failing", "fixCi"],
+		["Merge conflicts", "resolveConflicts"],
+		["Needs input", "answer"],
+		["Blocked", "answer"],
+		["Your review", "yourReview"],
+		["Commented", "readComments"],
+		["Needs orchestrator", "orchestrator"],
+		["Awaiting review", "review"],
+		["Reviewing", "review"],
+		["Review failed", "review"],
+		["Retrying review", "review"],
+		["Review cancelled", "review"],
+		["Checking", "ci"],
+		["Waiting on base PR", "basePr"],
+		["Draft", "draft"],
+		["Mergeable", "ready"],
+		["Approved", "ready"],
+		["Exited", "exited"],
+		["Interrupted", "interrupted"],
+		["No signal", "noSignal"],
+		["Idle", "noPr"],
+		["Merged", null],
+		["Closed without merge", null],
+		["Terminated", null],
+	])("%s", (status, key) => {
+		expect(workerNextStep(node(status), reviewer)?.key ?? null).toBe(key === null ? null : `workflow.next.${key}`);
+	});
+
+	it("names the round that asked for changes, and falls back to the PR comments", () => {
+		expect(workerNextStep(node("Changes requested"), reviewer)).toMatchObject({ values: { round: 3 }, tone: "failure" });
+		const approved = { status: "approved", rounds: [{ round: 1, commit: "a", verdict: "approved" }] } as never;
+		expect(workerNextStep(node("Addressing comments"), approved)?.key).toBe("workflow.next.fixComments");
+		expect(workerNextStep(node("Working"), approved)).toBeNull();
+	});
+
+	it.each([
+		["queued", null],
+		["working", null],
+		["waiting_ci", "ci"],
+		["in_review", "review"],
+		["fixing", "fixRound"],
+		["waiting_human", "answer"],
+		["ready_to_integrate", "ready"],
+		["integrated", null],
+		["failed", "exited"],
+		["terminated", null],
+	] as const)("without a session, %s", (state, key) => {
+		expect(workerNextStep(node("", { state }), reviewer)?.key ?? null).toBe(key === null ? null : `workflow.next.${key}`);
+	});
+
+	it("says what a waiting worker starts after, and a queued one without a place", () => {
+		expect(workerNextStep(node("", { state: "waiting_deps" }), null, { pendingIssues: [16, 10] })).toMatchObject({ key: "workflow.next.waitingDeps", values: { count: 2 }, issues: [16, 10] });
+		expect(workerNextStep(node("", { state: "waiting_deps" }), null)).toBeNull();
+		expect(workerNextStep(node("", { state: "queued" }), null, { noPlace: { active: 5, limit: 5 } })).toMatchObject({ key: "workflow.next.noPlace", values: { active: 5, limit: 5 } });
+	});
+
+	it("an idle worker with a PR adds nothing", () => {
+		expect(workerNextStep(node("Idle", { pr: { number: 1 } }), null)).toBeNull();
+	});
+
+	it("warns when the worker is still active after its integration, and is quiet otherwise", () => {
+		expect(workerNextStep(node("Working", { state: "integrated", activeAfterIntegration: true }), reviewer)).toMatchObject({ key: "workflow.next.activeAfterIntegration", tone: "needs-you" });
+		expect(workerNextStep(node("Merged", { state: "integrated" }), reviewer)).toBeNull();
+		expect(workerPillView(node("Working", { activeAfterIntegration: true })).labelKey).toBe("workflow.state.integrated");
 	});
 });

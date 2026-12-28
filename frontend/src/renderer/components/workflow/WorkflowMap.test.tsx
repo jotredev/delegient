@@ -179,8 +179,9 @@ describe("WorkflowMap", () => {
 		await settle();
 		await settle();
 		const height = (id: string) => (container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement).style.minHeight;
-		expect(height("worker:node-41")).toBe("120px");
-		expect(height("reviewer:node-41")).toBe("120px");
+		// The mock gives every element the same height, so a card is its content plus its footer.
+		expect(height("worker:node-41")).toBe("240px");
+		expect(height("reviewer:node-41")).toBe("240px");
 		expect(height("issue")).toBe("");
 		expect(nodePosition(container, "worker:node-41").y).toBe(nodePosition(container, "reviewer:node-41").y);
 	});
