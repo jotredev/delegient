@@ -304,6 +304,10 @@ describe.each([false, true])("reviewer permissions notice, Cloud=%s", (cloud) =>
 		const row = screen.getByTestId("setting-reviewer-permissions");
 		expect(row).toHaveTextContent(notice);
 		expect(screen.getAllByText(notice)).toHaveLength(1);
+		// The amber is under 4.5:1 as text on white, so it only colors the icon.
+		const text = screen.getByText(notice).closest("p")!;
+		expect(text).toHaveClass("text-foreground");
+		expect(text.querySelector("svg")).toHaveClass("text-warning");
 	});
 
 	it("does not warn for another reviewer", () => {

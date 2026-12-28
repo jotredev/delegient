@@ -40,7 +40,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 						)}
 					</div>
 					{/* Clamped to keep the map's rows apart; the panel the card opens shows it whole. */}
-					{failure?.denied ? <ReviewerDenials className="line-clamp-4 text-xs text-muted-foreground" denied={failure.denied} id={deniedId} /> : null}
+					{failure?.denied ? <ReviewerDenials className="line-clamp-4 text-xs text-foreground" denied={failure.denied} id={deniedId} /> : null}
 					<WorkflowRounds rounds={reviewer.rounds} />
 				</>
 			}

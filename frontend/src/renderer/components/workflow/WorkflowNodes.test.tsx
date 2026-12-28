@@ -472,6 +472,8 @@ describe("reviewer card after a failed pass with denied commands", () => {
 		expect(denials).toHaveTextContent("14 commands were blocked.");
 		expect(denials).toHaveTextContent("git diff, git log");
 		expect(denials).toHaveClass("line-clamp-4");
+		// The card's muted grey is under 4.5:1 on white.
+		expect(denials).toHaveClass("text-foreground");
 		expect(screen.getByRole("button", { name: /Review of #45/ })).toHaveAccessibleDescription(denials.textContent as string);
 		expect(denials.textContent).toContain("other commands.");
 	});
