@@ -270,22 +270,33 @@ func (g diffGit) splitHidden(ctx context.Context, base, head string, names []str
 }
 
 // hasNUL applies Git's own test for binary content: a NUL byte in the first
-// 8000. A side the file does not exist on has none.
+// 8000. A side the file does not exist on, or git could not read, has none.
 func (g diffGit) hasNUL(ctx context.Context, rev, name string) bool {
 	start := &prefixWriter{max: 8000}
-	_ = g.run(ctx, start, "cat-file", "blob", rev+":"+name)
+	err := g.run(ctx, start, "cat-file", "blob", rev+":"+name)
+	// Cutting git off once the writer is full makes it fail; that is expected.
+	if err != nil && len(start.data) < start.max {
+		return false
+	}
 	return bytes.IndexByte(start.data, 0) >= 0
 }
 
-// prefixWriter keeps the first max bytes written to it and drops the rest.
+// errPrefixFull ends the copy of git's output, which closes the pipe.
+var errPrefixFull = errors.New("read enough")
+
+// prefixWriter keeps the first max bytes written to it, then refuses more.
 type prefixWriter struct {
 	data []byte
 	max  int
 }
 
 func (w *prefixWriter) Write(p []byte) (int, error) {
-	w.data = append(w.data, p[:min(len(p), w.max-len(w.data))]...)
-	return len(p), nil
+	n := min(len(p), w.max-len(w.data))
+	w.data = append(w.data, p[:n]...)
+	if len(w.data) == w.max {
+		return n, errPrefixFull
+	}
+	return n, nil
 }
 
 func (g diffGit) line(ctx context.Context, args ...string) (string, error) {

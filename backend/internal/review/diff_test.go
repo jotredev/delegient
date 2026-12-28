@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
@@ -573,15 +574,50 @@ func TestWriteReviewDiffWithoutAttrSourceKeepsRealBinaries(t *testing.T) {
 	base := r.commit("base")
 	r.git("rm", "-q", "old.bin")
 	r.write("edited.bin", "a\x00c")
+	r.write("large.bin", "a\x00"+strings.Repeat("x", 4<<20))
 	head := r.commit("binary")
 	withoutAttrSource(t)
 
 	_, got := r.diff(base, head)
-	if len(got.Hidden) != 0 || !slices.Equal(got.Binary, []string{"edited.bin", "old.bin"}) {
+	if len(got.Hidden) != 0 || !slices.Equal(got.Binary, []string{"edited.bin", "large.bin", "old.bin"}) {
 		t.Fatalf("Binary = %q, Hidden = %q", got.Binary, got.Hidden)
 	}
 	got.RunID, got.PRURL = "run-1", "u"
 	if task := reviewDiffText([]reviewDiff{got}); strings.Contains(task, "NOT REVIEWED") {
 		t.Errorf("task blocks a binary file:\n%s", task)
+	}
+}
+
+// fakeCatFile puts a git on PATH that answers cat-file with script.
+func fakeCatFile(t *testing.T, script string) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell script")
+	}
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte("#!/bin/sh\n"+script+"\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// Only the first 8000 bytes matter, so the rest of a blob is not transferred.
+func TestHasNULStopsReadingAtTheLimit(t *testing.T) {
+	fakeCatFile(t, `printf 'a\000'; exec yes`) // a blob with no end
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if !(diffGit{repo: t.TempDir()}).hasNUL(ctx, "HEAD", "big.bin") {
+		t.Error("the NUL before the limit was not found")
+	}
+	if ctx.Err() != nil {
+		t.Fatal("git was read until the deadline")
+	}
+}
+
+// A git that fails did not show the file's content, so it proves nothing.
+func TestHasNULIgnoresAFailedRead(t *testing.T) {
+	fakeCatFile(t, `printf 'a\000'; exit 128`)
+	if (diffGit{repo: t.TempDir()}).hasNUL(context.Background(), "HEAD", "broken.bin") {
+		t.Error("a failed read counted as binary content")
 	}
 }
