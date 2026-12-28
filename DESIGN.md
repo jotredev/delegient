@@ -380,6 +380,12 @@ La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como
 - **Pulsos con Web Animations sobre `transform`** en las líneas de los workers que trabajan y en la de retorno. No se muestran con movimiento reducido.
 - **Marca ámbar en las tarjetas que necesitan a la persona**: un anillo de 1 px en `--sb-amber`. Si la tarjeta está seleccionada, manda el anillo de selección.
 - **Píldoras en reposo sin tinte y rondas numeradas**: el estado inactivo es texto atenuado sobre fondo transparente, para que solo los estados con significado lleven color; el revisor muestra una pastilla numerada por ronda con veredicto (como mucho 4, el resto en un `+N`).
+- **Línea «Siguiente» del worker**: una sola línea dice qué falta o qué va a pasar, con fondo suave del color del estado (neutro si solo se espera). Si la pastilla y la barra de progreso ya lo dicen todo, no hay línea. Sustituye a las notas sueltas (cambios pedidos, informe pendiente, cola); la pregunta al orquestador va en su tooltip.
+- **El worker dice solo lo suyo**: nunca repite el fallo, reintento o cancelación del revisor; muestra «Esperando revisión» y el problema queda en la tarjeta de revisión.
+- **Integrado dice dónde**: la pastilla lleva la rama en su tooltip. Si el worker sigue activo después, la tarjeta sigue «Integrado» y añade un aviso ámbar.
+- **Agente en una línea**: logo y «agente · modelo» al pie de la tarjeta, abajo aunque la fila la estire. Rol y razonamiento van al tooltip; la tarjeta del issue conserva el rol.
+- **«Espera a» compacto**: una fila de chips numerados que baja de línea. Verde con marca: lista o integrada; azul: en curso; ámbar con alerta: problema o te necesita; atenuado: sin empezar. Con todo integrado se lee «Empezó después de #N», sin marcas.
+- **Ningún texto se corta** en pastillas, línea «Siguiente», chips ni pies: bajan de línea y la tarjeta crece.
 - **Sin color al pasar el puntero, sin animaciones de entrada y sin franja de resumen.** Mientras hay trabajo en curso, las tarjetas activas —trabajando o esperando a la persona— se ven encendidas y el resto se atenúa por opacidad; pasar el puntero o enfocar una tarjeta manda encima. Una tarjeta seleccionada nunca se atenúa y, sin tarjetas activas, no se atenúa nada.
 
 ### Paneles del flujo de trabajo
