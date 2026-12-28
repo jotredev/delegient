@@ -44,6 +44,9 @@ type reviewDiff struct {
 	Classified bool
 	// Binary are changed files git shows no text for.
 	Binary []string
+	// Hidden are files with text that a .gitattributes keeps out of the diff,
+	// on a Git that cannot ignore it (before 2.41).
+	Hidden []string
 	Err    string
 }
 
@@ -167,6 +170,9 @@ func (d *reviewDiff) write(ctx context.Context, repo string, bases []string, pat
 		return errors.New("git could not list the changed files")
 	}
 	d.Binary = slices.DeleteFunc(binary, func(name string) bool { return slices.Contains(plan.omitted, name) })
+	if !git.honorsAttrSource(ctx) {
+		d.Binary, d.Hidden = git.splitHidden(ctx, d.MergeBase, head, d.Binary)
+	}
 
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".diff-*")
 	if err != nil {
@@ -183,6 +189,9 @@ func (d *reviewDiff) write(ctx context.Context, repo string, bases []string, pat
 	}
 	for _, rename := range d.Unreviewed {
 		_, _ = fmt.Fprintf(out, "# NOT REVIEWED (.env* file renamed to a normal name): %s\n", rename)
+	}
+	for _, name := range d.Hidden {
+		_, _ = fmt.Fprintf(out, "# NOT REVIEWED (its .gitattributes hides it from this Git): %q\n", name)
 	}
 	for _, rename := range plan.intoEnv {
 		_, _ = fmt.Fprintf(out, "# renamed to a .env* name: %s\n", rename)
@@ -234,6 +243,49 @@ func (g diffGit) run(ctx context.Context, stdout io.Writer, args ...string) erro
 	}
 	cmd.Stdout = stdout
 	return cmd.Run()
+}
+
+// honorsAttrSource asks Git itself, not its version number: a Git that reads
+// GIT_ATTR_SOURCE refuses one that names no tree, an older one ignores it.
+func (g diffGit) honorsAttrSource(ctx context.Context) bool {
+	probe := []string{"check-attr", "diff", "--", "probe"}
+	if g.run(ctx, io.Discard, probe...) != nil {
+		return false
+	}
+	g.attrSource = "delegient-no-such-tree"
+	return g.run(ctx, io.Discard, probe...) != nil
+}
+
+// splitHidden tells apart, among the files Git showed no text for, those that
+// are binary by content from those an attribute made so.
+func (g diffGit) splitHidden(ctx context.Context, base, head string, names []string) (binary, hidden []string) {
+	for _, name := range names {
+		if g.hasNUL(ctx, base, name) || g.hasNUL(ctx, head, name) {
+			binary = append(binary, name)
+		} else {
+			hidden = append(hidden, name)
+		}
+	}
+	return binary, hidden
+}
+
+// hasNUL applies Git's own test for binary content: a NUL byte in the first
+// 8000. A side the file does not exist on has none.
+func (g diffGit) hasNUL(ctx context.Context, rev, name string) bool {
+	start := &prefixWriter{max: 8000}
+	_ = g.run(ctx, start, "cat-file", "blob", rev+":"+name)
+	return bytes.IndexByte(start.data, 0) >= 0
+}
+
+// prefixWriter keeps the first max bytes written to it and drops the rest.
+type prefixWriter struct {
+	data []byte
+	max  int
+}
+
+func (w *prefixWriter) Write(p []byte) (int, error) {
+	w.data = append(w.data, p[:min(len(p), w.max-len(w.data))]...)
+	return len(p), nil
 }
 
 func (g diffGit) line(ctx context.Context, args ...string) (string, error) {
@@ -431,6 +483,10 @@ func reviewDiffText(diffs []reviewDiff) string {
 		for _, rename := range d.Unreviewed {
 			unreviewed = true
 			fmt.Fprintf(&b, "  - NOT REVIEWED: %s\n", rename)
+		}
+		for _, name := range d.Hidden {
+			unreviewed = true
+			fmt.Fprintf(&b, "  - NOT REVIEWED: %q (its text is not in the diff: this Git cannot ignore the .gitattributes that hides it)\n", name)
 		}
 	}
 	if written {

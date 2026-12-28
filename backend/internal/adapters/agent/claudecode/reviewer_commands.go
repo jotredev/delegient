@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // The reviewer's read commands. Claude Code's own read-only check no longer
@@ -12,6 +14,14 @@ import (
 // `rtk git diff`), so AO answers for them. Nothing here is a prefix rule: the
 // whole command is parsed as the shell would split it, and every word must be
 // accounted for. Anything this parser does not fully understand is rejected.
+
+// ReviewerChatEnv marks the launch of a reviewer Chat, for the permission hook
+// its Claude Code runs. It holds that launch's ReviewerChatMarker, so a value
+// inherited by a terminal pane or a later launch does not match.
+const ReviewerChatEnv = "DELEGIENT_REVIEW_CHAT"
+
+// ReviewerChatMarker is the value of ReviewerChatEnv for one review launch.
+func ReviewerChatMarker(reviewID, launchID string) string { return reviewID + "/" + launchID }
 
 // ReviewerShellCommandAllowed is the single decision both reviewer transports
 // use for a shell command that reached AO: the two publish commands, or one
@@ -57,22 +67,27 @@ type shellWord struct {
 	// quotedFrom is the offset in text from which the rest of the word came
 	// from one single-quoted string, or -1 when it did not.
 	quotedFrom int
+	// bareUnicode says some non-ASCII letter or digit of it was unquoted. Only
+	// git show <commit>:<path> takes such a word.
+	bareUnicode bool
 }
 
 // splitReviewerCommand splits one simple command into words. It fails on any
 // construct whose meaning is not literal: operators, redirections, expansions,
-// globs, comments, escapes, control characters and unterminated quotes.
+// globs, comments, escapes, control characters and unterminated quotes. Unquoted
+// non-ASCII letters, marks and digits are literal to every shell.
 func splitReviewerCommand(command string) ([]shellWord, bool) {
 	var words []shellWord
 	var word strings.Builder
 	quotedFrom, closedAt := -1, -1
+	bareUnicode := false
 	end := func() {
 		if closedAt != word.Len() {
 			quotedFrom = -1
 		}
-		words = append(words, shellWord{word.String(), quotedFrom})
+		words = append(words, shellWord{word.String(), quotedFrom, bareUnicode})
 		word.Reset()
-		quotedFrom, closedAt = -1, -1
+		quotedFrom, closedAt, bareUnicode = -1, -1, false
 	}
 	inWord := false
 	var quote rune
@@ -107,7 +122,10 @@ func splitReviewerCommand(command string) ([]shellWord, bool) {
 		default:
 			alphanumeric := r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9'
 			if !alphanumeric && !strings.ContainsRune(shellSafeUnquoted, r) {
-				return nil, false
+				if r <= 0x7f || !unicode.In(r, unicode.L, unicode.M, unicode.N) {
+					return nil, false
+				}
+				bareUnicode = true
 			}
 			// zsh expands a leading =name to a program path and reads a
 			// leading ^ as a negated glob; ~ expands a home directory at the
@@ -144,6 +162,8 @@ type readCommandSpec struct {
 	// operand validates a word that is not an option.
 	operand     func(string) bool
 	maxOperands int // 0 means no limit
+	// blobs also takes <commit>:<path> operands that operand refuses.
+	blobs bool
 }
 
 func (s readCommandSpec) allows(args []shellWord) bool {
@@ -159,10 +179,14 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 		}
 		if optionsEnded || !strings.HasPrefix(arg, "-") {
 			operands++
-			if !s.operand(arg) || (s.maxOperands > 0 && operands > s.maxOperands) {
+			blob := s.blobs && !optionsEnded && gitBlob(arg)
+			if !blob && (args[i].bareUnicode || !s.operand(arg)) || (s.maxOperands > 0 && operands > s.maxOperands) {
 				return false
 			}
 			continue
+		}
+		if args[i].bareUnicode {
+			return false
 		}
 		if slices.Contains(s.flags, arg) || slices.ContainsFunc(s.patterns, func(p *regexp.Regexp) bool { return p.MatchString(arg) }) {
 			continue
@@ -186,7 +210,7 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 				return false
 			}
 			value, valueStart = args[i].text, 0
-			if strings.HasPrefix(value, "-") || namesEnvFile(value) {
+			if strings.HasPrefix(value, "-") || namesEnvFile(value) || args[i].bareUnicode {
 				return false
 			}
 		}
@@ -234,6 +258,39 @@ func gitOperand(word string) bool {
 		}
 	}
 	return !slices.Contains(strings.FieldsFunc(word, func(r rune) bool { return r == '/' || r == ':' }), "..")
+}
+
+// blobOperand is <commit>:<path>. git reads the path there as it is written, so
+// brackets and non-ASCII letters name a file and select nothing else.
+var blobOperand = regexp.MustCompile(`^([A-Za-z0-9_][A-Za-z0-9_./~^-]*):(.+)$`)
+
+// gitBlob accepts a blob whose path gitOperand may refuse. The commit must be a
+// plain revision, and a second colon (a range of two blobs), wildcards,
+// backslashes, absolute and parent paths, and characters that cannot be seen
+// stay out.
+func gitBlob(word string) bool {
+	m := blobOperand.FindStringSubmatch(word)
+	if len(m) != 3 || strings.Contains(m[1], "..") || strings.HasPrefix(m[2], "/") {
+		return false
+	}
+	for _, r := range m[2] {
+		if !visibleRune(r) || strings.ContainsRune(`:*?\`, r) {
+			return false
+		}
+	}
+	return !slices.Contains(strings.Split(m[2], "/"), "..")
+}
+
+// visibleRune reports a rune that shows in a file name: no control, format,
+// private or unassigned code point, no space but the ASCII one, and none that
+// Unicode lets render as nothing.
+func visibleRune(r rune) bool {
+	if r < utf8.RuneSelf {
+		return r >= 0x20 && r != 0x7f
+	}
+	const brailleBlank = 0x2800
+	return unicode.IsGraphic(r) && !unicode.IsSpace(r) && r != utf8.RuneError && r != brailleBlank &&
+		!unicode.In(r, unicode.Other_Default_Ignorable_Code_Point, unicode.Variation_Selector)
 }
 
 func matches(pattern string) func(string) bool {
@@ -294,6 +351,12 @@ var (
 	}
 )
 
+var gitShow = func() readCommandSpec {
+	spec := gitHistory
+	spec.blobs = true
+	return spec
+}()
+
 var gitReadCommands = map[string]readCommandSpec{
 	"diff": {
 		flags:    append([]string{"--cached", "--staged", "--merge-base"}, gitDiffFlags...),
@@ -302,7 +365,7 @@ var gitReadCommands = map[string]readCommandSpec{
 		operand:  gitOperand,
 	},
 	"log":  gitHistory,
-	"show": gitHistory,
+	"show": gitShow,
 	"status": {
 		flags: []string{
 			"-s", "--short", "-b", "--branch", "-sb", "--long", "--porcelain", "--porcelain=v1", "--porcelain=v2",

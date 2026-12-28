@@ -1171,6 +1171,11 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 		}
 	}
 	if domain.AgentHarness(agent) == domain.HarnessClaudeCode && event == "permission-request" {
+		// A reviewer Chat answers and records its own requests; a decision
+		// here would race that answer and count the denial twice.
+		if os.Getenv(claudecode.ReviewerChatEnv) == claudecode.ReviewerChatMarker(reviewSessionID, strings.TrimSpace(os.Getenv("DELEGIENT_RUNTIME_LAUNCH_ID"))) {
+			return nil
+		}
 		// Answered here, so the reviewer never parks in blocked (#4810).
 		out := reviewerPermissionDecision(payload, strings.TrimSpace(os.Getenv("DELEGIENT_REVIEW_WORKER_SESSION_ID")))
 		if out.HookSpecificOutput.Decision.Behavior == "deny" {

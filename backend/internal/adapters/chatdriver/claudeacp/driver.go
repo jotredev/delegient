@@ -171,7 +171,7 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func(), onReviewe
 					"authDuration", authDuration, "modelsDuration", time.Since(modelsStarted))
 			}
 			aliases.record(cfg.SessionID, models)
-			env := claudeACPLaunchEnv(cfg.Env, claudeBinary, cfg.Model, models)
+			env := claudeSessionLaunchEnv(cfg, claudeBinary, models)
 			return acpdriver.Launch{
 				Command: runtimeLaunch.command,
 				Args:    runtimeLaunch.args,
@@ -245,14 +245,50 @@ func reviewerPermissionPolicy(workerSessionID string, denied func(label string))
 // reviewerDeniedLabel names a denied ACP tool call from the closed label
 // lists. Bash is the only tool the adapter reports as an execute call.
 func reviewerDeniedLabel(call acpsdk.ToolCallUpdate) string {
+	input, _ := call.RawInput.(map[string]any)
 	if call.Kind != nil && *call.Kind == acpsdk.ToolKindExecute {
-		input, _ := call.RawInput.(map[string]any)
 		command, _ := input["command"].(string)
 		return domain.ReviewDeniedLabel("Bash", command)
 	}
+	return domain.ReviewDeniedLabel(reviewerDeniedTool(call, input), "")
+}
+
+// reviewerDeniedTool is the tool a permission request is for. The adapter names
+// it only on a subagent's request; on the main thread it is read back from how
+// claude-agent-acp describes each tool: its kind, its arguments and its title.
+func reviewerDeniedTool(call acpsdk.ToolCallUpdate, input map[string]any) string {
 	claude, _ := call.Meta["claudeCode"].(map[string]any)
-	name, _ := claude["toolName"].(string)
-	return domain.ReviewDeniedLabel(name, "")
+	if name, _ := claude["toolName"].(string); name != "" {
+		return name
+	}
+	has := func(key string) bool { _, ok := input[key]; return ok }
+	var kind acpsdk.ToolKind
+	if call.Kind != nil {
+		kind = *call.Kind
+	}
+	var title string
+	if call.Title != nil {
+		title = *call.Title
+	}
+	switch {
+	case kind == acpsdk.ToolKindFetch && has("url"):
+		return "WebFetch"
+	case kind == acpsdk.ToolKindFetch && has("query"):
+		return "WebSearch"
+	case kind == acpsdk.ToolKindRead:
+		return "Read"
+	case kind == acpsdk.ToolKindSearch && strings.HasPrefix(title, "Find"):
+		return "Glob"
+	case kind == acpsdk.ToolKindSearch && strings.HasPrefix(title, "grep"):
+		return "Grep"
+	case kind == acpsdk.ToolKindThink && has("prompt"):
+		return "Agent"
+	case kind == acpsdk.ToolKindOther && has("skill"):
+		return "Skill"
+	default:
+		// A tool the adapter does not describe is titled with its own name.
+		return title
+	}
 }
 
 func permissionOption(options []acpsdk.PermissionOption, kind acpsdk.PermissionOptionKind) (acpsdk.PermissionOptionId, bool) {
@@ -396,6 +432,18 @@ func claudeNestedMap(meta map[string]any, key string) map[string]any {
 	}
 	value, _ := meta[key].(map[string]any)
 	return value
+}
+
+// claudeSessionLaunchEnv is the environment one launch gives the ACP bridge.
+func claudeSessionLaunchEnv(cfg acpdriver.LaunchConfig, binary string, models []ports.AgentModelInfo) map[string]string {
+	env := claudeACPLaunchEnv(cfg.Env, binary, cfg.Model, models)
+	// A reviewer Chat's permission requests are answered and recorded by
+	// reviewerPermissionPolicy alone: the workspace's hook sees each one too,
+	// with no id to pair them by, so it is told to stay out.
+	if reviewID := strings.TrimSpace(env["DELEGIENT_REVIEW_SESSION_ID"]); cfg.ReadOnly && reviewID != "" {
+		env[claudecode.ReviewerChatEnv] = claudecode.ReviewerChatMarker(reviewID, strings.TrimSpace(env["DELEGIENT_RUNTIME_LAUNCH_ID"]))
+	}
+	return env
 }
 
 // claudeACPLaunchEnv gives claude-agent-acp the same provider model IDs AO

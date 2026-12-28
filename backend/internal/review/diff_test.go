@@ -509,3 +509,79 @@ func TestReviewDiffTextWhenAFileBecameAFolderWithAnEnvFile(t *testing.T) {
 		t.Errorf("task suggests reading by pathspec:\n%s", text)
 	}
 }
+
+// withoutAttrSource runs git as a version before 2.41 does: it does not read
+// GIT_ATTR_SOURCE, so the pull request's .gitattributes apply.
+func withoutAttrSource(t *testing.T) {
+	t.Helper()
+	if runtime.GOOS == "windows" {
+		t.Skip("uses a shell script")
+	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	script := "#!/bin/sh\nunset GIT_ATTR_SOURCE\nexec '" + git + "' \"$@\"\n"
+	if err := os.WriteFile(filepath.Join(dir, "git"), []byte(script), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// Without GIT_ATTR_SOURCE a .gitattributes can keep text out of the diff file.
+// Each such file is named as not reviewed, which stops an approval.
+func TestWriteReviewDiffWithoutAttrSourceNamesHiddenText(t *testing.T) {
+	r := newDiffRepo(t)
+	r.write("main.go", "package main\n")
+	r.write("gone.go", "package gone\n")
+	base := r.commit("base")
+	r.write(".gitattributes", "*.go -diff\n*.bin -diff\n")
+	r.write("main.go", "package main // hidden change\n")
+	r.git("rm", "-q", "gone.go")
+	r.write("dir/new name.go", "package added // hidden file\n")
+	r.write("logo.bin", "a\x00b")
+	r.write("shown.txt", "plain change\n")
+	head := r.commit("change")
+	withoutAttrSource(t)
+
+	text, got := r.diff(base, head)
+	if strings.Contains(text, "hidden change") {
+		t.Fatal("the simulated git still ignores .gitattributes")
+	}
+	if want := []string{"dir/new name.go", "gone.go", "main.go"}; !slices.Equal(got.Hidden, want) {
+		t.Fatalf("Hidden = %q, want %q", got.Hidden, want)
+	}
+	if !slices.Equal(got.Binary, []string{"logo.bin"}) || !strings.Contains(text, `# binary file, content not shown: "logo.bin"`) ||
+		!strings.Contains(text, "+plain change") || !strings.Contains(text, "# NOT REVIEWED (its .gitattributes hides it from this Git): \"main.go\"\n") {
+		t.Fatalf("Binary = %q\n%s", got.Binary, text)
+	}
+	got.RunID, got.PRURL = "run-1", "u"
+	task := reviewDiffText([]reviewDiff{got})
+	for _, want := range []string{`NOT REVIEWED: "main.go"`, "cannot ignore", "You cannot approve a task with a NOT REVIEWED file"} {
+		if !strings.Contains(task, want) {
+			t.Errorf("task lacks %q:\n%s", want, task)
+		}
+	}
+}
+
+// A file git itself finds binary stays binary, and blocks nothing.
+func TestWriteReviewDiffWithoutAttrSourceKeepsRealBinaries(t *testing.T) {
+	r := newDiffRepo(t)
+	r.write("old.bin", "a\x00b")
+	r.write("edited.bin", "text before\n")
+	base := r.commit("base")
+	r.git("rm", "-q", "old.bin")
+	r.write("edited.bin", "a\x00c")
+	head := r.commit("binary")
+	withoutAttrSource(t)
+
+	_, got := r.diff(base, head)
+	if len(got.Hidden) != 0 || !slices.Equal(got.Binary, []string{"edited.bin", "old.bin"}) {
+		t.Fatalf("Binary = %q, Hidden = %q", got.Binary, got.Hidden)
+	}
+	got.RunID, got.PRURL = "run-1", "u"
+	if task := reviewDiffText([]reviewDiff{got}); strings.Contains(task, "NOT REVIEWED") {
+		t.Errorf("task blocks a binary file:\n%s", task)
+	}
+}
