@@ -61,10 +61,17 @@ describe("WorkflowEdge", () => {
 		expect(open.getAttribute("stroke-dasharray")).toBe("5 4");
 	});
 
-	it("return edge is dashed red", () => {
-		const path = edge(plain("return"));
+	it("a review line that carries requested changes is solid coral, without a label", () => {
+		const path = edge({ kind: "review", integrated: false, pulse: "none", changes: true });
 		expect(path.getAttribute("stroke")).toBe("var(--sb-coral)");
-		expect(path.getAttribute("stroke-dasharray")).toBe("5 4");
+		expect(path.getAttribute("stroke-dasharray")).toBeNull();
+		expect(document.querySelector("[data-workflow-return-label]")).toBeNull();
+	});
+
+	it("the returning dots run the short line from the reviewer back to the worker", () => {
+		const path = edge({ kind: "review", integrated: false, pulse: "return", changes: true });
+		expect(path.getAttribute("d")).toBe("M100 50 C50 50 50 10 0 10");
+		expect(document.querySelectorAll("[data-workflow-pulse='return']")).toHaveLength(2);
 	});
 
 	it("no marker end is rendered", () => {
@@ -86,23 +93,12 @@ describe("WorkflowEdge", () => {
 		expect(edge(plain("plan"), { focus, hoveredId: "a" })).not.toHaveAttribute("data-dimmed");
 	});
 
-	it("the return edge shows its label with the worker number, and the label takes no pointer events", () => {
-		edge({ kind: "return", integrated: false, pulse: "none", workerNumber: 43 });
-		const label = document.querySelector("[data-workflow-return-label]") as HTMLElement;
-		expect(label).toHaveTextContent("Asked for changes · back to #43");
-		expect(label.getAttribute("class")).toContain("pointer-events-none");
-		expect(label.style.transform).toContain("translate(-50%, -50%)");
-	});
-
-	it("only working and return edges render pulses", () => {
+	it("only working and returning lines render pulses", () => {
 		edge({ kind: "plan", integrated: false, pulse: "none" });
 		expect(document.querySelector("[data-workflow-pulse]")).toBeNull();
 		document.body.innerHTML = "";
 		edge({ kind: "plan", integrated: false, pulse: "working" });
 		expect(document.querySelectorAll("[data-workflow-pulse='working']")).toHaveLength(1);
-		document.body.innerHTML = "";
-		edge({ kind: "return", integrated: false, pulse: "return", workerNumber: 43 });
-		expect(document.querySelectorAll("[data-workflow-pulse='return']")).toHaveLength(2);
 	});
 
 	it("runs plan and merge lines along their bus, merge drawn from the final PR end", () => {

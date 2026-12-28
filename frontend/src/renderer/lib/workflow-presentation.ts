@@ -109,9 +109,45 @@ export function reviewerPillView(reviewer: Pick<WorkflowReviewer, "status">): St
 	return view;
 }
 
+/** The reviewer's state as its card tells it; `no_review` is a PR that was never reviewed. */
+export type ReviewerCardStatus = WorkflowReviewer["status"] | "no_review";
+
+/**
+ * The daemon's reviewer status, corrected so the card never contradicts the PR: once there is one,
+ * «no PR yet» reads as the last verdict, or as no review at all.
+ */
+export function reviewerCardStatus(
+	reviewer: Pick<WorkflowReviewer, "status" | "rounds">,
+	node: Pick<WorkflowNode, "state" | "pr">,
+): ReviewerCardStatus {
+	if (reviewer.status !== "no_pr" || (!node.pr && node.state !== "integrated")) return reviewer.status;
+	const verdict = [...reviewer.rounds].reverse().find((round) => round.verdict)?.verdict;
+	return verdict === "approved" || verdict === "changes_requested" ? verdict : "no_review";
+}
+
+/** The reviewer card's pill: a pass that failed or is being retried reads as stuck and asks for the person. */
+export function reviewerCardView(
+	reviewer: Pick<WorkflowReviewer, "status" | "rounds">,
+	node: Pick<WorkflowNode, "state" | "pr">,
+): StateView {
+	const status = reviewerCardStatus(reviewer, node);
+	switch (status) {
+		case "failed":
+		case "retrying":
+			return view("needs-you", "workflow.reviewer.stuck", "alert");
+		case "no_review":
+			return view("idle", "workflow.reviewer.noReview", "dot");
+		case "approved":
+		case "changes_requested":
+			return reviewerStateView(status);
+		default:
+			return reviewerPillView({ status });
+	}
+}
+
 const RETURNED_WORKER_STATUSES: ReadonlySet<string> = new Set(["Addressing comments", "Fixing CI failures", "Working"]);
 
-/** The reviewer asked for changes and the worker is already on them: the map draws the return line. */
+/** The reviewer asked for changes and the worker is already on them: the line between them pulses back. */
 export function isReturned(node: Pick<WorkflowNode, "displayStatus">, reviewer: Pick<WorkflowReviewer, "status">): boolean {
 	return reviewer.status === "changes_requested" && RETURNED_WORKER_STATUSES.has(node.displayStatus);
 }

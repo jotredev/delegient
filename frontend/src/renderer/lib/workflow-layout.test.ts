@@ -7,7 +7,6 @@ import {
 	LINK_Y,
 	NODE_WIDTH,
 	PAD,
-	RETURN_ROW_GAP,
 	ROW_GAP,
 	VERTICAL_GAP,
 	layoutWorkflow,
@@ -67,11 +66,11 @@ describe("layoutWorkflow horizontal", () => {
 		expect(result.bus.merge).toBe((p[mapId.reviewer("node-41")].x + NODE_WIDTH.reviewer + p.final.x) / 2);
 	});
 
-	it("leaves room under a worker with a return edge", () => {
+	it("keeps the same gap under a row whose review asked for changes", () => {
 		const { result } = layout(workflowDemoPlan("midflight", "s1"));
 		const y43 = result.positions[mapId.worker("node-43")].y;
 		const y44 = result.positions[mapId.worker("node-44")].y;
-		expect(y44 - y43).toBe(100 + RETURN_ROW_GAP);
+		expect(y44 - y43).toBe(100 + ROW_GAP);
 	});
 
 	it("stands the single cards level with the first row", () => {
@@ -131,15 +130,6 @@ describe("layoutWorkflow rows with a reviewer taller than its worker", () => {
 			expect(result.heights[mapId.worker(id)]).toBe(210);
 		}
 		expect(result.positions[mapId.worker("node-44")].y - result.positions[mapId.worker("node-43")].y).toBe(210 + ROW_GAP);
-	});
-
-	it("leaves the return gap under the taller card, also in the last row", () => {
-		const plan = workflowDemoPlan("midflight", "s1");
-		const { result } = layout(plan, "horizontal", tall);
-		const bottom43 = result.positions[mapId.reviewer("node-43")].y + 210;
-		expect(result.positions[mapId.reviewer("node-44")].y).toBe(bottom43 + RETURN_ROW_GAP);
-		const last = layout({ ...plan, nodes: plan.nodes.slice(0, 3) }, "horizontal", tall).result;
-		expect(last.bounds.height).toBe(last.positions[mapId.reviewer("node-43")].y + 210 + RETURN_ROW_GAP + PAD);
 	});
 
 	it("moves nothing while every reviewer fits within its worker", () => {

@@ -6,7 +6,7 @@ export type Point = { x: number; y: number };
 export const NODE_WIDTH: Record<MapNodeKind, number> = {
 	issue: 226,
 	worker: 226,
-	reviewer: 176,
+	reviewer: 226,
 	final: 226,
 	sync: 226,
 	end: 52,
@@ -17,7 +17,6 @@ export const BUS_GAP = 48;
 /** How far below a card's top its side lines meet it, level with the status pill. */
 export const LINK_Y = 24;
 export const ROW_GAP = 16;
-export const RETURN_ROW_GAP = 62;
 export const VERTICAL_GAP = 18;
 export const PAD = 20;
 export const FIT_MIN_ZOOM: Record<MapOrientation, number> = { horizontal: 0.8, vertical: 0.6 };
@@ -81,7 +80,7 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 	}
 
 	// One row per worker, in graph order: worker and reviewer share the top and the height of the
-	// taller one. A taller gap under a row whose reviewer sends the work back holds the return line.
+	// taller one.
 	const workers = byKind("worker");
 	let top = PAD;
 	let bottom = PAD;
@@ -99,9 +98,8 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 			positions[reviewerId] = { x: columnX.reviewer ?? PAD, y: top };
 			heights[reviewerId] = height;
 		}
-		const returned = node.data.returned;
-		bottom = top + height + (returned ? RETURN_ROW_GAP : 0);
-		top += height + (returned ? RETURN_ROW_GAP : ROW_GAP);
+		bottom = top + height;
+		top += height + ROW_GAP;
 	}
 
 	// The single cards stand level with the first row, so the map reads from its top edge.

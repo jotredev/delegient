@@ -216,54 +216,107 @@ describe("worker and reviewer cards", () => {
 		);
 		renderNode(ReviewerNode, { ...plan, nodes }, mapId.reviewer("node-42"));
 		expect(screen.getByText("Scheduled")).toBeInTheDocument();
-		expect(screen.queryByText("Waits for the PR")).toBeNull();
-	});
-
-	it("reviewer card shows round and commit of the last round", () => {
-		renderNode(ReviewerNode, mid(), mapId.reviewer("node-41"));
-		expect(screen.getByText("Approved")).toBeInTheDocument();
-		expect(screen.getByText("Review of #41")).toBeInTheDocument();
-		expect(screen.getByText("Round 1 · 9b21d4e")).toBeInTheDocument();
-	});
-
-	it("reviewer without rounds says it starts on PR", () => {
-		renderNode(ReviewerNode, mid(), mapId.reviewer("node-42"));
-		expect(screen.getByText("Starts when the PR opens")).toBeInTheDocument();
-		expect(screen.getByText("No PR yet")).toBeInTheDocument();
-	});
-
-	it("a reviewer that failed without a verdict counts its attempts instead of waiting for the PR", () => {
-		renderNode(ReviewerNode, workflowDemoPlan("midflight", "s1", { failedReviewer: true }), mapId.reviewer("node-45"));
-		expect(screen.getByText("9 attempts without a verdict")).toBeInTheDocument();
 		expect(screen.queryByText("Starts when the PR opens")).toBeNull();
 	});
 
-	it("reviewer pips reflect each round verdict", () => {
-		renderNode(ReviewerNode, workflowDemoPlan("done", "s1"), mapId.reviewer("node-43"));
-		const pips = [...document.querySelectorAll("[data-workflow-pip]")];
-		expect(pips.map((p) => p.getAttribute("data-workflow-pip"))).toEqual(["changes_requested", "approved"]);
-		expect(pips[0]).toHaveAttribute("title", "Round 1: asked for changes");
-		expect(pips[1]).toHaveAttribute("title", "Round 2: approved");
-		expect(pips[1]).toHaveAttribute("aria-label", "Round 2: approved");
+	const reviewerWith = (number: number, over: Record<string, unknown>, nodeOver: Record<string, unknown> = {}) => {
+		const plan = mid();
+		return {
+			...plan,
+			nodes: plan.nodes.map((n) => (n.subIssue.number === number ? { ...n, ...nodeOver, reviewer: { ...n.reviewer!, ...over } } : n)),
+		} as WorkflowPlan;
+	};
+	const rounds = (...verdicts: string[]) => verdicts.map((verdict, i) => ({ round: i + 1, commit: `c${i}abcdefgh`, verdict }));
+	const note = () => document.querySelector("[data-workflow-reviewer-note]")?.textContent ?? "";
+	const pips = () => [...document.querySelectorAll("[data-workflow-pip]")];
+	const pillText = () => document.querySelector("[data-workflow-status-label]")?.textContent;
+
+	it("reviewer card is titled Review, keeps the number in its name and tooltip, and shows the last round", async () => {
+		renderNode(ReviewerNode, mid(), mapId.reviewer("node-41"));
+		expect(pillText()).toBe("Approved");
+		expect(screen.getByText("Review")).toBeInTheDocument();
+		expect(screen.queryByText("Review of #41")).toBeNull();
+		expect(screen.getByRole("button", { name: "Review of #41, Approved" })).toBeInTheDocument();
+		expect(screen.getByText("round 1 · 9b21d4e")).toHaveClass("tabular-nums", "whitespace-nowrap");
+		fireEvent.focus(screen.getByText("Review"));
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Review of #41");
 	});
 
-	it("a reviewer with 9 rounds stays one line: 3 chips and a +6 summary", () => {
-		const plan = mid();
-		const rounds = Array.from({ length: 9 }, (_, i) => ({ round: i + 1, commit: `c${i}`, verdict: i % 2 ? "approved" : "changes_requested" }));
-		const nodes = plan.nodes.map((n) => (n.subIssue.number === 41 && n.reviewer ? { ...n, reviewer: { ...n.reviewer, rounds } } : n));
-		renderNode(ReviewerNode, { ...plan, nodes } as never, mapId.reviewer("node-41"));
-		const chips = [...document.querySelectorAll("[data-workflow-pip]")];
-		expect(chips).toHaveLength(3);
-		expect(chips.map((c) => c.textContent)).toEqual(["7", "8", "9"]);
-		expect(chips[2]).toHaveAttribute("aria-label", "Round 9: asked for changes");
-		expect(screen.getByText("+6")).toBeInTheDocument();
+	it("round squares are coral, green and, for the round in progress, outlined blue", () => {
+		renderNode(ReviewerNode, reviewerWith(41, { status: "reviewing", rounds: rounds("changes_requested", "approved", "") }), mapId.reviewer("node-41"));
+		const [changes, approved, running] = pips();
+		expect(changes).toHaveClass("wf-tone-failure");
+		expect(changes).toHaveAttribute("title", "Round 1: asked for changes");
+		expect(approved).toHaveClass("wf-tone-ready");
+		expect(approved).toHaveAttribute("aria-label", "Round 2: approved");
+		expect(running).toHaveClass("wf-tone-working", "outline-solid");
+		expect(running).toHaveAttribute("data-workflow-pip", "running");
+		expect(note()).toBe("");
 	});
 
-	it("a pending round reads as a muted chip", () => {
-		const plan = mid();
-		const nodes = plan.nodes.map((n) => (n.subIssue.number === 41 && n.reviewer ? { ...n, reviewer: { ...n.reviewer, rounds: [{ round: 1, commit: "abc", verdict: "" }] } } : n));
-		renderNode(ReviewerNode, { ...plan, nodes } as never, mapId.reviewer("node-41"));
-		expect(document.querySelector("[data-workflow-pip='pending']")).toHaveAttribute("aria-label", "Round 1: pending");
+	it("an open round nobody is running reads as a muted square", () => {
+		renderNode(ReviewerNode, reviewerWith(41, { status: "cancelled", rounds: rounds("") }), mapId.reviewer("node-41"));
+		expect(pips()[0]).toHaveAttribute("data-workflow-pip", "pending");
+		expect(pips()[0]).not.toHaveClass("wf-tone-working");
+		expect(note()).toBe("Review cancelled");
+	});
+
+	it("an integrated PR with an approved round reads Approved even if the daemon says there is no PR", () => {
+		const plan = reviewerWith(41, { status: "no_pr", rounds: rounds("approved") }, { state: "integrated" });
+		renderNode(ReviewerNode, plan, mapId.reviewer("node-41"));
+		expect(pillText()).toBe("Approved");
+		expect(screen.queryByText("Starts when the PR opens")).toBeNull();
+	});
+
+	it("an integrated PR that was never reviewed says so, not «No PR yet»", () => {
+		renderNode(ReviewerNode, reviewerWith(41, { status: "no_pr", rounds: [] }, { state: "integrated" }), mapId.reviewer("node-41"));
+		expect(pillText()).toBe("No review");
+		expect(note()).toBe("The PR was not reviewed");
+		expect(screen.queryByText("No PR yet")).toBeNull();
+	});
+
+	it.each([
+		["scheduled", [], "Starts shortly"],
+		["reviewing", [], "Reviewing round 1"],
+		["reviewing", ["changes_requested"], "Reviewing round 2"],
+		["cancelled", [], "Review cancelled"],
+		["approved", [], "The reviewer approved"],
+		["changes_requested", [], "The reviewer asked for changes"],
+	] as const)("a %s reviewer with rounds %j says so and never that it waits for the PR", (status, verdicts, text) => {
+		renderNode(ReviewerNode, reviewerWith(41, { status, rounds: rounds(...verdicts) }), mapId.reviewer("node-41"));
+		expect(note()).toBe(text);
+		expect(screen.queryByText("Starts when the PR opens")).toBeNull();
+		expect(screen.getByRole("button", { name: /Review of #41/ })).toHaveAccessibleDescription(text);
+	});
+
+	it("reviewer without a PR says it starts on PR", () => {
+		renderNode(ReviewerNode, mid(), mapId.reviewer("node-42"));
+		expect(note()).toBe("Starts when the PR opens");
+		expect(pillText()).toBe("No PR yet");
+	});
+
+	it("a reviewer with 9 rounds shows the last ones that fit and lists the rest in the tooltip", async () => {
+		const verdicts = Array.from({ length: 9 }, (_, i) => (i % 2 ? "approved" : "changes_requested"));
+		renderNode(ReviewerNode, reviewerWith(41, { rounds: rounds(...verdicts) }), mapId.reviewer("node-41"));
+		expect(pips().map((c) => c.textContent)).toEqual(["7", "8", "9"]);
+		const more = screen.getByText("+6");
+		expect(more).toHaveAccessibleName(/Round 1: asked for changes.*Round 6: approved/);
+		fireEvent.focus(more);
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Round 6: approved");
+	});
+
+	it("four rounds fit without a +N", () => {
+		renderNode(ReviewerNode, reviewerWith(41, { rounds: rounds("approved", "approved", "approved", "approved") }), mapId.reviewer("node-41"));
+		expect(pips()).toHaveLength(4);
+		expect(document.querySelector("[data-workflow-more-rounds]")).toBeNull();
+	});
+
+	it("the foot names only the agent; the model and reasoning stay in the tooltip", async () => {
+		const agentDefaults = { reviewer: { agent: "codex", model: "gpt-5.6-sol", effort: "high" } };
+		const { container } = renderNode(ReviewerNode, reviewerWith(41, { agent: "codex" }), mapId.reviewer("node-41"), { agentDefaults });
+		expect(container.querySelector("[data-workflow-footer-line]")).toHaveTextContent(/^Codex$/);
+		fireEvent.focus(container.querySelector("[data-workflow-footer]")!);
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Reviewer · Codex · gpt-5.6-sol · high reasoning");
 	});
 
 	it("empty agent falls back to the bare role", () => {
@@ -347,7 +400,7 @@ describe("agent footer", () => {
 
 	it("reviewer falls back to the configured reviewer agent and model", () => {
 		const { container } = renderNode(ReviewerNode, unstarted(), mapId.reviewer("node-41"), { agentDefaults: defaults });
-		expect(line(container)).toHaveTextContent(/^Codex · gpt-5.6-sol$/);
+		expect(line(container)).toHaveTextContent(/^Codex$/);
 	});
 
 	it("the issue card keeps the orchestrator role on its line", () => {
@@ -464,20 +517,43 @@ describe("status pills stay inside their card", () => {
 	});
 });
 
-describe("reviewer card after a failed pass with denied commands", () => {
+describe("reviewer card after a failed pass", () => {
 	const failed = () => workflowDemoPlan("midflight", "s1", { failedReviewer: true });
 	const id = mapId.reviewer("node-45");
+	const card = () => screen.getByRole("button", { name: "Review of #45, Stuck" });
 
-	it("shows the count and the kinds, clamped, and describes the card button with the whole text", () => {
-		renderNode(ReviewerNode, failed(), id);
+	it("is Stuck with an amber mark, the reason on the next line and the denied commands", () => {
+		const { container } = renderNode(ReviewerNode, failed(), id);
+		expect(container.querySelector("[data-workflow-status]")).toHaveClass("wf-tone-needs-you");
+		expect(container.querySelector("[data-workflow-node]")).toHaveAttribute("data-needs-you", "true");
+		const next = container.querySelector("[data-workflow-next]")!;
+		expect(next).toHaveAttribute("data-workflow-next", "needs-you");
+		expect(next).toHaveTextContent("9 attempts without a verdict. Last reason:");
+		expect(screen.queryByText("Starts when the PR opens")).toBeNull();
 		const denials = screen.getByTestId("reviewer-denials");
 		expect(denials).toHaveTextContent("14 commands were blocked.");
 		expect(denials).toHaveTextContent("git diff, git log");
-		expect(denials).toHaveClass("line-clamp-4");
-		// The card's muted grey is under 4.5:1 on white.
-		expect(denials).toHaveClass("text-foreground");
-		expect(screen.getByRole("button", { name: /Review of #45/ })).toHaveAccessibleDescription(denials.textContent as string);
-		expect(denials.textContent).toContain("other commands.");
+		expect(denials.className).not.toContain("line-clamp");
+		expect(card()).toHaveAccessibleDescription(`${next.textContent} ${denials.textContent}`);
+	});
+
+	it("«See what happened» selects the reviewer, and is not inside the card's button", () => {
+		const select = vi.fn();
+		renderNode(ReviewerNode, failed(), id, { select, tabStopId: id });
+		const button = screen.getByRole("button", { name: "See what happened" });
+		expect(button.parentElement!.closest("button")).toBeNull();
+		expect(button).toHaveClass("pointer-events-auto", "z-10");
+		expect(button).toHaveAttribute("tabindex", "0");
+		fireEvent.click(button);
+		expect(select).toHaveBeenCalledWith({ nodeId: id });
+	});
+
+	it("a retrying reviewer is stuck too and says it is retrying", () => {
+		const plan = failed();
+		plan.nodes.find((n) => n.subIssue.number === 45)!.reviewer!.status = "retrying";
+		const { container } = renderNode(ReviewerNode, plan, id);
+		expect(container.querySelector("[data-workflow-next]")).toHaveTextContent(/It is retrying\.$/);
+		expect(screen.getByRole("button", { name: "See what happened" })).toBeInTheDocument();
 	});
 
 	it("shows nothing about commands when none was denied", () => {
@@ -486,6 +562,11 @@ describe("reviewer card after a failed pass with denied commands", () => {
 		if (reviewer?.lastFailure) reviewer.lastFailure = { reason: reviewer.lastFailure.reason, at: reviewer.lastFailure.at };
 		renderNode(ReviewerNode, plan, id);
 		expect(screen.queryByTestId("reviewer-denials")).toBeNull();
-		expect(screen.getByRole("button", { name: /Review of #45/ })).not.toHaveAttribute("aria-describedby");
+	});
+
+	it("a healthy reviewer has no button and no next line", () => {
+		const { container } = renderNode(ReviewerNode, mid(), mapId.reviewer("node-41"));
+		expect(screen.queryByRole("button", { name: "See what happened" })).toBeNull();
+		expect(container.querySelector("[data-workflow-next]")).toBeNull();
 	});
 });

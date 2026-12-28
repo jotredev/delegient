@@ -18,7 +18,7 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 	const nextId = useId();
 	const { orientation, now, select, agentDefaults, tabStopId, queue } = useWorkflowMap();
 	if (data.kind !== "worker") return null;
-	const { node, waitingOn, returned } = data;
+	const { node, waitingOn } = data;
 	const view = workerPillView(node);
 	const started = node.state !== "waiting_deps" && node.state !== "queued";
 	const isE2E = node.kind === "e2e";
@@ -77,7 +77,7 @@ export function WorkerNode({ id, data }: NodeProps<FlowNode>) {
 					spec={resolveAgentLine({ agent: node.agent, model: node.model, effort: node.effort }, agentDefaults.worker)}
 				/>
 			}
-			handles={handlesFor("worker", orientation, { returnHandle: returned ? "in" : undefined })}
+			handles={handlesFor("worker", orientation)}
 			describedBy={next ? nextId : undefined}
 			id={id}
 			kind="worker"

@@ -113,7 +113,7 @@ afterEach(() => {
 });
 
 describe("WorkflowMap", () => {
-	it("ReturnLineAppearsWhenChangesArriveLater", async () => {
+	it("the worker to reviewer line turns coral when changes arrive later, with no extra line", async () => {
 		const base = workflowDemoPlan("midflight", "s1");
 		const plain = {
 			...base,
@@ -125,7 +125,9 @@ describe("WorkflowMap", () => {
 		};
 		const { container, rerenderPlan } = renderMap(plain);
 		await settle();
-		expect(container.querySelector("[data-workflow-return-label]")).toBeNull();
+		const line = () => container.querySelector('[data-edge-id="review:node-43"]');
+		expect(line()?.getAttribute("stroke")).toBe("var(--wf-edge)");
+		const lines = container.querySelectorAll("[data-edge-id]").length;
 		rerenderPlan({
 			...plain,
 			nodes: plain.nodes.map((n) =>
@@ -135,7 +137,8 @@ describe("WorkflowMap", () => {
 			),
 		});
 		await settle();
-		expect(container.querySelector("[data-workflow-return-label]")).not.toBeNull();
+		expect(line()?.getAttribute("stroke")).toBe("var(--sb-coral)");
+		expect(container.querySelectorAll("[data-edge-id]")).toHaveLength(lines);
 	});
 
 	it("renders one node per map node from a plan", async () => {

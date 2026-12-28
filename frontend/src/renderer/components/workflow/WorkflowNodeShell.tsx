@@ -9,12 +9,11 @@ export type HandleSpec = {
 	id: string;
 	type: "source" | "target";
 	position: Position;
-	tone?: "default" | "return";
 	style?: CSSProperties;
 };
 
 /** Where each end of a line meets a card. Vertical layout hides the dots but keeps them for the lines. */
-export function handlesFor(kind: MapNodeKind, orientation: MapOrientation, options: { returnHandle?: "in" | "out" } = {}): HandleSpec[] {
+export function handlesFor(kind: MapNodeKind, orientation: MapOrientation): HandleSpec[] {
 	const spine: CSSProperties = { left: 14, transform: "translate(-50%, 50%)" };
 	const specs: HandleSpec[] =
 		orientation === "vertical"
@@ -28,12 +27,6 @@ export function handlesFor(kind: MapNodeKind, orientation: MapOrientation, optio
 					{ id: "in", type: "target", position: Position.Left },
 					...(kind === "end" ? [] : [{ id: "out", type: "source", position: Position.Right } as const]),
 				];
-	if (orientation === "horizontal" && options.returnHandle === "in") {
-		specs.push({ id: "ret-in", type: "target", position: Position.Bottom, tone: "return" });
-	}
-	if (orientation === "horizontal" && options.returnHandle === "out") {
-		specs.push({ id: "ret-out", type: "source", position: Position.Bottom, tone: "return" });
-	}
 	if (orientation === "horizontal") {
 		// Side lines meet every card at the same depth, so they stay straight whatever its height.
 		for (const spec of specs) if (spec.id === "in" || spec.id === "out") spec.style = { top: LINK_Y };
@@ -91,7 +84,6 @@ export function NodeHandles({ handles }: { handles: readonly HandleSpec[] }) {
 			{handles.map((handle) => (
 				<Handle
 					className="wf-handle"
-					data-tone={handle.tone === "return" ? "return" : undefined}
 					id={handle.id}
 					isConnectable={false}
 					key={handle.id}
@@ -111,8 +103,8 @@ export function NodeHandles({ handles }: { handles: readonly HandleSpec[] }) {
  */
 export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer, action, compact, ghost, needsYou, className, describedBy }: NodeShellProps) {
 	const { selected, dimmed, open, hoverProps, tabIndex } = useNodeInteraction(id);
-	// React Flow measures a node's handles once. The return handles appear only when changes are
-	// requested, so ask it to measure again whenever the set of handles changes.
+	// React Flow measures a node's handles once, so ask it to measure again whenever the set of
+	// handles changes (the orientation decides it).
 	// The hook returns a new function on every render, so the effect reads the latest through a ref.
 	const updateNodeInternals = useUpdateNodeInternals();
 	const updateRef = useRef(updateNodeInternals);
