@@ -1801,6 +1801,11 @@ func (s *Store) SettleTurnWithFailureCode(
 		return fmt.Errorf("settle running activities for turn %s: %w", turn.ID, err)
 	}
 	if turn.HandledByReviewID.Valid {
+		// Inside a projection the transaction holds the only write connection;
+		// projectProviderEvent drained before opening it.
+		if _, projecting := ctx.Value(conversationProjectionTxKey{}).(*gen.Queries); !projecting {
+			s.drainReviewDenials()
+		}
 		if err := q.FailUnsubmittedReviewBatchForChatTurn(ctx, gen.FailUnsubmittedReviewBatchForChatTurnParams{
 			EndedAt: sql.NullTime{Time: now, Valid: true},
 			TurnID:  turn.ID,
@@ -3774,6 +3779,10 @@ func (s *Store) projectProviderEvent(
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	// A reviewer's turn ending can fail its pass, so its denials go first.
+	if reviewID != "" && method == string(ports.ChatEventTurnCompleted) {
+		s.drainReviewDenials()
+	}
 
 	tx, err := s.writeDB.BeginTx(ctx, nil)
 	if err != nil {

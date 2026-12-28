@@ -15,8 +15,9 @@ import (
 )
 
 // Denied reviewer tool calls are recorded off the reviewer's answer path and
-// written before anything else is: every writer drains them as it takes
-// writeMu, so a pass cannot end without the denials that came before its end.
+// stay pending until a write that can take a pass out of launching or running
+// drains them first, so a pass cannot end without the denials that came before
+// its end. Other writes leave them alone.
 
 const (
 	// maxQueuedReviewDenials bounds the memory a reviewer can fill between two

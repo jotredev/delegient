@@ -294,6 +294,7 @@ func (s *Store) TransitionReviewRun(ctx context.Context, id string, from []domai
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials()
 	p := reviewRunPatchParams(patch)
 	n, err := s.qw.TransitionReviewRun(ctx, gen.TransitionReviewRunParams{
 		ToStatus:           to,
@@ -330,6 +331,7 @@ func (s *Store) TransitionReviewRunsBySession(ctx context.Context, sessionID dom
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials()
 	p := reviewRunPatchParams(patch)
 	params := gen.TransitionReviewRunsBySessionParams{
 		ToStatus:           to,
@@ -369,6 +371,7 @@ func (s *Store) TransitionReviewRunsForOlderSHA(ctx context.Context, sessionID d
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials()
 	p := reviewRunPatchParams(patch)
 	ids, err := s.qw.TransitionReviewRunsForOlderSHA(ctx, gen.TransitionReviewRunsForOlderSHAParams{
 		ToStatus:           to,

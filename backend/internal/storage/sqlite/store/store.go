@@ -128,8 +128,6 @@ type contextMutex struct {
 	acquired time.Time
 	slowHold time.Duration
 	onSlow   atomic.Pointer[func(caller string, held time.Duration)]
-	// acquiredHook runs under the lock before its holder does anything else.
-	acquiredHook func()
 }
 
 func newContextMutex() *contextMutex {
@@ -140,14 +138,7 @@ func newContextMutex() *contextMutex {
 
 func (m *contextMutex) Lock() {
 	<-m.token
-	m.took()
-}
-
-func (m *contextMutex) took() {
 	m.acquired = time.Now()
-	if m.acquiredHook != nil {
-		m.acquiredHook()
-	}
 }
 
 func (m *contextMutex) LockContext(ctx context.Context) error {
@@ -162,7 +153,7 @@ func (m *contextMutex) LockContext(ctx context.Context) error {
 			m.token <- struct{}{}
 			return err
 		}
-		m.took()
+		m.acquired = time.Now()
 		return nil
 	}
 }
@@ -228,7 +219,7 @@ func (s *Store) conversationReader(ctx context.Context) *gen.Queries {
 
 // NewStore wraps an opened writer + reader *sql.DB (see Open) as a Store.
 func NewStore(writeDB, readDB *sql.DB) *Store {
-	s := &Store{
+	return &Store{
 		writeDB: writeDB,
 		readDB:  readDB,
 		qw:      gen.New(utcTimes{writeDB}),
@@ -236,8 +227,6 @@ func NewStore(writeDB, readDB *sql.DB) *Store {
 		writeMu: newContextMutex(),
 		denials: &reviewDenials{},
 	}
-	s.writeMu.acquiredHook = s.drainReviewDenials
-	return s
 }
 
 // RewriteLegacyPaths migrates old paths in SQLite and app-owned state files.
@@ -274,6 +263,7 @@ func (s *Store) Close() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 	defer cancel()
 	if s.writeMu.LockContext(ctx) == nil {
+		s.drainReviewDenials()
 		s.writeMu.Unlock()
 	}
 	err := s.writeDB.Close()
