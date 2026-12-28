@@ -531,10 +531,17 @@ describe("reviewer card after a failed pass", () => {
 		expect(next).toHaveTextContent("9 attempts without a verdict. Last reason:");
 		expect(screen.queryByText("Starts when the PR opens")).toBeNull();
 		const denials = screen.getByTestId("reviewer-denials");
-		expect(denials).toHaveTextContent("14 commands were blocked.");
-		expect(denials).toHaveTextContent("git diff, git log");
+		// The card keeps the count; the kinds are in its tooltip and in the panel.
+		expect(denials).toHaveTextContent(/^14 commands were blocked\.$/);
+		expect(denials).not.toHaveTextContent("git diff");
 		expect(denials.className).not.toContain("line-clamp");
 		expect(card()).toHaveAccessibleDescription(`${next.textContent} ${denials.textContent}`);
+	});
+
+	it("the card's blocked count lists the kinds in its tooltip", async () => {
+		renderNode(ReviewerNode, failed(), id);
+		fireEvent.focus(screen.getByTestId("reviewer-denials"));
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("git diff, git log");
 	});
 
 	it("«See what happened» selects the reviewer, and is not inside the card's button", () => {

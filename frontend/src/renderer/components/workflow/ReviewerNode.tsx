@@ -83,7 +83,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 						</div>
 					) : null}
 					{stuck || retrying ? <WorkflowNextStep id={nextId} onOpen={open} text={stuckText} tone={retrying ? "in-review" : "needs-you"} /> : null}
-					{failure?.denied ? <ReviewerDenials className="text-xs text-foreground" denied={failure.denied} id={deniedId} /> : null}
+					{failure?.denied ? <ReviewerDenials className="text-xs text-muted-foreground" compact denied={failure.denied} id={deniedId} /> : null}
 					{stuck ? (
 						// Above the card's overlay button, a sibling of it and never inside.
 						<Button
