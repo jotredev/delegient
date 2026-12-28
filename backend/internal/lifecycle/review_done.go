@@ -58,7 +58,7 @@ func (m *Manager) reviewRound(ctx context.Context, run domain.ReviewRun) int {
 		slog.Default().WarnContext(ctx, "lifecycle: review round unavailable for notice", "session", run.SessionID, "run", run.ID, "err", err)
 		return 0
 	}
-	return domain.ReviewRoundOf(runs, run.ReviewID, run.ID)
+	return domain.ReviewRoundOf(runs, run.ID)
 }
 
 // reviewNoticeChatStore reads the Chat turn behind a notice or feedback

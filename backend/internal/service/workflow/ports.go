@@ -80,7 +80,8 @@ type Snapshot struct {
 	Facts   domain.NodeFacts
 	Session *domain.Session
 	Review  *domain.Review
-	// Runs are the review runs of Review, newest first.
+	// Runs are the review runs of the session, newest first. Review is its most
+	// recently used reviewer.
 	Runs []domain.ReviewRun
 	// Stopped is true when the worker's agent was stopped on purpose (a full
 	// quit released its runtime) without the session being archived.
