@@ -114,6 +114,9 @@ func (s *Store) requeueReviewDenials(rest []pendingReviewDenial) {
 // executing turn. That turn may also deliver later batches that have no turn of
 // their own, so once its batch is done the oldest of those counts, unless it was
 // launched after the turn was requested and so cannot be in it.
+// A terminal denial from leftover work on a superseded pass may count on the next
+// batch: only its number and labels are off, and if it fails, a new conversation
+// is justified because this one received the denials.
 func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) error {
 	chat := d.file == ""
 	var turns []gen.ListReviewChatTurnsForDenialsRow
