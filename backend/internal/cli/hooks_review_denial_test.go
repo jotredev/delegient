@@ -1,11 +1,14 @@
 package cli
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -67,5 +70,30 @@ func TestHooks_ReviewerDenialIsOnDiskWhenTheHookAnswers(t *testing.T) {
 	t.Setenv("DELEGIENT_DATA_DIR", blocked)
 	if got := ask("git push"); got != "deny" {
 		t.Fatalf("push without a writable data dir = %q", got)
+	}
+}
+
+func TestHooks_CancelledReviewerHookStillDeniesAndWritesNothing(t *testing.T) {
+	t.Setenv("DELEGIENT_REVIEW_SESSION_ID", "review-7")
+	t.Setenv("DELEGIENT_REVIEW_WORKER_SESSION_ID", "worker-7")
+	dir := t.TempDir()
+	t.Setenv("DELEGIENT_DATA_DIR", dir)
+	var out, errOut bytes.Buffer
+	cmd := NewRootCommand(Deps{
+		In:  strings.NewReader(`{"tool_name":"Bash","tool_input":{"command":"git push"}}`),
+		Out: &out, Err: &errOut, Sleep: func(time.Duration) {},
+	})
+	cmd.SetArgs([]string{"hooks", "claude-code", "permission-request"})
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if err := cmd.ExecuteContext(ctx); err != nil {
+		t.Fatalf("err = %v, stderr=%s", err, errOut.String())
+	}
+	var res claudePermissionHookOutput
+	if err := json.Unmarshal(out.Bytes(), &res); err != nil || res.HookSpecificOutput.Decision.Behavior != "deny" {
+		t.Fatalf("answer = %q, err=%v", out.String(), err)
+	}
+	if _, err := os.Stat(domain.ReviewDenialDir(dir)); !os.IsNotExist(err) {
+		t.Fatalf("cancelled hook touched the disk: %v", err)
 	}
 }

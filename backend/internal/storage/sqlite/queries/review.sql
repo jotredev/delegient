@@ -395,7 +395,8 @@ WHERE run_id = sqlc.arg(run_id) AND rule_id = sqlc.arg(rule_id)
 
 -- name: ListReviewRunsAcceptingDenials :many
 SELECT id, batch_id, launch_id, launching_at, created_at FROM review_run
-WHERE review_id = ? AND status IN ('launching', 'running');
+WHERE review_id = ? AND status IN ('launching', 'running')
+ORDER BY created_at, id;
 
 -- name: ListReviewChatTurnsForDenials :many
 -- The turns of a reviewer Chat's current controller in dispatch order, each with

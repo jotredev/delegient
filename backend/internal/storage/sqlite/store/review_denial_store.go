@@ -109,8 +109,9 @@ func (s *Store) requeueReviewDenials(rest []pendingReviewDenial) {
 
 // addReviewDenial counts d on the passes its reviewer was working on when it
 // happened. One that matches none came late and is dropped. A terminal reviewer
-// is given its whole batch at once; a Chat one works through queued batches, so
-// only the batch of its executing turn counts.
+// works through its batches oldest first, so only the oldest one still active
+// counts; a run without a batch is its own. A Chat one counts only the batch of
+// its executing turn.
 func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) error {
 	chat := d.file == ""
 	batch := ""
@@ -125,6 +126,7 @@ func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) erro
 		return err
 	}
 	var ids []string
+	oldest := ""
 	for _, run := range runs {
 		since := run.CreatedAt
 		if run.LaunchingAt.Valid {
@@ -133,6 +135,12 @@ func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) erro
 		if (d.LaunchID != "" && run.LaunchID != d.LaunchID) || d.At.Before(since) || (chat && "review-batch:"+run.BatchID != batch) {
 			continue
 		}
+		// runs are oldest first; a pass is aged by creation, since a relaunch
+		// restamps launching_at on the ones it restarts.
+		if !chat && len(ids) > 0 && (oldest == "" || run.BatchID != oldest) {
+			continue
+		}
+		oldest = run.BatchID
 		ids = append(ids, run.ID)
 	}
 	if len(ids) == 0 {

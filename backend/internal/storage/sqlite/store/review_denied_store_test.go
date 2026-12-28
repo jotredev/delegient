@@ -352,3 +352,85 @@ func TestCancelledWriteKeepsReviewDenialsPending(t *testing.T) {
 		t.Fatalf("denials = %d, want both kept", got.DeniedCommandCount)
 	}
 }
+
+// A terminal reviewer works through its batches oldest first, and a relaunch
+// stamps the passes it restarts later than the ones it adds.
+func TestTerminalDenialCountsOnlyForTheOldestActiveBatch(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	s, err := sqlite.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	rec := denialFixture(t, s)
+	created := time.Now().UTC().Add(-time.Minute)
+	for i, id := range []string{"run-a", "run-b"} {
+		if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: id, ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, BatchID: "batch-" + id, PRURL: "https://example/pr/" + id, TargetSHA: "sha1", Status: domain.ReviewRunQueued, CreatedAt: created.Add(time.Duration(i) * time.Second)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	// run-b is launched first and run-a relaunched after it, onto the same launch.
+	for _, id := range []string{"run-b", "run-a"} {
+		now := time.Now().UTC()
+		move(t, s, id, domain.ReviewRunQueued, domain.ReviewRunLaunching, domain.ReviewRunPatch{LaunchID: "launch-1", LaunchingAt: &now})
+	}
+
+	publish(t, dir, "rev-1", "1", domain.ReviewDenial{At: time.Now(), LaunchID: "launch-1", Label: "git push"}.Line())
+	move(t, s, "run-a", domain.ReviewRunLaunching, domain.ReviewRunCompleted, domain.ReviewRunPatch{Verdict: domain.VerdictApproved})
+	publish(t, dir, "rev-1", "2", domain.ReviewDenial{At: time.Now(), LaunchID: "launch-1", Label: "curl"}.Line())
+	move(t, s, "run-b", domain.ReviewRunLaunching, domain.ReviewRunFailed, domain.ReviewRunPatch{})
+
+	for id, want := range map[string]string{"run-a": "git push", "run-b": "curl"} {
+		if run, _, err := s.GetReviewRun(ctx, id); err != nil || run.DeniedCommandCount != 1 || !slices.Equal(run.DeniedCommands, []string{want}) {
+			t.Errorf("%s = %d %q, want %q (err=%v)", id, run.DeniedCommandCount, run.DeniedCommands, want, err)
+		}
+	}
+}
+
+// Every write that changes or clears the Chat controller generation stores the
+// pending denials first: afterwards their turn can no longer be found.
+func TestChangingTheChatGenerationStoresPendingDenials(t *testing.T) {
+	ctx := context.Background()
+	for name, change := range map[string]func(*sqlite.Store, domain.SessionRecord) error{
+		"replaced without a turn end": func(s *sqlite.Store, _ domain.SessionRecord) error {
+			return s.SettleReviewChatWork(ctx, "rev-1", time.Now().UTC())
+		},
+		"claimed by a new controller": func(s *sqlite.Store, _ domain.SessionRecord) error {
+			_, err := s.ClaimReviewChatController(ctx, "rev-1", "provider", "generation-2", time.Now().UTC())
+			return err
+		},
+		"switched to terminal and back": func(s *sqlite.Store, _ domain.SessionRecord) error {
+			if _, err := s.SetReviewInterfaceMode(ctx, "rev-1", domain.ReviewerInterfaceTUI, time.Now().UTC()); err != nil {
+				return err
+			}
+			_, err := s.SetReviewInterfaceMode(ctx, "rev-1", domain.ReviewerInterfaceChat, time.Now().UTC())
+			return err
+		},
+		"launch state restored": func(s *sqlite.Store, _ domain.SessionRecord) error {
+			review, _, err := s.GetReviewByID(ctx, "rev-1")
+			if err != nil {
+				return err
+			}
+			review.ControllerGeneration = "restored"
+			_, err = s.RestoreReviewLaunchState(ctx, review, time.Now().UTC())
+			return err
+		},
+		"archived": func(s *sqlite.Store, rec domain.SessionRecord) error {
+			return s.ArchiveReviewsBySession(ctx, rec.ID, time.Now().UTC())
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newTestStore(t)
+			rec := denialFixture(t, s)
+			chatPass(t, s, rec, time.Now().UTC())
+			s.QueueReviewDenial("rev-1", "", "git push")
+			if err := change(s, rec); err != nil {
+				t.Fatal(err)
+			}
+			if got := fail(t, s, "run-1"); got.DeniedCommandCount != 1 {
+				t.Fatalf("denials = %d, want 1", got.DeniedCommandCount)
+			}
+		})
+	}
+}

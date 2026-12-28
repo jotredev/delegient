@@ -1129,6 +1129,7 @@ func (q *Queries) ListReviewRuleChecksBySession(ctx context.Context, sessionID d
 const listReviewRunsAcceptingDenials = `-- name: ListReviewRunsAcceptingDenials :many
 SELECT id, batch_id, launch_id, launching_at, created_at FROM review_run
 WHERE review_id = ? AND status IN ('launching', 'running')
+ORDER BY created_at, id
 `
 
 type ListReviewRunsAcceptingDenialsRow struct {

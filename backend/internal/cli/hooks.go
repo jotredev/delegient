@@ -1176,7 +1176,7 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 		if out.HookSpecificOutput.Decision.Behavior == "deny" {
 			// Before the answer: the reviewer cannot end its turn until this
 			// hook exits, so the denial is on disk before the pass can end.
-			if err := recordReviewDenial(c.deps.Now(), reviewSessionID, payload); err != nil {
+			if err := recordReviewDenial(ctx, c.deps.Now(), reviewSessionID, payload); err != nil {
 				c.reportHookFailure(agent, event, reviewSessionID, fmt.Errorf("record denied command: %w", err))
 			}
 		}
@@ -1212,7 +1212,10 @@ func (c *commandContext) runReviewHook(ctx context.Context, agent, event, review
 // recordReviewDenial appends the closed-list label of a denied call to the
 // review's denial file, which the daemon consumes before it changes a pass. It
 // is a local write: the hook waits for no one.
-func recordReviewDenial(at time.Time, reviewSessionID string, payload []byte) error {
+func recordReviewDenial(ctx context.Context, at time.Time, reviewSessionID string, payload []byte) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	var p struct {
 		ToolName  string `json:"tool_name"`
 		ToolInput struct {

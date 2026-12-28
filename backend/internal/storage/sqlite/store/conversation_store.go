@@ -91,6 +91,8 @@ func (s *Store) OpenNativeConversation(ctx context.Context, id string, scope dom
 func (s *Store) CreateReviewConversation(ctx context.Context, id, reviewID string, project domain.ProjectID, session domain.SessionID, now time.Time) (domain.ConversationRecord, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	// Pending denials are matched against the controller generation this changes.
+	s.drainReviewDenials(ctx)
 
 	var conversation domain.ConversationRecord
 	rootBranchID := id + ":root"
@@ -653,6 +655,8 @@ func (s *Store) CreateAndActivateReviewConversationBranch(
 ) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	// Pending denials are matched against the controller generation this changes.
+	s.drainReviewDenials(ctx)
 
 	return s.inTx(ctx, "create and activate reviewer conversation branch", func(q *gen.Queries) error {
 		if err := insertAndActivateConversationBranchTx(ctx, q, branch, now); err != nil {
@@ -5727,6 +5731,8 @@ func steerDeliveryToDomain(row gen.ConversationSteerDelivery) domain.Conversatio
 func (s *Store) SettleReviewChatWork(ctx context.Context, reviewID string, now time.Time) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	// Pending denials are matched against the controller generation this changes.
+	s.drainReviewDenials(ctx)
 	return s.inTx(ctx, "settle reviewer Chat epoch", func(q *gen.Queries) error {
 		review, err := q.GetReviewByID(ctx, reviewID)
 		if err != nil {
