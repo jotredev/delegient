@@ -3,7 +3,6 @@ import { createContext, useContext } from "react";
 import type { QueuedSpawn } from "../../lib/spawn-response";
 import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
 import type { MapNodeData, MapOrientation } from "../../lib/workflow-graph";
-import type { Buses } from "../../lib/workflow-layout";
 
 export type FlowNode = Node<MapNodeData>;
 
@@ -25,8 +24,6 @@ export type WorkflowMapContextValue = {
 	now: number;
 	/** x of the right-hand rail in the vertical layout. */
 	railX: number;
-	/** The two vertical lines of the horizontal layout. */
-	bus?: Buses;
 	/** Height each card is stretched to so the cards of a row match. */
 	rowHeights?: Record<string, number>;
 	/** A card reports the height of its own content, which the stretch never changes. */

@@ -101,11 +101,8 @@ describe("WorkflowEdge", () => {
 		expect(document.querySelectorAll("[data-workflow-pulse='working']")).toHaveLength(1);
 	});
 
-	it("runs plan and merge lines along their bus, merge drawn from the final PR end", () => {
-		const bus = { plan: 20, merge: 80 };
-		expect(edge(plain("plan"), { bus }).getAttribute("d")).toBe("M0 10 H20 V50 H100");
-		expect(edge(plain("merge"), { bus }).getAttribute("d")).toBe("M100 50 H80 V10 H0");
-		expect(edge(plain("review"), { bus }).getAttribute("d")).toBe("M0 10 C50 10 50 50 100 50");
+	it("draws plan, review and merge lines as curves in the horizontal map", () => {
+		for (const kind of ["plan", "review", "merge"] as const) expect(edge(plain(kind)).getAttribute("d")).toBe("M0 10 C50 10 50 50 100 50");
 	});
 
 	it("uses the rail path in vertical orientation", () => {

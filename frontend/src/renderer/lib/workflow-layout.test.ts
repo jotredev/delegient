@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { workflowDemoPlan, type WorkflowPlan } from "../dev/workflow-demo-fixture";
 import { buildWorkflowGraph, mapId, type MapOrientation, type WorkflowGraph } from "./workflow-graph";
 import {
-	BUS_GAP,
 	COLUMN_GAP,
 	LINK_Y,
 	NODE_WIDTH,
@@ -35,9 +34,9 @@ describe("layoutWorkflow horizontal", () => {
 		const w = p[mapId.worker("node-41")];
 		const r = p[mapId.reviewer("node-41")];
 		expect(p.issue.x).toBe(PAD);
-		expect(w.x).toBe(PAD + NODE_WIDTH.issue + BUS_GAP);
+		expect(w.x).toBe(PAD + NODE_WIDTH.issue + COLUMN_GAP);
 		expect(r.x).toBe(w.x + NODE_WIDTH.worker + COLUMN_GAP);
-		expect(p.final.x).toBe(r.x + NODE_WIDTH.reviewer + BUS_GAP);
+		expect(p.final.x).toBe(r.x + NODE_WIDTH.reviewer + COLUMN_GAP);
 		expect(p.sync.x).toBe(p.final.x + NODE_WIDTH.final + COLUMN_GAP);
 		expect(p.end.x).toBe(p.sync.x + NODE_WIDTH.sync + COLUMN_GAP);
 		expect(result.bounds.width).toBe(p.end.x + NODE_WIDTH.end + PAD);
@@ -57,13 +56,6 @@ describe("layoutWorkflow horizontal", () => {
 			expect(result.heights[mapId.worker(id)]).toBe(height);
 			expect(result.heights[mapId.reviewer(id)]).toBe(height);
 		}
-	});
-
-	it("puts each bus in the middle of its gap", () => {
-		const { result } = layout(workflowDemoPlan("created", "s1"));
-		const p = result.positions;
-		expect(result.bus.plan).toBe((p.issue.x + NODE_WIDTH.issue + p[mapId.worker("node-41")].x) / 2);
-		expect(result.bus.merge).toBe((p[mapId.reviewer("node-41")].x + NODE_WIDTH.reviewer + p.final.x) / 2);
 	});
 
 	it("keeps the same gap under a row whose review asked for changes", () => {

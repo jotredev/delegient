@@ -120,7 +120,7 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 
 	const graph = useMemo(() => buildWorkflowGraph(plan, orientation), [plan, orientation]);
 	const [dims, setDims] = useState<Record<string, Size>>({});
-	const [layout, setLayout] = useState<LayoutResult>({ positions: {}, railX: 0, bounds: { width: 0, height: 0 }, heights: {}, bus: { plan: 0, merge: 0 } });
+	const [layout, setLayout] = useState<LayoutResult>({ positions: {}, railX: 0, bounds: { width: 0, height: 0 }, heights: {} });
 	// Natural content heights: what the layout uses, since a stretched card measures its row.
 	const [natural, setNatural] = useState<Record<string, number>>({});
 	const reportHeight = useCallback((id: string, height: number) => {
@@ -257,8 +257,8 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	const related = useMemo(() => (hoveredId ? relatedNodeIds(graph, hoveredId) : null), [graph, hoveredId]);
 	const focus = useMemo(() => activeNodeIds(graph), [graph]);
 	const context = useMemo<WorkflowMapContextValue>(
-		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, bus: layout.bus, rowHeights: layout.heights, reportHeight, agentDefaults, orchestratorAgent, tabStopId, queue }),
-		[selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, layout.bus, layout.heights, reportHeight, agentDefaults, orchestratorAgent, tabStopId, queue],
+		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, rowHeights: layout.heights, reportHeight, agentDefaults, orchestratorAgent, tabStopId, queue }),
+		[selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, layout.heights, reportHeight, agentDefaults, orchestratorAgent, tabStopId, queue],
 	);
 
 	const ready = laidOutKey !== null;

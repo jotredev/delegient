@@ -12,8 +12,6 @@ export const NODE_WIDTH: Record<MapNodeKind, number> = {
 	end: 52,
 };
 export const COLUMN_GAP = 34;
-/** Wider gap that holds a bus: issue to workers, and reviewers to the final PR. */
-export const BUS_GAP = 48;
 /** How far below a card's top its side lines meet it, level with the status pill. */
 export const LINK_Y = 24;
 export const ROW_GAP = 16;
@@ -26,15 +24,12 @@ const FALLBACK_HEIGHT = 100;
 const VERTICAL_X = { issue: 8, worker: 36, reviewer: 64, final: 36, sync: 36, end: 36 } as const;
 const RAIL_OFFSET = 8;
 
-/** x of the vertical line in the gap left of the workers (plan) and left of the final PR (merge). */
-export type Buses = { plan: number; merge: number };
 export type LayoutResult = {
 	positions: Record<string, Point>;
 	bounds: Size;
 	railX: number;
 	/** Height each worker and reviewer is stretched to, so a row's two cards match. Horizontal only. */
 	heights: Record<string, number>;
-	bus: Buses;
 };
 
 function sizeOf(sizes: Record<string, Size>, id: string, kind: MapNodeKind): Size {
@@ -62,18 +57,10 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 	// Columns left to right.
 	const columns: MapNodeKind[] = ["issue", "worker", "reviewer", "final", "sync", "end"];
 	const columnX: Partial<Record<MapNodeKind, number>> = {};
-	const bus: Buses = { plan: 0, merge: 0 };
 	let x = PAD;
 	let right = PAD;
 	for (const kind of columns) {
 		if (byKind(kind).length === 0) continue;
-		if (kind === "worker") {
-			bus.plan = right + BUS_GAP / 2;
-			x = right + BUS_GAP;
-		} else if (kind === "final" && byKind("reviewer").length > 0) {
-			bus.merge = right + BUS_GAP / 2;
-			x = right + BUS_GAP;
-		}
 		columnX[kind] = x;
 		right = x + columnWidth(kind);
 		x = right + COLUMN_GAP;
@@ -110,7 +97,7 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 		positions[node.id] = { x: columnX[node.type] ?? PAD, y };
 		bottom = Math.max(bottom, y + sizeOf(sizes, node.id, node.type).height);
 	}
-	return { positions, bounds: { width: right + PAD, height: bottom + PAD }, railX: right + RAIL_OFFSET, heights, bus };
+	return { positions, bounds: { width: right + PAD, height: bottom + PAD }, railX: right + RAIL_OFFSET, heights };
 }
 
 function layoutVertical(graph: WorkflowGraph, sizes: Record<string, Size>): LayoutResult {
@@ -125,7 +112,7 @@ function layoutVertical(graph: WorkflowGraph, sizes: Record<string, Size>): Layo
 		maxRight = Math.max(maxRight, x + size.width);
 	}
 	const railX = maxRight + RAIL_OFFSET;
-	return { positions, bounds: { width: railX + PAD, height: y - VERTICAL_GAP + PAD }, railX, heights: {}, bus: { plan: 0, merge: 0 } };
+	return { positions, bounds: { width: railX + PAD, height: y - VERTICAL_GAP + PAD }, railX, heights: {} };
 }
 
 /** Changes only when the node ids or their measured sizes change, never with node data. */
