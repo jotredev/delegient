@@ -353,7 +353,7 @@ func TestCancelledWriteKeepsReviewDenialsPending(t *testing.T) {
 	}
 }
 
-// A terminal reviewer works through its batches oldest first, and a relaunch
+// A terminal reviewer works through its batches oldest first, though a relaunch
 // stamps the passes it restarts later than the ones it adds.
 func TestTerminalDenialCountsOnlyForTheOldestActiveBatch(t *testing.T) {
 	ctx := context.Background()
@@ -370,11 +370,16 @@ func TestTerminalDenialCountsOnlyForTheOldestActiveBatch(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	// run-b is launched first and run-a relaunched after it, onto the same launch.
-	for _, id := range []string{"run-b", "run-a"} {
+	// run-a was already running when a configuration change replaced its
+	// reviewer: the new run-b is stamped launching first, then run-a again.
+	stamp := func(id string, from domain.ReviewRunStatus, launchID string) {
 		now := time.Now().UTC()
-		move(t, s, id, domain.ReviewRunQueued, domain.ReviewRunLaunching, domain.ReviewRunPatch{LaunchID: "launch-1", LaunchingAt: &now})
+		move(t, s, id, from, domain.ReviewRunLaunching, domain.ReviewRunPatch{LaunchID: launchID, LaunchingAt: &now})
 	}
+	stamp("run-a", domain.ReviewRunQueued, "launch-0")
+	move(t, s, "run-a", domain.ReviewRunLaunching, domain.ReviewRunRunning, domain.ReviewRunPatch{})
+	stamp("run-b", domain.ReviewRunQueued, "launch-1")
+	stamp("run-a", domain.ReviewRunRunning, "launch-1")
 
 	publish(t, dir, "rev-1", "1", domain.ReviewDenial{At: time.Now(), LaunchID: "launch-1", Label: "git push"}.Line())
 	move(t, s, "run-a", domain.ReviewRunLaunching, domain.ReviewRunCompleted, domain.ReviewRunPatch{Verdict: domain.VerdictApproved})
