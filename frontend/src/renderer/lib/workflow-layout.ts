@@ -47,16 +47,21 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 	};
 
 	// Worker stack: workers in graph order, taller gap under one whose reviewer sends it back.
+	// A row is as tall as the taller of the worker and its reviewer, the two centred on each other.
 	const workers = byKind("worker");
 	let cursor = 0;
 	const workerTop: Record<string, number> = {};
+	const rowBottom: Record<string, number> = {};
 	let lastGap = 0;
 	workers.forEach((node, index) => {
 		const { height } = sizeOf(sizes, node.id, "worker");
-		workerTop[node.id] = cursor;
+		const reviewerId = node.data.kind === "worker" ? mapId.reviewer(node.data.node.id) : "";
+		const rowHeight = graph.nodes.some((n) => n.id === reviewerId) ? Math.max(height, sizeOf(sizes, reviewerId, "reviewer").height) : height;
+		workerTop[node.id] = cursor + (rowHeight - height) / 2;
+		rowBottom[node.id] = cursor + rowHeight;
 		const returned = node.data.kind === "worker" && node.data.returned;
 		lastGap = returned ? RETURN_ROW_GAP : ROW_GAP;
-		cursor += height + (index < workers.length - 1 ? lastGap : 0);
+		cursor += rowHeight + (index < workers.length - 1 ? lastGap : 0);
 	});
 	const stackHeight = cursor;
 	const centreY = stackHeight / 2;
@@ -97,7 +102,8 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 	}
 	const lastWorker = workers[workers.length - 1];
 	if (lastWorker && lastWorker.data.kind === "worker" && lastWorker.data.returned) {
-		bottom = Math.max(bottom, positions[lastWorker.id].y + sizeOf(sizes, lastWorker.id, "worker").height + RETURN_ROW_GAP);
+		// `rowBottom` is in stack coordinates; the worker's own shift gives the padding added since.
+		bottom = Math.max(bottom, rowBottom[lastWorker.id] + positions[lastWorker.id].y - workerTop[lastWorker.id] + RETURN_ROW_GAP);
 	}
 	return { positions, bounds: { width: right + PAD, height: bottom + PAD }, railX: right + RAIL_OFFSET };
 }
