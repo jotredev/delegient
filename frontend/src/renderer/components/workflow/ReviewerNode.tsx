@@ -1,8 +1,10 @@
 import type { NodeProps } from "@xyflow/react";
+import { useId } from "react";
 import { useTranslation } from "react-i18next";
 import { resolveAgentLine } from "../../lib/workflow-agent";
 import { reviewerFailureView } from "../../lib/workflow-panel-model";
 import { isReturned, reviewerPillView } from "../../lib/workflow-presentation";
+import { ReviewerDenials } from "./ReviewerDenials";
 import { WorkflowAgentFooter } from "./WorkflowAgentFooter";
 import { useWorkflowMap, type FlowNode } from "./WorkflowMapContext";
 import { CardTitle, handlesFor, WorkflowNodeShell } from "./WorkflowNodeShell";
@@ -14,6 +16,7 @@ const SHORT_COMMIT = 7;
 export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const { t } = useTranslation();
 	const { orientation, agentDefaults } = useWorkflowMap();
+	const deniedId = useId();
 	if (data.kind !== "reviewer") return null;
 	const { node, reviewer } = data;
 	const view = reviewerPillView(reviewer);
@@ -36,10 +39,13 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 							t("workflow.reviewer.startsOnPr")
 						)}
 					</div>
+					{/* Clamped to keep the map's rows apart; the panel the card opens shows it whole. */}
+					{failure?.denied ? <ReviewerDenials className="line-clamp-4 text-xs text-muted-foreground" denied={failure.denied} id={deniedId} /> : null}
 					<WorkflowRounds rounds={reviewer.rounds} />
 				</>
 			}
 			compact
+			describedBy={failure?.denied ? deniedId : undefined}
 			footer={
 				<WorkflowAgentFooter
 					id={id}

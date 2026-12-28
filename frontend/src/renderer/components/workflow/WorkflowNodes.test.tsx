@@ -461,3 +461,27 @@ describe("status pills stay inside their card", () => {
 		expect(pill(container)).not.toHaveClass("pointer-events-auto");
 	});
 });
+
+describe("reviewer card after a failed pass with denied commands", () => {
+	const failed = () => workflowDemoPlan("midflight", "s1", { failedReviewer: true });
+	const id = mapId.reviewer("node-45");
+
+	it("shows the count and the kinds, clamped, and describes the card button with the whole text", () => {
+		renderNode(ReviewerNode, failed(), id);
+		const denials = screen.getByTestId("reviewer-denials");
+		expect(denials).toHaveTextContent("14 commands were blocked.");
+		expect(denials).toHaveTextContent("git diff, git log");
+		expect(denials).toHaveClass("line-clamp-4");
+		expect(screen.getByRole("button", { name: /Review of #45/ })).toHaveAccessibleDescription(denials.textContent as string);
+		expect(denials.textContent).toContain("other commands.");
+	});
+
+	it("shows nothing about commands when none was denied", () => {
+		const plan = failed();
+		const reviewer = plan.nodes.find((n) => n.subIssue.number === 45)?.reviewer;
+		if (reviewer?.lastFailure) reviewer.lastFailure = { reason: reviewer.lastFailure.reason, at: reviewer.lastFailure.at };
+		renderNode(ReviewerNode, plan, id);
+		expect(screen.queryByTestId("reviewer-denials")).toBeNull();
+		expect(screen.getByRole("button", { name: /Review of #45/ })).not.toHaveAttribute("aria-describedby");
+	});
+});
