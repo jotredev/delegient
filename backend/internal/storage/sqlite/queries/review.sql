@@ -394,7 +394,7 @@ WHERE run_id = sqlc.arg(run_id) AND rule_id = sqlc.arg(rule_id)
   AND EXISTS (SELECT 1 FROM review_run WHERE id = sqlc.arg(run_id) AND status IN ('launching', 'running'));
 
 -- name: ListReviewRunsAcceptingDenials :many
-SELECT id, batch_id, launch_id, launching_at, created_at FROM review_run
+SELECT id, batch_id, launch_id, launching_at, created_at, status, started_at FROM review_run
 WHERE review_id = ? AND status IN ('launching', 'running')
 ORDER BY created_at, id;
 

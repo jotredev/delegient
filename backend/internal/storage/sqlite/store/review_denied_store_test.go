@@ -157,6 +157,7 @@ func chatPass(t *testing.T, s *sqlite.Store, rec domain.SessionRecord, now time.
 	if err := s.BindTurnToProvider(ctx, "turn", "provider-turn", now); err != nil {
 		t.Fatal(err)
 	}
+	move(t, s, "run-1", domain.ReviewRunRunning, domain.ReviewRunRunning, domain.ReviewRunPatch{StartedAt: &now})
 	return conversation
 }
 
@@ -380,11 +381,16 @@ func TestTerminalDenialCountsOnlyForTheOldestActiveBatch(t *testing.T) {
 	move(t, s, "run-a", domain.ReviewRunLaunching, domain.ReviewRunRunning, domain.ReviewRunPatch{})
 	stamp("run-b", domain.ReviewRunQueued, "launch-1")
 	stamp("run-a", domain.ReviewRunRunning, "launch-1")
+	// The task reaches the replacement, the new pass marked first.
+	delivered := time.Now().UTC()
+	for _, id := range []string{"run-b", "run-a"} {
+		move(t, s, id, domain.ReviewRunLaunching, domain.ReviewRunRunning, domain.ReviewRunPatch{StartedAt: &delivered})
+	}
 
 	publish(t, dir, "rev-1", "1", domain.ReviewDenial{At: time.Now(), LaunchID: "launch-1", Label: "git push"}.Line())
-	move(t, s, "run-a", domain.ReviewRunLaunching, domain.ReviewRunCompleted, domain.ReviewRunPatch{Verdict: domain.VerdictApproved})
+	move(t, s, "run-a", domain.ReviewRunRunning, domain.ReviewRunCompleted, domain.ReviewRunPatch{Verdict: domain.VerdictApproved})
 	publish(t, dir, "rev-1", "2", domain.ReviewDenial{At: time.Now(), LaunchID: "launch-1", Label: "curl"}.Line())
-	move(t, s, "run-b", domain.ReviewRunLaunching, domain.ReviewRunFailed, domain.ReviewRunPatch{})
+	move(t, s, "run-b", domain.ReviewRunRunning, domain.ReviewRunFailed, domain.ReviewRunPatch{})
 
 	for id, want := range map[string]string{"run-a": "git push", "run-b": "curl"} {
 		if run, _, err := s.GetReviewRun(ctx, id); err != nil || run.DeniedCommandCount != 1 || !slices.Equal(run.DeniedCommands, []string{want}) {
@@ -495,5 +501,43 @@ func TestChatDenialSkipsABatchLaunchedAfterTheExecutingTurn(t *testing.T) {
 
 	if run, _, err := s.GetReviewRun(ctx, "run-b"); err != nil || run.DeniedCommandCount != 0 {
 		t.Fatalf("run-b = %d %q, want none (err=%v)", run.DeniedCommandCount, run.DeniedCommands, err)
+	}
+}
+
+// A terminal reviewer can only be denied on a pass whose task it has received:
+// not while the pass is launching, nor before its latest delivery.
+func TestTerminalDenialCountsOnlyAfterTheTaskWasDelivered(t *testing.T) {
+	ctx := context.Background()
+	dir := t.TempDir()
+	s, err := sqlite.Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	rec := denialFixture(t, s)
+	start := time.Now().UTC().Add(-time.Minute)
+	at := func(seconds int) time.Time { return start.Add(time.Duration(seconds) * time.Second) }
+	stamp := func(seconds int) *time.Time { v := at(seconds); return &v }
+	deny := func(seconds int, label string) {
+		publish(t, dir, "rev-1", strconv.Itoa(seconds), domain.ReviewDenial{At: at(seconds), LaunchID: "launch-1", Label: label}.Line())
+	}
+	if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: "run-1", ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, PRURL: "https://example/pr/1", TargetSHA: "sha1", Status: domain.ReviewRunQueued, CreatedAt: start}); err != nil {
+		t.Fatal(err)
+	}
+	move(t, s, "run-1", domain.ReviewRunQueued, domain.ReviewRunLaunching, domain.ReviewRunPatch{LaunchID: "launch-1", LaunchingAt: stamp(0)})
+	deny(1, "curl") // still launching
+	move(t, s, "run-1", domain.ReviewRunLaunching, domain.ReviewRunRunning, domain.ReviewRunPatch{StartedAt: stamp(10)})
+	deny(2, "wget") // stored late, from before the delivery
+	deny(10, "git push")
+	// Restarted: it counts again only from its new delivery.
+	move(t, s, "run-1", domain.ReviewRunRunning, domain.ReviewRunLaunching, domain.ReviewRunPatch{LaunchingAt: stamp(20)})
+	deny(21, "rm")
+	move(t, s, "run-1", domain.ReviewRunLaunching, domain.ReviewRunRunning, domain.ReviewRunPatch{StartedAt: stamp(30)})
+	deny(25, "cp")
+	deny(31, "git log")
+
+	got := fail(t, s, "run-1")
+	if got.DeniedCommandCount != 2 || !slices.Equal(got.DeniedCommands, []string{"git push", "git log"}) {
+		t.Fatalf("run = %d %q, want git push and git log", got.DeniedCommandCount, got.DeniedCommands)
 	}
 }

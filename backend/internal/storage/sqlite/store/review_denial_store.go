@@ -109,14 +109,14 @@ func (s *Store) requeueReviewDenials(rest []pendingReviewDenial) {
 
 // addReviewDenial counts d on the passes its reviewer was working on when it
 // happened. One that matches none came late and is dropped. A terminal reviewer
-// works through its batches oldest first, so only the oldest one still active
-// counts; a run without a batch is its own. A Chat one counts the batch of its
+// can only be denied on a pass whose task it has received, one running since
+// before the denial, and works through its batches oldest first, so only the
+// oldest of those counts; a run without a batch is its own. A Chat one counts the batch of its
 // executing turn. That turn may also deliver later batches that have no turn of
 // their own, so once its batch is done the oldest of those counts, unless it was
 // launched after the turn was requested and so cannot be in it.
-// A terminal denial from leftover work on a superseded pass may count on the next
-// batch: only its number and labels are off, and if it fails, a new conversation
-// is justified because this one received the denials.
+// A terminal denial from work left over on a superseded pass, made after the next
+// task reached the same terminal, still counts on that next batch.
 func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) error {
 	chat := d.file == ""
 	var turns []gen.ListReviewChatTurnsForDenialsRow
@@ -145,6 +145,12 @@ func (s *Store) addReviewDenial(ctx context.Context, d pendingReviewDenial) erro
 	// Oldest first, as the query returns them.
 	accepting := slices.DeleteFunc(runs, func(run gen.ListReviewRunsAcceptingDenialsRow) bool {
 		since := launched(run)
+		if !chat {
+			if run.Status != domain.ReviewRunRunning || !run.StartedAt.Valid {
+				return true
+			}
+			since = run.StartedAt.Time
+		}
 		return (d.LaunchID != "" && run.LaunchID != d.LaunchID) || d.At.Before(since)
 	})
 	if chat {

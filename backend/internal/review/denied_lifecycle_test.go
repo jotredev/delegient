@@ -2,6 +2,7 @@ package review
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,5 +60,53 @@ func TestDenialsOnlyReplaceTheReviewerWhenThePassHasNoVerdict(t *testing.T) {
 				t.Fatalf("reviewer replaced = %v after verdict = %v", replaced, verdict)
 			}
 		})
+	}
+}
+
+// A new head supersedes the running pass while its terminal reviewer is still
+// working on it. What that reviewer is denied before the new task reaches it
+// says nothing about the new pass, even when delivering the task then fails.
+func TestDenialBeforeTheNewTaskArrivesCostsNothing(t *testing.T) {
+	ctx := context.Background()
+	launcher := &fakeLauncher{alive: true, handle: "review-mer-1", agentSessionID: "conversation-1", reportsActivity: true}
+	s := newLifecycleEngine(t, launcher)
+	s.trigger(t)
+	review := s.review(t)
+	dir := t.TempDir()
+	s.store.SetReviewDenialDir(dir)
+	s.prs = prAt("sha2")
+	var next string
+	launcher.notifyErr = errors.New("send failed")
+	launcher.onNotify = func(string, LaunchSpec) {
+		runs, err := s.store.ListReviewRunsBySession(ctx, s.worker.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, run := range runs {
+			if run.TargetSHA == "sha2" {
+				next = run.ID
+			}
+		}
+		*s.now = s.now.Add(time.Second)
+		denial := domain.ReviewDenial{At: *s.now, LaunchID: review.ReviewerLaunchID, Label: "git push"}
+		if err := os.WriteFile(filepath.Join(dir, domain.ReviewDenialFileName(review.ID, "1")), []byte(denial.Line()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		*s.now = s.now.Add(time.Second)
+	}
+	if _, err := s.TriggerWithOptions(ctx, s.worker.ID, TriggerOptions{}); err == nil {
+		t.Fatal("want the delivery to fail")
+	}
+	if got := s.run(t, next); got.Status != domain.ReviewRunFailed || got.DeniedCommandCount != 0 {
+		t.Fatalf("new pass = %s with %d denials, want failed with none", got.Status, got.DeniedCommandCount)
+	}
+
+	launcher.notifyErr, launcher.onNotify, launcher.notified = nil, nil, false
+	spawned := launcher.spawnCount
+	if _, err := s.TriggerWithOptions(ctx, s.worker.ID, TriggerOptions{Rerun: true}); err != nil {
+		t.Fatal(err)
+	}
+	if launcher.spawnCount != spawned || !launcher.notified || launcher.gotSpec.AgentSessionID != "conversation-1" {
+		t.Fatalf("conversation not kept: spawns %d -> %d, spec %+v", spawned, launcher.spawnCount, launcher.gotSpec)
 	}
 }
