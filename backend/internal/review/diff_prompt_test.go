@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/adapters/agent/claudecode"
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
@@ -36,6 +37,23 @@ func TestReviewPromptPointsEachPullRequestAtItsDiffFile(t *testing.T) {
 		if strings.Contains(prompt, unwanted) {
 			t.Errorf("prompt has %q:\n%s", unwanted, prompt)
 		}
+	}
+}
+
+// The validator only reads a bracketed path as `git show '<commit>:<path>' --`,
+// so the normal instructions, not just the failed-diff task, must say so.
+func TestReviewPromptShowsTheReadCommandTheValidatorAccepts(t *testing.T) {
+	const form = "git show '<commit>:<path>' --"
+	prompt, _ := reviewTexts(LaunchSpec{
+		Harness: domain.ReviewerClaudeCode, WorkerID: "w-1", RunID: "run-1", PRURL: "u", TargetSHA: "aaa",
+		Diffs: []reviewDiff{{RunID: "run-1", PRURL: "u", Head: "aaa", MergeBase: "m", Path: "/d.patch", Lines: 4}},
+	})
+	if !strings.Contains(prompt, "`"+form+"`") {
+		t.Fatalf("prompt lacks %q:\n%s", form, prompt)
+	}
+	command := strings.NewReplacer("<commit>", "aaa", "<path>", "app/[id]/page.tsx").Replace(form)
+	if !claudecode.ReviewerShellCommandAllowed(command, "w-1") {
+		t.Errorf("validator rejects %q", command)
 	}
 }
 
