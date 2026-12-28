@@ -500,7 +500,7 @@ func TestReviewDiffTextWhenAFileBecameAFolderWithAnEnvFile(t *testing.T) {
 	diff := writeReviewDiff(context.Background(), r.dir, []string{base}, head, filepath.Join(t.TempDir(), "missing", "diff.patch"))
 	diff.RunID, diff.PRURL = "run-1", "u"
 	text := reviewDiffText([]reviewDiff{diff})
-	for _, want := range []string{"git show " + base + ":<path>", "git show " + head + ":<path>", `never read either side of them: "config/.env"`} {
+	for _, want := range []string{"git show '" + base + ":<path>' --", "git show '" + head + ":<path>' --", `never read either side of them: "config/.env"`} {
 		if !strings.Contains(text, want) {
 			t.Errorf("task lacks %q:\n%s", want, text)
 		}

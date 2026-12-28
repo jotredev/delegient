@@ -204,6 +204,14 @@ var rejected = [][2]string{
 	{"diff path with non-ASCII", "git diff -- docs/diseño.md"},
 	{"diff blob with non-ASCII", "git diff HEAD:docs/diseño.md HEAD:a.go"},
 	{"gh selector with non-ASCII", "gh pr view diseño"},
+	// Without "--" git reads a bracketed word that names no blob as a path
+	// pattern, which can match a .env* file (here, inside a folder "HEAD:config").
+	{"blob brackets read as a pattern", "git show HEAD 'HEAD:config/.[e]nv'"},
+	{"blob brackets without end of options", "git show 'HEAD:app/[id]/page.tsx'"},
+	{"blob brackets with end of options first", "git show -- 'HEAD:app/[id]/page.tsx'"},
+	// git takes these two values only inline; a next word is a path pattern.
+	{"pretty value as next word", "git log -p --pretty '.en[v%]'"},
+	{"format value as next word", "git show --format '%h'"},
 }
 
 var accepted = [][2]string{
@@ -243,10 +251,11 @@ var accepted = [][2]string{
 	{"pr checks jq", "gh pr checks 12 --json name,state --jq '.[] | .name' --required"},
 	{"status flags", "git status --short --branch --porcelain"},
 	{"status -s", "git status -s"},
-	{"blob brackets quoted", "git show 'HEAD:app/[id]/page.tsx'"},
-	{"blob brackets double quoted", `rtk git show "1a2b3c:app/[id]/page.tsx"`},
-	{"blob path quoted", "git show HEAD:'app/[...slug]/page.tsx'"},
-	{"blob optional catch-all", "git show 'origin/main:app/[[...slug]]/page.tsx' HEAD~2:a.go"},
+	{"blob brackets quoted", "git show 'HEAD:app/[id]/page.tsx' --"},
+	{"blob brackets double quoted", `rtk git show "1a2b3c:app/[id]/page.tsx" --`},
+	{"blob path quoted", "git show HEAD:'app/[...slug]/page.tsx' --"},
+	{"blob optional catch-all", "git show 'origin/main:app/[[...slug]]/page.tsx' HEAD~2:a.go --"},
+	{"blob brackets with a path after", "git show 'HEAD:app/[id]/page.tsx' -- a.go"},
 	{"blob non-ASCII", "git show HEAD:docs/diseño.md"},
 	{"blob non-ASCII decomposed", "git show HEAD^:docs/disen\u0303o.md"},
 	{"blob non-ASCII quoted with spaces", "git show 'HEAD:docs/año 2026/índice — final.md'"},

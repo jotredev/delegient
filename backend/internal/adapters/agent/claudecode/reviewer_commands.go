@@ -167,7 +167,7 @@ type readCommandSpec struct {
 }
 
 func (s readCommandSpec) allows(args []shellWord) bool {
-	operands, optionsEnded := 0, false
+	operands, optionsEnded, bracketed := 0, false, false
 	for i := 0; i < len(args); i++ {
 		arg := args[i].text
 		if namesEnvFile(arg) {
@@ -180,6 +180,7 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 		if optionsEnded || !strings.HasPrefix(arg, "-") {
 			operands++
 			blob := s.blobs && !optionsEnded && gitBlob(arg)
+			bracketed = bracketed || blob && strings.Contains(arg, "[")
 			if !blob && (args[i].bareUnicode || !s.operand(arg)) || (s.maxOperands > 0 && operands > s.maxOperands) {
 				return false
 			}
@@ -205,6 +206,11 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 		}
 		valueStart := len(name) + 1 // past "=" in the inline form
 		if !inline {
+			// git takes these values only inline, and reads a next word as a
+			// revision or a path pattern.
+			if name == "--format" || name == "--pretty" {
+				return false
+			}
 			i++
 			if i == len(args) {
 				return false
@@ -221,7 +227,10 @@ func (s readCommandSpec) allows(args []shellWord) bool {
 			return false
 		}
 	}
-	return true
+	// git reads a bracketed word that names no blob as a path pattern, which can
+	// reach a .env* file. After "--" it must resolve every earlier word as a
+	// revision or fail.
+	return !bracketed || optionsEnded
 }
 
 // namesEnvFile reports whether a word could name a .env* file: in either side of
