@@ -517,7 +517,7 @@ const REVIEWER_FAILURE_REASONS: ReadonlySet<string> = new Set([
  * failed or retrying reports it: once a new pass is scheduled or running, the old streak is history. An
  * unrecognized reason reads as unknown.
  */
-export function reviewerFailureView(reviewer: Pick<WorkflowReviewer, "status" | "failedAttempts" | "lastFailure">): { attempts: number; reasonKey: MessageKey; at: string } | null {
+export function reviewerFailureView(reviewer: Pick<WorkflowReviewer, "status" | "failedAttempts" | "lastFailure">): { attempts: number; reasonKey: MessageKey; at: string; denied?: { count: number; labels: string[] } } | null {
 	if (reviewer.status !== "failed" && reviewer.status !== "retrying") return null;
 	if (!(reviewer.failedAttempts > 0)) return null;
 	const reason = reviewer.lastFailure?.reason ?? "";
@@ -525,6 +525,7 @@ export function reviewerFailureView(reviewer: Pick<WorkflowReviewer, "status" | 
 		attempts: reviewer.failedAttempts,
 		reasonKey: `workflow.reviewer.failure.reason.${REVIEWER_FAILURE_REASONS.has(reason) ? reason : "unknown"}` as MessageKey,
 		at: reviewer.lastFailure?.at ?? "",
+		...(reviewer.lastFailure?.deniedCommandCount ? { denied: { count: reviewer.lastFailure.deniedCommandCount, labels: reviewer.lastFailure.deniedCommands ?? [] } } : {}),
 	};
 }
 

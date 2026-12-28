@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { workflowDemoPlan } from "../../../dev/workflow-demo-fixture";
@@ -136,6 +136,26 @@ describe("ReviewerPanel", () => {
 		show(nodeOf(41));
 		expect(screen.queryByTestId("reviewer-failure")).toBeNull();
 		expect(screen.getByTestId("reviewer-next")).toBeInTheDocument();
+	});
+
+	it("says how many commands a failed pass was denied and which kinds, without calling the list complete", () => {
+		show(nodeOf(45));
+		const denials = screen.getByTestId("reviewer-denials");
+		expect(denials).toHaveTextContent("14 commands were blocked.");
+		expect(denials).toHaveTextContent("Kinds recorded: git diff, git log, git show, gh pr view, gh pr diff, gh pr checks, delegient review, WebFetch, rg, cat, sed, other commands.");
+		expect(denials).not.toHaveClass("line-clamp-4");
+	});
+
+	it("says one command was blocked, and shows nothing for a failed pass without denials", () => {
+		const node = nodeOf(45);
+		const reviewer = node.reviewer as NonNullable<Node["reviewer"]>;
+		const lastFailure = reviewer.lastFailure as NonNullable<typeof reviewer.lastFailure>;
+		show({ ...node, reviewer: { ...reviewer, lastFailure: { ...lastFailure, deniedCommandCount: 1, deniedCommands: ["git diff"] } } });
+		expect(screen.getByTestId("reviewer-denials")).toHaveTextContent("1 command was blocked.Kinds recorded: git diff.");
+		cleanup();
+		show({ ...node, reviewer: { ...reviewer, lastFailure: { reason: lastFailure.reason, at: lastFailure.at } } });
+		expect(screen.getByTestId("reviewer-failure")).toBeInTheDocument();
+		expect(screen.queryByTestId("reviewer-denials")).toBeNull();
 	});
 
 	it("offers what to do only for a failed reviewer with a worker session", () => {

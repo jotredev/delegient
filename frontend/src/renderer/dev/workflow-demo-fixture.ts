@@ -64,7 +64,7 @@ type Spec = {
 	kind?: Node["kind"];
 	agent?: string;
 	dependsOn?: number[];
-	reviewer?: { state: Reviewer["state"]; agent: string; rounds?: Round["verdict"][]; failure?: { attempts: number; reason: NonNullable<Reviewer["lastFailure"]>["reason"]; minutesAgo: number } } | null;
+	reviewer?: { state: Reviewer["state"]; agent: string; rounds?: Round["verdict"][]; failure?: { attempts: number; reason: NonNullable<Reviewer["lastFailure"]>["reason"]; minutesAgo: number; denied?: { count: number; commands: string[] } } } | null;
 	pr?: number;
 	/** Replaces the status derived from `state`. */
 	displayStatus?: string;
@@ -203,7 +203,7 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 					rounds: (spec.reviewer.rounds ?? []).map((verdict, i) => ({ ...round(i, verdict, now), ...(spec.number === 43 ? { threadIds: ["thread-1", "thread-2"] } : {}) })),
 					ruleChecksAvailable: true,
 					failedAttempts: spec.reviewer.failure?.attempts ?? 0,
-					...(spec.reviewer.failure ? { lastFailure: { reason: spec.reviewer.failure.reason, at: new Date(now - spec.reviewer.failure.minutesAgo * 60_000).toISOString() } } : {}),
+					...(spec.reviewer.failure ? { lastFailure: { reason: spec.reviewer.failure.reason, at: new Date(now - spec.reviewer.failure.minutesAgo * 60_000).toISOString(), ...(spec.reviewer.failure.denied ? { deniedCommandCount: spec.reviewer.failure.denied.count, deniedCommands: spec.reviewer.failure.denied.commands } : {}) } } : {}),
 					state: spec.reviewer.state,
 					status: spec.reviewer.failure ? "failed" : demoReviewerStatus(spec.reviewer.state, spec.pr !== undefined),
 				}
@@ -371,7 +371,7 @@ export function workflowDemoPlan(
 										state: "in_review" as const,
 										pr: 59,
 										displayStatus: "Review failed",
-										reviewer: { state: "waiting_pr" as const, agent: codex, failure: { attempts: 9, reason: "turn_ended_without_submit" as const, minutesAgo: 12 } },
+										reviewer: { state: "waiting_pr" as const, agent: codex, failure: { attempts: 9, reason: "turn_ended_without_submit" as const, minutesAgo: 12, denied: { count: 14, commands: ["git diff", "git log", "git show", "gh pr view", "gh pr diff", "gh pr checks", "delegient review", "WebFetch", "rg", "cat", "sed", "other"] } } },
 									},
 								]
 							: []),

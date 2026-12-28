@@ -99,6 +99,50 @@ describe("layoutWorkflow horizontal", () => {
 	});
 });
 
+describe("layoutWorkflow rows with a reviewer taller than its worker", () => {
+	// Short workers next to failed reviewers with four lines of denials and earlier rounds, two in a row.
+	const tall = { [mapId.reviewer("node-43")]: 210, [mapId.reviewer("node-44")]: 210 };
+
+	it.each(["horizontal", "vertical"] as const)("never overlaps the cards of two rows (%s)", (orientation) => {
+		const { result } = layout(workflowDemoPlan("created", "s1"), orientation, tall);
+		const top = (id: string) => result.positions[id].y;
+		for (const [above, below] of [["node-42", "node-43"], ["node-43", "node-44"]]) {
+			const aboveBottom = top(mapId.reviewer(above)) + (tall[mapId.reviewer(above)] ?? 80);
+			expect(top(mapId.reviewer(below))).toBeGreaterThanOrEqual(aboveBottom);
+			expect(top(mapId.worker(below))).toBeGreaterThanOrEqual(aboveBottom);
+		}
+		expect(Math.min(...Object.values(result.positions).map((p) => p.y))).toBeGreaterThanOrEqual(PAD);
+	});
+
+	it("keeps worker and reviewer centred on each other", () => {
+		const { result } = layout(workflowDemoPlan("created", "s1"), "horizontal", tall);
+		for (const id of ["node-43", "node-44"]) {
+			expect(result.positions[mapId.reviewer(id)].y + 105).toBe(result.positions[mapId.worker(id)].y + 50);
+		}
+		expect(result.positions[mapId.worker("node-44")].y - result.positions[mapId.worker("node-43")].y).toBe(210 + ROW_GAP);
+	});
+
+	it("leaves the return gap under the taller card, also in the last row", () => {
+		const plan = workflowDemoPlan("midflight", "s1");
+		const { result } = layout(plan, "horizontal", tall);
+		const bottom43 = result.positions[mapId.reviewer("node-43")].y + 210;
+		expect(result.positions[mapId.reviewer("node-44")].y).toBe(bottom43 + RETURN_ROW_GAP);
+		const last = layout({ ...plan, nodes: plan.nodes.slice(0, 3) }, "horizontal", tall).result;
+		expect(last.bounds.height).toBe(last.positions[mapId.reviewer("node-43")].y + 210 + RETURN_ROW_GAP + PAD);
+	});
+
+	it("moves nothing while every reviewer fits within its worker", () => {
+		const plan = workflowDemoPlan("midflight", "s1");
+		const asTall = Object.fromEntries(plan.nodes.map((n) => [mapId.reviewer(n.id), 100]));
+		const short = layout(plan).result;
+		const equal = layout(plan, "horizontal", asTall).result;
+		expect(equal.bounds).toEqual(short.bounds);
+		for (const [id, position] of Object.entries(short.positions)) {
+			if (!id.startsWith("reviewer:")) expect(equal.positions[id]).toEqual(position);
+		}
+	});
+});
+
 describe("layoutWorkflow vertical", () => {
 	it("stacks nodes top to bottom with spine offsets", () => {
 		const { graph, result } = layout(workflowDemoPlan("created", "s1"), "vertical");
