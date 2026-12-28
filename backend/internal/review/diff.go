@@ -44,6 +44,9 @@ type reviewDiff struct {
 	Classified bool
 	// Binary are changed files git shows no text for.
 	Binary []string
+	// Hidden are files with text that a .gitattributes keeps out of the diff,
+	// on a Git that cannot ignore it (before 2.41).
+	Hidden []string
 	Err    string
 }
 
@@ -167,6 +170,9 @@ func (d *reviewDiff) write(ctx context.Context, repo string, bases []string, pat
 		return errors.New("git could not list the changed files")
 	}
 	d.Binary = slices.DeleteFunc(binary, func(name string) bool { return slices.Contains(plan.omitted, name) })
+	if !git.honorsAttrSource(ctx) {
+		d.Binary, d.Hidden = git.splitHidden(ctx, d.MergeBase, head, d.Binary)
+	}
 
 	tmp, err := os.CreateTemp(filepath.Dir(path), ".diff-*")
 	if err != nil {
@@ -183,6 +189,9 @@ func (d *reviewDiff) write(ctx context.Context, repo string, bases []string, pat
 	}
 	for _, rename := range d.Unreviewed {
 		_, _ = fmt.Fprintf(out, "# NOT REVIEWED (.env* file renamed to a normal name): %s\n", rename)
+	}
+	for _, name := range d.Hidden {
+		_, _ = fmt.Fprintf(out, "# NOT REVIEWED (its .gitattributes hides it from this Git): %q\n", name)
 	}
 	for _, rename := range plan.intoEnv {
 		_, _ = fmt.Fprintf(out, "# renamed to a .env* name: %s\n", rename)
@@ -234,6 +243,60 @@ func (g diffGit) run(ctx context.Context, stdout io.Writer, args ...string) erro
 	}
 	cmd.Stdout = stdout
 	return cmd.Run()
+}
+
+// honorsAttrSource asks Git itself, not its version number: a Git that reads
+// GIT_ATTR_SOURCE refuses one that names no tree, an older one ignores it.
+func (g diffGit) honorsAttrSource(ctx context.Context) bool {
+	probe := []string{"check-attr", "diff", "--", "probe"}
+	if g.run(ctx, io.Discard, probe...) != nil {
+		return false
+	}
+	g.attrSource = "delegient-no-such-tree"
+	return g.run(ctx, io.Discard, probe...) != nil
+}
+
+// splitHidden tells apart, among the files Git showed no text for, those that
+// are binary by content from those an attribute made so.
+func (g diffGit) splitHidden(ctx context.Context, base, head string, names []string) (binary, hidden []string) {
+	for _, name := range names {
+		if g.hasNUL(ctx, base, name) || g.hasNUL(ctx, head, name) {
+			binary = append(binary, name)
+		} else {
+			hidden = append(hidden, name)
+		}
+	}
+	return binary, hidden
+}
+
+// hasNUL applies Git's own test for binary content: a NUL byte in the first
+// 8000. A side the file does not exist on, or git could not read, has none.
+func (g diffGit) hasNUL(ctx context.Context, rev, name string) bool {
+	start := &prefixWriter{max: 8000}
+	err := g.run(ctx, start, "cat-file", "blob", rev+":"+name)
+	// Cutting git off once the writer is full makes it fail; that is expected.
+	if err != nil && len(start.data) < start.max {
+		return false
+	}
+	return bytes.IndexByte(start.data, 0) >= 0
+}
+
+// errPrefixFull ends the copy of git's output, which closes the pipe.
+var errPrefixFull = errors.New("read enough")
+
+// prefixWriter keeps the first max bytes written to it, then refuses more.
+type prefixWriter struct {
+	data []byte
+	max  int
+}
+
+func (w *prefixWriter) Write(p []byte) (int, error) {
+	n := min(len(p), w.max-len(w.data))
+	w.data = append(w.data, p[:n]...)
+	if len(w.data) == w.max {
+		return n, errPrefixFull
+	}
+	return n, nil
 }
 
 func (g diffGit) line(ctx context.Context, args ...string) (string, error) {
@@ -423,7 +486,7 @@ func reviewDiffText(diffs []reviewDiff) string {
 				}
 				withheld = " Withheld paths, never read either side of them: " + strings.Join(names, ", ") + "."
 			}
-			fmt.Fprintf(&b, "- run %[1]s (%[2]s): Delegient could NOT generate the diff (%[3]s). There is no diff file. Never request the diff of the whole range, because it would print .env* values. Read the base commit from the PR metadata and list the changed files with `%[5]s <base-sha>...%[4]s`. Then read one file at a time, only as an exact blob: `git show %[4]s:<path>` for an added or modified file, `git show %[8]s:<path>` for a deleted file and to compare the old side.%[9]s Never use `git diff` with a path: it also selects everything under that path. Never read a file whose name starts with .env, and a file renamed from such a name is NOT REVIEWED: do not read it.%[7]s%[6]s A folder listing or a failed read does not verify a file. If you cannot verify every other changed file, do not approve. Say in your summary that the complete diff could not be verified.\n", d.RunID, d.PRURL, d.Err, d.Head, list, unknown, withheld, base, find)
+			fmt.Fprintf(&b, "- run %[1]s (%[2]s): Delegient could NOT generate the diff (%[3]s). There is no diff file. Never request the diff of the whole range, because it would print .env* values. Read the base commit from the PR metadata and list the changed files with `%[5]s <base-sha>...%[4]s`. Then read one file at a time, only as an exact blob, with the revision and path in single quotes and `--` at the end: `git show '%[4]s:<path>' --` for an added or modified file, `git show '%[8]s:<path>' --` for a deleted file and to compare the old side.%[9]s Never use `git diff` with a path: it also selects everything under that path. Never read a file whose name starts with .env, and a file renamed from such a name is NOT REVIEWED: do not read it.%[7]s%[6]s A folder listing or a failed read does not verify a file. If you cannot verify every other changed file, do not approve. Say in your summary that the complete diff could not be verified.\n", d.RunID, d.PRURL, d.Err, d.Head, list, unknown, withheld, base, find)
 		} else {
 			written = true
 			fmt.Fprintf(&b, "- run %s (%s): `%s` (%d lines, %s...%s)\n", d.RunID, d.PRURL, filepath.ToSlash(d.Path), d.Lines, d.MergeBase, d.Head)
@@ -431,6 +494,10 @@ func reviewDiffText(diffs []reviewDiff) string {
 		for _, rename := range d.Unreviewed {
 			unreviewed = true
 			fmt.Fprintf(&b, "  - NOT REVIEWED: %s\n", rename)
+		}
+		for _, name := range d.Hidden {
+			unreviewed = true
+			fmt.Fprintf(&b, "  - NOT REVIEWED: %q (its text is not in the diff: this Git cannot ignore the .gitattributes that hides it)\n", name)
 		}
 	}
 	if written {
