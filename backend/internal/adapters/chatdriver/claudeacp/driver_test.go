@@ -409,7 +409,7 @@ func TestClaudeSessionMetaKeepsBackgroundTasksToolless(t *testing.T) {
 }
 
 func TestClaudeReadOnlySessionPinsDefaultMode(t *testing.T) {
-	session := claudeReadOnlySession(acpdriver.LaunchConfig{ReadOnly: true})
+	session := claudeReadOnlySession(acpdriver.LaunchConfig{ReadOnly: true}, nil)
 	if session.Mode != "default" || session.PermissionPolicy == nil {
 		t.Fatalf("read-only session = %#v, want default mode with a policy", session)
 	}
@@ -462,7 +462,7 @@ func TestReviewerPermissionPolicyAllowsOnlyTheSubmitCommands(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			got, handled := reviewerPermissionPolicy(tt.worker)(ports.PermissionModeAuto, tt.req)
+			got, handled := reviewerPermissionPolicy(tt.worker, nil)(ports.PermissionModeAuto, tt.req)
 			if !handled || got != tt.want {
 				t.Fatalf("policy = (%q, %v), want (%q, true)", got, handled, tt.want)
 			}
@@ -576,7 +576,7 @@ func TestCapabilityProbeDoesNotUseDaemonGlobalClaudeAuth(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("DELEGIENT_CLAUDE_ACP_COMMAND", executable)
-	_, err = New(&rejectedClaudePlugin{binary: executable}, nil, nil).Probe(context.Background())
+	_, err = New(&rejectedClaudePlugin{binary: executable}, nil, nil, nil).Probe(context.Background())
 	if err != nil {
 		t.Fatalf("Probe error = %v, want capability probe independent of global auth", err)
 	}

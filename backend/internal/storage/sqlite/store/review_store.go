@@ -52,6 +52,7 @@ func (s *Store) UpsertReview(ctx context.Context, r domain.Review) error {
 func (s *Store) SetReviewInterfaceMode(ctx context.Context, id string, mode domain.ReviewerInterfaceMode, now time.Time) (bool, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials(ctx)
 	n, err := s.qw.SetReviewInterfaceMode(ctx, gen.SetReviewInterfaceModeParams{
 		InterfaceMode: string(mode),
 		Column2:       string(mode),
@@ -68,6 +69,7 @@ func (s *Store) SetReviewInterfaceMode(ctx context.Context, id string, mode doma
 func (s *Store) RestoreReviewLaunchState(ctx context.Context, review domain.Review, now time.Time) (bool, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials(ctx)
 	n, err := s.qw.RestoreReviewLaunchState(ctx, gen.RestoreReviewLaunchStateParams{
 		PRURL: review.PRURL, InterfaceMode: string(review.InterfaceMode), ReviewerHandleID: review.ReviewerHandleID,
 		AgentSessionID: review.AgentSessionID, ReviewerActivityState: string(review.ReviewerActivityState),
@@ -152,6 +154,7 @@ func (s *Store) ListLiveReviewerHandles(ctx context.Context) ([]domain.ReviewerH
 func (s *Store) ClaimReviewChatController(ctx context.Context, id, providerID, generation string, now time.Time) (bool, error) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials(ctx)
 	n, err := s.qw.ClaimReviewChatController(ctx, gen.ClaimReviewChatControllerParams{ProviderConversationID: providerID, ControllerGeneration: generation, UpdatedAt: now, ID: id})
 	return n > 0, err
 }
@@ -294,6 +297,7 @@ func (s *Store) TransitionReviewRun(ctx context.Context, id string, from []domai
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials(ctx)
 	p := reviewRunPatchParams(patch)
 	n, err := s.qw.TransitionReviewRun(ctx, gen.TransitionReviewRunParams{
 		ToStatus:           to,
@@ -330,6 +334,7 @@ func (s *Store) TransitionReviewRunsBySession(ctx context.Context, sessionID dom
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials(ctx)
 	p := reviewRunPatchParams(patch)
 	params := gen.TransitionReviewRunsBySessionParams{
 		ToStatus:           to,
@@ -369,6 +374,7 @@ func (s *Store) TransitionReviewRunsForOlderSHA(ctx context.Context, sessionID d
 	}
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials(ctx)
 	p := reviewRunPatchParams(patch)
 	ids, err := s.qw.TransitionReviewRunsForOlderSHA(ctx, gen.TransitionReviewRunsForOlderSHAParams{
 		ToStatus:           to,
@@ -406,6 +412,15 @@ func (s *Store) MarkReviewRunsFirstActivity(ctx context.Context, reviewID, launc
 		ReviewID: reviewID,
 		LaunchID: launchID,
 	})
+}
+
+// reviewDeniedLabels reads a stored label list; it is never nil.
+func reviewDeniedLabels(stored string) []string {
+	labels := []string{}
+	if err := json.Unmarshal([]byte(stored), &labels); err != nil || labels == nil {
+		return []string{}
+	}
+	return labels
 }
 
 type reviewRunPatchSQL struct {
@@ -734,6 +749,8 @@ func reviewRunFromRow(r gen.ReviewRun) domain.ReviewRun {
 	}
 	return domain.ReviewRun{
 		FailureReason:           r.FailureReason,
+		DeniedCommandCount:      int(r.DeniedCommandCount),
+		DeniedCommands:          reviewDeniedLabels(r.DeniedCommands),
 		CancelledBy:             r.CancelledBy,
 		LaunchID:                r.LaunchID,
 		LaunchingAt:             nullTimeToTimePtr(r.LaunchingAt),
@@ -832,6 +849,7 @@ func (s *Store) ListCurrentHeadReviewRunsForSessions(ctx context.Context, ids []
 func (s *Store) ArchiveReviewsBySession(ctx context.Context, workerID domain.SessionID, now time.Time) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
+	s.drainReviewDenials(ctx)
 	return s.qw.ArchiveReviewsBySession(ctx, gen.ArchiveReviewsBySessionParams{SessionID: workerID, UpdatedAt: now})
 }
 

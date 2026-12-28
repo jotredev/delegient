@@ -166,6 +166,10 @@ type RoundView struct {
 	// ThreadIDs are the review threads (SessionPRThread.id) whose comments
 	// belong to this pass's GitHub review.
 	ThreadIDs []string `json:"threadIds,omitempty"`
+	// DeniedCommandCount is how many tool calls the reviewer was denied during
+	// the pass; DeniedCommands their distinct labels.
+	DeniedCommandCount int      `json:"deniedCommandCount,omitempty"`
+	DeniedCommands     []string `json:"deniedCommands,omitempty"`
 }
 
 // ReviewerFailureView is the newest failed reviewer pass of a node.
@@ -174,6 +178,10 @@ type ReviewerFailureView struct {
 	Reason string `json:"reason" enum:",preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed"`
 	// At is when the pass ended, or when it was created if it never recorded an end.
 	At time.Time `json:"at"`
+	// DeniedCommandCount is how many tool calls the reviewer was denied during
+	// the pass; DeniedCommands their distinct labels.
+	DeniedCommandCount int      `json:"deniedCommandCount,omitempty"`
+	DeniedCommands     []string `json:"deniedCommands,omitempty"`
 }
 
 // ReviewerView is a node's reviewer lane.

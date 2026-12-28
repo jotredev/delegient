@@ -583,3 +583,18 @@ func TestBuildReviewerReportsTheFailingStreak(t *testing.T) {
 		})
 	}
 }
+
+func TestBuildReviewerExposesDeniedCommands(t *testing.T) {
+	labels := []string{"git push", "curl"}
+	runs := []domain.ReviewRun{
+		{ID: "run-2", Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit, DeniedCommandCount: 4, DeniedCommands: labels, CreatedAt: time.Unix(2, 0)},
+		{ID: "run-1", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, DeniedCommandCount: 1, DeniedCommands: labels[1:], CreatedAt: time.Unix(1, 0)},
+	}
+	rv := (&Service{}).buildReviewer(Snapshot{Review: &domain.Review{ID: "rev"}, Runs: runs})
+	if rv.LastFailure == nil || rv.LastFailure.DeniedCommandCount != 4 || !reflect.DeepEqual(rv.LastFailure.DeniedCommands, labels) {
+		t.Fatalf("last failure = %+v", rv.LastFailure)
+	}
+	if len(rv.Rounds) != 1 || rv.Rounds[0].DeniedCommandCount != 1 || !reflect.DeepEqual(rv.Rounds[0].DeniedCommands, labels[1:]) {
+		t.Fatalf("rounds = %+v", rv.Rounds)
+	}
+}

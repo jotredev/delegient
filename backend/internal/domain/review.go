@@ -114,6 +114,11 @@ type ReviewRun struct {
 	WorkerNoticeAttemptedAt *time.Time `json:"workerNoticeAttemptedAt,omitempty"`
 	// FailureReason is set only on failed runs.
 	FailureReason ReviewFailureReason `json:"failureReason,omitempty" enum:"preflight_failed,launch_failed,never_started,exited_during_launch,turn_ended_without_submit,process_exited,timed_out,daemon_restarted,cancel_unconfirmed"`
+	// DeniedCommandCount is how many tool calls the reviewer was denied while
+	// working on this pass, and DeniedCommands the distinct labels of those
+	// calls (see ReviewDeniedLabel), at most MaxReviewDeniedLabels.
+	DeniedCommandCount int      `json:"deniedCommandCount,omitempty"`
+	DeniedCommands     []string `json:"deniedCommands,omitempty"`
 	// CancelledBy is set only on cancelled runs.
 	CancelledBy ReviewCancelledBy `json:"cancelledBy,omitempty" enum:"user,worker_lifecycle"`
 	// LaunchID is the reviewer launch serving this run; only activity carrying

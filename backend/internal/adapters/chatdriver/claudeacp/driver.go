@@ -89,7 +89,10 @@ type claudeLaunchAuthenticator interface {
 // New constructs the Claude Code ACP driver over the existing Claude agent
 // plugin. The plugin remains the canonical discovery/auth implementation for
 // both Chat and TUI modes.
-func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.ChatDriver {
+// onReviewerDenied, which may be nil, receives the review id, the launch id and
+// the closed-list label of each tool call a reviewer Chat is denied. It runs on the reviewer's
+// answer path, so it must not block.
+func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func(), onReviewerDenied func(reviewID, launchID, label string)) ports.ChatDriver {
 	aliases := newClaudeAliasCatalog()
 	return &checkpointDriver{plugin: plugin, ChatDriver: acpdriver.New(acpdriver.Config{
 		Harness:     domain.HarnessClaudeCode,
@@ -185,7 +188,9 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.Cha
 		ValidateModel: func(ctx context.Context, _ acpdriver.LaunchConfig, model string) error {
 			return claudeValidateModel(ctx, plugin, model)
 		},
-		ReadOnly: claudeReadOnlySession,
+		ReadOnly: func(cfg acpdriver.LaunchConfig) acpdriver.ReadOnlySession {
+			return claudeReadOnlySession(cfg, onReviewerDenied)
+		},
 	}, log)}
 }
 
@@ -195,10 +200,15 @@ func New(plugin claudePlugin, log *slog.Logger, onAuthRejected func()) ports.Cha
 // in place of a human. Not "auto": its classifier approves shell commands no
 // rule names. Not "dontAsk": it would also refuse the review POST, and newer
 // adapters drop it from their mode list.
-func claudeReadOnlySession(cfg acpdriver.LaunchConfig) acpdriver.ReadOnlySession {
+func claudeReadOnlySession(cfg acpdriver.LaunchConfig, record func(reviewID, launchID, label string)) acpdriver.ReadOnlySession {
+	var denied func(label string)
+	if reviewID := strings.TrimSpace(cfg.Env["DELEGIENT_REVIEW_SESSION_ID"]); reviewID != "" && record != nil {
+		launchID := strings.TrimSpace(cfg.Env["DELEGIENT_RUNTIME_LAUNCH_ID"])
+		denied = func(label string) { record(reviewID, launchID, label) }
+	}
 	return acpdriver.ReadOnlySession{
 		Mode:             "default",
-		PermissionPolicy: reviewerPermissionPolicy(strings.TrimSpace(cfg.Env["DELEGIENT_REVIEW_WORKER_SESSION_ID"])),
+		PermissionPolicy: reviewerPermissionPolicy(strings.TrimSpace(cfg.Env["DELEGIENT_REVIEW_WORKER_SESSION_ID"]), denied),
 	}
 }
 
@@ -207,7 +217,7 @@ func claudeReadOnlySession(cfg acpdriver.LaunchConfig) acpdriver.ReadOnlySession
 // PermissionRequest hook does. It handles every request, so none waits for a
 // human: without a usable option it cancels. Bash is the only tool Claude's ACP
 // adapter reports as an execute call.
-func reviewerPermissionPolicy(workerSessionID string) acpdriver.PermissionPolicy {
+func reviewerPermissionPolicy(workerSessionID string, denied func(label string)) acpdriver.PermissionPolicy {
 	return func(_ ports.PermissionMode, params acpsdk.RequestPermissionRequest) (acpsdk.PermissionOptionId, bool) {
 		if params.ToolCall.Kind != nil && *params.ToolCall.Kind == acpsdk.ToolKindExecute {
 			input, _ := params.ToolCall.RawInput.(map[string]any)
@@ -217,6 +227,11 @@ func reviewerPermissionPolicy(workerSessionID string) acpdriver.PermissionPolicy
 				}
 			}
 		}
+		if denied != nil {
+			// Before the answer, so it is noted before the turn can end. The
+			// callback does not block (see New).
+			denied(reviewerDeniedLabel(params.ToolCall))
+		}
 		for _, kind := range []acpsdk.PermissionOptionKind{acpsdk.PermissionOptionKindRejectOnce, acpsdk.PermissionOptionKindRejectAlways} {
 			if id, ok := permissionOption(params.Options, kind); ok {
 				return id, true
@@ -225,6 +240,19 @@ func reviewerPermissionPolicy(workerSessionID string) acpdriver.PermissionPolicy
 		// Nothing to select: cancel rather than park the request for a human.
 		return acpdriver.CancelPermission, true
 	}
+}
+
+// reviewerDeniedLabel names a denied ACP tool call from the closed label
+// lists. Bash is the only tool the adapter reports as an execute call.
+func reviewerDeniedLabel(call acpsdk.ToolCallUpdate) string {
+	if call.Kind != nil && *call.Kind == acpsdk.ToolKindExecute {
+		input, _ := call.RawInput.(map[string]any)
+		command, _ := input["command"].(string)
+		return domain.ReviewDeniedLabel("Bash", command)
+	}
+	claude, _ := call.Meta["claudeCode"].(map[string]any)
+	name, _ := claude["toolName"].(string)
+	return domain.ReviewDeniedLabel(name, "")
 }
 
 func permissionOption(options []acpsdk.PermissionOption, kind acpsdk.PermissionOptionKind) (acpsdk.PermissionOptionId, bool) {
