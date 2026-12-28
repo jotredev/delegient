@@ -522,7 +522,7 @@ describe("reviewer card after a failed pass", () => {
 	const id = mapId.reviewer("node-45");
 	const card = () => screen.getByRole("button", { name: "Review of #45, Stuck" });
 
-	it("is Stuck with an amber mark, the reason on the next line and the denied commands", () => {
+	it("is Stuck with an amber pill, the reason on the next line and the denied commands", () => {
 		const { container } = renderNode(ReviewerNode, failed(), id);
 		expect(container.querySelector("[data-workflow-status]")).toHaveClass("wf-tone-needs-you");
 		expect(container.querySelector("[data-workflow-node]")).toHaveAttribute("data-needs-you", "true");
@@ -555,7 +555,7 @@ describe("reviewer card after a failed pass", () => {
 		expect(select).toHaveBeenCalledWith({ nodeId: id });
 	});
 
-	it("a retrying reviewer says Retrying, without the amber mark or the button, since nothing waits on the person", () => {
+	it("a retrying reviewer says Retrying, without the needs-you flag or the button, since nothing waits on the person", () => {
 		const plan = failed();
 		plan.nodes.find((n) => n.subIssue.number === 45)!.reviewer!.status = "retrying";
 		const { container } = renderNode(ReviewerNode, plan, id);
