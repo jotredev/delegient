@@ -439,3 +439,37 @@ func TestChangingTheChatGenerationStoresPendingDenials(t *testing.T) {
 		})
 	}
 }
+
+// A replacement Chat gets restarted and new batches in one turn, which carries
+// only the first batch's id.
+func TestChatDenialFollowsTheBatchesSharingItsTurn(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	rec := denialFixture(t, s)
+	now := time.Now().UTC()
+	conversation := chatPass(t, s, rec, now)
+	add := func(id string, age time.Duration) {
+		t.Helper()
+		if err := s.InsertReviewRun(ctx, domain.ReviewRun{ID: id, ReviewID: "rev-1", SessionID: rec.ID, Harness: domain.ReviewerCodex, BatchID: "batch-" + id, PRURL: "https://example/pr/" + id, TargetSHA: "sha1", Status: domain.ReviewRunRunning, CreatedAt: now.Add(age)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	add("run-b", time.Millisecond)   // delivered by run-1's turn
+	add("run-c", 2*time.Millisecond) // queued on a turn of its own
+	if ok, err := s.AppendReviewUserMessage(ctx, conversation.ID, rec.ID, "rev-1", "generation", domain.ConversationMessage{ID: "mc", ClientMessageID: "review-batch:batch-run-c", Text: "Review", Origin: domain.MessageOriginDaemon}, "turn-c", now.Add(time.Second)); err != nil || !ok {
+		t.Fatalf("append: %v %v", ok, err)
+	}
+	move(t, s, "run-1", domain.ReviewRunRunning, domain.ReviewRunCompleted, domain.ReviewRunPatch{Verdict: domain.VerdictApproved})
+
+	s.QueueReviewDenial("rev-1", "", "git push")
+	move(t, s, "run-b", domain.ReviewRunRunning, domain.ReviewRunFailed, domain.ReviewRunPatch{})
+	// Only run-c is left, and it is still waiting for its turn.
+	s.QueueReviewDenial("rev-1", "", "curl")
+	move(t, s, "run-c", domain.ReviewRunRunning, domain.ReviewRunFailed, domain.ReviewRunPatch{})
+
+	for id, want := range map[string]int{"run-1": 0, "run-b": 1, "run-c": 0} {
+		if run, _, err := s.GetReviewRun(ctx, id); err != nil || run.DeniedCommandCount != want {
+			t.Errorf("%s = %d %q, want %d (err=%v)", id, run.DeniedCommandCount, run.DeniedCommands, want, err)
+		}
+	}
+}

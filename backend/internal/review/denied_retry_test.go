@@ -33,6 +33,12 @@ func deniedRetryFixture(mode domain.ReviewerInterfaceMode, runs ...domain.Review
 	return store, launcher, newEngineForTest(store, fakeSessions{rec: liveWorker(), ok: true}, prAt("sha1"), fakeProjects{}, launcher)
 }
 
+// onLaunch puts run on a named reviewer launch.
+func onLaunch(launchID string, run domain.ReviewRun) domain.ReviewRun {
+	run.LaunchID = launchID
+	return run
+}
+
 // inBatch puts run in a named batch.
 func inBatch(batch string, run domain.ReviewRun) domain.ReviewRun {
 	run.BatchID = batch
@@ -45,15 +51,18 @@ func deniedFailure() domain.ReviewRun {
 
 var approved = domain.ReviewRun{Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved}
 
+var silentFailure = domain.ReviewRun{Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit}
+
 var bothReviewerModes = []domain.ReviewerInterfaceMode{domain.ReviewerInterfaceTUI, domain.ReviewerInterfaceChat}
 
 func TestTriggerStartsFreshConversationAfterFailedPassWithDenials(t *testing.T) {
 	for _, mode := range bothReviewerModes {
 		for name, runs := range map[string][]domain.ReviewRun{
-			"latest pass":              {deniedFailure()},
-			"the retry never launched": {deniedFailure(), {Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureLaunchFailed}},
-			"sibling listed first":     {inBatch("b", deniedFailure()), inBatch("b", approved)},
-			"sibling listed last":      {inBatch("b", approved), inBatch("b", deniedFailure())},
+			"latest pass":               {deniedFailure()},
+			"the retry never launched":  {deniedFailure(), {Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureLaunchFailed}},
+			"older batch of the launch": {onLaunch("l", inBatch("a", deniedFailure())), onLaunch("l", inBatch("b", silentFailure))},
+			"sibling listed first":      {inBatch("b", deniedFailure()), inBatch("b", approved)},
+			"sibling listed last":       {inBatch("b", approved), inBatch("b", deniedFailure())},
 		} {
 			t.Run(string(mode)+"/"+name, func(t *testing.T) {
 				_, launcher, eng := deniedRetryFixture(mode, runs...)
@@ -79,10 +88,12 @@ func TestTriggerStartsFreshConversationAfterFailedPassWithDenials(t *testing.T) 
 func TestTriggerKeepsConversationAfterAnyOtherResult(t *testing.T) {
 	for _, mode := range bothReviewerModes {
 		for name, runs := range map[string][]domain.ReviewRun{
-			"verdict despite denials": {{Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, DeniedCommandCount: 3}},
-			"failure without denials": {{Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit}},
-			"cancelled with denials":  {{Status: domain.ReviewRunCancelled, DeniedCommandCount: 1}},
-			"newer successful batch":  {inBatch("a", deniedFailure()), inBatch("b", approved)},
+			"verdict despite denials":   {{Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, DeniedCommandCount: 3}},
+			"failure without denials":   {{Status: domain.ReviewRunFailed, FailureReason: domain.ReviewFailureTurnEndedWithoutSubmit}},
+			"cancelled with denials":    {{Status: domain.ReviewRunCancelled, DeniedCommandCount: 1}},
+			"newer successful batch":    {inBatch("a", deniedFailure()), inBatch("b", approved)},
+			"launch ended in verdict":   {onLaunch("l", inBatch("a", deniedFailure())), onLaunch("l", inBatch("b", approved))},
+			"denials on another launch": {onLaunch("l1", inBatch("a", deniedFailure())), onLaunch("l2", inBatch("b", silentFailure))},
 		} {
 			t.Run(string(mode)+"/"+name, func(t *testing.T) {
 				_, launcher, eng := deniedRetryFixture(mode, runs...)
@@ -109,5 +120,29 @@ func TestTriggerForgetsNothingWhenTheFreshReviewerFailsToStart(t *testing.T) {
 				t.Fatalf("saved conversation = %q", store.review.AgentSessionID)
 			}
 		})
+	}
+}
+
+// The replacement reviewer works through restarted batches oldest first, the
+// order denials are attributed in, not the order of their PR numbers.
+func TestTriggerConfigOverrideRestartsBatchesOldestFirst(t *testing.T) {
+	const older, newer = "https://github.com/o/r/pull/20", "https://github.com/o/r/pull/10"
+	running := func(id, batch, url string, created int64) domain.ReviewRun {
+		return domain.ReviewRun{ID: id, BatchID: batch, ReviewID: "rev-1", SessionID: "mer-1", Harness: domain.ReviewerClaudeCode, PRURL: url, TargetSHA: "sha1", Status: domain.ReviewRunRunning, CreatedAt: time.Unix(created, 0).UTC()}
+	}
+	store := &fakeStore{
+		review: &domain.Review{ID: "rev-1", SessionID: "mer-1", Harness: domain.ReviewerClaudeCode, ReviewerHandleID: "review-mer-1"},
+		runs:   []domain.ReviewRun{running("run-10", "batch-new", newer, 2), running("run-20", "batch-old", older, 1)},
+	}
+	launcher := &fakeLauncher{alive: true, handle: "review-mer-1"}
+	prs := fakePRs{prs: []domain.PullRequest{{URL: newer, Number: 10, HeadSHA: "sha1"}, {URL: older, Number: 20, HeadSHA: "sha1"}}}
+	eng := newEngineForTest(store, fakeSessions{rec: liveWorker(), ok: true}, prs, fakeProjects{}, launcher)
+
+	if _, err := trigger(context.Background(), eng, "mer-1", domain.ReviewerClaudeCode, domain.AgentConfig{Model: "gpt-5-mini"}); err != nil {
+		t.Fatal(err)
+	}
+	spec := launcher.gotSpec
+	if len(spec.ReviewQueue) != 2 || spec.ReviewQueue[0].PRURL != older || spec.ReviewQueue[1].PRURL != newer || spec.BatchID != "batch-old" {
+		t.Fatalf("batch %q, queue %+v", spec.BatchID, spec.ReviewQueue)
 	}
 }
