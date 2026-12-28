@@ -2509,6 +2509,7 @@
 	"workflow.reviewer.startsOnPr": "PR 打开后开始",
 	"workflow.reviewer.cardTitle": "审查",
 	"workflow.reviewer.stuck": "卡住了",
+	"workflow.reviewer.retryingPill": "正在重试",
 	"workflow.reviewer.noReview": "未审查",
 	"workflow.reviewer.notReviewed": "该 PR 未经审查",
 	"workflow.reviewer.startsSoon": "即将开始",

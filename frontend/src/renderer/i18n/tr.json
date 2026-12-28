@@ -2951,6 +2951,7 @@
 	"workflow.reviewer.startsOnPr": "PR açılınca başlar",
 	"workflow.reviewer.cardTitle": "İnceleme",
 	"workflow.reviewer.stuck": "Takıldı",
+	"workflow.reviewer.retryingPill": "Yeniden deneniyor",
 	"workflow.reviewer.noReview": "İnceleme yok",
 	"workflow.reviewer.notReviewed": "PR incelenmedi",
 	"workflow.reviewer.startsSoon": "Birazdan başlıyor",

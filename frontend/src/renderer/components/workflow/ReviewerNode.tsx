@@ -50,7 +50,8 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const { node, reviewer } = data;
 	const status = reviewerCardStatus(reviewer, node);
 	const view = reviewerCardView(reviewer, node);
-	const stuck = status === "failed" || status === "retrying";
+	const stuck = status === "failed";
+	const retrying = status === "retrying";
 	const failure = reviewerFailureView(reviewer);
 	const note = reviewerNote(status, reviewer.rounds);
 	const noteText = note ? t(note.key, "values" in note ? note.values : undefined) : "";
@@ -60,7 +61,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const stuckText = status === "retrying" ? `${summary} ${t("workflow.reviewer.retryingNow")}` : summary;
 	const name = t("workflow.reviewer.title", { number: node.subIssue.number });
 	const open = () => select({ nodeId: id });
-	const describedBy = [stuck ? nextId : "", failure?.denied ? deniedId : "", note ? noteId : ""].filter(Boolean).join(" ");
+	const describedBy = [stuck || retrying ? nextId : "", failure?.denied ? deniedId : "", note ? noteId : ""].filter(Boolean).join(" ");
 	return (
 		<WorkflowNodeShell
 			body={
@@ -81,7 +82,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 							{noteText}
 						</div>
 					) : null}
-					{stuck ? <WorkflowNextStep id={nextId} onOpen={open} text={stuckText} tone="needs-you" /> : null}
+					{stuck || retrying ? <WorkflowNextStep id={nextId} onOpen={open} text={stuckText} tone={retrying ? "in-review" : "needs-you"} /> : null}
 					{failure?.denied ? <ReviewerDenials className="text-xs text-foreground" denied={failure.denied} id={deniedId} /> : null}
 					{stuck ? (
 						// Above the card's overlay button, a sibling of it and never inside.

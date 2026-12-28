@@ -125,7 +125,7 @@ export function reviewerCardStatus(
 	return verdict === "approved" || verdict === "changes_requested" ? verdict : "no_review";
 }
 
-/** The reviewer card's pill: a pass that failed or is being retried reads as stuck and asks for the person. */
+/** The reviewer card's pill: a pass that failed reads as stuck and asks for the person; one being retried says so. */
 export function reviewerCardView(
 	reviewer: Pick<WorkflowReviewer, "status" | "rounds">,
 	node: Pick<WorkflowNode, "state" | "pr">,
@@ -133,8 +133,10 @@ export function reviewerCardView(
 	const status = reviewerCardStatus(reviewer, node);
 	switch (status) {
 		case "failed":
-		case "retrying":
 			return view("needs-you", "workflow.reviewer.stuck", "alert");
+		// Delegient is already trying again: nothing for the person to do yet.
+		case "retrying":
+			return view("in-review", "workflow.reviewer.retryingPill", "spinner");
 		case "no_review":
 			return view("idle", "workflow.reviewer.noReview", "dot");
 		case "approved":

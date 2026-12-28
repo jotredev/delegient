@@ -548,12 +548,17 @@ describe("reviewer card after a failed pass", () => {
 		expect(select).toHaveBeenCalledWith({ nodeId: id });
 	});
 
-	it("a retrying reviewer is stuck too and says it is retrying", () => {
+	it("a retrying reviewer says Retrying, without the amber mark or the button, since nothing waits on the person", () => {
 		const plan = failed();
 		plan.nodes.find((n) => n.subIssue.number === 45)!.reviewer!.status = "retrying";
 		const { container } = renderNode(ReviewerNode, plan, id);
-		expect(container.querySelector("[data-workflow-next]")).toHaveTextContent(/It is retrying\.$/);
-		expect(screen.getByRole("button", { name: "See what happened" })).toBeInTheDocument();
+		expect(container.querySelector("[data-workflow-status]")).toHaveTextContent("Retrying");
+		expect(container.querySelector("[data-workflow-status]")).toHaveClass("wf-tone-in-review");
+		expect(container.querySelector("[data-workflow-node]")).not.toHaveAttribute("data-needs-you");
+		const next = container.querySelector("[data-workflow-next]")!;
+		expect(next).toHaveAttribute("data-workflow-next", "in-review");
+		expect(next).toHaveTextContent(/It is retrying\.$/);
+		expect(screen.queryByRole("button", { name: "See what happened" })).toBeNull();
 	});
 
 	it("shows nothing about commands when none was denied", () => {

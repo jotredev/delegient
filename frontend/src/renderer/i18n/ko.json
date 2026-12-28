@@ -2525,6 +2525,7 @@
 	"workflow.reviewer.startsOnPr": "PR이 열리면 시작",
 	"workflow.reviewer.cardTitle": "리뷰",
 	"workflow.reviewer.stuck": "막힘",
+	"workflow.reviewer.retryingPill": "재시도 중",
 	"workflow.reviewer.noReview": "리뷰 없음",
 	"workflow.reviewer.notReviewed": "PR이 리뷰되지 않았습니다",
 	"workflow.reviewer.startsSoon": "곧 시작",

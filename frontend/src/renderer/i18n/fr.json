@@ -2564,6 +2564,7 @@
 	"workflow.reviewer.startsOnPr": "Démarre à l'ouverture de la PR",
 	"workflow.reviewer.cardTitle": "Revue",
 	"workflow.reviewer.stuck": "Bloqué",
+	"workflow.reviewer.retryingPill": "Nouvel essai",
 	"workflow.reviewer.noReview": "Sans revue",
 	"workflow.reviewer.notReviewed": "La PR n’a pas été revue",
 	"workflow.reviewer.startsSoon": "Démarre sous peu",

@@ -2987,6 +2987,7 @@
 	"workflow.reviewer.startsOnPr": "Начнётся после открытия PR",
 	"workflow.reviewer.cardTitle": "Ревью",
 	"workflow.reviewer.stuck": "Застряло",
+	"workflow.reviewer.retryingPill": "Повторная попытка",
 	"workflow.reviewer.noReview": "Без ревью",
 	"workflow.reviewer.notReviewed": "PR не проверяли",
 	"workflow.reviewer.startsSoon": "Скоро начнётся",

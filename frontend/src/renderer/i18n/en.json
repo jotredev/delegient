@@ -2951,6 +2951,7 @@
 	"workflow.reviewer.startsOnPr": "Starts when the PR opens",
 	"workflow.reviewer.cardTitle": "Review",
 	"workflow.reviewer.stuck": "Stuck",
+	"workflow.reviewer.retryingPill": "Retrying",
 	"workflow.reviewer.noReview": "No review",
 	"workflow.reviewer.notReviewed": "The PR was not reviewed",
 	"workflow.reviewer.startsSoon": "Starts shortly",

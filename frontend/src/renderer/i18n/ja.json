@@ -2525,6 +2525,7 @@
 	"workflow.reviewer.startsOnPr": "PR が開くと開始",
 	"workflow.reviewer.cardTitle": "レビュー",
 	"workflow.reviewer.stuck": "停滞中",
+	"workflow.reviewer.retryingPill": "再試行中",
 	"workflow.reviewer.noReview": "レビューなし",
 	"workflow.reviewer.notReviewed": "PR はレビューされませんでした",
 	"workflow.reviewer.startsSoon": "まもなく開始",

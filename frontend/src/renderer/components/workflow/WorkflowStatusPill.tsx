@@ -29,14 +29,15 @@ function Glyph({ glyph }: { glyph: StateGlyph }) {
 }
 
 /**
- * The board's tinted status pill: glyph and label, never colour alone. A long label wraps instead
- * of being cut; `tip` adds a fact the label leaves out.
+ * The board's tinted status pill: glyph and label, never colour alone. It keeps its width and pushes
+ * the time to the next line; only a label wider than the card wraps, and none is cut. `tip` adds a
+ * fact the label leaves out.
  */
 export function WorkflowStatusPill({ view, label, glyph, tip }: { view: Pick<StateView, "tone" | "glyph">; label: string; glyph?: StateGlyph; tip?: string }) {
 	const pill = (
 		<span
 			className={cn(
-				"wf-pill inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-xl py-0.5 pl-[7px] pr-[9px] text-xs font-medium",
+				"wf-pill inline-flex min-w-0 max-w-full shrink-0 items-center gap-1.5 rounded-xl py-0.5 pl-[7px] pr-[9px] text-xs font-medium",
 				// Cards ignore the pointer outside their controls; a pill with a tooltip has to take it.
 				tip && "pointer-events-auto relative z-10",
 				toneClass(view.tone),
