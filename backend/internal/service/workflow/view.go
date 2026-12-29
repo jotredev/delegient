@@ -268,8 +268,11 @@ type NodeView struct {
 	// DisplayStatus is the worker session's derived status, the one value every
 	// surface shows. Empty when the node has no session. State above only
 	// drives time segments.
-	DisplayStatus   string  `json:"displayStatus"`
-	WorkerSessionID *string `json:"workerSessionId"`
+	DisplayStatus string `json:"displayStatus"`
+	// ActiveAfterIntegration is true while the node is integrated and its worker
+	// is still working, so its later commits are outside the integration.
+	ActiveAfterIntegration bool    `json:"activeAfterIntegration,omitempty"`
+	WorkerSessionID        *string `json:"workerSessionId"`
 	// PendingReport is the worker's latest report while it still waits on an
 	// answer from the orchestrator. Absent otherwise.
 	PendingReport   *domain.PendingReport `json:"pendingReport,omitempty"`

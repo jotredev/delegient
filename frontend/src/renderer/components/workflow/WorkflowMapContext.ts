@@ -24,6 +24,10 @@ export type WorkflowMapContextValue = {
 	now: number;
 	/** x of the right-hand rail in the vertical layout. */
 	railX: number;
+	/** Height each card is stretched to so the cards of a row match. */
+	rowHeights?: Record<string, number>;
+	/** A card reports the height of its own content, which the stretch never changes. */
+	reportHeight?: (id: string, height: number) => void;
 	/** What the project is configured to run, shown in card footers until a node reports its own. */
 	agentDefaults: WorkflowAgentDefaults;
 	/** The agent of the orchestrator session this map belongs to. */

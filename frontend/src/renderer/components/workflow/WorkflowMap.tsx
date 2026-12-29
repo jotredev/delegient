@@ -16,7 +16,7 @@ import { buildWorkflowGraph, activeNodeIds, mapId, relatedNodeIds, type MapOrien
 import { nextNodeInDirection, type NavDirection } from "../../lib/workflow-keynav";
 import type { WorkflowAgentDefaults } from "../../lib/workflow-agent";
 import { computeFitViewport } from "../../lib/workflow-fit";
-import { FIT_MIN_ZOOM, layoutWorkflow, sizeSignature, type Point, type Size } from "../../lib/workflow-layout";
+import { FIT_MIN_ZOOM, layoutWorkflow, sizeSignature, type LayoutResult, type Size } from "../../lib/workflow-layout";
 import { useUiStore } from "../../stores/ui-store";
 import "../sessions-board.css";
 import { EndNode } from "./EndNode";
@@ -81,6 +81,8 @@ function usePaneSize(ref: RefObject<HTMLElement | null>): Size | null {
 		const observer = new ResizeObserver((entries) => {
 			const entry = entries[entries.length - 1];
 			if (!entry) return;
+			// A hidden tab measures 0 x 0: keep the last real size, so nothing is fitted to it.
+			if (!entry.contentRect.width || !entry.contentRect.height) return;
 			latest = { width: entry.contentRect.width, height: entry.contentRect.height };
 			if (frame) return;
 			frame = requestAnimationFrame(() => {
@@ -118,7 +120,12 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 
 	const graph = useMemo(() => buildWorkflowGraph(plan, orientation), [plan, orientation]);
 	const [dims, setDims] = useState<Record<string, Size>>({});
-	const [layout, setLayout] = useState<{ positions: Record<string, Point>; railX: number; bounds: Size }>({ positions: {}, railX: 0, bounds: { width: 0, height: 0 } });
+	const [layout, setLayout] = useState<LayoutResult>({ positions: {}, railX: 0, bounds: { width: 0, height: 0 }, heights: {} });
+	// Natural content heights: what the layout uses, since a stretched card measures its row.
+	const [natural, setNatural] = useState<Record<string, number>>({});
+	const reportHeight = useCallback((id: string, height: number) => {
+		setNatural((prev) => (prev[id] === height ? prev : { ...prev, [id]: height }));
+	}, []);
 	const [laidOutKey, setLaidOutKey] = useState<string | null>(null);
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -161,14 +168,18 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	);
 
 	// Layout runs only when the orientation, the node set or a measured size changed, never on data-only refetches.
-	const layoutKey = `${orientation}#${sizeSignature(graph, dims)}`;
+	const sizes = useMemo(() => {
+		const next: Record<string, Size> = {};
+		for (const [id, size] of Object.entries(dims)) next[id] = { width: size.width, height: natural[id] ?? size.height };
+		return next;
+	}, [dims, natural]);
+	const layoutKey = `${orientation}#${sizeSignature(graph, sizes)}`;
 	const allMeasured = graph.nodes.every((node) => dims[node.id]);
 	useLayoutEffect(() => {
 		if (!nodesInitialized || !allMeasured || laidOutKey === layoutKey) return;
-		const result = layoutWorkflow(graph, dims, orientation);
-		setLayout({ positions: result.positions, railX: result.railX, bounds: result.bounds });
+		setLayout(layoutWorkflow(graph, sizes, orientation));
 		setLaidOutKey(layoutKey);
-	}, [nodesInitialized, allMeasured, laidOutKey, layoutKey, graph, dims, orientation]);
+	}, [nodesInitialized, allMeasured, laidOutKey, layoutKey, graph, sizes, orientation]);
 
 	// Show the whole map when it fits (never below the readable minimum); when it does not, anchor it
 	// to the top-left so the first card is fully visible. Used on the first layout, when the orientation
@@ -186,7 +197,8 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	const hasPaneSize = paneSize !== null;
 	const fittedOrientation = useRef<MapOrientation | null>(null);
 	useEffect(() => {
-		if (laidOutKey === null || !hasPaneSize || fittedOrientation.current === orientation) return;
+		// Right after the orientation flips the layout is still the old one: wait for its own.
+		if (!laidOutKey?.startsWith(`${orientation}#`) || !hasPaneSize || fittedOrientation.current === orientation) return;
 		fittedOrientation.current = orientation;
 		fit(0);
 	}, [laidOutKey, orientation, fit, hasPaneSize]);
@@ -245,8 +257,8 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	const related = useMemo(() => (hoveredId ? relatedNodeIds(graph, hoveredId) : null), [graph, hoveredId]);
 	const focus = useMemo(() => activeNodeIds(graph), [graph]);
 	const context = useMemo<WorkflowMapContextValue>(
-		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue }),
-		[selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue],
+		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, rowHeights: layout.heights, reportHeight, agentDefaults, orchestratorAgent, tabStopId, queue }),
+		[selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, layout.heights, reportHeight, agentDefaults, orchestratorAgent, tabStopId, queue],
 	);
 
 	const ready = laidOutKey !== null;

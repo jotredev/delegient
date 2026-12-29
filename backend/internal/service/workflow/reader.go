@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"sort"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -395,6 +396,7 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 	}
 	if snap.Session != nil {
 		nv.DisplayStatus = string(snap.Session.DisplayStatus)
+		nv.ActiveAfterIntegration = snap.ActiveAfterIntegration()
 		nv.PendingReport = snap.Session.PendingReport
 		nv.Agent = string(snap.Session.Harness)
 		nv.Model = snap.Session.Metadata.Model
@@ -437,7 +439,7 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 
 func stateSince(n domain.WorkflowNode, segs []domain.WorkflowSegment) time.Time {
 	var open *domain.WorkflowSegment
-	var last *domain.WorkflowSegment
+	var workers []domain.WorkflowSegment
 	for i := range segs {
 		if segs[i].SubjectKind != domain.SegmentSubjectWorker {
 			continue
@@ -445,15 +447,20 @@ func stateSince(n domain.WorkflowNode, segs []domain.WorkflowSegment) time.Time 
 		if segs[i].EndedAt == nil {
 			open = &segs[i]
 		}
-		if last == nil || segs[i].StartedAt.After(last.StartedAt) {
-			last = &segs[i]
-		}
+		workers = append(workers, segs[i])
+	}
+	sort.SliceStable(workers, func(i, j int) bool { return workers[i].StartedAt.Before(workers[j].StartedAt) })
+	// A final node gains a closed segment each time its facts change again, so
+	// it entered its state with the first of the trailing segments that name it.
+	first := len(workers) - 1
+	for first > 0 && workers[first-1].State == workers[first].State {
+		first--
 	}
 	switch {
 	case open != nil:
 		return open.StartedAt
-	case last != nil && last.EndedAt != nil:
-		return *last.EndedAt
+	case len(workers) > 0 && workers[first].EndedAt != nil:
+		return *workers[first].EndedAt
 	default:
 		return n.CreatedAt
 	}

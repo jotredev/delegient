@@ -1,11 +1,18 @@
-import type { Point, Size } from "./workflow-layout";
+import { LINK_Y, NODE_WIDTH, type Point, type Size } from "./workflow-layout";
 
 export type NavDirection = "left" | "right" | "up" | "down";
 
-const centre = (p: Point, s: Size | undefined): Point => ({ x: p.x + (s?.width ?? 0) / 2, y: p.y + (s?.height ?? 0) / 2 });
+/**
+ * The point a card is aimed at: its horizontal centre, at the height its side lines meet it, so
+ * cards of one row count as level however tall each one is. The end circle meets them at its middle.
+ */
+const anchor = (p: Point, s: Size | undefined): Point => {
+	const height = s?.height ?? 0;
+	return { x: p.x + (s?.width ?? 0) / 2, y: p.y + (height > NODE_WIDTH.end ? LINK_Y : height / 2) };
+};
 
 /**
- * The card an arrow key moves to: the nearest centre strictly inside the half-plane of the
+ * The card an arrow key moves to: the nearest anchor strictly inside the half-plane of the
  * direction; ties go to the smaller distance across the direction, then to the smaller id.
  */
 export function nextNodeInDirection(
@@ -16,11 +23,11 @@ export function nextNodeInDirection(
 ): string | null {
 	const origin = positions[from];
 	if (!origin) return null;
-	const o = centre(origin, sizes[from]);
+	const o = anchor(origin, sizes[from]);
 	let best: { id: string; distance: number; across: number } | null = null;
 	for (const [id, position] of Object.entries(positions)) {
 		if (id === from) continue;
-		const c = centre(position, sizes[id]);
+		const c = anchor(position, sizes[id]);
 		const dx = c.x - o.x;
 		const dy = c.y - o.y;
 		const along = direction === "right" ? dx : direction === "left" ? -dx : direction === "down" ? dy : -dy;

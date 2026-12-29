@@ -1,20 +1,19 @@
 import { Handle, Position, useUpdateNodeInternals } from "@xyflow/react";
-import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import type { MapNodeKind, MapOrientation } from "../../lib/workflow-graph";
-import { NODE_WIDTH } from "../../lib/workflow-layout";
+import { LINK_Y, NODE_WIDTH } from "../../lib/workflow-layout";
 import { useWorkflowMap } from "./WorkflowMapContext";
 
 export type HandleSpec = {
 	id: string;
 	type: "source" | "target";
 	position: Position;
-	tone?: "default" | "return";
 	style?: CSSProperties;
 };
 
 /** Where each end of a line meets a card. Vertical layout hides the dots but keeps them for the lines. */
-export function handlesFor(kind: MapNodeKind, orientation: MapOrientation, options: { returnHandle?: "in" | "out" } = {}): HandleSpec[] {
+export function handlesFor(kind: MapNodeKind, orientation: MapOrientation): HandleSpec[] {
 	const spine: CSSProperties = { left: 14, transform: "translate(-50%, 50%)" };
 	const specs: HandleSpec[] =
 		orientation === "vertical"
@@ -28,11 +27,9 @@ export function handlesFor(kind: MapNodeKind, orientation: MapOrientation, optio
 					{ id: "in", type: "target", position: Position.Left },
 					...(kind === "end" ? [] : [{ id: "out", type: "source", position: Position.Right } as const]),
 				];
-	if (orientation === "horizontal" && options.returnHandle === "in") {
-		specs.push({ id: "ret-in", type: "target", position: Position.Bottom, tone: "return" });
-	}
-	if (orientation === "horizontal" && options.returnHandle === "out") {
-		specs.push({ id: "ret-out", type: "source", position: Position.Bottom, tone: "return" });
+	if (orientation === "horizontal") {
+		// Side lines meet every card at the same depth, so they stay straight whatever its height.
+		for (const spec of specs) if (spec.id === "in" || spec.id === "out") spec.style = { top: LINK_Y };
 	}
 	return specs;
 }
@@ -87,7 +84,6 @@ export function NodeHandles({ handles }: { handles: readonly HandleSpec[] }) {
 			{handles.map((handle) => (
 				<Handle
 					className="wf-handle"
-					data-tone={handle.tone === "return" ? "return" : undefined}
 					id={handle.id}
 					isConnectable={false}
 					key={handle.id}
@@ -107,25 +103,43 @@ export function NodeHandles({ handles }: { handles: readonly HandleSpec[] }) {
  */
 export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer, action, compact, ghost, needsYou, className, describedBy }: NodeShellProps) {
 	const { selected, dimmed, open, hoverProps, tabIndex } = useNodeInteraction(id);
-	// React Flow measures a node's handles once. The return handles appear only when changes are
-	// requested, so ask it to measure again whenever the set of handles changes.
+	// React Flow measures a node's handles once, so ask it to measure again whenever the set of
+	// handles changes (the orientation decides it).
 	// The hook returns a new function on every render, so the effect reads the latest through a ref.
 	const updateNodeInternals = useUpdateNodeInternals();
 	const updateRef = useRef(updateNodeInternals);
 	updateRef.current = updateNodeInternals;
-	const handleKey = handles.map((handle) => handle.id).join("|");
+	const handleKey = handles.map((handle) => `${handle.id}@${handle.style?.top ?? ""}`).join("|");
 	useEffect(() => {
 		updateRef.current(id);
 	}, [handleKey, id]);
+	const { rowHeights, reportHeight } = useWorkflowMap();
+	const contentRef = useRef<HTMLDivElement>(null);
+	const footerRef = useRef<HTMLDivElement>(null);
+	// The content and footer layers keep their natural height inside a stretched card (the footer
+	// only moves to the bottom): measuring them, and not the card, keeps the imposed row height out
+	// of the next layout.
+	useLayoutEffect(() => {
+		const content = contentRef.current;
+		if (!content || !reportHeight) return;
+		// offsetTop is the card's padding, the same above and below.
+		const measure = () => reportHeight(id, content.offsetTop * 2 + content.offsetHeight + (footerRef.current?.offsetHeight ?? 0));
+		measure();
+		if (typeof ResizeObserver === "undefined") return;
+		const observer = new ResizeObserver(measure);
+		observer.observe(content);
+		if (footerRef.current) observer.observe(footerRef.current);
+		return () => observer.disconnect();
+	}, [id, reportHeight]);
 	return (
 		<div
-			className={cn("wf-card wf-dim pointer-events-auto relative rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
+			className={cn("wf-card wf-dim pointer-events-auto relative flex flex-col rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
 			data-dimmed={dimmed}
 			data-ghost={ghost ? "true" : undefined}
 			data-needs-you={needsYou ? "true" : undefined}
 			data-selected={selected ? "true" : undefined}
 			data-workflow-node={id}
-			style={{ width: NODE_WIDTH[kind] }}
+			style={{ width: NODE_WIDTH[kind], minHeight: rowHeights?.[id] }}
 			{...hoverProps}
 		>
 			<button
@@ -138,19 +152,23 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 				type="button"
 			/>
 			<NodeHandles handles={handles} />
-			<div className={cn("pointer-events-none relative flex flex-col", compact ? "gap-2" : "gap-2.5")}>
+			<div className={cn("pointer-events-none relative flex flex-col", compact ? "gap-2" : "gap-2.5")} ref={contentRef}>
 				{top || action ? (
 					<div className="flex items-center gap-2">
 						{/* A cut pill takes the pointer, so its click has to open the card from here. */}
-						<div className="flex min-w-0 flex-1 items-center gap-2" onClick={open}>
+						<div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1" onClick={open}>
 							{top}
 						</div>
 						{action ? <span className="pointer-events-auto relative z-10">{action}</span> : null}
 					</div>
 				) : null}
 				{body ? <div className="flex flex-col gap-1">{body}</div> : null}
-				{footer ? <div className="flex items-center gap-2 text-xs text-muted-foreground">{footer}</div> : null}
 			</div>
+			{footer ? (
+				<div className={cn("pointer-events-none relative mt-auto flex items-center gap-2 text-xs text-muted-foreground", compact ? "pt-2" : "pt-2.5")} ref={footerRef}>
+					{footer}
+				</div>
+			) : null}
 		</div>
 	);
 }

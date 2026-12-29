@@ -36,7 +36,7 @@ export function IssueNode({ id, data }: NodeProps<FlowNode>) {
 				</>
 			}
 			footer={
-				<WorkflowAgentFooter
+				<WorkflowAgentFooter showRole
 					id={id}
 					letter="O"
 					role={t("workflow.role.orchestrator")}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { curvePath, pulseKeyframes, pulseOffsets, railPath, returnPath, spinePath } from "./workflow-edge-paths";
+import { curvePath, pulseKeyframes, pulseOffsets, railPath, spinePath } from "./workflow-edge-paths";
 
 describe("workflow edge paths", () => {
 	it("curvePath starts at a and ends at b with a horizontal midpoint", () => {
@@ -16,12 +16,6 @@ describe("workflow edge paths", () => {
 
 	it("railPath leaves right, runs on railX and returns right", () => {
 		expect(railPath({ x: 240, y: 10 }, { x: 262, y: 90 }, 300)).toBe("M240 10 H292 Q300 10 300 18 V82 Q300 90 292 90 H262");
-	});
-
-	it("returnPath loops below both nodes and labels the curve midpoint", () => {
-		const { d, label } = returnPath({ x: 400, y: 80 }, { x: 200, y: 120 });
-		expect(d).toBe("M400 80 C400 154 200 154 200 120");
-		expect(label).toEqual({ x: 300, y: 146 });
 	});
 
 	it("pulseKeyframes samples start and end points of the path", () => {

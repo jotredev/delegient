@@ -163,6 +163,11 @@ func fingerprint(state string, snap Snapshot) string {
 	if run, ok := snap.LatestRun(); ok {
 		fmt.Fprintf(&b, "|run:%s,%s,%s", run.ID, run.Status, run.Verdict)
 	}
+	// Written only when true, so existing fingerprints stay as they are. It
+	// makes the plan change event fire when the worker starts or stops.
+	if snap.ActiveAfterIntegration() {
+		b.WriteString("|active")
+	}
 	fmt.Fprintf(&b, "|deps:%t|rv:%t|cr:%t|gone:%t", snap.Facts.DepsIntegrated, snap.Facts.ReviewRunning, snap.Facts.ChangesRequested, snap.Facts.WorkerGone)
 	sum := sha256.Sum256([]byte(b.String()))
 	return hex.EncodeToString(sum[:16])

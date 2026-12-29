@@ -201,14 +201,12 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode,
 		return snap, nil
 	}
 	snap.Review = &review
-	all, err := r.src.ListReviewRunsBySession(ctx, sess.ID)
+	// Every run of the session, not only the current review's: each reviewer
+	// agent has its own review row, and the current one has no rounds yet right
+	// after the agent changes.
+	snap.Runs, err = r.src.ListReviewRunsBySession(ctx, sess.ID)
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("read review runs of %s: %w", sess.ID, err)
-	}
-	for _, run := range all {
-		if run.ReviewID == review.ID {
-			snap.Runs = append(snap.Runs, run)
-		}
 	}
 	for _, run := range snap.Runs {
 		switch run.Status {

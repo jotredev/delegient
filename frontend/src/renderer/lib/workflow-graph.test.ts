@@ -61,15 +61,14 @@ describe("buildWorkflowGraph", () => {
 		expect(edge(graph.edges, mapId.reviewer("node-42"), "final")?.data.integrated).toBe(false);
 	});
 
-	it("changes_requested with a fixing worker adds a return edge only in horizontal", () => {
+	it("changes_requested draws the worker to reviewer line in coral, in both orientations, with no extra line", () => {
 		const plan = workflowDemoPlan("midflight", "s1");
-		const horizontal = buildWorkflowGraph(plan, "horizontal");
-		const ret = edge(horizontal.edges, mapId.reviewer("node-43"), mapId.worker("node-43"));
-		expect(ret?.data.kind).toBe("return");
-		expect(ret).toMatchObject({ sourceHandle: "ret-out", targetHandle: "ret-in" });
-		expect(horizontal.nodes.find((n) => n.id === mapId.worker("node-43"))?.data).toMatchObject({ returned: true });
-		const vertical = buildWorkflowGraph(plan, "vertical");
-		expect(vertical.edges.some((e) => e.data.kind === "return")).toBe(false);
+		for (const orientation of ["horizontal", "vertical"] as const) {
+			const graph = buildWorkflowGraph(plan, orientation);
+			expect(edge(graph.edges, mapId.worker("node-43"), mapId.reviewer("node-43"))?.data.changes).toBe(true);
+			expect(edge(graph.edges, mapId.worker("node-41"), mapId.reviewer("node-41"))?.data.changes).toBe(false);
+			expect(edge(graph.edges, mapId.reviewer("node-43"), mapId.worker("node-43"))).toBeUndefined();
+		}
 	});
 
 	it("working worker pulses on its plan edge", () => {
@@ -78,15 +77,13 @@ describe("buildWorkflowGraph", () => {
 		expect(edge(graph.edges, "issue", mapId.worker("node-41"))?.data.pulse).toBe("none");
 	});
 
-	it("a fixing worker does not pulse its plan edge, and its return edge knows the worker number", () => {
-		const graph = buildWorkflowGraph(workflowDemoPlan("midflight", "s1"), "horizontal");
+	it("a fixing worker pulses the short line back, not its plan edge, and only horizontally", () => {
+		const plan = workflowDemoPlan("midflight", "s1");
+		const graph = buildWorkflowGraph(plan, "horizontal");
 		expect(edge(graph.edges, "issue", mapId.worker("node-43"))?.data.pulse).toBe("none");
-		expect(edge(graph.edges, mapId.reviewer("node-43"), mapId.worker("node-43"))?.data.workerNumber).toBe(43);
-	});
-
-	it("fixing worker pulses the return edge", () => {
-		const graph = buildWorkflowGraph(workflowDemoPlan("midflight", "s1"), "horizontal");
-		expect(edge(graph.edges, mapId.reviewer("node-43"), mapId.worker("node-43"))?.data.pulse).toBe("return");
+		expect(edge(graph.edges, mapId.worker("node-43"), mapId.reviewer("node-43"))?.data.pulse).toBe("return");
+		const vertical = buildWorkflowGraph(plan, "vertical");
+		expect(edge(vertical.edges, mapId.worker("node-43"), mapId.reviewer("node-43"))?.data.pulse).toBe("none");
 	});
 
 	it("a reviewing reviewer pulses the review edge", () => {
