@@ -266,7 +266,8 @@ SELECT id, project_id, num, issue_id, kind, harness,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
     client_request_id, client_request_hash, client_request_committed,
-    runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started
+    runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
+    orchestrator_session_id
 FROM sessions WHERE id = ?
 `
 
@@ -356,6 +357,7 @@ type GetSessionRow struct {
 	MovedTo                          string
 	MoveConversationPlaced           int64
 	MoveStarted                      string
+	OrchestratorSessionID            sql.NullString
 }
 
 func (q *Queries) GetSession(ctx context.Context, id domain.SessionID) (GetSessionRow, error) {
@@ -447,6 +449,7 @@ func (q *Queries) GetSession(ctx context.Context, id domain.SessionID) (GetSessi
 		&i.MovedTo,
 		&i.MoveConversationPlaced,
 		&i.MoveStarted,
+		&i.OrchestratorSessionID,
 	)
 	return i, err
 }
@@ -470,7 +473,8 @@ SELECT id, project_id, num, issue_id, kind, harness,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
     client_request_id, client_request_hash, client_request_committed,
-    runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started
+    runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
+    orchestrator_session_id
 FROM sessions WHERE automation_run_id = ?
 `
 
@@ -560,6 +564,7 @@ type GetSessionByAutomationRunIDRow struct {
 	MovedTo                          string
 	MoveConversationPlaced           int64
 	MoveStarted                      string
+	OrchestratorSessionID            sql.NullString
 }
 
 func (q *Queries) GetSessionByAutomationRunID(ctx context.Context, automationRunID *domain.AutomationRunID) (GetSessionByAutomationRunIDRow, error) {
@@ -651,6 +656,7 @@ func (q *Queries) GetSessionByAutomationRunID(ctx context.Context, automationRun
 		&i.MovedTo,
 		&i.MoveConversationPlaced,
 		&i.MoveStarted,
+		&i.OrchestratorSessionID,
 	)
 	return i, err
 }
@@ -682,7 +688,8 @@ INSERT INTO sessions (
     requested_output, task_type,
     created_at, updated_at, is_pinned, pinned_at, auto_inject_review, auto_inject_ci,
     provision_state, provision_error, is_task_preparation, automation_run_id, automation_launch_completed,
-    client_request_id, client_request_hash, import_source, display_name_explicit, role_agent
+    client_request_id, client_request_hash, import_source, display_name_explicit, role_agent,
+    orchestrator_session_id
 ) VALUES (
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
@@ -690,7 +697,7 @@ INSERT INTO sessions (
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
     ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-    ?, ?, ?, ?, ?, ?, ?
+    ?, ?, ?, ?, ?, ?, ?, ?
 )
 `
 
@@ -762,6 +769,7 @@ type InsertSessionParams struct {
 	ImportSource                     string
 	DisplayNameExplicit              bool
 	RoleAgent                        string
+	OrchestratorSessionID            sql.NullString
 }
 
 func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
@@ -833,6 +841,7 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) er
 		arg.ImportSource,
 		arg.DisplayNameExplicit,
 		arg.RoleAgent,
+		arg.OrchestratorSessionID,
 	)
 	return err
 }
@@ -856,7 +865,8 @@ SELECT id, project_id, num, issue_id, kind, harness,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
     client_request_id, client_request_hash, client_request_committed,
-    runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started
+    runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
+    orchestrator_session_id
 FROM sessions ORDER BY project_id, num
 `
 
@@ -946,6 +956,7 @@ type ListAllSessionsRow struct {
 	MovedTo                          string
 	MoveConversationPlaced           int64
 	MoveStarted                      string
+	OrchestratorSessionID            sql.NullString
 }
 
 func (q *Queries) ListAllSessions(ctx context.Context) ([]ListAllSessionsRow, error) {
@@ -1043,6 +1054,7 @@ func (q *Queries) ListAllSessions(ctx context.Context) ([]ListAllSessionsRow, er
 			&i.MovedTo,
 			&i.MoveConversationPlaced,
 			&i.MoveStarted,
+			&i.OrchestratorSessionID,
 		); err != nil {
 			return nil, err
 		}
@@ -1211,7 +1223,8 @@ SELECT id, project_id, num, issue_id, kind, harness,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
     client_request_id, client_request_hash, client_request_committed,
-    runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started
+    runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
+    orchestrator_session_id
 FROM sessions WHERE project_id IS ? ORDER BY num
 `
 
@@ -1301,6 +1314,7 @@ type ListSessionsByProjectRow struct {
 	MovedTo                          string
 	MoveConversationPlaced           int64
 	MoveStarted                      string
+	OrchestratorSessionID            sql.NullString
 }
 
 func (q *Queries) ListSessionsByProject(ctx context.Context, projectID *domain.ProjectID) ([]ListSessionsByProjectRow, error) {
@@ -1398,6 +1412,7 @@ func (q *Queries) ListSessionsByProject(ctx context.Context, projectID *domain.P
 			&i.MovedTo,
 			&i.MoveConversationPlaced,
 			&i.MoveStarted,
+			&i.OrchestratorSessionID,
 		); err != nil {
 			return nil, err
 		}
@@ -1638,43 +1653,45 @@ UPDATE sessions SET
     session_permissions = ?12,
     requested_output = ?13,
     task_type = ?14,
-    created_at = ?15,
-    updated_at = ?16,
-    auto_inject_review = ?17,
-    auto_inject_ci = ?18,
-    terminate_on_pr_merge = ?19,
-    provision_state = ?20,
+    orchestrator_session_id = ?15,
+    created_at = ?16,
+    updated_at = ?17,
+    auto_inject_review = ?18,
+    auto_inject_ci = ?19,
+    terminate_on_pr_merge = ?20,
+    provision_state = ?21,
     provision_error = '',
-    client_request_id = ?21,
-    client_request_hash = ?22,
+    client_request_id = ?22,
+    client_request_hash = ?23,
     is_task_preparation = 0
-WHERE id = ?23 AND is_task_preparation = 1
+WHERE id = ?24 AND is_task_preparation = 1
 `
 
 type PromoteTaskPreparationParams struct {
-	IssueID             domain.IssueID
-	Kind                domain.SessionKind
-	Harness             domain.AgentHarness
-	AutoReviewEnabled   bool
-	DisplayName         string
-	DisplayNameExplicit bool
-	ActivityState       domain.ActivityState
-	ActivityLastAt      time.Time
-	SessionMode         domain.SessionMode
-	Model               string
-	Effort              string
-	SessionPermissions  string
-	RequestedOutput     string
-	TaskType            *domain.TaskType
-	CreatedAt           time.Time
-	UpdatedAt           time.Time
-	AutoInjectReview    bool
-	AutoInjectCI        bool
-	TerminateOnPRMerge  bool
-	ProvisionState      domain.SessionProvisionState
-	ClientRequestID     string
-	ClientRequestHash   string
-	ID                  domain.SessionID
+	IssueID               domain.IssueID
+	Kind                  domain.SessionKind
+	Harness               domain.AgentHarness
+	AutoReviewEnabled     bool
+	DisplayName           string
+	DisplayNameExplicit   bool
+	ActivityState         domain.ActivityState
+	ActivityLastAt        time.Time
+	SessionMode           domain.SessionMode
+	Model                 string
+	Effort                string
+	SessionPermissions    string
+	RequestedOutput       string
+	TaskType              *domain.TaskType
+	OrchestratorSessionID sql.NullString
+	CreatedAt             time.Time
+	UpdatedAt             time.Time
+	AutoInjectReview      bool
+	AutoInjectCI          bool
+	TerminateOnPRMerge    bool
+	ProvisionState        domain.SessionProvisionState
+	ClientRequestID       string
+	ClientRequestHash     string
+	ID                    domain.SessionID
 }
 
 // Claim the hidden row without touching branch/workspace facts that may be
@@ -1695,6 +1712,7 @@ func (q *Queries) PromoteTaskPreparation(ctx context.Context, arg PromoteTaskPre
 		arg.SessionPermissions,
 		arg.RequestedOutput,
 		arg.TaskType,
+		arg.OrchestratorSessionID,
 		arg.CreatedAt,
 		arg.UpdatedAt,
 		arg.AutoInjectReview,

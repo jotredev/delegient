@@ -1627,11 +1627,6 @@ func (s *Service) SendWithOptions(ctx context.Context, id domain.SessionID, mess
 }
 
 // Rename updates the user-facing session display name.
-//
-// The project orchestrator is refused: the app labels it "Orchestrator" rather
-// than by its display name, so a rename looked like it did nothing. The check is
-// on the target's kind because the request carries no caller, which also stops
-// the orchestrator agent from renaming itself through `delegient session rename`.
 func (s *Service) Rename(ctx context.Context, id domain.SessionID, displayName string) error {
 	displayName = strings.TrimSpace(displayName)
 	if displayName == "" {
@@ -1646,9 +1641,6 @@ func (s *Service) Rename(ctx context.Context, id domain.SessionID, displayName s
 	}
 	if !ok {
 		return apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
-	}
-	if rec.Kind == domain.KindOrchestrator {
-		return apierr.Invalid("ORCHESTRATOR_RENAME_UNSUPPORTED", "The project orchestrator cannot be renamed", nil)
 	}
 	renamed, err := s.store.RenameSession(ctx, id, displayName, time.Now().UTC())
 	if err != nil {

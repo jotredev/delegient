@@ -1406,6 +1406,11 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 
+	orchestratorID, err := m.orchestratorForSpawn(ctx, cfg)
+	if err != nil {
+		return domain.SessionRecord{}, 0, 0, fmt.Errorf("spawn: %w", err)
+	}
+
 	var prep *taskPreparation
 	if cfg.AutomationRunID == nil && cfg.Branch == "" {
 		prep = m.claimTaskPreparation(cfg.TaskPreparation, cfg.ProjectID)
@@ -1415,6 +1420,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		rec = prep.record
 	} else {
 		seed := m.seedRecord(cfg, project.Config, m.clock())
+		seed.OrchestratorSessionID = orchestratorID
 		seed.Metadata.Model = resolvedSelection.Model
 		seed.Metadata.Effort = resolvedSelection.Effort
 		// Visible from its first row: without this, a view that opens the session
@@ -1544,6 +1550,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 		seed := m.seedRecord(cfg, project.Config, m.clock())
 		seed.ID = id
+		seed.OrchestratorSessionID = orchestratorID
 		seed.Metadata.ArtifactDir = artifactDir
 		seed.Metadata.Model = resolvedSelection.Model
 		seed.Metadata.Effort = resolvedSelection.Effort
@@ -2399,6 +2406,27 @@ func containsString(values []string, value string) bool {
 		}
 	}
 	return false
+}
+
+// orchestratorForSpawn names the orchestrator a new session belongs to: the
+// parent itself when an orchestrator spawns it, the parent's own orchestrator
+// when a worker does, and none for orchestrators, for spawns without a parent,
+// and for a parent in another project.
+func (m *Manager) orchestratorForSpawn(ctx context.Context, cfg ports.SpawnConfig) (domain.SessionID, error) {
+	if cfg.Kind == domain.KindOrchestrator || cfg.ParentSessionID == "" {
+		return "", nil
+	}
+	parent, ok, err := m.store.GetSession(ctx, cfg.ParentSessionID)
+	if err != nil {
+		return "", fmt.Errorf("load parent session %s: %w", cfg.ParentSessionID, err)
+	}
+	if !ok || parent.ProjectID != cfg.ProjectID {
+		return "", nil
+	}
+	if parent.Kind == domain.KindOrchestrator {
+		return parent.ID, nil
+	}
+	return parent.OrchestratorSessionID, nil
 }
 
 // inheritedSpawnPermissions identifies an in-project parent and derives a

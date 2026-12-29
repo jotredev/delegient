@@ -6134,3 +6134,14 @@ func TestSpawnSessionPassesTaskType(t *testing.T) {
 	body, status, _ = doRequest(t, srv, "POST", "/api/v1/sessions", `{"projectId":"ao","kind":"orchestrator","harness":"codex","taskType":"fix"}`)
 	assertErrorCode(t, body, status, http.StatusBadRequest, "TASK_TYPE_NOT_APPLICABLE")
 }
+
+func TestSessionReadModelExposesTheOrchestratorLink(t *testing.T) {
+	svc := newFakeSessionService()
+	svc.sessions["ao-2"] = domain.Session{SessionRecord: domain.SessionRecord{ID: "ao-2", ProjectID: "ao", Kind: domain.KindWorker, OrchestratorSessionID: "ao-1"}}
+	srv := newSessionTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "GET", "/api/v1/sessions/ao-2", "")
+	if status != http.StatusOK || !strings.Contains(string(body), `"orchestratorSessionId":"ao-1"`) {
+		t.Fatalf("status = %d body = %s", status, body)
+	}
+}
