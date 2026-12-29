@@ -41,6 +41,7 @@ for (const mode of ["chat", "tui"] as const) {
 			}, fullScreen);
 			await page.goto("/");
 			await page.getByRole("button", { name: "Toggle fake-proj sessions", exact: true }).click();
+			await page.getByRole("button", { name: "Toggle Project orchestrator workers", exact: true }).click();
 			await page.getByRole("button", { name: "Open Chrome worker", exact: true }).click();
 			await expect(page.locator('[data-testid="session-topbar-host"]')).toBeVisible();
 			await expect(page.locator('[data-testid="session-terminal-region"]')).toBeVisible();

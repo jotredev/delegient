@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { openBoardFromSidebar } from "./support/open-board";
 import { openInspector } from "./support/open-inspector";
 
 // Dragging a panel edge must clamp at the panel's minimum width — never
@@ -12,7 +13,7 @@ test("@P0 sidebar content width stays fixed when opening a project and returning
 	const content = page.locator('[data-slot="sidebar-inner"]');
 	const width = await content.evaluate((el) => el.getBoundingClientRect().width);
 
-	await project.click();
+	await openBoardFromSidebar(page, "ao-demo");
 	await expect(page).toHaveURL(/projects\/ao-demo/);
 	expect(await content.evaluate((el) => el.getBoundingClientRect().width)).toBe(width);
 

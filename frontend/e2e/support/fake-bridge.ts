@@ -620,7 +620,7 @@ export type FakeAgentOptions = {
 	platform?: string;
 	/** Worker sessions present at first paint. */
 	workers?: FakeWorker[];
-	/** Persist the fixture project's disclosure as expanded before the app mounts. */
+	/** Persist the fixture project's and its orchestrator's disclosures as expanded before the app mounts. */
 	expandProject?: boolean;
 };
 
@@ -709,6 +709,7 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 					if (Array.isArray(expanded) && !expanded.includes(projectId)) {
 						localStorage.setItem(key, JSON.stringify([...expanded, projectId]));
 					}
+					localStorage.setItem("ao.sidebar.expanded-orchestrators", JSON.stringify([`${projectId}-orchestrator`]));
 				}
 			} catch {
 				/* storage can be unavailable in restricted browser contexts */
@@ -754,6 +755,8 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 				title: w.title,
 				provider: w.provider ?? "codex",
 				kind: "worker",
+				// The sidebar lists a local project's workers under their orchestrator.
+				orchestratorSessionId: `${projectId}-orchestrator`,
 				mode: w.mode ?? "tui",
 				branch: w.branch ?? `session/${w.id}`,
 				status: w.status ?? "working",
