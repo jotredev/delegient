@@ -218,6 +218,10 @@ func (f *fakeDeps) WaitingOn(_ context.Context, _ domain.ProjectID, issue int) (
 	return append([]int{}, w...), ok, nil
 }
 
+func (f *fakeDeps) IssuePart(_ context.Context, _ domain.ProjectID, base string) (bool, error) {
+	return domain.IsIssueBranch([]domain.WorkflowPlan{{ProjectID: "p", IssueBranch: "feat/19"}}, "p", base), nil
+}
+
 func (f *fakeDeps) set(issue int, waiting []int) {
 	f.mu.Lock()
 	defer f.mu.Unlock()

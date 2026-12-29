@@ -7295,6 +7295,7 @@ func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, session
 		}
 		issuePart = domain.IsIssueBranch(plans, cfg.ProjectID, strings.TrimSpace(cfg.BaseBranch))
 	}
+	ctx = context.WithValue(ctx, spawnBaseKey{}, strings.TrimSpace(cfg.BaseBranch))
 	prompt = buildPrompt(cfg, issuePart)
 	if cfg.Fork != nil {
 		// The lineage row is written after spawn returns, so name the

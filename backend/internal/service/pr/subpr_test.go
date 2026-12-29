@@ -41,6 +41,7 @@ func (f fakeProjects) ProjectForPR(context.Context, string) (SubPRProject, error
 
 type fakeVerdicts struct {
 	blocked  bool
+	running  bool
 	approved bool
 	err      error
 	prURLs   []string
@@ -48,7 +49,7 @@ type fakeVerdicts struct {
 
 func (f *fakeVerdicts) ReviewStanding(_ context.Context, _ domain.SessionID, prURL, _ string) (domain.ReviewStanding, error) {
 	f.prURLs = append(f.prURLs, prURL)
-	return domain.ReviewStanding{ChangesRequested: f.blocked, Approved: f.approved}, f.err
+	return domain.ReviewStanding{Running: f.running, ChangesRequested: f.blocked, Approved: f.approved}, f.err
 }
 
 func orchCtx() context.Context { return caller.With(context.Background(), orchSession) }

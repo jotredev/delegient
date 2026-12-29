@@ -45,7 +45,7 @@ func (s *Service) List(ctx context.Context, projectID domain.ProjectID) (QueueVi
 		spawn := toSpawnConfig(e)
 		issuePart := false
 		if spawn.BaseBranch != "" && s.d.Dependencies != nil {
-			if _, issuePart, err = s.d.Dependencies.WaitingOn(ctx, projectID, e.IssueNumber); err != nil {
+			if issuePart, err = s.d.Dependencies.IssuePart(ctx, projectID, spawn.BaseBranch); err != nil {
 				return QueueView{}, err
 			}
 		}

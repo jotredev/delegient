@@ -8,21 +8,32 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-// isIssuePart reports whether the worker builds one sub-issue of an active
-// workflow plan: a node is bound to it, or names the issue it was spawned for.
-// The plan is registered before its workers are spawned.
+// spawnBaseKey carries the base a spawn asked for, before the session records it.
+type spawnBaseKey struct{}
+
+// isIssuePart reports whether the worker builds one part of an issue, by
+// domain.IsIssueBranch on its base: the one a spawn asked for, else the one the
+// session recorded. A session that recorded no base is identified by its node,
+// in plans that have an issue branch.
 func (m *Manager) isIssuePart(ctx context.Context, projectID domain.ProjectID, sessionID domain.SessionID) (bool, error) {
-	rec, found, err := m.store.GetSession(ctx, sessionID)
-	if err != nil || !found {
-		return false, err
-	}
 	plans, err := m.activeWorkflowPlans(ctx)
 	if err != nil {
 		return false, err
 	}
+	if base, spawning := ctx.Value(spawnBaseKey{}).(string); spawning {
+		return domain.IsIssueBranch(plans, projectID, base), nil
+	}
+	rec, found, err := m.store.GetSession(ctx, sessionID)
+	if err != nil || !found {
+		return false, err
+	}
+	// HEAD is what resolveSpawnDiffBase records when it cannot tell the base.
+	if base := rec.Metadata.DiffBaseRef; base != "" && base != "HEAD" {
+		return domain.IsIssueBranch(plans, projectID, base), nil
+	}
 	number, hasNumber := domain.ParseIssueNumber(rec.IssueID)
 	return slices.ContainsFunc(plans, func(plan domain.WorkflowPlan) bool {
-		return plan.ProjectID == projectID && slices.ContainsFunc(plan.Nodes, func(n domain.WorkflowNode) bool {
+		return plan.ProjectID == projectID && plan.IssueBranch != "" && slices.ContainsFunc(plan.Nodes, func(n domain.WorkflowNode) bool {
 			return n.WorkerSessionID == sessionID || hasNumber && n.SubIssueNumber == number
 		})
 	}), nil

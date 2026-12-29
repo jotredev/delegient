@@ -136,6 +136,7 @@ func powerChanged(tracker *workflowsvc.Tracker) func(context.Context, bool, time
 type workflowDependencies struct {
 	plans interface {
 		ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
+		ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
 	}
 	reader *workflowsvc.SnapshotReader
 }
@@ -146,6 +147,17 @@ func (d workflowDependencies) WaitingOn(ctx context.Context, projectID domain.Pr
 		return nil, false, err
 	}
 	return d.reader.WaitingOn(ctx, plans, issueNumber)
+}
+
+func (d workflowDependencies) IssuePart(ctx context.Context, projectID domain.ProjectID, base string) (bool, error) {
+	if base == "" {
+		return false, nil
+	}
+	plans, err := d.plans.ListActiveWorkflowPlans(ctx)
+	if err != nil {
+		return false, err
+	}
+	return domain.IsIssueBranch(plans, projectID, base), nil
 }
 
 type queueSessions interface {

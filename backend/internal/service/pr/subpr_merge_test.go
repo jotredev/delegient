@@ -42,6 +42,7 @@ func TestMergeSubPR_Rejections(t *testing.T) {
 		project func(*SubPRProject)
 		scm     func(domain.PullRequest, *fakeSCMAction)
 		blocked bool
+		running bool
 		checks  ports.SCMHeadChecksReader
 		wantErr error
 	}{
@@ -64,7 +65,8 @@ func TestMergeSubPR_Rejections(t *testing.T) {
 				scm.observation.CI.Summary = string(domain.CIUnknown)
 				scm.observation.CI.Checks = []ports.SCMCheckObservation{{Name: "test", Status: "skipped"}}
 			}},
-		{name: "review asked for changes or is running", ctx: orchCtx(), target: issueBranch, blocked: true, wantErr: ErrSubPRNotReady},
+		{name: "review asked for changes", ctx: orchCtx(), target: issueBranch, blocked: true, wantErr: ErrSubPRNotReady},
+		{name: "review is running", ctx: orchCtx(), target: issueBranch, running: true, wantErr: ErrSubPRNotReady},
 		{name: "conflicting", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) {
 				scm.observation.Mergeability = ports.SCMMergeabilityObservation{State: string(domain.MergeConflicting)}
@@ -101,7 +103,7 @@ func TestMergeSubPR_Rejections(t *testing.T) {
 			if tc.project != nil {
 				tc.project(&project)
 			}
-			svc := guardedService(pr, scm, project, &fakeVerdicts{blocked: tc.blocked}, tc.checks)
+			svc := guardedService(pr, scm, project, &fakeVerdicts{blocked: tc.blocked, running: tc.running}, tc.checks)
 			_, err := subMerge(tc.ctx, svc, pr)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
