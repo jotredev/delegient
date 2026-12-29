@@ -104,6 +104,20 @@ func TestFinalReviewState(t *testing.T) {
 	}
 }
 
+// A force push back to an older commit: the newest pass overall is another commit's.
+func TestFinalReviewNamesTheCurrentCommitsReviewer(t *testing.T) {
+	st, ff := planOf106()
+	ff.finalPR, ff.hasFinal = domain.PRFacts{URL: finalURL, Number: 115, HeadSHA: "a"}, true
+	ff.finalRuns = []domain.ReviewRun{ // newest first
+		{ID: "r2", ReviewID: "rev-claude", Harness: "claude-code", PRURL: finalURL, TargetSHA: "b", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, CreatedAt: t0.Add(time.Minute)},
+		{ID: "r1", ReviewID: "rev-codex", Harness: "codex", PRURL: finalURL, TargetSHA: "a", Status: domain.ReviewRunFailed, CreatedAt: t0},
+	}
+	rv := viewOf(t, st, ff).FinalReview
+	if rv == nil || rv.Status != "failed" || rv.Agent != "codex" || rv.ReviewID != "rev-codex" || len(rv.Rounds) != 1 {
+		t.Fatalf("final review = %+v, want codex's failure with the whole history", rv)
+	}
+}
+
 func TestSnapshotReadsTheWorkersDoneReport(t *testing.T) {
 	plan := domain.WorkflowPlan{ID: "p1", IssueBranch: "feat/19"}
 	node := domain.WorkflowNode{ID: "e", WorkerSessionID: "w"}

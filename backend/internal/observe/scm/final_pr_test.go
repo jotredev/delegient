@@ -2,6 +2,7 @@ package scm
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -177,6 +178,8 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 		PR: ports.SCMPRObservation{URL: url, Number: 9, Merged: true, SourceBranch: "feat/19-x", TargetBranch: "main", HeadSHA: "sha9"}}
 	open := merged
 	open.PR.Merged = false
+	closed := open
+	closed.PR.Closed = true
 	tests := []struct {
 		name       string
 		obs        ports.SCMObservation
@@ -190,6 +193,7 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 		{name: "merged final PR", obs: merged, url: url, want: true},
 		{name: "orchestrator already closed", obs: merged, url: url, terminated: true, want: true},
 		{name: "no live session at all", obs: merged, url: url, terminated: true, noLive: true, want: true},
+		{name: "closed without merging", obs: closed, url: url, want: true},
 		{name: "still open is left to discovery", obs: open, url: url},
 		{name: "already recorded", obs: merged, url: url, recorded: true},
 		{name: "archived project", obs: merged, url: url, terminated: true, noLive: true, archived: true},
@@ -238,8 +242,8 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 				}
 				return
 			}
-			if len(written) != 1 || written[0].pr.SessionID != "p-orch" || !written[0].pr.Merged {
-				t.Fatalf("writes = %+v, want the merged PR once under the orchestrator", written)
+			if len(written) != 1 || written[0].pr.SessionID != "p-orch" || written[0].pr.Merged != tt.obs.PR.Merged || written[0].pr.Closed != tt.obs.PR.Closed {
+				t.Fatalf("writes = %+v, want the settled PR once under the orchestrator", written)
 			}
 			if len(provider.fetchBatches) != 1 {
 				t.Fatalf("fetches = %d, want one", len(provider.fetchBatches))
@@ -278,5 +282,35 @@ func TestPoll_PastFinalPRsBackOffWhenRateLimited(t *testing.T) {
 				t.Fatalf("fetches = %d, want one until the cooldown ends", len(provider.fetchBatches))
 			}
 		})
+	}
+}
+
+func TestPoll_PastFinalPRIsAskedForAgainAfterAFailedRead(t *testing.T) {
+	const url = "https://github.com/o/r/pull/9"
+	store := testStoreWithSession()
+	store.sessions = []domain.SessionRecord{{ID: "p-orch", ProjectID: "p", Kind: domain.KindOrchestrator, IsTerminated: true}}
+	store.projects["p"] = domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git"}
+	store.plans = []domain.WorkflowPlan{{ProjectID: "p", OrchestratorSessionID: "p-orch", FinalPRURL: url}}
+	provider := &fakeProvider{
+		fetchErr: errors.New("transient fetch failure"),
+		observations: map[string]ports.SCMObservation{prKey(testRepo, 9): {Fetched: true, Provider: "github", Host: "github.com", Repo: "o/r",
+			PR: ports.SCMPRObservation{URL: url, Number: 9, Merged: true, HeadSHA: "sha9"}}},
+	}
+	observer := newTestObserver(store, provider, &fakeLifecycle{}, time.Unix(1, 0).UTC())
+	observer.store = backfillStore{store}
+	if err := observer.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.writes) != 0 {
+		t.Fatalf("writes after a failed read = %+v, want none", store.writes)
+	}
+	provider.mu.Lock()
+	provider.fetchErr = nil
+	provider.mu.Unlock()
+	if err := observer.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.writes) != 1 || store.writes[0].pr.URL != url || !store.writes[0].pr.Merged {
+		t.Fatalf("writes = %+v, want the merged PR recorded on the later poll", store.writes)
 	}
 }

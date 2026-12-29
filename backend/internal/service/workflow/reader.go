@@ -350,7 +350,13 @@ func (s *Service) finalReview(ctx context.Context, plan domain.WorkflowPlan, pr 
 		current = slices.DeleteFunc(slices.Clone(snap.Runs), func(run domain.ReviewRun) bool { return run.TargetSHA != headSHA })
 	}
 	standing := domain.StandingReview(current, pr.URL, headSHA)
-	snap.Review = &domain.Review{ID: snap.Runs[0].ReviewID, Harness: snap.Runs[0].Harness}
+	// The agent a retry names is the one of this commit's latest pass: after a force
+	// push back, the newest pass overall belongs to another commit.
+	latest := snap.Runs[0]
+	if len(current) > 0 {
+		latest = current[0]
+	}
+	snap.Review = &domain.Review{ID: latest.ReviewID, Harness: latest.Harness}
 	rv := s.buildReviewer(snap)
 	snap.Runs, snap.Facts.ReviewRunning = current, standing.Running
 	now := s.buildReviewer(snap)

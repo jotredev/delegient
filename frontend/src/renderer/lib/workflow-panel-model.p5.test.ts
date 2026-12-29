@@ -83,6 +83,14 @@ describe("estimateTotal", () => {
 });
 
 describe("finalPrChecklist", () => {
+	it("counts a part that ended without a PR as done, here and in the issue tally", () => {
+		const doneWithoutPr = { ...plan, nodes: plan.nodes.map((n) => (n.subIssue.number === 42 ? { ...n, state: "done" as const, displayStatus: "Exited", pr: null } : n)) };
+		expect(finalPrChecklist(doneWithoutPr).subIssues).toEqual({ done: 2, ok: false, total: 4 });
+		expect(issueTally(doneWithoutPr)).toEqual({ integrated: 2, total: 4, waiting: 1, working: 1 });
+		const all = { ...plan, nodes: plan.nodes.map((n) => ({ ...n, state: n.subIssue.number === 41 ? ("integrated" as const) : ("done" as const) })) };
+		expect(finalPrChecklist(all).subIssues).toEqual({ done: 4, ok: true, total: 4 });
+	});
+
 	it("is «not yet» with one of four sub-issues in, and counts them", () => {
 		const list = finalPrChecklist(plan);
 		expect(list.subIssues).toEqual({ done: 1, ok: false, total: 4 });
