@@ -10,10 +10,10 @@ const POLL_MS = 60_000;
 const FAILED = ['failure', 'timed_out'];
 const stop = reason => ({ action: 'stop', reason });
 
-/** `jobs` are those of the latest attempt, each with its annotation messages. */
+/** `jobs` are those of the latest attempt, with their annotation messages and how often each has run. */
 export function decide({ run, jobs, superseded }) {
   if (!['cancelled', 'failure'].includes(run.conclusion)) return stop(`the run ended as ${run.conclusion}`);
-  if (superseded) return stop('a newer run replaced this one');
+  if (superseded) return stop('a newer run may have replaced this one');
   const cancelled = jobs.filter(job => job.conclusion === 'cancelled');
   const lost = cancelled.filter(job => job.annotations.some(message => message.includes(NOT_ACQUIRED)));
   if (lost.length === 0) return stop('no job was left without a runner');
@@ -21,7 +21,11 @@ export function decide({ run, jobs, superseded }) {
   if (lost.length < cancelled.length) return stop('a job was cancelled for another reason');
   if (run.run_attempt >= MAX_ATTEMPTS) return stop(`no runner after ${run.run_attempt} attempts`);
   // Re-running every unsuccessful job would repeat a real failure, so take one lost job at a time.
-  if (jobs.some(job => FAILED.includes(job.conclusion))) return { action: 'rerun-job', job: lost[0].id };
+  if (jobs.some(job => FAILED.includes(job.conclusion))) {
+    // The least run first, or one job could take every attempt and leave another without a re-run.
+    const [next] = lost.toSorted((a, b) => a.executions - b.executions);
+    return { action: 'rerun-job', job: next.id };
+  }
   return { action: 'rerun-failed' };
 }
 
@@ -31,21 +35,31 @@ function latestJobs(github, repo, runId, attempt) {
     .filter(job => job.run_attempt === attempt)
     .map(job => {
       if (job.conclusion !== 'cancelled') return { ...job, annotations: [] };
-      // A job carried over from an earlier attempt is a copy without annotations: ask the original too.
-      const annotations = jobs
-        .filter(other => other.name === job.name && other.completed_at === job.completed_at)
+      // A job carried over from an earlier attempt is a copy with the same completion time
+      // and no annotations: ask the original too, and count the two as one execution.
+      const sameName = jobs.filter(other => other.name === job.name);
+      const annotations = sameName
+        .filter(other => other.completed_at === job.completed_at)
         .flatMap(other => github.get(`repos/${repo}/check-runs/${other.id}/annotations`))
         .map(annotation => annotation.message);
-      return { ...job, annotations };
+      return { ...job, annotations, executions: new Set(sameName.map(other => other.completed_at)).size };
     });
+}
+
+// The number macos.yml groups a pull request run by, read from the merge ref of the workflow it
+// calls. `pull_requests` is empty for forks and lists every open pull request of a shared branch.
+function pullNumber(run) {
+  return run.referenced_workflows?.map(called => called.ref?.match(/^refs\/pull\/(\d+)\/merge$/)?.[1]).find(Boolean);
 }
 
 // Re-running an old pull request run would cancel the newer one through its concurrency group.
 function isSuperseded(github, repo, run) {
   if (run.event !== 'pull_request') return false;
+  const number = pullNumber(run);
+  if (!number) return true; // Cannot tell, so do not risk cancelling a newer run.
   const branch = encodeURIComponent(run.head_branch);
   const { workflow_runs: runs } = github.get(`repos/${repo}/actions/workflows/${run.workflow_id}/runs?branch=${branch}&event=pull_request&per_page=20`);
-  return runs.some(other => other.head_repository?.id === run.head_repository?.id && other.run_number > run.run_number);
+  return runs.some(other => other.run_number > run.run_number && pullNumber(other) === number);
 }
 
 /**
