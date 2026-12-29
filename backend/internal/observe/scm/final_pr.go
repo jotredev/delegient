@@ -1,0 +1,73 @@
+package scm
+
+import (
+	"context"
+	"strings"
+
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+)
+
+// workflowPlanLister is the optional store capability behind final-PR
+// attribution. An issue branch belongs to no session's branch namespace, so
+// only the plan says which orchestrator its final PR belongs to.
+type workflowPlanLister interface {
+	ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
+}
+
+type finalPRPlans []domain.WorkflowPlan
+
+// activeFinalPRs reads the active plans. A plan that names no default branch
+// takes the project's configured one. A read failure only skips this poll's
+// plan matching.
+func (o *Observer) activeFinalPRs(ctx context.Context) finalPRPlans {
+	store, ok := o.store.(workflowPlanLister)
+	if !ok {
+		return nil
+	}
+	plans, err := store.ListActiveWorkflowPlans(ctx)
+	if err != nil {
+		o.logger.Warn("scm observer: list workflow plans failed", "err", err)
+		return nil
+	}
+	for i := range plans {
+		if plans[i].DefaultBranch != "" {
+			continue
+		}
+		project, found, err := o.store.GetProject(ctx, string(plans[i].ProjectID))
+		if err != nil {
+			o.logger.Warn("scm observer: read plan's project failed", "project", plans[i].ProjectID, "err", err)
+		} else if found {
+			plans[i].DefaultBranch = project.Config.WorktreeBaseBranch()
+		}
+	}
+	return plans
+}
+
+// match returns the orchestrator session whose plan has pr as its final PR: the
+// PR at the plan's registered URL or, when the plan names none, the one from
+// the issue branch into the default branch of the same repository. Only an
+// active orchestrator of the plan's project can match, and the newest plan wins.
+func (plans finalPRPlans) match(candidates []sessionRepo, pr ports.SCMPRObservation, repo string) (sessionRepo, bool) {
+	for i := len(plans) - 1; i >= 0; i-- {
+		plan := plans[i]
+		if !isFinalPR(plan, pr, repo) {
+			continue
+		}
+		for _, sr := range candidates {
+			if sr.session.Kind == domain.KindOrchestrator && sr.session.ID == plan.OrchestratorSessionID && sr.session.ProjectID == plan.ProjectID {
+				return sr, true
+			}
+		}
+	}
+	return sessionRepo{}, false
+}
+
+func isFinalPR(plan domain.WorkflowPlan, pr ports.SCMPRObservation, repo string) bool {
+	if plan.FinalPRURL != "" {
+		return plan.FinalPRURL == pr.URL || plan.FinalPRURL == pr.HTMLURL
+	}
+	return plan.IssueBranch != "" && pr.SourceBranch == plan.IssueBranch &&
+		plan.DefaultBranch != "" && pr.TargetBranch == plan.DefaultBranch &&
+		strings.EqualFold(pr.HeadRepo, repo)
+}

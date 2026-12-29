@@ -40,14 +40,14 @@ func (f fakeProjects) ProjectForPR(context.Context, string) (SubPRProject, error
 }
 
 type fakeVerdicts struct {
-	approved bool
-	err      error
-	heads    []string
+	blocked bool
+	err     error
+	prURLs  []string
 }
 
-func (f *fakeVerdicts) ApprovedAtHead(_ context.Context, _ domain.SessionID, _, headSHA string) (bool, error) {
-	f.heads = append(f.heads, headSHA)
-	return f.approved, f.err
+func (f *fakeVerdicts) ReviewBlocksMerge(_ context.Context, _ domain.SessionID, prURL string) (bool, error) {
+	f.prURLs = append(f.prURLs, prURL)
+	return f.blocked, f.err
 }
 
 func orchCtx() context.Context { return caller.With(context.Background(), orchSession) }
@@ -80,7 +80,7 @@ func guardedService(pr domain.PullRequest, scm *fakeSCMAction, project SubPRProj
 
 func TestMerge_OrchestratorCallerCannotMergeIntoDefaultBranch(t *testing.T) {
 	pr, scm := subPRFixture("main")
-	svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{approved: true}, nil)
+	svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{}, nil)
 	_, err := svc.Merge(orchCtx(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA})
 	if !errors.Is(err, ErrPRDefaultBranchForbidden) || scm.mergeCalls != 0 {
 		t.Fatalf("err = %v, merge calls = %d", err, scm.mergeCalls)
@@ -93,7 +93,7 @@ func TestMerge_OrchestratorCallerCannotMergeIntoDefaultBranch_WhenConfigIsAuto(t
 	pr, scm := subPRFixture("trunk")
 	project := defaultProject()
 	project.DefaultBranch = "trunk"
-	svc := guardedService(pr, scm, project, &fakeVerdicts{approved: true}, nil)
+	svc := guardedService(pr, scm, project, &fakeVerdicts{}, nil)
 	_, err := svc.Merge(orchCtx(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA})
 	if !errors.Is(err, ErrPRDefaultBranchForbidden) || scm.mergeCalls != 0 {
 		t.Fatalf("err = %v, merge calls = %d", err, scm.mergeCalls)
@@ -104,7 +104,7 @@ func TestMerge_OrchestratorCallerFailsClosedWhenDefaultBranchUnknown(t *testing.
 	pr, scm := subPRFixture("main")
 	project := defaultProject()
 	project.DefaultBranch = ""
-	svc := guardedService(pr, scm, project, &fakeVerdicts{approved: true}, nil)
+	svc := guardedService(pr, scm, project, &fakeVerdicts{}, nil)
 	if _, err := svc.Merge(orchCtx(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA}); !errors.Is(err, ErrPRDefaultBranchForbidden) || scm.mergeCalls != 0 {
 		t.Fatalf("err = %v, merge calls = %d", err, scm.mergeCalls)
 	}

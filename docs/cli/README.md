@@ -321,8 +321,10 @@ delegient pr merge-sub 51 --url https://github.com/acme/widgets/pull/51 --expect
 delegient pr sync 50 --url https://github.com/acme/widgets/pull/50 --expected-head-sha <sha>
 ```
 
-`merge-sub` merges only when CI ran and passed at that exact head, AO's reviewer
-approved that head, and the PR has no conflicts. It never merges into the
+`merge-sub` merges only when CI ran and passed at that exact head, the PR has no
+conflicts, and no AO review of it is running or asked for changes on that head.
+A sub-PR needs no review: the issue is reviewed once, on its final PR, which the
+orchestrator requests with `delegient review trigger`. It never merges into the
 default branch (an orchestrator calling `delegient pr merge` on a PR that
 targets it gets `ORCHESTRATOR_DEFAULT_BRANCH_FORBIDDEN` too). Error codes:
 
@@ -332,7 +334,7 @@ targets it gets `ORCHESTRATOR_DEFAULT_BRANCH_FORBIDDEN` too). Error codes:
 | `SUB_PR_NOT_ORCHESTRATOR` | 403 | The caller is not the orchestrator of the PR's project. |
 | `SUB_PR_AUTO_MERGE_OFF` | 409 | The project merges sub-PRs by hand. |
 | `SUB_PR_NO_CHECKS` | 409 | No check ran on the sub-PR; a person merges it. |
-| `SUB_PR_NOT_READY` | 409 | CI not passed, head not approved, or conflicts. |
+| `SUB_PR_NOT_READY` | 409 | CI not passed, conflicts, unresolved human comments, or a review running or requesting changes. |
 | `SUB_PR_BASE_NOT_ISSUE_BRANCH` | 400 | The PR does not go from a branch into an issue branch. |
 | `SYNC_CONFLICTS` | 409 | The sync hit conflicts; a sync worker resolves them. |
 | `SYNC_SUBPRS_PENDING` | 409 | Ready sub-PRs still target the issue branch; merge them first. |

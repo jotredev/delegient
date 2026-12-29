@@ -2689,7 +2689,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Merge an orchestrator's sub-PR into its issue branch with a merge commit, only when CI passed, the reviewer approved and there are no conflicts */
+        /** Merge an orchestrator's sub-PR into its issue branch with a merge commit, only when CI passed, there are no conflicts and no review is running or requesting changes */
         post: operations["mergeSubPR"];
         delete?: never;
         options?: never;

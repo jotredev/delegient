@@ -2638,7 +2638,7 @@
 	"workerLimit.dialog.noQueueWithFiles": "Задача с вложенными файлами не может ждать в очереди.",
 	"workerLimit.cancelled": "Задача не запущена.",
 	"workerLimit.queued": "Задача в очереди, место {{position}}. Она запустится сама, когда освободится место.",
-	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green, the review is approved and there are no conflicts. Automatic review becomes mandatory for those PRs even if it is off for direct tasks. It never merges into the default branch.",
+	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green and there are no conflicts or pending review changes. Those PRs are not reviewed one by one: the issue is reviewed once, on its final PR. It never merges into the default branch.",
 	"settings.project.autoReviewDescription": "Если включено, новые воркер-сессии будут автоматически проверять свои pull request. После запуска это можно изменить отдельно для каждой сессии.",
 	"settings.project.saveChanges": "Сохранить изменения",
 	"settings.project.scripts": "Скрипты",

@@ -19,6 +19,7 @@ type prGuardStore interface {
 	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
 	GetPR(ctx context.Context, url string) (domain.PullRequest, bool, error)
 	ListCurrentHeadReviewRunsForSession(ctx context.Context, id domain.SessionID) ([]domain.CurrentHeadReviewRun, error)
+	ListReviewRunsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReviewRun, error)
 }
 
 // defaultBranchInspector resolves a repository's real default branch from
@@ -109,26 +110,34 @@ func (g *prGuard) DefaultBranch(ctx context.Context, project domain.ProjectRecor
 	return resolution.Branch, nil
 }
 
-// ApprovedAtHead reports whether AO's reviewers approved the PR's current head.
-// Review runs are already scoped to that head by the store. Every reviewer
-// that reached a verdict must have approved, and at least one must have.
-func (g *prGuard) ApprovedAtHead(ctx context.Context, sessionID domain.SessionID, prURL, _ string) (bool, error) {
+// ReviewBlocksMerge reports whether a review of the PR is in progress, or the
+// latest verdict of any reviewer on its current head asked for changes. The
+// store already scopes the verdicts to that head.
+func (g *prGuard) ReviewBlocksMerge(ctx context.Context, sessionID domain.SessionID, prURL string) (bool, error) {
+	all, err := g.store.ListReviewRunsBySession(ctx, sessionID)
+	if err != nil {
+		return false, err
+	}
+	for _, run := range all {
+		if run.PRURL == prURL && run.Status.IsActive() {
+			return true, nil
+		}
+	}
 	runs, err := g.store.ListCurrentHeadReviewRunsForSession(ctx, sessionID)
 	if err != nil {
 		return false, err
 	}
 	type latest struct {
-		at       int64
-		id       string
-		approved bool
+		at      int64
+		id      string
+		changes bool
 	}
 	byHarness := map[domain.ReviewerHarness]latest{}
 	for _, run := range runs {
 		if run.PRURL != prURL {
 			continue
 		}
-		settled := run.Verdict == domain.VerdictApproved || run.Verdict == domain.VerdictChangesRequested
-		if !settled {
+		if run.Verdict != domain.VerdictApproved && run.Verdict != domain.VerdictChangesRequested {
 			continue
 		}
 		cur, seen := byHarness[run.Harness]
@@ -136,15 +145,12 @@ func (g *prGuard) ApprovedAtHead(ctx context.Context, sessionID domain.SessionID
 		if seen && (cur.at > at || (cur.at == at && cur.id > run.ID)) {
 			continue
 		}
-		byHarness[run.Harness] = latest{at: at, id: run.ID, approved: run.Verdict == domain.VerdictApproved}
-	}
-	if len(byHarness) == 0 {
-		return false, nil
+		byHarness[run.Harness] = latest{at: at, id: run.ID, changes: run.Verdict == domain.VerdictChangesRequested}
 	}
 	for _, v := range byHarness {
-		if !v.approved {
-			return false, nil
+		if v.changes {
+			return true, nil
 		}
 	}
-	return true, nil
+	return false, nil
 }

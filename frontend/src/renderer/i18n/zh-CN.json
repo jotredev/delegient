@@ -4351,7 +4351,7 @@
 	"workerLimit.dialog.noQueueWithFiles": "附带文件的任务不能在队列中等待。",
 	"workerLimit.cancelled": "任务未开始。",
 	"workerLimit.queued": "任务已加入队列，排在第 {{position}} 位。有空位时会自动开始。",
-	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green, the review is approved and there are no conflicts. Automatic review becomes mandatory for those PRs even if it is off for direct tasks. It never merges into the default branch.",
+	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green and there are no conflicts or pending review changes. Those PRs are not reviewed one by one: the issue is reviewed once, on its final PR. It never merges into the default branch.",
 	"settings.project.autoReviewDescription": "When enabled, new worker sessions will automatically review their pull requests. This can still be toggled per session after spawn.",
 	"artifacts.title": "Artifacts",
 	"artifacts.openInSession": "在会话中打开",

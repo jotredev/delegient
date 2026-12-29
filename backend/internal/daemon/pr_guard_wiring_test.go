@@ -15,6 +15,7 @@ type fakeGuardStore struct {
 	project  domain.ProjectRecord
 	pr       domain.PullRequest
 	runs     []domain.CurrentHeadReviewRun
+	allRuns  []domain.ReviewRun
 }
 
 func (f *fakeGuardStore) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
@@ -43,6 +44,10 @@ type fakeInspector struct {
 func (f *fakeInspector) Inspect(context.Context, string) (gitdefault.Resolution, error) {
 	f.calls++
 	return gitdefault.Resolution{Branch: f.branch}, f.err
+}
+
+func (f *fakeGuardStore) ListReviewRunsBySession(context.Context, domain.SessionID) ([]domain.ReviewRun, error) {
+	return f.allRuns, nil
 }
 
 func newGuardStore() *fakeGuardStore {
@@ -96,36 +101,44 @@ func TestPRGuardProjectForPRUsesConfiguredBranchAndFailsClosed(t *testing.T) {
 	}
 }
 
-func TestPRGuardApprovedAtHead(t *testing.T) {
+func TestPRGuardReviewBlocksMerge(t *testing.T) {
 	url := "https://github.com/o/r/pull/1"
 	t0 := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
 	run := func(id, harness string, verdict domain.ReviewVerdict, offset time.Duration) domain.CurrentHeadReviewRun {
 		return domain.CurrentHeadReviewRun{ID: id, PRURL: url, Harness: domain.ReviewerHarness(harness), Verdict: verdict, CreatedAt: t0.Add(offset)}
 	}
+	running := func(prURL string, status domain.ReviewRunStatus) []domain.ReviewRun {
+		return []domain.ReviewRun{{ID: "r", PRURL: prURL, Status: status}}
+	}
 	cases := []struct {
 		name string
 		runs []domain.CurrentHeadReviewRun
+		all  []domain.ReviewRun
 		want bool
 	}{
-		{"no runs", nil, false},
-		{"unsettled run only", []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictNone, 0)}, false},
-		{"approved", []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictApproved, 0)}, true},
-		{"changes requested", []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictChangesRequested, 0)}, false},
-		{"later approval replaces earlier request", []domain.CurrentHeadReviewRun{
-			run("a", "codex", domain.VerdictChangesRequested, 0), run("b", "codex", domain.VerdictApproved, time.Minute)}, true},
-		{"later request replaces earlier approval", []domain.CurrentHeadReviewRun{
-			run("a", "codex", domain.VerdictApproved, 0), run("b", "codex", domain.VerdictChangesRequested, time.Minute)}, false},
-		{"one reviewer approves, another requests changes", []domain.CurrentHeadReviewRun{
-			run("a", "codex", domain.VerdictApproved, 0), run("b", "claude-code", domain.VerdictChangesRequested, 0)}, false},
-		{"other PR ignored", []domain.CurrentHeadReviewRun{{ID: "x", PRURL: "https://github.com/o/r/pull/2", Harness: "codex", Verdict: domain.VerdictApproved, CreatedAt: t0}}, false},
+		{name: "never reviewed"},
+		{name: "failed pass without verdict", runs: []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictNone, 0)}, all: running(url, domain.ReviewRunFailed)},
+		{name: "approved", runs: []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictApproved, 0)}},
+		{name: "changes requested", runs: []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictChangesRequested, 0)}, want: true},
+		{name: "later approval replaces earlier request", runs: []domain.CurrentHeadReviewRun{
+			run("a", "codex", domain.VerdictChangesRequested, 0), run("b", "codex", domain.VerdictApproved, time.Minute)}},
+		{name: "later request replaces earlier approval", runs: []domain.CurrentHeadReviewRun{
+			run("a", "codex", domain.VerdictApproved, 0), run("b", "codex", domain.VerdictChangesRequested, time.Minute)}, want: true},
+		{name: "one reviewer approves, another requests changes", runs: []domain.CurrentHeadReviewRun{
+			run("a", "codex", domain.VerdictApproved, 0), run("b", "claude-code", domain.VerdictChangesRequested, 0)}, want: true},
+		{name: "queued review", all: running(url, domain.ReviewRunQueued), want: true},
+		{name: "launching review", all: running(url, domain.ReviewRunLaunching), want: true},
+		{name: "running review", all: running(url, domain.ReviewRunRunning), want: true},
+		{name: "other PR ignored", all: running("https://github.com/o/r/pull/2", domain.ReviewRunRunning),
+			runs: []domain.CurrentHeadReviewRun{{ID: "x", PRURL: "https://github.com/o/r/pull/2", Harness: "codex", Verdict: domain.VerdictChangesRequested, CreatedAt: t0}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			store := newGuardStore()
-			store.runs = tc.runs
-			got, err := newPRGuard(store, &fakeInspector{}).ApprovedAtHead(context.Background(), "worker", url, "head")
+			store.runs, store.allRuns = tc.runs, tc.all
+			got, err := newPRGuard(store, &fakeInspector{}).ReviewBlocksMerge(context.Background(), "worker", url)
 			if err != nil || got != tc.want {
-				t.Fatalf("approved = %v, err = %v, want %v", got, err, tc.want)
+				t.Fatalf("blocked = %v, err = %v, want %v", got, err, tc.want)
 			}
 		})
 	}

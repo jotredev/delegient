@@ -23,6 +23,11 @@ const reviewNoticeObserveGrace = 3 * time.Minute
 
 const reviewNoticeBodyLimit = 4000
 
+const (
+	inlineForwardedToWorker       = "Inline feedback is forwarded separately to the PR worker."
+	inlineForwardedToOrchestrator = "Inline feedback is forwarded to you separately: hand each finding to the worker who built that part."
+)
+
 // Failed deliveries are retried with a backoff that starts at the sweep
 // interval and doubles per failed attempt, capped at reviewNoticeRetryMax.
 const (
@@ -157,6 +162,9 @@ func (m *Manager) DeliverReviewDoneNotices(ctx context.Context, id domain.Sessio
 		msg, ready, err := m.reviewDoneMessage(ctx, run)
 		if err != nil || !ready {
 			return err
+		}
+		if rec.Kind == domain.KindOrchestrator {
+			msg = strings.Replace(msg, inlineForwardedToWorker, inlineForwardedToOrchestrator, 1)
 		}
 		sendCtx := ports.WithMessageOrigin(ctx, string(domain.PromptOriginReviewer))
 		if round := m.reviewRound(ctx, run); round > 0 {
@@ -415,7 +423,7 @@ func (m *Manager) reviewDoneMessage(ctx context.Context, run domain.ReviewRun) (
 	}
 	msg += fmt.Sprintf("\nInline comments observed: %d", count)
 	if run.Verdict == domain.VerdictChangesRequested {
-		msg += "\nCheck the posted review for findings. Inline feedback is forwarded separately to the PR worker."
+		msg += "\nCheck the posted review for findings. " + inlineForwardedToWorker
 	}
 	return msg, true, nil
 }

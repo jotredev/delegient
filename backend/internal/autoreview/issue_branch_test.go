@@ -8,32 +8,35 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
 
-func TestEvaluateSessionRequiresReviewForIssueBranchSubPRs(t *testing.T) {
+func TestEvaluateSessionNeverReviewsIssueBranchSubPRs(t *testing.T) {
 	now := time.Date(2026, 8, 5, 12, 0, 0, 0, time.UTC)
-	off := false
 	subPR := domain.PullRequest{URL: "pr1", Number: 1, HeadSHA: "sha1", SourceBranch: "worker/a", TargetBranch: "feat/issue-7"}
 	directPR := domain.PullRequest{URL: "pr1", Number: 1, HeadSHA: "sha1", SourceBranch: "worker/a", TargetBranch: "main"}
+	stackParent := domain.PullRequest{URL: "pr0", Number: 2, HeadSHA: "sha0", SourceBranch: "worker/base", TargetBranch: "main", Merged: true}
+	stacked := domain.PullRequest{URL: "pr1", Number: 1, HeadSHA: "sha1", SourceBranch: "worker/a", TargetBranch: "worker/base"}
 	tests := []struct {
 		name       string
 		sessionOn  bool
 		config     domain.ProjectConfig
 		pr         domain.PullRequest
+		extra      []domain.PullRequest
 		want       bool
 		wantReason string
 	}{
-		{name: "sub-PR with AutoReview off and autoMergeSubPrs unset", pr: subPR, want: true},
-		{name: "sub-PR with autoMergeSubPrs off", config: domain.ProjectConfig{AutoMergeSubPRs: &off}, pr: subPR, wantReason: "disabled"},
+		{name: "sub-PR with every switch off", pr: subPR, wantReason: "disabled"},
+		{name: "sub-PR with project AutoReview on", config: domain.ProjectConfig{AutoReview: true}, pr: subPR, wantReason: "disabled"},
+		{name: "sub-PR with session review on", sessionOn: true, config: domain.ProjectConfig{AutoReview: true}, pr: subPR, wantReason: "disabled"},
 		{name: "default-branch PR with AutoReview off", pr: directPR, wantReason: "disabled"},
 		{name: "default-branch PR with project AutoReview on but session off", config: domain.ProjectConfig{AutoReview: true}, pr: directPR, wantReason: "disabled"},
 		{name: "default-branch PR with session review on", sessionOn: true, pr: directPR, want: true},
-		{name: "sub-PR with session review on and autoMergeSubPrs off", sessionOn: true, config: domain.ProjectConfig{AutoMergeSubPRs: &off}, pr: subPR, want: true},
+		{name: "PR stacked on the same session's branch is not a sub-PR", sessionOn: true, pr: stacked, extra: []domain.PullRequest{stackParent}, want: true},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			store := &fakeStore{
 				session: domain.SessionRecord{ID: "s1", ProjectID: "p1", Kind: domain.KindWorker, Harness: domain.AgentHarness("codex"), AutoReviewEnabled: tt.sessionOn, Activity: domain.Activity{State: domain.ActivityIdle, LastActivityAt: now.Add(-time.Minute)}},
 				project: domain.ProjectRecord{ID: "p1", Config: tt.config},
-				prs:     []domain.PullRequest{tt.pr},
+				prs:     append([]domain.PullRequest{tt.pr}, tt.extra...),
 			}
 			trigger := &fakeTrigger{}
 			resolver := func(context.Context, domain.ProjectRecord) (string, error) { return "main", nil }
@@ -48,5 +51,19 @@ func TestEvaluateSessionRequiresReviewForIssueBranchSubPRs(t *testing.T) {
 				t.Fatalf("reason=%q, want %q", result.Reason, tt.wantReason)
 			}
 		})
+	}
+}
+
+func TestEvaluateSessionNeverReviewsAnOrchestratorsFinalPR(t *testing.T) {
+	now := time.Date(2026, 8, 5, 12, 0, 0, 0, time.UTC)
+	store := &fakeStore{
+		session: domain.SessionRecord{ID: "s1", ProjectID: "p1", Kind: domain.KindOrchestrator, Harness: domain.AgentHarness("codex"), AutoReviewEnabled: true, Activity: domain.Activity{State: domain.ActivityIdle, LastActivityAt: now.Add(-time.Minute)}},
+		project: domain.ProjectRecord{ID: "p1", Config: domain.ProjectConfig{AutoReview: true}},
+		prs:     []domain.PullRequest{{URL: "pr9", Number: 9, HeadSHA: "sha9", SourceBranch: "feat/19-x", TargetBranch: "main"}},
+	}
+	trigger := &fakeTrigger{}
+	result, err := New(store, trigger, Config{Clock: func() time.Time { return now }}).EvaluateSession(context.Background(), "s1")
+	if err != nil || result.Triggered || trigger.calls != 0 {
+		t.Fatalf("result = %+v, calls = %d, err = %v", result, trigger.calls, err)
 	}
 }

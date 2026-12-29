@@ -113,12 +113,12 @@ func (c *Coordinator) EvaluateSession(ctx context.Context, id domain.SessionID) 
 	if err != nil {
 		return Result{}, err
 	}
-	if !session.AutoReviewEnabled {
-		// Sub-PRs into an issue branch are reviewed even when the session's own
-		// switch is off; everything else stays disabled.
-		if prs = reviewcore.AutoReviewScope(ctx, session, project, prs, c.defaultBranch); len(prs) == 0 {
-			return Result{Reason: "disabled"}, nil
-		}
+	// Nothing in scope is "disabled": the session's switch is off, or all it has
+	// are sub-PRs, which are never reviewed automatically.
+	if scoped := reviewcore.AutoReviewScope(ctx, session, project, prs, c.defaultBranch); len(scoped) > 0 {
+		prs = scoped
+	} else if len(prs) > 0 || !session.AutoReviewEnabled {
+		return Result{Reason: "disabled"}, nil
 	}
 	runs, err := c.store.ListReviewRunsBySession(ctx, id)
 	if err != nil {

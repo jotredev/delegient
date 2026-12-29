@@ -1325,6 +1325,7 @@ func (o *Observer) discoverNewPRs(ctx context.Context, sessionRepos []sessionRep
 		}
 	}
 
+	finalPRs := o.activeFinalPRs(ctx)
 	for repoKey, pulls := range pullsByRepo {
 		repo := repos[repoKey]
 		for _, pr := range pulls {
@@ -1360,15 +1361,19 @@ func (o *Observer) discoverNewPRs(ctx context.Context, sessionRepos []sessionRep
 				headRepo = repoFullName(repo)
 			}
 			eligible := candidatesForHeadRepo(byRepo[repoKey], headRepo)
+			// A plan names its final PR, so it beats any branch-name match.
+			sr, planned := finalPRs.match(eligible, pr, repoFullName(repo))
 			// Session IDs repeat across installations. GitHub reports whole seconds.
 			if !pr.CreatedAtProvider.IsZero() {
 				eligible = slices.DeleteFunc(eligible, func(sr sessionRepo) bool {
 					return pr.CreatedAtProvider.Before(sr.session.CreatedAt.Truncate(time.Second))
 				})
 			}
-			sr, ok := matchSession(eligible, pr.SourceBranch)
-			if !ok {
-				continue
+			if !planned {
+				var ok bool
+				if sr, ok = matchSession(eligible, pr.SourceBranch); !ok {
+					continue
+				}
 			}
 			known := domain.PullRequest{
 				URL:          firstNonEmpty(pr.URL, pr.HTMLURL),

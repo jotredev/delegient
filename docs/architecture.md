@@ -746,7 +746,8 @@ flowchart TD
 
 The orchestrator prompt (`orchestratorSystemPrompt`) holds the judgment: when to
 open a parent issue, one sub-issue per worker, the issue branch, the draft final
-PR, dependencies, and closing with a `Closes` line for every sub-issue. The
+PR, dependencies, the single review of the final PR, and closing with a `Closes`
+line for every sub-issue. The
 daemon holds the safety, so it holds even if the prompt is ignored:
 
 - `service/pr.ActionService` resolves the calling session (`X-AO-Caller-Session`)
@@ -754,9 +755,16 @@ daemon holds the safety, so it holds even if the prompt is ignored:
   default branch (`ErrPRDefaultBranchForbidden`, failing closed when the branch
   or project cannot be resolved).
 - `MergeSubPR` (`delegient pr merge-sub`) merges with a merge commit only when
-  the PR targets an issue branch, CI ran and passed at the exact head, AO's
-  reviewer approved that head, and there are no conflicts. When no check ran,
-  it returns `ErrSubPRNoChecks` and a person merges.
+  the PR targets an issue branch, CI ran and passed at the exact head, there are
+  no conflicts, and no AO review of the PR is running or asked for changes on
+  that head. A piece needs no review of its own. When no check ran, it returns
+  `ErrSubPRNoChecks` and a person merges.
+- An issue is reviewed once, on its final PR. Automatic review never starts on a
+  sub-PR (`review.AutoReviewScope`); a person can still ask for one. The SCM
+  observer links the open final PR to the orchestrator of its workflow plan (by
+  the plan's `finalPrUrl`, else issue branch into default branch), so the
+  orchestrator can request the review and receives its findings and CI notices
+  to hand to workers. That PR merging or closing never ends the orchestrator.
 - `SyncBranch` (`delegient pr sync`) merges the default branch into the issue
   branch through the provider's update-branch call, never by rebase, and
   refuses while ready sub-PRs still target the issue branch.

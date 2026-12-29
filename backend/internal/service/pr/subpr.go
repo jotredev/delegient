@@ -35,11 +35,12 @@ type ProjectLookup interface {
 	ProjectForPR(ctx context.Context, prURL string) (SubPRProject, error)
 }
 
-// ReviewVerdictReader reads AO's review verdicts.
+// ReviewVerdictReader reads AO's review runs.
 type ReviewVerdictReader interface {
-	// ApprovedAtHead reports whether the latest settled AO review of the PR
-	// approved exactly headSHA (the PR's current head).
-	ApprovedAtHead(ctx context.Context, sessionID domain.SessionID, prURL, headSHA string) (bool, error)
+	// ReviewBlocksMerge reports whether a review of the PR is still in progress,
+	// or the latest settled AO review of its current head asked for changes. A
+	// PR nobody reviewed is not blocked.
+	ReviewBlocksMerge(ctx context.Context, sessionID domain.SessionID, prURL string) (bool, error)
 }
 
 // openSubPRLister lists the open PRs that target a branch. The store provides
@@ -124,9 +125,10 @@ func checkNotDefaultBranch(project SubPRProject, targetBranch string) error {
 // commit. It is the only way an orchestrator integrates a PR, and it refuses
 // unless every condition holds: the caller is the orchestrator of the PR's
 // project, the project allows automatic sub-PR merges, the target is not the
-// default branch, CI ran and passed at the exact head, AO's reviewer approved
-// that head, and the PR has no conflicts. When no check ran at all, the person
-// must merge it (ErrSubPRNoChecks).
+// default branch, CI ran and passed at the exact head, no AO review of the PR
+// is running or asked for changes on that head, and the PR has no conflicts. A
+// part needs no review of its own: the issue's final PR is reviewed once. When
+// no check ran at all, the person must merge it (ErrSubPRNoChecks).
 func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeRequest) (MergeResult, error) {
 	prNumber, err := parsePRNumber(request.PRID)
 	if err != nil || strings.TrimSpace(request.PRURL) == "" {
@@ -206,11 +208,11 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 	if fresh.PR.MergeQueue != nil || fresh.PR.MergeQueueRequired || !readyToMerge(fresh, review, false) {
 		return MergeResult{}, ErrSubPRNotReady
 	}
-	approved, err := s.verdicts.ApprovedAtHead(ctx, tracked.SessionID, tracked.URL, expectedHead)
+	blocked, err := s.verdicts.ReviewBlocksMerge(ctx, tracked.SessionID, tracked.URL)
 	if err != nil {
 		return MergeResult{}, fmt.Errorf("read review verdict: %w", err)
 	}
-	if !approved {
+	if blocked {
 		return MergeResult{}, ErrSubPRNotReady
 	}
 

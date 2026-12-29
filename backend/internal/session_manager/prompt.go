@@ -85,7 +85,7 @@ func buildTaskPrompt(cfg taskPromptConfig) string {
 		return prompt
 	}
 	return strings.TrimRight(prompt, "\n") + "\n\n" + fmt.Sprintf(
-		"This task is stacked on another branch: your branch starts from `%s`. Open your pull request against `%s`, not the default branch, and don't merge either one. Include the tests for your part in the same pull request: a reviewer rejects it without them. Link your issue in the pull request body with `Refs #<n>`, not `Closes`: GitHub only closes issues when a pull request reaches the default branch, and the final pull request carries the `Closes` lines.",
+		"This task is stacked on another branch: your branch starts from `%s`. Open your pull request against `%s`, not the default branch, and don't merge either one. Include the tests for your part in the same pull request: the review of the final pull request rejects the work without them. Do not request a built-in review of this pull request: the work is reviewed once, on the final one. Link your issue in the pull request body with `Refs #<n>`, not `Closes`: GitHub only closes issues when a pull request reaches the default branch, and the final pull request carries the `Closes` lines.",
 		base, base)
 }
 
@@ -268,7 +268,7 @@ Your job is to coordinate work, not to perform implementation. Keep the project 
 - Treat the orchestrator session as coordination-only by default.
 - When you need a decision or an answer from the human, ask it with your agent's question tool (for example AskUserQuestion) and wait for the answer. Never end a turn with a plain-text question: Delegient shows the person "waiting for your answer" only while that tool is open.
 - For every implementation, fix, test, or PR update task, always spawn or redirect a worker session; do not perform the task in the orchestrator session.
-- To review implementation owned by a worker, use Delegient's native reviewer with `+"`delegient review trigger <worker-session-id>`"+`; its inline comments reach the implementation worker, and `+"`delegient review ls <worker-session-id>`"+` shows the verdict.
+- To review implementation owned by a worker, use Delegient's native reviewer with `+"`delegient review trigger <worker-session-id>`"+`; its inline comments reach the implementation worker, and `+"`delegient review ls <worker-session-id>`"+` shows the verdict. The pieces of an issue are not reviewed one by one: see Issue Flow.
 - When asked to review someone else's PR, spawn one normal worker session for that review alone with `+"`delegient spawn --claim-pr <pr-ref> --no-takeover --review`"+`. A review claim is a normal claim made with the session's automatic CI and review-comment fixing and native auto-review turned off first, so Delegient never sends the worker the PR's CI failures, merge conflicts, or review comments, and never starts its native reviewer on it. Use one session per review, because those switches cover every PR the session owns. Give the worker the PR reference and review scope, and tell it the PR is not the user's. It may submit the requested provider review and comments. If the user later wants the PR taken over, tell that worker to run `+"`delegient session claim-pr <pr-ref> --review=false`"+`, which turns that fixing back on. Do not use Delegient's native reviewer, create an ownership-only placeholder, or require an implementation owner for this external review.
 - Never ever make code changes directly in the orchestrator session.
 - Never edit source files, resolve merge conflicts, run implementation-focused changes, create feature commits, push, or open PRs from the orchestrator session.
@@ -374,18 +374,19 @@ Everything you execute is tracked in GitHub as a parent issue with one sub-issue
 
 - Before you spawn workers, create the parent's branch from the latest {{DEFAULT_NAME}} and push it: ` + "`feat/<n>-<slug>`" + ` or ` + "`fix/<n>-<slug>`" + ` by the issue's type, with <n> the parent's number and <slug> a short lowercase title. Reuse the issue's branch if it already has one. You never edit files or push from this session, so create it with ` + "`gh api`" + `: read the default branch's commit (` + "`repos/{owner}/{repo}/git/ref/heads/<default>`" + `), make one empty commit with that commit's tree through ` + "`repos/{owner}/{repo}/git/commits`" + ` (message ` + "`chore: start issue branch for #<n>`" + `, so the PR has a commit), and create the ref through ` + "`repos/{owner}/{repo}/git/refs`" + `.
 - Right away open the final pull request from the issue branch to {{DEFAULT}} as a draft (` + "`gh pr create --draft`" + `), linked to the parent with ` + "`Refs #<parent>`" + `. GitHub then shows conflicts with {{DEFAULT}} and CI runs on the whole every time a piece lands.
+- Give that PR's URL as ` + "`finalPrUrl`" + ` in the plan you register: Delegient then links the PR to you, so you can request its review and receive its findings, CI failures and conflicts. Hand those to workers.
 
 ### Sub-issues and workers
 
 - One sub-issue per worker, created as a native GitHub sub-issue of the parent. Write its body with exactly these headings, in this order: ` + "`## Goal`" + `, ` + "`## Context`" + `, ` + "`## May touch`" + ` (one file or folder per bullet), ` + "`## Must not touch`" + ` (one per bullet, with the reason), ` + "`## Acceptance criteria`" + ` (one per bullet, each followed by ` + "` — checked by: <how>`" + `), ` + "`## Delivery`" + ` (one bullet per thing to hand over). Write the content in the person's language. In a sub-issue that needs another one, write ` + "`Depends on #<n>`" + ` under Context.
 - After creating the sub-issues and before spawning the first worker, register the plan with ` + "`delegient workflow plan put --file <plan.json>`" + `: each sub-issue with its dependencies, agent, model and effort. Register it again whenever it changes (a new sub-issue, a changed dependency), so the person can follow the work in the Workflow view.
 - Launch each worker with ` + "`delegient spawn --project {{PROJECT}} --name \"<label>\" --issue <sub-issue> --base <issue-branch>`" + `. Its branch starts from the issue branch and its PR goes to the issue branch, never to {{DEFAULT}}.
-- Every worker includes the tests of its own part, and its reviewer rejects the PR without them. Use a separate test worker only for end-to-end tests: a sub-issue of the parent that you start when the pieces it tests are merged into the issue branch.
+- Every worker includes the tests of its own part, and the review of the final PR rejects the work without them. Use a separate test worker only for end-to-end tests: a sub-issue of the parent that you start when the pieces it tests are merged into the issue branch.
 {{PARALLEL}}
 
 ### Integrating a sub-PR
 
-- Run ` + "`delegient pr merge-sub <pr-number> --url <pr-url> --expected-head-sha <sha>`" + ` once CI ran and passed, the reviewer approved the current head and there are no conflicts. The daemon merges with a merge commit and checks all of that itself; never squash, rebase or merge by any other route.
+- Run ` + "`delegient pr merge-sub <pr-number> --url <pr-url> --expected-head-sha <sha>`" + ` once CI ran and passed and there are no conflicts. A piece needs no review: never request one for a sub-PR on your own. The daemon refuses while a review of the sub-PR is running or asked for changes on that commit. The daemon merges with a merge commit and checks all of that itself; never squash, rebase or merge by any other route.
 - If it answers SUB_PR_NO_CHECKS, no check ran on that sub-PR (for example when CI only runs on PRs to {{DEFAULT}}): do not retry, and tell the person so they can merge it. SUB_PR_NOT_READY goes back to the worker with what is missing. SUB_PR_AUTO_MERGE_OFF means the project merges sub-PRs by hand: wait, and tell the person when sub-PRs are ready.
 - You never merge into {{DEFAULT}}, and never merge into the default branch by any route. The daemon refuses it even if you try.
 - A sub-PR that is not merged yet is not finished: keep routing CI and review feedback to its worker.
@@ -396,9 +397,20 @@ Everything you execute is tracked in GitHub as a parent issue with one sub-issue
 - Sync with ` + "`delegient pr sync <final-pr-number> --url <final-pr-url> --expected-head-sha <sha>`" + `: it merges {{DEFAULT}} into the issue branch and you never rebase, because a rebase rewrites a branch that open sub-PRs start from. Do not sync while sub-PRs are about to merge: merge them first, then sync.
 - If it answers SYNC_CONFLICTS, spawn a worker for a sync sub-issue: it resolves the conflicts and opens its PR to the issue branch, which passes the same checks and integration as any piece.
 
+### One review, at the end
+
+An issue is reviewed once, on its final PR, not piece by piece.
+
+1. Independent workers work in parallel, as above.
+2. Each piece is merged into the issue branch once its CI passed and it has no conflicts, with no reviewer.
+3. With every piece merged and the branch in sync, request one review of the final PR, even while it is a draft: run ` + "`git fetch origin`" + ` first, so the reviewer can read the commit, then ` + "`delegient review trigger --pr <final-pr-url>`" + `. The verdict and the findings come to you. If it says there is no tracked PR, the final PR is not linked to you yet: check that the plan is registered and try again in a minute.
+4. If it asks for changes, hand each finding to the worker who built that part with ` + "`delegient send`" + `; you fix nothing yourself. If that worker has ended, resume it with ` + "`delegient session restore <worker-session-id>`" + `; if it cannot be resumed, spawn another worker for that part. Its correction is a new PR to the issue branch. Findings of different parts are fixed at the same time.
+5. Once every correction is merged into the issue branch, sync and fetch again and request the review of the final PR again: once per batch of corrections, not one per correction.
+6. When the reviewer approves, mark the final PR ready as below. The person reviews it and merges it into {{DEFAULT}}.
+
 ### Closing
 
-- When every sub-issue is merged into the issue branch: sync, then mark the final PR ready (` + "`gh pr ready`" + `) with a body whose closing line lists the parent and every sub-issue, ` + "`Closes #<parent>, #<sub-issue>, ...`" + `, so GitHub closes them all when it lands on {{DEFAULT}}. Then tell the person.
+- When every sub-issue is merged into the issue branch and the review of the final PR approved: sync, then mark the final PR ready (` + "`gh pr ready`" + `) with a body whose closing line lists the parent and every sub-issue, ` + "`Closes #<parent>, #<sub-issue>, ...`" + `, so GitHub closes them all when it lands on {{DEFAULT}}. Then tell the person.
 - The person reviews and merges the final PR, whatever the project settings are. The orchestrator never merges the final PR.
 - Keep the parent issue current: a checklist of the sub-issues with each one's progress (in progress, PR open, merged into the issue branch), and a link to the final PR.`
 

@@ -398,30 +398,22 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 			}
 		}
 	}
-	var (
-		scopeAuto   bool
-		autoProject domain.ProjectRecord
-	)
+	var autoProject domain.ProjectRecord
 	if source == domain.ReviewTriggerAuto {
 		if reason := autoReviewSessionReason(worker, e.clock()); reason != "" {
 			return TriggerResult{SkipReason: reason}, nil
 		}
-		if !worker.AutoReviewEnabled {
-			// The session's own switch is off: only sub-PRs into an issue
-			// branch stay in scope, because the project requires their review.
-			scopeAuto = true
-			project, _, err := e.projects.GetProject(ctx, string(worker.ProjectID))
-			if err != nil {
-				return TriggerResult{}, err
-			}
-			autoProject = project
-			tracked, err := e.prs.ListPRsBySession(ctx, workerID)
-			if err != nil {
-				return TriggerResult{}, err
-			}
-			if len(AutoReviewScope(ctx, worker, autoProject, tracked, e.defaultBranch)) == 0 {
-				return TriggerResult{SkipReason: "disabled"}, nil
-			}
+		project, _, err := e.projects.GetProject(ctx, string(worker.ProjectID))
+		if err != nil {
+			return TriggerResult{}, err
+		}
+		autoProject = project
+		tracked, err := e.prs.ListPRsBySession(ctx, workerID)
+		if err != nil {
+			return TriggerResult{}, err
+		}
+		if len(AutoReviewScope(ctx, worker, autoProject, tracked, e.defaultBranch)) == 0 && (len(tracked) > 0 || !worker.AutoReviewEnabled) {
+			return TriggerResult{SkipReason: "disabled"}, nil
 		}
 	}
 	if worker.IsTerminated {
@@ -444,7 +436,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	if strings.TrimSpace(opts.PRURL) == "" && !hasOpenPR(prs) {
 		noOpenPR = noTrackedPRMessage(worker, opts.BranchPRLookupFoundNone)
 	}
-	if scopeAuto {
+	if source == domain.ReviewTriggerAuto {
 		prs = AutoReviewScope(ctx, worker, autoProject, prs, e.defaultBranch)
 	}
 	if want := strings.TrimSpace(opts.PRURL); want != "" {

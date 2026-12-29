@@ -74,12 +74,12 @@ func newPRMergeSubCommand(ctx *commandContext) *cobra.Command {
 		use:   "merge-sub <pr-number>",
 		short: "Merge a worker's sub-PR into its issue branch (orchestrators only)",
 		long: "Merge a worker's sub-PR into its issue branch with a merge commit. Only an orchestrator session may run it, " +
-			"and the daemon merges only when CI ran and passed at the exact head, the reviewer approved that head, and " +
-			"there are no conflicts. It never merges into the default branch. When no check ran, the daemon refuses " +
+			"and the daemon merges only when CI ran and passed at the exact head, there are no conflicts and no review " +
+			"of the sub-PR is running or asked for changes on that head. It needs no review of its own. It never merges into the default branch. When no check ran, the daemon refuses " +
 			"(SUB_PR_NO_CHECKS) and a person must merge the sub-PR. Both --url and --expected-head-sha are required.",
 		route:   "merge-sub",
 		urlHelp: "Full URL of the tracked sub-PR (required)",
-		shaHelp: "Head commit SHA of the sub-PR that CI and the reviewer checked (required)",
+		shaHelp: "Head commit SHA of the sub-PR that CI checked (required)",
 		done:    "merged sub-PR #%d into its issue branch with a merge commit",
 	})
 }

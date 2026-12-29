@@ -103,8 +103,7 @@ type ProjectConfig struct {
 	// sub-PRs into the issue branch by itself. Nil keeps the default (on), so only
 	// an explicit false is stored. It only concerns PRs whose target branch is an
 	// orchestrator issue branch; it never enables merging into the default branch.
-	// While on, automatic review is mandatory for those sub-PRs even when AutoReview
-	// is off for direct tasks (see AutoReviewRequiredFor).
+	// Those sub-PRs merge without a review (see AutoReviewRequiredFor).
 	AutoMergeSubPRs *bool `json:"autoMergeSubPrs,omitempty"`
 
 	// MaxParallelWorkers caps how many workers of the project hold a place at
@@ -217,13 +216,13 @@ func (c ProjectConfig) WorkerLimit() (limit int, unlimited bool) {
 	return *c.MaxParallelWorkers, false
 }
 
-// AutoReviewRequiredFor reports whether automatic review must run for a PR.
+// AutoReviewRequiredFor reports whether automatic review runs for a PR.
 // targetIsIssueBranch must be true only when the PR's base is an orchestrator
-// issue branch. Automatic review is then mandatory while AutoMergeSubPRs is on,
-// even if AutoReview is off for direct tasks. For any other target the project's
-// own AutoReview applies unchanged: this setting never reaches the default branch.
+// issue branch: an issue is reviewed once, on its final PR, so its sub-PRs are
+// never reviewed automatically. Any other target follows the project's
+// AutoReview.
 func (c ProjectConfig) AutoReviewRequiredFor(targetIsIssueBranch bool) bool {
-	return c.AutoReview || (targetIsIssueBranch && c.AutoMergeSubPRsEnabled())
+	return c.AutoReview && !targetIsIssueBranch
 }
 
 // RoleOverride overrides the harness and/or agent config for a session role.
