@@ -1600,6 +1600,9 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		branch = DefaultSpawnBranch(id, cfg.Kind, sessionPrefix(project), projectKind, m.dataDir)
 	}
 
+	// Before any prompt is queued or controller started for this session.
+	m.inheritOrchestratorChat(ctx, cfg, id)
+
 	// An asynchronous Chat spawn stops here and answers the caller. Everything
 	// below — the remote refresh, the worktree, the controller — is the same
 	// work, run in the background while the user already has the session open.

@@ -337,6 +337,114 @@ func (s *Store) createConversation(
 	}, nil
 }
 
+// TransferOrchestratorConversation hands the chat of a retired orchestrator to
+// the orchestrator that replaces it, keeping its history. It must run before the
+// successor's chat opens a conversation or queues a prompt.
+//
+// In the same transaction it settles what the predecessor left open: its queued
+// and running turns and running activities fail, and pending approval and input
+// requests stop accepting answers. A reserved provider id on a still untouched
+// conversation is released. A Chat successor also gets the context-reset
+// boundary here, so anything queued for it lands after the boundary and stays
+// visible; a Terminal successor gets none, and a later switch to Chat shows the
+// history.
+//
+// It returns domain.ErrNoConversation when from owns no conversation, which
+// callers may treat as nothing to do, and domain.ErrConversationOwned when to
+// already has one. Neither changes anything.
+func (s *Store) TransferOrchestratorConversation(ctx context.Context, from, to domain.SessionID, now time.Time) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+
+	err := s.inTx(ctx, "transfer orchestrator conversation", func(q *gen.Queries) error {
+		conversation, err := q.SelectProjectConversation(ctx, &from)
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.ErrNoConversation
+		}
+		if err != nil {
+			return fmt.Errorf("select conversation of %s: %w", from, err)
+		}
+		previous, err := q.GetSession(ctx, from)
+		if err != nil {
+			return fmt.Errorf("select session %s: %w", from, err)
+		}
+		next, err := q.GetSession(ctx, to)
+		if err != nil {
+			return fmt.Errorf("select session %s: %w", to, err)
+		}
+		if !previous.IsTerminated {
+			return fmt.Errorf("orchestrator %s is still running", from)
+		}
+		successor := rowToRecord(next)
+		if successor.Kind != domain.KindOrchestrator || successor.IsTerminated ||
+			successor.ProjectID != rowToRecord(previous).ProjectID {
+			return fmt.Errorf("session %s cannot replace orchestrator %s", to, from)
+		}
+		if _, err := q.SelectProjectConversation(ctx, &to); err == nil {
+			return domain.ErrConversationOwned
+		} else if !errors.Is(err, sql.ErrNoRows) {
+			return fmt.Errorf("select conversation of %s: %w", to, err)
+		}
+
+		if err := q.FailOrphanedConversationActivities(ctx, gen.FailOrphanedConversationActivitiesParams{
+			UpdatedAt: now, HandledBySessionID: from,
+		}); err != nil {
+			return fmt.Errorf("settle activities: %w", err)
+		}
+		if err := q.SettleOrphanedConversationTurns(ctx, gen.SettleOrphanedConversationTurnsParams{
+			CompletedAt: timeToNullTime(now), HandledBySessionID: from,
+		}); err != nil {
+			return fmt.Errorf("settle turns: %w", err)
+		}
+		if err := q.FailPendingConversationApprovals(ctx, gen.FailPendingConversationApprovalsParams{
+			UpdatedAt: now, ConversationID: conversation.ID,
+		}); err != nil {
+			return fmt.Errorf("fail pending approvals: %w", err)
+		}
+		if err := q.FailPendingConversationInputs(ctx, gen.FailPendingConversationInputsParams{
+			UpdatedAt: now, ConversationID: conversation.ID,
+		}); err != nil {
+			return fmt.Errorf("fail pending inputs: %w", err)
+		}
+
+		if err := q.TransferProjectConversation(ctx, gen.TransferProjectConversationParams{
+			CurrentSessionID: &to, UpdatedAt: now, ID: conversation.ID,
+		}); err != nil {
+			return err
+		}
+		if _, err := q.ReleaseUntouchedConversationProvider(ctx, gen.ReleaseUntouchedConversationProviderParams{
+			SessionID: &to, ProviderScopeID: uuid.NewString(),
+		}); err != nil {
+			return fmt.Errorf("release untouched provider: %w", err)
+		}
+		if successor.Mode != domain.SessionModeChat || conversation.LatestSequence <= 0 {
+			return nil
+		}
+		sequence, err := q.NextConversationSequence(ctx, gen.NextConversationSequenceParams{
+			UpdatedAt: now, ID: conversation.ID,
+		})
+		if err != nil {
+			return fmt.Errorf("allocate reset boundary sequence: %w", err)
+		}
+		return q.InsertConversationActivity(ctx, gen.InsertConversationActivityParams{
+			ID:             uuid.NewString(),
+			ConversationID: conversation.ID,
+			Sequence:       sequence,
+			Kind:           domain.ActivityKindSystem,
+			Status:         domain.ActivityStatusCompleted,
+			Summary:        "Agent context reset.",
+			DetailJson:     `{"event":"context.reset","reason":"orchestrator replaced"}`,
+			ProviderItemID: domain.ConversationContextResetProviderItemID(to),
+			CreatedAt:      now,
+			UpdatedAt:      now,
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("transfer orchestrator conversation from %s to %s: %w", from, to, err)
+	}
+	return nil
+}
+
 // adoptProvisioningQueue moves the rows of every other session-scoped
 // conversation the session is bound to into targetID, then detaches those rows.
 // Turns, messages, and activities keep their IDs, so a turn id a client already

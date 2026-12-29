@@ -5507,6 +5507,24 @@ func (q *Queries) SettleStreamingConversationMessagesForTurn(ctx context.Context
 	return err
 }
 
+const transferProjectConversation = `-- name: TransferProjectConversation :exec
+UPDATE conversations SET current_session_id = ?, updated_at = ?
+WHERE id = ? AND scope = 'project'
+`
+
+type TransferProjectConversationParams struct {
+	CurrentSessionID *domain.SessionID
+	UpdatedAt        time.Time
+	ID               string
+}
+
+// Only a replacement moves a project conversation, from the retired
+// orchestrator to its successor.
+func (q *Queries) TransferProjectConversation(ctx context.Context, arg TransferProjectConversationParams) error {
+	_, err := q.db.ExecContext(ctx, transferProjectConversation, arg.CurrentSessionID, arg.UpdatedAt, arg.ID)
+	return err
+}
+
 const updateConversationAccount = `-- name: UpdateConversationAccount :exec
 UPDATE conversations
 SET account_json = ?, updated_at = ?

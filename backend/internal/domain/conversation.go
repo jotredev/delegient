@@ -843,6 +843,10 @@ type ConversationActivity struct {
 // starts, and a reader should show an empty conversation rather than an error.
 var ErrNoConversation = errors.New("session has no conversation")
 
+// ErrConversationOwned reports that a session cannot receive an orchestrator
+// conversation because it already holds one of its own.
+var ErrConversationOwned = errors.New("session already owns an orchestrator conversation")
+
 // ErrNoQueuedTurn reports that nothing is waiting to be sent. Draining an empty
 // queue is the normal case, not an error.
 var ErrNoQueuedTurn = errors.New("no queued turn")

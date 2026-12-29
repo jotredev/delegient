@@ -142,6 +142,12 @@ LIMIT 1;
 -- name: SelectProjectConversation :one
 SELECT * FROM conversations WHERE current_session_id = ? AND scope = 'project' LIMIT 1;
 
+-- Only a replacement moves a project conversation, from the retired
+-- orchestrator to its successor.
+-- name: TransferProjectConversation :exec
+UPDATE conversations SET current_session_id = ?, updated_at = ?
+WHERE id = ? AND scope = 'project';
+
 -- name: SelectConversationByID :one
 SELECT * FROM conversations WHERE id = ? LIMIT 1;
 

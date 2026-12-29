@@ -1916,7 +1916,7 @@ func (q *Queries) SessionIDExists(ctx context.Context, id domain.SessionID) (boo
 const sessionIsSeed = `-- name: SessionIsSeed :one
 SELECT EXISTS(
     SELECT 1 FROM sessions
-    WHERE id = ?
+    WHERE sessions.id = ?
       AND is_terminated = 0
       AND workspace_path = ''
       AND runtime_handle_id = ''
@@ -1926,6 +1926,11 @@ SELECT EXISTS(
       AND latest_user_prompt_at IS NULL
       AND latest_assistant_update = ''
       AND native_transcript_path = ''
+      AND NOT EXISTS (
+          SELECT 1 FROM conversations
+          WHERE conversations.current_session_id = sessions.id
+            AND conversations.scope = 'project' AND conversations.latest_sequence > 0
+      )
 ) AS is_seed
 `
 

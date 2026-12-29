@@ -727,8 +727,8 @@ func TestProvisioningRetryStillReservesBoundaryForPriorProviderHistory(t *testin
 	}
 }
 
-// A replacement orchestrator from an older build holds the project conversation,
-// whose branch still names its predecessor's provider thread. Its first controller is a fresh
+// A replacement orchestrator takes over the project conversation, whose branch
+// still names its predecessor's provider thread. Its first controller is a fresh
 // provider thread, so it needs its own boundary. Without one only the session
 // learned the new handle, and the next resume was refused because the branch and
 // session handles disagree.
@@ -776,7 +776,9 @@ func TestReplacementOrchestratorFirstStartReservesBoundaryForInheritedThread(t *
 	if _, err := svc.Send(ctx, id, ports.ChatUserMessage{Text: "opening brief", Origin: domain.MessageOriginHuman}); err != nil {
 		t.Fatal(err)
 	}
-	handConversationTo(t, st, project.ID, id)
+	if err := st.TransferOrchestratorConversation(ctx, previous.ID, id, now); err != nil {
+		t.Fatal(err)
+	}
 	var boundary *domain.ConversationBranch
 	if _, err := svc.Start(ctx, chatsvc.StartConfig{
 		SessionID: id, ProjectID: testProject, Kind: domain.KindOrchestrator,
@@ -910,7 +912,9 @@ func TestUnansweredReplacementOrchestratorStartsFreshAfterRestart(t *testing.T) 
 	if err := st.UpdateSession(ctx, previous); err != nil {
 		t.Fatal(err)
 	}
-	handConversationTo(t, st, project.ID, id)
+	if err := st.TransferOrchestratorConversation(ctx, previous.ID, id, now); err != nil {
+		t.Fatal(err)
+	}
 
 	svc := chatsvc.New(chatsvc.Options{
 		Store: st, Sessions: st, Reader: fullSnapshotReader(st),

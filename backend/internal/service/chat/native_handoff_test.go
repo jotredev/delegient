@@ -55,7 +55,12 @@ func TestNativeChatHandoffAtomicPublication(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			handConversationTo(t, f.store, f.conversation.ID, f.target.ID)
+			// The retired source holds the chat again, and its replacement
+			// takes it over, which settles what the source left open.
+			handConversationTo(t, f.store, f.conversation.ID, f.source.ID)
+			if err := f.store.TransferOrchestratorConversation(ctx, f.source.ID, f.target.ID, f.now); err != nil {
+				t.Fatal(err)
+			}
 			conversation, err := f.store.ConversationForSession(ctx, f.target.ID)
 			if err != nil {
 				t.Fatal(err)
@@ -186,6 +191,16 @@ func TestNativeChatHandoffAtomicPublication(t *testing.T) {
 				t.Fatal(readErr)
 			}
 			published := scenario == "success" || scenario == "competing_orchestrator"
+			for _, turn := range rows.Turns {
+				if turn.ID == "old-turn" && turn.State != domain.TurnStateFailed {
+					t.Fatalf("predecessor turn state = %s, want failed", turn.State)
+				}
+			}
+			for _, activity := range rows.Activities {
+				if activity.RequestID != "" && activity.Status != domain.ActivityStatusFailed {
+					t.Fatalf("predecessor request status = %s, want failed: %+v", activity.Status, activity)
+				}
+			}
 			if published {
 				if rows.Conversation.SessionID != f.target.ID || rows.Conversation.ActiveBranchID != handoff.BoundaryID || len(rows.Messages) != 3 {
 					t.Fatalf("incomplete publication: %+v", rows)

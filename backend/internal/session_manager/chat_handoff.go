@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 // A mismatch alone is never proof: only the coordinator's exact native identity
@@ -101,4 +103,24 @@ func reserveChatProviderHandoff(ctx context.Context, store chatProviderOwnership
 		PreviousBranchID: branch.ID, PreviousSequence: conversation.LatestSequence,
 		ExpectedControllerOwner: rec.ControllerOwner(),
 	}, nil
+}
+
+// inheritOrchestratorChat moves the chat of the orchestrator cfg replaces to the
+// new session. A failure leaves the history with the retired session and does
+// not fail the spawn, which would leave the project without the replacement.
+func (m *Manager) inheritOrchestratorChat(ctx context.Context, cfg ports.SpawnConfig, id domain.SessionID) {
+	if cfg.ReplacesSessionID == "" || cfg.Kind != domain.KindOrchestrator {
+		return
+	}
+	store, ok := m.store.(interface {
+		TransferOrchestratorConversation(context.Context, domain.SessionID, domain.SessionID, time.Time) error
+	})
+	if !ok {
+		return
+	}
+	err := store.TransferOrchestratorConversation(ctx, cfg.ReplacesSessionID, id, m.clock())
+	if err != nil && !errors.Is(err, domain.ErrNoConversation) {
+		m.logger.Warn("spawn: replaced orchestrator's chat was not carried over",
+			"sessionID", id, "replaces", cfg.ReplacesSessionID, "error", err)
+	}
 }
