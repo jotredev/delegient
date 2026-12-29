@@ -113,29 +113,15 @@ afterEach(() => {
 });
 
 describe("WorkflowMap", () => {
-	it("the worker to reviewer line turns coral when changes arrive later, with no extra line", async () => {
+	it("the final PR to reviewer line turns coral when changes arrive later, with no extra line", async () => {
 		const base = workflowDemoPlan("midflight", "s1");
-		const plain = {
-			...base,
-			nodes: base.nodes.map((n) =>
-				n.subIssue.number === 43
-					? { ...n, displayStatus: "Working", reviewer: n.reviewer ? { ...n.reviewer, state: "reviewing" as const, status: "reviewing" as const } : n.reviewer }
-					: n,
-			),
-		};
-		const { container, rerenderPlan } = renderMap(plain);
+		const reviewed = (status: "reviewing" | "changes_requested") => ({ ...base, finalReview: { ...base.finalReview!, state: status, status } });
+		const { container, rerenderPlan } = renderMap(reviewed("reviewing"));
 		await settle();
-		const line = () => container.querySelector('[data-edge-id="review:node-43"]');
+		const line = () => container.querySelector('[data-edge-id="review:final"]');
 		expect(line()?.getAttribute("stroke")).toBe("var(--wf-edge)");
 		const lines = container.querySelectorAll("[data-edge-id]").length;
-		rerenderPlan({
-			...plain,
-			nodes: plain.nodes.map((n) =>
-				n.subIssue.number === 43
-					? { ...n, displayStatus: "Addressing comments", reviewer: n.reviewer ? { ...n.reviewer, state: "changes_requested" as const, status: "changes_requested" as const } : n.reviewer }
-					: n,
-			),
-		});
+		rerenderPlan(reviewed("changes_requested"));
 		await settle();
 		expect(line()?.getAttribute("stroke")).toBe("var(--sb-coral)");
 		expect(container.querySelectorAll("[data-edge-id]")).toHaveLength(lines);
@@ -144,8 +130,8 @@ describe("WorkflowMap", () => {
 	it("renders one node per map node from a plan", async () => {
 		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
 		await settle();
-		// issue + 4 workers + 4 reviewers + final + sync + end
-		expect(container.querySelectorAll("[data-workflow-node]")).toHaveLength(12);
+		// issue + 4 workers + final + one reviewer + sync + end
+		expect(container.querySelectorAll("[data-workflow-node]")).toHaveLength(9);
 	});
 
 	it("hides the canvas until the first layout", async () => {
@@ -163,30 +149,18 @@ describe("WorkflowMap", () => {
 		await settle();
 		const issue = nodePosition(container, "issue");
 		const worker = nodePosition(container, "worker:node-41");
-		const reviewer = nodePosition(container, "reviewer:node-41");
 		const final = nodePosition(container, "final");
+		const reviewer = nodePosition(container, "review");
 		expect(issue.x).toBeLessThan(worker.x);
-		expect(worker.x).toBeLessThan(reviewer.x);
-		expect(reviewer.x).toBeLessThan(final.x);
+		expect(worker.x).toBeLessThan(final.x);
+		expect(final.x).toBeLessThan(reviewer.x);
 
 		paneWidth = 400;
 		await settle();
-		const ids = ["issue", "worker:node-41", "reviewer:node-41", "worker:node-42", "final", "sync", "end"];
+		const ids = ["issue", "worker:node-41", "worker:node-42", "final", "review", "sync", "end"];
 		const ys = ids.map((id) => nodePosition(container, id).y);
 		expect([...ys].sort((a, b) => a - b)).toEqual(ys);
 		expect(new Set(ys).size).toBe(ids.length);
-	});
-
-	it("stretches both cards of a row to one height without growing on the next measure", async () => {
-		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
-		await settle();
-		await settle();
-		const height = (id: string) => (container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement).style.minHeight;
-		// The mock gives every element the same height, so a card is its content plus its footer.
-		expect(height("worker:node-41")).toBe("240px");
-		expect(height("reviewer:node-41")).toBe("240px");
-		expect(height("issue")).toBe("");
-		expect(nodePosition(container, "worker:node-41").y).toBe(nodePosition(container, "reviewer:node-41").y);
 	});
 
 	it("never fits to a hidden pane, and fits the layout of the pane's own orientation", async () => {
@@ -230,13 +204,12 @@ describe("WorkflowMap", () => {
 		expect(setViewportSpy.mock.calls[1][0].y).toBe(0);
 	});
 
-	it("hovering a worker keeps its reviewer, the issue and its dependencies lit and dims the rest; leaving clears it", async () => {
+	it("hovering a worker keeps the issue and its dependencies lit and dims the rest; leaving clears it", async () => {
 		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
 		await settle();
 		const card = (id: string) => container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement;
 		fireEvent.pointerEnter(card("worker:node-43"));
 		expect(card("worker:node-43")).not.toHaveAttribute("data-dimmed");
-		expect(card("reviewer:node-43")).not.toHaveAttribute("data-dimmed");
 		expect(card("issue")).not.toHaveAttribute("data-dimmed");
 		expect(card("worker:node-41")).not.toHaveAttribute("data-dimmed");
 		expect(card("worker:node-44")).not.toHaveAttribute("data-dimmed");
@@ -286,7 +259,7 @@ describe("WorkflowMap", () => {
 	it("draws dotted handles at the ends of every line and no arrowheads", async () => {
 		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
 		await settle();
-		expect(container.querySelectorAll(".react-flow__handle").length).toBeGreaterThanOrEqual(20);
+		expect(container.querySelectorAll(".react-flow__handle").length).toBeGreaterThanOrEqual(16);
 		expect(container.querySelectorAll("path[data-edge-kind]").length).toBeGreaterThan(10);
 		expect(container.querySelector("marker")).toBeNull();
 	});
@@ -308,7 +281,7 @@ describe("WorkflowMap", () => {
 		// The content layer never covers the overlay; only the controls inside it take the pointer back.
 		expect([...card.children].find((c) => c.className.includes("pointer-events-none"))).toBeDefined();
 		expect(content).not.toBeNull();
-		for (const id of ["issue", "reviewer:node-42", "final", "sync", "end"]) {
+		for (const id of ["issue", "review", "final", "sync", "end"]) {
 			const el = container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement;
 			expect(el.className, id).toContain("pointer-events-auto");
 		}
@@ -328,8 +301,14 @@ describe("WorkflowMap", () => {
 		const button = (id: string) => container.querySelector(`[data-workflow-node="${id}"] button[aria-pressed]`) as HTMLElement;
 		button("worker:node-41").focus();
 		fireEvent.keyDown(button("worker:node-41"), { key: "ArrowRight" });
-		expect(button("reviewer:node-41")).toHaveFocus();
-		fireEvent.keyDown(button("reviewer:node-41"), { key: "ArrowLeft" });
+		expect(button("final")).toHaveFocus();
+		fireEvent.keyDown(button("final"), { key: "ArrowRight" });
+		expect(button("review")).toHaveFocus();
+		fireEvent.keyDown(button("review"), { key: "ArrowLeft" });
+		fireEvent.keyDown(button("final"), { key: "ArrowLeft" });
+		// Back to the worker nearest the PR's height.
+		expect(button("worker:node-42")).toHaveFocus();
+		fireEvent.keyDown(button("worker:node-42"), { key: "ArrowUp" });
 		expect(button("worker:node-41")).toHaveFocus();
 		fireEvent.keyDown(button("worker:node-41"), { key: "ArrowDown" });
 		expect(button("worker:node-42")).toHaveFocus();

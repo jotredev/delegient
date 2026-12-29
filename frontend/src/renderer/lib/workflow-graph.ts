@@ -1,5 +1,5 @@
 import type { components } from "../../api/schema";
-import { isReturned, issuePillView, reviewerCardStatus, reviewerCardView, workerPillView, type StateView } from "./workflow-presentation";
+import { issuePillView, reviewerCardStatus, reviewerCardView, workerPillView, type StateView } from "./workflow-presentation";
 
 export type WorkflowPlan = components["schemas"]["WorkflowPlan"];
 export type MapOrientation = "horizontal" | "vertical";
@@ -20,13 +20,13 @@ export type WaitingChip = {
 export type MapNodeData =
 	| { kind: "issue"; plan: WorkflowPlan }
 	| { kind: "worker"; plan: WorkflowPlan; node: WorkflowNode; waitingOn: WaitingChip[] }
-	| { kind: "reviewer"; plan: WorkflowPlan; node: WorkflowNode; reviewer: WorkflowReviewer; synthesized: boolean }
+	| { kind: "reviewer"; plan: WorkflowPlan; reviewer: WorkflowReviewer }
 	| { kind: "final"; plan: WorkflowPlan }
 	| { kind: "sync"; plan: WorkflowPlan; node: WorkflowNode | null }
 	| { kind: "end"; plan: WorkflowPlan };
 
 export type MapEdgeKind = "plan" | "review" | "merge" | "tail";
-export type MapEdgeData = { kind: MapEdgeKind; integrated: boolean; pulse: "none" | "working" | "return"; /** The review asked for changes: the worker to reviewer line is red. */ changes?: boolean };
+export type MapEdgeData = { kind: MapEdgeKind; integrated: boolean; pulse: "none" | "working"; /** The final review asked for changes: its line is red. */ changes?: boolean; /** The work is not in yet. */ dashed?: boolean };
 
 export type MapNode = { id: string; type: MapNodeKind; data: MapNodeData; position: { x: number; y: number } };
 export type MapEdge = {
@@ -43,13 +43,14 @@ export type WorkflowGraph = { nodes: MapNode[]; edges: MapEdge[] };
 export const mapId = {
 	issue: "issue" as const,
 	worker: (id: string) => `worker:${id}`,
-	reviewer: (id: string) => `reviewer:${id}`,
+	/** The one review, of the final PR. */
+	review: "review" as const,
 	final: "final" as const,
 	sync: "sync" as const,
 	end: "end" as const,
 };
 
-const SYNTHESIZED_REVIEWER: WorkflowReviewer = {
+const NO_REVIEW: WorkflowReviewer = {
 	reviewId: "",
 	agent: "",
 	rounds: [],
@@ -58,6 +59,11 @@ const SYNTHESIZED_REVIEWER: WorkflowReviewer = {
 	state: "waiting_pr",
 	status: "no_pr",
 };
+
+/** The plan's one reviewer lane; a plan without one reads as never requested. */
+export function finalReviewOf(plan: Pick<WorkflowPlan, "finalReview">): WorkflowReviewer {
+	return plan.finalReview ?? NO_REVIEW;
+}
 
 function compareNodes(a: WorkflowNode, b: WorkflowNode): number {
 	return a.position - b.position || a.id.localeCompare(b.id);
@@ -85,9 +91,6 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 
 	for (const node of workers) {
 		const workerId = mapId.worker(node.id);
-		const reviewerId = mapId.reviewer(node.id);
-		const reviewer = node.reviewer ?? SYNTHESIZED_REVIEWER;
-		const returned = isReturned(node, reviewer);
 		const working = node.displayStatus === "Working";
 
 		nodes.push({
@@ -108,28 +111,15 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 				})),
 			},
 		});
-		nodes.push({
-			id: reviewerId,
-			type: "reviewer",
-			position: { x: 0, y: 0 },
-			data: { kind: "reviewer", plan, node, reviewer, synthesized: node.reviewer === null },
-		});
-
 		edge(`plan:${node.id}`, mapId.issue, workerId, vertical ? "out-spine" : "out", "in", {
 			kind: "plan",
 			integrated: node.state === "integrated",
 			pulse: working ? "working" : "none",
 		});
-		edge(`review:${node.id}`, workerId, reviewerId, vertical ? "out-spine" : "out", "in", {
-			kind: "review",
-			integrated: node.state === "integrated",
-			// The dots run back to the worker while it fixes what was asked; vertically the line is the spine.
-			pulse: reviewer.status === "reviewing" ? "working" : returned && !vertical ? "return" : "none",
-			changes: node.state !== "integrated" && reviewerCardStatus(reviewer, node) === "changes_requested",
-		});
-		edge(`merge:${node.id}`, reviewerId, mapId.final, vertical ? "out-rail" : "out", vertical ? "in-rail" : "in", {
+		edge(`merge:${node.id}`, workerId, mapId.final, vertical ? "out-rail" : "out", vertical ? "in-rail" : "in", {
 			kind: "merge",
 			integrated: node.state === "integrated",
+			dashed: node.state !== "integrated" && node.state !== "done",
 			pulse: "none",
 		});
 	}
@@ -137,9 +127,18 @@ export function buildWorkflowGraph(plan: WorkflowPlan, orientation: MapOrientati
 	nodes.push({ id: mapId.final, type: "final", data: { kind: "final", plan }, position: { x: 0, y: 0 } });
 	const tail = { kind: "tail", integrated: planIntegrated, pulse: "none" } as const;
 	const out = vertical ? "out-spine" : "out";
+	const reviewer = finalReviewOf(plan);
+	const merged = plan.finalPr?.state === "merged";
+	nodes.push({ id: mapId.review, type: "reviewer", data: { kind: "reviewer", plan, reviewer }, position: { x: 0, y: 0 } });
+	edge("review:final", mapId.final, mapId.review, out, "in", {
+		kind: "review",
+		integrated: merged,
+		pulse: reviewer.status === "reviewing" ? "working" : "none",
+		changes: !merged && reviewer.status === "changes_requested",
+	});
 	// The sync-with-main node is always drawn: a ghost card when the daemon has no `sync` node.
 	nodes.push({ id: mapId.sync, type: "sync", data: { kind: "sync", plan, node: syncNode }, position: { x: 0, y: 0 } });
-	edge("tail:final-sync", mapId.final, mapId.sync, out, "in", tail);
+	edge("tail:review-sync", mapId.review, mapId.sync, out, "in", tail);
 	edge("tail:sync-end", mapId.sync, mapId.end, out, "in", tail);
 	nodes.push({ id: mapId.end, type: "end", data: { kind: "end", plan }, position: { x: 0, y: 0 } });
 
@@ -175,7 +174,7 @@ export function activeNodeIds(graph: WorkflowGraph): Set<string> | null {
 		const data = node.data;
 		let view: StateView | null = null;
 		if (data.kind === "worker") view = workerPillView(data.node);
-		else if (data.kind === "reviewer") view = reviewerCardView(data.reviewer, data.node);
+		else if (data.kind === "reviewer") view = reviewerCardView(reviewerCardStatus(data.reviewer, data.plan.finalPr?.state));
 		else if (data.kind === "issue") view = issuePillView(data.plan);
 		else if (data.kind === "sync") {
 			if (data.node) view = workerPillView(data.node);

@@ -32463,6 +32463,7 @@ components:
           - waiting_human
           - ready_to_integrate
           - integrated
+          - done
           - failed
           - terminated
           type: string
@@ -32679,7 +32680,6 @@ components:
           anyOf:
           - type: "null"
           - $ref: '#/components/schemas/WorkflowReviewerResponse'
-            type: object
         state:
           enum:
           - waiting_deps
@@ -32691,6 +32691,7 @@ components:
           - waiting_human
           - ready_to_integrate
           - integrated
+          - done
           - failed
           - terminated
           type: string
@@ -32764,6 +32765,11 @@ components:
           - type: "null"
           - $ref: '#/components/schemas/WorkflowFinalPR'
             type: object
+        finalReview:
+          anyOf:
+          - type: "null"
+          - $ref: '#/components/schemas/WorkflowReviewerResponse'
+            type: object
         finishedAt:
           format: date-time
           type:
@@ -32813,6 +32819,7 @@ components:
       - issue
       - defaultBranch
       - finalPr
+      - finalReview
       - estimateSeconds
       - startedAt
       - finishedAt

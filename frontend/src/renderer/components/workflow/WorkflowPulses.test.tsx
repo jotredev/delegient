@@ -37,8 +37,8 @@ describe("WorkflowPulses", () => {
 		expect(animate.mock.calls[0][1]).toMatchObject({ duration: 2200, iterations: Infinity, easing: "linear" });
 	});
 
-	it("staggers the two return pulses with negative delays", () => {
-		render(<WorkflowPulses d="M0 0" pathRef={pathRef()} tone="return" />);
+	it("staggers several pulses with negative delays", () => {
+		render(<WorkflowPulses d="M0 0" pathRef={pathRef()} tone="working" count={2} durationMs={2400} />);
 		expect(animate).toHaveBeenCalledTimes(2);
 		expect(animate.mock.calls.map((c) => c[1].delay)).toEqual([-0, -1200]);
 		expect(animate.mock.calls[0][1].duration).toBe(2400);
@@ -53,7 +53,7 @@ describe("WorkflowPulses", () => {
 	});
 
 	it("cancels on unmount", () => {
-		const { unmount } = render(<WorkflowPulses d="M0 0" pathRef={pathRef()} tone="return" />);
+		const { unmount } = render(<WorkflowPulses d="M0 0" pathRef={pathRef()} tone="working" count={2} />);
 		unmount();
 		expect(cancel).toHaveBeenCalledTimes(2);
 	});

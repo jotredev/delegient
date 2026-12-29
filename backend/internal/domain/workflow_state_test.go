@@ -4,6 +4,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/pkg/contract"
 )
 
 func wfSession(status SessionStatus, act ActivityState) *Session {
@@ -65,6 +67,15 @@ func TestDeriveNodeState(t *testing.T) {
 		{"terminated", NodeFacts{Session: term}, NodeTerminated},
 		{"exited", NodeFacts{Session: wfSession(StatusExited, ActivityExited)}, NodeFailed},
 		{"terminated after merge is integrated", NodeFacts{Session: term, IssueBranch: issueBranch, PRs: subPR(func(p *PRFacts) { p.Merged = true })}, NodeIntegrated},
+		{"reported done without a PR", NodeFacts{Session: wfSession(StatusIdle, ActivityIdle), IssueBranch: issueBranch, ReportedDone: true}, NodeDone},
+		{"reported done then session terminated", NodeFacts{Session: term, IssueBranch: issueBranch, ReportedDone: true}, NodeDone},
+		{"reported done then agent exited", NodeFacts{Session: wfSession(StatusExited, ActivityExited), IssueBranch: issueBranch, ReportedDone: true}, NodeDone},
+		{"reported done but still working", NodeFacts{Session: wfSession(StatusWorking, ActivityActive), IssueBranch: issueBranch, ReportedDone: true}, NodeWorking},
+		{"reported done but waiting on a background task", NodeFacts{Session: &Session{Status: StatusIdle, DisplayStatus: contract.DisplayBackgroundTask}, ReportedDone: true}, NodeWorking},
+		{"reported done but asking the person", NodeFacts{Session: wfSession(StatusNeedsInput, ActivityWaitingInput), ReportedDone: true}, NodeWaitingHuman},
+		{"reported done with a PR is not done", NodeFacts{Session: wfSession(StatusPROpen, ActivityIdle), IssueBranch: issueBranch, ReportedDone: true, PRs: subPR(func(*PRFacts) {})}, NodeWaitingCI},
+		{"reported done with a PR elsewhere is not done", NodeFacts{Session: wfSession(StatusPROpen, ActivityIdle), IssueBranch: issueBranch, ReportedDone: true, PRs: []PRFacts{{TargetBranch: "main"}}}, NodeWorking},
+		{"closed without reporting stays terminated", NodeFacts{Session: term, IssueBranch: issueBranch}, NodeTerminated},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

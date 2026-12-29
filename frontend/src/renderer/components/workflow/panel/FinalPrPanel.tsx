@@ -3,7 +3,7 @@ import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import type { MessageKey } from "../../../i18n/messages";
 import { formatClockTime } from "../../../lib/format-clock";
 import { mapId } from "../../../lib/workflow-graph";
-import { finalPrChecklist, subIssueNodes, summarizeChecks } from "../../../lib/workflow-panel-model";
+import { finalPrChecklist, isFinished, subIssueNodes, summarizeChecks } from "../../../lib/workflow-panel-model";
 import { type StateView, workerPillView } from "../../../lib/workflow-presentation";
 import { cn } from "../../../lib/utils";
 import { Pressable } from "../../ui/pressable";
@@ -155,12 +155,12 @@ export function FinalPrPanel({ plan, layout = "beside", onClose, onSelect }: {
 						<p className="mb-2 text-control text-muted-foreground">{t("workflow.finalPr.missing.progress", { done: list.subIssues.done, total: list.subIssues.total })}</p>
 						<div aria-hidden="true" className="mb-3 flex h-[5px] gap-0.5 overflow-hidden rounded-full">
 							{nodes.map((node) => (
-								<i className={cn("flex-1", node.state === "integrated" ? "bg-(--sb-purple)" : "bg-(--sb-chip)")} key={node.id} />
+								<i className={cn("flex-1", isFinished(node) ? "bg-(--sb-purple)" : "bg-(--sb-chip)")} key={node.id} />
 							))}
 						</div>
 						<ul className="flex flex-col gap-2.5">
 							{nodes.map((node) => (
-								<ChecklistRow key={node.id} state={node.state === "integrated" ? "ok" : "wait"}>
+								<ChecklistRow key={node.id} state={isFinished(node) ? "ok" : "wait"}>
 									<SubIssueRow node={node} onOpen={() => onSelect({ nodeId: mapId.worker(node.id) })} />
 								</ChecklistRow>
 							))}

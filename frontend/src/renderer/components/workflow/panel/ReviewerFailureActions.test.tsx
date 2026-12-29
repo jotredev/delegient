@@ -30,12 +30,12 @@ const agent = (id: string, label: string, state = "installed") => ({
 });
 
 let client: QueryClient;
-function show() {
+function show(prUrl?: string) {
 	client = new QueryClient();
 	const invalidate = vi.spyOn(client, "invalidateQueries");
 	render(
 		<QueryClientProvider client={client}>
-			<ReviewerFailureActions currentHarness="codex" projectId="proj" workerSessionId="worker-1" />
+			<ReviewerFailureActions currentHarness="codex" projectId="proj" prUrl={prUrl} workerSessionId="worker-1" />
 		</QueryClientProvider>,
 	);
 	return invalidate;
@@ -60,6 +60,18 @@ describe("ReviewerFailureActions", () => {
 		expect(postMock).toHaveBeenCalledWith("/api/v1/sessions/{sessionId}/reviews/trigger", { ...path, body: { harness: "codex", rerun: true } });
 		await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["workflow-plan"] }));
 		expect(invalidate).toHaveBeenCalledWith({ queryKey: ["session-reviews", "worker-1"] });
+	});
+
+	it("limits both the retry and the reviewer change to the PR it was given", async () => {
+		const prUrl = "https://github.com/o/r/pull/9";
+		show(prUrl);
+		await userEvent.click(retry());
+		expect(postMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/reviews/trigger", { ...path, body: { harness: "codex", prUrl, rerun: true } });
+		await waitFor(() => expect(change()).toBeEnabled());
+		await userEvent.click(change());
+		await userEvent.click(screen.getByRole("menuitem", { name: "Claude Code" }));
+		await waitFor(() => expect(postMock).toHaveBeenCalledTimes(3));
+		expect(postMock).toHaveBeenLastCalledWith("/api/v1/sessions/{sessionId}/reviews/trigger", { ...path, body: { prUrl, rerun: true } });
 	});
 
 	it("offers the ready reviewers except the current one, then switches and relaunches", async () => {

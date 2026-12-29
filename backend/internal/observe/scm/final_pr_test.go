@@ -2,6 +2,7 @@ package scm
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 
@@ -149,5 +150,167 @@ func TestPoll_ResolvesAnAutomaticDefaultBranchForTheFinalPR(t *testing.T) {
 	}
 	if got := attributedTo(store); got != "p-orch" {
 		t.Fatalf("attributed to %q, want the orchestrator", got)
+	}
+}
+
+// backfillStore is a store that also knows which PRs are already recorded.
+type backfillStore struct{ *fakeStore }
+
+func (s backfillStore) GetPR(_ context.Context, url string) (domain.PullRequest, bool, error) {
+	for _, write := range s.writes {
+		if write.pr.URL == url {
+			return write.pr, true, nil
+		}
+	}
+	for _, prs := range s.prs {
+		for _, pr := range prs {
+			if pr.URL == url {
+				return pr, true, nil
+			}
+		}
+	}
+	return domain.PullRequest{}, false, nil
+}
+
+func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
+	const url = "https://github.com/o/r/pull/9"
+	merged := ports.SCMObservation{Fetched: true, Provider: "github", Host: "github.com", Repo: "o/r",
+		PR: ports.SCMPRObservation{URL: url, Number: 9, Merged: true, SourceBranch: "feat/19-x", TargetBranch: "main", HeadSHA: "sha9"}}
+	open := merged
+	open.PR.Merged = false
+	closed := open
+	closed.PR.Closed = true
+	tests := []struct {
+		name       string
+		obs        ports.SCMObservation
+		url        string
+		terminated bool
+		noLive     bool // every session is closed
+		archived   bool
+		recorded   bool
+		want       bool
+	}{
+		{name: "merged final PR", obs: merged, url: url, want: true},
+		{name: "orchestrator already closed", obs: merged, url: url, terminated: true, want: true},
+		{name: "no live session at all", obs: merged, url: url, terminated: true, noLive: true, want: true},
+		{name: "closed without merging", obs: closed, url: url, want: true},
+		{name: "still open is left to discovery", obs: open, url: url},
+		{name: "already recorded", obs: merged, url: url, recorded: true},
+		{name: "archived project", obs: merged, url: url, terminated: true, noLive: true, archived: true},
+		{name: "another repository", obs: merged, url: "https://github.com/x/y/pull/9"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			store := testStoreWithSession()
+			store.sessions = []domain.SessionRecord{
+				{ID: "p-orch", ProjectID: "p", Kind: domain.KindOrchestrator, IsTerminated: tt.terminated, TerminateOnPRMerge: true, Metadata: domain.SessionMetadata{Branch: "orchestrator/p-orch"}},
+				{ID: "p-1", ProjectID: "p", Kind: domain.KindWorker, IsTerminated: tt.noLive, Metadata: domain.SessionMetadata{Branch: "other"}},
+			}
+			project := domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git"}
+			if tt.archived {
+				project.ArchivedAt = time.Unix(1, 0).UTC()
+			}
+			store.projects["p"] = project
+			store.plans = []domain.WorkflowPlan{{ProjectID: "p", OrchestratorSessionID: "p-orch", IssueBranch: "feat/19-x", DefaultBranch: "main", FinalPRURL: tt.url}}
+			if tt.recorded {
+				store.prs["p-1"] = []domain.PullRequest{{URL: url, Number: 9, SessionID: "p-1", Merged: true, Provider: "github", Host: "github.com", Repo: "o/r"}}
+			}
+			provider := &fakeProvider{
+				repoGuards:   map[string]ports.SCMGuardResult{prKey(testRepo, 0): {ETag: "v2"}},
+				observations: map[string]ports.SCMObservation{prKey(testRepo, 9): tt.obs},
+			}
+			lc := &fakeLifecycle{}
+			observer := newTestObserver(store, provider, lc, time.Unix(1, 0).UTC())
+			observer.store = backfillStore{store}
+			for range 2 {
+				if err := observer.Poll(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			var written []fakeWrite
+			for _, w := range store.writes {
+				if w.pr.Number == 9 {
+					written = append(written, w)
+				}
+			}
+			if tt.archived && len(provider.fetchBatches) != 0 {
+				t.Fatalf("fetches = %d, want none for an archived project", len(provider.fetchBatches))
+			}
+			if !tt.want {
+				if len(written) != 0 {
+					t.Fatalf("writes = %+v, want none", written)
+				}
+				return
+			}
+			if len(written) != 1 || written[0].pr.SessionID != "p-orch" || written[0].pr.Merged != tt.obs.PR.Merged || written[0].pr.Closed != tt.obs.PR.Closed {
+				t.Fatalf("writes = %+v, want the settled PR once under the orchestrator", written)
+			}
+			if len(provider.fetchBatches) != 1 {
+				t.Fatalf("fetches = %d, want one", len(provider.fetchBatches))
+			}
+			if len(lc.observed) != 0 {
+				t.Fatalf("lifecycle saw %+v, want silence", lc.observed)
+			}
+		})
+	}
+}
+
+func TestPoll_PastFinalPRsBackOffWhenRateLimited(t *testing.T) {
+	limited := &testRateLimitError{retryAfter: 2 * time.Minute}
+	for name, provider := range map[string]*fakeProvider{
+		"batch error": {fetchErr: limited},
+		"per-observation error": {observations: map[string]ports.SCMObservation{
+			prKey(testRepo, 9):  {Provider: "github", Error: limited},
+			prKey(testRepo, 10): {Provider: "github", Error: limited},
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := testStoreWithSession()
+			store.sessions = []domain.SessionRecord{{ID: "p-orch", ProjectID: "p", Kind: domain.KindOrchestrator, IsTerminated: true}}
+			store.projects["p"] = domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git"}
+			for _, url := range []string{"https://github.com/o/r/pull/9", "https://github.com/o/r/pull/10"} {
+				store.plans = append(store.plans, domain.WorkflowPlan{ProjectID: "p", OrchestratorSessionID: "p-orch", FinalPRURL: url})
+			}
+			observer := newTestObserver(store, provider, &fakeLifecycle{}, time.Unix(1, 0).UTC())
+			observer.store = backfillStore{store}
+			for range 2 {
+				if err := observer.Poll(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if len(provider.fetchBatches) != 1 {
+				t.Fatalf("fetches = %d, want one until the cooldown ends", len(provider.fetchBatches))
+			}
+		})
+	}
+}
+
+func TestPoll_PastFinalPRIsAskedForAgainAfterAFailedRead(t *testing.T) {
+	const url = "https://github.com/o/r/pull/9"
+	store := testStoreWithSession()
+	store.sessions = []domain.SessionRecord{{ID: "p-orch", ProjectID: "p", Kind: domain.KindOrchestrator, IsTerminated: true}}
+	store.projects["p"] = domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git"}
+	store.plans = []domain.WorkflowPlan{{ProjectID: "p", OrchestratorSessionID: "p-orch", FinalPRURL: url}}
+	provider := &fakeProvider{
+		fetchErr: errors.New("transient fetch failure"),
+		observations: map[string]ports.SCMObservation{prKey(testRepo, 9): {Fetched: true, Provider: "github", Host: "github.com", Repo: "o/r",
+			PR: ports.SCMPRObservation{URL: url, Number: 9, Merged: true, HeadSHA: "sha9"}}},
+	}
+	observer := newTestObserver(store, provider, &fakeLifecycle{}, time.Unix(1, 0).UTC())
+	observer.store = backfillStore{store}
+	if err := observer.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.writes) != 0 {
+		t.Fatalf("writes after a failed read = %+v, want none", store.writes)
+	}
+	provider.mu.Lock()
+	provider.fetchErr = nil
+	provider.mu.Unlock()
+	if err := observer.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(store.writes) != 1 || store.writes[0].pr.URL != url || !store.writes[0].pr.Merged {
+		t.Fatalf("writes = %+v, want the merged PR recorded on the later poll", store.writes)
 	}
 }

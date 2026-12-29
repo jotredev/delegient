@@ -5,24 +5,20 @@ import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import type { MessageKey } from "../../../i18n/messages";
 import { formatClockTime } from "../../../lib/format-clock";
 import { formatTimeCompact } from "../../../lib/format-time";
-import { mapId } from "../../../lib/workflow-graph";
-import { lastRound, reviewerFailureView, reviewerNextKey, roundVerdict, ruleChecksOf, type RoundVerdict, type RuleCheck } from "../../../lib/workflow-panel-model";
-import { type StateView, reviewerCardView, toneClass, workerPillView } from "../../../lib/workflow-presentation";
+import { finalReviewOf, mapId, type WorkflowReviewer } from "../../../lib/workflow-graph";
+import { lastRound, reviewerFailureView, roundVerdict, ruleChecksOf, type RoundVerdict, type RuleCheck } from "../../../lib/workflow-panel-model";
+import { type ReviewerCardStatus, type StateView, reviewerCardStatus, reviewerCardView } from "../../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../../lib/workflow-agent";
-import { cn } from "../../../lib/utils";
 import { ChatMarkdown } from "../../chat/ChatMarkdown";
 import { Pressable } from "../../ui/pressable";
 import { ReviewerDenials } from "../ReviewerDenials";
 import { WorkflowStatusPill } from "../WorkflowStatusPill";
 import type { WorkflowSelection } from "../WorkflowMapContext";
 import { ChecklistRow, type ChecklistState } from "./ChecklistRow";
-import { ExternalButton } from "./ExternalButton";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelFrame, type PanelLayout } from "./PanelFrame";
 import { PanelSection } from "./PanelSection";
 import { ReviewerFailureActions } from "./ReviewerFailureActions";
-
-type PlanNode = WorkflowPlan["nodes"][number];
 
 const role = "font-medium text-foreground";
 
@@ -72,43 +68,110 @@ function RuleRow({ check }: { check: RuleCheck }) {
 	);
 }
 
+const nextKey: Record<ReviewerCardStatus, MessageKey> = {
+	not_requested: "workflow.reviewer.finalNext.notRequested",
+	scheduled: "workflow.reviewer.finalNext.notRequested",
+	reviewing: "workflow.reviewer.next.reviewing",
+	approved: "workflow.reviewer.finalNext.approved",
+	changes_requested: "workflow.reviewer.finalNext.changes",
+	cancelled: "workflow.reviewer.next.cancelled",
+	retrying: "workflow.reviewer.next.retrying",
+	failed: "workflow.reviewer.next.failed",
+	no_review: "workflow.reviewer.notReviewed",
+};
+
+/** The failure, every round and the rules of one reviewer lane: the final PR's, or a part's past reviews. */
+export function ReviewHistory({ reviewer, status, projectId, sessionId, noRoundsKey, settled, prUrl }: {
+	reviewer: WorkflowReviewer;
+	status: ReviewerCardStatus;
+	projectId: string;
+	/** The session the review belongs to, which a retry is asked for. */
+	sessionId: string | null;
+	noRoundsKey: MessageKey;
+	/** Nothing more will be reviewed: verdicts and history stay, but nothing is offered or promised. */
+	settled: boolean;
+	/** The PR a retry is limited to. */
+	prUrl?: string;
+}) {
+	const { t } = useTranslation();
+	const latest = lastRound(reviewer);
+	const rules = ruleChecksOf(reviewer);
+	const failure = reviewerFailureView(reviewer);
+	// Rounds are only the runs that reached a verdict, so none plus a failing streak means it never decided anything.
+	const noVerdict = reviewer.rounds.length === 0 && failure !== null;
+	const rounds = [...reviewer.rounds].sort((a, b) => a.round - b.round);
+	return (
+		<>
+			{failure ? (
+				<PanelSection title={t("workflow.reviewer.failure.title")}>
+					<p data-testid="reviewer-failure">{t("workflow.reviewer.failure.summary", { count: failure.attempts, reason: t(failure.reasonKey) })}</p>
+					{failure.denied ? <ReviewerDenials className="mt-1.5" denied={failure.denied} /> : null}
+				</PanelSection>
+			) : null}
+			{status === "failed" && sessionId && !settled ? (
+				<PanelSection title={t("workflow.reviewer.actions.title")}>
+					<ReviewerFailureActions currentHarness={reviewer.agent || reviewer.plannedAgent || ""} projectId={projectId} prUrl={prUrl} workerSessionId={sessionId} />
+				</PanelSection>
+			) : null}
+			<PanelSection title={t("workflow.reviewer.roundsTitle")}>
+				{rounds.length === 0 ? (
+					<PanelEmpty>
+						{noVerdict && failure
+							? t("workflow.reviewer.failedRounds", { count: failure.attempts, time: formatTimeCompact(failure.at) })
+							: t(noRoundsKey)}
+					</PanelEmpty>
+				) : (
+					<ol className="flex flex-col" data-testid="reviewer-rounds">
+						{rounds.map((round) => (
+							<Round key={round.runId || round.round} model={round.reviewerModel ?? ""} round={round} running={status === "reviewing" && round.round === latest?.round} />
+						))}
+					</ol>
+				)}
+			</PanelSection>
+			{settled && latest === null ? null : (
+				<PanelSection title={t("workflow.reviewer.rules")}>
+					<p className="mb-2.5 text-control text-muted-foreground" data-testid="rules-intro">
+						{t(noVerdict ? "workflow.reviewer.rulesNoVerdict" : rules.intro === "unavailable" ? "workflow.reviewer.rulesUnavailable" : rules.intro === "pending" ? "workflow.reviewer.rulesPending" : "workflow.reviewer.rulesDone")}
+					</p>
+					{rules.checks.length > 0 ? (
+						<ul className="flex flex-col gap-2.5" data-testid="reviewer-rules">
+							{rules.checks.map((check) => (
+								<RuleRow check={check} key={check.id || check.text} />
+							))}
+						</ul>
+					) : null}
+				</PanelSection>
+			)}
+		</>
+	);
+}
+
 /**
- * The panel of a reviewer card: who it reviews, what it checks, every round with its verdict and text, what
- * happens next and the project rules it checked one by one. Nothing the daemon does not report is written here.
+ * The panel of the one reviewer card: what it reviews (the issue's final PR), what happens next, every round with
+ * its verdict and text and the project rules it checked. Nothing the daemon does not report is written here.
  */
-export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
+export function ReviewerPanel({ plan, layout, onClose, onSelect }: {
 	plan: WorkflowPlan;
-	node: PlanNode;
 	layout: PanelLayout;
 	onClose: () => void;
 	onSelect: (selection: WorkflowSelection) => void;
 }) {
 	const { t } = useTranslation();
 	const defaults = useWorkflowAgentDefaults(plan.projectId);
-	const reviewer = node.reviewer;
-	const eyebrow = t("workflow.reviewer.title", { number: node.subIssue.number });
-	if (!reviewer) {
-		return (
-			<PanelFrame eyebrow={eyebrow} layout={layout} onClose={onClose} title={t("workflow.reviewer.title", { number: node.subIssue.number })}>
-				<PanelSection><PanelEmpty>{t("workflow.reviewer.none")}</PanelEmpty></PanelSection>
-			</PanelFrame>
-		);
-	}
-	const view = reviewerCardView(reviewer, node);
-	const latest = lastRound(reviewer);
-	const spec = resolveAgentLine({ agent: reviewer.agent || reviewer.plannedAgent || "", model: latest?.reviewerModel ?? "", effort: "" }, defaults.reviewer);
-	const worker = resolveAgentLine({ agent: node.agent, model: "", effort: "" }, defaults.worker);
-	const workerView = workerPillView(node);
-	const rules = ruleChecksOf(reviewer);
-	const failure = reviewerFailureView(reviewer);
-	// Rounds are only the runs that reached a verdict, so none plus a failing streak means it never decided anything.
-	const noVerdict = reviewer.rounds.length === 0 && failure !== null;
-	const criteria = node.brief?.criteria ?? [];
-	const rounds = [...reviewer.rounds].sort((a, b) => a.round - b.round);
+	const reviewer = finalReviewOf(plan);
+	const status = reviewerCardStatus(reviewer, plan.finalPr?.state);
+	const view = reviewerCardView(status);
+	const prState = plan.finalPr?.state;
+	const settled = prState === "merged" || prState === "closed";
+	// What comes next depends on the final PR itself: once it is closed, no verdict leads anywhere.
+	const next: MessageKey | null = settled && status !== "no_review"
+		? prState === "merged" ? "workflow.reviewer.finalNext.merged" : "workflow.reviewer.finalNext.closed"
+		: status === "failed" ? null : nextKey[status];
+	const spec = resolveAgentLine({ agent: reviewer.agent || reviewer.plannedAgent || "", model: lastRound(reviewer)?.reviewerModel ?? "", effort: "" }, defaults.reviewer);
 	return (
 		<PanelFrame
 			chips={<WorkflowStatusPill label={t(view.labelKey)} view={view} />}
-			eyebrow={eyebrow}
+			eyebrow={t("workflow.reviewer.finalTitle", { number: plan.issue.number })}
 			layout={layout}
 			meta={
 				<>
@@ -123,83 +186,30 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 						) : null}
 					</span>
 					<span>
-						{t("workflow.reviewer.reviews")} <span className={role}>{t("workflow.role.worker")}</span>
-						{worker.agent ? ` · ${agentLabel(worker.agent)}` : null}{" "}
+						{t("workflow.reviewer.reviews")}{" "}
 						<Pressable
-							aria-label={`${t("workflow.summary.openWorker", { number: node.subIssue.number })}, ${t(workerView.labelKey)}`}
-							className={cn("inline-flex items-center rounded-full bg-[color-mix(in_srgb,var(--wf-tone)_13%,transparent)] px-2 py-0.5 text-[11.5px] font-medium text-(--wf-tone) focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring", toneClass(workerView.tone))}
-							data-open-worker=""
-							onClick={() => onSelect({ nodeId: mapId.worker(node.id) })}
+							className="rounded-sm font-medium text-foreground underline underline-offset-2 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+							data-open-final=""
+							onClick={() => onSelect({ nodeId: mapId.final })}
 						>
-							#{node.subIssue.number}
+							{t("workflow.final.title", { branch: plan.defaultBranch })}
 						</Pressable>
 					</span>
 				</>
 			}
 			onClose={onClose}
-			title={node.subIssue.title}
+			title={plan.issue.title}
 		>
 			<div data-testid="reviewer-panel">
-				{failure ? (
-					<PanelSection title={t("workflow.reviewer.failure.title")}>
-						<p data-testid="reviewer-failure">{t("workflow.reviewer.failure.summary", { count: failure.attempts, reason: t(failure.reasonKey) })}</p>
-						{failure.denied ? <ReviewerDenials className="mt-1.5" denied={failure.denied} /> : null}
-					</PanelSection>
-				) : null}
-				{reviewer.status === "failed" && node.workerSessionId ? (
-					<PanelSection title={t("workflow.reviewer.actions.title")}>
-						<ReviewerFailureActions currentHarness={reviewer.agent || reviewer.plannedAgent || ""} projectId={plan.projectId} workerSessionId={node.workerSessionId} />
-					</PanelSection>
-				) : null}
 				<PanelSection title={t("workflow.reviewer.what")}>
-					<p>{t("workflow.reviewer.whatBody")}</p>
-					{criteria.length > 0 ? (
-						<ul className="mt-2.5 flex flex-col gap-1.5" data-testid="reviewer-criteria">
-							{criteria.map((criterion) => (
-								<ChecklistRow key={criterion.text} state={criterion.status === "met" ? "ok" : criterion.status === "unmet" ? "no" : "wait"}>
-									{criterion.text}
-								</ChecklistRow>
-							))}
-						</ul>
-					) : null}
-					{node.subIssue.url ? (
-						<div className="mt-1.5">
-							<ExternalButton url={node.subIssue.url}>{t("workflow.summary.openSubIssue")}</ExternalButton>
-						</div>
-					) : null}
+					<p>{t("workflow.reviewer.finalWhatBody")}</p>
 				</PanelSection>
-				<PanelSection title={t("workflow.reviewer.roundsTitle")}>
-					{rounds.length === 0 ? (
-						<PanelEmpty>
-							{noVerdict && failure
-								? t("workflow.reviewer.failedRounds", { count: failure.attempts, time: formatTimeCompact(failure.at) })
-								: t("workflow.reviewer.noRounds")}
-						</PanelEmpty>
-					) : (
-						<ol className="flex flex-col" data-testid="reviewer-rounds">
-							{rounds.map((round) => (
-								<Round key={round.runId || round.round} model={round.reviewerModel ?? ""} round={round} running={reviewer.status === "reviewing" && round.round === latest?.round} />
-							))}
-						</ol>
-					)}
-				</PanelSection>
-				{failure && reviewer.status === "failed" ? null : (
+				{next === null ? null : (
 					<PanelSection title={t("workflow.reviewer.next")}>
-						<p data-testid="reviewer-next">{t(reviewerNextKey(reviewer.status, node.state === "integrated"))}</p>
+						<p data-testid="reviewer-next">{t(next)}</p>
 					</PanelSection>
 				)}
-				<PanelSection title={t("workflow.reviewer.rules")}>
-					<p className="mb-2.5 text-control text-muted-foreground" data-testid="rules-intro">
-						{t(noVerdict ? "workflow.reviewer.rulesNoVerdict" : rules.intro === "unavailable" ? "workflow.reviewer.rulesUnavailable" : rules.intro === "pending" ? "workflow.reviewer.rulesPending" : "workflow.reviewer.rulesDone")}
-					</p>
-					{rules.checks.length > 0 ? (
-						<ul className="flex flex-col gap-2.5" data-testid="reviewer-rules">
-							{rules.checks.map((check) => (
-								<RuleRow check={check} key={check.id || check.text} />
-							))}
-						</ul>
-					) : null}
-				</PanelSection>
+				<ReviewHistory noRoundsKey="workflow.reviewer.finalNoRounds" projectId={plan.projectId} prUrl={plan.finalPr?.url} reviewer={reviewer} sessionId={plan.orchestratorSessionId || null} settled={settled} status={status} />
 			</div>
 		</PanelFrame>
 	);

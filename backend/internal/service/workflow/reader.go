@@ -3,11 +3,13 @@ package workflow
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+	"github.com/aoagents/agent-orchestrator/backend/pkg/contract"
 )
 
 func planNotFound() error {
@@ -240,11 +242,22 @@ func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (Plan
 		StartedAt: plan.StartedAt, FinishedAt: plan.FinishedAt, ServerNow: now, UpdatedAt: plan.UpdatedAt,
 		Nodes: make([]NodeView, 0, len(plan.Nodes)),
 	}
-	finalPR, err := s.finalPR(ctx, plan)
+	finalPR, finalFacts, err := s.finalPR(ctx, plan)
 	if err != nil {
 		return PlanView{}, err
 	}
 	view.FinalPR = finalPR
+	// Nothing marks the plan integrated when only its final PR lands, so the
+	// read model says it.
+	if finalPR != nil && finalPR.State == "merged" && plan.Status != domain.WorkflowPlanAbandoned {
+		view.Status = string(domain.WorkflowPlanIntegrated)
+		if view.FinishedAt == nil && !finalFacts.StateChangedAt.IsZero() {
+			view.FinishedAt = &finalFacts.StateChangedAt
+		}
+	}
+	if view.FinalReview, err = s.finalReview(ctx, plan, finalPR, finalFacts.HeadSHA); err != nil {
+		return PlanView{}, err
+	}
 	view.Issue.Sync = s.issueSync(ctx, plan)
 	view.OrchestratorWaiting = s.orchestratorWaiting(ctx, plan)
 
@@ -276,16 +289,16 @@ func workerEverRan(segs []domain.WorkflowSegment) bool {
 	return false
 }
 
-func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*FinalPRView, error) {
+func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*FinalPRView, domain.PRFacts, error) {
 	pr, ok, err := s.d.Facts.FinalPR(ctx, plan)
 	if err != nil {
-		return nil, err
+		return nil, domain.PRFacts{}, err
 	}
 	if !ok {
 		if plan.FinalPRURL == "" {
-			return nil, nil
+			return nil, pr, nil
 		}
-		return &FinalPRView{URL: plan.FinalPRURL, CI: string(domain.CIUnknown)}, nil
+		return &FinalPRView{URL: plan.FinalPRURL, CI: string(domain.CIUnknown)}, pr, nil
 	}
 	view := &FinalPRView{
 		URL: pr.URL, Number: pr.Number, State: prStateName(pr), CI: string(pr.CI),
@@ -294,7 +307,7 @@ func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*Final
 	if dr, ok := s.d.Facts.(PRDetailsReader); ok {
 		d, found, err := dr.FinalPRDetails(ctx, pr)
 		if err != nil {
-			return nil, err
+			return nil, domain.PRFacts{}, err
 		}
 		if found {
 			if !d.OpenedAt.IsZero() {
@@ -311,7 +324,67 @@ func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*Final
 			}
 		}
 	}
-	return view, nil
+	return view, pr, nil
+}
+
+// finalReview reads the reviews the orchestrator asked for on the final PR.
+// The status follows the standing of its current commit, as merging does.
+func (s *Service) finalReview(ctx context.Context, plan domain.WorkflowPlan, pr *FinalPRView, headSHA string) (*ReviewerView, error) {
+	var snap Snapshot
+	src, ok := s.d.Facts.(FinalReviewReader)
+	if ok && pr != nil && plan.OrchestratorSessionID != "" {
+		var err error
+		snap.Runs, snap.ThreadsByReview, err = src.ReviewRuns(ctx, plan.OrchestratorSessionID, pr.URL)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(snap.Runs) == 0 {
+		rv := s.buildReviewer(snap)
+		return &rv, nil
+	}
+	// The card speaks of the current commit: a pass still running on an older one,
+	// or its failures, stay in the history only.
+	current := snap.Runs
+	if headSHA != "" {
+		current = slices.DeleteFunc(slices.Clone(snap.Runs), func(run domain.ReviewRun) bool { return run.TargetSHA != headSHA })
+	}
+	standing := domain.StandingReview(current, pr.URL, headSHA)
+	// The agent a retry names is the one of this commit's latest pass: after a force
+	// push back, the newest pass overall belongs to another commit.
+	latest := snap.Runs[0]
+	if len(current) > 0 {
+		latest = current[0]
+	}
+	snap.Review = &domain.Review{ID: latest.ReviewID, Harness: latest.Harness}
+	rv := s.buildReviewer(snap)
+	snap.Runs, snap.Facts.ReviewRunning = current, standing.Running
+	now := s.buildReviewer(snap)
+	rv.State, rv.FailedAttempts, rv.LastFailure = now.State, now.FailedAttempts, now.LastFailure
+	rv.Status = string(standingStatus(standing, current))
+	return &rv, nil
+}
+
+// standingStatus words a PR's standing review. runs are those of its current
+// commit, newest first.
+func standingStatus(standing domain.ReviewStanding, runs []domain.ReviewRun) domain.ReviewerStatus {
+	switch {
+	case standing.Running:
+		return contract.ReviewerReviewing
+	case standing.ChangesRequested:
+		return contract.ReviewerChangesRequested
+	case standing.Approved:
+		return contract.ReviewerApproved
+	}
+	if len(runs) > 0 {
+		switch runs[0].Status {
+		case domain.ReviewRunFailed:
+			return contract.ReviewerFailed
+		case domain.ReviewRunCancelled:
+			return contract.ReviewerCancelled
+		}
+	}
+	return contract.ReviewerNoPR
 }
 
 func (s *Service) projectConfig(ctx context.Context, id domain.ProjectID) (domain.ProjectConfig, bool) {

@@ -171,7 +171,18 @@ type fakeFacts struct {
 	worker    map[int]domain.SessionID
 	finalPR   domain.PRFacts
 	hasFinal  bool
+	finalRuns []domain.ReviewRun
 	snapCalls int
+}
+
+func (f *fakeFacts) ReviewRuns(_ context.Context, _ domain.SessionID, prURL string) ([]domain.ReviewRun, map[string][]string, error) {
+	var out []domain.ReviewRun
+	for _, run := range f.finalRuns {
+		if run.PRURL == prURL {
+			out = append(out, run)
+		}
+	}
+	return out, nil, nil
 }
 
 func (f *fakeFacts) Snapshot(_ context.Context, n domain.WorkflowNode, _ domain.WorkflowPlan, gone bool) (Snapshot, error) {
