@@ -101,10 +101,12 @@ func TestSweepReleasesAProcessLeftOpen(t *testing.T) {
 	f := newFixture(t)
 	f.reader.tasks = []ports.ChatBackgroundTask{f.running("server", time.Minute)}
 	f.sweep(t)
+	expiry := f.store.rec.BackgroundTaskSince.Add(domain.BackgroundTaskLimit)
+	// The sweep comes late: the wait still ended at the limit.
 	f.now = f.now.Add(domain.BackgroundTaskLimit)
 	f.sweep(t)
-	if f.store.rec.BackgroundTaskSince != nil || f.store.rec.BackgroundTaskEndedAt == nil {
-		t.Fatalf("since = %v, want the wait closed at the limit", f.store.rec.BackgroundTaskSince)
+	if ended := f.store.rec.BackgroundTaskEndedAt; f.store.rec.BackgroundTaskSince != nil || ended == nil || !ended.Equal(expiry) {
+		t.Fatalf("since = %v, ended = %v, want the wait closed at %v", f.store.rec.BackgroundTaskSince, ended, expiry)
 	}
 	// A newer task next to the old server counts again.
 	f.reader.tasks = append(f.reader.tasks, f.running("tests", time.Minute))

@@ -16,10 +16,17 @@ func (r SessionRecord) WaitingOnBackgroundTask(now time.Time) bool {
 }
 
 // IdleSince is when the worker last became idle: its latest activity, or the
-// end of a later wait on a background task.
-func (r SessionRecord) IdleSince() time.Time {
-	if r.BackgroundTaskEndedAt != nil && r.BackgroundTaskEndedAt.After(r.Activity.LastActivityAt) {
-		return *r.BackgroundTaskEndedAt
+// end of a later wait on a background task. A wait past its limit ended at the
+// limit, whether or not that has been recorded yet.
+func (r SessionRecord) IdleSince(now time.Time) time.Time {
+	ended := r.BackgroundTaskEndedAt
+	if r.BackgroundTaskSince != nil {
+		if expiry := r.BackgroundTaskSince.Add(BackgroundTaskLimit); !expiry.After(now) {
+			ended = &expiry
+		}
+	}
+	if ended != nil && ended.After(r.Activity.LastActivityAt) {
+		return *ended
 	}
 	return r.Activity.LastActivityAt
 }

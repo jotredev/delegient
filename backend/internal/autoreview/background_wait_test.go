@@ -18,7 +18,8 @@ func TestSessionGateWaitsForBackgroundTasks(t *testing.T) {
 		want         string
 	}{
 		{"task running", at(time.Hour), nil, "background_task"},
-		{"task past the limit", at(domain.BackgroundTaskLimit), nil, ""},
+		{"task just past the limit, not yet closed", at(domain.BackgroundTaskLimit + 59*time.Second), nil, "idle_threshold_not_met"},
+		{"task past the limit", at(domain.BackgroundTaskLimit + time.Minute), nil, ""},
 		{"task just ended", nil, at(59 * time.Second), "idle_threshold_not_met"},
 		{"task ended a while ago", nil, at(time.Minute), ""},
 	}

@@ -271,7 +271,7 @@ func sessionGate(session domain.SessionRecord, now time.Time, threshold time.Dur
 	if session.WaitingOnBackgroundTask(now) {
 		return "background_task"
 	}
-	if session.Activity.LastActivityAt.IsZero() || now.Sub(session.IdleSince()) < threshold {
+	if session.Activity.LastActivityAt.IsZero() || now.Sub(session.IdleSince(now)) < threshold {
 		return "idle_threshold_not_met"
 	}
 	return ""

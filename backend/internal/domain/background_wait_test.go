@@ -47,16 +47,26 @@ func TestIdleSinceCountsFromTheEndOfTheBackgroundWait(t *testing.T) {
 	last := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
 	ended := last.Add(time.Hour)
 	r := SessionRecord{Activity: Activity{LastActivityAt: last}}
-	if got := r.IdleSince(); !got.Equal(last) {
+	if got := r.IdleSince(ended.Add(2 * time.Minute)); !got.Equal(last) {
 		t.Fatalf("idle since = %v, want %v", got, last)
 	}
 	r.BackgroundTaskEndedAt = &ended
-	if got := r.IdleSince(); !got.Equal(ended) {
+	if got := r.IdleSince(ended.Add(2 * time.Minute)); !got.Equal(ended) {
 		t.Fatalf("idle since = %v, want %v", got, ended)
 	}
 	r.Activity.LastActivityAt = ended.Add(time.Minute)
-	if got := r.IdleSince(); !got.Equal(r.Activity.LastActivityAt) {
+	if got := r.IdleSince(ended.Add(2 * time.Minute)); !got.Equal(r.Activity.LastActivityAt) {
 		t.Fatalf("idle since = %v, want the later activity", got)
+	}
+}
+
+// The monitor may not have written the end of an expired wait yet.
+func TestIdleSinceCountsFromTheExpiryOfAPendingWait(t *testing.T) {
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	since := now.Add(-BackgroundTaskLimit - time.Second)
+	r := SessionRecord{Activity: Activity{LastActivityAt: now.Add(-3 * time.Hour)}, BackgroundTaskSince: &since}
+	if got, want := r.IdleSince(now), since.Add(BackgroundTaskLimit); !got.Equal(want) {
+		t.Fatalf("idle since = %v, want the expiry %v", got, want)
 	}
 }
 

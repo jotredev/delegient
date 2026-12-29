@@ -981,7 +981,7 @@ func autoReviewSessionReason(worker domain.SessionRecord, now time.Time) string 
 		return "not_idle"
 	case worker.WaitingOnBackgroundTask(now):
 		return "background_task"
-	case worker.Activity.LastActivityAt.IsZero() || now.Sub(worker.IdleSince()) < time.Minute:
+	case worker.Activity.LastActivityAt.IsZero() || now.Sub(worker.IdleSince(now)) < time.Minute:
 		return "idle_threshold_not_met"
 	default:
 		return ""

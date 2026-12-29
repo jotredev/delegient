@@ -127,7 +127,12 @@ func (m *Monitor) refresh(ctx context.Context, rec domain.SessionRecord) error {
 	}
 	ended := rec.BackgroundTaskEndedAt
 	if since == nil {
-		ended = &now
+		// A wait noticed after its limit ended at the limit.
+		at := now
+		if expiry := prior.Add(domain.BackgroundTaskLimit); expiry.Before(at) {
+			at = expiry
+		}
+		ended = &at
 	}
 	return m.store.SetSessionBackgroundTask(ctx, rec.ID, since, ended)
 }

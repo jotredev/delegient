@@ -20,4 +20,9 @@ func TestAutoReviewSessionReasonWaitsForBackgroundTasks(t *testing.T) {
 	if got := autoReviewSessionReason(worker, now); got != "idle_threshold_not_met" {
 		t.Fatalf("reason = %q, want idle_threshold_not_met", got)
 	}
+	// Past the limit, before the monitor closes the wait.
+	worker.BackgroundTaskSince, worker.BackgroundTaskEndedAt = at(domain.BackgroundTaskLimit+30*time.Second), nil
+	if got := autoReviewSessionReason(worker, now); got != "idle_threshold_not_met" {
+		t.Fatalf("reason just past the limit = %q, want idle_threshold_not_met", got)
+	}
 }
