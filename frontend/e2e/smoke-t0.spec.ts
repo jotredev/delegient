@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { installFakeAgent, installFakeBridge } from "./support/fake-bridge";
+import { openBoardFromSidebar } from "./support/open-board";
 
 // INS/DMN/BRD/SET RENDERER SMOKE (issue #2483, renderer slice).
 //
@@ -176,7 +177,7 @@ test("renderer: route nav home to board to session detail and back @T0 @BRD", as
 	await expect(page.getByText("Jump back right in")).toBeVisible();
 
 	// → project board
-	await page.locator('[data-sidebar="menu-button"]').filter({ hasText: "ao-demo" }).first().click();
+	await openBoardFromSidebar(page, "ao-demo");
 	await expect(page).toHaveURL(/projects\/ao-demo/);
 	await expect(page.getByTestId("board")).toBeVisible();
 

@@ -6,6 +6,7 @@ import {
 	ownScratchpadWorkspaces,
 	STANDALONE_PROJECT_KIND,
 	STANDALONE_WORKSPACE_ID,
+	CLOUD_PROJECT_KIND,
 	type WorkspaceSession,
 	type WorkspaceSummary,
 } from "../types/workspace";
@@ -92,6 +93,43 @@ export function orderGroupSessions(
 	return [...applyOrder(pinned, idOf, order.pinned, "start"), ...arrangeRest(applyOrder(rest, idOf, order.rest, "start"))];
 }
 
+/**
+ * A local project of this person's own lists only its orchestrators, each with
+ * the workers it created. Cloud, shared, remote-host and projectless groups list
+ * their sessions directly.
+ */
+export function listsOrchestratorRows(workspace: WorkspaceSummary): boolean {
+	return (
+		!workspace.hostId &&
+		!workspace.shared &&
+		!workspace.standaloneAgent &&
+		workspace.id !== STANDALONE_WORKSPACE_ID &&
+		workspace.kind !== STANDALONE_PROJECT_KIND &&
+		workspace.kind !== CLOUD_PROJECT_KIND
+	);
+}
+
+export type OrchestratorGroup = { orchestrator: WorkspaceSession; workers: WorkspaceSession[] };
+
+/** A project's live orchestrators, oldest first, each with its live workers. */
+export function orchestratorGroups(sessions: WorkspaceSession[]): OrchestratorGroup[] {
+	const live = sessions.filter((session) => session.isTerminated !== true);
+	const workers = sortedWorkerSessions(live);
+	const created = (session: WorkspaceSession) => Date.parse(session.createdAt ?? "") || 0;
+	return live
+		.filter(isOrchestratorSession)
+		.sort((a, b) => created(a) - created(b))
+		.map((orchestrator) => ({
+			orchestrator,
+			workers: workers.filter((worker) => worker.orchestratorSessionId === orchestrator.id),
+		}));
+}
+
+/** Key of one orchestrator's worker order in `sessionOrders`. */
+export function orchestratorOrderKey(orchestratorId: string, hostId?: string): string {
+	return sessionUiKey(`orchestrator:${orchestratorId}`, hostId);
+}
+
 export type SidebarNavSession = {
 	sessionId: string;
 	projectId: string;
@@ -108,17 +146,34 @@ export type SidebarOrderInput = {
 	pinnedProjectIds?: readonly string[];
 	/** Drag order of each project's sessions, keyed by `sessionUiKey(projectId, hostId)`. */
 	sessionOrders?: Readonly<Record<string, readonly string[]>>;
+	/** Orchestrators whose workers are shown. */
+	expandedOrchestratorIds?: readonly string[];
 };
 
-/** Sessions the sidebar lists for one project: workers only, terminated ones dropped. */
+/**
+ * Sessions the sidebar lists for one project, terminated ones dropped: its
+ * orchestrators and their shown workers, or its workers where it has no
+ * orchestrator rows.
+ */
 function listedSessions(
 	workspace: WorkspaceSummary,
 	sessionOrders: SidebarOrderInput["sessionOrders"],
+	expandedOrchestratorIds: readonly string[],
 ): WorkspaceSession[] {
-	const visible = sortedWorkerSessions(workspace.sessions).filter((session) => session.isTerminated !== true);
 	// The published order is what the group shows now, so splitting it by each
 	// session's current pin reproduces that list exactly.
-	return orderGroupSessions(visible, splitGroupOrder(sessionOrders?.[sessionUiKey(workspace.id, workspace.hostId)] ?? [], visible));
+	const ordered = (sessions: WorkspaceSession[], key: string) =>
+		orderGroupSessions(sessions, splitGroupOrder(sessionOrders?.[key] ?? [], sessions));
+	if (listsOrchestratorRows(workspace)) {
+		return orchestratorGroups(workspace.sessions).flatMap(({ orchestrator, workers }) => [
+			orchestrator,
+			...(expandedOrchestratorIds.includes(orchestrator.id)
+				? ordered(workers, orchestratorOrderKey(orchestrator.id, workspace.hostId))
+				: []),
+		]);
+	}
+	const visible = sortedWorkerSessions(workspace.sessions).filter((session) => session.isTerminated !== true);
+	return ordered(visible, sessionUiKey(workspace.id, workspace.hostId));
 }
 
 /**
@@ -134,6 +189,7 @@ export function buildSidebarSessionOrder({
 	projectOrder = [],
 	pinnedProjectIds = [],
 	sessionOrders,
+	expandedOrchestratorIds = [],
 }: SidebarOrderInput): SidebarNavSession[] {
 	const entries: SidebarNavSession[] = [];
 	const seen = new Set<string>();
@@ -159,14 +215,14 @@ export function buildSidebarSessionOrder({
 			{ id: STANDALONE_WORKSPACE_ID, name: "", kind: STANDALONE_PROJECT_KIND, path: "" }),
 		sessions: scratchpads.flatMap((workspace) => workspace.sessions),
 	};
-	for (const session of listedSessions(scratchpad, sessionOrders)) add(session, scratchpadOf.get(session.id) ?? scratchpad);
+	for (const session of listedSessions(scratchpad, sessionOrders, expandedOrchestratorIds)) add(session, scratchpadOf.get(session.id) ?? scratchpad);
 	const projects = workspaces.filter((workspace) => !scratchpads.includes(workspace));
 	const orderedProjects = pinnedFirst(applyOrder(projects, (item) => item.id, projectOrder, "start"), (item) => item.id, pinnedProjectIds);
 	for (const workspace of orderedProjects) {
-		for (const session of listedSessions(workspace, sessionOrders)) add(session, workspace);
+		for (const session of listedSessions(workspace, sessionOrders, expandedOrchestratorIds)) add(session, workspace);
 	}
 	for (const workspace of remoteWorkspaces) {
-		for (const session of listedSessions(workspace, sessionOrders)) add(session, workspace);
+		for (const session of listedSessions(workspace, sessionOrders, expandedOrchestratorIds)) add(session, workspace);
 	}
 	return entries;
 }

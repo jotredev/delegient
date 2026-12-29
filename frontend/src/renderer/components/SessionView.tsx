@@ -175,6 +175,7 @@ import { isMacPlatform } from "../lib/platform";
 import { useShell } from "../lib/shell-context";
 import { cn } from "../lib/utils";
 import { usesPreviewWorkspaceData } from "../lib/preview-mode";
+import { orchestratorTabLabel } from "../lib/orchestrator-label";
 import { canArchiveWorkerSession, isOrchestratorSession, sessionAgentExited, sessionIsActive, sessionWorkspaceReady, type SessionArtifact, type WorkspaceSummary } from "../types/workspace";
 import { terminalTargetBelongsToSession, type TerminalTarget } from "../types/terminal";
 import { useCloudSessionPresence } from "../hooks/useCloudSessionPresence";
@@ -2156,7 +2157,7 @@ export function SessionView({ sessionId, cloudOrgId, projectId, hostId }: Sessio
 
 	// The group tabs only change with the groups, the selection and the
 	// members' names, so the strips do not redo their work on every render.
-	const sessionLabel = session ? (isOrchestrator ? t("shell.orchestrator") : session.title) : t("terminal.noSession");
+	const sessionLabel = session ? (isOrchestrator ? orchestratorTabLabel(session, t) : session.title) : t("terminal.noSession");
 	const sessionProvider = session?.provider;
 	const reviewerHarness = reviewerTerminal?.harness ?? reviewerChat?.harness;
 	const groupMember = useCallback((key: string): SplitGroupMember => {

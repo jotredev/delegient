@@ -2787,3 +2787,24 @@ func TestUpdateSettingsReturnsCommittedOrchestratorSelection(t *testing.T) {
 		t.Fatalf("response returned stale selection: %+v", got)
 	}
 }
+
+func TestManager_GetReportsCurrentBranch(t *testing.T) {
+	ctx := context.Background()
+	m := newManager(t)
+	path := gitRepoOnBranch(t, "main")
+	added, err := m.Add(ctx, project.AddInput{Path: path})
+	if err != nil {
+		t.Fatalf("Add: %v", err)
+	}
+	if out, err := exec.Command("git", "-C", path, "checkout", "-q", "-b", "feature/terminal").CombinedOutput(); err != nil {
+		t.Fatalf("git checkout: %v: %s", err, out)
+	}
+
+	got, err := m.Get(ctx, added.ID)
+	if err != nil {
+		t.Fatalf("Get: %v", err)
+	}
+	if got.Project == nil || got.Project.CurrentBranch != "feature/terminal" {
+		t.Fatalf("CurrentBranch = %+v, want feature/terminal", got.Project)
+	}
+}

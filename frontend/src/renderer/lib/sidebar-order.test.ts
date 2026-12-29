@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorkspaceSession, WorkspaceSummary } from "../types/workspace";
-import { buildSidebarSessionOrder, EMPTY_GROUP_ORDER, orderGroupSessions, pinnedFirst, pruneGroupOrder, splitGroupOrder } from "./sidebar-order";
+import { buildSidebarSessionOrder, EMPTY_GROUP_ORDER, orchestratorOrderKey, orderGroupSessions, pinnedFirst, pruneGroupOrder, splitGroupOrder } from "./sidebar-order";
 
 function row(id: string, pinnedAt?: string, kind: WorkspaceSession["kind"] = "worker"): WorkspaceSession {
 	return {
@@ -52,7 +52,8 @@ describe("orderGroupSessions", () => {
 
 describe("buildSidebarSessionOrder with pins", () => {
 	it("walks each group's pins at the top of that group, not in a global pinned block first", () => {
-		const project = (id: string, sessions: WorkspaceSession[]): WorkspaceSummary => ({ id, name: id, path: `/${id}`, sessions });
+		// A Cloud project lists its sessions directly.
+		const project = (id: string, sessions: WorkspaceSession[]): WorkspaceSummary => ({ id, name: id, path: `/${id}`, kind: "cloud", sessions });
 		const order = buildSidebarSessionOrder({
 			workspaces: [
 				project("alpha", [row("alpha-1"), row("alpha-pin", "2026-06-30T01:00:00Z")]),
@@ -61,6 +62,35 @@ describe("buildSidebarSessionOrder with pins", () => {
 			projectOrder: ["alpha", "bravo"],
 		});
 		expect(order.map((entry) => entry.sessionId)).toEqual(["alpha-pin", "alpha-1", "bravo-pin", "bravo-1"]);
+	});
+});
+
+describe("buildSidebarSessionOrder with orchestrators", () => {
+	const orchestrator = (id: string, createdAt: string): WorkspaceSession => ({ ...row(id, undefined, "orchestrator"), createdAt });
+	const worker = (id: string, orchestratorSessionId?: string, extra: Partial<WorkspaceSession> = {}): WorkspaceSession => ({ ...row(id), orchestratorSessionId, ...extra });
+	const workspaces: WorkspaceSummary[] = [{
+		id: "p", name: "P", path: "/p",
+		sessions: [
+			orchestrator("late", "2026-06-02T00:00:00Z"),
+			orchestrator("early", "2026-06-01T00:00:00Z"),
+			{ ...orchestrator("gone", "2026-06-03T00:00:00Z"), isTerminated: true },
+			worker("early-1", "early"),
+			worker("early-2", "early"),
+			worker("late-1", "late"),
+			worker("orphan", "gone"),
+			worker("manual"),
+		],
+	}];
+	const ids = (input: Partial<Parameters<typeof buildSidebarSessionOrder>[0]> = {}) =>
+		buildSidebarSessionOrder({ workspaces, ...input }).map((entry) => entry.sessionId);
+
+	it("lists only orchestrators, oldest first, while they are collapsed", () => {
+		expect(ids()).toEqual(["early", "late"]);
+	});
+
+	it("follows each open orchestrator with its own workers in their drag order", () => {
+		expect(ids({ expandedOrchestratorIds: ["early"], sessionOrders: { [orchestratorOrderKey("early")]: ["early-2", "early-1"] } }))
+			.toEqual(["early", "early-2", "early-1", "late"]);
 	});
 });
 

@@ -178,6 +178,11 @@ describe("buildCommands grouping", () => {
 		const map = byId(items);
 		expect(map.get("current-new-task")?.group).toBe("current");
 		expect(map.get("current-open-orchestrator")?.group).toBe("current");
+		expect(map.get("current-new-orchestrator")).toMatchObject({
+			title: "New orchestrator",
+			group: "current",
+			action: { kind: "new-orchestrator", projectId: "proj-1" },
+		});
 		expect(map.get("current-project-settings")?.group).toBe("current");
 		expect(map.get("current-copy-branch")?.group).toBe("session");
 		expect(map.get("current-copy-branch")?.action).toEqual({ kind: "copy-branch", branch: "feature/w-pr" });
@@ -1012,12 +1017,25 @@ describe("the blank palette", () => {
 describe("project actions", () => {
 	const ctx = { isPinned: false, canPin: true, restarting: false, hasOrchestrator: true, setPinned: () => {}, copyPath: () => {}, remove: () => {} };
 
+	it("offers New terminal for a project with a local folder", () => {
+		const openTerminal = vi.fn();
+		const project = workspaces()[0]!;
+		const context = { canPin: false, isPinned: false, restarting: false, hasOrchestrator: false, setPinned: vi.fn(), copyPath: vi.fn(), openTerminal };
+		const row = buildProjectActions(project, context).find((item) => item.id === "project-action:terminal");
+		expect(row?.title).toBe("New terminal");
+		if (row?.action?.kind === "run") row.action.run();
+		expect(openTerminal).toHaveBeenCalledTimes(1);
+		const cloud: WorkspaceSummary = { ...project, kind: "cloud", path: "" };
+		expect(buildProjectActions(cloud, context).map((item) => item.id)).not.toContain("project-action:terminal");
+	});
+
 	it("offers what the sidebar's project menu offers", () => {
 		const project = { ...workspaces()[0]!, sessions: [...workspaces()[0]!.sessions, session({ id: "old", isTerminated: true })] };
 		const items = buildProjectActions(project, ctx);
 		expect(items.map((item) => item.id)).toEqual([
 			"project-action:new-task",
 			"project-action:orchestrator",
+			"project-action:new-orchestrator",
 			"project-action:board",
 			"project-action:archive",
 			"project-action:copy-path",

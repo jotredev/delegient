@@ -29,6 +29,9 @@ type Project struct {
 	Config         *domain.ProjectConfig `json:"config,omitempty"`
 	WorkspaceRepos []WorkspaceRepo       `json:"workspaceRepos,omitempty"`
 	FolderMissing  bool                  `json:"folderMissing"`
+	// CurrentBranch is the branch checked out in Path right now. Only the
+	// single-project read fills it; omitted on a detached HEAD or outside Git.
+	CurrentBranch string `json:"currentBranch,omitempty"`
 
 	// CanonicalRepo is GitHub's current owner/name for a github.com Repo,
 	// which differs from Repo's path after a rename or transfer. Omitted for

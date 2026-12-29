@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openBoardFromSidebar } from "./support/open-board";
 
 // PRJ-* RENDERER SMOKE (issue #2483, renderer slice).
 //
@@ -22,7 +23,7 @@ test("renderer: added project appears in the sidebar and board @T0 @PRJ", async 
 	await expect(projectRow).toBeVisible();
 
 	// Opening it renders that project's board with its session cards.
-	await projectRow.click();
+	await openBoardFromSidebar(page, "ao-demo");
 	await expect(page).toHaveURL(/projects\/ao-demo/);
 	await expect(page.getByTestId("board")).toBeVisible();
 	await expect(page.getByTestId("board-session-card").first()).toBeVisible();

@@ -24,6 +24,7 @@ import { HarnessUpdateNotice } from "../components/HarnessUpdateNotice";
 import { TrayRuntime } from "../components/TrayRuntime";
 import { SharedWithYouNotifier } from "../components/teams/SharedWithYouNotifier";
 import { NewTaskNavigator } from "../components/NewTaskNavigator";
+import { NewOrchestratorDialog } from "../components/NewOrchestratorDialog";
 import { FirstRunOnboarding } from "../components/onboarding/FirstRunOnboarding";
 import { projectDefaultsConfig, readProjectDefaults, remoteProjectDefaults, type ProjectDefaults } from "../lib/project-defaults";
 import { FirstTaskFunnel } from "../components/onboarding/FirstTaskFunnel";
@@ -61,6 +62,7 @@ import type { SessionView as LoadedSessionView } from "../components/SessionView
 import { agentModelsQueryOptions } from "../hooks/useAgentModelsQuery";
 import { useDaemonStatus } from "../hooks/useDaemonStatus";
 import { useOpenShellTerminal } from "../hooks/useShellTerminals";
+import { useProjectShellRequests } from "../hooks/useProjectShellRequests";
 import { useDocumentFlag } from "../hooks/useElementFlag";
 import { useWindowFullScreen } from "../hooks/useWindowFullScreen";
 import { useRemoteWorkspaces, useWorkspacePolling, useWorkspaceQuery, workspaceQueryKey, toWorkspaceSession, workspaceQueryOptions } from "../hooks/useWorkspaceQuery";
@@ -541,6 +543,7 @@ function ShellLayout() {
 	}, []);
 	const routeParams = useParams({ strict: false }) as { hostId?: string; projectId?: string; sessionId?: string };
 	const openShellTerminal = useOpenShellTerminal(routeParams.hostId);
+	useProjectShellRequests(workspaces);
 	const routeParamsRef = useRef(routeParams);
 	routeParamsRef.current = routeParams;
 	const remoteHostsEnabled = useUiStore((state) => state.remoteHosts);
@@ -798,13 +801,14 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 	// user's drag order, scratchpad), not the daemon's raw list, so "next" always
 	// means the row below the current one on screen.
 	const sidebarSessionOrder = useCallback(() => {
-		const { projectOrder, pinnedProjectIds, sessionOrders } = useSidebarOrderStore.getState();
+		const { projectOrder, pinnedProjectIds, sessionOrders, expandedOrchestratorIds } = useSidebarOrderStore.getState();
 		return buildSidebarSessionOrder({
 			workspaces: workspacesRef.current,
 			remoteWorkspaces: remoteWorkspacesRef.current,
 			projectOrder,
 			pinnedProjectIds,
 			sessionOrders,
+			expandedOrchestratorIds,
 		});
 	}, []);
 	const openNavSession = useCallback(
@@ -1272,6 +1276,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				setOrchestratorReplacementError,
 				mode,
 				approvalMode,
+				replaceSessionId: useUiStore.getState().orchestratorReplacementErrors[projectId]?.replaceSessionId,
 				onError: (error) => {
 					captureOrchestratorReplacementFailure(error, projectId);
 				},
@@ -1744,6 +1749,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 					</div>
 				) : null}
 				<NewTaskNavigator />
+				<NewOrchestratorDialog />
 				<FirstRunOnboarding />
 				<FirstTaskFunnel />
 				<ArchiveModalHost />

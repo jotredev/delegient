@@ -44,6 +44,8 @@ export type SessionMenuOptions = {
 	onRename?: () => void;
 	/** Key hint for the rename row, where a focused trigger takes one. */
 	renameShortcut?: string;
+	/** Lead with Rename, set apart from the session's other actions. */
+	renameFirst?: boolean;
 	/** Offer "Change type" for a worker on this computer or a host; the board's card menu. */
 	changeType?: boolean;
 };
@@ -54,7 +56,7 @@ export type SessionMenuOptions = {
  * Radix mounts only while open, so the lookups run on demand rather than once
  * per sidebar row. An absent session yields no entries.
  */
-export function useSessionMenuEntries(session: WorkspaceSession | undefined, { onArchive, onRename, renameShortcut, changeType }: SessionMenuOptions = {}): MenuEntry[] {
+export function useSessionMenuEntries(session: WorkspaceSession | undefined, { onArchive, onRename, renameShortcut, renameFirst, changeType }: SessionMenuOptions = {}): MenuEntry[] {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	const showGlobalToast = useUiStore((state) => state.showGlobalToast);
@@ -209,7 +211,12 @@ export function useSessionMenuEntries(session: WorkspaceSession | undefined, { o
 			{ kind: "item", id: "session-archive", icon: <Archive aria-hidden="true" />, label: t("shell.archiveSession"), onSelect: onArchive, accelerator: "a" },
 		);
 	}
-	return entries;
+	const rename = renameFirst ? entries.find((entry) => entry.id === "session-rename") : undefined;
+	if (!rename) return entries;
+	const rest = entries.filter((entry) => entry !== rename);
+	// Without a workspace the first separator would double the one under Rename.
+	if (rest[0]?.kind === "separator") rest.shift();
+	return [rename, { kind: "separator", id: "session-rename-sep" }, ...rest];
 }
 
 /** The sidebar and board rows' menu: a session's entries in the surrounding menu. */

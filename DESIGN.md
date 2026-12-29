@@ -100,6 +100,12 @@ The layout is desktop-first. On constrained widths, preserve task content first,
 - **Terminals:** a dedicated surface for standalone shells; do not accidentally route users here from unrelated project-board shortcuts.
 - **Settings:** a deliberate configuration surface with grouped sections, explicit save feedback, and no dashboard chrome masquerading as preferences.
 
+### Varios orquestadores
+
+- El diálogo «Nuevo orquestador» pide solo el nombre (100 caracteres como máximo): Enter crea, Escape cancela y «Crear» se activa en cuanto hay texto. Al crearlo se abre su chat vacío.
+- La pestaña del orquestador abierto dice «Orquestador · <nombre>», o solo «Orquestador» si no tiene nombre.
+- Con varios orquestadores vivos, el botón «Orquestador» del Tablero abre un menú con sus nombres (y el «#N» de su issue, tenue) y, tras un separador, «Nuevo orquestador». Con uno o ninguno actúa directamente.
+
 ### Shell resize grips
 
 Sidebar and inspector share `ResizeHandle`. Do not regress:
@@ -122,11 +128,14 @@ The sidebar is a compact directory, not a second dashboard.
 - Project rows are compact: 28–32px visual height in expanded rail, 12–13px label text, and a folder/provider icon that follows the label (see Tooltips and iconography). Keep the hit target at least 32px high.
 - Project icon/avatar and label are the primary scan anchors. Do not place status pills, branches, diffs, or PR counts in the row by default.
 - Expanded sessions are visibly children through indentation and reduced contrast, never through heavy nesting or permanent decorative rails.
+- A local project's row is a chevron, its avatar and its name, and clicking it only opens or closes the project. Hover or focus shows ＋ (New orchestrator, New task, New terminal) and ⋮, whose first group is Open the Board, New orchestrator, New task, New terminal.
+- Under a local project sit only its orchestrators: a bold name (the given one, else "Orchestrator"), the planned issue's `#N` faint beside it, the same status glyph as any session and no icon of its own. A chevron at the right opens its workers, indented below with the usual session rules; its ⋮ leads with Rename (double-click renames too). Collapsed, the row also shows a hidden worker's question or red alert, as a collapsed project does. Tasks opened by hand are on the Board, not in the sidebar. Cloud, shared and remote-host projects still list their sessions directly, with the orchestrator button on the project row.
 - The active project/session uses restrained surface contrast plus a clear selection cue; blue is acceptable for focus/active edge, not as a broad row fill.
 - Row actions appear on hover or focus without moving the label. Actions must not change the row's measured width or trigger navigation.
 - The collapsed rail is icon-first and keeps tooltips, keyboard focus, and fixed titlebar controls usable.
 - Interactive nav rows share `NavRowHighlight`: host backgrounds stay transparent on hover/active/focus; the full-size pill owns the fill and fades in and out over 150ms on the standard ease, as in RapidAuth's sidebar (`transition-colors`), with the row's text color on the same curve and both instant under reduced motion. Keyboard focus uses `:focus-visible` (not `:focus-within`) so mouse click focus does not stick the pill on.
 - Sidebar chrome uses `top`/`bottom` (not `inset-y` + `h-svh`) so `top-(--sidebar-chrome-offset)` can clear the titlebar without fighting a second height constraint.
+- A project terminal is a plain shell in the project's own folder, opened as a tab beside Board in the board's top bar (the shared `TerminalTabFrame` chrome, with ＋ after the last tab), never a sidebar row. With no terminal open the bar keeps its plain Board title. Tabs read Terminal, Terminal 2 and so on, rename on double-click and close with ×, which ends the shell. A thin header over the terminal gives the folder and the checked-out branch as a chip. The board's search hides while a terminal is shown.
 
 ## 5. Operational state and color
 
@@ -160,7 +169,7 @@ Sidebar session rows apply these rules with distinct shapes, so colour is never 
 - CI failing, merge conflicts, changes requested: red alert icon. A person's review next: amber alert icon. The question mark and the review alert share the amber and differ only by shape: `?` is the agent asking you, `!` is a review that is yours.
 - Ready to merge: green pull-request icon. Merged: dimmed purple merge icon.
 - A session that changed since the user last opened it: filled muted dot. Once opened: hollow muted ring. The dots stay grey so the sidebar's colour goes to working and to what needs the user.
-- A collapsed project shows its strongest state, in this order: an amber question mark in place of its icon when any session waits on the user (an amber corner dot in the icon rail); otherwise its icon keeps the orchestrator button's corner dot, breathing muted while any agent works and solid accent for an unopened finished turn.
+- A collapsed project shows its strongest state, in this order: an amber question mark in place of its icon when any session waits on the user (an amber corner dot in the icon rail); otherwise its icon keeps a corner dot, breathing muted while any agent works and solid accent for an unopened finished turn. It reads every live session of the project, tasks and orchestrators included.
 
 Do not show multiple competing status chips on a session card or sidebar row. Text labels are allowed when needed for accessibility, an empty state, an inspector summary, or a decision the user must make.
 
@@ -580,3 +589,6 @@ Capturas de Electron en macOS con datos de ejemplo. Cada enlace abre la imagen a
 | 2026-12-11 | Los paneles del flujo de trabajo pasan a una hoja con botón «Volver al mapa» por debajo de 700 px de ancho de la pestaña y se colocan bajo el mapa entre 700 y 899 px; la barra de 8 pestañas se desplaza en horizontal en una hoja de menos de 328 px | Con 320 a 390 px no cabe un panel lateral; la hoja da todo el ancho, mantiene el mapa debajo y deja las 8 pestañas y el botón de volver alcanzables con teclado. |
 | 2026-12-21 | El mapa de flujo de trabajo enciende las tarjetas activas (trabajando o esperando a la persona) y atenúa el resto por opacidad (0,55 en tarjetas, 0,35 en líneas y pulsos) mientras hay trabajo; pasar el puntero manda encima con su atenuación de siempre. Las tarjetas que necesitan a la persona llevan un anillo ámbar de 1 px y las píldoras en reposo no llevan tinte | La persona quiere ver de un vistazo dónde hay trabajo y dónde se la espera; la señal usa opacidad y el ámbar de «turno de una persona», sin color nuevo ni animación, y el estado sigue diciéndose con glifo y texto. |
 | 2026-12-28 | Las tarjetas del mapa que necesitan a la persona ya no llevan anillo ámbar; lo dice solo su píldora ámbar | La persona no quiere bordes en las tarjetas: el anillo se leía como un borde añadido, y la píldora ya da la señal con glifo, color y texto. |
+| 2026-12-29 | Several orchestrators per project: the project row is chevron, avatar and name and only discloses; ＋ and ⋮ add an orchestrator, task or terminal and reach the Board; the list under a project holds only its orchestrators (bold, named, with the issue number) and their workers; tasks opened by hand live on the Board (#123) | Mixed sessions hid which worker belonged to which orchestrator, the orchestrator had no row of its own, and opening the Board by clicking the name had to be guessed. |
+| 2026-12-29 | A project runs several orchestrators: «New orchestrator» asks only for a name in a small dialog, the open orchestrator's tab reads «Orchestrator · <name>», and the board's Orchestrator button lists them in a menu once there is more than one | The name is how the person tells them apart; one orchestrator keeps the single click |
+| 2026-12-29 | A project's terminals open as tabs beside Board, each a plain shell in the project's real folder, with a header showing the folder and branch; they are not listed in the sidebar | The person wants a quick shell on their own checkout, as in Orca, without starting an agent or an orchestrator, and the sidebar stays a directory of agent work |

@@ -170,6 +170,8 @@ export type WorkspaceSession = {
 	/** Whether the daemon may automatically review this session after it becomes idle. */
 	autoReviewEnabled?: boolean;
 	kind?: SessionKind;
+	/** The orchestrator session that created this worker; absent for tasks opened by hand. */
+	orchestratorSessionId?: string;
 	/** What the task is (a feature, a bug fix...); absent when none was chosen or detected. */
 	taskType?: TaskType;
 	/**
@@ -504,6 +506,22 @@ export function findProjectOrchestrator(
 	return newestActiveOrchestrator(workspace?.sessions ?? []);
 }
 
+/** The project's live orchestrators, oldest first. A project may run several. */
+export function liveOrchestrators(sessions: WorkspaceSession[]): WorkspaceSession[] {
+	return sessions
+		.filter((session) => isOrchestratorSession(session) && sessionIsActive(session))
+		.sort((a, b) => (sessionNewer(a, b) ? 1 : -1));
+}
+
+/**
+ * The name the person gave an orchestrator, or "" while it has none: the title
+ * then falls back to the session id (the control plane stores "Orchestrator").
+ */
+export function orchestratorName(session: Pick<WorkspaceSession, "id" | "title" | "cloud">): string {
+	const name = session.title.trim();
+	return name === session.id || (session.cloud && name === "Orchestrator") ? "" : name;
+}
+
 export function newestActiveOrchestrator(sessions: WorkspaceSession[]): WorkspaceSession | undefined {
 	const active = sessions.filter((session) => isOrchestratorSession(session) && sessionIsActive(session));
 	return active.reduce<WorkspaceSession | undefined>(
@@ -685,6 +703,11 @@ export function isScratchpadWorkspace(workspace: Pick<WorkspaceSummary, "kind" |
 	return workspace?.kind === STANDALONE_PROJECT_KIND || workspace?.standaloneAgent === true;
 }
 
+/** Whether a shell can be opened in the project's own folder: a real checkout on the daemon's machine. */
+export function canOpenProjectShell(workspace: Pick<WorkspaceSummary, "kind" | "standaloneAgent" | "path" | "folderMissing">): boolean {
+	return !isScratchpadWorkspace(workspace) && workspace.kind !== CLOUD_PROJECT_KIND && Boolean(workspace.path) && !workspace.folderMissing;
+}
+
 /**
  * The workspaces the Scratchpad lists: the local standalone sessions and the
  * person's own Cloud standalone agents. A standalone agent someone shared with
@@ -721,9 +744,8 @@ export function orchestratorAgentSettingChanged(
 export type OrchestratorHealth =
 	| { state: "ok" }
 	| { state: "restarting"; message: string }
-	| { state: "agent_setting_changed"; message: string }
-	| { state: "missing"; message: string }
-	| { state: "duplicates"; message: string };
+	| { state: "agent_setting_changed"; message: string; orchestratorId: string }
+	| { state: "missing"; message: string };
 
 export function orchestratorHealth(workspace: WorkspaceSummary, restarting = false): OrchestratorHealth {
 	if (restarting) {
@@ -732,22 +754,16 @@ export function orchestratorHealth(workspace: WorkspaceSummary, restarting = fal
 			message: "Restarting orchestrator. New tasks wait until the replacement is ready.",
 		};
 	}
-	const active = workspace.sessions.filter((session) => isOrchestratorSession(session) && sessionIsActive(session));
-	if (active.length > 1) {
-		return {
-			state: "duplicates",
-			message:
-				"Multiple orchestrators are active. The newest one is used; stale ones will be cleaned up on daemon reconcile.",
-		};
-	}
-	const orchestrator = newestActiveOrchestrator(workspace.sessions);
-	if (!orchestrator) {
+	const active = liveOrchestrators(workspace.sessions);
+	if (active.length === 0) {
 		return { state: "missing", message: "No orchestrator is running for this project." };
 	}
-	if (workspace.orchestratorAgent && orchestratorAgentSettingChanged(workspace, orchestrator)) {
+	const changed = active.find((orchestrator) => orchestratorAgentSettingChanged(workspace, orchestrator));
+	if (workspace.orchestratorAgent && changed) {
 		return {
 			state: "agent_setting_changed",
-			message: `This project's orchestrator agent is now ${agentLabel(workspace.orchestratorAgent)}. The running orchestrator stays on ${agentLabel(orchestrator.provider)}; a restart starts a new one on ${agentLabel(workspace.orchestratorAgent)}.`,
+			orchestratorId: changed.id,
+			message: `This project's orchestrator agent is now ${agentLabel(workspace.orchestratorAgent)}. The running orchestrator stays on ${agentLabel(changed.provider)}; a restart starts a new one on ${agentLabel(workspace.orchestratorAgent)}.`,
 		};
 	}
 	return { state: "ok" };
@@ -788,7 +804,9 @@ export function resolveNextNavigationAfterSessionKill(
 		return { target: "session", sessionId: nextSession.id };
 	}
 
-	const orchestrator = newestActiveOrchestrator(workspace.sessions);
+	const ownerId = workspace.sessions.find((s) => s.id === killedSessionId)?.orchestratorSessionId;
+	const orchestrator = liveOrchestrators(workspace.sessions).find((s) => s.id === ownerId)
+		?? newestActiveOrchestrator(workspace.sessions);
 	if (orchestrator && orchestrator.id !== killedSessionId && orchestrator.isTerminated !== true) {
 		return { target: "session", sessionId: orchestrator.id };
 	}

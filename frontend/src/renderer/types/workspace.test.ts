@@ -8,6 +8,7 @@ import {
 	newestActiveOrchestrator,
 	orchestratorAgentSettingChanged,
 	orchestratorHealth,
+	resolveNextNavigationAfterSessionKill,
 	sessionAgentExited,
 	sessionCueTargetAvailable,
 	sessionIsActive,
@@ -376,6 +377,16 @@ describe("sessionNeedsAttention", () => {
 	});
 });
 
+describe("resolveNextNavigationAfterSessionKill with several orchestrators", () => {
+	it("returns to the orchestrator that owned the killed worker, not the newest", () => {
+		const owner = sessionWith({ id: "p-1", kind: "orchestrator", status: "working", createdAt: "2026-01-01T00:00:00Z" });
+		const newest = sessionWith({ id: "p-2", kind: "orchestrator", status: "working", createdAt: "2026-01-02T00:00:00Z" });
+		const worker = sessionWith({ id: "p-3", kind: "worker", orchestratorSessionId: "p-1" });
+		const workspace: WorkspaceSummary = { id: "p", name: "p", path: "/tmp/p", sessions: [owner, newest, worker] };
+		expect(resolveNextNavigationAfterSessionKill(workspace, "p-3")).toEqual({ target: "session", sessionId: "p-1" });
+	});
+});
+
 describe("orchestratorHealth", () => {
 	const orchestratorWith = (overrides: Partial<WorkspaceSession>) =>
 		sessionWith({
@@ -394,14 +405,10 @@ describe("orchestratorHealth", () => {
 		sessions,
 	});
 
-	it("reports duplicates before anything else", () => {
+	it("treats several live orchestrators as normal", () => {
 		const older = orchestratorWith({ id: "skills-1", provider: "codex", createdAt: "2026-01-01T00:00:00Z", updatedAt: "2026-01-01T00:00:00Z" });
-		const newest = orchestratorWith({ id: "skills-2", provider: "claude-code", roleAgent: "codex" });
-		expect(orchestratorHealth(project([older, newest]))).toEqual({
-			state: "duplicates",
-			message:
-				"Multiple orchestrators are active. The newest one is used; stale ones will be cleaned up on daemon reconcile.",
-		});
+		const newest = orchestratorWith({ id: "skills-2", provider: "codex" });
+		expect(orchestratorHealth(project([older, newest]))).toEqual({ state: "ok" });
 	});
 
 	it("is ok after the orchestrator was switched to another agent", () => {
@@ -421,6 +428,7 @@ describe("orchestratorHealth", () => {
 		const health = orchestratorHealth(project([orchestratorWith({ provider: "codex", roleAgent: "codex" })], "claude-code"));
 		expect(health).toEqual({
 			state: "agent_setting_changed",
+			orchestratorId: "skills-orchestrator",
 			message:
 				"This project's orchestrator agent is now Claude Code. The running orchestrator stays on Codex; a restart starts a new one on Claude Code.",
 		});

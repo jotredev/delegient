@@ -27024,6 +27024,8 @@ components:
           type: string
         config:
           $ref: '#/components/schemas/ProjectConfig'
+        currentBranch:
+          type: string
         defaultBranch:
           type: string
         folderMissing:

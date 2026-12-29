@@ -76,7 +76,7 @@ describe("RestoreUnavailableDialog", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Create new orchestrator" }));
 
 		await waitFor(() => expect(onRecreated).toHaveBeenCalledWith("orch-new"));
-		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restore_dialog", false);
+		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restore_dialog", false, undefined, undefined, undefined, undefined);
 		expect(useUiStore.getState().settingsModal).toBeNull();
 	});
 
@@ -96,7 +96,7 @@ describe("RestoreUnavailableDialog", () => {
 		await userEvent.click(screen.getByRole("button", { name: "Create new orchestrator" }));
 
 		await waitFor(() => expect(onRecreated).toHaveBeenCalledWith("orch-new"));
-		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restore_dialog", true);
+		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restore_dialog", true, undefined, undefined, undefined, expect.any(String));
 		expect(onOpenChange).toHaveBeenCalledWith(false);
 	});
 
@@ -109,7 +109,7 @@ describe("RestoreUnavailableDialog", () => {
 
 		await waitFor(() => expect(onRecreated).toHaveBeenCalledWith("remote-new"));
 		expect(workspaceQueryMock).toHaveBeenCalledWith("proj-1", undefined, "box-b");
-		expect(remoteSpawnMock).toHaveBeenCalledWith("box-b", "proj-1", undefined, undefined, true, "restore_dialog");
+		expect(remoteSpawnMock).toHaveBeenCalledWith("box-b", "proj-1", expect.objectContaining({ kind: "orchestrator" }), undefined, true, "restore_dialog");
 		expect(spawnMock).not.toHaveBeenCalled();
 	});
 

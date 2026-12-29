@@ -568,6 +568,7 @@ export const CommandPalette = memo(function CommandPalette() {
 			hasOrchestrator: Boolean(findProjectOrchestrator(workspaces, workspace.id)),
 			setPinned: (pinned) => useSidebarOrderStore.getState().setProjectPinned(workspace.id, pinned),
 			copyPath: () => copyToClipboard(workspace.path),
+			openTerminal: () => useUiStore.getState().requestProjectShell(workspace.id, workspace.hostId),
 			// Remote projects remove through their host, which the sidebar handles.
 			...(removeProject && !workspace.hostId ? { remove: () => setRemoveTarget(workspace) } : {}),
 		}, t);
@@ -613,7 +614,7 @@ export const CommandPalette = memo(function CommandPalette() {
 			: [];
 		const projectRows = currentProject
 			? projectActionsFor(currentProject)
-				.filter((item) => ["project-action:board", "project-action:copy-path", "project-action:pin", "project-action:remove"].includes(item.id))
+				.filter((item) => ["project-action:board", "project-action:terminal", "project-action:copy-path", "project-action:pin", "project-action:remove"].includes(item.id))
 				// Removing waits for a search, so it never sits in the default list.
 				.map((item) => (item.id === "project-action:remove" ? { ...item, searchOnly: true } : item))
 			: [];
@@ -1152,6 +1153,11 @@ export const CommandPalette = memo(function CommandPalette() {
 						break;
 					case "open-new-project":
 						openNewProject();
+						break;
+					case "new-orchestrator":
+						if (blockedByRestart(action.projectId)) break;
+						closePalette();
+						useUiStore.getState().requestNewOrchestrator(action.projectId, action.hostId);
 						break;
 					case "open-orchestrator":
 							await openOrchestrator(action.projectId, isCurrentRun);

@@ -400,10 +400,21 @@ export type UiState = {
 	// the nonce always changes. The shell layout is its single consumer — it is
 	// mounted on every route, so the request is honoured from anywhere in the app.
 	newShellTerminalNonce: number;
+	// One-shot "ask for a name, then create a new orchestrator in this project"
+	// signal (#123). Every entry point (the project's + and ⋮ menus, the board's
+	// Orchestrator menu, the command palette) raises it; the new-orchestrator
+	// dialog mounted in the shell is its single consumer.
+	newOrchestratorRequest: { projectId: string; hostId?: string; nonce: number } | null;
+	// One-shot "open a plain shell terminal in this project's own folder" signal
+	// (#123). Raised by the project's + and ⋮ menus and the command palette; the
+	// project view opens it as a tab beside the board.
+	projectShellRequest: { projectId: string; hostId?: string; nonce: number } | null;
 	// The shell terminal the user most recently opened or selected. Both the
 	// session view (tabs beside the session's pane) and the standalone terminals
 	// view read it, so whichever one is on screen shows the same shell.
 	activeShellTerminalHandleId: string | null;
+	/** The project terminal tab shown in place of a board; null shows the board. */
+	projectTerminal: { scope: string; handleId: string } | null;
 	// Which terminal each mounted session is actually showing. The session pane
 	// renders one terminal at a time, so opening a shell or the reviewer swaps
 	// the agent's terminal off screen even though the route still points at that
@@ -516,12 +527,17 @@ export type UiState = {
 	requestCreateProject: () => void;
 	requestCreateProjectFromPath: (path: string) => void;
 	requestNewShellTerminal: () => void;
+	requestNewOrchestrator: (projectId: string, hostId?: string) => void;
+	requestProjectShell: (projectId: string, hostId?: string) => void;
 	setActiveShellTerminal: (handleId: string | null) => void;
+	selectProjectTerminal: (selection: { scope: string; handleId: string } | null) => void;
 	setVisibleTerminalKind: (sessionId: string, kind: TerminalTarget["kind"]) => void;
 	clearVisibleTerminalKind: (sessionId: string) => void;
 };
 
 export type OrchestratorReplacementFailure = {
+	/** The orchestrator the failed restart was replacing, so a retry names it. */
+	replaceSessionId?: string;
 	message: string;
 	code?: string;
 	requestId?: string;
@@ -718,7 +734,10 @@ export const useUiStore = create<UiState>((set, get) => ({
 	createProjectNonce: 0,
 	folderDropRequest: null,
 	newShellTerminalNonce: 0,
+	newOrchestratorRequest: null,
+	projectShellRequest: null,
 	activeShellTerminalHandleId: null,
+	projectTerminal: null,
 	visibleTerminalKindBySession: {},
 	setWorkbenchTab: (workbenchTab) => set({ workbenchTab }),
 	setThemePreference: (themePreference) => {
@@ -1334,7 +1353,12 @@ export const useUiStore = create<UiState>((set, get) => ({
 	requestCreateProjectFromPath: (path) =>
 		set((state) => ({ folderDropRequest: { path, nonce: (state.folderDropRequest?.nonce ?? 0) + 1 } })),
 	requestNewShellTerminal: () => set((state) => ({ newShellTerminalNonce: state.newShellTerminalNonce + 1 })),
+	requestNewOrchestrator: (projectId, hostId) =>
+		set((state) => ({ newOrchestratorRequest: { projectId, hostId, nonce: (state.newOrchestratorRequest?.nonce ?? 0) + 1 } })),
+	requestProjectShell: (projectId, hostId) =>
+		set((state) => ({ projectShellRequest: { projectId, hostId, nonce: (state.projectShellRequest?.nonce ?? 0) + 1 } })),
 	setActiveShellTerminal: (activeShellTerminalHandleId) => set({ activeShellTerminalHandleId }),
+	selectProjectTerminal: (projectTerminal) => set({ projectTerminal }),
 	setVisibleTerminalKind: (sessionId, kind) =>
 		set((state) =>
 			state.visibleTerminalKindBySession[sessionId] === kind

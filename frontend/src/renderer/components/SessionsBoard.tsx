@@ -24,6 +24,7 @@ import {
 	STANDALONE_WORKSPACE_ID,
 	type WorkspaceSession,
 	isOrchestratorSession,
+	liveOrchestrators,
 	newestActiveOrchestrator,
 	orchestratorHealth,
 	workerSessions,
@@ -48,6 +49,8 @@ import { ShareSessionDialog } from "./ShareSessionDialog";
 import { BoardWelcome, ProjectBoardEmpty } from "./BoardEmptyStates";
 import { ProjectImportOffer } from "./ProjectImportOffer";
 import { PageTopbar, PageTopbarTitle } from "./PageTopbar";
+import { ProjectTerminalPanel, ProjectTerminalTabs } from "./ProjectTerminals";
+import { useProjectTerminals } from "../hooks/useProjectTerminals";
 import { ToolbarSearch } from "./PageToolbar";
 import { restartProjectOrchestrator } from "../lib/restart-orchestrator";
 import { usesPreviewWorkspaceData } from "../lib/preview-mode";
@@ -133,6 +136,8 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		projectSandboxProvider(cloudProject.config, offering) === FREESTYLE_PROVIDER;
 	// Board chrome stays route-oriented; project context remains in the sidebar.
 	const boardLabel = t("shell.board");
+	const terminals = useProjectTerminals(projectId, hostId);
+	const activeTerminal = terminals.active;
 	const liveSessions = workspaces.flatMap((workspace) => workerSessions(workspace.sessions)).filter((session) => !session.needsResume || isArchivedSession(session));
 	const demoWorkspaceId = projectId ?? workspaces[0]?.id;
 	const sessions = !hostId && usesPreviewWorkspaceData && demoWorkspaceId && liveSessions.length === 0
@@ -143,6 +148,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		projectId,
 		project: workspace,
 		orchestrator,
+		orchestrators: projectId ? liveOrchestrators(workspaces[0]?.sessions ?? []) : undefined,
 		source: "board",
 		hostId,
 	});
@@ -355,12 +361,15 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 
 	const restartOrchestrator = async () => {
 		if (!projectId || isProjectRestarting || isProvisioning) return;
+		const replaced = health.state === "agent_setting_changed"
+			? workspace?.sessions.find((session) => session.id === health.orchestratorId)
+			: orchestrator;
 		if (hostId) {
 			if (!connected) return;
 			setProjectRestarting(projectId, true, hostId);
 			setOrchestratorStartupError(projectId, null, hostId);
 			try {
-				const sessionId = await openRemoteOrchestrator(hostId, projectId, orchestrator, undefined, true, "restart");
+				const sessionId = await openRemoteOrchestrator(hostId, projectId, replaced, undefined, true, "restart");
 				await queryClient.invalidateQueries({ queryKey: workspaceQueryKeyForHost(hostId) });
 				if (activeScopeRef.current === scopeKey) void navigate(sessionNavigateTarget(projectId, sessionId, hostId));
 			} catch (error) {
@@ -372,6 +381,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		}
 		await restartProjectOrchestrator({
 			projectId,
+			replaceSessionId: replaced?.id,
 			queryClient,
 			navigate,
 			setProjectRestarting,
@@ -384,7 +394,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		<>
 			<ProjectTerminationFeedback projectId={projectId} hostId={hostId} />
 			{memoryLight}
-			{search}
+			{activeTerminal ? null : search}
 			{guest ? null : <ProjectBoardActions actions={projectActions} placement="header" quiet={showProjectEmpty} cloud={workspace?.kind === CLOUD_PROJECT_KIND} />}
 		</>
 	) : hostOffline ? (
@@ -399,7 +409,8 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		</>
 	);
 
-	const hasVisibleBoard = !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending))
+	const hasVisibleBoard = !activeTerminal
+		&& !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending))
 		&& !(!hostId && (presentation.workspaceStartupState === "error" || localWorkspaceQuery.isError))
 		&& !(hostOffline && !workspace)
 		&& !(hostId && !workspace)
@@ -481,7 +492,9 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 			data-project-id={projectId}
 		>
 			<PageTopbar
-				lead={showWelcome ? undefined : (
+				lead={showWelcome ? undefined : terminals.shells.length > 0 ? (
+					<ProjectTerminalTabs terminals={terminals} boardLabel={hostLabel ? `${boardLabel} · ${hostLabel}` : boardLabel} />
+				) : (
 					<PageTopbarTitle
 						data-testid="board-topbar-label"
 					>
@@ -491,6 +504,10 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 				)}
 				actions={showWelcome ? undefined : actions}
 			/>
+			{activeTerminal ? (
+				<ProjectTerminalPanel shell={activeTerminal} projectPath={workspace?.path ?? ""} projectId={projectId ?? ""} hostId={hostId} />
+			) : (
+			<>
 			{connected && remoteProjectQuery.isError ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("shell.couldNotLoadProjects")}</p> : null}
 			{hostId && remoteProjectQuery.isSuccess && !workspace ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("session.notFound")}</p> : null}
 
@@ -500,10 +517,10 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 					<div className="mx-3 my-3 flex items-center gap-3 rounded-(--radius-row) bg-(--group) px-3.5 py-2.5 text-sm text-muted-foreground">
 						<AlertTriangle className="size-icon-base shrink-0 text-warning" aria-hidden="true" />
 						<span className="min-w-0 flex-1">{health.message}</span>
-						{health.state === "agent_setting_changed" || health.state === "duplicates" ? (
+						{health.state === "agent_setting_changed" ? (
 							// A changed agent setting leaves the running orchestrator working,
 							// so restarting it is offered, not pressed for.
-							<Button type="button" size="sm" disabled={isProjectRestarting} onClick={() => void restartOrchestrator()} variant={health.state === "duplicates" ? "primary" : "secondary"}>
+							<Button type="button" size="sm" disabled={isProjectRestarting} onClick={() => void restartOrchestrator()} variant="secondary">
 								<RotateCw className="size-3.5" aria-hidden="true" />
 								{t("shell.restart")}
 							</Button>
@@ -771,6 +788,8 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 					</Button>
 				</div>
 			) : null}
+			</>
+			)}
 			<LocalStartupCurtain show={showStartup} />
 			{shareTarget?.cloud ? (
 				<ShareSessionDialog
