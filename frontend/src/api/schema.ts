@@ -9415,6 +9415,7 @@ export interface components {
             canonicalOwnerAvatarUrl?: string;
             canonicalRepo?: string;
             config?: components["schemas"]["ProjectConfig"];
+            currentBranch?: string;
             defaultBranch: string;
             folderMissing: boolean;
             id: string;

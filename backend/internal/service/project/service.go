@@ -204,6 +204,9 @@ func (m *Service) Get(ctx context.Context, id domain.ProjectID) (GetResult, erro
 		return GetResult{}, apierr.NotFound("PROJECT_NOT_FOUND", "Unknown project")
 	}
 	p := m.projectFromRow(ctx, row)
+	if branch, err := gitOutput(ctx, row.Path, "symbolic-ref", "--short", "-q", "HEAD"); err == nil {
+		p.CurrentBranch = strings.TrimSpace(branch)
+	}
 	if row.Kind.WithDefault() == domain.ProjectKindWorkspace {
 		repos, err := m.store.ListWorkspaceRepos(ctx, row.ID)
 		if err != nil {
