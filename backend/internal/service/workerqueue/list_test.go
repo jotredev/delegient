@@ -46,6 +46,9 @@ func TestListPreviewMarksOnlyPlanBasesAsParts(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if h.deps.planReads != 1 {
+		t.Fatalf("plan reads = %d, want one per List", h.deps.planReads)
+	}
 	for _, e := range view.Entries[1:] {
 		part := e.IssueNumber == 11
 		if got := strings.Contains(e.Preview.Prompt, "Do not request a built-in review"); got != part {

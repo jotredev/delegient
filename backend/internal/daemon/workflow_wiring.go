@@ -149,15 +149,8 @@ func (d workflowDependencies) WaitingOn(ctx context.Context, projectID domain.Pr
 	return d.reader.WaitingOn(ctx, plans, issueNumber)
 }
 
-func (d workflowDependencies) IssuePart(ctx context.Context, projectID domain.ProjectID, base string) (bool, error) {
-	if base == "" {
-		return false, nil
-	}
-	plans, err := d.plans.ListActiveWorkflowPlans(ctx)
-	if err != nil {
-		return false, err
-	}
-	return domain.IsIssueBranch(plans, projectID, base), nil
+func (d workflowDependencies) ActivePlans(ctx context.Context) ([]domain.WorkflowPlan, error) {
+	return d.plans.ListActiveWorkflowPlans(ctx)
 }
 
 type queueSessions interface {
