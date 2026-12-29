@@ -110,15 +110,40 @@ test('a job carried into a later attempt keeps the reason it was cancelled', asy
   assert.deepEqual(github.posts, ['repos/o/r/actions/jobs/101/rerun', 'repos/o/r/actions/jobs/202/rerun']);
 });
 
-test('a pull request run is not re-run once a newer one exists', async () => {
-  const run = { event: 'pull_request', head_branch: 'feat/a' };
-  const newer = [{ run_number: 6, head_repository: { id: 1 } }];
-  const superseded = fakeGitHub([[lost('a')], [job('a', 'success')]], { run, newer });
-  await runRetry(superseded);
-  assert.deepEqual(superseded.posts, []);
+test('beside a real failure, a job not yet re-run goes before one that already was', async () => {
+  const failed = { name: 'f', conclusion: 'failure', at: 't0' };
+  const github = fakeGitHub([
+    [failed, lost('a', { at: 't1' }), lost('b', { at: 't2' })],
+    // 'a' found no runner again; 'b' is the copy carried over from the first attempt.
+    [failed, lost('a', { at: 't3' }), { name: 'b', conclusion: 'cancelled', at: 't2' }],
+    [failed, lost('a', { at: 't3' }), job('b', 'success')],
+  ]);
+  await runRetry(github);
+  assert.deepEqual(github.posts, ['repos/o/r/actions/jobs/101/rerun', 'repos/o/r/actions/jobs/202/rerun']);
+});
 
-  // A newer run from another fork's branch of the same name does not count.
-  const other = fakeGitHub([[lost('a')], [job('a', 'success')]], { run, newer: [{ run_number: 6, head_repository: { id: 2 } }] });
-  await runRetry(other);
-  assert.equal(other.posts.length, 1);
+// The merge ref of a called workflow is where a run says which pull request it is for,
+// forks included; `pull_requests` is empty for those.
+const ofPull = number => ({ head_repository: { id: 1 }, pull_requests: [], referenced_workflows: [{ ref: `refs/pull/${number}/merge` }] });
+
+test('a pull request run is not re-run once a newer one exists', async () => {
+  const run = { event: 'pull_request', head_branch: 'feat/a', ...ofPull(1) };
+  const github = fakeGitHub([[lost('a')], [job('a', 'success')]], { run, newer: [{ run_number: 6, ...ofPull(1) }] });
+  await runRetry(github);
+  assert.deepEqual(github.posts, []);
+});
+
+test('another pull request from the same branch does not replace the run', async () => {
+  const run = { event: 'pull_request', head_branch: 'feat/a', ...ofPull(1) };
+  const github = fakeGitHub([[lost('a')], [job('a', 'success')]], { run, newer: [{ run_number: 6, ...ofPull(2) }] });
+  await runRetry(github);
+  assert.equal(github.posts.length, 1);
+});
+
+test('a pull request run that does not say which pull request it is for is left alone', async () => {
+  // Re-running it could cancel a newer run of that pull request.
+  const run = { event: 'pull_request', head_branch: 'feat/a', pull_requests: [], referenced_workflows: [] };
+  const github = fakeGitHub([[lost('a')], [job('a', 'success')]], { run });
+  await runRetry(github);
+  assert.deepEqual(github.posts, []);
 });

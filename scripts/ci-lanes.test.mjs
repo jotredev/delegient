@@ -155,6 +155,11 @@ test('the retry workflow watches the macOS workflow with only the permissions it
   assert.match(workflow, /node scripts\/macos-retry\.mjs/);
 });
 
+test('a native macOS change does not start the frontend workflow', () => {
+  const text = outputs(pickLanes(pr(['frontend/native/wake-helper/WakePolicy.swift'])));
+  assert.match(text, /^frontend=false$/m);
+});
+
 test('a rename counts its old path', () => {
   assert.deepEqual(pickLanes(pr([{ status: 'renamed', filename: 'docs/a.go', previous_filename: 'backend/a.go' }])).lanes, ['go', 'cli-e2e']);
 });
