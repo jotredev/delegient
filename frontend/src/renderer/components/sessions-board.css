@@ -8,7 +8,6 @@
 :is([data-testid="board"][data-board-has-sessions="true"], [data-session-preview-card], .workflow-map) {
 	--sb-lane: #16171a;
 	--sb-card: #202126;
-	--sb-card-hover: #272930;
 	--sb-chip: rgba(255, 255, 255, 0.06);
 	--sb-chip-hover: rgba(255, 255, 255, 0.11);
 
@@ -25,7 +24,6 @@
 	--sb-purple: #c084fc;
 	/* Same mix as the map's, for the «merged» pill outside it. */
 	--wf-purple-bg: color-mix(in srgb, var(--sb-purple) 14%, transparent);
-	--sb-card-hover-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.65);
 }
 
 [data-testid="board"][data-board-has-sessions="true"] {
@@ -35,7 +33,6 @@
 :root[data-theme="light"] :is([data-testid="board"][data-board-has-sessions="true"], [data-session-preview-card], .workflow-map) {
 	--sb-lane: #f4f4f6;
 	--sb-card: #ffffff;
-	--sb-card-hover: #ffffff;
 	--sb-chip: rgba(24, 24, 27, 0.06);
 	--sb-chip-hover: rgba(24, 24, 27, 0.1);
 
@@ -50,7 +47,6 @@
 	--sb-green: #15803d;
 	--sb-green-bg: rgba(22, 163, 74, 0.11);
 	--sb-purple: #7e22ce;
-	--sb-card-hover-shadow: 0 10px 24px -12px rgba(24, 24, 27, 0.16), 0 2px 6px rgba(24, 24, 27, 0.05);
 }
 
 /* ── Live Header + Delivery Progress Strip ─────────────────────── */
@@ -140,39 +136,6 @@
 /* ── Kanban Lanes (RapidAuth 18px panels) ──────────────────────── */
 [data-testid="board"] [data-board-grid] [data-testid="board-column"] {
 	background-color: var(--sb-lane);
-	--sb-lane-glow: rgba(255, 255, 255, 0.06);
-}
-
-[data-testid="board"] [data-board-grid] [data-testid="board-column"][data-column="building"] {
-	--sb-lane-glow: rgba(96, 165, 250, 0.11);
-}
-
-[data-testid="board"] [data-board-grid] [data-testid="board-column"][data-column="validating"] {
-	--sb-lane-glow: rgba(167, 139, 250, 0.11);
-}
-
-[data-testid="board"] [data-board-grid] [data-testid="board-column"][data-column="needs_review"] {
-	--sb-lane-glow: rgba(245, 158, 11, 0.11);
-}
-
-[data-testid="board"] [data-board-grid] [data-testid="board-column"][data-column="ready"] {
-	--sb-lane-glow: rgba(74, 222, 128, 0.11);
-}
-
-:root[data-theme="light"] [data-testid="board"] [data-board-grid] [data-testid="board-column"][data-column="building"] {
-	--sb-lane-glow: rgba(37, 99, 235, 0.08);
-}
-
-:root[data-theme="light"] [data-testid="board"] [data-board-grid] [data-testid="board-column"][data-column="validating"] {
-	--sb-lane-glow: rgba(124, 58, 237, 0.08);
-}
-
-:root[data-theme="light"] [data-testid="board"] [data-board-grid] [data-testid="board-column"][data-column="needs_review"] {
-	--sb-lane-glow: rgba(217, 119, 6, 0.08);
-}
-
-:root[data-theme="light"] [data-testid="board"] [data-board-grid] [data-testid="board-column"][data-column="ready"] {
-	--sb-lane-glow: rgba(22, 163, 74, 0.08);
 }
 
 [data-testid="board"] [data-board-grid] [data-board-column-count] {
@@ -183,7 +146,7 @@
 	background-color: var(--sb-chip);
 }
 
-/* ── Session Cards (Clean neutral pieces, zero box borders) ────── */
+/* ── Session Cards (Clean neutral pieces, zero box borders, no hover) ────── */
 [data-testid="board"] [data-testid="board-session-card"] {
 	position: relative;
 	overflow: hidden;
@@ -192,36 +155,12 @@
 	background-color: var(--sb-card);
 	animation: none;
 	scale: none;
-	transition: background-color 140ms ease, box-shadow 180ms ease, transform 140ms ease;
+	transition: none;
 }
 
-/* Soft cursor-following spotlight matching each lane's accent color. */
-[data-testid="board"] [data-testid="board-session-card"]::after {
-	content: "";
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-	opacity: 0;
-	transition: opacity 220ms ease;
-	background: radial-gradient(240px circle at var(--mx, 50%) var(--my, 20%), var(--sb-lane-glow, rgba(255, 255, 255, 0.06)), transparent 70%);
-}
-
-[data-testid="board"] [data-testid="board-session-card"]:hover::after {
-	opacity: 1;
-}
-
-/* Hover arrow next to timestamp */
-[data-testid="board"] .sb-card-arrow {
-	opacity: 0;
-	transform: translateX(-3px);
-	color: var(--muted-foreground);
-	transition: opacity 140ms ease, transform 140ms ease;
-}
-
-[data-testid="board"] [data-testid="board-session-card"]:hover .sb-card-arrow,
-[data-testid="board"] [data-testid="board-session-card"]:focus-within .sb-card-arrow {
-	opacity: 1;
-	transform: translateX(0);
+/* The desktop theme (styles.css) brightens a hovered card; the board's stay as they rest. */
+html[data-new-desktop-ui] [data-testid="board"] [data-testid="board-session-card"] {
+	background-color: var(--sb-card) !important;
 }
 
 /* Live indeterminate progress bar for working/validating cards */
@@ -255,26 +194,12 @@
 	}
 }
 
-[data-testid="board"] [data-testid="board-session-card"]:not([data-selected], .session-card-terminated):is(:hover, :focus-within) {
-	background-color: var(--sb-card-hover);
-	box-shadow: var(--sb-card-hover-shadow);
-	transform: translateY(-1px);
-}
-
-[data-testid="board"] [data-testid="board-session-card"]:not([data-selected], .session-card-terminated):active {
-	transform: translateY(0) scale(0.992);
-}
-
 /* Keep attention cards clean & neutral: status lives in the pulsing pill. */
 [data-testid="board"] [data-board-grid] [data-testid="board-session-card"].border-status-needs-you {
 	border-color: transparent !important;
 	background-color: var(--sb-card) !important;
 	background-image: none;
 	animation: none;
-}
-
-[data-testid="board"] [data-board-grid] [data-testid="board-session-card"].border-status-needs-you:is(:hover, :focus-within) {
-	background-color: var(--sb-card-hover) !important;
 }
 
 [data-testid="board"] [data-board-grid] [data-testid="board-session-card"].animate-attention-card-pulse::before {
@@ -380,9 +305,6 @@
 	[data-testid="board"] .sb-mini-progress i {
 		animation: none;
 	}
-	[data-testid="board"] [data-testid="board-session-card"],
-	[data-testid="board"] [data-testid="board-session-card"]::after,
-	[data-testid="board"] .sb-card-arrow,
 	.sb-delivery-bar span {
 		transition: none;
 	}

@@ -343,6 +343,8 @@ export function SessionCardView({
 			: undefined;
 
 	const listSelection = selected !== undefined;
+	// The full card stays put under the pointer, as the map's does; only the archive's list reacts.
+	const reacts = compact || listSelection;
 	const statusLabel = <BoardSessionStatusLabel compact={compact} still={still} status={status} />;
 	// The compact card reads the type after the state: no colour of its own.
 	const typeText = typeLabel ? (
@@ -440,13 +442,13 @@ export function SessionCardView({
 				still
 					? // The enclosing hover card owns the preview surface.
 						"relative w-full bg-transparent text-left"
-					: listSelection
-						? // The list draws the one selection; it switches instantly.
+					: listSelection || !compact
+						? // No transition: a list draws its one selection instantly, and the full card never changes.
 							"group relative w-full rounded-lg border border-border text-left"
 						: "group relative w-full rounded-lg border border-border text-left transition-[background-color,box-shadow,transform] duration-[120ms] ease-out",
 				!still && ((session.plainSurface ? undefined : badge.cardClassName) ?? "border-border bg-surface"),
 				interactive &&
-					(listSelection
+					(listSelection || !reacts
 						? "cursor-pointer"
 						: "cursor-pointer hover:bg-interactive-hover focus-within:bg-interactive-hover active:scale-[0.99] has-[button:active]:scale-100 has-[a:active]:scale-100"),
 				status.needsAttention && !still &&
@@ -462,7 +464,11 @@ export function SessionCardView({
 			{interactive && onOpen && !listSelection ? (
 				<button
 					aria-label={session.title}
-					className="pointer-events-none absolute inset-0 outline-none"
+					className={cn(
+						"pointer-events-none absolute inset-0 outline-none",
+						// The map card's focus outline, since the fill no longer says where focus is.
+						!compact && "rounded-[14px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring",
+					)}
 					type="button"
 				/>
 			) : null}
@@ -529,17 +535,11 @@ export function SessionCardView({
 						<div className={cn("ml-auto shrink-0 items-center whitespace-nowrap text-2xs text-muted-foreground", actionPinned ? "flex gap-1.5" : "grid justify-items-end")}>
 							<span className={cn("col-start-1 row-start-1 inline-flex items-center gap-1.5", (overlay || action) && !actionPinned && "transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0")}>
 								{time}
-								{!overlay && !action && interactive && !still ? (
-									<span aria-hidden="true" className="sb-card-arrow">→</span>
-								) : null}
 							</span>
 							{overlay || action ? (
 								<div className="relative z-10 col-start-1 row-start-1 flex shrink-0 items-center gap-1">
 									{overlay}
 									{action}
-									{interactive && !still ? (
-										<span aria-hidden="true" className="sb-card-arrow">→</span>
-									) : null}
 								</div>
 							) : null}
 						</div>

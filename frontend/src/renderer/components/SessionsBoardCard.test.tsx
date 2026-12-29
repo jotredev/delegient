@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -57,9 +58,15 @@ describe("board card status pill", () => {
 		expect(pillHTML(container)).toBe(expected);
 	});
 
+	// The three exceptions to «as on the map»: the board keeps the real state, drawn from the shared table.
 	it.each(REVIEWER_STATUSES)("keeps %s on the board, which has no reviewer card", (displayStatus) => {
+		const presentation = displayStatusPresentation[displayStatus];
+		const shared = render(<WorkflowStatusPill label={t(presentation.labelKey as never)} view={presentation} />);
+		const expected = pillHTML(shared.container);
+		shared.unmount();
+
 		const { container } = renderCard({ displayStatus });
-		expect(container.querySelector("[data-workflow-status]")).toHaveTextContent(displayStatus);
+		expect(pillHTML(container)).toBe(expected);
 	});
 });
 
@@ -78,6 +85,16 @@ describe("board card next step", () => {
 		}
 		expect(nextLine(container)).toHaveTextContent(t(next.key, next.values));
 		expect(nextLine(container)).toHaveAttribute("data-workflow-next", next.tone);
+	});
+
+	it.each(["Review failed", "Review cancelled"])("says nothing under %s, which «waiting for review» would contradict", (displayStatus) => {
+		const { container } = renderCard({ displayStatus });
+		expect(nextLine(container)).toBeNull();
+	});
+
+	it("says the review is awaited while it is being retried", () => {
+		const { container } = renderCard({ displayStatus: "Retrying review" });
+		expect(nextLine(container)).toHaveTextContent(t("workflow.next.review"));
 	});
 
 	it("does not promise a PR to a task without an issue", () => {
@@ -140,5 +157,24 @@ describe("board card layout", () => {
 		);
 		expect(container.querySelector("[data-board-card-top] [data-session-people]")).toBeNull();
 		expect(container.querySelector("[data-session-people]")).not.toBeNull();
+	});
+});
+
+describe("board card pointer", () => {
+	it("does not react to hover or press, like the map's card, and shows keyboard focus with the ring", () => {
+		const { container } = renderCard({ displayStatus: "Working" }, { onTerminate: () => undefined });
+		const card = container.querySelector('[data-testid="board-session-card"]')!;
+		expect(card.className).toContain("cursor-pointer");
+		expect(card.className).not.toMatch(/hover:|focus-within:|active:|transition/);
+		expect(card.textContent).not.toContain("→");
+		expect(screen.getByRole("button", { name: "Login flow" })).toHaveClass("focus-visible:outline-2", "focus-visible:outline-ring");
+	});
+
+	it("has no pointer styles left for the card", () => {
+		const css = readFileSync("src/renderer/components/sessions-board.css", "utf8");
+		expect(css).not.toMatch(/board-session-card[^{},]*:(hover|active|focus-within)/);
+		expect(css).not.toMatch(/board-session-card"\][^{}]*:is\([^)]*(hover|focus-within)/);
+		expect(css).not.toMatch(/sb-lane-glow|sb-card-hover|sb-card-arrow|--mx/);
+		expect(readFileSync("src/renderer/components/SessionsBoard.tsx", "utf8")).not.toMatch(/--mx|--my/);
 	});
 });

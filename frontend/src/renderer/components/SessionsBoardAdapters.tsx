@@ -214,6 +214,8 @@ export function BoardStatusPill({ status, details = false }: { status: ReturnTyp
 function boardNextStep(session: BoardSessionPresentation, hasPR: boolean, hasIssue: boolean) {
 	if (!session.displayStatus || session.isTerminated || session.statusPresentation) return null;
 	if (session.statusReadiness === "checking" || session.statusReadiness === "unavailable") return null;
+	// The map's «waiting for review» would contradict these pills, which the board keeps.
+	if (session.displayStatus === "Review failed" || session.displayStatus === "Review cancelled") return null;
 	const next = workerNextStep(
 		{
 			state: "working",

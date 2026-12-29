@@ -283,7 +283,7 @@ describe("SessionsBoardView", () => {
 		expect(screen.queryByText("fix-login")).not.toBeInTheDocument();
 	});
 
-	it("fills a selected list card and keeps the board card's own hover otherwise", () => {
+	it("fills a selected list card and leaves the board card without hover", () => {
 		const labels = {
 			formatTime: () => "5m ago",
 			intakeIssue: (id: string) => `Issue ${id}`,
@@ -299,7 +299,7 @@ describe("SessionsBoardView", () => {
 		expect(card).not.toHaveClass("bg-surface");
 
 		rerender(<SessionCardView externalLink={ExternalLink} labels={labels} onOpen={() => undefined} renderAvatar={() => null} session={baseSession} />);
-		expect(screen.getByTestId("board-session-card")).toHaveClass("hover:bg-interactive-hover");
+		expect(screen.getByTestId("board-session-card").className).not.toMatch(/hover:|focus-within:|active:/);
 		expect(within(screen.getByTestId("board-session-card")).getByRole("button", { name: "portable task" })).toBeInTheDocument();
 	});
 
