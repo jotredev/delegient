@@ -124,7 +124,8 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// status of review_observed_at and never inserts or deletes rows in the
 	// PR, details, review or comment tables.
 	// pr_checks_cdc_update also compares url, which repair never writes.
-	// sessions_cdc_update also watches role_agent and task_type, which repair never writes.
+	// sessions_cdc_update also watches role_agent, task_type and orchestrator_session_id,
+	// which repair never writes.
 	// telemetry_lifetime_work_sessions_* fire on INSERT and on
 	// is_task_preparation updates; repair does neither.
 	// chat_attachment_leases_commit_* fire on inserts, or on updates OF text and
@@ -135,7 +136,7 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// (started_at, finished_at, ended_at), so a representation-only rewrite of a
 	// timestamp never fires them. workflow_node_briefs_cdc_update watches body,
 	// criteria_json and planned_files_json only, never updated_at.
-	const reviewed = "4d7453a12c8989a97b532c457fcf97f5ea924e22210912478bf4eea9524c62a1"
+	const reviewed = "4312cf8f1ce51c3279141713632ca0992ffcb69ff2f57a20d83bdc220f8f21e1"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}
