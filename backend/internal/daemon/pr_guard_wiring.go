@@ -20,6 +20,7 @@ type prGuardStore interface {
 	GetPR(ctx context.Context, url string) (domain.PullRequest, bool, error)
 	ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
 	ListReviewRunsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReviewRun, error)
+	ListWorkflowPlans(ctx context.Context, projectID domain.ProjectID) ([]domain.WorkflowPlan, error)
 }
 
 // defaultBranchInspector resolves a repository's real default branch from
@@ -58,6 +59,50 @@ func (g *prGuard) OrchestratorProject(ctx context.Context, sessionID string) (st
 		return "", false, nil
 	}
 	return string(rec.ProjectID), true, nil
+}
+
+// PROwnerOrchestrator names the live orchestrator whose work the PR is: the
+// owner of the plan whose issue branch it goes into (sub-PR) or comes from
+// (final PR), else the orchestrator of the session that opened it. Empty when
+// neither names a live one.
+func (g *prGuard) PROwnerOrchestrator(ctx context.Context, prURL string) (string, error) {
+	tracked, ok, err := g.store.GetPR(ctx, prURL)
+	if err != nil || !ok {
+		return "", err
+	}
+	session, ok, err := g.store.GetSession(ctx, tracked.SessionID)
+	if err != nil || !ok {
+		return "", err
+	}
+	plans, err := g.store.ListWorkflowPlans(ctx, session.ProjectID)
+	if err != nil {
+		return "", err
+	}
+	var candidates []domain.SessionID
+	for _, plan := range plans {
+		if plan.Status != domain.WorkflowPlanAbandoned && plan.IssueBranch != "" &&
+			(plan.IssueBranch == tracked.TargetBranch || plan.IssueBranch == tracked.SourceBranch) {
+			candidates = append(candidates, plan.OrchestratorSessionID)
+		}
+	}
+	if session.Kind == domain.KindOrchestrator {
+		candidates = append(candidates, session.ID)
+	} else {
+		candidates = append(candidates, session.OrchestratorSessionID)
+	}
+	for _, id := range candidates {
+		if id == "" {
+			continue
+		}
+		owner, ok, err := g.store.GetSession(ctx, id)
+		if err != nil {
+			return "", err
+		}
+		if ok && !owner.IsTerminated {
+			return string(owner.ID), nil
+		}
+	}
+	return "", nil
 }
 
 // ProjectForPR finds the project that owns a tracked PR through the session that

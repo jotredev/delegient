@@ -271,7 +271,7 @@ Hands a task to Delegient and reports, through its exit code, whether the agent 
 delegient task start "Fix the failing login test" --wait --json
 ```
 
-By default the project's orchestrator receives the task, plans it, and starts workers. With `--worker`, a single worker session takes the task directly. Without `--project`, Delegient uses `DELEGIENT_PROJECT_ID`, then the closest (most specific) registered project that contains the current directory. It exits `2` as a usage error when no project contains it, or when several tie for the closest match.
+By default an orchestrator of the project receives the task, plans it, and starts workers: the one named by `--orchestrator <session-id>`, else inside a Delegient session that session's own orchestrator, else the newest one, started if the project has none. `delegient spawn --kind orchestrator` always creates another orchestrator. With `--worker`, a single worker session takes the task directly. Without `--project`, Delegient uses `DELEGIENT_PROJECT_ID`, then the closest (most specific) registered project that contains the current directory. It exits `2` as a usage error when no project contains it, or when several tie for the closest match.
 
 | Command | Purpose |
 | --- | --- |
@@ -324,7 +324,7 @@ A terminal (TUI) session is judged by the turns its agent records, as `delegient
 | `delegient session restore <id>` | Relaunch a terminated session when recovery is supported. |
 | `delegient session exit-agent <id>` | Stop the controller while retaining the session. |
 | `delegient session resume-agent <id>` | Start the controller again in that session. Also retries a session that failed to start. |
-| `delegient session rename <id> <name>` | Change its display name. The project orchestrator cannot be renamed. |
+| `delegient session rename <id> <name>` | Change the display name of a worker or orchestrator session. |
 | `delegient session cleanup` | Reclaim eligible terminated workspaces; supports `--dry-run`. Workspaces already released are not listed again. |
 | `delegient session delete <id>` | Permanently delete a terminated session and its Delegient history once its worktree is cleaned up; `--cleanup` cleans it up first, never forced; `--keep-artifacts` keeps its artifact files, view only, on the Artifacts page. Branches, PRs and agent account usage totals are kept. |
 | `delegient session claim-pr [<session-id>] <pr-ref>` | Attach an existing PR; omitting the session uses `DELEGIENT_SESSION_ID`. `--review` claims it to review: automatic CI and review-comment fixing and native auto-review are turned off first, and it never takes the PR from another active session. `--review=false` turns fixing back on to take it over. |

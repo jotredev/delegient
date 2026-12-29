@@ -65,14 +65,23 @@ func (m *Manager) beginAsyncChatSpawn(ctx context.Context, in asyncChatSpawn) (d
 		}
 		m.logAsyncChatSpawnStage(id, "spawn_attachments", stageStarted)
 	}
+	// After the steps above that can fail, and before any prompt is queued or
+	// controller started for this session.
+	movedChat := m.inheritOrchestratorChat(ctx, in.cfg, id)
 	if in.prompt != "" {
-		if _, err := m.chat.QueueChatPrompt(ctx, id, in.prompt); err != nil {
+		fail := func() {
+			if movedChat {
+				m.returnOrchestratorChat(ctx, in.cfg, id)
+			}
 			rollback()
+		}
+		if _, err := m.chat.QueueChatPrompt(ctx, id, in.prompt); err != nil {
+			fail()
 			return domain.SessionRecord{}, 0, 0, wrapSpawnStage(id, ErrSpawnDeliverPrompt, err)
 		}
 		rec, err = m.getRecord(ctx, id)
 		if err != nil {
-			rollback()
+			fail()
 			return domain.SessionRecord{}, 0, 0, err
 		}
 	}

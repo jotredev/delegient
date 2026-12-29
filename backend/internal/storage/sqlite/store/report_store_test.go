@@ -185,7 +185,7 @@ func TestReportStoreDurableBatchIdentityExcludesLaterReportsOnRetry(t *testing.T
 	}
 	create("first")
 	create("second")
-	claimed, err := s.ClaimPendingReportBatch(ctx, "ao", "token-1", now)
+	claimed, err := s.ClaimPendingReportBatch(ctx, "ao", "token-1", now, nil)
 	if err != nil || len(claimed) != 2 || claimed[0].DeliveryBatchID == "" || claimed[0].DeliveryBatchID != claimed[1].DeliveryBatchID {
 		t.Fatalf("claimed = %+v, err = %v", claimed, err)
 	}
@@ -194,14 +194,14 @@ func TestReportStoreDurableBatchIdentityExcludesLaterReportsOnRetry(t *testing.T
 		t.Fatal(err)
 	}
 	create("later")
-	retried, err := s.ClaimPendingReportBatch(ctx, "ao", "token-2", now)
+	retried, err := s.ClaimPendingReportBatch(ctx, "ao", "token-2", now, nil)
 	if err != nil || len(retried) != 2 || retried[0].DeliveryBatchID != batchID {
 		t.Fatalf("retried = %+v, err = %v", retried, err)
 	}
 	if _, err := s.AcknowledgeReportBatch(ctx, "ao", "token-2", now); err != nil {
 		t.Fatal(err)
 	}
-	next, err := s.ClaimPendingReportBatch(ctx, "ao", "token-3", now)
+	next, err := s.ClaimPendingReportBatch(ctx, "ao", "token-3", now, nil)
 	if err != nil || len(next) != 1 || next[0].ID != "later" || next[0].DeliveryBatchID == batchID {
 		t.Fatalf("next = %+v, err = %v", next, err)
 	}
@@ -261,7 +261,7 @@ func TestReportStoreDeferredBatchYieldsScheduleToOtherProjects(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if claimed, err := s.ClaimPendingReportBatch(ctx, "ao", "token-1", now); err != nil || len(claimed) != 1 {
+	if claimed, err := s.ClaimPendingReportBatch(ctx, "ao", "token-1", now, nil); err != nil || len(claimed) != 1 {
 		t.Fatalf("claimed = %+v, err = %v", claimed, err)
 	}
 	if _, err := s.DeferReportBatch(ctx, "ao", "token-1", now.Add(5*time.Second), "composer is not empty"); err != nil {
@@ -312,7 +312,7 @@ func TestReportStoreListsPendingReportsOfDoneProjects(t *testing.T) {
 	if err != nil || len(done) != 2 || done[0].ID != "rpt_done" || done[1].ID != "rpt_checkpoint" || done[0].SessionID != sess.ID {
 		t.Fatalf("pending reports of done projects=%+v err=%v", done, err)
 	}
-	if _, err := s.ClaimPendingReportBatch(ctx, sess.ProjectID, "token", now); err != nil {
+	if _, err := s.ClaimPendingReportBatch(ctx, sess.ProjectID, "token", now, nil); err != nil {
 		t.Fatal(err)
 	}
 	if done, err = s.ListPendingReportsOfDoneProjects(ctx); err != nil || len(done) != 0 {
@@ -336,7 +336,7 @@ func TestReportStoreFailBatchTransitionsToTerminalFailed(t *testing.T) {
 	if _, err := s.CreateReport(ctx, rec); err != nil {
 		t.Fatal(err)
 	}
-	claimed, err := s.ClaimPendingReportBatch(ctx, "ao", "token-fail", now)
+	claimed, err := s.ClaimPendingReportBatch(ctx, "ao", "token-fail", now, nil)
 	if err != nil || len(claimed) != 1 {
 		t.Fatalf("claim = %+v err = %v", claimed, err)
 	}
@@ -504,5 +504,33 @@ func TestReportStoreLatestReportsForSessionsReturnsNewestPerSession(t *testing.T
 	}
 	if empty, err := s.LatestReportsForSessions(ctx, nil); err != nil || len(empty) != 0 {
 		t.Fatalf("empty batch = %+v, %v", empty, err)
+	}
+}
+
+func TestClaimPendingReportBatchTakesOnlyTheAcceptedSenders(t *testing.T) {
+	ctx := context.Background()
+	s := newTestStore(t)
+	seedProject(t, s, "ao")
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	var senders []domain.SessionID
+	for _, id := range []string{"r1", "r2"} {
+		worker, err := s.CreateSession(ctx, sampleRecord("ao"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		senders = append(senders, worker.ID)
+		if _, err := s.CreateReport(ctx, domain.ReportRecord{
+			ID: id, SessionID: worker.ID, ProjectID: "ao", State: domain.ReportCheckpoint, Note: id,
+			CreatedAt: now, AvailableAt: now, RepeatCount: 1, DeliveryState: domain.ReportPending,
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for i, id := range []string{"r2", "r1"} {
+		want := senders[1-i]
+		claimed, err := s.ClaimPendingReportBatch(ctx, "ao", "token-"+id, now, func(sender domain.SessionID) bool { return sender == want })
+		if err != nil || len(claimed) != 1 || claimed[0].ID != id || claimed[0].DeliveryBatchID != "report-batch:"+id {
+			t.Fatalf("claim of %s = %+v, %v", id, claimed, err)
+		}
 	}
 }

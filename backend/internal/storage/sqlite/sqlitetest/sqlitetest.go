@@ -2,6 +2,7 @@
 package sqlitetest
 
 import (
+	"database/sql"
 	"fmt"
 	"io"
 	"os"
@@ -9,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
 )
 
@@ -111,4 +113,23 @@ func writeExclusive(path string, data []byte) (err error) {
 		err = io.ErrShortWrite
 	}
 	return err
+}
+
+// HandConversationTo moves a project conversation to another session, the state
+// builds with one orchestrator per project left behind when they replaced it.
+// The store no longer does this, so tests of that legacy data write it directly.
+func HandConversationTo(t testing.TB, dataDir, conversationID string, session domain.SessionID) {
+	t.Helper()
+	db, err := sql.Open("sqlite", "file:"+filepath.ToSlash(filepath.Join(dataDir, "delegient.db"))+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		t.Fatalf("open database: %v", err)
+	}
+	defer func() { _ = db.Close() }()
+	result, err := db.Exec(`UPDATE conversations SET current_session_id = ? WHERE id = ?`, string(session), conversationID)
+	if err != nil {
+		t.Fatalf("hand conversation %s to %s: %v", conversationID, session, err)
+	}
+	if rows, err := result.RowsAffected(); err != nil || rows != 1 {
+		t.Fatalf("hand conversation %s to %s: rows=%d err=%v", conversationID, session, rows, err)
+	}
 }

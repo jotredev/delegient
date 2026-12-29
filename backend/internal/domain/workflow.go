@@ -325,3 +325,14 @@ func validateBrief(b *WorkflowNodeBrief) error {
 	}
 	return nil
 }
+
+// WorkflowIssueOwnedError refuses a plan write for an issue that another live
+// orchestrator already plans.
+type WorkflowIssueOwnedError struct {
+	IssueNumber int
+	Owner       SessionID
+}
+
+func (e *WorkflowIssueOwnedError) Error() string {
+	return fmt.Sprintf("issue #%d is already planned by orchestrator %s", e.IssueNumber, e.Owner)
+}

@@ -111,15 +111,17 @@ UPDATE reports
 SET delivery_batch_id = ?1
 WHERE project_id = ?2 AND delivery_state = 'pending'
   AND delivery_batch_id = ''
+  AND id IN (SELECT CAST(j.value AS TEXT) FROM json_each(?3) AS j)
 `
 
 type AssignPendingReportsToBatchParams struct {
 	DeliveryBatchID string
 	ProjectID       string
+	ReportIds       interface{}
 }
 
 func (q *Queries) AssignPendingReportsToBatch(ctx context.Context, arg AssignPendingReportsToBatchParams) error {
-	_, err := q.db.ExecContext(ctx, assignPendingReportsToBatch, arg.DeliveryBatchID, arg.ProjectID)
+	_, err := q.db.ExecContext(ctx, assignPendingReportsToBatch, arg.DeliveryBatchID, arg.ProjectID, arg.ReportIds)
 	return err
 }
 
@@ -130,6 +132,7 @@ SET delivery_state = 'claimed', claim_token = ?1,
     last_error = ''
 WHERE project_id = ?3 AND delivery_state = 'pending'
   AND delivery_batch_id = ?4
+  AND id IN (SELECT CAST(j.value AS TEXT) FROM json_each(?5) AS j)
 RETURNING id, session_id, project_id, state, note, message, created_at, delivery_state, available_at, settlement_deadline, repeat_count, claim_token, claimed_at, delivery_attempts, acknowledged_at, last_error, delivery_batch_id, unacknowledged_attempts
 `
 
@@ -138,6 +141,7 @@ type ClaimPendingReportsByBatchParams struct {
 	ClaimedAt       sql.NullTime
 	ProjectID       string
 	DeliveryBatchID string
+	ReportIds       interface{}
 }
 
 func (q *Queries) ClaimPendingReportsByBatch(ctx context.Context, arg ClaimPendingReportsByBatchParams) ([]Report, error) {
@@ -146,6 +150,7 @@ func (q *Queries) ClaimPendingReportsByBatch(ctx context.Context, arg ClaimPendi
 		arg.ClaimedAt,
 		arg.ProjectID,
 		arg.DeliveryBatchID,
+		arg.ReportIds,
 	)
 	if err != nil {
 		return nil, err

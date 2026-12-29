@@ -608,6 +608,7 @@ func (m *Manager) resumeChatController(
 	}
 	m.applyImportedConfigEnv(ctx, rec, env)
 
+	m.adoptRetiredOrchestratorChat(ctx, rec)
 	historyMode := ports.ChatHistoryImport
 	var providerHandoff *domain.ChatProviderHandoff
 	if requireNativeHistory {

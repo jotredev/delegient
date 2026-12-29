@@ -24,8 +24,8 @@ func TestNativeChatHandoffAtomicPublication(t *testing.T) {
 		"wrong_provider": "does not match requested handle", "history_failure": "transcript unavailable",
 		"projection_failure": "CHECK constraint failed", "controller_changed": "controller ownership changed",
 		"history_changed": "handoff history changed", "owner_changed": "no longer owned by session",
-		"predecessor_revived": "not a retired predecessor", "competing_orchestrator": "competing live orchestrator",
-		"missing_boundary": "incomplete native Chat handoff reservation", "missing_provider": "incomplete native Chat handoff reservation",
+		"competing_orchestrator": "",
+		"missing_boundary":       "incomplete native Chat handoff reservation", "missing_provider": "incomplete native Chat handoff reservation",
 		"missing_callback": "incomplete native Chat handoff reservation", "skip_history": "incomplete native Chat handoff reservation",
 		"wrong_scope": "incomplete native Chat handoff reservation", "stale_head_before_io": "handoff conversation changed",
 		"stale_sequence_before_io":     "handoff conversation changed",
@@ -55,15 +55,19 @@ func TestNativeChatHandoffAtomicPublication(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			// Unlike the historical fixture, the new owner has not rebound the
-			// narrative. That is the transaction's responsibility after replay.
-			conversation, err := f.store.CreateConversation(ctx, "unused", domain.ConversationScopeProject, testProject, f.source.ID, f.now)
+			// The retired source holds the chat again, and its replacement
+			// takes it over, which settles what the source left open.
+			handConversationTo(t, f.store, f.conversation.ID, f.source.ID)
+			if err := f.store.TransferOrchestratorConversation(ctx, f.source.ID, f.target.ID, f.now); err != nil {
+				t.Fatal(err)
+			}
+			conversation, err := f.store.ConversationForSession(ctx, f.target.ID)
 			if err != nil {
 				t.Fatal(err)
 			}
 			handoff := &domain.ChatProviderHandoff{
 				BoundaryID: "terminal-handoff:provider", ConversationID: conversation.ID,
-				PreviousSessionID: f.source.ID, PreviousBranchID: conversation.ActiveBranchID,
+				PreviousSessionID: f.target.ID, PreviousBranchID: conversation.ActiveBranchID,
 				PreviousSequence: conversation.LatestSequence, ExpectedControllerOwner: f.target.ControllerOwner(),
 			}
 			provider := &nativeHistoryConversation{fakeConversation: newFakeConversation(), events: historicalNativeHistory()}
@@ -91,8 +95,8 @@ func TestNativeChatHandoffAtomicPublication(t *testing.T) {
 				if cfg.ProviderScopeID != handoff.BoundaryID {
 					t.Fatalf("unreserved provider namespace: %s", cfg.ProviderScopeID)
 				}
-				current, err := f.store.ProjectConversation(ctx, testProject)
-				if err != nil || current.SessionID != f.source.ID || current.ActiveBranchID != f.root.ID {
+				current, err := f.store.ConversationForSession(ctx, f.target.ID)
+				if err != nil || current.ActiveBranchID != f.root.ID {
 					t.Fatalf("ownership changed before provider I/O: %+v err=%v", current, err)
 				}
 				switch scenario {
@@ -114,21 +118,19 @@ func TestNativeChatHandoffAtomicPublication(t *testing.T) {
 						t.Fatal(err)
 					}
 				case "owner_changed":
-					_, err := f.store.CreateConversation(ctx, "unused", domain.ConversationScopeProject, testProject, f.target.ID, time.Now())
-					if err != nil {
-						t.Fatal(err)
-					}
-				case "predecessor_revived":
-					rec := f.source
-					rec.IsTerminated = false
-					if err := f.store.UpdateSession(ctx, rec); err != nil {
-						t.Fatal(err)
-					}
+					handConversationTo(t, f.store, conversation.ID, f.source.ID)
 				case "competing_orchestrator":
 					rec := f.target
 					rec.CreatedAt = time.Now()
-					if _, err := f.store.CreateSession(ctx, rec); err != nil {
+					other, err := f.store.CreateSession(ctx, rec)
+					if err != nil {
 						t.Fatal(err)
+					}
+					// Another live orchestrator opens its own chat and does not
+					// block this one's handoff.
+					own, err := f.store.CreateConversation(ctx, "other-chat", domain.ConversationScopeProject, testProject, other.ID, time.Now())
+					if err != nil || own.ID == conversation.ID {
+						t.Fatalf("second orchestrator conversation = %+v, %v", own, err)
 					}
 				}
 				return provider, nil
@@ -188,21 +190,18 @@ func TestNativeChatHandoffAtomicPublication(t *testing.T) {
 			if readErr != nil {
 				t.Fatal(readErr)
 			}
-			wantTurn, wantRequest := domain.TurnStateQueued, domain.ActivityStatusPending
-			if scenario == "success" {
-				wantTurn, wantRequest = domain.TurnStateFailed, domain.ActivityStatusFailed
-			}
+			published := scenario == "success" || scenario == "competing_orchestrator"
 			for _, turn := range rows.Turns {
-				if turn.ID == "old-turn" && turn.State != wantTurn {
-					t.Fatalf("predecessor turn state = %s, want %s", turn.State, wantTurn)
+				if turn.ID == "old-turn" && turn.State != domain.TurnStateFailed {
+					t.Fatalf("predecessor turn state = %s, want failed", turn.State)
 				}
 			}
 			for _, activity := range rows.Activities {
-				if activity.RequestID != "" && activity.Status != wantRequest {
-					t.Fatalf("predecessor request status = %s, want %s: %+v", activity.Status, wantRequest, activity)
+				if activity.RequestID != "" && activity.Status != domain.ActivityStatusFailed {
+					t.Fatalf("predecessor request status = %s, want failed: %+v", activity.Status, activity)
 				}
 			}
-			if scenario == "success" {
+			if published {
 				if rows.Conversation.SessionID != f.target.ID || rows.Conversation.ActiveBranchID != handoff.BoundaryID || len(rows.Messages) != 3 {
 					t.Fatalf("incomplete publication: %+v", rows)
 				}
@@ -218,8 +217,8 @@ func TestNativeChatHandoffAtomicPublication(t *testing.T) {
 						t.Fatal("failed handoff leaked context boundary")
 					}
 				}
-				if scenario != "owner_changed" && rows.Conversation.SessionID != f.source.ID {
-					t.Fatal("failed handoff stole project ownership")
+				if scenario != "owner_changed" && rows.Conversation.SessionID != f.target.ID {
+					t.Fatal("failed handoff changed conversation ownership")
 				}
 			}
 		})
@@ -234,18 +233,20 @@ func TestOrdinaryNativeResumeCannotRebindAnotherProjectOwner(t *testing.T) {
 		Store: f.store, Sessions: f.store, Reader: snapshotReader(f.store), NewID: uuid.NewString,
 		Drivers: fakeRegistry{driver: fakeDriver{resume: func(ports.ChatResumeConfig) (ports.ChatConversation, error) {
 			called = true
-			return nil, errors.New("must not contact stale owner's provider")
+			return nil, errors.New("provider unavailable")
 		}}},
 	})
 	t.Cleanup(func() { svc.StopAll(ctx) })
+	// The session no longer holds any conversation, so resuming its native one
+	// opens its own and must not take the other orchestrator's.
 	_, err := svc.Start(ctx, chatsvc.StartConfig{
 		SessionID: f.source.ID, ProjectID: testProject, Kind: domain.KindOrchestrator,
 		Harness: f.source.Harness, ProviderConversationID: f.source.Metadata.ProviderConversationID,
 	})
-	if err == nil || called {
-		t.Fatalf("unproven owner contacted provider: called=%v err=%v", called, err)
+	if err == nil || !called {
+		t.Fatalf("resume of a session without a conversation: called=%v err=%v", called, err)
 	}
-	current, err := f.store.ProjectConversation(ctx, testProject)
+	current, err := f.store.ConversationForSession(ctx, f.target.ID)
 	if err != nil || current.SessionID != f.target.ID || current.ActiveBranchID != f.root.ID || current.LatestSequence != f.conversation.LatestSequence {
 		t.Fatalf("ordinary resume changed ownership: %+v err=%v", current, err)
 	}

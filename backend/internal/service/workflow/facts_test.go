@@ -132,11 +132,11 @@ func TestFindWorkerByIssuePrefersNewestLiveWorker(t *testing.T) {
 		rec("old", "#41", false, 0), rec("new", "https://github.com/o/r/issues/41", false, time.Hour),
 		rec("dead", "41", true, 2*time.Hour), rec("other", "#42", false, 3*time.Hour),
 	}}
-	id, ok, err := NewSnapshotReader(src).FindWorkerByIssue(context.Background(), "p1", 41)
+	id, ok, err := NewSnapshotReader(src).FindWorkerByIssue(context.Background(), "p1", "", 41)
 	if err != nil || !ok || id != "new" {
 		t.Fatalf("got %q %v %v", id, ok, err)
 	}
-	if _, ok, _ := NewSnapshotReader(src).FindWorkerByIssue(context.Background(), "p1", 99); ok {
+	if _, ok, _ := NewSnapshotReader(src).FindWorkerByIssue(context.Background(), "p1", "", 99); ok {
 		t.Fatal("no worker for issue 99")
 	}
 }
@@ -194,5 +194,37 @@ func TestSnapshotKeepsRoundsWhenTheReviewerAgentChanges(t *testing.T) {
 	rounds := domain.OrderReviewRounds(snap.Runs)
 	if len(rounds) != 2 || rounds[0].ID != "r1" || rounds[1].ID != "r2" || !snap.Facts.ReviewRunning {
 		t.Fatalf("rounds = %+v running=%v", rounds, snap.Facts.ReviewRunning)
+	}
+}
+
+func TestFindWorkerByIssuePrefersThePlanOwnersWorker(t *testing.T) {
+	orch := func(id domain.SessionID, ended bool) domain.SessionRecord {
+		return domain.SessionRecord{ID: id, Kind: domain.KindOrchestrator, IsTerminated: ended}
+	}
+	worker := func(id, owner domain.SessionID, age time.Duration) domain.SessionRecord {
+		return domain.SessionRecord{ID: id, Kind: domain.KindWorker, IssueID: "41", OrchestratorSessionID: owner, CreatedAt: t0.Add(age)}
+	}
+	find := func(records ...domain.SessionRecord) domain.SessionID {
+		t.Helper()
+		id, _, err := NewSnapshotReader(&srcFake{records: records}).FindWorkerByIssue(context.Background(), "p1", "o1", 41)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	live := []domain.SessionRecord{orch("o1", false), orch("o2", false)}
+	with := func(workers ...domain.SessionRecord) []domain.SessionRecord { return append(workers, live...) }
+
+	if got := find(with(worker("mine", "o1", 0), worker("manual", "", time.Hour), worker("theirs", "o2", 2*time.Hour))...); got != "mine" {
+		t.Fatalf("got %q, want the owner's worker", got)
+	}
+	if got := find(with(worker("manual", "", 0), worker("theirs", "o2", time.Hour))...); got != "manual" {
+		t.Fatalf("got %q, want the ownerless worker", got)
+	}
+	if got := find(with(worker("theirs", "o2", 0))...); got != "" {
+		t.Fatalf("got %q, want none", got)
+	}
+	if got := find(worker("replacement", "o2", 0), orch("o1", true), orch("o2", false)); got != "replacement" {
+		t.Fatalf("got %q: an ended plan owner keeps the old rule", got)
 	}
 }

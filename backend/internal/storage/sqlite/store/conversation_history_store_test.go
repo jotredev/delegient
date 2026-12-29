@@ -319,45 +319,65 @@ func TestAppendUserMessageTracksOnlyLatestHumanMessage(t *testing.T) {
 	}
 }
 
-func TestProjectConversationRebindsAcrossOrchestratorReplacement(t *testing.T) {
+func TestLiveOrchestratorsOwnDistinctProjectConversations(t *testing.T) {
 	s := newTestStore(t)
 	ctx := context.Background()
 	seedProject(t, s, "project-chat")
 
-	firstRecord := sampleRecord("project-chat")
-	firstRecord.Kind = domain.KindOrchestrator
-	firstRecord.Mode = domain.SessionModeChat
-	first, err := s.CreateSession(ctx, firstRecord)
-	if err != nil {
-		t.Fatalf("create first orchestrator: %v", err)
+	orchestrator := func() domain.SessionRecord {
+		t.Helper()
+		record := sampleRecord("project-chat")
+		record.Kind = domain.KindOrchestrator
+		record.Mode = domain.SessionModeChat
+		created, err := s.CreateSession(ctx, record)
+		if err != nil {
+			t.Fatalf("create orchestrator: %v", err)
+		}
+		return created
 	}
-	conversation, err := s.CreateConversation(ctx, "project-conversation", domain.ConversationScopeProject,
+	first := orchestrator()
+	firstChat, err := s.CreateConversation(ctx, "first-chat", domain.ConversationScopeProject,
 		"project-chat", first.ID, histClock)
 	if err != nil {
-		t.Fatalf("create project conversation: %v", err)
+		t.Fatalf("create first conversation: %v", err)
+	}
+	if _, err := s.AppendUserMessage(ctx, firstChat.ID, first.ID, "gen-1", domain.ConversationMessage{
+		ID: "first-message", Text: "first orchestrator work", Origin: domain.MessageOriginHuman,
+	}, "first-turn", histClock); err != nil {
+		t.Fatalf("append first message: %v", err)
 	}
 
-	secondRecord := sampleRecord("project-chat")
-	secondRecord.Kind = domain.KindOrchestrator
-	secondRecord.Mode = domain.SessionModeChat
-	second, err := s.CreateSession(ctx, secondRecord)
-	if err != nil {
-		t.Fatalf("create replacement orchestrator: %v", err)
-	}
-	rebound, err := s.CreateConversation(ctx, "must-not-be-used", domain.ConversationScopeProject,
+	second := orchestrator()
+	secondChat, err := s.CreateConversation(ctx, "second-chat", domain.ConversationScopeProject,
 		"project-chat", second.ID, histClock.Add(time.Minute))
 	if err != nil {
-		t.Fatalf("rebind project conversation: %v", err)
+		t.Fatalf("create second conversation: %v", err)
 	}
-	if rebound.ID != conversation.ID || rebound.SessionID != second.ID {
-		t.Fatalf("rebound = %+v, want conversation %s on session %s", rebound, conversation.ID, second.ID)
+	if secondChat.ID != "second-chat" || secondChat.LatestSequence != 0 {
+		t.Fatalf("second conversation = %+v, want a new empty one", secondChat)
 	}
-	lookup, err := s.ConversationForSession(ctx, second.ID)
-	if err != nil || lookup.ID != conversation.ID {
-		t.Fatalf("replacement lookup = %+v, %v; want %s", lookup, err, conversation.ID)
+
+	// Restarting either orchestrator with a fresh context reopens its own
+	// conversation and leaves the other one alone.
+	restarted, err := s.CreateProjectConversationWithContextReset(ctx, "unused", "project-chat", first.ID,
+		domain.ConversationActivity{
+			ID: "context-reset", Kind: domain.ActivityKindSystem, Status: domain.ActivityStatusCompleted,
+			Summary: "Agent context reset.", ProviderItemID: domain.ConversationContextResetProviderItemID(first.ID),
+		}, histClock.Add(2*time.Minute))
+	if err != nil || restarted.ID != firstChat.ID {
+		t.Fatalf("restart first = %+v, %v; want %s", restarted, err, firstChat.ID)
 	}
-	if _, err := s.ConversationForSession(ctx, first.ID); !errors.Is(err, store.ErrConversationNotFound) {
-		t.Fatalf("retired orchestrator still owns project conversation: %v", err)
+	for session, want := range map[domain.SessionID]struct {
+		id       string
+		sequence int64
+	}{
+		first.ID:  {firstChat.ID, restarted.LatestSequence},
+		second.ID: {secondChat.ID, 0},
+	} {
+		got, err := s.ConversationForSession(ctx, session)
+		if err != nil || got.ID != want.id || got.SessionID != session || got.LatestSequence != want.sequence {
+			t.Fatalf("conversation of %s = %+v, %v; want %s at sequence %d", session, got, err, want.id, want.sequence)
+		}
 	}
 }
 
@@ -405,7 +425,8 @@ func TestConversationForSessionPrefersProjectNarrativeOverProvisioningRow(t *tes
 // their IDs so a client's turn ids still resolve, and they land after the context
 // boundary in queue order.
 func TestFirstOrchestratorControllerMovesProvisioningQueue(t *testing.T) {
-	s := newTestStore(t)
+	dir := t.TempDir()
+	s := sqlitetest.MustOpenAt(t, dir)
 	ctx := context.Background()
 	seedProject(t, s, "adopt-chat")
 
@@ -444,6 +465,8 @@ func TestFirstOrchestratorControllerMovesProvisioningQueue(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create provisioning conversation: %v", err)
 	}
+	// The project row already held history handed over by an earlier orchestrator.
+	sqlitetest.HandConversationTo(t, dir, project.ID, orchestrator.ID)
 	excerpt, err := json.Marshal([]ports.ChatContent{{Type: "excerpt", Excerpt: &ports.ChatExcerptContext{
 		Reference: ports.ChatExcerptReference{ConversationID: provisioning.ID, MessageID: "queued-message-0", Text: "brief"},
 	}}})
@@ -1073,7 +1096,8 @@ func TestConversationSnapshotPageReachesPastTheActivityBoundForAPrompt(t *testin
 }
 
 func TestProjectConversationPageStartsAtCurrentContextReset(t *testing.T) {
-	s := newTestStore(t)
+	dir := t.TempDir()
+	s := sqlitetest.MustOpenAt(t, dir)
 	ctx := context.Background()
 	seedProject(t, s, "project-reset")
 
@@ -1108,14 +1132,7 @@ func TestProjectConversationPageStartsAtCurrentContextReset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("create replacement orchestrator: %v", err)
 	}
-	rebound, err := s.CreateConversation(ctx, "unused-replacement-conversation", domain.ConversationScopeProject,
-		"project-reset", second.ID, histClock.Add(3*time.Second))
-	if err != nil {
-		t.Fatalf("rebind project conversation: %v", err)
-	}
-	if rebound.ID != conversation.ID {
-		t.Fatalf("rebound conversation = %q, want %q", rebound.ID, conversation.ID)
-	}
+	sqlitetest.HandConversationTo(t, dir, conversation.ID, second.ID)
 	pending, err := s.LoadConversationSnapshotPage(ctx, conversation.ID, 0, 10)
 	if err != nil {
 		t.Fatalf("pending reset page: %v", err)
@@ -1168,7 +1185,8 @@ func TestProjectConversationPageStartsAtCurrentContextReset(t *testing.T) {
 }
 
 func TestProjectConversationFreshContextRebindWritesResetBoundaryAtomically(t *testing.T) {
-	s := newTestStore(t)
+	dir := t.TempDir()
+	s := sqlitetest.MustOpenAt(t, dir)
 	ctx := context.Background()
 	seedProject(t, s, "project-atomic-reset")
 
@@ -1197,6 +1215,7 @@ func TestProjectConversationFreshContextRebindWritesResetBoundaryAtomically(t *t
 	if err != nil {
 		t.Fatalf("create replacement orchestrator: %v", err)
 	}
+	sqlitetest.HandConversationTo(t, dir, conversation.ID, second.ID)
 	rebound, err := s.CreateProjectConversationWithContextReset(ctx, "unused-atomic-conversation",
 		"project-atomic-reset", second.ID, domain.ConversationActivity{
 			ID: "context-reset", Kind: domain.ActivityKindSystem, Status: domain.ActivityStatusCompleted,

@@ -96,10 +96,10 @@ func seedHistoricalProviderFixture(t *testing.T) historicalProviderFixture {
 	if err != nil || !moved {
 		t.Fatalf("complete historical handoff: moved=%v err=%v", moved, err)
 	}
-	conversation, err = st.CreateConversation(ctx, "unused-rebound-conversation",
-		domain.ConversationScopeProject, testProject, target.ID, now.Add(5*time.Second))
+	handConversationTo(t, st, conversation.ID, target.ID)
+	conversation, err = st.ConversationForSession(ctx, target.ID)
 	if err != nil {
-		t.Fatalf("rebind project conversation: %v", err)
+		t.Fatalf("read rebound conversation: %v", err)
 	}
 	root, err := st.ConversationBranch(ctx, conversation.ID, conversation.ActiveBranchID)
 	if err != nil {
@@ -511,10 +511,7 @@ func TestHistoricalProjectProviderRestoreRejectsStaleOwnerAndHead(t *testing.T) 
 		if err != nil {
 			t.Fatalf("create newer owner: %v", err)
 		}
-		if _, err := fixture.store.CreateConversation(context.Background(), "unused-newer-owner",
-			domain.ConversationScopeProject, testProject, other.ID, fixture.now.Add(time.Hour)); err != nil {
-			t.Fatalf("rebind newer owner: %v", err)
-		}
+		handConversationTo(t, fixture.store, fixture.conversation.ID, other.ID)
 		resumeCalls := 0
 		svc := chatsvc.New(chatsvc.Options{
 			Store: fixture.store, Reader: snapshotReader(fixture.store), Sessions: fixture.store,
@@ -570,10 +567,7 @@ func TestHistoricalProjectProviderRestoreRejectsStaleOwnerAndHead(t *testing.T) 
 			ProviderConversationID: historicalTargetThread,
 			ProviderScopeID:        historicalTransitionID + ":provider",
 			ControllerReady: func(started chatsvc.StartResult) (chatsvc.ControllerCommit, error) {
-				if _, err := fixture.store.CreateConversation(context.Background(), "unused-race",
-					domain.ConversationScopeProject, testProject, other.ID, fixture.now.Add(time.Hour)); err != nil {
-					return chatsvc.ControllerCommit{}, err
-				}
+				handConversationTo(t, fixture.store, fixture.conversation.ID, other.ID)
 				return historicalControllerReady(lcm, fixture.target)(started)
 			},
 		})

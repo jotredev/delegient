@@ -2429,3 +2429,41 @@ func TestChatSpawnDefaultRespectsProviderModes(t *testing.T) {
 		})
 	}
 }
+
+type transferStore struct {
+	*fakeStore
+	transfer func(from, to domain.SessionID)
+}
+
+func (s transferStore) TransferOrchestratorConversation(_ context.Context, from, to domain.SessionID, _ time.Time) error {
+	s.transfer(from, to)
+	return nil
+}
+
+func (s transferStore) ReturnOrchestratorConversation(_ context.Context, successor, predecessor domain.SessionID, _ time.Time) error {
+	s.transfer(successor, predecessor)
+	return nil
+}
+
+func TestSpawnReplacementOrchestratorTakesOverChatBeforeItStarts(t *testing.T) {
+	launcher := &recordingLauncher{}
+	m, st, _ := newChatManager(launcher)
+	var from, to domain.SessionID
+	m.store = transferStore{fakeStore: st, transfer: func(previous, next domain.SessionID) {
+		if len(launcher.started) != 0 {
+			t.Fatal("chat started before the history was carried over")
+		}
+		from, to = previous, next
+	}}
+
+	session, _, _, err := m.Spawn(context.Background(), ports.SpawnConfig{
+		ProjectID: chatTestProject, Kind: domain.KindOrchestrator, RequestedMode: domain.SessionModeChat,
+		ReplacesSessionID: "mer-retired",
+	})
+	if err != nil {
+		t.Fatalf("Spawn: %v", err)
+	}
+	if from != "mer-retired" || to != session.ID || len(launcher.started) != 1 {
+		t.Fatalf("transfer %q -> %q with %d starts, want mer-retired -> %s", from, to, len(launcher.started), session.ID)
+	}
+}

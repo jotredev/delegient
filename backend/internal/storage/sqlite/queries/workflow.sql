@@ -145,3 +145,7 @@ ON CONFLICT (node_id) DO UPDATE SET
     body = excluded.body,
     updated_at = excluded.updated_at
 WHERE workflow_node_briefs.body = '';
+
+-- name: ReassignWorkflowPlanOrchestrator :exec
+UPDATE workflow_plans SET orchestrator_session_id = ?, updated_at = ?
+WHERE orchestrator_session_id = ? AND status <> 'abandoned';
