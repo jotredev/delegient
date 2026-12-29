@@ -1175,3 +1175,23 @@ func TestBackgroundTasksReportsACompleteShellList(t *testing.T) {
 		}
 	}
 }
+
+type reconnectedBackgroundConversation struct{ *backgroundConversation }
+
+func (reconnectedBackgroundConversation) ReconnectedLive() bool { return true }
+
+// The background wait monitor keeps a session's tasks only while the process
+// that runs them is the same.
+func TestBackgroundTasksReportsWhetherTheAgentProcessWasKept(t *testing.T) {
+	for _, reattached := range []bool{false, true} {
+		var conv ports.ChatConversation = &backgroundConversation{fakeConversation: newFakeConversation()}
+		if reattached {
+			conv = reconnectedBackgroundConversation{conv.(*backgroundConversation)}
+		}
+		h := newHarnessWithConversation(t, conv)
+		reading, err := h.svc.BackgroundTasks(context.Background(), testSession)
+		if err != nil || !reading.Attached || reading.Reattached != reattached {
+			t.Fatalf("reading=%+v err=%v, want attached, reattached %v", reading, err, reattached)
+		}
+	}
+}

@@ -34,11 +34,11 @@ func TestSessionBackgroundTaskSurvivesUpdatesAndNotifiesOnChange(t *testing.T) {
 	}
 	before, beforeSeq := read(), seq()
 	since := time.Now().UTC().Truncate(time.Millisecond)
-	if err := s.SetSessionBackgroundTask(ctx, created.ID, &since, nil); err != nil {
+	if err := s.SetSessionBackgroundTask(ctx, created.ID, &since, nil, true); err != nil {
 		t.Fatal(err)
 	}
 	got := read()
-	if got.BackgroundTaskSince == nil || !got.BackgroundTaskSince.Equal(since) || got.BackgroundTaskEndedAt != nil {
+	if got.BackgroundTaskSince == nil || !got.BackgroundTaskSince.Equal(since) || got.BackgroundTaskEndedAt != nil || !got.BackgroundTaskShellsOnly {
 		t.Fatalf("since = %v, ended = %v", got.BackgroundTaskSince, got.BackgroundTaskEndedAt)
 	}
 	if !got.UpdatedAt.Equal(before.UpdatedAt) {
@@ -58,11 +58,11 @@ func TestSessionBackgroundTaskSurvivesUpdatesAndNotifiesOnChange(t *testing.T) {
 
 	beforeSeq = seq()
 	ended := since.Add(time.Minute)
-	if err := s.SetSessionBackgroundTask(ctx, created.ID, nil, &ended); err != nil {
+	if err := s.SetSessionBackgroundTask(ctx, created.ID, nil, &ended, false); err != nil {
 		t.Fatal(err)
 	}
 	got = read()
-	if got.BackgroundTaskSince != nil || got.BackgroundTaskEndedAt == nil || !got.BackgroundTaskEndedAt.Equal(ended) {
+	if got.BackgroundTaskSince != nil || got.BackgroundTaskEndedAt == nil || !got.BackgroundTaskEndedAt.Equal(ended) || got.BackgroundTaskShellsOnly {
 		t.Fatalf("since = %v, ended = %v", got.BackgroundTaskSince, got.BackgroundTaskEndedAt)
 	}
 	if seq() != beforeSeq+1 {

@@ -22,7 +22,7 @@ const DefaultInterval = 5 * time.Second
 // Store reads sessions and records their background waits.
 type Store interface {
 	ListAllSessions(context.Context) ([]domain.SessionRecord, error)
-	SetSessionBackgroundTask(ctx context.Context, id domain.SessionID, since, endedAt *time.Time) error
+	SetSessionBackgroundTask(ctx context.Context, id domain.SessionID, since, endedAt *time.Time, shellsOnly bool) error
 }
 
 // Reader reads one session's background tasks without waking its agent.
@@ -49,6 +49,8 @@ type Monitor struct {
 	// open holds, per session, the runs seen running and not yet known to be
 	// over. A session is present once a task of its has been seen.
 	open map[domain.SessionID]map[taskRun]openTask
+	// generations holds the controller each session was last read from.
+	generations map[domain.SessionID]string
 }
 
 // taskRun is one execution of a task: providers reuse task IDs.
@@ -63,7 +65,7 @@ type openTask struct {
 // New constructs a monitor.
 func New(store Store, reader Reader, cfg Config) *Monitor {
 	m := &Monitor{store: store, reader: reader, clock: cfg.Clock, interval: cfg.Interval, logger: cfg.Logger,
-		open: map[domain.SessionID]map[taskRun]openTask{}}
+		open: map[domain.SessionID]map[taskRun]openTask{}, generations: map[domain.SessionID]string{}}
 	if m.clock == nil {
 		m.clock = time.Now
 	}
@@ -76,7 +78,7 @@ func New(store Store, reader Reader, cfg Config) *Monitor {
 	return m
 }
 
-// Sweep reads every live Chat worker once, isolating per-session failures.
+// Sweep reads every Chat worker once, isolating per-session failures.
 func (m *Monitor) Sweep(ctx context.Context) error {
 	sessions, err := m.store.ListAllSessions(ctx)
 	if err != nil {
@@ -85,10 +87,9 @@ func (m *Monitor) Sweep(ctx context.Context) error {
 	var group errgroup.Group
 	group.SetLimit(4)
 	for _, rec := range sessions {
-		// A recorded wait is revisited whatever the mode, so a handoff to
-		// Terminal ends it.
-		if rec.Kind != domain.KindWorker || rec.IsTerminated ||
-			(rec.Mode != domain.SessionModeChat && rec.BackgroundTaskSince == nil) {
+		// A recorded wait is revisited whatever became of the worker, so that
+		// nothing leaves it behind.
+		if rec.Kind != domain.KindWorker || (!reportsTasks(rec) && rec.BackgroundTaskSince == nil) {
 			continue
 		}
 		group.Go(func() error {
@@ -101,57 +102,106 @@ func (m *Monitor) Sweep(ctx context.Context) error {
 	return group.Wait()
 }
 
+// reportsTasks reports a worker whose background tasks can still be running. A
+// terminated or hibernated agent has no process left, and Terminal does not
+// report tasks.
+func reportsTasks(rec domain.SessionRecord) bool {
+	return !rec.IsTerminated && rec.Mode == domain.SessionModeChat && rec.HibernatedAt == nil
+}
+
+// wait is what a session records: the start of its newest open run, and whether
+// every open run is a shell, which a restarted daemon needs to know.
+type wait struct {
+	since      *time.Time
+	shellsOnly bool
+}
+
 func (m *Monitor) refresh(ctx context.Context, rec domain.SessionRecord) error {
-	reading, readErr := m.reader.BackgroundTasks(ctx, rec.ID)
+	var reading chatsvc.BackgroundTaskSnapshot
+	var readErr error
+	if reportsTasks(rec) {
+		reading, readErr = m.reader.BackgroundTasks(ctx, rec.ID)
+	}
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}
 	now := m.clock().UTC()
-	prior := rec.BackgroundTaskSince
+	prior := wait{rec.BackgroundTaskSince, rec.BackgroundTaskShellsOnly}
 	// held is the recorded wait while nothing says it ended.
 	held := prior
-	if held != nil && now.Sub(*held) >= domain.BackgroundTaskLimit {
-		held = nil
+	if held.since != nil && now.Sub(*held.since) >= domain.BackgroundTaskLimit {
+		held = wait{}
 	}
-	var since *time.Time
+	var next wait
 	switch {
-	case readErr != nil:
-		since = held
-	case reading.Availability == "ready" || reading.Availability == "partial":
-		since = m.newestOpen(rec.ID, reading, held, now)
-	default:
+	case !reportsTasks(rec):
 		m.forget(rec.ID)
+	case readErr != nil || !reading.Attached:
+		// No controller to ask, as while the daemon restores sessions or a
+		// controller reconnects. An agent that died is no longer idle.
+		next = held
+	default:
+		next = m.newestOpen(rec.ID, reading, held, now)
 	}
-	if (since == nil && prior == nil) || (since != nil && prior != nil && since.Equal(*prior)) {
+	if next.shellsOnly == prior.shellsOnly && (next.since == nil) == (prior.since == nil) &&
+		(next.since == nil || next.since.Equal(*prior.since)) {
 		return nil
 	}
 	ended := rec.BackgroundTaskEndedAt
-	if since == nil {
+	switch {
+	case next.since != nil:
+		if prior.since == nil {
+			ended = nil
+		}
+	case prior.since != nil:
 		// A wait noticed after its limit ended at the limit.
 		at := now
-		if expiry := prior.Add(domain.BackgroundTaskLimit); expiry.Before(at) {
+		if expiry := prior.since.Add(domain.BackgroundTaskLimit); expiry.Before(at) {
 			at = expiry
 		}
 		ended = &at
 	}
-	return m.store.SetSessionBackgroundTask(ctx, rec.ID, since, ended)
+	return m.store.SetSessionBackgroundTask(ctx, rec.ID, next.since, ended, next.shellsOnly)
 }
 
-// newestOpen brings the session's open runs up to date with a reading and
-// returns the start of the newest one still under the limit, or nil when none
-// is. held is the recorded wait, which stands in for runs the monitor no longer
-// knows after a daemon restart.
-func (m *Monitor) newestOpen(id domain.SessionID, reading chatsvc.BackgroundTaskSnapshot, held *time.Time, now time.Time) *time.Time {
+// newestOpen brings the session's open runs up to date with an attached
+// controller's reading and returns the wait they amount to. held is the
+// recorded wait, which stands in for runs the monitor no longer knows after a
+// daemon restart. Neither outlives the agent process they were read from: its
+// successor never reports their end.
+func (m *Monitor) newestOpen(id domain.SessionID, reading chatsvc.BackgroundTaskSnapshot, held wait, now time.Time) wait {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	previous, known := m.open[id]
+	// A new controller that did not reconnect to a running process started one.
+	if !reading.Reattached && m.generations[id] != reading.Generation {
+		previous, known, held = nil, true, wait{}
+	}
+	m.generations[id] = reading.Generation
+	if reading.Availability != "ready" && reading.Availability != "partial" {
+		// This agent reports no tasks.
+		delete(m.open, id)
+		return wait{}
+	}
+	if !known && held.since != nil {
+		kind := ""
+		if held.shellsOnly {
+			kind = "shell"
+		}
+		previous = map[taskRun]openTask{{}: {kind: kind, started: *held.since}}
+	}
 	open := map[taskRun]openTask{}
 	// listedIDs and listedRuns recognize an open run that another replaced.
 	listedIDs, listedRuns := map[string]bool{}, map[string]bool{}
 	listed := map[taskRun]bool{}
+	// listedStarts recognizes the run a recorded wait stands for.
+	listedStarts := map[int64]bool{}
 	for _, task := range reading.Tasks {
 		key := taskRun{task.ID, task.RunID}
 		listed[key], listedIDs[task.ID], listedRuns[task.RunID] = true, true, true
+		if task.StartedAt != nil {
+			listedStarts[task.StartedAt.UnixNano()] = true
+		}
 		if task.State != "running" {
 			continue
 		}
@@ -167,8 +217,12 @@ func (m *Monitor) newestOpen(id domain.SessionID, reading chatsvc.BackgroundTask
 	// another run took its place: a launch renamed once it had a job handle, or
 	// a task ID reused. Otherwise the omission proves nothing.
 	for key, task := range previous {
-		over := listed[key] || listedIDs[key.id] || (key.id == key.run && listedRuns[key.run]) ||
-			reading.Availability == "ready" || (reading.ShellsComplete && task.kind == "shell")
+		over := reading.Availability == "ready" || (reading.ShellsComplete && task.kind == "shell")
+		if key == (taskRun{}) {
+			over = over || listedStarts[task.started.UnixNano()]
+		} else {
+			over = over || listed[key] || listedIDs[key.id] || (key.id == key.run && listedRuns[key.run])
+		}
 		if !over {
 			open[key] = task
 		}
@@ -176,23 +230,26 @@ func (m *Monitor) newestOpen(id domain.SessionID, reading chatsvc.BackgroundTask
 	if known || len(open) > 0 {
 		m.open[id] = open
 	}
-	var newest *time.Time
+	out := wait{shellsOnly: true}
 	for _, task := range open {
-		if now.Sub(task.started) < domain.BackgroundTaskLimit && (newest == nil || task.started.After(*newest)) {
+		if now.Sub(task.started) >= domain.BackgroundTaskLimit {
+			continue
+		}
+		out.shellsOnly = out.shellsOnly && task.kind == "shell"
+		if out.since == nil || task.started.After(*out.since) {
 			started := task.started
-			newest = &started
+			out.since = &started
 		}
 	}
-	if !known && len(open) == 0 && reading.Availability == "partial" && !reading.ShellsComplete {
-		return held
-	}
-	return newest
+	out.shellsOnly = out.shellsOnly && out.since != nil
+	return out
 }
 
 func (m *Monitor) forget(id domain.SessionID) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	delete(m.open, id)
+	delete(m.generations, id)
 }
 
 // Start reads on the configured cadence until ctx is cancelled.

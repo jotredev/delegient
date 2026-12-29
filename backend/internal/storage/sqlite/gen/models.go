@@ -880,6 +880,7 @@ type Session struct {
 	OrchestratorSessionID            sql.NullString
 	BackgroundTaskSince              sql.NullTime
 	BackgroundTaskEndedAt            sql.NullTime
+	BackgroundTaskShellsOnly         bool
 }
 
 type SessionAgentAccount struct {

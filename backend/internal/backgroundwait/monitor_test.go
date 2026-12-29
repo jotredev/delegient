@@ -3,6 +3,7 @@ package backgroundwait
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -20,9 +21,9 @@ func (f *fakeStore) ListAllSessions(context.Context) ([]domain.SessionRecord, er
 	return []domain.SessionRecord{f.rec}, nil
 }
 
-func (f *fakeStore) SetSessionBackgroundTask(_ context.Context, _ domain.SessionID, since, ended *time.Time) error {
+func (f *fakeStore) SetSessionBackgroundTask(_ context.Context, _ domain.SessionID, since, ended *time.Time, shellsOnly bool) error {
 	f.writes++
-	f.rec.BackgroundTaskSince, f.rec.BackgroundTaskEndedAt = since, ended
+	f.rec.BackgroundTaskSince, f.rec.BackgroundTaskEndedAt, f.rec.BackgroundTaskShellsOnly = since, ended, shellsOnly
 	return nil
 }
 
@@ -32,10 +33,17 @@ type fakeReader struct {
 	err          error
 	// shellsComplete marks a partial reading whose shell list is complete.
 	shellsComplete bool
+	generation     string
+	// detached is a session with no controller; reattached one whose
+	// controller reconnected to its running agent.
+	detached, reattached bool
+	reads                int
 }
 
 func (f *fakeReader) BackgroundTasks(context.Context, domain.SessionID) (chatsvc.BackgroundTaskSnapshot, error) {
-	return chatsvc.BackgroundTaskSnapshot{Availability: f.availability, ShellsComplete: f.shellsComplete, Tasks: f.tasks}, f.err
+	f.reads++
+	return chatsvc.BackgroundTaskSnapshot{Availability: f.availability, ShellsComplete: f.shellsComplete, Generation: f.generation,
+		Attached: !f.detached, Reattached: f.reattached, Tasks: f.tasks}, f.err
 }
 
 type fixture struct {
@@ -150,7 +158,7 @@ func TestSweepWithoutACompleteReading(t *testing.T) {
 	}{
 		{"failed read keeps the wait", "unavailable", errors.New("timeout"), true},
 		{"partial reading keeps the wait", "partial", nil, true},
-		{"lost provider ends it", "unavailable", nil, false},
+		{"an agent without task reports ends it", "unavailable", nil, false},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -252,18 +260,138 @@ func TestSweepReplacedRunIsOver(t *testing.T) {
 	}
 }
 
-// After a daemon restart the monitor no longer knows which task the recorded
-// wait stands for, so only a reading that can account for it ends it.
+// restart stands for a daemon restart: the monitor forgets every run.
+func (f *fixture) restart() {
+	f.monitor = New(f.store, f.reader, Config{Clock: func() time.Time { return f.now }})
+}
+
+// Until the restored controller attaches there is nothing to ask. Reconnected
+// to its running agent, it may not list a subagent launched before: only a
+// shell wait can be closed by the shell list.
 func TestSweepRecordedWaitAfterRestart(t *testing.T) {
-	for _, shellsComplete := range []bool{false, true} {
-		f := newFixture(t)
-		since := f.now.Add(-time.Minute)
-		f.store.rec.BackgroundTaskSince = &since
-		f.reader.availability, f.reader.shellsComplete = "partial", shellsComplete
-		f.sweep(t)
-		f.sweep(t)
-		if f.waiting() == shellsComplete {
-			t.Fatalf("shells complete = %v, waiting = %v", shellsComplete, f.waiting())
+	for kind, want := range map[string]bool{"subagent": true, "shell": false} {
+		t.Run(kind, func(t *testing.T) {
+			f := newFixture(t)
+			f.reader.availability, f.reader.shellsComplete = "partial", true
+			task := f.running("t", time.Minute)
+			task.Kind = kind
+			f.reader.tasks = []ports.ChatBackgroundTask{task}
+			f.sweep(t)
+			f.restart()
+			f.reader.detached, f.reader.availability, f.reader.tasks = true, "unavailable", nil
+			f.sweep(t)
+			if !f.waiting() {
+				t.Fatal("want the wait kept until a controller attaches")
+			}
+			f.reader.detached, f.reader.availability, f.reader.reattached = false, "partial", true
+			f.sweep(t)
+			f.sweep(t)
+			if f.waiting() != want {
+				t.Fatalf("waiting = %v, want %v", f.waiting(), want)
+			}
+		})
+	}
+}
+
+// A shell listed after a restart does not stand for a subagent that was also
+// running: the wait outlives the shell.
+func TestSweepRestartKeepsTheUnlistedAgent(t *testing.T) {
+	f := newFixture(t)
+	f.reader.availability, f.reader.shellsComplete = "partial", true
+	agent, shell := f.running("agent", time.Minute), f.running("shell", time.Hour)
+	agent.Kind, shell.Kind = "subagent", "shell"
+	f.reader.tasks = []ports.ChatBackgroundTask{agent, shell}
+	f.sweep(t)
+	f.restart()
+	f.reader.reattached, f.reader.tasks = true, []ports.ChatBackgroundTask{shell}
+	f.sweep(t)
+	f.reader.tasks = nil
+	f.sweep(t)
+	if !f.waiting() {
+		t.Fatal("want waiting on the subagent")
+	}
+}
+
+// The recorded run listed again as over closes the wait after a restart.
+func TestSweepRestartListsTheRecordedRunAsOver(t *testing.T) {
+	f := newFixture(t)
+	f.reader.availability = "partial"
+	task := f.running("t", time.Minute)
+	f.reader.tasks = []ports.ChatBackgroundTask{task}
+	f.sweep(t)
+	f.restart()
+	task.State = "completed"
+	f.reader.reattached, f.reader.tasks = true, []ports.ChatBackgroundTask{task}
+	f.sweep(t)
+	if f.waiting() {
+		t.Fatal("want the wait over")
+	}
+}
+
+// A new controller reconnected to the same process keeps its tasks; one that
+// started a process (a provider switch, a relaunch) never reports the end of
+// the previous one's.
+func TestSweepNewController(t *testing.T) {
+	for _, restarted := range []bool{false, true} {
+		for _, reattached := range []bool{false, true} {
+			t.Run(fmt.Sprintf("restarted=%v,reattached=%v", restarted, reattached), func(t *testing.T) {
+				f := newFixture(t)
+				task := f.running("agent", time.Minute)
+				task.Kind = "subagent"
+				f.reader.availability, f.reader.generation = "partial", "old"
+				f.reader.tasks = []ports.ChatBackgroundTask{task}
+				f.sweep(t)
+				if restarted {
+					f.restart()
+				}
+				f.reader.generation, f.reader.reattached, f.reader.tasks = "new", reattached, nil
+				f.now = f.now.Add(time.Minute)
+				f.sweep(t)
+				f.sweep(t)
+				if f.waiting() != reattached {
+					t.Fatalf("waiting = %v, want %v", f.waiting(), reattached)
+				}
+				if ended := f.store.rec.BackgroundTaskEndedAt; !reattached && (ended == nil || !ended.Equal(f.now)) {
+					t.Fatalf("ended = %v, want %v", ended, f.now)
+				}
+				// The new controller's own tasks count.
+				f.reader.tasks = []ports.ChatBackgroundTask{f.running("tests", time.Second)}
+				f.sweep(t)
+				if !f.waiting() {
+					t.Fatal("want waiting on the new controller's task")
+				}
+			})
 		}
+	}
+}
+
+// Terminated, hibernated and Terminal workers have no task to wait on: the wait
+// closes once and the worker is not read again.
+func TestSweepReleasesAWorkerThatCannotReportTasks(t *testing.T) {
+	cases := map[string]func(*domain.SessionRecord, time.Time){
+		"moved to Terminal": func(r *domain.SessionRecord, _ time.Time) { r.Mode = domain.SessionModeTUI },
+		"terminated":        func(r *domain.SessionRecord, _ time.Time) { r.IsTerminated = true },
+		"hibernated":        func(r *domain.SessionRecord, now time.Time) { r.HibernatedAt = &now },
+	}
+	for name, change := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.reader.tasks = []ports.ChatBackgroundTask{f.running("t", time.Minute)}
+			f.sweep(t)
+			change(&f.store.rec, f.now)
+			f.now = f.now.Add(time.Minute)
+			reads, writes := f.reader.reads, f.store.writes
+			f.sweep(t)
+			closedAt := f.now
+			f.now = f.now.Add(time.Minute)
+			f.sweep(t)
+			ended := f.store.rec.BackgroundTaskEndedAt
+			if f.store.rec.BackgroundTaskSince != nil || ended == nil || !ended.Equal(closedAt) {
+				t.Fatalf("since = %v, ended = %v, want closed at %v", f.store.rec.BackgroundTaskSince, ended, closedAt)
+			}
+			if f.store.writes != writes+1 || f.reader.reads != reads {
+				t.Fatalf("writes = %d, reads = %d, want one write and no read", f.store.writes-writes, f.reader.reads-reads)
+			}
+		})
 	}
 }

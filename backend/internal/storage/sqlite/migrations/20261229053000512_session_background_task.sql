@@ -1,6 +1,7 @@
 -- +goose Up
 ALTER TABLE sessions ADD COLUMN background_task_since TIMESTAMP;
 ALTER TABLE sessions ADD COLUMN background_task_ended_at TIMESTAMP;
+ALTER TABLE sessions ADD COLUMN background_task_shells_only BOOLEAN NOT NULL DEFAULT FALSE;
 
 -- Send the session invalidation only when the wait changes, without moving the
 -- session's user-visible updated_at/board recency.
@@ -18,5 +19,6 @@ END;
 
 -- +goose Down
 DROP TRIGGER sessions_background_task_cdc_update;
+ALTER TABLE sessions DROP COLUMN background_task_shells_only;
 ALTER TABLE sessions DROP COLUMN background_task_ended_at;
 ALTER TABLE sessions DROP COLUMN background_task_since;

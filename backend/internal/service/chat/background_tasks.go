@@ -25,6 +25,11 @@ type BackgroundTaskSnapshot struct {
 	Tasks        []ports.ChatBackgroundTask
 	// ShellsComplete reports that a partial reading still lists every shell.
 	ShellsComplete bool
+	// Attached reports that a controller answered, with or without a task list.
+	Attached bool
+	// Reattached reports that it reconnected to an agent process that was
+	// already running, so that process's tasks are still the session's.
+	Reattached bool
 }
 
 // BackgroundTasks never starts a controller or wakes a hibernated session.
@@ -45,6 +50,7 @@ func (s *Service) BackgroundTasks(ctx context.Context, id domain.SessionID) (Bac
 	if err != nil || controller.State() == ports.ChatControllerStopped || controller.generation != out.Generation {
 		return out, nil //nolint:nilerr // An unattached controller is an unavailable reading, not a provider read failure.
 	}
+	out.Attached, out.Reattached = true, controller.reattached
 	inspector, ok := controller.conv.(ports.ChatBackgroundTaskInspector)
 	if !ok {
 		return out, nil
@@ -135,6 +141,7 @@ func (s *Service) BackgroundTasks(ctx context.Context, id domain.SessionID) (Bac
 	current, _ := s.Controller(id)
 	if !found || fresh.IsTerminated || fresh.Mode != domain.SessionModeChat || fresh.HibernatedAt != nil ||
 		fresh.Metadata.ControllerGeneration != out.Generation || current != controller || controller.State() == ports.ChatControllerStopped {
+		out.Attached, out.Reattached = false, false
 		return out, nil
 	}
 	out.Availability = "ready"

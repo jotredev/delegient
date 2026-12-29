@@ -414,11 +414,11 @@ func (s *Store) SetSessionHibernated(ctx context.Context, id domain.SessionID, e
 
 // SetSessionBackgroundTask records since when a session has waited on a
 // background task, and when its last wait ended.
-func (s *Store) SetSessionBackgroundTask(ctx context.Context, id domain.SessionID, since, endedAt *time.Time) error {
+func (s *Store) SetSessionBackgroundTask(ctx context.Context, id domain.SessionID, since, endedAt *time.Time, shellsOnly bool) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 	if err := s.qw.SetSessionBackgroundTask(ctx, gen.SetSessionBackgroundTaskParams{
-		Since: timePtrToNullTime(since), EndedAt: timePtrToNullTime(endedAt), ID: id,
+		Since: timePtrToNullTime(since), EndedAt: timePtrToNullTime(endedAt), ShellsOnly: shellsOnly, ID: id,
 	}); err != nil {
 		return fmt.Errorf("set session background task for %s: %w", id, err)
 	}
@@ -1429,21 +1429,23 @@ func rowToRecord(row gen.GetSessionRow) domain.SessionRecord {
 			State:          row.ActivityState,
 			LastActivityAt: row.ActivityLastAt,
 		},
-		FirstSignalAt:          nullTimeToTime(row.FirstSignalAt),
-		IsTerminated:           row.IsTerminated,
-		HibernatedAt:           nullTimeToTimePtr(row.HibernatedAt),
-		BackgroundTaskSince:    nullTimeToTimePtr(row.BackgroundTaskSince),
-		BackgroundTaskEndedAt:  nullTimeToTimePtr(row.BackgroundTaskEndedAt),
-		MovedTo:                sessionMoveFromJSON(row.MovedTo),
-		MoveConversationPlaced: row.MoveConversationPlaced != 0,
-		MoveStarted:            row.MoveStarted,
-		StaleBinary:            staleBinaryFromRow(row),
-		IsPinned:               row.IsPinned,
-		PinnedAt:               nullTimeToTimePtr(row.PinnedAt),
-		TerminateOnPRMerge:     row.TerminateOnPRMerge,
-		AutoInjectReview:       row.AutoInjectReview,
-		AutoInjectCI:           row.AutoInjectCI,
-		OutputType:             normalizeSessionOutputType(domain.SessionOutputType(row.SessionOutputType)),
+		FirstSignalAt:         nullTimeToTime(row.FirstSignalAt),
+		IsTerminated:          row.IsTerminated,
+		HibernatedAt:          nullTimeToTimePtr(row.HibernatedAt),
+		BackgroundTaskSince:   nullTimeToTimePtr(row.BackgroundTaskSince),
+		BackgroundTaskEndedAt: nullTimeToTimePtr(row.BackgroundTaskEndedAt),
+
+		BackgroundTaskShellsOnly: row.BackgroundTaskShellsOnly,
+		MovedTo:                  sessionMoveFromJSON(row.MovedTo),
+		MoveConversationPlaced:   row.MoveConversationPlaced != 0,
+		MoveStarted:              row.MoveStarted,
+		StaleBinary:              staleBinaryFromRow(row),
+		IsPinned:                 row.IsPinned,
+		PinnedAt:                 nullTimeToTimePtr(row.PinnedAt),
+		TerminateOnPRMerge:       row.TerminateOnPRMerge,
+		AutoInjectReview:         row.AutoInjectReview,
+		AutoInjectCI:             row.AutoInjectCI,
+		OutputType:               normalizeSessionOutputType(domain.SessionOutputType(row.SessionOutputType)),
 		Metadata: domain.SessionMetadata{
 			ImportSource:                     unmarshalImportSource(row.ImportSource),
 			Branch:                           row.Branch,

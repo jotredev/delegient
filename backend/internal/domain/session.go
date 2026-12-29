@@ -474,6 +474,8 @@ type SessionRecord struct {
 	// last such wait ended.
 	BackgroundTaskSince   *time.Time `json:"-"`
 	BackgroundTaskEndedAt *time.Time `json:"-"`
+	// BackgroundTaskShellsOnly reports that the recorded wait is for shells alone.
+	BackgroundTaskShellsOnly bool `json:"-"`
 	// MovedTo is set when the session moved to AO Cloud. The session is
 	// archived here and continues there, so it must not run here again.
 	MovedTo *SessionMove `json:"movedTo,omitempty"`

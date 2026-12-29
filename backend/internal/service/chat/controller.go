@@ -240,6 +240,8 @@ type Controller struct {
 	backgroundTasks     []ports.ChatBackgroundTask
 	backgroundSampledAt time.Time
 	backgroundPartial   bool
+	// reattached marks a controller that reconnected to a running agent process.
+	reattached bool
 	// backgroundShellsComplete marks a partial reading with a whole shell list.
 	backgroundShellsComplete bool
 	backgroundErr            error
