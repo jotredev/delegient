@@ -170,6 +170,13 @@ describe("board card pointer", () => {
 		expect(screen.getByRole("button", { name: "Login flow" })).toHaveClass("focus-visible:outline-2", "focus-visible:outline-ring");
 	});
 
+	// styles.css draws a 4% edge on dark board cards; the Board's override removes it.
+	it("has no edge under the dark desktop theme, only on the board", () => {
+		const css = readFileSync("src/renderer/components/sessions-board.css", "utf8");
+		const override = css.match(/html\[data-new-desktop-ui\] \[data-testid="board"\] \[data-testid="board-session-card"\] \{([^}]*)\}/);
+		expect(override?.[1]).toContain("border-color: transparent !important;");
+	});
+
 	it("has no pointer styles left for the card", () => {
 		const css = readFileSync("src/renderer/components/sessions-board.css", "utf8");
 		expect(css).not.toMatch(/board-session-card[^{},]*:(hover|active|focus-within)/);

@@ -158,8 +158,10 @@
 	transition: none;
 }
 
-/* The desktop theme (styles.css) brightens a hovered card; the board's stay as they rest. */
+/* The desktop theme (styles.css) edges a dark card and brightens a hovered one; the board's
+ * have no edge and stay as they rest, like the map's. */
 html[data-new-desktop-ui] [data-testid="board"] [data-testid="board-session-card"] {
+	border-color: transparent !important;
 	background-color: var(--sb-card) !important;
 }
 
