@@ -74,6 +74,7 @@ separate tests. The container stays as a thin clean-install check.
   appropriate `backend/internal/cli/*_test.go` file. Use `newEnv(t)` for
   isolated state and the `env.run`/`httpGet`/`postShutdown` helpers.
 - **Add an OS:** extend the native `matrix.os` list in `.github/workflows/cli-e2e.yml`.
+  macOS runs apart, from `.github/workflows/macos.yml`, so it does not count for `ci-ok`.
 - Assertions for default state paths under `~/.delegient`
   when `DELEGIENT_RUN_FILE`/`DELEGIENT_DATA_DIR` are unset belong in unit tests in
   `internal/config`; this suite intentionally overrides both paths.

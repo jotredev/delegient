@@ -83,6 +83,14 @@ it is the one check to watch. A change to a workflow or to the lane rules starts
 every Linux lane. A push to `main` and a PR into `stable` run every lane in full,
 with Windows and macOS.
 
+The macOS tests are not part of `ci-ok`. `.github/workflows/macos.yml` runs them
+(`mac-update-helper`, `mac-dmg-layout` and `cli-e2e / native (macos-latest)`) and
+reports them as the `macOS` workflow, so check that result too when your PR
+starts them. GitHub cancels a macOS job when it finds no runner for it;
+`macos-retry.yml` re-runs such jobs, for up to three attempts in all. It does not
+re-run a test that failed or a run someone cancelled. After the third attempt,
+re-run the workflow by hand.
+
 On a PR, vitest runs the tests related to the changed frontend files plus the
 files listed in `frontend/scripts/ci-vitest-always-run.txt`. Add a test to that
 list when it reads source files from disk instead of importing them.
@@ -97,7 +105,7 @@ nothing. A PR from a fork that targets another branch fails `ci-ok`: target
 Ready PRs targeting `main` run the Linux suites. Ask a maintainer to add
 `ci:macos` for macOS helpers, updater or packaging changes, or `ci:full` for
 Windows paths, process handling, or other cross-platform changes. `ci:full`
-also enables the frontend macOS jobs. Changes to the macOS helpers under
+also enables the `macOS` workflow. Changes to the macOS helpers under
 `frontend/native/`, their build scripts, or the DMG assets start the macOS jobs
 without a label.
 
