@@ -114,6 +114,21 @@ describe("board card next step", () => {
 });
 
 describe("board card layout", () => {
+	// Sizes are measured in e2e/board-card-layout.spec.ts; this holds what jsdom can see.
+	it("keeps the time visible beside a pinned Archive on a merged PR", () => {
+		const { container } = renderCard(
+			{ displayStatus: "Merged", status: "merged" },
+			{ onTerminate: () => undefined },
+		);
+		const archive = screen.getByRole("button", { name: /^Archive / });
+		const time = container.querySelector("[data-board-card-top] [title]")!.parentElement!;
+		expect(time.parentElement).toHaveClass("flex");
+		expect(time.parentElement).not.toHaveClass("grid");
+		expect(time.parentElement!.contains(archive)).toBe(true);
+		expect(time.contains(archive)).toBe(false);
+		expect(time.className).not.toContain("opacity-0");
+	});
+
 	it("puts only the pill and the time on top, then chips, next step, progress and footer", () => {
 		const { container } = renderCard(
 			{ displayStatus: "Fixing CI failures", issueId: "github:acme/web#98", taskType: "feat", prs: [openPR], branch: "feat/login" },

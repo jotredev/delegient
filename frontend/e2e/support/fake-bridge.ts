@@ -604,6 +604,7 @@ export type FakeWorker = {
 	provider?: string;
 	branch?: string;
 	issueId?: string;
+	displayStatus?: string;
 	status?: string;
 	activity?: "active" | "idle" | "waiting_input" | "exited";
 	previewUrl?: string;
@@ -761,6 +762,7 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 				mode: w.mode ?? "tui",
 				branch: w.branch ?? `session/${w.id}`,
 				issueId: w.issueId,
+				displayStatus: w.displayStatus as Session["displayStatus"],
 				status: w.status ?? "working",
 				kanbanColumn: kanbanColumnFor(w.status ?? "working"),
 				createdAt: w.createdAt ?? nowIso,

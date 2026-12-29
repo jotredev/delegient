@@ -6,15 +6,17 @@ import { installFakeAgent } from "./support/fake-bridge";
 /** The card's width in the narrowest columns the Board lays out. */
 const NARROW_CARD = 190;
 
-const reviewers = ["octocat", "hubot", "monalisa"].map((reviewerId, index) => ({
-	reviewerId,
-	count: index === 0 ? 40 : 1,
-	links: [],
-}));
+/** Three reviewers holding this many unresolved comments between them. */
+const reviewers = (comments: number) =>
+	["octocat", "hubot", "monalisa"].map((reviewerId, index) => ({
+		reviewerId,
+		count: index === 0 ? comments - 2 : 1,
+		links: [],
+	}));
 
-async function openCard(page: Page, status: string) {
+async function openCard(page: Page, status: string, { comments = 42, displayStatus = "" } = {}) {
 	await installFakeAgent(page, {
-		workers: [{ id: "card", title: "Review worker title", status, activity: "idle", issueId: "github:acme/web#98" }],
+		workers: [{ id: "card", title: "Review worker title", status, activity: "idle", issueId: "github:acme/web#98", displayStatus: displayStatus || undefined }],
 	});
 	const url = "https://github.com/acme/web/pull/12345";
 	await page.route("**/api/v1/sessions/card/pr", (route) =>
@@ -43,7 +45,7 @@ async function openCard(page: Page, status: string) {
 						commits: [],
 						labels: [],
 						ci: { state: "passing", failingChecks: [], checks: [], autoInjectCI: false },
-						review: { decision: "changes_requested", hasUnresolvedHumanComments: true, unresolvedBy: reviewers },
+						review: { decision: "changes_requested", hasUnresolvedHumanComments: true, unresolvedBy: reviewers(comments) },
 						mergeability: { state: "mergeable", reasons: [], prUrl: url },
 						stateChangedAt: new Date().toISOString(),
 						updatedAt: new Date().toISOString(),
@@ -110,29 +112,44 @@ test("renderer: the chip links take keyboard focus with a visible ring @BRD", as
 	}
 });
 
-test("renderer: a narrow card shows the PR number, avatars and comment count whole @BRD", async ({ page }) => {
-	const card = await openCard(page, "changes_requested");
-	await narrow(card);
+/** The column of the review's finding: this much room inside the card. */
+const TIGHT_CONTENT = 140;
 
-	const cut = await card.locator('[data-board-ref-chip^="pr-"]').evaluate((chip) => {
-		const within = chip.getBoundingClientRect();
-		const cardBox = chip.closest('[data-testid="board-session-card"]')!.getBoundingClientRect();
-		const problems: string[] = [];
-		if (within.right > cardBox.right + 0.5) problems.push("chip past the card");
-		for (const node of chip.querySelectorAll<HTMLElement>("*")) {
-			if (node.closest(".sr-only") || node.closest('[aria-hidden="true"] > *')) continue;
-			const box = node.getBoundingClientRect();
-			const name = `${node.tagName} ${node.textContent?.trim()}`;
-			if (box.right > within.right + 0.5 || box.left < within.left - 0.5 || box.bottom > within.bottom + 0.5) {
-				problems.push(`${name} past the chip`);
+for (const [name, width, comments] of [
+	["a narrow card", NARROW_CARD, 42],
+	// The card's 14px sides and 1px edges around 140px of room.
+	["140px of room", TIGHT_CONTENT + 30, 12],
+] as const) {
+	test(`renderer: ${name} shows the PR number, avatars and comment count whole @BRD`, async ({ page }) => {
+		const card = await openCard(page, "changes_requested", { comments });
+		await card.evaluate((element, px) => {
+			(element as HTMLElement).style.width = `${px}px`;
+		}, width);
+		await expect(card.locator("[data-board-card-chips]")).toHaveCSS("width", `${width - 30}px`);
+
+		const chip = card.locator('[data-board-ref-chip^="pr-"]');
+		const cut = await chip.evaluate((element) => {
+			const bounds = element.getBoundingClientRect();
+			const room = element.closest("[data-board-card-chips]")!.getBoundingClientRect();
+			const problems: string[] = [];
+			if (bounds.right > room.right + 0.5) problems.push("chip past the card");
+			for (const node of element.querySelectorAll<HTMLElement>("*")) {
+				if (node.closest(".sr-only") || node.closest('[aria-hidden="true"] > *')) continue;
+				const box = node.getBoundingClientRect();
+				const label = `${node.tagName} ${node.textContent?.trim()}`;
+				if (box.right > bounds.right + 0.5 || box.left < bounds.left - 0.5 || box.bottom > bounds.bottom + 0.5) {
+					problems.push(`${label} past the chip`);
+				}
+				if (getComputedStyle(node).overflow === "hidden" && node.scrollWidth > node.clientWidth) problems.push(`${label} truncated`);
 			}
-			if (getComputedStyle(node).overflow === "hidden" && node.scrollWidth > node.clientWidth) problems.push(`${name} truncated`);
-		}
-		return problems;
+			return problems;
+		});
+		expect(cut).toEqual([]);
+		expect(await deadPoints(chip)).toEqual([]);
+		await expect(card.getByRole("link", { name: `${comments} comments on PR #12345` })).toHaveText(String(comments));
+		await expect(card.getByRole("link", { name: /^PR #12345 / })).toContainText("PR #12345");
 	});
-	expect(cut).toEqual([]);
-	await expect(card.getByRole("link", { name: "42 comments on PR #12345" })).toHaveText("42");
-});
+}
 
 /** Where a part sits inside its card. Both are read at once: the board may still be sliding in. */
 const within = (part: Locator) =>
@@ -170,10 +187,42 @@ for (const status of ["merged", "changes_requested"]) {
 			if (status === "merged") {
 				await expect(time).toHaveCSS("opacity", "1");
 				expect(overlaps(await within(time), await within(archive))).toBe(false);
+				const [clock, button] = [await within(time), await within(archive)];
+				expect(clock.x + clock.width).toBeLessThanOrEqual(button.x);
+				expect(Math.abs(clock.y + clock.height / 2 - (button.y + button.height / 2))).toBeLessThanOrEqual(1);
 			}
 			// Not squeezed: the pill is as wide as its text asks, or as the card allows.
 			const squeezed = await pill.evaluate((element) => element.scrollWidth > element.clientWidth);
 			expect(squeezed).toBe(false);
 		});
 	}
+}
+
+for (const width of ["wide", "narrow"] as const) {
+	test(`renderer: a long status keeps the pill's width and drops the time, ${width} @BRD`, async ({ page }) => {
+		const card = await openCard(page, "changes_requested", { displayStatus: "Review failed" });
+		if (width === "narrow") await narrow(card);
+		const pill = card.locator("[data-board-pill] [data-workflow-status]");
+		const time = card.locator("[data-board-card-top] [title]").last();
+		await page.mouse.move(0, 0);
+
+		const [label, row, clock] = [await within(pill), await within(card.locator("[data-board-card-top]")), await within(time)];
+		const natural = await pill.evaluate((element) => {
+			const free = element.cloneNode(true) as HTMLElement;
+			Object.assign(free.style, { position: "absolute", width: "max-content", maxWidth: "none" });
+			element.parentElement!.append(free);
+			const measured = free.getBoundingClientRect().width;
+			free.remove();
+			return measured;
+		});
+		// The pill takes what its label asks, up to the whole row: the time never squeezes it.
+		expect(Math.abs(label.width - Math.min(natural, row.width))).toBeLessThanOrEqual(1);
+		expect(clock.y).toBeGreaterThanOrEqual(label.y + label.height);
+
+		await card.hover({ position: { x: 20, y: 90 } });
+		const archive = card.getByRole("button", { name: /^Archive / });
+		await expect(archive).toHaveCSS("opacity", "1");
+		expect(await within(pill)).toEqual(label);
+		expect(overlaps(await within(pill), await within(archive))).toBe(false);
+	});
 }
