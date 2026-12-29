@@ -53,8 +53,8 @@ export function RestoreUnavailableDialog({ open, session, hostId, onOpenChange, 
 			// (an older host or a machine with no launchable agent installed). When
 			// no live orchestrator exists, clean=false still starts a new one.
 			const id = hostId
-				? await openRemoteOrchestrator(hostId, session.workspaceId, undefined, undefined, hasOrchestratorAgent, "restore_dialog")
-				: await spawnOrchestrator(session.workspaceId, "restore_dialog", hasOrchestratorAgent);
+				? await openRemoteOrchestrator(hostId, session.workspaceId, hasOrchestratorAgent && orchestrator ? session : undefined, undefined, hasOrchestratorAgent, "restore_dialog")
+				: await spawnOrchestrator(session.workspaceId, "restore_dialog", hasOrchestratorAgent, undefined, undefined, undefined, hasOrchestratorAgent && orchestrator ? session.id : undefined);
 			onOpenChange(false);
 			onRecreated(id);
 		} catch (err) {

@@ -494,12 +494,19 @@ describe("CenterPane toolbar session label", () => {
 
 	it("uses the localized orchestrator label with provider and activity context", () => {
 		renderCenterPane({
-			session: { ...worker, id: "sess-orch", kind: "orchestrator" },
+			session: { ...worker, id: "sess-orch", title: "sess-orch", kind: "orchestrator" },
 		});
 		const orchestratorTab = screen.getByRole("tab", { name: "Orchestrator · Claude Code · Working" });
 		expect(orchestratorTab).toHaveTextContent("Orchestrator");
-		expect(orchestratorTab).not.toHaveTextContent(worker.title);
+		expect(orchestratorTab).not.toHaveTextContent("sess-orch");
 		expect(orchestratorTab.querySelector('img[aria-hidden="true"]')).toBeInTheDocument();
+	});
+
+	it("adds the orchestrator's name to its tab", () => {
+		renderCenterPane({
+			session: { ...worker, id: "sess-orch", title: "Stripe payments", kind: "orchestrator" },
+		});
+		expect(screen.getByRole("tab", { name: /^Orchestrator · Stripe payments/ })).toBeInTheDocument();
 	});
 
 	it("shows 'No session' when there is no session", () => {

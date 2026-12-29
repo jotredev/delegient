@@ -24,6 +24,7 @@ import {
 	STANDALONE_WORKSPACE_ID,
 	type WorkspaceSession,
 	isOrchestratorSession,
+	liveOrchestrators,
 	newestActiveOrchestrator,
 	orchestratorHealth,
 	workerSessions,
@@ -143,6 +144,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		projectId,
 		project: workspace,
 		orchestrator,
+		orchestrators: projectId ? liveOrchestrators(workspaces[0]?.sessions ?? []) : undefined,
 		source: "board",
 		hostId,
 	});
@@ -355,12 +357,15 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 
 	const restartOrchestrator = async () => {
 		if (!projectId || isProjectRestarting || isProvisioning) return;
+		const replaced = health.state === "agent_setting_changed"
+			? workspace?.sessions.find((session) => session.id === health.orchestratorId)
+			: orchestrator;
 		if (hostId) {
 			if (!connected) return;
 			setProjectRestarting(projectId, true, hostId);
 			setOrchestratorStartupError(projectId, null, hostId);
 			try {
-				const sessionId = await openRemoteOrchestrator(hostId, projectId, orchestrator, undefined, true, "restart");
+				const sessionId = await openRemoteOrchestrator(hostId, projectId, replaced, undefined, true, "restart");
 				await queryClient.invalidateQueries({ queryKey: workspaceQueryKeyForHost(hostId) });
 				if (activeScopeRef.current === scopeKey) void navigate(sessionNavigateTarget(projectId, sessionId, hostId));
 			} catch (error) {
@@ -372,6 +377,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		}
 		await restartProjectOrchestrator({
 			projectId,
+			replaceSessionId: replaced?.id,
 			queryClient,
 			navigate,
 			setProjectRestarting,
@@ -500,10 +506,10 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 					<div className="mx-3 my-3 flex items-center gap-3 rounded-(--radius-row) bg-(--group) px-3.5 py-2.5 text-sm text-muted-foreground">
 						<AlertTriangle className="size-icon-base shrink-0 text-warning" aria-hidden="true" />
 						<span className="min-w-0 flex-1">{health.message}</span>
-						{health.state === "agent_setting_changed" || health.state === "duplicates" ? (
+						{health.state === "agent_setting_changed" ? (
 							// A changed agent setting leaves the running orchestrator working,
 							// so restarting it is offered, not pressed for.
-							<Button type="button" size="sm" disabled={isProjectRestarting} onClick={() => void restartOrchestrator()} variant={health.state === "duplicates" ? "primary" : "secondary"}>
+							<Button type="button" size="sm" disabled={isProjectRestarting} onClick={() => void restartOrchestrator()} variant="secondary">
 								<RotateCw className="size-3.5" aria-hidden="true" />
 								{t("shell.restart")}
 							</Button>

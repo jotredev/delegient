@@ -178,6 +178,11 @@ describe("buildCommands grouping", () => {
 		const map = byId(items);
 		expect(map.get("current-new-task")?.group).toBe("current");
 		expect(map.get("current-open-orchestrator")?.group).toBe("current");
+		expect(map.get("current-new-orchestrator")).toMatchObject({
+			title: "New orchestrator",
+			group: "current",
+			action: { kind: "new-orchestrator", projectId: "proj-1" },
+		});
 		expect(map.get("current-project-settings")?.group).toBe("current");
 		expect(map.get("current-copy-branch")?.group).toBe("session");
 		expect(map.get("current-copy-branch")?.action).toEqual({ kind: "copy-branch", branch: "feature/w-pr" });
@@ -1018,6 +1023,7 @@ describe("project actions", () => {
 		expect(items.map((item) => item.id)).toEqual([
 			"project-action:new-task",
 			"project-action:orchestrator",
+			"project-action:new-orchestrator",
 			"project-action:board",
 			"project-action:archive",
 			"project-action:copy-path",

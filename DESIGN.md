@@ -100,6 +100,12 @@ The layout is desktop-first. On constrained widths, preserve task content first,
 - **Terminals:** a dedicated surface for standalone shells; do not accidentally route users here from unrelated project-board shortcuts.
 - **Settings:** a deliberate configuration surface with grouped sections, explicit save feedback, and no dashboard chrome masquerading as preferences.
 
+### Varios orquestadores
+
+- El diálogo «Nuevo orquestador» pide solo el nombre (100 caracteres como máximo): Enter crea, Escape cancela y «Crear» se activa en cuanto hay texto. Al crearlo se abre su chat vacío.
+- La pestaña del orquestador abierto dice «Orquestador · <nombre>», o solo «Orquestador» si no tiene nombre.
+- Con varios orquestadores vivos, el botón «Orquestador» del Tablero abre un menú con sus nombres (y el «#N» de su issue, tenue) y, tras un separador, «Nuevo orquestador». Con uno o ninguno actúa directamente.
+
 ### Shell resize grips
 
 Sidebar and inspector share `ResizeHandle`. Do not regress:
@@ -583,3 +589,4 @@ Capturas de Electron en macOS con datos de ejemplo. Cada enlace abre la imagen a
 | 2026-12-21 | El mapa de flujo de trabajo enciende las tarjetas activas (trabajando o esperando a la persona) y atenúa el resto por opacidad (0,55 en tarjetas, 0,35 en líneas y pulsos) mientras hay trabajo; pasar el puntero manda encima con su atenuación de siempre. Las tarjetas que necesitan a la persona llevan un anillo ámbar de 1 px y las píldoras en reposo no llevan tinte | La persona quiere ver de un vistazo dónde hay trabajo y dónde se la espera; la señal usa opacidad y el ámbar de «turno de una persona», sin color nuevo ni animación, y el estado sigue diciéndose con glifo y texto. |
 | 2026-12-28 | Las tarjetas del mapa que necesitan a la persona ya no llevan anillo ámbar; lo dice solo su píldora ámbar | La persona no quiere bordes en las tarjetas: el anillo se leía como un borde añadido, y la píldora ya da la señal con glifo, color y texto. |
 | 2026-12-29 | Several orchestrators per project: the project row is chevron, avatar and name and only discloses; ＋ and ⋮ add an orchestrator, task or terminal and reach the Board; the list under a project holds only its orchestrators (bold, named, with the issue number) and their workers; tasks opened by hand live on the Board (#123) | Mixed sessions hid which worker belonged to which orchestrator, the orchestrator had no row of its own, and opening the Board by clicking the name had to be guessed. |
+| 2026-12-29 | A project runs several orchestrators: «New orchestrator» asks only for a name in a small dialog, the open orchestrator's tab reads «Orchestrator · <name>», and the board's Orchestrator button lists them in a menu once there is more than one | The name is how the person tells them apart; one orchestrator keeps the single click |

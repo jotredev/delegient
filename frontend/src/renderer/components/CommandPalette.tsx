@@ -1153,6 +1153,11 @@ export const CommandPalette = memo(function CommandPalette() {
 					case "open-new-project":
 						openNewProject();
 						break;
+					case "new-orchestrator":
+						if (blockedByRestart(action.projectId)) break;
+						closePalette();
+						useUiStore.getState().requestNewOrchestrator(action.projectId, action.hostId);
+						break;
 					case "open-orchestrator":
 							await openOrchestrator(action.projectId, isCurrentRun);
 							break;

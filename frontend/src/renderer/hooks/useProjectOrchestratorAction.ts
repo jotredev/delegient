@@ -32,6 +32,7 @@ export function useProjectOrchestratorAction({
 	projectId,
 	project,
 	orchestrator,
+	orchestrators,
 	source,
 	sessionId,
 	hostId,
@@ -39,6 +40,8 @@ export function useProjectOrchestratorAction({
 	projectId?: string;
 	project?: WorkspaceScope["project"];
 	orchestrator?: WorkspaceSession;
+	/** Every live orchestrator; with several, the button offers them all. */
+	orchestrators?: WorkspaceSession[];
 	source: OrchestratorSpawnSource;
 	sessionId?: string;
 	hostId?: string;
@@ -153,7 +156,7 @@ export function useProjectOrchestratorAction({
 	const openNewTask = () => {
 		if (projectId && hostConnected && !isProjectRestarting && !isProvisioning) useUiStore.getState().requestNewTask(projectId, hostId);
 	};
-	return { projectId, hostId, orchestrator, isSpawning, isProjectRestarting, isProvisioning, spawnError,
+	return { projectId, hostId, orchestrator, ...(orchestrators ? { orchestrators } : {}), isSpawning, isProjectRestarting, isProvisioning, spawnError,
 		canCreateAsTui: isChatPreflightError(error), openOrchestrator, openNewTask };
 }
 

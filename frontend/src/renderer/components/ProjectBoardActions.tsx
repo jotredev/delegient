@@ -1,10 +1,16 @@
 import { type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
+import { useNavigate } from "@tanstack/react-router";
 import { Plus } from "@/components/app-icons";
 import type { ProjectOrchestratorAction } from "../hooks/useProjectOrchestratorAction";
 import { getAgentActivityView } from "../lib/session-presentation";
 import { useOrchestratorReplyState } from "../stores/orchestrator-reply-store";
 import { Button } from "./ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "./ui/dropdown-menu";
+import { useSessionWorkflowPlanQuery } from "../hooks/useWorkflowPlanQuery";
+import { sessionNavigateTarget } from "../lib/navigate-to-session";
+import { useUiStore } from "../stores/ui-store";
+import { orchestratorName, type WorkspaceSession } from "../types/workspace";
 import { TopbarActionError } from "./TopbarActionError";
 import { OrchestratorReplyIcon, orchestratorReplyLabel } from "./OrchestratorReplyIcon";
 import { captureTopbarAction } from "../lib/topbar-telemetry";
@@ -18,7 +24,8 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 	style?: CSSProperties;
 }) {
 	const { t } = useTranslation();
-	const { projectId, hostId, orchestrator, isSpawning, isProjectRestarting, isProvisioning, spawnError, canCreateAsTui,
+	const navigate = useNavigate();
+	const { projectId, hostId, orchestrator, orchestrators, isSpawning, isProjectRestarting, isProvisioning, spawnError, canCreateAsTui,
 		openNewTask, openOrchestrator } = actions;
 	const header = placement === "header";
 	const orchestratorReply = useOrchestratorReplyState({ projectId, hostId, orchestrator, viewing: false });
@@ -30,34 +37,62 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 	// The header shows Orchestrator quiet, labeled, first. The empty board's
 	// body keeps it as the call to action.
 	const orchestratorVariant = header || quiet ? "quiet" : "primary";
-	const orchestratorButton = (
+	const several = orchestrators && orchestrators.length > 1 ? orchestrators : undefined;
+	const button = (
+		<Button type="button" size={header ? "sm" : "default"}
+			data-telemetry-id="topbar.open_orchestrator"
+			aria-label={orchestratorReplyLabel(activity ? t("shell.orchestratorWithActivity", { activity }) : actionLabel, activity && (orchestratorReply === "working" || orchestratorReply === "waiting") ? null : orchestratorReply, t)}
+			aria-busy={busy}
+			data-priority={header ? "secondary" : undefined}
+			disabled={busy}
+			onClick={several ? undefined : () => {
+				if (header) captureTopbarAction("open_orchestrator", "board");
+				openOrchestrator();
+			}}
+			variant={orchestratorVariant}
+		>
+			<OrchestratorReplyIcon
+				className="size-icon-md"
+				reply={orchestratorReply}
+				surface={orchestratorVariant === "primary" ? "filled" : "topbar"}
+			/>
+			<span data-compact-label={header ? "" : undefined}>{busyLabel ?? t("shell.orchestrator")}</span>
+		</Button>
+	);
+	const tooltip = (
 		<Tooltip>
 			<TooltipTrigger asChild>
 				<span className="inline-flex" style={style}>
-					<Button type="button" size={header ? "sm" : "default"}
-						data-telemetry-id="topbar.open_orchestrator"
-						aria-label={orchestratorReplyLabel(activity ? t("shell.orchestratorWithActivity", { activity }) : actionLabel, activity && (orchestratorReply === "working" || orchestratorReply === "waiting") ? null : orchestratorReply, t)}
-						aria-busy={busy}
-						data-priority={header ? "secondary" : undefined}
-						disabled={busy}
-						onClick={() => {
-							if (header) captureTopbarAction("open_orchestrator", "board");
-							openOrchestrator();
-						}}
-						variant={orchestratorVariant}
-					>
-						<OrchestratorReplyIcon
-							className="size-icon-md"
-							reply={orchestratorReply}
-							surface={orchestratorVariant === "primary" ? "filled" : "topbar"}
-						/>
-						<span data-compact-label={header ? "" : undefined}>{busyLabel ?? t("shell.orchestrator")}</span>
-					</Button>
+					{several ? <DropdownMenuTrigger asChild>{button}</DropdownMenuTrigger> : button}
 				</span>
 			</TooltipTrigger>
 			<TooltipContent side="bottom">{busyLabel ?? orchestratorReplyLabel(actionLabel, orchestratorReply, t)}</TooltipContent>
 		</Tooltip>
 	);
+	const orchestratorButton = several && projectId ? (
+		<DropdownMenu>
+			{tooltip}
+			<DropdownMenuContent align="end">
+				{several.map((session) => (
+					<OrchestratorMenuItem
+						key={session.id}
+						session={session}
+						hostId={hostId}
+						onSelect={() => {
+							if (header) captureTopbarAction("open_orchestrator", "board");
+							void navigate(sessionNavigateTarget(projectId, session.id, hostId));
+						}}
+					/>
+				))}
+				{cloud ? null : <>
+					<DropdownMenuSeparator />
+					<DropdownMenuItem onSelect={() => useUiStore.getState().requestNewOrchestrator(projectId, hostId)}>
+						{t("newOrchestrator.title")}
+					</DropdownMenuItem>
+				</>}
+			</DropdownMenuContent>
+		</DropdownMenu>
+	) : tooltip;
 	const newTaskButton = (
 		<Tooltip>
 			<TooltipTrigger asChild>
@@ -94,4 +129,17 @@ export function ProjectBoardActions({ actions, placement, quiet = false, cloud =
 		<div className="mt-6 flex items-center gap-2">{orchestratorButton}{newTaskButton}</div>
 		{feedback}
 	</>;
+}
+
+/** One orchestrator in the menu: its name, and its issue number once it plans one. */
+function OrchestratorMenuItem({ session, hostId, onSelect }: { session: WorkspaceSession; hostId?: string; onSelect: () => void }) {
+	const { t } = useTranslation();
+	// Plans are read from the local daemon only.
+	const { plan } = useSessionWorkflowPlanQuery(session.id, !hostId && !session.cloud);
+	return (
+		<DropdownMenuItem onSelect={onSelect}>
+			<span className="min-w-0 truncate">{orchestratorName(session) || t("shell.orchestrator")}</span>
+			{plan ? <span className="shrink-0 text-muted-foreground">#{plan.issue.number}</span> : null}
+		</DropdownMenuItem>
+	);
 }

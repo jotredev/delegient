@@ -1,3 +1,4 @@
+import type { components } from "../../api/schema";
 import { apiErrorException } from "./api-error-exception";
 import { apiErrorCode, apiErrorDetails, apiErrorMessage, apiErrorRequestId } from "./api-client";
 import { appI18n } from "../i18n";
@@ -57,9 +58,10 @@ export function isChatPreflightError(error: unknown): error is OrchestratorSpawn
 	return error instanceof OrchestratorSpawnError && isChatPreflightCode(error.code);
 }
 
-/** Spawn the project's orchestrator session via the daemon API. When clean is
- *  true the daemon first tears down any active orchestrator for the project, then
- *  re-spawns one on the canonical branch (reattaching the existing branch). */
+/** Spawn the project's orchestrator session via the daemon API. Without clean
+ *  the daemon returns the newest live one, starting one if there is none. With
+ *  clean it replaces one orchestrator, replaceSessionId or the newest, and the
+ *  successor keeps its name, chat, workers and plans. */
 export async function spawnOrchestrator(
 	projectId: string,
 	source: OrchestratorSpawnSource,
@@ -67,10 +69,31 @@ export async function spawnOrchestrator(
 	mode?: SessionMode,
 	approvalMode?: "default" | "accept-edits" | "auto" | "bypass-permissions",
 	hostId?: string,
+	replaceSessionId?: string,
 ): Promise<string> {
+	return postOrchestrator({
+		projectId,
+		clean,
+		...(clean && replaceSessionId ? { replaceSessionId } : {}),
+		...(mode ? { mode } : {}),
+		...(approvalMode ? { approvalMode } : {}),
+	}, source, hostId);
+}
+
+/** Creates another orchestrator named `name`, leaving the live ones alone. */
+export async function createOrchestrator(projectId: string, name: string, hostId?: string): Promise<string> {
+	return postOrchestrator({ projectId, new: true, name }, "new_orchestrator", hostId);
+}
+
+async function postOrchestrator(
+	body: Omit<components["schemas"]["SpawnOrchestratorRequest"], "clean"> & { clean?: boolean },
+	source: OrchestratorSpawnSource,
+	hostId?: string,
+): Promise<string> {
+	const { projectId } = body;
 	try {
 		const { data, error, response } = await clientForSessionHost(hostId).POST("/api/v1/orchestrators", {
-			body: { projectId, clean, ...(mode ? { mode } : {}), ...(approvalMode ? { approvalMode } : {}) },
+			body: body as components["schemas"]["SpawnOrchestratorRequest"],
 		});
 
 		if (error || !data?.orchestrator?.id) {

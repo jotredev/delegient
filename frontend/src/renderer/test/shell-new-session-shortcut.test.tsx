@@ -394,6 +394,7 @@ vi.mock("../components/ui/sidebar", () => ({
 	),
 }));
 
+vi.mock("../components/NewOrchestratorDialog", () => ({ NewOrchestratorDialog: () => null }));
 vi.mock("../components/NewTaskNavigator", async () => {
 	const { useUiStore: useStore } = await vi.importActual<typeof import("../stores/ui-store")>("../stores/ui-store");
 	return {

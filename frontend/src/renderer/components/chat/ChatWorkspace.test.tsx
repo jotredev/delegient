@@ -1424,7 +1424,7 @@ describe("ChatWorkspace timeline", () => {
 		const actionRegion = screen.getByTestId("session-action-region");
 		expect(actionRegion).toHaveClass("session-topbar-actions");
 		expect(actionRegion).not.toHaveClass("px-3");
-		const orchestratorTab = screen.getByRole("tab", { name: "Orchestrator · Codex · Working" });
+		const orchestratorTab = screen.getByRole("tab", { name: "Orchestrator · Reviewer chat · Codex · Working" });
 		expect(orchestratorTab.querySelector('img[aria-hidden="true"], [style*="mask"][aria-hidden="true"]')).toBeInTheDocument();
 
 		view.rerender(
@@ -1433,7 +1433,7 @@ describe("ChatWorkspace timeline", () => {
 				session={{ ...chatSession, id: "legacy-orchestrator", kind: undefined }}
 			/>,
 		);
-		expect(screen.getByRole("tab", { name: "Orchestrator · Codex · Working" })).toBeInTheDocument();
+		expect(screen.getByRole("tab", { name: "Orchestrator · Reviewer chat · Codex · Working" })).toBeInTheDocument();
 	});
 
 	it("shows live provider context usage beside the composer settings", () => {
@@ -1510,7 +1510,7 @@ describe("ChatWorkspace timeline", () => {
 			/>,
 		);
 
-		const tab = screen.getByRole("tab", { name: "Orchestrator · Codex · Working" });
+		const tab = screen.getByRole("tab", { name: "Orchestrator · Reviewer chat · Codex · Working" });
 		await user.dblClick(tab);
 		fireEvent.contextMenu(tab);
 

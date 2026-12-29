@@ -31,6 +31,7 @@ import { cn } from "../lib/utils";
 import { sidebarOccupiesLayout, useUiStore, type Theme } from "../stores/ui-store";
 import type { TerminalTarget } from "../types/terminal";
 import { canArchiveWorkerSession, isOrchestratorSession, type WorkspaceSession } from "../types/workspace";
+import { orchestratorTabLabel } from "../lib/orchestrator-label";
 import { AgentAvatar } from "./AgentAvatar";
 import { ShellTerminalTab } from "./ShellTerminalTab";
 import { TerminalTabFrame, terminalTabRenameInputClassName } from "./TerminalTabFrame";
@@ -308,7 +309,7 @@ export function CenterPane({
 	const workerInputDisabled = target.kind === "worker" && agentInputDisabled;
 	const sessionTabLabel = session
 		? isOrchestratorSession(session)
-			? t("shell.orchestrator")
+			? orchestratorTabLabel(session, t)
 			: session.title
 		: t("terminal.noSession");
 	const activeTerminalLabel =

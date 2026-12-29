@@ -45,6 +45,8 @@ import {
 	toProjectKind,
 	toSessionActivity,
 	toSessionStatus,
+	isOrchestratorSession,
+	liveOrchestrators,
 	newestActiveOrchestrator,
 	attentionZone,
 	workerSessions,
@@ -164,6 +166,7 @@ export function toWorkspaceSession(
 		terminateOnPrMerge: session.terminateOnPrMerge ?? false,
 		autoInjectReview: session.autoInjectReview ?? true,
 		autoInjectCI: session.autoInjectCI ?? true,
+		...(session.orchestratorSessionId ? { orchestratorSessionId: session.orchestratorSessionId } : {}),
 		...(session.movedTo ? { movedTo: { orgId: session.movedTo.orgId, sessionId: session.movedTo.sessionId, at: session.movedTo.at } } : {}),
 		...(session.moveStarted ? { moveStarted: session.moveStarted } : {}),
 		createdAt: session.createdAt,
@@ -1339,6 +1342,12 @@ export type WorkspaceScope = {
 	orchestrator?: WorkspaceSession;
 };
 
+/** The orchestrator the session in view is, or belongs to; else the project's newest. */
+function scopeOrchestrator(sessions: WorkspaceSession[], session: WorkspaceSession | undefined) {
+	const ownId = session && (isOrchestratorSession(session) ? session.id : session.orchestratorSessionId);
+	return liveOrchestrators(sessions).find((candidate) => candidate.id === ownId) ?? newestActiveOrchestrator(sessions);
+}
+
 function selectWorkspaceScope(
 	workspaces: WorkspaceSummary[],
 	projectId: string | undefined,
@@ -1365,7 +1374,7 @@ function selectWorkspaceScope(
 		project,
 		session,
 		hasWorkerSessions: workspace ? workerSessions(workspace.sessions).length > 0 : false,
-		orchestrator: workspace ? newestActiveOrchestrator(workspace.sessions) : undefined,
+		orchestrator: workspace ? scopeOrchestrator(workspace.sessions, session) : undefined,
 	};
 }
 

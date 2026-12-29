@@ -14,7 +14,7 @@ export function openRemoteOrchestrator(
 	clean = false,
 	source: OrchestratorSpawnSource = "sidebar",
 ): Promise<string> {
-	const key = `${refKey({ host: hostId, id: projectId })}:${clean ? "clean" : "ensure"}`;
+	const key = `${refKey({ host: hostId, id: projectId })}:${clean ? `clean:${orchestrator?.id ?? ""}` : "ensure"}`;
 	const current = inFlight.get(key);
 	if (current) return current;
 	if (!clean && orchestrator && !sessionAgentExited(orchestrator)) return Promise.resolve(orchestrator.id);
@@ -23,7 +23,9 @@ export function openRemoteOrchestrator(
 			await resumeOrchestrator(orchestrator.id, hostId);
 			return orchestrator.id;
 		}
-		return spawnOrchestrator(projectId, source, clean, mode, undefined, hostId);
+		return clean
+			? spawnOrchestrator(projectId, source, clean, mode, undefined, hostId, orchestrator?.id)
+			: spawnOrchestrator(projectId, source, clean, mode, undefined, hostId);
 	})();
 	inFlight.set(key, request);
 	void request.finally(() => {

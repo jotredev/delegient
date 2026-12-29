@@ -4,7 +4,7 @@ import { AlertTriangle, RotateCw } from "@/components/app-icons";
 import { useTranslation } from "react-i18next";
 import { canBypassOrchestratorApprovals, isChatPreflightCode } from "../lib/spawn-orchestrator";
 import type { OrchestratorReplacementFailure } from "../stores/ui-store";
-import { findProjectOrchestrator, type WorkspaceSummary } from "../types/workspace";
+import { findProjectOrchestrator, liveOrchestrators, type WorkspaceSummary } from "../types/workspace";
 import { Button } from "./ui/button";
 import { CloseButton } from "./ui/close-button";
 import {
@@ -40,7 +40,9 @@ export function OrchestratorReplacementDialog({
 	const { t } = useTranslation();
 	const navigate = useNavigate();
 	const open = Boolean(projectId && error);
-	const orchestrator = projectId ? findProjectOrchestrator(workspaces, projectId) : undefined;
+	const live = liveOrchestrators(workspaces.find((workspace) => workspace.id === projectId)?.sessions ?? []);
+	const orchestrator = live.find((session) => session.id === error?.replaceSessionId)
+		?? (projectId ? findProjectOrchestrator(workspaces, projectId) : undefined);
 	const canBypassApprovals = Boolean(
 		error && canBypassOrchestratorApprovals(error.code, error.details),
 	);

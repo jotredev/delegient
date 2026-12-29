@@ -16,7 +16,7 @@ import { WORKER_DEFAULT_REVIEWERS } from "../lib/reviewer-harnesses";
 import { captureRendererEvent } from "../lib/telemetry";
 import { importableProject } from "../lib/session-import";
 import { useSessionImportStore } from "../stores/session-import-store";
-import { newestActiveOrchestrator } from "../types/workspace";
+import { liveOrchestrators } from "../types/workspace";
 import { conversationQueryKey, invalidateConversationProviderCatalogs } from "../hooks/useConversation";
 import { applyOrchestratorSelection } from "../lib/apply-orchestrator-selection";
 import { RequiredAgentField } from "./CreateProjectAgentSheet";
@@ -165,7 +165,7 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 		intakeRepo: intake.repo ?? "",
 		intakeAssignee: intake.assignee ?? "",
 	};
-	const activeOrchestrator = newestActiveOrchestrator(workspace?.sessions ?? []);
+	const activeOrchestrators = liveOrchestrators(workspace?.sessions ?? []);
 	const agentsQuery = useAgentReadinessQuery(true, hostId);
 	useEnsureAgentReadiness({ hostId });
 	const persist = async (values: ProjectSettingsDraft, baseline: ProjectSettingsDraft) => {
@@ -254,9 +254,11 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 			throw new Error(t("settings.project.orchestratorStateUnavailable"));
 		}
 		// Terminal sessions keep running; their new defaults apply on a future start.
-		if (activeOrchestrator?.mode === "chat" && selectionChanged) {
-			const model = await applyOrchestratorSelection(activeOrchestrator, { agent: values.orchestratorAgent, model: values.orchestratorModel }, hostId);
-			next.orchestrator = { ...next.orchestrator, agentConfig: { ...next.orchestrator?.agentConfig, model } };
+		if (selectionChanged) {
+			for (const orchestrator of activeOrchestrators.filter((candidate) => candidate.mode === "chat")) {
+				const model = await applyOrchestratorSelection(orchestrator, { agent: values.orchestratorAgent, model: values.orchestratorModel }, hostId);
+				next.orchestrator = { ...next.orchestrator, agentConfig: { ...next.orchestrator?.agentConfig, model } };
+			}
 		}
 		const { data, error } = await (hostId ? clientForHost(hostId) : apiClient).PUT("/api/v1/projects/{id}", {
 			params: { path: { id: projectId } },
@@ -278,9 +280,9 @@ function SettingsBody({ project, projectId, hostId, hostConnected, onSaved, sect
 			void queryClient.invalidateQueries({ queryKey: projectQueryKey(projectId, hostId) });
 			void queryClient.invalidateQueries({ queryKey: hostId ? ["project-config", hostId, projectId] : ["project-config", projectId] });
 			void onSaved();
-			if (activeOrchestrator) {
-				void queryClient.invalidateQueries({ queryKey: conversationQueryKey(activeOrchestrator.id, hostId) });
-				invalidateConversationProviderCatalogs(queryClient, activeOrchestrator.id, hostId);
+			for (const orchestrator of activeOrchestrators) {
+				void queryClient.invalidateQueries({ queryKey: conversationQueryKey(orchestrator.id, hostId) });
+				invalidateConversationProviderCatalogs(queryClient, orchestrator.id, hostId);
 			}
 		}
 	};

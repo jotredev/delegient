@@ -21,7 +21,7 @@ type ConfirmDialogProps = {
 	open: boolean;
 	title: string;
 	description: React.ReactNode;
-	confirmLabel: string;
+	confirmLabel: React.ReactNode;
 	/** Screen-reader name for the confirm button when "Confirm" alone is vague. */
 	confirmAriaLabel?: string;
 	/** Defaults to "Cancel"; reversible actions can soften it to "No". */

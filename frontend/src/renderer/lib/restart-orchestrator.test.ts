@@ -48,7 +48,7 @@ describe("restartProjectOrchestrator", () => {
 			onError,
 		});
 
-		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restart", true, undefined, undefined);
+		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restart", true, undefined, undefined, undefined, undefined);
 		expect(invalidateSpy).toHaveBeenCalledWith({ queryKey: workspaceQueryKey });
 		expect(setOrchestratorReplacementError).toHaveBeenNthCalledWith(1, "proj-1", {
 			message: "missing goose binary",
@@ -158,7 +158,7 @@ describe("restartProjectOrchestrator", () => {
 			mode: "tui",
 		});
 
-		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restart", true, "tui", undefined);
+		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restart", true, "tui", undefined, undefined, undefined);
 		expect(setOrchestratorReplacementError).toHaveBeenLastCalledWith("proj-1", {
 			message: "Claude Code is unavailable",
 			code: "CHAT_DRIVER_UNAVAILABLE",
@@ -190,12 +190,31 @@ describe("restartProjectOrchestrator", () => {
 			approvalMode: "bypass-permissions",
 		});
 
-		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restart", true, undefined, "bypass-permissions");
+		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restart", true, undefined, "bypass-permissions", undefined, undefined);
 		expect(setOrchestratorReplacementError).toHaveBeenLastCalledWith("proj-1", {
 			message: "chat needs approvals",
 			code: "SESSION_MODE_UNSUPPORTED",
 			requestId: "request-7",
 			details,
 		});
+	});
+
+	it("replaces only the named orchestrator and keeps its id for a retry", async () => {
+		const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+		vi.spyOn(queryClient, "invalidateQueries").mockResolvedValue();
+		const setOrchestratorReplacementError = vi.fn();
+		spawnMock.mockRejectedValue(new Error("boom"));
+
+		await restartProjectOrchestrator({
+			projectId: "proj-1",
+			queryClient,
+			navigate: vi.fn(),
+			setProjectRestarting: vi.fn(),
+			setOrchestratorReplacementError,
+			replaceSessionId: "orch-1",
+		});
+
+		expect(spawnMock).toHaveBeenCalledWith("proj-1", "restart", true, undefined, undefined, undefined, "orch-1");
+		expect(setOrchestratorReplacementError).toHaveBeenLastCalledWith("proj-1", { message: "boom", replaceSessionId: "orch-1" });
 	});
 });

@@ -77,6 +77,7 @@ import {
 } from "@tanstack/react-virtual";
 import { isShownAORender } from "../../lib/mcp-tool";
 import { isOrchestratorPlumbing } from "./activity-step";
+import { orchestratorTabLabel } from "../../lib/orchestrator-label";
 import { cn } from "../../lib/utils";
 import { sessionBranchPresentation } from "../../lib/session-branch";
 import { annotationBody, annotationTextMatches, annotationReferenceRange, annotationDiagramBlock, highlightChatAnnotation, revealFoldedRange } from "../../lib/chat-annotation-navigation";
@@ -3277,7 +3278,7 @@ function ChatHeader({
 		? isOrchestratorSession(session)
 		: sessionRole === "orchestrator";
 	const label = sessionIsOrchestrator
-		? t("shell.orchestrator")
+		? session ? orchestratorTabLabel(session, t) : t("shell.orchestrator")
 		: (sessionTitle || session?.title || snapshot.title || snapshot.sessionId);
 	const tabScrollWatch = `${session?.id ?? ""}|${orderedAuxiliaryTabs.map((tab) => tab.key).join("|")}`;
 	const {

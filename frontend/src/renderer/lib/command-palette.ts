@@ -79,6 +79,7 @@ export type CommandAction =
 	| { kind: "open-new-project" }
 	| { kind: "open-session-import"; projectId?: string }
 	| { kind: "open-orchestrator"; projectId: string }
+	| { kind: "new-orchestrator"; projectId: string; hostId?: string }
 	/** No project: every project's archived sessions. */
 	| { kind: "open-archive"; projectId?: string }
 	| { kind: "open-session-actions"; sessionId: string }
@@ -517,6 +518,11 @@ export type ProjectActionContext = {
 	remove?: () => void;
 };
 
+/** Only a local or remote project's daemon runs several orchestrators. */
+function offersNewOrchestrator(workspace: WorkspaceSummary): boolean {
+	return workspace.id !== STANDALONE_WORKSPACE_ID && !workspace.standaloneAgent && !workspace.shared && workspace.kind !== CLOUD_PROJECT_KIND;
+}
+
 /** A project's actions, as its sidebar ⋮ and right-click menu offer them. */
 export function buildProjectActions(workspace: WorkspaceSummary, ctx: ProjectActionContext, t: TFunction = appI18n.t): CommandItem[] {
 	const isStandalone = workspace.id === STANDALONE_WORKSPACE_ID;
@@ -530,6 +536,9 @@ export function buildProjectActions(workspace: WorkspaceSummary, ctx: ProjectAct
 	}
 	if (!isStandalone && !isAgent && (!workspace.shared || ctx.hasOrchestrator)) {
 		row("orchestrator", ctx.hasOrchestrator ? t("shell.openOrchestrator") : t("shell.spawnOrchestratorLower"), { kind: "open-orchestrator", projectId: workspace.id }, { disabled: ctx.restarting });
+	}
+	if (offersNewOrchestrator(workspace)) {
+		row("new-orchestrator", t("newOrchestrator.title"), { kind: "new-orchestrator", projectId: workspace.id, hostId: workspace.hostId }, { disabled: ctx.restarting });
 	}
 	if (!isStandalone && !isAgent) {
 		row("board", t("shell.openDashboard"), { kind: "navigate", target: { to: "/projects/$projectId", params: { projectId: workspace.id } } });
@@ -618,6 +627,17 @@ export function buildCommands(ctx: CommandPaletteContext, t: TFunction = appI18n
 				disabledReason: isProjectRestarting ? t("command.orchestratorRestarting") : undefined,
 				action: { kind: "open-orchestrator", projectId: currentProject.id },
 			});
+			if (offersNewOrchestrator(currentProject)) {
+				items.push({
+					id: "current-new-orchestrator",
+					group: "current",
+					title: t("newOrchestrator.title"),
+					keywords: ["orchestrator", "new", currentProject.name],
+					disabled: isProjectRestarting,
+					disabledReason: isProjectRestarting ? t("command.orchestratorRestarting") : undefined,
+					action: { kind: "new-orchestrator", projectId: currentProject.id, hostId: currentProject.hostId },
+				});
+			}
 			const archivedCount = workerSessions(currentProject.sessions).filter(isArchivedSession).length;
 			if (archivedCount > 0) {
 				items.push({

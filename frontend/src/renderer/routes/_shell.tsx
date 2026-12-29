@@ -24,6 +24,7 @@ import { HarnessUpdateNotice } from "../components/HarnessUpdateNotice";
 import { TrayRuntime } from "../components/TrayRuntime";
 import { SharedWithYouNotifier } from "../components/teams/SharedWithYouNotifier";
 import { NewTaskNavigator } from "../components/NewTaskNavigator";
+import { NewOrchestratorDialog } from "../components/NewOrchestratorDialog";
 import { FirstRunOnboarding } from "../components/onboarding/FirstRunOnboarding";
 import { projectDefaultsConfig, readProjectDefaults, remoteProjectDefaults, type ProjectDefaults } from "../lib/project-defaults";
 import { FirstTaskFunnel } from "../components/onboarding/FirstTaskFunnel";
@@ -1273,6 +1274,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 				setOrchestratorReplacementError,
 				mode,
 				approvalMode,
+				replaceSessionId: useUiStore.getState().orchestratorReplacementErrors[projectId]?.replaceSessionId,
 				onError: (error) => {
 					captureOrchestratorReplacementFailure(error, projectId);
 				},
@@ -1745,6 +1747,7 @@ const replacementErrorCount = Object.keys(orchestratorReplacementErrors).length;
 					</div>
 				) : null}
 				<NewTaskNavigator />
+				<NewOrchestratorDialog />
 				<FirstRunOnboarding />
 				<FirstTaskFunnel />
 				<ArchiveModalHost />

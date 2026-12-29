@@ -533,6 +533,8 @@ export type UiState = {
 };
 
 export type OrchestratorReplacementFailure = {
+	/** The orchestrator the failed restart was replacing, so a retry names it. */
+	replaceSessionId?: string;
 	message: string;
 	code?: string;
 	requestId?: string;

@@ -49,5 +49,5 @@ it("replaces an active orchestrator when the project agent changed", async () =>
 	};
 	mocks.post.mockResolvedValue({ data: { orchestrator: { id: "orch-new" } } });
 	await expect(openRemoteOrchestrator("box-a", "shared", orchestrator, undefined, true)).resolves.toBe("orch-new");
-	expect(mocks.post).toHaveBeenCalledWith("/api/v1/orchestrators", { body: { projectId: "shared", clean: true } });
+	expect(mocks.post).toHaveBeenCalledWith("/api/v1/orchestrators", { body: { projectId: "shared", clean: true, replaceSessionId: "orch-old" } });
 });
