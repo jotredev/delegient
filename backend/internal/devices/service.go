@@ -158,6 +158,8 @@ type Service struct {
 	watches map[domain.SessionID]leaseWatch
 	// stopReaper ends the loop that frees ended sessions' devices.
 	stopReaper context.CancelFunc
+	// reaperDone is closed when the reaper has returned.
+	reaperDone chan struct{}
 	// available is the Developer mode gate, off on every daemon boot until the
 	// desktop app turns it on.
 	available atomic.Bool
@@ -197,6 +199,11 @@ type parkedDevice struct {
 // retireTimeout bounds one reaper pass of powering off parked devices: a
 // simulator can take a while to shut down.
 const retireTimeout = 2 * time.Minute
+
+// reaperStopTimeout bounds Shutdown's wait for the reaper's current pass, so a
+// device that does not answer cannot keep the daemon from exiting. A variable
+// for tests.
+var reaperStopTimeout = 5 * time.Second
 
 // Enabled reports whether the user opted into device support. Session prompts
 // read it to decide whether to describe the device tools.
@@ -474,12 +481,14 @@ func New(cfg Config) *Service {
 		// even when nobody opens the Device tab or another device.
 		ctx, stop := context.WithCancel(context.Background())
 		s.stopReaper = stop
+		s.reaperDone = make(chan struct{})
 		go s.reap(ctx, reapEvery)
 	}
 	return s
 }
 
 func (s *Service) reap(ctx context.Context, every time.Duration) {
+	defer close(s.reaperDone)
 	tick := time.NewTicker(every)
 	defer tick.Stop()
 	for {
@@ -1813,10 +1822,17 @@ func (s *Service) HubTarget(ctx context.Context, id domain.SessionID) (ports.Dev
 	return endpoint, current, w.ctx, nil
 }
 
-// Shutdown stops the provider's helpers when the daemon exits.
+// Shutdown stops the reaper and the provider's helpers when the daemon exits.
+// It waits for the reaper's current pass, which saves the leases as it ends,
+// for at most reaperStopTimeout.
 func (s *Service) Shutdown() error {
 	if s.stopReaper != nil {
 		s.stopReaper()
+		select {
+		case <-s.reaperDone:
+		case <-time.After(reaperStopTimeout):
+			s.log.Warn("device reaper still busy at shutdown", "waited", reaperStopTimeout)
+		}
 	}
 	return s.cfg.Provider.Close()
 }

@@ -14,7 +14,7 @@ import {
 } from "./build-mac-dmg.mjs";
 
 // Platform-independent coverage. The end-to-end proof (a real dmg built,
-// mounted and checked) runs on the macOS runner in frontend.yml's
+// mounted and checked) runs on the macOS runner in macos.yml's
 // mac-dmg-layout job, and every `npm run make` on macOS checks its dmg in
 // forge.config.ts's postMake.
 
