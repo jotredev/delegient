@@ -330,6 +330,7 @@ var shippedMigrations = map[int64]string{
 	20261227220006042: "20261227220006042_review_run_denied_commands.sql",
 	20261229024628144: "20261229024628144_per_orchestrator_conversations.sql",
 	20261229024642690: "20261229024642690_session_orchestrator_link.sql",
+	20261229033157021: "20261229033157021_session_orchestrator_link_cdc.sql",
 }
 
 // burnedVersion reports version numbers that must never be (re)used: they

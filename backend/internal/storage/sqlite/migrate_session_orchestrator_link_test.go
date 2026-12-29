@@ -56,3 +56,30 @@ func TestMigrateSessionOrchestratorLinkBackfillsFromPlanNodes(t *testing.T) {
 		t.Fatalf("migrate up again: %v", err)
 	}
 }
+
+// Re-pointing a worker at another orchestrator emits a session update, so the app
+// regroups it under its new orchestrator without waiting for an unrelated change.
+func TestSessionOrchestratorLinkChangeEmitsAnUpdate(t *testing.T) {
+	db := openMigratedDatabaseCopyAt(t, t.TempDir(), 20261229033157021, pragmas)
+	for _, query := range []string{
+		`INSERT INTO projects (id, path, registered_at) VALUES ('p', '/tmp/p', CURRENT_TIMESTAMP)`,
+		`INSERT INTO sessions (id, project_id, num, kind, activity_last_at, created_at, updated_at) VALUES
+		 ('p-1', 'p', 1, 'orchestrator', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+		 ('p-2', 'p', 2, 'orchestrator', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP),
+		 ('p-3', 'p', 3, 'worker', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`,
+		`UPDATE sessions SET orchestrator_session_id = 'p-1' WHERE id = 'p-3'`,
+		`DELETE FROM change_log`,
+		`UPDATE sessions SET orchestrator_session_id = 'p-2' WHERE id = 'p-3'`,
+	} {
+		if _, err := db.Exec(query); err != nil {
+			t.Fatalf("%s: %v", query, err)
+		}
+	}
+	var n int
+	if err := db.QueryRow(`SELECT COUNT(*) FROM change_log WHERE session_id = 'p-3' AND event_type = 'session_updated'`).Scan(&n); err != nil {
+		t.Fatal(err)
+	}
+	if n != 1 {
+		t.Fatalf("session_updated events = %d, want 1", n)
+	}
+}

@@ -1107,6 +1107,9 @@ func (s *Service) SpawnOrchestrator(ctx context.Context, in SpawnOrchestratorInp
 			break
 		}
 		replaced = target.ID
+		// The successor continues the retired orchestrator's chat: the spawn
+		// hands its conversation over before the successor's chat starts.
+		cfg.ReplacesSessionID = target.ID
 		cfg.DisplayName = target.DisplayName
 		cfg.DisplayNameExplicit = target.DisplayNameExplicit
 		if cfg.RequestedMode == "" {

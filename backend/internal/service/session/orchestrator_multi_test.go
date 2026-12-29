@@ -40,6 +40,9 @@ func TestSpawnOrchestratorNewLeavesTheOthersLive(t *testing.T) {
 	if fc.spawnedCfg.DisplayName != "Payments" || !fc.spawnedCfg.DisplayNameExplicit {
 		t.Fatalf("name = %q explicit=%v", fc.spawnedCfg.DisplayName, fc.spawnedCfg.DisplayNameExplicit)
 	}
+	if fc.spawnedCfg.ReplacesSessionID != "" {
+		t.Fatalf("a new orchestrator continues the chat of %q, want an empty chat", fc.spawnedCfg.ReplacesSessionID)
+	}
 	if len(fc.retired) != 0 || len(fc.sent) != 0 || len(fc.killed) != 0 {
 		t.Fatalf("existing orchestrators touched: retired=%v sent=%v killed=%v", fc.retired, fc.sent, fc.killed)
 	}
@@ -78,6 +81,9 @@ func TestSpawnOrchestratorCleanReplacesOnlyOne(t *testing.T) {
 			}
 			if fc.spawnedCfg.DisplayName != tc.name || fc.spawnedCfg.DisplayNameExplicit != (tc.name != "") {
 				t.Fatalf("successor name = %q, want %q", fc.spawnedCfg.DisplayName, tc.name)
+			}
+			if fc.spawnedCfg.ReplacesSessionID != tc.want {
+				t.Fatalf("successor continues the chat of %q, want %s", fc.spawnedCfg.ReplacesSessionID, tc.want)
 			}
 			if got := st.sessions[tc.worker].OrchestratorSessionID; got != "mer-9" {
 				t.Fatalf("%s belongs to %q, want the successor", tc.worker, got)
