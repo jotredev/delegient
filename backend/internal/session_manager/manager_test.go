@@ -5817,6 +5817,14 @@ func TestCleanup_InterleavedSpawnInOnDestroyPreservesSuccessorWorkspace(t *testi
 			return
 		}
 		successorID = succ.ID
+		if succ.Metadata.WorkspacePath == wsPath {
+			t.Errorf("successor shares the predecessor worktree %q", wsPath)
+		}
+		// Orchestrators created before each had its own folder share one:
+		// record the successor on it, as a restored one of those would be.
+		rec := st.sessions[succ.ID]
+		rec.Metadata.WorkspacePath = wsPath
+		st.sessions[succ.ID] = rec
 	}
 
 	res, err := m.Cleanup(ctx, "mer")
@@ -6833,8 +6841,8 @@ func TestSpawn_DefaultsBranchUnderDevNamespaceForDevDataDir(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := st.sessions[orchestrator.ID].Metadata.Branch; got != "orchestrator/dev/mer-orchestrator" {
-		t.Fatalf("orchestrator branch = %q, want orchestrator/dev/mer-orchestrator", got)
+	if got := st.sessions[orchestrator.ID].Metadata.Branch; got != "orchestrator/dev/mer-orchestrator-2" {
+		t.Fatalf("orchestrator branch = %q, want orchestrator/dev/mer-orchestrator-2", got)
 	}
 }
 
@@ -13562,7 +13570,7 @@ func TestOrchestratorWorkspaceBranchCollision(t *testing.T) {
 				if ws.Branch != branch+"-3" || ws.Path == occupied {
 					t.Fatalf("new workspace = %+v", ws)
 				}
-				reused, _, err := m.createSessionWorkspace(ctx, project, cfg, "mer-2", branch, nil)
+				reused, _, err := m.createSessionWorkspace(ctx, project, cfg, "mer-1", branch, nil)
 				if err != nil || reused.Path != ws.Path || reused.Branch != ws.Branch {
 					t.Fatalf("reuse workspace = %+v, err = %v", reused, err)
 				}
@@ -13775,5 +13783,13 @@ func TestSpawnRecordsTaskType(t *testing.T) {
 	}
 	if rec.TaskType != domain.TaskTypeFix {
 		t.Fatalf("spawned TaskType = %q, want fix", rec.TaskType)
+	}
+}
+
+func TestDefaultSpawnBranchIsPerOrchestratorSession(t *testing.T) {
+	first := DefaultSpawnBranch("mer-1", domain.KindOrchestrator, "mer", domain.ProjectKindSingleRepo, "")
+	second := DefaultSpawnBranch("mer-2", domain.KindOrchestrator, "mer", domain.ProjectKindSingleRepo, "")
+	if first != "orchestrator/mer-orchestrator-1" || second != "orchestrator/mer-orchestrator-2" {
+		t.Fatalf("orchestrator branches = %q and %q", first, second)
 	}
 }

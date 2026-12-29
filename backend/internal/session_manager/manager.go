@@ -7065,7 +7065,7 @@ func (m *Manager) seedRecord(cfg ports.SpawnConfig, projectConfig domain.Project
 
 func defaultSessionBranch(id domain.SessionID, kind domain.SessionKind, prefix, branchNamespace string) string {
 	if kind == domain.KindOrchestrator {
-		return aoBranch(branchNamespace, prefix+"-orchestrator")
+		return aoBranch(branchNamespace, domain.OrchestratorWorktreeName(prefix, id))
 	}
 	// A fresh, unique branch per worker session: gitworktree can't add a worktree
 	// on a branch already checked out elsewhere (e.g. main). Put the root work
@@ -7087,8 +7087,9 @@ func DefaultSpawnBranch(id domain.SessionID, kind domain.SessionKind, prefix str
 	return defaultSessionBranch(id, kind, prefix, branchNamespace)
 }
 
-// DefaultOrchestratorBranch returns the generated canonical orchestrator branch
-// for a project in the current data-dir namespace.
+// DefaultOrchestratorBranch returns the branch every orchestrator of a project
+// shared before each got its own (see domain.OrchestratorWorktreeName), in the
+// current data-dir namespace. Sessions created then still record it.
 func DefaultOrchestratorBranch(prefix, dataDir string) string {
 	return defaultSessionBranch("", domain.KindOrchestrator, prefix, generatedBranchNamespace(dataDir))
 }

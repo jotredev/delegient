@@ -1551,8 +1551,8 @@ func (w *Workspace) addWorktree(ctx context.Context, repo, path, branch, baseBra
 	}
 	// The opposite leftover: a folder at path that git no longer registers.
 	// `git worktree add` refuses any non-empty path ("'<path>' already
-	// exists"), which for a fixed path such as a project's orchestrator
-	// worktree blocks every later add there (issue #7358).
+	// exists"), which for a reused path blocks every later add there
+	// (issue #7358).
 	if err := w.clearOrphanedWorktreePath(ctx, repo, path, records); err != nil {
 		return "", err
 	}
@@ -1644,8 +1644,8 @@ func staleRegistrationForPath(records []worktreeRecord, path string) (bool, erro
 // it), and an empty directory is left alone because git adds into one.
 //
 // It is generic over every add path (Create, Restore, workspace projects);
-// in practice it matters for paths that are reused across sessions, such as
-// the per-project orchestrator worktree.
+// in practice it matters for paths that are reused, such as the folder that
+// orchestrators of one project shared before each got its own.
 func (w *Workspace) clearOrphanedWorktreePath(ctx context.Context, repo, path string, records []worktreeRecord) error {
 	if _, ok := findWorktree(records, path); ok {
 		return nil
@@ -2352,17 +2352,15 @@ func validateConfig(cfg ports.WorkspaceConfig) error {
 		return err
 	}
 	if cfg.Kind == domain.KindOrchestrator {
-		prefix := resolvedSessionPrefix(cfg)
-		if err := validatePathComponent("session prefix", prefix); err != nil {
+		if err := validatePathComponent("session prefix", resolvedSessionPrefix(cfg)); err != nil {
 			return err
 		}
-	} else {
-		if cfg.SessionID == "" {
-			return errors.New("gitworktree: session id is required")
-		}
-		if err := validatePathComponent("session id", string(cfg.SessionID)); err != nil {
-			return err
-		}
+	}
+	if cfg.SessionID == "" {
+		return errors.New("gitworktree: session id is required")
+	}
+	if err := validatePathComponent("session id", string(cfg.SessionID)); err != nil {
+		return err
 	}
 	if cfg.Branch == "" {
 		return errors.New("gitworktree: branch is required")
@@ -2419,8 +2417,11 @@ func validatePathComponent(name, value string) error {
 func (w *Workspace) managedPath(cfg ports.WorkspaceConfig) (string, error) {
 	var path string
 	if cfg.Kind == domain.KindOrchestrator {
-		prefix := resolvedSessionPrefix(cfg)
-		path = filepath.Join(w.managedRoot, string(cfg.ProjectID), "orchestrator", prefix+"-orchestrator")
+		// One folder per orchestrator session. Orchestrators created when the
+		// folder was shared per project keep it: restorePath prefers their
+		// stored path.
+		name := domain.OrchestratorWorktreeName(resolvedSessionPrefix(cfg), cfg.SessionID)
+		path = filepath.Join(w.managedRoot, string(cfg.ProjectID), "orchestrator", name)
 	} else {
 		path = filepath.Join(w.managedRoot, string(cfg.ProjectID), string(cfg.SessionID))
 	}

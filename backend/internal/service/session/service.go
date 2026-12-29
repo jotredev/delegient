@@ -1152,8 +1152,9 @@ func (s *Service) verifyOrchestratorReplacement(project domain.ProjectRecord, se
 	}
 	expectedBranch := sessionmanager.DefaultOrchestratorBranch(serviceSessionPrefix(project), s.dataDir)
 	legacyBranch := sessionmanager.LegacyOrchestratorBranch(serviceSessionPrefix(project), s.dataDir)
-	if branch := sess.Metadata.Branch; branch != "" && !isOrchestratorBranch(branch, expectedBranch) && !isOrchestratorBranch(branch, legacyBranch) {
-		return orchestratorReplacementUnverified("new session %s uses branch %q, want %q", sess.ID, branch, expectedBranch)
+	sessionBranch := sessionmanager.DefaultSpawnBranch(sess.ID, domain.KindOrchestrator, serviceSessionPrefix(project), domain.ProjectKindSingleRepo, s.dataDir)
+	if branch := sess.Metadata.Branch; branch != "" && !isOrchestratorBranch(branch, sessionBranch) && !isOrchestratorBranch(branch, expectedBranch) && !isOrchestratorBranch(branch, legacyBranch) {
+		return orchestratorReplacementUnverified("new session %s uses branch %q, want %q", sess.ID, branch, sessionBranch)
 	}
 	return nil
 }
@@ -1165,8 +1166,8 @@ func orchestratorReplacementUnverified(format string, args ...any) error {
 		"orchestrator replacement verification failed: "+fmt.Sprintf(format, args...))
 }
 
-// isOrchestratorBranch accepts the canonical branch and the <branch>-N branch
-// the spawn moves to when another worktree has the canonical one checked out.
+// isOrchestratorBranch accepts the expected branch and the <branch>-N branch
+// the spawn moves to when another worktree has the expected one checked out.
 func isOrchestratorBranch(branch, expected string) bool {
 	if branch == expected {
 		return true
