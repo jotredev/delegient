@@ -1301,6 +1301,89 @@ func TestEndedSessionsAreReapedInTheBackground(t *testing.T) {
 	t.Fatal("an ended session's device was never freed")
 }
 
+// Shutdown waits for the reaper: a pass still freeing a device saves the leases
+// when it ends, and nothing may write under DataDir after Shutdown returns.
+func TestShutdownWaitsForTheReaper(t *testing.T) {
+	previous := reapEvery
+	reapEvery = 20 * time.Millisecond
+	t.Cleanup(func() { reapEvery = previous })
+	svc, release := startStuckReap(t)
+
+	returned := make(chan error, 1)
+	go func() { returned <- svc.Shutdown() }()
+	select {
+	case <-returned:
+		t.Error("Shutdown returned while the reaper was still freeing a device")
+	case <-time.After(200 * time.Millisecond):
+	}
+	release()
+	select {
+	case err := <-returned:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Shutdown did not return once the reaper could finish")
+	}
+}
+
+// A device that never answers must not keep the daemon from exiting.
+func TestShutdownGivesUpOnAStuckDevice(t *testing.T) {
+	previousEvery, previousWait := reapEvery, reaperStopTimeout
+	reapEvery, reaperStopTimeout = 20*time.Millisecond, 50*time.Millisecond
+	t.Cleanup(func() { reapEvery, reaperStopTimeout = previousEvery, previousWait })
+	svc, release := startStuckReap(t)
+	// Runs before DataDir is removed: the reaper must be done writing by then.
+	t.Cleanup(func() {
+		release()
+		<-svc.reaperDone
+	})
+
+	returned := make(chan error, 1)
+	go func() { returned <- svc.Shutdown() }()
+	select {
+	case err := <-returned:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("Shutdown waited on a device that does not answer")
+	}
+}
+
+// startStuckReap returns a service whose reaper has freed an ended session's
+// lease and is stuck releasing the device until release is called.
+func startStuckReap(t *testing.T) (svc *Service, release func()) {
+	t.Helper()
+	ctx := context.Background()
+	var terminated atomic.Bool
+	p := iosFleet()
+	svc = newAvailable(Config{DataDir: t.TempDir(), Provider: p, MemoryBudget: 3 * iosDeviceMemory, Now: func() time.Time { return time.Unix(1, 0) },
+		Sessions: func(context.Context, domain.SessionID) (SessionInfo, error) {
+			return SessionInfo{Terminated: terminated.Load()}, nil
+		}})
+	if _, err := svc.Setup(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := svc.Open(ctx, "s-1", OpenRequest{DeviceID: "A"}); err != nil {
+		t.Fatal(err)
+	}
+	gate := make(chan struct{})
+	p.releaseGate = gate
+	terminated.Store(true)
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		if _, ok := svc.Lease("s-1"); !ok {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("an ended session's device was never freed")
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return svc, sync.OnceFunc(func() { close(gate) })
+}
+
 // A device another open is still booting is busy: its listed state is stale,
 // and opening it again would reset it.
 func TestADeviceBeingBootedIsBusy(t *testing.T) {
