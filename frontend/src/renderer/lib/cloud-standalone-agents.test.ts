@@ -33,7 +33,7 @@ const cloud = { orgId: "org-1" };
 // agent, and one someone shared with them.
 function workspaces(): WorkspaceSummary[] {
 	return [
-		{ id: "proj-1", name: "app", path: "/repos/app", sessions: [session("w-1", "proj-1")] },
+		{ id: "proj-1", name: "app", path: "/repos/app", sessions: [session("w-1", "proj-1", { kind: "orchestrator" })] },
 		{ id: STANDALONE_WORKSPACE_ID, name: "Scratchpad", kind: STANDALONE_PROJECT_KIND, path: "", sessions: [session("local-1", STANDALONE_WORKSPACE_ID)] },
 		{
 			id: "agent-1", name: "Fix the flaky test", kind: "cloud", cloudOrgId: "org-1", standaloneAgent: true, path: "",

@@ -134,6 +134,7 @@ export function toWorkspaceSession(
 			: undefined,
 		autoReviewEnabled: session.autoReviewEnabled ?? false,
 		kind: session.kind === "orchestrator" ? "orchestrator" : session.kind === "worker" ? "worker" : undefined,
+		...(session.orchestratorSessionId ? { orchestratorSessionId: session.orchestratorSessionId } : {}),
 		...(session.taskType ? { taskType: session.taskType } : {}),
 		mode: session.mode === "chat" ? "chat" : "tui",
 		branch: session.branch || undefined,
@@ -248,6 +249,7 @@ function toLocalWorkspaceSession(
 			: undefined,
 		autoReviewEnabled: session.autoReviewEnabled ?? false,
 		kind: session.kind === "orchestrator" ? "orchestrator" : session.kind === "worker" ? "worker" : undefined,
+		...(session.orchestratorSessionId ? { orchestratorSessionId: session.orchestratorSessionId } : {}),
 		// Carried through verbatim: the session surface must render from
 		// the mode this session was created with, not from the current default.
 		mode: session.mode === "chat" ? "chat" : "tui",

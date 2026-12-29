@@ -1327,6 +1327,12 @@ describe("shell new-session shortcut subscription", () => {
 });
 
 describe("shell application shortcut subscriptions", () => {
+	// Cloud projects list their sessions directly, which is what these order
+	// tests walk; a local project's order (orchestrators and their workers) is
+	// covered in lib/sidebar-order.test.ts.
+	const listed = workspaces.map((workspace) => ({ ...workspace, kind: "cloud" as const }));
+	beforeEach(() => setWorkspaces(listed));
+
 	it("opens settings", async () => {
 		await renderShell();
 
@@ -1432,14 +1438,14 @@ describe("shell application shortcut subscriptions", () => {
 	it("lists each project's pinned sessions first within that project, once", async () => {
 		setWorkspaces([
 			{
-				...workspaces[0],
+				...listed[0],
 				sessions: [
 					{ id: "sess-1", workspaceId: "proj-1", status: "working" },
 					{ id: "sess-3", workspaceId: "proj-1", status: "idle", isPinned: true, pinnedAt: "2026-10-10T00:00:00Z" },
 				],
 			},
 			{
-				...workspaces[1],
+				...listed[1],
 				sessions: [{ id: "sess-cross", workspaceId: "proj-2", status: "working", isPinned: true, pinnedAt: "2026-10-11T00:00:00Z" }],
 			},
 		] as unknown as WorkspaceSummary[]);
@@ -1492,8 +1498,8 @@ describe("shell application shortcut subscriptions", () => {
 		const working = (id: string) => ({ id, workspaceId: "proj-1", status: "working" });
 		const needsInput = (id: string) => ({ id, workspaceId: "proj-1", status: "needs_input" });
 		setWorkspaces([
-			{ ...workspaces[0], sessions: [working("a"), needsInput("b"), working("c"), needsInput("d")] },
-			{ ...workspaces[1], sessions: [working("e")] },
+			{ ...listed[0], sessions: [working("a"), needsInput("b"), working("c"), needsInput("d")] },
+			{ ...listed[1], sessions: [working("e")] },
 		] as unknown as WorkspaceSummary[]);
 		shellMocks.state.routeParams = { sessionId: "d" };
 		await renderShell();

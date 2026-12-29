@@ -170,6 +170,8 @@ export type WorkspaceSession = {
 	/** Whether the daemon may automatically review this session after it becomes idle. */
 	autoReviewEnabled?: boolean;
 	kind?: SessionKind;
+	/** The orchestrator session that created this worker; absent for tasks opened by hand. */
+	orchestratorSessionId?: string;
 	/** What the task is (a feature, a bug fix...); absent when none was chosen or detected. */
 	taskType?: TaskType;
 	/**

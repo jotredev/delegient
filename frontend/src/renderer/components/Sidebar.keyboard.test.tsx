@@ -6,6 +6,7 @@ import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 vi.stubEnv("VITE_DELEGIENT_CLOUD", "on");
 import { Sidebar } from "./Sidebar";
+import { useSidebarOrderStore } from "../stores/sidebar-order-store";
 import type { WorkspaceSession, WorkspaceSummary } from "../types/workspace";
 
 // Real DndContext (Sidebar.test.tsx mocks it): proves session rows are wired to
@@ -47,6 +48,7 @@ const session = (id: string, title: string): WorkspaceSession => ({
 	title,
 	provider: "claude-code",
 	kind: "worker",
+	orchestratorSessionId: "proj-1-lead",
 	branch: `session/${id}`,
 	status: "working",
 	updatedAt: "2026-06-30T00:00:00Z",
@@ -58,13 +60,18 @@ const workspace: WorkspaceSummary = {
 	name: "Project One",
 	path: "/repo/project-one",
 	orchestratorAgent: "claude-code",
-	sessions: [session("proj-1-1", "fix login"), session("proj-1-2", "second task")],
+	sessions: [
+		{ ...session("proj-1-lead", "Lead"), kind: "orchestrator", orchestratorSessionId: undefined },
+		session("proj-1-1", "fix login"),
+		session("proj-1-2", "second task"),
+	],
 };
 
 beforeEach(() => {
 	navigateMock.mockReset();
 	getMock.mockReset().mockResolvedValue({ data: undefined, error: undefined });
 	window.localStorage.setItem("ao.sidebar.expanded-projects", JSON.stringify([workspace.id]));
+	useSidebarOrderStore.setState({ expandedOrchestratorIds: ["proj-1-lead"] });
 });
 
 function renderSidebar() {

@@ -3,6 +3,7 @@ import { create } from "zustand";
 export const PROJECT_ORDER_STORAGE_KEY = "ao.sidebar.project-order";
 const PENDING_CREATED_PROJECTS_STORAGE_KEY = "ao.sidebar.pending-created-projects";
 export const PINNED_PROJECTS_STORAGE_KEY = "ao.sidebar.pinned-projects";
+export const EXPANDED_ORCHESTRATORS_STORAGE_KEY = "ao.sidebar.expanded-orchestrators";
 
 function readStoredOrder(storageKey: string): string[] {
 	try {
@@ -21,6 +22,9 @@ type SidebarOrderState = {
 	pinnedProjectIds: string[];
 	/** Display order of each mounted project's sessions, keyed by `sessionUiKey(projectId, hostId)`. */
 	sessionOrders: Record<string, string[]>;
+	/** Orchestrators whose workers are shown; all start collapsed. */
+	expandedOrchestratorIds: string[];
+	setOrchestratorExpanded: (orchestratorId: string, expanded: boolean) => void;
 	setProjectOrder: (order: readonly string[], pendingCreatedProjectIds?: readonly string[]) => void;
 	moveProjectToTop: (projectId: string) => void;
 	setProjectPinned: (projectId: string, pinned: boolean) => void;
@@ -38,6 +42,16 @@ export const useSidebarOrderStore = create<SidebarOrderState>((set, get) => ({
 	pendingCreatedProjectIds: readStoredOrder(PENDING_CREATED_PROJECTS_STORAGE_KEY),
 	pinnedProjectIds: readStoredOrder(PINNED_PROJECTS_STORAGE_KEY),
 	sessionOrders: {},
+	expandedOrchestratorIds: readStoredOrder(EXPANDED_ORCHESTRATORS_STORAGE_KEY),
+	setOrchestratorExpanded: (orchestratorId, expanded) => {
+		const current = get().expandedOrchestratorIds;
+		if (current.includes(orchestratorId) === expanded) return;
+		const next = expanded ? [...current, orchestratorId] : current.filter((id) => id !== orchestratorId);
+		try {
+			window.localStorage.setItem(EXPANDED_ORCHESTRATORS_STORAGE_KEY, JSON.stringify(next));
+		} catch {}
+		set({ expandedOrchestratorIds: next });
+	},
 	setProjectOrder: (order, pendingCreatedProjectIds = []) => {
 		const current = get();
 		const orderChanged = current.projectOrder.length !== order.length || current.projectOrder.some((id, index) => id !== order[index]);
