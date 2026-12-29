@@ -155,7 +155,10 @@ func DeriveNodeState(f NodeFacts) WorkflowNodeState {
 	if f.ReviewRunning {
 		return NodeInReview
 	}
-	if !changes && !f.UnresolvedHumanThreads && pr.CI == CIPassing && pr.Mergeability == MergeMergeable && f.ChecksRan {
+	// Readiness reads only the sub-PR's own blockers, as merge-sub does: the
+	// session status takes the worst of all the worker's PRs.
+	blocked := f.ChangesRequested || pr.Review == ReviewChangesRequest || f.UnresolvedHumanThreads
+	if !blocked && pr.CI == CIPassing && pr.Mergeability == MergeMergeable && f.ChecksRan {
 		return NodeReadyToIntegrate
 	}
 	if pr.CI != CIPassing {
