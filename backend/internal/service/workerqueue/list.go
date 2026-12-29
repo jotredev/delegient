@@ -42,7 +42,14 @@ func (s *Service) List(ctx context.Context, projectID domain.ProjectID) (QueueVi
 	}
 	view := QueueView{Capacity: capacity, Entries: make([]QueueEntry, 0, len(entries))}
 	for i, e := range entries {
-		view.Entries = append(view.Entries, QueueEntry{QueuedSpawn: e, Position: i + 1, Preview: sessionmanager.PreviewWorkerStart(toSpawnConfig(e), cfg)})
+		spawn := toSpawnConfig(e)
+		issuePart := false
+		if spawn.BaseBranch != "" && s.d.Dependencies != nil {
+			if _, issuePart, err = s.d.Dependencies.WaitingOn(ctx, projectID, e.IssueNumber); err != nil {
+				return QueueView{}, err
+			}
+		}
+		view.Entries = append(view.Entries, QueueEntry{QueuedSpawn: e, Position: i + 1, Preview: sessionmanager.PreviewWorkerStart(spawn, cfg, issuePart)})
 	}
 	return view, nil
 }

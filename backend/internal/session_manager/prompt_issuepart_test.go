@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
 
 type planFakeStore struct {
@@ -57,6 +58,21 @@ func TestIssuePartWorkersAreNotToldToRequestReviews(t *testing.T) {
 			if asks == tc.part {
 				t.Errorf("%s (opt-in %v): project review policy shown = %v", name, optIn, asks)
 			}
+		}
+	}
+}
+
+// Only a task based on a plan's issue branch is told the part is not reviewed.
+func TestSpawnTextsMarkOnlyPlanBasesAsParts(t *testing.T) {
+	for base, part := range map[string]bool{"feat/19": true, "feature/a": false} {
+		m, st, _, _ := newManager()
+		m.store = planFakeStore{fakeStore: st, plans: []domain.WorkflowPlan{{ProjectID: "mer", IssueBranch: "feat/19"}}}
+		prompt, _, err := m.spawnTexts(context.Background(), ports.SpawnConfig{ProjectID: "mer", Kind: domain.KindWorker, Prompt: "Add search", BaseBranch: base}, "mer-1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Contains(prompt, "Do not request a built-in review"); got != part {
+			t.Errorf("base %s: told not to request = %v, want %v", base, got, part)
 		}
 	}
 }

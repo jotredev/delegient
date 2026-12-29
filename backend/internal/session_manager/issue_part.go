@@ -12,19 +12,13 @@ import (
 // workflow plan: a node is bound to it, or names the issue it was spawned for.
 // The plan is registered before its workers are spawned.
 func (m *Manager) isIssuePart(ctx context.Context, projectID domain.ProjectID, sessionID domain.SessionID) (bool, error) {
-	store, ok := m.store.(interface {
-		ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
-	})
-	if !ok {
-		return false, nil
-	}
 	rec, found, err := m.store.GetSession(ctx, sessionID)
 	if err != nil || !found {
 		return false, err
 	}
-	plans, err := store.ListActiveWorkflowPlans(ctx)
+	plans, err := m.activeWorkflowPlans(ctx)
 	if err != nil {
-		return false, fmt.Errorf("list workflow plans: %w", err)
+		return false, err
 	}
 	number, hasNumber := domain.ParseIssueNumber(rec.IssueID)
 	return slices.ContainsFunc(plans, func(plan domain.WorkflowPlan) bool {
@@ -32,4 +26,19 @@ func (m *Manager) isIssuePart(ctx context.Context, projectID domain.ProjectID, s
 			return n.WorkerSessionID == sessionID || hasNumber && n.SubIssueNumber == number
 		})
 	}), nil
+}
+
+// activeWorkflowPlans reads the active workflow plans; a store without them has none.
+func (m *Manager) activeWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error) {
+	store, ok := m.store.(interface {
+		ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
+	})
+	if !ok {
+		return nil, nil
+	}
+	plans, err := store.ListActiveWorkflowPlans(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("list workflow plans: %w", err)
+	}
+	return plans, nil
 }

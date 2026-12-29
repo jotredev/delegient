@@ -75,7 +75,7 @@ func newPRMergeSubCommand(ctx *commandContext) *cobra.Command {
 		short: "Merge a worker's sub-PR into its issue branch (orchestrators only)",
 		long: "Merge a worker's sub-PR into its issue branch with a merge commit. Only an orchestrator session may run it, " +
 			"and the daemon merges only when CI ran and passed at the exact head, there are no conflicts and no review " +
-			"of the sub-PR is running or asked for changes on that head. It needs no review of its own. It never merges into the default branch. When no check ran, the daemon refuses " +
+			"of the sub-PR is running or asked for changes on that head. A part of a workflow plan needs no review of its own; any other sub-PR also needs an approval. It never merges into the default branch. When no check ran, the daemon refuses " +
 			"(SUB_PR_NO_CHECKS) and a person must merge the sub-PR. Both --url and --expected-head-sha are required.",
 		route:   "merge-sub",
 		urlHelp: "Full URL of the tracked sub-PR (required)",

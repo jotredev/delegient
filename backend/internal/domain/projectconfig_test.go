@@ -261,11 +261,10 @@ func TestAutoReviewRequiredFor(t *testing.T) {
 	}{
 		{"direct task, review off, setting default", ProjectConfig{}, false, false},
 		{"direct task keeps its own autoReview", ProjectConfig{AutoReview: true}, false, true},
-		{"sub-PR, review off, setting on by default", ProjectConfig{}, true, false},
-		{"sub-PR, review off, setting explicit on", ProjectConfig{AutoMergeSubPRs: &on}, true, false},
+		{"sub-PR, review off, setting on by default", ProjectConfig{}, true, true},
+		{"sub-PR, review off, setting explicit on", ProjectConfig{AutoMergeSubPRs: &on}, true, true},
 		{"sub-PR, review off, setting off", ProjectConfig{AutoMergeSubPRs: &off}, true, false},
-		{"sub-PR, review on, setting off", ProjectConfig{AutoReview: true, AutoMergeSubPRs: &off}, true, false},
-		{"sub-PR, review on", ProjectConfig{AutoReview: true}, true, false},
+		{"sub-PR, review on, setting off", ProjectConfig{AutoReview: true, AutoMergeSubPRs: &off}, true, true},
 		{"non-issue target never forced even with setting on", ProjectConfig{AutoMergeSubPRs: &on}, false, false},
 	}
 	for _, tc := range cases {

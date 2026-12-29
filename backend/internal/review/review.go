@@ -127,6 +127,8 @@ type Deps struct {
 	// tell sub-PRs into an issue branch from PRs into the default branch. Nil
 	// means unknown, which keeps sub-PR review off for sessions with it disabled.
 	DefaultBranch DefaultBranchResolver
+	// Plans names the issue branches whose sub-PRs automatic review skips.
+	Plans PlanLister
 	// ChatRecoveryDone gates operations that could mistake a recovering reviewer for an exited one.
 	ChatRecoveryDone <-chan struct{}
 	// RunLifecycle sets the review runs' time limits; zero fields take
@@ -152,6 +154,7 @@ type Engine struct {
 	projects      Projects
 	launcher      Launcher
 	defaultBranch DefaultBranchResolver
+	plans         PlanLister
 	rules         RuleLoader
 	clock         func() time.Time
 	newID         func() string
@@ -186,6 +189,7 @@ func New(d Deps) *Engine {
 		prs:           d.PRs,
 		projects:      d.Projects,
 		defaultBranch: d.DefaultBranch,
+		plans:         d.Plans,
 		launcher:      d.Launcher,
 		rules:         d.Rules,
 		clock:         clock,
@@ -412,7 +416,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		if err != nil {
 			return TriggerResult{}, err
 		}
-		if len(AutoReviewScope(ctx, worker, autoProject, tracked, e.defaultBranch)) == 0 && (len(tracked) > 0 || !worker.AutoReviewEnabled) {
+		if len(AutoReviewScope(ctx, worker, autoProject, tracked, e.defaultBranch, e.plans)) == 0 && (len(tracked) > 0 || !worker.AutoReviewEnabled) {
 			return TriggerResult{SkipReason: "disabled"}, nil
 		}
 	}
@@ -437,7 +441,7 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 		noOpenPR = noTrackedPRMessage(worker, opts.BranchPRLookupFoundNone)
 	}
 	if source == domain.ReviewTriggerAuto {
-		prs = AutoReviewScope(ctx, worker, autoProject, prs, e.defaultBranch)
+		prs = AutoReviewScope(ctx, worker, autoProject, prs, e.defaultBranch, e.plans)
 	}
 	if want := strings.TrimSpace(opts.PRURL); want != "" {
 		// A targeted pass reviews only the named PR, matched by API or web URL.

@@ -5011,7 +5011,7 @@ func prOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/prs/{id}/merge-sub", id: "mergeSubPR", tag: "prs",
-			summary:    "Merge an orchestrator's sub-PR into its issue branch with a merge commit, only when CI passed, there are no conflicts and no review is running or requesting changes",
+			summary:    "Merge an orchestrator's sub-PR into its issue branch with a merge commit, only when CI passed, there are no conflicts and no review is running or requesting changes (outside a workflow plan it also needs an approval)",
 			pathParams: []any{controllers.PRIDParam{}},
 			reqBody:    controllers.PRPinRequest{},
 			resps: []respUnit{

@@ -28,6 +28,9 @@ type SubPRProject struct {
 	AutoMerge bool
 	// HasRepo is whether the project has a GitHub (or other SCM) remote.
 	HasRepo bool
+	// IssuePart is true when the PR targets the issue branch of an active
+	// workflow plan. Only then does it merge without an approval.
+	IssuePart bool
 }
 
 // ProjectLookup finds the project that owns a tracked PR.
@@ -35,12 +38,10 @@ type ProjectLookup interface {
 	ProjectForPR(ctx context.Context, prURL string) (SubPRProject, error)
 }
 
-// ReviewVerdictReader reads AO's review runs.
+// ReviewVerdictReader reads AO's review verdicts.
 type ReviewVerdictReader interface {
-	// ReviewBlocksMerge reports whether a review of the PR is still in progress,
-	// or the latest settled AO review of its current head asked for changes. A
-	// PR nobody reviewed is not blocked.
-	ReviewBlocksMerge(ctx context.Context, sessionID domain.SessionID, prURL string) (bool, error)
+	// ReviewStanding reads what AO's review passes say about the PR at headSHA.
+	ReviewStanding(ctx context.Context, sessionID domain.SessionID, prURL, headSHA string) (domain.ReviewStanding, error)
 }
 
 // openSubPRLister lists the open PRs that target a branch. The store provides
@@ -127,8 +128,9 @@ func checkNotDefaultBranch(project SubPRProject, targetBranch string) error {
 // project, the project allows automatic sub-PR merges, the target is not the
 // default branch, CI ran and passed at the exact head, no AO review of the PR
 // is running or asked for changes on that head, and the PR has no conflicts. A
-// part needs no review of its own: the issue's final PR is reviewed once. When
-// no check ran at all, the person must merge it (ErrSubPRNoChecks).
+// part of a workflow plan needs no review of its own, since the issue's final
+// PR is reviewed once; any other sub-PR also needs an approval. When no check
+// ran at all, the person must merge it (ErrSubPRNoChecks).
 func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeRequest) (MergeResult, error) {
 	prNumber, err := parsePRNumber(request.PRID)
 	if err != nil || strings.TrimSpace(request.PRURL) == "" {
@@ -205,6 +207,14 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 	if strings.TrimSpace(fresh.PR.TargetBranch) != strings.TrimSpace(tracked.TargetBranch) {
 		return MergeResult{}, ErrSubPRNotReady
 	}
+	// The same goes for the head branch the provider reports now.
+	source := strings.TrimSpace(fresh.PR.SourceBranch)
+	if source == "" || fresh.PR.HeadIsDefaultBranch || source == strings.TrimSpace(project.DefaultBranch) {
+		return MergeResult{}, ErrSubPRBaseNotIssueBranch
+	}
+	if source != strings.TrimSpace(tracked.SourceBranch) {
+		return MergeResult{}, ErrSubPRNotReady
+	}
 	if hasNoChecks(fresh.CI) {
 		if s.noChecksSettled(ctx, repo, fresh) {
 			return MergeResult{}, ErrSubPRNoChecks
@@ -216,11 +226,11 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 	if fresh.PR.MergeQueue != nil || fresh.PR.MergeQueueRequired || !readyToMerge(fresh, review, false) {
 		return MergeResult{}, ErrSubPRNotReady
 	}
-	blocked, err := s.verdicts.ReviewBlocksMerge(ctx, tracked.SessionID, tracked.URL)
+	standing, err := s.verdicts.ReviewStanding(ctx, tracked.SessionID, tracked.URL, expectedHead)
 	if err != nil {
 		return MergeResult{}, fmt.Errorf("read review verdict: %w", err)
 	}
-	if blocked {
+	if standing.Running || standing.ChangesRequested || !project.IssuePart && !standing.Approved {
 		return MergeResult{}, ErrSubPRNotReady
 	}
 

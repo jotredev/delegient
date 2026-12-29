@@ -19,8 +19,11 @@ func TestAutoTriggerNeverReviewsIssueBranchSubPRs(t *testing.T) {
 		sessionOn   bool
 		pr          domain.PullRequest
 		resolver    DefaultBranchResolver
+		noPlan      bool
 		wantCreated bool
 	}{
+		{name: "stacked PR without a plan keeps the project's mandatory review", pr: subPR, noPlan: true, wantCreated: true},
+		{name: "stacked PR without a plan keeps the session review", sessionOn: true, pr: subPR, noPlan: true, wantCreated: true},
 		{name: "sub-PR with every switch off", pr: subPR},
 		{name: "sub-PR with project AutoReview on", autoReview: true, pr: subPR},
 		{name: "sub-PR with session review on", autoReview: true, sessionOn: true, pr: subPR},
@@ -41,10 +44,14 @@ func TestAutoTriggerNeverReviewsIssueBranchSubPRs(t *testing.T) {
 			if resolver == nil {
 				resolver = func(context.Context, domain.ProjectRecord) (string, error) { return defaultBranch, nil }
 			}
+			plans := fakePlans{{ProjectID: worker.ProjectID, IssueBranch: "feat/issue-7"}}
+			if tt.noPlan {
+				plans = nil
+			}
 			ids := 0
 			eng := New(Deps{
 				Store: store, Sessions: fakeSessions{rec: worker, ok: true}, PRs: fakePRs{prs: []domain.PullRequest{tt.pr}},
-				Projects: projects, Launcher: launcher, DefaultBranch: resolver,
+				Projects: projects, Launcher: launcher, DefaultBranch: resolver, Plans: plans,
 				Clock: func() time.Time { return time.Unix(0, 0).UTC() },
 				NewID: func() string { ids++; return "id-" + string(rune('0'+ids)) },
 			})
@@ -60,6 +67,12 @@ func TestAutoTriggerNeverReviewsIssueBranchSubPRs(t *testing.T) {
 			}
 		})
 	}
+}
+
+type fakePlans []domain.WorkflowPlan
+
+func (p fakePlans) ListActiveWorkflowPlans(context.Context) ([]domain.WorkflowPlan, error) {
+	return p, nil
 }
 
 func TestManualTriggerStillReviewsIssueBranchSubPR(t *testing.T) {

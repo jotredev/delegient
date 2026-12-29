@@ -51,6 +51,8 @@ type taskPromptConfig struct {
 	IssueContext string
 	// BaseBranch is set for a task stacked on another pull request.
 	BaseBranch string
+	// IssuePart is set when BaseBranch is the issue branch of a workflow plan.
+	IssuePart bool
 }
 
 type systemPromptConfig struct {
@@ -86,9 +88,16 @@ func buildTaskPrompt(cfg taskPromptConfig) string {
 	if base == "" || prompt == "" {
 		return prompt
 	}
+	// A part of an issue is reviewed on the final PR; other stacked work keeps
+	// the ordinary rules.
+	tests, noReview := "a reviewer rejects it without them.", ""
+	if cfg.IssuePart {
+		tests = "the review of the final pull request rejects the work without them."
+		noReview = " Do not request a built-in review of this pull request: the work is reviewed once, on the final one."
+	}
 	return strings.TrimRight(prompt, "\n") + "\n\n" + fmt.Sprintf(
-		"This task is stacked on another branch: your branch starts from `%s`. Open your pull request against `%s`, not the default branch, and don't merge either one. Include the tests for your part in the same pull request: the review of the final pull request rejects the work without them. Do not request a built-in review of this pull request: the work is reviewed once, on the final one. Link your issue in the pull request body with `Refs #<n>`, not `Closes`: GitHub only closes issues when a pull request reaches the default branch, and the final pull request carries the `Closes` lines.",
-		base, base)
+		"This task is stacked on another branch: your branch starts from `%s`. Open your pull request against `%s`, not the default branch, and don't merge either one. Include the tests for your part in the same pull request: %s%s Link your issue in the pull request body with `Refs #<n>`, not `Closes`: GitHub only closes issues when a pull request reaches the default branch, and the final pull request carries the `Closes` lines.",
+		base, base, tests, noReview)
 }
 
 func issueTaskPrompt(cfg taskPromptConfig) string {

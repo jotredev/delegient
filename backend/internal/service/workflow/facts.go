@@ -211,24 +211,14 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode,
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("read review runs of %s: %w", sess.ID, err)
 	}
-	for _, run := range snap.Runs {
-		switch run.Status {
-		case domain.ReviewRunQueued, domain.ReviewRunLaunching, domain.ReviewRunRunning:
-			snap.Facts.ReviewRunning = true
-		}
-	}
-	// Each reviewer agent's newest verdict counts while it applies to the PR's
-	// current head, as merge-sub reads it: a newer commit makes a request stale
-	// until re-review, and one reviewer's approval does not lift another's.
-	decided := map[string]bool{}
-	for _, run := range snap.Runs {
-		if run.Verdict == domain.VerdictNone || decided[run.ReviewID] {
-			continue
-		}
-		decided[run.ReviewID] = true
-		if run.Verdict == domain.VerdictChangesRequested && (!hasSub || sub.HeadSHA == "" || run.TargetSHA == sub.HeadSHA) {
-			snap.Facts.ChangesRequested = true
-		}
+	// The session's runs cover all its PRs: the sub-PR's are read the way
+	// merge-sub reads them. Without a sub-PR any pass in progress counts.
+	if hasSub {
+		standing := domain.StandingReview(snap.Runs, sub.URL, sub.HeadSHA)
+		snap.Facts.ReviewRunning = standing.Running
+		snap.Facts.ChangesRequested = standing.ChangesRequested
+	} else {
+		snap.Facts.ReviewRunning = slices.ContainsFunc(snap.Runs, func(run domain.ReviewRun) bool { return run.Status.IsActive() })
 	}
 	return snap, nil
 }

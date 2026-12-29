@@ -757,7 +757,7 @@ daemon holds the safety, so it holds even if the prompt is ignored:
 - `MergeSubPR` (`delegient pr merge-sub`) merges with a merge commit only when
   the PR targets an issue branch, CI ran and passed at the exact head, there are
   no conflicts, and no AO review of the PR is running or asked for changes on
-  that head. A piece needs no review of its own. When no check ran, it returns
+  that head. A part of a workflow plan needs no review of its own; any other sub-PR also needs an approval. When no check ran, it returns
   `ErrSubPRNoChecks` and a person merges.
 - An issue is reviewed once, on its final PR. Automatic review never starts on a
   sub-PR (`review.AutoReviewScope`); a person can still ask for one. The SCM

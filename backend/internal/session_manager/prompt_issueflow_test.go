@@ -143,8 +143,14 @@ func TestOrchestratorPrompt_OneReviewOnTheFinalPR(t *testing.T) {
 }
 
 func TestBuildTaskPrompt_BaseBranchAsksForNoReviewOfThePart(t *testing.T) {
-	got := buildTaskPrompt(taskPromptConfig{Role: sessionPromptRoleWorker, Prompt: "Add search", BaseBranch: "feat/19-x"})
+	cfg := taskPromptConfig{Role: sessionPromptRoleWorker, Prompt: "Add search", BaseBranch: "feat/19-x", IssuePart: true}
+	got := buildTaskPrompt(cfg)
 	if !strings.Contains(got, "Do not request a built-in review of this pull request") || strings.Contains(got, "a reviewer rejects it") {
-		t.Fatalf("prompt = %q", got)
+		t.Fatalf("part prompt = %q", got)
+	}
+	cfg.IssuePart = false
+	stacked := buildTaskPrompt(cfg)
+	if strings.Contains(stacked, "Do not request") || !strings.Contains(stacked, "in the same pull request: a reviewer rejects it without them.") {
+		t.Fatalf("stacked prompt = %q", stacked)
 	}
 }

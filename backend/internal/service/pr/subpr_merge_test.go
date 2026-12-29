@@ -79,6 +79,15 @@ func TestMergeSubPR_Rejections(t *testing.T) {
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.TargetBranch = "release" }},
 		{name: "provider reports no base", ctx: orchCtx(), target: issueBranch, wantErr: ErrPRDefaultBranchForbidden,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.TargetBranch = "" }},
+		{name: "provider reports no head branch", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRBaseNotIssueBranch,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.SourceBranch = "" }},
+		{name: "head branch differs on the provider", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.SourceBranch = "feat/other" }},
+		{name: "head branch is now the default", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRBaseNotIssueBranch,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.SourceBranch = "main" }},
+		{name: "provider flags the head as the default branch", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRBaseNotIssueBranch,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.HeadIsDefaultBranch = true }},
+		{name: "outside a plan without approval", ctx: orchCtx(), target: issueBranch, project: func(p *SubPRProject) { p.IssuePart = false }, wantErr: ErrSubPRNotReady},
 		{name: "merge queue required", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.MergeQueueRequired = true }},
 	}
@@ -214,5 +223,15 @@ func TestSyncBranch_HeadMovedIsReported(t *testing.T) {
 	upd := &fakeUpdater{err: ports.ErrSCMHeadChanged}
 	if err := syncService(pr, upd, nil).SyncBranch(orchCtx(), syncRequest(pr)); !errors.Is(err, ErrPRHeadChanged) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// A PR into a branch no workflow plan owns keeps needing an approval.
+func TestMergeSubPR_OutsideAPlanMergesWithAnApproval(t *testing.T) {
+	pr, scm := subPRFixture(issueBranch)
+	project := defaultProject()
+	project.IssuePart = false
+	if _, err := subMerge(orchCtx(), guardedService(pr, scm, project, &fakeVerdicts{approved: true}, nil), pr); err != nil || scm.mergeCalls != 1 {
+		t.Fatalf("err = %v, merge calls = %d", err, scm.mergeCalls)
 	}
 }

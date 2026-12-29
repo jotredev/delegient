@@ -73,8 +73,8 @@ func TestSnapshotKeepsAChangeRequestAnotherReviewerDidNotLift(t *testing.T) {
 		checks:   map[string][]domain.PullRequestCheck{"pa": {{Name: "build"}}},
 		review:   map[domain.SessionID]domain.Review{"wa": {ID: "codex"}},
 		runs: map[domain.SessionID][]domain.ReviewRun{"wa": {
-			{ID: "r2", ReviewID: "codex", TargetSHA: "h", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved},
-			{ID: "r1", ReviewID: "claude", TargetSHA: "h", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested},
+			{ID: "r2", ReviewID: "codex", Harness: "codex", PRURL: "pa", TargetSHA: "h", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved},
+			{ID: "r1", ReviewID: "claude", Harness: "claude-code", PRURL: "pa", TargetSHA: "h", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested},
 		}},
 	}
 	snap, err := NewSnapshotReader(src).Snapshot(context.Background(), plan.Nodes[0], plan, false)
@@ -83,5 +83,40 @@ func TestSnapshotKeepsAChangeRequestAnotherReviewerDidNotLift(t *testing.T) {
 	}
 	if got := snap.State(); got == domain.NodeReadyToIntegrate {
 		t.Fatalf("state = %s with a change request still standing", got)
+	}
+}
+
+// The same reviewer reviews every PR of a session: what it says about another
+// PR neither lifts a request on this one nor holds it.
+func TestSnapshotReadsOnlyTheSubPRsReviews(t *testing.T) {
+	plan := domain.WorkflowPlan{IssueBranch: "feat/19", Nodes: []domain.WorkflowNode{{ID: "a", WorkerSessionID: "wa"}}}
+	run := func(id, prURL string, status domain.ReviewRunStatus, verdict domain.ReviewVerdict) domain.ReviewRun {
+		return domain.ReviewRun{ID: id, ReviewID: "rev", Harness: "codex", PRURL: prURL, TargetSHA: "h", Status: status, Verdict: verdict}
+	}
+	for name, tc := range map[string]struct {
+		runs []domain.ReviewRun
+		want domain.WorkflowNodeState
+	}{
+		"approval elsewhere": {[]domain.ReviewRun{
+			run("r2", "pb", domain.ReviewRunCompleted, domain.VerdictApproved),
+			run("r1", "pa", domain.ReviewRunCompleted, domain.VerdictChangesRequested),
+		}, domain.NodeInReview},
+		"pass elsewhere": {[]domain.ReviewRun{run("r1", "pb", domain.ReviewRunRunning, domain.VerdictNone)}, domain.NodeReadyToIntegrate},
+		"pass here":      {[]domain.ReviewRun{run("r1", "pa", domain.ReviewRunRunning, domain.VerdictNone)}, domain.NodeInReview},
+	} {
+		src := &srcFake{
+			sessions: map[domain.SessionID]domain.Session{"wa": workerSession("wa", domain.StatusPROpen)},
+			prs:      map[domain.SessionID][]domain.PRFacts{"wa": {{URL: "pa", TargetBranch: "feat/19", HeadSHA: "h", CI: domain.CIPassing, Mergeability: domain.MergeMergeable}}},
+			checks:   map[string][]domain.PullRequestCheck{"pa": {{Name: "build"}}},
+			review:   map[domain.SessionID]domain.Review{"wa": {ID: "rev"}},
+			runs:     map[domain.SessionID][]domain.ReviewRun{"wa": tc.runs},
+		}
+		snap, err := NewSnapshotReader(src).Snapshot(context.Background(), plan.Nodes[0], plan, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := snap.State(); got != tc.want {
+			t.Errorf("%s: state = %s, want %s", name, got, tc.want)
+		}
 	}
 }

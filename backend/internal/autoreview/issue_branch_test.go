@@ -21,8 +21,10 @@ func TestEvaluateSessionNeverReviewsIssueBranchSubPRs(t *testing.T) {
 		pr         domain.PullRequest
 		extra      []domain.PullRequest
 		want       bool
+		noPlan     bool
 		wantReason string
 	}{
+		{name: "stacked PR without a plan keeps the project's mandatory review", pr: subPR, noPlan: true, want: true},
 		{name: "sub-PR with every switch off", pr: subPR, wantReason: "disabled"},
 		{name: "sub-PR with project AutoReview on", config: domain.ProjectConfig{AutoReview: true}, pr: subPR, wantReason: "disabled"},
 		{name: "sub-PR with session review on", sessionOn: true, config: domain.ProjectConfig{AutoReview: true}, pr: subPR, wantReason: "disabled"},
@@ -38,9 +40,13 @@ func TestEvaluateSessionNeverReviewsIssueBranchSubPRs(t *testing.T) {
 				project: domain.ProjectRecord{ID: "p1", Config: tt.config},
 				prs:     append([]domain.PullRequest{tt.pr}, tt.extra...),
 			}
+			plans := fakePlans{{ProjectID: "p1", IssueBranch: "feat/issue-7"}}
+			if tt.noPlan {
+				plans = nil
+			}
 			trigger := &fakeTrigger{}
 			resolver := func(context.Context, domain.ProjectRecord) (string, error) { return "main", nil }
-			result, err := New(store, trigger, Config{Clock: func() time.Time { return now }, DefaultBranch: resolver}).EvaluateSession(context.Background(), "s1")
+			result, err := New(store, trigger, Config{Clock: func() time.Time { return now }, DefaultBranch: resolver, Plans: plans}).EvaluateSession(context.Background(), "s1")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -66,4 +72,10 @@ func TestEvaluateSessionNeverReviewsAnOrchestratorsFinalPR(t *testing.T) {
 	if err != nil || result.Triggered || trigger.calls != 0 {
 		t.Fatalf("result = %+v, calls = %d, err = %v", result, trigger.calls, err)
 	}
+}
+
+type fakePlans []domain.WorkflowPlan
+
+func (p fakePlans) ListActiveWorkflowPlans(context.Context) ([]domain.WorkflowPlan, error) {
+	return p, nil
 }

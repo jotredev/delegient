@@ -18,7 +18,7 @@ type prGuardStore interface {
 	GetSession(ctx context.Context, id domain.SessionID) (domain.SessionRecord, bool, error)
 	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
 	GetPR(ctx context.Context, url string) (domain.PullRequest, bool, error)
-	ListCurrentHeadReviewRunsForSession(ctx context.Context, id domain.SessionID) ([]domain.CurrentHeadReviewRun, error)
+	ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
 	ListReviewRunsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReviewRun, error)
 }
 
@@ -88,7 +88,12 @@ func (g *prGuard) ProjectForPR(ctx context.Context, prURL string) (prsvc.SubPRPr
 	if err != nil {
 		return prsvc.SubPRProject{}, err
 	}
+	plans, err := g.store.ListActiveWorkflowPlans(ctx)
+	if err != nil {
+		return prsvc.SubPRProject{}, err
+	}
 	return prsvc.SubPRProject{
+		IssuePart:     domain.IsIssueBranch(plans, session.ProjectID, tracked.TargetBranch),
 		ProjectID:     project.ID,
 		DefaultBranch: branch,
 		AutoMerge:     project.Config.AutoMergeSubPRsEnabled(),
@@ -110,47 +115,12 @@ func (g *prGuard) DefaultBranch(ctx context.Context, project domain.ProjectRecor
 	return resolution.Branch, nil
 }
 
-// ReviewBlocksMerge reports whether a review of the PR is in progress, or the
-// latest verdict of any reviewer on its current head asked for changes. The
-// store already scopes the verdicts to that head.
-func (g *prGuard) ReviewBlocksMerge(ctx context.Context, sessionID domain.SessionID, prURL string) (bool, error) {
-	all, err := g.store.ListReviewRunsBySession(ctx, sessionID)
+// ReviewStanding reads what the session's review passes say about the PR at
+// headSHA.
+func (g *prGuard) ReviewStanding(ctx context.Context, sessionID domain.SessionID, prURL, headSHA string) (domain.ReviewStanding, error) {
+	runs, err := g.store.ListReviewRunsBySession(ctx, sessionID)
 	if err != nil {
-		return false, err
+		return domain.ReviewStanding{}, err
 	}
-	for _, run := range all {
-		if run.PRURL == prURL && run.Status.IsActive() {
-			return true, nil
-		}
-	}
-	runs, err := g.store.ListCurrentHeadReviewRunsForSession(ctx, sessionID)
-	if err != nil {
-		return false, err
-	}
-	type latest struct {
-		at      int64
-		id      string
-		changes bool
-	}
-	byHarness := map[domain.ReviewerHarness]latest{}
-	for _, run := range runs {
-		if run.PRURL != prURL {
-			continue
-		}
-		if run.Verdict != domain.VerdictApproved && run.Verdict != domain.VerdictChangesRequested {
-			continue
-		}
-		cur, seen := byHarness[run.Harness]
-		at := run.CreatedAt.UnixNano()
-		if seen && (cur.at > at || (cur.at == at && cur.id > run.ID)) {
-			continue
-		}
-		byHarness[run.Harness] = latest{at: at, id: run.ID, changes: run.Verdict == domain.VerdictChangesRequested}
-	}
-	for _, v := range byHarness {
-		if v.changes {
-			return true, nil
-		}
-	}
-	return false, nil
+	return domain.StandingReview(runs, prURL, headSHA), nil
 }

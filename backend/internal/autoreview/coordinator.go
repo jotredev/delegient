@@ -54,6 +54,7 @@ type Coordinator struct {
 	sweepInterval time.Duration
 	logger        *slog.Logger
 	defaultBranch reviewcore.DefaultBranchResolver
+	plans         reviewcore.PlanLister
 }
 
 // Config customizes coordinator timing and logging.
@@ -61,6 +62,8 @@ type Config struct {
 	// DefaultBranch resolves a project's default branch so sub-PRs into an
 	// issue branch can be told apart from PRs into the default branch.
 	DefaultBranch reviewcore.DefaultBranchResolver
+	// Plans names the issue branches whose sub-PRs are never reviewed here.
+	Plans         reviewcore.PlanLister
 	Clock         func() time.Time
 	IdleThreshold time.Duration
 	SweepInterval time.Duration
@@ -69,7 +72,7 @@ type Config struct {
 
 // New constructs an auto-review coordinator.
 func New(store Store, reviews Trigger, cfg Config) *Coordinator {
-	c := &Coordinator{store: store, reviews: reviews, clock: cfg.Clock, idleThreshold: cfg.IdleThreshold, sweepInterval: cfg.SweepInterval, logger: cfg.Logger, defaultBranch: cfg.DefaultBranch}
+	c := &Coordinator{store: store, reviews: reviews, clock: cfg.Clock, idleThreshold: cfg.IdleThreshold, sweepInterval: cfg.SweepInterval, logger: cfg.Logger, defaultBranch: cfg.DefaultBranch, plans: cfg.Plans}
 	if c.clock == nil {
 		c.clock = time.Now
 	}
@@ -115,7 +118,7 @@ func (c *Coordinator) EvaluateSession(ctx context.Context, id domain.SessionID) 
 	}
 	// Nothing in scope is "disabled": the session's switch is off, or all it has
 	// are sub-PRs, which are never reviewed automatically.
-	if scoped := reviewcore.AutoReviewScope(ctx, session, project, prs, c.defaultBranch); len(scoped) > 0 {
+	if scoped := reviewcore.AutoReviewScope(ctx, session, project, prs, c.defaultBranch, c.plans); len(scoped) > 0 {
 		prs = scoped
 	} else if len(prs) > 0 || !session.AutoReviewEnabled {
 		return Result{Reason: "disabled"}, nil

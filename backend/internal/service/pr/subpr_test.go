@@ -40,20 +40,21 @@ func (f fakeProjects) ProjectForPR(context.Context, string) (SubPRProject, error
 }
 
 type fakeVerdicts struct {
-	blocked bool
-	err     error
-	prURLs  []string
+	blocked  bool
+	approved bool
+	err      error
+	prURLs   []string
 }
 
-func (f *fakeVerdicts) ReviewBlocksMerge(_ context.Context, _ domain.SessionID, prURL string) (bool, error) {
+func (f *fakeVerdicts) ReviewStanding(_ context.Context, _ domain.SessionID, prURL, _ string) (domain.ReviewStanding, error) {
 	f.prURLs = append(f.prURLs, prURL)
-	return f.blocked, f.err
+	return domain.ReviewStanding{ChangesRequested: f.blocked, Approved: f.approved}, f.err
 }
 
 func orchCtx() context.Context { return caller.With(context.Background(), orchSession) }
 
 func defaultProject() SubPRProject {
-	return SubPRProject{ProjectID: "proj", DefaultBranch: "main", AutoMerge: true, HasRepo: true}
+	return SubPRProject{ProjectID: "proj", DefaultBranch: "main", AutoMerge: true, HasRepo: true, IssuePart: true}
 }
 
 // subPRFixture is a mergeable sub-PR from a worker branch into target.
@@ -63,6 +64,7 @@ func subPRFixture(target string) (domain.PullRequest, *fakeSCMAction) {
 	pr.TargetBranch = target
 	pr.SessionID = workerSession
 	scm.observation.PR.TargetBranch = target
+	scm.observation.PR.SourceBranch = pr.SourceBranch
 	return pr, scm
 }
 

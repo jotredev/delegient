@@ -330,7 +330,7 @@ func (s *Service) projectConfig(ctx context.Context, id domain.ProjectID) (domai
 // is not required for a sub-PR, and when the agent cannot be known: no
 // configured reviewer and no worker agent yet.
 func plannedReviewer(cfg domain.ProjectConfig, plan domain.WorkflowPlan, snap Snapshot) string {
-	if snap.Review != nil || !cfg.AutoReviewRequiredFor(plan.IssueBranch != "") {
+	if snap.Review != nil || plan.IssueBranch != "" || !cfg.AutoReviewRequiredFor(false) {
 		return ""
 	}
 	if len(cfg.Reviewers) > 0 {
