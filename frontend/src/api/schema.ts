@@ -7842,6 +7842,7 @@ export interface components {
             moveStarted?: string;
             movedTo?: components["schemas"]["SessionMove"];
             needsResume: boolean;
+            orchestratorSessionId?: string;
             /** @enum {string} */
             outputType: "none" | "pr" | "artifact" | "pr_artifact";
             pendingReport?: components["schemas"]["DomainPendingReport"];
@@ -9685,6 +9686,7 @@ export interface components {
             removedStorageDir: boolean;
         };
         RenameSessionRequest: {
+            callerSessionId?: string;
             displayName: string;
         };
         RenameSessionResponse: {

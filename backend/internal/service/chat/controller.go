@@ -216,7 +216,10 @@ func interfaceHandoff(policy domain.SessionInterfaceTransitionPolicy) controller
 
 // Controller drives one Chat session.
 type Controller struct {
-	sessionID    domain.SessionID
+	sessionID domain.SessionID
+	// orchestrator marks an orchestrator's controller: only its person names it, so
+	// a thread title its own agent chooses never becomes its label.
+	orchestrator bool
 	reviewID     string
 	conversation domain.ConversationRecord
 	generation   string
@@ -4033,7 +4036,7 @@ func (c *Controller) apply(ctx context.Context, event ports.ChatEvent) error {
 		if !c.isRootProviderEvent(event) {
 			return nil
 		}
-		return c.applyThreadTitle(ctx, event.Title, now)
+		return c.applyThreadTitle(ctx, event.Title, now, false)
 
 	case ports.ChatEventApprovalResolved:
 		// The provider resolved it, possibly through another client. Mark it so a
@@ -4309,7 +4312,7 @@ func (c *Controller) reportInteractionResolved(ctx context.Context, event string
 //
 // A cleared title is recorded but never applied: the provider having no name for
 // the thread is not a reason to strip the label off AO's session.
-func (c *Controller) applyThreadTitle(ctx context.Context, title string, now time.Time) error {
+func (c *Controller) applyThreadTitle(ctx context.Context, title string, now time.Time, byPerson bool) error {
 	normalized := NormalizeTitle(title)
 	if err := c.store.SetProviderTitle(ctx, c.conversation.ID, normalized, now); err != nil {
 		return err
@@ -4322,9 +4325,8 @@ func (c *Controller) applyThreadTitle(ctx context.Context, title string, now tim
 		// through the worker-session CAS would rename the reviewed task.
 		return nil
 	}
-	if c.conversation.Scope == domain.ConversationScopeProject {
-		// Only the project orchestrator owns a project conversation, and it is
-		// never renamed. Its own agent must not rename it by naming the thread.
+	if c.orchestrator && !byPerson {
+		// An orchestrator carries only the name its person gives it.
 		return nil
 	}
 	applied, err := c.store.ApplyProviderTitle(

@@ -2223,7 +2223,7 @@ func (c *SessionsController) rename(w http.ResponseWriter, r *http.Request) {
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "DISPLAY_NAME_TOO_LONG", fmt.Sprintf("displayName must be %d characters or fewer", maxDisplayNameLen), nil)
 		return
 	}
-	if err := c.Svc.Rename(r.Context(), sessionID(r), displayName); err != nil {
+	if err := c.Svc.Rename(sessionsvc.WithActionCaller(r.Context(), in.CallerSessionID), sessionID(r), displayName); err != nil {
 		envelope.WriteError(w, r, err)
 		return
 	}

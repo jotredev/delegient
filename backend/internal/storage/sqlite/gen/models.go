@@ -877,6 +877,7 @@ type Session struct {
 	MoveConversationPlaced           int64
 	MoveStarted                      string
 	TaskType                         *domain.TaskType
+	OrchestratorSessionID            sql.NullString
 }
 
 type SessionAgentAccount struct {

@@ -22790,6 +22790,8 @@ components:
           $ref: '#/components/schemas/SessionMove'
         needsResume:
           type: boolean
+        orchestratorSessionId:
+          type: string
         outputType:
           enum:
           - none
@@ -27688,6 +27690,8 @@ components:
       type: object
     RenameSessionRequest:
       properties:
+        callerSessionId:
+          type: string
         displayName:
           maxLength: 100
           minLength: 1

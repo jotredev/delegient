@@ -226,7 +226,7 @@ after that.
 
 ### delegient session rename
 
-Rename a worker session. The project orchestrator cannot be renamed, including by itself; the daemon refuses with `ORCHESTRATOR_RENAME_UNSUPPORTED`.
+Rename a worker or orchestrator session.
 
 **Syntax:**
 ```

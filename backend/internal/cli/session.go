@@ -63,7 +63,8 @@ type sessionClaimPROptions struct {
 }
 
 type sessionRenameRequest struct {
-	DisplayName string `json:"displayName"`
+	DisplayName     string `json:"displayName"`
+	CallerSessionID string `json:"callerSessionId,omitempty"`
 }
 
 type sessionDTO struct {
@@ -1060,7 +1061,7 @@ func (c *commandContext) renameSession(ctx context.Context, cmd *cobra.Command, 
 	}
 	name := strings.TrimSpace(displayName)
 	var res renameSessionResponse
-	if err := c.patchJSON(ctx, "sessions/"+url.PathEscape(id), sessionRenameRequest{DisplayName: name}, &res); err != nil {
+	if err := c.patchJSON(ctx, "sessions/"+url.PathEscape(id), sessionRenameRequest{DisplayName: name, CallerSessionID: strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))}, &res); err != nil {
 		return err
 	}
 	sessionID := res.SessionID
