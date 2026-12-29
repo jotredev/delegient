@@ -54,10 +54,10 @@ type conversationCreateOptions struct {
 	now           time.Time
 }
 
-// CreateConversation opens a worker's session-scoped conversation or rebinds an
-// orchestrator's project-scoped narrative to its current session. Returning the
-// existing row makes controller restart and clean orchestrator replacement
-// idempotent without splitting the project history.
+// CreateConversation opens a worker's session-scoped conversation or an
+// orchestrator's project-scoped one. Each orchestrator owns its own
+// project-scoped conversation, so several can be live in one project. Returning
+// the session's existing row makes controller restart idempotent.
 func (s *Store) CreateConversation(
 	ctx context.Context,
 	id string,
@@ -76,9 +76,8 @@ func (s *Store) CreateConversation(
 }
 
 // OpenNativeConversation opens the AO projection for an existing native
-// conversation without adopting another session's project narrative. A first
-// Terminal -> Chat handoff may create its root, but existing project ownership
-// must match; only a prepared provider handoff can transfer that ownership.
+// conversation. A first Terminal -> Chat handoff may create its root; an
+// existing conversation is returned untouched.
 func (s *Store) OpenNativeConversation(ctx context.Context, id string, scope domain.ConversationScope, project domain.ProjectID, session domain.SessionID, now time.Time) (domain.ConversationRecord, error) {
 	return s.createConversation(ctx, conversationCreateOptions{
 		id: id, scope: scope, project: project, session: session, now: now, preserveOwner: true,
@@ -136,10 +135,10 @@ func (s *Store) CreateReviewConversation(ctx context.Context, id, reviewID strin
 	return conversation, nil
 }
 
-// CreateProjectConversationWithContextReset rebinds an existing project
-// conversation and records the fresh-context boundary in the same transaction.
-// The boundary is written before provider startup so paged readers never expose
-// the previous orchestrator's rows under the replacement session.
+// CreateProjectConversationWithContextReset opens the orchestrator's
+// conversation and, when it already holds history, records the fresh-context
+// boundary in the same transaction. The boundary is written before provider
+// startup so paged readers never expose rows from the lost context.
 func (s *Store) CreateProjectConversationWithContextReset(
 	ctx context.Context,
 	id string,
@@ -192,36 +191,11 @@ func (s *Store) createConversation(
 
 	scope := options.scope
 	if scope == domain.ConversationScopeProject {
-		if existing, err := s.qw.SelectProjectConversation(ctx, optionalProjectID(options.project)); err == nil {
+		if existing, err := s.qw.SelectProjectConversation(ctx, &options.session); err == nil {
 			if options.preserveOwner {
-				if existing.CurrentSessionID == nil || *existing.CurrentSessionID != options.session {
-					return domain.ConversationRecord{}, fmt.Errorf("project conversation %s is no longer owned by session %s", existing.ID, options.session)
-				}
 				return conversationToDomain(existing), nil
 			}
-			transactionName := "rebind project conversation"
-			if options.contextReset != nil {
-				transactionName += " with reset"
-			}
-			rebind := func(q *gen.Queries) error {
-				if err := q.BindProjectConversationSession(ctx, gen.BindProjectConversationSessionParams{
-					CurrentSessionID: &options.session,
-					UpdatedAt:        options.now,
-					ID:               existing.ID,
-				}); err != nil {
-					return fmt.Errorf("bind project conversation %s to %s: %w", existing.ID, options.session, err)
-				}
-				if existing.CurrentSessionID == nil || *existing.CurrentSessionID != options.session {
-					// The previous owner's reserved provider id dies with that owner.
-					// While the conversation is untouched, release it so the new owner
-					// starts on the same root instead of a child provider boundary.
-					if _, err := q.ReleaseUntouchedConversationProvider(ctx, gen.ReleaseUntouchedConversationProviderParams{
-						SessionID:       &options.session,
-						ProviderScopeID: uuid.NewString(),
-					}); err != nil {
-						return fmt.Errorf("release untouched provider of project conversation %s: %w", existing.ID, err)
-					}
-				}
+			reopen := func(q *gen.Queries) error {
 				if options.contextReset == nil ||
 					existing.LatestSequence <= 0 ||
 					options.contextReset.ProviderItemID == "" {
@@ -270,8 +244,8 @@ func (s *Store) createConversation(
 					UpdatedAt:      options.now,
 				})
 			}
-			err = s.inTx(ctx, transactionName, func(q *gen.Queries) error {
-				if err := rebind(q); err != nil {
+			err = s.inTx(ctx, "reopen project conversation", func(q *gen.Queries) error {
+				if err := reopen(q); err != nil {
 					return err
 				}
 				if !options.adoptQueue {
@@ -287,11 +261,9 @@ func (s *Store) createConversation(
 			if err != nil {
 				return domain.ConversationRecord{}, err
 			}
-			existing.CurrentSessionID = &options.session
-			existing.UpdatedAt = options.now
 			return conversationToDomain(existing), nil
 		} else if !errors.Is(err, sql.ErrNoRows) {
-			return domain.ConversationRecord{}, fmt.Errorf("select project conversation for %s: %w", options.project, err)
+			return domain.ConversationRecord{}, fmt.Errorf("select project conversation for %s: %w", options.session, err)
 		}
 	} else {
 		scope = domain.ConversationScopeSession
@@ -761,44 +733,16 @@ func (s *Store) commitChatSpawn(
 		if err != nil {
 			return fmt.Errorf("select conversation %s: %w", branch.ConversationID, err)
 		}
-		expectedSession := rec.ID
-		if handoff != nil {
-			expectedSession = handoff.PreviousSessionID
-			if conversation.LatestSequence != handoff.PreviousSequence {
-				return errors.New("native Chat handoff history changed")
-			}
+		if handoff != nil && conversation.LatestSequence != handoff.PreviousSequence {
+			return errors.New("native Chat handoff history changed")
 		}
-		if conversation.CurrentSessionID == nil || *conversation.CurrentSessionID != expectedSession {
+		if conversation.CurrentSessionID == nil || *conversation.CurrentSessionID != rec.ID {
 			return fmt.Errorf("conversation %s is no longer owned by session %s",
 				branch.ConversationID, rec.ID)
 		}
 		if conversation.ActiveBranchID != branch.ParentBranchID {
 			return fmt.Errorf("conversation %s active branch changed from %s to %s",
 				branch.ConversationID, branch.ParentBranchID, conversation.ActiveBranchID)
-		}
-		if expectedSession != rec.ID {
-			previous, err := q.GetSession(ctx, expectedSession)
-			if err != nil {
-				return err
-			}
-			if conversation.Scope != domain.ConversationScopeProject || previous.ProjectID == nil || *previous.ProjectID != rec.ProjectID ||
-				!previous.IsTerminated || !rec.CreatedAt.After(previous.CreatedAt) {
-				return errors.New("native Chat handoff project owner is not a retired predecessor")
-			}
-			sessions, err := q.ListSessionsByProject(ctx, optionalProjectID(rec.ProjectID))
-			if err != nil {
-				return err
-			}
-			for _, session := range sessions {
-				if session.Kind == domain.KindOrchestrator && session.ID != rec.ID && !session.IsTerminated {
-					return errors.New("native Chat handoff has a competing live orchestrator")
-				}
-			}
-			if err := q.BindProjectConversationSession(ctx, gen.BindProjectConversationSessionParams{
-				CurrentSessionID: &rec.ID, UpdatedAt: rec.UpdatedAt, ID: conversation.ID,
-			}); err != nil {
-				return err
-			}
 		}
 		if err := insertConversationBranchTx(ctx, q, branch, branch.CreatedAt); err != nil {
 			return err
@@ -961,8 +905,8 @@ func (s *Store) UpdateConversationBranchReplacement(
 //
 // A non-empty returned branch means a repair was applied. restoredProviderOwner
 // is true only when the abandoned child belongs to the same AO session, so
-// startup may replace that session's stale child provider handle. A project
-// conversation can be rebound to a new orchestrator session; that new owner must
+// startup may replace that session's stale child provider handle. Older builds
+// rebound project conversations to a new orchestrator session; that owner must
 // start its own provider boundary rather than inherit the prior agent's handle.
 func (s *Store) RepairIncompleteConversationEdit(
 	ctx context.Context,
@@ -1047,7 +991,7 @@ func (s *Store) RepairIncompleteConversationEdit(
 		parent.Active = true
 		repaired = parent
 		if active.SessionID != sessionID {
-			// CreateConversation may have just rebound a project narrative to a new
+			// An older build handed this project conversation to a new
 			// orchestrator. Repair the lineage, but never copy the prior agent's
 			// opaque provider handle into this new session.
 			return nil
@@ -1138,19 +1082,6 @@ func (s *Store) ActivateConversationBranch(
 		// The new path holds its own copies of a list that spans turns.
 		return reconcileSpanningPlans(ctx, q, conversationID, now)
 	})
-}
-
-// ProjectConversation is a read-only lookup; unlike CreateConversation it does
-// not transfer ownership before a replacement provider has connected.
-func (s *Store) ProjectConversation(ctx context.Context, project domain.ProjectID) (domain.ConversationRecord, error) {
-	row, err := s.qr.SelectProjectConversation(ctx, optionalProjectID(project))
-	if errors.Is(err, sql.ErrNoRows) {
-		return domain.ConversationRecord{}, ErrConversationNotFound
-	}
-	if err != nil {
-		return domain.ConversationRecord{}, fmt.Errorf("select project conversation: %w", err)
-	}
-	return conversationToDomain(row), nil
 }
 
 // SessionForActivityProviderItem finds the session holding an action activity.

@@ -36,10 +36,24 @@ const (
 	testSession = domain.SessionID("p1-1")
 )
 
+// storeDirs maps each openStore database to its directory, for tests that write
+// legacy rows the store no longer produces.
+var storeDirs sync.Map
+
+func handConversationTo(t *testing.T, st *sqlite.Store, conversationID string, session domain.SessionID) {
+	t.Helper()
+	dir, ok := storeDirs.Load(st)
+	if !ok {
+		t.Fatal("store was not opened by openStore")
+	}
+	sqlitetest.HandConversationTo(t, dir.(string), conversationID, session)
+}
+
 func openStore(t *testing.T, imports ...*domain.SessionImportSource) *sqlite.Store {
 	t.Helper()
 	dir := t.TempDir()
 	st := sqlitetest.MustOpenAt(t, dir)
+	storeDirs.Store(st, dir)
 
 	ctx := context.Background()
 	if err := st.UpsertProject(ctx, domain.ProjectRecord{
@@ -1115,6 +1129,7 @@ func TestFreshProjectStartPersistsNewProviderScopeForSubsequentResume(t *testing
 	if err != nil {
 		t.Fatalf("Create target session: %v", err)
 	}
+	handConversationTo(t, st, before.ID, targetSession.ID)
 
 	freshConversation := newFakeConversation()
 	freshConversation.providerConversationID = "fresh-provider-thread"
@@ -3034,6 +3049,7 @@ func TestFreshProjectControllerRecordsNativeContextBoundary(t *testing.T) {
 		},
 		Now: func() time.Time { return now.Add(time.Minute) },
 	})
+	handConversationTo(t, st, conversation.ID, replacement)
 	start := chatsvc.StartConfig{
 		SessionID: replacement, ProjectID: testProject, Kind: domain.KindOrchestrator,
 		Harness: domain.HarnessCodex, WorkspacePath: t.TempDir(),
@@ -3138,6 +3154,7 @@ func TestFreshProjectControllerStartFailureKeepsPreviousHistoryHidden(t *testing
 		t.Fatalf("seed replacement session: %v", err)
 	}
 	replacement := replacementRecord.ID
+	handConversationTo(t, st, conversation.ID, replacement)
 
 	svc := chatsvc.New(chatsvc.Options{
 		Store: st, Sessions: st,

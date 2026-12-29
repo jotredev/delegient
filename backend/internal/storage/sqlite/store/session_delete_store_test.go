@@ -430,7 +430,8 @@ func TestReleasedArchivedSessionsCarryWhenTheyWereArchived(t *testing.T) {
 // one that conversation now belongs to. Otherwise every pass would retry them.
 // A session's own conversation and its reviewer's do not hold it back.
 func TestReleasedArchivedSessionsLeaveOutSharedConversationHistory(t *testing.T) {
-	s := newTestStore(t)
+	dir := t.TempDir()
+	s := sqlitetest.MustOpenAt(t, dir)
 	ctx := context.Background()
 	seedProject(t, s, "ret")
 	now := time.Now()
@@ -446,8 +447,7 @@ func TestReleasedArchivedSessionsLeaveOutSharedConversationHistory(t *testing.T)
 	project, err := s.CreateConversation(ctx, "conv-project", domain.ConversationScopeProject, "ret", previous.ID, now)
 	mustNoError(t, err)
 	mustNoError(t, s.AdoptProviderTurn(ctx, project.ID, previous.ID, "gen-1", "turn-1", "provider-turn-1", now))
-	_, err = s.CreateConversation(ctx, project.ID, domain.ConversationScopeProject, "ret", current.ID, now)
-	mustNoError(t, err)
+	sqlitetest.HandConversationTo(t, dir, project.ID, current.ID)
 	ownConversation, err := s.CreateConversation(ctx, "conv-own", domain.ConversationScopeSession, "ret", own.ID, now)
 	mustNoError(t, err)
 	mustNoError(t, s.AdoptProviderTurn(ctx, ownConversation.ID, own.ID, "gen-1", "turn-2", "provider-turn-2", now))

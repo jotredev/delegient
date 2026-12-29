@@ -39,38 +39,14 @@ func (m *Manager) prepareLiveChatProviderHandoff(ctx context.Context, rec domain
 		return nil, errors.New("native handoff requires conversation ownership storage")
 	}
 	conversation, err := store.ConversationForSession(ctx, rec.ID)
-	if errors.Is(err, domain.ErrNoConversation) && rec.Kind == domain.KindOrchestrator {
-		if projects, ok := m.store.(interface {
-			ProjectConversation(context.Context, domain.ProjectID) (domain.ConversationRecord, error)
-		}); ok {
-			conversation, err = projects.ProjectConversation(ctx, rec.ProjectID)
-			if errors.Is(err, domain.ErrNoConversation) {
-				return nil, nil // first Chat use in this project
-			}
-		}
-	}
-	if errors.Is(err, domain.ErrNoConversation) && rec.Kind != domain.KindOrchestrator {
-		return nil, nil // first Chat use for a worker
+	if errors.Is(err, domain.ErrNoConversation) {
+		return nil, nil // first Chat use for this session
 	}
 	if err != nil {
 		return nil, err
 	}
 	if conversation.SessionID != rec.ID {
-		previous, found, err := m.store.GetSession(ctx, conversation.SessionID)
-		if err != nil {
-			return nil, err
-		}
-		if !found || !previous.IsTerminated || rec.IsTerminated ||
-			previous.ProjectID != rec.ProjectID || !rec.CreatedAt.After(previous.CreatedAt) {
-			return nil, fmt.Errorf("project conversation %s is owned by another session", conversation.ID)
-		}
-		current, found, err := m.activeOrchestratorSessionID(ctx, rec.ProjectID)
-		if err != nil {
-			return nil, err
-		}
-		if !found || current != rec.ID {
-			return nil, errors.New("only the current orchestrator may adopt project history")
-		}
+		return nil, fmt.Errorf("conversation %s is owned by another session", conversation.ID)
 	}
 	return reserveChatProviderHandoff(ctx, store, rec, *transition, conversation)
 }

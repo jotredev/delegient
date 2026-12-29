@@ -138,12 +138,9 @@ WHERE conversation_activities.provider_item_id = ?
   AND current_session_id IS NOT NULL
 LIMIT 1;
 
+-- Each orchestrator owns at most one project-scoped conversation.
 -- name: SelectProjectConversation :one
-SELECT * FROM conversations WHERE project_id = ? AND scope = 'project' LIMIT 1;
-
--- name: BindProjectConversationSession :exec
-UPDATE conversations SET current_session_id = ?, updated_at = ?
-WHERE id = ? AND scope = 'project';
+SELECT * FROM conversations WHERE current_session_id = ? AND scope = 'project' LIMIT 1;
 
 -- name: SelectConversationByID :one
 SELECT * FROM conversations WHERE id = ? LIMIT 1;

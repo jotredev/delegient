@@ -142,10 +142,9 @@ func (s *Service) queueWithoutController(
 // exists. CreateConversation returns the existing row for a session that
 // already has one, so this stays correct when Start opens the same
 // conversation later. An orchestrator queues in a session-scoped row too, even
-// though its controller uses the project conversation: binding that narrative
-// here would let a retiring orchestrator's controller drain these prompts and
-// would file them before the context boundary Start records. Its first controller
-// moves them instead (CreateProjectConversationAdoptingQueue).
+// though its controller uses a project conversation: opening that here would
+// file these prompts before the context boundary Start records. Its first
+// controller moves them instead (CreateProjectConversationAdoptingQueue).
 func (s *Service) ensureConversation(
 	ctx context.Context,
 	record domain.SessionRecord,

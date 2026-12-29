@@ -52,9 +52,9 @@ func ReviewConversationOwner(id string) ConversationOwner {
 	return ConversationOwner{Kind: ConversationOwnerReview, ID: id}
 }
 
-// ConversationScope says whether a conversation belongs to a project (the
-// orchestrator narrative, which outlives any single orchestrator session) or to
-// one session (a worker).
+// ConversationScope says whether a conversation belongs to a project (one
+// orchestrator's chat, which outlives its session row) or to one session (a
+// worker).
 type ConversationScope string
 
 // Conversation scopes.

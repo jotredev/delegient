@@ -463,22 +463,6 @@ func (q *Queries) BindConversationTurnProviderID(ctx context.Context, arg BindCo
 	return result.RowsAffected()
 }
 
-const bindProjectConversationSession = `-- name: BindProjectConversationSession :exec
-UPDATE conversations SET current_session_id = ?, updated_at = ?
-WHERE id = ? AND scope = 'project'
-`
-
-type BindProjectConversationSessionParams struct {
-	CurrentSessionID *domain.SessionID
-	UpdatedAt        time.Time
-	ID               string
-}
-
-func (q *Queries) BindProjectConversationSession(ctx context.Context, arg BindProjectConversationSessionParams) error {
-	_, err := q.db.ExecContext(ctx, bindProjectConversationSession, arg.CurrentSessionID, arg.UpdatedAt, arg.ID)
-	return err
-}
-
 const cancelAllQueuedConversationTurns = `-- name: CancelAllQueuedConversationTurns :execrows
 UPDATE conversation_turns
 SET state = 'interrupted', completed_at = ?
@@ -4579,11 +4563,12 @@ func (q *Queries) SelectNextQueuedConversationTurn(ctx context.Context, conversa
 }
 
 const selectProjectConversation = `-- name: SelectProjectConversation :one
-SELECT id, scope, project_id, session_id, review_id, current_session_id, current_review_id, latest_sequence, created_at, updated_at, model, reasoning_effort, approval_mode, compacted_at, context_used, context_window, usage_input_tokens, usage_output_tokens, usage_cached_tokens, usage_total_tokens, rate_limit_primary_percent, rate_limit_secondary_percent, rate_limit_primary_resets_in, rate_limit_secondary_resets_in, rate_limit_plan, provider_title, applied_title, model_reroute_json, account_json, thread_state_json, mcp_servers_json, usage_cost, usage_currency, active_branch_id, opencode_mode, auto_compact_window FROM conversations WHERE project_id = ? AND scope = 'project' LIMIT 1
+SELECT id, scope, project_id, session_id, review_id, current_session_id, current_review_id, latest_sequence, created_at, updated_at, model, reasoning_effort, approval_mode, compacted_at, context_used, context_window, usage_input_tokens, usage_output_tokens, usage_cached_tokens, usage_total_tokens, rate_limit_primary_percent, rate_limit_secondary_percent, rate_limit_primary_resets_in, rate_limit_secondary_resets_in, rate_limit_plan, provider_title, applied_title, model_reroute_json, account_json, thread_state_json, mcp_servers_json, usage_cost, usage_currency, active_branch_id, opencode_mode, auto_compact_window FROM conversations WHERE current_session_id = ? AND scope = 'project' LIMIT 1
 `
 
-func (q *Queries) SelectProjectConversation(ctx context.Context, projectID *domain.ProjectID) (Conversation, error) {
-	row := q.db.QueryRowContext(ctx, selectProjectConversation, projectID)
+// Each orchestrator owns at most one project-scoped conversation.
+func (q *Queries) SelectProjectConversation(ctx context.Context, currentSessionID *domain.SessionID) (Conversation, error) {
+	row := q.db.QueryRowContext(ctx, selectProjectConversation, currentSessionID)
 	var i Conversation
 	err := row.Scan(
 		&i.ID,
