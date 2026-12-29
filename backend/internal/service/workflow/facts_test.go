@@ -141,6 +141,39 @@ func TestFindWorkerByIssuePrefersNewestLiveWorker(t *testing.T) {
 	}
 }
 
+func TestCorrectionPRReopensItsPartWithoutBlockingDependents(t *testing.T) {
+	plan := domain.WorkflowPlan{IssueBranch: "feat/19", Status: domain.WorkflowPlanRunning, Nodes: []domain.WorkflowNode{
+		{ID: "a", SubIssueNumber: 20, WorkerSessionID: "wa"},
+		{ID: "b", SubIssueNumber: 21, WorkerSessionID: "wb", DependsOn: []domain.WorkflowNodeID{"a"}},
+	}}
+	src := &srcFake{
+		sessions: map[domain.SessionID]domain.Session{"wa": workerSession("wa", domain.StatusPROpen), "wb": workerSession("wb", domain.StatusPROpen)},
+		prs: map[domain.SessionID][]domain.PRFacts{"wa": {
+			{URL: "pa", TargetBranch: "feat/19", Merged: true},
+			{URL: "pa-fix", TargetBranch: "feat/19", CI: domain.CIPending},
+		}},
+	}
+	reader := NewSnapshotReader(src)
+	part, err := reader.Snapshot(context.Background(), plan.Nodes[0], plan, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := part.State(); got != domain.NodeWaitingCI {
+		t.Fatalf("corrected part = %s, want waiting_ci", got)
+	}
+	dependent, err := reader.Snapshot(context.Background(), plan.Nodes[1], plan, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !dependent.Facts.DepsIntegrated {
+		t.Fatal("a correction PR must not undo the dependency")
+	}
+	waiting, _, err := reader.WaitingOn(context.Background(), []domain.WorkflowPlan{plan}, 21)
+	if err != nil || len(waiting) != 0 {
+		t.Fatalf("waiting on = %v, err = %v", waiting, err)
+	}
+}
+
 // After the reviewer agent changes, the newest review row has no verdict yet.
 // The rounds the previous agent gave must stay on the node (issue #107).
 func TestSnapshotKeepsRoundsWhenTheReviewerAgentChanges(t *testing.T) {

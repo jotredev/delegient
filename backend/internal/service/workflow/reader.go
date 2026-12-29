@@ -330,7 +330,7 @@ func (s *Service) projectConfig(ctx context.Context, id domain.ProjectID) (domai
 // is not required for a sub-PR, and when the agent cannot be known: no
 // configured reviewer and no worker agent yet.
 func plannedReviewer(cfg domain.ProjectConfig, plan domain.WorkflowPlan, snap Snapshot) string {
-	if snap.Review != nil || !cfg.AutoReviewRequiredFor(plan.IssueBranch != "") {
+	if snap.Review != nil || plan.IssueBranch != "" || !cfg.AutoReviewRequiredFor(false) {
 		return ""
 	}
 	if len(cfg.Reviewers) > 0 {
@@ -407,7 +407,7 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 	for _, dep := range n.DependsOn {
 		nv.DependsOn = append(nv.DependsOn, string(dep))
 		ds := states[dep]
-		nv.Dependencies = append(nv.Dependencies, DependencyView{NodeID: string(dep), State: string(ds), Integrated: ds == domain.NodeIntegrated})
+		nv.Dependencies = append(nv.Dependencies, DependencyView{NodeID: string(dep), State: string(ds), Integrated: ds == domain.NodeIntegrated || snap.MergedDeps[dep]})
 	}
 	if pr, ok := snap.Facts.SubPR(); ok {
 		nv.PR = &NodePRView{

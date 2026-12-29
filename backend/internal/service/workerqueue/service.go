@@ -37,9 +37,11 @@ type ProjectConfigs interface {
 }
 
 // Dependencies reports which sub-issues a sub-issue still waits for in the
-// project's active workflow plans. inPlan is false when no plan has it.
+// project's active workflow plans, inPlan being false when no plan has it, and
+// reads the active plans.
 type Dependencies interface {
 	WaitingOn(ctx context.Context, projectID domain.ProjectID, issueNumber int) (waitingOn []int, inPlan bool, err error)
+	ActivePlans(ctx context.Context) ([]domain.WorkflowPlan, error)
 }
 
 // ClientRequests finds the session a client request id already started.

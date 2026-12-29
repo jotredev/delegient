@@ -519,7 +519,7 @@ func writePRError(w http.ResponseWriter, r *http.Request, err error) {
 	case errors.Is(err, prsvc.ErrSubPRNoChecks):
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SUB_PR_NO_CHECKS", "No check ran on this sub-PR, so it is not merged automatically; tell the person", nil)
 	case errors.Is(err, prsvc.ErrSubPRNotReady):
-		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SUB_PR_NOT_READY", "Sub-PR needs passed CI, reviewer approval of its head and no conflicts", nil)
+		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SUB_PR_NOT_READY", "Sub-PR needs passed CI, no conflicts, no unresolved human comments and no review running or requesting changes on its head; outside a workflow plan it also needs an approval", nil)
 	case errors.Is(err, prsvc.ErrSubPRBaseNotIssueBranch):
 		envelope.WriteAPIError(w, r, http.StatusBadRequest, "bad_request", "SUB_PR_BASE_NOT_ISSUE_BRANCH", "This PR does not target an issue branch", nil)
 	case errors.Is(err, prsvc.ErrSyncConflicts):

@@ -141,6 +141,13 @@ type Store interface {
 	MarkPRReviewThreadResolved(ctx context.Context, prURL, threadID string) error
 }
 
+// ErrPRNotRefreshed refuses a review whose pull request head could not be read
+// from the provider. A refresher returns it when stored facts must not be used.
+var ErrPRNotRefreshed = fmt.Errorf("%w: could not read the current commit of the pull request; try again", ErrInvalid)
+
+// ErrPRNotLinked refuses a review of a pull request the session does not track.
+var ErrPRNotLinked = fmt.Errorf("%w: there is no tracked PR at that URL for this session yet", ErrInvalid)
+
 // PRRefresher fetches one pull request fresh from its provider and records it
 // on the worker session. It attaches a PR the session does not track yet, but
 // never takes one over from another active session.
@@ -598,7 +605,7 @@ func (s *Service) refreshPRs(ctx context.Context, workerID domain.SessionID, prU
 				break
 			}
 		}
-		if err := s.prRefresher.RefreshPR(ctx, workerID, prURL); err != nil && !known {
+		if err := s.prRefresher.RefreshPR(ctx, workerID, prURL); err != nil && (!known || errors.Is(err, ErrPRNotRefreshed)) {
 			return false, err
 		} else if err != nil {
 			slog.Default().WarnContext(ctx, "review trigger: refresh named PR failed; using stored facts", "session", workerID, "err", err)
@@ -609,7 +616,9 @@ func (s *Service) refreshPRs(ctx context.Context, workerID domain.SessionID, prU
 		if pr.Merged || pr.Closed {
 			continue
 		}
-		if err := s.prRefresher.RefreshPR(ctx, workerID, firstNonEmpty(pr.HTMLURL, pr.URL)); err != nil {
+		if err := s.prRefresher.RefreshPR(ctx, workerID, firstNonEmpty(pr.HTMLURL, pr.URL)); errors.Is(err, ErrPRNotRefreshed) {
+			return false, err
+		} else if err != nil {
 			slog.Default().WarnContext(ctx, "review trigger: refresh PR failed; using stored facts", "session", workerID, "err", err)
 		}
 	}

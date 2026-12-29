@@ -480,6 +480,7 @@ func startSession(ctx context.Context, cfg config.Config, runtime runtimeselect.
 		// Lets automatic review tell sub-PRs into an issue branch from PRs
 		// into the default branch.
 		DefaultBranch: newPRGuard(store, nil).DefaultBranch,
+		Plans:         store,
 		Rules:         projectrules.NewWorkspaceLoader(),
 		Launcher: reviewcore.NewLauncher(reviewers, runtime, cfg.DataDir,
 			reviewcore.WithRunFilePath(cfg.RunFilePath),
@@ -1036,11 +1037,14 @@ func (c chatLauncher) StopChat(ctx context.Context, id domain.SessionID) error {
 // reviewPRRefresher lets a review trigger fetch a worker's PR fresh from the
 // provider through the session service's claim, which re-reads the PR and
 // records it on the session. Claiming a PR the session already owns only
-// refreshes its facts; another active session's PR is never taken over.
+// refreshes its facts; another active session's PR is never taken over. An
+// orchestrator cannot claim, so the final PR it tracks is re-read on its own,
+// and a failed read refuses the review rather than covering an old commit.
 type reviewPRRefresher struct {
 	sessions interface {
 		ClaimPR(ctx context.Context, id domain.SessionID, ref string, opts sessionsvc.ClaimPROptions) (sessionsvc.ClaimPRResult, error)
 		FindBranchPRs(ctx context.Context, id domain.SessionID) (sessionsvc.BranchPRs, error)
+		RefreshTrackedPR(ctx context.Context, id domain.SessionID, prURL string) error
 	}
 }
 
@@ -1054,6 +1058,15 @@ func (r reviewPRRefresher) RefreshPR(ctx context.Context, workerID domain.Sessio
 	var owned ports.PRClaimedByActiveSessionError
 	switch {
 	case err == nil:
+		return nil
+	case errors.Is(err, sessionsvc.ErrSessionNotClaimable):
+		refreshErr := r.sessions.RefreshTrackedPR(ctx, workerID, prURL)
+		if errors.Is(refreshErr, sessionsvc.ErrPRNotTracked) {
+			return reviewsvc.ErrPRNotLinked
+		}
+		if refreshErr != nil {
+			return fmt.Errorf("%w (%w)", reviewsvc.ErrPRNotRefreshed, refreshErr)
+		}
 		return nil
 	case errors.As(err, &owned):
 		return fmt.Errorf("%w: %s belongs to active session %s", reviewcore.ErrPROwnedElsewhere, prURL, owned.Owner)

@@ -209,6 +209,8 @@ func (f fakeProjects) ProjectConfig(_ context.Context, id domain.ProjectID) (dom
 type fakeDeps struct {
 	mu      sync.Mutex
 	waiting map[int][]int
+	// planReads counts the reads of the active plans.
+	planReads int
 }
 
 func (f *fakeDeps) WaitingOn(_ context.Context, _ domain.ProjectID, issue int) ([]int, bool, error) {
@@ -216,6 +218,13 @@ func (f *fakeDeps) WaitingOn(_ context.Context, _ domain.ProjectID, issue int) (
 	defer f.mu.Unlock()
 	w, ok := f.waiting[issue]
 	return append([]int{}, w...), ok, nil
+}
+
+func (f *fakeDeps) ActivePlans(context.Context) ([]domain.WorkflowPlan, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.planReads++
+	return []domain.WorkflowPlan{{ProjectID: "p", IssueBranch: "feat/19"}}, nil
 }
 
 func (f *fakeDeps) set(issue int, waiting []int) {

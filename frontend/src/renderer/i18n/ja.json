@@ -4399,7 +4399,7 @@
 	"workerLimit.dialog.noQueueWithFiles": "ファイルを添付したタスクはキューで待機できません。",
 	"workerLimit.cancelled": "タスクは開始されませんでした。",
 	"workerLimit.queued": "タスクはキューの {{position}} 番目です。空きができると自動で開始します。",
-	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green, the review is approved and there are no conflicts. Automatic review becomes mandatory for those PRs even if it is off for direct tasks. It never merges into the default branch.",
+	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green and there are no conflicts or pending review changes. Those PRs are not reviewed one by one: the issue is reviewed once, on its final PR. It never merges into the default branch.",
 	"settings.project.autoReviewDescription": "When enabled, new worker sessions will automatically review their pull requests. This can still be toggled per session after spawn.",
 	"artifacts.title": "Artifacts",
 	"artifacts.openInSession": "セッションで開く",

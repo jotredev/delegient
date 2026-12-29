@@ -10,7 +10,7 @@ import (
 
 func TestPreviewWorkerStartUsesTheProjectWorkerDefaults(t *testing.T) {
 	project := domain.ProjectConfig{Worker: domain.RoleOverride{Harness: domain.HarnessCodex, AgentConfig: domain.AgentConfig{Model: "gpt-5", Effort: "high"}}}
-	got := PreviewWorkerStart(ports.SpawnConfig{Kind: domain.KindWorker, Prompt: "Build the queue", BaseBranch: "feat/14"}, project)
+	got := PreviewWorkerStart(ports.SpawnConfig{Kind: domain.KindWorker, Prompt: "Build the queue", BaseBranch: "feat/14"}, project, false)
 	if got.Agent != domain.HarnessCodex || got.Model != "gpt-5" || got.Effort != "high" {
 		t.Fatalf("preview = %+v", got)
 	}
@@ -21,7 +21,7 @@ func TestPreviewWorkerStartUsesTheProjectWorkerDefaults(t *testing.T) {
 
 func TestPreviewWorkerStartKeepsWhatTheRequestNames(t *testing.T) {
 	project := domain.ProjectConfig{Worker: domain.RoleOverride{Harness: domain.HarnessCodex, AgentConfig: domain.AgentConfig{Model: "gpt-5", Effort: "high"}}}
-	got := PreviewWorkerStart(ports.SpawnConfig{Kind: domain.KindWorker, Harness: domain.HarnessClaudeCode, IssueID: "12", AgentConfig: ports.AgentConfig{Model: "opus", Effort: "low"}, EffortOverride: true}, project)
+	got := PreviewWorkerStart(ports.SpawnConfig{Kind: domain.KindWorker, Harness: domain.HarnessClaudeCode, IssueID: "12", AgentConfig: ports.AgentConfig{Model: "opus", Effort: "low"}, EffortOverride: true}, project, false)
 	if got.Agent != domain.HarnessClaudeCode || got.Model != "opus" || got.Effort != "low" {
 		t.Fatalf("preview = %+v", got)
 	}

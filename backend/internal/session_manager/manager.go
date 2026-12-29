@@ -7143,13 +7143,14 @@ func isDefaultDevDataDir(dataDir string) bool {
 	return filepath.Clean(got) == filepath.Clean(want)
 }
 
-func buildPrompt(cfg ports.SpawnConfig) string {
+func buildPrompt(cfg ports.SpawnConfig, issuePart bool) string {
 	return buildTaskPrompt(taskPromptConfig{
 		Role:         promptRoleForKind(cfg.Kind),
 		Prompt:       cfg.Prompt,
 		IssueID:      string(cfg.IssueID),
 		IssueContext: cfg.IssueContext,
 		BaseBranch:   cfg.BaseBranch,
+		IssuePart:    issuePart,
 	})
 }
 
@@ -7286,7 +7287,16 @@ func (m *Manager) buildSpawnTexts(ctx context.Context, cfg ports.SpawnConfig, se
 
 // spawnTexts builds the spawn's user-facing prompt and system prompt.
 func (m *Manager) spawnTexts(ctx context.Context, cfg ports.SpawnConfig, sessionID domain.SessionID) (prompt, systemPrompt string, err error) {
-	prompt = buildPrompt(cfg)
+	issuePart := false
+	if cfg.BaseBranch != "" {
+		plans, err := m.activeWorkflowPlans(ctx)
+		if err != nil {
+			return "", "", err
+		}
+		issuePart = domain.IsIssueBranch(plans, cfg.ProjectID, strings.TrimSpace(cfg.BaseBranch))
+	}
+	ctx = context.WithValue(ctx, spawnBaseKey{}, strings.TrimSpace(cfg.BaseBranch))
+	prompt = buildPrompt(cfg, issuePart)
 	if cfg.Fork != nil {
 		// The lineage row is written after spawn returns, so name the
 		// original here; restores read it from the lineage.
@@ -7338,6 +7348,10 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 			}
 			if ok {
 				cfg.OrchestratorSessionID = string(orchestratorID)
+			}
+			cfg.IssuePart, err = m.isIssuePart(ctx, projectID, sessionID)
+			if err != nil {
+				return "", err
 			}
 		}
 		rules, err := buildProjectRules(projectRulesConfig{

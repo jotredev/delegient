@@ -18,7 +18,8 @@ type prGuardStore interface {
 	GetSession(ctx context.Context, id domain.SessionID) (domain.SessionRecord, bool, error)
 	GetProject(ctx context.Context, id string) (domain.ProjectRecord, bool, error)
 	GetPR(ctx context.Context, url string) (domain.PullRequest, bool, error)
-	ListCurrentHeadReviewRunsForSession(ctx context.Context, id domain.SessionID) ([]domain.CurrentHeadReviewRun, error)
+	ListActiveWorkflowPlans(ctx context.Context) ([]domain.WorkflowPlan, error)
+	ListReviewRunsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReviewRun, error)
 }
 
 // defaultBranchInspector resolves a repository's real default branch from
@@ -87,7 +88,12 @@ func (g *prGuard) ProjectForPR(ctx context.Context, prURL string) (prsvc.SubPRPr
 	if err != nil {
 		return prsvc.SubPRProject{}, err
 	}
+	plans, err := g.store.ListActiveWorkflowPlans(ctx)
+	if err != nil {
+		return prsvc.SubPRProject{}, err
+	}
 	return prsvc.SubPRProject{
+		IssuePart:     domain.IsIssueBranch(plans, session.ProjectID, tracked.TargetBranch),
 		ProjectID:     project.ID,
 		DefaultBranch: branch,
 		AutoMerge:     project.Config.AutoMergeSubPRsEnabled(),
@@ -109,42 +115,12 @@ func (g *prGuard) DefaultBranch(ctx context.Context, project domain.ProjectRecor
 	return resolution.Branch, nil
 }
 
-// ApprovedAtHead reports whether AO's reviewers approved the PR's current head.
-// Review runs are already scoped to that head by the store. Every reviewer
-// that reached a verdict must have approved, and at least one must have.
-func (g *prGuard) ApprovedAtHead(ctx context.Context, sessionID domain.SessionID, prURL, _ string) (bool, error) {
-	runs, err := g.store.ListCurrentHeadReviewRunsForSession(ctx, sessionID)
+// ReviewStanding reads what the session's review passes say about the PR at
+// headSHA.
+func (g *prGuard) ReviewStanding(ctx context.Context, sessionID domain.SessionID, prURL, headSHA string) (domain.ReviewStanding, error) {
+	runs, err := g.store.ListReviewRunsBySession(ctx, sessionID)
 	if err != nil {
-		return false, err
+		return domain.ReviewStanding{}, err
 	}
-	type latest struct {
-		at       int64
-		id       string
-		approved bool
-	}
-	byHarness := map[domain.ReviewerHarness]latest{}
-	for _, run := range runs {
-		if run.PRURL != prURL {
-			continue
-		}
-		settled := run.Verdict == domain.VerdictApproved || run.Verdict == domain.VerdictChangesRequested
-		if !settled {
-			continue
-		}
-		cur, seen := byHarness[run.Harness]
-		at := run.CreatedAt.UnixNano()
-		if seen && (cur.at > at || (cur.at == at && cur.id > run.ID)) {
-			continue
-		}
-		byHarness[run.Harness] = latest{at: at, id: run.ID, approved: run.Verdict == domain.VerdictApproved}
-	}
-	if len(byHarness) == 0 {
-		return false, nil
-	}
-	for _, v := range byHarness {
-		if !v.approved {
-			return false, nil
-		}
-	}
-	return true, nil
+	return domain.StandingReview(runs, prURL, headSHA), nil
 }

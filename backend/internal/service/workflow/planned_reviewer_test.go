@@ -24,12 +24,13 @@ func TestPlannedReviewerAgentBeforeFirstReview(t *testing.T) {
 		domain.WorkflowNode{ID: "a", WorkerSessionID: "w1"},
 		domain.WorkflowNode{ID: "b"},
 	)}
+	st.plan.IssueBranch = ""
 	codexWorker := sessionSnap(domain.StatusWorking, domain.ActivityActive, func(s *Snapshot) { s.Session.Harness = domain.HarnessCodex })
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": codexWorker, "b": {}}}
 
-	// Auto review is required on sub-PRs by default (auto-merge is on): the
-	// reviewer is the one the project resolves for the worker's agent.
-	cfg := projectConfigs{"p1": {}}
+	// Outside an issue branch the project's AutoReview plans the reviewer it
+	// resolves for the worker's agent.
+	cfg := projectConfigs{"p1": {AutoReview: true}}
 	view, err := plannedService(st, ff, cfg).PlanByID(context.Background(), "plan1")
 	if err != nil {
 		t.Fatal(err)
@@ -43,7 +44,7 @@ func TestPlannedReviewerAgentBeforeFirstReview(t *testing.T) {
 	}
 
 	// A configured reviewer is known even before the worker starts.
-	cfg = projectConfigs{"p1": {Reviewers: []domain.ReviewerConfig{{Harness: domain.ReviewerOpenCode}}}}
+	cfg = projectConfigs{"p1": {AutoReview: true, Reviewers: []domain.ReviewerConfig{{Harness: domain.ReviewerOpenCode}}}}
 	view, _ = plannedService(st, ff, cfg).PlanByID(context.Background(), "plan1")
 	if view.Nodes[1].Reviewer.PlannedAgent != "opencode" || view.Nodes[0].Reviewer.PlannedAgent != "opencode" {
 		t.Fatalf("configured reviewer: %+v / %+v", view.Nodes[0].Reviewer, view.Nodes[1].Reviewer)
@@ -69,14 +70,12 @@ func TestPlannedReviewerAgentOmittedOnceReviewed(t *testing.T) {
 	}
 }
 
-func TestPlannedReviewerAgentOmittedWhenAutoReviewIsOff(t *testing.T) {
+func TestPlannedReviewerAgentOmittedForIssueBranchParts(t *testing.T) {
 	st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1"})}
 	snap := sessionSnap(domain.StatusWorking, domain.ActivityActive, func(s *Snapshot) { s.Session.Harness = domain.HarnessCodex })
 	ff := &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": snap}}
-	off := false
-	cfg := projectConfigs{"p1": {AutoMergeSubPRs: &off}}
-	view, _ := plannedService(st, ff, cfg).PlanByID(context.Background(), "plan1")
+	view, _ := plannedService(st, ff, projectConfigs{"p1": {AutoReview: true}}).PlanByID(context.Background(), "plan1")
 	if view.Nodes[0].Reviewer.PlannedAgent != "" {
-		t.Fatalf("with auto review and auto merge off no reviewer is planned: %+v", view.Nodes[0].Reviewer)
+		t.Fatalf("a part of an issue is not reviewed, so no reviewer is planned: %+v", view.Nodes[0].Reviewer)
 	}
 }

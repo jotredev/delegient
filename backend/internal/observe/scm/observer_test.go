@@ -40,6 +40,7 @@ type fakeStore struct {
 	// by PR URL; a PR missing from it has none stored.
 	detailsUpdatedAt map[string]time.Time
 	writeErr         error
+	plans            []domain.WorkflowPlan
 
 	writes  []fakeWrite
 	renames []domain.RepositoryRename
@@ -104,6 +105,12 @@ func (s *fakeStore) ListPRsBySession(_ context.Context, id domain.SessionID) ([]
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return append([]domain.PullRequest(nil), s.prs[id]...), nil
+}
+
+func (s *fakeStore) ListActiveWorkflowPlans(context.Context) ([]domain.WorkflowPlan, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]domain.WorkflowPlan(nil), s.plans...), nil
 }
 
 func (s *fakeStore) ListChecks(_ context.Context, prURL string) ([]domain.PullRequestCheck, error) {

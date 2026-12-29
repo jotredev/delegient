@@ -127,7 +127,8 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 		if err != nil || !ok {
 			return err
 		}
-		if rec.IsTerminated || !rec.TerminateOnPRMerge {
+		// An orchestrator outlives its final PR: it still closes the issue.
+		if rec.IsTerminated || !rec.TerminateOnPRMerge || rec.Kind == domain.KindOrchestrator {
 			return nil
 		}
 		// A merge must not race the still-working agent (#2879). A session whose
@@ -323,6 +324,9 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 			blockedCheckErr = err
 		case !skip:
 			msg := "There are merge conflicts on " + ident + ". Rebase onto the base branch and resolve them."
+			if rec.Kind == domain.KindOrchestrator {
+				msg = "There are merge conflicts on your final PR. Do not fix them yourself: run `delegient pr sync`, and if it answers SYNC_CONFLICTS spawn a worker for a sync sub-issue."
+			}
 			if o.URL != "" {
 				msg += "\nPR: " + domain.SanitizeControlChars(o.URL)
 			}
@@ -339,6 +343,9 @@ func (m *Manager) applyPRObservation(ctx context.Context, id domain.SessionID, o
 		return err
 	}
 	for _, n := range nudges {
+		if rec.Kind == domain.KindOrchestrator {
+			n.msg = forFinalPR(n.msg)
+		}
 		if _, err := m.sendOnce(ctx, id, o.URL, n.key, n.sig, n.msg, n.maxAttempts, n.urgent); err != nil {
 			return err
 		}
@@ -995,7 +1002,7 @@ func formatCIFailureMessage(checks []ports.PRCheckObservation) string {
 		}
 		msg.WriteString("\n")
 	}
-	msg.WriteString("\nUse the included log tail and failure URL first; fetch full CI logs only if you need additional context. Fix the issues and push again.")
+	msg.WriteString("\nUse the included log tail and failure URL first; fetch full CI logs only if you need additional context. " + ciFixInstruction)
 	return msg.String()
 }
 
@@ -1047,7 +1054,7 @@ func formatReviewChangesRequestedMessage(review domain.PullRequestReview) string
 	if review.ID != "" {
 		fmt.Fprintf(&msg, "\nReview ID: %s", domain.SanitizeControlChars(review.ID))
 	}
-	msg.WriteString("\n\nAddress the requested changes and push. You should not need to re-fetch the review unless you need additional context beyond what Delegient has provided here.")
+	msg.WriteString("\n\n" + changesFixInstruction + " You should not need to re-fetch the review unless you need additional context beyond what Delegient has provided here.")
 	return msg.String()
 }
 
@@ -1089,7 +1096,7 @@ func formatReviewCommentsMessage(comments []ports.PRCommentObservation) string {
 		}
 		msg.WriteString("\n")
 	}
-	msg.WriteString("\nAddress each comment and push fixes. Use the thread ID to resolve each thread directly after pushing when available. You should not need to re-fetch review data unless you need additional context beyond what is provided here.")
+	msg.WriteString("\n" + commentFixInstruction + " You should not need to re-fetch review data unless you need additional context beyond what is provided here.")
 	return msg.String()
 }
 

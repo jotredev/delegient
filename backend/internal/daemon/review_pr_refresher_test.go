@@ -84,3 +84,5 @@ func TestReviewPRRefresherKeepsBranchPRAuthorship(t *testing.T) {
 		t.Fatalf("found = %+v err = %v, want own and other-author PRs kept apart", found, err)
 	}
 }
+
+func (f *fakeClaimer) RefreshTrackedPR(context.Context, domain.SessionID, string) error { return f.err }

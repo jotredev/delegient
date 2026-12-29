@@ -113,3 +113,44 @@ func TestOrchestratorPrompt_SubIssueBodyHeadingsAndPlanRegistration(t *testing.T
 		t.Fatal("the old sub-issue bullet is still present")
 	}
 }
+
+func TestOrchestratorPrompt_OneReviewOnTheFinalPR(t *testing.T) {
+	got := orchestratorPromptFor(promptProject{ID: "mer", Repo: "https://github.com/o/r", DefaultBranch: "main"})
+	for _, want := range []string{
+		"### One review, at the end",
+		"1. Independent workers work in parallel",
+		"2. Each piece is merged into the issue branch once its CI passed and it has no conflicts, with no reviewer",
+		"3. With every piece merged and the branch in sync",
+		"git fetch origin",
+		"delegient review trigger --pr <final-pr-url>",
+		"4. If it asks for changes",
+		"delegient session restore <worker-session-id>",
+		"Findings of different parts are fixed at the same time",
+		"5. Once every correction is merged",
+		"once per batch",
+		"6. When the reviewer approves, mark the final PR ready",
+		"\"finalPrUrl\"",
+	} {
+		if !strings.Contains(got, want) && !strings.Contains(got, strings.ReplaceAll(want, "\"", "`")) {
+			t.Fatalf("orchestrator prompt missing %q:\n%s", want, got)
+		}
+	}
+	for _, unwanted := range []string{"the reviewer approved the current head", "its reviewer rejects the PR without them"} {
+		if strings.Contains(got, unwanted) {
+			t.Fatalf("orchestrator prompt still asks for a reviewer per part: %q", unwanted)
+		}
+	}
+}
+
+func TestBuildTaskPrompt_BaseBranchAsksForNoReviewOfThePart(t *testing.T) {
+	cfg := taskPromptConfig{Role: sessionPromptRoleWorker, Prompt: "Add search", BaseBranch: "feat/19-x", IssuePart: true}
+	got := buildTaskPrompt(cfg)
+	if !strings.Contains(got, "Do not request a built-in review of this pull request") || strings.Contains(got, "a reviewer rejects it") {
+		t.Fatalf("part prompt = %q", got)
+	}
+	cfg.IssuePart = false
+	stacked := buildTaskPrompt(cfg)
+	if strings.Contains(stacked, "Do not request") || !strings.Contains(stacked, "in the same pull request: a reviewer rejects it without them.") {
+		t.Fatalf("stacked prompt = %q", stacked)
+	}
+}

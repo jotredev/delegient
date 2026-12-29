@@ -77,6 +77,9 @@ type NodeFacts struct {
 	ReviewRunning bool
 	// ChangesRequested is true when the latest effective review asks for changes.
 	ChangesRequested bool
+	// UnresolvedHumanThreads is true while a person's review thread on the
+	// sub-PR is open: merge-sub refuses it until then.
+	UnresolvedHumanThreads bool
 	// ChecksRan is true when at least one CI check actually ran on the sub-PR.
 	ChecksRan bool
 	// WorkerGone is true when the node ran a worker whose session row no longer
@@ -84,32 +87,38 @@ type NodeFacts struct {
 	WorkerGone bool
 }
 
-// SubPR picks the PR that represents the node: a merged sub-PR wins, then the
-// most recently updated open one. Closed-unmerged PRs and PRs that do not
-// target the issue branch are ignored.
+// SubPR picks the PR that represents the node: the most recently updated open
+// sub-PR wins, so a correction opened after the part was merged reopens the
+// node; otherwise a merged one. Closed-unmerged PRs and PRs that do not target
+// the issue branch are ignored.
 func (f NodeFacts) SubPR() (PRFacts, bool) {
-	var best PRFacts
-	found := false
+	var open, merged PRFacts
+	hasOpen, hasMerged := false, false
 	for _, pr := range f.PRs {
 		if f.IssueBranch == "" || pr.TargetBranch != f.IssueBranch {
 			continue
 		}
-		if pr.Merged {
-			return pr, true
-		}
-		if pr.Closed {
-			continue
-		}
-		if !found || pr.UpdatedAt.After(best.UpdatedAt) {
-			best, found = pr, true
+		switch {
+		case pr.Merged:
+			if !hasMerged || pr.UpdatedAt.After(merged.UpdatedAt) {
+				merged, hasMerged = pr, true
+			}
+		case !pr.Closed:
+			if !hasOpen || pr.UpdatedAt.After(open.UpdatedAt) {
+				open, hasOpen = pr, true
+			}
 		}
 	}
-	return best, found
+	if hasOpen {
+		return open, true
+	}
+	return merged, hasMerged
 }
 
 // DeriveNodeState derives a node's state. Precedence: integrated, terminated or
 // failed, waiting_human, fixing, in_review, ready_to_integrate, waiting_ci,
-// working, then queued or waiting_deps.
+// working, then queued or waiting_deps. A part needs no review to be ready: only
+// a running or changes-requested one holds it.
 func DeriveNodeState(f NodeFacts) WorkflowNodeState {
 	pr, hasPR := f.SubPR()
 	if hasPR && pr.Merged {
@@ -146,7 +155,10 @@ func DeriveNodeState(f NodeFacts) WorkflowNodeState {
 	if f.ReviewRunning {
 		return NodeInReview
 	}
-	if pr.Review == ReviewApproved && pr.CI == CIPassing && pr.Mergeability == MergeMergeable && f.ChecksRan {
+	// Readiness reads only the sub-PR's own blockers, as merge-sub does: the
+	// session status takes the worst of all the worker's PRs.
+	blocked := f.ChangesRequested || pr.Review == ReviewChangesRequest || f.UnresolvedHumanThreads
+	if !blocked && pr.CI == CIPassing && pr.Mergeability == MergeMergeable && f.ChecksRan {
 		return NodeReadyToIntegrate
 	}
 	if pr.CI != CIPassing {
