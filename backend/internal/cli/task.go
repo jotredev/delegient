@@ -107,13 +107,14 @@ type taskExitError struct {
 func (e taskExitError) Error() string { return e.msg }
 
 type taskStartOptions struct {
-	project string
-	agent   string
-	base    string
-	worker  bool
-	wait    bool
-	timeout time.Duration
-	json    bool
+	project      string
+	orchestrator string
+	agent        string
+	base         string
+	worker       bool
+	wait         bool
+	timeout      time.Duration
+	json         bool
 }
 
 type taskWaitOptions struct {
@@ -126,7 +127,9 @@ func newTaskCommand(ctx *commandContext) *cobra.Command {
 		Use:   "task",
 		Short: "Start a task and check whether it really started",
 		Long: "Start a task on a project and check whether the agent really picked it up.\n\n" +
-			"By default the project's orchestrator receives the task, plans it, and starts workers.\n" +
+			"By default an orchestrator of the project receives the task, plans it, and starts workers:\n" +
+			"the one named by --orchestrator, else the current session's own inside a Delegient session,\n" +
+			"else the newest one, started if the project has none.\n" +
 			"With --worker a single worker session takes it directly.\n\n" +
 			"Exit codes: 0 started (running or done) when the command waits; a one-shot read (status, or start\n" +
 			"without --wait) also exits 0 while starting or queued, so check status. 1 failed,\n" +
@@ -155,7 +158,7 @@ func newTaskStartCommand(ctx *commandContext) *cobra.Command {
 	opts := taskStartOptions{timeout: defaultTaskTimeout}
 	cmd := &cobra.Command{
 		Use:   "start <brief>",
-		Short: "Send a task to the project's orchestrator (or one worker with --worker)",
+		Short: "Send a task to a project orchestrator (or one worker with --worker)",
 		Args:  usageArgs(cobra.ExactArgs(1)),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			brief := strings.TrimSpace(args[0])
@@ -169,6 +172,9 @@ func newTaskStartCommand(ctx *commandContext) *cobra.Command {
 			// starts, so nothing could enforce these flags on that path.
 			if !opts.worker && (strings.TrimSpace(opts.agent) != "" || strings.TrimSpace(opts.base) != "") {
 				return usageError{fmt.Errorf("--agent and --base apply only with --worker; the orchestrator chooses agents and branches for its workers (set project defaults with `delegient project set-config <id> --worker-agent <agent> --default-branch <branch>`)")}
+			}
+			if opts.worker && strings.TrimSpace(opts.orchestrator) != "" {
+				return usageError{fmt.Errorf("--orchestrator does not apply with --worker")}
 			}
 			// A signal (Ctrl-C, or a calling agent's tool timeout) cancels the
 			// work cleanly, so the task id is still printed once a brief was sent.
@@ -188,6 +194,7 @@ func newTaskStartCommand(ctx *commandContext) *cobra.Command {
 	}
 	f := cmd.Flags()
 	f.StringVar(&opts.project, "project", "", "Project id (default: DELEGIENT_PROJECT_ID or the registered project that contains the current directory)")
+	f.StringVar(&opts.orchestrator, "orchestrator", "", "Orchestrator session to send the task to (default: this session's orchestrator, else the project's newest)")
 	f.BoolVar(&opts.worker, "worker", false, "Start one worker session on the task instead of sending it to the orchestrator")
 	f.StringVar(&opts.agent, "agent", "", "Agent for the worker (requires --worker; default: the project's worker agent)")
 	f.StringVar(&opts.base, "base", "", "Base branch for the worker (requires --worker; default: the project's default branch)")
@@ -443,6 +450,21 @@ func failedTask(id string, sessions []string, reason, fix string) taskResult {
 // (such as an ambiguous project) come back as the error; every other failure
 // is a failed result so --json callers always get the same shape.
 func (c *commandContext) startTask(ctx context.Context, brief string, opts taskStartOptions) (taskResult, error) {
+	opts.orchestrator = strings.TrimSpace(opts.orchestrator)
+	if opts.orchestrator != "" {
+		sess, err := c.fetchTaskSession(ctx, opts.orchestrator)
+		if err != nil {
+			return failedTask("", nil, err.Error(), ""), nil
+		}
+		if sess.Kind != "orchestrator" || sess.IsTerminated {
+			return taskResult{}, usageError{fmt.Errorf("--orchestrator %s is not a live orchestrator; list them with `delegient orchestrator ls`", opts.orchestrator)}
+		}
+		explicit := strings.TrimSpace(opts.project)
+		if explicit != "" && explicit != sess.ProjectID {
+			return taskResult{}, usageError{fmt.Errorf("--orchestrator %s belongs to project %s, not %s", opts.orchestrator, sess.ProjectID, explicit)}
+		}
+		opts.project = sess.ProjectID
+	}
 	project, err := c.resolveTaskProject(ctx, opts.project)
 	var ue usageError
 	if errors.As(err, &ue) {
@@ -528,21 +550,31 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 	if res := preflight(workerAgent); res != nil {
 		return *res
 	}
-	var ensured struct {
-		Orchestrator struct {
-			ID string `json:"id"`
-		} `json:"orchestrator"`
-	}
-	if err := c.postSetupJSON(ctx, "orchestrators", spawnOrchestratorAPIRequest{ProjectID: project.ID}, &ensured); err != nil {
-		agent := ""
-		if project.Config != nil {
-			agent = strings.TrimSpace(project.Config.Orchestrator.Agent)
-		}
-		return c.taskAPIFailure(ctx, nil, agent, "start orchestrator", err)
-	}
-	orchestratorID := strings.TrimSpace(ensured.Orchestrator.ID)
+	orchestratorID := opts.orchestrator
 	if orchestratorID == "" {
-		return failedTask("", nil, "daemon returned no orchestrator id", "")
+		own, err := c.ownOrchestrator(ctx, project.ID)
+		if err != nil {
+			return failedTask("", nil, err.Error(), "")
+		}
+		orchestratorID = own
+	}
+	if orchestratorID == "" {
+		var ensured struct {
+			Orchestrator struct {
+				ID string `json:"id"`
+			} `json:"orchestrator"`
+		}
+		if err := c.postSetupJSON(ctx, "orchestrators", spawnOrchestratorAPIRequest{ProjectID: project.ID}, &ensured); err != nil {
+			agent := ""
+			if project.Config != nil {
+				agent = strings.TrimSpace(project.Config.Orchestrator.Agent)
+			}
+			return c.taskAPIFailure(ctx, nil, agent, "start orchestrator", err)
+		}
+		orchestratorID = strings.TrimSpace(ensured.Orchestrator.ID)
+		if orchestratorID == "" {
+			return failedTask("", nil, "daemon returned no orchestrator id", "")
+		}
 	}
 	sessions := []string{orchestratorID}
 	sess, err := c.fetchTaskSession(ctx, orchestratorID)
@@ -635,9 +667,46 @@ func (c *commandContext) createTask(ctx context.Context, project projectDetails,
 	return c.createdTaskStatus(ctx, taskID{session: orchestratorID, turn: strings.TrimSpace(sent.TurnID)})
 }
 
+// ownOrchestrator names the live orchestrator of the Delegient session running
+// this command in the project: the session itself, or the one it belongs to.
+// Empty means the command runs outside such a session.
+func (c *commandContext) ownOrchestrator(ctx context.Context, projectID string) (string, error) {
+	current := strings.TrimSpace(os.Getenv("DELEGIENT_SESSION_ID"))
+	if current == "" {
+		return "", nil
+	}
+	sess, found, err := c.findTaskSession(ctx, current)
+	if err != nil || !found || sess.ProjectID != projectID {
+		return "", err
+	}
+	if sess.Kind != "orchestrator" {
+		if sess.OrchestratorSessionID == "" {
+			return "", nil
+		}
+		current = sess.OrchestratorSessionID
+		sess, found, err = c.findTaskSession(ctx, current)
+		if err != nil || !found {
+			return "", err
+		}
+	}
+	if sess.Kind != "orchestrator" || sess.IsTerminated {
+		return "", nil
+	}
+	return current, nil
+}
+
+func (c *commandContext) findTaskSession(ctx context.Context, id string) (taskSession, bool, error) {
+	sess, err := c.fetchTaskSession(ctx, id)
+	var apiErr apiResponseError
+	if errors.As(err, &apiErr) && apiErr.StatusCode == http.StatusNotFound {
+		return taskSession{}, false, nil
+	}
+	return sess, err == nil, err
+}
+
 // spawnOrchestratorAPIRequest mirrors the daemon's SpawnOrchestratorRequest
-// for POST /orchestrators, which returns the project's orchestrator and
-// starts it only when there is none.
+// for POST /orchestrators, which returns the project's newest orchestrator and
+// starts one only when there is none.
 type spawnOrchestratorAPIRequest struct {
 	ProjectID string `json:"projectId"`
 }
@@ -747,14 +816,17 @@ func (c *commandContext) signInFix(ctx context.Context, agent string) string {
 
 // taskSession is the part of GET /sessions/{id} a task status needs.
 type taskSession struct {
-	ID             string    `json:"id"`
-	CreatedAt      time.Time `json:"createdAt"`
-	Harness        string    `json:"harness"`
-	Mode           string    `json:"mode"`
-	IsTerminated   bool      `json:"isTerminated"`
-	ProvisionState string    `json:"provisionState"`
-	ProvisionError string    `json:"provisionError"`
-	Activity       struct {
+	ID                    string    `json:"id"`
+	ProjectID             string    `json:"projectId"`
+	Kind                  string    `json:"kind"`
+	OrchestratorSessionID string    `json:"orchestratorSessionId"`
+	CreatedAt             time.Time `json:"createdAt"`
+	Harness               string    `json:"harness"`
+	Mode                  string    `json:"mode"`
+	IsTerminated          bool      `json:"isTerminated"`
+	ProvisionState        string    `json:"provisionState"`
+	ProvisionError        string    `json:"provisionError"`
+	Activity              struct {
 		State          string    `json:"state"`
 		LastActivityAt time.Time `json:"lastActivityAt"`
 	} `json:"activity"`

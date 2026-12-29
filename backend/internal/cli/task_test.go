@@ -2477,3 +2477,62 @@ func TestShortenedRecordAgreesWithMarkerTextInTheBrief(t *testing.T) {
 		t.Fatal("a different brief agrees with the record")
 	}
 }
+
+func TestTaskStartTargetsTheSessionsOrchestrator(t *testing.T) {
+	chat := func(id, extra string) string {
+		return `{"session":{"id":"` + id + `","projectId":"repo","harness":"claude-code","mode":"chat","provisionState":"ready","activity":{"state":"idle"}` + extra + `}}`
+	}
+	for name, tc := range map[string]struct {
+		session string
+		args    []string
+		want    string
+	}{
+		"worker session":       {session: "repo-7", want: "repo-1"},
+		"orchestrator session": {session: "repo-2", want: "repo-2"},
+		"explicit flag":        {session: "repo-7", args: []string{"--orchestrator", "repo-2"}, want: "repo-2"},
+		"person started task":  {session: "repo-8", want: "repo-3"},
+		"stale session":        {session: "gone-1", want: "repo-3"},
+		"outside a session":    {want: "repo-3"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := newTaskDaemon(t)
+			d.set("GET /api/v1/sessions/repo-1", 200, chat("repo-1", `,"kind":"orchestrator"`))
+			d.set("GET /api/v1/sessions/repo-2", 200, chat("repo-2", `,"kind":"orchestrator"`))
+			d.set("GET /api/v1/sessions/repo-3", 200, chat("repo-3", `,"kind":"orchestrator"`))
+			d.set("GET /api/v1/sessions/repo-7", 200, chat("repo-7", `,"kind":"worker","orchestratorSessionId":"repo-1"`))
+			d.set("GET /api/v1/sessions/repo-8", 200, chat("repo-8", `,"kind":"worker"`))
+			d.set("POST /api/v1/orchestrators", 201, `{"orchestrator":{"id":"repo-3","projectId":"repo"}}`)
+			message := "POST /api/v1/sessions/" + tc.want + "/conversation/messages"
+			d.set(message, 202, `{"turnId":"t1","state":"queued"}`)
+			d.set("GET /api/v1/sessions/"+tc.want+"/conversation", 200, `{"turns":[{"id":"t1","state":"running"}]}`)
+			t.Setenv("DELEGIENT_SESSION_ID", tc.session)
+
+			args := append([]string{"task", "start", "fix calc", "--project", "repo"}, tc.args...)
+			if out, _, err := executeCLI(t, fakeClockDeps(), args...); err != nil {
+				t.Fatalf("exit = %d: %v\n%s", ExitCode(err), err, out)
+			}
+			if !d.saw(message) {
+				t.Fatalf("brief did not reach %s", tc.want)
+			}
+			if ensured := d.saw("POST /api/v1/orchestrators"); ensured != (tc.want == "repo-3") {
+				t.Fatalf("ensured = %v", ensured)
+			}
+		})
+	}
+}
+
+func TestTaskStartOrchestratorFlagRejectsMisuse(t *testing.T) {
+	d := newTaskDaemon(t)
+	d.set("GET /api/v1/sessions/repo-7", 200, `{"session":{"id":"repo-7","projectId":"repo","kind":"worker"}}`)
+	d.set("GET /api/v1/sessions/other-1", 200, `{"session":{"id":"other-1","projectId":"other","kind":"orchestrator"}}`)
+	for _, args := range [][]string{
+		{"--orchestrator", "repo-7"},
+		{"--orchestrator", "other-1", "--project", "repo"},
+		{"--orchestrator", "other-1", "--worker"},
+	} {
+		_, _, err := executeCLI(t, fakeClockDeps(), append([]string{"task", "start", "x"}, args...)...)
+		if got := ExitCode(err); got != 2 {
+			t.Fatalf("%v: exit = %d (%v), want 2", args, got, err)
+		}
+	}
+}

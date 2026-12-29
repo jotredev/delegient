@@ -5786,7 +5786,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Spawn an orchestrator session
+      summary: Ensure, create or replace a project orchestrator
       tags:
       - sessions
   /api/v1/orchestrators/{id}:
@@ -30739,7 +30739,13 @@ components:
           - chat
           - tui
           type: string
+        name:
+          type: string
+        new:
+          type: boolean
         projectId:
+          type: string
+        replaceSessionId:
           type: string
       required:
       - projectId

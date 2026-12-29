@@ -1792,3 +1792,23 @@ func unmarshalImportSource(raw string) *domain.SessionImportSource {
 	}
 	return &source
 }
+
+// ReassignOrchestrator hands the sessions and the non-abandoned workflow plans
+// of one orchestrator to another.
+func (s *Store) ReassignOrchestrator(ctx context.Context, from, to domain.SessionID, updatedAt time.Time) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.txQueries(tx)
+	if err := q.ReassignSessionOrchestrator(ctx, gen.ReassignSessionOrchestratorParams{OrchestratorSessionID: nullString(string(to)), OrchestratorSessionID_2: nullString(string(from))}); err != nil {
+		return fmt.Errorf("reassign orchestrator sessions: %w", err)
+	}
+	if err := q.ReassignWorkflowPlanOrchestrator(ctx, gen.ReassignWorkflowPlanOrchestratorParams{OrchestratorSessionID: nullString(string(to)), UpdatedAt: updatedAt.UTC(), OrchestratorSessionID_2: nullString(string(from))}); err != nil {
+		return fmt.Errorf("reassign orchestrator plans: %w", err)
+	}
+	return tx.Commit()
+}

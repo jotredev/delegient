@@ -62,7 +62,8 @@ delegient spawn --project agent-orchestrator --name "review-pr-88" --claim-pr 88
 ```
 
 ```bash
-# Spawn an orchestrator using the project's orchestrator configuration
+# Spawn another orchestrator using the project's orchestrator configuration.
+# It never reuses or replaces the live ones.
 delegient spawn --project agent-orchestrator --kind orchestrator --name "coordinate-fix" \
   --prompt "Coordinate the fix and report the worker PR."
 ```

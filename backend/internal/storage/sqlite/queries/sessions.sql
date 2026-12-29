@@ -476,6 +476,10 @@ UPDATE sessions SET
     is_task_preparation = 0
 WHERE id = sqlc.arg(id) AND is_task_preparation = 1;
 
+-- name: ReassignSessionOrchestrator :exec
+UPDATE sessions SET orchestrator_session_id = ?
+WHERE orchestrator_session_id = ?;
+
 -- name: RenameSession :execrows
 UPDATE sessions SET display_name = ?, display_name_explicit = 1, updated_at = ? WHERE id = ?;
 

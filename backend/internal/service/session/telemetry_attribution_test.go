@@ -228,7 +228,7 @@ func TestOrchestratorReplacementReportsTerminatedOldSession(t *testing.T) {
 				return tc.retireErr
 			}}
 			svc := &Service{manager: fc, store: st, delivery: deliverytelemetry.New(sink, deliveryFakeStore{})}
-			_, err := svc.SpawnOrchestrator(context.Background(), "mer", true, "", "")
+			_, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer", Clean: true})
 			if (err != nil) != (tc.retireErr != nil) {
 				t.Fatalf("SpawnOrchestrator error = %v, retirement error = %v", err, tc.retireErr)
 			}

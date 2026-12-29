@@ -1729,6 +1729,21 @@ func (q *Queries) PromoteTaskPreparation(ctx context.Context, arg PromoteTaskPre
 	return result.RowsAffected()
 }
 
+const reassignSessionOrchestrator = `-- name: ReassignSessionOrchestrator :exec
+UPDATE sessions SET orchestrator_session_id = ?
+WHERE orchestrator_session_id = ?
+`
+
+type ReassignSessionOrchestratorParams struct {
+	OrchestratorSessionID   sql.NullString
+	OrchestratorSessionID_2 sql.NullString
+}
+
+func (q *Queries) ReassignSessionOrchestrator(ctx context.Context, arg ReassignSessionOrchestratorParams) error {
+	_, err := q.db.ExecContext(ctx, reassignSessionOrchestrator, arg.OrchestratorSessionID, arg.OrchestratorSessionID_2)
+	return err
+}
+
 const recordSessionHumanMessage = `-- name: RecordSessionHumanMessage :execrows
 UPDATE sessions SET
     latest_user_prompt = ?1,
