@@ -612,7 +612,11 @@ function useSelection() {
 	const goConnectMobile = useCallback(() => openGlobalSettings("mobile", { startPairing: true }), [openGlobalSettings]);
 	const goSettings = useCallback((projectId: string, cloudOrgId?: string) => openProjectSettings(projectId, { cloudOrgId }), [openProjectSettings]);
 	const goProject = useCallback(
-		(projectId: string) => void navigate({ to: "/projects/$projectId", params: { projectId } }),
+		(projectId: string) => {
+			// Opening the board shows the board, not a project terminal tab left selected.
+			useUiStore.getState().selectProjectTerminal(null);
+			void navigate({ to: "/projects/$projectId", params: { projectId } });
+		},
 		[navigate],
 	);
 	const goSession = useCallback(
@@ -2719,14 +2723,18 @@ function OrchestratorSessions({
 	);
 	const issueNumber = useSessionWorkflowPlanQuery(orchestrator.id).plan?.issue.number;
 	const hasWorkers = workers.length > 0;
+	// A question outranks a red alert, as the project's own marker does.
+	const workerIndicators = workers.filter((worker) => worker.isTerminated !== true).map((worker) => getSessionRowIndicator(worker));
+	const workerAlert = workerIndicators.find((indicator) => indicator === "input") ?? workerIndicators.find(isUrgentMarker);
 	const orchestratorRow = useMemo(
 		() => ({
 			issueNumber,
 			hasWorkers,
 			expanded,
 			onToggle: () => setExpanded(orchestrator.id, !expanded),
+			workerAlert,
 		}),
-		[expanded, hasWorkers, issueNumber, orchestrator.id, setExpanded],
+		[expanded, hasWorkers, issueNumber, orchestrator.id, setExpanded, workerAlert],
 	);
 	const openOrchestrator = useLatestCallback(() => selection.goSession(workspace.id, orchestrator.id));
 	const handleOrchestratorKilled = useLatestCallback((killed: WorkspaceSession) => {
@@ -3177,6 +3185,8 @@ type OrchestratorRowProps = {
 	hasWorkers: boolean;
 	expanded: boolean;
 	onToggle: () => void;
+	/** A hidden worker's urgent marker (a question or a red alert) the collapsed row shows. */
+	workerAlert?: ReturnType<typeof getSessionRowIndicator>;
 };
 
 // One session row, a worker's or an orchestrator's. Reads as a link by default; double-click/double-tap
@@ -3216,7 +3226,12 @@ const SessionRow = memo(function SessionRow({
 	useGrabbingCursor(Boolean(reorder?.isDragging));
 	// The open row keeps a full-contrast title, so it gets the spinner without
 	// the shimmer.
-	const indicator = getSessionRowIndicator(session);
+	const ownIndicator = getSessionRowIndicator(session);
+	// A collapsed orchestrator also signals a worker that needs you, as a
+	// collapsed project does, unless its own state is already urgent.
+	const indicator = orchestratorRow?.workerAlert && !orchestratorRow.expanded && !isUrgentMarker(ownIndicator)
+		? orchestratorRow.workerAlert
+		: ownIndicator;
 	const working = indicator === "working";
 	// Having the session open reads it, including anything that lands while it is open.
 	const markRead = useSessionReadStore((state) => state.markRead);

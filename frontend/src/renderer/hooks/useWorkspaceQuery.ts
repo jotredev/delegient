@@ -166,7 +166,6 @@ export function toWorkspaceSession(
 		terminateOnPrMerge: session.terminateOnPrMerge ?? false,
 		autoInjectReview: session.autoInjectReview ?? true,
 		autoInjectCI: session.autoInjectCI ?? true,
-		...(session.orchestratorSessionId ? { orchestratorSessionId: session.orchestratorSessionId } : {}),
 		...(session.movedTo ? { movedTo: { orgId: session.movedTo.orgId, sessionId: session.movedTo.sessionId, at: session.movedTo.at } } : {}),
 		...(session.moveStarted ? { moveStarted: session.moveStarted } : {}),
 		createdAt: session.createdAt,

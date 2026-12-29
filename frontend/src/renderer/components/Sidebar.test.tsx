@@ -4747,6 +4747,29 @@ describe("Sidebar orchestrator rows", () => {
 		expect(row("Orchestrator")).not.toHaveTextContent("#");
 	});
 
+	it("shows a hidden worker's question on its collapsed orchestrator, and the worker's own once opened", async () => {
+		const user = userEvent.setup();
+		const asking = { ...worker("proj-1-3", "webhook", "proj-1-1"), status: "needs_input" } as WorkspaceSession;
+		renderProject({ ...project, sessions: [project.sessions[0], project.sessions[1], asking] });
+		const marker = () => row("Pagos con Stripe").querySelector("[data-session-marker]");
+
+		expect(marker()).toHaveAttribute("data-session-marker", "input");
+
+		await user.click(screen.getByLabelText("Toggle Pagos con Stripe workers"));
+		expect(marker()).toBeNull();
+		expect(row("webhook").querySelector("[data-session-marker]")).toHaveAttribute("data-session-marker", "input");
+	});
+
+	it("opening the board leaves a project terminal tab for the board", async () => {
+		useUiStore.getState().selectProjectTerminal({ scope: "proj-1", handleId: "shell-1" });
+		renderProject();
+
+		await userEvent.click(screen.getByLabelText("Project actions for Project One"));
+		await userEvent.click(await screen.findByRole("menuitem", { name: /Open the Board/ }));
+
+		expect(useUiStore.getState().projectTerminal).toBeNull();
+	});
+
 	it("opens the orchestrator's session from its row", async () => {
 		renderProject();
 
