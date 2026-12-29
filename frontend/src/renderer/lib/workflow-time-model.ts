@@ -28,6 +28,7 @@ const SEGMENT_COLOR: Record<string, string> = {
 	in_review: "var(--color-status-in-review)",
 	ready_to_integrate: "var(--color-status-ready)",
 	integrated: "var(--color-status-merged)",
+	done: "var(--color-status-ready)",
 	waiting_human: "var(--color-status-needs-you)",
 	queued: "var(--color-muted-foreground)",
 	waiting_deps: "var(--color-muted-foreground)",

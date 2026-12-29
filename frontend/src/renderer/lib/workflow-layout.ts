@@ -1,4 +1,4 @@
-import { mapId, type MapNodeKind, type MapOrientation, type WorkflowGraph } from "./workflow-graph";
+import { type MapNodeKind, type MapOrientation, type WorkflowGraph } from "./workflow-graph";
 
 export type Size = { width: number; height: number };
 export type Point = { x: number; y: number };
@@ -21,15 +21,13 @@ export const FIT_MIN_ZOOM: Record<MapOrientation, number> = { horizontal: 0.8, v
 
 /** Height used for a node React Flow has not measured yet. */
 const FALLBACK_HEIGHT = 100;
-const VERTICAL_X = { issue: 8, worker: 36, reviewer: 64, final: 36, sync: 36, end: 36 } as const;
+const VERTICAL_X = { issue: 8, worker: 36, reviewer: 36, final: 36, sync: 36, end: 36 } as const;
 const RAIL_OFFSET = 8;
 
 export type LayoutResult = {
 	positions: Record<string, Point>;
 	bounds: Size;
 	railX: number;
-	/** Height each worker and reviewer is stretched to, so a row's two cards match. Horizontal only. */
-	heights: Record<string, number>;
 };
 
 function sizeOf(sizes: Record<string, Size>, id: string, kind: MapNodeKind): Size {
@@ -47,7 +45,6 @@ export function layoutWorkflow(
 
 function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): LayoutResult {
 	const positions: Record<string, Point> = {};
-	const heights: Record<string, number> = {};
 	const byKind = (kind: MapNodeKind) => graph.nodes.filter((n) => n.type === kind);
 	const columnWidth = (kind: MapNodeKind) => {
 		const nodes = byKind(kind);
@@ -55,7 +52,7 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 	};
 
 	// Columns left to right.
-	const columns: MapNodeKind[] = ["issue", "worker", "reviewer", "final", "sync", "end"];
+	const columns: MapNodeKind[] = ["issue", "worker", "final", "reviewer", "sync", "end"];
 	const columnX: Partial<Record<MapNodeKind, number>> = {};
 	let x = PAD;
 	let right = PAD;
@@ -66,32 +63,19 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 		x = right + COLUMN_GAP;
 	}
 
-	// One row per worker, in graph order: worker and reviewer share the top and the height of the
-	// taller one.
-	const workers = byKind("worker");
+	// One row per worker, in graph order.
 	let top = PAD;
 	let bottom = PAD;
-	for (const node of workers) {
-		if (node.data.kind !== "worker") continue;
-		const reviewerId = mapId.reviewer(node.data.node.id);
-		const hasReviewer = graph.nodes.some((n) => n.id === reviewerId);
-		const height = Math.max(
-			sizeOf(sizes, node.id, "worker").height,
-			hasReviewer ? sizeOf(sizes, reviewerId, "reviewer").height : 0,
-		);
+	for (const node of byKind("worker")) {
+		const { height } = sizeOf(sizes, node.id, "worker");
 		positions[node.id] = { x: columnX.worker ?? PAD, y: top };
-		heights[node.id] = height;
-		if (hasReviewer) {
-			positions[reviewerId] = { x: columnX.reviewer ?? PAD, y: top };
-			heights[reviewerId] = height;
-		}
 		bottom = top + height;
 		top += height + ROW_GAP;
 	}
 
 	// The single cards share one top, centred on the worker stack, so the lines between them stay
 	// straight. The end circle has its line at its middle; it sits level with their lines.
-	const singles = graph.nodes.filter((n) => n.type !== "worker" && n.type !== "reviewer" && n.type !== "end");
+	const singles = graph.nodes.filter((n) => n.type !== "worker" && n.type !== "end");
 	const tallest = Math.max(0, ...singles.map((n) => sizeOf(sizes, n.id, n.type).height));
 	let singleTop = (PAD + bottom) / 2 - tallest / 2;
 	// A single card taller than the stack would start above the padding: move everything down.
@@ -103,12 +87,12 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 		singleTop += shift;
 	}
 	for (const node of graph.nodes) {
-		if (node.type === "worker" || node.type === "reviewer") continue;
+		if (node.type === "worker") continue;
 		const y = node.type === "end" ? endTop(singleTop) : singleTop;
 		positions[node.id] = { x: columnX[node.type] ?? PAD, y };
 		bottom = Math.max(bottom, y + sizeOf(sizes, node.id, node.type).height);
 	}
-	return { positions, bounds: { width: right + PAD, height: bottom + PAD }, railX: right + RAIL_OFFSET, heights };
+	return { positions, bounds: { width: right + PAD, height: bottom + PAD }, railX: right + RAIL_OFFSET };
 }
 
 function layoutVertical(graph: WorkflowGraph, sizes: Record<string, Size>): LayoutResult {
@@ -123,7 +107,7 @@ function layoutVertical(graph: WorkflowGraph, sizes: Record<string, Size>): Layo
 		maxRight = Math.max(maxRight, x + size.width);
 	}
 	const railX = maxRight + RAIL_OFFSET;
-	return { positions, bounds: { width: railX + PAD, height: y - VERTICAL_GAP + PAD }, railX, heights: {} };
+	return { positions, bounds: { width: railX + PAD, height: y - VERTICAL_GAP + PAD }, railX };
 }
 
 /** Changes only when the node ids or their measured sizes change, never with node data. */

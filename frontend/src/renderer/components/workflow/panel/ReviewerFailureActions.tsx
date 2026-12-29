@@ -18,11 +18,13 @@ import { Button } from "../../ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "../../ui/dropdown-menu";
 
 /** What a person can do about a failed review: run it again, hand it to another reviewer, or read its conversation. */
-export function ReviewerFailureActions({ workerSessionId, hostId, projectId, currentHarness }: {
+export function ReviewerFailureActions({ workerSessionId, hostId, projectId, currentHarness, prUrl }: {
 	workerSessionId: string;
 	hostId?: string;
 	projectId: string;
 	currentHarness: string;
+	/** The one PR to review again; without it the pass covers every eligible PR of the session. */
+	prUrl?: string;
 }) {
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
@@ -44,7 +46,7 @@ export function ReviewerFailureActions({ workerSessionId, hostId, projectId, cur
 	const trigger = async (harness?: ReviewerHarnessId) => {
 		const { error } = await clientForSessionHost(hostId).POST("/api/v1/sessions/{sessionId}/reviews/trigger", {
 			params: { path },
-			body: { ...(harness ? { harness } : {}), rerun: true },
+			body: { ...(harness ? { harness } : {}), ...(prUrl ? { prUrl } : {}), rerun: true },
 		});
 		if (error) throw apiErrorException(error, t("inspector.unableStartReview"));
 	};

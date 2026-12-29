@@ -194,3 +194,27 @@ describe("a worker waiting in the queue", () => {
 		expect(screen.queryByRole("region", { name: "In the queue" })).not.toBeInTheDocument();
 	});
 });
+
+describe("WorkerSummaryTab past reviews", () => {
+	it("keeps the reviews a part had in a plan made before the single review, like #106's", () => {
+		// Integrated part with its own two rounds, and nobody ever asked for the final review.
+		const reviewer = { ...nodeOf(43).reviewer!, status: "approved" as const, state: "approved" as const, rounds: [...nodeOf(43).reviewer!.rounds, { ...nodeOf(41).reviewer!.rounds[0]!, round: 2, runId: "run-2" }] };
+		renderTab(41, { reviewer });
+		const reviews = screen.getByTestId("worker-reviews");
+		expect(within(reviews).getByText("Reviews")).toBeInTheDocument();
+		const rounds = within(reviews).getByTestId("reviewer-rounds").querySelectorAll(":scope > li");
+		expect(rounds).toHaveLength(2);
+		expect(rounds[0]).toHaveTextContent("Asked for changes");
+		expect(rounds[1]).toHaveTextContent("Approved");
+	});
+
+	it("shows no review section for a part that never had one", () => {
+		renderTab(42);
+		expect(screen.queryByTestId("worker-reviews")).toBeNull();
+	});
+
+	it("does not ask a part that ended without a PR to meet the integration conditions", () => {
+		renderTab(42, { state: "done", displayStatus: "Exited", reviewer: null });
+		expect(screen.queryByTestId("workflow-gate")).toBeNull();
+	});
+});

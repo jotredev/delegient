@@ -76,6 +76,19 @@ func (s *Store) ListReportsBySession(ctx context.Context, id domain.SessionID) (
 	return s.reportsWithOutputs(ctx, rows)
 }
 
+// LatestReportState returns the state of the session's latest state report,
+// false when it never reported one. It loads no outputs.
+func (s *Store) LatestReportState(ctx context.Context, id domain.SessionID) (domain.ReportState, bool, error) {
+	state, err := s.qr.LatestReportState(ctx, string(id))
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", false, nil
+	}
+	if err != nil {
+		return "", false, fmt.Errorf("latest report state: %w", err)
+	}
+	return domain.ReportState(state), true, nil
+}
+
 // LatestReportsForSessions returns the newest report of each given session,
 // without outputs. Sessions that never reported are absent from the result.
 func (s *Store) LatestReportsForSessions(ctx context.Context, ids []domain.SessionID) (map[domain.SessionID]domain.ReportRecord, error) {

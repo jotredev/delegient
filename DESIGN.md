@@ -373,30 +373,32 @@ When several peer objects are primarily chosen or scanned—projects, settings s
 
 ### Mapa de flujo de trabajo
 
-La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como un mapa de nodos: issue, workers, revisores, PR final, sincronización con main y punto final. Reutiliza la paleta y las tarjetas del tablero (`--sb-*`). Estas excepciones están aprobadas solo para este mapa:
+La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como un mapa de nodos: issue, workers, PR final, revisor, sincronización con main y punto final. Reutiliza la paleta y las tarjetas del tablero (`--sb-*`). Estas excepciones están aprobadas solo para este mapa:
 
 - **Tarjetas sin borde** sobre el tono del carril, como las del tablero. La selección es un anillo de 1,5 px. Es una excepción a «evita tarjetas con contorno»: los nodos son objetos operativos con carga propia.
 - **Cuadrícula de puntos sutil** solo en el lienzo del mapa. Indica que la superficie se desplaza y se elimina con un único componente.
-- **Rojo (coral) para «pidió cambios»**: la línea corta worker→revisión, la píldora del revisor, el cuadrito de la ronda y la línea «Siguiente» del worker. El ámbar se queda para «en revisión» y «atascado».
+- **Rojo (coral) para «pidió cambios»**: la línea PR final→revisión, la píldora del revisor, el cuadrito de la ronda y la línea «Siguiente» del worker. El ámbar se queda para «en revisión» y «atascado».
 - **Conexiones y puntos de unión más fuertes** que los bordes: primer plano mezclado al 25 % (líneas) y al 35 % (puntos) sobre el carril, porque los tokens de borde son demasiado tenues para trazar conexiones. Las líneas no llevan flechas; la de integración es discontinua hasta que el worker se integra y morada y continua después.
 - **Atribución de React Flow oculta** (licencia MIT).
 - **Tooltip plano compartido** en los controles de icono. No se usa el tooltip invertido con flecha de la maqueta.
 - **Ajuste a la vista** con mínimos de 0,8 en horizontal y 0,6 en vertical. Si el mapa no cabe, se ancla arriba a la izquierda para que la primera tarjeta se vea entera y el resto se recorre arrastrando.
-- **Una fila por sub-issue** (horizontal): worker y revisor alineados arriba y con la misma altura, la de la tarjeta más alta. Issue, PR final, sincronización y punto final van centrados en la altura de los workers, con un mismo borde superior para que sus líneas queden rectas.
-- **Puntos de unión arriba** (horizontal): las conexiones salen de los lados a 24 px del borde superior, a la altura de la píldora. Siguen siendo curvas, como siempre; la de worker a revisor es corta.
+- **Un solo revisor, el del PR final** (horizontal): los workers se apilan en una columna y convergen en el PR final; la tarjeta de revisión va después, y luego sincronización y punto final. Issue, PR final, revisión, sincronización y punto final van centrados en la altura de los workers, con un mismo borde superior para que sus líneas queden rectas. En vertical, los workers bajan al PR final por el carril derecho. Ningún worker tiene tarjeta de revisión propia: las revisiones que tuviera se ven en su panel.
+- **Puntos de unión arriba** (horizontal): las conexiones salen de los lados a 24 px del borde superior, a la altura de la píldora. Siguen siendo curvas, como siempre; la del PR final a la revisión es corta.
 - **Pestaña oculta**: un panel sin tamaño no ajusta ni cambia la orientación del mapa.
 - **La tarjeta de sincronización siempre se ve**: fantasma cuando el daemon no tiene un nodo de sincronización.
-- **Pulsos con Web Animations sobre `transform`** en las líneas de los workers que trabajan y, mientras el worker corrige lo pedido, en la línea corta roja, de la revisión hacia el worker (solo en horizontal). No se muestran con movimiento reducido.
+- **Pulsos con Web Animations sobre `transform`** en las líneas de los workers que trabajan y en la línea PR final→revisión mientras se revisa. No se muestran con movimiento reducido.
 - **Sin borde en las tarjetas que necesitan a la persona**: lo dice su píldora ámbar, no un anillo. El único anillo es el de selección.
 - **Píldoras en reposo sin tinte**: el estado inactivo es texto atenuado sobre fondo transparente, para que solo los estados con significado lleven color.
-- **Sin lazo de retorno**: pedir cambios no añade líneas ni separa las filas; la recta worker→revisión se pinta roja y continua.
+- **Sin lazo de retorno**: pedir cambios no añade líneas; la recta PR final→revisión se pinta roja y continua.
 - **Tarjeta de revisión**: se titula «Revisión» («Revisión de #N» en su nombre accesible y en el tooltip del título). Mantiene su ancho de 176 px, más angosta que la del worker.
 - **Rondas como cuadritos numerados**: rojo pidió cambios, verde aprobó, azul con contorno la ronda en curso; «ronda N · commit» de la última va al lado si cabe y, si no, debajo, en cifras tabulares. Se muestran las últimas que caben; las anteriores se resumen en un `+N` que las lista en su tooltip.
-- **La revisión no contradice al PR**: con PR nunca dice «Sin PR todavía»; vale el último veredicto («Aprobado») y, sin ninguno, «Sin revisión». «Empieza al abrir el PR» solo sin PR. Los estados sin rondas se dicen con una frase. La píldora de la tarjeta y la del panel coinciden.
+- **La revisión es la del commit actual del PR final**: sin revisión pedida dice «Sin pedir»; con el PR final ya integrado o cerrado sin veredicto, «Sin revisión». Los estados sin rondas se dicen con una frase. La píldora de la tarjeta y la del panel coinciden.
 - **Atascado**: si la revisión falla o no termina, píldora ámbar, el motivo en la línea «Siguiente» ámbar, cuántos comandos se le bloquearon (la lista va en su tooltip y en el panel) y un botón «Ver qué pasó» que abre su panel.
 - **Reintentando**: si Delegient ya está repitiendo el pase, la píldora dice «Reintentando» con su spinner y la línea «Siguiente» da el motivo, pero sin botón: todavía no espera a la persona.
 - **Línea «Siguiente» del worker**: una sola línea dice qué falta o qué va a pasar, con fondo suave del color del estado (neutro si solo se espera). Si la pastilla y la barra de progreso ya lo dicen todo, no hay línea. Sustituye a las notas sueltas (cambios pedidos, informe pendiente, cola); la pregunta al orquestador va en su tooltip.
-- **El worker dice solo lo suyo**: nunca repite el fallo, reintento o cancelación del revisor; muestra «Esperando revisión» y el problema queda en la tarjeta de revisión.
+- **El worker dice solo lo suyo**: nunca repite el fallo, reintento o cancelación de una revisión; muestra «Esperando revisión» y el problema queda en la tarjeta de revisión o en el panel.
+- **Terminada sin PR**: una parte que informó que acabó, no abrió PR y ya no está trabajando dice «Terminada» en verde y cuenta como lista, aunque su sesión se cierre después.
+- **El estado de la tarjeta del issue es del issue**: «Issue en curso», «Issue integrado»; el pie con el orquestador no lo describe a él.
 - **Integrado dice dónde**: la pastilla lleva la rama en su tooltip. Si el worker sigue activo después, la tarjeta sigue «Integrado» y añade un aviso ámbar.
 - **Agente en una línea**: logo y «agente · modelo» al pie de la tarjeta del worker, abajo aunque la fila la estire; la de revisión muestra solo el agente. Rol, modelo y razonamiento van al tooltip; la tarjeta del issue conserva el rol.
 - **«Espera a» compacto**: una fila de chips numerados que baja de línea. Verde con marca: lista o integrada; azul: en curso; ámbar con alerta: problema o te necesita; atenuado: sin empezar. Con todo integrado se lee «Empezó después de #N», sin marcas.

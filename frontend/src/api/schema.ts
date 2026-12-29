@@ -11557,7 +11557,7 @@ export interface components {
             integrated: boolean;
             nodeId: string;
             /** @enum {string} */
-            state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "failed" | "terminated";
+            state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "done" | "failed" | "terminated";
         };
         WorkflowFinalPR: {
             changes?: components["schemas"]["WorkflowChanges"];
@@ -11633,7 +11633,7 @@ export interface components {
             pr: null | components["schemas"]["WorkflowNodePR"];
             reviewer: null | components["schemas"]["WorkflowReviewerResponse"];
             /** @enum {string} */
-            state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "failed" | "terminated";
+            state: "waiting_deps" | "queued" | "working" | "waiting_ci" | "in_review" | "fixing" | "waiting_human" | "ready_to_integrate" | "integrated" | "done" | "failed" | "terminated";
             /** Format: date-time */
             stateSince: string;
             subIssue: components["schemas"]["WorkflowSubIssue"];
@@ -11656,6 +11656,7 @@ export interface components {
             defaultBranch: string;
             estimateSeconds: null | number;
             finalPr: null | components["schemas"]["WorkflowFinalPR"];
+            finalReview: null | components["schemas"]["WorkflowReviewerResponse"];
             /** Format: date-time */
             finishedAt: null | string;
             id: string;

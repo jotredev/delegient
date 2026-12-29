@@ -27,6 +27,7 @@ export function workerStateView(state: WorkflowNode["state"]): StateView {
 		case "waiting_human": return view("needs-you", "workflow.state.waitingHuman", "question");
 		case "ready_to_integrate": return view("ready", "workflow.state.readyToIntegrate", "pr");
 		case "integrated": return view("merged", "workflow.state.integrated", "merge");
+		case "done": return view("ready", "workflow.state.done", "check");
 		case "failed": return view("failure", "workflow.state.failed", "alert");
 		case "terminated": return view("idle", "workflow.state.terminated", "dot");
 	}
@@ -92,6 +93,8 @@ function fromPresentation(presentation: StatusPresentation): StateView {
 export function workerPillView(node: Pick<WorkflowNode, "state" | "displayStatus" | "activeAfterIntegration">): StateView {
 	// A worker still busy after its PR landed stays «Integrated»; the card warns about it below.
 	if (node.activeAfterIntegration) return workerStateView("integrated");
+	// A part that ended without a PR: what its closed session says afterwards no longer matters.
+	if (node.state === "done") return workerStateView("done");
 	// The reviewer's trouble belongs to its own card: the worker is only waiting for a review.
 	const status = REVIEWER_TROUBLE_STATUSES.has(node.displayStatus) ? "Awaiting review" : node.displayStatus;
 	const presentation = getDisplayStatusPresentation(status || undefined);
@@ -109,34 +112,30 @@ export function reviewerPillView(reviewer: Pick<WorkflowReviewer, "status">): St
 	return view;
 }
 
-/** The reviewer's state as its card tells it; `no_review` is a PR that was never reviewed. */
-export type ReviewerCardStatus = WorkflowReviewer["status"] | "no_review";
+/** The final review's state as its card tells it: never asked for, or landed without one. */
+export type ReviewerCardStatus = Exclude<WorkflowReviewer["status"], "no_pr"> | "not_requested" | "no_review";
 
-/**
- * The daemon's reviewer status, corrected so the card never contradicts the PR: once there is one,
- * «no PR yet» reads as the last verdict, or as no review at all.
- */
+/** `no_pr` from the daemon means no review of the final PR's current commit. */
 export function reviewerCardStatus(
-	reviewer: Pick<WorkflowReviewer, "status" | "rounds">,
-	node: Pick<WorkflowNode, "state" | "pr">,
+	reviewer: Pick<WorkflowReviewer, "status">,
+	finalPrState: NonNullable<WorkflowPlan["finalPr"]>["state"] | undefined,
 ): ReviewerCardStatus {
-	if (reviewer.status !== "no_pr" || (!node.pr && node.state !== "integrated")) return reviewer.status;
-	const verdict = [...reviewer.rounds].reverse().find((round) => round.verdict)?.verdict;
-	return verdict === "approved" || verdict === "changes_requested" ? verdict : "no_review";
+	const settled = finalPrState === "merged" || finalPrState === "closed";
+	// Once it is closed, a pass that gave no verdict is not worth anyone's attention: there was no review.
+	if (settled && (reviewer.status === "no_pr" || reviewer.status === "failed" || reviewer.status === "retrying")) return "no_review";
+	return reviewer.status === "no_pr" ? "not_requested" : reviewer.status;
 }
 
 /** The reviewer card's pill: a pass that failed reads as stuck and asks for the person; one being retried says so. */
-export function reviewerCardView(
-	reviewer: Pick<WorkflowReviewer, "status" | "rounds">,
-	node: Pick<WorkflowNode, "state" | "pr">,
-): StateView {
-	const status = reviewerCardStatus(reviewer, node);
+export function reviewerCardView(status: ReviewerCardStatus): StateView {
 	switch (status) {
 		case "failed":
 			return view("needs-you", "workflow.reviewer.stuck", "alert");
 		// Delegient is already trying again: nothing for the person to do yet.
 		case "retrying":
 			return view("in-review", "workflow.reviewer.retryingPill", "spinner");
+		case "not_requested":
+			return view("idle", "workflow.reviewer.notRequested", "dot");
 		case "no_review":
 			return view("idle", "workflow.reviewer.noReview", "dot");
 		case "approved":
@@ -145,18 +144,6 @@ export function reviewerCardView(
 		default:
 			return reviewerPillView({ status });
 	}
-}
-
-const RETURNED_WORKER_STATUSES: ReadonlySet<string> = new Set([
-	"Addressing comments",
-	"Background task",
-	"Fixing CI failures",
-	"Working",
-]);
-
-/** The reviewer asked for changes and the worker is already on them: the line between them pulses back. */
-export function isReturned(node: Pick<WorkflowNode, "displayStatus">, reviewer: Pick<WorkflowReviewer, "status">): boolean {
-	return reviewer.status === "changes_requested" && RETURNED_WORKER_STATUSES.has(node.displayStatus);
 }
 
 export type NextStep = {
@@ -200,7 +187,7 @@ export function workerNextStep(
 	{ pendingIssues = [], noPlace = null }: NextStepContext = {},
 ): NextStep | null {
 	if (node.activeAfterIntegration) return step("workflow.next.activeAfterIntegration", "needs-you");
-	if (node.state === "integrated") return null;
+	if (node.state === "integrated" || node.state === "done") return null;
 	if (!node.displayStatus) return sessionlessStep(node.state, reviewer, pendingIssues, noPlace);
 	switch (node.displayStatus) {
 		case "Working":

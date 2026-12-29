@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import en from "../i18n/en.json";
 import {
-	isReturned,
+	reviewerCardStatus,
+	reviewerCardView,
 	issuePillView,
 	planStatusView,
 	reviewerPillView,
@@ -14,7 +15,7 @@ import {
 } from "./workflow-presentation";
 
 const workerStates = [
-	"waiting_deps", "queued", "working", "waiting_ci", "in_review", "fixing", "waiting_human",
+	"waiting_deps", "queued", "working", "waiting_ci", "in_review", "fixing", "waiting_human", "done",
 	"ready_to_integrate", "integrated", "failed", "terminated",
 ] as const;
 
@@ -108,13 +109,19 @@ describe("map pills", () => {
 		expect(reviewerPillView({ status: "changes_requested" }).tone).toBe("failure");
 	});
 
-	it("the return line needs changes requested and a worker already on them", () => {
-		expect(isReturned({ displayStatus: "Addressing comments" }, { status: "changes_requested" })).toBe(true);
-		expect(isReturned({ displayStatus: "Fixing CI failures" }, { status: "changes_requested" })).toBe(true);
-		expect(isReturned({ displayStatus: "Working" }, { status: "changes_requested" })).toBe(true);
-		expect(isReturned({ displayStatus: "Changes requested" }, { status: "changes_requested" })).toBe(false);
-		expect(isReturned({ displayStatus: "Addressing comments" }, { status: "reviewing" })).toBe(false);
+	it.each([
+		["no_pr", "open", "Not requested", "idle"],
+		["reviewing", "open", "Reviewing", "validating"],
+		["changes_requested", "open", "Asked for changes", "failure"],
+		["approved", "merged", "Approved", "ready"],
+		["failed", "open", "Stuck", "needs-you"],
+		["no_pr", "merged", "No review", "idle"],
+	] as const)("a final review %s on a %s PR reads «%s»", (status, state, label, tone) => {
+		const view = reviewerCardView(reviewerCardStatus({ status }, state));
+		expect((en as unknown as Record<string, string>)[view.labelKey]).toBe(label);
+		expect(view.tone).toBe(tone);
 	});
+
 });
 
 describe("workerNextStep", () => {

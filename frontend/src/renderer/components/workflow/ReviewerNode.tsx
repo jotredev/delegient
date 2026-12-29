@@ -19,8 +19,8 @@ import { WorkflowStatusPill } from "./WorkflowStatusPill";
 function reviewerNote(status: ReviewerCardStatus, rounds: WorkflowReviewer["rounds"]) {
 	const last = rounds[rounds.length - 1];
 	switch (status) {
-		case "no_pr":
-			return { key: "workflow.reviewer.startsOnPr" } as const;
+		case "not_requested":
+			return { key: "workflow.reviewer.askedByOrchestrator" } as const;
 		case "no_review":
 			return { key: "workflow.reviewer.notReviewed" } as const;
 		case "scheduled":
@@ -47,19 +47,19 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const noteId = useId();
 	const deniedId = useId();
 	if (data.kind !== "reviewer") return null;
-	const { node, reviewer } = data;
-	const status = reviewerCardStatus(reviewer, node);
-	const view = reviewerCardView(reviewer, node);
+	const { plan, reviewer } = data;
+	const status = reviewerCardStatus(reviewer, plan.finalPr?.state);
+	const view = reviewerCardView(status);
 	const stuck = status === "failed";
 	const retrying = status === "retrying";
-	const failure = reviewerFailureView(reviewer);
+	const failure = stuck || retrying ? reviewerFailureView(reviewer) : null;
 	const note = reviewerNote(status, reviewer.rounds);
 	const noteText = note ? t(note.key, "values" in note ? note.values : undefined) : "";
 	const summary = failure
 		? t("workflow.reviewer.failure.summary", { count: failure.attempts, reason: t(failure.reasonKey) })
 		: t("workflow.reviewer.stuckNoReason");
 	const stuckText = status === "retrying" ? `${summary} ${t("workflow.reviewer.retryingNow")}` : summary;
-	const name = t("workflow.reviewer.title", { number: node.subIssue.number });
+	const name = t("workflow.reviewer.finalTitle", { number: plan.issue.number });
 	const open = () => select({ nodeId: id });
 	const describedBy = [stuck || retrying ? nextId : "", failure?.denied ? deniedId : "", note ? noteId : ""].filter(Boolean).join(" ");
 	return (

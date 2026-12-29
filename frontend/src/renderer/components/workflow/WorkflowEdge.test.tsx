@@ -56,7 +56,7 @@ describe("WorkflowEdge", () => {
 		const done = edge(plain("merge", true));
 		expect(done.getAttribute("stroke")).toBe("var(--sb-purple)");
 		expect(done.getAttribute("stroke-dasharray")).toBeNull();
-		const open = edge(plain("merge", false));
+		const open = edge({ ...plain("merge", false), dashed: true });
 		expect(open.getAttribute("stroke")).toBe("var(--wf-edge)");
 		expect(open.getAttribute("stroke-dasharray")).toBe("5 4");
 	});
@@ -66,12 +66,6 @@ describe("WorkflowEdge", () => {
 		expect(path.getAttribute("stroke")).toBe("var(--sb-coral)");
 		expect(path.getAttribute("stroke-dasharray")).toBeNull();
 		expect(document.querySelector("[data-workflow-return-label]")).toBeNull();
-	});
-
-	it("the returning dots run the short line from the reviewer back to the worker", () => {
-		const path = edge({ kind: "review", integrated: false, pulse: "return", changes: true });
-		expect(path.getAttribute("d")).toBe("M100 50 C50 50 50 10 0 10");
-		expect(document.querySelectorAll("[data-workflow-pulse='return']")).toHaveLength(2);
 	});
 
 	it("no marker end is rendered", () => {
@@ -93,7 +87,7 @@ describe("WorkflowEdge", () => {
 		expect(edge(plain("plan"), { focus, hoveredId: "a" })).not.toHaveAttribute("data-dimmed");
 	});
 
-	it("only working and returning lines render pulses", () => {
+	it("only working lines render pulses", () => {
 		edge({ kind: "plan", integrated: false, pulse: "none" });
 		expect(document.querySelector("[data-workflow-pulse]")).toBeNull();
 		document.body.innerHTML = "";

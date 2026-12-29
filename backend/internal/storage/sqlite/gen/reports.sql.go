@@ -512,6 +512,18 @@ func (q *Queries) IncrementUnacknowledgedReportBatch(ctx context.Context, arg In
 	return items, nil
 }
 
+const latestReportState = `-- name: LatestReportState :one
+SELECT state FROM reports WHERE session_id = ? AND state <> '' ORDER BY created_at DESC, id DESC LIMIT 1
+`
+
+// The state of a session's latest state report; plain messages carry none.
+func (q *Queries) LatestReportState(ctx context.Context, sessionID string) (string, error) {
+	row := q.db.QueryRowContext(ctx, latestReportState, sessionID)
+	var state string
+	err := row.Scan(&state)
+	return state, err
+}
+
 const latestReportsBySessions = `-- name: LatestReportsBySessions :many
 WITH wanted_session AS (
     SELECT CAST(j.value AS TEXT) AS session_id

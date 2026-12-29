@@ -5,8 +5,8 @@ import { useWorkerFirstRequest, useWorkerPrs } from "../../../hooks/useWorkflowP
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import type { MessageKey } from "../../../i18n/messages";
 import { mapId } from "../../../lib/workflow-graph";
-import { orderAmongWorkers, summarizeChecks, type GateCondition, type PrCheck } from "../../../lib/workflow-panel-model";
-import { toneClass, workerPillView } from "../../../lib/workflow-presentation";
+import { orderAmongWorkers, summarizeChecks, type GateCondition, type PrCheck, isFinished } from "../../../lib/workflow-panel-model";
+import { reviewerCardStatus, toneClass, workerPillView } from "../../../lib/workflow-presentation";
 import { cn } from "../../../lib/utils";
 import { Pressable } from "../../ui/pressable";
 import type { WorkflowSelection } from "../WorkflowMapContext";
@@ -16,6 +16,7 @@ import { conditionKey, useGateText } from "./gate-text";
 import { PanelDisclosure } from "./PanelDisclosure";
 import { PanelEmpty } from "./PanelEmpty";
 import { PanelSection } from "./PanelSection";
+import { ReviewHistory } from "./ReviewerPanel";
 import { QueuedWorkerSection, useQueuedEntry } from "./QueuedWorkerSection";
 
 type PlanNode = WorkflowPlan["nodes"][number];
@@ -172,10 +173,13 @@ export function WorkerSummaryTab({ plan, node, onSelect }: { plan: WorkflowPlan;
 	const checks = pr?.ci.checks ?? [];
 	const independent = order.waitedFor.length + order.waitsFor.length + order.unblocks.length === 0;
 	const queued = useQueuedEntry(plan.projectId, node);
+	// A part has no review of its own any more, but one asked for by hand or made before still shows here.
+	const review = node.reviewer;
+	const pastReview = review && (review.rounds.length > 0 || review.failedAttempts > 0 || review.status === "reviewing") ? review : null;
 	return (
 		<div data-testid="worker-summary">
 			{queued ? <QueuedWorkerSection entry={queued} /> : null}
-			<IntegrationGate checks={checks} node={node} />
+			{node.state === "done" ? null : <IntegrationGate checks={checks} node={node} />}
 			<PanelSection title={t(!brief?.body && request.data ? "workflow.summary.askedOf" : "workflow.summary.willDo")}>
 				{brief?.body ? (
 					<p className="whitespace-pre-wrap [overflow-wrap:anywhere]" data-testid="workflow-brief-body">{brief.body}</p>
@@ -222,6 +226,19 @@ export function WorkerSummaryTab({ plan, node, onSelect }: { plan: WorkflowPlan;
 					<PanelEmpty>{t("workflow.summary.mustMeetEmpty")}</PanelEmpty>
 				)}
 			</PanelSection>
+			{pastReview ? (
+				<div data-testid="worker-reviews">
+					<p className="px-4 pt-3 text-xs font-medium text-muted-foreground">{t("workflow.summary.pastReviews")}</p>
+					<ReviewHistory
+						noRoundsKey="workflow.reviewer.finalNoRounds"
+						projectId={plan.projectId}
+						reviewer={pastReview}
+						sessionId={sessionId}
+						settled={isFinished(node) || plan.finalPr?.state === "merged" || plan.finalPr?.state === "closed"}
+						status={reviewerCardStatus(pastReview, plan.finalPr?.state)}
+					/>
+				</div>
+			) : null}
 			<PanelSection title={t("workflow.summary.order")}>
 				{independent ? (
 					<p>{t("workflow.summary.independent")}</p>

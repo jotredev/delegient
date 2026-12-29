@@ -3,6 +3,7 @@ package store_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -532,5 +533,36 @@ func TestClaimPendingReportBatchTakesOnlyTheAcceptedSenders(t *testing.T) {
 		if err != nil || len(claimed) != 1 || claimed[0].ID != id || claimed[0].DeliveryBatchID != "report-batch:"+id {
 			t.Fatalf("claim of %s = %+v, %v", id, claimed, err)
 		}
+	}
+}
+
+func TestReportStoreLatestReportStateSkipsPlainMessages(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	seedProject(t, s, "ao")
+	sess, err := s.CreateSession(ctx, sampleRecord("ao"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	if _, found, err := s.LatestReportState(ctx, sess.ID); err != nil || found {
+		t.Fatalf("before any report: found=%v err=%v", found, err)
+	}
+	for i, report := range []domain.ReportRecord{{State: domain.ReportCheckpoint}, {State: domain.ReportDone}, {Message: "note"}} {
+		report.ID, report.SessionID, report.ProjectID = fmt.Sprintf("state-%d", i), sess.ID, "ao"
+		report.CreatedAt, report.AvailableAt = now.Add(time.Duration(i)*time.Minute), now
+		if report.State != "" {
+			report.Note = "n"
+		}
+		if report.State == domain.ReportDone {
+			report.SettlementDeadline = now
+		}
+		report.DeliveryState, report.RepeatCount = domain.ReportPending, 1
+		if _, err := s.CreateReport(ctx, report); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if state, found, err := s.LatestReportState(ctx, sess.ID); err != nil || !found || state != domain.ReportDone {
+		t.Fatalf("latest state = %q found=%v err=%v, want done", state, found, err)
 	}
 }

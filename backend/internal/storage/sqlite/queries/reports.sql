@@ -36,6 +36,10 @@ WHERE reports.id IN (
     ) FROM wanted_session
 );
 
+-- The state of a session's latest state report; plain messages carry none.
+-- name: LatestReportState :one
+SELECT state FROM reports WHERE session_id = ? AND state <> '' ORDER BY created_at DESC, id DESC LIMIT 1;
+
 -- name: ListReportedPRURLs :many
 SELECT o.reference FROM report_outputs o
 JOIN reports r ON r.id = o.report_id
