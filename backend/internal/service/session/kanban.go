@@ -16,8 +16,10 @@ func deriveKanbanPresentation(
 	now time.Time,
 	signalCapable bool,
 ) contract.KanbanPresentation {
+	facts := toContractKanbanSessionFacts(rec, interrupted, signalCapable, pendingReport)
+	facts.BackgroundTask = rec.WaitingOnBackgroundTask(now)
 	return contract.DeriveKanbanPresentation(
-		toContractKanbanSessionFacts(rec, interrupted, signalCapable, pendingReport),
+		facts,
 		toContractKanbanPRFacts(prs, runs),
 		now,
 		noSignalGrace,

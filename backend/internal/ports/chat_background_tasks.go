@@ -3,12 +3,17 @@ package ports
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
 // ErrBackgroundTasksPartial accompanies an event-derived reading. It is not a
 // complete provider inventory, including when no tasks have been observed.
 var ErrBackgroundTasksPartial = errors.New("background task reporting is event-derived")
+
+// ErrBackgroundTasksShellsComplete is a partial reading whose shell tasks are
+// nonetheless the provider's whole native list: a shell it leaves out is over.
+var ErrBackgroundTasksShellsComplete = fmt.Errorf("%w; the shell list is complete", ErrBackgroundTasksPartial)
 
 // ErrBackgroundTasksUnsupported distinguishes missing reporting from a known
 // empty native task registry.
@@ -81,4 +86,13 @@ type ChatBackgroundTaskOutput struct {
 // ErrBackgroundTaskOutputUnavailable when the provider keeps no output for it.
 type ChatBackgroundTaskOutputReader interface {
 	BackgroundTaskOutput(ctx context.Context, taskID string) (ChatBackgroundTaskOutput, error)
+}
+
+// ChatBackgroundTaskRun identifies one execution of a background task.
+type ChatBackgroundTaskRun struct{ ID, RunID string }
+
+// ChatSettledBackgroundTasks names the runs that reported their end, however
+// long ago: a reading only lists an ended task for a short while.
+type ChatSettledBackgroundTasks interface {
+	SettledBackgroundRuns() []ChatBackgroundTaskRun
 }

@@ -3644,6 +3644,7 @@
 	"displayStatus.blocked": "已阻塞",
 	"displayStatus.needsInput": "需要输入",
 	"displayStatus.needsOrchestrator": "需要编排器",
+	"displayStatus.backgroundTask": "后台任务",
 	"displayStatus.exited": "已退出",
 	"displayStatus.noSignal": "无信号",
 	"displayStatus.interrupted": "已中断",

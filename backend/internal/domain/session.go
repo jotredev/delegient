@@ -469,6 +469,14 @@ type SessionRecord struct {
 	// HibernatedAt records that the idle Chat controller was stopped while the
 	// session and conversation remain resumable. Nil means no recorded hibernation.
 	HibernatedAt *time.Time `json:"hibernatedAt,omitempty"`
+	// BackgroundTaskSince is when the newest background task still keeping the
+	// worker busy started; nil without one. BackgroundTaskEndedAt is when the
+	// last such wait ended.
+	BackgroundTaskSince   *time.Time `json:"-"`
+	BackgroundTaskEndedAt *time.Time `json:"-"`
+	// BackgroundTaskRun is what the background task monitor keeps of the wait's
+	// run, opaque to everything else.
+	BackgroundTaskRun string `json:"-"`
 	// MovedTo is set when the session moved to AO Cloud. The session is
 	// archived here and continues there, so it must not run here again.
 	MovedTo *SessionMove `json:"movedTo,omitempty"`
@@ -760,7 +768,7 @@ type Session struct {
 	// important current fact about the session at the stage it sits in. It is
 	// derived after the column, from the facts that column reads, and ships in
 	// renderable form so clients print it without a mapping table of their own.
-	DisplayStatus DisplayStatus `json:"displayStatus" enum:"Working,Blocked,Needs input,Exited,No signal,Interrupted,Idle,Fixing CI failures,Addressing comments,Checking,Reviewing,Retrying review,Draft,Awaiting review,Your review,Review failed,Review cancelled,CI failing,Merge conflicts,Commented,Changes requested,Waiting on base PR,Needs orchestrator,Mergeable,Approved,Merged,Closed without merge,Terminated"`
+	DisplayStatus DisplayStatus `json:"displayStatus" enum:"Working,Blocked,Needs input,Exited,No signal,Interrupted,Idle,Fixing CI failures,Addressing comments,Checking,Reviewing,Retrying review,Draft,Awaiting review,Your review,Review failed,Review cancelled,CI failing,Merge conflicts,Commented,Changes requested,Waiting on base PR,Needs orchestrator,Background task,Mergeable,Approved,Merged,Closed without merge,Terminated"`
 	// ReviewerStatus is AO's own reviewer on the PR that governs DisplayStatus,
 	// derived in the same pass so the two can never describe different PRs.
 	ReviewerStatus ReviewerStatus `json:"reviewerStatus" enum:"no_pr,scheduled,reviewing,approved,changes_requested,cancelled,retrying,failed"`

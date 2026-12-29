@@ -44,6 +44,7 @@ import (
 	"github.com/aoagents/agent-orchestrator/backend/internal/approval"
 	"github.com/aoagents/agent-orchestrator/backend/internal/attachmentstore"
 	"github.com/aoagents/agent-orchestrator/backend/internal/autoreview"
+	"github.com/aoagents/agent-orchestrator/backend/internal/backgroundwait"
 	"github.com/aoagents/agent-orchestrator/backend/internal/browserruntime"
 	"github.com/aoagents/agent-orchestrator/backend/internal/browserstream"
 	"github.com/aoagents/agent-orchestrator/backend/internal/caller"
@@ -1288,6 +1289,7 @@ func Run(buildVersion string) (retErr error) {
 	agentSvc.WarmCodexAccounts()
 	automationSvc, automationDone := startAutomations(ctx, store, sessionSvc, chatSvc, telemetrySink, log)
 	lcStack.automationDone = automationDone
+	lcStack.backgroundWaitDone = backgroundwait.New(store, chatSvc, backgroundwait.Config{Logger: log}).Start(ctx)
 	autoReview := autoreview.New(store, reviewSvc, autoreview.Config{Logger: log, DefaultBranch: newPRGuard(store, nil).DefaultBranch, Plans: store})
 	lcStack.autoReviewDone = autoReview.Start(ctx)
 	lcStack.reviewDoneDone = lcStack.LCM.StartReviewDoneSweep(ctx, 0)

@@ -60,6 +60,9 @@ type KanbanSessionFacts struct {
 	// PendingReport reports that the worker's latest report asks for input or
 	// says it is stuck and nothing has answered it yet.
 	PendingReport bool
+	// BackgroundTask reports an idle worker that still waits on a background
+	// task it started.
+	BackgroundTask bool
 }
 
 // KanbanReviewRunFacts summarize AO's own review passes against one PR's
@@ -318,6 +321,9 @@ const (
 	// DisplayNeedsOrchestrator is an idle worker whose report still waits on
 	// the orchestrator. The person does not act, so it is not a needs-you state.
 	DisplayNeedsOrchestrator DisplayStatus = "Needs orchestrator"
+	// DisplayBackgroundTask is a worker whose turn ended while a background
+	// task it started, such as a test run, is still going.
+	DisplayBackgroundTask DisplayStatus = "Background task"
 	// Validating.
 	DisplayFixingCI           DisplayStatus = "Fixing CI failures"
 	DisplayAddressingComments DisplayStatus = "Addressing comments"
@@ -575,6 +581,10 @@ func deriveWorkerStatus(
 	if session.PendingReport {
 		return DisplayNeedsOrchestrator
 	}
+	// The worker is still busy, so no PR state reads as nobody working.
+	if session.BackgroundTask {
+		return DisplayBackgroundTask
+	}
 	ciFinished := pr.CI != CIPending
 	noVerdict := !pr.ReviewRun.Outcome && !pr.ExternalReview.Approved && !pr.ExternalReview.ChangesRequested
 	switch {
@@ -653,6 +663,9 @@ func noPRDisplayStatus(session KanbanSessionFacts, now time.Time, noSignalGrace 
 	}
 	if session.PendingReport {
 		return DisplayNeedsOrchestrator
+	}
+	if session.BackgroundTask {
+		return DisplayBackgroundTask
 	}
 	if interruptedWhileIdle(session) {
 		return DisplayInterrupted

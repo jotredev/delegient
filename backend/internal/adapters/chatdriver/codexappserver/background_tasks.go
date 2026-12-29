@@ -166,6 +166,10 @@ func (c *conversation) BackgroundTasks(ctx context.Context) ([]ports.ChatBackgro
 			}
 			// Launch evidence and event-derived agents may predate attachment;
 			// unknown shells need a launch boundary or a stable idle bracket.
+			// With every listed terminal qualified, no shell is left out.
+			if len(out) == len(inventory) {
+				return tasks, ports.ErrBackgroundTasksShellsComplete
+			}
 			return tasks, ports.ErrBackgroundTasksPartial
 		}
 		cursor = *response.NextCursor
@@ -592,4 +596,11 @@ func idleBackgroundTurns(thread codexproto.Thread) ([]string, bool) {
 		ids = append(ids, turn.ID)
 	}
 	return ids, true
+}
+
+var _ ports.ChatSettledBackgroundTasks = (*conversation)(nil)
+
+// SettledBackgroundRuns names the runs that reported their end.
+func (c *conversation) SettledBackgroundRuns() []ports.ChatBackgroundTaskRun {
+	return c.backgroundObserved.Settled()
 }

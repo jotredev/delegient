@@ -136,7 +136,10 @@ func TestTimestampRepairTriggerInventory(t *testing.T) {
 	// (started_at, finished_at, ended_at), so a representation-only rewrite of a
 	// timestamp never fires them. workflow_node_briefs_cdc_update watches body,
 	// criteria_json and planned_files_json only, never updated_at.
-	const reviewed = "4312cf8f1ce51c3279141713632ca0992ffcb69ff2f57a20d83bdc220f8f21e1"
+	// sessions_background_task_cdc_update fires only when background_task_since
+	// changes and writes nothing but a change_log row, which representation-only
+	// repair removes with the other CDC rows.
+	const reviewed = "0d112569a5b929a4e67355f668be61387ed2b0f5dfd2bc8782e3dabc1876ba24"
 	if got := fmt.Sprintf("%x", hash.Sum(nil)); got != reviewed {
 		t.Fatalf("timestamp trigger inventory changed; review preservation logic before updating fingerprint: %s", got)
 	}

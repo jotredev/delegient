@@ -87,6 +87,14 @@ UPDATE sessions
 SET hibernated_at = sqlc.narg(hibernated_at)
 WHERE id = sqlc.arg(id) AND revision = sqlc.arg(expected_revision);
 
+-- name: SetSessionBackgroundTask :exec
+-- Only the background task monitor writes these; generic updates leave them
+-- alone, and they move neither the revision nor the board recency.
+UPDATE sessions
+SET background_task_since = sqlc.narg(since), background_task_ended_at = sqlc.narg(ended_at),
+    background_task_run = sqlc.arg(run)
+WHERE id = sqlc.arg(id);
+
 -- name: MarkHarnessSessionsStale :execrows
 -- Marks the live launches of a harness an update just replaced. A launch that
 -- was already marked keeps when it first went stale; the version moves on.
@@ -314,6 +322,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
+    background_task_since, background_task_ended_at, background_task_run,
     client_request_id, client_request_hash, client_request_committed,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
     orchestrator_session_id
@@ -337,6 +346,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
+    background_task_since, background_task_ended_at, background_task_run,
     client_request_id, client_request_hash, client_request_committed,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
     orchestrator_session_id
@@ -360,6 +370,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
+    background_task_since, background_task_ended_at, background_task_run,
     client_request_id, client_request_hash, client_request_committed,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
     orchestrator_session_id
@@ -383,6 +394,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
+    background_task_since, background_task_ended_at, background_task_run,
     client_request_id, client_request_hash, client_request_committed,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started,
     orchestrator_session_id

@@ -12,8 +12,11 @@ function addOverlay(state?: "open" | "closed"): HTMLElement {
 	return overlay;
 }
 
-afterEach(() => {
+afterEach(async () => {
 	vi.useRealTimers();
+	// A test can end with a handoff's timers still pending; let them run before
+	// the environment goes away.
+	await new Promise((resolve) => setTimeout(resolve, 320));
 	document.body.innerHTML = "";
 	delete document.documentElement.dataset.modalHandoff;
 });

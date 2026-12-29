@@ -140,3 +140,19 @@ func TestInventoryDoesNotInventStartTime(t *testing.T) {
 		t.Fatal(tasks)
 	}
 }
+
+func TestTrackerKeepsSettledRunsPastTheSnapshot(t *testing.T) {
+	var tracker Tracker
+	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)
+	tracker.Update(ports.ChatBackgroundTask{ID: "t", RunID: "r"}, now)
+	if got := tracker.Settled(); len(got) != 0 {
+		t.Fatalf("settled = %v, want none while running", got)
+	}
+	tracker.Finish("t", "completed", now)
+	if got := tracker.Snapshot(now.Add(time.Minute)); len(got) != 0 {
+		t.Fatalf("snapshot = %v, want the outcome aged out", got)
+	}
+	if got := tracker.Settled(); len(got) != 1 || got[0] != (ports.ChatBackgroundTaskRun{ID: "t", RunID: "r"}) {
+		t.Fatalf("settled = %v", got)
+	}
+}

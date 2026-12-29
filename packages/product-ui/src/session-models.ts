@@ -59,6 +59,7 @@ export const DISPLAY_STATUSES = [
 	"Blocked",
 	"Needs input",
 	"Needs orchestrator",
+	"Background task",
 	"Exited",
 	"No signal",
 	"Interrupted",

@@ -3,6 +3,8 @@ package domain
 import (
 	"sort"
 	"time"
+
+	"github.com/aoagents/agent-orchestrator/backend/pkg/contract"
 )
 
 // WorkflowNodeState is the derived state of one plan node. It is computed from
@@ -143,7 +145,8 @@ func DeriveNodeState(f NodeFacts) WorkflowNodeState {
 	if s.Status == StatusNeedsInput || s.Activity.State.NeedsInput() {
 		return NodeWaitingHuman
 	}
-	active := s.Activity.State == ActivityActive || s.Status == StatusWorking
+	active := s.Activity.State == ActivityActive || s.Status == StatusWorking ||
+		s.DisplayStatus == contract.DisplayBackgroundTask
 	ciFailing := (hasPR && pr.CI == CIFailing) || s.Status == StatusCIFailed
 	changes := f.ChangesRequested || s.Status == StatusChangesRequested || (hasPR && pr.Review == ReviewChangesRequest)
 	if active && (ciFailing || changes) {

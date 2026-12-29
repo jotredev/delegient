@@ -162,6 +162,20 @@ func (t *Tracker) Snapshot(now time.Time) []ports.ChatBackgroundTask {
 	return out
 }
 
+// Settled returns the runs that reported their end, including those a
+// Snapshot no longer lists.
+func (t *Tracker) Settled() []ports.ChatBackgroundTaskRun {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	var out []ports.ChatBackgroundTaskRun
+	for id, runs := range t.settled {
+		for run := range runs {
+			out = append(out, ports.ChatBackgroundTaskRun{ID: id, RunID: run})
+		}
+	}
+	return out
+}
+
 // Caller holds mu. Keep only identities, not expired labels or timestamps.
 func (t *Tracker) rememberSettled(task ports.ChatBackgroundTask) {
 	if t.settled == nil {

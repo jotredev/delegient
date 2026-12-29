@@ -33,6 +33,7 @@ const PINNED_ES_DISPLAY: Record<(typeof DISPLAY_STATUSES)[number], string> = {
 	Blocked: "Te necesita",
 	"Needs input": "Te necesita",
 	"Needs orchestrator": "Necesita al orquestador",
+	"Background task": "Tarea en segundo plano",
 	"Fixing CI failures": "Corrigiendo",
 	"Addressing comments": "Corrigiendo",
 	Draft: "Borrador",

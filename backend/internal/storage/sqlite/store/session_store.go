@@ -412,6 +412,19 @@ func (s *Store) SetSessionHibernated(ctx context.Context, id domain.SessionID, e
 	return rows > 0, nil
 }
 
+// SetSessionBackgroundTask records since when a session has waited on a
+// background task, and when its last wait ended.
+func (s *Store) SetSessionBackgroundTask(ctx context.Context, id domain.SessionID, since, endedAt *time.Time, run string) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	if err := s.qw.SetSessionBackgroundTask(ctx, gen.SetSessionBackgroundTaskParams{
+		Since: timePtrToNullTime(since), EndedAt: timePtrToNullTime(endedAt), Run: run, ID: id,
+	}); err != nil {
+		return fmt.Errorf("set session background task for %s: %w", id, err)
+	}
+	return nil
+}
+
 // MarkHarnessSessionsStale marks the live launches of harness as running a
 // release that version replaced, and returns how many it marked.
 func (s *Store) MarkHarnessSessionsStale(ctx context.Context, harness domain.AgentHarness, version string, at time.Time) (int64, error) {
@@ -1416,9 +1429,13 @@ func rowToRecord(row gen.GetSessionRow) domain.SessionRecord {
 			State:          row.ActivityState,
 			LastActivityAt: row.ActivityLastAt,
 		},
-		FirstSignalAt:          nullTimeToTime(row.FirstSignalAt),
-		IsTerminated:           row.IsTerminated,
-		HibernatedAt:           nullTimeToTimePtr(row.HibernatedAt),
+		FirstSignalAt:         nullTimeToTime(row.FirstSignalAt),
+		IsTerminated:          row.IsTerminated,
+		HibernatedAt:          nullTimeToTimePtr(row.HibernatedAt),
+		BackgroundTaskSince:   nullTimeToTimePtr(row.BackgroundTaskSince),
+		BackgroundTaskEndedAt: nullTimeToTimePtr(row.BackgroundTaskEndedAt),
+
+		BackgroundTaskRun:      row.BackgroundTaskRun,
 		MovedTo:                sessionMoveFromJSON(row.MovedTo),
 		MoveConversationPlaced: row.MoveConversationPlaced != 0,
 		MoveStarted:            row.MoveStarted,

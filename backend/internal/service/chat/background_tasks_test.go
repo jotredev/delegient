@@ -1163,3 +1163,49 @@ func TestBackgroundTaskOutputKeepsTheRunOfASparseUpdateThatOmitsItsIdentity(t *t
 		t.Fatalf("output=%+v err=%v", got, err)
 	}
 }
+
+// The completeness of the shell list has to survive the reading cache.
+func TestBackgroundTasksReportsACompleteShellList(t *testing.T) {
+	conv := &backgroundConversation{fakeConversation: newFakeConversation(), err: ports.ErrBackgroundTasksShellsComplete}
+	h := newHarnessWithConversation(t, conv)
+	for range 2 {
+		reading, err := h.svc.BackgroundTasks(context.Background(), testSession)
+		if err != nil || reading.Availability != "partial" || !reading.ShellsComplete {
+			t.Fatalf("reading=%+v err=%v", reading, err)
+		}
+	}
+}
+
+type reconnectedBackgroundConversation struct{ *backgroundConversation }
+
+func (reconnectedBackgroundConversation) ReconnectedLive() bool { return true }
+
+// The background wait monitor keeps a session's tasks only while the process
+// that runs them is the same.
+func TestBackgroundTasksReportsWhetherTheAgentProcessWasKept(t *testing.T) {
+	for _, reattached := range []bool{false, true} {
+		var conv ports.ChatConversation = &backgroundConversation{fakeConversation: newFakeConversation()}
+		if reattached {
+			conv = reconnectedBackgroundConversation{conv.(*backgroundConversation)}
+		}
+		h := newHarnessWithConversation(t, conv)
+		reading, err := h.svc.BackgroundTasks(context.Background(), testSession)
+		if err != nil || !reading.Attached || reading.Reattached != reattached {
+			t.Fatalf("reading=%+v err=%v, want attached, reattached %v", reading, err, reattached)
+		}
+	}
+}
+
+type settledBackgroundConversation struct{ *backgroundConversation }
+
+func (settledBackgroundConversation) SettledBackgroundRuns() []ports.ChatBackgroundTaskRun {
+	return []ports.ChatBackgroundTaskRun{{ID: "t", RunID: "r"}}
+}
+
+func TestBackgroundTasksReportsSettledRuns(t *testing.T) {
+	h := newHarnessWithConversation(t, settledBackgroundConversation{&backgroundConversation{fakeConversation: newFakeConversation()}})
+	reading, err := h.svc.BackgroundTasks(context.Background(), testSession)
+	if err != nil || len(reading.Settled) != 1 || reading.Settled[0].ID != "t" {
+		t.Fatalf("reading=%+v err=%v", reading, err)
+	}
+}

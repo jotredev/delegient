@@ -878,6 +878,9 @@ type Session struct {
 	MoveStarted                      string
 	TaskType                         *domain.TaskType
 	OrchestratorSessionID            sql.NullString
+	BackgroundTaskSince              sql.NullTime
+	BackgroundTaskEndedAt            sql.NullTime
+	BackgroundTaskRun                string
 }
 
 type SessionAgentAccount struct {
