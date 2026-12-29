@@ -5,25 +5,22 @@ import (
 	"time"
 )
 
-func TestReviewRoundOfNumbersARunsReviewOldestFirst(t *testing.T) {
+func TestReviewRoundOfNumbersASessionsRunsOldestFirst(t *testing.T) {
 	at := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	// Newest first, as the store lists a session's runs, with a run of an
-	// earlier review in between.
+	// Newest first, as the store lists a session's runs, with a run of another
+	// reviewer agent in between.
 	runs := []ReviewRun{
 		{ID: "r3", ReviewID: "rev", CreatedAt: at.Add(2 * time.Hour), Verdict: VerdictApproved},
 		{ID: "old", ReviewID: "earlier", CreatedAt: at.Add(90 * time.Minute), Verdict: VerdictApproved},
 		{ID: "r2", ReviewID: "rev", CreatedAt: at.Add(time.Hour), Verdict: VerdictChangesRequested},
 		{ID: "r1", ReviewID: "rev", CreatedAt: at, Verdict: VerdictChangesRequested},
 	}
-	for id, want := range map[string]int{"r1": 1, "r2": 2, "r3": 3} {
-		if got := ReviewRoundOf(runs, "rev", id); got != want {
+	for id, want := range map[string]int{"r1": 1, "r2": 2, "old": 3, "r3": 4} {
+		if got := ReviewRoundOf(runs, id); got != want {
 			t.Errorf("round of %s = %d, want %d", id, got, want)
 		}
 	}
-	if got := ReviewRoundOf(runs, "rev", "old"); got != 0 {
-		t.Errorf("a run of another review has round %d, want 0", got)
-	}
-	if got := ReviewRoundOf(runs, "rev", "missing"); got != 0 {
+	if got := ReviewRoundOf(runs, "missing"); got != 0 {
 		t.Errorf("an unknown run has round %d, want 0", got)
 	}
 }
@@ -54,13 +51,13 @@ func TestRoundsSkipRunsWithoutVerdict(t *testing.T) {
 	if len(ordered) != 2 || ordered[0].ID != "approved" || ordered[1].ID != "changes" {
 		t.Fatalf("ordered = %+v", ordered)
 	}
-	if got := ReviewRoundOf(runs, "rev", "approved"); got != 1 {
+	if got := ReviewRoundOf(runs, "approved"); got != 1 {
 		t.Errorf("round of approved = %d, want 1", got)
 	}
-	if got := ReviewRoundOf(runs, "rev", "changes"); got != 2 {
+	if got := ReviewRoundOf(runs, "changes"); got != 2 {
 		t.Errorf("round of changes = %d, want 2", got)
 	}
-	if got := ReviewRoundOf(runs, "rev", "failed"); got != 0 {
+	if got := ReviewRoundOf(runs, "failed"); got != 0 {
 		t.Errorf("a run without a verdict has round %d, want 0", got)
 	}
 }

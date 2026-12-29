@@ -24,29 +24,41 @@ const ui = (chips: WaitingChip[], onOpen = vi.fn()) => (
 const three = [chip(41, "integrated", true), chip(42, "working"), chip(43, "fixing")];
 
 describe("WorkflowDependencyWait", () => {
-	it("shows 1 of 3 ready with a three-segment bar", () => {
+	const button = (number: number) => screen.getByRole("button", { name: new RegExp(`Open #${number} `) });
+
+	it("shows a wrapping row of numbered chips, with no bar", () => {
 		const { container } = render(ui(three));
 		expect(screen.getByText("Waits for")).toBeInTheDocument();
-		expect(screen.getByText("1 of 3 ready")).toBeInTheDocument();
-		expect(container.querySelectorAll("[data-workflow-wait-bar] > i")).toHaveLength(3);
+		const row = container.querySelector("[data-workflow-wait='waiting']")!;
+		expect(row).toHaveClass("flex-wrap", "min-w-0");
+		expect(row).toHaveTextContent("Waits for#41#42#43");
+		expect(button(41)).toHaveClass("max-w-full");
+		expect(container.querySelector("[data-workflow-wait-bar]")).toBeNull();
 	});
 
-	it("integrated chip shows the integrated word and pending chips their state", () => {
-		render(ui(three));
-		expect(screen.getByRole("button", { name: /Open #41/ })).toHaveTextContent("#41 integrated");
-		expect(screen.getByRole("button", { name: /Open #42/ })).toHaveTextContent("#42 working");
-		expect(screen.getByRole("button", { name: /Open #43/ })).toHaveTextContent("#43 fixing");
+	it("colours ready green, in progress blue, a problem amber and not started muted", () => {
+		render(
+			ui([
+				chip(41, "integrated", true),
+				chip(42, "working"),
+				chip(43, "waiting_human"),
+				chip(44, "in_review", false, "Review failed"),
+				chip(45, "queued"),
+				chip(46, "ready_to_integrate"),
+			]),
+		);
+		expect([41, 42, 43, 44, 45, 46].map((n) => button(n).dataset.tone)).toEqual(["ready", "working", "needs-you", "needs-you", "idle", "ready"]);
 	});
 
-	it("a chip prints the derived status its worker card prints, not the timing state", () => {
+	it("a pending chip's tooltip name says the state its worker card prints", () => {
 		render(ui([chip(44, "in_review", false, "Awaiting review")]));
-		expect(screen.getByRole("button", { name: /Open #44/ })).toHaveTextContent("#44 awaiting review");
+		expect(button(44)).toHaveAccessibleName("Open #44 · not integrated yet: Awaiting review");
 	});
 
-	it("all integrated renders the started-after line", () => {
-		const { container } = render(ui([chip(41, "integrated", true)]));
-		expect(screen.getByText("Started after")).toBeInTheDocument();
-		expect(container.querySelector("[data-workflow-wait='waiting']")).toBeNull();
+	it("all integrated reads «Started after» with just the numbers", () => {
+		const { container } = render(ui([chip(8, "integrated", true)]));
+		expect(container.querySelector("[data-workflow-wait='started']")).toHaveTextContent(/^Started after#8$/);
+		expect(container.querySelector("[data-workflow-wait='started'] svg")).toBeNull();
 	});
 
 	it("no dependencies renders nothing", () => {
@@ -67,6 +79,6 @@ describe("WorkflowDependencyWait", () => {
 		const button = screen.getByRole("button", { name: "Open #41 · already integrated into the issue branch" });
 		expect(button.tagName).toBe("BUTTON");
 		expect(button).not.toHaveAttribute("tabindex", "-1");
-		expect(screen.getByRole("button", { name: "Open #42 · not integrated yet" })).toBeInTheDocument();
+		expect(screen.getByRole("button", { name: "Open #42 · not integrated yet: Working" })).toBeInTheDocument();
 	});
 });

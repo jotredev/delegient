@@ -80,7 +80,8 @@ type Snapshot struct {
 	Facts   domain.NodeFacts
 	Session *domain.Session
 	Review  *domain.Review
-	// Runs are the review runs of Review, newest first.
+	// Runs are the review runs of the session, newest first. Review is its most
+	// recently used reviewer.
 	Runs []domain.ReviewRun
 	// Stopped is true when the worker's agent was stopped on purpose (a full
 	// quit released its runtime) without the session being archived.
@@ -93,6 +94,13 @@ type Snapshot struct {
 
 // State is the derived node state.
 func (s Snapshot) State() domain.WorkflowNodeState { return domain.DeriveNodeState(s.Facts) }
+
+// ActiveAfterIntegration is true when the node's sub-PR already merged and its
+// worker is still working: what it commits now is not in the integration.
+func (s Snapshot) ActiveAfterIntegration() bool {
+	pr, ok := s.Facts.SubPR()
+	return ok && pr.Merged && s.Session != nil && !s.Session.IsTerminated && s.Session.Activity.State == domain.ActivityActive
+}
 
 // LatestRun is the newest review run, if any.
 func (s Snapshot) LatestRun() (domain.ReviewRun, bool) {

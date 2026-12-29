@@ -37,10 +37,10 @@ describe("workflow map theme rules", () => {
 		expect(block).toMatch(/\.wf-progress > i[^}]*animation:\s*none/);
 	});
 
-	it("dims focus lighter than hover, marks needs-you cards in amber, and the selection ring wins", () => {
+	it("dims focus lighter than hover, and a card that needs the person gets no border: its amber pill says it", () => {
 		expect(css).toMatch(/\.wf-dim\[data-dimmed="focus"\]:not\(\[data-selected="true"\]\)\s*\{[^}]*opacity:\s*0\.55/);
 		expect(css).toMatch(/\.wf-edge\[data-dimmed="focus"\]\s*\{[^}]*opacity:\s*0\.35/);
-		expect(css).toMatch(/\.wf-card\[data-needs-you="true"\]:not\(\[data-selected="true"\]\)\s*\{[^}]*var\(--sb-amber\)/);
+		expect(css).not.toMatch(/data-needs-you/);
 	});
 
 	it("never adds scrolling containers", () => {

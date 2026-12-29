@@ -598,3 +598,48 @@ func TestBuildReviewerExposesDeniedCommands(t *testing.T) {
 		t.Fatalf("rounds = %+v", rv.Rounds)
 	}
 }
+
+// The sub-PR merged while the worker was still applying changes: the node stays
+// integrated and says the worker is still active (issue #107).
+func TestPlanViewWorkerActiveAfterIntegration(t *testing.T) {
+	merged := func(activity domain.ActivityState, terminated, isMerged bool) Snapshot {
+		return sessionSnap(domain.StatusMerged, activity, func(s *Snapshot) {
+			s.Session.IsTerminated = terminated
+			s.Facts.PRs = []domain.PRFacts{{URL: "pr", TargetBranch: "feat/19", Merged: isMerged}}
+		})
+	}
+	for _, tc := range []struct {
+		name string
+		snap Snapshot
+		want bool
+	}{
+		{name: "merged and working", snap: merged(domain.ActivityActive, false, true), want: true},
+		{name: "merged and idle", snap: merged(domain.ActivityIdle, false, true)},
+		{name: "merged and terminated", snap: merged(domain.ActivityActive, true, true)},
+		{name: "open and working", snap: merged(domain.ActivityActive, false, false)},
+	} {
+		st := &planStore{fakeStore: newFakeStore(domain.WorkflowNode{ID: "a", WorkerSessionID: "w1"})}
+		view, err := newService(st, &fakeFacts{snaps: map[domain.WorkflowNodeID]Snapshot{"a": tc.snap}}, nil).PlanByID(context.Background(), "plan1")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := view.Nodes[0].ActiveAfterIntegration; got != tc.want {
+			t.Errorf("%s: activeAfterIntegration = %v, want %v", tc.name, got, tc.want)
+		}
+		if tc.want && (view.Nodes[0].State != "integrated" || fingerprint("integrated", tc.snap) == fingerprint("integrated", merged(domain.ActivityIdle, false, true))) {
+			t.Errorf("%s: the node must stay integrated and publish the change", tc.name)
+		}
+	}
+}
+
+func TestStateSinceKeepsTheMomentAFinalStateStarted(t *testing.T) {
+	closed := func(state string, from, to int) domain.WorkflowSegment {
+		return domain.WorkflowSegment{SubjectKind: domain.SegmentSubjectWorker, State: state, StartedAt: *endAt(from), EndedAt: endAt(to)}
+	}
+	got := stateSince(domain.WorkflowNode{}, []domain.WorkflowSegment{
+		closed("in_review", 0, 100), closed("integrated", 100, 100), closed("integrated", 500, 500),
+	})
+	if !got.Equal(*endAt(100)) {
+		t.Fatalf("stateSince = %v, want the integration time", got)
+	}
+}

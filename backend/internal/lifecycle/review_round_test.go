@@ -35,8 +35,8 @@ func (f *taggingMessenger) Send(ctx context.Context, _ domain.SessionID, _ strin
 	return nil
 }
 
-// reviewRounds gives the worker two runs of one review, the first already
-// told, plus a run of an earlier review: the pending notice is round 2.
+// reviewRounds gives the worker two runs of one reviewer, the first already
+// told, plus a run of an earlier reviewer agent: the pending notice is round 3.
 func reviewRounds(base time.Time) []domain.ReviewRun {
 	earlier := doneRun("run-old", domain.ReviewRunCompleted, domain.VerdictChangesRequested, "", "")
 	earlier.ReviewID, earlier.CreatedAt, earlier.WorkerNotice = "rev-old", base.Add(-time.Hour), domain.ReviewWorkerNoticeSent
@@ -56,8 +56,8 @@ func TestReviewDoneNoticeNamesItsReviewRound(t *testing.T) {
 	if err := m.DeliverReviewDoneNotices(ctx, "w-1"); err != nil {
 		t.Fatal(err)
 	}
-	if len(msg.origins) != 1 || msg.origins[0] != string(domain.PromptOriginReviewer) || msg.rounds[0] != 2 {
-		t.Fatalf("origins=%v rounds=%v, want one reviewer send for round 2", msg.origins, msg.rounds)
+	if len(msg.origins) != 1 || msg.origins[0] != string(domain.PromptOriginReviewer) || msg.rounds[0] != 3 {
+		t.Fatalf("origins=%v rounds=%v, want one reviewer send for round 3", msg.origins, msg.rounds)
 	}
 }
 
@@ -104,7 +104,7 @@ func TestReviewDoneNoticeInChatKeepsTheReviewerOriginAndRound(t *testing.T) {
 	if len(relay.ids) != 1 || relay.ids[0] == "" {
 		t.Fatalf("relays=%v, want one relay under a client message id", relay.ids)
 	}
-	if relay.origins[0] != string(domain.PromptOriginReviewer) || relay.rounds[0] != 2 {
-		t.Fatalf("origin=%q round=%d, want the reviewer and round 2", relay.origins[0], relay.rounds[0])
+	if relay.origins[0] != string(domain.PromptOriginReviewer) || relay.rounds[0] != 3 {
+		t.Fatalf("origin=%q round=%d, want the reviewer and round 3", relay.origins[0], relay.rounds[0])
 	}
 }

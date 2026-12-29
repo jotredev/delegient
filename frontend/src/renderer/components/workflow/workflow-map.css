@@ -95,10 +95,6 @@
 .wf-dim[data-dimmed="focus"]:not([data-selected="true"]) {
 	opacity: 0.55;
 }
-/* A card that waits on the person carries a 1 px amber mark; the selection ring wins. */
-.wf-card[data-needs-you="true"]:not([data-selected="true"]) {
-	box-shadow: 0 0 0 1px color-mix(in srgb, var(--sb-amber) 60%, transparent);
-}
 
 /* Dotted handles at both ends of every line. */
 .wf-handle.react-flow__handle {
@@ -110,9 +106,6 @@
 	background: var(--sb-lane);
 	border: 1.5px solid var(--wf-strong);
 	pointer-events: none;
-}
-.wf-handle.react-flow__handle[data-tone="return"] {
-	border-color: var(--sb-coral);
 }
 .workflow-map[data-orientation="vertical"] .wf-handle.react-flow__handle {
 	opacity: 0;
@@ -130,12 +123,6 @@
 }
 .wf-edge[data-dimmed="focus"] {
 	opacity: 0.35;
-}
-
-/* The return line's label: the mockup's coral pill on the lane. Never takes the pointer. */
-.wf-return-label {
-	color: var(--sb-coral);
-	background: color-mix(in srgb, var(--sb-coral) 16%, var(--sb-lane));
 }
 
 /* Pulses: 7px dots moved by Web Animations over transform only (see WorkflowPulses). */

@@ -353,7 +353,8 @@ type ReviewerStatus string
 
 // ReviewerStatus values.
 const (
-	// ReviewerNoPR means the session has no live PR to review yet.
+	// ReviewerNoPR means the session has no live PR to review and no settled
+	// one with a review.
 	ReviewerNoPR ReviewerStatus = "no_pr"
 	// ReviewerScheduled means a live PR exists and nothing has run on its
 	// current head yet.
@@ -442,8 +443,16 @@ func DeriveKanbanPresentation(
 		}
 	}
 	reviewer := ReviewerNoPR
-	if hasGoverning {
+	switch {
+	case hasGoverning:
 		reviewer = deriveReviewerStatus(governing.ReviewRun)
+	case len(prs) > 0 && (session.IsTerminated || !resumedAfterPRsSettled(session, prs)):
+		// With no live PR the settled one speaks, so its review is not lost
+		// when it lands. A settled PR nobody reviewed gets no new pass, so it
+		// keeps ReviewerNoPR instead of reading as scheduled.
+		if settled := settledGoverningPR(prs); settled.ReviewRun.Present {
+			reviewer = deriveReviewerStatus(settled.ReviewRun)
+		}
 	}
 
 	if session.IsTerminated {
@@ -485,7 +494,7 @@ func settledGoverningPR(prs []KanbanPRFacts) KanbanPRFacts {
 }
 
 // deriveReviewerStatus reads AO's own reviewer from the governing PR's
-// current-head review facts. The caller guarantees the PR is live.
+// current-head review facts.
 func deriveReviewerStatus(run KanbanReviewRunFacts) ReviewerStatus {
 	switch {
 	case run.Running:

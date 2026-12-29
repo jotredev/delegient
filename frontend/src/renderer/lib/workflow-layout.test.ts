@@ -3,9 +3,9 @@ import { workflowDemoPlan, type WorkflowPlan } from "../dev/workflow-demo-fixtur
 import { buildWorkflowGraph, mapId, type MapOrientation, type WorkflowGraph } from "./workflow-graph";
 import {
 	COLUMN_GAP,
+	LINK_Y,
 	NODE_WIDTH,
 	PAD,
-	RETURN_ROW_GAP,
 	ROW_GAP,
 	VERTICAL_GAP,
 	layoutWorkflow,
@@ -49,28 +49,35 @@ describe("layoutWorkflow horizontal", () => {
 		expect(ys[2] - ys[1]).toBe(100 + ROW_GAP);
 	});
 
-	it("centres the reviewer on its worker", () => {
-		const { result } = layout(workflowDemoPlan("created", "s1"));
-		const w = result.positions[mapId.worker("node-42")];
-		const r = result.positions[mapId.reviewer("node-42")];
-		expect(r.y + 40).toBe(w.y + 50);
+	it("gives every row one top and one height, the taller card's", () => {
+		const { result } = layout(workflowDemoPlan("created", "s1"), "horizontal", { [mapId.worker("node-42")]: 170 });
+		for (const [id, height] of [["node-41", 100], ["node-42", 170], ["node-43", 100], ["node-44", 100]] as const) {
+			expect(result.positions[mapId.reviewer(id)].y).toBe(result.positions[mapId.worker(id)].y);
+			expect(result.heights[mapId.worker(id)]).toBe(height);
+			expect(result.heights[mapId.reviewer(id)]).toBe(height);
+		}
 	});
 
-	it("leaves room under a worker with a return edge", () => {
+	it("keeps the same gap under a row whose review asked for changes", () => {
 		const { result } = layout(workflowDemoPlan("midflight", "s1"));
 		const y43 = result.positions[mapId.worker("node-43")].y;
 		const y44 = result.positions[mapId.worker("node-44")].y;
-		expect(y44 - y43).toBe(100 + RETURN_ROW_GAP);
+		expect(y44 - y43).toBe(100 + ROW_GAP);
 	});
 
-	it("centres single-node columns on the worker stack", () => {
-		const { result } = layout(workflowDemoPlan("created", "s1"));
+	it("centres the single cards on the worker stack, sharing one top", () => {
+		const { result } = layout(workflowDemoPlan("created", "s1"), "horizontal", { end: 52 });
 		const top = result.positions[mapId.worker("node-41")].y;
 		const bottom = result.positions[mapId.worker("node-44")].y + 100;
 		const mid = (top + bottom) / 2;
-		expect(result.positions.issue.y + 50).toBeCloseTo(mid);
-		expect(result.positions.final.y + 50).toBeCloseTo(mid);
-		expect(result.positions.end.y + 28).toBeCloseTo(mid);
+		for (const id of ["issue", "final", "sync"]) expect(result.positions[id].y + 50).toBeCloseTo(mid);
+		expect(result.positions.end.y + NODE_WIDTH.end / 2).toBe(result.positions.sync.y + LINK_Y);
+	});
+
+	it("moves everything down when a single card is taller than the stack", () => {
+		const plan = workflowDemoPlan("created", "s1");
+		const { result } = layout({ ...plan, nodes: plan.nodes.slice(0, 1) }, "horizontal", { issue: 400 });
+		expect(Math.min(...Object.values(result.positions).map((p) => p.y))).toBe(PAD);
 	});
 
 	it("same input gives the same positions", () => {
@@ -78,7 +85,7 @@ describe("layoutWorkflow horizontal", () => {
 		expect(layout(plan).result).toEqual(layout(plan).result);
 	});
 
-	it("adding a worker only moves the nodes below it and re-centres the single columns", () => {
+	it("adding a worker only moves the nodes below it and re-centres the single cards", () => {
 		const plan = workflowDemoPlan("created", "s1");
 		const extra = { ...plan.nodes[0], id: "node-45", position: 10, subIssue: { ...plan.nodes[0].subIssue, number: 45 }, dependsOn: [], dependencies: [] };
 		const before = layout(plan).result.positions;
@@ -111,24 +118,17 @@ describe("layoutWorkflow rows with a reviewer taller than its worker", () => {
 			expect(top(mapId.reviewer(below))).toBeGreaterThanOrEqual(aboveBottom);
 			expect(top(mapId.worker(below))).toBeGreaterThanOrEqual(aboveBottom);
 		}
-		expect(Math.min(...Object.values(result.positions).map((p) => p.y))).toBeGreaterThanOrEqual(PAD);
+		// The end circle sits a little higher than the cards, still inside the map's padding.
+		expect(Math.min(...Object.values(result.positions).map((p) => p.y))).toBeGreaterThanOrEqual(PAD + LINK_Y - NODE_WIDTH.end / 2);
 	});
 
-	it("keeps worker and reviewer centred on each other", () => {
+	it("stretches the worker to its taller reviewer, top aligned", () => {
 		const { result } = layout(workflowDemoPlan("created", "s1"), "horizontal", tall);
 		for (const id of ["node-43", "node-44"]) {
-			expect(result.positions[mapId.reviewer(id)].y + 105).toBe(result.positions[mapId.worker(id)].y + 50);
+			expect(result.positions[mapId.reviewer(id)].y).toBe(result.positions[mapId.worker(id)].y);
+			expect(result.heights[mapId.worker(id)]).toBe(210);
 		}
 		expect(result.positions[mapId.worker("node-44")].y - result.positions[mapId.worker("node-43")].y).toBe(210 + ROW_GAP);
-	});
-
-	it("leaves the return gap under the taller card, also in the last row", () => {
-		const plan = workflowDemoPlan("midflight", "s1");
-		const { result } = layout(plan, "horizontal", tall);
-		const bottom43 = result.positions[mapId.reviewer("node-43")].y + 210;
-		expect(result.positions[mapId.reviewer("node-44")].y).toBe(bottom43 + RETURN_ROW_GAP);
-		const last = layout({ ...plan, nodes: plan.nodes.slice(0, 3) }, "horizontal", tall).result;
-		expect(last.bounds.height).toBe(last.positions[mapId.reviewer("node-43")].y + 210 + RETURN_ROW_GAP + PAD);
 	});
 
 	it("moves nothing while every reviewer fits within its worker", () => {

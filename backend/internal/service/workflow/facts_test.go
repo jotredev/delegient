@@ -59,7 +59,7 @@ func TestSnapshotDependenciesAndStaleChangesRequest(t *testing.T) {
 		review: map[domain.SessionID]domain.Review{"wb": {ID: "rev"}},
 		runs: map[domain.SessionID][]domain.ReviewRun{"wb": {
 			{ID: "r2", ReviewID: "rev", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested, TargetSHA: "old"},
-			{ID: "other", ReviewID: "other-reviewer", Status: domain.ReviewRunRunning},
+			{ID: "r1", ReviewID: "other-reviewer", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, TargetSHA: "older"},
 		}},
 	}
 	snap, err := NewSnapshotReader(src).Snapshot(context.Background(), plan.Nodes[1], plan, false)
@@ -72,8 +72,9 @@ func TestSnapshotDependenciesAndStaleChangesRequest(t *testing.T) {
 	if snap.Facts.ChangesRequested {
 		t.Fatal("a changes request on an older commit is stale until the next review")
 	}
-	if snap.Facts.ReviewRunning || len(snap.Runs) != 1 {
-		t.Fatalf("only the node's reviewer runs count: running=%v runs=%d", snap.Facts.ReviewRunning, len(snap.Runs))
+	// The earlier reviewer agent's run stays in the node's history.
+	if snap.Facts.ReviewRunning || len(snap.Runs) != 2 {
+		t.Fatalf("every reviewer's runs count: running=%v runs=%d", snap.Facts.ReviewRunning, len(snap.Runs))
 	}
 	if got := snap.State(); got != domain.NodeInReview {
 		t.Fatalf("state = %s", got)
@@ -170,5 +171,28 @@ func TestCorrectionPRReopensItsPartWithoutBlockingDependents(t *testing.T) {
 	waiting, _, err := reader.WaitingOn(context.Background(), []domain.WorkflowPlan{plan}, 21)
 	if err != nil || len(waiting) != 0 {
 		t.Fatalf("waiting on = %v, err = %v", waiting, err)
+	}
+}
+
+// After the reviewer agent changes, the newest review row has no verdict yet.
+// The rounds the previous agent gave must stay on the node (issue #107).
+func TestSnapshotKeepsRoundsWhenTheReviewerAgentChanges(t *testing.T) {
+	src := &srcFake{
+		sessions: map[domain.SessionID]domain.Session{"w1": workerSession("w1", domain.StatusReviewPending)},
+		review:   map[domain.SessionID]domain.Review{"w1": {ID: "rev-codex", Harness: "codex"}},
+		runs: map[domain.SessionID][]domain.ReviewRun{"w1": {
+			{ID: "r3", ReviewID: "rev-codex", Status: domain.ReviewRunRunning, CreatedAt: t0.Add(2 * time.Hour)},
+			{ID: "r2", ReviewID: "rev-claude", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved, CreatedAt: t0.Add(time.Hour)},
+			{ID: "r1", ReviewID: "rev-claude", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested, CreatedAt: t0},
+		}},
+	}
+	node := domain.WorkflowNode{ID: "a", WorkerSessionID: "w1"}
+	snap, err := NewSnapshotReader(src).Snapshot(context.Background(), node, domain.WorkflowPlan{IssueBranch: "feat/19"}, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rounds := domain.OrderReviewRounds(snap.Runs)
+	if len(rounds) != 2 || rounds[0].ID != "r1" || rounds[1].ID != "r2" || !snap.Facts.ReviewRunning {
+		t.Fatalf("rounds = %+v running=%v", rounds, snap.Facts.ReviewRunning)
 	}
 }

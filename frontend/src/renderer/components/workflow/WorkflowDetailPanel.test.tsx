@@ -109,7 +109,7 @@ describe("card and panel agree", () => {
 
 	it("a reviewer card and its panel show the same status", () => {
 		const card = cardPill(ReviewerNode, "reviewer:node-43");
-		expect(card).toBe("Requested changes");
+		expect(card).toBe("Asked for changes");
 		renderPanel("reviewer:node-43");
 		const panel = screen.getByTestId("workflow-detail-panel");
 		expect(within(panel).getAllByText(card).length).toBeGreaterThan(0);

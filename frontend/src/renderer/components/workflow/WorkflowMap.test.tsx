@@ -113,7 +113,7 @@ afterEach(() => {
 });
 
 describe("WorkflowMap", () => {
-	it("ReturnLineAppearsWhenChangesArriveLater", async () => {
+	it("the worker to reviewer line turns coral when changes arrive later, with no extra line", async () => {
 		const base = workflowDemoPlan("midflight", "s1");
 		const plain = {
 			...base,
@@ -125,7 +125,9 @@ describe("WorkflowMap", () => {
 		};
 		const { container, rerenderPlan } = renderMap(plain);
 		await settle();
-		expect(container.querySelector("[data-workflow-return-label]")).toBeNull();
+		const line = () => container.querySelector('[data-edge-id="review:node-43"]');
+		expect(line()?.getAttribute("stroke")).toBe("var(--wf-edge)");
+		const lines = container.querySelectorAll("[data-edge-id]").length;
 		rerenderPlan({
 			...plain,
 			nodes: plain.nodes.map((n) =>
@@ -135,7 +137,8 @@ describe("WorkflowMap", () => {
 			),
 		});
 		await settle();
-		expect(container.querySelector("[data-workflow-return-label]")).not.toBeNull();
+		expect(line()?.getAttribute("stroke")).toBe("var(--sb-coral)");
+		expect(container.querySelectorAll("[data-edge-id]")).toHaveLength(lines);
 	});
 
 	it("renders one node per map node from a plan", async () => {
@@ -172,6 +175,29 @@ describe("WorkflowMap", () => {
 		const ys = ids.map((id) => nodePosition(container, id).y);
 		expect([...ys].sort((a, b) => a - b)).toEqual(ys);
 		expect(new Set(ys).size).toBe(ids.length);
+	});
+
+	it("stretches both cards of a row to one height without growing on the next measure", async () => {
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		await settle();
+		const height = (id: string) => (container.querySelector(`[data-workflow-node="${id}"]`) as HTMLElement).style.minHeight;
+		// The mock gives every element the same height, so a card is its content plus its footer.
+		expect(height("worker:node-41")).toBe("240px");
+		expect(height("reviewer:node-41")).toBe("240px");
+		expect(height("issue")).toBe("");
+		expect(nodePosition(container, "worker:node-41").y).toBe(nodePosition(container, "reviewer:node-41").y);
+	});
+
+	it("never fits to a hidden pane, and fits the layout of the pane's own orientation", async () => {
+		paneWidth = 0;
+		const { container } = renderMap(workflowDemoPlan("midflight", "s1"));
+		await settle();
+		expect(setViewportSpy).not.toHaveBeenCalled();
+		paneWidth = 1000;
+		await settle();
+		expect((container.querySelector("[data-workflow-map-pane]") as HTMLElement).dataset.orientation).toBe("horizontal");
+		expect(setViewportSpy).toHaveBeenCalledTimes(1);
 	});
 
 	it("does not refit when the plan refetches with the same structure", async () => {

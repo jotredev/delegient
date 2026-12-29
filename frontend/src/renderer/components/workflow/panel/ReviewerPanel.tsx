@@ -7,7 +7,7 @@ import { formatClockTime } from "../../../lib/format-clock";
 import { formatTimeCompact } from "../../../lib/format-time";
 import { mapId } from "../../../lib/workflow-graph";
 import { lastRound, reviewerFailureView, reviewerNextKey, roundVerdict, ruleChecksOf, type RoundVerdict, type RuleCheck } from "../../../lib/workflow-panel-model";
-import { type StateView, reviewerPillView, toneClass, workerPillView } from "../../../lib/workflow-presentation";
+import { type StateView, reviewerCardView, toneClass, workerPillView } from "../../../lib/workflow-presentation";
 import { resolveAgentLine } from "../../../lib/workflow-agent";
 import { cn } from "../../../lib/utils";
 import { ChatMarkdown } from "../../chat/ChatMarkdown";
@@ -94,7 +94,7 @@ export function ReviewerPanel({ plan, node, layout, onClose, onSelect }: {
 			</PanelFrame>
 		);
 	}
-	const view = reviewerPillView(reviewer);
+	const view = reviewerCardView(reviewer, node);
 	const latest = lastRound(reviewer);
 	const spec = resolveAgentLine({ agent: reviewer.agent || reviewer.plannedAgent || "", model: latest?.reviewerModel ?? "", effort: "" }, defaults.reviewer);
 	const worker = resolveAgentLine({ agent: node.agent, model: "", effort: "" }, defaults.worker);
