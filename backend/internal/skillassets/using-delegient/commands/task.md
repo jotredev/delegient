@@ -4,8 +4,9 @@ Hand a task to Delegient and learn from the exit code whether the agent
 really picked it up. Use it from scripts or from a coding agent outside
 Delegient, for example when a user says "send this task to Delegient".
 
-By default the project's orchestrator receives the task, plans it, and starts
-workers. With `--worker`, a single worker session takes it directly; use that
+By default an orchestrator of the project receives the task, plans it, and starts
+workers: the one named by `--orchestrator`, else your own session's inside a
+Delegient session, else the newest one (started if there is none). With `--worker`, a single worker session takes it directly; use that
 for a small, one-off change.
 
 ## Syntax
@@ -21,6 +22,7 @@ delegient task wait <task-id> [--timeout <duration>] [--json]
 | Flag | Meaning | Default / Required |
 |---|---|---|
 | `--project string` | Project id | `DELEGIENT_PROJECT_ID`, then the registered project that contains the current directory |
+| `--orchestrator string` | Orchestrator session to send the task to (not with `--worker`) | This session's orchestrator, else the project's newest |
 | `--worker` | Give the task to one worker instead of the orchestrator | Off |
 | `--agent string` | Agent for the worker (only with `--worker`) | The project's worker agent |
 | `--base string` | Base branch for the worker (only with `--worker`) | The project's default branch |
