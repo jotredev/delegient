@@ -8,6 +8,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/httpd/apierr"
+	"github.com/aoagents/agent-orchestrator/backend/pkg/contract"
 )
 
 func planNotFound() error {
@@ -240,11 +241,22 @@ func (s *Service) buildPlan(ctx context.Context, plan domain.WorkflowPlan) (Plan
 		StartedAt: plan.StartedAt, FinishedAt: plan.FinishedAt, ServerNow: now, UpdatedAt: plan.UpdatedAt,
 		Nodes: make([]NodeView, 0, len(plan.Nodes)),
 	}
-	finalPR, err := s.finalPR(ctx, plan)
+	finalPR, finalFacts, err := s.finalPR(ctx, plan)
 	if err != nil {
 		return PlanView{}, err
 	}
 	view.FinalPR = finalPR
+	// Nothing marks the plan integrated when only its final PR lands, so the
+	// read model says it.
+	if finalPR != nil && finalPR.State == "merged" && plan.Status != domain.WorkflowPlanAbandoned {
+		view.Status = string(domain.WorkflowPlanIntegrated)
+		if view.FinishedAt == nil && !finalFacts.StateChangedAt.IsZero() {
+			view.FinishedAt = &finalFacts.StateChangedAt
+		}
+	}
+	if view.FinalReview, err = s.finalReview(ctx, plan, finalPR, finalFacts.HeadSHA); err != nil {
+		return PlanView{}, err
+	}
 	view.Issue.Sync = s.issueSync(ctx, plan)
 	view.OrchestratorWaiting = s.orchestratorWaiting(ctx, plan)
 
@@ -276,16 +288,16 @@ func workerEverRan(segs []domain.WorkflowSegment) bool {
 	return false
 }
 
-func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*FinalPRView, error) {
+func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*FinalPRView, domain.PRFacts, error) {
 	pr, ok, err := s.d.Facts.FinalPR(ctx, plan)
 	if err != nil {
-		return nil, err
+		return nil, domain.PRFacts{}, err
 	}
 	if !ok {
 		if plan.FinalPRURL == "" {
-			return nil, nil
+			return nil, pr, nil
 		}
-		return &FinalPRView{URL: plan.FinalPRURL, CI: string(domain.CIUnknown)}, nil
+		return &FinalPRView{URL: plan.FinalPRURL, CI: string(domain.CIUnknown)}, pr, nil
 	}
 	view := &FinalPRView{
 		URL: pr.URL, Number: pr.Number, State: prStateName(pr), CI: string(pr.CI),
@@ -294,7 +306,7 @@ func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*Final
 	if dr, ok := s.d.Facts.(PRDetailsReader); ok {
 		d, found, err := dr.FinalPRDetails(ctx, pr)
 		if err != nil {
-			return nil, err
+			return nil, domain.PRFacts{}, err
 		}
 		if found {
 			if !d.OpenedAt.IsZero() {
@@ -311,7 +323,56 @@ func (s *Service) finalPR(ctx context.Context, plan domain.WorkflowPlan) (*Final
 			}
 		}
 	}
-	return view, nil
+	return view, pr, nil
+}
+
+// finalReview reads the reviews the orchestrator asked for on the final PR.
+// The status follows the standing of its current commit, as merging does.
+func (s *Service) finalReview(ctx context.Context, plan domain.WorkflowPlan, pr *FinalPRView, headSHA string) (*ReviewerView, error) {
+	var snap Snapshot
+	src, ok := s.d.Facts.(FinalReviewReader)
+	if ok && pr != nil && plan.OrchestratorSessionID != "" {
+		var err error
+		snap.Runs, snap.ThreadsByReview, err = src.ReviewRuns(ctx, plan.OrchestratorSessionID, pr.URL)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if len(snap.Runs) == 0 {
+		rv := s.buildReviewer(snap)
+		return &rv, nil
+	}
+	standing := domain.StandingReview(snap.Runs, pr.URL, headSHA)
+	snap.Review = &domain.Review{ID: snap.Runs[0].ReviewID, Harness: snap.Runs[0].Harness}
+	snap.Facts.ReviewRunning = standing.Running
+	rv := s.buildReviewer(snap)
+	rv.Status = string(standingStatus(standing, snap.Runs, headSHA))
+	return &rv, nil
+}
+
+// standingStatus words a PR's standing review. runs are that PR's, newest first.
+func standingStatus(standing domain.ReviewStanding, runs []domain.ReviewRun, headSHA string) domain.ReviewerStatus {
+	switch {
+	case standing.Running:
+		return contract.ReviewerReviewing
+	case standing.ChangesRequested:
+		return contract.ReviewerChangesRequested
+	case standing.Approved:
+		return contract.ReviewerApproved
+	}
+	for _, run := range runs {
+		if headSHA != "" && run.TargetSHA != headSHA {
+			continue
+		}
+		switch run.Status {
+		case domain.ReviewRunFailed:
+			return contract.ReviewerFailed
+		case domain.ReviewRunCancelled:
+			return contract.ReviewerCancelled
+		}
+		break
+	}
+	return contract.ReviewerNoPR
 }
 
 func (s *Service) projectConfig(ctx context.Context, id domain.ProjectID) (domain.ProjectConfig, bool) {

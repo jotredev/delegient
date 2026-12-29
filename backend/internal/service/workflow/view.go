@@ -18,12 +18,15 @@ type PlanView struct {
 	Issue                 IssueView    `json:"issue"`
 	DefaultBranch         string       `json:"defaultBranch"`
 	FinalPR               *FinalPRView `json:"finalPr"`
-	EstimateSeconds       *int64       `json:"estimateSeconds"`
-	StartedAt             *time.Time   `json:"startedAt"`
-	FinishedAt            *time.Time   `json:"finishedAt"`
-	ServerNow             time.Time    `json:"serverNow"`
-	UpdatedAt             time.Time    `json:"updatedAt"`
-	Nodes                 []NodeView   `json:"nodes"`
+	// FinalReview is the reviewer lane of the final PR, the one review of the
+	// issue. Status no_pr means none was requested for its current commit.
+	FinalReview     *ReviewerView `json:"finalReview"`
+	EstimateSeconds *int64        `json:"estimateSeconds"`
+	StartedAt       *time.Time    `json:"startedAt"`
+	FinishedAt      *time.Time    `json:"finishedAt"`
+	ServerNow       time.Time     `json:"serverNow"`
+	UpdatedAt       time.Time     `json:"updatedAt"`
+	Nodes           []NodeView    `json:"nodes"`
 	// OrchestratorWaiting is true while the orchestrator session has an open
 	// question or permission request for the person.
 	OrchestratorWaiting bool       `json:"orchestratorWaiting"`
@@ -111,7 +114,7 @@ type SubIssueView struct {
 // integrated.
 type DependencyView struct {
 	NodeID     string `json:"nodeId"`
-	State      string `json:"state" enum:"waiting_deps,queued,working,waiting_ci,in_review,fixing,waiting_human,ready_to_integrate,integrated,failed,terminated"`
+	State      string `json:"state" enum:"waiting_deps,queued,working,waiting_ci,in_review,fixing,waiting_human,ready_to_integrate,integrated,done,failed,terminated"`
 	Integrated bool   `json:"integrated"`
 }
 
@@ -263,7 +266,7 @@ type NodeView struct {
 	Position   int          `json:"position"`
 	SubIssue   SubIssueView `json:"subIssue"`
 	Branch     string       `json:"branch"`
-	State      string       `json:"state" enum:"waiting_deps,queued,working,waiting_ci,in_review,fixing,waiting_human,ready_to_integrate,integrated,failed,terminated"`
+	State      string       `json:"state" enum:"waiting_deps,queued,working,waiting_ci,in_review,fixing,waiting_human,ready_to_integrate,integrated,done,failed,terminated"`
 	StateSince time.Time    `json:"stateSince"`
 	// DisplayStatus is the worker session's derived status, the one value every
 	// surface shows. Empty when the node has no session. State above only

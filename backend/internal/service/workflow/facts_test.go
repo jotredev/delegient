@@ -15,6 +15,16 @@ type srcFake struct {
 	review   map[domain.SessionID]domain.Review
 	runs     map[domain.SessionID][]domain.ReviewRun
 	records  []domain.SessionRecord
+	reports  map[domain.SessionID][]domain.ReportRecord
+	stored   map[string]domain.PullRequest
+}
+
+func (s *srcFake) ListReportsBySession(_ context.Context, id domain.SessionID) ([]domain.ReportRecord, error) {
+	return s.reports[id], nil
+}
+func (s *srcFake) GetPR(_ context.Context, url string) (domain.PullRequest, bool, error) {
+	v, ok := s.stored[url]
+	return v, ok, nil
 }
 
 func (s *srcFake) GetSession(_ context.Context, id domain.SessionID) (domain.Session, bool, error) {

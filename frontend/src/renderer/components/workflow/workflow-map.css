@@ -141,9 +141,6 @@
 .wf-pulse[data-tone="working"] {
 	background: var(--sb-blue);
 }
-.wf-pulse[data-tone="return"] {
-	background: var(--sb-coral);
-}
 .wf-pulse[data-dimmed="true"] {
 	opacity: 0.15;
 }

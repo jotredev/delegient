@@ -22,8 +22,10 @@ const (
 	NodeWaitingHuman     WorkflowNodeState = "waiting_human"
 	NodeReadyToIntegrate WorkflowNodeState = "ready_to_integrate"
 	NodeIntegrated       WorkflowNodeState = "integrated"
-	NodeFailed           WorkflowNodeState = "failed"
-	NodeTerminated       WorkflowNodeState = "terminated"
+	// NodeDone is a part that ended without a PR: its worker reported done.
+	NodeDone       WorkflowNodeState = "done"
+	NodeFailed     WorkflowNodeState = "failed"
+	NodeTerminated WorkflowNodeState = "terminated"
 )
 
 // SegmentStopped is the time-segment state recorded while agents were stopped
@@ -62,7 +64,7 @@ func (s WorkflowNodeState) IsWait() bool {
 
 // IsFinal reports whether the node needs no further tracking.
 func (s WorkflowNodeState) IsFinal() bool {
-	return s == NodeIntegrated || s == NodeFailed || s == NodeTerminated
+	return s == NodeIntegrated || s == NodeDone || s == NodeFailed || s == NodeTerminated
 }
 
 // NodeFacts are the durable facts DeriveNodeState reads.
@@ -87,6 +89,8 @@ type NodeFacts struct {
 	// WorkerGone is true when the node ran a worker whose session row no longer
 	// exists (deleted); the node keeps its history and reads as terminated.
 	WorkerGone bool
+	// ReportedDone is true when the worker's latest report says it finished.
+	ReportedDone bool
 }
 
 // SubPR picks the PR that represents the node: the most recently updated open
@@ -117,7 +121,27 @@ func (f NodeFacts) SubPR() (PRFacts, bool) {
 	return merged, hasMerged
 }
 
-// DeriveNodeState derives a node's state. Precedence: integrated, terminated or
+// finishedWithoutPR is true for a worker that reported done, never had a PR and
+// is not working any more. Closing its session afterwards changes nothing.
+func (f NodeFacts) finishedWithoutPR() bool {
+	s := f.Session
+	if !f.ReportedDone || len(f.PRs) > 0 || s == nil {
+		return false
+	}
+	if s.IsTerminated || s.Status == StatusTerminated || s.Status == StatusExited {
+		return true
+	}
+	return !s.atWork() && s.Status != StatusNeedsInput && !s.Activity.State.NeedsInput()
+}
+
+// atWork is true while a live session's agent, or a task it left running, works.
+func (s *Session) atWork() bool {
+	return s.Activity.State == ActivityActive || s.Status == StatusWorking ||
+		s.DisplayStatus == contract.DisplayBackgroundTask
+}
+
+// DeriveNodeState derives a node's state. Precedence: integrated, done without a
+// PR, terminated or
 // failed, waiting_human, fixing, in_review, ready_to_integrate, waiting_ci,
 // working, then queued or waiting_deps. A part needs no review to be ready: only
 // a running or changes-requested one holds it.
@@ -125,6 +149,9 @@ func DeriveNodeState(f NodeFacts) WorkflowNodeState {
 	pr, hasPR := f.SubPR()
 	if hasPR && pr.Merged {
 		return NodeIntegrated
+	}
+	if f.finishedWithoutPR() {
+		return NodeDone
 	}
 	s := f.Session
 	if s == nil {
@@ -145,8 +172,7 @@ func DeriveNodeState(f NodeFacts) WorkflowNodeState {
 	if s.Status == StatusNeedsInput || s.Activity.State.NeedsInput() {
 		return NodeWaitingHuman
 	}
-	active := s.Activity.State == ActivityActive || s.Status == StatusWorking ||
-		s.DisplayStatus == contract.DisplayBackgroundTask
+	active := s.atWork()
 	ciFailing := (hasPR && pr.CI == CIFailing) || s.Status == StatusCIFailed
 	changes := f.ChangesRequested || s.Status == StatusChangesRequested || (hasPR && pr.Review == ReviewChangesRequest)
 	if active && (ciFailing || changes) {

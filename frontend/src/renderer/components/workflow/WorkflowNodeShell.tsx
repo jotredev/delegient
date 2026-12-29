@@ -1,5 +1,5 @@
 import { Handle, Position, useUpdateNodeInternals } from "@xyflow/react";
-import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { cn } from "../../lib/utils";
 import type { MapNodeKind, MapOrientation } from "../../lib/workflow-graph";
 import { LINK_Y, NODE_WIDTH } from "../../lib/workflow-layout";
@@ -19,8 +19,8 @@ export function handlesFor(kind: MapNodeKind, orientation: MapOrientation): Hand
 		orientation === "vertical"
 			? [
 					{ id: "in", type: "target", position: Position.Left },
-					...(kind === "end" ? [] : [{ id: "out-spine", type: "source", position: Position.Bottom, style: spine } as const]),
-					...(kind === "reviewer" ? [{ id: "out-rail", type: "source", position: Position.Right } as const] : []),
+					...(kind === "end" || kind === "worker" ? [] : [{ id: "out-spine", type: "source", position: Position.Bottom, style: spine } as const]),
+					...(kind === "worker" ? [{ id: "out-rail", type: "source", position: Position.Right } as const] : []),
 					...(kind === "final" ? [{ id: "in-rail", type: "target", position: Position.Right } as const] : []),
 				]
 			: [
@@ -113,24 +113,6 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 	useEffect(() => {
 		updateRef.current(id);
 	}, [handleKey, id]);
-	const { rowHeights, reportHeight } = useWorkflowMap();
-	const contentRef = useRef<HTMLDivElement>(null);
-	const footerRef = useRef<HTMLDivElement>(null);
-	// The content and footer layers keep their natural height inside a stretched card (the footer
-	// only moves to the bottom): measuring them, and not the card, keeps the imposed row height out
-	// of the next layout.
-	useLayoutEffect(() => {
-		const content = contentRef.current;
-		if (!content || !reportHeight) return;
-		// offsetTop is the card's padding, the same above and below.
-		const measure = () => reportHeight(id, content.offsetTop * 2 + content.offsetHeight + (footerRef.current?.offsetHeight ?? 0));
-		measure();
-		if (typeof ResizeObserver === "undefined") return;
-		const observer = new ResizeObserver(measure);
-		observer.observe(content);
-		if (footerRef.current) observer.observe(footerRef.current);
-		return () => observer.disconnect();
-	}, [id, reportHeight]);
 	return (
 		<div
 			className={cn("wf-card wf-dim pointer-events-auto relative flex flex-col rounded-[14px] text-left", compact ? "p-3" : "p-3.5", className)}
@@ -139,7 +121,7 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 			data-needs-you={needsYou ? "true" : undefined}
 			data-selected={selected ? "true" : undefined}
 			data-workflow-node={id}
-			style={{ width: NODE_WIDTH[kind], minHeight: rowHeights?.[id] }}
+			style={{ width: NODE_WIDTH[kind] }}
 			{...hoverProps}
 		>
 			<button
@@ -152,7 +134,7 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 				type="button"
 			/>
 			<NodeHandles handles={handles} />
-			<div className={cn("pointer-events-none relative flex flex-col", compact ? "gap-2" : "gap-2.5")} ref={contentRef}>
+			<div className={cn("pointer-events-none relative flex flex-col", compact ? "gap-2" : "gap-2.5")}>
 				{top || action ? (
 					<div className="flex items-center gap-2">
 						{/* A cut pill takes the pointer, so its click has to open the card from here. */}
@@ -165,7 +147,7 @@ export function WorkflowNodeShell({ id, kind, label, handles, top, body, footer,
 				{body ? <div className="flex flex-col gap-1">{body}</div> : null}
 			</div>
 			{footer ? (
-				<div className={cn("pointer-events-none relative mt-auto flex items-center gap-2 text-xs text-muted-foreground", compact ? "pt-2" : "pt-2.5")} ref={footerRef}>
+				<div className={cn("pointer-events-none relative mt-auto flex items-center gap-2 text-xs text-muted-foreground", compact ? "pt-2" : "pt-2.5")}>
 					{footer}
 				</div>
 			) : null}

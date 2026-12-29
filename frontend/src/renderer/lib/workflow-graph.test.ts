@@ -14,19 +14,22 @@ describe("buildWorkflowGraph", () => {
 			expect(buildWorkflowGraph(workflowDemoPlan(scenario, "s1"), "horizontal").nodes.some((n) => n.type === "sync")).toBe(true);
 		}
 		const empty = { ...workflowDemoPlan("created", "s1"), nodes: [] };
-		expect(buildWorkflowGraph(empty, "vertical").nodes.map((n) => n.type)).toEqual(["issue", "final", "sync", "end"]);
+		expect(buildWorkflowGraph(empty, "vertical").nodes.map((n) => n.type)).toEqual(["issue", "final", "reviewer", "sync", "end"]);
 	});
 
-	it("created plan has issue, one worker and one reviewer per sub-issue, final, sync ghost and end", () => {
-		const graph = buildWorkflowGraph(workflowDemoPlan("created", "s1"), "horizontal");
-		const types = graph.nodes.map((n) => n.type);
-		expect(types.filter((t) => t === "issue")).toHaveLength(1);
-		expect(types.filter((t) => t === "worker")).toHaveLength(4);
-		expect(types.filter((t) => t === "reviewer")).toHaveLength(4);
-		expect(types.filter((t) => t === "final")).toHaveLength(1);
-		expect(types.filter((t) => t === "end")).toHaveLength(1);
-		const sync = graph.nodes.find((n) => n.type === "sync");
-		expect(sync?.data).toMatchObject({ kind: "sync", node: null });
+	it("draws issue, workers, final PR, one reviewer after it, sync and end, in that order, in both orientations", () => {
+		for (const orientation of ["horizontal", "vertical"] as const) {
+			for (const scenario of ["created", "midflight", "done"] as const) {
+				const graph = buildWorkflowGraph(workflowDemoPlan(scenario, "s1"), orientation);
+				expect(graph.nodes.map((n) => n.type)).toEqual(["issue", "worker", "worker", "worker", "worker", "final", "reviewer", "sync", "end"]);
+				expect(graph.nodes.filter((n) => n.type === "reviewer").map((n) => n.id)).toEqual([mapId.review]);
+				for (const worker of graph.nodes.filter((n) => n.type === "worker")) {
+					expect(graph.edges.filter((e) => e.source === worker.id).map((e) => e.target)).toEqual(["final"]);
+				}
+				expect(edge(graph.edges, "final", mapId.review)?.data.kind).toBe("review");
+				expect(edge(graph.edges, mapId.review, "sync")?.data.kind).toBe("tail");
+			}
+		}
 	});
 
 	it("every sub-issue hangs from the issue, none from another worker", () => {
@@ -45,30 +48,23 @@ describe("buildWorkflowGraph", () => {
 		expect(workers.map((n) => n.id)).toEqual(plan.nodes.map((n) => mapId.worker(n.id)));
 	});
 
-	it("e2e node gets a synthesized waiting_pr reviewer", () => {
-		const graph = buildWorkflowGraph(workflowDemoPlan("midflight", "s1"), "horizontal");
-		const reviewer = graph.nodes.find((n) => n.id === mapId.reviewer("node-44"));
-		expect(reviewer?.data).toMatchObject({
-			kind: "reviewer",
-			synthesized: true,
-			reviewer: { reviewId: "", agent: "", rounds: [], ruleChecksAvailable: false, failedAttempts: 0, state: "waiting_pr", status: "no_pr" },
-		});
+	it("an integrated part's line to the final PR is merged; a part that finished without a PR is settled but not merged", () => {
+		const plan = withNode(workflowDemoPlan("midflight", "s1"), 44, { state: "done" });
+		const graph = buildWorkflowGraph(plan, "horizontal");
+		expect(edge(graph.edges, mapId.worker("node-41"), "final")?.data).toMatchObject({ kind: "merge", integrated: true });
+		expect(edge(graph.edges, mapId.worker("node-42"), "final")?.data).toMatchObject({ integrated: false, dashed: true });
+		expect(edge(graph.edges, mapId.worker("node-44"), "final")?.data).toMatchObject({ integrated: false, dashed: false });
 	});
 
-	it("reviewer approved + worker integrated makes the merge edge integrated", () => {
-		const graph = buildWorkflowGraph(workflowDemoPlan("midflight", "s1"), "horizontal");
-		expect(edge(graph.edges, mapId.reviewer("node-41"), "final")?.data).toMatchObject({ kind: "merge", integrated: true });
-		expect(edge(graph.edges, mapId.reviewer("node-42"), "final")?.data.integrated).toBe(false);
-	});
-
-	it("changes_requested draws the worker to reviewer line in coral, in both orientations, with no extra line", () => {
-		const plan = workflowDemoPlan("midflight", "s1");
+	it("changes asked on the final PR draw its review line in coral, in both orientations, until it merges", () => {
+		const base = workflowDemoPlan("midflight", "s1");
+		const asked = { ...base, finalReview: { ...base.finalReview!, status: "changes_requested" as const } };
 		for (const orientation of ["horizontal", "vertical"] as const) {
-			const graph = buildWorkflowGraph(plan, orientation);
-			expect(edge(graph.edges, mapId.worker("node-43"), mapId.reviewer("node-43"))?.data.changes).toBe(true);
-			expect(edge(graph.edges, mapId.worker("node-41"), mapId.reviewer("node-41"))?.data.changes).toBe(false);
-			expect(edge(graph.edges, mapId.reviewer("node-43"), mapId.worker("node-43"))).toBeUndefined();
+			expect(edge(buildWorkflowGraph(asked, orientation).edges, "final", mapId.review)?.data.changes).toBe(true);
+			expect(edge(buildWorkflowGraph(base, orientation).edges, "final", mapId.review)?.data.changes).toBe(false);
 		}
+		const merged = { ...asked, finalPr: { ...asked.finalPr!, state: "merged" as const } };
+		expect(edge(buildWorkflowGraph(merged, "horizontal").edges, "final", mapId.review)?.data.changes).toBe(false);
 	});
 
 	it("working worker pulses on its plan edge", () => {
@@ -77,23 +73,12 @@ describe("buildWorkflowGraph", () => {
 		expect(edge(graph.edges, "issue", mapId.worker("node-41"))?.data.pulse).toBe("none");
 	});
 
-	it("a fixing worker pulses the short line back, not its plan edge, and only horizontally", () => {
-		const plan = workflowDemoPlan("midflight", "s1");
-		const graph = buildWorkflowGraph(plan, "horizontal");
-		expect(edge(graph.edges, "issue", mapId.worker("node-43"))?.data.pulse).toBe("none");
-		expect(edge(graph.edges, mapId.worker("node-43"), mapId.reviewer("node-43"))?.data.pulse).toBe("return");
-		const vertical = buildWorkflowGraph(plan, "vertical");
-		expect(edge(vertical.edges, mapId.worker("node-43"), mapId.reviewer("node-43"))?.data.pulse).toBe("none");
-	});
-
-	it("a reviewing reviewer pulses the review edge", () => {
+	it("a running final review pulses its line", () => {
 		const base = workflowDemoPlan("midflight", "s1");
-		const plan = withNode(base, 42, {
-			state: "in_review",
-			reviewer: { agent: "codex", reviewId: "r", rounds: [], ruleChecksAvailable: true, failedAttempts: 0, state: "reviewing", status: "reviewing" },
-		});
+		const plan = { ...base, finalReview: { ...base.finalReview!, status: "reviewing" as const } };
 		const graph = buildWorkflowGraph(plan, "horizontal");
-		expect(edge(graph.edges, mapId.worker("node-42"), mapId.reviewer("node-42"))?.data.pulse).toBe("working");
+		expect(edge(graph.edges, "final", mapId.review)?.data.pulse).toBe("working");
+		expect(activeNodeIds(graph)?.has(mapId.review)).toBe(true);
 	});
 
 	it("waitingOn lists dependencies with integrated flags", () => {
@@ -112,7 +97,7 @@ describe("buildWorkflowGraph", () => {
 		const related = relatedNodeIds(graph, mapId.worker("node-43"));
 		expect(related.has(mapId.worker("node-43"))).toBe(true);
 		expect(related.has("issue")).toBe(true);
-		expect(related.has(mapId.reviewer("node-43"))).toBe(true);
+		expect(related.has("final")).toBe(true);
 		expect(related.has(mapId.worker("node-41"))).toBe(true); // waited on
 		expect(related.has(mapId.worker("node-44"))).toBe(true); // dependent
 		expect(related.has(mapId.worker("node-42"))).toBe(false);
@@ -135,18 +120,19 @@ describe("buildWorkflowGraph", () => {
 
 	it("tail edges are integrated when the plan is integrated", () => {
 		const graph = buildWorkflowGraph(workflowDemoPlan("done", "s1"), "horizontal");
-		expect(edge(graph.edges, "final", "sync")?.data).toMatchObject({ kind: "tail", integrated: true });
+		expect(edge(graph.edges, mapId.review, "sync")?.data).toMatchObject({ kind: "tail", integrated: true });
 		expect(edge(graph.edges, "sync", "end")?.data.integrated).toBe(true);
 		const mid = buildWorkflowGraph(workflowDemoPlan("midflight", "s1"), "horizontal");
-		expect(edge(mid.edges, "final", "sync")?.data.integrated).toBe(false);
+		expect(edge(mid.edges, mapId.review, "sync")?.data.integrated).toBe(false);
 	});
 
 	it("vertical orientation uses spine and rail handles", () => {
 		const graph = buildWorkflowGraph(workflowDemoPlan("midflight", "s1"), "vertical");
 		const plan = edge(graph.edges, "issue", mapId.worker("node-41"));
 		expect(plan).toMatchObject({ sourceHandle: "out-spine", targetHandle: "in" });
-		const merge = edge(graph.edges, mapId.reviewer("node-41"), "final");
+		const merge = edge(graph.edges, mapId.worker("node-41"), "final");
 		expect(merge).toMatchObject({ sourceHandle: "out-rail", targetHandle: "in-rail" });
+		expect(edge(graph.edges, "final", mapId.review)).toMatchObject({ sourceHandle: "out-spine", targetHandle: "in" });
 	});
 
 	it("is stable: same input, deep-equal output", () => {

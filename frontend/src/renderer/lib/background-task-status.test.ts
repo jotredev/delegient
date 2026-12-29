@@ -3,7 +3,7 @@ import en from "../i18n/en.json";
 import es from "../i18n/es.json";
 import { getSessionRowIndicator, getSessionStatusDotView } from "./session-presentation";
 import { getDisplayStatusPresentation } from "@aoagents/product-ui";
-import { isReturned, workerNextStep, workerPillView } from "./workflow-presentation";
+import { workerNextStep, workerPillView } from "./workflow-presentation";
 
 // A worker that ended its turn and waits on a background task must not read as
 // idle anywhere: sidebar, board and workflow map all draw the same table row.
@@ -30,7 +30,6 @@ describe("Background task status", () => {
 
 	it("keeps the requested changes as the next step while the worker is busy", () => {
 		const reviewer = { status: "changes_requested" as const, rounds: [] };
-		expect(isReturned(node, reviewer)).toBe(true);
 		expect(workerNextStep(node, reviewer)?.key).toBe("workflow.next.fixComments");
 		expect(workerNextStep(node, null)).toBeNull();
 	});

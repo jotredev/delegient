@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { workflowDemoPlan } from "../dev/workflow-demo-fixture";
 import type { WorkflowNode, WorkflowReviewer } from "./workflow-graph";
-import { estimateTotal, finalPrChecklist, issueTally, lastRound, reviewerNextKey, roundVerdict, ruleChecksOf, subIssueNodes } from "./workflow-panel-model";
+import { estimateTotal, finalPrChecklist, issueTally, lastRound, roundVerdict, ruleChecksOf, subIssueNodes } from "./workflow-panel-model";
 
 const plan = workflowDemoPlan("midflight", "orch");
 const node = (number: number) => plan.nodes.find((n) => n.subIssue.number === number) as WorkflowNode;
@@ -20,24 +20,13 @@ describe("roundVerdict", () => {
 	});
 });
 
-describe("lastRound and reviewerNextKey", () => {
+describe("lastRound", () => {
 	it("finds the newest round, null before the first", () => {
 		const rounds = reviewerOf(41).rounds;
 		expect(lastRound({ rounds: [{ ...(rounds[0] as (typeof rounds)[number]), round: 1 }, { ...(rounds[0] as (typeof rounds)[number]), round: 2 }] })?.round).toBe(2);
 		expect(lastRound({ rounds: [] })).toBeNull();
 	});
 
-	it("maps each reviewer state to its sentence, and an integrated worker to the past tense", () => {
-		expect(reviewerNextKey("no_pr", false)).toBe("workflow.reviewer.next.waiting_pr");
-		expect(reviewerNextKey("scheduled", false)).toBe("workflow.reviewer.next.scheduled");
-		expect(reviewerNextKey("cancelled", false)).toBe("workflow.reviewer.next.cancelled");
-		expect(reviewerNextKey("retrying", false)).toBe("workflow.reviewer.next.retrying");
-		expect(reviewerNextKey("failed", false)).toBe("workflow.reviewer.next.failed");
-		expect(reviewerNextKey("reviewing", false)).toBe("workflow.reviewer.next.reviewing");
-		expect(reviewerNextKey("approved", false)).toBe("workflow.reviewer.next.approved");
-		expect(reviewerNextKey("approved", true)).toBe("workflow.reviewer.next.integrated");
-		expect(reviewerNextKey("changes_requested", false)).toBe("workflow.reviewer.next.changes_requested");
-	});
 });
 
 describe("ruleChecksOf", () => {

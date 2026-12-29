@@ -12,9 +12,9 @@ function setup() {
 }
 
 describe("nextNodeInDirection", () => {
-	it("moves right from a worker to its reviewer", () => {
+	it("moves right from a worker to the final PR", () => {
 		const { positions, sizes } = setup();
-		expect(nextNodeInDirection(positions, sizes, mapId.worker("node-42"), "right")).toBe(mapId.reviewer("node-42"));
+		expect(nextNodeInDirection(positions, sizes, mapId.worker("node-42"), "right")).toBe(mapId.final);
 	});
 
 	it("moves down between workers and back up", () => {

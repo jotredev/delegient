@@ -4,7 +4,6 @@ import { useLayoutEffect, useRef, type RefObject } from "react";
 import { pulseKeyframes, pulseOffsets } from "../../lib/workflow-edge-paths";
 
 const WORKING_MS = 2200;
-const RETURN_MS = 2400;
 
 /**
  * Dots that travel along a line. Each is an HTML element animated with Web Animations over
@@ -15,14 +14,14 @@ export function WorkflowPulses({ pathRef, d, tone, count, durationMs, dimmed }: 
 	pathRef: RefObject<SVGPathElement | null>;
 	/** The path string; the animation is rebuilt when it changes. */
 	d: string;
-	tone: "working" | "return";
+	tone: "working";
 	count?: number;
 	durationMs?: number;
 	dimmed?: "true" | "focus";
 }) {
 	const reduceMotion = useReducedMotion();
-	const total = count ?? (tone === "return" ? 2 : 1);
-	const duration = durationMs ?? (tone === "return" ? RETURN_MS : WORKING_MS);
+	const total = count ?? 1;
+	const duration = durationMs ?? WORKING_MS;
 	const dots = useRef<(HTMLDivElement | null)[]>([]);
 	const supported = typeof HTMLElement !== "undefined" && typeof HTMLElement.prototype.animate === "function";
 	const active = !reduceMotion && supported;

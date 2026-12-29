@@ -74,6 +74,12 @@ type PRDetailsReader interface {
 	FinalPRDetails(ctx context.Context, pr domain.PRFacts) (PRDetails, bool, error)
 }
 
+// FinalReviewReader is the optional read of the runs on a plan's final PR. A
+// FactsReader that also implements it fills the plan's final review.
+type FinalReviewReader interface {
+	ReviewRuns(ctx context.Context, sessionID domain.SessionID, prURL string) ([]domain.ReviewRun, map[string][]string, error)
+}
+
 // Snapshot is everything the tracker and the read model know about one node at
 // one moment, read from durable facts.
 type Snapshot struct {

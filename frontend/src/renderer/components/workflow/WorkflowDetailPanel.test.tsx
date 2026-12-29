@@ -23,7 +23,9 @@ vi.mock("../../lib/workflow-panel-queries", () => ({
 
 import { WorkflowDetailPanel } from "./WorkflowDetailPanel";
 
-const plan = workflowDemoPlan("midflight", "orch");
+const demo = workflowDemoPlan("midflight", "orch");
+// The one reviewer card is the final PR's; here it asked for changes.
+const plan = { ...demo, finalReview: demo.nodes.find((n) => n.subIssue.number === 43)!.reviewer };
 
 function renderPanel(nodeId: string) {
 	return render(
@@ -43,9 +45,9 @@ describe("WorkflowDetailPanel router", () => {
 	});
 
 	it("routes a reviewer card to the reviewer panel", () => {
-		renderPanel("reviewer:node-43");
+		renderPanel("review");
 		expect(screen.getByTestId("reviewer-panel")).toBeInTheDocument();
-		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Review of #43");
+		expect(screen.getByTestId("workflow-detail-panel")).toHaveTextContent("Review of the final PR for #40");
 	});
 
 	it("routes the issue card to the issue panel and opens Instructions for the request section", () => {
@@ -108,9 +110,9 @@ describe("card and panel agree", () => {
 	});
 
 	it("a reviewer card and its panel show the same status", () => {
-		const card = cardPill(ReviewerNode, "reviewer:node-43");
+		const card = cardPill(ReviewerNode, "review");
 		expect(card).toBe("Asked for changes");
-		renderPanel("reviewer:node-43");
+		renderPanel("review");
 		const panel = screen.getByTestId("workflow-detail-panel");
 		expect(within(panel).getAllByText(card).length).toBeGreaterThan(0);
 	});

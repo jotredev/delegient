@@ -576,6 +576,8 @@ export function createEventTransport(queryClient: QueryClient): EventTransport {
 							decoded.sessionId
 						) {
 							pendingReviewSessions.add(decoded.sessionId);
+							// The map's one reviewer card follows the runs on the final PR.
+							workflowPlanInvalidationPending = true;
 						}
 						// Plan changes name the orchestrator session, but they do not touch its
 						// conversation or the workspace list: refetch only the plan queries.

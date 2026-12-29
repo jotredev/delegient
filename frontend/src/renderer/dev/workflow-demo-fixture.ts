@@ -83,6 +83,7 @@ const DEMO_DISPLAY_STATUS: Record<NodeState, string> = {
 	waiting_human: "Needs input",
 	ready_to_integrate: "Mergeable",
 	integrated: "",
+	done: "",
 	failed: "Exited",
 	terminated: "",
 };
@@ -254,6 +255,20 @@ function buildNodes(specs: Spec[], now: number): Node[] {
 	});
 }
 
+/** The review of the final PR, the only one the map draws: nobody has asked for it until the PR is merged here. */
+function finalReview(finalPr: FinalPr | null, now: number): Reviewer {
+	const approved = finalPr?.state === "merged";
+	return {
+		agent: approved ? "codex" : "",
+		failedAttempts: 0,
+		reviewId: approved ? "review-final" : "",
+		rounds: approved ? [round(0, "changes_requested", now), round(1, "approved", now)] : [],
+		ruleChecksAvailable: true,
+		state: approved ? "approved" : "waiting_pr",
+		status: approved ? "approved" : "no_pr",
+	};
+}
+
 function plan(
 	sessionId: string,
 	now: number,
@@ -266,6 +281,7 @@ function plan(
 		defaultBranch: "main",
 		estimateSeconds: null,
 		finalPr,
+		finalReview: finalReview(finalPr, now),
 		finishedAt: status === "integrated" ? new Date(now - 60_000).toISOString() : null,
 		id: `demo-plan-${sessionId}`,
 		issue: {

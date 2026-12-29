@@ -20,15 +20,13 @@ export function WorkflowEdge({ id, source, target, sourceX, sourceY, targetX, ta
 	const b = { x: targetX, y: targetY };
 	let d: string;
 	if (orientation === "vertical") d = data.kind === "merge" ? railPath(a, b, railX) : spinePath(a, b);
-	// The returning dots travel from the reviewer back to its worker.
-	else if (data.pulse === "return") d = curvePath(b, a);
 	else d = curvePath(a, b);
 
 	const merged = data.kind === "merge" || data.kind === "review" || data.kind === "tail" ? data.integrated : false;
 	const stroke = data.changes ? CHANGES : merged ? MERGED : NEUTRAL;
 	const width = data.changes ? 1.75 : merged ? 2 : 1.5;
 	// Merge lines are dashed until the worker is integrated.
-	const dashed = data.kind === "merge" && !data.integrated;
+	const dashed = data.dashed === true;
 	const hoverDimmed = hoveredId !== null && source !== hoveredId && target !== hoveredId;
 	const focusDimmed = hoveredId === null && focus !== null && !focus.has(source) && !focus.has(target);
 	const dimmed = hoverDimmed ? ("true" as const) : focusDimmed ? ("focus" as const) : undefined;

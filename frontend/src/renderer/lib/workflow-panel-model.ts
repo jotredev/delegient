@@ -356,6 +356,7 @@ const stateLabelKeys: Record<string, MessageKey> = {
 	waiting_human: "workflow.state.waitingHuman",
 	ready_to_integrate: "workflow.state.readyToIntegrate",
 	integrated: "workflow.state.integrated",
+	done: "workflow.state.done",
 	stopped: "workflow.state.terminated",
 };
 
@@ -486,20 +487,6 @@ export function lastRound(reviewer: Pick<WorkflowReviewer, "rounds">): ReviewerR
 	return reviewer.rounds.reduce<ReviewerRound | null>((latest, round) => (latest === null || round.round > latest.round ? round : latest), null);
 }
 
-/** «What happens next» for a reviewer, from its derived status and whether its worker is already integrated. */
-export function reviewerNextKey(status: WorkflowReviewer["status"], integrated: boolean): MessageKey {
-	switch (status) {
-		case "no_pr": return "workflow.reviewer.next.waiting_pr";
-		case "scheduled": return "workflow.reviewer.next.scheduled";
-		case "reviewing": return "workflow.reviewer.next.reviewing";
-		case "approved": return integrated ? "workflow.reviewer.next.integrated" : "workflow.reviewer.next.approved";
-		case "changes_requested": return "workflow.reviewer.next.changes_requested";
-		case "cancelled": return "workflow.reviewer.next.cancelled";
-		case "retrying": return "workflow.reviewer.next.retrying";
-		case "failed": return "workflow.reviewer.next.failed";
-	}
-}
-
 const REVIEWER_FAILURE_REASONS: ReadonlySet<string> = new Set([
 	"preflight_failed",
 	"launch_failed",
@@ -539,6 +526,9 @@ export function ruleChecksOf(reviewer: Pick<WorkflowReviewer, "rounds" | "ruleCh
 	return { intro: checks.length === 0 || checks.some((check) => check.status === "pending") ? "pending" : "done", checks };
 }
 
+/** Nothing is left to do on the part: it is in the issue branch, or ended without needing a PR. */
+export const isFinished = (node: Pick<PlanNode, "state">) => node.state === "integrated" || node.state === "done";
+
 const WAITING_STATES: ReadonlySet<PlanNode["state"]> = new Set(["queued", "waiting_deps"]);
 
 /** The nodes that are sub-issues of the plan (a sync node is not one). */
@@ -559,7 +549,7 @@ export function issueTally(plan: WorkflowPlan): { total: number; integrated: num
 	let waiting = 0;
 	for (const node of nodes) {
 		const { tone } = workerPillView(node);
-		if (tone === "merged") integrated++;
+		if (tone === "merged" || node.state === "done") integrated++;
 		else if (tone === "failure") continue;
 		else if (tone === "idle") {
 			if (node.displayStatus) working++;
@@ -591,7 +581,7 @@ export type FinalPrChecklist = {
 /** «Can it be integrated into main?» from the daemon's facts only; whatever it does not say stays `null`, never green. */
 export function finalPrChecklist(plan: WorkflowPlan): FinalPrChecklist {
 	const nodes = subIssueNodes(plan);
-	const done = nodes.filter((node) => node.state === "integrated").length;
+	const done = nodes.filter(isFinished).length;
 	const pr = plan.finalPr;
 	const ci = !pr || pr.ci === "unknown" || pr.ci === "pending" ? null : pr.ci === "passing";
 	const conflicts = !pr || !pr.mergeability ? null : pr.mergeability === "conflicting" ? false : pr.mergeability === "mergeable" || pr.mergeability === "merged" ? true : null;

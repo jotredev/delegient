@@ -120,12 +120,7 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 
 	const graph = useMemo(() => buildWorkflowGraph(plan, orientation), [plan, orientation]);
 	const [dims, setDims] = useState<Record<string, Size>>({});
-	const [layout, setLayout] = useState<LayoutResult>({ positions: {}, railX: 0, bounds: { width: 0, height: 0 }, heights: {} });
-	// Natural content heights: what the layout uses, since a stretched card measures its row.
-	const [natural, setNatural] = useState<Record<string, number>>({});
-	const reportHeight = useCallback((id: string, height: number) => {
-		setNatural((prev) => (prev[id] === height ? prev : { ...prev, [id]: height }));
-	}, []);
+	const [layout, setLayout] = useState<LayoutResult>({ positions: {}, railX: 0, bounds: { width: 0, height: 0 } });
 	const [laidOutKey, setLaidOutKey] = useState<string | null>(null);
 	const [hoveredId, setHoveredId] = useState<string | null>(null);
 
@@ -168,18 +163,13 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	);
 
 	// Layout runs only when the orientation, the node set or a measured size changed, never on data-only refetches.
-	const sizes = useMemo(() => {
-		const next: Record<string, Size> = {};
-		for (const [id, size] of Object.entries(dims)) next[id] = { width: size.width, height: natural[id] ?? size.height };
-		return next;
-	}, [dims, natural]);
-	const layoutKey = `${orientation}#${sizeSignature(graph, sizes)}`;
+	const layoutKey = `${orientation}#${sizeSignature(graph, dims)}`;
 	const allMeasured = graph.nodes.every((node) => dims[node.id]);
 	useLayoutEffect(() => {
 		if (!nodesInitialized || !allMeasured || laidOutKey === layoutKey) return;
-		setLayout(layoutWorkflow(graph, sizes, orientation));
+		setLayout(layoutWorkflow(graph, dims, orientation));
 		setLaidOutKey(layoutKey);
-	}, [nodesInitialized, allMeasured, laidOutKey, layoutKey, graph, sizes, orientation]);
+	}, [nodesInitialized, allMeasured, laidOutKey, layoutKey, graph, dims, orientation]);
 
 	// Show the whole map when it fits (never below the readable minimum); when it does not, anchor it
 	// to the top-left so the first card is fully visible. Used on the first layout, when the orientation
@@ -257,8 +247,8 @@ function WorkflowMapInner({ plan, selection, onSelect, onGoToChat, agentDefaults
 	const related = useMemo(() => (hoveredId ? relatedNodeIds(graph, hoveredId) : null), [graph, hoveredId]);
 	const focus = useMemo(() => activeNodeIds(graph), [graph]);
 	const context = useMemo<WorkflowMapContextValue>(
-		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, rowHeights: layout.heights, reportHeight, agentDefaults, orchestratorAgent, tabStopId, queue }),
-		[selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, layout.heights, reportHeight, agentDefaults, orchestratorAgent, tabStopId, queue],
+		() => ({ selection, select: onSelect, hoveredId, setHoveredId, related, focus, orientation, goToChat: onGoToChat, now, railX: layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue }),
+		[selection, onSelect, hoveredId, related, focus, orientation, onGoToChat, now, layout.railX, agentDefaults, orchestratorAgent, tabStopId, queue],
 	);
 
 	const ready = laidOutKey !== null;

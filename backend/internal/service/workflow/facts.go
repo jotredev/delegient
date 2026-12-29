@@ -48,6 +48,11 @@ func threadsByReview(comments []domain.PullRequestComment) map[string][]string {
 	return out
 }
 
+// reportSource is the optional read of a worker's reports, oldest first.
+type reportSource interface {
+	ListReportsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReportRecord, error)
+}
+
 // SnapshotReader is the FactsReader implementation over a FactsSource.
 type SnapshotReader struct{ src FactsSource }
 
@@ -55,6 +60,46 @@ type SnapshotReader struct{ src FactsSource }
 func NewSnapshotReader(src FactsSource) *SnapshotReader { return &SnapshotReader{src: src} }
 
 var _ FactsReader = (*SnapshotReader)(nil)
+
+// ReviewRuns implements FinalReviewReader: the session's runs on one PR, newest
+// first, and that PR's review threads by GitHub review id.
+func (r *SnapshotReader) ReviewRuns(ctx context.Context, sessionID domain.SessionID, prURL string) ([]domain.ReviewRun, map[string][]string, error) {
+	all, err := r.src.ListReviewRunsBySession(ctx, sessionID)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read review runs of %s: %w", sessionID, err)
+	}
+	runs := slices.DeleteFunc(slices.Clone(all), func(run domain.ReviewRun) bool { return run.PRURL != prURL })
+	cs, ok := r.src.(commentSource)
+	if !ok || len(runs) == 0 {
+		return runs, nil, nil
+	}
+	comments, err := cs.ListPRComments(ctx, prURL)
+	if err != nil {
+		return nil, nil, fmt.Errorf("read comments of %s: %w", prURL, err)
+	}
+	return runs, threadsByReview(comments), nil
+}
+
+var _ FinalReviewReader = (*SnapshotReader)(nil)
+
+// reportedDone is true when the worker's latest state report is done. Plain
+// messages carry no state and do not count.
+func (r *SnapshotReader) reportedDone(ctx context.Context, id domain.SessionID) (bool, error) {
+	src, ok := r.src.(reportSource)
+	if !ok {
+		return false, nil
+	}
+	reports, err := src.ListReportsBySession(ctx, id)
+	if err != nil {
+		return false, fmt.Errorf("read reports of %s: %w", id, err)
+	}
+	for i := len(reports) - 1; i >= 0; i-- {
+		if reports[i].State != "" {
+			return reports[i].State == domain.ReportDone, nil
+		}
+	}
+	return false, nil
+}
 
 // prDetailSource is the optional read of one stored PR.
 type prDetailSource interface {
@@ -130,7 +175,8 @@ func (r *SnapshotReader) FindWorkerByIssue(ctx context.Context, projectID domain
 }
 
 // FinalPR implements FactsReader. The final PR is the plan's issue branch into
-// its default branch, opened by the orchestrator or any worker session.
+// its default branch, recorded under the orchestrator; the one at the plan's
+// registered URL is found under any session.
 func (r *SnapshotReader) FinalPR(ctx context.Context, plan domain.WorkflowPlan) (domain.PRFacts, bool, error) {
 	if plan.OrchestratorSessionID == "" {
 		return domain.PRFacts{}, false, nil
@@ -150,7 +196,19 @@ func (r *SnapshotReader) FinalPR(ctx context.Context, plan domain.WorkflowPlan) 
 			return pr, true, nil
 		}
 	}
-	return domain.PRFacts{}, false, nil
+	src, ok := r.src.(prDetailSource)
+	if !ok || plan.FinalPRURL == "" {
+		return domain.PRFacts{}, false, nil
+	}
+	row, found, err := src.GetPR(ctx, plan.FinalPRURL)
+	if err != nil || !found {
+		return domain.PRFacts{}, false, err
+	}
+	return domain.PRFacts{
+		URL: row.URL, Number: row.Number, Draft: row.Draft, Merged: row.Merged, Closed: row.Closed,
+		CI: row.CI, Review: row.Review, Mergeability: row.Mergeability, HeadSHA: row.HeadSHA, StateChangedAt: row.StateChangedAt,
+		SourceBranch: row.SourceBranch, TargetBranch: row.TargetBranch,
+	}, true, nil
 }
 
 // Snapshot implements FactsReader.
@@ -191,6 +249,9 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode,
 		return Snapshot{}, fmt.Errorf("read PRs of %s: %w", sess.ID, err)
 	}
 	snap.Facts.PRs = prs
+	if snap.Facts.ReportedDone, err = r.reportedDone(ctx, sess.ID); err != nil {
+		return Snapshot{}, err
+	}
 	sub, hasSub := snap.Facts.SubPR()
 	if hasSub {
 		checks, err := r.src.ListChecks(ctx, sub.URL)

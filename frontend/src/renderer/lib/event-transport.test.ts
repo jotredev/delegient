@@ -753,6 +753,26 @@ describe("createEventTransport", () => {
 		}
 	});
 
+	it("refreshes the workflow map when a review run changes, for the final PR's card", () => {
+		vi.useFakeTimers();
+		try {
+			const queryClient = fakeQueryClient();
+			createEventTransport(queryClient).connect();
+			cdcSources()[0].emit("review_run_updated", JSON.stringify({
+				seq: 8,
+				projectId: "proj-1",
+				sessionId: "orchestrator-1",
+				type: "review_run_updated",
+				payload: { id: "run-1", reviewId: "review-1", sessionId: "orchestrator-1" },
+				createdAt: "2026-12-29T06:10:36Z",
+			}));
+			vi.advanceTimersByTime(1000);
+			expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["workflow-plan"] }, { cancelRefetch: false });
+		} finally {
+			vi.useRealTimers();
+		}
+	});
+
 	it("invalidates editor-handoff readiness for a durable session update", () => {
 		vi.useFakeTimers();
 		try {

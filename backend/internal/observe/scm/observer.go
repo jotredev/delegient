@@ -282,6 +282,8 @@ type Observer struct {
 	// planSignatures holds, per repository, the final-PR plans its last listing
 	// was matched against.
 	planSignatures map[string]string
+	// pastFinalPRs are the registered final PR URLs already looked up.
+	pastFinalPRs map[string]bool
 	// forceMu guards forcedReviews.
 	forceMu sync.Mutex
 	// forcedReviews holds PR URLs whose metadata and review threads the next
@@ -305,7 +307,7 @@ type Observer struct {
 // New constructs an Observer with default cadence/cache settings for zero
 // values in cfg.
 func New(provider Provider, store Store, lifecycle Lifecycle, cfg Config) *Observer {
-	o := &Observer{provider: provider, store: store, lifecycle: lifecycle, tick: cfg.Tick, reviewInterval: cfg.ReviewInterval, clock: cfg.Clock, logger: cfg.Logger, scopedIdentityResolver: cfg.ScopedIdentityResolver, Cache: newCache(cfg.CacheMax), rateLimitUntil: map[string]time.Time{}, branchStates: cfg.BranchStates, defaultBranch: cfg.DefaultBranch, planSignatures: map[string]string{}, lifecycleTimeout: DefaultLifecycleTimeout, forcedReviews: map[string]bool{}, forcedSessions: map[domain.SessionID]bool{}, sessionRefreshDebounce: 500 * time.Millisecond, trigger: make(chan struct{}, 1)}
+	o := &Observer{provider: provider, store: store, lifecycle: lifecycle, tick: cfg.Tick, reviewInterval: cfg.ReviewInterval, clock: cfg.Clock, logger: cfg.Logger, scopedIdentityResolver: cfg.ScopedIdentityResolver, Cache: newCache(cfg.CacheMax), rateLimitUntil: map[string]time.Time{}, branchStates: cfg.BranchStates, defaultBranch: cfg.DefaultBranch, planSignatures: map[string]string{}, pastFinalPRs: map[string]bool{}, lifecycleTimeout: DefaultLifecycleTimeout, forcedReviews: map[string]bool{}, forcedSessions: map[domain.SessionID]bool{}, sessionRefreshDebounce: 500 * time.Millisecond, trigger: make(chan struct{}, 1)}
 	if o.tick <= 0 {
 		o.tick = DefaultTickInterval
 	}
@@ -520,6 +522,7 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 	}
 
 	finalPRs := o.activeFinalPRs(ctx)
+	o.recordPastFinalPRs(ctx, finalPRs, now)
 	o.relistChangedPlans(finalPRs, sessionRepos)
 	repoGuards := o.guardRepos(ctx, sessionRepos)
 	repoRefreshOK := pendingRepoRefreshes(repoGuards)
@@ -1157,8 +1160,10 @@ func openTrackedPRs(prs []domain.PullRequest) []domain.PullRequest {
 // trackedPRsForSession keeps terminal PRs discoverable only while an opted-in
 // session remains live. If merge-driven teardown fails, the observer has not
 // acknowledged the terminal semantic hash, so a later poll can redeliver it.
+// An orchestrator is never torn down on merge, so its settled PRs are history:
+// refreshing one could only repeat a notice about a PR that already landed.
 func trackedPRsForSession(sess domain.SessionRecord, prs []domain.PullRequest) []domain.PullRequest {
-	if !sess.TerminateOnPRMerge {
+	if !sess.TerminateOnPRMerge || sess.Kind == domain.KindOrchestrator {
 		return openTrackedPRs(prs)
 	}
 	out := make([]domain.PullRequest, 0, len(prs))
