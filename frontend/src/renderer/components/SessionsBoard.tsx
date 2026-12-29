@@ -1,6 +1,6 @@
 import { useTelemetrySurface } from "../lib/ui-usage-telemetry";
 import { OrchestratorStartingChat } from "./chat/OrchestratorStartingChat";
-import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "motion/react";
 import gsap from "gsap";
 import { useTranslation } from "react-i18next";
@@ -8,7 +8,6 @@ import type { MessageKey } from "../i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
-	BoardSessionStatusLabel,
 	SessionsBoardGridView,
 	chipTone,
 	getBoardSessionStatusView,
@@ -84,6 +83,7 @@ import { useRemoveQueuedSpawn, useWorkerQueue } from "../hooks/useWorkerQueue";
 import { WaitingTasks } from "./board/WaitingTasks";
 import {
 	BoardSessionCardAdapter,
+	BoardStatusPill,
 	sessionsBoardLabels,
 	toBoardSessionPresentation,
 } from "./SessionsBoardAdapters";
@@ -460,17 +460,6 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		return () => ctx.revert();
 	}, [boardViewMode, hasVisibleBoard, prefersReducedMotion, scopeKey]);
 
-	const handleBoardPointerMove = useCallback((event: PointerEvent<HTMLDivElement>) => {
-		if (prefersReducedMotion) return;
-		const target = event.target;
-		if (!(target instanceof Element)) return;
-		const card = target.closest<HTMLElement>('[data-testid="board-session-card"]');
-		if (!card) return;
-		const rect = card.getBoundingClientRect();
-		card.style.setProperty("--mx", `${event.clientX - rect.left}px`);
-		card.style.setProperty("--my", `${event.clientY - rect.top}px`);
-	}, [prefersReducedMotion]);
-
 	useTelemetrySurface("board", !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending)));
 	if (projectId && (isProvisioning || projectActions.isSpawning || autoStartPending)) {
 		return <OrchestratorStartingChat
@@ -577,7 +566,6 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 				) : (
 					<div
 						className="flex h-full min-h-0 flex-col"
-						onPointerMove={handleBoardPointerMove}
 						ref={boardContentRef}
 					>
 						{boardSessions.length > 0 ? (
@@ -699,7 +687,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 													data-testid="board-list-row"
 													onClick={() => openSession(session)}
 												>
-													<div className="min-w-0"><BoardSessionStatusLabel status={status} /></div>
+													<div className="min-w-0"><BoardStatusPill details status={status} /></div>
 													<span className="truncate text-sm font-medium text-foreground">{session.title}</span>
 													<span className="sb-list-branch truncate font-mono text-xs text-muted-foreground">{branchText ?? ""}</span>
 													<span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
