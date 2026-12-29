@@ -77,3 +77,77 @@ func TestPoll_AttributesFinalPRToTheOrchestratorOfItsPlan(t *testing.T) {
 		})
 	}
 }
+
+// etagProvider answers the PR-list guard the way GitHub does: NotModified when
+// the caller already holds the current ETag.
+type etagProvider struct{ *fakeProvider }
+
+func (p etagProvider) RepoPRListGuard(ctx context.Context, repo ports.SCMRepo, etag string) (ports.SCMGuardResult, error) {
+	res, err := p.fakeProvider.RepoPRListGuard(ctx, repo, etag)
+	res.NotModified = etag == res.ETag
+	return res, err
+}
+
+func finalPRFixture(defaultBranch string) (*fakeStore, *fakeProvider) {
+	store := testStoreWithSession()
+	store.sessions = []domain.SessionRecord{{ID: "p-orch", ProjectID: "p", Kind: domain.KindOrchestrator, Metadata: domain.SessionMetadata{Branch: "orchestrator/p-orch"}}}
+	store.projects["p"] = domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git", Config: domain.ProjectConfig{DefaultBranch: defaultBranch}}
+	pr := ports.SCMPRObservation{URL: "https://github.com/o/r/pull/9", Number: 9, Draft: true, SourceBranch: "feat/19-x", HeadRepo: "o/r", TargetBranch: "main", HeadSHA: "sha9"}
+	provider := &fakeProvider{
+		repoGuards: map[string]ports.SCMGuardResult{prKey(testRepo, 0): {ETag: "v2"}},
+		openPRs:    map[string][]ports.SCMPRObservation{prKey(testRepo, 0): {pr}},
+	}
+	return store, provider
+}
+
+func attributedTo(store *fakeStore) domain.SessionID {
+	for _, write := range store.writes {
+		if write.pr.Number == 9 {
+			return write.pr.SessionID
+		}
+	}
+	return ""
+}
+
+func TestPoll_LinksAnAlreadyListedFinalPRWhenItsPlanIsRegistered(t *testing.T) {
+	store, fake := finalPRFixture("main")
+	observer := newTestObserver(store, fake, &fakeLifecycle{}, time.Unix(1, 0).UTC())
+	observer.provider = etagProvider{fake}
+	poll := func() {
+		t.Helper()
+		if err := observer.Poll(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	poll()
+	poll()
+	if got := attributedTo(store); got != "" {
+		t.Fatalf("attributed to %q before the plan exists", got)
+	}
+	if fake.listCalls != 1 {
+		t.Fatalf("list calls = %d, want the unchanged list skipped", fake.listCalls)
+	}
+	store.plans = []domain.WorkflowPlan{{ProjectID: "p", OrchestratorSessionID: "p-orch", IssueBranch: "feat/19-x", FinalPRURL: "https://github.com/o/r/pull/9"}}
+	poll()
+	if got := attributedTo(store); got != "p-orch" {
+		t.Fatalf("attributed to %q after the plan was registered", got)
+	}
+	calls := fake.listCalls
+	poll()
+	if fake.listCalls != calls {
+		t.Fatalf("an unchanged plan listed again: %d -> %d", calls, fake.listCalls)
+	}
+}
+
+func TestPoll_ResolvesAnAutomaticDefaultBranchForTheFinalPR(t *testing.T) {
+	store, fake := finalPRFixture("auto")
+	store.plans = []domain.WorkflowPlan{{ProjectID: "p", OrchestratorSessionID: "p-orch", IssueBranch: "feat/19-x"}}
+	observer := newTestObserver(store, fake, &fakeLifecycle{}, time.Unix(1, 0).UTC())
+	observer.defaultBranch = func(context.Context, domain.ProjectRecord) (string, error) { return "main", nil }
+	if err := observer.Poll(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if got := attributedTo(store); got != "p-orch" {
+		t.Fatalf("attributed to %q, want the orchestrator", got)
+	}
+}

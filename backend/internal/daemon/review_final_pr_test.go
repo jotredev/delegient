@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -112,5 +113,15 @@ func TestFinalPRReviewDoesNotStartOnAnUnreadHead(t *testing.T) {
 				t.Fatalf("err = %v, result = %+v; want the trigger refused", err, got)
 			}
 		})
+	}
+}
+
+// A final PR not linked yet is reported as such, which the orchestrator's
+// instructions tell it how to handle.
+func TestFinalPRReviewSaysWhenThePRIsNotLinked(t *testing.T) {
+	service, orch := finalPRReviewFixture(t, &finalPRProvider{head: "new"})
+	_, err := service.TriggerRequested(context.Background(), orch, reviewsvc.TriggerRequest{PRURL: "https://github.com/o/r/pull/10", Source: domain.ReviewTriggerAgent})
+	if !errors.Is(err, reviewsvc.ErrInvalid) || !strings.Contains(err.Error(), "no tracked PR") {
+		t.Fatalf("err = %v, want the PR reported as not tracked", err)
 	}
 }

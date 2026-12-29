@@ -77,6 +77,9 @@ type NodeFacts struct {
 	ReviewRunning bool
 	// ChangesRequested is true when the latest effective review asks for changes.
 	ChangesRequested bool
+	// UnresolvedHumanThreads is true while a person's review thread on the
+	// sub-PR is open: merge-sub refuses it until then.
+	UnresolvedHumanThreads bool
 	// ChecksRan is true when at least one CI check actually ran on the sub-PR.
 	ChecksRan bool
 	// WorkerGone is true when the node ran a worker whose session row no longer
@@ -152,7 +155,7 @@ func DeriveNodeState(f NodeFacts) WorkflowNodeState {
 	if f.ReviewRunning {
 		return NodeInReview
 	}
-	if !changes && pr.CI == CIPassing && pr.Mergeability == MergeMergeable && f.ChecksRan {
+	if !changes && !f.UnresolvedHumanThreads && pr.CI == CIPassing && pr.Mergeability == MergeMergeable && f.ChecksRan {
 		return NodeReadyToIntegrate
 	}
 	if pr.CI != CIPassing {

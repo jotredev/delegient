@@ -407,7 +407,7 @@ func (s *Service) buildNode(n domain.WorkflowNode, snap Snapshot,
 	for _, dep := range n.DependsOn {
 		nv.DependsOn = append(nv.DependsOn, string(dep))
 		ds := states[dep]
-		nv.Dependencies = append(nv.Dependencies, DependencyView{NodeID: string(dep), State: string(ds), Integrated: ds == domain.NodeIntegrated})
+		nv.Dependencies = append(nv.Dependencies, DependencyView{NodeID: string(dep), State: string(ds), Integrated: ds == domain.NodeIntegrated || snap.MergedDeps[dep]})
 	}
 	if pr, ok := snap.Facts.SubPR(); ok {
 		nv.PR = &NodePRView{

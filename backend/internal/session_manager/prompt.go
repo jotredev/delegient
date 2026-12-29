@@ -63,6 +63,8 @@ type systemPromptConfig struct {
 	// TimeZone is the user's IANA zone name; empty omits the section.
 	TimeZone           string
 	AdditionalSections []string
+	// IssuePart is set for a worker building one sub-issue of a workflow plan.
+	IssuePart bool
 }
 
 // projectRulesConfig loads standing rules text plus an optional repo-relative
@@ -131,7 +133,7 @@ func buildSystemPromptText(cfg systemPromptConfig) string {
 			sections = append(sections, workerOrchestratorPrompt(orchestratorID))
 		}
 		if strings.TrimSpace(cfg.Project.Repo) != "" {
-			sections = append(sections, workerNativeReviewPrompt(cfg.Project, orchestratorID != ""))
+			sections = append(sections, workerNativeReviewPrompt(cfg.Project, orchestratorID != "", cfg.IssuePart))
 		}
 		sections = append(sections, workerMultiPRPrompt(), workerContainerLabelPrompt(), workerGitIsolationPrompt())
 		if rules := strings.TrimSpace(cfg.ProjectRules); rules != "" {
@@ -519,7 +521,7 @@ func workerBackgroundWorkRules(hasOrchestrator bool) string {
 // opt-in decides whether the worker requests it on its own when its PR is
 // ready, or checks first. This is for an AO worker's own implementation PR;
 // an AO approval is never presented as a GitHub approval.
-func workerNativeReviewPrompt(project promptProject, hasOrchestrator bool) string {
+func workerNativeReviewPrompt(project promptProject, hasOrchestrator, issuePart bool) string {
 	askWho := "the user"
 	if hasOrchestrator {
 		askWho = "the user or the orchestrator"
@@ -533,6 +535,9 @@ func workerNativeReviewPrompt(project promptProject, hasOrchestrator bool) strin
 - Once your PR is pushed, the checks you can run locally pass, and you consider it ready, run ` + "`delegient review trigger`" + `. Right after opening a new PR, pass its URL: ` + "`delegient review trigger --pr <url>`" + `.
 - The reviewer's findings arrive in this session as PR review comments. Address each one, push, and run ` + "`delegient review trigger`" + ` again for the new head.
 - When a review you requested ends, Delegient sends the requesting session one "Delegient review done" message with the verdict. For changes requested, read the linked review before reporting completion or requesting another pass. Inline findings may still be arriving. If delivery fails, check ` + "`delegient review ls`" + `. Do not retry a user-cancelled review unless asked.`
+	}
+	if issuePart {
+		policy = `Your task is one part of an issue, and the issue is reviewed once, on its final pull request: do not run ` + "`delegient review trigger`" + ` for its pull request, neither after opening it nor after a correction.`
 	}
 	return `## Native Review
 

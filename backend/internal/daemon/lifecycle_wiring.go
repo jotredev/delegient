@@ -1059,7 +1059,11 @@ func (r reviewPRRefresher) RefreshPR(ctx context.Context, workerID domain.Sessio
 	case err == nil:
 		return nil
 	case errors.Is(err, sessionsvc.ErrSessionNotClaimable):
-		if refreshErr := r.sessions.RefreshTrackedPR(ctx, workerID, prURL); refreshErr != nil {
+		refreshErr := r.sessions.RefreshTrackedPR(ctx, workerID, prURL)
+		if errors.Is(refreshErr, sessionsvc.ErrPRNotTracked) {
+			return reviewsvc.ErrPRNotLinked
+		}
+		if refreshErr != nil {
 			return fmt.Errorf("%w (%w)", reviewsvc.ErrPRNotRefreshed, refreshErr)
 		}
 		return nil

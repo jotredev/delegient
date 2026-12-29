@@ -145,6 +145,9 @@ type Store interface {
 // from the provider. A refresher returns it when stored facts must not be used.
 var ErrPRNotRefreshed = fmt.Errorf("%w: could not read the current commit of the pull request; try again", ErrInvalid)
 
+// ErrPRNotLinked refuses a review of a pull request the session does not track.
+var ErrPRNotLinked = fmt.Errorf("%w: there is no tracked PR at that URL for this session yet", ErrInvalid)
+
 // PRRefresher fetches one pull request fresh from its provider and records it
 // on the worker session. It attaches a PR the session does not track yet, but
 // never takes one over from another active session.

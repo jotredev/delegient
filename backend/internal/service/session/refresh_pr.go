@@ -2,12 +2,16 @@ package session
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 )
+
+// ErrPRNotTracked means the orchestrator has no such pull request yet.
+var ErrPRNotTracked = errors.New("session: pr not tracked")
 
 // RefreshTrackedPR re-reads from the provider a pull request an orchestrator
 // already tracks, so a review of its final PR covers the commit really on it.
@@ -29,7 +33,7 @@ func (s *Service) RefreshTrackedPR(ctx context.Context, id domain.SessionID, prU
 	}
 	i := slices.IndexFunc(prs, func(pr domain.PullRequest) bool { return pr.URL == prURL || pr.HTMLURL == prURL })
 	if i < 0 {
-		return ErrPRNotFound
+		return ErrPRNotTracked
 	}
 	tracked := prs[i]
 	repo, err := scmRepoForClaim(tracked.URL)

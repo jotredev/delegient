@@ -7339,6 +7339,10 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 			if ok {
 				cfg.OrchestratorSessionID = string(orchestratorID)
 			}
+			cfg.IssuePart, err = m.isIssuePart(ctx, projectID, sessionID)
+			if err != nil {
+				return "", err
+			}
 		}
 		rules, err := buildProjectRules(projectRulesConfig{
 			ProjectPath:    project.Path,
