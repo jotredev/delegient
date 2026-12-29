@@ -21,9 +21,9 @@ func (f *fakeStore) ListAllSessions(context.Context) ([]domain.SessionRecord, er
 	return []domain.SessionRecord{f.rec}, nil
 }
 
-func (f *fakeStore) SetSessionBackgroundTask(_ context.Context, _ domain.SessionID, since, ended *time.Time, shellsOnly bool) error {
+func (f *fakeStore) SetSessionBackgroundTask(_ context.Context, _ domain.SessionID, since, ended *time.Time, run string) error {
 	f.writes++
-	f.rec.BackgroundTaskSince, f.rec.BackgroundTaskEndedAt, f.rec.BackgroundTaskShellsOnly = since, ended, shellsOnly
+	f.rec.BackgroundTaskSince, f.rec.BackgroundTaskEndedAt, f.rec.BackgroundTaskRun = since, ended, run
 	return nil
 }
 
@@ -38,12 +38,13 @@ type fakeReader struct {
 	// controller reconnected to its running agent.
 	detached, reattached bool
 	reads                int
+	settled              []ports.ChatBackgroundTaskRun
 }
 
 func (f *fakeReader) BackgroundTasks(context.Context, domain.SessionID) (chatsvc.BackgroundTaskSnapshot, error) {
 	f.reads++
 	return chatsvc.BackgroundTaskSnapshot{Availability: f.availability, ShellsComplete: f.shellsComplete, Generation: f.generation,
-		Attached: !f.detached, Reattached: f.reattached, Tasks: f.tasks}, f.err
+		Settled: f.settled, Attached: !f.detached, Reattached: f.reattached, Tasks: f.tasks}, f.err
 }
 
 type fixture struct {
@@ -393,5 +394,51 @@ func TestSweepReleasesAWorkerThatCannotReportTasks(t *testing.T) {
 				t.Fatalf("writes = %d, reads = %d, want one write and no read", f.store.writes-writes, f.reader.reads-reads)
 			}
 		})
+	}
+}
+
+// Codex recovers no subagent on reconnect. A later wait reports the same child
+// without a run identity and dated at that observation.
+func TestSweepRecognizesARecoveredRunByItsTaskID(t *testing.T) {
+	f := newFixture(t)
+	f.reader.availability, f.reader.shellsComplete = "partial", true
+	task := f.running("agent:child", time.Hour)
+	task.Kind, task.RunID = "agent", "spawn"
+	f.reader.tasks = []ports.ChatBackgroundTask{task}
+	f.sweep(t)
+	f.restart()
+	f.reader.reattached, f.reader.tasks = true, nil
+	f.sweep(t)
+	task = f.running("agent:child", 0)
+	task.Kind = "agent"
+	f.reader.tasks = []ports.ChatBackgroundTask{task}
+	f.sweep(t)
+	task.State = "completed"
+	f.reader.tasks = []ports.ChatBackgroundTask{task}
+	f.sweep(t)
+	if f.waiting() {
+		t.Fatal("want the wait over once the provider confirms the end")
+	}
+}
+
+// Readings can fail for longer than an ended task stays listed.
+func TestSweepSettledRunEndsAWaitItsReadingsMissed(t *testing.T) {
+	f := newFixture(t)
+	f.reader.availability, f.reader.shellsComplete = "partial", true
+	ended, open := f.running("ended", time.Minute), f.running("open", time.Hour)
+	ended.Kind, ended.RunID, open.Kind, open.RunID = "agent", "a", "agent", "b"
+	f.reader.tasks = []ports.ChatBackgroundTask{ended, open}
+	f.sweep(t)
+	f.reader.tasks = nil
+	// An earlier run of the open task says nothing about the current one.
+	f.reader.settled = []ports.ChatBackgroundTaskRun{{ID: "ended", RunID: "a"}, {ID: "open", RunID: "earlier"}}
+	f.sweep(t)
+	if since := f.store.rec.BackgroundTaskSince; since == nil || !since.Equal(*open.StartedAt) {
+		t.Fatalf("since = %v, want only the run without an end, %v", since, open.StartedAt)
+	}
+	f.reader.settled = append(f.reader.settled, ports.ChatBackgroundTaskRun{ID: "open", RunID: "b"})
+	f.sweep(t)
+	if f.waiting() {
+		t.Fatal("want the wait over")
 	}
 }

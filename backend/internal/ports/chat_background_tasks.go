@@ -87,3 +87,12 @@ type ChatBackgroundTaskOutput struct {
 type ChatBackgroundTaskOutputReader interface {
 	BackgroundTaskOutput(ctx context.Context, taskID string) (ChatBackgroundTaskOutput, error)
 }
+
+// ChatBackgroundTaskRun identifies one execution of a background task.
+type ChatBackgroundTaskRun struct{ ID, RunID string }
+
+// ChatSettledBackgroundTasks names the runs that reported their end, however
+// long ago: a reading only lists an ended task for a short while.
+type ChatSettledBackgroundTasks interface {
+	SettledBackgroundRuns() []ChatBackgroundTaskRun
+}

@@ -1195,3 +1195,17 @@ func TestBackgroundTasksReportsWhetherTheAgentProcessWasKept(t *testing.T) {
 		}
 	}
 }
+
+type settledBackgroundConversation struct{ *backgroundConversation }
+
+func (settledBackgroundConversation) SettledBackgroundRuns() []ports.ChatBackgroundTaskRun {
+	return []ports.ChatBackgroundTaskRun{{ID: "t", RunID: "r"}}
+}
+
+func TestBackgroundTasksReportsSettledRuns(t *testing.T) {
+	h := newHarnessWithConversation(t, settledBackgroundConversation{&backgroundConversation{fakeConversation: newFakeConversation()}})
+	reading, err := h.svc.BackgroundTasks(context.Background(), testSession)
+	if err != nil || len(reading.Settled) != 1 || reading.Settled[0].ID != "t" {
+		t.Fatalf("reading=%+v err=%v", reading, err)
+	}
+}

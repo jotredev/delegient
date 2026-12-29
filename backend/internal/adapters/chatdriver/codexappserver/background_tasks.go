@@ -597,3 +597,10 @@ func idleBackgroundTurns(thread codexproto.Thread) ([]string, bool) {
 	}
 	return ids, true
 }
+
+var _ ports.ChatSettledBackgroundTasks = (*conversation)(nil)
+
+// SettledBackgroundRuns names the runs that reported their end.
+func (c *conversation) SettledBackgroundRuns() []ports.ChatBackgroundTaskRun {
+	return c.backgroundObserved.Settled()
+}

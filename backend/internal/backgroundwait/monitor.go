@@ -5,6 +5,7 @@ package backgroundwait
 
 import (
 	"context"
+	"encoding/json"
 	"log/slog"
 	"sync"
 	"time"
@@ -22,7 +23,7 @@ const DefaultInterval = 5 * time.Second
 // Store reads sessions and records their background waits.
 type Store interface {
 	ListAllSessions(context.Context) ([]domain.SessionRecord, error)
-	SetSessionBackgroundTask(ctx context.Context, id domain.SessionID, since, endedAt *time.Time, shellsOnly bool) error
+	SetSessionBackgroundTask(ctx context.Context, id domain.SessionID, since, endedAt *time.Time, run string) error
 }
 
 // Reader reads one session's background tasks without waking its agent.
@@ -109,11 +110,20 @@ func reportsTasks(rec domain.SessionRecord) bool {
 	return !rec.IsTerminated && rec.Mode == domain.SessionModeChat && rec.HibernatedAt == nil
 }
 
-// wait is what a session records: the start of its newest open run, and whether
-// every open run is a shell, which a restarted daemon needs to know.
+// wait is what a session records: the start of its newest open run, and what a
+// restarted daemon needs to know about it.
 type wait struct {
-	since      *time.Time
-	shellsOnly bool
+	since *time.Time
+	// run encodes a recordedRun.
+	run string
+}
+
+// recordedRun is the only open run of a wait. A wait for several keeps no
+// identity, and a kind only when all are shells.
+type recordedRun struct {
+	ID   string `json:"id,omitempty"`
+	Run  string `json:"run,omitempty"`
+	Kind string `json:"kind,omitempty"`
 }
 
 func (m *Monitor) refresh(ctx context.Context, rec domain.SessionRecord) error {
@@ -126,7 +136,7 @@ func (m *Monitor) refresh(ctx context.Context, rec domain.SessionRecord) error {
 		return ctx.Err()
 	}
 	now := m.clock().UTC()
-	prior := wait{rec.BackgroundTaskSince, rec.BackgroundTaskShellsOnly}
+	prior := wait{rec.BackgroundTaskSince, rec.BackgroundTaskRun}
 	// held is the recorded wait while nothing says it ended.
 	held := prior
 	if held.since != nil && now.Sub(*held.since) >= domain.BackgroundTaskLimit {
@@ -143,7 +153,7 @@ func (m *Monitor) refresh(ctx context.Context, rec domain.SessionRecord) error {
 	default:
 		next = m.newestOpen(rec.ID, reading, held, now)
 	}
-	if next.shellsOnly == prior.shellsOnly && (next.since == nil) == (prior.since == nil) &&
+	if next.run == prior.run && (next.since == nil) == (prior.since == nil) &&
 		(next.since == nil || next.since.Equal(*prior.since)) {
 		return nil
 	}
@@ -161,7 +171,7 @@ func (m *Monitor) refresh(ctx context.Context, rec domain.SessionRecord) error {
 		}
 		ended = &at
 	}
-	return m.store.SetSessionBackgroundTask(ctx, rec.ID, next.since, ended, next.shellsOnly)
+	return m.store.SetSessionBackgroundTask(ctx, rec.ID, next.since, ended, next.run)
 }
 
 // newestOpen brings the session's open runs up to date with an attached
@@ -184,11 +194,10 @@ func (m *Monitor) newestOpen(id domain.SessionID, reading chatsvc.BackgroundTask
 		return wait{}
 	}
 	if !known && held.since != nil {
-		kind := ""
-		if held.shellsOnly {
-			kind = "shell"
-		}
-		previous = map[taskRun]openTask{{}: {kind: kind, started: *held.since}}
+		var recorded recordedRun
+		// An empty or unreadable record stands for a run of unknown identity.
+		_ = json.Unmarshal([]byte(held.run), &recorded)
+		previous = map[taskRun]openTask{{recorded.ID, recorded.Run}: {kind: recorded.Kind, started: *held.since}}
 	}
 	open := map[taskRun]openTask{}
 	// listedIDs and listedRuns recognize an open run that another replaced.
@@ -213,6 +222,9 @@ func (m *Monitor) newestOpen(id domain.SessionID, reading chatsvc.BackgroundTask
 		}
 		open[key] = openTask{kind: task.Kind, started: started}
 	}
+	for _, ended := range reading.Settled {
+		listed[taskRun{ended.ID, ended.RunID}], listedRuns[ended.RunID] = true, true
+	}
 	// A run left out is over when the list it belongs to is complete, or when
 	// another run took its place: a launch renamed once it had a job handle, or
 	// a task ID reused. Otherwise the omission proves nothing.
@@ -230,18 +242,38 @@ func (m *Monitor) newestOpen(id domain.SessionID, reading chatsvc.BackgroundTask
 	if known || len(open) > 0 {
 		m.open[id] = open
 	}
-	out := wait{shellsOnly: true}
-	for _, task := range open {
+	return recordWait(open, now)
+}
+
+// recordWait summarizes the open runs still under the limit.
+func recordWait(open map[taskRun]openTask, now time.Time) wait {
+	var out wait
+	var only recordedRun
+	count, shells := 0, 0
+	for key, task := range open {
 		if now.Sub(task.started) >= domain.BackgroundTaskLimit {
 			continue
 		}
-		out.shellsOnly = out.shellsOnly && task.kind == "shell"
+		count++
+		if task.kind == "shell" {
+			shells++
+		}
+		only = recordedRun{ID: key.id, Run: key.run, Kind: task.kind}
 		if out.since == nil || task.started.After(*out.since) {
 			started := task.started
 			out.since = &started
 		}
 	}
-	out.shellsOnly = out.shellsOnly && out.since != nil
+	switch {
+	case count == 0:
+		return out
+	case count > 1 && shells == count:
+		only = recordedRun{Kind: "shell"}
+	case count > 1:
+		return out
+	}
+	encoded, _ := json.Marshal(only) // strings only
+	out.run = string(encoded)
 	return out
 }
 

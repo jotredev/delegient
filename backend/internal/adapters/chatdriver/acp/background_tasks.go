@@ -286,3 +286,10 @@ func backgroundObject(raw any) map[string]any {
 	}
 	return object
 }
+
+var _ ports.ChatSettledBackgroundTasks = (*conversation)(nil)
+
+// SettledBackgroundRuns names the runs that reported their end.
+func (c *conversation) SettledBackgroundRuns() []ports.ChatBackgroundTaskRun {
+	return c.backgroundObserved.Settled()
+}

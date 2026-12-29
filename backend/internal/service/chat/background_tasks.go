@@ -30,6 +30,8 @@ type BackgroundTaskSnapshot struct {
 	// Reattached reports that it reconnected to an agent process that was
 	// already running, so that process's tasks are still the session's.
 	Reattached bool
+	// Settled names runs that ended, including ones Tasks no longer lists.
+	Settled []ports.ChatBackgroundTaskRun
 }
 
 // BackgroundTasks never starts a controller or wakes a hibernated session.
@@ -143,6 +145,9 @@ func (s *Service) BackgroundTasks(ctx context.Context, id domain.SessionID) (Bac
 		fresh.Metadata.ControllerGeneration != out.Generation || current != controller || controller.State() == ports.ChatControllerStopped {
 		out.Attached, out.Reattached = false, false
 		return out, nil
+	}
+	if settled, ok := controller.conv.(ports.ChatSettledBackgroundTasks); ok {
+		out.Settled = settled.SettledBackgroundRuns()
 	}
 	out.Availability = "ready"
 	if partial {
