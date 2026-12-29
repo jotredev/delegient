@@ -42,6 +42,24 @@ func TestDeriveNodeState(t *testing.T) {
 		{"approved but no checks ran", NodeFacts{Session: wfSession(StatusApproved, ActivityIdle), IssueBranch: issueBranch, PRs: subPR(func(p *PRFacts) {
 			p.CI, p.Review, p.Mergeability = CIPassing, ReviewApproved, MergeMergeable
 		})}, NodeInReview},
+		{"CI passed and mergeable needs no review", NodeFacts{Session: wfSession(StatusPROpen, ActivityIdle), IssueBranch: issueBranch, ChecksRan: true, PRs: subPR(func(p *PRFacts) {
+			p.CI, p.Mergeability = CIPassing, MergeMergeable
+		})}, NodeReadyToIntegrate},
+		{"changes requested blocks integration", NodeFacts{Session: wfSession(StatusChangesRequested, ActivityIdle), IssueBranch: issueBranch, ChecksRan: true, ChangesRequested: true, PRs: subPR(func(p *PRFacts) {
+			p.CI, p.Mergeability = CIPassing, MergeMergeable
+		})}, NodeInReview},
+		{"changes requested on another PR do not hold a ready part", NodeFacts{Session: wfSession(StatusChangesRequested, ActivityIdle), IssueBranch: issueBranch, ChecksRan: true, PRs: subPR(func(p *PRFacts) {
+			p.CI, p.Review, p.Mergeability = CIPassing, ReviewApproved, MergeMergeable
+		})}, NodeReadyToIntegrate},
+		{"changes requested on the sub-PR itself hold it", NodeFacts{Session: wfSession(StatusChangesRequested, ActivityIdle), IssueBranch: issueBranch, ChecksRan: true, PRs: subPR(func(p *PRFacts) {
+			p.CI, p.Review, p.Mergeability = CIPassing, ReviewChangesRequest, MergeMergeable
+		})}, NodeInReview},
+		{"correction PR reopens a merged part", NodeFacts{Session: wfSession(StatusPROpen, ActivityIdle), IssueBranch: issueBranch, PRs: []PRFacts{
+			{URL: "first", TargetBranch: issueBranch, Merged: true}, {URL: "fix", TargetBranch: issueBranch, CI: CIPending}}}, NodeWaitingCI},
+		{"merged correction is integrated again", NodeFacts{Session: wfSession(StatusMerged, ActivityIdle), IssueBranch: issueBranch, PRs: []PRFacts{
+			{URL: "first", TargetBranch: issueBranch, Merged: true}, {URL: "fix", TargetBranch: issueBranch, Merged: true}}}, NodeIntegrated},
+		{"abandoned correction leaves the part integrated", NodeFacts{Session: wfSession(StatusMerged, ActivityIdle), IssueBranch: issueBranch, PRs: []PRFacts{
+			{URL: "first", TargetBranch: issueBranch, Merged: true}, {URL: "fix", TargetBranch: issueBranch, Closed: true}}}, NodeIntegrated},
 		{"merged into issue branch", NodeFacts{Session: wfSession(StatusMerged, ActivityIdle), IssueBranch: issueBranch, PRs: subPR(func(p *PRFacts) { p.Merged = true })}, NodeIntegrated},
 		{"merged into another branch", NodeFacts{Session: wfSession(StatusMerged, ActivityIdle), IssueBranch: issueBranch, PRs: []PRFacts{{TargetBranch: "main", Merged: true}}}, NodeWorking},
 		{"terminated", NodeFacts{Session: term}, NodeTerminated},

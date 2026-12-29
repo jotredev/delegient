@@ -52,9 +52,9 @@ var (
 	ErrSubPRAutoMergeOff = errors.New("pr: automatic sub-PR merge is off for this project")
 	// ErrSubPRNoChecks is a sub-PR on which no check ran: a person must merge it.
 	ErrSubPRNoChecks = errors.New("pr: no check ran on this sub-PR; a person must merge it")
-	// ErrSubPRNotReady is a sub-PR missing a passed CI, a reviewer approval at
-	// its head, or a clean merge.
-	ErrSubPRNotReady = errors.New("pr: sub-PR needs CI passed, reviewer approval and no conflicts")
+	// ErrSubPRNotReady is a sub-PR missing a passed CI or a clean merge, or one
+	// whose review is running or asked for changes.
+	ErrSubPRNotReady = errors.New("pr: sub-PR needs CI passed, no conflicts and no running or changes-requested review; outside a workflow plan it also needs an approval")
 	// ErrSubPRBaseNotIssueBranch is a PR that does not go from a branch into an
 	// issue branch.
 	ErrSubPRBaseNotIssueBranch = errors.New("pr: target is not an issue branch")

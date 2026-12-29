@@ -6981,7 +6981,8 @@ paths:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
       summary: Merge an orchestrator's sub-PR into its issue branch with a merge commit,
-        only when CI passed, the reviewer approved and there are no conflicts
+        only when CI passed, there are no conflicts and no review is running or requesting
+        changes (outside a workflow plan it also needs an approval)
       tags:
       - prs
   /api/v1/prs/{id}/resolve-comments:

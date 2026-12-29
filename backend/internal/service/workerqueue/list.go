@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	sessionmanager "github.com/aoagents/agent-orchestrator/backend/internal/session_manager"
@@ -41,8 +42,17 @@ func (s *Service) List(ctx context.Context, projectID domain.ProjectID) (QueueVi
 		return QueueView{}, err
 	}
 	view := QueueView{Capacity: capacity, Entries: make([]QueueEntry, 0, len(entries))}
+	// Read once: every preview matches its base against the same plans.
+	var plans []domain.WorkflowPlan
+	if s.d.Dependencies != nil && slices.ContainsFunc(entries, func(e domain.QueuedSpawn) bool { return toSpawnConfig(e).BaseBranch != "" }) {
+		if plans, err = s.d.Dependencies.ActivePlans(ctx); err != nil {
+			return QueueView{}, err
+		}
+	}
 	for i, e := range entries {
-		view.Entries = append(view.Entries, QueueEntry{QueuedSpawn: e, Position: i + 1, Preview: sessionmanager.PreviewWorkerStart(toSpawnConfig(e), cfg)})
+		spawn := toSpawnConfig(e)
+		issuePart := domain.IsIssueBranch(plans, projectID, spawn.BaseBranch)
+		view.Entries = append(view.Entries, QueueEntry{QueuedSpawn: e, Position: i + 1, Preview: sessionmanager.PreviewWorkerStart(spawn, cfg, issuePart)})
 	}
 	return view, nil
 }

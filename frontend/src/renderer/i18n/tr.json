@@ -2608,7 +2608,7 @@
 	"workerLimit.dialog.noQueueWithFiles": "Dosya eklenmiş bir görev kuyrukta bekleyemez.",
 	"workerLimit.cancelled": "Görev başlatılmadı.",
 	"workerLimit.queued": "Görev kuyrukta, {{position}}. sırada. Yer açılınca kendiliğinden başlar.",
-	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green, the review is approved and there are no conflicts. Automatic review becomes mandatory for those PRs even if it is off for direct tasks. It never merges into the default branch.",
+	"settings.project.autoMergeSubPRsDescription": "When enabled, the orchestrator merges a worker PR into the issue branch by itself only if CI is green and there are no conflicts or pending review changes. Those PRs are not reviewed one by one: the issue is reviewed once, on its final PR. It never merges into the default branch.",
 	"settings.project.autoReviewDescription": "Etkinleştirilirse yeni çalışan oturumları çekme isteklerini otomatik inceler. Oluşturmadan sonra oturum başına yine de değiştirilebilir.",
 	"settings.project.saveChanges": "Değişiklikleri kaydet",
 	"settings.project.scripts": "Betikler",

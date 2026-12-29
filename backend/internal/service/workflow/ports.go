@@ -90,6 +90,9 @@ type Snapshot struct {
 	// ThreadsByReview maps a GitHub review id to the ids of the sub-PR review
 	// threads that have a comment from it, in first-seen order.
 	ThreadsByReview map[string][]string
+	// MergedDeps are the dependencies already merged into the issue branch,
+	// including one reopened by a correction.
+	MergedDeps map[domain.WorkflowNodeID]bool
 }
 
 // State is the derived node state.

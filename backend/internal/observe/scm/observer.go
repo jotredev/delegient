@@ -184,6 +184,9 @@ type Config struct {
 	// BranchStates refreshes sessions' local commit and push facts on this
 	// tick. Nil skips it.
 	BranchStates BranchStateReconciler
+	// DefaultBranch resolves a project's default branch when its configuration
+	// leaves it on "auto". Nil keeps only the configured one.
+	DefaultBranch func(context.Context, domain.ProjectRecord) (string, error)
 }
 
 // BranchStateReconciler reads every live session's branch facts from git.
@@ -274,6 +277,11 @@ type Observer struct {
 	renames map[string]string
 	// branchStates refreshes local branch facts on each tick.
 	branchStates BranchStateReconciler
+	// defaultBranch resolves a default branch the project leaves on "auto".
+	defaultBranch func(context.Context, domain.ProjectRecord) (string, error)
+	// planSignatures holds, per repository, the final-PR plans its last listing
+	// was matched against.
+	planSignatures map[string]string
 	// forceMu guards forcedReviews.
 	forceMu sync.Mutex
 	// forcedReviews holds PR URLs whose metadata and review threads the next
@@ -297,7 +305,7 @@ type Observer struct {
 // New constructs an Observer with default cadence/cache settings for zero
 // values in cfg.
 func New(provider Provider, store Store, lifecycle Lifecycle, cfg Config) *Observer {
-	o := &Observer{provider: provider, store: store, lifecycle: lifecycle, tick: cfg.Tick, reviewInterval: cfg.ReviewInterval, clock: cfg.Clock, logger: cfg.Logger, scopedIdentityResolver: cfg.ScopedIdentityResolver, Cache: newCache(cfg.CacheMax), rateLimitUntil: map[string]time.Time{}, branchStates: cfg.BranchStates, lifecycleTimeout: DefaultLifecycleTimeout, forcedReviews: map[string]bool{}, forcedSessions: map[domain.SessionID]bool{}, sessionRefreshDebounce: 500 * time.Millisecond, trigger: make(chan struct{}, 1)}
+	o := &Observer{provider: provider, store: store, lifecycle: lifecycle, tick: cfg.Tick, reviewInterval: cfg.ReviewInterval, clock: cfg.Clock, logger: cfg.Logger, scopedIdentityResolver: cfg.ScopedIdentityResolver, Cache: newCache(cfg.CacheMax), rateLimitUntil: map[string]time.Time{}, branchStates: cfg.BranchStates, defaultBranch: cfg.DefaultBranch, planSignatures: map[string]string{}, lifecycleTimeout: DefaultLifecycleTimeout, forcedReviews: map[string]bool{}, forcedSessions: map[domain.SessionID]bool{}, sessionRefreshDebounce: 500 * time.Millisecond, trigger: make(chan struct{}, 1)}
 	if o.tick <= 0 {
 		o.tick = DefaultTickInterval
 	}
@@ -511,6 +519,8 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 		return nil
 	}
 
+	finalPRs := o.activeFinalPRs(ctx)
+	o.relistChangedPlans(finalPRs, sessionRepos)
 	repoGuards := o.guardRepos(ctx, sessionRepos)
 	repoRefreshOK := pendingRepoRefreshes(repoGuards)
 	// repoListFailed records repos whose PR listing (ListPRsByRepo) failed
@@ -556,7 +566,7 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	listedPRs, listedRepos := o.discoverNewPRs(ctx, sessionRepos, subjects, repoGuards, now, markRepoListFailed)
+	listedPRs, listedRepos := o.discoverNewPRs(ctx, sessionRepos, subjects, repoGuards, finalPRs, now, markRepoListFailed)
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -1231,7 +1241,7 @@ func pendingRepoRefreshes(guards map[string]repoGuardState) map[string]bool {
 // PRs (its root plus stacked children). Repos whose PR-list guard reports
 // NotModified against a known ETag are skipped, since nothing new can have
 // appeared since the last poll.
-func (o *Observer) discoverNewPRs(ctx context.Context, sessionRepos []sessionRepo, subjects map[string]*subject, guards map[string]repoGuardState, now time.Time, markRepoFailed func(ports.SCMRepo)) (listedPRs, listedRepos map[string]bool) {
+func (o *Observer) discoverNewPRs(ctx context.Context, sessionRepos []sessionRepo, subjects map[string]*subject, guards map[string]repoGuardState, finalPRs finalPRPlans, now time.Time, markRepoFailed func(ports.SCMRepo)) (listedPRs, listedRepos map[string]bool) {
 	identities := o.resolveIdentities(ctx, sessionRepos)
 	byRepo := map[string][]sessionRepo{}
 	repos := map[string]ports.SCMRepo{}
@@ -1360,15 +1370,19 @@ func (o *Observer) discoverNewPRs(ctx context.Context, sessionRepos []sessionRep
 				headRepo = repoFullName(repo)
 			}
 			eligible := candidatesForHeadRepo(byRepo[repoKey], headRepo)
+			// A plan names its final PR, so it beats any branch-name match.
+			sr, planned := finalPRs.match(eligible, pr, repoFullName(repo))
 			// Session IDs repeat across installations. GitHub reports whole seconds.
 			if !pr.CreatedAtProvider.IsZero() {
 				eligible = slices.DeleteFunc(eligible, func(sr sessionRepo) bool {
 					return pr.CreatedAtProvider.Before(sr.session.CreatedAt.Truncate(time.Second))
 				})
 			}
-			sr, ok := matchSession(eligible, pr.SourceBranch)
-			if !ok {
-				continue
+			if !planned {
+				var ok bool
+				if sr, ok = matchSession(eligible, pr.SourceBranch); !ok {
+					continue
+				}
 			}
 			known := domain.PullRequest{
 				URL:          firstNonEmpty(pr.URL, pr.HTMLURL),

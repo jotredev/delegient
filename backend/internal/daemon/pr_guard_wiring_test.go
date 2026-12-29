@@ -14,7 +14,7 @@ type fakeGuardStore struct {
 	sessions map[domain.SessionID]domain.SessionRecord
 	project  domain.ProjectRecord
 	pr       domain.PullRequest
-	runs     []domain.CurrentHeadReviewRun
+	allRuns  []domain.ReviewRun
 	plans    []domain.WorkflowPlan
 }
 
@@ -35,8 +35,8 @@ func (f *fakeGuardStore) GetPR(context.Context, string) (domain.PullRequest, boo
 	return f.pr, true, nil
 }
 
-func (f *fakeGuardStore) ListCurrentHeadReviewRunsForSession(context.Context, domain.SessionID) ([]domain.CurrentHeadReviewRun, error) {
-	return f.runs, nil
+func (f *fakeGuardStore) ListActiveWorkflowPlans(context.Context) ([]domain.WorkflowPlan, error) {
+	return f.plans, nil
 }
 
 type fakeInspector struct {
@@ -48,6 +48,10 @@ type fakeInspector struct {
 func (f *fakeInspector) Inspect(context.Context, string) (gitdefault.Resolution, error) {
 	f.calls++
 	return gitdefault.Resolution{Branch: f.branch}, f.err
+}
+
+func (f *fakeGuardStore) ListReviewRunsBySession(context.Context, domain.SessionID) ([]domain.ReviewRun, error) {
+	return f.allRuns, nil
 }
 
 func newGuardStore() *fakeGuardStore {
@@ -124,38 +128,72 @@ func TestPRGuardProjectForPRUsesConfiguredBranchAndFailsClosed(t *testing.T) {
 	}
 }
 
-func TestPRGuardApprovedAtHead(t *testing.T) {
+func TestPRGuardReviewStanding(t *testing.T) {
 	url := "https://github.com/o/r/pull/1"
 	t0 := time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)
-	run := func(id, harness string, verdict domain.ReviewVerdict, offset time.Duration) domain.CurrentHeadReviewRun {
-		return domain.CurrentHeadReviewRun{ID: id, PRURL: url, Harness: domain.ReviewerHarness(harness), Verdict: verdict, CreatedAt: t0.Add(offset)}
+	run := func(id, harness string, verdict domain.ReviewVerdict, offset time.Duration) domain.ReviewRun {
+		return domain.ReviewRun{ID: id, PRURL: url, TargetSHA: "head", Status: domain.ReviewRunCompleted, Harness: domain.ReviewerHarness(harness), Verdict: verdict, CreatedAt: t0.Add(offset)}
 	}
+	active := func(prURL string, status domain.ReviewRunStatus) domain.ReviewRun {
+		return domain.ReviewRun{ID: "r", PRURL: prURL, Status: status}
+	}
+	old := run("a", "codex", domain.VerdictChangesRequested, 0)
+	old.TargetSHA = "older"
+	elsewhere := run("b", "codex", domain.VerdictApproved, time.Minute)
+	elsewhere.PRURL = "https://github.com/o/r/pull/2"
+	blocked := domain.ReviewStanding{ChangesRequested: true}
 	cases := []struct {
 		name string
-		runs []domain.CurrentHeadReviewRun
-		want bool
+		runs []domain.ReviewRun
+		want domain.ReviewStanding
 	}{
-		{"no runs", nil, false},
-		{"unsettled run only", []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictNone, 0)}, false},
-		{"approved", []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictApproved, 0)}, true},
-		{"changes requested", []domain.CurrentHeadReviewRun{run("a", "codex", domain.VerdictChangesRequested, 0)}, false},
-		{"later approval replaces earlier request", []domain.CurrentHeadReviewRun{
-			run("a", "codex", domain.VerdictChangesRequested, 0), run("b", "codex", domain.VerdictApproved, time.Minute)}, true},
-		{"later request replaces earlier approval", []domain.CurrentHeadReviewRun{
-			run("a", "codex", domain.VerdictApproved, 0), run("b", "codex", domain.VerdictChangesRequested, time.Minute)}, false},
-		{"one reviewer approves, another requests changes", []domain.CurrentHeadReviewRun{
-			run("a", "codex", domain.VerdictApproved, 0), run("b", "claude-code", domain.VerdictChangesRequested, 0)}, false},
-		{"other PR ignored", []domain.CurrentHeadReviewRun{{ID: "x", PRURL: "https://github.com/o/r/pull/2", Harness: "codex", Verdict: domain.VerdictApproved, CreatedAt: t0}}, false},
+		{name: "never reviewed"},
+		{name: "approved", runs: []domain.ReviewRun{run("a", "codex", domain.VerdictApproved, 0)}, want: domain.ReviewStanding{Approved: true}},
+		{name: "changes requested", runs: []domain.ReviewRun{run("a", "codex", domain.VerdictChangesRequested, 0)}, want: blocked},
+		{name: "request on an older head", runs: []domain.ReviewRun{old}},
+		{name: "later approval replaces earlier request", runs: []domain.ReviewRun{
+			run("a", "codex", domain.VerdictChangesRequested, 0), run("b", "codex", domain.VerdictApproved, time.Minute)}, want: domain.ReviewStanding{Approved: true}},
+		{name: "another reviewer's approval lifts nothing", runs: []domain.ReviewRun{
+			run("a", "claude-code", domain.VerdictChangesRequested, 0), run("b", "codex", domain.VerdictApproved, time.Minute)}, want: blocked},
+		{name: "approval of another PR lifts nothing", runs: []domain.ReviewRun{run("a", "codex", domain.VerdictChangesRequested, 0), elsewhere}, want: blocked},
+		{name: "queued review", runs: []domain.ReviewRun{active(url, domain.ReviewRunQueued)}, want: domain.ReviewStanding{Running: true}},
+		{name: "launching review", runs: []domain.ReviewRun{active(url, domain.ReviewRunLaunching)}, want: domain.ReviewStanding{Running: true}},
+		{name: "review of another PR", runs: []domain.ReviewRun{active("https://github.com/o/r/pull/2", domain.ReviewRunRunning)}},
+		{name: "failed pass", runs: []domain.ReviewRun{active(url, domain.ReviewRunFailed)}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			store := newGuardStore()
-			store.runs = tc.runs
-			got, err := newPRGuard(store, &fakeInspector{}).ApprovedAtHead(context.Background(), "worker", url, "head")
+			store.allRuns = tc.runs
+			got, err := newPRGuard(store, &fakeInspector{}).ReviewStanding(context.Background(), "worker", url, "head")
 			if err != nil || got != tc.want {
-				t.Fatalf("approved = %v, err = %v, want %v", got, err, tc.want)
+				t.Fatalf("standing = %+v, err = %v, want %+v", got, err, tc.want)
 			}
 		})
+	}
+}
+
+func TestPRGuardProjectForPRMarksIssueParts(t *testing.T) {
+	plan := domain.WorkflowPlan{ProjectID: "proj", IssueBranch: "feat/19"}
+	other := plan
+	other.ProjectID = "other"
+	for name, tc := range map[string]struct {
+		plans  []domain.WorkflowPlan
+		target string
+		want   bool
+	}{
+		"into a plan's issue branch":        {[]domain.WorkflowPlan{plan}, "feat/19", true},
+		"stacked without a plan":            {[]domain.WorkflowPlan{plan}, "feature/a", false},
+		"branch literally named origin/...": {[]domain.WorkflowPlan{plan}, "origin/feat/19", false},
+		"plan of another project":           {[]domain.WorkflowPlan{other}, "feat/19", false},
+	} {
+		store := newGuardStore()
+		store.project.Config.DefaultBranch = "main"
+		store.plans, store.pr.TargetBranch = tc.plans, tc.target
+		got, err := newPRGuard(store, &fakeInspector{}).ProjectForPR(context.Background(), store.pr.URL)
+		if err != nil || got.IssuePart != tc.want {
+			t.Errorf("%s: issue part = %v, err = %v, want %v", name, got.IssuePart, err, tc.want)
+		}
 	}
 }
 

@@ -127,6 +127,8 @@ type Deps struct {
 	// tell sub-PRs into an issue branch from PRs into the default branch. Nil
 	// means unknown, which keeps sub-PR review off for sessions with it disabled.
 	DefaultBranch DefaultBranchResolver
+	// Plans names the issue branches whose sub-PRs automatic review skips.
+	Plans PlanLister
 	// ChatRecoveryDone gates operations that could mistake a recovering reviewer for an exited one.
 	ChatRecoveryDone <-chan struct{}
 	// RunLifecycle sets the review runs' time limits; zero fields take
@@ -152,6 +154,7 @@ type Engine struct {
 	projects      Projects
 	launcher      Launcher
 	defaultBranch DefaultBranchResolver
+	plans         PlanLister
 	rules         RuleLoader
 	clock         func() time.Time
 	newID         func() string
@@ -186,6 +189,7 @@ func New(d Deps) *Engine {
 		prs:           d.PRs,
 		projects:      d.Projects,
 		defaultBranch: d.DefaultBranch,
+		plans:         d.Plans,
 		launcher:      d.Launcher,
 		rules:         d.Rules,
 		clock:         clock,
@@ -398,30 +402,22 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 			}
 		}
 	}
-	var (
-		scopeAuto   bool
-		autoProject domain.ProjectRecord
-	)
+	var autoProject domain.ProjectRecord
 	if source == domain.ReviewTriggerAuto {
 		if reason := autoReviewSessionReason(worker, e.clock()); reason != "" {
 			return TriggerResult{SkipReason: reason}, nil
 		}
-		if !worker.AutoReviewEnabled {
-			// The session's own switch is off: only sub-PRs into an issue
-			// branch stay in scope, because the project requires their review.
-			scopeAuto = true
-			project, _, err := e.projects.GetProject(ctx, string(worker.ProjectID))
-			if err != nil {
-				return TriggerResult{}, err
-			}
-			autoProject = project
-			tracked, err := e.prs.ListPRsBySession(ctx, workerID)
-			if err != nil {
-				return TriggerResult{}, err
-			}
-			if len(AutoReviewScope(ctx, worker, autoProject, tracked, e.defaultBranch)) == 0 {
-				return TriggerResult{SkipReason: "disabled"}, nil
-			}
+		project, _, err := e.projects.GetProject(ctx, string(worker.ProjectID))
+		if err != nil {
+			return TriggerResult{}, err
+		}
+		autoProject = project
+		tracked, err := e.prs.ListPRsBySession(ctx, workerID)
+		if err != nil {
+			return TriggerResult{}, err
+		}
+		if len(AutoReviewScope(ctx, worker, autoProject, tracked, e.defaultBranch, e.plans)) == 0 && (len(tracked) > 0 || !worker.AutoReviewEnabled) {
+			return TriggerResult{SkipReason: "disabled"}, nil
 		}
 	}
 	if worker.IsTerminated {
@@ -444,8 +440,8 @@ func (e *Engine) TriggerWithOptions(ctx stdctx.Context, workerID domain.SessionI
 	if strings.TrimSpace(opts.PRURL) == "" && !hasOpenPR(prs) {
 		noOpenPR = noTrackedPRMessage(worker, opts.BranchPRLookupFoundNone)
 	}
-	if scopeAuto {
-		prs = AutoReviewScope(ctx, worker, autoProject, prs, e.defaultBranch)
+	if source == domain.ReviewTriggerAuto {
+		prs = AutoReviewScope(ctx, worker, autoProject, prs, e.defaultBranch, e.plans)
 	}
 	if want := strings.TrimSpace(opts.PRURL); want != "" {
 		// A targeted pass reviews only the named PR, matched by API or web URL.

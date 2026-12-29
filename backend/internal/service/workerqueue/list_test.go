@@ -32,6 +32,31 @@ func TestListShowsEveryEntryWithItsPlaceReasonAndStart(t *testing.T) {
 	}
 }
 
+// The preview of a task based on a plan's issue branch says the part is not
+// reviewed, as the started worker's task will; a stacked task does not.
+func TestListPreviewMarksOnlyPlanBasesAsParts(t *testing.T) {
+	h := newHarness(1, 1)
+	admit(t, h, fromOrchestrator(10))
+	for issue, base := range map[int]string{11: "feat/19", 12: "feature/a"} {
+		in := fromOrchestrator(issue)
+		in.Request.Prompt, in.Request.BaseBranch = "Add search", base
+		admit(t, h, in)
+	}
+	view, err := h.svc.List(context.Background(), "p")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.deps.planReads != 1 {
+		t.Fatalf("plan reads = %d, want one per List", h.deps.planReads)
+	}
+	for _, e := range view.Entries[1:] {
+		part := e.IssueNumber == 11
+		if got := strings.Contains(e.Preview.Prompt, "Do not request a built-in review"); got != part {
+			t.Errorf("base of #%d: told not to request = %v, want %v", e.IssueNumber, got, part)
+		}
+	}
+}
+
 func TestRemoveByTheUserTellsTheOrchestrator(t *testing.T) {
 	h := newHarness(1, 1)
 	ticket := admit(t, h, fromOrchestrator(12))

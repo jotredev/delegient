@@ -17,7 +17,7 @@ func subMerge(ctx context.Context, svc *ActionService, pr domain.PullRequest) (M
 
 func TestMergeSubPR_MergesWithMergeCommitWhenAllConditionsHold(t *testing.T) {
 	pr, scm := subPRFixture(issueBranch)
-	verdicts := &fakeVerdicts{approved: true}
+	verdicts := &fakeVerdicts{}
 	svc := guardedService(pr, scm, defaultProject(), verdicts, nil)
 	result, err := subMerge(orchCtx(), svc, pr)
 	if err != nil {
@@ -26,8 +26,8 @@ func TestMergeSubPR_MergesWithMergeCommitWhenAllConditionsHold(t *testing.T) {
 	if scm.mergeCalls != 1 || scm.request.Method != ports.SCMMergeMerge || scm.request.ExpectedHeadSHA != pr.HeadSHA {
 		t.Fatalf("request = %#v, calls = %d", scm.request, scm.mergeCalls)
 	}
-	if result.Method != "merge" || result.State != domain.PRStateMerged || len(verdicts.heads) != 1 || verdicts.heads[0] != pr.HeadSHA {
-		t.Fatalf("result = %#v, verdict heads = %v", result, verdicts.heads)
+	if result.Method != "merge" || result.State != domain.PRStateMerged || len(verdicts.prURLs) != 1 || verdicts.prURLs[0] != pr.URL {
+		t.Fatalf("result = %#v, review reads = %v", result, verdicts.prURLs)
 	}
 }
 
@@ -36,44 +36,61 @@ func TestMergeSubPR_Rejections(t *testing.T) {
 		scm.observation.CI = ports.SCMCIObservation{Summary: string(domain.CIUnknown), HeadSHA: pr.HeadSHA}
 	}
 	cases := []struct {
-		name     string
-		ctx      context.Context
-		target   string
-		project  func(*SubPRProject)
-		scm      func(domain.PullRequest, *fakeSCMAction)
-		approved bool
-		checks   ports.SCMHeadChecksReader
-		wantErr  error
+		name    string
+		ctx     context.Context
+		target  string
+		project func(*SubPRProject)
+		scm     func(domain.PullRequest, *fakeSCMAction)
+		blocked bool
+		running bool
+		checks  ports.SCMHeadChecksReader
+		wantErr error
 	}{
-		{name: "desktop caller", ctx: context.Background(), target: issueBranch, approved: true, wantErr: ErrSubPRNotOrchestrator},
-		{name: "worker caller", ctx: caller.With(context.Background(), workerSession), target: issueBranch, approved: true, wantErr: ErrSubPRNotOrchestrator},
-		{name: "default branch target", ctx: orchCtx(), target: "main", approved: true, wantErr: ErrPRDefaultBranchForbidden},
-		{name: "other project", ctx: orchCtx(), target: issueBranch, approved: true, project: func(p *SubPRProject) { p.ProjectID = "other" }, wantErr: ErrSubPRNotOrchestrator},
-		{name: "auto merge off", ctx: orchCtx(), target: issueBranch, approved: true, project: func(p *SubPRProject) { p.AutoMerge = false }, wantErr: ErrSubPRAutoMergeOff},
-		{name: "no repo", ctx: orchCtx(), target: issueBranch, approved: true, project: func(p *SubPRProject) { p.HasRepo = false }, wantErr: ErrPRPreconditions},
-		{name: "no checks ran and settled", ctx: orchCtx(), target: issueBranch, approved: true, scm: noChecks, checks: settledNoChecks(), wantErr: ErrSubPRNoChecks},
-		{name: "empty rollup still settling", ctx: orchCtx(), target: issueBranch, approved: true, scm: noChecks,
+		{name: "desktop caller", ctx: context.Background(), target: issueBranch, wantErr: ErrSubPRNotOrchestrator},
+		{name: "worker caller", ctx: caller.With(context.Background(), workerSession), target: issueBranch, wantErr: ErrSubPRNotOrchestrator},
+		{name: "default branch target", ctx: orchCtx(), target: "main", wantErr: ErrPRDefaultBranchForbidden},
+		{name: "other project", ctx: orchCtx(), target: issueBranch, project: func(p *SubPRProject) { p.ProjectID = "other" }, wantErr: ErrSubPRNotOrchestrator},
+		{name: "auto merge off", ctx: orchCtx(), target: issueBranch, project: func(p *SubPRProject) { p.AutoMerge = false }, wantErr: ErrSubPRAutoMergeOff},
+		{name: "no repo", ctx: orchCtx(), target: issueBranch, project: func(p *SubPRProject) { p.HasRepo = false }, wantErr: ErrPRPreconditions},
+		{name: "no checks ran and settled", ctx: orchCtx(), target: issueBranch, scm: noChecks, checks: settledNoChecks(), wantErr: ErrSubPRNoChecks},
+		{name: "empty rollup still settling", ctx: orchCtx(), target: issueBranch, scm: noChecks,
 			checks: &fakeHeadChecks{facts: ports.SCMHeadChecks{Suites: 1, Since: mergeNow.Add(-5 * time.Second)}}, wantErr: ErrSubPRNotReady},
-		{name: "empty rollup without provider", ctx: orchCtx(), target: issueBranch, approved: true, scm: noChecks, wantErr: ErrSubPRNotReady},
-		{name: "ci failing", ctx: orchCtx(), target: issueBranch, approved: true, wantErr: ErrSubPRNotReady,
+		{name: "empty rollup without provider", ctx: orchCtx(), target: issueBranch, scm: noChecks, wantErr: ErrSubPRNotReady},
+		{name: "ci failing", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.CI.Summary = string(domain.CIFailing) }},
-		{name: "ci pending", ctx: orchCtx(), target: issueBranch, approved: true, wantErr: ErrSubPRNotReady,
+		{name: "ci pending", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.CI.Summary = string(domain.CIPending) }},
-		{name: "ci unknown with checks", ctx: orchCtx(), target: issueBranch, approved: true, wantErr: ErrSubPRNotReady,
+		{name: "ci unknown with checks", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) {
 				scm.observation.CI.Summary = string(domain.CIUnknown)
 				scm.observation.CI.Checks = []ports.SCMCheckObservation{{Name: "test", Status: "skipped"}}
 			}},
-		{name: "not approved at this head", ctx: orchCtx(), target: issueBranch, approved: false, wantErr: ErrSubPRNotReady},
-		{name: "conflicting", ctx: orchCtx(), target: issueBranch, approved: true, wantErr: ErrSubPRNotReady,
+		{name: "review asked for changes", ctx: orchCtx(), target: issueBranch, blocked: true, wantErr: ErrSubPRNotReady},
+		{name: "review is running", ctx: orchCtx(), target: issueBranch, running: true, wantErr: ErrSubPRNotReady},
+		{name: "conflicting", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) {
 				scm.observation.Mergeability = ports.SCMMergeabilityObservation{State: string(domain.MergeConflicting)}
 			}},
-		{name: "head moved after the read", ctx: orchCtx(), target: issueBranch, approved: true, wantErr: ErrPRHeadChanged,
+		{name: "head moved after the read", ctx: orchCtx(), target: issueBranch, wantErr: ErrPRHeadChanged,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) {
 				scm.observation.PR.HeadSHA = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 			}},
-		{name: "merge queue required", ctx: orchCtx(), target: issueBranch, approved: true, wantErr: ErrSubPRNotReady,
+		{name: "retargeted to the default branch after the read", ctx: orchCtx(), target: issueBranch, wantErr: ErrPRDefaultBranchForbidden,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.TargetBranch = "main" }},
+		{name: "retargeted to another branch after the read", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.TargetBranch = "release" }},
+		{name: "provider reports no base", ctx: orchCtx(), target: issueBranch, wantErr: ErrPRDefaultBranchForbidden,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.TargetBranch = "" }},
+		{name: "provider reports no head branch", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRBaseNotIssueBranch,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.SourceBranch = "" }},
+		{name: "head branch differs on the provider", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.SourceBranch = "feat/other" }},
+		{name: "head branch is now the default", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRBaseNotIssueBranch,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.SourceBranch = "main" }},
+		{name: "provider flags the head as the default branch", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRBaseNotIssueBranch,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.HeadIsDefaultBranch = true }},
+		{name: "outside a plan without approval", ctx: orchCtx(), target: issueBranch, project: func(p *SubPRProject) { p.IssuePart = false }, wantErr: ErrSubPRNotReady},
+		{name: "merge queue required", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.MergeQueueRequired = true }},
 	}
 	for _, tc := range cases {
@@ -86,7 +103,7 @@ func TestMergeSubPR_Rejections(t *testing.T) {
 			if tc.project != nil {
 				tc.project(&project)
 			}
-			svc := guardedService(pr, scm, project, &fakeVerdicts{approved: tc.approved}, tc.checks)
+			svc := guardedService(pr, scm, project, &fakeVerdicts{blocked: tc.blocked, running: tc.running}, tc.checks)
 			_, err := subMerge(tc.ctx, svc, pr)
 			if !errors.Is(err, tc.wantErr) {
 				t.Fatalf("err = %v, want %v", err, tc.wantErr)
@@ -101,7 +118,7 @@ func TestMergeSubPR_Rejections(t *testing.T) {
 func TestMergeSubPR_RejectsPRFromTheDefaultBranch(t *testing.T) {
 	pr, scm := subPRFixture(issueBranch)
 	pr.SourceBranch = "main"
-	svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{approved: true}, nil)
+	svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{}, nil)
 	if _, err := subMerge(orchCtx(), svc, pr); !errors.Is(err, ErrSubPRBaseNotIssueBranch) || scm.mergeCalls != 0 {
 		t.Fatalf("err = %v, calls = %d", err, scm.mergeCalls)
 	}
@@ -109,7 +126,7 @@ func TestMergeSubPR_RejectsPRFromTheDefaultBranch(t *testing.T) {
 
 func TestMergeSubPR_StoredHeadMustMatchExpected(t *testing.T) {
 	pr, scm := subPRFixture(issueBranch)
-	svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{approved: true}, nil)
+	svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{}, nil)
 	_, err := svc.MergeSubPR(orchCtx(), SubPRMergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"})
 	if !errors.Is(err, ErrPRHeadChanged) || scm.mergeCalls != 0 {
 		t.Fatalf("err = %v, calls = %d", err, scm.mergeCalls)
@@ -225,5 +242,15 @@ func TestSyncBranch_HeadMovedIsReported(t *testing.T) {
 	upd := &fakeUpdater{err: ports.ErrSCMHeadChanged}
 	if err := syncService(pr, upd, nil).SyncBranch(orchCtx(), syncRequest(pr)); !errors.Is(err, ErrPRHeadChanged) {
 		t.Fatalf("err = %v", err)
+	}
+}
+
+// A PR into a branch no workflow plan owns keeps needing an approval.
+func TestMergeSubPR_OutsideAPlanMergesWithAnApproval(t *testing.T) {
+	pr, scm := subPRFixture(issueBranch)
+	project := defaultProject()
+	project.IssuePart = false
+	if _, err := subMerge(orchCtx(), guardedService(pr, scm, project, &fakeVerdicts{approved: true}, nil), pr); err != nil || scm.mergeCalls != 1 {
+		t.Fatalf("err = %v, merge calls = %d", err, scm.mergeCalls)
 	}
 }

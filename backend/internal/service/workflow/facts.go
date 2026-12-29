@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -155,11 +156,12 @@ func (r *SnapshotReader) FinalPR(ctx context.Context, plan domain.WorkflowPlan) 
 // Snapshot implements FactsReader.
 func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode, plan domain.WorkflowPlan, workerGone bool) (Snapshot, error) {
 	snap := Snapshot{Facts: domain.NodeFacts{IssueBranch: plan.IssueBranch, HasDeps: len(node.DependsOn) > 0, WorkerGone: workerGone}}
-	deps, err := r.depsIntegrated(ctx, node, plan)
+	merged, err := r.mergedDeps(ctx, node, plan)
 	if err != nil {
 		return Snapshot{}, err
 	}
-	snap.Facts.DepsIntegrated = deps
+	snap.MergedDeps = merged
+	snap.Facts.DepsIntegrated = !slices.ContainsFunc(node.DependsOn, func(id domain.WorkflowNodeID) bool { return !merged[id] })
 	if node.WorkerSessionID == "" {
 		return snap, nil
 	}
@@ -204,6 +206,7 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode,
 				return Snapshot{}, fmt.Errorf("read comments of %s: %w", sub.URL, err)
 			}
 			snap.ThreadsByReview = threadsByReview(comments)
+			snap.Facts.UnresolvedHumanThreads = slices.ContainsFunc(comments, func(c domain.PullRequestComment) bool { return !c.Resolved && !c.IsBot })
 		}
 	}
 	review, hasReview, err := r.src.GetReviewBySession(ctx, sess.ID)
@@ -221,31 +224,24 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode,
 	if err != nil {
 		return Snapshot{}, fmt.Errorf("read review runs of %s: %w", sess.ID, err)
 	}
-	for _, run := range snap.Runs {
-		switch run.Status {
-		case domain.ReviewRunQueued, domain.ReviewRunLaunching, domain.ReviewRunRunning:
-			snap.Facts.ReviewRunning = true
-		}
-	}
-	for _, run := range snap.Runs {
-		if run.Verdict == domain.VerdictNone {
-			continue
-		}
-		// The newest verdict decides, but only while it still applies to the PR's
-		// current head: a newer commit makes the request stale until re-review.
-		if run.Verdict == domain.VerdictChangesRequested && (!hasSub || sub.HeadSHA == "" || run.TargetSHA == sub.HeadSHA) {
-			snap.Facts.ChangesRequested = true
-		}
-		break
+	// The session's runs cover all its PRs: the sub-PR's are read the way
+	// merge-sub reads them. Without a sub-PR any pass in progress counts.
+	if hasSub {
+		standing := domain.StandingReview(snap.Runs, sub.URL, sub.HeadSHA)
+		snap.Facts.ReviewRunning = standing.Running
+		snap.Facts.ChangesRequested = standing.ChangesRequested
+	} else {
+		snap.Facts.ReviewRunning = slices.ContainsFunc(snap.Runs, func(run domain.ReviewRun) bool { return run.Status.IsActive() })
 	}
 	return snap, nil
 }
 
-// depsIntegrated is true when every dependency's worker has its sub-PR merged
+// mergedDeps returns the node's dependencies whose worker has a sub-PR merged
 // into the issue branch.
-func (r *SnapshotReader) depsIntegrated(ctx context.Context, node domain.WorkflowNode, plan domain.WorkflowPlan) (bool, error) {
+func (r *SnapshotReader) mergedDeps(ctx context.Context, node domain.WorkflowNode, plan domain.WorkflowPlan) (map[domain.WorkflowNodeID]bool, error) {
+	out := map[domain.WorkflowNodeID]bool{}
 	if len(node.DependsOn) == 0 {
-		return true, nil
+		return out, nil
 	}
 	byID := make(map[domain.WorkflowNodeID]domain.WorkflowNode, len(plan.Nodes))
 	for _, n := range plan.Nodes {
@@ -254,14 +250,17 @@ func (r *SnapshotReader) depsIntegrated(ctx context.Context, node domain.Workflo
 	for _, depID := range node.DependsOn {
 		dep, ok := byID[depID]
 		if !ok {
-			return false, nil
+			continue
 		}
 		merged, err := r.mergedIntoIssueBranch(ctx, dep, plan)
-		if err != nil || !merged {
-			return false, err
+		if err != nil {
+			return nil, err
+		}
+		if merged {
+			out[depID] = true
 		}
 	}
-	return true, nil
+	return out, nil
 }
 
 // mergedIntoIssueBranch reports whether a node's worker has a PR merged into

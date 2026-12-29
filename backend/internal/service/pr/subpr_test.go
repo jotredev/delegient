@@ -45,20 +45,22 @@ func (f fakeProjects) ProjectForPR(context.Context, string) (SubPRProject, error
 }
 
 type fakeVerdicts struct {
+	blocked  bool
+	running  bool
 	approved bool
 	err      error
-	heads    []string
+	prURLs   []string
 }
 
-func (f *fakeVerdicts) ApprovedAtHead(_ context.Context, _ domain.SessionID, _, headSHA string) (bool, error) {
-	f.heads = append(f.heads, headSHA)
-	return f.approved, f.err
+func (f *fakeVerdicts) ReviewStanding(_ context.Context, _ domain.SessionID, prURL, _ string) (domain.ReviewStanding, error) {
+	f.prURLs = append(f.prURLs, prURL)
+	return domain.ReviewStanding{Running: f.running, ChangesRequested: f.blocked, Approved: f.approved}, f.err
 }
 
 func orchCtx() context.Context { return caller.With(context.Background(), orchSession) }
 
 func defaultProject() SubPRProject {
-	return SubPRProject{ProjectID: "proj", DefaultBranch: "main", AutoMerge: true, HasRepo: true}
+	return SubPRProject{ProjectID: "proj", DefaultBranch: "main", AutoMerge: true, HasRepo: true, IssuePart: true}
 }
 
 // subPRFixture is a mergeable sub-PR from a worker branch into target.
@@ -67,6 +69,8 @@ func subPRFixture(target string) (domain.PullRequest, *fakeSCMAction) {
 	pr.SourceBranch = "feat/29-worker"
 	pr.TargetBranch = target
 	pr.SessionID = workerSession
+	scm.observation.PR.TargetBranch = target
+	scm.observation.PR.SourceBranch = pr.SourceBranch
 	return pr, scm
 }
 
@@ -85,7 +89,7 @@ func guardedService(pr domain.PullRequest, scm *fakeSCMAction, project SubPRProj
 
 func TestMerge_OrchestratorCallerCannotMergeIntoDefaultBranch(t *testing.T) {
 	pr, scm := subPRFixture("main")
-	svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{approved: true}, nil)
+	svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{}, nil)
 	_, err := svc.Merge(orchCtx(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA})
 	if !errors.Is(err, ErrPRDefaultBranchForbidden) || scm.mergeCalls != 0 {
 		t.Fatalf("err = %v, merge calls = %d", err, scm.mergeCalls)
@@ -98,7 +102,7 @@ func TestMerge_OrchestratorCallerCannotMergeIntoDefaultBranch_WhenConfigIsAuto(t
 	pr, scm := subPRFixture("trunk")
 	project := defaultProject()
 	project.DefaultBranch = "trunk"
-	svc := guardedService(pr, scm, project, &fakeVerdicts{approved: true}, nil)
+	svc := guardedService(pr, scm, project, &fakeVerdicts{}, nil)
 	_, err := svc.Merge(orchCtx(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA})
 	if !errors.Is(err, ErrPRDefaultBranchForbidden) || scm.mergeCalls != 0 {
 		t.Fatalf("err = %v, merge calls = %d", err, scm.mergeCalls)
@@ -109,7 +113,7 @@ func TestMerge_OrchestratorCallerFailsClosedWhenDefaultBranchUnknown(t *testing.
 	pr, scm := subPRFixture("main")
 	project := defaultProject()
 	project.DefaultBranch = ""
-	svc := guardedService(pr, scm, project, &fakeVerdicts{approved: true}, nil)
+	svc := guardedService(pr, scm, project, &fakeVerdicts{}, nil)
 	if _, err := svc.Merge(orchCtx(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA}); !errors.Is(err, ErrPRDefaultBranchForbidden) || scm.mergeCalls != 0 {
 		t.Fatalf("err = %v, merge calls = %d", err, scm.mergeCalls)
 	}
