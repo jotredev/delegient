@@ -373,7 +373,7 @@ La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como
 - **Atribución de React Flow oculta** (licencia MIT).
 - **Tooltip plano compartido** en los controles de icono. No se usa el tooltip invertido con flecha de la maqueta.
 - **Ajuste a la vista** con mínimos de 0,8 en horizontal y 0,6 en vertical. Si el mapa no cabe, se ancla arriba a la izquierda para que la primera tarjeta se vea entera y el resto se recorre arrastrando.
-- **Una fila por sub-issue** (horizontal): worker y revisor alineados arriba y con la misma altura, la de la tarjeta más alta. Issue, PR final, sincronización y punto final se alinean con la primera fila.
+- **Una fila por sub-issue** (horizontal): worker y revisor alineados arriba y con la misma altura, la de la tarjeta más alta. Issue, PR final, sincronización y punto final van centrados en la altura de los workers, con un mismo borde superior para que sus líneas queden rectas.
 - **Puntos de unión arriba** (horizontal): las conexiones salen de los lados a 24 px del borde superior, a la altura de la píldora. Siguen siendo curvas, como siempre; la de worker a revisor es corta.
 - **Pestaña oculta**: un panel sin tamaño no ajusta ni cambia la orientación del mapa.
 - **La tarjeta de sincronización siempre se ve**: fantasma cuando el daemon no tiene un nodo de sincronización.
@@ -381,8 +381,8 @@ La pestaña **Flujo de trabajo** de un orquestador dibuja el plan del issue como
 - **Sin borde en las tarjetas que necesitan a la persona**: lo dice su píldora ámbar, no un anillo. El único anillo es el de selección.
 - **Píldoras en reposo sin tinte**: el estado inactivo es texto atenuado sobre fondo transparente, para que solo los estados con significado lleven color.
 - **Sin lazo de retorno**: pedir cambios no añade líneas ni separa las filas; la recta worker→revisión se pinta roja y continua.
-- **Tarjeta de revisión**: se titula «Revisión» («Revisión de #N» en su nombre accesible y en el tooltip del título). Es del mismo ancho que la del worker.
-- **Rondas como cuadritos numerados**: rojo pidió cambios, verde aprobó, azul con contorno la ronda en curso; al lado «ronda N · commit» de la última, en cifras tabulares. Se muestran las últimas que caben; las anteriores se resumen en un `+N` que las lista en su tooltip.
+- **Tarjeta de revisión**: se titula «Revisión» («Revisión de #N» en su nombre accesible y en el tooltip del título). Mantiene su ancho de 176 px, más angosta que la del worker.
+- **Rondas como cuadritos numerados**: rojo pidió cambios, verde aprobó, azul con contorno la ronda en curso; «ronda N · commit» de la última va al lado si cabe y, si no, debajo, en cifras tabulares. Se muestran las últimas que caben; las anteriores se resumen en un `+N` que las lista en su tooltip.
 - **La revisión no contradice al PR**: con PR nunca dice «Sin PR todavía»; vale el último veredicto («Aprobado») y, sin ninguno, «Sin revisión». «Empieza al abrir el PR» solo sin PR. Los estados sin rondas se dicen con una frase. La píldora de la tarjeta y la del panel coinciden.
 - **Atascado**: si la revisión falla o no termina, píldora ámbar, el motivo en la línea «Siguiente» ámbar, cuántos comandos se le bloquearon (la lista va en su tooltip y en el panel) y un botón «Ver qué pasó» que abre su panel.
 - **Reintentando**: si Delegient ya está repitiendo el pase, la píldora dice «Reintentando» con su spinner y la línea «Siguiente» da el motivo, pero sin botón: todavía no espera a la persona.

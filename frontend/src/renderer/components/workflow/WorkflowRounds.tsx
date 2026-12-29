@@ -8,9 +8,8 @@ const SHORT_COMMIT = 7;
 const CARD_PADDING = 24;
 const SQUARE = 20;
 const GAP = 4;
-// Room for «round 12 · 1234567» beside the squares; a longer translation wraps below them.
-const LABEL_WIDTH = 106;
-const FITTING = Math.floor((NODE_WIDTH.reviewer - CARD_PADDING - LABEL_WIDTH + GAP) / (SQUARE + GAP));
+// The squares fill the card's width; «round N · commit» goes beside them when it fits, else below.
+const FITTING = Math.floor((NODE_WIDTH.reviewer - CARD_PADDING + GAP) / (SQUARE + GAP));
 
 type Round = WorkflowReviewer["rounds"][number];
 

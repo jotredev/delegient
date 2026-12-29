@@ -6,7 +6,7 @@ export type Point = { x: number; y: number };
 export const NODE_WIDTH: Record<MapNodeKind, number> = {
 	issue: 226,
 	worker: 226,
-	reviewer: 226,
+	reviewer: 176,
 	final: 226,
 	sync: 226,
 	end: 52,
@@ -89,11 +89,22 @@ function layoutHorizontal(graph: WorkflowGraph, sizes: Record<string, Size>): La
 		top += height + ROW_GAP;
 	}
 
-	// The single cards stand level with the first row, so the map reads from its top edge.
+	// The single cards share one top, centred on the worker stack, so the lines between them stay
+	// straight. The end circle has its line at its middle; it sits level with their lines.
+	const singles = graph.nodes.filter((n) => n.type !== "worker" && n.type !== "reviewer" && n.type !== "end");
+	const tallest = Math.max(0, ...singles.map((n) => sizeOf(sizes, n.id, n.type).height));
+	let singleTop = (PAD + bottom) / 2 - tallest / 2;
+	// A single card taller than the stack would start above the padding: move everything down.
+	const endTop = (y: number) => y + LINK_Y - NODE_WIDTH.end / 2;
+	const shift = Math.max(0, PAD - Math.min(singleTop, endTop(singleTop)));
+	if (shift > 0) {
+		for (const id of Object.keys(positions)) positions[id].y += shift;
+		bottom += shift;
+		singleTop += shift;
+	}
 	for (const node of graph.nodes) {
 		if (node.type === "worker" || node.type === "reviewer") continue;
-		// The end circle has its line at its middle; lift it so that line stays straight.
-		const y = node.type === "end" ? PAD + LINK_Y - NODE_WIDTH.end / 2 : PAD;
+		const y = node.type === "end" ? endTop(singleTop) : singleTop;
 		positions[node.id] = { x: columnX[node.type] ?? PAD, y };
 		bottom = Math.max(bottom, y + sizeOf(sizes, node.id, node.type).height);
 	}

@@ -298,11 +298,11 @@ describe("worker and reviewer cards", () => {
 	it("a reviewer with 9 rounds shows the last ones that fit and lists the rest in the tooltip", async () => {
 		const verdicts = Array.from({ length: 9 }, (_, i) => (i % 2 ? "approved" : "changes_requested"));
 		renderNode(ReviewerNode, reviewerWith(41, { rounds: rounds(...verdicts) }), mapId.reviewer("node-41"));
-		expect(pips().map((c) => c.textContent)).toEqual(["7", "8", "9"]);
-		const more = screen.getByText("+6");
-		expect(more).toHaveAccessibleName(/Round 1: asked for changes.*Round 6: approved/);
+		expect(pips().map((c) => c.textContent)).toEqual(["5", "6", "7", "8", "9"]);
+		const more = screen.getByText("+4");
+		expect(more).toHaveAccessibleName(/Round 1: asked for changes.*Round 4: approved/);
 		fireEvent.focus(more);
-		expect(await screen.findByRole("tooltip")).toHaveTextContent("Round 6: approved");
+		expect(await screen.findByRole("tooltip")).toHaveTextContent("Round 4: approved");
 	});
 
 	it("four rounds fit without a +N", () => {

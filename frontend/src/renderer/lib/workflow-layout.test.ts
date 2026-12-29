@@ -65,12 +65,19 @@ describe("layoutWorkflow horizontal", () => {
 		expect(y44 - y43).toBe(100 + ROW_GAP);
 	});
 
-	it("stands the single cards level with the first row", () => {
+	it("centres the single cards on the worker stack, sharing one top", () => {
 		const { result } = layout(workflowDemoPlan("created", "s1"), "horizontal", { end: 52 });
 		const top = result.positions[mapId.worker("node-41")].y;
-		expect(top).toBe(PAD);
-		for (const id of ["issue", "final", "sync"]) expect(result.positions[id].y).toBe(top);
-		expect(result.positions.end.y + NODE_WIDTH.end / 2).toBe(top + LINK_Y);
+		const bottom = result.positions[mapId.worker("node-44")].y + 100;
+		const mid = (top + bottom) / 2;
+		for (const id of ["issue", "final", "sync"]) expect(result.positions[id].y + 50).toBeCloseTo(mid);
+		expect(result.positions.end.y + NODE_WIDTH.end / 2).toBe(result.positions.sync.y + LINK_Y);
+	});
+
+	it("moves everything down when a single card is taller than the stack", () => {
+		const plan = workflowDemoPlan("created", "s1");
+		const { result } = layout({ ...plan, nodes: plan.nodes.slice(0, 1) }, "horizontal", { issue: 400 });
+		expect(Math.min(...Object.values(result.positions).map((p) => p.y))).toBe(PAD);
 	});
 
 	it("same input gives the same positions", () => {
@@ -78,7 +85,7 @@ describe("layoutWorkflow horizontal", () => {
 		expect(layout(plan).result).toEqual(layout(plan).result);
 	});
 
-	it("adding a worker moves no other node", () => {
+	it("adding a worker only moves the nodes below it and re-centres the single cards", () => {
 		const plan = workflowDemoPlan("created", "s1");
 		const extra = { ...plan.nodes[0], id: "node-45", position: 10, subIssue: { ...plan.nodes[0].subIssue, number: 45 }, dependsOn: [], dependencies: [] };
 		const before = layout(plan).result.positions;
@@ -88,8 +95,8 @@ describe("layoutWorkflow horizontal", () => {
 			expect(after[mapId.reviewer(id)]).toEqual(before[mapId.reviewer(id)]);
 		}
 		expect(after[mapId.worker("node-45")].y).toBeGreaterThan(before[mapId.worker("node-44")].y);
-		expect(after.issue).toEqual(before.issue);
-		expect(after.final).toEqual(before.final);
+		expect(after.issue.y).toBeGreaterThan(before.issue.y);
+		expect(after.final.y).toBeGreaterThan(before.final.y);
 	});
 
 	it("bounds include padding", () => {
