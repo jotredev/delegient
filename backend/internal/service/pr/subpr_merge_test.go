@@ -73,6 +73,12 @@ func TestMergeSubPR_Rejections(t *testing.T) {
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) {
 				scm.observation.PR.HeadSHA = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
 			}},
+		{name: "retargeted to the default branch after the read", ctx: orchCtx(), target: issueBranch, wantErr: ErrPRDefaultBranchForbidden,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.TargetBranch = "main" }},
+		{name: "retargeted to another branch after the read", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.TargetBranch = "release" }},
+		{name: "provider reports no base", ctx: orchCtx(), target: issueBranch, wantErr: ErrPRDefaultBranchForbidden,
+			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.TargetBranch = "" }},
 		{name: "merge queue required", ctx: orchCtx(), target: issueBranch, wantErr: ErrSubPRNotReady,
 			scm: func(_ domain.PullRequest, scm *fakeSCMAction) { scm.observation.PR.MergeQueueRequired = true }},
 	}

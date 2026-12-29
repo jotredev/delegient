@@ -62,6 +62,7 @@ func subPRFixture(target string) (domain.PullRequest, *fakeSCMAction) {
 	pr.SourceBranch = "feat/29-worker"
 	pr.TargetBranch = target
 	pr.SessionID = workerSession
+	scm.observation.PR.TargetBranch = target
 	return pr, scm
 }
 

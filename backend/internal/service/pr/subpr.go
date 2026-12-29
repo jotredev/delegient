@@ -197,6 +197,14 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 	if !strings.EqualFold(fresh.PR.HeadSHA, expectedHead) {
 		return MergeResult{}, ErrPRHeadChanged
 	}
+	// A retarget keeps the head, and the provider merges into whatever the base
+	// is now: it must still be the recorded issue branch.
+	if err := checkNotDefaultBranch(project, fresh.PR.TargetBranch); err != nil {
+		return MergeResult{}, err
+	}
+	if strings.TrimSpace(fresh.PR.TargetBranch) != strings.TrimSpace(tracked.TargetBranch) {
+		return MergeResult{}, ErrSubPRNotReady
+	}
 	if hasNoChecks(fresh.CI) {
 		if s.noChecksSettled(ctx, repo, fresh) {
 			return MergeResult{}, ErrSubPRNoChecks
