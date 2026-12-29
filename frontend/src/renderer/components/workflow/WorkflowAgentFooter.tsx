@@ -7,14 +7,21 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { useWorkflowMap } from "./WorkflowMapContext";
 import { LetterAvatar } from "./WorkflowNodeShell";
 
+type AgentLineProps = { role: string; spec: AgentSpec; letter: string; showRole?: boolean; showModel?: boolean };
+
+/** The map card's footer: the shared agent line, opening the card's panel on click. */
+export function WorkflowAgentFooter({ id, ...line }: AgentLineProps & { id: string }) {
+	const { select } = useWorkflowMap();
+	return <WorkflowAgentLine {...line} onClick={() => select({ nodeId: id })} />;
+}
+
 /**
  * Card footer: who runs this step, on one short line: the logo with «agent · model». The role and
  * the reasoning stay in the tooltip; `showModel={false}` keeps the model there too; `showRole` keeps the role for cards where it is not obvious.
  * Anything not known yet is left out. A long line wraps instead of being cut.
  */
-export function WorkflowAgentFooter({ id, role, spec, letter, showRole, showModel = true }: { id: string; role: string; spec: AgentSpec; letter: string; showRole?: boolean; showModel?: boolean }) {
+export function WorkflowAgentLine({ role, spec, letter, showRole, showModel = true, onClick }: AgentLineProps & { onClick?: () => void }) {
 	const { t } = useTranslation();
-	const { select } = useWorkflowMap();
 	const agent = spec.agent ? agentLabel(spec.agent) : "";
 	const effort = spec.effort ? t("workflow.footer.reasoning", { level: formatEffortLabel(spec.effort, t).toLowerCase() }) : "";
 	const full = [role, agent, spec.model, effort].filter(Boolean).join(" · ");
@@ -27,7 +34,7 @@ export function WorkflowAgentFooter({ id, role, spec, letter, showRole, showMode
 				<div
 					className="pointer-events-auto relative z-10 flex min-w-0 flex-1 cursor-pointer items-center gap-2"
 					data-workflow-footer=""
-					onClick={() => select({ nodeId: id })}
+					onClick={onClick}
 				>
 					{spec.agent ? <AgentAvatar className="size-[18px]" decorative provider={spec.agent} /> : <LetterAvatar letter={letter} />}
 					<span className="min-w-0 flex-1 break-words" data-workflow-footer-line="">

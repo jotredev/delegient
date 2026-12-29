@@ -283,7 +283,7 @@ describe("SessionsBoardView", () => {
 		expect(screen.queryByText("fix-login")).not.toBeInTheDocument();
 	});
 
-	it("fills a selected list card and keeps the board card's own hover otherwise", () => {
+	it("fills a selected list card and leaves the board card without hover", () => {
 		const labels = {
 			formatTime: () => "5m ago",
 			intakeIssue: (id: string) => `Issue ${id}`,
@@ -299,7 +299,7 @@ describe("SessionsBoardView", () => {
 		expect(card).not.toHaveClass("bg-surface");
 
 		rerender(<SessionCardView externalLink={ExternalLink} labels={labels} onOpen={() => undefined} renderAvatar={() => null} session={baseSession} />);
-		expect(screen.getByTestId("board-session-card")).toHaveClass("hover:bg-interactive-hover");
+		expect(screen.getByTestId("board-session-card").className).not.toMatch(/hover:|focus-within:|active:/);
 		expect(within(screen.getByTestId("board-session-card")).getByRole("button", { name: "portable task" })).toBeInTheDocument();
 	});
 
@@ -547,7 +547,7 @@ describe("SessionsBoardView", () => {
 		// Ten open PRs share one state, so they share one row. The card caps
 		// them initially and wraps the full row once expanded; it must never
 		// squeeze entries into a single line past the card edge.
-		const row = screen.getByRole("link", { name: "PR #5146 open" }).parentElement;
+		const row = screen.getByRole("link", { name: "PR #5146 open" }).closest("[data-board-card-chips]");
 		expect(row).toHaveClass("flex", "flex-wrap");
 
 		expect(screen.getAllByRole("link", { name: /^PR #\d+ open$/ })).toHaveLength(6);
@@ -565,7 +565,7 @@ describe("SessionsBoardView", () => {
 
 		// The number carries no box of its own to be clipped by, so it needs to
 		// truncate; otherwise it is the glyphs that escape the card.
-		const number = screen.getByText("#5146");
+		const number = screen.getByText("PR #5146");
 		expect(number).toHaveClass("truncate");
 		expect(container.querySelector(".pr-link")).toBe(links[0]);
 	});
@@ -637,7 +637,7 @@ describe("SessionsBoardView", () => {
 			"1 of 2 PRs merged · 1 open",
 		);
 		expect(mixedProgress).toHaveAttribute("title", "1 of 2 PRs merged · 1 open");
-		expect(mixedProgress).toHaveClass("col-span-2", "truncate");
+		expect(mixedProgress).toHaveClass("min-w-0", "truncate");
 
 		rerender(
 			<SessionCardView
@@ -697,7 +697,7 @@ describe("SessionsBoardView", () => {
 		expect(screen.queryByTestId("session-pr-progress")).not.toBeInTheDocument();
 	});
 
-	it("wraps the status while keeping card metrics in their own column", () => {
+	it("wraps the status on the top line and keeps card metrics in the footer", () => {
 		render(
 			<SessionCardView
 				externalLink={ExternalLink}
@@ -717,14 +717,10 @@ describe("SessionsBoardView", () => {
 		);
 
 		const statusLabel = screen.getByText("Review pending");
-		const status = statusLabel.parentElement;
-		const statusSlot = status?.parentElement?.parentElement;
-		const metadataRow = statusSlot?.parentElement;
 		expect(statusLabel).toHaveClass("min-w-0", "wrap-anywhere");
-		expect(status).toHaveClass("min-w-0", "max-w-full");
-		expect(statusSlot).toHaveClass("min-w-0", "flex-1");
-		expect(metadataRow).toHaveClass("grid", "grid-cols-[minmax(0,1fr)_auto]", "items-center");
-		expect(metadataRow).not.toHaveClass("flex-wrap");
+		expect(statusLabel.parentElement).toHaveClass("min-w-0", "max-w-full");
+		expect(statusLabel.closest("[data-board-card-top]")).toHaveClass("flex", "flex-wrap");
+		expect(screen.getByText("24.6M tok").closest("[data-board-card-footer]")).toHaveClass("flex-wrap");
 		expect(screen.getByText("24.6M tok").parentElement).toHaveClass("shrink-0", "whitespace-nowrap");
 	});
 
@@ -1057,5 +1053,38 @@ describe("limitBoardPullRequests", () => {
 		const result = limitBoardPullRequests(prs);
 		expect(result.hiddenCount).toBe(2);
 		expect(result.visible.map((p) => p.number)).toEqual([1, 2, 3, 4, 5, 12]);
+	});
+
+	it("keeps a PR's number, comments and reviewers inside one neutral chip", () => {
+		render(
+			<SessionCardView
+				externalLink={ExternalLink}
+				labels={{ formatTime: () => "now", intakeIssue: (id) => id, pr: progressLabels, updatedAt: (at) => at }}
+				prs={[{ commentCount: 3, number: 128, reviewers: [{ id: "ada" }], state: "open", url: "https://example.com/pull/128" }]}
+				renderAvatar={() => null}
+				session={baseSession}
+			/>,
+		);
+		const link = screen.getByRole("link", { name: "PR #128 open" });
+		const chip = link.closest("[data-board-ref-chip]") as HTMLElement;
+		expect(chip).toHaveTextContent("PR #128");
+		expect(within(chip).getByRole("link", { name: "3 comments on PR #128" })).toHaveTextContent("3");
+		expect(chip.closest("[data-board-card-chips]")).not.toBeNull();
+	});
+
+	it("shows the other PRs' summary below the top line, never beside the pill", () => {
+		const { container } = render(
+			<SessionCardView
+				externalLink={ExternalLink}
+				labels={{ formatTime: () => "now", intakeIssue: (id) => id, pr: progressLabels, updatedAt: (at) => at }}
+				renderAvatar={() => null}
+				renderStatusPill={(status) => <span data-testid="pill">{status.label}</span>}
+				session={{ ...baseSession, displayStatus: "Awaiting review", prMix: { lead: "2 awaiting review", detail: "1 waiting on #8277" } }}
+			/>,
+		);
+		const top = container.querySelector("[data-board-card-top]") as HTMLElement;
+		expect(within(top).getByTestId("pill")).toHaveTextContent("2 awaiting review");
+		expect(top).not.toHaveTextContent("1 waiting on #8277");
+		expect(screen.getByText("1 waiting on #8277")).toBeInTheDocument();
 	});
 });
