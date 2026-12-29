@@ -23,6 +23,10 @@ type ShellTerminalTabProps = {
 	onRename?: (title: string) => void;
 	/** Every shell tab in this strip; tabs running the same agent keep their numbers. */
 	stripShells?: readonly ShellTerminal[];
+	/** Shown in place of the stored title, for a strip that names its default tabs itself. */
+	defaultLabel?: string;
+	/** Off where the close-terminal chord is not wired, so the menu does not offer it. */
+	closeShortcut?: boolean;
 };
 
 // One shell tab in the session pane's tab strip (CenterPane). Session-pane
@@ -43,6 +47,8 @@ export function ShellTerminalTab({
 	appearance = "pill",
 	onRename,
 	stripShells,
+	defaultLabel,
+	closeShortcut = true,
 }: ShellTerminalTabProps) {
 	const { t } = useTranslation();
 	const [isEditing, setIsEditing] = useState(false);
@@ -73,9 +79,9 @@ export function ShellTerminalTab({
 	);
 	const agentName = agent && defaultNumber ? agentLabel(agent.harness) : undefined;
 	const terminalTitle = shell.terminalTitle;
-	const title = terminalTitle ?? (agentName ? (sharesAgent ? `${agentName} ${defaultNumber}` : agentName) : shell.title);
+	const title = terminalTitle ?? (agentName ? (sharesAgent ? `${agentName} ${defaultNumber}` : agentName) : (defaultLabel ?? shell.title));
 	// An agent's name is display only, so renaming starts from the real title.
-	const renameBase = terminalTitle ?? shell.title;
+	const renameBase = terminalTitle ?? defaultLabel ?? shell.title;
 	const { ref, isTruncated } = useTruncatedText<HTMLButtonElement>(title);
 	useEffect(() => {
 		if (isActive && unseenDone) markSeen(shell.handleId);
@@ -178,7 +184,7 @@ export function ShellTerminalTab({
 		return (
 			<TabContextMenu
 				disabled={isEditing || shell.optimistic}
-				spec={{ kind: "shell", tabKey: shell.handleId, title, onRename: canEdit ? beginEdit : undefined, onClose, closeShortcut: isActive }}
+				spec={{ kind: "shell", tabKey: shell.handleId, title, onRename: canEdit ? beginEdit : undefined, onClose, closeShortcut: closeShortcut && isActive }}
 			>
 				<TerminalTabFrame
 					wide={Boolean(agent)}

@@ -413,6 +413,8 @@ export type UiState = {
 	// session view (tabs beside the session's pane) and the standalone terminals
 	// view read it, so whichever one is on screen shows the same shell.
 	activeShellTerminalHandleId: string | null;
+	/** The project terminal tab shown in place of a board; null shows the board. */
+	projectTerminal: { scope: string; handleId: string } | null;
 	// Which terminal each mounted session is actually showing. The session pane
 	// renders one terminal at a time, so opening a shell or the reviewer swaps
 	// the agent's terminal off screen even though the route still points at that
@@ -528,6 +530,7 @@ export type UiState = {
 	requestNewOrchestrator: (projectId: string, hostId?: string) => void;
 	requestProjectShell: (projectId: string, hostId?: string) => void;
 	setActiveShellTerminal: (handleId: string | null) => void;
+	selectProjectTerminal: (selection: { scope: string; handleId: string } | null) => void;
 	setVisibleTerminalKind: (sessionId: string, kind: TerminalTarget["kind"]) => void;
 	clearVisibleTerminalKind: (sessionId: string) => void;
 };
@@ -734,6 +737,7 @@ export const useUiStore = create<UiState>((set, get) => ({
 	newOrchestratorRequest: null,
 	projectShellRequest: null,
 	activeShellTerminalHandleId: null,
+	projectTerminal: null,
 	visibleTerminalKindBySession: {},
 	setWorkbenchTab: (workbenchTab) => set({ workbenchTab }),
 	setThemePreference: (themePreference) => {
@@ -1354,6 +1358,7 @@ export const useUiStore = create<UiState>((set, get) => ({
 	requestProjectShell: (projectId, hostId) =>
 		set((state) => ({ projectShellRequest: { projectId, hostId, nonce: (state.projectShellRequest?.nonce ?? 0) + 1 } })),
 	setActiveShellTerminal: (activeShellTerminalHandleId) => set({ activeShellTerminalHandleId }),
+	selectProjectTerminal: (projectTerminal) => set({ projectTerminal }),
 	setVisibleTerminalKind: (sessionId, kind) =>
 		set((state) =>
 			state.visibleTerminalKindBySession[sessionId] === kind

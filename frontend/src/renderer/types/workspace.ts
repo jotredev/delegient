@@ -705,6 +705,11 @@ export function isScratchpadWorkspace(workspace: Pick<WorkspaceSummary, "kind" |
 	return workspace?.kind === STANDALONE_PROJECT_KIND || workspace?.standaloneAgent === true;
 }
 
+/** Whether a shell can be opened in the project's own folder: a real checkout on the daemon's machine. */
+export function canOpenProjectShell(workspace: Pick<WorkspaceSummary, "kind" | "standaloneAgent" | "path" | "folderMissing">): boolean {
+	return !isScratchpadWorkspace(workspace) && workspace.kind !== CLOUD_PROJECT_KIND && Boolean(workspace.path) && !workspace.folderMissing;
+}
+
 /**
  * The workspaces the Scratchpad lists: the local standalone sessions and the
  * person's own Cloud standalone agents. A standalone agent someone shared with

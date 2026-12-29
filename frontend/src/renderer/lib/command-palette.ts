@@ -1,6 +1,7 @@
 import { sessionBranchPresentation } from "./session-branch";
 import type { TFunction } from "i18next";
 import {
+	canOpenProjectShell,
 	attentionZone,
 	attentionZoneOrder,
 	isOrchestratorSession,
@@ -514,6 +515,8 @@ export type ProjectActionContext = {
 	restarting: boolean;
 	hasOrchestrator: boolean;
 	setPinned: (pinned: boolean) => void;
+	/** Opens a shell in the project folder, in a new tab beside its board. */
+	openTerminal?: () => void;
 	copyPath: () => void;
 	remove?: () => void;
 };
@@ -542,6 +545,9 @@ export function buildProjectActions(workspace: WorkspaceSummary, ctx: ProjectAct
 	}
 	if (!isStandalone && !isAgent) {
 		row("board", t("shell.openDashboard"), { kind: "navigate", target: { to: "/projects/$projectId", params: { projectId: workspace.id } } });
+	}
+	if (ctx.openTerminal && canOpenProjectShell(workspace)) {
+		row("terminal", t("terminal.newProject"), { kind: "run", run: ctx.openTerminal });
 	}
 	if (archivedCount > 0) {
 		row("archive", t("shell.archivedSessions"), { kind: "open-archive", projectId: workspace.id }, { state: String(archivedCount) });

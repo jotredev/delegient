@@ -241,12 +241,13 @@ export const shellTerminalsQueryOptions = {
 	retry: 1,
 };
 
+export const shellTerminalsQueryOptionsForHost = (hostId?: HostId) =>
+	hostId && hostId !== LOCAL_HOST
+		? { ...shellTerminalsQueryOptions, queryKey: shellTerminalsQueryKeyForHost(hostId), queryFn: () => fetchShellTerminals(hostId) }
+		: shellTerminalsQueryOptions;
+
 export function useShellTerminals(hostId?: HostId) {
-	const query = useQuery(hostId && hostId !== LOCAL_HOST ? {
-		...shellTerminalsQueryOptions,
-		queryKey: shellTerminalsQueryKeyForHost(hostId),
-		queryFn: () => fetchShellTerminals(hostId),
-	} : shellTerminalsQueryOptions);
+	const query = useQuery(shellTerminalsQueryOptionsForHost(hostId));
 	// A rename in flight redraws the tabs in the commit that closes the editor;
 	// the cached list catches up a tick later (TanStack notifies on a timeout).
 	const renameVersion = useOptimisticRenamesVersion();
@@ -262,6 +263,8 @@ export type OpenShellTerminalInput = {
 	sessionId?: string;
 	shell?: string;
 	cloud?: { orgId: string };
+	/** Tab title, for a strip that numbers its own tabs. */
+	title?: string;
 	/**
 	 * Typed into a Cloud shell once it is up (a command cue's command). It is
 	 * queued before the shell is listed, so the terminal that connects to it
@@ -291,7 +294,7 @@ async function destroyShellTerminal(handleId: string, hostId?: HostId): Promise<
 	await closeShellTerminal(handleId, hostId);
 }
 
-function nextShellTerminalTitle(terminals: ShellTerminal[]): string {
+export function nextShellTerminalTitle(terminals: ShellTerminal[]): string {
 	let maxNumber = 0;
 	for (const terminal of terminals) {
 		if (terminal.title === "Terminal") {
@@ -305,7 +308,7 @@ function nextShellTerminalTitle(terminals: ShellTerminal[]): string {
 }
 
 function createOptimisticShellTerminal(
-	{ projectId, sessionId }: OpenShellTerminalInput,
+	{ projectId, sessionId, title }: OpenShellTerminalInput,
 	terminals: ShellTerminal[],
 	hostId?: HostId,
 ): ShellTerminal {
@@ -315,7 +318,7 @@ function createOptimisticShellTerminal(
 		projectId,
 		sessionId,
 		workingDir: "",
-		title: nextShellTerminalTitle(terminals),
+		title: title ?? nextShellTerminalTitle(terminals),
 		createdAt: new Date().toISOString(),
 		...(hostId && hostId !== LOCAL_HOST ? { hostId } : {}),
 		optimistic: true,

@@ -49,6 +49,8 @@ import { ShareSessionDialog } from "./ShareSessionDialog";
 import { BoardWelcome, ProjectBoardEmpty } from "./BoardEmptyStates";
 import { ProjectImportOffer } from "./ProjectImportOffer";
 import { PageTopbar, PageTopbarTitle } from "./PageTopbar";
+import { ProjectTerminalPanel, ProjectTerminalTabs } from "./ProjectTerminals";
+import { useProjectTerminals } from "../hooks/useProjectTerminals";
 import { ToolbarSearch } from "./PageToolbar";
 import { restartProjectOrchestrator } from "../lib/restart-orchestrator";
 import { usesPreviewWorkspaceData } from "../lib/preview-mode";
@@ -134,6 +136,8 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		projectSandboxProvider(cloudProject.config, offering) === FREESTYLE_PROVIDER;
 	// Board chrome stays route-oriented; project context remains in the sidebar.
 	const boardLabel = t("shell.board");
+	const terminals = useProjectTerminals(projectId, hostId);
+	const activeTerminal = terminals.active;
 	const liveSessions = workspaces.flatMap((workspace) => workerSessions(workspace.sessions)).filter((session) => !session.needsResume || isArchivedSession(session));
 	const demoWorkspaceId = projectId ?? workspaces[0]?.id;
 	const sessions = !hostId && usesPreviewWorkspaceData && demoWorkspaceId && liveSessions.length === 0
@@ -390,7 +394,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		<>
 			<ProjectTerminationFeedback projectId={projectId} hostId={hostId} />
 			{memoryLight}
-			{search}
+			{activeTerminal ? null : search}
 			{guest ? null : <ProjectBoardActions actions={projectActions} placement="header" quiet={showProjectEmpty} cloud={workspace?.kind === CLOUD_PROJECT_KIND} />}
 		</>
 	) : hostOffline ? (
@@ -405,7 +409,8 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 		</>
 	);
 
-	const hasVisibleBoard = !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending))
+	const hasVisibleBoard = !activeTerminal
+		&& !(projectId && (isProvisioning || projectActions.isSpawning || autoStartPending))
 		&& !(!hostId && (presentation.workspaceStartupState === "error" || localWorkspaceQuery.isError))
 		&& !(hostOffline && !workspace)
 		&& !(hostId && !workspace)
@@ -487,7 +492,9 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 			data-project-id={projectId}
 		>
 			<PageTopbar
-				lead={showWelcome ? undefined : (
+				lead={showWelcome ? undefined : terminals.shells.length > 0 ? (
+					<ProjectTerminalTabs terminals={terminals} boardLabel={hostLabel ? `${boardLabel} · ${hostLabel}` : boardLabel} />
+				) : (
 					<PageTopbarTitle
 						data-testid="board-topbar-label"
 					>
@@ -497,6 +504,10 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 				)}
 				actions={showWelcome ? undefined : actions}
 			/>
+			{activeTerminal ? (
+				<ProjectTerminalPanel shell={activeTerminal} projectPath={workspace?.path ?? ""} projectId={projectId ?? ""} hostId={hostId} />
+			) : (
+			<>
 			{connected && remoteProjectQuery.isError ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("shell.couldNotLoadProjects")}</p> : null}
 			{hostId && remoteProjectQuery.isSuccess && !workspace ? <p role="alert" className="px-4 py-3 text-sm text-destructive">{t("session.notFound")}</p> : null}
 
@@ -777,6 +788,8 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 					</Button>
 				</div>
 			) : null}
+			</>
+			)}
 			<LocalStartupCurtain show={showStartup} />
 			{shareTarget?.cloud ? (
 				<ShareSessionDialog
