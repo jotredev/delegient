@@ -12,14 +12,18 @@ const cloudSpecs = /cloud-review-persistence\.spec\.ts$/;
 const perfProduction = process.env.DELEGIENT_PERF_PRODUCTION === "1";
 
 const rendererServer = {
-	// dev:web serves the renderer alone (VITE_NO_ELECTRON=1) — no Electron child to
-	// launch, which is all the browser-based e2e suite needs.
+	// The renderer alone (VITE_NO_ELECTRON=1), with no Electron child to launch,
+	// which is all the browser-based e2e suite needs. It is built rather than
+	// served file by file: see e2e/support/serve-renderer.mjs.
 	command: perfProduction
 		? "node scripts/performance-web.mjs"
-		: `npm run dev:web -- --port ${port} --host 127.0.0.1`,
+		: `node e2e/support/serve-renderer.mjs --port ${port}`,
 	// Demo-page tests use English accessible names irrespective of the app default.
 	env: { VITE_DEV_WEB_LOCALE: "en" },
 	port,
+	// The port opens only once the build is done, which a loaded runner can take
+	// more than the default minute to finish.
+	timeout: 180_000,
 	reuseExistingServer: !process.env.CI,
 };
 
