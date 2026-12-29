@@ -795,6 +795,9 @@ function BoardPullRequestGroup({
 }) {
 	const statusLabel = labels.states[group.state];
 	const linkClassName = "pr-link hover:underline";
+	// A full card's chip has no padding of its own: its two links fill it, so no press
+	// falls through to the card, and they wrap onto two lines rather than clip.
+	const chipLinkClassName = "min-h-[22px] grow rounded-[7px] focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring";
 	return (
 		// Wraps so a session with several PRs of one state stays inside the card
 		// instead of shrinking its gaps away and spilling past the edge.
@@ -803,14 +806,15 @@ function BoardPullRequestGroup({
 				const hasComments = (pr.commentCount ?? 0) > 0;
 				const Wrapper = chips ? "span" : Fragment;
 				const wrapperProps = chips
-					? { className: "inline-flex min-w-0 max-w-full items-center gap-x-1.5", "data-board-ref-chip": `pr-${group.state}` }
+					? { className: "inline-flex min-w-0 max-w-full flex-wrap items-stretch", "data-board-ref-chip": `pr-${group.state}` }
 					: {};
 				return (
 					<Wrapper key={pr.url || pr.number} {...wrapperProps}>
 						<ExternalLink
 							ariaLabel={`PR #${pr.number} ${statusLabel}`}
 							className={cn(
-								"inline-flex min-w-0 max-w-full shrink-0 items-center gap-x-1.5 py-0.5",
+								"inline-flex min-w-0 max-w-full items-center gap-x-1.5",
+								chips ? cn(chipLinkClassName, "flex-wrap pl-[7px]", hasComments ? "pr-[3px]" : "pr-[7px]") : "shrink-0 py-0.5",
 								linkClassName,
 							)}
 							data-board-ref-chip={chips ? undefined : `pr-${group.state}`}
@@ -819,7 +823,7 @@ function BoardPullRequestGroup({
 						>
 			<PullRequestLifecycleIcon state={group.state} />
 			{chips ? null : <span className="sr-only">{labels.short}</span>}
-			<span className="truncate font-sans text-xs font-medium text-foreground">{chips ? `${labels.short} ` : ""}#{pr.number}</span>
+			<span className={cn(chips ? "whitespace-nowrap" : "truncate", "font-sans text-xs font-medium text-foreground")}>{chips ? `${labels.short} ` : ""}#{pr.number}</span>
 			<span className="sr-only">{statusLabel}</span>
 			{hasComments ? (
 				<div className="-ml-0.5 flex shrink-0 items-center pl-1">
@@ -839,7 +843,7 @@ function BoardPullRequestGroup({
 						{hasComments ? (
 							<ExternalLink
 								ariaLabel={`${pr.commentCount} comments on PR #${pr.number}`}
-								className={cn(!chips && "ml-auto", "inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground", linkClassName)}
+								className={cn(chips ? cn(chipLinkClassName, "pl-[3px] pr-[7px]") : "ml-auto", "inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground", linkClassName)}
 								href={pr.url}
 								stopPropagation
 							>
