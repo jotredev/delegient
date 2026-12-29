@@ -195,6 +195,17 @@ func (s *Store) UpsertWorkflowPlan(ctx context.Context, in domain.WorkflowPlanIn
 		return domain.WorkflowPlan{}, fmt.Errorf("get workflow plan: %w", err)
 	default:
 		current := workflowPlanFromRow(row)
+		// Another orchestrator takes the issue over only once the owner ended
+		// (or gave the plan up).
+		if owner := current.OrchestratorSessionID; owner != "" && owner != in.OrchestratorSessionID && current.Status != domain.WorkflowPlanAbandoned {
+			session, err := q.GetSession(ctx, owner)
+			if err != nil && !errors.Is(err, sql.ErrNoRows) {
+				return domain.WorkflowPlan{}, fmt.Errorf("get plan owner: %w", err)
+			}
+			if err == nil && !session.IsTerminated {
+				return domain.WorkflowPlan{}, &domain.WorkflowIssueOwnedError{IssueNumber: in.IssueNumber, Owner: owner}
+			}
+		}
 		same := current.OrchestratorSessionID == in.OrchestratorSessionID && current.IssueURL == in.IssueURL &&
 			current.IssueTitle == in.IssueTitle && current.IssueBranch == in.IssueBranch &&
 			current.DefaultBranch == in.DefaultBranch && current.FinalPRURL == in.FinalPRURL &&

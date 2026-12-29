@@ -118,8 +118,9 @@ type FactsReader interface {
 	// Session returns one session; found is false when it does not exist.
 	Session(ctx context.Context, id domain.SessionID) (domain.Session, bool, error)
 	// FindWorkerByIssue returns the newest live worker of the project whose
-	// issue id names issueNumber.
-	FindWorkerByIssue(ctx context.Context, projectID domain.ProjectID, issueNumber int) (domain.SessionID, bool, error)
+	// issue id names issueNumber, preferring planOwner's own workers and never
+	// taking another live orchestrator's.
+	FindWorkerByIssue(ctx context.Context, projectID domain.ProjectID, planOwner domain.SessionID, issueNumber int) (domain.SessionID, bool, error)
 	// FinalPR returns the plan's final PR (issue branch into the default
 	// branch), if known.
 	FinalPR(ctx context.Context, plan domain.WorkflowPlan) (domain.PRFacts, bool, error)

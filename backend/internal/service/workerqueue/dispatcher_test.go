@@ -247,3 +247,24 @@ func TestDispatchStartsAQueuedTaskWithItsTaskType(t *testing.T) {
 		t.Fatalf("SpawnConfig.TaskType = %q, want fix", got)
 	}
 }
+
+func TestNoticesGoToTheAskersOrchestrator(t *testing.T) {
+	h := newHarness(1, 0)
+	newer := orchestrator("p-newer", "p")
+	newer.CreatedAt = newer.CreatedAt.Add(time.Hour)
+	child := worker("p-child", "p", domain.StatusWorking)
+	child.OrchestratorSessionID = "p-orch"
+	h.sessions.sessions = append(h.sessions.sessions, newer, child)
+	for parent, want := range map[domain.SessionID]domain.SessionID{
+		"p-orch":  "p-orch",  // the orchestrator that asked
+		"p-child": "p-orch",  // the asking worker's orchestrator
+		"p-gone":  "p-newer", // nobody to prefer: the newest
+	} {
+		before := len(h.sessions.messages())
+		h.svc.tellOrchestrator(context.Background(), domain.QueuedSpawn{ProjectID: "p", Request: domain.QueuedSpawnRequest{ParentSessionID: parent}}, "hi")
+		msgs := h.sessions.messages()
+		if len(msgs) != before+1 || msgs[before].to != want {
+			t.Fatalf("parent %s: messages = %v, want %s", parent, msgs[before:], want)
+		}
+	}
+}

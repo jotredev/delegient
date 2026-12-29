@@ -514,6 +514,8 @@ func writePRError(w http.ResponseWriter, r *http.Request, err error) {
 		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "ORCHESTRATOR_DEFAULT_BRANCH_FORBIDDEN", "Orchestrators never merge into the default branch; a person merges the final PR", nil)
 	case errors.Is(err, prsvc.ErrSubPRNotOrchestrator):
 		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "SUB_PR_NOT_ORCHESTRATOR", "Only the orchestrator session of the PR's project can do this", nil)
+	case errors.Is(err, prsvc.ErrSubPRNotOwner):
+		envelope.WriteAPIError(w, r, http.StatusForbidden, "forbidden", "SUB_PR_NOT_OWNER", "Another orchestrator owns this pull request; only that one can merge or sync it", nil)
 	case errors.Is(err, prsvc.ErrSubPRAutoMergeOff):
 		envelope.WriteAPIError(w, r, http.StatusConflict, "conflict", "SUB_PR_AUTO_MERGE_OFF", "Automatic sub-PR merge is off for this project; a person merges sub-PRs", nil)
 	case errors.Is(err, prsvc.ErrSubPRNoChecks):

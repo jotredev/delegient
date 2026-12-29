@@ -20,6 +20,11 @@ const (
 type fakeCallers struct {
 	orchestrators map[string]string // session -> project
 	err           error
+	owner         string // live orchestrator that owns the PR
+}
+
+func (f fakeCallers) PROwnerOrchestrator(context.Context, string) (string, error) {
+	return f.owner, f.err
 }
 
 func (f fakeCallers) OrchestratorProject(_ context.Context, sessionID string) (string, bool, error) {

@@ -116,6 +116,23 @@ func TestMergeSubPR_StoredHeadMustMatchExpected(t *testing.T) {
 	}
 }
 
+func TestMergeSubPR_OnlyTheOwningOrchestratorMerges(t *testing.T) {
+	for owner, want := range map[string]error{"orch-2": ErrSubPRNotOwner, orchSession: nil, "": nil} {
+		pr, scm := subPRFixture(issueBranch)
+		svc := guardedService(pr, scm, defaultProject(), &fakeVerdicts{approved: true}, nil)
+		svc.callers = fakeCallers{orchestrators: map[string]string{orchSession: "proj"}, owner: owner}
+		if _, err := subMerge(orchCtx(), svc, pr); !errors.Is(err, want) {
+			t.Fatalf("owner %q: merge err = %v, want %v", owner, err, want)
+		}
+		if _, err := svc.Merge(orchCtx(), MergeRequest{PRID: "42", PRURL: pr.URL, ExpectedHeadSHA: pr.HeadSHA}); want != nil && !errors.Is(err, want) {
+			t.Fatalf("owner %q: plain merge err = %v, want %v", owner, err, want)
+		}
+		if want != nil && scm.mergeCalls != 0 {
+			t.Fatalf("owner %q: merge calls = %d, want 0", owner, scm.mergeCalls)
+		}
+	}
+}
+
 type fakeUpdater struct {
 	err      error
 	requests []ports.SCMBranchUpdateRequest

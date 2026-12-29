@@ -7364,7 +7364,7 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 		cfg.OrchestratorRules = rules
 	case domain.KindWorker:
 		if projectID != "" {
-			orchestratorID, ok, err := m.activeOrchestratorSessionID(ctx, projectID)
+			orchestratorID, ok, err := m.workerOrchestratorID(ctx, projectID, sessionID)
 			if err != nil {
 				return "", err
 			}
@@ -7521,6 +7521,26 @@ func (m *Manager) workspaceProjectPrompt(ctx context.Context, kind domain.Sessio
 	default:
 		return "", nil
 	}
+}
+
+// workerOrchestratorID names the orchestrator a worker's prompt points at: its
+// own while that one is not terminated, else the project's first live one (a
+// worker with no owner, or whose owner ended).
+func (m *Manager) workerOrchestratorID(ctx context.Context, project domain.ProjectID, worker domain.SessionID) (domain.SessionID, bool, error) {
+	rec, ok, err := m.store.GetSession(ctx, worker)
+	if err != nil {
+		return "", false, fmt.Errorf("load session %s: %w", worker, err)
+	}
+	if ok && rec.OrchestratorSessionID != "" {
+		owner, found, err := m.store.GetSession(ctx, rec.OrchestratorSessionID)
+		if err != nil {
+			return "", false, fmt.Errorf("load orchestrator %s: %w", rec.OrchestratorSessionID, err)
+		}
+		if found && !owner.IsTerminated {
+			return owner.ID, true, nil
+		}
+	}
+	return m.activeOrchestratorSessionID(ctx, project)
 }
 
 func (m *Manager) activeOrchestratorSessionID(ctx context.Context, project domain.ProjectID) (domain.SessionID, bool, error) {
