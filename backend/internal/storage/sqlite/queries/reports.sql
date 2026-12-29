@@ -68,7 +68,8 @@ ORDER BY project_id, available_at, created_at, id;
 UPDATE reports
 SET delivery_batch_id = sqlc.arg(delivery_batch_id)
 WHERE project_id = sqlc.arg(project_id) AND delivery_state = 'pending'
-  AND delivery_batch_id = '';
+  AND delivery_batch_id = ''
+  AND id IN (SELECT CAST(j.value AS TEXT) FROM json_each(sqlc.arg(report_ids)) AS j);
 
 -- name: ClaimPendingReportsByBatch :many
 UPDATE reports
@@ -77,6 +78,7 @@ SET delivery_state = 'claimed', claim_token = sqlc.arg(claim_token),
     last_error = ''
 WHERE project_id = sqlc.arg(project_id) AND delivery_state = 'pending'
   AND delivery_batch_id = sqlc.arg(delivery_batch_id)
+  AND id IN (SELECT CAST(j.value AS TEXT) FROM json_each(sqlc.arg(report_ids)) AS j)
 RETURNING *;
 
 -- name: AcknowledgeReportBatch :many

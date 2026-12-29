@@ -30,6 +30,9 @@ type SpawnConfig struct {
 	// through `delegient spawn`. The daemon validates this reference and derives any
 	// inherited settings itself; callers never supply an inherited policy.
 	ParentSessionID domain.SessionID
+	// ReplacesSessionID names a retired orchestrator whose chat history this
+	// new orchestrator takes over. The caller retires it before spawning.
+	ReplacesSessionID domain.SessionID
 	// CreatedBy names an unattended source the daemon cannot infer from the
 	// other fields (tracker intake sets automation). Empty derives it: an
 	// AutomationRunID is scheduled, a parent orchestrator is orchestrator, any

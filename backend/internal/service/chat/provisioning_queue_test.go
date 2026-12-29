@@ -27,6 +27,7 @@ func openProvisioningStore(t *testing.T, state domain.SessionProvisionState) (*s
 	t.Helper()
 	dir := t.TempDir()
 	st := sqlitetest.MustOpenAt(t, dir)
+	storeDirs.Store(st, dir)
 	ctx := context.Background()
 	if err := st.UpsertProject(ctx, domain.ProjectRecord{
 		ID: string(testProject), Path: dir, RegisteredAt: time.Now().UTC().Truncate(time.Second),
@@ -427,18 +428,18 @@ func startOrchestratorController(t *testing.T, st *sqlite.Store, svc *chatsvc.Se
 // user types while it provisions is queued before that controller exists
 // (#6523). The opening prompt must drain in the project conversation and stay
 // visible after the context boundary a fresh controller records there, both for
-// a new project and for a replacement orchestrator inheriting earlier history.
+// a new project and for one where another orchestrator already has a chat.
 func TestOrchestratorOpeningPromptDrainsInProjectConversation(t *testing.T) {
-	for _, inherited := range []bool{false, true} {
+	for _, hasEarlier := range []bool{false, true} {
 		name := "new_project"
-		if inherited {
-			name = "replacement"
+		if hasEarlier {
+			name = "beside_another_orchestrator"
 		}
 		t.Run(name, func(t *testing.T) {
 			st, id := openProvisioningStore(t, domain.SessionProvisionProvisioning)
 			ctx := context.Background()
 			provisioningOrchestrator(t, st, id)
-			if inherited {
+			if hasEarlier {
 				previous, err := st.CreateSession(ctx, domain.SessionRecord{
 					ProjectID: testProject, Kind: domain.KindOrchestrator,
 					Harness: domain.HarnessCodex, Mode: domain.SessionModeChat,
@@ -476,8 +477,8 @@ func TestOrchestratorOpeningPromptDrainsInProjectConversation(t *testing.T) {
 			if snapshot.Conversation.Scope != domain.ConversationScopeProject {
 				t.Fatalf("orchestrator conversation scope = %q, want project", snapshot.Conversation.Scope)
 			}
-			if inherited && snapshot.Conversation.ID != "project-narrative" {
-				t.Fatalf("orchestrator conversation = %s, want inherited project-narrative", snapshot.Conversation.ID)
+			if snapshot.Conversation.ID == "project-narrative" || len(snapshot.Messages) != 1 {
+				t.Fatalf("orchestrator conversation = %s with %+v, want its own new chat", snapshot.Conversation.ID, snapshot.Messages)
 			}
 			if len(snapshot.Turns) != 1 || snapshot.Turns[0].State != domain.TurnStateRunning {
 				t.Fatalf("opening brief after start = %+v, want one running turn", snapshot.Turns)
@@ -726,7 +727,7 @@ func TestProvisioningRetryStillReservesBoundaryForPriorProviderHistory(t *testin
 	}
 }
 
-// A replacement orchestrator inherits the project conversation, whose branch
+// A replacement orchestrator takes over the project conversation, whose branch
 // still names its predecessor's provider thread. Its first controller is a fresh
 // provider thread, so it needs its own boundary. Without one only the session
 // learned the new handle, and the next resume was refused because the branch and
@@ -773,6 +774,9 @@ func TestReplacementOrchestratorFirstStartReservesBoundaryForInheritedThread(t *
 		NewID:   sequentialIDs("first-start"),
 	})
 	if _, err := svc.Send(ctx, id, ports.ChatUserMessage{Text: "opening brief", Origin: domain.MessageOriginHuman}); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.TransferOrchestratorConversation(ctx, previous.ID, id, now); err != nil {
 		t.Fatal(err)
 	}
 	var boundary *domain.ConversationBranch
@@ -906,6 +910,9 @@ func TestUnansweredReplacementOrchestratorStartsFreshAfterRestart(t *testing.T) 
 	previous.Metadata.ProviderConversationID = "predecessor-thread"
 	previous.IsTerminated = true
 	if err := st.UpdateSession(ctx, previous); err != nil {
+		t.Fatal(err)
+	}
+	if err := st.TransferOrchestratorConversation(ctx, previous.ID, id, now); err != nil {
 		t.Fatal(err)
 	}
 

@@ -93,14 +93,23 @@ func (r *SnapshotReader) Session(ctx context.Context, id domain.SessionID) (doma
 }
 
 // FindWorkerByIssue implements FactsReader: the newest non-terminated worker of
-// the project whose issue id parses to issueNumber.
-func (r *SnapshotReader) FindWorkerByIssue(ctx context.Context, projectID domain.ProjectID, issueNumber int) (domain.SessionID, bool, error) {
+// the project whose issue id parses to issueNumber. While the plan owner is
+// live, its own workers come first, then workers with no live orchestrator;
+// another live orchestrator's workers are never taken. Without a live plan
+// owner every worker qualifies.
+func (r *SnapshotReader) FindWorkerByIssue(ctx context.Context, projectID domain.ProjectID, planOwner domain.SessionID, issueNumber int) (domain.SessionID, bool, error) {
 	recs, err := r.src.ListSessions(ctx, projectID)
 	if err != nil {
 		return "", false, err
 	}
+	live := map[domain.SessionID]bool{}
+	for _, rec := range recs {
+		if rec.Kind == domain.KindOrchestrator && !rec.IsTerminated {
+			live[rec.ID] = true
+		}
+	}
 	var best domain.SessionRecord
-	found := false
+	found, bestOwned := false, false
 	for _, rec := range recs {
 		if rec.Kind != domain.KindWorker || rec.IsTerminated || rec.IsTaskPreparation {
 			continue
@@ -109,8 +118,12 @@ func (r *SnapshotReader) FindWorkerByIssue(ctx context.Context, projectID domain
 		if !ok || n != issueNumber {
 			continue
 		}
-		if !found || rec.CreatedAt.After(best.CreatedAt) {
-			best, found = rec, true
+		owned := live[planOwner] && rec.OrchestratorSessionID == planOwner
+		if live[planOwner] && !owned && live[rec.OrchestratorSessionID] {
+			continue
+		}
+		if !found || (owned && !bestOwned) || (owned == bestOwned && rec.CreatedAt.After(best.CreatedAt)) {
+			best, found, bestOwned = rec, true, owned
 		}
 	}
 	return best.ID, found, nil

@@ -312,29 +312,30 @@ func (s *Store) PromoteTaskPreparation(ctx context.Context, id domain.SessionID,
 	defer s.writeMu.Unlock()
 	activity := normalActivity(rec.Activity, rec.UpdatedAt)
 	rows, err := s.qw.PromoteTaskPreparation(ctx, gen.PromoteTaskPreparationParams{
-		IssueID:             rec.IssueID,
-		Kind:                rec.Kind,
-		Harness:             rec.Harness,
-		AutoReviewEnabled:   rec.AutoReviewEnabled,
-		DisplayName:         rec.DisplayName,
-		DisplayNameExplicit: rec.DisplayNameExplicit,
-		ActivityState:       activity.State,
-		ActivityLastAt:      activity.LastActivityAt,
-		SessionMode:         domain.NormalizeSessionMode(rec.Mode),
-		Model:               rec.Metadata.Model,
-		Effort:              rec.Metadata.Effort,
-		SessionPermissions:  string(rec.Metadata.Permissions),
-		RequestedOutput:     string(rec.RequestedOutput),
-		TaskType:            taskTypeColumn(rec.TaskType),
-		CreatedAt:           rec.CreatedAt,
-		UpdatedAt:           rec.UpdatedAt,
-		AutoInjectReview:    rec.AutoInjectReview,
-		AutoInjectCI:        rec.AutoInjectCI,
-		TerminateOnPRMerge:  rec.TerminateOnPRMerge,
-		ProvisionState:      rec.ProvisionState.WithDefault(),
-		ClientRequestID:     rec.ClientRequestID,
-		ClientRequestHash:   rec.ClientRequestHash,
-		ID:                  id,
+		IssueID:               rec.IssueID,
+		Kind:                  rec.Kind,
+		Harness:               rec.Harness,
+		AutoReviewEnabled:     rec.AutoReviewEnabled,
+		DisplayName:           rec.DisplayName,
+		DisplayNameExplicit:   rec.DisplayNameExplicit,
+		ActivityState:         activity.State,
+		ActivityLastAt:        activity.LastActivityAt,
+		SessionMode:           domain.NormalizeSessionMode(rec.Mode),
+		Model:                 rec.Metadata.Model,
+		Effort:                rec.Metadata.Effort,
+		SessionPermissions:    string(rec.Metadata.Permissions),
+		RequestedOutput:       string(rec.RequestedOutput),
+		TaskType:              taskTypeColumn(rec.TaskType),
+		OrchestratorSessionID: optionalSessionID(rec.OrchestratorSessionID),
+		CreatedAt:             rec.CreatedAt,
+		UpdatedAt:             rec.UpdatedAt,
+		AutoInjectReview:      rec.AutoInjectReview,
+		AutoInjectCI:          rec.AutoInjectCI,
+		TerminateOnPRMerge:    rec.TerminateOnPRMerge,
+		ProvisionState:        rec.ProvisionState.WithDefault(),
+		ClientRequestID:       rec.ClientRequestID,
+		ClientRequestHash:     rec.ClientRequestHash,
+		ID:                    id,
 	})
 	if err != nil {
 		return false, fmt.Errorf("promote task preparation %s: %w", id, err)
@@ -1085,7 +1086,12 @@ WHERE id = ?
   AND latest_user_prompt = ''
   AND latest_user_prompt_at IS NULL
   AND latest_assistant_update = ''
-  AND native_transcript_path = ''`, id)
+  AND native_transcript_path = ''
+  AND NOT EXISTS (
+      SELECT 1 FROM conversations
+      WHERE conversations.current_session_id = sessions.id
+        AND conversations.scope = 'project' AND conversations.latest_sequence > 0
+  )`, id)
 	if err != nil {
 		return false, fmt.Errorf("delete seed session %s: %w", id, err)
 	}
@@ -1462,18 +1468,19 @@ func rowToRecord(row gen.GetSessionRow) domain.SessionRecord {
 			Permissions:                      domain.PermissionMode(row.SessionPermissions),
 			RoleAgent:                        domain.AgentHarness(row.RoleAgent),
 		},
-		RequestedOutput:   domain.RequestedOutput(row.RequestedOutput),
-		TaskType:          taskTypeFromColumn(row.TaskType),
-		CleanupGeneration: row.CleanupGeneration,
-		CreatedAt:         row.CreatedAt,
-		UpdatedAt:         row.UpdatedAt,
-		ProvisionState:    row.ProvisionState.WithDefault(),
-		ProvisionError:    row.ProvisionError,
-		ProvisionSteps:    decodeProvisionSteps(row.ProvisionSteps),
-		BranchState:       decodeBranchState(row.BranchState),
-		BranchNaming:      row.BranchNaming,
-		TemporaryBranch:   row.TemporaryBranch,
-		IsTaskPreparation: row.IsTaskPreparation,
+		RequestedOutput:       domain.RequestedOutput(row.RequestedOutput),
+		TaskType:              taskTypeFromColumn(row.TaskType),
+		OrchestratorSessionID: domain.SessionID(row.OrchestratorSessionID.String),
+		CleanupGeneration:     row.CleanupGeneration,
+		CreatedAt:             row.CreatedAt,
+		UpdatedAt:             row.UpdatedAt,
+		ProvisionState:        row.ProvisionState.WithDefault(),
+		ProvisionError:        row.ProvisionError,
+		ProvisionSteps:        decodeProvisionSteps(row.ProvisionSteps),
+		BranchState:           decodeBranchState(row.BranchState),
+		BranchNaming:          row.BranchNaming,
+		TemporaryBranch:       row.TemporaryBranch,
+		IsTaskPreparation:     row.IsTaskPreparation,
 	}
 }
 
@@ -1606,6 +1613,7 @@ func recordToInsert(rec domain.SessionRecord, num int64) gen.InsertSessionParams
 		ClientRequestID:                  rec.ClientRequestID,
 		ClientRequestHash:                rec.ClientRequestHash,
 		RoleAgent:                        string(rec.Metadata.RoleAgent),
+		OrchestratorSessionID:            optionalSessionID(rec.OrchestratorSessionID),
 	}
 }
 
@@ -1783,4 +1791,38 @@ func unmarshalImportSource(raw string) *domain.SessionImportSource {
 		return nil
 	}
 	return &source
+}
+
+// ReassignOrchestrator hands the sessions, the non-abandoned workflow plans and
+// the queued spawns of one orchestrator to another.
+func (s *Store) ReassignOrchestrator(ctx context.Context, from, to domain.SessionID, updatedAt time.Time) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	tx, err := s.writeDB.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }()
+	q := s.txQueries(tx)
+	if err := q.ReassignSessionOrchestrator(ctx, gen.ReassignSessionOrchestratorParams{OrchestratorSessionID: nullString(string(to)), OrchestratorSessionID_2: nullString(string(from))}); err != nil {
+		return fmt.Errorf("reassign orchestrator sessions: %w", err)
+	}
+	if err := q.ReassignWorkflowPlanOrchestrator(ctx, gen.ReassignWorkflowPlanOrchestratorParams{OrchestratorSessionID: nullString(string(to)), UpdatedAt: updatedAt.UTC(), OrchestratorSessionID_2: nullString(string(from))}); err != nil {
+		return fmt.Errorf("reassign orchestrator plans: %w", err)
+	}
+	if err := q.ReassignQueuedSpawnParent(ctx, gen.ReassignQueuedSpawnParentParams{ToID: string(to), FromID: string(from)}); err != nil {
+		return fmt.Errorf("reassign queued spawns: %w", err)
+	}
+	return tx.Commit()
+}
+
+// OrchestratorHoldsWork reports whether an orchestrator still holds something a
+// successor would continue: chat history, linked sessions, a non-abandoned
+// workflow plan or a queued spawn.
+func (s *Store) OrchestratorHoldsWork(ctx context.Context, id domain.SessionID) (bool, error) {
+	holds, err := s.qr.OrchestratorHoldsWork(ctx, string(id))
+	if err != nil {
+		return false, fmt.Errorf("read work held by orchestrator %s: %w", id, err)
+	}
+	return holds != 0, nil
 }

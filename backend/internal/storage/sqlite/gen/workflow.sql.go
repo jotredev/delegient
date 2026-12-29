@@ -692,6 +692,22 @@ func (q *Queries) ListWorkflowSegmentsByPlan(ctx context.Context, planID string)
 	return items, nil
 }
 
+const reassignWorkflowPlanOrchestrator = `-- name: ReassignWorkflowPlanOrchestrator :exec
+UPDATE workflow_plans SET orchestrator_session_id = ?, updated_at = ?
+WHERE orchestrator_session_id = ? AND status <> 'abandoned'
+`
+
+type ReassignWorkflowPlanOrchestratorParams struct {
+	OrchestratorSessionID   sql.NullString
+	UpdatedAt               time.Time
+	OrchestratorSessionID_2 sql.NullString
+}
+
+func (q *Queries) ReassignWorkflowPlanOrchestrator(ctx context.Context, arg ReassignWorkflowPlanOrchestratorParams) error {
+	_, err := q.db.ExecContext(ctx, reassignWorkflowPlanOrchestrator, arg.OrchestratorSessionID, arg.UpdatedAt, arg.OrchestratorSessionID_2)
+	return err
+}
+
 const setWorkflowNodeBriefBodyIfEmpty = `-- name: SetWorkflowNodeBriefBodyIfEmpty :execrows
 INSERT INTO workflow_node_briefs (node_id, body, criteria_json, planned_files_json, updated_at)
 VALUES (?, ?, '[]', '[]', ?)

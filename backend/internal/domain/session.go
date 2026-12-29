@@ -496,8 +496,11 @@ type SessionRecord struct {
 	// insertion so restore and agent switching rebuild the same worker prompt.
 	RequestedOutput RequestedOutput `json:"requestedOutput,omitempty" enum:"artifact"`
 	// TaskType is the kind of work the task does. Empty when none was chosen.
-	TaskType TaskType        `json:"taskType,omitempty" enum:"feat,fix,refactor,docs,chore,test"`
-	Metadata SessionMetadata `json:"-"`
+	TaskType TaskType `json:"taskType,omitempty" enum:"feat,fix,refactor,docs,chore,test"`
+	// OrchestratorSessionID is the orchestrator a worker belongs to. Set once,
+	// at spawn; empty for orchestrators and for tasks a person started.
+	OrchestratorSessionID SessionID       `json:"orchestratorSessionId,omitempty"`
+	Metadata              SessionMetadata `json:"-"`
 	// CleanupGeneration is a monotonic counter bumped each time the session is
 	// un-terminated (spawn/restore). The terminal-resource reconciler stamps its
 	// durable cleanup facts with the generation they were written for so a

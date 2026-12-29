@@ -139,6 +139,41 @@ func (q *Queries) ListQueuedSpawns(ctx context.Context, projectID string) ([]Wor
 	return items, nil
 }
 
+const orchestratorHoldsWork = `-- name: OrchestratorHoldsWork :one
+SELECT CAST(
+    EXISTS (SELECT 1 FROM conversations c
+        WHERE c.current_session_id = CAST(?1 AS TEXT) AND c.scope = 'project' AND c.latest_sequence > 0)
+    OR EXISTS (SELECT 1 FROM sessions s WHERE s.orchestrator_session_id = CAST(?1 AS TEXT))
+    OR EXISTS (SELECT 1 FROM workflow_plans p
+        WHERE p.orchestrator_session_id = CAST(?1 AS TEXT) AND p.status <> 'abandoned')
+    OR EXISTS (SELECT 1 FROM worker_spawn_queue q
+        WHERE json_extract(q.request_json, '$.parentSessionId') = CAST(?1 AS TEXT))
+AS INTEGER) AS holds
+`
+
+func (q *Queries) OrchestratorHoldsWork(ctx context.Context, id string) (int64, error) {
+	row := q.db.QueryRowContext(ctx, orchestratorHoldsWork, id)
+	var holds int64
+	err := row.Scan(&holds)
+	return holds, err
+}
+
+const reassignQueuedSpawnParent = `-- name: ReassignQueuedSpawnParent :exec
+UPDATE worker_spawn_queue
+SET request_json = json_set(request_json, '$.parentSessionId', CAST(?1 AS TEXT))
+WHERE json_extract(request_json, '$.parentSessionId') = CAST(?2 AS TEXT)
+`
+
+type ReassignQueuedSpawnParentParams struct {
+	ToID   string
+	FromID string
+}
+
+func (q *Queries) ReassignQueuedSpawnParent(ctx context.Context, arg ReassignQueuedSpawnParentParams) error {
+	_, err := q.db.ExecContext(ctx, reassignQueuedSpawnParent, arg.ToID, arg.FromID)
+	return err
+}
+
 const setQueuedSpawnReason = `-- name: SetQueuedSpawnReason :execrows
 UPDATE worker_spawn_queue SET reason = ?, waiting_on_json = ? WHERE id = ?
 `

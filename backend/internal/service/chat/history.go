@@ -39,9 +39,6 @@ var (
 	ErrForkUnsupported = errors.New("chat driver cannot fork a conversation")
 	// ErrRenameUnsupported reports a provider whose thread carries no title.
 	ErrRenameUnsupported = errors.New("chat driver cannot set a thread title")
-	// ErrOrchestratorRename refuses a title for the project orchestrator's
-	// conversation: the orchestrator is never renamed.
-	ErrOrchestratorRename = errors.New("the project orchestrator cannot be renamed")
 	// ErrTurnRunning refuses a rollback while the agent is working. Retryable once
 	// the turn ends, which is why it is separate from every other refusal here.
 	ErrTurnRunning = errors.New("cannot roll back while a turn is running")
@@ -450,6 +447,7 @@ func (s *Service) EditMessage(
 	conversation.ActiveBranchID = branchID
 	replacement := newController(id, source.owner(), conversation, generation, source.harness, source.workspacePath, provider, s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
 	replacement.artifactDir, replacement.dataDir = source.artifactDir, source.dataDir
+	replacement.orchestrator = source.orchestrator
 	if err := s.store.CreateAndActivateConversationBranch(
 		operationCtx, id, branch, generation, s.now(),
 	); err != nil {
@@ -977,6 +975,7 @@ func (s *Service) activateBranchLocked(ctx context.Context, id domain.SessionID,
 	conversation.ActiveBranchID = branch.ID
 	replacement := newController(id, source.owner(), conversation, generation, source.harness, source.workspacePath, provider, s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
 	replacement.artifactDir, replacement.dataDir = source.artifactDir, source.dataDir
+	replacement.orchestrator = source.orchestrator
 	if err := s.store.ActivateConversationBranch(operationCtx, id, conversation.ID, branch.ID,
 		branch.ProviderConversationID, generation, s.now()); err != nil {
 		_ = cleanupUnpublishedConversation(provider, true)
@@ -1100,6 +1099,7 @@ func (s *Service) restoreClosedSourceController(
 	replacement := newController(
 		id, source.owner(), conversation, generation, source.harness, source.workspacePath, provider, s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
 	replacement.artifactDir, replacement.dataDir = source.artifactDir, source.dataDir
+	replacement.orchestrator = source.orchestrator
 	if err := s.store.ActivateConversationBranch(recoveryCtx, id, conversation.ID, branch.ID,
 		providerConversationID, generation, s.now()); err != nil {
 		_ = provider.Close()
@@ -1205,9 +1205,6 @@ func (s *Service) SetTitle(ctx context.Context, id domain.SessionID, title strin
 		return "", err
 	}
 	defer release()
-	if controller.conversation.Scope == domain.ConversationScopeProject {
-		return "", ErrOrchestratorRename
-	}
 	renamer, ok := controller.conv.(ports.ChatRenamer)
 	if !ok {
 		return "", ErrRenameUnsupported
@@ -1215,7 +1212,7 @@ func (s *Service) SetTitle(ctx context.Context, id domain.SessionID, title strin
 	if err := renamer.SetTitle(ctx, normalized); err != nil {
 		return "", classify(fmt.Errorf("set title for %s: %w", id, err))
 	}
-	if err := controller.applyThreadTitle(ctx, normalized, s.now()); err != nil {
+	if err := controller.applyThreadTitle(ctx, normalized, s.now(), true); err != nil {
 		return "", err
 	}
 	return normalized, nil

@@ -11,6 +11,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite"
+	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/sqlitetest"
 	"github.com/aoagents/agent-orchestrator/backend/internal/storage/sqlite/store"
 )
 
@@ -539,7 +540,8 @@ func TestBeginEditProviderWorkUsesCurrentConversationOwner(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			ctx := context.Background()
-			s := newTestStore(t)
+			dir := t.TempDir()
+			s := sqlitetest.MustOpenAt(t, dir)
 			seedProject(t, s, "edit-owner")
 			rec := sampleRecord("edit-owner")
 			rec.Mode = tt.mode
@@ -559,10 +561,7 @@ func TestBeginEditProviderWorkUsesCurrentConversationOwner(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				rebound, err := s.CreateConversation(ctx, "unused", tt.scope, owner.ProjectID, owner.ID, testNow.Add(time.Minute))
-				if err != nil || rebound.ID != conversation.ID {
-					t.Fatalf("rebind: conversation=%+v err=%v", rebound, err)
-				}
+				sqlitetest.HandConversationTo(t, dir, conversation.ID, owner.ID)
 			}
 			owner.Mode, owner.IsTerminated = tt.mode, tt.terminated
 			if err := s.UpdateSession(ctx, owner); err != nil {
@@ -1175,7 +1174,8 @@ func TestCommitChatSpawnRollsBackProviderBoundaryWhenOwnerWriteFails(t *testing.
 
 func TestCommitChatSpawnRejectsProjectConversationReboundToAnotherSession(t *testing.T) {
 	ctx := context.Background()
-	s := newTestStore(t)
+	dir := t.TempDir()
+	s := sqlitetest.MustOpenAt(t, dir)
 	seedProject(t, s, "chat-rebind")
 	source := sampleRecord("chat-rebind")
 	source.Mode = domain.SessionModeChat
@@ -1196,10 +1196,7 @@ func TestCommitChatSpawnRejectsProjectConversationReboundToAnotherSession(t *tes
 	if err != nil {
 		t.Fatalf("Create target session: %v", err)
 	}
-	if _, err := s.CreateConversation(ctx, "unused-project-conversation",
-		domain.ConversationScopeProject, target.ProjectID, target.ID, testNow.Add(time.Minute)); err != nil {
-		t.Fatalf("rebind project conversation: %v", err)
-	}
+	sqlitetest.HandConversationTo(t, dir, conversation.ID, target.ID)
 
 	source.Metadata.ProviderConversationID = "thread-stale-target"
 	source.Metadata.ControllerGeneration = "generation-stale-target"
@@ -1239,7 +1236,8 @@ func TestCommitChatSpawnRejectsProjectConversationReboundToAnotherSession(t *tes
 
 func TestRepairIncompleteProjectEditDoesNotTransferProviderOwnerToReboundSession(t *testing.T) {
 	ctx := context.Background()
-	s := newTestStore(t)
+	dir := t.TempDir()
+	s := sqlitetest.MustOpenAt(t, dir)
 	seedProject(t, s, "edit-rebind")
 
 	sourceRecord := sampleRecord("edit-rebind")
@@ -1278,14 +1276,7 @@ func TestRepairIncompleteProjectEditDoesNotTransferProviderOwnerToReboundSession
 	if err != nil {
 		t.Fatalf("Create target session: %v", err)
 	}
-	rebound, err := s.CreateConversation(ctx, "unused-edit-rebind-conversation",
-		domain.ConversationScopeProject, target.ProjectID, target.ID, testNow.Add(3*time.Minute))
-	if err != nil {
-		t.Fatalf("rebind project conversation: %v", err)
-	}
-	if rebound.ID != conversation.ID {
-		t.Fatalf("rebound conversation = %q, want %q", rebound.ID, conversation.ID)
-	}
+	sqlitetest.HandConversationTo(t, dir, conversation.ID, target.ID)
 
 	repaired, restoredOwner, err := s.RepairIncompleteConversationEdit(
 		ctx, target.ID, conversation.ID, testNow.Add(4*time.Minute))

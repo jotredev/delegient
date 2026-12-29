@@ -28,7 +28,7 @@ func TestResumeUntouchedChatStartsFreshWhenProviderNeverPersisted(t *testing.T) 
 		{"orchestrator", domain.KindOrchestrator, domain.ConversationScopeProject, false, true, false},
 		{"worker", domain.KindWorker, domain.ConversationScopeSession, false, true, false},
 		{"orchestrator with provider turn", domain.KindOrchestrator, domain.ConversationScopeProject, true, false, false},
-		// The project conversation was handed to a replacement orchestrator,
+		// An older build handed the project conversation to a replacement,
 		// whose root still records the orchestrator that created it.
 		{"replacement orchestrator", domain.KindOrchestrator, domain.ConversationScopeProject, false, true, true},
 	} {
@@ -36,7 +36,8 @@ func TestResumeUntouchedChatStartsFreshWhenProviderNeverPersisted(t *testing.T) 
 			// An empty Claude config dir: no transcript exists for the reserved id.
 			t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 			ctx := context.Background()
-			store := sqlitetest.MustOpenAt(t, t.TempDir())
+			dir := t.TempDir()
+			store := sqlitetest.MustOpenAt(t, dir)
 			if err := store.UpsertProject(ctx, domain.ProjectRecord{ID: "proj", Path: t.TempDir()}); err != nil {
 				t.Fatal(err)
 			}
@@ -71,9 +72,7 @@ func TestResumeUntouchedChatStartsFreshWhenProviderNeverPersisted(t *testing.T) 
 				if err != nil {
 					t.Fatal(err)
 				}
-				if _, err := store.CreateConversation(ctx, "ignored", tc.scope, "proj", replacement.ID, now); err != nil {
-					t.Fatal(err)
-				}
+				sqlitetest.HandConversationTo(t, dir, conversation.ID, replacement.ID)
 				// The replacement's first Chat start publishes its reserved id.
 				replacement.Metadata.ProviderConversationID = reserved
 				if err := store.UpdateSession(ctx, replacement); err != nil {

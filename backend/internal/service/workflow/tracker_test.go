@@ -186,7 +186,7 @@ func (f *fakeFacts) Session(_ context.Context, id domain.SessionID) (domain.Sess
 	s, ok := f.sessions[id]
 	return s, ok, nil
 }
-func (f *fakeFacts) FindWorkerByIssue(_ context.Context, _ domain.ProjectID, n int) (domain.SessionID, bool, error) {
+func (f *fakeFacts) FindWorkerByIssue(_ context.Context, _ domain.ProjectID, _ domain.SessionID, n int) (domain.SessionID, bool, error) {
 	id, ok := f.worker[n]
 	return id, ok, nil
 }

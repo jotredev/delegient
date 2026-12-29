@@ -71,7 +71,12 @@ func invalid(format string, args ...any) error {
 }
 
 func mapStoreError(err error) error {
+	var owned *domain.WorkflowIssueOwnedError
 	switch {
+	case errors.As(err, &owned):
+		return apierr.Conflict("WORKFLOW_ISSUE_OWNED",
+			fmt.Sprintf("Issue #%d is already planned by orchestrator %s; only that session can plan it while it is running", owned.IssueNumber, owned.Owner),
+			map[string]any{"ownerSessionId": string(owned.Owner)})
 	case err == nil:
 		return nil
 	case errors.Is(err, domain.ErrWorkflowNodeInUse):
@@ -124,7 +129,7 @@ func (s *Service) PutPlan(ctx context.Context, in PutPlanInput) (PlanView, error
 		if !node.Kind.RunsWorker() || node.WorkerSessionID != "" {
 			continue
 		}
-		id, ok, err := s.d.Facts.FindWorkerByIssue(ctx, plan.ProjectID, node.SubIssueNumber)
+		id, ok, err := s.d.Facts.FindWorkerByIssue(ctx, plan.ProjectID, plan.OrchestratorSessionID, node.SubIssueNumber)
 		if err != nil {
 			return PlanView{}, err
 		}

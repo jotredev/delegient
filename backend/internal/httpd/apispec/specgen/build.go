@@ -4932,7 +4932,7 @@ func sessionOperations() []operation {
 		},
 		{
 			method: http.MethodPost, path: "/api/v1/orchestrators", id: "spawnOrchestrator", tag: "sessions",
-			summary: "Spawn an orchestrator session",
+			summary: "Ensure, create or replace a project orchestrator",
 			reqBody: controllers.SpawnOrchestratorRequest{},
 			resps: []respUnit{
 				{http.StatusCreated, controllers.SpawnOrchestratorResponse{}},

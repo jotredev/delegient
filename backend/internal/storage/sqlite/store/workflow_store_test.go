@@ -550,3 +550,30 @@ func TestSetNodeBriefBodyIfEmpty(t *testing.T) {
 		t.Fatal("a stored body must not be replaced")
 	}
 }
+
+func TestUpsertWorkflowPlanRefusesAnIssueAnotherLiveOrchestratorOwns(t *testing.T) {
+	ctx := context.Background()
+	s, first := wfSeed(t)
+	rec := sampleRecord("p1")
+	rec.Kind = domain.KindOrchestrator
+	second, err := s.CreateSession(ctx, rec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.UpsertWorkflowPlan(ctx, wfInput("p1", first.ID), wfNow); err != nil {
+		t.Fatal(err)
+	}
+	_, err = s.UpsertWorkflowPlan(ctx, wfInput("p1", second.ID), wfNow)
+	var owned *domain.WorkflowIssueOwnedError
+	if !errors.As(err, &owned) || owned.Owner != first.ID {
+		t.Fatalf("err = %v, want the issue owned by %s", err, first.ID)
+	}
+	first.IsTerminated = true
+	if err := s.UpdateSession(ctx, first); err != nil {
+		t.Fatal(err)
+	}
+	plan, err := s.UpsertWorkflowPlan(ctx, wfInput("p1", second.ID), wfNow)
+	if err != nil || plan.OrchestratorSessionID != second.ID {
+		t.Fatalf("takeover: owner = %q, err = %v", plan.OrchestratorSessionID, err)
+	}
+}

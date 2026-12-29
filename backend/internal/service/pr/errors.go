@@ -44,6 +44,9 @@ var (
 	// ErrSubPRNotOrchestrator is a sub-PR merge from a session that is not the
 	// orchestrator of the PR's project.
 	ErrSubPRNotOrchestrator = errors.New("pr: only an orchestrator session may merge a sub-PR")
+	// ErrSubPRNotOwner is an orchestrator acting on another live
+	// orchestrator's PR.
+	ErrSubPRNotOwner = errors.New("pr: this pull request belongs to another orchestrator")
 	// ErrSubPRAutoMergeOff is a sub-PR merge in a project that keeps sub-PR
 	// integration manual.
 	ErrSubPRAutoMergeOff = errors.New("pr: automatic sub-PR merge is off for this project")

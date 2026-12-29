@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"time"
 
@@ -142,9 +143,11 @@ func (s *Store) ListPendingReportsOfDoneProjects(ctx context.Context) ([]domain.
 	return out, nil
 }
 
-// ClaimPendingReportBatch atomically claims every pending report for a project.
-// A due, attention, or piggyback trigger therefore includes earlier batch work.
-func (s *Store) ClaimPendingReportBatch(ctx context.Context, projectID domain.ProjectID, token string, at time.Time) ([]domain.ReportRecord, error) {
+// ClaimPendingReportBatch atomically claims the pending reports of a project
+// whose sender include accepts (nil accepts every sender): one orchestrator's
+// share. A due, attention, or piggyback trigger therefore includes earlier
+// batch work.
+func (s *Store) ClaimPendingReportBatch(ctx context.Context, projectID domain.ProjectID, token string, at time.Time, include func(domain.SessionID) bool) ([]domain.ReportRecord, error) {
 	if projectID == "" || token == "" || at.IsZero() {
 		return nil, domain.ErrInvalidReport
 	}
@@ -153,23 +156,38 @@ func (s *Store) ClaimPendingReportBatch(ctx context.Context, projectID domain.Pr
 	var rows []gen.Report
 	err := s.inTx(ctx, "claim project report batch", func(q *gen.Queries) error {
 		scheduled, err := q.ListPendingReportsByProjectSchedule(ctx, gen.ListPendingReportsByProjectScheduleParams{
-			ProjectID: string(projectID), Limit: 1,
+			ProjectID: string(projectID), Limit: -1,
 		})
-		if err != nil || len(scheduled) == 0 {
+		if err != nil {
 			return err
 		}
+		if include != nil {
+			scheduled = slices.DeleteFunc(scheduled, func(r gen.Report) bool { return !include(domain.SessionID(r.SessionID)) })
+		}
+		if len(scheduled) == 0 {
+			return nil
+		}
+		ids := make([]string, len(scheduled))
+		for i, r := range scheduled {
+			ids[i] = r.ID
+		}
+		encoded, err := json.Marshal(ids)
+		if err != nil {
+			return fmt.Errorf("marshal report ids: %w", err)
+		}
+		reportIDs := string(encoded)
 		batchID := scheduled[0].DeliveryBatchID
 		if batchID == "" {
 			batchID = "report-batch:" + scheduled[0].ID
 			if err := q.AssignPendingReportsToBatch(ctx, gen.AssignPendingReportsToBatchParams{
-				DeliveryBatchID: batchID, ProjectID: string(projectID),
+				DeliveryBatchID: batchID, ProjectID: string(projectID), ReportIds: reportIDs,
 			}); err != nil {
 				return err
 			}
 		}
 		rows, err = q.ClaimPendingReportsByBatch(ctx, gen.ClaimPendingReportsByBatchParams{
 			ProjectID: string(projectID), DeliveryBatchID: batchID,
-			ClaimToken: token, ClaimedAt: nullTime(at),
+			ClaimToken: token, ClaimedAt: nullTime(at), ReportIds: reportIDs,
 		})
 		return err
 	})

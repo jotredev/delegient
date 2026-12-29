@@ -5786,7 +5786,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/APIError'
           description: Not Implemented
-      summary: Spawn an orchestrator session
+      summary: Ensure, create or replace a project orchestrator
       tags:
       - sessions
   /api/v1/orchestrators/{id}:
@@ -22791,6 +22791,8 @@ components:
           $ref: '#/components/schemas/SessionMove'
         needsResume:
           type: boolean
+        orchestratorSessionId:
+          type: string
         outputType:
           enum:
           - none
@@ -27689,6 +27691,8 @@ components:
       type: object
     RenameSessionRequest:
       properties:
+        callerSessionId:
+          type: string
         displayName:
           maxLength: 100
           minLength: 1
@@ -30736,7 +30740,13 @@ components:
           - chat
           - tui
           type: string
+        name:
+          type: string
+        new:
+          type: boolean
         projectId:
+          type: string
+        replaceSessionId:
           type: string
       required:
       - projectId

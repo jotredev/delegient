@@ -533,6 +533,25 @@ func (f *fakeStore) RenameSession(_ context.Context, id domain.SessionID, displa
 	return true, nil
 }
 
+func (f *fakeStore) ReassignOrchestrator(_ context.Context, from, to domain.SessionID, _ time.Time) error {
+	for id, r := range f.sessions {
+		if r.OrchestratorSessionID == from {
+			r.OrchestratorSessionID = to
+			f.sessions[id] = r
+		}
+	}
+	return nil
+}
+
+func (f *fakeStore) OrchestratorHoldsWork(_ context.Context, id domain.SessionID) (bool, error) {
+	for _, r := range f.sessions {
+		if r.OrchestratorSessionID == id {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (f *fakeStore) RenameSessionIfDisplayName(_ context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error) {
 	r, ok := f.sessions[id]
 	if !ok || r.DisplayName != currentDisplayName {
@@ -822,18 +841,33 @@ func TestSessionRenameUpdatesDisplayName(t *testing.T) {
 	}
 }
 
-func TestSessionRenameRejectsOrchestrator(t *testing.T) {
+func TestSessionRenameRenamesAnOrchestrator(t *testing.T) {
 	for _, terminated := range []bool{false, true} {
 		st := newFakeStore()
 		st.sessions["mer-1"] = domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindOrchestrator, IsTerminated: terminated}
 
-		err := (&Service{store: st}).Rename(context.Background(), "mer-1", "My orchestrator")
-		var e *apierr.Error
-		if !errors.As(err, &e) || e.Kind != apierr.KindInvalid || e.Code != "ORCHESTRATOR_RENAME_UNSUPPORTED" {
-			t.Fatalf("terminated=%v: err = %v, want apierr Invalid ORCHESTRATOR_RENAME_UNSUPPORTED", terminated, err)
+		if err := (&Service{store: st}).Rename(context.Background(), "mer-1", "Billing"); err != nil {
+			t.Fatalf("terminated=%v: %v", terminated, err)
 		}
-		if got := st.sessions["mer-1"].DisplayName; got != "" {
-			t.Fatalf("terminated=%v: display name = %q, want unchanged", terminated, got)
+		if got := st.sessions["mer-1"].DisplayName; got != "Billing" {
+			t.Fatalf("terminated=%v: display name = %q, want Billing", terminated, got)
+		}
+	}
+}
+
+// An agent's `delegient session rename` never replaces the name a person gave an
+// orchestrator, whether the agent is the orchestrator itself or one of its workers.
+func TestSessionRenameRefusesAnAgentRenamingAnOrchestrator(t *testing.T) {
+	for _, caller := range []domain.SessionID{"mer-1", "mer-2"} {
+		st := newFakeStore()
+		st.sessions["mer-1"] = domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindOrchestrator, DisplayName: "Billing"}
+		err := (&Service{store: st}).Rename(WithActionCaller(context.Background(), caller), "mer-1", "Self chosen")
+		var e *apierr.Error
+		if !errors.As(err, &e) || e.Kind != apierr.KindInvalid || e.Code != "ORCHESTRATOR_RENAME_BY_AGENT" {
+			t.Fatalf("caller=%s: err = %v, want ORCHESTRATOR_RENAME_BY_AGENT", caller, err)
+		}
+		if got := st.sessions["mer-1"].DisplayName; got != "Billing" {
+			t.Fatalf("caller=%s: display name = %q, want Billing", caller, got)
 		}
 	}
 }
@@ -3155,7 +3189,7 @@ func TestTeardownProjectStopsOnKillError(t *testing.T) {
 	}
 }
 
-func TestSpawnOrchestratorCleanRetiresActiveOrchestratorsBeforeSpawn(t *testing.T) {
+func TestSpawnOrchestratorCleanRetiresOnlyTheNewestBeforeSpawn(t *testing.T) {
 	st := newFakeStore()
 	st.projects["mer"] = domain.ProjectRecord{ID: "mer"}
 	// Two active orchestrators plus an unrelated worker and a terminated
@@ -3168,18 +3202,18 @@ func TestSpawnOrchestratorCleanRetiresActiveOrchestratorsBeforeSpawn(t *testing.
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", true, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer", Clean: true}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 
-	if len(fc.retired) != 2 {
-		t.Fatalf("retired = %v, want the two active orchestrators", fc.retired)
+	if len(fc.retired) != 1 || fc.retired[0] != "mer-2" {
+		t.Fatalf("retired = %v, want only the newest orchestrator", fc.retired)
 	}
-	if len(fc.sent) != 2 {
-		t.Fatalf("retire notices = %v, want the two active orchestrators", fc.sent)
+	if len(fc.sent) != 1 {
+		t.Fatalf("retire notices = %v, want one", fc.sent)
 	}
-	if !fc.spawned || fc.killsAtSpawn != 2 {
-		t.Fatalf("spawn must run after both retirements: spawned=%v retirementsAtSpawn=%d", fc.spawned, fc.killsAtSpawn)
+	if !fc.spawned || fc.killsAtSpawn != 1 {
+		t.Fatalf("spawn must run after the retirement: spawned=%v retirementsAtSpawn=%d", fc.spawned, fc.killsAtSpawn)
 	}
 	if len(fc.killed) != 0 {
 		t.Fatalf("interactive Kill must not be used for replacement: killed=%v", fc.killed)
@@ -3193,7 +3227,7 @@ func TestSpawnOrchestratorCleanContinuesWhenRetireNoticeFails(t *testing.T) {
 	fc := &fakeCommander{sendErr: errors.New("pane closed")}
 	svc := &Service{manager: fc, store: st}
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", true, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer", Clean: true}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	if len(fc.retired) != 1 || fc.retired[0] != "mer-1" {
@@ -3218,7 +3252,7 @@ func TestSpawnOrchestratorCleanPreservesCancellationForReplacement(t *testing.T)
 		return nil
 	}}
 	svc := &Service{manager: fc, store: st}
-	if _, err := svc.SpawnOrchestrator(ctx, "mer", true, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(ctx, SpawnOrchestratorInput{ProjectID: "mer", Clean: true}); err != nil {
 		t.Fatal(err)
 	}
 	if fc.spawnCtx == nil || !errors.Is(fc.spawnCtx.Err(), context.Canceled) {
@@ -3244,7 +3278,7 @@ func TestSpawnOrchestratorCleanBudgetCoversTheRetiredOrchestratorsCleanup(t *tes
 		spawnHook: func(ctx context.Context) { spawnErr = ctx.Err() },
 	}
 	svc := &Service{manager: fc, store: st}
-	if _, err := svc.SpawnOrchestrator(ctx, "mer", true, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(ctx, SpawnOrchestratorInput{ProjectID: "mer", Clean: true}); err != nil {
 		t.Fatal(err)
 	}
 	if spawnErr != nil {
@@ -3267,7 +3301,7 @@ func TestSpawnOrchestratorLeavesTheSpawnsOwnBudgetExtensionUncapped(t *testing.T
 		spawnErr = ctx.Err()
 	}}
 	svc := &Service{manager: fc, store: st}
-	if _, err := svc.SpawnOrchestrator(ctx, "mer", false, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(ctx, SpawnOrchestratorInput{ProjectID: "mer"}); err != nil {
 		t.Fatal(err)
 	}
 	if spawnErr != nil {
@@ -3285,7 +3319,7 @@ func TestSpawnOrchestratorCleanPreservesPersistedMode(t *testing.T) {
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", true, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer", Clean: true}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	if fc.spawnedCfg.RequestedMode != domain.SessionModeChat {
@@ -3303,7 +3337,7 @@ func TestSpawnOrchestratorCleanHonorsExplicitReplacementMode(t *testing.T) {
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", true, domain.SessionModeChat, ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer", Clean: true, Mode: domain.SessionModeChat}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	if fc.spawnedCfg.RequestedMode != domain.SessionModeChat {
@@ -3317,7 +3351,7 @@ func TestSpawnOrchestratorUsesExplicitModeForNewProjectOrchestrator(t *testing.T
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", false, domain.SessionModeChat, ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer", Mode: domain.SessionModeChat}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	if !fc.spawnedCfg.Async {
@@ -3334,7 +3368,7 @@ func TestSpawnOrchestratorPassesApprovalOverrideToSpawn(t *testing.T) {
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", false, domain.SessionModeChat, domain.PermissionModeBypassPermissions); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer", Mode: domain.SessionModeChat, Approval: domain.PermissionModeBypassPermissions}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	if fc.spawnedCfg.AgentConfig.Permissions != domain.PermissionModeBypassPermissions {
@@ -3349,7 +3383,7 @@ func TestSpawnOrchestratorCleanRetireNoticeIsBranchNeutral(t *testing.T) {
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "scratch", true, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "scratch", Clean: true}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	if len(fc.sentMessages) != 1 {
@@ -4027,7 +4061,7 @@ func TestSpawnOrchestratorUnknownProjectReturns404(t *testing.T) {
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	_, err := svc.SpawnOrchestrator(context.Background(), "ghost", false, "", "")
+	_, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "ghost"})
 	var e *apierr.Error
 	if !errors.As(err, &e) || e.Kind != apierr.KindNotFound || e.Code != "PROJECT_NOT_FOUND" {
 		t.Fatalf("err = %v, want apierr.NotFound PROJECT_NOT_FOUND", err)
@@ -4438,7 +4472,7 @@ func TestExitAgentPreservesSessionAndMapsExitedReadModel(t *testing.T) {
 	}
 }
 
-func TestSpawnGenericOrchestratorReturnsExistingActiveSession(t *testing.T) {
+func TestSpawnGenericOrchestratorCreatesAnotherBesideTheActiveOne(t *testing.T) {
 	st := newFakeStore()
 	st.projects["mer"] = domain.ProjectRecord{ID: "mer"}
 	st.sessions["mer-orch"] = domain.SessionRecord{
@@ -4450,24 +4484,21 @@ func TestSpawnGenericOrchestratorReturnsExistingActiveSession(t *testing.T) {
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	got, promptBytes, systemPromptBytes, err := svc.Spawn(context.Background(), ports.SpawnConfig{
+	got, _, _, err := svc.Spawn(context.Background(), ports.SpawnConfig{
 		ProjectID:   "mer",
 		Kind:        domain.KindOrchestrator,
 		Harness:     domain.HarnessClaudeCode,
 		Prompt:      "start another orchestrator",
-		DisplayName: "duplicate",
+		DisplayName: "second",
 	})
 	if err != nil {
 		t.Fatalf("Spawn: %v", err)
 	}
-	if got.ID != "mer-orch" {
-		t.Fatalf("returned id = %q, want existing orchestrator mer-orch", got.ID)
+	if got.ID != "mer-9" || fc.spawnCalls != 1 {
+		t.Fatalf("returned id = %q after %d spawns, want a new orchestrator", got.ID, fc.spawnCalls)
 	}
-	if promptBytes != 0 || systemPromptBytes != 0 {
-		t.Fatalf("prompt sizes = (%d, %d), want zero for reused session", promptBytes, systemPromptBytes)
-	}
-	if fc.spawned {
-		t.Fatal("manager.Spawn must not be called when an active orchestrator already exists")
+	if len(fc.retired) != 0 || fc.spawnedCfg.DisplayName != "second" {
+		t.Fatalf("retired=%v name=%q", fc.retired, fc.spawnedCfg.DisplayName)
 	}
 }
 
@@ -4566,7 +4597,7 @@ func TestSpawnGenericOrchestratorSerializesConcurrentRequests(t *testing.T) {
 	fc := &fakeCommander{}
 	fc.spawnFunc = func(cfg ports.SpawnConfig) domain.SessionRecord {
 		rec := domain.SessionRecord{
-			ID:        "mer-orch",
+			ID:        domain.SessionID(fmt.Sprintf("mer-%d", fc.spawnCalls)),
 			ProjectID: cfg.ProjectID,
 			Kind:      domain.KindOrchestrator,
 			Harness:   cfg.Harness,
@@ -4601,16 +4632,12 @@ func TestSpawnGenericOrchestratorSerializesConcurrentRequests(t *testing.T) {
 			t.Fatalf("concurrent Spawn: %v", err)
 		}
 	}
+	ids := map[domain.SessionID]bool{}
 	for session := range results {
-		if session.ID != "mer-orch" {
-			t.Fatalf("returned id = %q, want mer-orch", session.ID)
-		}
+		ids[session.ID] = true
 	}
-	if fc.spawnCalls != 1 {
-		t.Fatalf("manager.Spawn calls = %d, want 1", fc.spawnCalls)
-	}
-	if len(st.sessions) != 1 {
-		t.Fatalf("session count = %d, want 1", len(st.sessions))
+	if len(ids) != 2 || fc.spawnCalls != 2 {
+		t.Fatalf("ids = %v after %d spawns, want two orchestrators", ids, fc.spawnCalls)
 	}
 }
 
@@ -4627,7 +4654,7 @@ func TestSpawnOrchestratorNoCleanReturnsExistingWhenActiveExists(t *testing.T) {
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	got, err := svc.SpawnOrchestrator(context.Background(), "mer", false, "", "")
+	got, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer"})
 	if err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
@@ -4659,7 +4686,7 @@ func TestSpawnOrchestratorNoCleanSpawnsWhenNoneExists(t *testing.T) {
 	fc := &fakeCommander{}
 	svc := &Service{manager: fc, store: st}
 
-	got, err := svc.SpawnOrchestrator(context.Background(), "mer", false, "", "")
+	got, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer"})
 	if err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
@@ -4691,7 +4718,7 @@ func TestSpawnOrchestratorVerifiesReplacementHarness(t *testing.T) {
 	}
 	svc := &Service{manager: fc, store: st}
 
-	_, err := svc.SpawnOrchestrator(context.Background(), "mer", false, "", "")
+	_, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer"})
 	if err == nil || !strings.Contains(err.Error(), `uses harness "claude-code", want "codex"`) {
 		t.Fatalf("SpawnOrchestrator err = %v, want harness verification failure", err)
 	}

@@ -792,7 +792,7 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 		}
 	} else if freshProjectContext && firstController {
 		// What the user typed while this orchestrator provisioned waits in a
-		// session-scoped row. It moves to the project conversation with the rebind
+		// session-scoped row. It moves to the orchestrator's project conversation
 		// (#6523); a later controller must not replay it.
 		conversation, err = s.store.CreateProjectConversationAdoptingQueue(
 			ctx, conversationID, cfg.ProjectID, cfg.SessionID, resetBoundary, now)
@@ -802,7 +802,7 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	} else if scope == domain.ConversationScopeProject &&
 		cfg.ProviderConversationID != "" && cfg.ProviderScopeID != "" {
 		// A coordinator-reserved provider boundary is an ownership transfer, not
-		// permission to steal a project narrative from a newer orchestrator.
+		// permission to take another session's conversation.
 		// Require the durable current_session_id proof the coordinator observed;
 		// ControllerReady/CommitChatSpawn rechecks it after provider I/O.
 		conversation, err = s.store.ConversationForSession(ctx, cfg.SessionID)
@@ -1246,6 +1246,7 @@ func (s *Service) startLocked(ctx context.Context, cfg StartConfig) (*Controller
 	// replaced can be told apart from the current one's.
 	controller := newController(
 		cfg.SessionID, owner, conversation, generation, cfg.Harness, cfg.WorkspacePath, conv, s.store, s.activity, s.log, s.newID, s.now, s.onAccountChanged, s.recheckAccount, s.prChanged, s.onCodexCapacityChanged, s.reader)
+	controller.orchestrator = cfg.Kind == domain.KindOrchestrator
 	if owner.Kind != domain.ConversationOwnerReview {
 		controller.artifactDir = s.sessionArtifactDir(ctx, cfg.SessionID)
 		controller.dataDir = s.dataDir

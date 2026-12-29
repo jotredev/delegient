@@ -209,7 +209,7 @@ func TestOrchestratorManagedPath(t *testing.T) {
 		if err != nil {
 			t.Fatalf("managed path: %v", err)
 		}
-		want := filepath.Join(ws.managedRoot, "proj", "orchestrator", "ao-agents-orchestrator")
+		want := filepath.Join(ws.managedRoot, "proj", "orchestrator", "ao-agents-orchestrator-1")
 		if path != want {
 			t.Fatalf("path = %q, want %q", path, want)
 		}
@@ -225,7 +225,7 @@ func TestOrchestratorManagedPath(t *testing.T) {
 		if err != nil {
 			t.Fatalf("managed path: %v", err)
 		}
-		want := filepath.Join(ws.managedRoot, "longprojectid123", "orchestrator", "longprojecti-orchestrator")
+		want := filepath.Join(ws.managedRoot, "longprojectid123", "orchestrator", "longprojecti-orchestrator-1")
 		if path != want {
 			t.Fatalf("path = %q, want %q", path, want)
 		}
@@ -241,7 +241,7 @@ func TestOrchestratorManagedPath(t *testing.T) {
 		if err != nil {
 			t.Fatalf("managed path: %v", err)
 		}
-		want := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator")
+		want := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator-1")
 		if path != want {
 			t.Fatalf("path = %q, want %q", path, want)
 		}
@@ -255,7 +255,7 @@ func TestCreateReusesRegisteredWorktreeAtExpectedPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new: %v", err)
 	}
-	path := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator")
+	path := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator-1")
 	if err := os.MkdirAll(path, 0o755); err != nil {
 		t.Fatalf("create registered worktree path: %v", err)
 	}
@@ -305,7 +305,7 @@ func TestCreateRecreatesMissingRegisteredWorktreeWithForce(t *testing.T) {
 		t.Fatalf("new: %v", err)
 	}
 	// Deliberately not created on disk: the registration is stale.
-	path := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator")
+	path := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator-1")
 	cfg := ports.WorkspaceConfig{
 		ProjectID:     "proj",
 		SessionID:     "proj-1",
@@ -383,7 +383,7 @@ func TestRestoreRecreatesMissingRegisteredWorktreeWithForce(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new: %v", err)
 	}
-	path := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator")
+	path := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator-1")
 	cfg := ports.WorkspaceConfig{
 		ProjectID:     "proj",
 		SessionID:     "proj-1",
@@ -444,7 +444,7 @@ func TestRestoreRecreatesOnRegisteredBranchNotCfgBranch(t *testing.T) {
 	if err != nil {
 		t.Fatalf("new: %v", err)
 	}
-	path := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator")
+	path := filepath.Join(ws.managedRoot, "proj", "orchestrator", "proj-orchestrator-1")
 	const registeredBranch = "ao/proj-orchestrator/gh-pages-landing"
 	// cfg.Branch deliberately differs from the stale registration's branch
 	// (and is not a prefix of it, so a substring match on the recorded git

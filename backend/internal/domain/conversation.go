@@ -52,9 +52,9 @@ func ReviewConversationOwner(id string) ConversationOwner {
 	return ConversationOwner{Kind: ConversationOwnerReview, ID: id}
 }
 
-// ConversationScope says whether a conversation belongs to a project (the
-// orchestrator narrative, which outlives any single orchestrator session) or to
-// one session (a worker).
+// ConversationScope says whether a conversation belongs to a project (one
+// orchestrator's chat, which outlives its session row) or to one session (a
+// worker).
 type ConversationScope string
 
 // Conversation scopes.
@@ -842,6 +842,10 @@ type ConversationActivity struct {
 // a failure: a Chat session has no conversation until its controller first
 // starts, and a reader should show an empty conversation rather than an error.
 var ErrNoConversation = errors.New("session has no conversation")
+
+// ErrConversationOwned reports that a session cannot receive an orchestrator
+// conversation because it already holds one of its own.
+var ErrConversationOwned = errors.New("session already owns an orchestrator conversation")
 
 // ErrNoQueuedTurn reports that nothing is waiting to be sent. Draining an empty
 // queue is the normal case, not an error.

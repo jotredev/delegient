@@ -522,6 +522,9 @@ type Manager struct {
 	backgroundWorkers sync.WaitGroup
 	asyncChatSpawnsMu sync.Mutex
 	asyncChatSpawns   map[domain.SessionID]*asyncChatSpawnRun
+	// orchestratorSuccessors maps a replaced orchestrator to its successor
+	// (see successorOf).
+	orchestratorSuccessors sync.Map
 	// provisionObserver hears provision-state writes (SetProvisionObserver).
 	provisionObserver ProvisionObserver
 	// killTeardown bounds Kill's detached teardown. Zero means
@@ -1146,6 +1149,19 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	defer func() {
 		resultErr = RelabelSpawnTimeout(resultErr, requestCtx, budget)
 	}()
+	cfg.ParentSessionID = m.successorOf(cfg.ParentSessionID)
+	// A terminal successor takes over the chat only once it has started, so a
+	// failed start leaves the history where it was. A Chat one needs it before
+	// its own chat opens (see beginAsyncChatSpawn).
+	defer func() {
+		if resultErr != nil || cfg.ReplacesSessionID == "" || cfg.Kind != domain.KindOrchestrator {
+			return
+		}
+		if domain.NormalizeSessionMode(result.Mode) == domain.SessionModeTUI {
+			m.inheritOrchestratorChat(context.WithoutCancel(requestCtx), cfg, result.ID)
+		}
+		m.orchestratorSuccessors.Store(cfg.ReplacesSessionID, result.ID)
+	}()
 	if cfg.Transfer != nil {
 		// A moved conversation resumes in its CLI's terminal.
 		cfg.RequestedMode = domain.SessionModeTUI
@@ -1406,6 +1422,11 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 	}
 
+	orchestratorID, err := m.orchestratorForSpawn(ctx, cfg)
+	if err != nil {
+		return domain.SessionRecord{}, 0, 0, fmt.Errorf("spawn: %w", err)
+	}
+
 	var prep *taskPreparation
 	if cfg.AutomationRunID == nil && cfg.Branch == "" {
 		prep = m.claimTaskPreparation(cfg.TaskPreparation, cfg.ProjectID)
@@ -1415,6 +1436,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		rec = prep.record
 	} else {
 		seed := m.seedRecord(cfg, project.Config, m.clock())
+		seed.OrchestratorSessionID = orchestratorID
 		seed.Metadata.Model = resolvedSelection.Model
 		seed.Metadata.Effort = resolvedSelection.Effort
 		// Visible from its first row: without this, a view that opens the session
@@ -1544,6 +1566,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		}
 		seed := m.seedRecord(cfg, project.Config, m.clock())
 		seed.ID = id
+		seed.OrchestratorSessionID = orchestratorID
 		seed.Metadata.ArtifactDir = artifactDir
 		seed.Metadata.Model = resolvedSelection.Model
 		seed.Metadata.Effort = resolvedSelection.Effort
@@ -1699,6 +1722,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	// provisioning, attachments. From here the two modes launch different
 	// controllers, and exactly one of them runs.
 	if mode == domain.SessionModeChat {
+		movedChat := m.inheritOrchestratorChat(ctx, cfg, id)
 		started := BeginSpawnStep(ctx, SpawnStepAgentStart)
 		rec, err = m.launchChatController(ctx, chatSpawn{
 			cfg:              cfg,
@@ -1713,6 +1737,9 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		})
 		started(err)
 		if err != nil {
+			if movedChat {
+				m.returnOrchestratorChat(ctx, cfg, id)
+			}
 			return domain.SessionRecord{}, 0, 0, err
 		}
 		if cfg.AutomationRunID != nil {
@@ -2399,6 +2426,27 @@ func containsString(values []string, value string) bool {
 		}
 	}
 	return false
+}
+
+// orchestratorForSpawn names the orchestrator a new session belongs to: the
+// parent itself when an orchestrator spawns it, the parent's own orchestrator
+// when a worker does, and none for orchestrators, for spawns without a parent,
+// and for a parent in another project.
+func (m *Manager) orchestratorForSpawn(ctx context.Context, cfg ports.SpawnConfig) (domain.SessionID, error) {
+	if cfg.Kind == domain.KindOrchestrator || cfg.ParentSessionID == "" {
+		return "", nil
+	}
+	parent, ok, err := m.store.GetSession(ctx, cfg.ParentSessionID)
+	if err != nil {
+		return "", fmt.Errorf("load parent session %s: %w", cfg.ParentSessionID, err)
+	}
+	if !ok || parent.ProjectID != cfg.ProjectID {
+		return "", nil
+	}
+	if parent.Kind == domain.KindOrchestrator {
+		return parent.ID, nil
+	}
+	return parent.OrchestratorSessionID, nil
 }
 
 // inheritedSpawnPermissions identifies an in-project parent and derives a
@@ -7065,7 +7113,7 @@ func (m *Manager) seedRecord(cfg ports.SpawnConfig, projectConfig domain.Project
 
 func defaultSessionBranch(id domain.SessionID, kind domain.SessionKind, prefix, branchNamespace string) string {
 	if kind == domain.KindOrchestrator {
-		return aoBranch(branchNamespace, prefix+"-orchestrator")
+		return aoBranch(branchNamespace, domain.OrchestratorWorktreeName(prefix, id))
 	}
 	// A fresh, unique branch per worker session: gitworktree can't add a worktree
 	// on a branch already checked out elsewhere (e.g. main). Put the root work
@@ -7087,8 +7135,9 @@ func DefaultSpawnBranch(id domain.SessionID, kind domain.SessionKind, prefix str
 	return defaultSessionBranch(id, kind, prefix, branchNamespace)
 }
 
-// DefaultOrchestratorBranch returns the generated canonical orchestrator branch
-// for a project in the current data-dir namespace.
+// DefaultOrchestratorBranch returns the branch every orchestrator of a project
+// shared before each got its own (see domain.OrchestratorWorktreeName), in the
+// current data-dir namespace. Sessions created then still record it.
 func DefaultOrchestratorBranch(prefix, dataDir string) string {
 	return defaultSessionBranch("", domain.KindOrchestrator, prefix, generatedBranchNamespace(dataDir))
 }
@@ -7342,7 +7391,7 @@ func (m *Manager) buildSystemPrompt(ctx context.Context, kind domain.SessionKind
 		cfg.OrchestratorRules = rules
 	case domain.KindWorker:
 		if projectID != "" {
-			orchestratorID, ok, err := m.activeOrchestratorSessionID(ctx, projectID)
+			orchestratorID, ok, err := m.workerOrchestratorID(ctx, projectID, sessionID)
 			if err != nil {
 				return "", err
 			}
@@ -7503,6 +7552,26 @@ func (m *Manager) workspaceProjectPrompt(ctx context.Context, kind domain.Sessio
 	default:
 		return "", nil
 	}
+}
+
+// workerOrchestratorID names the orchestrator a worker's prompt points at: its
+// own while that one is not terminated, else the project's first live one (a
+// worker with no owner, or whose owner ended).
+func (m *Manager) workerOrchestratorID(ctx context.Context, project domain.ProjectID, worker domain.SessionID) (domain.SessionID, bool, error) {
+	rec, ok, err := m.store.GetSession(ctx, worker)
+	if err != nil {
+		return "", false, fmt.Errorf("load session %s: %w", worker, err)
+	}
+	if ok && rec.OrchestratorSessionID != "" {
+		owner, found, err := m.store.GetSession(ctx, rec.OrchestratorSessionID)
+		if err != nil {
+			return "", false, fmt.Errorf("load orchestrator %s: %w", rec.OrchestratorSessionID, err)
+		}
+		if found && !owner.IsTerminated {
+			return owner.ID, true, nil
+		}
+	}
+	return m.activeOrchestratorSessionID(ctx, project)
 }
 
 func (m *Manager) activeOrchestratorSessionID(ctx context.Context, project domain.ProjectID) (domain.SessionID, bool, error) {

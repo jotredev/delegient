@@ -1229,6 +1229,8 @@ type SessionPreviewResponse struct {
 // RenameSessionRequest is the body of PATCH /api/v1/sessions/{sessionId}.
 type RenameSessionRequest struct {
 	DisplayName string `json:"displayName" minLength:"1" maxLength:"100"`
+	// CallerSessionID is supplied by `delegient session rename` inside a Delegient session.
+	CallerSessionID domain.SessionID `json:"callerSessionId,omitempty"`
 }
 
 // SetSessionReviewerRequest sets the durable reviewer preference for a session.
@@ -2200,10 +2202,25 @@ type ReviewIDParam struct {
 // SpawnOrchestratorRequest is the body of POST /api/v1/orchestrators.
 type SpawnOrchestratorRequest struct {
 	ProjectID domain.ProjectID `json:"projectId"`
-	Clean     bool             `json:"clean,omitempty"`
-	// Mode applies only when this request creates a project orchestrator. An
+	// New always creates another orchestrator and leaves the live ones alone.
+	// Without new or clean the request only ensures one exists and returns the
+	// newest live one.
+	New bool `json:"new,omitempty"`
+	// Name is the display name of the orchestrator new creates, trimmed, at
+	// most 100 characters. Only valid with new.
+	Name string `json:"name,omitempty"`
+	// Clean replaces one orchestrator: replaceSessionId, or the newest live one.
+	// The successor takes over its name, chat, sessions, workflow plans and
+	// queued spawns. With nothing live, ensure and clean continue the newest
+	// terminated orchestrator that still holds work.
+	Clean bool `json:"clean,omitempty"`
+	// ReplaceSessionID is the orchestrator of this project to replace: a live
+	// one, or a terminated one to continue without retiring anything. Only valid
+	// with clean.
+	ReplaceSessionID domain.SessionID `json:"replaceSessionId,omitempty"`
+	// Mode applies only when this request creates an orchestrator. An
 	// idempotent ensure returns the existing orchestrator unchanged, and a clean
-	// replacement inherits the existing orchestrator's currently committed mode.
+	// replacement inherits the replaced orchestrator's currently committed mode.
 	Mode domain.SessionMode `json:"mode,omitempty" enum:"chat,tui"`
 	// ApprovalMode is an optional per-session override. The UI uses the explicit
 	// bypass value only after the user accepts an approval-less Chat fallback.

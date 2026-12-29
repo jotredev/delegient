@@ -2293,7 +2293,7 @@ export interface paths {
         /** List orchestrator sessions across projects */
         get: operations["listOrchestrators"];
         put?: never;
-        /** Spawn an orchestrator session */
+        /** Ensure, create or replace a project orchestrator */
         post: operations["spawnOrchestrator"];
         delete?: never;
         options?: never;
@@ -7842,6 +7842,7 @@ export interface components {
             moveStarted?: string;
             movedTo?: components["schemas"]["SessionMove"];
             needsResume: boolean;
+            orchestratorSessionId?: string;
             /** @enum {string} */
             outputType: "none" | "pr" | "artifact" | "pr_artifact";
             pendingReport?: components["schemas"]["DomainPendingReport"];
@@ -9685,6 +9686,7 @@ export interface components {
             removedStorageDir: boolean;
         };
         RenameSessionRequest: {
+            callerSessionId?: string;
             displayName: string;
         };
         RenameSessionResponse: {
@@ -10912,7 +10914,10 @@ export interface components {
             clean?: boolean;
             /** @enum {string} */
             mode?: "chat" | "tui";
+            name?: string;
+            new?: boolean;
             projectId: string;
+            replaceSessionId?: string;
         };
         SpawnOrchestratorResponse: {
             orchestrator: components["schemas"]["OrchestratorResponse"];
