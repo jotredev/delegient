@@ -1,9 +1,6 @@
 package domain
 
-import (
-	"slices"
-	"strings"
-)
+import "slices"
 
 // ReviewStanding is what AO's review passes say about one pull request at one
 // head. merge-sub and the workflow node state both read it.
@@ -55,15 +52,10 @@ func StandingReview(runs []ReviewRun, prURL, headSHA string) ReviewStanding {
 // IsIssueBranch is the one rule for "part of an issue": the base branch is the
 // issue branch of one of the project's plans. Callers pass the active plans. A
 // part is reviewed once, on the issue's final PR; any other base keeps the
-// ordinary review rules. base may be a branch name or its remote-tracking ref.
-func IsIssueBranch(plans []WorkflowPlan, projectID ProjectID, base string) bool {
-	for _, prefix := range []string{"refs/remotes/origin/", "refs/heads/", "origin/"} {
-		if name, ok := strings.CutPrefix(base, prefix); ok {
-			base = name
-			break
-		}
-	}
-	return base != "" && slices.ContainsFunc(plans, func(p WorkflowPlan) bool {
-		return p.ProjectID == projectID && p.IssueBranch == base
+// ordinary review rules. Names are literal: a branch may really be called
+// origin/x, so callers holding a git ref turn it into a branch name first.
+func IsIssueBranch(plans []WorkflowPlan, projectID ProjectID, branch string) bool {
+	return branch != "" && slices.ContainsFunc(plans, func(p WorkflowPlan) bool {
+		return p.ProjectID == projectID && p.IssueBranch == branch
 	})
 }

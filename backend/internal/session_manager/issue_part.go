@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 )
@@ -29,7 +30,7 @@ func (m *Manager) isIssuePart(ctx context.Context, projectID domain.ProjectID, s
 	}
 	// HEAD is what resolveSpawnDiffBase records when it cannot tell the base.
 	if base := rec.Metadata.DiffBaseRef; base != "" && base != "HEAD" {
-		return domain.IsIssueBranch(plans, projectID, base), nil
+		return domain.IsIssueBranch(plans, projectID, branchOfRef(base)), nil
 	}
 	number, hasNumber := domain.ParseIssueNumber(rec.IssueID)
 	return slices.ContainsFunc(plans, func(plan domain.WorkflowPlan) bool {
@@ -37,6 +38,17 @@ func (m *Manager) isIssuePart(ctx context.Context, projectID domain.ProjectID, s
 			return n.WorkerSessionID == sessionID || hasNumber && n.SubIssueNumber == number
 		})
 	}), nil
+}
+
+// branchOfRef names the branch of a recorded diff base, which is its
+// remote-tracking ref when origin has it. Only one prefix is removed.
+func branchOfRef(ref string) string {
+	for _, prefix := range []string{"refs/remotes/origin/", "origin/"} {
+		if name, ok := strings.CutPrefix(ref, prefix); ok {
+			return name
+		}
+	}
+	return ref
 }
 
 // activeWorkflowPlans reads the active workflow plans; a store without them has none.

@@ -38,6 +38,8 @@ func TestIssuePartWorkersAreNotToldToRequestReviews(t *testing.T) {
 		part    bool
 	}{
 		"based on the issue branch":          {"mer-1", "", "origin/feat/19", []domain.WorkflowPlan{plan}, true},
+		"recorded as a full remote ref":      {"mer-1", "", "refs/remotes/origin/feat/19", []domain.WorkflowPlan{plan}, true},
+		"branch literally named origin/...":  {"mer-1", "", "origin/origin/feat/19", []domain.WorkflowPlan{plan}, false},
 		"based on main despite a plan issue": {"mer-1", "21", "origin/main", []domain.WorkflowPlan{plan}, false},
 		"no recorded base, sub-issue":        {"mer-1", "21", "", []domain.WorkflowPlan{plan}, true},
 		"no recorded base, bound to a node":  {"mer-bound", "", "HEAD", []domain.WorkflowPlan{plan}, true},
