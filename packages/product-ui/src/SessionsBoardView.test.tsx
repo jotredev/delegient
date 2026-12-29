@@ -556,17 +556,13 @@ describe("SessionsBoardView", () => {
 		const links = screen.getAllByRole("link", { name: /^PR #\d+ open$/ });
 		expect(links).toHaveLength(10);
 		for (const link of links) {
-			// Unshrinkable, so a full row wraps rather than compressing entries.
-			expect(link).toHaveClass("shrink-0");
-			// Capped at the row for the one case wrapping cannot fix — a single
-			// entry wider than the row — which truncates inside the card instead.
-			expect(link).toHaveClass("max-w-full");
+			// A chip wraps its own contents rather than clipping them, and never outgrows the row.
+			expect(link).toHaveClass("max-w-full", "flex-wrap");
+			expect(link.closest("[data-board-ref-chip]")).toHaveClass("max-w-full", "flex-wrap");
 		}
 
-		// The number carries no box of its own to be clipped by, so it needs to
-		// truncate; otherwise it is the glyphs that escape the card.
-		const number = screen.getByText("PR #5146");
-		expect(number).toHaveClass("truncate");
+		expect(screen.getByText("PR #5146")).toHaveClass("whitespace-nowrap");
+		expect(screen.getByText("PR #5146")).not.toHaveClass("truncate");
 		expect(container.querySelector(".pr-link")).toBe(links[0]);
 	});
 

@@ -603,6 +603,7 @@ export type FakeWorker = {
 	mode?: "chat" | "tui";
 	provider?: string;
 	branch?: string;
+	issueId?: string;
 	status?: string;
 	activity?: "active" | "idle" | "waiting_input" | "exited";
 	previewUrl?: string;
@@ -759,6 +760,7 @@ export async function installFakeAgent(page: Page, opts: FakeAgentOptions = {}):
 				orchestratorSessionId: `${projectId}-orchestrator`,
 				mode: w.mode ?? "tui",
 				branch: w.branch ?? `session/${w.id}`,
+				issueId: w.issueId,
 				status: w.status ?? "working",
 				kanbanColumn: kanbanColumnFor(w.status ?? "working"),
 				createdAt: w.createdAt ?? nowIso,

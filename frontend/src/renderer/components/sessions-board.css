@@ -223,6 +223,14 @@ html[data-new-desktop-ui] [data-testid="board"] [data-testid="board-session-card
 	text-decoration: none;
 }
 
+/* A card's PR chip is filled by its own links (they carry the padding) and grows a line
+ * when its number, reviewers and comments do not fit. */
+:is([data-testid="board"], [data-session-preview-card]) [data-board-card-chips] [data-board-ref-chip^="pr-"] {
+	height: auto;
+	min-height: 22px;
+	padding: 0;
+}
+
 /* The list keeps its PR tints; the card's chips are all neutral. */
 [data-testid="board"] .sb-list-refs [data-board-ref-chip="pr-open"] {
 	background-color: var(--sb-green-bg);
