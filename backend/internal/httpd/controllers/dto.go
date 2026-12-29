@@ -2202,10 +2202,22 @@ type ReviewIDParam struct {
 // SpawnOrchestratorRequest is the body of POST /api/v1/orchestrators.
 type SpawnOrchestratorRequest struct {
 	ProjectID domain.ProjectID `json:"projectId"`
-	Clean     bool             `json:"clean,omitempty"`
-	// Mode applies only when this request creates a project orchestrator. An
+	// New always creates another orchestrator and leaves the live ones alone.
+	// Without new or clean the request only ensures one exists and returns the
+	// newest live one.
+	New bool `json:"new,omitempty"`
+	// Name is the display name of the orchestrator new creates, trimmed, at
+	// most 100 characters. Only valid with new.
+	Name string `json:"name,omitempty"`
+	// Clean replaces one orchestrator: replaceSessionId, or the newest live one.
+	// The successor takes over its name, its sessions and its workflow plans.
+	Clean bool `json:"clean,omitempty"`
+	// ReplaceSessionID is the live orchestrator of this project to replace.
+	// Only valid with clean.
+	ReplaceSessionID domain.SessionID `json:"replaceSessionId,omitempty"`
+	// Mode applies only when this request creates an orchestrator. An
 	// idempotent ensure returns the existing orchestrator unchanged, and a clean
-	// replacement inherits the existing orchestrator's currently committed mode.
+	// replacement inherits the replaced orchestrator's currently committed mode.
 	Mode domain.SessionMode `json:"mode,omitempty" enum:"chat,tui"`
 	// ApprovalMode is an optional per-session override. The UI uses the explicit
 	// bypass value only after the user accepts an approval-less Chat fallback.

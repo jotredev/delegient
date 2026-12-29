@@ -35,7 +35,7 @@ func TestSpawnOrchestratorFillsMissingProjectRoleAgents(t *testing.T) {
 	svc := &Service{manager: fc, store: st}
 	svc.SetPreferredProjectAgent(pickAgent(domain.HarnessClaudeCode))
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", false, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer"}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	// The picked agent goes through the launch checks like an explicit one.
@@ -60,7 +60,7 @@ func TestOrchestratorStartFillsMissingWorkerWithoutChangingOrchestrator(t *testi
 	svc := &Service{manager: fc, store: st}
 	svc.SetPreferredProjectAgent(pickAgent(domain.HarnessClaudeCode))
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", false, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer"}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	got := st.projects["mer"].Config
@@ -222,7 +222,7 @@ func TestFillMissingRoleAgentsFallsBackAfterStaleCandidateFailsLaunchCheck(t *te
 		return domain.PreferredInstalledProjectAgent(cached)
 	})
 
-	if _, err := svc.SpawnOrchestrator(context.Background(), "mer", false, "", ""); err != nil {
+	if _, err := svc.SpawnOrchestrator(context.Background(), SpawnOrchestratorInput{ProjectID: "mer"}); err != nil {
 		t.Fatalf("SpawnOrchestrator: %v", err)
 	}
 	if len(st.fills) != 1 || st.fills[0] != domain.HarnessCodex {

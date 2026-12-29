@@ -44,6 +44,7 @@ type Store interface {
 	ClearSessionArtifacts(ctx context.Context, id domain.SessionID) error
 	RenameSession(ctx context.Context, id domain.SessionID, displayName string, updatedAt time.Time) (bool, error)
 	RenameSessionIfDisplayName(ctx context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error)
+	ReassignOrchestrator(ctx context.Context, from, to domain.SessionID, updatedAt time.Time) error
 	SetSessionPreviewURL(ctx context.Context, id domain.SessionID, previewURL string, updatedAt time.Time) (bool, error)
 	SetSessionTerminateOnPRMerge(ctx context.Context, id domain.SessionID, terminate bool, updatedAt time.Time) (bool, error)
 	SetSessionAutoInjectReview(ctx context.Context, id domain.SessionID, autoInject bool, updatedAt time.Time) (bool, error)
@@ -598,12 +599,14 @@ func (s *Service) Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Sess
 		unlock := s.lockOrchestratorProject(cfg.ProjectID)
 		defer unlock()
 
-		existing, err := s.activeOrchestrators(ctx, cfg.ProjectID)
-		if err != nil {
-			return domain.Session{}, 0, 0, err
-		}
-		if len(existing) > 0 {
-			if cfg.AutomationRunID != nil {
+		// A project may run several orchestrators, so a spawn creates one. Only
+		// an automation run still requires that none other is live.
+		if cfg.AutomationRunID != nil {
+			existing, err := s.activeOrchestrators(ctx, cfg.ProjectID)
+			if err != nil {
+				return domain.Session{}, 0, 0, err
+			}
+			if len(existing) > 0 {
 				for _, candidate := range existing {
 					if candidate.AutomationRunID != nil && *candidate.AutomationRunID == *cfg.AutomationRunID {
 						return candidate, 0, 0, nil
@@ -615,7 +618,6 @@ func (s *Service) Spawn(ctx context.Context, cfg ports.SpawnConfig) (domain.Sess
 					nil,
 				)
 			}
-			return newestSession(existing), 0, 0, nil
 		}
 	}
 	return s.spawnUnlessAutoPaused(ctx, cfg, func(spawnCtx context.Context) (domain.Session, int, int, error) { return s.spawn(spawnCtx, cfg) })
@@ -1037,19 +1039,31 @@ func (s *Service) emitRelaunchFailed(ctx context.Context, operation string, id d
 	})
 }
 
-// SpawnOrchestrator spawns an orchestrator session for a project. When clean is
-// true it first tears down any active orchestrator(s) for that project so the new
-// one is the only live coordinator. When clean is false it is idempotent: if an
-// active orchestrator already exists it is returned as-is. A business rule that
-// belongs here, not in the HTTP controller.
-func (s *Service) SpawnOrchestrator(
-	ctx context.Context,
-	projectID domain.ProjectID,
-	clean bool,
-	requestedMode domain.SessionMode,
-	approval domain.PermissionMode,
-) (domain.Session, error) {
-	project, err := s.requireProject(ctx, projectID)
+// SpawnOrchestratorInput selects what SpawnOrchestrator does for a project.
+type SpawnOrchestratorInput struct {
+	ProjectID domain.ProjectID
+	// New always creates another orchestrator and leaves the live ones alone.
+	New bool
+	// Name is the display name of the orchestrator New creates.
+	Name string
+	// Clean replaces one orchestrator: ReplaceSessionID, or the newest live one.
+	Clean            bool
+	ReplaceSessionID domain.SessionID
+	Mode             domain.SessionMode
+	Approval         domain.PermissionMode
+}
+
+// SpawnOrchestrator spawns an orchestrator session for a project. A project may
+// run several. With neither New nor Clean it only ensures one exists and returns
+// the newest live one. A clean replacement retires a single orchestrator, and
+// its successor takes over its name, its sessions and its workflow plans. A
+// business rule that belongs here, not in the HTTP controller.
+func (s *Service) SpawnOrchestrator(ctx context.Context, in SpawnOrchestratorInput) (domain.Session, error) {
+	name := strings.TrimSpace(in.Name)
+	if err := validateSpawnOrchestratorInput(in, name); err != nil {
+		return domain.Session{}, err
+	}
+	project, err := s.requireProject(ctx, in.ProjectID)
 	if err != nil {
 		return domain.Session{}, err
 	}
@@ -1060,47 +1074,60 @@ func (s *Service) SpawnOrchestrator(
 	// the spawn extends the budget again, from its own start, and a deadline
 	// set here would cap it.
 	budget := sessionmanager.SetupBudget(project)
-	if clean {
+	if in.Clean {
 		budget += sessionmanager.ReplacementCleanupBudget(project)
 	}
 	_, cancelBudget := ports.ExtendSpawnRequestBudget(ctx, budget)
 	defer cancelBudget()
-	unlock := s.lockOrchestratorProject(projectID)
+	unlock := s.lockOrchestratorProject(in.ProjectID)
 	defer unlock()
 
-	mode := requestedMode
-	if clean {
-		existing, err := s.activeOrchestrators(ctx, projectID)
+	cfg := ports.SpawnConfig{
+		ProjectID:     in.ProjectID,
+		Kind:          domain.KindOrchestrator,
+		Async:         true,
+		RequestedMode: in.Mode,
+		AgentConfig:   ports.AgentConfig{Permissions: in.Approval},
+	}
+	var replaced domain.SessionID
+	switch {
+	case in.New:
+		cfg.DisplayName = name
+		cfg.DisplayNameExplicit = name != ""
+	case in.Clean:
+		existing, err := s.activeOrchestrators(ctx, in.ProjectID)
 		if err != nil {
 			return domain.Session{}, err
 		}
-		if len(existing) > 1 {
-			// Each retirement runs its own Cleanup.
-			_, cancelRetireBudget := ports.ExtendSpawnRequestBudget(ctx,
-				sessionmanager.SetupBudget(project)+time.Duration(len(existing))*sessionmanager.ReplacementCleanupBudget(project))
-			defer cancelRetireBudget()
+		target, found, err := replacementTarget(existing, in.ReplaceSessionID)
+		if err != nil {
+			return domain.Session{}, err
 		}
-		if len(existing) > 0 && mode == "" {
+		if !found {
+			break
+		}
+		replaced = target.ID
+		cfg.DisplayName = target.DisplayName
+		cfg.DisplayNameExplicit = target.DisplayNameExplicit
+		if cfg.RequestedMode == "" {
 			// Clean replacement preserves the controller contract of the
 			// orchestrator being replaced only when the caller did not make an
 			// explicit choice. The global default still must not silently flip an
 			// existing project's coordinator, but an explicit replacement mode is
 			// authoritative.
-			mode = newestSession(existing).Mode
+			cfg.RequestedMode = target.Mode
 		}
 		retireCtx := context.WithoutCancel(ctx)
-		for _, orch := range existing {
-			before, live := s.liveSessionBeforeEnd(retireCtx, orch.ID)
-			_ = s.sendRetireNotice(retireCtx, orch.ID)
-			retireErr := s.manager.RetireForReplacement(retireCtx, orch.ID)
-			// A failed cleanup can follow a successful terminal transition.
-			s.recordKillOutcome(retireCtx, before, live, retireErr)
-			if retireErr != nil {
-				return domain.Session{}, toAPIError(retireErr)
-			}
+		before, live := s.liveSessionBeforeEnd(retireCtx, target.ID)
+		_ = s.sendRetireNotice(retireCtx, target.ID)
+		retireErr := s.manager.RetireForReplacement(retireCtx, target.ID)
+		// A failed cleanup can follow a successful terminal transition.
+		s.recordKillOutcome(retireCtx, before, live, retireErr)
+		if retireErr != nil {
+			return domain.Session{}, toAPIError(retireErr)
 		}
-	} else {
-		existing, err := s.activeOrchestrators(ctx, projectID)
+	default:
+		existing, err := s.activeOrchestrators(ctx, in.ProjectID)
 		if err != nil {
 			return domain.Session{}, err
 		}
@@ -1108,17 +1135,14 @@ func (s *Service) SpawnOrchestrator(
 			return newestSession(existing), nil
 		}
 	}
-	sess, _, _, err := s.spawn(ctx, ports.SpawnConfig{
-		ProjectID:     projectID,
-		Kind:          domain.KindOrchestrator,
-		Async:         true,
-		RequestedMode: mode,
-		AgentConfig: ports.AgentConfig{
-			Permissions: approval,
-		},
-	})
+	sess, _, _, err := s.spawn(ctx, cfg)
 	if err != nil {
 		return domain.Session{}, err
+	}
+	if replaced != "" {
+		if err := s.store.ReassignOrchestrator(context.WithoutCancel(ctx), replaced, sess.ID, s.now()); err != nil {
+			return domain.Session{}, fmt.Errorf("hand over orchestrator %s to %s: %w", replaced, sess.ID, err)
+		}
 	}
 	if err := s.verifyOrchestratorReplacement(project, sess); err != nil {
 		return domain.Session{}, err
@@ -1126,12 +1150,44 @@ func (s *Service) SpawnOrchestrator(
 	return sess, nil
 }
 
+func validateSpawnOrchestratorInput(in SpawnOrchestratorInput, name string) error {
+	switch {
+	case in.New && (in.Clean || in.ReplaceSessionID != ""):
+		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "new cannot be combined with clean or replaceSessionId", nil)
+	case in.ReplaceSessionID != "" && !in.Clean:
+		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "replaceSessionId requires clean", nil)
+	case name != "" && !in.New:
+		return apierr.Invalid("ORCHESTRATOR_OPTIONS_CONFLICT", "name requires new", nil)
+	case utf8.RuneCountInString(name) > maxDisplayNameLen:
+		return apierr.Invalid("DISPLAY_NAME_TOO_LONG", fmt.Sprintf("name must be %d characters or fewer", maxDisplayNameLen), nil)
+	}
+	return nil
+}
+
+// replacementTarget picks the live orchestrator a clean replacement retires:
+// the requested one, or the newest when the caller names none.
+func replacementTarget(live []domain.Session, requested domain.SessionID) (domain.Session, bool, error) {
+	if requested == "" {
+		if len(live) == 0 {
+			return domain.Session{}, false, nil
+		}
+		return newestSession(live), true, nil
+	}
+	for _, sess := range live {
+		if sess.ID == requested {
+			return sess, true, nil
+		}
+	}
+	return domain.Session{}, false, apierr.Invalid("ORCHESTRATOR_REPLACE_TARGET_INVALID",
+		fmt.Sprintf("%s is not a live orchestrator of this project", requested), nil)
+}
+
 func (s *Service) activeOrchestrators(ctx context.Context, projectID domain.ProjectID) ([]domain.Session, error) {
 	active := true
 	return s.List(ctx, ListFilter{ProjectID: projectID, Active: &active, OrchestratorOnly: true})
 }
 
-const orchestratorRetireNotice = "Delegient is replacing this project orchestrator. Stop coordinating new work now; a fresh orchestrator will take over in a new workspace."
+const orchestratorRetireNotice = "Delegient is replacing this orchestrator. Stop coordinating new work now; a fresh orchestrator will take over your work in a new workspace."
 
 func (s *Service) sendRetireNotice(ctx context.Context, id domain.SessionID) error {
 	if err := s.manager.Send(ctx, id, orchestratorRetireNotice, nil); err != nil {

@@ -122,6 +122,7 @@ type fakeSessionService struct {
 	workspaceBranches          sessionsvc.WorkspaceBranches
 	spawnErr                   error
 	lastSpawn                  ports.SpawnConfig
+	orchestratorInput          sessionsvc.SpawnOrchestratorInput
 	orchestratorMode           domain.SessionMode
 	orchestratorApproval       domain.PermissionMode
 	claimErr                   error
@@ -307,12 +308,13 @@ func (f *fakeSessionService) Spawn(_ context.Context, cfg ports.SpawnConfig) (do
 	return s, len(cfg.Prompt), 0, nil
 }
 
-func (f *fakeSessionService) SpawnOrchestrator(ctx context.Context, projectID domain.ProjectID, clean bool, requestedMode domain.SessionMode, approval domain.PermissionMode) (domain.Session, error) {
-	f.orchestratorMode = requestedMode
-	f.orchestratorApproval = approval
-	if clean {
+func (f *fakeSessionService) SpawnOrchestrator(ctx context.Context, in sessionsvc.SpawnOrchestratorInput) (domain.Session, error) {
+	f.orchestratorInput = in
+	f.orchestratorMode = in.Mode
+	f.orchestratorApproval = in.Approval
+	if in.Clean {
 		active := true
-		existing, err := f.List(ctx, sessionsvc.ListFilter{ProjectID: projectID, Active: &active, OrchestratorOnly: true})
+		existing, err := f.List(ctx, sessionsvc.ListFilter{ProjectID: in.ProjectID, Active: &active, OrchestratorOnly: true})
 		if err != nil {
 			return domain.Session{}, err
 		}
@@ -322,7 +324,7 @@ func (f *fakeSessionService) SpawnOrchestrator(ctx context.Context, projectID do
 			}
 		}
 	}
-	s, _, _, err := f.Spawn(ctx, ports.SpawnConfig{ProjectID: projectID, Kind: domain.KindOrchestrator, RequestedMode: requestedMode})
+	s, _, _, err := f.Spawn(ctx, ports.SpawnConfig{ProjectID: in.ProjectID, Kind: domain.KindOrchestrator, RequestedMode: in.Mode})
 	return s, err
 }
 
@@ -6143,5 +6145,19 @@ func TestSessionReadModelExposesTheOrchestratorLink(t *testing.T) {
 	body, status, _ := doRequest(t, srv, "GET", "/api/v1/sessions/ao-2", "")
 	if status != http.StatusOK || !strings.Contains(string(body), `"orchestratorSessionId":"ao-1"`) {
 		t.Fatalf("status = %d body = %s", status, body)
+	}
+}
+
+func TestSpawnOrchestratorPassesMultiOrchestratorFields(t *testing.T) {
+	svc := newFakeSessionService()
+	srv := newSessionTestServer(t, svc)
+
+	body, status, _ := doRequest(t, srv, "POST", "/api/v1/orchestrators", `{"projectId":"ao","new":true,"name":"Billing"}`)
+	if status != http.StatusCreated || !svc.orchestratorInput.New || svc.orchestratorInput.Name != "Billing" {
+		t.Fatalf("status=%d input=%+v body=%s", status, svc.orchestratorInput, body)
+	}
+	body, status, _ = doRequest(t, srv, "POST", "/api/v1/orchestrators", `{"projectId":"ao","clean":true,"replaceSessionId":"ao-1"}`)
+	if status != http.StatusCreated || !svc.orchestratorInput.Clean || svc.orchestratorInput.ReplaceSessionID != "ao-1" {
+		t.Fatalf("status=%d input=%+v body=%s", status, svc.orchestratorInput, body)
 	}
 }

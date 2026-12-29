@@ -2293,7 +2293,7 @@ export interface paths {
         /** List orchestrator sessions across projects */
         get: operations["listOrchestrators"];
         put?: never;
-        /** Spawn an orchestrator session */
+        /** Ensure, create or replace a project orchestrator */
         post: operations["spawnOrchestrator"];
         delete?: never;
         options?: never;
@@ -10914,7 +10914,10 @@ export interface components {
             clean?: boolean;
             /** @enum {string} */
             mode?: "chat" | "tui";
+            name?: string;
+            new?: boolean;
             projectId: string;
+            replaceSessionId?: string;
         };
         SpawnOrchestratorResponse: {
             orchestrator: components["schemas"]["OrchestratorResponse"];
