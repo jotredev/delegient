@@ -750,7 +750,7 @@ describe("SessionsBoard", () => {
 		const terminateButton = within(idleCard).getByRole("button", { name: "Archive brand-font-pipeline" });
 		expect(terminateButton).toHaveClass("opacity-0", "group-hover:opacity-100", "group-focus-within:opacity-100");
 		expect(terminateButton.querySelector("svg")).toHaveClass("icon-archive");
-		expect(within(idleCard).getByText("Idle").closest("[data-board-card-top]")).toHaveClass("grid");
+		expect(within(idleCard).getByText("Idle").closest("[data-board-card-top]")).toHaveClass("flex-wrap");
 		expect(within(idleCard).getByText("brand-font-pipeline")).toHaveClass("font-medium", "line-clamp-2");
 	});
 
@@ -772,11 +772,11 @@ describe("SessionsBoard", () => {
 
 		renderBoard("p1");
 		const card = screen.getByText("active-card-task").closest('[data-testid="board-session-card"]') as HTMLElement;
-		const working = within(card).getByText("Working").parentElement as HTMLElement;
+		const working = within(card).getByTestId("session-status");
 		expect(working).toHaveAttribute("data-kanban-column", "building");
-		expect(working).toHaveClass("text-status-working");
+		expect(working).toHaveAttribute("data-status-tone", "working");
 		expect(working.style.getPropertyValue("--session-status-tone")).toBe("");
-		expect(working.querySelector('[aria-hidden="true"]')).toHaveClass("animate-spin");
+		expect(working.querySelector('[aria-hidden="true"]')).toHaveClass("motion-safe:animate-spin");
 	});
 
 	// A multi-PR session aggregates `status` from its worst open PR while
@@ -805,7 +805,7 @@ describe("SessionsBoard", () => {
 		const card = screen.getByText("mergeable-card-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 		const status = within(card).getByTestId("session-status");
 		expect(status).toHaveTextContent("Mergeable");
-		expect(status.querySelector(".animate-spin")).toBeNull();
+		expect(status.querySelector('[class*="animate-spin"]')).toBeNull();
 	});
 
 	it("keeps a Retrying review card quiet: the reviewer is waiting, nothing is spinning", () => {
@@ -830,8 +830,8 @@ describe("SessionsBoard", () => {
 		const card = screen.getByText("review-pending-card-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 		const status = within(card).getByTestId("session-status");
 		expect(status).toHaveTextContent("Retrying review");
-		expect(status.querySelector(".animate-spin")).toBeNull();
-		expect(status).toHaveClass("text-muted-foreground");
+		expect(status.querySelector('[class*="animate-spin"]')).toBeNull();
+		expect(status).toHaveAttribute("data-status-tone", "idle");
 	});
 
 	// The loader follows the phrase: a working agent gets the "Working" phrase
@@ -857,7 +857,7 @@ describe("SessionsBoard", () => {
 		renderBoard("p1");
 		const card = screen.getByText("mergeable-active-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 		const status = within(card).getByTestId("session-status");
-		expect(status.querySelector(".animate-spin")).toBeNull();
+		expect(status.querySelector('[class*="animate-spin"]')).toBeNull();
 	});
 
 	it("paints a Merged card purple and holds the loader even while its agent keeps running", () => {
@@ -882,9 +882,8 @@ describe("SessionsBoard", () => {
 		const card = screen.getByText("merged-active-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 		const status = within(card).getByTestId("session-status");
 		expect(status).toHaveTextContent("Merged");
-		expect(status).toHaveClass("text-status-merged");
-		expect(status).not.toHaveClass("text-success", "text-status-ready");
-		expect(status.querySelector(".animate-spin")).toBeNull();
+		expect(status).toHaveAttribute("data-status-tone", "merged");
+		expect(status.querySelector('[class*="animate-spin"]')).toBeNull();
 	});
 
 	it("paints Closed without merge idle while keeping merged status purple", () => {
@@ -908,8 +907,7 @@ describe("SessionsBoard", () => {
 		const card = screen.getByText("closed-without-merge-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 		const status = within(card).getByTestId("session-status");
 		expect(status).toHaveTextContent("Closed without merge");
-		expect(status).toHaveClass("text-muted-foreground");
-		expect(status).not.toHaveClass("text-status-ready", "text-status-merged");
+		expect(status).toHaveAttribute("data-status-tone", "idle");
 	});
 
 	it("labels a provisioning card with the agent being started", () => {
@@ -1041,15 +1039,15 @@ describe("SessionsBoard", () => {
 		const noSignalCard = screen.getByText("no-signal-card-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 		const draftCard = screen.getByText("draft-card-task").closest('[data-testid="board-session-card"]') as HTMLElement;
 
-		expect(within(idleCard).getByText("Idle").parentElement).toHaveAttribute(
+		expect(within(idleCard).getByText("Idle").closest('[data-testid="session-status"]')).toHaveAttribute(
 			"data-kanban-column",
 			"building",
 		);
-		expect(within(noSignalCard).getByText("No signal").parentElement).toHaveAttribute(
+		expect(within(noSignalCard).getByText("No signal").closest('[data-testid="session-status"]')).toHaveAttribute(
 			"data-kanban-column",
 			"building",
 		);
-		expect(within(draftCard).getByText("Draft PR").parentElement).toHaveAttribute(
+		expect(within(draftCard).getByText("Draft PR").closest('[data-testid="session-status"]')).toHaveAttribute(
 			"data-kanban-column",
 			"validating",
 		);
@@ -1071,7 +1069,7 @@ describe("SessionsBoard", () => {
 
 		renderBoard("p1");
 		const card = screen.getByText("silent reviewer").closest('[data-testid="board-session-card"]') as HTMLElement;
-		expect(within(card).getByText("No signal").parentElement).toHaveAttribute("data-kanban-column", "building");
+		expect(within(card).getByText("No signal").closest('[data-testid="session-status"]')).toHaveAttribute("data-kanban-column", "building");
 		const building = screen.getAllByTestId("board-column").find((column) => column.dataset.column === "building");
 		expect(building).toBeDefined();
 		expect(within(building!).getByText("silent reviewer")).toBeInTheDocument();
@@ -1109,7 +1107,7 @@ describe("SessionsBoard", () => {
 		// whatever its runtime status. The card keeps its Exited badge.
 		const buildingColumn = screen.getByLabelText("Building sessions");
 		expect(within(buildingColumn).getByText("agent-exited-task")).toBeInTheDocument();
-		expect(within(buildingColumn).getByText("Exited").parentElement).toHaveAttribute(
+		expect(within(buildingColumn).getByText("Exited").closest('[data-testid="session-status"]')).toHaveAttribute(
 			"data-kanban-column",
 			"building",
 		);
@@ -2548,7 +2546,7 @@ describe("task types on the board", () => {
 	}
 	const cardTitles = () => screen.getAllByTestId("board-session-card").map((card) => card.textContent ?? "");
 
-	it("names a typed card's type as quiet text on its top line, and nothing when untyped", () => {
+	it("names a typed card's type in its chips, and nothing when untyped", () => {
 		typedBoard();
 		renderBoard("p1");
 		const labels = screen.getAllByTestId("session-task-type");
@@ -2556,7 +2554,7 @@ describe("task types on the board", () => {
 		const untyped = screen.getByText("Untyped chore").closest("[data-testid='board-session-card']") as HTMLElement;
 		expect(within(untyped).queryByTestId("session-task-type")).toBeNull();
 		const typed = screen.getByText("Theme picker").closest("[data-testid='board-session-card']") as HTMLElement;
-		expect(within(typed).getByTestId("session-task-type").closest("[data-board-card-top]")).not.toBeNull();
+		expect(within(typed).getByTestId("session-task-type").closest("[data-board-card-chips]")).not.toBeNull();
 	});
 
 	it("filters Kanban and List by type, combines with the quick filter, and hides untyped sessions", async () => {

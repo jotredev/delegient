@@ -23,6 +23,7 @@ import {
 	toKanbanColumn,
 	type KanbanColumnView,
 	type ProductUITranslator,
+	type StatusGlyph,
 	type StatusTone,
 } from "./session-presentation";
 import type { KanbanColumn, SessionActivity, SessionStatus } from "./session-models";
@@ -84,6 +85,8 @@ export type BoardSessionStatusPresentation = {
 	indicatorClassName: string;
 	label: string;
 	tone?: string;
+	/** The pill's tone on the full card and the list; idle when unsaid. */
+	statusTone?: StatusTone;
 };
 
 export type BoardPullRequestState = "closed" | "open" | "draft" | "merged";
@@ -238,6 +241,16 @@ function BoardColumnView<TSession extends BoardSessionPresentation>({
 
 export type SessionCardViewProps = {
 	action?: ReactNode;
+	/** The actions stay visible without hover, so they sit beside the time instead of over it. */
+	actionPinned?: boolean;
+	/** Full card only: who runs the session, mounted by the host; the avatar and name when absent. */
+	agentFooter?: ReactNode;
+	/** Full card only: the host's «next» line, under the chips. */
+	nextStep?: ReactNode;
+	/** Full card only: the people in a shared session. */
+	people?: ReactNode;
+	/** Full card only: the host's status pill; the card then writes the status detail itself. */
+	renderStatusPill?: (status: ReturnType<typeof getBoardSessionStatusView>) => ReactNode;
 	/** Short human name of the agent shown beside its avatar on full board cards. */
 	agentName?: string;
 	/** Latest session artifacts, shown as evidence below the PRs. */
@@ -277,7 +290,7 @@ export type SessionCardViewProps = {
 	session: BoardSessionPresentation;
 	/** A short label above the title, such as whose session this is. */
 	tag?: ReactNode;
-	/** The task's type (Bug, Feature...), as quiet text beside the status; absent for an untyped task. */
+	/** The task's type (Bug, Feature...): a chip on the full card, quiet text on the compact one; absent for an untyped task. */
 	typeLabel?: string;
 	translate?: ProductUITranslator;
 	usage?: BoardUsagePresentation;
@@ -285,6 +298,11 @@ export type SessionCardViewProps = {
 
 export function SessionCardView({
 	action,
+	actionPinned = false,
+	agentFooter,
+	nextStep,
+	people,
+	renderStatusPill,
 	agentName,
 	artifacts,
 	branchAction,
@@ -326,29 +344,34 @@ export function SessionCardView({
 
 	const listSelection = selected !== undefined;
 	const statusLabel = <BoardSessionStatusLabel compact={compact} still={still} status={status} />;
-	// The type reads as part of the top line, after the state: no colour of its own.
+	// The compact card reads the type after the state: no colour of its own.
 	const typeText = typeLabel ? (
 		<>
 			<span aria-hidden="true" className="shrink-0 text-border-strong">·</span>
 			<span className="min-w-0 shrink-0 truncate text-2xs text-muted-foreground" data-testid="session-task-type">{typeLabel}</span>
 		</>
 	) : null;
+	const resourceMetric = resource ? (
+		<SessionUsageMetricView
+			className={cn(resource.tone === "critical" && "text-destructive", resource.tone === "warning" && "text-warning")}
+			data-resource-tone={resource.tone ?? "neutral"}
+			data-testid="session-resource"
+			usage={resource}
+		/>
+	) : null;
+	const dot = <span aria-hidden="true" className="text-border-strong">·</span>;
+	const time = (
+		<span className="tabular-nums text-muted-foreground" title={labels.updatedAt(session.updatedAt)}>
+			{labels.formatTime(session.updatedAt)}
+		</span>
+	);
 	const metrics = (
 		<>
-			{resource ? (
-				<SessionUsageMetricView
-					className={cn(resource.tone === "critical" && "text-destructive", resource.tone === "warning" && "text-warning")}
-					data-resource-tone={resource.tone ?? "neutral"}
-					data-testid="session-resource"
-					usage={resource}
-				/>
-			) : null}
-			{resource ? <span aria-hidden="true" className="text-border-strong">·</span> : null}
+			{resourceMetric}
+			{resource ? dot : null}
 			{usage ? renderUsage(usage) : null}
-			{usage ? <span aria-hidden="true" className="text-border-strong">·</span> : null}
-			<span className="tabular-nums text-muted-foreground" title={labels.updatedAt(session.updatedAt)}>
-				{labels.formatTime(session.updatedAt)}
-			</span>
+			{usage ? dot : null}
+			{time}
 		</>
 	);
 	const [prsExpanded, setPrsExpanded] = useState(false);
@@ -364,6 +387,7 @@ export function SessionCardView({
 		];
 	}).map((group) => (
 		<BoardPullRequestGroup
+			chips={!compact}
 			externalLink={externalLink}
 			group={group}
 			key={`${group.state}-${group.prs.map((pr) => pr.url || pr.number).join("-")}`}
@@ -498,28 +522,29 @@ export function SessionCardView({
 				</div>
 			) : (
 				<div className="flex min-w-0 flex-col gap-2.5 px-3.5 py-3.5" data-board-card-layout="">
-					{/* Block 1: Status pill on the left, time + hover arrow + hover actions on the right */}
-					<div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1.5" data-board-card-top="">
-						<div className="flex min-w-0 flex-1 items-center gap-1.5">{statusLabel}{typeText}</div>
-						<div className="relative ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap text-2xs text-muted-foreground">
-							<span className={cn("inline-flex items-center gap-1.5", (overlay || action) && "transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0")}>
-								{metrics}
+					{/* The pill keeps its width; the time (and the hover actions over it) drops a line when it does not fit. */}
+					<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1" data-board-card-top="">
+						{renderStatusPill ? renderStatusPill(status) : statusLabel}
+						{/* One grid cell for time and actions, as wide as the wider of the two, so neither covers the pill. */}
+						<div className={cn("ml-auto shrink-0 items-center whitespace-nowrap text-2xs text-muted-foreground", actionPinned ? "flex gap-1.5" : "grid justify-items-end")}>
+							<span className={cn("col-start-1 row-start-1 inline-flex items-center gap-1.5", (overlay || action) && !actionPinned && "transition-opacity duration-150 group-hover:opacity-0 group-focus-within:opacity-0")}>
+								{time}
+								{!overlay && !action && interactive && !still ? (
+									<span aria-hidden="true" className="sb-card-arrow">→</span>
+								) : null}
 							</span>
 							{overlay || action ? (
-								<div className="absolute right-0 z-10 flex shrink-0 items-center gap-1">
+								<div className="relative z-10 col-start-1 row-start-1 flex shrink-0 items-center gap-1">
 									{overlay}
 									{action}
 									{interactive && !still ? (
 										<span aria-hidden="true" className="sb-card-arrow">→</span>
 									) : null}
 								</div>
-							) : interactive && !still ? (
-								<span aria-hidden="true" className="sb-card-arrow">→</span>
 							) : null}
 						</div>
 					</div>
 
-					{/* Block 2: Protagonist title + branch + live activity bar + artifacts */}
 					<div className="flex min-w-0 flex-col gap-1" data-board-card-body="">
 						{tag ? (
 							<div className="mb-0.5 flex min-w-0" data-testid="board-session-tag">
@@ -537,37 +562,63 @@ export function SessionCardView({
 								{branchRow}
 							</div>
 						) : null}
-						{status.spinning && !still ? (
-							<div aria-hidden="true" className="sb-mini-progress" data-progress-tone={status.tone}>
-								<i />
-							</div>
-						) : null}
-						{artifacts ? <div className="relative z-10 mt-1 min-w-0">{artifacts}</div> : null}
 					</div>
 
-					{/* Block 3: Single compact footer row — Agent left, Issue & PR chips right */}
-					<div className="flex min-w-0 items-center justify-between gap-2 pt-0.5" data-board-card-footer="">
-						<div className="flex min-w-0 shrink-0 items-center gap-1.5 text-xs font-medium text-muted-foreground">
-							{renderAvatar(session.provider)}
-							{agentName ? <span className="truncate">{agentName}</span> : null}
+					{issueLink || prGroups.length > 0 || typeLabel || people ? (
+						<div className="relative z-10 flex min-w-0 flex-wrap items-center gap-1.5 font-sans text-2xs text-muted-foreground" data-board-card-chips="">
+							{issueLink}
+							{prGroups}
+							{prOverflowToggle}
+							{typeLabel ? (
+								<span className="inline-flex min-w-0 max-w-full items-center text-xs font-medium text-foreground" data-board-ref-chip="type" data-testid="session-task-type">
+									<span className="truncate">{typeLabel}</span>
+								</span>
+							) : null}
+							{people ? <span className="ml-auto inline-flex">{people}</span> : null}
 						</div>
-						{issueLink || prGroups.length > 0 || prOverflowToggle ? (
-							<div className="relative z-10 flex min-w-0 flex-wrap items-center justify-end gap-1.5 font-sans text-2xs text-muted-foreground">
-								{issueLink}
-								{prGroups}
-								{prOverflowToggle}
-							</div>
-						) : null}
-					</div>
+					) : null}
+
+					{renderStatusPill && (status.detail || status.verification) ? (
+						<div className="min-w-0 text-2xs leading-snug text-muted-foreground wrap-anywhere">
+							{status.detail ? <div>{status.detail}</div> : null}
+							{status.verification ? <div>{status.verification}</div> : null}
+						</div>
+					) : null}
 					{pullRequestProgressLabel ? (
 						<div
-							className="col-span-2 min-w-0 truncate text-2xs text-muted-foreground"
+							className="min-w-0 truncate text-2xs text-muted-foreground"
 							data-testid="session-pr-progress"
 							title={pullRequestProgressLabel}
 						>
 							{pullRequestProgressLabel}
 						</div>
 					) : null}
+					{nextStep}
+					{status.stateView.tone === "working" && !still ? (
+						<div aria-hidden="true" className="sb-mini-progress">
+							<i />
+						</div>
+					) : null}
+					{artifacts ? <div className="relative z-10 min-w-0">{artifacts}</div> : null}
+
+					{/* Agent on the left, live cost on the right; the cost drops a line when both do not fit. */}
+					<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 text-xs font-medium text-muted-foreground" data-board-card-footer="">
+						<div className="flex max-w-full shrink-0 items-center gap-1.5">
+							{agentFooter ?? (
+								<>
+									{renderAvatar(session.provider)}
+									{agentName ? <span className="truncate">{agentName}</span> : null}
+								</>
+							)}
+						</div>
+						{resource || usage ? (
+							<div className="ml-auto flex shrink-0 items-center gap-1.5 whitespace-nowrap font-normal">
+								{resourceMetric}
+								{resource && usage ? dot : null}
+								{usage ? renderUsage(usage) : null}
+							</div>
+						) : null}
+					</div>
 				</div>
 			)}
 			{error ? (
@@ -634,8 +685,19 @@ export function getBoardSessionStatusView(
 					: needsAttention ? "in-review"
 						: undefined;
 	const tone = presentation?.tone ?? legacyTone;
+	// What the pill draws: the same tone and glyph the workflow map reads from the shared table.
+	const stateView: { tone: StatusTone; glyph: StatusGlyph } = withheld
+		? { tone: "idle", glyph: statusReadiness === "checking" ? "spinner" : "dot" }
+		: statusPresentation
+			? { tone: statusPresentation.statusTone ?? "idle", glyph: statusPresentation.statusTone === "working" ? "spinner" : statusPresentation.statusTone === "failure" ? "alert" : "dot" }
+			: presentation
+				? { tone: presentation.tone, glyph: presentation.glyph }
+				: legacyTone
+					? { tone: legacyTone, glyph: legacyTone === "ready" ? "pr" : legacyTone === "merged" ? "merge" : legacyTone === "failure" ? "alert" : "question" }
+					: status === "working" ? { tone: "working", glyph: "spinner" } : { tone: "idle", glyph: "dot" };
 
 	return {
+		stateView,
 		label: withheld
 			? verification
 			: (statusPresentation?.label ?? (!verification ? session.prMix?.lead : undefined)
@@ -720,10 +782,13 @@ type BoardPullRequestGroupModel = {
 };
 
 function BoardPullRequestGroup({
+	chips,
 	externalLink: ExternalLink,
 	group,
 	labels,
 }: {
+	/** Full card: each PR is one neutral chip holding its number, comments and reviewers. */
+	chips: boolean;
 	externalLink: ExternalLinkComponent;
 	group: BoardPullRequestGroupModel;
 	labels: BoardPullRequestLabels;
@@ -733,24 +798,28 @@ function BoardPullRequestGroup({
 	return (
 		// Wraps so a session with several PRs of one state stays inside the card
 		// instead of shrinking its gaps away and spilling past the edge.
-		<div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+		<div className={chips ? "contents" : "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1"}>
 			{group.prs.map((pr) => {
 				const hasComments = (pr.commentCount ?? 0) > 0;
+				const Wrapper = chips ? "span" : Fragment;
+				const wrapperProps = chips
+					? { className: "inline-flex min-w-0 max-w-full items-center gap-x-1.5", "data-board-ref-chip": `pr-${group.state}` }
+					: {};
 				return (
-					<Fragment key={pr.url || pr.number}>
+					<Wrapper key={pr.url || pr.number} {...wrapperProps}>
 						<ExternalLink
 							ariaLabel={`PR #${pr.number} ${statusLabel}`}
 							className={cn(
 								"inline-flex min-w-0 max-w-full shrink-0 items-center gap-x-1.5 py-0.5",
 								linkClassName,
 							)}
-							data-board-ref-chip={`pr-${group.state}`}
+							data-board-ref-chip={chips ? undefined : `pr-${group.state}`}
 							href={pr.url}
 							stopPropagation
 						>
 			<PullRequestLifecycleIcon state={group.state} />
-			<span className="sr-only">{labels.short}</span>
-			<span className="truncate font-sans text-xs font-medium text-foreground">#{pr.number}</span>
+			{chips ? null : <span className="sr-only">{labels.short}</span>}
+			<span className="truncate font-sans text-xs font-medium text-foreground">{chips ? `${labels.short} ` : ""}#{pr.number}</span>
 			<span className="sr-only">{statusLabel}</span>
 			{hasComments ? (
 				<div className="-ml-0.5 flex shrink-0 items-center pl-1">
@@ -770,7 +839,7 @@ function BoardPullRequestGroup({
 						{hasComments ? (
 							<ExternalLink
 								ariaLabel={`${pr.commentCount} comments on PR #${pr.number}`}
-								className={cn("ml-auto inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground", linkClassName)}
+								className={cn(!chips && "ml-auto", "inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground", linkClassName)}
 								href={pr.url}
 								stopPropagation
 							>
@@ -778,7 +847,7 @@ function BoardPullRequestGroup({
 								{pr.commentCount}
 							</ExternalLink>
 						) : null}
-					</Fragment>
+					</Wrapper>
 				);
 			})}
 		</div>

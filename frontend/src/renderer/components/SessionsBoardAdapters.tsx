@@ -4,6 +4,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import {
+	getBoardSessionStatusView,
 	scmUserAvatarUrl,
 	SessionCardView,
 	type BoardPullRequestLabels,
@@ -32,6 +33,7 @@ import { sessionPRMix } from "../lib/session-pr-mix";
 import { agentLabel } from "../lib/agent-options";
 import { taskTypeLabel } from "../lib/task-type";
 import type { SessionArtifact, WorkspaceSession } from "../types/workspace";
+import type { WorkflowNode } from "../lib/workflow-graph";
 import { sessionDeliverables, trackerIssueLink } from "../types/workspace";
 import { formatCPU, formatMemory, type SessionMemoryReading } from "../hooks/useSessionMemory";
 import type { ChipTone } from "@aoagents/product-ui";
@@ -64,6 +66,12 @@ import { SessionOwnerTag } from "./SessionOwnerTag";
 import { MovedHereNote } from "./MovedHereNote";
 import { MovedToCloudNote } from "./MovedToCloudNote";
 import { useSessionContentExpired } from "../stores/content-expired-sessions-store";
+import { workerNextStep } from "../lib/workflow-presentation";
+import { WorkflowAgentLine } from "./workflow/WorkflowAgentFooter";
+import { WorkflowNextStep } from "./workflow/WorkflowNextStep";
+import { WorkflowStatusPill } from "./workflow/WorkflowStatusPill";
+// The pill, the next line and their tones are the map's own, so are their styles.
+import "./workflow/workflow-map.css";
 import "./sessions-board.css";
 
 export function toBoardSessionPresentation(
@@ -77,6 +85,7 @@ export function toBoardSessionPresentation(
 					indicatorClassName: "bg-status-working animate-status-pulse",
 					label: `Starting ${agentLabel(session.provider)}…`,
 					tone: "var(--color-status-working)",
+					statusTone: "working" as const,
 				}
 			: undefined;
 	const failedStartStatus =
@@ -86,6 +95,7 @@ export function toBoardSessionPresentation(
 					indicatorClassName: "bg-status-exited",
 					label: "Start failed",
 					tone: "var(--color-status-exited)",
+					statusTone: "failure" as const,
 				}
 			: undefined;
 	const importStatus = session.needsResume && !session.isTerminated
@@ -167,6 +177,53 @@ export function BoardSessionCardAdapter({
 			session={session}
 		/>
 	);
+}
+
+/**
+ * The map's status pill for a board session, on the card and in the list. `details` adds, under it,
+ * what the card writes further down: the other PRs' summary and an unconfirmed status.
+ */
+export function BoardStatusPill({ status, details = false }: { status: ReturnType<typeof getBoardSessionStatusView>; details?: boolean }) {
+	const pill = (
+		<span
+			className="inline-flex max-w-full shrink-0"
+			data-board-pill=""
+			data-kanban-column={status.column}
+			data-status-tone={status.stateView.tone}
+			data-testid="session-status"
+		>
+			<WorkflowStatusPill label={status.label} view={status.stateView} />
+		</span>
+	);
+	if (!details || (!status.detail && !status.verification)) return pill;
+	return (
+		<span className="inline-flex min-w-0 max-w-full flex-col items-start gap-0.5">
+			{pill}
+			{[status.detail, status.verification].map((line) =>
+				line ? <span className="max-w-full text-2xs leading-snug text-muted-foreground wrap-anywhere" key={line}>{line}</span> : null,
+			)}
+		</span>
+	);
+}
+
+/**
+ * The card's «next» line, by the map's rule for the same status. Only the daemon's own phrase says
+ * it: nothing while the card shows a start, recovery or shared-work line instead. A loose task may
+ * never open a PR, so «no PR yet» needs an issue.
+ */
+function boardNextStep(session: BoardSessionPresentation, hasPR: boolean, hasIssue: boolean) {
+	if (!session.displayStatus || session.isTerminated || session.statusPresentation) return null;
+	if (session.statusReadiness === "checking" || session.statusReadiness === "unavailable") return null;
+	const next = workerNextStep(
+		{
+			state: "working",
+			displayStatus: session.displayStatus as WorkflowNode["displayStatus"],
+			activeAfterIntegration: false,
+			pr: hasPR ? ({} as NonNullable<WorkflowNode["pr"]>) : null,
+		},
+		null,
+	);
+	return next?.key === "workflow.next.noPr" && !hasIssue ? null : next;
 }
 
 /** The board card for a session, rendered static for a sidebar hover preview. */
@@ -305,6 +362,7 @@ function DesktopSessionCard({
 	const { t } = useTranslation();
 	const queryClient = useQueryClient();
 	const issue = useSessionIssueLink(session);
+	const nextStepId = useId();
 	const [confirmOpen, setConfirmOpen] = useState(false);
 	const [renameOpen, setRenameOpen] = useState(false);
 	const menuPrefetchTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -398,9 +456,25 @@ function DesktopSessionCard({
 	) : null;
 	const people = participants && participants.length > 0 ? participants : undefined;
 
+	const cardSession = hideTerminatedStatus
+		? hideTerminatedCardStatus(toBoardSessionPresentation(session, issue))
+		: withSharedWorkStatus(toBoardSessionPresentation(session, issue), participants, me, t);
+	const next = boardNextStep(cardSession, summaries.length > 0, Boolean(session.issueId || issue));
+	const peopleStack = people ? <SessionPeopleStack people={people} me={me} onActivate={share} /> : null;
+	// The compact card keeps the circles beside its actions; the full one has its own place for them.
+	const compactPeople = compact ? peopleStack : null;
+
 	const card = (
 		<SessionCardView
 			action={action}
+			actionPinned={Boolean(showTerminate) && (keepTerminateVisible || termination.isPending)}
+			agentFooter={compact ? undefined : (
+				<WorkflowAgentLine letter="W" role="" showModel={false} spec={{ agent: session.provider, model: "", effort: "" }} />
+			)}
+			nextStep={next ? <WorkflowNextStep id={nextStepId} onOpen={() => undefined} text={t(next.key, next.values)} tone={next.tone} /> : undefined}
+			people={compact ? undefined : peopleStack}
+			// An ended session in the archive hides its status altogether.
+			renderStatusPill={(status) => (status.label ? <BoardStatusPill status={status} /> : null)}
 			agentName={agentLabel(session.provider)}
 			artifacts={
 				interactive && onOpenArtifact ? (
@@ -429,10 +503,10 @@ function DesktopSessionCard({
 			}}
 			onOpen={onOpen}
 			resource={resourcePresentation}
-			overlay={people || shareButton ? (
+			overlay={compactPeople || shareButton ? (
 				<span className="inline-flex items-center gap-1">
 					{/* The circles open the same share dialog, as they do in the session header. */}
-					{people ? <SessionPeopleStack people={people} me={me} onActivate={share} /> : null}
+					{compactPeople}
 					{shareButton}
 					{terminationOverlay}
 				</span>
@@ -454,11 +528,7 @@ function DesktopSessionCard({
 			renderAvatar={(provider) => <AgentAvatar provider={provider} />}
 			tag={session.cloud?.requestedBy ? <SessionOwnerTag session={session} /> : undefined}
 			typeLabel={taskTypeLabel((key) => t(key), session.taskType)}
-			session={
-				hideTerminatedStatus
-					? hideTerminatedCardStatus(toBoardSessionPresentation(session, issue))
-					: withSharedWorkStatus(toBoardSessionPresentation(session, issue), participants, me, t)
-			}
+			session={cardSession}
 			selected={selected}
 			still={still}
 			translate={translate}
@@ -719,6 +789,7 @@ export function withSharedWorkStatus(
 		statusPresentation: {
 			className: "text-status-working",
 			indicatorClassName: "bg-status-working",
+			statusTone: "working",
 			label: t("board.shared.working", { name: working.name || t("chat.shared.someone") }),
 		},
 	};

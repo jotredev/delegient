@@ -23,6 +23,8 @@
 	--sb-green: #4ade80;
 	--sb-green-bg: rgba(74, 222, 128, 0.14);
 	--sb-purple: #c084fc;
+	/* Same mix as the map's, for the «merged» pill outside it. */
+	--wf-purple-bg: color-mix(in srgb, var(--sb-purple) 14%, transparent);
 	--sb-card-hover-shadow: 0 12px 28px -16px rgba(0, 0, 0, 0.65);
 }
 
@@ -241,18 +243,6 @@
 	animation: sb-progress-slide 1.9s cubic-bezier(0.4, 0, 0.2, 1) infinite;
 }
 
-[data-testid="board"] .sb-mini-progress[data-progress-tone="violet"] i {
-	background: var(--sb-violet);
-}
-
-[data-testid="board"] .sb-mini-progress[data-progress-tone="coral"] i {
-	background: var(--sb-coral);
-}
-
-[data-testid="board"] .sb-mini-progress[data-progress-tone="amber"] i {
-	background: var(--sb-amber);
-}
-
 @keyframes sb-progress-slide {
 	0% {
 		transform: translateX(-100%);
@@ -291,62 +281,7 @@
 	content: none;
 }
 
-/* ── Tinted Status Pills (RapidAuth Verified / +4.9% aesthetic) ── */
-:is([data-testid="board"], [data-session-preview-card]) [data-testid="session-status"] {
-	min-height: 24px;
-	padding: 3px 9px;
-	border-radius: 999px;
-	font-size: 12px;
-	font-weight: 500;
-	line-height: 1.25;
-	background-color: var(--sb-chip);
-}
-
-:is([data-testid="board"], [data-session-preview-card]) [data-testid="session-status"][data-status-tone="blue"] {
-	background-color: var(--sb-blue-bg);
-	color: var(--sb-blue);
-}
-
-:is([data-testid="board"], [data-session-preview-card]) [data-testid="session-status"][data-status-tone="violet"] {
-	background-color: var(--sb-violet-bg);
-	color: var(--sb-violet);
-}
-
-:is([data-testid="board"], [data-session-preview-card]) [data-testid="session-status"][data-status-tone="amber"] {
-	background-color: var(--sb-amber-bg);
-	color: var(--sb-amber);
-}
-
-:is([data-testid="board"], [data-session-preview-card]) [data-testid="session-status"][data-status-tone="coral"] {
-	background-color: var(--sb-coral-bg);
-	color: var(--sb-coral);
-}
-
-:is([data-testid="board"], [data-session-preview-card]) [data-testid="session-status"][data-status-tone="green"] {
-	background-color: var(--sb-green-bg);
-	color: var(--sb-green);
-}
-
-[data-testid="board"] [data-status-pulse] {
-	animation: sb-status-pulse 1.8s infinite;
-}
-
-@keyframes sb-status-pulse {
-	0% {
-		box-shadow: 0 0 0 0 currentColor;
-		opacity: 1;
-	}
-	70% {
-		box-shadow: 0 0 0 5px transparent;
-		opacity: 0.75;
-	}
-	100% {
-		box-shadow: 0 0 0 0 transparent;
-		opacity: 1;
-	}
-}
-
-/* ── Compact Issue & PR Chips on the single footer row ─────────── */
+/* ── Issue, PR and type chips ──────────────────────────────────── */
 :is([data-testid="board"], [data-session-preview-card]) [data-board-ref-chip] {
 	height: 22px;
 	padding: 0 7px;
@@ -361,25 +296,26 @@
 	text-decoration: none;
 }
 
-:is([data-testid="board"], [data-session-preview-card]) [data-board-ref-chip="pr-open"] {
+/* The list keeps its PR tints; the card's chips are all neutral. */
+[data-testid="board"] .sb-list-refs [data-board-ref-chip="pr-open"] {
 	background-color: var(--sb-green-bg);
 	color: var(--sb-green);
 }
 
-:is([data-testid="board"], [data-session-preview-card]) [data-board-ref-chip="pr-open"] span {
+[data-testid="board"] .sb-list-refs [data-board-ref-chip="pr-open"] span {
 	color: var(--sb-green);
 }
 
-:is([data-testid="board"], [data-session-preview-card]) [data-board-ref-chip="pr-merged"] {
+[data-testid="board"] .sb-list-refs [data-board-ref-chip="pr-merged"] {
 	background-color: var(--sb-violet-bg);
 	color: var(--sb-purple);
 }
 
-:is([data-testid="board"], [data-session-preview-card]) [data-board-ref-chip="pr-merged"] span {
+[data-testid="board"] .sb-list-refs [data-board-ref-chip="pr-merged"] span {
 	color: var(--sb-purple);
 }
 
-:is([data-testid="board"], [data-session-preview-card]) [data-board-ref-chip="pr-closed"] {
+[data-testid="board"] .sb-list-refs [data-board-ref-chip="pr-closed"] {
 	background-color: var(--sb-coral-bg);
 	color: var(--sb-coral);
 }
@@ -441,7 +377,6 @@
 
 @media (prefers-reduced-motion: reduce) {
 	.sb-live-dot,
-	[data-testid="board"] [data-status-pulse],
 	[data-testid="board"] .sb-mini-progress i {
 		animation: none;
 	}

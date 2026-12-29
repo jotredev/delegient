@@ -8,7 +8,6 @@ import type { MessageKey } from "../i18n";
 import { useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import {
-	BoardSessionStatusLabel,
 	SessionsBoardGridView,
 	chipTone,
 	getBoardSessionStatusView,
@@ -84,6 +83,7 @@ import { useRemoveQueuedSpawn, useWorkerQueue } from "../hooks/useWorkerQueue";
 import { WaitingTasks } from "./board/WaitingTasks";
 import {
 	BoardSessionCardAdapter,
+	BoardStatusPill,
 	sessionsBoardLabels,
 	toBoardSessionPresentation,
 } from "./SessionsBoardAdapters";
@@ -699,7 +699,7 @@ export function SessionsBoard({ projectId, hostId }: SessionsBoardProps) {
 													data-testid="board-list-row"
 													onClick={() => openSession(session)}
 												>
-													<div className="min-w-0"><BoardSessionStatusLabel status={status} /></div>
+													<div className="min-w-0"><BoardStatusPill details status={status} /></div>
 													<span className="truncate text-sm font-medium text-foreground">{session.title}</span>
 													<span className="sb-list-branch truncate font-mono text-xs text-muted-foreground">{branchText ?? ""}</span>
 													<span className="inline-flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
