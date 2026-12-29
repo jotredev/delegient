@@ -97,3 +97,23 @@ func TestFinalPRReviewDoneNoticeNamesTheOrchestratorAsReceiver(t *testing.T) {
 	}
 	assertContains(t, msg.msgs[0], "Delegient review done: changes requested", "hand each finding to the worker")
 }
+
+func TestFinalPRChangeRequestAsksOnceToDelegate(t *testing.T) {
+	m, st, msg := orchestratorWithPR(t)
+	st.reviews["pr1"] = []domain.PullRequestReview{
+		{ID: "r1", Author: "alice", State: domain.ReviewChangesRequest, Body: "handle the error", AutoInjectReview: true},
+	}
+	o := ports.PRObservation{Fetched: true, URL: "pr1", Review: domain.ReviewChangesRequest}
+	for range 2 {
+		if err := m.ApplyPRObservation(ctx, "orch", o); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(msg.msgs) != 1 {
+		t.Fatalf("want the change request once, got %v", msg.msgs)
+	}
+	assertContains(t, msg.msgs[0], "handle the error", "final PR", "Do not fix it yourself", "hand each finding to the worker")
+	if strings.Contains(msg.msgs[0], "and push") {
+		t.Fatalf("orchestrator told to push:\n%s", msg.msgs[0])
+	}
+}

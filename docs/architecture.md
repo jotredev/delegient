@@ -765,6 +765,8 @@ daemon holds the safety, so it holds even if the prompt is ignored:
   the plan's `finalPrUrl`, else issue branch into default branch), so the
   orchestrator can request the review and receives its findings and CI notices
   to hand to workers. That PR merging or closing never ends the orchestrator.
+  Requesting that review re-reads the PR head from the provider first, and
+  refuses to start when it cannot.
 - `SyncBranch` (`delegient pr sync`) merges the default branch into the issue
   branch through the provider's update-branch call, never by rebase, and
   refuses while ready sub-PRs still target the issue branch.
