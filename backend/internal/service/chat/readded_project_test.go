@@ -8,11 +8,12 @@ import (
 	"time"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
+	"github.com/aoagents/agent-orchestrator/backend/internal/lifecycle"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
 	chatsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/chat"
 )
 
-func TestReaddedProjectOrchestratorOwnsFreshProviderBoundary(t *testing.T) {
+func TestReaddedProjectOrchestratorStartsItsOwnConversation(t *testing.T) {
 	for _, priorThread := range []string{"", "old-codex-thread"} {
 		for _, queued := range []bool{false, true} {
 			t.Run(fmt.Sprintf("prior_thread=%t/queued=%t", priorThread != "", queued), func(t *testing.T) {
@@ -72,20 +73,7 @@ func TestReaddedProjectOrchestratorOwnsFreshProviderBoundary(t *testing.T) {
 				if _, err := svc.Start(ctx, chatsvc.StartConfig{
 					SessionID: fresh.ID, ProjectID: testProject, Kind: domain.KindOrchestrator,
 					Harness: domain.HarnessClaudeCode, WorkspacePath: t.TempDir(),
-					ControllerReady: func(result chatsvc.StartResult) (chatsvc.ControllerCommit, error) {
-						if result.ProviderBoundary == nil {
-							return chatsvc.ControllerCommit{}, fmt.Errorf("new orchestrator did not reserve its own provider branch")
-						}
-						fresh.ProvisionState = domain.SessionProvisionReady
-						fresh.Metadata.ProviderConversationID = result.ProviderConversationID
-						fresh.Metadata.ControllerGeneration = result.ControllerGeneration
-						if err := st.CommitChatSpawn(ctx, fresh, *result.ProviderBoundary); err != nil {
-							return chatsvc.ControllerCommit{}, err
-						}
-						committed := result.Conversation
-						committed.ActiveBranchID = result.ProviderBoundary.ID
-						return chatsvc.ControllerCommit{Conversation: committed}, nil
-					},
+					ControllerReady: historicalControllerReady(lifecycle.New(st, nil), fresh),
 				}); err != nil {
 					t.Fatal(err)
 				}
@@ -93,8 +81,15 @@ func TestReaddedProjectOrchestratorOwnsFreshProviderBoundary(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
+				if current.ID == project.ID {
+					t.Fatalf("new orchestrator took over conversation %s", project.ID)
+				}
+				fresh, _, err = st.GetSession(ctx, fresh.ID)
+				if err != nil {
+					t.Fatal(err)
+				}
 				branch, err := st.ConversationBranch(ctx, current.ID, current.ActiveBranchID)
-				if err != nil || branch.SessionID != fresh.ID || branch.ProviderConversationID != fresh.Metadata.ProviderConversationID || branch.ParentBranchID != project.ActiveBranchID {
+				if err != nil || branch.SessionID != fresh.ID || branch.ProviderConversationID != fresh.Metadata.ProviderConversationID {
 					t.Fatalf("new session branch: %+v err=%v", branch, err)
 				}
 				parent, err := st.ConversationBranch(ctx, project.ID, project.ActiveBranchID)

@@ -632,7 +632,7 @@ WHERE id = sqlc.arg(id);
 -- the row does not exist OR has progressed past seed state.
 SELECT EXISTS(
     SELECT 1 FROM sessions
-    WHERE id = ?
+    WHERE sessions.id = ?
       AND is_terminated = 0
       AND workspace_path = ''
       AND runtime_handle_id = ''
@@ -642,6 +642,11 @@ SELECT EXISTS(
       AND latest_user_prompt_at IS NULL
       AND latest_assistant_update = ''
       AND native_transcript_path = ''
+      AND NOT EXISTS (
+          SELECT 1 FROM conversations
+          WHERE conversations.current_session_id = sessions.id
+            AND conversations.scope = 'project' AND conversations.latest_sequence > 0
+      )
 ) AS is_seed;
 
 -- NOTE: the `DELETE FROM sessions WHERE id = ? AND <seed-state predicates>`
