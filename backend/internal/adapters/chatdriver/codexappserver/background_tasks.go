@@ -166,6 +166,10 @@ func (c *conversation) BackgroundTasks(ctx context.Context) ([]ports.ChatBackgro
 			}
 			// Launch evidence and event-derived agents may predate attachment;
 			// unknown shells need a launch boundary or a stable idle bracket.
+			// With every listed terminal qualified, no shell is left out.
+			if len(out) == len(inventory) {
+				return tasks, ports.ErrBackgroundTasksShellsComplete
+			}
 			return tasks, ports.ErrBackgroundTasksPartial
 		}
 		cursor = *response.NextCursor

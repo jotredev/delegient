@@ -25,9 +25,12 @@ func TestBackgroundTasksReadsNativeCodexInventory(t *testing.T) {
 		name, response                string
 		count                         int
 		unsupported, wantErr, partial bool
+		// complete: every listed terminal qualified, so no shell is left out.
+		complete bool
 	}{
-		{name: "empty with unobserved agents", response: `{"data":[],"nextCursor":null}`, wantErr: true, partial: true},
-		{name: "shell with unobserved agents", response: `{"data":[{"processId":"63962","itemId":"cmd-1","command":"sleep 1800","osPid":20205}],"nextCursor":null}`, count: 1, wantErr: true, partial: true},
+		{name: "empty with unobserved agents", response: `{"data":[],"nextCursor":null}`, wantErr: true, partial: true, complete: true},
+		{name: "shell with unobserved agents", response: `{"data":[{"processId":"63962","itemId":"cmd-1","command":"sleep 1800","osPid":20205}],"nextCursor":null}`, count: 1, wantErr: true, partial: true, complete: true},
+		{name: "terminal not yet qualified", response: `{"data":[{"processId":"7","itemId":"cmd-2","command":"sleep 1"}],"nextCursor":null}`, wantErr: true, partial: true},
 		{name: "missing data", response: `{}`, wantErr: true},
 		{name: "missing identity", response: `{"data":[{"command":"sleep"}]}`, wantErr: true},
 		{name: "duplicate identity", response: `{"data":[{"processId":"1"},{"processId":"1"}]}`, wantErr: true},
@@ -50,6 +53,9 @@ func TestBackgroundTasksReadsNativeCodexInventory(t *testing.T) {
 			tasks, err := conv.(ports.ChatBackgroundTaskInspector).BackgroundTasks(context.Background())
 			if (err != nil) != tc.wantErr || errors.Is(err, ports.ErrBackgroundTasksUnsupported) != tc.unsupported || errors.Is(err, ports.ErrBackgroundTasksPartial) != tc.partial || len(tasks) != tc.count {
 				t.Fatalf("tasks=%+v err=%v", tasks, err)
+			}
+			if errors.Is(err, ports.ErrBackgroundTasksShellsComplete) != tc.complete {
+				t.Fatalf("err=%v, want complete shell list %v", err, tc.complete)
 			}
 			if tc.count > 0 && (tasks[0].ID != "63962" || tasks[0].Kind != "shell" || tasks[0].Description != "sleep 1800" || !tasks[0].Stoppable) {
 				t.Fatalf("task=%+v", tasks[0])

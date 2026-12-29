@@ -23,6 +23,8 @@ type BackgroundTaskSnapshot struct {
 	Availability string
 	ObservedAt   *time.Time
 	Tasks        []ports.ChatBackgroundTask
+	// ShellsComplete reports that a partial reading still lists every shell.
+	ShellsComplete bool
 }
 
 // BackgroundTasks never starts a controller or wakes a hibernated session.
@@ -56,7 +58,7 @@ func (s *Service) BackgroundTasks(ctx context.Context, id domain.SessionID) (Bac
 	// A waiting reader can cancel without waiting for another caller's timeout.
 	var tasks []ports.ChatBackgroundTask
 	var sampledAt time.Time
-	var partial bool
+	var partial, shellsComplete bool
 	for {
 		if err := ctx.Err(); err != nil {
 			return out, err
@@ -70,6 +72,7 @@ func (s *Service) BackgroundTasks(ctx context.Context, id domain.SessionID) (Bac
 			readErr := controller.backgroundErr
 			tasks = append([]ports.ChatBackgroundTask(nil), controller.backgroundTasks...)
 			sampledAt, partial = controller.backgroundSampledAt, controller.backgroundPartial
+			shellsComplete = controller.backgroundShellsComplete
 			controller.backgroundMu.Unlock()
 			if errors.Is(readErr, ports.ErrBackgroundTasksUnsupported) {
 				return out, nil
@@ -111,6 +114,7 @@ func (s *Service) BackgroundTasks(ctx context.Context, id domain.SessionID) (Bac
 			// The canceled leader must not cache its cancellation for other readers.
 			if ctx.Err() == nil && version == controller.backgroundVersion {
 				controller.backgroundPartial = errors.Is(readErr, ports.ErrBackgroundTasksPartial)
+				controller.backgroundShellsComplete = errors.Is(readErr, ports.ErrBackgroundTasksShellsComplete)
 				if controller.backgroundPartial {
 					readErr = nil
 				}
@@ -136,6 +140,7 @@ func (s *Service) BackgroundTasks(ctx context.Context, id domain.SessionID) (Bac
 	out.Availability = "ready"
 	if partial {
 		out.Availability = "partial"
+		out.ShellsComplete = shellsComplete
 	}
 	at := sampledAt
 	out.ObservedAt = &at

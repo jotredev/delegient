@@ -46,14 +46,24 @@ type Monitor struct {
 	logger   *slog.Logger
 
 	mu sync.Mutex
-	// firstSeen dates running tasks whose provider reports no start time.
-	firstSeen map[domain.SessionID]map[string]time.Time
+	// open holds, per session, the runs seen running and not yet known to be
+	// over. A session is present once a task of its has been seen.
+	open map[domain.SessionID]map[taskRun]openTask
+}
+
+// taskRun is one execution of a task: providers reuse task IDs.
+type taskRun struct{ id, run string }
+
+type openTask struct {
+	kind string
+	// started is the provider's start time, or else when the run was first seen.
+	started time.Time
 }
 
 // New constructs a monitor.
 func New(store Store, reader Reader, cfg Config) *Monitor {
 	m := &Monitor{store: store, reader: reader, clock: cfg.Clock, interval: cfg.Interval, logger: cfg.Logger,
-		firstSeen: map[domain.SessionID]map[string]time.Time{}}
+		open: map[domain.SessionID]map[taskRun]openTask{}}
 	if m.clock == nil {
 		m.clock = time.Now
 	}
@@ -107,13 +117,10 @@ func (m *Monitor) refresh(ctx context.Context, rec domain.SessionRecord) error {
 	switch {
 	case readErr != nil:
 		since = held
-	case reading.Availability == "ready":
-		since = m.newestRunning(rec.ID, reading, now)
-	case reading.Availability == "partial":
-		// A partial inventory can leave out a task that still runs.
-		if since = m.newestRunning(rec.ID, reading, now); since == nil {
-			since = held
-		}
+	case reading.Availability == "ready" || reading.Availability == "partial":
+		since = m.newestOpen(rec.ID, reading, held, now)
+	default:
+		m.forget(rec.ID)
 	}
 	if (since == nil && prior == nil) || (since != nil && prior != nil && since.Equal(*prior)) {
 		return nil
@@ -125,38 +132,62 @@ func (m *Monitor) refresh(ctx context.Context, rec domain.SessionRecord) error {
 	return m.store.SetSessionBackgroundTask(ctx, rec.ID, since, ended)
 }
 
-// newestRunning is the start of the newest running task still under the limit,
-// or nil when none is.
-func (m *Monitor) newestRunning(id domain.SessionID, reading chatsvc.BackgroundTaskSnapshot, now time.Time) *time.Time {
+// newestOpen brings the session's open runs up to date with a reading and
+// returns the start of the newest one still under the limit, or nil when none
+// is. held is the recorded wait, which stands in for runs the monitor no longer
+// knows after a daemon restart.
+func (m *Monitor) newestOpen(id domain.SessionID, reading chatsvc.BackgroundTaskSnapshot, held *time.Time, now time.Time) *time.Time {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	seen := map[string]time.Time{}
-	var newest *time.Time
+	previous, known := m.open[id]
+	open := map[taskRun]openTask{}
+	// listedIDs and listedRuns recognize an open run that another replaced.
+	listedIDs, listedRuns := map[string]bool{}, map[string]bool{}
+	listed := map[taskRun]bool{}
 	for _, task := range reading.Tasks {
+		key := taskRun{task.ID, task.RunID}
+		listed[key], listedIDs[task.ID], listedRuns[task.RunID] = true, true, true
 		if task.State != "running" {
 			continue
 		}
-		var started time.Time
+		started := now
 		if task.StartedAt != nil {
 			started = task.StartedAt.UTC()
-		} else {
-			key := task.ID + "/" + task.RunID
-			first, ok := m.firstSeen[id][key]
-			if !ok {
-				first = now
-			}
-			seen[key], started = first, first
+		} else if before, ok := previous[key]; ok {
+			started = before.started
 		}
-		if now.Sub(started) < domain.BackgroundTaskLimit && (newest == nil || started.After(*newest)) {
+		open[key] = openTask{kind: task.Kind, started: started}
+	}
+	// A run left out is over when the list it belongs to is complete, or when
+	// another run took its place: a launch renamed once it had a job handle, or
+	// a task ID reused. Otherwise the omission proves nothing.
+	for key, task := range previous {
+		over := listed[key] || listedIDs[key.id] || (key.id == key.run && listedRuns[key.run]) ||
+			reading.Availability == "ready" || (reading.ShellsComplete && task.kind == "shell")
+		if !over {
+			open[key] = task
+		}
+	}
+	if known || len(open) > 0 {
+		m.open[id] = open
+	}
+	var newest *time.Time
+	for _, task := range open {
+		if now.Sub(task.started) < domain.BackgroundTaskLimit && (newest == nil || task.started.After(*newest)) {
+			started := task.started
 			newest = &started
 		}
 	}
-	if len(seen) == 0 {
-		delete(m.firstSeen, id)
-	} else {
-		m.firstSeen[id] = seen
+	if !known && len(open) == 0 && reading.Availability == "partial" && !reading.ShellsComplete {
+		return held
 	}
 	return newest
+}
+
+func (m *Monitor) forget(id domain.SessionID) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	delete(m.open, id)
 }
 
 // Start reads on the configured cadence until ctx is cancelled.

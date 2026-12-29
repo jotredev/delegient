@@ -1163,3 +1163,15 @@ func TestBackgroundTaskOutputKeepsTheRunOfASparseUpdateThatOmitsItsIdentity(t *t
 		t.Fatalf("output=%+v err=%v", got, err)
 	}
 }
+
+// The completeness of the shell list has to survive the reading cache.
+func TestBackgroundTasksReportsACompleteShellList(t *testing.T) {
+	conv := &backgroundConversation{fakeConversation: newFakeConversation(), err: ports.ErrBackgroundTasksShellsComplete}
+	h := newHarnessWithConversation(t, conv)
+	for range 2 {
+		reading, err := h.svc.BackgroundTasks(context.Background(), testSession)
+		if err != nil || reading.Availability != "partial" || !reading.ShellsComplete {
+			t.Fatalf("reading=%+v err=%v", reading, err)
+		}
+	}
+}

@@ -3,12 +3,17 @@ package ports
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
 // ErrBackgroundTasksPartial accompanies an event-derived reading. It is not a
 // complete provider inventory, including when no tasks have been observed.
 var ErrBackgroundTasksPartial = errors.New("background task reporting is event-derived")
+
+// ErrBackgroundTasksShellsComplete is a partial reading whose shell tasks are
+// nonetheless the provider's whole native list: a shell it leaves out is over.
+var ErrBackgroundTasksShellsComplete = fmt.Errorf("%w; the shell list is complete", ErrBackgroundTasksPartial)
 
 // ErrBackgroundTasksUnsupported distinguishes missing reporting from a known
 // empty native task registry.

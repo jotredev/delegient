@@ -30,10 +30,12 @@ type fakeReader struct {
 	availability string
 	tasks        []ports.ChatBackgroundTask
 	err          error
+	// shellsComplete marks a partial reading whose shell list is complete.
+	shellsComplete bool
 }
 
 func (f *fakeReader) BackgroundTasks(context.Context, domain.SessionID) (chatsvc.BackgroundTaskSnapshot, error) {
-	return chatsvc.BackgroundTaskSnapshot{Availability: f.availability, Tasks: f.tasks}, f.err
+	return chatsvc.BackgroundTaskSnapshot{Availability: f.availability, ShellsComplete: f.shellsComplete, Tasks: f.tasks}, f.err
 }
 
 type fixture struct {
@@ -159,5 +161,107 @@ func TestSweepWithoutACompleteReading(t *testing.T) {
 				t.Fatalf("waiting = %v, want %v", f.waiting(), tc.want)
 			}
 		})
+	}
+}
+
+// Codex and ACP readings are always partial, so a task that is over has to
+// release its worker from such a reading too.
+func TestSweepPartialReadingReleasesAFinishedTask(t *testing.T) {
+	for _, over := range []string{"completed", "failed", "stopped"} {
+		t.Run(over, func(t *testing.T) {
+			f := newFixture(t)
+			f.reader.availability = "partial"
+			task := f.running("t", time.Minute)
+			task.Kind, task.RunID = "agent", "run"
+			f.reader.tasks = []ports.ChatBackgroundTask{task}
+			f.sweep(t)
+			task.State = over
+			f.reader.tasks = []ports.ChatBackgroundTask{task}
+			f.sweep(t)
+			if f.waiting() || f.store.rec.BackgroundTaskEndedAt == nil {
+				t.Fatal("an explicit end must release the worker")
+			}
+			// The outcome ages out of the inventory; the wait stays closed.
+			f.reader.tasks = nil
+			f.sweep(t)
+			if f.waiting() {
+				t.Fatal("a closed wait must not come back")
+			}
+		})
+	}
+}
+
+func TestSweepCompleteShellInventory(t *testing.T) {
+	for kind, want := range map[string]bool{"shell": false, "agent": true} {
+		t.Run(kind, func(t *testing.T) {
+			f := newFixture(t)
+			f.reader.availability, f.reader.shellsComplete = "partial", true
+			task := f.running("t", time.Minute)
+			task.Kind = kind
+			f.reader.tasks = []ports.ChatBackgroundTask{task}
+			f.sweep(t)
+			f.reader.tasks = nil
+			f.sweep(t)
+			if f.waiting() != want {
+				t.Fatalf("waiting = %v, want %v", f.waiting(), want)
+			}
+		})
+	}
+}
+
+func TestSweepPartialReadingKeepsOnlyTheUncertainTask(t *testing.T) {
+	f := newFixture(t)
+	f.reader.availability = "partial"
+	older, newer := f.running("older", time.Hour), f.running("newer", time.Minute)
+	f.reader.tasks = []ports.ChatBackgroundTask{older, newer}
+	f.sweep(t)
+	newer.State = "completed"
+	f.reader.tasks = []ports.ChatBackgroundTask{newer}
+	f.sweep(t)
+	if since := f.store.rec.BackgroundTaskSince; since == nil || !since.Equal(*older.StartedAt) {
+		t.Fatalf("since = %v, want the task still unaccounted for, %v", since, older.StartedAt)
+	}
+}
+
+// A provider can rename a launch once it has a job handle, or reuse a task ID
+// for a new run: neither leaves the old entry behind.
+func TestSweepReplacedRunIsOver(t *testing.T) {
+	cases := map[string][2]ports.ChatBackgroundTask{
+		"provisional identity": {{ID: "call", RunID: "call"}, {ID: "job", RunID: "call"}},
+		"reused task ID":       {{ID: "job", RunID: "one"}, {ID: "job", RunID: "two"}},
+	}
+	for name, pair := range cases {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.reader.availability = "partial"
+			for i := range pair {
+				started := f.now.Add(-time.Minute)
+				pair[i].State, pair[i].StartedAt = "running", &started
+				f.reader.tasks = []ports.ChatBackgroundTask{pair[i]}
+				f.sweep(t)
+			}
+			pair[1].State = "completed"
+			f.reader.tasks = []ports.ChatBackgroundTask{pair[1]}
+			f.sweep(t)
+			if f.waiting() {
+				t.Fatal("the replaced run must not keep the worker busy")
+			}
+		})
+	}
+}
+
+// After a daemon restart the monitor no longer knows which task the recorded
+// wait stands for, so only a reading that can account for it ends it.
+func TestSweepRecordedWaitAfterRestart(t *testing.T) {
+	for _, shellsComplete := range []bool{false, true} {
+		f := newFixture(t)
+		since := f.now.Add(-time.Minute)
+		f.store.rec.BackgroundTaskSince = &since
+		f.reader.availability, f.reader.shellsComplete = "partial", shellsComplete
+		f.sweep(t)
+		f.sweep(t)
+		if f.waiting() == shellsComplete {
+			t.Fatalf("shells complete = %v, waiting = %v", shellsComplete, f.waiting())
+		}
 	}
 }
