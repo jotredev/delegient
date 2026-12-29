@@ -13,6 +13,8 @@ func TestAutoTriggerNeverReviewsIssueBranchSubPRs(t *testing.T) {
 	const defaultBranch = "main"
 	subPR := domain.PullRequest{URL: "https://github.com/o/r/pull/1", Number: 1, HeadSHA: "sha1", SourceBranch: "worker/a", TargetBranch: "feat/issue-7"}
 	directPR := domain.PullRequest{URL: "https://github.com/o/r/pull/1", Number: 1, HeadSHA: "sha1", SourceBranch: "worker/a", TargetBranch: defaultBranch}
+	lookalikePR := subPR
+	lookalikePR.TargetBranch = "origin/feat/issue-7"
 	tests := []struct {
 		name        string
 		autoReview  bool
@@ -24,6 +26,7 @@ func TestAutoTriggerNeverReviewsIssueBranchSubPRs(t *testing.T) {
 	}{
 		{name: "stacked PR without a plan keeps the project's mandatory review", pr: subPR, noPlan: true, wantCreated: true},
 		{name: "stacked PR without a plan keeps the session review", sessionOn: true, pr: subPR, noPlan: true, wantCreated: true},
+		{name: "a branch literally named origin/... keeps the mandatory review", pr: lookalikePR, wantCreated: true},
 		{name: "sub-PR with every switch off", pr: subPR},
 		{name: "sub-PR with project AutoReview on", autoReview: true, pr: subPR},
 		{name: "sub-PR with session review on", autoReview: true, sessionOn: true, pr: subPR},

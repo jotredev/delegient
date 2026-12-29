@@ -155,9 +155,10 @@ func TestPRGuardProjectForPRMarksIssueParts(t *testing.T) {
 		target string
 		want   bool
 	}{
-		"into a plan's issue branch": {[]domain.WorkflowPlan{plan}, "feat/19", true},
-		"stacked without a plan":     {[]domain.WorkflowPlan{plan}, "feature/a", false},
-		"plan of another project":    {[]domain.WorkflowPlan{other}, "feat/19", false},
+		"into a plan's issue branch":        {[]domain.WorkflowPlan{plan}, "feat/19", true},
+		"stacked without a plan":            {[]domain.WorkflowPlan{plan}, "feature/a", false},
+		"branch literally named origin/...": {[]domain.WorkflowPlan{plan}, "origin/feat/19", false},
+		"plan of another project":           {[]domain.WorkflowPlan{other}, "feat/19", false},
 	} {
 		store := newGuardStore()
 		store.project.Config.DefaultBranch = "main"
