@@ -52,7 +52,7 @@ export function ReviewerNode({ id, data }: NodeProps<FlowNode>) {
 	const view = reviewerCardView(status);
 	const stuck = status === "failed";
 	const retrying = status === "retrying";
-	const failure = reviewerFailureView(reviewer);
+	const failure = stuck || retrying ? reviewerFailureView(reviewer) : null;
 	const note = reviewerNote(status, reviewer.rounds);
 	const noteText = note ? t(note.key, "values" in note ? note.values : undefined) : "";
 	const summary = failure

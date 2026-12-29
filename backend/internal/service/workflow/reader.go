@@ -3,6 +3,7 @@ package workflow
 import (
 	"context"
 	"errors"
+	"slices"
 	"sort"
 	"time"
 
@@ -342,16 +343,25 @@ func (s *Service) finalReview(ctx context.Context, plan domain.WorkflowPlan, pr 
 		rv := s.buildReviewer(snap)
 		return &rv, nil
 	}
-	standing := domain.StandingReview(snap.Runs, pr.URL, headSHA)
+	// The card speaks of the current commit: a pass still running on an older one,
+	// or its failures, stay in the history only.
+	current := snap.Runs
+	if headSHA != "" {
+		current = slices.DeleteFunc(slices.Clone(snap.Runs), func(run domain.ReviewRun) bool { return run.TargetSHA != headSHA })
+	}
+	standing := domain.StandingReview(current, pr.URL, headSHA)
 	snap.Review = &domain.Review{ID: snap.Runs[0].ReviewID, Harness: snap.Runs[0].Harness}
-	snap.Facts.ReviewRunning = standing.Running
 	rv := s.buildReviewer(snap)
-	rv.Status = string(standingStatus(standing, snap.Runs, headSHA))
+	snap.Runs, snap.Facts.ReviewRunning = current, standing.Running
+	now := s.buildReviewer(snap)
+	rv.State, rv.FailedAttempts, rv.LastFailure = now.State, now.FailedAttempts, now.LastFailure
+	rv.Status = string(standingStatus(standing, current))
 	return &rv, nil
 }
 
-// standingStatus words a PR's standing review. runs are that PR's, newest first.
-func standingStatus(standing domain.ReviewStanding, runs []domain.ReviewRun, headSHA string) domain.ReviewerStatus {
+// standingStatus words a PR's standing review. runs are those of its current
+// commit, newest first.
+func standingStatus(standing domain.ReviewStanding, runs []domain.ReviewRun) domain.ReviewerStatus {
 	switch {
 	case standing.Running:
 		return contract.ReviewerReviewing
@@ -360,17 +370,13 @@ func standingStatus(standing domain.ReviewStanding, runs []domain.ReviewRun, hea
 	case standing.Approved:
 		return contract.ReviewerApproved
 	}
-	for _, run := range runs {
-		if headSHA != "" && run.TargetSHA != headSHA {
-			continue
-		}
-		switch run.Status {
+	if len(runs) > 0 {
+		switch runs[0].Status {
 		case domain.ReviewRunFailed:
 			return contract.ReviewerFailed
 		case domain.ReviewRunCancelled:
 			return contract.ReviewerCancelled
 		}
-		break
 	}
 	return contract.ReviewerNoPR
 }

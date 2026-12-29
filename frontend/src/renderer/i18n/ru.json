@@ -7131,6 +7131,8 @@
 	"workflow.reviewer.next.cancelled": "Ревью отменено до вынесения вердикта.",
 	"workflow.reviewer.next.retrying": "Ревьюер не закончил. Он сам пробует ещё раз.",
 	"workflow.reviewer.finalNext.changes": "Запрошены изменения: воркер каждой части их исправляет, и финальный PR проверяется снова.",
+	"workflow.reviewer.finalNext.merged": "Финальный PR уже влит: больше ничего делать не нужно.",
+	"workflow.reviewer.finalNext.closed": "Финальный PR закрыт без слияния: ревью больше не будет.",
 	"workflow.reviewer.next.failed": "Ревьюер не закончил и исчерпал повторные попытки. Нужно ваше внимание.",
 	"workflow.reviewer.rules": "Проверенные правила проекта",
 	"workflow.reviewer.rulesPending": "Они проверяются по одному при ревью финального PR.",

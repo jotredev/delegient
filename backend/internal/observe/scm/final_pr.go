@@ -2,6 +2,7 @@ package scm
 
 import (
 	"context"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -160,6 +161,14 @@ func (o *Observer) recordPastFinalPRs(ctx context.Context, plans finalPRPlans, n
 			continue
 		}
 		batch, err := o.provider.FetchPullRequests(ctx, []ports.SCMPRRef{ref})
+		if err == nil && len(batch) > 0 && !batch[0].Fetched {
+			err = batch[0].Error
+		}
+		if cooldown, limited := rateLimitCooldown(now, err); limited {
+			o.setRateLimitCooldown(now, ref.Repo.Provider, cooldown)
+			o.logger.Warn("scm observer: provider rate-limited; entering cooldown", "provider", ref.Repo.Provider, "cooldown", cooldown, "err", err)
+			continue
+		}
 		if err != nil || len(batch) == 0 || !batch[0].Fetched {
 			o.logger.Debug("scm observer: past final PR fetch failed", "pr", ref.URL, "err", err)
 			continue
@@ -176,6 +185,13 @@ func (o *Observer) recordPastFinalPRs(ctx context.Context, plans finalPRPlans, n
 		}
 		o.pastFinalPRs[plan.FinalPRURL] = true
 	}
+}
+
+// hasPastFinalPRs says whether a plan names a final PR this run has not settled.
+func (o *Observer) hasPastFinalPRs(plans finalPRPlans) bool {
+	return slices.ContainsFunc(plans, func(p domain.WorkflowPlan) bool {
+		return p.FinalPRURL != "" && !o.pastFinalPRs[p.FinalPRURL]
+	})
 }
 
 // finalPRRef names the plan's final PR when its URL belongs to a repository of

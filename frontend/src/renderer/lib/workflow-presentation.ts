@@ -120,8 +120,10 @@ export function reviewerCardStatus(
 	reviewer: Pick<WorkflowReviewer, "status">,
 	finalPrState: NonNullable<WorkflowPlan["finalPr"]>["state"] | undefined,
 ): ReviewerCardStatus {
-	if (reviewer.status !== "no_pr") return reviewer.status;
-	return finalPrState === "merged" || finalPrState === "closed" ? "no_review" : "not_requested";
+	const settled = finalPrState === "merged" || finalPrState === "closed";
+	// Once it is closed, a pass that gave no verdict is not worth anyone's attention: there was no review.
+	if (settled && (reviewer.status === "no_pr" || reviewer.status === "failed" || reviewer.status === "retrying")) return "no_review";
+	return reviewer.status === "no_pr" ? "not_requested" : reviewer.status;
 }
 
 /** The reviewer card's pill: a pass that failed reads as stuck and asks for the person; one being retried says so. */

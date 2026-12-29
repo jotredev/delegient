@@ -182,11 +182,13 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 		obs        ports.SCMObservation
 		url        string
 		terminated bool
+		noLive     bool // every session is closed
 		recorded   bool
 		want       bool
 	}{
 		{name: "merged final PR", obs: merged, url: url, want: true},
 		{name: "orchestrator already closed", obs: merged, url: url, terminated: true, want: true},
+		{name: "no live session at all", obs: merged, url: url, terminated: true, noLive: true, want: true},
 		{name: "still open is left to discovery", obs: open, url: url},
 		{name: "already recorded", obs: merged, url: url, recorded: true},
 		{name: "another repository", obs: merged, url: "https://github.com/x/y/pull/9"},
@@ -196,7 +198,7 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 			store := testStoreWithSession()
 			store.sessions = []domain.SessionRecord{
 				{ID: "p-orch", ProjectID: "p", Kind: domain.KindOrchestrator, IsTerminated: tt.terminated, TerminateOnPRMerge: true, Metadata: domain.SessionMetadata{Branch: "orchestrator/p-orch"}},
-				{ID: "p-1", ProjectID: "p", Kind: domain.KindWorker, Metadata: domain.SessionMetadata{Branch: "other"}},
+				{ID: "p-1", ProjectID: "p", Kind: domain.KindWorker, IsTerminated: tt.noLive, Metadata: domain.SessionMetadata{Branch: "other"}},
 			}
 			store.projects["p"] = domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git"}
 			store.plans = []domain.WorkflowPlan{{ProjectID: "p", OrchestratorSessionID: "p-orch", IssueBranch: "feat/19-x", DefaultBranch: "main", FinalPRURL: tt.url}}
@@ -235,6 +237,36 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 			}
 			if len(lc.observed) != 0 {
 				t.Fatalf("lifecycle saw %+v, want silence", lc.observed)
+			}
+		})
+	}
+}
+
+func TestPoll_PastFinalPRsBackOffWhenRateLimited(t *testing.T) {
+	limited := &testRateLimitError{retryAfter: 2 * time.Minute}
+	for name, provider := range map[string]*fakeProvider{
+		"batch error": {fetchErr: limited},
+		"per-observation error": {observations: map[string]ports.SCMObservation{
+			prKey(testRepo, 9):  {Provider: "github", Error: limited},
+			prKey(testRepo, 10): {Provider: "github", Error: limited},
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := testStoreWithSession()
+			store.sessions = []domain.SessionRecord{{ID: "p-orch", ProjectID: "p", Kind: domain.KindOrchestrator, IsTerminated: true}}
+			store.projects["p"] = domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git"}
+			for _, url := range []string{"https://github.com/o/r/pull/9", "https://github.com/o/r/pull/10"} {
+				store.plans = append(store.plans, domain.WorkflowPlan{ProjectID: "p", OrchestratorSessionID: "p-orch", FinalPRURL: url})
+			}
+			observer := newTestObserver(store, provider, &fakeLifecycle{}, time.Unix(1, 0).UTC())
+			observer.store = backfillStore{store}
+			for range 2 {
+				if err := observer.Poll(context.Background()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if len(provider.fetchBatches) != 1 {
+				t.Fatalf("fetches = %d, want one until the cooldown ends", len(provider.fetchBatches))
 			}
 		})
 	}

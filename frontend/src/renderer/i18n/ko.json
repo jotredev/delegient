@@ -6740,6 +6740,8 @@
 	"workflow.reviewer.next.cancelled": "리뷰가 판정을 내리기 전에 취소되었습니다.",
 	"workflow.reviewer.next.retrying": "리뷰어가 끝내지 못했습니다. 스스로 다시 시도하고 있습니다.",
 	"workflow.reviewer.finalNext.changes": "변경이 요청됨: 각 파트의 worker가 수정하고 최종 PR을 다시 리뷰합니다.",
+	"workflow.reviewer.finalNext.merged": "최종 PR이 이미 병합되었습니다. 남은 작업이 없습니다.",
+	"workflow.reviewer.finalNext.closed": "최종 PR이 병합 없이 닫혔습니다. 더 이상 리뷰하지 않습니다.",
 	"workflow.reviewer.next.failed": "리뷰어가 끝내지 못했고 재시도도 모두 소진했습니다. 확인이 필요합니다.",
 	"workflow.reviewer.rules": "확인한 프로젝트 규칙",
 	"workflow.reviewer.rulesPending": "최종 PR을 리뷰할 때 하나씩 확인합니다.",

@@ -6941,6 +6941,8 @@
 	"workflow.reviewer.next.cancelled": "A revisão foi cancelada antes de dar um veredito.",
 	"workflow.reviewer.next.retrying": "O revisor não terminou. Está tentando de novo por conta própria.",
 	"workflow.reviewer.finalNext.changes": "Pediu mudanças: o worker de cada parte as corrige e o PR final é revisado de novo.",
+	"workflow.reviewer.finalNext.merged": "O PR final já foi integrado: não há mais nada a fazer.",
+	"workflow.reviewer.finalNext.closed": "O PR final foi fechado sem integrar: não haverá mais revisões.",
 	"workflow.reviewer.next.failed": "O revisor não terminou e esgotou as tentativas. Precisa da sua atenção.",
 	"workflow.reviewer.rules": "Regras do projeto que verificou",
 	"workflow.reviewer.rulesPending": "Serão verificadas uma a uma na revisão do PR final.",

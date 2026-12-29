@@ -6722,6 +6722,8 @@
 	"workflow.reviewer.next.cancelled": "评审在给出结论之前被取消。",
 	"workflow.reviewer.next.retrying": "评审者没有完成，正在自行重试。",
 	"workflow.reviewer.finalNext.changes": "要求修改：各部分的 worker 修复后，最终 PR 会再次审查。",
+	"workflow.reviewer.finalNext.merged": "最终 PR 已合并：没有其他事项。",
+	"workflow.reviewer.finalNext.closed": "最终 PR 未合并即已关闭：不会再有审查。",
 	"workflow.reviewer.next.failed": "评审者没有完成，重试次数已用尽，需要你来处理。",
 	"workflow.reviewer.rules": "已检查的项目规则",
 	"workflow.reviewer.rulesPending": "审查最终 PR 时会逐条检查。",

@@ -6740,6 +6740,8 @@
 	"workflow.reviewer.next.cancelled": "レビューは判定を出す前にキャンセルされました。",
 	"workflow.reviewer.next.retrying": "レビュアーは完了しませんでした。自動で再試行しています。",
 	"workflow.reviewer.finalNext.changes": "変更が求められました：各パートの worker が修正し、最終 PR を再レビューします。",
+	"workflow.reviewer.finalNext.merged": "最終 PR は統合済みです。残りの作業はありません。",
+	"workflow.reviewer.finalNext.closed": "最終 PR は統合されずに閉じられました。これ以上のレビューはありません。",
 	"workflow.reviewer.next.failed": "レビュアーは完了せず、再試行も尽きました。対応が必要です。",
 	"workflow.reviewer.rules": "確認したプロジェクトのルール",
 	"workflow.reviewer.rulesPending": "最終 PR のレビュー時に 1 つずつ確認します。",

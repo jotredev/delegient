@@ -7,7 +7,7 @@ import { TooltipProvider } from "../../ui/tooltip";
 
 vi.mock("../../../hooks/useWorkflowAgentDefaults", () => ({ useWorkflowAgentDefaults: () => ({}) }));
 vi.mock("./ReviewerFailureActions", () => ({
-	ReviewerFailureActions: (props: { workerSessionId: string }) => <div data-testid="failure-actions">{props.workerSessionId}</div>,
+	ReviewerFailureActions: (props: { workerSessionId: string; prUrl?: string }) => <div data-pr-url={props.prUrl} data-testid="failure-actions">{props.workerSessionId}</div>,
 }));
 
 import { ReviewerPanel } from "./ReviewerPanel";
@@ -34,7 +34,8 @@ const next = () => screen.getByTestId("reviewer-next");
 
 describe("ReviewerPanel", () => {
 	it("says nobody asked for the review yet and lists no rules", () => {
-		show({});
+		// What the daemon sends for a plan with no run at all.
+		show({ ruleChecksAvailable: false, rounds: [] });
 		const panel = screen.getByTestId("workflow-detail-panel");
 		expect(panel).toHaveTextContent("Review of the final PR for #40");
 		expect(panel).toHaveTextContent("Not requested");
@@ -114,6 +115,24 @@ describe("ReviewerPanel", () => {
 	it("retries a failed final review through the orchestrator's session", () => {
 		show(laneOf(45));
 		expect(screen.getByTestId("failure-actions")).toHaveTextContent("orch");
+		expect(screen.getByTestId("failure-actions")).toHaveAttribute("data-pr-url", demo.finalPr!.url);
+	});
+
+	it.each([
+		["merged", 41, "already merged"],
+		["merged", 43, "already merged"],
+		["merged", 45, "already merged"],
+		["closed", 43, "closed without merging"],
+		["closed", 45, "closed without merging"],
+	] as const)("promises and offers nothing once the final PR is %s (#%i's review)", (state, number, text) => {
+		show(laneOf(number), vi.fn(), { finalPr: { ...demo.finalPr!, state } });
+		// A failed pass on a closed PR is simply no review.
+		expect(next()).toHaveTextContent(number === 45 ? "The PR was not reviewed" : text);
+		expect(screen.queryByTestId("failure-actions")).toBeNull();
+		expect(screen.queryByText("What you can do")).toBeNull();
+		// The verdicts stay; rules nobody will check are not listed as pending.
+		if (laneOf(number).rounds.length > 0) expect(screen.getByTestId("reviewer-rounds")).toBeInTheDocument();
+		else expect(screen.queryByTestId("rules-intro")).toBeNull();
 	});
 
 	it("offers nothing to do while the reviewer retries on its own", () => {

@@ -5,7 +5,7 @@ import { useWorkerFirstRequest, useWorkerPrs } from "../../../hooks/useWorkflowP
 import type { WorkflowPlan } from "../../../hooks/useWorkflowPlanQuery";
 import type { MessageKey } from "../../../i18n/messages";
 import { mapId } from "../../../lib/workflow-graph";
-import { orderAmongWorkers, summarizeChecks, type GateCondition, type PrCheck } from "../../../lib/workflow-panel-model";
+import { orderAmongWorkers, summarizeChecks, type GateCondition, type PrCheck, isFinished } from "../../../lib/workflow-panel-model";
 import { reviewerCardStatus, toneClass, workerPillView } from "../../../lib/workflow-presentation";
 import { cn } from "../../../lib/utils";
 import { Pressable } from "../../ui/pressable";
@@ -234,6 +234,7 @@ export function WorkerSummaryTab({ plan, node, onSelect }: { plan: WorkflowPlan;
 						projectId={plan.projectId}
 						reviewer={pastReview}
 						sessionId={sessionId}
+						settled={isFinished(node) || plan.finalPr?.state === "merged" || plan.finalPr?.state === "closed"}
 						status={reviewerCardStatus(pastReview, plan.finalPr?.state)}
 					/>
 				</div>

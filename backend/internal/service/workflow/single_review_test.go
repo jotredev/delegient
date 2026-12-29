@@ -86,6 +86,9 @@ func TestFinalReviewState(t *testing.T) {
 		{name: "approved", runs: []domain.ReviewRun{run("r2", 2, domain.ReviewRunCompleted, domain.VerdictApproved, "head", finalURL), asked}, want: "approved", rounds: 2},
 		{name: "failed", runs: []domain.ReviewRun{run("r2", 2, domain.ReviewRunFailed, domain.VerdictNone, "head", finalURL)}, want: "failed", failed: 1},
 		{name: "cancelled", runs: []domain.ReviewRun{run("r2", 2, domain.ReviewRunCancelled, domain.VerdictNone, "head", finalURL)}, want: "cancelled"},
+		{name: "a pass still running on the old commit is not reviewing the new one", runs: []domain.ReviewRun{run("r1", 1, domain.ReviewRunRunning, domain.VerdictNone, "old", finalURL)}, want: "no_pr"},
+		{name: "the new commit's own verdict wins over an older pass still running", runs: []domain.ReviewRun{run("r2", 2, domain.ReviewRunCompleted, domain.VerdictApproved, "head", finalURL), run("r1", 1, domain.ReviewRunRunning, domain.VerdictNone, "old", finalURL)}, want: "approved", rounds: 1},
+		{name: "an old commit's failure is not the new one's", runs: []domain.ReviewRun{run("r1", 1, domain.ReviewRunFailed, domain.VerdictNone, "old", finalURL)}, want: "no_pr"},
 		{name: "a verdict on an older commit says nothing about the new one", runs: []domain.ReviewRun{run("r1", 1, domain.ReviewRunCompleted, domain.VerdictApproved, "old", finalURL)}, want: "no_pr", rounds: 1},
 	}
 	for _, tc := range cases {
@@ -105,24 +108,33 @@ func TestSnapshotReadsTheWorkersDoneReport(t *testing.T) {
 	plan := domain.WorkflowPlan{ID: "p1", IssueBranch: "feat/19"}
 	node := domain.WorkflowNode{ID: "e", WorkerSessionID: "w"}
 	cases := []struct {
-		name    string
-		reports []domain.ReportRecord // oldest first, as the store returns them
-		want    bool
+		name  string
+		state domain.ReportState // the latest state report, empty when none
+		prs   []domain.PRFacts
+		want  bool
+		reads int
 	}{
-		{name: "no report"},
-		{name: "latest is done", reports: []domain.ReportRecord{{State: domain.ReportCheckpoint}, {State: domain.ReportDone}}, want: true},
-		{name: "a plain message after done keeps it", reports: []domain.ReportRecord{{State: domain.ReportDone}, {Message: "note"}}, want: true},
-		{name: "a later checkpoint reopens it", reports: []domain.ReportRecord{{State: domain.ReportDone}, {State: domain.ReportCheckpoint}}},
+		{name: "no report", reads: 1},
+		{name: "latest is done", state: domain.ReportDone, want: true, reads: 1},
+		{name: "a later checkpoint reopens it", state: domain.ReportCheckpoint, reads: 1},
+		{name: "a worker with a PR is never asked", state: domain.ReportDone, prs: []domain.PRFacts{{URL: "sub", Number: 3}}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			src := &srcFake{sessions: map[domain.SessionID]domain.Session{"w": workerSession("w", domain.StatusIdle)}, reports: map[domain.SessionID][]domain.ReportRecord{"w": tc.reports}}
+			src := &srcFake{
+				sessions: map[domain.SessionID]domain.Session{"w": workerSession("w", domain.StatusIdle)},
+				reports:  map[domain.SessionID]domain.ReportState{},
+				prs:      map[domain.SessionID][]domain.PRFacts{"w": tc.prs},
+			}
+			if tc.state != "" {
+				src.reports["w"] = tc.state
+			}
 			snap, err := NewSnapshotReader(src).Snapshot(context.Background(), node, plan, false)
 			if err != nil {
 				t.Fatal(err)
 			}
-			if snap.Facts.ReportedDone != tc.want {
-				t.Fatalf("reported done = %v, want %v", snap.Facts.ReportedDone, tc.want)
+			if snap.Facts.ReportedDone != tc.want || src.reportReads != tc.reads {
+				t.Fatalf("reported done = %v after %d reads, want %v after %d", snap.Facts.ReportedDone, src.reportReads, tc.want, tc.reads)
 			}
 		})
 	}

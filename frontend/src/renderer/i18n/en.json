@@ -6720,6 +6720,8 @@
 	"workflow.reviewer.next.cancelled": "The review was cancelled before it gave a verdict.",
 	"workflow.reviewer.next.retrying": "The reviewer did not finish. It is trying again on its own.",
 	"workflow.reviewer.finalNext.changes": "It asked for changes: the worker of each part fixes them and the final PR is reviewed again.",
+	"workflow.reviewer.finalNext.merged": "The final PR is already merged: there is nothing left to do.",
+	"workflow.reviewer.finalNext.closed": "The final PR was closed without merging: no further review will run.",
 	"workflow.reviewer.next.failed": "The reviewer did not finish and ran out of retries. It needs your attention.",
 	"workflow.reviewer.rules": "Project rules it checked",
 	"workflow.reviewer.rulesPending": "They are checked one by one when the final PR is reviewed.",

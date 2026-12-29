@@ -6740,6 +6740,8 @@
 	"workflow.reviewer.next.cancelled": "Die Prüfung wurde abgebrochen, bevor sie ein Urteil abgab.",
 	"workflow.reviewer.next.retrying": "Der Prüfer wurde nicht fertig. Er versucht es von selbst noch einmal.",
 	"workflow.reviewer.finalNext.changes": "Änderungen angefordert: Der Worker jedes Teils behebt sie und der finale PR wird erneut geprüft.",
+	"workflow.reviewer.finalNext.merged": "Der finale PR ist bereits gemergt: Es ist nichts mehr zu tun.",
+	"workflow.reviewer.finalNext.closed": "Der finale PR wurde ohne Merge geschlossen: Es folgt kein weiteres Review.",
 	"workflow.reviewer.next.failed": "Der Prüfer wurde nicht fertig und hat alle Wiederholungen aufgebraucht. Er braucht deine Aufmerksamkeit.",
 	"workflow.reviewer.rules": "Projektregeln, die geprüft wurden",
 	"workflow.reviewer.rulesPending": "Sie werden einzeln geprüft, wenn der finale PR geprüft wird.",

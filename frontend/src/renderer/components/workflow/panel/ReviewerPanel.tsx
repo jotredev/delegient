@@ -81,13 +81,17 @@ const nextKey: Record<ReviewerCardStatus, MessageKey> = {
 };
 
 /** The failure, every round and the rules of one reviewer lane: the final PR's, or a part's past reviews. */
-export function ReviewHistory({ reviewer, status, projectId, sessionId, noRoundsKey }: {
+export function ReviewHistory({ reviewer, status, projectId, sessionId, noRoundsKey, settled, prUrl }: {
 	reviewer: WorkflowReviewer;
 	status: ReviewerCardStatus;
 	projectId: string;
 	/** The session the review belongs to, which a retry is asked for. */
 	sessionId: string | null;
 	noRoundsKey: MessageKey;
+	/** Nothing more will be reviewed: verdicts and history stay, but nothing is offered or promised. */
+	settled: boolean;
+	/** The PR a retry is limited to. */
+	prUrl?: string;
 }) {
 	const { t } = useTranslation();
 	const latest = lastRound(reviewer);
@@ -104,9 +108,9 @@ export function ReviewHistory({ reviewer, status, projectId, sessionId, noRounds
 					{failure.denied ? <ReviewerDenials className="mt-1.5" denied={failure.denied} /> : null}
 				</PanelSection>
 			) : null}
-			{status === "failed" && sessionId ? (
+			{status === "failed" && sessionId && !settled ? (
 				<PanelSection title={t("workflow.reviewer.actions.title")}>
-					<ReviewerFailureActions currentHarness={reviewer.agent || reviewer.plannedAgent || ""} projectId={projectId} workerSessionId={sessionId} />
+					<ReviewerFailureActions currentHarness={reviewer.agent || reviewer.plannedAgent || ""} projectId={projectId} prUrl={prUrl} workerSessionId={sessionId} />
 				</PanelSection>
 			) : null}
 			<PanelSection title={t("workflow.reviewer.roundsTitle")}>
@@ -124,18 +128,20 @@ export function ReviewHistory({ reviewer, status, projectId, sessionId, noRounds
 					</ol>
 				)}
 			</PanelSection>
-			<PanelSection title={t("workflow.reviewer.rules")}>
-				<p className="mb-2.5 text-control text-muted-foreground" data-testid="rules-intro">
-					{t(noVerdict ? "workflow.reviewer.rulesNoVerdict" : rules.intro === "unavailable" ? "workflow.reviewer.rulesUnavailable" : rules.intro === "pending" ? "workflow.reviewer.rulesPending" : "workflow.reviewer.rulesDone")}
-				</p>
-				{rules.checks.length > 0 ? (
-					<ul className="flex flex-col gap-2.5" data-testid="reviewer-rules">
-						{rules.checks.map((check) => (
-							<RuleRow check={check} key={check.id || check.text} />
-						))}
-					</ul>
-				) : null}
-			</PanelSection>
+			{settled && latest === null ? null : (
+				<PanelSection title={t("workflow.reviewer.rules")}>
+					<p className="mb-2.5 text-control text-muted-foreground" data-testid="rules-intro">
+						{t(noVerdict ? "workflow.reviewer.rulesNoVerdict" : rules.intro === "unavailable" ? "workflow.reviewer.rulesUnavailable" : rules.intro === "pending" ? "workflow.reviewer.rulesPending" : "workflow.reviewer.rulesDone")}
+					</p>
+					{rules.checks.length > 0 ? (
+						<ul className="flex flex-col gap-2.5" data-testid="reviewer-rules">
+							{rules.checks.map((check) => (
+								<RuleRow check={check} key={check.id || check.text} />
+							))}
+						</ul>
+					) : null}
+				</PanelSection>
+			)}
 		</>
 	);
 }
@@ -155,6 +161,12 @@ export function ReviewerPanel({ plan, layout, onClose, onSelect }: {
 	const reviewer = finalReviewOf(plan);
 	const status = reviewerCardStatus(reviewer, plan.finalPr?.state);
 	const view = reviewerCardView(status);
+	const prState = plan.finalPr?.state;
+	const settled = prState === "merged" || prState === "closed";
+	// What comes next depends on the final PR itself: once it is closed, no verdict leads anywhere.
+	const next: MessageKey | null = settled && status !== "no_review"
+		? prState === "merged" ? "workflow.reviewer.finalNext.merged" : "workflow.reviewer.finalNext.closed"
+		: status === "failed" ? null : nextKey[status];
 	const spec = resolveAgentLine({ agent: reviewer.agent || reviewer.plannedAgent || "", model: lastRound(reviewer)?.reviewerModel ?? "", effort: "" }, defaults.reviewer);
 	return (
 		<PanelFrame
@@ -192,12 +204,12 @@ export function ReviewerPanel({ plan, layout, onClose, onSelect }: {
 				<PanelSection title={t("workflow.reviewer.what")}>
 					<p>{t("workflow.reviewer.finalWhatBody")}</p>
 				</PanelSection>
-				{status === "failed" ? null : (
+				{next === null ? null : (
 					<PanelSection title={t("workflow.reviewer.next")}>
-						<p data-testid="reviewer-next">{t(nextKey[status])}</p>
+						<p data-testid="reviewer-next">{t(next)}</p>
 					</PanelSection>
 				)}
-				<ReviewHistory noRoundsKey="workflow.reviewer.finalNoRounds" projectId={plan.projectId} reviewer={reviewer} sessionId={plan.orchestratorSessionId || null} status={status} />
+				<ReviewHistory noRoundsKey="workflow.reviewer.finalNoRounds" projectId={plan.projectId} prUrl={plan.finalPr?.url} reviewer={reviewer} sessionId={plan.orchestratorSessionId || null} settled={settled} status={status} />
 			</div>
 		</PanelFrame>
 	);

@@ -521,6 +521,8 @@ export function reviewerFailureView(reviewer: Pick<WorkflowReviewer, "status" | 
  * `pending` while there is nothing to list yet or a rule is still open, `done` once every listed rule has an answer.
  */
 export function ruleChecksOf(reviewer: Pick<WorkflowReviewer, "rounds" | "ruleChecksAvailable">): { intro: "unavailable" | "pending" | "done"; checks: RuleCheck[] } {
+	// With no round there is nothing to predate the rules: they are still to be checked.
+	if (reviewer.rounds.length === 0) return { intro: "pending", checks: [] };
 	if (!reviewer.ruleChecksAvailable) return { intro: "unavailable", checks: [] };
 	const checks = lastRound(reviewer)?.ruleChecks ?? [];
 	return { intro: checks.length === 0 || checks.some((check) => check.status === "pending") ? "pending" : "done", checks };

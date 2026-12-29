@@ -48,9 +48,9 @@ func threadsByReview(comments []domain.PullRequestComment) map[string][]string {
 	return out
 }
 
-// reportSource is the optional read of a worker's reports, oldest first.
+// reportSource is the optional read of a worker's latest state report.
 type reportSource interface {
-	ListReportsBySession(ctx context.Context, id domain.SessionID) ([]domain.ReportRecord, error)
+	LatestReportState(ctx context.Context, id domain.SessionID) (domain.ReportState, bool, error)
 }
 
 // SnapshotReader is the FactsReader implementation over a FactsSource.
@@ -82,23 +82,17 @@ func (r *SnapshotReader) ReviewRuns(ctx context.Context, sessionID domain.Sessio
 
 var _ FinalReviewReader = (*SnapshotReader)(nil)
 
-// reportedDone is true when the worker's latest state report is done. Plain
-// messages carry no state and do not count.
+// reportedDone is true when the worker's latest state report is done.
 func (r *SnapshotReader) reportedDone(ctx context.Context, id domain.SessionID) (bool, error) {
 	src, ok := r.src.(reportSource)
 	if !ok {
 		return false, nil
 	}
-	reports, err := src.ListReportsBySession(ctx, id)
+	state, _, err := src.LatestReportState(ctx, id)
 	if err != nil {
-		return false, fmt.Errorf("read reports of %s: %w", id, err)
+		return false, fmt.Errorf("read report state of %s: %w", id, err)
 	}
-	for i := len(reports) - 1; i >= 0; i-- {
-		if reports[i].State != "" {
-			return reports[i].State == domain.ReportDone, nil
-		}
-	}
-	return false, nil
+	return state == domain.ReportDone, nil
 }
 
 // prDetailSource is the optional read of one stored PR.
@@ -249,8 +243,11 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode,
 		return Snapshot{}, fmt.Errorf("read PRs of %s: %w", sess.ID, err)
 	}
 	snap.Facts.PRs = prs
-	if snap.Facts.ReportedDone, err = r.reportedDone(ctx, sess.ID); err != nil {
-		return Snapshot{}, err
+	// Only a part with no PR can end «done», so only that one has its report read.
+	if len(prs) == 0 {
+		if snap.Facts.ReportedDone, err = r.reportedDone(ctx, sess.ID); err != nil {
+			return Snapshot{}, err
+		}
 	}
 	sub, hasSub := snap.Facts.SubPR()
 	if hasSub {

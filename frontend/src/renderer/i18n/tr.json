@@ -6720,6 +6720,8 @@
 	"workflow.reviewer.next.cancelled": "İnceleme bir karar vermeden iptal edildi.",
 	"workflow.reviewer.next.retrying": "İnceleyici bitiremedi. Kendiliğinden yeniden deniyor.",
 	"workflow.reviewer.finalNext.changes": "Değişiklik istendi: her parçanın worker'ı düzeltir ve son PR yeniden incelenir.",
+	"workflow.reviewer.finalNext.merged": "Son PR zaten birleştirildi: yapılacak bir şey kalmadı.",
+	"workflow.reviewer.finalNext.closed": "Son PR birleştirilmeden kapatıldı: başka inceleme olmayacak.",
 	"workflow.reviewer.next.failed": "İnceleyici bitiremedi ve yeniden deneme hakkı bitti. Senin ilgine ihtiyacı var.",
 	"workflow.reviewer.rules": "Kontrol ettiği proje kuralları",
 	"workflow.reviewer.rulesPending": "Son PR incelenirken tek tek kontrol edilir.",

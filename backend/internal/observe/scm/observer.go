@@ -510,7 +510,9 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 	if err != nil {
 		return err
 	}
-	if len(sessionRepos) == 0 {
+	// A plan's past final PR needs no live session to be recovered.
+	finalPRs := o.activeFinalPRs(ctx)
+	if len(sessionRepos) == 0 && !o.hasPastFinalPRs(finalPRs) {
 		return nil
 	}
 	proceed, err := o.checkCredentials(ctx)
@@ -521,8 +523,10 @@ func (o *Observer) Poll(ctx context.Context) (pollErr error) {
 		return nil
 	}
 
-	finalPRs := o.activeFinalPRs(ctx)
 	o.recordPastFinalPRs(ctx, finalPRs, now)
+	if len(sessionRepos) == 0 {
+		return nil
+	}
 	o.relistChangedPlans(finalPRs, sessionRepos)
 	repoGuards := o.guardRepos(ctx, sessionRepos)
 	repoRefreshOK := pendingRepoRefreshes(repoGuards)

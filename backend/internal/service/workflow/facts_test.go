@@ -9,18 +9,21 @@ import (
 )
 
 type srcFake struct {
-	sessions map[domain.SessionID]domain.Session
-	prs      map[domain.SessionID][]domain.PRFacts
-	checks   map[string][]domain.PullRequestCheck
-	review   map[domain.SessionID]domain.Review
-	runs     map[domain.SessionID][]domain.ReviewRun
-	records  []domain.SessionRecord
-	reports  map[domain.SessionID][]domain.ReportRecord
-	stored   map[string]domain.PullRequest
+	sessions    map[domain.SessionID]domain.Session
+	prs         map[domain.SessionID][]domain.PRFacts
+	checks      map[string][]domain.PullRequestCheck
+	review      map[domain.SessionID]domain.Review
+	runs        map[domain.SessionID][]domain.ReviewRun
+	records     []domain.SessionRecord
+	reports     map[domain.SessionID]domain.ReportState
+	reportReads int
+	stored      map[string]domain.PullRequest
 }
 
-func (s *srcFake) ListReportsBySession(_ context.Context, id domain.SessionID) ([]domain.ReportRecord, error) {
-	return s.reports[id], nil
+func (s *srcFake) LatestReportState(_ context.Context, id domain.SessionID) (domain.ReportState, bool, error) {
+	s.reportReads++
+	state, ok := s.reports[id]
+	return state, ok, nil
 }
 func (s *srcFake) GetPR(_ context.Context, url string) (domain.PullRequest, bool, error) {
 	v, ok := s.stored[url]

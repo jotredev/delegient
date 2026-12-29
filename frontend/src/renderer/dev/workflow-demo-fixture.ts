@@ -263,7 +263,7 @@ function finalReview(finalPr: FinalPr | null, now: number): Reviewer {
 		failedAttempts: 0,
 		reviewId: approved ? "review-final" : "",
 		rounds: approved ? [round(0, "changes_requested", now), round(1, "approved", now)] : [],
-		ruleChecksAvailable: true,
+		ruleChecksAvailable: approved,
 		state: approved ? "approved" : "waiting_pr",
 		status: approved ? "approved" : "no_pr",
 	};
