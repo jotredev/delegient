@@ -445,6 +445,35 @@ func (s *Store) TransferOrchestratorConversation(ctx context.Context, from, to d
 	return nil
 }
 
+// ReturnOrchestratorConversation gives a chat back to the retired orchestrator
+// it was taken from, after its successor failed to start. Turns the successor
+// left open fail.
+func (s *Store) ReturnOrchestratorConversation(ctx context.Context, successor, predecessor domain.SessionID, now time.Time) error {
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
+	err := s.inTx(ctx, "return orchestrator conversation", func(q *gen.Queries) error {
+		conversation, err := q.SelectProjectConversation(ctx, &successor)
+		if errors.Is(err, sql.ErrNoRows) {
+			return domain.ErrNoConversation
+		}
+		if err != nil {
+			return fmt.Errorf("select conversation of %s: %w", successor, err)
+		}
+		if err := q.SettleOrphanedConversationTurns(ctx, gen.SettleOrphanedConversationTurnsParams{
+			CompletedAt: timeToNullTime(now), HandledBySessionID: successor,
+		}); err != nil {
+			return fmt.Errorf("settle turns: %w", err)
+		}
+		return q.TransferProjectConversation(ctx, gen.TransferProjectConversationParams{
+			CurrentSessionID: &predecessor, UpdatedAt: now, ID: conversation.ID,
+		})
+	})
+	if err != nil {
+		return fmt.Errorf("return orchestrator conversation from %s to %s: %w", successor, predecessor, err)
+	}
+	return nil
+}
+
 // adoptProvisioningQueue moves the rows of every other session-scoped
 // conversation the session is bound to into targetID, then detaches those rows.
 // Turns, messages, and activities keep their IDs, so a turn id a client already

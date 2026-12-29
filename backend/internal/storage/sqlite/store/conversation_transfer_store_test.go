@@ -134,3 +134,27 @@ func TestTransferOrchestratorConversationRefusals(t *testing.T) {
 		}
 	}
 }
+
+func TestReturnOrchestratorConversationGivesHistoryBack(t *testing.T) {
+	s := newTestStore(t)
+	ctx := context.Background()
+	seedProject(t, s, "transfer")
+	previous := transferOrchestrator(t, s)
+	chat := orchestratorChat(t, s, "previous-chat", previous.ID)
+	retireOrchestrator(t, s, previous)
+	successor := transferOrchestrator(t, s)
+	if err := s.TransferOrchestratorConversation(ctx, previous.ID, successor.ID, histClock); err != nil {
+		t.Fatalf("transfer: %v", err)
+	}
+
+	if err := s.ReturnOrchestratorConversation(ctx, successor.ID, previous.ID, histClock); err != nil {
+		t.Fatalf("return: %v", err)
+	}
+
+	if got, err := s.ConversationForSession(ctx, previous.ID); err != nil || got.ID != chat.ID {
+		t.Fatalf("predecessor conversation = %+v, %v; want %s", got, err, chat.ID)
+	}
+	if _, err := s.ConversationForSession(ctx, successor.ID); !errors.Is(err, domain.ErrNoConversation) {
+		t.Fatalf("successor still holds a conversation: %v", err)
+	}
+}

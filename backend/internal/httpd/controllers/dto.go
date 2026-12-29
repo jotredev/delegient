@@ -2210,10 +2210,13 @@ type SpawnOrchestratorRequest struct {
 	// most 100 characters. Only valid with new.
 	Name string `json:"name,omitempty"`
 	// Clean replaces one orchestrator: replaceSessionId, or the newest live one.
-	// The successor takes over its name, its sessions and its workflow plans.
+	// The successor takes over its name, chat, sessions, workflow plans and
+	// queued spawns. With nothing live, ensure and clean continue the newest
+	// terminated orchestrator that still holds work.
 	Clean bool `json:"clean,omitempty"`
-	// ReplaceSessionID is the live orchestrator of this project to replace.
-	// Only valid with clean.
+	// ReplaceSessionID is the orchestrator of this project to replace: a live
+	// one, or a terminated one to continue without retiring anything. Only valid
+	// with clean.
 	ReplaceSessionID domain.SessionID `json:"replaceSessionId,omitempty"`
 	// Mode applies only when this request creates an orchestrator. An
 	// idempotent ensure returns the existing orchestrator unchanged, and a clean

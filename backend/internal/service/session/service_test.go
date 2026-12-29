@@ -543,6 +543,15 @@ func (f *fakeStore) ReassignOrchestrator(_ context.Context, from, to domain.Sess
 	return nil
 }
 
+func (f *fakeStore) OrchestratorHoldsWork(_ context.Context, id domain.SessionID) (bool, error) {
+	for _, r := range f.sessions {
+		if r.OrchestratorSessionID == id {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
 func (f *fakeStore) RenameSessionIfDisplayName(_ context.Context, id domain.SessionID, currentDisplayName, displayName string, updatedAt time.Time) (bool, error) {
 	r, ok := f.sessions[id]
 	if !ok || r.DisplayName != currentDisplayName {

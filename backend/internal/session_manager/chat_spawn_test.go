@@ -2440,6 +2440,11 @@ func (s transferStore) TransferOrchestratorConversation(_ context.Context, from,
 	return nil
 }
 
+func (s transferStore) ReturnOrchestratorConversation(_ context.Context, successor, predecessor domain.SessionID, _ time.Time) error {
+	s.transfer(successor, predecessor)
+	return nil
+}
+
 func TestSpawnReplacementOrchestratorTakesOverChatBeforeItStarts(t *testing.T) {
 	launcher := &recordingLauncher{}
 	m, st, _ := newChatManager(launcher)

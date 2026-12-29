@@ -272,25 +272,6 @@ func TestInterfaceTransitionNativeHistoryOwnership(t *testing.T) {
 							t.Fatalf("old native ownership was rewritten: %+v err=%v", old, err)
 						}
 					}
-					if tc.replaceOrchestrator {
-						// The replacement opens its own chat: the retired
-						// orchestrator's history stays where it was.
-						assertHistory = func() {
-							t.Helper()
-							old, err := st.LoadConversationSnapshot(ctx, conv.ID)
-							if err != nil || len(old.Turns) != 1 || len(old.Messages) != 2 || old.Conversation.ActiveBranchID != initial.ID {
-								t.Fatalf("retired orchestrator's chat changed: %+v err=%v", old, err)
-							}
-							own, err := st.ConversationForSession(ctx, sess.ID)
-							if err != nil || own.ID == conv.ID {
-								t.Fatalf("replacement chat = %+v, %v; want its own", own, err)
-							}
-							rows, err := st.LoadConversationSnapshot(ctx, own.ID)
-							if err != nil || len(rows.Turns) != 1 || len(rows.Messages) != 2 || len(rows.Activities) != 0 {
-								t.Fatalf("replacement history = %+v, %v", rows, err)
-							}
-						}
-					}
 					assertHistory()
 					if err := svc.StopChat(ctx, sess.ID); err != nil {
 						t.Fatal(err)

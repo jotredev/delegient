@@ -522,6 +522,9 @@ type Manager struct {
 	backgroundWorkers sync.WaitGroup
 	asyncChatSpawnsMu sync.Mutex
 	asyncChatSpawns   map[domain.SessionID]*asyncChatSpawnRun
+	// orchestratorSuccessors maps a replaced orchestrator to its successor
+	// (see successorOf).
+	orchestratorSuccessors sync.Map
 	// provisionObserver hears provision-state writes (SetProvisionObserver).
 	provisionObserver ProvisionObserver
 	// killTeardown bounds Kill's detached teardown. Zero means
@@ -1146,6 +1149,19 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	defer func() {
 		resultErr = RelabelSpawnTimeout(resultErr, requestCtx, budget)
 	}()
+	cfg.ParentSessionID = m.successorOf(cfg.ParentSessionID)
+	// A terminal successor takes over the chat only once it has started, so a
+	// failed start leaves the history where it was. A Chat one needs it before
+	// its own chat opens (see beginAsyncChatSpawn).
+	defer func() {
+		if resultErr != nil || cfg.ReplacesSessionID == "" || cfg.Kind != domain.KindOrchestrator {
+			return
+		}
+		if domain.NormalizeSessionMode(result.Mode) == domain.SessionModeTUI {
+			m.inheritOrchestratorChat(context.WithoutCancel(requestCtx), cfg, result.ID)
+		}
+		m.orchestratorSuccessors.Store(cfg.ReplacesSessionID, result.ID)
+	}()
 	if cfg.Transfer != nil {
 		// A moved conversation resumes in its CLI's terminal.
 		cfg.RequestedMode = domain.SessionModeTUI
@@ -1607,9 +1623,6 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		branch = DefaultSpawnBranch(id, cfg.Kind, sessionPrefix(project), projectKind, m.dataDir)
 	}
 
-	// Before any prompt is queued or controller started for this session.
-	m.inheritOrchestratorChat(ctx, cfg, id)
-
 	// An asynchronous Chat spawn stops here and answers the caller. Everything
 	// below — the remote refresh, the worktree, the controller — is the same
 	// work, run in the background while the user already has the session open.
@@ -1709,6 +1722,7 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 	// provisioning, attachments. From here the two modes launch different
 	// controllers, and exactly one of them runs.
 	if mode == domain.SessionModeChat {
+		movedChat := m.inheritOrchestratorChat(ctx, cfg, id)
 		started := BeginSpawnStep(ctx, SpawnStepAgentStart)
 		rec, err = m.launchChatController(ctx, chatSpawn{
 			cfg:              cfg,
@@ -1723,6 +1737,9 @@ func (m *Manager) Spawn(ctx context.Context, cfg ports.SpawnConfig) (result doma
 		})
 		started(err)
 		if err != nil {
+			if movedChat {
+				m.returnOrchestratorChat(ctx, cfg, id)
+			}
 			return domain.SessionRecord{}, 0, 0, err
 		}
 		if cfg.AutomationRunID != nil {

@@ -1793,8 +1793,8 @@ func unmarshalImportSource(raw string) *domain.SessionImportSource {
 	return &source
 }
 
-// ReassignOrchestrator hands the sessions and the non-abandoned workflow plans
-// of one orchestrator to another.
+// ReassignOrchestrator hands the sessions, the non-abandoned workflow plans and
+// the queued spawns of one orchestrator to another.
 func (s *Store) ReassignOrchestrator(ctx context.Context, from, to domain.SessionID, updatedAt time.Time) error {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -1810,5 +1810,19 @@ func (s *Store) ReassignOrchestrator(ctx context.Context, from, to domain.Sessio
 	if err := q.ReassignWorkflowPlanOrchestrator(ctx, gen.ReassignWorkflowPlanOrchestratorParams{OrchestratorSessionID: nullString(string(to)), UpdatedAt: updatedAt.UTC(), OrchestratorSessionID_2: nullString(string(from))}); err != nil {
 		return fmt.Errorf("reassign orchestrator plans: %w", err)
 	}
+	if err := q.ReassignQueuedSpawnParent(ctx, gen.ReassignQueuedSpawnParentParams{ToID: string(to), FromID: string(from)}); err != nil {
+		return fmt.Errorf("reassign queued spawns: %w", err)
+	}
 	return tx.Commit()
+}
+
+// OrchestratorHoldsWork reports whether an orchestrator still holds something a
+// successor would continue: chat history, linked sessions, a non-abandoned
+// workflow plan or a queued spawn.
+func (s *Store) OrchestratorHoldsWork(ctx context.Context, id domain.SessionID) (bool, error) {
+	holds, err := s.qr.OrchestratorHoldsWork(ctx, string(id))
+	if err != nil {
+		return false, fmt.Errorf("read work held by orchestrator %s: %w", id, err)
+	}
+	return holds != 0, nil
 }

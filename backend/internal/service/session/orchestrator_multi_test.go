@@ -100,18 +100,16 @@ func TestSpawnOrchestratorRejectsInvalidRequests(t *testing.T) {
 		in   SpawnOrchestratorInput
 		code string
 	}{
-		"worker target":     {SpawnOrchestratorInput{Clean: true, ReplaceSessionID: "mer-3"}, "ORCHESTRATOR_REPLACE_TARGET_INVALID"},
-		"unknown target":    {SpawnOrchestratorInput{Clean: true, ReplaceSessionID: "nope"}, "ORCHESTRATOR_REPLACE_TARGET_INVALID"},
-		"terminated target": {SpawnOrchestratorInput{Clean: true, ReplaceSessionID: "mer-5"}, "ORCHESTRATOR_REPLACE_TARGET_INVALID"},
-		"other project":     {SpawnOrchestratorInput{Clean: true, ReplaceSessionID: "oth-1"}, "ORCHESTRATOR_REPLACE_TARGET_INVALID"},
-		"new and clean":     {SpawnOrchestratorInput{New: true, Clean: true}, "ORCHESTRATOR_OPTIONS_CONFLICT"},
-		"replace no clean":  {SpawnOrchestratorInput{ReplaceSessionID: "mer-1"}, "ORCHESTRATOR_OPTIONS_CONFLICT"},
-		"name no new":       {SpawnOrchestratorInput{Name: "x"}, "ORCHESTRATOR_OPTIONS_CONFLICT"},
-		"long name":         {SpawnOrchestratorInput{New: true, Name: strings.Repeat("é", maxDisplayNameLen+1)}, "DISPLAY_NAME_TOO_LONG"},
+		"worker target":    {SpawnOrchestratorInput{Clean: true, ReplaceSessionID: "mer-3"}, "ORCHESTRATOR_REPLACE_TARGET_INVALID"},
+		"unknown target":   {SpawnOrchestratorInput{Clean: true, ReplaceSessionID: "nope"}, "ORCHESTRATOR_REPLACE_TARGET_INVALID"},
+		"other project":    {SpawnOrchestratorInput{Clean: true, ReplaceSessionID: "oth-1"}, "ORCHESTRATOR_REPLACE_TARGET_INVALID"},
+		"new and clean":    {SpawnOrchestratorInput{New: true, Clean: true}, "ORCHESTRATOR_OPTIONS_CONFLICT"},
+		"replace no clean": {SpawnOrchestratorInput{ReplaceSessionID: "mer-1"}, "ORCHESTRATOR_OPTIONS_CONFLICT"},
+		"name no new":      {SpawnOrchestratorInput{Name: "x"}, "ORCHESTRATOR_OPTIONS_CONFLICT"},
+		"long name":        {SpawnOrchestratorInput{New: true, Name: strings.Repeat("é", maxDisplayNameLen+1)}, "DISPLAY_NAME_TOO_LONG"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			st := twoOrchestrators()
-			st.sessions["mer-5"] = domain.SessionRecord{ID: "mer-5", ProjectID: "mer", Kind: domain.KindOrchestrator, IsTerminated: true}
 			st.sessions["oth-1"] = domain.SessionRecord{ID: "oth-1", ProjectID: "oth", Kind: domain.KindOrchestrator}
 			fc := &fakeCommander{}
 			svc := &Service{manager: fc, store: st}

@@ -277,6 +277,11 @@ func (m *Manager) StartInterfaceTransition(
 	if !created {
 		return transition, ErrInterfaceTransitionInProgress
 	}
+	// While the session is still in terminal mode, so the handoff into Chat
+	// records its own context boundary.
+	if target == domain.SessionModeChat {
+		m.adoptRetiredOrchestratorChat(ctx, rec)
+	}
 	if err := m.launchInterfaceTransition(ctx, transition); err != nil {
 		return domain.SessionInterfaceTransition{}, err
 	}
