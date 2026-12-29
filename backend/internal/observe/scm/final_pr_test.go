@@ -183,6 +183,7 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 		url        string
 		terminated bool
 		noLive     bool // every session is closed
+		archived   bool
 		recorded   bool
 		want       bool
 	}{
@@ -191,6 +192,7 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 		{name: "no live session at all", obs: merged, url: url, terminated: true, noLive: true, want: true},
 		{name: "still open is left to discovery", obs: open, url: url},
 		{name: "already recorded", obs: merged, url: url, recorded: true},
+		{name: "archived project", obs: merged, url: url, terminated: true, noLive: true, archived: true},
 		{name: "another repository", obs: merged, url: "https://github.com/x/y/pull/9"},
 	}
 	for _, tt := range tests {
@@ -200,7 +202,11 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 				{ID: "p-orch", ProjectID: "p", Kind: domain.KindOrchestrator, IsTerminated: tt.terminated, TerminateOnPRMerge: true, Metadata: domain.SessionMetadata{Branch: "orchestrator/p-orch"}},
 				{ID: "p-1", ProjectID: "p", Kind: domain.KindWorker, IsTerminated: tt.noLive, Metadata: domain.SessionMetadata{Branch: "other"}},
 			}
-			store.projects["p"] = domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git"}
+			project := domain.ProjectRecord{ID: "p", RepoOriginURL: "https://github.com/o/r.git"}
+			if tt.archived {
+				project.ArchivedAt = time.Unix(1, 0).UTC()
+			}
+			store.projects["p"] = project
 			store.plans = []domain.WorkflowPlan{{ProjectID: "p", OrchestratorSessionID: "p-orch", IssueBranch: "feat/19-x", DefaultBranch: "main", FinalPRURL: tt.url}}
 			if tt.recorded {
 				store.prs["p-1"] = []domain.PullRequest{{URL: url, Number: 9, SessionID: "p-1", Merged: true, Provider: "github", Host: "github.com", Repo: "o/r"}}
@@ -222,6 +228,9 @@ func TestPoll_RecordsAMergedFinalPRThatWasNeverTracked(t *testing.T) {
 				if w.pr.Number == 9 {
 					written = append(written, w)
 				}
+			}
+			if tt.archived && len(provider.fetchBatches) != 0 {
+				t.Fatalf("fetches = %d, want none for an archived project", len(provider.fetchBatches))
 			}
 			if !tt.want {
 				if len(written) != 0 {

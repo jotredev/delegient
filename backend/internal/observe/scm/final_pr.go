@@ -198,7 +198,8 @@ func (o *Observer) hasPastFinalPRs(plans finalPRPlans) bool {
 // the plan's project.
 func (o *Observer) finalPRRef(ctx context.Context, plan domain.WorkflowPlan) (ports.SCMPRRef, bool) {
 	project, found, err := o.store.GetProject(ctx, string(plan.ProjectID))
-	if err != nil || !found {
+	// A removed project keeps its plans and sessions; it is not observed.
+	if err != nil || !found || !project.ArchivedAt.IsZero() {
 		return ports.SCMPRRef{}, false
 	}
 	origin, ok := o.provider.ParseRepository(project.RepoOriginURL)
