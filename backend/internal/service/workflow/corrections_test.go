@@ -62,3 +62,26 @@ func TestSnapshotIsNotReadyWhileAHumanThreadIsOpen(t *testing.T) {
 		}
 	}
 }
+
+// merge-sub refuses while any reviewer's latest verdict on the head asks for
+// changes, so another reviewer's later approval does not make the part ready.
+func TestSnapshotKeepsAChangeRequestAnotherReviewerDidNotLift(t *testing.T) {
+	plan := domain.WorkflowPlan{IssueBranch: "feat/19", Nodes: []domain.WorkflowNode{{ID: "a", WorkerSessionID: "wa"}}}
+	src := &srcFake{
+		sessions: map[domain.SessionID]domain.Session{"wa": workerSession("wa", domain.StatusPROpen)},
+		prs:      map[domain.SessionID][]domain.PRFacts{"wa": {{URL: "pa", TargetBranch: "feat/19", HeadSHA: "h", CI: domain.CIPassing, Mergeability: domain.MergeMergeable}}},
+		checks:   map[string][]domain.PullRequestCheck{"pa": {{Name: "build"}}},
+		review:   map[domain.SessionID]domain.Review{"wa": {ID: "codex"}},
+		runs: map[domain.SessionID][]domain.ReviewRun{"wa": {
+			{ID: "r2", ReviewID: "codex", TargetSHA: "h", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictApproved},
+			{ID: "r1", ReviewID: "claude", TargetSHA: "h", Status: domain.ReviewRunCompleted, Verdict: domain.VerdictChangesRequested},
+		}},
+	}
+	snap, err := NewSnapshotReader(src).Snapshot(context.Background(), plan.Nodes[0], plan, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := snap.State(); got == domain.NodeReadyToIntegrate {
+		t.Fatalf("state = %s with a change request still standing", got)
+	}
+}

@@ -217,16 +217,18 @@ func (r *SnapshotReader) Snapshot(ctx context.Context, node domain.WorkflowNode,
 			snap.Facts.ReviewRunning = true
 		}
 	}
+	// Each reviewer agent's newest verdict counts while it applies to the PR's
+	// current head, as merge-sub reads it: a newer commit makes a request stale
+	// until re-review, and one reviewer's approval does not lift another's.
+	decided := map[string]bool{}
 	for _, run := range snap.Runs {
-		if run.Verdict == domain.VerdictNone {
+		if run.Verdict == domain.VerdictNone || decided[run.ReviewID] {
 			continue
 		}
-		// The newest verdict decides, but only while it still applies to the PR's
-		// current head: a newer commit makes the request stale until re-review.
+		decided[run.ReviewID] = true
 		if run.Verdict == domain.VerdictChangesRequested && (!hasSub || sub.HeadSHA == "" || run.TargetSHA == sub.HeadSHA) {
 			snap.Facts.ChangesRequested = true
 		}
-		break
 	}
 	return snap, nil
 }
