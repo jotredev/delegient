@@ -1229,6 +1229,8 @@ type SessionPreviewResponse struct {
 // RenameSessionRequest is the body of PATCH /api/v1/sessions/{sessionId}.
 type RenameSessionRequest struct {
 	DisplayName string `json:"displayName" minLength:"1" maxLength:"100"`
+	// CallerSessionID is supplied by `delegient session rename` inside a Delegient session.
+	CallerSessionID domain.SessionID `json:"callerSessionId,omitempty"`
 }
 
 // SetSessionReviewerRequest sets the durable reviewer preference for a session.

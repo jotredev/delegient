@@ -27690,6 +27690,8 @@ components:
       type: object
     RenameSessionRequest:
       properties:
+        callerSessionId:
+          type: string
         displayName:
           maxLength: 100
           minLength: 1

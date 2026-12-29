@@ -1642,6 +1642,11 @@ func (s *Service) Rename(ctx context.Context, id domain.SessionID, displayName s
 	if !ok {
 		return apierr.NotFound("SESSION_NOT_FOUND", "Unknown session")
 	}
+	if rec.Kind == domain.KindOrchestrator && actionCaller(ctx) != "" {
+		// Only the person names an orchestrator; an agent running
+		// `delegient session rename` (itself or a worker) must not replace that name.
+		return apierr.Invalid("ORCHESTRATOR_RENAME_BY_AGENT", "Only the person can rename an orchestrator", nil)
+	}
 	renamed, err := s.store.RenameSession(ctx, id, displayName, time.Now().UTC())
 	if err != nil {
 		wrapped := fmt.Errorf("rename %s: %w", id, err)

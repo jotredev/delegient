@@ -836,6 +836,23 @@ func TestSessionRenameRenamesAnOrchestrator(t *testing.T) {
 	}
 }
 
+// An agent's `delegient session rename` never replaces the name a person gave an
+// orchestrator, whether the agent is the orchestrator itself or one of its workers.
+func TestSessionRenameRefusesAnAgentRenamingAnOrchestrator(t *testing.T) {
+	for _, caller := range []domain.SessionID{"mer-1", "mer-2"} {
+		st := newFakeStore()
+		st.sessions["mer-1"] = domain.SessionRecord{ID: "mer-1", ProjectID: "mer", Kind: domain.KindOrchestrator, DisplayName: "Billing"}
+		err := (&Service{store: st}).Rename(WithActionCaller(context.Background(), caller), "mer-1", "Self chosen")
+		var e *apierr.Error
+		if !errors.As(err, &e) || e.Kind != apierr.KindInvalid || e.Code != "ORCHESTRATOR_RENAME_BY_AGENT" {
+			t.Fatalf("caller=%s: err = %v, want ORCHESTRATOR_RENAME_BY_AGENT", caller, err)
+		}
+		if got := st.sessions["mer-1"].DisplayName; got != "Billing" {
+			t.Fatalf("caller=%s: display name = %q, want Billing", caller, got)
+		}
+	}
+}
+
 func TestSessionRenameRejectsOverlongDisplayName(t *testing.T) {
 	st := newFakeStore()
 	st.sessions["mer-1"] = domain.SessionRecord{ID: "mer-1", ProjectID: "mer"}

@@ -9686,6 +9686,7 @@ export interface components {
             removedStorageDir: boolean;
         };
         RenameSessionRequest: {
+            callerSessionId?: string;
             displayName: string;
         };
         RenameSessionResponse: {
