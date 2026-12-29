@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -641,5 +642,13 @@ func TestStateSinceKeepsTheMomentAFinalStateStarted(t *testing.T) {
 	})
 	if !got.Equal(*endAt(100)) {
 		t.Fatalf("stateSince = %v, want the integration time", got)
+	}
+}
+
+func TestPlanOwnedByAnotherOrchestratorMapsToConflict(t *testing.T) {
+	err := mapStoreError(&domain.WorkflowIssueOwnedError{IssueNumber: 19, Owner: "p1-1"})
+	assertAPIError(t, err, apierr.KindConflict, "WORKFLOW_ISSUE_OWNED")
+	if !strings.Contains(err.Error(), "p1-1") {
+		t.Fatalf("message %q does not name the owner", err)
 	}
 }

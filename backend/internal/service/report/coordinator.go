@@ -57,7 +57,7 @@ type DeliveryStore interface {
 	GetSession(context.Context, domain.SessionID) (domain.SessionRecord, bool, error)
 	ListPendingReportSchedule(context.Context, int64) ([]domain.ReportRecord, error)
 	ListPendingReportsOfDoneProjects(context.Context) ([]domain.ReportRecord, error)
-	ClaimPendingReportBatch(context.Context, domain.ProjectID, string, time.Time) ([]domain.ReportRecord, error)
+	ClaimPendingReportBatch(context.Context, domain.ProjectID, string, time.Time, func(domain.SessionID) bool) ([]domain.ReportRecord, error)
 	AcknowledgeReportBatch(context.Context, domain.ProjectID, string, time.Time) (int, error)
 	ReleaseReportBatch(context.Context, domain.ProjectID, string, time.Time, string) (int, error)
 	DeferReportBatch(context.Context, domain.ProjectID, string, time.Time, string) (int, error)
@@ -86,12 +86,12 @@ type Coordinator struct {
 	failureAckedSeq     map[domain.ProjectID]int
 	wake                chan struct{}
 	mu                  sync.Mutex
-	// earlyHold pauses early flush for a project whose last attempt, early or
+	// earlyHold pauses early flush for a route whose last attempt, early or
 	// due, left its batch pending (busy orchestrator, failed submit, or coalesced
 	// stuck deferral). Those deferrals cannot move a done row's later settlement
 	// deadline, and early flush does not wait for a retry time, so without the
 	// hold every wake would retry at once. Guarded by mu.
-	earlyHold map[domain.ProjectID]time.Time
+	earlyHold map[reportRoute]time.Time
 	// started prevents immediate retries of batches recovered after restart.
 	started time.Time
 }
@@ -142,7 +142,7 @@ func NewCoordinator(d CoordinatorDeps) *Coordinator {
 		failureSeq:          make(map[domain.ProjectID]int),
 		failureAckedSeq:     make(map[domain.ProjectID]int),
 		wake:                make(chan struct{}, 1),
-		earlyHold:           make(map[domain.ProjectID]time.Time),
+		earlyHold:           make(map[reportRoute]time.Time),
 		started:             d.Now().UTC(),
 	}
 }
@@ -201,7 +201,7 @@ func (c *Coordinator) run(ctx context.Context) {
 
 // RunDue performs bounded due delivery and returns the delay until the next
 // durable deadline. A pending done batch is flushed before its settlement
-// deadline once no other worker of its project is still working (see
+// deadline once no other worker of its orchestrator is still working (see
 // nextEarlyFlush). Tests call it directly with fake time.
 func (c *Coordinator) RunDue(ctx context.Context) (time.Duration, error) {
 	if c == nil || c.store == nil || c.delivery == nil {
@@ -219,67 +219,79 @@ func (c *Coordinator) RunDue(ctx context.Context) (time.Duration, error) {
 			return -1, nil
 		}
 		now := c.now().UTC()
-		projectID := pending[0].ProjectID
+		var route reportRoute
 		if pending[0].AvailableAt.After(now) {
 			delay := pending[0].AvailableAt.Sub(now)
 			early, wait, err := c.nextEarlyFlush(ctx, now)
 			if err != nil {
 				return c.retryDelay, err
 			}
-			if early == "" {
+			if early == (reportRoute{}) {
 				if wait > 0 && wait < delay {
 					delay = wait
 				}
 				return delay, nil
 			}
-			projectID = early
+			route = early
+		} else {
+			router, err := c.router(ctx, pending[0].ProjectID)
+			if err != nil {
+				return c.retryDelay, err
+			}
+			route = reportRoute{pending[0].ProjectID, router.of(pending[0].SessionID)}
 		}
-		// Held until a batch of the project is delivered (see deliverProject).
-		c.earlyHold[projectID] = now.Add(OrchestratorBusyRetry)
-		if err := c.deliverProject(ctx, projectID); err != nil {
+		// Held until a batch of the route is delivered (see deliverRoute).
+		c.earlyHold[route] = now.Add(OrchestratorBusyRetry)
+		if err := c.deliverRoute(ctx, route); err != nil {
 			return c.retryDelay, err
 		}
 	}
 }
 
-// nextEarlyFlush returns a project whose pending done batch may be delivered
+// nextEarlyFlush returns a route whose pending done batch may be delivered
 // before its settlement deadline, or the shortest remaining debounce or hold
-// among projects that only wait for time. Projects whose other workers are
-// still working wait for an activity wake or the deadline.
-func (c *Coordinator) nextEarlyFlush(ctx context.Context, now time.Time) (domain.ProjectID, time.Duration, error) {
+// among routes that only wait for time. Routes whose other workers are still
+// working wait for an activity wake or the deadline.
+func (c *Coordinator) nextEarlyFlush(ctx context.Context, now time.Time) (reportRoute, time.Duration, error) {
 	pending, err := c.store.ListPendingReportsOfDoneProjects(ctx)
 	if err != nil {
-		return "", 0, err
+		return reportRoute{}, 0, err
 	}
-	var projects []domain.ProjectID
-	byProject := map[domain.ProjectID][]domain.ReportRecord{}
+	var routes []reportRoute
+	byRoute := map[reportRoute][]domain.ReportRecord{}
+	routers := map[domain.ProjectID]reportRouter{}
 	for _, report := range pending {
-		if _, seen := byProject[report.ProjectID]; !seen {
-			projects = append(projects, report.ProjectID)
+		router, loaded := routers[report.ProjectID]
+		if !loaded {
+			if router, err = c.router(ctx, report.ProjectID); err != nil {
+				return reportRoute{}, 0, err
+			}
+			routers[report.ProjectID] = router
 		}
-		byProject[report.ProjectID] = append(byProject[report.ProjectID], report)
+		route := reportRoute{report.ProjectID, router.of(report.SessionID)}
+		if _, seen := byRoute[route]; !seen {
+			routes = append(routes, route)
+		}
+		byRoute[route] = append(byRoute[route], report)
 	}
-	for projectID := range c.earlyHold {
-		if _, pending := byProject[projectID]; !pending {
-			delete(c.earlyHold, projectID)
+	for route := range c.earlyHold {
+		if _, pending := byRoute[route]; !pending {
+			delete(c.earlyHold, route)
 		}
 	}
 	var wait time.Duration
-	for _, projectID := range projects {
-		first := byProject[projectID][0]
-		if !claimsDone(byProject[projectID]) {
+	for _, route := range routes {
+		first := byRoute[route][0]
+		if !claimsDone(byRoute[route]) {
 			// The next claim would take another batch first, for example one
 			// deferred until a retry time. It goes out when it is due.
 			continue
 		}
-		flushAt, ok, err := c.earlyFlushAt(ctx, projectID, byProject[projectID])
-		if err != nil {
-			return "", 0, err
-		}
+		flushAt, ok := earlyFlushAt(routers[route.project], route, byRoute[route])
 		if !ok {
 			continue
 		}
-		if hold := c.earlyHold[projectID]; hold.After(flushAt) {
+		if hold := c.earlyHold[route]; hold.After(flushAt) {
 			flushAt = hold
 		}
 		// Only the original done settlement deadline may be shortened. An
@@ -293,17 +305,17 @@ func (c *Coordinator) nextEarlyFlush(ctx context.Context, now time.Time) (domain
 			flushAt = retry
 		}
 		if !flushAt.After(now) {
-			return projectID, 0, nil
+			return route, 0, nil
 		}
 		if d := flushAt.Sub(now); wait == 0 || d < wait {
 			wait = d
 		}
 	}
-	return "", wait, nil
+	return reportRoute{}, wait, nil
 }
 
-// claimsDone reports whether the next claim for a project takes a done report.
-// pending holds the project's pending reports in claim order: the first one
+// claimsDone reports whether the next claim for a route takes a done report.
+// pending holds the route's pending reports in claim order: the first one
 // names the batch a claim takes, and unbatched reports join a new batch.
 func claimsDone(pending []domain.ReportRecord) bool {
 	for _, report := range pending {
@@ -314,17 +326,14 @@ func claimsDone(pending []domain.ReportRecord) bool {
 	return false
 }
 
-// earlyFlushAt reports when a project's pending done batch may flush early.
-// Live workers that are active or provisioning hold the batch unless they have
-// already reported done. Without an active orchestrator the batch keeps its
-// deadline, so no retry loop starts early.
-func (c *Coordinator) earlyFlushAt(ctx context.Context, projectID domain.ProjectID, pending []domain.ReportRecord) (time.Time, bool, error) {
-	recs, err := c.store.ListSessions(ctx, projectID)
-	if err != nil {
-		return time.Time{}, false, err
-	}
-	if _, ok := newestOrchestrator(recs); !ok {
-		return time.Time{}, false, nil
+// earlyFlushAt reports when a route's pending done batch may flush early. The
+// orchestrator's live workers that are active or provisioning hold the batch
+// unless they have already reported done. Without an active orchestrator the
+// batch keeps its deadline, so no retry loop starts early.
+func earlyFlushAt(router reportRouter, route reportRoute, pending []domain.ReportRecord) (time.Time, bool) {
+	target, ok := router.byID[route.orchestrator]
+	if !ok || target.Activity.State == domain.ActivityExited {
+		return time.Time{}, false
 	}
 	reporters := map[domain.SessionID]bool{}
 	var settled time.Time
@@ -337,13 +346,13 @@ func (c *Coordinator) earlyFlushAt(ctx context.Context, projectID domain.Project
 			settled = report.CreatedAt
 		}
 	}
-	for _, rec := range recs {
-		if rec.Kind != domain.KindWorker || rec.IsTaskPreparation {
+	for _, rec := range router.recs {
+		if rec.Kind != domain.KindWorker || rec.IsTaskPreparation || router.of(rec.ID) != route.orchestrator {
 			continue
 		}
 		if !rec.IsTerminated && (rec.Activity.State == domain.ActivityActive || rec.ProvisionState.IsProvisioning()) {
 			if !reporters[rec.ID] {
-				return time.Time{}, false, nil
+				return time.Time{}, false
 			}
 			continue
 		}
@@ -351,20 +360,32 @@ func (c *Coordinator) earlyFlushAt(ctx context.Context, projectID domain.Project
 			settled = rec.Activity.LastActivityAt
 		}
 	}
-	return settled.Add(domain.ReportEarlyFlushDebounce), true, nil
+	return settled.Add(domain.ReportEarlyFlushDebounce), true
 }
 
-func (c *Coordinator) deliverProject(ctx context.Context, projectID domain.ProjectID) error {
-	target, ok, err := c.activeOrchestrator(ctx, projectID)
+func (c *Coordinator) deliverRoute(ctx context.Context, route reportRoute) error {
+	router, err := c.router(ctx, route.project)
 	if err != nil {
 		return err
 	}
-	if !ok {
-		return fmt.Errorf("project %s has no active orchestrator", projectID)
+	// An owner whose agent exited keeps its reports while another orchestrator
+	// is live: they are its work, not the other's. They wait for it to resume.
+	target, ok := router.byID[route.orchestrator]
+	exited := target.Activity.State == domain.ActivityExited
+	if !ok || (exited && router.newest == "") {
+		return fmt.Errorf("project %s has no active orchestrator", route.project)
 	}
-	batch, err := c.claim(ctx, projectID)
+	batch, err := c.claim(ctx, route, router)
 	if err != nil || len(batch.Reports) == 0 {
 		return err
+	}
+	if exited {
+		cause := fmt.Errorf("orchestrator %s is not running", target.ID)
+		if c.isExpired(batch) {
+			return c.fail(ctx, batch, cause)
+		}
+		_, deferErr := c.store.DeferReportBatch(ctx, batch.ProjectID, batch.Token, c.now().UTC().Add(OrchestratorBusyRetry), cause.Error())
+		return deferErr
 	}
 	// Terminal orchestrators queue typed input during a turn, and a Ctrl-C
 	// there cancels the running turn or a prompt that was just submitted, so
@@ -414,17 +435,50 @@ func (c *Coordinator) deliverProject(ctx context.Context, projectID domain.Proje
 		c.failureAckedSeq[batch.ProjectID] = batch.FailureCheckpoint
 	}
 	// Accepted, so a separate pending batch need not wait out the hold.
-	delete(c.earlyHold, projectID)
+	delete(c.earlyHold, route)
 	return nil
 }
 
-func (c *Coordinator) activeOrchestrator(ctx context.Context, projectID domain.ProjectID) (domain.SessionRecord, bool, error) {
+// reportRoute is one orchestrator's share of a project's reports. Batches are
+// scheduled, claimed and delivered per route.
+type reportRoute struct {
+	project      domain.ProjectID
+	orchestrator domain.SessionID // empty when no orchestrator can take them
+}
+
+// reportRouter resolves which orchestrator each session of one project reports
+// to, from a single read of its sessions.
+type reportRouter struct {
+	recs   []domain.SessionRecord
+	byID   map[domain.SessionID]domain.SessionRecord
+	newest domain.SessionID
+}
+
+func newReportRouter(recs []domain.SessionRecord) reportRouter {
+	r := reportRouter{recs: recs, byID: make(map[domain.SessionID]domain.SessionRecord, len(recs))}
+	for _, rec := range recs {
+		r.byID[rec.ID] = rec
+	}
+	newest, _ := newestOrchestrator(recs)
+	r.newest = newest.ID
+	return r
+}
+
+// of names the sender's own orchestrator while it is not terminated, else the
+// project's newest live one (senders with no owner, or whose owner ended).
+func (r reportRouter) of(sender domain.SessionID) domain.SessionID {
+	if owner, ok := r.byID[r.byID[sender].OrchestratorSessionID]; ok && owner.Kind == domain.KindOrchestrator && !owner.IsTerminated {
+		return owner.ID
+	}
+	return r.newest
+}
+
+func (c *Coordinator) router(ctx context.Context, projectID domain.ProjectID) (reportRouter, error) {
 	recs, err := c.store.ListSessions(ctx, projectID)
 	if err != nil {
-		return domain.SessionRecord{}, false, err
+		return reportRouter{}, err
 	}
-	selected, ok := newestOrchestrator(recs)
-	return selected, ok, nil
+	return newReportRouter(recs), nil
 }
 
 func newestOrchestrator(recs []domain.SessionRecord) (domain.SessionRecord, bool) {
@@ -442,7 +496,9 @@ func newestOrchestrator(recs []domain.SessionRecord) (domain.SessionRecord, bool
 
 // PreparedBatch is a token-fenced durable batch awaiting acceptance.
 type PreparedBatch struct {
-	ProjectID          domain.ProjectID
+	ProjectID domain.ProjectID
+	// Orchestrator is the session the batch was claimed for.
+	Orchestrator       domain.SessionID
 	Token              string
 	ID                 string
 	Reports            []domain.ReportRecord
@@ -450,9 +506,12 @@ type PreparedBatch struct {
 	FailureCheckpoint  int
 }
 
-func (c *Coordinator) claim(ctx context.Context, projectID domain.ProjectID) (PreparedBatch, error) {
+func (c *Coordinator) claim(ctx context.Context, route reportRoute, router reportRouter) (PreparedBatch, error) {
 	token := c.newToken()
-	reports, err := c.store.ClaimPendingReportBatch(ctx, projectID, token, c.now().UTC())
+	projectID := route.project
+	reports, err := c.store.ClaimPendingReportBatch(ctx, projectID, token, c.now().UTC(), func(sender domain.SessionID) bool {
+		return router.of(sender) == route.orchestrator
+	})
 	for i := range reports {
 		session, found, lookupErr := c.store.GetSession(ctx, reports[i].SessionID)
 		if lookupErr == nil && found {
@@ -467,6 +526,7 @@ func (c *Coordinator) claim(ctx context.Context, projectID domain.ProjectID) (Pr
 	checkpoint := c.failureSeq[projectID]
 	return PreparedBatch{
 		ProjectID:          projectID,
+		Orchestrator:       route.orchestrator,
 		Token:              token,
 		ID:                 batchID,
 		Reports:            reports,
@@ -493,7 +553,7 @@ func (c *Coordinator) undeliveredReportsLocked(projectID domain.ProjectID) int {
 	return diff
 }
 
-// PreparePiggyback claims pending reports for the active Chat orchestrator.
+// PreparePiggyback claims the pending reports routed to a Chat orchestrator.
 // The caller must acknowledge only after its user message is durably accepted.
 func (c *Coordinator) PreparePiggyback(ctx context.Context, target domain.SessionID) (PreparedBatch, error) {
 	if c == nil || c.store == nil {
@@ -508,7 +568,17 @@ func (c *Coordinator) PreparePiggyback(ctx context.Context, target domain.Sessio
 	}
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	return c.claim(ctx, rec.ProjectID)
+	recs, err := c.store.ListSessions(ctx, rec.ProjectID)
+	if err != nil {
+		return PreparedBatch{}, err
+	}
+	// It is taking a user turn right now, so an exited activity state is stale.
+	for i := range recs {
+		if recs[i].ID == target {
+			recs[i].Activity.State = domain.ActivityIdle
+		}
+	}
+	return c.claim(ctx, reportRoute{rec.ProjectID, target}, newReportRouter(recs))
 }
 
 // AcceptPiggyback acknowledges reports after the combined user turn is accepted.
@@ -568,8 +638,9 @@ func (c *Coordinator) retryLater(ctx context.Context, batch PreparedBatch, cause
 	} else if _, deferErr := c.store.DeferReportBatch(ctx, batch.ProjectID, batch.Token, retryAt, cause.Error()); deferErr != nil {
 		return errors.Join(cause, deferErr)
 	}
-	if retryAt.After(c.earlyHold[batch.ProjectID]) && batch.hasState(domain.ReportDone) {
-		c.earlyHold[batch.ProjectID] = retryAt
+	route := reportRoute{batch.ProjectID, batch.Orchestrator}
+	if retryAt.After(c.earlyHold[route]) && batch.hasState(domain.ReportDone) {
+		c.earlyHold[route] = retryAt
 	}
 	return cause
 }

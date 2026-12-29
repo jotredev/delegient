@@ -972,14 +972,14 @@ func (s *coordinatorStore) ListPendingReportsOfDoneProjects(context.Context) ([]
 	sortReports(pending)
 	return pending, nil
 }
-func (s *coordinatorStore) ClaimPendingReportBatch(_ context.Context, project domain.ProjectID, token string, at time.Time) ([]domain.ReportRecord, error) {
+func (s *coordinatorStore) ClaimPendingReportBatch(_ context.Context, project domain.ProjectID, token string, at time.Time, include func(domain.SessionID) bool) ([]domain.ReportRecord, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	// Like the store: the project's earliest scheduled report names the batch,
 	// and unbatched reports join it only when that report is unbatched too.
 	var scheduled []domain.ReportRecord
 	for _, rec := range s.reports {
-		if rec.ProjectID == project && rec.DeliveryState == domain.ReportPending {
+		if rec.ProjectID == project && rec.DeliveryState == domain.ReportPending && (include == nil || include(rec.SessionID)) {
 			scheduled = append(scheduled, rec)
 		}
 	}
@@ -993,7 +993,7 @@ func (s *coordinatorStore) ClaimPendingReportBatch(_ context.Context, project do
 	}
 	var claimed []domain.ReportRecord
 	for i := range s.reports {
-		if s.reports[i].ProjectID == project && s.reports[i].DeliveryState == domain.ReportPending {
+		if s.reports[i].ProjectID == project && s.reports[i].DeliveryState == domain.ReportPending && (include == nil || include(s.reports[i].SessionID)) {
 			if s.reports[i].DeliveryBatchID != batchID && (s.reports[i].DeliveryBatchID != "" || scheduled[0].DeliveryBatchID != "") {
 				continue
 			}
@@ -1132,4 +1132,83 @@ func (d *coordinatorDelivery) submitted() []coordinatorSubmission {
 func (d *coordinatorDelivery) Interrupt(_ context.Context, target domain.SessionID) error {
 	d.interrupts = append(d.interrupts, target)
 	return nil
+}
+
+func twoOrchestratorSessions(now time.Time) []domain.SessionRecord {
+	orch := func(id domain.SessionID, age time.Duration) domain.SessionRecord {
+		return domain.SessionRecord{ID: id, ProjectID: "p", Kind: domain.KindOrchestrator, Mode: domain.SessionModeChat, CreatedAt: now.Add(age)}
+	}
+	worker := func(id, owner domain.SessionID) domain.SessionRecord {
+		return domain.SessionRecord{ID: id, ProjectID: "p", Kind: domain.KindWorker, OrchestratorSessionID: owner}
+	}
+	return []domain.SessionRecord{orch("orch-a", 0), orch("orch-b", time.Second), worker("wa", "orch-a"), worker("wb", "orch-b"), worker("manual", "")}
+}
+
+func TestCoordinatorDeliversEachOrchestratorItsOwnWorkersReports(t *testing.T) {
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	store := newCoordinatorStore(now)
+	store.sessions = twoOrchestratorSessions(now)
+	store.add(reportAt("a", "wa", now, now, "from a"), reportAt("b", "wb", now, now, "from b"), reportAt("m", "manual", now, now, "from manual"))
+	delivery := &coordinatorDelivery{}
+	c := NewCoordinator(CoordinatorDeps{Store: store, Delivery: delivery, Now: func() time.Time { return now }})
+	if _, err := c.RunDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	got := map[domain.SessionID]string{}
+	for _, s := range delivery.submissions {
+		got[s.target] += s.message
+	}
+	if len(delivery.submissions) != 2 || !strings.Contains(got["orch-a"], "from a") || strings.Contains(got["orch-a"], "from b") ||
+		strings.Contains(got["orch-a"], "from manual") || !strings.Contains(got["orch-b"], "from b") || !strings.Contains(got["orch-b"], "from manual") {
+		t.Fatalf("submissions = %#v", delivery.submissions)
+	}
+}
+
+func TestCoordinatorPiggybackAndOwnerFallbacks(t *testing.T) {
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	store := newCoordinatorStore(now)
+	store.sessions = twoOrchestratorSessions(now)
+	store.add(reportAt("b", "wb", now, now.Add(time.Hour), "from b"))
+	delivery := &coordinatorDelivery{}
+	c := NewCoordinator(CoordinatorDeps{Store: store, Delivery: delivery, Now: func() time.Time { return now }})
+	if batch, err := c.PreparePiggyback(context.Background(), "orch-a"); err != nil || len(batch.Reports) != 0 {
+		t.Fatalf("orch-a took another's reports: %v, %v", batch.Reports, err)
+	}
+	// An owner that is not running keeps its reports; an ended one hands them on.
+	store.sessions[1].Activity.State = domain.ActivityExited
+	now = now.Add(time.Hour)
+	if _, err := c.RunDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(delivery.submissions) != 0 {
+		t.Fatalf("submissions = %#v, want none while orch-b is exited", delivery.submissions)
+	}
+	store.sessions[1].IsTerminated = true
+	now = now.Add(OrchestratorBusyRetry)
+	store.reports[0].AvailableAt = now
+	if _, err := c.RunDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(delivery.submissions) != 1 || delivery.submissions[0].target != "orch-a" {
+		t.Fatalf("submissions = %#v, want orch-a after orch-b ended", delivery.submissions)
+	}
+}
+
+func TestCoordinatorEarlyFlushIgnoresAnotherOrchestratorsWorkers(t *testing.T) {
+	now := time.Date(2026, 12, 28, 10, 0, 0, 0, time.UTC)
+	store := newCoordinatorStore(now)
+	store.sessions = twoOrchestratorSessions(now)
+	store.sessions[3].Activity.State = domain.ActivityActive // wb
+	done := reportAt("a", "wa", now, now.Add(time.Hour), "a done")
+	done.State = domain.ReportDone
+	store.add(done)
+	delivery := &coordinatorDelivery{}
+	c := NewCoordinator(CoordinatorDeps{Store: store, Delivery: delivery, Now: func() time.Time { return now }})
+	now = now.Add(domain.ReportEarlyFlushDebounce)
+	if _, err := c.RunDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(delivery.submissions) != 1 || delivery.submissions[0].target != "orch-a" {
+		t.Fatalf("submissions = %#v, want an early flush to orch-a", delivery.submissions)
+	}
 }

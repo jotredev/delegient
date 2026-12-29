@@ -7,6 +7,7 @@ import (
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
 	"github.com/aoagents/agent-orchestrator/backend/internal/ports"
+	sessionsvc "github.com/aoagents/agent-orchestrator/backend/internal/service/session"
 )
 
 // noticeOrigin tags the queue's messages to orchestrators as Delegient's own.
@@ -33,31 +34,42 @@ func removedNotice(e domain.QueuedSpawn) string {
 }
 
 // tellOrchestrator sends a notice to the orchestrator that asked for the task
-// while it is live, else to the project's newest live orchestrator. With none,
-// the notice stays in the log only.
+// while it is live, else to the one the asking session belongs to, else to the
+// project's newest live orchestrator. With none, the notice stays in the log
+// only.
 func (s *Service) tellOrchestrator(ctx context.Context, e domain.QueuedSpawn, text string) {
 	if e.Request.ParentSessionID == "" {
 		// The person queued it from the app; no orchestrator asked for it.
 		s.d.Log.Info("worker queue: a task the user queued", "project", e.ProjectID, "notice", text)
 		return
 	}
-	orchestrators, err := s.orchestrators(ctx, e.ProjectID)
+	// Every session, not only orchestrators: the asker may be a worker.
+	sessions, err := s.d.Sessions.List(ctx, sessionsvc.ListFilter{ProjectID: e.ProjectID})
 	if err != nil {
 		s.d.Log.Warn("worker queue: list orchestrators for a notice", "project", e.ProjectID, "err", err)
 		return
 	}
+	var owner domain.SessionID
+	for _, sess := range sessions {
+		if sess.ID == e.Request.ParentSessionID {
+			owner = sess.OrchestratorSessionID
+		}
+	}
 	var to domain.Session
-	found := false
-	for _, o := range orchestrators {
+	found, rank := false, 0
+	for _, o := range sessions {
 		if o.Kind != domain.KindOrchestrator || o.IsTerminated || o.Activity.State == domain.ActivityExited {
 			continue
 		}
-		if o.ID == e.Request.ParentSessionID {
-			to, found = o, true
-			break
+		r := 1
+		switch o.ID {
+		case e.Request.ParentSessionID:
+			r = 3
+		case owner:
+			r = 2
 		}
-		if !found || o.CreatedAt.After(to.CreatedAt) {
-			to, found = o, true
+		if r > rank || (r == rank && o.CreatedAt.After(to.CreatedAt)) {
+			to, found, rank = o, true, r
 		}
 	}
 	if !found {

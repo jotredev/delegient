@@ -15,6 +15,9 @@ import (
 // which project.
 type CallerResolver interface {
 	OrchestratorProject(ctx context.Context, sessionID string) (projectID string, ok bool, err error)
+	// PROwnerOrchestrator names the live orchestrator whose work the PR is,
+	// empty when no live one owns it.
+	PROwnerOrchestrator(ctx context.Context, prURL string) (sessionID string, err error)
 }
 
 // SubPRProject is what the orchestrator guards need to know about the project
@@ -74,8 +77,21 @@ func (s *ActionService) orchestratorCaller(ctx context.Context) (projectID strin
 	return projectID, ok, nil
 }
 
+// guardPROwner refuses an orchestrator acting on another live orchestrator's
+// PR. A PR with no live owner stays open to any orchestrator of its project.
+func (s *ActionService) guardPROwner(ctx context.Context, prURL string) error {
+	owner, err := s.callers.PROwnerOrchestrator(ctx, prURL)
+	if err != nil {
+		return fmt.Errorf("resolve pull request owner: %w", err)
+	}
+	if owner != "" && owner != caller.From(ctx) {
+		return fmt.Errorf("%w: it belongs to orchestrator %s", ErrSubPRNotOwner, owner)
+	}
+	return nil
+}
+
 // guardOrchestratorTarget refuses an orchestrator caller whose merge would land
-// in the project's default branch. Humans and workers are never limited here.
+// in the project's default branch or that is another orchestrator's PR. Humans and workers are never limited here.
 // An orchestrator whose project or default branch cannot be resolved is refused
 // too, so the guard fails closed.
 func (s *ActionService) guardOrchestratorTarget(ctx context.Context, prURL, targetBranch string) error {
@@ -93,7 +109,10 @@ func (s *ActionService) guardOrchestratorTarget(ctx context.Context, prURL, targ
 	if err != nil {
 		return fmt.Errorf("%w: resolve project default branch: %w", ErrPRDefaultBranchForbidden, err)
 	}
-	return checkNotDefaultBranch(project, targetBranch)
+	if err := checkNotDefaultBranch(project, targetBranch); err != nil {
+		return err
+	}
+	return s.guardPROwner(ctx, prURL)
 }
 
 // IsIssueBranchPR reports whether pr is a sub-PR into an orchestrator issue
@@ -163,6 +182,9 @@ func (s *ActionService) MergeSubPR(ctx context.Context, request SubPRMergeReques
 	}
 	if project.ProjectID != callerProject {
 		return MergeResult{}, ErrSubPRNotOrchestrator
+	}
+	if err := s.guardPROwner(ctx, tracked.URL); err != nil {
+		return MergeResult{}, err
 	}
 	if !project.HasRepo {
 		return MergeResult{}, fmt.Errorf("%w: the project has no GitHub remote", ErrPRPreconditions)
@@ -269,6 +291,9 @@ func (s *ActionService) SyncBranch(ctx context.Context, request SyncBranchReques
 	}
 	if project.ProjectID != callerProject {
 		return ErrSubPRNotOrchestrator
+	}
+	if err := s.guardPROwner(ctx, tracked.URL); err != nil {
+		return err
 	}
 	def := strings.TrimSpace(project.DefaultBranch)
 	if def == "" || strings.TrimSpace(tracked.TargetBranch) != def || strings.TrimSpace(tracked.SourceBranch) == def {

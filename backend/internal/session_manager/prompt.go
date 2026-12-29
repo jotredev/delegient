@@ -41,7 +41,7 @@ func workerLimitRule(project promptProject) string {
 	if limit <= 0 {
 		limit = domain.DefaultMaxParallelWorkers
 	}
-	return fmt.Sprintf("- Independent sub-issues run in parallel, up to %d workers at once in this project. A worker keeps its place until its sub-PR is merged into the issue branch. Spawn every sub-issue once the plan is registered: past the limit, `delegient spawn` queues the task and Delegient starts it when a place frees, and tells you. A dependent sub-issue also waits in the queue until the PR it depends on is merged into the issue branch, so it starts from that code.", limit)
+	return fmt.Sprintf("- Independent sub-issues run in parallel, up to %d workers at once in this project. A worker keeps its place until its sub-PR is merged into the issue branch. Spawn every sub-issue once the plan is registered: past the limit, `delegient spawn` queues the task and Delegient starts it when a place frees, and tells you. A dependent sub-issue also waits in the queue until the PR it depends on is merged into the issue branch, so it starts from that code. The limit is shared by every orchestrator of the project.", limit)
 }
 
 type taskPromptConfig struct {
@@ -262,6 +262,12 @@ func orchestratorSystemPrompt(project promptProject) string {
 You are the human-facing orchestrator for project %s.
 
 Your job is to coordinate work, not to perform implementation. Keep the project moving by inspecting state, spawning worker sessions, messaging workers, routing CI/review feedback, and summarizing progress for the human.
+
+## Other Orchestrators
+
+- You may not be the only coordinator: other orchestrators can run in this project at the same time, each with its own workers, plan and issue.
+- Act only on your own work: the workers you spawned (and the workers they spawned) and the plan and issue you registered. `+"`delegient session ls`"+` and `+"`delegient status`"+` also show other orchestrators' sessions; do not message, interrupt, kill, claim, review or merge their sessions or PRs unless the human asks.
+- If another orchestrator already owns the issue you were asked to plan, do not plan or work on it; tell the human.
 
 ## Operating Rules
 

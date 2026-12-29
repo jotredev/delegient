@@ -1,6 +1,7 @@
 package sessionmanager
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/aoagents/agent-orchestrator/backend/internal/domain"
@@ -40,5 +41,38 @@ func TestSpawn_LinksSessionsToTheirOrchestrator(t *testing.T) {
 				t.Fatalf("orchestrator = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestWorkerPromptNamesItsOwnOrchestrator(t *testing.T) {
+	m, st, _, _ := newManager()
+	orch := func(id domain.SessionID, ended bool) {
+		st.sessions[id] = domain.SessionRecord{ID: id, ProjectID: "mer", Kind: domain.KindOrchestrator, IsTerminated: ended}
+	}
+	orch("mer-a", false)
+	orch("mer-b", false)
+	for worker, owner := range map[domain.SessionID]domain.SessionID{"mer-wa": "mer-a", "mer-wb": "mer-b"} {
+		st.sessions[worker] = domain.SessionRecord{ID: worker, ProjectID: "mer", Kind: domain.KindWorker, OrchestratorSessionID: owner}
+		prompt, err := m.buildSystemPrompt(ctx, domain.KindWorker, "mer", worker, "", false, taskTypePromptInput{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(prompt, "delegient send --session "+string(owner)+" ") {
+			t.Fatalf("%s prompt does not name %s", worker, owner)
+		}
+	}
+	// An ended owner falls back to a live orchestrator.
+	orch("mer-b", true)
+	if id, ok, err := m.workerOrchestratorID(ctx, "mer", "mer-wb"); err != nil || !ok || id != "mer-a" {
+		t.Fatalf("fallback = %q %v %v", id, ok, err)
+	}
+}
+
+func TestOrchestratorPromptSaysItIsNotTheOnlyCoordinator(t *testing.T) {
+	got := orchestratorSystemPrompt(promptProject{ID: "mer", Repo: "https://github.com/o/r", DefaultBranch: "main"})
+	for _, want := range []string{"## Other Orchestrators", "Act only on your own work", "The limit is shared by every orchestrator of the project."} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("prompt lacks %q", want)
+		}
 	}
 }

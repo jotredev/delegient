@@ -15,6 +15,11 @@ type fakeGuardStore struct {
 	project  domain.ProjectRecord
 	pr       domain.PullRequest
 	runs     []domain.CurrentHeadReviewRun
+	plans    []domain.WorkflowPlan
+}
+
+func (f *fakeGuardStore) ListWorkflowPlans(context.Context, domain.ProjectID) ([]domain.WorkflowPlan, error) {
+	return f.plans, nil
 }
 
 func (f *fakeGuardStore) GetSession(_ context.Context, id domain.SessionID) (domain.SessionRecord, bool, error) {
@@ -66,6 +71,29 @@ func TestPRGuardOrchestratorProject(t *testing.T) {
 			t.Fatalf("session %q resolved as orchestrator: %v, %v", id, ok, err)
 		}
 	}
+}
+
+func TestPRGuardPROwnerOrchestrator(t *testing.T) {
+	store := newGuardStore()
+	store.pr.SourceBranch, store.pr.TargetBranch = "feat/29", "feat/19"
+	store.sessions["orch-2"] = domain.SessionRecord{ID: "orch-2", ProjectID: "proj", Kind: domain.KindOrchestrator}
+	g := newPRGuard(store, &fakeInspector{})
+	want := func(step, owner string) {
+		t.Helper()
+		got, err := g.PROwnerOrchestrator(context.Background(), store.pr.URL)
+		if err != nil || got != owner {
+			t.Fatalf("%s: owner = %q, %v, want %q", step, got, err, owner)
+		}
+	}
+	want("no plan, unowned worker", "")
+	store.sessions["worker"] = domain.SessionRecord{ID: "worker", ProjectID: "proj", Kind: domain.KindWorker, OrchestratorSessionID: "orch"}
+	want("worker's orchestrator", "orch")
+	store.plans = []domain.WorkflowPlan{{OrchestratorSessionID: "orch-2", IssueBranch: "feat/19"}}
+	want("plan owner first", "orch-2")
+	store.sessions["orch-2"] = domain.SessionRecord{ID: "orch-2", Kind: domain.KindOrchestrator, IsTerminated: true}
+	want("ended plan owner", "orch")
+	store.sessions["orch"] = domain.SessionRecord{ID: "orch", Kind: domain.KindOrchestrator, IsTerminated: true}
+	want("nobody live", "")
 }
 
 func TestPRGuardProjectForPRResolvesAutoThroughGit(t *testing.T) {

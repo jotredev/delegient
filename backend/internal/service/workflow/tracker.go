@@ -317,7 +317,7 @@ func (t *Tracker) ReconcilePlan(ctx context.Context, planID domain.WorkflowPlanI
 	}
 	for _, node := range plan.Nodes {
 		if node.Kind.RunsWorker() && node.WorkerSessionID == "" {
-			if id, ok, err := t.facts.FindWorkerByIssue(ctx, plan.ProjectID, node.SubIssueNumber); err != nil {
+			if id, ok, err := t.facts.FindWorkerByIssue(ctx, plan.ProjectID, plan.OrchestratorSessionID, node.SubIssueNumber); err != nil {
 				return err
 			} else if ok {
 				if bound, err := t.store.BindNodeWorker(ctx, node.ID, id, t.clock()); err != nil {
