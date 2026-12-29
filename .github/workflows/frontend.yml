@@ -301,17 +301,18 @@ jobs:
 
   renderer-smoke:
     # RENDERER smoke (issue #2483, renderer slice) — the Playwright specs that run
-    # the renderer under `dev:web` with an injected window.delegient + fake CDC/snapshot.
+    # the renderer alone, without Electron, with an injected window.delegient + fake
+    # CDC/snapshot.
     # This is fast renderer-regression coverage; it is NOT the canonical T0/P0
     # end-to-end gate. Real daemon/storage/API/preload/PTY/FS boundaries are
     # exercised by the packaged-app pod gate (#2697), not here.
-    # playwright.config starts `dev:web` itself (webServer); the pinned container
-    # provides Chromium and its system dependencies without a live apt install.
+    # playwright.config builds and serves the renderer itself (webServer, see
+    # frontend/e2e/support/serve-renderer.mjs); the pinned container provides
+    # Chromium and its system dependencies without a live apt install.
     if: contains(fromJSON(inputs.lanes), 'frontend')
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # Two runners, half the spec files each: the suite is bound by the single
-    # Vite dev server, so more workers on one runner don't help.
+    # Two runners, half the spec files each.
     strategy:
       fail-fast: false
       matrix:
