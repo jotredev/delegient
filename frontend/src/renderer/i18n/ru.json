@@ -4181,6 +4181,7 @@
 	"displayStatus.blocked": "Заблокировано",
 	"displayStatus.needsInput": "Требуется ввод",
 	"displayStatus.needsOrchestrator": "Нужен оркестратор",
+	"displayStatus.backgroundTask": "Фоновая задача",
 	"displayStatus.exited": "Завершено",
 	"displayStatus.noSignal": "Нет сигнала",
 	"displayStatus.interrupted": "Прервано",

@@ -66,11 +66,13 @@ type lifecycleStack struct {
 	nativeDone       <-chan struct{}
 	artifactsDone    <-chan struct{}
 	autoReviewDone   <-chan struct{}
-	reviewDoneDone   <-chan struct{}
-	scmDone          <-chan struct{}
-	trackerDone      <-chan struct{}
-	herdr            *herdr.Server
-	automationDone   <-chan struct{}
+	// backgroundWaitDone closes when the background task monitor stops.
+	backgroundWaitDone <-chan struct{}
+	reviewDoneDone     <-chan struct{}
+	scmDone            <-chan struct{}
+	trackerDone        <-chan struct{}
+	herdr              *herdr.Server
+	automationDone     <-chan struct{}
 	// activity is the activity observer. It polls only once
 	// StartActivityObserver has given it the session manager's runtime
 	// environment.
@@ -244,6 +246,9 @@ func (l *lifecycleStack) Stop() {
 	}
 	if l.autoReviewDone != nil {
 		<-l.autoReviewDone
+	}
+	if l.backgroundWaitDone != nil {
+		<-l.backgroundWaitDone
 	}
 	if l.reviewDoneDone != nil {
 		<-l.reviewDoneDone

@@ -3626,6 +3626,7 @@
 	"displayStatus.blocked": "Bloqué",
 	"displayStatus.needsInput": "Réponse requise",
 	"displayStatus.needsOrchestrator": "Nécessite l'orchestrateur",
+	"displayStatus.backgroundTask": "Tâche en arrière-plan",
 	"displayStatus.exited": "Terminé",
 	"displayStatus.noSignal": "Aucun signal",
 	"displayStatus.interrupted": "Interrompu",

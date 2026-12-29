@@ -3558,6 +3558,7 @@
 	"displayStatus.blocked": "ブロック中",
 	"displayStatus.needsInput": "入力待ち",
 	"displayStatus.needsOrchestrator": "オーケストレーター待ち",
+	"displayStatus.backgroundTask": "バックグラウンドタスク",
 	"displayStatus.exited": "終了済み",
 	"displayStatus.noSignal": "シグナルなし",
 	"displayStatus.interrupted": "中断",

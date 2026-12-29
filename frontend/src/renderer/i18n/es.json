@@ -3626,6 +3626,7 @@
 	"displayStatus.blocked": "Te necesita",
 	"displayStatus.needsInput": "Te necesita",
 	"displayStatus.needsOrchestrator": "Necesita al orquestador",
+	"displayStatus.backgroundTask": "Tarea en segundo plano",
 	"displayStatus.exited": "Falló",
 	"displayStatus.noSignal": "Sin señal",
 	"displayStatus.interrupted": "Interrumpido",

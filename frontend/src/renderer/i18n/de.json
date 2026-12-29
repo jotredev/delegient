@@ -3558,6 +3558,7 @@
 	"displayStatus.blocked": "Blockiert",
 	"displayStatus.needsInput": "Eingabe erforderlich",
 	"displayStatus.needsOrchestrator": "Braucht den Orchestrator",
+	"displayStatus.backgroundTask": "Hintergrundaufgabe",
 	"displayStatus.exited": "Beendet",
 	"displayStatus.noSignal": "Kein Signal",
 	"displayStatus.interrupted": "Unterbrochen",

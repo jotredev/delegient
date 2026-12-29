@@ -265,6 +265,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
+    background_task_since, background_task_ended_at,
     client_request_id, client_request_hash, client_request_committed,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started
 FROM sessions WHERE id = ?
@@ -347,6 +348,8 @@ type GetSessionRow struct {
 	StaleBinaryVersion               string
 	StaleBinaryLaunch                string
 	StaleBinarySwitchFailedAt        sql.NullTime
+	BackgroundTaskSince              sql.NullTime
+	BackgroundTaskEndedAt            sql.NullTime
 	ClientRequestID                  string
 	ClientRequestHash                string
 	ClientRequestCommitted           bool
@@ -438,6 +441,8 @@ func (q *Queries) GetSession(ctx context.Context, id domain.SessionID) (GetSessi
 		&i.StaleBinaryVersion,
 		&i.StaleBinaryLaunch,
 		&i.StaleBinarySwitchFailedAt,
+		&i.BackgroundTaskSince,
+		&i.BackgroundTaskEndedAt,
 		&i.ClientRequestID,
 		&i.ClientRequestHash,
 		&i.ClientRequestCommitted,
@@ -469,6 +474,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
+    background_task_since, background_task_ended_at,
     client_request_id, client_request_hash, client_request_committed,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started
 FROM sessions WHERE automation_run_id = ?
@@ -551,6 +557,8 @@ type GetSessionByAutomationRunIDRow struct {
 	StaleBinaryVersion               string
 	StaleBinaryLaunch                string
 	StaleBinarySwitchFailedAt        sql.NullTime
+	BackgroundTaskSince              sql.NullTime
+	BackgroundTaskEndedAt            sql.NullTime
 	ClientRequestID                  string
 	ClientRequestHash                string
 	ClientRequestCommitted           bool
@@ -642,6 +650,8 @@ func (q *Queries) GetSessionByAutomationRunID(ctx context.Context, automationRun
 		&i.StaleBinaryVersion,
 		&i.StaleBinaryLaunch,
 		&i.StaleBinarySwitchFailedAt,
+		&i.BackgroundTaskSince,
+		&i.BackgroundTaskEndedAt,
 		&i.ClientRequestID,
 		&i.ClientRequestHash,
 		&i.ClientRequestCommitted,
@@ -855,6 +865,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
+    background_task_since, background_task_ended_at,
     client_request_id, client_request_hash, client_request_committed,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started
 FROM sessions ORDER BY project_id, num
@@ -937,6 +948,8 @@ type ListAllSessionsRow struct {
 	StaleBinaryVersion               string
 	StaleBinaryLaunch                string
 	StaleBinarySwitchFailedAt        sql.NullTime
+	BackgroundTaskSince              sql.NullTime
+	BackgroundTaskEndedAt            sql.NullTime
 	ClientRequestID                  string
 	ClientRequestHash                string
 	ClientRequestCommitted           bool
@@ -1034,6 +1047,8 @@ func (q *Queries) ListAllSessions(ctx context.Context) ([]ListAllSessionsRow, er
 			&i.StaleBinaryVersion,
 			&i.StaleBinaryLaunch,
 			&i.StaleBinarySwitchFailedAt,
+			&i.BackgroundTaskSince,
+			&i.BackgroundTaskEndedAt,
 			&i.ClientRequestID,
 			&i.ClientRequestHash,
 			&i.ClientRequestCommitted,
@@ -1210,6 +1225,7 @@ SELECT id, project_id, num, issue_id, kind, harness,
     provision_state, provision_error, provision_steps, branch_state, branch_naming, temporary_branch, is_task_preparation, automation_run_id, automation_launch_completed,
     claude_activity_facts, codex_activity_facts,
     hibernated_at, stale_binary_since, stale_binary_version, stale_binary_launch, stale_binary_switch_failed_at,
+    background_task_since, background_task_ended_at,
     client_request_id, client_request_hash, client_request_committed,
     runtime_released_launch_id, import_source, role_agent, moved_to, move_conversation_placed, move_started
 FROM sessions WHERE project_id IS ? ORDER BY num
@@ -1292,6 +1308,8 @@ type ListSessionsByProjectRow struct {
 	StaleBinaryVersion               string
 	StaleBinaryLaunch                string
 	StaleBinarySwitchFailedAt        sql.NullTime
+	BackgroundTaskSince              sql.NullTime
+	BackgroundTaskEndedAt            sql.NullTime
 	ClientRequestID                  string
 	ClientRequestHash                string
 	ClientRequestCommitted           bool
@@ -1389,6 +1407,8 @@ func (q *Queries) ListSessionsByProject(ctx context.Context, projectID *domain.P
 			&i.StaleBinaryVersion,
 			&i.StaleBinaryLaunch,
 			&i.StaleBinarySwitchFailedAt,
+			&i.BackgroundTaskSince,
+			&i.BackgroundTaskEndedAt,
 			&i.ClientRequestID,
 			&i.ClientRequestHash,
 			&i.ClientRequestCommitted,
@@ -1993,6 +2013,25 @@ func (q *Queries) SetSessionAutoReview(ctx context.Context, arg SetSessionAutoRe
 		return 0, err
 	}
 	return result.RowsAffected()
+}
+
+const setSessionBackgroundTask = `-- name: SetSessionBackgroundTask :exec
+UPDATE sessions
+SET background_task_since = ?1, background_task_ended_at = ?2
+WHERE id = ?3
+`
+
+type SetSessionBackgroundTaskParams struct {
+	Since   sql.NullTime
+	EndedAt sql.NullTime
+	ID      domain.SessionID
+}
+
+// Only the background task monitor writes these; generic updates leave them
+// alone, and they move neither the revision nor the board recency.
+func (q *Queries) SetSessionBackgroundTask(ctx context.Context, arg SetSessionBackgroundTaskParams) error {
+	_, err := q.db.ExecContext(ctx, setSessionBackgroundTask, arg.Since, arg.EndedAt, arg.ID)
+	return err
 }
 
 const setSessionBranchNaming = `-- name: SetSessionBranchNaming :exec

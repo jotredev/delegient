@@ -4083,6 +4083,7 @@
 	"displayStatus.blocked": "Blocked",
 	"displayStatus.needsInput": "Needs input",
 	"displayStatus.needsOrchestrator": "Needs orchestrator",
+	"displayStatus.backgroundTask": "Background task",
 	"displayStatus.exited": "Exited",
 	"displayStatus.noSignal": "No signal",
 	"displayStatus.interrupted": "Interrupted",

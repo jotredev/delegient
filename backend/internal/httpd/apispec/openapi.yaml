@@ -22730,6 +22730,7 @@ components:
           - Changes requested
           - Waiting on base PR
           - Needs orchestrator
+          - Background task
           - Mergeable
           - Approved
           - Merged

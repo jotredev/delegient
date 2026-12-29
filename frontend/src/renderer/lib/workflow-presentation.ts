@@ -147,7 +147,12 @@ export function reviewerCardView(
 	}
 }
 
-const RETURNED_WORKER_STATUSES: ReadonlySet<string> = new Set(["Addressing comments", "Fixing CI failures", "Working"]);
+const RETURNED_WORKER_STATUSES: ReadonlySet<string> = new Set([
+	"Addressing comments",
+	"Background task",
+	"Fixing CI failures",
+	"Working",
+]);
 
 /** The reviewer asked for changes and the worker is already on them: the line between them pulses back. */
 export function isReturned(node: Pick<WorkflowNode, "displayStatus">, reviewer: Pick<WorkflowReviewer, "status">): boolean {
@@ -199,6 +204,7 @@ export function workerNextStep(
 	if (!node.displayStatus) return sessionlessStep(node.state, reviewer, pendingIssues, noPlace);
 	switch (node.displayStatus) {
 		case "Working":
+		case "Background task":
 			return reviewer?.status === "changes_requested" ? changesStep(reviewer) : null;
 		case "Addressing comments":
 		case "Changes requested":
