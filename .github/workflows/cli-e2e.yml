@@ -6,6 +6,10 @@ on:
       native:
         type: boolean
         required: true
+      # Only the macOS leg, for macos.yml.
+      macos:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -20,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(inputs.native && '["ubuntu-latest","macos-latest","windows-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(inputs.macos && '["macos-latest"]' || inputs.native && '["ubuntu-latest","windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     defaults:
@@ -43,6 +47,7 @@ jobs:
   # --init gives a real PID-1 reaper so the daemon the check starts is reaped
   # after `stop` instead of lingering as a zombie.
   container:
+    if: ${{ !inputs.macos }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
