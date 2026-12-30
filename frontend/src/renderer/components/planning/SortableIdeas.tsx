@@ -57,8 +57,8 @@ function placeUnder(list: HTMLElement, id: string, x: number, y: number) {
 }
 
 /**
- * A press on a card picks it up; one in a text field, on the menu button or in
- * a dialog the card opened does not.
+ * A press on a card picks it up; one on a button, in a text field or in a
+ * menu or dialog the card opened does not.
  */
 class CardPointerSensor extends PointerSensor {
 	static activators = [
@@ -66,7 +66,7 @@ class CardPointerSensor extends PointerSensor {
 			eventName: "onPointerDown" as const,
 			handler: ({ nativeEvent: event, currentTarget }: PointerEvent) => {
 				const target = event.target as Element;
-				return event.isPrimary && event.button === 0 && currentTarget.contains(target) && !target.closest("input, textarea, [aria-haspopup='menu']");
+				return event.isPrimary && event.button === 0 && currentTarget.contains(target) && !target.closest("button, input, textarea");
 			},
 		},
 	];

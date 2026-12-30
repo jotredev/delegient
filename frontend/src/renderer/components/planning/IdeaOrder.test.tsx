@@ -29,7 +29,14 @@ vi.mock("@tanstack/react-router", async (importOriginal) => ({
 	useNavigate: () => h.navigate,
 }));
 vi.mock("../../stores/ui-store", () => ({ useUiStore: { getState: () => ({ showGlobalToast: h.toast }) } }));
-vi.mock("./IdeaLaunchActions", () => ({ IdeaLaunchActions: () => null }));
+vi.mock("./IdeaLaunchActions", () => ({
+	IdeaLaunchActions: () => (
+		<>
+			<button type="button">Create issue</button>
+			<button type="button">Launch</button>
+		</>
+	),
+}));
 
 import { IdeasWall } from "./IdeasWall";
 
@@ -333,6 +340,20 @@ describe("dragging ideas with the pointer", () => {
 		pointer("pointermove", document, 20);
 		await tick();
 		expect(document.querySelector("[data-drag-ghost]")).toBeNull();
+		expect(h.put).not.toHaveBeenCalled();
+	});
+
+	it("never picks a card up from one of its buttons, even if the pointer slips", async () => {
+		h.ideas = [idea("A", { status: "ready" }), idea("B")];
+		show();
+		await screen.findByRole("group", { name: "A" });
+		for (const name of ["Open the document of A", "Options for A", "Create issue", "Launch"]) {
+			pointer("pointerdown", screen.getByRole("button", { name }), 40);
+			pointer("pointermove", document, 240);
+			await tick();
+			expect(document.querySelector("[data-drag-ghost]"), name).toBeNull();
+			pointer("pointerup", document, 240);
+		}
 		expect(h.put).not.toHaveBeenCalled();
 	});
 
